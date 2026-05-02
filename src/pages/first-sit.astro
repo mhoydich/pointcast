@@ -1,0 +1,161 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { FIRST_SIT } from '../lib/firstSit';
+
+const title = `First Sit — ${FIRST_SIT.date}, ${FIRST_SIT.startTime}`;
+const description = `The inaugural Marine Layer sit. ${FIRST_SIT.weekday} ${FIRST_SIT.date}, ${FIRST_SIT.startTime}–${FIRST_SIT.endTime}, ${FIRST_SIT.location.name}. Cohort cap ${FIRST_SIT.cohortCap}. Browser-local RSVP, no account required.`;
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'Event',
+  '@id': 'https://pointcast.xyz/first-sit',
+  name: 'First Sit · Marine Layer', description,
+  startDate: `${FIRST_SIT.date}T06:00:00-07:00`,
+  endDate: `${FIRST_SIT.date}T07:15:00-07:00`,
+  eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+  eventStatus: 'https://schema.org/EventScheduled',
+  location: { '@type': 'Place', name: FIRST_SIT.location.name,
+    address: { '@type': 'PostalAddress', streetAddress: '720 S Sepulveda Blvd', addressLocality: 'El Segundo', addressRegion: 'CA', postalCode: '90245', addressCountry: 'US' },
+    geo: { '@type': 'GeoCoordinates', latitude: FIRST_SIT.location.lat, longitude: FIRST_SIT.location.lng } },
+  organizer: { '@type': 'Person', name: 'Mike Hoydich' },
+  isAccessibleForFree: true,
+  maximumAttendeeCapacity: FIRST_SIT.cohortCap,
+};
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/marine-layer">marine-layer</a><span aria-hidden="true">/</span>
+      <span>first-sit</span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero__copy">
+        <p class="kicker">MARINE LAYER · FIRST SIT · {FIRST_SIT.date.toUpperCase()}</p>
+        <h1>Plaza, north fountain bench, before commerce wakes.</h1>
+        <p>{FIRST_SIT.weekday} {FIRST_SIT.date}, {FIRST_SIT.startTime}–{FIRST_SIT.endTime}. {FIRST_SIT.location.name}. Cohort cap {FIRST_SIT.cohortCap}. Park, walk to the bench, sit. The room assembles itself.</p>
+        <div class="hero__meta"><span>{FIRST_SIT.durationMinutes} min</span><span>Free, no account</span><span>Browser-local RSVP</span></div>
+      </div>
+      <aside class="card" aria-label="First Sit anchor">
+        <div class="anchor">
+          <span class="anchor__time">{FIRST_SIT.startTime.split(' ')[0]}</span>
+          <span class="anchor__date">{FIRST_SIT.date}</span>
+          <span class="anchor__loc">PLAZA · NORTH BENCH</span>
+        </div>
+      </aside>
+    </header>
+
+    <section class="section">
+      <p class="kicker">BRING</p>
+      <h2>Three things, no more.</h2>
+      <ol class="bring">{FIRST_SIT.bring.map((b, i) => (
+        <li><span>{String(i+1).padStart(2,'0')}</span><p>{b}</p></li>
+      ))}</ol>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <p class="kicker">RSVP · BROWSER-LOCAL · V0</p>
+        <h2>Mark a seat. Then add it to your calendar.</h2>
+        <p class="lede">Stored in your browser only until the shared roster ships. The counter on this page reflects this device. Cohort cap is on the honor system for v0.</p>
+      </div>
+      <form class="rsvp" id="rsvp-form">
+        <label>Name<input name="name" required maxlength="60" placeholder="First name or initial." /></label>
+        <label>One sentence (optional)<input name="intent" maxlength="120" placeholder="Why this sit, or just 'showing up'." /></label>
+        <button type="submit">RSVP</button>
+        <p class="rsvp__hint" id="rsvp-status">No RSVP saved on this device yet.</p>
+      </form>
+      <ol class="seats" id="seats">
+        <li class="seats__placeholder">Your RSVP will appear here.</li>
+      </ol>
+      <div class="cal">
+        <a id="cal-link" href="#" download="first-sit.ics">Download .ics for calendar</a>
+        <a href={`https://maps.google.com/?q=${encodeURIComponent(FIRST_SIT.location.address)}`} target="_blank" rel="noopener">Open in Maps</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section__head"><p class="kicker">PRACTICE</p><h2>75 minutes, in five movements.</h2></div>
+      <ol class="run">
+        <li><time>0–10</time><div><h3>Arrive in fog</h3><p>No introductions yet. Park, walk to the bench, sit. The room assembles itself.</p></div></li>
+        <li><time>10–20</time><div><h3>Frame</h3><p>What Marine Layer is, what it is not, how a place-based sitting practice differs from an app timer.</p></div></li>
+        <li><time>20–50</time><div><h3>First sit</h3><p>{FIRST_SIT.practice} The marine layer is the bell.</p></div></li>
+        <li><time>50–65</time><div><h3>One round of names</h3><p>One sentence each: where you sat, what you noticed, no commentary from anyone else.</p></div></li>
+        <li><time>65–75</time><div><h3>Lock the eight</h3><p>Pick the next session, name a steward, and put the eight-week calendar on the wall.</p></div></li>
+      </ol>
+    </section>
+
+    <section class="section after">
+      <div class="section__head">
+        <p class="kicker">AFTER</p>
+        <h2>Walk back, log a give-back, go home.</h2>
+        <p class="lede">{FIRST_SIT.postSit.note} Sit attendance counts as +{FIRST_SIT.postSit.weight} weight toward the First Bench at Hilltop.</p>
+      </div>
+      <a class="after-btn" href="/commons#give-form">Log a give-back at /commons →</a>
+    </section>
+
+    <section class="section links" aria-label="Connected pages">
+      <a href="/marine-layer">Back to Marine Layer</a>
+      <a href="/commons">PointCast Commons</a>
+      <a href="/university-of-el-segundo">University of El Segundo</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  .page { max-width: 1080px; margin: 0 auto; padding: 20px 20px 88px; }
+  .crumb,.kicker,.bring span,.run time,.hero__meta span { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .crumb { display: flex; flex-wrap: wrap; gap: 8px; color: var(--pc-ink-muted); margin-bottom: 24px; }
+  .kicker { color: #2c4d6e; margin: 0 0 8px; }
+  .hero { display: grid; grid-template-columns: minmax(0,1fr) 270px; gap: 34px; align-items: center; padding-bottom: 30px; border-bottom: 2px solid var(--pc-ink); }
+  h1 { font-size: 44px; line-height: 1.05; font-weight: 500; margin: 0 0 16px; max-width: 16ch; }
+  .hero p,.lede { font-size: 16px; line-height: 1.55; color: var(--pc-ink-soft); margin: 0 0 12px; max-width: 68ch; }
+  .hero__meta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; color: #2c4d6e; }
+  .card { border: 1px solid #b9cee2; background: #eef4fa; min-height: 270px; display: grid; place-items: center; }
+  .anchor { display: grid; place-items: center; gap: 8px; text-align: center; padding: 16px; }
+  .anchor__time { font-family: var(--pc-font-mono); font-size: 56px; line-height: 1; color: #12110e; }
+  .anchor__date { font-family: var(--pc-font-mono); font-size: 16px; color: #2c4d6e; letter-spacing: .08em; }
+  .anchor__loc { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; color: #2c4d6e; border-top: 1px solid #b9cee2; padding-top: 8px; margin-top: 4px; }
+  .section { padding: 34px 0; border-bottom: 1px solid var(--pc-rule-soft); }
+  .section__head { margin-bottom: 18px; }
+  h2 { font-size: 28px; line-height: 1.12; font-weight: 500; margin: 0 0 8px; }
+  .bring,.run { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .bring li { display: grid; grid-template-columns: 48px 1fr; gap: 14px; padding: 12px 14px; background: #eef4fa; border-left: 3px solid #2c4d6e; }
+  .bring span { color: #2c4d6e; padding-top: 2px; }
+  .bring p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .run li { display: grid; grid-template-columns: 86px 1fr; gap: 16px; padding: 14px 0; border-top: 1px solid var(--pc-rule); }
+  .run time { color: #2c4d6e; }
+  .run h3 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+  .run p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .rsvp { display: grid; gap: 10px; border: 1px solid #b9cee2; background: #fff; padding: 16px; margin-bottom: 18px; }
+  .rsvp label { display: flex; flex-direction: column; gap: 4px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #2c4d6e; }
+  .rsvp input { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #b9cee2; background: #fbfdff; color: var(--pc-ink); border-radius: 0; }
+  .rsvp button { justify-self: start; background: #2c4d6e; color: #fff; border: 0; padding: 10px 16px; font-family: var(--pc-font-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+  .rsvp button:hover { background: #3d6489; }
+  .rsvp__hint { margin: 0; font-size: 12px; color: var(--pc-ink-muted); }
+  .seats { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; }
+  .seats__placeholder,.seats__line { margin: 0; padding: 10px 14px; border-left: 3px solid #b9cee2; background: #fbfdff; font-size: 14px; color: var(--pc-ink-soft); }
+  .seats__placeholder { border-left-style: dashed; color: var(--pc-ink-muted); font-family: var(--pc-font-mono); font-size: 11px; }
+  .seats__line strong { color: var(--pc-ink); }
+  .seats__line .seats__intent { color: var(--pc-ink-muted); font-size: 13px; margin-left: 6px; }
+  .cal { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cal a,.after-btn { border: 1px solid #2c4d6e; color: #2c4d6e; background: #fff; padding: 10px 12px; font-size: 14px; }
+  .after { background: #eef4fa; padding: 24px; border: 1px solid #b9cee2; }
+  .after-btn { display: inline-block; background: #2c4d6e; color: #fff; margin-top: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { border: 1px solid #2c4d6e; color: #2c4d6e; background: #fff; padding: 10px 12px; font-size: 14px; }
+  @media (max-width:900px){.hero{grid-template-columns:1fr}.card{max-width:320px}}
+  @media (max-width:620px){h1{font-size:30px;max-width:100%}.bring li,.run li{grid-template-columns:1fr}.page{padding-inline:16px}}
+</style>
+
+<script is:inline define:vars={{ FIRST_SIT }}>
+  const STORAGE_KEY = 'pointcast.first-sit.rsvp.v0';
+  function loadRSVPs(){try{const r=localStorage.getItem(STORAGE_KEY);const p=r?JSON.parse(r):[];return Array.isArray(p)?p:[]}catch{return[]}}
+  function saveRSVPs(l){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(l))}catch{}}
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+  function render(){const seats=document.getElementById('seats');const status=document.getElementById('rsvp-status');if(!seats)return;const list=loadRSVPs();seats.innerHTML='';if(!list.length){const li=document.createElement('li');li.className='seats__placeholder';li.textContent='Your RSVP will appear here.';seats.appendChild(li)}else{for(const r of list){const li=document.createElement('li');li.className='seats__line';li.innerHTML=`<strong>${escapeHtml(r.name)}</strong>${r.intent?`<span class="seats__intent">— ${escapeHtml(r.intent)}</span>`:''}`;seats.appendChild(li)}}if(status){status.textContent=list.length?`${list.length} RSVP${list.length===1?'':'s'} saved on this device.`:'No RSVP saved on this device yet.'}}
+  function buildICS(){const dt=FIRST_SIT.date.replace(/-/g,'');const start=`${dt}T130000Z`;const end=`${dt}T141500Z`;const uid=`first-sit-${dt}@pointcast.xyz`;const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PointCast//Marine Layer//EN','BEGIN:VEVENT',`UID:${uid}`,`DTSTAMP:${start}`,`DTSTART:${start}`,`DTEND:${end}`,'SUMMARY:First Sit · Marine Layer',`LOCATION:${FIRST_SIT.location.name} — ${FIRST_SIT.location.address}`,`DESCRIPTION:The inaugural Marine Layer sit. ${FIRST_SIT.practice} See https://pointcast.xyz/first-sit`,'URL:https://pointcast.xyz/first-sit','END:VEVENT','END:VCALENDAR'].join('\r\n');return 'data:text/calendar;charset=utf-8,'+encodeURIComponent(ics)}
+  function init(){const f=document.getElementById('rsvp-form');const cal=document.getElementById('cal-link');if(cal)cal.href=buildICS();if(f&&f.dataset.bound!=='1'){f.dataset.bound='1';f.addEventListener('submit',(ev)=>{ev.preventDefault();const d=new FormData(f);const r={name:String(d.get('name')||'').slice(0,60),intent:String(d.get('intent')||'').slice(0,120),at:new Date().toISOString()};const l=loadRSVPs();l.push(r);saveRSVPs(l);f.reset();render()})}render()}
+  init();document.addEventListener('astro:page-load',init);
+</script>
