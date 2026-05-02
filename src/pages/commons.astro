@@ -1,0 +1,284 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { LOCAL_AREA_RADIUS } from '../lib/localAreas';
+import {
+  COMMONS_ACQUISITION_THESIS, COMMONS_PRINCIPLES, COMMONS_WISHLIST,
+  CURRENT_COMMONS, FIRST_BENCH, GIVE_BACK_LEDGER_KINDS, LEDGER_SEED,
+} from '../lib/commons';
+
+const title = 'PointCast Commons';
+const description = 'A registry of common spaces inside the 25-mile PointCast radius, a wishlist of parcels and easements worth pursuing, and a give-back ledger that earns the right to acquire — access first, ownership last.';
+
+const seedTotalWeight = LEDGER_SEED.reduce((s, e) => s + e.weight, 0);
+const benchProgress = Math.min(100, Math.round((seedTotalWeight / FIRST_BENCH.ledgerThreshold) * 100));
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'CollectionPage',
+  '@id': 'https://pointcast.xyz/commons', name: title, description,
+  url: 'https://pointcast.xyz/commons',
+  about: {
+    '@type': 'Place',
+    geo: { '@type': 'GeoCircle',
+      geoMidpoint: { '@type': 'GeoCoordinates', latitude: LOCAL_AREA_RADIUS.anchor.coords.latitude, longitude: LOCAL_AREA_RADIUS.anchor.coords.longitude },
+      geoRadius: LOCAL_AREA_RADIUS.radiusMeters },
+  },
+};
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/commons.json', title: 'PointCast Commons (JSON)' }]}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/areas">areas</a><span aria-hidden="true">/</span>
+      <span>commons</span>
+    </nav>
+
+    <a class="next-sit" href="/first-sit">
+      <span>NEXT SIT · 2026-05-09 · 6:00 AM · plaza north bench</span>
+      <strong>RSVP for First Sit (counts as a give-back) →</strong>
+    </a>
+
+    <header class="hero">
+      <div class="hero__copy">
+        <p class="kicker">POINTCAST COMMONS · GIVE-BACK LAYER · 25-MILE RADIUS</p>
+        <h1>Access first. Ownership last.</h1>
+        <p>PointCast Commons is a public registry of common spaces inside the 25-mile radius, a wishlist of parcels and easements worth pursuing someday, and a give-back ledger that earns the right to acquire. We map before we steward, steward before we buy, and we buy only what a relationship cannot already hold.</p>
+        <p class="hero__meta"><span>{CURRENT_COMMONS.length} common spaces mapped</span><span>{COMMONS_WISHLIST.length} wishlist items</span><span>{GIVE_BACK_LEDGER_KINDS.length} ways to give back</span></p>
+      </div>
+      <aside class="card" aria-label="Commons crest">
+        <div class="crest">
+          <span class="crest__horizon"></span>
+          <span class="crest__bench"></span>
+          <span class="crest__bench-leg crest__bench-leg--l"></span>
+          <span class="crest__bench-leg crest__bench-leg--r"></span>
+          <span class="crest__sun"></span>
+          <span class="crest__tree crest__tree--l"></span>
+          <span class="crest__tree crest__tree--r"></span>
+        </div>
+        <p class="card__caption">a bench precedes a pavilion</p>
+      </aside>
+    </header>
+
+    <section class="section" aria-labelledby="principles-heading">
+      <p class="kicker">FIRST PRINCIPLES</p>
+      <h2 id="principles-heading">Seven rules that come before any spreadsheet.</h2>
+      <ol class="rules">{COMMONS_PRINCIPLES.map((line, i) => (
+        <li><span>{String(i+1).padStart(2,'0')}</span><p>{line}</p></li>
+      ))}</ol>
+    </section>
+
+    <section class="section" aria-labelledby="current-heading">
+      <div class="section__head"><p class="kicker">CURRENT COMMONS</p><h2 id="current-heading">What is already common inside the radius.</h2></div>
+      <ul class="commons">{CURRENT_COMMONS.map((c) => (
+        <li class="common">
+          <div class="common__head"><span class="common__kind">{c.kind.toUpperCase()}</span><span class="common__city">{c.city}</span></div>
+          <h3>{c.name}</h3>
+          <dl>
+            <div><dt>Access</dt><dd>{c.access}</dd></div>
+            <div><dt>Hours</dt><dd>{c.hours}</dd></div>
+            <div><dt>PointCast use</dt><dd>{c.pointcastNote}</dd></div>
+          </dl>
+        </li>
+      ))}</ul>
+    </section>
+
+    <section class="section" aria-labelledby="wishlist-heading">
+      <div class="section__head"><p class="kicker">WISHLIST</p><h2 id="wishlist-heading">What we would acquire — when stewardship has earned it.</h2></div>
+      <ol class="wishes">{COMMONS_WISHLIST.map((w) => (
+        <li class="wish">
+          <div class="wish__head"><span class="wish__kind">{w.kind.toUpperCase()}</span><span class="wish__cost">{w.approxCost}</span></div>
+          <h3>{w.name}</h3>
+          <p>{w.whyItMatters}</p>
+          <p class="wish__trigger"><strong>Trigger:</strong> {w.triggersAcquisition}</p>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="section" aria-labelledby="pilot-heading">
+      <div class="section__head">
+        <p class="kicker">FIRST BENCH · PILOT 01</p>
+        <h2 id="pilot-heading">{FIRST_BENCH.name} — {FIRST_BENCH.location}</h2>
+        <p class="lede">{FIRST_BENCH.why}</p>
+      </div>
+      <div class="bench">
+        <dl class="bench__facts">
+          <div><dt>Cost</dt><dd>{FIRST_BENCH.cost}</dd></div>
+          <div><dt>Steward</dt><dd>{FIRST_BENCH.steward}</dd></div>
+          <div><dt>Status</dt><dd>{FIRST_BENCH.status}</dd></div>
+          <div><dt>Threshold</dt><dd>{FIRST_BENCH.ledgerThreshold} ledger weight to trigger build</dd></div>
+        </dl>
+        <div class="bench__progress" aria-label={`${benchProgress}% to First Bench threshold`}>
+          <div class="bench__bar"><span class="bench__fill" style={`width: ${benchProgress}%`}></span></div>
+          <p class="bench__readout"><strong>{seedTotalWeight}</strong> / {FIRST_BENCH.ledgerThreshold} weight logged · {benchProgress}% to threshold</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="ledger-heading">
+      <div class="section__head"><p class="kicker">GIVE-BACK LEDGER</p><h2 id="ledger-heading">Six ways to put something on the books.</h2></div>
+      <table class="ledger-table">
+        <thead><tr><th>Kind</th><th>Unit</th><th>Example</th><th>Weight</th></tr></thead>
+        <tbody>{GIVE_BACK_LEDGER_KINDS.map((g) => (
+          <tr><th scope="row">{g.kind}</th><td>{g.unit}</td><td>{g.example}</td><td class="weight">{g.ledgerWeight}</td></tr>
+        ))}</tbody>
+      </table>
+    </section>
+
+    <section class="section" aria-labelledby="receipts-heading">
+      <div class="section__head">
+        <p class="kicker">RECEIPTS · SEED LEDGER</p>
+        <h2 id="receipts-heading">What is already on the books.</h2>
+        <p class="lede">Names, dates, units. Your entry is held in this browser only until the shared ledger ships — but the receipt is yours the moment you write it.</p>
+      </div>
+      <ol class="entries">
+        {LEDGER_SEED.map((e) => (
+          <li class="entry">
+            <div class="entry__head"><time>{e.date}</time><span class="entry__kind">{e.kind.toUpperCase()}</span><span class="entry__weight">+{e.weight}</span></div>
+            <p class="entry__line"><strong>{e.giver}</strong> — {e.unit}</p>
+            <p class="entry__note">{e.note}</p>
+            <p class="entry__toward">→ {e.toward}</p>
+          </li>
+        ))}
+        <li class="entry entry--local" id="local-entries-anchor"><p class="entry__placeholder">Your local entries will appear above this line once you log them.</p></li>
+      </ol>
+
+      <form class="give-form" id="give-form">
+        <h3>Log a give-back (v0, browser-local)</h3>
+        <div class="give-form__row">
+          <label>Name<input name="giver" required maxlength="60" placeholder="First name or initial." /></label>
+          <label>Kind<select name="kind" required>
+            {GIVE_BACK_LEDGER_KINDS.map((g) => (<option value={g.kind} data-weight={g.ledgerWeight}>{g.kind}</option>))}
+          </select></label>
+          <label>Unit<input name="unit" required maxlength="80" placeholder="e.g., 2 hours weeding" /></label>
+        </div>
+        <label class="give-form__full">Note<input name="note" maxlength="160" placeholder="What did you do, where?" /></label>
+        <label class="give-form__full">Toward<input name="toward" maxlength="80" value="First Bench" /></label>
+        <button type="submit">Log it</button>
+        <p class="give-form__hint">Stored in this browser. Nothing leaves your device until the shared ledger ships.</p>
+      </form>
+    </section>
+
+    <section class="section" aria-labelledby="thesis-heading">
+      <div class="section__head"><p class="kicker">ACQUISITION THESIS</p><h2 id="thesis-heading">Five phases. No skipping.</h2></div>
+      <ol class="phases">{COMMONS_ACQUISITION_THESIS.map((p) => (
+        <li>
+          <div class="phase__head"><h3>{p.phase}</h3><span>{p.threshold}</span></div>
+          <p>{p.detail}</p>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="section links" aria-label="Connected pages">
+      <a href="/first-sit">RSVP for the First Sit</a>
+      <a href="/marine-layer">Marine Layer</a>
+      <a href="/areas">PointCast Areas</a>
+      <a href="/university-of-el-segundo">University of El Segundo</a>
+      <a href="/honey-league">Honey League</a>
+      <a href="/commons.json">JSON</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  .page { max-width: 1080px; margin: 0 auto; padding: 20px 20px 88px; }
+  .crumb,.kicker,.common__kind,.common__city,.wish__kind,.wish__cost,.rules span,.phases span,.hero__meta span { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .crumb { display: flex; flex-wrap: wrap; gap: 8px; color: var(--pc-ink-muted); margin-bottom: 24px; }
+  .kicker { color: #2d5a3d; margin: 0 0 8px; }
+  .next-sit { display: grid; gap: 4px; padding: 12px 16px; margin-bottom: 24px; background: #2d5a3d; color: #fff; text-decoration: none; border-left: 4px solid #f6d28a; }
+  .next-sit span { opacity: .9; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; }
+  .next-sit strong { font-weight: 500; font-size: 16px; }
+  .next-sit:hover { background: #3f7a52; }
+  .hero { display: grid; grid-template-columns: minmax(0,1fr) 270px; gap: 34px; align-items: center; padding-bottom: 30px; border-bottom: 2px solid var(--pc-ink); }
+  h1 { font-size: 48px; line-height: 1; font-weight: 500; margin: 0 0 16px; max-width: 14ch; }
+  .hero p,.lede { font-size: 16px; line-height: 1.55; color: var(--pc-ink-soft); margin: 0 0 12px; max-width: 68ch; }
+  .hero__meta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; color: #2d5a3d; }
+  .card { border: 1px solid #b1cdb9; background: #ecf3ee; min-height: 270px; display: grid; grid-template-rows: 1fr auto; overflow: hidden; }
+  .crest { position: relative; width: 100%; height: 100%; background: linear-gradient(180deg,#d3e3d8 0%,#ecf3ee 60%,#f4ecd9 100%); overflow: hidden; }
+  .crest__sun { position: absolute; top: 36px; right: 44px; width: 44px; height: 44px; border-radius: 50%; background: #f3c85a; border: 2px solid #12110e; }
+  .crest__horizon { position: absolute; top: 130px; left: 0; right: 0; height: 2px; background: #12110e; }
+  .crest__bench { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); width: 130px; height: 8px; background: #6b4a1f; border: 2px solid #12110e; }
+  .crest__bench-leg { position: absolute; bottom: 36px; width: 6px; height: 36px; background: #6b4a1f; border: 2px solid #12110e; }
+  .crest__bench-leg--l { left: calc(50% - 56px); } .crest__bench-leg--r { left: calc(50% + 50px); }
+  .crest__tree { position: absolute; bottom: 60px; width: 30px; height: 50px; background: #2d5a3d; border: 2px solid #12110e; border-radius: 50% 50% 8px 8px; }
+  .crest__tree--l { left: 22px; } .crest__tree--r { right: 22px; bottom: 64px; }
+  .card__caption { padding: 8px 12px; margin: 0; border-top: 1px solid #b1cdb9; font-family: var(--pc-font-mono); font-size: 11px; color: #2d5a3d; background: #fff; }
+  .section { padding: 34px 0; border-bottom: 1px solid var(--pc-rule-soft); }
+  .section__head { margin-bottom: 18px; }
+  h2 { font-size: 28px; line-height: 1.12; font-weight: 500; margin: 0 0 8px; }
+  .rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .rules li { display: grid; grid-template-columns: 48px 1fr; gap: 14px; padding: 12px 14px; background: #ecf3ee; border-left: 3px solid #2d5a3d; }
+  .rules span { color: #2d5a3d; padding-top: 2px; }
+  .rules p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .commons,.wishes { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .common,.wish { border: 1px solid #b1cdb9; background: #fbfdfb; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .common__head,.wish__head { display: flex; justify-content: space-between; align-items: center; }
+  .common__kind,.wish__kind { color: #2d5a3d; }
+  .common__city,.wish__cost { color: var(--pc-ink-muted); }
+  .common h3,.wish h3,.phases h3 { font-size: 20px; line-height: 1.2; font-weight: 500; margin: 0; }
+  .common dl { margin: 0; display: grid; gap: 6px; }
+  .common dl > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid #d6e6dc; }
+  .common dl > div:first-child { border-top: 0; }
+  .common dt { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #2d5a3d; padding-top: 2px; }
+  .common dd { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .wish p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .wish__trigger { border-top: 1px solid #d6e6dc; padding-top: 8px; font-size: 13px; }
+  .wish__trigger strong { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #2d5a3d; margin-right: 6px; }
+  .bench { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; background: #ecf3ee; border: 1px solid #b1cdb9; padding: 18px; }
+  .bench__facts { margin: 0; display: grid; gap: 6px; }
+  .bench__facts > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid #d6e6dc; }
+  .bench__facts > div:first-child { border-top: 0; }
+  .bench__facts dt { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #2d5a3d; }
+  .bench__facts dd { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .bench__progress { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  .bench__bar { width: 100%; height: 18px; background: #fff; border: 1px solid #2d5a3d; overflow: hidden; }
+  .bench__fill { display: block; height: 100%; background: repeating-linear-gradient(45deg,#2d5a3d 0 8px,#3f7a52 8px 16px); transition: width 600ms ease; }
+  .bench__readout { margin: 0; font-family: var(--pc-font-mono); font-size: 12px; color: #2d5a3d; }
+  .bench__readout strong { font-size: 16px; }
+  .ledger-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #b1cdb9; }
+  .ledger-table th,.ledger-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #d6e6dc; font-size: 14px; line-height: 1.45; color: var(--pc-ink-soft); vertical-align: top; }
+  .ledger-table thead th { background: #ecf3ee; color: #2d5a3d; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; }
+  .ledger-table tbody th { color: var(--pc-ink); font-weight: 500; font-size: 14px; font-family: inherit; letter-spacing: 0; text-transform: none; }
+  .ledger-table .weight { font-family: var(--pc-font-mono); color: #2d5a3d; text-align: right; width: 72px; }
+  .entries { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 8px; }
+  .entry { border-left: 3px solid #2d5a3d; background: #fbfdfb; padding: 12px 14px; }
+  .entry--local { border-left-style: dashed; background: #f5faf6; }
+  .entry--user { border-left-color: #6f4f14; background: #fff8e8; }
+  .entry__head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .entry__head time,.entry__kind,.entry__weight { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .entry__head time { color: var(--pc-ink-muted); } .entry__kind { color: #2d5a3d; }
+  .entry__weight { margin-left: auto; color: #6f4f14; background: #fff4dc; border: 1px solid #e3bc69; padding: 2px 6px; }
+  .entry__line { margin: 0 0 4px; font-size: 14px; color: var(--pc-ink); }
+  .entry__note { margin: 0 0 4px; font-size: 13px; color: var(--pc-ink-soft); }
+  .entry__toward { margin: 0; font-family: var(--pc-font-mono); font-size: 11px; color: #2d5a3d; }
+  .entry__placeholder { margin: 0; font-family: var(--pc-font-mono); font-size: 11px; color: var(--pc-ink-muted); }
+  .give-form { border: 1px solid #b1cdb9; background: #fff; padding: 16px; display: grid; gap: 10px; }
+  .give-form h3 { margin: 0 0 4px; font-size: 16px; font-weight: 500; }
+  .give-form__row { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 10px; }
+  .give-form label { display: flex; flex-direction: column; gap: 4px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #2d5a3d; }
+  .give-form input,.give-form select { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #b1cdb9; background: #fbfdfb; color: var(--pc-ink); border-radius: 0; }
+  .give-form button { justify-self: start; background: #2d5a3d; color: #fff; border: 0; padding: 10px 16px; font-family: var(--pc-font-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+  .give-form button:hover { background: #3f7a52; }
+  .give-form__hint { margin: 0; font-size: 12px; color: var(--pc-ink-muted); }
+  .phases { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .phases li { border-left: 3px solid #2d5a3d; background: #ecf3ee; padding: 14px 16px; }
+  .phase__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+  .phases span { color: #2d5a3d; }
+  .phases p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { border: 1px solid #2d5a3d; color: #2d5a3d; background: #fff; padding: 10px 12px; font-size: 14px; }
+  @media (max-width:900px){.hero{grid-template-columns:1fr}.card{max-width:320px}.commons,.wishes{grid-template-columns:1fr}}
+  @media (max-width:720px){.bench{grid-template-columns:1fr}.give-form__row{grid-template-columns:1fr}}
+  @media (max-width:620px){h1{font-size:34px;max-width:100%}.rules li{grid-template-columns:1fr}.ledger-table th,.ledger-table td{padding:8px;font-size:13px}.page{padding-inline:16px}}
+</style>
+
+<script is:inline>
+  const STORAGE_KEY = 'pointcast.commons.ledger.v0';
+  function loadEntries(){try{const r=localStorage.getItem(STORAGE_KEY);const p=r?JSON.parse(r):[];return Array.isArray(p)?p:[]}catch{return[]}}
+  function saveEntries(e){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(e))}catch{}}
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+  function renderEntry(e){const li=document.createElement('li');li.className='entry entry--user';li.innerHTML=`<div class="entry__head"><time>${escapeHtml(e.date)}</time><span class="entry__kind">${escapeHtml(e.kind.toUpperCase())}</span><span class="entry__weight">+${Number(e.weight)||0}</span></div><p class="entry__line"><strong>${escapeHtml(e.giver)}</strong> — ${escapeHtml(e.unit)}</p>${e.note?`<p class="entry__note">${escapeHtml(e.note)}</p>`:''}<p class="entry__toward">→ ${escapeHtml(e.toward)}</p>`;return li}
+  function renderAll(){const a=document.getElementById('local-entries-anchor');if(!a||!a.parentElement)return;document.querySelectorAll('.entry--user').forEach(n=>n.remove());for(const e of loadEntries())a.parentElement.insertBefore(renderEntry(e),a)}
+  function init(){const f=document.getElementById('give-form');if(!f){renderAll();return}if(f.dataset.bound==='1'){renderAll();return}f.dataset.bound='1';f.addEventListener('submit',(ev)=>{ev.preventDefault();const d=new FormData(f);const s=f.querySelector('select[name="kind"]');const o=s&&s.selectedOptions[0];const w=Number((o&&o.dataset.weight)||1);const e={date:new Date().toISOString().slice(0,10),giver:String(d.get('giver')||'').slice(0,60),kind:String(d.get('kind')||''),unit:String(d.get('unit')||'').slice(0,80),weight:w,note:String(d.get('note')||'').slice(0,160),toward:String(d.get('toward')||'First Bench').slice(0,80)};const l=loadEntries();l.push(e);saveEntries(l);f.reset();const t=f.querySelector('input[name="toward"]');if(t)t.value='First Bench';renderAll()});renderAll()}
+  init();document.addEventListener('astro:page-load',init);
+</script>
