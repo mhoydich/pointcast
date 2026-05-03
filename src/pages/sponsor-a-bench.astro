@@ -1,0 +1,180 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { SPONSOR_BENCH } from '../lib/sponsorBench';
+
+const title = `Sponsor a Bench — ${SPONSOR_BENCH.pilot} at Hilltop Park`;
+const description = `${SPONSOR_BENCH.whyHere} $${SPONSOR_BENCH.totalCost} total cost. Browser-local intent-to-donate, no payment processed yet.`;
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'DonateAction',
+  '@id': 'https://pointcast.xyz/sponsor-a-bench',
+  name: title, description, url: 'https://pointcast.xyz/sponsor-a-bench',
+  recipient: { '@type': 'Organization', name: 'PointCast Commons (CLT shell pending)', url: 'https://pointcast.xyz/commons' },
+  price: SPONSOR_BENCH.totalCost,
+  priceCurrency: 'USD',
+};
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/commons">commons</a><span aria-hidden="true">/</span>
+      <span>sponsor-a-bench</span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero__copy">
+        <p class="kicker">FIRST BENCH · {SPONSOR_BENCH.location.toUpperCase()}</p>
+        <h1>One bench. One corner. ${SPONSOR_BENCH.totalCost} total.</h1>
+        <p>{SPONSOR_BENCH.whyHere}</p>
+        <div class="hero__meta">
+          <span>${SPONSOR_BENCH.totalCost} total cost</span>
+          <span>{SPONSOR_BENCH.city}</span>
+          <span>Public bench, no naming rights deal</span>
+        </div>
+      </div>
+      <aside class="card" aria-label="Plaque draft">
+        <div class="plaque">
+          {SPONSOR_BENCH.plaqueDraft.split('\n').map((line) => (<p>{line}</p>))}
+        </div>
+        <p class="card__caption">plaque draft · 4 in × 6 in</p>
+      </aside>
+    </header>
+
+    <section class="section">
+      <p class="kicker">COST</p>
+      <h2>Where the $1,800 goes.</h2>
+      <table class="cost-table">
+        <thead><tr><th>Item</th><th>Cost</th></tr></thead>
+        <tbody>
+          {SPONSOR_BENCH.costBreakdown.map((c) => (
+            <tr><td>{c.item}</td><td class="num">${c.cost}</td></tr>
+          ))}
+          <tr class="total"><td>Total</td><td class="num">${SPONSOR_BENCH.totalCost}</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <p class="kicker">CONTRIBUTION TIERS</p>
+      <h2>Four ways in. Pick whichever fits.</h2>
+      <ol class="tiers">{SPONSOR_BENCH.contributionTiers.map((t) => (
+        <li>
+          <div class="tier__head"><span class="tier__amt">${t.amount}</span><strong>{t.label}</strong></div>
+          <p>{t.detail}</p>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <p class="kicker">INTENT TO DONATE · BROWSER-LOCAL · V0</p>
+        <h2>Mark your intent. We will reach out when the CLT shell is ready.</h2>
+        <p class="lede">No payment is processed here. Stored in your browser only. When the 501(c)(3) shell is filed (see /commons Phase 2), we will email everyone on the public intent list with a real donation link and tax letter.</p>
+      </div>
+      <form class="intent" id="intent-form">
+        <div class="intent__row">
+          <label>Name<input name="name" required maxlength="60" placeholder="As it should appear on the ledger." /></label>
+          <label>Email (optional)<input name="email" type="email" maxlength="120" placeholder="So we can reach you when the shell is ready." /></label>
+        </div>
+        <label>Amount
+          <select name="amount" required>
+            {SPONSOR_BENCH.contributionTiers.map((t) => (<option value={t.amount}>${t.amount} — {t.label}</option>))}
+            <option value="other">Other amount</option>
+          </select>
+        </label>
+        <label>Note (optional)<input name="note" maxlength="160" placeholder="A name for the plaque, or a request, or nothing." /></label>
+        <button type="submit">Mark intent</button>
+        <p class="intent__hint">Stored locally. No card. No commitment. You can clear it anytime.</p>
+      </form>
+
+      <ol class="intents" id="intents">
+        <li class="intents__placeholder">Your local intent will appear here.</li>
+      </ol>
+    </section>
+
+    <section class="section">
+      <p class="kicker">WHAT THIS IS NOT</p>
+      <h2>Three honest disclaimers.</h2>
+      <ol class="rules">{SPONSOR_BENCH.whatItIsNot.map((line, i) => (
+        <li><span>{String(i+1).padStart(2,'0')}</span><p>{line}</p></li>
+      ))}</ol>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <p class="kicker">UNLOCK</p>
+        <h2>What needs to happen before any money moves.</h2>
+        <p class="lede">{SPONSOR_BENCH.unlock}</p>
+      </div>
+      <a class="links__btn" href="/first-sit">RSVP for First Sit (the unlock event) →</a>
+    </section>
+
+    <section class="section links" aria-label="Connected pages">
+      <a href="/commons">Back to PointCast Commons</a>
+      <a href="/marine-layer">Why this bench (Marine Layer)</a>
+      <a href="/first-sit">RSVP for First Sit</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  .page { max-width: 1080px; margin: 0 auto; padding: 20px 20px 88px; }
+  .crumb,.kicker,.tier__amt,.rules span,.hero__meta span { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .crumb { display: flex; flex-wrap: wrap; gap: 8px; color: var(--pc-ink-muted); margin-bottom: 24px; }
+  .kicker { color: #6f4f14; margin: 0 0 8px; }
+  .hero { display: grid; grid-template-columns: minmax(0,1fr) 270px; gap: 34px; align-items: center; padding-bottom: 30px; border-bottom: 2px solid var(--pc-ink); }
+  h1 { font-size: 44px; line-height: 1.05; font-weight: 500; margin: 0 0 16px; max-width: 16ch; }
+  .hero p,.lede { font-size: 16px; line-height: 1.55; color: var(--pc-ink-soft); margin: 0 0 12px; max-width: 68ch; }
+  .hero__meta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; color: #6f4f14; }
+  .card { border: 1px solid #e3bc69; background: #fff4dc; min-height: 270px; display: grid; grid-template-rows: 1fr auto; }
+  .plaque { display: grid; place-items: center; padding: 24px; text-align: center; }
+  .plaque p { margin: 0 0 6px; font-family: 'Times New Roman', serif; font-size: 16px; color: #12110e; }
+  .card__caption { padding: 8px 12px; margin: 0; border-top: 1px solid #e3bc69; font-family: var(--pc-font-mono); font-size: 11px; color: #6f4f14; background: #fff; }
+  .section { padding: 34px 0; border-bottom: 1px solid var(--pc-rule-soft); }
+  .section__head { margin-bottom: 18px; }
+  h2 { font-size: 28px; line-height: 1.12; font-weight: 500; margin: 0 0 8px; }
+  .cost-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e3bc69; }
+  .cost-table th,.cost-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #f0d99a; font-size: 14px; color: var(--pc-ink-soft); }
+  .cost-table thead th { background: #fff4dc; color: #6f4f14; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; }
+  .cost-table .num { font-family: var(--pc-font-mono); text-align: right; color: var(--pc-ink); width: 100px; }
+  .cost-table tr.total td { border-top: 2px solid #6f4f14; font-weight: 500; color: var(--pc-ink); background: #fff4dc; }
+  .tiers { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .tiers li { background: #fff4dc; border-left: 3px solid #6f4f14; padding: 14px 16px; }
+  .tier__head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .tier__amt { color: #6f4f14; }
+  .tiers strong { font-weight: 500; font-size: 18px; }
+  .tiers p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .rules li { display: grid; grid-template-columns: 48px 1fr; gap: 14px; padding: 12px 14px; background: #fff4dc; border-left: 3px solid #6f4f14; }
+  .rules span { color: #6f4f14; padding-top: 2px; }
+  .rules p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .intent { display: grid; gap: 10px; border: 1px solid #e3bc69; background: #fff; padding: 16px; margin-bottom: 18px; }
+  .intent__row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .intent label { display: flex; flex-direction: column; gap: 4px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #6f4f14; }
+  .intent input,.intent select { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #e3bc69; background: #fff; color: var(--pc-ink); border-radius: 0; }
+  .intent button { justify-self: start; background: #6f4f14; color: #fff; border: 0; padding: 10px 16px; font-family: var(--pc-font-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+  .intent button:hover { background: #8a6420; }
+  .intent__hint { margin: 0; font-size: 12px; color: var(--pc-ink-muted); }
+  .intents { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .intents__placeholder,.intents__line { margin: 0; padding: 10px 14px; border-left: 3px solid #e3bc69; background: #fff8e8; font-size: 14px; color: var(--pc-ink-soft); }
+  .intents__placeholder { border-left-style: dashed; color: var(--pc-ink-muted); font-family: var(--pc-font-mono); font-size: 11px; }
+  .intents__line strong { color: var(--pc-ink); }
+  .intents__line .intents__amt { color: #6f4f14; font-family: var(--pc-font-mono); margin-left: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a,.links__btn { border: 1px solid #6f4f14; color: #6f4f14; background: #fff; padding: 10px 12px; font-size: 14px; }
+  .links__btn { display: inline-block; background: #6f4f14; color: #fff; margin-top: 8px; }
+  @media (max-width:900px){.hero{grid-template-columns:1fr}.card{max-width:320px}}
+  @media (max-width:620px){h1{font-size:30px;max-width:100%}.intent__row{grid-template-columns:1fr}.rules li{grid-template-columns:1fr}.page{padding-inline:16px}}
+</style>
+
+<script is:inline>
+  const KEY = 'pointcast.sponsor-a-bench.intent.v0';
+  function load(){try{const r=localStorage.getItem(KEY);const p=r?JSON.parse(r):[];return Array.isArray(p)?p:[]}catch{return[]}}
+  function save(l){try{localStorage.setItem(KEY,JSON.stringify(l))}catch{}}
+  function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+  function render(){const list=document.getElementById('intents');if(!list)return;const items=load();list.innerHTML='';if(!items.length){const li=document.createElement('li');li.className='intents__placeholder';li.textContent='Your local intent will appear here.';list.appendChild(li);return}for(const i of items){const li=document.createElement('li');li.className='intents__line';li.innerHTML=`<strong>${esc(i.name)}</strong><span class="intents__amt">$${esc(String(i.amount))}</span>${i.note?` — ${esc(i.note)}`:''}`;list.appendChild(li)}}
+  function init(){const f=document.getElementById('intent-form');if(!f){render();return}if(f.dataset.bound==='1'){render();return}f.dataset.bound='1';f.addEventListener('submit',(ev)=>{ev.preventDefault();const d=new FormData(f);const i={at:new Date().toISOString(),name:String(d.get('name')||'').slice(0,60),email:String(d.get('email')||'').slice(0,120),amount:String(d.get('amount')||''),note:String(d.get('note')||'').slice(0,160)};const l=load();l.push(i);save(l);f.reset();render()});render()}
+  init();document.addEventListener('astro:page-load',init);
+</script>
