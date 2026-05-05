@@ -1,0 +1,208 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { LOCAL_AREA_RADIUS } from '../lib/localAreas';
+import {
+  FIELD_WALKS, GEOLOGICAL_SCALES, GEOLOGY_PRACTICES,
+  GEOLOGY_PRINCIPLES, STONES,
+} from '../lib/geology';
+
+const title = 'Geology — University of El Segundo (Track 08)';
+const description = 'The ground beneath the marine layer. Three scales (local · national · global), eight stones paired to Nouns, four field walks tied to Marine Layer locations, and a small set of practices that bridge mineralogy to attention.';
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'Course',
+  '@id': 'https://pointcast.xyz/geology',
+  name: title, description, url: 'https://pointcast.xyz/geology',
+  provider: { '@type': 'EducationalOrganization', name: 'University of El Segundo', url: 'https://pointcast.xyz/university-of-el-segundo' },
+  about: { '@type': 'Thing', name: 'Geology of the South Bay and beyond' },
+  areaServed: {
+    '@type': 'GeoCircle',
+    geoMidpoint: { '@type': 'GeoCoordinates', latitude: LOCAL_AREA_RADIUS.anchor.coords.latitude, longitude: LOCAL_AREA_RADIUS.anchor.coords.longitude },
+    geoRadius: LOCAL_AREA_RADIUS.radiusMeters,
+  },
+};
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/geology.json', title: 'Geology (JSON)' }]}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/university-of-el-segundo">university-of-el-segundo</a><span aria-hidden="true">/</span>
+      <span>geology</span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero__copy">
+        <p class="kicker">UES TRACK 08 · GEOLOGY · LOCAL · NATIONAL · GLOBAL</p>
+        <h1>The ground beneath the marine layer.</h1>
+        <p>Geology is the long pour. Marine Layer teaches us to sit; Geology teaches us what we are sitting on. Three scales — the 25-mile radius, the state of California, the planet — eight stones with their mineralogy and their metaphysical inheritance, four field walks, and the practice of treating each Noun as a stone with properties we are listening for.</p>
+        <p class="hero__meta">
+          <span>{STONES.length} stones</span>
+          <span>{GEOLOGICAL_SCALES.length} scales</span>
+          <span>{FIELD_WALKS.length} field walks</span>
+        </p>
+      </div>
+      <aside class="card" aria-label="Stratigraphy">
+        <div class="strata">
+          <span class="strata__layer strata__layer--anthro" title="Anthropocene"></span>
+          <span class="strata__layer strata__layer--quat" title="Quaternary"></span>
+          <span class="strata__layer strata__layer--neo" title="Neogene"></span>
+          <span class="strata__layer strata__layer--meso" title="Mesozoic"></span>
+          <span class="strata__layer strata__layer--paleo" title="Paleozoic"></span>
+          <span class="strata__layer strata__layer--proto" title="Proterozoic / BIF"></span>
+          <span class="strata__layer strata__layer--archaean" title="Archaean"></span>
+        </div>
+        <p class="card__caption">younger above · older below</p>
+      </aside>
+    </header>
+
+    <section class="section">
+      <p class="kicker">PRINCIPLES</p>
+      <h2>Seven rules for standing on the ground.</h2>
+      <ol class="rules">{GEOLOGY_PRINCIPLES.map((p, i) => (
+        <li><span>{String(i+1).padStart(2,'0')}</span><p>{p}</p></li>
+      ))}</ol>
+    </section>
+
+    <section class="section">
+      <div class="section__head"><p class="kicker">SCALES</p><h2>Three scales. Same ground.</h2></div>
+      <ol class="scales">{GEOLOGICAL_SCALES.map((s) => (
+        <li class={`scale scale--${s.level}`}>
+          <div class="scale__head"><span class="scale__level">{s.level.toUpperCase()}</span><span class="scale__span">{s.span}</span></div>
+          <h3>{s.label}</h3>
+          <ul>{s.features.map((f) => (<li>{f}</li>))}</ul>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <p class="kicker">STONE STUDY · NOUN PAIRINGS</p>
+        <h2>Eight stones. Eight Nouns. One method.</h2>
+        <p class="lede">Each stone gets its mineralogy (the part that is verifiable), its folk and metaphysical inheritance (the part that listens), and a paired Noun chosen to rhyme with the stone visually or thematically. Nouns at noun.pics are CC0; pair them with a mineral to say <em>this object has properties we are listening for</em>.</p>
+      </div>
+      <ol class="stones">{STONES.map((s) => (
+        <li class={`stone stone--${s.scale}`}>
+          <div class="stone__noun">
+            <a href={`https://noun.pics/${s.nounSeed}.svg`} target="_blank" rel="noopener" aria-label={`Open Noun ${s.nounSeed}`}>
+              <img src={`https://noun.pics/${s.nounSeed}.svg`} alt={`Noun ${s.nounSeed}`} loading="lazy" width="160" height="160" />
+            </a>
+            <p class="stone__seed">NOUN {String(s.nounSeed).padStart(4,'0')}</p>
+          </div>
+          <div class="stone__body">
+            <div class="stone__head"><span class="stone__scale">{s.scale.toUpperCase()}</span></div>
+            <h3>{s.name}</h3>
+            <dl>
+              <div><dt>Mineralogy</dt><dd>{s.mineralogy}</dd></div>
+              <div><dt>Where</dt><dd>{s.whereToFind}</dd></div>
+              <div><dt>Metaphysical</dt><dd>{s.metaphysicalProperty}</dd></div>
+              <div><dt>Pairing</dt><dd>{s.pairingNote}</dd></div>
+            </dl>
+          </div>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="section">
+      <div class="section__head"><p class="kicker">FIELD WALKS</p><h2>Four walks where the ground reads aloud.</h2></div>
+      <ol class="walks">{FIELD_WALKS.map((w) => (
+        <li class="walk">
+          <h3>{w.title}</h3>
+          <p class="walk__place">{w.place}</p>
+          <dl>
+            <div><dt>Read</dt><dd>{w.read}</dd></div>
+            <div><dt>Bring</dt><dd>{w.bring}</dd></div>
+            <div><dt>Take</dt><dd>{w.take}</dd></div>
+          </dl>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="section">
+      <div class="section__head"><p class="kicker">PRACTICES</p><h2>Three practices the ground teaches.</h2></div>
+      <ol class="practices">{GEOLOGY_PRACTICES.map((p) => (
+        <li><h3>{p.name}</h3><p>{p.detail}</p></li>
+      ))}</ol>
+    </section>
+
+    <section class="section links" aria-label="Connected pages">
+      <a href="/marine-layer">Marine Layer (sit on this ground)</a>
+      <a href="/commons">PointCast Commons (steward this ground)</a>
+      <a href="/civic-layer">Civic Layer (decide on this ground)</a>
+      <a href="/university-of-el-segundo">Back to UES tracks</a>
+      <a href="/geology.json">JSON</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  .page { max-width: 1080px; margin: 0 auto; padding: 20px 20px 88px; }
+  .crumb,.kicker,.scale__level,.scale__span,.stone__scale,.rules span,.hero__meta span { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .crumb { display: flex; flex-wrap: wrap; gap: 8px; color: var(--pc-ink-muted); margin-bottom: 24px; }
+  .kicker { color: #6b3a1a; margin: 0 0 8px; }
+  .hero { display: grid; grid-template-columns: minmax(0,1fr) 270px; gap: 34px; align-items: center; padding-bottom: 30px; border-bottom: 2px solid var(--pc-ink); }
+  h1 { font-size: 44px; line-height: 1.05; font-weight: 500; margin: 0 0 16px; max-width: 16ch; }
+  .hero p,.lede { font-size: 16px; line-height: 1.55; color: var(--pc-ink-soft); margin: 0 0 12px; max-width: 68ch; }
+  .lede em { font-style: italic; color: var(--pc-ink); }
+  .hero__meta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; color: #6b3a1a; }
+  .card { border: 1px solid #d8b48f; background: #f3e7d4; min-height: 270px; display: grid; grid-template-rows: 1fr auto; }
+  .strata { display: grid; grid-template-rows: repeat(7, 1fr); width: 100%; height: 100%; }
+  .strata__layer { width: 100%; height: 100%; border-bottom: 1px solid rgba(18,17,14,.18); }
+  .strata__layer--anthro    { background: repeating-linear-gradient(45deg,#888 0 4px,#aaa 4px 8px); }
+  .strata__layer--quat      { background: #d8b48f; }
+  .strata__layer--neo       { background: #b88a5a; }
+  .strata__layer--meso      { background: #8a5e2d; }
+  .strata__layer--paleo     { background: #6b3a1a; }
+  .strata__layer--proto     { background: #8a2820; }
+  .strata__layer--archaean  { background: #2a1a10; }
+  .card__caption { padding: 8px 12px; margin: 0; border-top: 1px solid #d8b48f; font-family: var(--pc-font-mono); font-size: 11px; color: #6b3a1a; background: #fff; }
+  .section { padding: 34px 0; border-bottom: 1px solid var(--pc-rule-soft); }
+  .section__head { margin-bottom: 18px; }
+  h2 { font-size: 28px; line-height: 1.12; font-weight: 500; margin: 0 0 8px; }
+  .rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .rules li { display: grid; grid-template-columns: 48px 1fr; gap: 14px; padding: 12px 14px; background: #f3e7d4; border-left: 3px solid #6b3a1a; }
+  .rules span { color: #6b3a1a; padding-top: 2px; }
+  .rules p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .scales { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .scale { padding: 16px 18px; border: 1px solid #d8b48f; background: #fdf7ec; }
+  .scale--local { border-left: 4px solid #d8b48f; }
+  .scale--national { border-left: 4px solid #8a5e2d; }
+  .scale--global { border-left: 4px solid #2a1a10; }
+  .scale__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .scale__level { color: #6b3a1a; }
+  .scale__span { color: var(--pc-ink-muted); }
+  .scale h3 { font-size: 20px; font-weight: 500; margin: 0 0 8px; }
+  .scale ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .scale ul li { padding: 6px 10px; border-left: 2px solid #d8b48f; background: #fff; font-size: 14px; line-height: 1.45; color: var(--pc-ink-soft); }
+  .stones { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .stone { display: grid; grid-template-columns: 200px 1fr; gap: 18px; padding: 16px; border: 1px solid #d8b48f; background: #fdf7ec; }
+  .stone__noun { display: grid; gap: 6px; place-items: center; }
+  .stone__noun img { width: 160px; height: 160px; image-rendering: pixelated; background: #fff4dc; border: 1px solid #d8b48f; }
+  .stone__seed { margin: 0; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; color: #6b3a1a; }
+  .stone__head { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+  .stone__scale { color: #6b3a1a; background: #fff; border: 1px solid #d8b48f; padding: 2px 6px; }
+  .stone--local .stone__scale { background: #f3e7d4; }
+  .stone--national .stone__scale { background: #e3c9a0; }
+  .stone--global .stone__scale { background: #c9a577; color: #fff; }
+  .stone h3 { font-size: 22px; font-weight: 500; margin: 0 0 10px; }
+  .stone dl { margin: 0; display: grid; gap: 6px; }
+  .stone dl > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid #ead8b8; }
+  .stone dl > div:first-child { border-top: 0; }
+  .stone dt { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #6b3a1a; padding-top: 2px; }
+  .stone dd { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .walks,.practices { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .walk,.practices li { border: 1px solid #d8b48f; background: #fdf7ec; padding: 14px 16px; }
+  .walk h3,.practices h3 { font-size: 18px; font-weight: 500; margin: 0 0 6px; }
+  .walk__place { margin: 0 0 8px; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; color: #6b3a1a; }
+  .walk dl { margin: 0; display: grid; gap: 6px; }
+  .walk dl > div { display: grid; grid-template-columns: 70px 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid #ead8b8; }
+  .walk dl > div:first-child { border-top: 0; }
+  .walk dt { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #6b3a1a; padding-top: 2px; }
+  .walk dd { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .practices p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-ink-soft); }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { border: 1px solid #6b3a1a; color: #6b3a1a; background: #fff; padding: 10px 12px; font-size: 14px; }
+  @media (max-width:900px){.hero{grid-template-columns:1fr}.card{max-width:320px}.stone{grid-template-columns:1fr}.stone__noun img{width:140px;height:140px}.walks,.practices{grid-template-columns:1fr}}
+  @media (max-width:620px){h1{font-size:30px;max-width:100%}.rules li{grid-template-columns:1fr}.page{padding-inline:16px}}
+</style>
