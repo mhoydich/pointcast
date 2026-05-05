@@ -1,0 +1,240 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { ABSTRACT, PAPER_META, PAPER_NOTES, PLATES, REFERENCES, SECTIONS } from '../lib/walkmanPaper';
+
+const title = `${PAPER_META.title} — UES Working Paper`;
+const description = `A scholarly companion to UES-WP-2026-04 (Trapper Keeper). The Sony Walkman (1979–2010) as the audio half of a two-object pre-digital personal-architecture system. ${PAPER_META.publication}.`;
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'ScholarlyArticle',
+  '@id': 'https://pointcast.xyz/walkman',
+  headline: PAPER_META.title,
+  name: PAPER_META.title,
+  abstract: ABSTRACT,
+  url: 'https://pointcast.xyz/walkman',
+  isPartOf: { '@type': 'Periodical', name: PAPER_META.publication },
+  datePublished: PAPER_META.date,
+  identifier: PAPER_META.doi,
+  keywords: PAPER_META.keywords.join(', '),
+  author: PAPER_META.authors.map((a) => ({ '@type': 'Person', name: a.name, affiliation: { '@type': 'Organization', name: a.dept } })),
+  publisher: { '@type': 'EducationalOrganization', name: PAPER_META.affiliation, url: 'https://pointcast.xyz/university-of-el-segundo' },
+  citation: { '@type': 'CreativeWork', name: PAPER_META.companionPaper.title, url: PAPER_META.companionPaper.url },
+};
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/walkman.json', title: 'Working paper (JSON)' }]}>
+  <div class="paper">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/university-of-el-segundo">university-of-el-segundo</a><span aria-hidden="true">/</span>
+      <span>walkman</span>
+    </nav>
+
+    <header class="masthead">
+      <div class="masthead__rule"></div>
+      <p class="masthead__pub">{PAPER_META.publication}</p>
+      <p class="masthead__no">{PAPER_META.paperNumber}</p>
+      <p class="masthead__diptych">Diptych companion to <a href={PAPER_META.companionPaper.url}>{PAPER_META.companionPaper.paperNumber}</a></p>
+    </header>
+
+    <article class="article">
+      <h1>{PAPER_META.title}</h1>
+
+      <ol class="byline">{PAPER_META.authors.map((a) => (
+        <li><strong>{a.name}</strong> · {a.dept} · {PAPER_META.affiliation} · <a href={`mailto:${a.email}`}>{a.email}</a></li>
+      ))}</ol>
+
+      <p class="meta">{PAPER_META.date} · DOI {PAPER_META.doi} · Keywords: {PAPER_META.keywords.join(', ')}.</p>
+
+      <section class="abstract">
+        <h2>Abstract</h2>
+        <p>{ABSTRACT}</p>
+      </section>
+
+      <div class="body">
+        {SECTIONS.map((s) => (
+          <section class="sec" id={`s-${s.number}`}>
+            <h2><span class="sec__no">{s.number}</span> {s.title}</h2>
+            {s.body.map((p) => (<p set:html={p} />))}
+            {s.footnotes && s.footnotes.length > 0 && (
+              <ol class="footnotes">{s.footnotes.map((f) => (
+                <li id={`fn-${s.number}-${f.mark}`}><sup>{f.mark}</sup> <span set:html={f.text} /></li>
+              ))}</ol>
+            )}
+          </section>
+        ))}
+
+        <section class="sec plates" id="plates">
+          <h2><span class="sec__no">A</span> Appendix: Specimen Plates</h2>
+          <p>The plates below are reconstructions, not photographs. Each carries a caption and a citation key.</p>
+          <ol class="plate-list">{PLATES.map((p) => (
+            <li class={`plate plate--${p.era}`}>
+              <figure>
+                {p.era === 'tps-l2' && (
+                  <svg viewBox="0 0 280 320" class="plate-art" aria-hidden="true">
+                    <rect width="280" height="320" fill="#e8e4d8" />
+                    <rect x="40" y="60" width="200" height="200" rx="8" fill="#c5c8cc" stroke="#1a1a1a" stroke-width="2" />
+                    <rect x="40" y="120" width="200" height="14" fill="#2a5a8a" />
+                    <rect x="55" y="80" width="170" height="32" fill="#1a1a1a" />
+                    <text x="140" y="102" font-family="monospace" font-size="11" text-anchor="middle" fill="#e8e4d8" letter-spacing="2">SONY WALKMAN TPS-L2</text>
+                    <g fill="#3a3a3a" stroke="#1a1a1a" stroke-width="1.5">
+                      <rect x="55" y="160" width="32" height="20" />
+                      <rect x="92" y="160" width="32" height="20" />
+                      <rect x="129" y="160" width="32" height="20" />
+                      <rect x="166" y="160" width="32" height="20" />
+                      <rect x="203" y="160" width="22" height="20" />
+                    </g>
+                    <text x="71" y="174" font-family="monospace" font-size="8" text-anchor="middle" fill="#e8e4d8">PLAY</text>
+                    <text x="108" y="174" font-family="monospace" font-size="8" text-anchor="middle" fill="#e8e4d8">STOP</text>
+                    <text x="145" y="174" font-family="monospace" font-size="8" text-anchor="middle" fill="#e8e4d8">FF</text>
+                    <text x="182" y="174" font-family="monospace" font-size="8" text-anchor="middle" fill="#e8e4d8">REW</text>
+                    <text x="214" y="174" font-family="monospace" font-size="7" text-anchor="middle" fill="#e8e4d8">PSE</text>
+                    <rect x="60" y="200" width="160" height="50" fill="#1a1a1a" stroke="#1a1a1a" />
+                    <rect x="80" y="218" width="120" height="14" fill="#5a5450" />
+                    <circle cx="98" cy="225" r="10" fill="#1a1a1a" />
+                    <circle cx="182" cy="225" r="10" fill="#1a1a1a" />
+                    <circle cx="98" cy="225" r="3" fill="#5a5450" />
+                    <circle cx="182" cy="225" r="3" fill="#5a5450" />
+                    <circle cx="100" cy="55" r="3" fill="#1a1a1a" />
+                    <circle cx="180" cy="55" r="3" fill="#1a1a1a" />
+                    <text x="140" y="290" font-family="serif" font-size="11" text-anchor="middle" fill="#1a1a1a" font-style="italic">Two 3.5mm headphone jacks (top edge)</text>
+                  </svg>
+                )}
+                {p.era === 'mdr3' && (
+                  <svg viewBox="0 0 280 320" class="plate-art" aria-hidden="true">
+                    <rect width="280" height="320" fill="#e8e4d8" />
+                    <circle cx="140" cy="160" r="80" fill="#1a1a1a" />
+                    <circle cx="140" cy="160" r="62" fill="#e85a1a" />
+                    <circle cx="140" cy="160" r="48" fill="#d04a14" />
+                    <g fill="none" stroke="#3a3a3a" stroke-width="1" opacity="0.5">
+                      {Array.from({length:24}).map((_, i) => (<line x1="140" y1="160" x2={140 + Math.cos(i*Math.PI/12)*48} y2={160 + Math.sin(i*Math.PI/12)*48} />))}
+                    </g>
+                    <circle cx="140" cy="160" r="14" fill="#1a1a1a" />
+                    <text x="140" y="280" font-family="serif" font-size="11" text-anchor="middle" fill="#1a1a1a" font-style="italic">Sony MDR-3 · ~1.4 oz</text>
+                    <text x="140" y="296" font-family="monospace" font-size="9" text-anchor="middle" fill="#5a5450" letter-spacing="1">orange foam · 30mm driver</text>
+                  </svg>
+                )}
+                {p.era === 'mixtape' && (
+                  <svg viewBox="0 0 280 320" class="plate-art" aria-hidden="true">
+                    <rect width="280" height="320" fill="#e8e4d8" />
+                    <rect x="30" y="100" width="220" height="130" rx="6" fill="#f4ecd9" stroke="#1a1a1a" stroke-width="2" />
+                    <rect x="50" y="120" width="180" height="48" fill="#fff" stroke="#1a1a1a" stroke-width="1" />
+                    <text x="140" y="142" font-family="cursive, serif" font-size="14" text-anchor="middle" fill="#2a3a8a" font-style="italic">FOR M,</text>
+                    <text x="140" y="160" font-family="cursive, serif" font-size="14" text-anchor="middle" fill="#2a3a8a" font-style="italic">SUMMER 89</text>
+                    <g transform="translate(140 200)">
+                      <circle cx="-40" cy="0" r="20" fill="#3a3a3a" stroke="#1a1a1a" stroke-width="1.5" />
+                      <circle cx="-40" cy="0" r="6" fill="#1a1a1a" />
+                      <circle cx="40" cy="0" r="20" fill="#3a3a3a" stroke="#1a1a1a" stroke-width="1.5" />
+                      <circle cx="40" cy="0" r="6" fill="#1a1a1a" />
+                      <rect x="-30" y="-3" width="60" height="6" fill="#5a5450" />
+                    </g>
+                    <text x="140" y="270" font-family="serif" font-size="11" text-anchor="middle" fill="#1a1a1a" font-style="italic">90-minute Compact Cassette · side A label</text>
+                  </svg>
+                )}
+                {p.era === 'dual-jack' && (
+                  <svg viewBox="0 0 280 320" class="plate-art" aria-hidden="true">
+                    <rect width="280" height="320" fill="#e8e4d8" />
+                    <rect x="100" y="130" width="80" height="50" fill="#c5c8cc" stroke="#1a1a1a" stroke-width="2" />
+                    <text x="140" y="160" font-family="monospace" font-size="9" text-anchor="middle" fill="#1a1a1a" letter-spacing="1">TPS-L2</text>
+                    <circle cx="118" cy="130" r="5" fill="#1a1a1a" />
+                    <circle cx="162" cy="130" r="5" fill="#1a1a1a" />
+                    <line x1="118" y1="125" x2="50" y2="60" stroke="#1a1a1a" stroke-width="2" />
+                    <line x1="162" y1="125" x2="230" y2="60" stroke="#1a1a1a" stroke-width="2" />
+                    <circle cx="50" cy="50" r="22" fill="#e85a1a" stroke="#1a1a1a" stroke-width="1.5" />
+                    <circle cx="50" cy="50" r="6" fill="#1a1a1a" />
+                    <circle cx="230" cy="50" r="22" fill="#e85a1a" stroke="#1a1a1a" stroke-width="1.5" />
+                    <circle cx="230" cy="50" r="6" fill="#1a1a1a" />
+                    <text x="50" y="100" font-family="monospace" font-size="9" text-anchor="middle" fill="#1a1a1a">LISTENER A</text>
+                    <text x="230" y="100" font-family="monospace" font-size="9" text-anchor="middle" fill="#1a1a1a">LISTENER B</text>
+                    <text x="140" y="220" font-family="serif" font-size="13" text-anchor="middle" fill="#1a1a1a" font-style="italic">"music is a social experience"</text>
+                    <text x="140" y="244" font-family="monospace" font-size="9" text-anchor="middle" fill="#5a5450" letter-spacing="1">— Sony, internal memo, April 1979</text>
+                  </svg>
+                )}
+                <figcaption><strong>{p.figure}.</strong> {p.caption}</figcaption>
+              </figure>
+            </li>
+          ))}</ol>
+        </section>
+
+        <section class="sec acks">
+          <h2><span class="sec__no">B</span> Acknowledgments</h2>
+          <p>{PAPER_NOTES.acknowledgments}</p>
+        </section>
+
+        <section class="sec series-note">
+          <h2><span class="sec__no">S</span> Series Note</h2>
+          <p>{PAPER_NOTES.seriesNote}</p>
+        </section>
+
+        <section class="sec refs" id="references">
+          <h2><span class="sec__no">R</span> References</h2>
+          <ol>{REFERENCES.map((r) => (<li id={`ref-${r.id}`} set:html={r.cite} />))}</ol>
+        </section>
+
+        <section class="sec colophon">
+          <h2><span class="sec__no">C</span> Colophon</h2>
+          <p><em>{PAPER_NOTES.uesNote}</em> Set in JetBrains Mono and Georgia. Specimen plates are SVG reconstructions, not photographs of recovered objects. The text is a tribute. The voice is scholarly; the affection is sincere.</p>
+          <p class="ref-back"><a href="/trapper-keeper">← UES-WP-2026-04 · Trapper Keeper</a> · <a href="/university-of-el-segundo">UES tracks</a> · <a href="/marine-layer">Marine Layer</a> · <a href="/commons">Commons</a> · <a href="/walkman.json">JSON</a></p>
+        </section>
+      </div>
+    </article>
+  </div>
+</BlockLayout>
+
+<style>
+  .paper { max-width: 760px; margin: 0 auto; padding: 0 24px 88px; background: #fdf9ee; color: #1a1a1a; font-family: Georgia, "Times New Roman", serif; }
+  .crumb { padding: 18px 0 12px; display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; }
+  .crumb a { color: #1a1a1a; text-decoration: underline; text-underline-offset: 3px; }
+
+  .masthead { padding: 14px 0 18px; }
+  .masthead__rule { height: 6px; background: #1a1a1a; margin: 0 0 8px; }
+  .masthead__pub { margin: 0; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; }
+  .masthead__no { margin: 4px 0 0; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; }
+  .masthead__diptych { margin: 4px 0 0; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; font-style: italic; }
+  .masthead__diptych a { color: #1a1a1a; }
+
+  .article h1 { font-family: Georgia, serif; font-size: 38px; line-height: 1.15; font-weight: 700; margin: 24px 0 14px; max-width: 26ch; }
+  .byline { list-style: none; padding: 0; margin: 0 0 8px; font-size: 14px; font-style: italic; }
+  .byline li { margin-bottom: 4px; }
+  .byline a { color: inherit; }
+  .meta { margin: 0 0 28px; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .04em; color: #5a5450; }
+
+  .abstract { padding: 14px 18px; margin: 0 0 28px; background: #f4ecd9; border-left: 4px solid #1a1a1a; border-right: 4px solid #1a1a1a; }
+  .abstract h2 { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; margin: 0 0 8px; }
+  .abstract p { margin: 0; font-size: 14px; line-height: 1.6; font-style: italic; }
+
+  .body { font-size: 16px; line-height: 1.65; }
+  .sec { margin: 0 0 28px; }
+  .sec h2 { font-size: 19px; line-height: 1.25; font-weight: 700; margin: 24px 0 10px; padding-top: 10px; border-top: 1px solid #1a1a1a; display: flex; gap: 10px; align-items: baseline; }
+  .sec__no { font-family: var(--pc-font-mono); font-size: 13px; letter-spacing: .08em; color: #2a5a8a; min-width: 24px; }
+  .sec p { margin: 0 0 12px; }
+  .sec p em { font-style: italic; }
+  .sec p strong { font-weight: 700; }
+  .sec p sup { font-size: .75em; }
+
+  .footnotes { list-style: none; padding: 12px 0 0; margin: 16px 0 0; border-top: 1px solid #c8c4b3; font-size: 13px; line-height: 1.55; color: #2a2a2a; }
+  .footnotes li { margin-bottom: 6px; padding-left: 16px; position: relative; }
+  .footnotes li sup { position: absolute; left: 0; top: 0; font-family: var(--pc-font-mono); font-size: 11px; color: #2a5a8a; }
+
+  .plate-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+  .plate-list li { background: #fff; border: 1px solid #1a1a1a; padding: 10px; }
+  .plate-art { width: 100%; height: auto; display: block; aspect-ratio: 280 / 320; }
+  figcaption { margin-top: 10px; font-size: 12px; line-height: 1.5; color: #2a2a2a; }
+  figcaption strong { font-weight: 700; }
+
+  .acks p,.series-note p { font-style: italic; }
+  .refs ol { padding-left: 20px; font-size: 13px; line-height: 1.55; }
+  .refs li { margin-bottom: 8px; }
+  .refs li em { font-style: italic; }
+
+  .colophon p { font-size: 13px; }
+  .colophon a { color: inherit; }
+  .ref-back { margin-top: 14px; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .12em; }
+
+  @media (max-width: 620px) {
+    .article h1 { font-size: 28px; }
+    .plate-list { grid-template-columns: 1fr; }
+    .paper { padding-inline: 18px; }
+  }
+</style>
