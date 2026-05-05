@@ -1,0 +1,291 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { RULES, STONE_DECK, exchange } from '../lib/stoneGame';
+
+const title = 'STONE ENERGIES — a card game';
+const description = 'A brutalist + midcentury-modern card game of 32 stones, each carrying a four-axis energy profile (Pressure, Electricity, Light, Memory). Card art is rendered programmatically; full ChatGPT image prompts are available at /stone-game.json for regenerating the deck with AI imagery.';
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'Game',
+  '@id': 'https://pointcast.xyz/stone-game',
+  name: title, description, url: 'https://pointcast.xyz/stone-game',
+  numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 4 },
+};
+
+const sampleA = STONE_DECK.find((c) => c.id === 'tourmaline-schorl')!;
+const sampleB = STONE_DECK.find((c) => c.id === 'calcite')!;
+const sampleResult = exchange(sampleA, sampleB);
+
+const formMap: Record<string, string> = {
+  circle:'<circle cx="100" cy="100" r="56"/>',
+  square:'<rect x="48" y="48" width="104" height="104"/>',
+  hexagon:'<polygon points="100,40 158,72 158,128 100,160 42,128 42,72"/>',
+  triangle:'<polygon points="100,42 162,160 38,160"/>',
+  arc:'<path d="M 40 160 A 70 70 0 0 1 160 160" stroke-width="22" stroke="currentColor" fill="none"/>',
+  cross:'<rect x="78" y="40" width="44" height="120"/><rect x="40" y="78" width="120" height="44"/>',
+  oval:'<ellipse cx="100" cy="100" rx="62" ry="42"/>',
+};
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/stone-game.json', title: 'Stone game (JSON, includes prompts)' }]}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/geology">geology</a><span aria-hidden="true">/</span>
+      <span>stone-game</span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero__bar"></div>
+      <p class="kicker">UES TRACK 08 · STONE ENERGIES · 32 CARDS · 4 AXES</p>
+      <h1>STONE / ENERGIES.</h1>
+      <p class="lede">A card game in which 32 stones exchange energy across four axes — <strong>pressure</strong>, <strong>electricity</strong>, <strong>light</strong>, and <strong>memory</strong>. Pair two cards. Compute the difference. Watch the gradient flow. Brutalist composition, midcentury palette. Card art is rendered programmatically below; the full ChatGPT/DALL-E prompt for each card is at <a href="/stone-game.json">/stone-game.json</a>.</p>
+    </header>
+
+    <section class="rules">
+      <p class="kicker">RULES · ONE PAGE</p>
+      <h2>How to play.</h2>
+      <ol class="rules__steps">{RULES.turn.map((step, i) => (
+        <li><span>{String(i+1).padStart(2,'0')}</span><p>{step}</p></li>
+      ))}</ol>
+      <p class="rules__win"><strong>Win condition:</strong> {RULES.goal}</p>
+      <p class="rules__phil"><strong>Philosophical win:</strong> {RULES.philosophicalWin}</p>
+    </section>
+
+    <section class="axes">
+      <p class="kicker">FOUR AXES</p>
+      <h2>What the energies are.</h2>
+      <ol class="axes__list">
+        <li class="ax ax--p"><span>PRESSURE</span><p>{RULES.axes.pressure}</p></li>
+        <li class="ax ax--e"><span>ELECTRICITY</span><p>{RULES.axes.electricity}</p></li>
+        <li class="ax ax--l"><span>LIGHT</span><p>{RULES.axes.light}</p></li>
+        <li class="ax ax--m"><span>MEMORY</span><p>{RULES.axes.memory}</p></li>
+      </ol>
+    </section>
+
+    <section class="exchange-demo">
+      <p class="kicker">SAMPLE EXCHANGE · LIVE</p>
+      <h2>Pair two cards. Watch the math.</h2>
+      <p class="lede">Click any two cards in the deck below to compute the exchange. Default pairing: <strong>{sampleA.name}</strong> versus <strong>{sampleB.name}</strong>.</p>
+      <div class="exchange" id="exchange">
+        <div class="exchange__caller" id="ex-caller" data-id={sampleA.id}>
+          <p class="exchange__label">CALLER</p>
+          <p class="exchange__name">{sampleA.name}</p>
+        </div>
+        <div class="exchange__bars" id="ex-bars">
+          <div class="bar"><span class="bar__lab">PRESSURE</span><span class="bar__val" data-axis="pressure">{sampleResult.perAxis.pressure >= 0 ? '+' : ''}{sampleResult.perAxis.pressure}</span></div>
+          <div class="bar"><span class="bar__lab">ELECTRICITY</span><span class="bar__val" data-axis="electricity">{sampleResult.perAxis.electricity >= 0 ? '+' : ''}{sampleResult.perAxis.electricity}</span></div>
+          <div class="bar"><span class="bar__lab">LIGHT</span><span class="bar__val" data-axis="light">{sampleResult.perAxis.light >= 0 ? '+' : ''}{sampleResult.perAxis.light}</span></div>
+          <div class="bar"><span class="bar__lab">MEMORY</span><span class="bar__val" data-axis="memory">{sampleResult.perAxis.memory >= 0 ? '+' : ''}{sampleResult.perAxis.memory}</span></div>
+        </div>
+        <div class="exchange__total" id="ex-total" data-verdict={sampleResult.verdict}>
+          <p class="exchange__label">TOTAL</p>
+          <p class="exchange__num">{sampleResult.total >= 0 ? '+' : ''}{sampleResult.total}</p>
+          <p class="exchange__verdict">{sampleResult.verdict.toUpperCase()}</p>
+        </div>
+        <div class="exchange__opponent" id="ex-opponent" data-id={sampleB.id}>
+          <p class="exchange__label">OPPONENT</p>
+          <p class="exchange__name">{sampleB.name}</p>
+        </div>
+      </div>
+      <p class="exchange__hint">Click a card to set as <strong>caller</strong>. Shift-click or long-press to set as <strong>opponent</strong>.</p>
+    </section>
+
+    <section class="deck">
+      <p class="kicker">THE DECK · 32 CARDS</p>
+      <h2>Stone Energies, complete.</h2>
+      <ol class="cards">{STONE_DECK.map((c) => (
+        <li class={`card card--${c.form}`} data-id={c.id} data-energies={JSON.stringify(c.energies)} data-name={c.name} tabindex="0">
+          <div class="card__art" style={`background: linear-gradient(135deg, ${c.colorA} 0%, ${c.colorB} 100%);`}>
+            <svg viewBox="0 0 200 200" class="card__form" style={`color: ${c.accent};`} aria-hidden="true" set:html={formMap[c.form] || formMap.circle}></svg>
+            <span class="card__num">{String(c.number).padStart(2, '0')}</span>
+          </div>
+          <div class="card__head">
+            <p class="card__name">{c.name}</p>
+            {c.formula && (<code class="card__f">{c.formula}</code>)}
+          </div>
+          <ul class="card__energies">
+            <li><span>P</span><span class="card__bar" style={`--v:${c.energies.pressure*10}%`}></span><b>{c.energies.pressure}</b></li>
+            <li><span>E</span><span class="card__bar" style={`--v:${c.energies.electricity*10}%`}></span><b>{c.energies.electricity}</b></li>
+            <li><span>L</span><span class="card__bar" style={`--v:${c.energies.light*10}%`}></span><b>{c.energies.light}</b></li>
+            <li><span>M</span><span class="card__bar" style={`--v:${c.energies.memory*10}%`}></span><b>{c.energies.memory}</b></li>
+          </ul>
+          <p class="card__trait">{c.trait}</p>
+          <p class="card__tags">
+            {c.literalElectric && <span class="tag-lit">E literal</span>}
+            {c.literalLight && <span class="tag-lit">L literal</span>}
+            <span class="tag-cat">{c.category}</span>
+          </p>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="art-note">
+      <p class="kicker">ART · PROCEDURAL · WITH AI HOOK</p>
+      <h2>About the card art.</h2>
+      <p>The geometric forms above are rendered programmatically — gradient + accent shape — so the deck ships standalone. Each card carries a detailed image prompt (Saul Bass / Paul Rand / Alvin Lustig / Vignelli reference) ready for batch generation. Pull the full prompt list from <a href="/stone-game.json">/stone-game.json</a> under <code>imagePromptBatch</code>; each entry has a filename like <code>06-tourmaline-schorl.png</code>. Drop generated PNGs into <code>public/images/stone-game/</code> and the page can swap to them in a follow-up sprint.</p>
+    </section>
+
+    <section class="links">
+      <a href="/geology">/geology editorial</a>
+      <a href="/stones">/stones full catalog</a>
+      <a href="/marine-layer">/marine-layer</a>
+      <a href="/stone-game.json">JSON + prompts</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  :root {
+    --pg-ink: #1a1a1a;
+    --pg-cream: #f4ecd9;
+    --pg-rust: #b85a3a;
+    --pg-mustard: #d4a534;
+    --pg-teal: #4a8a8a;
+    --pg-mauve: #a06478;
+    --pg-navy: #2a3550;
+  }
+  .page { max-width: 1240px; margin: 0 auto; padding: 0 0 88px; background: var(--pg-cream); color: var(--pg-ink); }
+  .page > * { padding-inline: 28px; }
+  .crumb { padding-top: 20px; padding-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; }
+  .crumb a { color: var(--pg-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .hero { padding-top: 18px; padding-bottom: 40px; }
+  .hero__bar { height: 14px; background: var(--pg-ink); margin: 0 -28px 28px; }
+  .kicker { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--pg-ink); margin: 0 0 10px; padding: 4px 8px; background: var(--pg-mustard); display: inline-block; }
+  h1 { font-family: var(--pc-font-mono); font-size: 96px; line-height: .92; font-weight: 700; letter-spacing: -.02em; margin: 8px 0 18px; text-transform: uppercase; }
+  .lede { font-size: 18px; line-height: 1.55; max-width: 64ch; margin: 0; color: var(--pg-ink); }
+  .lede strong { background: var(--pg-mustard); padding: 0 4px; }
+  .lede a { color: var(--pg-ink); text-decoration: underline; text-underline-offset: 3px; }
+  section { padding-top: 36px; padding-bottom: 36px; border-top: 4px solid var(--pg-ink); }
+  h2 { font-family: var(--pc-font-mono); font-size: 32px; line-height: 1; font-weight: 700; letter-spacing: -.01em; margin: 0 0 18px; text-transform: uppercase; }
+  .rules__steps { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; }
+  .rules__steps li { display: grid; grid-template-columns: 56px 1fr; align-items: baseline; gap: 14px; padding: 10px 14px; background: #fff; border: 2px solid var(--pg-ink); }
+  .rules__steps span { font-family: var(--pc-font-mono); font-size: 22px; font-weight: 700; color: var(--pg-rust); }
+  .rules__steps p { margin: 0; font-size: 15px; line-height: 1.5; }
+  .rules__win,.rules__phil { margin: 12px 0 0; padding: 12px 14px; border-left: 6px solid var(--pg-rust); background: #fff; font-size: 14px; line-height: 1.5; }
+  .rules__phil { border-left-color: var(--pg-teal); }
+  .rules__win strong,.rules__phil strong { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin-right: 6px; }
+  .axes__list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ax { padding: 14px; border: 2px solid var(--pg-ink); }
+  .ax span { font-family: var(--pc-font-mono); font-size: 12px; letter-spacing: .14em; font-weight: 700; }
+  .ax p { margin: 8px 0 0; font-size: 13px; line-height: 1.45; }
+  .ax--p { background: linear-gradient(135deg, var(--pg-cream), var(--pg-rust)); }
+  .ax--e { background: linear-gradient(135deg, var(--pg-cream), var(--pg-mustard)); }
+  .ax--l { background: linear-gradient(135deg, var(--pg-cream), var(--pg-teal)); }
+  .ax--m { background: linear-gradient(135deg, var(--pg-cream), var(--pg-navy)); color: var(--pg-cream); }
+  .ax--m span,.ax--m p { color: var(--pg-cream); }
+  .exchange { display: grid; grid-template-columns: 1.2fr 2fr 1fr 1.2fr; gap: 0; border: 4px solid var(--pg-ink); margin-bottom: 14px; transition: all .4s ease; }
+  .exchange__caller,.exchange__opponent { padding: 18px 16px; }
+  .exchange__caller { background: var(--pg-mustard); }
+  .exchange__opponent { background: var(--pg-teal); color: var(--pg-cream); }
+  .exchange__bars { padding: 10px 16px; background: #fff; border-left: 2px solid var(--pg-ink); border-right: 2px solid var(--pg-ink); display: grid; gap: 4px; align-content: center; }
+  .exchange__total { padding: 18px 16px; background: var(--pg-ink); color: var(--pg-cream); display: grid; align-content: center; text-align: center; transition: background .4s ease; }
+  .exchange__total[data-verdict="absorb"] { background: var(--pg-rust); }
+  .exchange__total[data-verdict="release"] { background: var(--pg-navy); }
+  .exchange__total[data-verdict="balance"] { background: var(--pg-mauve); }
+  .exchange__label { margin: 0 0 4px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+  .exchange__name { margin: 0; font-family: var(--pc-font-mono); font-size: 18px; font-weight: 700; line-height: 1.1; }
+  .exchange__num { margin: 4px 0; font-family: var(--pc-font-mono); font-size: 56px; font-weight: 700; line-height: 1; }
+  .exchange__verdict { margin: 0; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; }
+  .bar { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; }
+  .bar__lab { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; color: #5a5450; }
+  .bar__val { font-family: var(--pc-font-mono); font-size: 20px; font-weight: 700; text-align: right; padding: 2px 8px; transition: all .4s ease; }
+  .bar__val[data-pos="true"] { background: var(--pg-mustard); }
+  .bar__val[data-neg="true"] { background: var(--pg-navy); color: var(--pg-cream); }
+  .exchange__hint { margin: 6px 0 0; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .12em; color: #5a5450; }
+  .cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .card { background: #fff; border: 3px solid var(--pg-ink); display: flex; flex-direction: column; cursor: pointer; transition: transform .25s ease, box-shadow .25s ease; outline: none; }
+  .card:hover,.card:focus { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--pg-ink); }
+  .card[data-selected="caller"] { box-shadow: 6px 6px 0 var(--pg-mustard), 0 0 0 4px var(--pg-mustard) inset; }
+  .card[data-selected="opponent"] { box-shadow: 6px 6px 0 var(--pg-teal), 0 0 0 4px var(--pg-teal) inset; }
+  .card__art { position: relative; aspect-ratio: 1 / 1; display: grid; place-items: center; overflow: hidden; background-size: 180% 180%; animation: drift 14s ease-in-out infinite alternate; }
+  .card__art::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.18), transparent 60%); pointer-events: none; }
+  .card__form { width: 64%; height: 64%; fill: currentColor; transition: transform .8s cubic-bezier(.2,.8,.2,1); }
+  .card:hover .card__form { transform: rotate(8deg) scale(1.05); }
+  .card__num { position: absolute; top: 8px; right: 10px; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; color: rgba(0,0,0,.55); background: rgba(255,255,255,.7); padding: 2px 6px; }
+  .card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px 4px; border-top: 3px solid var(--pg-ink); }
+  .card__name { margin: 0; font-family: var(--pc-font-mono); font-size: 13px; font-weight: 700; }
+  .card__f { font-family: var(--pc-font-mono); font-size: 10px; color: #5a5450; padding: 2px 5px; background: var(--pg-cream); border: 1px solid #d4cfb8; }
+  .card__energies { list-style: none; padding: 6px 12px 4px; margin: 0; display: grid; gap: 4px; }
+  .card__energies li { display: grid; grid-template-columns: 14px 1fr 22px; align-items: center; gap: 6px; }
+  .card__energies span:first-child { font-family: var(--pc-font-mono); font-size: 10px; font-weight: 700; }
+  .card__bar { position: relative; height: 6px; background: var(--pg-cream); border: 1px solid var(--pg-ink); }
+  .card__bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--v); background: var(--pg-ink); transition: width .6s ease; }
+  .card__energies b { font-family: var(--pc-font-mono); font-size: 11px; text-align: right; }
+  .card__trait { margin: 4px 12px 6px; font-size: 11.5px; line-height: 1.4; color: #2a2a2a; }
+  .card__tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 12px 10px; }
+  .tag-lit { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .12em; padding: 2px 5px; background: var(--pg-rust); color: var(--pg-cream); }
+  .tag-cat { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .12em; padding: 2px 5px; background: var(--pg-cream); border: 1px solid var(--pg-ink); }
+  .art-note p { font-size: 14px; line-height: 1.55; max-width: 70ch; }
+  .art-note code { font-family: var(--pc-font-mono); font-size: 12px; padding: 1px 4px; background: var(--pg-cream); border: 1px solid var(--pg-ink); }
+  .art-note a { color: var(--pg-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { font-family: var(--pc-font-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; padding: 10px 14px; background: var(--pg-ink); color: var(--pg-cream); text-decoration: none; }
+  .links a:hover { background: var(--pg-rust); }
+  @keyframes drift { 0% { background-position: 0% 0%; } 100% { background-position: 100% 100%; } }
+  @media (max-width: 800px) { h1 { font-size: 64px; } .axes__list { grid-template-columns: 1fr 1fr; } .exchange { grid-template-columns: 1fr 1fr; } .exchange__total { grid-column: 1/-1; } .exchange__bars { grid-column: 1/-1; } }
+  @media (max-width: 520px) { h1 { font-size: 44px; } .axes__list { grid-template-columns: 1fr; } }
+</style>
+
+<script is:inline>
+  let caller = null, opponent = null;
+  function setBar(axis, val) {
+    const el = document.querySelector('.bar__val[data-axis="' + axis + '"]');
+    if (!el) return;
+    el.textContent = (val >= 0 ? '+' : '') + val;
+    el.dataset.pos = val > 0 ? 'true' : 'false';
+    el.dataset.neg = val < 0 ? 'true' : 'false';
+  }
+  function updateExchange() {
+    if (!caller || !opponent) return;
+    const dP = caller.energies.pressure - opponent.energies.pressure;
+    const dE = caller.energies.electricity - opponent.energies.electricity;
+    const dL = caller.energies.light - opponent.energies.light;
+    const dM = caller.energies.memory - opponent.energies.memory;
+    const total = dP + dE + dL + dM;
+    setBar('pressure', dP); setBar('electricity', dE); setBar('light', dL); setBar('memory', dM);
+    const verdict = total > 1 ? 'absorb' : total < -1 ? 'release' : 'balance';
+    const callerEl = document.getElementById('ex-caller');
+    const oppEl = document.getElementById('ex-opponent');
+    const totalEl = document.getElementById('ex-total');
+    if (callerEl) { callerEl.dataset.id = caller.id; callerEl.querySelector('.exchange__name').textContent = caller.name; }
+    if (oppEl) { oppEl.dataset.id = opponent.id; oppEl.querySelector('.exchange__name').textContent = opponent.name; }
+    if (totalEl) {
+      totalEl.dataset.verdict = verdict;
+      totalEl.querySelector('.exchange__num').textContent = (total >= 0 ? '+' : '') + total;
+      totalEl.querySelector('.exchange__verdict').textContent = verdict.toUpperCase();
+    }
+  }
+  function selectCard(card, asOpponent) {
+    const stone = { id: card.dataset.id, name: card.dataset.name, energies: JSON.parse(card.dataset.energies || '{}') };
+    if (asOpponent) opponent = stone; else caller = stone;
+    document.querySelectorAll('.card').forEach((c) => {
+      if (c === card) c.dataset.selected = asOpponent ? 'opponent' : 'caller';
+      else if (c.dataset.selected === (asOpponent ? 'opponent' : 'caller')) delete c.dataset.selected;
+    });
+    updateExchange();
+    document.getElementById('exchange')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function init() {
+    if (document.body.dataset.gameBound === '1') return;
+    document.body.dataset.gameBound = '1';
+    document.querySelectorAll('.card').forEach((card) => {
+      card.addEventListener('click', (ev) => selectCard(card, ev.shiftKey));
+      let pressTimer = null;
+      card.addEventListener('touchstart', () => { pressTimer = setTimeout(() => selectCard(card, true), 500); });
+      card.addEventListener('touchend', () => clearTimeout(pressTimer));
+      card.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') selectCard(card, ev.shiftKey);
+        if (ev.key === ' ') { ev.preventDefault(); selectCard(card, true); }
+      });
+    });
+    document.querySelectorAll('.bar__val').forEach((el) => {
+      const v = parseInt(el.textContent.replace('+', ''), 10);
+      el.dataset.pos = v > 0 ? 'true' : 'false';
+      el.dataset.neg = v < 0 ? 'true' : 'false';
+    });
+  }
+  init();
+  document.addEventListener('astro:page-load', init);
+</script>
