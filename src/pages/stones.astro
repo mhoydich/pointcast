@@ -1,0 +1,182 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { CATEGORY_LABELS, STONE_CATALOG, STONE_CATALOG_STATS, type MineralCategory } from '../lib/stoneCatalog';
+
+const title = 'Stones — PointCast catalog';
+const description = `A catalog of ${STONE_CATALOG.length} minerals, rocks, and geological materials in 14 categories. Filterable by category, scale, and tier. Each stone is paired with a CC0 Noun. Companion to the /geology editorial highlight reel.`;
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'CollectionPage',
+  '@id': 'https://pointcast.xyz/stones',
+  name: title, description, url: 'https://pointcast.xyz/stones',
+  isPartOf: { '@type': 'Course', '@id': 'https://pointcast.xyz/geology' },
+  numberOfItems: STONE_CATALOG.length,
+};
+
+const categories = (Object.keys(CATEGORY_LABELS) as MineralCategory[]);
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/stones.json', title: 'Stone catalog (JSON)' }]}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/geology">geology</a><span aria-hidden="true">/</span>
+      <span>stones</span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero__copy">
+        <p class="kicker">POINTCAST STONE CATALOG · {STONE_CATALOG.length} ENTRIES · {Object.keys(CATEGORY_LABELS).length} CATEGORIES</p>
+        <h1>Every stone we have a name for.</h1>
+        <p>The breadth catalog. Each entry is a chemical formula where applicable, a one-line mineralogy, a real locality, a brief metaphysical attribution (folk-reported, not endorsed), a scale tag, a tier, and a paired CC0 Noun. Use the filters to narrow by category, scale, or tier.</p>
+        <p class="hero__meta">
+          <span>{STONE_CATALOG_STATS.byScale.local} local</span>
+          <span>{STONE_CATALOG_STATS.byScale.national} national</span>
+          <span>{STONE_CATALOG_STATS.byScale.global} global</span>
+          <span>{STONE_CATALOG_STATS.byTier.foundational} foundational</span>
+        </p>
+      </div>
+    </header>
+
+    <section class="filters" aria-label="Filters">
+      <div class="filters__row">
+        <label>Search<input type="search" id="filter-q" placeholder="name, formula, locality..." /></label>
+        <label>Scale<select id="filter-scale">
+          <option value="">All</option>
+          <option value="local">Local (25-mile)</option>
+          <option value="national">National</option>
+          <option value="global">Global</option>
+        </select></label>
+        <label>Tier<select id="filter-tier">
+          <option value="">All</option>
+          <option value="foundational">Foundational</option>
+          <option value="common">Common</option>
+          <option value="named">Named</option>
+          <option value="rare">Rare</option>
+        </select></label>
+      </div>
+      <div class="filters__cats" role="tablist">
+        <button class="cat-btn cat-btn--active" data-cat="" type="button">All ({STONE_CATALOG.length})</button>
+        {categories.map((c) => (
+          <button class="cat-btn" data-cat={c} type="button">{CATEGORY_LABELS[c]} ({STONE_CATALOG_STATS.byCategory[c]})</button>
+        ))}
+      </div>
+      <p class="filters__count" id="filter-count">Showing {STONE_CATALOG.length} stones.</p>
+    </section>
+
+    <ol class="stones" id="stones">{STONE_CATALOG.map((s) => (
+      <li class={`stone stone--${s.scale} stone--tier-${s.tier}`} data-cat={s.category} data-scale={s.scale} data-tier={s.tier} data-q={(s.name + ' ' + (s.formula || '') + ' ' + s.whereFound + ' ' + s.mineralogy).toLowerCase()}>
+        <a class="stone__noun" href={`https://noun.pics/${s.nounSeed}.svg`} target="_blank" rel="noopener" aria-label={`Noun ${s.nounSeed}`}>
+          <img src={`https://noun.pics/${s.nounSeed}.svg`} alt="" loading="lazy" width="64" height="64" />
+        </a>
+        <div class="stone__body">
+          <div class="stone__head">
+            <h3>{s.name}</h3>
+            {s.formula && (<code class="stone__f">{s.formula}</code>)}
+          </div>
+          <p class="stone__tags">
+            <span class={`tag tag--cat tag--${s.category.replace(/[^a-z]/g,'-')}`}>{CATEGORY_LABELS[s.category]}</span>
+            <span class={`tag tag--scale tag--scale-${s.scale}`}>{s.scale}</span>
+            <span class={`tag tag--tier tag--tier-${s.tier}`}>{s.tier}</span>
+          </p>
+          <p class="stone__mineralogy">{s.mineralogy}</p>
+          <p class="stone__where"><strong>Where:</strong> {s.whereFound}</p>
+          <p class="stone__meta"><strong>Folk:</strong> {s.metaphysical}</p>
+        </div>
+      </li>
+    ))}</ol>
+
+    <section class="section links" aria-label="Connected pages">
+      <a href="/geology">Back to /geology editorial</a>
+      <a href="/marine-layer">Marine Layer</a>
+      <a href="/stones.json">JSON</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  .page { max-width: 1200px; margin: 0 auto; padding: 20px 20px 88px; }
+  .crumb,.kicker,.hero__meta span,.tag,.filters label,.filters__count { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .crumb { display: flex; flex-wrap: wrap; gap: 8px; color: var(--pc-ink-muted); margin-bottom: 24px; }
+  .kicker { color: #6b3a1a; margin: 0 0 8px; }
+  .hero { padding-bottom: 24px; border-bottom: 2px solid var(--pc-ink); margin-bottom: 24px; }
+  h1 { font-size: 38px; line-height: 1.05; font-weight: 500; margin: 0 0 12px; max-width: 18ch; }
+  .hero p { font-size: 15px; line-height: 1.55; color: var(--pc-ink-soft); margin: 0 0 12px; max-width: 72ch; }
+  .hero__meta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: #6b3a1a; }
+
+  .filters { position: sticky; top: 0; z-index: 10; background: #fff; padding: 14px 0; margin-bottom: 18px; border-bottom: 1px solid var(--pc-rule); }
+  .filters__row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; color: #6b3a1a; }
+  .filters input,.filters select { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #d8b48f; background: #fdf7ec; color: var(--pc-ink); border-radius: 0; }
+  .filters__cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .cat-btn { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; background: #fff; color: #6b3a1a; border: 1px solid #d8b48f; padding: 6px 10px; cursor: pointer; }
+  .cat-btn:hover { background: #fdf7ec; }
+  .cat-btn--active { background: #6b3a1a; color: #fff; border-color: #6b3a1a; }
+  .filters__count { margin: 0; color: var(--pc-ink-muted); }
+
+  .stones { list-style: none; padding: 0; margin: 0 0 30px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stone { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px; border: 1px solid #d8b48f; background: #fdf7ec; }
+  .stone[hidden] { display: none; }
+  .stone--tier-foundational { border-left: 3px solid #6b3a1a; }
+  .stone--tier-named { border-left: 3px solid #d8b48f; }
+  .stone--tier-rare { border-left: 3px solid #2a1a10; background: #f3e7d4; }
+  .stone__noun img { width: 64px; height: 64px; image-rendering: pixelated; background: #fff4dc; border: 1px solid #d8b48f; display: block; }
+  .stone__head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .stone__head h3 { font-size: 16px; font-weight: 500; margin: 0; }
+  .stone__f { font-family: var(--pc-font-mono); font-size: 11px; color: #6b3a1a; background: #fff; padding: 2px 5px; border: 1px solid #ead8b8; }
+  .stone__tags { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag { padding: 2px 6px; border: 1px solid #d8b48f; background: #fff; color: #6b3a1a; }
+  .tag--scale-local { background: #f3e7d4; }
+  .tag--scale-national { background: #e3c9a0; }
+  .tag--scale-global { background: #c9a577; color: #fff; border-color: #6b3a1a; }
+  .tag--tier-foundational { background: #6b3a1a; color: #fff; border-color: #6b3a1a; }
+  .stone__mineralogy { margin: 0 0 4px; font-size: 13px; line-height: 1.45; color: var(--pc-ink); }
+  .stone__where,.stone__meta { margin: 0 0 3px; font-size: 12px; line-height: 1.4; color: var(--pc-ink-soft); }
+  .stone__where strong,.stone__meta strong { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #6b3a1a; margin-right: 4px; }
+
+  .links { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 18px; border-top: 1px solid var(--pc-rule); }
+  .links a { border: 1px solid #6b3a1a; color: #6b3a1a; background: #fff; padding: 10px 12px; font-size: 14px; }
+
+  @media (max-width: 900px) { .stones { grid-template-columns: 1fr; } .filters__row { grid-template-columns: 1fr; } }
+  @media (max-width: 620px) { h1 { font-size: 28px; max-width: 100%; } .page { padding-inline: 14px; } }
+</style>
+
+<script is:inline>
+  function applyFilters() {
+    const q = (document.getElementById('filter-q')?.value || '').trim().toLowerCase();
+    const scale = document.getElementById('filter-scale')?.value || '';
+    const tier = document.getElementById('filter-tier')?.value || '';
+    const activeBtn = document.querySelector('.cat-btn--active');
+    const cat = activeBtn?.dataset.cat || '';
+    const items = document.querySelectorAll('.stone');
+    let shown = 0;
+    items.forEach((el) => {
+      const matchQ = !q || (el.dataset.q || '').includes(q);
+      const matchScale = !scale || el.dataset.scale === scale;
+      const matchTier = !tier || el.dataset.tier === tier;
+      const matchCat = !cat || el.dataset.cat === cat;
+      const visible = matchQ && matchScale && matchTier && matchCat;
+      el.hidden = !visible;
+      if (visible) shown++;
+    });
+    const count = document.getElementById('filter-count');
+    if (count) count.textContent = `Showing ${shown} of ${items.length} stones.`;
+  }
+  function init() {
+    if (document.body.dataset.stonesBound === '1') return;
+    document.body.dataset.stonesBound = '1';
+    document.getElementById('filter-q')?.addEventListener('input', applyFilters);
+    document.getElementById('filter-scale')?.addEventListener('change', applyFilters);
+    document.getElementById('filter-tier')?.addEventListener('change', applyFilters);
+    document.querySelectorAll('.cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cat-btn').forEach((b) => b.classList.remove('cat-btn--active'));
+        btn.classList.add('cat-btn--active');
+        applyFilters();
+      });
+    });
+  }
+  init();
+  document.addEventListener('astro:page-load', init);
+</script>
