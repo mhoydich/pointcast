@@ -1,0 +1,962 @@
+---
+/**
+ * TidePool — a pixel tide pool somewhere south of El Porto.
+ *
+ * Real NOAA tide predictions (station 9410660 · Los Angeles) drive
+ * water level minute-by-minute. The pool is rendered to a 320×200
+ * canvas at integer scale, so every pixel snaps clean. 1989 Mac game
+ * energy: dithered water, 12×12 creature sprites, no gradients.
+ *
+ * Mechanics for v1:
+ *   - 1-per-LA-day creature add (8 kinds, 12×12 pixel sprites)
+ *   - 1 spritz per creature per LA-day (cosmetic ✨ animation)
+ *   - Local-first storage; multi-user shared pool is a follow-up
+ *
+ * Storage keys (pc:tidepool:*):
+ *   creatures            — JSON array of { id, kind, gx, gy, addedAt, spritzedDate }
+ *   lastAddDate          — YYYY-MM-DD (LA), enforces 1/day add cap
+ *
+ * Water level: interpolated between the current bracket of NOAA
+ * hi/lo predictions. The tide chart draws a pretty curve at the top
+ * of the pool showing where we are in the cycle.
+ */
+
+const STATION = '9410660';
+---
+
+<aside class="tidepool" aria-label="Pixel tide pool" data-station={STATION}>
+  <header class="tidepool__head">
+    <p class="tidepool__kicker mono">TIDE POOL · SOUTH OF EL PORTO · LIVE NOAA</p>
+    <span class="tidepool__updated mono" data-tp-updated hidden></span>
+  </header>
+
+  <div class="tidepool__stage">
+    <canvas class="tidepool__canvas" data-tp-canvas width="640" height="400" aria-label="Tide pool scene"></canvas>
+    <div class="tidepool__hud">
+      <div class="tidepool__hud-row">
+        <span class="tidepool__hud-key mono">TIDE</span>
+        <span class="tidepool__hud-val mono" data-tp-tide-now>—</span>
+      </div>
+      <div class="tidepool__hud-row">
+        <span class="tidepool__hud-key mono">TREND</span>
+        <span class="tidepool__hud-val mono" data-tp-trend>—</span>
+      </div>
+      <div class="tidepool__hud-row">
+        <span class="tidepool__hud-key mono">NEXT</span>
+        <span class="tidepool__hud-val mono" data-tp-next>—</span>
+      </div>
+      <div class="tidepool__hud-row">
+        <span class="tidepool__hud-key mono">POOL</span>
+        <span class="tidepool__hud-val mono" data-tp-count>0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tidepool__palette" data-tp-palette hidden>
+    <p class="tidepool__palette-title mono">PICK A CREATURE · ONE PER DAY</p>
+    <ol class="tidepool__palette-grid" data-tp-palette-grid>
+      <!-- Filled in by script -->
+    </ol>
+    <button class="tidepool__palette-cancel mono" type="button" data-tp-palette-cancel>cancel</button>
+  </div>
+
+  <footer class="tidepool__foot mono">
+    <span data-tp-status>tap a pool tile to add a creature · tap your own to spritz</span>
+    <button class="tidepool__reset" type="button" data-tp-reset title="empty the pool (your local copy only)">reset</button>
+  </footer>
+</aside>
+
+<script is:inline>
+(function () {
+  'use strict';
+  var root = document.querySelector('aside.tidepool');
+  if (!root) return;
+  var canvas = root.querySelector('[data-tp-canvas]');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+
+  var STATION = root.dataset.station || '9410660';
+  var TIDE_KEY = 'pc:tidepool:noaa:v1';
+  var CREATURES_KEY = 'pc:tidepool:creatures';
+  var LAST_ADD_KEY = 'pc:tidepool:lastAddDate';
+  var TTL_MS = 30 * 60 * 1000;
+
+  // ───── canvas geometry ─────
+  var SCALE = 2;            // 320×200 logical pixels → 640×400 canvas
+  var W = 320, H = 200;
+  var TILE = 16;            // 16-px tiles → 20 cols × 12.5 rows
+  var COLS = W / TILE;      // 20
+  var ROWS = Math.floor(H / TILE);  // 12
+
+  // ───── color palette ─────
+  var PAL = {
+    sky:    '#cfe7f7',
+    deep:   '#1f3e72',
+    water1: '#3d7ec3',
+    water2: '#5b9ed5',
+    foam:   '#e9f4fb',
+    sand1:  '#e6cf94',
+    sand2:  '#c8a86b',
+    rock1:  '#9a8c78',
+    rock2:  '#6b5e4a',
+    rock3:  '#3a3025',
+    kelp1:  '#3a7a3a',
+    kelp2:  '#235123',
+    ink:    '#1a1a1a',
+    pink:   '#ff7a8a',
+    pinkD:  '#c43e54',
+    orange: '#e86f3a',
+    orangeD:'#a23e15',
+    purple: '#6e3f9c',
+    purpleD:'#3a1c5b',
+    yellow: '#ffd166',
+    yellowD:'#b3850a',
+    cream:  '#fff5d6',
+    sparkle:'#ffffff',
+    snailA: '#a06434',
+    snailB: '#603619',
+    barn1:  '#d6c5a5',
+    barn2:  '#a08762',
+  };
+
+  // ───── pool layout ─────
+  // 1 = rock above water, 0 = pool tile (sand bottom).
+  // Hand-designed ringed pool with two depth pockets.
+  var LAYOUT = [
+    '11111111111111111111',
+    '11111111111111111111',
+    '11000000000000000111',
+    '10000000000000000011',
+    '10000000000000000001',
+    '10000000000000000001',
+    '10000000000000000001',
+    '10000000000000000001',
+    '10000000000000000011',
+    '11000000000000000111',
+    '11111111111111111111',
+    '11111111111111111111',
+  ];
+  function tileAt(gx, gy) {
+    if (gy < 0 || gy >= LAYOUT.length || gx < 0 || gx >= COLS) return '1';
+    return LAYOUT[gy].charAt(gx);
+  }
+
+  // ───── creature sprites (12×12 strings of color codes) ─────
+  // Char → palette key.
+  var CMAP = {
+    '.': null,
+    'k': PAL.ink,
+    'p': PAL.pink, 'P': PAL.pinkD,
+    'o': PAL.orange, 'O': PAL.orangeD,
+    'u': PAL.purple, 'U': PAL.purpleD,
+    'y': PAL.yellow, 'Y': PAL.yellowD,
+    'g': PAL.kelp1, 'G': PAL.kelp2,
+    'a': PAL.snailA, 'A': PAL.snailB,
+    'b': PAL.barn1, 'B': PAL.barn2,
+    'r': PAL.rock1, 'R': PAL.rock2,
+    'w': PAL.foam,
+    'c': PAL.cream,
+  };
+
+  var SPRITES = {
+    anemone: [
+      '............',
+      '..p..p..p...',
+      '.pP.pP.pP...',
+      '..pP.pP.p...',
+      '..pPpPpPp...',
+      '..PPPPPPPp..',
+      '..PPpPpPPp..',
+      '..PpppPPpp..',
+      '...pppppp...',
+      '....pppp....',
+      '....PPPP....',
+      '....kkkk....',
+    ],
+    'hermit-crab': [
+      '............',
+      '............',
+      '...rRRRr....',
+      '..RRrRRRR...',
+      '.RrPPPPpRR..',
+      '.RPPpppPpR..',
+      '.RPpPPPPpR..',
+      '..RPPpPPR...',
+      '...RkRkR....',
+      '..k.k.k.k...',
+      '............',
+      '............',
+    ],
+    snail: [
+      '............',
+      '............',
+      '....AAAA....',
+      '...AaaaaA...',
+      '..AaAAAaaA..',
+      '..AaAcaaaA..',
+      '..AaaAcaaA..',
+      '..AaaaaaA...',
+      'aaaAAAAaaaa.',
+      'aaaaaaaaaaaa',
+      '............',
+      '............',
+    ],
+    'sea-star': [
+      '............',
+      '.....oo.....',
+      '....oOOo....',
+      '.o..oOoo..o.',
+      'oOoooOoooOo.',
+      '.OoOOOOOOo..',
+      '..OOOOOOO...',
+      '.oOOOOOOOo..',
+      '.OoOOOOOOo..',
+      'oOOo.OO.oOO.',
+      'oo...OO...oo',
+      '.....OO.....',
+    ],
+    urchin: [
+      '....k.k.k...',
+      '..k.uUuU.k..',
+      '.k.UuuuuU.k.',
+      'k.uUUUUUUu.k',
+      '..uUkUkUUu..',
+      'k.UUUkUUUU.k',
+      'k.UUUUkUUU.k',
+      '..uUkUkUUu..',
+      'k.uUUUUUUu.k',
+      '.k.UUUUUU.k.',
+      '..k.UuuU.k..',
+      '....k.k.k...',
+    ],
+    sculpin: [
+      '............',
+      '............',
+      '..ggGg......',
+      '.gGgGGGGg...',
+      'gGGGGgGGGg..',
+      'GGgkGGgGGGg.',
+      'GGGGGGGGGGGG',
+      'gGGGGgGGGg..',
+      '.gGgGGGGg...',
+      '..ggGg......',
+      '............',
+      '............',
+    ],
+    kelp: [
+      '....g.g.....',
+      '....G.g.....',
+      '....g.G.....',
+      '...gG.gg....',
+      '...Gg..g....',
+      '....G.gG....',
+      '....G.gg....',
+      '...gg..G....',
+      '....g.gg....',
+      '....G.G.....',
+      '....G.G.....',
+      '....g.g.....',
+    ],
+    barnacle: [
+      '............',
+      '............',
+      '...bb..bb...',
+      '..bBBb.bBb..',
+      '.bBccBbBccb.',
+      '.bBccBBBccb.',
+      '..bBcb.bcBb.',
+      '...bb...bb..',
+      '............',
+      '............',
+      '............',
+      '............',
+    ],
+  };
+
+  var KIND_LABELS = {
+    'anemone': 'Anemone',
+    'hermit-crab': 'Hermit Crab',
+    'snail': 'Snail',
+    'sea-star': 'Sea Star',
+    'urchin': 'Urchin',
+    'sculpin': 'Sculpin',
+    'kelp': 'Kelp Blade',
+    'barnacle': 'Barnacle',
+  };
+
+  // ───── storage helpers ─────
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsRm(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+  function readCache(k) {
+    try {
+      var raw = lsGet(k);
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (!p || !p.at) return null;
+      if ((Date.now() - p.at) > TTL_MS) return null;
+      return p.data;
+    } catch (e) { return null; }
+  }
+  function writeCache(k, d) {
+    try { lsSet(k, JSON.stringify({ at: Date.now(), data: d })); } catch (e) {}
+  }
+
+  function readCreatures() {
+    try {
+      var raw = lsGet(CREATURES_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function writeCreatures(arr) { lsSet(CREATURES_KEY, JSON.stringify(arr || [])); }
+
+  function laYmd(d) {
+    var fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    return fmt.format(d || new Date());
+  }
+
+  // ───── NOAA tides ─────
+  function noaaUrl() {
+    var date = laYmd().replace(/-/g, '');
+    var begin = date;
+    var endDate = new Date();
+    endDate.setUTCDate(endDate.getUTCDate() + 1);
+    var endLA = laYmd(endDate).replace(/-/g, '');
+    return 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter' +
+      '?begin_date=' + begin +
+      '&end_date=' + endLA +
+      '&station=' + STATION +
+      '&product=predictions' +
+      '&datum=MLLW' +
+      '&time_zone=lst_ldt' +
+      '&interval=hilo' +
+      '&units=english' +
+      '&format=json' +
+      '&application=pointcast-tidepool';
+  }
+
+  function parseNoaaTime(s) {
+    var p = s.split(/[\s:-]/).map(Number);
+    if (p.length < 5) return null;
+    return Date.UTC(p[0], p[1] - 1, p[2], p[3], p[4]);
+  }
+  function nowLAOrd() {
+    var n = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    }).formatToParts(new Date());
+    var get = function (t) {
+      var hit = n.find(function (x) { return x.type === t; });
+      return hit ? parseInt(hit.value, 10) : 0;
+    };
+    return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
+  }
+  function fmtHHMM(s) {
+    var p = s.split(/[\s:-]/).map(Number);
+    if (p.length < 5) return s;
+    var h = p[3], m = p[4];
+    var period = h >= 12 ? 'p' : 'a';
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + String(m).padStart(2, '0') + period;
+  }
+
+  var TIDE_STATE = {
+    predictions: null,        // [{ t, v, type }]
+    bracket: null,            // { prev, next, frac, level, trend }
+    nextLabel: '—',
+  };
+
+  function recomputeBracket() {
+    var p = TIDE_STATE.predictions;
+    if (!p || !p.length) return;
+    var now = nowLAOrd();
+    var prev = null, next = null;
+    for (var i = 0; i < p.length; i++) {
+      var t = parseNoaaTime(p[i].t);
+      if (t == null) continue;
+      if (t <= now) prev = { ord: t, v: parseFloat(p[i].v), type: p[i].type, raw: p[i] };
+      else { next = { ord: t, v: parseFloat(p[i].v), type: p[i].type, raw: p[i] }; break; }
+    }
+    if (!next) return;
+    if (!prev) prev = { ord: now - 6 * 3600 * 1000, v: 2.0, type: 'L' };
+    var frac = (now - prev.ord) / (next.ord - prev.ord);
+    if (frac < 0) frac = 0; else if (frac > 1) frac = 1;
+    // Cosine eased interpolation between prev and next — gentler than linear.
+    var ease = (1 - Math.cos(Math.PI * frac)) / 2;
+    var level = prev.v + (next.v - prev.v) * ease;
+    var trend = next.v > prev.v ? 'rising' : 'falling';
+    TIDE_STATE.bracket = { prev: prev, next: next, frac: frac, level: level, trend: trend };
+    TIDE_STATE.nextLabel = (next.type === 'H' ? 'high' : 'low') + ' ' + fmtHHMM(next.raw.t);
+    paintHud();
+  }
+
+  function fetchTides() {
+    var cached = readCache(TIDE_KEY);
+    if (cached) { TIDE_STATE.predictions = cached; recomputeBracket(); return; }
+    fetch(noaaUrl(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && data.predictions) {
+          writeCache(TIDE_KEY, data.predictions);
+          TIDE_STATE.predictions = data.predictions;
+          recomputeBracket();
+        }
+      })
+      .catch(function () {});
+  }
+
+  // ───── water level mapping ─────
+  // Map MLLW feet (typical -1 to 7 ft at LA) to a "fill ratio"
+  // 0..1 of the pool's vertical depth.
+  function fillRatio(level) {
+    if (level == null) return 0.65;
+    var min = -1.0, max = 6.5;
+    var f = (level - min) / (max - min);
+    if (f < 0.18) f = 0.18;       // never fully drain
+    if (f > 0.96) f = 0.96;       // never fully overflow
+    return f;
+  }
+
+  // ───── rendering ─────
+  function paintHud() {
+    var b = TIDE_STATE.bracket;
+    var nowEl = root.querySelector('[data-tp-tide-now]');
+    var trendEl = root.querySelector('[data-tp-trend]');
+    var nextEl = root.querySelector('[data-tp-next]');
+    var stamp = root.querySelector('[data-tp-updated]');
+    if (b) {
+      if (nowEl) nowEl.textContent = b.level.toFixed(1) + ' ft';
+      if (trendEl) trendEl.textContent = b.trend;
+      if (nextEl) nextEl.textContent = TIDE_STATE.nextLabel;
+    }
+    var creatures = readCreatures();
+    var countEl = root.querySelector('[data-tp-count]');
+    if (countEl) countEl.textContent = creatures.length + ' alive';
+    if (stamp) {
+      try {
+        stamp.textContent = 'updated ' + new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }).format(new Date());
+        stamp.hidden = false;
+      } catch (e) {}
+    }
+  }
+
+  function pset(x, y, color) {
+    if (!color) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
+  }
+
+  function rrect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x * SCALE, y * SCALE, w * SCALE, h * SCALE);
+  }
+
+  function drawDithered(x, y, w, h, c1, c2, density) {
+    // Bayer-like 4×4 dither.
+    var dither = [
+      [0, 8, 2, 10],
+      [12, 4, 14, 6],
+      [3, 11, 1, 9],
+      [15, 7, 13, 5],
+    ];
+    density = density == null ? 8 : density;
+    for (var py = 0; py < h; py++) {
+      for (var px = 0; px < w; px++) {
+        var t = dither[py & 3][px & 3];
+        pset(x + px, y + py, t < density ? c1 : c2);
+      }
+    }
+  }
+
+  function drawSprite(name, gx, gy, opts) {
+    opts = opts || {};
+    var s = SPRITES[name];
+    if (!s) return;
+    var ox = gx * TILE + (TILE - s[0].length) / 2 + (opts.dx || 0);
+    var oy = gy * TILE + (TILE - s.length) / 2 + (opts.dy || 0);
+    for (var r = 0; r < s.length; r++) {
+      var row = s[r];
+      for (var c = 0; c < row.length; c++) {
+        var col = CMAP[row.charAt(c)];
+        if (col) pset(Math.round(ox + c), Math.round(oy + r), col);
+      }
+    }
+    if (opts.spritz) {
+      // Sparkle: 4 white pixels at fixed offsets, fading by phase.
+      var phase = opts.spritz; // 0..1
+      var alpha = 1 - phase;
+      ctx.globalAlpha = alpha;
+      var off = Math.floor(phase * 4);
+      pset(ox + 2 - off, oy - 1 - off, PAL.sparkle);
+      pset(ox + s[0].length - 2 + off, oy - 1 - off, PAL.sparkle);
+      pset(ox + 2 - off, oy + s.length + off, PAL.sparkle);
+      pset(ox + s[0].length - 2 + off, oy + s.length + off, PAL.sparkle);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawScene() {
+    // background sky (small strip above the rocks).
+    rrect(0, 0, W, H, PAL.sky);
+
+    // rocks + pool tiles
+    for (var gy = 0; gy < ROWS; gy++) {
+      for (var gx = 0; gx < COLS; gx++) {
+        var t = tileAt(gx, gy);
+        var x = gx * TILE, y = gy * TILE;
+        if (t === '1') {
+          // Rock: speckle of two grays.
+          drawDithered(x, y, TILE, TILE, PAL.rock1, PAL.rock2, 9);
+          // Inner shadow on the bottom-right edge.
+          for (var k = 0; k < 2; k++) pset(x + TILE - 1 - k, y + TILE - 1, PAL.rock3);
+          for (var k2 = 0; k2 < 2; k2++) pset(x + TILE - 1, y + TILE - 1 - k2, PAL.rock3);
+        } else {
+          // Sand bottom — base.
+          drawDithered(x, y, TILE, TILE, PAL.sand1, PAL.sand2, 6);
+        }
+      }
+    }
+
+    // Compute water level: pool bottom is row 8 (gy*TILE = 128),
+    // pool top is row 2 (gy*TILE = 32). Total pool depth = 96 px.
+    var b = TIDE_STATE.bracket;
+    var level = b ? b.level : 2.0;
+    var f = fillRatio(level);
+    var POOL_TOP_Y = 2 * TILE;            // 32
+    var POOL_BOTTOM_Y = 9 * TILE;         // 144
+    var POOL_DEPTH = POOL_BOTTOM_Y - POOL_TOP_Y; // 112
+    var waterTopY = POOL_BOTTOM_Y - Math.round(POOL_DEPTH * f);
+    if (waterTopY < POOL_TOP_Y - 6) waterTopY = POOL_TOP_Y - 6;
+
+    // Fill water — only over pool tiles. Iterate columns.
+    for (var gx2 = 0; gx2 < COLS; gx2++) {
+      // Find pool extent in this column.
+      var poolStart = -1, poolEnd = -1;
+      for (var gy2 = 0; gy2 < ROWS; gy2++) {
+        if (tileAt(gx2, gy2) === '0') {
+          if (poolStart < 0) poolStart = gy2;
+          poolEnd = gy2;
+        }
+      }
+      if (poolStart < 0) continue;
+      var topPx = poolStart * TILE;
+      var botPx = poolEnd * TILE + TILE;
+      var actualTop = Math.max(waterTopY, topPx);
+      var actualBot = botPx;
+      if (actualTop >= actualBot) continue;
+      var x = gx2 * TILE;
+      // Two-band dither for depth.
+      var midY = actualTop + (actualBot - actualTop) * 0.55;
+      drawDithered(x, actualTop, TILE, Math.round(midY - actualTop), PAL.water2, PAL.water1, 8);
+      drawDithered(x, Math.round(midY), TILE, Math.round(actualBot - midY), PAL.water1, PAL.deep, 9);
+      // Foam line at the surface.
+      for (var fx = 0; fx < TILE; fx++) {
+        var phase = (Date.now() / 400 + gx2 * 0.7 + fx * 0.3);
+        var dy = Math.round(Math.sin(phase) * 0.6);
+        pset(x + fx, actualTop + dy, PAL.foam);
+        if (((fx + Math.floor(Date.now() / 200)) & 7) === 0) pset(x + fx, actualTop + dy + 1, PAL.foam);
+      }
+    }
+
+    // Tide ribbon at the very top — a tiny chart.
+    if (b && TIDE_STATE.predictions && TIDE_STATE.predictions.length >= 2) {
+      var rx = 0, ry = 2, rw = W, rh = 14;
+      rrect(rx, ry, rw, rh, PAL.cream);
+      // Find min/max of next 24h to scale.
+      var prev = b.prev, next = b.next;
+      var lo = Math.min(prev.v, next.v);
+      var hi = Math.max(prev.v, next.v);
+      // Sample 30 points along the cosine curve between prev and next.
+      for (var i = 0; i < 30; i++) {
+        var t = i / 29;
+        var ease = (1 - Math.cos(Math.PI * t)) / 2;
+        var lv = prev.v + (next.v - prev.v) * ease;
+        var px = Math.round(rx + 4 + t * (rw - 8));
+        var py = Math.round(ry + 12 - ((lv - lo) / Math.max(0.01, hi - lo)) * 8);
+        pset(px, py, PAL.ink);
+      }
+      // Mark current position.
+      var curT = b.frac;
+      var cease = (1 - Math.cos(Math.PI * curT)) / 2;
+      var clv = prev.v + (next.v - prev.v) * cease;
+      var cpx = Math.round(rx + 4 + curT * (rw - 8));
+      var cpy = Math.round(ry + 12 - ((clv - lo) / Math.max(0.01, hi - lo)) * 8);
+      pset(cpx, cpy - 1, PAL.orange);
+      pset(cpx, cpy, PAL.orangeD);
+      pset(cpx, cpy + 1, PAL.orangeD);
+      pset(cpx - 1, cpy, PAL.orange);
+      pset(cpx + 1, cpy, PAL.orange);
+    }
+
+    // Creatures.
+    var creatures = readCreatures();
+    var todayY = laYmd();
+    creatures.forEach(function (c) {
+      // Only render if their tile is a pool tile.
+      if (tileAt(c.gx, c.gy) !== '0') return;
+      var spritzPhase = null;
+      if (c.spritzedDate === todayY && c.spritzAt) {
+        var elapsed = Date.now() - c.spritzAt;
+        if (elapsed >= 0 && elapsed < 1500) spritzPhase = elapsed / 1500;
+      }
+      // Tiny bob for things that float (kelp).
+      var dy = 0;
+      if (c.kind === 'kelp') {
+        dy = Math.round(Math.sin((Date.now() / 600) + c.gx * 0.5) * 1);
+      } else if (c.kind === 'sea-star' || c.kind === 'urchin' || c.kind === 'anemone') {
+        // Anemones gently breathe.
+        dy = Math.round(Math.sin((Date.now() / 1100) + c.gx) * 0.5);
+      }
+      drawSprite(c.kind, c.gx, c.gy, { dy: dy, spritz: spritzPhase });
+    });
+
+    // Subtle outline of any "your" creature.
+    creatures.forEach(function (c) {
+      if (!c.mine) return;
+      if (tileAt(c.gx, c.gy) !== '0') return;
+      var x = c.gx * TILE, y = c.gy * TILE;
+      // Tiny dot in the corner so visitor knows which they own.
+      pset(x + 1, y + 1, PAL.cream);
+    });
+  }
+
+  // ───── interaction ─────
+  function pickTileFromEvent(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var sx = (ev.clientX - rect.left) / rect.width * W;
+    var sy = (ev.clientY - rect.top) / rect.height * H;
+    return { gx: Math.floor(sx / TILE), gy: Math.floor(sy / TILE) };
+  }
+
+  function findCreatureAt(gx, gy) {
+    var cs = readCreatures();
+    for (var i = cs.length - 1; i >= 0; i--) {
+      if (cs[i].gx === gx && cs[i].gy === gy) return { creature: cs[i], idx: i };
+    }
+    return null;
+  }
+
+  function spritz(creatureIdx) {
+    var cs = readCreatures();
+    var today = laYmd();
+    var c = cs[creatureIdx];
+    if (!c) return;
+    if (c.spritzedDate === today) {
+      flashStatus('already spritzed today · come back tomorrow');
+      return;
+    }
+    c.spritzedDate = today;
+    c.spritzAt = Date.now();
+    cs[creatureIdx] = c;
+    writeCreatures(cs);
+    flashStatus('spritzed · ✨');
+    paintHud();
+  }
+
+  function openPalette(gx, gy) {
+    var today = laYmd();
+    if (lsGet(LAST_ADD_KEY) === today) {
+      flashStatus('one creature per day · spritz an existing one instead');
+      return;
+    }
+    var pal = root.querySelector('[data-tp-palette]');
+    var grid = root.querySelector('[data-tp-palette-grid]');
+    if (!pal || !grid) return;
+    grid.innerHTML = '';
+    Object.keys(SPRITES).forEach(function (kind) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tidepool__palette-btn mono';
+      btn.dataset.kind = kind;
+      btn.dataset.gx = String(gx);
+      btn.dataset.gy = String(gy);
+      btn.textContent = KIND_LABELS[kind] || kind;
+      li.appendChild(btn);
+      grid.appendChild(li);
+    });
+    pal.hidden = false;
+  }
+
+  function placeCreature(kind, gx, gy) {
+    if (tileAt(gx, gy) !== '0') return;
+    var existing = findCreatureAt(gx, gy);
+    if (existing) {
+      flashStatus('that tile is taken');
+      return;
+    }
+    var cs = readCreatures();
+    cs.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      kind: kind,
+      gx: gx, gy: gy,
+      addedAt: new Date().toISOString(),
+      spritzedDate: null,
+      spritzAt: null,
+      mine: true,
+    });
+    writeCreatures(cs);
+    lsSet(LAST_ADD_KEY, laYmd());
+    closePalette();
+    flashStatus('added a ' + (KIND_LABELS[kind] || kind).toLowerCase() + ' · come back tomorrow for another');
+    paintHud();
+  }
+
+  function closePalette() {
+    var pal = root.querySelector('[data-tp-palette]');
+    if (pal) pal.hidden = true;
+  }
+
+  var statusTimer = null;
+  function flashStatus(msg) {
+    var el = root.querySelector('[data-tp-status]');
+    if (!el) return;
+    el.textContent = msg;
+    if (statusTimer) clearTimeout(statusTimer);
+    statusTimer = setTimeout(function () {
+      el.textContent = 'tap a pool tile to add a creature · tap your own to spritz';
+    }, 4000);
+  }
+
+  canvas.addEventListener('click', function (ev) {
+    var hit = pickTileFromEvent(ev);
+    var at = findCreatureAt(hit.gx, hit.gy);
+    if (at) {
+      spritz(at.idx);
+      return;
+    }
+    if (tileAt(hit.gx, hit.gy) === '0') {
+      openPalette(hit.gx, hit.gy);
+    }
+  });
+
+  root.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!(t instanceof Element)) return;
+    if (t.matches('[data-tp-palette-cancel]')) { closePalette(); return; }
+    if (t.matches('[data-tp-reset]')) {
+      if (window.confirm('Empty your local copy of the pool? (Other visitors\' shared pool would not be affected — this is your local-first v1.)')) {
+        lsRm(CREATURES_KEY);
+        lsRm(LAST_ADD_KEY);
+        flashStatus('pool reset · welcome back');
+        paintHud();
+      }
+      return;
+    }
+    var paletteBtn = t.closest('.tidepool__palette-btn');
+    if (paletteBtn) {
+      var k = paletteBtn.dataset.kind;
+      var gx = parseInt(paletteBtn.dataset.gx, 10);
+      var gy = parseInt(paletteBtn.dataset.gy, 10);
+      if (k && isFinite(gx) && isFinite(gy)) placeCreature(k, gx, gy);
+    }
+  });
+
+  // ───── animation loop ─────
+  var rafToken = null;
+  function tick() {
+    drawScene();
+    rafToken = requestAnimationFrame(tick);
+  }
+
+  function init() {
+    fetchTides();
+    setInterval(recomputeBracket, 30 * 1000);
+    if (rafToken) cancelAnimationFrame(rafToken);
+    tick();
+    paintHud();
+    setInterval(paintHud, 30 * 1000);
+  }
+  try { init(); } catch (e) {}
+  document.addEventListener('astro:page-load', function () { try { init(); } catch (e) {} });
+})();
+</script>
+
+<style is:global>
+  .tidepool {
+    margin: 14px 0 18px;
+    padding: 12px 14px;
+    border: 2px solid var(--pc-ink, #1a1a1a);
+    background:
+      linear-gradient(180deg, #fff 0%, #e9f2fb 100%),
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.025) 0 1px, transparent 1px 4px);
+    box-shadow: 4px 4px 0 #3d7ec3;
+  }
+
+  .tidepool__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1.5px dashed var(--pc-ink, #1a1a1a);
+    padding-bottom: 6px;
+  }
+  .tidepool__kicker {
+    margin: 0;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--pc-ink, #1a1a1a);
+  }
+  .tidepool__updated {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: var(--pc-ink-muted, #5b5b55);
+    text-transform: uppercase;
+  }
+
+  .tidepool__stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: start;
+  }
+
+  .tidepool__canvas {
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    border: 2px solid var(--pc-ink, #1a1a1a);
+    background: #cfe7f7;
+    cursor: crosshair;
+    box-shadow: 2px 2px 0 var(--pc-ink, #1a1a1a);
+    aspect-ratio: 8 / 5;
+    display: block;
+  }
+
+  .tidepool__hud {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 2px solid var(--pc-ink, #1a1a1a);
+    background: #fff5d6;
+    box-shadow: 2px 2px 0 var(--pc-ink, #1a1a1a);
+    min-width: 140px;
+  }
+
+  .tidepool__hud-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .tidepool__hud-key {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--pc-ink-muted, #5b5b55);
+  }
+  .tidepool__hud-val {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--pc-ink, #1a1a1a);
+    line-height: 1.1;
+  }
+
+  .tidepool__palette {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 2px solid var(--pc-ink, #1a1a1a);
+    background: #fff;
+    box-shadow: 2px 2px 0 var(--pc-ink, #1a1a1a);
+  }
+
+  .tidepool__palette-title {
+    margin: 0 0 8px;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--pc-ink, #1a1a1a);
+  }
+
+  .tidepool__palette-grid {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 5px;
+  }
+
+  .tidepool__palette-btn {
+    width: 100%;
+    border: 1px solid var(--pc-ink, #1a1a1a);
+    background: #fff;
+    color: var(--pc-ink, #1a1a1a);
+    padding: 6px 8px;
+    font-size: 11px;
+    text-transform: lowercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 1px 1px 0 var(--pc-ink, #1a1a1a);
+  }
+  .tidepool__palette-btn:hover {
+    background: #ffd166;
+  }
+
+  .tidepool__palette-cancel {
+    border: 1px solid var(--pc-rule, #d6d4cd);
+    background: transparent;
+    color: var(--pc-ink-muted, #5b5b55);
+    padding: 4px 8px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .tidepool__foot {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--pc-rule, #d6d4cd);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--pc-ink-muted, #5b5b55);
+  }
+  .tidepool__reset {
+    border: 1px solid var(--pc-rule, #d6d4cd);
+    background: transparent;
+    color: var(--pc-ink-muted, #5b5b55);
+    padding: 3px 7px;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .tidepool__reset:hover {
+    color: #d11149;
+    border-color: #d11149;
+  }
+
+  .tidepool .mono {
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+  }
+
+  @media (max-width: 720px) {
+    .tidepool__stage {
+      grid-template-columns: 1fr;
+    }
+    .tidepool__hud {
+      flex-direction: row;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .tidepool__hud-row { min-width: 70px; }
+  }
+</style>
