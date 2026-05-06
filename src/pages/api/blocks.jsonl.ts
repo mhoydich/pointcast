@@ -45,6 +45,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'X-Total-Count',
       'X-Total-Count': String(blocks.length),
     },
   });

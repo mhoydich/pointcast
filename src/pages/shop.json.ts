@@ -104,6 +104,9 @@ export const GET: APIRoute = async () => {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+      'X-Total-Count': String(products.length),
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
     },
   });
 };
