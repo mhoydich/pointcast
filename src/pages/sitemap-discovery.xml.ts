@@ -17,6 +17,7 @@ const urls = [
   ['https://pointcast.xyz/products.json', 'daily', '0.85'],
   ['https://pointcast.xyz/api/products.jsonl', 'daily', '0.8'],
   ['https://pointcast.xyz/pairings', 'daily', '0.75'],
+  ['https://pointcast.xyz/sitemap-commerce.xml', 'daily', '0.7'],
   ['https://pointcast.xyz/.well-known/agents.json', 'daily', '0.8'],
   ['https://pointcast.xyz/.well-known/ai.json', 'daily', '0.8'],
   ['https://pointcast.xyz/llms.txt', 'daily', '0.9'],
