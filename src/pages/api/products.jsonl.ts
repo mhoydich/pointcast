@@ -11,6 +11,7 @@
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
 import {
+  COMMERCE_VERSION,
   commerceLane,
   commerceLaneLabel,
   checkoutHost,
@@ -65,7 +66,10 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
       'X-Total-Count': String(products.length),
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
     },
   });
 };
