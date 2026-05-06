@@ -12,6 +12,18 @@
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Expose-Headers': 'X-Total-Count',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+};
+
+export const OPTIONS: APIRoute = async () =>
+  new Response(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  });
+
 export const GET: APIRoute = async () => {
   const blocks = (await getCollection('blocks', ({ data }) => !data.draft))
     .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
@@ -45,6 +57,7 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ...CORS_HEADERS,
       'X-Total-Count': String(blocks.length),
     },
   });

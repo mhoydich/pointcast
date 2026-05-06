@@ -11,6 +11,7 @@
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
 import {
+  COMMERCE_VERSION,
   commerceLane,
   commerceLaneLabel,
   checkoutHost,
@@ -20,6 +21,18 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Expose-Headers': 'X-PointCast-Commerce-Version, X-Total-Count',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+};
+
+export const OPTIONS: APIRoute = async () =>
+  new Response(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  });
 
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
@@ -65,6 +78,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ...CORS_HEADERS,
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       'X-Total-Count': String(products.length),
     },
   });

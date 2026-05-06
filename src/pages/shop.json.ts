@@ -104,6 +104,19 @@ export const GET: APIRoute = async () => {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'X-PointCast-Commerce-Version, X-Total-Count',
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-Total-Count': String(products.length),
     },
   });
 };
+
+export const OPTIONS: APIRoute = async () =>
+  new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'X-PointCast-Commerce-Version, X-Total-Count',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    },
+  });
