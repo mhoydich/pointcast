@@ -10,6 +10,7 @@
  */
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
+import { catalogCacheInfo, isEtagFresh, isModifiedSince } from '../../lib/catalog-cache';
 import {
   COMMERCE_VERSION,
   commerceLane,
@@ -26,7 +27,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -36,9 +37,28 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ request }) => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+
+  const { etag: catalogEtag, lastModified: catalogLastModified } = catalogCacheInfo(
+    products.map((product) => product.data),
+    'products.jsonl',
+  );
+
+  if (isEtagFresh(request, catalogEtag) || isModifiedSince(request, catalogLastModified)) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        'Cache-Control': 'public, max-age=300',
+        ETag: catalogEtag,
+        'Last-Modified': catalogLastModified.toUTCString(),
+        'X-Total-Count': String(products.length),
+        'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+        ...CORS_HEADERS,
+      },
+    });
+  }
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -80,6 +100,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: catalogEtag,
+      'Last-Modified': catalogLastModified.toUTCString(),
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,
