@@ -16,7 +16,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-Generated-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -29,6 +29,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const blocks = (await getCollection('blocks', ({ data }) => !data.draft))
     .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
+  const generatedAt = new Date().toISOString();
 
   const lines = blocks.map((b) => JSON.stringify({
     id: b.data.id,
@@ -60,6 +61,7 @@ export const GET: APIRoute = async () => {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(blocks.length),
+      'X-Generated-At': generatedAt,
       ...CORS_HEADERS,
     },
   });
