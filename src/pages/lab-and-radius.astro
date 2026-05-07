@@ -1,0 +1,165 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { ABSTRACT, PAPER_META, PAPER_NOTES, REFERENCES, SECTIONS, TWELVE_PRINCIPLES } from '../lib/synthesisPaper';
+
+const title = `${PAPER_META.title} — UES Working Paper`;
+const description = `Closing paper of 'The Lab and the Radius' series. Twelve principles for the 25-mile radius drawn from Menlo Park, Bell Labs, Polaroid, and Xerox PARC.`;
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'ScholarlyArticle',
+  '@id': 'https://pointcast.xyz/lab-and-radius',
+  headline: PAPER_META.title, name: PAPER_META.title, abstract: ABSTRACT,
+  url: 'https://pointcast.xyz/lab-and-radius',
+  isPartOf: { '@type': 'Periodical', name: PAPER_META.publication },
+  datePublished: PAPER_META.date, identifier: PAPER_META.doi,
+  author: PAPER_META.authors.map((a) => ({ '@type': 'Person', name: a.name, affiliation: { '@type': 'Organization', name: a.dept } })),
+  publisher: { '@type': 'EducationalOrganization', name: PAPER_META.affiliation, url: 'https://pointcast.xyz/university-of-el-segundo' },
+};
+
+const phaseColor: Record<string, string> = { 'Phase 0': '#5a4628', 'Phase 1': '#3a4a8a', 'Phase 2': '#b85a3a', 'Phase 3': '#2d6a3d' };
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/lab-and-radius.json', title: 'Synthesis (JSON)' }]}>
+  <div class="paper">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/labs">labs</a><span aria-hidden="true">/</span>
+      <span>lab-and-radius</span>
+    </nav>
+
+    <header class="masthead">
+      <div class="masthead__rule"></div>
+      <p class="masthead__pub">{PAPER_META.publication}</p>
+      <p class="masthead__no">{PAPER_META.paperNumber} · Series: <a href={PAPER_META.series.hub}>{PAPER_META.series.name}</a> · {PAPER_META.series.position}</p>
+    </header>
+
+    <article class="article">
+      <h1>{PAPER_META.title}</h1>
+
+      <ol class="byline">{PAPER_META.authors.map((a) => (
+        <li><strong>{a.name}</strong> · {a.dept} · {PAPER_META.affiliation} · <a href={`mailto:${a.email}`}>{a.email}</a></li>
+      ))}</ol>
+
+      <p class="meta">{PAPER_META.date} · DOI {PAPER_META.doi} · Closing paper of the five-paper series.</p>
+
+      <section class="abstract">
+        <h2>Abstract</h2>
+        <p>{ABSTRACT}</p>
+      </section>
+
+      <section class="principles-grid">
+        <h2><span class="sec__no">P</span> The Twelve Principles · at-a-glance</h2>
+        <p class="lede">Each principle cites at least one of the four cases (Menlo Park · Bell Labs · Polaroid · PARC) and names at least one specific UES program. Color-coded by Commons Acquisition Thesis phase.</p>
+        <ol class="grid">{TWELVE_PRINCIPLES.map((p) => (
+          <li class="prin" style={`border-left: 12px solid ${phaseColor[p.phase]};`}>
+            <div class="prin__head">
+              <span class="prin__num">{String(p.number).padStart(2,'0')}</span>
+              <span class="prin__phase" style={`background: ${phaseColor[p.phase]};`}>{p.phase} · {p.phaseLabel.toUpperCase()}</span>
+            </div>
+            <h3>{p.name}</h3>
+            <p class="prin__rule">{p.rule}</p>
+            <p class="prin__cases"><strong>Cases:</strong> {p.cases.join(' · ')}</p>
+            <p class="prin__ues"><strong>UES program:</strong> {p.uesProgram}</p>
+          </li>
+        ))}</ol>
+      </section>
+
+      <div class="body">
+        {SECTIONS.map((s) => (
+          <section class="sec" id={`s-${s.number}`}>
+            <h2><span class="sec__no">{s.number}</span> {s.title}</h2>
+            {s.body.map((p) => (<p set:html={p} />))}
+            {s.footnotes && s.footnotes.length > 0 && (
+              <ol class="footnotes">{s.footnotes.map((f) => (
+                <li id={`fn-${s.number}-${f.mark}`}><sup>{f.mark}</sup> <span set:html={f.text} /></li>
+              ))}</ol>
+            )}
+          </section>
+        ))}
+
+        <section class="sec acks">
+          <h2><span class="sec__no">B</span> Acknowledgments</h2>
+          <p>{PAPER_NOTES.acknowledgments}</p>
+        </section>
+
+        <section class="sec refs" id="references">
+          <h2><span class="sec__no">R</span> References</h2>
+          <ol>{REFERENCES.map((r) => (<li id={`ref-${r.id}`} set:html={r.cite} />))}</ol>
+        </section>
+
+        <section class="sec colophon">
+          <h2><span class="sec__no">C</span> Colophon</h2>
+          <p><em>{PAPER_NOTES.uesNote}</em> Set in JetBrains Mono and Georgia. The text is a tribute and a synthesis. The voice is scholarly; the affection is sincere.</p>
+          <p class="closing-coda"><em>{PAPER_NOTES.closingNote}</em></p>
+          <p class="ref-back">
+            <a href="/labs">← The Lab and the Radius (series hub)</a>
+            · <a href="/menlo-park">06 Menlo Park</a>
+            · <a href="/bell-labs">07 Bell Labs</a>
+            · <a href="/polaroid-lab">08 Polaroid</a>
+            · <a href="/parc">09 PARC</a>
+            · <a href="/lab-and-radius.json">JSON</a>
+          </p>
+        </section>
+      </div>
+    </article>
+  </div>
+</BlockLayout>
+
+<style>
+  .paper { max-width: 920px; margin: 0 auto; padding: 0 24px 88px; background: #fdf9ee; color: #1a1a1a; font-family: Georgia, "Times New Roman", serif; }
+  .crumb { padding: 18px 0 12px; display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; }
+  .crumb a { color: #1a1a1a; text-decoration: underline; text-underline-offset: 3px; }
+  .masthead { padding: 14px 0 18px; }
+  .masthead__rule { height: 6px; background: #1a1a1a; margin: 0 0 8px; }
+  .masthead__pub { margin: 0; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; }
+  .masthead__no { margin: 4px 0 0; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; }
+  .masthead__no a { color: #1a1a1a; }
+  .article h1 { font-family: Georgia, serif; font-size: 44px; line-height: 1.12; font-weight: 700; margin: 24px 0 14px; max-width: 22ch; }
+  .byline { list-style: none; padding: 0; margin: 0 0 8px; font-size: 14px; font-style: italic; }
+  .byline li { margin-bottom: 4px; }
+  .byline a { color: inherit; }
+  .meta { margin: 0 0 28px; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .04em; color: #5a5450; }
+  .abstract { padding: 14px 18px; margin: 0 0 28px; background: #f4ecd9; border-left: 4px solid #1a1a1a; border-right: 4px solid #1a1a1a; }
+  .abstract h2 { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; margin: 0 0 8px; }
+  .abstract p { margin: 0; font-size: 14px; line-height: 1.6; font-style: italic; }
+  .lede { font-size: 15px; line-height: 1.55; margin: 0 0 16px; max-width: 70ch; font-style: italic; color: #2a2a2a; }
+
+  .principles-grid { padding: 30px 0; border-top: 4px solid #1a1a1a; border-bottom: 4px solid #1a1a1a; margin-bottom: 28px; }
+  .principles-grid h2 { font-size: 24px; font-weight: 700; margin: 0 0 12px; display: flex; gap: 10px; align-items: baseline; }
+  .principles-grid .sec__no { font-family: var(--pc-font-mono); font-size: 13px; letter-spacing: .08em; color: #5a4628; min-width: 24px; }
+  .grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .prin { padding: 14px 18px; background: #fff; border: 2px solid #1a1a1a; }
+  .prin__head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .prin__num { font-family: var(--pc-font-mono); font-size: 28px; font-weight: 700; color: #1a1a1a; }
+  .prin__phase { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; padding: 4px 8px; color: #fff; }
+  .prin h3 { font-family: var(--pc-font-mono); font-size: 16px; margin: 0 0 8px; font-weight: 700; }
+  .prin__rule { margin: 0 0 8px; font-size: 14px; line-height: 1.55; font-family: Georgia, serif; }
+  .prin__cases, .prin__ues { margin: 0 0 4px; font-size: 12px; line-height: 1.45; color: #2a2a2a; }
+  .prin strong { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #5a4628; margin-right: 4px; }
+
+  .body { font-size: 16px; line-height: 1.65; }
+  .sec { margin: 0 0 28px; }
+  .sec h2 { font-size: 19px; line-height: 1.25; font-weight: 700; margin: 24px 0 10px; padding-top: 10px; border-top: 1px solid #1a1a1a; display: flex; gap: 10px; align-items: baseline; }
+  .sec__no { font-family: var(--pc-font-mono); font-size: 13px; letter-spacing: .08em; color: #5a4628; min-width: 24px; }
+  .sec p { margin: 0 0 12px; }
+  .sec p em { font-style: italic; }
+  .sec p strong { font-weight: 700; }
+  .sec p sup { font-size: .75em; }
+  .footnotes { list-style: none; padding: 12px 0 0; margin: 16px 0 0; border-top: 1px solid #c8c4b3; font-size: 13px; line-height: 1.55; color: #2a2a2a; }
+  .footnotes li { margin-bottom: 6px; padding-left: 16px; position: relative; }
+  .footnotes li sup { position: absolute; left: 0; top: 0; font-family: var(--pc-font-mono); font-size: 11px; color: #5a4628; }
+  .acks p { font-style: italic; }
+  .refs ol { padding-left: 20px; font-size: 13px; line-height: 1.55; }
+  .refs li { margin-bottom: 8px; }
+  .refs li em { font-style: italic; }
+  .colophon p { font-size: 13px; }
+  .colophon a { color: inherit; }
+  .closing-coda { padding: 14px 18px; background: #1a1a1a; color: #fdf9ee; border-left: 8px solid #d4a534; margin: 14px 0; font-style: italic; font-size: 14px; line-height: 1.55; }
+  .ref-back { margin-top: 14px; font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .12em; }
+
+  @media (max-width: 620px) {
+    .article h1 { font-size: 32px; }
+    .paper { padding-inline: 18px; }
+  }
+</style>
