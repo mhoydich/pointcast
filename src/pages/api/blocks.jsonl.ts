@@ -29,7 +29,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const blocks = (await getCollection('blocks', ({ data }) => !data.draft))
     .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
-  const generatedAt = new Date().toISOString();
+  const generatedAt = blocks[0]?.data.timestamp.toISOString() ?? new Date().toISOString();
 
   const lines = blocks.map((b) => JSON.stringify({
     id: b.data.id,
