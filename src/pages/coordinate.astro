@@ -1,0 +1,247 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { COORDINATE_NOTES, DEPLOYMENT_GRID, HOW_TO_FORK, HUB_META, NEIGHBORHOODS, SHAPES, STATUS_LEGEND } from '../lib/coordinate';
+
+const title = `${HUB_META.title} — ${HUB_META.subtitle}`;
+const description = HUB_META.thesis;
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'CollectionPage',
+  '@id': 'https://pointcast.xyz/coordinate',
+  name: HUB_META.title, description, url: 'https://pointcast.xyz/coordinate',
+  isPartOf: { '@type': 'EducationalOrganization', name: 'University of El Segundo' },
+  numberOfItems: DEPLOYMENT_GRID.length,
+};
+
+const statusColor: Record<string, string> = {
+  shipping: '#2d6a3d', building: '#d4a534', designed: '#3a4a8a',
+  forming: '#b85a3a', dormant: '#5a5450', speculative: '#a8a39a',
+};
+
+const cellAt = (n: string, s: string) => DEPLOYMENT_GRID.find((c) => c.neighborhood === n && c.shape === s);
+
+const statusCounts: Record<string, number> = {};
+DEPLOYMENT_GRID.forEach((c) => { statusCounts[c.status] = (statusCounts[c.status] || 0) + 1; });
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/coordinate.json', title: 'Coordinate (JSON)' }]}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/forkable-radius">forkable-radius</a><span aria-hidden="true">/</span>
+      <span>coordinate</span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero__bar"></div>
+      <p class="kicker">DEPLOYMENT GRID · 6 SHAPES × 6 NEIGHBORHOODS · {DEPLOYMENT_GRID.length} CELLS</p>
+      <h1>COORDINATE.</h1>
+      <p class="subtitle">{HUB_META.subtitle}</p>
+      <p class="tagline">{HUB_META.tagline}</p>
+      <p class="thesis">{HUB_META.thesis}</p>
+    </header>
+
+    <section class="legend"><p class="kicker">LEGEND</p><h2>Six status states.</h2>
+      <ol class="leg-list">{STATUS_LEGEND.map((s) => (
+        <li><span class="leg__dot" style={`background: ${s.color};`}></span><div><h3>{s.status.toUpperCase()} · {statusCounts[s.status] || 0} cells</h3><p>{s.meaning}</p></div></li>
+      ))}</ol>
+    </section>
+
+    <section class="grid-wrap"><p class="kicker">THE GRID</p><h2>What is shipping where.</h2>
+      <div class="grid-scroll">
+        <table class="grid">
+          <thead>
+            <tr>
+              <th class="g__corner"></th>
+              {SHAPES.map((sh) => (<th class="g__shape"><span class="g__shape-num">{String(sh.number).padStart(2,'0')}</span><span class="g__shape-name">{sh.name}</span></th>))}
+            </tr>
+          </thead>
+          <tbody>
+            {NEIGHBORHOODS.map((nb) => (
+              <tr>
+                <th class="g__nb">
+                  <span class="g__nb-name">{nb.name}</span>
+                  <span class="g__nb-pop">{nb.population}</span>
+                </th>
+                {SHAPES.map((sh) => {
+                  const cell = cellAt(nb.slug, sh.slug);
+                  return (<td class="g__cell" style={`background: ${cell ? statusColor[cell.status] : '#fff'};`} title={cell?.detail || ''}>
+                    <span class="g__status">{cell?.status.toUpperCase() || '—'}</span>
+                  </td>);
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="grid-hint">Hover any cell for the per-neighborhood, per-shape detail. Full cell records below.</p>
+    </section>
+
+    <section><p class="kicker">SIX NEIGHBORHOODS</p><h2>Where the work is or could be.</h2>
+      <ol class="nbs">{NEIGHBORHOODS.map((nb) => (
+        <li class={`nb nb--${nb.stewardshipStatus}`}>
+          <div class="nb__head">
+            <h3>{nb.name}</h3>
+            <span class={`nb__steward nb__steward--${nb.stewardshipStatus}`}>STEWARDSHIP: {nb.stewardshipStatus.toUpperCase()}</span>
+          </div>
+          <p class="nb__pop">{nb.population} · {nb.geography}</p>
+          {nb.cohortContact && <p class="nb__contact"><strong>Cohort contact:</strong> {nb.cohortContact}</p>}
+        </li>
+      ))}</ol>
+    </section>
+
+    <section><p class="kicker">SIX SHAPES</p><h2>The parallel-system stack.</h2>
+      <ol class="shapes">{SHAPES.map((sh) => (
+        <li>
+          <div class="sh__head"><span class="sh__num">{String(sh.number).padStart(2,'0')}</span><h3>{sh.name}</h3></div>
+          <p>{sh.oneLiner}</p>
+          {sh.uesProtoUrl && <p class="sh__proto"><strong>UES proto:</strong> <a href={sh.uesProtoUrl}>{sh.uesProtoUrl}</a></p>}
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="all-cells"><p class="kicker">ALL 36 CELLS · DETAIL</p><h2>Per-neighborhood, per-shape status.</h2>
+      <ol class="cells">{DEPLOYMENT_GRID.map((c) => {
+        const nb = NEIGHBORHOODS.find((n) => n.slug === c.neighborhood);
+        const sh = SHAPES.find((s) => s.slug === c.shape);
+        return (
+          <li class={`cell cell--${c.status}`}>
+            <div class="cell__head">
+              <span class="cell__nb">{nb?.name}</span>
+              <span class="cell__sh">{sh?.name}</span>
+              <span class="cell__status" style={`background: ${statusColor[c.status]};`}>{c.status.toUpperCase()}</span>
+            </div>
+            <p>{c.detail}</p>
+            {c.contact && <p class="cell__contact"><strong>Contact:</strong> {c.contact}</p>}
+          </li>
+        );
+      })}</ol>
+    </section>
+
+    <section><p class="kicker">HOW TO FORK</p><h2>Six steps to start a local instance.</h2>
+      <ol class="fork">{HOW_TO_FORK.map((s) => (
+        <li><span class="fork__num">{String(s.step).padStart(2,'0')}</span><div><h3>{s.action}</h3><p>{s.detail}</p></div></li>
+      ))}</ol>
+    </section>
+
+    <section class="invitation"><p class="kicker">INVITATION · STATUS</p>
+      <p>{COORDINATE_NOTES.uesNote}</p>
+      <p class="invite-cta">{COORDINATE_NOTES.invitation}</p>
+    </section>
+
+    <section class="links">
+      <a href="/forkable-radius">The Forkable Radius · paper</a>
+      <a href="/lab-and-radius">Lab & Radius synthesis · 12 principles</a>
+      <a href="/commons">Commons · proto</a>
+      <a href="/common-forms">Common Forms · architecture</a>
+      <a href="/marine-layer">Marine Layer · cohort proto</a>
+      <a href="/adventure-networks-2">Adventure Networks 2.0</a>
+      <a href="/university-of-el-segundo">UES tracks</a>
+      <a href="/coordinate.json">JSON</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  :root { --co-ink:#1a1a1a; --co-paper:#fdf9ee; --co-mustard:#d4a534; --co-rust:#b85a3a; --co-sage:#2d6a3d; --co-navy:#3a4a8a; --co-mauve:#a06478; --co-fog:#d8d2c4; --co-slate:#5a5450; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 0 0 88px; background: var(--co-paper); color: var(--co-ink); font-family: Inter, system-ui, sans-serif; }
+  .page > * { padding-inline: 28px; }
+  .crumb { padding: 18px 28px 12px; display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; }
+  .crumb a { color: var(--co-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+  .hero { padding: 18px 28px 36px; }
+  .hero__bar { height: 14px; background: var(--co-ink); margin: 0 -28px 28px; }
+  .kicker { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--co-ink); margin: 0 0 10px; padding: 4px 8px; background: var(--co-mustard); display: inline-block; }
+  h1 { font-family: var(--pc-font-mono); font-size: 132px; line-height: .9; font-weight: 700; letter-spacing: -.04em; margin: 8px 0 14px; text-transform: uppercase; }
+  .subtitle { font-size: 22px; font-weight: 500; margin: 0 0 8px; max-width: 60ch; }
+  .tagline { font-family: var(--pc-font-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; margin: 0 0 16px; }
+  .thesis { font-size: 16px; line-height: 1.6; max-width: 70ch; margin: 0; }
+
+  section { padding: 30px 28px; border-top: 4px solid var(--co-ink); }
+  h2 { font-family: var(--pc-font-mono); font-size: 28px; line-height: 1; font-weight: 700; margin: 0 0 16px; text-transform: uppercase; }
+
+  .legend { background: linear-gradient(135deg, #fff, var(--co-paper)); }
+  .leg-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .leg-list li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 10px 12px; background: #fff; border: 2px solid var(--co-ink); align-items: start; }
+  .leg__dot { display: block; width: 18px; height: 18px; margin-top: 4px; border: 2px solid var(--co-ink); }
+  .leg-list h3 { font-family: var(--pc-font-mono); font-size: 11px; margin: 0 0 4px; font-weight: 700; letter-spacing: .14em; }
+  .leg-list p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+
+  .grid-wrap { background: #fff; }
+  .grid-scroll { overflow-x: auto; margin-bottom: 8px; }
+  .grid { width: 100%; border-collapse: separate; border-spacing: 4px; min-width: 800px; }
+  .g__corner { background: transparent; border: 0; }
+  .g__shape { background: var(--co-ink); color: var(--co-paper); padding: 10px 8px; vertical-align: bottom; text-align: left; min-width: 110px; }
+  .g__shape-num { font-family: var(--pc-font-mono); font-size: 18px; font-weight: 700; display: block; color: var(--co-mustard); }
+  .g__shape-name { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .08em; line-height: 1.2; display: block; margin-top: 2px; }
+  .g__nb { background: var(--co-paper); border: 2px solid var(--co-ink); padding: 10px 12px; vertical-align: middle; text-align: left; min-width: 130px; }
+  .g__nb-name { font-family: var(--pc-font-mono); font-size: 13px; font-weight: 700; display: block; }
+  .g__nb-pop { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .08em; color: #5a5450; display: block; margin-top: 2px; }
+  .g__cell { padding: 16px 4px; text-align: center; border: 2px solid var(--co-ink); cursor: help; transition: transform .15s ease; }
+  .g__cell:hover { transform: scale(1.05); }
+  .g__status { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .12em; color: #fff; font-weight: 700; }
+  .grid-hint { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .04em; color: #5a5450; margin: 0; }
+
+  .nbs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .nb { padding: 12px 14px; background: #fff; border: 2px solid var(--co-ink); border-left: 8px solid var(--co-fog); }
+  .nb--active { border-left-color: var(--co-sage); }
+  .nb--forming { border-left-color: var(--co-rust); }
+  .nb--speculative { border-left-color: var(--co-mauve); }
+  .nb--dormant { border-left-color: var(--co-slate); }
+  .nb__head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; align-items: baseline; flex-wrap: wrap; }
+  .nb h3 { font-family: var(--pc-font-mono); font-size: 14px; margin: 0; font-weight: 700; }
+  .nb__steward { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .14em; padding: 2px 6px; }
+  .nb__steward--active { background: var(--co-sage); color: #fff; }
+  .nb__steward--forming { background: var(--co-rust); color: #fff; }
+  .nb__steward--speculative { background: var(--co-mauve); color: #fff; }
+  .nb__steward--dormant { background: var(--co-slate); color: #fff; }
+  .nb__pop { font-size: 12px; line-height: 1.4; margin: 0 0 6px; color: #2a2a2a; }
+  .nb__contact { font-size: 11px; margin: 0; color: #5a5450; }
+  .nb strong { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; margin-right: 4px; }
+
+  .shapes { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .shapes li { padding: 12px 14px; background: #fff; border: 2px solid var(--co-ink); }
+  .sh__head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+  .sh__num { font-family: var(--pc-font-mono); font-size: 22px; font-weight: 700; color: var(--co-mustard); }
+  .shapes h3 { font-family: var(--pc-font-mono); font-size: 14px; margin: 0; font-weight: 700; }
+  .shapes p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+  .sh__proto { margin-top: 6px !important; font-size: 11px !important; }
+  .sh__proto a { color: var(--co-rust); }
+  .sh__proto strong { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; margin-right: 4px; color: var(--co-rust); }
+
+  .all-cells { background: var(--co-paper); }
+  .cells { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .cell { padding: 10px 14px; background: #fff; border-left: 6px solid var(--co-fog); }
+  .cell--shipping { border-left-color: var(--co-sage); }
+  .cell--building { border-left-color: var(--co-mustard); }
+  .cell--designed { border-left-color: var(--co-navy); }
+  .cell--forming { border-left-color: var(--co-rust); }
+  .cell--dormant { border-left-color: var(--co-slate); }
+  .cell--speculative { border-left-color: var(--co-mauve); }
+  .cell__head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; margin-bottom: 4px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .08em; }
+  .cell__nb { font-weight: 700; color: var(--co-ink); padding: 2px 6px; background: var(--co-paper); border: 1px solid var(--co-ink); }
+  .cell__sh { color: #5a5450; }
+  .cell__status { padding: 2px 6px; color: #fff; margin-left: auto; }
+  .cell p { margin: 0 0 4px; font-size: 12.5px; line-height: 1.5; }
+  .cell__contact { font-size: 11px; color: #5a5450; }
+  .cell strong { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; margin-right: 4px; }
+
+  .fork { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .fork li { display: grid; grid-template-columns: 50px 1fr; gap: 14px; padding: 12px 14px; background: #fff; border: 2px solid var(--co-ink); align-items: baseline; }
+  .fork__num { font-family: var(--pc-font-mono); font-size: 22px; font-weight: 700; color: var(--co-rust); }
+  .fork h3 { font-family: var(--pc-font-mono); font-size: 13px; margin: 0 0 4px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .fork p { margin: 0; font-size: 14px; line-height: 1.5; }
+
+  .invitation { background: var(--co-ink); color: var(--co-paper); }
+  .invitation .kicker { color: var(--co-paper); background: var(--co-rust); }
+  .invitation p { font-size: 14px; line-height: 1.55; margin: 0 0 12px; }
+  .invite-cta { padding: 12px 14px; background: var(--co-mustard); color: var(--co-ink); border-left: 4px solid var(--co-paper); font-weight: 500; }
+
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; padding: 10px 12px; background: var(--co-ink); color: var(--co-paper); text-decoration: none; }
+  .links a:hover { background: var(--co-rust); }
+
+  @media (max-width: 800px) { h1 { font-size: 80px; } .nbs { grid-template-columns: 1fr; } .leg-list { grid-template-columns: 1fr; } .shapes { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { h1 { font-size: 56px; } }
+</style>
