@@ -11,12 +11,13 @@
  */
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
+import { COMMERCE_VERSION } from '../../lib/commerce';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-Generated-At',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-Generated-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -61,6 +62,7 @@ export const GET: APIRoute = async () => {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(blocks.length),
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       'X-Generated-At': generatedAt,
       ...CORS_HEADERS,
     },

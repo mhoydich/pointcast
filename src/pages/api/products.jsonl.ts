@@ -26,7 +26,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-Generated-At',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-Latest-Added-At, X-Generated-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -40,6 +40,7 @@ export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
   const generatedAt = new Date().toISOString();
+  const latestAddedAt = products[0]?.data.addedAt.toISOString() ?? null;
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -83,6 +84,7 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(latestAddedAt ? { 'X-Latest-Added-At': latestAddedAt } : {}),
       'X-Generated-At': generatedAt,
       ...CORS_HEADERS,
     },
