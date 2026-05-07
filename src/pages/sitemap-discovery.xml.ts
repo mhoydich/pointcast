@@ -1,4 +1,6 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
+import { isPublicProduct } from '../lib/commerce';
 
 const urls = [
   ['https://pointcast.xyz/', 'daily', '1.0'],
@@ -74,13 +76,54 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export const GET: APIRoute = () => {
-  const today = new Date().toISOString().slice(0, 10);
+function formatLastmod(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export const GET: APIRoute = async () => {
+  const today = formatLastmod(new Date());
+  const products = await getCollection('products', ({ data }) => isPublicProduct(data));
+
+  const productUrls = products
+    .slice()
+    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime())
+    .map((p) => ({
+      loc: `https://pointcast.xyz/products/${p.data.slug}`,
+      changefreq: 'weekly',
+      priority: '0.72',
+      lastmod: formatLastmod(p.data.addedAt),
+    }));
+
+  const moodLastmod = new Map<string, Date>();
+  products.forEach((p) => {
+    (p.data.pairsWithMood ?? []).forEach((mood) => {
+      const prev = moodLastmod.get(mood);
+      if (!prev || p.data.addedAt.getTime() > prev.getTime()) moodLastmod.set(mood, p.data.addedAt);
+    });
+  });
+
+  const pairingMoodUrls = Array.from(moodLastmod.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([mood, lastmodDate]) => ({
+      loc: `https://pointcast.xyz/pairings/${mood}`,
+      changefreq: 'daily',
+      priority: '0.66',
+      lastmod: formatLastmod(lastmodDate),
+    }));
+
+  const baseUrls = urls.map(([loc, changefreq, priority]) => ({
+    loc,
+    changefreq,
+    priority,
+    lastmod: today,
+  }));
+
+  const allUrls = [...baseUrls, ...productUrls, ...pairingMoodUrls];
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
+${allUrls.map(({ loc, changefreq, priority, lastmod }) => `  <url>
     <loc>${xmlEscape(loc)}</loc>
-    <lastmod>${today}</lastmod>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`).join('\n')}
