@@ -1,0 +1,245 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { DIFFERENTIATORS, PARTICIPANT_ECONOMICS, POINTCAST_SURFACES, REFERENCES, REQUIREMENTS_FROM_MIKE, SEASON_META, SEASON_NOTES, SEASON_SHAPE, SPONSOR_PACKAGES, TIMING_OPTIONS, TREASURY_TARGET, TWELVE_WEEK_CALENDAR } from '../lib/adventureNetworks2';
+
+const title = `${SEASON_META.title} — ${SEASON_META.subtitle}`;
+const description = SEASON_META.thesis;
+
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'EducationalOccupationalProgram',
+  '@id': 'https://pointcast.xyz/adventure-networks-2',
+  name: SEASON_META.title, description, url: 'https://pointcast.xyz/adventure-networks-2',
+  provider: { '@type': 'EducationalOrganization', name: SEASON_META.affiliation },
+  numberOfCredits: 12, programType: 'cohort tournament',
+};
+---
+
+<BlockLayout title={title} description={description} jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/adventure-networks-2.json', title: 'Adventure Networks 2.0 (JSON)' }]}>
+  <div class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span>
+      <a href="/university-of-el-segundo">university-of-el-segundo</a><span aria-hidden="true">/</span>
+      <span>adventure-networks-2</span>
+    </nav>
+
+    <header class="hero">
+      <div class="hero__bar"></div>
+      <p class="kicker">{SEASON_META.paperNumber} · COHORT TOURNAMENT · 16 PARTICIPANTS · 12 WEEKS</p>
+      <h1>ADVENTURE / NETWORKS / 2.0</h1>
+      <p class="subtitle">{SEASON_META.subtitle}</p>
+      <p class="thesis">{SEASON_META.thesis}</p>
+      <p class="lineage">Predecessor: {SEASON_META.predecessor.range}.</p>
+    </header>
+
+    <section class="shape"><p class="kicker">SEASON SHAPE</p><h2>How it runs.</h2>
+      <dl class="shape-dl">
+        <div><dt>Format</dt><dd>{SEASON_SHAPE.format}</dd></div>
+        <div><dt>Participants</dt><dd>{SEASON_SHAPE.participants}</dd></div>
+        <div><dt>Geography</dt><dd>{SEASON_SHAPE.geography}</dd></div>
+        <div><dt>Cadence</dt><dd>{SEASON_SHAPE.cadence}</dd></div>
+        <div><dt>Elimination rule</dt><dd>{SEASON_SHAPE.eliminationRule}</dd></div>
+      </dl>
+    </section>
+
+    <section><p class="kicker">12-WEEK CALENDAR</p><h2>What gets shipped, when.</h2>
+      <ol class="calendar">{TWELVE_WEEK_CALENDAR.map((w) => (
+        <li class={`wk wk--${w.phase.toLowerCase().includes('round of 16') ? 'r1' : w.phase.toLowerCase().includes('quarterfinals') ? 'r2' : w.phase.toLowerCase().includes('semifinals') ? 'r3' : w.phase.toLowerCase().includes('final') ? 'fin' : 'pre'}`}>
+          <span class="wk__num">W{String(w.week).padStart(2,'0')}</span>
+          <div class="wk__body">
+            <h3>{w.phase}</h3>
+            <p>{w.whatHappens}</p>
+            {w.mintEvent && <p class="wk__mint"><strong>Mint:</strong> {w.mintEvent}</p>}
+          </div>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section><p class="kicker">POINTCAST SURFACES</p><h2>Where the season lives.</h2>
+      <ol class="surfaces">{POINTCAST_SURFACES.map((s) => (
+        <li><code class="sf__path">{s.path}</code><p>{s.purpose}</p></li>
+      ))}</ol>
+    </section>
+
+    <section class="sponsor"><p class="kicker">SPONSOR PACKAGES</p><h2>Four tiers. Reservation-only.</h2>
+      <ol class="tiers">{SPONSOR_PACKAGES.map((t) => (
+        <li class={`tier tier--${t.tier.split(' ')[0].toLowerCase()}`}>
+          <div class="tier__head">
+            <h3>{t.tier}</h3>
+            <span class="tier__price">{t.price === 0 ? 'in-kind' : `\$${t.price.toLocaleString()}`}</span>
+            <span class="tier__slots">{typeof t.slots === 'number' ? `${t.slots} slots` : t.slots}</span>
+          </div>
+          <p>{t.benefits}</p>
+        </li>
+      ))}</ol>
+      <p class="sponsor__cta"><strong>Sponsor inquiries:</strong> <a href="mailto:mh@pointcast.xyz">mh@pointcast.xyz</a></p>
+    </section>
+
+    <section class="treasury"><p class="kicker">TREASURY · {TREASURY_TARGET.totalRaise}</p><h2>Where the money goes.</h2>
+      <ol class="splits">{TREASURY_TARGET.split.map((s) => (
+        <li>
+          <div class="split__head"><span class="split__pct">{s.percent}%</span><h3>{s.category}</h3></div>
+          <p set:html={s.detail} />
+        </li>
+      ))}</ol>
+    </section>
+
+    <section><p class="kicker">PARTICIPANT ECONOMICS</p><h2>What the cohort gets.</h2>
+      <dl class="econ">
+        <div><dt>Application</dt><dd>Free.</dd></div>
+        <div><dt>Commitment deposit</dt><dd>${PARTICIPANT_ECONOMICS.commitmentDeposit}. {PARTICIPANT_ECONOMICS.depositRefund}</dd></div>
+        <div><dt>Stipend</dt><dd>{PARTICIPANT_ECONOMICS.stipend}</dd></div>
+        <div><dt>Prize pool</dt><dd>{PARTICIPANT_ECONOMICS.prizeEligibility}</dd></div>
+        <div><dt>Credentials</dt><dd>{PARTICIPANT_ECONOMICS.credentials}</dd></div>
+      </dl>
+    </section>
+
+    <section><p class="kicker">SIX DIFFERENTIATORS</p><h2>Why this is different.</h2>
+      <ol class="diffs">{DIFFERENTIATORS.map((d, i) => (
+        <li><span class="d__num">{String(i+1).padStart(2,'0')}</span><div><h3>{d.property}</h3><p>{d.detail}</p></div></li>
+      ))}</ol>
+    </section>
+
+    <section><p class="kicker">TWO TIMING OPTIONS</p><h2>Pick the path.</h2>
+      <ol class="timings">{TIMING_OPTIONS.map((t) => (
+        <li class="timing">
+          <h3>{t.name}</h3>
+          <dl>
+            <div><dt>Pre-season starts</dt><dd>{t.preSeasonStart}</dd></div>
+            <div><dt>Applications close</dt><dd>{t.applicationsClose}</dd></div>
+            <div><dt>Kickoff</dt><dd>{t.kickoff}</dd></div>
+            <div><dt>Finale</dt><dd>{t.finale}</dd></div>
+          </dl>
+          <p class="timing__rationale"><strong>Rationale:</strong> {t.rationale}</p>
+        </li>
+      ))}</ol>
+    </section>
+
+    <section class="reqs"><p class="kicker">REQUIREMENTS FROM MIKE</p><h2>What S1 actually requires.</h2>
+      <ol class="reqs-list">{REQUIREMENTS_FROM_MIKE.map((r) => (
+        <li><h3>{r.item}</h3><p>{r.detail}</p></li>
+      ))}</ol>
+    </section>
+
+    <section><p class="kicker">REFERENCES</p><h2>Sources.</h2>
+      <ol class="refs">{REFERENCES.map((r) => (<li id={`ref-${r.id}`} set:html={r.cite} />))}</ol>
+    </section>
+
+    <section class="invitation">
+      <p class="kicker">STATUS · INVITATION</p>
+      <p>{SEASON_NOTES.uesNote}</p>
+      <p class="invite-cta">{SEASON_NOTES.invitation}</p>
+    </section>
+
+    <section class="links">
+      <a href="/forkable-radius">The Forkable Radius · integration thesis</a>
+      <a href="/labs">Labs series · precedents</a>
+      <a href="/commons">Commons · treasury proto</a>
+      <a href="/marine-layer">Marine Layer · cohort proto</a>
+      <a href="/parc">Xerox PARC · transmission lesson</a>
+      <a href="/university-of-el-segundo">UES tracks</a>
+      <a href="/adventure-networks-2.json">JSON</a>
+    </section>
+  </div>
+</BlockLayout>
+
+<style>
+  :root { --an-ink:#1a1a1a; --an-paper:#fdf9ee; --an-mustard:#d4a534; --an-rust:#b85a3a; --an-sage:#2d6a3d; --an-navy:#3a4a8a; --an-mauve:#a06478; --an-fog:#d8d2c4; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 0 88px; background: var(--an-paper); color: var(--an-ink); font-family: Inter, system-ui, sans-serif; }
+  .page > * { padding-inline: 28px; }
+  .crumb { padding: 18px 28px 12px; display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5a5450; }
+  .crumb a { color: var(--an-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+  .hero { padding: 18px 28px 36px; }
+  .hero__bar { height: 14px; background: var(--an-rust); margin: 0 -28px 28px; }
+  .kicker { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--an-ink); margin: 0 0 10px; padding: 4px 8px; background: var(--an-mustard); display: inline-block; }
+  h1 { font-family: var(--pc-font-mono); font-size: 76px; line-height: .92; font-weight: 700; letter-spacing: -.02em; margin: 8px 0 14px; text-transform: uppercase; }
+  .subtitle { font-size: 22px; font-weight: 500; margin: 0 0 14px; max-width: 50ch; }
+  .thesis { font-size: 16px; line-height: 1.6; max-width: 70ch; margin: 0 0 12px; }
+  .lineage { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; color: #5a5450; margin: 0; }
+
+  section { padding: 30px 28px; border-top: 4px solid var(--an-ink); }
+  h2 { font-family: var(--pc-font-mono); font-size: 28px; line-height: 1; font-weight: 700; margin: 0 0 16px; text-transform: uppercase; }
+
+  .shape-dl, .econ { margin: 0; display: grid; gap: 8px; }
+  .shape-dl > div, .econ > div { display: grid; grid-template-columns: 160px 1fr; gap: 14px; padding: 10px 14px; background: #fff; border: 2px solid var(--an-ink); }
+  .shape-dl dt, .econ dt { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--an-rust); padding-top: 2px; }
+  .shape-dl dd, .econ dd { margin: 0; font-size: 14px; line-height: 1.55; }
+
+  .calendar { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .wk { display: grid; grid-template-columns: 60px 1fr; gap: 14px; padding: 12px 16px; background: #fff; border: 2px solid var(--an-ink); border-left: 8px solid var(--an-fog); }
+  .wk--pre { border-left-color: var(--an-mauve); background: #fff8f0; }
+  .wk--r1 { border-left-color: var(--an-mustard); }
+  .wk--r2 { border-left-color: var(--an-rust); }
+  .wk--r3 { border-left-color: var(--an-navy); }
+  .wk--fin { border-left-color: var(--an-sage); background: #f0faf2; }
+  .wk__num { font-family: var(--pc-font-mono); font-size: 18px; font-weight: 700; color: var(--an-ink); }
+  .wk__body h3 { font-family: var(--pc-font-mono); font-size: 13px; margin: 0 0 6px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .wk__body p { margin: 0 0 4px; font-size: 13.5px; line-height: 1.5; }
+  .wk__mint { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .04em; padding: 6px 10px; background: var(--an-paper); border-left: 3px solid var(--an-sage); margin-top: 6px; }
+  .wk__mint strong { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--an-sage); margin-right: 4px; }
+
+  .surfaces { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .surfaces li { display: grid; grid-template-columns: 220px 1fr; gap: 14px; padding: 10px 14px; background: #fff; border-left: 3px solid var(--an-navy); align-items: baseline; }
+  .sf__path { font-family: var(--pc-font-mono); font-size: 13px; color: var(--an-navy); padding: 2px 6px; background: var(--an-paper); border: 1px solid var(--an-fog); }
+  .surfaces p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+
+  .sponsor { background: linear-gradient(135deg, #fff, var(--an-paper)); }
+  .tiers { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
+  .tier { padding: 14px 18px; background: #fff; border: 2px solid var(--an-ink); border-left: 12px solid var(--an-fog); }
+  .tier--round { border-left-color: var(--an-mustard); }
+  .tier--project { border-left-color: var(--an-rust); }
+  .tier--cohort { border-left-color: var(--an-sage); }
+  .tier--mentor { border-left-color: var(--an-navy); }
+  .tier__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+  .tier__head h3 { font-family: var(--pc-font-mono); font-size: 16px; margin: 0; font-weight: 700; flex: 1; }
+  .tier__price { font-family: var(--pc-font-mono); font-size: 18px; font-weight: 700; color: var(--an-rust); }
+  .tier__slots { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; color: #5a5450; padding: 2px 8px; background: var(--an-paper); }
+  .tier p { margin: 0; font-size: 14px; line-height: 1.55; }
+  .sponsor__cta { padding: 12px 14px; background: var(--an-mustard); border: 2px solid var(--an-ink); font-size: 14px; }
+  .sponsor__cta a { color: var(--an-ink); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+  .sponsor__cta strong { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin-right: 6px; }
+
+  .treasury { background: var(--an-paper); }
+  .splits { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .splits li { padding: 12px 14px; background: #fff; border-left: 6px solid var(--an-mustard); }
+  .split__head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .split__pct { font-family: var(--pc-font-mono); font-size: 22px; font-weight: 700; color: var(--an-rust); min-width: 60px; }
+  .splits h3 { font-family: var(--pc-font-mono); font-size: 13px; margin: 0; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .splits p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+
+  .diffs, .reqs-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .diffs li, .reqs-list li { padding: 12px 14px; background: #fff; border: 2px solid var(--an-ink); }
+  .diffs li { display: grid; grid-template-columns: 50px 1fr; gap: 14px; align-items: baseline; }
+  .d__num { font-family: var(--pc-font-mono); font-size: 22px; font-weight: 700; color: var(--an-sage); }
+  .diffs h3, .reqs-list h3 { font-family: var(--pc-font-mono); font-size: 13px; margin: 0 0 4px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .diffs p, .reqs-list p { margin: 0; font-size: 14px; line-height: 1.55; }
+
+  .timings { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .timing { padding: 14px 16px; background: #fff; border: 2px solid var(--an-ink); border-top: 8px solid var(--an-rust); }
+  .timing h3 { font-family: var(--pc-font-mono); font-size: 14px; margin: 0 0 10px; font-weight: 700; }
+  .timing dl { margin: 0 0 10px; display: grid; gap: 4px; }
+  .timing dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 8px; padding: 4px 0; border-top: 1px solid var(--an-fog); font-size: 12.5px; }
+  .timing dl > div:first-child { border-top: 0; }
+  .timing dt { font-family: var(--pc-font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--an-rust); padding-top: 2px; }
+  .timing dd { margin: 0; }
+  .timing__rationale { margin: 0; font-size: 13px; line-height: 1.5; padding: 8px 10px; background: var(--an-paper); border-left: 3px solid var(--an-rust); }
+  .timing__rationale strong { font-family: var(--pc-font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--an-rust); margin-right: 4px; }
+
+  .refs { padding-left: 22px; font-size: 13px; line-height: 1.55; }
+  .refs li { margin-bottom: 6px; }
+  .refs em { font-style: italic; }
+
+  .invitation { background: var(--an-ink); color: var(--an-paper); }
+  .invitation .kicker { color: var(--an-paper); background: var(--an-rust); }
+  .invitation h2 { color: var(--an-paper); }
+  .invitation p { font-size: 14px; line-height: 1.55; margin: 0 0 12px; }
+  .invite-cta { padding: 12px 14px; background: var(--an-mustard); color: var(--an-ink); border-left: 4px solid var(--an-paper); font-weight: 500; }
+
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { font-family: var(--pc-font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; padding: 10px 12px; background: var(--an-rust); color: var(--an-paper); text-decoration: none; }
+  .links a:hover { background: var(--an-mustard); color: var(--an-ink); }
+
+  @media (max-width: 800px) { h1 { font-size: 54px; } .timings { grid-template-columns: 1fr; } .surfaces li { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { h1 { font-size: 38px; } }
+</style>
