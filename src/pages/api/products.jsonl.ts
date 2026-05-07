@@ -25,9 +25,9 @@ import {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
   'Access-Control-Expose-Headers':
-    'X-Total-Count, X-PointCast-Commerce-Version, X-Generated-At, X-PointCast-Commerce-Latest-Added-At',
+    'X-Total-Count, X-PointCast-Commerce-Version, X-Generated-At, X-PointCast-Commerce-Latest-Added-At, ETag',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -42,6 +42,9 @@ export const GET: APIRoute = async () => {
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
   const latestAddedAt = products.length > 0 ? products[0].data.addedAt.toISOString() : null;
   const generatedAt = latestAddedAt ?? new Date().toISOString();
+
+  const etag = `W/"${COMMERCE_VERSION}:${products.length}:${latestAddedAt ?? generatedAt}"`;
+  const lastModified = new Date(generatedAt).toUTCString();
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -83,6 +86,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: etag,
+      'Last-Modified': lastModified,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       'X-Generated-At': generatedAt,

@@ -23,9 +23,9 @@ import {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
   'Access-Control-Expose-Headers':
-    'X-Total-Count, X-PointCast-Commerce-Version, X-Generated-At, X-PointCast-Commerce-Latest-Added-At',
+    'X-Total-Count, X-PointCast-Commerce-Version, X-Generated-At, X-PointCast-Commerce-Latest-Added-At, ETag',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -43,6 +43,9 @@ export const GET: APIRoute = async () => {
   const latestAddedAt = products.length > 0 ? products[0].data.addedAt.toISOString() : null;
   const generatedAt = latestAddedAt ?? new Date().toISOString();
 
+  const etag = `W/"${COMMERCE_VERSION}:${products.length}:${latestAddedAt ?? generatedAt}"`;
+  const lastModified = new Date(generatedAt).toUTCString();
+
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
@@ -50,6 +53,8 @@ export const GET: APIRoute = async () => {
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt,
     latestAddedAt,
+    catalogEtag: etag,
+    catalogLastModified: lastModified,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -138,6 +143,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: etag,
+      'Last-Modified': lastModified,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       'X-Generated-At': generatedAt,
