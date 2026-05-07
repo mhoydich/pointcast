@@ -20,7 +20,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-Latest-Added-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -33,6 +33,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const latestAddedAt = products.length ? products[0].data.addedAt.toISOString() : null;
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
@@ -51,6 +52,7 @@ export const GET: APIRoute = async () => {
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
     checkoutPolicy: CHECKOUT_POLICY,
     count: products.length,
+    latestAddedAt,
     sources: [
       {
         slug: 'good-feels',
@@ -120,6 +122,7 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(latestAddedAt ? { 'X-Latest-Added-At': latestAddedAt } : {}),
       ...CORS_HEADERS,
     },
   });
