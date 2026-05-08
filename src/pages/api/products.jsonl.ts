@@ -7,6 +7,10 @@
  *
  * Agents consuming this feed can answer "what Good Feels product fits the
  * mood I'm reading" without visiting the shop directly.
+ *
+ * Freshness: the feed is stable for a given product catalog snapshot; each
+ * line includes `addedAt` so agents can detect the newest entry without
+ * re-downloading other surfaces.
  */
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';

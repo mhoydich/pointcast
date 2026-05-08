@@ -3,6 +3,9 @@
  *
  * Mirrors the schema.org Product graph emitted by /products + per-product
  * pages. CORS-open. Cached 5 min — products don't change minute-to-minute.
+ *
+ * Freshness: `generatedAt` is stable and only moves when the catalog changes
+ * (same timestamp as `catalogUpdatedAt`).
  */
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
@@ -27,6 +30,8 @@ const CORS_HEADERS = {
   'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
+const EPOCH_ISO = new Date(0).toISOString();
+
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
     status: 204,
@@ -39,12 +44,17 @@ export const GET: APIRoute = async () => {
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
+  const sortedProducts = products.sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const catalogUpdatedAt = sortedProducts[0]?.data.addedAt?.toISOString() ?? null;
+  const stableUpdatedAt = catalogUpdatedAt ?? EPOCH_ISO;
+
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt: stableUpdatedAt,
+    catalogUpdatedAt,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -78,8 +88,7 @@ export const GET: APIRoute = async () => {
         status: 'coming-soon',
       },
     ],
-    products: products
-      .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime())
+    products: sortedProducts
       .map((p) => {
         const kind = sourceKind(p.data);
         const lane = commerceLane(p.data);
