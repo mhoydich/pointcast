@@ -1,0 +1,461 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import NounsCount from '../components/NounsCount.astro';
+import contracts from '../data/contracts.json';
+import { CATALOG, FEATURED_WALL, CATALOG_STEP, TOTAL_POSSIBLE } from '../data/curated-nouns';
+
+const KT1 = (contracts as any).visit_nouns?.mainnet ?? '';
+const description = `An art exhibit of Visit Nouns seeds — a featured wall of ${FEATURED_WALL.length} hand-picked Nouns plus a deterministic catalog of ${CATALOG.length} seeds spread evenly across the 0–${TOTAL_POSSIBLE - 1} library.`;
+
+const wall = FEATURED_WALL;
+const catalog = CATALOG;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  '@id': 'https://pointcast.xyz/nouns-exhibit',
+  name: 'PointCast Nouns Exhibit',
+  description,
+  url: 'https://pointcast.xyz/nouns-exhibit',
+  isPartOf: {
+    '@type': 'WebSite',
+    name: 'PointCast',
+    url: 'https://pointcast.xyz/',
+  },
+  about: {
+    '@type': 'CreativeWork',
+    name: 'Visit Nouns FA2',
+    identifier: KT1,
+    url: `https://tzkt.io/${KT1}`,
+  },
+  hasPart: wall.map((id) => ({
+    '@type': 'ImageObject',
+    name: `Noun #${id}`,
+    contentUrl: `https://noun.pics/${id}.svg`,
+  })),
+};
+---
+
+<BlockLayout title="Nouns Exhibit" description={description} jsonLd={jsonLd}>
+  <main class="page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a>
+      <span aria-hidden="true">/</span>
+      <span>Nouns Exhibit</span>
+    </nav>
+
+    <header class="hero">
+      <p class="hero__kicker">An art exhibit · CC0 · noun.pics</p>
+      <h1>The Nouns Wall + Catalog.</h1>
+      <p>
+        A featured wall of {wall.length} hand-picked Nouns, then a catalog
+        of {catalog.length} seeds spread evenly across the {TOTAL_POSSIBLE.toLocaleString()}-seed
+        Visit Nouns library — every {CATALOG_STEP}<sup>th</sup> seed from 0 to {TOTAL_POSSIBLE - 1 - ((TOTAL_POSSIBLE - 1) % CATALOG_STEP)}.
+      </p>
+      <div class="hero__actions">
+        <a href="#wall">Featured wall</a>
+        <a href="#catalog">Catalog · {catalog.length}</a>
+        <a href="/nouns-portraits">Mint a portrait</a>
+        <a href="/nouns-cards">Channel cards</a>
+        <a href="/nouns-grid">Vault (re-rolls)</a>
+        <a href="/collection/visit-nouns">Tezos collection</a>
+      </div>
+    </header>
+
+    <NounsCount context="page" />
+
+    <section class="wall" aria-label="The Nouns Wall — 36 hand-picked seeds" id="wall">
+      {wall.map((id, i) => (
+        <a
+          class={`frame frame--${i % 6}`}
+          href={`https://noun.pics/${id}.svg`}
+          target="_blank"
+          rel="noopener"
+          aria-label={`Open Noun ${id} art`}
+        >
+          <span class="frame__art">
+            <img
+              src={`https://noun.pics/${id}.svg`}
+              alt={`Noun ${id}`}
+              width="240"
+              height="240"
+              loading={i < 12 ? 'eager' : 'lazy'}
+            />
+          </span>
+          <span class="frame__plaque">
+            <span class="frame__id">#{id}</span>
+            <span class="frame__row">row {Math.floor(i / 6) + 1} · col {(i % 6) + 1}</span>
+          </span>
+        </a>
+      ))}
+    </section>
+
+    <section class="catalog-head" aria-labelledby="catalog-head-title">
+      <p class="hero__kicker">The Catalog</p>
+      <h2 id="catalog-head-title">{catalog.length} seeds, every {CATALOG_STEP}<sup>th</sup>, 0 → {catalog[catalog.length - 1]}.</h2>
+      <p>
+        A deterministic spread across the Visit Nouns library so the
+        coverage is provably even. Click any tile to open the SVG.
+        That's <strong>{((catalog.length / TOTAL_POSSIBLE) * 100).toFixed(1)}%</strong> of the {TOTAL_POSSIBLE.toLocaleString()} possible Nouns.
+      </p>
+    </section>
+
+    <ol class="catalog" id="catalog" aria-label={`Catalog of ${catalog.length} Visit Nouns seeds`}>
+      {catalog.map((id, i) => (
+        <li class={`tile tile--${i % 5}`}>
+          <a
+            href={`https://noun.pics/${id}.svg`}
+            target="_blank"
+            rel="noopener"
+            aria-label={`Open Noun ${id} art`}
+          >
+            <img
+              src={`https://noun.pics/${id}.svg`}
+              alt={`Noun ${id}`}
+              width="80"
+              height="80"
+              loading={i < 30 ? 'eager' : 'lazy'}
+            />
+            <span class="tile__id">#{id}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+
+    <aside class="legend">
+      <p class="legend__kicker">About the exhibit</p>
+      <p>
+        Visit Nouns FA2 mints the same on-chain seeds the original Nouns DAO
+        uses on Ethereum (CC0). PointCast pulls each artwork from
+        <a href="https://noun.pics" target="_blank" rel="noopener">noun.pics</a>,
+        which renders any seed in <code>0–{TOTAL_POSSIBLE - 1}</code> as a pixel SVG.
+        The featured wall is hand-picked; the catalog is deterministic
+        (<code>seed = i × {CATALOG_STEP}</code>); the <a href="/nouns-grid">vault grid</a>
+        re-rolls random seeds across the full library on every refresh.
+      </p>
+      <p>
+        Want a specific seed featured? Open an issue or ping <a href="/me">/me</a>.
+      </p>
+    </aside>
+  </main>
+</BlockLayout>
+
+<script>
+  // Tap-to-spotlight: clicking a frame on small screens still opens the SVG,
+  // but on hover-capable devices we briefly lift it. The opening is handled
+  // by the anchor — this script only handles the lift class so CSS can do
+  // the rest, and toggles a "wall--has-spot" mode when a frame is focused
+  // via keyboard.
+  const wall = document.getElementById('wall');
+  if (wall) {
+    const frames = Array.from(wall.querySelectorAll<HTMLAnchorElement>('.frame'));
+    frames.forEach((f) => {
+      f.addEventListener('focus', () => {
+        wall.classList.add('wall--has-spot');
+        frames.forEach((g) => g.classList.toggle('frame--spot', g === f));
+      });
+      f.addEventListener('blur', () => {
+        wall.classList.remove('wall--has-spot');
+        f.classList.remove('frame--spot');
+      });
+    });
+  }
+</script>
+
+<style>
+  .page {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 20px 20px 80px;
+  }
+
+  .crumb,
+  .hero__kicker,
+  .hero__actions,
+  .frame__plaque,
+  .legend__kicker {
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+
+  .crumb {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+    color: var(--pc-ink-soft, #5f5e5a);
+    font-size: 10px;
+  }
+  .crumb a {
+    color: var(--pc-accent, #185fa5);
+  }
+
+  .hero {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 18px 0;
+    border-top: 1.5px solid var(--pc-ink, #12110e);
+    border-bottom: 1.5px solid var(--pc-ink, #12110e);
+  }
+  .hero__kicker {
+    margin: 0;
+    color: var(--pc-accent, #185fa5);
+    font-size: 10px;
+  }
+  .hero h1 {
+    margin: 0;
+    color: var(--pc-ink, #12110e);
+    font-family: var(--pc-font-sans, system-ui, sans-serif);
+    font-size: clamp(40px, 7vw, 84px);
+    line-height: 0.94;
+    font-weight: 540;
+  }
+  .hero p:not(.hero__kicker) {
+    max-width: 66ch;
+    margin: 0;
+    color: var(--pc-ink-soft, #5f5e5a);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    font-size: 10px;
+  }
+  .hero__actions a {
+    color: var(--pc-accent, #185fa5);
+  }
+
+  /* The wall — saturated, late-90s gallery wallpaper */
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+    margin: 18px 0;
+    padding: 22px;
+    border: 2px solid var(--pc-ink, #12110e);
+    background:
+      repeating-linear-gradient(
+        45deg,
+        rgba(18, 17, 14, 0.04) 0 2px,
+        transparent 2px 12px
+      ),
+      linear-gradient(160deg, #1a0820 0%, #2b1142 50%, #0c2c4d 100%);
+    box-shadow: inset 0 0 0 6px rgba(212, 164, 55, 0.18);
+  }
+
+  .frame {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    text-decoration: none;
+    border: 3px solid #fffaf0;
+    background: #fffaf0;
+    transition: transform 220ms, box-shadow 220ms, border-color 220ms;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(18, 17, 14, 0.4);
+  }
+
+  /* Six rotating mat colors — Rothko blocks behind each Noun */
+  .frame--0 .frame__art { background: linear-gradient(180deg, #f4d36a, #c9962a); }
+  .frame--1 .frame__art { background: linear-gradient(180deg, #6cb3e0, #1d4f7a); }
+  .frame--2 .frame__art { background: linear-gradient(180deg, #d36b54, #6f1d12); }
+  .frame--3 .frame__art { background: linear-gradient(180deg, #69b288, #1f5a3d); }
+  .frame--4 .frame__art { background: linear-gradient(180deg, #b88dd6, #4d2870); }
+  .frame--5 .frame__art { background: linear-gradient(180deg, #e08a4a, #6e2f10); }
+
+  .frame:hover,
+  .frame--spot {
+    transform: translateY(-3px);
+    border-color: #d4a437;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px #d4a437;
+  }
+
+  .frame__art {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    overflow: hidden;
+  }
+  .frame__art img {
+    display: block;
+    width: 88%;
+    height: 88%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  .frame__plaque {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    padding: 7px 8px;
+    background: #fffaf0;
+    border-top: 1.5px solid var(--pc-ink, #12110e);
+    color: var(--pc-ink, #12110e);
+    font-size: 9px;
+  }
+  .frame__id {
+    color: var(--pc-accent, #185fa5);
+    font-weight: 700;
+  }
+  .frame__row {
+    color: var(--pc-ink-soft, #5f5e5a);
+    font-size: 8.5px;
+    letter-spacing: 0.10em;
+  }
+
+  /* Catalog header — thin band before the 200-tile grid */
+  .catalog-head {
+    display: grid;
+    gap: 8px;
+    margin: 26px 0 12px;
+    padding: 14px 0 12px;
+    border-top: 1.5px solid var(--pc-ink, #12110e);
+    border-bottom: 1px solid var(--pc-rule, #d6d4cd);
+  }
+  .catalog-head h2 {
+    margin: 0;
+    color: var(--pc-ink, #12110e);
+    font-family: var(--pc-font-sans, system-ui, sans-serif);
+    font-size: clamp(24px, 3.4vw, 40px);
+    line-height: 1;
+    font-weight: 540;
+  }
+  .catalog-head h2 sup {
+    font-size: 0.55em;
+    vertical-align: super;
+  }
+  .catalog-head p:not(.hero__kicker) {
+    max-width: 72ch;
+    margin: 0;
+    color: var(--pc-ink-soft, #5f5e5a);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .catalog-head strong {
+    color: var(--pc-ink, #12110e);
+    font-weight: 600;
+  }
+
+  /* The catalog — tight 10-col grid, 200 small tiles */
+  .catalog {
+    list-style: none;
+    margin: 0 0 6px;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 6px;
+    border: 1.5px solid var(--pc-ink, #12110e);
+    background:
+      repeating-linear-gradient(
+        90deg,
+        rgba(18, 17, 14, 0.04) 0 1px,
+        transparent 1px 24px
+      ),
+      var(--pc-card, #f8f3e8);
+  }
+
+  .tile {
+    margin: 0;
+    padding: 0;
+  }
+  .tile a {
+    display: block;
+    text-decoration: none;
+    border: 1.5px solid var(--pc-ink, #12110e);
+    background: var(--pc-paper, #fffaf0);
+    overflow: hidden;
+    transition: transform 160ms, box-shadow 160ms, border-color 160ms;
+  }
+  .tile a:hover {
+    transform: translateY(-2px) scale(1.06);
+    border-color: #d4a437;
+    box-shadow: 0 6px 14px rgba(212, 164, 55, 0.32);
+    z-index: 2;
+    position: relative;
+  }
+  .tile img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+  }
+  /* Five rotating wash colors behind each Noun */
+  .tile--0 img { background: #f4d36a; }
+  .tile--1 img { background: #6cb3e0; }
+  .tile--2 img { background: #d36b54; }
+  .tile--3 img { background: #69b288; }
+  .tile--4 img { background: #b88dd6; }
+
+  .tile__id {
+    display: block;
+    padding: 3px 4px;
+    border-top: 1px solid var(--pc-rule, #d6d4cd);
+    background: var(--pc-paper, #fffaf0);
+    color: var(--pc-accent, #185fa5);
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+
+  .legend {
+    margin: 18px 0 0;
+    padding: 16px;
+    border: 1.5px solid var(--pc-ink, #12110e);
+    background: var(--pc-paper, #fffaf0);
+  }
+  .legend__kicker {
+    margin: 0 0 6px;
+    color: var(--pc-accent, #185fa5);
+    font-size: 10px;
+  }
+  .legend p:not(.legend__kicker) {
+    margin: 0 0 8px;
+    color: var(--pc-ink, #12110e);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .legend code {
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12.5px;
+    padding: 1px 6px;
+    background: rgba(24, 95, 165, 0.10);
+    border-radius: 3px;
+  }
+  .legend a {
+    color: var(--pc-accent, #185fa5);
+  }
+
+  @media (max-width: 1100px) {
+    .wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .catalog { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  }
+  @media (max-width: 820px) {
+    .catalog { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+  @media (max-width: 720px) {
+    .wall {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 14px;
+      gap: 10px;
+    }
+    .frame { border-width: 2px; }
+  }
+  @media (max-width: 540px) {
+    .catalog {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding: 10px;
+      gap: 4px;
+    }
+    .tile__id { font-size: 8px; padding: 2px 3px; }
+  }
+  @media (max-width: 460px) {
+    .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>

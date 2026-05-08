@@ -1,0 +1,197 @@
+---
+/**
+ * NounsCount — stat block for Nouns coverage across PointCast.
+ *
+ * Counts come from src/data/curated-nouns so the tile stays honest if the
+ * catalog grows. Visit Nouns FA2 mints seeds 0–1199 (1,200 total), matching
+ * noun.pics.
+ */
+import {
+  CATALOG,
+  PORTRAIT_SEEDS,
+  CARD_SEEDS,
+  FEATURED_WALL,
+  TOTAL_POSSIBLE,
+} from '../data/curated-nouns';
+
+interface Props {
+  context?: 'page' | 'compact';
+}
+
+const { context = 'page' } = Astro.props;
+
+const PORTRAITS = PORTRAIT_SEEDS.length;
+const CARDS = CARD_SEEDS.length;
+const CATALOG_COUNT = CATALOG.length;
+const WALL = FEATURED_WALL.length;
+const BELLS = 24;
+
+const COVERAGE_PCT = ((CATALOG_COUNT / TOTAL_POSSIBLE) * 100).toFixed(1);
+
+const stats = [
+  { num: TOTAL_POSSIBLE.toLocaleString(), label: 'possible Nouns', sub: `seeds 0–${TOTAL_POSSIBLE - 1} · Visit Nouns FA2`, tone: 'a' },
+  { num: CATALOG_COUNT.toString(), label: 'in the catalog', sub: `${COVERAGE_PCT}% of the library`, tone: 'b' },
+  { num: WALL.toString(), label: 'featured wall', sub: 'hand-picked · /nouns-exhibit', tone: 'c' },
+  { num: PORTRAITS.toString(), label: 'mint portraits', sub: '/nouns-portraits', tone: 'd' },
+  { num: CARDS.toString(), label: 'channel cards', sub: '/nouns-cards', tone: 'e' },
+  { num: BELLS.toString(), label: 'bell voices', sub: 'pentatonic · /drum-noun-radio', tone: 'f' },
+];
+---
+
+<section class:list={['nouns-count', `nouns-count--${context}`]} aria-labelledby="nouns-count-title">
+  <header class="nouns-count__head">
+    <p class="nouns-count__kicker">Visit Nouns · coverage</p>
+    <h2 id="nouns-count-title">How many Nouns are on PointCast.</h2>
+    <p class="nouns-count__lede">
+      The Visit Nouns FA2 contract on Tezos can mint <strong>{TOTAL_POSSIBLE.toLocaleString()}</strong> distinct
+      Nouns (seeds 0–{TOTAL_POSSIBLE - 1}, matching noun.pics). PointCast keeps a
+      catalog of <strong>{CATALOG_COUNT}</strong> seeds spread evenly across that
+      library, plus hand-picked surfaces for portraits, cards, and the
+      featured wall.
+    </p>
+  </header>
+
+  <ol class="nouns-count__grid">
+    {stats.map((s) => (
+      <li class={`nouns-count__tile nouns-count__tile--${s.tone}`}>
+        <span class="nouns-count__num">{s.num}</span>
+        <span class="nouns-count__label">{s.label}</span>
+        <span class="nouns-count__sub">{s.sub}</span>
+      </li>
+    ))}
+  </ol>
+
+  <p class="nouns-count__foot">
+    Catalog = every {Math.round(TOTAL_POSSIBLE / CATALOG_COUNT)}<sup>th</sup> seed across the full library, deterministic.
+    Bells, vault, and the drum cursor reach the full 0–{TOTAL_POSSIBLE - 1} range across sessions and refreshes.
+  </p>
+</section>
+
+<style>
+  .nouns-count {
+    margin: 18px 0 24px;
+    padding: 18px;
+    border: 1.5px solid var(--pc-ink, #12110e);
+    background:
+      linear-gradient(115deg, rgba(212, 164, 55, 0.10), transparent 36%),
+      linear-gradient(245deg, rgba(24, 95, 165, 0.09), transparent 32%),
+      var(--pc-card, #f8f3e8);
+  }
+  .nouns-count--compact { padding: 12px; }
+
+  .nouns-count__head {
+    display: grid;
+    gap: 6px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--pc-rule, #d6d4cd);
+  }
+
+  .nouns-count__kicker {
+    margin: 0;
+    color: var(--pc-accent, #185fa5);
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .nouns-count h2 {
+    margin: 0;
+    font-family: var(--pc-font-sans, system-ui, sans-serif);
+    font-size: clamp(22px, 3vw, 36px);
+    line-height: 1;
+    font-weight: 540;
+    color: var(--pc-ink, #12110e);
+  }
+
+  .nouns-count__lede {
+    margin: 0;
+    max-width: 72ch;
+    color: var(--pc-ink-soft, #5f5e5a);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .nouns-count__lede strong {
+    color: var(--pc-ink, #12110e);
+    font-weight: 600;
+  }
+
+  .nouns-count__grid {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .nouns-count__tile {
+    display: grid;
+    gap: 4px;
+    padding: 14px 12px;
+    border: 1.5px solid var(--pc-ink, #12110e);
+    background: var(--pc-paper, #fffaf0);
+    position: relative;
+    overflow: hidden;
+  }
+  .nouns-count__tile::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0.18;
+    pointer-events: none;
+  }
+  /* Rothko-block tones — saturated, late-90s, geocities-with-taste */
+  .nouns-count__tile--a::before { background: linear-gradient(160deg, #185fa5, #0c2c4d); }
+  .nouns-count__tile--b::before { background: linear-gradient(160deg, #d4a437, #7a4f12); }
+  .nouns-count__tile--c::before { background: linear-gradient(160deg, #c0392b, #5b1812); }
+  .nouns-count__tile--d::before { background: linear-gradient(160deg, #2e7d57, #163b29); }
+  .nouns-count__tile--e::before { background: linear-gradient(160deg, #8e44ad, #3d1d4d); }
+  .nouns-count__tile--f::before { background: linear-gradient(160deg, #e07a3c, #6b2f10); }
+
+  .nouns-count__num {
+    position: relative;
+    z-index: 1;
+    font-family: var(--pc-font-sans, system-ui, sans-serif);
+    font-size: clamp(28px, 4.4vw, 56px);
+    line-height: 1;
+    font-weight: 580;
+    color: var(--pc-ink, #12110e);
+    letter-spacing: -0.01em;
+  }
+
+  .nouns-count__label {
+    position: relative;
+    z-index: 1;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--pc-ink, #12110e);
+  }
+
+  .nouns-count__sub {
+    position: relative;
+    z-index: 1;
+    color: var(--pc-ink-soft, #5f5e5a);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .nouns-count__foot {
+    margin: 12px 0 0;
+    color: var(--pc-ink-soft, #5f5e5a);
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    line-height: 1.55;
+  }
+
+  @media (max-width: 980px) {
+    .nouns-count__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 540px) {
+    .nouns-count__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nouns-count { padding: 14px; }
+  }
+</style>
