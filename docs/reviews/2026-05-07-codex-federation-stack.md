@@ -23,6 +23,8 @@ work is purely additive.
 | `2a05fc0` | `/corridor-strengths` | UES-Federation-03 (strengths overview, 11 cities profiled) | ~453 |
 | `c01fded` | `/torrance` | UES-Fork-TR-04 (fifth instance, inland depth) | ~321 |
 | `dcffec2` | `/giant-works-art` | UES-Federation-04 (8 audio/light/art Tier D works) | ~598 |
+| `99e4bcb` | `/la28-ready` | UES-WP-2026-13 (Olympic forcing function, 16 works binned partner/neutral/defend) | ~314 |
+| `c4caab8` | `/federation-council` | UES-Federation-05 (charter DRAFT, ratification protocol, 8-band decision matrix) | ~308 |
 
 Each commit is on a different branch (parallel-agent branch-flipping
 during the session). All eight commits are reachable on the remote
