@@ -26,7 +26,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'Last-Modified, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-Updated-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,6 +39,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const catalogUpdatedAt = products[0]?.data.addedAt ?? null;
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -80,8 +81,10 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ...(catalogUpdatedAt ? { 'Last-Modified': catalogUpdatedAt.toUTCString() } : {}),
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(catalogUpdatedAt ? { 'X-PointCast-Catalog-Updated-At': catalogUpdatedAt.toISOString() } : {}),
       ...CORS_HEADERS,
     },
   });
