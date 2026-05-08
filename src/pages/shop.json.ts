@@ -20,7 +20,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Generated-At, X-PointCast-Commerce-Latest-Added-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -33,6 +33,8 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const generatedAt = new Date().toISOString();
+  const latestAddedAt = products[0]?.data.addedAt.toISOString() ?? null;
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
@@ -44,7 +46,8 @@ export const GET: APIRoute = async () => {
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    ...(latestAddedAt ? { latestAddedAt } : {}),
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -131,6 +134,8 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Generated-At': generatedAt,
+      ...(latestAddedAt ? { 'X-PointCast-Commerce-Latest-Added-At': latestAddedAt } : {}),
       ...CORS_HEADERS,
     },
   });

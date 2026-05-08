@@ -24,7 +24,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Generated-At, X-PointCast-Commerce-Latest-Added-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -35,7 +35,10 @@ export const OPTIONS: APIRoute = async () => {
 };
 
 export const GET: APIRoute = async () => {
-  const products = await getCollection('products', ({ data }) => isPublicProduct(data));
+  const generatedAt = new Date().toISOString();
+  const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
+    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const latestAddedAt = products[0]?.data.addedAt.toISOString() ?? null;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
@@ -44,7 +47,8 @@ export const GET: APIRoute = async () => {
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    ...(latestAddedAt ? { latestAddedAt } : {}),
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -79,7 +83,6 @@ export const GET: APIRoute = async () => {
       },
     ],
     products: products
-      .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime())
       .map((p) => {
         const kind = sourceKind(p.data);
         const lane = commerceLane(p.data);
@@ -142,6 +145,8 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Generated-At': generatedAt,
+      ...(latestAddedAt ? { 'X-PointCast-Commerce-Latest-Added-At': latestAddedAt } : {}),
       ...CORS_HEADERS,
     },
   });
