@@ -1,0 +1,1416 @@
+---
+/**
+ * /nouns-nation-battler-southbay - regional South Bay spin-off surface for
+ * Nouns Nation Battler.
+ */
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { CHANNELS } from '../lib/channels';
+import {
+  SOUTH_BAY_BRACKET_LANES,
+  SOUTH_BAY_CENTER,
+  SOUTH_BAY_FEATURE_WIRE,
+  SOUTH_BAY_LOCATION_TEAMS,
+  SOUTH_BAY_RADIUS_MILES,
+  SOUTH_BAY_SPONSOR_TEAMS,
+  SOUTH_BAY_TEAMS,
+  buildSouthBaySlate,
+  getSouthBayTeam,
+  nounPicsUrl,
+  pacificDateKey,
+  teamMapPoint,
+} from '../lib/battler-southbay';
+
+const ch = CHANNELS.BTL;
+const now = new Date();
+const slateDate = pacificDateKey(now);
+const tonightSlate = buildSouthBaySlate(now);
+const bracketLanes = SOUTH_BAY_BRACKET_LANES.map((lane) => ({
+  ...lane,
+  top: getSouthBayTeam(lane.topSlug),
+  bottom: getSouthBayTeam(lane.bottomSlug),
+  wildcard: getSouthBayTeam(lane.wildcardSlug),
+}));
+const mapTeams = SOUTH_BAY_TEAMS.map((team) => ({ team, point: teamMapPoint(team) }));
+const heroNouns = getSouthBayTeam('el-segundo-refiners').nouns;
+const tickerItems = [
+  `BTL.SOUTHBAY radius ${SOUTH_BAY_RADIUS_MILES}mi around El Segundo`,
+  '16 location teams plus 8 sponsor mini gangs',
+  'Real noun.pics roster assets only',
+  'Tonight slate is date-seeded in Pacific time',
+  'Chevron dunes, pier money, smog courts, Falcon stacks, bluffs, port cranes',
+  ...SOUTH_BAY_TEAMS.map((team) => `${team.entrySeed} ${team.name}: ${team.tagline}`),
+];
+
+const teamLedgerRows = [
+  { stat: SOUTH_BAY_LOCATION_TEAMS.length, label: 'location teams', note: 'real South Bay and Westside turf' },
+  { stat: SOUTH_BAY_SPONSOR_TEAMS.length, label: 'sponsor gangs', note: 'local businesses as wildcards' },
+  { stat: SOUTH_BAY_TEAMS.length * 5, label: 'Noun starters', note: 'deterministic noun.pics seeds' },
+  { stat: SOUTH_BAY_RADIUS_MILES, label: 'mile circle', note: 'centered on El Segundo' },
+];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoGame',
+  name: 'South Bay Battler',
+  description:
+    'A regional Nouns Nation Battler league localized to a 25-mile radius around El Segundo, with location teams, sponsor wildcards, pixel-art turf backgrounds, real noun.pics rosters, bracket lanes, slate cards, and a rough desk map.',
+  url: 'https://pointcast.xyz/nouns-nation-battler-southbay/',
+  gamePlatform: 'Web browser',
+  genre: 'Auto battler regional league surface',
+  isPartOf: {
+    '@type': 'VideoGame',
+    name: 'Nouns Nation Battler',
+    url: 'https://pointcast.xyz/nouns-nation-battler/',
+  },
+};
+---
+
+<BlockLayout
+  title="South Bay Battler"
+  description="A loud regional Nouns Nation Battler league for the 25-mile circle around El Segundo: 16 location teams, 8 sponsor wildcards, pixel-art turf, noun.pics rosters, bracket lanes, slate cards, and a rough South Bay desk map."
+  image="/images/og/nouns-battler-live.png"
+  jsonLd={jsonLd}
+  alternates={[
+    { type: 'application/json', href: '/nouns-nation-battler-southbay.json', title: 'South Bay Battler manifest (JSON)' },
+    { type: 'application/json', href: '/nouns-nation-battler.json', title: 'Parent Nouns Nation Battler manifest' },
+  ]}
+  frame={{
+    image: 'https://pointcast.xyz/images/og/nouns-battler-live.png',
+    buttons: [
+      { label: 'South Bay', action: 'link', target: 'https://pointcast.xyz/nouns-nation-battler-southbay/' },
+      { label: 'Parent Battler', action: 'link', target: 'https://pointcast.xyz/nouns-nation-battler/' },
+      { label: 'South Bay JSON', action: 'link', target: 'https://pointcast.xyz/nouns-nation-battler-southbay.json' },
+      { label: 'Sponsor Desk', action: 'link', target: 'https://pointcast.xyz/nouns-nation-battler-sponsors/' },
+    ],
+  }}
+>
+  <main
+    class="southbay-desk"
+    data-southbay-desk
+    style={`--btl:${ch.color600}; --btl-dark:${ch.color800}; --btl-soft:${ch.color50};`}
+  >
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">Home</a>
+      <span aria-hidden="true">/</span>
+      <a href="/c/battler/">CH.BTL</a>
+      <span aria-hidden="true">/</span>
+      <a href="/nouns-nation-battler/">Nouns Nation Battler</a>
+      <span aria-hidden="true">/</span>
+      <span>South Bay</span>
+    </nav>
+
+    <section class="channel-strip" aria-label="South Bay Battler channel strip">
+      <div class="channel-strip__brand">
+        <span>PointCast</span>
+        <strong>BTL.SOUTHBAY</strong>
+      </div>
+      <div class="ticker" aria-label="South Bay Battler ticker">
+        <span class="ticker__live">Breaking</span>
+        <div class="ticker__viewport">
+          <div class="ticker__track">
+            {tickerItems.concat(tickerItems).map((item) => <span>{item}</span>)}
+          </div>
+        </div>
+      </div>
+      <div class="channel-strip__links" aria-label="Data links">
+        <a href="/nouns-nation-battler-southbay.json">JSON</a>
+        <a href="/nouns-nation-battler/">Parent desk</a>
+        <a href="/nouns-nation-battler-sponsors/">Sponsor desk</a>
+      </div>
+    </section>
+
+    <section class="hero-grid" aria-labelledby="southbay-title">
+      <div class="hero-copy">
+        <p class="kicker">CH.BTL / regional circuit / El Segundo broadcast circle</p>
+        <h1 id="southbay-title">South Bay Battler</h1>
+        <p>
+          A hometown Nouns Nation league for the noisy 25-mile radius around El Segundo:
+          refinery capital, beach courts, smog rooms, aerospace streets, studio lots, bluffs,
+          port cranes, and sponsor gangs that should absolutely not be quiet.
+        </p>
+        <div class="hero-actions" aria-label="South Bay Battler actions">
+          <a href="#bracket">Bracket</a>
+          <a href="#teams">Teams</a>
+          <a href="#slate">Tonight</a>
+          <a href="#map">Map mode</a>
+          <a href="/nouns-nation-battler-southbay.json">Manifest</a>
+        </div>
+      </div>
+
+      <aside class="score-window" aria-label="South Bay desk score window">
+        <div class="score-window__top">
+          <span>LIVE</span>
+          <strong>{slateDate}</strong>
+          <em>{SOUTH_BAY_RADIUS_MILES}mi radius</em>
+        </div>
+        <div class="noun-console" aria-label="El Segundo Refiners starter Nouns">
+          {heroNouns.map((noun) => (
+            <img src={nounPicsUrl(noun)} alt={`Noun ${noun} for El Segundo Refiners`} loading="eager" width="96" height="96" />
+          ))}
+        </div>
+        <div class="score-window__bottom">
+          <span>home signal</span>
+          <strong>El Segundo Refiners</strong>
+          <em>Chevron dunes / ESCU capital / golden hour refinery stack</em>
+        </div>
+      </aside>
+    </section>
+
+    <section class="ledger-strip" aria-label="South Bay Battler ledger">
+      {teamLedgerRows.map((row) => (
+        <article>
+          <strong>{row.stat}</strong>
+          <span>{row.label}</span>
+          <em>{row.note}</em>
+        </article>
+      ))}
+    </section>
+
+    <section id="bracket" class="bracket-desk" aria-labelledby="bracket-title">
+      <div class="section-head">
+        <p class="kicker">BTL CH / bracket board</p>
+        <h2 id="bracket-title">Eight turf lanes, each with a sponsor trespasser.</h2>
+      </div>
+      <div class="bracket-grid">
+        {bracketLanes.map((lane) => (
+          <article class="bracket-lane" style={`--lane:${lane.top.colors.primary}; --lane-accent:${lane.wildcard.colors.accent};`}>
+            <div class="bracket-lane__code">
+              <span>{lane.code}</span>
+              <strong>{lane.region}</strong>
+            </div>
+            <div class="bracket-lane__teams">
+              <a href={`#team-${lane.top.slug}`} style={`--team:${lane.top.colors.primary}; --accent:${lane.top.colors.accent};`}>
+                <span>{lane.top.entrySeed}</span>
+                <strong>{lane.top.name}</strong>
+              </a>
+              <a class="wildcard" href={`#team-${lane.wildcard.slug}`} style={`--team:${lane.wildcard.colors.primary}; --accent:${lane.wildcard.colors.accent};`}>
+                <span>{lane.wildcard.entrySeed}</span>
+                <strong>{lane.wildcard.name}</strong>
+              </a>
+              <a href={`#team-${lane.bottom.slug}`} style={`--team:${lane.bottom.colors.primary}; --accent:${lane.bottom.colors.accent};`}>
+                <span>{lane.bottom.entrySeed}</span>
+                <strong>{lane.bottom.name}</strong>
+              </a>
+            </div>
+            <p>{lane.call}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section id="slate" class="slate-desk" aria-labelledby="slate-title">
+      <div class="section-head">
+        <p class="kicker">Tonight's slate / seeded from {slateDate}</p>
+        <h2 id="slate-title">Six dumb-simple matchups from the local desk.</h2>
+      </div>
+      <div class="slate-grid">
+        {tonightSlate.map((game, index) => {
+          const home = getSouthBayTeam(game.homeSlug);
+          const away = getSouthBayTeam(game.awaySlug);
+          return (
+            <article class="slate-card" style={`--home:${home.colors.primary}; --away:${away.colors.primary}; --accent:${home.colors.accent};`}>
+              <div class="slate-card__slot">
+                <span>Game {index + 1}</span>
+                <strong>{game.slot}</strong>
+                <em>{game.field}</em>
+              </div>
+              <div class="matchup">
+                <a href={`#team-${home.slug}`}>
+                  <span>{home.shortCode}</span>
+                  <strong>{home.name}</strong>
+                </a>
+                <b>VS</b>
+                <a href={`#team-${away.slug}`}>
+                  <span>{away.shortCode}</span>
+                  <strong>{away.name}</strong>
+                </a>
+              </div>
+              <p>{game.lowerThird}</p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+
+    <section id="teams" class="team-desk" aria-labelledby="teams-title">
+      <div class="section-head">
+        <p class="kicker">Roster / 24 local gangs</p>
+        <h2 id="teams-title">Every card has turf, coordinates, colors, and five real Nouns.</h2>
+      </div>
+      <div class="team-grid">
+        {SOUTH_BAY_TEAMS.map((team) => (
+          <article
+            id={`team-${team.slug}`}
+            class:list={['team-card', team.kind === 'sponsor' && 'team-card--sponsor']}
+            style={`--team:${team.colors.primary}; --accent:${team.colors.accent}; --team-ink:${team.colors.ink};`}
+          >
+            <div class="team-card__turf" set:html={team.turfBg}></div>
+            <div class="team-card__header">
+              <span>{team.entrySeed}</span>
+              <div>
+                <h3>{team.name}</h3>
+                <p>{team.tagline}</p>
+              </div>
+            </div>
+            <div class="noun-row" aria-label={`${team.name} Noun starters`}>
+              {team.nouns.map((noun) => (
+                <a href={nounPicsUrl(noun)} target="_blank" rel="noreferrer" aria-label={`Open Noun ${noun}`}>
+                  <img src={nounPicsUrl(noun)} alt={`Noun ${noun} for ${team.name}`} loading="lazy" width="86" height="86" />
+                  <span>#{noun}</span>
+                </a>
+              ))}
+            </div>
+            <dl class="team-meta">
+              <div>
+                <dt>Coords</dt>
+                <dd>{team.coords.lat.toFixed(3)}, {team.coords.lng.toFixed(3)}</dd>
+              </div>
+              <div>
+                <dt>Colors</dt>
+                <dd>
+                  <span class="swatch" style={`--swatch:${team.colors.primary};`}></span>
+                  <span class="swatch" style={`--swatch:${team.colors.accent};`}></span>
+                  {team.colors.primary} / {team.colors.accent}
+                </dd>
+              </div>
+              <div>
+                <dt>Turf</dt>
+                <dd>{team.turfCue}</dd>
+              </div>
+            </dl>
+            <p class="team-lore">{team.lore}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="sponsor-desk-row" aria-labelledby="sponsor-title">
+      <div class="section-head">
+        <p class="kicker">Sponsor desk / mini gangs</p>
+        <h2 id="sponsor-title">Local businesses enter as bracket wildcards, not wallpaper.</h2>
+      </div>
+      <div class="sponsor-grid">
+        {SOUTH_BAY_SPONSOR_TEAMS.map((team) => (
+          <article style={`--team:${team.colors.primary}; --accent:${team.colors.accent};`}>
+            <span>{team.entrySeed}</span>
+            <strong>{team.name}</strong>
+            <p>{team.sponsorLine}</p>
+            <em>{team.activation}</em>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section id="map" class="map-desk" aria-labelledby="map-title">
+      <div class="section-head">
+        <p class="kicker">Map mode / rough desk plot</p>
+        <h2 id="map-title">A 25-mile broadcast circle around El Segundo.</h2>
+      </div>
+      <div class="map-layout">
+        <div class="pixel-map" aria-label="South Bay Battler map">
+          <div class="map-ocean">PACIFIC</div>
+          <div class="map-freeway map-freeway--405">405</div>
+          <div class="map-freeway map-freeway--105">105</div>
+          <div class="map-radius" aria-hidden="true"></div>
+          <div class="map-center" style={`--x:${teamMapPoint({ coords: SOUTH_BAY_CENTER }).x}%; --y:${teamMapPoint({ coords: SOUTH_BAY_CENTER }).y}%;`}>
+            <span>ES</span>
+          </div>
+          {mapTeams.map(({ team, point }) => (
+            <a
+              class:list={['map-pin', team.kind === 'sponsor' && 'map-pin--sponsor']}
+              style={`--x:${point.x}%; --y:${point.y}%; --team:${team.colors.primary}; --accent:${team.colors.accent};`}
+              href={`#team-${team.slug}`}
+              aria-label={`${team.name} map pin`}
+            >
+              <span>{team.shortCode}</span>
+            </a>
+          ))}
+        </div>
+        <div class="map-ledger">
+          <table>
+            <caption>Coordinate ledger</caption>
+            <thead>
+              <tr>
+                <th>Seed</th>
+                <th>Team</th>
+                <th>Lat</th>
+                <th>Lng</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SOUTH_BAY_TEAMS.map((team) => (
+                <tr>
+                  <td>{team.entrySeed}</td>
+                  <td><a href={`#team-${team.slug}`}>{team.name}</a></td>
+                  <td>{team.coords.lat.toFixed(3)}</td>
+                  <td>{team.coords.lng.toFixed(3)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="wire-desk" aria-labelledby="wire-title">
+      <div class="section-head">
+        <p class="kicker">Feature wire / agent notes</p>
+        <h2 id="wire-title">What the desk is saying before first bounce.</h2>
+      </div>
+      <div class="wire-grid">
+        {SOUTH_BAY_FEATURE_WIRE.map((story) => (
+          <article>
+            <span>{story.label}</span>
+            <strong>{story.title}</strong>
+            <p>{story.body}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <footer class="parent-link" aria-label="Parent Battler links">
+      <div>
+        <span>BTL CH</span>
+        <strong>Sibling surface, not a replacement.</strong>
+        <p>South Bay Battler localizes the league grammar. The parent game and desk stay canonical.</p>
+      </div>
+      <nav aria-label="Related Nouns Nation Battler links">
+        <a href="/nouns-nation-battler/">Parent Battler</a>
+        <a href="/nouns-nation-battler-v3/">V3 Desk</a>
+        <a href="/games/nouns-nation-battler/">Playable Field</a>
+        <a href="/nouns-nation-battler-southbay.json">South Bay JSON</a>
+      </nav>
+    </footer>
+  </main>
+</BlockLayout>
+
+<style>
+  .southbay-desk {
+    --paper: #fff7d1;
+    --ink: #101318;
+    --muted: #4d5564;
+    --rule: #101318;
+    --panel: #fffdf1;
+    width: min(1460px, calc(100% - 24px));
+    margin: 0 auto;
+    padding: 18px 0 64px;
+    color: var(--ink);
+    background:
+      linear-gradient(#ffe843 0 0) 0 0 / 100% 7px no-repeat,
+      linear-gradient(#00c2ff 0 0) 0 7px / 100% 7px no-repeat,
+      linear-gradient(#ff2aa3 0 0) 0 14px / 100% 7px no-repeat,
+      #fff7d1;
+    border-left: 3px solid var(--rule);
+    border-right: 3px solid var(--rule);
+    box-shadow: 8px 0 0 #ff2aa3, -8px 0 0 #00c2ff;
+  }
+
+  .crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 20px 18px 12px;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .crumb a {
+    color: var(--btl-dark);
+    border-bottom: 1px dotted currentColor;
+  }
+
+  .channel-strip,
+  .hero-grid,
+  .ledger-strip,
+  .bracket-desk,
+  .slate-desk,
+  .team-desk,
+  .sponsor-desk-row,
+  .map-desk,
+  .wire-desk,
+  .parent-link {
+    margin: 0 18px 18px;
+  }
+
+  .channel-strip {
+    display: grid;
+    grid-template-columns: 178px minmax(0, 1fr) auto;
+    gap: 0;
+    border: 3px solid var(--rule);
+    background: #111318;
+    color: #fffdf1;
+    box-shadow: 5px 5px 0 #00c2ff;
+  }
+
+  .channel-strip__brand,
+  .ticker__live,
+  .channel-strip__links a {
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    text-transform: uppercase;
+  }
+
+  .channel-strip__brand {
+    padding: 12px;
+    border-right: 3px solid #fffdf1;
+    background: #ff2aa3;
+    color: #111318;
+  }
+
+  .channel-strip__brand span,
+  .channel-strip__brand strong {
+    display: block;
+  }
+
+  .channel-strip__brand span {
+    font-size: 11px;
+  }
+
+  .channel-strip__brand strong {
+    font-size: 19px;
+  }
+
+  .ticker {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .ticker__live {
+    display: grid;
+    place-items: center;
+    padding: 0 12px;
+    background: #ffe843;
+    color: #111318;
+    border-right: 3px solid #111318;
+    font-size: 12px;
+  }
+
+  .ticker__viewport {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .ticker__track {
+    display: flex;
+    width: max-content;
+    min-height: 100%;
+    align-items: center;
+    animation: southbay-ticker 58s linear infinite;
+  }
+
+  .ticker__track span {
+    padding: 0 18px;
+    white-space: nowrap;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .ticker__track span::before {
+    content: "BTL";
+    margin-right: 10px;
+    padding: 2px 5px;
+    background: #00ffcc;
+    color: #111318;
+  }
+
+  .channel-strip__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    border-left: 3px solid #fffdf1;
+  }
+
+  .channel-strip__links a {
+    display: grid;
+    place-items: center;
+    padding: 10px 12px;
+    color: #fffdf1;
+    border-left: 1px dotted rgba(255, 253, 241, 0.5);
+    font-size: 11px;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+    gap: 16px;
+  }
+
+  .hero-copy,
+  .score-window {
+    border: 3px solid var(--rule);
+    box-shadow: 5px 5px 0 #111318;
+  }
+
+  .hero-copy {
+    min-height: 360px;
+    padding: 24px;
+    background:
+      linear-gradient(#00ffcc 0 0) 0 0 / 100% 12px no-repeat,
+      linear-gradient(#ff2aa3 0 0) 0 12px / 100% 12px no-repeat,
+      #fffdf1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .kicker,
+  .section-head .kicker {
+    margin: 0 0 8px;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--btl-dark);
+  }
+
+  .hero-copy h1 {
+    margin: 0;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 64px;
+    line-height: 0.92;
+    text-transform: uppercase;
+    color: #111318;
+    text-shadow: 4px 4px 0 #ffe843, 8px 8px 0 #00c2ff;
+  }
+
+  .hero-copy p {
+    max-width: 840px;
+    margin: 28px 0 0;
+    font-size: 19px;
+    line-height: 1.45;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 22px;
+  }
+
+  .hero-actions a,
+  .parent-link nav a {
+    padding: 9px 11px;
+    border: 2px solid #111318;
+    background: #ffe843;
+    color: #111318;
+    box-shadow: 3px 3px 0 #111318;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .score-window {
+    background: #111318;
+    color: #fffdf1;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-height: 360px;
+  }
+
+  .score-window__top,
+  .score-window__bottom {
+    padding: 12px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    border-bottom: 2px solid #fffdf1;
+  }
+
+  .score-window__bottom {
+    grid-template-columns: auto 1fr;
+    border-top: 2px solid #fffdf1;
+    border-bottom: 0;
+  }
+
+  .score-window__top span,
+  .score-window__bottom span {
+    padding: 4px 7px;
+    background: #ff2aa3;
+    color: #111318;
+    text-transform: uppercase;
+  }
+
+  .score-window__top strong,
+  .score-window__bottom strong {
+    color: #ffe843;
+    text-transform: uppercase;
+  }
+
+  .score-window__top em,
+  .score-window__bottom em {
+    color: #00ffcc;
+    font-style: normal;
+    font-size: 12px;
+  }
+
+  .noun-console {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(54px, 1fr));
+    gap: 8px;
+    align-content: center;
+    padding: 18px;
+    background:
+      linear-gradient(#1d2430 0 0) 0 0 / 100% 50% no-repeat,
+      #111318;
+  }
+
+  .noun-console img,
+  .noun-row img {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    background: #fffdf1;
+    border: 2px solid #111318;
+  }
+
+  .noun-console img {
+    border-color: #fffdf1;
+    box-shadow: 4px 4px 0 #00c2ff;
+  }
+
+  .ledger-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 3px solid var(--rule);
+    background: #111318;
+    color: #fffdf1;
+  }
+
+  .ledger-strip article {
+    padding: 12px;
+    border-right: 2px dotted #fffdf1;
+    display: grid;
+    gap: 3px;
+  }
+
+  .ledger-strip article:last-child {
+    border-right: 0;
+  }
+
+  .ledger-strip strong {
+    color: #ffe843;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 34px;
+    line-height: 1;
+  }
+
+  .ledger-strip span,
+  .ledger-strip em {
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .ledger-strip em {
+    color: #00ffcc;
+    font-style: normal;
+  }
+
+  .bracket-desk,
+  .slate-desk,
+  .team-desk,
+  .sponsor-desk-row,
+  .map-desk,
+  .wire-desk,
+  .parent-link {
+    padding: 16px;
+    border: 3px solid var(--rule);
+    background: var(--panel);
+    box-shadow: 5px 5px 0 #111318;
+  }
+
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: end;
+    margin-bottom: 14px;
+    border-bottom: 3px solid #111318;
+    padding-bottom: 10px;
+  }
+
+  .section-head h2 {
+    max-width: 820px;
+    margin: 0;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 26px;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .bracket-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .bracket-lane {
+    position: relative;
+    min-height: 248px;
+    padding: 10px;
+    border: 3px solid #111318;
+    background: #fff7d1;
+    box-shadow: 4px 4px 0 var(--lane);
+    overflow: hidden;
+  }
+
+  .bracket-lane::before,
+  .bracket-lane::after {
+    content: "";
+    position: absolute;
+    left: 34px;
+    right: 34px;
+    height: 3px;
+    background: #111318;
+  }
+
+  .bracket-lane::before {
+    top: 116px;
+  }
+
+  .bracket-lane::after {
+    top: 162px;
+  }
+
+  .bracket-lane__code {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 10px;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    text-transform: uppercase;
+  }
+
+  .bracket-lane__code span {
+    width: max-content;
+    padding: 4px 6px;
+    background: var(--lane-accent);
+    color: #111318;
+    border: 2px solid #111318;
+  }
+
+  .bracket-lane__code strong {
+    font-size: 15px;
+  }
+
+  .bracket-lane__teams {
+    position: relative;
+    display: grid;
+    gap: 12px;
+    z-index: 1;
+  }
+
+  .bracket-lane__teams a {
+    display: grid;
+    grid-template-columns: 42px 1fr;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    border: 2px solid #111318;
+    background: #fffdf1;
+    color: #111318;
+    box-shadow: 3px 3px 0 var(--team);
+  }
+
+  .bracket-lane__teams a span {
+    display: grid;
+    place-items: center;
+    min-height: 30px;
+    background: var(--team);
+    color: var(--accent);
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+  }
+
+  .bracket-lane__teams .wildcard {
+    margin-left: 18px;
+    margin-right: 18px;
+    background: #ffe843;
+  }
+
+  .bracket-lane p {
+    margin: 12px 0 0;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .slate-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .slate-card {
+    border: 3px solid #111318;
+    background: #fff7d1;
+    box-shadow: 4px 4px 0 var(--home);
+  }
+
+  .slate-card__slot {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+    padding: 8px;
+    align-items: center;
+    background: #111318;
+    color: #fffdf1;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  .slate-card__slot strong {
+    color: #ffe843;
+  }
+
+  .slate-card__slot em {
+    color: #00ffcc;
+    font-style: normal;
+  }
+
+  .matchup {
+    display: grid;
+    grid-template-columns: 1fr 44px 1fr;
+    gap: 8px;
+    align-items: stretch;
+    padding: 10px;
+  }
+
+  .matchup a {
+    min-width: 0;
+    padding: 8px;
+    border: 2px solid #111318;
+    color: #111318;
+    background: #fffdf1;
+  }
+
+  .matchup a:first-child {
+    border-left: 8px solid var(--home);
+  }
+
+  .matchup a:last-child {
+    border-left: 8px solid var(--away);
+  }
+
+  .matchup span,
+  .matchup strong {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .matchup span {
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .matchup b {
+    display: grid;
+    place-items: center;
+    border: 2px solid #111318;
+    background: #ff2aa3;
+    color: #111318;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+  }
+
+  .slate-card p {
+    margin: 0;
+    padding: 0 10px 12px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .team-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .team-card {
+    border: 3px solid #111318;
+    background: #fffdf1;
+    box-shadow: 5px 5px 0 var(--team);
+    scroll-margin-top: 18px;
+  }
+
+  .team-card--sponsor {
+    background: #fff0f9;
+  }
+
+  .team-card__turf {
+    border-bottom: 3px solid #111318;
+    background: var(--team);
+  }
+
+  .team-card__turf svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+  }
+
+  .team-card__header {
+    display: grid;
+    grid-template-columns: 50px 1fr;
+    gap: 10px;
+    align-items: start;
+    padding: 10px;
+    border-bottom: 2px dotted #111318;
+  }
+
+  .team-card__header > span {
+    display: grid;
+    place-items: center;
+    min-height: 42px;
+    border: 2px solid #111318;
+    background: var(--team);
+    color: var(--accent);
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+  }
+
+  .team-card h3 {
+    margin: 0;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 20px;
+    line-height: 1.05;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .team-card__header p,
+  .team-lore {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .noun-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+    border-bottom: 2px dotted #111318;
+    background: #111318;
+  }
+
+  .noun-row a {
+    display: grid;
+    gap: 4px;
+    color: #fffdf1;
+    text-align: center;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 10px;
+  }
+
+  .noun-row img {
+    border-color: var(--accent);
+    background: #fffdf1;
+  }
+
+  .team-meta {
+    margin: 0;
+    padding: 10px;
+    display: grid;
+    gap: 7px;
+    border-bottom: 2px dotted #111318;
+  }
+
+  .team-meta div {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    gap: 8px;
+  }
+
+  .team-meta dt {
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--team);
+  }
+
+  .team-meta dd {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+    vertical-align: -3px;
+    border: 2px solid #111318;
+    background: var(--swatch);
+  }
+
+  .team-lore {
+    padding: 0 10px 12px;
+  }
+
+  .sponsor-grid,
+  .wire-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .sponsor-grid article,
+  .wire-grid article {
+    padding: 12px;
+    border: 3px solid #111318;
+    background: #fff7d1;
+    box-shadow: 4px 4px 0 var(--team, #00c2ff);
+  }
+
+  .sponsor-grid span,
+  .wire-grid span {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 4px 6px;
+    border: 2px solid #111318;
+    background: var(--team, #ff2aa3);
+    color: var(--accent, #fffdf1);
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+
+  .sponsor-grid strong,
+  .wire-grid strong {
+    display: block;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 16px;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  .sponsor-grid p,
+  .sponsor-grid em,
+  .wire-grid p {
+    display: block;
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .sponsor-grid em {
+    color: var(--muted);
+    font-style: normal;
+  }
+
+  .map-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 0.75fr);
+    gap: 14px;
+  }
+
+  .pixel-map {
+    position: relative;
+    min-height: 640px;
+    overflow: hidden;
+    border: 3px solid #111318;
+    background:
+      linear-gradient(#2A9DDB 0 0) 0 0 / 32% 100% no-repeat,
+      linear-gradient(#F7D66F 0 0) 32% 0 / 12% 100% no-repeat,
+      linear-gradient(#93D35B 0 0) 44% 0 / 56% 100% no-repeat;
+  }
+
+  .map-ocean,
+  .map-freeway {
+    position: absolute;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    text-transform: uppercase;
+    border: 2px solid #111318;
+    background: #fffdf1;
+    color: #111318;
+  }
+
+  .map-ocean {
+    left: 18px;
+    top: 18px;
+    padding: 6px 8px;
+  }
+
+  .map-freeway {
+    padding: 4px 6px;
+  }
+
+  .map-freeway--405 {
+    left: 52%;
+    top: 18%;
+    height: 62%;
+    width: 22px;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    background: #ff2aa3;
+  }
+
+  .map-freeway--105 {
+    left: 35%;
+    top: 29%;
+    width: 44%;
+    height: 22px;
+    background: #ffe843;
+  }
+
+  .map-radius {
+    position: absolute;
+    left: 31%;
+    top: 7%;
+    width: 54%;
+    aspect-ratio: 1;
+    border: 4px dotted #111318;
+    border-radius: 50%;
+    background: rgba(255, 253, 241, 0.18);
+  }
+
+  .map-center,
+  .map-pin {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    transform: translate(-50%, -50%);
+    z-index: 2;
+  }
+
+  .map-center span,
+  .map-pin span {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    min-height: 26px;
+    padding: 2px 4px;
+    border: 2px solid #111318;
+    background: var(--team, #ffe843);
+    color: var(--accent, #111318);
+    box-shadow: 3px 3px 0 #111318;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    text-transform: uppercase;
+  }
+
+  .map-center span {
+    background: #ffe843;
+    color: #111318;
+    min-width: 44px;
+    min-height: 34px;
+  }
+
+  .map-pin--sponsor span {
+    border-style: dotted;
+  }
+
+  .map-ledger {
+    max-height: 640px;
+    overflow: auto;
+    border: 3px solid #111318;
+    background: #fffdf1;
+  }
+
+  .map-ledger table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+  }
+
+  .map-ledger caption {
+    padding: 10px;
+    background: #111318;
+    color: #ffe843;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .map-ledger th,
+  .map-ledger td {
+    padding: 8px;
+    border: 1px dotted #111318;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .map-ledger th {
+    position: sticky;
+    top: 0;
+    background: #00ffcc;
+    color: #111318;
+    text-transform: uppercase;
+  }
+
+  .map-ledger a {
+    color: #111318;
+    border-bottom: 1px dotted currentColor;
+  }
+
+  .parent-link {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    align-items: center;
+    background: #111318;
+    color: #fffdf1;
+  }
+
+  .parent-link span {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 4px 6px;
+    background: #ff2aa3;
+    color: #111318;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 11px;
+  }
+
+  .parent-link strong {
+    display: block;
+    color: #ffe843;
+    font-family: var(--pc-font-mono, ui-monospace, monospace);
+    font-size: 22px;
+    text-transform: uppercase;
+  }
+
+  .parent-link p {
+    margin: 8px 0 0;
+    color: #00ffcc;
+  }
+
+  .parent-link nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  @keyframes southbay-ticker {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ticker__track {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 1180px) {
+    .channel-strip,
+    .hero-grid,
+    .map-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .channel-strip__brand,
+    .channel-strip__links {
+      border: 0;
+    }
+
+    .bracket-grid,
+    .team-grid,
+    .slate-grid,
+    .sponsor-grid,
+    .wire-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 760px) {
+    .southbay-desk {
+      width: min(100%, calc(100% - 10px));
+      border-left-width: 2px;
+      border-right-width: 2px;
+      box-shadow: 4px 0 0 #ff2aa3, -4px 0 0 #00c2ff;
+    }
+
+    .channel-strip,
+    .hero-grid,
+    .ledger-strip,
+    .bracket-desk,
+    .slate-desk,
+    .team-desk,
+    .sponsor-desk-row,
+    .map-desk,
+    .wire-desk,
+    .parent-link {
+      margin-left: 10px;
+      margin-right: 10px;
+    }
+
+    .hero-copy {
+      min-height: 300px;
+      padding: 18px;
+    }
+
+    .hero-copy h1 {
+      font-size: 44px;
+      text-shadow: 3px 3px 0 #ffe843, 6px 6px 0 #00c2ff;
+    }
+
+    .hero-copy p {
+      font-size: 16px;
+    }
+
+    .ledger-strip,
+    .bracket-grid,
+    .team-grid,
+    .slate-grid,
+    .sponsor-grid,
+    .wire-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .ledger-strip article {
+      border-right: 0;
+      border-bottom: 2px dotted #fffdf1;
+    }
+
+    .section-head,
+    .parent-link {
+      display: grid;
+      align-items: start;
+    }
+
+    .section-head h2 {
+      font-size: 21px;
+    }
+
+    .noun-console {
+      grid-template-columns: repeat(5, minmax(44px, 1fr));
+      padding: 10px;
+    }
+
+    .matchup {
+      grid-template-columns: 1fr;
+    }
+
+    .matchup b {
+      min-height: 32px;
+    }
+
+    .pixel-map {
+      min-height: 520px;
+    }
+
+    .map-ledger {
+      max-height: 420px;
+    }
+
+    .parent-link nav {
+      justify-content: start;
+    }
+  }
+</style>
