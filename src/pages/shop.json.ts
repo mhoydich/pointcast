@@ -50,6 +50,7 @@ export const GET: APIRoute = async () => {
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
     pairingsJson: 'https://pointcast.xyz/pairings.json',
+    pairingsMoodJson: 'https://pointcast.xyz/pairings/{mood}.json',
     checkoutPolicy: CHECKOUT_POLICY,
     guides: [
       {
