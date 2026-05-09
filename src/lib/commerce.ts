@@ -1,4 +1,4 @@
-export const COMMERCE_VERSION = 'commerce-hub-v1-2026-05-06';
+export const COMMERCE_VERSION = 'commerce-hub-v1-2026-05-09';
 
 export const CHECKOUT_POLICY = {
   mode: 'outbound-only',
@@ -65,7 +65,7 @@ export function sourceKind(product: { brand?: string; url: string }): 'good-feel
 export function isPublicProduct(product: { draft?: boolean; availability?: string; brand?: string; url: string }): boolean {
   if (product.draft) return false;
   const kind = sourceKind(product);
-  if (kind === 'pointcast-merch' && product.availability && product.availability !== 'in-stock') return false;
+  if (kind === 'pointcast-merch') return product.availability === 'in-stock';
   return true;
 }
 

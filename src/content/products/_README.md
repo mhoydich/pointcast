@@ -12,6 +12,7 @@ npm run good-feels:sync -- --prune
 
 PointCast merch entries can be synced from the PointCast Shopify store, but
 draft or unavailable products should stay hidden from public routes.
+Merch is only considered public when `draft: false` and `availability: "in-stock"`.
 
 ## Minimum required fields
 
