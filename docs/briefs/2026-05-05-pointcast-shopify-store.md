@@ -84,6 +84,12 @@ Write files:
 npm run shopify:sync
 ```
 
+Prune stale Shopify-synced entries (keeps `draft: true` receipts):
+
+```sh
+npm run shopify:sync -- --prune
+```
+
 Each written product then appears in:
 
 - `/shop`

@@ -6,7 +6,7 @@
  * agent-readable catalog window that can pair products with moods, blocks,
  * and daily moments.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -34,6 +34,7 @@ Options:
   --limit <n>              Max products to sync. Default: 100
   --query <string>         Shopify product search query. Default: status:active
   --out <dir>              Output directory. Default: src/content/products
+  --prune                  Delete stale Shopify product files not in the current sync
   --help                   Show this help
 `;
 
@@ -43,6 +44,7 @@ const { values } = parseArgs({
     help: { type: 'boolean', short: 'h', default: false },
     limit: { type: 'string', default: '100' },
     out: { type: 'string', default: 'src/content/products' },
+    prune: { type: 'boolean', default: false },
     query: { type: 'string' },
   },
 });
@@ -161,6 +163,15 @@ for (const product of mapped) {
   console.log(`synced ${product.slug} -> ${path.relative(process.cwd(), file)}`);
 }
 
+if (values.prune) {
+  const freshSlugs = new Set(mapped.map((product) => product.slug));
+  const stale = await findStaleShopifyFiles(freshSlugs);
+  for (const file of stale) {
+    await unlink(file);
+    console.log(`pruned stale Shopify product -> ${path.relative(process.cwd(), file)}`);
+  }
+}
+
 console.log(`Shopify sync complete: ${mapped.length} product${mapped.length === 1 ? '' : 's'} from ${storeDomain}`);
 
 async function fetchProducts({ limit, query }) {
@@ -245,6 +256,57 @@ async function getAccessToken() {
   cachedAccessToken = json.access_token;
   cachedAccessTokenExpiresAt = Date.now() + Number(json.expires_in ?? 3600) * 1000;
   return cachedAccessToken;
+}
+
+async function findStaleShopifyFiles(freshSlugs) {
+  const stale = [];
+  const files = await readdir(outDir, { withFileTypes: true });
+
+  for (const entry of files) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+
+    const file = path.join(outDir, entry.name);
+    let data;
+    try {
+      data = JSON.parse(await readFile(file, 'utf8'));
+    } catch {
+      continue;
+    }
+
+    const slug = data.slug || entry.name.replace(/\.json$/, '');
+    if (freshSlugs.has(slug)) continue;
+    if (!isShopifyEntry(data)) continue;
+
+    // Safety: keep draft receipts unless manually deleted.
+    if (data.draft) continue;
+
+    if (matchesShopOrigin(data.url)) stale.push(file);
+  }
+
+  return stale;
+}
+
+function isShopifyEntry(data) {
+  const source = String(data?.source || '');
+  return source.startsWith('Shopify Admin GraphQL sync');
+}
+
+function matchesShopOrigin(url) {
+  const host = safeHost(url);
+  if (!host) return false;
+  if (host === storeDomain) return true;
+  const publicHost = safeHost(publicStoreUrl);
+  if (publicHost && host === publicHost) return true;
+  return false;
+}
+
+function safeHost(url) {
+  if (!url) return '';
+  try {
+    return new URL(String(url)).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
 }
 
 function toPointCastProduct(product, currency) {
