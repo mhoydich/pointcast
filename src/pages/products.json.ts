@@ -24,7 +24,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-Updated-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -38,13 +38,17 @@ export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
+  const latestAddedAtMs = products.reduce((latest, product) => Math.max(latest, product.data.addedAt.getTime()), 0);
+  const catalogUpdatedAt = latestAddedAtMs ? new Date(latestAddedAtMs).toISOString() : null;
+  const generatedAt = catalogUpdatedAt ?? new Date().toISOString();
 
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    catalogUpdatedAt,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -142,6 +146,7 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(catalogUpdatedAt ? { 'X-PointCast-Catalog-Updated-At': catalogUpdatedAt } : {}),
       ...CORS_HEADERS,
     },
   });
