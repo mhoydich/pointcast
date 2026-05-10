@@ -48,6 +48,8 @@ export const GET: APIRoute = async () => {
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
+    pairingsJson: 'https://pointcast.xyz/pairings.json',
+    pairingsMoodJsonTemplate: 'https://pointcast.xyz/pairings/{mood}.json',
     checkoutPolicy: CHECKOUT_POLICY,
     guide: {
       title: 'AI Shopify SEO, GEO, and LLM best practices for 2026',
@@ -107,6 +109,7 @@ export const GET: APIRoute = async () => {
           ingredients: p.data.ingredients ?? [],
           pairsWithMood: moods,
           pairingsUrls: pairingsUrls(moods),
+          pairingsJsonUrls: moods.map((mood) => `https://pointcast.xyz/pairings/${mood}.json`),
           addedAt: p.data.addedAt.toISOString(),
           author: p.data.author,
           source: p.data.source ?? null,

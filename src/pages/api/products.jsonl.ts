@@ -69,6 +69,7 @@ export const GET: APIRoute = async () => {
       pairsWithMood: moods,
       vibeProfile: p.data.vibeProfile ?? null,
       pairingsUrls: pairingsUrls(moods),
+      pairingsJsonUrls: moods.map((mood) => `https://pointcast.xyz/pairings/${mood}.json`),
       addedAt: p.data.addedAt.toISOString(),
       author: p.data.author,
       source: p.data.source ?? null,
