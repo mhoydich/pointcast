@@ -15,6 +15,7 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { sha256Hex } from '../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -30,21 +31,61 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
+function productSortKey(a: { data: { addedAt: Date; slug: string } }, b: { data: { addedAt: Date; slug: string } }): number {
+  return (b.data.addedAt.getTime() - a.data.addedAt.getTime())
+    || a.data.slug.localeCompare(b.data.slug);
+}
+
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
-    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+    .sort(productSortKey);
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
 
+  const latestAddedAt = products.reduce<Date | null>((latest, product) => {
+    if (!latest) return product.data.addedAt;
+    return product.data.addedAt.getTime() > latest.getTime() ? product.data.addedAt : latest;
+  }, null);
+  const generatedAt = latestAddedAt ? latestAddedAt.toISOString() : new Date(0).toISOString();
+  
+
+  const fingerprintPayload = {
+    version: COMMERCE_VERSION,
+    moodSlugs,
+    products: products.map((product) => ({
+      slug: product.data.slug,
+      name: product.data.name,
+      brand: product.data.brand,
+      description: product.data.description,
+      dek: product.data.dek ?? null,
+      category: product.data.category ?? null,
+      availability: product.data.availability,
+      priceUsd: product.data.priceUsd ?? null,
+      currency: product.data.currency,
+      url: product.data.url,
+      image: product.data.image ?? [],
+      effects: (product.data.effects ?? []).slice().sort(),
+      ingredients: (product.data.ingredients ?? []).slice().sort(),
+      pairsWithMood: (product.data.pairsWithMood ?? []).slice().sort(),
+      vibeProfile: product.data.vibeProfile ?? null,
+      addedAt: product.data.addedAt.toISOString(),
+      author: product.data.author,
+      source: product.data.source ?? null,
+    })),
+  };
+  const fingerprint = await sha256Hex(JSON.stringify(fingerprintPayload));
+  
+
   const payload = {
     $schema: 'https://pointcast.xyz/shop.json',
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    fingerprint,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',

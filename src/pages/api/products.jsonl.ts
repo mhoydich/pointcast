@@ -36,9 +36,14 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
+function productSortKey(a: { data: { addedAt: Date; slug: string } }, b: { data: { addedAt: Date; slug: string } }): number {
+  return (b.data.addedAt.getTime() - a.data.addedAt.getTime())
+    || a.data.slug.localeCompare(b.data.slug);
+}
+
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
-    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+    .sort(productSortKey);
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);

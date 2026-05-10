@@ -19,6 +19,7 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { sha256Hex } from '../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -34,17 +35,29 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
+function productSortKey(a: { data: { addedAt: Date; slug: string } }, b: { data: { addedAt: Date; slug: string } }): number {
+  return (b.data.addedAt.getTime() - a.data.addedAt.getTime())
+    || a.data.slug.localeCompare(b.data.slug);
+}
+
 export const GET: APIRoute = async () => {
-  const products = await getCollection('products', ({ data }) => isPublicProduct(data));
+  const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
+    .sort(productSortKey);
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
-  const payload = {
+  const latestAddedAt = products.reduce<Date | null>((latest, product) => {
+    if (!latest) return product.data.addedAt;
+    return product.data.addedAt.getTime() > latest.getTime() ? product.data.addedAt : latest;
+  }, null);
+  const generatedAt = latestAddedAt ? latestAddedAt.toISOString() : new Date(0).toISOString();
+
+  const payloadWithoutFingerprint = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -79,7 +92,6 @@ export const GET: APIRoute = async () => {
       },
     ],
     products: products
-      .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime())
       .map((p) => {
         const kind = sourceKind(p.data);
         const lane = commerceLane(p.data);
@@ -134,6 +146,9 @@ export const GET: APIRoute = async () => {
       note: 'Catalog is empty (v0). First product lands when Mike adds an entry under src/content/products/ or drops a product URL via /drop.',
     } : {}),
   };
+
+  const fingerprint = await sha256Hex(JSON.stringify(payloadWithoutFingerprint));
+  const payload = { ...payloadWithoutFingerprint, fingerprint };
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,
