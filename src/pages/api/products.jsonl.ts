@@ -10,6 +10,7 @@
  */
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
+import { createHash } from 'node:crypto';
 import {
   COMMERCE_VERSION,
   commerceLane,
@@ -29,6 +30,10 @@ const CORS_HEADERS = {
   'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
+function computeFingerprint(body: string): string {
+  return createHash('sha256').update(body).digest('hex');
+}
+
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
     status: 204,
@@ -39,6 +44,8 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const latestAddedAt = products.length > 0 ? products[0].data.addedAt.toISOString() : null;
+  const generatedAt = latestAddedAt ?? new Date().toISOString();
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -75,6 +82,8 @@ export const GET: APIRoute = async () => {
     });
   }).join('\n') + '\n';
 
+  const fingerprint = computeFingerprint(lines);
+
   return new Response(lines, {
     status: 200,
     headers: {
@@ -82,6 +91,9 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-Generated-At': generatedAt,
+      ...(latestAddedAt ? { 'X-PointCast-Commerce-Latest-Added-At': latestAddedAt } : {}),
+      'X-PointCast-Commerce-Fingerprint': fingerprint,
       ...CORS_HEADERS,
     },
   });

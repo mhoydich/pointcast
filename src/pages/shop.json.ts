@@ -3,6 +3,7 @@
  */
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { createHash } from 'node:crypto';
 import {
   CHECKOUT_POLICY,
   COMMERCE_VERSION,
@@ -23,6 +24,10 @@ const CORS_HEADERS = {
   'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
+function computeFingerprint(body: string): string {
+  return createHash('sha256').update(body).digest('hex');
+}
+
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
     status: 204,
@@ -33,6 +38,8 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const latestAddedAt = products.length > 0 ? products[0].data.addedAt.toISOString() : null;
+  const generatedAt = latestAddedAt ?? new Date().toISOString();
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
@@ -44,7 +51,8 @@ export const GET: APIRoute = async () => {
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    latestAddedAt,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -122,13 +130,19 @@ export const GET: APIRoute = async () => {
     }),
   };
 
-  return new Response(JSON.stringify(payload, null, 2), {
+  const fingerprint = computeFingerprint(JSON.stringify(payload, null, 2));
+  const body = JSON.stringify({ ...payload, fingerprint }, null, 2);
+
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-Generated-At': generatedAt,
+      ...(latestAddedAt ? { 'X-PointCast-Commerce-Latest-Added-At': latestAddedAt } : {}),
+      'X-PointCast-Commerce-Fingerprint': fingerprint,
       ...CORS_HEADERS,
     },
   });

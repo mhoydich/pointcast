@@ -6,6 +6,7 @@
  */
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { createHash } from 'node:crypto';
 import {
   CHECKOUT_POLICY,
   COMMERCE_VERSION,
@@ -27,6 +28,10 @@ const CORS_HEADERS = {
   'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
+function computeFingerprint(body: string): string {
+  return createHash('sha256').update(body).digest('hex');
+}
+
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
     status: 204,
@@ -36,6 +41,11 @@ export const OPTIONS: APIRoute = async () => {
 
 export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
+  const sortedProducts = products
+    .slice()
+    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const latestAddedAt = sortedProducts.length > 0 ? sortedProducts[0].data.addedAt.toISOString() : null;
+  const generatedAt = latestAddedAt ?? new Date().toISOString();
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
@@ -44,7 +54,8 @@ export const GET: APIRoute = async () => {
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    latestAddedAt,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -78,9 +89,7 @@ export const GET: APIRoute = async () => {
         status: 'coming-soon',
       },
     ],
-    products: products
-      .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime())
-      .map((p) => {
+    products: sortedProducts.map((p) => {
         const kind = sourceKind(p.data);
         const lane = commerceLane(p.data);
         const moods = p.data.pairsWithMood ?? [];
@@ -135,13 +144,19 @@ export const GET: APIRoute = async () => {
     } : {}),
   };
 
-  return new Response(JSON.stringify(payload, null, 2), {
+  const fingerprint = computeFingerprint(JSON.stringify(payload, null, 2));
+  const body = JSON.stringify({ ...payload, fingerprint }, null, 2);
+
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-Generated-At': generatedAt,
+      ...(latestAddedAt ? { 'X-PointCast-Commerce-Latest-Added-At': latestAddedAt } : {}),
+      'X-PointCast-Commerce-Fingerprint': fingerprint,
       ...CORS_HEADERS,
     },
   });
