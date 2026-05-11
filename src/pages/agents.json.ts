@@ -448,6 +448,11 @@ export const GET: APIRoute = async () => {
         json: 'https://pointcast.xyz/mood/{slug}.json',
         algorithm: 'editorial classifier cutting across channels and types; mood slug = lowercase-hyphen, max 40 chars',
       },
+      perProduct: {
+        html: 'https://pointcast.xyz/products/{slug}',
+        json: 'https://pointcast.xyz/products/{slug}.json',
+        note: 'Public-only product entries (draft or unavailable PointCast merch stays hidden). Checkout stays outbound at the product url.',
+      },
       perYeeTrack: {
         html: 'https://pointcast.xyz/yee/{id}',
         note: 'WATCH-type blocks with a media.beats array get a playable rhythm-game overlay',
