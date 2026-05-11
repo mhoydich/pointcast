@@ -1,6 +1,15 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
+import { isPublicProduct } from '../lib/commerce';
 
-const urls = [
+type SitemapEntry = {
+  loc: string;
+  changefreq: string;
+  priority: string;
+  lastmod?: string;
+};
+
+const STATIC_URLS: SitemapEntry[] = [
   ['https://pointcast.xyz/', 'daily', '1.0'],
   ['https://pointcast.xyz/agent-native-publishing', 'weekly', '0.95'],
   ['https://pointcast.xyz/agent-value', 'weekly', '0.9'],
@@ -65,7 +74,17 @@ const urls = [
   ['https://pointcast.xyz/zen-cats', 'daily', '0.7'],
   ['https://pointcast.xyz/zen-cats.json', 'daily', '0.7'],
   ['https://pointcast.xyz/BLOCKS.md', 'weekly', '0.7'],
-];
+].map(([loc, changefreq, priority]) => ({ loc, changefreq, priority }));
+
+function toDateStamp(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+function maxDate(a?: Date, b?: Date): Date | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return a.getTime() >= b.getTime() ? a : b;
+}
 
 function xmlEscape(value: string): string {
   return value
@@ -75,15 +94,66 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export const GET: APIRoute = () => {
-  const today = new Date().toISOString().slice(0, 10);
+export const GET: APIRoute = async () => {
+  const [blocks, products] = await Promise.all([
+    getCollection('blocks', ({ data }) => !data.draft),
+    getCollection('products', ({ data }) => isPublicProduct(data)),
+  ]);
+
+  const moodLastMod = new Map<string, Date>();
+  for (const block of blocks) {
+    if (!block.data.mood) continue;
+    moodLastMod.set(block.data.mood, maxDate(moodLastMod.get(block.data.mood), block.data.timestamp));
+  }
+
+  for (const product of products) {
+    const moods = product.data.pairsWithMood ?? [];
+    moods.forEach((mood) => {
+      moodLastMod.set(mood, maxDate(moodLastMod.get(mood), product.data.addedAt));
+    });
+  }
+
+  const dynamicEntries: SitemapEntry[] = products.map((product) => ({
+    loc: `https://pointcast.xyz/products/${product.data.slug}`,
+    changefreq: 'weekly',
+    priority: '0.75',
+    lastmod: toDateStamp(product.data.addedAt),
+  }));
+
+  for (const [mood, lastmod] of moodLastMod.entries()) {
+    dynamicEntries.push({
+      loc: `https://pointcast.xyz/pairings/${mood}`,
+      changefreq: 'daily',
+      priority: '0.65',
+      lastmod: toDateStamp(lastmod),
+    });
+  }
+
+  const today = new Date();
+  const fallbackLastmod = toDateStamp(today);
+  const deduped = new Map<string, SitemapEntry>();
+  for (const entry of [...STATIC_URLS, ...dynamicEntries]) {
+    const existing = deduped.get(entry.loc);
+    if (!existing) {
+      deduped.set(entry.loc, entry.lastmod ? entry : { ...entry, lastmod: fallbackLastmod });
+      continue;
+    }
+
+    const existingLastmod = existing.lastmod ?? fallbackLastmod;
+    const incomingLastmod = entry.lastmod ?? fallbackLastmod;
+    if (incomingLastmod > existingLastmod) {
+      deduped.set(entry.loc, { ...existing, ...entry, lastmod: incomingLastmod });
+    }
+  }
+
+  const urls = Array.from(deduped.values()).sort((a, b) => a.loc.localeCompare(b.loc));
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
+${urls.map(({ loc, changefreq, priority, lastmod }) => `  <url>
     <loc>${xmlEscape(loc)}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>${changefreq}</changefreq>
-    <priority>${priority}</priority>
+    <lastmod>${xmlEscape(lastmod ?? fallbackLastmod)}</lastmod>
+    <changefreq>${xmlEscape(changefreq)}</changefreq>
+    <priority>${xmlEscape(priority)}</priority>
   </url>`).join('\n')}
 </urlset>`;
 
