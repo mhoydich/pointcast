@@ -25,6 +25,22 @@ import {
   computeCatalogLastModified,
 } from '../../lib/commerce-fingerprint';
 
+export const prerender = true;
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-PointCast-Commerce-Version',
+} as const;
+
+export const OPTIONS: APIRoute = async () => {
+  return new Response(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  });
+};
+
 export async function getStaticPaths() {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   return products.map((product) => ({
@@ -39,6 +55,7 @@ export const GET: APIRoute<Props> = async ({ props }) => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const lastModified = computeCatalogLastModified(products);
   const fingerprint = computeCatalogFingerprint(products, COMMERCE_VERSION);
+  const etag = `"pc-product-${props.product.data.slug}-${fingerprint}"`;
 
   const p = props.product;
   const d = p.data;
@@ -108,7 +125,10 @@ export const GET: APIRoute<Props> = async ({ props }) => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: etag,
+      'Last-Modified': lastModified.toUTCString(),
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...CORS_HEADERS,
     },
   });
 };
-
