@@ -10,6 +10,7 @@
  */
 import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
+import { commerceCatalogFingerprint, formatETag } from '../../lib/commerce-fingerprint';
 import {
   COMMERCE_VERSION,
   commerceLane,
@@ -26,7 +27,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Fingerprint, X-PointCast-Commerce-Last-Modified',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -40,11 +41,16 @@ export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
 
+  const { fingerprint, lastModified } = commerceCatalogFingerprint(products, { version: COMMERCE_VERSION });
+  const etag = formatETag(fingerprint);
+
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
     const lane = commerceLane(p.data);
     const moods = p.data.pairsWithMood ?? [];
     return JSON.stringify({
+      catalogFingerprint: fingerprint,
+      catalogLastModified: lastModified.toISOString(),
       slug: p.data.slug,
       name: p.data.name,
       brand: p.data.brand,
@@ -80,8 +86,12 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: etag,
+      'Last-Modified': lastModified.toUTCString(),
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Fingerprint': fingerprint,
+      'X-PointCast-Commerce-Last-Modified': lastModified.toISOString(),
       ...CORS_HEADERS,
     },
   });

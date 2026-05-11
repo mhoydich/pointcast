@@ -3,6 +3,7 @@
  */
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { commerceCatalogFingerprint, formatETag } from '../lib/commerce-fingerprint';
 import {
   CHECKOUT_POLICY,
   COMMERCE_VERSION,
@@ -20,7 +21,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Fingerprint, X-PointCast-Commerce-Last-Modified',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,12 +40,17 @@ export const GET: APIRoute = async () => {
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
 
+  const { fingerprint, lastModified } = commerceCatalogFingerprint(products, { version: COMMERCE_VERSION });
+  const etag = formatETag(fingerprint);
+
   const payload = {
     $schema: 'https://pointcast.xyz/shop.json',
     version: COMMERCE_VERSION,
+    fingerprint,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt: lastModified.toISOString(),
+    lastModified: lastModified.toISOString(),
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -127,8 +133,12 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: etag,
+      'Last-Modified': lastModified.toUTCString(),
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Fingerprint': fingerprint,
+      'X-PointCast-Commerce-Last-Modified': lastModified.toISOString(),
       ...CORS_HEADERS,
     },
   });
