@@ -21,12 +21,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import { computeCommerceCatalogMeta } from '../../lib/commerce-fingerprint';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,12 +40,15 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const meta = computeCommerceCatalogMeta(products);
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
     const lane = commerceLane(p.data);
     const moods = p.data.pairsWithMood ?? [];
     return JSON.stringify({
+      catalogFingerprint: meta.fingerprint,
+      catalogLastModified: meta.lastModified,
       slug: p.data.slug,
       name: p.data.name,
       brand: p.data.brand,
@@ -80,6 +84,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: meta.etag,
+      'Last-Modified': meta.lastModifiedHttp,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,
