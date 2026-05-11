@@ -19,12 +19,17 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import {
+  computeCatalogFingerprint,
+  computeCatalogLastModified,
+  etagFromFingerprint,
+} from '../lib/commerce-fingerprint';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,12 +44,18 @@ export const GET: APIRoute = async () => {
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
+  const lastModified = computeCatalogLastModified(products);
+  const fingerprint = computeCatalogFingerprint(products, COMMERCE_VERSION);
+  const etag = etagFromFingerprint(fingerprint);
+
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
+    fingerprint,
+    lastModified: lastModified.toISOString(),
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt: lastModified.toISOString(),
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -140,6 +151,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: etag,
+      'Last-Modified': lastModified.toUTCString(),
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,
