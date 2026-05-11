@@ -1,4 +1,6 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
+import { isPublicProduct } from '../lib/commerce';
 
 const urls = [
   ['https://pointcast.xyz/', 'daily', '1.0'],
@@ -76,15 +78,69 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export const GET: APIRoute = () => {
-  const today = new Date().toISOString().slice(0, 10);
+type SitemapRow = { loc: string; lastmod: string; changefreq: string; priority: string };
+
+function isoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+export const GET: APIRoute = async () => {
+  const today = isoDate(new Date());
+
+  const [blocks, products] = await Promise.all([
+    getCollection('blocks', ({ data }) => !data.draft),
+    getCollection('products', ({ data }) => isPublicProduct(data)),
+  ]);
+
+  const rows: SitemapRow[] = urls.map(([loc, changefreq, priority]) => ({
+    loc,
+    lastmod: today,
+    changefreq,
+    priority,
+  }));
+
+  products
+    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime())
+    .forEach((p) => {
+      rows.push({
+        loc: `https://pointcast.xyz/products/${p.data.slug}`,
+        lastmod: isoDate(p.data.addedAt),
+        changefreq: 'weekly',
+        priority: '0.7',
+      });
+    });
+
+  const moodLastModified = new Map<string, Date>();
+  blocks.forEach((b) => {
+    if (!b.data.mood) return;
+    const prev = moodLastModified.get(b.data.mood);
+    if (!prev || b.data.timestamp > prev) moodLastModified.set(b.data.mood, b.data.timestamp);
+  });
+  products.forEach((p) => {
+    (p.data.pairsWithMood ?? []).forEach((mood) => {
+      const prev = moodLastModified.get(mood);
+      if (!prev || p.data.addedAt > prev) moodLastModified.set(mood, p.data.addedAt);
+    });
+  });
+
+  Array.from(moodLastModified.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .forEach(([mood, lastmod]) => {
+      rows.push({
+        loc: `https://pointcast.xyz/pairings/${mood}`,
+        lastmod: isoDate(lastmod),
+        changefreq: 'daily',
+        priority: '0.65',
+      });
+    });
+
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
-    <loc>${xmlEscape(loc)}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>${changefreq}</changefreq>
-    <priority>${priority}</priority>
+${rows.map((row) => `  <url>
+    <loc>${xmlEscape(row.loc)}</loc>
+    <lastmod>${row.lastmod}</lastmod>
+    <changefreq>${row.changefreq}</changefreq>
+    <priority>${row.priority}</priority>
   </url>`).join('\n')}
 </urlset>`;
 
