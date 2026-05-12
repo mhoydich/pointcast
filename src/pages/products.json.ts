@@ -19,12 +19,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { computeCatalogFreshness } from '../lib/commerce-catalog';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-AsOf, X-PointCast-Catalog-Fingerprint',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -38,6 +39,7 @@ export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
+  const freshness = computeCatalogFreshness(products);
 
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
@@ -45,6 +47,9 @@ export const GET: APIRoute = async () => {
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    catalogAsOf: freshness.catalogAsOf,
+    catalogFingerprint: freshness.catalogFingerprint,
+    latestProduct: freshness.latestProduct,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -142,6 +147,8 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(freshness.catalogAsOf ? { 'X-PointCast-Catalog-AsOf': freshness.catalogAsOf } : {}),
+      ...(freshness.catalogFingerprint ? { 'X-PointCast-Catalog-Fingerprint': freshness.catalogFingerprint } : {}),
       ...CORS_HEADERS,
     },
   });

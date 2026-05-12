@@ -15,12 +15,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { computeCatalogFreshness } from '../lib/commerce-catalog';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-AsOf, X-PointCast-Catalog-Fingerprint',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -33,6 +34,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const freshness = computeCatalogFreshness(products);
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
@@ -45,6 +47,9 @@ export const GET: APIRoute = async () => {
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    catalogAsOf: freshness.catalogAsOf,
+    catalogFingerprint: freshness.catalogFingerprint,
+    latestProduct: freshness.latestProduct,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -129,6 +134,8 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(freshness.catalogAsOf ? { 'X-PointCast-Catalog-AsOf': freshness.catalogAsOf } : {}),
+      ...(freshness.catalogFingerprint ? { 'X-PointCast-Catalog-Fingerprint': freshness.catalogFingerprint } : {}),
       ...CORS_HEADERS,
     },
   });

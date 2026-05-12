@@ -21,12 +21,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import { computeCatalogFreshness } from '../../lib/commerce-catalog';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-AsOf, X-PointCast-Catalog-Fingerprint',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,6 +40,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const freshness = computeCatalogFreshness(products);
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -82,6 +84,8 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(freshness.catalogAsOf ? { 'X-PointCast-Catalog-AsOf': freshness.catalogAsOf } : {}),
+      ...(freshness.catalogFingerprint ? { 'X-PointCast-Catalog-Fingerprint': freshness.catalogFingerprint } : {}),
       ...CORS_HEADERS,
     },
   });
