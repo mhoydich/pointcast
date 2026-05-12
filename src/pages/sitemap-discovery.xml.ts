@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
+import { isPublicProduct } from '../lib/commerce';
 
-const urls = [
+const STATIC_URLS = [
   ['https://pointcast.xyz/', 'daily', '1.0'],
   ['https://pointcast.xyz/agent-native-publishing', 'weekly', '0.95'],
   ['https://pointcast.xyz/agent-value', 'weekly', '0.9'],
@@ -75,13 +77,61 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export const GET: APIRoute = () => {
+function isoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+type SitemapEntry = {
+  loc: string;
+  lastmod: string;
+  changefreq: string;
+  priority: string;
+};
+
+export const GET: APIRoute = async () => {
   const today = new Date().toISOString().slice(0, 10);
+
+  const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
+    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+
+  const productEntries: SitemapEntry[] = products.map((p) => ({
+    loc: `https://pointcast.xyz/products/${p.data.slug}`,
+    lastmod: isoDate(p.data.addedAt),
+    changefreq: 'weekly',
+    priority: '0.72',
+  }));
+
+  const moodLastmod = new Map<string, Date>();
+  for (const p of products) {
+    const moods = p.data.pairsWithMood ?? [];
+    for (const mood of moods) {
+      const prev = moodLastmod.get(mood);
+      if (!prev || p.data.addedAt.getTime() > prev.getTime()) moodLastmod.set(mood, p.data.addedAt);
+    }
+  }
+
+  const pairingEntries: SitemapEntry[] = Array.from(moodLastmod.entries())
+    .sort((a, b) => b[1].getTime() - a[1].getTime() || a[0].localeCompare(b[0]))
+    .map(([mood, lastmodDate]) => ({
+      loc: `https://pointcast.xyz/pairings/${mood}`,
+      lastmod: isoDate(lastmodDate),
+      changefreq: 'daily',
+      priority: '0.68',
+    }));
+
+  const staticEntries: SitemapEntry[] = STATIC_URLS.map(([loc, changefreq, priority]) => ({
+    loc,
+    lastmod: today,
+    changefreq,
+    priority,
+  }));
+
+  const entries = [...staticEntries, ...productEntries, ...pairingEntries];
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
+${entries.map(({ loc, lastmod, changefreq, priority }) => `  <url>
     <loc>${xmlEscape(loc)}</loc>
-    <lastmod>${today}</lastmod>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`).join('\n')}
