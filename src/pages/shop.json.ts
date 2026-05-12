@@ -15,12 +15,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { buildCatalogEtag, buildCatalogMeta } from '../lib/commerce-catalog';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-As-Of, X-PointCast-Catalog-Fingerprint, ETag',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -30,7 +31,7 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ request }) => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
   const countMatching = (pattern: RegExp) =>
@@ -38,6 +39,24 @@ export const GET: APIRoute = async () => {
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
+  const catalogMeta = buildCatalogMeta(products.map((product) => product.data));
+  const etag = buildCatalogEtag(catalogMeta, 'pc-shop');
+
+  const ifNoneMatch = request.headers.get('if-none-match');
+  if (ifNoneMatch && ifNoneMatch.split(',').map((value) => value.trim()).includes(etag)) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        'Cache-Control': 'public, max-age=300',
+        'X-Total-Count': String(products.length),
+        'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+        ETag: etag,
+        'X-PointCast-Catalog-As-Of': catalogMeta.asOf ?? '',
+        'X-PointCast-Catalog-Fingerprint': catalogMeta.fingerprintShort,
+        ...CORS_HEADERS,
+      },
+    });
+  }
 
   const payload = {
     $schema: 'https://pointcast.xyz/shop.json',
@@ -45,6 +64,13 @@ export const GET: APIRoute = async () => {
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    catalogAsOf: catalogMeta.asOf,
+    catalogFingerprint: catalogMeta.fingerprintShort,
+    latestProduct: catalogMeta.latest ? {
+      slug: catalogMeta.latest.slug,
+      addedAt: catalogMeta.latest.addedAt,
+      url: `https://pointcast.xyz/products/${catalogMeta.latest.slug}`,
+    } : null,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -129,6 +155,9 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ETag: etag,
+      'X-PointCast-Catalog-As-Of': catalogMeta.asOf ?? '',
+      'X-PointCast-Catalog-Fingerprint': catalogMeta.fingerprintShort,
       ...CORS_HEADERS,
     },
   });

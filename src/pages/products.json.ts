@@ -19,12 +19,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { buildCatalogEtag, buildCatalogMeta } from '../lib/commerce-catalog';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-As-Of, X-PointCast-Catalog-Fingerprint, ETag',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -34,10 +35,28 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ request }) => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
+  const catalogMeta = buildCatalogMeta(products.map((product) => product.data));
+  const etag = buildCatalogEtag(catalogMeta, 'pc-products');
+
+  const ifNoneMatch = request.headers.get('if-none-match');
+  if (ifNoneMatch && ifNoneMatch.split(',').map((value) => value.trim()).includes(etag)) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        'Cache-Control': 'public, max-age=300',
+        'X-Total-Count': String(products.length),
+        'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+        ETag: etag,
+        'X-PointCast-Catalog-As-Of': catalogMeta.asOf ?? '',
+        'X-PointCast-Catalog-Fingerprint': catalogMeta.fingerprintShort,
+        ...CORS_HEADERS,
+      },
+    });
+  }
 
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
@@ -45,6 +64,8 @@ export const GET: APIRoute = async () => {
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    catalogAsOf: catalogMeta.asOf,
+    catalogFingerprint: catalogMeta.fingerprintShort,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -142,6 +163,9 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ETag: etag,
+      'X-PointCast-Catalog-As-Of': catalogMeta.asOf ?? '',
+      'X-PointCast-Catalog-Fingerprint': catalogMeta.fingerprintShort,
       ...CORS_HEADERS,
     },
   });
