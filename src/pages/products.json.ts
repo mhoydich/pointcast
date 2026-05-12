@@ -19,12 +19,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { summarizeCatalog } from '../lib/commerce-catalog';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-AsOf, X-PointCast-Catalog-Fingerprint',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -38,6 +39,15 @@ export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
+  const summary = summarizeCatalog(products.map((p) => ({
+    slug: p.data.slug,
+    name: p.data.name,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+    availability: p.data.availability,
+    priceUsd: p.data.priceUsd,
+    currency: p.data.currency,
+  })));
 
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
@@ -45,6 +55,9 @@ export const GET: APIRoute = async () => {
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    catalogAsOf: summary.catalogAsOf,
+    catalogFingerprint: summary.catalogFingerprint,
+    latestProduct: summary.latestProduct,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -140,8 +153,11 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: summary.etag,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Catalog-AsOf': summary.catalogAsOf ?? '',
+      'X-PointCast-Catalog-Fingerprint': summary.catalogFingerprint,
       ...CORS_HEADERS,
     },
   });

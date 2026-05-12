@@ -15,12 +15,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { summarizeCatalog } from '../lib/commerce-catalog';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Catalog-AsOf, X-PointCast-Catalog-Fingerprint',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -38,6 +39,15 @@ export const GET: APIRoute = async () => {
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
+  const summary = summarizeCatalog(products.map((p) => ({
+    slug: p.data.slug,
+    name: p.data.name,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+    availability: p.data.availability,
+    priceUsd: p.data.priceUsd,
+    currency: p.data.currency,
+  })));
 
   const payload = {
     $schema: 'https://pointcast.xyz/shop.json',
@@ -45,6 +55,9 @@ export const GET: APIRoute = async () => {
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    catalogAsOf: summary.catalogAsOf,
+    catalogFingerprint: summary.catalogFingerprint,
+    latestProduct: summary.latestProduct,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -127,8 +140,11 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: summary.etag,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Catalog-AsOf': summary.catalogAsOf ?? '',
+      'X-PointCast-Catalog-Fingerprint': summary.catalogFingerprint,
       ...CORS_HEADERS,
     },
   });
