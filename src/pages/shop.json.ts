@@ -15,13 +15,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
-import { computeStrongEtag } from '../lib/http-cache';
+import { computeStrongEtag, formatHttpDate } from '../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'ETag, X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -31,10 +31,14 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
-export const GET: APIRoute = async ({ request }) => {
-  // Note: request headers (If-None-Match) are only available in SSR mode.
+export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const lastModified = products.reduce((latest, product) => {
+    const candidate = product.data.syncedAt ?? product.data.addedAt;
+    return candidate > latest ? candidate : latest;
+  }, new Date(0));
+  const generatedAt = lastModified.toISOString();
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
@@ -46,7 +50,7 @@ export const GET: APIRoute = async ({ request }) => {
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -119,6 +123,7 @@ export const GET: APIRoute = async ({ request }) => {
         pairingsUrls: pairingsUrls(moods),
         vibeProfile: product.data.vibeProfile ?? null,
         addedAt: product.data.addedAt.toISOString(),
+        syncedAt: product.data.syncedAt ? product.data.syncedAt.toISOString() : null,
         source: product.data.source ?? null,
       };
     }),
@@ -126,19 +131,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   const body = JSON.stringify(payload, null, 2);
   const etag = await computeStrongEtag(body);
-
-  if (request.headers.get('if-none-match') === etag) {
-    return new Response(null, {
-      status: 304,
-      headers: {
-        ETag: etag,
-        'Cache-Control': 'public, max-age=300',
-        'X-Total-Count': String(products.length),
-        'X-PointCast-Commerce-Version': COMMERCE_VERSION,
-        ...CORS_HEADERS,
-      },
-    });
-  }
+  const lastModifiedHeader = formatHttpDate(lastModified);
 
   return new Response(body, {
     status: 200,
@@ -146,6 +139,7 @@ export const GET: APIRoute = async ({ request }) => {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       ETag: etag,
+      'Last-Modified': lastModifiedHeader,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,

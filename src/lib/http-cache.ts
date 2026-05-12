@@ -24,3 +24,35 @@ export async function computeStrongEtag(body: string): Promise<string> {
 
   return `"pc-fnv1a-${fnv1a(bytes)}"`;
 }
+
+function normalizeEtag(value: string): string {
+  return String(value || '').trim().replace(/^W\//, '').trim();
+}
+
+export function matchesIfNoneMatch(ifNoneMatch: string | null | undefined, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  const value = ifNoneMatch.trim();
+  if (value === '*') return true;
+  const target = normalizeEtag(etag);
+  return value
+    .split(',')
+    .map((part) => normalizeEtag(part))
+    .some((candidate) => candidate && candidate === target);
+}
+
+export function formatHttpDate(date: Date): string {
+  return date.toUTCString();
+}
+
+export function parseHttpDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed;
+}
+
+export function isNotModifiedSince(ifModifiedSince: string | null | undefined, lastModified: Date): boolean {
+  const since = parseHttpDate(ifModifiedSince);
+  if (!since) return false;
+  return lastModified.getTime() <= since.getTime();
+}

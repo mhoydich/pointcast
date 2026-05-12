@@ -334,6 +334,10 @@ const products = defineCollection({
     vibeProfile: z.string().max(60).optional(),
     /** When this entry was first added to PointCast. */
     addedAt: z.coerce.date(),
+    /** When this entry was last synced from its source catalog. Optional,
+     *  but when present it powers stable validators (generatedAt, Last-Modified)
+     *  for commerce endpoints even in SSR mode. */
+    syncedAt: z.coerce.date().optional(),
     /** Author + source — same VOICE.md rules as blocks. Default cc; if
      *  Mike personally curated, set author='mike' + source. */
     author: z.enum(['cc', 'mike', 'mh+cc', 'codex', 'manus', 'guest']).default('cc'),
