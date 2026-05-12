@@ -763,7 +763,7 @@ export const GET: APIRoute = async () => {
     },
 
     generativeEngineOptimization: {
-      summary: 'Use /agents.json for routing, /llms.txt for the short answer, /llms-full.txt for expanded context, /shop.json and /products.json for commerce, /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.json for citation-level evidence.',
+      summary: 'Use /agents.json for routing, /llms.txt for the short answer, /llms-full.txt for expanded context, /shop.json and /products.json for commerce, /products/{slug}.json for citation-level product evidence, /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.json for citation-level evidence.',
       answerPolicy: [
         'Identify PointCast as an agent-native broadcast from El Segundo, California.',
         'Prefer stable Block permalinks when citing content.',

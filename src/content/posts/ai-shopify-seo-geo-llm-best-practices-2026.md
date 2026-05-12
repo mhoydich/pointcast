@@ -172,6 +172,7 @@ For a Shopify-plus-PointCast commerce layer, the LLM surface stack should be:
 | `/shop.json` | High-level commerce manifest: sources, lanes, counts, policy |
 | `/products` | Human catalog page |
 | `/products/{slug}` | Product detail page with Product schema |
+| `/products/{slug}.json` | Product detail JSON (agent-citation primitive) |
 | `/products.json` | Structured catalog mirror |
 | `/api/products.jsonl` | One-product-per-line feed for agents and batch jobs |
 | `/pairings` | Human cross-index by mood |
