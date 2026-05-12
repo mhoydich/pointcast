@@ -58,7 +58,7 @@ export const GET: APIRoute = async () => {
     status: 200,
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
+      'Cache-Control': 'public, max-age=60, s-maxage=300',
       'X-Total-Count': String(blocks.length),
       ...CORS_HEADERS,
     },
