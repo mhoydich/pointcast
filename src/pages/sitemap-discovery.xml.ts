@@ -1,6 +1,10 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
+import { isPublicProduct } from '../lib/commerce';
 
-const urls = [
+type StaticUrl = [loc: string, changefreq: string, priority: string];
+
+const urls: StaticUrl[] = [
   ['https://pointcast.xyz/', 'daily', '1.0'],
   ['https://pointcast.xyz/agent-native-publishing', 'weekly', '0.95'],
   ['https://pointcast.xyz/agent-value', 'weekly', '0.9'],
@@ -75,15 +79,55 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export const GET: APIRoute = () => {
+function isoDate(value: Date | number): string {
+  const date = typeof value === 'number' ? new Date(value) : value;
+  return date.toISOString().slice(0, 10);
+}
+
+export const GET: APIRoute = async () => {
   const today = new Date().toISOString().slice(0, 10);
+  const products = await getCollection('products', ({ data }) => isPublicProduct(data));
+
+  const productUrls = products
+    .slice()
+    .sort((a, b) => a.data.slug.localeCompare(b.data.slug))
+    .map((product) => ({
+      loc: `https://pointcast.xyz/products/${product.data.slug}`,
+      changefreq: 'daily',
+      priority: '0.82',
+      lastmod: isoDate(product.data.addedAt),
+    }));
+
+  const moodLastmod = new Map<string, number>();
+  products.forEach((product) => {
+    const ts = product.data.addedAt.getTime();
+    (product.data.pairsWithMood ?? []).forEach((mood) => {
+      moodLastmod.set(mood, Math.max(moodLastmod.get(mood) ?? 0, ts));
+    });
+  });
+
+  const pairingUrls = Array.from(moodLastmod.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([mood, ts]) => ({
+      loc: `https://pointcast.xyz/pairings/${mood}`,
+      changefreq: 'daily',
+      priority: '0.72',
+      lastmod: isoDate(ts),
+    }));
+
+  const expandedUrls = [
+    ...urls.map(([loc, changefreq, priority]) => ({ loc, changefreq, priority, lastmod: today })),
+    ...productUrls,
+    ...pairingUrls,
+  ];
+
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
+${expandedUrls.map(({ loc, changefreq, priority, lastmod }) => `  <url>
     <loc>${xmlEscape(loc)}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>${changefreq}</changefreq>
-    <priority>${priority}</priority>
+    <lastmod>${xmlEscape(lastmod)}</lastmod>
+    <changefreq>${xmlEscape(changefreq)}</changefreq>
+    <priority>${xmlEscape(priority)}</priority>
   </url>`).join('\n')}
 </urlset>`;
 
