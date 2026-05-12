@@ -21,7 +21,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Synced-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -38,6 +38,11 @@ export const GET: APIRoute = async () => {
     const candidate = product.data.syncedAt ?? product.data.addedAt;
     return candidate > latest ? candidate : latest;
   }, new Date(0));
+  const syncedAt = products.reduce<Date | null>((latest, product) => {
+    if (!product.data.syncedAt) return latest;
+    if (!latest) return product.data.syncedAt;
+    return product.data.syncedAt > latest ? product.data.syncedAt : latest;
+  }, null);
   const generatedAt = lastModified.toISOString();
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
@@ -51,6 +56,7 @@ export const GET: APIRoute = async () => {
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
     generatedAt,
+    syncedAt: syncedAt ? syncedAt.toISOString() : null,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -142,6 +148,7 @@ export const GET: APIRoute = async () => {
       'Last-Modified': lastModifiedHeader,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(syncedAt ? { 'X-PointCast-Commerce-Synced-At': syncedAt.toISOString() } : {}),
       ...CORS_HEADERS,
     },
   });

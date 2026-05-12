@@ -25,7 +25,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Synced-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -41,6 +41,11 @@ export const GET: APIRoute = async () => {
     const candidate = product.data.syncedAt ?? product.data.addedAt;
     return candidate > latest ? candidate : latest;
   }, new Date(0));
+  const syncedAt = products.reduce<Date | null>((latest, product) => {
+    if (!product.data.syncedAt) return latest;
+    if (!latest) return product.data.syncedAt;
+    return product.data.syncedAt > latest ? product.data.syncedAt : latest;
+  }, null);
   const generatedAt = lastModified.toISOString();
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
@@ -51,6 +56,7 @@ export const GET: APIRoute = async () => {
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt,
+    syncedAt: syncedAt ? syncedAt.toISOString() : null,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -155,6 +161,7 @@ export const GET: APIRoute = async () => {
       'Last-Modified': lastModifiedHeader,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...(syncedAt ? { 'X-PointCast-Commerce-Synced-At': syncedAt.toISOString() } : {}),
       ...CORS_HEADERS,
     },
   });
