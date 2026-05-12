@@ -21,12 +21,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import { computeStrongEtag } from '../../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -36,11 +37,11 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ request }) => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
 
-  const lines = products.map((p) => {
+  const body = products.map((p) => {
     const kind = sourceKind(p.data);
     const lane = commerceLane(p.data);
     const moods = p.data.pairsWithMood ?? [];
@@ -75,11 +76,26 @@ export const GET: APIRoute = async () => {
     });
   }).join('\n') + '\n';
 
-  return new Response(lines, {
+  const etag = await computeStrongEtag(body);
+  if (request.headers.get('if-none-match') === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        'Cache-Control': 'public, max-age=300',
+        'X-Total-Count': String(products.length),
+        'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+        ...CORS_HEADERS,
+      },
+    });
+  }
+
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: etag,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,
