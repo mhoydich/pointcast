@@ -19,6 +19,7 @@ const urls = [
   ['https://pointcast.xyz/nouns-nation/roadmap.json', 'weekly', '0.85'],
   ['https://pointcast.xyz/for-agents', 'weekly', '0.9'],
   ['https://pointcast.xyz/agents.json', 'daily', '0.9'],
+  ['https://pointcast.xyz/sitemap-commerce.xml', 'daily', '0.85'],
   ['https://pointcast.xyz/shop', 'daily', '0.85'],
   ['https://pointcast.xyz/shop.json', 'daily', '0.85'],
   ['https://pointcast.xyz/products', 'daily', '0.85'],
