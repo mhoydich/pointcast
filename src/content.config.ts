@@ -309,6 +309,12 @@ const products = defineCollection({
     /** Authoritative URL on the shop. Required so we never become a checkout. */
     url: z.string().url(),
     brand: z.string().default('Good Feels'),
+    /** Optional upstream product id (e.g. Shopify numeric id). */
+    upstreamId: z.string().max(80).optional(),
+    /** Upstream publish timestamp (when the product went live on the source shop). */
+    upstreamPublishedAt: z.coerce.date().optional(),
+    /** Upstream updated timestamp (when the product last changed on the source shop). */
+    upstreamUpdatedAt: z.coerce.date().optional(),
     /** One or more image URLs — first one is the hero. */
     image: z.array(z.string().url()).optional(),
     /** Price in USD by default; if absent, page reads "see shop". */
@@ -334,6 +340,8 @@ const products = defineCollection({
     vibeProfile: z.string().max(60).optional(),
     /** When this entry was first added to PointCast. */
     addedAt: z.coerce.date(),
+    /** When this entry was last mirrored into PointCast content. */
+    mirroredAt: z.coerce.date().optional(),
     /** Author + source — same VOICE.md rules as blocks. Default cc; if
      *  Mike personally curated, set author='mike' + source. */
     author: z.enum(['cc', 'mike', 'mh+cc', 'codex', 'manus', 'guest']).default('cc'),

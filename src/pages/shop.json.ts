@@ -38,6 +38,10 @@ export const GET: APIRoute = async () => {
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
+  const mirroredTimes = products
+    .map((product) => product.data.mirroredAt?.getTime())
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  const lastMirroredAt = mirroredTimes.length ? new Date(Math.max(...mirroredTimes)).toISOString() : null;
 
   const payload = {
     $schema: 'https://pointcast.xyz/shop.json',
@@ -45,6 +49,7 @@ export const GET: APIRoute = async () => {
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    lastMirroredAt,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -117,6 +122,10 @@ export const GET: APIRoute = async () => {
         pairingsUrls: pairingsUrls(moods),
         vibeProfile: product.data.vibeProfile ?? null,
         addedAt: product.data.addedAt.toISOString(),
+        mirroredAt: product.data.mirroredAt ? product.data.mirroredAt.toISOString() : null,
+        upstreamId: product.data.upstreamId ?? null,
+        upstreamPublishedAt: product.data.upstreamPublishedAt ? product.data.upstreamPublishedAt.toISOString() : null,
+        upstreamUpdatedAt: product.data.upstreamUpdatedAt ? product.data.upstreamUpdatedAt.toISOString() : null,
         source: product.data.source ?? null,
       };
     }),

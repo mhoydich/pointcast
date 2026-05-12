@@ -38,6 +38,10 @@ export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
+  const mirroredTimes = products
+    .map((product) => product.data.mirroredAt?.getTime())
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  const lastMirroredAt = mirroredTimes.length ? new Date(Math.max(...mirroredTimes)).toISOString() : null;
 
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
@@ -45,6 +49,7 @@ export const GET: APIRoute = async () => {
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
+    lastMirroredAt,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -108,6 +113,10 @@ export const GET: APIRoute = async () => {
           pairsWithMood: moods,
           pairingsUrls: pairingsUrls(moods),
           addedAt: p.data.addedAt.toISOString(),
+          mirroredAt: p.data.mirroredAt ? p.data.mirroredAt.toISOString() : null,
+          upstreamId: p.data.upstreamId ?? null,
+          upstreamPublishedAt: p.data.upstreamPublishedAt ? p.data.upstreamPublishedAt.toISOString() : null,
+          upstreamUpdatedAt: p.data.upstreamUpdatedAt ? p.data.upstreamUpdatedAt.toISOString() : null,
           author: p.data.author,
           source: p.data.source ?? null,
           schemaOrg: {

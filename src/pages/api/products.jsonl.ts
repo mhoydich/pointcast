@@ -70,6 +70,10 @@ export const GET: APIRoute = async () => {
       vibeProfile: p.data.vibeProfile ?? null,
       pairingsUrls: pairingsUrls(moods),
       addedAt: p.data.addedAt.toISOString(),
+      mirroredAt: p.data.mirroredAt ? p.data.mirroredAt.toISOString() : null,
+      upstreamId: p.data.upstreamId ?? null,
+      upstreamPublishedAt: p.data.upstreamPublishedAt ? p.data.upstreamPublishedAt.toISOString() : null,
+      upstreamUpdatedAt: p.data.upstreamUpdatedAt ? p.data.upstreamUpdatedAt.toISOString() : null,
       author: p.data.author,
       source: p.data.source ?? null,
     });

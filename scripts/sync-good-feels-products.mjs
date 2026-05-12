@@ -50,7 +50,11 @@ const limit = parsePositiveInt(values.limit, '--limit');
 const runStartedAt = new Date().toISOString();
 
 const products = await fetchProducts();
-const mapped = products.slice(0, limit).map(toPointCastProduct);
+const mapped = [];
+for (const product of products.slice(0, limit)) {
+  const existing = await readExistingProduct(product.handle);
+  mapped.push(toPointCastProduct(product, existing));
+}
 
 if (values['dry-run']) {
   console.log(JSON.stringify({
@@ -105,7 +109,7 @@ async function fetchProducts() {
   return json.products;
 }
 
-function toPointCastProduct(product) {
+function toPointCastProduct(product, existing) {
   const variants = Array.isArray(product.variants) ? product.variants : [];
   const prices = variants
     .map((variant) => Number.parseFloat(variant.price))
@@ -121,6 +125,13 @@ function toPointCastProduct(product) {
   const description = rawDescription || `${product.title} from Good Feels${category ? ` (${category})` : ''}. Mirrored from the public Good Feels Shopify catalog.`;
   const effects = inferEffects(product, category);
   const serving = servingLine(product.title, description);
+  const existingAddedAt = typeof existing?.addedAt === 'string' && existing.addedAt.trim().length
+    ? existing.addedAt
+    : undefined;
+  const existingPairsWithMood = Array.isArray(existing?.pairsWithMood) ? existing.pairsWithMood : undefined;
+  const pairsWithMood = mergePairings(existingPairsWithMood, pairingsForProduct(product, category));
+  const finalEffects = Array.isArray(existing?.effects) && existing.effects.length ? existing.effects : effects;
+  const existingDek = typeof existing?.dek === 'string' && existing.dek.trim().length ? existing.dek.trim() : '';
 
   return compactObject({
     slug: product.handle,
@@ -128,22 +139,41 @@ function toPointCastProduct(product) {
     description,
     url: `${storeUrl}/products/${product.handle}`,
     brand: product.vendor || 'Good Feels',
+    upstreamId: String(product.id),
+    upstreamPublishedAt: product.published_at || product.created_at || undefined,
+    upstreamUpdatedAt: product.updated_at || undefined,
     image: images.length ? images : undefined,
     priceUsd: lowestPrice === undefined ? undefined : roundMoney(lowestPrice),
     currency: 'USD',
     availability: variants.some((variant) => variant.available) ? 'in-stock' : 'out-of-stock',
     category,
-    effects,
+    effects: finalEffects,
     dek: firstNonEmpty([
+      existingDek,
       serving && category ? `${serving} · ${category}` : serving,
       category,
     ]) || undefined,
-    pairsWithMood: pairingsForProduct(product, category),
-    vibeProfile: 'good-feels',
-    addedAt: (product.published_at || product.created_at || runStartedAt).slice(0, 10),
+    pairsWithMood,
+    vibeProfile: typeof existing?.vibeProfile === 'string' && existing.vibeProfile.trim().length
+      ? existing.vibeProfile
+      : 'good-feels',
+    addedAt: existingAddedAt || runStartedAt.slice(0, 10),
+    mirroredAt: runStartedAt,
     author: 'codex',
     source: `Good Feels public Shopify catalog mirror (${product.id})`,
   });
+}
+
+async function readExistingProduct(slug) {
+  const file = path.join(outDir, `${slug}.json`);
+  let data;
+  try {
+    data = JSON.parse(await readFile(file, 'utf8'));
+  } catch {
+    return null;
+  }
+
+  return isGoodFeelsEntry(data) ? data : null;
 }
 
 async function findStaleGoodFeelsFiles(freshSlugs) {
@@ -242,6 +272,15 @@ function pairingsForProduct(product, category) {
   }
 
   return unique(pairings).slice(0, 8);
+}
+
+function mergePairings(existingPairs, inferredPairs) {
+  const pairs = Array.isArray(existingPairs) && existingPairs.length ? existingPairs : inferredPairs;
+  const normalized = pairs
+    .map((value) => String(value || '').trim())
+    .filter(Boolean);
+  if (!normalized.includes('good-feels')) normalized.unshift('good-feels');
+  return unique(normalized).slice(0, 8);
 }
 
 function categoryFromTitle(title) {
