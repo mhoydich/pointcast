@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { isPublicProduct } from '../lib/commerce';
 
-const urls = [
+const baseUrls = [
   ['https://pointcast.xyz/', 'daily', '1.0'],
   ['https://pointcast.xyz/agent-native-publishing', 'weekly', '0.95'],
   ['https://pointcast.xyz/agent-value', 'weekly', '0.9'],
@@ -77,53 +77,37 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function maxDate(values: Date[]): Date | null {
-  let latest: Date | null = null;
-  for (const value of values) {
-    if (!(value instanceof Date) || Number.isNaN(value.getTime())) continue;
-    if (!latest || value.getTime() > latest.getTime()) latest = value;
-  }
-  return latest;
-}
-
-function pickLastmod(loc: string, siteLastmod: string, blocksLastmod: string, commerceLastmod: string): string {
-  if (
-    loc.includes('/shop')
-    || loc.includes('/products')
-    || loc.includes('/pairings')
-    || loc.includes('/api/products.jsonl')
-    || loc.includes('/posts/ai-shopify-seo-geo-llm-best-practices-2026')
-  ) return commerceLastmod;
-
-  if (
-    loc.includes('/blocks.json')
-    || loc.includes('/feed.')
-    || loc.includes('/archive')
-    || loc.includes('/api/blocks.jsonl')
-  ) return blocksLastmod;
-
-  return siteLastmod;
-}
-
 export const GET: APIRoute = async () => {
   const [blocks, products] = await Promise.all([
     getCollection('blocks', ({ data }) => !data.draft),
     getCollection('products', ({ data }) => isPublicProduct(data)),
   ]);
 
-  const blocksLatest = maxDate(blocks.map((b) => b.data.timestamp)) ?? new Date(0);
-  const commerceLatest = maxDate(products.map((p) => p.data.addedAt)) ?? blocksLatest;
-  const siteLatest = blocksLatest.getTime() > commerceLatest.getTime() ? blocksLatest : commerceLatest;
+  const newestBlock = blocks.reduce((max, b) => Math.max(max, b.data.timestamp.getTime()), 0);
+  const newestProduct = products.reduce((max, p) => Math.max(max, p.data.addedAt.getTime()), 0);
+  const lastmod = new Date(Math.max(newestBlock, newestProduct, Date.now())).toISOString().slice(0, 10);
 
-  const blocksLastmod = blocksLatest.toISOString();
-  const commerceLastmod = commerceLatest.toISOString();
-  const siteLastmod = siteLatest.toISOString();
+  const moodSlugs = new Set<string>();
+  blocks.forEach((b) => { if (b.data.mood) moodSlugs.add(b.data.mood); });
+  products.forEach((p) => (p.data.pairsWithMood ?? []).forEach((mood) => moodSlugs.add(mood)));
+
+  const productUrls = products.flatMap((p) => ([
+    [`https://pointcast.xyz/products/${p.data.slug}`, 'weekly', '0.65'],
+    [`https://pointcast.xyz/products/${p.data.slug}.json`, 'weekly', '0.62'],
+  ]));
+
+  const pairingUrls = Array.from(moodSlugs).sort().flatMap((mood) => ([
+    [`https://pointcast.xyz/pairings/${mood}`, 'weekly', '0.6'],
+    [`https://pointcast.xyz/pairings/${mood}.json`, 'weekly', '0.58'],
+  ]));
+
+  const urls = [...baseUrls, ...productUrls, ...pairingUrls];
 
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(([loc, changefreq, priority]) => `  <url>
     <loc>${xmlEscape(loc)}</loc>
-    <lastmod>${pickLastmod(loc, siteLastmod, blocksLastmod, commerceLastmod)}</lastmod>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`).join('\n')}
