@@ -26,7 +26,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Generated-At',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,6 +39,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const generatedAt = new Date().toISOString();
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -59,7 +60,7 @@ export const GET: APIRoute = async () => {
       laneSlug: lane,
       laneLabel: commerceLaneLabel(lane),
       laneUrl: shopLaneUrl(lane, true),
-      image: p.data.image ?? null,
+      image: p.data.image ?? [],
       priceUsd: p.data.priceUsd ?? null,
       currency: p.data.currency,
       availability: p.data.availability,
@@ -82,6 +83,7 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Generated-At': generatedAt,
       ...CORS_HEADERS,
     },
   });
