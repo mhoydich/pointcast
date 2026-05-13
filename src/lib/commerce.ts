@@ -49,8 +49,16 @@ export function productPage(slug: string): string {
   return `https://pointcast.xyz/products/${slug}`;
 }
 
+export function productJsonUrl(slug: string): string {
+  return `https://pointcast.xyz/products/${slug}.json`;
+}
+
 export function pairingsUrls(moods: string[] = []): string[] {
   return moods.map((mood) => `https://pointcast.xyz/pairings/${mood}`);
+}
+
+export function pairingsJsonUrls(moods: string[] = []): string[] {
+  return moods.map((mood) => `https://pointcast.xyz/pairings/${mood}.json`);
 }
 
 export function sourceKind(product: { brand?: string; url: string }): 'good-feels' | 'pointcast-merch' | 'external' {

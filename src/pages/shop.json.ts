@@ -10,7 +10,9 @@ import {
   commerceLaneLabel,
   checkoutHost,
   isPublicProduct,
+  pairingsJsonUrls,
   pairingsUrls,
+  productJsonUrl,
   shopLaneUrl,
   sourceKind,
   sourceLabel,
@@ -50,6 +52,7 @@ export const GET: APIRoute = async () => {
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
     pairingsIndexJson: 'https://pointcast.xyz/pairings.json',
+    sitemapProductsXml: 'https://pointcast.xyz/sitemap-products.xml',
     checkoutPolicy: CHECKOUT_POLICY,
     guides: [
       {
@@ -106,6 +109,7 @@ export const GET: APIRoute = async () => {
         priceUsd: product.data.priceUsd ?? null,
         currency: product.data.currency,
         productPage: `https://pointcast.xyz/products/${product.data.slug}`,
+        productJson: productJsonUrl(product.data.slug),
         checkoutUrl: product.data.url,
         checkoutHost: checkoutHost(product.data.url),
         sourceKind: kind,
@@ -116,6 +120,7 @@ export const GET: APIRoute = async () => {
         image: product.data.image ?? [],
         pairsWithMood: moods,
         pairingsUrls: pairingsUrls(moods),
+        pairingsJsonUrls: pairingsJsonUrls(moods),
         vibeProfile: product.data.vibeProfile ?? null,
         addedAt: product.data.addedAt.toISOString(),
         source: product.data.source ?? null,
