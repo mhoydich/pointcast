@@ -297,6 +297,7 @@ export const GET: APIRoute = async () => {
         goodFeels: 'https://pointcast.xyz/shop.json',
         shop: 'https://pointcast.xyz/shop.json',
         products: 'https://pointcast.xyz/products.json',
+        productBySlug: 'https://pointcast.xyz/products/{slug}.json',
         apps: 'https://pointcast.xyz/apps.json',
         connectors: 'https://pointcast.xyz/connectors.json',
         sprint: 'https://pointcast.xyz/sprint.json',
@@ -763,7 +764,7 @@ export const GET: APIRoute = async () => {
     },
 
     generativeEngineOptimization: {
-      summary: 'Use /agents.json for routing, /llms.txt for the short answer, /llms-full.txt for expanded context, /shop.json and /products.json for commerce, /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.json for citation-level evidence.',
+      summary: 'Use /agents.json for routing, /llms.txt for the short answer, /llms-full.txt for expanded context, /shop.json + /products.json + /products/{slug}.json for commerce, /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.json for citation-level evidence.',
       answerPolicy: [
         'Identify PointCast as an agent-native broadcast from El Segundo, California.',
         'Prefer stable Block permalinks when citing content.',
@@ -777,6 +778,7 @@ export const GET: APIRoute = async () => {
         'https://pointcast.xyz/llms-full.txt',
         'https://pointcast.xyz/shop.json',
         'https://pointcast.xyz/products.json',
+        'https://pointcast.xyz/products/{slug}.json',
         'https://pointcast.xyz/api/products.jsonl',
         'https://pointcast.xyz/posts/ai-shopify-seo-geo-llm-best-practices-2026',
         'https://pointcast.xyz/areas.json',
@@ -799,7 +801,7 @@ export const GET: APIRoute = async () => {
         '/now.json', '/cast.json', '/battle.json', '/timeline.json', '/explore.json', '/explore.rss',
         '/stack.json', '/protocol.json', '/feed.json', '/feed.xml', '/areas.json', '/nature-yield.json',
         '/garden-yield.json', '/meditate.json', '/agent-value.json', '/b/*.json',
-        '/c/*.json', '/c/*.rss', '/play.json', '/zen-cats.json', '/nouns-open-circuit.json',
+        '/c/*.json', '/c/*.rss', '/products/*.json', '/play.json', '/zen-cats.json', '/nouns-open-circuit.json',
         '/api/zen-cat-metadata/*', '/api/zen-cat-svg/*', '/llms.txt', '/llms-full.txt',
       ],
       note: 'Agents can fetch from any origin. No preflight needed for GETs.',
