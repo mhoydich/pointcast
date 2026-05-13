@@ -87,7 +87,8 @@ export const GET: APIRoute = async () => {
 
   const newestBlock = blocks.reduce((max, b) => Math.max(max, b.data.timestamp.getTime()), 0);
   const newestProduct = products.reduce((max, p) => Math.max(max, p.data.addedAt.getTime()), 0);
-  const lastmod = new Date(Math.max(newestBlock, newestProduct, Date.now())).toISOString().slice(0, 10);
+  const newestPublished = Math.max(newestBlock, newestProduct);
+  const lastmod = new Date(newestPublished || Date.now()).toISOString().slice(0, 10);
 
   const moodSlugs = new Set<string>();
   blocks.forEach((b) => { if (b.data.mood) moodSlugs.add(b.data.mood); });
