@@ -9,7 +9,15 @@ import { nodePolyfills } from 'vite-plugin-node-polyfills';
 export default defineConfig({
   site: 'https://pointcast.xyz',
   outDir: './.dist-build',
-  integrations: [sitemap()],
+  integrations: [sitemap({
+    // Include custom pointcast-authored sitemaps in the canonical Astro index.
+    // robots.txt already advertises these individually; this keeps sitemap-index
+    // (the one most crawlers start with) complete.
+    customSitemaps: [
+      'https://pointcast.xyz/sitemap-discovery.xml',
+      'https://pointcast.xyz/sitemap-blocks.xml',
+    ],
+  })],
   vite: {
     plugins: [
       // Taquito + @airgap/beacon-sdk reference Node globals (process, Buffer,
