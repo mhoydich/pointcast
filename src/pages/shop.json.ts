@@ -49,6 +49,7 @@ export const GET: APIRoute = async () => {
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
+    productJsonTemplate: 'https://pointcast.xyz/products/{slug}.json',
     checkoutPolicy: CHECKOUT_POLICY,
     guides: [
       {
@@ -105,6 +106,7 @@ export const GET: APIRoute = async () => {
         priceUsd: product.data.priceUsd ?? null,
         currency: product.data.currency,
         productPage: `https://pointcast.xyz/products/${product.data.slug}`,
+        jsonUrl: `https://pointcast.xyz/products/${product.data.slug}.json`,
         checkoutUrl: product.data.url,
         checkoutHost: checkoutHost(product.data.url),
         sourceKind: kind,

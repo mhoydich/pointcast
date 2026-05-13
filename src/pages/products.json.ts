@@ -48,6 +48,7 @@ export const GET: APIRoute = async () => {
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
+    productJsonTemplate: 'https://pointcast.xyz/products/{slug}.json',
     checkoutPolicy: CHECKOUT_POLICY,
     guide: {
       title: 'AI Shopify SEO, GEO, and LLM best practices for 2026',
@@ -92,6 +93,7 @@ export const GET: APIRoute = async () => {
           dek: p.data.dek ?? null,
           url: p.data.url,
           canonical: `https://pointcast.xyz/products/${p.data.slug}`,
+          jsonUrl: `https://pointcast.xyz/products/${p.data.slug}.json`,
           checkoutHost: checkoutHost(p.data.url),
           sourceKind: kind,
           sourceLabel: sourceLabel(kind),

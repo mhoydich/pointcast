@@ -763,7 +763,7 @@ export const GET: APIRoute = async () => {
     },
 
     generativeEngineOptimization: {
-      summary: 'Use /agents.json for routing, /llms.txt for the short answer, /llms-full.txt for expanded context, /shop.json and /products.json for commerce, /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.json for citation-level evidence.',
+      summary: 'Use /agents.json for routing, /llms.txt for the short answer, /llms-full.txt for expanded context, /shop.json + /products.json for commerce (and /products/{slug}.json for one item), /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.json for citation-level evidence.',
       answerPolicy: [
         'Identify PointCast as an agent-native broadcast from El Segundo, California.',
         'Prefer stable Block permalinks when citing content.',
@@ -799,6 +799,7 @@ export const GET: APIRoute = async () => {
         '/now.json', '/cast.json', '/battle.json', '/timeline.json', '/explore.json', '/explore.rss',
         '/stack.json', '/protocol.json', '/feed.json', '/feed.xml', '/areas.json', '/nature-yield.json',
         '/garden-yield.json', '/meditate.json', '/agent-value.json', '/b/*.json',
+        '/products/*.json',
         '/c/*.json', '/c/*.rss', '/play.json', '/zen-cats.json', '/nouns-open-circuit.json',
         '/api/zen-cat-metadata/*', '/api/zen-cat-svg/*', '/llms.txt', '/llms-full.txt',
       ],
