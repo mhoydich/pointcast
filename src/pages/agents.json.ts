@@ -297,6 +297,7 @@ export const GET: APIRoute = async () => {
         goodFeels: 'https://pointcast.xyz/shop.json',
         shop: 'https://pointcast.xyz/shop.json',
         products: 'https://pointcast.xyz/products.json',
+        pairings: 'https://pointcast.xyz/pairings.json',
         apps: 'https://pointcast.xyz/apps.json',
         connectors: 'https://pointcast.xyz/connectors.json',
         sprint: 'https://pointcast.xyz/sprint.json',
@@ -447,6 +448,12 @@ export const GET: APIRoute = async () => {
         html: 'https://pointcast.xyz/mood/{slug}',
         json: 'https://pointcast.xyz/mood/{slug}.json',
         algorithm: 'editorial classifier cutting across channels and types; mood slug = lowercase-hyphen, max 40 chars',
+      },
+      perPairing: {
+        html: 'https://pointcast.xyz/pairings/{mood}',
+        json: 'https://pointcast.xyz/pairings/{mood}.json',
+        index: 'https://pointcast.xyz/pairings.json',
+        note: 'Pairings cross-index blocks (by mood) with products whose `pairsWithMood` includes the same slug.',
       },
       perYeeTrack: {
         html: 'https://pointcast.xyz/yee/{id}',
