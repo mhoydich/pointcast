@@ -53,6 +53,18 @@ export function pairingsUrls(moods: string[] = []): string[] {
   return moods.map((mood) => `https://pointcast.xyz/pairings/${mood}`);
 }
 
+export function pairingsJsonIndexUrl(): string {
+  return 'https://pointcast.xyz/pairings.json';
+}
+
+export function pairingsJsonUrl(mood: string): string {
+  return `https://pointcast.xyz/pairings/${mood}.json`;
+}
+
+export function pairingsJsonUrls(moods: string[] = []): string[] {
+  return moods.map((mood) => pairingsJsonUrl(mood));
+}
+
 export function sourceKind(product: { brand?: string; url: string }): 'good-feels' | 'pointcast-merch' | 'external' {
   const brand = String(product.brand || '').toLowerCase();
   const host = checkoutHost(product.url);
