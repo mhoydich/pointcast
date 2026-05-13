@@ -17,6 +17,13 @@ import {
 } from '../../lib/commerce';
 import { resolveMoodTemplate } from '../../lib/moods-soundtracks';
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+} as const;
+
 export async function getStaticPaths() {
   const [blocks, products] = await Promise.all([
     getCollection('blocks', ({ data }) => !data.draft),
@@ -30,9 +37,16 @@ export async function getStaticPaths() {
   return Array.from(moods).map((mood) => ({ params: { mood } }));
 }
 
+export const OPTIONS: APIRoute = async () => {
+  return new Response(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  });
+};
+
 export const GET: APIRoute = async ({ params }) => {
   const mood = params.mood;
-  if (!mood) return new Response(null, { status: 404 });
+  if (!mood) return new Response(null, { status: 404, headers: CORS_HEADERS });
 
   const template = resolveMoodTemplate(mood);
 
@@ -115,7 +129,12 @@ export const GET: APIRoute = async ({ params }) => {
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+      'X-Total-Count': String(products.length),
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...CORS_HEADERS,
+    },
   });
 };
-

@@ -20,18 +20,32 @@ import {
   sourceLabel,
 } from '../../lib/commerce';
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+} as const;
+
 export async function getStaticPaths() {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   return products.map((p) => ({ params: { slug: p.data.slug } }));
 }
 
+export const OPTIONS: APIRoute = async () => {
+  return new Response(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  });
+};
+
 export const GET: APIRoute = async ({ params }) => {
   const slug = params.slug;
-  if (!slug) return new Response(null, { status: 404 });
+  if (!slug) return new Response(null, { status: 404, headers: CORS_HEADERS });
 
   const matches = await getCollection('products', ({ data }) => isPublicProduct(data) && data.slug === slug);
   const product = matches[0];
-  if (!product) return new Response(null, { status: 404 });
+  if (!product) return new Response(null, { status: 404, headers: CORS_HEADERS });
 
   const d = product.data;
   const kind = sourceKind(d);
@@ -103,7 +117,12 @@ export const GET: APIRoute = async ({ params }) => {
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+      'X-Total-Count': '1',
+      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      ...CORS_HEADERS,
+    },
   });
 };
-
