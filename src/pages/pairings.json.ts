@@ -7,6 +7,7 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { CHECKOUT_POLICY, COMMERCE_VERSION, isPublicProduct } from '../lib/commerce';
+import { commerceLatestAddedAt, commerceProductsFingerprint } from '../lib/commerce-fingerprint';
 import { resolveMoodTemplate } from '../lib/moods-soundtracks';
 
 const CORS_HEADERS = {
@@ -28,6 +29,20 @@ export const GET: APIRoute = async () => {
     getCollection('blocks', ({ data }) => !data.draft),
     getCollection('products', ({ data }) => isPublicProduct(data)),
   ]);
+  const productsFingerprint = commerceProductsFingerprint(products.map((p) => ({
+    slug: p.data.slug,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+    availability: p.data.availability,
+    priceUsd: p.data.priceUsd ?? null,
+    currency: p.data.currency,
+    pairsWithMood: p.data.pairsWithMood ?? null,
+  })));
+  const productsLatestAddedAt = commerceLatestAddedAt(products.map((p) => ({
+    slug: p.data.slug,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+  })));
 
   type Row = {
     mood: string;
@@ -75,6 +90,8 @@ export const GET: APIRoute = async () => {
     url: 'https://pointcast.xyz/pairings',
     count: rows.length,
     withProducts,
+    productsFingerprint,
+    productsLatestAddedAt,
     rows: rows.map((row) => ({
       mood: {
         slug: row.mood,
@@ -113,4 +130,3 @@ export const GET: APIRoute = async () => {
     },
   });
 };
-

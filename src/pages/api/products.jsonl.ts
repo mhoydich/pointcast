@@ -23,6 +23,7 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import { commerceLatestAddedAt, commerceProductsFingerprint } from '../../lib/commerce-fingerprint';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -41,12 +42,28 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const fingerprint = commerceProductsFingerprint(products.map((p) => ({
+    slug: p.data.slug,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+    availability: p.data.availability,
+    priceUsd: p.data.priceUsd ?? null,
+    currency: p.data.currency,
+    pairsWithMood: p.data.pairsWithMood ?? null,
+  })));
+  const latestAddedAt = commerceLatestAddedAt(products.map((p) => ({
+    slug: p.data.slug,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+  })));
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
     const lane = commerceLane(p.data);
     const moods = p.data.pairsWithMood ?? [];
     return JSON.stringify({
+      catalogFingerprint: fingerprint,
+      catalogLatestAddedAt: latestAddedAt,
       slug: p.data.slug,
       name: p.data.name,
       brand: p.data.brand,

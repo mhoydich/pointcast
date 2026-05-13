@@ -21,6 +21,7 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { commerceLatestAddedAt, commerceProductsFingerprint } from '../lib/commerce-fingerprint';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -38,6 +39,20 @@ export const OPTIONS: APIRoute = async () => {
 
 export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
+  const fingerprint = commerceProductsFingerprint(products.map((p) => ({
+    slug: p.data.slug,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+    availability: p.data.availability,
+    priceUsd: p.data.priceUsd ?? null,
+    currency: p.data.currency,
+    pairsWithMood: p.data.pairsWithMood ?? null,
+  })));
+  const latestAddedAt = commerceLatestAddedAt(products.map((p) => ({
+    slug: p.data.slug,
+    url: p.data.url,
+    addedAt: p.data.addedAt,
+  })));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
@@ -48,6 +63,8 @@ export const GET: APIRoute = async () => {
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
     count: products.length,
+    fingerprint,
+    latestAddedAt,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
     checkoutPolicy: CHECKOUT_POLICY,
