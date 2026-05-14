@@ -48,6 +48,7 @@ export const GET: APIRoute = async () => {
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
+    pairingsJson: 'https://pointcast.xyz/pairings.json',
     checkoutPolicy: CHECKOUT_POLICY,
     guide: {
       title: 'AI Shopify SEO, GEO, and LLM best practices for 2026',
