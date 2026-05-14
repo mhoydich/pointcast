@@ -438,6 +438,12 @@ export const GET: APIRoute = async () => {
         html: 'https://pointcast.xyz/b/{id}',
         json: 'https://pointcast.xyz/b/{id}.json',
       },
+      perProduct: {
+        html: 'https://pointcast.xyz/products/{slug}',
+        json: 'https://pointcast.xyz/products/{slug}.json',
+        catalog: 'https://pointcast.xyz/products.json',
+        note: 'Commerce product slugs are lowercase-hyphen; products are mirrored into src/content/products and filtered by outbound-only checkout + no PII.',
+      },
       perChannel: {
         html: 'https://pointcast.xyz/c/{slug}',
         json: 'https://pointcast.xyz/c/{slug}.json',
