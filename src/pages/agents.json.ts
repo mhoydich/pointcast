@@ -101,6 +101,7 @@ export const GET: APIRoute = async () => {
         sitemapIndex: 'https://pointcast.xyz/sitemap-index.xml',
         sitemapDiscovery: 'https://pointcast.xyz/sitemap-discovery.xml',
         sitemapBlocks: 'https://pointcast.xyz/sitemap-blocks.xml',
+        sitemapProducts: 'https://pointcast.xyz/sitemap-products.xml',
         investmentThesis: 'https://pointcast.xyz/investment-thesis',
         investmentThesisJson: 'https://pointcast.xyz/investment-thesis.json',
         nounsNationRoadmap: 'https://pointcast.xyz/nouns-nation/roadmap',
