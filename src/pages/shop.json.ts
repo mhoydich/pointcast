@@ -15,12 +15,18 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import {
+  digestFromString,
+  etagFromString,
+  stableLastModified,
+  toUtcHttpDate,
+} from '../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-PointCast-Commerce-Digest, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,12 +45,30 @@ export const GET: APIRoute = async () => {
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
 
+  const lastModifiedDate = stableLastModified([products[0]?.data.addedAt]);
+  const generatedAt = lastModifiedDate.toISOString();
+  const contentDigest = digestFromString(products.map((product) => {
+    const moods = product.data.pairsWithMood ?? [];
+    return [
+      product.data.slug,
+      product.data.addedAt.toISOString(),
+      product.data.url,
+      product.data.availability,
+      String(product.data.priceUsd ?? ''),
+      product.data.currency,
+      product.data.category ?? '',
+      moods.join('|'),
+    ].join('\t');
+  }).join('\n'));
+
   const payload = {
     $schema: 'https://pointcast.xyz/shop.json',
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    lastModified: generatedAt,
+    contentDigest,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productJsonTemplate: 'https://pointcast.xyz/products/{slug}.json',
@@ -125,14 +149,27 @@ export const GET: APIRoute = async () => {
     }),
   };
 
-  return new Response(JSON.stringify(payload, null, 2), {
+  const body = JSON.stringify(payload, null, 2);
+  const validators = {
+    etag: etagFromString(body),
+    lastModified: toUtcHttpDate(lastModifiedDate),
+  };
+
+  const headers = {
+    'Cache-Control': 'public, max-age=300',
+    ETag: validators.etag,
+    'Last-Modified': validators.lastModified,
+    'X-PointCast-Commerce-Digest': contentDigest,
+    'X-Total-Count': String(products.length),
+    'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+    ...CORS_HEADERS,
+  };
+
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-Total-Count': String(products.length),
-      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
-      ...CORS_HEADERS,
+      ...headers,
     },
   });
 };

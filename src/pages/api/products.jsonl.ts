@@ -21,12 +21,18 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import {
+  digestFromString,
+  etagFromString,
+  stableLastModified,
+  toUtcHttpDate,
+} from '../../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-PointCast-Commerce-Digest, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,6 +45,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const lastModifiedDate = stableLastModified([products[0]?.data.addedAt]);
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -75,14 +82,27 @@ export const GET: APIRoute = async () => {
     });
   }).join('\n') + '\n';
 
+  const contentDigest = digestFromString(lines);
+  const validators = {
+    etag: etagFromString(lines),
+    lastModified: toUtcHttpDate(lastModifiedDate),
+  };
+
+  const headers = {
+    'Cache-Control': 'public, max-age=300',
+    ETag: validators.etag,
+    'Last-Modified': validators.lastModified,
+    'X-PointCast-Commerce-Digest': contentDigest,
+    'X-Total-Count': String(products.length),
+    'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+    ...CORS_HEADERS,
+  };
+
   return new Response(lines, {
     status: 200,
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-Total-Count': String(products.length),
-      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
-      ...CORS_HEADERS,
+      ...headers,
     },
   });
 };

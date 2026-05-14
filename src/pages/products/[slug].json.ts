@@ -19,12 +19,18 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import {
+  digestFromString,
+  etagFromString,
+  stableLastModified,
+  toUtcHttpDate,
+} from '../../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-PointCast-Commerce-Version, X-PointCast-Product-Slug',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-PointCast-Commerce-Digest, X-PointCast-Commerce-Version, X-PointCast-Product-Slug',
 } as const;
 
 export async function getStaticPaths() {
@@ -52,10 +58,25 @@ export const GET: APIRoute<Props> = async ({ props }) => {
   const lane = commerceLane(product.data);
   const moods = product.data.pairsWithMood ?? [];
 
+  const lastModifiedDate = stableLastModified([product.data.addedAt]);
+  const generatedAt = lastModifiedDate.toISOString();
+  const contentDigest = digestFromString([
+    product.data.slug,
+    product.data.addedAt.toISOString(),
+    product.data.url,
+    product.data.availability,
+    String(product.data.priceUsd ?? ''),
+    product.data.currency,
+    product.data.category ?? '',
+    moods.join('|'),
+  ].join('\t'));
+
   const payload = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    lastModified: generatedAt,
+    contentDigest,
     checkoutPolicy: CHECKOUT_POLICY,
     product: {
       slug: product.data.slug,
@@ -109,15 +130,27 @@ export const GET: APIRoute<Props> = async ({ props }) => {
     },
   };
 
-  return new Response(JSON.stringify(payload, null, 2), {
+  const body = JSON.stringify(payload, null, 2);
+  const validators = {
+    etag: etagFromString(body),
+    lastModified: toUtcHttpDate(lastModifiedDate),
+  };
+
+  const headers = {
+    'Cache-Control': 'public, max-age=300',
+    ETag: validators.etag,
+    'Last-Modified': validators.lastModified,
+    'X-PointCast-Commerce-Digest': contentDigest,
+    'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+    'X-PointCast-Product-Slug': product.data.slug,
+    ...CORS_HEADERS,
+  };
+
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
-      'X-PointCast-Product-Slug': product.data.slug,
-      ...CORS_HEADERS,
+      ...headers,
     },
   });
 };
-

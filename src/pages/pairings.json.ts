@@ -20,12 +20,18 @@ import {
   sourceLabel,
 } from '../lib/commerce';
 import { resolveMoodTemplate } from '../lib/moods-soundtracks';
+import {
+  digestFromString,
+  etagFromString,
+  stableLastModified,
+  toUtcHttpDate,
+} from '../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-PointCast-Commerce-Digest, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -77,6 +83,10 @@ export const GET: APIRoute = async () => {
     getCollection('blocks', ({ data }) => !data.draft),
     getCollection('products', ({ data }) => isPublicProduct(data)),
   ]);
+  const sortedProducts = [...products].sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const latestBlockTimestamp = stableLastModified(blocks.map((block) => block.data.timestamp));
+  const lastModifiedDate = stableLastModified([latestBlockTimestamp, sortedProducts[0]?.data.addedAt]);
+  const generatedAt = lastModifiedDate.toISOString();
 
   const blockCounts = new Map<string, number>();
   blocks.forEach((block) => {
@@ -122,12 +132,27 @@ export const GET: APIRoute = async () => {
     })
     .sort((a, b) => (b.blocksCount + b.productsCount) - (a.blocksCount + a.productsCount) || a.slug.localeCompare(b.slug));
 
+  const contentDigest = digestFromString(moods.map((mood) => {
+    return [
+      mood.slug,
+      String(mood.blocksCount),
+      String(mood.productsCount),
+      mood.palette.accent,
+      mood.palette.wash,
+      mood.palette.ink,
+      mood.register,
+      mood.products.map((product) => product.slug).join('|'),
+    ].join('\t');
+  }).join('\n'));
+
   const payload = {
     $schema: 'https://pointcast.xyz/pairings.json',
     version: COMMERCE_VERSION,
     name: 'PointCast pairings index',
     description: 'Mood cross-index linking blocks, products, and soundtrack templates. Checkout stays outbound at canonical shop URLs.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    lastModified: generatedAt,
+    contentDigest,
     homepage: 'https://pointcast.xyz/pairings',
     shop: 'https://pointcast.xyz/shop',
     shopJson: 'https://pointcast.xyz/shop.json',
@@ -141,15 +166,27 @@ export const GET: APIRoute = async () => {
     moods,
   };
 
-  return new Response(JSON.stringify(payload, null, 2), {
+  const body = JSON.stringify(payload, null, 2);
+  const validators = {
+    etag: etagFromString(body),
+    lastModified: toUtcHttpDate(lastModifiedDate),
+  };
+
+  const headers = {
+    'Cache-Control': 'public, max-age=300',
+    ETag: validators.etag,
+    'Last-Modified': validators.lastModified,
+    'X-PointCast-Commerce-Digest': contentDigest,
+    'X-Total-Count': String(moods.length),
+    'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+    ...CORS_HEADERS,
+  };
+
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-Total-Count': String(moods.length),
-      'X-PointCast-Commerce-Version': COMMERCE_VERSION,
-      ...CORS_HEADERS,
+      ...headers,
     },
   });
 };
-
