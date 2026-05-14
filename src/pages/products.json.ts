@@ -46,6 +46,7 @@ export const GET: APIRoute = async () => {
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: new Date().toISOString(),
     productJsonTemplate: 'https://pointcast.xyz/products/{slug}.json',
+    pairingsJson: 'https://pointcast.xyz/pairings.json',
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',

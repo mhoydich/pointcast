@@ -298,6 +298,7 @@ export const GET: APIRoute = async () => {
         shop: 'https://pointcast.xyz/shop.json',
         products: 'https://pointcast.xyz/products.json',
         productBySlug: 'https://pointcast.xyz/products/{slug}.json',
+        pairings: 'https://pointcast.xyz/pairings.json',
         apps: 'https://pointcast.xyz/apps.json',
         connectors: 'https://pointcast.xyz/connectors.json',
         sprint: 'https://pointcast.xyz/sprint.json',
