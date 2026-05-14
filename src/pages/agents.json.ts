@@ -777,6 +777,7 @@ export const GET: APIRoute = async () => {
         'https://pointcast.xyz/llms-full.txt',
         'https://pointcast.xyz/shop.json',
         'https://pointcast.xyz/products.json',
+        'https://pointcast.xyz/pairings.json',
         'https://pointcast.xyz/api/products.jsonl',
         'https://pointcast.xyz/posts/ai-shopify-seo-geo-llm-best-practices-2026',
         'https://pointcast.xyz/areas.json',
