@@ -19,7 +19,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 function newestTimestampMs(
@@ -166,6 +166,9 @@ export const GET: APIRoute = async () => {
   };
 
   const digest = await sha256Hex(JSON.stringify(unsignedPayload));
+  const etag = `W/"${digest}"`;
+  const lastModified = new Date(newestMs || 0);
+
   const payload = { ...unsignedPayload, contentDigest: `sha256:${digest}` };
 
   return new Response(JSON.stringify(payload, null, 2), {
@@ -173,6 +176,8 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'ETag': etag,
+      'Last-Modified': lastModified.toUTCString(),
       'X-Total-Count': String(rows.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,

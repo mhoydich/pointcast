@@ -16,7 +16,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -25,6 +25,12 @@ export const OPTIONS: APIRoute = async () => {
     headers: CORS_HEADERS,
   });
 };
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 function newestTimestampMs(
   blocks: CollectionEntry<'blocks'>[],
@@ -95,17 +101,23 @@ export const GET: APIRoute = async () => {
     })
     .sort((a, b) => b.counts.total - a.counts.total || a.mood.localeCompare(b.mood));
 
+  const newestMs = rows.reduce((max, row) => Math.max(max, row.freshest ? Date.parse(row.freshest) : 0), 0);
+  const lastModified = new Date(newestMs || 0);
+
   const lines = rows.map((row) => JSON.stringify(row)).join('\n') + '\n';
+  const digest = await sha256Hex(lines);
+  const etag = `W/"${digest}"`;
 
   return new Response(lines, {
     status: 200,
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'ETag': etag,
+      'Last-Modified': lastModified.toUTCString(),
       'X-Total-Count': String(rows.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,
     },
   });
 };
-
