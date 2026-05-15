@@ -15,19 +15,14 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { commerceContentDigest } from '../lib/commerce-digest';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest',
 } as const;
-
-async function sha256Hex(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
@@ -44,20 +39,18 @@ export const GET: APIRoute = async () => {
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
+  const latestAddedAtIso = (products[0]?.data.addedAt ?? new Date(0)).toISOString();
 
-  const newestMs = products.reduce((max, product) => Math.max(max, product.data.addedAt.getTime()), 0);
-  const generatedAt = new Date(newestMs || 0).toISOString();
-
-  const unsignedPayload = {
+  const basePayload = {
     $schema: 'https://pointcast.xyz/shop.json',
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt,
+    generatedAt: latestAddedAtIso,
+    lastModified: latestAddedAtIso,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
-    pairingsJson: 'https://pointcast.xyz/pairings.json',
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
     checkoutPolicy: CHECKOUT_POLICY,
     guides: [
@@ -98,7 +91,7 @@ export const GET: APIRoute = async () => {
       { slug: 'enhancers', label: commerceLaneLabel('enhancers'), url: shopLaneUrl('enhancers', true), count: countMatching(/enhancer/i), sourceKind: 'good-feels', status: 'live', description: 'Beverage enhancers and drops.' },
       { slug: 'pointcast-merch', label: commerceLaneLabel('pointcast-merch'), url: shopLaneUrl('pointcast-merch', true), count: countSource('pointcast-merch'), sourceKind: 'pointcast-merch', status: 'coming-soon', description: 'Draft or unavailable PointCast merch stays hidden until active.' },
       { slug: 'pairings', label: commerceLaneLabel('pairings'), url: 'https://pointcast.xyz/pairings', count: moodSlugs.length, sourceKind: 'pointcast', status: 'live', description: 'Mood routes that cross-index products.' },
-      { slug: 'json-api', label: commerceLaneLabel('json-api'), url: shopLaneUrl('json-api', true), count: 5, sourceKind: 'pointcast', status: 'live', description: 'Shop JSON, products JSON, products JSONL, pairings JSON, and blocks JSONL.' },
+      { slug: 'json-api', label: commerceLaneLabel('json-api'), url: shopLaneUrl('json-api', true), count: 4, sourceKind: 'pointcast', status: 'live', description: 'Shop JSON, products JSON, products JSONL, and blocks JSONL.' },
     ],
     products: products.map((product) => {
       const kind = sourceKind(product.data);
@@ -132,8 +125,8 @@ export const GET: APIRoute = async () => {
     }),
   };
 
-  const digest = await sha256Hex(JSON.stringify(unsignedPayload));
-  const payload = { ...unsignedPayload, contentDigest: `sha256:${digest}` };
+  const contentDigest = commerceContentDigest(basePayload);
+  const payload = { ...basePayload, contentDigest };
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,
@@ -142,6 +135,7 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Digest': contentDigest,
       ...CORS_HEADERS,
     },
   });

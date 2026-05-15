@@ -19,19 +19,14 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { commerceContentDigest } from '../lib/commerce-digest';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest',
 } as const;
-
-async function sha256Hex(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
@@ -44,20 +39,20 @@ export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
+  const latestAddedAtIso = products.length
+    ? new Date(products.reduce((max, p) => Math.max(max, p.data.addedAt.getTime()), 0)).toISOString()
+    : new Date(0).toISOString();
 
-  const newestMs = products.reduce((max, product) => Math.max(max, product.data.addedAt.getTime()), 0);
-  const generatedAt = new Date(newestMs || 0).toISOString();
-
-  const unsignedPayload = {
+  const basePayload = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt,
+    generatedAt: latestAddedAtIso,
+    lastModified: latestAddedAtIso,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
-    pairingsJson: 'https://pointcast.xyz/pairings.json',
     checkoutPolicy: CHECKOUT_POLICY,
     guide: {
       title: 'AI Shopify SEO, GEO, and LLM best practices for 2026',
@@ -116,6 +111,7 @@ export const GET: APIRoute = async () => {
           effects: p.data.effects ?? [],
           ingredients: p.data.ingredients ?? [],
           pairsWithMood: moods,
+          vibeProfile: p.data.vibeProfile ?? null,
           pairingsUrls: pairingsUrls(moods),
           addedAt: p.data.addedAt.toISOString(),
           author: p.data.author,
@@ -145,8 +141,8 @@ export const GET: APIRoute = async () => {
     } : {}),
   };
 
-  const digest = await sha256Hex(JSON.stringify(unsignedPayload));
-  const payload = { ...unsignedPayload, contentDigest: `sha256:${digest}` };
+  const contentDigest = commerceContentDigest(basePayload);
+  const payload = { ...basePayload, contentDigest };
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,
@@ -155,6 +151,7 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Digest': contentDigest,
       ...CORS_HEADERS,
     },
   });
