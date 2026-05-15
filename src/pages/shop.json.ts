@@ -23,6 +23,12 @@ const CORS_HEADERS = {
   'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
     status: 204,
@@ -39,12 +45,15 @@ export const GET: APIRoute = async () => {
     products.filter((product) => sourceKind(product.data) === kind).length;
   const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
 
-  const payload = {
+  const newestMs = products.reduce((max, product) => Math.max(max, product.data.addedAt.getTime()), 0);
+  const generatedAt = new Date(newestMs || 0).toISOString();
+
+  const unsignedPayload = {
     $schema: 'https://pointcast.xyz/shop.json',
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     homepage: 'https://pointcast.xyz/shop',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
@@ -122,6 +131,9 @@ export const GET: APIRoute = async () => {
       };
     }),
   };
+
+  const digest = await sha256Hex(JSON.stringify(unsignedPayload));
+  const payload = { ...unsignedPayload, contentDigest: `sha256:${digest}` };
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,

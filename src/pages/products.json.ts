@@ -27,6 +27,12 @@ const CORS_HEADERS = {
   'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export const OPTIONS: APIRoute = async () => {
   return new Response(null, {
     status: 204,
@@ -39,12 +45,15 @@ export const GET: APIRoute = async () => {
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
-  const payload = {
+  const newestMs = products.reduce((max, product) => Math.max(max, product.data.addedAt.getTime()), 0);
+  const generatedAt = new Date(newestMs || 0).toISOString();
+
+  const unsignedPayload = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -135,6 +144,9 @@ export const GET: APIRoute = async () => {
       note: 'Catalog is empty (v0). First product lands when Mike adds an entry under src/content/products/ or drops a product URL via /drop.',
     } : {}),
   };
+
+  const digest = await sha256Hex(JSON.stringify(unsignedPayload));
+  const payload = { ...unsignedPayload, contentDigest: `sha256:${digest}` };
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,
