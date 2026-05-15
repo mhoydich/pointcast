@@ -26,7 +26,7 @@ import { computeCommerceMeta, latestIsoDate } from '../../lib/http-cache';
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
   'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest, X-PointCast-Commerce-Last-Modified, ETag, Last-Modified',
 } as const;
 
