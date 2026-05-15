@@ -21,12 +21,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import { computeCommerceMeta, latestIsoDate } from '../../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest, X-PointCast-Commerce-Last-Modified, ETag, Last-Modified',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,6 +40,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const lastModified = latestIsoDate(products.map((product) => product.data.addedAt));
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -75,6 +77,8 @@ export const GET: APIRoute = async () => {
     });
   }).join('\n') + '\n';
 
+  const meta = computeCommerceMeta(lines, lastModified);
+
   return new Response(lines, {
     status: 200,
     headers: {
@@ -82,6 +86,10 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Digest': meta.contentDigest,
+      'X-PointCast-Commerce-Last-Modified': meta.lastModified,
+      ETag: meta.etag,
+      'Last-Modified': meta.lastModifiedHttp,
       ...CORS_HEADERS,
     },
   });

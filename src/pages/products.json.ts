@@ -19,12 +19,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../lib/commerce';
+import { computeCommerceMeta, latestIsoDate } from '../lib/http-cache';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest, X-PointCast-Commerce-Last-Modified, ETag, Last-Modified',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -38,13 +39,15 @@ export const GET: APIRoute = async () => {
   const products = await getCollection('products', ({ data }) => isPublicProduct(data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
+  const lastModified = latestIsoDate(products.map((product) => product.data.addedAt));
 
-  const payload = {
+  const payloadBase = {
     $schema: 'https://pointcast.xyz/products.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt: lastModified,
+    lastModified,
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
@@ -135,13 +138,22 @@ export const GET: APIRoute = async () => {
     } : {}),
   };
 
-  return new Response(JSON.stringify(payload, null, 2), {
+  const baseBody = JSON.stringify(payloadBase, null, 2);
+  const meta = computeCommerceMeta(baseBody, lastModified);
+  const payload = { ...payloadBase, contentDigest: meta.contentDigest };
+  const body = JSON.stringify(payload, null, 2);
+
+  return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Digest': meta.contentDigest,
+      'X-PointCast-Commerce-Last-Modified': meta.lastModified,
+      ETag: meta.etag,
+      'Last-Modified': meta.lastModifiedHttp,
       ...CORS_HEADERS,
     },
   });
