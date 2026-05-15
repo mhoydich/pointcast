@@ -1,22 +1,18 @@
 /**
- * /api/pairings.jsonl — NDJSON feed of every mood pairing on PointCast.
+ * /api/pairings.jsonl — NDJSON mood cross-index feed.
  *
- * One mood per line, newest-first by total activity (blocks + products),
- * then alphabetical. Each line includes counts + stable URLs so agents can
- * jump into /pairings/{mood}, /mood/{mood}.json, /products.json, etc.
- *
- * Checkout stays outbound. No PII, no cart, no payment capture.
+ * One mood per line, including block + product counts and small samples.
  */
-import { getCollection, type CollectionEntry } from 'astro:content';
 import type { APIRoute } from 'astro';
-import { COMMERCE_VERSION, isPublicProduct } from '../../lib/commerce';
+import { getCollection } from 'astro:content';
+import { COMMERCE_VERSION, checkoutHost, isPublicProduct } from '../../lib/commerce';
 import { resolveMoodTemplate } from '../../lib/moods-soundtracks';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -26,20 +22,38 @@ export const OPTIONS: APIRoute = async () => {
   });
 };
 
-async function sha256Hex(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+type MoodRow = {
+  mood: string;
+  label: string;
+  register: string;
+  accent: string;
+  wash: string;
+  blocks: number;
+  products: number;
+  url: string;
+  samples: {
+    blocks: Array<{ id: string; url: string; jsonUrl: string }>;
+    products: Array<{ slug: string; canonical: string; checkoutUrl: string; checkoutHost: string }>;
+  };
+};
 
-function newestTimestampMs(
-  blocks: CollectionEntry<'blocks'>[],
-  products: CollectionEntry<'products'>[],
-): number {
-  let newest = 0;
-  for (const b of blocks) newest = Math.max(newest, b.data.timestamp.getTime());
-  for (const p of products) newest = Math.max(newest, p.data.addedAt.getTime());
-  return newest;
+function rowForMood(rowMap: Map<string, MoodRow>, mood: string): MoodRow {
+  const existing = rowMap.get(mood);
+  if (existing) return existing;
+  const template = resolveMoodTemplate(mood);
+  const row: MoodRow = {
+    mood,
+    label: template.label,
+    register: template.register,
+    accent: template.accent,
+    wash: template.wash,
+    blocks: 0,
+    products: 0,
+    url: `https://pointcast.xyz/pairings/${mood}`,
+    samples: { blocks: [], products: [] },
+  };
+  rowMap.set(mood, row);
+  return row;
 }
 
 export const GET: APIRoute = async () => {
@@ -48,76 +62,66 @@ export const GET: APIRoute = async () => {
     getCollection('products', ({ data }) => isPublicProduct(data)),
   ]);
 
-  const byMood = new Map<string, { mood: string; blocks: CollectionEntry<'blocks'>[]; products: CollectionEntry<'products'>[] }>();
+  const rowMap = new Map<string, MoodRow>();
 
-  function ensure(mood: string) {
-    let row = byMood.get(mood);
-    if (!row) {
-      row = { mood, blocks: [], products: [] };
-      byMood.set(mood, row);
-    }
-    return row;
-  }
+  blocks
+    .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime())
+    .forEach((block) => {
+      const mood = block.data.mood;
+      if (!mood) return;
+      const row = rowForMood(rowMap, mood);
+      row.blocks += 1;
+      if (row.samples.blocks.length < 3) {
+        row.samples.blocks.push({
+          id: block.data.id,
+          url: `https://pointcast.xyz/b/${block.data.id}`,
+          jsonUrl: `https://pointcast.xyz/b/${block.data.id}.json`,
+        });
+      }
+    });
 
-  for (const b of blocks) {
-    if (!b.data.mood) continue;
-    ensure(b.data.mood).blocks.push(b);
-  }
+  products
+    .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime())
+    .forEach((product) => {
+      const moods = product.data.pairsWithMood ?? [];
+      moods.forEach((mood) => {
+        const row = rowForMood(rowMap, mood);
+        row.products += 1;
+        if (row.samples.products.length < 3) {
+          row.samples.products.push({
+            slug: product.data.slug,
+            canonical: `https://pointcast.xyz/products/${product.data.slug}`,
+            checkoutUrl: product.data.url,
+            checkoutHost: checkoutHost(product.data.url),
+          });
+        }
+      });
+    });
 
-  for (const p of products) {
-    for (const mood of p.data.pairsWithMood ?? []) ensure(mood).products.push(p);
-  }
+  const rows = Array.from(rowMap.values())
+    .sort((a, b) => (b.blocks + b.products) - (a.blocks + a.products));
 
-  const rows = Array.from(byMood.values())
-    .map(({ mood, blocks: moodBlocks, products: moodProducts }) => {
-      const template = resolveMoodTemplate(mood);
-      const sortedBlocks = moodBlocks
-        .slice()
-        .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
-      const sortedProducts = moodProducts
-        .slice()
-        .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-
-      const freshestMs = newestTimestampMs(sortedBlocks, sortedProducts);
-      return {
-        mood,
-        label: template.label,
-        register: template.register,
-        dek: template.dek,
-        accent: template.accent,
-        wash: template.wash,
-        ink: template.ink,
-        counts: {
-          blocks: moodBlocks.length,
-          products: moodProducts.length,
-          total: moodBlocks.length + moodProducts.length,
-        },
-        freshest: freshestMs ? new Date(freshestMs).toISOString() : null,
-        url: `https://pointcast.xyz/pairings/${mood}`,
-        moodJsonUrl: `https://pointcast.xyz/mood/${mood}.json`,
-        sampleBlockIds: sortedBlocks.slice(0, 3).map((b) => b.data.id),
-        sampleProductSlugs: sortedProducts.slice(0, 5).map((p) => p.data.slug),
-      };
-    })
-    .sort((a, b) => b.counts.total - a.counts.total || a.mood.localeCompare(b.mood));
-
-  const newestMs = rows.reduce((max, row) => Math.max(max, row.freshest ? Date.parse(row.freshest) : 0), 0);
-  const lastModified = new Date(newestMs || 0);
-
-  const lines = rows.map((row) => JSON.stringify(row)).join('\n') + '\n';
-  const digest = await sha256Hex(lines);
-  const etag = `W/"${digest}"`;
+  const lines = rows.map((row) => JSON.stringify({
+    mood: row.mood,
+    label: row.label,
+    register: row.register,
+    accent: row.accent,
+    wash: row.wash,
+    blocks: row.blocks,
+    products: row.products,
+    url: row.url,
+    samples: row.samples,
+  })).join('\n') + '\n';
 
   return new Response(lines, {
     status: 200,
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
-      'ETag': etag,
-      'Last-Modified': lastModified.toUTCString(),
       'X-Total-Count': String(rows.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       ...CORS_HEADERS,
     },
   });
 };
+
