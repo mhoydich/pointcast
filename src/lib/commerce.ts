@@ -1,10 +1,17 @@
 export const COMMERCE_VERSION = 'commerce-hub-v1-2026-05-15';
 
+export const OUTBOUND_LINK_POLICY = {
+  target: '_blank',
+  rel: 'noopener noreferrer',
+  referrerPolicy: 'no-referrer',
+} as const;
+
 export const CHECKOUT_POLICY = {
   mode: 'outbound-only',
   summary: 'PointCast is a discovery, merchandising, and agent-readable routing layer. PointCast does not sell, fulfill, process payment, or collect card/PII.',
   payment: 'external-checkout',
   pii: 'none-collected',
+  outboundLinkPolicy: OUTBOUND_LINK_POLICY,
 };
 
 export type CommerceLaneSlug =
