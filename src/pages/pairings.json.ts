@@ -159,6 +159,7 @@ export const GET: APIRoute = async () => {
     shopJson: 'https://pointcast.xyz/shop.json',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
+    pairingsJsonl: 'https://pointcast.xyz/api/pairings.jsonl',
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
     count: rows.length,
     pairings: rows,
