@@ -48,6 +48,10 @@ type Props = {
 export const GET: APIRoute<Props> = async ({ props }) => {
   const { slug, blocks, gallery } = props;
   const template = resolveMoodTemplate(slug);
+  const newestBlock = blocks.reduce<number>((max, b) => Math.max(max, b.data.timestamp.getTime()), 0);
+  const newestGallery = gallery.reduce<number>((max, g) => Math.max(max, g.data.createdAt.getTime()), 0);
+  const lastModifiedMs = Math.max(newestBlock, newestGallery);
+  const lastModifiedAt = new Date(lastModifiedMs || 0).toISOString();
 
   const payload = {
     $schema: 'https://pointcast.xyz/mood/{slug}.json',
@@ -55,7 +59,8 @@ export const GET: APIRoute<Props> = async ({ props }) => {
     prettyMood: template.label,
     template,
     home: `https://pointcast.xyz/mood/${slug}`,
-    generatedAt: new Date().toISOString(),
+    generatedAt: lastModifiedAt,
+    lastModified: lastModifiedAt,
     counts: {
       blocks: blocks.length,
       gallery: gallery.length,

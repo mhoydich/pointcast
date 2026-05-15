@@ -11,13 +11,14 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { CHECKOUT_POLICY, COMMERCE_VERSION, isPublicProduct } from '../lib/commerce';
+import { shortDigest } from '../lib/commerce-digest';
 import { resolveMoodTemplate } from '../lib/moods-soundtracks';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -71,14 +72,15 @@ export const GET: APIRoute = async () => {
 
   const newestBlock = blocks.reduce<number>((max, b) => Math.max(max, b.data.timestamp.getTime()), 0);
   const newestProduct = products.reduce<number>((max, p) => Math.max(max, p.data.addedAt.getTime()), 0);
-  const lastModifiedAt = new Date(Math.max(newestBlock, newestProduct, Date.now())).toISOString();
+  const lastModifiedMs = Math.max(newestBlock, newestProduct);
+  const lastModifiedAt = new Date(lastModifiedMs || 0).toISOString();
 
-  const payload = {
+  const basePayload = {
     $schema: 'https://pointcast.xyz/pairings.json',
     version: COMMERCE_VERSION,
     name: 'PointCast pairings',
     description: 'Mood cross-index linking blocks, products, and vibe soundtracks. Checkout stays outbound at canonical shop surfaces.',
-    generatedAt: new Date().toISOString(),
+    generatedAt: lastModifiedAt,
     lastModified: lastModifiedAt,
     homepage: 'https://pointcast.xyz/pairings',
     shop: 'https://pointcast.xyz/shop',
@@ -104,6 +106,8 @@ export const GET: APIRoute = async () => {
       ink: r.template.ink,
     })),
   };
+  const contentDigest = shortDigest(JSON.stringify(basePayload));
+  const payload = { ...basePayload, contentDigest };
 
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,
@@ -112,8 +116,8 @@ export const GET: APIRoute = async () => {
       'Cache-Control': 'public, max-age=300',
       'X-Total-Count': String(rows.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Digest': contentDigest,
       ...CORS_HEADERS,
     },
   });
 };
-
