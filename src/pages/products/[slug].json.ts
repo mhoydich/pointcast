@@ -21,8 +21,8 @@ import { shortDigest } from '../../lib/commerce-digest';
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -114,10 +114,11 @@ export const GET: APIRoute<Props> = async ({ props }) => {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: `W/"${contentDigest}"`,
+      'Last-Modified': lastModifiedAt,
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
       'X-PointCast-Commerce-Digest': contentDigest,
       ...CORS_HEADERS,
     },
   });
 };
-

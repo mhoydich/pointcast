@@ -21,12 +21,13 @@ import {
   sourceKind,
   sourceLabel,
 } from '../../lib/commerce';
+import { shortDigest } from '../../lib/commerce-digest';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version',
+  'Access-Control-Allow-Headers': 'Content-Type, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'ETag, Last-Modified, X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Commerce-Digest',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -39,6 +40,8 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async () => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+  const newestProduct = products.reduce<number>((max, product) => Math.max(max, product.data.addedAt.getTime()), 0);
+  const lastModifiedAt = new Date(newestProduct || 0).toISOString();
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);
@@ -74,14 +77,18 @@ export const GET: APIRoute = async () => {
       source: p.data.source ?? null,
     });
   }).join('\n') + '\n';
+  const contentDigest = shortDigest(lines);
 
   return new Response(lines, {
     status: 200,
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ETag: `W/"${contentDigest}"`,
+      'Last-Modified': lastModifiedAt,
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Commerce-Digest': contentDigest,
       ...CORS_HEADERS,
     },
   });
