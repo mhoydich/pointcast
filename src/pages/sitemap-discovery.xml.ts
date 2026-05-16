@@ -1,4 +1,6 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
+import { isPublicProduct } from '../lib/commerce';
 
 const urls = [
   ['https://pointcast.xyz/', 'daily', '1.0'],
@@ -75,11 +77,30 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export const GET: APIRoute = () => {
+export const GET: APIRoute = async () => {
   const today = new Date().toISOString().slice(0, 10);
+  const products = await getCollection('products', ({ data }) => isPublicProduct(data));
+  const productUrls = products
+    .map((p) => p.data.slug)
+    .sort()
+    .map((slug) => [`https://pointcast.xyz/products/${slug}`, 'weekly', '0.74']);
+
+  const pairingMoods = Array.from(
+    new Set(
+      products.flatMap((p) => p.data.pairsWithMood ?? []),
+    ),
+  )
+    .sort()
+    .map((mood) => [`https://pointcast.xyz/pairings/${mood}`, 'daily', '0.74']);
+
+  const expandedUrls = [
+    ...urls,
+    ...productUrls,
+    ...pairingMoods,
+  ];
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
+${expandedUrls.map(([loc, changefreq, priority]) => `  <url>
     <loc>${xmlEscape(loc)}</loc>
     <lastmod>${today}</lastmod>
     <changefreq>${changefreq}</changefreq>
