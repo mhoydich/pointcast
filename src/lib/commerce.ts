@@ -1,4 +1,4 @@
-export const COMMERCE_VERSION = 'commerce-hub-v1-2026-05-15';
+export const COMMERCE_VERSION = 'commerce-hub-v1-2026-05-16';
 
 export const OUTBOUND_LINK_POLICY = {
   target: '_blank',
