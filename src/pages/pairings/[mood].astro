@@ -14,7 +14,7 @@
 import { getCollection } from 'astro:content';
 import { CHANNELS } from '../../lib/channels';
 import BlockLayout from '../../layouts/BlockLayout.astro';
-import { checkoutHost, isPublicProduct } from '../../lib/commerce';
+import { OUTBOUND_LINK_POLICY, checkoutHost, isPublicProduct } from '../../lib/commerce';
 import { resolveMoodTemplate } from '../../lib/moods-soundtracks';
 
 export async function getStaticPaths() {
@@ -150,7 +150,13 @@ const jsonLd = {
               const host = checkoutHost(p.data.url);
               return (
                 <li class="card card--product">
-                  <a href={p.data.url} class="card__link card__link--shop" target="_blank" rel="noopener">
+                  <a
+                    href={p.data.url}
+                    class="card__link card__link--shop"
+                    target={OUTBOUND_LINK_POLICY.target}
+                    rel={OUTBOUND_LINK_POLICY.rel}
+                    referrerpolicy={OUTBOUND_LINK_POLICY.referrerPolicy}
+                  >
                     <span class="card__chip mono">{(p.data.category || 'PRODUCT').toUpperCase()} · ${p.data.priceUsd ?? '—'}</span>
                     <h2 class="card__title">{p.data.name}</h2>
                     {p.data.dek && <p class="card__dek">{p.data.dek}</p>}
@@ -184,8 +190,6 @@ const jsonLd = {
     <section class="agent-strip">
       <p class="agent-strip__label mono">MACHINE-READABLE</p>
       <ul>
-        <li><a href="/pairings.json">/pairings.json</a></li>
-        <li><a href="/api/pairings.jsonl">/api/pairings.jsonl</a></li>
         <li><a href="/api/products.jsonl">/api/products.jsonl</a></li>
         <li><a href="/api/blocks.jsonl">/api/blocks.jsonl</a></li>
         <li><a href={`/mood/${mood}`}>/mood/{mood} (blocks-only)</a></li>
