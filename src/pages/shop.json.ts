@@ -6,6 +6,7 @@ import { getCollection } from 'astro:content';
 import {
   CHECKOUT_POLICY,
   COMMERCE_VERSION,
+  commerceCatalogLastModified,
   commerceLane,
   commerceLaneLabel,
   checkoutHost,
@@ -38,9 +39,10 @@ export const GET: APIRoute = async ({ request }) => {
   const blocksSorted = blocks
     .slice()
     .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
+  const productsLastModifiedMs = commerceCatalogLastModified(products).getTime();
   const lastModifiedMs = Math.max(
     blocksSorted[0]?.data.timestamp?.getTime?.() ?? 0,
-    products[0]?.data.addedAt?.getTime?.() ?? 0,
+    productsLastModifiedMs,
   );
   const lastModified = new Date(lastModifiedMs || 0);
   const countMatching = (pattern: RegExp) =>

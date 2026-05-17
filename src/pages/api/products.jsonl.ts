@@ -12,6 +12,7 @@ import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
 import {
   COMMERCE_VERSION,
+  commerceCatalogLastModified,
   commerceLane,
   commerceLaneLabel,
   checkoutHost,
@@ -40,7 +41,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async ({ request }) => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-  const lastModified = products[0]?.data.addedAt ?? new Date(0);
+  const lastModified = commerceCatalogLastModified(products);
 
   const lines = products.map((p) => {
     const kind = sourceKind(p.data);

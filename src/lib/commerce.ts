@@ -69,6 +69,19 @@ export function isPublicProduct(product: { draft?: boolean; availability?: strin
   return true;
 }
 
+export function productLastModified(product: { addedAt: Date; updatedAt?: Date }): Date {
+  const updatedAt = product.updatedAt;
+  if (updatedAt instanceof Date && Number.isFinite(updatedAt.getTime())) return updatedAt;
+  return product.addedAt;
+}
+
+export function commerceCatalogLastModified(entries: Array<{ data: { addedAt: Date; updatedAt?: Date } }>): Date {
+  return entries.reduce((latest, entry) => {
+    const candidate = productLastModified(entry.data);
+    return candidate.getTime() > latest.getTime() ? candidate : latest;
+  }, new Date(0));
+}
+
 export function sourceLabel(kind: ReturnType<typeof sourceKind>): string {
   if (kind === 'good-feels') return 'Good Feels';
   if (kind === 'pointcast-merch') return 'PointCast Merch';
