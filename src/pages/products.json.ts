@@ -43,7 +43,7 @@ export const GET: APIRoute = async ({ request }) => {
     products.filter((product) => sourceKind(product.data) === kind).length;
 
   const payload = {
-    $schema: 'https://pointcast.xyz/products.json',
+    $schema: 'https://pointcast.xyz/products.schema.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
@@ -51,6 +51,10 @@ export const GET: APIRoute = async ({ request }) => {
     count: products.length,
     homepage: 'https://pointcast.xyz/products',
     shop: 'https://pointcast.xyz/shop',
+    shopJson: 'https://pointcast.xyz/shop.json',
+    shopSchema: 'https://pointcast.xyz/shop.schema.json',
+    pairingsJson: 'https://pointcast.xyz/pairings.json',
+    pairingsSchema: 'https://pointcast.xyz/pairings.schema.json',
     checkoutPolicy: CHECKOUT_POLICY,
     guide: {
       title: 'AI Shopify SEO, GEO, and LLM best practices for 2026',
