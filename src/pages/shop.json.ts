@@ -6,6 +6,7 @@ import { getCollection } from 'astro:content';
 import {
   CHECKOUT_POLICY,
   COMMERCE_VERSION,
+  commerceCatalogLastModified,
   commerceLane,
   commerceLaneLabel,
   checkoutHost,
@@ -34,7 +35,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async ({ request }) => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-  const lastModified = products[0]?.data.addedAt ?? new Date(0);
+  const lastModified = commerceCatalogLastModified(products.map((p) => p.data));
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
@@ -119,6 +120,7 @@ export const GET: APIRoute = async ({ request }) => {
         pairingsUrls: pairingsUrls(moods),
         vibeProfile: product.data.vibeProfile ?? null,
         addedAt: product.data.addedAt.toISOString(),
+        updatedAt: product.data.updatedAt ? product.data.updatedAt.toISOString() : null,
         source: product.data.source ?? null,
       };
     }),

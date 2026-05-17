@@ -94,3 +94,14 @@ export function shopLaneUrl(slug: CommerceLaneSlug, absolute = false): string {
   const path = slug === 'json-api' ? '/shop.json' : `/shop#${slug}`;
   return absolute ? `https://pointcast.xyz${path}` : path;
 }
+
+type TimestampedProduct = { addedAt: Date; updatedAt?: Date | undefined };
+
+export function commerceCatalogLastModified(products: TimestampedProduct[]): Date {
+  let max = 0;
+  for (const product of products) {
+    const ts = (product.updatedAt ?? product.addedAt).getTime();
+    if (Number.isFinite(ts) && ts > max) max = ts;
+  }
+  return new Date(max);
+}

@@ -9,6 +9,7 @@ import { getCollection } from 'astro:content';
 import {
   CHECKOUT_POLICY,
   COMMERCE_VERSION,
+  commerceCatalogLastModified,
   commerceLane,
   commerceLaneLabel,
   checkoutHost,
@@ -38,7 +39,7 @@ export const OPTIONS: APIRoute = async () => {
 export const GET: APIRoute = async ({ request }) => {
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-  const lastModified = products[0]?.data.addedAt ?? new Date(0);
+  const lastModified = commerceCatalogLastModified(products.map((p) => p.data));
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
 
@@ -110,6 +111,7 @@ export const GET: APIRoute = async ({ request }) => {
           pairsWithMood: moods,
           pairingsUrls: pairingsUrls(moods),
           addedAt: p.data.addedAt.toISOString(),
+          updatedAt: p.data.updatedAt ? p.data.updatedAt.toISOString() : null,
           author: p.data.author,
           source: p.data.source ?? null,
           schemaOrg: {
