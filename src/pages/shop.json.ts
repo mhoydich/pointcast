@@ -55,7 +55,7 @@ export const GET: APIRoute = async ({ request }) => {
   ])).sort();
 
   const payload = {
-    $schema: 'https://pointcast.xyz/shop.json',
+    $schema: 'https://pointcast.xyz/shop.schema.json',
     version: COMMERCE_VERSION,
     name: 'PointCast Commerce',
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
@@ -64,6 +64,7 @@ export const GET: APIRoute = async ({ request }) => {
     pairingsJson: 'https://pointcast.xyz/pairings.json',
     pairingsSchema: 'https://pointcast.xyz/pairings.schema.json',
     productsJson: 'https://pointcast.xyz/products.json',
+    productsSchema: 'https://pointcast.xyz/products.schema.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
     checkoutPolicy: CHECKOUT_POLICY,
