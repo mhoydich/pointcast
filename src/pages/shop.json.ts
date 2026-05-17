@@ -32,14 +32,25 @@ export const OPTIONS: APIRoute = async () => {
 };
 
 export const GET: APIRoute = async ({ request }) => {
+  const blocks = await getCollection('blocks', ({ data }) => !data.draft);
   const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
     .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-  const lastModified = products[0]?.data.addedAt ?? new Date(0);
+  const blocksSorted = blocks
+    .slice()
+    .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
+  const lastModifiedMs = Math.max(
+    blocksSorted[0]?.data.timestamp?.getTime?.() ?? 0,
+    products[0]?.data.addedAt?.getTime?.() ?? 0,
+  );
+  const lastModified = new Date(lastModifiedMs || 0);
   const countMatching = (pattern: RegExp) =>
     products.filter((product) => pattern.test(product.data.category || product.data.name)).length;
   const countSource = (kind: ReturnType<typeof sourceKind>) =>
     products.filter((product) => sourceKind(product.data) === kind).length;
-  const moodSlugs = Array.from(new Set(products.flatMap((product) => product.data.pairsWithMood ?? []))).sort();
+  const moodSlugs = Array.from(new Set([
+    ...blocks.map((b) => b.data.mood).filter(Boolean),
+    ...products.flatMap((product) => product.data.pairsWithMood ?? []),
+  ])).sort();
 
   const payload = {
     $schema: 'https://pointcast.xyz/shop.json',
@@ -48,6 +59,8 @@ export const GET: APIRoute = async ({ request }) => {
     description: 'Unified commerce hub for Good Feels product discovery, PointCast merch lanes, pairings, and agent-readable catalog routes. Checkout stays outbound at canonical shop surfaces.',
     generatedAt: lastModified.toISOString(),
     homepage: 'https://pointcast.xyz/shop',
+    pairingsJson: 'https://pointcast.xyz/pairings.json',
+    pairingsSchema: 'https://pointcast.xyz/pairings.schema.json',
     productsJson: 'https://pointcast.xyz/products.json',
     productsJsonl: 'https://pointcast.xyz/api/products.jsonl',
     blocksJsonl: 'https://pointcast.xyz/api/blocks.jsonl',
@@ -89,8 +102,8 @@ export const GET: APIRoute = async ({ request }) => {
       { slug: 'gummies', label: commerceLaneLabel('gummies'), url: shopLaneUrl('gummies', true), count: countMatching(/gumm/i), sourceKind: 'good-feels', status: 'live', description: 'Gummies and 2-pack samples.' },
       { slug: 'enhancers', label: commerceLaneLabel('enhancers'), url: shopLaneUrl('enhancers', true), count: countMatching(/enhancer/i), sourceKind: 'good-feels', status: 'live', description: 'Beverage enhancers and drops.' },
       { slug: 'pointcast-merch', label: commerceLaneLabel('pointcast-merch'), url: shopLaneUrl('pointcast-merch', true), count: countSource('pointcast-merch'), sourceKind: 'pointcast-merch', status: 'coming-soon', description: 'Draft or unavailable PointCast merch stays hidden until active.' },
-      { slug: 'pairings', label: commerceLaneLabel('pairings'), url: 'https://pointcast.xyz/pairings', count: moodSlugs.length, sourceKind: 'pointcast', status: 'live', description: 'Mood routes that cross-index products.' },
-      { slug: 'json-api', label: commerceLaneLabel('json-api'), url: shopLaneUrl('json-api', true), count: 4, sourceKind: 'pointcast', status: 'live', description: 'Shop JSON, products JSON, products JSONL, and blocks JSONL.' },
+      { slug: 'pairings', label: commerceLaneLabel('pairings'), url: 'https://pointcast.xyz/pairings', count: moodSlugs.length, sourceKind: 'pointcast', status: 'live', description: 'Mood routes that cross-index blocks and products.' },
+      { slug: 'json-api', label: commerceLaneLabel('json-api'), url: shopLaneUrl('json-api', true), count: 6, sourceKind: 'pointcast', status: 'live', description: 'Shop JSON, pairings JSON, products JSON, products JSONL, blocks JSONL, and schemas.' },
     ],
     products: products.map((product) => {
       const kind = sourceKind(product.data);

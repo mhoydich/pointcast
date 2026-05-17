@@ -18,13 +18,19 @@ import {
   sourceLabel,
 } from '../lib/commerce';
 
-const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
-  .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+const [blocks, products] = await Promise.all([
+  getCollection('blocks', ({ data }) => !data.draft),
+  getCollection('products', ({ data }) => isPublicProduct(data)),
+]);
+products.sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
 
 type ProductEntry = (typeof products)[number];
 
 const categories = Array.from(new Set(products.map((p) => p.data.category || 'catalog'))).sort();
-const moodSlugs = Array.from(new Set(products.flatMap((p) => p.data.pairsWithMood ?? []))).sort();
+const moodSlugs = Array.from(new Set([
+  ...blocks.map((b) => b.data.mood).filter(Boolean),
+  ...products.flatMap((p) => p.data.pairsWithMood ?? []),
+])).sort();
 const goodFeelsProducts = products.filter((p) => sourceKind(p.data) === 'good-feels');
 const pointcastMerchProducts = products.filter((p) => sourceKind(p.data) === 'pointcast-merch');
 const seltzerCount = products.filter((p) => /seltzer|drink|mix seltzer/i.test(p.data.category || p.data.name)).length;
@@ -68,6 +74,7 @@ const jsonLd = {
 
 const alternates = [
   { type: 'application/json', href: '/shop.json', title: 'Shop (JSON)' },
+  { type: 'application/json', href: '/pairings.json', title: 'Pairings (JSON)' },
   { type: 'application/json', href: '/products.json', title: 'Products (JSON)' },
   { type: 'application/x-ndjson', href: '/api/products.jsonl', title: 'Products (JSONL)' },
   { type: 'application/x-ndjson', href: '/api/blocks.jsonl', title: 'Blocks (JSONL)' },
@@ -98,6 +105,7 @@ function price(product: ProductEntry): string {
         </p>
         <div class="endpoint-row mono" aria-label="Machine-readable commerce endpoints">
           <a href="/shop.json">/shop.json</a>
+          <a href="/pairings.json">/pairings.json</a>
           <a href="/products.json">/products.json</a>
           <a href="/api/products.jsonl">/api/products.jsonl</a>
           <a href="/api/blocks.jsonl">/api/blocks.jsonl</a>
@@ -279,6 +287,7 @@ function price(product: ProductEntry): string {
       <p class="agent-strip__label mono">MACHINE-READABLE</p>
       <ul>
         <li><a href="/shop.json">/shop.json</a></li>
+        <li><a href="/pairings.json">/pairings.json</a></li>
         <li><a href="/products.json">/products.json</a></li>
         <li><a href="/api/products.jsonl">/api/products.jsonl</a></li>
         <li><a href="/pairings">/pairings</a></li>

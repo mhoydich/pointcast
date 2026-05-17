@@ -25,6 +25,8 @@ const baseUrls: UrlTuple[] = [
   ['https://pointcast.xyz/agents.json', 'daily', '0.9'],
   ['https://pointcast.xyz/shop', 'daily', '0.85'],
   ['https://pointcast.xyz/shop.json', 'daily', '0.85'],
+  ['https://pointcast.xyz/pairings.json', 'daily', '0.8'],
+  ['https://pointcast.xyz/pairings.schema.json', 'weekly', '0.6'],
   ['https://pointcast.xyz/products', 'daily', '0.85'],
   ['https://pointcast.xyz/products.json', 'daily', '0.85'],
   ['https://pointcast.xyz/api/products.jsonl', 'daily', '0.8'],
