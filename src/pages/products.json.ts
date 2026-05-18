@@ -25,7 +25,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, ETag, Last-Modified',
+  'Access-Control-Expose-Headers': 'X-Total-Count, X-PointCast-Commerce-Version, X-PointCast-Schema, ETag, Last-Modified',
 } as const;
 
 export const OPTIONS: APIRoute = async () => {
@@ -43,7 +43,7 @@ export const GET: APIRoute = async ({ request }) => {
     products.filter((product) => sourceKind(product.data) === kind).length;
 
   const payload = {
-    $schema: 'https://pointcast.xyz/products.json',
+    $schema: 'https://pointcast.xyz/products.schema.json',
     version: COMMERCE_VERSION,
     name: 'PointCast products catalog',
     description: 'Structured product entries surfaced via PointCast for commerce discovery and agent routing. Checkout stays outbound at canonical shop surfaces.',
@@ -147,6 +147,7 @@ export const GET: APIRoute = async ({ request }) => {
     headers: {
       'X-Total-Count': String(products.length),
       'X-PointCast-Commerce-Version': COMMERCE_VERSION,
+      'X-PointCast-Schema': 'https://pointcast.xyz/products.schema.json',
       ...CORS_HEADERS,
     },
   });
