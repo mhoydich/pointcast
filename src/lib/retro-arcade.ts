@@ -113,6 +113,11 @@ export const ARCADE_ACHIEVEMENTS = [
     name: 'Chain Reaction',
     description: 'Trigger a triple cascade or pop ten noggles at once in a match game.',
   },
+  {
+    id: 'daily-sweep',
+    name: 'Daily Sweep',
+    description: "Finish all four of a day's Daily Challenge goals.",
+  },
 ];
 
 export const RETRO_ARCADE_GAMES: ArcadeGame[] = [
