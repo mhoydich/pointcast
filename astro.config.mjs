@@ -1,15 +1,46 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
+
+import { computeSupersededRoutes, isNoindexRoute } from './src/lib/noindex-rules.mjs';
+
+// Superseded versions, receipts, and /admin carry <meta name="robots"
+// content="noindex"> (see src/lib/seo.ts). Advertising those same URLs in the
+// sitemap would be a contradictory signal, so the sitemap is filtered through
+// the exact same rules. Both sides read src/lib/noindex-rules.mjs.
+const PAGES_DIR = fileURLToPath(new URL('./src/pages', import.meta.url));
+
+function collectRoutes(dir, prefix = '') {
+  const routes = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      routes.push(...collectRoutes(path.join(dir, entry.name), `${prefix}/${entry.name}`));
+    } else if (entry.name.endsWith('.astro')) {
+      const base = entry.name.replace(/\.astro$/, '');
+      routes.push(base === 'index' ? prefix || '/' : `${prefix}/${base}`);
+    }
+  }
+  return routes;
+}
+
+const SUPERSEDED_ROUTES = computeSupersededRoutes(collectRoutes(PAGES_DIR));
 
 // https://astro.build/config
 export default defineConfig({
   site: 'https://pointcast.xyz',
   publicDir: '/private/tmp/pointcast-empty-public',
-  integrations: [sitemap()],
+  integrations: [
+    sitemap({
+      filter: (page) => !isNoindexRoute(new URL(page).pathname, SUPERSEDED_ROUTES),
+    }),
+  ],
   markdown: {
     syntaxHighlight: false,
   },

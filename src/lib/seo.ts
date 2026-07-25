@@ -118,3 +118,53 @@ export function buildIdentityJsonLd() {
     ],
   };
 }
+
+// ────────────── index hygiene ──────────────
+
+/**
+ * Not every page on a site should be in the index.
+ *
+ * PointCast ships fast and iterates in public, which means the tree carries a
+ * long tail of superseded versions (/drum-v2 … /drum-v9), build receipts, and
+ * admin surfaces. Left indexable, they do two kinds of damage: they compete
+ * with the page you actually want ranked, and they drag the site-wide quality
+ * signal down by averaging good pages against dead experiments.
+ *
+ * The rules themselves live in ./noindex-rules.mjs, shared with astro.config
+ * so that the sitemap and the robots meta can never disagree. Everything stays
+ * `follow`, so link equity still flows through these pages to the current
+ * version — this removes them from results, not from the graph.
+ */
+
+import { computeSupersededRoutes, isNoindexRoute } from './noindex-rules.mjs';
+
+const PAGE_FILES = import.meta.glob('/src/pages/**/*.astro');
+
+function routeFromPageFile(file: string): string {
+  const route = file
+    .replace(/^\/src\/pages/, '')
+    .replace(/\.astro$/, '')
+    .replace(/\/index$/, '');
+  return route === '' ? '/' : route;
+}
+
+/**
+ * Routes a higher-numbered sibling has replaced. Computed from the page tree at
+ * build time, so adding /foo-v4 demotes /foo-v3 with no edit here.
+ */
+const SUPERSEDED_ROUTES: ReadonlySet<string> = computeSupersededRoutes(
+  Object.keys(PAGE_FILES).map(routeFromPageFile),
+);
+
+export function isNoindexPath(pathname: string): boolean {
+  return isNoindexRoute(pathname, SUPERSEDED_ROUTES);
+}
+
+/** The robots directive for a given route. */
+export function robotsContent(pathname: string, force?: boolean): string {
+  if (force || isNoindexPath(pathname)) return 'noindex, follow';
+  return 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+}
+
+/** Exposed for the audit script and tests. */
+export const __supersededRoutes = SUPERSEDED_ROUTES;

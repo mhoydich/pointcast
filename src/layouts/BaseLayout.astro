@@ -8,7 +8,7 @@ import OpenAdRail from '../components/OpenAdRail.astro';
 import NetworkFirst100Strip from '../components/NetworkFirst100Strip.astro';
 import TezosSessionBridge from '../components/TezosSessionBridge.astro';
 import { ClientRouter } from 'astro:transitions';
-import { DISCOVERY_LINKS, SITE_DESCRIPTION, SITE_KEYWORDS, buildIdentityJsonLd } from '../lib/seo';
+import { DISCOVERY_LINKS, SITE_DESCRIPTION, SITE_KEYWORDS, buildIdentityJsonLd, robotsContent } from '../lib/seo';
 import '../styles/global.css';
 
 interface Props {
@@ -42,6 +42,10 @@ const {
   frame = undefined,
 } = Astro.props;
 
+// Superseded versions, receipts, and /admin are dropped from the index by
+// isNoindexPath(); `noindex` is the per-page override. See lib/seo.ts.
+const noindex = (Astro.props as { noindex?: boolean }).noindex ?? false;
+
 const siteTitle = title === 'Home' ? 'PointCast' : `${title} | PointCast`;
 const siteBase = Astro.site || 'https://pointcast.xyz';
 const canonicalURL = new URL(Astro.url.pathname, siteBase);
@@ -56,7 +60,7 @@ const identityJsonLd = buildIdentityJsonLd();
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="robots" content={robotsContent(Astro.url.pathname, noindex)} />
     <meta name="author" content="Mike Hoydich" />
     <meta name="creator" content="Mike Hoydich" />
     <meta name="publisher" content="PointCast" />

@@ -20,7 +20,7 @@ import FirstSee from '../components/FirstSee.astro';
 import OpenAdRail from '../components/OpenAdRail.astro';
 import NetworkFirst100Strip from '../components/NetworkFirst100Strip.astro';
 import TezosSessionBridge from '../components/TezosSessionBridge.astro';
-import { DISCOVERY_LINKS, SITE_DESCRIPTION, SITE_KEYWORDS, buildIdentityJsonLd } from '../lib/seo';
+import { DISCOVERY_LINKS, SITE_DESCRIPTION, SITE_KEYWORDS, buildIdentityJsonLd, robotsContent } from '../lib/seo';
 
 interface FrameButton {
   label: string;
@@ -41,6 +41,12 @@ interface Props {
   showNetworkStrip?: boolean;
   /** JSON-LD blob for agent-legible metadata. Pass null to skip. */
   jsonLd?: Record<string, unknown> | null;
+  /**
+   * Force `noindex, follow` on this page. Routes matched by isNoindexPath()
+   * in lib/seo.ts are already excluded automatically; this is the manual
+   * override for a page the rules cannot infer.
+   */
+  noindex?: boolean;
   /** Extra <link rel="alternate"> entries — per-block JSON, RSS per channel, etc. */
   alternates?: { type: string; href: string; title?: string }[];
   /**
@@ -70,6 +76,7 @@ const {
   immersive = false,
   showNetworkStrip = true,
   jsonLd,
+  noindex = false,
   alternates = [],
   frame,
 } = Astro.props;
@@ -88,7 +95,7 @@ const identityJsonLd = buildIdentityJsonLd();
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="robots" content={robotsContent(Astro.url.pathname, noindex)} />
     <meta name="author" content="Mike Hoydich" />
     <meta name="creator" content="Mike Hoydich" />
     <meta name="publisher" content="PointCast" />
