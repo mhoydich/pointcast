@@ -11,6 +11,13 @@ export const PAID_TOWN_PRICE = {
 } as const;
 
 export const PAID_TOWN_ACTIONS = {
+  dayPass: {
+    action: 'mcp-pass',
+    endpoint: 'https://pointcast.xyz/api/agent/day-pass',
+    room: 'https://pointcast.xyz/api/mcp-v2',
+    body: {},
+    curl: `curl -X POST https://pointcast.xyz/api/agent/day-pass -H 'Payment-Signature: <base64-x402-v2>'`,
+  },
   bench: {
     action: 'bench',
     endpoint: 'https://pointcast.xyz/api/agent/bench',

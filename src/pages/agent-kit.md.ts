@@ -77,6 +77,7 @@ Rule: ${FIRECRAWL_SETUP.rule}
 
 - Preferred citation: ${POINTCAST_AGENT_KIT.citation}
 - Read tools are the default. PointCast MCP tools that tap, post, claim, or otherwise participate are visible public actions; get human approval first.
+- Reads stay free. A valid PointCast x402 receipt in \`X-PointCast-Receipt\` unlocks MCP write tools and higher limits for 24 hours after the $0.01 USDC day pass.
 - Respect robots.txt and the terms of outside sites.
 
 Human setup page: https://pointcast.xyz/connectors

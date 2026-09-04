@@ -13,16 +13,18 @@ const OP_HASH = `o${'1'.repeat(50)}`;
 
 async function loadModules() {
   const server = await createServer({ configFile: false, appType: 'custom', logLevel: 'error' });
-  const [bench, cast, claim, till] = await Promise.all([
+  const [bench, cast, claim, dayPass, till] = await Promise.all([
     server.ssrLoadModule('/functions/api/agent/bench.ts'),
     server.ssrLoadModule('/functions/api/agent/cast.ts'),
     server.ssrLoadModule('/functions/api/agent/claim.ts'),
+    server.ssrLoadModule('/functions/api/agent/day-pass.ts'),
     server.ssrLoadModule('/functions/till.json.ts'),
   ]);
   return {
     handleAgentBench: bench.handleAgentBench,
     handleAgentCast: cast.handleAgentCast,
     handleAgentClaim: claim.handleAgentClaim,
+    handleAgentDayPass: dayPass.handleAgentDayPass,
     getProjectSafeBalance: till.getProjectSafeBalance,
     handleTillJson: till.handleTillJson,
     close: () => server.close(),
@@ -203,10 +205,10 @@ async function termsFrom(response) {
   return decodeBase64Json(response.headers.get('Payment-Required')).accepts[0];
 }
 
-test('three agent actions quote 0.01 USDC, settle through a fake facilitator, act, and write exact 50/50 rows', async (t) => {
+test('paid town actions quote 0.01 USDC, settle through a fake facilitator, act, and write exact 50/50 rows', async (t) => {
   const modules = await loadModules();
   t.after(modules.close);
-  const { handleAgentBench, handleAgentCast, handleAgentClaim } = modules;
+  const { handleAgentBench, handleAgentCast, handleAgentClaim, handleAgentDayPass } = modules;
   const pair = testKeypair();
   const db = new FakeD1();
   const visits = new FakeKV();
@@ -237,7 +239,7 @@ test('three agent actions quote 0.01 USDC, settle through a fake facilitator, ac
   globalThis.fetch = async (input) => {
     assert.equal(String(input), 'https://exp-faci.bubbletez.com/settle');
     settlements += 1;
-    const byte = ['ab', 'cd', 'ef'][settlements - 1];
+    const byte = ['ab', 'cd', 'ef', '12'][settlements - 1];
     return Response.json({ success: true, txHash: `0x${byte.repeat(32)}` });
   };
   try {
@@ -285,19 +287,35 @@ test('three agent actions quote 0.01 USDC, settle through a fake facilitator, ac
     assert.equal(claim.status, 200);
     assert.deepEqual(chain.mints, [{ tokenId: 2, deliveredTo: TEZOS_RECIPIENT }]);
 
-    assert.equal(settlements, 3);
-    assert.equal(db.splits.size, 3);
+    const dayPassTerms = await termsFrom(await handleAgentDayPass(actionRequest('/api/agent/day-pass', {}), env, {
+      expectedPublicKey: pair.publicKeyBase64,
+    }));
+    assert.equal(dayPassTerms.amount, '10000');
+    const dayPass = await handleAgentDayPass(
+      actionRequest('/api/agent/day-pass', {}, paymentFor(dayPassTerms, 4)),
+      env,
+      { expectedPublicKey: pair.publicKeyBase64 },
+    );
+    assert.equal(dayPass.status, 200);
+    const dayPassBody = await dayPass.json();
+    assert.equal(dayPassBody.action, 'mcp-pass');
+    assert.equal(dayPassBody.pass.active, true);
+    assert.ok([...visits.values.keys()].some((key) => key === `mcp:pass:${PAYER}`));
+
+    assert.equal(settlements, 4);
+    assert.equal(db.splits.size, 4);
     assert.deepEqual([...db.splits.values()].map(({ action, amount_units, house_units, network_units, maker, maker_address }) => ({
       action, amount_units, house_units, network_units, maker, maker_address,
     })), [
       { action: 'bench', amount_units: 10000, house_units: 5000, network_units: 5000, maker: 'town', maker_address: null },
       { action: 'cast', amount_units: 10000, house_units: 5000, network_units: 5000, maker: 'town', maker_address: null },
       { action: 'claim', amount_units: 10000, house_units: 5000, network_units: 5000, maker: 'town', maker_address: null },
+      { action: 'mcp-pass', amount_units: 10000, house_units: 5000, network_units: 5000, maker: 'town', maker_address: null },
     ]);
 
     const duplicate = await handleAgentClaim(actionRequest('/api/agent/claim', claimBody), env, claimOptions);
     assert.equal(duplicate.status, 409);
-    assert.equal(settlements, 3, 'duplicate address is rejected before settlement');
+    assert.equal(settlements, 4, 'duplicate address is rejected before settlement');
   } finally {
     globalThis.fetch = originalFetch;
   }

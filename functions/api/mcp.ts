@@ -166,6 +166,7 @@ import {
   BENCH_WRITE_TOOL_NAMES,
   dispatchBenchTool,
 } from '../../src/lib/bench-mcp';
+import { MCP_PASS_HEADER, activateMcpPassFromRequest, type McpPassStatus } from '../_lib/mcp-pass.ts';
 import type { Env } from './visit';
 
 const MCP_PROTOCOL_VERSION = '2025-06-18';
@@ -178,7 +179,7 @@ const JSON_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Accept, Authorization, Content-Type, Last-Event-ID, Mcp-Session-Id, MCP-Protocol-Version',
+  'Access-Control-Allow-Headers': 'Accept, Authorization, Content-Type, Last-Event-ID, Mcp-Session-Id, MCP-Protocol-Version, X-PointCast-Receipt',
   'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version',
 };
 
@@ -196,6 +197,23 @@ const WRITE_TOOL_NAMES = new Set([
   'tug_pull',
   ...BENCH_WRITE_TOOL_NAMES,
 ]);
+
+const DAY_PASS_REQUIRED_TEXT = `PointCast day pass required for write tools. Buy one: request a quote at https://pointcast.xyz/api/x402/receipt (0.01 USDC), complete the x402 payment, then resend this MCP request with ${MCP_PASS_HEADER}: <base64 receipt JSON>.`;
+
+function passStatusResult(pass: McpPassStatus) {
+  if (pass.active) {
+    return {
+      content: [{
+        type: 'text',
+        text: `PointCast day pass active for ${pass.payer} until ${pass.expiresAt}. Write tools and higher limits are unlocked for this receipt holder.`,
+      }],
+    };
+  }
+  const detail = pass.reason === 'pass-store-unavailable'
+    ? 'The pass store is temporarily unavailable; no write was sent.'
+    : DAY_PASS_REQUIRED_TEXT;
+  return { content: [{ type: 'text', text: detail }], isError: true };
+}
 
 function toolTitle(name: string): string {
   return name
@@ -219,6 +237,12 @@ function toolAnnotations(name: string) {
 // Each tool has a name, description, and JSON-Schema input shape.
 // Tools that take no arguments use `{ type: 'object', properties: {} }`.
 const TOOL_DEFINITIONS = [
+  {
+    name: 'pass_status',
+    description:
+      'Read the current PointCast MCP day-pass status. Send X-PointCast-Receipt with a valid PointCast x402 receipt to identify the holder; read tools remain free.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
   {
     name: 'drum_list_rooms',
     description:
@@ -2910,7 +2934,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request }) => {
 export const onRequestOptions: PagesFunction<Env> = () =>
   new Response(null, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Max-Age': '86400' } });
 
-export const onRequestPost: PagesFunction<Env> = async ({ request }) => {
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let msg: any;
   try { msg = await request.json(); } catch { return rpcError(null, -32700, 'parse error'); }
   if (!msg || msg.jsonrpc !== '2.0') return rpcError(null, -32600, 'invalid request');
@@ -2947,6 +2971,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request }) => {
     if (method === 'tools/call') {
       const name = String(params.name || '');
       const args = (params.arguments || {}) as Record<string, unknown>;
+      if (name === 'pass_status' || WRITE_TOOL_NAMES.has(name)) {
+        const pass = await activateMcpPassFromRequest(request, env);
+        if (name === 'pass_status' || !pass.active) return rpcResult(id, passStatusResult(pass));
+      }
       const result = await dispatchTool(name, args, base, sessionId);
       return rpcResult(id, result);
     }
