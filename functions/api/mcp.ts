@@ -166,6 +166,7 @@ import {
   BENCH_WRITE_TOOL_NAMES,
   dispatchBenchTool,
 } from '../../src/lib/bench-mcp';
+import { recordMcpCall } from '../_lib/mcp-stats';
 import type { Env } from './visit';
 
 const MCP_PROTOCOL_VERSION = '2025-06-18';
@@ -2910,7 +2911,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request }) => {
 export const onRequestOptions: PagesFunction<Env> = () =>
   new Response(null, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Max-Age': '86400' } });
 
-export const onRequestPost: PagesFunction<Env> = async ({ request }) => {
+export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   let msg: any;
   try { msg = await request.json(); } catch { return rpcError(null, -32700, 'parse error'); }
   if (!msg || msg.jsonrpc !== '2.0') return rpcError(null, -32600, 'invalid request');
@@ -2947,7 +2949,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request }) => {
     if (method === 'tools/call') {
       const name = String(params.name || '');
       const args = (params.arguments || {}) as Record<string, unknown>;
-      const result = await dispatchTool(name, args, base, sessionId);
+      let result;
+      try {
+        result = await dispatchTool(name, args, base, sessionId);
+      } finally {
+        ctx.waitUntil(recordMcpCall(env, name).catch(() => { /* telemetry must not affect MCP */ }));
+      }
       return rpcResult(id, result);
     }
     if (method === 'resources/list') {
