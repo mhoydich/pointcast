@@ -1,0 +1,8 @@
+---
+import Frame from '../../../components/advertising-atlas/Frame.astro';
+import Selection from '../../../components/advertising-atlas/Selection.astro';
+import {atlas,ROOT,textOf} from '../../../lib/advertising-atlas';
+export function getStaticPaths(){return atlas.decades.map(d=>({params:{decade:String(d.decade)},props:{decade:d}}));}
+const {decade:d}=Astro.props; const i=atlas.decades.findIndex(v => v.decade === d.decade);
+---
+<Frame title={d.label+' · Advertising Atlas'} current="Decades"><header class="aa-page-head"><p class="aa-label">DECADE FILE / {d.status}</p><h1>{d.label}<em>.</em></h1><p class="aa-dek">{d.title||d.theme||'Ten agencies, viewed through their era.'}</p><p>{textOf(d.selection_note)}</p></header><nav class="aa-decade-nav" aria-label="Choose a decade">{atlas.decades.map(v=><a href={ROOT+'decade/'+v.decade+'/'} aria-current={v.decade===d.decade?'page':undefined}>{v.label}</a>)}</nav>{d.context && <div class="aa-context"><p>{textOf(d.context)}</p></div>}<section class="aa-section"><div class="aa-heading"><h2>{d.agencies.length?'The editorial ten':'Research in preparation'}</h2><p>Numbers indicate reading order, not measured rank. Agency names reflect the period; each file documents identity and evidence gaps.</p></div>{d.agencies.length?d.agencies.map((a,index)=><Selection agency={{...a,decade:d.decade}} index={index}/>):<p class="aa-empty">This decade’s verified research has not yet been imported. No provisional agency ranking is presented.</p>}</section><div class="aa-pagination">{i>0&&<a href={ROOT+'decade/'+atlas.decades[i-1].decade+'/'}>← {atlas.decades[i-1].label}</a>}{i < atlas.decades.length - 1 && <a href={ROOT+'decade/'+atlas.decades[i+1].decade+'/'}>{atlas.decades[i+1].label} →</a>}</div></Frame>
