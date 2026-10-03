@@ -1,0 +1,87 @@
+---
+import BlockLayout from '../layouts/BlockLayout.astro';
+import atlas from '../data/houston-rap.json';
+import '../styles/houston-rap.css';
+
+const sourceNumber = (id: string) => atlas.sources.findIndex((source) => source.id === id) + 1;
+const eraLabel = (id: string) => atlas.eras.find((era) => era.id === id)?.label || id;
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'CollectionPage',
+  name: 'Houston, in rotation — Houston rap atlas', description: atlas.description,
+  url: atlas.canonical, dateModified: atlas.verifiedAt,
+  author: { '@type': 'Organization', name: atlas.author },
+  isPartOf: { '@type': 'WebSite', name: 'PointCast', url: 'https://pointcast.xyz' },
+  citation: atlas.sources.map((source) => source.url),
+};
+---
+
+<BlockLayout title="Houston, in rotation · Houston rap atlas" description={atlas.description}
+  author={atlas.author} creator={atlas.author} image="/images/houston-rap/social.jpg"
+  imageAlt="Original illustrated Houston-inspired skyline, turntables and parked slab car in purple and lime. AI-generated editorial art."
+  imageWidth={1200} imageHeight={630} themeColor="#151023" immersive isolated showNetworkStrip={false}
+  jsonLd={jsonLd} alternates={[{type: 'application/json', href: '/houston-rap.json', title: 'Houston rap atlas, sources and image credits'}]}>
+  <div class="houston-atlas" data-houston-atlas>
+    <nav class="hr-top" aria-label="PointCast and atlas sections">
+      <a class="hr-brand" href="/">POINTCAST<span aria-hidden="true"> ↗</span></a>
+      <span class="hr-issue">FIELD ATLAS / 001</span>
+      <div><a href="#timeline">Timeline</a><a href="#profiles">People</a><a href="#map">Places</a><a href="#sources">Sources</a></div>
+    </nav>
+
+    <header class="hr-hero">
+      <div class="hr-hero-meta"><span>TEXAS / GULF COAST / INDEPENDENT SOUND</span><span>AN EDITORIAL ATLAS</span></div>
+      <h1>Houston,<br/><span>in rotation.</span></h1>
+      <div class="hr-hero-bottom"><p>A city that made its own clock.<br/>The people, tapes and places behind Houston rap.</p><a class="hr-enter" href="#profiles">Find a way in <span aria-hidden="true">↓</span></a></div>
+      <figure class="hr-hero-art"><img src="/images/houston-rap/hero.webp" width="1672" height="941" alt="Illustrated Houston-inspired night skyline above two turntables, blank cassettes and a stationary customized car." fetchpriority="high"/><figcaption>Original AI-generated editorial illustration · not historical documentation</figcaption></figure>
+      <div class="hr-index-strip"><span>01 / THE CRAFT</span><span>02 / THE RECORD</span><span>03 / THE PEOPLE</span><span>04 / THE CITY</span></div>
+    </header>
+
+    <section class="hr-section hr-craft" id="craft" aria-labelledby="craft-title">
+      <div class="hr-section-label"><span>01 / THE CRAFT</span><span>REPEAT. REFRAME. SLOW DOWN.</span></div>
+      <div class="hr-two-col">
+        <div><h2 id="craft-title">A different<br/>sense of time.</h2><p class="hr-lede">Houston rap is a history of people building ways to be heard: an independent label, a personalized tape, a circle of freestyles, a mixtape passed from hand to hand.</p><p>DJ Screw made speed and repetition expressive tools. S.U.C. grew as a loose collective around his tapes; Rap-A-Lot and Swishahouse built distinct routes through the music business. None of these names contains the whole city.</p><p class="hr-cites">Read the record: {['uh-screw','uh-exhibit','texas-rap','rice-swisha'].map((id) => <a href={`#source-${id}`} aria-label={`Source ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</p></div>
+        <div class="hr-technique"><p class="hr-small-label">INSIDE THE PROCESS / DJ SCREW</p><ol><li><span>01</span><div><h3>Slow the record</h3><p>Turntable pitch controls alter playback speed and pitch.</p></div></li><li><span>02</span><div><h3>Cut and repeat</h3><p>Two copies and a crossfader let a phrase or beat return, changing its emphasis.</p></div></li><li><span>03</span><div><h3>Work with tape</h3><p>A four-track recorder’s pitch control slows the master cassette further.</p></div></li></ol><p class="hr-fine">Process described in UH’s archival finding aid. <a href="#source-uh-screw">[{sourceNumber('uh-screw')}]</a> This page plays no audio automatically.</p></div>
+      </div>
+      <figure class="hr-process-art"><img src="/images/houston-rap/technique.webp" width="1672" height="941" alt="Original overhead illustration of anonymous turntables, blank cassettes and looping geometric signal ribbons." loading="lazy"/><figcaption>Original AI-generated technique illustration · an artistic interpretation, not an archival image</figcaption></figure>
+    </section>
+
+    <section class="hr-section hr-timeline" id="timeline" aria-labelledby="timeline-title">
+      <div class="hr-section-label"><span>02 / THE RECORD</span><span>SELECTED MILESTONES</span></div>
+      <div class="hr-section-head"><h2 id="timeline-title">A few turning points.</h2><p>These overlapping chapters are a starting path through the history, not a complete chronology.</p></div>
+      <ol class="hr-timeline-list">{atlas.timeline.map((event, index) => <li><span class="hr-timeline-number" aria-hidden="true">{String(index+1).padStart(2,'0')}</span><p class="hr-date">{event.date}</p><h3>{event.title}</h3><p>{event.text}</p><p class="hr-cites">{event.sources.map((id) => <a href={`#source-${id}`} aria-label={`Source ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</p></li>)}</ol>
+    </section>
+
+    <section class="hr-section hr-profiles" id="profiles" aria-labelledby="profiles-title">
+      <div class="hr-section-label"><span>03 / THE PEOPLE</span><span>VOICES / CIRCLES / CONNECTIONS</span></div>
+      <div class="hr-section-head"><h2 id="profiles-title">Choose your<br/>entry point.</h2><p>Follow an artist, a collective or an era. Historical affiliations describe a chapter, rather than a current contract. This is a selective introduction, never a ranking.</p></div>
+      <div class="hr-filters" data-profile-filters hidden role="search" aria-label="Filter artist profiles"><label for="hr-search">Search names or connections<input id="hr-search" data-profile-search type="search" placeholder="Try S.U.C., women, Port Arthur…" autocomplete="off"/></label><label for="hr-era">Chapter<select id="hr-era" data-profile-era><option value="all">All chapters</option>{atlas.eras.map((era) => <option value={era.id}>{era.label}</option>)}</select></label><button type="button" data-profile-reset>Reset filters</button></div>
+      <p class="hr-count" data-profile-count aria-live="polite" aria-atomic="true">{atlas.profiles.length} profiles · all chapters</p>
+      <noscript><p class="hr-nojs">All profiles and map notes are available below. Filtering is available when JavaScript is enabled.</p></noscript>
+      <div class="hr-profile-grid">{atlas.profiles.map((profile, index) => <article class="hr-profile" tabindex="-1" id={`profile-${profile.id}`} data-profile data-era={profile.era} data-search={`${profile.name} ${profile.role} ${profile.origin} ${profile.text} ${profile.tags.join(' ')} ${eraLabel(profile.era)}`}>
+        <div class="hr-profile-top"><span>{String(index+1).padStart(2,'0')}</span><span>{eraLabel(profile.era)}</span></div><h3>{profile.name}</h3><p class="hr-role">{profile.role}</p><p class="hr-origin">{profile.origin}</p><p>{profile.text}</p><ul class="hr-tags" aria-label="Connections">{profile.tags.map((tag) => <li>{tag}</li>)}</ul><div class="hr-profile-foot"><a class="hr-catalog" href={profile.listen?.url || '#sources'} rel="noopener noreferrer">{profile.listen ? 'Explore the catalog ↗' : 'Explore the sources ↓'}</a><span class="hr-cites">{profile.sources.map((id) => <a href={`#source-${id}`} aria-label={`${profile.name}: source ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</span></div>
+      </article>)}</div>
+      <p class="hr-empty" data-profile-empty hidden>No profiles match those filters. Try a different name or reset the filters.</p>
+      <p class="hr-fine">Listening opens an official artist destination or a licensed Apple Music catalog. Availability varies; some releases contain explicit material. No embedded players or third-party media load here.</p>
+    </section>
+
+    <section class="hr-section hr-map-section" id="map" aria-labelledby="map-title">
+      <div class="hr-section-label"><span>04 / THE CITY</span><span>CONTEXTUAL MAP</span></div>
+      <div class="hr-section-head"><h2 id="map-title">A scene has<br/>many coordinates.</h2><p>Neighborhood ties, independent networks and university archives. Port Arthur is a separate origin connected to Houston through Gulf Coast rap.</p></div>
+      <div class="hr-map-layout"><figure class="hr-map"><svg viewBox="0 0 760 540" role="img" aria-labelledby="hr-map-svg-title hr-map-svg-desc"><title id="hr-map-svg-title">Schematic of Houston rap connections and Port Arthur</title><desc id="hr-map-svg-desc">Houston’s north and south sides, Fifth Ward cultural connection, UH and Rice archives, and a separate Port Arthur marker to the east. The numbered text notes give the full context. Not to scale.</desc><defs><pattern id="hr-map-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="#b6a4df" stroke-opacity=".14"/></pattern></defs><rect width="760" height="540" fill="#211632"/><rect width="760" height="540" fill="url(#hr-map-grid)"/><path d="M70 205 Q230 270 310 225 T550 290" fill="none" stroke="#8667be" stroke-width="7"/><path d="M315 85 L325 400 M150 255 L570 255" fill="none" stroke="#a48ebe" stroke-dasharray="6 10"/><ellipse cx="312" cy="258" rx="202" ry="198" fill="none" stroke="#ded2f6" stroke-opacity=".35"/><path d="M435 225 L622 173" fill="none" stroke="#d6f672" stroke-width="2" stroke-dasharray="5 8"/><g fill="#d6f672"><circle cx="310" cy="120" r="9"/><circle cx="398" cy="228" r="9"/><circle cx="308" cy="365" r="9"/><circle cx="240" cy="300" r="9"/><circle cx="646" cy="162" r="11"/></g><g fill="#f7f0df" font-family="system-ui, sans-serif" font-size="17"><text x="330" y="125">03 / NORTHSIDE</text><text x="414" y="222">01 / FIFTH WARD</text><text x="328" y="374">02 / SOUTHSIDE</text><text x="82" y="311">04 / ARCHIVES</text><text x="556" y="130">05 / PORT ARTHUR</text></g><text x="247" y="265" fill="#f7f0df" font-family="system-ui, sans-serif" font-size="28" letter-spacing="2">HOUSTON</text><text x="30" y="40" fill="#d6f672" font-family="monospace" font-size="12">N ↑ / GULF COAST →</text><text x="30" y="511" fill="#cbbbdc" font-family="monospace" font-size="12">SCENE CONNECTIONS / NOT TO SCALE</text></svg><figcaption>Original contextual schematic. Markers describe cultural connections, not private addresses, birthplaces or precise archive locations.</figcaption></figure>
+      <div><div class="hr-map-controls" data-map-controls hidden role="group" aria-label="Choose a map note"><button type="button" data-place-toggle data-place="all" aria-pressed="true">All map notes</button>{atlas.places.map((place) => <button type="button" data-place-toggle data-place={place.id} aria-controls={`map-note-${place.id}`} aria-pressed="false"><span>{place.number}</span> {place.name}</button>)}</div><div class="hr-map-notes">{atlas.places.map((place) => <article class="hr-map-note" data-place={place.id} id={`map-note-${place.id}`}><p class="hr-small-label">{place.number} / CONTEXT</p><h3>{place.name}</h3><p>{place.text}</p><p class="hr-cites">{place.sources.map((id) => <a href={`#source-${id}`} aria-label={`Source ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</p></article>)}</div></div></div>
+    </section>
+
+    <section class="hr-section hr-culture" id="culture" aria-labelledby="culture-title"><div class="hr-section-label"><span>05 / AROUND THE MUSIC</span><span>STYLE / COMMUNITY / MEMORY</span></div><div class="hr-two-col"><div><h2 id="culture-title">More than<br/>the recording booth.</h2><p class="hr-lede">A car can be a canvas. A gathering can be a stage. Style is one way a community makes itself visible.</p><p>Houston’s slab culture took shape in predominantly Black neighborhoods in the early 1980s. Candy paint, swangas and trunk displays became a vocabulary of care, customization and local identity. Car clubs known as “SLAB Lines” added another social layer. <a href="#source-slabs">[{sourceNumber('slabs')}]</a></p><p>At MacGregor Park in October 2013, the Houston SLAB Parade and Family Festival put rap, dance, street art and fashion beside customizer demonstrations, children’s activities and community organizations. <a href="#source-slab-fest">[{sourceNumber('slab-fest')}]</a> <a href="#source-slab-home">[{sourceNumber('slab-home')}]</a></p><p>Clothing belongs to the archive, too: UH’s Houston Rap collection preserves T-shirts and towels alongside records, posters and interviews. These everyday objects offer another way to read a scene’s visual identity. <a href="#source-uh-rap-objects">[{sourceNumber('uh-rap-objects')}]</a></p><p>These expressions are varied and personal, not a uniform worn by every Houston artist. Listening, making and gathering tell a fuller story than any single symbol.</p></div><aside class="hr-culture-aside"><p class="hr-small-label">A WAY TO LOOK</p><h3>Notice the work<br/>around the record.</h3><ul><li>Who makes a tape travel?</li><li>What does a car’s finish communicate?</li><li>Which local voices get preserved?</li><li>What changes when an archive opens?</li></ul><a href="https://exhibits.lib.uh.edu/s/Houston-SLAB/page/SLAB-home" rel="noopener noreferrer">Visit UH’s SLAB exhibition ↗</a></aside></div></section>
+
+    <section class="hr-section hr-next" aria-labelledby="next-title"><div class="hr-section-label"><span>06 / THE STORY CONTINUES</span><span>NEW GENERATIONS</span></div><div class="hr-two-col"><figure class="hr-archive-photo"><img src="/images/houston-rap/megan-superbloom.jpg" width="1280" height="854" alt="Megan Thee Stallion performing onstage at Superbloom Festival in Munich, September 2022." loading="lazy"/><figcaption>Megan Thee Stallion · Munich, 3 September 2022. Photograph: <a href="https://commons.wikimedia.org/wiki/File:Megan_Thee_Stallion.jpeg">Valerie Albert</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Resized; no crop. A concert photograph outside Houston.</figcaption></figure><div><h2 id="next-title">Still writing<br/>the city.</h2><p class="hr-lede">Women and newer voices belong in the main story of Houston rap.</p><p>Megan Thee Stallion, Monaleo, KenTheMan and Maxo Kream offer further entry points. The profiles above use dated releases, artist interviews and award records so the next chapter stays anchored to evidence.</p><a class="hr-enter" href="#profile-megan-thee-stallion">Explore the newer voices <span aria-hidden="true">↑</span></a><div class="hr-listening-note"><h3>Build your own listening path.</h3><p>Start with a voice that catches your attention. Follow the source links, compare generations and use the licensed catalogs to hear the records in context.</p><a href="/listening-room">PointCast Listening Room ↗</a><a href="/sound-garden">Sound Garden ↗</a></div></div></div></section>
+
+    <section class="hr-section hr-sources" id="sources" aria-labelledby="sources-title"><div class="hr-section-label"><span>07 / THE SOURCE DESK</span><span>VERIFIED {atlas.verifiedAt}</span></div><div class="hr-section-head"><h2 id="sources-title">Keep the<br/>receipts.</h2><p>Original editorial writing by PointCast / Codex. History is checked against institutional archives and reference works; newer milestones use first-party records and licensed catalogs.</p></div><ol class="hr-source-list">{atlas.sources.map((source) => <li id={`source-${source.id}`}><a href={source.url} rel="noopener noreferrer">{source.title} ↗</a><p>{source.publisher} · verified {atlas.verifiedAt}</p><p>{source.scope}</p></li>)}</ol><details class="hr-method"><summary>Editorial scope, image rights and verification notes</summary><ul>{atlas.editorialNotes.map((note) => <li>{note}</li>)}</ul><p>Hero and technique images: original AI-generated illustrations made with OpenAI image_gen on {atlas.verifiedAt}. They depict no historical event or real artist. Exact prompts and image provenance are included in the <a href="/houston-rap.json">atlas JSON</a>.</p><p>The reused concert photograph has its own linked license and credit above. UH archive and exhibition photographs marked in copyright or all rights reserved are linked as sources, not reproduced.</p></details><p class="hr-machine"><a href="/houston-rap.json">Read this atlas as JSON ↗</a></p></section>
+    <footer class="hr-footer"><a href="/">POINTCAST ↗</a><span>HOUSTON, IN ROTATION / FIELD ATLAS 001</span><a href="#main-content">Back to top ↑</a></footer>
+  </div>
+</BlockLayout>
+
+<script>
+  import { initializeAtlas } from '../scripts/houston-rap.mjs';
+  const boot = () => { const root = document.querySelector('[data-houston-atlas]'); if (root) initializeAtlas(root); };
+  boot();
+  document.addEventListener('astro:page-load', boot);
+</script>
