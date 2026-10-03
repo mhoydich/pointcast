@@ -1,0 +1,131 @@
+import { chromium } from '/tmp/pointcast-rocks-browser-20261001/node_modules/playwright/index.mjs';
+import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+const base=process.env.PUBLIC_SPACES_BASE_URL||'http://127.0.0.1:4342';
+const out='/tmp/public-spaces-qa/ymca';
+await fs.mkdir(out,{recursive:true});
+const report={startedAt:new Date().toISOString(),base,url:`${base}/public-spaces/ymca/`,scope:'Focused YMCA companion delta on the scoped portable preview. The original atlas report and its29checks are preserved unchanged; this is not a full integration build.',checks:[],viewports:[],screenshots:[],screenshotErrors:[],consoleErrors:[],pageErrors:[],resourceErrors:[],failedRequests:[]};
+const check=(name,pass,evidence)=>report.checks.push({name,pass:Boolean(pass),evidence});
+const normalized=s=>String(s||'').replace(/\s+/g,' ').trim();
+const screenshot=async(p,name)=>{try{await p.screenshot({path:`${out}/${name}`,timeout:15000});report.screenshots.push(name);}catch(e){report.screenshotErrors.push({name,error:e.message});}};
+let browser;
+let originalAtlasText;
+try{
+  originalAtlasText=await fs.readFile('/tmp/public-spaces-qa/report.json','utf8');
+  const original=JSON.parse(originalAtlasText);
+  report.originalAtlasEvidence={file:'/tmp/public-spaces-qa/report.json',summary:original.summary,sha256:createHash('sha256').update(originalAtlasText).digest('hex')};
+  browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,timeout:30000,args:['--no-sandbox','--disable-dev-shm-usage']});
+  console.log('YMCA delta: Chrome launched');
+  const context=await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:1});
+  const page=await context.newPage();
+  page.on('console',m=>{if(m.type()==='error')report.consoleErrors.push({text:m.text(),location:m.location()});});
+  page.on('pageerror',e=>report.pageErrors.push(e.message));
+  page.on('response',r=>{if(r.status()>=400)report.resourceErrors.push({url:r.url(),status:r.status()});});
+  page.on('requestfailed',r=>report.failedRequests.push({url:r.url(),error:r.failure()?.errorText}));
+  const response=await page.goto(report.url,{waitUntil:'domcontentloaded',timeout:45000});
+  check('Companion route returns200 and labels its HTML as a draft',response.status()===200&&/noindex/.test(await page.locator('meta[name="robots"]').getAttribute('content'))&&await page.locator('.ps-edition').textContent().then(t=>/LOCAL REVIEW DRAFT/.test(t)),{status:response.status(),robots:await page.locator('meta[name="robots"]').getAttribute('content'),title:await page.title()});
+  if(response.status()!==200)throw new Error(`Companion route HTTP${response.status()}`);
+  await page.waitForSelector('.ps-tribute');
+  const jsonResponse=await context.request.get(`${base}/public-spaces/ymca.json`);
+  const data=await jsonResponse.json();
+  check('Companion JSON is served with draft status and publication disabled',jsonResponse.status()===200&&data.status==='local-review-draft'&&data.publicationAuthorized===false,{status:jsonResponse.status(),contentType:jsonResponse.headers()['content-type'],statusValue:data.status,publicationAuthorized:data.publicationAuthorized,checkedAt:data.checkedAt,timeline:data.timeline?.length,places:data.places?.length,sources:data.sources?.length});
+  const ids=data.sources.map(s=>s.id);
+  const refs=[...data.timeline,...data.places].flatMap(x=>x.sourceIds||[]);
+  const unknown=[...new Set(refs)].filter(id=>!ids.includes(id));
+  const missing=await page.evaluate(ids=>ids.filter(id=>!document.getElementById(`source-${id}`)),[...new Set(refs)]);
+  const allPageRefs=await page.locator('.ps-evidence a').evaluateAll(els=>els.map(e=>e.getAttribute('href')));
+  check('Every companion source reference resolves to JSON and an HTML source anchor',unknown.length===0&&missing.length===0&&allPageRefs.length>0&&allPageRefs.every(h=>h?.startsWith('#source-')&&ids.includes(h.slice(8)))&&new Set(ids).size===ids.length,{sourceCount:ids.length,uniqueReferenceCount:new Set(refs).size,unknown,missing,allPageRefs});
+  const mainText=normalized(await page.locator('main').innerText());
+  const expectedNarrative=[data.introduction,...data.tribute,data.scopeNote,...data.timeline.flatMap(m=>[m.title,m.text]),...data.places.flatMap(p=>[p.name,p.story,p.participation,p.exclusion,p.care]),...data.reflection,...data.exercises.flatMap(e=>[e.title,e.task])].map(normalized).filter(Boolean);
+  const missingNarrative=expectedNarrative.filter(s=>!mainText.includes(s));
+  check('All authored narrative, milestones, place details and exercises are rendered',missingNarrative.length===0,{segments:expectedNarrative.length,missingNarrative,timelineRows:await page.locator('.ps-ym-timeline>li').count(),placeCards:await page.locator('.ps-ym-rooms>article').count()});
+  const executableScripts=await page.locator('script:not([type="application/ld+json"])').count();
+  check('Companion adds no executable JavaScript',executableScripts===0,{executableScripts});
+  check('Companion artwork has original-art credits and an interpretation note',Boolean(data.imageCredits?.description&&data.imageCredits?.interpretation&&data.imageCredits?.license),data.imageCredits);
+  console.log(`YMCA delta: JSON ${data.timeline.length} milestones / ${data.places.length} places / ${data.sources.length} sources`);
+  for(const {width,height,label}of[{width:1440,height:1000,label:'desktop-1440'},{width:768,height:1024,label:'tablet-768'},{width:390,height:844,label:'mobile-390'},{width:320,height:720,label:'mobile-320'}]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(async()=>{for(const i of document.images)i.loading='eager';await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));await document.fonts.ready;scrollTo(0,0);});
+    const metrics=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,documentHeight:document.documentElement.scrollHeight,clippedElements:[...document.querySelectorAll('.ps *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.left<-1||r.right>innerWidth+1);}).map(e=>({tag:e.tagName,class:e.className,text:e.textContent?.trim().slice(0,100),left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right})),brokenImages:[...document.images].filter(i=>!i.complete||i.naturalWidth===0).map(i=>i.src)}));
+    report.viewports.push({width,height,label,...metrics});
+    check(`${label}: no horizontal overflow or missing images`,metrics.documentWidth<=width&&metrics.bodyWidth<=width&&metrics.clippedElements.length===0&&metrics.brokenImages.length===0,metrics);
+    await screenshot(page,`${label}-hero.png`);
+    for(const section of ['history','rooms']){await page.locator(`#${section}`).scrollIntoViewIfNeeded();await screenshot(page,`${label}-${section}.png`);}
+    console.log(`YMCA delta: ${label} overflow=${metrics.documentWidth>width||metrics.clippedElements.length>0} missingImages=${metrics.brokenImages.length}`);
+  }
+  const mainResponse=await context.request.get(`${base}/public-spaces/`);
+  const mainHtml=await mainResponse.text();
+  const teaserFound=/href=["'][^"']*\/public-spaces\/ymca\/?(?:#[^"']*)?["']/.test(mainHtml);
+  const localBack=page.locator('a[href="/public-spaces/#local"]');
+  const backFound=await localBack.count()===1;
+  check('Main atlas teaser and companion return link connect mutually',mainResponse.status()===200&&teaserFound&&backFound&&/id=["']local["']/.test(mainHtml),{mainStatus:mainResponse.status(),mainTeaserFound:teaserFound,returnToLocalFound:backFound,localTargetFound:/id=["']local["']/.test(mainHtml)});
+  const teaserPage=await context.newPage();
+  await teaserPage.goto(`${base}/public-spaces/`,{waitUntil:'domcontentloaded',timeout:45000});
+  const teaser=teaserPage.locator('.ps-companion-link');
+  for(const {width,height,label}of[{width:1440,height:1000,label:'desktop-1440'},{width:768,height:1024,label:'tablet-768'},{width:390,height:844,label:'mobile-390'},{width:320,height:720,label:'mobile-320'}]){
+    await teaserPage.setViewportSize({width,height});
+    await teaser.scrollIntoViewIfNeeded();
+    const geometry=await teaser.evaluate(el=>{const r=el.getBoundingClientRect();return{viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,teaser:{left:r.left,right:r.right,width:r.width,top:r.top,bottom:r.bottom},href:el.getAttribute('href'),clippedChildren:[...el.querySelectorAll('*')].filter(c=>{const q=c.getBoundingClientRect();return q.width>0&&(q.left<r.left-1||q.right>r.right+1||q.right>innerWidth+1||q.left<-1);}).map(c=>({tag:c.tagName,text:c.textContent?.trim().slice(0,100),left:c.getBoundingClientRect().left,right:c.getBoundingClientRect().right}))};});
+    check(`${label}: new main-atlas teaser fits without overflow`,geometry.documentWidth<=width&&geometry.teaser.left>=-1&&geometry.teaser.right<=width+1&&geometry.teaser.width>0&&geometry.clippedChildren.length===0,geometry);
+    await screenshot(teaserPage,`${label}-main-teaser.png`);
+  }
+  await teaserPage.close();
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto(report.url,{waitUntil:'domcontentloaded',timeout:45000});
+  await page.keyboard.press('Tab');
+  const skipFocus=await page.evaluate(()=>({class:document.activeElement.className,href:document.activeElement.getAttribute('href'),focusVisible:document.activeElement.matches(':focus-visible'),outline:getComputedStyle(document.activeElement).outline,outlineWidth:getComputedStyle(document.activeElement).outlineWidth,top:document.activeElement.getBoundingClientRect().top}));
+  await screenshot(page,'keyboard-skip-focus.png');
+  await page.keyboard.press('Enter');
+  const skipTarget=await page.evaluate(()=>({activeId:document.activeElement.id,hash:location.hash,tabIndex:document.getElementById('main-content').tabIndex}));
+  check('Keyboard skip link is visibly focused and transfers focus into main',skipFocus.href==='#main-content'&&skipFocus.focusVisible&&parseFloat(skipFocus.outlineWidth)>=3&&skipFocus.top>=0&&skipTarget.activeId==='main-content'&&skipTarget.hash==='#main-content'&&skipTarget.tabIndex===-1,{skipFocus,skipTarget});
+  let evidenceFocus=null;
+  const keyboardTrace=[];
+  for(let i=0;i<120;i++){
+    await page.keyboard.press('Tab');
+    const active=await page.evaluate(()=>({tag:document.activeElement.tagName,text:document.activeElement.textContent?.trim().slice(0,80),href:document.activeElement.getAttribute('href'),focusVisible:document.activeElement.matches(':focus-visible'),outlineWidth:getComputedStyle(document.activeElement).outlineWidth,top:document.activeElement.getBoundingClientRect().top}));
+    keyboardTrace.push(active);
+    if(active.href?.startsWith('#source-')){evidenceFocus=active;break;}
+  }
+  if(!evidenceFocus)throw new Error('Keyboard did not reach a source evidence link');
+  await page.keyboard.press('Enter');
+  const targetId=evidenceFocus.href.slice(1);
+  await page.waitForFunction(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.top>=-1&&r.top<=80;},targetId,{timeout:5000});
+  const sourceTarget=await page.locator(`#${targetId}`).evaluate(e=>({top:e.getBoundingClientRect().top,id:e.id}));
+  await page.keyboard.press('Tab');
+  const sourceFocus=await page.evaluate(()=>({tag:document.activeElement.tagName,href:document.activeElement.getAttribute('href'),text:document.activeElement.textContent?.trim(),focusVisible:document.activeElement.matches(':focus-visible'),outlineWidth:getComputedStyle(document.activeElement).outlineWidth,top:document.activeElement.getBoundingClientRect().top}));
+  await screenshot(page,'keyboard-source-focus.png');
+  check('Keyboard evidence link has visible focus, scrolls to its source, and continues to its source URL',evidenceFocus.focusVisible&&parseFloat(evidenceFocus.outlineWidth)>=3&&sourceTarget.top>=-1&&sourceTarget.top<=80&&sourceFocus.tag==='A'&&/^https?:/.test(sourceFocus.href||'')&&sourceFocus.focusVisible&&parseFloat(sourceFocus.outlineWidth)>=3,{evidenceFocus,sourceTarget,sourceFocus,keyboardTrace});
+  console.log('YMCA delta: reciprocal link and keyboard source navigation checked');
+  const noJs=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
+  const noJsPage=await noJs.newPage();
+  await noJsPage.goto(report.url,{waitUntil:'domcontentloaded',timeout:45000});
+  const noJsText=normalized(await noJsPage.locator('main').innerText());
+  const noJsMissing=expectedNarrative.filter(s=>!noJsText.includes(s));
+  const noJsEvidence={missingNarrative:noJsMissing,equalFullText:noJsText===mainText,timelineRows:await noJsPage.locator('.ps-ym-timeline>li:visible').count(),placeCards:await noJsPage.locator('.ps-ym-rooms>article:visible').count(),sourceRows:await noJsPage.locator('.ps-sources ol>li:visible').count(),documentWidth:await noJsPage.evaluate(()=>document.documentElement.scrollWidth)};
+  check('No-JS retains the complete identical narrative, milestones, places and source list',noJsMissing.length===0&&noJsEvidence.equalFullText&&noJsEvidence.timelineRows===data.timeline.length&&noJsEvidence.placeCards===data.places.length&&noJsEvidence.sourceRows===data.sources.length&&noJsEvidence.documentWidth<=390,noJsEvidence);
+  await screenshot(noJsPage,'nojs-mobile-hero.png');
+  await noJsPage.locator('#rooms').scrollIntoViewIfNeeded();
+  await screenshot(noJsPage,'nojs-mobile-rooms.png');
+  await noJs.close();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const motion=await page.evaluate(()=>({matches:matchMedia('(prefers-reduced-motion: reduce)').matches,scrolling:getComputedStyle(document.documentElement).scrollBehavior,nonzero:[...document.querySelectorAll('html,body,main,.ps-skip,.ps,.ps *')].flatMap(e=>{const s=getComputedStyle(e);return s.animationDuration.split(',').some(x=>parseFloat(x)>0)||s.transitionDuration.split(',').some(x=>parseFloat(x)>0)?[{tag:e.tagName,class:e.className,animationDuration:s.animationDuration,transitionDuration:s.transitionDuration}]:[]})}));
+  check('Inherited reduced motion keeps every companion and layout animation/transition at zero',motion.matches&&motion.nonzero.length===0&&motion.scrolling==='auto',motion);
+  const expectedFixtureErrors=report.resourceErrors.filter(e=>/\/favicon\.ico$/.test(e.url));
+  const unexpectedResourceErrors=report.resourceErrors.filter(e=>!expectedFixtureErrors.includes(e));
+  const unexpectedConsoleErrors=report.consoleErrors.filter(e=>!/\/favicon\.ico$/.test(e.location.url));
+  check('No companion page errors or failed feature resources',report.pageErrors.length===0&&report.failedRequests.length===0&&unexpectedResourceErrors.length===0&&unexpectedConsoleErrors.length===0,{pageErrors:report.pageErrors,failedRequests:report.failedRequests,unexpectedResourceErrors,unexpectedConsoleErrors,expectedFixtureErrors});
+  const originalAtlasAfter=await fs.readFile('/tmp/public-spaces-qa/report.json','utf8');
+  check('Original29atlaschecks remain preserved byte for byte',originalAtlasAfter===originalAtlasText&&report.originalAtlasEvidence.summary.passed===29&&report.originalAtlasEvidence.summary.failed===0,{beforeSha256:report.originalAtlasEvidence.sha256,afterSha256:createHash('sha256').update(originalAtlasAfter).digest('hex'),originalSummary:report.originalAtlasEvidence.summary});
+  console.log('YMCA delta: no-JS and reduced motion checked');
+  await context.close();
+}catch(e){report.fatal={message:e.message,stack:e.stack};}
+finally{
+  await browser?.close();
+  report.finishedAt=new Date().toISOString();
+  report.summary={passed:report.checks.filter(c=>c.pass).length,failed:report.checks.filter(c=>!c.pass).length,fatal:Boolean(report.fatal),screenshotWarnings:report.screenshotErrors.length};
+  await fs.writeFile(`${out}/report.json`,JSON.stringify(report,null,2));
+  const md=['# YMCA companion focused browser QA','',`Preview: ${report.url}`,`Scope: ${report.scope}`,`Result: ${report.summary.passed} passed, ${report.summary.failed} failed, ${report.summary.screenshotWarnings} screenshot warnings${report.fatal?', fatal':''}`,'',...report.checks.map(c=>`- ${c.pass?'PASS':'FAIL'} — ${c.name}`),'',...(report.fatal?[`Fatal: ${report.fatal.message}`]:[]),'','Reproduce: `PUBLIC_SPACES_BASE_URL='+base+' node /tmp/public-spaces-qa/qa-ymca-delta.mjs`','',`Screenshots: ${report.screenshots.join(', ')}`,'','The original29atlaschecks remain in /tmp/public-spaces-qa/report.json. Historical claim accuracy and external institution access/opening status are outside this browser delta.'];
+  await fs.writeFile(`${out}/report.md`,md.join('\n')+'\n');
+  console.log(JSON.stringify({summary:report.summary,failed:report.checks.filter(c=>!c.pass),fatal:report.fatal,report:`${out}/report.json`,screenshots:report.screenshots.length},null,2));
+  process.exitCode=report.summary.failed||report.fatal?1:0;
+}

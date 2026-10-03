@@ -5,6 +5,11 @@ export const NOINDEX_PATHS = new Set([
   '/auth/project/',
   '/beach-commons/v6/thanks/',
   '/desk/',
+  // Public-spaces feature remains a local review draft until publication approval.
+  '/public-spaces/',
+  '/public-spaces.json/',
+  '/public-spaces/ymca/',
+  '/public-spaces/ymca.json/',
   '/cartography/pilot/',
   '/cartography/sprint/',
   // Field Reports: /court is the courts spot under a short name (/r/courts is
