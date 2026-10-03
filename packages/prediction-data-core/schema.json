@@ -1,0 +1,1299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pointcast:prediction-library:0.1",
+  "title": "Private PointCast prediction educational library packet",
+  "description": "Private, zero-network, pending-license packet. Runtime validation additionally enforces finite numbers, strict real UTC calendar dates, clock skew, record IDs/references, selected native context IDs, ascending histories and derived-state consistency. Additional properties are accepted only in canonical authored context series/history/sourceHealth/provenance records to retain evidence. No source URL is requested by the core. Stored rule ages describe packet.generatedAt and context statuses describe context.generatedAt; supplied now only rejects future evidence. Runtime also enforces alias URL and latest-history coherence, fixed canonical categories and incomplete/all-unavailable aggregation.",
+  "x-pointcast-private": true,
+  "x-pointcast-network-enabled": false,
+  "x-runtime-limits": {
+    "maxJsonNodes": 25000,
+    "maxJsonDepth": 16,
+    "maxObjectKeys": 100,
+    "maxStringChars": 20000,
+    "futureSkewMs": 300000,
+    "ageToleranceHours": 1e-09
+  },
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "pointcast.prediction-library/v0.1"
+    },
+    "generatedAt": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "verifiedAt": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "releaseState": {
+      "const": "private-prototype"
+    },
+    "networkEnabled": {
+      "const": false
+    },
+    "codeLicense": {
+      "const": "pending-owner-approval"
+    },
+    "sourceCatalog": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "minItems": 1,
+      "maxItems": 100
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      },
+      "minItems": 1,
+      "maxItems": 100
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/permission"
+      },
+      "minItems": 1,
+      "maxItems": 100
+    },
+    "context": {
+      "$ref": "#/$defs/context"
+    },
+    "fixture": {
+      "$ref": "#/$defs/fixture"
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      },
+      "minItems": 1,
+      "maxItems": 12
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "verifiedAt",
+    "releaseState",
+    "networkEnabled",
+    "codeLicense",
+    "sourceCatalog",
+    "rules",
+    "permissions",
+    "context",
+    "fixture",
+    "scenarios"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$",
+      "description": "Runtime additionally rejects invalid calendar dates and observations more than five minutes after supplied now."
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "httpsUrl": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "pattern": "^https://[^/?#@\\s]+(?:[/?#][^\\s]*)?$"
+    },
+    "evidenceState": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "snapshot",
+            "stale",
+            "unavailable"
+          ]
+        },
+        "checkedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "staleAfterHours": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 8760
+        },
+        "lastAttemptAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastSuccessAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                }
+              },
+              "required": [
+                "at",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "ageHours": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Must equal the generation-time age within 1e-9 hours at runtime."
+        }
+      },
+      "required": [
+        "status",
+        "checkedAt",
+        "staleAfterHours",
+        "lastAttemptAt",
+        "lastSuccessAt",
+        "lastError",
+        "ageHours"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048,
+              "pattern": "^https://[^/?#@\\s]+(?:[/?#][^\\s]*)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "checked": {
+          "$ref": "#/$defs/date"
+        },
+        "canonicalRegistry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "supports": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "caveat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "localPath": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^src/data/[A-Za-z0-9._/-]+$"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url",
+        "publisher",
+        "checked",
+        "canonicalRegistry"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "original-synthetic"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "url": {
+                "const": null
+              }
+            },
+            "required": [
+              "localPath"
+            ]
+          },
+          "else": {
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048,
+                "pattern": "^https://[^/?#@\\s]+(?:[/?#][^\\s]*)?$"
+              }
+            },
+            "not": {
+              "required": [
+                "localPath"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "product": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "jurisdictions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "US",
+              "CA",
+              "CA-TRIBAL",
+              "NV",
+              "GLOBAL"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "factStatus": {
+          "enum": [
+            "verified",
+            "limited",
+            "unresolved"
+          ]
+        },
+        "checkedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "staleAfterHours": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 8760
+        },
+        "lastAttemptAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastSuccessAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                }
+              },
+              "required": [
+                "at",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "sourceRefs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "minItems": 1,
+          "maxItems": 30,
+          "uniqueItems": true
+        },
+        "limitations": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "effectiveDate": {
+          "$ref": "#/$defs/date"
+        },
+        "state": {
+          "$ref": "#/$defs/evidenceState"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "text",
+        "entity",
+        "product",
+        "jurisdictions",
+        "factStatus",
+        "checkedAt",
+        "staleAfterHours",
+        "sourceRefs",
+        "limitations"
+      ],
+      "additionalProperties": false
+    },
+    "permission": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "status": {
+          "enum": [
+            "enabled-snapshot",
+            "synthetic-only",
+            "disabled-rights",
+            "setup-required",
+            "license-pending"
+          ]
+        },
+        "checkedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "sourceRefs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "minItems": 1,
+          "maxItems": 30,
+          "uniqueItems": true
+        },
+        "allowedUses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "excludedUses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "minItems": 1,
+          "maxItems": 30
+        },
+        "networkEnabled": {
+          "const": false
+        }
+      },
+      "required": [
+        "id",
+        "sourceId",
+        "status",
+        "checkedAt",
+        "reason",
+        "sourceRefs",
+        "allowedUses",
+        "excludedUses",
+        "networkEnabled"
+      ],
+      "additionalProperties": false
+    },
+    "history": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "$ref": "#/$defs/date"
+        },
+        "value": {
+          "type": "number"
+        },
+        "preliminary": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "date",
+        "value"
+      ],
+      "additionalProperties": true
+    },
+    "contextSeries": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "fed-target-upper",
+            "treasury-2y",
+            "treasury-10y",
+            "us-cpi-yoy",
+            "us-unemployment"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "frequency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "category": {
+          "enum": [
+            "policy",
+            "yields",
+            "economy"
+          ],
+          "description": "Runtime enforces the fixed selected ID/category mapping; only fed-target-upper uses the policy verification clock."
+        },
+        "sourceId": {
+          "enum": [
+            "fed",
+            "treasury",
+            "bls"
+          ]
+        },
+        "sourceUrl": {
+          "$ref": "#/$defs/httpsUrl"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observationDate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/history"
+          },
+          "minItems": 0,
+          "maxItems": 1000
+        },
+        "status": {
+          "enum": [
+            "snapshot",
+            "fresh",
+            "stale",
+            "unavailable",
+            "setup-required"
+          ]
+        },
+        "fetchedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastSuccessAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "staleAfterDays": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 365
+        },
+        "delivery": {
+          "enum": [
+            "snapshot",
+            "runtime",
+            "disabled"
+          ]
+        },
+        "drivers": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "matters": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "releaseDate": {
+          "$ref": "#/$defs/date"
+        },
+        "dateMeaning": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "preliminary": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "unit",
+        "frequency",
+        "category",
+        "sourceId",
+        "sourceUrl",
+        "value",
+        "observationDate",
+        "history",
+        "status",
+        "fetchedAt",
+        "lastSuccessAt",
+        "staleAfterDays",
+        "delivery",
+        "drivers",
+        "matters",
+        "context"
+      ],
+      "additionalProperties": true,
+      "description": "Fed policy may have empty history. Treasury/BLS nonnull values require latest matching history; known optional fields are typed. Partial unavailable coverage makes aggregate context stale; all unavailable must use the empty failure branch."
+    },
+    "sourceHealth": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "fed",
+            "treasury",
+            "bls"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "sourceUrl": {
+          "$ref": "#/$defs/httpsUrl"
+        },
+        "frequency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "licenseUrl": {
+          "$ref": "#/$defs/httpsUrl"
+        },
+        "status": {
+          "enum": [
+            "snapshot",
+            "fresh",
+            "stale",
+            "unavailable",
+            "setup-required"
+          ]
+        },
+        "fetchedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastSuccessAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastAttemptAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                }
+              },
+              "required": [
+                "at",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "cacheSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "runtimeEnabled": {
+          "type": "boolean"
+        },
+        "delivery": {
+          "enum": [
+            "snapshot",
+            "runtime",
+            "disabled"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "sourceUrl",
+        "frequency",
+        "licenseUrl",
+        "status",
+        "fetchedAt",
+        "lastSuccessAt",
+        "lastAttemptAt",
+        "lastError",
+        "reason",
+        "cacheSeconds",
+        "runtimeEnabled",
+        "delivery"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "snapshot",
+                  "fresh"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fetchedAt": {
+                "$ref": "#/$defs/timestamp"
+              },
+              "lastSuccessAt": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "provenanceFile": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "required": [
+        "file",
+        "bytes",
+        "sha256"
+      ],
+      "additionalProperties": true
+    },
+    "contextProvenance": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/provenanceFile"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "verificationDate": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "additionalProperties": true
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "registry": {
+          "const": "pointcast.business-feels/v1"
+        },
+        "status": {
+          "enum": [
+            "snapshot",
+            "stale",
+            "unavailable"
+          ]
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "generatedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/contextSeries"
+          },
+          "minItems": 0,
+          "maxItems": 5
+        },
+        "sourceHealth": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sourceHealth"
+          },
+          "minItems": 0,
+          "maxItems": 3
+        },
+        "provenance": {
+          "$ref": "#/$defs/contextProvenance"
+        },
+        "disclosures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "minItems": 1,
+          "maxItems": 30
+        },
+        "selection": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "fed-target-upper",
+              "treasury-2y",
+              "treasury-10y",
+              "us-cpi-yoy",
+              "us-unemployment"
+            ]
+          },
+          "minItems": 5,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "lastError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                }
+              },
+              "required": [
+                "at",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "registry",
+        "status",
+        "verifiedAt",
+        "generatedAt",
+        "series",
+        "sourceHealth",
+        "provenance",
+        "disclosures",
+        "selection",
+        "lastError"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unavailable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verifiedAt": {
+                "const": null
+              },
+              "series": {
+                "maxItems": 0
+              },
+              "sourceHealth": {
+                "maxItems": 0
+              },
+              "provenance": {
+                "properties": {
+                  "files": {
+                    "maxItems": 0
+                  }
+                }
+              },
+              "lastError": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "verifiedAt": {
+                "$ref": "#/$defs/timestamp"
+              },
+              "series": {
+                "minItems": 5
+              },
+              "sourceHealth": {
+                "minItems": 3
+              },
+              "provenance": {
+                "required": [
+                  "files",
+                  "evidence",
+                  "verificationDate"
+                ],
+                "properties": {
+                  "files": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "Stored status is evaluated at context.generatedAt, which cannot exceed the enclosing packet generation by more than five minutes. Actual current-time validation does not make retained evidence newly verified."
+    },
+    "fixture": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mode": {
+          "const": "synthetic"
+        },
+        "sourceRef": {
+          "const": "synthetic-fixture"
+        },
+        "observedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "event": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "resolutionRule": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "windowEnd": {
+              "$ref": "#/$defs/timestamp"
+            }
+          },
+          "required": [
+            "question",
+            "resolutionRule"
+          ],
+          "additionalProperties": false,
+          "description": "windowEnd may be in the future: it is a scenario definition rather than an evidence observation."
+        },
+        "sentiment": {
+          "type": "object",
+          "properties": {
+            "positive": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "negative": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "neutral": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "method": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "sampling": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            }
+          },
+          "required": [
+            "positive",
+            "negative",
+            "neutral",
+            "method",
+            "sampling"
+          ],
+          "additionalProperties": false,
+          "description": "Runtime requires nonzero total. Label shares/balance are not event probabilities."
+        },
+        "market": {
+          "type": "object",
+          "properties": {
+            "bid": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "ask": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "availableQuantity": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "observedAt": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "unit": {
+              "const": "USD per $1 hypothetical payout"
+            }
+          },
+          "required": [
+            "bid",
+            "ask",
+            "availableQuantity",
+            "observedAt",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "description": "Runtime also requires bid <= ask and observedAt no later than comparison observedAt."
+        },
+        "forecast": {
+          "type": "object",
+          "properties": {
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "basis": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            }
+          },
+          "required": [
+            "probability",
+            "basis"
+          ],
+          "additionalProperties": false,
+          "description": "Independent synthetic probability assumption, not inferred from sentiment."
+        },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "original-synthetic"
+            },
+            "externalDataUsed": {
+              "const": false
+            }
+          },
+          "required": [
+            "kind",
+            "externalDataUsed"
+          ],
+          "additionalProperties": false
+        },
+        "disclosures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "minItems": 1,
+          "maxItems": 30
+        }
+      },
+      "required": [
+        "id",
+        "mode",
+        "sourceRef",
+        "observedAt",
+        "event",
+        "sentiment",
+        "market",
+        "forecast",
+        "provenance",
+        "disclosures"
+      ],
+      "additionalProperties": false
+    },
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "triggers": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "uncertainty": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "exercise": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "triggers",
+        "uncertainty",
+        "exercise"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

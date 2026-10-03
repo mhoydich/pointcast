@@ -1,0 +1,53 @@
+# Prediction library: proposed extension contract
+
+Private planning note, 2026-10-03. The existing `pointcast.prediction-library/v0.1` package remains private, zero-network and UNLICENSED pending owner approval. This document authorizes no new collection, provider connection, registered MCP tool, public package, PR/push or publication. Parent owns those gates. Code licensing, data-use rights, API production approval, product legality and personal eligibility remain separate decisions.
+
+## Keep five material classes separate
+
+| Material class | Compatible next step | Required boundary |
+| --- | --- | --- |
+| Independently authored government facts | A dated rule tracker based on the exact government-authored notice/opinion and a source link. | Preserve entity/product/jurisdiction and preliminary/final posture. Government hosting does not make every private contribution, logo, or quoted submission government-authored. No personal access/legal clearance inferred. |
+| Canonical government economic context | Continue consuming the reviewed Business Feels snapshot and its native IDs/provenance. | Its owner alone registers new economic sources/adapters. Keep observation/reference periods, releases, retrieval and verification distinct; preserve attribution and the BLS notice. Do not rebuild a competing registry or label rates as sentiment/probabilities. |
+| Aggregate survey sentiment or expectations | First establish an exact permitted dataset/schema and measurement definition; then propose one bounded offline adapter to the canonical owner. | Dataset-specific rights and allowed uses, aggregation/geography/sample/weighting/uncertainty/revisions/suppression must be known. Census BTOS remains methodology-only/setup-required in this prototype; no numeric feed is approved by this plan. |
+| Restricted venue quotes and associated metadata | Remain disabled until exact intended-use permissions and production conditions are evidenced. | Quote access does not license descriptions, IDs, settlement text, histories, AI input or redistribution. Resolve each use separately; US/global products and individual eligibility stay separate. No inherited Gamma reader or copied SDK/venue payload fixture. |
+| Original synthetic fixtures | Continue deterministic tests and paper exercises with original counts, costs and rules. | Explicit synthetic provenance, no external data, bounded values, invented source URL absent. Never silently substitute real observations into a synthetic fixture. |
+
+## A concrete future adapter boundary
+
+Keep provider I/O outside the dependency-free arithmetic core. A future owner-approved adapter accepts a fixed dataset identifier and reviewed policy; it produces a bounded normalized observation envelope or an explicit failure. No caller-supplied URL, arbitrary headers, account operation, order helper or automatic refresh bypass belongs to the educational reader. The current prototype does not instantiate this adapter.
+
+Every future source registration should contain these facets:
+
+- **Identity:** `sourceId`, `datasetId`, `canonicalRegistry`, `registryVersion`, `materialClass`, owner, product/entity/geography and precise target definition. Canonical references remain references; a new page does not copy and maintain another supplier registry.
+- **Meaning:** unit, frequency, methodology/version, aggregation/derivation rule, sample frame and applicable population. Survey records additionally carry sample size when published, weighting, response/nonresponse caveats, uncertainty measure, suppression and revision policy. Unknown fields remain explicitly unknown.
+- **Time:** source document publication time; observation time or reference-period start/end; public release time; revision time; retrieval time; verifier/check time and method; response generation time; last attempt; last success; and dated error. A generated response cannot advance an observation or check. Future scenario/resolution windows are definitions, not future evidence.
+- **Evidence:** controlling source link and version, normalized schema version, original evidence hashes/byte counts where retention is permitted, and transformation/version provenance. Hashes identify evidence and confer no rights.
+- **Permission:** exact data/fields/purpose/geography scope; authority or license record; separately enumerated acquisition, retention, analysis, AI input/training, derived-data, display, download/redistribution and commercial uses; approved/denied/unresolved state for each. Record approving owner, approval time, review date, expiry if any and revocation handling. Unresolved or expired permission blocks that use; a retained value is displayed only if its continued retention/display is permitted.
+- **Finite operation policy:** request methods/endpoints, source quota evidence, conservative application budget, maximum records/pages/bytes, timeout, concurrency, retry/backoff limits and retention period. “No documented quota” never means unlimited. Per-data-center caching is not proof of a global quota cap; sources needing a global limit require an approved coordinator or reviewed manual acquisition.
+- **Failure:** `status`, `lastAttemptAt`, `lastSuccessAt`, `lastError:{at,message}`, completeness and missing-value reason. Retain a permitted last-good observation with its old dates, label outstanding failure/staleness, and never fill missing observations, suppressed estimates or absent depth with zero.
+
+For example, an adapter's approved output could carry `materialClass:'aggregate-survey'`, a canonical source reference, dated weighted estimates and methodology—not a field called event probability. A separate derived forecast, if later authorized, has its own target, model/version, evidence timing, uncertainty and evaluation record. A market quote has its own contract definition, observation and permitted metadata scope. They cannot be substituted for each other merely because all use percentages.
+
+Any enabled real-feed mode requires a **new explicit schema version** and migration tests. Preserve v0.1's required synthetic fixture and `networkEnabled:false`; do not reinterpret them behind a flag. A future version must name allowed modes/material classes, its actual read boundary and per-source rights states. It must also distinguish stored status at generation from current-time review age. Code license selection remains owner-approved and scoped; source rights are carried independently, never relabeled with the package's license.
+
+## Sentiment research has a different target
+
+The prototype's `(positive-negative)/total` is a descriptive balance over invented labels, and positive share is a sample share. A business survey's six-month outlook concerns its published question and sampled business population. Neither is the probability that a particular event contract settles YES. A text classifier also needs a stated unit of analysis, sample selection, target/question alignment, language/domain coverage, label definition and evaluated measurement error; access to raw text and any AI processing requires its own rights.
+
+A later predictive hypothesis must explicitly map a source-backed measurement at a known publication time to a precise future binary target. Preserve the original measure and the separately derived forecast. Evaluate on later, untouched outcomes with chronological and event-cluster separation; do not use revised releases, final settlement wording or repeated samples as if they were independent pre-forecast evidence. Compare Brier/calibration with suitable base-rate forecasts, report sampling/selection/dependence uncertainty, and record unsuccessful variants. Forecast scoring does not establish executable fills or returns. Survey sampling uncertainty, classifier error and probability calibration are different concepts.
+
+## Acceptance checklist for one future extension
+
+1. Identify the existing source/registry owner and select one exact dataset. Obtain its dated primary-source methodology/schema and intended-use permission evidence before collection; preserve unresolved scope.
+2. Approve code ownership/license scope separately. Keep private artifacts private until parent release authorization; no implied institutional certification or supplier endorsement.
+3. Register canonical IDs and allowed material class without duplicating Business Feels, Hoydich or UES lists. Shared navigation/public links remain owner-controlled until release evidence.
+4. Specify all time meanings, units, targets, derivations, rights/expiry and finite operational limits. Demonstrate that a global quota can actually be respected where required; keep secrets outside normalized/public records.
+5. Add deterministic tests for invalid/future/leaking dates, native source/category mismatch, schema and reference failures, revisions, suppression, empty/partial samples, bounds/overflow, permission expiry, source failure, unchanged last-good evidence and input immutability. No fixture may contain unapproved venue/social payloads.
+6. Make UI/downloads preserve source, rights, observation/release/retrieval/check dates, methodology, uncertainty, completeness and generation-time status. A local-age badge must preserve known failures. Analytical EV must state its full hypothetical fill assumption and separate actual depth/queue/impact limits.
+7. Independently review rights, mathematics, schema/source integrity, security and accessible/no-JavaScript/mobile/reduced-motion behavior. Document real-feed limitations and version migration. Only then seek the parent's concrete publication decision and current-main serialized release review; this roadmap performs none of them.
+
+## Current private prototype review
+
+The staged facade preserves the selected canonical evidence and explicit unavailable/error branch. Static EV defaults match the core: conditional YES range [0.50,0.70], 5% void probability, $0.56 refund, $0.55 ask, $0.01 slippage, $0.02 fee and 100 units produce expected net [-$7.70,+$11.30]. The Brier default is 0.1250 for the four invented outcomes.
+
+One material finding was reported and repaired by the parent: browser recomputation of rule age dropped retained failures. Final markup carries the validated failed-state marker and explanatory failure text; the client preserves stale status for that failure while keeping invalid/future inputs unavailable. The paper lab now explicitly separates its assumed full quantity from the independently displayed 60-unit toy depth and excludes real fills, queues and market impact. Source inspection and independent arithmetic confirm these fixes; this note makes no browser, full-build or publication claim.
