@@ -1,0 +1,38 @@
+---
+import { safeSourceUrl, sourceDate, evidenceFreshness } from '../../lib/explorer-evidence.mjs';
+interface Props { sources: any[]; heading?: string; }
+const freshnessAsOf=new Date().toISOString();
+const {sources, heading='Evidence, dates & permissions'}=Astro.props;
+---
+<section class="evidence-section" id="source-evidence" aria-labelledby="source-evidence-title">
+  <p class="kicker">SOURCE DESK</p><h2 id="source-evidence-title">{heading}</h2>
+  <p class="muted">Observation dates belong to the evidence. A page rebuild does not refresh a source. Status, delivery and verification are shown separately. Freshness is checked when this page opens; “current at observation” refers to the saved source date.</p>
+  <div class="evidence-list">{sources.map(source => <details class="evidence-source">
+    <summary><span>{source.title || (source.publisher ? `${source.publisher} · ${source.id}` : source.id)}</span><span class="tag" data-evidence-status data-source-status={source.sourceStatus} data-observed-at={source.observedAt} data-expires-at={source.expiresAt} data-evidence-class={source.evidenceClass}>{evidenceFreshness(source,freshnessAsOf)==='current'?'current at observation':evidenceFreshness(source,freshnessAsOf)} · {source.evidenceClass || 'unclassified'}</span></summary>
+    <div class="evidence-body">
+      <dl><div><dt>Source ID</dt><dd><code>{source.id}</code></dd></div>
+      <div><dt>Scope</dt><dd>{source.network || source.geographicScope || 'Not specified'}</dd></div>
+      <div><dt>Published</dt><dd>{sourceDate(source.publishedAt)}</dd></div>
+      <div><dt>Observed</dt><dd>{sourceDate(source.observedAt)}</dd></div>
+      <div><dt>Reference period</dt><dd>{source.referencePeriod || 'Not recorded'}</dd></div>
+      <div><dt>Expires</dt><dd>{sourceDate(source.expiresAt)}</dd></div>
+      <div><dt>Delivery</dt><dd>{source.fetchStatus || 'not attempted'} · {source.accessStatus || 'unknown'}</dd></div>
+      <div><dt>Verification</dt><dd>{source.verificationLevel || 'publisher claim'}</dd></div>
+      <div><dt>Rights</dt><dd>{source.licenseStatus || 'Unresolved; follow source link'}</dd></div>
+      <div><dt>Attribution</dt><dd>{source.attribution || source.publisher}</dd></div>
+      <div><dt>Content SHA-256</dt><dd><code>{source.contentSha256 || 'Not captured; no byte-identity claim'}</code></dd></div></dl>
+      <div class="actions">{source.allowSourceNavigation !== false && safeSourceUrl(source.canonicalUrl) && <a href={safeSourceUrl(source.canonicalUrl)}>Open original evidence ↗</a>}{safeSourceUrl(source.licenseUrl) && <a href={safeSourceUrl(source.licenseUrl)}>Rights / terms ↗</a>}</div>
+      {source.allowSourceNavigation === false && <p class="muted"><code>{source.canonicalUrl}</code><br/>{source.navigationDisabledReason}</p>}
+      {source.note && <p class="muted">{source.note}</p>}
+    </div>
+  </details>)}</div>
+</section>
+
+<script>
+  import {evidenceFreshness} from '../../lib/explorer-evidence.mjs';
+  document.querySelectorAll<HTMLElement>('[data-evidence-status]').forEach(label=>{
+    const source={sourceStatus:label.dataset.sourceStatus,observedAt:label.dataset.observedAt,expiresAt:label.dataset.expiresAt};
+    const status=evidenceFreshness(source,new Date().toISOString());
+    label.textContent=`${status==='current'?'current at observation':status} · ${label.dataset.evidenceClass||'unclassified'}`;
+  });
+</script>

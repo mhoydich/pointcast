@@ -1,0 +1,121 @@
+---
+import ExplorerLayout from '../layouts/ExplorerLayout.astro';
+import EvidenceDrawer from '../components/explorers/EvidenceDrawer.astro';
+import data from '../data/neighborhood-signals.json';
+import { signalState, sourceState } from '../data/neighborhood-signals.mjs';
+const sources = data.sources.map(source => ({ ...source, sourceStatus: sourceState(source) }));
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const coffee = data.signals.filter(s => s.category === 'coffee');
+const mapPoint = (p: { lat: number; lon: number }) => ({ x: 240 + (p.lon - data.coverage.center.longitude) * Math.cos(data.coverage.center.latitude * Math.PI / 180) * 69.1 / 25 * 190, y: 220 - (p.lat - data.coverage.center.latitude) * 69.1 / 25 * 190 });
+---
+<ExplorerLayout title="Neighborhood Signals" description="A bounded El Segundo signal desk: dated civic references, eleven coffee listings, and historical climate context with sources." eyebrow="Local desk · edition 01" accent="#345b41">
+  <header class="explorer-hero neighborhood-hero">
+    <div>
+      <p class="kicker">El Segundo / 25-mile orientation / October 4, 2026 UTC</p>
+      <h1>Neighborhood<br/><span>Signals.</span></h1>
+      <p class="lede">A small desk for a place that keeps changing. Look at the date, read the source, then make your own short list.</p>
+      <div class="actions"><a class="btn" href="#signals">Open the desk ↓</a><a class="btn" href="#source-evidence">Read the evidence</a></div>
+      <p class="muted">Pinned public-source edition. Partial coverage; no weekly schedule installed.</p>
+    </div>
+    <figure class="signal-stamp" aria-labelledby="stamp-caption">
+      <svg viewBox="0 0 320 320" role="img" aria-labelledby="stamp-title stamp-desc"><title id="stamp-title">An original neighborhood signal stamp</title><desc id="stamp-desc">Three schematic rings surround a civic-center point, with a coffee cup and small signal marks.</desc><circle cx="160" cy="160" r="135" fill="#dce5ce" stroke="#345b41" stroke-width="2"/><circle cx="160" cy="160" r="96" fill="none" stroke="#345b41" stroke-dasharray="3 8"/><circle cx="160" cy="160" r="52" fill="#f6f2e8" stroke="#345b41"/><path d="M137 141h39v31q-20 20-39 0zm39 5h12v18h-12M129 187h64" fill="none" stroke="#345b41" stroke-width="4"/><path d="M139 129v-12m17 12v-20m17 20v-12M69 112h15m-7-7v15M238 211h15m-7-7v15" stroke="#345b41" stroke-width="3"/><text x="160" y="56" text-anchor="middle" fill="#345b41" font-size="13">EL SEGUNDO · ISSUE 01</text><text x="160" y="279" text-anchor="middle" fill="#345b41" font-size="13">SMALL SET · OPEN SOURCES</text></svg>
+      <figcaption id="stamp-caption">Original schematic art · no measured service coverage.</figcaption>
+    </figure>
+  </header>
+
+  <section class="neighborhood-summary grid" aria-label="Edition coverage">
+    <div class="stat"><strong>2</strong><span>civic references</span><small>Schedule + archive; no outcomes reviewed</small></div>
+    <div class="stat"><strong>11</strong><span>coffee listings</span><small>Selected sample, observed October 3</small></div>
+    <div class="stat"><strong>0</strong><span>verified opening announcements</span><small>No inference about unreported openings</small></div>
+  </section>
+
+  <section class="panel edition-boundary" aria-labelledby="boundary-title"><p class="kicker">What this edition can establish</p><h2 id="boundary-title">A listing is a starting point.</h2><p>An opening announcement, a permit, an approved project and an operating storefront are different claims. This edition contains an official meeting listing and archive metadata, plus dated coffee place references. Current stock, physical accessibility and operating service remain unknown.</p><p class="muted">City news access failed during review. That gap does not establish an absence of local changes or disruptions. <a href="https://www.elsegundo.org/">Open the City public site ↗</a></p></section>
+
+  <section id="signals" aria-labelledby="signals-title">
+    <div class="desk-heading"><div><p class="kicker">01 / The signal desk</p><h2 id="signals-title">Read nearby.</h2></div><p class="muted">All dates stay attached.<br/>A source link opens the publisher.</p></div>
+    <form id="signal-filters" class="panel signal-filters" hidden role="search" aria-label="Filter the dated signal desk">
+      <label>Category<select id="signal-category"><option value="all">All signals</option><option value="civic">Civic references</option><option value="coffee">Coffee listings</option></select></label>
+      <label>Distance from City Hall<select id="signal-radius"><option value="25">Within 25 miles</option><option value="10">Within 10 miles</option><option value="5">Within 5 miles</option><option value="1">Within 1 mile</option></select></label>
+      <label class="signal-search">Search name or area<input id="signal-query" type="search" maxlength="100" autocomplete="off" placeholder="Try El Segundo"/></label>
+      <button class="btn" id="clear-filters" type="button">Clear filters</button>
+    </form>
+    <p id="signal-count" class="muted" role="status" aria-live="polite">13 source-linked records in this edition.</p>
+    <noscript><p class="panel">The full dated signal list, climate table and source drawer are available here. Filtering and private shortlist export require JavaScript. You can download the <a href="/neighborhood-signals.json">public edition JSON</a>.</p></noscript>
+    <div class="signal-desk">
+      <aside class="panel radius-panel" aria-labelledby="radius-title"><p class="kicker">Orientation / approximate points</p><h3 id="radius-title">A circle, not a census.</h3>
+        <svg viewBox="0 0 480 440" role="img" aria-labelledby="radius-map-title radius-map-desc"><title id="radius-map-title">Eleven selected coffee listings within 25 miles of El Segundo City Hall</title><desc id="radius-map-desc">A schematic orientation circle with numbered approximate public address points. Each numbered place has an equivalent text entry below. This is not a street map, municipal boundary, or route.</desc><circle cx="240" cy="220" r="190" fill="#e4ead9" stroke="#345b41" stroke-width="2"/><circle cx="240" cy="220" r="76" fill="none" stroke="#82947a" stroke-dasharray="4 5"/><path d="M50 220h380M240 30v380" stroke="#b1bca4"/><text x="240" y="22" text-anchor="middle" fill="#345b41">N</text><text x="241" y="424" text-anchor="middle" fill="#345b41">25 miles · schematic</text><circle cx="240" cy="220" r="4" fill="#345b41"/>{coffee.map((s,i) => { const p=mapPoint(s.approximatePoint); const n=i+1; const offsetX=n===1 ? -18 : n===2 ? 18 : n===3 ? 18 : 0; const offsetY=n<4 ? (n===3 ? 14 : -13) : 0; return <g data-orientation-id={s.id}><circle cx={p.x} cy={p.y} r="3" fill="#345b41"/><path d={`M${p.x} ${p.y}l${offsetX} ${offsetY}`} stroke="#345b41"/><circle cx={p.x+offsetX} cy={p.y+offsetY} r="10" fill="#f6f2e8" stroke="#345b41"/><text x={p.x+offsetX} y={p.y+offsetY+4} text-anchor="middle" fill="#223b2d" font-size="10">{n}</text></g>; })}</svg>
+        <ol class="radius-list">{coffee.map(s => <li data-orientation-id={s.id}><a href={`#signal-${s.id}`}>{s.title}</a><span>{s.distanceMiles.toFixed(1)} mi</span></li>)}</ol><p class="muted">City Hall reference: 33.91992025096, −118.415864992665. Distances reuse Coffee Atlas WGS84 calculations; dots are rounded approximate address points. No device location is requested.</p>
+      </aside>
+      <div class="signal-cards">{data.signals.map(signal => <article class="panel signal-card" id={`signal-${signal.id}`} data-signal-id={signal.id} data-category={signal.category} data-distance={signal.distanceMiles} data-expires={signal.expiresAt} data-event-start={signal.eventStart} data-original-status={signal.status}>
+        <div class="card-meta"><span class="tag">{signal.category === 'coffee' ? 'Coffee / baseline' : 'Civic / reference'}</span><span class="signal-state">{signalState(signal)}</span></div>
+        <h3>{signal.title}</h3><p class="place-line">{signal.publicPlace} · {signal.distanceMiles < .1 ? 'near City Hall' : `${signal.distanceMiles.toFixed(1)} mi`}</p><p>{signal.claim}</p>
+        <dl class="signal-facts"><div><dt>Previous fact</dt><dd>{signal.priorFact || 'No prior observation in this edition'}</dd></div><div><dt>Recorded fact</dt><dd>{signal.currentFact}</dd></div><div><dt>Observed</dt><dd><time datetime={signal.observedAt}>{signal.observedAt}</time>{signal.category === 'coffee' ? ' · inherited Coffee Atlas observation' : ' · official archive metadata'}</dd></div><div><dt>Check again by</dt><dd><time datetime={signal.expiresAt}>{signal.expiresAt.slice(0,10)} UTC</time>{signal.id === 'council-oct-6' ? ' · schedule becomes unconfirmed once its listed start passes' : ''}</dd></div>{signal.category === 'coffee' && <div><dt>Service / access / stock</dt><dd>Unknown / unknown / unknown</dd></div>}</dl>
+        {signal.id === 'council-oct-6' && <p class="muted">5:55 PM is the archive’s displayed time. America/Los_Angeles is an editorial local-time assumption; verify the agenda before planning.</p>}
+        <div class="actions"><a class="btn" href={signal.sourceUrl}>Check latest at source ↗</a><button class="btn shortlist-toggle" type="button" aria-pressed="false" data-id={signal.id} hidden>Add to short list</button></div>
+        <p class="muted">Evidence: {signal.evidenceRefs.map((id,i) => <span>{i ? ' · ' : ''}<a href="#source-evidence">{id}</a></span>)}</p>
+      </article>)}<p id="signals-empty" class="panel" hidden>No records match these filters. This says nothing about places outside the selected source set.</p></div>
+    </div>
+  </section>
+
+  <section class="weather-context panel" aria-labelledby="weather-title"><div><p class="kicker">02 / Climate context · not current weather</p><h2 id="weather-title">October has a history.</h2><p>LAX 1991–2020 monthly climate normals are one historical station reference. They do not describe today, every street, an active alert or the full 25-mile radius.</p><div class="climate-stats"><div><strong>74.4°F</strong><span>Normal daily high</span></div><div><strong>59.8°F</strong><span>Normal daily low</span></div><div><strong>0.49 in</strong><span>Normal monthly rain</span></div></div><p class="muted">NOAA NCEI, USW00023174 · historical snapshot observed October 2, 2026.</p><p><strong>Current weather: unknown.</strong> The runtime adapter is unverified and disabled. No forecast or alert query has been run by this explorer; no all-clear can be inferred.</p><div class="actions"><a class="btn" href="https://www.weather.gov/lox/">Check official NWS weather ↗</a><a class="btn" href="/weather-atlas/">Historical Weather Atlas ↗</a></div></div><div><details><summary>Read all twelve historical months</summary><div class="climate-table-wrap"><table><caption>LAX station normals · 1991–2020 · historical, not a forecast</caption><thead><tr><th scope="col">Month</th><th scope="col">High °F</th><th scope="col">Low °F</th><th scope="col">Rain in</th></tr></thead><tbody>{monthNames.map((month,i) => <tr><th scope="row">{month}</th><td>{data.weather.monthly.highF[i].toFixed(1)}</td><td>{data.weather.monthly.lowF[i].toFixed(1)}</td><td>{data.weather.monthly.precipIn[i].toFixed(2)}</td></tr>)}</tbody></table></div></details><p class="muted">Weather Atlas retains its older reference point (33.9192, −118.4165) and haversine radius method. That provenance is separate from this desk’s Coffee Atlas City Hall/WGS84 distances.</p></div></section>
+
+  <section id="private-shortlist" class="panel shortlist-panel" hidden aria-labelledby="shortlist-title"><p class="kicker">03 / Keep a private short list</p><h2 id="shortlist-title">For your own next look.</h2><p>Selections and notes stay in page memory. Reloading clears them. Export downloads a file on your device; nothing is sent to a server.</p><p id="shortlist-count" role="status" aria-live="polite">0 records selected.</p><ul id="shortlist-items"></ul><label for="shortlist-note">Private note (up to 1,500 characters)</label><textarea id="shortlist-note" maxlength="1500" rows="3" autocomplete="off" placeholder="What would you like to verify next?"></textarea><div class="actions"><button class="btn" type="button" id="shortlist-export">Export short list JSON</button><button class="btn" type="button" id="shortlist-reset">Reset selections and note</button><a class="btn" href="/neighborhood-signals.json" download>Download public edition</a></div><p id="shortlist-message" class="muted" role="status" aria-live="polite"></p></section>
+
+  <section class="panel" aria-labelledby="refresh-title"><p class="kicker">Manual review / no background feed</p><h2 id="refresh-title">Check latest. Keep the dates.</h2><p>Source links are explicit manual checks. Opening a publisher does not refresh this edition or its observation timestamps. Revised editorial cards need source review. Proposed review budgets are one day for civic facts and seven days for merchant listings; event deadlines take priority. A 15-minute weather target is a future design budget, with no adapter installed.</p><div class="actions"><a class="btn" href="https://elsegundo.granicus.com/ViewPublisher.php?view_id=10">Council archive ↗</a><a class="btn" href="/ues/coffee/">Full Coffee Atlas ↗</a><a class="btn" href="/neighborhood-signals/sources.json">Permissions + refresh JSON</a></div></section>
+  <EvidenceDrawer sources={sources} heading="Sources, rights and freshness"/>
+</ExplorerLayout>
+
+<script>
+  import data from '../data/neighborhood-signals.json';
+  import { matchesFilters, makeShortlistExport, signalState, MAX_NOTE_LENGTH } from '../data/neighborhood-signals.mjs';
+  const selected = new Set<string>();
+  const category = document.querySelector<HTMLSelectElement>('#signal-category')!;
+  const radius = document.querySelector<HTMLSelectElement>('#signal-radius')!;
+  const query = document.querySelector<HTMLInputElement>('#signal-query')!;
+  const note = document.querySelector<HTMLTextAreaElement>('#shortlist-note')!;
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('.signal-card'));
+  const toggles = Array.from(document.querySelectorAll<HTMLButtonElement>('.shortlist-toggle'));
+  const known = new Map(data.signals.map(s => [s.id, s]));
+  const orientationEntries = Array.from(document.querySelectorAll<Element>('[data-orientation-id]'));
+  document.querySelector<HTMLElement>('#signal-filters')!.hidden = false;
+  document.querySelector<HTMLElement>('#private-shortlist')!.hidden = false;
+  toggles.forEach(button => button.hidden = false);
+  document.querySelector<HTMLFormElement>('#signal-filters')!.addEventListener('submit', e => e.preventDefault());
+  function filter() {
+    let visible = 0;
+    cards.forEach(card => {
+      const signal = known.get(card.dataset.signalId!);
+      card.hidden = !signal || !matchesFilters(signal, { category: category.value, radius: Number(radius.value), query: query.value.slice(0,100) });
+      if (!card.hidden) visible++;
+      const state = card.querySelector<HTMLElement>('.signal-state');
+      if (signal && state) state.textContent = signalState(signal);
+    });
+    orientationEntries.forEach(entry => { const signal = known.get(entry.getAttribute('data-orientation-id')!); entry.toggleAttribute('hidden', !signal || !matchesFilters(signal, { category: category.value, radius: Number(radius.value), query: query.value.slice(0,100) })); });
+    document.querySelector<HTMLElement>('#signal-count')!.textContent = `${visible} of ${data.signals.length} source-linked records shown. Coverage remains partial.`;
+    document.querySelector<HTMLElement>('#signals-empty')!.hidden = visible > 0;
+  }
+  category.addEventListener('change', filter); radius.addEventListener('change', filter); query.addEventListener('input', filter);
+  document.querySelector('#clear-filters')!.addEventListener('click', () => { category.value='all'; radius.value='25'; query.value=''; filter(); });
+  function renderShortlist() {
+    const list = document.querySelector<HTMLElement>('#shortlist-items')!;
+    list.replaceChildren();
+    for (const signal of data.signals.filter(s => selected.has(s.id))) {
+      const li = document.createElement('li'); li.textContent = `${signal.title} · observed ${signal.observedAt}`; list.append(li);
+    }
+    toggles.forEach(button => { const active=selected.has(button.dataset.id!); button.setAttribute('aria-pressed', String(active)); button.textContent=active ? 'Remove from short list' : 'Add to short list'; });
+    document.querySelector<HTMLElement>('#shortlist-count')!.textContent = `${selected.size} record${selected.size===1?'':'s'} selected.`;
+  }
+  toggles.forEach(button => button.addEventListener('click', () => { const id=button.dataset.id!; if (!known.has(id)) return; selected.has(id) ? selected.delete(id) : selected.add(id); renderShortlist(); }));
+  document.querySelector('#shortlist-reset')!.addEventListener('click', () => { selected.clear(); note.value=''; renderShortlist(); document.querySelector<HTMLElement>('#shortlist-message')!.textContent='Selections and note cleared from page memory.'; });
+  document.querySelector('#shortlist-export')!.addEventListener('click', () => {
+    const payload=makeShortlistExport({ edition:data.edition, selectedIds:[...selected], signals:data.signals, sources:data.sources, note:note.value.slice(0,MAX_NOTE_LENGTH) });
+    const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+    const anchor=document.createElement('a'); anchor.href=url; anchor.download='neighborhood-signals-private-shortlist.json'; anchor.click(); URL.revokeObjectURL(url);
+    document.querySelector<HTMLElement>('#shortlist-message')!.textContent='Private JSON export requested. The edition dates and unknowns are preserved.';
+  });
+  filter();
+</script>
+
+<style>
+  .neighborhood-hero{display:grid;grid-template-columns:1.5fr .7fr;align-items:center;gap:2rem}.neighborhood-hero h1 span{color:#345b41}.signal-stamp{margin:0;max-width:330px}.signal-stamp svg{width:100%;height:auto}.signal-stamp figcaption{font-size:.75rem;color:#50614e;text-align:center}.neighborhood-summary{margin:2rem 0}.neighborhood-summary .stat strong{font-size:2.5rem}.stat span,.stat small{display:block}.neighborhood-summary .stat span{font-size:16px;letter-spacing:normal;font-weight:600;line-height:1.3}.neighborhood-summary .stat small{font-size:13px;letter-spacing:normal;font-weight:400}.stat small{margin-top:.5rem;color:#50614e;line-height:1.5}.edition-boundary{border-left:5px solid #345b41}.desk-heading{display:flex;justify-content:space-between;align-items:end;gap:1rem;margin:3rem 0 1rem}.desk-heading h2{margin:0}.signal-filters{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}.signal-filters label{flex:1;min-width:160px;font-size:.85rem}.signal-filters input,.signal-filters select,.shortlist-panel textarea{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:.65rem;background:#fffcf5;color:#223b2d;border:1px solid #82947a;border-radius:0;font:inherit}.signal-search{flex:1.5!important}.signal-desk{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.6fr);gap:1.3rem;align-items:start}.radius-panel{position:sticky;top:1rem}.radius-panel svg{width:100%;height:auto}.radius-list{padding-left:1.5rem;font-size:.8rem}.radius-list li{padding:.3rem 0}.radius-list span{display:block;color:#50614e}.radius-list a{overflow-wrap:anywhere}.signal-cards{display:grid;gap:1rem}.signal-card h3{font-size:1.45rem;line-height:1.2;margin:.8rem 0}.card-meta{display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.72rem}.signal-state{color:#4b5747;border-bottom:1px dotted #82947a}.place-line{font-size:.82rem;color:#50614e}.signal-facts{font-size:.8rem;border-top:1px solid #d2d9c6}.signal-facts div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:.7rem;padding:.5rem 0;border-bottom:1px solid #d2d9c6}.signal-facts dt{color:#50614e}.signal-facts dd{margin:0;overflow-wrap:anywhere}.signal-card .btn{font-size:.8rem}.signal-card .muted{font-size:.75rem;overflow-wrap:anywhere}.weather-context{display:grid;grid-template-columns:1.4fr 1fr;gap:2rem;background:#e7ecdc!important;margin-top:3rem}.climate-stats{display:flex;gap:1.3rem;flex-wrap:wrap;margin:1.5rem 0}.climate-stats strong{display:block;font-size:1.8rem}.climate-stats span{display:block;font-size:.75rem;color:#50614e}.climate-table-wrap{overflow-x:auto}.climate-table-wrap table{width:100%;font-size:.8rem;border-collapse:collapse}.climate-table-wrap caption{padding:1rem 0;text-align:left}.climate-table-wrap th,.climate-table-wrap td{text-align:left;padding:.4rem;border-bottom:1px solid #b5c0a5}.shortlist-panel{margin-top:2rem}.shortlist-panel textarea{margin:.5rem 0 1rem;resize:vertical}.shortlist-panel label{font-size:.85rem}.shortlist-panel li{padding:.3rem 0}.actions{flex-wrap:wrap}.signal-card[hidden],.signal-filters[hidden],.shortlist-panel[hidden],button[hidden],[hidden]{display:none!important}@media(max-width:760px){.neighborhood-hero{grid-template-columns:1fr;gap:.5rem}.signal-stamp{max-width:190px;justify-self:end;display:none}.neighborhood-summary{grid-template-columns:1fr}.signal-desk{grid-template-columns:1fr}.radius-panel{position:static}.radius-panel svg{max-height:290px}.radius-list{columns:2;column-gap:1.3rem}.radius-list li{break-inside:avoid}.desk-heading{display:block}.desk-heading>.muted{margin-top:.8rem}.signal-filters{gap:.8rem}.signal-filters label{min-width:100%;flex:auto}.weather-context{grid-template-columns:1fr;gap:1rem}.signal-facts div{grid-template-columns:85px minmax(0,1fr)}.card-meta{flex-wrap:wrap}.climate-stats{gap:1rem}.climate-stats strong{font-size:1.5rem}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}@media print{.signal-filters,.shortlist-panel,.shortlist-toggle{display:none!important}.signal-desk,.weather-context{display:block}.radius-panel{position:static}.signal-card{break-inside:avoid}.signal-card[hidden]{display:block!important}}
+</style>

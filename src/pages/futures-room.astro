@@ -1,0 +1,84 @@
+---
+import ExplorerLayout from '../layouts/ExplorerLayout.astro';
+import EvidenceDrawer from '../components/explorers/EvidenceDrawer.astro';
+import { FUTURES_CASES, FUTURES_SOURCES, FUTURES_EDITION, FUTURES_MODEL_VERSION, FUTURES_BOUNDARIES, caseDefaults } from '../data/futures-room.mjs';
+import { compareFuturesCase, formatFuturesValue } from '../lib/futures-room.mjs';
+import '../styles/futures-room.css';
+const cases = FUTURES_CASES.map(item => ({ ...item, a: caseDefaults(item.id), b: caseDefaults(item.id, true), comparison: compareFuturesCase(item.id, caseDefaults(item.id), caseDefaults(item.id, true)) }));
+---
+<ExplorerLayout title="2027 Futures Room" description="Three synthetic local scenarios for spaces, clothing and a fictional café. Change assumptions, compare tradeoffs and keep inputs private in your browser." eyebrow="POINTCAST / SCENARIO LAB 03" accent="#5842bf">
+  <div class="futures-room" data-futures-room>
+    <section class="explorer-hero futures-hero" aria-labelledby="futures-title">
+      <div class="futures-hero-copy">
+        <p class="kicker">A SMALL LAB FOR POSSIBLE CHOICES</p>
+        <h1 id="futures-title">2027<br />Futures Room<span aria-hidden="true">.</span></h1>
+        <p class="lede">Change an assumption.<br />See what it asks of the rest.</p>
+        <p class="futures-intro">A room, a clothing capsule, a corner café. Three explicitly synthetic cases to explore time, materials, care and cost.</p>
+        <div class="futures-edition"><span class="tag">SYNTHETIC SCENARIOS</span><span>2027 is a horizon, never a forecast.</span></div>
+      </div>
+      <figure class="futures-hero-figure">
+        <div class="futures-art" aria-hidden="true"><span class="art-orbit"></span><span class="art-block"></span><span class="art-sheet"></span><span class="art-cylinder"></span><span class="art-dot"></span><span class="art-axis"></span><span class="art-label">A ↔ B</span></div>
+        <figcaption>Original CSS form study · abstract choices, no pictured property or product.</figcaption>
+      </figure>
+    </section>
+
+    <nav class="futures-case-nav grid" aria-label="Choose a scenario case">
+      {cases.map(item => <a href={`#case-${item.id}`} class={`futures-case-link case-${item.id}`}><span class="kicker">{item.number} / {item.caseType}</span><span class={`mini-art mini-${item.id}`} aria-hidden="true"></span><strong>{item.title}</strong><span class="muted">{item.subtitle} ↘</span></a>)}
+    </nav>
+
+    <section class="futures-private panel" aria-labelledby="private-title">
+      <div><p class="kicker">YOUR PRIVATE WORKBENCH</p><h2 id="private-title">Keep the experiment yours.</h2><p data-js-explanation>Read the baseline comparisons below. JavaScript enables editing and local save/export controls.</p><p class="muted">Inputs and notes start in memory. Save keeps an explicit copy in this browser; load restores it only when you ask. Export creates a local JSON file. No tracking or input transmission.</p></div>
+      <div class="futures-private-actions"><div class="actions">
+        <button type="button" data-save-device data-js-control disabled>Save on this device</button>
+        <button type="button" data-load-device data-js-control disabled>Load device copy</button>
+        <button type="button" data-export-private data-js-control disabled>Export private JSON</button>
+        <button type="button" data-erase-device data-js-control disabled>Reset + erase device copy</button>
+      </div><p class="muted" data-private-status role="status" aria-live="polite">Memory mode · no saved copy is read automatically.</p><p class="muted">Shared-device note: a saved copy can be read by someone with access to this browser. Erase removes this edition’s saved copy.</p></div>
+      <noscript><p class="futures-nojs">JavaScript is off. The full defaults, calculations, constraints and evidence remain readable. Editing, saving and exporting need JavaScript.</p></noscript>
+    </section>
+
+    {cases.map(item => <section id={`case-${item.id}`} data-futures-case={item.id} class={`futures-case case-${item.id}`} aria-labelledby={`title-${item.id}`}>
+      <header class="futures-case-header"><div><p class="kicker">CASE {item.number} / SYNTHETIC / HORIZON 2027</p><h2 id={`title-${item.id}`}>{item.title}</h2><p>{item.summary}</p></div><div class={`mini-art mini-${item.id}`} aria-hidden="true"></div></header>
+      <div class="futures-scenarios">
+        {(['a', 'b'] as const).map(scenario => <article class={`futures-scenario scenario-${scenario}`} data-scenario={scenario} aria-labelledby={`scenario-${item.id}-${scenario}`}>
+          <header><p class="kicker">{scenario === 'a' ? 'START WITH THE SEED' : 'TRY A DIFFERENT ASSUMPTION'}</p><h3 id={`scenario-${item.id}-${scenario}`}><span class="futures-scenario-letter">{scenario.toUpperCase()}</span> {scenario === 'a' ? 'The baseline' : 'The alternative'}</h3></header>
+          <dl class="futures-output-grid">{item.comparison[scenario].outputs.map(output => <div><dt>{output.label}</dt><dd data-output={output.id}>{formatFuturesValue(output.value, output.unit)}</dd><span>{output.unit}</span></div>)}</dl>
+          <ul class="futures-checks" data-checks>{item.comparison[scenario].checks.map(check => <li data-check-status={check.status}><strong>{check.label}</strong><span>{check.detail}</span></li>)}</ul>
+          <details class="futures-assumptions"><summary>Edit {scenario.toUpperCase()} assumptions <span aria-hidden="true">↗</span></summary>
+            <fieldset data-js-control disabled><legend class="sr-only">Scenario {scenario.toUpperCase()} assumptions for {item.title}</legend>
+              {item.assumptions.map(field => <div class="futures-field"><label for={`input-${item.id}-${scenario}-${field.id}`}>{field.label}<span>{field.unit}</span></label>
+                {field.type === 'choice'
+                  ? <select id={`input-${item.id}-${scenario}-${field.id}`} data-assumption={field.id} aria-describedby={`hint-${item.id}-${scenario}-${field.id}`}>{field.allowedRange.map(value => <option value={value} selected={item[scenario][field.id] === value}>{value}</option>)}</select>
+                  : <input id={`input-${item.id}-${scenario}-${field.id}`} type="number" inputmode="decimal" required min={field.allowedRange[0]} max={field.allowedRange[1]} step={field.step} value={item[scenario][field.id]} data-assumption={field.id} aria-describedby={`hint-${item.id}-${scenario}-${field.id}`} />}
+                <small id={`hint-${item.id}-${scenario}-${field.id}`}>{field.rationale} <span>Origin: {field.defaultOrigin}.</span></small>
+              </div>)}
+            </fieldset>
+          </details>
+          <p class="futures-errors" data-errors role="status" aria-live="polite" hidden></p>
+        </article>)}
+      </div>
+      <div class="futures-comparison panel"><header><p class="kicker">COMPARE / B MINUS A</p><h3>What changes?</h3><p class="muted" data-comparison-summary aria-live="polite">{item.comparison.changedInputs.length} changed assumptions. B minus A; arithmetic only, real-world feasibility remains unknown.</p></header>
+        <dl class="futures-deltas">{item.comparison.deltas.map(output => <div><dt>{output.label}</dt><dd data-delta={output.id}>{formatFuturesValue(output.value, output.unit, true)}</dd></div>)}</dl>
+        <details class="futures-change-list"><summary>Inspect changed inputs</summary><ul data-changed-inputs>{item.comparison.changedInputs.map(input => <li>{input.label}: {input.a} → {input.b} {input.unit}{input.delta === null ? '' : ` (${input.delta > 0 ? '+' : ''}${input.delta} ${input.deltaMeaning})`}.</li>)}</ul></details>
+        <div class="actions"><button type="button" data-copy-a data-js-control disabled>Copy A to B</button><button type="button" data-reset-case data-js-control disabled>Reset this case</button></div>
+      </div>
+      <div class="futures-case-context">
+        <details class="futures-constraint-drawer"><summary>Constraints, tradeoffs & exclusions</summary><div>
+          <p class="muted">Knobs change the paper model. They cannot turn unknown permission, safety, access or material evidence into verification.</p>
+          <ul class="futures-constraints">{item.constraints.map(constraint => <li><span class="tag">{constraint.status}</span><div><strong>{constraint.title}</strong><p>{constraint.detail}</p></div></li>)}</ul>
+          <h3>People and tradeoffs</h3><ul>{item.tradeoffs.map(tradeoff => <li>{tradeoff}</li>)}</ul>
+          <h3>Outside this model</h3><ul>{item.exclusions.map(exclusion => <li>{exclusion}</li>)}</ul>
+          <h3>Evidence behind the case</h3>{item.claims.map(claim => <p>{claim.claim}</p>)}<div class="actions">{FUTURES_SOURCES.filter(source => item.evidenceRefs.includes(source.id)).map(source => <a href={source.canonicalUrl}>{source.title} ↗</a>)}</div><p class="muted">Pinned evidence references: {item.evidenceRefs.join(', ')}. <a href={`/futures-room/cases/${item.id}.json`}>Read this public case as JSON</a>.</p>
+        </div></details>
+        <details class="futures-notes"><summary>Private case notes</summary><div><label for={`notes-${item.id}`}>What would need evidence before this idea becomes practical?</label><textarea id={`notes-${item.id}`} data-private-notes data-js-control disabled maxlength="2000" rows="4" placeholder="Optional notes stay in memory until you explicitly save or export."></textarea><p class="muted">Up to 2,000 characters. No contact, financial or household details are required.</p></div></details>
+      </div>
+    </section>)}
+
+    <section class="futures-method panel" aria-labelledby="model-title"><p class="kicker">MODEL NOTES / EDITION {FUTURES_EDITION}</p><h2 id="model-title">A calculation is a question.</h2><p>The room uses 52 ÷ 12 weeks per model month and floors the count of full sessions. Area is a sketch allowance, never lawful occupancy. Clothing costs combine assumed meters, sewing hours and listed sample costs; pattern panels are a separate complexity question.</p><p>The café keeps full precision until display: ticket × daily transactions × days gives revenue; contribution removes the variable share; the result subtracts fixed costs. Daily break-even rounds up to a whole transaction. Fixed costs already include all scheduled labor and occupancy. A cost-share move from 30% to 35% is five percentage points.</p><p class="muted">{FUTURES_BOUNDARIES.sourceDates} Model: <code>{FUTURES_MODEL_VERSION}</code>. Cases stay pinned when you save; no update scheduler or silent rebase is installed. <a href="/futures-room.json">Public case index JSON</a>.</p></section>
+    <EvidenceDrawer sources={FUTURES_SOURCES} heading="The evidence keeps its own date." />
+    <p class="muted futures-provenance">{FUTURES_BOUNDARIES.art} No investment offers, probabilities or guaranteed outcomes. These synthetic cases do not establish available rooms, available garments or viable businesses.</p>
+  </div>
+  <script>
+    import '../scripts/futures-room.mjs';
+  </script>
+</ExplorerLayout>
