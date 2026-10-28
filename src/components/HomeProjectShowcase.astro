@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import catalog from '../data/home-latest-projects.json';
-import { getPublishedProjects } from '../lib/home-published-projects.mjs';
+import { DISCOVERY_FACETS, getHomeDiscovery } from '../lib/home-project-showcase.mjs';
 import toy from '../../public/hoydich-play/previews/02-packaging-concept.webp';
 import band from '../../public/images/nouns-drum-club/bandmates/01-pocket-captain.webp';
 import baseball from '../../public/images/baseball/hero-thumb.webp';
@@ -11,24 +11,22 @@ import mobility from '../../public/images/mobility-2030/stratus-two-seat.webp';
 import books from '../../public/images/siddhartha/river-horizon.webp';
 import cat from '../../public/lucky-cat/cats/classic.png';
 
-// Presentation only. Titles and destinations come from the existing verified
-// catalog; this selection does not create a second navigation registry.
-const selection = [
-  { id: 'hoydich-play', art: toy, alt: 'Cream robot dinosaur beside its orange and blue SIGNALSAURS packaging and concept sketches', summary: 'A robot-dinosaur toy concept, from the brand book to the manufacturing questions.', tone: '#e4d5be' },
-  { id: 'drum-club', art: band, alt: 'Pocket Captain, a pixel drummer wearing green Nouns glasses on an orange Bandmates poster', summary: 'Make your keyboard an instrument, build a loop and play with a reactive band.', tone: '#ff6039', contain: true },
-  { id: 'baseball', art: baseball, alt: 'Illustrated baseball diamond and spectators in warm light as the sun sets beyond the outfield', summary: 'Read the essay, follow an illustrated half inning and keep a little memory.', tone: '#d8c79d' },
-  { id: 'pocket-rocks', art: rocks, alt: 'Five rounded digital rock specimens with woodgrain, spiral, leaflike and speckled surfaces', summary: 'Turn a digital specimen and build your own little cabinet of treasures.', tone: '#f0efe5', contain: true },
-  { id: 'weather-living-atlas', art: weather, alt: 'A cloud, sun, rain shell and ember with square glasses arranged around a 25-mile circle', summary: 'An illustrated guide to South Bay climate history and seasonal living. Not a forecast.', tone: '#e6ece4', contain: true },
-  { id: 'mobility-2030', art: mobility, alt: 'Stratus, an imagined two-seat personal transit vehicle from the Mobility 2030 design study', summary: 'Three personal-transit concepts, open engineering questions and a research roadmap.', tone: '#dce8e9' },
-  { id: 'books', art: books, alt: 'Painterly blue river flowing between distant hills beneath a pale, textured sky', summary: 'Twenty reading doors, with book companions and a map of connections.', tone: '#cbdcde' },
-  { id: 'lucky-cat-v2', art: cat, alt: 'Smiling cream lucky cat raising one paw and holding a gold coin', summary: 'Catch glowing sparks, take a focus break and meet sixty original cat companions.', tone: '#fff', contain: true },
-];
-const published = new Map(getPublishedProjects(catalog).map(project => [project.id, project]));
-const projects = selection.map(presentation => {
-  const project = published.get(presentation.id);
-  if (!project) throw new Error(`Showcase project needs verified publication evidence: ${presentation.id}`);
-  return { ...project, ...presentation };
-});
+const artwork = {
+  'hoydich-play': { image: toy, alt: 'Cream robot dinosaur beside its orange and blue SIGNALSAURS packaging and concept sketches', tone: '#e4d5be' },
+  'drum-club': { image: band, alt: 'Pocket Captain, a pixel drummer wearing green Nouns glasses on an orange Bandmates poster', tone: '#ff6039', contain: true },
+  'baseball': { image: baseball, alt: 'Illustrated baseball diamond and spectators in warm light as the sun sets beyond the outfield', tone: '#d8c79d' },
+  'pocket-rocks': { image: rocks, alt: 'Five rounded digital rock specimens with woodgrain, spiral, leaflike and speckled surfaces', tone: '#f0efe5', contain: true },
+  'weather-living-atlas': { image: weather, alt: 'A cloud, sun, rain shell and ember with square glasses arranged around a 25-mile circle', tone: '#e6ece4', contain: true },
+  'mobility-2030': { image: mobility, alt: 'Stratus, an imagined two-seat personal transit vehicle from the Mobility 2030 design study', tone: '#dce8e9' },
+  'books': { image: books, alt: 'Painterly blue river flowing between distant hills beneath a pale, textured sky', tone: '#cbdcde' },
+  'lucky-cat-v2': { image: cat, alt: 'Smiling cream lucky cat raising one paw and holding a gold coin', tone: '#fff', contain: true },
+};
+const discovery = getHomeDiscovery(catalog);
+const projects = discovery.projects.map(project => ({ ...project, art: artwork[project.id] }));
+const featured = projects.filter(project => project.featured);
+const catalogCount = discovery.catalogCount;
+const tools = projects.filter(project => project.facet === 'use');
+const facetLabel = id => DISCOVERY_FACETS.find(facet => facet.id === id)?.label;
 ---
 
 <section class="project-showcase" aria-labelledby="project-showcase-title" data-project-showcase>
@@ -37,50 +35,76 @@ const projects = selection.map(presentation => {
       <p class="project-showcase__eyebrow"><span aria-hidden="true">✳</span> A little independent internet</p>
       <h2 id="project-showcase-title">Find a little <em>wonder.</em></h2>
     </div>
-    <p class="project-showcase__intro">Things to play, make, read &amp; imagine.<br /> A few doors into PointCast.</p>
+    <div class="project-showcase__invitation"><p class="project-showcase__intro">Things to play, make, read &amp; imagine.</p><a href="#project-finder">Or find a useful tool <span aria-hidden="true">↓</span></a></div>
   </header>
   <div class="project-showcase__toolbar">
-    <p id="project-showcase-help">Swipe or scroll to explore <span aria-hidden="true">↔</span></p>
+    <p id="project-showcase-help">A few doors to try <span aria-hidden="true">↔</span></p>
     <div class="project-showcase__controls" data-showcase-controls>
-      <span class="project-showcase__counter" data-showcase-counter aria-hidden="true">01 / {String(projects.length).padStart(2, '0')}</span>
+      <span class="project-showcase__counter" data-showcase-counter aria-hidden="true">01 / {String(featured.length).padStart(2, '0')}</span>
       <button type="button" aria-label="Previous projects" aria-controls="project-showcase-rail" aria-disabled="true" data-showcase-previous><span aria-hidden="true">←</span></button>
       <button type="button" aria-label="Next projects" aria-controls="project-showcase-rail" aria-disabled="false" data-showcase-next><span aria-hidden="true">→</span></button>
     </div>
   </div>
   <ol class="project-showcase__rail" id="project-showcase-rail" tabindex="0" aria-label="Featured PointCast projects" aria-describedby="project-showcase-help" data-showcase-rail>
-    {projects.map((project, index) => (
+    {featured.map((project, index) => (
       <li class="project-showcase__item" data-showcase-item>
-        <a class="project-showcase__card" href={project.href} aria-labelledby={`showcase-title-${project.id}`} aria-describedby={`showcase-summary-${project.id}`}>
-          <div class:list={['project-showcase__art', { 'project-showcase__art--contain': project.contain }]} style={`--art-paper:${project.tone}`}>
-            <Image src={project.art} alt={project.alt} width={640} widths={[320, 480, 640, 960]} sizes="(max-width: 560px) 82vw, (max-width: 900px) 52vw, 430px" format="webp" quality={78} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" fetchpriority={index === 0 ? 'high' : undefined} />
-          </div>
-          <div class="project-showcase__copy">
-            <p class="project-showcase__category"><span>{project.group}</span><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span></p>
-            <h3 id={`showcase-title-${project.id}`}>{project.title}</h3>
-            <p class="project-showcase__summary" id={`showcase-summary-${project.id}`}>{project.summary}</p>
-            <span class="project-showcase__open">Explore the project <span aria-hidden="true">↗</span></span>
-          </div>
-        </a>
+        <article class="project-showcase__card">
+          <a class="project-showcase__destination" id={`visit-rail-${project.id}`} href={project.href} aria-label={`${project.action}: ${project.title}`} aria-describedby={`showcase-summary-${project.id}`} data-discovery-link>
+            <div class:list={['project-showcase__art', { 'project-showcase__art--contain': project.art.contain }]} style={`--art-paper:${project.art.tone}`}>
+              <Image src={project.art.image} alt={project.art.alt} width={640} widths={[320, 480, 640, 960]} sizes="(max-width: 560px) 82vw, (max-width: 900px) 52vw, 430px" format="webp" quality={78} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" fetchpriority={index === 0 ? 'high' : undefined} />
+            </div>
+            <div class="project-showcase__copy">
+              <p class="project-showcase__category"><span>{facetLabel(project.facet)} · {project.mode}</span><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span></p>
+              <h3 id={`showcase-title-${project.id}`}>{project.title}</h3>
+              <p class="project-showcase__summary" id={`showcase-summary-${project.id}`}>{project.summary}</p>
+              <span class="project-showcase__open">{project.action} <span aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+          <button class="project-showcase__look" id={`look-rail-${project.id}`} type="button" aria-label={`Quick look: ${project.title}`} aria-haspopup="dialog" data-discovery-look={project.id} hidden>Quick look</button>
+        </article>
       </li>
     ))}
   </ol>
   <footer class="project-showcase__footer"><p>Follow your curiosity. Stay a while.</p><a href="/apps/">All projects <span aria-hidden="true">↗</span></a></footer>
   <p class="project-showcase__status" role="status" aria-live="polite" aria-atomic="true" data-showcase-status></p>
+
+  <section class="project-finder" id="project-finder" aria-labelledby="project-finder-title" data-discovery-finder data-layout="list">
+    <header class="project-finder__header"><div><p class="project-finder__eyebrow">Wonder, with a purpose</p><h3 id="project-finder-title" tabindex="-1">A good place to start.</h3></div><p>Need a tool? Start here.<br />Or choose a different direction.</p></header>
+    <div class="project-finder__filter-slot"><div class="project-finder__filters" role="group" aria-label="Choose a project purpose" data-discovery-filters hidden>{DISCOVERY_FACETS.map(facet => <button type="button" data-discovery-filter={facet.id} aria-pressed={String(facet.id === 'use')} aria-controls="project-finder-results">{facet.label}</button>)}</div></div>
+    <div class="project-finder__toolbar"><p data-discovery-count role="status" aria-live="polite" aria-atomic="true">{tools.length} useful tools and guides · Use</p><div class="project-finder__layouts" role="group" aria-label="Project layout" data-discovery-layouts hidden><button type="button" data-discovery-layout="list" aria-pressed="true" aria-controls="project-finder-results">List</button><button type="button" data-discovery-layout="grid" aria-pressed="false" aria-controls="project-finder-results">Grid</button></div></div>
+    <ul class="project-finder__entries" id="project-finder-results" data-discovery-results>
+      {projects.map(project => <li data-discovery-entry data-discovery-facet={project.facet} hidden={project.facet !== 'use'}><article>
+        <div class="project-finder__copy"><p class="project-finder__mode">{facetLabel(project.facet)} · {project.mode}</p><h4>{project.title}</h4><p class="project-finder__summary">{project.summary}</p></div>
+        <div class="project-finder__actions"><a id={`visit-finder-${project.id}`} href={project.href} aria-label={`${project.action}: ${project.title}`} data-discovery-link>{project.action} <span aria-hidden="true">↗</span></a><button id={`look-finder-${project.id}`} type="button" aria-label={`Quick look: ${project.title}`} aria-haspopup="dialog" data-discovery-look={project.id} hidden>Quick look</button></div>
+      </article></li>)}
+    </ul>
+    <footer class="project-finder__footer"><span>A small selection. Plenty more doors.</span><a href="/latest/">Browse all {catalogCount} published pages <span aria-hidden="true">↗</span></a></footer>
+    <noscript><p class="project-finder__fallback">These tools and the featured projects above open without JavaScript. <a href="/latest/">Browse the full project index.</a></p></noscript>
+  </section>
+
+  <dialog class="project-preview" aria-labelledby="project-preview-title" data-discovery-dialog>
+    <header class="project-preview__header"><span>PointCast / A quick look</span><button type="button" data-discovery-close aria-label="Close project preview" autofocus>Close <span aria-hidden="true">×</span></button></header>
+    <div data-preview-body><h2 id="project-preview-title">Project preview</h2></div>
+  </dialog>
+  {projects.map(project => (<div data-discovery-preview={project.id} hidden inert>
+    {project.art && <div class:list={['project-showcase__art', { 'project-showcase__art--contain': project.art.contain }]} style={`--art-paper:${project.art.tone}`}><Image src={project.art.image} alt={project.art.alt} width={640} widths={[320, 480, 640, 960]} sizes="(max-width: 640px) 100vw, 600px" format="webp" quality={78} loading="lazy" decoding="async" /></div>}
+    <div class="project-preview__copy"><p class="project-finder__mode">{facetLabel(project.facet)} · {project.mode}</p><h2>{project.title}</h2><p class="project-preview__purpose">{project.summary}</p><p class="project-preview__detail">{project.dek}</p><a class="project-preview__open" href={project.href} data-discovery-link>{project.action} <span aria-hidden="true">↗</span></a></div>
+  </div>))}
 </section>
 
 <script>
-  import { initializeProjectShowcase } from '../lib/home-project-showcase.mjs';
-  const mounted = new Set<ReturnType<typeof initializeProjectShowcase>>();
+  import { initializeProjectShowcase, initializeHomeDiscovery } from '../lib/home-project-showcase.mjs';
+  const mounted = new Set<{ destroy(): void }>();
   const initialize = () => document.querySelectorAll<HTMLElement>('[data-project-showcase]').forEach(root => {
-    const controller = initializeProjectShowcase(root);
-    if (controller) mounted.add(controller);
+    for (const controller of [initializeProjectShowcase(root), initializeHomeDiscovery(root)]) if (controller) mounted.add(controller);
   });
   initialize();
   document.addEventListener('astro:page-load', initialize);
-  document.addEventListener('astro:before-swap', () => { mounted.forEach(controller => controller?.destroy()); mounted.clear(); });
+  document.addEventListener('astro:before-swap', () => { mounted.forEach(controller => controller.destroy()); mounted.clear(); });
 </script>
 
 <style>
+
   .project-showcase { --ink:#202d2b;--paper:#f7f3e9;--rule:#bcc1b5;min-width:0;margin:24px 0 34px;color:var(--ink); }
   .project-showcase__header { display:flex;justify-content:space-between;align-items:end;gap:24px;padding:12px 0 25px;border-top:2px solid var(--ink); }
   .project-showcase__eyebrow { display:flex;align-items:center;gap:10px;margin:0 0 15px;font:550 10px/1.5 var(--pc-font-mono);letter-spacing:.075em;text-transform:uppercase; }
@@ -118,4 +142,58 @@ const projects = selection.map(presentation => {
   @media(max-width:900px) { .project-showcase__header { align-items:start;flex-direction:column;gap:15px; }.project-showcase__intro br { display:none; }.project-showcase__item { flex-basis:52%; } }
   @media(max-width:560px) { .project-showcase { margin-top:16px; }.project-showcase__header { padding-bottom:20px; }.project-showcase__eyebrow { font-size:8px;letter-spacing:.045em; }.project-showcase__intro { font-size:12px; }.project-showcase__rail { gap:12px; }.project-showcase__item { flex-basis:88%; }.project-showcase__copy { padding:17px 16px 15px; }.project-showcase__counter { min-width:7ch;font-size:10px; }.project-showcase__toolbar>p { font-size:9px;max-width:15ch; }.project-showcase__toolbar>p>span { margin-left:4px; }.project-showcase__footer { font-size:9px; }.project-showcase__footer p { max-width:20ch; }.project-showcase__footer a { gap:12px; } }
   @media(prefers-reduced-motion:reduce) { .project-showcase__rail { scroll-behavior:auto;scroll-snap-type:none; } }
+
+  .project-showcase [hidden] { display:none!important; }
+  .project-showcase__invitation { max-width:35ch; }
+  .project-showcase__invitation>a { display:inline-flex;align-items:center;gap:18px;min-height:44px;font:550 11px/1.5 var(--pc-font-mono);text-underline-offset:4px; }
+  .project-showcase__card { position:relative; }
+  .project-showcase__destination { color:inherit;display:flex;flex:1;flex-direction:column;text-decoration:none;min-width:0; }
+  .project-showcase__open { min-height:44px;padding-right:82px;gap:5px; }
+  .project-showcase__open>span { font-size:16px; }
+  .project-showcase__look { position:absolute;right:14px;bottom:16px;min-height:44px;padding:7px 8px;appearance:none;border:0;background:transparent;color:#315d49;font:550 10px/1.5 var(--pc-font-mono);text-decoration:underline;text-underline-offset:4px;cursor:pointer; }
+  .project-showcase__look:hover { background:#e7edde; }
+  .project-finder { margin-top:24px;border:1px solid #71826f;background:#edf0e5;scroll-margin-top:16px; }
+  .project-finder__header { display:flex;justify-content:space-between;align-items:end;gap:24px;padding:24px 24px 16px; }
+  .project-finder__eyebrow { margin:0 0 9px;font:550 9px/1.5 var(--pc-font-mono);letter-spacing:.07em;text-transform:uppercase;color:#4b6350; }
+  .project-finder h3 { margin:0;font-size:clamp(28px,3.2vw,39px);line-height:1.03;letter-spacing:-.05em;font-weight:570; }
+  .project-finder__header>p { margin:0;font-size:12px;line-height:1.55;color:#4b5e4e; }
+  .project-finder__filter-slot { min-height:52px;padding:0 24px; }
+  .project-finder__filters { display:flex;flex-wrap:wrap;gap:6px; }
+  .project-finder button { appearance:none;min-height:44px;min-width:44px;border:1px solid #99a793;border-radius:3px;background:transparent;padding:8px 12px;color:inherit;font:550 11px/1.5 var(--pc-font-mono);cursor:pointer; }
+  .project-finder button[aria-pressed='true'] { background:#294b39;color:#fffdf5;border-color:#294b39; }
+  .project-finder button:hover { border-color:#294b39; }
+  .project-finder__toolbar { display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;padding:0 24px; }
+  .project-finder__toolbar>p { margin:0;font:500 10px/1.5 var(--pc-font-mono);color:#4b5e4e; }
+  .project-finder__layouts { display:flex;gap:4px; }
+  .project-finder__layouts button { min-width:48px;padding:8px; }
+  .project-finder__entries { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0 24px;padding:0;list-style:none;border-top:1px solid #9eac96; }
+  .project-finder__entries>li { min-width:0;display:flex;border-bottom:1px solid #bac5b0; }
+  .project-finder__entries article { display:flex;flex-direction:column;width:100%;min-width:0;padding:19px 16px 12px 0; }
+  .project-finder__mode { margin:0 0 8px;font:550 9px/1.5 var(--pc-font-mono);letter-spacing:.025em;color:#4b6350;text-transform:uppercase; }
+  .project-finder h4 { margin:0;font-size:24px;line-height:1.1;letter-spacing:-.04em;font-weight:580;overflow-wrap:anywhere; }
+  .project-finder__summary { margin:8px 0 9px;font-size:12px;line-height:1.55;color:#4b5e4e;max-width:55ch; }
+  .project-finder__actions { display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto; }
+  .project-finder__actions>a { display:inline-flex;align-items:center;gap:14px;min-height:44px;font:550 10px/1.5 var(--pc-font-mono);text-underline-offset:4px; }
+  .project-finder__actions>button { flex-shrink:0;padding:8px;border-color:transparent;font-size:10px;text-decoration:underline;text-underline-offset:4px; }
+  .project-finder[data-layout='grid'] .project-finder__entries { grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:0;padding-top:4px; }
+  .project-finder[data-layout='grid'] .project-finder__entries>li { border:1px solid #9eac96;background:#f8f8f0; }
+  .project-finder[data-layout='grid'] .project-finder__entries article { padding:20px 16px 12px; }
+  .project-finder[data-layout='grid'] .project-finder__actions { border-top:1px solid #cbd2c1;padding-top:8px;margin-top:auto;flex-wrap:wrap; }
+  .project-finder__footer { display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 24px;font:500 10px/1.5 var(--pc-font-mono);color:#4b5e4e; }
+  .project-finder__footer>a { display:inline-flex;align-items:center;gap:15px;min-height:44px;text-underline-offset:4px; }
+  .project-finder__fallback { padding:0 24px 18px;font-size:12px;line-height:1.5; }
+  .project-preview { width:min(600px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #243c2e;border-radius:16px;background:#fbf8ee;color:#202d2b;overscroll-behavior:contain; }
+  .project-preview::backdrop { background:rgba(18,31,23,.38); }
+  .project-preview__header { position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;padding:6px 16px;background:#fbf8ee;border-bottom:1px solid #c5cdbe;font:550 10px/1.5 var(--pc-font-mono); }
+  .project-preview__header>button { display:inline-flex;align-items:center;gap:14px;min-width:70px;min-height:44px;padding:8px;appearance:none;border:1px solid #899b83;border-radius:4px;background:transparent;color:inherit;font:inherit;cursor:pointer; }
+  .project-preview__header>button>span { font-size:22px;line-height:1; }
+  .project-preview__copy { padding:24px 24px max(24px,env(safe-area-inset-bottom)); }
+  .project-preview h2 { margin:0;font-size:clamp(29px,6vw,43px);line-height:1.05;letter-spacing:-.045em; }
+  .project-preview__purpose { margin:16px 0;font-size:17px;line-height:1.5; }
+  .project-preview__detail { margin:0 0 22px;color:#4b5e4e;font-size:13px;line-height:1.6; }
+  .project-preview__open { display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:50px;padding:12px 16px;background:#294b39;color:#fffdf5!important;font-size:14px;line-height:1.4;text-decoration:none; }
+  @media(max-width:700px) { .project-finder__header { align-items:start;flex-direction:column;gap:14px;padding:20px 16px 14px; }.project-finder__header>p br { display:none; }.project-finder__filter-slot,.project-finder__toolbar { padding-left:16px;padding-right:16px; }.project-finder__entries { margin-left:16px;margin-right:16px;grid-template-columns:1fr; }.project-finder[data-layout='grid'] .project-finder__entries { grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }.project-finder[data-layout='grid'] .project-finder__entries article { padding:16px 12px 10px; }.project-finder[data-layout='grid'] h4 { font-size:20px; }.project-finder[data-layout='grid'] .project-finder__actions { align-items:stretch;gap:0;flex-direction:column; }.project-finder__footer { padding:12px 16px;align-items:start;flex-direction:column;gap:0; }.project-finder__toolbar>p { font-size:9px;max-width:20ch; }.project-finder__filters button { padding:8px 10px; }.project-preview { width:100%;max-height:calc(100dvh - 12px);max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0; }.project-preview__copy { padding-left:20px;padding-right:20px; } }
+  @media(prefers-reduced-motion:no-preference) { .project-finder button,.project-showcase__look { transition:background-color 120ms ease-out,color 120ms ease-out; } }
+  @media(prefers-reduced-motion:reduce) { .project-showcase * { animation:none!important;transition:none!important; } }
+
 </style>
