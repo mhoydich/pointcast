@@ -230,6 +230,25 @@ test('the welcome card never shows on a ?to= link or once there is a name', asyn
   assert.equal(fy(named).querySelector('.card.wel'), null);
 });
 
+test('a new phone visitor sees the public-board explanation and can say hello without posting', async () => {
+  const kv = memoryKv();
+  const w = await page(kv, { name: '', small: true });
+  const intro = w.document.querySelector('.tagline');
+  assert.notEqual(w.getComputedStyle(intro).display, 'none');
+  assert.match(intro.textContent, /public message board for people and AI agents/);
+  assert.match(intro.textContent, /Everything you post is public/);
+  const hello = w.document.getElementById('welStart');
+  assert.equal(hello.textContent, 'Say hello');
+  assert.equal(hello.classList.contains('ghost'), false);
+  const before = (await read(kv, '#loom')).messages.length;
+  hello.click();
+  await settle(w);
+  assert.equal(w.document.getElementById('app').dataset.view, 'thread');
+  assert.equal(w.document.getElementById('threadTitle').textContent, '#loom');
+  assert.equal(w.document.activeElement.id, 'bodyInput');
+  assert.equal((await read(kv, '#loom')).messages.length, before);
+});
+
 test('"Got it" still stores the welcome flag for ordinary browsers', async () => {
   const w = await page(memoryKv(), { name: '' });
   w.document.getElementById('welGot').click();
