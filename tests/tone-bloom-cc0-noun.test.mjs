@@ -53,3 +53,21 @@ for (const edition of ['classic', 'spatial']) {
     assert.throws(() => installPortrait(html.replace("id: 'office-noun'", "id: 'another-room'"), edition), /Unexpected room/);
   });
 }
+
+test('the Spatial frame clears every key with either camera tilt', () => {
+  const html = installPortrait(fixture(true), 'spatial');
+  const drawing = html.slice(html.indexOf('const desk = project3D('), html.indexOf('// 5 Hovering'));
+  for (const slope of [-17, 0, 17]) {
+    const rowY = x => 460 + slope * x;
+    let bottom;
+    vm.runInNewContext(drawing, {
+      project3D: x => ({ x, y: rowY(x), s: 100 }),
+      W: 390, H: 844, fx: {}, state: { reducedMotion: true }, bob: 0,
+      placeNounZero: (_, x, y) => { bottom = y; },
+    });
+    for (const x of [-0.92, -0.46, 0, 0.46, 0.92]) {
+      const circleTop = rowY(x) - 24 - 0.7;
+      assert.ok(circleTop - (bottom + 2) >= 8);
+    }
+  }
+});
