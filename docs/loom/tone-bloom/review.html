@@ -1,0 +1,2894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Tone Bloom V2 — Spatial 3D Field Edition · 12 Audio-Visual Worlds</title>
+  <meta name="description" content="Twelve spatial 3D WebGL sound worlds that play themselves for 2 to 3 minutes. Tap, drag, or hold anywhere to sculpt light and warm sound." />
+  <meta name="theme-color" content="#101513" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Tone Bloom V2 — Spatial 3D Field Edition" />
+  <meta property="og:description" content="Twelve browser-native 3D WebGL sound worlds. Play with sound or play silently." />
+  <meta property="og:image" content="https://tonebloom.xyz/field/og/v2.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --obsidian: #0d1211;
+      --ink-light: #f6f2ea;
+      --ink-muted: rgba(246, 242, 234, 0.72);
+      --ink-faint: rgba(246, 242, 234, 0.46);
+      --glass: rgba(20, 27, 25, 0.56);
+      --glass-bright: rgba(255, 250, 242, 0.11);
+      --glass-strong: rgba(18, 24, 22, 0.84);
+      --rim: rgba(255, 248, 236, 0.16);
+      --rim-top: rgba(255, 250, 240, 0.30);
+      --amber: #e69d4c;
+      --pine-glow: #66b895;
+      --copper: #d86e43;
+      --serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+      --mono: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: var(--obsidian);
+      color: var(--ink-light);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body.in-room {
+      overflow: hidden;
+      height: 100dvh;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    /* Full-Bleed Persistent Dual-Layer WebGL2 + 3D Perspective Stage */
+    #glStage, #fxStage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #glStage { z-index: 0; }
+    #fxStage { z-index: 1; pointer-events: none; }
+    body.in-room #fxStage { pointer-events: auto; cursor: crosshair; }
+
+    /* Subtle dark scrim only on Homepage so spatial typography stays razor-sharp */
+    .home-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 10%, rgba(13, 18, 17, 0.22), rgba(10, 14, 13, 0.68)),
+        linear-gradient(180deg, rgba(10, 14, 13, 0.38), rgba(10, 14, 13, 0.78));
+      transition: opacity 420ms ease;
+    }
+    body.in-room .home-scrim { opacity: 0; }
+
+    /* =========================================================================
+       V2 SPATIAL HOMEPAGE (APPLE VISIONOS × MODERN ARCHITECTURAL CAMP)
+       ========================================================================= */
+    #homeView {
+      position: relative;
+      z-index: 5;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: max(20px, env(safe-area-inset-top)) 22px max(64px, env(safe-area-inset-bottom));
+    }
+    body.in-room #homeView { display: none; }
+
+    .spatial-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
+      border: 1px solid var(--rim);
+      box-shadow: inset 0 1px 0 var(--rim-top), 0 16px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-orb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #f9df9d, #d87a38 58%, #26493b);
+      box-shadow: 0 0 18px rgba(230, 157, 76, 0.45);
+      flex-shrink: 0;
+    }
+
+    .brand-word {
+      font-family: var(--serif);
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .edition-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(230, 157, 76, 0.16);
+      border: 1px solid rgba(230, 157, 76, 0.34);
+      color: #f6c786;
+    }
+
+    .version-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--rim);
+    }
+
+    .ver-link {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 11px;
+      border-radius: 999px;
+      color: var(--ink-muted);
+      text-decoration: none;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      transition: all 160ms ease;
+    }
+
+    .ver-link.active {
+      background: #f6f2ea;
+      color: #121715;
+      font-weight: 600;
+    }
+
+    /* Hero */
+    .hero {
+      padding: clamp(34px, 6.5vw, 66px) 0 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.92fr);
+      gap: 32px;
+      align-items: end;
+    }
+
+    .hero-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--pine-glow);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero h1 {
+      font-family: var(--serif);
+      font-size: clamp(42px, 7.2vw, 76px);
+      font-weight: 500;
+      line-height: 0.95;
+      letter-spacing: -0.025em;
+      margin: 0 0 18px;
+      color: #fffaf2;
+    }
+
+    .hero-copy {
+      font-size: clamp(16px, 2.1vw, 19px);
+      line-height: 1.52;
+      color: var(--ink-muted);
+      margin: 0;
+      max-width: 44ch;
+    }
+
+    /* Spatial Glass Onboarding Console */
+    .spatial-console {
+      background: var(--glass);
+      backdrop-filter: blur(28px) saturate(150%);
+      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      border: 1px solid var(--rim);
+      box-shadow: inset 0 1px 0 var(--rim-top), 0 24px 64px rgba(0, 0, 0, 0.36);
+      border-radius: 28px;
+      padding: 22px;
+    }
+
+    .console-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .console-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    .engine-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink-muted);
+    }
+
+    .engine-pill.live {
+      background: rgba(102, 184, 149, 0.22);
+      border: 1px solid rgba(102, 184, 149, 0.45);
+      color: #a8f0cf;
+    }
+
+    .verb-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--rim);
+    }
+
+    .verb-box {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 14px;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.38;
+      color: var(--ink-muted);
+    }
+
+    .verb-box strong {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: #fffaf2;
+      margin-bottom: 3px;
+    }
+
+    .primary-spatial-btn {
+      width: 100%;
+      appearance: none;
+      border: 1px solid rgba(255, 240, 210, 0.36);
+      background: linear-gradient(135deg, #e59c4d, #cf6c3e);
+      color: #16120e;
+      border-radius: 18px;
+      padding: 16px 18px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 12px 32px rgba(207, 108, 62, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 150ms ease, filter 180ms ease;
+      margin-bottom: 12px;
+    }
+
+    .primary-spatial-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
+    .primary-spatial-btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn-title {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .btn-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      opacity: 0.84;
+    }
+
+    .btn-pulse-ring {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(22, 18, 14, 0.16);
+      border: 1.5px solid rgba(22, 18, 14, 0.36);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .console-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+
+    .ghost-pill {
+      appearance: none;
+      border: 1px solid var(--rim);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink-light);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .ghost-pill:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .ghost-pill.selected {
+      background: #f6f2ea;
+      color: #101513;
+      border-color: #f6f2ea;
+      font-weight: 600;
+    }
+
+    /* Shared Arrival Banner */
+    .arrival-strip {
+      display: none;
+      margin: 14px 0 8px;
+      padding: 14px 18px;
+      border-radius: 18px;
+      background: rgba(230, 157, 76, 0.18);
+      border: 1px solid rgba(230, 157, 76, 0.38);
+      backdrop-filter: blur(18px);
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .arrival-strip.visible { display: flex; }
+
+    /* Gallery Controls */
+    .gallery-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 24px 0 18px;
+      padding-top: 20px;
+      border-top: 1px solid var(--rim);
+    }
+
+    .gallery-head h2 {
+      font-family: var(--serif);
+      font-size: 26px;
+      font-weight: 500;
+      margin: 0;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Modern Spatial 3D Room Cards */
+    .room-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      perspective: 1100px;
+    }
+
+    .room-card {
+      appearance: none;
+      text-align: left;
+      border: 1px solid var(--rim);
+      background: var(--glass);
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
+      border-radius: 24px;
+      padding: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      color: var(--ink-light);
+      box-shadow: inset 0 1px 0 var(--rim-top), 0 14px 36px rgba(0, 0, 0, 0.24);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 220ms ease;
+      transform-style: preserve-3d;
+    }
+
+    .room-card:hover {
+      transform: translateY(-6px) scale(1.015);
+      border-color: rgba(255, 248, 236, 0.38);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 26px 56px rgba(0, 0, 0, 0.42);
+    }
+
+    .room-viewport {
+      width: 100%;
+      aspect-ratio: 16 / 11;
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .vp-glow {
+      position: absolute;
+      inset: -30%;
+      opacity: 0.72;
+      filter: blur(22px);
+      pointer-events: none;
+      transition: transform 420ms ease;
+    }
+    .room-card:hover .vp-glow { transform: scale(1.14) rotate(8deg); }
+
+    .vp-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .vp-badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(12, 16, 15, 0.46);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fffaf2;
+    }
+
+    .vp-3d-tag {
+      color: rgba(255, 250, 242, 0.84);
+      font-weight: 600;
+    }
+
+    .vp-center {
+      position: relative;
+      z-index: 2;
+      align-self: center;
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+    }
+
+    .card-body {
+      padding: 2px 6px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .card-title {
+      font-family: var(--serif);
+      font-size: 21px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      line-height: 1.44;
+      color: var(--ink-muted);
+      flex: 1;
+    }
+
+    .card-foot {
+      margin-top: 4px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+    }
+
+    .card-foot .enter {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    .home-footer {
+      margin-top: 42px;
+      padding-top: 18px;
+      border-top: 1px solid var(--rim);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+
+    /* =========================================================================
+       ACTIVE SPATIAL 3D INSTRUMENT HUD
+       ========================================================================= */
+    #roomView {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+    body.in-room #roomView { display: block; }
+
+    .progress-rail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.10);
+      z-index: 35;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #e69d4c, #f6d57f, #66b895);
+      transition: width 160ms linear;
+    }
+
+    .room-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+      pointer-events: none;
+    }
+
+    .hud-glass {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--glass);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid var(--rim);
+      box-shadow: inset 0 1px 0 var(--rim-top), 0 8px 26px rgba(0, 0, 0, 0.28);
+      color: #fffaf2;
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      min-height: 36px;
+    }
+
+    button.hud-glass {
+      appearance: none;
+      cursor: pointer;
+      transition: transform 130ms ease, background-color 160ms ease;
+    }
+
+    button.hud-glass:hover {
+      background: rgba(34, 44, 41, 0.78);
+      transform: translateY(-1px);
+    }
+
+    button.hud-glass.active {
+      background: #f6f2ea;
+      color: #101513;
+      border-color: #f6f2ea;
+    }
+
+    .signal-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      transition: transform 90ms ease, box-shadow 90ms ease;
+    }
+
+    .room-title-hud {
+      font-family: var(--serif);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
+    .hud-time {
+      color: var(--ink-faint);
+      font-variant-numeric: tabular-nums;
+      padding-left: 7px;
+      border-left: 1px solid var(--rim);
+    }
+
+    .whisper {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 28;
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 14px;
+      color: #fffaf2;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--rim);
+      padding: 6px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      transition: opacity 360ms ease;
+      white-space: nowrap;
+      max-width: calc(100vw - 28px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .whisper.visible { opacity: 1; }
+
+    /* Floating Spatial Bottom Dock */
+    .bottom-dock {
+      pointer-events: auto;
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      background: var(--glass);
+      backdrop-filter: blur(26px) saturate(160%);
+      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      border: 1px solid var(--rim);
+      box-shadow: inset 0 1px 0 var(--rim-top), 0 18px 46px rgba(0, 0, 0, 0.40);
+      border-radius: 999px;
+      max-width: calc(100vw - 18px);
+    }
+
+    .dock-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #fffaf2;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      min-height: 36px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .dock-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+    .dock-btn.accent {
+      background: linear-gradient(135deg, #e59c4d, #cf6c3e);
+      color: #16120e;
+      font-weight: 700;
+      padding: 7px 15px;
+      box-shadow: 0 4px 16px rgba(229, 156, 77, 0.34);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--rim);
+      margin: 0 2px;
+    }
+
+    /* Spatial Glass Drawers */
+    .drawer {
+      pointer-events: none;
+      position: fixed;
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px);
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 34;
+      width: min(450px, calc(100vw - 24px));
+      background: var(--glass-strong);
+      backdrop-filter: blur(28px) saturate(150%);
+      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      border: 1px solid var(--rim);
+      box-shadow: inset 0 1px 0 var(--rim-top), 0 24px 60px rgba(0, 0, 0, 0.48);
+      border-radius: 24px;
+      padding: 16px 18px;
+      opacity: 0;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+    .drawer.open {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .drawer-sec { margin-bottom: 13px; }
+    .drawer-sec:last-child { margin-bottom: 0; }
+
+    .drawer-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .line-input {
+      width: 100%;
+      border: 1px solid var(--rim);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fffaf2;
+      font-family: var(--serif);
+      font-size: 14px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .share-url-box {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 10px;
+      padding: 8px 10px;
+      word-break: break-all;
+      max-height: 50px;
+      overflow: hidden;
+    }
+
+    .finale-sheet {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 36;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(10, 14, 13, 0.56);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 480ms ease, visibility 480ms ease;
+    }
+    .finale-sheet.visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .finale-card {
+      width: min(410px, 100%);
+      text-align: center;
+      background: var(--glass-strong);
+      border: 1px solid var(--rim);
+      box-shadow: inset 0 1px 0 var(--rim-top), 0 24px 64px rgba(0, 0, 0, 0.5);
+      border-radius: 28px;
+      padding: 28px 24px;
+    }
+    .finale-card h3 { font-family: var(--serif); font-size: 28px; font-weight: 500; margin: 8px 0; }
+    .finale-card p { font-size: 14px; color: var(--ink-muted); line-height: 1.5; margin: 0 0 18px; }
+
+    .toast {
+      position: fixed;
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 66px);
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 50;
+      background: #f6f2ea;
+      color: #101513;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 8px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease;
+      white-space: nowrap;
+      max-width: calc(100vw - 28px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+    @media (max-width: 960px) {
+      .hero { grid-template-columns: 1fr; gap: 22px; }
+      .room-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 540px) {
+      #homeView { padding: max(12px, env(safe-area-inset-top)) 14px 48px; }
+      .edition-tag { display: none; }
+      .room-grid { grid-template-columns: 1fr; gap: 14px; }
+      .verb-row { grid-template-columns: 1fr; }
+      .hud-time { display: none; }
+      .hud-glass { padding: 6px 10px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Persistent GPU WebGL2 Shader + 3D Perspective Sculpture Layers -->
+  <canvas id="glStage" aria-hidden="true"></canvas>
+  <canvas id="fxStage" aria-label="Tone Bloom V2 interactive 3D spatial sound stage"></canvas>
+  <div class="home-scrim" aria-hidden="true"></div>
+
+  <!-- =========================================================================
+       V2 SPATIAL HOMEPAGE
+       ========================================================================= -->
+  <main id="homeView">
+    <header class="spatial-nav">
+      <div class="brand-lockup">
+        <span class="brand-orb" aria-hidden="true"></span>
+        <span class="brand-word">Tone Bloom</span>
+        <span class="edition-tag">V2 · Spatial 3D</span>
+      </div>
+      <div class="version-switch" role="navigation" aria-label="Edition switcher">
+        <a class="ver-link" href="../" title="Classic Pacific Northwest Camp Paper Edition">V1 Classic</a>
+        <span class="ver-link active" aria-current="page">V2 Spatial 3D</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="hero-kicker">
+          <span>GPU WebGL2 + 3D Parallax</span>
+          <span>·</span>
+          <span>Flight 1 + 2 (12 Worlds)</span>
+        </div>
+        <h1>Sound you can step inside.</h1>
+        <p class="hero-copy">
+          Twelve spatial 3D rooms that play themselves for 2 to 3 minutes. Tap, drag, or hold anywhere to sculpt volumetric light, 3D geometry, and warm browser-native audio.
+        </p>
+      </div>
+
+      <aside class="spatial-console" aria-label="Quick start">
+        <div class="console-top">
+          <span class="console-label">TAP · DRAG · HOLD</span>
+          <span id="audioBadge" class="engine-pill">WebGL2 Ready · Audio Asleep</span>
+        </div>
+
+        <div class="verb-row">
+          <div class="verb-box"><strong>Tap</strong>Ignite 3D blooms &amp; chimes.</div>
+          <div class="verb-box"><strong>Drag</strong>Orbit camera &amp; bend space.</div>
+          <div class="verb-box"><strong>Hold</strong>Swell volumetric chords.</div>
+        </div>
+
+        <button id="unlockChimeBtn" class="primary-spatial-btn" type="button">
+          <span>
+            <span class="btn-title">Play with sound</span>
+            <span class="btn-sub">Unlocks iOS &amp; desktop speakers · Fmaj9 spatial swell</span>
+          </span>
+          <span class="btn-pulse-ring" aria-hidden="true">✦</span>
+        </button>
+
+        <div class="console-foot">
+          <span>Touch works muted too · Zero external CDNs</span>
+          <button id="silentHomeBtn" class="ghost-pill" type="button">Play silently</button>
+        </div>
+      </aside>
+    </section>
+
+    <div id="arrivalStrip" class="arrival-strip" role="status">
+      <span id="arrivalText"></span>
+      <button id="openArrivalBtn" class="ghost-pill selected" type="button">Open shared world</button>
+    </div>
+
+    <div class="gallery-head">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <h2>Twelve Spatial Worlds</h2>
+        <div class="chip-row" id="flightFilters" role="group" aria-label="Filter flights">
+          <button class="ghost-pill selected" type="button" data-flight="all">All 12</button>
+          <button class="ghost-pill" type="button" data-flight="1">Flight 1 (01–08)</button>
+          <button class="ghost-pill" type="button" data-flight="2">Flight 2 · New (09–12)</button>
+        </div>
+      </div>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--ink-faint);text-transform:uppercase;">Move pointer to tilt 3D · Keys A–K &amp; Space</span>
+    </div>
+
+    <section id="roomGrid" class="room-grid" aria-label="Twelve 3D spatial sound rooms"></section>
+
+    <footer class="home-footer">
+      <span>TONE BLOOM V2 · SPATIAL 3D EDITION · PURE WEBGL2 + WEB AUDIO</span>
+      <span>CO-DIRECTED FOR 3D PASS WITH ASTRA 6.2 · ZERO SIGN-IN</span>
+    </footer>
+  </main>
+
+  <!-- =========================================================================
+       ACTIVE 3D ROOM HUD
+       ========================================================================= -->
+  <section id="roomView" aria-label="Active 3D room">
+    <div class="progress-rail" aria-hidden="true"><div id="progressBar" class="progress-bar"></div></div>
+
+    <header class="room-top">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button id="backHomeBtn" class="hud-glass" type="button" title="All worlds (Esc)">← Gallery</button>
+        <div class="hud-glass" aria-live="polite">
+          <span id="signalDot" class="signal-dot"></span>
+          <span id="roomTitleHud" class="room-title-hud">Cedar Rain</span>
+          <span id="hudTime" class="hud-time">0:00 / 3:00</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button id="muteBtn" class="hud-glass" type="button" aria-pressed="false">Sound</button>
+        <button id="shareBtn" class="hud-glass" type="button" aria-expanded="false" aria-controls="shareDrawer">Share</button>
+        <button id="tuneBtn" class="hud-glass" type="button" aria-expanded="false" aria-controls="tuneDrawer">Tune</button>
+      </div>
+    </header>
+
+    <div id="whisper" class="whisper" aria-hidden="true"></div>
+
+    <!-- Tune Drawer -->
+    <div id="tuneDrawer" class="drawer" aria-label="Spatial controls">
+      <div class="drawer-sec">
+        <div class="drawer-label"><span>Pace</span><span id="paceLabel">Flow</span></div>
+        <div class="chip-row" id="paceRow">
+          <button class="ghost-pill" type="button" data-pace="float">Float</button>
+          <button class="ghost-pill selected" type="button" data-pace="flow">Flow</button>
+          <button class="ghost-pill" type="button" data-pace="bright">Bright</button>
+          <button class="ghost-pill" type="button" data-pace="spark">Spark</button>
+        </div>
+      </div>
+      <div class="drawer-sec">
+        <div class="drawer-label"><span>Spatial Engine</span><span id="gpuModeLabel">WebGL2 + 3D</span></div>
+        <div class="chip-row">
+          <button id="autoChip" class="ghost-pill selected" type="button" aria-pressed="true">Self-Running</button>
+          <button id="openPlayChip" class="ghost-pill" type="button" aria-pressed="false">Open Play</button>
+          <button id="calmChip" class="ghost-pill" type="button" aria-pressed="false">Calm Motion</button>
+          <button id="depthChip" class="ghost-pill selected" type="button" aria-pressed="true">3D Parallax</button>
+        </div>
+      </div>
+      <div class="drawer-sec">
+        <div class="drawer-label"><span>Jump To World</span></div>
+        <div class="chip-row" id="quickSwitch"></div>
+      </div>
+      <div class="drawer-sec" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid var(--rim);">
+        <label style="display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--ink-muted);">
+          Vol <input id="volSlider" type="range" min="0" max="100" value="78" style="width:94px;accent-color:var(--amber);" aria-label="Volume" />
+        </label>
+        <button id="postcardBtn1" class="ghost-pill" type="button">Save 3D Postcard PNG</button>
+      </div>
+    </div>
+
+    <!-- Share Drawer -->
+    <div id="shareDrawer" class="drawer" aria-label="Share this 3D world">
+      <div class="drawer-sec">
+        <div class="drawer-label"><span>Add a line (travels inside URL)</span><span>Zero Upload</span></div>
+        <input id="dedicationInput" class="line-input" type="text" maxlength="72" placeholder="e.g. Rain from Portland, V2 Spatial" aria-label="Dedication line" />
+      </div>
+      <div class="drawer-sec">
+        <div class="drawer-label"><span>Replayable Share Link</span><span id="seedLabel">0 touches</span></div>
+        <div id="shareUrlBox" class="share-url-box"></div>
+      </div>
+      <div class="drawer-sec">
+        <div class="chip-row">
+          <button id="copyUrlBtn" class="ghost-pill selected" type="button">Copy Share Link</button>
+          <button id="postcardBtn2" class="ghost-pill" type="button">Save 3D Postcard PNG</button>
+          <button id="copyLoomBtn" class="ghost-pill" type="button">Copy Loom Note</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-dock" aria-label="3D instrument dock">
+      <button id="prevRoomBtn" class="dock-btn" type="button" title="Previous world">‹</button>
+      <button id="pauseBtn" class="dock-btn" type="button" title="Pause or resume (P)">Pause</button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button id="actionBtn" class="dock-btn accent" type="button" title="Signature spatial pulse (Space)">Thunder</button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button id="nextRoomBtn" class="dock-btn" type="button" title="Next world">›</button>
+    </nav>
+
+    <div id="finaleSheet" class="finale-sheet" role="dialog" aria-modal="true" aria-labelledby="finaleTitle">
+      <div class="finale-card">
+        <div class="console-label" id="finaleKicker">World Complete</div>
+        <h3 id="finaleTitle">Quiet air.</h3>
+        <p id="finaleDesc">Resolved home cleanly. Nothing was scored and nothing was lost.</p>
+        <div class="chip-row" style="justify-content:center;">
+          <button id="finaleAgainBtn" class="ghost-pill selected" type="button">Again</button>
+          <button id="finaleOpenBtn" class="ghost-pill" type="button">Open Play</button>
+          <button id="finaleShareBtn" class="ghost-pill" type="button">Share Link</button>
+          <button id="finaleNextBtn" class="ghost-pill" type="button">Next →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. TWELVE SPATIAL 3D WORLDS (FLIGHT 1 + FLIGHT 2)
+       ========================================================================= */
+    const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+    const ROOMS = [
+      {
+        id: 'rain', num: '01', flight: 1, name: 'Cedar Rain', tag3d: '3D Rain & Caustics',
+        tagline: 'Volumetric pine mist, refractive glass droplets, and mirrored deck rings.',
+        actionLabel: 'Thunder', duration: 180, keyLabel: 'D Maj9', voice: 'raindrop',
+        scale: [50,52,54,57,59,61,62,64,66,69,71,74],
+        chords: [[50,57,61,64],[55,62,66,69],[59,66,69,73],[57,64,69,74]],
+        cA: [0.06,0.14,0.13], cB: [0.22,0.44,0.40], cC: [0.95,0.74,0.44],
+        cardGrad: 'linear-gradient(135deg,#122421,#2c524b)', accent: '#7cd0b5',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#eefbf6" stroke-width="1.6"><path d="M16 10v16M24 6v22M32 14v16" stroke-linecap="round"/><ellipse cx="24" cy="36" rx="15" ry="5"/></svg>`
+      },
+      {
+        id: 'bowls', num: '02', flight: 1, name: 'Singing Bowls', tag3d: '3D Cymatics',
+        tagline: 'Seven suspended bronze tori projecting living standing-wave interference.',
+        actionLabel: 'Bath', duration: 210, keyLabel: 'F Lydian', voice: 'bowl',
+        scale: [48,53,55,57,60,62,64,65,67,69,72],
+        chords: [[48,55,60,64],[53,60,64,67],[50,57,62,65],[53,60,64,69]],
+        cA: [0.16,0.11,0.07], cB: [0.58,0.39,0.20], cC: [0.98,0.86,0.58],
+        cardGrad: 'linear-gradient(135deg,#332214,#8a6030)', accent: '#f3c674',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#fff6e2" stroke-width="1.6"><circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="10" stroke-dasharray="3 3"/><circle cx="24" cy="24" r="4"/></svg>`
+      },
+      {
+        id: 'office-noun', num: '03', flight: 1, name: 'Office Noun', tag3d: '3D Isometric Desk',
+        tagline: 'Extruded 3D desk companion, floating glass keys, pine skylight, and 5pm clock out.',
+        actionLabel: 'Clock Out', duration: 150, keyLabel: 'C Maj9', voice: 'press',
+        scale: [48,50,52,55,57,60,62,64,67,71,72],
+        chords: [[48,55,59,62],[53,60,64,67],[57,64,67,71],[48,55,60,64]],
+        cA: [0.09,0.16,0.13], cB: [0.24,0.42,0.35], cC: [0.89,0.56,0.28],
+        cardGrad: 'linear-gradient(135deg,#182b23,#3d6352)', accent: '#e69d4c',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#fbf7ee" stroke-width="1.8"><rect x="9" y="15" width="12" height="10" rx="2"/><rect x="27" y="15" width="12" height="10" rx="2"/><path d="M21 20h6M8 35h32"/></svg>`
+      },
+      {
+        id: 'nouns-money', num: '04', flight: 1, name: 'Nouns Money', tag3d: '3D Foil Monolith',
+        tagline: 'Rotating holographic copper-foil banknote monolith & kinetic serial stamps.',
+        actionLabel: 'Mint', duration: 140, keyLabel: 'G Pent', voice: 'press',
+        scale: [55,57,59,62,64,67,69,71,74,76,79],
+        chords: [[55,62,67,71],[60,67,71,74],[57,64,69,74],[55,62,66,71]],
+        cA: [0.06,0.16,0.11], cB: [0.18,0.44,0.31], cC: [0.90,0.68,0.34],
+        cardGrad: 'linear-gradient(135deg,#102c1e,#2b6446)', accent: '#6fd09b',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#f6f1e4" stroke-width="1.6"><rect x="7" y="13" width="34" height="22" rx="3"/><circle cx="24" cy="24" r="6"/></svg>`
+      },
+      {
+        id: 'subway', num: '05', flight: 1, name: 'Subway Sounds', tag3d: '3D Tunnel Warp',
+        tagline: 'Rushing 3D vanishing-point ceramic arches, golden speed ribbons, and door chimes.',
+        actionLabel: 'Chime', duration: 165, keyLabel: 'Eb Maj9', voice: 'rail',
+        scale: [51,53,55,58,60,62,63,65,67,70,72],
+        chords: [[51,58,62,65],[56,63,67,70],[58,65,70,74],[51,58,63,67]],
+        cA: [0.08,0.10,0.13], cB: [0.22,0.28,0.36], cC: [0.92,0.62,0.30],
+        cardGrad: 'linear-gradient(135deg,#181f27,#415163)', accent: '#e89d4e',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#f7f2e8" stroke-width="1.6"><path d="M10 38V20a14 14 0 0 1 28 0v18"/><path d="M16 38V22a8 8 0 0 1 16 0v16"/></svg>`
+      },
+      {
+        id: 'kitchen', num: '06', flight: 1, name: 'Kitchen Sounds', tag3d: '3D Sunlit Gallery',
+        tagline: 'Orbiting copper, glass, and stoneware spheres bathed in volumetric morning sun.',
+        actionLabel: 'Breakfast', duration: 150, keyLabel: 'A Maj9', voice: 'kitchen',
+        scale: [57,59,61,64,66,68,69,71,73,76],
+        chords: [[57,64,68,71],[62,69,73,76],[64,71,76,78],[57,64,69,73]],
+        cA: [0.26,0.14,0.09], cB: [0.68,0.41,0.24], cC: [0.99,0.88,0.68],
+        cardGrad: 'linear-gradient(135deg,#5a2c1b,#b46738)', accent: '#f6ba7a',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#fff7eb" stroke-width="1.6"><circle cx="24" cy="26" r="11"/><path d="M18 11c0-3 3-3 3-6M26 11c0-3 3-3 3-6" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'bells', num: '07', flight: 1, name: 'Bell Play', tag3d: '3D Pendulum Arc',
+        tagline: 'Eight depth-staged metallic lookout bells swinging through volumetric pine mist.',
+        actionLabel: 'Peal', duration: 180, keyLabel: 'G Lydian', voice: 'bell',
+        scale: [55,57,59,61,62,64,66,67,71,74],
+        chords: [[55,62,66,71],[57,64,69,73],[59,66,71,74],[55,62,67,71]],
+        cA: [0.12,0.18,0.18], cB: [0.36,0.48,0.46], cC: [0.94,0.78,0.48],
+        cardGrad: 'linear-gradient(135deg,#213231,#506e6a)', accent: '#e8c47e',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#f7f4ec" stroke-width="1.6"><path d="M8 10h32M24 10v10"/><path d="M16 34h16l-3-14H19z"/></svg>`
+      },
+      {
+        id: 'sunbreak', num: '08', flight: 1, name: 'Sunbreak', tag3d: '3D Solar Prism',
+        tagline: 'Refracting 3D glass prism octahedron floating over liquid sunlit Pacific waves.',
+        actionLabel: 'Sunburst', duration: 200, keyLabel: 'F Lydian', voice: 'sunbreak',
+        scale: [53,55,57,59,60,62,64,65,67,69,72,76],
+        chords: [[53,60,64,67],[55,62,67,71],[57,64,67,72],[53,60,64,69]],
+        cA: [0.22,0.34,0.44], cB: [0.88,0.56,0.32], cC: [1.00,0.88,0.58],
+        cardGrad: 'linear-gradient(135deg,#35657d,#d98643)', accent: '#ffd47a',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#fffaf0" stroke-width="1.6"><polygon points="24,6 40,24 24,42 8,24"/><line x1="8" y1="24" x2="40" y2="24"/></svg>`
+      },
+      {
+        id: 'campfire', num: '09', flight: 2, name: 'Campfire', tag3d: '3D Ember Vortex',
+        tagline: 'Turbulent GPU hearth plasma, spiraling 3D embers, and warm folk acoustics.',
+        actionLabel: 'Stoke', duration: 165, keyLabel: 'G Maj9', voice: 'ember',
+        scale: [55,57,59,62,64,66,67,69,71,74,76],
+        chords: [[55,62,66,69],[60,67,71,74],[52,59,64,67],[55,62,67,71]],
+        cA: [0.10,0.06,0.05], cB: [0.58,0.22,0.10], cC: [1.00,0.74,0.32],
+        cardGrad: 'linear-gradient(135deg,#24120d,#9a3e1c)', accent: '#ff9d42',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#fff3df" stroke-width="1.6"><path d="M24 8c7 8 10 14 10 21a10 10 0 1 1-20 0c0-7 3-13 10-21z"/></svg>`
+      },
+      {
+        id: 'ferry', num: '10', flight: 2, name: 'Ferry Crossing', tag3d: '3D Puget Horizon',
+        tagline: 'Specular Puget Sound swells, sweeping mist lighthouse cone, and brass horn.',
+        actionLabel: 'Foghorn', duration: 180, keyLabel: 'Eb Maj9', voice: 'foghorn',
+        scale: [51,53,55,58,60,62,63,65,67,70,72],
+        chords: [[51,58,62,65],[56,63,67,70],[53,60,65,67],[51,58,63,67]],
+        cA: [0.08,0.16,0.20], cB: [0.24,0.44,0.50], cC: [0.85,0.92,0.92],
+        cardGrad: 'linear-gradient(135deg,#13272f,#3e6e7a)', accent: '#8cd1de',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#eef9fa" stroke-width="1.6"><path d="M8 30h32l-4 7H12zM16 30V20h16v10"/><path d="M6 42c6-2 12 2 18 0s12 2 18 0"/></svg>`
+      },
+      {
+        id: 'crickets', num: '11', flight: 2, name: 'Night Crickets', tag3d: '3D Firefly Nebula',
+        tagline: '3D orbiting bioluminescent firefly constellation with depth bokeh & starlight harp.',
+        actionLabel: 'Firefly', duration: 195, keyLabel: 'D Maj9', voice: 'cricket',
+        scale: [50,52,54,57,59,61,62,64,66,69,71,74],
+        chords: [[50,57,61,64],[59,66,69,73],[55,62,66,69],[50,57,62,66]],
+        cA: [0.04,0.09,0.08], cB: [0.14,0.28,0.22], cC: [0.86,0.92,0.44],
+        cardGrad: 'linear-gradient(135deg,#0c1814,#254738)', accent: '#dce872',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#f3f9d6" stroke-width="1.6"><circle cx="16" cy="20" r="3" fill="#f3f9d6"/><circle cx="32" cy="14" r="2" fill="#f3f9d6"/><circle cx="28" cy="30" r="2.5" fill="#f3f9d6"/><path d="M16 20l16-6-4 16z" stroke-opacity="0.4"/></svg>`
+      },
+      {
+        id: 'record-shop', num: '12', flight: 2, name: 'Record Shop', tag3d: '3D Vinyl Platter',
+        tagline: 'Tilted obsidian LP with anisotropic glare, floating 3D groove rings & jazz chords.',
+        actionLabel: 'Flip Side', duration: 170, keyLabel: 'F Maj9', voice: 'vinyl',
+        scale: [53,55,57,60,62,64,65,67,69,72,74],
+        chords: [[53,60,64,67],[50,57,60,64],[55,62,65,69],[53,60,64,69]],
+        cA: [0.12,0.09,0.07], cB: [0.42,0.27,0.18], cC: [0.92,0.74,0.48],
+        cardGrad: 'linear-gradient(135deg,#221914,#6a452e)', accent: '#ebb063',
+        glyph: `<svg viewBox="0 0 48 48" fill="none" stroke="#fbf3e4" stroke-width="1.6"><ellipse cx="24" cy="24" rx="18" ry="11"/><ellipse cx="24" cy="24" rx="6" ry="3.5"/></svg>`
+      }
+    ];
+
+    const PACES = {
+      float:  { label: 'Float',  autoMs: 4200, dragMs: 145, mult: 0.72 },
+      flow:   { label: 'Flow',   autoMs: 2700, dragMs: 100, mult: 1.00 },
+      bright: { label: 'Bright', autoMs: 1800, dragMs: 72,  mult: 1.32 },
+      spark:  { label: 'Spark',  autoMs: 1150, dragMs: 50,  mult: 1.60 }
+    };
+
+    /* =========================================================================
+       2. URL-HASH SHARE CODEC (COMPATIBLE WITH V1 & V2)
+       ========================================================================= */
+    function encodeState(obj) {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeHash(hashStr) {
+      if (!hashStr) return null;
+      const rm = hashStr.match(/r=([a-z0-9-]{2,24})/);
+      const sm = hashStr.match(/s=([A-Za-z0-9_-]{4,1400})/);
+      const room = rm && ROOMS.find((x) => x.id === rm[1]) ? rm[1] : null;
+      if (!room && !sm) return null;
+      if (sm) {
+        try {
+          const bin = atob(sm[1].replace(/-/g, '+').replace(/_/g, '/'));
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const o = JSON.parse(new TextDecoder().decode(bytes));
+          if (o && typeof o === 'object') {
+            return {
+              room: ROOMS.find((x) => x.id === o.r)?.id || room || 'rain',
+              pace: typeof o.p === 'string' && Object.hasOwn(PACES, o.p) ? o.p : 'flow',
+              note: typeof o.n === 'string' ? o.n.trim().slice(0, 72) : '',
+              pts: Array.isArray(o.pts)
+                ? o.pts.slice(0, 8).filter((p) => Array.isArray(p) && p.length >= 3).map((p) => ({
+                    nx: Math.max(0.04, Math.min(0.96, Number(p[0]) / 100 || 0.5)),
+                    ny: Math.max(0.08, Math.min(0.92, Number(p[1]) / 100 || 0.5)),
+                    midi: Math.max(36, Math.min(96, Math.round(Number(p[2]) || 60)))
+                  }))
+                : []
+            };
+          }
+        } catch (_) {}
+      }
+      return room ? { room, pace: 'flow', note: '', pts: [] } : null;
+    }
+
+    /* =========================================================================
+       3. REAL-TIME GPU WEBGL2 ATMOSPHERIC SHADER ENGINE (FBM + CAUSTICS + BLOOM)
+       ========================================================================= */
+    const glCanvas = document.getElementById('glStage');
+    const fxCanvas = document.getElementById('fxStage');
+    const fx = fxCanvas.getContext('2d');
+
+    const VERT_SRC = `#version 300 es
+      in vec2 aPos;
+      out vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }
+    `;
+
+    const FRAG_SRC = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform vec2 uRes;
+      uniform float uTime;
+      uniform float uEnergy;
+      uniform vec3 uBands;    // low, mid, high
+      uniform vec3 uColA;     // deep base
+      uniform vec3 uColB;     // atmospheric mid
+      uniform vec3 uColC;     // radiant highlight
+      uniform vec2 uCam;      // parallax yaw/pitch
+      uniform vec2 uTouch;    // last touch uv
+      uniform float uPulse;   // touch ripple energy
+      uniform float uCalm;    // 1.0 if reduced motion
+
+      float hash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 5; i++) {
+          v += a * noise(p);
+          p = rot * p * 2.04 + vec2(1.7, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 uv = vUv;
+        float aspect = uRes.x / max(1.0, uRes.y);
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+        p += uCam * 0.14;
+
+        float t = uTime * (uCalm > 0.5 ? 0.08 : 0.34);
+
+        // Domain-warped organic liquid atmosphere
+        vec2 q = vec2(
+          fbm(p * 1.45 + vec2(t * 0.32, -t * 0.18)),
+          fbm(p * 1.45 + vec2(-t * 0.22, t * 0.28) + 4.2)
+        );
+        vec2 r = vec2(
+          fbm(p * 2.1 + 2.4 * q + vec2(1.7, 9.2) + t * 0.18),
+          fbm(p * 2.1 + 2.4 * q + vec2(8.3, 2.8) - t * 0.14)
+        );
+        float f = fbm(p * 1.65 + 2.2 * r);
+
+        // Subtle refractive caustic veins modulated by mid/high bands
+        float caustics = pow(clamp(1.0 - abs(sin((p.x * 4.5 + r.x * 3.8 + t) * 1.5) * cos((p.y * 4.2 + r.y * 3.6 - t * 0.8) * 1.5)), 0.0, 1.0), 4.0);
+
+        // Rich multi-stop atmospheric blend
+        vec3 col = mix(uColA, uColB, smoothstep(0.16, 0.82, f + uv.y * 0.28));
+        col = mix(col, uColC, smoothstep(0.56, 0.98, length(q) * 0.88 + uBands.x * 0.22));
+        col += uColC * caustics * (0.12 + uBands.y * 0.34 + uBands.z * 0.22);
+
+        // Volumetric sun/light core breathing with bass energy
+        vec2 lightPos = vec2(sin(t * 0.4) * 0.22, 0.12 + cos(t * 0.3) * 0.08) - uCam * 0.18;
+        float distLight = length(p - lightPos);
+        float glow = exp(-distLight * (2.3 - uBands.x * 0.7)) * (0.48 + uEnergy * 0.42);
+        col += uColC * glow;
+
+        // Interactive touch caustic shockwave on GPU
+        vec2 tp = (uTouch - 0.5) * vec2(aspect, 1.0);
+        float td = length(p - tp);
+        float ring = exp(-abs(td - (1.0 - uPulse) * 0.85) * 18.0) * uPulse;
+        col += mix(uColC, vec3(1.0, 0.98, 0.92), 0.5) * ring * 0.55;
+
+        // Filmic ACES-like gentle tone curve + subtle vignette + organic film grain
+        float vig = 1.0 - smoothstep(0.55, 1.48, length(p));
+        col *= (0.72 + 0.28 * vig);
+        col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+        float grain = (hash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.028;
+        col += grain;
+
+        fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }
+    `;
+
+    class SpatialWebGL {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.gl = null;
+        this.prog = null;
+        this.u = {};
+        this.ok = false;
+        try {
+          const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+          if (!gl) return;
+          const vs = this._compile(gl, gl.VERTEX_SHADER, VERT_SRC);
+          const fs = this._compile(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+          gl.useProgram(prog);
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+          const loc = gl.getAttribLocation(prog, 'aPos');
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          ['uRes','uTime','uEnergy','uBands','uColA','uColB','uColC','uCam','uTouch','uPulse','uCalm'].forEach((name) => {
+            this.u[name] = gl.getUniformLocation(prog, name);
+          });
+          this.gl = gl;
+          this.prog = prog;
+          this.ok = true;
+        } catch (_) {}
+      }
+
+      _compile(gl, type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      }
+
+      resize(w, h, dpr) {
+        // Render shader at crisp capped resolution for silky 60fps on mobile phones
+        const scale = Math.min(dpr, 1.5);
+        this.canvas.width = Math.max(1, Math.floor(w * scale));
+        this.canvas.height = Math.max(1, Math.floor(h * scale));
+        if (this.gl) this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      }
+
+      render(params) {
+        if (!this.ok || !this.gl) return;
+        const gl = this.gl;
+        gl.uniform2f(this.u.uRes, this.canvas.width, this.canvas.height);
+        gl.uniform1f(this.u.uTime, params.t);
+        gl.uniform1f(this.u.uEnergy, params.energy);
+        gl.uniform3f(this.u.uBands, params.low, params.mid, params.high);
+        gl.uniform3fv(this.u.uColA, params.colA);
+        gl.uniform3fv(this.u.uColB, params.colB);
+        gl.uniform3fv(this.u.uColC, params.colC);
+        gl.uniform2f(this.u.uCam, params.camX, params.camY);
+        gl.uniform2f(this.u.uTouch, params.touchX, 1.0 - params.touchY);
+        gl.uniform1f(this.u.uPulse, params.pulse);
+        gl.uniform1f(this.u.uCalm, params.calm ? 1.0 : 0.0);
+        if (deskNoteIsStill()) {
+          const room = currentRoom();
+          gl.uniform1f(this.u.uTime, 0);
+          gl.uniform1f(this.u.uEnergy, 0);
+          gl.uniform3f(this.u.uBands, 0, 0, 0);
+          gl.uniform2f(this.u.uCam, 0, 0);
+          gl.uniform1f(this.u.uPulse, 0);
+          gl.uniform3fv(this.u.uColA, room.cA);
+          gl.uniform3fv(this.u.uColB, room.cB);
+          gl.uniform3fv(this.u.uColC, room.cC);
+        }
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+    }
+
+    const gpu = new SpatialWebGL(glCanvas);
+
+    /* =========================================================================
+       4. PURE WEB AUDIO ENGINE (STUDIO REVERB + PING-PONG DELAY + ALL VOICES)
+       ========================================================================= */
+    class SpatialAudio {
+      constructor() {
+        this.ctx = null; this.bus = null; this.master = null; this.analyser = null;
+        this.timeBuf = null; this.freqBuf = null; this.rev = null; this.del = null;
+        this.noiseBuf = null; this.amb = null; this.hold = null;
+        this.ready = false; this.muted = false; this.volume = 0.78;
+        this.energy = 0; this.bands = { low: 0, mid: 0, high: 0 };
+      }
+
+      unlock() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        if (!this.ctx) {
+          this.ctx = new AC();
+          this.bus = this.ctx.createGain(); this.bus.gain.value = 0.85;
+          const warm = this.ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 170; warm.gain.value = 2.5;
+          const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -15; comp.ratio.value = 3.2;
+          this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 256; this.analyser.smoothingTimeConstant = 0.82;
+          this.timeBuf = new Uint8Array(this.analyser.frequencyBinCount);
+          this.freqBuf = new Uint8Array(this.analyser.frequencyBinCount);
+          this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
+
+          this.bus.connect(warm); warm.connect(comp); comp.connect(this.analyser);
+          this.analyser.connect(this.master); this.master.connect(this.ctx.destination);
+
+          // 3.6s Stereo Hall Reverb
+          const conv = this.ctx.createConvolver();
+          const sr = this.ctx.sampleRate, len = Math.floor(sr * 3.6);
+          const ir = this.ctx.createBuffer(2, len, sr);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = ir.getChannelData(ch); let lp = 0;
+            for (let i = 0; i < len; i++) {
+              const t = i / len;
+              lp += ((Math.random() * 2 - 1) - lp) * (0.18 + 0.34 * (1 - t));
+              d[i] = lp * Math.pow(1 - t, 2.5) * (1 - Math.exp(-i / (sr * 0.015)));
+            }
+          }
+          conv.buffer = ir;
+          this.rev = this.ctx.createGain(); this.rev.gain.value = 0.56;
+          this.rev.connect(conv); conv.connect(this.bus);
+
+          // Ping-Pong Delay
+          this.del = this.ctx.createGain(); this.del.gain.value = 0.24;
+          const dL = this.ctx.createDelay(1), dR = this.ctx.createDelay(1);
+          dL.delayTime.value = 0.32; dR.delayTime.value = 0.48;
+          const fL = this.ctx.createGain(); fL.gain.value = 0.3;
+          const fR = this.ctx.createGain(); fR.gain.value = 0.28;
+          const pL = this.ctx.createStereoPanner(); pL.pan.value = -0.6;
+          const pR = this.ctx.createStereoPanner(); pR.pan.value = 0.6;
+          const lpf = this.ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 2300;
+          this.del.connect(dL); dL.connect(lpf); lpf.connect(pL); pL.connect(this.bus);
+          lpf.connect(fL); fL.connect(dR); dR.connect(pR); pR.connect(this.bus); dR.connect(fR); fR.connect(dL);
+
+          // Pink noise buffer
+          const nlen = Math.floor(sr * 3);
+          this.noiseBuf = this.ctx.createBuffer(2, nlen, sr);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = this.noiseBuf.getChannelData(ch); let b0=0,b1=0,b2=0;
+            for (let i = 0; i < nlen; i++) {
+              const w = Math.random()*2-1;
+              b0=0.997*b0+w*0.029; b1=0.985*b1+w*0.032; b2=0.95*b2+w*0.048;
+              d[i] = (b0+b1+b2+w*0.09)*0.85;
+            }
+          }
+          this.ready = true;
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        try {
+          const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050);
+          s.connect(this.ctx.destination); s.start(0);
+        } catch (_) {}
+        return true;
+      }
+
+      setMuted(m) { this.muted = !!m; if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05); }
+      setVolume(v) { this.volume = Math.max(0, Math.min(1, v)); if (this.master && !this.muted) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.05); }
+      fadeHidden(h) { if (this.master && !this.muted) this.master.gain.setTargetAtTime(h ? 0 : this.volume, this.ctx.currentTime, 0.12); }
+
+      sample() {
+        if (!this.analyser || !this.ready || this.muted || this.ctx.state !== 'running') {
+          this.energy *= 0.88; this.bands.low *= 0.88; this.bands.mid *= 0.88; this.bands.high *= 0.88;
+          return this.energy;
+        }
+        this.analyser.getByteTimeDomainData(this.timeBuf);
+        this.analyser.getByteFrequencyData(this.freqBuf);
+        let s = 0;
+        for (let i = 0; i < this.timeBuf.length; i++) { const v = (this.timeBuf[i]-128)/128; s += v*v; }
+        this.energy = this.energy * 0.76 + Math.min(1, Math.sqrt(s / this.timeBuf.length) * 4.4) * 0.24;
+        const avg = (a, b) => { let t=0; for (let i=a; i<b && i<this.freqBuf.length; i++) t += this.freqBuf[i]; return t / Math.max(1, (b-a)*255); };
+        this.bands.low = this.bands.low*0.8 + avg(1,6)*0.2;
+        this.bands.mid = this.bands.mid*0.8 + avg(6,28)*0.2;
+        this.bands.high = this.bands.high*0.8 + avg(28,72)*0.2;
+        return this.energy;
+      }
+
+      stopAmbient() {
+        if (!this.amb || !this.ctx) return;
+        const a = this.amb; this.amb = null;
+        try {
+          a.g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.16);
+          setTimeout(() => { try { a.src.stop(); } catch (_) {} }, 600);
+        } catch (_) {}
+      }
+
+      startAmbient(roomId) {
+        this.stopAmbient();
+        if (!this.ready || !this.ctx) return;
+        const cfgs = {
+          rain: { type: 'bandpass', freq: 1180, q: 0.55, vol: 0.13 },
+          'office-noun': { type: 'bandpass', freq: 520, q: 1.5, vol: 0.045 },
+          subway: { type: 'lowpass', freq: 270, q: 0.8, vol: 0.10 },
+          kitchen: { type: 'bandpass', freq: 1900, q: 2.2, vol: 0.032 },
+          campfire: { type: 'lowpass', freq: 380, q: 0.9, vol: 0.11 },
+          ferry: { type: 'lowpass', freq: 520, q: 0.8, vol: 0.11 },
+          crickets: { type: 'bandpass', freq: 3400, q: 3.0, vol: 0.026 },
+          'record-shop': { type: 'highpass', freq: 2600, q: 0.8, vol: 0.022 }
+        };
+        const cfg = cfgs[roomId];
+        if (!cfg) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+        const f = this.ctx.createBiquadFilter(); f.type = cfg.type; f.frequency.value = cfg.freq; f.Q.value = cfg.q;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(cfg.vol, now + 1.0);
+        src.connect(f); f.connect(g); g.connect(this.bus); src.start(now);
+        this.amb = { src, f, g };
+      }
+
+      play(type, midi, { pan = 0, vel = 0.65, bright = 0.65 } = {}) {
+        if (!this.ready || this.muted) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        const now = this.ctx.currentTime, freq = mtof(midi);
+        const panner = this.ctx.createStereoPanner(); panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
+        panner.connect(this.bus);
+        const rt = this.ctx.createGain(); rt.gain.value = (type==='bowl'||type==='bell'||type==='foghorn') ? 0.92 : 0.60;
+        panner.connect(rt); rt.connect(this.rev);
+        const dt = this.ctx.createGain(); dt.gain.value = 0.26; panner.connect(dt); dt.connect(this.del);
+
+        if (type === 'bowl' || type === 'bell') {
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vel * 0.24, now + (type==='bowl'?0.05:0.006));
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 5.2);
+          const parts = type==='bowl' ? [[1,0.58],[1.004,0.52],[2.756,0.16],[5.404,0.05]] : [[1,0.52],[2,0.26],[2.756,0.18],[4.07,0.09]];
+          parts.forEach(([r,a], idx) => {
+            const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq * r;
+            const pg = this.ctx.createGain(); pg.gain.setValueAtTime(a, now); pg.gain.exponentialRampToValueAtTime(0.0005, now + 4.8/(idx+1));
+            o.connect(pg); pg.connect(g); o.start(now); o.stop(now + 5.3);
+          });
+          g.connect(panner);
+        } else if (type === 'foghorn') {
+          const g = this.ctx.createGain(); const lp = this.ctx.createBiquadFilter();
+          lp.type='lowpass'; lp.frequency.setValueAtTime(340+bright*650, now); lp.frequency.exponentialRampToValueAtTime(220, now+3.6);
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(vel*0.19, now+0.4); g.gain.exponentialRampToValueAtTime(0.0001, now+3.8);
+          [0.5, 1, 1.004].forEach((m, i) => {
+            const o = this.ctx.createOscillator(); o.type = i===0 ? 'sawtooth' : 'triangle'; o.frequency.value = freq*m;
+            const og = this.ctx.createGain(); og.gain.value = i===0 ? 0.34 : 0.42;
+            o.connect(og); og.connect(lp); o.start(now); o.stop(now+3.9);
+          });
+          lp.connect(g); g.connect(panner);
+        } else if (type === 'press' || type === 'rail' || type === 'ember') {
+          const pop = this.ctx.createBufferSource(); pop.buffer = this.noiseBuf;
+          const pf = this.ctx.createBiquadFilter(); pf.type='bandpass'; pf.frequency.value = type==='rail' ? 760 : 2100; pf.Q.value = 2.8;
+          const pg = this.ctx.createGain(); pg.gain.setValueAtTime(vel*0.28, now); pg.gain.exponentialRampToValueAtTime(0.0001, now+0.055);
+          pop.connect(pf); pf.connect(pg); pg.connect(panner); pop.start(now); pop.stop(now+0.07);
+
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(vel*0.23, now+0.012); g.gain.exponentialRampToValueAtTime(0.0001, now+2.4);
+          const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
+          o1.type='triangle'; o2.type='sine'; o1.frequency.value=freq; o2.frequency.value=freq*2.002;
+          const g2 = this.ctx.createGain(); g2.gain.value = 0.24;
+          o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(panner);
+          o1.start(now); o2.start(now); o1.stop(now+2.5); o2.stop(now+2.5);
+        } else {
+          // Warm glass/felt/harp/vinyl harmonic voice
+          const g = this.ctx.createGain(); const lp = this.ctx.createBiquadFilter();
+          lp.type='lowpass'; lp.frequency.setValueAtTime(900+bright*2600, now); lp.frequency.exponentialRampToValueAtTime(380, now+2.5);
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(vel*0.26, now+0.01); g.gain.exponentialRampToValueAtTime(0.0001, now+3.0);
+          const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
+          o1.type='triangle'; o2.type='sine';
+          const mult = type==='raindrop' ? 2 : 1;
+          o1.frequency.setValueAtTime(freq * (type==='raindrop'?1.2:1), now);
+          if (type==='raindrop') o1.frequency.exponentialRampToValueAtTime(freq*2, now+0.04);
+          o2.frequency.value = freq * 2.001 * mult * 0.5;
+          const g2 = this.ctx.createGain(); g2.gain.value = 0.22;
+          o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(panner);
+          o1.start(now); o2.start(now); o1.stop(now+3.1); o2.stop(now+3.1);
+        }
+      }
+
+      chord(type, midis, vel = 0.48, spread = 0.08) {
+        midis.forEach((m, i) => {
+          const pan = ((i / Math.max(1, midis.length - 1)) - 0.5) * 1.15;
+          setTimeout(() => this.play(type, m, { pan, vel, bright: 0.72 }), i * spread * 1000);
+        });
+      }
+
+      startHold(midi, pan) {
+        if (!this.ready || this.muted) return;
+        this.stopHold();
+        const now = this.ctx.currentTime, f = mtof(midi);
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.16, now + 0.85);
+        const p = this.ctx.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan));
+        const oscs = [0.5, 1, 1.004, 1.5].map((m, idx) => {
+          const o = this.ctx.createOscillator(); o.type = idx===3?'triangle':'sine'; o.frequency.value = f*m;
+          const og = this.ctx.createGain(); og.gain.value = idx===1?0.5:0.28;
+          o.connect(og); og.connect(g); o.start(now); return o;
+        });
+        g.connect(p); p.connect(this.bus); p.connect(this.rev);
+        this.hold = { oscs, g };
+      }
+
+      stopHold() {
+        if (!this.hold || !this.ctx) return;
+        const h = this.hold; this.hold = null;
+        const now = this.ctx.currentTime;
+        h.g.gain.cancelScheduledValues(now); h.g.gain.setValueAtTime(Math.max(0.001, h.g.gain.value), now);
+        h.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+        h.oscs.forEach((o) => { try { o.stop(now + 0.85); } catch (_) {} });
+      }
+    }
+
+    const audio = new SpatialAudio();
+
+    /* =========================================================================
+       5. TRUE 3D PERSPECTIVE CAMERA & SCULPTURE ENGINE
+       ========================================================================= */
+    const state = {
+      inRoom: false,
+      roomIdx: 7, // Start homepage ambient shader on Sunbreak warm dawn
+      pace: 'flow',
+      playing: true,
+      autoConduct: true,
+      openPlay: false,
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      parallax: true,
+      elapsed: 0,
+      finaleShown: false,
+      dedication: '',
+      touchCount: 0,
+      seeds: [],
+      chordStep: 0,
+      lastAutoTs: 0,
+      lastDragTs: 0,
+      pointerDown: false,
+      holdActive: false,
+      camTargetX: 0, camTargetY: 0,
+      camX: 0, camY: 0,
+      touchX: 0.5, touchY: 0.5,
+      touchPulse: 0,
+      curColA: [...ROOMS[7].cA], curColB: [...ROOMS[7].cB], curColC: [...ROOMS[7].cC],
+      particles3D: [],
+      rings3D: [],
+      vinylSide: 'A',
+      vinylAngle: 0,
+      officeNod: 0,
+      bells: Array.from({ length: 8 }, (_, i) => ({ ang: 0, vel: 0, glow: 0, z: -0.6 + (i / 7) * 1.4 }))
+    };
+
+    let W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      gpu.resize(W, H, DPR);
+      fxCanvas.width = Math.floor(W * DPR);
+      fxCanvas.height = Math.floor(H * DPR);
+      fx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Seed ambient 3D particles
+    for (let i = 0; i < 65; i++) {
+      state.particles3D.push({
+        x: (Math.random() - 0.5) * 3.2,
+        y: (Math.random() - 0.5) * 2.2,
+        z: 0.4 + Math.random() * 3.6,
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: -(0.08 + Math.random() * 0.24),
+        vz: (Math.random() - 0.5) * 0.18,
+        r: 1.5 + Math.random() * 3.5,
+        phase: Math.random() * 6.28
+      });
+    }
+
+    // 3D Projection Helper (True Perspective + Camera Parallax Rotation)
+    function project3D(x, y, z) {
+      const yaw = state.camX * 0.36;
+      const pitch = state.camY * 0.28;
+      // Rotate Y (yaw)
+      const cx = Math.cos(yaw), sx = Math.sin(yaw);
+      const rx = x * cx - z * sx;
+      const rz1 = x * sx + z * cx;
+      // Rotate X (pitch)
+      const cy = Math.cos(pitch), sy = Math.sin(pitch);
+      const ry = y * cy - rz1 * sy;
+      const rz = y * sy + rz1 * cy + 3.2;
+      if (rz <= 0.2) return null;
+      const fov = Math.min(W, H) * 0.92;
+      const scale = fov / rz;
+      return { x: W * 0.5 + rx * scale, y: H * 0.5 + ry * scale, s: scale, z: rz };
+    }
+
+    function drawPoly3D(pts3, fill, stroke, lineW = 1.4) {
+      const pts = pts3.map((p) => project3D(p[0], p[1], p[2])).filter(Boolean);
+      if (pts.length < 3) return;
+      fx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? fx.moveTo(p.x, p.y) : fx.lineTo(p.x, p.y)));
+      fx.closePath();
+      if (fill) { fx.fillStyle = fill; fx.fill(); }
+      if (stroke) { fx.strokeStyle = stroke; fx.lineWidth = lineW; fx.stroke(); }
+    }
+
+    // Both workshop rooms share one transparent pass over the existing atmosphere.
+    const deskNoteVertexSource = `#version 300 es
+      void main() {
+        vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+        gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+      }`;
+    const deskNoteFragmentSource = `#version 300 es
+      precision highp float;
+      uniform vec2 uResolution;
+      uniform vec2 uCam;
+      uniform float uTime;
+      uniform float uEnergy;
+      uniform float uNod;
+      uniform sampler2D uNoun;
+      uniform bool uOffice;
+      out vec4 roomColor;
+
+      // Orthographic cedar writing desk. Dimensions are in units of the short screen edge.
+void officeBox(vec3 ro, vec3 rd, vec3 center, vec3 size, int material,
+               inout float depth, inout vec3 normal, inout int surface) {
+    vec3 local = ro - center;
+    vec3 inv = 1.0 / (sign(rd) * max(abs(rd), vec3(0.00001)));
+    vec3 t0 = (-size-local)*inv, t1 = (size-local)*inv;
+    vec3 nearFace = min(t0,t1), farFace = max(t0,t1);
+    float t = max(max(nearFace.x,nearFace.y),nearFace.z);
+    if (t <= 0.0 || t >= depth || t > min(min(farFace.x,farFace.y),farFace.z)) return;
+    // Round the lighting normal very slightly along the edges of the joinery.
+    vec3 contact = local + t*rd;
+    float bevel = min(0.0022, min(size.x,min(size.y,size.z))*0.42);
+    normal = normalize(contact-clamp(contact, -size+bevel, size-bevel));
+    depth = t;
+    surface = material;
+}
+
+vec3 officeCedar(vec3 pos, vec3 normal) {
+    // Saw lines follow the board's long axis. End grain turns onto the cut ends.
+    float crossGrain = mix(pos.y*1.35+pos.z, pos.z, abs(normal.y));
+    float curl = crossGrain*135.0 + 1.2*sin(pos.x*13.0+crossGrain*8.0)
+                                   + 0.55*sin(pos.x*27.0-crossGrain*9.0);
+    float grain = 0.5 + 0.5*sin(curl);
+    float streak = smoothstep(0.80,0.97,grain) * 0.09;
+    return mix(vec3(0.64,0.36,0.20), vec3(0.82,0.55,0.33), 0.53+0.23*sin(curl*0.27))
+           * (1.0-streak);
+}
+
+vec4 officeRoom(vec2 p) {
+    if (abs(p.x)>0.48 || p.y< -0.43 || p.y>0.44) return vec4(0.0);
+    float yaw = 0.34 + clamp(uCam.x,-1.0,1.0)*0.17;
+    float pitch = 0.32 + clamp(uCam.y,-1.0,1.0)*0.10;
+    vec3 eye = vec3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch));
+    vec3 right = vec3(cos(yaw),0.0,-sin(yaw));
+    vec3 up = cross(eye,right);
+    vec3 rd = -eye, ro = eye + p.x*right + (p.y+0.008)*up;
+    float depth = 3.0;
+    vec3 normal = vec3(0.0);
+    int surface = 0;
+
+    // Slab, shallow drawer, inset pull, and two folded-steel trestles.
+    officeBox(ro,rd,vec3(0.0,-0.046,0.0),vec3(0.369,0.019,0.160),1,depth,normal,surface);
+    officeBox(ro,rd,vec3(-0.098,-0.093,0.007),vec3(0.178,0.027,0.130),1,depth,normal,surface);
+    officeBox(ro,rd,vec3(-0.098,-0.084,0.140),vec3(0.049,0.003,0.004),2,depth,normal,surface);
+    for (int i=0; i<2; ++i) {
+        float x = i==0 ? -0.298 : 0.298;
+        for (int j=0; j<2; ++j) {
+            float z = j==0 ? -0.116 : 0.116;
+            officeBox(ro,rd,vec3(x,-0.156,z),vec3(0.009,0.095,0.009),2,depth,normal,surface);
+        }
+        officeBox(ro,rd,vec3(x,-0.247,0.0),vec3(0.010,0.005,0.125),2,depth,normal,surface);
+    }
+    // Blackened brass easel, a stack of field notes, and a cedar pencil.
+    officeBox(ro,rd,vec3(-0.063,-0.019,-0.050),vec3(0.138,0.008,0.044),2,depth,normal,surface);
+    officeBox(ro,rd,vec3(0.191,-0.020,0.051),vec3(0.067,0.007,0.071),3,depth,normal,surface);
+    officeBox(ro,rd,vec3(0.191,-0.0118,0.051),vec3(0.067,0.0014,0.071),4,depth,normal,surface);
+    officeBox(ro,rd,vec3(0.195,-0.007,0.089),vec3(0.055,0.003,0.003),5,depth,normal,surface);
+
+    // Nodding the free-standing square print only rotates it about its base.
+    float nod = sin(clamp(uNod,0.0,1.0)*3.141593);
+    float tilt = -0.065 + 0.21*nod;
+    float c = cos(tilt), s = sin(tilt);
+    mat2 untilt = mat2(c,-s,s,c);
+    vec3 pivot = vec3(-0.063,-0.011,-0.050);
+    vec3 tileRo = ro - pivot, tileRd = rd;
+    tileRo.yz = untilt*tileRo.yz;
+    tileRd.yz = untilt*tileRd.yz;
+    vec3 tileNormal = vec3(0.0);
+    officeBox(tileRo,tileRd,vec3(0.0,0.160,0.0),vec3(0.160,0.160,0.009),6,depth,tileNormal,surface);
+
+    if (surface == 0) {
+        // A diffuse footprint anchors the four feet to the ambient room.
+        float floorT = (-0.253-ro.y)/rd.y;
+        vec2 floorPos = (ro + rd*floorT).xz / vec2(0.35,0.16);
+        float shade = 0.25*exp(-dot(floorPos,floorPos)*1.8);
+        return vec4(vec3(0.19,0.105,0.069),shade);
+    }
+
+    vec3 pos = ro+depth*rd;
+    vec3 paint;
+    if (surface==6) {
+        vec3 tilePos = tileRo + tileRd*depth;
+        normal = tileNormal;
+        normal.yz = transpose(untilt)*normal.yz;
+        vec2 uv = (tilePos.xy-vec2(0.0,0.160))/0.304+0.5;
+        if (tileNormal.z>0.99 && all(greaterThanEqual(uv,vec2(0.0))) && all(lessThan(uv,vec2(1.0)))) {
+            // Full, unchanged portrait. Address a texel center to retain pixel edges.
+            ivec2 extent = textureSize(uNoun,0);
+            vec3 art = texelFetch(uNoun,ivec2(uv*vec2(extent)),0).rgb;
+            return vec4(art,1.0);
+        }
+        paint = tileNormal.z>0.9 ? vec3(0.92,0.86,0.70) : vec3(0.26,0.16,0.11);
+    } else if (surface==1) {
+        paint = officeCedar(pos,normal);
+        if (normal.y>0.8) {
+            // Project the print's shadow onto the tabletop, away from the key.
+            vec2 projected = pos.xz - pivot.xz;
+            float shadow = smoothstep(-0.12,0.0,projected.y)*exp(-5.0*abs(projected.y))
+                         * (1.0-smoothstep(0.12,0.22,abs(projected.x+0.045)));
+            paint *= 1.0-0.21*shadow;
+        }
+    } else if (surface==2) {
+        paint = vec3(0.21,0.22,0.21);
+    } else if (surface==3) {
+        paint = vec3(0.86,0.78,0.61);
+    } else if (surface==4) {
+        paint = vec3(0.31,0.38,0.32);
+    } else {
+        paint = vec3(0.88,0.48,0.15);
+    }
+    vec3 light = normalize(vec3(-0.46,0.80,0.52));
+    float matte = 0.57+0.47*max(dot(normal,light),0.0);
+    float sheen = pow(max(dot(normal,normalize(light+eye)),0.0),22.0);
+    float rim = pow(1.0-clamp(dot(normal,eye),0.0,1.0),4.0);
+    vec3 lit = paint*matte + vec3(1.0,0.86,0.65)*(sheen*0.12+rim*0.045);
+    return vec4(lit,1.0);
+}
+
+      // All dimensions here are in note-space. The ray, view and lights share its frame.
+mat2 moneyTurn(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, s, -s, c);
+}
+
+vec3 moneyToLocal(vec3 v, vec3 angles) {
+  v.xy = moneyTurn(-angles.z) * v.xy;
+  v.yz = moneyTurn(-angles.x) * v.yz;
+  v.xz = moneyTurn( angles.y) * v.xz;
+  return v;
+}
+
+float moneyRect(vec2 p, vec2 halfSize) {
+  vec2 q = abs(p) - halfSize;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+}
+
+float moneyRule(float distanceToRule, float width, float aa) {
+  return 1.0 - smoothstep(max(0.0, width - .5 * aa), width + .5 * aa, abs(distanceToRule));
+}
+
+// An engine-turned rosette: several interleaved lobed ellipses on the plate.
+float moneyRosette(vec2 p, vec2 radius, float aa) {
+  vec2 q = p / radius;
+  float r = length(q), a = atan(q.y, q.x);
+  float lobe = .085 * sin(12.0 * a);
+  float d = min(abs(r - (.79 + lobe)), abs(r - (.79 - lobe)));
+  d = min(d, min(abs(r - .93), abs(r - .62)));
+  return moneyRule(d * min(radius.x, radius.y), .00135, aa);
+}
+
+vec4 moneyRoom(vec2 p) {
+  float t = uTime;
+  vec3 angles = vec3(-.15 + .07 * sin(t * .23) + .12 * uCam.y,
+                      .44 + .145 * t + .23 * sin(t * .31) + .28 * uCam.x,
+                      -.084 + .052 * sin(t * .19));
+  vec3 ro = moneyToLocal(vec3(0.0, 0.0, 1.42), angles);
+  vec3 rd = moneyToLocal(normalize(vec3(p - vec2(0.0, .015 * sin(.51 * t)), -1.42)), angles);
+  vec3 halfSize = vec3(.415, .214, .020);
+  vec3 inv = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0),rd)) / max(abs(rd), vec3(.00001));
+  vec3 plane0 = (-halfSize - ro) * inv, plane1 = (halfSize - ro) * inv;
+  vec3 nearPlane = min(plane0, plane1), farPlane = max(plane0, plane1);
+  float enter = max(nearPlane.x, max(nearPlane.y, nearPlane.z));
+  float leave = min(farPlane.x, min(farPlane.y, farPlane.z));
+  float span = leave - enter;
+  float softEdge = max(.0001, fwidth(span));
+  float cover = smoothstep(-.5 * softEdge, .5 * softEdge, span);
+  if (cover <= .0 || leave < .0) return vec4(0.0);
+
+  vec3 at = clamp(ro + rd * enter, -halfSize, halfSize);
+  vec3 faceAxis = nearPlane.z >= max(nearPlane.x, nearPlane.y) ? vec3(0,0,1) :
+                  nearPlane.x >= nearPlane.y ? vec3(1,0,0) : vec3(0,1,0);
+  // Rounded metal lip blends the true adjacent surface normals across 5 mm.
+  vec3 bevel = max(abs(at) - halfSize + .005, 0.0);
+  vec3 normal = normalize(sign(at) * (bevel + faceAxis * .0001));
+  vec3 view = -rd;
+  vec3 key = moneyToLocal(normalize(vec3(-.45, .72, .79)), angles);
+  float facing = max(0.0, dot(normal, view));
+  float fresnel = .06 + .94 * pow(1.0 - facing, 5.0);
+  float specular = pow(max(dot(normal, normalize(key + view)), 0.0), 32.0);
+  vec3 rayReflection = reflect(rd, normal);
+  vec3 stripeAxis = moneyToLocal(normalize(vec3(.55, .74, .37)), angles);
+  float softbox = 1.0 - smoothstep(.04, .33, abs(dot(rayReflection, stripeAxis) - .46));
+  float aa = clamp(max(fwidth(at.x), fwidth(at.y)), .0007, .010);
+
+  bool front = at.z >= 0.0;
+  vec2 plate = vec2(front ? at.x : -at.x, at.y);
+  vec3 pine = front ? vec3(.105,.30,.235) : vec3(.40,.245,.14);
+  vec3 pale = front ? vec3(.61,.76,.56) : vec3(.80,.64,.39);
+  vec3 gold = vec3(.90,.75,.47);
+  vec3 color;
+  float foil = 0.0;
+  float portraitCoverage = 0.0;
+  vec3 portraitColor = vec3(0.0);
+  if (faceAxis.z > .5) {
+    float rim = -moneyRect(plate,halfSize.xy);
+    color = pine * (.91 + .13 * (plate.y / halfSize.y));
+    float border = max(moneyRule(rim-.012,.0021,aa), moneyRule(rim-.028,.0011,aa));
+    float seam = moneyRule(rim-.020-.0035*sin(plate.x*190.0 + plate.y*175.0),.00065,aa);
+    color = mix(color, gold, .9 * border + .35 * seam);
+    // A woven engraving centred under the cameo fades fully at the frame.
+    float wave = plate.y + .014*sin(plate.x*19.0) + .012*sin(plate.x*35.0 + plate.y*8.0);
+    float track = abs(fract(wave/.014+.5)-.5) * .014;
+    float ink = moneyRule(track,.0007,aa) * smoothstep(.032,.042,rim);
+    color = mix(color,pale,.24*ink);
+    float roses = max(moneyRosette(plate-vec2(-.083,0), vec2(.173,.168), aa),
+                      moneyRosette(plate-vec2(.266,0), vec2(.088,.108), aa));
+    vec2 corner = abs(plate) - vec2(.344,.145);
+    roses = max(roses, moneyRosette(corner,vec2(.030,.026),aa));
+    color = mix(color,pale, .77*roses);
+
+    // Square medal and full 32×32 source image, the same scale on each axis.
+    vec2 medal = plate - vec2(-.083,0);
+    const float side = .197;
+    float square = moneyRect(medal,vec2(.5*side));
+    float rimGold = moneyRule(square-.0065,.0023,aa);
+    color = mix(color,gold,rimGold);
+    if (square < aa) {
+      vec4 art = texture(uNoun,clamp(medal/side+.5,0.0,1.0));
+      portraitColor = mix(vec3(.86,.83,.68),art.rgb,art.a);
+      portraitCoverage = 1.0-smoothstep(-.5*aa,.5*aa,square);
+    }
+    // Three graduated sound-level bars are stamped inside the small rosette.
+    vec2 emblem = plate - vec2(.266,0);
+    float stamp = min(moneyRect(emblem-vec2(-.019,-.017),vec2(.005,.012)),
+                      moneyRect(emblem-vec2(0,-.004),vec2(.005,.025)));
+    stamp = min(stamp,moneyRect(emblem-vec2(.019,.009),vec2(.005,.038)));
+    foil = 1.0-smoothstep(-aa,aa,stamp);
+    color = mix(color,gold,foil);
+    foil = max(foil,max(rimGold, max(.68*border,.32*roses)));
+  } else {
+    // The cut edge reveals three foil laminations through the actual thickness.
+    float edgeLine = moneyRule(abs(at.z)-.011,.0017,aa);
+    color = mix(vec3(.30,.24,.15),gold,.28+.65*edgeLine);
+    foil = .95;
+  }
+
+  float diffuse = .84 + .20 * max(dot(normal,key),0.0);
+  color *= diffuse;
+  color += vec3(1.0,.87,.67) * ((.08+.27*foil)*softbox + (.12+.42*foil)*specular +
+                                 (.055+.42*foil)*fresnel)*(1.0+.14*uEnergy);
+  color = mix(color, portraitColor, portraitCoverage);
+  return vec4(clamp(color,0.0,1.0),cover);
+}
+
+      void main() {
+        vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / min(uResolution.x, uResolution.y);
+        roomColor = uOffice ? officeRoom(p) : moneyRoom(p);
+      }`;
+
+    let deskNoteImage;
+    let deskNotePass;
+    let deskNoteFailed = false;
+    glCanvas.addEventListener('webglcontextlost', () => {
+      deskNotePass = null;
+      deskNoteFailed = false;
+    });
+
+    function createDeskNotePass(gl, image) {
+      const program = gl.createProgram();
+      const vao = gl.createVertexArray();
+      const texture = gl.createTexture();
+      const shaders = [];
+      try {
+        if (!program || !vao || !texture) throw new Error('Unable to allocate the room overlay.');
+        for (const [type, source] of [
+          [gl.VERTEX_SHADER, deskNoteVertexSource], [gl.FRAGMENT_SHADER, deskNoteFragmentSource]
+        ]) {
+          const shader = gl.createShader(type);
+          if (!shader) throw new Error('Unable to allocate a room shader.');
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          gl.attachShader(program, shader);
+          shaders.push(shader);
+        }
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          throw new Error(shaders.map(shader => gl.getShaderInfoLog(shader)).filter(Boolean).join('\n') ||
+            gl.getProgramInfoLog(program) || 'Unable to link the room overlay.');
+        }
+
+        const oldTexture = gl.getParameter(gl.TEXTURE_BINDING_2D);
+        const oldFlip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+        const oldPremultiply = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
+        const oldConversion = gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL);
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        } finally {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, oldFlip);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, oldPremultiply);
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, oldConversion);
+          gl.bindTexture(gl.TEXTURE_2D, oldTexture);
+        }
+
+        const uniforms = {};
+        for (const name of ['uResolution', 'uCam', 'uTime', 'uEnergy', 'uNod', 'uNoun', 'uOffice']) {
+          uniforms[name] = gl.getUniformLocation(program, name);
+        }
+        return { program, vao, texture, uniforms };
+      } catch (error) {
+        gl.deleteProgram(program);
+        gl.deleteTexture(texture);
+        gl.deleteVertexArray(vao);
+        throw error;
+      } finally {
+        for (const shader of shaders) gl.deleteShader(shader);
+      }
+    }
+
+    function deskNoteIsActive() {
+      if (!state.inRoom) return false;
+      const id = currentRoom().id;
+      return id === 'office-noun' || id === 'nouns-money';
+    }
+
+    function deskNoteIsStill() {
+      return state.reducedMotion && deskNoteIsActive();
+    }
+
+    // These rooms also follow an OS motion change made during play.
+    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => {
+      if (!deskNoteIsActive()) return;
+      state.reducedMotion = event.matches;
+      const chip = document.getElementById('calmChip');
+      chip.classList.toggle('selected', event.matches);
+      chip.setAttribute('aria-pressed', String(event.matches));
+    });
+
+    function renderLitDeskOrNote(room, t, energy, nod) {
+      const office = room.id === 'office-noun';
+      if (!office && room.id !== 'nouns-money') return false;
+      const gl = gpu.gl;
+      if (!gpu.ok || !gl || gl.isContextLost() || deskNoteFailed) return false;
+      if (!deskNoteImage) {
+        deskNoteImage = new Image();
+        deskNoteImage.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgBAMAAACBVGfHAAAAJ1BMVEX//////fTl5d7V1+H/oh7QixEGiUAApVbsW0P/GgvBZxA0MjUAAADmsApOAAAAt0lEQVR42oWRMQ6CMBSGvxJsHOEG3KGLI0OvwM7GBRw8gKsn0UOQOJvoDbxBSVg0BnFoKQIKL2le8vX9/3uvFYphBC7LfAR8hC7nI4n0aCIJvELOVsjeVyjgfbeXiWsb3ey4Td1aINBQpjzPpvN47FN22puGWyD96lIZoAJpfs0hFKBjqCLak9/WuNOBy7oE2PTv0RwAjt4jSGD1siuEACK2ddeZB5qCLBuABoolSTH+KL3Y5T/4AHDWJHCX2pIFAAAAAElFTkSuQmCC';
+      }
+      if (!deskNoteImage.complete || !deskNoteImage.naturalWidth) return false;
+      if (!deskNotePass) {
+        try {
+          deskNotePass = createDeskNotePass(gl, deskNoteImage);
+        } catch (error) {
+          deskNoteFailed = true;
+          console.warn('Tone Bloom room overlay unavailable.', error);
+          return false;
+        }
+      }
+
+      const { program, vao, texture, uniforms } = deskNotePass;
+      const oldProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+      const oldVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+      const oldTexture = gl.getParameter(gl.TEXTURE_BINDING_2D);
+      const textureUnit = gl.getParameter(gl.ACTIVE_TEXTURE) - gl.TEXTURE0;
+      const wasBlending = gl.isEnabled(gl.BLEND);
+      const srcRGB = gl.getParameter(gl.BLEND_SRC_RGB);
+      const dstRGB = gl.getParameter(gl.BLEND_DST_RGB);
+      const srcAlpha = gl.getParameter(gl.BLEND_SRC_ALPHA);
+      const dstAlpha = gl.getParameter(gl.BLEND_DST_ALPHA);
+      const rgbEquation = gl.getParameter(gl.BLEND_EQUATION_RGB);
+      const alphaEquation = gl.getParameter(gl.BLEND_EQUATION_ALPHA);
+      try {
+        gl.useProgram(program);
+        gl.bindVertexArray(vao);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.enable(gl.BLEND);
+        gl.blendEquation(gl.FUNC_ADD);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+        const calm = state.reducedMotion;
+        gl.uniform2f(uniforms.uResolution, gl.drawingBufferWidth, gl.drawingBufferHeight);
+        gl.uniform2f(uniforms.uCam, calm ? 0 : state.camX, calm ? 0 : state.camY);
+        gl.uniform1f(uniforms.uTime, calm ? 0 : t);
+        gl.uniform1f(uniforms.uEnergy, calm ? 0 : energy);
+        gl.uniform1f(uniforms.uNod, calm ? 0 : nod);
+        gl.uniform1i(uniforms.uNoun, textureUnit);
+        gl.uniform1i(uniforms.uOffice, office ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        return true;
+      } finally {
+        gl.blendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
+        gl.blendEquationSeparate(rgbEquation, alphaEquation);
+        if (!wasBlending) gl.disable(gl.BLEND);
+        gl.bindTexture(gl.TEXTURE_2D, oldTexture);
+        gl.bindVertexArray(oldVao);
+        gl.useProgram(oldProgram);
+      }
+    }
+
+    function currentRoom() { return ROOMS[state.roomIdx]; }
+
+    function triggerAt(nx, ny, { isUser = true, vel = 0.72, forceMidi = null } = {}) {
+      const room = currentRoom();
+      state.touchX = nx; state.touchY = ny; state.touchPulse = 1.0;
+      const scale = room.scale;
+      const midi = forceMidi || scale[Math.min(scale.length - 1, Math.floor((nx * 0.72 + (1 - ny) * 0.28) * scale.length))];
+      const pan = (nx - 0.5) * 1.5;
+      const bright = Math.max(0.15, Math.min(1, 1 - ny * 0.85));
+      audio.play(room.voice, midi, { pan, vel, bright });
+
+      // Spawn 3D spatial ripple ring in world coordinates
+      const wx = (nx - 0.5) * 2.4;
+      const wy = (ny - 0.5) * 1.5;
+      state.rings3D.push({ x: wx, y: wy, z: (Math.random() - 0.5) * 0.7, r: 0.06, maxR: 0.78 + vel * 0.35, age: 0, maxAge: 2.6, col: room.accent });
+      if (state.rings3D.length > 26) state.rings3D.shift();
+
+      if (room.id === 'office-noun') state.officeNod = 1;
+      if (room.id === 'bells') {
+        const bi = Math.min(7, Math.max(0, Math.floor(nx * 8)));
+        state.bells[bi].vel += (Math.random() > 0.5 ? 1 : -1) * 3.4;
+        state.bells[bi].glow = 1;
+      }
+
+      if (isUser) {
+        if (navigator.vibrate) try { navigator.vibrate(7); } catch (_) {}
+        state.touchCount++;
+        state.seeds.push({ nx, ny, midi });
+        if (state.seeds.length > 8) state.seeds.shift();
+        refreshShareBox();
+      }
+      return midi;
+    }
+
+    function triggerAction(isUser = true) {
+      const room = currentRoom();
+      const chord = room.chords[state.chordStep % room.chords.length];
+      state.chordStep++;
+      audio.chord(room.voice, chord, 0.50, 0.08);
+      state.touchPulse = 1.0;
+      if (room.id === 'record-shop') state.vinylSide = state.vinylSide === 'A' ? 'B' : 'A';
+      if (room.id === 'office-noun') state.officeNod = 1;
+      if (room.id === 'bells') state.bells.forEach((b, i) => setTimeout(() => { b.vel += (i%2?1:-1)*2.6; b.glow = 1; }, i*60));
+      state.rings3D.push({ x: 0, y: 0, z: 0, r: 0.1, maxR: 1.55, age: 0, maxAge: 3.0, col: room.accent });
+      if (isUser) showWhisper(room.id === 'record-shop' ? `Record Shop · Side ${state.vinylSide}` : `${room.name} · ${room.actionLabel}`);
+    }
+
+    /* =========================================================================
+       6. BESPOKE 3D SCULPTURES PER ROOM (DRAWN OVER LIVE WEBGL2 SHADER)
+       ========================================================================= */
+    function render3DWorld(room, dt, t, energy, bands) {
+      fx.clearRect(0, 0, W, H);
+      if (!state.inRoom) return;
+
+      const rot = state.reducedMotion ? 0.3 : t * 0.42;
+
+      if (room.id === 'sunbreak') {
+        // Floating Refracting 3D Glass Octahedron Prism + Orbital Rings
+        const s = 0.58 + energy * 0.18 + bands.low * 0.14;
+        const c = Math.cos(rot), sn = Math.sin(rot);
+        const verts = [
+          [0, -s * 1.25, 0], [0, s * 1.25, 0],
+          [s * c, 0, s * sn], [-s * sn, 0, s * c],
+          [-s * c, 0, -s * sn], [s * sn, 0, -s * c]
+        ];
+        const faces = [[0,2,3],[0,3,4],[0,4,5],[0,5,2],[1,3,2],[1,4,3],[1,5,4],[1,2,5]];
+        faces.forEach((f, i) => {
+          const alpha = 0.12 + (i % 4) * 0.045 + bands.high * 0.14;
+          drawPoly3D(f.map((k) => verts[k]), `rgba(255, 240, 200, ${alpha})`, 'rgba(255, 250, 232, 0.55)', 1.2);
+        });
+        // 3D Horizon Silk Ribbon Arcs
+        for (let r = -2; r <= 2; r++) {
+          fx.beginPath();
+          let started = false;
+          for (let i = -12; i <= 12; i++) {
+            const x = i * 0.18;
+            const y = 0.46 + r * 0.12 + Math.sin(x * 2.2 + t * 1.1 + r) * (0.04 + bands.mid * 0.08);
+            const p = project3D(x, y, r * 0.28);
+            if (p) { if (!started) { fx.moveTo(p.x, p.y); started = true; } else fx.lineTo(p.x, p.y); }
+          }
+          fx.strokeStyle = `rgba(255, 248, 224, ${0.28 + bands.mid * 0.35})`;
+          fx.lineWidth = 1.4;
+          fx.stroke();
+        }
+      } else if (room.id === 'bowls') {
+        // 7 3D Perspective Singing Bowl Tori + Cymatics Standing Wave
+        for (let i = 0; i < 7; i++) {
+          const ang = (i / 7) * Math.PI * 2 + rot * 0.25;
+          const bx = Math.cos(ang) * 0.92, bz = Math.sin(ang) * 0.72, by = 0.16 + Math.sin(t + i) * 0.04;
+          const pr = project3D(bx, by, bz);
+          if (!pr) continue;
+          const r = 0.15 * pr.s * (1 + energy * 0.25);
+          fx.save();
+          fx.strokeStyle = `rgba(255, 232, 174, ${0.55 + bands.low * 0.35})`;
+          fx.fillStyle = `rgba(218, 160, 78, 0.22)`;
+          fx.lineWidth = 2.2;
+          fx.beginPath();
+          fx.ellipse(pr.x, pr.y, r, r * 0.44, 0, 0, Math.PI * 2);
+          fx.fill(); fx.stroke();
+          fx.restore();
+        }
+        // Central Cymatics Harmonic Interference Star
+        fx.save();
+        fx.beginPath();
+        const cym = project3D(0, 0, 0);
+        if (cym) {
+          const R = Math.min(W, H) * (0.20 + energy * 0.08);
+          for (let a = 0; a <= Math.PI * 2; a += 0.03) {
+            const rr = R * (0.76 + 0.24 * Math.cos(6 * a + rot * 2) * Math.sin(4 * a - rot));
+            const px = cym.x + Math.cos(a) * rr, py = cym.y + Math.sin(a) * rr * 0.72;
+            if (a === 0) fx.moveTo(px, py); else fx.lineTo(px, py);
+          }
+          fx.closePath();
+          fx.strokeStyle = `rgba(255, 245, 212, ${0.38 + bands.mid * 0.45})`;
+          fx.lineWidth = 1.6;
+          fx.stroke();
+        }
+        fx.restore();
+      } else if (room.id === 'office-noun') {
+        // 3D Isometric Cedar Desk + Extruded Geometric Companion Sculpture
+        state.officeNod = Math.max(0, state.officeNod - dt * 2.4);
+        const bob = -Math.sin(state.officeNod * Math.PI) * 0.12 - energy * 0.08;
+        if (!renderLitDeskOrNote(room, t, energy, state.officeNod)) {
+          // Floating 3D Cedar Desk Plane
+          drawPoly3D([[-1.25,0.45,-0.55],[1.25,0.45,-0.55],[1.35,0.45,0.65],[-1.35,0.45,0.65]], 'rgba(186,138,88,0.28)', 'rgba(255,245,225,0.42)', 1.5);
+          // 3D Extruded Head Cube (Front + Top + Side)
+          const h = 0.44, y0 = -0.22 + bob;
+          drawPoly3D([[-h,y0-h,0.2],[h,y0-h,0.2],[h,y0+h,0.2],[-h,y0+h,0.2]], 'rgba(226,158,86,0.88)', 'rgba(255,248,232,0.55)', 1.4);
+          drawPoly3D([[-h,y0-h,-0.25],[h,y0-h,-0.25],[h,y0-h,0.2],[-h,y0-h,0.2]], 'rgba(246,192,126,0.75)', 'rgba(255,248,232,0.4)', 1.2);
+          // 3D Crimson Enamel Twin-Square Frame
+          drawPoly3D([[-0.46,y0-0.14,0.26],[-0.06,y0-0.14,0.26],[-0.06,y0+0.14,0.26],[-0.46,y0+0.14,0.26]], 'rgba(196,74,52,0.92)', '#fff8ec', 1.6);
+          drawPoly3D([[0.06,y0-0.14,0.26],[0.46,y0-0.14,0.26],[0.46,y0+0.14,0.26],[0.06,y0+0.14,0.26]], 'rgba(196,74,52,0.92)', '#fff8ec', 1.6);
+          // 5 Hovering 3D Spatial Desk Nodes
+          const labels = ['KEYS', 'COFFEE', 'STAMP', 'BELL', 'WINDOW'];
+          labels.forEach((lbl, i) => {
+            const x = -0.92 + (i / 4) * 1.84;
+            const p = project3D(x, 0.36, 0.25);
+            if (!p) return;
+            fx.fillStyle = 'rgba(255, 250, 240, 0.16)';
+            fx.strokeStyle = 'rgba(255, 248, 232, 0.55)';
+            fx.lineWidth = 1.4;
+            fx.beginPath(); fx.arc(p.x, p.y, 24, 0, Math.PI * 2); fx.fill(); fx.stroke();
+            fx.fillStyle = '#fffaf0';
+            fx.font = '600 9px ui-monospace, Menlo, monospace';
+            fx.textAlign = 'center';
+            fx.fillText(lbl, p.x, p.y + 3);
+          });
+        }
+        if (state.reducedMotion) return;
+      } else if (room.id === 'nouns-money') {
+        if (!renderLitDeskOrNote(room, t, energy, 0)) {
+          // 3D Rotating Holographic Foil Banknote Monolith
+          const a = rot * 0.7;
+          const w = 0.96, h = 0.56;
+          const corners = [[-w,-h],[w,-h],[w,h],[-w,h]].map(([x,y]) => [x * Math.cos(a), y, x * Math.sin(a)]);
+          drawPoly3D(corners, 'rgba(34, 88, 60, 0.42)', 'rgba(246, 212, 138, 0.85)', 2.2);
+          const inner = [[-w*0.84,-h*0.8],[w*0.84,-h*0.8],[w*0.84,h*0.8],[-w*0.84,h*0.8]].map(([x,y]) => [x * Math.cos(a), y, x * Math.sin(a)]);
+          drawPoly3D(inner, 'rgba(230, 168, 82, 0.12)', 'rgba(255, 244, 216, 0.48)', 1.1);
+          // Floating 3D Geometric Emblem
+          const p = project3D(0, 0, 0);
+          if (p) {
+            fx.strokeStyle = 'rgba(255, 246, 224, 0.85)';
+            fx.lineWidth = 2;
+            fx.beginPath(); fx.arc(p.x, p.y, 34 + energy * 16, 0, Math.PI * 2); fx.stroke();
+          }
+        }
+        if (state.reducedMotion) return;
+      } else if (room.id === 'subway') {
+        // True 3D Vanishing-Point Ceramic Tunnel Arches Rushing in Z-Space
+        const speed = state.reducedMotion ? 0 : (t * 1.45 * PACES[state.pace].mult);
+        for (let i = 0; i < 10; i++) {
+          const z = 3.2 - ((i * 0.42 + speed) % 4.2);
+          const alpha = Math.max(0, Math.min(0.75, 1.0 - Math.abs(z) * 0.3));
+          const pts = [];
+          for (let k = 0; k <= 14; k++) {
+            const ang = Math.PI + (k / 14) * Math.PI;
+            pts.push([Math.cos(ang) * 1.35, Math.sin(ang) * 0.95 + 0.35, z]);
+          }
+          const proj = pts.map((pt) => project3D(pt[0], pt[1], pt[2])).filter(Boolean);
+          if (proj.length > 2) {
+            fx.beginPath();
+            proj.forEach((pt, idx) => (idx === 0 ? fx.moveTo(pt.x, pt.y) : fx.lineTo(pt.x, pt.y)));
+            fx.strokeStyle = i % 3 === 0 ? `rgba(232, 157, 78, ${alpha})` : `rgba(246, 238, 224, ${alpha * 0.55})`;
+            fx.lineWidth = 2.0 + bands.mid * 2.2;
+            fx.stroke();
+          }
+        }
+      } else if (room.id === 'bells') {
+        // 8 Depth-Staged 3D Swinging Metallic Bells
+        for (let i = 0; i < 8; i++) {
+          const b = state.bells[i];
+          b.vel = (b.vel - 14 * Math.sin(b.ang) * dt) * Math.pow(0.42, dt);
+          b.ang += b.vel * dt;
+          b.glow = Math.max(0, b.glow - dt * 0.65);
+          const x = -1.25 + (i / 7) * 2.5;
+          const top = project3D(x, -0.82, b.z);
+          const bot = project3D(x + Math.sin(b.ang) * 0.45, -0.82 + Math.cos(b.ang) * 0.92, b.z);
+          if (!top || !bot) continue;
+          fx.strokeStyle = 'rgba(255, 248, 232, 0.38)';
+          fx.lineWidth = 1.4;
+          fx.beginPath(); fx.moveTo(top.x, top.y); fx.lineTo(bot.x, bot.y); fx.stroke();
+          const sz = Math.max(12, 0.085 * bot.s);
+          fx.fillStyle = b.glow > 0.05 ? `rgba(255, 224, 148, ${0.55 + b.glow * 0.45})` : 'rgba(226, 188, 122, 0.65)';
+          fx.strokeStyle = 'rgba(255, 250, 238, 0.72)';
+          fx.beginPath();
+          fx.moveTo(bot.x - sz * 0.45, bot.y - sz * 0.5);
+          fx.lineTo(bot.x + sz * 0.45, bot.y - sz * 0.5);
+          fx.lineTo(bot.x + sz * 0.85, bot.y + sz * 0.7);
+          fx.lineTo(bot.x - sz * 0.85, bot.y + sz * 0.7);
+          fx.closePath(); fx.fill(); fx.stroke();
+        }
+      } else if (room.id === 'record-shop') {
+        // 3D Tilted Glossy Obsidian Vinyl Platter + Floating Audio Groove Rings
+        if (!state.reducedMotion && state.playing) state.vinylAngle += dt * 1.15 * PACES[state.pace].mult;
+        const c = project3D(0, 0.08, 0);
+        if (c) {
+          const rx = Math.min(W, H) * 0.34;
+          const ry = rx * (0.48 + state.camY * 0.14);
+          fx.save();
+          fx.fillStyle = 'rgba(14, 13, 12, 0.82)';
+          fx.strokeStyle = 'rgba(255, 240, 214, 0.34)';
+          fx.lineWidth = 2;
+          fx.beginPath(); fx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); fx.fill(); fx.stroke();
+          // Anisotropic rotating sheen wedges
+          for (let k = 0; k < 5; k++) {
+            const rr = rx * (0.42 + k * 0.11);
+            fx.strokeStyle = `rgba(255, 234, 194, ${0.14 + bands.mid * 0.28})`;
+            fx.lineWidth = 1.2;
+            fx.beginPath(); fx.ellipse(c.x, c.y - k * 2 * energy, rr, rr * (ry / rx), 0, state.vinylAngle, state.vinylAngle + 1.2); fx.stroke();
+          }
+          fx.fillStyle = state.vinylSide === 'A' ? '#d87a38' : '#2f6a52';
+          fx.beginPath(); fx.ellipse(c.x, c.y, rx * 0.32, ry * 0.32, 0, 0, Math.PI * 2); fx.fill();
+          fx.fillStyle = '#fffaf0';
+          fx.font = '600 11px ui-monospace, Menlo, monospace';
+          fx.textAlign = 'center';
+          fx.fillText(`SIDE ${state.vinylSide} · 33⅓`, c.x, c.y + 4);
+          fx.restore();
+        }
+      } else {
+        // Sculptural 3D Spatial Wireframe Core + Horizon Plane for Rain, Kitchen, Campfire, Ferry, Crickets
+        const s = 0.48 + energy * 0.22;
+        for (let ring = 0; ring < 3; ring++) {
+          const pts = [];
+          const a0 = rot * (ring % 2 === 0 ? 1 : -0.7) + ring;
+          for (let k = 0; k < 28; k++) {
+            const th = (k / 28) * Math.PI * 2;
+            const x = Math.cos(th) * s * (1 + ring * 0.28);
+            const y = Math.sin(th) * s * (ring === 0 ? 0.36 : 0.72);
+            const z = Math.sin(th + a0) * 0.45;
+            pts.push([x, y, z]);
+          }
+          const proj = pts.map((p) => project3D(p[0], p[1], p[2])).filter(Boolean);
+          if (proj.length > 2) {
+            fx.beginPath();
+            proj.forEach((p, idx) => (idx === 0 ? fx.moveTo(p.x, p.y) : fx.lineTo(p.x, p.y)));
+            fx.closePath();
+            fx.strokeStyle = `rgba(255, 248, 232, ${0.24 + bands.mid * 0.35})`;
+            fx.lineWidth = 1.4;
+            fx.stroke();
+          }
+        }
+      }
+
+      // True 3D Depth-Sorted Floating Bokeh Particles
+      for (const pt of state.particles3D) {
+        if (!state.reducedMotion) {
+          pt.y += (room.id === 'rain' ? Math.abs(pt.vy) * 2.4 : pt.vy) * dt * PACES[state.pace].mult;
+          pt.x += pt.vx * dt;
+          if (pt.y < -1.4) pt.y = 1.4;
+          if (pt.y > 1.4) pt.y = -1.4;
+          if (pt.x < -1.8) pt.x = 1.8;
+          if (pt.x > 1.8) pt.x = -1.8;
+        }
+        const pr = project3D(pt.x, pt.y, pt.z - 1.8);
+        if (!pr) continue;
+        const size = Math.max(1.2, (pt.r * 0.008) * pr.s);
+        const alpha = Math.max(0.08, Math.min(0.85, (1.4 / pr.z) * (0.45 + 0.55 * Math.sin(t * 2 + pt.phase))));
+        fx.fillStyle = `rgba(255, 248, 228, ${alpha})`;
+        fx.beginPath();
+        if (room.id === 'rain') {
+          fx.fillRect(pr.x, pr.y, 1.4, size * 6.5);
+        } else {
+          fx.arc(pr.x, pr.y, size, 0, Math.PI * 2);
+          fx.fill();
+        }
+      }
+
+      // 3D Expanding Interactive Light Rings
+      for (let i = state.rings3D.length - 1; i >= 0; i--) {
+        const rg = state.rings3D[i];
+        rg.age += dt;
+        if (rg.age >= rg.maxAge) { state.rings3D.splice(i, 1); continue; }
+        const p = rg.age / rg.maxAge;
+        const pr = project3D(rg.x, rg.y, rg.z);
+        if (!pr) continue;
+        const rad = (rg.r + (1 - Math.pow(1 - p, 2.4)) * rg.maxR) * pr.s * 0.45;
+        fx.save();
+        fx.strokeStyle = `rgba(255, 246, 224, ${(1 - p) * 0.72})`;
+        fx.lineWidth = 2.2 * (1 - p * 0.55);
+        fx.beginPath();
+        fx.ellipse(pr.x, pr.y, rad, rad * (room.id === 'rain' || room.id === 'bowls' ? 0.48 : 0.85), 0, 0, Math.PI * 2);
+        fx.stroke();
+        fx.restore();
+      }
+    }
+
+    /* =========================================================================
+       7. MAIN 60FPS ANIMATION LOOP
+       ========================================================================= */
+    let lastTs = performance.now();
+
+    function frame(ts) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const t = ts * 0.001;
+
+      // Smooth camera parallax interpolation
+      const targetX = (state.parallax && !state.reducedMotion) ? state.camTargetX : 0;
+      const targetY = (state.parallax && !state.reducedMotion) ? state.camTargetY : 0;
+      state.camX += (targetX - state.camX) * Math.min(1, dt * 4.5);
+      state.camY += (targetY - state.camY) * Math.min(1, dt * 4.5);
+      state.touchPulse = Math.max(0, state.touchPulse - dt * 1.1);
+
+      const room = currentRoom();
+      const lerpC = Math.min(1, dt * 2.2);
+      for (let i = 0; i < 3; i++) {
+        state.curColA[i] += (room.cA[i] - state.curColA[i]) * lerpC;
+        state.curColB[i] += (room.cB[i] - state.curColB[i]) * lerpC;
+        state.curColC[i] += (room.cC[i] - state.curColC[i]) * lerpC;
+      }
+
+      const energy = audio.sample();
+
+      // GPU WebGL2 Atmospheric Pass (runs smoothly on BOTH homepage & inside rooms!)
+      gpu.render({
+        t, energy,
+        low: audio.bands.low, mid: audio.bands.mid, high: audio.bands.high,
+        colA: state.curColA, colB: state.curColB, colC: state.curColC,
+        camX: state.camX, camY: state.camY,
+        touchX: state.touchX, touchY: state.touchY, pulse: state.touchPulse,
+        calm: state.reducedMotion
+      });
+
+      if (state.inRoom) {
+        if (state.playing && !state.openPlay) {
+          state.elapsed += dt;
+          if (state.elapsed >= room.duration && !state.finaleShown) {
+            state.elapsed = room.duration;
+            finishRoom();
+          }
+        }
+
+        if (state.playing && state.autoConduct) {
+          if (ts - state.lastAutoTs >= PACES[state.pace].autoMs) {
+            state.lastAutoTs = ts;
+            if (state.seeds.length > 0 && Math.random() < 0.36) {
+              const s = state.seeds[Math.floor(Math.random() * state.seeds.length)];
+              triggerAt(s.nx, s.ny, { isUser: false, vel: 0.42, forceMidi: Math.min(82, s.midi + 12) });
+            } else if (Math.random() < 0.28) {
+              triggerAction(false);
+            } else {
+              triggerAt(0.18 + Math.random() * 0.64, 0.24 + Math.random() * 0.50, { isUser: false, vel: 0.44 });
+            }
+          }
+        }
+
+        updateRoomHUD(energy);
+        const stillDeskNote = deskNoteIsStill();
+        if (stillDeskNote) {
+          state.camX = state.camY = state.officeNod = 0;
+        }
+        render3DWorld(room, dt, t, stillDeskNote ? 0 : energy, audio.bands);
+      }
+    }
+
+    /* =========================================================================
+       8. UI WIRING, POSTCARD PNG (DUAL-LAYER COMPOSITE) & SHARE LINKS
+       ========================================================================= */
+    const roomGrid = document.getElementById('roomGrid');
+    const quickSwitch = document.getElementById('quickSwitch');
+    const audioBadge = document.getElementById('audioBadge');
+    const roomTitleHud = document.getElementById('roomTitleHud');
+    const hudTime = document.getElementById('hudTime');
+    const progressBar = document.getElementById('progressBar');
+    const signalDot = document.getElementById('signalDot');
+    const whisperEl = document.getElementById('whisper');
+    const toastEl = document.getElementById('toast');
+    const tuneDrawer = document.getElementById('tuneDrawer');
+    const shareDrawer = document.getElementById('shareDrawer');
+    const tuneBtn = document.getElementById('tuneBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const actionBtn = document.getElementById('actionBtn');
+    const dedicationInput = document.getElementById('dedicationInput');
+    const shareUrlBox = document.getElementById('shareUrlBox');
+    const seedLabel = document.getElementById('seedLabel');
+    const finaleSheet = document.getElementById('finaleSheet');
+    document.getElementById('gpuModeLabel').textContent = gpu.ok ? 'WebGL2 GPU + 3D' : '2D Fallback';
+
+    let wTimer = null, tTimer = null, hTimer = null;
+    function showWhisper(s) { whisperEl.textContent = s; whisperEl.classList.add('visible'); clearTimeout(wTimer); wTimer = setTimeout(() => whisperEl.classList.remove('visible'), 2600); }
+    function showToast(s) { toastEl.textContent = s; toastEl.classList.add('show'); clearTimeout(tTimer); tTimer = setTimeout(() => toastEl.classList.remove('show'), 2400); }
+    function fmtTime(s) { const n = Math.max(0, Math.floor(s)); return `${Math.floor(n/60)}:${n%60<10?'0':''}${n%60}`; }
+
+    function buildShareUrl() {
+      const room = currentRoom();
+      const payload = { r: room.id, p: state.pace, n: state.dedication.trim().slice(0, 72), pts: state.seeds.slice(-8).map((s) => [Math.round(s.nx*100), Math.round(s.ny*100), s.midi]) };
+      return `${(window.location.href || '').split('#')[0]}#r=${room.id}&s=${encodeState(payload)}`;
+    }
+    function refreshShareBox() {
+      const url = buildShareUrl();
+      shareUrlBox.textContent = url;
+      seedLabel.textContent = `${state.seeds.length} touch${state.seeds.length===1?'':'es'}`;
+      return url;
+    }
+
+    function closeDrawers() {
+      tuneDrawer.classList.remove('open'); shareDrawer.classList.remove('open');
+      tuneBtn.classList.remove('active'); shareBtn.classList.remove('active');
+    }
+    function openDrawer(which) {
+      const target = which === 'tune' ? tuneDrawer : shareDrawer;
+      const btn = which === 'tune' ? tuneBtn : shareBtn;
+      const was = target.classList.contains('open');
+      closeDrawers();
+      if (!was) { if (which === 'share') refreshShareBox(); target.classList.add('open'); btn.classList.add('active'); }
+    }
+
+    function updateRoomHUD(energy) {
+      const room = currentRoom();
+      signalDot.style.transform = `scale(${(1 + energy * 0.72).toFixed(2)})`;
+      signalDot.style.boxShadow = !audio.muted && energy > 0.08 ? `0 0 ${Math.round(6 + energy * 14)}px rgba(230, 157, 76, 0.8)` : 'none';
+      if (state.openPlay) { hudTime.textContent = 'OPEN'; progressBar.style.width = '100%'; }
+      else { hudTime.textContent = `${fmtTime(state.elapsed)} / ${fmtTime(room.duration)}`; progressBar.style.width = `${Math.min(100, (state.elapsed / room.duration) * 100).toFixed(2)}%`; }
+    }
+
+    function syncAudioStatus() {
+      const live = !audio.muted && audio.ctx?.state === 'running';
+      audioBadge.textContent = audio.muted ? 'Silent Play' : live ? 'Audio Live' : 'Audio Asleep';
+      audioBadge.classList.toggle('live', live);
+      muteBtn.textContent = live ? 'Mute' : 'Enable sound';
+      muteBtn.setAttribute('aria-pressed', String(audio.muted));
+    }
+
+    function wakeAudio() {
+      if (!audio.muted) {
+        try { audio.unlock(); } catch (_) { /* Silent play remains available. */ }
+      }
+      syncAudioStatus();
+      requestAnimationFrame(syncAudioStatus);
+    }
+
+    function enterRoom(idx, { replaySeeds = null, wake = true } = {}) {
+      if (wake) wakeAudio();
+      else syncAudioStatus();
+
+      state.roomIdx = (idx + ROOMS.length) % ROOMS.length;
+      state.inRoom = true; state.playing = true; state.elapsed = 0; state.finaleShown = false;
+      state.touchCount = 0; state.rings3D.length = 0;
+      finaleSheet.classList.remove('visible'); closeDrawers();
+      document.body.classList.add('in-room');
+
+      const room = currentRoom();
+      roomTitleHud.textContent = room.name;
+      actionBtn.textContent = room.actionLabel;
+      pauseBtn.textContent = 'Pause';
+      audio.startAmbient(room.id);
+      document.querySelectorAll('#quickSwitch .ghost-pill').forEach((c, i) => c.classList.toggle('selected', i === state.roomIdx));
+      state.lastAutoTs = performance.now() - 1200;
+      showWhisper(state.dedication ? `“${state.dedication}”` : `${room.name} · ${room.tag3d}`);
+
+      if (replaySeeds && replaySeeds.length) {
+        replaySeeds.forEach((pt, i) => setTimeout(() => triggerAt(pt.nx, pt.ny, { isUser: false, vel: 0.62, forceMidi: pt.midi }), i * 240));
+      } else {
+        triggerAction(false);
+      }
+      refreshShareBox();
+    }
+
+    function exitToGallery() {
+      audio.stopHold(); audio.stopAmbient();
+      state.inRoom = false; closeDrawers(); finaleSheet.classList.remove('visible');
+      document.body.classList.remove('in-room');
+      fx.clearRect(0, 0, W, H);
+    }
+
+    function finishRoom() {
+      state.finaleShown = true; state.playing = false; pauseBtn.textContent = 'Play';
+      const room = currentRoom();
+      audio.chord(room.voice, room.chords[0], 0.45, 0.14);
+      document.getElementById('finaleKicker').textContent = `${room.num} · ${room.name} Complete`;
+      document.getElementById('finaleDesc').textContent = state.touchCount > 0
+        ? `${room.name} resolved home with ${state.touchCount} spatial touches woven in.`
+        : `${room.name} resolved quietly home. Nothing was scored and nothing was lost.`;
+      finaleSheet.classList.add('visible');
+    }
+
+    function save3DPostcardPNG() {
+      const room = currentRoom();
+      const out = document.createElement('canvas');
+      out.width = 1600; out.height = 1080;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#111614';
+      octx.fillRect(0, 0, 1600, 1080);
+      const pad = 64, aw = 1472, ah = 840;
+      octx.drawImage(glCanvas, 0, 0, glCanvas.width, glCanvas.height, pad, pad, aw, ah);
+      octx.drawImage(fxCanvas, 0, 0, fxCanvas.width, fxCanvas.height, pad, pad, aw, ah);
+      octx.strokeStyle = 'rgba(255, 248, 232, 0.22)'; octx.lineWidth = 2; octx.strokeRect(pad, pad, aw, ah);
+      octx.fillStyle = '#f6f2ea'; octx.font = '600 28px Georgia, serif';
+      octx.fillText(`TONE BLOOM V2 · ${room.num} ${room.name.toUpperCase()}`, pad, 976);
+      octx.fillStyle = 'rgba(246, 242, 234, 0.65)'; octx.font = '500 18px ui-monospace, Menlo, monospace';
+      const rTxt = `${room.tag3d.toUpperCase()} · ${room.keyLabel.toUpperCase()} · SPATIAL 3D`;
+      octx.fillText(rTxt, 1600 - pad - octx.measureText(rTxt).width, 976);
+      if (state.dedication) { octx.font = 'italic 22px Georgia, serif'; octx.fillText(`“${state.dedication}”`, pad, 1022); }
+      const a = document.createElement('a');
+      a.download = `tonebloom-v2-${room.id}.png`;
+      a.href = out.toDataURL('image/png');
+      a.click();
+      showToast('3D Postcard PNG saved');
+    }
+
+    // Build 12 Spatial Cards (hover shifts live GPU ambient shader palette!)
+    ROOMS.forEach((room, idx) => {
+      const card = document.createElement('button');
+      card.type = 'button'; card.className = 'room-card'; card.dataset.room = room.id;
+
+      const vp = document.createElement('div');
+      vp.className = 'room-viewport'; vp.style.background = room.cardGrad;
+      const glow = document.createElement('div');
+      glow.className = 'vp-glow';
+      glow.style.background = `radial-gradient(circle at 70% 30%, ${room.accent}, transparent 68%)`;
+
+      const top = document.createElement('div'); top.className = 'vp-top';
+      const bdg = document.createElement('span'); bdg.className = 'vp-badge'; bdg.textContent = `${room.num} · ${fmtTime(room.duration)}`;
+      const tag = document.createElement('span'); tag.className = 'vp-3d-tag'; tag.textContent = room.tag3d;
+      top.append(bdg, tag);
+
+      const ctr = document.createElement('div'); ctr.className = 'vp-center'; ctr.innerHTML = room.glyph;
+      vp.append(glow, top, ctr);
+
+      const body = document.createElement('div'); body.className = 'card-body';
+      const tt = document.createElement('div'); tt.className = 'card-title'; tt.textContent = room.name;
+      const ds = document.createElement('div'); ds.className = 'card-desc'; ds.textContent = room.tagline;
+      const ft = document.createElement('div'); ft.className = 'card-foot';
+      const ky = document.createElement('span'); ky.textContent = room.keyLabel;
+      const en = document.createElement('span'); en.className = 'enter'; en.textContent = 'Enter 3D →';
+      ft.append(ky, en);
+      body.append(tt, ds, ft);
+
+      card.append(vp, body);
+      card.addEventListener('pointerenter', () => { if (!state.inRoom) state.roomIdx = idx; });
+      card.addEventListener('click', () => enterRoom(idx));
+      roomGrid.appendChild(card);
+
+      const qc = document.createElement('button');
+      qc.type = 'button'; qc.className = 'ghost-pill'; qc.textContent = room.name;
+      qc.addEventListener('click', () => enterRoom(idx));
+      quickSwitch.appendChild(qc);
+    });
+
+    // Global Pointer Parallax for 3D Camera
+    window.addEventListener('pointermove', (e) => {
+      state.camTargetX = ((e.clientX / Math.max(1, W)) - 0.5) * 2.0;
+      state.camTargetY = ((e.clientY / Math.max(1, H)) - 0.5) * 2.0;
+    });
+
+    // Interactive 3D Stage Pointer Gestures
+    fxCanvas.addEventListener('pointerdown', (e) => {
+      if (!state.inRoom || (e.button !== 0 && e.pointerType === 'mouse')) return;
+      closeDrawers(); wakeAudio();
+      fxCanvas.setPointerCapture(e.pointerId);
+      const nx = Math.max(0.02, Math.min(0.98, e.clientX / Math.max(1, W)));
+      const ny = Math.max(0.05, Math.min(0.95, e.clientY / Math.max(1, H)));
+      state.pointerDown = true;
+      const midi = triggerAt(nx, ny, { isUser: true, vel: 0.76 });
+      clearTimeout(hTimer);
+      hTimer = setTimeout(() => { if (state.pointerDown) { state.holdActive = true; audio.startHold(midi, (nx - 0.5) * 1.3); } }, 270);
+    });
+
+    fxCanvas.addEventListener('pointermove', (e) => {
+      if (!state.inRoom || !state.pointerDown) return;
+      const nx = Math.max(0.02, Math.min(0.98, e.clientX / Math.max(1, W)));
+      const ny = Math.max(0.05, Math.min(0.95, e.clientY / Math.max(1, H)));
+      const now = performance.now();
+      if (now - state.lastDragTs >= PACES[state.pace].dragMs) {
+        state.lastDragTs = now;
+        triggerAt(nx, ny, { isUser: true, vel: 0.48 });
+      }
+    });
+
+    function endPtr() { clearTimeout(hTimer); if (state.holdActive) { state.holdActive = false; audio.stopHold(); } state.pointerDown = false; }
+    fxCanvas.addEventListener('pointerup', endPtr);
+    fxCanvas.addEventListener('pointercancel', endPtr);
+
+    // Keyboard Controls
+    const KMAP = { a:0, s:1, d:2, f:3, g:4, h:5, j:6, k:7, '1':0, '2':1, '3':2, '4':3, '5':4, '6':5, '7':6, '8':7 };
+    window.addEventListener('keydown', (e) => {
+      if (!state.inRoom || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.activeElement?.tagName === 'INPUT') { if (e.key === 'Escape') { document.activeElement.blur(); closeDrawers(); } return; }
+      const k = e.key.toLowerCase();
+      if (k in KMAP) { e.preventDefault(); const d = KMAP[k]; triggerAt(0.12 + (d/7)*0.76, 0.62 - (d/7)*0.34, { isUser: true, vel: 0.72 }); }
+      else if (e.code === 'Space') { if (document.activeElement?.tagName === 'BUTTON') return; e.preventDefault(); triggerAction(true); }
+      else if (k === 'p') { state.playing = !state.playing; pauseBtn.textContent = state.playing ? 'Pause' : 'Play'; }
+      else if (k === 'm') { muteBtn.click(); }
+      else if (k === 'escape') { if (tuneDrawer.classList.contains('open') || shareDrawer.classList.contains('open')) closeDrawers(); else exitToGallery(); }
+    });
+
+    document.addEventListener('visibilitychange', () => audio.fadeHidden(document.hidden));
+
+    // Buttons & Filters
+    document.getElementById('unlockChimeBtn').addEventListener('click', () => {
+      audio.setMuted(false);
+      wakeAudio();
+      state.touchPulse = 1.0;
+      audio.chord('sunbreak', [53, 60, 64, 67, 72], 0.56, 0.085);
+      showToast('Pick a room below. If you don’t hear a chime, tap Play with sound again.');
+    });
+
+    document.getElementById('silentHomeBtn').addEventListener('click', () => {
+      audio.setMuted(true);
+      audioBadge.textContent = 'Silent Play';
+      enterRoom(0);
+    });
+
+    document.querySelectorAll('#flightFilters .ghost-pill').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const fl = chip.dataset.flight;
+        document.querySelectorAll('#flightFilters .ghost-pill').forEach((c) => c.classList.toggle('selected', c === chip));
+        document.querySelectorAll('#roomGrid .room-card').forEach((card, i) => {
+          card.style.display = (fl === 'all' || String(ROOMS[i].flight) === fl) ? '' : 'none';
+        });
+      });
+    });
+
+    document.getElementById('backHomeBtn').addEventListener('click', exitToGallery);
+    tuneBtn.addEventListener('click', () => openDrawer('tune'));
+    shareBtn.addEventListener('click', () => openDrawer('share'));
+    muteBtn.addEventListener('click', () => {
+      const wasLive = !audio.muted && audio.ctx?.state === 'running';
+      audio.setMuted(wasLive);
+      wakeAudio();
+      if (!wasLive) { audio.startAmbient(currentRoom().id); triggerAction(false); }
+    });
+    pauseBtn.addEventListener('click', () => { state.playing = !state.playing; pauseBtn.textContent = state.playing ? 'Pause' : 'Play'; });
+    actionBtn.addEventListener('click', () => triggerAction(true));
+    document.getElementById('prevRoomBtn').addEventListener('click', () => enterRoom(state.roomIdx - 1));
+    document.getElementById('nextRoomBtn').addEventListener('click', () => enterRoom(state.roomIdx + 1));
+
+    document.querySelectorAll('#paceRow .ghost-pill').forEach((c) => c.addEventListener('click', () => {
+      state.pace = c.dataset.pace;
+      document.getElementById('paceLabel').textContent = PACES[state.pace].label;
+      document.querySelectorAll('#paceRow .ghost-pill').forEach((x) => x.classList.toggle('selected', x === c));
+      refreshShareBox();
+    }));
+
+    document.getElementById('autoChip').addEventListener('click', (e) => { state.autoConduct = !state.autoConduct; e.currentTarget.classList.toggle('selected', state.autoConduct); });
+    document.getElementById('openPlayChip').addEventListener('click', (e) => { state.openPlay = !state.openPlay; e.currentTarget.classList.toggle('selected', state.openPlay); });
+    const calmChip = document.getElementById('calmChip');
+    calmChip.classList.toggle('selected', state.reducedMotion);
+    calmChip.addEventListener('click', () => { state.reducedMotion = !state.reducedMotion; calmChip.classList.toggle('selected', state.reducedMotion); });
+    document.getElementById('depthChip').addEventListener('click', (e) => { state.parallax = !state.parallax; e.currentTarget.classList.toggle('selected', state.parallax); });
+    document.getElementById('volSlider').addEventListener('input', (e) => audio.setVolume(Number(e.target.value) / 100));
+    document.getElementById('postcardBtn1').addEventListener('click', save3DPostcardPNG);
+    document.getElementById('postcardBtn2').addEventListener('click', save3DPostcardPNG);
+
+    dedicationInput.addEventListener('input', (e) => { state.dedication = e.target.value.slice(0, 72); refreshShareBox(); });
+    document.getElementById('copyUrlBtn').addEventListener('click', () => {
+      const url = refreshShareBox();
+      try { window.history.replaceState(null, '', url.slice(url.indexOf('#'))); } catch (_) {}
+      navigator.clipboard?.writeText(url).then(() => showToast('3D Share link copied'), () => showToast('Ready in box'));
+    });
+    document.getElementById('copyLoomBtn').addEventListener('click', () => {
+      const room = currentRoom();
+      const note = `Played ${room.name} (Tone Bloom V2 Spatial 3D) · ${state.touchCount} touches${state.dedication ? ` · “${state.dedication}”` : ''}.\n${refreshShareBox()}`;
+      navigator.clipboard?.writeText(note).then(() => showToast('Loom note copied'), () => showToast('Ready in box'));
+    });
+
+    document.getElementById('finaleAgainBtn').addEventListener('click', () => enterRoom(state.roomIdx));
+    document.getElementById('finaleOpenBtn').addEventListener('click', () => { state.openPlay = true; state.playing = true; finaleSheet.classList.remove('visible'); });
+    document.getElementById('finaleShareBtn').addEventListener('click', () => { finaleSheet.classList.remove('visible'); openDrawer('share'); });
+    document.getElementById('finaleNextBtn').addEventListener('click', () => enterRoom(state.roomIdx + 1));
+
+    // Hydrate ?room= or #r=...&s=...
+    const qRoom = new URLSearchParams(window.location.search).get('room');
+    const incoming = decodeHash(window.location.hash) || (qRoom && ROOMS.find((r) => r.id === qRoom) ? { room: qRoom, pace: 'flow', note: '', pts: [] } : null);
+    if (incoming) {
+      const idx = ROOMS.findIndex((r) => r.id === incoming.room);
+      if (idx >= 0) {
+        state.pace = incoming.pace; state.dedication = incoming.note; dedicationInput.value = incoming.note;
+        const strip = document.getElementById('arrivalStrip');
+        document.getElementById('arrivalText').textContent = incoming.note
+          ? `A shared 3D ${ROOMS[idx].name} arrived: “${incoming.note}”`
+          : `${ROOMS[idx].name} (V2 Spatial 3D) is ready.`;
+        strip.classList.add('visible');
+        document.getElementById('openArrivalBtn').addEventListener('click', () => enterRoom(idx, { replaySeeds: incoming.pts }));
+        if (!incoming.note && incoming.pts.length === 0) enterRoom(idx, { wake: false });
+      }
+    }
+
+    window.ToneBloomAPI = Object.freeze({
+      version: 'field-edition.v2-spatial',
+      webgl2: gpu.ok,
+      rooms: ROOMS.map((r) => ({ id: r.id, num: r.num, name: r.name, tag3d: r.tag3d })),
+      openRoom: (id) => { const i = ROOMS.findIndex((r) => r.id === id); if (i >= 0) enterRoom(i); },
+      exitToGallery,
+      playNote: (nx, ny) => triggerAt(nx, ny, { isUser: true }),
+      triggerAction: () => triggerAction(true),
+      getShareUrl: () => buildShareUrl(),
+      encodeState, decodeHash,
+      getState: () => ({
+        inRoom: state.inRoom, room: currentRoom().id, webgl2: gpu.ok,
+        pace: state.pace, playing: state.playing, touchCount: state.touchCount,
+        audioState: audio.ctx ? audio.ctx.state : 'uninitialized',
+        audioEnergy: Number(audio.energy.toFixed(3)), reducedMotion: state.reducedMotion
+      })
+    });
+
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
