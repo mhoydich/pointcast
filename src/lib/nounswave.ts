@@ -34,7 +34,9 @@ export const WAVE_BRIEF = {
   readTheShelf: {
     endpoint: WAVE.objktGraphql,
     method: 'POST',
-    query: '{ token(where:{tags:{tag:{name:{_eq:"nounswave"}}}}, order_by:{timestamp:desc}){ token_id name fa_contract supply creators{ creator_address } listings_active(order_by:{price:asc}, limit:1){ price } } }',
+    query: '{ token(where:{tags:{tag:{name:{_eq:"nounswave"}}}}, order_by:{timestamp:desc}){ token_id name fa_contract supply creators{ creator_address } listings_active(order_by:{price:asc}){ price seller_address currency{ symbol } } } }',
+    // Same pricing rule as the shelf: a creator's own XTZ listing is the artist's price; any other seller's ask is resale.
+    pricing: 'Price = the lowest XTZ listing whose seller_address is one of the token creators. Otherwise the lowest XTZ listing is a resale ask, not the artist\'s price.',
   },
   links: { guide: WAVE.guideUrl, loom: WAVE.loomUrl },
 };
