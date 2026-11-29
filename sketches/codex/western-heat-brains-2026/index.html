@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta
+      name="description"
+      content="Western Heat Index and Brains 25: a paired PointCast magazine prototype about college football and university research."
+    />
+    <title>Western Heat / Brains 25 — PointCast Magazine</title>
+    <style>
+      :root {
+        --night: #0b1020;
+        --ink: #10110f;
+        --paper: #f1ead9;
+        --paper-2: #ddd5c2;
+        --sun: #ff5a23;
+        --gold: #ffc641;
+        --sky: #6db8ff;
+        --cobalt: #2439d8;
+        --lab: #b7ff4a;
+        --violet: #9a75ff;
+        --white: #fffdf5;
+        --line: rgba(16, 17, 15, 0.24);
+        --serif: Georgia, "Times New Roman", Times, serif;
+        --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+        font-family: var(--serif);
+        font-size: 18px;
+        line-height: 1.55;
+      }
+      button, a { color: inherit; }
+      button { font: inherit; }
+      a { text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+      a:hover { text-decoration-thickness: 3px; }
+      [hidden] { display: none !important; }
+
+      .masthead {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        min-height: 68px;
+        padding: 12px clamp(16px, 3vw, 48px);
+        border-bottom: 2px solid var(--ink);
+        background: rgba(241, 234, 217, 0.94);
+        backdrop-filter: blur(14px);
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 18px;
+        align-items: center;
+        font-family: var(--sans);
+        font-size: 11px;
+        font-weight: 850;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+      .mark {
+        font-family: var(--serif);
+        font-size: clamp(28px, 4vw, 43px);
+        font-weight: 900;
+        letter-spacing: -0.065em;
+        line-height: 0.8;
+        text-transform: none;
+      }
+      .status { justify-self: end; }
+      .draft-pill {
+        display: inline-block;
+        padding: 6px 9px;
+        border: 1.5px solid;
+        background: var(--gold);
+      }
+
+      .cover {
+        position: relative;
+        min-height: calc(100svh - 68px);
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-bottom: 2px solid var(--ink);
+      }
+      .cover::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          repeating-radial-gradient(circle at 18% 51%, transparent 0 30px, rgba(16,17,15,.14) 31px 32px),
+          linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) 50%, transparent calc(50% + 1px));
+        mix-blend-mode: multiply;
+      }
+      .cover-side {
+        position: relative;
+        z-index: 1;
+        min-height: 760px;
+        padding: clamp(34px, 5.6vw, 86px) clamp(20px, 4vw, 64px) 42px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .cover-side--heat {
+        background:
+          radial-gradient(circle at 18% 18%, var(--gold) 0 7%, transparent 7.3%),
+          linear-gradient(145deg, #ff803d 0 44%, var(--sun) 44% 72%, #ba270d 72%);
+      }
+      .cover-side--brains {
+        color: var(--white);
+        background:
+          linear-gradient(rgba(183,255,74,.1) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(183,255,74,.1) 1px, transparent 1px),
+          radial-gradient(circle at 75% 20%, var(--violet), transparent 31%),
+          var(--night);
+        background-size: 28px 28px, 28px 28px, auto, auto;
+      }
+      .kicker, .eyebrow, .label {
+        margin: 0 0 15px;
+        font-family: var(--sans);
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: .16em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0;
+        max-width: 760px;
+        font-size: clamp(69px, 9.6vw, 160px);
+        font-weight: 900;
+        letter-spacing: -.075em;
+        line-height: .76;
+      }
+      .cover-side--brains h1 { color: var(--lab); }
+      .cover-dek {
+        max-width: 620px;
+        margin: 28px 0 0;
+        font-size: clamp(22px, 2.6vw, 40px);
+        font-weight: 700;
+        letter-spacing: -.035em;
+        line-height: 1.02;
+      }
+      .cover-meta {
+        max-width: 520px;
+        margin-top: 44px;
+        font-family: var(--sans);
+        font-size: 12px;
+        font-weight: 720;
+        line-height: 1.5;
+      }
+      .issue-no {
+        position: absolute;
+        top: 20px;
+        right: 22px;
+        font-family: var(--mono);
+        font-size: clamp(56px, 9vw, 132px);
+        font-weight: 900;
+        line-height: .8;
+        opacity: .2;
+      }
+
+      .edition-switch {
+        padding: 18px clamp(16px, 3vw, 48px);
+        border-bottom: 2px solid var(--ink);
+        background: var(--white);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .edition-switch .label { margin: 0 10px 0 0; }
+      .switch-btn, .mini-btn {
+        border: 2px solid var(--ink);
+        border-radius: 0;
+        padding: 11px 16px;
+        background: transparent;
+        cursor: pointer;
+        font-family: var(--sans);
+        font-size: 12px;
+        font-weight: 850;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+      }
+      .switch-btn[aria-selected="true"] { background: var(--ink); color: var(--white); }
+      .switch-btn:focus-visible, .mini-btn:focus-visible { outline: 4px solid var(--sky); outline-offset: 3px; }
+
+      .edition {
+        min-height: 100vh;
+        background:
+          linear-gradient(rgba(16,17,15,.035) 1px, transparent 1px),
+          var(--paper);
+        background-size: 100% 26px;
+      }
+      .edition--brains { color: var(--white); background: var(--night); }
+      .edition-header {
+        padding: clamp(54px, 8vw, 120px) clamp(18px, 6vw, 100px);
+        border-bottom: 2px solid currentColor;
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(260px, .65fr);
+        gap: clamp(30px, 7vw, 110px);
+        align-items: end;
+      }
+      .edition-header h2 {
+        margin: 0;
+        font-size: clamp(56px, 10vw, 158px);
+        letter-spacing: -.075em;
+        line-height: .78;
+      }
+      .edition-header p:last-child {
+        margin: 0;
+        font-size: clamp(21px, 2.5vw, 36px);
+        font-weight: 700;
+        letter-spacing: -.03em;
+        line-height: 1.08;
+      }
+
+      .heat-board {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-bottom: 2px solid var(--ink);
+      }
+      .heat-card {
+        min-height: 510px;
+        padding: 34px clamp(20px, 3vw, 46px);
+        border-right: 2px solid var(--ink);
+        background: var(--paper);
+        cursor: pointer;
+        transition: background .18s ease, color .18s ease;
+      }
+      .heat-card:last-child { border-right: 0; }
+      .heat-card:hover, .heat-card.is-active { background: var(--sun); }
+      .heat-card:nth-child(2):hover, .heat-card:nth-child(2).is-active { background: var(--gold); }
+      .heat-card:nth-child(3):hover, .heat-card:nth-child(3).is-active { color: var(--white); background: var(--cobalt); }
+      .temp {
+        margin: 18px 0 32px;
+        font-family: var(--mono);
+        font-size: clamp(64px, 8vw, 126px);
+        font-weight: 900;
+        letter-spacing: -.08em;
+        line-height: .8;
+      }
+      .heat-card h3 { margin: 0; font-size: clamp(31px, 4vw, 55px); letter-spacing: -.045em; line-height: .9; }
+      .record { margin: 18px 0; font-family: var(--sans); font-size: 13px; font-weight: 800; }
+      .heat-card .question { margin: 28px 0 0; font-size: 22px; font-weight: 700; line-height: 1.12; }
+
+      .heat-detail {
+        padding: clamp(42px, 7vw, 100px) clamp(18px, 8vw, 140px);
+        border-bottom: 2px solid var(--ink);
+        display: grid;
+        grid-template-columns: minmax(230px, .55fr) minmax(0, 1.45fr);
+        gap: clamp(32px, 8vw, 130px);
+      }
+      .heat-detail h3 { margin: 0; font-size: clamp(42px, 6vw, 88px); letter-spacing: -.055em; line-height: .9; }
+      .detail-thesis { margin: 22px 0 0; font-size: 25px; font-weight: 700; line-height: 1.12; }
+      .four-lines { display: grid; gap: 18px; }
+      .line-item { padding: 18px 0; border-top: 1.5px solid var(--ink); }
+      .line-item b { display: block; margin-bottom: 5px; font-family: var(--sans); font-size: 10px; letter-spacing: .15em; text-transform: uppercase; }
+
+      .essay-grid {
+        padding: clamp(50px, 8vw, 120px) clamp(18px, 10vw, 170px);
+        display: grid;
+        grid-template-columns: minmax(0, 700px) minmax(220px, 330px);
+        gap: clamp(46px, 9vw, 150px);
+        justify-content: center;
+      }
+      .essay-grid h3 { margin: 0 0 24px; font-size: clamp(40px, 5vw, 76px); line-height: .93; letter-spacing: -.05em; }
+      .essay-grid p { margin: 0 0 1.35em; font-size: clamp(19px, 1.7vw, 24px); }
+      .pullquote { margin: 40px 0; font-size: clamp(30px, 4vw, 58px) !important; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+      .side-note { align-self: start; padding: 22px; border: 2px solid; font-family: var(--sans); font-size: 13px; }
+      .side-note h4 { margin: 0 0 14px; font-size: 15px; text-transform: uppercase; }
+      .side-note ul { margin: 0; padding-left: 18px; }
+      .side-note li { margin: 0 0 12px; }
+
+      .brains-controls {
+        position: sticky;
+        top: 68px;
+        z-index: 10;
+        padding: 16px clamp(18px, 5vw, 80px);
+        border-bottom: 2px solid var(--lab);
+        background: rgba(11,16,32,.95);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .edition--brains .mini-btn { border-color: var(--lab); color: var(--lab); }
+      .edition--brains .mini-btn[aria-selected="true"] { color: var(--night); background: var(--lab); }
+      .board-view { padding: clamp(42px, 6vw, 90px) clamp(18px, 6vw, 100px); }
+      .board-intro { max-width: 980px; margin: 0 0 42px; font-size: clamp(23px, 3vw, 42px); font-weight: 700; line-height: 1.05; }
+
+      .power-table { width: 100%; border-collapse: collapse; font-family: var(--sans); }
+      .power-table th, .power-table td { padding: 14px 10px; border-bottom: 1px solid rgba(255,255,255,.24); text-align: left; }
+      .power-table th { color: var(--lab); font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+      .power-table td:first-child { width: 72px; color: var(--lab); font-family: var(--mono); font-size: 25px; font-weight: 900; }
+      .power-table td:last-child { text-align: right; font-family: var(--mono); white-space: nowrap; }
+      .power-table tr:hover { background: rgba(183,255,74,.1); }
+
+      .score-grid, .west-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+      .score-card, .west-card {
+        min-height: 330px;
+        padding: 26px;
+        border: 2px solid var(--lab);
+        background: rgba(183,255,74,.05);
+      }
+      .score-card:first-child { color: var(--night); background: var(--lab); }
+      .score-rank { font-family: var(--mono); font-size: 56px; font-weight: 900; line-height: .8; }
+      .score-card h3, .west-card h3 { margin: 28px 0 12px; font-size: 31px; line-height: .95; letter-spacing: -.04em; }
+      .score-card p, .west-card p { margin: 0 0 16px; }
+      .score-card a { overflow-wrap: anywhere; }
+      .star { color: var(--lab); font-family: var(--sans); font-size: 12px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+      .score-card:first-child .star { color: var(--night); }
+      .west-stat { color: var(--lab); font-family: var(--mono); font-size: 36px; font-weight: 900; }
+
+      .method {
+        padding: clamp(50px, 8vw, 120px) clamp(18px, 10vw, 170px);
+        border-top: 2px solid var(--lab);
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr);
+        gap: clamp(40px, 8vw, 120px);
+      }
+      .method h3 { margin: 0 0 25px; color: var(--lab); font-size: clamp(42px, 6vw, 82px); letter-spacing: -.055em; line-height: .9; }
+      .method p { font-size: 22px; }
+      .dial-list { margin: 0; padding: 0; list-style: none; font-family: var(--sans); }
+      .dial-list li { padding: 16px 0; border-top: 1px solid rgba(255,255,255,.35); }
+      .dial-list b { display: block; color: var(--lab); font-family: var(--mono); }
+
+      .sources {
+        padding: 34px clamp(18px, 6vw, 100px) 70px;
+        border-top: 2px solid currentColor;
+        font-family: var(--sans);
+        font-size: 12px;
+      }
+      .sources summary { cursor: pointer; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+      .sources ul { columns: 2; column-gap: 45px; }
+      .sources li { break-inside: avoid; margin: 0 0 12px; }
+
+      .footer {
+        padding: 28px clamp(18px, 4vw, 58px);
+        border-top: 2px solid;
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        font-family: var(--sans);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+      }
+
+      @media (max-width: 900px) {
+        .cover { grid-template-columns: 1fr; }
+        .cover-side { min-height: 640px; }
+        .cover::after { background-image: none; }
+        .edition-header, .heat-detail, .essay-grid, .method { grid-template-columns: 1fr; }
+        .heat-board { grid-template-columns: 1fr; }
+        .heat-card { min-height: 360px; border-right: 0; border-bottom: 2px solid var(--ink); }
+        .heat-card:last-child { border-bottom: 0; }
+        .score-grid, .west-grid { grid-template-columns: 1fr 1fr; }
+      }
+      @media (max-width: 620px) {
+        body { font-size: 16px; }
+        .masthead { grid-template-columns: 1fr auto; }
+        .masthead > :first-child { display: none; }
+        .cover-side { min-height: 570px; }
+        h1 { font-size: clamp(70px, 23vw, 108px); }
+        .edition-header { padding-top: 64px; }
+        .score-grid, .west-grid { grid-template-columns: 1fr; }
+        .power-table th:nth-child(3), .power-table td:nth-child(3) { display: none; }
+        .sources ul { columns: 1; }
+        .footer { flex-direction: column; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="masthead">
+      <span>PointCast Magazine · Special Double Issue</span>
+      <span class="mark">pointcast</span>
+      <span class="status"><span class="draft-pill">Draft · Not live</span></span>
+    </header>
+
+    <main>
+      <section class="cover" aria-label="Double issue cover">
+        <article class="cover-side cover-side--heat">
+          <span class="issue-no">01</span>
+          <div>
+            <p class="kicker">College football · Preseason 2026</p>
+            <h1>Western<br />Heat</h1>
+            <p class="cover-dek">Three schools. Three kinds of pressure. What football is doing to the university.</p>
+          </div>
+          <p class="cover-meta">Colorado · Wyoming · Arizona State<br />Altitude, attention, money, ritual, and what has to work next.</p>
+        </article>
+        <article class="cover-side cover-side--brains">
+          <span class="issue-no">25</span>
+          <div>
+            <p class="kicker">Science and universities · Scoreboard 001</p>
+            <h1>Brains<br />25</h1>
+            <p class="cover-dek">The resource table, the result of the day, and the stars already playing.</p>
+          </div>
+          <p class="cover-meta">Power is not proof.<br />A billion-dollar lab can lead the poll while a student team wins Saturday.</p>
+        </article>
+      </section>
+
+      <nav class="edition-switch" aria-label="Choose an edition">
+        <span class="label">Open edition</span>
+        <button class="switch-btn" type="button" role="tab" aria-selected="true" aria-controls="heat-edition" data-edition="heat">Western Heat</button>
+        <button class="switch-btn" type="button" role="tab" aria-selected="false" aria-controls="brains-edition" data-edition="brains">Brains 25</button>
+      </nav>
+
+      <section class="edition edition--heat" id="heat-edition" role="tabpanel">
+        <header class="edition-header">
+          <div>
+            <p class="eyebrow">The question beneath the record</p>
+            <h2>What is football for?</h2>
+          </div>
+          <p>Tempe compresses a metropolis. Boulder converts attention. Laramie renews a state’s invitation home.</p>
+        </header>
+
+        <div class="heat-board" aria-label="Western Heat Index programs">
+          <article class="heat-card is-active" tabindex="0" role="button" aria-pressed="true" data-school="colorado">
+            <p class="eyebrow">01 · Proof demanded</p>
+            <p class="temp">94°</p>
+            <h3>Colorado</h3>
+            <p class="record">2025: 3–9 · Big 12: 1–8</p>
+            <p class="question">Can visibility become program depth after novelty becomes administration?</p>
+          </article>
+          <article class="heat-card" tabindex="0" role="button" aria-pressed="false" data-school="asu">
+            <p class="eyebrow">02 · Valley activated</p>
+            <p class="temp">92°</p>
+            <h3>Arizona State</h3>
+            <p class="record">2025: 8–5 · Big 12: 6–3</p>
+            <p class="question">Can a breakthrough become the operating floor of a vast university?</p>
+          </article>
+          <article class="heat-card" tabindex="0" role="button" aria-pressed="false" data-school="wyoming">
+            <p class="eyebrow">03 · Statewide stakes</p>
+            <p class="temp">90°</p>
+            <h3>Wyoming</h3>
+            <p class="record">2025: 4–8 · MW: 2–6</p>
+            <p class="question">Can national-scale belonging remain affordable for a small state?</p>
+          </article>
+        </div>
+
+        <section class="heat-detail" aria-live="polite">
+          <div>
+            <p class="eyebrow" id="heat-status">Proof demanded</p>
+            <h3 id="heat-name">Colorado</h3>
+            <p class="detail-thesis" id="heat-thesis">The attention did not leave. The alibi did.</p>
+          </div>
+          <div class="four-lines">
+            <div class="line-item"><b>Case</b><span id="heat-case">Colorado still owns attention that remains legible beyond wins and losses.</span></div>
+            <div class="line-item"><b>Doubt</b><span id="heat-doubt">A 3–9 season turns every branding success into a football question.</span></div>
+            <div class="line-item"><b>Next proof</b><span id="heat-proof">The opening month: does the team look built, or merely assembled?</span></div>
+            <div class="line-item"><b>What it does to the school</b><span id="heat-school">It opens a national aperture that CU has deliberately pointed toward research and campus life.</span></div>
+          </div>
+        </section>
+
+        <section class="essay-grid">
+          <article>
+            <p class="eyebrow">The Western forecast</p>
+            <h3>Best team. Loudest construction site. Most meaning per win.</h3>
+            <p>Arizona State is the best football proposition today. Colorado is the most watched construction site. Wyoming carries the most meaning per win.</p>
+            <p>ASU’s 2024 breakthrough turned into a sold-out 2025 opener, a record student crowd, and measurable visitor spending. Colorado sold out season tickets before a 3–9 season, then watched late-year crowds thin: proof that attention is a lease, not an endowment. Wyoming’s offense struggled while the institution’s stakes grew; a study cited by UW estimates all athletics—not football alone—at $206.4 million in average annual statewide economic impact.</p>
+            <p class="pullquote">If the football team vanished tomorrow, what part of the university would become harder to explain?</p>
+            <p>At ASU, the Valley loses a shared Saturday. At Colorado, the campus loses its loudest national door. At Wyoming, an entire state loses one of its most dependable invitations home.</p>
+          </article>
+          <aside class="side-note">
+            <h4>Near / far comparison ring</h4>
+            <ul>
+              <li><b>Utah:</b> place and development through conference change.</li>
+              <li><b>Colorado State + Air Force:</b> who represents Colorado when cameras leave Boulder?</li>
+              <li><b>Miami:</b> Colorado’s celebrity-and-line-play rhyme.</li>
+              <li><b>UCLA:</b> ASU’s warning that a giant market does not create ritual by itself.</li>
+              <li><b>Penn State:</b> Wyoming’s proof that a remote place can become a statewide center.</li>
+            </ul>
+          </aside>
+        </section>
+
+        <details class="sources">
+          <summary>Football receipts · checked August 8, 2026</summary>
+          <ul>
+            <li><a href="https://cubuffs.com/sports/football/schedule/2025">Colorado 2025 results</a></li>
+            <li><a href="https://cubuffs.com/news/2025/6/6/football-season-tickets-sold-out-for-third-straight-season">Colorado season-ticket demand</a></li>
+            <li><a href="https://www.colorado.edu/today/2024/11/07/coach-prime-video-campaigns-campus-magazines-recognized-national-awards">CU Prime Attention research campaign</a></li>
+            <li><a href="https://thesundevils.com/sports/football/schedule/season/2025">ASU 2025 results</a></li>
+            <li><a href="https://news.asu.edu/20250831-sun-devil-community-asu-football-soldout-opener-most-anticipated-season">ASU opener and ticket figures</a></li>
+            <li><a href="https://news.asu.edu/20250828-sun-devil-community-sun-devil-football-touchdown-arizona-economy-55M">Sun Devil football economic-impact report</a></li>
+            <li><a href="https://gowyo.com/sports/football/stats">Wyoming 2025 statistics</a></li>
+            <li><a href="https://gowyo.com/news/2026/3/9/wyoming-announces-2026-football-schedule.aspx">Wyoming 2026 schedule and signing context</a></li>
+            <li><a href="https://www.uwyo.edu/news/uw-in-the-news/2025/09/uw-in-the-news2.html">UW athletics economic-impact summary</a></li>
+            <li><a href="https://www.weather.gov/psr/September2021ClimateData">Phoenix September normals</a></li>
+            <li><a href="https://www.weather.gov/riw/cms_wyclimatenormals">Laramie climate normals</a></li>
+          </ul>
+        </details>
+      </section>
+
+      <section class="edition edition--brains" id="brains-edition" role="tabpanel" hidden>
+        <header class="edition-header">
+          <div>
+            <p class="eyebrow">A sports desk for research</p>
+            <h2>Power is not proof.</h2>
+          </div>
+          <p>Money is the roster sheet. Missions, prototypes, papers, and student competitions are the games.</p>
+        </header>
+
+        <nav class="brains-controls" aria-label="Brains boards">
+          <button class="mini-btn" type="button" aria-selected="true" data-board="power">Power 25</button>
+          <button class="mini-btn" type="button" aria-selected="false" data-board="scoreboard">Today’s results</button>
+          <button class="mini-btn" type="button" aria-selected="false" data-board="west">Western scouting</button>
+        </nav>
+
+        <section class="board-view" id="board-power">
+          <p class="eyebrow">NSF / NCSES · FY2024 · published 2026</p>
+          <p class="board-intro">$117.7 billion in university R&amp;D. The official top 25 below measures the size of the machine—not who won today.</p>
+          <table class="power-table">
+            <thead><tr><th>Rank</th><th>Institution</th><th>Reading</th><th>FY24 R&amp;D</th></tr></thead>
+            <tbody id="power-rows"></tbody>
+          </table>
+        </section>
+
+        <section class="board-view" id="board-scoreboard" hidden>
+          <p class="eyebrow">Category of the day · Systems under pressure</p>
+          <p class="board-intro">The scoreboard rewards contact with a real test. These are separate competitions, not one invented national championship.</p>
+          <div class="score-grid" id="score-grid"></div>
+        </section>
+
+        <section class="board-view" id="board-west" hidden>
+          <p class="eyebrow">Two-way programs · Football / research</p>
+          <p class="board-intro">The same university can be famous on one board and under-seen on the other.</p>
+          <div class="west-grid">
+            <article class="west-card">
+              <p class="west-stat">#37 · $1.003B</p>
+              <h3>Arizona State</h3>
+              <p>NASA’s Psyche mission is led from ASU by Lindy Elkins-Tanton. ASU also leads the nation in non-science-and-engineering R&amp;D spending.</p>
+              <p class="star">Star · Lindy Elkins-Tanton</p>
+            </article>
+            <article class="west-card">
+              <p class="west-stat">#51 · $717.9M</p>
+              <h3>Colorado</h3>
+              <p>JILA, NIST, and a 2026 quantum-translation push make Boulder a place where clocks, atoms, and companies share a depth chart.</p>
+              <p class="star">Stars · Adam Kaufman · Anya Grafov</p>
+            </article>
+            <article class="west-card">
+              <p class="west-stat">#152 · $167.3M</p>
+              <h3>Wyoming</h3>
+              <p>Raw scale is modest; movement is not. Reported R&amp;D grew from $93.2M in FY2021, while 273 students presented in the 2026 undergraduate research event.</p>
+              <p class="star">Stars · Thomas Boothby · Lily Brongo</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="method">
+          <article>
+            <p class="eyebrow">The PointCast contract</p>
+            <h3>Case. Doubt. Next proof. Movement.</h3>
+            <p>A paper is not a touchdown and a university is not a team. The useful borrowing is not hype; it is legibility, recurrence, and memory.</p>
+            <p>Every school gets a strongest current case, an honest doubt, an observable next proof, and an exact change from the previous edition. Category standings keep a giant medical center from swallowing the whole sport.</p>
+          </article>
+          <ol class="dial-list">
+            <li><b>01 · Scale</b>Resources, people, facilities, and time.</li>
+            <li><b>02 · Proof</b>Results that survived a real test.</li>
+            <li><b>03 · Student agency</b>Students doing consequential work.</li>
+            <li><b>04 · Public value</b>A legible benefit beyond prestige.</li>
+            <li><b>05 · Openness</b>Methods, data, access, and the ability to be checked.</li>
+          </ol>
+        </section>
+
+        <details class="sources">
+          <summary>Science receipts · checked August 8, 2026</summary>
+          <ul>
+            <li><a href="https://ncses.nsf.gov/pubs/nsf26305">NSF FY2024 HERD overview</a></li>
+            <li><a href="https://ncses.nsf.gov/pubs/nsf26304/assets/data-tables/tables/nsf26304-tab006.pdf">NSF institution ranking table</a></li>
+            <li><a href="https://www.nasa.gov/centers-and-facilities/kennedy/nasas-2026-lunabotics-winning-student-teams-engineering-lunar-future/">NASA 2026 Lunabotics winners</a></li>
+            <li><a href="https://urc.marssociety.org/home/about-urc/urc2026-scores">2026 University Rover Challenge results</a></li>
+            <li><a href="https://www.nasa.gov/directorates/stmd/prizes-challenges-crowdsourcing-program/center-of-excellence-for-collaborative-innovation-coeci/nasa-announces-winners-of-2026-university-innovation-competition/">NASA 2026 RASC-AL winners</a></li>
+            <li><a href="https://www.energy.gov/cmei/water/articles/does-hydropower-and-hydrokinetic-office-announces-winners-2026-marine-energy">DOE 2026 Marine Energy winners</a></li>
+            <li><a href="https://www.nasa.gov/aeronautics/nasa-announces-winners-in-university-aeronautics-competition/">NASA Gateways to Blue Skies</a></li>
+            <li><a href="https://science.nasa.gov/blogs/parker-solar-probe/2026/06/11/parker-solar-probe-makes-28th-close-pass-of-sun/">Parker Solar Probe 28th close pass</a></li>
+            <li><a href="https://science.nasa.gov/mission/psyche/mission-overview/">NASA Psyche mission</a></li>
+            <li><a href="https://www.colorado.edu/today/2026/04/29/colorado-advances-quantum-innovation-3rd-round-seed-grants">Colorado quantum seed grants</a></li>
+            <li><a href="https://www.uwyo.edu/research/announcements/news/untitled.html">Wyoming research honors</a></li>
+            <li><a href="https://www.uwyo.edu/news/2026/05/uw-community-college-students-present-research-win-awards.html">Wyoming undergraduate research event</a></li>
+          </ul>
+        </details>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>PointCast Magazine · Western Heat / Brains 25</span>
+      <span>Draft by codex · August 8, 2026 · Not live</span>
+    </footer>
+
+    <script>
+      const heatData = {
+        colorado: {
+          status: "Proof demanded",
+          name: "Colorado",
+          thesis: "The attention did not leave. The alibi did.",
+          case: "Colorado still owns attention that remains legible beyond wins and losses.",
+          doubt: "A 3–9 season turns every branding success into a football question; visibility without roster depth becomes expensive theater.",
+          proof: "The opening month, beginning at Georgia Tech: does the team look built, or merely assembled?",
+          school: "It opens a national aperture that CU has deliberately pointed toward research and campus life."
+        },
+        asu: {
+          status: "Valley activated",
+          name: "Arizona State",
+          thesis: "Football makes a distributed university happen at one time.",
+          case: "ASU has the strongest current football floor and verified ticket, student-attendance, and regional-spending heat.",
+          doubt: "The 2024 breakthrough can become a shrine instead of an operating standard.",
+          proof: "Whether 8–5 reads as consolidation or descent when the 2026 Big 12 schedule tightens.",
+          school: "It compresses a vast institution and a sprawling Valley into one shared civic clock."
+        },
+        wyoming: {
+          status: "Statewide stakes",
+          name: "Wyoming",
+          thesis: "The record is cool. The stakes are incandescent.",
+          case: "No program in the trio carries greater institutional leverage per Saturday.",
+          doubt: "The financial and conference gap can turn identity into nostalgia; 16 points per game will not protect a civic ritual forever.",
+          proof: "Whether a 41-player signing class becomes a recognizable Wyoming team before volatility becomes the whole story.",
+          school: "It functions as a statewide commons for Wyoming’s only four-year public university."
+        }
+      };
+
+      const power25 = [
+        [1,"Johns Hopkins University","APL included",4129.264],
+        [2,"University of Pennsylvania","Medical depth",2167.504],
+        [3,"UC San Francisco","Health system",2127.637],
+        [4,"Michigan–Ann Arbor","Public flagship",2110.961],
+        [5,"Wisconsin–Madison","Public flagship",1933.229],
+        [6,"UCLA","Public research",1896.227],
+        [7,"UC San Diego","Public research",1881.289],
+        [8,"Washington–Seattle","Public research",1691.302],
+        [9,"Stanford","Private research",1641.961],
+        [10,"Cornell","Private / land-grant",1613.631],
+        [11,"UNC Chapel Hill","Public flagship",1598.751],
+        [12,"Ohio State","Public flagship",1581.570],
+        [13,"Duke","Private research",1580.756],
+        [14,"University of Maryland","Two campuses",1539.520],
+        [15,"Georgia Tech","Engineering",1528.637],
+        [16,"Yale","Private research",1519.694],
+        [17,"University of Pittsburgh","Health + research",1504.665],
+        [18,"New York University","Private research",1500.732],
+        [19,"Harvard","Private research",1494.527],
+        [20,"Columbia","Private research",1449.535],
+        [21,"Minnesota–Twin Cities","Public flagship",1409.710],
+        [22,"Texas A&M","Public flagship",1393.825],
+        [23,"UT MD Anderson","Cancer center",1363.321],
+        [24,"Vanderbilt / VUMC","Medical center",1327.870],
+        [25,"Penn State","Public flagship",1302.971]
+      ];
+
+      const scoreboard = [
+        {rank:1, school:"Virginia", result:"NASA Lunabotics · Off World Grand Prize", star:"Craig Kalkwarf · 22-person team", url:"https://www.nasa.gov/centers-and-facilities/kennedy/nasas-2026-lunabotics-winning-student-teams-engineering-lunar-future/"},
+        {rank:2, school:"Missouri S&T", result:"University Rover Challenge · repeat champion · 469.6 points", star:"Mars Rover Design Team", url:"https://urc.marssociety.org/home/about-urc/urc2026-scores"},
+        {rank:3, school:"MIT", result:"NASA RASC-AL · first and second", star:"Lunar power systems", url:"https://www.nasa.gov/directorates/stmd/prizes-challenges-crowdsourcing-program/center-of-excellence-for-collaborative-innovation-coeci/nasa-announces-winners-of-2026-university-innovation-competition/"},
+        {rank:4, school:"USC", result:"DOE Marine Energy · overall winner", star:"Technical + community proof", url:"https://www.energy.gov/cmei/water/articles/does-hydropower-and-hydrokinetic-office-announces-winners-2026-marine-energy"},
+        {rank:5, school:"South Dakota State", result:"NASA Gateways to Blue Skies · first place", star:"Team WINGMAN", url:"https://www.nasa.gov/aeronautics/nasa-announces-winners-in-university-aeronautics-competition/"}
+      ];
+
+      function selectEdition(name) {
+        document.querySelectorAll("[data-edition]").forEach((button) => {
+          button.setAttribute("aria-selected", String(button.dataset.edition === name));
+        });
+        document.getElementById("heat-edition").hidden = name !== "heat";
+        document.getElementById("brains-edition").hidden = name !== "brains";
+        document.getElementById(name + "-edition").scrollIntoView({behavior:"smooth", block:"start"});
+      }
+
+      document.querySelectorAll("[data-edition]").forEach((button) => {
+        button.addEventListener("click", () => selectEdition(button.dataset.edition));
+      });
+
+      function selectHeat(id) {
+        const data = heatData[id];
+        document.querySelectorAll(".heat-card").forEach((card) => {
+          const active = card.dataset.school === id;
+          card.classList.toggle("is-active", active);
+          card.setAttribute("aria-pressed", String(active));
+        });
+        ["status","name","thesis","case","doubt","proof","school"].forEach((key) => {
+          document.getElementById("heat-" + key).textContent = data[key];
+        });
+      }
+
+      document.querySelectorAll(".heat-card").forEach((card) => {
+        card.addEventListener("click", () => selectHeat(card.dataset.school));
+        card.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectHeat(card.dataset.school);
+          }
+        });
+      });
+
+      function selectBoard(name) {
+        document.querySelectorAll("[data-board]").forEach((button) => {
+          button.setAttribute("aria-selected", String(button.dataset.board === name));
+        });
+        ["power","scoreboard","west"].forEach((id) => {
+          document.getElementById("board-" + id).hidden = id !== name;
+        });
+      }
+
+      document.querySelectorAll("[data-board]").forEach((button) => {
+        button.addEventListener("click", () => selectBoard(button.dataset.board));
+      });
+
+      const powerRows = document.getElementById("power-rows");
+      power25.forEach(([rank, institution, reading, amount]) => {
+        const row = document.createElement("tr");
+        row.innerHTML = `<td>${rank}</td><td>${institution}</td><td>${reading}</td><td>$${(amount / 1000).toFixed(3)}B</td>`;
+        powerRows.appendChild(row);
+      });
+
+      const scoreGrid = document.getElementById("score-grid");
+      scoreboard.forEach((item) => {
+        const card = document.createElement("article");
+        card.className = "score-card";
+        card.innerHTML = `<div class="score-rank">${item.rank}</div><h3>${item.school}</h3><p>${item.result}</p><p class="star">${item.star}</p><a href="${item.url}">Official result ↗</a>`;
+        scoreGrid.appendChild(card);
+      });
+    </script>
+  </body>
+</html>

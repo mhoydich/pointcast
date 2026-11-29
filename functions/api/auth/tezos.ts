@@ -10,6 +10,7 @@
 import { getPkhfromPk, verifySignature } from '@taquito/utils';
 
 import type { AuthIdentity } from '../../../src/lib/auth/types';
+import { packTezosSignedMessage } from '../../../src/lib/tezos-signing';
 import {
   IdentityConflictError,
   authJson,
@@ -29,6 +30,7 @@ interface TezosAuthBody {
 
 const LOGIN_PREFIX = 'PointCast Tezos Login';
 const MESSAGE_TTL_MS = 5 * 60 * 1000;
+const NONCE_PREFIX = 'nonce:tezos:';
 
 function parseSignedMessage(message: string): Record<string, string> | null {
   const lines = message.split('\n');
@@ -87,6 +89,11 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return authJson({ ok: false, reason: 'stale-message' }, { status: 400 });
   }
 
+  const nonce = parsedMessage.Nonce?.trim() ?? '';
+  if (!/^[A-Za-z0-9._:-]{8,128}$/.test(nonce)) {
+    return authJson({ ok: false, reason: 'bad-nonce' }, { status: 400 });
+  }
+
   let derivedAddress = '';
   try {
     derivedAddress = getPkhfromPk(publicKey);
@@ -99,15 +106,23 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   const isValidSignature = verifySignature(
-    Array.from(new TextEncoder().encode(message))
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join(''),
+    packTezosSignedMessage(message),
     publicKey,
     signature,
   );
   if (!isValidSignature) {
     return authJson({ ok: false, reason: 'invalid-signature' }, { status: 401 });
   }
+
+  // Consume the client nonce after cryptographic verification so a valid
+  // login signature cannot be replayed within the five-minute freshness window.
+  const nonceKey = `${NONCE_PREFIX}${encodeURIComponent(address)}:${nonce}`;
+  if (await env.USERS.get(nonceKey)) {
+    return authJson({ ok: false, reason: 'replayed-message' }, { status: 409 });
+  }
+  await env.USERS.put(nonceKey, '1', {
+    expirationTtl: Math.ceil(MESSAGE_TTL_MS / 1000),
+  });
 
   const current = await readSessionFromRequest(request, env);
   const identity: AuthIdentity = {
@@ -129,6 +144,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
         session,
       }),
       session,
+      request,
     );
   } catch (error) {
     if (error instanceof IdentityConflictError) {

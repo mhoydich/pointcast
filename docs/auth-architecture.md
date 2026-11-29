@@ -1,6 +1,6 @@
 # PointCast Auth Architecture
 
-PointCast is moving from local-only identity (`pc:drumName`, `pc:wallet`) to a cookie-backed session model with provider-specific identities stored in Cloudflare KV. This scaffold keeps the existing Kukai wallet flow intact while adding a stable user model that can eventually span OAuth and wallet providers.
+PointCast uses a cookie-backed session model with provider-specific identities stored in Cloudflare KV. Kukai is the live site-wide identity: the shared account control is mounted by every primary layout, while wallet-local state remains a compatibility mirror for older collect and room surfaces.
 
 ## KV Model
 
@@ -43,7 +43,7 @@ flowchart LR
 
 | Provider | Status | Notes |
 | --- | --- | --- |
-| Kukai | live | Client signs a PointCast login statement, server verifies Tezos signature, session cookie is issued. |
+| Kukai | live | Client signs a PointCast login statement, server verifies the Tezos signature through the shared Beacon configuration, session cookie is issued, and the account control is present site-wide. |
 | Google | stub | Redirect URL is scaffolded, callback/token exchange not implemented yet. |
 | Apple | stub | Redirect URL is scaffolded, client-secret JWT + callback not implemented yet. |
 | MetaMask | stub | Client can request a signature and post SIWE-shaped payload; server returns `coming-soon`. |

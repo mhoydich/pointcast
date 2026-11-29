@@ -6,8 +6,8 @@
  * stack landed): "let's keep improving the start experience, how about
  * check-ins, profile, etc."
  *
- * /profile already exists but is wallet-focused (every Tezos pairing this
- * browser has done). /me is the IDENTITY-and-day page — what you'd see
+ * /profile already exists as the detailed wallet audit. /me combines the
+ * human profile, one verified key, and the day page — what you'd see
  * when you sit down at the PointCast desk:
  *
  *   - WHO YOU ARE       — noun + name + mood + area
@@ -17,8 +17,9 @@
  *   - THINGS YOU'VE MADE — Studio compositions you published
  *   - QUICK ACTIONS     — change noun, set mood, jump into /studio etc.
  *
- * All client-side via localStorage `pc:me:v1`. No auth required, no
- * server state. The schema is intentionally small (a few KB) so it can
+ * The daily profile remains client-side via localStorage `pc:me:v1`. Kukai
+ * auth and public TzKT readings enrich it when available. The local schema
+ * is intentionally small (a few KB) so it can
  * fit alongside the existing pc:streak / pc:wallets keys without
  * crowding the storage budget.
  *
@@ -28,6 +29,7 @@
  */
 import BlockLayout from '../layouts/BlockLayout.astro';
 import StreakBadge from '../components/StreakBadge.astro';
+import WalletProfileInstrument from '../components/WalletProfileInstrument.astro';
 
 // ─── Static data: areas + moods ──────────────────────────────────────────────
 // South-Bay-anchored area slugs. Lightweight on purpose — agents update the
@@ -63,7 +65,7 @@ const MOODS = [
 const NOUN_MAX = 1199;
 
 const title = 'You · /me';
-const description = 'Your PointCast start experience — daily check-in, mood, area, streak, and the things you have made. All local-first, zero auth. Sibling of /profile (wallets).';
+const description = 'Your PointCast profile signal — local identity, verified Kukai key, Tezos activity, daily check-in, mood, area, streak, and the things you have made.';
 ---
 
 <BlockLayout title={title} description={description}>
@@ -76,11 +78,12 @@ const description = 'Your PointCast start experience — daily check-in, mood, a
       <p class="me__kicker" id="me-kicker">YOU · YOUR START EXPERIENCE</p>
       <h1 class="me__title" id="me-title">Hello, visitor.</h1>
       <p class="me__dek" id="me-dek">
-        Local-first identity — saved in this browser only, no auth required.
-        Set a noun, drop a mood, check in for the day.
-        <a href="/profile" class="me__profile-link">Your wallet pairings live at /profile.</a>
+        Local profile, community presence, and one verified key.
+        Set a noun, drop a mood, check in for the day, then carry the signal with Kukai.
       </p>
     </header>
+
+    <WalletProfileInstrument />
 
     {/* ──────────── 1. YOU CARD ──────────── */}
     <section class="me__band you" aria-label="You">
@@ -450,6 +453,7 @@ const description = 'Your PointCast start experience — daily check-in, mood, a
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch (e) { /* private mode etc — ignore */ }
+    try { window.dispatchEvent(new CustomEvent('pc:profile-change', { detail: state })); } catch (e) {}
   }
 
   let state = load();

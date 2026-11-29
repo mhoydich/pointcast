@@ -12,6 +12,7 @@
 
 import { TezosToolkit, MichelsonMap } from '@taquito/taquito';
 import { BeaconWallet } from '@taquito/beacon-wallet';
+import { packTezosSignedMessage } from './tezos-signing';
 
 // A public mainnet RPC. ecadinfra is run by the Taquito maintainers.
 const RPC_URL = 'https://mainnet.api.tez.ie';
@@ -24,10 +25,6 @@ const REQUIRED_SCOPES = ['operation_request', 'sign'] as any[];
 function hasRequiredScopes(account: any): boolean {
   const scopes = Array.isArray(account?.scopes) ? account.scopes : [];
   return REQUIRED_SCOPES.every((scope) => scopes.includes(scope));
-}
-
-function utf8ToHex(value: string): string {
-  return Array.from(new TextEncoder().encode(value), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function getToolkit(): { tezos: TezosToolkit; wallet: BeaconWallet } {
@@ -87,20 +84,33 @@ export async function disconnectKukai(): Promise<void> {
   } catch { /* ignore */ }
 }
 
+/** Clear a remembered Beacon account and its peers after a transport failure. */
+export async function resetKukaiConnection(): Promise<void> {
+  const { wallet } = getToolkit();
+  try {
+    await wallet.client.removeAllPeers(false);
+  } catch { /* ignore */ }
+  try {
+    await wallet.clearActiveAccount();
+  } catch { /* ignore */ }
+}
+
 export async function signTezosPayload(message: string): Promise<{
   address: string;
   payload: string;
   signature: string;
+  publicKey: string;
 }> {
   const { wallet } = getToolkit();
   const address = await connectKukai();
-  const payload = utf8ToHex(message);
+  const payload = packTezosSignedMessage(message);
   const { signature } = await wallet.client.requestSignPayload({
-    signingType: 'raw' as any,
+    signingType: 'micheline' as any,
     payload,
     sourceAddress: address,
   });
-  return { address, payload, signature };
+  const publicKey = await wallet.getPK();
+  return { address, payload, signature, publicKey };
 }
 
 /**

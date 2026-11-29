@@ -186,6 +186,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
         chain: chainLabel,
       }),
       session,
+      request,
     );
   } catch (error) {
     if (error instanceof IdentityConflictError) {

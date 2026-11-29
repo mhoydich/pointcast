@@ -37,12 +37,6 @@ function isMobileSafari(): boolean {
   return /iP(ad|hone|od)/.test(ua) && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
 }
 
-function utf8ToHex(value: string): string {
-  return Array.from(new TextEncoder().encode(value))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
-
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   bytes.forEach((byte) => {
@@ -80,6 +74,20 @@ function buildSignedMessage(kind: 'Tezos' | 'Ethereum' | 'Solana', fields: Recor
     lines.push(`${key}: ${value}`);
   }
   return lines.join('\n');
+}
+
+function isWalletCancellation(error: unknown): boolean {
+  const candidate = error as {
+    code?: unknown;
+    message?: unknown;
+    title?: unknown;
+    description?: unknown;
+  } | null;
+  const detail = [candidate?.code, candidate?.message, candidate?.title, candidate?.description]
+    .filter((value): value is string | number => typeof value === 'string' || typeof value === 'number')
+    .join(' ');
+  return candidate?.code === 4001
+    || /ABORTED_ERROR|NOT_GRANTED_ERROR|reject(?:ed|ion)?|cancel(?:led|ed|ation)?/i.test(detail);
 }
 
 function openInstallUrl(url: string): void {
@@ -149,46 +157,36 @@ function getPhantomProvider(): PhantomProvider | null {
 export async function loginWithKukai(): Promise<PointCastUser | null> {
   if (!isBrowser()) return null;
 
-  const [{ connectKukai }, { BeaconWallet }] = await Promise.all([
-    import('../tezos'),
-    import('@taquito/beacon-wallet'),
-  ]);
+  const { connectKukai, resetKukaiConnection, signTezosPayload } = await import('../tezos');
+  const connectAndSign = async () => {
+    const address = await connectKukai();
+    const message = buildSignedMessage('Tezos', {
+      Address: address,
+      Origin: window.location.origin,
+      'Issued At': new Date().toISOString(),
+      Nonce: createNonce(),
+    });
+    // Use the shared Beacon instance so connection, network, metrics, and
+    // signing state all follow the same project-wide wallet configuration.
+    const signed = await signTezosPayload(message);
+    if (signed.address !== address) throw new Error('Kukai account changed during sign-in.');
+    return { address, message, signed };
+  };
 
-  const wallet = new BeaconWallet({
-    name: 'PointCast',
-    preferredNetwork: 'mainnet' as any,
-  });
-
-  let activeAccount = await wallet.client.getActiveAccount();
-  if (!activeAccount) {
-    await connectKukai();
-    activeAccount = await wallet.client.getActiveAccount();
+  let attempt: Awaited<ReturnType<typeof connectAndSign>>;
+  try {
+    attempt = await connectAndSign();
+  } catch (error) {
+    if (isWalletCancellation(error)) throw error;
+    await resetKukaiConnection();
+    attempt = await connectAndSign();
   }
-  if (!activeAccount) {
-    await wallet.requestPermissions({ network: { type: 'mainnet' as any } });
-    activeAccount = await wallet.client.getActiveAccount();
-  }
 
-  const address = activeAccount?.address ?? await wallet.getPKH();
-  const publicKey = activeAccount?.publicKey ?? await wallet.getPK();
-  const message = buildSignedMessage('Tezos', {
-    Address: address,
-    Origin: window.location.origin,
-    'Issued At': new Date().toISOString(),
-    Nonce: createNonce(),
-  });
-  // BeaconWallet.sign() only supports operation payloads and throws
-  // UnsupportedActionError for raw bytes — go through requestSignPayload
-  // with signingType 'raw', same as signTezosPayload() in ../tezos.
-  const { signature } = await wallet.client.requestSignPayload({
-    signingType: 'raw' as any,
-    payload: utf8ToHex(message),
-    sourceAddress: address,
-  });
+  const { address, message, signed } = attempt;
   const payload = await postJson<{ ok: true; user: PointCastUser }>('/api/auth/tezos', {
-    address,
-    publicKey,
-    signature,
+    address: signed.address,
+    publicKey: signed.publicKey,
+    signature: signed.signature,
     message,
   });
 
@@ -301,8 +299,10 @@ export async function getSession(): Promise<PointCastUser | null> {
 export async function logout(): Promise<void> {
   if (!isBrowser()) return;
 
-  await fetch(SESSION_ENDPOINT, {
+  const response = await fetch(SESSION_ENDPOINT, {
     method: 'DELETE',
     credentials: 'include',
   });
+  if (!response.ok) throw new Error(`logout-failed:${response.status}`);
+  persistWallet(null);
 }

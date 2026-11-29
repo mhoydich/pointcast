@@ -1,953 +1,1275 @@
 ---
 /**
- * /profile — visualize every wallet this browser has paired with.
+ * /profile - the complete browser-local PointCast identity.
  *
- * Reads pc:wallets from localStorage (set by WalletChip). Pulls live
- * TzKT data for each (balance, NFT count, ops count, last activity).
- * Shows which is active. Lets the user switch active / remove any.
- *
- * All client-side — no server state. "Your profile" is scoped to this
- * browser + whatever Beacon sessions live in its storage.
+ * Personal signal stays at the top. Build-time community counts are kept in
+ * their own labeled band so they never read as a visitor's wallet holdings.
  */
 import BlockLayout from '../layouts/BlockLayout.astro';
-import StreakBadge from '../components/StreakBadge.astro';
+import WalletProfileInstrument from '../components/WalletProfileInstrument.astro';
 import { getCollection } from 'astro:content';
 import contracts from '../data/contracts.json';
 import market from '../data/market.json';
 import { ZEN_CAT_GENESIS_COLLECTIBLES, ZEN_CAT_WORLD_COLLECTIBLES } from '../data/zen-cat-collectibles';
-import {
-  SHARE_CAMPAIGN_PACKETS,
-  SHARE_LANDING_PAGES,
-  SHARE_LAUNCH_ASSETS,
-  SHARE_SNIPPETS,
-} from '../lib/share-kit';
 import { isPublicProduct } from '../lib/commerce';
-
-const SITE_URL = 'https://pointcast.xyz';
-const MIKE_SPOTIFY_PROFILE_URL = 'https://open.spotify.com/user/f350x1uuj8fu431fnch8bclwv?si=236d53f7c6f94bfe';
-const absolute = (path: string) => new URL(path, SITE_URL).href;
-const isUrl = (value: unknown): value is string => typeof value === 'string' && /^https?:\/\//.test(value);
-const local = (path: string) => path.startsWith('http') ? path : absolute(path);
 
 const blocks = (await getCollection('blocks', ({ data }) => !data.draft))
   .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
-const polls = (await getCollection('polls', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.openedAt.getTime() - a.data.openedAt.getTime());
-const drops = (await getCollection('drops', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
-const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
-  .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-const gallery = (await getCollection('gallery', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.createdAt.getTime() - a.data.createdAt.getTime());
-const ethLegacy = (await getCollection('ethLegacy', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-const mesh = (await getCollection('mesh', ({ data }) => data.listed !== false))
-  .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
+const polls = (await getCollection('polls', ({ data }) => !data.draft));
+const drops = (await getCollection('drops', ({ data }) => !data.draft));
+const products = (await getCollection('products', ({ data }) => isPublicProduct(data)));
+const gallery = (await getCollection('gallery', ({ data }) => !data.draft));
+const ethLegacy = (await getCollection('ethLegacy', ({ data }) => !data.draft));
 
 const marketTokens = ((market as any).tokens ?? []) as Array<any>;
 const listedMarketTokens = marketTokens.filter((token) => token.listed);
 const editionBlocks = blocks.filter((block) => block.data.edition || block.data.type === 'MINT' || block.data.type === 'FAUCET');
-const mintBlocks = blocks.filter((block) => block.data.type === 'MINT');
-const faucetBlocks = blocks.filter((block) => block.data.type === 'FAUCET');
 const mediaBlocks = blocks.filter((block) => block.data.media);
-const spotifyBlocks = blocks.filter((block) => {
-  const mediaSrc = block.data.media?.src ?? '';
-  const externalUrl = block.data.external?.url ?? '';
-  return /spotify\.com/i.test(mediaSrc) || /spotify\.com/i.test(externalUrl);
-});
-const companionBlocks = blocks.filter((block) => (block.data.companions ?? []).length > 0);
 const nounBlocks = blocks.filter((block) => typeof block.data.noun === 'number');
-const recentNounBlocks = nounBlocks.slice(0, 18);
-
+const recentNounBlocks = nounBlocks.slice(0, 8);
 const visitNounsKt1 = ((contracts as any).visit_nouns?.mainnet ?? '').trim();
-const drumTokenKt1 = ((contracts as any).drum_token?.mainnet ?? '').trim();
-const prizeCastKt1 = ((contracts as any).prize_cast?.mainnet ?? '').trim();
 const zenCatCount = ZEN_CAT_GENESIS_COLLECTIBLES.length + ZEN_CAT_WORLD_COLLECTIBLES.length;
 
-type UrlRow = { label: string; url: string; source: string; kind: string };
-const urlRows: UrlRow[] = [];
-const addUrl = (label: string, url: unknown, source: string, kind: string) => {
-  if (!isUrl(url)) return;
-  urlRows.push({ label, url, source, kind });
-};
-
-for (const block of blocks) {
-  addUrl(block.data.title, block.data.external?.url, `/b/${block.data.id} external`, block.data.type);
-  addUrl(block.data.title, block.data.media?.src, `/b/${block.data.id} media`, block.data.media?.kind ?? 'media');
-  for (const companion of block.data.companions ?? []) {
-    if (companion.surface === 'external') addUrl(companion.label, companion.id, `/b/${block.data.id} companion`, 'companion');
-  }
-}
-for (const drop of drops) addUrl(drop.data.title ?? drop.id, drop.data.url, `/drop/${drop.id}`, drop.data.type);
-for (const product of products) addUrl(product.data.name, product.data.url, `/products/${product.data.slug}`, 'product');
-for (const node of mesh) {
-  addUrl(node.data.name, node.data.url, `/mesh/${node.data.slug}`, 'mesh');
-  addUrl(`${node.data.name} feed`, node.data.feedUrl, `/mesh/${node.data.slug}`, 'feed');
-}
-for (const page of SHARE_LANDING_PAGES) addUrl(page.title, local(page.path), '/share landing page', 'share');
-for (const snippet of SHARE_SNIPPETS) addUrl(snippet.label, local(snippet.target), '/share snippet', 'share');
-for (const asset of SHARE_LAUNCH_ASSETS) addUrl(asset.title, local(asset.url), '/share launch asset', 'share');
-for (const packet of SHARE_CAMPAIGN_PACKETS) {
-  addUrl(packet.title, local(packet.targetPath), '/share campaign', 'campaign');
-  for (const proof of packet.proofLinks) addUrl(`${packet.title} proof`, local(proof), '/share proof', 'campaign-proof');
-}
-addUrl("Mike's Spotify profile", MIKE_SPOTIFY_PROFILE_URL, '/profile curated profile link', 'spotify-profile');
-
-const urlMap = new Map<string, UrlRow>();
-for (const row of urlRows) if (!urlMap.has(row.url)) urlMap.set(row.url, row);
-const sourcedUrls = [...urlMap.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
-
-const collectibleLanes = [
+const communitySignals = [
   {
     label: 'Visit Nouns',
-    value: visitNounsKt1 ? 'live' : 'pending',
-    note: 'Open-supply Tezos FA2; every tokenId maps to a Nouns seed.',
+    value: visitNounsKt1 ? 'LIVE' : 'PENDING',
+    note: 'Open-supply Tezos community edition',
     href: '/collection/visit-nouns',
-    noun: 137,
   },
   {
-    label: 'Market inventory',
+    label: 'Market index',
     value: `${marketTokens.length}`,
-    note: `${listedMarketTokens.length} listed from objkt snapshot in src/data/market.json.`,
+    note: `${listedMarketTokens.length} currently listed`,
     href: '/collect',
-    noun: 221,
   },
   {
-    label: 'Mint + faucet blocks',
+    label: 'Editions',
     value: `${editionBlocks.length}`,
-    note: `${mintBlocks.length} mint blocks and ${faucetBlocks.length} faucet blocks sourced from block JSON.`,
+    note: 'Mint and faucet blocks',
     href: '/editions',
-    noun: editionBlocks[0]?.data.noun ?? 927,
-  },
-  {
-    label: 'Tezos holdings',
-    value: 'live',
-    note: 'Build-time TzKT wallet collection rendered at /collection.',
-    href: '/collection',
-    noun: 304,
   },
   {
     label: 'Zen Cats',
     value: `${zenCatCount}`,
-    note: `${ZEN_CAT_GENESIS_COLLECTIBLES.length} genesis and ${ZEN_CAT_WORLD_COLLECTIBLES.length} world collectibles.`,
+    note: 'Genesis and world collectibles',
     href: '/zen-cats',
-    noun: 368,
   },
   {
-    label: 'ETH legacy',
-    value: `${ethLegacy.length}`,
-    note: 'Retrospective token deployments indexed from src/content/eth-legacy.',
-    href: '/eth-legacy',
-    noun: 45,
+    label: 'Polls',
+    value: `${polls.length}`,
+    note: 'Open community questions',
+    href: '/polls',
   },
-];
-
-const surfaceLanes = [
-  { label: 'Shared URLs', value: `${sourcedUrls.length}`, note: 'External, media, drop, mesh, product, and share-kit URLs.', href: '/share', noun: 889 },
-  { label: 'Spotify / listen', value: `${spotifyBlocks.length + 1}`, note: "LISTEN blocks plus Mike's Spotify profile as a personal soundtrack source.", href: MIKE_SPOTIFY_PROFILE_URL, noun: spotifyBlocks[0]?.data.noun ?? 222 },
-  { label: 'Polls / voting', value: `${polls.length}`, note: 'Schelling-point polls with local vote memory and KV-backed tally endpoints.', href: '/polls', noun: 272 },
-  { label: 'Drops', value: `${drops.length}`, note: 'Paste-a-URL inbox archive: Spotify, products, places, articles, and generic links.', href: '/drop', noun: 91 },
-  { label: 'Companions', value: `${companionBlocks.length}`, note: 'Blocks with linked polls, clocks, YeePlayer titles, externals, or sibling blocks.', href: '/blocks.json', noun: 1111 },
-  { label: 'Gallery + media', value: `${gallery.length + mediaBlocks.length}`, note: `${gallery.length} gallery entries and ${mediaBlocks.length} block media embeds.`, href: '/gallery', noun: 404 },
-];
-
-const recentEditionBlocks = editionBlocks.slice(0, 6);
-const recentUrls = sourcedUrls.slice(0, 72);
-const nounSpotlights = [
-  { id: 137, label: 'Visit Nouns starter', href: '/collection/visit-nouns' },
-  { id: 375, label: 'Internship node seed', href: '/b/0375' },
-  { id: 888, label: 'Family archive anchor', href: '/b/0366' },
-  { id: 1111, label: 'Companion surface cue', href: '/blocks.json' },
-  { id: 420, label: 'Proto-mint archaeology', href: '/b/0245' },
-  { id: 808, label: 'Broadcast rhythm', href: '/drum' },
+  {
+    label: 'Drops',
+    value: `${drops.length}`,
+    note: 'Shared links and findings',
+    href: '/drop',
+  },
+  {
+    label: 'Gallery + media',
+    value: `${gallery.length + mediaBlocks.length}`,
+    note: 'Images, sound, and moving work',
+    href: '/gallery',
+  },
+  {
+    label: 'Earlier tokens',
+    value: `${ethLegacy.length}`,
+    note: 'Ethereum deployment record',
+    href: '/eth-legacy',
+  },
+  {
+    label: 'Shop objects',
+    value: `${products.length}`,
+    note: 'Community-made useful things',
+    href: '/shop',
+  },
 ];
 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'ProfilePage',
   '@id': 'https://pointcast.xyz/profile',
-  name: 'PointCast profile v3',
-  description: 'Sourced PointCast profile: collectible audit, shared URLs, Spotify/listen links, polls, drops, products, and wallet-local memory.',
+  name: 'PointCast full profile',
+  description: 'A PointCast identity with local activity, verified wallet signal, collecting traces, and community context.',
   url: 'https://pointcast.xyz/profile',
-  sameAs: [MIKE_SPOTIFY_PROFILE_URL],
 };
 ---
 
-<BlockLayout title="Profile v3" description="Sourced PointCast profile: collectibles, shared URLs, Spotify/listen links, voting, drops, products, and wallet-local memory." jsonLd={jsonLd}>
-  <div class="page" data-profile-version="v3">
-    <nav class="crumb">
-      <a href="/">← Home</a>
+<BlockLayout
+  title="Full profile"
+  description="PointCast identity, wallet signal, activity, collecting traces, and community context."
+  jsonLd={jsonLd}
+>
+  <div class="profile-page">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">POINTCAST</a>
       <span aria-hidden="true">/</span>
-      <span>profile</span>
+      <span>FULL PROFILE</span>
     </nav>
 
-    <nav class="version-switch" aria-label="Profile version">
-      <button type="button" data-version-switch="v3" aria-pressed="true">v3 sourced audit</button>
-      <button type="button" data-version-switch="v2" aria-pressed="false">v2 activity</button>
-      <button type="button" data-version-switch="v1" aria-pressed="false">v1 identity</button>
-    </nav>
-
-    <!-- ─── V3 SOURCED PROFILE ─── -->
-    <section class="v3" data-profile-panel="v3">
-      <header class="v3-hero">
-        <p class="kicker">PROFILE V3 · SOURCED POINTCAST</p>
-        <h1>Collectibles, shared URLs, votes, links, drops, and weird useful surfaces.</h1>
-        <p class="v3-hero__dek">
-          This profile audits what PointCast already knows at build time:
-          block editions, Tezos collections, market inventory, Zen Cats, ETH
-          legacy tokens, Nouns, Mike's Spotify profile, Spotify/listen embeds,
-          polls, products, drops, mesh nodes, and share-kit URLs. Older
-          browser-local profile views stay one tap away.
-        </p>
-        <div class="profile-actions" aria-label="Profile links">
-          <a href="/app">Open PointCast App</a>
-          <a href={MIKE_SPOTIFY_PROFILE_URL} target="_blank" rel="noopener">Open Mike on Spotify</a>
-          <a href="/collection/visit-nouns">Visit Nouns collection</a>
-        </div>
-        <div class="noun-rail" aria-label="Recent PointCast nouns">
-          {recentNounBlocks.slice(0, 10).map((block) => (
-            <a href={`/b/${block.data.id}`} title={`${block.data.title} · Noun ${block.data.noun}`}>
-              <img src={`https://noun.pics/${block.data.noun}.svg`} alt={`Noun ${block.data.noun}`} loading="lazy" />
-              <span>№{block.data.noun}</span>
-            </a>
-          ))}
-        </div>
-      </header>
-
-      <StreakBadge variant="full" />
-
-      <section class="audit-grid" aria-label="Collectible sources">
-        {collectibleLanes.map((lane) => (
-          <a class="audit-card" href={lane.href}>
-            <img class="audit-card__noun" src={`https://noun.pics/${lane.noun}.svg`} alt="" loading="lazy" />
-            <span class="audit-card__label">{lane.label}</span>
-            <strong>{lane.value}</strong>
-            <span>{lane.note}</span>
-          </a>
-        ))}
-      </section>
-
-      <section class="audit-grid audit-grid--surfaces" aria-label="PointCast surfaces">
-        {surfaceLanes.map((lane) => (
-          <a class="audit-card audit-card--surface" href={lane.href}>
-            <img class="audit-card__noun" src={`https://noun.pics/${lane.noun}.svg`} alt="" loading="lazy" />
-            <span class="audit-card__label">{lane.label}</span>
-            <strong>{lane.value}</strong>
-            <span>{lane.note}</span>
-          </a>
-        ))}
-      </section>
-
-      <section class="source-panel">
-        <div class="source-panel__head">
-          <div>
-            <p class="kicker">COLLECTIBLE LEDGER</p>
-            <h2>Every source lane feeding profile v3.</h2>
-          </div>
-          <a href="/editions.json">/editions.json</a>
-        </div>
-        <div class="ledger">
-          <article>
-            <h3>On-chain + market</h3>
-            <ul>
-              <li><a href="/collection/visit-nouns">Visit Nouns</a> · contract <code>{visitNounsKt1 || 'pending'}</code></li>
-              <li><a href="/collect">Collector market</a> · <code>{(market as any).contract}</code> · {marketTokens.length} tokens · {listedMarketTokens.length} listed</li>
-              <li><a href="/collection">Mike's Tezos holdings</a> · TzKT live at build time</li>
-              <li>DRUM · <code>{drumTokenKt1 || 'pending origination'}</code></li>
-              <li>Prize Cast · <code>{prizeCastKt1 || 'pending origination'}</code></li>
-            </ul>
-          </article>
-          <article>
-            <h3>Native PointCast collectibles</h3>
-            <ul>
-              <li><a href="/editions">Editions dashboard</a> · {editionBlocks.length} edition/faucet/mint blocks</li>
-              <li><a href="/zen-cats">Zen Cats</a> · {zenCatCount} browser-local collectible cats</li>
-              <li><a href="/eth-legacy">ETH legacy</a> · {ethLegacy.length} historical deployments</li>
-              <li><a href="/gallery">Gallery</a> · {gallery.length} image works</li>
-              <li><a href="/today">Daily drop</a> · browser-local collection at <code>pc:daily:collected</code></li>
-            </ul>
-          </article>
-          <article>
-            <h3>Interaction surfaces</h3>
-            <ul>
-              <li><a href="/polls">Voting</a> · {polls.length} poll definitions</li>
-              <li><a href={MIKE_SPOTIFY_PROFILE_URL} target="_blank" rel="noopener">Mike's Spotify profile</a> · personal listening graph for music-led nodes</li>
-              <li><a href="/drop">Drop inbox</a> · {drops.length} archived dropped URLs</li>
-              <li><a href="/products">Products</a> · {products.length} Good Feels/product entries</li>
-              <li><a href="/mesh">Mesh</a> · {mesh.length} nodes and feeds</li>
-              <li><a href="/share">Share kit</a> · {SHARE_CAMPAIGN_PACKETS.length} campaign packets</li>
-            </ul>
-          </article>
-        </div>
-      </section>
-
-      <section class="source-panel">
-        <div class="source-panel__head">
-          <div>
-            <p class="kicker">NOUN TRAIL</p>
-            <h2>{nounBlocks.length} blocks carry sourced Noun IDs, with a few anchors worth keeping close.</h2>
-          </div>
-          <a href="/collection/visit-nouns">Visit Nouns</a>
-        </div>
-        <div class="spotlight-grid" aria-label="PointCast noun anchors">
-          {nounSpotlights.map((noun) => (
-            <a href={noun.href}>
-              <img src={`https://noun.pics/${noun.id}.svg`} alt={`Noun ${noun.id}`} loading="lazy" />
-              <span>noun {noun.id}</span>
-              <strong>{noun.label}</strong>
-            </a>
-          ))}
-        </div>
-        <div class="noun-grid">
-          {recentNounBlocks.map((block) => (
-            <a href={`/b/${block.data.id}`}>
-              <img src={`https://noun.pics/${block.data.noun}.svg`} alt={`Noun ${block.data.noun}`} loading="lazy" />
-              <span>№{block.data.noun}</span>
-              <strong>{block.data.title}</strong>
-              <em>/b/{block.data.id}</em>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      <section class="source-panel">
-        <div class="source-panel__head">
-          <div>
-            <p class="kicker">RECENT EDITION BLOCKS</p>
-            <h2>Mintable, faucet, and collectible block trail.</h2>
-          </div>
-          <a href="/blocks.json">/blocks.json</a>
-        </div>
-        <div class="mini-list">
-          {recentEditionBlocks.map((block) => (
-            <a href={`/b/${block.data.id}`}>
-              <span>№{block.data.id} · {block.data.type}</span>
-              <strong>{block.data.title}</strong>
-              <em>{block.data.edition?.contract ? `${block.data.edition.contract} · token ${block.data.edition.tokenId}` : block.data.dek}</em>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      <section class="source-panel">
-        <div class="source-panel__head">
-          <div>
-            <p class="kicker">ALL SOURCED URLS</p>
-            <h2>{sourcedUrls.length} deduped URLs from blocks, drops, products, mesh, media, and share kit.</h2>
-          </div>
-          <a href="/share.json">/share.json</a>
-        </div>
-        <details class="url-audit" open>
-          <summary>Show URL audit</summary>
-          <div class="url-list">
-            {recentUrls.map((row) => (
-              <a href={row.url} target="_blank" rel="noopener">
-                <span>{row.kind}</span>
-                <strong>{row.label}</strong>
-                <em>{row.source}</em>
-              </a>
-            ))}
-          </div>
-        </details>
-      </section>
-    </section>
-
-    <!-- ─── IDENTITY CARD ─── -->
-    <section class="identity" id="identity-card" data-profile-panel="v1">
-      <div class="identity__avatar">
-        <img class="identity__noun" id="identity-noun" alt="" src="" />
+    <header class="profile-intro">
+      <div>
+        <p class="kicker">PERSONAL SIGNAL / LOCAL + VERIFIED</p>
+        <h1 id="profile-title">Your PointCast profile.</h1>
+        <p class="profile-intro__line" id="profile-local-line">A person, a key, and the traces left while making things together.</p>
       </div>
-      <div class="identity__meta">
-        <p class="kicker">YOU · PROFILE</p>
-        <h1 class="identity__name" id="identity-name">visitor</h1>
-        <p class="identity__dek" id="identity-dek">
-          Loading…
-        </p>
-        <p class="identity__hint mono" id="identity-hint"></p>
-      </div>
-    </section>
-
-    <!-- ─── CURRENT STATE (what you told the peoples) ─── -->
-    <section class="state-panel" id="state-panel" data-profile-panel="v1" hidden>
-      <p class="kicker">CURRENT STATE · <a href="/#here-tell-panel" id="state-edit-link">edit ↗</a></p>
-      <ul class="state-chips" id="state-chips"></ul>
-    </section>
-
-    <!-- ─── ACTIVITY ─── -->
-    <section class="activity" data-profile-panel="v2">
-      <p class="kicker">ACTIVITY · this browser's memory</p>
-      <div class="activity__grid" id="activity-grid">
-        <!-- JS fills -->
-      </div>
-      <div class="activity__detail" id="activity-detail">
-        <!-- JS fills votes + drops lists -->
-      </div>
-    </section>
-
-    <!-- ─── WALLETS ─── -->
-    <header class="head" data-profile-panel="v2">
-      <p class="kicker">WALLETS</p>
-      <h2 class="head__h2">Paired on this browser</h2>
-      <p class="dek" id="profile-dek">
-        Tezos wallets you've connected via Beacon. Live balances + NFT
-        counts from TzKT. Server-side: nothing. Clear browser data =
-        clear this list.
-      </p>
+      <a class="profile-intro__edit" href="/me">EDIT AT /ME <span aria-hidden="true">-&gt;</span></a>
     </header>
 
-    <section id="profile-empty" class="empty" data-profile-panel="v2" hidden>
-      <p class="empty__title">No wallets connected yet.</p>
-      <p class="empty__body">Connect via the wallet chip in the top-right of the home page. Kukai, Temple, Umami, Airgap — anything on Beacon.</p>
-      <p class="empty__cta"><a href="/">← Back to home</a></p>
+    <nav class="profile-index" aria-label="Profile sections">
+      <a href="#overview"><span>01</span> OVERVIEW</a>
+      <a href="#activity"><span>02</span> ACTIVITY</a>
+      <a href="#wallets"><span>03</span> WALLETS</a>
+      <a href="#community"><span>04</span> COMMUNITY</a>
+    </nav>
+
+    <section id="overview" class="profile-overview" aria-label="Profile overview">
+      <WalletProfileInstrument auditHref={null} />
     </section>
 
-    <section id="profile-list" class="list" data-profile-panel="v2" hidden></section>
+    <section id="activity" class="profile-band profile-activity">
+      <header class="band-head">
+        <div>
+          <p class="kicker">02 / PERSONAL RECORD</p>
+          <h2>Activity kept by this browser.</h2>
+        </div>
+        <p id="activity-freshness">LOCAL MEMORY / READY</p>
+      </header>
 
-    <aside class="agent-strip">
-      <p class="agent-strip__label">MACHINE-READABLE</p>
-      <ul>
-        <li><a href="/for-agents">/for-agents</a></li>
-        <li><a href="/app">/app</a></li>
-        <li><a href="/blocks.json">/blocks.json</a></li>
-      </ul>
-    </aside>
+      <dl class="activity-stats" aria-label="Personal activity totals">
+        <div>
+          <dt>CHECK-INS</dt>
+          <dd data-profile-stat="checkins">0</dd>
+        </div>
+        <div>
+          <dt>DAY STREAK</dt>
+          <dd data-profile-stat="streak">0</dd>
+        </div>
+        <div>
+          <dt>DRUM TAPS</dt>
+          <dd data-profile-stat="drum">0</dd>
+        </div>
+        <div>
+          <dt>POLLS VOTED</dt>
+          <dd data-profile-stat="votes">0</dd>
+        </div>
+        <div>
+          <dt>DROPS KEPT</dt>
+          <dd data-profile-stat="drops">0</dd>
+        </div>
+        <div>
+          <dt>THINGS MADE</dt>
+          <dd data-profile-stat="made">0</dd>
+        </div>
+      </dl>
+
+      <div class="trace-columns">
+        <section class="trace-column" aria-labelledby="checkin-heading">
+          <header>
+            <h3 id="checkin-heading">Recent check-ins</h3>
+            <a href="/me">UPDATE</a>
+          </header>
+          <ol id="profile-checkins" class="trace-list"></ol>
+        </section>
+
+        <section class="trace-column" aria-labelledby="made-heading">
+          <header>
+            <h3 id="made-heading">Things made</h3>
+            <a href="/studio">OPEN STUDIO</a>
+          </header>
+          <ol id="profile-made" class="trace-list"></ol>
+        </section>
+
+        <section class="trace-column" aria-labelledby="participation-heading">
+          <header>
+            <h3 id="participation-heading">Votes + collecting</h3>
+            <a href="/today">TODAY</a>
+          </header>
+          <ol id="profile-participation" class="trace-list"></ol>
+        </section>
+      </div>
+    </section>
+
+    <section id="wallets" class="profile-band profile-wallets">
+      <header class="band-head">
+        <div>
+          <p class="kicker">03 / WALLET MEMORY</p>
+          <h2>Keys paired with this browser.</h2>
+        </div>
+        <p><span id="wallet-count">0</span> TEZOS KEY<span id="wallet-count-plural">S</span></p>
+      </header>
+
+      <div id="profile-wallet-empty" class="wallet-empty">
+        <p>No Tezos key is remembered here yet.</p>
+        <button type="button" id="profile-connect-wallet">CONNECT KUKAI</button>
+      </div>
+      <div id="profile-wallet-list" class="wallet-list" aria-live="polite" hidden></div>
+    </section>
+
+    <section id="community" class="profile-band profile-community">
+      <header class="band-head">
+        <div>
+          <p class="kicker">04 / COMMUNITY CONTEXT</p>
+          <h2>The larger PointCast table.</h2>
+        </div>
+        <p>NETWORK-WIDE / NOT PERSONAL HOLDINGS</p>
+      </header>
+
+      <div class="community-ledger" aria-label="PointCast community signals">
+        {communitySignals.map((signal, index) => (
+          <a href={signal.href} class="community-row">
+            <span class="community-row__index">{String(index + 1).padStart(2, '0')}</span>
+            <span class="community-row__label">{signal.label}</span>
+            <strong>{signal.value}</strong>
+            <span class="community-row__note">{signal.note}</span>
+            <span aria-hidden="true">-&gt;</span>
+          </a>
+        ))}
+      </div>
+
+      <div class="noun-band">
+        <header>
+          <p class="kicker">RECENT NOUN SIGNAL</p>
+          <a href="/archive">FULL ARCHIVE -&gt;</a>
+        </header>
+        <div class="noun-rail">
+          {recentNounBlocks.map((block) => (
+            <a href={`/b/${block.data.id}`} title={`${block.data.title} / Noun ${block.data.noun}`}>
+              <img src={`https://noun.pics/${block.data.noun}.svg`} alt={`Noun ${block.data.noun}`} loading="lazy" />
+              <span>NO. {block.data.noun}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <footer class="profile-sources">
+      <p class="kicker">PUBLIC INSTRUMENTS</p>
+      <nav aria-label="PointCast public profile sources">
+        <a href="/blocks.json">BLOCKS.JSON</a>
+        <a href="/editions.json">EDITIONS.JSON</a>
+        <a href="/share.json">SHARE.JSON</a>
+        <a href="/for-agents">FOR AGENTS</a>
+        <a href="/pointcast-token">POINTCAST TOKEN</a>
+      </nav>
+    </footer>
   </div>
 </BlockLayout>
 
 <script>
-  type Wallet = { chain: 'tezos'; address: string; provider: string; addedAt: number; label?: string };
+  type LocalProfile = {
+    name?: string;
+    noun?: number;
+    area?: string | null;
+    mood?: string | null;
+    firstVisitAt?: string | null;
+    lastCheckinAt?: string | null;
+    checkins?: Array<{ at?: string; area?: string; mood?: string }>;
+  };
 
-  function setProfileVersion(version: 'v1' | 'v2' | 'v3') {
-    const page = document.querySelector<HTMLElement>('.page');
-    if (!page) return;
-    page.dataset.profileVersion = version;
-    document.querySelectorAll<HTMLButtonElement>('[data-version-switch]').forEach((button) => {
-      const active = button.dataset.versionSwitch === version;
-      button.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    try { localStorage.setItem('pc:profile-version', version); } catch {}
+  type StoredWallet = {
+    chain: 'tezos';
+    address: string;
+    provider: string;
+    addedAt: number;
+    label?: string;
+  };
+
+  type WalletStats = {
+    balance: string;
+    tokens: string;
+    transactions: string;
+    lastActivity: string;
+  };
+
+  const PROFILE_KEY = 'pc:me:v1';
+  const WALLETS_KEY = 'pc:wallets';
+  const ACTIVE_WALLET_KEY = 'pc:wallet-active';
+  const CURRENT_WALLET_KEY = 'pc:wallet';
+
+  const AREA_LABELS: Record<string, string> = {
+    'el-segundo': 'El Segundo',
+    'manhattan-beach': 'Manhattan Beach',
+    'hermosa-beach': 'Hermosa Beach',
+    'redondo-beach': 'Redondo Beach',
+    venice: 'Venice',
+    'palos-verdes': 'Palos Verdes',
+    'santa-monica': 'Santa Monica',
+    'culver-city': 'Culver City',
+    lax: 'Near LAX',
+    'long-beach': 'Long Beach',
+    'downtown-la': 'Downtown LA',
+    elsewhere: 'Elsewhere',
+  };
+
+  const MOOD_LABELS: Record<string, string> = {
+    chill: 'Chill',
+    hype: 'Hype',
+    focus: 'Focus',
+    flow: 'Flow',
+    curious: 'Curious',
+    quiet: 'Quiet',
+  };
+
+  function readJson<T>(key: string, fallback: T): T {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      return JSON.parse(raw) as T;
+    } catch {
+      return fallback;
+    }
   }
 
-  document.querySelectorAll<HTMLButtonElement>('[data-version-switch]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const version = button.dataset.versionSwitch;
-      if (version === 'v1' || version === 'v2' || version === 'v3') setProfileVersion(version);
-    });
-  });
-
-  try {
-    const saved = localStorage.getItem('pc:profile-version');
-    if (saved === 'v1' || saved === 'v2' || saved === 'v3') setProfileVersion(saved);
-  } catch {}
-
-  const KEY_WALLETS = 'pc:wallets';
-  const KEY_ACTIVE_ADDR = 'pc:wallet-active';
-  const KEY_LEGACY = 'pc:wallet';
-
-  function loadWallets(): Wallet[] {
+  function readNumber(key: string): number {
     try {
-      const raw = localStorage.getItem(KEY_WALLETS);
-      if (raw) {
-        const list = JSON.parse(raw) as Wallet[];
-        if (Array.isArray(list)) return list;
+      const value = Number(localStorage.getItem(key));
+      return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function isTezosAddress(value: unknown): value is string {
+    return typeof value === 'string' && /^tz[1-4][1-9A-HJ-NP-Za-km-z]{33}$/.test(value);
+  }
+
+  function humanize(value: string | null | undefined, labels: Record<string, string>): string {
+    if (!value) return 'Unmarked';
+    return labels[value] || value.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+  }
+
+  function formatDay(value: string | null | undefined): string {
+    if (!value) return 'Unrecorded';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Unrecorded';
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function relativeTime(value: string | null | undefined): string {
+    if (!value) return 'Unrecorded';
+    const timestamp = new Date(value).getTime();
+    if (!Number.isFinite(timestamp)) return 'Unrecorded';
+    const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days}d ago`;
+    return formatDay(value);
+  }
+
+  function shortAddress(address: string): string {
+    return `${address.slice(0, 7)}...${address.slice(-5)}`;
+  }
+
+  function makeElement<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    className?: string,
+    text?: string,
+  ): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function addEmptyRow(target: HTMLElement, copy: string, href: string, label: string): void {
+    const row = makeElement('li', 'trace-empty');
+    row.append(document.createTextNode(`${copy} `));
+    const link = makeElement('a', '', label);
+    link.href = href;
+    row.append(link);
+    target.append(row);
+  }
+
+  function setStat(name: string, value: number): void {
+    const node = document.querySelector<HTMLElement>(`[data-profile-stat="${name}"]`);
+    if (node) node.textContent = value.toLocaleString('en-US');
+  }
+
+  function readVotes(): Array<{ slug: string; choice: string }> {
+    const votes: Array<{ slug: string; choice: string }> = [];
+    try {
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (!key?.startsWith('pc:poll:voted:')) continue;
+        votes.push({
+          slug: key.slice('pc:poll:voted:'.length),
+          choice: localStorage.getItem(key) || 'Recorded',
+        });
       }
-    } catch { /* ignore */ }
-    return [];
+    } catch {
+      return [];
+    }
+    return votes.sort((a, b) => a.slug.localeCompare(b.slug));
   }
 
-  function activeAddress(): string | null {
-    try { return localStorage.getItem(KEY_ACTIVE_ADDR); } catch { return null; }
-  }
+  function renderIdentityAndActivity(): void {
+    const profile = readJson<LocalProfile>(PROFILE_KEY, {});
+    const checkins = Array.isArray(profile.checkins) ? profile.checkins : [];
+    const made = readJson<Array<{ id?: string; title?: string; tpl?: string; at?: string }>>('pc:studio:published', []);
+    const publications = Array.isArray(made) ? made : [];
+    const drops = readJson<Array<{ date?: string; blockId?: string; at?: string }>>('pc:daily:collected', []);
+    const collected = Array.isArray(drops) ? drops : [];
+    const votes = readVotes();
+    const streakRecord = readJson<{ current?: number }>('pc_streak', {});
+    const streak = Number.isFinite(Number(streakRecord.current)) ? Math.max(0, Number(streakRecord.current)) : 0;
 
-  function saveWallets(list: Wallet[], newActive: string | null) {
-    localStorage.setItem(KEY_WALLETS, JSON.stringify(list));
-    if (newActive) localStorage.setItem(KEY_ACTIVE_ADDR, newActive);
-    else localStorage.removeItem(KEY_ACTIVE_ADDR);
-    const active = list.find((w) => w.address === newActive) ?? null;
-    if (active) localStorage.setItem(KEY_LEGACY, JSON.stringify(active));
-    else localStorage.removeItem(KEY_LEGACY);
-    window.dispatchEvent(new CustomEvent('pc:wallet-change', { detail: active }));
-  }
-
-  function short(addr: string) {
-    return addr.length > 12 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
-  }
-
-  const empty = document.getElementById('profile-empty')!;
-  const list = document.getElementById('profile-list')!;
-
-  interface LiveStats { balance: string; nfts: string; ops: string; lastActivity: string; }
-
-  async function fetchStats(addr: string): Promise<LiveStats> {
+    let legacyName = '';
+    let legacyNoun: number | null = null;
+    let legacyFirstSeen: string | null = null;
+    let legacyArea: string | null = null;
+    let legacyMood: string | null = null;
     try {
-      const [acc, tokens] = await Promise.all([
-        fetch(`https://api.tzkt.io/v1/accounts/${addr}`),
-        fetch(`https://api.tzkt.io/v1/tokens/balances/count?account=${addr}&balance.gt=0`),
+      legacyName = (localStorage.getItem('pc:visitor:display') || '').trim().slice(0, 40);
+      const nounValue = Number(localStorage.getItem('pc:currentNoun') || localStorage.getItem('pc:visitor:noun'));
+      if (Number.isInteger(nounValue) && nounValue >= 0 && nounValue <= 1199) legacyNoun = nounValue;
+      legacyFirstSeen = localStorage.getItem('pc:visitor:firstSeenAt');
+      legacyArea = localStorage.getItem('pc:visitor:where');
+      legacyMood = localStorage.getItem('pc:visitor:mood');
+    } catch {
+      // Newer /me memory still renders when older keys are unavailable.
+    }
+
+    const name = (typeof profile.name === 'string' ? profile.name.trim().slice(0, 40) : '') || legacyName;
+    const title = document.getElementById('profile-title');
+    if (title) title.textContent = name ? `${name} on PointCast.` : 'Your PointCast profile.';
+
+    const localLine = document.getElementById('profile-local-line');
+    if (localLine) {
+      const nounValue = Number.isInteger(profile.noun) ? profile.noun : legacyNoun;
+      const noun = nounValue == null ? 'Noun unmarked' : `Noun ${nounValue}`;
+      const area = humanize(profile.area || legacyArea, AREA_LABELS);
+      const mood = humanize(profile.mood || legacyMood, MOOD_LABELS);
+      localLine.textContent = `${noun} / ${area} / ${mood} / here since ${formatDay(profile.firstVisitAt || legacyFirstSeen)}`;
+    }
+
+    const freshness = document.getElementById('activity-freshness');
+    if (freshness) freshness.textContent = profile.lastCheckinAt
+      ? `LAST CHECK-IN / ${relativeTime(profile.lastCheckinAt).toUpperCase()}`
+      : 'LOCAL MEMORY / NO CHECK-IN YET';
+
+    setStat('checkins', checkins.length);
+    setStat('streak', streak);
+    setStat('drum', readNumber('pc:drumLocalCount'));
+    setStat('votes', votes.length);
+    setStat('drops', collected.length);
+    setStat('made', publications.length);
+
+    const checkinList = document.getElementById('profile-checkins');
+    if (checkinList) {
+      checkinList.replaceChildren();
+      const recent = [...checkins]
+        .filter((checkin) => typeof checkin?.at === 'string')
+        .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+        .slice(0, 6);
+      if (!recent.length) {
+        addEmptyRow(checkinList, 'No check-ins on this browser.', '/me', 'Set your signal');
+      }
+      for (const checkin of recent) {
+        const row = makeElement('li', 'trace-row');
+        const date = makeElement('time', 'trace-row__key', formatDay(checkin.at));
+        if (checkin.at) date.dateTime = checkin.at;
+        row.append(
+          date,
+          makeElement('span', 'trace-row__value', `${humanize(checkin.area, AREA_LABELS)} / ${humanize(checkin.mood, MOOD_LABELS)}`),
+          makeElement('span', 'trace-row__meta', relativeTime(checkin.at)),
+        );
+        checkinList.append(row);
+      }
+    }
+
+    const madeList = document.getElementById('profile-made');
+    if (madeList) {
+      madeList.replaceChildren();
+      const recent = publications.filter((entry) => entry && entry.id).slice(0, 6);
+      if (!recent.length) {
+        addEmptyRow(madeList, 'No Studio work published here.', '/studio', 'Make a block');
+      }
+      for (const publication of recent) {
+        const row = makeElement('li', 'trace-row trace-row--linked');
+        const link = makeElement('a', 'trace-row__link');
+        link.href = `/studio/share/${encodeURIComponent(String(publication.id))}`;
+        link.append(
+          makeElement('span', 'trace-row__key', String(publication.id)),
+          makeElement('span', 'trace-row__value', String(publication.title || publication.tpl || 'Untitled composition').slice(0, 90)),
+          makeElement('span', 'trace-row__meta', relativeTime(publication.at)),
+        );
+        row.append(link);
+        madeList.append(row);
+      }
+    }
+
+    const participationList = document.getElementById('profile-participation');
+    if (participationList) {
+      participationList.replaceChildren();
+      const voteRows = votes.slice(0, 3);
+      const dropRows = [...collected].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 3);
+      if (!voteRows.length && !dropRows.length) {
+        addEmptyRow(participationList, 'No votes or daily drops kept here.', '/today', 'See today');
+      }
+      for (const vote of voteRows) {
+        const row = makeElement('li', 'trace-row trace-row--linked');
+        const link = makeElement('a', 'trace-row__link');
+        link.href = `/poll/${encodeURIComponent(vote.slug)}`;
+        link.append(
+          makeElement('span', 'trace-row__key', 'VOTE'),
+          makeElement('span', 'trace-row__value', vote.slug.replaceAll('-', ' ')),
+          makeElement('span', 'trace-row__meta', vote.choice),
+        );
+        row.append(link);
+        participationList.append(row);
+      }
+      for (const drop of dropRows) {
+        const row = makeElement('li', 'trace-row trace-row--linked');
+        const link = makeElement('a', 'trace-row__link');
+        link.href = drop.blockId ? `/b/${encodeURIComponent(String(drop.blockId))}` : '/today';
+        link.append(
+          makeElement('span', 'trace-row__key', 'DROP'),
+          makeElement('span', 'trace-row__value', drop.blockId ? `Block ${drop.blockId}` : 'Daily drop'),
+          makeElement('span', 'trace-row__meta', drop.date || relativeTime(drop.at)),
+        );
+        row.append(link);
+        participationList.append(row);
+      }
+    }
+  }
+
+  function normalizeWallet(value: unknown, fallbackAddedAt = 0): StoredWallet | null {
+    if (!value || typeof value !== 'object') return null;
+    const candidate = value as Partial<StoredWallet>;
+    if (candidate.chain !== 'tezos' || !isTezosAddress(candidate.address)) return null;
+    return {
+      chain: 'tezos',
+      address: candidate.address,
+      provider: typeof candidate.provider === 'string' ? candidate.provider.slice(0, 30) : 'kukai',
+      addedAt: Number.isFinite(Number(candidate.addedAt)) ? Number(candidate.addedAt) : fallbackAddedAt,
+      label: typeof candidate.label === 'string' ? candidate.label.slice(0, 40) : undefined,
+    };
+  }
+
+  function loadWallets(): StoredWallet[] {
+    const stored = readJson<unknown[]>(WALLETS_KEY, []);
+    const merged = new Map<string, StoredWallet>();
+    if (Array.isArray(stored)) {
+      for (const value of stored) {
+        const wallet = normalizeWallet(value);
+        if (wallet) merged.set(wallet.address, wallet);
+      }
+    }
+    const current = normalizeWallet(readJson<unknown>(CURRENT_WALLET_KEY, null));
+    if (current && !merged.has(current.address)) merged.set(current.address, current);
+    return [...merged.values()];
+  }
+
+  function activeWalletAddress(wallets: StoredWallet[]): string | null {
+    try {
+      const active = localStorage.getItem(ACTIVE_WALLET_KEY);
+      if (isTezosAddress(active) && wallets.some((wallet) => wallet.address === active)) return active;
+    } catch {
+      // Fall through to the newest remembered key.
+    }
+    return wallets.length ? [...wallets].sort((a, b) => b.addedAt - a.addedAt)[0].address : null;
+  }
+
+  function saveWallets(wallets: StoredWallet[], activeAddress: string | null): void {
+    try {
+      localStorage.setItem(WALLETS_KEY, JSON.stringify(wallets));
+      if (activeAddress) localStorage.setItem(ACTIVE_WALLET_KEY, activeAddress);
+      else localStorage.removeItem(ACTIVE_WALLET_KEY);
+      const active = wallets.find((wallet) => wallet.address === activeAddress) || null;
+      if (active) localStorage.setItem(CURRENT_WALLET_KEY, JSON.stringify(active));
+      else localStorage.removeItem(CURRENT_WALLET_KEY);
+      window.dispatchEvent(new CustomEvent('pc:wallet-change', { detail: active }));
+    } catch {
+      // The read-only profile still works without storage access.
+    }
+  }
+
+  async function fetchWalletStats(address: string): Promise<WalletStats> {
+    try {
+      const safeAddress = encodeURIComponent(address);
+      const [accountResponse, tokenResponse] = await Promise.all([
+        fetch(`https://api.tzkt.io/v1/accounts/${safeAddress}`),
+        fetch(`https://api.tzkt.io/v1/tokens/balances/count?account=${safeAddress}&balance.gt=0`),
       ]);
-      const a = acc.ok ? await acc.json() : {};
-      const n = tokens.ok ? (await tokens.text()).trim() : '—';
+      const account = accountResponse.ok ? await accountResponse.json() : {};
+      const tokenCount = tokenResponse.ok ? (await tokenResponse.text()).trim() : '--';
+      const balance = Number(account.balance);
       return {
-        balance: ((a.balance ?? 0) / 1_000_000).toFixed(4) + ' ꜩ',
-        nfts: String(n),
-        ops: String(a.numTransactions ?? '—'),
-        lastActivity: a.lastActivity
-          ? new Date(a.lastActivity).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-          : '—',
+        balance: Number.isFinite(balance) ? `${(balance / 1_000_000).toFixed(4)} XTZ` : '--',
+        tokens: tokenCount || '0',
+        transactions: account.numTransactions == null ? '--' : String(account.numTransactions),
+        lastActivity: account.lastActivity ? formatDay(account.lastActivity) : '--',
       };
     } catch {
-      return { balance: '—', nfts: '—', ops: '—', lastActivity: '—' };
+      return { balance: '--', tokens: '--', transactions: '--', lastActivity: '--' };
     }
   }
 
-  async function render() {
-    const wallets = loadWallets();
-    const active = activeAddress();
+  function walletStat(label: string, key: keyof WalletStats): HTMLElement {
+    const wrapper = makeElement('div', 'wallet-row__stat');
+    wrapper.dataset.walletStat = key;
+    wrapper.append(makeElement('span', '', label), makeElement('strong', '', 'READING...'));
+    return wrapper;
+  }
 
-    if (wallets.length === 0) {
-      empty.hidden = false;
-      list.hidden = true;
-      return;
-    }
-    empty.hidden = true;
-    list.hidden = false;
-    list.innerHTML = '';
+  async function renderWallets(): Promise<void> {
+    const wallets = loadWallets().sort((a, b) => b.addedAt - a.addedAt);
+    const active = activeWalletAddress(wallets);
+    const empty = document.getElementById('profile-wallet-empty');
+    const list = document.getElementById('profile-wallet-list');
+    const count = document.getElementById('wallet-count');
+    const plural = document.getElementById('wallet-count-plural');
+    if (!empty || !list) return;
 
-    // Sort newest-first
-    const sorted = [...wallets].sort((a, b) => b.addedAt - a.addedAt);
+    if (count) count.textContent = String(wallets.length);
+    if (plural) plural.textContent = wallets.length === 1 ? '' : 'S';
+    empty.hidden = wallets.length > 0;
+    list.hidden = wallets.length === 0;
+    list.replaceChildren();
 
-    for (const w of sorted) {
-      const isActive = w.address === active || (!active && w === sorted[0]);
-      const addedFmt = new Date(w.addedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    for (const wallet of wallets) {
+      const isActive = wallet.address === active;
+      const row = makeElement('article', `wallet-row${isActive ? ' wallet-row--active' : ''}`);
 
-      const card = document.createElement('article');
-      card.className = 'card' + (isActive ? ' card--active' : '');
-      card.innerHTML = `
-        <header class="card__head">
-          <span class="card__tag">${isActive ? 'active' : 'remembered'}</span>
-          <span class="card__provider">${w.provider}</span>
-        </header>
-        <p class="card__addr">${w.address}</p>
-        <div class="card__stats">
-          <div class="card__stat"><span>balance</span><b data-stat="balance">…</b></div>
-          <div class="card__stat"><span>nfts held</span><b data-stat="nfts">…</b></div>
-          <div class="card__stat"><span>total ops</span><b data-stat="ops">…</b></div>
-          <div class="card__stat"><span>last active</span><b data-stat="lastActivity">…</b></div>
-          <div class="card__stat"><span>connected</span><b>${addedFmt}</b></div>
-        </div>
-        <div class="card__actions">
-          <a class="card__tzkt" href="https://tzkt.io/${w.address}" target="_blank" rel="noopener">TzKT ↗</a>
-          <a class="card__tzkt" href="https://objkt.com/profile/${w.address}/owned" target="_blank" rel="noopener">objkt ↗</a>
-          ${isActive ? '' : `<button type="button" class="card__switch" data-action="switch" data-addr="${w.address}">Make active</button>`}
-          <button type="button" class="card__remove" data-action="remove" data-addr="${w.address}">Remove</button>
-        </div>
-      `;
-      list.appendChild(card);
+      const identity = makeElement('header', 'wallet-row__identity');
+      const labels = makeElement('p', 'wallet-row__labels');
+      labels.append(
+        makeElement('span', 'wallet-row__state', isActive ? 'ACTIVE' : 'REMEMBERED'),
+        makeElement('span', '', wallet.provider.toUpperCase()),
+      );
+      identity.append(labels, makeElement('code', 'wallet-row__address', wallet.address));
 
-      // Fetch stats (fire-and-forget, fills the — placeholders)
-      fetchStats(w.address).then((stats) => {
-        const q = (k: string) => card.querySelector<HTMLElement>(`[data-stat="${k}"]`);
-        if (q('balance')) q('balance')!.textContent = stats.balance;
-        if (q('nfts')) q('nfts')!.textContent = stats.nfts;
-        if (q('ops')) q('ops')!.textContent = stats.ops;
-        if (q('lastActivity')) q('lastActivity')!.textContent = stats.lastActivity;
-      });
-    }
+      const stats = makeElement('div', 'wallet-row__stats');
+      stats.append(
+        walletStat('BALANCE', 'balance'),
+        walletStat('TOKEN BALANCES', 'tokens'),
+        walletStat('TRANSACTIONS', 'transactions'),
+        walletStat('LAST CHAIN TOUCH', 'lastActivity'),
+      );
 
-    // Wire switch / remove buttons
-    list.querySelectorAll<HTMLElement>('[data-action]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const addr = el.dataset.addr!;
-        const action = el.dataset.action!;
-        const current = loadWallets();
-        if (action === 'switch') {
-          saveWallets(current, addr);
-        } else if (action === 'remove') {
-          const next = current.filter((w) => w.address !== addr);
-          const nextActive = activeAddress() === addr
-            ? (next.length > 0 ? next[next.length - 1].address : null)
-            : activeAddress();
-          saveWallets(next, nextActive);
+      const actions = makeElement('nav', 'wallet-row__actions');
+      actions.setAttribute('aria-label', `Actions for ${shortAddress(wallet.address)}`);
+      const tzkt = makeElement('a', '', 'TZKT');
+      tzkt.href = `https://tzkt.io/${wallet.address}`;
+      tzkt.target = '_blank';
+      tzkt.rel = 'noopener';
+      const objkt = makeElement('a', '', 'OBJKT');
+      objkt.href = `https://objkt.com/profile/${wallet.address}/owned`;
+      objkt.target = '_blank';
+      objkt.rel = 'noopener';
+      actions.append(tzkt, objkt);
+      if (!isActive) {
+        const activate = makeElement('button', '', 'MAKE ACTIVE');
+        activate.type = 'button';
+        activate.dataset.walletAction = 'activate';
+        activate.dataset.walletAddress = wallet.address;
+        actions.append(activate);
+      }
+      const forget = makeElement('button', 'wallet-row__forget', 'FORGET LOCALLY');
+      forget.type = 'button';
+      forget.dataset.walletAction = 'forget';
+      forget.dataset.walletAddress = wallet.address;
+      actions.append(forget);
+
+      row.append(identity, stats, actions);
+      list.append(row);
+
+      void fetchWalletStats(wallet.address).then((result) => {
+        for (const key of Object.keys(result) as Array<keyof WalletStats>) {
+          const target = row.querySelector<HTMLElement>(`[data-wallet-stat="${key}"] strong`);
+          if (target) target.textContent = result[key];
         }
-        void render();
       });
-    });
+    }
   }
 
-  window.addEventListener('pc:wallet-change', () => void render());
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY_WALLETS || e.key === KEY_ACTIVE_ADDR) void render();
+  document.getElementById('profile-connect-wallet')?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('pc:open-auth-menu'));
   });
 
-  void render();
-
-  // ─── IDENTITY + ACTIVITY BLOCK ─────────────────────────────────
-  // Reads every `pc:*` localStorage key the site has written and
-  // renders: identity card (noun, name, first-seen), current state
-  // panel (mood/listening/where), activity stats grid, and detail
-  // lists for votes + drops. No server state; if cleared, everything
-  // resets.
-  function cheapHashL(s: string): number {
-    let h = 5381;
-    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-    return h >>> 0;
-  }
-  function ls(k: string): string | null {
-    try { return localStorage.getItem(k); } catch { return null; }
-  }
-  function shortAddr(a: string): string {
-    return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
-  }
-  function prettyDate(iso: string | null): string {
-    if (!iso) return '—';
-    try {
-      return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-    } catch { return iso; }
-  }
-  function countCollected(): number {
-    try {
-      const raw = ls('pc:daily:collected');
-      if (!raw) return 0;
-      const arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr.length : 0;
-    } catch { return 0; }
-  }
-  function collectedList(): Array<{date: string, blockId: string, at?: string}> {
-    try {
-      const raw = ls('pc:daily:collected');
-      if (!raw) return [];
-      const arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
-    } catch { return []; }
-  }
-  function pollsVotedList(): Array<{slug: string, optionId: string}> {
-    const out: Array<{slug: string, optionId: string}> = [];
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || !k.startsWith('pc:poll:voted:')) continue;
-        const slug = k.replace('pc:poll:voted:', '');
-        const optionId = localStorage.getItem(k) || '';
-        out.push({ slug, optionId });
-      }
-    } catch {}
-    return out;
-  }
-  function currentStreak(): number {
-    try {
-      const arr = collectedList();
-      const dates: Record<string, boolean> = {};
-      for (const c of arr) if (c && c.date) dates[c.date] = true;
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
-      let streak = 0;
-      let cur = today;
-      while (dates[cur]) {
-        streak++;
-        const [y, m, d] = cur.split('-').map((s: string) => parseInt(s, 10));
-        const dt = new Date(Date.UTC(y, m - 1, d));
-        dt.setUTCDate(dt.getUTCDate() - 1);
-        cur = dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dt.getUTCDate()).padStart(2, '0');
-      }
-      return streak;
-    } catch { return 0; }
-  }
-
-  function paintIdentity() {
-    let sessionId = ls('pc:session');
-    if (!sessionId) {
-      try {
-        sessionId = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
-        localStorage.setItem('pc:session', sessionId);
-      } catch { sessionId = 'anonymous-' + Math.random().toString(36).slice(2); }
-    }
-
-    // Noun id
-    let nounId = 0;
-    const cachedNoun = ls('pc:visitor:noun');
-    if (cachedNoun) nounId = parseInt(cachedNoun, 10);
-    if (!(nounId >= 0 && nounId < 1200)) {
-      nounId = cheapHashL(sessionId) % 1200;
-      try { localStorage.setItem('pc:visitor:noun', String(nounId)); } catch {}
-    }
-
-    // First seen
-    let firstSeen = ls('pc:visitor:firstSeenAt');
-    if (!firstSeen) {
-      firstSeen = new Date().toISOString();
-      try { localStorage.setItem('pc:visitor:firstSeenAt', firstSeen); } catch {}
-    }
-
+  document.getElementById('profile-wallet-list')?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-wallet-action]');
+    if (!button || !isTezosAddress(button.dataset.walletAddress)) return;
+    const address = button.dataset.walletAddress;
     const wallets = loadWallets();
-    const active = activeAddress() ||
-      (wallets.length > 0 ? wallets[wallets.length - 1].address : null);
-
-    // Display name preference: user-set > wallet-short > agent-ua > noun-nnn
-    const override = ls('pc:visitor:display');
-    const isAgent = /gptbot|claudebot|claude-user|anthropic-ai|perplexitybot|oai-searchbot|atlas|google-extended|googlebot|bingbot/i.test(navigator.userAgent);
-    let displayName = 'visitor';
-    let kindLabel = 'human';
-    if (override && override.trim()) {
-      displayName = override.trim();
-      kindLabel = 'human · named';
-    } else if (active) {
-      displayName = shortAddr(active);
-      kindLabel = 'wallet';
-    } else if (isAgent) {
-      const agents = ['GPTBot', 'ClaudeBot', 'Claude-User', 'anthropic-ai', 'PerplexityBot', 'OAI-SearchBot', 'Atlas', 'Google-Extended', 'Googlebot', 'Bingbot'];
-      const ua = navigator.userAgent;
-      const match = agents.find((a) => ua.toLowerCase().includes(a.toLowerCase()));
-      displayName = match || 'agent';
-      kindLabel = 'agent';
-    } else {
-      displayName = 'noun-' + String(nounId).padStart(3, '0');
-      kindLabel = 'human · anonymous';
+    if (button.dataset.walletAction === 'activate') {
+      saveWallets(wallets, address);
     }
-
-    const img = document.getElementById('identity-noun') as HTMLImageElement;
-    const nameEl = document.getElementById('identity-name');
-    const dekEl = document.getElementById('identity-dek');
-    const hintEl = document.getElementById('identity-hint');
-    if (img) { img.src = `https://noun.pics/${nounId}.svg`; img.alt = `your noun · ${nounId}`; }
-    if (nameEl) nameEl.textContent = displayName;
-    if (dekEl) {
-      dekEl.innerHTML = `
-        Noun № <strong>${nounId}</strong> ·
-        <span class="identity__kind">${kindLabel}</span> ·
-        here since <time datetime="${firstSeen}">${prettyDate(firstSeen)}</time>
-      `;
+    if (button.dataset.walletAction === 'forget') {
+      const next = wallets.filter((wallet) => wallet.address !== address);
+      const oldActive = activeWalletAddress(wallets);
+      const nextActive = oldActive === address ? activeWalletAddress(next) : oldActive;
+      saveWallets(next, nextActive);
     }
-    if (hintEl) {
-      const notes: string[] = [];
-      if (active) notes.push(`active wallet ${shortAddr(active)}`);
-      if (!override) notes.push(`anonymous identity — noun id is deterministic from this browser's session`);
-      hintEl.textContent = notes.join(' · ');
-    }
-  }
+    void renderWallets();
+  });
 
-  function paintState() {
-    const mood = ls('pc:visitor:mood');
-    const listening = ls('pc:visitor:listening');
-    const where = ls('pc:visitor:where');
-    const panel = document.getElementById('state-panel');
-    const chipsEl = document.getElementById('state-chips');
-    if (!panel || !chipsEl) return;
-    const any = mood || listening || where;
-    panel.hidden = !any;
-    if (!any) return;
-    const items: Array<{label: string, value: string, kind: string}> = [];
-    if (mood) items.push({ label: 'mood', value: mood, kind: 'mood' });
-    if (listening) items.push({ label: '🎵 now playing', value: listening, kind: 'listening' });
-    if (where) items.push({ label: '📍 where', value: where, kind: 'where' });
-    chipsEl.innerHTML = items.map((i) => `
-      <li class="state-chip state-chip--${i.kind}">
-        <span class="state-chip__label">${i.label}</span>
-        <span class="state-chip__value">${escapeHtml(i.value)}</span>
-      </li>
-    `).join('');
-  }
+  const refreshProfile = () => {
+    renderIdentityAndActivity();
+    void renderWallets();
+  };
 
-  function escapeHtml(s: string): string {
-    return s.replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    } as any)[c]);
-  }
-
-  function paintActivity() {
-    const helloCount = parseInt(ls('pc:hello:count') || '0', 10);
-    const helloLastDay = ls('pc:hello:lastDay') || '—';
-    const dropsCount = countCollected();
-    const dropsStreak = currentStreak();
-    const votesCount = pollsVotedList().length;
-    // VoterStats
-    const voterState = (() => {
-      try {
-        const raw = ls('pc:voter:state');
-        if (!raw) return null;
-        return JSON.parse(raw);
-      } catch { return null; }
-    })();
-    const level = voterState?.level ?? 1;
-    const xp = voterState?.xp ?? 0;
-    const streak = voterState?.streak ?? 0;
-    const title = voterState?.title ?? 'Novice Voter';
-
-    const grid = document.getElementById('activity-grid');
-    if (!grid) return;
-    const stats = [
-      { label: 'HELLO', value: String(helloCount), sub: helloLastDay !== '—' ? `last earned ${helloLastDay}` : '—' },
-      { label: 'drops collected', value: String(dropsCount), sub: dropsStreak > 0 ? `${dropsStreak}-day streak` : 'no active streak' },
-      { label: 'polls voted', value: String(votesCount), sub: votesCount === 0 ? 'no votes yet' : `unique: ${votesCount}` },
-      { label: 'voter level', value: `L${level}`, sub: `${xp} XP · ${title.toLowerCase()}` },
-    ];
-    grid.innerHTML = stats.map((s) => `
-      <div class="stat">
-        <span class="stat__label">${s.label}</span>
-        <span class="stat__value">${s.value}</span>
-        <span class="stat__sub">${s.sub}</span>
-      </div>
-    `).join('');
-
-    // Detail: votes list + drops list
-    const detail = document.getElementById('activity-detail');
-    if (!detail) return;
-    const votes = pollsVotedList();
-    const drops = collectedList().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-    detail.innerHTML = `
-      <div class="detail-col">
-        <h3 class="detail__h3">polls voted <span class="detail__count">${votes.length}</span></h3>
-        ${votes.length === 0 ? '<p class="detail__empty">tap a poll on the home page</p>' :
-          `<ul class="detail__list">${votes.map((v) => `
-            <li><a href="/poll/${v.slug}"><span class="detail__slug">${v.slug}</span> <span class="detail__pick">→ ${escapeHtml(v.optionId)}</span></a></li>
-          `).join('')}</ul>`}
-      </div>
-      <div class="detail-col">
-        <h3 class="detail__h3">drops collected <span class="detail__count">${drops.length}</span></h3>
-        ${drops.length === 0 ? '<p class="detail__empty">collect today\'s drop at <a href="/today">/today</a></p>' :
-          `<ul class="detail__list">${drops.map((d) => `
-            <li><a href="/b/${d.blockId}"><span class="detail__slug">${d.date}</span> <span class="detail__pick">№${d.blockId}</span></a></li>
-          `).join('')}</ul>`}
-      </div>
-    `;
-  }
-
-  paintIdentity();
-  paintState();
-  paintActivity();
-  window.addEventListener('storage', () => { paintIdentity(); paintState(); paintActivity(); });
+  window.addEventListener('storage', refreshProfile);
+  window.addEventListener('pc:profile-change', refreshProfile);
+  window.addEventListener('pc:noun-change', refreshProfile);
+  window.addEventListener('pc:wallet-change', refreshProfile);
+  refreshProfile();
 </script>
 
 <style>
-  .page { max-width: 880px; margin: 0 auto; padding: 20px 20px 80px; }
-
-  .page[data-profile-version="v3"] [data-profile-panel]:not([data-profile-panel="v3"]),
-  .page[data-profile-version="v2"] [data-profile-panel]:not([data-profile-panel="v2"]),
-  .page[data-profile-version="v1"] [data-profile-panel]:not([data-profile-panel="v1"]) {
-    display: none !important;
+  .profile-page {
+    --profile-ink: #20221f;
+    --profile-paper: #f1efe6;
+    --profile-panel: #deddd4;
+    --profile-red: #a65d47;
+    --profile-teal: #3e5d60;
+    --profile-mustard: #b39a50;
+    --profile-green: #6f8060;
+    --profile-rule: rgba(32, 34, 31, 0.28);
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px 22px 190px;
+    color: var(--profile-ink);
+    letter-spacing: 0;
   }
 
   .crumb {
-    display: flex; flex-wrap: wrap; gap: 8px;
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--pc-ink-muted);
-    margin-bottom: 16px;
-  }
-  .crumb a { color: var(--pc-accent); }
-
-  .version-switch {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+    align-items: center;
     margin: 0 0 18px;
-    padding: 6px;
-    border: 1.5px solid #12110E;
-    background: #fff;
-  }
-
-  .version-switch button {
-    appearance: none;
-    border: 1px solid #d6d4cd;
-    border-radius: 2px;
-    background: #faf9f5;
-    color: #12110E;
-    cursor: pointer;
-    padding: 8px 12px;
     font-family: var(--pc-font-mono);
     font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.1;
-    text-transform: uppercase;
+    letter-spacing: 0;
   }
 
-  .version-switch button[aria-pressed="true"] {
-    background: #12110E;
-    border-color: #12110E;
-    color: #fff7e8;
+  .crumb a,
+  .profile-index a,
+  .profile-intro__edit,
+  .band-head a,
+  .trace-column header a,
+  .noun-band header a,
+  .profile-sources a {
+    color: inherit;
+    text-decoration: none;
   }
 
-  /* ─── V3 AUDIT ─── */
-  .v3 {
+  .crumb a:hover,
+  .profile-index a:hover,
+  .profile-intro__edit:hover,
+  .trace-column header a:hover,
+  .noun-band header a:hover,
+  .profile-sources a:hover {
+    color: var(--profile-red);
+  }
+
+  .profile-intro {
     display: grid;
-    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 28px;
+    align-items: end;
+    padding: 34px 0 28px;
+    border-top: 2px solid var(--profile-ink);
   }
 
-  .v3-hero {
-    padding: 22px 0 18px;
-    border-block: 1.5px solid #12110E;
-  }
-
-  .v3-hero h1 {
-    margin: 0 0 12px;
-    max-width: 13ch;
-    font-family: var(--pc-font-sans);
-    font-size: clamp(2.35rem, 10vw, 4.6rem);
-    font-weight: 500;
-    line-height: 0.96;
-    color: #12110E;
-  }
-
-  .v3-hero__dek {
-    max-width: 68ch;
+  .kicker,
+  .band-head > p,
+  .profile-intro__edit {
     margin: 0;
-    color: #3c3933;
-    font-size: 15.5px;
+    font-family: var(--pc-font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  .profile-intro h1 {
+    max-width: 740px;
+    margin: 10px 0 8px;
+    font-family: var(--pc-font-sans);
+    font-size: 48px;
+    font-weight: 500;
+    line-height: 1.02;
+    letter-spacing: 0;
+  }
+
+  .profile-intro__line {
+    margin: 0;
+    color: rgba(32, 34, 31, 0.72);
+    font-size: 14px;
     line-height: 1.55;
   }
 
-  .profile-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 14px;
+  .profile-intro__edit {
+    padding-bottom: 4px;
+    border-bottom: 1px solid currentColor;
   }
 
-  .profile-actions a {
-    display: inline-flex;
+  .profile-index {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-block: 1px solid var(--profile-ink);
+  }
+
+  .profile-index a {
+    display: flex;
+    gap: 12px;
     align-items: center;
-    min-height: 34px;
-    padding: 8px 11px;
-    border: 1.5px solid #12110E;
-    border-radius: 2px;
-    background: #12110E;
-    color: #fff7e8;
+    min-height: 42px;
+    padding: 8px 12px;
+    border-right: 1px solid var(--profile-ink);
     font-family: var(--pc-font-mono);
     font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 1.2;
-    text-decoration: none;
-    text-transform: uppercase;
+    letter-spacing: 0;
   }
 
-  .profile-actions a:nth-child(2) {
-    background: #fff;
-    color: #12110E;
+  .profile-index a:last-child {
+    border-right: 0;
+  }
+
+  .profile-index span {
+    color: var(--profile-red);
+  }
+
+  .profile-overview {
+    padding: 24px 0 32px;
+  }
+
+  .profile-band {
+    scroll-margin-top: 24px;
+    border-top: 2px solid var(--profile-ink);
+  }
+
+  .band-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 24px;
+    align-items: end;
+    min-height: 112px;
+    padding: 22px 0;
+    border-bottom: 1px solid var(--profile-ink);
+  }
+
+  .band-head h2 {
+    margin: 7px 0 0;
+    font-family: var(--pc-font-sans);
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.08;
+    letter-spacing: 0;
+  }
+
+  .band-head > p {
+    max-width: 280px;
+    color: rgba(32, 34, 31, 0.68);
+    text-align: right;
+  }
+
+  .activity-stats {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin: 0;
+    border-bottom: 1px solid var(--profile-ink);
+  }
+
+  .activity-stats > div {
+    min-width: 0;
+    padding: 16px 12px;
+    border-right: 1px solid var(--profile-rule);
+  }
+
+  .activity-stats > div:first-child {
+    padding-left: 0;
+  }
+
+  .activity-stats > div:last-child {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .activity-stats dt,
+  .wallet-row__stat span {
+    font-family: var(--pc-font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
+
+  .activity-stats dd {
+    margin: 8px 0 0;
+    font-family: var(--pc-font-mono);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .activity-stats > div:nth-child(2) dd,
+  .activity-stats > div:nth-child(5) dd {
+    color: var(--profile-red);
+  }
+
+  .activity-stats > div:nth-child(3) dd,
+  .activity-stats > div:nth-child(6) dd {
+    color: var(--profile-teal);
+  }
+
+  .trace-columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .trace-column {
+    min-width: 0;
+    padding: 20px 18px 24px;
+    border-right: 1px solid var(--profile-ink);
+  }
+
+  .trace-column:first-child {
+    padding-left: 0;
+  }
+
+  .trace-column:last-child {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .trace-column > header,
+  .noun-band > header {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+
+  .trace-column h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .trace-column header a,
+  .noun-band header a {
+    flex: 0 0 auto;
+    border-bottom: 1px solid currentColor;
+    font-family: var(--pc-font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .trace-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :global(.trace-row),
+  :global(.trace-row__link) {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  :global(.trace-row) {
+    padding: 9px 0;
+    border-top: 1px solid var(--profile-rule);
+  }
+
+  :global(.trace-row__link) {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :global(.trace-row__link:hover .trace-row__value) {
+    color: var(--profile-red);
+  }
+
+  :global(.trace-row__key),
+  :global(.trace-row__meta),
+  :global(.trace-empty) {
+    font-family: var(--pc-font-mono);
+    font-size: 9px;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+
+  :global(.trace-row__value) {
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.trace-row__meta) {
+    color: rgba(32, 34, 31, 0.58);
+    text-align: right;
+  }
+
+  :global(.trace-empty) {
+    padding: 14px 0;
+    border-top: 1px solid var(--profile-rule);
+    color: rgba(32, 34, 31, 0.65);
+  }
+
+  :global(.trace-empty a) {
+    color: var(--profile-red);
+  }
+
+  .profile-wallets {
+    padding-bottom: 30px;
+  }
+
+  .wallet-empty {
+    display: flex;
+    gap: 18px;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 94px;
+    padding: 20px 0;
+  }
+
+  .wallet-empty[hidden] {
+    display: none;
+  }
+
+  .wallet-empty p {
+    margin: 0;
+    color: rgba(32, 34, 31, 0.7);
+    font-size: 13px;
+  }
+
+  .wallet-empty button,
+  :global(.wallet-row__actions button) {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    border-radius: 0;
+    background: transparent;
+    color: var(--profile-red);
+    cursor: pointer;
+    font-family: var(--pc-font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.7;
+    letter-spacing: 0;
+  }
+
+  .wallet-list {
+    border-bottom: 1px solid var(--profile-ink);
+  }
+
+  :global(.wallet-row) {
+    display: grid;
+    grid-template-columns: minmax(210px, 1.2fr) minmax(380px, 2fr) auto;
+    gap: 20px;
+    align-items: center;
+    min-height: 124px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--profile-rule);
+  }
+
+  :global(.wallet-row:last-child) {
+    border-bottom: 0;
+  }
+
+  :global(.wallet-row--active) {
+    box-shadow: inset 4px 0 0 var(--profile-teal);
+    padding-left: 14px;
+  }
+
+  :global(.wallet-row__labels) {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 8px;
+    font-family: var(--pc-font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :global(.wallet-row__labels span) {
+    padding: 3px 5px;
+    border: 1px solid var(--profile-ink);
+  }
+
+  :global(.wallet-row__state) {
+    background: var(--profile-teal);
+    color: var(--profile-paper);
+  }
+
+  :global(.wallet-row__address) {
+    display: block;
+    overflow: hidden;
+    max-width: 100%;
+    font-family: var(--pc-font-mono);
+    font-size: 11px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.wallet-row__stats) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-width: 0;
+  }
+
+  :global(.wallet-row__stat) {
+    min-width: 0;
+    padding: 5px 10px;
+    border-right: 1px solid var(--profile-rule);
+  }
+
+  :global(.wallet-row__stat:last-child) {
+    border-right: 0;
+  }
+
+  :global(.wallet-row__stat span),
+  :global(.wallet-row__stat strong) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.wallet-row__stat strong) {
+    margin-top: 7px;
+    font-family: var(--pc-font-mono);
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+
+  :global(.wallet-row__actions) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-end;
+  }
+
+  :global(.wallet-row__actions a) {
+    border-bottom: 1px solid currentColor;
+    color: var(--profile-ink);
+    font-family: var(--pc-font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.7;
+    letter-spacing: 0;
+    text-decoration: none;
+  }
+
+  :global(.wallet-row__actions a:hover) {
+    color: var(--profile-red);
+  }
+
+  :global(.wallet-row__actions .wallet-row__forget) {
+    color: rgba(32, 34, 31, 0.52);
+  }
+
+  .profile-community {
+    padding-bottom: 32px;
+  }
+
+  .community-ledger {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--profile-ink);
+  }
+
+  .community-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 7px 10px;
+    align-content: start;
+    min-height: 132px;
+    padding: 15px;
+    border-right: 1px solid var(--profile-rule);
+    border-bottom: 1px solid var(--profile-rule);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .community-row:nth-child(3n) {
+    border-right: 0;
+  }
+
+  .community-row:hover {
+    background: var(--profile-panel);
+  }
+
+  .community-row__index,
+  .community-row__label,
+  .community-row > span:last-child {
+    font-family: var(--pc-font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .community-row__index {
+    color: var(--profile-red);
+  }
+
+  .community-row strong {
+    font-family: var(--pc-font-mono);
+    font-size: 22px;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .community-row__note {
+    grid-column: 2 / -1;
+    max-width: 30ch;
+    color: rgba(32, 34, 31, 0.64);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .community-row > span:last-child {
+    grid-column: 3;
+    color: var(--profile-teal);
+  }
+
+  .noun-band {
+    padding-top: 24px;
   }
 
   .noun-rail {
     display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 18px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    border: 1px solid var(--profile-ink);
   }
 
   .noun-rail a {
     display: grid;
-    gap: 4px;
     min-width: 0;
-    padding: 5px;
-    border: 1px solid #12110E;
-    border-radius: 2px;
-    background: #fff;
-    color: #12110E;
-    text-align: center;
+    border-right: 1px solid var(--profile-ink);
+    color: inherit;
     text-decoration: none;
   }
 
-  .noun-rail img,
-  .noun-grid img,
-  .audit-card__noun {
+  .noun-rail a:last-child {
+    border-right: 0;
+  }
+
+  .noun-rail img {
     width: 100%;
     aspect-ratio: 1 / 1;
     object-fit: contain;
@@ -956,727 +1278,276 @@ const jsonLd = {
 
   .noun-rail span {
     overflow: hidden;
+    padding: 6px;
+    border-top: 1px solid var(--profile-ink);
     font-family: var(--pc-font-mono);
-    font-size: 9px;
-    letter-spacing: 0.08em;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .audit-grid {
+  .profile-sources {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .audit-card {
-    display: grid;
-    grid-template-columns: 64px 1fr;
-    gap: 8px 12px;
-    min-height: 150px;
-    padding: 14px;
-    border: 1.5px solid #12110E;
-    border-radius: 3px;
-    background: #fffaf0;
-    color: #12110E;
-    text-decoration: none;
-  }
-
-  .audit-card__noun {
-    grid-row: 1 / span 3;
-    align-self: start;
-    border: 1px solid #d6d4cd;
-    border-radius: 2px;
-    background: #fff;
-    padding: 4px;
-  }
-
-  .audit-card:hover {
-    background: #fff3d8;
-  }
-
-  .audit-card--surface {
-    background: #f3f8f7;
-    border-color: #0F6E56;
-  }
-
-  .audit-card--surface:hover {
-    background: #e7f4ef;
-  }
-
-  .audit-card__label {
-    font-family: var(--pc-font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: #5f5e5a;
-  }
-
-  .audit-card strong {
-    font-family: var(--pc-font-sans);
-    font-size: 34px;
-    font-weight: 500;
-    line-height: 1;
-  }
-
-  .audit-card span:last-child {
-    color: #3c3933;
-    font-size: 13px;
-    line-height: 1.35;
-  }
-
-  .source-panel {
-    padding: 16px;
-    border: 1px solid #d6d4cd;
-    background: #fff;
-  }
-
-  .source-panel__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 14px;
-    padding-bottom: 12px;
-    margin-bottom: 12px;
-    border-bottom: 1px solid #d6d4cd;
-  }
-
-  .source-panel__head h2 {
-    margin: 0;
-    font-family: var(--pc-font-sans);
-    font-size: 22px;
-    font-weight: 500;
-    line-height: 1.15;
-  }
-
-  .source-panel__head > a {
-    flex: 0 0 auto;
-    font-family: var(--pc-font-mono);
-    font-size: 10px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: #8a2432;
-  }
-
-  .ledger {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-  }
-
-  .ledger h3 {
-    margin: 0 0 8px;
-    font-family: var(--pc-font-mono);
-    font-size: 10px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: #5f5e5a;
-  }
-
-  .ledger ul {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    color: #2a2925;
-    font-size: 13px;
-    line-height: 1.45;
-  }
-
-  .ledger a,
-  .mini-list a,
-  .url-list a {
-    color: #8a2432;
-  }
-
-  .ledger code {
-    font-size: 11px;
-    word-break: break-all;
-  }
-
-  .mini-list {
-    display: grid;
-    gap: 8px;
-  }
-
-  .mini-list a,
-  .url-list a {
-    display: grid;
-    gap: 3px;
-    padding: 10px 0;
-    border-bottom: 1px dashed #d6d4cd;
-    color: #12110E;
-    text-decoration: none;
-  }
-
-  .mini-list a:last-child,
-  .url-list a:last-child {
-    border-bottom: 0;
-  }
-
-  .mini-list span,
-  .url-list span {
-    font-family: var(--pc-font-mono);
-    font-size: 9.5px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #5f5e5a;
-  }
-
-  .mini-list strong,
-  .url-list strong {
-    font-size: 14px;
-    font-weight: 650;
-    color: #12110E;
-  }
-
-  .mini-list em,
-  .url-list em {
-    overflow-wrap: anywhere;
-    color: #5f5e5a;
-    font-size: 12px;
-    font-style: normal;
-    line-height: 1.35;
-  }
-
-  .url-audit summary {
-    cursor: pointer;
-    font-family: var(--pc-font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #8a2432;
-  }
-
-  .url-list {
-    max-height: 560px;
-    overflow: auto;
-    margin-top: 10px;
-    padding-right: 8px;
-  }
-
-  .noun-grid {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .spotlight-grid {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .spotlight-grid a {
-    display: grid;
-    gap: 5px;
-    min-width: 0;
-    padding: 8px;
-    border: 1.5px solid #12110E;
-    border-radius: 2px;
-    background: #fffaf0;
-    color: #12110E;
-    text-align: center;
-    text-decoration: none;
-  }
-
-  .spotlight-grid img {
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    object-fit: contain;
-    image-rendering: pixelated;
-  }
-
-  .spotlight-grid span {
-    font-family: var(--pc-font-mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: #8a2432;
-  }
-
-  .spotlight-grid strong {
-    font-size: 12px;
-    line-height: 1.2;
-  }
-
-  .noun-grid a {
-    display: grid;
-    grid-template-rows: auto auto 1fr auto;
-    gap: 5px;
-    min-width: 0;
-    padding: 8px;
-    border: 1px solid #d6d4cd;
-    border-radius: 2px;
-    background: #faf9f5;
-    color: #12110E;
-    text-decoration: none;
-  }
-
-  .noun-grid a:hover {
-    background: #fff3d8;
-    border-color: #12110E;
-  }
-
-  .noun-grid span {
-    font-family: var(--pc-font-mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #8a2432;
-  }
-
-  .noun-grid strong {
-    overflow: hidden;
-    font-size: 12px;
-    line-height: 1.25;
-    color: #12110E;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-
-  .noun-grid em {
-    font-family: var(--pc-font-mono);
-    font-size: 9px;
-    font-style: normal;
-    letter-spacing: 0.1em;
-    color: #5f5e5a;
-  }
-
-  @media (max-width: 760px) {
-    .noun-rail {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-
-    .audit-grid,
-    .ledger {
-      grid-template-columns: 1fr;
-    }
-
-    .audit-card {
-      min-height: 128px;
-    }
-
-    .source-panel__head {
-      display: grid;
-    }
-
-    .noun-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .spotlight-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 440px) {
-    .audit-card {
-      grid-template-columns: 52px 1fr;
-    }
-
-    .noun-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .spotlight-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  /* ─── IDENTITY ─── */
-  .identity {
-    display: grid;
-    grid-template-columns: 140px 1fr;
+    grid-template-columns: 180px minmax(0, 1fr);
     gap: 24px;
-    align-items: center;
-    padding: 22px;
-    border: 1.5px solid #12110E;
-    border-left: 5px solid #F59F00;
-    border-radius: 4px;
-    background: linear-gradient(180deg, #fef5e7 0%, #faf9f5 100%);
-    margin-bottom: 22px;
-  }
-  .identity__avatar {
-    width: 140px;
-    height: 140px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: #fff;
-    border: 3px solid #F59F00;
-    padding: 4px;
-  }
-  .identity__noun {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    border-radius: 50%;
-  }
-  .identity__meta { display: grid; gap: 4px; }
-  .identity__name {
-    margin: 6px 0 2px;
-    font-family: var(--pc-font-heading, var(--pc-font-serif));
-    font-size: 32px;
-    font-weight: 500;
-    color: #12110E;
-    letter-spacing: -0.01em;
-    line-height: 1.15;
-  }
-  .identity__dek {
-    margin: 0 0 4px;
-    font-family: var(--pc-font-sans, system-ui, sans-serif);
-    font-size: 14px;
-    color: #2a2925;
-    line-height: 1.5;
-  }
-  .identity__dek strong { color: #8a2432; font-weight: 700; }
-  .identity__dek time { color: var(--pc-ink); font-weight: 600; }
-  .identity__kind {
-    display: inline-block;
-    padding: 1px 8px;
-    background: #12110E;
-    color: #fef5e7;
-    font-family: var(--pc-font-mono);
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    border-radius: 8px;
-    vertical-align: 1px;
-  }
-  .identity__hint {
-    margin: 2px 0 0;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    color: var(--pc-ink-soft);
-    text-transform: none;
+    padding: 20px 0;
+    border-block: 1px solid var(--profile-ink);
   }
 
-  @media (max-width: 640px) {
-    .identity {
-      grid-template-columns: 1fr;
-      gap: 14px;
-      text-align: center;
-    }
-    .identity__avatar { margin: 0 auto; width: 120px; height: 120px; }
-    .identity__name { font-size: 26px; }
-  }
-
-  /* ─── STATE PANEL ─── */
-  .state-panel {
-    padding: 14px 18px;
-    border: 1px dashed #534AB7;
-    border-radius: 3px;
-    background: #f6f5fc;
-    margin-bottom: 22px;
-  }
-  .state-panel .kicker { margin: 0 0 10px; }
-  .state-panel .kicker a { color: #534AB7; text-decoration: none; font-weight: 700; }
-  .state-panel .kicker a:hover { text-decoration: underline; }
-  .state-chips {
-    list-style: none;
-    margin: 0; padding: 0;
+  .profile-sources nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 8px 18px;
   }
-  .state-chip {
-    display: inline-flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 12px;
-    border: 1px solid #d6d4cd;
-    border-radius: 3px;
-    background: #fff;
-    min-width: 140px;
-  }
-  .state-chip__label {
+
+  .profile-sources a {
+    border-bottom: 1px solid currentColor;
     font-family: var(--pc-font-mono);
     font-size: 9px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--pc-ink-soft);
-    font-weight: 600;
-  }
-  .state-chip__value {
-    font-family: var(--pc-font-sans, system-ui, sans-serif);
-    font-size: 14px;
-    color: #12110E;
-    word-break: break-word;
-  }
-  .state-chip--mood .state-chip__value {
-    font-family: var(--pc-font-mono);
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #F59F00;
     font-weight: 700;
+    letter-spacing: 0;
   }
 
-  /* ─── ACTIVITY ─── */
-  .activity {
-    margin-bottom: 32px;
-  }
-  .activity .kicker { margin: 0 0 10px; }
-  .activity__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-  .stat {
-    padding: 12px 14px;
-    border: 1px solid #d6d4cd;
-    border-radius: 3px;
-    background: #fff;
-    display: grid;
-    gap: 2px;
-  }
-  .stat__label {
-    font-family: var(--pc-font-mono);
-    font-size: 9px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--pc-ink-soft);
-    font-weight: 600;
-  }
-  .stat__value {
-    font-family: var(--pc-font-mono);
-    font-size: 24px;
-    color: #8a2432;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
-  }
-  .stat__sub {
-    font-size: 11px;
-    color: var(--pc-ink-soft);
-    letter-spacing: 0.06em;
+  @media (max-width: 900px) {
+    .activity-stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .activity-stats > div:nth-child(3) {
+      border-right: 0;
+    }
+
+    .activity-stats > div:nth-child(-n + 3) {
+      border-bottom: 1px solid var(--profile-rule);
+    }
+
+    .activity-stats > div:first-child,
+    .activity-stats > div:nth-child(4) {
+      padding-left: 0;
+    }
+
+    .activity-stats > div:nth-child(3),
+    .activity-stats > div:last-child {
+      padding-right: 0;
+    }
+
+    :global(.wallet-row) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    :global(.wallet-row__stats) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    :global(.wallet-row__actions) {
+      grid-column: 2;
+      grid-row: 1;
+    }
   }
 
-  .activity__detail {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-  @media (max-width: 640px) {
-    .activity__detail { grid-template-columns: 1fr; }
-  }
-  .detail-col {
-    padding: 12px 14px;
-    border: 1px solid var(--pc-rule, #d6d4cd);
-    border-radius: 3px;
-    background: #fafaf7;
-  }
-  .detail__h3 {
-    margin: 0 0 8px;
-    font-family: var(--pc-font-mono);
-    font-size: 10px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--pc-ink-soft);
-    font-weight: 700;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-  }
-  .detail__count {
-    color: #8a2432;
-    font-size: 14px;
-    font-weight: 700;
-  }
-  .detail__list {
-    list-style: none;
-    margin: 0; padding: 0;
-    display: grid;
-    gap: 4px;
-  }
-  .detail__list a {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 4px 6px;
-    font-size: 12px;
-    text-decoration: none;
-    color: #12110E;
-    border-radius: 2px;
-  }
-  .detail__list a:hover { background: #fef5e7; }
-  .detail__slug {
-    font-family: var(--pc-font-mono);
-    color: var(--pc-ink-soft);
-    letter-spacing: 0.04em;
-  }
-  .detail__pick {
-    font-family: var(--pc-font-mono);
-    color: #534AB7;
-    font-weight: 600;
-  }
-  .detail__empty {
-    margin: 0;
-    font-size: 12px;
-    color: var(--pc-ink-muted);
-    font-style: italic;
-  }
-  .detail__empty a { color: #534AB7; }
+  @media (max-width: 720px) {
+    .profile-page {
+      padding: 18px 14px 180px;
+    }
 
-  .head__h2 {
-    font-family: var(--pc-font-sans);
-    font-size: 22px;
-    font-weight: 500;
-    margin: 0 0 8px;
-    color: var(--pc-ink);
-  }
+    .profile-intro {
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+      padding: 26px 0 22px;
+    }
 
-  .head { margin-bottom: 24px; }
-  .kicker {
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--pc-ink-muted); margin: 0 0 8px;
-  }
-  .head h1 {
-    font-family: var(--pc-font-sans);
-    font-size: 36px; line-height: 1.05; font-weight: 500;
-    margin: 0 0 10px; color: var(--pc-ink);
-  }
-  .dek {
-    font-family: var(--pc-font-sans);
-    font-size: 15.5px; line-height: 1.5;
-    color: var(--pc-ink-soft); margin: 0; max-width: 58ch;
-  }
+    .profile-intro h1 {
+      font-size: 36px;
+    }
 
-  .empty {
-    padding: 32px 20px;
-    border: 1px dashed var(--pc-rule);
-    border-radius: 2px;
-    text-align: center;
-    background: #fafafa;
-  }
-  .empty__title {
-    font-family: var(--pc-font-sans);
-    font-size: 18px; font-weight: 500;
-    margin: 0 0 8px;
-    color: var(--pc-ink);
-  }
-  .empty__body {
-    font-family: var(--pc-font-sans);
-    font-size: 14px; line-height: 1.5;
-    color: var(--pc-ink-soft);
-    margin: 0 auto 12px; max-width: 44ch;
-  }
-  .empty__cta {
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
-    margin: 0;
-  }
-  .empty__cta a { color: var(--pc-accent); }
+    .profile-intro__edit {
+      width: max-content;
+    }
 
-  .list {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    .profile-index {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .profile-index a:nth-child(2) {
+      border-right: 0;
+    }
+
+    .profile-index a:nth-child(-n + 2) {
+      border-bottom: 1px solid var(--profile-ink);
+    }
+
+    .band-head {
+      grid-template-columns: 1fr;
+      gap: 12px;
+      min-height: 0;
+      align-items: start;
+    }
+
+    .band-head h2 {
+      font-size: 25px;
+    }
+
+    .band-head > p {
+      max-width: none;
+      text-align: left;
+    }
+
+    .trace-columns {
+      grid-template-columns: 1fr;
+    }
+
+    .trace-column,
+    .trace-column:first-child,
+    .trace-column:last-child {
+      padding: 18px 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--profile-ink);
+    }
+
+    .trace-column:last-child {
+      border-bottom: 0;
+    }
+
+    .community-ledger {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .community-row:nth-child(3n) {
+      border-right: 1px solid var(--profile-rule);
+    }
+
+    .community-row:nth-child(2n) {
+      border-right: 0;
+    }
+
+    .noun-rail {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .noun-rail a:nth-child(4) {
+      border-right: 0;
+    }
+
+    .noun-rail a:nth-child(-n + 4) {
+      border-bottom: 1px solid var(--profile-ink);
+    }
+
+    .profile-sources {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
   }
 
-  .card {
-    padding: 16px 18px;
-    border: 1.5px solid var(--pc-rule);
-    border-radius: 2px;
-    background: #fff;
-  }
-  .card--active {
-    border-color: #2F8F5F;
-    box-shadow: 0 0 0 3px rgba(47,143,95,0.08);
-  }
+  @media (max-width: 480px) {
+    .activity-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 
-  .card__head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
-    margin-bottom: 6px;
-  }
-  .card__tag {
-    padding: 2px 8px;
-    border: 1px solid currentColor;
-    border-radius: 2px;
-    color: var(--pc-ink-muted);
-  }
-  .card--active .card__tag { color: #2F8F5F; }
-  .card__provider {
-    color: var(--pc-ink-muted);
-  }
+    .activity-stats > div,
+    .activity-stats > div:first-child,
+    .activity-stats > div:nth-child(3),
+    .activity-stats > div:nth-child(4),
+    .activity-stats > div:last-child {
+      padding: 14px 9px;
+      border-right: 1px solid var(--profile-rule);
+      border-bottom: 1px solid var(--profile-rule);
+    }
 
-  .card__addr {
-    font-family: var(--pc-font-mono);
-    font-size: 13px;
-    color: var(--pc-ink);
-    margin: 0 0 12px;
-    word-break: break-all;
-  }
+    .activity-stats > div:nth-child(odd) {
+      padding-left: 0;
+    }
 
-  .card__stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 4px 18px;
-    padding: 10px 0;
-    border-top: 1px dashed var(--pc-rule);
-    border-bottom: 1px dashed var(--pc-rule);
-    margin-bottom: 12px;
-  }
-  .card__stat {
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
-  }
-  .card__stat span { color: var(--pc-ink-muted); }
-  .card__stat b { display: block; font-weight: 500; color: var(--pc-ink); letter-spacing: 0; font-size: 13px; text-transform: none; }
+    .activity-stats > div:nth-child(even) {
+      padding-right: 0;
+      border-right: 0;
+    }
 
-  .card__actions {
-    display: flex; flex-wrap: wrap; gap: 8px;
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-  }
-  .card__tzkt { color: var(--pc-accent); }
-  .card__switch,
-  .card__remove {
-    padding: 5px 10px;
-    border: 1px solid var(--pc-ink);
-    background: #fff;
-    color: var(--pc-ink);
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-    border-radius: 2px;
-    cursor: pointer;
-    transition: background-color 0.1s;
-  }
-  .card__switch:hover {
-    background: var(--pc-ink);
-    color: #fff;
-  }
-  .card__remove {
-    border-color: #A33;
-    color: #A33;
-  }
-  .card__remove:hover {
-    background: #A33;
-    color: #fff;
-  }
+    .activity-stats > div:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
 
-  .agent-strip {
-    margin-top: 32px;
-    padding-top: 14px;
-    border-top: 1px dashed var(--pc-rule);
-    font-family: var(--pc-font-mono);
-    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    :global(.trace-row),
+    :global(.trace-row__link) {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+
+    :global(.trace-row__meta) {
+      grid-column: 2;
+      text-align: left;
+    }
+
+    :global(.wallet-row),
+    :global(.wallet-row--active) {
+      grid-template-columns: 1fr;
+      gap: 15px;
+      padding: 18px 0;
+      box-shadow: none;
+    }
+
+    :global(.wallet-row__stats),
+    :global(.wallet-row__actions) {
+      grid-column: 1;
+      grid-row: auto;
+    }
+
+    :global(.wallet-row__stats) {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    :global(.wallet-row__stat) {
+      padding: 8px 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--profile-rule);
+    }
+
+    :global(.wallet-row__stat:nth-child(odd)) {
+      padding-right: 10px;
+      border-right: 1px solid var(--profile-rule);
+    }
+
+    :global(.wallet-row__stat:nth-child(even)) {
+      padding-left: 10px;
+    }
+
+    :global(.wallet-row__actions) {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 5px 14px;
+      align-items: baseline;
+    }
+
+    .community-ledger {
+      grid-template-columns: 1fr;
+    }
+
+    .community-row,
+    .community-row:nth-child(2n),
+    .community-row:nth-child(3n) {
+      min-height: 104px;
+      border-right: 0;
+    }
+
+    .noun-rail {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .noun-rail a,
+    .noun-rail a:nth-child(4) {
+      border-right: 1px solid var(--profile-ink);
+      border-bottom: 1px solid var(--profile-ink);
+    }
+
+    .noun-rail a:nth-child(even) {
+      border-right: 0;
+    }
+
+    .noun-rail a:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
   }
-  .agent-strip__label { margin: 0 0 6px; color: var(--pc-ink-soft); font-weight: 500; }
-  .agent-strip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
 </style>

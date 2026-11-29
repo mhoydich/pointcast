@@ -1,0 +1,762 @@
+---
+interface Props {
+  auditHref?: string | null;
+}
+
+const { auditHref = '/profile' } = Astro.props;
+---
+
+<section class="wallet-profile" data-wallet-profile data-state="loading" aria-label="Wallet profile signal">
+  <header class="wallet-profile__head">
+    <p>PROFILE SIGNAL / KUKAI + TEZOS</p>
+    <p class="wallet-profile__status"><span aria-hidden="true"></span><strong data-wallet-status>READING KEY</strong></p>
+  </header>
+
+  <div class="wallet-profile__layout">
+    <figure class="wallet-profile__scope">
+      <canvas
+        width="480"
+        height="480"
+        role="img"
+        aria-label="A visual fingerprint generated from this profile and Tezos wallet"
+        data-wallet-canvas
+      ></canvas>
+      <figcaption>
+        <span data-wallet-fingerprint>LOCAL SIGNAL</span>
+        <span>GENERATIVE ID / LIVE DRAW</span>
+      </figcaption>
+    </figure>
+
+    <div class="wallet-profile__body">
+      <div class="wallet-profile__person">
+        <img
+          src="https://noun.pics/0.svg"
+          alt="Noun #0"
+          width="72"
+          height="72"
+          data-wallet-noun
+        />
+        <div>
+          <p class="wallet-profile__label">POINTCAST PROFILE</p>
+          <h2 data-wallet-name>Reading profile...</h2>
+          <p class="wallet-profile__local" data-wallet-local>Local identity / this browser</p>
+        </div>
+      </div>
+
+      <div class="wallet-profile__key">
+        <p class="wallet-profile__label">TEZOS KEY</p>
+        <code data-wallet-address>NO VERIFIED KUKAI KEY</code>
+      </div>
+
+      <dl class="wallet-profile__stats" aria-label="Live Tezos account readings">
+        <div>
+          <dt>BALANCE</dt>
+          <dd data-wallet-stat="balance">--</dd>
+        </div>
+        <div>
+          <dt>TOKEN BALANCES</dt>
+          <dd data-wallet-stat="tokens">--</dd>
+        </div>
+        <div>
+          <dt>TRANSACTIONS</dt>
+          <dd data-wallet-stat="operations">--</dd>
+        </div>
+        <div>
+          <dt>LAST CHAIN TOUCH</dt>
+          <dd data-wallet-stat="lastActivity">--</dd>
+        </div>
+      </dl>
+
+      <p class="wallet-profile__note" data-wallet-note>
+        Add a verified Kukai key to turn this local profile into a portable community identity.
+      </p>
+
+      <nav class="wallet-profile__actions" aria-label="Wallet profile actions">
+        <button type="button" data-wallet-connect>CONNECT KUKAI KEY</button>
+        {auditHref && <a href={auditHref}>WALLET AUDIT</a>}
+        <a href="https://tzkt.io" target="_blank" rel="noopener" data-wallet-tzkt hidden>TZKT</a>
+        <a href="https://objkt.com" target="_blank" rel="noopener" data-wallet-objkt hidden>OBJKT</a>
+      </nav>
+    </div>
+  </div>
+
+  <footer class="wallet-profile__foot">
+    <span data-wallet-readout>PROFILE MEMORY / READY</span>
+    <span>READ ONLY / NO TRANSACTION</span>
+  </footer>
+</section>
+
+<script>
+  import type { PointCastUser } from '../lib/auth/types';
+  import { getSession } from '../lib/auth/client';
+
+  type LocalProfile = {
+    name: string;
+    noun: number;
+    area: string | null;
+    mood: string | null;
+  };
+
+  type WalletAccount = {
+    address: string;
+    verified: boolean;
+  };
+
+  type WalletStats = {
+    balance: string;
+    tokens: string;
+    operations: string;
+    lastActivity: string;
+    seed: string;
+  };
+
+  const PROFILE_KEY = 'pc:me:v1';
+  const WALLET_KEY = 'pc:wallet';
+  const ACTIVE_WALLET_KEY = 'pc:wallet-active';
+  const NOUN_BASE = 'https://noun.pics';
+  const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-wallet-profile]'));
+
+  let currentUser: PointCastUser | null = null;
+  let currentStats: WalletStats | null = null;
+  let requestVersion = 0;
+
+  function isTezosAddress(value: unknown): value is string {
+    return typeof value === 'string' && /^tz[1-4][1-9A-HJ-NP-Za-km-z]{33}$/.test(value);
+  }
+
+  function readLocalProfile(): LocalProfile {
+    let currentNoun = 0;
+    try {
+      const rememberedNoun = Number(localStorage.getItem('pc:currentNoun'));
+      if (Number.isInteger(rememberedNoun) && rememberedNoun >= 0 && rememberedNoun <= 1199) {
+        currentNoun = rememberedNoun;
+      }
+    } catch {
+      // The profile still works when browser storage is unavailable.
+    }
+    const fallback: LocalProfile = { name: '', noun: currentNoun, area: null, mood: null };
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if (!parsed || typeof parsed !== 'object') return fallback;
+      return {
+        name: typeof parsed.name === 'string' ? parsed.name.trim().slice(0, 40) : '',
+        noun: Number.isInteger(parsed.noun) && parsed.noun >= 0 && parsed.noun <= 1199 ? parsed.noun : 0,
+        area: typeof parsed.area === 'string' ? parsed.area : null,
+        mood: typeof parsed.mood === 'string' ? parsed.mood : null,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function readRememberedAddress(): string | null {
+    try {
+      const wallet = JSON.parse(localStorage.getItem(WALLET_KEY) || 'null');
+      if (wallet?.chain === 'tezos' && isTezosAddress(wallet.address)) return wallet.address;
+      const active = localStorage.getItem(ACTIVE_WALLET_KEY);
+      return isTezosAddress(active) ? active : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function resolveAccount(user: PointCastUser | null): WalletAccount | null {
+    const kukai = user?.identities.find((identity) => identity.provider === 'kukai');
+    if (isTezosAddress(kukai?.id)) return { address: kukai.id, verified: true };
+    const remembered = readRememberedAddress();
+    return remembered ? { address: remembered, verified: false } : null;
+  }
+
+  function humanize(value: string | null): string | null {
+    if (!value) return null;
+    return value.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+  }
+
+  function sessionDisplayName(user: PointCastUser | null, address: string | null): string | null {
+    const value = user?.preferredName?.trim();
+    if (!value || value === address || isTezosAddress(value)) return null;
+    return value;
+  }
+
+  function shortAddress(address: string): string {
+    return `${address.slice(0, 7)}...${address.slice(-5)}`;
+  }
+
+  function hashString(input: string): number {
+    let hash = 2166136261;
+    for (let index = 0; index < input.length; index += 1) {
+      hash ^= input.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  function makeRandom(seed: number): () => number {
+    let state = seed || 0x6d2b79f5;
+    return () => {
+      state += 0x6d2b79f5;
+      let value = state;
+      value = Math.imul(value ^ (value >>> 15), value | 1);
+      value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function drawFingerprint(canvas: HTMLCanvasElement, profile: LocalProfile, account: WalletAccount | null, stats: WalletStats | null): void {
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const address = account?.address || 'local-profile';
+    const statSeed = stats?.seed || 'unread';
+    const random = makeRandom(hashString(`${address}:${profile.noun}:${statSeed}`));
+    const width = canvas.width;
+    const height = canvas.height;
+    const colors = ['#20221f', '#3e5d60', '#a65d47', '#b39a50', '#6f8060'];
+
+    context.clearRect(0, 0, width, height);
+    context.fillStyle = '#deddd4';
+    context.fillRect(0, 0, width, height);
+
+    context.strokeStyle = 'rgba(32, 34, 31, 0.12)';
+    context.lineWidth = 1;
+    for (let position = 24; position < width; position += 48) {
+      context.beginPath();
+      context.moveTo(position, 0);
+      context.lineTo(position, height);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(0, position);
+      context.lineTo(width, position);
+      context.stroke();
+    }
+
+    const cell = 40;
+    for (let row = 0; row < 8; row += 1) {
+      for (let column = 0; column < 5; column += 1) {
+        const value = random();
+        if (value < 0.38) continue;
+        const x = 32 + column * cell;
+        const mirrorX = width - x - cell;
+        const y = 36 + row * cell;
+        const size = value > 0.8 ? cell - 6 : cell / 2;
+        context.fillStyle = colors[Math.floor(random() * colors.length)];
+
+        if (value > 0.72) {
+          context.beginPath();
+          context.arc(x + cell / 2, y + cell / 2, size / 2, 0, Math.PI * 2);
+          context.arc(mirrorX + cell / 2, y + cell / 2, size / 2, 0, Math.PI * 2);
+          context.fill();
+        } else {
+          const offset = (cell - size) / 2;
+          context.fillRect(x + offset, y + offset, size, size);
+          context.fillRect(mirrorX + offset, y + offset, size, size);
+        }
+      }
+    }
+
+    const center = width / 2;
+    const ring = 48 + Math.floor(random() * 54);
+    context.fillStyle = '#deddd4';
+    context.beginPath();
+    context.arc(center, 208, ring + 10, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#20221f';
+    context.lineWidth = 6;
+    context.beginPath();
+    context.arc(center, 208, ring, 0, Math.PI * 2);
+    context.stroke();
+    context.fillStyle = account?.verified ? '#a65d47' : '#3e5d60';
+    context.beginPath();
+    context.arc(center, 208, 15 + Math.floor(random() * 24), 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#20221f';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(center, 62);
+    context.lineTo(center, 354);
+    context.stroke();
+
+    const bars = address.replace(/[^a-z0-9]/gi, '').slice(-24);
+    bars.split('').forEach((character, index) => {
+      const value = character.charCodeAt(0);
+      const barWidth = value % 3 === 0 ? 6 : 3;
+      const barHeight = 30 + (value % 42);
+      context.fillStyle = colors[value % colors.length];
+      context.fillRect(54 + index * 15, height - 44 - barHeight, barWidth, barHeight);
+    });
+
+    context.fillStyle = '#20221f';
+    context.font = '18px "JetBrains Mono", monospace';
+    context.fillText(String(profile.noun).padStart(4, '0'), 24, height - 20);
+    context.textAlign = 'right';
+    context.fillText(account ? shortAddress(account.address).toUpperCase() : 'LOCAL / UNKEYED', width - 24, height - 20);
+    context.textAlign = 'left';
+  }
+
+  function setText(root: HTMLElement, selector: string, value: string): void {
+    const node = root.querySelector<HTMLElement>(selector);
+    if (node) node.textContent = value;
+  }
+
+  function paint(): void {
+    const profile = readLocalProfile();
+    const account = resolveAccount(currentUser);
+    const preferred = sessionDisplayName(currentUser, account?.address || null);
+    const name = profile.name || preferred || (account ? 'PointCast member' : 'Local visitor');
+    const descriptors = [
+      `Noun ${String(profile.noun).padStart(4, '0')}`,
+      humanize(profile.mood),
+      humanize(profile.area),
+    ].filter(Boolean);
+
+    for (const root of roots) {
+      root.dataset.state = account ? 'connected' : 'local';
+      root.dataset.verification = account?.verified ? 'verified' : account ? 'remembered' : 'local';
+      setText(root, '[data-wallet-name]', name);
+      setText(root, '[data-wallet-local]', descriptors.join(' / ') || 'Local identity / this browser');
+      setText(root, '[data-wallet-status]', account?.verified ? 'VERIFIED KUKAI' : account ? 'REMEMBERED KEY' : 'LOCAL PROFILE');
+      setText(root, '[data-wallet-address]', account?.address || 'NO VERIFIED KUKAI KEY');
+      setText(root, '[data-wallet-fingerprint]', account ? `SIGNAL ${hashString(account.address).toString(16).toUpperCase().padStart(8, '0')}` : `LOCAL NOUN ${String(profile.noun).padStart(4, '0')}`);
+      setText(root, '[data-wallet-readout]', account ? `${shortAddress(account.address).toUpperCase()} / MAINNET` : 'PROFILE MEMORY / READY');
+      setText(root, '[data-wallet-note]', account
+        ? account.verified
+          ? 'One verified community identity, joined to the profile you keep in this browser.'
+          : 'This browser remembers the key. Verify it with Kukai to join it to your PointCast account.'
+        : 'Add a verified Kukai key to turn this local profile into a portable community identity.');
+
+      const noun = root.querySelector<HTMLImageElement>('[data-wallet-noun]');
+      if (noun) {
+        noun.src = `${NOUN_BASE}/${profile.noun}.svg`;
+        noun.alt = `Noun #${profile.noun}`;
+      }
+
+      const connect = root.querySelector<HTMLButtonElement>('[data-wallet-connect]');
+      if (connect) connect.textContent = account ? 'VERIFY KUKAI KEY' : 'CONNECT KUKAI KEY';
+
+      const tzkt = root.querySelector<HTMLAnchorElement>('[data-wallet-tzkt]');
+      const objkt = root.querySelector<HTMLAnchorElement>('[data-wallet-objkt]');
+      if (tzkt) {
+        tzkt.hidden = !account;
+        if (account) tzkt.href = `https://tzkt.io/${account.address}`;
+      }
+      if (objkt) {
+        objkt.hidden = !account;
+        if (account) objkt.href = `https://objkt.com/profile/${account.address}/owned`;
+      }
+
+      for (const key of ['balance', 'tokens', 'operations', 'lastActivity'] as const) {
+        setText(root, `[data-wallet-stat="${key}"]`, account ? currentStats?.[key] || 'READING' : '--');
+      }
+
+      const canvas = root.querySelector<HTMLCanvasElement>('[data-wallet-canvas]');
+      if (canvas) drawFingerprint(canvas, profile, account, currentStats);
+    }
+  }
+
+  async function fetchStats(address: string): Promise<WalletStats | null> {
+    try {
+      const [accountResponse, tokenResponse] = await Promise.all([
+        fetch(`https://api.tzkt.io/v1/accounts/${address}`, { cache: 'no-store' }),
+        fetch(`https://api.tzkt.io/v1/tokens/balances/count?account=${address}&balance.gt=0`, { cache: 'no-store' }),
+      ]);
+      if (!accountResponse.ok) return null;
+      const account = await accountResponse.json();
+      const tokens = tokenResponse.ok ? (await tokenResponse.text()).trim() : '--';
+      const balance = Number(account.balance);
+      const operations = account.numTransactions;
+      const lastActivity = typeof account.lastActivity === 'string'
+        ? new Date(account.lastActivity).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        : '--';
+      return {
+        balance: Number.isFinite(balance) ? `${(balance / 1_000_000).toFixed(4)} XTZ` : '--',
+        tokens: tokens || '0',
+        operations: Number.isFinite(Number(operations)) ? Number(operations).toLocaleString('en-US') : '--',
+        lastActivity,
+        seed: `${balance}:${tokens}:${operations}`,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function refresh(user?: PointCastUser | null): Promise<void> {
+    const version = ++requestVersion;
+    if (user !== undefined) currentUser = user;
+    currentStats = null;
+    paint();
+
+    const account = resolveAccount(currentUser);
+    if (!account) return;
+    const stats = await fetchStats(account.address);
+    if (version !== requestVersion) return;
+    currentStats = stats;
+    paint();
+  }
+
+  roots.forEach((root) => {
+    root.querySelector('[data-wallet-connect]')?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('pc:open-auth-menu'));
+    });
+  });
+
+  window.addEventListener('pc:auth-change', (event) => {
+    void refresh((event as CustomEvent<PointCastUser | null>).detail || null);
+  });
+  window.addEventListener('pc:wallet-change', () => void refresh(currentUser));
+  window.addEventListener('pc:profile-change', paint);
+  window.addEventListener('storage', (event) => {
+    if (event.key === PROFILE_KEY) paint();
+    if (event.key === WALLET_KEY || event.key === ACTIVE_WALLET_KEY) void refresh(currentUser);
+  });
+
+  paint();
+  void getSession().then((user) => refresh(user)).catch(() => refresh(null));
+</script>
+
+<style>
+  .wallet-profile {
+    --signal-ink: #20221f;
+    --signal-paper: #e5e3da;
+    --signal-rule: #a8a69d;
+    --signal-blue: #3e5d60;
+    --signal-red: #a65d47;
+    margin: 0 0 36px;
+    color: var(--signal-ink);
+    background: var(--signal-paper);
+    border-top: 2px solid var(--signal-ink);
+    border-bottom: 2px solid var(--signal-ink);
+    font-family: var(--font-body);
+  }
+
+  .wallet-profile__head,
+  .wallet-profile__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 12px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  .wallet-profile__head {
+    border-bottom: 1px solid var(--signal-ink);
+  }
+
+  .wallet-profile__head p,
+  .wallet-profile__foot span {
+    margin: 0;
+  }
+
+  .wallet-profile__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+
+  .wallet-profile__status span {
+    width: 9px;
+    height: 9px;
+    background: #b39a50;
+    border: 1px solid var(--signal-ink);
+    border-radius: 50%;
+  }
+
+  .wallet-profile[data-verification='verified'] .wallet-profile__status span {
+    background: #6f8060;
+  }
+
+  .wallet-profile[data-verification='remembered'] .wallet-profile__status span {
+    background: var(--signal-red);
+  }
+
+  .wallet-profile__layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.82fr) minmax(0, 1.35fr);
+    min-height: 430px;
+  }
+
+  .wallet-profile__scope {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border-right: 1px solid var(--signal-ink);
+    background: #deddd4;
+  }
+
+  .wallet-profile__scope::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 2px;
+    background: var(--signal-red);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .wallet-profile[data-state='connected'] .wallet-profile__scope::after {
+    opacity: 0.75;
+    animation: wallet-profile-scan 7s linear infinite;
+  }
+
+  .wallet-profile__scope canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .wallet-profile__scope figcaption {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px;
+    color: #f4f1e8;
+    background: var(--signal-ink);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  .wallet-profile__body {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 24px;
+  }
+
+  .wallet-profile__person {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--signal-rule);
+  }
+
+  .wallet-profile__person img {
+    width: 72px;
+    height: 72px;
+    background: var(--signal-ink);
+    border: 1px solid var(--signal-ink);
+    border-radius: 2px;
+    image-rendering: pixelated;
+  }
+
+  .wallet-profile__label {
+    margin: 0 0 6px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  .wallet-profile__person h2 {
+    margin: 0 0 5px;
+    overflow-wrap: anywhere;
+    font-family: var(--font-heading);
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: 0;
+  }
+
+  .wallet-profile__local,
+  .wallet-profile__note {
+    margin: 0;
+    color: #575951;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .wallet-profile__key {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--signal-rule);
+  }
+
+  .wallet-profile__key code {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--signal-ink);
+    background: transparent;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+
+  .wallet-profile__stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    border-bottom: 1px solid var(--signal-rule);
+  }
+
+  .wallet-profile__stats div {
+    min-width: 0;
+    padding: 14px 12px 14px 0;
+    border-bottom: 1px solid var(--signal-rule);
+  }
+
+  .wallet-profile__stats div:nth-child(odd) {
+    border-right: 1px solid var(--signal-rule);
+  }
+
+  .wallet-profile__stats div:nth-child(even) {
+    padding-left: 14px;
+  }
+
+  .wallet-profile__stats div:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .wallet-profile__stats dt {
+    margin: 0 0 6px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  .wallet-profile__stats dd {
+    min-height: 25px;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-heading);
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
+
+  .wallet-profile__note {
+    padding: 15px 0;
+  }
+
+  .wallet-profile__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: auto;
+  }
+
+  .wallet-profile__actions button,
+  .wallet-profile__actions a {
+    padding: 0;
+    color: var(--signal-ink);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    border-radius: 0;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.7;
+    letter-spacing: 0;
+    text-decoration: none;
+  }
+
+  .wallet-profile__actions button {
+    color: var(--signal-red);
+  }
+
+  .wallet-profile[data-verification='verified'] [data-wallet-connect] {
+    display: none;
+  }
+
+  .wallet-profile__foot {
+    border-top: 1px solid var(--signal-ink);
+  }
+
+  @keyframes wallet-profile-scan {
+    from { transform: translateY(0); }
+    to { transform: translateY(430px); }
+  }
+
+  @media (max-width: 760px) {
+    .wallet-profile__layout {
+      grid-template-columns: 1fr;
+    }
+
+    .wallet-profile__scope {
+      border-right: 0;
+      border-bottom: 1px solid var(--signal-ink);
+    }
+
+    .wallet-profile__scope canvas {
+      max-height: 360px;
+      object-fit: cover;
+    }
+
+    .wallet-profile__body {
+      padding: 20px;
+    }
+
+    @keyframes wallet-profile-scan {
+      from { transform: translateY(0); }
+      to { transform: translateY(360px); }
+    }
+  }
+
+  @media (max-width: 440px) {
+    .wallet-profile__head,
+    .wallet-profile__foot {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .wallet-profile__person {
+      grid-template-columns: 56px minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    .wallet-profile__person img {
+      width: 56px;
+      height: 56px;
+    }
+
+    .wallet-profile__person h2 {
+      font-size: 24px;
+    }
+
+    .wallet-profile__stats {
+      grid-template-columns: 1fr;
+    }
+
+    .wallet-profile__stats div,
+    .wallet-profile__stats div:nth-child(even) {
+      padding: 12px 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--signal-rule);
+    }
+
+    .wallet-profile__stats div:nth-last-child(-n + 2) {
+      border-bottom: 1px solid var(--signal-rule);
+    }
+
+    .wallet-profile__stats div:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wallet-profile[data-state='connected'] .wallet-profile__scope::after {
+      animation: none;
+      transform: translateY(50%);
+    }
+  }
+</style>

@@ -1,18 +1,12 @@
 ---
 /**
- * /login — the front desk. One page, three keys.
+ * /login — the front desk. One PointCast key.
  *
- * Sign in with Kukai (Tezos), MetaMask (Ethereum), or Google. All three
- * converge on the same PointCast user + pc_session HttpOnly cookie via
- * functions/api/auth/* — sign in with more than one and the identities
- * link onto one account.
+ * Sign in with Kukai (Tezos). The same PointCast user + pc_session HttpOnly
+ * cookie powers the account control mounted in every site layout.
  *
- * Wallet flows run client-side through src/lib/auth/client.ts; Google is
- * a server redirect (/api/auth/google → consent → /api/auth/google/callback
- * → back here). Query params from the Google flow drive the status line:
- *   ?google=unconfigured  oauth client id/secret not set yet
- *   ?google=cancelled     user backed out of the consent screen
- *   ?google=error&reason= exchange/verify failed
+ * Wallet signing runs client-side through src/lib/auth/client.ts. Other
+ * provider endpoints remain reserved for a later identity-linking pass.
  *
  * DOM contract matches WalletConnect.astro: no element IDs, document-level
  * delegated listeners, [data-login-*] attributes — survives ClientRouter
@@ -22,7 +16,7 @@ import BlockLayout from '../layouts/BlockLayout.astro';
 
 const title = 'Login · PointCast';
 const description =
-  'Sign in to PointCast with Kukai (Tezos), MetaMask (Ethereum), or Google. One account, every key you carry.';
+  'Sign in to PointCast with Kukai on Tezos. One community key, every PointCast room.';
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -41,18 +35,6 @@ const PROVIDERS = [
     name: 'Kukai',
     detail: 'tezos · signs a login message in your wallet',
   },
-  {
-    key: 'metamask',
-    chip: 'eth',
-    name: 'MetaMask',
-    detail: 'ethereum · base · signs a login message in your wallet',
-  },
-  {
-    key: 'google',
-    chip: 'id',
-    name: 'Google',
-    detail: 'oauth · redirects to google and back',
-  },
 ] as const;
 ---
 
@@ -62,9 +44,8 @@ const PROVIDERS = [
       <p class="login__kicker">front desk</p>
       <h1>Login</h1>
       <p class="login__dek">
-        one account, every key you carry. sign in with a wallet or with
-        google — sign in with more than one and they link onto the same
-        PointCast account.
+        Kukai is the PointCast key. Sign a short message and carry one
+        account through the rooms, collections, and community work.
       </p>
     </header>
 
@@ -88,7 +69,7 @@ const PROVIDERS = [
     </section>
 
     <p class="login__status" data-login-status aria-live="polite">
-      pick a key. wallets sign a message — no transaction, no gas.
+      Kukai signs a message — no transaction, no gas.
     </p>
   </main>
 </BlockLayout>
@@ -259,7 +240,7 @@ const PROVIDERS = [
     } else {
       panel.classList.add('hidden');
     }
-    // Providers stay visible when signed in — that's how you link keys.
+    // Keep the Kukai action visible so the account can be refreshed from here.
     providers?.classList.remove('hidden');
   }
 
@@ -273,27 +254,9 @@ const PROVIDERS = [
     }
   }
 
-  function statusFromQuery(): void {
-    const params = new URLSearchParams(window.location.search);
-    const google = params.get('google');
-    if (!google) return;
-    if (google === 'unconfigured') {
-      setStatus('google oauth is not configured yet — wallet sign-in works today.');
-    } else if (google === 'cancelled') {
-      setStatus('google sign-in cancelled.');
-    } else if (google === 'error') {
-      setStatus(`google sign-in failed (${params.get('reason') ?? 'unknown'}). try again.`);
-    }
-  }
-
   async function signIn(provider: string): Promise<void> {
-    const { loginWithKukai, loginWithMetaMask, loginWithGoogle } = await import('../lib/auth/client');
-    if (provider === 'google') {
-      setStatus('redirecting to google…');
-      await loginWithGoogle();
-      return;
-    }
-    const action = provider === 'kukai' ? loginWithKukai : loginWithMetaMask;
+    const { loginWithKukai } = await import('../lib/auth/client');
+    const action = loginWithKukai;
     setStatus(`${provider}: check your wallet…`);
     try {
       const user = await action();
@@ -304,10 +267,6 @@ const PROVIDERS = [
     } catch (err: any) {
       const code = err?.code ?? err?.cause?.code;
       const reason: string = err?.message ?? '';
-      if (reason === 'metamask-not-available') {
-        setStatus('metamask not detected — opening the install page.');
-        return;
-      }
       if (
         code === 4001 ||
         code === -32002 ||
@@ -346,10 +305,8 @@ const PROVIDERS = [
   });
 
   document.addEventListener('astro:page-load', () => {
-    statusFromQuery();
     void refreshSession();
   });
 
-  statusFromQuery();
   void refreshSession();
 </script>

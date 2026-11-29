@@ -105,21 +105,28 @@ function shortName(id: string): string {
   return `${id.slice(0, 6)}…${id.slice(-4)}`;
 }
 
-function sessionCookie(session: AuthSession): string {
+function usesSecureCookies(request?: Request): boolean {
+  if (!request) return true;
+  return new URL(request.url).protocol === 'https:';
+}
+
+function sessionCookie(session: AuthSession, request?: Request): string {
   const expiresAt = Date.parse(session.expiresAt);
   const maxAge = Number.isFinite(expiresAt)
     ? Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))
     : SESSION_TTL_SECONDS;
-  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(session.sessionToken)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+  const secure = usesSecureCookies(request) ? '; Secure' : '';
+  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(session.sessionToken)}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
-function clearedSessionCookie(): string {
-  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+function clearedSessionCookie(request?: Request): string {
+  const secure = usesSecureCookies(request) ? '; Secure' : '';
+  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=0`;
 }
 
-export function withSessionCookie(response: Response, session: AuthSession): Response {
+export function withSessionCookie(response: Response, session: AuthSession, request?: Request): Response {
   const headers = new Headers(response.headers);
-  headers.set('Set-Cookie', sessionCookie(session));
+  headers.set('Set-Cookie', sessionCookie(session, request));
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -268,6 +275,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       user,
     }),
     session,
+    request,
   );
 };
 
@@ -277,7 +285,7 @@ export const onRequestDelete: PagesFunction<AuthEnv> = async ({ request, env }) 
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'private, no-store',
-      'Set-Cookie': clearedSessionCookie(),
+      'Set-Cookie': clearedSessionCookie(request),
     },
   });
 };
