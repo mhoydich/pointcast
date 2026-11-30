@@ -118,10 +118,8 @@ async function read(input) {
       (key && log.key !== key) || (roomName.test(to) && log.address !== to) || typeof row?.body !== 'string' || !row.body.trim()) {
     throw Error('That message is unavailable or has no text to quote.');
   }
-  let path;
-  if (roomName.test(log.address)) path='/loom/classic?to='+encodeURIComponent(log.address)+'#'+id;
-  else if (/^[0-9a-f]{24}$/.test(log.key)) path='/loom/classic?to='+encodeURIComponent('loom:'+log.key+'#'+id);
-  else throw Error('The board returned no usable message address.');
+  if (!roomName.test(log.address) && !/^[0-9a-f]{24}$/.test(log.key)) throw Error('The board returned no usable message address.');
+  const path = '/loom/classic?to=' + encodeURIComponent(log.address) + '#' + id;
   const date = new Date(row.at ?? '');
   return {body:row.body,by:plain(row.from?.name)||'Loom participant',room:log.address,id,source:site+path,
     date:Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'}).format(date) : ''};

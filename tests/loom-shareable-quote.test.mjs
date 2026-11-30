@@ -67,6 +67,22 @@ test('topic, modern, Classic and reply links resolve to the same original', asyn
   ));
 });
 
+test('URL-addressed rooms link to the selected message in Classic, including legacy reply links', async () => {
+  const address = 'https://github.com/mhoydich/pointcast/issues/1835';
+  const key = 'ec1f4d9e00296e3628155809';
+  const id = 'm_1t4h5r1r3n';
+  const message = { ...publicRoom.messages[0], id };
+  const { read } = quoteLookup({ ...publicRoom, log: { address, key }, messages: [message] });
+  const reply = 'loom:' + key + '#' + id;
+  const classic = 'https://pointcast.xyz/loom/classic?to=';
+  const original = classic + encodeURIComponent(address) + '#' + id;
+  for (const link of [reply, classic + encodeURIComponent(reply), original]) {
+    const result = await read(link);
+    assert.equal(result.source, original);
+    assert.equal(result.body, message.body);
+  }
+});
+
 test('unrelated links, hidden quotes and a mismatched room cannot become a picture', async () => {
   const unrelated = quoteLookup(publicRoom);
   await assert.rejects(unrelated.read('https://example.org/loom/topic/test#' + messageId));
