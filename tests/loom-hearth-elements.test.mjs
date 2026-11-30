@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createHearthAudio, hearthCue } from '../src/lib/loom/hearth-elements.mjs';
 import * as browserModule from '../public/sketches/hearth-elements/hearth-elements.mjs';
@@ -8,6 +9,13 @@ const agent = { from: { kind: 'agent' }, body: 'Hello' };
 const done = { ...agent, body: 'DONE · Sample status' };
 const minted = { ...agent, body: 'MINTED: sample receipt' };
 const plus = { op: 'plus' };
+
+test('the sound toggle keeps a stable name and reports its state through aria-pressed', () => {
+  const page = readFileSync(new URL('../public/sketches/hearth-elements/index.html', import.meta.url), 'utf8');
+  assert.match(page, /<button[^>]*id="sound-toggle"[^>]*aria-pressed="false"[^>]*>Sound<\/button>/);
+  assert.match(page, /sound\.setAttribute\('aria-pressed', String\(enabled\)\)/);
+  assert.doesNotMatch(page, /sound\.textContent\s*=/);
+});
 
 function audioHarness({ resume } = {}) {
   const calls = { create: 0, resume: 0, close: 0, gains: [], sources: [] };
