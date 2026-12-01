@@ -35,3 +35,13 @@ The main author's actual-browser testing found that an initial sustained touch c
 The reviewer examined the new activation gate, the cancellation token around its asynchronous resume, and the interruption watcher's new `engine.armed` condition. **All 13 runtime regressions passed**, including three new checks covering first-touch gating and subsequent gestures for all four instruments, a pending initial activation lasting beyond the interruption interval, and cancellation followed by a successful retry. Existing delayed-resume pointer tests explicitly use mouse input so the new touch gate cannot make those tests pass without exercising their original race conditions.
 
 No new blocking finding was identified in this patch. These regressions use the real runtime listeners with controlled audio permission and timers; they supplement, and do not replace, the main author's browser evidence. No physical-device validation is claimed.
+
+## Supplemental review — 2026-12-01 build determinism and route-test imports
+
+The reviewer independently examined the focused diffs in `scripts/sunday-art.mjs`, `tests/sunday-content.test.mjs` and `tests/agent-notice-routes.test.mjs` in the candidate worktree. **No blocking finding.**
+
+All generated sine/cosine coordinates in the cup and clock art are now rounded to three decimal places before serialization. This removes insignificant native-math differences from the authored SVG bytes without changing the instrument's audio or gesture mappings. The new regression perturbs sine and cosine results in both directions by `Number.EPSILON`, compares all four paintings, and restores the original functions in `finally`. This is a bounded numerical stability check, not proof across every possible JavaScript implementation. The existing clean-generator comparison also verifies the generated pages, scores and cache revision remain byte-identical on rerun.
+
+The noticeboard test harness now preserves and resolves the real pure Rainy Sunday and standalone-room boundary imports alongside the existing Atlas boundary. This fixes missing identifiers introduced by stripping those imports; it does not replace the route decision with a permissive mock or alter production middleware. The retained helper modules are side-effect-free path classifiers. Existing anonymous-read, write-denial, canonical-host, quiet-route and neighboring-route assertions remain intact.
+
+The independent rerun passed **12 content/build tests and 8 noticeboard-route tests**, with no failures or skips. These 20 checks verify the two focused fixes; they do not stand in for the separate full repository build or release checks.

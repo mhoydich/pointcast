@@ -11,6 +11,8 @@ on:
       - 'scripts/build-rainy-sunday.mjs'
       - 'scripts/sunday-art.mjs'
       - 'tests/sunday-*.test.mjs'
+      - 'tests/sunday-browser.mjs'
+      - 'tests/agent-notice-routes.test.mjs'
       - '.github/workflows/rainy-sunday-check.yml'
   workflow_dispatch:
 
@@ -36,11 +38,21 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Verify sound, gestures, offline scope and published definitions
-        run: node --test tests/sunday-*.test.mjs tests/signal-atlas-routing.test.mjs
+        run: node --test tests/sunday-*.test.mjs tests/signal-atlas-routing.test.mjs tests/agent-notice-routes.test.mjs
       - name: Verify deterministic publication
         run: |
           node scripts/build-rainy-sunday.mjs
           git diff --exit-code -- public/sunday public/sunday.json
+      - name: Verify real browser audio, mobile layouts and offline installation
+        run: node tests/sunday-browser.mjs --browser="$(command -v google-chrome)" --preserve-poster --proof=/tmp/rainy-sunday-browser-proof
+      - name: Retain browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rainy-sunday-browser-proof
+          path: /tmp/rainy-sunday-browser-proof
+          if-no-files-found: warn
+          retention-days: 7
       - name: Build all PointCast routes
         run: npm run build:bare
       - name: Verify copied exhibition and unchanged audio modules

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import { JSDOM } from 'jsdom';
-import { palettes } from '../scripts/sunday-art.mjs';
+import { artwork, palettes } from '../scripts/sunday-art.mjs';
 import { SundayAudio } from '../public/sunday/engine.mjs';
 import { SLUGS, CUP_STAGES, CLOCK_NOTES, ENGINE_VERSION, SCORE_SCHEMA, LIMITS, demoScore, serializeScore, validateScore } from '../public/sunday/protocol.mjs';
 
@@ -387,5 +387,21 @@ test('a clean generator rerun is byte-identical, including discovery, scores and
     assert.deepEqual(snapshot(path.join(fixture, 'public/sunday')), after, 'Second generation changed bytes or cache revision');
   } finally {
     rmSync(fixture, { recursive:true, force:true });
+  }
+});
+
+test('artwork is stable across last-bit differences in native trigonometry', () => {
+  const kinds = Object.keys(palettes);
+  const expected = kinds.map(artwork);
+  const { sin, cos } = Math;
+  try {
+    for (const delta of [-Number.EPSILON, Number.EPSILON]) {
+      Math.sin = x => sin(x) + delta;
+      Math.cos = x => cos(x) + delta;
+      assert.deepEqual(kinds.map(artwork), expected);
+    }
+  } finally {
+    Math.sin = sin;
+    Math.cos = cos;
   }
 });

@@ -95,8 +95,10 @@ try {
   await viewport(1200,630); await goto('/sunday/poster.svg');
   assert(await page.evaluate("!document.querySelector('parsererror') && document.documentElement.localName === 'svg'"), 'poster SVG parses without XML errors');
   const poster = await page.call('Page.captureScreenshot', { format:'png',fromSurface:true,clip:{x:0,y:0,width:1200,height:630,scale:1} });
-  await writeFile(join(root,'sunday/poster.png'),Buffer.from(poster.data,'base64'));
-  console.log('Poster PNG ready: ' + join(root,'sunday/poster.png'));
+  if (!options.has('preserve-poster')) {
+    await writeFile(join(root,'sunday/poster.png'),Buffer.from(poster.data,'base64'));
+    console.log('Poster PNG ready: ' + join(root,'sunday/poster.png'));
+  }
   if (options.has('render-only')) { checks.push({pass:true,label:'1200 × 630 social poster rendered'}); }
   else {
     await check('responsive routes stay inside 320, 390, 768 and 1440 pixel viewports', async()=>{

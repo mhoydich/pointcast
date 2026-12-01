@@ -3,6 +3,8 @@ export const palettes = {
   window: ['#eee6cf', '#234e70', '#ba513d'], seam: ['#eee6cf', '#254e3f', '#ba513d'],
   cup: ['#eee6cf', '#243b61', '#b07a28'], clock: ['#eee6cf', '#254e3f', '#bc4934']
 };
+// Quantize authored geometry: native trig may differ in its last bits across CPUs/Node versions.
+const n = value => Number(value.toFixed(3));
 const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 export function artwork(kind) {
   const [paper, ink, accent] = palettes[kind];
@@ -48,7 +50,7 @@ export function artwork(kind) {
     <path d="M82 211L172 117M82 244L172 151M532 204L617 113M532 240L617 151" stroke="${paper}" stroke-width="6"/>
     <ellipse cx="349" cy="395" rx="197" ry="87" fill="${paper}" stroke="${ink}" stroke-width="5"/>
     <ellipse cx="349" cy="395" rx="170" ry="66" fill="none" stroke="${accent}" stroke-width="4"/>
-    ${seq(18,i=>{const a=i*Math.PI*2/18;return `<path d="M${350+184*Math.cos(a)} ${396+77*Math.sin(a)}l${-9*Math.cos(a)} ${-7*Math.sin(a)}" stroke="${ink}" stroke-width="5"/>`;})}
+    ${seq(18,i=>{const a=i*Math.PI*2/18;return `<path d="M${n(350+184*Math.cos(a))} ${n(396+77*Math.sin(a))}l${n(-9*Math.cos(a))} ${n(-7*Math.sin(a))}" stroke="${ink}" stroke-width="5"/>`;})}
     <path d="M458 277Q547 253 543 326Q539 379 465 365L466 341Q517 347 517 316Q516 289 464 303Z" fill="${paper}" stroke="${ink}" stroke-width="6"/>
     <path d="M227 271Q346 243 471 271L449 390Q352 443 249 390Z" fill="${paper}" stroke="${ink}" stroke-width="6"/>
     <ellipse cx="349" cy="273" rx="121" ry="31" fill="${accent}" stroke="${paper}" stroke-width="8"/>
@@ -67,8 +69,8 @@ export function artwork(kind) {
     <circle cx="350" cy="272" r="209" fill="${paper}" stroke="${accent}" stroke-width="10"/>
     <circle cx="350" cy="272" r="181" fill="none" stroke="${ink}" stroke-width="3"/>
     <circle cx="350" cy="272" r="134" fill="none" stroke="${accent}" stroke-width="2" stroke-dasharray="2 12"/>
-    ${seq(60,i=>{const a=(i*6-90)*Math.PI/180,r=i%5===0?164:173;return `<path d="M${350+r*Math.cos(a)} ${272+r*Math.sin(a)}L${350+179*Math.cos(a)} ${272+179*Math.sin(a)}" stroke="${ink}" stroke-width="${i%5===0?5:2}"/>`;})}
-    ${seq(12,i=>{const a=(i*30-90)*Math.PI/180;return `<g data-clock-step="${i}"><circle cx="${350+145*Math.cos(a)}" cy="${272+145*Math.sin(a)}" r="${i%3===0?10:6}" fill="${i%3===0?accent:ink}"/></g>`;})}
+    ${seq(60,i=>{const a=(i*6-90)*Math.PI/180,r=i%5===0?164:173;return `<path d="M${n(350+r*Math.cos(a))} ${n(272+r*Math.sin(a))}L${n(350+179*Math.cos(a))} ${n(272+179*Math.sin(a))}" stroke="${ink}" stroke-width="${i%5===0?5:2}"/>`;})}
+    ${seq(12,i=>{const a=(i*30-90)*Math.PI/180;return `<g data-clock-step="${i}"><circle cx="${n(350+145*Math.cos(a))}" cy="${n(272+145*Math.sin(a))}" r="${i%3===0?10:6}" fill="${i%3===0?accent:ink}"/></g>`;})}
     <path d="M270 311Q291 285 306 305Q321 274 338 303Q360 284 378 306Q400 275 425 312M275 325H425" fill="none" stroke="${ink}" stroke-width="3"/>
     <path d="M322 192L350 163L379 192L350 213Z" fill="${accent}"/>
     <g data-hand="" transform="rotate(0 350 272)"><path d="M342 296L345 125L350 104L357 125L358 296Z" fill="${ink}"/><path d="M347 258L348 132L351 125L353 258Z" fill="${paper}"/></g>
