@@ -1,0 +1,54 @@
+name: Rainy Sunday exhibition checks
+
+on:
+  pull_request:
+    paths:
+      - 'public/sunday/**'
+      - 'public/sunday.json'
+      - 'src/data/rainy-sunday/**'
+      - 'src/lib/rainy-sunday-boundary.mjs'
+      - 'functions/_middleware.ts'
+      - 'scripts/build-rainy-sunday.mjs'
+      - 'scripts/sunday-art.mjs'
+      - 'tests/sunday-*.test.mjs'
+      - '.github/workflows/rainy-sunday-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rainy-sunday-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify sound, gestures, offline scope and published definitions
+        run: node --test tests/sunday-*.test.mjs tests/signal-atlas-routing.test.mjs
+      - name: Verify deterministic publication
+        run: |
+          node scripts/build-rainy-sunday.mjs
+          git diff --exit-code -- public/sunday public/sunday.json
+      - name: Build all PointCast routes
+        run: npm run build:bare
+      - name: Verify copied exhibition and unchanged audio modules
+        run: |
+          test -f dist/sunday/window/index.html
+          test -f dist/sunday/seam/index.html
+          test -f dist/sunday/cup/index.html
+          test -f dist/sunday/clock/index.html
+          cmp public/sunday/engine.mjs dist/sunday/engine.mjs
+          cmp public/sunday/runtime.mjs dist/sunday/runtime.mjs
+          cmp public/sunday/catalog.json dist/sunday/catalog.json
