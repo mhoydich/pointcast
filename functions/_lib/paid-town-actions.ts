@@ -164,6 +164,8 @@ export interface PaidIntentRow {
 }
 
 export interface PaidIntentSettlement {
+  /** Preserve the purchased snapshot if an oracle resumes after settlement. */
+  oracleAnswer?: Record<string, unknown>;
   receipt: Record<string, unknown>;
   receiptHash: string;
   payer: string;

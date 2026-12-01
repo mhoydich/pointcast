@@ -1,4 +1,5 @@
 import { OracleUnavailable } from '../oracle-errors.ts';
+import { PAID_TOWN_ACTIONS } from '../paid-town-actions.ts';
 import type { OracleSpec } from '../oracle-kit.ts';
 import {
   answerMarine,
@@ -40,6 +41,7 @@ const guard = async <T>(run: () => Promise<T>): Promise<T> => {
 /** The Marine Layer Oracle: did the sky over El Segundo open this morning, and when. */
 export const MARINE_ORACLE: OracleSpec<MarineQuery> = {
   id: 'marine-layer',
+  etherlinkUrl: PAID_TOWN_ACTIONS['marine-layer'].endpoint,
   action: 'oracle-marine',
   name: 'Marine Layer Oracle',
   room: 'https://pointcast.xyz/oracles/marine-layer',

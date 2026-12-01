@@ -1,7 +1,7 @@
 /**
  * The oracle kit: one spec per PointCast oracle, two payment rails, one ledger.
  *
- *   Etherlink — POST /api/agent/<id>   Permit2 via TZ APAC (x402-gate.ts), paid-intent
+ *   Etherlink — POST to the spec's URL   Permit2 via TZ APAC (x402-gate.ts), paid-intent
  *                                      recovery by Idempotency-Key. Open today.
  *   Base      — GET  /api/oracle/<id>  EIP-3009 via Coinbase CDP (x402-base.ts), listed
  *                                      in the x402 Bazaar after the first settled call.
@@ -60,6 +60,7 @@ export interface OracleContributor {
 
 export interface OracleSpec<Q> {
   id: string;
+  etherlinkUrl: string;
   /** splits.action for this oracle. The Base rail's intents use `${action}-base`. */
   action: string;
   name: string;
@@ -71,10 +72,17 @@ export interface OracleSpec<Q> {
   /** Parse a JSON body (Etherlink) or the object built from query params (Base). */
   parse(input: unknown): Q | string;
   fromParams(params: URLSearchParams): Record<string, unknown>;
+  /** For conditional products, a buyer can discover an empty result before authorizing. */
+  conditionalOffer?: {
+    matches(input: unknown): boolean;
+    empty(query: Q): Record<string, unknown> | null;
+  };
   answer(query: Q, env: OracleEnv): Promise<Record<string, unknown>>;
   /** Bazaar discovery for the GET route: example query params, schema, output. */
   discovery: {
     input: Record<string, string>;
+    /** Query parameters needed to open the free preview from the catalog. */
+    previewParams?: Record<string, string>;
     inputSchema: Record<string, unknown>;
     output: { example: unknown; schema: Record<string, unknown> };
   };
@@ -90,7 +98,7 @@ export interface OracleOptions {
   authorizationUsed?: typeof authorizationUsed;
 }
 
-export const etherlinkEndpoint = (spec: OracleSpec<unknown>) => `https://pointcast.xyz/api/agent/${spec.id}`;
+export const etherlinkEndpoint = (spec: OracleSpec<unknown>) => spec.etherlinkUrl;
 export const baseEndpoint = (spec: OracleSpec<unknown>) => `https://pointcast.xyz/api/oracle/${spec.id}`;
 export const baseRoute = (spec: OracleSpec<unknown>) => `GET /api/oracle/${spec.id}`;
 
@@ -133,6 +141,26 @@ function unavailable(error: unknown, json: (body: unknown, status: number, extra
   return json({ ok: false, code: 'oracle_unavailable', error: message, transactionSent: false, retryAfterSeconds: retry }, 503, { 'Retry-After': String(retry) });
 }
 
+type JsonResponse = (body: unknown, status: number, extra?: Record<string, string>) => Response;
+const etherJson: JsonResponse = (body, status, extra) => {
+  const response = paidJson(body, status);
+  for (const [name, value] of Object.entries(extra ?? {})) response.headers.set(name, value);
+  return response;
+};
+
+function checkConditionalOffer<Q>(spec: OracleSpec<Q>, input: unknown, json: JsonResponse): Response | null {
+  const offer = spec.conditionalOffer;
+  if (!offer?.matches(input)) return null;
+  const query = spec.parse(input);
+  if (typeof query === 'string') return json({ ok: false, code: 'invalid_question', error: query, transactionSent: false }, 400);
+  try {
+    const empty = offer.empty(query);
+    return empty ? json({ ok: true, ...empty, transactionSent: false }, 200) : null;
+  } catch (error) {
+    return unavailable(error, json);
+  }
+}
+
 // ─────────────────────────── Etherlink rail ───────────────────────────
 
 function gateCopy(spec: OracleSpec<unknown>) {
@@ -172,12 +200,16 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
   const begun = await beginPaidIntent(request, env.AUTH_DB, spec.action, { ...(query as object) });
   if (begun.kind === 'response') return begun.response;
   const intentId = begun.kind === 'quote' ? null : begun.intent.id;
+  if (begun.kind !== 'resume') {
+    const refusal = checkConditionalOffer(spec, input, etherJson);
+    if (refusal) return refusal;
+  }
 
   // Answer first: if the sources are down, refuse before any payment is submitted.
-  let answer: Record<string, unknown> | null = null;
+  let answer: Record<string, unknown> | null = begun.kind === 'resume' ? begun.settlement.oracleAnswer ?? null : null;
   if (begun.kind === 'settle') {
     try { answer = await computeAnswer(spec, query, env); }
-    catch (error) { return unavailable(error, (b, s, e) => paidJson(b, s, new Headers(e))); }
+    catch (error) { return unavailable(error, etherJson); }
   }
 
   let gate;
@@ -210,14 +242,16 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
       await updatePaidIntent(env.AUTH_DB, intentId, 'settled', {
         txHash: x402TransactionHash(gate.receipt),
         agentId: begun.kind === 'quote' ? null : begun.intent.agent_id,
-        settlement: { receipt: gate.receipt, receiptHash: gate.receiptHash, payer: gate.payer, split: gate.split },
+        settlement: { receipt: gate.receipt, receiptHash: gate.receiptHash, payer: gate.payer, split: gate.split,
+          ...(answer && spec.conditionalOffer?.matches(input) ? { oracleAnswer: answer } : {}),
+        },
       });
     }
   }
 
   if (!intentId) return gate.response;
   await updatePaidIntent(env.AUTH_DB, intentId, 'acting');
-  // A resumed intent (settled earlier, answer lost) recomputes; a fresh one reuses the pre-settlement answer.
+  // Older settled intents may lack a saved answer.
   if (!answer) {
     try { answer = await computeAnswer(spec, query, env); }
     catch (error) {
@@ -241,18 +275,26 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
 export async function handleEtherlinkGet<Q>(spec: OracleSpec<Q>, request: Request, env: OracleEnv, options: OracleOptions = {}): Promise<Response> {
   const url = new URL(request.url);
   if (url.searchParams.get('preview') !== '1' || !spec.preview) {
+    const input = spec.fromParams(url.searchParams);
+    if (spec.conditionalOffer?.matches(input) && request.headers.has('Payment-Signature')) {
+      return etherJson({ ok: false, code: 'post_required', error: 'Submit a paid question with POST.', transactionSent: false }, 405, { Allow: 'POST' });
+    }
+    const refusal = checkConditionalOffer(spec, input, etherJson);
+    if (refusal) return refusal;
     if (!env.AUTH_DB) return paidJson({ ok: false, error: 'The split ledger is unavailable; no payment was submitted.' }, 503);
     return (await withX402(request, env, { ...gateCopy(spec as OracleSpec<unknown>), expectedPublicKey: options.expectedPublicKey })).response;
   }
+  url.searchParams.delete('preview');
   const query = spec.parse(spec.fromParams(url.searchParams));
   if (typeof query === 'string') return paidJson({ ok: false, error: query }, 400);
   try {
     return paidJson({
-      ok: true, preview: true, ...(await spec.preview(query, env)),
-      note: `Free preview only. Pay 0.01 USDC at ${etherlinkEndpoint(spec as OracleSpec<unknown>)} (Etherlink) or ${baseEndpoint(spec as OracleSpec<unknown>)} (Base) for the full signed answer.`,
+      ok: true, preview: true,
+      note: `Free preview only. Pay 0.01 USDC at ${etherlinkEndpoint(spec as OracleSpec<unknown>)} (Etherlink) or ${baseEndpoint(spec as OracleSpec<unknown>)} (Base) for the full answer.`,
+      ...(await spec.preview(query, env)),
     });
   } catch (error) {
-    return unavailable(error, (b, s, e) => paidJson(b, s, new Headers(e)));
+    return unavailable(error, etherJson);
   }
 }
 
@@ -318,7 +360,11 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
 
   // A resent payment: hand back what it already bought. The payer and nonce are public
   // on Base once settled, so the resend must carry the byte-identical payment header.
-  const headerHash = context.paymentHeader ? await sha256Hex(context.paymentHeader) : null;
+  const input = spec.fromParams(url.searchParams);
+  const conditional = spec.conditionalOffer?.matches(input);
+  // Bind a conditional purchase to the exact model and window as well as its payment header.
+  const replayBinding = conditional ? canonicalJson(input) + '\n' : '';
+  const headerHash = context.paymentHeader ? await sha256Hex(replayBinding + context.paymentHeader) : null;
   if (key) {
     const found = await readRow();
     const row = found && found.request_hash === headerHash ? found : null;
@@ -337,6 +383,9 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
     }
   }
 
+  const refusal = checkConditionalOffer(spec, input, baseJson);
+  if (refusal) return refusal;
+
   let server;
   let payment;
   try {
@@ -352,12 +401,20 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
     try { await payment.cancellationDispatcher.cancel({ reason: 'handler_failed', responseStatus: status }); } catch { /* unsettled either way */ }
   };
   let resourceOk = false;
-  try { resourceOk = new URL(String(payment.paymentPayload.resource?.url)).pathname === url.pathname; } catch { /* fail closed */ }
+  try {
+    const resource = new URL(String(payment.paymentPayload.resource?.url));
+    resourceOk = resource.pathname === url.pathname;
+    if (conditional || spec.conditionalOffer?.matches(spec.fromParams(resource.searchParams))) {
+      resource.searchParams.sort();
+      url.searchParams.sort();
+      resourceOk = resource.href === url.href;
+    }
+  } catch { /* fail closed */ }
   if (!key || !resourceOk || !termsOk(cfg, payment.paymentRequirements, identity)) {
     await cancel(400);
     return baseJson({ ok: false, code: 'payment_terms_or_resource_mismatch', transactionSent: false }, 400);
   }
-  const query = spec.parse(spec.fromParams(url.searchParams));
+  const query = spec.parse(input);
   if (typeof query === 'string') {
     await cancel(400);
     return baseJson({ ok: false, code: 'invalid_question', error: query, transactionSent: false }, 400);

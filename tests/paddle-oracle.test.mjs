@@ -68,6 +68,7 @@ class DB {
           return { meta: { changes: 1 } };
         }
         if (q.startsWith('UPDATE paid_action_intents')) {
+          if (db.failOnStatus === a[0]) throw new Error('simulated write interruption');
           const row = db.intents.get(a[8]);
           if (row) Object.assign(row, { status: a[0], capacity_key: a[1] ?? row.capacity_key, settlement_json: a[2] ?? row.settlement_json, result_json: a[3] ?? row.result_json, tx_hash: a[4] ?? row.tx_hash, agent_id: a[5] ?? row.agent_id, error: a[6], updated_at: a[7] });
           return { meta: { changes: row ? 1 : 0 } };
@@ -114,6 +115,41 @@ test('answers are deterministic, filtered, and sourced', async (t) => {
   assert.match(none.answer, /No paddle/);
   const q150 = m.parseOracleQuery({ maxPrice: 150 });
   assert.equal(m.previewOracle(q150).matched, m.answerOracle(q150).matched);
+});
+
+test('catalog links reach a free Paddle preview and a quote for the same resource', async (t) => {
+  const server = await createServer({ configFile: false, appType: 'custom', logLevel: 'error' });
+  t.after(() => server.close());
+  const { handleOraclesJson } = await server.ssrLoadModule('/functions/oracles.json.ts');
+  const catalog = await (await handleOraclesJson({})).json();
+  const { etherlink, base } = catalog.oracles.find((oracle) => oracle.id === 'paddles').endpoints;
+  const loadRoute = (url) => server.ssrLoadModule(`/functions${new URL(url).pathname}.ts`);
+
+  const previewRoute = await loadRoute(etherlink.preview);
+  const preview = await previewRoute.onRequestGet({ request: new Request(etherlink.preview), env: {} });
+  assert.equal(preview.status, 200);
+  const sample = await preview.json();
+  assert.equal(sample.preview, true);
+  assert.ok(sample.matched > 0);
+  assert.equal(sample.paddles, undefined);
+  assert.ok(sample.note.includes(etherlink.url));
+
+  assert.equal(etherlink.method, 'POST');
+  const paidRoute = await loadRoute(etherlink.url);
+  const quote = await paidRoute.onRequestPost({
+    request: new Request(etherlink.url, { method: etherlink.method }), env: { AUTH_DB: new DB() },
+  });
+  assert.equal(quote.status, 402);
+  const terms = decodeBase64Json(quote.headers.get('Payment-Required'));
+  assert.equal(terms.resource.url, etherlink.url);
+  assert.equal(terms.accepts[0].amount, '10000');
+
+  const baseRoute = await loadRoute(base.url);
+  const unavailable = await baseRoute.onRequestGet({ request: new Request(base.url), env: {} });
+  assert.equal(unavailable.status, 503);
+  assert.ok((await unavailable.json()).etherlink.includes(etherlink.url));
+  const marine = catalog.oracles.find((oracle) => oracle.id === 'marine-layer');
+  assert.equal(marine.endpoints.etherlink.preview, 'https://pointcast.xyz/api/agent/marine-layer?preview=1');
 });
 
 test('bare probes get a 402 quote; a paid question settles once and returns sourced records', async (t) => {
@@ -171,4 +207,111 @@ test('bare probes get a 402 quote; a paid question settles once and returns sour
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('Etherlink Watch previews, quotes and delivers one exact window; empty windows stay free', async (t) => {
+  const m = await load(); t.after(m.close);
+  const kp = keypair();
+  const db = new DB();
+  const env = { AUTH_DB: db, X402_RECEIPT_SK: kp.sk, X402_MODE: 'test' };
+  const opts = { expectedPublicKey: kp.pk };
+  const body = { watch: 'rpm-jade', since: '2026-11-29' };
+  const empty = { ...body, since: '2026-11-30' };
+  const get = (query, headers) => new Request(`https://pointcast.xyz/api/agent/oracle?${query}`, { headers });
+  const settle = t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(String(url), 'https://exp-faci.bubbletez.com/settle');
+    return Response.json({ success: true, transaction: `0x${'ab'.repeat(32)}`, network: 'eip155:42793', payer: PAYER });
+  });
+
+  const qs = new URLSearchParams(body);
+  const preview = await m.handleOracleGet(get('preview=1&' + qs), {}, opts);
+  const summary = await preview.json();
+  assert.equal(preview.status, 200);
+  assert.equal(summary.state, 'published_changes');
+  assert.equal(summary.matched, 1);
+  assert.equal(summary.events, undefined);
+  const offer = await m.handleAgentOracle(post(body), env, opts);
+  assert.equal(offer.status, 402);
+  const terms = decodeBase64Json(offer.headers.get('Payment-Required'));
+  assert.equal(terms.accepts[0].amount, '10000');
+  const payment = { 'Payment-Signature': payFor(terms, 27), 'Idempotency-Key': 'watch-jade-order01' };
+  for (const res of [
+    await m.handleOracleGet(get('preview=1&' + new URLSearchParams(empty)), {}, opts),
+    await m.handleOracleGet(get(new URLSearchParams(empty)), env, opts),
+    await m.handleAgentOracle(post(empty), env, opts),
+    await m.handleAgentOracle(post(empty, { ...payment, 'Idempotency-Key': 'watch-empty-0001' }), env, opts),
+  ]) {
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).state, 'no_published_changes');
+    assert.equal(res.headers.has('Payment-Required'), false);
+  }
+  for (const invalid of [{ ...body, q: 'Jade' }, { watch: 'Jade', since: body.since }, { ...body, since: '2026-02-30' }]) {
+    assert.equal((await m.handleAgentOracle(post(invalid, payment), env, opts)).status, 400);
+  }
+  assert.equal((await m.handleOracleGet(get(qs + '&watch=rpm-jade&preview=1'), env, opts)).status, 400);
+  assert.equal((await m.handleOracleGet(get(qs, payment), env, opts)).status, 405);
+  assert.equal((await m.handleAgentOracle(post(body, { 'Payment-Signature': payment['Payment-Signature'] }), env, opts)).status, 400);
+  assert.equal(settle.mock.callCount(), 0);
+
+  const paid = await m.handleAgentOracle(post(body, payment), env, opts);
+  assert.equal(paid.status, 200);
+  const packet = await paid.json();
+  assert.equal(packet.result.answer.events[0].published, '2026-11-30');
+  assert.equal(packet.result.answer.events[0].evidence.length, 4);
+  assert.equal(packet.result.attestation.signed, true);
+  const again = await m.handleAgentOracle(post(body, payment), env, opts);
+  assert.deepEqual((await again.json()).result, packet.result);
+  assert.equal((await m.handleAgentOracle(post(empty, payment), env, opts)).status, 409);
+  assert.equal(db.splits.size, 1);
+  assert.equal(settle.mock.callCount(), 1);
+});
+
+test('an unavailable Watch register never initiates a payment, and a settled answer survives a restart', async (t) => {
+  const server = await createServer({ configFile: false, appType: 'custom', logLevel: 'error' });
+  t.after(() => server.close());
+  const { handleEtherlinkOracle, handleEtherlinkGet, handleBaseOracle, OracleUnavailable } = await server.ssrLoadModule('/functions/_lib/oracle-kit.ts');
+  const { PADDLE_ORACLE } = await server.ssrLoadModule('/functions/_lib/oracles/paddles.ts');
+  const offline = () => { throw new OracleUnavailable('register unavailable', 30); };
+  const unavailableSpec = {
+    ...PADDLE_ORACLE, preview: offline, answer: offline,
+    conditionalOffer: { ...PADDLE_ORACLE.conditionalOffer, empty: offline },
+  };
+  const db = new DB();
+  const kp = keypair();
+  const opts = { expectedPublicKey: kp.pk };
+  const env = { AUTH_DB: db, X402_RECEIPT_SK: kp.sk, X402_MODE: 'test', CDP_API_KEY_ID: 'watch-outage', CDP_API_KEY_SECRET: 'test-secret' };
+  const query = { watch: 'rpm-jade', since: '2026-11-29' };
+  const params = new URLSearchParams(query);
+  const settle = t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(String(url), 'https://exp-faci.bubbletez.com/settle');
+    return Response.json({ success: true, transaction: `0x${'bc'.repeat(32)}`, network: 'eip155:42793', payer: PAYER });
+  });
+  const offer = await handleEtherlinkOracle(PADDLE_ORACLE, post(query), env, opts);
+  const terms = decodeBase64Json(offer.headers.get('Payment-Required'));
+  const headers = { 'Payment-Signature': payFor(terms, 31), 'Idempotency-Key': 'watch-recovery-01' };
+  for (const res of [
+    await handleEtherlinkGet(unavailableSpec, new Request('https://pointcast.xyz/api/agent/oracle?preview=1&' + params), env, opts),
+    await handleEtherlinkOracle(unavailableSpec, post(query, headers), env, opts),
+    await handleBaseOracle(unavailableSpec, new Request('https://pointcast.xyz/api/oracle/paddles?' + params), env),
+  ]) {
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.get('Retry-After'), '30');
+    const error = await res.json();
+    assert.equal(error.code, 'oracle_unavailable');
+    assert.equal(error.transactionSent, false);
+  }
+  assert.equal(settle.mock.callCount(), 0);
+  // Interrupt the first worker after payment is durable but before delivery.
+  db.failOnStatus = 'acting';
+  await assert.rejects(handleEtherlinkOracle(PADDLE_ORACLE, post(query, headers), env, opts), /simulated write/);
+  const row = [...db.intents.values()][0];
+  assert.equal(row.status, 'settled');
+  const snapshot = JSON.parse(row.settlement_json).oracleAnswer;
+  assert.equal(snapshot.answer.matched, 1);
+  db.failOnStatus = undefined;
+  const recovered = await handleEtherlinkOracle(unavailableSpec, post(query, headers), env, opts);
+  assert.equal(recovered.status, 200);
+  assert.deepEqual((await recovered.json()).result, snapshot);
+  assert.equal(settle.mock.callCount(), 1);
+  assert.equal(db.splits.size, 1);
 });

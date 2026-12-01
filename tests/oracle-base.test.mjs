@@ -173,3 +173,46 @@ test('a settlement timeout holds the payment; a resend after chain confirmation 
   assert.equal((await later.json()).result.answer.paddles[0].id, 'franklin-c45-aurelius');
   assert.equal(state.settles, 1);
 });
+
+test('Base Watch quotes only deliverable windows and binds one settlement to the model and day', async (t) => {
+  const m = await load(); t.after(m.close);
+  const state = { verifies: 0, settles: 0 };
+  const db = new DB();
+  const env = { AUTH_DB: db, CDP_API_KEY_ID: 'watch-test', CDP_API_KEY_SECRET: 'test-secret' };
+  const opts = { facilitator: fakeFacilitator(state), authorizationUsed: async () => false };
+  const qs = '?watch=rpm-jade&since=2026-11-29';
+  const empty = '?watch=rpm-jade&since=2026-11-30';
+  const offer = await m.handleOracleBase(get(qs), env, opts);
+  assert.equal(offer.status, 402);
+  const terms = JSON.parse(Buffer.from(offer.headers.get('Payment-Required'), 'base64').toString());
+  assert.equal(terms.resource.url, get(qs).url);
+  const discovery = JSON.stringify(terms.extensions.bazaar);
+  assert.ok(discovery.includes('"watch"'));
+  assert.ok(discovery.includes('"no_published_changes"'));
+  const payment = paymentFor(terms, 'ef');
+  for (const signature of [undefined, payment]) {
+    const free = await m.handleOracleBase(get(empty, signature), env, opts);
+    assert.equal(free.status, 200);
+    const body = await free.json();
+    assert.equal(body.state, 'no_published_changes');
+    assert.equal(body.transactionSent, false);
+    assert.equal(free.headers.has('Payment-Required'), false);
+  }
+  for (const query of [qs + '&limit=3', qs + '&since=2026-10-01', '?watch=missing&since=2026-11-29']) {
+    assert.equal((await m.handleOracleBase(get(query, payment), env, opts)).status, 400);
+  }
+  assert.equal(state.verifies, 0);
+  assert.equal(state.settles, 0);
+  assert.equal((await m.handleOracleBase(get('?watch=rpm-jade&since=2026-11-28', payment), env, opts)).status, 400);
+  const paid = await m.handleOracleBase(get(qs, payment), env, opts);
+  assert.equal(paid.status, 200);
+  const packet = await paid.json();
+  assert.equal(packet.result.answer.paddle, 'rpm-jade');
+  assert.equal(packet.result.answer.events[0].evidence.length, 4);
+  const replay = await m.handleOracleBase(get('?since=2026-11-29&watch=rpm-jade', payment), env, opts);
+  assert.deepEqual((await replay.json()).result, packet.result);
+  assert.equal((await m.handleOracleBase(get(empty, payment), env, opts)).status, 409);
+  assert.equal((await m.handleOracleBase(get('?q=jade', payment), env, opts)).status, 409);
+  assert.equal(db.splits.size, 1);
+  assert.equal(state.settles, 1);
+});
