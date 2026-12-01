@@ -46,7 +46,7 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
     <div class="deck">
       <section class="shortlist" aria-labelledby="shortlist-title">
         <div class="section-head">
-          <h2 id="shortlist-title">Your shortlist</h2>
+          <h2 id="shortlist-title" tabindex="-1" aria-describedby="storage-note">Your shortlist</h2>
           <span class="count" id="watch-count">1 / 5</span>
         </div>
         <p class="sub" id="storage-note">Save up to five paddles in this browser.</p>
@@ -122,6 +122,7 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
   import { readWatchLink, SHORTLIST_LIMIT, validWatchDay, WatchShortlists, watchShareUrl } from '../../lib/paddle-watch-share';
 
   const root = document.querySelector<HTMLElement>('#paddle-watch')!;
+  const shortlistTitle = root.querySelector<HTMLElement>('#shortlist-title')!;
   const picker = root.querySelector<HTMLSelectElement>('#watch-picker')!;
   const add = root.querySelector<HTMLButtonElement>('#watch-add')!;
   const form = root.querySelector<HTMLFormElement>('#watch-form')!;
@@ -173,7 +174,7 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
     const invalid = !!shared && 'error' in shared;
     storageNote.textContent = !shared ? personalNote : 'error' in shared ? shared.error
       : 'This shared list is read-only. Save this list to replace your shortlist in this browser.';
-    root.querySelector<HTMLElement>('#shortlist-title')!.textContent = shared ? 'Shared shortlist' : 'Your shortlist';
+    shortlistTitle.textContent = shared ? 'Shared shortlist' : 'Your shortlist';
     form.hidden = !!shared;
     date.closest<HTMLElement>('.cutoff')!.hidden = invalid;
     date.value = since;
@@ -275,16 +276,20 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
     history.replaceState(history.state, '', location.pathname + location.search);
     render();
     picker.disabled ? copy.focus() : picker.focus();
+    shareStatus.textContent = adopt ? 'This shared list is now your shortlist.' : 'Your shortlist is open.';
   }
   saveShared.addEventListener('click', () => closeShared(true));
   back.addEventListener('click', () => closeShared(false));
-  function openLocation() {
-    view.shared = readWatchLink(location.hash, known);
+  window.addEventListener('hashchange', () => {
+    const shared = readWatchLink(location.hash, known);
+    if (!shared && !view.shared) return;
+    view.shared = shared;
     render();
-  }
-  window.addEventListener('hashchange', openLocation);
+    if (shared || !location.hash) shortlistTitle.focus();
+  });
   root.querySelectorAll<HTMLElement>('[data-interactive]').forEach(control => { control.hidden = false; });
-  openLocation();
+  view.shared = readWatchLink(location.hash, known);
+  render();
 </script>
 
 <style>

@@ -19,6 +19,17 @@ test('an agent can discover Watch from the register and preview the example adve
   const preview = await route.onRequestGet({ request, env: {} });
   assert.equal(preview.status, 200);
   const body = await preview.json();
+  assert.equal(body.salesEnabled, false);
+  const unsignedQuote = await route.onRequestPost({
+    request: new Request(watch.oracle.answer.url, {
+      method: watch.oracle.answer.method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(watch.oracle.answer.exampleBody),
+    }),
+    env: {},
+  });
+  assert.equal(unsignedQuote.status, 503);
+  assert.equal((await unsignedQuote.json()).code, 'watch_sales_paused');
   const { watch: id, since } = watch.oracle.answer.exampleBody;
   const events = watch.events.filter(event => event.paddle === id && event.published > since);
   assert.equal(body.matched, events.length);

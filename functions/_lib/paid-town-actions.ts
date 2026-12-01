@@ -206,6 +206,8 @@ export function attachPaidIntent(response: Response, intentId: string): Response
 }
 
 export function publicPaidIntent(row: PaidIntentRow): Record<string, unknown> {
+  const result = row.result_json ? JSON.parse(row.result_json) : null;
+  const freeWatch = result?.state === 'no_published_changes' && result?.transactionSent === false;
   return {
     id: row.id,
     action: row.action,
@@ -213,7 +215,7 @@ export function publicPaidIntent(row: PaidIntentRow): Record<string, unknown> {
     actionCompleted: row.status === 'succeeded',
     charged: row.status === 'settling' || row.status === 'settlement_ambiguous'
       ? 'unknown'
-      : ['settled', 'acting', 'action_failed', 'succeeded'].includes(row.status),
+      : !freeWatch && ['settled', 'acting', 'action_failed', 'succeeded'].includes(row.status),
     ambiguous: row.status === 'settling' || row.status === 'settlement_ambiguous',
     resumable: row.status === 'settled' || row.status === 'action_failed',
     statusUrl: `/api/actions/${row.id}`,
@@ -223,13 +225,13 @@ export function publicPaidIntent(row: PaidIntentRow): Record<string, unknown> {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     ...(row.error ? { error: row.error } : {}),
-    ...(row.result_json ? { result: JSON.parse(row.result_json) as unknown } : {}),
+    ...(result !== null ? { result } : {}),
   };
 }
 
-export type PaidIntentTable = "paid_action_intents" | "nouns_battler_records";
+export type PaidIntentTable = "paid_action_intents" | "nouns_battler_records" | "paddle_watch_intents";
 function checkedIntentTable(table: PaidIntentTable): PaidIntentTable {
-  if (table !== "paid_action_intents" && table !== "nouns_battler_records") throw new Error("invalid-intent-table");
+  if (table !== "paid_action_intents" && table !== "nouns_battler_records" && table !== "paddle_watch_intents") throw new Error("invalid-intent-table");
   return table;
 }
 
@@ -255,21 +257,23 @@ export async function beginPaidIntent(
   action: string,
   payload: Record<string, unknown>,
   table: PaidIntentTable = "paid_action_intents",
+  credential?: { internalKey: string; headerHash: string },
 ): Promise<BeginPaidIntentResult> {
   checkedIntentTable(table);
   if (!request.headers.get('Payment-Signature')) return { kind: 'quote' };
-  const idempotencyKey = request.headers.get('Idempotency-Key')?.trim() ?? '';
-  if (!/^[A-Za-z0-9._:-]{8,128}$/u.test(idempotencyKey)) {
+  const idempotencyKey = credential?.internalKey ?? request.headers.get('Idempotency-Key')?.trim() ?? '';
+  if (!credential && !/^[A-Za-z0-9._:-]{8,128}$/u.test(idempotencyKey)) {
     return {
       kind: 'response',
       response: paidJson({ ok: false, error: 'A stable Idempotency-Key header (8-128 characters) is required.' }, 400),
     };
   }
-  const requestJson = canonicalJson(payload);
+  const requestJson = canonicalJson(credential ? { payload, paymentHeaderHash: credential.headerHash } : payload);
   const requestHash = await hashAgentActionRequest(action, payload);
   const identity = await verifyAgentRequest(db, request, requestHash, `action:${action}`);
   if (identity.response) return { kind: 'response', response: identity.response };
-  const id = `pai_${crypto.randomUUID().replaceAll('-', '')}`;
+  const prefix = table === 'paddle_watch_intents' ? 'pwi' : 'pai';
+  const id = `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
   const now = new Date().toISOString();
   await db.prepare(`
     INSERT INTO ${table}
@@ -293,7 +297,7 @@ export async function beginPaidIntent(
       response: paidIntentJson(intent.id, { ok: false, error: 'agent-identity-conflict' }, 403),
     };
   }
-  if (intent.request_hash !== requestHash) {
+  if (intent.request_hash !== requestHash || (credential && intent.request_json !== requestJson)) {
     return {
       kind: 'response',
       response: paidIntentJson(intent.id, {

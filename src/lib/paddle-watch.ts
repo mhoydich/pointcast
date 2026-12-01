@@ -1,4 +1,5 @@
 import { sha256, toBytes } from 'viem/utils';
+import { validWatchDay } from './paddle-watch-share';
 import {
   CHANGES, PADDLES, PADDLE_REGISTER_URL, type Change, type Paddle, type RegisterCorrection, type TimelineEvent,
 } from './paddle-register';
@@ -28,18 +29,12 @@ export interface PaddleWatchEvent {
   };
 }
 
-function isDay(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
-  const day = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
-}
-
 function isSource(url: string | undefined | null): url is string {
   return typeof url === 'string' && /^https?:\/\//i.test(url) && URL.canParse(url);
 }
 
 function hasEvidence(event: TimelineEvent): event is TimelineEvent & { source: string } {
-  return isDay(event.date) && isSource(event.source) && !!event.text;
+  return validWatchDay(event.date) && isSource(event.source) && !!event.text;
 }
 
 // A timeline is context, never an independent publication. Only attach entries
@@ -72,7 +67,7 @@ export function registerWatchEvents(changes: Change[], paddles: Paddle[]): Paddl
   const events = new Map<string, PaddleWatchEvent>();
   for (const change of changes) {
     const paddle = change.paddle && models.get(change.paddle);
-    if (!paddle || !isDay(change.date) || !isSource(change.source) || !change.text.trim()) continue;
+    if (!paddle || !validWatchDay(change.date) || !isSource(change.source) || !change.text.trim()) continue;
     const evidence = evidenceFor(change, paddle);
     const digest = sha256(toBytes(JSON.stringify([paddle.id, change.date, change.kind, change.text, change.source])));
     const event: PaddleWatchEvent = {
@@ -107,7 +102,7 @@ export function parsePaddleWatchQuery(body: unknown): PaddleWatchQuery | string 
   const params = body as Record<string, unknown>;
   const paddle = params.watch ?? params.paddle;
   if (typeof paddle !== 'string' || !modelsById.has(paddle)) return 'watch must be an exact paddle ID from the register';
-  if (!isDay(params.since)) return 'since must be a valid UTC calendar day in YYYY-MM-DD format';
+  if (!validWatchDay(params.since)) return 'since must be a valid UTC calendar day in YYYY-MM-DD format';
   return { paddle, since: params.since };
 }
 

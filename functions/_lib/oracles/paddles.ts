@@ -62,6 +62,7 @@ export const PADDLE_ORACLE: OracleSpec<Purchase> = {
   fromParams: purchaseFromParams,
   conditionalOffer: {
     matches: isWatch,
+    enabled: (env) => env.X402_PADDLE_WATCH_ENABLED === 'true',
     empty(query) {
       if (!('watch' in query)) return null;
       const summary = watchSummary(query);

@@ -24,10 +24,10 @@ export const GET = () => Response.json({
       method: 'POST',
       url: ORACLE_ENDPOINT,
       exampleBody: example,
-      price: '0.01 USDC for a nonempty answer',
+      price: '0.01 USDC for a nonempty answer when sales are enabled',
       network: 'eip155:42793',
       paymentGuide: 'https://pointcast.xyz/x402',
-      instructions: 'Preview first. To buy, use the Etherlink payment profile from the 402 response and send a stable Idempotency-Key with the signed request.',
+      instructions: 'Send the example body without a payment header to check availability. HTTP 402 quotes a purchase, HTTP 200 can report an empty window for free, and watch_sales_paused means sales are closed. For a purchase, follow the returned Etherlink profile. Omit Idempotency-Key so Watch derives it. To recover the same result, resend the identical body and Payment-Signature header.',
     },
   },
 }, { headers: { 'Access-Control-Allow-Origin': '*' } });

@@ -28,7 +28,7 @@ import {
   settlementWasAmbiguous,
   updatePaidIntent,
 } from './paid-town-actions.ts';
-import { finalizeX402Receipt, withX402, x402TransactionHash, X402PreSettlementError } from './x402-gate.ts';
+import { finalizeX402Receipt, withX402, x402AuthorizationSummary, x402TransactionHash, X402PreSettlementError } from './x402-gate.ts';
 import {
   authorizationUsed,
   BASE_HEADERS,
@@ -43,7 +43,7 @@ import {
   type BaseRailEnv,
   type FacilitatorLike,
 } from './x402-base.ts';
-import { canonicalJson, importReceiptPrivateKey, signCanonicalPayload, X402_TREASURY_AGENT_ID, X402_TREASURY_PUBLIC_KEY } from '../../src/lib/x402.ts';
+import { canonicalJson, decodeBase64Json, importReceiptPrivateKey, signCanonicalPayload, X402_TREASURY_AGENT_ID, X402_TREASURY_PUBLIC_KEY } from '../../src/lib/x402.ts';
 
 import { OracleUnavailable } from './oracle-errors.ts';
 
@@ -75,6 +75,7 @@ export interface OracleSpec<Q> {
   /** For conditional products, a buyer can discover an empty result before authorizing. */
   conditionalOffer?: {
     matches(input: unknown): boolean;
+    enabled(env: OracleEnv): boolean;
     empty(query: Q): Record<string, unknown> | null;
   };
   answer(query: Q, env: OracleEnv): Promise<Record<string, unknown>>;
@@ -90,7 +91,7 @@ export interface OracleSpec<Q> {
   preview?(query: Q, env: OracleEnv): Promise<Record<string, unknown>> | Record<string, unknown>;
 }
 
-export type OracleEnv = Cloudflare.Env & BaseRailEnv & { AUTH_DB?: D1Database; X402_RECEIPT_SK?: string };
+export type OracleEnv = Cloudflare.Env & BaseRailEnv & { AUTH_DB?: D1Database; X402_RECEIPT_SK?: string; X402_PADDLE_WATCH_ENABLED?: string };
 
 export interface OracleOptions {
   expectedPublicKey?: string;
@@ -148,14 +149,17 @@ const etherJson: JsonResponse = (body, status, extra) => {
   return response;
 };
 
-function checkConditionalOffer<Q>(spec: OracleSpec<Q>, input: unknown, json: JsonResponse): Response | null {
+function checkConditionalOffer<Q>(spec: OracleSpec<Q>, input: unknown, env: OracleEnv, json: JsonResponse): Response | null {
   const offer = spec.conditionalOffer;
   if (!offer?.matches(input)) return null;
   const query = spec.parse(input);
   if (typeof query === 'string') return json({ ok: false, code: 'invalid_question', error: query, transactionSent: false }, 400);
   try {
     const empty = offer.empty(query);
-    return empty ? json({ ok: true, ...empty, transactionSent: false }, 200) : null;
+    if (empty) return json({ ok: true, ...empty, transactionSent: false }, 200);
+    return offer.enabled(env) ? null : json({
+      ok: false, code: 'watch_sales_paused', state: 'watch_sales_paused', transactionSent: false,
+    }, 503);
   } catch (error) {
     return unavailable(error, json);
   }
@@ -195,13 +199,60 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
   }
   const query = spec.parse(input);
   if (typeof query === 'string') return paidJson({ ok: false, error: query }, 400);
+  const conditional = spec.conditionalOffer?.matches(input);
+  if (conditional && !paying) {
+    const refusal = checkConditionalOffer(spec, input, env, etherJson);
+    if (refusal) return refusal;
+  }
   if (!env.AUTH_DB) return paidJson({ ok: false, error: 'The split ledger is unavailable; no payment was submitted.' }, 503);
 
-  const begun = await beginPaidIntent(request, env.AUTH_DB, spec.action, { ...(query as object) });
+  let credential: { internalKey: string; headerHash: string } | undefined;
+  if (conditional && paying) {
+    const header = request.headers.get('Payment-Signature')!;
+    const permit = x402AuthorizationSummary(header);
+    const signature = permit && decodeBase64Json(header)?.payload?.signature;
+    if (!permit || typeof signature !== 'string' || !/^0x(?:[a-f\d]{2})+$/i.test(signature)) {
+      return paidJson({ ok: false, code: 'invalid_watch_authorization', transactionSent: false }, 400);
+    }
+    const headerHash = await sha256Hex(header);
+    const suppliedKey = request.headers.get('Idempotency-Key');
+    if (suppliedKey !== null && suppliedKey !== headerHash) {
+      return paidJson({ ok: false, code: 'watch_payment_key_mismatch', transactionSent: false }, 409);
+    }
+    // Scope the private storage key to the credential, never a caller-chosen key or a public nonce.
+    // Re-encoding the same signature finds the same row; the stored header hash then rejects it.
+    const proof = canonicalJson([permit.network, permit.owner, permit.nonce, signature.toLowerCase()]);
+    credential = { internalKey: '~watch:' + await sha256Hex(proof), headerHash };
+  }
+  const table = conditional ? 'paddle_watch_intents' : 'paid_action_intents';
+  let begun;
+  try {
+    if (credential && !spec.conditionalOffer!.enabled(env)) {
+      const prior = await env.AUTH_DB.prepare(`SELECT id FROM paddle_watch_intents WHERE action = ? AND idempotency_key = ?`)
+        .bind(spec.action, credential.internalKey).first();
+      if (!prior) {
+        const refusal = checkConditionalOffer(spec, input, env, etherJson);
+        if (refusal && refusal.status !== 200) return refusal;
+      }
+    }
+    begun = await beginPaidIntent(request, env.AUTH_DB, spec.action, { ...(query as object) }, table, credential);
+  } catch (error) {
+    if (!conditional) throw error;
+    return paidJson({ ok: false, code: 'watch_ledger_unavailable', transactionSent: false }, 503);
+  }
   if (begun.kind === 'response') return begun.response;
   const intentId = begun.kind === 'quote' ? null : begun.intent.id;
-  if (begun.kind !== 'resume') {
-    const refusal = checkConditionalOffer(spec, input, etherJson);
+  if (begun.kind === 'settle' && conditional) {
+    const refusal = checkConditionalOffer(spec, input, env, etherJson);
+    if (refusal?.status === 200) {
+      // Compete with acquirePaidSettlement on the same row. An acknowledged free answer is final.
+      const saved = await env.AUTH_DB.prepare(`
+        UPDATE paddle_watch_intents SET status = 'succeeded', result_json = ?, updated_at = ?
+        WHERE id = ? AND status IN ('created', 'settlement_failed') RETURNING id
+      `).bind(await refusal.clone().text(), new Date().toISOString(), begun.intent.id).first<{ id: string }>().catch(() => undefined);
+      if (saved === undefined) return paidJson({ ok: false, code: 'watch_ledger_unavailable', transactionSent: false }, 503);
+      if (!saved) return paidIntentJson(begun.intent.id, { ok: false, code: 'purchase_in_progress' }, 202);
+    }
     if (refusal) return refusal;
   }
 
@@ -212,6 +263,7 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
     catch (error) { return unavailable(error, etherJson); }
   }
 
+  let acquiredSettlement = false;
   let gate;
   if (begun.kind === 'resume') {
     gate = { settled: true as const, response: new Response(null, { headers: PAID_ACTION_HEADERS }), ...begun.settlement };
@@ -224,7 +276,8 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
       agentId: begun.kind === 'quote' ? null : begun.intent.agent_id,
       ...(intentId ? {
         beforeSettlement: async () => {
-          if (!await acquirePaidSettlement(env.AUTH_DB!, intentId)) {
+          acquiredSettlement = await acquirePaidSettlement(env.AUTH_DB!, intentId, table);
+          if (!acquiredSettlement) {
             throw new X402PreSettlementError(202, { ok: false, error: 'action-already-in-progress' });
           }
         },
@@ -232,10 +285,10 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
     });
     if (!gate.settled) {
       if (!intentId) return gate.response;
-      if (gate.response.status === 202) return attachPaidIntent(gate.response, intentId);
+      if (gate.response.status === 202 || (conditional && !acquiredSettlement)) return attachPaidIntent(gate.response, intentId);
       await updatePaidIntent(env.AUTH_DB, intentId,
         settlementWasAmbiguous(gate.response) ? 'settlement_ambiguous' : 'settlement_failed',
-        { error: `settlement-response-${gate.response.status}` });
+        { error: `settlement-response-${gate.response.status}` }, table);
       return attachPaidIntent(gate.response, intentId);
     }
     if (intentId) {
@@ -243,19 +296,19 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
         txHash: x402TransactionHash(gate.receipt),
         agentId: begun.kind === 'quote' ? null : begun.intent.agent_id,
         settlement: { receipt: gate.receipt, receiptHash: gate.receiptHash, payer: gate.payer, split: gate.split,
-          ...(answer && spec.conditionalOffer?.matches(input) ? { oracleAnswer: answer } : {}),
+          ...(answer && conditional ? { oracleAnswer: answer } : {}),
         },
-      });
+      }, table);
     }
   }
 
   if (!intentId) return gate.response;
-  await updatePaidIntent(env.AUTH_DB, intentId, 'acting');
+  await updatePaidIntent(env.AUTH_DB, intentId, 'acting', {}, table);
   // Older settled intents may lack a saved answer.
   if (!answer) {
     try { answer = await computeAnswer(spec, query, env); }
     catch (error) {
-      await updatePaidIntent(env.AUTH_DB, intentId, 'action_failed', { error: 'answer-unavailable-after-settlement' });
+      await updatePaidIntent(env.AUTH_DB, intentId, 'action_failed', { error: 'answer-unavailable-after-settlement' }, table);
       return unavailable(error, (b, s, e) => paidIntentJson(intentId, b, s, new Headers(e)));
     }
   }
@@ -267,7 +320,7 @@ export async function handleEtherlinkOracle<Q>(spec: OracleSpec<Q>, request: Req
   await updatePaidIntent(env.AUTH_DB, intentId, 'succeeded', {
     settlement: { receipt: gate.receipt, receiptHash: gate.receiptHash, payer: gate.payer, split: gate.split },
     result,
-  });
+  }, table);
   return paidIntentJson(intentId, result, 200, gate.response.headers);
 }
 
@@ -279,7 +332,7 @@ export async function handleEtherlinkGet<Q>(spec: OracleSpec<Q>, request: Reques
     if (spec.conditionalOffer?.matches(input) && request.headers.has('Payment-Signature')) {
       return etherJson({ ok: false, code: 'post_required', error: 'Submit a paid question with POST.', transactionSent: false }, 405, { Allow: 'POST' });
     }
-    const refusal = checkConditionalOffer(spec, input, etherJson);
+    const refusal = checkConditionalOffer(spec, input, env, etherJson);
     if (refusal) return refusal;
     if (!env.AUTH_DB) return paidJson({ ok: false, error: 'The split ledger is unavailable; no payment was submitted.' }, 503);
     return (await withX402(request, env, { ...gateCopy(spec as OracleSpec<unknown>), expectedPublicKey: options.expectedPublicKey })).response;
@@ -288,10 +341,14 @@ export async function handleEtherlinkGet<Q>(spec: OracleSpec<Q>, request: Reques
   const query = spec.parse(spec.fromParams(url.searchParams));
   if (typeof query === 'string') return paidJson({ ok: false, error: query }, 400);
   try {
+    const preview = await spec.preview(query, env);
+    const watchPreview = spec.conditionalOffer?.matches(spec.fromParams(url.searchParams));
     return paidJson({
       ok: true, preview: true,
       note: `Free preview only. Pay 0.01 USDC at ${etherlinkEndpoint(spec as OracleSpec<unknown>)} (Etherlink) or ${baseEndpoint(spec as OracleSpec<unknown>)} (Base) for the full answer.`,
-      ...(await spec.preview(query, env)),
+      ...preview,
+      ...(watchPreview ? { salesEnabled: spec.conditionalOffer!.enabled(env) } : {}),
+      ...(watchPreview && preview.matched && !spec.conditionalOffer!.enabled(env) ? { note: 'Published changes are available to preview. Paid Watch sales are paused.' } : {}),
     });
   } catch (error) {
     return unavailable(error, etherJson);
@@ -330,27 +387,33 @@ function baseRouteConfig(spec: OracleSpec<unknown>) {
 export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request, env: OracleEnv, options: OracleOptions = {}): Promise<Response> {
   const s = spec as OracleSpec<unknown>;
   const intentAction = `${spec.action}-base`;
+  const url = new URL(request.url);
+  const input = spec.fromParams(url.searchParams);
+  const context = baseRequestContext(request);
+  const conditional = spec.conditionalOffer?.matches(input);
+  const table = conditional ? 'paddle_watch_intents' : 'paid_action_intents';
+  if (conditional && !context.paymentHeader) {
+    const refusal = checkConditionalOffer(spec, input, env, baseJson);
+    if (refusal) return refusal;
+  }
   const cfg = baseRailConfig(env);
-  if (!cfg.ready) {
-    return baseJson({
-      ok: false, code: 'base_rail_not_configured', state: cfg.state, transactionSent: false,
+  const closedRail = (state: string) => baseJson({
+      ok: false, code: 'base_rail_not_configured', state, transactionSent: false,
       etherlink: `POST ${etherlinkEndpoint(s)} answers the same questions on Etherlink today.`,
     }, 503);
-  }
+  if (!cfg.ready && !conditional) return closedRail(cfg.state);
   if (!env.AUTH_DB) return baseJson({ ok: false, code: 'ledger_unavailable', transactionSent: false }, 503);
   const db = env.AUTH_DB;
-  const url = new URL(request.url);
-  const context = baseRequestContext(request);
   const identity = eip3009Identity(context.paymentHeader);
   const key = identity ? `${identity.from.toLowerCase()}:${identity.nonce.toLowerCase()}` : null;
   const checkUsed = options.authorizationUsed ?? authorizationUsed;
 
-  const readRow = () => db.prepare(`SELECT status, request_hash, result_json, tx_hash, updated_at FROM paid_action_intents WHERE action = ? AND idempotency_key = ?`)
+  const readRow = () => db.prepare(`SELECT status, request_hash, result_json, tx_hash, updated_at FROM ${table} WHERE action = ? AND idempotency_key = ?`)
     .bind(intentAction, key).first<Row>();
   const setRow = (status: string, fields: { result?: unknown; tx?: string | null; error?: string | null } = {}, onlyFrom?: string[]) => {
     const guard = onlyFrom?.length ? ` AND status IN (${onlyFrom.map(() => '?').join(', ')})` : '';
     return db.prepare(`
-      UPDATE paid_action_intents
+      UPDATE ${table}
       SET status = ?, result_json = COALESCE(?, result_json), tx_hash = COALESCE(?, tx_hash), error = ?, updated_at = ?
       WHERE action = ? AND idempotency_key = ?${guard}
     `).bind(status, fields.result === undefined ? null : JSON.stringify(fields.result), fields.tx ?? null, fields.error ?? null,
@@ -360,17 +423,21 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
 
   // A resent payment: hand back what it already bought. The payer and nonce are public
   // on Base once settled, so the resend must carry the byte-identical payment header.
-  const input = spec.fromParams(url.searchParams);
-  const conditional = spec.conditionalOffer?.matches(input);
   // Bind a conditional purchase to the exact model and window as well as its payment header.
   const replayBinding = conditional ? canonicalJson(input) + '\n' : '';
   const headerHash = context.paymentHeader ? await sha256Hex(replayBinding + context.paymentHeader) : null;
   if (key) {
-    const found = await readRow();
+    let found: Row | null;
+    try { found = await readRow(); }
+    catch (error) {
+      if (!conditional) throw error;
+      return baseJson({ ok: false, code: 'watch_ledger_unavailable', transactionSent: false }, 503);
+    }
     const row = found && found.request_hash === headerHash ? found : null;
     if (found && !row) return baseJson({ ok: false, code: 'authorization_already_bound', transactionSent: false }, 409);
     if (row?.status === 'succeeded') return stored(row);
     if (row?.status === 'settling') {
+      if (conditional) return baseJson({ ok: false, code: 'settlement_pending', reason: 'transfer_confirmation_required' }, 202);
       const used = await checkUsed(identity!.from, identity!.nonce);
       if (used === true) {
         await setRow('succeeded', {}, ['settling']);
@@ -383,8 +450,10 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
     }
   }
 
-  const refusal = checkConditionalOffer(spec, input, baseJson);
-  if (refusal) return refusal;
+  const refusal = context.paymentHeader ? checkConditionalOffer(spec, input, env, baseJson) : null;
+  const free = refusal?.status === 200;
+  if (refusal && !free) return refusal;
+  if (!cfg.ready) return closedRail(cfg.state);
 
   let server;
   let payment;
@@ -419,36 +488,45 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
     await cancel(400);
     return baseJson({ ok: false, code: 'invalid_question', error: query, transactionSent: false }, 400);
   }
-  let answer: Record<string, unknown>;
-  try { answer = await computeAnswer(spec, query, env); }
-  catch (error) {
-    await cancel(503);
-    return unavailable(error, baseJson);
+  let result: Record<string, unknown>;
+  if (free) {
+    // Verify the credential and its resource before reserving a public payer/nonce for a free outcome.
+    await cancel(200);
+    result = await refusal!.json() as Record<string, unknown>;
+  } else {
+    try {
+      result = { ok: true, action: spec.action, oracle: spec.id, rail: 'base', result: await computeAnswer(spec, query, env) };
+    } catch (error) {
+      await cancel(503);
+      return unavailable(error, baseJson);
+    }
   }
-
-  const result = { ok: true, action: spec.action, oracle: spec.id, rail: 'base', result: answer };
   const now = new Date().toISOString();
   try {
     await db.prepare(`
-      INSERT INTO paid_action_intents
+      INSERT INTO ${table}
         (id, action, idempotency_key, request_hash, request_json, status, capacity_key,
          settlement_json, result_json, tx_hash, agent_id, error, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, 'created', NULL, NULL, ?, NULL, NULL, NULL, ?, ?)
       ON CONFLICT(action, idempotency_key) DO NOTHING
-    `).bind(`pai_${crypto.randomUUID().replaceAll('-', '')}`, intentAction, key, headerHash, JSON.stringify(query), JSON.stringify(result), now, now).run();
+    `).bind(`${conditional ? 'pwi' : 'pai'}_${crypto.randomUUID().replaceAll('-', '')}`, intentAction, key, headerHash, JSON.stringify(query), JSON.stringify(result), now, now).run();
     const won = await db.prepare(`
-      UPDATE paid_action_intents SET status = 'settling', result_json = ?, error = NULL, updated_at = ?
-      WHERE action = ? AND idempotency_key = ? AND status IN ('created', 'settlement_failed')
+      UPDATE ${table} SET status = '${free ? 'succeeded' : 'settling'}', result_json = ?, error = NULL, updated_at = ?
+      WHERE action = ? AND idempotency_key = ? AND request_hash = ? AND status IN ('created', 'settlement_failed')
       RETURNING id
-    `).bind(JSON.stringify(result), now, intentAction, key).first<{ id: string }>();
+    `).bind(JSON.stringify(result), now, intentAction, key, headerHash).first<{ id: string }>();
     if (!won) {
-      await cancel(409);
+      if (!free) await cancel(409);
+      const winner = await readRow();
+      if (winner?.request_hash !== headerHash) return baseJson({ ok: false, code: 'authorization_already_bound', transactionSent: false }, 409);
+      if (winner?.status === 'succeeded') return stored(winner);
       return baseJson({ ok: false, code: 'settlement_pending', retry: 'This payment is already being settled. Resend the same request in a minute.' }, 202);
     }
   } catch {
-    await cancel(503);
+    if (!free) await cancel(503);
     return baseJson({ ok: false, code: 'ledger_unavailable', transactionSent: false }, 503);
   }
+  if (free) return baseJson(result);
 
   let settled;
   try {
@@ -466,9 +544,10 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
     // The SDK reports timeouts and real rejections the same way, so ask the chain.
     // If the authorization was used, the payer paid: answer. Otherwise keep the row
     // 'settling' so a resend re-checks the chain before anything settles again.
+    if (conditional) return baseJson({ ok: false, code: 'settlement_pending', reason: 'transfer_confirmation_required' }, 202);
     const used = await checkUsed(identity!.from, identity!.nonce);
     if (used !== true) {
-      await db.prepare(`UPDATE paid_action_intents SET error = ?, updated_at = ? WHERE action = ? AND idempotency_key = ? AND status = 'settling'`)
+      await db.prepare(`UPDATE ${table} SET error = ?, updated_at = ? WHERE action = ? AND idempotency_key = ? AND status = 'settling'`)
         .bind(String(settled.errorReason).slice(0, 200), new Date().toISOString(), intentAction, key).run().catch(() => undefined);
       return protocolResponse(settled.response);
     }
@@ -476,6 +555,32 @@ export async function handleBaseOracle<Q>(spec: OracleSpec<Q>, request: Request,
   }
 
   const final = { ...result, payment: { network: BASE_NETWORK, transaction: tx, payer: settled.payer || identity!.from, amount: '0.01 USDC' } };
+  if (conditional) {
+    if (!tx) return baseJson({ ok: false, code: 'settlement_pending', reason: 'transfer_confirmation_required' }, 202);
+    const receiptHash = await sha256Hex('base:' + tx.toLowerCase());
+    try {
+      // Commit delivery and the contributor's split together, using the ledger's 64-hex identity.
+      const [delivery] = await db.batch([
+        db.prepare(`UPDATE paddle_watch_intents SET status = 'succeeded', result_json = ?, tx_hash = ?, updated_at = ?
+          WHERE action = ? AND idempotency_key = ? AND request_hash = ? AND status = 'settling'`)
+          .bind(JSON.stringify(final), tx, new Date().toISOString(), intentAction, key, headerHash),
+        db.prepare(`INSERT INTO splits (receipt_hash, action, amount_units, house_units, network_units, maker, maker_address, settled_at)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM paddle_watch_intents
+          WHERE action = ? AND idempotency_key = ? AND request_hash = ? AND status = 'succeeded' AND tx_hash = ?
+          ON CONFLICT(receipt_hash) DO NOTHING`)
+          .bind(receiptHash, spec.action, 10000, 5000, 5000, spec.contributor.name, spec.contributor.address ?? null,
+            new Date().toISOString(), intentAction, key, headerHash, tx),
+      ]);
+      if (delivery.meta.changes !== 1) {
+        const prior = await readRow();
+        if (prior?.status === 'succeeded' && prior.request_hash === headerHash && prior.tx_hash === tx) return stored(prior);
+        return baseJson({ ok: false, code: 'settlement_pending', transaction: tx, reason: 'delivery_conflict' }, 202);
+      }
+    } catch {
+      return baseJson({ ok: false, code: 'settlement_pending', transaction: tx, reason: 'delivery_ledger_unavailable' }, 202);
+    }
+    return baseJson(final, 200, settled.headers);
+  }
   await setRow('succeeded', { result: final, tx }, ['settling']).catch(() => undefined);
   // The split ledger (and data-dividend record): tx hash is the unique key, or payer + nonce
   // when the chain confirmed the payment but the facilitator lost the hash.

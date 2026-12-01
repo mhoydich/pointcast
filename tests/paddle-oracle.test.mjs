@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 import { createServer } from 'vite';
 
@@ -45,10 +45,17 @@ function payFor(terms, nonce) {
 class DB {
   constructor() { this.intents = new Map(); this.splits = new Map(); }
   prepare(sql) {
-    const db = this; const q = sql.replace(/\s+/gu, ' ').trim(); let a = [];
+    const db = this; const q = sql.replaceAll('paddle_watch_intents', 'paid_action_intents').replace(/\s+/gu, ' ').trim(); let a = [];
     return {
       bind(...args) { a = args; return this; },
       async first() {
+        if (q.startsWith('SELECT id FROM paid_action_intents')) return [...db.intents.values()].find((r) => r.action === a[0] && r.idempotency_key === a[1]) ?? null;
+        if (q.startsWith("UPDATE paid_action_intents SET status = 'succeeded'") && q.includes('RETURNING id')) {
+          const row = db.intents.get(a[2]);
+          if (!row || !['created', 'settlement_failed'].includes(row.status)) return null;
+          Object.assign(row, { status: 'succeeded', result_json: a[0], updated_at: a[1] });
+          return { id: row.id };
+        }
         if (q.startsWith('UPDATE paid_action_intents') && q.includes('RETURNING id')) {
           const row = db.intents.get(a[1]);
           if (!row || !['created', 'settlement_failed'].includes(row.status)) return null;
@@ -213,7 +220,7 @@ test('Etherlink Watch previews, quotes and delivers one exact window; empty wind
   const m = await load(); t.after(m.close);
   const kp = keypair();
   const db = new DB();
-  const env = { AUTH_DB: db, X402_RECEIPT_SK: kp.sk, X402_MODE: 'test' };
+  const env = { AUTH_DB: db, X402_RECEIPT_SK: kp.sk, X402_MODE: 'test', X402_PADDLE_WATCH_ENABLED: 'true' };
   const opts = { expectedPublicKey: kp.pk };
   const body = { watch: 'rpm-jade', since: '2026-11-29' };
   const empty = { ...body, since: '2026-11-30' };
@@ -230,16 +237,22 @@ test('Etherlink Watch previews, quotes and delivers one exact window; empty wind
   assert.equal(summary.state, 'published_changes');
   assert.equal(summary.matched, 1);
   assert.equal(summary.events, undefined);
+  const pausedEnv = { ...env, X402_PADDLE_WATCH_ENABLED: undefined };
+  for (const response of [await m.handleAgentOracle(post(body), pausedEnv, opts), await m.handleOracleGet(get(qs), pausedEnv, opts)]) {
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, 'watch_sales_paused');
+  }
   const offer = await m.handleAgentOracle(post(body), env, opts);
   assert.equal(offer.status, 402);
   const terms = decodeBase64Json(offer.headers.get('Payment-Required'));
   assert.equal(terms.accepts[0].amount, '10000');
-  const payment = { 'Payment-Signature': payFor(terms, 27), 'Idempotency-Key': 'watch-jade-order01' };
+  const payment = { 'Payment-Signature': payFor(terms, 27) };
+  const emptyPayment = { 'Payment-Signature': payFor(terms, 28) };
   for (const res of [
     await m.handleOracleGet(get('preview=1&' + new URLSearchParams(empty)), {}, opts),
     await m.handleOracleGet(get(new URLSearchParams(empty)), env, opts),
     await m.handleAgentOracle(post(empty), env, opts),
-    await m.handleAgentOracle(post(empty, { ...payment, 'Idempotency-Key': 'watch-empty-0001' }), env, opts),
+    await m.handleAgentOracle(post(empty, emptyPayment), env, opts),
   ]) {
     assert.equal(res.status, 200);
     assert.equal((await res.json()).state, 'no_published_changes');
@@ -250,7 +263,8 @@ test('Etherlink Watch previews, quotes and delivers one exact window; empty wind
   }
   assert.equal((await m.handleOracleGet(get(qs + '&watch=rpm-jade&preview=1'), env, opts)).status, 400);
   assert.equal((await m.handleOracleGet(get(qs, payment), env, opts)).status, 405);
-  assert.equal((await m.handleAgentOracle(post(body, { 'Payment-Signature': payment['Payment-Signature'] }), env, opts)).status, 400);
+  assert.equal((await m.handleAgentOracle(post(body, { ...payment, 'Idempotency-Key': 'other-order' }), env, opts)).status, 409);
+  assert.equal((await m.handleAgentOracle(post(body, emptyPayment), env, opts)).status, 409);
   assert.equal(settle.mock.callCount(), 0);
 
   const paid = await m.handleAgentOracle(post(body, payment), env, opts);
@@ -259,7 +273,8 @@ test('Etherlink Watch previews, quotes and delivers one exact window; empty wind
   assert.equal(packet.result.answer.events[0].published, '2026-11-30');
   assert.equal(packet.result.answer.events[0].evidence.length, 4);
   assert.equal(packet.result.attestation.signed, true);
-  const again = await m.handleAgentOracle(post(body, payment), env, opts);
+  const exactKey = createHash('sha256').update(payment['Payment-Signature']).digest('hex');
+  const again = await m.handleAgentOracle(post(body, { ...payment, 'Idempotency-Key': exactKey }), pausedEnv, opts);
   assert.deepEqual((await again.json()).result, packet.result);
   assert.equal((await m.handleAgentOracle(post(empty, payment), env, opts)).status, 409);
   assert.equal(db.splits.size, 1);
@@ -279,7 +294,7 @@ test('an unavailable Watch register never initiates a payment, and a settled ans
   const db = new DB();
   const kp = keypair();
   const opts = { expectedPublicKey: kp.pk };
-  const env = { AUTH_DB: db, X402_RECEIPT_SK: kp.sk, X402_MODE: 'test', CDP_API_KEY_ID: 'watch-outage', CDP_API_KEY_SECRET: 'test-secret' };
+  const env = { AUTH_DB: db, X402_RECEIPT_SK: kp.sk, X402_MODE: 'test', X402_PADDLE_WATCH_ENABLED: 'true', CDP_API_KEY_ID: 'watch-outage', CDP_API_KEY_SECRET: 'test-secret' };
   const query = { watch: 'rpm-jade', since: '2026-11-29' };
   const params = new URLSearchParams(query);
   const settle = t.mock.method(globalThis, 'fetch', async (url) => {
@@ -288,7 +303,7 @@ test('an unavailable Watch register never initiates a payment, and a settled ans
   });
   const offer = await handleEtherlinkOracle(PADDLE_ORACLE, post(query), env, opts);
   const terms = decodeBase64Json(offer.headers.get('Payment-Required'));
-  const headers = { 'Payment-Signature': payFor(terms, 31), 'Idempotency-Key': 'watch-recovery-01' };
+  const headers = { 'Payment-Signature': payFor(terms, 31) };
   for (const res of [
     await handleEtherlinkGet(unavailableSpec, new Request('https://pointcast.xyz/api/agent/oracle?preview=1&' + params), env, opts),
     await handleEtherlinkOracle(unavailableSpec, post(query, headers), env, opts),
@@ -309,7 +324,7 @@ test('an unavailable Watch register never initiates a payment, and a settled ans
   const snapshot = JSON.parse(row.settlement_json).oracleAnswer;
   assert.equal(snapshot.answer.matched, 1);
   db.failOnStatus = undefined;
-  const recovered = await handleEtherlinkOracle(unavailableSpec, post(query, headers), env, opts);
+  const recovered = await handleEtherlinkOracle(unavailableSpec, post(query, headers), { ...env, X402_PADDLE_WATCH_ENABLED: 'false' }, opts);
   assert.equal(recovered.status, 200);
   assert.deepEqual((await recovered.json()).result, snapshot);
   assert.equal(settle.mock.callCount(), 1);
