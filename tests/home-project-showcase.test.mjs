@@ -112,3 +112,21 @@ test('curated visuals resolve to existing verified catalog routes and original l
   assert.ok(new Set(ids.map(id => published.get(id).group)).size >= 4);
   assert.doesNotMatch(component, /href="\/chain/);
 });
+
+test('discovery rail opens with Rainy Sunday, then changes pace, and retains the separate toy catalog entry', () => {
+  const component = readFileSync(new URL('../src/components/HomeProjectShowcase.astro', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+  const catalog = JSON.parse(readFileSync(new URL('../src/data/home-latest-projects.json', import.meta.url), 'utf8'));
+  const ids = [...component.matchAll(/\{ id: '([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(ids.slice(0, 3), ['rainy-sunday', 'pocket-rocks', 'el-segundo-by-ear']);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(!ids.includes('hoydich-play'));
+  assert.doesNotMatch(home, /<HomeHoydichPlay\b/);
+  const verified = getPublishedProjects(catalog);
+  assert.equal(verified.find(row => row.id === 'hoydich-play')?.href, '/hoydich-play/');
+  for (const id of ['rainy-sunday', 'el-segundo-by-ear']) {
+    const row = verified.find(row => row.id === id);
+    assert.match(row.publication.receipt, /actions\/runs\/[0-9]+$/);
+    assert.equal(row.imageRights.source, 'https://pointcast.xyz' + row.image);
+  }
+});
