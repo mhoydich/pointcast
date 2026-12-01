@@ -200,6 +200,18 @@ interface SignalEntry {
  * Only the `global` DO instance ever receives a pull; room instances
  * carry a zeroed state and are omitted from the payload entirely.
  */
+interface TugPullResult {
+  ok: boolean;
+  reason?: 'rate-limited' | 'rope-busy' | 'storage-unavailable';
+  tug?: TugView;
+  retryAfter?: number;
+}
+interface QueuedPull {
+  side: 'human' | 'machine';
+  by: string;
+  finish: (result: TugPullResult) => void;
+}
+
 interface TugState {
   humanPulls: number;
   machinePulls: number;
@@ -351,7 +363,12 @@ const TUG_HALF_LIFE_MS = 90_000;
 const TUG_HUMAN_RATE = 10; // taps per puller per window
 const TUG_MACHINE_RATE = 6; // MCP pulls per agent per window
 const TUG_RATE_WINDOW_MS = 10_000;
-const MAX_TUG_RATE_KEYS = 500; // sweep the rate map above this size
+// Only the active ten-second window occupies memory. These are capacity
+// bounds for one global room; a busy room reports when to try again.
+const MAX_TUG_RATE_KEYS = 16_384;
+const MAX_TUG_QUEUE = 2048;
+const MAX_TUG_BATCH = 128;
+const TUG_COALESCE_MS = 8;
 const TUG_KNOT_EPSILON = 0.0005; // below this the rope is simply centred
 const TUG_STORAGE_KEY = 'tug:v1';
 const TUG_BURST_THRESHOLD = 0.6;
@@ -612,6 +629,8 @@ export class PresenceRoom {
   // one storage read across concurrent first-touch requests.
   tug: TugState | null = null;
   tugRate: Map<string, number[]> = new Map();
+  tugQueue: QueuedPull[] = [];
+  tugFlushing = false;
   tugHydrating: Promise<TugState> | null = null;
   bursts: BurstEvent[] = [];
   burstClientAt: Map<string, number> = new Map();
@@ -641,8 +660,12 @@ export class PresenceRoom {
     // { side: 'human' | 'machine', by?: string }. Everything else 405s.
     if (url.pathname.endsWith('/tug')) {
       if (request.method === 'GET') {
-        const state = await this.loadTug();
-        return Response.json({ ok: true, tug: this.viewTug(state, Date.now()), now: Date.now() });
+        try {
+          const state = await this.loadTug();
+          return Response.json({ ok: true, tug: this.viewTug(state, Date.now()), now: Date.now() });
+        } catch {
+          return Response.json({ ok: false, reason: 'storage-unavailable' }, { status: 503 });
+        }
       }
       if (request.method === 'POST') {
         let body: Record<string, unknown> = {};
@@ -657,7 +680,8 @@ export class PresenceRoom {
         const result = await this.applyTugPull(side, by);
         return Response.json(
           { ok: result.ok, reason: result.reason, tug: result.tug, now: Date.now() },
-          { status: result.ok ? 200 : 429 },
+          { status: result.ok ? 200 : result.reason === 'rate-limited' ? 429 : 503,
+            headers: result.retryAfter ? { 'Retry-After': String(result.retryAfter) } : {} },
         );
       }
       return new Response('Method Not Allowed', { status: 405 });
@@ -1108,24 +1132,16 @@ export class PresenceRoom {
 
   /**
    * Hydrate the rope from DO storage exactly once per instance lifetime.
-   * Concurrent callers share one read via `tugHydrating`. Never throws —
-   * a storage failure yields a centred rope rather than a 500 on a
-   * presence endpoint that every page on the site depends on.
+   * Concurrent callers share one read. A failed read must never initialize
+   * an empty rope over existing durable tallies.
    */
   async loadTug(): Promise<TugState> {
     if (this.tug) return this.tug;
     if (!this.tugHydrating) {
-      this.tugHydrating = (async () => {
-        const now = Date.now();
-        let stored: unknown;
-        try {
-          stored = await this.state.storage.get(TUG_STORAGE_KEY);
-        } catch {
-          stored = undefined;
-        }
-        if (!this.tug) this.tug = normalizeTugState(stored, now);
+      this.tugHydrating = this.state.storage.get(TUG_STORAGE_KEY).then((stored) => {
+        this.tug = normalizeTugState(stored, Date.now());
         return this.tug;
-      })();
+      }).finally(() => { this.tugHydrating = null; });
     }
     return this.tugHydrating;
   }
@@ -1144,84 +1160,106 @@ export class PresenceRoom {
     };
   }
 
-  /** Drop rate-window entries that have fully expired. Called on growth. */
-  sweepTugRate(now: number) {
-    if (this.tugRate.size <= MAX_TUG_RATE_KEYS) return;
-    for (const [key, stamps] of this.tugRate) {
-      const live = stamps.filter((t) => now - t <= TUG_RATE_WINDOW_MS);
-      if (live.length) this.tugRate.set(key, live);
-      else this.tugRate.delete(key);
+  applyTugPull(side: 'human' | 'machine', by: string): Promise<TugPullResult> {
+    if (this.tugQueue.length >= MAX_TUG_QUEUE) {
+      return Promise.resolve({ ok: false, reason: 'rope-busy', retryAfter: 1 });
     }
+    return new Promise(resolve => {
+      this.tugQueue.push({ side, by, finish: resolve });
+      if (!this.tugFlushing) {
+        this.tugFlushing = true;
+        setTimeout(() => { void this.drainTugQueue(); }, TUG_COALESCE_MS);
+      }
+    });
   }
 
-  /**
-   * Pull the rope. People pull toward −1, machines toward +1. The stored
-   * knot is decayed to now FIRST, then the pull is added, so a pull
-   * always lands relative to where the rope actually is rather than
-   * where it was when someone last touched it.
-   *
-   * The read-modify-write here is what /api/duel and /api/meadow cannot
-   * do in KV: `state` is one shared in-memory object inside a single
-   * Durable Object, mutated synchronously between awaits, so two pullers
-   * landing in the same millisecond both count. That is the entire
-   * reason this lives in the DO.
-   */
-  async applyTugPull(
-    side: 'human' | 'machine',
-    by: string,
-  ): Promise<{ ok: boolean; reason?: string; tug: TugView }> {
-    const state = await this.loadTug();
-    const now = Date.now();
-
-    const key = `${side}:${by}`;
-    const limit = side === 'machine' ? TUG_MACHINE_RATE : TUG_HUMAN_RATE;
-    const recent = (this.tugRate.get(key) ?? []).filter((t) => now - t <= TUG_RATE_WINDOW_MS);
-    if (recent.length >= limit) {
-      return { ok: false, reason: 'rate-limited', tug: this.viewTug(state, now) };
+  async drainTugQueue() {
+    while (this.tugQueue.length) {
+      const batch = this.tugQueue.splice(0, MAX_TUG_BATCH);
+      try {
+        await this.commitTugBatch(batch);
+      } catch {
+        for (const pull of batch) {
+          pull.finish({ ok: false, reason: 'storage-unavailable', retryAfter: 1 });
+        }
+      }
     }
-    recent.push(now);
-    this.tugRate.set(key, recent);
-    this.sweepTugRate(now);
+    this.tugFlushing = false;
+  }
 
-    const drifted = decayKnot(state.knot, now - state.updatedAt);
-    const delta = side === 'machine' ? TUG_MACHINE_PULL : -TUG_HUMAN_PULL;
-    state.knot = Math.max(-1, Math.min(1, drifted + delta));
-    if (side === 'machine') state.machinePulls += 1;
-    else state.humanPulls += 1;
-    state.updatedAt = now;
-    this.tug = state;
+  async commitTugBatch(batch: QueuedPull[]) {
+    const state = { ...await this.loadTug() };
+    const now = Date.now();
+    // Insertion order tracks the most recent accepted pull per identity.
+    for (const [key, stamps] of this.tugRate) {
+      if (now - stamps[stamps.length - 1] <= TUG_RATE_WINDOW_MS) break;
+      this.tugRate.delete(key);
+    }
+    const staged = new Map<string, number[]>();
+    let newKeys = 0;
+    const results: TugPullResult[] = [];
+    let crossing: QueuedPull | undefined;
+    let crossingKnot = 0;
+    for (const pull of batch) {
+      const { side, by } = pull;
+      const key = `${side}:${by}`;
+      const prior = staged.get(key) ?? this.tugRate.get(key);
+      if (!prior && this.tugRate.size + newKeys >= MAX_TUG_RATE_KEYS) {
+        results.push({ ok: false, reason: 'rope-busy', retryAfter: 1 });
+        continue;
+      }
+      const recent = (prior ?? []).filter(t => now - t <= TUG_RATE_WINDOW_MS);
+      const limit = side === 'machine' ? TUG_MACHINE_RATE : TUG_HUMAN_RATE;
+      if (recent.length >= limit) {
+        const remaining = recent[0] + TUG_RATE_WINDOW_MS + 1 - now;
+        results.push({ ok: false, reason: 'rate-limited', retryAfter: Math.ceil(remaining / 1000), tug: this.viewTug(state, now) });
+        continue;
+      }
+      if (!prior) newKeys++;
+      recent.push(now);
+      staged.set(key, recent);
+      const drifted = decayKnot(state.knot, now - state.updatedAt);
+      const delta = side === 'machine' ? TUG_MACHINE_PULL : -TUG_HUMAN_PULL;
+      state.knot = Math.max(-1, Math.min(1, drifted + delta));
+      state.updatedAt = now;
+      if (side === 'machine') state.machinePulls++;
+      else state.humanPulls++;
+      if (Math.abs(drifted) < TUG_BURST_THRESHOLD && Math.abs(state.knot) >= TUG_BURST_THRESHOLD) {
+        crossing = pull;
+        crossingKnot = state.knot;
+      }
+      results.push({ ok: true, tug: this.viewTug(state, now) });
+    }
 
-    // Persist after the mutation. A failed write loses at most this one
-    // pull from the permanent record; the in-memory rope stays correct.
-    try {
+    if (staged.size) {
       await this.state.storage.put(TUG_STORAGE_KEY, state);
-    } catch {}
+      this.tug = state;
+      for (const [key, stamps] of staged) {
+        this.tugRate.delete(key);
+        this.tugRate.set(key, stamps);
+      }
+    }
+    batch.forEach((pull, i) => pull.finish(results[i]));
+    if (!staged.size) return;
 
-    const crossedThreshold = Math.abs(drifted) < TUG_BURST_THRESHOLD && Math.abs(state.knot) >= TUG_BURST_THRESHOLD;
-    if (crossedThreshold) {
-      this.submitBurst({
-        kind: 'tug',
-        clientId: `tug:${by}`,
-        by: { handle: by },
+    let broadcastSent = false;
+    if (crossing) {
+      const { side, by } = crossing;
+      const burst = this.submitBurst({
+        kind: 'tug', clientId: `tug:${by}`, by: { handle: by },
         meta: {
-          side,
-          knot: Math.round(state.knot * 100) / 100,
+          side, knot: Math.round(crossingKnot * 100) / 100,
           label: side === 'human' ? 'the people side' : 'the machine side',
           color: side === 'human' ? '#8a2432' : '#185fa5',
         },
       }, by, now);
+      broadcastSent = burst.coalesced === false;
     }
-
-    // Only disturb the broadcast cadence when somebody is actually
-    // holding a socket — a pull into an empty room should not spin up a
-    // 10 Hz interval just to talk to nobody.
-    if (this.connections.size > 0) {
+    if (this.connections.size) {
       this.lastActivity = now;
       this.ensureFastMode();
-      this.broadcast();
+      if (!broadcastSent) this.broadcast();
     }
-
-    return { ok: true, tug: this.viewTug(state, now) };
   }
 
   applyVisitorPatch(sessionId: string, patch: Record<string, unknown>) {
