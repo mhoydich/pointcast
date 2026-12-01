@@ -12,7 +12,7 @@ const AI_AGENTS = [
   'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'Amazonbot',
   'meta-externalagent', 'DuckAssistBot', 'cohere-ai', 'YouBot', 'MistralAI-User',
 ];
-const PRIVATE_RULES = ['/api/auth/', '/api/me/', '/me', '/_/', '/admin/', '/search?q=', '/api/spotify/search?q=', '/api/collect/confirm', '/api/collect/unsubscribe', '/api/shopify/auth', '/api/shopify/callback', '/api/spotify/auth', '/api/spotify/callback'];
+const PRIVATE_RULES = ['/api/auth/', '/api/me/', '/me$', '/me/', '/me?', '/me.', '/messages', '/_/', '/admin/', '/search?q=', '/api/spotify/search?q=', '/api/collect/confirm', '/api/collect/unsubscribe', '/api/shopify/auth', '/api/shopify/callback', '/api/spotify/auth', '/api/spotify/callback'];
 
 function pointcastUrls(value, output = [], key = '') {
   if (typeof value === 'string' && value.startsWith('https://pointcast.xyz') && key !== 'metadataBase') output.push(value);
@@ -139,12 +139,13 @@ test('agent surface inventory is buildable and does not advertise 301 sources', 
   assert.ok(!exists('src/pages/llms-full.txt.ts'), 'llms-full should have one static source of truth');
 });
 
-test('robots names the requested AI crawlers, keeps private exceptions, and lists the three sitemaps', async () => {
+test('robots names the requested AI crawlers, keeps private exceptions, and lists the four sitemaps', async () => {
   const { groups, sitemaps } = parseRobots(await read('public/robots.txt'));
   assert.deepEqual(sitemaps, [
     'https://pointcast.xyz/sitemap-index.xml',
     'https://pointcast.xyz/sitemap-discovery.xml',
     'https://pointcast.xyz/sitemap-blocks.xml',
+    'https://pointcast.xyz/loom/sitemap.xml',
   ]);
   for (const agent of ['*', ...AI_AGENTS]) {
     const group = groups.find((item) => item.agent === agent);
