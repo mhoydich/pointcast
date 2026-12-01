@@ -131,3 +131,20 @@ test('bounded rosters terminate with integer frames, valid totals and compact re
   // Deliberately loose guard against accidental unbounded loops, not a benchmark.
   assert.ok(performance.now() - start < 10000, '20 bounded matches should finish within ten seconds');
 });
+
+test('local scores match full replays across every tactic pairing', async () => {
+  const { scoreMatch } = await import('../public/games/nouns-nation-battler/agent-engine.mjs');
+  for (const seed of [0, 42, 4294967295]) {
+    for (const left of ['rush', 'flank', 'guard']) {
+      for (const right of ['rush', 'flank', 'guard']) {
+        const input = { seed, left: config(left), right: config(right, 'cobalt-frames') };
+        const score = scoreMatch(input);
+        const replay = simulateMatch(input);
+        for (const field of ['rulesVersion', 'input', 'ticks', 'winner', 'reason', 'survivors', 'health', 'healthScore']) {
+          assert.deepEqual(score[field], replay[field], field);
+        }
+        assert.ok(!('frames' in score) && !('events' in score));
+      }
+    }
+  }
+});

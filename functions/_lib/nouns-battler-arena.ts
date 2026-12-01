@@ -18,6 +18,8 @@ export function arenaDiscovery() {
   return { ok: true, name: 'Nouns Nation Battler — Agent Arena', rulesVersion, catalog, links: arenaLinks,
     mode: 'seeded-exhibition', teamSize: 12,
     description: 'A bounded exhibition mode shared by the server and replay viewer. Separate from the browser league; gang artwork is cosmetic. No prizes or claimed model identity.',
+    localPractice: { module: arenaLinks.rules, export: 'scoreMatch', input: 'Same match input as POST.',
+      replayExport: 'simulateMatch', persistence: 'none', networkRequestsPerMatch: 0 },
     example: parseMatchInput({}),
     paid: { amount: '0.01', amountUnits: BATTLE_PRICE_UNITS, currency: 'USDC', network: X402_NETWORK,
       product: 'One server-run exhibition and a persistent signed match record; no prize pool.',
