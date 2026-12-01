@@ -25,6 +25,7 @@ import { loomShareResponse } from './_lib/loom-share';
 import { planUnfurl, unfurlWords } from '../src/lib/unfurl/plan.mjs';
 import { isQuietUesStudyPath } from '../src/lib/ues-living-study-boundaries.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
+import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
 
 const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
@@ -236,6 +237,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     if (!passThrough) {
       return Response.redirect(new URL(url.pathname + url.search, 'https://pointcast.xyz').toString(), 301);
     }
+  }
+
+  // Rainy Sunday is an anonymous, local-first exhibition. Leave its static
+  // HTML and JSON untouched: no account bridge, ad transforms or visit writes.
+  if ((isGet || request.method === 'HEAD') && isRainySundayPath(url.pathname)) {
+    return rainySundayDirectoryRedirect(url) || next();
   }
 
   // Isolated Signal Atlas preview: read-only public files, no session bridge,
