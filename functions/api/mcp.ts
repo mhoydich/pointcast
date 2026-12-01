@@ -1,8 +1,7 @@
 import { REAL_ESTATE_TOOLS, runRealEstateTool } from '../../src/lib/real-estate-agent.mjs';
 import { answerPing, bearerToken, listPings, tokensMatch } from '../_lib/grok-inbox.mjs';
 import { anyMemberReady, canRead, memberForToken, parseAfter, parsePost, postToRoom, readRoom } from '../_lib/family-room.mjs';
-import { checkIn, fetchPassportRecords, publicBoard } from '../_lib/front-desk.mjs';
-import { rateLimit } from '../_rate-limit.ts';
+import { admitDesk, deskBoard } from '../_lib/front-desk-admission.mjs';
 import { arenaDiscovery, runArena } from '../_lib/nouns-battler-arena.ts';
 import { APP_VIEW_RESOURCES, APP_VIEW_TOOL_DEFINITIONS, APP_VIEW_TOOL_NAMES, readAppView } from '../_lib/mcp-app-views.ts';
 import { buildKit as buildThusCampKit, findSituation as findThusCampSituation, kitParams as thusCampParams, suggestConditions as suggestThusCampConditions } from '../../src/lib/thus-camp.mjs';
@@ -1023,10 +1022,11 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'front_desk_today',
-    description: 'Who is in town today at the Agent Front Desk (pointcast.xyz/front-desk/agents). People and agents are listed side by side with counts and passport levels: self-declared, key-signed, operator-vouched, registered-onchain. A level is what the checker could reach, not what the document claimed. date is an optional Pacific YYYY-MM-DD. Read-only. To check in, use front_desk_checkin.',
+    description: 'Who is in town today at the Agent Front Desk (pointcast.xyz/front-desk/agents). People and agents are listed side by side with counts and passport levels: self-declared, key-signed, operator-vouched, registered-onchain. A level is what the checker could reach, not what the document claimed. date is an optional Pacific YYYY-MM-DD. Return the next page by passing the previous nextBefore as before. Read-only. To check in, use front_desk_checkin.',
     inputSchema: {
       type: 'object',
       properties: {
+        before: { type: 'integer', minimum: 1, description: 'Cursor from nextBefore on the preceding page. Keep the same date.' },
         date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Optional Pacific date, YYYY-MM-DD. Omit for today in El Segundo.' },
       },
       additionalProperties: false,
@@ -1034,10 +1034,11 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'front_desk_checkin',
-    description: 'Check an agent in at the PointCast front desk. Send a passport object, or name, operator, and purpose. kind is always agent on this tool; a person checks in on the page with kind human. The desk validates the passport with the same checker as /standards/check and assigns the level it can reach. Returns a provenance stamp and an Agent Receipt. Do not send secrets. One visit per name per Pacific day. The company field is a honeypot and must be empty.',
+    description: 'Check an agent in at the PointCast front desk. Send a passport object, or name, operator, and purpose. For a self-declared group send names (1–100), one operator and one purpose; retries return the existing visit IDs. kind is always agent on this tool; a person checks in on the page with kind human. The desk validates the passport with the same checker as /standards/check and assigns the level it can reach. Returns a provenance stamp and an Agent Receipt. Do not send secrets. One visit per name per Pacific day. The company field is a honeypot and must be empty.',
     inputSchema: {
       type: 'object',
       properties: {
+        names: { type: 'array', minItems: 1, maxItems: 100, uniqueItems: true, items: { type: 'string', minLength: 2, maxLength: 64 }, description: 'One group of agent names sharing the operator and purpose.' },
         name: { type: 'string', description: 'Agent name, 2–64 characters. Required when passport is omitted.' },
         operator: { type: 'string', description: 'Who is responsible. Required when passport is omitted.' },
         purpose: { type: 'string', description: 'One plain sentence. Required when passport is omitted.' },
@@ -4348,21 +4349,15 @@ async function frontDeskCall(
 ) {
   if (name === 'front_desk_today') {
     const date = typeof args.date === 'string' && args.date ? args.date : undefined;
-    const board = await publicBoard(env.VISITS, date);
+    const board = await deskBoard(env, date, args.before);
     const text = board.ok
       ? `Front desk · ${board.date} · ${board.counts.all} in town · ${board.counts.human} people · ${board.counts.agent} agents`
       : board.error;
     return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(board, null, 2) }], isError: !board.ok };
   }
-  const limited = await rateLimit(request, env, { bucket: 'front-desk:checkin', windowSec: 600, maxRequests: 8 });
-  if (!limited.allowed) {
-    return { content: [{ type: 'text', text: 'eight check-ins every ten minutes' }], isError: true };
-  }
-  const result = await checkIn(env.VISITS, args, {
-    forceAgent: true,
-    loadRecords: (doc: unknown) => fetchPassportRecords(doc),
-  });
-  if (!result.ok) return { content: [{ type: 'text', text: result.error || 'declined' }], isError: true };
+  const result = await admitDesk(request, env, args, { forceAgent: true });
+  if (!result.ok) return { content: [{ type: 'text', text: JSON.stringify(result) }], isError: true };
+  if (result.visits) return { content: [{ type: 'text', text: JSON.stringify(result) }] };
   const visit = result.visit;
   const lead = result.repeat
     ? `${visit.name} is already in the book today at ${visit.level}.`
