@@ -84,6 +84,38 @@ test('dated price edits retain the source observation and the original article',
   assert.equal(friday.events[0].evidence[0].source, 'https://fridaypickle.com/products/aura-paddle');
 });
 
+test('Pulsar FX register and Watch agree on three USAP records and retain the separate UPA-A status', async () => {
+  const id = 'ronbus-pulsar-fx';
+  const dataset = await server.ssrLoadModule('/src/pages/paddles.json.ts');
+  const register = await (await dataset.GET()).json();
+  const family = register.paddles.find((p) => p.id === id);
+  const perModel = await server.ssrLoadModule('/src/pages/paddles/[id].json.ts');
+  const packet = await (await perModel.GET(perModel.getStaticPaths().find((p) => p.params.id === id))).json();
+  assert.deepEqual(packet, family);
+  assert.equal(family.status.usap, 'yes');
+  assert.equal(family.status.upaa, 'unknown');
+  assert.equal(family.status.upaaSource, null);
+  const since = '2026-11-30';
+  assert.deepEqual(watch.previewPaddleWatch({ paddle: id, since }), {
+    paddle: id, since, matched: 1, latestPublished: '2026-12-01',
+  });
+  const { events: [event] } = watch.answerPaddleWatch({ paddle: id, since });
+  assert.deepEqual([event.published, event.kind, event.correction.checked], ['2026-12-01', 'corrected', '2026-12-01']);
+  assert.deepEqual([event.correction.field, event.correction.before, event.correction.after], ['status.usap', 'unknown', 'yes']);
+  const variants = [
+    ['R1', '2024-03-05', '7733'],
+    ['R2', '2024-04-01', '7814'],
+    ['R3', '2024-04-01', '7815'],
+  ].map(([model, listed, entry]) => ({
+    variant: 'Pulsar FX ' + model + ' 16mm', officialModel: model + ' Pulsar FX', status: 'Pass', listed,
+    source: 'https://equipment.usapickleball.org/paddle-list/entry/' + entry + '/',
+  }));
+  assert.deepEqual(event.correction.variants, variants);
+  assert.deepEqual(event.evidence, family.timeline.filter((e) => e.kind === 'approval'));
+  assert.deepEqual(event.evidence.map((e) => e.source), variants.map((v) => v.source));
+  assert.equal(watch.previewPaddleWatch({ paddle: id, since: '2026-12-01' }).matched, 0);
+});
+
 test('event IDs survive insertions, ties and reordering; global, unknown and unsourced entries never enter watch history', () => {
   const source = CHANGES.find((c) => c.paddle === 'rpm-jade');
   const anotherFact = { ...source, text: 'Another fact published on the same date.' };

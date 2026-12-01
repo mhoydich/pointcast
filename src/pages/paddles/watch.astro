@@ -71,7 +71,16 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
           <input id="watch-since" type="date" value={defaultSince} min="0001-01-01" max="9999-12-31" aria-describedby="date-hint" required />
           <p class="sub" id="date-hint">The date you choose is excluded.</p>
         </div>
-        <noscript><p class="sub">Enable JavaScript to edit your shortlist and date.</p></noscript>
+        <div class="share-tools" data-interactive hidden>
+          <div class="share-buttons">
+            <button type="button" id="watch-copy">Copy link</button>
+            <button type="button" id="watch-save-shared" hidden>Save this list</button>
+            <button type="button" id="watch-back" hidden>Back to my shortlist</button>
+          </div>
+          <p class="sub" id="watch-share-status" role="status"></p>
+          <input id="watch-share-url" type="text" aria-label="Shortlist link to copy" readonly hidden />
+        </div>
+        <noscript><p class="sub">Enable JavaScript to open a shared shortlist or edit your own.</p></noscript>
       </section>
 
       <section class="changes" aria-labelledby="changes-title">
@@ -103,13 +112,15 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
       </section>
     </div>
     <footer class="foot">
-      <p>The change log and previews are free. A Paddle Oracle answer with matching changes costs 0.01 USDC.</p>
+      <p>The change log and previews are free. When sales are open, an Oracle packet with matching changes costs 0.01 USDC.</p>
       <nav aria-label="Watch resources"><a href="/paddles/watch.json">Watch feed (JSON)</a><a href="/paddles/changes">All register changes</a><a href="/paddles/oracle">Paddle Oracle</a></nav>
     </footer>
   </div>
 </BlockLayout>
 
 <script>
+  import { readWatchLink, SHORTLIST_LIMIT, validWatchDay, WatchShortlists, watchShareUrl } from '../../lib/paddle-watch-share';
+
   const root = document.querySelector<HTMLElement>('#paddle-watch')!;
   const picker = root.querySelector<HTMLSelectElement>('#watch-picker')!;
   const add = root.querySelector<HTMLButtonElement>('#watch-add')!;
@@ -123,40 +134,59 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
   const summary = root.querySelector<HTMLElement>('#watch-summary')!;
   const empty = root.querySelector<HTMLElement>('#watch-empty')!;
   const storageNote = root.querySelector<HTMLElement>('#storage-note')!;
+  const copy = root.querySelector<HTMLButtonElement>('#watch-copy')!;
+  const saveShared = root.querySelector<HTMLButtonElement>('#watch-save-shared')!;
+  const back = root.querySelector<HTMLButtonElement>('#watch-back')!;
+  const shareStatus = root.querySelector<HTMLElement>('#watch-share-status')!;
+  const shareUrl = root.querySelector<HTMLInputElement>('#watch-share-url')!;
   const key = 'pointcast.paddles.watch.v1';
-  const limit = 5;
-  let picked = [root.dataset.defaultId!];
-  let since = root.dataset.defaultSince!;
-
-  function validDay(value: unknown): value is string {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '0001-01-01') return false;
-    const day = new Date(value + 'T12:00:00Z');
-    return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
-  }
-
+  const personal = { picked: [root.dataset.defaultId!], since: root.dataset.defaultSince! };
+  const known = new Set(byId.keys());
+  let personalNote = 'Save up to five paddles in this browser. Copy a link to share your list and cutoff date.';
   try {
     const raw = localStorage.getItem(key);
     if (raw) {
       const saved = JSON.parse(raw);
       if (Array.isArray(saved?.picked) && saved.picked.every((id: unknown) => typeof id === 'string')) {
-        const ids = [...new Set<string>(saved.picked)].filter(id => byId.has(id)).slice(0, limit);
-        if (!saved.picked.length || ids.length) picked = ids;
+        const ids = [...new Set<string>(saved.picked)].filter(id => byId.has(id)).slice(0, SHORTLIST_LIMIT);
+        if (!saved.picked.length || ids.length) personal.picked = ids;
       }
-      if (validDay(saved?.since)) since = saved.since;
+      if (validWatchDay(saved?.since)) personal.since = saved.since;
     }
-  } catch { /* The page still works with the example or a session-only shortlist. */ }
-
+  } catch { /* A session-only shortlist still works. */ }
+  const view = new WatchShortlists(personal, list => {
+    try { localStorage.setItem(key, JSON.stringify(list)); }
+    catch { personalNote = 'Browser storage is unavailable. This shortlist lasts until you leave the page.'; }
+  });
   const formatDay = new Intl.DateTimeFormat('en-US', {timeZone:'UTC', month:'short', day:'numeric', year:'numeric'});
-  const shownDay = () => formatDay.format(new Date(since + 'T12:00:00Z'));
-  function persist() {
-    try { localStorage.setItem(key, JSON.stringify({ picked, since })); }
-    catch { storageNote.textContent = 'Browser storage is unavailable. This shortlist lasts until you leave the page.'; }
-  }
+  const shownDay = () => formatDay.format(new Date(view.current.since + 'T12:00:00Z'));
   function setAddState() {
-    add.disabled = !picker.value || picked.includes(picker.value) || picked.length >= limit;
+    const { picked } = view.current;
+    add.disabled = !!view.shared || !picker.value || picked.includes(picker.value) || picked.length >= SHORTLIST_LIMIT;
   }
 
+  let renderNumber = 0;
   function render() {
+    renderNumber++;
+    const { picked, since } = view.current;
+    const shared = view.shared;
+    const invalid = !!shared && 'error' in shared;
+    storageNote.textContent = !shared ? personalNote : 'error' in shared ? shared.error
+      : 'This shared list is read-only. Save this list to replace your shortlist in this browser.';
+    root.querySelector<HTMLElement>('#shortlist-title')!.textContent = shared ? 'Shared shortlist' : 'Your shortlist';
+    form.hidden = !!shared;
+    date.closest<HTMLElement>('.cutoff')!.hidden = invalid;
+    date.value = since;
+    date.readOnly = !!shared;
+    date.removeAttribute('aria-invalid');
+    root.querySelector<HTMLElement>('#date-hint')!.textContent = 'The date you choose is excluded.';
+    saveShared.hidden = !shared || invalid;
+    back.hidden = !shared;
+    copy.hidden = invalid;
+    copy.disabled = picked.length === 0;
+    shareUrl.value = '';
+    shareUrl.hidden = true;
+    shareStatus.textContent = '';
     list.replaceChildren();
     for (const id of picked) {
       const model = byId.get(id)!;
@@ -166,65 +196,95 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
       link.textContent = model.text;
       item.querySelector<HTMLAnchorElement>('.preview-link')!.href = root.dataset.preview + '?' + new URLSearchParams({ preview: '1', watch: id, since }).toString();
       const remove = item.querySelector<HTMLButtonElement>('.remove')!;
-      remove.hidden = false;
+      remove.hidden = !!shared;
       remove.setAttribute('aria-label', 'Remove ' + model.text);
       remove.dataset.remove = id;
       list.append(item);
     }
-    root.querySelector<HTMLElement>('#watch-count')!.textContent = picked.length + ' / ' + limit;
-    root.querySelector<HTMLElement>('#no-picks')!.hidden = picked.length > 0;
+    root.querySelector<HTMLElement>('#watch-count')!.textContent = picked.length + ' / ' + SHORTLIST_LIMIT;
+    root.querySelector<HTMLElement>('#no-picks')!.hidden = !!shared || picked.length > 0;
     for (const option of options) option.disabled = picked.includes(option.value);
-    picker.disabled = picked.length >= limit;
+    picker.disabled = picked.length >= SHORTLIST_LIMIT;
     setAddState();
     let visible = 0;
     for (const entry of entries) {
       entry.hidden = !picked.includes(entry.dataset.paddle!) || entry.dataset.published! <= since;
       if (!entry.hidden) visible++;
     }
-    summary.textContent = visible + (visible === 1 ? ' change' : ' changes') + ' after ' + shownDay() + '.';
+    summary.textContent = invalid ? 'Open a valid shortlist to see its changes.' : visible + (visible === 1 ? ' change' : ' changes') + ' after ' + shownDay() + '.';
     empty.textContent = picked.length ? 'No matching changes in the published register. Try an earlier date or another paddle.' : 'Choose a paddle to see its recorded changes.';
-    empty.hidden = visible > 0;
+    empty.hidden = invalid || visible > 0;
   }
 
   picker.addEventListener('change', setAddState);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const id = picker.value;
-    if (!byId.has(id) || picked.includes(id) || picked.length >= limit) return;
-    picked.push(id);
+    const { picked, since } = view.current;
+    if (view.shared || !byId.has(id) || picked.includes(id) || picked.length >= SHORTLIST_LIMIT) return;
+    view.edit({ picked: [...picked, id], since });
     picker.value = '';
-    persist();
     render();
     if (picker.disabled) list.querySelector<HTMLButtonElement>('li:last-child button')?.focus();
     else picker.focus();
   });
   list.addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-remove]');
-    if (!button) return;
+    if (!button || view.shared) return;
+    const { picked, since } = view.current;
     const index = picked.indexOf(button.dataset.remove!);
     if (index < 0) return;
-    picked.splice(index, 1);
-    persist();
+    view.edit({ picked: picked.filter(id => id !== button.dataset.remove), since });
     render();
-    (list.querySelectorAll<HTMLButtonElement>('button')[Math.min(index, picked.length - 1)] ?? picker).focus();
+    (list.querySelectorAll<HTMLButtonElement>('button')[Math.min(index, view.current.picked.length - 1)] ?? picker).focus();
   });
   date.addEventListener('change', () => {
+    if (view.shared) return;
     const hint = root.querySelector<HTMLElement>('#date-hint')!;
-    if (!validDay(date.value)) {
+    if (!validWatchDay(date.value)) {
       date.setAttribute('aria-invalid', 'true');
       hint.textContent = 'Enter a complete date. Showing changes after ' + shownDay() + '.';
       return;
     }
     date.removeAttribute('aria-invalid');
     hint.textContent = 'The date you choose is excluded.';
-    since = date.value;
-    persist();
+    view.edit({ picked: view.current.picked, since: date.value });
     render();
   });
 
-  date.value = since;
+  copy.addEventListener('click', async () => {
+    if (copy.disabled) return;
+    const url = watchShareUrl(location.origin, view.current);
+    const revision = renderNumber;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (revision !== renderNumber) return;
+      shareUrl.hidden = true;
+      shareStatus.textContent = 'Link copied.';
+    } catch {
+      if (revision !== renderNumber) return;
+      shareUrl.value = url;
+      shareUrl.hidden = false;
+      shareUrl.focus();
+      shareUrl.select();
+      shareStatus.textContent = 'Copy the selected link.';
+    }
+  });
+  function closeShared(adopt: boolean) {
+    view.closeShared(adopt);
+    history.replaceState(history.state, '', location.pathname + location.search);
+    render();
+    picker.disabled ? copy.focus() : picker.focus();
+  }
+  saveShared.addEventListener('click', () => closeShared(true));
+  back.addEventListener('click', () => closeShared(false));
+  function openLocation() {
+    view.shared = readWatchLink(location.hash, known);
+    render();
+  }
+  window.addEventListener('hashchange', openLocation);
   root.querySelectorAll<HTMLElement>('[data-interactive]').forEach(control => { control.hidden = false; });
-  render();
+  openLocation();
 </script>
 
 <style>
@@ -267,6 +327,11 @@ const description = 'Follow up to five pickleball paddles and see dated, sourced
   .picked .model-link{display:block;font-weight:600;line-height:1.3;text-decoration:none}
   .picked .preview-link{font-size:.77rem;color:var(--muted)}
   .remove{flex:none;min-height:44px;padding:0 4px;border:0;background:transparent;color:var(--muted);font:500 .78rem var(--pc-font-sans);text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+  .share-tools{margin-top:16px}
+  .share-buttons{display:flex;flex-wrap:wrap;gap:6px}
+  .share-buttons button,.share-tools input{min-height:44px;max-width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid #799080;border-radius:4px;background:#fff;color:var(--forest);font:500 .88rem/1.3 var(--pc-font-sans)}
+  .share-buttons button{cursor:pointer}.share-buttons button:disabled{opacity:.58;cursor:default}
+  .share-tools input{width:100%;font-size:1rem}.share-tools .sub:empty{margin:0}
   .cutoff input{width:auto;max-width:100%}
   .cutoff .sub{margin-bottom:0}
   .log{margin:18px 0 0}
