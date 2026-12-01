@@ -212,6 +212,18 @@ finally {
   const receipt={schema:'tone-bloom.browser-proof.v1',testedAt:new Date().toISOString(),base,status:checks.every(c=>c.pass)?'passed':'failed',checks,screenshots,requestCount:requests.length,consoleErrors,limitations:['Headless Chromium with emulated viewports and native CDP input, not a physical phone or screen-reader audit.','Audio analyser proves nonzero bounded browser output, not acoustic speaker/headphone loudness or end-to-end device latency.','Visibility test records whether native tab hiding worked; synthetic fallback is explicitly marked when required.','Offline proof covers scoped exhibition assets after explicit user-requested installation, not first-visit availability without a connection.']};
   await writeFile(join(proofDir,options.has('render-only')?'poster-proof.json':'browser-proof.json'),JSON.stringify(receipt,null,2)+'\n');
   if(page)try{await page.call('Browser.close')}catch{}
-  socket?.close();browser?.kill('SIGTERM');if(server)await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true});
+  socket?.close();
+  // Chrome can still flush its profile after CDP closes; wait before removing it.
+  if (browser && browser.exitCode === null && browser.signalCode === null) {
+    const exited = new Promise(resolve => browser.once('exit', resolve));
+    browser.kill('SIGTERM');
+    await Promise.race([exited, sleep(1500)]);
+    if (browser.exitCode === null && browser.signalCode === null) {
+      browser.kill('SIGKILL');
+      await Promise.race([exited, sleep(1500)]);
+    }
+  }
+  if(server)await new Promise(r=>server.close(r));
+  await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
   console.log(JSON.stringify({status:receipt.status,checks:checks.length,proofDir,failures:checks.filter(c=>!c.pass)},null,2));if(receipt.status!=='passed')process.exitCode=1;
 }
