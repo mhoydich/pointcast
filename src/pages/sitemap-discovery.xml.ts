@@ -22,6 +22,18 @@ function canonicalSitemapUrl(loc: string) {
 }
 
 const staticUrls: SitemapEntry[] = [
+  ['https://pointcast.xyz/tone-bloom-research/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/index.json', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/plants/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/plants.json', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/beauty/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/beauty.json', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/signals/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/signals.json', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/budget/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/budget.json', 'monthly', '0.7'],
+  ['https://pointcast.xyz/tone-bloom-research/assignments.json', 'monthly', '0.7'],
+
   ['https://pointcast.xyz/ai-thesis-atlas/', 'monthly', '0.8'],
   ['https://pointcast.xyz/ues/ai-thesis-lab/', 'monthly', '0.8'],
   ['https://pointcast.xyz/webhooks/', 'monthly', '0.9'],
