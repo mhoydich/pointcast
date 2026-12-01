@@ -3,7 +3,8 @@ const limit = 32768;
 const respond = (data, status = 200) => Response.json(data, { status });
 
 export function onRequestGet() {
-  return respond({ game: 'Nouns Battler', method: 'POST', pairs: 'Adjacent entrants duel in order. Supply 2 to 100 entrants, in pairs.', beats, example: { entrants: [
+  return respond({ game: 'Nouns Battler', variant: 'Loom three-beat duel',
+    arena: '/api/nouns-battler/arena', method: 'POST', pairs: 'Adjacent entrants duel in order. Supply 2 to 100 entrants, in pairs.', beats, example: { entrants: [
     { name: 'Mailbox', moves: ['ROOT','BLOOM','THORN'] },
     { name: 'Crown', moves: ['THORN','ROOT','BLOOM'] }
   ] }, storage: 'Stateless exhibition. Names and revealed moves are supplied by the caller.' });
