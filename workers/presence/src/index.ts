@@ -1350,7 +1350,7 @@ export class PresenceRoom {
     return priv;
   }
 
-  snapshotFor(viewerSessionId?: string): BroadcastPayload {
+  snapshotFor(viewerSessionId?: string, candidates = this.collectPeerCandidates()): BroadcastPayload {
     const visitors = Array.from(this.visitors.values()).sort((a, b) =>
       a.joinedAt.localeCompare(b.joinedAt),
     );
@@ -1368,7 +1368,7 @@ export class PresenceRoom {
 
     // Phase 2 — attach peer cursors + chat when the room has any. Empty
     // arrays are omitted so global-room consumers see the same shape.
-    const peers = this.collectPeers(viewerSessionId);
+    const peers = this.collectPeers(viewerSessionId, candidates);
     if (peers.length) payload.peers = peers;
     if (this.chatLog.length) payload.chat = [...this.chatLog];
 
@@ -1409,14 +1409,13 @@ export class PresenceRoom {
     return payload;
   }
 
-  collectPeers(excludeSessionId?: string): PeerView[] {
+  collectPeerCandidates(): Map<string, PeerView> {
     const cutoff = Date.now() - PEER_CURSOR_TTL_MS;
-    const peers: PeerView[] = [];
+    const peers = new Map<string, PeerView>();
     for (const visitor of this.visitors.values()) {
-      if (excludeSessionId && visitor.sessionId === excludeSessionId) continue;
       const c = visitor.cursor;
       if (!c || c.at < cutoff) continue;
-      peers.push({
+      peers.set(visitor.sessionId, {
         sessionId: visitor.sessionId.slice(0, 8),
         nounId: visitor.nounId,
         kind: visitor.kind,
@@ -1425,16 +1424,28 @@ export class PresenceRoom {
         y: c.y,
         at: c.at,
       });
-      if (peers.length >= MAX_PEER_BROADCAST) break;
+      // Keep a reserve cursor for viewers whose own cursor is in the sample.
+      if (peers.size > MAX_PEER_BROADCAST) break;
     }
     return peers;
+  }
+
+  collectPeers(viewerSessionId?: string, candidates = this.collectPeerCandidates()): PeerView[] {
+    const visible: PeerView[] = [];
+    for (const [sessionId, peer] of candidates) {
+      if (sessionId === viewerSessionId) continue;
+      visible.push(peer);
+      if (visible.length === MAX_PEER_BROADCAST) break;
+    }
+    return visible;
   }
 
   broadcast() {
     // Per-viewer personalization: peers excludes self, `you` carries private
     // edge intel. Base payload (no viewer context) computed once for fallback
     // on connections whose visitor record has been pruned.
-    const basePayload = this.snapshotFor();
+    const candidates = this.collectPeerCandidates();
+    const basePayload = this.snapshotFor(undefined, candidates);
     const publicSerialized = JSON.stringify(basePayload);
 
     for (const connection of this.connections.values()) {
@@ -1445,10 +1456,11 @@ export class PresenceRoom {
             ...basePayload,
             you: this.toPrivateView(visitor),
           };
-          // Recompute peers excluding this viewer so you don't see yourself
-          const personalizedPeers = this.collectPeers(connection.sessionId);
-          if (personalizedPeers.length) personalized.peers = personalizedPeers;
-          else delete personalized.peers;
+          if (candidates.has(connection.sessionId)) {
+            const peers = this.collectPeers(connection.sessionId, candidates);
+            if (peers.length) personalized.peers = peers;
+            else delete personalized.peers;
+          }
           connection.ws.send(JSON.stringify(personalized));
         } else {
           connection.ws.send(publicSerialized);
