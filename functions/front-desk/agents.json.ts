@@ -3,9 +3,9 @@
  * Same read as GET /api/front-desk. It does not write.
  */
 // @ts-ignore — plain module shared with the tests
-import { publicBoard } from '../_lib/front-desk.mjs';
+import { deskBoard } from '../_lib/front-desk-admission.mjs';
 
-type DeskEnv = { VISITS?: KVNamespace };
+type DeskEnv = { VISITS?: KVNamespace; AUTH_DB?: D1Database; FRONT_DESK_D1_FROM?: string };
 
 const HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -14,7 +14,7 @@ const HEADERS = {
 };
 
 export const onRequestGet: PagesFunction<DeskEnv> = async ({ request, env }) => {
-  const date = new URL(request.url).searchParams.get('date') || undefined;
-  const board = await publicBoard(env.VISITS, date);
+  const query = new URL(request.url).searchParams;
+  const board = await deskBoard(env, query.get('date'), query.get('before'));
   return new Response(JSON.stringify(board, null, 2), { status: board.status || 200, headers: HEADERS });
 };
