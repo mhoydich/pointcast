@@ -41,6 +41,12 @@ export function ago(at, now = Date.now()) {
 
 export const roomHref = (address) => `/loom/hearth/room?to=${encodeURIComponent(address)}`;
 export const personHref = (name) => `/loom/hearth/person?name=${encodeURIComponent(name)}`;
+export const logHref = (address) => address ? `/loom/hearth/log?to=${encodeURIComponent(address)}` : '/loom/hearth/log';
+
+const INLINE_IMAGE_DATA = /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{64,}/gi;
+
+/** Replace giant raw base64 image payloads so a room thread stays readable. */
+export const cleanPostBody = (body) => String(body ?? '').replace(INLINE_IMAGE_DATA, '[inline image data omitted]');
 
 /** Rooms are ordered by last-day volume. Use original post times for return visits. */
 export function whileYouWereOut({ active, unavailable, since, asOf }, seenAt = null) {
