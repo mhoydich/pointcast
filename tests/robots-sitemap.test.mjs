@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { parseRobots as parseRobotsPolicy, robotsDecision } from '../scripts/lib/discovery-audit.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -13,7 +14,7 @@ const AI_AGENTS = [
   'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'Amazonbot',
   'meta-externalagent', 'DuckAssistBot', 'cohere-ai', 'YouBot', 'MistralAI-User',
 ];
-const PRIVATE_RULES = ['/api/auth/', '/api/me/', '/me', '/_/', '/admin/', '/search?q=', '/api/spotify/search?q=', '/api/collect/confirm', '/api/collect/unsubscribe', '/api/shopify/auth', '/api/shopify/callback', '/api/spotify/auth', '/api/spotify/callback'];
+const PRIVATE_RULES = ['/api/auth/', '/api/me/', '/me$', '/me/', '/me?', '/me.', '/messages', '/_/', '/admin/', '/search?q=', '/api/spotify/search?q=', '/api/collect/confirm', '/api/collect/unsubscribe', '/api/shopify/auth', '/api/shopify/callback', '/api/spotify/auth', '/api/spotify/callback'];
 
 const SITEMAPS = [
   'https://pointcast.xyz/sitemap-index.xml',
@@ -91,6 +92,26 @@ test('named AI User-agent groups allow public crawling and retain private except
       lastAllow < firstDisallow,
       `${agent}: an Allow line follows a Disallow line (last Allow at ${lastAllow}, first Disallow at ${firstDisallow})`,
     );
+  }
+});
+
+test('account-like public names are crawlable without opening account or message paths', async () => {
+  const robots = parseRobotsPolicy(await read('public/robots.txt'));
+  const publicPaths = [
+    '/meetups/', '/meditate/', '/meditate.json', '/meter-oracle/', '/meter-oracle.json',
+    '/menlo-park/', '/menlo-park.json', '/mesh/',
+  ];
+  const restrictedPaths = [
+    '/me', '/me?link=wallet', '/me/', '/me/?link=wallet', '/me.json', '/me.json?format=json',
+    '/messages/', '/messages/chain/', '/api/me/holdings', '/api/auth/session', '/admin/private',
+  ];
+  for (const agent of ['Googlebot', ...AI_AGENTS]) {
+    for (const path of publicPaths) {
+      assert.equal(robotsDecision(robots, agent, path).allowed, true, `${agent} should allow ${path}`);
+    }
+    for (const path of restrictedPaths) {
+      assert.equal(robotsDecision(robots, agent, path).allowed, false, `${agent} should disallow ${path}`);
+    }
   }
 });
 
