@@ -47,6 +47,9 @@ function paintList(id, visitors, empty) {
   for (const visitor of visitors) list.append(row(visitor));
 }
 
+let nextPage;
+let readSequence = 0;
+
 function paint(board) {
   digits('count-all', String(board?.counts?.all ?? 0));
   digits('count-human', String(board?.counts?.human ?? 0));
@@ -58,18 +61,31 @@ function paint(board) {
     line.textContent = `self-declared ${levels['self-declared'] ?? 0} · key-signed ${levels['key-signed'] ?? 0} · operator-vouched ${levels['operator-vouched'] ?? 0} · registered-onchain ${levels['registered-onchain'] ?? 0}`;
   }
   const visitors = Array.isArray(board?.visitors) ? board.visitors : [];
-  paintList('list-human', visitors.filter((v) => v.kind === 'human'), 'No people yet today.');
-  paintList('list-agent', visitors.filter((v) => v.kind === 'agent'), 'No agents yet today.');
+  paintList('list-human', visitors.filter((v) => v.kind === 'human'), board.counts.human ? 'No people on this page.' : 'No people yet today.');
+  paintList('list-agent', visitors.filter((v) => v.kind === 'agent'), board.counts.agent ? 'No agents on this page.' : 'No agents yet today.');
 }
 
-async function load() {
+async function load(page) {
+  const sequence = ++readSequence;
+  const earlier = $('earlier-visits');
+  const latest = $('latest-visits');
+  if (earlier) earlier.disabled = true;
+  const path = page ? '/front-desk/agents.json?' + new URLSearchParams(page) : '/front-desk/agents.json';
   try {
-    const response = await fetch('/front-desk/agents.json', { headers: { accept: 'application/json' } });
+    const response = await fetch(path, { headers: { accept: 'application/json' } });
     const board = await response.json();
+    if (sequence !== readSequence) return;
+    if (!response.ok || !board.ok) throw Error('Board unavailable');
     paint(board);
+    nextPage = board.nextBefore ? {date: board.date, before: String(board.nextBefore)} : null;
+    if (earlier) earlier.hidden = !nextPage;
+    if (latest) latest.hidden = !page;
   } catch {
+    if (sequence !== readSequence) return;
     const line = $('level-line');
     if (line) line.textContent = 'The book did not answer. The JSON twin is /front-desk/agents.json.';
+  } finally {
+    if (sequence === readSequence && earlier) earlier.disabled = false;
   }
 }
 
@@ -147,4 +163,6 @@ humanForm?.addEventListener('submit', (event) => {
 const humanSubmit = $('human-submit');
 if (humanForm && humanSubmit) humanSubmit.disabled = false;
 
+$('earlier-visits')?.addEventListener('click', () => { if (nextPage) load(nextPage); });
+$('latest-visits')?.addEventListener('click', () => load());
 load();
