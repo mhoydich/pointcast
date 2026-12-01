@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 import { createDeskTestDb } from './support/front-desk-db.mjs';
-import { onRequestGet, onRequestPost } from '../functions/api/front-desk.ts';
-import { onRequestGet as readTwin } from '../functions/front-desk/agents.json.ts';
-import { admitDesk } from '../functions/_lib/front-desk-admission.mjs';
+import { createServer } from 'vite';
+
+let server, onRequestGet, onRequestPost, readTwin, admitDesk;
+before(async () => {
+  server = await createServer({ configFile: false, appType: 'custom', logLevel: 'error',
+    resolve: { preserveSymlinks: true }, cacheDir: '.astro/front-desk-admission-test-cache' });
+  ({ onRequestGet, onRequestPost } = await server.ssrLoadModule('/functions/api/front-desk.ts'));
+  ({ onRequestGet: readTwin } = await server.ssrLoadModule('/functions/front-desk/agents.json.ts'));
+  ({ admitDesk } = await server.ssrLoadModule('/functions/_lib/front-desk-admission.mjs'));
+});
+after(() => server?.close());
 
 const group = { operator: 'Town test', purpose: 'Exhibition', names: Array.from({ length: 100 }, (_, n) => 'Noun ' + n) };
 const makeEnv = () => ({ AUTH_DB: createDeskTestDb(), FRONT_DESK_D1_FROM: '2026-01-01' });
@@ -61,4 +69,28 @@ test('one NAT admits 100 singles; batch and passport allowances have separate ba
   const later = await admitDesk(request(group), env, group, { now: now + 60000 });
   assert.equal(later.status, 201);
   env.AUTH_DB.sql.close();
+});
+
+test('MCP cohort and REST single share the same visit; single MCP always records an agent', async t => {
+  const mcp = await server.ssrLoadModule('/functions/api/mcp.ts');
+  const env = makeEnv();
+  t.after(() => env.AUTH_DB.sql.close());
+  const call = async (name, args) => {
+    const res = await mcp.onRequestPost({ env, request: request({ jsonrpc: '2.0', id: 1,
+      method: 'tools/call', params: { name, arguments: args } }) });
+    assert.equal(res.status, 200);
+    return (await res.json()).result;
+  };
+  const joined = await call('front_desk_checkin', group);
+  assert.ok(!joined.isError);
+  const roster = JSON.parse(joined.content[0].text).visits;
+  assert.equal(roster.length, 100);
+  const single = { name: group.names[0], operator: group.operator, purpose: group.purpose };
+  const rest = await onRequestPost({ env, request: request(single) });
+  assert.equal((await rest.json()).visit.id, roster[0].id);
+  const spoof = await call('front_desk_checkin', { ...single, kind: 'human' });
+  assert.ok(!spoof.isError);
+  assert.equal(JSON.parse(spoof.content[1].text).visit.kind, 'agent');
+  const board = await call('front_desk_today', {});
+  assert.equal(JSON.parse(board.content[1].text).counts.agent, 100);
 });
