@@ -39,6 +39,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Expose-Headers': 'Retry-After',
 };
 
 const UNBOUND_ROPE = JSON.stringify({
@@ -82,6 +83,8 @@ async function forward(env: Env, request: Request, method: 'GET' | 'POST'): Prom
     const response = await stub.fetch(new Request(doUrl.toString(), init));
     const headers = new Headers(CORS_HEADERS);
     headers.set('Content-Type', 'application/json');
+    const retry = response.headers.get('Retry-After');
+    if (retry) headers.set('Retry-After', retry);
     // The rope is live state. Never cache it — a cached knot is a lie
     // about the last ninety seconds of the town.
     headers.set('Cache-Control', 'no-store');
