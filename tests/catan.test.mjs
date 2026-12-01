@@ -173,6 +173,8 @@ test('daily API: play once per handle, leaderboard ranks, past days reveal', asy
   assert.equal(g2.entries, 1);
   assert.equal(g2.averages.agent, best.score);
   assert.equal(g2.leaderboard[0].handle, 'bot-a');
+  assert.equal(g2.boards.agent[0].handle, 'bot-a');
+  assert.equal(g2.boards.human.length, 0);
   const past = await (await dailyGet({ request: new Request('https://x/api/catan/daily?date=2026-09-29'), env })).json();
   if (today > '2026-09-29') assert.ok(past.reveal && Number.isInteger(past.reveal.a));
   assert.equal((await dailyGet({ request: new Request('https://x/api/catan/daily?date=2099-01-01'), env })).status, 400);

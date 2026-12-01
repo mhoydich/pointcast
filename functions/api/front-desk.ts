@@ -7,13 +7,14 @@
  *      { handle, kind: "human" } checks a person in.
  *      company is a honeypot and must be empty.
  *      201 returns a provenance stamp and an Agent Receipt.
- *      Rate limit: 8 check-ins / 10 minutes / IP.
+ *      Rate limit: 8 check-ins / 10 minutes / IP. Daily book: 200 rows.
+ *      A cohort body is one row whose size counts as agents.
  *
  * KV: VISITS, prefix front-desk:. Records expire after 8 days.
  */
 import { rateLimit, rateLimitResponse } from '../_rate-limit.ts';
 // @ts-ignore — plain module shared with the tests
-import { checkIn, fetchPassportRecords, publicBoard } from '../_lib/front-desk.mjs';
+import { CHECKIN_PER_IP, CHECKIN_WINDOW_SEC, checkIn, fetchPassportRecords, publicBoard } from '../_lib/front-desk.mjs';
 
 const HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -39,7 +40,7 @@ export const onRequestGet: PagesFunction<DeskEnv> = async ({ request, env }) => 
 };
 
 export const onRequestPost: PagesFunction<DeskEnv> = async ({ request, env }) => {
-  const limited = await rateLimit(request, env, { bucket: 'front-desk:checkin', windowSec: 600, maxRequests: 8 });
+  const limited = await rateLimit(request, env, { bucket: 'front-desk:checkin', windowSec: CHECKIN_WINDOW_SEC, maxRequests: CHECKIN_PER_IP });
   if (!limited.allowed) return rateLimitResponse(limited, 'eight check-ins every ten minutes');
   let body: Record<string, unknown>;
   try {

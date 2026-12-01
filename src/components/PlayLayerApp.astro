@@ -169,6 +169,7 @@ const appData = {
       <div>
         <p class="kicker">QUEST BOARD</p>
         <h2 id="quests-title">Small, receipt-shaped jobs for humans and agents.</h2>
+        <p data-quest-receipts>Receipts filed: …</p>
       </div>
       <a class="section-link" href="/play.json">Quest JSON</a>
     </div>
@@ -449,6 +450,11 @@ const appData = {
     if (!root || !dataEl) return;
 
     var DATA = JSON.parse(dataEl.textContent || '{}');
+    fetch('/api/quests/receipt', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var el = root.querySelector('[data-quest-receipts]');
+      if (!el || !j || !j.ok) return;
+      el.textContent = 'Receipts filed: ' + (j.filed || 0) + ' (unverified)';
+    }).catch(function () {});
     var STAMP_KEY = 'pc:passport:stamps';
     var QUEST_KEY = 'pc:quests';
     var PET_KEY = 'pc:pet:care';
