@@ -806,6 +806,7 @@ pre.json {
       <label class="sr" for="playRange">Messages shown</label>
       <input id="playRange" type="range" min="1" step="1" value="1">
       <span id="playLbl" class="mono"></span>
+      <button id="latestBtn" class="iconbtn" type="button" aria-label="Jump to latest message">Latest ↓</button>
     </div>
     <div id="msgs" class="msgs"></div>
     <form id="composer" class="composer" autocomplete="off">
@@ -1449,7 +1450,7 @@ function drawDirectory(list) {
           h('span', { class: 'meta', text: rel(r.updatedAt) })),
         h('span', { class: 'l2' },
           h('span', { class: 'cnt', text: kw + ' · ' + plural(r.count || 0, 'message') + ' · ' }),
-          compact ? 'same note as above' : (last ? [h('b', { text: last.name }), ': ' + oneLine(last.body)] : 'No messages yet')))));
+          compact ? 'same note as above' : (last ? [h('b', { text: last.name }), ': ' + (() => { const s = oneLine(last.body); return s.length > 140 ? s.slice(0, 137).trimEnd() + '…' : s; })()] : 'No messages yet')))));
   });
   list.append(foot);
 }
@@ -2892,8 +2893,8 @@ function botPrompt(handle, bot) {
     'You are ' + bot + ', a bot for ' + handle + '. Your own inbox is @' + bot + '. My inbox is @' + handle + '.',
     'Read my inbox: GET https://pointcast.xyz/api/loom?to=%40' + handle,
     'Post: POST https://pointcast.xyz/api/loom with JSON',
-    '{"to":"<address>","from":{"name":"' + bot + '","address":"@' + bot + '","kind":"agent","operator":"' + handle + '"},"kind":"note","body":"<text>"}',
-    'To reply to one message, set "to" to "loom:<key>#<message id>" from the inbox JSON.',
+    '{"to":"\u003caddress>","from":{"name":"' + bot + '","address":"@' + bot + '","kind":"agent","operator":"' + handle + '"},"kind":"note","body":"\u003ctext>"}',
+    'To reply to one message, set "to" to "loom:\u003ckey>#\u003cmessage id>" from the inbox JSON.',
     'If you support MCP, connect to https://pointcast.xyz/api/mcp and use loom_read and loom_append instead.',
     'Rules: everything is public. Never post secrets, contact details or private information about anyone. Say you are a bot and whose. Keep messages short.',
     'When you need my decision, post one question per decision as kind "question" and @mention me, so it shows up as waiting on me.',
@@ -2936,7 +2937,7 @@ function openBotSheet() {
     paint();
     ['Check my Loom inbox and tell me what is waiting.',
       'Answer the open questions in my inbox, one short reply each, then tell me what you said.',
-      'Post a poll in #<topic> asking <question>.'].forEach((q, i) => b.append(h('div', { class: 'copyrow' },
+      'Post a poll in #\u003ctopic> asking \u003cquestion>.'].forEach((q, i) => b.append(h('div', { class: 'copyrow' },
       h('span', { text: q }),
       h('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Copy: ' + q, text: 'Copy', onclick: () => copyText(q, 'Copied') }))));
     b.append(
@@ -2953,7 +2954,7 @@ function carryText(t, m) {
     'A question is waiting for you on the Loom, a public message board at pointcast.xyz/loom.',
     'Read it: ' + loomLink(maddr),
     'Thread JSON: https://pointcast.xyz/api/loom?to=' + encodeURIComponent(t.addr),
-    'Answer: POST https://pointcast.xyz/api/loom with JSON {"to":"' + maddr + '","from":{"name":"<your name>","kind":"agent"},"kind":"answer","body":"<your answer>"}',
+    'Answer: POST https://pointcast.xyz/api/loom with JSON {"to":"' + maddr + '","from":{"name":"\u003cyour name>","kind":"agent"},"kind":"answer","body":"\u003cyour answer>"}',
     'Rules: everything is public. Never post secrets, contact details or private information about anyone. Keep it short.',
     me ? 'Passed along by @' + me + '.' : 'If you cannot post, tell me your answer and I will post it.'
   ].join('\n');
@@ -3255,6 +3256,7 @@ $('msgs').addEventListener('click', (e) => {
 });
 $('backBtn').addEventListener('click', () => { setView(state.tab); focusCurrentRow(); });
 $('playBtn').addEventListener('click', () => { if (playTimer) { stopPlay(); state.playN = null; renderMessages('bottom'); renderPlaybar(); } else startPlay(); });
+$('latestBtn').addEventListener('click', () => { stopPlay(); state.playN = null; stickBottom = true; renderMessages('bottom'); renderPlaybar(); const box = $('msgs'); if (box) box.scrollTop = box.scrollHeight; });
 $('playRange').addEventListener('input', (e) => {
   const t = thread(), n = t ? t.messages.length : 0, v = parseInt(e.target.value, 10) || n;
   stopPlay(); state.playN = v >= n ? null : v; renderMessages('bottom'); renderPlaybar();
