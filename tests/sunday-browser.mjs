@@ -54,7 +54,15 @@ async function goto(path) { const url = base + path; await page.call('Page.navig
 async function rect(selector) { await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center',inline:'center'})`); return page.evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}})()`); }
 async function click(selector) { const r = await rect(selector); const x = r.x + r.width / 2, y = r.y + r.height / 2; await page.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await page.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); }
 async function touchTap(selector) { const r=await rect(selector);const touch={x:r.x+r.width/2,y:r.y+r.height/2,id:1,radiusX:2,radiusY:2,force:1};await page.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await sleep(40);await page.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(100); }
-async function key(key, type = 'keyDown') { const codes = { Enter: 13, ' ': 32, Escape: 27, ArrowRight: 39, ArrowLeft: 37 }; await page.call('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: codes[key], nativeVirtualKeyCode: codes[key] }); }
+async function key(key, type = 'keyDown') {
+  const codes = { Enter: 13, ' ': 32, Escape: 27, ArrowRight: 39, ArrowLeft: 37 };
+  // Chromium dispatches the native Enter keypress/default button click from CR text.
+  const text = type === 'keyDown' && key === 'Enter' ? '\r' : undefined;
+  await page.call('Input.dispatchKeyEvent', {
+    type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: codes[key],
+    nativeVirtualKeyCode: codes[key], text, unmodifiedText: text
+  });
+}
 async function sample() { return page.evaluate(`window.__audioProof.sample()`); }
 async function focusStage() { await rect('.instrument-surface'); await page.evaluate(`document.querySelector('.instrument-surface').focus()`); }
 async function screenshot(name, full = false) { await page.evaluate("Promise.all([...document.images].map(async i=>{i.loading='eager';try{await i.decode()}catch{}}))");const metrics = await page.call('Page.getLayoutMetrics'); const size = metrics.cssContentSize; const params = { format: 'png', captureBeyondViewport: full, fromSurface: true }; if (full) params.clip = { x: 0, y: 0, width: size.width, height: size.height, scale: 1 }; const shot = await page.call('Page.captureScreenshot', params); const path = join(proofDir, name); await writeFile(path, Buffer.from(shot.data, 'base64')); screenshots.push(path); return path; }
@@ -105,7 +113,7 @@ try {
       const layouts=[];
       for(const width of [320,390,768,1440]) {
         await viewport(width,width<768?844:1000,width<768);
-        for(const path of ['/sunday/','/sunday/window/','/sunday/seam/','/sunday/cup/','/sunday/clock/','/sunday/catalog/','/sunday/studies/','/sunday/research/']) {
+        for(const path of ['/sunday/','/sunday/window/','/sunday/seam/','/sunday/cup/','/sunday/clock/','/sunday/catalog/','/sunday/studies/','/sunday/research/','/sunday/workbench/']) {
           await goto(path);const images=await page.evaluate("Promise.all([...document.images].map(async i=>{i.loading='eager';try{await i.decode()}catch{}return{src:i.getAttribute('src'),loaded:i.complete&&i.naturalWidth>0}}))");if(images.some(i=>!i.loaded))throw Error('Image did not load on '+path+': '+JSON.stringify(images));const layout=await page.evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,body:document.body.scrollWidth})`);layouts.push({width,path,...layout});
           if(layout.scroll>width+1||layout.body>width+1)throw Error('Overflow: '+JSON.stringify(layout)+' at '+path);
           const targets=await page.evaluate("[...document.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return{name:b.getAttribute('aria-label')||b.textContent.trim(),width:r.width,height:r.height}}).filter(b=>b.width&&b.height)");if(targets.some(b=>b.width<44||b.height<44))throw Error('Small native button at '+path+': '+JSON.stringify(targets));
@@ -197,11 +205,17 @@ try {
       await until(`Boolean(navigator.serviceWorker.controller)`,10000);
       const cached=await page.evaluate(`caches.keys().then(async names=>({names,urls:(await Promise.all(names.filter(n=>n.startsWith('rainy-sunday-')).map(async n=>(await(await caches.open(n)).keys()).map(r=>new URL(r.url).pathname)))).flat()}))`);
       await page.call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
-      const paths=['/sunday/','/sunday/window/','/sunday/seam/','/sunday/cup/','/sunday/clock/','/sunday/catalog/','/sunday/studies/','/sunday/research/'];
-      for(const path of paths){await goto(path);assert(await page.evaluate(`Boolean(document.querySelector('main h1'))`),'offline route '+path);}
+      const paths=['/sunday/','/sunday/window/','/sunday/seam/','/sunday/cup/','/sunday/clock/','/sunday/catalog/','/sunday/studies/','/sunday/research/','/sunday/workbench/'];
+      for (const path of paths) {
+        await goto(path);
+        const selector = path === '/sunday/workbench/' ? 'main #surface' : 'main h1';
+        assert(await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`), 'offline route ' + path);
+      }
       await goto('/sunday/window/');await click('[data-note]');await sleep(70);assert((await sample())[0]?.peak>0.00001,'offline reload produces sound');await click('[data-stop]');
       await page.call('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});assert(cached.urls.length>=40,'offline cache contains local exhibition assets',{cached});
     });
+    const { verifyWorkbench } = await import('./sunday-workbench-browser.mjs');
+    await verifyWorkbench({ page, goto, viewport, rect, click, touchTap, key, screenshot, sleep, until, check, assert });
     const external=requests.filter(r=>r.url.startsWith('http')&&!r.url.startsWith(base+'/'));
     assert(external.length===0,'no third-party requests or paid inference requests',{external,totalRequests:requests.length});
     const writes=requests.filter(r=>r.method!=='GET');assert(writes.length===0,'ordinary reading and playing issue only GET requests',{writes});

@@ -118,8 +118,19 @@ test('ten-collection atlas distinguishes forty developed studies and seventy-six
   assert.equal(new Set(atlas.collections.map(item => item.id)).size, 10);
   assert.ok(atlas.collections.every(collection => collection.studies.length === 4));
   assert.equal(studies.length, 40);
-  assert.deepEqual(studies.filter(study => study.playable).map(study => study.id), flagshipIds);
-  assert.equal(studies.filter(study => study.status === 'specified' && !study.playable).length, 36);
+  const workbenchRoutes = {
+    'RB-04': '/sunday/workbench/#circuit',
+    'IK-01': '/sunday/workbench/#espresso',
+    'DO-02': '/sunday/workbench/#meridian',
+  };
+  assert.deepEqual(studies.filter(study => study.playable).map(study => study.id).sort(), [...flagshipIds, ...Object.keys(workbenchRoutes)].sort());
+  for (const [id, route] of Object.entries(workbenchRoutes)) {
+    assert.equal(studies.find(study => study.id === id)?.path, route);
+    assertLocalTarget(route, origin, id);
+    assert.ok(documents.get('studies/index.html').querySelector(`article.study h3 a[href="${route}"]`), id);
+  }
+  assert.ok(documents.get('index.html').querySelector('a[href="/sunday/workbench/"]'));
+  assert.equal(studies.filter(study => study.status === 'specified' && !study.playable).length, 33);
   const allIds = new Set([...catalog.instruments, ...studies].map(item => item.id));
   assert.equal(allIds.size, 76);
   assert.equal(atlas.scope.distinctIdeasIncludingRainyConcepts, allIds.size);
@@ -130,7 +141,7 @@ test('ten-collection atlas distinguishes forty developed studies and seventy-six
   const page = documents.get('studies/index.html');
   assert.equal(page.querySelectorAll('.collection').length, 10);
   assert.equal(page.querySelectorAll('article.study').length, 40);
-  assert.equal(page.querySelectorAll('article.study h3 a').length, 4);
+  assert.equal(page.querySelectorAll('article.study h3 a').length, 7);
   for (const study of studies) {
     assert.ok(study.accessibleEquivalent && study.researchQuestion && study.prototypeTest, study.id);
     assert.equal(study.palette.length, 3, study.id);
@@ -138,8 +149,8 @@ test('ten-collection atlas distinguishes forty developed studies and seventy-six
   }
 });
 
-test('all eight crawled pages have one main heading, semantic landmarks, matching canonical and JSON discovery', () => {
-  assert.deepEqual(htmlFiles.sort(), ['catalog/index.html','clock/index.html','cup/index.html','index.html','research/index.html','seam/index.html','studies/index.html','window/index.html']);
+test('all nine crawled pages have one main heading, semantic landmarks, matching canonical and JSON discovery', () => {
+  assert.deepEqual(htmlFiles.sort(), ['catalog/index.html','clock/index.html','cup/index.html','index.html','research/index.html','seam/index.html','studies/index.html','window/index.html','workbench/index.html']);
   const canonicalURLs = [];
   for (const [file, doc] of documents) {
     assert.equal(doc.documentElement.lang, 'en', file);
