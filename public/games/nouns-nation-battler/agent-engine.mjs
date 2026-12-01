@@ -189,9 +189,18 @@ function separateFriends(units) {
 
 /** Run once; inputs are copied and never mutated. No clock, network or storage. */
 export function simulateMatch(value) {
+  return runMatch(value, true);
+}
+
+/** Outcome from the same rules, without recording replay-only data. */
+export function scoreMatch(value) {
+  return runMatch(value, false);
+}
+
+function runMatch(value, recordReplay) {
   const input = parseMatchInput(value);
   const units = makeUnits(input);
-  const identities = units.map(({ id, side, gang, role, nounId, maxHp }) => ({ id, side, gang, role, nounId, maxHp }));
+  const identities = recordReplay && units.map(({ id, side, gang, role, nounId, maxHp }) => ({ id, side, gang, role, nounId, maxHp }));
   const frames = [];
   const events = [];
   let eventsTruncated = 0;
@@ -205,7 +214,7 @@ export function simulateMatch(value) {
     }
     eventsTruncated++;
   }
-  capture(0);
+  if (recordReplay) capture(0);
   let ticks = 0;
   let reason = 'time-limit';
   for (let tick = 1; tick <= MAX_TICKS; tick++) {
@@ -233,7 +242,7 @@ export function simulateMatch(value) {
         const amount = Math.min(15, friend.maxHp - friend.hp);
         healing[friend.id] += amount;
         unit.cooldown = role.cooldown;
-        heals.push({ actor: unit.id, target: friend.id, amount });
+        if (recordReplay) heals.push({ actor: unit.id, target: friend.id, amount });
         continue;
       }
       const target = enemyFor(unit, units, input[unit.side].tactic);
@@ -243,14 +252,14 @@ export function simulateMatch(value) {
       const counter = guarded && input[unit.side].tactic === 'flank';
       const amount = Math.max(1, role.damage + (critical ? 4 : 0) + (unit.rally ? 2 : 0) + (counter ? 4 : guarded ? -2 : 0));
       damage[target.id] += amount;
-      hits.push({ actor: unit.id, target: target.id, amount });
+      if (recordReplay) hits.push({ actor: unit.id, target: target.id, amount });
       unit.cooldown = role.cooldown;
       unit.swings++;
-      emit({ tick, type: 'hit', actor: unit.id, target: target.id, amount, text: `${gangById[unit.gang].short} ${role.move}${counter ? ' — around the guard' : critical ? ' — clean hit' : ''}.` });
+      if (recordReplay) emit({ tick, type: 'hit', actor: unit.id, target: target.id, amount, text: `${gangById[unit.gang].short} ${role.move}${counter ? ' — around the guard' : critical ? ' — clean hit' : ''}.` });
       if (unit.role === 'captain' && unit.swings % 3 === 0) {
         let allies = 0;
         for (const ally of units) if (ally.hp > 0 && ally.side === unit.side && ally.id !== unit.id && distanceSquared(unit, ally) <= 120 ** 2) { rally[ally.id] = 10; allies++; }
-        if (allies) emit({ tick, type: 'rally', actor: unit.id, target: null, amount: allies, text: `${gangById[unit.gang].short} Quorum rally boosts ${allies} nearby allies.` });
+        if (recordReplay && allies) emit({ tick, type: 'rally', actor: unit.id, target: null, amount: allies, text: `${gangById[unit.gang].short} Quorum rally boosts ${allies} nearby allies.` });
       }
     }
     // Every unit alive at the start of the exchange gets its action. Healing
@@ -267,14 +276,14 @@ export function simulateMatch(value) {
       }
       unit.hp = Math.max(0, Math.min(unit.maxHp, unit.hp + healing[unit.id]) - damage[unit.id]);
       unit.rally = Math.max(unit.rally, rally[unit.id]);
-      if (unit.hp === 0) {
+      if (recordReplay && unit.hp === 0) {
         const contributors = hits.filter(hit => hit.target === unit.id).sort((a, b) => b.amount - a.amount || units[a.actor].slot - units[b.actor].slot);
         emit({ tick, type: 'ko', actor: contributors[0]?.actor ?? null, target: unit.id, amount: 0, text: `${gangById[unit.gang].short} Noun #${unit.nounId} is down.` });
       }
     }
     const left = units.some(unit => unit.side === 'left' && unit.hp > 0);
     const right = units.some(unit => unit.side === 'right' && unit.hp > 0);
-    if (tick % 4 === 0 || !left || !right || tick === MAX_TICKS) capture(tick);
+    if (recordReplay && (tick % 4 === 0 || !left || !right || tick === MAX_TICKS)) capture(tick);
     if (!left || !right) { reason = 'elimination'; break; }
   }
   const survivors = { left: 0, right: 0 }, health = { left: 0, right: 0 }, healthScore = { left: 0, right: 0 };
@@ -285,6 +294,7 @@ export function simulateMatch(value) {
   }
   const difference = survivors.left - survivors.right || healthScore.left - healthScore.right;
   const winner = difference > 0 ? 'left' : difference < 0 ? 'right' : 'draw';
+  if (!recordReplay) return { rulesVersion, input, ticks, winner, reason, survivors, health, healthScore };
   events.push({ tick: ticks, type: 'result', actor: null, target: null, amount: 0,
     text: winner === 'draw' ? `Exhibition draw. ${survivors.left}–${survivors.right} standing.` : `${gangById[input[winner].gang].name} take the exhibition. ${survivors.left}–${survivors.right} standing.` });
   return { rulesVersion, mode: 'seeded-exhibition', input, field: { width: WIDTH, height: HEIGHT }, tickMs: TICK_MS,
