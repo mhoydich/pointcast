@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom';
 import { normalizeGeneratedSeo } from '../src/lib/seo-build.mjs';
 
 const root = new URL('../public/sunday/', import.meta.url).pathname;
-const pages = ['', 'window/', 'seam/', 'cup/', 'clock/', 'catalog/', 'studies/', 'research/'];
+const pages = ['', 'window/', 'seam/', 'cup/', 'clock/', 'catalog/', 'studies/', 'research/', 'workbench/'];
 
 test('production SEO normalization preserves Sunday artwork, controls, JSON and crawlability', () => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'sunday-seo-proof-'));

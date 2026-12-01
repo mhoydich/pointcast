@@ -12,7 +12,7 @@ test('Rainy Sunday matches only its exact manifest and exhibition namespace', ()
 });
 
 test('only authored Sunday directories redirect, preserving query parameters', () => {
-  for (const path of ['sunday', 'sunday/window', 'sunday/seam', 'sunday/cup', 'sunday/clock', 'sunday/research', 'sunday/catalog', 'sunday/studies']) {
+  for (const path of ['sunday', 'sunday/window', 'sunday/seam', 'sunday/cup', 'sunday/clock', 'sunday/research', 'sunday/catalog', 'sunday/studies', 'sunday/workbench']) {
     const result = rainySundayDirectoryRedirect('https://pointcast.xyz/' + path + '?score=one%20two');
     assert.equal(result.status, 308);
     assert.equal(result.headers.get('location'), 'https://pointcast.xyz/' + path + '/?score=one%20two');

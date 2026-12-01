@@ -7,7 +7,7 @@ export function isRainySundayPath(pathname) {
 
 const DIRECTORIES = new Set([
   '/sunday', '/sunday/window', '/sunday/seam', '/sunday/cup', '/sunday/clock',
-  '/sunday/research', '/sunday/catalog', '/sunday/studies',
+  '/sunday/research', '/sunday/catalog', '/sunday/studies', '/sunday/workbench',
 ]);
 
 /** Keep relative links and service-worker scope correct for known directories. */
