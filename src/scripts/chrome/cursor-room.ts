@@ -613,6 +613,8 @@ export function mountCursorRoom(ROOT, scope) {
         for (var i = 0; i < payload.peers.length; i++) {
           var pv = payload.peers[i];
           if (!pv || typeof pv.sessionId !== 'string') continue;
+          var mine = String(state.sid || '').slice(0, 8);
+          if (mine && pv.sessionId === mine) continue;
           var p = ensurePeer(pv.sessionId, pv.nounId | 0, String(pv.tag || 'visitor'));
           p.tx = pv.x | 0;
           p.ty = pv.y | 0;

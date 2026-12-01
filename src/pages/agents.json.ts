@@ -865,13 +865,15 @@ export const GET: APIRoute = async () => {
         room: 'wss://pointcast.xyz/api/room',
         raceSubmit: 'https://pointcast.xyz/api/race/{slug}/submit',
         raceLeaderboard: 'https://pointcast.xyz/api/race/{slug}/leaderboard',
-        presence: 'wss://pointcast.xyz/api/presence',
+        presence: 'wss://pointcast.xyz/api/presence?sid={uuid}&kind=agent',
+        presenceListenCounts: 'wss://pointcast.xyz/api/presence?sid={uuid}&kind=agent&listen=counts',
         presenceSnapshot: 'https://pointcast.xyz/api/presence/snapshot',
         presenceProtocol: {
           transport: 'websocket',
           query: {
             sid: 'browser-scoped UUID; private; never broadcast back out',
             kind: ['human', 'agent', 'wallet'],
+            listen: 'counts sends {humans, agents, tug} only when those change',
           },
           clientMessages: {
             identify: {
@@ -908,7 +910,12 @@ export const GET: APIRoute = async () => {
             ],
           },
           cap: 50,
-          privacy: 'Broadcasts never include raw session ids. Agent entries omit mood/listening/where.',
+          listOrder: 'humans and wallets first (newest first), then agents',
+          agentsSummary: 'total plus byRoom for allowlisted play rooms; unnamed agents count as reading',
+          idleTimeoutSec: 90,
+          ping: { type: 'ping' },
+          agentRate: '1 Hz public payload, or listen=counts on change',
+          privacy: 'Broadcasts never include raw session ids. Agent entries omit mood, listening, where, and wallet. currentPath is an allowlisted play room or omitted. Waves and vibes from agents are dropped.',
         },
         weather: 'https://pointcast.xyz/api/weather?station={slug}',
         luckyCatManifest: AGENT_SURFACES.api.luckyCatManifest,
@@ -1337,7 +1344,7 @@ export const GET: APIRoute = async () => {
     },
 
     agentMode: {
-      trigger: 'User-Agent prefix "ai:" OR matches GPTBot / ClaudeBot / PerplexityBot / OAI-SearchBot / Atlas / Google-Extended',
+      trigger: 'User-Agent starts with "ai:" (for example ai:grokbot or ai:claude/foo), or matches GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, or Google-Extended. A UA that only contains the word bot is not stripped.',
       treatment: 'Returns stripped HTML: no <style>, no <link rel=stylesheet>, no preload/preconnect/icon/manifest, no inline <script> (JSON-LD preserved), no generator meta, no inline style attrs.',
       responseHeader: 'X-Agent-Mode: stripped · ai:<vendor>',
       payloadSavings: '~42% smaller on the home page (27,514 vs 47,787 bytes, verified 2026-07-25).',

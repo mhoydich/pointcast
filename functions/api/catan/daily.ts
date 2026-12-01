@@ -19,7 +19,7 @@ import { catanJson, catanOptions, overBudget, readBody, type CatanEnv } from '..
 
 export const onRequestOptions = catanOptions;
 
-interface Entry { handle: string; kind: 'human' | 'agent'; a: number; b: number; score: number; t: string }
+interface Entry { handle: string; kind: 'human' | 'agent'; operator?: string; a: number; b: number; score: number; t: string }
 const ENTRY_CAP = 1000;
 const key = (date: string) => `catan:daily:${date}`;
 
@@ -31,6 +31,7 @@ async function loadEntries(kv: KVNamespace | undefined, date: string): Promise<E
 
 const ranked = (entries: Entry[]) => entries.slice().sort((x, y) => y.score - x.score || x.t.localeCompare(y.t));
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+const rowOf = ({ handle, kind, operator, score, t }: Entry) => ({ handle, kind, ...(operator ? { operator } : {}), score, t });
 
 export function dailyPayload(date: string, entries: Entry[], today: string) {
   const board = forgeBoard(dailySeed(date));
@@ -51,7 +52,11 @@ export function dailyPayload(date: string, entries: Entry[], today: string) {
       agent: avg(entries.filter((e) => e.kind === 'agent').map((e) => e.score)),
     },
     perfect: entries.filter((e) => e.score === best.score).length,
-    leaderboard: r.slice(0, 25).map(({ handle, kind, score, t }) => ({ handle, kind, score, t })),
+    leaderboard: r.slice(0, 25).map(rowOf),
+    boards: {
+      human: r.filter((entry) => entry.kind !== 'agent').slice(0, 25).map(rowOf),
+      agent: r.filter((entry) => entry.kind === 'agent').slice(0, 25).map(rowOf),
+    },
     reveal: date < today ? best : null,
   };
 }
@@ -76,6 +81,9 @@ export const onRequestPost: PagesFunction<CatanEnv> = async ({ request, env }) =
   const handle = cleanHandle(body.handle);
   if (!handle || /(https?:\/\/|www\.)/i.test(handle)) return catanJson({ ok: false, error: 'handle is required (32 characters max, no links)' }, 400);
   const kind: Entry['kind'] = body.kind === 'agent' ? 'agent' : 'human';
+  const operator = kind === 'agent' && typeof body.operator === 'string'
+    ? body.operator.replace(/\s+/g, ' ').trim().slice(0, 80)
+    : '';
   const date = pacificDate();
   const board = forgeBoard(dailySeed(date));
   const s = scoreOpening(board, Number(body.a), Number(body.b));
@@ -88,7 +96,15 @@ export const onRequestPost: PagesFunction<CatanEnv> = async ({ request, env }) =
     return catanJson({ ok: false, error: 'one island a day: that handle already played today', score: mine.score, par, rank, of: entries.length, share: shareLine(dailyNumber(date), mine.score, par) }, 409);
   }
   if (await overBudget(env.VISITS, request, 'daily', 6)) return catanJson({ ok: false, error: 'too many entries from here; try again in a few minutes' }, 429);
-  const entry: Entry = { handle, kind, a: Number(body.a), b: Number(body.b), score: s.score, t: new Date().toISOString() };
+  const entry: Entry = {
+    handle,
+    kind,
+    ...(operator ? { operator } : {}),
+    a: Number(body.a),
+    b: Number(body.b),
+    score: s.score,
+    t: new Date().toISOString(),
+  };
   entries.push(entry);
   const kept = entries.length > ENTRY_CAP ? ranked(entries).slice(0, ENTRY_CAP) : entries;
   await env.VISITS.put(key(date), JSON.stringify({ entries: kept }), { expirationTtl: 70 * 86400 });
