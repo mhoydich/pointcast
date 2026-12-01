@@ -12,6 +12,7 @@
  * The company field is a honeypot, same as the grok inbox.
  */
 
+import { readSqlPage, saveVisits } from './front-desk-sql.mjs';
 import {
   attestationPresent,
   canonicalPassport,
@@ -38,13 +39,25 @@ const MAX_VISITS = 200;
 const MAX_BODY = 20_000;
 const SECRET_KEY = /private|secret|password|token|authorization|api[-_]?key|credential/i;
 
+/** Configure the cutover for a future Pacific midnight after the migration is applied. */
+export function frontDeskStore(env) {
+  if (!env.FRONT_DESK_D1_FROM) return env.VISITS;
+  return { fromDay: env.FRONT_DESK_D1_FROM, kv: env.VISITS, db: env.AUTH_DB };
+}
+
+function storageFor(store, day) {
+  if (!store || !Object.hasOwn(store, 'fromDay')) return { kv: store };
+  if (!DAY_RE.test(store.fromDay)) return { error: 'invalid front desk cutover day' };
+  if (day < store.fromDay) return { kv: store.kv };
+  return store.db ? { db: store.db, kv: store.kv } : { error: 'the front desk database is offline' };
+}
+
+const dateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 export function pacificDay(now = Date.now()) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(now));
+  return dateFormatter.format(new Date(now));
 }
 
 export function cleanLine(raw, max) {
@@ -166,10 +179,15 @@ export async function listDay(kv, date) {
   return visitors;
 }
 
-export async function publicBoard(kv, date, now = Date.now()) {
+export async function publicBoard(store, date, now = Date.now(), opts = {}) {
   const day = date || pacificDay(now);
   if (!DAY_RE.test(day)) return fail(400, 'date must be YYYY-MM-DD');
-  const visitors = kv ? await listDay(kv, day) : [];
+  if (opts.before != null && (!Number.isSafeInteger(opts.before) || opts.before < 1))
+    return fail(400, 'before must be a positive integer');
+  const { kv, db, error } = storageFor(store, day);
+  if (error) return fail(503, error);
+  const page = db ? await readSqlPage(db, day, now, opts.before, emptyCounts()) : null;
+  const visitors = page?.visitors ?? (kv ? await listDay(kv, day) : []);
   return {
     ok: true,
     status: 200,
@@ -177,9 +195,11 @@ export async function publicBoard(kv, date, now = Date.now()) {
     date: day,
     timezone: TZ,
     kvBound: Boolean(kv),
-    counts: countsOf(visitors),
+    storage: db ? 'd1' : 'kv',
+    nextBefore: page?.nextBefore ?? null,
+    counts: page?.counts ?? countsOf(visitors),
     visitors,
-    note: kv
+    note: (db || kv)
       ? 'Who is in town on this Pacific date. A level is what the passport checker could reach. A handle is a claim.'
       : 'VISITS KV is not bound. The board is empty and this read wrote nothing.',
     checkin: {
@@ -351,7 +371,7 @@ async function findSame(kv, date, kind, name) {
  * Check someone in. `opts.forceAgent` is how the MCP tool files: kind is agent
  * even if the body says human. `opts.records` skips the devnet read.
  */
-export async function checkIn(kv, body, opts = {}) {
+async function prepareVisit(body, opts, now) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'invalid json');
   if (typeof body.company === 'string' && body.company.trim()) {
     return fail(400, 'could not take that', { honeypot: true });
@@ -363,22 +383,11 @@ export async function checkIn(kv, body, opts = {}) {
     return fail(400, 'invalid json');
   }
 
-  const now = opts.now ?? Date.now();
   const when = new Date(now).toISOString();
   const date = pacificDay(now);
   const incoming = opts.forceAgent ? { ...body, kind: 'agent' } : body;
   const prepared = await prepare(incoming, when, opts);
   if (!prepared.ok) return prepared;
-  if (!kv) return fail(503, 'the front desk ledger is offline');
-
-  const existing = await findSame(kv, date, prepared.kind, prepared.name);
-  if (existing) {
-    return { ok: true, status: 200, repeat: true, date, visit: publicVisit(existing) };
-  }
-
-  const ids = await readIndex(kv, date);
-  if (ids.length >= MAX_VISITS) return fail(429, 'the book is full for today');
-
   const visit = {
     id: newId('fd', 8),
     created_at: when,
@@ -394,10 +403,61 @@ export async function checkIn(kv, body, opts = {}) {
   };
   visit.stamp = await makeStamp(visit);
   visit.receipt = makeReceipt(visit);
+  return { ok: true, visit };
+}
+
+export async function checkIn(store, body, opts = {}) {
+  const now = opts.now ?? Date.now();
+  const result = await prepareVisit(body, opts, now);
+  if (!result.ok) return result;
+  const { visit } = result;
+  const { date } = visit;
+  const { kv, db, error } = storageFor(store, date);
+  if (error) return fail(503, error);
+  if (db) {
+    const [saved] = await saveVisits(db, [visit], now, TTL_SEC * 1000);
+    return { ok: true, status: saved.repeat ? 200 : 201, date, ...saved };
+  }
+  if (!kv) return fail(503, 'the front desk ledger is offline');
+
+  const existing = await findSame(kv, date, visit.kind, visit.name);
+  if (existing) {
+    return { ok: true, status: 200, repeat: true, date, visit: publicVisit(existing) };
+  }
+
+  const ids = await readIndex(kv, date);
+  if (ids.length >= MAX_VISITS) return fail(429, 'the book is full for today');
+
   const next = [visit.id, ...ids].slice(0, MAX_VISITS);
   await kv.put(visitKey(visit.id), JSON.stringify(visit), { expirationTtl: TTL_SEC });
   await kv.put(dayKey(date), JSON.stringify(next), { expirationTtl: TTL_SEC });
   return { ok: true, status: 201, repeat: false, date, visit: publicVisit(visit) };
+}
+
+/** All validation completes before SQL. The bulk route accepts minimal agent passports only. */
+export async function checkInBatch(store, bodies, opts = {}) {
+  if (!Array.isArray(bodies) || bodies.length < 1 || bodies.length > 100)
+    return fail(400, 'send between 1 and 100 agents');
+  const now = opts.now ?? Date.now();
+  const date = pacificDay(now);
+  const { db, error } = storageFor(store, date);
+  if (!db) return fail(503, error || 'batch check-in requires the front desk database');
+  const visits = [];
+  const names = new Set();
+  for (const [index, body] of bodies.entries()) {
+    if (!body || typeof body !== 'object' || Array.isArray(body) ||
+        Object.keys(body).some(key => !['name', 'operator', 'purpose'].includes(key)) ||
+        !['name', 'operator', 'purpose'].every(key => typeof body[key] === 'string'))
+      return fail(400, 'each agent needs a name, operator and purpose', { index });
+    const result = await prepareVisit(body, { forceAgent: true }, now);
+    if (!result.ok) return { ...result, index };
+    const key = result.visit.name.toLowerCase();
+    if (names.has(key)) return fail(400, 'duplicate name in batch', { index });
+    names.add(key);
+    visits.push(result.visit);
+  }
+  const saved = await saveVisits(db, visits, now, TTL_SEC * 1000);
+  return { ok: true, date, status: saved.every(row => row.repeat) ? 200 : 201, visits: saved };
 }
 
 /** Bounded public devnet read. A failure is "unread", not a granted level. */
@@ -435,3 +495,4 @@ export async function fetchPassportRecords(doc, fetchImpl = globalThis.fetch) {
   }
   return { records, devnet: 'read' };
 }
+
