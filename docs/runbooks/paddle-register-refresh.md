@@ -86,3 +86,21 @@ Open a PR titled `chore(court): paddle register refresh YYYY-MM-DD` with a
 summary of what changed and why. `git add` only the data files, the OG cards
 under `public/images/og/paddles*` and `paddle-calendar.png`, and the Rally copy
 in its own commit to tez-experiments. Deploy follows the normal PointCast path.
+
+## Paddle Watch
+
+The watchlist and its free feed read published, model-specific changes. The register correction date and each variant’s listing date have separate meanings. When correcting a family approval field, check every covered variant against its governing body and link the individual records.
+
+Readers can share up to five paddles and a cutoff date. The link stores those choices in the URL fragment. A recipient can view the list, return to their own picks, or choose **Save this list**.
+
+### Release and verify
+
+1. Leave `X402_PADDLE_WATCH_ENABLED` unset for the free rollout. The page, JSON feed, unsigned preview and unsigned empty windows work while new sales are paused.
+2. Before enabling paid Watch, use the **D1 migrations (pointcast-auth)** workflow on the reviewed revision. Run **list** first. Its **apply** action applies every pending migration. Review that list before authorizing the database change. Pages deploys and D1 migrations run separately.
+3. Verify `0036_paddle_watch_intents.sql` on the target database. It adds the `paddle_watch_intents` table, a unique action and idempotency key per purchase, and the unique transaction index `paddle_watch_intents_tx_idx`. Both payment networks use the table to recover signed requests. Keep the table and its rows across rollbacks. If an earlier Watch build accepted signed requests on that target, reconcile outstanding purchases before switching tables.
+4. Smoke-test the deployed Watch page, manifest, free preview, empty window and paused sale with `node scripts/smoke-paddle-watch.mjs --origin https://pointcast.xyz`. An unsigned nonempty request should return HTTP 503 with `watch_sales_paused`; an empty window should return HTTP 200 with `transactionSent: false`.
+5. Paid rollout requires the operator's separate sales sign-off and the configured payment rail. Set `X402_PADDLE_WATCH_ENABLED=true` on that deployment, then run the same smoke check with `--expect-sales=open` to verify an unsigned price quote. To pause new purchases, turn the flag off and keep receipt recovery available.
+
+For an enabled Etherlink Watch purchase, a caller may omit `Idempotency-Key`. The server derives it from the exact `Payment-Signature` header. A caller that supplies the key must send the lowercase hexadecimal SHA-256 of that header. To retry a Watch purchase or a signed empty result, send the same body and the identical signed header. A fresh signature is a new authorization. General Paddle searches keep their existing idempotency-key contract.
+
+If a Base buyer receives HTTP 202 with `transfer_confirmation_required` or `delivery_ledger_unavailable`, retain the original authorization and request. Before reconciling that purchase, verify the actual USDC transfer to the quoted recipient, the amount and the corresponding ledger entry. A consumed nonce on its own cannot establish which transfer occurred.
