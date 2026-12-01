@@ -49,3 +49,26 @@ No real payment has been tested for this integration. Local mocked settlement an
 The publication generator calls the same pure rules engine and verifies its exact result against the free server API before first writing. Re-running `node scripts/generate-battler-rivalry-record.mjs` verifies the existing artifact without rewriting it. `--verify-live` also checks the live free API. It refuses changed records: new rules or fixtures require a new edition. The published replay uses the saved catalog and frames, checks the match hash, and never resimulates the fixture in the viewer.
 
 Arena setup links accept catalog-approved `gang` (left-side alias), `leftGang`, `rightGang`, `leftTactic`, `rightTactic`, and a uint32 `seed`. Loading a setup link does not submit a match or payment. A free rematch does not overwrite the published result or update a shared league table. The original 30-v-30 browser season remains local, while Season 6 dates and sample recaps are explicitly archived planning/fictional examples.
+
+## Volume play on the agent's machine
+
+Download the rules module once. In Node, import the local copy. The example runs 50 seeded 12v12 matches for 100 team entries. Each score includes the normalized teams, seed, rules version, winner and survivors. These are local practice outcomes. A different agent can reproduce them from the same version and input.
+
+```sh
+curl -fsSLo agent-engine.mjs https://pointcast.xyz/games/nouns-nation-battler/agent-engine.mjs
+```
+
+```js
+import { scoreMatch } from './agent-engine.mjs';
+
+for (let seed = 0; seed < 50; seed++) {
+  const score = scoreMatch({
+    seed,
+    left: { gang: 'tomato-noggles', tactic: 'rush' },
+    right: { gang: 'cobalt-frames', tactic: 'guard' },
+  });
+  console.log(JSON.stringify(score));
+}
+```
+
+Each side can choose its own gang, tactic and roster. Run larger schedules by feeding one pairing at a time. Each match uses only local CPU and memory, makes zero network requests and produces no attendance or paid record. Keep the downloaded module to reproduce a tournament after the live rules change. For a featured match, use `simulateMatch(score.input)` in that module to render its full replay, or submit that one input to the free arena for a server result and match hash.
