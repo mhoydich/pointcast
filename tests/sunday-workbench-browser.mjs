@@ -76,9 +76,28 @@ export async function verifyWorkbench({ page, goto, viewport, rect, click, touch
       }
       assert(await silence(), 'Eight rapid pointer contacts leave no sustained source');
       await focus('#play-toggle');
+      await page.evaluate(`(() => {
+        const button = document.querySelector('#play-toggle');
+        const events = [];
+        for (const type of ['keydown', 'keypress', 'click', 'keyup']) {
+          button.addEventListener(type, e => events.push({ type, key: e.key, detail: e.detail, trusted: e.isTrusted }), { once: true });
+        }
+        window.__enterProof = () => ({
+          events, focus: document.activeElement.id, pressed: button.getAttribute('aria-pressed'),
+          status: document.querySelector('[role=status]').textContent,
+          audio: window.__audioProof.sample(), peak: window.__workbenchSignal.peak()
+        });
+      })()`);
       await key('Enter');
       await key('Enter', 'keyUp');
-      await sounding();
+      const activation = await page.evaluate('window.__enterProof()');
+      assert(activation.events.some(e => e.type === 'click' && e.trusted && e.detail === 0),
+        'Native Enter activates the focused Workbench play button', activation);
+      try { await sounding(); }
+      catch (error) {
+        const details = await page.evaluate('window.__enterProof()');
+        throw Error('Enter generated a native click but the instrument did not sound: ' + JSON.stringify(details), { cause: error });
+      }
       await choose('espresso');
       assert(await silence(), 'Changing study interrupts a keyboard-latched circuit');
       await click('#play-toggle');

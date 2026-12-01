@@ -54,7 +54,15 @@ async function goto(path) { const url = base + path; await page.call('Page.navig
 async function rect(selector) { await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center',inline:'center'})`); return page.evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}})()`); }
 async function click(selector) { const r = await rect(selector); const x = r.x + r.width / 2, y = r.y + r.height / 2; await page.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await page.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); }
 async function touchTap(selector) { const r=await rect(selector);const touch={x:r.x+r.width/2,y:r.y+r.height/2,id:1,radiusX:2,radiusY:2,force:1};await page.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await sleep(40);await page.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(100); }
-async function key(key, type = 'keyDown') { const codes = { Enter: 13, ' ': 32, Escape: 27, ArrowRight: 39, ArrowLeft: 37 }; await page.call('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: codes[key], nativeVirtualKeyCode: codes[key] }); }
+async function key(key, type = 'keyDown') {
+  const codes = { Enter: 13, ' ': 32, Escape: 27, ArrowRight: 39, ArrowLeft: 37 };
+  // Chromium dispatches the native Enter keypress/default button click from CR text.
+  const text = type === 'keyDown' && key === 'Enter' ? '\r' : undefined;
+  await page.call('Input.dispatchKeyEvent', {
+    type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: codes[key],
+    nativeVirtualKeyCode: codes[key], text, unmodifiedText: text
+  });
+}
 async function sample() { return page.evaluate(`window.__audioProof.sample()`); }
 async function focusStage() { await rect('.instrument-surface'); await page.evaluate(`document.querySelector('.instrument-surface').focus()`); }
 async function screenshot(name, full = false) { await page.evaluate("Promise.all([...document.images].map(async i=>{i.loading='eager';try{await i.decode()}catch{}}))");const metrics = await page.call('Page.getLayoutMetrics'); const size = metrics.cssContentSize; const params = { format: 'png', captureBeyondViewport: full, fromSurface: true }; if (full) params.clip = { x: 0, y: 0, width: size.width, height: size.height, scale: 1 }; const shot = await page.call('Page.captureScreenshot', params); const path = join(proofDir, name); await writeFile(path, Buffer.from(shot.data, 'base64')); screenshots.push(path); return path; }

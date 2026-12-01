@@ -102,9 +102,9 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
 <body data-instrument="circuit">
   <a class="skip" href="#main">Skip to instruments</a>
   <header class="mast">
-    <a class="wordmark" href="https://pointcast.xyz/sunday/" aria-label="Tone Bloom exhibition">tone<span>bloom.</span></a>
+    <a class="wordmark" href="/sunday/" aria-label="Tone Bloom exhibition">tone<span>bloom.</span></a>
     <h1>Sunday Workbench</h1>
-    <a class="atlas" href="https://pointcast.xyz/sunday/studies/">Study atlas <span aria-hidden="true">↗</span></a>
+    <a class="atlas" href="/sunday/studies/">Study atlas <span aria-hidden="true">↗</span></a>
   </header>
   <main id="main">
     <nav class="studies" aria-label="Select an instrument">
@@ -141,7 +141,7 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
     </aside>
     <noscript><p>Enable JavaScript to play these browser instruments.</p></noscript>
   </main>
-  <footer><span>Tone Bloom <span aria-hidden="true">/</span> Sunday Workbench</span><a href="https://pointcast.xyz/sunday/">Rainy Sunday exhibition <span aria-hidden="true">↗</span></a></footer>
+  <footer><span>Tone Bloom <span aria-hidden="true">/</span> Sunday Workbench</span><a href="/sunday/">Rainy Sunday exhibition <span aria-hidden="true">↗</span></a></footer>
   <script id="workbench-audio">/* The 24 kHz phrases use the timing and synthesis of Rainy Sunday's measured studies. */
 (() => {
   'use strict';
@@ -260,14 +260,29 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
     return Boolean(current);
   }
 
+  function phaseAt(run, now) {
+    return (run.phaseCycles + (now - run.phaseTime) * 4 * gap) % 1;
+  }
+
+  // Relative carrier phase in cycles, modulo one. The pair starts in phase;
+  // at half a cycle the equal-amplitude sines cancel. A zero gap freezes the phase.
+  // Outside a live Meridian performance callers receive the initial aligned phase.
+  function beatPhase() {
+    if (current?.id !== 'meridian' || elapsed() >= durations.meridian) return 0;
+    return phaseAt(current, context.currentTime);
+  }
+
   function setGap(value) {
     if (!Number.isFinite(value)) return;
-    gap = Math.max(0, Math.min(1, value));
+    const nextGap = Math.max(0, Math.min(1, value));
     if (current?.id === 'meridian') {
       const now = context.currentTime;
-      current.sources[0].frequency.setValueAtTime(220 - 2 * gap, now);
-      current.sources[1].frequency.setValueAtTime(220 + 2 * gap, now);
+      current.phaseCycles = phaseAt(current, now);
+      current.phaseTime = now;
+      current.sources[0].frequency.setValueAtTime(220 - 2 * nextGap, now);
+      current.sources[1].frequency.setValueAtTime(220 + 2 * nextGap, now);
     }
+    gap = nextGap;
   }
 
   function releasePhrase(run, now) {
@@ -362,6 +377,8 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
         source.onended = () => finish(run);
         source.start(run.time);
       } else {
+        run.phaseTime = run.time;
+        run.phaseCycles = 0;
         master.gain.setValueAtTime(0, run.time);
         master.gain.linearRampToValueAtTime(meridianGain, run.time + meridianFade);
         master.gain.setValueAtTime(meridianGain, end - meridianFade);
@@ -388,7 +405,7 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
   document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
   window.addEventListener('pagehide', interrupt);
   window.addEventListener('blur', interrupt);
-  window.WorkbenchAudio = Object.freeze({ start, stop, unlock, setGap, elapsed, active });
+  window.WorkbenchAudio = Object.freeze({ start, stop, unlock, setGap, beatPhase, elapsed, active });
 })();</script>
   <script>// The plates use the same finite scores and three inks as their instruments.
 (() => {
@@ -407,7 +424,7 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
   const descriptions = {
     circuit: ['Mended Circuit', 'A green knife switch bridges two copper contacts. Beneath it four lines of sixteen sockets show the four-bar score. Each bar restores four more notes.'],
     espresso: ['Espresso Thread', 'A faceted green moka pot pours a red thread into a striped demitasse. The paired marks beneath the counter move from a long-short rhythm to two equal intervals.'],
-    meridian: ['Meridian Table', 'A round survey chart sits on a folded desert map. Two sight lines straddle a fixed center. Moving them apart quickens the beating shown by the wave beneath the chart.']
+    meridian: ['Meridian Table', 'Two sight lines straddle the center of a round survey chart. Its four-second ruler shows the combined tones’ relative amplitude at the current gap. The dot marks the current phase. At zero gap, their amplitude holds steady.']
   };
   const masks = [
     [0, 4, 8, 12], [0, 2, 4, 6, 8, 10, 12, 14],
@@ -557,7 +574,7 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
       <g data-sight="high"><path d="M347 69v209" stroke="${a}" stroke-width="3"/><circle cx="347" cy="59" r="6" fill="${p}" stroke="${a}" stroke-width="3"/></g>
       <circle cx="347" cy="174" r="9.5" fill="${d}"/><circle cx="347" cy="174" r="4" fill="${p}"/>
       <path d="M0 343l149-18 130 18 149-20 130 17 162-24v84H0z" fill="${d}"/>
-      <path d="M64 362h592" stroke="${p}" stroke-width="1.2" opacity=".42"/>
+      <path d="M64 375h592m-444 0v4m148-4v4m148-4v4" stroke="${p}" stroke-width="1.2" opacity=".42"/>
       <path d="M64 345v34m592-34v34" stroke="${p}" stroke-width="1.8"/>
       <path data-wave="" fill="none" stroke="${p}" stroke-width="2.6"/>
       <circle data-beat="" cy="362" r="4" fill="${a}" stroke="${p}" stroke-width="1.5"/>`;
@@ -585,7 +602,12 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
     draw(node,id,0,.25,false);
   }
 
-  function draw(node,id,elapsedSeconds=0,gapNormalized=.25,playing=false) {
+  // The upper envelope of two equal-amplitude sines, normalized to their
+  // summed peak. One full cycle of relative phase makes one audible beat.
+  const envelopeY = cycles => 375 - 26 * Math.abs(Math.cos(Math.PI * cycles));
+  const wrapCycle = cycles => cycles - Math.floor(cycles);
+
+  function draw(node,id,elapsedSeconds=0,gapNormalized=.25,playing=false,beatPhase) {
     const state=plates.get(node);
     if (!state || state.id!==id) return;
     const seconds=Number.isFinite(elapsedSeconds)?Math.max(0,elapsedSeconds):0;
@@ -619,24 +641,33 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
       if (playing && !reduced) state.head.setAttribute('transform',`translate(${(90+136*(seconds/.6%4)).toFixed(1)} 0)`);
     } else {
       const gap=clamp(Number.isFinite(gapNormalized)?gapNormalized:.25,0,1);
-      if (gap!==state.painted) {
+      const gapChanged=state.painted===null || Math.abs(gap-state.painted)>1e-7;
+      if (gapChanged) {
         const angle=gap*49;
         state.sights[0].setAttribute('transform',`rotate(${-angle} 347 174)`);
         state.sights[1].setAttribute('transform',`rotate(${angle} 347 174)`);
-        // Four seconds across the ruler; its crests are equally spaced in time.
+        state.painted=gap;
+      }
+      const rate=4*gap;
+      const rulerTime=playing?seconds%4:0;
+      const phase=playing?wrapCycle(Number.isFinite(beatPhase)?beatPhase:seconds*rate):0;
+      // Project the current frequency difference across this four-second
+      // ruler and anchor it at the actual accumulated carrier phase. Changing
+      // the gap changes the projection without resetting the playhead's level.
+      const origin=wrapCycle(phase-rate*rulerTime);
+      const delta=state.origin===undefined?1:Math.abs(origin-state.origin);
+      if (gapChanged || state.origin===undefined || Math.min(delta,1-delta)>.001) {
         const points=repeat(297,i=>{
-          const x=64+i*2, phase=4*gap*4*i/296;
-          const y=362-12*Math.cos(2*Math.PI*phase);
+          const x=64+i*2, y=envelopeY(origin+rate*4*i/296);
           return (i===0?'M':'L')+x+' '+y.toFixed(2);
         });
         state.wave.setAttribute('d',points);
-        state.painted=gap;
+        state.origin=origin;
       }
       state.beat.setAttribute('visibility',playing&&!reduced?'visible':'hidden');
       if (playing && !reduced) {
-        const t=seconds%4;
-        state.beat.setAttribute('cx',(64+148*t).toFixed(1));
-        state.beat.setAttribute('cy',(362-12*Math.cos(2*Math.PI*4*gap*t)).toFixed(2));
+        state.beat.setAttribute('cx',(64+148*rulerTime).toFixed(1));
+        state.beat.setAttribute('cy',envelopeY(phase).toFixed(2));
       }
     }
     state.playing=playing;
@@ -665,7 +696,7 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
     meridian: {
       name: 'Meridian Table', collection: 'The Desert Observatory', figure: 'Paired meridian survey',
       prompt: 'Sweep across the chart. Two close tones drift apart and beat faster as the gap widens.',
-      note: 'Start at one beat per second. Move the lines together until the pulsing disappears. What pitch is left?',
+      note: 'Start at one beat per second. Bring the lines together mid-beat. Can you catch a steady tone at its loudest, then at its quietest?',
       action: 'Sound the pair', stop: 'Quiet the pair', label: 'Press and sweep the survey chart to change the gap between two tones',
       help: 'Sweep the drawing, or use Sound the pair and adjust Meridian gap with the arrow keys.',
       running: 'Pair sounding.', finished: 'Survey complete.', duration: 16
@@ -690,7 +721,8 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
   }
   function hzLabel() { return Number((gap * 4).toFixed(2)).toString(); }
   function paint(seconds, playing) {
-    plates.draw(plate, id, seconds, gap, playing);
+    const phase = playing && id === 'meridian' ? audio.beatPhase() : undefined;
+    plates.draw(plate, id, seconds, gap, playing, phase);
     byId('progress').style.transform = 'scaleX(' + Math.min(1, seconds / studies[id].duration) + ')';
     let value;
     if (id === 'circuit') {
@@ -845,6 +877,11 @@ footer {display:flex;justify-content:space-between;align-items:baseline;gap:16px
   window.addEventListener('pagehide', interrupt);
   document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && mode) halt(); });
+  if (location.protocol === 'file:') {
+    for (const link of document.querySelectorAll('a[href^="/sunday/"]')) {
+      link.href = new URL(link.getAttribute('href'), 'https://pointcast.xyz').href;
+    }
+  }
   choose(location.hash.slice(1));
 })();</script>
 </body>

@@ -293,3 +293,40 @@ test('a newer play supersedes a pending unlock', async () => {
   assert.equal(await playing, true);
   assert.equal(graph.sources.length, 2);
 });
+
+test('Meridian integrates successive beat rates and can freeze at cancellation', async () => {
+  const { engine, graph } = fixture();
+  graph.currentTime = 8;
+  await engine.start('meridian', {gap: 0.25});
+  assert.equal(engine.beatPhase(), 0);
+  graph.currentTime += 1.25; // 1 Hz, one full cycle plus a quarter
+  assert.equal(engine.beatPhase(), 0.25);
+  engine.setGap(1);
+  assert.equal(engine.beatPhase(), 0.25);
+  graph.currentTime += 0.0625; // 4 Hz, one further quarter cycle
+  assert.equal(engine.beatPhase(), 0.5);
+  engine.setGap(0);
+  graph.currentTime += 3;
+  assert.equal(engine.beatPhase(), 0.5);
+  assert.ok(Math.abs(Math.cos(Math.PI * engine.beatPhase())) < 1e-12);
+  engine.setGap(0.25);
+  graph.currentTime += 0.5;
+  assert.equal(engine.beatPhase(), 0);
+  assert.equal(graph.sources.length, 2);
+});
+
+test('beat phase resets between performances and expires at the finite deadline', async () => {
+  const { engine, graph } = fixture();
+  assert.equal(engine.beatPhase(), 0);
+  await engine.start('meridian', {gap: 0.5});
+  graph.currentTime = 1.375;
+  assert.equal(engine.beatPhase(), 0.75);
+  engine.stop();
+  assert.equal(engine.beatPhase(), 0);
+  await engine.start('espresso');
+  assert.equal(engine.beatPhase(), 0);
+  await engine.start('meridian', {gap: 0.2});
+  assert.equal(engine.beatPhase(), 0);
+  graph.currentTime += 16;
+  assert.equal(engine.beatPhase(), 0);
+});
