@@ -137,6 +137,8 @@ test('agents may name an allowlisted room and nothing else', () => {
   assert.equal(view.walletAddress, undefined);
   room.applyVisitorPatch('agent-1', { currentPath: '/secret/notes' });
   assert.equal(room.visitors.get('agent-1').agentRoom, undefined);
+  room.applyVisitorPatch('agent-1', { currentPath: '/wellspring/' });
+  assert.equal(room.toPublicView(room.visitors.get('agent-1')).currentPath, '/wellspring');
 });
 
 test('public fan-out is serialized once and agents do not get the fast stream', () => {

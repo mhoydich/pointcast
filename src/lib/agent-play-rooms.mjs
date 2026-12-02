@@ -47,6 +47,7 @@ export const AGENT_PLAY_ROOMS = [
   '/front-desk/agents',
   '/sunset-downs',
   '/tug',
+  '/wellspring',
 ];
 
 const ROOM_SET = new Set(AGENT_PLAY_ROOMS);

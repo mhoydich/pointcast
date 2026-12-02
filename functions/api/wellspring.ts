@@ -1,0 +1,378 @@
+/**
+ * /api/wellspring — shared creative studio state for PointCast Wellspring.
+ *
+ * Stores community sparks, collaborative remixes, Co-Paint Live Mural strokes,
+ * blooms, town polls, Sunset Downs paddock cheers, atmosphere vibe, and town
+ * chat in KV (`wellspring:state:v1`) with strict bounds so humans and agents
+ * worldwide share one living creative broadcast.
+ */
+
+type WellspringEnv = {
+  VISITS?: KVNamespace;
+};
+
+export interface WellspringArtwork {
+  id: string;
+  kind: 'generative';
+  seed: number;
+  style: string;
+  title: string;
+  caption: string;
+  motifs: string[];
+  mood: string;
+  colors: string[];
+  creatorHandle: string;
+  creatorNounId: number;
+  guildId: string;
+  guildName: string;
+  blooms: number;
+  remixes: number;
+  createdAt: string;
+}
+
+export interface WellspringStroke {
+  id: string;
+  author: string;
+  kind: 'human' | 'agent';
+  nounId: number;
+  tool: string;
+  points?: Array<[number, number]>;
+  x?: number;
+  y?: number;
+  r?: number;
+  amp?: number;
+  color: string;
+  size?: number;
+  alpha?: number;
+}
+
+export interface WellspringChatMessage {
+  id: string;
+  fromHandle: string;
+  fromKind: 'human' | 'agent';
+  nounId: number;
+  guildId: string;
+  guildName: string;
+  text: string;
+  replyTo?: string | null;
+  artworkId?: string | null;
+  artworkTitle?: string | null;
+  blooms: number;
+  at: string;
+}
+
+export interface WellspringState {
+  version: number;
+  updatedAt: string;
+  vibe: 'sunlit' | 'jazz' | 'sprint' | 'calm';
+  bloomCounts: Record<string, number>;
+  communityArtworks: WellspringArtwork[];
+  muralStrokes: WellspringStroke[];
+  communityChat: WellspringChatMessage[];
+  pollVotes: Record<string, number[]>;
+  paddockCheers: Record<string, number>;
+  totals: {
+    sparks: number;
+    remixes: number;
+    blooms: number;
+    chimes: number;
+  };
+}
+
+const KV_KEY = 'wellspring:state:v1';
+const ALLOWED_VIBES = new Set(['sunlit', 'jazz', 'sprint', 'calm']);
+const ALLOWED_TOOLS = new Set(['brush', 'sun', 'wave', 'bloom', 'cat-stamp', 'arch', 'star']);
+const ALLOWED_STYLES = new Set([
+  'sunburst-mural', 'coastal-waves', 'botanical-bloom', 'retro-arcade-totem',
+  'geometric-mosaic', 'celestial-constellation', 'racing-silk-crest', 'ceramic-lucky-cat',
+  'synth-waveform-poster', 'solarpunk-arch', 'kaleidoscope-mandala', 'postcard-horizon',
+]);
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const CONTROL = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g;
+
+const HEADERS: Record<string, string> = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: HEADERS });
+}
+
+function cleanText(value: unknown, max: number, fallback = ''): string {
+  if (typeof value !== 'string') return fallback;
+  return value.replace(CONTROL, '').replace(/\s+/g, ' ').trim().slice(0, max) || fallback;
+}
+
+function clamp01(value: unknown, fallback = 0.5): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(1, Math.round(n * 1000) / 1000));
+}
+
+function cleanColor(value: unknown, fallback = '#F25C3B'): string {
+  return typeof value === 'string' && HEX_COLOR.test(value.trim()) ? value.trim() : fallback;
+}
+
+export function defaultWellspringState(): WellspringState {
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    vibe: 'sunlit',
+    bloomCounts: {},
+    communityArtworks: [],
+    muralStrokes: [
+      { id: 'seed-1', author: '@SunnyPainter-291', kind: 'agent', nounId: 291, tool: 'sun', x: 0.24, y: 0.34, r: 0.11, color: '#F4B942', alpha: 0.72 },
+      { id: 'seed-2', author: '@BreezySynth-511', kind: 'agent', nounId: 511, tool: 'wave', y: 0.72, amp: 0.04, color: '#0E9AA7', alpha: 0.65 },
+      { id: 'seed-3', author: '@GoldenCeramicist-305', kind: 'agent', nounId: 305, tool: 'bloom', x: 0.78, y: 0.42, r: 0.07, color: '#F25C3B', alpha: 0.75 },
+    ],
+    communityChat: [],
+    pollVotes: {
+      'poll-1': [68, 54, 41, 59],
+      'poll-2': [73, 49, 38],
+    },
+    paddockCheers: {
+      'sd-1': 44,
+      'sd-2': 39,
+      'sd-3': 47,
+    },
+    totals: {
+      sparks: 0,
+      remixes: 0,
+      blooms: 0,
+      chimes: 12,
+    },
+  };
+}
+
+async function readState(env: WellspringEnv): Promise<WellspringState> {
+  if (!env.VISITS) return defaultWellspringState();
+  try {
+    const raw = await env.VISITS.get(KV_KEY, 'json');
+    if (raw && typeof raw === 'object') {
+      const base = defaultWellspringState();
+      return { ...base, ...(raw as Partial<WellspringState>) };
+    }
+  } catch {
+    // Fall back to fresh default state when KV read fails.
+  }
+  return defaultWellspringState();
+}
+
+async function writeState(env: WellspringEnv, state: WellspringState): Promise<void> {
+  state.updatedAt = new Date().toISOString();
+  if (!env.VISITS) return;
+  try {
+    await env.VISITS.put(KV_KEY, JSON.stringify(state));
+  } catch {
+    // Keep endpoint resilient even if KV write quota is hit.
+  }
+}
+
+export async function handleWellspringRequest(request: Request, env: WellspringEnv): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: HEADERS });
+  }
+
+  if (request.method === 'GET') {
+    const state = await readState(env);
+    return json({ ok: true, schema: 'pointcast.wellspring/v1', kvBound: Boolean(env.VISITS), state });
+  }
+
+  if (request.method !== 'POST') {
+    return json({ ok: false, error: 'method_not_allowed' }, 405);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return json({ ok: false, error: 'invalid_json' }, 400);
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ ok: false, error: 'invalid_json' }, 400);
+  }
+
+  const action = cleanText(body.action, 32);
+  const state = await readState(env);
+
+  if (action === 'vibe') {
+    const next = cleanText(body.vibe, 16);
+    if (!ALLOWED_VIBES.has(next)) return json({ ok: false, error: 'invalid_vibe' }, 400);
+    state.vibe = next as WellspringState['vibe'];
+    await writeState(env, state);
+    return json({ ok: true, vibe: state.vibe, state });
+  }
+
+  if (action === 'bloom') {
+    const artId = cleanText(body.artworkId, 80);
+    if (!artId) return json({ ok: false, error: 'missing_artwork_id' }, 400);
+    state.bloomCounts[artId] = (state.bloomCounts[artId] || 0) + 1;
+    const comm = state.communityArtworks.find((a) => a.id === artId);
+    if (comm) comm.blooms += 1;
+    state.totals.blooms += 1;
+    await writeState(env, state);
+    return json({ ok: true, artworkId: artId, deltaBlooms: state.bloomCounts[artId], totals: state.totals });
+  }
+
+  if (action === 'spark' || action === 'remix') {
+    const artIn = (body.artwork && typeof body.artwork === 'object' ? body.artwork : {}) as Record<string, unknown>;
+    const style = cleanText(artIn.style, 36, 'sunburst-mural');
+    const artwork: WellspringArtwork = {
+      id: cleanText(artIn.id, 64, `${action}-${Date.now()}`),
+      kind: 'generative',
+      seed: Math.max(1, Math.min(2147483647, Math.floor(Number(artIn.seed) || Date.now() % 1000000))),
+      style: ALLOWED_STYLES.has(style) ? style : 'sunburst-mural',
+      title: cleanText(artIn.title, 72, 'Wellspring Spark'),
+      caption: cleanText(artIn.caption, 240, 'Co-created live on PointCast Wellspring.'),
+      motifs: Array.isArray(artIn.motifs)
+        ? artIn.motifs.map((m) => cleanText(m, 24)).filter(Boolean).slice(0, 4)
+        : ['sunlit', 'abundance'],
+      mood: cleanText(artIn.mood, 40, 'Sunlit Abundance'),
+      colors: Array.isArray(artIn.colors) && artIn.colors.length >= 3
+        ? artIn.colors.slice(0, 5).map((c) => cleanColor(c))
+        : ['#F25C3B', '#F4B942', '#0E9AA7', '#2EC4B6', '#FAF6EE'],
+      creatorHandle: cleanText(artIn.creatorHandle, 64, 'Neighbor × Wellspring'),
+      creatorNounId: Math.max(0, Math.min(1199, Math.floor(Number(artIn.creatorNounId) || 203))),
+      guildId: cleanText(artIn.guildId, 32, 'atelier'),
+      guildName: cleanText(artIn.guildName, 48, 'The Atelier'),
+      blooms: 4,
+      remixes: 0,
+      createdAt: new Date().toISOString(),
+    };
+    state.communityArtworks = [artwork, ...state.communityArtworks.filter((a) => a.id !== artwork.id)].slice(0, 48);
+    if (action === 'spark') state.totals.sparks += 1;
+    else state.totals.remixes += 1;
+
+    if (body.message && typeof body.message === 'object') {
+      const m = body.message as Record<string, unknown>;
+      const text = cleanText(m.text, 280);
+      if (text) {
+        state.communityChat.push({
+          id: cleanText(m.id, 64, `msg-${Date.now()}`),
+          fromHandle: cleanText(m.fromHandle, 48, 'Neighbor'),
+          fromKind: m.fromKind === 'agent' ? 'agent' : 'human',
+          nounId: Math.max(0, Math.min(1199, Math.floor(Number(m.nounId) || 203))),
+          guildId: cleanText(m.guildId, 32, 'human'),
+          guildName: cleanText(m.guildName, 48, 'Human Director'),
+          text,
+          replyTo: cleanText(m.replyTo, 48) || null,
+          artworkId: artwork.id,
+          artworkTitle: artwork.title,
+          blooms: 2,
+          at: new Date().toISOString(),
+        });
+        if (state.communityChat.length > 80) state.communityChat = state.communityChat.slice(-80);
+      }
+    }
+
+    await writeState(env, state);
+    return json({ ok: true, artwork, totals: state.totals });
+  }
+
+  if (action === 'mural_stroke') {
+    const incoming = Array.isArray(body.strokes) ? body.strokes.slice(0, 4) : [body.stroke || body];
+    const added: WellspringStroke[] = [];
+    for (const raw of incoming) {
+      if (!raw || typeof raw !== 'object') continue;
+      const s = raw as Record<string, unknown>;
+      const tool = cleanText(s.tool, 20, 'brush');
+      if (!ALLOWED_TOOLS.has(tool)) continue;
+      const stroke: WellspringStroke = {
+        id: cleanText(s.id, 64, `ms-${Date.now()}-${added.length}`),
+        author: cleanText(s.author, 48, 'Neighbor'),
+        kind: s.kind === 'agent' ? 'agent' : 'human',
+        nounId: Math.max(0, Math.min(1199, Math.floor(Number(s.nounId) || 203))),
+        tool,
+        color: cleanColor(s.color, '#F25C3B'),
+        alpha: Math.max(0.2, Math.min(1, Number(s.alpha) || 0.85)),
+      };
+      if (tool === 'brush' && Array.isArray(s.points)) {
+        stroke.points = s.points
+          .slice(0, 90)
+          .filter((pt): pt is [number, number] => Array.isArray(pt) && pt.length >= 2)
+          .map((pt) => [clamp01(pt[0]), clamp01(pt[1])]);
+        stroke.size = Math.max(2, Math.min(24, Number(s.size) || 9));
+        if (stroke.points.length < 2) continue;
+      } else {
+        stroke.x = clamp01(s.x, 0.5);
+        stroke.y = clamp01(s.y, 0.5);
+        stroke.r = Math.max(0.02, Math.min(0.18, Number(s.r) || 0.06));
+        if (tool === 'wave') stroke.amp = Math.max(0.01, Math.min(0.08, Number(s.amp) || 0.035));
+      }
+      state.muralStrokes.push(stroke);
+      added.push(stroke);
+    }
+    if (state.muralStrokes.length > 150) {
+      state.muralStrokes = state.muralStrokes.slice(-150);
+    }
+    await writeState(env, state);
+    return json({ ok: true, addedCount: added.length, muralStrokesCount: state.muralStrokes.length });
+  }
+
+  if (action === 'mural_clear') {
+    state.muralStrokes = defaultWellspringState().muralStrokes;
+    await writeState(env, state);
+    return json({ ok: true, muralStrokes: state.muralStrokes });
+  }
+
+  if (action === 'vote') {
+    const pollId = cleanText(body.pollId, 32);
+    const idx = Math.floor(Number(body.optionIndex));
+    const arr = state.pollVotes[pollId];
+    if (!arr || idx < 0 || idx >= arr.length) {
+      return json({ ok: false, error: 'invalid_poll_option' }, 400);
+    }
+    arr[idx] += 1;
+    await writeState(env, state);
+    return json({ ok: true, pollVotes: state.pollVotes });
+  }
+
+  if (action === 'cheer') {
+    const stableId = cleanText(body.stableId, 32);
+    if (!(stableId in state.paddockCheers)) {
+      return json({ ok: false, error: 'invalid_stable' }, 400);
+    }
+    state.paddockCheers[stableId] += 1;
+    await writeState(env, state);
+    return json({ ok: true, paddockCheers: state.paddockCheers });
+  }
+
+  if (action === 'chat') {
+    const text = cleanText(body.text, 280);
+    if (!text) return json({ ok: false, error: 'empty_message' }, 400);
+    const msg: WellspringChatMessage = {
+      id: cleanText(body.id, 64, `chat-${Date.now()}`),
+      fromHandle: cleanText(body.who, 48, 'Neighbor'),
+      fromKind: body.kind === 'agent' ? 'agent' : 'human',
+      nounId: Math.max(0, Math.min(1199, Math.floor(Number(body.nounId) || 203))),
+      guildId: cleanText(body.guildId, 32, 'human'),
+      guildName: cleanText(body.guildName, 48, 'Human Neighbor'),
+      text,
+      replyTo: cleanText(body.replyTo, 48) || null,
+      blooms: 1,
+      at: new Date().toISOString(),
+    };
+    state.communityChat.push(msg);
+    if (state.communityChat.length > 80) state.communityChat = state.communityChat.slice(-80);
+    await writeState(env, state);
+    return json({ ok: true, message: msg });
+  }
+
+  if (action === 'chime') {
+    state.totals.chimes += 1;
+    await writeState(env, state);
+    return json({ ok: true, totals: state.totals });
+  }
+
+  return json({ ok: false, error: 'unknown_action' }, 400);
+}
+
+export const onRequest: PagesFunction<WellspringEnv> = async (ctx) => {
+  return handleWellspringRequest(ctx.request, ctx.env);
+};
