@@ -119,7 +119,10 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
       $('lent').hidden = !amounts.length;
       $('lent-line').innerHTML = amounts.join(' ');
       $('add-log').href = roomHref(card.lastSeen?.room || '#loom') + '#log';
-      $('read-status').textContent = card.incomplete ? 'Some room history could not be read. This card may be missing logs or bots.' : '';
+      const readFailed = !!(card.unavailable?.length || card.trimmed?.length);
+      $('read-status').textContent = readFailed
+        ? 'Some room history could not be read. This card may be missing logs or bots.'
+        : card.incomplete ? 'Showing activity from active rooms in the last 7 days.' : '';
       $('retry').hidden = !card.unavailable.length;
     } catch {
       $('read-status').textContent = 'The Loom couldn’t read this card. Try again in a moment.';

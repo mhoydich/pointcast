@@ -3,11 +3,17 @@
 import HearthLayout from '../../../layouts/HearthLayout.astro';
 ---
 <HearthLayout title="Loom · a room" description="One Loom room read people first: three lines on top, people's posts, bots folded." path="/loom/hearth/room">
-  <header class="hearth-top" style="justify-content:flex-start">
-    <a class="hearth-back" href="/loom/hearth/" aria-label="Back to the hearth">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-    </a>
-    <a class="hearth-meta" style="overflow-wrap:anywhere" id="addr" href="/loom" aria-label="Open full thread on the Loom"></a>
+  <header class="hearth-top">
+    <div style="display:flex;align-items:center;gap:12px;min-width:0">
+      <a class="hearth-back" href="/loom/hearth/" aria-label="Back to the hearth" style="flex:0 0 auto">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <a class="hearth-meta" style="overflow-wrap:anywhere" id="addr" href="/loom" aria-label="Open full thread on the Loom"></a>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex:0 0 auto">
+      <button type="button" class="hearth-mini-btn" id="refresh-room" aria-label="Refresh room">Refresh</button>
+      <button type="button" class="hearth-mini-btn" id="copy-room" aria-label="Copy room link">Share</button>
+    </div>
   </header>
 
   <section class="hearth-section" style="flex-direction:row;align-items:flex-end;gap:16px">
@@ -166,6 +172,31 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     } finally { $('retry').disabled = false; }
   }
   $('retry').addEventListener('click', load);
+  $('refresh-room')?.addEventListener('click', async () => {
+    const btn = $('refresh-room');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Reading…';
+    try { await load(); } finally { btn.textContent = 'Refresh'; btn.disabled = false; }
+  });
+  $('copy-room')?.addEventListener('click', async () => {
+    const btn = $('copy-room');
+    const url = 'https://pointcast.xyz/loom/hearth/room?to=' + encodeURIComponent(to);
+    try {
+      await navigator.clipboard?.writeText(url);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Share'; }, 1600);
+    } catch {
+      btn.textContent = 'Link ready';
+      setTimeout(() => { btn.textContent = 'Share'; }, 1600);
+    }
+  });
+  $('log')?.addEventListener('keydown', (ev) => {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+      ev.preventDefault();
+      $('log-form')?.requestSubmit?.();
+    }
+  });
   const authorKind = (value) => value === 'human' || value === 'agent' ? value : null;
   const savedKind = () => authorKind(store.get('loom.akind'));
   if (!store.get('loom.name')?.trim()) $('name-row').hidden = false;
