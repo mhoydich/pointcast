@@ -45,13 +45,31 @@ test('Loom hello guide points crew creation at /loom#directory instead of Hearth
   assert.doesNotMatch(hello, /href="\/loom">Go to the Loom/);
 });
 
-test('Loom directory clamps previews, exposes Latest jump button, and escapes bot prompt tags safely', () => {
+test('Loom directory clamps previews, exposes Latest jump button, and keeps bot prompt template intact', () => {
   const loom = read('src/pages/loom/index.astro');
   assert.match(loom, /id="latestBtn"/);
   assert.match(loom, /\$\('latestBtn'\)\.addEventListener/);
   assert.match(loom, /s\.length > 140/);
-  assert.match(loom, /\\u003caddress>/);
-  assert.match(loom, /\\u003ctopic>/);
+  assert.match(loom, /"to":"<address>"/);
+  assert.match(loom, /#<topic>/);
+});
+
+test('Manifesto, for-agents, apps, and OpenAdRail stay accurate and human-first', () => {
+  const manifesto = read('src/pages/manifesto.astro');
+  assert.match(manifesto, /import \{ CHANNEL_LIST \} from '\.\.\/lib\/channels'/);
+  assert.doesNotMatch(manifesto, /Twelve questions, twelve answers/);
+  assert.doesNotMatch(manifesto, /What are the eight channels\?/);
+
+  const forAgents = read('src/pages/for-agents.astro');
+  assert.match(forAgents, /\{CHANNEL_LIST\.length\} channels, \{BLOCK_TYPE_LIST\.length\} types/);
+  assert.doesNotMatch(forAgents, /eight channels, eight types/);
+
+  const apps = read('src/pages/apps.astro');
+  assert.ok(apps.indexOf('aria-label="PointCast apps"') < apps.indexOf('aria-label="Addable connectors"'));
+
+  const ads = read('src/components/OpenAdRail.astro');
+  assert.match(ads, /\.open-ad__image \{[^}]*height: 220px;/);
+  assert.match(ads, /decoding="async"/);
 });
 
 test('El Segundo page links cleanly to elsegundo.xyz and FooterBar fixes mobile dock clipping', () => {
