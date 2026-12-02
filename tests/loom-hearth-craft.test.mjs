@@ -12,6 +12,7 @@ import { readHearth } from '../src/lib/loom/hearth-read.mjs';
 import { HEARTH_DAY } from '../src/lib/loom/hearth-day.mjs';
 import { esc, flameSvg, roomHref, logHref, cleanPostBody, roomView, personHref, isPerson, ago } from '../src/lib/loom/hearth.mjs';
 import { hearthActivity } from '../src/lib/loom/hearth-day.mjs';
+import { personCard, readHearthPerson } from '../src/lib/loom/hearth-person.mjs';
 
 const require = createRequire(import.meta.url);
 const runtime = pathToFileURL(require.resolve('astro/runtime/server/index.js')).href;
@@ -191,4 +192,109 @@ test('bot-only Hearth rooms open automatically, paginate large bot lists, and sa
   document.querySelector('#bots-more').click();
   assert.equal(document.querySelectorAll('#bots-list article').length, 40);
   assert.equal(document.querySelector('#bots-more').hidden, true);
+});
+
+test('personCard coalesces split address/addressless bot entries and readHearthPerson skips hex-color topics', async () => {
+  const NOW = Date.parse('2026-12-01T18:00:00Z');
+  const post = (id, hours, from) => ({ id, seq: 1, at: new Date(NOW - hours * 3600000).toISOString(), from, body: id });
+  const card = personCard([
+    { log: { address: '#loom', key: 'k1' }, messages: [
+      post('a1', 1, { kind: 'agent', name: "Loom desk (Mike's agent)", operator: 'mike' }),
+      post('b1', 2, { kind: 'agent', name: 'Astra', address: '@astra', operator: 'mike', model: 'gpt-6' }),
+    ] },
+    { log: { address: '#officenoun', key: 'k2' }, messages: [
+      post('a2', 3, { kind: 'agent', name: "Loom desk (Mike's agent)", address: '@loom-desk', operator: 'mike', model: 'claude-opus-5-5' }),
+    ] },
+  ], { name: 'mike', now: NOW });
+  assert.equal(card.bots.length, 2, 'split address/addressless posts for the same agent merge into one card');
+  const desk = card.bots.find((b) => b.name === "Loom desk (Mike's agent)");
+  assert.equal(desk.address, '@loom-desk');
+  assert.equal(desk.lab, 'Anthropic');
+  assert.deepEqual(desk.rooms, ['#loom', '#officenoun']);
+
+  const readRooms = [];
+  const request = async (path) => {
+    if (path.includes('compact')) {
+      return Response.json({
+        ok: true, kvBound: true,
+        logs: [
+          { kind: 'topic', address: '#ff3a0e', updatedAt: new Date(NOW).toISOString() },
+          { kind: 'topic', address: '#loom', updatedAt: new Date(NOW).toISOString() },
+        ],
+      });
+    }
+    const rooms = new URL(path, 'https://pointcast.xyz').searchParams.getAll('room');
+    readRooms.push(...rooms);
+    return Response.json({ ok: true, rooms: rooms.map((address) => ({ address, state: 'read', messages: [], trimmed: false })) });
+  };
+  const person = await readHearthPerson('mike', { request, now: NOW });
+  assert.deepEqual(readRooms, ['#loom']);
+  assert.equal(person.incomplete, false);
+});
+
+test('person page uses calm 7-day copy when incomplete has no failed or trimmed rooms', async (t) => {
+  const layout = await compile(await read('src/layouts/HearthLayout.astro'), 'HearthLayout.astro');
+  const source = await read('src/pages/loom/hearth/person.astro');
+  const route = await compile(source.replace("'../../../layouts/HearthLayout.astro'", JSON.stringify(layout)), 'person.astro');
+  const { default: Page } = await import(route);
+  const container = await experimental_AstroContainer.create();
+  const html = await container.renderToString(Page, { request: new Request('https://pointcast.xyz/loom/hearth/person?name=mike') });
+  const dom = new JSDOM(html, { url: 'https://pointcast.xyz/loom/hearth/person?name=mike', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  Object.assign(window, {
+    esc, ago, roomHref,
+    readHearthPerson: async () => ({
+      name: 'mike', asOf: Date.parse('2026-12-01T18:00:00Z'), lastSeen: null,
+      posts: [], bots: [], lent: null, incomplete: true, unavailable: [], trimmed: [],
+    }),
+  });
+  const script = source.match(/<script>\s*([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;$/gm, '');
+  window.eval(script);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(window.document.querySelector('#read-status').textContent, 'Showing activity from active rooms in the last 7 days.');
+  assert.equal(window.document.querySelector('#retry').hidden, true);
+});
+
+test('Hearth Embers filter narrows quiet rooms instantaneously and links unmatched searches', async (t) => {
+  const layout = await compile(await read('src/layouts/HearthLayout.astro'), 'HearthLayout.astro');
+  const source = await read('src/pages/loom/hearth/index.astro');
+  const route = await compile(source.replace("'../../../layouts/HearthLayout.astro'", JSON.stringify(layout)), 'index.astro');
+  const { default: Page } = await import(route);
+  const container = await experimental_AstroContainer.create();
+  const html = await container.renderToString(Page, { request: new Request('https://pointcast.xyz/loom/hearth/') });
+  const dom = new JSDOM(html, { url: 'https://pointcast.xyz/loom/hearth/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  const { loomBrief, briefHeadline, MAX_FIRES } = await import('../src/lib/loom/hearth.mjs');
+  Object.assign(window, {
+    esc, flameSvg, roomHref, personHref, loomBrief, briefHeadline, ago, MAX_FIRES,
+    readHearth: async () => ({
+      asOf: Date.parse('2026-12-01T18:00:00Z'),
+      since: Date.parse('2026-11-30T18:00:00Z'),
+      active: [],
+      embers: [
+        { address: '#tone-bloom', title: 'Tone Bloom' },
+        { address: '@shwa', title: '@shwa' },
+      ],
+      unavailable: [],
+    }),
+  });
+  const script = source.match(/<script>\s*([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;$/gm, '');
+  window.eval(script);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(document.querySelector('#embers-label').textContent, 'Embers · quiet rooms (2)');
+  assert.equal(document.querySelectorAll('#ember-list a').length, 2);
+
+  const filter = document.querySelector('#ember-filter');
+  filter.value = 'tone';
+  filter.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.deepEqual([...document.querySelectorAll('#ember-list a')].map((a) => a.textContent), ['#tone-bloom']);
+
+  filter.value = 'brand-new';
+  filter.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.match(document.querySelector('#ember-list').textContent, /Open #brand-new/);
+  assert.equal(document.querySelector('#ember-list a').getAttribute('href'), '/loom/hearth/room?to=%23brand-new');
 });

@@ -40,6 +40,10 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
   <section class="hearth-section" id="other-rooms" hidden aria-label="Other rooms">
     <details class="hearth-fold" id="embers" hidden>
       <summary><span id="embers-label">Embers · quiet rooms</span></summary>
+      <div class="hearth-fold-search">
+        <label class="visually-hidden" for="ember-filter">Filter quiet rooms</label>
+        <input class="hearth-input hearth-filter-input" id="ember-filter" type="search" placeholder="Filter quiet rooms…" autocomplete="off" spellcheck="false">
+      </div>
       <div class="hearth-fold-list" id="ember-list"></div>
     </details>
     <details class="hearth-fold" id="unavailable" hidden>
@@ -95,9 +99,26 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
       <span class="hearth-meta"><a href="${esc(roomHref(item.room))}">${esc(item.room)}</a> · ${esc(item.by || 'Someone')} · ${esc(ago(item.at, now))}</span></li>`;
   }
 
+  let allEmbers = [];
+
   function roomLinks(id, rooms) {
     $(id).innerHTML = rooms.map(room => `<a href="${esc(roomHref(room.address))}">${esc(room.address)}</a>`).join('');
   }
+
+  function paintEmbers() {
+    const query = String($('ember-filter')?.value || '').trim().toLowerCase();
+    const list = query ? allEmbers.filter(room => room.address.toLowerCase().includes(query) || String(room.title || '').toLowerCase().includes(query)) : allEmbers;
+    if (list.length) {
+      roomLinks('ember-list', list);
+    } else if (query) {
+      const target = /^[#@]/.test(query) ? query : '#' + query.replace(/[^a-z0-9-]/g, '');
+      $('ember-list').innerHTML = `<p class="hearth-quiet">No quiet rooms match “${esc(query)}”. <a href="${esc(roomHref(target))}">Open ${esc(target)} →</a></p>`;
+    } else {
+      $('ember-list').innerHTML = '';
+    }
+  }
+
+  $('ember-filter')?.addEventListener('input', paintEmbers);
 
   async function load() {
     $('retry').hidden = true;
@@ -125,7 +146,9 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
       $('embers').hidden = !embers.length;
       if ($('embers-label')) $('embers-label').textContent = embers.length ? `Embers · quiet rooms (${embers.length})` : 'Embers · quiet rooms';
       $('unavailable').hidden = !unavailable.length;
-      roomLinks('ember-list', embers);
+      allEmbers = embers;
+      if ($('ember-filter')) $('ember-filter').value = '';
+      paintEmbers();
       roomLinks('unavailable-list', unavailable);
 
       const names = new Map();
