@@ -14,6 +14,8 @@ import {
   totals,
   verifyTape,
   personalFingerprint,
+  summaryText,
+  sourcesHtml,
 } from '../src/lib/friday-tape-ui.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -173,4 +175,26 @@ test('no tracking, storage or wallet on the page', () => {
   assert.match(page, /Add your 1 honest line/);
   assert.match(page, /What I didn’t buy/);
   assert.match(page, /What I made today/);
+});
+
+test('the first screen says what was made, that nothing was bought, and what was paid', async () => {
+  const { tape } = await verifyTape(sample1976);
+  assert.equal(
+    summaryText(tape),
+    'On Black Friday in El Segundo the town made free CC0 art, a note on the Loom, a code change and a chess move. Nothing was bought. Total paid: $0.00. One shelf item is listed for reference.',
+  );
+  const snap = await verifyTape(fallback);
+  assert.match(summaryText(snap.tape), /Nothing was bought\. Total paid: \$0\.00\./);
+  const page = read('src/pages/friday-tape.astro');
+  assert.match(page, /data-ft-summary>\{summary\}/);
+});
+
+test('"See where these came from" lists every source, keeps the shelf item apart, and shows the full fingerprint', async () => {
+  const check = await verifyTape(sample1976);
+  const html = sourcesHtml(check.tape, { digest: check.digest, source: 'live' });
+  assert.match(html, /^<summary>See where these came from<\/summary>/);
+  for (const line of sample1976.items) assert.ok(html.includes(`href="${line.sourceUrl}"`), line.label);
+  assert.match(html, /For reference, not purchased<\/p><ol class="ft-src-list"><li><a href="https:\/\/www\.lego\.com/);
+  assert.ok(html.includes('a2195dea f6378e49 c8d4198a 6b64694d ead484d5 0a2a1365 6166bd35 d73ab396'));
+  assert.match(read('src/pages/friday-tape.astro'), /<details class="ft-sources" data-ft-sources/);
 });

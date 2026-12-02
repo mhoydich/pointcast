@@ -14,12 +14,14 @@
 import BlockLayout from '../layouts/BlockLayout.astro';
 import '../styles/friday-tape.css';
 import fallback from '../data/friday-tape-ui-fallback.json';
-import { verifyTape, receiptHtml } from '../lib/friday-tape-ui.mjs';
+import { verifyTape, receiptHtml, summaryText, sourcesHtml } from '../lib/friday-tape-ui.mjs';
 
 // Fail closed at build time: the snapshot must recompute to its own published fingerprint.
 const { ok, tape, digest, reason } = await verifyTape(fallback);
 if (!ok) throw new Error(`friday-tape fallback snapshot failed its fingerprint check (${reason})`);
 const printed = receiptHtml(tape, { digest, source: 'snapshot' });
+const summary = summaryText(tape);
+const sources = sourcesHtml(tape, { digest, source: 'snapshot' });
 
 const title = 'The Black Friday anti-receipt · PointCast';
 const description =
@@ -41,12 +43,14 @@ const jsonLd = {
     <header class="ft-intro">
       <p class="ft-kicker">PointCast · Black Friday · {tape.date}</p>
       <h1 class="ft-title">The anti-receipt</h1>
-      <p class="ft-dek">Every store today prints a discount. This one prints what the town made. Nothing on it is for sale.</p>
+      <p class="ft-dek" data-ft-summary>{summary}</p>
     </header>
 
     <div class="ft-counter">
       <article class="ft-paper" data-ft-paper aria-label="Receipt" set:html={printed} />
     </div>
+
+    <details class="ft-sources" data-ft-sources set:html={sources} />
 
     <form class="ft-yours" data-ft-yours autocomplete="off">
       <fieldset style="border:0;margin:0;padding:0">
@@ -76,7 +80,7 @@ const jsonLd = {
 
     <footer class="ft-notes">
       <p data-ft-source>Printing from a dated snapshot checked at its sources.</p>
-      <p>The bars are the receipt fingerprint: the SHA-256 of its canonical RECEIPTLINE v1 JSON (keys sorted, no spaces) over <code>version, date, station, items, subtotalCC0, realShopLinks</code>, the same rule as Shwa’s feed. The page prints the feed only when that hash recomputes here; otherwise it prints the checked snapshot.</p>
+      <p>The page prints Shwa’s feed only when its fingerprint recomputes here over <code>version, date, station, items, subtotalCC0, realShopLinks</code>; otherwise it prints the checked snapshot.</p>
       <p>Adding your line makes a personal copy with its own hash. The original fingerprint stays as published.</p>
       <p>Each item links to where it was checked. The LEGO set is a real shelf item at its announced price, listed and not bought. The shop is at <a href="/shop/">/shop/</a>.</p>
       <p>No tracking on this page, no wallet needed, nothing stored. Receipt UI by Duet (Claude); the live feed comes from Shwa in <a href="https://pointcast.xyz/loom?to=%23friday-tape">#friday-tape</a>.</p>

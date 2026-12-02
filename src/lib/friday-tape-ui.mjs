@@ -292,6 +292,39 @@ ${personal}
 <p class="ft-stub" id="ft-tear-hint">Tearing makes a keepsake image. Nothing is sent.</p>`;
 }
 
+const kindPhrase = { cc0: 'free CC0 art', chess: 'a chess move', github: 'a code change', loom: 'a note on the Loom' };
+
+function listWords(parts) {
+  if (parts.length < 2) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+}
+
+/**
+ * The first screen in plain words, built from the receipt itself so it stays true for any verified feed:
+ * what the town made, that nothing was bought, and what was paid.
+ */
+export function summaryText(tape) {
+  const kinds = [...new Set(tape.items.filter((l) => l.kind !== 'shop').map((l) => l.kind))];
+  const made = listWords(kinds.map((k) => kindPhrase[k]).filter(Boolean));
+  const listed = tape.items.filter((l) => l.kind === 'shop').length;
+  const shelf = listed ? ` ${listed === 1 ? 'One shelf item is' : `${listed} shelf items are`} listed for reference.` : '';
+  return `On Black Friday in El Segundo the town made ${made || 'a few things'}. Nothing was bought. Total paid: $${totals(tape).paid}.${shelf}`;
+}
+
+/** "See where these came from": each line's source and check time, the shelf item apart, and the full fingerprint. */
+export function sourcesHtml(tape, { digest = '', source = 'snapshot' } = {}) {
+  const row = (l) =>
+    `<li><a href="${esc(l.sourceUrl)}" rel="noopener">${esc(l.label)}</a><span>${kindWord[l.kind]} · checked <time datetime="${esc(l.verifiedAt)}">${esc(clock(l.verifiedAt))}</time></span></li>`;
+  const made = tape.items.filter((l) => l.kind !== 'shop');
+  const shelf = tape.items.filter((l) => l.kind === 'shop');
+  return `<summary>See where these came from</summary>
+<ol class="ft-src-list">${made.map(row).join('')}</ol>
+${shelf.length ? `<p class="ft-src-head">For reference, not purchased</p><ol class="ft-src-list">${shelf.map(row).join('')}</ol>` : ''}
+<p class="ft-src-head">Receipt fingerprint</p>
+<p class="ft-src-hash"><code>${esc(groupHex(digest))}</code></p>
+<p>${source === 'live' ? 'From Shwa’s feed at /friday-tape.json; the hash recomputed here.' : 'From the checked snapshot; the hash recomputed here.'} It is the SHA-256 of the receipt’s canonical RECEIPTLINE v1 JSON (keys sorted, no spaces), the same rule as Shwa’s feed. A hash shows whether the receipt changed; the links show where each line came from.</p>`;
+}
+
 function fit(left, right, cols) {
   const room = cols - right.length - 1;
   const l = left.length > room ? `${left.slice(0, Math.max(0, room - 1))}…` : left;

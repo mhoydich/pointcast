@@ -1,6 +1,6 @@
 // /friday-tape page script. Reads Shwa's live feed when it exists, otherwise keeps
 // the checked snapshot already printed in the HTML. No storage, no beacons, no wallet connect.
-import { verifyTape, personalFingerprint, receiptHtml, keepsakeSvg, yoursLine } from '../lib/friday-tape-ui.mjs';
+import { verifyTape, personalFingerprint, receiptHtml, keepsakeSvg, yoursLine, summaryText, sourcesHtml } from '../lib/friday-tape-ui.mjs';
 
 const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -74,6 +74,10 @@ export async function mountFridayTape(root, { fallback, feedUrl = '/friday-tape.
     /* stay on the snapshot */
   }
   if (status) status.textContent = feedNote;
+  const summary = root.querySelector('[data-ft-summary]');
+  if (summary) summary.textContent = summaryText(state.check.tape);
+  const sources = root.querySelector('[data-ft-sources]');
+  if (sources) sources.innerHTML = sourcesHtml(state.check.tape, { digest: state.check.digest, source: state.source });
   await paint({ animate: true });
 
   form?.addEventListener('submit', async (event) => {
