@@ -1,4 +1,5 @@
 import { HEARTH_BATCH, HEARTH_DAY } from './hearth-day.mjs';
+import { isHexColorTopic } from './address.mjs';
 
 async function readJson(request, url) {
   const response = await request(url, { signal: AbortSignal.timeout(10000) });
@@ -17,8 +18,9 @@ export async function readHearth({ request = fetch, now } = {}) {
   for (const entry of data.logs) {
     if (entry.kind !== 'topic' && entry.kind !== 'handle') continue;
     const room = { address: entry.address, title: entry.title || entry.address };
-    if (Date.parse(entry.updatedAt) < since) embers.push(room);
-    else recent.push(room);
+    if (Date.parse(entry.updatedAt) < since) {
+      if (!(entry.kind === 'topic' && isHexColorTopic(entry.address))) embers.push(room);
+    } else recent.push(room);
   }
 
   // Older rooms can be classified from the directory alone. Never infer warmth
@@ -36,8 +38,9 @@ export async function readHearth({ request = fetch, now } = {}) {
           const summary = byRoom.get(room.address);
           if (summary?.state === 'active') {
             active.push({ ...room, ...summary });
-          } else if (summary?.state === 'quiet') embers.push(room);
-          else unavailable.push(room);
+          } else if (summary?.state === 'quiet') {
+            if (!isHexColorTopic(room.address)) embers.push(room);
+          } else unavailable.push(room);
         }
       } catch {
         unavailable.push(...batch);
@@ -46,6 +49,7 @@ export async function readHearth({ request = fetch, now } = {}) {
   }
   await Promise.all([readBatches(), readBatches()]);
   const alphabetic = (a, b) => a.address.localeCompare(b.address);
-  active.sort((a, b) => b.count - a.count || b.lastAt.localeCompare(a.lastAt) || alphabetic(a, b));
+  // Warm fires (where a person spoke in the last day) always rise above agent-only rooms.
+  active.sort((a, b) => Number(!!b.human) - Number(!!a.human) || b.count - a.count || b.lastAt.localeCompare(a.lastAt) || alphabetic(a, b));
   return { asOf, since, active, embers: embers.sort(alphabetic), unavailable: unavailable.sort(alphabetic) };
 }

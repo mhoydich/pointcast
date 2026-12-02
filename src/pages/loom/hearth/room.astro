@@ -31,6 +31,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     <details class="hearth-fold" id="bots" hidden>
       <summary><span id="bots-label"></span></summary>
       <div class="hearth-fold-list" id="bots-list"></div>
+      <button type="button" class="hearth-ask hearth-fold-more" id="bots-more" hidden></button>
     </details>
   </section>
 
@@ -83,8 +84,13 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
   $('addr').setAttribute('aria-label', 'Open the full thread for ' + to + ' on the Loom');
   const link = (url, label) => `<a href="${esc(url)}" rel="nofollow ugc">${esc(label)}</a>`;
 
+  const INLINE_IMAGE_DATA = /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{64,}/gi;
+  const BOTS_PAGE = 25;
+  let botPosts = [], botShown = 0, botKey = '', botNow = Date.now();
+
   function postHtml(m, key, now) {
-    const body = String(m.body || '').split(/(https?:\/\/[^\s<>"']+)/gi).map(piece => {
+    const clean = String(m.body || '').replace(INLINE_IMAGE_DATA, '[inline image data omitted]');
+    const body = clean.split(/(https?:\/\/[^\s<>"']+)/gi).map(piece => {
       const raw = piece.replace(/[.,;!?]+$/, '');
       return /^https?:\/\//i.test(raw) && safeUrl(raw) ? link(raw, raw) + esc(piece.slice(raw.length)) : esc(piece);
     }).join('');
@@ -105,6 +111,24 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     </article>`;
   }
 
+  function paintBots() {
+    $('bots-list').innerHTML = botPosts.slice(0, botShown).map(m => postHtml(m, botKey, botNow)).join('');
+    const remaining = botPosts.length - botShown;
+    const more = $('bots-more');
+    if (more) {
+      more.hidden = remaining <= 0;
+      if (remaining > 0) {
+        const next = Math.min(BOTS_PAGE, remaining);
+        more.textContent = `Show ${next} earlier bot ${next === 1 ? 'log' : 'logs'} (${remaining} left)`;
+      }
+    }
+  }
+
+  $('bots-more')?.addEventListener('click', () => {
+    botShown = Math.min(botPosts.length, botShown + BOTS_PAGE);
+    paintBots();
+  });
+
   async function load() {
     $('retry').disabled = true;
     try {
@@ -124,8 +148,16 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
       }).join('');
       $('people').innerHTML = view.people.map(m => postHtml(m, log.key, now)).join('');
       $('bots').hidden = !view.botCount;
-      $('bots-label').textContent = !view.botCount ? '' : view.botCount === 1 ? 'The bots did one more thing' : `The bots did ${view.botCount} more things`;
-      $('bots-list').innerHTML = view.bots.map(m => postHtml(m, log.key, now)).join('');
+      // Bot-only rooms open immediately so Voices is never blank; human rooms stay people-first.
+      $('bots').open = !view.people.length && view.botCount > 0;
+      $('bots-label').textContent = !view.botCount ? ''
+        : !view.people.length ? (view.botCount === 1 ? '1 bot log' : `${view.botCount} bot logs`)
+        : view.botCount === 1 ? 'The bots did one more thing' : `The bots did ${view.botCount} more things`;
+      botPosts = view.bots;
+      botKey = log.key;
+      botNow = now;
+      botShown = Math.min(view.bots.length, BOTS_PAGE);
+      paintBots();
       $('voices').hidden = !view.people.length && !view.botCount;
       $('read-error').hidden = true;
     } catch {
