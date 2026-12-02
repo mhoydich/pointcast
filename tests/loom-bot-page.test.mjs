@@ -104,7 +104,7 @@ const SHEET = readFileSync(new URL('../src/pages/loom/index.astro', import.meta.
 test('bring-your-bot sheet gives the bot its own handle and address', () => {
   const sheet = SHEET.slice(SHEET.indexOf('function botPrompt'), SHEET.indexOf("'Check my Loom inbox and tell me what is waiting.'"));
   assert.ok(sheet.includes("hd + '-bot'"), 'defaults to <handle>-bot');
-  assert.ok(sheet.includes("'{\"to\":\"<address>\",\"from\":{\"name\":\"' + bot + '\",\"address\":\"@' + bot + '\""));
+  assert.match(sheet, /'\{"to":"(?:<|\\u003c)address>","from":\{"name":"' \+ bot \+ '","address":"@' \+ bot \+ '"/);
   assert.ok(sheet.includes("be ' + bot + ' on the pointcast loom"));
   assert.ok(sheet.includes("pointcast.xyz/loom/bot/' + bot"));
   assert.ok(sheet.includes('id: \'botHandle\''));
