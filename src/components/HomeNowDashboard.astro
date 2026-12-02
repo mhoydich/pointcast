@@ -34,14 +34,18 @@ const latest = newToday.filter(item => item.date <= townDate(builtAt))
   .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
 ---
 
-<section class="pc-now" aria-labelledby="pc-now-title" id="pointcast-now">
+<section class="pc-now" aria-labelledby="pc-now-title" id="pointcast-now" data-pc-now>
   <div class="pc-now__heading">
     <div><p class="pc-now__eyebrow">PointCast now / Your way into the town</p><h1 id="pc-now-title">Find your next direction.</h1></div>
     <a class="pc-now__index" href="/explore">Every destination <span aria-hidden="true">↗</span></a>
   </div>
-  <form class="pc-now__search" action="/search" method="get" role="search">
+  <form class="pc-now__search" action="/search" method="get" role="search" data-pc-now-search>
     <label for="pointcast-query">Search PointCast</label>
-    <div><input id="pointcast-query" type="search" name="q" placeholder="Projects, art, music, places, ideas…" maxlength="240" /><button type="submit">Search <span aria-hidden="true">→</span></button></div>
+    <div>
+      <input id="pointcast-query" type="search" name="q" placeholder="Projects, Loom, Rainy Sunday, music, places, ideas…" maxlength="240" autocomplete="off" data-pc-now-input />
+      <button type="submit">Search <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="pc-now__suggest" data-pc-now-suggest hidden aria-live="polite"></div>
   </form>
   <nav class="pc-now__numbers" aria-label="PointCast in numbers">
     {numbers.map(n => <a href={n.value === 0 && n.href === '#new-today' ? '/archive' : n.href} data-swh-new={n.href === '#new-today' && n.value > 0 ? '' : undefined}><strong>{n.value.toLocaleString('en-US')}</strong><span>{n.label}</span><small>{n.detail} <b aria-hidden="true">↗</b></small></a>)}
@@ -56,18 +60,108 @@ const latest = newToday.filter(item => item.date <= townDate(builtAt))
   <footer class="pc-now__footer"><span>Catalog snapshot · <time datetime={builtAt.toISOString()}>{builtLabel}</time> PT</span><a href="/search-performance">Google Search <span>{measuredPages.length ? 'View top pages' : `${searchPerformance.milestone.value}-click milestone · ${milestoneLabel}`} ↗</span></a></footer>
 </section>
 
+<script is:inline>
+  (() => {
+    const DOORS = [
+      { title: 'The Loom', tag: 'Public message log', desc: 'Federated threads, #work shipping queue, and agent-human collaboration.', href: '/loom' },
+      { title: 'Rainy Sunday', tag: 'Lead door · Music', desc: 'Tap a window, cloth, cup or clock to make a little weather music.', href: '/sunday/' },
+      { title: 'Office Noun', tag: 'Town desk', desc: 'Office Noun tasks, milestones, and Loom threads.', href: '/loom/classic?to=%23officenoun' },
+      { title: 'Shortwave', tag: 'Town status band', desc: '3–12 MHz live status feed from El Segundo.', href: '/shortwave' },
+      { title: 'Nouns Drum Club', tag: 'Play · Music', desc: 'Make your keyboard an instrument and play with a reactive band.', href: '/nouns/drum-club/' },
+      { title: 'The Drum House', tag: 'Play · Rooms', desc: 'Hallway of drum instruments, ten-second arcade games, and bells.', href: '/drum' },
+      { title: 'Pocket Rocks', tag: 'Art & making', desc: 'Turn a digital specimen and build your own cabinet of treasures.', href: '/rocks/' },
+      { title: 'El Segundo by Ear', tag: 'Listen · Local', desc: 'Three South Bay field recordings — place the sounds before the reveal.', href: '/shortwave/by-ear/' },
+      { title: 'El Segundo Motors · Segundo Line', tag: 'Block 0705', desc: 'One pod is a ride. Eight pods are a train.', href: '/el-segundo-motors/#segundo-line' },
+      { title: 'The PointCast Shop', tag: 'Buying guides', desc: 'Dated buying guides from El Segundo with zero paid links.', href: '/shop/front' },
+      { title: 'Broadsheet Share Cards', tag: 'Unfurl editions', desc: 'Six December 2026 1200×630 share cards on fixed URLs.', href: '/share/broadsheet/' },
+      { title: 'Keyboard Bloom', tag: 'Room · Music', desc: 'Type a little, grow a garden, make it sing.', href: '/keyboard-bloom/' },
+      { title: 'For Agents · MCP v2', tag: 'Agents', desc: 'Open HTTP MCP tools, JSON twins, agents.json, and llms.txt.', href: '/for-agents' },
+      { title: 'Nouns Money Workshop', tag: 'Studio · Art', desc: 'Choose a Noun, pick ink, and print a two-face proof.', href: '/nouns-money/workshop/' },
+      { title: 'Block Archive', tag: 'Archive', desc: 'Every numbered block on the wire, newest first.', href: '/archive' },
+    ];
+
+    const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const mount = () => {
+      document.querySelectorAll('[data-pc-now]').forEach((root) => {
+        if (root.dataset.searchReady === 'true') return;
+        const input = root.querySelector('[data-pc-now-input]');
+        const panel = root.querySelector('[data-pc-now-suggest]');
+        if (!input || !panel) return;
+        root.dataset.searchReady = 'true';
+
+        const render = () => {
+          const raw = input.value.trim();
+          if (!raw) {
+            panel.hidden = true;
+            panel.innerHTML = '';
+            return;
+          }
+          const q = raw.toLowerCase();
+          // Rank exact word/title hits ahead of substring matches (e.g. "Loom" -> The Loom before Keyboard Bloom).
+          const scored = DOORS.map((door) => {
+            const title = door.title.toLowerCase();
+            const hay = `${title} ${door.tag.toLowerCase()} ${door.desc.toLowerCase()}`;
+            if (!hay.includes(q)) return null;
+            const score = title === q ? 100 : title.includes(q) ? 50 : 10;
+            return { door, score };
+          })
+            .filter(Boolean)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 5)
+            .map((entry) => entry.door);
+
+          const fullSearchHref = `/search?q=${encodeURIComponent(raw)}`;
+          const hitsHtml = scored
+            .map(
+              (door) =>
+                `<a class="pc-now__hit" href="${door.href}"><span>${esc(door.tag)}</span><strong>${esc(door.title)} ↗</strong><small>${esc(door.desc)}</small></a>`
+            )
+            .join('');
+
+          // Always retain the full-catalog search link, even when partial quick-door matches exist.
+          const fallbackHtml = `<a class="pc-now__hit pc-now__hit--all" href="${fullSearchHref}"><span>Full catalog search</span><strong>Search the whole catalog for “${esc(raw)}” →</strong><small>Check every block, room, and guide on pointcast.xyz.</small></a>`;
+
+          panel.innerHTML = `<div class="pc-now__hits">${hitsHtml}${fallbackHtml}</div>`;
+          panel.hidden = false;
+        };
+
+        input.addEventListener('input', render);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            input.value = '';
+            render();
+          }
+        });
+      });
+    };
+
+    mount();
+    document.addEventListener('astro:page-load', mount);
+  })();
+</script>
+
 <style>
-  .pc-now { margin:18px 0 32px; border:1px solid #172337; background:#fffdf7; color:#172337; }
+  .pc-now { margin:18px 0 32px; border:1.5px solid #161918; box-shadow:5px 5px 0 #161918; background:#fffdf7; color:#172337; }
   .pc-now__heading { display:flex; justify-content:space-between; align-items:end; gap:16px; padding:22px 24px 16px; }
   .pc-now__eyebrow { margin:0 0 8px; font:500 10px/1.5 var(--pc-font-mono); letter-spacing:.1em; text-transform:uppercase; color:#526477; }
-  .pc-now h1 { margin:0; font-size:clamp(28px,3.2vw,44px); font-weight:500; line-height:1.08; letter-spacing:-.05em; }
+  .pc-now h1 { margin:0; font-size:clamp(28px,3.2vw,44px); font-weight:600; line-height:1.08; letter-spacing:-.05em; }
   .pc-now__index { flex-shrink:0; font-size:12px; padding:10px 0; }
   .pc-now__search { margin:0 24px 20px; }
   .pc-now__search label { display:block; margin:0 0 7px; font-size:12px; }
-  .pc-now__search>div { display:flex; border:1px solid #172337; }
+  .pc-now__search>div { display:flex; border:1.5px solid #161918; }
   .pc-now input { width:100%; min-width:0; border:0; border-radius:0; padding:14px; color:#172337; background:#fff; font:400 18px/1.3 var(--pc-font-sans); }
   .pc-now button { min-height:50px; padding:0 24px; border:0; border-radius:0; background:#185fa5; color:#fff; font:500 14px var(--pc-font-sans); cursor:pointer; }
   .pc-now button span { margin-left:14px; }
+  .pc-now__suggest[hidden] { display:none; }
+  .pc-now__suggest { margin-top:10px; border:1px solid #161918; background:#faf6ee; padding:10px; }
+  .pc-now__hits { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px; }
+  .pc-now__hit { display:flex; flex-direction:column; gap:3px; padding:10px 12px; border:1px solid rgba(22,25,24,.18); background:#fff; }
+  .pc-now__hit:hover { border-color:#161918; background:#edf3fa; }
+  .pc-now__hit span { font:600 9.5px/1.3 var(--pc-font-mono); text-transform:uppercase; letter-spacing:.07em; color:#185fa5; }
+  .pc-now__hit strong { font-size:13.5px; font-weight:700; color:#161918; }
+  .pc-now__hit small { font-size:11.5px; line-height:1.4; color:#526477; }
+  .pc-now__hit--all { border-style:dashed; border-color:#185fa5; background:#eef4fa; }
   .pc-now__numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-top:1px solid #c8cdd1; border-bottom:1px solid #c8cdd1; }
   .pc-now__numbers a { display:flex; flex-direction:column; gap:4px; padding:14px 24px; border-right:1px solid #c8cdd1; }
   .pc-now__numbers a:last-child { border:0; }
@@ -91,7 +185,7 @@ const latest = newToday.filter(item => item.date <= townDate(builtAt))
   .pc-now__footer a span { margin-left:9px; }
   @media(max-width:900px) { .pc-now__directions { grid-template-columns:repeat(3,minmax(0,1fr)); }.pc-now__latest { grid-template-columns:1fr 1fr; }.pc-now__numbers a { padding:14px; } }
   @media(max-width:560px) {
-    .pc-now { margin-top:12px; }.pc-now__heading { padding:16px 14px 14px; }.pc-now__index { display:none; }
+    .pc-now { margin-top:12px; box-shadow:3px 3px 0 #161918; }.pc-now__heading { padding:16px 14px 14px; }.pc-now__index { display:none; }
     .pc-now__eyebrow { font-size:9px; }.pc-now__search { margin:0 14px 14px; }.pc-now input { padding:12px 10px; font-size:16px; }.pc-now button { padding:0 13px; }.pc-now button span { display:none; }
     .pc-now__numbers { grid-template-columns:repeat(2,minmax(0,1fr)); }.pc-now__numbers a { padding:12px 14px; }.pc-now__numbers a:nth-child(2) { border-right:0; }.pc-now__numbers a:nth-child(-n+2) { border-bottom:1px solid #c8cdd1; }
     .pc-now__numbers strong { font-size:29px; }.pc-now__numbers small { margin:0; font-size:10px; }
