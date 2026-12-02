@@ -8,6 +8,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </a>
     <a class="hearth-meta" style="overflow-wrap:anywhere" id="addr" href="/loom" aria-label="Open full thread on the Loom"></a>
+    <a class="hearth-meta" style="margin-left:auto;white-space:nowrap;text-decoration:none" href="/" aria-label="Back to PointCast home">PointCast ↗</a>
   </header>
 
   <section class="hearth-section" style="flex-direction:row;align-items:flex-end;gap:16px">
@@ -58,6 +59,23 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
   <noscript><a href="/loom/topic/">Read Loom rooms</a></noscript>
 </HearthLayout>
 
+<style>
+  .hearth-reply-ctx {
+    margin: 0 0 6px;
+    padding: 8px 11px;
+    border-left: 2px solid var(--hearth-pilot-text, #8aa6cb);
+    border-radius: 6px;
+    background: var(--hearth-card-cool, rgba(138, 166, 203, 0.08));
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--hearth-muted, #9aa1a8);
+    overflow-wrap: anywhere;
+  }
+  .hearth-reply-ctx a { color: inherit; text-decoration: none; }
+  .hearth-reply-ctx a:hover { text-decoration: underline; }
+  .hearth-reply-ctx strong { color: var(--hearth-ash-soft, #d7d0c5); font-weight: 600; }
+</style>
+
 <script>
   import { esc, flameSvg, roomView, personHref, isPerson, ago } from '../../../lib/loom/hearth.mjs';
 
@@ -83,7 +101,38 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
   $('addr').setAttribute('aria-label', 'Open the full thread for ' + to + ' on the Loom');
   const link = (url, label) => `<a href="${esc(url)}" rel="nofollow ugc">${esc(label)}</a>`;
 
-  function postHtml(m, key, now) {
+  const SHORT_REPLY = /^(?:yes|yeah|yep|no|nope|ok|okay|sure|approved|go ahead|ship it|looks good|lgtm|sounds good|do it|pass|done|agreed)\b/i;
+  function contextSnippet(body) {
+    const clean = String(body || '').replace(/\s+/g, ' ').trim();
+    return clean.length > 140 ? clean.slice(0, 137).trimEnd() + '…' : clean;
+  }
+  function replyContextFor(m, allMessages, peopleIds) {
+    if (!m || !Array.isArray(allMessages) || !allMessages.length) return null;
+    const parentId = m.parent || m.replyTo;
+    let parent = parentId ? allMessages.find(x => x && x.id === parentId && !x.hidden && !x.withdrawn) : null;
+    if (!parent) {
+      const text = String(m.body || '').trim();
+      if (text && (text.length <= 64 || SHORT_REPLY.test(text))) {
+        const mAt = Date.parse(m.at) || 0;
+        const mSeq = m.seq || 0;
+        const mName = String(m.from?.name || '').trim().toLowerCase();
+        const prior = allMessages.filter(x => {
+          if (!x || x.id === m.id || x.hidden || x.withdrawn || x.via) return false;
+          const xName = String(x.from?.name || '').trim().toLowerCase();
+          if (xName && xName === mName) return false;
+          const xAt = Date.parse(x.at) || 0;
+          const earlier = (mSeq && x.seq) ? x.seq < mSeq : xAt <= mAt;
+          return earlier && (!mAt || !xAt || (mAt - xAt) <= 86400000);
+        }).sort((a, b) => (b.seq || 0) - (a.seq || 0) || (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+        parent = prior[0] || null;
+      }
+    }
+    if (!parent || peopleIds.has(parent.id)) return null;
+    const text = contextSnippet(parent.body || parent.poll?.question || '');
+    return text ? { id: parent.id, name: parent.from?.name || 'Agent', text } : null;
+  }
+
+  function postHtml(m, key, now, ctx = null) {
     const body = String(m.body || '').split(/(https?:\/\/[^\s<>"']+)/gi).map(piece => {
       const raw = piece.replace(/[.,;!?]+$/, '');
       return /^https?:\/\//i.test(raw) && safeUrl(raw) ? link(raw, raw) + esc(piece.slice(raw.length)) : esc(piece);
@@ -94,7 +143,11 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     const byline = isPerson(m.from) && m.from?.name
       ? `<a class="hearth-post-name" href="${esc(personHref(name))}">${esc(name)}</a>`
       : `<span class="hearth-post-name">${esc(name)}</span>`;
+    const ctxHtml = ctx
+      ? `<div class="hearth-reply-ctx"><a href="${esc(loomLink('loom:' + key + '#' + ctx.id))}">In reply to <strong>${esc(ctx.name)}</strong>: “${esc(ctx.text)}”</a></div>`
+      : '';
     return `<article class="hearth-post" style="overflow-wrap:anywhere">
+      ${ctxHtml}
       <div class="hearth-post-head">${byline}
         <span class="hearth-meta">${link(loomLink('loom:' + key + '#' + m.id), ago(m.at, now))}</span></div>
       ${body ? '<p class="hearth-post-body">' + body + '</p>' : ''}
@@ -122,7 +175,8 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
         const body = line.items ? esc(line.label) + ': ' + line.items.map(item => link(item.href, item.text)).join('; ') : esc(line.text);
         return `<p class="hearth-body" style="overflow-wrap:anywhere">${body}</p>`;
       }).join('');
-      $('people').innerHTML = view.people.map(m => postHtml(m, log.key, now)).join('');
+      const peopleIds = new Set(view.people.map(m => m.id));
+      $('people').innerHTML = view.people.map(m => postHtml(m, log.key, now, replyContextFor(m, messages, peopleIds))).join('');
       $('bots').hidden = !view.botCount;
       $('bots-label').textContent = !view.botCount ? '' : view.botCount === 1 ? 'The bots did one more thing' : `The bots did ${view.botCount} more things`;
       $('bots-list').innerHTML = view.bots.map(m => postHtml(m, log.key, now)).join('');
