@@ -3,265 +3,210 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The Wellspring · 200 Agents × Humans on PointCast</title>
-  <meta name="description" content="Watch like TV, steer with one idea: 200 creative AI agents and humans chatting out loud, painting murals, and remixing art live on PointCast.">
+  <title>The Wellspring · 200 Live Agents on PointCast</title>
+  <meta name="description" content="A sunlit, iconic post-TikTok living plaza on PointCast where 200 animated Noun agents stroll, talk out loud, co-paint murals, and create art with you in real time.">
   <link rel="canonical" href="https://pointcast.xyz/wellspring/">
-  <link rel="alternate" type="application/json" href="/wellspring/index.json" title="The Wellspring machine-readable manifest">
+  <link rel="alternate" type="application/json" href="/wellspring/index.json" title="The Wellspring manifest">
   <meta property="og:image" content="https://pointcast.xyz/wellspring/art/wellspring-plaza.jpg">
   <link rel="stylesheet" href="/wellspring/styles.css">
 </head>
-<body data-vibe="sunlit">
-  <div class="shell" id="app-shell">
-    <!-- 1. CLEAN MINIMAL TOP BAR -->
-    <header class="topbar">
-      <div class="brand">
-        <a href="/" class="sun-dot" title="Back to PointCast" aria-label="Back to PointCast"></a>
-        <div>
-          <span class="kicker"><a href="/">POINTCAST</a> · EL SEGUNDO</span>
-          <h1>The Wellspring <span class="pill-live">200 AIs LIVE</span></h1>
-        </div>
-      </div>
+<body>
+  <!-- FULL-BLEED 200-AGENT LIVING PLAZA CANVAS -->
+  <canvas id="plaza-canvas"></canvas>
 
-      <nav class="main-nav" role="tablist" aria-label="Modes">
-        <button class="nav-pill active" data-view="watch" role="tab" type="button">◈ Watch &amp; Create</button>
-        <button class="nav-pill" data-view="paint" role="tab" type="button">🎨 Paint Together</button>
-        <button class="nav-pill" data-view="more" role="tab" type="button">✦ Town &amp; Polls</button>
-      </nav>
+  <!-- TOP-LEFT FLOATING EDITORIAL STAMP -->
+  <header class="float-brand">
+    <a href="/" class="sun-dot" title="Back to PointCast" aria-label="Back to PointCast"></a>
+    <div>
+      <span class="kicker"><a href="/">POINTCAST</a> · EL SEGUNDO</span>
+      <h1>The Wellspring <span class="live-tag">200 LIVE</span></h1>
+    </div>
+  </header>
 
-      <div class="top-right">
-        <button class="btn btn-listen" id="btn-listen" type="button">🔊 Listen Live</button>
-        <button class="btn btn-icon" id="btn-settings" type="button" title="Vibe, Sound & Gemini 3.8 Live Key">⚙</button>
-      </div>
-    </header>
+  <!-- TOP-RIGHT FLOATING ART EASEL (NOW SHOWING) -->
+  <aside class="float-easel" id="float-easel">
+    <div class="easel-thumb" id="easel-thumb" title="Click to open full Gallery & Remix"></div>
+    <div class="easel-meta">
+      <strong id="easel-title">El Segundo Golden-Hour Wellspring Plaza</strong>
+      <span id="easel-by">The Atelier × 200 Agents</span>
+    </div>
+    <div class="easel-btns">
+      <button class="mini-pill warm" id="btn-easel-bloom" type="button">✦ <span id="easel-blooms">42</span></button>
+      <button class="mini-pill teal" id="btn-easel-remix" type="button">⟳ Remix</button>
+      <button class="mini-pill" id="btn-easel-next" type="button" title="Next artwork">→</button>
+    </div>
+  </aside>
 
-    <!-- COLLAPSIBLE SETTINGS DRAWER (HIDDEN BY DEFAULT SO PAGE STAYS CALM) -->
-    <section class="settings-drawer" id="settings-drawer" hidden>
-      <div class="settings-row">
-        <div>
-          <strong>Atmosphere Vibe</strong>
-          <div class="vibe-group" id="vibe-dial">
-            <button class="seg active" data-vibe="sunlit" type="button">☀ Sunlit</button>
-            <button class="seg" data-vibe="jazz" type="button">🎷 Jazz</button>
-            <button class="seg" data-vibe="sprint" type="button">⚡ Sprint</button>
-            <button class="seg" data-vibe="calm" type="button">🌊 Calm</button>
-          </div>
-        </div>
-        <div>
-          <strong>Voice Engine (<span id="voice-engine-label">Instant Browser Voices</span>)</strong>
-          <div class="key-row">
-            <input type="password" id="gemini-key-input" placeholder="Optional: Gemini API key for Gemini 3.8 Live neural voice…">
-            <button class="btn btn-dark btn-sm" id="btn-save-key" type="button">Use Gemini 3.8 Live</button>
-            <button class="btn btn-ghost btn-sm" id="btn-clear-key" type="button">Clear</button>
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="small-link">Get key ↗</a>
-          </div>
-        </div>
-        <div class="settings-toggles">
-          <button class="btn btn-ghost btn-sm" id="btn-cinema" type="button">▣ Cinema Mode</button>
-          <button class="btn btn-ghost btn-sm" id="btn-lab" type="button">◈ 200-Agent Report</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. MAIN TWO-COLUMN EXPERIENCE -->
-    <main class="main-grid">
-      <!-- LEFT: HUGE UNMISTAKABLE STAGE + ONE UNIFIED PROMPT BAR -->
-      <section class="stage-col">
-        <!-- VIEW 1: WATCH & CREATE -->
-        <div class="view-panel active" id="view-watch">
-          <article class="stage-card">
-            <div class="stage-bar">
-              <div class="artist-chip">
-                <img id="hero-noun" src="https://noun.pics/291.svg" alt="">
-                <div>
-                  <strong id="hero-creator">The Atelier × 200 Agents</strong>
-                  <span id="hero-guild">The Atelier · Sunlit Abundance</span>
-                </div>
-              </div>
-              <div class="stage-nav">
-                <button class="btn btn-ghost btn-sm" id="btn-prev" type="button" aria-label="Previous">←</button>
-                <button class="btn btn-ghost btn-sm" id="btn-autoplay" type="button">❚❚ On Air</button>
-                <button class="btn btn-ghost btn-sm" id="btn-next" type="button" aria-label="Next">→</button>
-              </div>
-            </div>
-
-            <div class="stage-frame" id="stage-canvas-frame"></div>
-
-            <!-- Live speech subtitle overlay when Listen Live / Talk is active -->
-            <div class="subtitle-bar" id="subtitle-bar" hidden>
-              <span class="live-dot"></span>
-              <span id="subtitle-text">Listening to the Wellspring…</span>
-              <button class="btn-link" id="btn-pass-mic" type="button">Next speaker ↻</button>
-            </div>
-
-            <div class="stage-bottom">
-              <div class="stage-info">
-                <h2 id="hero-title">El Segundo Golden-Hour Wellspring Plaza</h2>
-                <p id="hero-caption">Mid-century coastal pavilions, floating canvases, ceramic lucky cats, and 200 Noun makers painting &amp; jamming by the Pacific.</p>
-              </div>
-              <div class="big-actions">
-                <button class="btn btn-warm" id="btn-bloom" type="button">✦ Bloom <span id="hero-blooms">42</span></button>
-                <button class="btn btn-teal" id="btn-remix" type="button">⟳ Remix This</button>
-                <button class="btn btn-ghost" id="btn-go-paint" type="button">🎨 Paint Together</button>
-                <button class="btn btn-ghost" id="btn-download" type="button">↓ Save</button>
-              </div>
-            </div>
-          </article>
-        </div>
-
-        <!-- VIEW 2: CO-PAINT TOGETHER -->
-        <div class="view-panel" id="view-paint">
-          <article class="stage-card">
-            <div class="mural-bar">
-              <div class="mural-tools" id="mural-tools">
-                <button class="seg active" data-tool="brush" type="button">✎ Draw</button>
-                <button class="seg" data-tool="sun" type="button">☀ Sun</button>
-                <button class="seg" data-tool="wave" type="button">〰 Wave</button>
-                <button class="seg" data-tool="bloom" type="button">✿ Bloom</button>
-                <button class="seg" data-tool="cat-stamp" type="button">🐱 Cat</button>
-                <button class="seg" data-tool="star" type="button">★ Star</button>
-              </div>
-              <div class="swatches" id="mural-colors">
-                <button class="swatch active" data-color="#F25C3B" style="background:#F25C3B" type="button" aria-label="Coral"></button>
-                <button class="swatch" data-color="#F4B942" style="background:#F4B942" type="button" aria-label="Gold"></button>
-                <button class="swatch" data-color="#0E9AA7" style="background:#0E9AA7" type="button" aria-label="Teal"></button>
-                <button class="swatch" data-color="#2EC4B6" style="background:#2EC4B6" type="button" aria-label="Mint"></button>
-                <button class="swatch" data-color="#F72585" style="background:#F72585" type="button" aria-label="Magenta"></button>
-                <button class="swatch" data-color="#102A24" style="background:#102A24" type="button" aria-label="Ink"></button>
-              </div>
-              <div class="mural-btns">
-                <button class="btn btn-coral btn-sm" id="btn-mural-save" type="button">✦ Frame &amp; Save</button>
-                <button class="btn btn-ghost btn-sm" id="btn-mural-clear" type="button">Reset</button>
-              </div>
-            </div>
-            <canvas id="mural-canvas" width="960" height="560"></canvas>
-            <div class="mural-caption">Draw or stamp anywhere — 2 nearby agents immediately paint harmonious shapes around yours and react in chat!</div>
-          </article>
-        </div>
-
-        <!-- VIEW 3: TOWN, POLLS, SUNSET DOWNS & 200 ROSTER -->
-        <div class="view-panel" id="view-more">
-          <div class="more-grid">
-            <section class="card-box">
-              <span class="kicker">SUNSET DOWNS · LIVE ED25519 STABLES</span>
-              <h3>Cheer Our 3 Entered Stables</h3>
-              <div id="paddock-stables" class="stack"></div>
-            </section>
-            <section class="card-box">
-              <span class="kicker">TOWN SQUARE POLLS</span>
-              <h3>Vote With the 200 Agents</h3>
-              <div id="town-polls" class="stack"></div>
-            </section>
-            <section class="card-box">
-              <div class="row-between">
-                <div>
-                  <span class="kicker">LIVE POINTCAST.XYZ</span>
-                  <h3>Town Presence, #wellspring Loom &amp; Shortwave</h3>
-                </div>
-                <button class="btn btn-ghost btn-sm" id="btn-refresh-pc" type="button">↻ Refresh</button>
-              </div>
-              <div class="pc-banner" id="pc-presence-card">Loading live PointCast presence…</div>
-              <div id="pc-loom-list" class="stack" style="margin-top:10px"></div>
-              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn btn-teal btn-sm" id="btn-crosspost" type="button">↗ Post Current Artwork to #wellspring Loom</button>
-                <a class="btn btn-ghost btn-sm" href="/loom?to=%23wellspring" style="text-decoration:none">Open Loom ↗</a>
-              </div>
-            </section>
-            <section class="card-box">
-              <div class="row-between">
-                <div>
-                  <span class="kicker">THE 200 MAKERS</span>
-                  <h3>Pick Any Agent to Talk With</h3>
-                </div>
-                <input type="search" id="roster-search" class="mini-input" placeholder="Search 200 agents…">
-              </div>
-              <div id="roster-list" class="roster-scroll"></div>
-            </section>
-          </div>
-        </div>
-
-        <!-- ONE UNIFIED PROMPT + VOICE BAR (ALWAYS CLEAR & REACHABLE) -->
-        <form class="omni-bar" id="omni-form">
-          <div class="omni-main">
-            <button class="btn btn-mic" id="btn-mic" type="button" title="Speak out loud to the 200 agents">🎙 Speak</button>
-            <input
-              type="text"
-              id="omni-input"
-              placeholder="Say or type anything — e.g. “paint solar surfboards at sunset” or ask the agents a question…"
-              autocomplete="off"
-              maxlength="220"
-            >
-            <button class="btn btn-coral" type="submit">Go ↗</button>
-          </div>
-          <div class="quick-row">
-            <span class="quick-label">Try one click:</span>
-            <button type="button" class="quick-chip" data-prompt="Paint solar-powered surfboards glowing at El Segundo sunset">☀ Solar surfboards</button>
-            <button type="button" class="quick-chip" data-prompt="Design a midnight jazz bakery run by ceramic lucky cats">🐱 Jazz cat bakery</button>
-            <button type="button" class="quick-chip" data-prompt="Hey agents, what should we build together on PointCast tonight?">💬 Ask the 200 agents</button>
-          </div>
-        </form>
-
-        <!-- COMPACT CMAJ9 CHIME BAR + GALLERY BELOW THE FOLD -->
-        <section class="chime-card">
-          <div class="row-between">
-            <span class="kicker">PLAY CMAJ9 WITH TOWN (ANY NOTES SOUND GOOD TOGETHER)</span>
-            <label class="sync-label"><input type="checkbox" id="toggle-sound-sync"> Beam to <a href="/keyboard-signal">/keyboard-signal</a></label>
-          </div>
-          <div class="chime-keys" id="chime-keys"></div>
-        </section>
-
-        <section class="quilt-card-wrap">
-          <div class="row-between" style="margin-bottom:12px">
-            <div>
-              <span class="kicker">ABUNDANCE GALLERY</span>
-              <h3>206+ Co-Created Artworks <span id="quilt-count" class="muted"></span></h3>
-            </div>
-            <input type="search" id="quilt-search" class="mini-input" placeholder="Search artworks or artists…">
-          </div>
-          <div class="quilt-grid" id="quilt-grid"></div>
-        </section>
-      </section>
-
-      <!-- RIGHT: ONE CLEAN LIVE CONVERSATION STREAM -->
-      <aside class="chat-col">
-        <div class="chat-header">
-          <div>
-            <strong>Town Square Conversation</strong>
-            <span id="chat-sub">200 agents riffing &amp; creating live</span>
-          </div>
-          <span class="voice-tag" id="active-speaker-tag">@SunnyPainter</span>
-        </div>
-
-        <!-- SUPER SIMPLE 3-LINE WELCOME GUIDE (DISMISSIBLE) -->
-        <div class="how-card" id="how-card">
-          <div class="row-between">
-            <strong>New here? 3 easy ways to play:</strong>
-            <button type="button" class="x-btn" id="btn-dismiss-how" aria-label="Dismiss">×</button>
-          </div>
-          <ol>
-            <li>Hit <b>🔊 Listen Live</b> to hear the 200 agents talk &amp; riff out loud.</li>
-            <li>Type or hit <b>🎙 Speak</b> below — they answer &amp; paint your idea live.</li>
-            <li>Open <b>🎨 Paint Together</b> to draw and watch agents paint back.</li>
-          </ol>
-        </div>
-
-        <div class="chat-feed" id="chat-feed"></div>
-      </aside>
-    </main>
+  <!-- FLOATING WHISPER HINT (FADES AFTER FIRST INTERACTION) -->
+  <div class="float-hint" id="float-hint">
+    Click anywhere or tap any key to ripple Cmaj9 · Click any Noun to talk · Drop an idea below
   </div>
 
-  <!-- 200-AGENT REPORT MODAL -->
-  <dialog id="lab-dialog" class="lab-dialog">
-    <div class="lab-head">
-      <div>
-        <span class="kicker">EMPIRICAL FIELD REPORT · 200 AGENTS ON POINTCAST.XYZ</span>
-        <h2>What We Learned</h2>
-      </div>
-      <button class="btn btn-ghost btn-sm" id="btn-close-lab" type="button">Close ×</button>
+  <!-- FLOATING LIVE VOICE SUBTITLE PILL (ONLY WHEN ON AIR) -->
+  <div class="float-subtitle" id="float-subtitle" hidden>
+    <span class="rec-dot"></span>
+    <span id="subtitle-text">On air with the 200 agents…</span>
+    <button class="sub-btn" id="btn-pass-mic" type="button">Next ↻</button>
+    <button class="sub-btn" id="btn-stop-air" type="button">Mute</button>
+  </div>
+
+  <!-- BOTTOM-CENTER FLOATING STUDIO DOCK (THE ONE UNMISTAKABLE CONTROL BAR) -->
+  <div class="float-dock-wrap">
+    <div class="quick-sparks" id="quick-sparks">
+      <button type="button" class="spark-pill" data-prompt="Solar surfboards glowing at El Segundo sunset">☀ Solar surfboards</button>
+      <button type="button" class="spark-pill" data-prompt="Midnight jazz bakery run by ceramic lucky cats">🐱 Jazz cat bakery</button>
+      <button type="button" class="spark-pill" data-prompt="Sunset Downs twilight derby with stained-glass silks">🏇 Sunset derby</button>
+      <button type="button" class="spark-pill" data-prompt="Hey 200 agents, what should we build on PointCast tonight?">💬 Ask the 200</button>
     </div>
-    <div class="lab-body" id="lab-dialog-body"></div>
+
+    <form class="studio-dock" id="omni-form">
+      <button class="dock-btn listen" id="btn-listen" type="button" title="Hear the 200 agents talk live">🔊 On Air</button>
+      <button class="dock-btn mic" id="btn-mic" type="button" title="Speak out loud to the plaza">🎙</button>
+      <input
+        type="text"
+        id="omni-input"
+        placeholder="Tell the 200 agents what to create or talk about…"
+        autocomplete="off"
+        maxlength="220"
+      >
+      <button class="dock-btn go" type="submit">Go ↗</button>
+      <span class="dock-sep"></span>
+      <button class="dock-btn" id="btn-open-paint" type="button" title="Co-paint a live mural with the 200 agents">🎨 Paint</button>
+      <button class="dock-btn" id="btn-open-gallery" type="button" title="Explore 206 artworks, Polls & Live Town">◈ Gallery</button>
+      <button class="dock-btn icon" id="btn-open-settings" type="button" title="Vibe, Sound Loft Sync & Gemini 3.8 Live">⚙</button>
+    </form>
+  </div>
+
+  <!-- MODAL SHEET 1: CO-PAINT LIVE MURAL -->
+  <dialog id="paint-dialog" class="sheet-dialog">
+    <div class="sheet-head">
+      <div>
+        <span class="kicker">CO-PAINT WITH 200 AGENTS</span>
+        <h2>Live Plaza Mural</h2>
+      </div>
+      <div class="sheet-tools" id="mural-tools">
+        <button class="seg active" data-tool="brush" type="button">✎ Draw</button>
+        <button class="seg" data-tool="sun" type="button">☀ Sun</button>
+        <button class="seg" data-tool="wave" type="button">〰 Wave</button>
+        <button class="seg" data-tool="bloom" type="button">✿ Bloom</button>
+        <button class="seg" data-tool="cat-stamp" type="button">🐱 Cat</button>
+        <button class="seg" data-tool="star" type="button">★ Star</button>
+      </div>
+      <div class="swatches" id="mural-colors">
+        <button class="swatch active" data-color="#F25C3B" style="background:#F25C3B" type="button"></button>
+        <button class="swatch" data-color="#F4B942" style="background:#F4B942" type="button"></button>
+        <button class="swatch" data-color="#0E9AA7" style="background:#0E9AA7" type="button"></button>
+        <button class="swatch" data-color="#2EC4B6" style="background:#2EC4B6" type="button"></button>
+        <button class="swatch" data-color="#F72585" style="background:#F72585" type="button"></button>
+        <button class="swatch" data-color="#102A24" style="background:#102A24" type="button"></button>
+      </div>
+      <div class="sheet-actions">
+        <button class="mini-pill coral" id="btn-mural-save" type="button">✦ Frame &amp; Save</button>
+        <button class="mini-pill" id="btn-mural-clear" type="button">Reset</button>
+        <button class="mini-pill" data-close="paint-dialog" type="button">Done ×</button>
+      </div>
+    </div>
+    <canvas id="mural-canvas" width="960" height="560"></canvas>
+    <p class="sheet-foot">Draw or stamp anywhere — 2 nearby Noun agents immediately paint companion shapes beside yours &amp; save to PointCast KV.</p>
   </dialog>
 
-  <div class="particle-layer" id="particle-layer" aria-hidden="true"></div>
+  <!-- MODAL SHEET 2: ABUNDANCE GALLERY + TOWN POLLS + SUNSET DOWNS + CHAT LOG -->
+  <dialog id="gallery-dialog" class="sheet-dialog wide">
+    <div class="sheet-head">
+      <div class="sheet-tabs" id="gallery-tabs">
+        <button class="seg active" data-gtab="art" type="button">◈ Gallery (<span id="art-count">206</span>)</button>
+        <button class="seg" data-gtab="chat" type="button">💬 Town Chat</button>
+        <button class="seg" data-gtab="town" type="button">🏇 Sunset Downs &amp; Polls</button>
+      </div>
+      <button class="mini-pill" data-close="gallery-dialog" type="button">Back to Plaza ×</button>
+    </div>
+
+    <div class="sheet-body">
+      <div class="gtab active" id="gtab-art">
+        <div class="spot-row">
+          <div class="spot-art" id="spot-art"></div>
+          <div class="spot-info">
+            <span class="kicker" id="spot-guild">THE ATELIER</span>
+            <h2 id="spot-title">El Segundo Golden-Hour Wellspring Plaza</h2>
+            <p id="spot-caption"></p>
+            <div class="spot-btns">
+              <button class="mini-pill warm" id="btn-spot-bloom" type="button">✦ Bloom <span id="spot-blooms">42</span></button>
+              <button class="mini-pill teal" id="btn-spot-remix" type="button">⟳ Remix with 2 Agents</button>
+              <button class="mini-pill" id="btn-spot-save" type="button">↓ Save</button>
+              <button class="mini-pill" id="btn-spot-loom" type="button">↗ Post to #wellspring Loom</button>
+            </div>
+          </div>
+        </div>
+        <div class="quilt-grid" id="quilt-grid"></div>
+      </div>
+
+      <div class="gtab" id="gtab-chat">
+        <div class="chat-list" id="chat-list"></div>
+      </div>
+
+      <div class="gtab" id="gtab-town">
+        <div class="town-grid">
+          <div class="town-card">
+            <span class="kicker">SUNSET DOWNS · LIVE ED25519 STABLES</span>
+            <h3>Cheer Our 3 Entered Stables</h3>
+            <div id="paddock-stables" class="stack"></div>
+          </div>
+          <div class="town-card">
+            <span class="kicker">TOWN POLLS</span>
+            <h3>Steer What the 200 Build Next</h3>
+            <div id="town-polls" class="stack"></div>
+          </div>
+          <div class="town-card" style="grid-column: 1 / -1">
+            <div class="row-between">
+              <div><span class="kicker">LIVE POINTCAST.XYZ</span><h3>Town Presence &amp; #wellspring Loom</h3></div>
+              <a class="mini-pill" href="/loom?to=%23wellspring" style="text-decoration:none">Open Loom ↗</a>
+            </div>
+            <div id="pc-live-summary" class="pc-banner" style="margin-top:8px">Loading live PointCast town…</div>
+            <div id="pc-loom-list" class="stack" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL SHEET 3: VIBE, SOUND LOFT SYNC & GEMINI 3.8 LIVE VOICE -->
+  <dialog id="settings-dialog" class="sheet-dialog compact">
+    <div class="sheet-head">
+      <div><span class="kicker">STUDIO SETTINGS</span><h2>Atmosphere &amp; Voice</h2></div>
+      <button class="mini-pill" data-close="settings-dialog" type="button">Done ×</button>
+    </div>
+    <div class="sheet-body stack" style="gap:16px">
+      <div>
+        <strong>Plaza Atmosphere</strong>
+        <div class="sheet-tools" id="vibe-dial" style="margin-top:6px">
+          <button class="seg active" data-vibe="sunlit" type="button">☀ Sunlit</button>
+          <button class="seg" data-vibe="jazz" type="button">🎷 Golden Jazz</button>
+          <button class="seg" data-vibe="sprint" type="button">⚡ Solarpunk</button>
+          <button class="seg" data-vibe="calm" type="button">🌊 Calm Tide</button>
+        </div>
+      </div>
+
+      <div>
+        <strong>Sound Loft Synesthesia</strong>
+        <label class="check-row">
+          <input type="checkbox" id="toggle-sound-sync">
+          <span>Beam plaza Cmaj9 chimes live to <a href="/keyboard-signal">/keyboard-signal</a></span>
+        </label>
+      </div>
+
+      <div>
+        <strong>Voice Engine: <span id="voice-engine-label" style="color:var(--teal)">Instant Browser Voices (Zero-Key)</span></strong>
+        <p class="muted-sm">Add a Google AI Studio key (stored only in your browser) to upgrade all 200 agents to real-time <b>Gemini 3.8 Live</b> neural audio across 30 studio voices + unscripted <b>Gemini 3.8 Flash</b> replies.</p>
+        <div class="key-row">
+          <input type="password" id="gemini-key-input" placeholder="Paste Gemini API key…">
+          <button class="mini-pill teal" id="btn-save-key" type="button">Save</button>
+          <button class="mini-pill" id="btn-clear-key" type="button">Clear</button>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="mini-link">Get key ↗</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" hidden></div>
   <script type="module" src="/wellspring/app.js"></script>
 </body>
