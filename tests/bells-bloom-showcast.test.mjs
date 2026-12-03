@@ -37,6 +37,26 @@ test('BELLS / BLOOM ships a complete human, machine, feed, discovery, and ad-net
   assert.match(adsJson, /BELLS_BLOOM_CAMPAIGN/);
 });
 
+test('gallery and manifest describe the same artwork at each stop', async () => {
+  const [page, manifestText] = await Promise.all([
+    read('src/pages/showcast/bells-bloom.astro'),
+    read('public/showcast/bells-bloom.json'),
+  ]);
+  const { works } = JSON.parse(manifestText);
+  const descriptions = [...page.matchAll(/\bfile: "([^"]+)",[\s\S]*?\balt: (".*"),/g)]
+    .map(([, filename, alt]) => ({ filename, alt: JSON.parse(alt) }));
+  assert.deepEqual(descriptions, works.map(({ image, alt }) => ({
+    filename: new URL(image).pathname.split('/').pop(),
+    alt,
+  })));
+
+  const byIndex = new Map(works.map(work => [work.index, work.alt]));
+  assert.match(byIndex.get(4), /\btwo\b.*\bbells\b/i);
+  assert.match(byIndex.get(20), /\bletter(?:form)?\b/i);
+  assert.match(byIndex.get(28), /\bflowers\b/i);
+  assert.match(byIndex.get(28), /\bvase\b/i);
+});
+
 test('BELLS / BLOOM prerenders every binary surface despite the empty Astro public directory', async () => {
   const [assetsRoute, shareRoute, blockRoute, manifestRoute] = await Promise.all([
     read('src/pages/showcast/bells-bloom/assets/[asset].jpg.ts'),
