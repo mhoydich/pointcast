@@ -6,43 +6,109 @@ import {
   findHomeShareEdition,
   type HomeShareEditionId,
 } from '../lib/home-share-editions.mjs';
+import {
+  BROADSHEET_SHARE_EDITIONS,
+  findBroadsheetShareEdition,
+  type BroadsheetShareEditionId,
+} from '../lib/home-share-broadsheet.mjs';
 
 interface Props {
   initialEditionId?: HomeShareEditionId;
+  initialBroadsheetId?: BroadsheetShareEditionId;
+  initialSeries?: '2026-10' | '2026-12';
   /** The home utility follows the server's UTC schedule; fixed pages keep their art. */
   followDaily?: boolean;
 }
-const { initialEditionId, followDaily = false } = Astro.props;
-const current = findHomeShareEdition(initialEditionId) ?? HOME_SHARE_EDITIONS[0];
+const {
+  initialEditionId,
+  initialBroadsheetId,
+  initialSeries = '2026-10',
+  followDaily = false,
+} = Astro.props;
+
+const activeSeries = initialSeries === '2026-12' ? '2026-12' : '2026-10';
+const currentOct = findHomeShareEdition(initialEditionId) ?? HOME_SHARE_EDITIONS[0];
+const currentDec = findBroadsheetShareEdition(initialBroadsheetId) ?? BROADSHEET_SHARE_EDITIONS[0];
+const current = activeSeries === '2026-12' ? currentDec : currentOct;
 const number = (value: number) => String(value).padStart(2, '0');
 ---
 
-<section class="home-share" aria-labelledby="home-share-title" data-home-share data-edition={current.id} data-follow-daily={String(followDaily)}>
+<section
+  class="home-share"
+  aria-labelledby="home-share-title"
+  data-home-share
+  data-series={activeSeries}
+  data-edition={current.id}
+  data-follow-daily={String(followDaily)}
+>
   <div class="home-share__copy">
     <p class="home-share__eyebrow">PointCast / Home share editions</p>
     <h2 id="home-share-title">A picture to pass along.</h2>
-    <p>Six original cards from our worlds of art, music, games, and making. The home link rotates daily. Choose an edition link to keep one picture with your share.</p>
+    <p>Original 1200×630 cards from our worlds of art, music, games, and making. The home link rotates daily. Pick any edition link below to keep one fixed picture with your share.</p>
+
+    <div class="home-share__series" role="tablist" aria-label="Share card series" data-home-share-series-tabs>
+      <button type="button" role="tab" aria-selected={activeSeries === '2026-12' ? 'true' : 'false'} data-series-pick="2026-12">Dec 2026 · Broadsheet (6)</button>
+      <button type="button" role="tab" aria-selected={activeSeries === '2026-10' ? 'true' : 'false'} data-series-pick="2026-10">Oct 2026 · Original (6)</button>
+    </div>
+
     <div class="home-share__buttons" data-home-share-controls hidden>
       <button type="button" data-home-share-next>New share card</button>
       <button type="button" data-home-share-copy>Copy edition link</button>
       <a href={current.path} data-home-share-open>Open edition ↗</a>
     </div>
+
     <label class="home-share__link-label" for="home-share-link">Selected edition link</label>
     <input id="home-share-link" class="home-share__link" type="url" value={current.url} readonly data-home-share-link />
     <p class="home-share__status" role="status" aria-live="polite" data-home-share-status></p>
     <p class="home-share__note">Social apps can keep older previews. A new picture on every paste is not guaranteed.</p>
   </div>
+
   <figure class="home-share__preview">
-    <a href={current.path} data-home-share-open>
-      <img src={`${current.imagePath}?v=${current.id}`} width={HOME_SHARE_WIDTH} height={HOME_SHARE_HEIGHT} alt={current.alt} loading="lazy" decoding="async" data-home-share-image />
-    </a>
-    <figcaption><span data-home-share-number>{number(current.number)} / {number(HOME_SHARE_EDITIONS.length)}</span><strong data-home-share-name>{current.title}</strong></figcaption>
+    <div class="home-share__surfaces" role="tablist" aria-label="Preview unfurl surface">
+      <button type="button" role="tab" aria-selected="true" data-surface-pick="poster">Poster 1200×630</button>
+      <button type="button" role="tab" aria-selected="false" data-surface-pick="imessage">iMessage</button>
+      <button type="button" role="tab" aria-selected="false" data-surface-pick="social">X / Social</button>
+      <button type="button" role="tab" aria-selected="false" data-surface-pick="slack">Slack / Discord</button>
+    </div>
+
+    <div class="home-share__stage" data-surface-view="poster">
+      <a href={current.path} data-home-share-open class="home-share__poster-link">
+        <img src={`${current.imagePath}?v=${current.id}`} width={HOME_SHARE_WIDTH} height={HOME_SHARE_HEIGHT} alt={current.alt} loading="lazy" decoding="async" data-home-share-image />
+      </a>
+      <div class="home-share__chrome home-share__chrome--imessage" aria-hidden="true">
+        <strong data-home-share-chrome-title>{'shareTitle' in current ? current.shareTitle : `PointCast — ${current.title}`}</strong>
+        <span>pointcast.xyz</span>
+      </div>
+      <div class="home-share__chrome home-share__chrome--social" aria-hidden="true">
+        <span class="home-share__chrome-domain">pointcast.xyz</span>
+        <strong data-home-share-chrome-title>{'shareTitle' in current ? current.shareTitle : `PointCast — ${current.title}`}</strong>
+      </div>
+      <div class="home-share__chrome home-share__chrome--slack" aria-hidden="true">
+        <span>PointCast · El Segundo</span>
+        <strong data-home-share-chrome-title>{'shareTitle' in current ? current.shareTitle : `PointCast — ${current.title}`}</strong>
+      </div>
+    </div>
+
+    <figcaption>
+      <span data-home-share-number>{number(current.number)} / 06</span>
+      <strong data-home-share-name>{current.title}</strong>
+    </figcaption>
   </figure>
+
   <details class="home-share__all">
-    <summary>Browse all six edition links</summary>
+    <summary>Browse all edition links (Broadsheet &amp; Original series)</summary>
+    <p class="home-share__group-label">December 2026 · Broadsheet Series</p>
+    <nav aria-label="December 2026 Broadsheet share card editions">
+      {BROADSHEET_SHARE_EDITIONS.map((edition) => (
+        <a href={edition.path} data-home-share-choice={edition.id} data-choice-series="2026-12" aria-current={edition.id === current.id ? 'true' : undefined}>
+          <span>{number(edition.number)}</span>{edition.title}<span aria-hidden="true">↗</span>
+        </a>
+      ))}
+    </nav>
+    <p class="home-share__group-label">October 2026 · Original Series</p>
     <nav aria-label="Home share card editions">
       {HOME_SHARE_EDITIONS.map((edition) => (
-        <a href={edition.path} data-home-share-choice={edition.id} aria-current={edition.id === current.id ? 'true' : undefined}>
+        <a href={edition.path} data-home-share-choice={edition.id} data-choice-series="2026-10" aria-current={edition.id === current.id ? 'true' : undefined}>
           <span>{number(edition.number)}</span>{edition.title}<span aria-hidden="true">↗</span>
         </a>
       ))}
@@ -52,6 +118,7 @@ const number = (value: number) => String(value).padStart(2, '0');
 
 <script>
   import { HOME_SHARE_EDITIONS, homeShareEditionForDate } from '../lib/home-share-editions.mjs';
+  import { BROADSHEET_SHARE_EDITIONS } from '../lib/home-share-broadsheet.mjs';
 
   function initializeHomeShareEditions() {
     document.querySelectorAll<HTMLElement>('[data-home-share]').forEach((root) => {
@@ -63,33 +130,82 @@ const number = (value: number) => String(value).padStart(2, '0');
       const status = root.querySelector<HTMLElement>('[data-home-share-status]');
       const next = root.querySelector<HTMLButtonElement>('[data-home-share-next]');
       const copy = root.querySelector<HTMLButtonElement>('[data-home-share-copy]');
+      const stage = root.querySelector<HTMLElement>('[data-surface-view]');
       if (!image || !link || !name || !number || !status || !next || !copy) return;
       root.dataset.ready = 'true';
-      const initialId = root.dataset.followDaily === 'true' ? homeShareEditionForDate().id : root.dataset.edition;
-      let index = Math.max(0, HOME_SHARE_EDITIONS.findIndex((edition) => edition.id === initialId));
+
+      const seriesMap = {
+        '2026-10': HOME_SHARE_EDITIONS,
+        '2026-12': BROADSHEET_SHARE_EDITIONS,
+      };
+      let series: '2026-10' | '2026-12' = root.dataset.series === '2026-12' ? '2026-12' : '2026-10';
+      const initialList = seriesMap[series];
+      const initialId =
+        series === '2026-10' && root.dataset.followDaily === 'true'
+          ? homeShareEditionForDate().id
+          : root.dataset.edition;
+      let index = Math.max(0, initialList.findIndex((edition) => edition.id === initialId));
+
       const show = () => {
-        const edition = HOME_SHARE_EDITIONS[index];
+        const list = seriesMap[series];
+        const edition = list[index] ?? list[0];
+        root.dataset.series = series;
         root.dataset.edition = edition.id;
         image.src = `${edition.imagePath}?v=${edition.id}`;
         image.alt = edition.alt;
         link.value = edition.url;
         name.textContent = edition.title;
-        number.textContent = `${String(edition.number).padStart(2, '0')} / ${String(HOME_SHARE_EDITIONS.length).padStart(2, '0')}`;
-        root.querySelectorAll<HTMLAnchorElement>('[data-home-share-open]').forEach((anchor) => { anchor.href = edition.path; });
+        number.textContent = `${String(edition.number).padStart(2, '0')} / ${String(list.length).padStart(2, '0')}`;
+        const cardTitle = 'shareTitle' in edition ? edition.shareTitle : `PointCast — ${edition.title}`;
+        root.querySelectorAll<HTMLElement>('[data-home-share-chrome-title]').forEach((el) => {
+          el.textContent = cardTitle;
+        });
+        root.querySelectorAll<HTMLAnchorElement>('[data-home-share-open]').forEach((anchor) => {
+          anchor.href = edition.path;
+        });
         root.querySelectorAll<HTMLAnchorElement>('[data-home-share-choice]').forEach((anchor) => {
           if (anchor.dataset.homeShareChoice === edition.id) anchor.setAttribute('aria-current', 'true');
           else anchor.removeAttribute('aria-current');
         });
+        root.querySelectorAll<HTMLButtonElement>('[data-series-pick]').forEach((btn) => {
+          btn.setAttribute('aria-selected', btn.dataset.seriesPick === series ? 'true' : 'false');
+        });
       };
+
       show();
       root.querySelector<HTMLElement>('[data-home-share-controls]')?.removeAttribute('hidden');
-      next.addEventListener('click', () => {
-        index = (index + 1) % HOME_SHARE_EDITIONS.length;
-        show();
-        status.textContent = `Showing card ${index + 1} of ${HOME_SHARE_EDITIONS.length}: ${HOME_SHARE_EDITIONS[index].title}.`;
+
+      root.querySelectorAll<HTMLButtonElement>('[data-series-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = btn.dataset.seriesPick === '2026-12' ? '2026-12' : '2026-10';
+          if (picked === series) return;
+          series = picked;
+          index = 0;
+          show();
+          status.textContent = `Switched to ${series === '2026-12' ? 'December 2026 Broadsheet' : 'October 2026 Original'} series.`;
+        });
       });
+
+      root.querySelectorAll<HTMLButtonElement>('[data-surface-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const surface = btn.dataset.surfacePick || 'poster';
+          if (stage) stage.dataset.surfaceView = surface;
+          root.querySelectorAll<HTMLButtonElement>('[data-surface-pick]').forEach((tab) => {
+            tab.setAttribute('aria-selected', tab === btn ? 'true' : 'false');
+          });
+        });
+      });
+
+      next.addEventListener('click', () => {
+        const list = seriesMap[series];
+        index = (index + 1) % list.length;
+        show();
+        status.textContent = `Showing card ${index + 1} of ${list.length}: ${list[index].title}.`;
+      });
+
       copy.addEventListener('click', async () => {
-        const edition = HOME_SHARE_EDITIONS[index];
+        const list = seriesMap[series];
+        const edition = list[index] ?? list[0];
         try {
           await navigator.clipboard.writeText(edition.url);
           status.textContent = `Copied the ${edition.title} edition link.`;
@@ -106,31 +222,56 @@ const number = (value: number) => String(value).padStart(2, '0');
 </script>
 
 <style>
-  .home-share { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 30px;margin:30px 0;padding:25px;background:#f3eee2;border:1px solid #282a28;color:#202420; }
-  .home-share__eyebrow { margin:0 0 13px;font:700 9px/1.6 var(--pc-font-mono);text-transform:uppercase;letter-spacing:.09em; }
-  .home-share h2 { margin:0 0 13px;font-size:clamp(25px,3vw,37px);font-weight:650;line-height:1.05;letter-spacing:-.04em; }
-  .home-share__copy>p:not(.home-share__eyebrow):not(.home-share__status):not(.home-share__note) { margin:0;font-size:13px;line-height:1.65;max-width:50ch; }
-  .home-share__buttons { display:flex;flex-wrap:wrap;gap:8px;margin:19px 0 15px; }
+  .home-share { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:22px 30px;margin:30px 0;padding:25px;background:#f3eee2;border:1.5px solid #161918;box-shadow:5px 5px 0 #161918;color:#161918; }
+  .home-share__eyebrow { margin:0 0 11px;font:700 9px/1.6 var(--pc-font-mono);text-transform:uppercase;letter-spacing:.09em;color:#22543d; }
+  .home-share h2 { margin:0 0 11px;font-size:clamp(25px,3vw,37px);font-weight:700;line-height:1.05;letter-spacing:-.04em; }
+  .home-share__copy>p:not(.home-share__eyebrow):not(.home-share__status):not(.home-share__note) { margin:0;font-size:13px;line-height:1.65;max-width:50ch;color:#3d4340; }
+  .home-share__series { display:inline-flex;flex-wrap:wrap;margin:16px 0 0;border:1px solid #161918;background:#fffdf7; }
+  .home-share__series button { appearance:none;border:0;border-right:1px solid #b1b3a5;padding:7px 11px;background:transparent;color:inherit;font:700 10px/1.4 var(--pc-font-mono);cursor:pointer; }
+  .home-share__series button:last-child { border-right:0; }
+  .home-share__series button[aria-selected='true'] { background:#161918;color:#faf6ee; }
+  .home-share__buttons { display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px; }
   .home-share__buttons[hidden] { display:none; }
-  .home-share__buttons button,.home-share__buttons a { display:inline-block;appearance:none;border:1px solid #202420;padding:9px 11px;background:transparent;color:inherit;font:700 10px/1.4 var(--pc-font-mono);text-decoration:none;cursor:pointer; }
-  .home-share__buttons button:first-child { background:#202420;color:#f8f5eb; }
-  .home-share__buttons button:hover,.home-share__buttons a:hover { background:#24534c;color:#fff; }
-  .home-share__link-label { display:block;margin-top:18px;font:700 9px/1.5 var(--pc-font-mono); }
-  .home-share__link { width:100%;box-sizing:border-box;margin-top:5px;border:1px solid #878e80;border-radius:0;padding:9px;background:#fffdf7;color:#202420;font:10px/1.5 var(--pc-font-mono); }
+  .home-share__buttons button,.home-share__buttons a { display:inline-block;appearance:none;border:1px solid #161918;padding:9px 11px;background:#fffdf7;color:inherit;font:700 10px/1.4 var(--pc-font-mono);text-decoration:none;cursor:pointer; }
+  .home-share__buttons button:first-child { background:#161918;color:#faf6ee; }
+  .home-share__buttons button:hover,.home-share__buttons a:hover { background:#185fa5;border-color:#185fa5;color:#fff; }
+  .home-share__link-label { display:block;margin-top:14px;font:700 9px/1.5 var(--pc-font-mono);text-transform:uppercase;letter-spacing:.06em; }
+  .home-share__link { width:100%;box-sizing:border-box;margin-top:5px;border:1px solid #878e80;border-radius:0;padding:9px;background:#fffdf7;color:#161918;font:10px/1.5 var(--pc-font-mono); }
   .home-share__status { min-height:1.6em;margin:6px 0;font-size:11px;line-height:1.6; }
   .home-share__note { max-width:55ch;margin:0;font-size:11px;line-height:1.6;color:#50574f; }
   .home-share__preview { min-width:0;margin:0;align-self:center; }
-  .home-share__preview>a { display:block; }
-  .home-share__preview img { display:block;width:100%;height:auto;aspect-ratio:1200/630;border:1px solid #282a28;box-sizing:border-box;background:#dfded0; }
+  .home-share__surfaces { display:flex;flex-wrap:wrap;border:1px solid #161918;background:#fffdf7;margin-bottom:12px; }
+  .home-share__surfaces button { flex:1 1 auto;appearance:none;border:0;border-right:1px solid #b1b3a5;padding:7px 8px;background:transparent;color:inherit;font:700 9.5px/1.3 var(--pc-font-mono);text-transform:uppercase;letter-spacing:.04em;cursor:pointer; }
+  .home-share__surfaces button:last-child { border-right:0; }
+  .home-share__surfaces button[aria-selected='true'] { background:#161918;color:#faf6ee; }
+  .home-share__stage { transition:all .15s ease; }
+  .home-share__poster-link { display:block; }
+  .home-share__preview img { display:block;width:100%;height:auto;aspect-ratio:1200/630;border:1px solid #161918;box-sizing:border-box;background:#dfded0; }
+  .home-share__chrome { display:none; }
+  .home-share__stage[data-surface-view='imessage'] { max-width:390px;margin:0 auto;border-radius:16px;overflow:hidden;border:1px solid rgba(0,0,0,.14);background:#f2f2f7;box-shadow:0 12px 26px rgba(0,0,0,.12); }
+  .home-share__stage[data-surface-view='imessage'] img { border:0; }
+  .home-share__stage[data-surface-view='imessage'] .home-share__chrome--imessage { display:flex;flex-direction:column;gap:2px;padding:10px 13px;font-size:12px;color:#111; }
+  .home-share__stage[data-surface-view='imessage'] .home-share__chrome--imessage span { font-size:11px;color:#6e6e73; }
+  .home-share__stage[data-surface-view='social'] { border-radius:12px;overflow:hidden;border:1px solid rgba(22,25,24,.22);background:#fff;box-shadow:0 10px 24px rgba(0,0,0,.09); }
+  .home-share__stage[data-surface-view='social'] img { border:0; }
+  .home-share__stage[data-surface-view='social'] .home-share__chrome--social { display:flex;flex-direction:column;gap:2px;padding:10px 13px;border-top:1px solid rgba(22,25,24,.1);font-size:12px;color:#111; }
+  .home-share__chrome-domain { font:600 10px var(--pc-font-mono);color:#536471; }
+  .home-share__stage[data-surface-view='slack'] { padding:11px 14px;background:#fff;border:1px solid rgba(22,25,24,.14);border-left:4px solid #185fa5;border-radius:4px; }
+  .home-share__stage[data-surface-view='slack'] img { border-radius:4px;border-color:rgba(22,25,24,.12);margin-top:8px; }
+  .home-share__stage[data-surface-view='slack'] { display:flex;flex-direction:column-reverse; }
+  .home-share__stage[data-surface-view='slack'] .home-share__chrome--slack { display:flex;flex-direction:column;gap:2px;font-size:12px; }
+  .home-share__stage[data-surface-view='slack'] .home-share__chrome--slack span { font-size:11px;color:#526477;font-weight:700; }
+  .home-share__stage[data-surface-view='slack'] .home-share__chrome--slack strong { color:#185fa5; }
   .home-share__preview figcaption { display:flex;gap:14px;align-items:baseline;padding-top:10px;font:10px/1.5 var(--pc-font-mono); }
   .home-share__preview strong { font-weight:650; }
   .home-share__all { grid-column:1/-1;border-top:1px solid #b1b3a5; }
   .home-share__all summary { padding:12px 0 0;font:700 10px/1.5 var(--pc-font-mono);cursor:pointer; }
-  .home-share__all nav { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:13px;background:#b1b3a5;border:1px solid #b1b3a5; }
+  .home-share__group-label { margin:14px 0 6px;font:700 9.5px/1.4 var(--pc-font-mono);text-transform:uppercase;letter-spacing:.07em;color:#50574f; }
+  .home-share__all nav { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#b1b3a5;border:1px solid #b1b3a5; }
   .home-share__all a { display:flex;gap:10px;align-items:center;padding:12px;background:#fffdf7;color:inherit;font:11px/1.5 var(--pc-font-mono);text-decoration:none; }
   .home-share__all a>span:last-child { margin-left:auto; }
   .home-share__all a:hover,.home-share__all a[aria-current='true'] { background:#d8e5d6; }
   .home-share :is(button,a,input,summary):focus-visible { outline:3px solid #ad492a;outline-offset:3px; }
-  @media(max-width:760px) { .home-share { grid-template-columns:1fr;padding:20px;gap:20px; }.home-share__preview { grid-row:2; }.home-share__all nav { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:760px) { .home-share { grid-template-columns:1fr;padding:18px;gap:20px; }.home-share__preview { grid-row:2; }.home-share__all nav { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media(max-width:420px) { .home-share__all nav { grid-template-columns:1fr; }.home-share__buttons button,.home-share__buttons a { padding:10px; } }
 </style>

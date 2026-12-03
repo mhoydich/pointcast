@@ -1,0 +1,69 @@
+---
+import BlockLayout from '../../../layouts/BlockLayout.astro';
+import HomeShareEditions from '../../../components/HomeShareEditions.astro';
+import {
+  BROADSHEET_SHARE_EDITIONS,
+  BROADSHEET_SHARE_WIDTH,
+  BROADSHEET_SHARE_HEIGHT,
+  type BroadsheetShareEdition,
+} from '../../../lib/home-share-broadsheet.mjs';
+
+// Fixed production share card pages (HR-01 Pass 1): explicit canonical,
+// matching og:url, absolute 1200x630 PNG URL, standard OG + Twitter cards only.
+export function getStaticPaths() {
+  return BROADSHEET_SHARE_EDITIONS.map((edition) => ({
+    params: { edition: edition.id },
+    props: { edition },
+  }));
+}
+
+interface Props {
+  edition: BroadsheetShareEdition;
+}
+
+const { edition } = Astro.props;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CreativeWork',
+  name: edition.shareTitle,
+  description: edition.description,
+  url: edition.url,
+  image: edition.imageUrl,
+  isPartOf: { '@type': 'WebSite', name: 'PointCast', url: 'https://pointcast.xyz/' },
+};
+---
+
+<BlockLayout
+  title={`${edition.title} · Broadsheet share card`}
+  description={edition.description}
+  image={edition.imageUrl}
+  imageAlt={edition.alt}
+  imageWidth={BROADSHEET_SHARE_WIDTH}
+  imageHeight={BROADSHEET_SHARE_HEIGHT}
+  jsonLd={jsonLd}
+  isolated
+  hideAds
+  showNetworkStrip={false}
+  themeColor="#faf6ee"
+>
+  <div class="share-edition">
+    <a class="share-edition__brand" href="/">PointCast ↗</a>
+    <p class="share-edition__eyebrow">Broadsheet share series / December 2026 / Edition {String(edition.number).padStart(2, '0')} of 06</p>
+    <h1>{edition.title}</h1>
+    <p class="share-edition__intro">{edition.description}</p>
+    <HomeShareEditions initialSeries="2026-12" initialBroadsheetId={edition.id} />
+    <a class="share-edition__explore" href="/">Explore PointCast →</a>
+  </div>
+</BlockLayout>
+
+<style>
+  :global(body:has(.share-edition)) { background:#faf6ee; }
+  .share-edition { max-width:1140px;margin:0 auto;padding:40px 24px 65px;color:#161918; }
+  .share-edition__brand { display:inline-block;margin-bottom:44px;font-size:23px;font-weight:750;letter-spacing:-.04em;color:inherit;text-decoration:none; }
+  .share-edition__eyebrow { margin:0 0 12px;font:700 10px/1.5 var(--pc-font-mono);letter-spacing:.07em;text-transform:uppercase;color:#22543d; }
+  h1 { margin:0;font-size:clamp(40px,6.5vw,78px);line-height:1;letter-spacing:-.05em;font-weight:700; }
+  .share-edition__intro { max-width:62ch;margin:20px 0;font-size:15px;line-height:1.65;color:#3d4340; }
+  .share-edition__explore { display:inline-block;margin-top:6px;padding:13px 17px;background:#161918;color:#faf6ee;font:700 12px/1.5 var(--pc-font-mono);text-decoration:none; }
+  .share-edition a:focus-visible { outline:3px solid #185fa5;outline-offset:4px; }
+  @media(max-width:600px) { .share-edition { padding:25px 18px 45px; }.share-edition__brand { margin-bottom:30px; } }
+</style>
