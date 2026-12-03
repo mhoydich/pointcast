@@ -10,9 +10,13 @@ import { JSDOM } from 'jsdom';
 import { extractAddresses, isHexColorTopic } from '../src/lib/loom/address.mjs';
 import { readHearth } from '../src/lib/loom/hearth-read.mjs';
 import { HEARTH_DAY } from '../src/lib/loom/hearth-day.mjs';
-import { esc, flameSvg, roomHref, logHref, cleanPostBody, roomView, personHref, isPerson, ago } from '../src/lib/loom/hearth.mjs';
+import { esc, flameSvg, fireTier, roomHref, logHref, cleanPostBody, roomView, personHref, isPerson, ago } from '../src/lib/loom/hearth.mjs';
 import { hearthActivity } from '../src/lib/loom/hearth-day.mjs';
 import { personCard, readHearthPerson } from '../src/lib/loom/hearth-person.mjs';
+import {
+  STAGE_W, STAGE_H, PIT_X, PIT_Y, WOOD_STYLES,
+  createCampfireState, setWoodStyle, fanFlames, feedTypingSpark, launchLog, stepCampfire, logCharge, heatLevel,
+} from '../src/lib/loom/hearth-arcade.mjs';
 
 const require = createRequire(import.meta.url);
 const runtime = pathToFileURL(require.resolve('astro/runtime/server/index.js')).href;
@@ -99,6 +103,8 @@ test('/loom/hearth/log renders, loads room picks without hex colors, and posts a
   const posted = [];
   Object.assign(window, {
     esc, flameSvg, roomHref, isHexColorTopic,
+    STAGE_W, STAGE_H, PIT_X, PIT_Y, WOOD_STYLES,
+    createCampfireState, setWoodStyle, fanFlames, feedTypingSpark, launchLog, stepCampfire, logCharge, heatLevel,
     crypto: { randomUUID: () => 'test-client-id' },
     fetch: async (url, options = {}) => {
       if (options.method === 'POST') {
@@ -297,4 +303,48 @@ test('Hearth Embers filter narrows quiet rooms instantaneously and links unmatch
   filter.dispatchEvent(new window.Event('input', { bubbles: true }));
   assert.match(document.querySelector('#ember-list').textContent, /Open #brand-new/);
   assert.equal(document.querySelector('#ember-list a').getAttribute('href'), '/loom/hearth/room?to=%23brand-new');
+});
+
+test('arcade pixel flames include crossed logs, fire tiers, and rising sparks only when animated', () => {
+  const animated = flameSvg(64, 'warm');
+  assert.match(animated, /hearth-flame-logs/);
+  assert.match(animated, /hearth-spark-a/);
+  assert.match(animated, /hearth-spark-b/);
+  const still = flameSvg(64, 'warm', { still: true });
+  assert.match(still, /hearth-flame-logs/);
+  assert.doesNotMatch(still, /hearth-spark/);
+  assert.equal(fireTier(32).name, 'SPARK');
+  assert.equal(fireTier(64).name, 'BONFIRE');
+});
+
+test('hearth-arcade engine charges logs, fans flames, switches wood styles, and lands parabolic throws', () => {
+  assert.equal(logCharge('').name, 'EMPTY');
+  assert.equal(logCharge('hi').name, 'TWIG');
+  assert.equal(logCharge('A solid campfire update for the Loom').name, 'OAK LOG');
+  assert.equal(logCharge('x'.repeat(200)).name, 'BONFIRE LOG');
+
+  const state = createCampfireState({ wood: 'oak', heat: 20, rng: () => 0.5 });
+  assert.equal(heatLevel(state.heat).level, 1);
+  setWoodStyle(state, 'arcane');
+  assert.equal(state.wood, 'arcane');
+
+  fanFlames(state, 15);
+  assert.ok(state.heat >= 35);
+  assert.ok(state.particles.length >= 14);
+  assert.equal(state.popups.at(-1).text, '+HEAT!');
+
+  feedTypingSpark(state, 'Testing the campfire charge meter with enough words.');
+  assert.ok(state.targetHeat > 24);
+
+  launchLog(state, 'Big log into the bonfire!');
+  assert.ok(state.flyingLog);
+  let impacted = false;
+  for (let i = 0; i < 80; i++) {
+    const res = stepCampfire(state);
+    if (res.impactedNow) { impacted = true; break; }
+  }
+  assert.equal(impacted, true, 'flying log should arc into the firepit');
+  assert.equal(state.tossed, 1);
+  assert.ok(state.shake > 0);
+  assert.ok(state.flash > 0);
 });
