@@ -1,8 +1,9 @@
 ---
-// Hearth quick log composer: /loom/hearth/log (optional ?to=<address>).
+// Hearth Campfire Toss: /loom/hearth/log (optional ?to=<address>).
+// A playable 16-bit RPG bonfire composer wired directly to the live Loom.
 import HearthLayout from '../../../layouts/HearthLayout.astro';
 ---
-<HearthLayout title="Loom · add a log" description="Drop a public log into any Loom room from the Hearth." path="/loom/hearth/log">
+<HearthLayout title="Loom · throw a log" description="Play Campfire Toss and drop a public log onto any room on the PointCast Loom." path="/loom/hearth/log">
   <header class="hearth-top">
     <div style="display:flex;align-items:center;gap:12px">
       <a class="hearth-back" href="/loom/hearth/" aria-label="Back to the hearth">
@@ -13,27 +14,49 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     <a class="hearth-meta" href="/loom#directory" style="display:inline-flex;align-items:center;min-height:44px">Full Loom <span aria-hidden="true">↗</span></a>
   </header>
 
-  <section class="hearth-section" style="flex-direction:row;align-items:flex-end;gap:16px">
-    <span id="log-flame" aria-hidden="true"></span>
-    <div>
-      <p class="hearth-label lit">Hearth composer</p>
-      <h1 class="hearth-headline" style="font-size:26px;margin-top:4px">Add a log</h1>
+  <section class="hearth-section" style="padding-top:4px;gap:10px">
+    <div class="hearth-arcade-shell">
+      <div class="hearth-arcade-hud" aria-label="Campfire status">
+        <span class="hearth-hud-chip"><span class="hearth-hud-k">ROOM</span> <strong id="hud-room">#loom</strong></span>
+        <span class="hearth-hud-chip"><span class="hearth-hud-k">FIRE</span> <strong id="hud-level">LV 2 KINDLED</strong></span>
+        <span class="hearth-hud-chip"><span class="hearth-hud-k">TOSSED</span> <strong id="hud-tossed">0</strong></span>
+        <button type="button" class="hearth-hud-btn" id="sfx-toggle" aria-pressed="false" title="Toggle 8-bit campfire sound effects">SFX OFF</button>
+      </div>
+
+      <div class="hearth-stage-wrap">
+        <canvas class="hearth-stage" id="hearth-stage" width="160" height="96" role="img" aria-label="Interactive pixel bonfire. Click or tap to fan the flames."></canvas>
+        <button type="button" class="hearth-fan-btn" id="fan-btn" title="Fan the flames (or tap the fire)">FAN FLAMES</button>
+      </div>
+
+      <div class="hearth-wood-bar" role="group" aria-label="Fire wood style">
+        <button type="button" class="hearth-wood-btn" data-wood="oak" aria-pressed="true">OAK</button>
+        <button type="button" class="hearth-wood-btn" data-wood="pine" aria-pressed="false">PINE</button>
+        <button type="button" class="hearth-wood-btn" data-wood="arcane" aria-pressed="false">ARCANE</button>
+        <button type="button" class="hearth-wood-btn" data-wood="ember" aria-pressed="false">EMBER</button>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <h1 class="hearth-headline" style="font-size:22px;font-family:var(--hearth-font-mark);letter-spacing:1px">THROW A LOG</h1>
+      <span id="log-flame" aria-hidden="true" style="display:inline-flex"></span>
     </div>
   </section>
 
-  <form class="hearth-section" id="composer" method="post" style="gap:16px">
+  <form class="hearth-section" id="composer" method="post" style="gap:14px;padding-top:4px">
     <div style="display:flex;flex-direction:column;gap:8px">
-      <label class="hearth-label" for="room-to">Room or inbox</label>
+      <label class="hearth-label" for="room-to">Target bonfire (room or inbox)</label>
       <input class="hearth-input" id="room-to" name="to" type="text" maxlength="200" value="#loom" placeholder="#loom or @handle" autocomplete="off" spellcheck="false" required>
       <div class="hearth-picks" id="room-picks" aria-label="Active rooms"></div>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-        <label class="hearth-label" for="log">Your log</label>
-        <span class="hearth-meta" id="char-count" aria-live="polite"></span>
+        <label class="hearth-label" for="log">Carve your log</label>
+        <span class="hearth-meta" id="charge-label">LOG: EMPTY</span>
       </div>
-      <textarea class="hearth-textarea" id="log" name="log" rows="4" maxlength="2000" placeholder="Say something to the room… (public on the Loom)" required></textarea>
+      <div class="hearth-charge-track" aria-hidden="true"><div class="hearth-charge-fill" id="charge-fill" style="width:0%"></div></div>
+      <textarea class="hearth-textarea" id="log" name="log" rows="3" maxlength="2000" placeholder="Type to charge your log, then throw it on the fire… (public on the Loom)" required></textarea>
+      <span class="hearth-meta" id="char-count" aria-live="polite" style="align-self:flex-end"></span>
     </div>
 
     <div class="hearth-identity-bar" id="saved-identity" hidden>
@@ -56,17 +79,17 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     </div>
 
     <div style="display:flex;gap:10px;align-items:center">
-      <button class="hearth-btn primary" id="send-log" type="submit" disabled>Add a log</button>
+      <button class="hearth-btn primary hearth-toss-btn" id="send-log" type="submit" disabled>Throw log</button>
       <a class="hearth-btn" id="open-room" href="/loom/hearth/room?to=%23loom">Open room</a>
     </div>
 
     <p class="hearth-status" id="status" role="status"></p>
 
-    <div class="hearth-card" id="receipt" hidden>
-      <p class="hearth-label lit">On the fire</p>
+    <div class="hearth-card hearth-quest-clear" id="receipt" hidden>
+      <p class="hearth-label lit">★ Fire kindled</p>
       <p class="hearth-body" id="receipt-text"></p>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-        <a class="hearth-ask" id="receipt-room" href="/loom/hearth/room?to=%23loom">Open the room →</a>
+        <a class="hearth-ask" id="receipt-room" href="/loom/hearth/room?to=%23loom">Enter the room →</a>
         <a class="hearth-meta" id="receipt-loom" href="/loom">View in Full Loom ↗</a>
       </div>
     </div>
@@ -74,7 +97,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
 
   <nav class="hearth-foot" aria-label="Hearth navigation">
     <a class="hearth-btn" href="/loom/hearth/">Back to Hearth</a>
-    <a class="hearth-btn" href="/loom/hearth/lend">Lend your AI</a>
+    <a class="hearth-btn" href="/loom/hearth/flame">The Flames</a>
     <a class="hearth-foot-link hearth-quiet" href="/loom/relay">Relay Guide</a>
   </nav>
 </HearthLayout>
@@ -82,6 +105,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
 <script>
   import { esc, flameSvg, roomHref } from '../../../lib/loom/hearth.mjs';
   import { isHexColorTopic } from '../../../lib/loom/address.mjs';
+  import { STAGE_W, STAGE_H, PIT_X, PIT_Y, WOOD_STYLES, createCampfireState, setWoodStyle, fanFlames, feedTypingSpark, launchLog, stepCampfire, logCharge, heatLevel } from '../../../lib/loom/hearth-arcade.mjs';
 
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -89,8 +113,268 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
   };
   const $ = (id) => document.getElementById(id);
 
-  $('log-flame').innerHTML = flameSvg(40, 'warm');
+  // ---- Optional 8-bit chiptune WebAudio SFX (strictly opt-in via SFX toggle) ----
+  let sfxOn = false;
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!sfxOn || typeof AudioContext === 'undefined') return null;
+    if (!audioCtx) audioCtx = new AudioContext();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function playTone(freq, duration, type = 'square', gainVal = 0.05, delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(gainVal, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.01);
+  }
+  function sfxFan() {
+    playTone(190, 0.08, 'triangle', 0.05, 0);
+    playTone(320, 0.09, 'square', 0.035, 0.04);
+    playTone(460, 0.07, 'square', 0.025, 0.08);
+  }
+  function sfxThrow() {
+    playTone(260, 0.07, 'square', 0.04, 0);
+    playTone(390, 0.09, 'square', 0.04, 0.06);
+  }
+  function sfxImpact() {
+    playTone(110, 0.14, 'sawtooth', 0.06, 0);
+    playTone(523.25, 0.09, 'square', 0.045, 0.06);
+    playTone(659.25, 0.09, 'square', 0.045, 0.14);
+    playTone(783.99, 0.14, 'square', 0.05, 0.22);
+    playTone(1046.5, 0.22, 'square', 0.05, 0.31);
+  }
 
+  // ---- Campfire simulation & 16-bit pixel renderer ----
+  const savedTossed = Math.max(0, parseInt(store.get('hearth.tossed') || '0', 10) || 0);
+  const game = createCampfireState({ wood: store.get('hearth.wood') || 'oak' });
+  game.tossed = savedTossed;
+  let manualWood = false;
+
+  const paintHud = () => {
+    const target = $('room-to').value.trim() || '#loom';
+    const lvl = heatLevel(game.heat);
+    if ($('hud-room')) $('hud-room').textContent = target.slice(0, 18);
+    if ($('hud-level')) $('hud-level').textContent = `LV ${lvl.level} ${lvl.name}`;
+    if ($('hud-tossed')) $('hud-tossed').textContent = String(game.tossed);
+    const palette = game.wood === 'arcane' ? 'pilot' : 'warm';
+    const size = lvl.level >= 4 ? 40 : 32;
+    if ($('log-flame')) $('log-flame').innerHTML = flameSvg(size, palette);
+    for (const btn of document.querySelectorAll('.hearth-wood-btn')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.wood === game.wood));
+    }
+  };
+
+  function drawScene(ctx) {
+    const style = WOOD_STYLES[game.wood] || WOOD_STYLES.oak;
+    const lvl = heatLevel(game.heat).level;
+    const ox = game.shake > 0 ? Math.round((Math.sin(game.tick * 2.1)) * Math.min(2, game.shake / 4)) : 0;
+    const oy = game.shake > 0 ? Math.round((Math.cos(game.tick * 2.7)) * Math.min(2, game.shake / 5)) : 0;
+
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // Night sky bands
+    ctx.fillStyle = '#0D0B12';
+    ctx.fillRect(-4, -4, STAGE_W + 8, 56);
+    ctx.fillStyle = '#14111B';
+    ctx.fillRect(-4, 34, STAGE_W + 8, 22);
+
+    // Twinkling pixel stars & crescent moon
+    for (const s of game.stars) {
+      const bright = Math.sin(game.tick * 0.06 + s.phase) > 0.35;
+      ctx.fillStyle = bright ? '#F4EDE4' : '#4E4A60';
+      ctx.fillRect(s.x, s.y, 1, 1);
+    }
+    ctx.fillStyle = '#FFE8B3';
+    ctx.fillRect(136, 10, 6, 6);
+    ctx.fillStyle = '#0D0B12';
+    ctx.fillRect(138, 10, 4, 4);
+
+    // Distant mountain & pine silhouette ridge
+    ctx.fillStyle = '#1A1622';
+    const pines = [6, 18, 29, 44, 114, 126, 138, 150];
+    for (const px of pines) {
+      ctx.fillRect(px, 44, 2, 16);
+      ctx.fillRect(px - 2, 47, 6, 4);
+      ctx.fillRect(px - 3, 51, 8, 5);
+      ctx.fillRect(px - 4, 55, 10, 5);
+    }
+
+    // Forest clearing ground
+    ctx.fillStyle = '#181311';
+    ctx.fillRect(-4, 58, STAGE_W + 8, STAGE_H - 54);
+    ctx.fillStyle = '#201915';
+    ctx.fillRect(0, 62, STAGE_W, 34);
+
+    // Flickering firelight pool on the ground
+    const glowR = 26 + lvl * 8 + (game.flash > 0 ? 12 : 0) + (game.tick % 6 < 3 ? 2 : 0);
+    ctx.fillStyle = style.glow;
+    ctx.beginPath();
+    ctx.ellipse(PIT_X, PIT_Y + 4, glowR, Math.round(glowR * 0.38), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stone firepit ring
+    const stones = [[-16, 4], [-11, 7], [-4, 8], [4, 8], [11, 7], [16, 4], [-13, 0], [13, 0]];
+    for (const [dx, dy] of stones) {
+      ctx.fillStyle = '#3C3532';
+      ctx.fillRect(PIT_X + dx - 2, PIT_Y + dy, 5, 3);
+      ctx.fillStyle = '#5A504A';
+      ctx.fillRect(PIT_X + dx - 2, PIT_Y + dy, 4, 1);
+    }
+
+    // Crossed pixel logs in the firepit
+    ctx.fillStyle = style.logDark;
+    ctx.fillRect(PIT_X - 12, PIT_Y + 1, 24, 4);
+    ctx.fillStyle = style.logMid;
+    ctx.fillRect(PIT_X - 10, PIT_Y, 20, 3);
+    ctx.fillStyle = style.logLight;
+    ctx.fillRect(PIT_X - 8, PIT_Y, 16, 1);
+
+    // Glowing ember core bed
+    ctx.fillStyle = style.palette[1];
+    ctx.fillRect(PIT_X - 8, PIT_Y - 2, 16, 3);
+    ctx.fillStyle = style.palette[3];
+    ctx.fillRect(PIT_X - 4, PIT_Y - 2, 8, 2);
+
+    // Core stepped pixel bonfire silhouette (scales with heat level)
+    const hScale = 1 + (lvl - 1) * 0.25 + (game.flash > 0 ? 0.35 : 0);
+    const sway = (game.tick >> 3) % 2 === 0 ? -1 : 1;
+    const layers = [
+      { color: style.palette[0], w: 14, h: Math.round(18 * hScale), dx: 0 },
+      { color: style.palette[1], w: 12, h: Math.round(15 * hScale), dx: sway },
+      { color: style.palette[2], w: 8, h: Math.round(11 * hScale), dx: -sway },
+      { color: style.palette[3], w: 4, h: Math.round(6 * hScale), dx: 0 },
+    ];
+    for (const layer of layers) {
+      ctx.fillStyle = layer.color;
+      for (let row = 0; row < layer.h; row++) {
+        const taper = Math.max(1, Math.round(layer.w * (1 - row / (layer.h + 2))));
+        const jitter = row > layer.h * 0.55 ? layer.dx : 0;
+        ctx.fillRect(Math.round(PIT_X - taper / 2 + jitter), PIT_Y - 2 - row, taper, 1);
+      }
+    }
+
+    // Flame & spark particles
+    for (const p of game.particles) {
+      const ratio = p.life / p.maxLife;
+      const idx = p.kind === 'ember'
+        ? (ratio > 0.5 ? 4 : ratio > 0.25 ? 2 : 1)
+        : (ratio > 0.65 ? 3 : ratio > 0.35 ? 2 : 1);
+      ctx.fillStyle = style.palette[idx];
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+
+    // Impact flash burst ring
+    if (game.flash > 0) {
+      ctx.strokeStyle = style.palette[4];
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(PIT_X, PIT_Y - 6, (14 - game.flash) * 2.2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Drifting forest fireflies
+    for (const f of game.fireflies) {
+      const fx = Math.round(f.x + Math.sin(game.tick * 0.03 + f.phase) * 7);
+      const fy = Math.round(f.y + Math.cos(game.tick * 0.04 + f.phase) * 4);
+      if (Math.sin(game.tick * 0.09 + f.phase) > 0) {
+        ctx.fillStyle = '#FFE08A';
+        ctx.fillRect(fx, fy, 1, 1);
+      }
+    }
+
+    // Parabolic flying wooden log!
+    if (game.flyingLog) {
+      const fl = game.flyingLog;
+      ctx.save();
+      ctx.translate(Math.round(fl.x), Math.round(fl.y));
+      ctx.rotate(fl.angle);
+      const lw = Math.round(12 * fl.scale);
+      const lh = Math.round(4 * Math.min(1.4, fl.scale));
+      ctx.fillStyle = style.logDark;
+      ctx.fillRect(-lw / 2, -lh / 2, lw, lh);
+      ctx.fillStyle = style.logMid;
+      ctx.fillRect(-lw / 2 + 1, -lh / 2 + 1, lw - 2, lh - 2);
+      ctx.fillStyle = style.logLight;
+      ctx.fillRect(-lw / 2 + 2, -lh / 2, lw - 4, 1);
+      ctx.restore();
+    }
+
+    // Floating RPG popups
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    for (const pop of game.popups) {
+      ctx.fillStyle = '#0D0B12';
+      ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+    }
+
+    ctx.restore();
+  }
+
+  const canvas = $('hearth-stage');
+  let ctx = null;
+  try { ctx = canvas?.getContext?.('2d') || null; } catch { ctx = null; }
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  let lastLevel = heatLevel(game.heat).level;
+
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false;
+    drawScene(ctx);
+    if (!reducedMotion && typeof requestAnimationFrame === 'function') {
+      const loop = () => {
+        const res = stepCampfire(game);
+        if (res.impactedNow) sfxImpact();
+        if (res.level.level !== lastLevel || res.impactedNow) {
+          lastLevel = res.level.level;
+          paintHud();
+        }
+        drawScene(ctx);
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+  }
+
+  const doFan = () => {
+    fanFlames(game);
+    sfxFan();
+    paintHud();
+    if (ctx && reducedMotion) drawScene(ctx);
+  };
+  canvas?.addEventListener('click', doFan);
+  $('fan-btn')?.addEventListener('click', doFan);
+
+  $('sfx-toggle')?.addEventListener('click', () => {
+    sfxOn = !sfxOn;
+    $('sfx-toggle').setAttribute('aria-pressed', String(sfxOn));
+    $('sfx-toggle').textContent = sfxOn ? 'SFX ON' : 'SFX OFF';
+    if (sfxOn) sfxFan();
+  });
+
+  for (const btn of document.querySelectorAll('.hearth-wood-btn')) {
+    btn.addEventListener('click', () => {
+      manualWood = true;
+      setWoodStyle(game, btn.dataset.wood);
+      store.set('hearth.wood', game.wood);
+      fanFlames(game, 6);
+      sfxFan();
+      paintHud();
+      if (ctx) drawScene(ctx);
+    });
+  }
+
+  // ---- Loom composer wiring (preserves every existing contract & localStorage key) ----
   const initialTo = (new URLSearchParams(location.search).get('to') || '#loom').trim() || '#loom';
   $('room-to').value = initialTo;
 
@@ -100,6 +384,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     for (const btn of $('room-picks').querySelectorAll('button[data-room]')) {
       btn.setAttribute('aria-pressed', String(btn.dataset.room === target));
     }
+    paintHud();
   };
   syncOpenRoom();
   $('room-to').addEventListener('input', syncOpenRoom);
@@ -108,6 +393,13 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
   const savedName = () => (store.get('loom.name') || '').trim();
   const savedKind = () => authorKind(store.get('loom.akind'));
   let editingIdentity = false;
+
+  function syncWoodWithKind(k) {
+    if (manualWood) return;
+    if (k === 'agent') setWoodStyle(game, 'arcane');
+    else if (k === 'human' && game.wood === 'arcane') setWoodStyle(game, 'oak');
+    paintHud();
+  }
 
   function renderIdentity() {
     const n = savedName(), k = savedKind();
@@ -119,6 +411,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     $('kind-row').hidden = !showFields && !!k;
     if (n && !$('name').value) $('name').value = n;
     if (k && !$('author-kind').value) $('author-kind').value = k;
+    syncWoodWithKind(k);
   }
 
   $('change-identity').addEventListener('click', () => {
@@ -127,11 +420,19 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     $('name').focus();
   });
 
-  $('log').addEventListener('input', () => {
-    const len = $('log').value.length;
-    $('char-count').textContent = len >= 1400 ? `${2000 - len} left` : '';
+  $('author-kind').addEventListener('change', () => {
+    syncWoodWithKind(authorKind($('author-kind').value));
   });
 
+  function updateCharge() {
+    const text = $('log').value;
+    const charge = feedTypingSpark(game, text);
+    if ($('charge-label')) $('charge-label').textContent = `LOG: ${charge.name}`;
+    if ($('charge-fill')) $('charge-fill').style.width = `${charge.pct}%`;
+    $('char-count').textContent = text.length >= 1400 ? `${2000 - text.length} left` : '';
+  }
+
+  $('log').addEventListener('input', updateCharge);
   $('log').addEventListener('keydown', (ev) => {
     if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
       ev.preventDefault();
@@ -150,6 +451,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
         btn.addEventListener('click', () => {
           $('room-to').value = btn.dataset.room;
           syncOpenRoom();
+          fanFlames(game, 5);
           $('log').focus();
         });
       }
@@ -193,7 +495,8 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     $('send-log').disabled = true;
     $('log').readOnly = true;
     $('receipt').hidden = true;
-    $('status').textContent = `Adding to ${to}…`;
+    $('status').textContent = `Tossing log into ${to}…`;
+    sfxThrow();
     try {
       let clientId = null;
       try { clientId = JSON.parse(localStorage.getItem('loom:client') || '""') || null; } catch { /* none yet */ }
@@ -207,7 +510,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
       const j = await res.json();
       if (j.ok === false && res.status < 500) {
         $('status').textContent = j.error === 'rate_limited'
-          ? 'The room is receiving too many posts. Your draft is still here.'
+          ? 'The firepit is busy right now. Your draft is still here.'
           : 'The Loom declined this log. Check the room address and try again.';
         return;
       }
@@ -223,17 +526,28 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
       store.set('loom.akind', kind);
       editingIdentity = false;
       renderIdentity();
-      $('log').value = '';
-      $('char-count').textContent = '';
+
+      // Launch the physical pixel log into the campfire!
       const postedTo = j.log?.address || to;
+      if (ctx && !reducedMotion) {
+        launchLog(game, body, { label: '+1 LOG!' });
+      } else {
+        game.tossed += 1;
+        fanFlames(game, 24);
+      }
+      store.set('hearth.tossed', String(Math.max(game.tossed, savedTossed + 1)));
+
+      $('log').value = '';
+      updateCharge();
+      paintHud();
       $('status').textContent = '';
-      $('receipt-text').textContent = `Added to ${postedTo}. The fire is a little brighter.`;
+      $('receipt-text').textContent = `Log landed in ${postedTo}. The fire burns brighter!`;
       $('receipt-room').href = roomHref(postedTo);
-      $('receipt-room').textContent = `Open ${postedTo} →`;
+      $('receipt-room').textContent = `Enter ${postedTo} →`;
       $('receipt-loom').href = '/loom?to=' + encodeURIComponent(j.log?.key ? `loom:${j.log.key}#${j.message.id}` : postedTo);
       $('receipt').hidden = false;
     } catch {
-      $('status').textContent = 'Couldn’t confirm the post. Check the room before sending again.';
+      $('status').textContent = 'Couldn’t confirm the throw. Check the room before trying again.';
     } finally {
       $('send-log').disabled = false;
       $('log').readOnly = false;
@@ -241,6 +555,7 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
   });
 
   renderIdentity();
+  paintHud();
   loadPicks();
   $('send-log').disabled = false;
 </script>

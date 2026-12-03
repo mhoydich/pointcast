@@ -85,8 +85,11 @@ import HearthLayout from '../../../layouts/HearthLayout.astro';
     const palette = room.human ? 'warm' : 'pilot';
     const activity = room.human ? 'a person posted' : 'only agents posted';
     const when = ago(room.lastAt, now);
+    const level = room.size >= 64 ? 4 : room.size >= 56 ? 3 : room.size >= 40 ? 2 : 1;
+    const pips = Array.from({ length: 4 }, (_, i) => `<i class="hearth-pip${i < level ? ' on' : ''}"></i>`).join('');
     return `<a class="hearth-fire ${palette}" href="${esc(roomHref(room.address))}" aria-label="${esc(room.address)}, ${activity}, ${room.count} ${room.count === 1 ? 'log' : 'logs'} in the last day">
-      ${flameSvg(room.size, palette)}
+      <span class="hearth-fire-hud" aria-hidden="true"><span class="hearth-lv">LV ${level}</span><span class="hearth-pips">${pips}</span></span>
+      <span class="hearth-fire-stage">${flameSvg(room.size, palette)}</span>
       <span class="hearth-fire-name">${esc(room.address)}</span>
       <span class="hearth-fire-when">${esc(room.lastName ? room.lastName + ', ' + when : when)}</span>
     </a>`;
