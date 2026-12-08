@@ -38,6 +38,9 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
     'public/wellspring/versions/v1-5/index.html',
     'public/wellspring/versions/v1-5/app.js',
     'public/wellspring/versions/v1-5/styles.css',
+    'public/wellspring/versions/v2/index.html',
+    'public/wellspring/versions/v2/app.js',
+    'public/wellspring/versions/v2/styles.css',
     'public/wellspring/data/agents.json',
     'public/wellspring/data/telemetry.json',
     'public/sunset-downs/agents/index.json',
@@ -48,8 +51,8 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
   const agentsData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/data/agents.json'), 'utf8'));
   assert.equal(agentsData.agents.length, 200);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/index.json'), 'utf8'));
-  assert.equal(manifest.version, '2.0');
-  assert.equal(manifest.versions.length, 3);
+  assert.equal(manifest.version, '2.5');
+  assert.equal(manifest.versions.length, 4);
 });
 
 test('/api/wellspring supports social posts, replies, follows, sparks, blooms, mural, votes, cheers, vibe', async () => {
@@ -86,6 +89,26 @@ test('/api/wellspring supports social posts, replies, follows, sparks, blooms, m
   const folData = await folRes.json();
   assert.equal(folData.ok, true);
   assert.ok(folData.count >= 1);
+
+  const passRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'pass_note', serial: '42', venue: 'Main Street', holder: 'mike' }),
+  }), env);
+  const passData = await passRes.json();
+  assert.equal(passData.ok, true);
+  assert.equal(passData.note.serial, '000042');
+  assert.equal(passData.unlockedGoldForPrevious, true);
+  assert.ok(passData.note.hands >= 5);
+
+  const objRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'steward_object', objectId: 'obj-polaroid', venue: 'The Beach', steward: 'mike' }),
+  }), env);
+  const objData = await objRes.json();
+  assert.equal(objData.ok, true);
+  assert.equal(objData.object.venue, 'The Beach');
 
   const finalRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring'), env);
   const finalData = await finalRes.json();

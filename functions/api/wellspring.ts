@@ -83,6 +83,35 @@ export interface WellspringSocialPost {
   at: string;
 }
 
+export interface CommonsNote {
+  serial: string;
+  denomination: 1 | 10 | 100;
+  hands: number;
+  ripples: number;
+  lastVenue: string;
+  holder: string;
+  litUntil: string;
+  history: Array<{
+    hand: number;
+    holder: string;
+    venue: string;
+    stampStatus: 'draft' | 'gold';
+    at: string;
+  }>;
+}
+
+export interface CommonsObject {
+  id: string;
+  name: string;
+  emoji: string;
+  category: string;
+  description: string;
+  steward: string;
+  venue: string;
+  passes: number;
+  history: Array<{ steward: string; venue: string; note: string; at: string }>;
+}
+
 export interface WellspringState {
   version: number;
   updatedAt: string;
@@ -95,6 +124,8 @@ export interface WellspringState {
   followerCounts: Record<string, number>;
   pollVotes: Record<string, number[]>;
   paddockCheers: Record<string, number>;
+  commonsNotes: CommonsNote[];
+  commonsObjects: CommonsObject[];
   totals: {
     sparks: number;
     remixes: number;
@@ -142,9 +173,165 @@ function cleanColor(value: unknown, fallback = '#F25C3B'): string {
   return typeof value === 'string' && HEX_COLOR.test(value.trim()) ? value.trim() : fallback;
 }
 
+const ALLOWED_VENUES = new Set([
+  'Pickleball Courts',
+  'El Segundo Brewing',
+  'Main Street',
+  'The Beach',
+  'Night Out',
+  'Elsewhere',
+]);
+
+function defaultCommonsNotes(): CommonsNote[] {
+  const now = new Date().toISOString();
+  const week = new Date(Date.now() + 7 * 86400000).toISOString();
+  return [
+    {
+      serial: '000042',
+      denomination: 1,
+      hands: 4,
+      ripples: 6,
+      lastVenue: 'El Segundo Brewing',
+      holder: 'maya',
+      litUntil: week,
+      history: [
+        { hand: 1, holder: 'mike', venue: 'Pickleball Courts', stampStatus: 'gold', at: now },
+        { hand: 2, holder: 'devon', venue: 'Main Street', stampStatus: 'gold', at: now },
+        { hand: 3, holder: 'chloe', venue: 'The Beach', stampStatus: 'gold', at: now },
+        { hand: 4, holder: 'maya', venue: 'El Segundo Brewing', stampStatus: 'draft', at: now },
+      ],
+    },
+    {
+      serial: '000001',
+      denomination: 100,
+      hands: 3,
+      ripples: 3,
+      lastVenue: 'Main Street',
+      holder: 'soren',
+      litUntil: week,
+      history: [
+        { hand: 1, holder: 'mike', venue: 'El Segundo Brewing', stampStatus: 'gold', at: now },
+        { hand: 2, holder: 'elena', venue: 'Pickleball Courts', stampStatus: 'gold', at: now },
+        { hand: 3, holder: 'soren', venue: 'Main Street', stampStatus: 'draft', at: now },
+      ],
+    },
+    {
+      serial: '000012',
+      denomination: 10,
+      hands: 2,
+      ripples: 1,
+      lastVenue: 'The Beach',
+      holder: 'kai',
+      litUntil: week,
+      history: [
+        { hand: 1, holder: 'mike', venue: 'Main Street', stampStatus: 'gold', at: now },
+        { hand: 2, holder: 'kai', venue: 'The Beach', stampStatus: 'draft', at: now },
+      ],
+    },
+    {
+      serial: '000077',
+      denomination: 1,
+      hands: 2,
+      ripples: 1,
+      lastVenue: 'Night Out',
+      holder: 'tessa',
+      litUntil: week,
+      history: [
+        { hand: 1, holder: 'mike', venue: 'El Segundo Brewing', stampStatus: 'gold', at: now },
+        { hand: 2, holder: 'tessa', venue: 'Night Out', stampStatus: 'draft', at: now },
+      ],
+    },
+    {
+      serial: '000005',
+      denomination: 100,
+      hands: 1,
+      ripples: 0,
+      lastVenue: 'Pickleball Courts',
+      holder: 'mike',
+      litUntil: week,
+      history: [
+        { hand: 1, holder: 'mike', venue: 'Pickleball Courts', stampStatus: 'draft', at: now },
+      ],
+    },
+    {
+      serial: '000024',
+      denomination: 10,
+      hands: 1,
+      ripples: 0,
+      lastVenue: 'El Segundo Brewing',
+      holder: 'mike',
+      litUntil: week,
+      history: [
+        { hand: 1, holder: 'mike', venue: 'El Segundo Brewing', stampStatus: 'draft', at: now },
+      ],
+    },
+  ];
+}
+
+function defaultCommonsObjects(): CommonsObject[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'obj-polaroid',
+      name: 'El Segundo Polaroid SX-70',
+      emoji: '📷',
+      category: 'Camera Commons',
+      description: 'Shoot one instant photo of a neighbor handoff, leave a note in the case, and pass it on within 7 days.',
+      steward: 'mike',
+      venue: 'Main Street',
+      passes: 3,
+      history: [{ steward: 'mike', venue: 'Main Street', note: 'Loaded with fresh 600 film!', at: now }],
+    },
+    {
+      id: 'obj-lucky-cat',
+      name: 'Glazed Ceramic Lucky Cat Trophy',
+      emoji: '🐱',
+      category: 'Civic Trophy',
+      description: 'Awarded hand-to-hand to whoever hosted the warmest gathering, studio jam, or pickup game this week.',
+      steward: 'SunnyPainter-291',
+      venue: 'El Segundo Brewing',
+      passes: 5,
+      history: [{ steward: 'SunnyPainter-291', venue: 'El Segundo Brewing', note: 'Sitting proudly on the taproom shelf!', at: now }],
+    },
+    {
+      id: 'obj-pocket-synth',
+      name: 'Pocket Cmaj9 Field Synth',
+      emoji: '🎹',
+      category: 'Sound Commons',
+      description: 'Portable battery synth preloaded with El Segundo coastal chords. Record a 15-second loop & hand it to a friend.',
+      steward: 'BreezySynth-511',
+      venue: 'The Beach',
+      passes: 2,
+      history: [{ steward: 'BreezySynth-511', venue: 'The Beach', note: 'Captured sunset surf chimes.', at: now }],
+    },
+    {
+      id: 'obj-paddles',
+      name: 'Sunset Pickleball Spare Paddles',
+      emoji: '🏓',
+      category: 'Court Commons',
+      description: 'Two tournament paddles + 4 balls so any visitor walking past the courts can jump straight into a match.',
+      steward: 'mike',
+      venue: 'Pickleball Courts',
+      passes: 4,
+      history: [{ steward: 'mike', venue: 'Pickleball Courts', note: 'Fresh overgrips ready for dawn games.', at: now }],
+    },
+    {
+      id: 'obj-art-book',
+      name: 'Traveling Risograph Sketchbook',
+      emoji: '📓',
+      category: 'Art Commons',
+      description: 'Draw one page, write the venue and date, and pass the sketchbook to someone at a different coffee shop or bar.',
+      steward: 'MintCeramicist-825',
+      venue: 'Night Out',
+      passes: 6,
+      history: [{ steward: 'MintCeramicist-825', venue: 'Night Out', note: 'Page 6: twilight neon study.', at: now }],
+    },
+  ];
+}
+
 export function defaultWellspringState(): WellspringState {
   return {
-    version: 1,
+    version: 2,
     updatedAt: new Date().toISOString(),
     vibe: 'sunlit',
     bloomCounts: {},
@@ -166,6 +353,8 @@ export function defaultWellspringState(): WellspringState {
       'sd-2': 39,
       'sd-3': 47,
     },
+    commonsNotes: defaultCommonsNotes(),
+    commonsObjects: defaultCommonsObjects(),
     totals: {
       sparks: 0,
       remixes: 0,
@@ -447,6 +636,78 @@ export async function handleWellspringRequest(request: Request, env: WellspringE
     state.followerCounts[target] = Math.max(0, (state.followerCounts[target] || 0) + delta);
     await writeState(env, state);
     return json({ ok: true, handle: target, count: state.followerCounts[target] });
+  }
+
+  if (action === 'pass_note') {
+    const rawSerial = String(body.serial || '').replace(/\D/g, '').padStart(6, '0').slice(-6);
+    const num = Number(rawSerial);
+    if (!Number.isInteger(num) || num < 1 || num > 100) {
+      return json({ ok: false, error: 'invalid_serial' }, 400);
+    }
+    const venueRaw = cleanText(body.venue, 40, 'Main Street');
+    const venue = ALLOWED_VENUES.has(venueRaw) ? venueRaw : 'Elsewhere';
+    const holder = cleanText(body.holder, 40, 'neighbor').replace(/^@/, '');
+    const now = new Date().toISOString();
+    const week = new Date(Date.now() + 7 * 86400000).toISOString();
+
+    state.commonsNotes = Array.isArray(state.commonsNotes) && state.commonsNotes.length
+      ? state.commonsNotes
+      : defaultCommonsNotes();
+
+    let note = state.commonsNotes.find((n) => n.serial === rawSerial);
+    if (!note) {
+      const denom: 1 | 10 | 100 = num <= 5 ? 100 : num <= 25 ? 10 : 1;
+      note = {
+        serial: rawSerial,
+        denomination: denom,
+        hands: 0,
+        ripples: 0,
+        lastVenue: venue,
+        holder,
+        litUntil: week,
+        history: [],
+      };
+      state.commonsNotes.unshift(note);
+    }
+
+    // Previous hand wakes up: Draft stamp flips to full-color GOLD + earns Ripples!
+    for (const h of note.history) h.stampStatus = 'gold';
+    const prevHands = note.hands;
+    note.hands += 1;
+    note.ripples += prevHands;
+    note.lastVenue = venue;
+    note.holder = holder;
+    note.litUntil = week;
+    note.history.push({ hand: note.hands, holder, venue, stampStatus: 'draft', at: now });
+    if (note.history.length > 24) note.history = note.history.slice(-24);
+    state.commonsNotes = state.commonsNotes.slice(0, 40);
+
+    await writeState(env, state);
+    return json({ ok: true, note, unlockedGoldForPrevious: prevHands > 0 });
+  }
+
+  if (action === 'steward_object') {
+    const objectId = cleanText(body.objectId, 48);
+    const steward = cleanText(body.steward, 40, 'neighbor').replace(/^@/, '');
+    const venueRaw = cleanText(body.venue, 40, 'Main Street');
+    const venue = ALLOWED_VENUES.has(venueRaw) ? venueRaw : 'Elsewhere';
+    const note = cleanText(body.note, 180, 'Keeping it alive for the block!');
+    const now = new Date().toISOString();
+
+    state.commonsObjects = Array.isArray(state.commonsObjects) && state.commonsObjects.length
+      ? state.commonsObjects
+      : defaultCommonsObjects();
+
+    const obj = state.commonsObjects.find((o) => o.id === objectId);
+    if (!obj) return json({ ok: false, error: 'unknown_object' }, 404);
+    obj.steward = steward;
+    obj.venue = venue;
+    obj.passes += 1;
+    obj.history.push({ steward, venue, note, at: now });
+    if (obj.history.length > 20) obj.history = obj.history.slice(-20);
+
+    await writeState(env, state);
+    return json({ ok: true, object: obj });
   }
 
   return json({ ok: false, error: 'unknown_action' }, 400);
