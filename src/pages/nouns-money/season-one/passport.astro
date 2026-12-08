@@ -1,0 +1,94 @@
+---
+/**
+ * /nouns-money/season-one/passport — your stamps, the notes you've held, the
+ * ones you passed on, and passes given. Read through the httpOnly passport
+ * cookie; a saved passport link (#restore=…) brings it onto a new phone.
+ * (/passport is the separate Tezos passport, so this one lives here.)
+ */
+import NmSeasonOneLayout from '../../../layouts/NmSeasonOneLayout.astro';
+---
+<NmSeasonOneLayout title="my passport · nouns money season one" description="your nouns money season one passport: the stamps from every note that reached your hands." noindex>
+  <main id="nm-passport">
+    <h1>my passport</h1>
+    <div id="pp-empty" hidden>
+      <p>no passport on this phone yet.</p>
+      <p class="nm-muted">scan a note and tap "i've got it" to start one — no sign-up. if you saved a passport link on another phone, open it here.</p>
+    </div>
+    <div id="pp-closed" hidden><p class="nm-muted">the ledger opens soon.</p></div>
+    <div id="pp-full" hidden>
+      <p class="who"><span id="pp-name">someone</span> <span class="nm-muted" id="pp-since"></span></p>
+      <dl class="totals">
+        <div><dt>stamps</dt><dd id="pp-stamps-n">0</dd></div>
+        <div><dt>notes held</dt><dd id="pp-held-n">0</dd></div>
+        <div><dt>passes given</dt><dd id="pp-passes">0</dd></div>
+      </dl>
+      <h2>stamps</h2>
+      <ul class="stamps" id="pp-stamps"></ul>
+      <h2>in your hands</h2>
+      <ul class="notes" id="pp-holding"></ul>
+      <h2>passed on</h2>
+      <ul class="notes" id="pp-passed"></ul>
+      <p class="nm-muted small" id="pp-tz"></p>
+    </div>
+    <p class="err" id="pp-err" role="alert" hidden></p>
+  </main>
+</NmSeasonOneLayout>
+
+<style is:global>
+  #nm-passport h1 { font-size: 28px; margin: 0 0 10px; }
+  #nm-passport .who { font-size: 18px; margin: 0 0 14px; }
+  #nm-passport .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 18px; }
+  #nm-passport .totals div { border: 1px solid var(--line); padding: 10px; }
+  #nm-passport .totals dt { font-size: 11px; color: var(--soft); }
+  #nm-passport .totals dd { margin: 0; font-size: 26px; }
+  #nm-passport h2 { font-size: 15px; margin: 22px 0 8px; }
+  #nm-passport .stamps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  #nm-passport .stamps li { text-align: center; font-size: 11px; color: var(--soft); }
+  #nm-passport .stamps img { display: block; width: 100%; height: auto; }
+  #nm-passport .notes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  #nm-passport .notes a { display: block; text-decoration: none; font-size: 11px; letter-spacing: .1em; }
+  #nm-passport .notes img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+  #nm-passport .small { font-size: 12px; }
+  #nm-passport .err { color: #a0281c; }
+</style>
+
+<script>
+  import { esc, getJson, stampArt, timeAgo, venueLabel } from '../../../scripts/nm-season-one';
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const noteTile = (s: string) => `<li><a href="/n/${esc(s)}"><img src="/nouns-money/season-one/notes/${esc(s)}.webp" width="600" height="300" loading="lazy" alt="note NM27-${esc(s)}" />${esc(s)}</a></li>`;
+
+  function render(p: any) {
+    $('pp-full').hidden = false;
+    $('pp-name').textContent = p.name || 'someone';
+    $('pp-since').textContent = `· passport #${p.index}`;
+    $('pp-stamps-n').textContent = String(p.stamps.length);
+    $('pp-held-n').textContent = String(p.held.length);
+    $('pp-passes').textContent = String(p.passesGiven);
+    $('pp-stamps').innerHTML = p.stamps.length
+      ? [...p.stamps].reverse().map((s: any) => `<li><img src="${stampArt(s.venue)}" width="200" height="200" alt="${esc(venueLabel(s.venue))} stamp" /><a href="/n/${esc(s.serial)}">${esc(s.serial)}</a> · hand #${s.hand}<br/>${esc(timeAgo(s.t))}</li>`).join('')
+      : '<li>no stamps yet</li>';
+    $('pp-holding').innerHTML = p.holding.length ? p.holding.map(noteTile).join('') : '<li class="nm-muted">nothing right now — that means you passed it on.</li>';
+    $('pp-passed').innerHTML = p.passedOn.length ? p.passedOn.map(noteTile).join('') : '<li class="nm-muted">not yet.</li>';
+    $('pp-tz').textContent = p.tz ? `on-chain copies go to ${p.tz}` : 'on-chain copies are held for you until you add a tezos address on your next scan.';
+  }
+
+  (async () => {
+    const m = /^#restore=(p_[0-9a-f]{16}\.[0-9a-f]{48})$/.exec(location.hash);
+    if (m) {
+      history.replaceState(null, '', location.pathname); // drop the secret from the address bar
+      const { data } = await getJson<any>('/api/nm/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: m[1] }),
+      });
+      if (data?.ok) return render(data.passport);
+      $('pp-err').textContent = data?.error || 'that passport link did not work';
+      $('pp-err').hidden = false;
+    }
+    const { data } = await getJson<any>('/api/nm/passport');
+    if (data?.degraded) { $('pp-closed').hidden = false; return; }
+    if (data?.passport) render(data.passport);
+    else $('pp-empty').hidden = false;
+  })();
+</script>
