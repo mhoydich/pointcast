@@ -314,6 +314,8 @@ const { initialTaps } = Astro.props;
           const len = typed.length;
           promptEl.innerHTML = `<span class="is-done">${esc(phrase.slice(0, len))}</span><span class="is-cur">${esc(phrase.slice(len, len + 1) || ' ')}</span>${esc(phrase.slice(len + 1))}`;
         };
+        let bloomRaf = 0;
+        let runBloomLoop = () => {};
         if (canvas) {
           const ctx = canvas.getContext('2d');
           resizeBloom = () => {
@@ -345,10 +347,14 @@ const { initialTaps } = Astro.props;
                 ctx.restore();
               }
             }
-            requestAnimationFrame(loop);
+            if (particles.length > 0) {
+              bloomRaf = requestAnimationFrame(loop);
+            } else {
+              bloomRaf = 0;
+            }
           };
+          runBloomLoop = () => { if (!bloomRaf) bloomRaf = requestAnimationFrame(loop); };
           resizeBloom();
-          loop();
         }
         if (inputEl) {
           inputEl.addEventListener('input', () => {
@@ -371,6 +377,7 @@ const { initialTaps } = Astro.props;
                   a: 0.95,
                   c: cols[code % cols.length],
                 });
+                runBloomLoop();
               }
             }
           });
@@ -475,9 +482,9 @@ const { initialTaps } = Astro.props;
   .bs-seq__left { display:flex; align-items:center; gap:10px; }
   .bs-seq__bpm { font:600 11px var(--pc-font-mono); color:rgba(244,241,234,.65); }
   .bs-seq__steps { display:flex; gap:5px; }
-  .bs-seq__step { width:24px; height:24px; border:1px solid rgba(244,241,234,.25); background:rgba(255,255,255,.06); border-radius:3px; cursor:pointer; }
-  .bs-seq__step.is-on { background:#f2a57c; border-color:#f2a57c; }
-  .bs-seq__step.is-now { box-shadow:0 0 0 2px #fff; transform:scale(1.1); }
+  .bs-seq__steps :global(.bs-seq__step) { width:24px; height:24px; border:1px solid rgba(244,241,234,.25); background:rgba(255,255,255,.06); border-radius:3px; cursor:pointer; }
+  .bs-seq__steps :global(.bs-seq__step.is-on) { background:#f2a57c; border-color:#f2a57c; }
+  .bs-seq__steps :global(.bs-seq__step.is-now) { box-shadow:0 0 0 2px #fff; transform:scale(1.1); }
   .bs-bloom { background:#0d1812; border:1px solid rgba(244,241,234,.18); overflow:hidden; }
   .bs-bloom__canvas-wrap { height:180px; border-bottom:1px solid rgba(244,241,234,.14); }
   .bs-bloom__canvas-wrap canvas { width:100%; height:100%; display:block; }
