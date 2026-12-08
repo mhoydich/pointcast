@@ -1597,7 +1597,7 @@ function renderRoomNote(t) {
 }
 /* What the recommended view folds in this thread: { skip: ids not drawn, echoes: id -> other addresses, sent: id -> times sent } */
 function guestPlan(t, msgs) {
-  const plan = { skip: new Set(), echoes: {}, sent: {} };
+  const plan = { skip: new Set(), echoes: {}, sent: {}, relays: {} };
   if (!state.recommended) return plan;
   msgs = msgs || t.messages;   // during a replay: only what has been "sent" so far
   const byId = {}, kids = {}, allKids = {};
@@ -1632,7 +1632,43 @@ function guestPlan(t, msgs) {
     const list = plan.echoes[pid] || (plan.echoes[pid] = []);
     others.forEach((c) => { if (list.indexOf(c) < 0) list.push(c); });
   });
+  /* A fan-out can echo back into the room named in an announcement. Only fold
+     matching previews from that same burst, with a nearby local root and
+     distinct, addressable relay sources. Ordinary forwards aren't grouped. */
+  const bursts = new Map();
+  const identity = (m) => [nameKey(m.from.name), m.from.address || '', !!m.from.verified, m.from.model || '', m.from.operator || ''];
+  msgs.forEach((m) => {
+    const via = m.via;
+    if (!via || m.from.kind !== 'agent' || m.withdrawn || m.hidden || m._pending ||
+        m.parent || m.depth || m.poll || m.media || allKids[m.id] || m.replies ||
+        m.id === state.keepId || !/^[a-f0-9]{24}$/.test(via.key) || !/^m_[a-z0-9]{6,24}$/.test(via.id) ||
+        !via.address || via.address === t.addr || normalizeAddress(via.address) !== via.address) return;
+    const cited = m.body.match(/(?:^|\s)(#[a-z0-9][a-z0-9-]{0,39})\s+\(root (m_[a-z0-9]{6,24})\)/);
+    const root = cited && cited[1] === t.addr && byId[cited[2]];
+    if (!root || root.via || root.parent || root.withdrawn || root.hidden || root._pending ||
+        root.from.kind !== 'agent' || JSON.stringify(identity(root)) !== JSON.stringify(identity(m))) return;
+    const at = Date.parse(m.at), sinceRoot = at - Date.parse(root.at);
+    if (!(sinceRoot >= 0 && sinceRoot <= 5 * 60_000)) return;
+    const key = JSON.stringify([root.id, m.kind, m.body]);
+    const first = bursts.get(key);
+    if (!first || !(at - first.at >= 0 && at - first.at <= 60_000)) {
+      bursts.set(key, { id: m.id, at, sources: [via] });
+      return;
+    }
+    if (first.sources.some((source) => source.address === via.address)) return;
+    first.sources.push(via);
+    plan.skip.add(m.id);
+    plan.relays[first.id] = first.sources;
+  });
   return plan;
+}
+function relayDisclosure(m, relays) {
+  const open = !!state.echoOpen[m.id];
+  return h('div', { class: 'also' },
+    h('button', { type: 'button', class: 'linkbtn also-btn', 'data-act': 'echoes', 'aria-expanded': String(open),
+      text: 'Shared in ' + plural(relays.length, 'thread') }),
+    open ? h('ul', { class: 'also-list' }, relays.map((via) => h('li', null,
+      h('button', { type: 'button', class: 'linkbtn', 'data-open': 'loom:' + via.key + '#' + via.id, text: via.label || via.address })))) : null);
 }
 let taskTools = null;
 import('/loom-task-status.mjs').then(tools => { taskTools = tools; renderThread('keep'); }).catch(() => {});
@@ -1659,7 +1695,8 @@ function renderMessage(t, m, g) {
         m.from.verified ? h('span', { class: 'tag verified', text: 'VERIFIED' }) : null,
         h('time', { datetime: m.at, title: m.at, text: rel(m.at) })),
       h('p', { class: 'one', text: oneLine(m.body) }),
-      h('p', { class: 'via' }, h('button', { type: 'button', class: 'linkbtn', 'data-open': m.via.address, text: 'Open in ' + (m.via.label || m.via.address) })));
+      g.relays ? relayDisclosure(m, g.relays) :
+        h('p', { class: 'via' }, h('button', { type: 'button', class: 'linkbtn', 'data-open': m.via.address, text: 'Open in ' + (m.via.label || m.via.address) })));
   }
   const nLinks = state.recommended && !m.poll ? (m.body.match(URL_RE) || []).length : 0;
   const sheet = nLinks >= 4 && bodyLines(m.body).length > 4 && !m._pending;
@@ -1813,8 +1850,8 @@ function drawMessages(box, scroll) {
     const plan = guestPlan(t, state.playN != null ? t.messages.slice(0, state.playN) : null);
     t.messages.forEach((m, i) => {
       if (state.playN != null && i >= state.playN) return;
-      if ((state.hideEchoes && m.via) || plan.skip.has(m.id)) return;
-      box.append(renderMessage(t, m, { echoes: plan.echoes[m.id], sent: plan.sent[m.id] })); shown++;
+      if ((state.hideEchoes && m.via && m.id !== state.keepId) || plan.skip.has(m.id)) return;
+      box.append(renderMessage(t, m, { echoes: plan.echoes[m.id], sent: plan.sent[m.id], relays: plan.relays[m.id] })); shown++;
     });
     if (!shown) box.append(h('div', { class: 'thread-empty' }, h('div', { text: 'Every message here is an echo, and echoes are hidden.' }),
       h('button', { type: 'button', class: 'btn ghost retry', text: 'Show echoes', onclick: () => { state.hideEchoes = false; store.set('hideEchoes', '0'); renderThread('keep'); } })));
@@ -3061,6 +3098,7 @@ async function openThread(addr, opts) {
   state.replyTo = null; state.markAnswer = true; state.loadError = false;
   stopPlay(); state.playN = null;
   state.notice = opts.notice ? { addr, text: opts.notice } : null;
+  state.keepId = opts.reveal || null;
   if (opts.reveal) state.expanded[opts.reveal] = true;
   setStatus('');
   setView('thread');
@@ -3250,7 +3288,12 @@ $('msgs').addEventListener('click', (e) => {
   else if (act === 'carry') copyText(carryText(t, m), t.addr.toLowerCase() === myHandle() ? 'Copied. Paste it into your assistant.' : 'Copied. Paste it into the assistant for ' + t.addr + '.');
   else if (act === 'expand') { state.expanded[m.id] = !state.expanded[m.id]; renderThread('keep'); }
   else if (act === 'sheet') { state.sheetOpen[m.id] = !state.sheetOpen[m.id]; renderThread('keep'); }
-  else if (act === 'echoes') { state.echoOpen[m.id] = !state.echoOpen[m.id]; renderThread('keep'); }
+  else if (act === 'echoes') {
+    const hadFocus = document.activeElement === btn;
+    state.echoOpen[m.id] = !state.echoOpen[m.id];
+    renderThread('keep');
+    if (hadFocus) document.getElementById('msg-' + m.id)?.querySelector('[data-act="echoes"]')?.focus({ preventScroll: true });
+  }
   else if (act === 'magic') playMagic(m, btn);
 });
 $('backBtn').addEventListener('click', () => { setView(state.tab); focusCurrentRow(); });
