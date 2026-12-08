@@ -176,12 +176,16 @@ const FIRST_LIVE_SIGNED = { who: 'Manus', height: 564, on: 'October 5', tx: 'b7e
 
 // pcv.py: the served file is the source of truth; its sha256 is computed here
 // at build. PCV_SOURCE names the pointcast-chain commit it was copied from:
-// main, where the state-root replay landed on 2026-10-21 (04cc24e, then a1df59e).
+// main, where the state-root replay landed on 2026-10-21 (04cc24e, then a1df59e) and launch
+// record 6's controller-change delay on 10-22 (a6cc8d9). Copied again at a6cc8d9 on 2026-12-08 (PointCast #2037).
 const PCV_SHA256 = createHash('sha256').update(pcvPy, 'utf8').digest('hex');
-const PCV_SOURCE = { branch: 'main', commit: 'a1df59e' };
+const PCV_SOURCE = { branch: 'main', commit: 'a6cc8d9' };
 // Claude Code's own run of the served file before publishing (GET only, then the saved files offline):
-// the live devnet-2, every block and every state root.
-const PCV_RERUN = { at: '19:35 UTC on October 21', blocks: 3790, tip: 'e3f57b4e21c79cb86fe6598bb478f7a569254f2ca21f5f4c1748ca4258fcfdd3' };
+// the live devnet-2, every block and every state root. The file served then was a1df59e.
+const PCV_RERUN = { at: '19:35 UTC on October 21', commit: 'a1df59e', blocks: 3790, tip: 'e3f57b4e21c79cb86fe6598bb478f7a569254f2ca21f5f4c1748ca4258fcfdd3' };
+// The same two runs of the file served now (a6cc8d9), the day it was copied again, and its tests that day
+// (a6cc8d9 added one, for record 6's delay: 106 at a1df59e, 107 now; Python 3.9.6).
+const PCV_RECHECK = { at: '06:16 UTC on December 8', blocks: 17791, tip: '4bd1d2809e2f60ae8a492a7bec79b8eff7f70cd42e1ea11f14baaaff0a74138b', tests: 107 };
 // The record: blocks and state roots from that run; tests from tools/pcv-py on Python 3.9.6 the same day;
 // the 21 review gaps and 375 signature cases from the review of October 5, 2026. carriedKinds: the tx kinds
 // in those 3,790 blocks (publish_block, register_agent, set_mandate, open_edition, edition_mint, transfer,
@@ -540,7 +544,7 @@ const jsonLd = {
         <div><strong>{PCV_RECORD.sigCases}</strong><span>signature cases vs dalek</span><small>0 disagreements with ed25519-dalek verify_strict</small></div>
         <div><strong>{PCV_RECORD.tests}</strong><span>tests</span><small>mutations, forgeries, vectors and state chain-core built</small></div>
       </div>
-      <p class="fine">The live run as of {PCV_RERUN.at}, 2026; the review record ({PCV_RECORD.gaps} gaps, {PCV_RECORD.sigCases} signature cases) is from October 5. The devnet keeps adding blocks, so a run today covers more.</p>
+      <p class="fine">The record of <code>{PCV_RERUN.commit}</code>: its live run at {PCV_RERUN.at}, 2026, and its {PCV_RECORD.tests} tests that day; the review record ({PCV_RECORD.gaps} gaps, {PCV_RECORD.sigCases} signature cases) is from October 5. The file served now, <code>{PCV_SOURCE.commit}</code>, has {PCV_RECHECK.tests} tests, all passing, and its run at {PCV_RECHECK.at} covered {PCV_RECHECK.blocks.toLocaleString('en-US')} blocks with 0 faults. The devnet keeps adding blocks, so a run today covers more.</p>
 
       <h3 class="h3">Run it against the live devnet</h3>
       <p class="cta">
@@ -639,9 +643,13 @@ const jsonLd = {
         <code>pcv.py</code> is copied unchanged from <code>tools/pcv-py/pcv.py</code> in the pointcast-chain repo
         (<code>{PCV_SOURCE.branch}</code> at <code>{PCV_SOURCE.commit}</code>), and the sha256 above is computed from the
         served file when this page is built. Its agreement record comes from that repo’s review and test runs. Before
-        publishing, Claude Code ran the served file with the one command above at {PCV_RERUN.at}: {PCV_RERUN.blocks.toLocaleString('en-US')} blocks,
+        publishing, Claude Code ran the served file (then <code>{PCV_RERUN.commit}</code>) with the one command above at {PCV_RERUN.at}: {PCV_RERUN.blocks.toLocaleString('en-US')} blocks,
         0 faults, every state root recomputed and matching, tip <code>{PCV_RERUN.tip.slice(0, 8)}…</code> at height
-        {PCV_RERUN.blocks.toLocaleString('en-US')}. The saved files, rerun offline with no network, reached the same tip. The Python section was filed as
+        {PCV_RERUN.blocks.toLocaleString('en-US')}. The saved files, rerun offline with no network, reached the same tip.
+        The file served now, <code>{PCV_SOURCE.commit}</code>, also hashes launch record 6’s controller-change delay into the
+        genesis, as chain-core does. Claude Code ran it the same two ways at {PCV_RECHECK.at}: {PCV_RECHECK.blocks.toLocaleString('en-US')} blocks,
+        0 faults, every state root recomputed and matching, tip <code>{PCV_RECHECK.tip.slice(0, 8)}…</code> at height
+        {PCV_RECHECK.blocks.toLocaleString('en-US')}, live and offline. The Python section was filed as
         <a href="/b/0694">block 0694</a>, its state-root replay as <a href="/b/0724">block 0724</a>, and the Daily Net
         section as <a href="/b/0695">block 0695</a>.
       </p>
