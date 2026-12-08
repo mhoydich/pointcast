@@ -16,7 +16,7 @@
 //
 // Pure ES module: no DOM, no network. The art reuses nouns-money-pass.mjs.
 
-import { FAMILIES, FUTURE_LINES, PALETTES, PASS_H, PASS_W, nounBody, patternFrom, rng } from './nouns-money-pass.mjs';
+import { FAMILIES, FUTURE_LINES, PALETTES, PASS_H, PASS_W, nounBody, passQrGeometry, patternFrom, rng } from './nouns-money-pass.mjs';
 
 export const MEME_PATH = '/nouns-money/pass-it-on/';
 export const MEME_ORIGIN = 'https://pointcast.xyz';
@@ -168,7 +168,8 @@ ${chain(m, p, 90, 1310, 570)}
 
 export function buildMemeBack(m, qr) {
   const p = PALETTES[m.palette];
-  const qrBox = 340, qrX = 1000, qrY = 90, scale = (qrBox - 40) / qr.size;
+  const qrBox = 340, qrX = 1000, qrY = 90;
+  const { inset, scale } = passQrGeometry(qrBox, qr.size);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PASS_W} ${PASS_H}" width="${PASS_W}" height="${PASS_H}">
 <defs><clipPath id="mb${m.seed}"><rect width="${PASS_W}" height="${PASS_H}"/></clipPath></defs>
 <g clip-path="url(#mb${m.seed})">
@@ -182,8 +183,8 @@ ${patternFrom(genes(m))}
 <text x="110" y="304" font-size="22" font-family="${SANS}" fill="${p.ink}" opacity="0.85">Every copy changes a little.</text>
 <text x="110" y="338" font-size="22" font-family="${SANS}" fill="${p.ink}" opacity="0.85">It lives only while people share it.</text>
 <rect x="${qrX - 20}" y="${qrY - 20}" width="${qrBox + 40}" height="${qrBox + 96}" rx="26" fill="${p.bg}" opacity="0.93"/>
-<rect x="${qrX}" y="${qrY}" width="${qrBox}" height="${qrBox}" rx="18" fill="#fff"/>
-<path transform="translate(${qrX + 20} ${qrY + 20}) scale(${scale})" d="${qr.path}" fill="none" stroke="#111" shape-rendering="crispEdges"/>
+<rect x="${qrX}" y="${qrY}" width="${qrBox}" height="${qrBox}" fill="#fff"/>
+<path transform="translate(${qrX + inset} ${qrY + inset}) scale(${scale})" d="${qr.path}" fill="none" stroke="#111" shape-rendering="crispEdges"/>
 <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + 52}" font-size="20" font-family="${MONO}" font-weight="600" fill="${p.ink}" text-anchor="middle" letter-spacing="3">SCAN · RECEIVE · PASS ON</text>
 <rect x="80" y="${PASS_H - 128}" width="820" height="52" rx="12" fill="${p.bg}" opacity="0.93"/>
 <text x="104" y="${PASS_H - 95}" font-size="16" font-family="${MONO}" fill="${p.ink}" letter-spacing="1.5">NOUNS MONEY · GENERATION ${m.gen} · ${m.mutations} MUTATIONS · NOT LEGAL TENDER</text>

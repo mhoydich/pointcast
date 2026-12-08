@@ -281,13 +281,20 @@ ${lines.map((l, i) => `<text x="718" y="${f1(190 + i * size * 1.08)}" font-size=
 </svg>`;
 }
 
+// Keep a square, four-module quiet zone inside the white panel on every export.
+export function passQrGeometry(box, modules) {
+  const scale = box / (modules + 8);
+  return { inset: 4 * scale, scale };
+}
+
 /**
  * Back: the version's pattern full bleed, the line, and a QR that reopens the pass.
  * @param {{ id: number, qr: { path: string, size: number } }} o
  */
 export function buildBackSvg({ id, qr }) {
   const v = version(id), p = v.palette;
-  const qrBox = 330, qrX = 1012, qrY = 100, scale = (qrBox - 40) / qr.size;
+  const qrBox = 330, qrX = 1012, qrY = 100;
+  const { inset, scale } = passQrGeometry(qrBox, qr.size);
   const lines = wrap(v.line, 24);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PASS_W} ${PASS_H}" width="${PASS_W}" height="${PASS_H}">
 <defs><clipPath id="bc${id}"><rect width="${PASS_W}" height="${PASS_H}"/></clipPath></defs>
@@ -299,8 +306,8 @@ ${pattern(id)}
 <text x="108" y="124" font-size="20" font-family="${MONO}" font-weight="600" fill="${p.accent}" letter-spacing="4">THE FUTURE OF MONEY</text>
 ${lines.map((l, i) => `<text x="106" y="${172 + i * 46}" font-size="38" font-family="${SANS}" font-weight="800" fill="${p.ink}">${esc(l)}</text>`).join('\n')}
 <rect x="${qrX - 20}" y="${qrY - 20}" width="${qrBox + 40}" height="${qrBox + 96}" rx="26" fill="${p.bg}" opacity="0.92"/>
-<rect x="${qrX}" y="${qrY}" width="${qrBox}" height="${qrBox}" rx="18" fill="#fff"/>
-<path transform="translate(${qrX + 20} ${qrY + 20}) scale(${scale})" d="${qr.path}" fill="none" stroke="#111" shape-rendering="crispEdges"/>
+<rect x="${qrX}" y="${qrY}" width="${qrBox}" height="${qrBox}" fill="#fff"/>
+<path transform="translate(${qrX + inset} ${qrY + inset}) scale(${scale})" d="${qr.path}" fill="none" stroke="#111" shape-rendering="crispEdges"/>
 <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + 52}" font-size="20" font-family="${MONO}" font-weight="600" fill="${p.ink}" text-anchor="middle" letter-spacing="3">SCAN · OPEN THIS PASS</text>
 <rect x="80" y="${PASS_H - 128}" width="720" height="52" rx="12" fill="${p.bg}" opacity="0.92"/>
 <text x="104" y="${PASS_H - 95}" font-size="16" font-family="${MONO}" fill="${p.ink}" letter-spacing="1.5">NOUNS MONEY · ${v.family.toUpperCase()} · ${p.key.toUpperCase()} · NOT LEGAL TENDER</text>
