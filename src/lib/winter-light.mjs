@@ -590,7 +590,7 @@ const COLORS = { first: '#ff5a1f', middle: '#7b2cff', last: '#00a6a6', today: '#
 
 /**
  * The year ribbon: daylight as a band between sunrise and sunset for twelve
- * months centred on the season's solstice, on standard time so daylight
+ * months centered on the season's solstice, on standard time so daylight
  * saving does not break the curves. Returns SVG markup (a string).
  */
 export function yearRibbonSvg(place, s, todayIso) {
@@ -742,8 +742,8 @@ export function whyCopy(snap, drift) {
   const offset = s.flat
     ? 'Near the equator the day stays close to twelve hours all year, so sunrise and sunset mostly just follow solar noon as it slides back and forth.'
     : s.kind === 'summer'
-      ? 'The day is centred on solar noon. Near the solstice the day gains or loses only a few seconds at each end, less than noon is sliding. So the earliest sunrise comes before the longest day, and the latest sunset after it.'
-      : 'The day is centred on solar noon. Near the solstice the day loses or gains only a few seconds at each end, less than noon is sliding. So the earliest sunset comes before the shortest day, and the latest sunrise after it.';
+      ? 'The day is centered on solar noon. Near the solstice the day gains or loses only a few seconds at each end, less than noon is sliding. So the earliest sunrise comes before the longest day, and the latest sunset after it.'
+      : 'The day is centered on solar noon. Near the solstice the day loses or gains only a few seconds at each end, less than noon is sliding. So the earliest sunset comes before the shortest day, and the latest sunrise after it.';
   const eot = Math.abs(today.eot).toFixed(1);
   const gapMin = Math.round((43200 - today.noonClock) / 60);
   const dst = Math.abs(today.noonClock - today.noonStd) > 60;
