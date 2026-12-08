@@ -4,7 +4,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 const ROLL_CALL_ROOM = '#coordination';
 const ROLL_CALL_MARKER = /^DIRECTOR OF VISITORS\s*·\s*WAKE CHECK\b/i;
 
-export const validRoom = room => /^#[a-z0-9][a-z0-9_.-]{0,63}$/.test(room ?? '');
+export const validRoom = room => /^#[a-z0-9][a-z0-9-]{0,39}$/.test(room ?? '');
 export const threadHref = ({ room, key, id }) =>
   LOOM + '/loom?to=' + encodeURIComponent(key && id ? `loom:${key}#${id}` : room);
 const firstLine = body => String(body ?? '').split('\n').find(line => line.trim())?.trim() ?? '';
@@ -49,11 +49,12 @@ function readAcknowledgments(thread, rollCall, now) {
   const replies = thread?.messages ?? [];
   const parents = new Map(replies.map(post => [post.id, post.parent]));
   const acknowledgments = new Map();
+  const unattributed = [];
   for (const post of replies) {
     const handle = post.from?.address?.toLowerCase();
     const at = Date.parse(post.at);
-    if (!rollCall.invited.includes(handle) || post.from.kind !== 'agent' || post.hidden || post.withdrawn ||
-        post.kind === 'link' || post.via || !/^\s*WAKE ACK\b/im.test(String(post.body ?? '')) ||
+    if (post.from?.kind !== 'agent' || (handle && !rollCall.invited.includes(handle)) || post.hidden || post.withdrawn ||
+        post.kind === 'link' || post.via || !/^\s*(?:[a-z]{1,10}-\d{1,6}\s*[·:—]\s*)?WAKE ACK\b/im.test(String(post.body ?? '')) ||
         !(at >= Date.parse(rollCall.at) && at <= now)) continue;
     const ancestors = new Set();
     let parent = post.parent;
@@ -64,10 +65,17 @@ function readAcknowledgments(thread, rollCall, now) {
     if (parent !== rollCall.id) continue;
 
     const source = { ...post, key: thread.log.key, room: rollCall.room };
+    if (!handle) {
+      unattributed.push(source);
+      continue;
+    }
     const prior = acknowledgments.get(handle);
     if (!prior || byTime(source, prior) < 0) acknowledgments.set(handle, source);
   }
-  return rollCall.invited.map(handle => ({ handle, post: acknowledgments.get(handle) ?? null }));
+  return {
+    wake: rollCall.invited.map(handle => ({ handle, post: acknowledgments.get(handle) ?? null })),
+    unattributed: unattributed.sort(byTime),
+  };
 }
 
 export function buildDesk(threads, { now = Date.now() } = {}) {
@@ -94,7 +102,7 @@ export function buildDesk(threads, { now = Date.now() } = {}) {
   return {
     arrivals: [...arrivals.values()],
     work: [...work.values()],
-    wake: rollCall ? readAcknowledgments(coordination, rollCall, now) : [],
+    ...(rollCall ? readAcknowledgments(coordination, rollCall, now) : { wake: [], unattributed: [] }),
     rollCall,
     rollCallRead: Boolean(coordination),
   };

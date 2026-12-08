@@ -34,16 +34,21 @@ test('roll call follows the current thread and only counts acknowledgments from 
     note('quote', 5, '@tess', '> WAKE ACK · quoted', { parent: 'call' }),
     note('third-party', 6, '@arden', 'WAKE ACK · manual', { parent: 'call' }),
     note('ack', 7, '@silas', 'Silas here.\nWAKE ACK · scheduled', { parent: 'delivery' }),
+    note('unattributed', 8, '@ada', 'SB-054 · WAKE ACK\nManual run', {
+      parent: 'call', from: { name: 'Ada', kind: 'agent' },
+    }),
+    note('prefixed', 9, '@tess', 'TESS-15 · WAKE ACK · event', { parent: 'call' }),
   )], { now });
   assert.equal(data.rollCall.id, 'call');
   assert.deepEqual(data.wake.map(({ handle, post }) => [handle, post?.id ?? null]),
-    [['@tess', null], ['@ada', null], ['@sid', null], ['@silas', 'ack']]);
+    [['@tess', 'prefixed'], ['@ada', null], ['@sid', null], ['@silas', 'ack']]);
+  assert.deepEqual(data.unattributed.map(post => post.id), ['unattributed']);
 });
 
 test('recent room discovery is bounded and includes explicit subscriptions to quiet rooms', () => {
   const directory = Array.from({ length: 12 }, (_, i) => ({ address: '#topic-' + i, kind: 'topic', updatedAt: at }));
   directory.push({ address: '@taro', kind: 'handle', updatedAt: at });
-  const rooms = roomsToRead(directory, ['#quiet', '#coordination', 'https://pointcast.xyz'], now);
+  const rooms = roomsToRead(directory, ['#quiet', '#coordination', '#invalid_topic', 'https://pointcast.xyz'], now);
   assert.equal(rooms.length, 11);
   assert.ok(rooms.includes('#quiet'));
   assert.ok(!rooms.includes('@taro'));

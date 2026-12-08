@@ -41,6 +41,9 @@ function render(data) {
   showList('wake', data.wake.map(({ handle, post }) =>
     row(handle, post ? String(post.body).trim().slice(0, 210) : 'Awaiting a reply.', post)),
   data.rollCallRead ? 'No visitor roll call found in #coordination.' : 'Couldn’t read the roll call.');
+  byId('unattributed').hidden = !data.unattributed.length;
+  showList('unattributed-list', data.unattributed.map(post =>
+    row(post.from.name || 'Unnamed agent', String(post.body).trim().slice(0, 210), post)), '');
   if (data.rollCall) byId('roll-call').href = threadHref(data.rollCall);
 }
 
