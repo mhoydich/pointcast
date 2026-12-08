@@ -1,0 +1,262 @@
+---
+/**
+ * /nouns-money/pass-it-on/: peer-to-peer money that behaves like an idea.
+ *
+ * A pass lives entirely in the link's #fragment (never sent to a server).
+ * Whoever holds it can pass it on: the page makes a copy for the next person
+ * that keeps the Noun, always varies the pattern, and sometimes mutates the
+ * colour, the pattern family or the line about money. The copy carries its
+ * lineage. Engine: src/lib/nouns-money-meme.mjs.
+ */
+import BlockLayout from '../../layouts/BlockLayout.astro';
+
+const description = 'Pass It On: Nouns Money that spreads like an idea. Start a pass, hand it to someone, and every copy changes a little. It lives only in the link.';
+---
+<BlockLayout title="Pass It On · Nouns Money" description={description} image="/images/og/nouns-money.png" themeColor="#f4f1ea" immersive hideAds showNetworkStrip={false}>
+  <main class="np" id="main-content">
+    <p class="np-k">NOUNS MONEY · PEER TO PEER</p>
+    <h1 id="pi-title">Money that spreads like an idea.</h1>
+    <p class="np-lede" id="pi-lede">Ideas survive by being copied from person to person, a little different each time, and only if someone chooses to pass them on. This pass works the same way.</p>
+
+    <div class="np-card" id="np-card" role="button" tabindex="0" aria-label="Flip the pass" hidden>
+      <div class="np-inner">
+        <div class="np-face np-front" id="np-front" aria-label="Front of the pass"></div>
+        <div class="np-face np-back" id="np-back" aria-label="Back of the pass"></div>
+      </div>
+    </div>
+    <p class="np-hint" id="pi-hint" hidden>Tap the pass to flip it.</p>
+
+    <!-- start a new lineage -->
+    <section id="pi-start" hidden>
+      <p class="np-label">Start one</p>
+      <div class="pi-noun"><img id="pi-noun" width="96" height="96" alt="" /><div><p id="pi-noun-line"></p><button type="button" class="pi-link" id="pi-shuffle">Another Noun</button></div></div>
+      <label class="np-label" for="pi-me">Your name</label>
+      <input id="pi-me" type="text" maxlength="16" autocomplete="off" placeholder="First holder" />
+      <div class="np-actions"><button type="button" class="np-main" id="pi-begin">Start the pass</button></div>
+    </section>
+
+    <!-- holding a pass -->
+    <section id="pi-hold" hidden>
+      <p class="pi-meta" id="pi-meta"></p>
+      <ol class="pi-tree" id="pi-tree"></ol>
+
+      <p class="np-label">Pass it on</p>
+      <label class="pi-sub" for="pi-to">Who gets a copy?</label>
+      <input id="pi-to" type="text" maxlength="16" autocomplete="off" placeholder="Their name" />
+      <div class="np-actions"><button type="button" class="np-main" id="pi-make">Make their copy</button></div>
+      <p class="pi-note">Their copy keeps the Noun and changes a little. Sometimes the colour, the pattern or the idea mutates.</p>
+    </section>
+
+    <!-- a copy made for someone -->
+    <section id="pi-sent" hidden>
+      <p class="pi-meta" id="pi-sent-meta"></p>
+      <div class="np-actions">
+        <button type="button" class="np-main" id="pi-share">Send it to them</button>
+        <button type="button" id="pi-copy">Copy link</button>
+        <button type="button" id="pi-save">Save image</button>
+        <button type="button" id="pi-back">Back to mine</button>
+      </div>
+    </section>
+
+    <div class="np-print" id="pi-print" hidden>
+      <p class="np-label">Print this pass</p>
+      <div class="np-actions">
+        <button type="button" id="np-print-letter">Print at home · Letter, 3 per sheet</button>
+        <button type="button" id="np-print-tabloid">Print shop · 11×17, 6 per sheet</button>
+      </div>
+      <details>
+        <summary>What to ask for at FedEx Office</summary>
+        <ol>
+          <li>Tap <b>Print shop · 11×17</b> and choose <b>Save as PDF</b>. Upload it to FedEx Office for store pickup, or bring it on your phone.</li>
+          <li>Ask for: <b>11×17 matte cardstock, 80–100 lb cover, colour, double-sided, flip on short edge, 100% / actual size, no scaling.</b></li>
+          <li>Ask for <b>one test sheet first</b> and scan the QR with your phone.</li>
+          <li>Then ask them to <b>cut on the crop marks</b>. Each pass is 150 × 75 mm.</li>
+        </ol>
+        <p>A printed pass works like the link: whoever scans it receives this copy and can pass it on.</p>
+      </details>
+    </div>
+
+    <p class="np-status" id="np-status" aria-live="polite"></p>
+    <p class="np-fine">Peer to peer: the whole pass lives in the link after the #, which browsers do not send to any server, so nothing is stored or tracked. Collectible art, not money: no value, no legal-tender status, no redemption, no NFT. Noun art is official CC0 Nouns artwork, shown unchanged. The idea comes from the chapter on the evolution of culture in David Deutsch’s <i>The Beginning of Infinity</i>. <a href="/nouns-money/pass/">Make a plain pass</a>.</p>
+  </main>
+  <div id="np-pp" aria-hidden="true"></div>
+</BlockLayout>
+
+<script>
+  import { FUTURE_LINES, nounSrc, version } from '../../lib/nouns-money-pass.mjs';
+  import { buildMemeBack, buildMemeFront, changesOf, decodeMeme, encodeMeme, holder, memeName, memeUrl, originate, passOn } from '../../lib/nouns-money-meme.mjs';
+  import { download, passPng, printPass, qrFor } from '../../scripts/nouns-money-pass-kit';
+
+  type Meme = ReturnType<typeof originate>;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const card = $('np-card'), status = $('np-status');
+  const say = (t: string) => { status.textContent = t; };
+  const origin = location.origin.startsWith('http') ? location.origin : undefined;
+  const nounCache = new Map<number, Promise<string>>();
+  const noun = (n: number) => {
+    if (!nounCache.has(n)) nounCache.set(n, fetch(nounSrc(n)).then((r) => r.text()));
+    return nounCache.get(n)!;
+  };
+
+  let mine: Meme | null = null;   // the pass this person holds (from the link)
+  let shown: Meme | null = null;  // the pass on screen (mine, or a copy made for someone)
+  let frontSvg = '', backSvg = '', seq = 0;
+  let startNoun = Math.floor(Math.random() * 100);
+
+  function view(name: 'start' | 'hold' | 'sent') {
+    $('pi-start').hidden = name !== 'start';
+    $('pi-hold').hidden = name !== 'hold';
+    $('pi-sent').hidden = name !== 'sent';
+    card.hidden = $('pi-hint').hidden = $('pi-print').hidden = name === 'start';
+  }
+
+  async function draw(m: Meme) {
+    const n = ++seq;
+    const [nounSvg, code] = await Promise.all([noun(m.noun), qrFor(memeUrl(m, origin))]);
+    if (n !== seq) return;
+    frontSvg = buildMemeFront(m, nounSvg);
+    backSvg = buildMemeBack(m, code);
+    $('np-front').innerHTML = frontSvg;
+    $('np-back').innerHTML = backSvg;
+  }
+
+  function tree(m: Meme) {
+    const earlier = m.gen - m.holders.length;
+    $('pi-tree').innerHTML = (earlier > 0 ? `<li class="pi-earlier">${earlier} earlier holder${earlier > 1 ? 's' : ''}</li>` : '') +
+      m.holders.map((h, i) => `<li${i === m.holders.length - 1 ? ' class="pi-now"' : ''}></li>`).join('');
+    $('pi-tree').querySelectorAll('li:not(.pi-earlier)').forEach((li, i) => { li.textContent = m.holders[i]; });
+  }
+
+  async function showMine() {
+    if (!mine) return;
+    shown = mine;
+    card.classList.remove('flipped');
+    const ch = changesOf(mine);
+    $('pi-title').textContent = mine.gen === 1 ? `${holder(mine)} started this one.` : `${holder(mine)}, this one is yours now.`;
+    $('pi-lede').textContent = mine.gen === 1
+      ? 'It exists only in this link. Pass it to someone and it starts to spread.'
+      : `It reached you after ${mine.gen - 1} handoff${mine.gen > 2 ? 's' : ''}${ch.length ? `, and your copy came with a new ${ch.join(' and ')}` : ''}. It survives only if you pass it on.`;
+    $('pi-meta').textContent = `Generation ${mine.gen} · ${mine.mutations} mutation${mine.mutations === 1 ? '' : 's'} so far · “${FUTURE_LINES[mine.line]}”`;
+    tree(mine);
+    view('hold');
+    await draw(mine);
+  }
+
+  async function showCopy(copy: Meme) {
+    shown = copy;
+    card.classList.remove('flipped');
+    const ch = changesOf(copy);
+    $('pi-title').textContent = `A copy for ${holder(copy)}.`;
+    $('pi-lede').textContent = ch.length ? `It mutated on the way: new ${ch.join(' and ')}.` : 'A faithful copy this time, with a slightly different pattern.';
+    $('pi-sent-meta').textContent = `Generation ${copy.gen}. Send them the link, or print it and hand it over. The same copy comes out every time you pass this pass to ${holder(copy)}.`;
+    view('sent');
+    await draw(copy);
+  }
+
+  async function showStart() {
+    $('pi-title').textContent = 'Money that spreads like an idea.';
+    const v = version(startNoun);
+    $<HTMLImageElement>('pi-noun').src = nounSrc(startNoun);
+    $('pi-noun-line').textContent = `Noun ${startNoun} · “${v.line}”`;
+    view('start');
+  }
+
+  function load() {
+    mine = decodeMeme(location.hash) as Meme | null;
+    if (location.hash && !mine) say('That link does not hold a pass. Start a new one.');
+    if (mine) showMine(); else showStart();
+  }
+
+  card.addEventListener('click', () => card.classList.toggle('flipped'));
+  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.classList.toggle('flipped'); } });
+  $('pi-shuffle').addEventListener('click', () => { startNoun = (startNoun + 1 + Math.floor(Math.random() * 98)) % 100; showStart(); });
+  $('pi-begin').addEventListener('click', () => {
+    const me = memeName($<HTMLInputElement>('pi-me').value);
+    if (!me) { say('Add your name first.'); return; }
+    say('');
+    history.replaceState(null, '', `#${encodeMeme(originate(startNoun, me))}`);
+    load();
+  });
+  $('pi-make').addEventListener('click', () => {
+    const to = memeName($<HTMLInputElement>('pi-to').value);
+    if (!mine || !to) { say('Add their name first.'); return; }
+    say('');
+    showCopy(passOn(mine, to) as Meme);
+  });
+  $('pi-back').addEventListener('click', () => { say(''); showMine(); });
+
+  const fileName = () => `nouns-money-pass-it-on-${shown ? holder(shown).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'pass'}.png`;
+  $('pi-share').addEventListener('click', async () => {
+    if (!shown) return;
+    const link = memeUrl(shown, origin);
+    const text = `${holder(shown)}, here is a Nouns Money pass. Keep it, then pass it on.`;
+    try {
+      const file = new File([await passPng(frontSvg, backSvg)], fileName(), { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Pass It On', text, url: link }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Pass It On', text, url: link }); return; }
+      await navigator.clipboard.writeText(link); say('Link copied. Send it to them.');
+    } catch (e) { if ((e as Error).name !== 'AbortError') say('Could not share. Try Copy link.'); }
+  });
+  $('pi-copy').addEventListener('click', async () => {
+    if (!shown) return;
+    const link = memeUrl(shown, origin);
+    try { await navigator.clipboard.writeText(link); say('Link copied. Send it to them.'); } catch { say(link); }
+  });
+  $('pi-save').addEventListener('click', async () => { download(await passPng(frontSvg, backSvg), fileName()); say('Saved.'); });
+  $('np-print-letter').addEventListener('click', () => printPass('letter', frontSvg, backSvg));
+  $('np-print-tabloid').addEventListener('click', () => printPass('tabloid', frontSvg, backSvg));
+  addEventListener('hashchange', load);
+
+  load();
+</script>
+
+<style>
+  .np { max-width: 680px; margin: 0 auto; padding: 20px 16px 48px; font-family: Inter, system-ui, sans-serif; color: #14171f; }
+  .np-k { font: 600 12px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .14em; color: #8a6b10; margin: 0 0 10px; }
+  h1 { font-size: clamp(32px, 8.5vw, 52px); line-height: 1.02; margin: 0 0 12px; letter-spacing: -.025em; }
+  .np-lede { margin: 0 0 18px; color: #444; line-height: 1.45; }
+  .np-card { perspective: 1400px; cursor: pointer; aspect-ratio: 2 / 1; width: 100%; -webkit-tap-highlight-color: transparent; }
+  .np-card[hidden], section[hidden], .np-print[hidden], .np-hint[hidden] { display: none; }
+  .np-inner { position: relative; width: 100%; height: 100%; transition: transform .6s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; }
+  .np-card.flipped .np-inner { transform: rotateY(180deg); }
+  .np-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px rgba(20,23,31,.2), 0 2px 6px rgba(20,23,31,.12); background: #eee; }
+  .np-face :global(svg) { display: block; width: 100%; height: 100%; }
+  .np-back { transform: rotateY(180deg); }
+  .np-hint { text-align: center; font-size: 13px; color: #777; margin: 10px 0 6px; }
+  .np-label { display: block; font: 600 12px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; margin: 22px 0 8px; }
+  .pi-sub { display: block; font-size: 15px; margin: 0 0 8px; color: #333; }
+  input { width: 100%; box-sizing: border-box; font: 500 18px Inter, sans-serif; padding: 12px 14px; border: 1.5px solid #c9c4b8; border-radius: 10px; background: #fff; }
+  .np-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .np-actions button { flex: 1 1 auto; min-height: 46px; font: 600 15px Inter, sans-serif; border-radius: 10px; border: 1.5px solid #14171f; background: #fff; color: #14171f; padding: 0 14px; cursor: pointer; }
+  .np-actions .np-main { background: #14171f; color: #fff; flex-basis: 100%; }
+  .pi-noun { display: flex; gap: 14px; align-items: center; background: #fff; border: 1px solid #e2ddd2; border-radius: 12px; padding: 10px; }
+  .pi-noun img { border-radius: 10px; image-rendering: pixelated; flex: none; }
+  .pi-noun p { margin: 0 0 6px; font-weight: 600; }
+  .pi-link { background: none; border: 0; padding: 0; color: #2b59c3; font: 600 14px Inter, sans-serif; cursor: pointer; text-decoration: underline; }
+  .pi-meta { margin: 18px 0 8px; font-size: 15px; color: #333; }
+  .pi-tree { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; }
+  .pi-tree :global(li) { font: 500 13px 'JetBrains Mono', ui-monospace, monospace; padding: 5px 10px; border-radius: 999px; background: #fff; border: 1px solid #e2ddd2; }
+  .pi-tree :global(li:not(:last-child))::after { content: ' →'; color: #999; }
+  .pi-tree :global(.pi-now) { background: #14171f; color: #fff; border-color: #14171f; }
+  .pi-tree :global(.pi-earlier) { background: none; border-style: dashed; color: #777; }
+  .pi-note { font-size: 13px; color: #666; margin: 10px 0 0; line-height: 1.45; }
+  .np-print { margin-top: 26px; border-top: 1px solid #e2ddd2; }
+  details { margin-top: 14px; background: #fff; border: 1px solid #e2ddd2; border-radius: 10px; padding: 12px 14px; font-size: 15px; line-height: 1.5; }
+  summary { font-weight: 600; cursor: pointer; }
+  ol { padding-left: 20px; margin: 10px 0; }
+  .np-status { min-height: 1.4em; font-size: 14px; color: #2b59c3; margin: 14px 0 0; }
+  .np-fine { font-size: 12px; color: #777; margin-top: 18px; line-height: 1.5; }
+  #np-pp { display: none; }
+
+  @media print {
+    :global(html.np-printing body > *:not(#np-pp)) { display: none !important; }
+    :global(html.np-printing #np-pp) { display: block !important; }
+    :global(html.np-printing body) { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    :global(.pp-sheet) { position: relative; overflow: hidden; break-after: page; page-break-after: always; }
+    :global(.pp-sheet:last-child) { break-after: auto; page-break-after: auto; }
+    :global(.pp-cell) { position: absolute; width: 150mm; height: 75mm; }
+    :global(.pp-cell svg) { display: block; width: 150mm; height: 75mm; }
+    :global(.pp-marks) { position: absolute; left: 0; top: 0; }
+    :global(*) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>

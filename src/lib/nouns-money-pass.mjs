@@ -91,7 +91,7 @@ const SANS = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif";
 const MONO = "'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
 
 /** Deterministic random numbers per version (mulberry32). */
-function rng(seed) {
+export function rng(seed) {
   let a = (seed * 2654435761) >>> 0 || 1;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -107,8 +107,13 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /** Pattern artwork for one version, drawn into a W x H box. */
 export function pattern(id, W = PASS_W, H = PASS_H) {
-  const { family, palette: p } = version(id);
-  const r = rng(id + 1);
+  const { family, palette } = version(id);
+  return patternFrom({ family, palette, seed: id + 1 }, W, H);
+}
+
+/** Pattern artwork from explicit genes: a family name, a palette and a seed. */
+export function patternFrom({ family, palette: p, seed }, W = PASS_W, H = PASS_H) {
+  const r = rng(seed);
   const ink = p.ink, acc = p.accent;
   const line = (d, c, w, o) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/>`;
   let out = '';
