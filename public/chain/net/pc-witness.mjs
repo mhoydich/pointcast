@@ -52,6 +52,8 @@ const VERIFIER_PINS = Object.freeze({
     "5491621602ecfa6afa4e8a88a20775243b717774393332e8b3437b690d39746d", // 3774071, batch 5: the Block Yard until 2026-10-05
     "16395976817554ca5cfdc82b75feb7db559e6c18d49ad8a7fd9023c619c6a45f", // 1a13850, polish-d
     "7467bfd9afb34a9a37a177d1f9236e529b2b827bb5dfa07f7e6e12263af4acd4", // 77b1be1, stations (record 13): the Block Yard since 2026-10-05
+    "5341fc37a890373f49532b5cee01deb5891311d0117b79e6c2b1a7506172725a", // feat/controller-delay: record 6's opt-in controller-change delay (review fixes)
+    "b8b761a757865f1dfa4a4dd986cc178be350c5cff46909d83eaa8f4763495877", // fix/checkpoint-u32-keys: snapshots with minted edition tokens restore
   ],
 });
 const REPIN_HINT = "if the Block Yard's verifier was updated, download pc-witness.mjs again from https://pointcast.xyz/chain/net/";

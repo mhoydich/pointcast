@@ -21,7 +21,6 @@ import { APP as CHANNELS_APP } from '../src/data/chain-app-channels.ts';
 import { APP as WITNESS_APP } from '../src/data/chain-app-witness.ts';
 import { APP as START_APP, REGISTRY_ENTRY as START_ENTRY, START_BLOCK } from '../src/data/chain-app-start.ts';
 import { CHAIN_NAV } from '../src/data/chain-home.ts';
-import { SDK_SOURCE } from '../src/data/chain-sdk-source.ts';
 import { bannedHits, currencyHits } from './helpers/chain-app-rules.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -329,8 +328,9 @@ test('block 0722 is an FD LINK block in plain text: what the two pages do, what 
   assert.equal(b.meta.genesis, 'a720735b473383057ee11e885b2d32e1565470612364f13c0265c1a1c66f4280');
   assert.match(b.meta.writes, /only on a button press, after the confirm box, with a key made in the browser/);
   assert.match(b.meta.sdk, /sha256 33bef6b76c98e5e2090fb7b7d87a4b8324807503c4ea9d2fc65052ac6eb2bde9/, 'the SDK sha is the pin');
-  assert.match(b.meta.sdk, new RegExp('at ' + SDK_SOURCE.commit));
-  assert.ok(b.meta.sdk.includes(SDK_SOURCE.sha256));
+  // A block is a dated record: it names the SDK it shipped with (0795f26), not whatever
+  // src/data/chain-sdk-source.ts pins today (tests/chain-app-sdksync.test.mjs checks that pin).
+  assert.match(b.meta.sdk, /at 0795f26/);
   assert.equal(b.meta.value, 'none; no value is promised');
   const og = readFileSync(new URL('public/images/og/b/' + APPS_2_BLOCK + '.png', root));
   assert.equal(og.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');

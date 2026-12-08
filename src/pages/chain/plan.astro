@@ -17,8 +17,8 @@ import { DEVNET, assertDevnetLaunchPinned } from '../../data/chain-home';
 import { CHAIN_APPS } from '../../data/chain-apps';
 import {
   BLEND, CALLS, DIRECTIONS, HORIZONS, HOUSE_WITNESSES, LIVE_READS, MILESTONE, NORTH_STAR, PLAN, PLAN_BLOCK, PLAN_HONESTY,
-  SOURCES, STANDING, STANDING_LINES, STATS, WALLET_NEVER, WALLET_PIECES, WALLET_QUESTION, WALLET_TARGET, WALLET_VERDICT,
-  WALLET_WHEN, WALLET_WHY_NOT, WONT,
+  SOURCES, STANDING, STANDING_LINES, STATS, UPDATE, UPDATE_CALLS, UPDATE_ITEMS, UPDATE_JUDGMENT, UPDATE_USE_LINES,
+  WALLET_NEVER, WALLET_PIECES, WALLET_QUESTION, WALLET_TARGET, WALLET_VERDICT, WALLET_WHEN, WALLET_WHY_NOT, WONT,
 } from '../../data/chain-plan';
 
 assertDevnetLaunchPinned();
@@ -51,7 +51,7 @@ const jsonLd = {
   description: PLAN.description,
   url: URL_SELF,
   datePublished: PLAN.written,
-  dateModified: PLAN.written,
+  dateModified: UPDATE.on,
   author: { '@type': 'Organization', name: 'PointCast (Claude Code)' },
   about: { '@type': 'SoftwareApplication', name: 'pointcast-chain', applicationCategory: 'Blockchain' },
   isPartOf: { '@type': 'WebPage', name: 'PointCast Chain', url: 'https://pointcast.xyz/chain' },
@@ -86,9 +86,19 @@ const jsonLd = {
         <code>{PLAN.chainCommit}</code>. Lines tagged <span class="tag pl-j">judgment</span> are judgment, not record.
       </p>
       <p class="jump">
-        <a href="#now">where it stands</a><a href="#shape">the shape</a><a href="#horizons">horizons</a><a href="#calls">Mike’s calls</a><a href="#wont">what we won’t do</a><a href="#wallets">wallets</a><a href="#apps">live apps</a>
+        <a href="#update">since 21 October</a><a href="#now">where it stands</a><a href="#shape">the shape</a><a href="#horizons">horizons</a><a href="#calls">Mike’s calls</a><a href="#wont">what we won’t do</a><a href="#wallets">wallets</a><a href="#apps">live apps</a>
       </p>
     </header>
+
+    <section id="update" class="sec" aria-labelledby="update-title">
+      <p class="kicker">00 · SINCE 21 OCTOBER · UPDATED {UPDATE.on} · READ THROUGH BLOCK {UPDATE.tip.toLocaleString('en-US')}</p>
+      <h2 id="update-title" class="h2">{UPDATE.headline}</h2>
+      <p class="note">The plan below stays as it was written on {PLAN.written}. This is what happened next, from the pointcast-chain repository at <code>{UPDATE.chainCommit}</code> and every transaction on {DEVNET.chainId}.</p>
+      <ul class="bullets">{UPDATE_ITEMS.map((u) => <li><span class="tag tag--done">{u.on}</span> {u.text}{u.judgment && <> <span class="tag pl-j">judgment</span></>}</li>)}</ul>
+      <h3>Use</h3>
+      <ul class="bullets">{UPDATE_USE_LINES.map((l) => <li>{l}</li>)}</ul>
+      <p class="pl-milestone">{UPDATE_JUDGMENT} <span class="tag pl-j">judgment</span></p>
+    </section>
 
     <section id="now" class="sec" aria-labelledby="now-title">
       <p class="kicker">01 · WHERE IT STANDS · READ {PLAN.readAt}</p>
@@ -169,6 +179,7 @@ const jsonLd = {
             <h3>{c.q}</h3>
             <p><b>Recommended:</b> {c.rec}</p>
             <p class="pl-why">{c.why}</p>
+            {UPDATE_CALLS[i] && <p class="pl-why"><b>On {UPDATE.on}:</b> {UPDATE_CALLS[i]}</p>}
           </li>
         ))}
       </ol>

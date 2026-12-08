@@ -253,7 +253,7 @@ test('checkVerifierBytes runs nothing unless every byte is the pinned one: each 
     delete m[name];
     await assert.rejects(() => X.checkVerifierBytes(m, D.VERIFIER.pins, SUMS), new RegExp(name.replace('.', '\\.') + ' did not load'));
   }
-  await assert.rejects(() => X.checkVerifierBytes(fileBytes(), D.VERIFIER.pins, HEX('a') + '  pointcast_chain.wasm\n'), /pointcast_chain\.wasm\.sha256 lists a{64}, the wasm is 7467bfd9/);
+  await assert.rejects(() => X.checkVerifierBytes(fileBytes(), D.VERIFIER.pins, HEX('a') + '  pointcast_chain.wasm\n'), /pointcast_chain\.wasm\.sha256 lists a{64}, the wasm is b8b761a7/);
   await assert.rejects(() => X.checkVerifierBytes(fileBytes(), D.VERIFIER.pins, null), /fingerprint could not be compared/);
   await assert.rejects(() => X.checkVerifierBytes(fileBytes(), D.VERIFIER.pins, undefined), /did not load/);
   await assert.rejects(() => X.checkVerifierBytes(fileBytes(), { ...D.VERIFIER.pins, 'verify.js': 'nope' }, SUMS), /this page has no pin for verify\.js/);
@@ -1522,7 +1522,7 @@ test('the whole flow in the page: replay with a progress bar that counts blocks,
   assert.equal(lines.length, 5);
   assert.ok(lines.every((l) => l.startsWith('pass ')), lines.join('\n'));
   assert.match(lines[0], /genesis .* is the one this page pins/);
-  assert.match(lines[1], /three files match the pins above \(wasm 7467bfd9afb3…/);
+  assert.match(lines[1], /three files match the pins above \(wasm b8b761a75786…/);
   assert.match(lines[2], /Replayed 92 blocks from genesis: no fault\./);
   assert.match(lines[3], /timestamp was read from a header that hashes to the block the verifier accepted/);
   assert.match(lines[4], /The checkpoint to attest is №10, today’s day checkpoint, chosen from the replay alone/);
@@ -1906,7 +1906,7 @@ test('a verifier that is not the pinned one stops the page before a worker is st
   const real = await scene(REAL);
   assert.equal(real.started, 0);
   assert.equal(real.m.rootEl.dataset.state, 'fault');
-  assert.match(txt(real.m.rootEl, '[data-wt-status]'), /^pointcast_chain\.wasm is not the verifier this page pins \(sha256 [0-9a-f]{12}…, want 7467bfd9afb3…\); refusing to run it\. Nothing was signed\.$/);
+  assert.match(txt(real.m.rootEl, '[data-wt-status]'), /^pointcast_chain\.wasm is not the verifier this page pins \(sha256 [0-9a-f]{12}…, want b8b761a75786…\); refusing to run it\. Nothing was signed\.$/);
   assert.equal($(real.m.rootEl, '[data-wt-checks] li[data-state="fail"]') !== null, true);
   assert.match(txt(real.m.rootEl, '[data-wt-pin-state="pointcast_chain.wasm"]'), /not loaded yet/, 'no pin is marked checked');
   const mod = await variant({ logic: (s) => swap("if (got !== want) throw new PinError(name + ' is not the verifier this page pins", "if (false) throw new PinError(name + ' is not the verifier this page pins")(s).replace("if (listed.toLowerCase() !== sha['pointcast_chain.wasm']) {", 'if (false) {') });

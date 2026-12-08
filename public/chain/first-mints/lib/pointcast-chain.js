@@ -1337,10 +1337,56 @@ function encodeKeysRecord(kp) {
 
 /**
  * Record 6 (keys.rs AccountsParams): u64 session_max_blocks ‖ u32 max_session_keys ‖
- * u32 max_controllers ‖ u64 session_kinds.
+ * u32 max_controllers ‖ u64 session_kinds [‖ u64 controller_change_delay_blocks],
+ * the last only when present (absent or null: the record encodes as before).
  */
 function encodeAccountsRecord(ap) {
-  return new Enc().u64(ap.session_max_blocks).u32(ap.max_session_keys).u32(ap.max_controllers).u64(ap.session_kinds).finish();
+  const e = new Enc().u64(ap.session_max_blocks).u32(ap.max_session_keys).u32(ap.max_controllers).u64(ap.session_kinds);
+  const d = ap.controller_change_delay_blocks;
+  if (d !== undefined && d !== null) e.u64(d);
+  return e.finish();
+}
+
+/**
+ * The controller-change delay of a chain (launch record 6's opt-in
+ * `controller_change_delay_blocks`), in blocks, or null when changes apply
+ * at once (no record 6, or a record without it: devnet-1, devnet-2).
+ */
+export function controllerChangeDelay(params) {
+  const ap = params && params.launch && params.launch.accounts;
+  const d = ap ? ap.controller_change_delay_blocks : null;
+  return d === undefined || d === null ? null : Number(d);
+}
+
+/**
+ * The tx that cancels an account's pending controller change: its current
+ * controller set sent again (keys.rs: that applies at once, drops the
+ * pending change and, as every controller change does, ends every device
+ * pass). `account` is the node's `GET /account/{sender}` JSON (or the
+ * devnet's `GET /account/{sender}/controllers`, with `{nonce}` given: that
+ * view has none, and the helper throws rather than guess); it must show a
+ * `pending_controllers` (throws otherwise, so nobody clears their passes by
+ * mistake). Sign it with any key in `account.controllers`.
+ */
+export function cancelControllerChangeTx(account, { nonce } = {}) {
+  if (!account || typeof account !== "object" || !Array.isArray(account.controllers)) {
+    throw new ChainError("not a record-6 /account view (no controllers list)");
+  }
+  if (!account.pending_controllers) throw new ChainError("no pending controller change to cancel");
+  if (!account.controllers.length) throw new ChainError("an account with no controllers has nothing pending");
+  // The node lists each as {key: {scheme, bytes}, key_b58, tz_address}.
+  const keys = account.controllers.map((c) => (c && typeof c === "object" && c.key !== undefined ? c.key : c));
+  // A cancel races the deadline: a guessed nonce (0) would be refused and
+  // waste the window, so it comes from the caller or the view, never a default.
+  const n = nonce ?? account.next_nonce ?? account.nonce;
+  if (n === undefined || n === null) {
+    throw new ChainError("no nonce: pass {nonce} (the devnet's controllers view has none; use client.nextNonce)");
+  }
+  return buildTx("set_controllers", {
+    sender: account.address,
+    nonce: n,
+    controllers: keys,
+  });
 }
 
 /** Record 7's per-block cap on webauthn txs when a record leaves it out (webauthn.rs DEFAULT_MAX_WEBAUTHN_TXS_PER_BLOCK). */
@@ -2553,6 +2599,21 @@ export class PointcastChain {
   }
 
   /**
+   * `sender`'s controller change still waiting out the chain's delay
+   * (launch record 6's `controller_change_delay_blocks`): `{controllers,
+   * effective_at, blocks_until_effective, …}`, or null (none, or a chain
+   * without the delay). From the node's `GET /account`, or, where that has
+   * no controllers list (the devnet Worker), its `GET
+   * /account/{sender}/controllers`. `cancelControllerChangeTx` builds the
+   * cancel from either view.
+   */
+  async pendingControllerChange(sender) {
+    let a = await this._req(`/account/${sender}`);
+    if (a && typeof a === "object" && !Array.isArray(a.controllers)) a = await this._req(`/account/${sender}/controllers`);
+    return a && typeof a === "object" && a.pending_controllers ? a.pending_controllers : null;
+  }
+
+  /**
    * Have a Beacon wallet sign `prepared` (from `digest`). Accepts a Beacon
    * DAppClient, a Taquito BeaconWallet (uses `.client`), or `devWallet()`.
    * The payload handed to the wallet is the locally rebuilt one.
@@ -3574,6 +3635,18 @@ export function describeTx(tx, { words = "plain", now_height, block_ms = 3000, d
             lasts: "Until you set new backup keys.",
             undo: `Set ${backup}s again anytime. Every device ${plain ? "approval" : "pass"} ends now, and dropping a ${backup} also pauses every ${V.helper}'s ${V.allowance} until you renew it.`,
           };
+      // Launch record 6's controller-change delay, when the params are given
+      // (keys.rs): a change to an existing list waits; the current list
+      // again cancels it; a first list, or the current list again, is now.
+      const delay = controllerChangeDelay(params);
+      if (delay !== null) {
+        const wait = `${groupDigits(delay)} blocks (${blocksToWords(delay, block_ms)})`;
+        d.lasts =
+          `If your ${V.pass} already has ${backup}s, this change waits ${wait}: until then the ${backup}s listed now keep full control, ` +
+          `and any of them can cancel it by sending that same list again. A first list, or the same list again, takes effect at once. ` +
+          d.lasts;
+        d.undo = d.undo.replace(" ends now,", " ends when the change takes effect,");
+      }
       break;
     }
     case "seal_capsule": {

@@ -415,3 +415,22 @@ test('the drift fix: the home’s numbers are main’s, dated, and add up; the 3
   const dev = read('src/pages/chain/dev.astro');
   assert.match(dev, /SOURCE \{SOURCE\.commit\} · \{SOURCE\.date\} · LOCAL TODAY/);
 });
+
+test('the 8 December update: dated, counted, one status per call, and the plan above left as written', () => {
+  assert.equal(P.UPDATE.on, '2026-12-08');
+  assert.match(P.UPDATE.chainCommit, /^[0-9a-f]{7}$/);
+  assert.ok(P.UPDATE.tip > P.STANDING.blocks);
+  assert.equal(P.UPDATE_CALLS.length, P.CALLS.length, 'one line per call, in the order of CALLS');
+  for (const l of P.UPDATE_CALLS) assert.ok(l.length > 8 && /\.$/.test(l), l);
+  assert.match(P.UPDATE_CALLS[0], /No longer blocking/);
+  assert.equal(P.UPDATE_USE.bids, 0);
+  assert.equal(P.UPDATE_USE.lotsMintedToHouse, P.UPDATE_USE.lots - 1, 'every closed lot went to the house; today’s is open');
+  assert.match(P.UPDATE_USE_LINES.join(' '), new RegExp(`opened ${P.UPDATE_USE.lots} lots and taken no bid`));
+  assert.ok(P.UPDATE_ITEMS.some((i) => /house runner had stopped/.test(i.text) && /b8b761a7/.test(i.text)), 'the outage is told, with the build that fixed it');
+  assert.ok(P.UPDATE_ITEMS.every((i) => /^\d{1,2} (October|November|December)$/.test(i.on)), 'every item is dated');
+  const page = read('src/pages/chain/plan.astro');
+  assert.match(page, /<section id="update" class="sec"/);
+  assert.match(page, /dateModified: UPDATE\.on,/);
+  assert.match(page, /\{UPDATE_CALLS\[i\] && <p class="pl-why"><b>On \{UPDATE\.on\}:<\/b> \{UPDATE_CALLS\[i\]\}<\/p>\}/);
+  assert.match(page, /The plan below stays as it was written on \{PLAN\.written\}/);
+});
