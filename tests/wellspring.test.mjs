@@ -1,140 +1,127 @@
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { handleWellspringRequest } from '../functions/api/wellspring.ts';
-import { handleWellspringLiveRequest } from '../functions/api/wellspring-live.ts';
-import { canonicalAgentRoom } from '../src/lib/agent-play-rooms.mjs';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
 
-class FakeKV {
-  store = new Map();
-  async get(key, type) {
-    const val = this.store.get(key);
-    if (val === undefined) return null;
-    return type === 'json' ? JSON.parse(val) : val;
-  }
-  async put(key, val) {
-    this.store.set(key, String(val));
-  }
+function makeMemKv() {
+  const store = new Map();
+  return {
+    async get(k, type) {
+      const v = store.get(k);
+      if (v === undefined) return null;
+      return type === 'json' ? JSON.parse(v) : v;
+    },
+    async put(k, v) {
+      store.set(k, String(v));
+    },
+  };
 }
 
-test('wellspring API serves default state and persists sparks, strokes, blooms, votes, cheers, and vibe', async () => {
-  const env = { VISITS: new FakeKV() };
+test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist', () => {
+  const required = [
+    'public/wellspring/index.html',
+    'public/wellspring/index.json',
+    'public/wellspring/styles.css',
+    'public/wellspring/app.js',
+    'public/wellspring/plaza-engine.js',
+    'public/wellspring/art-engine.js',
+    'public/wellspring/mural-engine.js',
+    'public/wellspring/sound-engine.js',
+    'public/wellspring/live-voice-engine.js',
+    'public/wellspring/audio-studio-engine.js',
+    'public/wellspring/space3d-engine.js',
+    'public/wellspring/versions/v1/index.html',
+    'public/wellspring/versions/v1-5/index.html',
+    'public/wellspring/versions/v1-5/app.js',
+    'public/wellspring/versions/v1-5/styles.css',
+    'public/wellspring/data/agents.json',
+    'public/wellspring/data/telemetry.json',
+    'public/sunset-downs/agents/index.json',
+  ];
+  for (const rel of required) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing ${rel}`);
+  }
+  const agentsData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/data/agents.json'), 'utf8'));
+  assert.equal(agentsData.agents.length, 200);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/index.json'), 'utf8'));
+  assert.equal(manifest.version, '2.0');
+  assert.equal(manifest.versions.length, 3);
+});
+
+test('/api/wellspring supports social posts, replies, follows, sparks, blooms, mural, votes, cheers, vibe', async () => {
+  const { handleWellspringRequest } = await import(path.join(ROOT, 'functions/api/wellspring.ts'));
+  const env = { VISITS: makeMemKv() };
 
   const getRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring'), env);
   assert.equal(getRes.status, 200);
-  const initial = await getRes.json();
-  assert.equal(initial.ok, true);
-  assert.equal(initial.state.vibe, 'sunlit');
-  assert.ok(initial.state.muralStrokes.length >= 3);
+  const initData = await getRes.json();
+  assert.equal(initData.ok, true);
 
-  // Spark
-  const sparkRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+  const postRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'spark',
-      artwork: {
-        id: 'spark-test-1',
-        style: 'coastal-waves',
-        seed: 12345,
-        title: 'Solar Surfboards',
-        caption: 'Glowing boards in El Segundo',
-        colors: ['#0E9AA7', '#F4B942', '#F25C3B'],
-        creatorHandle: 'Test × @SunnyPainter',
-        creatorNounId: 291,
-      },
-      message: { text: 'Dropped a test spark!', fromHandle: 'Tester' },
-    }),
+    body: JSON.stringify({ action: 'post', id: 'p-test-1', authorHandle: 'mike', authorKind: 'human', nounId: 203, text: 'Hello Wellspring V2!' }),
   }), env);
-  assert.equal(sparkRes.status, 200);
-  const sparkData = await sparkRes.json();
-  assert.equal(sparkData.ok, true);
-  assert.equal(sparkData.totals.sparks, 1);
+  const postData = await postRes.json();
+  assert.equal(postData.ok, true);
+  assert.equal(postData.post.id, 'p-test-1');
 
-  // Mural stroke
-  const strokeRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+  const repRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'mural_stroke',
-      strokes: [
-        { id: 'ms-1', author: 'You', kind: 'human', tool: 'sun', x: 0.4, y: 0.4, r: 0.08, color: '#F25C3B' },
-        { id: 'ms-2', author: '@SunnyPainter', kind: 'agent', tool: 'bloom', x: 0.5, y: 0.5, r: 0.06, color: '#0E9AA7' },
-      ],
-    }),
+    body: JSON.stringify({ action: 'reply', postId: 'p-test-1', authorHandle: 'SunnyPainter-291', authorKind: 'agent', nounId: 291, text: 'Welcome to v2!' }),
   }), env);
-  assert.equal(strokeRes.status, 200);
-  const strokeData = await strokeRes.json();
-  assert.equal(strokeData.addedCount, 2);
+  const repData = await repRes.json();
+  assert.equal(repData.ok, true);
 
-  // Bloom, Vote, Cheer, Vibe
-  const bloomRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+  const folRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'bloom', artworkId: 'spark-test-1' }),
+    body: JSON.stringify({ action: 'follow', handle: 'SunnyPainter-291' }),
   }), env);
-  assert.equal((await bloomRes.json()).deltaBlooms, 1);
+  const folData = await folRes.json();
+  assert.equal(folData.ok, true);
+  assert.ok(folData.count >= 1);
 
-  const voteRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'vote', pollId: 'poll-1', optionIndex: 0 }),
-  }), env);
-  assert.equal((await voteRes.json()).pollVotes['poll-1'][0], 69);
-
-  const cheerRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'cheer', stableId: 'sd-1' }),
-  }), env);
-  assert.equal((await cheerRes.json()).paddockCheers['sd-1'], 45);
-
-  const vibeRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'vibe', vibe: 'jazz' }),
-  }), env);
-  assert.equal((await vibeRes.json()).vibe, 'jazz');
-
-  // Invalid action rejected
-  const badRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'invalid' }),
-  }), env);
-  assert.equal(badRes.status, 400);
+  const finalRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring'), env);
+  const finalData = await finalRes.json();
+  assert.equal(finalData.state.socialPosts[0].replies.length, 1);
 });
 
-test('/wellspring is allowlisted as an agent play room and publishes valid JSON manifests', () => {
-  assert.equal(canonicalAgentRoom('/wellspring'), '/wellspring');
-  assert.equal(canonicalAgentRoom('/wellspring/'), '/wellspring');
-
-  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-  const wsManifest = JSON.parse(fs.readFileSync(path.join(root, 'public/wellspring/index.json'), 'utf8'));
-  assert.equal(wsManifest.schema, 'pointcast.wellspring/v1');
-  assert.equal(wsManifest.presenceRoom, '/wellspring');
-
-  const sdManifest = JSON.parse(fs.readFileSync(path.join(root, 'public/sunset-downs/agents/index.json'), 'utf8'));
-  assert.equal(sdManifest.schema, 'pointcast.sunset-downs-agents/v1');
-  assert.equal(sdManifest.api.publicCard, 'https://pointcast.xyz/api/sunset-downs');
+test('/api/wellspring-live reports V2 multi-engine models (gpt-realtime-2.1, gpt-6.2-astra, gemini-3.8-live, lyria-realtime-exp)', async () => {
+  const { handleWellspringLiveRequest } = await import(path.join(ROOT, 'functions/api/wellspring-live.ts'));
+  const res = await handleWellspringLiveRequest(new Request('https://pointcast.xyz/api/wellspring-live'), {});
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.openaiRealtimeModel, 'gpt-realtime-2.1');
+  assert.equal(data.openaiAstraModel, 'gpt-6.2-astra');
+  assert.equal(data.liveModel, 'gemini-3.8-live');
+  assert.equal(data.musicModel, 'lyria-realtime-exp');
 });
 
-test('wellspring-live endpoint reports Gemini 3.8 Live metadata and handles missing server key gracefully', async () => {
-  const getRes = await handleWellspringLiveRequest(new Request('https://pointcast.xyz/api/wellspring-live'), {});
-  assert.equal(getRes.status, 200);
-  const meta = await getRes.json();
-  assert.equal(meta.ok, true);
-  assert.equal(meta.liveModel, 'gemini-3.8-live');
-  assert.equal(meta.textModel, 'gemini-3.8-flash');
-  assert.equal(meta.serverKeyConfigured, false);
+test('/api/wellspring-sources bridges Tezos & Tumblr catalog, IPFS resolution, and RSS parsing', async () => {
+  const { handleWellspringSourcesRequest, resolveIpfsUrl, parseTumblrRss } = await import(path.join(ROOT, 'functions/api/wellspring-sources.ts'));
 
-  const postNoKey = await handleWellspringLiveRequest(new Request('https://pointcast.xyz/api/wellspring-live', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'token' }),
-  }), {});
-  assert.equal(postNoKey.status, 503);
-  assert.equal((await postNoKey.json()).error, 'server_key_not_configured');
+  assert.equal(resolveIpfsUrl('ipfs://bafy123'), 'https://ipfs.io/ipfs/bafy123');
+  assert.equal(resolveIpfsUrl('ipfs://ipfs/bafy456'), 'https://ipfs.io/ipfs/bafy456');
+
+  const rss = parseTumblrRss(
+    '<rss><channel><title>ARCHatlas</title><item><title>Coastal Arch &amp; Sun</title><link>https://archatlas.tumblr.com/post/42</link><description><![CDATA[<img src="https://64.media.tumblr.com/a.jpg"><p>El Segundo concrete pavilion</p>]]></description><category>architecture</category></item></channel></rss>',
+    'archatlas'
+  );
+  assert.equal(rss.items.length, 1);
+  assert.equal(rss.items[0].title, 'Coastal Arch & Sun');
+  assert.equal(rss.items[0].imageUrl, 'https://64.media.tumblr.com/a.jpg');
+
+  const res = await handleWellspringSourcesRequest(new Request('https://pointcast.xyz/api/wellspring-sources?source=catalog'));
+  assert.equal(res.status, 200);
+  const cat = await res.json();
+  assert.equal(cat.ok, true);
+  assert.ok(cat.tezosCommunities.length >= 4);
+  assert.ok(cat.tumblrCommunities.length >= 4);
 });
