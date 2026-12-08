@@ -97,3 +97,27 @@ deploy: walk the town"): `npm run inspect:town -- --write`.
 and dist from idle `~/pc-*` worktrees and gzips old Codex transcripts. It is
 a backstop, not permission to leave things behind. Before ending a task,
 remove what you created.
+
+## 6. Branches on GitHub
+
+A branch is finished when its PR merges. Start follow-up work on a new branch
+off `origin/main`; a push to the old name brings the branch back with no PR.
+Link to files by commit or by their pointcast.xyz URL, never by branch name:
+the link breaks when the branch goes.
+
+- The repository setting *Automatically delete head branches* (Settings →
+  General → Pull Requests) removes a branch when its PR merges. Until it is
+  on, merged branches pile up: 2,339 branches for 293 open PRs on 2026-12-08.
+- `python3 scripts/prune-remote-branches.py` lists the branches whose work is
+  already in main (the rules are at the top of the script) and writes
+  `delete.tsv`. It deletes nothing. `--apply <that delete.tsv>` deletes the
+  listed branches that still qualify, and `restore.tsv` in its output folder
+  holds the command that brings each one back. `--self-test` rehearses all of
+  it on throwaway local repositories. Run the apply on the iMac, inside a
+  clone: a Claude cloud session cannot delete branches.
+- The list reviewed on 2026-12-08 is
+  `docs/audits/2026-12-08-branch-prune-list.tsv`.
+- Don't push every local branch to GitHub. On 2026-11-29 (UTC) a bulk push
+  created 564 branches there in 17 minutes, 37 of them deleted once before.
+  To back up a clone, push the one branch that holds the work, or run
+  `git bundle create <file> --all`, which never touches GitHub.
