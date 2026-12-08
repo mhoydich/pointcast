@@ -20,7 +20,11 @@ A branch qualifies only when every one of these holds:
     GitHub in that time.
 
 Everything else is kept, with the reason written to keep.tsv. A run stops
-when one of GitHub's lists comes back cut short.
+when GitHub's answers are incomplete or wrong in a way it can see: the list of
+pull requests lacks one that has a git ref, the activity feed ends before the
+age window starts, the list of branches, of pull requests or of workflow files
+is empty, a workflow file's text does not match the id its folder listing
+gives, or a later look finds no open pull requests although there were some.
 
 Deleting takes two steps. A dry run writes delete.tsv. --apply takes such a
 file (read it first; remove a row to hold that branch) and deletes only the
@@ -42,6 +46,7 @@ import argparse
 import contextlib
 from datetime import datetime, timezone
 from email.utils import format_datetime, parsedate_to_datetime
+import hashlib
 import io
 import json
 import os
@@ -116,6 +121,12 @@ def parsed(text, what):
         return json.loads(text)
     except ValueError:
         raise SystemExit(f"FAILED: GitHub's answer for {what} is not JSON; run again") from None
+
+
+def blob_id(text):
+    """git's id for a file holding this text, the "sha" that GitHub's folder listing gives for it."""
+    data = text.encode('utf-8')
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
 def split_headers(response):
@@ -458,13 +469,16 @@ def delete_batch(remote, items, git_dir, rehearse=False):
     """Lease-delete (branch, commit) pairs in one push. With rehearse, git only says what it would do.
 
     Returns ({branch: (deleted, what git said)}, failure). The dict holds only
-    the branches git answered for; failure is git's complaint about the rest.
+    the branches git answered for: deleted, or refused with [rejected] or
+    [remote rejected]. Any other line, such as "[remote failure] (remote failed
+    to report status)", means git does not know what became of the delete, so
+    that branch counts as unanswered. failure is git's complaint about the rest.
     """
     cmd = ['git', f'--git-dir={git_dir}', 'push', '--porcelain'] + (['--dry-run'] if rehearse else [])
     cmd += [f'--force-with-lease=refs/heads/{branch}:{sha}' for branch, sha in items]
     cmd += [remote] + [f':refs/heads/{branch}' for branch, _ in items]
     proc = run(cmd, check=False)
-    answers = {}
+    answers, unsure = {}, []
     for line in proc.stdout.split('\n'):
         # "-<TAB>:refs/heads/x<TAB>[deleted]", or "!<TAB>(delete):refs/heads/x<TAB>[rejected] (stale info)"
         parts = line.split('\t')
@@ -473,6 +487,9 @@ def delete_batch(remote, items, git_dir, rehearse=False):
             continue
         if parts[0] == '-':
             answer = (True, parts[2])
+        elif parts[0] != '!' or not parts[2].startswith(('[rejected]', '[remote rejected]')):
+            unsure.append(parts[2])  # sent, perhaps, with no word on what became of it: no answer
+            continue
         elif 'stale info' in parts[2]:
             answer = (False, 'it changed or went away on GitHub after it was read, so git refused the delete')
         else:
@@ -481,7 +498,7 @@ def delete_batch(remote, items, git_dir, rehearse=False):
     said = [line.strip() for line in proc.stderr.split('\n') if line.strip()]
     if answers:  # git's own account of the push is on stdout; from stderr only its complaints are worth keeping
         said = [line for line in said if line.startswith(('fatal:', 'error:', 'remote:'))]
-    failure = without_login(' / '.join(said) or 'git gave no answer')[:400]
+    failure = without_login(' / '.join(sorted(set(unsure)) + said) or 'git gave no answer')[:400]
     return answers, failure
 
 
@@ -500,19 +517,24 @@ def snapshot(repo, remote, workdir, min_age_days):
     print(f'  {len(heads)} branches and {len(numbered)} pull request refs; now every pull request ...', flush=True)
     protected = {b['name'] for b in gh_list(f'repos/{repo}/branches?protected=true')}
     pulls = [slim_pull(p) for p in gh_list(f'repos/{repo}/pulls?state=all&sort=created&direction=asc')]
+    if not heads or not pulls:
+        raise SystemExit('FAILED: GitHub returned no branches or no pull requests; refusing to go on')
+    missing = numbered - {p['number'] for p in pulls}
+    if missing:  # every pull request has its git ref, so a list that lacks one is incomplete, wherever the gap is
+        more = f' and {len(missing) - 1} more' if len(missing) > 1 else ''
+        raise SystemExit(f"FAILED: GitHub's list of pull requests came back incomplete: it lacks #{min(missing)}{more} "
+                         'that git holds refs for; run again')
     # Second pass, taken after the long listing, so a pull request opened meanwhile still guards its branch.
     by_number = {p['number']: p for p in pulls}
-    for pull in open_pull_refs(repo)[1]:
+    still_open = open_pull_refs(repo)[1]
+    if not still_open and any(p['open'] for p in pulls):
+        raise SystemExit('FAILED: GitHub listed no open pull requests on a second look, though its full list has '
+                         'some; run again')
+    for pull in still_open:
         if pull['number'] in by_number:
             by_number[pull['number']]['open'] = True
         else:
             pulls.append(pull)
-    if not heads or not pulls:
-        raise SystemExit('FAILED: GitHub returned no branches or no pull requests; refusing to go on')
-    listed = {p['number'] for p in pulls}
-    if numbered and max(numbered) > max(listed):  # the list is in order of creation, so a cut loses the newest
-        raise SystemExit(f'FAILED: the list of pull requests from GitHub ends at #{max(listed)}, yet git refs exist '
-                         f'up to #{max(numbered)}, so the list came back cut short; run again')
     recent = recent_activity(repo, now - min_age_days * DAY,
                              timestamp(info['created_at']) if info.get('created_at') else None)
 
@@ -533,14 +555,21 @@ def snapshot(repo, remote, workdir, min_age_days):
     except SystemExit as stop:
         raise SystemExit(f'FAILED: could not list .github/workflows on {default}, so the workflow rule cannot be '
                          f'checked\n{stop}') from None
-    texts = [gh(f"repos/{repo}/contents/{quote(entry['path'])}?ref={default}", '-H', 'Accept: application/vnd.github.raw')
-             for entry in listing if entry.get('type') == 'file']
+    if not isinstance(listing, list) or not listing:  # git keeps no empty folder, so an empty listing is incomplete
+        raise SystemExit(f'FAILED: GitHub returned no list of files for .github/workflows on {default}, so the '
+                         'workflow rule cannot be checked; run again')
+    texts = []
+    for entry in listing:
+        if entry.get('type') != 'file':
+            continue
+        text = gh(f"repos/{repo}/contents/{quote(entry['path'])}?ref={default}", '-H', 'Accept: application/vnd.github.raw')
+        # The text arrives with its line ends made \n, so a file kept with \r\n matches in that form.
+        if entry.get('sha') not in (blob_id(text), blob_id(text.replace('\n', '\r\n'))):
+            raise SystemExit(f"FAILED: GitHub's copy of {entry['path']} on {default} does not match its folder "
+                             'listing, so the workflow rule cannot be checked; run again')
+        texts.append(text)
     print(f'read {len(heads)} branches, {len(pulls)} pull requests, {len(main_commits)} commits of {default} '
           f'and {len(texts)} workflow files', flush=True)
-    unlisted = numbered - listed
-    if unlisted:
-        print(f'note: {len(unlisted)} pull requests have git refs but are missing from the list GitHub returned '
-              f'(such as #{min(unlisted)}); a branch of theirs is kept unless every commit on it is in {default}')
     return {'default': default, 'refs': refs, 'heads': heads, 'protected': protected, 'pulls': pulls,
             'main_commits': main_commits, 'workflow_texts': texts, 'recent': recent, 'now': now,
             'auto_delete': info.get('delete_branch_on_merge')}
@@ -573,6 +602,7 @@ def apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
     shown, log_path = without_login(remote), out / 'restore.tsv'
     # Refuse outright if the rules ever produced something they must never produce.
     guard = {p['head'] for p in snap['pulls'] if p['open']} | {p['base'] for p in snap['pulls'] if p['open']}
+    opened = any(p['open'] for p in snap['pulls'])
     for branch, _, _, _ in doomed:
         if branch == snap['default'] or branch in snap['protected'] or branch in guard:
             raise SystemExit(f'FAILED: refusing to run, {branch} must never be listed')
@@ -641,7 +671,9 @@ def apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
                 raise SystemExit(f'git cannot push to {shown}: {failure}')
         for start in range(0, len(tried), BATCH):
             batch = tried[start:start + BATCH]
-            busy = open_pull_refs(args.repo)[0]  # read again before every batch
+            busy, still_open = open_pull_refs(args.repo)  # read again before every batch
+            if opened and not still_open:
+                raise SystemExit('GitHub listed no open pull requests, though there were some when this run started')
             clear = [(branch, sha) for branch, sha, _, _ in batch if branch not in busy]
             for branch, _, _, _ in batch:
                 log[branch][2:] = ['left alone', 'an open pull request now uses this branch', ''] if branch in busy else \
@@ -723,14 +755,18 @@ def apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
               'git answered and nothing more')
     if unknown:
         print(f'{unknown} deletes were sent and not confirmed. The log marks them unknown and holds the command that '
-              'brings each one back. They can still go through. Run the same command again in a minute: its log '
-              'shows each of them as already gone if it went, and deletes it if it did not.')
+              'brings each one back. They can still go through, so wait a minute before the next run: its log shows '
+              'each of them as already gone if it went.')
     if re.search(NO_LOGIN, f'{stopped} {unread}'):
         print('if git could not log in: the push does not run inside your clone, so a login kept only in that '
               "clone's own git config is not used. Let git use the gh login with: gh auth setup-git   (with an ssh "
               f'remote, also pass --remote https://github.com/{args.repo}.git)')
-    print('running the same command again is safe: it reads everything afresh and deletes only listed branches '
-          'that still qualify')
+    if args.limit is None or not count.get('deleted', 0) + unknown:
+        print('running the same command again is safe: it reads everything afresh and deletes only listed branches '
+              'that still qualify')
+    else:  # run as it is, the same command would delete the next ones as well
+        print(f'running the same command again deletes up to {args.limit} more listed branches. To see what became of '
+              f"this run's deletes and delete nothing, run it with --limit 0 in place of --limit {args.limit}.")
     return 130 if 'interrupted' in (stopped, unread) else 1
 
 
@@ -1120,11 +1156,21 @@ def test_runs(tmp, git):
     put(m0, 'refs/pull/8/head')
     for branch, sha in tips.items():
         put(sha, f'refs/heads/{branch}')
+    # Two workflow files as GitHub keeps them, one with \r\n line ends. Their ids come from git itself.
+    flows = {'deploy.yml': "on:\n  push:\n    branches: [main]\njobs:\n  go:\n    if: github.ref == 'refs/heads/named'\n",
+             'lint.yml': 'on: [pull_request]\r\njobs: {}\r\n'}
+    flow_ids = {}
+    for name, text in flows.items():
+        (tmp / name).write_bytes(text.encode('utf-8'))
+        flow_ids[name] = run(git + ['hash-object', '--no-filters', str(tmp / name)]).stdout.strip()
     # late: a branch that gets an open pull request once open pull requests have been read late_after times
+    # (late_base: one that becomes the base of an open pull request); pulls_down and no_open: the reads of open pull
+    # requests after that many fail or come back empty; gap: a pull request missing from the middle of the full list
     state = {'open_reads': 0, 'late': None, 'late_after': 1, 'lose': None, 'then_dark': False, 'dark': False,
              'interrupt': False, 'no_push': False, 'log': None, 'shift': None, 'vanish': None, 'shifted': None,
              'hold': None, 'drop': None, 'reject': None, 'clock': 0, 'cut_pulls': False, 'cut_feed': False, 'jam': None,
-             'no_pulls': False, 'no_date': False, 'loops': 0, 'revive': None}
+             'no_pulls': False, 'no_date': False, 'loops': 0, 'revive': None, 'mute': None, 'late_base': None,
+             'pulls_down': None, 'no_open': None, 'gap': None, 'no_workflows': False, 'bad_flow': None, 'reopen': None}
 
     def canned(path, *flags):
         def paged(items, size, cut=False):
@@ -1145,18 +1191,28 @@ def test_runs(tmp, git):
             return paged([{'name': 'shielded'}], 100)
         if '/pulls?state=open' in path:
             state['open_reads'] += 1
+            if state['pulls_down'] is not None and state['open_reads'] > state['pulls_down']:
+                raise SystemExit('FAILED (1): gh api repos/Owner/Repo/pulls?state=open\nHTTP 502')
+            if state['no_open'] is not None and state['open_reads'] > state['no_open']:
+                return paged([], 100)
             also = [pull(7, state['late'], tips[state['late']], state='open')] \
                 if state['late'] and state['open_reads'] > state['late_after'] else []
+            if state['late_base'] and state['open_reads'] > state['late_after']:
+                also.append(dict(pull(9, 'wip', tips['wip'], state='open'), base={'ref': state['late_base']}))
+            also += [dict(p, state='open') for p in pulls if p['number'] == state['reopen']]
             return paged([] if state['no_pulls'] else [p for p in pulls if p['state'] == 'open'] + also, 100)
         if '/pulls?state=all' in path:  # pages far shorter than the 100 asked for, as GitHub may send
-            return paged([] if state['no_pulls'] else pulls, 4, cut=state['cut_pulls'])
+            return paged([] if state['no_pulls'] else [p for p in pulls if p['number'] != state['gap']], 4,
+                         cut=state['cut_pulls'])
         if '/activity?' in path:
             return paged([{'ref': 'refs/heads/fresh', 'timestamp': iso(1)}] + ([] if state['cut_feed'] else [
                 {'ref': 'refs/heads/wip', 'timestamp': iso(20)}, {'ref': 'refs/heads/main', 'timestamp': iso(90)}]), 100)
         if path.endswith('/contents/.github/workflows?ref=main'):
-            return json.dumps([{'type': 'file', 'path': '.github/workflows/deploy.yml'}])
-        if path.endswith('/contents/.github/workflows/deploy.yml?ref=main'):
-            return "on:\n  push:\n    branches: [main]\njobs:\n  go:\n    if: github.ref == 'refs/heads/named'\n"
+            return '[]' if state['no_workflows'] else json.dumps(
+                [{'type': 'file', 'path': f'.github/workflows/{name}', 'sha': flow_ids[name]} for name in flows])
+        if '/contents/.github/workflows/' in path:  # as gh's output reaches this script: line ends made \n
+            name = path.split('/contents/.github/workflows/')[1].split('?')[0]
+            return flows[name].replace('\r\n', '\n') if state['bad_flow'] is None else state['bad_flow']
         raise AssertionError(f'the rehearsal has no answer for gh api {path}')
 
     def unreliable(cmd, check=True, cwd=None, env=None):
@@ -1183,6 +1239,11 @@ def test_runs(tmp, git):
         if f":refs/heads/{state['reject']}" in cmd and deleting:
             return subprocess.CompletedProcess(cmd, 1, f"To {origin}\n!\t:refs/heads/{state['reject']}\t[remote rejected] "
                                                        '(pre-receive hook declined)\nDone\n', 'error: failed to push\n')
+        if f":refs/heads/{state['mute']}" in cmd and deleting:  # the delete is made; the report leaves it out
+            real['run'](cmd, check=False, cwd=cwd, env=env)
+            return subprocess.CompletedProcess(cmd, 1, f"To {origin}\n!\t:refs/heads/{state['mute']}\t[remote failure] "
+                                                       '(remote failed to report status)\nDone\n',
+                                               'remote: Internal Server Error\nerror: failed to push some refs\n')
         if f":refs/heads/{state['lose']}" in cmd and deleting:
             real['run'](cmd, check=False, cwd=cwd, env=env)  # the delete reaches the repository, the answer is lost
             if state['interrupt']:
@@ -1242,10 +1303,32 @@ def test_runs(tmp, git):
         state.update(clock=-30 * DAY)  # this computer's clock a month ahead: ages go by GitHub's clock all the same
         code, said = go('--out', tmp / 'clock')
         assert code == 0 and sorted(table(tmp / 'clock' / 'delete.tsv')) == ['pointer'] and 'ahead of GitHub' in said, said
+        for late, reopen in (('squashed-4', None), (None, 4)):  # a pull request opened, or reopened, during the listing
+            state.update(clock=0, late=late, late_after=0, reopen=reopen)
+            code, said = go('--out', tmp / 'meanwhile')
+            assert code == 0 and table(tmp / 'meanwhile' / 'keep.tsv')['squashed-4'][1].startswith(
+                'has an open pull request'), said
+        state.update(late=None, late_after=1, reopen=None)
         state.update(clock=0, cut_pulls=True)  # each list cut short stops the run
         code, said = go('--out', tmp / 'cut')
-        assert str(code).startswith('FAILED: the list of pull requests from GitHub ends at #5'), (code, said)
-        state.update(cut_pulls=False, cut_feed=True)
+        assert str(code).startswith("FAILED: GitHub's list of pull requests came back incomplete: it lacks #5 and 2 more "
+                                    'that git holds refs for'), (code, said)
+        state.update(cut_pulls=False, gap=2)  # so does one pull request missing from the middle of it
+        code, said = go('--out', tmp / 'cut')
+        assert str(code).startswith("FAILED: GitHub's list of pull requests came back incomplete: it lacks #2 that"), code
+        state.update(gap=None, no_open=0)  # and a second look at the open pull requests that finds none
+        code, said = go('--out', tmp / 'cut')
+        assert str(code).startswith('FAILED: GitHub listed no open pull requests on a second look'), (code, said)
+        state.update(no_open=None, no_workflows=True)
+        code, said = go('--out', tmp / 'cut')
+        assert str(code).startswith('FAILED: GitHub returned no list of files for .github/workflows'), (code, said)
+        state.update(no_workflows=False)
+        for wrong in ('', '{"message": "Not Found"}', '<!DOCTYPE html><html><body>Sign in</body></html>'):
+            state.update(bad_flow=wrong)  # a workflow file whose text arrives empty or as something else
+            code, said = go('--out', tmp / 'cut')
+            assert str(code).startswith("FAILED: GitHub's copy of .github/workflows/deploy.yml on main does not "
+                                        'match its folder listing'), (code, said)
+        state.update(bad_flow=None, cut_feed=True)
         code, said = go('--out', tmp / 'cut')
         assert str(code).startswith('FAILED: the activity feed from GitHub ended'), (code, said)
         assert list(recent_activity('Owner/Repo', now - 7 * DAY, now - 2 * DAY)) == ['fresh'], 'a young repository'
@@ -1263,6 +1346,9 @@ def test_runs(tmp, git):
         except SystemExit as stop:
             assert 'same page' in str(stop), stop
 
+        code, said = go('--apply', reviewed, '--limit', 0, '--out', tmp / 'zero')
+        assert code == 0 and remote_heads(str(origin)) == tips, said
+        assert set(outcomes(tmp / 'zero').values()) == {'left alone'}, said
         code, said = go('--apply', reviewed, '--limit', 1, '--out', tmp / 'one')
         assert code == 0 and sorted(set(tips) - set(remote_heads(str(origin)))) == ['pointer'], said
         first = table(tmp / 'one' / 'restore.tsv')
@@ -1322,12 +1408,51 @@ def test_runs(tmp, git):
         bring_back(tmp / 'six', 'pointer', 'squashed-2', 'squashed-3', 'squashed-4')
         assert remote_heads(str(origin)) == dict(tips, squashed=moved), 'every restore command'
 
+        state.update(mute='squashed-2')  # the delete is made, and git's report says it does not know
+        code, said = go('--apply', reviewed, '--out', tmp / 'mute')
+        muted = table(tmp / 'mute' / 'restore.tsv')
+        assert code == 1 and 'STOPPED EARLY' in said and muted['squashed-2'][1] == 'deleted', said
+        assert muted['squashed-2'][2].startswith('gone from GitHub, though git did not confirm it'), muted
+        assert 'remote failed to report status' in muted['squashed-2'][2], muted
+        assert muted['squashed-2'][3].startswith('git fetch'), muted
+        assert muted['squashed-3'][1:] == ['left alone', 'not tried: the run stopped before its batch', ''], muted
+        assert 'running the same command again is safe' in said and '--limit 0' not in said, said
+        state.update(mute=None)
+        bring_back(tmp / 'mute', 'pointer', 'squashed-2')
+        assert remote_heads(str(origin)) == dict(tips, squashed=moved), 'a delete that git could not confirm'
+
+        state.update(late_base='squashed-3', late_after=2)  # before batch two, a pull request into squashed-3 opens
+        code, said = go('--apply', reviewed, '--out', tmp / 'base')
+        assert code == 0 and outcomes(tmp / 'base') == {
+            'pointer': 'deleted', 'squashed': 'left alone', 'squashed-2': 'deleted', 'squashed-3': 'left alone',
+            'squashed-4': 'deleted'}, said
+        assert table(tmp / 'base' / 'restore.tsv')['squashed-3'][2] == 'an open pull request now uses this branch', said
+        state.update(late_base=None, late_after=1)
+        bring_back(tmp / 'base', 'pointer', 'squashed-2', 'squashed-4')
+        assert remote_heads(str(origin)) == dict(tips, squashed=moved), 'the base of a pull request opened mid-run'
+
+        for trouble in ('pulls_down', 'no_open'):  # before batch two the open pull requests cannot be read, or none are
+            state[trouble] = 2
+            code, said = go('--apply', reviewed, '--limit', 3, '--out', tmp / trouble)
+            assert code == 1 and 'STOPPED EARLY' in said and outcomes(tmp / trouble) == {
+                'pointer': 'deleted', 'squashed': 'left alone', 'squashed-2': 'left alone', 'squashed-3': 'left alone',
+                'squashed-4': 'left alone'}, said
+            rows = table(tmp / trouble / 'restore.tsv')
+            assert rows['squashed-2'][2] == 'not tried: the run stopped before its batch', rows
+            assert rows['squashed-4'][2] == 'not tried: beyond --limit 3', rows
+            assert 'run it with --limit 0 in place of --limit 3' in said and 'again is safe' not in said, said
+            state[trouble] = None
+            bring_back(tmp / trouble, 'pointer')
+            assert remote_heads(str(origin)) == dict(tips, squashed=moved), f'a run stopped by {trouble}'
+
         state.update(no_push=True)
         code, said = go('--apply', reviewed, '--out', tmp / 'seven')
         assert code == 1 and 'git cannot push' in said and 'gh auth setup-git' in said, said
         assert {cells[2] for cells in table(tmp / 'seven' / 'restore.tsv').values()} == {
             'moved since the list was written', 'not tried: the run stopped before its batch'}, said
         assert remote_heads(str(origin)) == dict(tips, squashed=moved), 'a remote that refuses pushes'
+        code, said = go('--apply', reviewed, '--limit', 2, '--out', tmp / 'seven-limit')  # nothing went: no warning
+        assert code == 1 and 'again is safe' in said and '--limit 0' not in said, said
 
         state.update(no_push=False, shift='squashed-3', vanish='squashed-2')
         code, said = go('--apply', reviewed, '--out', tmp / 'eight')
@@ -1411,10 +1536,12 @@ def test_runs(tmp, git):
         assert rows['squashed'][1] == 'left alone' and {rows[b][1] for b in rows if b != 'squashed'} == {'already gone'}
     finally:
         globals().update(real)
-    return ('whole runs: ok (dry run, GitHub\'s clock, lists cut short or empty, --limit, a moved branch, a late pull '
-            'request, a lost answer, GitHub out of reach, an interrupt, a delete that lands after the run, a refused '
-            'login, a refused delete, a log that cannot be written, a push, a delete and a restore by someone else '
-            'mid-run, rows nobody reviewed; every restore command worked)')
+    return ('whole runs: ok (dry run, GitHub\'s clock, a pull request opened or reopened while the lists are read, '
+            'lists cut short, with a gap or empty, a workflow file that arrives wrong, --limit 0 and 1, a moved branch, '
+            'a late pull request on a branch or into one, a lost answer, a delete git could not confirm, GitHub out of '
+            'reach, open pull requests unreadable or missing mid-run, an interrupt, a delete that lands after the run, '
+            'a refused login, a refused delete, a log that cannot be written, a push, a delete and a restore by '
+            'someone else mid-run, rows nobody reviewed; every restore command worked)')
 
 
 def self_test():

@@ -107,8 +107,9 @@ the link breaks when the branch goes.
 
 - The repository setting *Automatically delete head branches* (Settings →
   General → Pull Requests) removes a branch when its PR merges. Until it is
-  on, merged branches pile up: on 2026-12-08 the repository had 2,339
-  branches for 293 open PRs, about 1,200 of them left behind by merged PRs.
+  on, merged branches pile up: on 2026-12-08 the repository had 2,349
+  branches, only 297 of them besides `main` in use by an open PR, and about
+  1,200 left behind by merged PRs.
 - `python3 scripts/prune-remote-branches.py` lists the branches whose work is
   already in main (the rules are at the top of the script) and writes
   `delete.tsv`. It deletes nothing. `--apply <that delete.tsv>` deletes the
@@ -116,7 +117,10 @@ the link breaks when the branch goes.
   `restore.tsv` in the run's output folder says what happened to every listed
   branch and holds the command that brings each deleted one back; the run
   prints one or two of those commands as examples. A row marked `unknown` is
-  a delete that was sent and not confirmed: run the same command again.
+  a delete that was sent and not confirmed: wait a minute, then run the same
+  command with `--limit 0` (in place of its `--limit`, if it had one). That
+  deletes nothing, and its log shows each such branch as `already gone` if the
+  delete went through.
   `--self-test` rehearses all of it on throwaway local repositories. Run the
   apply on the iMac, inside a clone: a Claude cloud session cannot delete
   branches.
