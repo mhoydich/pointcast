@@ -11,12 +11,16 @@ A branch qualifies only when every one of these holds:
   - it is not the default branch, not protected, and no workflow file names it;
   - no open pull request uses it as its head or as its base;
   - either a pull request from it was merged into the default branch, nothing
-    was pushed to it afterwards, and that merge commit is still in the default
-    branch's history; or every commit on it is already in the default branch;
-  - that merge, or that tip commit, is at least --min-age-days old, and the
-    branch itself was not pushed, created or merged into on GitHub in that time.
+    was pushed to it afterwards, that merge commit is still in the default
+    branch's history and GitHub holds the branch's commit under
+    refs/pull/<number>/head; or every commit on it is already in the default
+    branch;
+  - that merge, or that tip commit, is at least --min-age-days old by GitHub's
+    clock, and the branch itself was not pushed, created or merged into on
+    GitHub in that time.
 
-Everything else is kept, with the reason written to keep.tsv.
+Everything else is kept, with the reason written to keep.tsv. A run stops
+when one of GitHub's lists comes back cut short.
 
 Deleting takes two steps. A dry run writes delete.tsv. --apply takes such a
 file (read it first; remove a row to hold that branch) and deletes only the
@@ -25,16 +29,19 @@ branch that qualifies but is not in the file is left alone.
 
 Each delete is a lease: GitHub refuses it if the branch moved after it was
 read. Open pull requests are read again before every batch. restore.tsv gets
-a row for every listed branch before its delete is sent and is corrected
-against GitHub's own branch list afterwards, so it stays true when a push is
-cut off or the run is stopped. The row of a branch that is gone carries the
-command that brings it back: GitHub keeps a merged pull request's commits
-under refs/pull/<number>/head, and the other deleted tips are commits of main.
-refs-before.tsv records every branch and pull request ref as the run found it.
+a row for every listed branch before its delete is sent, with the command
+that brings the branch back, and is corrected against GitHub's own branch
+list afterwards. A delete that was sent and not confirmed stays "unknown",
+with its command, while the branch is still listed: it can go through later,
+and the next run shows what became of it. GitHub keeps a merged pull
+request's commits under refs/pull/<number>/head, and the other deleted tips
+are commits of main. refs-before.tsv records every branch and pull request
+ref as the run found it.
 """
 import argparse
 import contextlib
 from datetime import datetime, timezone
+from email.utils import format_datetime, parsedate_to_datetime
 import io
 import json
 import os
@@ -44,16 +51,25 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import traceback
 from urllib.parse import quote
 
 DEFAULT_REPO = 'mhoydich/pointcast'
 BATCH = 50
 DAY = 86400
+MIN_AGE_DAYS = 7
 PATIENCE = 300  # seconds to wait for one git or gh call
 GONE = 'not on GitHub when this run started'
 DELETE_COLUMNS = ('branch', 'commit', 'why it qualifies', 'where GitHub keeps the commit')
 KEEP_COLUMNS = ('branch', 'commit', 'why it is kept')
 RESTORE_COLUMNS = ('branch', 'commit', 'outcome', 'detail', 'command that brings it back')
+# Variables that point git at another repository. A run must not inherit them from the shell that started it,
+# nor the ones that make git write a trace into the output this script reads.
+ELSEWHERE = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+             'GIT_COMMON_DIR', 'GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE', 'GIT_NAMESPACE', 'GIT_PREFIX',
+             'GIT_REPLACE_REF_BASE')
+NO_LOGIN = (r'terminal prompts disabled|Authentication failed|could not read Username|Permission denied|'
+            r'Permission to \S+ denied|returned error: 403|publickey|Could not read from remote repository')
 
 
 def without_login(text):
@@ -61,21 +77,29 @@ def without_login(text):
     return re.sub(r'(https?://)[^/@\s]*@', r'\1', text)
 
 
-def run(cmd, check=True, cwd=None, env=None):
-    """Run git or gh to the end and return the finished process."""
-    settings = dict(os.environ)
+def surroundings(env=None):
+    """The environment git and gh are run in."""
+    settings = {name: value for name, value in os.environ.items()
+                if name not in ELSEWHERE and not name.startswith(('GIT_TRACE', 'GIT_CURL_VERBOSE'))}
     # No terminal prompt: git fails at once when it has no saved login, instead of waiting unseen.
-    # English messages and no forced colour: this script reads the output.
-    settings.update(GIT_TERMINAL_PROMPT='0', LC_ALL='C', CLICOLOR_FORCE='0')
+    # English messages and no forced colour: this script reads the output. SHA-1 for the repositories it makes.
+    settings.update(GIT_TERMINAL_PROMPT='0', LC_ALL='C', CLICOLOR_FORCE='0', GIT_DEFAULT_HASH='sha1')
     settings.update(env or {})
     settings.pop('GH_FORCE_TTY', None)
+    return settings
+
+
+def run(cmd, check=True, cwd=None, env=None):
+    """Run git or gh to the end and return the finished process."""
     try:
-        proc = subprocess.run(cmd, cwd=cwd, env=settings, capture_output=True, encoding='utf-8', errors='replace',
-                              timeout=PATIENCE)
+        proc = subprocess.run(cmd, cwd=cwd, env=surroundings(env), capture_output=True, encoding='utf-8',
+                              errors='replace', timeout=PATIENCE)
     except FileNotFoundError:
         raise SystemExit(f'FAILED: {cmd[0]} is not installed, or not on PATH') from None
     except subprocess.TimeoutExpired:
         proc = subprocess.CompletedProcess(cmd, 124, '', f'fatal: no answer within {PATIENCE} seconds')
+    except OSError as error:
+        raise SystemExit(f'FAILED: could not start {cmd[0]}: {error.strerror or error}') from None
     if check and proc.returncode != 0:
         raise SystemExit(without_login(f"FAILED ({proc.returncode}): {' '.join(cmd)}\n{proc.stderr.strip()}"))
     return proc
@@ -86,29 +110,68 @@ def gh(path, *flags):
     return run(['gh', 'api'] + list(flags) + [path]).stdout
 
 
-def split_page(response):
-    """One `gh api -i` response: the path of the next page (None on the last) and the items."""
+def parsed(text, what):
+    """A JSON answer of GitHub's, or a plain stop when it is something else, such as a proxy's page."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise SystemExit(f"FAILED: GitHub's answer for {what} is not JSON; run again") from None
+
+
+def split_headers(response):
+    """One `gh api -i` response: the header lines and the body."""
     blank = re.search(r'\r?\n\r?\n', response)
     if not blank:
         raise SystemExit('FAILED: could not find the end of the headers in a gh api -i response')
-    following = re.search(r'<https?://[^/>]+/([^>]+)>;\s*rel="next"', response[:blank.start()])
-    items = json.loads(response[blank.end():])
+    return response[:blank.start()], response[blank.end():]
+
+
+def split_page(response):
+    """One `gh api -i` response: the path of the next page (None on the last) and the items."""
+    headers, body = split_headers(response)
+    # Link: <url>; rel="next", <url>; rel="last". Other parameters may stand before rel, and the quotes may be missing.
+    following = re.search(r'<https?://[^/>]+/([^>]+)>(?:\s*;\s*[^,;]*)*?\s*;\s*rel\s*=\s*"?next"?(?=[\s,;]|$)',
+                          headers, re.I)
+    items = parsed(body, 'a page of a list')
     if not isinstance(items, list):
         raise SystemExit('FAILED: a paged GitHub response did not hold a list')
     return (following.group(1) if following else None), items
 
 
-def gh_list(path):
-    """Every item of a paged REST list. Follows GitHub's own link to the next page, whatever size the pages are."""
-    items, path = [], f"{path}{'&' if '?' in path else '?'}per_page=100"
+def pages(path):
+    """The pages of a REST list, one at a time. Follows GitHub's own link to the next page."""
+    seen = set()
     while path:
-        path, page = split_page(gh(path, '-i'))
-        items.extend(page)
-    return items
+        if path in seen:
+            raise SystemExit('FAILED: GitHub sent the same page of a list twice; run again')
+        seen.add(path)
+        path, items = split_page(gh(path, '-i'))
+        yield items
+
+
+def gh_list(path):
+    """Every item of a paged REST list, whatever size the pages are."""
+    return [item for page in pages(f"{path}{'&' if '?' in path else '?'}per_page=100") for item in page]
 
 
 def timestamp(iso):
-    return datetime.strptime(iso, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp()
+    """Seconds since 1970 for one of GitHub's times, such as 2026-12-01T08:00:00Z."""
+    try:  # fractions of a second are dropped; Z or an offset such as +01:00 says which zone
+        return datetime.strptime(re.sub(r'\.\d+', '', iso), '%Y-%m-%dT%H:%M:%S%z').timestamp()
+    except (TypeError, ValueError):
+        raise SystemExit(f'FAILED: GitHub sent a time this script cannot read: {iso!r}') from None
+
+
+def repository(repo):
+    """The repository's settings and the time by GitHub's own clock, from one answer."""
+    headers, body = split_headers(gh(f'repos/{repo}', '-i'))
+    stamp = re.search(r'^date:[ \t]*([^\r\n]+)', headers, re.I | re.M)
+    try:
+        when = parsedate_to_datetime(stamp.group(1).strip())
+    except (AttributeError, TypeError, ValueError):
+        raise SystemExit("FAILED: GitHub's answer does not say what time it is, so the age rules cannot be "
+                         'checked; run again') from None
+    return parsed(body, 'the repository'), (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).timestamp()
 
 
 def slim_pull(pull):
@@ -126,17 +189,21 @@ def slim_pull(pull):
 
 
 def open_pull_refs(repo):
-    """Every branch name an open pull request uses right now, as head or as base."""
-    pulls = [slim_pull(p) for p in gh_list(f'repos/{repo}/pulls?state=open&sort=created&direction=asc')]
+    """Every branch name an open pull request uses right now, as head or as base.
+
+    Newest change first, so the pull requests opened or reopened a moment ago are on the first page.
+    """
+    pulls = [slim_pull(p) for p in gh_list(f'repos/{repo}/pulls?state=open&sort=updated&direction=desc')]
     return {p['head'] for p in pulls} | {p['base'] for p in pulls}, pulls
 
 
 def remote_refs(remote, *patterns):
     """{ref: commit} for the refs on the remote that match the patterns."""
     refs = {}
-    for line in run(['git', 'ls-remote', remote] + list(patterns)).stdout.splitlines():
-        sha, ref = line.split('\t', 1)
-        refs[ref] = sha
+    for line in run(['git', 'ls-remote', remote] + list(patterns)).stdout.split('\n'):
+        if line:
+            sha, ref = line.split('\t', 1)
+            refs[ref] = sha
     return refs
 
 
@@ -146,65 +213,103 @@ def remote_heads(remote):
             if ref.startswith('refs/heads/')}
 
 
-def recent_activity(repo, since):
+def recent_activity(repo, since, created):
     """Branches whose ref changed on GitHub at or after `since`, with the time of the latest change.
 
     The activity feed lists pushes, force pushes, creations, deletions and merges
-    into a branch, newest first. Reading stops a day past `since`.
+    into a branch, newest first. Reading stops a day past `since`. A feed that
+    ends sooner was cut short, unless the repository itself is younger than that.
     """
-    recent, path = {}, f'repos/{repo}/activity?per_page=100'
-    while path:
-        path, events = split_page(gh(path, '-i'))
+    recent = {}
+    for events in pages(f'repos/{repo}/activity?per_page=100'):
         for event in events:
             when = timestamp(event['timestamp'])
             if when >= since and event['ref'].startswith('refs/heads/'):
                 branch = event['ref'][len('refs/heads/'):]
                 recent[branch] = max(recent.get(branch, 0), when)
-        if not events or timestamp(events[-1]['timestamp']) < since - DAY:
-            break
+        if events and timestamp(events[-1]['timestamp']) < since - DAY:
+            return recent
+    if created is None or created < since - DAY:
+        raise SystemExit('FAILED: the activity feed from GitHub ended before it reached the start of the age '
+                         'window, so the "changed on GitHub" rule cannot be checked; run again')
     return recent
 
 
 def branch_filters(text):
-    """Every entry of a `branches:` or `branches-ignore:` filter in one workflow file, in any YAML layout."""
-    def bare(line):
-        return re.sub(r'(^|[ \t])#.*', '', line).strip()
+    """Every word that may be an entry of a `branches:` or `branches-ignore:` filter in one workflow file.
 
-    entries, lines = [], text.splitlines()
+    No YAML is parsed. From each such key the words up to the next line that
+    starts another key are taken, whatever the layout, and likewise the words
+    after an anchor that such a filter refers to. Each word is taken as
+    written, and as YAML reads it between quotes. That takes too much rather
+    than too little: a word too many only ever keeps a branch.
+    """
+    lines = [re.sub(r'(^|[ \t])#.*', '', line.rstrip('\r')) for line in text.split('\n')]
+    another_key = re.compile(r'[ \t-]*["\']?[\w.-]+["\']?[ \t]*:(?:[ \t]|$)')
+
+    def after(at, column):
+        """The words from one place up to the next line that starts another key."""
+        window = [lines[at][column:]]
+        for below in lines[at + 1:]:
+            if another_key.match(below):
+                break
+            window.append(below)
+        return ' '.join(window).split()
+
+    def unescaped(word):
+        """The word as YAML reads it between double quotes: \\x2a, \\u002a, and a backslash before \\ " or /."""
+        def character(found):
+            code = found.group(1)
+            try:
+                return chr(int(code[1:], 16)) if code[0] in 'xuU' else code
+            except (ValueError, OverflowError):
+                return found.group()
+        return re.sub(r'\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|[\\"/])', character, word)
+
+    anchors, waiting = {}, []
     for at, line in enumerate(lines):
-        key = re.match(r'[ \t-]*["\']?branches(?:-ignore)?["\']?[ \t]*:(.*)', line)
-        if not key:
-            continue
-        value = bare(key.group(1))
-        if value.startswith('['):  # a list in brackets, which may run over several lines
-            for below in lines[at + 1:]:
-                if ']' in value:
-                    break
-                value += ' ' + bare(below)
-            entries += value[1:].rsplit(']', 1)[0].split(',')
-        elif value:  # a single pattern
-            entries.append(value)
-        else:  # one entry per line; blank lines and comments may sit between them
-            for below in lines[at + 1:]:
-                item = re.match(r'[ \t]*-[ \t]*(.*)', below)
-                if item:
-                    entries.append(bare(item.group(1)))
-                elif bare(below):
-                    break
-    return {entry.strip().strip('\'"') for entry in entries}
+        for found in re.finditer(r'&([^\s,\[\]{}]+)', line):
+            anchors.setdefault(found.group(1), (at, found.end()))
+        for found in re.finditer(r'(?<![\w-])branches(?:-ignore)?["\']?[ \t]*(?::|$)', line):
+            waiting += after(at, found.end())
+    entries, followed = set(), set()
+    while waiting:
+        for piece in waiting.pop().split(':'):  # no branch name holds a colon
+            for part in [piece] + piece.split(','):
+                lead = len(part) - len(part.lstrip('[{(\'"'))
+                tail = len(part) - len(part.rstrip(']})\'",'))
+                for start in range(lead + 1):  # every way of taking the brackets, quotes and commas off
+                    for stop in range(tail + 1):
+                        entry = part[start:len(part) - stop]
+                        entries.update((entry, entry.replace("''", "'"), unescaped(entry)))
+                        if entry[:1] == '*' and entry[1:] in anchors and entry[1:] not in followed:
+                            followed.add(entry[1:])  # an alias: the filter is written where its anchor stands
+                            waiting += after(*anchors[entry[1:]])
+    return entries
 
 
 def filter_regex(pattern):
     """A regular expression at least as wide as one GitHub branch filter, so the guard errs towards keeping."""
+    body = pattern[1:] if pattern.startswith('!') else pattern  # a filter that excludes still names its branches
     atoms = []  # [expression, repeat]
-    for part in re.findall(r'\*+|\[[^\]]*\]|.', pattern.lstrip('!')):
-        if part[0] == '*':
+    # A set of characters holds no bracket and no quote: `['a-[0-9]` is the start of a list, not one wide set.
+    for found in re.finditer(r'''\\.|/?\*\*+/?|\*|\[[^\]\['"]*\]|.''', body):
+        part = found.group()
+        if part[0] == '\\' and len(part) == 2:  # an escaped character stands for itself
+            atoms.append([re.escape(part[1]), ''])
+        elif part[0] == '[' and len(part) > 1:  # [a-z0-9]: any one character will do
+            atoms.append(['.', ''])
+        elif '**' in part and part[0] == part[-1] == '/':  # a/**/b: any depth of folders, none included
+            atoms.append(['(?:/(?:.*/)?)', ''])
+        elif '**' in part and part[-1] == '/' and found.start() == 0:  # **/b
+            atoms.append(['(?:(?:.*/)?)', ''])
+        elif '**' in part and part[0] == '/' and found.end() == len(body):  # a/**
+            atoms.append(['(?:(?:/.*)?)', ''])
+        elif '*' in part:
             atoms.append(['.', '*'])
         elif part in '?+' and atoms:  # GitHub: zero or one, or one or more, of the character before
             if atoms[-1][1] != part:
                 atoms[-1][1] = part if not atoms[-1][1] else '*'
-        elif len(part) > 1:  # [a-z0-9]: any one character will do
-            atoms.append(['.', ''])
         else:
             atoms.append([re.escape(part), ''])
     return re.compile(''.join(expression + repeat for expression, repeat in atoms))
@@ -215,7 +320,7 @@ def workflow_guard(texts):
 
     It errs towards keeping. The name appearing anywhere in a workflow file
     counts (so refs/heads/<name>, origin/<name> and URLs do), and so does a
-    match with an entry of a `branches:` or `branches-ignore:` filter.
+    match with a word of a `branches:` or `branches-ignore:` filter.
     """
     entries = set()
     for text in texts:
@@ -230,12 +335,14 @@ def workflow_guard(texts):
     return names
 
 
-def classify(heads, default, protected, pulls, main_commits, names_in_workflow, recent, repo, now, min_age_days):
+def classify(heads, default, protected, pulls, main_commits, names_in_workflow, recent, repo, now, min_age_days,
+             refs=None):
     """Decide every branch.
 
     Returns {branch: (action, reason, source, tip)}. action is 'delete' or
     'keep'. For a delete, source says where GitHub still holds the tip commit
-    afterwards: 'refs/pull/<number>/head', or the default branch's name.
+    afterwards: 'refs/pull/<number>/head', or the default branch's name. With
+    refs, the remote's {ref: commit}, that pull request ref must hold the tip.
     """
     repo = repo.lower()
     min_age = min_age_days * DAY
@@ -255,6 +362,8 @@ def classify(heads, default, protected, pulls, main_commits, names_in_workflow, 
         merged = [p for p in own if p['merged_at'] is not None]
         landed = [p for p in merged
                   if p['head_sha'] == tip and p['base'] == default and p['merge_commit'] in main_commits]
+        held = [p for p in landed if refs is None or refs.get(f"refs/pull/{p['number']}/head") == tip]
+        fresh = [p for p in merged if p['head_sha'] == tip and now - p['merged_at'] < min_age]
         if branch == default:
             verdict = keep('default branch')
         elif branch in protected:
@@ -267,18 +376,19 @@ def classify(heads, default, protected, pulls, main_commits, names_in_workflow, 
             verdict = keep('named in a workflow file')
         elif now - recent.get(branch, 0) < min_age:
             verdict = keep(f'branch changed on GitHub less than {min_age_days} days ago')
-        elif landed:
-            newest = max(landed, key=lambda p: p['merged_at'])
-            if now - newest['merged_at'] < min_age:
-                verdict = keep(f'merged less than {min_age_days} days ago')
-            else:
-                verdict = ('delete', f"pull request #{newest['number']} merged into {default}; nothing pushed since",
-                           f"refs/pull/{newest['number']}/head")
+        elif fresh:  # whatever it merged into, and whether or not that merge is still in the default branch
+            verdict = keep(f'merged less than {min_age_days} days ago')
+        elif held:
+            newest = max(held, key=lambda p: p['merged_at'])
+            verdict = ('delete', f"pull request #{newest['number']} merged into {default}; nothing pushed since",
+                       f"refs/pull/{newest['number']}/head")
         elif tip in main_commits:
             if now - main_commits[tip] < min_age:
                 verdict = keep(f'tip is a commit made on {default} less than {min_age_days} days ago')
             else:
                 verdict = ('delete', f'every commit is already in {default}', default)
+        elif landed:
+            verdict = keep("GitHub does not hold this commit under the merged pull request's refs/pull/<number>/head")
         elif any(p['head_sha'] == tip and p['base'] != default for p in merged):
             verdict = keep(f'pull request merged into another branch, not {default}')
         elif any(p['head_sha'] == tip for p in merged):
@@ -296,16 +406,21 @@ def classify(heads, default, protected, pulls, main_commits, names_in_workflow, 
 def read_reviewed(path):
     """{branch: (commit, where GitHub keeps it)} from a delete.tsv that an earlier dry run wrote."""
     try:
-        lines = Path(path).read_text(encoding='utf-8').splitlines()
+        text = Path(path).read_text(encoding='utf-8-sig')
     except (OSError, UnicodeError) as error:
         raise SystemExit(f'FAILED: cannot read {path}: {error}') from None
+    rows = [(number, line.rstrip('\r')) for number, line in enumerate(text.split('\n'), 1) if line.strip()]
+    if not rows or rows[0][1].rstrip().split('\t') != list(DELETE_COLUMNS):  # spaces after it are let pass
+        raise SystemExit(f'FAILED: {path} does not start with the header line of a delete.tsv ('
+                         f'{" <TAB> ".join(DELETE_COLUMNS)}); --apply takes the delete.tsv that a dry run wrote')
     listed = {}
-    for number, line in enumerate(lines, 1):
+    for number, line in rows[1:]:
         cells = line.split('\t')
-        if not line.strip() or cells[:2] == list(DELETE_COLUMNS[:2]):
-            continue
-        if len(cells) < 2 or not re.fullmatch(r'[0-9a-f]{40}', cells[1]):
+        # no branch name is empty or holds a space or a control character
+        if len(cells) < 2 or not re.fullmatch(r'[^\x00-\x20\x7f]+', cells[0]) or not re.fullmatch(r'[0-9a-f]{40}', cells[1]):
             raise SystemExit(f'FAILED: {path} line {number} is not a "branch<TAB>commit" row')
+        if cells[0] in listed:
+            raise SystemExit(f'FAILED: {path} line {number} names {cells[0]} a second time')
         listed[cells[0]] = (cells[1], cells[3] if len(cells) > 3 else '')
     return listed
 
@@ -345,12 +460,12 @@ def delete_batch(remote, items, git_dir, rehearse=False):
     Returns ({branch: (deleted, what git said)}, failure). The dict holds only
     the branches git answered for; failure is git's complaint about the rest.
     """
-    cmd = ['git', '-C', str(git_dir), 'push', '--porcelain'] + (['--dry-run'] if rehearse else [])
+    cmd = ['git', f'--git-dir={git_dir}', 'push', '--porcelain'] + (['--dry-run'] if rehearse else [])
     cmd += [f'--force-with-lease=refs/heads/{branch}:{sha}' for branch, sha in items]
     cmd += [remote] + [f':refs/heads/{branch}' for branch, _ in items]
     proc = run(cmd, check=False)
     answers = {}
-    for line in proc.stdout.splitlines():
+    for line in proc.stdout.split('\n'):
         # "-<TAB>:refs/heads/x<TAB>[deleted]", or "!<TAB>(delete):refs/heads/x<TAB>[rejected] (stale info)"
         parts = line.split('\t')
         ref = parts[1].partition(':')[2] if len(parts) >= 3 else ''
@@ -363,18 +478,26 @@ def delete_batch(remote, items, git_dir, rehearse=False):
         else:
             answer = (False, f'the delete was refused: {parts[2]}')
         answers[ref[len('refs/heads/'):]] = answer
-    said = [line.strip() for line in proc.stderr.splitlines() if line.startswith(('fatal:', 'error:', 'remote:'))]
-    failure = without_login(' / '.join(said) or ' '.join(proc.stderr.split()) or 'git gave no answer')[:300]
+    said = [line.strip() for line in proc.stderr.split('\n') if line.strip()]
+    if answers:  # git's own account of the push is on stdout; from stderr only its complaints are worth keeping
+        said = [line for line in said if line.startswith(('fatal:', 'error:', 'remote:'))]
+    failure = without_login(' / '.join(said) or 'git gave no answer')[:400]
     return answers, failure
 
 
-def snapshot(repo, remote, workdir, since):
-    info = json.loads(gh(f'repos/{repo}'))
+def snapshot(repo, remote, workdir, min_age_days):
+    """Everything a run reads from GitHub, with the time by GitHub's clock."""
+    info, now = repository(repo)
     default = info['default_branch']
-    print(f'reading {repo} (default branch {default}) ...', flush=True)
+    print(f'reading {repo} (default branch {default}); this takes about half a minute ...', flush=True)
+    ahead = datetime.now(timezone.utc).timestamp() - now
+    if abs(ahead) > 600:
+        print(f"note: this computer's clock is {abs(ahead) / 3600:.1f} hours {'ahead of' if ahead > 0 else 'behind'} "
+              "GitHub's; ages are measured by GitHub's clock")
     refs = remote_refs(remote, 'refs/heads/*', 'refs/pull/*/head')
     heads = {ref[len('refs/heads/'):]: sha for ref, sha in refs.items() if ref.startswith('refs/heads/')}
     numbered = {int(found.group(1)) for found in (re.fullmatch(r'refs/pull/(\d+)/head', ref) for ref in refs) if found}
+    print(f'  {len(heads)} branches and {len(numbered)} pull request refs; now every pull request ...', flush=True)
     protected = {b['name'] for b in gh_list(f'repos/{repo}/branches?protected=true')}
     pulls = [slim_pull(p) for p in gh_list(f'repos/{repo}/pulls?state=all&sort=created&direction=asc')]
     # Second pass, taken after the long listing, so a pull request opened meanwhile still guards its branch.
@@ -386,20 +509,27 @@ def snapshot(repo, remote, workdir, since):
             pulls.append(pull)
     if not heads or not pulls:
         raise SystemExit('FAILED: GitHub returned no branches or no pull requests; refusing to go on')
-    recent = recent_activity(repo, since)
+    listed = {p['number'] for p in pulls}
+    if numbered and max(numbered) > max(listed):  # the list is in order of creation, so a cut loses the newest
+        raise SystemExit(f'FAILED: the list of pull requests from GitHub ends at #{max(listed)}, yet git refs exist '
+                         f'up to #{max(numbered)}, so the list came back cut short; run again')
+    recent = recent_activity(repo, now - min_age_days * DAY,
+                             timestamp(info['created_at']) if info.get('created_at') else None)
 
     history = Path(workdir) / 'history.git'
-    run(['git', 'clone', '--quiet', '--bare', '--filter=tree:0', '--single-branch', '--branch', default,
+    run(['git', 'clone', '--quiet', '--bare', '--filter=tree:0', '--single-branch', '--no-tags', '--branch', default,
          remote, str(history)])
     main_commits = {}
-    for line in run(['git', '-C', str(history), 'rev-list', '--timestamp', default]).stdout.splitlines():
-        when, sha = line.split()
-        main_commits[sha] = int(when)
+    for line in run(['git', f'--git-dir={history}', 'rev-list', '--timestamp',
+                     f'refs/heads/{default}']).stdout.split('\n'):
+        if line:
+            when, sha = line.split()
+            main_commits[sha] = int(when)
     if heads.get(default) not in main_commits:
         raise SystemExit(f'FAILED: the tip of {default} read a moment ago is no longer in its history; run again')
 
     try:
-        listing = json.loads(gh(f'repos/{repo}/contents/.github/workflows?ref={default}'))
+        listing = parsed(gh(f'repos/{repo}/contents/.github/workflows?ref={default}'), 'the list of workflow files')
     except SystemExit as stop:
         raise SystemExit(f'FAILED: could not list .github/workflows on {default}, so the workflow rule cannot be '
                          f'checked\n{stop}') from None
@@ -407,12 +537,12 @@ def snapshot(repo, remote, workdir, since):
              for entry in listing if entry.get('type') == 'file']
     print(f'read {len(heads)} branches, {len(pulls)} pull requests, {len(main_commits)} commits of {default} '
           f'and {len(texts)} workflow files', flush=True)
-    unlisted = numbered - {p['number'] for p in pulls}
+    unlisted = numbered - listed
     if unlisted:
         print(f'note: {len(unlisted)} pull requests have git refs but are missing from the list GitHub returned '
               f'(such as #{min(unlisted)}); a branch of theirs is kept unless every commit on it is in {default}')
     return {'default': default, 'refs': refs, 'heads': heads, 'protected': protected, 'pulls': pulls,
-            'main_commits': main_commits, 'workflow_texts': texts, 'recent': recent,
+            'main_commits': main_commits, 'workflow_texts': texts, 'recent': recent, 'now': now,
             'auto_delete': info.get('delete_branch_on_merge')}
 
 
@@ -420,7 +550,9 @@ def default_remote(repo):
     """The origin of the checkout this runs in when that is the repository on github.com, else its https URL."""
     here = run(['git', 'remote', 'get-url', 'origin'], check=False)
     url = here.stdout.strip()
-    if here.returncode == 0 and re.search(r'github\.com[:/]' + re.escape(repo) + r'(\.git)?/?$', url, re.I):
+    # https://[login@]github.com/owner/name, ssh://[user@]github.com[:port]/owner/name, or [user@]github.com:owner/name
+    github = r'(?:(?:https?|ssh|git)://(?:[^/@\s]+@)?github\.com(?::\d+)?/|(?:[^/@:\s]+@)?github\.com:)'
+    if here.returncode == 0 and re.fullmatch(github + re.escape(repo) + r'(?:\.git)?/?', url, re.I):
         return url
     fallback = f'https://github.com/{repo}.git'
     if here.returncode == 0 and url:
@@ -431,8 +563,8 @@ def default_remote(repo):
 def write_tsv(path, columns, rows):
     """Write the whole file beside the old one, then swap it in, so a stop midway never leaves half a file."""
     fresh = path.with_name(path.name + '.part')
-    fresh.write_text(''.join('\t'.join(str(cell) for cell in row) + '\n' for row in [columns] + list(rows)),
-                     encoding='utf-8')
+    fresh.write_text(''.join('\t'.join(re.sub(r'[\t\r\n]+', ' ', str(cell)) for cell in row) + '\n'
+                             for row in [columns] + list(rows)), encoding='utf-8')
     os.replace(fresh, path)
 
 
@@ -446,15 +578,23 @@ def apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
             raise SystemExit(f'FAILED: refusing to run, {branch} must never be listed')
     targets, skipped = reviewed_only(doomed, verdicts, reviewed)
     tried = targets if args.limit is None else targets[:args.limit]
-    print(f'\n{args.apply} lists {len(reviewed)} branches: {len(targets)} still qualify, '
-          f'{len(skipped)} do not and are left alone')
+    absent = sum(why == GONE for _, _, why in skipped)
+    print(f'\n{args.apply} lists {len(reviewed)} branches: {len(targets)} still qualify, {absent} are not on GitHub, '
+          f'{len(skipped) - absent} moved or no longer qualify and are left alone')
     if len(doomed) > len(targets):
         print(f'qualifying now but not in that file, so left alone too: {len(doomed) - len(targets)}')
+    if shown != remote:
+        print('note: the remote URL holds a login; the log and its restore commands leave it out')
+
+    def still_held(sha, source):
+        """Whether GitHub holds the commit where the list says it does."""
+        return (source == snap['default'] and sha in snap['main_commits']) or \
+               (re.fullmatch(r'refs/pull/\d+/head', source) is not None and snap['refs'].get(source) == sha)
 
     command = {branch: restore_command(shown, branch, sha, source) for branch, sha, _, source in targets}
-    for branch, (sha, source) in reviewed.items():
-        if branch not in command and (source == snap['default'] or re.fullmatch(r'refs/pull/\d+/head', source)):
-            command[branch] = restore_command(shown, branch, sha, source)
+    for branch, sha, _ in skipped:  # none for a branch that stands at another commit: the list's commit is not its tip
+        if snap['heads'].get(branch, sha) == sha and still_held(sha, reviewed[branch][1]):
+            command[branch] = restore_command(shown, branch, sha, reviewed[branch][1])
     log = {}  # branch -> [branch, commit, outcome, detail, command]; every listed branch has a row from the start
     for branch, sha, why in skipped:
         log[branch] = [branch, sha, 'already gone', why, command.get(branch, '')] if why == GONE else \
@@ -462,28 +602,38 @@ def apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
     for place, (branch, sha, _, _) in enumerate(targets):
         waits = 'the run stopped before its batch' if place < len(tried) else f'beyond --limit {args.limit}'
         log[branch] = [branch, sha, 'left alone', f'not tried: {waits}', '']
+    unconfirmed, back = {}, set()  # what git said in place of an answer; deleted branches seen on GitHub again
 
     def save():
-        write_tsv(log_path, RESTORE_COLUMNS, log.values())
+        try:
+            write_tsv(log_path, RESTORE_COLUMNS, log.values())
+        except OSError as error:
+            raise SystemExit(f'cannot write {log_path}: {error.strerror or error}') from None
 
     def settle(heads):
         """Make every row agree with the branches GitHub has now."""
         for row in log.values():
-            if row[2] == 'unknown' and row[0] not in heads:
-                row[2:4] = ['deleted', f'gone from GitHub, though git did not confirm it ({row[3]})']
-            elif row[2] == 'unknown':
-                row[2:] = ['left alone', f'still on GitHub ({row[3]})', '']
-            elif row[2] == 'left alone' and row[0] not in heads:
-                row[2:] = ['already gone', f'not on GitHub at the end of the run, and not deleted by it ({row[3]})',
-                           command.get(row[0], '')]
+            branch = row[0]
+            if row[2] == 'unknown' and branch not in heads:
+                row[2:4] = ['deleted', f'gone from GitHub, though git did not confirm it ({unconfirmed[branch]})']
+            elif row[2] == 'unknown':  # still listed, yet a delete that was sent can go through after this look
+                row[3] = (f'the delete was sent and git did not confirm it ({unconfirmed[branch]}); the branch was '
+                          'still on GitHub when last looked at, and may yet go')
+            elif row[2] == 'left alone' and branch not in heads:
+                row[2:] = ['already gone', f'not on GitHub at the end of the run, and not deleted by it ({row[3]})'
+                           + ('' if branch in command else '; refs-before.tsv holds the commit it had'),
+                           command.get(branch, '')]
+            elif row[2] == 'deleted' and branch in heads and branch not in back:
+                back.add(branch)
+                row[3] += '; on GitHub again at the end of the run, pushed back by someone'
 
     write_tsv(out / 'refs-before.tsv', ('ref', 'commit'), sorted(snap['refs'].items()))
     print(f"every branch and pull request ref as it stood before this run: {out / 'refs-before.tsv'}")
     print(f'deleting {len(tried)} of them from {shown} ...', flush=True)
-    save()
     pusher = Path(workdir) / 'pusher.git'
     stopped = None
     try:
+        save()
         run(['git', 'init', '--quiet', '--bare', str(pusher)])
         if tried:  # git says what it would do with the first one, and sends nothing: a push that cannot start stops here
             answers, failure = delete_batch(remote, [tried[0][:2]], pusher, rehearse=True)
@@ -496,84 +646,140 @@ def apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
             for branch, _, _, _ in batch:
                 log[branch][2:] = ['left alone', 'an open pull request now uses this branch', ''] if branch in busy else \
                                   ['unknown', 'the delete was being sent when the run stopped', command[branch]]
-            save()  # on record before anything is sent
+                unconfirmed[branch] = 'the run stopped while the delete was being sent'
+            try:
+                save()  # on record, with the way back, before anything is sent
+            except BaseException:  # stopped here, so nothing was sent
+                for branch, _ in clear:
+                    log[branch][2:] = ['left alone', 'not tried: the run stopped before its batch', '']
+                raise
             answers, failure = delete_batch(remote, clear, pusher) if clear else ({}, '')
+            silent = [branch for branch, _ in clear if branch not in answers]
             for branch, _ in clear:
-                if branch not in answers:
-                    log[branch][3] = failure
+                if branch in silent:
+                    unconfirmed[branch] = failure
+                    log[branch][3] = f'the delete was sent and git did not confirm it ({failure})'
                 elif answers[branch][0]:
                     log[branch][2:4] = ['deleted', answers[branch][1]]
                 else:
                     log[branch][2:] = ['left alone', answers[branch][1], '']
             save()
-            if len(answers) < len(clear):  # git did not answer for every branch, so GitHub's own list decides
+            if silent:  # git did not answer for every branch, so GitHub's own list decides what it can
                 settle(remote_heads(remote))
                 save()
             done = sum(row[2] == 'deleted' for row in log.values())
             print(f'  {min(start + BATCH, len(tried))}/{len(tried)} tried, {done} deleted', flush=True)
-            if clear and not answers:
+            if silent:
                 raise SystemExit(f'the push to {shown} did not complete: {failure}')
     except KeyboardInterrupt:
         stopped = 'interrupted'
-    except SystemExit as stop:
+    except (SystemExit, OSError) as stop:
         stopped = str(stop)
 
+    unread = None
     try:
         heads = remote_heads(remote)
         settle(heads)
+    except KeyboardInterrupt:
+        heads, unread = None, 'interrupted'
+    except (SystemExit, OSError) as stop:
+        heads, unread = None, str(stop)
+    try:
         save()
-    except (KeyboardInterrupt, SystemExit) as stop:
-        heads, stopped = None, stopped or str(stop) or 'interrupted'
+    except SystemExit as stop:  # the log cannot be written: say here what it would hold
+        stopped = stopped or str(stop)
+        print(f'\n{stop}\nits rows for the branches that are gone, or may be:')
+        for row in log.values():
+            if row[2] in ('deleted', 'unknown'):
+                print('  ' + ' | '.join(row))
 
     count, reasons = {}, {}
     for row in log.values():
         count[row[2]] = count.get(row[2], 0) + 1
         if row[2] == 'left alone':
             reasons[row[3]] = reasons.get(row[3], 0) + 1
+    unknown = count.get('unknown', 0)
     print(f"\ndeleted {count.get('deleted', 0)}; left alone {count.get('left alone', 0)}; "
-          f"already gone {count.get('already gone', 0)}; outcome unknown {count.get('unknown', 0)}"
+          f"already gone {count.get('already gone', 0)}; outcome unknown {unknown}"
           + (f'; {len(heads)} branches remain on GitHub' if heads is not None else ''))
     for detail, number in sorted(reasons.items(), key=lambda item: -item[1]):
         print(f'{number:6d}  left alone: {detail}')
-    again = [row[0] for row in log.values() if row[2] == 'deleted' and heads is not None and row[0] in heads]
-    if again:
-        print(f'WARNING: {len(again)} deleted branches are on GitHub again, pushed back by someone: {again[:5]}')
+    if back:
+        print(f'WARNING: {len(back)} deleted branches are on GitHub again, pushed back by someone: {sorted(back)[:5]}')
     print(f'every listed branch, what happened to it, and the command that brings it back: {log_path}')
     print('run such a command inside a full clone of the repository')
-    if stopped is None:
+    shown_kinds = set()  # one example for each place GitHub keeps a deleted commit
+    for branch, _, _, source in targets:
+        kind = 'in ' + source if source == snap['default'] else 'under its pull request'
+        if log[branch][2] == 'deleted' and branch not in back and kind not in shown_kinds:
+            shown_kinds.add(kind)
+            print(f'for example, this brings back {branch}, whose commit GitHub keeps {kind}:\n  {log[branch][4]}')
+    if stopped is None and unread is None and not unknown:
         return 0
-    print(f'\nSTOPPED EARLY: {stopped}')
-    if count.get('unknown'):
-        print(f"{count['unknown']} deletes were sent and GitHub could not be read afterwards; the log marks them "
-              "unknown. Run the same command again: its log shows them as already gone if they went through.")
-    if re.search(r'terminal prompts disabled|Authentication failed|could not read Username|Permission denied', stopped):
-        print('git has no working login for that remote. Run this inside your clone of the repository, pass '
-              '--remote, or let git use the gh login with: gh auth setup-git')
+    if stopped is not None:
+        print(f'\nSTOPPED EARLY: {stopped}')
+    if unread is not None:
+        print(f"\nNOT CHECKED AT THE END: GitHub's branch list could not be read ({unread}), so the log holds what "
+              'git answered and nothing more')
+    if unknown:
+        print(f'{unknown} deletes were sent and not confirmed. The log marks them unknown and holds the command that '
+              'brings each one back. They can still go through. Run the same command again in a minute: its log '
+              'shows each of them as already gone if it went, and deletes it if it did not.')
+    if re.search(NO_LOGIN, f'{stopped} {unread}'):
+        print('if git could not log in: the push does not run inside your clone, so a login kept only in that '
+              "clone's own git config is not used. Let git use the gh login with: gh auth setup-git   (with an ssh "
+              f'remote, also pass --remote https://github.com/{args.repo}.git)')
     print('running the same command again is safe: it reads everything afresh and deletes only listed branches '
           'that still qualify')
-    return 130 if stopped == 'interrupted' else 1
+    return 130 if 'interrupted' in (stopped, unread) else 1
+
+
+def next_command(args, listed):
+    """The command that deletes what a dry run listed, with the options that dry run was given."""
+    words = ['python3', sys.argv[0], '--apply', str(listed)]
+    words += ['--repo', args.repo] if args.repo != DEFAULT_REPO else []
+    words += ['--remote', without_login(args.remote)] if args.remote else []
+    words += ['--min-age-days', str(args.min_age_days)] if args.min_age_days != MIN_AGE_DAYS else []
+    return ' '.join(shlex.quote(word) for word in words)
+
+
+def whole(text):
+    """A plain whole number for an option. Python's own int() would also take ' 2', '+2' and '2_0'."""
+    if not re.fullmatch(r'[0-9]{1,9}', text):
+        raise argparse.ArgumentTypeError(f'{text!r} is not a whole number')
+    return int(text)
 
 
 def main(argv=None):
+    """Run, with one line in place of a traceback when Ctrl-C or a file error reaches this far."""
+    try:
+        return prune(argv)
+    except KeyboardInterrupt:
+        print('\nstopped by Ctrl-C; if deletes were being sent, restore.tsv in the output folder says which')
+        return 130
+    except OSError as error:
+        print(f'FAILED: {error}')
+        return 1
+
+
+def prune(argv):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--apply', metavar='DELETE_TSV',
                         help='delete the branches listed in this file, a delete.tsv from an earlier dry run, '
                              'that still qualify (default: dry run)')
-    parser.add_argument('--repo', default=DEFAULT_REPO, help='owner/name on github.com')
+    parser.add_argument('--repo', default=DEFAULT_REPO, help=f'owner/name on github.com (default: {DEFAULT_REPO})')
     parser.add_argument('--remote', help='git URL to push deletes to (default: origin of this checkout, else https)')
-    parser.add_argument('--min-age-days', type=int, default=7, help='leave newer merges, tips and branch changes alone')
-    parser.add_argument('--limit', type=int, help='delete at most this many (for a first small run)')
+    parser.add_argument('--min-age-days', type=whole, default=MIN_AGE_DAYS,
+                        help=f'leave newer merges, tips and branch changes alone (default: {MIN_AGE_DAYS})')
+    parser.add_argument('--limit', type=whole, help='delete at most this many (for a first small run)')
     parser.add_argument('--out', help='folder for delete.tsv and keep.tsv, or with --apply for restore.tsv and '
-                                      'refs-before.tsv')
+                                      'refs-before.tsv (default: ~/.pointcast/branch-prune/<UTC time>)')
     parser.add_argument('--self-test', action='store_true', help='rehearse on throwaway local repositories and exit')
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
-    if args.min_age_days < 0 or (args.limit is not None and args.limit < 0):
-        parser.error('--min-age-days and --limit cannot be negative')
     reviewed = read_reviewed(args.apply) if args.apply is not None else None
     started = datetime.now(timezone.utc)
-    now = started.timestamp()
 
     remote = args.remote or default_remote(args.repo)
     out = Path(args.out) if args.out else Path.home() / '.pointcast' / 'branch-prune' / started.strftime('%Y%m%dT%H%M%SZ')
@@ -586,29 +792,37 @@ def main(argv=None):
         raise SystemExit(f'FAILED: cannot create {out}: {error.strerror}') from None
 
     with tempfile.TemporaryDirectory(prefix='branch-prune-') as workdir:
-        snap = snapshot(args.repo, remote, workdir, now - args.min_age_days * DAY)
-        verdicts = classify(snap['heads'], snap['default'], snap['protected'], snap['pulls'], snap['main_commits'],
-                            workflow_guard(snap['workflow_texts']), snap['recent'], args.repo, now, args.min_age_days)
-        doomed = sorted((b, v[3], v[1], v[2]) for b, v in verdicts.items() if v[0] == 'delete')
-        kept = sorted((b, v[3], v[1]) for b, v in verdicts.items() if v[0] == 'keep')
-        tally = {}
-        for _, _, reason in kept:
-            tally[reason] = tally.get(reason, 0) + 1
-        print(f"\n{len(snap['heads'])} branches on GitHub")
-        print(f'{len(doomed):6d}  safe to delete')
-        for reason, number in sorted(tally.items(), key=lambda item: -item[1]):
-            print(f'{number:6d}  keep: {reason}')
-        if snap['auto_delete'] is False:
-            print('note: "Automatically delete head branches" is off in the repository settings (General, Pull '
-                  'Requests), so every merged pull request leaves its branch behind')
-        if reviewed is not None:
-            return apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
-        write_tsv(out / 'delete.tsv', DELETE_COLUMNS, doomed)
-        write_tsv(out / 'keep.tsv', KEEP_COLUMNS, kept)
-        print(f'lists written to {out}')
-        print('dry run: nothing was deleted. Read delete.tsv there, remove the row of any branch to hold, then run:')
-        print(f"  python3 {shlex.quote(sys.argv[0])} --apply {shlex.quote(str(out / 'delete.tsv'))}")
-    return 0
+        try:
+            snap = snapshot(args.repo, remote, workdir, args.min_age_days)
+            verdicts = classify(snap['heads'], snap['default'], snap['protected'], snap['pulls'], snap['main_commits'],
+                                workflow_guard(snap['workflow_texts']), snap['recent'], args.repo, snap['now'],
+                                args.min_age_days, snap['refs'])
+            doomed = sorted((b, v[3], v[1], v[2]) for b, v in verdicts.items() if v[0] == 'delete')
+            kept = sorted((b, v[3], v[1]) for b, v in verdicts.items() if v[0] == 'keep')
+            tally = {}
+            for _, _, reason in kept:
+                tally[reason] = tally.get(reason, 0) + 1
+            print(f"\n{len(snap['heads'])} branches on GitHub")
+            print(f'{len(doomed):6d}  safe to delete')
+            for reason, number in sorted(tally.items(), key=lambda item: -item[1]):
+                print(f'{number:6d}  keep: {reason}')
+            if snap['auto_delete'] is False:
+                print('note: "Automatically delete head branches" is off in the repository settings (General, Pull '
+                      'Requests), so every merged pull request leaves its branch behind')
+            if reviewed is None:
+                write_tsv(out / 'delete.tsv', DELETE_COLUMNS, doomed)
+                write_tsv(out / 'keep.tsv', KEEP_COLUMNS, kept)
+                print(f'lists written to {out}')
+                print('dry run: nothing was deleted. Read delete.tsv there, remove the row of any branch to hold, '
+                      'then run:')
+                print('  ' + next_command(args, out / 'delete.tsv'))
+                if args.remote and without_login(args.remote) != args.remote:
+                    print('note: the remote URL holds a login, which that line leaves out')
+                return 0
+        except KeyboardInterrupt:
+            print('\nstopped by Ctrl-C while reading; nothing was deleted')
+            return 130
+        return apply_reviewed(args, snap, verdicts, doomed, reviewed, remote, out, workdir)
 
 
 def test_rules():
@@ -627,6 +841,7 @@ def test_rules():
         'merged-dropped': 'a5', 'contained': 'c1', 'contained-recent': 'c8', 'closed': 'a6', 'no-pr': 'a7',
         'fork-twin': 'a8', 'reopened': 'a9', 'merged-then-contained': 'c2', 'merged-repushed': 'b1',
         'contained-new-branch': 'c3', 'fork-open-twin': 'b2', 'merged-twice': 'b3', 'closed-odd': 'b4',
+        'merged-unheld': 'b5', 'merged-aside-recent': 'c4', 'merged-week-less': 'd1', 'merged-week': 'd2',
     }
     pulls = [
         pull(1, 'open-head', 'x2', state='open'),
@@ -651,19 +866,26 @@ def test_rules():
         pull(20, 'merged-twice', 'b3'),
         pull(21, 'merged-twice', 'b3', when=new),
         dict(pull(22, 'closed-odd', 'b4', state='closed'), merge_commit='m1'),
+        pull(23, 'merged-unheld', 'b5'),
+        pull(24, 'merged-aside-recent', 'c4', base='stack-base', when=new),
+        pull(25, 'merged-week-less', 'd1', when=now - 7 * DAY + 60),
+        pull(26, 'merged-week', 'd2', when=now - 7 * DAY),
     ]
-    main_commits = {'m1': old, 'c1': old, 'c2': old, 'c3': old, 'c8': new, 'c9': old}
+    refs = {f"refs/pull/{p['number']}/head": p['head_sha'] for p in pulls}
+    refs['refs/pull/23/head'] = 'another-commit'
+    main_commits = {'m1': old, 'c1': old, 'c2': old, 'c3': old, 'c4': old, 'c8': new, 'c9': old}
     recent = {'merged-repushed': new, 'contained-new-branch': new, 'merged-clean': old}
     guard = workflow_guard(["on:\n  push:\n    branches: [main, 'wf/named']\n",
                             'on:\n  push:\n    branches:\n      - "release/*"\n      - "**"\n'])
-    got = classify(heads, 'main', {'guarded'}, pulls, main_commits, guard, recent, repo, now, 7)
+    got = classify(heads, 'main', {'guarded'}, pulls, main_commits, guard, recent, repo, now, 7, refs)
     want = {
         'main': 'keep', 'guarded': 'keep', 'open-head': 'keep', 'stack-base': 'keep', 'wf/named': 'keep',
         'release/1': 'keep', 'merged-clean': 'delete', 'merged-recent': 'keep', 'merged-moved': 'keep',
         'merged-elsewhere': 'keep', 'merged-dropped': 'keep', 'contained': 'delete', 'contained-recent': 'keep',
         'closed': 'keep', 'no-pr': 'keep', 'fork-twin': 'keep', 'reopened': 'keep',
         'merged-then-contained': 'delete', 'merged-repushed': 'keep', 'contained-new-branch': 'keep',
-        'fork-open-twin': 'keep', 'merged-twice': 'keep', 'closed-odd': 'keep',
+        'fork-open-twin': 'keep', 'merged-twice': 'keep', 'closed-odd': 'keep', 'merged-unheld': 'keep',
+        'merged-aside-recent': 'keep', 'merged-week-less': 'keep', 'merged-week': 'delete',
     }
     wrong = {b: (got[b][0], got[b][1]) for b in want if got[b][0] != want[b]}
     assert not wrong and set(got) == set(want), f'rules: {wrong}'
@@ -675,9 +897,14 @@ def test_rules():
     assert got['closed'][1] == got['closed-odd'][1] == 'pull request closed without merging', got['closed']
     assert got['merged-twice'][1] == 'merged less than 7 days ago', got['merged-twice']
     assert got['merged-repushed'][1] == got['contained-new-branch'][1] == 'branch changed on GitHub less than 7 days ago'
-    later = classify(heads, 'main', {'guarded'}, pulls, main_commits, guard, recent, repo, now + 30 * DAY, 7)
+    assert got['merged-aside-recent'][1] == 'merged less than 7 days ago', got['merged-aside-recent']
+    assert got['merged-unheld'][1].startswith('GitHub does not hold this commit'), got['merged-unheld']
+    unchecked = classify(heads, 'main', {'guarded'}, pulls, main_commits, guard, recent, repo, now, 7)
+    assert {b for b in got if unchecked[b] != got[b]} == {'merged-unheld'}, 'the pull request ref rule'
+    later = classify(heads, 'main', {'guarded'}, pulls, main_commits, guard, recent, repo, now + 30 * DAY, 7, refs)
     assert {b for b in later if later[b][0] != got[b][0]} == {
-        'merged-recent', 'contained-recent', 'merged-repushed', 'contained-new-branch', 'merged-twice'}, 'age rule'
+        'merged-recent', 'contained-recent', 'merged-repushed', 'contained-new-branch', 'merged-twice',
+        'merged-aside-recent', 'merged-week-less'}, 'age rule'
     assert later['merged-twice'][2] == 'refs/pull/21/head', later['merged-twice']
 
     real = slim_pull({'number': 7, 'state': 'closed', 'merged_at': '2001-09-09T01:46:40Z', 'merge_commit_sha': 'mm',
@@ -703,11 +930,38 @@ def test_rules():
         assert forms(branch), f'workflow guard misses {branch}'
     for branch in ('anything', 'other/x', 'rel/x', 'trainee'):
         assert not forms(branch), f'workflow guard holds {branch}'
+    odd = workflow_guard([
+        "on: {push: {branches: [main, 'rc/*'], paths: ['src/**']}, pull_request: {}}\n",
+        "x-lines: &lines\n  - 'line/**'\n  - stable\non:\n  push:\n    branches: *lines\n",
+        "on:\n  push:\n    ? branches\n    : ['hot/*']\n",
+        "on:\n  push:\n    branches:\n      -\n        'late/*'\n      - '**/nightly'\n      - 'a,b*'\n      - '!!bang'\n",
+        "on:\n  push:\n    branches: >-\n      folded/*\n",
+        "on:\n  push:\n    branches: [\n      'deep/**/end', \"v[0-9]+.x\"]\r\n    tags: ['t*']\n",
+        'on:\n  push:\n    branches:\n      - "esc/\\x2a\\u002a"\n      - "c\\\\+\\\\+/*"\n      - "sl\\/x*"\n',
+        "on:\n  push:\n    branches: [main,tight/*,'it''s/*']\n"])
+    for branch in ('rc/1', 'line/a/b', 'line', 'stable', 'hot/x', 'late/1', 'nightly', 'x/nightly', 'a,b1', '!bang',
+                   'folded/1', 'deep/end', 'deep/a/b/end', 'v12.x', 'esc/a/b', 'c++/fix', 'sl/x1', 'tight/1', "it's/x"):
+        assert odd(branch), f'workflow guard misses {branch}'
+    for branch in ('rcx', 'liner', 'hotter', 'later', 'folder', 'deepend', 'v.x', 'tx', 'escape', 'c/fix', 'slx1',
+                   'tighter', 'its/x'):
+        assert not odd(branch), f'workflow guard holds {branch}'
 
     page = ('HTTP/2.0 200 OK\r\nLink: <https://api.github.com/repos/o/r/activity?per_page=100&after=abc>; rel="next"'
             '\r\n\r\n[{"a": 1}]')
     assert split_page(page) == ('repos/o/r/activity?per_page=100&after=abc', [{'a': 1}]), split_page(page)
     assert split_page('HTTP/1.1 200 OK\nLink: <https://api.github.com/x?before=q>; rel="prev"\n\n[]') == (None, [])
+    loose = 'HTTP/2.0 200 OK\nlink: <https://h/x?page=1>; rel="prev", <https://h/x?page=3>; title="t"; rel=next\n\n[]'
+    assert split_page(loose) == ('x?page=3', []), split_page(loose)
+    try:
+        split_page('HTTP/2.0 200 OK\n\n<html>sign in to the network</html>')
+        raise AssertionError('an answer that is not JSON must stop the run')
+    except SystemExit as stop:
+        assert 'not JSON' in str(stop), stop
+    try:
+        split_page('HTTP/2.0 200 OK\n\n{"message": "Not Found"}')
+        raise AssertionError('an answer that is not a list must stop the run')
+    except SystemExit as stop:
+        assert 'did not hold a list' in str(stop), stop
 
     doomed = sorted((b, v[3], v[1], v[2]) for b, v in got.items() if v[0] == 'delete')
     listed = {'merged-clean': ('a1', ''), 'contained': ('older-tip', ''), 'open-head': ('x2', ''),
@@ -717,17 +971,63 @@ def test_rules():
     assert skipped == [('contained', 'older-tip', 'moved since the list was written'),
                        ('deleted-meanwhile', 'd1', GONE),
                        ('open-head', 'x2', 'no longer qualifies: has an open pull request')], skipped
+    for branch in ('main', 'guarded', 'open-head', 'stack-base'):  # the last refusal, should the rules ever slip
+        try:
+            apply_reviewed(None, {'pulls': pulls, 'default': 'main', 'protected': {'guarded'}}, got,
+                           [(branch, heads[branch], 'x', 'main')], {}, 'nowhere', Path('nowhere'), 'nowhere')
+            raise AssertionError(f'{branch} must never be deleted')
+        except SystemExit as stop:
+            assert 'must never be listed' in str(stop), stop
+    carried = {name: os.environ.get(name) for name in ('GIT_DIR', 'GIT_TERMINAL_PROMPT', 'GIT_TRACE')}
+    os.environ.update(GIT_DIR='somewhere-else/.git', GIT_TERMINAL_PROMPT='1', GIT_TRACE='1')  # as a shell may export them
+    try:
+        settings = surroundings({'EXTRA': '1'})
+    finally:
+        for name, value in carried.items():
+            os.environ.pop(name)
+            if value is not None:
+                os.environ[name] = value
+    assert 'GIT_DIR' not in settings and 'GIT_TRACE' not in settings, settings
+    assert settings['GIT_TERMINAL_PROMPT'] == '0' and settings['EXTRA'] == '1', settings
     odd = restore_command('https://example.invalid/r.git', "a$(b);c'd", 'abc', 'refs/pull/7/head')
     assert shlex.split(odd)[-1] == "abc:refs/heads/a$(b);c'd" and odd.count('&&') == 1, odd
     assert without_login('git push https://me:secret@github.com/o/r.git') == 'git push https://github.com/o/r.git'
     assert without_login('git@github.com:o/r.git') == 'git@github.com:o/r.git'
-    return 'rules: ok (23 branches, age and activity rules, workflow files, paging, reviewed list, restore command)'
+    plain = argparse.Namespace(repo=DEFAULT_REPO, remote=None, min_age_days=MIN_AGE_DAYS)
+    assert next_command(plain, 'a b/delete.tsv').endswith(" --apply 'a b/delete.tsv'"), next_command(plain, 'a b/delete.tsv')
+    given = argparse.Namespace(repo='o/r', remote='https://me:secret@github.com/o/r.git', min_age_days=14)
+    assert next_command(given, 'delete.tsv').endswith(
+        ' --apply delete.tsv --repo o/r --remote https://github.com/o/r.git --min-age-days 14'), next_command(given, 'x')
+    assert timestamp('2026-12-01T08:00:00Z') == timestamp('2026-12-01T08:00:00.123Z') == 1796112000, 'a time'
+    assert timestamp('2026-12-01T09:30:00+01:30') == 1796112000, 'a time with an offset'
+    for unreadable in ('yesterday', '2026-12-01 08:00:00', '2026-12-01T08:00:00', None):
+        try:
+            timestamp(unreadable)
+            raise AssertionError(f'{unreadable!r} must not pass for a time')
+        except SystemExit as stop:
+            assert 'cannot read' in str(stop), stop
+    for good, bad in (('0', '-1'), ('50', '+5'), ('007', ' 7'), ('999999999', '1_0'), ('7', '7.0')):
+        assert whole(good) == int(good), good
+        try:
+            whole(bad)
+            raise AssertionError(f'{bad!r} must not pass for a number')
+        except argparse.ArgumentTypeError:
+            pass
+    return 'rules: ok (27 branches, age and activity rules, workflow files, paging, reviewed list, restore command)'
+
+
+def lenient(git, bare):
+    """Let a throwaway repository take deletes, rewinds and push options, whatever this computer's git settings say."""
+    for setting, value in (('receive.denyDeletes', 'false'), ('receive.denyNonFastForwards', 'false'),
+                           ('receive.advertisePushOptions', 'true')):
+        run(git + [f'--git-dir={bare}', 'config', setting, value])
 
 
 def test_leases(tmp, git):
     """Real lease deletes against a throwaway local repository."""
     origin, work, pusher = tmp / 'origin.git', tmp / 'work', tmp / 'pusher.git'
     run(git + ['init', '--quiet', '--bare', str(origin)])
+    lenient(git, origin)
     run(git + ['init', '--quiet', '--bare', str(pusher)])
     run(git + ['init', '--quiet', str(work)])
     run(git + ['commit', '--quiet', '--allow-empty', '-m', 'one'], cwd=work)
@@ -739,14 +1039,26 @@ def test_leases(tmp, git):
     listing = tmp / 'delete.tsv'
     write_tsv(listing, DELETE_COLUMNS, [('gone-a', first, 'reason', 'main'), ('feat/gone-b', first)])
     assert read_reviewed(listing) == {'gone-a': (first, 'main'), 'feat/gone-b': (first, '')}, 'reviewed list'
-    listing.write_text('gone-a\tnot-a-commit\n', encoding='utf-8')
-    try:
-        read_reviewed(listing)
-        raise AssertionError('a row without a commit must stop the run')
-    except SystemExit:
-        pass
+    header = '\t'.join(DELETE_COLUMNS)
+    listing.write_text(f'\ufeff{header} \t\r\n\r\ngone-a\t{first}\tr\tmain\r\n', encoding='utf-8')
+    assert read_reviewed(listing) == {'gone-a': (first, 'main')}, 'a list saved with a byte-order mark and CRLF'
+    for label, body in (('a row without a commit', f'{header}\ngone-a\tnot-a-commit\n'),
+                        ('a name with a space', f'{header}\ngone-a \t{first}\n'),
+                        ('a name with a control character', f'{header}\ngone\x00-a\t{first}\n'),
+                        ('a row without a name', f'{header}\n\t{first}\n'),
+                        ('a list without its header', f'gone-a\t{first}\n'),
+                        ('a keep.tsv in place of the list', '\t'.join(KEEP_COLUMNS) + f'\ngone-a\t{first}\twhy\n'),
+                        ('a branch named twice', f'{header}\ngone-a\t{first}\ngone-a\t{first}\n'),
+                        ('an empty file', '')):
+        listing.write_text(body, encoding='utf-8')
+        try:
+            read_reviewed(listing)
+            raise AssertionError(f'{label} must stop the run')
+        except SystemExit as stop:
+            assert str(stop).startswith('FAILED'), stop
     before = remote_heads(str(origin))
-    would, _ = delete_batch(str(origin), [('spared', first), ('moved', first)], pusher, rehearse=True)
+    would, why = delete_batch(str(origin), [('spared', first), ('moved', first)], pusher, rehearse=True)
+    assert set(would) == {'spared', 'moved'}, f'git cannot push from this computer as it is set up: {why}'
     assert would['spared'][0] and not would['moved'][0] and remote_heads(str(origin)) == before, would
     answers, _ = delete_batch(str(origin), [('gone-a', first), ('feat/gone-b', first), ('moved', first),
                                             ('never-existed', first)], pusher)
@@ -758,7 +1070,7 @@ def test_leases(tmp, git):
     nothing, failure = delete_batch(str(tmp / 'unreachable.git'), [('moved', first)], pusher)
     assert nothing == {} and failure.startswith('fatal:'), (nothing, failure)
     subprocess.run(restore_command(str(origin), 'gone-a', first, 'main'), shell=True, cwd=work, check=True,
-                   capture_output=True)
+                   capture_output=True, env=surroundings())
     assert remote_heads(str(origin)).get('gone-a') == first, 'restore command'
     return 'lease deletes: ok (2 deleted, a moved branch and a missing one refused, a rehearsal deletes nothing)'
 
@@ -769,6 +1081,7 @@ def test_runs(tmp, git):
     origin, work, restorer = tmp / 'hub.git', tmp / 'work', tmp / 'restorer'
     for folder in (origin, work, restorer):
         run(git + ['init', '--quiet'] + (['--bare'] if folder == origin else []) + [str(folder)])
+    lenient(git, origin)
     tree = run(git + ['write-tree'], cwd=work).stdout.strip()
 
     def iso(days):
@@ -798,34 +1111,48 @@ def test_runs(tmp, git):
         tips[branch] = commit(branch, 33, m0)
         pulls.append(pull(number, branch, tips[branch], merged=30, merge=m1))
         put(tips[branch], f'refs/pull/{number}/head')
+    tips['unheld'] = commit('unheld', 33, m0)  # merged, yet GitHub's pull request ref holds another commit
     pulls += [pull(5, 'draft', tips['draft'], state='open'),
-              pull(6, 'recent-merge', tips['recent-merge'], merged=2, merge=m2)]
-    late = pull(7, 'squashed-3', tips['squashed-3'], state='open')
+              pull(6, 'recent-merge', tips['recent-merge'], merged=2, merge=m2),
+              pull(8, 'unheld', tips['unheld'], merged=30, merge=m1)]
+    put(tips['draft'], 'refs/pull/5/head')
+    put(tips['recent-merge'], 'refs/pull/6/head')
+    put(m0, 'refs/pull/8/head')
     for branch, sha in tips.items():
         put(sha, f'refs/heads/{branch}')
-    state = {'open_reads': 0, 'late': False, 'lose': None, 'then_dark': False, 'dark': False, 'interrupt': False,
-             'no_push': False, 'log': None, 'shift': None, 'vanish': None, 'shifted': None}
+    # late: a branch that gets an open pull request once open pull requests have been read late_after times
+    state = {'open_reads': 0, 'late': None, 'late_after': 1, 'lose': None, 'then_dark': False, 'dark': False,
+             'interrupt': False, 'no_push': False, 'log': None, 'shift': None, 'vanish': None, 'shifted': None,
+             'hold': None, 'drop': None, 'reject': None, 'clock': 0, 'cut_pulls': False, 'cut_feed': False, 'jam': None,
+             'no_pulls': False, 'no_date': False, 'loops': 0, 'revive': None}
 
     def canned(path, *flags):
-        def paged(items, size):
+        def paged(items, size, cut=False):
             at = int(dict(part.split('=') for part in path.split('?')[1].split('&')).get('page', 1))
             onward = f'Link: <https://api.github.com/{path.split("&page=")[0]}&page={at + 1}>; rel="next"\r\n'
-            return (f'HTTP/2.0 200 OK\r\n{onward if at * size < len(items) else ""}\r\n'
+            return (f'HTTP/2.0 200 OK\r\n{onward if at * size < len(items) and not cut else ""}\r\n'
                     + json.dumps(items[(at - 1) * size:at * size]))
 
         if path == 'repos/Owner/Repo':
-            return json.dumps({'default_branch': 'main', 'delete_branch_on_merge': False})
+            clock = format_datetime(datetime.fromtimestamp(now + state['clock'], timezone.utc), usegmt=True)
+            return f"HTTP/2.0 200 OK\r\n{'' if state['no_date'] else f'Date: {clock}'}\r\n\r\n" + json.dumps({
+                'default_branch': 'main', 'delete_branch_on_merge': False, 'created_at': iso(400)})
+        if '/loop?' in path:  # a page whose link to the next page is the page itself
+            state['loops'] += 1
+            assert state['loops'] < 5, 'a page that links to itself is read again and again'
+            return f'HTTP/2.0 200 OK\r\nLink: <https://api.github.com/{path}>; rel="next"\r\n\r\n[]'
         if '/branches?' in path:
             return paged([{'name': 'shielded'}], 100)
         if '/pulls?state=open' in path:
             state['open_reads'] += 1
-            also = [late] if state['late'] and state['open_reads'] > 1 else []
-            return paged([p for p in pulls if p['state'] == 'open'] + also, 100)
-        if '/pulls?state=all' in path:
-            return paged(pulls, 4)  # pages far shorter than the 100 asked for, as GitHub may send
+            also = [pull(7, state['late'], tips[state['late']], state='open')] \
+                if state['late'] and state['open_reads'] > state['late_after'] else []
+            return paged([] if state['no_pulls'] else [p for p in pulls if p['state'] == 'open'] + also, 100)
+        if '/pulls?state=all' in path:  # pages far shorter than the 100 asked for, as GitHub may send
+            return paged([] if state['no_pulls'] else pulls, 4, cut=state['cut_pulls'])
         if '/activity?' in path:
-            return paged([{'ref': 'refs/heads/fresh', 'timestamp': iso(1)},
-                          {'ref': 'refs/heads/wip', 'timestamp': iso(20)}], 100)
+            return paged([{'ref': 'refs/heads/fresh', 'timestamp': iso(1)}] + ([] if state['cut_feed'] else [
+                {'ref': 'refs/heads/wip', 'timestamp': iso(20)}, {'ref': 'refs/heads/main', 'timestamp': iso(90)}]), 100)
         if path.endswith('/contents/.github/workflows?ref=main'):
             return json.dumps([{'type': 'file', 'path': '.github/workflows/deploy.yml'}])
         if path.endswith('/contents/.github/workflows/deploy.yml?ref=main'):
@@ -846,6 +1173,16 @@ def test_runs(tmp, git):
             put(state['shifted'], f"refs/heads/{state['shift']}")
         if f":refs/heads/{state['vanish']}" in cmd and deleting:  # someone else deletes it just before
             real['run'](git + ['push', '--quiet', str(origin), f":refs/heads/{state['vanish']}"], cwd=work)
+        if state['revive'] and f":refs/heads/{state['revive'][0]}" in cmd and deleting:  # a deleted branch is pushed back
+            put(tips[state['revive'][1]], f"refs/heads/{state['revive'][1]}")
+        if state['drop'] and deleting:  # someone deletes a branch that this run leaves alone
+            real['run'](git + ['push', '--quiet', str(origin), f":refs/heads/{state.pop('drop')}"], cwd=work)
+            state['drop'] = None
+        if f":refs/heads/{state['hold']}" in cmd and deleting:  # stopped in mid-push: the delete is still on its way
+            raise KeyboardInterrupt
+        if f":refs/heads/{state['reject']}" in cmd and deleting:
+            return subprocess.CompletedProcess(cmd, 1, f"To {origin}\n!\t:refs/heads/{state['reject']}\t[remote rejected] "
+                                                       '(pre-receive hook declined)\nDone\n', 'error: failed to push\n')
         if f":refs/heads/{state['lose']}" in cmd and deleting:
             real['run'](cmd, check=False, cwd=cwd, env=env)  # the delete reaches the repository, the answer is lost
             if state['interrupt']:
@@ -855,6 +1192,13 @@ def test_runs(tmp, git):
         if state['dark'] and 'ls-remote' in cmd:
             raise SystemExit('FAILED (128): git ls-remote\nfatal: Could not resolve host')
         return real['run'](cmd, check=check, cwd=cwd, env=env)
+
+    def jammed(path, columns, rows):
+        if path.name == 'restore.tsv' and state['jam'] is not None:  # the disk fills up after `jam` saves of the log
+            state['jam'] -= 1
+            if state['jam'] < 0:
+                raise OSError(28, 'No space left on device')
+        return real['write_tsv'](path, columns, rows)
 
     def go(*argv):
         state.update(open_reads=0, log=Path(argv[argv.index('--out') + 1]) / 'restore.tsv')
@@ -876,10 +1220,10 @@ def test_runs(tmp, git):
     def bring_back(folder, *branches):
         for branch in branches:
             subprocess.run(table(folder / 'restore.tsv')[branch][3], shell=True, cwd=restorer, check=True,
-                           capture_output=True)
+                           capture_output=True, env=surroundings())
 
-    real = {'run': run, 'gh': gh, 'BATCH': BATCH}
-    globals().update(run=unreliable, gh=canned)
+    real = {'run': run, 'gh': gh, 'BATCH': BATCH, 'write_tsv': write_tsv}
+    globals().update(run=unreliable, gh=canned, write_tsv=jammed)
     try:
         code, said = go('--out', tmp / 'dry')
         listed, kept = table(tmp / 'dry' / 'delete.tsv'), table(tmp / 'dry' / 'keep.tsv')
@@ -890,14 +1234,42 @@ def test_runs(tmp, git):
             'main': 'default branch', 'named': 'named in a workflow file', 'draft': 'has an open pull request',
             'shielded': 'protected branch',
             'fresh': 'branch changed on GitHub less than 7 days ago', 'recent-merge': 'merged less than 7 days ago',
+            'unheld': "GitHub does not hold this commit under the merged pull request's refs/pull/<number>/head",
             'wip': 'no pull request'}, kept
         reviewed = tmp / 'dry' / 'delete.tsv'
+        assert f"--apply {shlex.quote(str(reviewed))} --repo Owner/Repo --remote {shlex.quote(str(origin))}\n" in said, said
+
+        state.update(clock=-30 * DAY)  # this computer's clock a month ahead: ages go by GitHub's clock all the same
+        code, said = go('--out', tmp / 'clock')
+        assert code == 0 and sorted(table(tmp / 'clock' / 'delete.tsv')) == ['pointer'] and 'ahead of GitHub' in said, said
+        state.update(clock=0, cut_pulls=True)  # each list cut short stops the run
+        code, said = go('--out', tmp / 'cut')
+        assert str(code).startswith('FAILED: the list of pull requests from GitHub ends at #5'), (code, said)
+        state.update(cut_pulls=False, cut_feed=True)
+        code, said = go('--out', tmp / 'cut')
+        assert str(code).startswith('FAILED: the activity feed from GitHub ended'), (code, said)
+        assert list(recent_activity('Owner/Repo', now - 7 * DAY, now - 2 * DAY)) == ['fresh'], 'a young repository'
+        state.update(cut_feed=False, no_pulls=True)
+        code, said = go('--out', tmp / 'cut')
+        assert str(code).startswith('FAILED: GitHub returned no branches or no pull requests'), (code, said)
+        state.update(no_pulls=False, no_date=True)
+        code, said = go('--out', tmp / 'cut')
+        assert str(code).startswith("FAILED: GitHub's answer does not say what time it is"), (code, said)
+        state.update(no_date=False)
+        assert not (tmp / 'cut' / 'delete.tsv').exists(), 'a stopped run must not write a list'
+        try:
+            gh_list('repos/Owner/Repo/loop?x=1')
+            raise AssertionError('a page that links to itself must stop the run')
+        except SystemExit as stop:
+            assert 'same page' in str(stop), stop
 
         code, said = go('--apply', reviewed, '--limit', 1, '--out', tmp / 'one')
         assert code == 0 and sorted(set(tips) - set(remote_heads(str(origin)))) == ['pointer'], said
         first = table(tmp / 'one' / 'restore.tsv')
         assert first['pointer'][1] == 'deleted' and first['pointer'][3].startswith('git fetch'), first
         assert first['squashed'][1:] == ['left alone', 'not tried: beyond --limit 1', ''], first
+        assert said.count('for example, this brings back') == 1, said
+        assert f"this brings back pointer, whose commit GitHub keeps in main:\n  {first['pointer'][3]}\n" in said, said
         assert sorted(path.name for path in (tmp / 'one').iterdir()) == ['refs-before.tsv', 'restore.tsv'], 'files'
         before = table(tmp / 'one' / 'refs-before.tsv')
         assert before['refs/heads/pointer'] == [m0] and before['refs/pull/2/head'] == [tips['squashed-2']], before
@@ -907,7 +1279,7 @@ def test_runs(tmp, git):
         moved = commit('more work', 0, tips['squashed'])
         put(moved, 'refs/heads/squashed')
         run(git + ['push', '--quiet', str(origin), ':refs/heads/squashed-2'], cwd=work)
-        state['late'] = True
+        state['late'] = 'squashed-3'
         code, said = go('--apply', reviewed, '--out', tmp / 'dry')  # the dry run's own folder: its lists must survive
         assert table(reviewed) == listed and table(tmp / 'dry' / 'keep.tsv') == kept, 'the reviewed list was rewritten'
         assert code == 0 and outcomes(tmp / 'dry') == {
@@ -921,7 +1293,7 @@ def test_runs(tmp, git):
         assert remote_heads(str(origin)) == dict(tips, squashed=moved), 'the restore commands'
 
         globals().update(BATCH=1)
-        state.update(late=False, lose='squashed-2')
+        state.update(late=None, lose='squashed-2')
         code, said = go('--apply', reviewed, '--out', tmp / 'three')
         assert code == 1 and 'STOPPED EARLY' in said and outcomes(tmp / 'three') == {
             'pointer': 'deleted', 'squashed': 'left alone', 'squashed-2': 'deleted', 'squashed-3': 'left alone',
@@ -964,24 +1336,106 @@ def test_runs(tmp, git):
             'pointer': 'deleted', 'squashed': 'left alone', 'squashed-2': 'already gone', 'squashed-3': 'left alone',
             'squashed-4': 'deleted'}, said
         assert 'changed or went away' in eighth['squashed-3'][2] and not eighth['squashed-3'][3], eighth
+        for branch, place in (('pointer', 'in main'), ('squashed-4', 'under its pull request')):  # one example of each
+            assert f'this brings back {branch}, whose commit GitHub keeps {place}:\n  {eighth[branch][3]}\n' in said, said
+        assert said.count('for example, this brings back') == 2, said
         assert remote_heads(str(origin)).get('squashed-3') == state['shifted'], 'a branch pushed to just before its delete'
         bring_back(tmp / 'eight', 'pointer', 'squashed-2', 'squashed-4')
         assert remote_heads(str(origin)) == dict(tips, squashed=moved, **{'squashed-3': state['shifted']}), 'restore'
+
+        put(tips['squashed-3'], 'refs/heads/squashed-3')
+        state.update(shift=None, vanish=None, hold='squashed-2')  # stopped in mid-push; the delete lands afterwards
+        code, said = go('--apply', reviewed, '--out', tmp / 'nine')
+        ninth = table(tmp / 'nine' / 'restore.tsv')
+        assert code == 130 and '1 deletes were sent and not confirmed' in said, said
+        assert ninth['squashed-2'][1] == 'unknown' and 'may yet go' in ninth['squashed-2'][2], ninth
+        assert ninth['squashed-2'][3].startswith('git fetch') and ninth['pointer'][1] == 'deleted', ninth
+        assert ninth['squashed-3'][1:] == ['left alone', 'not tried: the run stopped before its batch', ''], ninth
+        real['run'](git + ['push', '--quiet', str(origin), ':refs/heads/squashed-2'], cwd=work)
+
+        state.update(hold=None, late='squashed-4', late_after=2, drop='squashed')  # a pull request before batch two
+        code, said = go('--apply', reviewed, '--out', tmp / 'ten')
+        tenth = table(tmp / 'ten' / 'restore.tsv')
+        assert code == 0 and {b: cells[1] for b, cells in tenth.items()} == {
+            'pointer': 'already gone', 'squashed': 'already gone', 'squashed-2': 'already gone',
+            'squashed-3': 'deleted', 'squashed-4': 'left alone'}, said
+        assert tenth['squashed-4'][2] == 'an open pull request now uses this branch', tenth
+        assert 'refs-before.tsv' in tenth['squashed'][2] and not tenth['squashed'][3], tenth
+        assert tenth['squashed-2'][3] == ninth['squashed-2'][3], 'the unknown row already held the way back'
+        bring_back(tmp / 'nine', 'pointer', 'squashed-2')
+        bring_back(tmp / 'ten', 'squashed-3')
+        put(moved, 'refs/heads/squashed')
+        assert remote_heads(str(origin)) == dict(tips, squashed=moved), 'the restore commands of a stopped run'
+
+        state.update(late=None, late_after=1, reject='squashed-4')
+        code, said = go('--apply', reviewed, '--out', tmp / 'eleven')
+        eleventh = table(tmp / 'eleven' / 'restore.tsv')
+        assert code == 0 and eleventh['squashed-4'][1:] == [
+            'left alone', 'the delete was refused: [remote rejected] (pre-receive hook declined)', ''], said
+        bring_back(tmp / 'eleven', 'pointer', 'squashed-2', 'squashed-3')
+
+        state.update(reject=None, jam=3)  # the log cannot be saved before batch two: that batch is not sent
+        code, said = go('--apply', reviewed, '--out', tmp / 'twelve')
+        twelfth = table(tmp / 'twelve' / 'restore.tsv')
+        assert code == 1 and 'No space left on device' in said and 'not confirmed' not in said, said
+        assert f'  pointer | {m0} | deleted | ' in said, 'the rows a full disk kept out of the log are printed'
+        assert twelfth['pointer'][1] == 'deleted' and twelfth['squashed-2'][1:] == [
+            'left alone', 'not tried: the run stopped before its batch', ''], twelfth
+        assert sorted(set(tips) - set(remote_heads(str(origin)))) == ['pointer'], 'a batch sent without its record'
+        state.update(jam=None)
+        bring_back(tmp / 'twelve', 'pointer')
+
+        state.update(revive=('squashed-2', 'pointer'))  # someone pushes pointer back while the run goes on
+        code, said = go('--apply', reviewed, '--out', tmp / 'thirteen')
+        thirteenth = table(tmp / 'thirteen' / 'restore.tsv')
+        assert code == 0 and {b: cells[1] for b, cells in thirteenth.items()} == {
+            'pointer': 'deleted', 'squashed': 'left alone', 'squashed-2': 'deleted', 'squashed-3': 'deleted',
+            'squashed-4': 'deleted'}, said
+        assert 'on GitHub again' in thirteenth['pointer'][2] and "again, pushed back by someone: ['pointer']" in said, said
+        assert said.count('for example, this brings back') == 1 and 'this brings back squashed-2,' in said, said
+        state.update(revive=None)
+        bring_back(tmp / 'thirteen', 'squashed-2', 'squashed-3', 'squashed-4')
+        assert remote_heads(str(origin)) == dict(tips, squashed=moved), 'a branch pushed back mid-run'
+
+        ghosts = tmp / 'ghosts.tsv'  # rows nobody reviewed: no command is written unless GitHub holds the commit there
+        write_tsv(ghosts, DELETE_COLUMNS, [
+            ('ghost-a', m0, 'x', f'main; touch {tmp}/planted'), ('ghost-b', m0, 'x', 'main'),
+            ('ghost-c', tips['wip'], 'x', 'main'), ('ghost-d', tips['squashed'], 'x', 'refs/pull/9/head'),
+            ('ghost-e', tips['squashed-2'], 'x', 'refs/pull/2/head'),
+            ('squashed', tips['squashed'], 'x', 'refs/pull/1/head')])
+        code, said = go('--apply', ghosts, '--out', tmp / 'ghosts')
+        rows = table(tmp / 'ghosts' / 'restore.tsv')
+        assert code == 0 and remote_heads(str(origin)) == dict(tips, squashed=moved), said
+        assert [bool(rows[b][3]) for b in ('ghost-a', 'ghost-b', 'ghost-c', 'ghost-d', 'ghost-e', 'squashed')] == [
+            False, True, False, False, True, False], rows
+        assert rows['squashed'][1] == 'left alone' and {rows[b][1] for b in rows if b != 'squashed'} == {'already gone'}
     finally:
         globals().update(real)
-    return ('whole runs: ok (dry run, --limit, a moved branch, a late pull request, a lost answer, GitHub out of '
-            'reach, an interrupt, a refused login, a push and a delete by someone else mid-run; every restore command '
-            'worked)')
+    return ('whole runs: ok (dry run, GitHub\'s clock, lists cut short or empty, --limit, a moved branch, a late pull '
+            'request, a lost answer, GitHub out of reach, an interrupt, a delete that lands after the run, a refused '
+            'login, a refused delete, a log that cannot be written, a push, a delete and a restore by someone else '
+            'mid-run, rows nobody reviewed; every restore command worked)')
 
 
 def self_test():
     """Offline: nothing here reaches GitHub. Everything runs against repositories in a temporary folder."""
     git = ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false',
-           '-c', 'init.defaultBranch=main']
-    print(test_rules())
-    with tempfile.TemporaryDirectory(prefix='branch-prune-test-') as tmp:
-        print(test_leases(Path(tmp).resolve(), git))
-        print(test_runs(Path(tmp).resolve(), git))
+           '-c', 'init.defaultBranch=main', '-c', 'core.hooksPath=/dev/null']
+    try:
+        print(test_rules())
+        with tempfile.TemporaryDirectory(prefix='branch-prune-test-') as tmp:
+            print(test_leases(Path(tmp).resolve(), git))
+            print(test_runs(Path(tmp).resolve(), git))
+    except KeyboardInterrupt:
+        print('\nself-test stopped by Ctrl-C; nothing on GitHub was touched')
+        return 130
+    except (Exception, SystemExit) as problem:  # two plain lines in place of a traceback
+        lines = ' > '.join(str(frame.lineno) for frame in traceback.extract_tb(problem.__traceback__)
+                           if Path(frame.filename).name == Path(__file__).name)
+        print(f'self-test FAILED (lines {lines} of this script): {type(problem).__name__}: {problem}')
+        print('The self-test works on throwaway local repositories: nothing on GitHub was touched. '
+              'Do not use --apply from this computer until it passes.')
+        return 1
     print(f'self-test passed with {run(["git", "--version"]).stdout.strip()} and Python {sys.version.split()[0]}')
     return 0
 

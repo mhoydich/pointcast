@@ -3,7 +3,7 @@
 This is the current rulebook for Claude Code, Codex, and any other agent
 working on PointCast, whether from Mike's iMac or from a cloud session. It
 replaces older advice in `AGENTS.md` and `README.md` wherever they disagree.
-Last revised 2026-11-11.
+Last revised 2026-12-08.
 
 ## 1. Work in a worktree, and remove it when the PR merges
 
@@ -107,14 +107,19 @@ the link breaks when the branch goes.
 
 - The repository setting *Automatically delete head branches* (Settings →
   General → Pull Requests) removes a branch when its PR merges. Until it is
-  on, merged branches pile up: 2,339 branches for 293 open PRs on 2026-12-08.
+  on, merged branches pile up: on 2026-12-08 the repository had 2,339
+  branches for 293 open PRs, about 1,200 of them left behind by merged PRs.
 - `python3 scripts/prune-remote-branches.py` lists the branches whose work is
   already in main (the rules are at the top of the script) and writes
   `delete.tsv`. It deletes nothing. `--apply <that delete.tsv>` deletes the
-  listed branches that still qualify, and `restore.tsv` in its output folder
-  holds the command that brings each one back. `--self-test` rehearses all of
-  it on throwaway local repositories. Run the apply on the iMac, inside a
-  clone: a Claude cloud session cannot delete branches.
+  listed branches that still qualify; to hold a branch, remove its row first.
+  `restore.tsv` in the run's output folder says what happened to every listed
+  branch and holds the command that brings each deleted one back; the run
+  prints one or two of those commands as examples. A row marked `unknown` is
+  a delete that was sent and not confirmed: run the same command again.
+  `--self-test` rehearses all of it on throwaway local repositories. Run the
+  apply on the iMac, inside a clone: a Claude cloud session cannot delete
+  branches.
 - The list reviewed on 2026-12-08 is
   `docs/audits/2026-12-08-branch-prune-list.tsv`.
 - Don't push every local branch to GitHub. On 2026-11-29 (UTC) a bulk push
