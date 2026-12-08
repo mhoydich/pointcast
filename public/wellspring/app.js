@@ -284,11 +284,40 @@ function pickStyle(theme, seed) {
   if (/solar|city|bridge|arch|future/.test(l)) return 'solarpunk-arch';
   return STYLES[seed % STYLES.length];
 }
+const ARTWORK_BY_ID = new Map();
+
 function renderArtHtml(art, w = 640, h = 400) {
-  return (art.kind === 'image' && art.imageUrl)
-    ? `<img src="${art.imageUrl}" alt="${escapeHtml(art.title)}" loading="lazy">`
-    : renderArtworkSVG(art, { width: w, height: h });
+  if (art?.id) ARTWORK_BY_ID.set(art.id, art);
+  if (art.kind === 'image' && art.imageUrl) {
+    const fallbacks = Array.isArray(art.imageFallbacks)
+      ? art.imageFallbacks.filter((u) => u && u !== art.imageUrl)
+      : [];
+    const fbAttr = fallbacks.length ? ` data-fallbacks="${escapeHtml(JSON.stringify(fallbacks))}"` : '';
+    return `<img src="${escapeHtml(art.imageUrl)}" alt="${escapeHtml(art.title)}" loading="lazy" referrerpolicy="no-referrer" data-ws-art-id="${escapeHtml(art.id || '')}" data-ws-w="${w}" data-ws-h="${h}"${fbAttr}>`;
+  }
+  return renderArtworkSVG(art, { width: w, height: h });
 }
+
+document.addEventListener('error', (ev) => {
+  const img = ev.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.wsArtId) return;
+  let queue = [];
+  try { queue = JSON.parse(img.dataset.fallbacks || '[]'); } catch {}
+  const nextUrl = queue.shift();
+  img.dataset.fallbacks = JSON.stringify(queue);
+  if (nextUrl) {
+    img.src = nextUrl;
+    return;
+  }
+  const art = ARTWORK_BY_ID.get(img.dataset.wsArtId);
+  if (art && img.parentElement) {
+    const w = Number(img.dataset.wsW) || 640;
+    const h = Number(img.dataset.wsH) || 400;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderArtworkSVG(art, { width: w, height: h });
+    if (wrap.firstElementChild) img.replaceWith(wrap.firstElementChild);
+  }
+}, true);
 function syncMeUI() {
   const url = `https://noun.pics/${state.me.nounId}.svg`;
   $('me-avatar').src = url;
@@ -420,6 +449,7 @@ function normalizeExternalItemToPost(item, idx) {
     kind: item.imageUrl ? 'image' : 'generative',
     source: item.source,
     imageUrl: item.imageUrl || '',
+    imageFallbacks: Array.isArray(item.imageFallbacks) ? item.imageFallbacks : [],
     seed: hashStr(item.id),
     style: isTezos ? 'geometric-mosaic' : 'postcard-horizon',
     title: item.title,

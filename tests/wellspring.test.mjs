@@ -128,10 +128,24 @@ test('/api/wellspring-live reports V2 multi-engine models (gpt-realtime-2.1, gpt
 });
 
 test('/api/wellspring-sources bridges Tezos & Tumblr catalog, IPFS resolution, and RSS parsing', async () => {
-  const { handleWellspringSourcesRequest, resolveIpfsUrl, parseTumblrRss } = await import(path.join(ROOT, 'functions/api/wellspring-sources.ts'));
+  const { handleWellspringSourcesRequest, resolveIpfsUrl, resolveTezosMedia, cleanTezosText, parseTumblrRss } = await import(path.join(ROOT, 'functions/api/wellspring-sources.ts'));
 
-  assert.equal(resolveIpfsUrl('ipfs://bafy123'), 'https://ipfs.io/ipfs/bafy123');
-  assert.equal(resolveIpfsUrl('ipfs://ipfs/bafy456'), 'https://ipfs.io/ipfs/bafy456');
+  assert.equal(resolveIpfsUrl('ipfs://bafy123'), 'https://ipfs.filebase.io/ipfs/bafy123');
+  assert.equal(resolveIpfsUrl('ipfs://ipfs/bafy456'), 'https://ipfs.filebase.io/ipfs/bafy456');
+  assert.equal(cleanTezosText('\u0005\u0001\\u0000\\u0000\\u0000\u000bCeramic Mug'), 'Ceramic Mug');
+  assert.equal(cleanTezosText('\u0005\u0001\\u0000\\u0000\\u0000\tNoun 1124'), 'Noun 1124');
+
+  const edMedia = resolveTezosMedia('KT1Qc77qoVQadgwCqrqscWsgQ75aa3Rt1MrP', '42', {
+    displayUri: 'ipfs://bafybeich7a6vsrtp4q2lcd33irswndcylyuwsq6nxmkipkplym4nd4xuji',
+  });
+  assert.equal(edMedia.imageUrl, 'https://assets.objkt.media/file/assets-003/KT1Qc77qoVQadgwCqrqscWsgQ75aa3Rt1MrP/42/thumb400');
+  assert.ok(edMedia.imageFallbacks.includes('https://ipfs.filebase.io/ipfs/bafybeich7a6vsrtp4q2lcd33irswndcylyuwsq6nxmkipkplym4nd4xuji'));
+
+  const mugMedia = resolveTezosMedia('KT1JQ3AjzFvMnjZ9mGqrM13aj8LQBx9JpoXt', '1', {});
+  assert.equal(mugMedia.imageUrl, '/images/coffee-mugs/espresso.svg');
+
+  const nounMedia = resolveTezosMedia('KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh', '1124', {});
+  assert.equal(nounMedia.imageUrl, 'https://noun.pics/1124.svg');
 
   const rss = parseTumblrRss(
     '<rss><channel><title>ARCHatlas</title><item><title>Coastal Arch &amp; Sun</title><link>https://archatlas.tumblr.com/post/42</link><description><![CDATA[<img src="https://64.media.tumblr.com/a.jpg"><p>El Segundo concrete pavilion</p>]]></description><category>architecture</category></item></channel></rss>',
