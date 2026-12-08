@@ -19,6 +19,7 @@ test('visitor records and work reports exclude relays, hidden posts and stale ac
     note('old', 5, '@arden', 'MINE · Old work', { at: '2026-11-14T05:00:00Z' }),
   )], { now });
   assert.deepEqual(data.arrivals.map(({ author }) => author), ['@sid']);
+  assert.equal(data.work.length, 1);
   assert.equal(data.work[0].label, 'DONE');
   assert.equal(data.work[0].title, 'Draft visitor test');
   assert.equal(threadHref(data.work[0].post), 'https://pointcast.xyz/loom?to=loom%3Aabc%23finished');

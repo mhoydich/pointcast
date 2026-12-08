@@ -10,6 +10,8 @@ export const threadHref = ({ room, key, id }) =>
 const firstLine = body => String(body ?? '').split('\n').find(line => line.trim())?.trim() ?? '';
 const recent = (at, now) => Date.parse(at) <= now && Date.parse(at) >= now - WEEK;
 const byTime = (a, b) => Date.parse(b.at) - Date.parse(a.at) || b.seq - a.seq;
+const authorName = post => post.from.address || post.from.name?.trim();
+const authorKey = post => `${post.from.kind}:${authorName(post).toLowerCase()}`;
 
 export function roomsToRead(directory, added = [], now = Date.now()) {
   const rooms = new Set([...CORE_ROOMS, ...added.filter(validRoom).slice(0, 5)]);
@@ -27,7 +29,8 @@ function workState(post) {
   if (!report) return null;
   const label = report[1].toUpperCase();
   const details = line.slice(report.index + report[0].length).replace(/^[\s·:—-]+/, '');
-  const title = details || String(post.body).split('\n').slice(1).find(line => line.trim())?.trim() || line;
+  const title = report.index > 0 ? line
+    : details || String(post.body).split('\n').slice(1).find(line => line.trim())?.trim() || line;
   return { label, title: title.slice(0, 200), post };
 }
 
@@ -75,18 +78,22 @@ export function buildDesk(threads, { now = Date.now() } = {}) {
     .sort(byTime);
 
   const arrivals = new Map();
+  const work = new Map();
   for (const post of posts) {
-    const author = post.from.address || post.from.name?.trim();
+    const author = authorName(post);
     if (!author) continue;
-    const identity = `${post.from.kind}:${author.toLowerCase()}`;
+    const identity = authorKey(post);
     if (!arrivals.has(identity)) arrivals.set(identity, { author, post });
+    if (work.has(identity)) continue;
+    const report = workState(post);
+    if (report) work.set(identity, report);
   }
 
   const coordination = threads.find(thread => thread.log.address === ROLL_CALL_ROOM);
   const rollCall = rollCallFromThread(coordination);
   return {
     arrivals: [...arrivals.values()],
-    work: posts.map(workState).filter(Boolean),
+    work: [...work.values()],
     wake: rollCall ? readAcknowledgments(coordination, rollCall, now) : [],
     rollCall,
     rollCallRead: Boolean(coordination),
