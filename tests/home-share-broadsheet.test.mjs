@@ -63,8 +63,9 @@ test('Broadsheet share card Astro route emits standard OG/Twitter cards without 
   assert.doesNotMatch(route, /\bframe=/);
 });
 
-test('index.astro mounts Pass 2 Broadsheet layout while keeping Rainy Sunday showcase and legacy vault intact', async () => {
+test('index.astro mounts Winter Light cover + Broadsheet layout while keeping Rainy Sunday showcase and legacy vault intact', async () => {
   const index = await readFile(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+  assert.match(index, /<HomeWinterCover\b/);
   assert.match(index, /<HomeProjectShowcase\s*\/>/);
   assert.match(index, /<HomeBroadsheetRooms\b/);
   assert.match(index, /<HomeBroadsheetWorlds\s*\/>/);
