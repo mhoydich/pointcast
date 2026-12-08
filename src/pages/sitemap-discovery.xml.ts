@@ -505,6 +505,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/qwen-good-intelligence.json', 'weekly', '0.88'],
   ['https://pointcast.xyz/sunset-switchboard', 'weekly', '0.92'],
   ['https://pointcast.xyz/sunset-switchboard.json', 'weekly', '0.88'],
+  ['https://pointcast.xyz/winter-light', 'weekly', '0.9'],
+  ['https://pointcast.xyz/winter-light.json', 'weekly', '0.85'],
   ['https://pointcast.xyz/super-follow', 'daily', '0.94'],
   ['https://pointcast.xyz/super-follow.json', 'daily', '0.9'],
   ['https://pointcast.xyz/super-follow.feed.json', 'daily', '0.88'],

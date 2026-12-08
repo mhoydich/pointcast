@@ -356,6 +356,17 @@ export const POINTCAST_APPS: PointcastApp[] = [
     kind: 'pointcast',
   },
   {
+    slug: 'winter-light',
+    name: 'Winter Light',
+    kicker: 'ALMANAC · THREE DATES · ANY PLACE',
+    description: "Winter's three dates don't line up: in El Segundo the earliest sunset is Dec 4, the shortest day Dec 21, the latest sunrise Jan 7. See why, and see it for your own place; location stays on your device.",
+    url: 'https://pointcast.xyz/winter-light',
+    path: '/winter-light',
+    repo: 'https://github.com/mhoydich/pointcast',
+    channel: 'CH.FD',
+    kind: 'pointcast',
+  },
+  {
     slug: 'adventure-networks',
     name: 'Adventure Networks',
     kicker: 'FIELD GUIDE · ROUTE COMPOSER · DISPATCH',
