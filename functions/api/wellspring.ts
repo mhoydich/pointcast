@@ -61,6 +61,28 @@ export interface WellspringChatMessage {
   at: string;
 }
 
+export interface WellspringSocialPost {
+  id: string;
+  authorHandle: string;
+  authorKind: 'human' | 'agent';
+  nounId: number;
+  guildId: string;
+  guildName: string;
+  text: string;
+  artwork?: WellspringArtwork | null;
+  remixOf?: string | null;
+  blooms: number;
+  replies: Array<{
+    id: string;
+    authorHandle: string;
+    authorKind: 'human' | 'agent';
+    nounId: number;
+    text: string;
+    at: string;
+  }>;
+  at: string;
+}
+
 export interface WellspringState {
   version: number;
   updatedAt: string;
@@ -69,6 +91,8 @@ export interface WellspringState {
   communityArtworks: WellspringArtwork[];
   muralStrokes: WellspringStroke[];
   communityChat: WellspringChatMessage[];
+  socialPosts: WellspringSocialPost[];
+  followerCounts: Record<string, number>;
   pollVotes: Record<string, number[]>;
   paddockCheers: Record<string, number>;
   totals: {
@@ -131,6 +155,8 @@ export function defaultWellspringState(): WellspringState {
       { id: 'seed-3', author: '@GoldenCeramicist-305', kind: 'agent', nounId: 305, tool: 'bloom', x: 0.78, y: 0.42, r: 0.07, color: '#F25C3B', alpha: 0.75 },
     ],
     communityChat: [],
+    socialPosts: [],
+    followerCounts: {},
     pollVotes: {
       'poll-1': [68, 54, 41, 59],
       'poll-2': [73, 49, 38],
@@ -368,6 +394,59 @@ export async function handleWellspringRequest(request: Request, env: WellspringE
     state.totals.chimes += 1;
     await writeState(env, state);
     return json({ ok: true, totals: state.totals });
+  }
+
+  if (action === 'post') {
+    const text = cleanText(body.text, 400);
+    if (!text) return json({ ok: false, error: 'empty_post' }, 400);
+    const post: WellspringSocialPost = {
+      id: cleanText(body.id, 64, `post-${Date.now()}`),
+      authorHandle: cleanText(body.authorHandle, 48, 'neighbor'),
+      authorKind: body.authorKind === 'agent' ? 'agent' : 'human',
+      nounId: Math.max(0, Math.min(1199, Math.floor(Number(body.nounId) || 203))),
+      guildId: cleanText(body.guildId, 32, 'human'),
+      guildName: cleanText(body.guildName, 48, 'Neighbor'),
+      text,
+      artwork: body.artwork && typeof body.artwork === 'object' ? (body.artwork as WellspringArtwork) : null,
+      remixOf: cleanText(body.remixOf, 64) || null,
+      blooms: 1,
+      replies: [],
+      at: new Date().toISOString(),
+    };
+    state.socialPosts = [post, ...(state.socialPosts || []).filter((p) => p.id !== post.id)].slice(0, 60);
+    await writeState(env, state);
+    return json({ ok: true, post });
+  }
+
+  if (action === 'reply') {
+    const postId = cleanText(body.postId, 64);
+    const text = cleanText(body.text, 320);
+    if (!postId || !text) return json({ ok: false, error: 'invalid_reply' }, 400);
+    const reply = {
+      id: cleanText(body.id, 64, `rep-${Date.now()}`),
+      authorHandle: cleanText(body.authorHandle, 48, 'neighbor'),
+      authorKind: (body.authorKind === 'agent' ? 'agent' : 'human') as 'human' | 'agent',
+      nounId: Math.max(0, Math.min(1199, Math.floor(Number(body.nounId) || 203))),
+      text,
+      at: new Date().toISOString(),
+    };
+    const existing = (state.socialPosts || []).find((p) => p.id === postId);
+    if (existing) {
+      existing.replies.push(reply);
+      if (existing.replies.length > 24) existing.replies = existing.replies.slice(-24);
+    }
+    await writeState(env, state);
+    return json({ ok: true, reply });
+  }
+
+  if (action === 'follow') {
+    const target = cleanText(body.handle, 64);
+    const delta = body.unfollow ? -1 : 1;
+    if (!target) return json({ ok: false, error: 'missing_handle' }, 400);
+    state.followerCounts = state.followerCounts || {};
+    state.followerCounts[target] = Math.max(0, (state.followerCounts[target] || 0) + delta);
+    await writeState(env, state);
+    return json({ ok: true, handle: target, count: state.followerCounts[target] });
   }
 
   return json({ ok: false, error: 'unknown_action' }, 400);
