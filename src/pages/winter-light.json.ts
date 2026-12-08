@@ -8,6 +8,7 @@ import {
   clockText,
   durationText,
   snapshot,
+  whyCopy,
 } from '../lib/winter-light.mjs';
 
 /**
@@ -64,8 +65,10 @@ export const GET: APIRoute = () => {
       equationOfTimeMinutes: Number(today.eot.toFixed(2)),
       sentence: snap.sentence,
     },
-    why:
-      "Solar noon is not fixed to the clock. Earth's elliptical orbit (closest to the sun in early January) and its tilted axis together make December's solar days about half a minute longer than 24 hours, so noon slides later each day. Near the solstice that slide outpaces the shrinking or growing of the day, so the afternoon end turns around first and the morning end last. The gap between sun time and clock time is the equation of time.",
+    why: (() => {
+      const w = whyCopy(snap, snap.week.slice(1).reduce((a: number, r: any, i: number) => a + (r.noonStd - snap.week[i].noonStd), 0) / 6);
+      return [w.whyIntro, w.whyOffset, w.whyNoon].join(' ');
+    })(),
     algorithm: ALGORITHM,
     zenithDegrees: ZENITH,
     precision: PRECISION_NOTE,
@@ -73,7 +76,7 @@ export const GET: APIRoute = () => {
     shareParams: {
       lat: 'latitude, clamped to ±89.99 and rounded to 2 decimals',
       lon: 'longitude east, wrapped to ±180 and rounded to 2 decimals',
-      tz: 'IANA time zone, for example America/New_York; unknown zones fall back to the browser zone',
+      tz: 'IANA time zone, for example America/New_York; unknown zones fall back to the browser zone, and a zone more than 3 hours from the longitude is replaced by a longitude zone (Etc/GMT±N)',
       place: 'a short label, plain text, up to 40 characters',
       example: 'https://pointcast.xyz/winter-light?lat=40.71&lon=-74.01&tz=America%2FNew_York&place=New%20York',
     },

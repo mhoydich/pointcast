@@ -73,7 +73,7 @@ const jsonLd = {
         <p class="wl-sentence" data-v="sentence">{vm.sentence}</p>
         <p class="wl-placeline" data-v="placeLine">{vm.placeLine}</p>
       </div>
-      <div class="wl-today" aria-label="Today">
+      <div class="wl-today" role="group" aria-label="Today">
         <div class="wl-today-head">
           <p class="wl-today-date" data-v="todayLong">{vm.todayLong}</p>
           <div class="wl-pixel-sun" aria-hidden="true">
@@ -92,6 +92,7 @@ const jsonLd = {
           <div><dt>Daylight</dt><dd><span data-v="daylight">{vm.daylight}</span> <small data-v="daylightDelta">{vm.daylightDelta}</small></dd></div>
         </dl>
         <button type="button" class="wl-btn wl-ring" data-ring>Ring the light <span aria-hidden="true">♪</span></button>
+        <p class="wl-status" role="status" aria-live="polite" data-status="today"></p>
       </div>
     </section>
 
@@ -120,9 +121,10 @@ const jsonLd = {
     <section class="wl-why" aria-labelledby="wl-why-h">
       <div class="wl-why-copy">
         <h2 id="wl-why-h" class="wl-h2">Why</h2>
-        <p>Clocks pretend the sun crosses the sky at a steady pace. It doesn't. Earth's orbit is an ellipse, and we are closest to the sun in early January, so right now Earth is moving fastest along it. The tilt of Earth's axis adds a second nudge that is strongest near the solstices. Together they make each December solar day about half a minute longer than 24 hours.</p>
-        <p>So solar noon, the moment the sun is highest, slides later on the clock every day. This week it is moving <strong data-v="drift">{vm.drift}</strong>.</p>
-        <p>The day is centred on solar noon. Near the solstice the day is only losing a few seconds at each end, less than noon is sliding. So sunset gets later while the day is still getting shorter, and sunrise keeps getting later after the day starts growing. Sun time is <strong data-v="eotToday">{vm.eotToday}</strong> ahead of clock time today; astronomers call that gap the equation of time.</p>
+        <p data-v="whyIntro">{vm.whyIntro}</p>
+        <p><span data-v="whyDriftLead">{vm.whyDriftLead}</span> <strong data-v="drift">{vm.drift}</strong>.</p>
+        <p data-v="whyOffset">{vm.whyOffset}</p>
+        <p data-v="whyNoon">{vm.whyNoon}</p>
       </div>
       <aside class="wl-almanac" aria-labelledby="wl-alm-h">
         <p class="wl-alm-top" aria-hidden="true">★ ★ ★</p>
@@ -153,6 +155,7 @@ const jsonLd = {
         <button type="button" class="wl-btn wl-chip wl-geo" data-geo aria-pressed="false">Use my location</button>
       </div>
       <p class="wl-fine">Your location stays on this device. It is rounded to two decimals (about a kilometre), used only to do the arithmetic in this page, and never sent anywhere. Everything works without it.</p>
+      <p class="wl-status" role="status" aria-live="polite" data-status="place"></p>
     </section>
 
     <section class="wl-share" aria-labelledby="wl-share-h">
@@ -164,7 +167,8 @@ const jsonLd = {
         <label class="sr-only" for="wl-link">Link to this view</label>
         <input id="wl-link" class="wl-link" data-link readonly value={canonical} />
       </div>
-      <p class="sr-only" role="status" aria-live="polite" data-status></p>
+      <p class="wl-geo-note" data-geo-note hidden>This link includes your rounded location. Share it only if you mean to.</p>
+      <p class="wl-status" role="status" aria-live="polite" data-status="share"></p>
     </section>
 
     <footer class="wl-foot">
@@ -179,14 +183,23 @@ const jsonLd = {
   import { EL_SEGUNDO, PLACES, matchPreset, placeFromParams, shareQuery, snapshot, viewModel } from '../lib/winter-light.mjs';
 
   const root = document.querySelector<HTMLElement>('[data-wl]');
-  const status = document.querySelector<HTMLElement>('[data-status]');
+  const statusPlace = document.querySelector<HTMLElement>('[data-status="place"]');
+  const statusShare = document.querySelector<HTMLElement>('[data-status="share"]');
+  const statusToday = document.querySelector<HTMLElement>('[data-status="today"]');
+  const geoNote = document.querySelector<HTMLElement>('[data-geo-note]');
   const linkInput = document.querySelector<HTMLInputElement>('[data-link]');
   const browserTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
   const base = 'https://pointcast.xyz/winter-light';
   let place: any = EL_SEGUNDO;
   let vm: any = null;
 
-  const say = (msg: string) => { if (status) { status.textContent = ''; window.setTimeout(() => { status.textContent = msg; }, 30); } };
+  // Visible and announced: each message shows next to the control that caused it.
+  const say = (msg: string, where: 'place' | 'share' | 'today' = 'place') => {
+    const all = { place: statusPlace, share: statusShare, today: statusToday };
+    const el = all[where];
+    for (const other of Object.values(all)) if (other && other !== el) other.textContent = '';
+    if (el) { el.textContent = ''; window.setTimeout(() => { el.textContent = msg; }, 30); }
+  };
 
   function render() {
     if (!root) return;
@@ -219,6 +232,7 @@ const jsonLd = {
     root.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.place === place.id)));
     root.querySelector('[data-geo]')?.setAttribute('aria-pressed', String(place.id === 'custom' && place.fromGeo === true));
     if (linkInput) linkInput.value = base + shareQuery(place);
+    if (geoNote) geoNote.hidden = place.fromGeo !== true;
   }
 
   function choose(next: any, announce = true) {
@@ -246,7 +260,8 @@ const jsonLd = {
       (pos) => {
         const lat = Math.round(pos.coords.latitude * 100) / 100;
         const lon = Math.round(pos.coords.longitude * 100) / 100;
-        const p = placeFromParams({ lat: String(lat), lon: String(lon), tz: browserTz, place: 'Your spot' }, browserTz);
+        // No name: the place reads (and shares) as its rounded coordinates.
+        const p = placeFromParams({ lat: String(lat), lon: String(lon), tz: browserTz }, browserTz);
         if (p) choose({ ...p, fromGeo: true });
       },
       () => say('No location, no problem. Pick a place above.'),
@@ -263,17 +278,17 @@ const jsonLd = {
 
   root?.querySelector('[data-copy]')?.addEventListener('click', async () => {
     const ok = await copyText(linkInput?.value || base);
-    say(ok ? 'Link copied.' : 'Link selected. Copy it with your keyboard.');
+    say(ok ? 'Link copied.' : 'Link selected. Copy it with your keyboard.', 'share');
   });
 
   root?.querySelector('[data-share]')?.addEventListener('click', async () => {
     const url = linkInput?.value || base;
     const text = vm?.share || '';
     if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: 'Winter Light', text, url }); say('Shared.'); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
+      try { await navigator.share({ title: 'Winter Light', text, url }); say('Shared.', 'share'); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
     }
     const ok = await copyText(`${text} ${url}`);
-    say(ok ? 'Sentence and link copied.' : 'Link selected. Copy it with your keyboard.');
+    say(ok ? 'Sentence and link copied.' : 'Link selected. Copy it with your keyboard.', 'share');
   });
 
   // Ring the light: a short bell whose pitch rises with today's daylight. Never automatic.
@@ -298,7 +313,7 @@ const jsonLd = {
       o.start(now);
       o.stop(now + 2.7);
     });
-    say(`Rang ${Math.round(vm.chimeHz)} hertz for ${vm.daylight} of daylight.`);
+    say(`Rang ${Math.round(vm.chimeHz)} hertz for ${vm.daylight} of daylight.`, 'today');
   });
 
   const initial = placeFromParams(new URLSearchParams(location.search), browserTz);
@@ -422,6 +437,10 @@ const jsonLd = {
   .wl-places { display: flex; flex-wrap: wrap; gap: 8px; }
   .wl-chip[aria-pressed='true'] { background: var(--wl-night); color: var(--wl-sun); }
   .wl-geo { background: var(--wl-sun); }
+  .wl-status { margin: 10px 0 0; min-height: 1.4em; font: 500 12px/1.4 var(--pc-font-mono); letter-spacing: .04em; }
+  .wl-status:empty { margin: 0; min-height: 0; }
+  .wl-share .wl-status { color: var(--wl-sun); }
+  .wl-geo-note { margin: 10px 0 0; font: 400 12px/1.4 var(--pc-font-mono); color: #d9d4ff; }
   .wl-fine { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--wl-muted); max-width: 70ch; }
 
   .wl-share { background: var(--wl-night); color: #fff; }
@@ -432,11 +451,7 @@ const jsonLd = {
   .wl-foot { margin-top: 8px; padding: 12px 2px; font-size: 13px; line-height: 1.5; color: var(--wl-muted); }
   .wl-foot p { margin: 0 0 8px; }
 
-  @media (prefers-color-scheme: dark) {
-    .wl { --wl-card: #16151c; --wl-rule: #f5efe4; --wl-muted: #c9c4b8; --wl-ink: #f5efe4; --wl-sky: #7db4ff; }
-    .wl-fig { background: #f5efe4; }
-    .wl-cards, .wl-charts, .wl-why, .wl-place { color: #f5efe4; }
-  }
+  /* No dark override: BlockLayout keeps a light page in both schemes, and so does this one. */
   @media (max-width: 820px) {
     .wl-hero, .wl-why { grid-template-columns: 1fr; }
     .wl-cards ol { grid-template-columns: 1fr; }

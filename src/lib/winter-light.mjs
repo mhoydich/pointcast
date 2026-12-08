@@ -188,20 +188,24 @@ export function daysBetween(a, b) {
 
 /**
  * Sun events for one local calendar date at a place.
- * Event minutes are counted from 00:00 UTC of that calendar date, which keeps
- * every event inside the right local day for any place whose zone is roughly
- * its longitude (all inhabited places).
+ * Event minutes are counted from 00:00 UTC of that calendar date, shifted by
+ * whole days when the zone sits on the far side of the date line from its
+ * longitude (Kiritimati is UTC+14 at 157° W), so every event lands inside the
+ * zone's own calendar day.
  */
 export function sunDay(place, isoDate) {
   const [y, m, d] = isoDate.split('-').map(Number);
   const base = Date.UTC(y, m - 1, d);
   const { lat, lon } = place;
+  // Local solar noon is ~720 - 4*lon + offset minutes after local midnight; wrap that into the day.
+  const offset = place.tz ? zoneOffsetMinutes(base + 43200000, place.tz) : 0;
+  const centre = 720 - 4 * lon - 1440 * Math.round((offset - 4 * lon) / 1440);
 
   const noonFor = (guessMin) => {
     const { eot } = sunPosition(base + guessMin * 60000);
-    return 720 - 4 * lon - eot;
+    return centre - eot;
   };
-  let noon = noonFor(720 - 4 * lon);
+  let noon = noonFor(centre);
   noon = noonFor(noon);
   const atNoon = sunPosition(base + noon * 60000);
 
@@ -211,7 +215,7 @@ export function sunDay(place, isoDate) {
       const pos = sunPosition(base + t * 60000);
       const h = hourAngle(lat, pos.declination);
       if (h.polar) return h;
-      t = 720 - 4 * lon - pos.eot + sign * 4 * h.ha;
+      t = centre - pos.eot + sign * 4 * h.ha;
     }
     return { min: t };
   };
@@ -329,8 +333,12 @@ export function season(place, year, solstice = 'december') {
   const north = place.lat >= 0;
   const dark = solstice === 'december' ? north : !north;
   const first = dark ? findEarliestSunset(rows) : findEarliestSunrise(rows);
-  const middle = dark ? findShortestDay(rows) : findLongestDay(rows);
+  let middle = dark ? findShortestDay(rows) : findLongestDay(rows);
   const last = dark ? findLatestSunrise(rows) : findLatestSunset(rows);
+  // Within a few tenths of a degree of the equator the length of the day is set by refraction,
+  // not the solstice, and its extreme wanders out of order. Mark the solstice itself instead.
+  const flat = Boolean(first && middle && last) && !(first.date < middle.date && middle.date < last.date && middle !== rows[0] && middle !== rows[rows.length - 1]);
+  if (flat) middle = rows[60];
   // With polar day or night in the window the extremes sit at its edges and mean nothing.
   const polar = rows.some((r) => r.state !== 'normal');
   if (polar) return { solstice, year, kind: dark ? 'winter' : 'summer', window: { start, end: rows[rows.length - 1].date }, polar, first: null, middle: null, last: null, rows };
@@ -341,7 +349,8 @@ export function season(place, year, solstice = 'december') {
     window: { start, end: rows[rows.length - 1].date },
     polar,
     first: first && { key: dark ? 'earliest-sunset' : 'earliest-sunrise', label: dark ? 'Earliest sunset' : 'Earliest sunrise', date: first.date, ms: dark ? first.sunsetMs : first.sunriseMs, clock: dark ? first.sunsetClock : first.sunriseClock, row: first },
-    middle: middle && { key: dark ? 'shortest-day' : 'longest-day', label: dark ? 'Shortest day' : 'Longest day', date: middle.date, daylightSeconds: middle.daylightSeconds, row: middle },
+    flat,
+    middle: middle && { key: flat ? 'solstice' : dark ? 'shortest-day' : 'longest-day', label: flat ? 'Solstice' : dark ? 'Shortest day' : 'Longest day', date: middle.date, daylightSeconds: middle.daylightSeconds, row: middle },
     last: last && { key: dark ? 'latest-sunrise' : 'latest-sunset', label: dark ? 'Latest sunrise' : 'Latest sunset', date: last.date, ms: dark ? last.sunriseMs : last.sunsetMs, clock: dark ? last.sunriseClock : last.sunsetClock, row: last },
     rows,
   };
@@ -388,10 +397,12 @@ export function clockText(secs, withSeconds = true) {
 
 /** 35640 -> "9 h 54 min" ; with tenths -> "9 h 53.7 min" */
 export function durationText(seconds, tenths = false) {
-  const totalMin = seconds / 60;
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin - h * 60;
-  return tenths ? `${h} h ${m.toFixed(1)} min` : `${h} h ${Math.round(m)} min`;
+  // Round the total first so 9 h 59.6 min reads "10 h 0 min", never "9 h 60 min".
+  const steps = tenths ? 600 : 60;
+  const t = Math.round((seconds / 3600) * steps);
+  const h = Math.floor(t / steps);
+  const m = (t % steps) / (tenths ? 10 : 1);
+  return tenths ? `${h} h ${m.toFixed(1)} min` : `${h} h ${m} min`;
 }
 
 /** 95 -> "1 min 35 s"; 8 -> "8 s" */
@@ -412,7 +423,10 @@ export function whereWeAre(s, today) {
   if (!s.first || !s.middle || !s.last || today.state !== 'normal') {
     if (today.state === 'polar-night') return 'The sun does not rise here today. It is polar night.';
     if (today.state === 'polar-day') return 'The sun does not set here today. It is the midnight sun.';
-    return 'The sun goes all the way round here this season, so the three dates do not exist.';
+    const rows = s.rows || [];
+    if (rows.some((r) => r.state === 'polar-night')) return 'Part of this winter has no sunrise at all here, so the three dates do not exist this season.';
+    if (rows.some((r) => r.state === 'polar-day')) return 'Part of this summer the sun never sets here, so the three dates do not exist this season.';
+    return 'The three dates do not exist here this season.';
   }
   const t = today.date;
   const f = s.first.row;
@@ -420,7 +434,7 @@ export function whereWeAre(s, today) {
   const winter = s.kind === 'winter';
   const firstName = winter ? 'earliest sunset' : 'earliest sunrise';
   const lastName = winter ? 'latest sunrise' : 'latest sunset';
-  const midName = winter ? 'shortest day' : 'longest day';
+  const midName = s.flat ? 'solstice' : winter ? 'shortest day' : 'longest day';
   if (t < f.date) {
     const n = daysBetween(t, f.date);
     return `The ${firstName} is ${plural(n, 'day')} away, on ${shortDate(f.date)}. The ${midName} comes after it, on ${shortDate(s.middle.date)}, and the ${lastName} later still, on ${shortDate(l.date)}.`;
@@ -429,22 +443,28 @@ export function whereWeAre(s, today) {
     if (winter) {
       const pm = today.sunsetStd - f.sunsetStd;
       const am = today.sunriseStd - f.sunriseStd;
-      if (t === f.date) return `Today is the earliest sunset of the winter. From tomorrow the afternoons get longer, even though the shortest day is still ${shortDate(s.middle.date)}.`;
+      if (t === f.date) return `Today is the earliest sunset of the winter. From tomorrow the afternoons get longer, even though the ${midName} is still ${shortDate(s.middle.date)}.`;
       return `The earliest sunset was ${shortDate(f.date)}. Since then the afternoon has gained ${secondsText(pm)}, while the morning has lost ${secondsText(am)}.`;
     }
     const am = f.sunriseStd - today.sunriseStd;
     const pm = today.sunsetStd - f.sunsetStd;
-    if (t === f.date) return `Today is the earliest sunrise of the summer. From tomorrow the mornings start later, even though the longest day is still ${shortDate(s.middle.date)}.`;
+    if (t === f.date) return `Today is the earliest sunrise of the summer. From tomorrow the mornings start later, even though the ${midName} is still ${shortDate(s.middle.date)}.`;
     return `The earliest sunrise was ${shortDate(f.date)}. Since then the morning has given back ${secondsText(-am)}, while the evening has gained ${secondsText(pm)}.`;
   }
-  if (t <= l.date) {
+  if (t === l.date) {
+    return winter
+      ? 'Today is the latest sunrise of the winter. From tomorrow both ends of the day grow.'
+      : 'Today is the latest sunset of the summer. From tomorrow both ends of the day shrink.';
+  }
+  if (t < l.date) {
     const n = daysBetween(t, l.date);
+    if (s.flat) return `The solstice was ${shortDate(s.middle.date)}. The ${lastName} is still ${plural(n, 'day')} away, on ${shortDate(l.date)}.`;
     if (winter) return `The shortest day was ${shortDate(s.middle.date)}. The days are getting longer, but only at the evening end: sunrise keeps getting later for ${plural(n, 'more day')}, until ${shortDate(l.date)}.`;
     return `The longest day was ${shortDate(s.middle.date)}. The days are getting shorter, but only at the morning end: sunset keeps getting later for ${plural(n, 'more day')}, until ${shortDate(l.date)}.`;
   }
   return winter
-    ? `All three have passed: the earliest sunset on ${shortDate(f.date)}, the shortest day on ${shortDate(s.middle.date)}, the latest sunrise on ${shortDate(l.date)}. Both ends of the day are growing now.`
-    : `All three have passed: the earliest sunrise on ${shortDate(f.date)}, the longest day on ${shortDate(s.middle.date)}, the latest sunset on ${shortDate(l.date)}. Both ends of the day are shrinking now.`;
+    ? `All three have passed: the earliest sunset on ${shortDate(f.date)}, the ${midName} on ${shortDate(s.middle.date)}, the latest sunrise on ${shortDate(l.date)}. Both ends of the day are growing now.`
+    : `All three have passed: the earliest sunrise on ${shortDate(f.date)}, the ${midName} on ${shortDate(s.middle.date)}, the latest sunset on ${shortDate(l.date)}. Both ends of the day are shrinking now.`;
 }
 
 /** One line for each card: why this date falls where it does. */
@@ -456,6 +476,7 @@ export function whyLine(key) {
     'earliest-sunrise': 'Mornings stop growing first: solar noon is drifting later each day, which pulls sunrise later before the longest day arrives.',
     'longest-day': 'The solstice: the sun takes its highest, longest path across the sky, so this day has the most light from end to end.',
     'latest-sunset': 'Evenings keep stretching past the solstice: the same noon drift pushes sunset later until the shortening day finally wins.',
+    solstice: 'Near the equator the length of the day barely changes all year, so the solstice itself is marked here instead of a shortest or longest day.',
   }[key];
 }
 
@@ -471,9 +492,26 @@ export function matchPreset(p) {
 }
 
 /**
+ * Does a zone plausibly belong to a longitude? Compares the zone's standard
+ * offset with lon/15 hours, modulo a day (so Kiritimati, UTC+14 at 157° W,
+ * passes), allowing 3 hours for real-world zone drift (western China).
+ */
+export function zoneFitsLongitude(tz, lon, year = new Date().getUTCFullYear()) {
+  const diff = standardOffsetMinutes(tz, year) / 60 - lon / 15;
+  return Math.abs(diff - 24 * Math.round(diff / 24)) <= 3;
+}
+
+/** A fixed zone for a longitude, e.g. -118.42 -> "Etc/GMT+8" (Etc signs are inverted). */
+export function zoneForLongitude(lon) {
+  const n = Math.max(-12, Math.min(12, Math.round(lon / 15)));
+  return n === 0 ? 'Etc/GMT' : `Etc/GMT${n > 0 ? '-' : '+'}${Math.abs(n)}`;
+}
+
+/**
  * Validate share-link params. Returns a place, or null to keep the default.
  * lat is clamped to [-89.99, 89.99], lon wrapped to [-180, 180], both rounded
- * to 2 decimals; tz must be a known IANA zone; place is trimmed plain text.
+ * to 2 decimals; tz must be a known IANA zone that fits the longitude (else a
+ * longitude zone is used and `tzNote` says so); place is trimmed plain text.
  */
 export function placeFromParams(params, fallbackTz = 'UTC') {
   const get = (k) => (typeof params?.get === 'function' ? params.get(k) : params?.[k]);
@@ -483,13 +521,18 @@ export function placeFromParams(params, fallbackTz = 'UTC') {
   const lon = Number.parseFloat(get('lon'));
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const tzIn = get('tz');
-  const tz = isValidTimeZone(tzIn) ? tzIn : isValidTimeZone(fallbackTz) ? fallbackTz : 'UTC';
+  let tz = isValidTimeZone(tzIn) ? tzIn : isValidTimeZone(fallbackTz) ? fallbackTz : 'UTC';
   const name = String(get('place') || '')
     .replace(/[^\p{L}\p{N} .,'·()-]/gu, '')
     .trim()
     .slice(0, 40);
   let w = ((lon + 180) % 360 + 360) % 360 - 180;
   if (w === -180 && lon > 0) w = 180;
+  let tzNote = '';
+  if (!zoneFitsLongitude(tz, w)) {
+    tzNote = `${tz} does not fit this longitude, so clock times use ${zoneForLongitude(w)}`;
+    tz = zoneForLongitude(w);
+  }
   return {
     id: 'custom',
     name: name || `${round2(clamp(lat, -89.99, 89.99)).toFixed(2)}, ${round2(w).toFixed(2)}`,
@@ -497,6 +540,7 @@ export function placeFromParams(params, fallbackTz = 'UTC') {
     lat: round2(clamp(lat, -89.99, 89.99)),
     lon: round2(w),
     tz,
+    ...(tzNote ? { tzNote } : {}),
   };
 }
 
@@ -679,6 +723,36 @@ export function closeUpSvg(place, s, todayIso) {
 }
 
 /**
+ * The "Why" paragraphs, built for the place, season and week on screen so
+ * they stay true for Sydney, for June and for the weeks between solstices.
+ * The equation of time is sun time against mean solar time for the
+ * longitude; the gap to the clock adds the zone offset (and summer time).
+ */
+export function whyCopy(snap, drift) {
+  const { place, today, season: s } = snap;
+  const month = s.solstice === 'june' ? 'June' : 'December';
+  const intro =
+    s.solstice === 'june'
+      ? "Clocks pretend the sun crosses the sky at a steady pace. It doesn't. Earth's orbit is an ellipse, and we are farthest from the sun in early July, so in June Earth moves slowest along it, which on its own would shorten the solar day. The tilt of Earth's axis adds a bigger nudge near the solstices, so each June solar day still runs about 13 seconds longer than 24 hours."
+      : "Clocks pretend the sun crosses the sky at a steady pace. It doesn't. Earth's orbit is an ellipse, and we are closest to the sun in early January, so in December Earth moves fastest along it. The tilt of Earth's axis adds a second nudge that is strongest near the solstices. Together they make each December solar day about half a minute longer than 24 hours.";
+  const driftLead =
+    drift >= 0
+      ? `So solar noon, the moment the sun is highest, slides later on the clock each day around the ${month} solstice. This week it is moving`
+      : 'Around both solstices solar noon, the moment the sun is highest, slides later on the clock each day. This week is between those stretches: noon is moving';
+  const offset = s.flat
+    ? 'Near the equator the day stays close to twelve hours all year, so sunrise and sunset mostly just follow solar noon as it slides back and forth.'
+    : s.kind === 'summer'
+      ? 'The day is centred on solar noon. Near the solstice the day gains or loses only a few seconds at each end, less than noon is sliding. So the earliest sunrise comes before the longest day, and the latest sunset after it.'
+      : 'The day is centred on solar noon. Near the solstice the day loses or gains only a few seconds at each end, less than noon is sliding. So the earliest sunset comes before the shortest day, and the latest sunrise after it.';
+  const eot = Math.abs(today.eot).toFixed(1);
+  const gapMin = Math.round((43200 - today.noonClock) / 60);
+  const dst = Math.abs(today.noonClock - today.noonStd) > 60;
+  const clockGap = gapMin === 0 ? 'right at 12:00' : `${Math.abs(gapMin)} minute${Math.abs(gapMin) === 1 ? '' : 's'} ${gapMin > 0 ? 'before' : 'after'} 12:00`;
+  const noon = `Today the sun runs ${eot} minutes ${today.eot >= 0 ? 'ahead of' : 'behind'} mean solar time for this longitude; that gap is the equation of time. Add where ${place.name} sits in its time zone${dst ? ', plus summer time,' : ','} and solar noon comes at ${clockText(today.noonClock)} on the clock, ${clockGap}.`;
+  return { whyIntro: intro, whyDriftLead: driftLead, whyOffset: offset, whyNoon: noon };
+}
+
+/**
  * Everything the page shows, as strings: used by the server render (first
  * paint for El Segundo) and by the browser for any place.
  */
@@ -704,10 +778,10 @@ export function viewModel(snap) {
   const sign = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))} s`);
   return {
     placeName: place.name,
-    placeLine: `${place.name}${place.region ? `, ${place.region}` : ''} · ${Math.abs(place.lat).toFixed(2)}° ${place.lat >= 0 ? 'N' : 'S'}, ${Math.abs(place.lon).toFixed(2)}° ${place.lon >= 0 ? 'E' : 'W'} · ${place.tz}`,
+    placeLine: `${place.name}${place.region ? `, ${place.region}` : ''} · ${Math.abs(place.lat).toFixed(2)}° ${place.lat >= 0 ? 'N' : 'S'}, ${Math.abs(place.lon).toFixed(2)}° ${place.lon >= 0 ? 'E' : 'W'} · ${place.tz}${place.tzNote ? ` · ${place.tzNote}` : ''}`,
     todayLong: longDate(snap.todayIso),
-    sunrise: today.state === 'normal' ? clockText(today.sunriseClock) : today.state === 'polar-day' ? 'No sunset' : 'No sunrise',
-    sunset: today.state === 'normal' ? clockText(today.sunsetClock) : today.state === 'polar-day' ? 'Up all day' : 'Down all day',
+    sunrise: today.state === 'normal' ? clockText(today.sunriseClock) : today.state === 'polar-day' ? 'Up all day' : 'No sunrise',
+    sunset: today.state === 'normal' ? clockText(today.sunsetClock) : today.state === 'polar-day' ? 'No sunset' : 'Down all day',
     daylight: durationText(today.daylightSeconds),
     daylightDelta: daylightDelta == null ? '' : `${daylightDelta >= 0 ? '+' : '−'}${secondsText(daylightDelta)} vs yesterday`,
     sentence: snap.sentence,
@@ -726,6 +800,7 @@ export function viewModel(snap) {
     drift: `${drift >= 0 ? 'later' : 'earlier'} by about ${Math.abs(Math.round(drift))} seconds a day`,
     driftSeconds: drift,
     eotToday: `${today.eot >= 0 ? '+' : '−'}${Math.abs(today.eot).toFixed(1)} minutes`,
+    ...whyCopy(snap, drift),
     ribbon: yearRibbonSvg(place, s, snap.todayIso),
     closeUp: closeUpSvg(place, s, snap.todayIso),
     share: shareSentence(snap),
