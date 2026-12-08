@@ -1,41 +1,58 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import QRCode from 'qrcode';
-import { NORDIC_STUDIES } from '../src/lib/nouns-money.ts';
-import { PASS_DESIGNS, buildBackSvg, cleanName, findDesign, frontSrc, passUrl } from '../src/lib/nouns-money-pass.mjs';
+import {
+  FAMILIES, FUTURE_LINES, PALETTES, PASS_COUNT, buildBackSvg, buildFrontSvg, clampId, cleanName, nounSrc, passUrl, pattern, version,
+} from '../src/lib/nouns-money-pass.mjs';
 
+const noun = (id) => readFileSync(new URL(`../public${nounSrc(id)}`, import.meta.url), 'utf8');
 async function qr(text) {
   const s = await QRCode.toString(text, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
   return { size: Number(s.match(/viewBox="0 0 (\d+)/)[1]), path: s.match(/<path stroke="[^"]*" d="([^"]+)"/)[1] };
 }
 
-test('one pass design per Nordic 2027 study, each with a front on disk', () => {
-  assert.deepEqual(PASS_DESIGNS.map((d) => d.file), NORDIC_STUDIES.map((s) => s.file));
-  for (const d of PASS_DESIGNS) {
-    assert.ok(existsSync(new URL(`../public${frontSrc(d)}`, import.meta.url)), d.file);
-    assert.match(d.ink, /^#[0-9A-F]{6}$/);
-    assert.match(d.tint, /^#[0-9A-F]{6}$/);
+test('100 versions: unique lines, unique family x palette, official Noun art for each', () => {
+  assert.equal(PASS_COUNT, 100);
+  assert.equal(new Set(FUTURE_LINES).size, 100);
+  assert.equal(FAMILIES.length * PALETTES.length, 100);
+  const combos = new Set();
+  for (let id = 0; id < 100; id++) {
+    const v = version(id);
+    combos.add(`${v.family}/${v.palette.key}`);
+    assert.match(noun(id), new RegExp(`aria-label="Official Noun ${id}"`));
   }
-  assert.equal(findDesign('nope').id, '04');
+  assert.equal(combos.size, 100);
 });
 
-test('names are trimmed, capped and stripped of markup', () => {
+test('patterns are deterministic and differ between versions', () => {
+  assert.equal(pattern(42), pattern(42));
+  const all = new Set(Array.from({ length: 100 }, (_, i) => pattern(i)));
+  assert.equal(all.size, 100);
+});
+
+test('ids, names and links', () => {
+  assert.equal(clampId('42'), 42);
+  for (const bad of ['100', '-1', '4.2', 'x', '', null]) assert.equal(clampId(bad), null);
   assert.equal(cleanName('  Ada   <b>Lovelace</b> '), 'Ada bLovelaceb');
   assert.equal(cleanName('x'.repeat(40)).length, 24);
-  assert.equal(cleanName(undefined), '');
-  assert.equal(passUrl(findDesign('12'), ''), 'https://pointcast.xyz/nouns-money/pass/?d=12');
-  assert.equal(passUrl(findDesign('04'), 'Mike H'), 'https://pointcast.xyz/nouns-money/pass/?d=04&n=Mike+H');
+  assert.equal(passUrl(7, ''), 'https://pointcast.xyz/nouns-money/pass/?v=7');
+  assert.equal(passUrl(42, 'Mike H'), 'https://pointcast.xyz/nouns-money/pass/?v=42&n=Mike+H');
 });
 
-test('the back carries the QR, the name, the noggles watermark and the not-legal-tender line', async () => {
-  const design = findDesign('04');
-  const svg = buildBackSvg({ design, name: 'Mike & Co', date: '2026-12-08', qr: await qr(passUrl(design, 'Mike & Co')) });
-  assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 1400 700"/);
-  assert.match(svg, /Mike &amp; Co/);
-  assert.match(svg, /NOT LEGAL TENDER/);
-  assert.match(svg, /SCAN · OPEN THIS PASS/);
-  assert.match(svg, /<g opacity="0.2" transform=/); // noggles watermark
-  assert.doesNotMatch(svg, /<script|<image|href=/);
-  assert.match(buildBackSvg({ design, qr: await qr('x') }), />Anyone</);
+test('no denominations: a pass shows no value numerals, only the Noun number and date', async () => {
+  for (const id of [0, 42, 99]) {
+    const front = buildFrontSvg({ id, name: 'Mike & Co', date: '2026-12-08', nounSvg: noun(id) });
+    const back = buildBackSvg({ id, qr: await qr(passUrl(id, 'Mike & Co')) });
+    assert.match(front, /Mike &amp; Co/);
+    assert.match(front, /NOT LEGAL TENDER/);
+    assert.match(back, /SCAN · OPEN THIS PASS/);
+    assert.match(back, /THE FUTURE OF MONEY/);
+    for (const svg of [front, back]) {
+      const words = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]).join(' ');
+      const stripped = words.replace(/NOUN \d+/, '').replace(/\d{4}-\d{2}-\d{2}/, '').replace(/CC0/g, '');
+      assert.doesNotMatch(stripped, /\d/, `numeral on ${id}: ${stripped}`);
+      assert.doesNotMatch(svg, /<script|<image|href=/);
+    }
+  }
 });
