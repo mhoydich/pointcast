@@ -1,0 +1,47 @@
+---
+import BlockLayout from '../../layouts/BlockLayout.astro';
+import rows from '../../data/new-today.json';
+import { verifiedReleaseCatalog } from '../../lib/verified-releases.mjs';
+
+const catalog = verifiedReleaseCatalog(rows);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: catalog.title,
+  url: catalog.url,
+  description: catalog.description,
+  mainEntity: {
+    '@type': 'ItemList', numberOfItems: catalog.items.length,
+    itemListElement: catalog.items.map((item, i) => ({
+      '@type': 'ListItem', position: i + 1, name: item.title, url: item.url,
+    })),
+  },
+};
+---
+<BlockLayout title={catalog.title} description={catalog.description} jsonLd={jsonLd} alternates={[{ type: 'application/json', href: '/changes.json', title: catalog.title }]}>
+  <article class="releases">
+    <nav aria-label="Breadcrumb"><a href="/">PointCast</a> / <a href="/latest/">Project catalog</a></nav>
+    <header>
+      <h1>{catalog.title}</h1>
+      <p>{catalog.description} Dates are Pacific time.</p>
+      <a href="/changes.json">Machine-readable release log (JSON)</a>
+    </header>
+    <ol>
+      {catalog.items.map((item) => (
+        <li>
+          <time datetime={item.date}>{item.date}</time>
+          <h2><a href={item.url}>{item.title}</a></h2>
+          <p>{item.summary}</p>
+          <a href={item.evidence} aria-label={`Release evidence for ${item.title}`}>Release evidence</a>
+        </li>
+      ))}
+    </ol>
+  </article>
+</BlockLayout>
+<style>
+  .releases { max-width: 46rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+  .releases header { margin-block: 2rem; }
+  .releases li { padding-block: 1rem; border-block-start: 1px solid #c9c9c9; }
+  .releases h2 { margin-block: .25rem; }
+  .releases time { font-variant-numeric: tabular-nums; }
+</style>
