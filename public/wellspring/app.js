@@ -156,6 +156,8 @@ const state = {
   tumblrPosts: [],
   tumblrBlog: 'archatlas',
   tumblrLoading: false,
+  commonsNotes: [],
+  commonsObjects: [],
   pollVotes: { 'poll-1': [68, 54, 41, 59], 'poll-2': [73, 49, 38] },
   paddockCheers: { 'sd-1': 44, 'sd-2': 39, 'sd-3': 47 },
   currentVibe: 'sunlit',
@@ -595,10 +597,16 @@ function getFilteredPosts() {
 
 function renderFeed() {
   $('following-count').textContent = state.following.size;
+  $('commons-panel').hidden = state.feedTab !== 'commons';
   $('tezos-bridge-bar').hidden = state.feedTab !== 'tezos';
   $('tumblr-bridge-bar').hidden = state.feedTab !== 'tumblr';
 
   const el = $('feed-stream');
+  if (state.feedTab === 'commons') {
+    el.innerHTML = '';
+    renderCommonsPanel();
+    return;
+  }
   if ((state.feedTab === 'tezos' && state.tezosLoading) || (state.feedTab === 'tumblr' && state.tumblrLoading)) {
     el.innerHTML = `<div class="post-card"><p class="post-text">Loading live ${state.feedTab === 'tezos' ? 'Tezos mainnet FA2 tokens via TzKT' : `${escapeHtml(state.tumblrBlog)}.tumblr.com RSS stream`}…</p></div>`;
     return;
@@ -955,6 +963,132 @@ function remixPostIntoFeed(origPost) {
   plaza?.celebrateSpark(remixArt.title, a1);
   postWellspring({ action: 'post', ...remixPost });
   showToast(`⟳ Posted remix of @${origPost.authorHandle} to the feed!`);
+}
+
+// =========================================================================
+// V2.5 FLOW COMMONS (NOUNS MONEY SEASON ONE + 5 PHYSICAL COMMONS OBJECTS)
+// =========================================================================
+const VENUES_LIST = ['Pickleball Courts', 'El Segundo Brewing', 'Main Street', 'The Beach', 'Night Out'];
+
+function renderCommonsPanel() {
+  const notes = state.commonsNotes || [];
+  const objs = state.commonsObjects || [];
+
+  const totalHands = notes.reduce((a, n) => a + (n.hands || 0), 0);
+  const totalRipples = notes.reduce((a, n) => a + (n.ripples || 0), 0);
+  const venueBridges = notes.reduce((acc, n) => {
+    const h = n.history || [];
+    let b = 0;
+    for (let i = 1; i < h.length; i++) if (h[i].venue !== h[i - 1].venue) b++;
+    return acc + b;
+  }, 0);
+  const totalObjPasses = objs.reduce((a, o) => a + (o.passes || 0), 0);
+
+  $('commons-metrics').innerHTML = `
+    <div class="metric-chip"><strong>${totalHands}</strong><span>Hands Passed</span></div>
+    <div class="metric-chip"><strong>${venueBridges}</strong><span>Venue Bridges</span></div>
+    <div class="metric-chip"><strong>${totalRipples}</strong><span>Passive Ripples</span></div>
+    <div class="metric-chip"><strong>${totalObjPasses}</strong><span>Commons Object Passes</span></div>
+  `;
+
+  $('commons-notes-grid').innerHTML = notes.map((n) => {
+    const is100 = n.denomination === 100;
+    const is10 = n.denomination === 10;
+    const stampsHtml = (n.history || []).slice(-5).map((h) => `
+      <span class="stamp-dot ${h.stampStatus === 'gold' ? 'gold' : ''}" title="@${escapeHtml(h.holder)} · ${escapeHtml(h.venue)}">
+        ${h.stampStatus === 'gold' ? '★' : '○'} #${h.hand} ${escapeHtml(h.venue.split(' ')[0])}
+      </span>`).join('');
+    const venueOpts = VENUES_LIST.map((v) => `<option value="${v}" ${v === n.lastVenue ? 'selected' : ''}>${v}</option>`).join('');
+    return `
+      <article class="note-bill ${is100 ? 'denom-100' : is10 ? 'denom-10' : ''}">
+        <div class="row-between">
+          <span class="note-serial">NM27-${escapeHtml(n.serial)}</span>
+          <span class="denom-badge ${is100 ? 'lit' : ''}">${is100 ? '🔥 100 LIT' : n.denomination}</span>
+        </div>
+        <div style="font-size:13px">
+          <b>${n.hands} hands</b> · <b>${n.ripples} ripples</b><br>
+          <span style="font-size:11.5px;color:var(--muted)">With <b>@${escapeHtml(n.holder)}</b> at ${escapeHtml(n.lastVenue)}</span>
+        </div>
+        <div class="stamp-strip">${stampsHtml}</div>
+        <div class="note-pass-row">
+          <select data-venue-for="${escapeHtml(n.serial)}">${venueOpts}</select>
+          <button type="button" class="mini-pill coral" data-pass-note="${escapeHtml(n.serial)}">🤝 Pass Note</button>
+        </div>
+      </article>`;
+  }).join('');
+
+  $('commons-notes-grid').querySelectorAll('[data-pass-note]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const serial = btn.dataset.passNote;
+      const sel = $('commons-notes-grid').querySelector(`[data-venue-for="${serial}"]`);
+      handlePassNote(serial, sel?.value || 'Main Street');
+    });
+  });
+
+  $('commons-objects-list').innerHTML = objs.map((o) => {
+    const venueOpts = VENUES_LIST.map((v) => `<option value="${v}" ${v === o.venue ? 'selected' : ''}>${v}</option>`).join('');
+    return `
+      <article class="commons-obj-card">
+        <div class="row-between">
+          <div>
+            <strong>${o.emoji} ${escapeHtml(o.name)}</strong>
+            <div style="font-size:11.5px;color:var(--muted)">${escapeHtml(o.category)} · Stewarded by <b>@${escapeHtml(o.steward)}</b> at ${escapeHtml(o.venue)} · ${o.passes} passes</div>
+          </div>
+        </div>
+        <p style="margin:0;font-size:12.5px;color:var(--muted)">${escapeHtml(o.description)}</p>
+        <div class="note-pass-row">
+          <select data-obj-venue="${escapeHtml(o.id)}">${venueOpts}</select>
+          <button type="button" class="mini-pill teal" data-steward-obj="${escapeHtml(o.id)}">🌿 Take Stewardship</button>
+        </div>
+      </article>`;
+  }).join('');
+
+  $('commons-objects-list').querySelectorAll('[data-steward-obj]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.stewardObj;
+      const sel = $('commons-objects-list').querySelector(`[data-obj-venue="${id}"]`);
+      handleStewardObject(id, sel?.value || 'Main Street');
+    });
+  });
+}
+
+async function handlePassNote(serial, venue) {
+  playChord({ force: true });
+  const r = await postWellspring({ action: 'pass_note', serial, venue, holder: state.me.handle });
+  if (r.ok && r.note) {
+    const idx = state.commonsNotes.findIndex((n) => n.serial === r.note.serial);
+    if (idx >= 0) state.commonsNotes[idx] = r.note;
+    else state.commonsNotes.unshift(r.note);
+    renderCommonsPanel();
+    space3d?.renderPaperTrailArcs(state.commonsNotes);
+    showToast(`★ Hand #${r.note.hands} on NM27-${r.note.serial} at ${venue}! Prior stamp turned GOLD (+${r.note.hands - 1} Ripples)`);
+    createSocialPost(`🤝 Hand #${r.note.hands} on Nouns Money NM27-${r.note.serial} at ${venue}! Prior hand's stamp just turned GOLD (${r.note.ripples} total ripples).`, { attachArt: true });
+    state.feedTab = 'commons';
+    $('feed-tabs').querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x.dataset.ftab === 'commons'));
+    renderFeed();
+  } else {
+    showToast(`Could not pass note: ${r.error || 'try serial 1–100'}`);
+  }
+}
+
+async function handleStewardObject(objectId, venue) {
+  beamCmaj9(5);
+  const r = await postWellspring({ action: 'steward_object', objectId, venue, steward: state.me.handle, note: `Stewarding at ${venue} for the neighborhood!` });
+  if (r.ok && r.object) {
+    const idx = state.commonsObjects.findIndex((o) => o.id === r.object.id);
+    if (idx >= 0) state.commonsObjects[idx] = r.object;
+    renderCommonsPanel();
+    showToast(`🌿 @${state.me.handle} is now stewarding ${r.object.name} at ${venue}!`);
+  }
+}
+
+async function openPaperTrail3D() {
+  await setWorld('space3d');
+  await ensure3DSpaceReady();
+  space3d.applyPreset('papertrail');
+  space3d.renderPaperTrailArcs(state.commonsNotes);
+  $('s3d-engine-badge').textContent = 'THREE.JS · EL SEGUNDO PAPER TRAIL';
+  playChord({ force: true });
 }
 
 // =========================================================================
@@ -1381,11 +1515,38 @@ async function init() {
     if (s.pollVotes) state.pollVotes = s.pollVotes;
     if (s.paddockCheers) state.paddockCheers = s.paddockCheers;
     if (s.followerCounts) state.followerCounts = s.followerCounts;
+    if (Array.isArray(s.commonsNotes) && s.commonsNotes.length) state.commonsNotes = s.commonsNotes;
+    if (Array.isArray(s.commonsObjects) && s.commonsObjects.length) state.commonsObjects = s.commonsObjects;
     const savedPosts = Array.isArray(s.socialPosts) ? s.socialPosts : [];
     state.posts = [...savedPosts, ...seededPosts.filter((sp) => !savedPosts.some((x) => x.id === sp.id))];
   } else {
     state.posts = seededPosts;
   }
+
+  // Hydrate live Nouns Money Season One ledger if PR #2042 (/api/nm/ledger.json) is live!
+  fetch('/api/nm/ledger.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((nm) => {
+    if (nm && Array.isArray(nm.notes) && nm.notes.length) {
+      const active = nm.notes.filter((n) => (n.hands || 0) > 0).slice(0, 12);
+      if (active.length) {
+        for (const liveN of active) {
+          const ser = String(liveN.serial || '').padStart(6, '0');
+          if (!state.commonsNotes.some((x) => x.serial === ser)) {
+            state.commonsNotes.unshift({
+              serial: ser,
+              denomination: Number(liveN.denomination) || 1,
+              hands: Number(liveN.hands) || 1,
+              ripples: Math.max(0, (Number(liveN.hands) || 1) - 1),
+              lastVenue: liveN.lastVenue || 'Main Street',
+              holder: liveN.lastHolder || 'neighbor',
+              litUntil: new Date(Date.now() + 7 * 86400000).toISOString(),
+              history: [{ hand: Number(liveN.hands) || 1, holder: liveN.lastHolder || 'neighbor', venue: liveN.lastVenue || 'Main Street', stampStatus: 'gold', at: liveN.lastMoved || new Date().toISOString() }],
+            });
+          }
+        }
+        if (state.feedTab === 'commons') renderCommonsPanel();
+      }
+    }
+  }).catch(() => {});
 
   plaza = new LivingPlaza($('plaza-canvas'), {
     agents: state.agents,
@@ -1494,7 +1655,13 @@ async function init() {
     btn.addEventListener('click', async () => {
       await ensure3DSpaceReady();
       space3d.applyPreset(btn.dataset.s3dPreset);
-      $('s3d-engine-badge').textContent = 'THREE.JS · ASTRA 6.2 PRESET';
+      if (btn.dataset.s3dPreset === 'papertrail') {
+        space3d.renderPaperTrailArcs(state.commonsNotes);
+        $('s3d-engine-badge').textContent = 'THREE.JS · EL SEGUNDO PAPER TRAIL';
+      } else {
+        space3d.trailsGroup?.clear();
+        $('s3d-engine-badge').textContent = 'THREE.JS · ASTRA 6.2 PRESET';
+      }
       playChord({ force: true });
     });
   });
@@ -1564,12 +1731,23 @@ async function init() {
     await projectWallIn3D('tumblr');
   });
 
+  // Commons & Paper Trail controls
+  $('btn-commons-to-3d').addEventListener('click', openPaperTrail3D);
+  $('pass-custom-note-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ser = $('custom-note-serial').value.trim();
+    if (!ser) return;
+    $('custom-note-serial').value = '';
+    handlePassNote(ser, $('custom-note-venue').value);
+  });
+
   // Sidebar Open Communities quick-jump
   document.querySelectorAll('[data-jump-comm]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [src, id] = btn.dataset.jumpComm.split(':');
       state.feedTab = src;
       $('feed-tabs').querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x.dataset.ftab === src));
+      if (src === 'commons') renderFeed();
       if (src === 'tezos') loadTezosCommunity(id);
       if (src === 'tumblr') loadTumblrCommunity(id);
       $('social-overlay').scrollTo({ top: 0, behavior: 'smooth' });

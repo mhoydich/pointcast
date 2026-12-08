@@ -103,6 +103,39 @@ const PRESET_RECIPES = {
       { kind: 'lantern', x: 0, y: 5, z: 7, scale: 1.0, color: '#fef08a', spin: true },
     ],
   },
+  papertrail: {
+    title: 'El Segundo Paper Trail & Flow Commons',
+    tagline: 'Five sunlit neighborhood beacons linked by live golden hand-to-hand crossings for Nouns Money Season One & Commons Objects.',
+    skyTop: '#0284c7',
+    skyHorizon: '#fef3c7',
+    sunColor: '#f59e0b',
+    oceanColor: '#0e9aa7',
+    terraceColor: '#f1f0e5',
+    accentColor: '#f25c3b',
+    fogDensity: 0.0048,
+    structures: [
+      { kind: 'torus_portal', x: 0, y: 4.8, z: 0, scale: 1.5, color: '#f4b942', spin: true },
+      { kind: 'pavilion', x: -11, y: 0, z: -8, scale: 1.25, color: '#f25c3b', spin: false },
+      { kind: 'pavilion', x: 11, y: 0, z: -8, scale: 1.25, color: '#f4b942', spin: false },
+      { kind: 'pavilion', x: 13, y: 0, z: 7, scale: 1.25, color: '#0e9aa7', spin: false },
+      { kind: 'pavilion', x: -13, y: 0, z: 7, scale: 1.25, color: '#2ec4b6', spin: false },
+      { kind: 'pavilion', x: 0, y: 0, z: -14, scale: 1.35, color: '#7c3aed', spin: false },
+      { kind: 'lantern', x: -11, y: 6.4, z: -8, scale: 0.85, color: '#f25c3b', spin: true },
+      { kind: 'lantern', x: 11, y: 6.4, z: -8, scale: 0.85, color: '#f4b942', spin: true },
+      { kind: 'lantern', x: 13, y: 6.4, z: 7, scale: 0.85, color: '#0e9aa7', spin: true },
+      { kind: 'lantern', x: -13, y: 6.4, z: 7, scale: 0.85, color: '#2ec4b6', spin: true },
+      { kind: 'lantern', x: 0, y: 6.8, z: -14, scale: 0.9, color: '#c084fc', spin: true },
+    ],
+  },
+};
+
+const VENUE_COORDS = {
+  'Pickleball Courts': [-11, 2.2, -8],
+  'El Segundo Brewing': [11, 2.2, -8],
+  'Main Street': [13, 2.2, 7],
+  'The Beach': [-13, 2.2, 7],
+  'Night Out': [0, 2.5, -14],
+  Elsewhere: [0, 3.0, 12],
 };
 
 function hashSeed(s) {
@@ -178,6 +211,8 @@ export class Wellspring3DSpace {
     this.structuresGroup = null;
     this.monolithsGroup = null;
     this.agentsGroup = null;
+    this.trailsGroup = null;
+    this.trailRunners = [];
     this.oceanMesh = null;
     this.terraceMesh = null;
     this.sunMesh = null;
@@ -291,7 +326,8 @@ export class Wellspring3DSpace {
     this.structuresGroup = new THREE.Group();
     this.monolithsGroup = new THREE.Group();
     this.agentsGroup = new THREE.Group();
-    scene.add(this.structuresGroup, this.monolithsGroup, this.agentsGroup);
+    this.trailsGroup = new THREE.Group();
+    scene.add(this.structuresGroup, this.monolithsGroup, this.agentsGroup, this.trailsGroup);
 
     this._populateAgents(agents.slice(0, 60));
     this.applySceneRecipe(PRESET_RECIPES.pavilion);
@@ -499,6 +535,69 @@ export class Wellspring3DSpace {
     this.applySceneRecipe(rec);
   }
 
+  renderPaperTrailArcs(notes = []) {
+    if (!this.scene || !this.trailsGroup) return;
+    const THREE = this.THREE;
+    this.trailsGroup.clear();
+    this.trailRunners = [];
+
+    // Draw crisp venue label sprites above the 5 El Segundo beacons
+    for (const [label, pos] of Object.entries(VENUE_COORDS)) {
+      if (label === 'Elsewhere') continue;
+      const cvs = document.createElement('canvas');
+      cvs.width = 320;
+      cvs.height = 72;
+      const ctx = cvs.getContext('2d');
+      ctx.fillStyle = 'rgba(16,42,36,0.88)';
+      ctx.beginPath();
+      ctx.roundRect(6, 10, 308, 52, 26);
+      ctx.fill();
+      ctx.strokeStyle = '#f4b942';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#fffdf8';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, 160, 44);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cvs), transparent: true }));
+      sp.position.set(pos[0], 8.2, pos[2]);
+      sp.scale.set(5.4, 1.25, 1);
+      this.trailsGroup.add(sp);
+    }
+
+    // Draw glowing golden crossing arcs for every venue-to-venue handoff!
+    let arcIndex = 0;
+    for (const note of notes) {
+      const hist = note.history || [];
+      for (let i = 1; i < hist.length; i++) {
+        const fromV = VENUE_COORDS[hist[i - 1].venue] || VENUE_COORDS['Main Street'];
+        const toV = VENUE_COORDS[hist[i].venue] || VENUE_COORDS['El Segundo Brewing'];
+        if (fromV === toV) continue;
+        const start = new THREE.Vector3(fromV[0], fromV[1] + 2.5, fromV[2]);
+        const end = new THREE.Vector3(toV[0], toV[1] + 2.5, toV[2]);
+        const mid = start.clone().add(end).multiplyScalar(0.5);
+        mid.y += 5.5 + (arcIndex % 4) * 1.4;
+
+        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+        const pts = curve.getPoints(32);
+        const color = note.denomination === 100 ? '#f4b942' : note.denomination === 10 ? '#2ec4b6' : '#f25c3b';
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.85 })
+        );
+        this.trailsGroup.add(line);
+
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(note.denomination === 100 ? 0.42 : 0.28, 12, 12),
+          new THREE.MeshBasicMaterial({ color })
+        );
+        this.trailsGroup.add(orb);
+        this.trailRunners.push({ orb, curve, speed: 0.22 + (arcIndex % 3) * 0.08, phase: (arcIndex * 0.37) % 1 });
+        arcIndex++;
+      }
+    }
+  }
+
   setGalleryArtworks(items = []) {
     if (!this.scene) {
       this.currentArtworks = items;
@@ -655,6 +754,12 @@ export class Wellspring3DSpace {
       // Spin kinetic Astra structures
       for (const sp of this.spinners) {
         sp.rotation.y += dt * 0.45;
+      }
+
+      // Animate glowing hand-to-hand Paper Trail orbs arcing across El Segundo venues
+      for (const tr of this.trailRunners) {
+        const u = (t * tr.speed + tr.phase) % 1;
+        tr.orb.position.copy(tr.curve.getPoint(u));
       }
 
       // Stroll 3D Noun agents gently around the pavilion
