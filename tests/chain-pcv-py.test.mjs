@@ -1,6 +1,6 @@
 // /chain/bots#python — pcv.py, the second, Python verifier (block 0694; its
 // state-root replay, block 0724). public/chain/bots/pcv.py is a copy of
-// tools/pcv-py/pcv.py from the pointcast-chain repo (main at a1df59e). The
+// tools/pcv-py/pcv.py from the pointcast-chain repo (main at a6cc8d9; at a1df59e until 2026-12-08). The
 // page shows its sha256, computed from the file when the page is built;
 // nothing here or there types the hash in. Since 2026-10-21 pcv replays the
 // state machine and recomputes every state root, and the copy says so, and
@@ -141,13 +141,20 @@ test('honest copy: who wrote it, who reviewed it, who added the replay, and what
   // the served file is the replaying version: its success line names the replay
   assert.match(pcv, /state_root \(replayed\)/);
   assert.match(pcv, /chain-core would refuse this/);
-  assert.match(page, /const PCV_SOURCE = \{ branch: 'main', commit: 'a1df59e' \};/);
+  assert.match(page, /const PCV_SOURCE = \{ branch: 'main', commit: 'a6cc8d9' \};/);
   assert.match(page, /\['State root', `Recomputed by replay\./);
   assert.match(page, /\['Five kinds', `Not replayed: drum sessions, sequencer rotations, session keys and controllers/);
   assert.match(page, /\['Consensus', 'Not every consensus rule, and not a node\./);
   assert.match(page, /\['Wallet text', 'Wallet-text \(tezos_message\) and secp256k1 signatures are hashed but not verified\./);
   // today's run, by the served file (GET only, then offline): every block, every state root
-  assert.match(page, /const PCV_RERUN = \{ at: '19:35 UTC on October 21', blocks: 3790, tip: 'e3f57b4e[0-9a-f]{56}' \};/);
+  assert.match(page, /const PCV_RERUN = \{ at: '19:35 UTC on October 21', commit: 'a1df59e', blocks: 3790, tip: 'e3f57b4e[0-9a-f]{56}' \};/);
+  // the October run was of a1df59e; the file served now (a6cc8d9) was run again, live and offline, on December 8
+  assert.match(page, /const PCV_RECHECK = \{ at: '06:16 UTC on December 8', blocks: 17791, tip: '4bd1d280[0-9a-f]{56}', tests: 107 \};/);
+  // the stats box is a1df59e's record (106 tests); its caption says so and gives the served file's own numbers
+  assert.match(page, /The record of <code>\{PCV_RERUN\.commit\}<\/code>: its live run at \{PCV_RERUN\.at\}, 2026, and its \{PCV_RECORD\.tests\} tests that day/);
+  assert.match(page, /The file served now, <code>\{PCV_SOURCE\.commit\}<\/code>, has \{PCV_RECHECK\.tests\} tests, all passing/);
+  assert.match(page, /Claude Code ran the served file \(then <code>\{PCV_RERUN\.commit\}<\/code>\)/);
+  assert.match(page, /The file served now, <code>\{PCV_SOURCE\.commit\}<\/code>, also hashes launch record 6’s controller-change delay/);
   assert.match(page, /const PCV_RECORD = \{ blocks: 3790, tipHeight: 3790, tip: 'e3f57b4e[0-9a-f]{56}', stateRoots: 3790, replayedKinds: 18, carriedKinds: 7, kinds: 23, sigCases: 375, gaps: 21, tests: 106 \};/);
   // pcv replays 18 kinds; the devnet had carried 7 of them (no capsule, tap or drop yet), so no surface may say
   // the 18 are what the devnet has carried.

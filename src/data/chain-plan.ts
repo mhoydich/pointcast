@@ -326,7 +326,7 @@ export const UPDATE_USE = {
 export const UPDATE_USE_LINES: string[] = [
   `No transaction from a key outside the house since ${UPDATE_USE.lastOutsideTx}. There have been ${UPDATE_USE.outsideTxsEver} in all.`,
   `The Daily Mint has opened ${UPDATE_USE.lots} lots and taken no bid. ${UPDATE_USE.lotsMintedToHouse} closed lots were minted to the house unsold, each one a block anyone can check.`,
-  'The 30-day review, around 7 November, came and went with no outside use to review.',
+  `The 30-day review, around 7 November, came and went. The only outside use in those 30 days was the ${UPDATE_USE.outsideTxsEver} transactions of 20 and ${UPDATE_USE.lastOutsideTx}, and none has come since.`,
 ];
 
 export const UPDATE_JUDGMENT =

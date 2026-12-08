@@ -426,6 +426,9 @@ test('the 8 December update: dated, counted, one status per call, and the plan a
   assert.equal(P.UPDATE_USE.bids, 0);
   assert.equal(P.UPDATE_USE.lotsMintedToHouse, P.UPDATE_USE.lots - 1, 'every closed lot went to the house; today’s is open');
   assert.match(P.UPDATE_USE_LINES.join(' '), new RegExp(`opened ${P.UPDATE_USE.lots} lots and taken no bid`));
+  // the two outside transactions (20 and 21 October) fell inside the 30-day window, so the review was not empty
+  assert.doesNotMatch(P.UPDATE_USE_LINES.join(' '), /no outside use/);
+  assert.match(P.UPDATE_USE_LINES.join(' '), /only outside use in those 30 days was the 2 transactions of 20 and 21 October/);
   assert.ok(P.UPDATE_ITEMS.some((i) => /house runner had stopped/.test(i.text) && /b8b761a7/.test(i.text)), 'the outage is told, with the build that fixed it');
   assert.ok(P.UPDATE_ITEMS.every((i) => /^\d{1,2} (October|November|December)$/.test(i.on)), 'every item is dated');
   const page = read('src/pages/chain/plan.astro');

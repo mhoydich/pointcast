@@ -688,7 +688,7 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
       counts.append(h("span", null, h("b", null, fmt(num(obj(k).mints) || 0)), ` ${kindName(name)}`));
     }
     const box = h("div", { class: "mints-body" }, counts);
-    if (!o.whole && isInt(o.from)) box.append(h("div", { class: "txmeta" }, `counting the loaded blocks №${fmt(o.from)}–№${fmt(o.to)}: a ring marks a collection's first mint in the yard, not necessarily its birth`));
+    if (!o.whole && isInt(o.from)) box.append(h("div", { class: "txmeta" }, `counting the loaded blocks №${fmt(o.from)}–№${fmt(o.to)}${isInt(o.also) && o.also > 0 ? ` + №${fmt(o.also)}` : ""}: a ring marks a collection's first mint in the yard, not necessarily its birth`));
     if (coll.length) {
       coll.sort((a, b) => a.first - b.first || a.firstIx - b.firstIx);
       const max = isInt(o.max) && o.max > 0 ? o.max : 24;
@@ -1299,6 +1299,14 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
   let order = [];                  // heights, back-to-front (hit testing)
   let heights = [];                // heights, ascending (timeline; never loop over minH..maxH, it may have gaps)
   let minH = 0, maxH = 0, totalTx = 0;
+  // A ?tx= link to a block older than the loaded range loads that one block
+  // too. It is kept out of minH, which stays the floor of the contiguous range
+  // (the timeline, the stats, the checkpoint walk and "loaded: №a–№b" read it).
+  let outsideH = 0;
+  // On a recording: the line that says what it is (and any ?tx= note), kept so
+  // a later message (a go-to miss) is added after it, never in its place.
+  let srcLine = "";
+  const floorH = () => { let m = Infinity; for (const k of blocks.keys()) if (k !== outsideH && k < m) m = k; return m === Infinity ? 0 : m; };
   const anchors = new Map();       // height -> anchor record
   let accounts = null;             // snapshot accounts, or the last live fetch
   const blockViews = cardCache(300); // height -> node /block view (receipts, hashes), with its age
@@ -1369,14 +1377,16 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
     if (blocks.size > MAX_LOAD + 1000) {
       const drop = [...blocks.keys()].sort((a, b) => a - b).slice(0, blocks.size - MAX_LOAD);
       for (const hh of drop) { const B = blocks.get(hh); totalTx -= B.ntx; blocks.delete(hh); verified.delete(hh); blockViews.delete(hh); }
-      minH = Math.min(...blocks.keys());
+      if (outsideH && !blocks.has(outsideH)) outsideH = 0;
+      minH = floorH();
     }
     const now = performance.now();
     if (animate && !reduced) {
       const step = initialDone ? 110 : Math.min(8, 1400 / fresh.length);
       fresh.forEach((B, i) => { B.born = now + i * step; });
     }
-    minH = minH && blocks.has(minH) ? Math.min(minH, fresh[0].h) : Math.min(...blocks.keys());
+    const inRange = fresh.filter((B) => B.h !== outsideH);
+    if (inRange.length) minH = minH && blocks.has(minH) ? Math.min(minH, inRange[0].h) : floorH();
     maxH = Math.max(maxH, fresh[fresh.length - 1].h);
     if (initialDone) { live.blocks += fresh.length; live.txs += fresh.reduce((a, B) => a + B.ntx, 0); }
     heights = [...blocks.keys()].sort((a, b) => a - b);
@@ -1425,10 +1435,10 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
     buildLegend();
     resize();
     const snapParam = qs.get("snapshot");
-    if (snapParam) return bootSnapshot(snapParam, "");
+    if (snapParam) return bootSnapshot(snapParam, "").then(() => txNeedsNode(qs.get("api") ? "?snapshot= is used ahead of ?api=, so remove ?snapshot=" : "remove ?snapshot= and add ?api= with the node's URL"));
     // A static host names its snapshot in <meta name="pc-snapshot">: no probe.
     const metaSnap = metaContent("pc-snapshot");
-    if (metaSnap && !qs.get("api")) return bootSnapshot(metaSnap, "");
+    if (metaSnap && !qs.get("api")) return bootSnapshot(metaSnap, "").then(() => txNeedsNode("add ?api= with the node's URL"));
     const apiUrl = httpUrl(API_GUESS, location.href);
     let why = "";
     if (!apiUrl) why = `?api=${API_GUESS} is not an http(s) URL`;
@@ -1445,7 +1455,17 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
       }
     }
     API = null;
-    return bootSnapshot("./snapshot.json", why);
+    return bootSnapshot("./snapshot.json", why).then(() => txNeedsNode(apiUrl ? "no node answered, as above" : "?api= must be an http(s) URL"));
+  }
+
+  // ?tx= is looked up on a live node; a recording cannot. Only once a recording
+  // is showing (not under NO SIGNAL), and added after the line that says what
+  // the recording is (its chain, its keys, no value), never in place of it.
+  function txNeedsNode(how) {
+    if (MODE !== "snapshot" || !qs.get("tx")) return;
+    const el = $("v-src"), src = el.hidden ? "" : el.textContent.trim();
+    srcLine = `${src ? src + " " : ""}The ?tx= link was not looked up: a transaction opens only on a live chain node (${how}), and this page is showing a recording.`;
+    show("v-src", srcLine);
   }
 
   async function bootNode(st) {
@@ -1480,12 +1500,22 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
     try {
       if (!hash) throw new Error("invalid transaction hash");
       const tx = await getJSON(`/tx/${hash}`);
-      if (!tx || tx.status !== "included" || !isInt(tx.height) || tx.height < 1 || tx.height > status.height || !isInt(tx.index) || tx.index < 0) throw new Error("transaction not included");
-      // A link can name a block older than the latest MAX_LOAD stacks.
-      if (!blocks.has(tx.height)) await loadRange(tx.height, tx.height, false);
+      if (!tx || tx.status !== "included" || !isInt(tx.height) || tx.height < 1 || !isInt(tx.index) || tx.index < 0) throw new Error("transaction not included");
+      // Sealed while the yard was loading: read /status again (same chain only) and load up to it.
+      if (tx.height > status.height) {
+        const st = await getJSON("/status", 5000).catch(() => null);
+        if (!validStatus(st) || st.genesis_hash !== status.genesis_hash || st.height < tx.height) throw new Error("transaction not included");
+        status = st;
+        await loadRange(maxH + 1, tx.height, false);
+      }
+      // A link can name a block older than the latest MAX_LOAD stacks: load it alone, outside the range.
+      if (!blocks.has(tx.height)) {
+        if (minH && tx.height < minH) outsideH = tx.height;
+        await loadRange(tx.height, tx.height, false);
+      }
       const B = blocks.get(tx.height);
       if (!B || tx.index >= B.ntx) throw new Error("transaction block unavailable");
-      if (tx.height < status.height - MAX_LOAD + 1) show("v-src", `Showing the latest ${fmt(MAX_LOAD)} blocks and linked block №${fmt(tx.height)}; the timeline covers what is loaded.`);
+      if (outsideH === tx.height) show("v-src", `Showing the latest ${fmt(MAX_LOAD)} blocks and linked block №${fmt(tx.height)}, loaded on its own: the timeline starts at №${fmt(minH)}, after it.`);
       return { hash, height: tx.height, index: tx.index };
     } catch {
       show("v-src", "Transaction wasn't found on this node. Showing the tip.");
@@ -1680,7 +1710,8 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
       $("s-source-l").textContent = rec ? `rec. ${rec.slice(0, 10)}` : "static";
       $("s-source").title = SNAP_URL || "";
       setLive("snap", "SNAPSHOT");
-      show("v-src", snapshotSource(SNAP, { ticketed: ticketed(), why }));
+      srcLine = snapshotSource(SNAP, { ticketed: ticketed(), why });
+      show("v-src", srcLine);
       $("feed-link").hidden = true;
     }
     $("anchor-every").textContent = fmt(interval);
@@ -1717,7 +1748,7 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
     if (!status) return;
     $("s-tip").textContent = `№${fmt(status.height)}`;
     $("s-txs").textContent = fmt(totalTx);
-    $("s-txs-l").textContent = minH > 1 ? `Txs since №${fmt(minH)}` : "Transactions";
+    $("s-txs-l").textContent = (minH > 1 ? `Txs since №${fmt(minH)}` : "Transactions") + (outsideH && blocks.has(outsideH) ? ` + №${fmt(outsideH)}` : "");
     $("s-accounts").textContent = fmt(status.accounts);
     const sealed = [...anchors.keys()].filter((k) => k <= status.height).length;
     const a = anchorStat({ height: status.height, interval, sealed, snapshot: MODE === "snapshot" });
@@ -2192,6 +2223,7 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
     const litKind = (B) => { if (focus) for (let k = 0; k < B.ntx; k++) if (spotCube(B, k)) return B.kinds[k]; return B.kinds[0]; };
     const cols = new Array(w).fill(null);
     for (const h0 of heights) {
+      if (h0 < lo) continue; // a linked block held outside the range
       const B = blocks.get(h0);
       const x = Math.min(w - 1, xOf(h0));
       const c = cols[x];
@@ -2497,7 +2529,11 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
     e.preventDefault();
     const hh = Math.floor(Number($("goto-h").value));
     if (!isInt(hh) || hh < 1) return;
-    if (!blocks.has(hh)) { show("v-src", `№${fmt(hh)} is not in the yard (loaded: №${fmt(minH)}–№${fmt(maxH)}).`); return; }
+    if (!blocks.has(hh)) {
+      const miss = `№${fmt(hh)} is not in the yard (loaded: №${fmt(minH)}–№${fmt(maxH)}).`;
+      show("v-src", MODE === "snapshot" && srcLine ? `${srcLine} ${miss}` : miss);
+      return;
+    }
     select(hh, { open: true, center: true });
   });
   document.addEventListener("keydown", (e) => {
@@ -2802,7 +2838,7 @@ footer { color: var(--pc-dim); font: 11px var(--mono); text-align: center; paddi
     el.hidden = !lens || !status;
     if (el.hidden) { $("mints-body").replaceChildren(); return; }
     $("mints-body").replaceChildren(mintStrip(mintIndex(), {
-      town: TOWN, whole: minH <= 1, from: minH, to: maxH,
+      town: TOWN, whole: minH <= 1, from: minH, to: maxH, also: outsideH && blocks.has(outsideH) ? outsideH : 0,
       pick: (hh) => select(hh, { open: true, center: true }),
     }));
   }
