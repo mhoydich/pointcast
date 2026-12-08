@@ -31,7 +31,7 @@ export const SDK_PATH = '/chain/first-mints/lib/pointcast-chain.js';
 
 export const WASM_PATH = '/chain/yard/verifier/pointcast_chain.wasm';
 /** The sha256 the Block Yard pins for the verifier wasm (its .sha256 file); read at build time, with this as the fallback. */
-const WASM_SHA256_FALLBACK = '7467bfd9afb34a9a37a177d1f9236e529b2b827bb5dfa07f7e6e12263af4acd4';
+const WASM_SHA256_FALLBACK = 'b8b761a757865f1dfa4a4dd986cc178be350c5cff46909d83eaa8f4763495877';
 export const WASM_SHA256: string = (() => {
   try {
     const m = readFileSync('public/chain/yard/verifier/pointcast_chain.wasm.sha256', 'utf8').match(/\b[0-9a-f]{64}\b/);

@@ -287,3 +287,58 @@ export const SOURCES: { label: string; detail: string }[] = [
   { label: 'pointcast-chain at 906c745', detail: 'docs/TOWN_NETWORK.md, DEVNET.md, WALLETS.md, NETWORK.md and HOUSE_RUNNER.md. The same plan is docs/PLAN.md, and the wallet verdict ends docs/WALLETS.md.' },
   { label: 'The October sessions', detail: 'The 4 October wallet panel (its three designs, the judges’ scores and its decision) and the six-month roadmap drafted the same day, both kept in Claude Code’s session records. Mike saw a summary of each on 5 October.' },
 ];
+
+// ---------------------------------------------------------------- the update (8 December 2026)
+/**
+ * What happened after the plan was written. The plan above stays as written on
+ * PLAN.written; this says what was built, what broke and was fixed, what use
+ * there was, and where each call stands. Sources: pointcast-chain main
+ * UPDATE.chainCommit, and GET reads of devnet-2 on 2026-12-08 through block
+ * UPDATE.tip (every block's transactions, /stats/classes over 60 days, /daily).
+ * Written by Claude Code.
+ */
+export const UPDATE = {
+  on: '2026-12-08',
+  chainCommit: '81b2b21',
+  tip: 17783,
+  headline: 'The parts got built. Nobody outside the house has used the chain since 21 October.',
+} as const;
+
+export type UpdateItem = { on: string; text: string; judgment?: boolean };
+export const UPDATE_ITEMS: UpdateItem[] = [
+  { on: '22 October', text: 'A second copy of the chain: a nightly recording on Cloudflare KV, with catch-ups through the day. R2 is no longer needed to start; it stays optional for a longer history.' },
+  { on: '22 October', text: 'econproof: the simulator measures the launch gates. The launch profile passes 19 of 19; devnet-2, which was never built to pass them, passes 8. Some thresholds are proposals that still need Mike’s sign-off.' },
+  { on: '22 October', text: 'The delay on controller changes is built, as an opt-in field of the accounts launch record. devnet-2 does not use it. Before pointcast-1 it needs a length set from the real block rate, and a sequencer rule that lets a cancel in first, or the delay is only a window.' },
+  { on: '22 October', text: 'The house runner also posts a daily observe and up to two cross-checks, in plain code with no AI model, labelled as the house checking the house.' },
+  { on: '8 December', text: 'The house runner had stopped. Its last witness was on 11 November; from the next day it could not read back its own saved state at block 9,941, because a checkpoint holding a minted edition token did not restore. It said it would start over and refused again every day instead. Both are fixed: the verifier reads those checkpoints (build b8b761a7), and a saved state the verifier refuses is now dropped, so the next run does start over. Checked on the live chain: restored at 9,941 and replayed to the tip with no fault and the same state root as a full replay.' },
+  { on: '8 December', text: 'The Block Yard, the Witness page and pc-witness.mjs now pin build b8b761a7. The witness script still accepts the older builds.' },
+];
+
+/** Counted from every transaction of devnet-2 through UPDATE.tip. */
+export const UPDATE_USE = {
+  lastOutsideTx: '21 October',
+  outsideTxsEver: 2,
+  lots: 61,
+  bids: 0,
+  lotsMintedToHouse: 60,
+} as const;
+
+export const UPDATE_USE_LINES: string[] = [
+  `No transaction from a key outside the house since ${UPDATE_USE.lastOutsideTx}. There have been ${UPDATE_USE.outsideTxsEver} in all.`,
+  `The Daily Mint has opened ${UPDATE_USE.lots} lots and taken no bid. ${UPDATE_USE.lotsMintedToHouse} closed lots were minted to the house unsold, each one a block anyone can check.`,
+  'The 30-day review, around 7 November, came and went with no outside use to review.',
+];
+
+export const UPDATE_JUDGMENT =
+  'The order in the plan still holds: the first-citizen path has to bring in one person before Nouns Money or pointcast-1 opens anything wider. Building more apps for an empty room is the thing to avoid.';
+
+/** Where each of the seven calls stands on UPDATE.on, in the order of CALLS. */
+export const UPDATE_CALLS: string[] = [
+  'No longer blocking. The KV copy runs nightly; R2 is optional.',
+  'Still open.',
+  'Still open. The review date has passed.',
+  'Built as an opt-in field. Whether it goes in the pointcast-1 genesis is still your call.',
+  'Still open. Phase A stays closed.',
+  'Still held. The pull request is open as a draft.',
+  'Still nobody. No second operator has appeared.',
+];

@@ -12,13 +12,13 @@
 export const SDK_SOURCE = {
   repo: 'pointcast-chain',
   path: 'sdk/pointcast-chain.js',
-  commit: '0795f26',
-  commitFull: '0795f26f838f7ab7ddbefd71de6e6cdb4d957975',
-  commitDate: '2026-10-20',
-  lastChangedIn: 'ce8b9f9',
-  sha256: '33bef6b76c98e5e2090fb7b7d87a4b8324807503c4ea9d2fc65052ac6eb2bde9',
-  bytes: 180161,
-  lines: 3883,
+  commit: '81b2b21',
+  commitFull: '81b2b213e43802992729f772789fe2dd66fdf403',
+  commitDate: '2026-12-07',
+  lastChangedIn: 'bac4e97',
+  sha256: 'ffdf21d97aad1491ddf9f96f8a86d8a5c593061a6663ece5cac813fb5470236e',
+  bytes: 184141,
+  lines: 3956,
   copies: ['public/chain/sdk/pointcast-chain.js', 'public/chain/net/pointcast-chain.js', 'public/chain/first-mints/lib/pointcast-chain.js'],
 } as const;
 
