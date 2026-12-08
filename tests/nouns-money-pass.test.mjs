@@ -56,3 +56,30 @@ test('no denominations: a pass shows no value numerals, only the Noun number and
     }
   }
 });
+
+test('plain pass renders only URL-backed fields, without a date that changes on reopen', () => {
+  const page = readFileSync(new URL('../src/pages/nouns-money/pass.astro', import.meta.url), 'utf8');
+  assert.match(page, /buildFrontSvg\(\{ id, name, nounSvg \}\)/);
+  assert.doesNotMatch(page, /new Date\(/);
+  assert.doesNotMatch(buildFrontSvg({ id: 42, name: '', nounSvg: noun(42) }), /NOUN 42 · \d{4}/);
+});
+
+test('both printed backs reserve four clear modules for short and long QR links', async () => {
+  const { buildMemeBack, memeUrl, originate, passOn } = await import('../src/lib/nouns-money-meme.mjs');
+  let meme = originate(42, 'Noun Friend');
+  for (let i = 0; i < 6; i++) meme = passOn(meme, 'Long Friend ' + i);
+  for (const [link, render, x, y, box] of [
+    [passUrl(42, ''), (code) => buildBackSvg({ id: 42, qr: code }), 1012, 100, 330],
+    [memeUrl(meme), (code) => buildMemeBack(meme, code), 1000, 90, 340],
+  ]) {
+    const code = await qr(link);
+    const svg = render(code);
+    assert.ok(svg.includes(`<rect x="${x}" y="${y}" width="${box}" height="${box}" fill="#fff"/>`));
+    const path = svg.match(/<path transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)" d="[^"]+" fill="none" stroke="#111"/);
+    assert.ok(path);
+    const [left, top, scale] = path.slice(1).map(Number);
+    for (const margin of [left - x, top - y, x + box - left - scale * code.size, y + box - top - scale * code.size]) {
+      assert.ok(Math.abs(margin / scale - 4) < 1e-9);
+    }
+  }
+});
