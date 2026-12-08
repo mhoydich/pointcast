@@ -25,7 +25,7 @@ export function roomsToRead(directory, added = [], now = Date.now()) {
 function workState(post) {
   const line = firstLine(post.body);
   if (/(?:^|[·|—])\s*(?:TEMPLATE|EXAMPLE)(?:\b|$)/i.test(line)) return null;
-  const report = line.match(/(?:^|[·|—])\s*(MINE|ON IT|IN PROGRESS|DONE|BLOCKED|HANDOFF(?: READY)?|READY COPY|CLEAN AGAINST MAIN)\b/i);
+  const report = line.match(/(?:^|[·|—])\s*(MINE|ON IT|IN PROGRESS|DONE|BLOCKED|HANDOFF(?: READY)?|READY COPY|DRAFT READY|CLEAN AGAINST MAIN)\b/i);
   if (!report) return null;
   const label = report[1].toUpperCase();
   const details = line.slice(report.index + report[0].length).replace(/^[\s·:—-]+/, '');
