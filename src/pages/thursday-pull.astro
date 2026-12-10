@@ -1,0 +1,272 @@
+---
+/**
+ * /thursday-pull — The Thursday Pull, a prayer on three reels.
+ *
+ * Made for Thursday, December 10, 2026. Pull once and three reels stop on
+ * three small things from a Southern California winter (a wave, a pickleball,
+ * a candle...). Each reel carries one line: who it is for, what is asked,
+ * and how it closes. Together they are a prayer you can send to someone.
+ *
+ * Everything runs on the device. ?p=abc (three digits 0-8) reopens one
+ * prayer exactly, which is what a shared link carries. "Amen" counts one
+ * prayer at /api/prayer station 'thursday-pull'. The share card is drawn on
+ * a canvas from the same art. Reels move with CSS transitions (not rAF).
+ */
+import BlockLayout from '../layouts/BlockLayout.astro';
+import { SYMBOLS, FOR_LINES, MAY_LINES, CLOSE_LINES } from '../lib/thursday-pull.mjs';
+
+const canonical = 'https://pointcast.xyz/thursday-pull';
+const title = 'The Thursday Pull: a prayer on three reels';
+const description =
+  'Pull once. Three reels stop on a wave, a pickleball, a candle, and together they make a small prayer for a Southern California winter Thursday. Send it to someone. A Mike Hoydich creation.';
+const STRIP = [...SYMBOLS, ...SYMBOLS, ...SYMBOLS, ...SYMBOLS, ...SYMBOLS, ...SYMBOLS];
+---
+
+<BlockLayout title={title} description={description} image="/images/thursday-pull/og.png" imageAlt="Three slot-machine tiles, a wave, a pickleball and a candle, over a winter ocean at dusk" imageWidth={1200} imageHeight={630} themeColor="#0b3a40" hideAds immersive>
+  <main class="tp" data-tp>
+    <header class="tp__head">
+      <p class="tp__kicker">CH.FD · 0788 · Thursday, December 10, 2026</p>
+      <h1>The Thursday Pull.</h1>
+      <p class="tp__lede">A prayer on three reels. Pull once, read what the ocean hands you, and send it to someone.</p>
+    </header>
+
+    <section class="tp__machine" aria-label="Prayer machine">
+      <div class="tp__window">
+        {[0, 1, 2].map((r) => (
+          <div class="tp__reel" data-reel={r} aria-hidden="true">
+            <div class="tp__strip">
+              {STRIP.map((s) => (
+                <img src={`/images/thursday-pull/${s.id}.jpg`} alt="" width="320" height="320" decoding="async" />
+              ))}
+            </div>
+          </div>
+        ))}
+        <div class="tp__line" aria-hidden="true"></div>
+      </div>
+      <div class="tp__labels" aria-hidden="true"><span>for</span><span>may</span><span>and</span></div>
+      <button class="tp__pull" type="button" data-pull>
+        <span class="tp__ball" aria-hidden="true"></span>
+        <span data-pull-label>Pull</span>
+      </button>
+    </section>
+
+    <section class="tp__prayer" aria-live="polite">
+      <p class="tp__tide" data-tide hidden>A full tide. Three of a kind.</p>
+      <blockquote data-prayer>
+        <p data-l1>Pull the reels to receive today's prayer.</p>
+        <p data-l2></p>
+        <p data-l3></p>
+      </blockquote>
+      <p class="tp__amenline" data-amenline hidden>Amen.</p>
+    </section>
+
+    <section class="tp__actions" data-actions hidden>
+      <button type="button" class="tp__btn tp__btn--gold" data-share>Send this prayer</button>
+      <button type="button" class="tp__btn" data-amen>Amen</button>
+      <button type="button" class="tp__btn tp__btn--quiet" data-copy>Copy link</button>
+      <p class="tp__status" role="status" data-status></p>
+    </section>
+
+    <footer class="tp__foot">
+      <p data-count>Counted only when someone says Amen.</p>
+      <p>Nine things on each reel: a wave, a pickleball, a candle, the winter sun, a paddle, a shell, kelp, a bell, the moon. 729 prayers in all. Nothing leaves your phone unless you send it.</p>
+      <p class="tp__sig">A Mike Hoydich creation · El Segundo, California · winter 2026–27 · <a href="/b/0788">block 0788</a> · <a href="/prayer-altars">the prayer wing</a></p>
+    </footer>
+    <canvas data-card width="1080" height="1350" hidden></canvas>
+  </main>
+
+  <script define:vars={{ SYMBOLS, FOR_LINES, MAY_LINES, CLOSE_LINES }} is:inline>
+    (function () {
+      var N = SYMBOLS.length, root = document.querySelector('[data-tp]');
+      if (!root) return;
+      var q = function (s) { return root.querySelector(s); };
+      var reels = [].slice.call(root.querySelectorAll('.tp__reel'));
+      var pullBtn = q('[data-pull]'), pullLabel = q('[data-pull-label]');
+      var status = q('[data-status]'), actions = q('[data-actions]');
+      var current = null, spinning = false, turns = [0, 0, 0], actx = null;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function tileH() { return reels[0].getBoundingClientRect().height; }
+      function place(r, idx, animate, ms) {
+        var strip = reels[r].firstElementChild;
+        strip.style.transition = animate ? 'transform ' + ms + 'ms cubic-bezier(.12,.72,.14,1)' : 'none';
+        strip.style.transform = 'translateY(' + -(idx * tileH()) + 'px)';
+      }
+      function tone(f, t, d, type, g) {
+        if (!actx) return;
+        var o = actx.createOscillator(), v = actx.createGain();
+        o.type = type || 'sine'; o.frequency.value = f;
+        v.gain.setValueAtTime(0, actx.currentTime + t);
+        v.gain.linearRampToValueAtTime(g || 0.12, actx.currentTime + t + 0.01);
+        v.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + t + d);
+        o.connect(v); v.connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + d + 0.05);
+      }
+      function show(p, fresh) {
+        current = p;
+        q('[data-l1]').textContent = FOR_LINES[p[0]] + ',';
+        q('[data-l2]').textContent = MAY_LINES[p[1]] + ',';
+        q('[data-l3]').textContent = CLOSE_LINES[p[2]];
+        q('[data-amenline]').hidden = false;
+        var tide = p[0] === p[1] && p[1] === p[2];
+        q('[data-tide]').hidden = !tide;
+        actions.hidden = false;
+        pullLabel.textContent = 'Pull again';
+        try { history.replaceState(null, '', '?p=' + p.join('')); } catch (e) {}
+        if (fresh) {
+          if (tide) { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.16, 1.6, 'sine', 0.14); }); if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 120]); }
+          else { tone(392, 0, 1.4); tone(588, 0.05, 1.2, 'sine', 0.06); }
+        }
+      }
+      function text() {
+        return FOR_LINES[current[0]] + ', ' + MAY_LINES[current[1]] + ', ' + CLOSE_LINES[current[2]] + ' Amen.';
+      }
+      function link() { return 'https://pointcast.xyz/thursday-pull?p=' + current.join(''); }
+
+      function pull() {
+        if (spinning) return;
+        spinning = true; pullBtn.disabled = true; pullBtn.classList.add('is-pulled');
+        status.textContent = '';
+        try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
+        var p = [0, 1, 2].map(function () { return Math.floor(Math.random() * N); });
+        var longest = 0;
+        reels.forEach(function (_, r) {
+          var ms = reduce ? 0 : 1300 + r * 650;
+          longest = Math.max(longest, ms);
+          // rewind to the first band without motion, then run down to the fourth
+          place(r, turns[r] % N, false);
+          void reels[r].offsetHeight;
+          turns[r] = N * 3 + p[r];
+          place(r, turns[r], !reduce, ms);
+          if (!reduce) for (var k = 0; k < 6 + r * 3; k++) tone(900 - r * 120, (ms / 1000) * (k / (6 + r * 3)) * 0.9, 0.04, 'square', 0.025);
+          setTimeout(function () { tone(180, 0, 0.12, 'triangle', 0.18); if (navigator.vibrate) navigator.vibrate(18); }, ms);
+        });
+        setTimeout(function () {
+          spinning = false; pullBtn.disabled = false; pullBtn.classList.remove('is-pulled');
+          show(p, true);
+        }, longest + 180);
+      }
+
+      function wrap(ctx, str, x, y, maxW, lh) {
+        var words = str.split(' '), line = '';
+        for (var i = 0; i < words.length; i++) {
+          var t = line ? line + ' ' + words[i] : words[i];
+          if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = words[i]; y += lh; } else line = t;
+        }
+        ctx.fillText(line, x, y); return y + lh;
+      }
+      function load(src) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; }); }
+      function card() {
+        var c = q('[data-card]'), ctx = c.getContext('2d'), W = 1080, H = 1350;
+        var srcs = ['/images/thursday-pull/sea.jpg'].concat(current.map(function (i) { return '/images/thursday-pull/' + SYMBOLS[i].id + '.jpg'; }));
+        return Promise.all(srcs.map(load)).then(function (im) {
+          var s = Math.max(W / im[0].width, H / im[0].height);
+          ctx.drawImage(im[0], (W - im[0].width * s) / 2, H - im[0].height * s, im[0].width * s, im[0].height * s);
+          ctx.fillStyle = 'rgba(6,38,43,.46)'; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#ffe9c2'; ctx.font = '600 30px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
+          ctx.fillText('THE THURSDAY PULL', W / 2, 110);
+          var d = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date());
+          ctx.font = '26px ui-monospace, Menlo, monospace'; ctx.fillStyle = '#fff8ea'; ctx.fillText(d.toUpperCase(), W / 2, 156);
+          var t = 270, gap = 36, x0 = (W - (t * 3 + gap * 2)) / 2;
+          for (var i = 0; i < 3; i++) {
+            var x = x0 + i * (t + gap), y = 220;
+            ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, t, t, 30); ctx.clip(); ctx.drawImage(im[i + 1], x, y, t, t); ctx.restore();
+            ctx.lineWidth = 7; ctx.strokeStyle = '#e9c46a'; ctx.beginPath(); ctx.roundRect(x, y, t, t, 30); ctx.stroke();
+          }
+          ctx.fillStyle = '#fffaf0'; ctx.font = '58px Georgia, "Times New Roman", serif';
+          var y2 = 640;
+          y2 = wrap(ctx, FOR_LINES[current[0]] + ',', W / 2, y2, 900, 74) + 18;
+          y2 = wrap(ctx, MAY_LINES[current[1]] + ',', W / 2, y2, 900, 74) + 18;
+          y2 = wrap(ctx, CLOSE_LINES[current[2]], W / 2, y2, 900, 74) + 26;
+          ctx.font = 'italic 62px Georgia, serif'; ctx.fillStyle = '#ffe9c2'; ctx.fillText('Amen.', W / 2, y2 + 10);
+          ctx.font = '26px ui-monospace, Menlo, monospace'; ctx.fillStyle = '#fff8ea';
+          ctx.fillText('A MIKE HOYDICH CREATION', W / 2, H - 96);
+          ctx.fillText('POINTCAST.XYZ/THURSDAY-PULL', W / 2, H - 54);
+          // toDataURL is synchronous; toBlob can stall in embedded webviews.
+          var bin = atob(c.toDataURL('image/png').split(',')[1]), arr = new Uint8Array(bin.length);
+          for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+          return new Blob([arr], { type: 'image/png' });
+        });
+      }
+      function copy(t) {
+        if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+        return new Promise(function (ok, no) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy') ? ok() : no(); } catch (e) { no(e); } a.remove(); });
+      }
+      function share() {
+        if (!current) return;
+        status.textContent = 'Making the card…';
+        var msg = text() + '\n\nPull your own:';
+        card().then(function (blob) {
+          var file = blob && typeof File === 'function' ? new File([blob], 'thursday-pull.png', { type: 'image/png' }) : null;
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text: msg + ' ' + link(), title: 'The Thursday Pull' }).then(function () { status.textContent = 'Sent.'; });
+          if (navigator.share) return navigator.share({ title: 'The Thursday Pull', text: msg, url: link() }).then(function () { status.textContent = 'Sent.'; });
+          if (blob) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'thursday-pull.png'; a.click(); }
+          return copy(msg + ' ' + link()).then(function () { status.textContent = 'Card saved and the prayer copied. Paste it to someone.'; });
+        }).catch(function (e) {
+          if (e && e.name === 'AbortError') { status.textContent = ''; return; }
+          copy(text() + ' ' + link()).then(function () { status.textContent = 'Prayer and link copied. Paste it to someone.'; }, function () { status.textContent = link(); });
+        });
+      }
+      function sid() {
+        try { var k = 'tp:sid', v = localStorage.getItem(k); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem(k, v); } return v; } catch (e) { return 'anon-' + Date.now(); }
+      }
+      function count(n) { if (typeof n === 'number') q('[data-count]').textContent = n === 1 ? '1 Amen said here so far.' : n.toLocaleString('en-US') + ' Amens said here so far.'; }
+      function amen() {
+        var b = q('[data-amen]'); b.disabled = true;
+        tone(262, 0, 2.2); tone(392, 0.02, 2.0, 'sine', 0.07);
+        fetch('/api/prayer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: sid(), station: 'thursday-pull' }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { status.textContent = 'Amen. Counted.'; if (j && j.ok) count(j.count); })
+          .catch(function () { status.textContent = 'Amen.'; })
+          .then(function () { setTimeout(function () { b.disabled = false; }, 5200); });
+      }
+
+      pullBtn.addEventListener('click', pull);
+      q('[data-share]').addEventListener('click', share);
+      q('[data-amen]').addEventListener('click', amen);
+      q('[data-copy]').addEventListener('click', function () { copy(link()).then(function () { status.textContent = 'Link copied.'; }, function () { status.textContent = link(); }); });
+      window.addEventListener('resize', function () { reels.forEach(function (_, r) { place(r, turns[r], false); }); });
+
+      var m = /^[0-8]{3}$/.exec(new URLSearchParams(location.search).get('p') || '');
+      if (m) { var p = m[0].split('').map(Number); p.forEach(function (v, r) { turns[r] = v; place(r, v, false); }); show(p, false); q('[data-l1]').parentElement.setAttribute('data-shared', ''); }
+      else reels.forEach(function (_, r) { turns[r] = [0, 1, 2][r]; place(r, turns[r], false); });
+      fetch('/api/prayer').then(function (r) { return r.json(); }).then(function (j) { if (j && j.counts) count(j.counts['thursday-pull'] || 0); }).catch(function () {});
+    })();
+  </script>
+</BlockLayout>
+
+<style>
+  .tp { --teal: #0b3a40; --deep: #06262b; --cream: #fff8ea; --gold: #e9c46a; --coral: #f08a5d; max-width: 560px; margin: 0 auto; padding: 20px 16px 56px; color: var(--cream); background: linear-gradient(rgba(6, 38, 43, 0.55), rgba(6, 38, 43, 0.82)), url('/images/thursday-pull/sea.jpg') center bottom / cover; border-radius: 28px; min-height: 92vh; }
+  .tp__head { text-align: center; padding: 14px 4px 6px; }
+  .tp__kicker { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffe9c2; margin: 0 0 10px; }
+  .tp h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: clamp(38px, 11vw, 56px); line-height: 1; margin: 0 0 10px; color: var(--cream); }
+  .tp__lede { margin: 0 auto; max-width: 30em; font-size: 16px; line-height: 1.45; color: #f4ead6; }
+  .tp__machine { margin: 22px 0 8px; padding: 16px 14px 18px; border-radius: 26px; background: linear-gradient(180deg, #124b52, #0a3238); border: 2px solid var(--gold); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+  .tp__window { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px; border-radius: 18px; background: var(--deep); box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.6); }
+  .tp__reel { aspect-ratio: 1; overflow: hidden; border-radius: 12px; background: #0b3a40; }
+  .tp__strip { will-change: transform; }
+  .tp__strip img { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+  .tp__line { position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; background: linear-gradient(90deg, transparent, rgba(233, 196, 106, 0.75), transparent); pointer-events: none; }
+  .tp__labels { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin: 8px 0 14px; }
+  .tp__pull { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 64px; border: 0; border-radius: 999px; font: 600 20px/1 Inter, system-ui, sans-serif; letter-spacing: 0.04em; color: #2a1a05; background: linear-gradient(180deg, #f6d98b, #e2b04a); box-shadow: 0 6px 0 #a87a22, 0 14px 24px rgba(0, 0, 0, 0.3); cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; -webkit-tap-highlight-color: transparent; }
+  .tp__pull:active, .tp__pull.is-pulled { transform: translateY(5px); box-shadow: 0 1px 0 #a87a22, 0 6px 12px rgba(0, 0, 0, 0.3); }
+  .tp__pull:disabled { cursor: default; }
+  .tp__ball { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff39a, #f2c230 60%, #c9960f); box-shadow: inset 0 0 0 2px rgba(120, 80, 0, 0.25); }
+  .tp__prayer { text-align: center; padding: 18px 6px 4px; }
+  .tp__prayer blockquote { margin: 0; }
+  .tp__prayer blockquote p { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(21px, 5.6vw, 26px); line-height: 1.32; margin: 0 0 8px; color: var(--cream); text-wrap: balance; }
+  .tp__amenline { font-family: Georgia, serif; font-style: italic; font-size: 26px; color: #ffe9c2; margin: 6px 0 0; }
+  .tp__tide { display: inline-block; font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #2a1a05; background: var(--gold); padding: 6px 12px; border-radius: 999px; margin: 0 0 12px; }
+  .tp__tide[hidden], .tp__actions[hidden], .tp__amenline[hidden] { display: none; }
+  .tp__actions { display: grid; gap: 10px; margin: 18px 0 6px; }
+  .tp__btn { min-height: 52px; border-radius: 999px; border: 1.5px solid rgba(255, 248, 234, 0.7); background: rgba(6, 38, 43, 0.55); color: var(--cream); font: 600 16px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+  .tp__btn--gold { background: var(--cream); color: #0b3a40; border-color: var(--cream); }
+  .tp__btn--quiet { min-height: 44px; border-color: transparent; background: transparent; text-decoration: underline; font-weight: 500; }
+  .tp__btn:disabled { opacity: 0.6; }
+  .tp__status { min-height: 1.4em; text-align: center; font-size: 14px; color: #ffe9c2; margin: 0; }
+  .tp__foot { margin-top: 26px; padding-top: 16px; border-top: 1px solid rgba(255, 248, 234, 0.25); text-align: center; font-size: 13px; line-height: 1.5; color: #e9dfc9; }
+  .tp__foot p { margin: 0 0 8px; }
+  .tp__foot a { color: #ffe9c2; }
+  .tp__sig { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .tp :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .tp__pull { transition: none; } }
+</style>
