@@ -81,20 +81,22 @@ import '../styles/home-shelf.css';
 // ---------- pinned constants: the only hand-typed numbers, each with a source + date ----------
 const PINNED = {
   countedAt: '2026-09-01',
-  mergedPrs: 820,            // gh pr list --state merged --limit 1000 (2026-09-01)
-  openPrs: 60,               // gh pr list --state open (2026-09-01)
-  prsByMonth: [              // gh pr list --state merged --json mergedAt, bucketed (2026-09-01)
-    { label: 'Apr', count: 241 }, { label: 'May', count: 361 }, { label: 'Jun', count: 5 }, { label: 'Jul', count: 165 }, { label: 'Aug', count: 48 }, { label: 'Sep', count: 0 },
+  mergedPrs: 1526,           // GitHub search is:pr is:merged total_count (2026-12-01)
+  openPrs: 289,              // GitHub search is:pr is:open total_count (2026-12-01)
+  prsByMonth: [              // GitHub search is:pr is:merged merged:<month>, complete months only (2026-12-01)
+    { label: 'Apr', count: 241 }, { label: 'May', count: 361 }, { label: 'Jun', count: 5 }, { label: 'Jul', count: 165 }, { label: 'Aug', count: 48 },
+    { label: 'Sep', count: 284 }, { label: 'Oct', count: 225 }, { label: 'Nov', count: 192 },
   ],
-  commitsSinceFlatten: 79,   // git rev-list --count HEAD; history flattened 2026-07-30
-  mcpTools: 50,              // functions/api/mcp.ts TOOL_DEFINITIONS + tug + bench; live tools/list on /api/mcp-v2 (2026-09-01)
-  mcpResources: 22,          // functions/api/mcp.ts RESOURCES (2026-09-01)
+  commitsOnMain: 3085,       // commits reachable from main, back to the 2026-04-14 first commit (GitHub commits API, 2026-12-01)
+  mcpTools: 128,             // live tools/list on the PointCast MCP connector (2026-12-01)
+  mcpResources: 22,          // live resources/list on the PointCast MCP connector (2026-12-01)
+  agentDeskCountedAt: '2026-12-01', // date for the tool and resource counts above
   visitsTotal: 108864,       // GET /api/visit .count (2026-09-01) — refreshed live below
   visitsLast100: [           // GET /api/visit .log[] tallied (2026-09-01, 82-minute window) — refreshed live below
     { type: 'bot:other', count: 90 }, { type: 'bot:seo', count: 6 }, { type: 'bot:google', count: 1 },
     { type: 'bot:apple', count: 1 }, { type: 'bot:baidu', count: 1 }, { type: 'ai:anthropic', count: 1 }, { type: 'human', count: 0 },
   ],
-  drumTaps: 26103,           // GET /api/drum .globalTotal (2026-09-01) — refreshed live below
+  drumTaps: 97893,           // drum_global_count via the PointCast MCP connector (2026-12-01) — refreshed live below
   x402Receipts: 0,           // GET /api/x402/receipt?list=1 total_count (2026-09-01)
   tugPulls: { human: 1, machine: 1 }, // GET /api/tug (2026-09-01)
   benchSitsToday: 0,         // GET /api/bench (2026-09-01)
@@ -151,7 +153,14 @@ for (const block of allBlocks) {
   authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1);
 }
 const monthLabel = (key: string) => key === 'imports' ? '2025' : new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(`${key}-15T12:00:00Z`));
-const blocksByMonth = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09']
+// Every month from the repo's first (2026-04) through the newest block's month, so the chart never stops early.
+const blockMonthKeys: string[] = [];
+for (let d = new Date('2026-04-15T12:00:00Z'), last = latestBlock ? monthKey(latestBlock.data.timestamp) : '2026-04'; ; d.setUTCMonth(d.getUTCMonth() + 1)) {
+  const key = d.toISOString().slice(0, 7);
+  blockMonthKeys.push(key);
+  if (key >= last) break;
+}
+const blocksByMonth = blockMonthKeys
   .map((key) => ({ label: monthLabel(key), count: monthCounts.get(key) ?? 0 }));
 const blocksImported = monthCounts.get('imports') ?? 0; // pre-repo blocks carried in from 2025
 const authors = [...authorCounts.entries()].sort((a, b) => b[1] - a[1]).map(([name, blocks]) => ({ name, blocks }));
@@ -456,7 +465,7 @@ const evidence = {
   tugHuman: PINNED.tugPulls.human,
   tugMachine: PINNED.tugPulls.machine,
   benchSitsToday: PINNED.benchSitsToday,
-  countedAt: PINNED.countedAt,
+  countedAt: PINNED.agentDeskCountedAt,
 };
 const residents = RESIDENTS.map((r) => ({ name: r.name, role: r.role, status: r.status, slug: r.slug }));
 
@@ -486,7 +495,7 @@ const milestones = [
 const shipTotals = [
   { label: 'merged pull requests', value: PINNED.mergedPrs.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/pulls?q=is%3Apr+is%3Amerged' },
   { label: 'numbered blocks on the wire', value: blockCount.toLocaleString('en-US'), href: '/archive' },
-  { label: 'commits since the July 30 flatten', value: PINNED.commitsSinceFlatten.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/commits/main' },
+  { label: 'commits on main since April 14', value: PINNED.commitsOnMain.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/commits/main' },
   { label: 'pull requests still open', value: PINNED.openPrs.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/pulls' },
 ];
 
