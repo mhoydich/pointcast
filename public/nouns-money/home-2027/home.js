@@ -1,4 +1,4 @@
-// Nouns Money home, 2027 redesign. No dependencies. Everything degrades to plain links.
+// Nouns Money home, 2027 redesign + Loom Conduit. No dependencies. Degrades cleanly to plain links.
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -28,7 +28,7 @@
 
   // Microprint rule under the hero.
   const micro = $('.micro');
-  if (micro) micro.textContent = 'Nouns Money · Collectible art · No cash value · Past · Present · Possible · '.repeat(24);
+  if (micro) micro.textContent = 'Nouns Money · Series 2027 · Collectible art · No cash value · Loom Conduit · #nouns-money · '.repeat(24);
 
   // Theme: paper (light) or vault (dark). Follows the system until chosen.
   const root = document.documentElement;
@@ -40,11 +40,12 @@
     try { localStorage.setItem('nm-theme', root.dataset.theme); } catch (e) {}
   });
 
-  // Specimen: choose a note, turn it over.
+  // Specimen: choose a note, turn it over, inspect its Loom wire.
   const spec = $('.specimen');
   if (spec) {
     const front = $('.spec-front', spec);
     const back = $('.spec-back', spec);
+    const wire = $('.spec-wire a', spec);
     const turn = () => {
       const next = spec.dataset.face === 'front' ? 'back' : 'front';
       spec.dataset.face = next;
@@ -64,6 +65,11 @@
       $('.spec-place', spec).textContent = b.dataset.place;
       $('.spec-face', spec).textContent = 'Front';
       $('.spec-serial', spec).textContent = b.dataset.serial;
+      if (wire && b.dataset.loom) {
+        const dest = b.dataset.loom;
+        wire.href = `https://pointcast.xyz/loom?to=${encodeURIComponent(dest)}`;
+        wire.textContent = `${dest.replace(/^https?:\/\//, '')} ↗`;
+      }
     }));
   }
 
@@ -124,7 +130,7 @@
     q?.focus({ preventScroll: true });
   });
 
-  const m = location.hash.match(/do=(all|read|play|make|join)(?:&q=([^&]*))?/);
+  const m = location.hash.match(/do=(all|loom|read|play|make|join)(?:&q=([^&]*))?/);
   if (m) {
     what = m[1];
     if (m[2] && q) q.value = decodeURIComponent(m[2]);
@@ -144,4 +150,44 @@
       q.blur();
     }
   });
+
+  // Live Loom Pulse (read-only GET, progressive enhancement, silent fallback).
+  const loomStat = $('#pulse-loom');
+  const holderStat = $('#pulse-holders');
+  if (loomStat && typeof fetch === 'function') {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+    fetch('https://pointcast.xyz/api/loom?to=%23nouns-money&limit=1', {
+      headers: { Accept: 'application/json' },
+      signal: ctrl?.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.messages)) return;
+        const total = Number.isFinite(data.seq) ? data.seq : data.messages.length;
+        if (total > 0) {
+          loomStat.textContent = `#nouns-money live · ${total} notes on Loom`;
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if (timer) clearTimeout(timer); });
+  }
+  if (holderStat && typeof fetch === 'function') {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+    fetch('https://pointcast.xyz/api/nouns-money/holders', {
+      headers: { Accept: 'application/json' },
+      signal: ctrl?.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || typeof data.holders !== 'number') return;
+        const suffix = typeof data.agentHolders === 'number'
+          ? ` · ${data.agentHolders} agent desks`
+          : ` across ${data.collections} core sets`;
+        holderStat.textContent = `${data.holders} verified holders${suffix}`;
+      })
+      .catch(() => {})
+      .finally(() => { if (timer) clearTimeout(timer); });
+  }
 })();
