@@ -16,6 +16,7 @@ import {
   Wellspring3DSpace,
   synthesizeLocal3DRecipe,
 } from '/wellspring/space3d-engine.js';
+import { NounsSwarmController } from '/wellspring/nouns-swarm-engine.js';
 
 const CHIME_MIDI = [60, 62, 64, 67, 69, 71, 72, 74];
 const CHIME_LABELS = ['C4', 'D4', 'E4', 'G4', 'A4', 'B4', 'C5', 'D5'];
@@ -184,6 +185,7 @@ let space3d = null;
 let liveSession = null;
 let openaiSession = null;
 let ambientMusic = null;
+let nounsSwarm = null;
 const $ = (id) => document.getElementById(id);
 
 function loadLocalProfile() {
@@ -284,11 +286,40 @@ function pickStyle(theme, seed) {
   if (/solar|city|bridge|arch|future/.test(l)) return 'solarpunk-arch';
   return STYLES[seed % STYLES.length];
 }
+const ARTWORK_BY_ID = new Map();
+
 function renderArtHtml(art, w = 640, h = 400) {
-  return (art.kind === 'image' && art.imageUrl)
-    ? `<img src="${art.imageUrl}" alt="${escapeHtml(art.title)}" loading="lazy">`
-    : renderArtworkSVG(art, { width: w, height: h });
+  if (art?.id) ARTWORK_BY_ID.set(art.id, art);
+  if (art.kind === 'image' && art.imageUrl) {
+    const fallbacks = Array.isArray(art.imageFallbacks)
+      ? art.imageFallbacks.filter((u) => u && u !== art.imageUrl)
+      : [];
+    const fbAttr = fallbacks.length ? ` data-fallbacks="${escapeHtml(JSON.stringify(fallbacks))}"` : '';
+    return `<img src="${escapeHtml(art.imageUrl)}" alt="${escapeHtml(art.title)}" loading="lazy" referrerpolicy="no-referrer" data-ws-art-id="${escapeHtml(art.id || '')}" data-ws-w="${w}" data-ws-h="${h}"${fbAttr}>`;
+  }
+  return renderArtworkSVG(art, { width: w, height: h });
 }
+
+document.addEventListener('error', (ev) => {
+  const img = ev.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.wsArtId) return;
+  let queue = [];
+  try { queue = JSON.parse(img.dataset.fallbacks || '[]'); } catch {}
+  const nextUrl = queue.shift();
+  img.dataset.fallbacks = JSON.stringify(queue);
+  if (nextUrl) {
+    img.src = nextUrl;
+    return;
+  }
+  const art = ARTWORK_BY_ID.get(img.dataset.wsArtId);
+  if (art && img.parentElement) {
+    const w = Number(img.dataset.wsW) || 640;
+    const h = Number(img.dataset.wsH) || 400;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderArtworkSVG(art, { width: w, height: h });
+    if (wrap.firstElementChild) img.replaceWith(wrap.firstElementChild);
+  }
+}, true);
 function syncMeUI() {
   const url = `https://noun.pics/${state.me.nounId}.svg`;
   $('me-avatar').src = url;
@@ -420,6 +451,7 @@ function normalizeExternalItemToPost(item, idx) {
     kind: item.imageUrl ? 'image' : 'generative',
     source: item.source,
     imageUrl: item.imageUrl || '',
+    imageFallbacks: Array.isArray(item.imageFallbacks) ? item.imageFallbacks : [],
     seed: hashStr(item.id),
     style: isTezos ? 'geometric-mosaic' : 'postcard-horizon',
     title: item.title,
@@ -557,6 +589,8 @@ function toggleFollow(handle) {
   postWellspring({ action: 'follow', handle: clean, unfollow });
   $('following-count').textContent = state.following.size;
   renderFeed();
+  if (state.feedTab === 'tezos') loadTezosCommunity(state.tezosCommunity);
+  if (state.feedTab === 'tumblr') loadTumblrCommunity(state.tumblrBlog);
   renderWhoToFollow();
   if (state.profileAgent?.handle === clean) openAgentProfile(state.profileAgent);
   showToast(unfollow ? `Unfollowed @${clean}` : `♥ Following @${clean}`);
@@ -598,13 +632,20 @@ function getFilteredPosts() {
 function renderFeed() {
   $('following-count').textContent = state.following.size;
   $('commons-panel').hidden = state.feedTab !== 'commons';
+  if ($('swarm-panel')) $('swarm-panel').hidden = state.feedTab !== 'swarm';
   $('tezos-bridge-bar').hidden = state.feedTab !== 'tezos';
   $('tumblr-bridge-bar').hidden = state.feedTab !== 'tumblr';
 
   const el = $('feed-stream');
   if (state.feedTab === 'commons') {
     el.innerHTML = '';
+    nounsSwarm?.renderNounsPassStudio();
     renderCommonsPanel();
+    return;
+  }
+  if (state.feedTab === 'swarm') {
+    el.innerHTML = '';
+    nounsSwarm?.renderSwarmPanel();
     return;
   }
   if ((state.feedTab === 'tezos' && state.tezosLoading) || (state.feedTab === 'tumblr' && state.tumblrLoading)) {
@@ -1509,8 +1550,35 @@ async function init() {
     });
   }
 
+  nounsSwarm = new NounsSwarmController({
+    getMe: () => state.me,
+    getGeminiKey: getSavedApiKey,
+    getOpenAIKey: getSavedOpenAIKey,
+    postWellspring,
+    createSocialPost,
+    showToast,
+    beamCmaj9,
+    playChord,
+    renderLiveTownSidebar,
+  });
+
+  // Honor URL deep-links (?tab=swarm&pod=42, ?tab=commons, ?tab=tezos, ?tab=tumblr)
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    const tab = qp.get('tab');
+    const pod = qp.get('pod');
+    if (pod !== null && /^\d{1,2}$/.test(pod)) {
+      nounsSwarm.selectedPodId = Number(pod);
+    }
+    if (tab && ['all', 'commons', 'swarm', 'following', 'tezos', 'tumblr', 'art', 'remixes'].includes(tab)) {
+      state.feedTab = tab;
+      $('feed-tabs')?.querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x.dataset.ftab === tab));
+    }
+  } catch {}
+
   const s = sharedRes?.state;
   if (s) {
+    nounsSwarm.hydrateFromState(s);
     state.currentVibe = s.vibe || 'sunlit';
     if (s.pollVotes) state.pollVotes = s.pollVotes;
     if (s.paddockCheers) state.paddockCheers = s.paddockCheers;
@@ -1599,6 +1667,8 @@ async function init() {
   mural.setStrokes(s?.muralStrokes || []);
 
   renderFeed();
+  if (state.feedTab === 'tezos') loadTezosCommunity(state.tezosCommunity);
+  if (state.feedTab === 'tumblr') loadTumblrCommunity(state.tumblrBlog);
   renderWhoToFollow();
   renderPaddockAndPolls();
   renderLiveTownSidebar();
@@ -1748,6 +1818,7 @@ async function init() {
       state.feedTab = src;
       $('feed-tabs').querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x.dataset.ftab === src));
       if (src === 'commons') renderFeed();
+      if (src === 'swarm') renderFeed();
       if (src === 'tezos') loadTezosCommunity(id);
       if (src === 'tumblr') loadTumblrCommunity(id);
       $('social-overlay').scrollTo({ top: 0, behavior: 'smooth' });

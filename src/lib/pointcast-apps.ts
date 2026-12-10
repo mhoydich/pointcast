@@ -367,6 +367,17 @@ export const POINTCAST_APPS: PointcastApp[] = [
     kind: 'pointcast',
   },
   {
+    slug: 'thursday-pull',
+    name: 'The Thursday Pull',
+    kicker: 'PRAYER · THREE REELS · SEND IT',
+    description: 'A prayer on three reels for a Southern California winter Thursday: pull once, read what the ocean hands you, and send the card to a friend from your phone.',
+    url: 'https://pointcast.xyz/thursday-pull',
+    path: '/thursday-pull',
+    repo: 'https://github.com/mhoydich/pointcast',
+    channel: 'CH.FD',
+    kind: 'pointcast',
+  },
+  {
     slug: 'adventure-networks',
     name: 'Adventure Networks',
     kicker: 'FIELD GUIDE · ROUTE COMPOSER · DISPATCH',

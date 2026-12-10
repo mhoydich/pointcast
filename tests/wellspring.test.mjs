@@ -34,6 +34,8 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
     'public/wellspring/live-voice-engine.js',
     'public/wellspring/audio-studio-engine.js',
     'public/wellspring/space3d-engine.js',
+    'public/wellspring/nouns-swarm-engine.js',
+    'public/wellspring/meetup/index.html',
     'public/wellspring/versions/v1/index.html',
     'public/wellspring/versions/v1-5/index.html',
     'public/wellspring/versions/v1-5/app.js',
@@ -51,8 +53,8 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
   const agentsData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/data/agents.json'), 'utf8'));
   assert.equal(agentsData.agents.length, 200);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/index.json'), 'utf8'));
-  assert.equal(manifest.version, '2.5');
-  assert.equal(manifest.versions.length, 4);
+  assert.equal(manifest.version, '2.7');
+  assert.equal(manifest.versions.length, 6);
 });
 
 test('/api/wellspring supports social posts, replies, follows, sparks, blooms, mural, votes, cheers, vibe', async () => {
@@ -110,6 +112,50 @@ test('/api/wellspring supports social posts, replies, follows, sparks, blooms, m
   assert.equal(objData.ok, true);
   assert.equal(objData.object.venue, 'The Beach');
 
+  const passOnRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'pass_it_on', noun: 42, gen: 3, mutations: 1, holders: ['mike', 'shwa', 'maya'] }),
+  }), env);
+  const passOnData = await passOnRes.json();
+  assert.equal(passOnData.ok, true);
+  assert.equal(passOnData.lineage.gen, 3);
+
+  const podRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'claim_swarm_pod', podId: 88, captain: 'maya', mission: 'El Segundo Coastal Guide' }),
+  }), env);
+  const podData = await podRes.json();
+  assert.equal(podData.ok, true);
+  assert.equal(podData.pod.agentsCount, 10);
+  assert.ok(podData.activeAgents >= 40);
+
+  const rsvpRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'meetup_rsvp', name: 'maya', venue: 'El Segundo Brewing', bring: 'Laptop & prompts', passId: 88 }),
+  }), env);
+  const rsvpData = await rsvpRes.json();
+  assert.equal(rsvpData.ok, true);
+  assert.equal(rsvpData.rsvp.venue, 'El Segundo Brewing');
+
+  const sprintRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'swarm_sprint',
+      podId: 88,
+      captain: 'maya',
+      mission: 'El Segundo Coastal Guide',
+      artifactTitle: 'Pass #088 Sprint',
+      artifactBody: 'Shipped 1-page coastal guide with 9 blind drafts.',
+    }),
+  }), env);
+  const sprintData = await sprintRes.json();
+  assert.equal(sprintData.ok, true);
+  assert.equal(sprintData.sprint.podId, 88);
+
   const finalRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring'), env);
   const finalData = await finalRes.json();
   assert.equal(finalData.state.socialPosts[0].replies.length, 1);
@@ -128,10 +174,24 @@ test('/api/wellspring-live reports V2 multi-engine models (gpt-realtime-2.1, gpt
 });
 
 test('/api/wellspring-sources bridges Tezos & Tumblr catalog, IPFS resolution, and RSS parsing', async () => {
-  const { handleWellspringSourcesRequest, resolveIpfsUrl, parseTumblrRss } = await import(path.join(ROOT, 'functions/api/wellspring-sources.ts'));
+  const { handleWellspringSourcesRequest, resolveIpfsUrl, resolveTezosMedia, cleanTezosText, parseTumblrRss } = await import(path.join(ROOT, 'functions/api/wellspring-sources.ts'));
 
-  assert.equal(resolveIpfsUrl('ipfs://bafy123'), 'https://ipfs.io/ipfs/bafy123');
-  assert.equal(resolveIpfsUrl('ipfs://ipfs/bafy456'), 'https://ipfs.io/ipfs/bafy456');
+  assert.equal(resolveIpfsUrl('ipfs://bafy123'), 'https://ipfs.filebase.io/ipfs/bafy123');
+  assert.equal(resolveIpfsUrl('ipfs://ipfs/bafy456'), 'https://ipfs.filebase.io/ipfs/bafy456');
+  assert.equal(cleanTezosText('\u0005\u0001\\u0000\\u0000\\u0000\u000bCeramic Mug'), 'Ceramic Mug');
+  assert.equal(cleanTezosText('\u0005\u0001\\u0000\\u0000\\u0000\tNoun 1124'), 'Noun 1124');
+
+  const edMedia = resolveTezosMedia('KT1Qc77qoVQadgwCqrqscWsgQ75aa3Rt1MrP', '42', {
+    displayUri: 'ipfs://bafybeich7a6vsrtp4q2lcd33irswndcylyuwsq6nxmkipkplym4nd4xuji',
+  });
+  assert.equal(edMedia.imageUrl, 'https://assets.objkt.media/file/assets-003/KT1Qc77qoVQadgwCqrqscWsgQ75aa3Rt1MrP/42/thumb400');
+  assert.ok(edMedia.imageFallbacks.includes('https://ipfs.filebase.io/ipfs/bafybeich7a6vsrtp4q2lcd33irswndcylyuwsq6nxmkipkplym4nd4xuji'));
+
+  const mugMedia = resolveTezosMedia('KT1JQ3AjzFvMnjZ9mGqrM13aj8LQBx9JpoXt', '1', {});
+  assert.equal(mugMedia.imageUrl, '/images/coffee-mugs/espresso.svg');
+
+  const nounMedia = resolveTezosMedia('KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh', '1124', {});
+  assert.equal(nounMedia.imageUrl, 'https://noun.pics/1124.svg');
 
   const rss = parseTumblrRss(
     '<rss><channel><title>ARCHatlas</title><item><title>Coastal Arch &amp; Sun</title><link>https://archatlas.tumblr.com/post/42</link><description><![CDATA[<img src="https://64.media.tumblr.com/a.jpg"><p>El Segundo concrete pavilion</p>]]></description><category>architecture</category></item></channel></rss>',
@@ -147,4 +207,24 @@ test('/api/wellspring-sources bridges Tezos & Tumblr catalog, IPFS resolution, a
   assert.equal(cat.ok, true);
   assert.ok(cat.tezosCommunities.length >= 4);
   assert.ok(cat.tumblrCommunities.length >= 4);
+});
+
+test('/api/wellspring-swarm runs constitutional 10-agent blind-draft pod sprints', async () => {
+  const { handleWellspringSwarmRequest } = await import(path.join(ROOT, 'functions/api/wellspring-swarm.ts'));
+  const getRes = await handleWellspringSwarmRequest(new Request('https://pointcast.xyz/api/wellspring-swarm'), {});
+  assert.equal(getRes.status, 200);
+  const meta = await getRes.json();
+  assert.equal(meta.agentsTotal, 1000);
+  assert.equal(meta.constitution.length, 3);
+
+  const postRes = await handleWellspringSwarmRequest(new Request('https://pointcast.xyz/api/wellspring-swarm', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ podId: 42, captain: 'mike', mission: 'Main Street Local Guide' }),
+  }), {});
+  assert.equal(postRes.status, 200);
+  const out = await postRes.json();
+  assert.equal(out.ok, true);
+  assert.equal(out.sprint.blindDrafts.length, 9);
+  assert.equal(out.sprint.telemetry.agentsRun, 10);
 });
