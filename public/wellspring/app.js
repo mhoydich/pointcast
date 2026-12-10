@@ -589,6 +589,8 @@ function toggleFollow(handle) {
   postWellspring({ action: 'follow', handle: clean, unfollow });
   $('following-count').textContent = state.following.size;
   renderFeed();
+  if (state.feedTab === 'tezos') loadTezosCommunity(state.tezosCommunity);
+  if (state.feedTab === 'tumblr') loadTumblrCommunity(state.tumblrBlog);
   renderWhoToFollow();
   if (state.profileAgent?.handle === clean) openAgentProfile(state.profileAgent);
   showToast(unfollow ? `Unfollowed @${clean}` : `♥ Following @${clean}`);
@@ -1550,6 +1552,8 @@ async function init() {
 
   nounsSwarm = new NounsSwarmController({
     getMe: () => state.me,
+    getGeminiKey: getSavedApiKey,
+    getOpenAIKey: getSavedOpenAIKey,
     postWellspring,
     createSocialPost,
     showToast,
@@ -1557,6 +1561,20 @@ async function init() {
     playChord,
     renderLiveTownSidebar,
   });
+
+  // Honor URL deep-links (?tab=swarm&pod=42, ?tab=commons, ?tab=tezos, ?tab=tumblr)
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    const tab = qp.get('tab');
+    const pod = qp.get('pod');
+    if (pod !== null && /^\d{1,2}$/.test(pod)) {
+      nounsSwarm.selectedPodId = Number(pod);
+    }
+    if (tab && ['all', 'commons', 'swarm', 'following', 'tezos', 'tumblr', 'art', 'remixes'].includes(tab)) {
+      state.feedTab = tab;
+      $('feed-tabs')?.querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x.dataset.ftab === tab));
+    }
+  } catch {}
 
   const s = sharedRes?.state;
   if (s) {
@@ -1649,6 +1667,8 @@ async function init() {
   mural.setStrokes(s?.muralStrokes || []);
 
   renderFeed();
+  if (state.feedTab === 'tezos') loadTezosCommunity(state.tezosCommunity);
+  if (state.feedTab === 'tumblr') loadTumblrCommunity(state.tumblrBlog);
   renderWhoToFollow();
   renderPaddockAndPolls();
   renderLiveTownSidebar();

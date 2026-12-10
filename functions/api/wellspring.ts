@@ -134,6 +134,20 @@ export interface SwarmPodClaim {
   at: string;
 }
 
+export interface SwarmSprintRecord {
+  id: string;
+  podId: number;
+  captain: string;
+  mission: string;
+  artifactTitle: string;
+  artifactBody: string;
+  promptTrick: string;
+  goodTiding: string;
+  engine: string;
+  rogueRulesBlocked: number;
+  at: string;
+}
+
 export interface MeetupRsvp {
   name: string;
   venue: string;
@@ -158,6 +172,7 @@ export interface WellspringState {
   commonsObjects: CommonsObject[];
   passLineages: PassLineage[];
   swarmPods: SwarmPodClaim[];
+  swarmSprints: SwarmSprintRecord[];
   meetupRsvps: MeetupRsvp[];
   totals: {
     sparks: number;
@@ -421,6 +436,21 @@ export function defaultWellspringState(): WellspringState {
       { podId: 42, captain: 'mike', mission: 'Neighborhood Tool & Toy Commons Map', agentsCount: 10, at: new Date().toISOString() },
       { podId: 75, captain: 'shwa', mission: 'Pickleball & Rec Park Pickup Scheduler', agentsCount: 10, at: new Date().toISOString() },
       { podId: 17, captain: 'SunnyPainter-291', mission: 'Pacific Sunset & Surf Tide Field Notes', agentsCount: 10, at: new Date().toISOString() },
+    ],
+    swarmSprints: [
+      {
+        id: 'sprint-seed-42',
+        podId: 42,
+        captain: 'mike',
+        mission: 'Neighborhood Tool & Toy Commons Map',
+        artifactTitle: 'Pass #042 Sprint: Neighborhood Tool & Toy Commons Map',
+        artifactBody: 'Built by @mike + 10 agents at El Segundo Brewing: a 1-page QR-ready lending map for ladders, surfboards, cameras & pickleball paddles across Main Street—9 blind drafts, 2 rogue rules blocked, validated cleanly.',
+        promptTrick: 'Ask 3 independent role prompts before combining—never let the first draft bias the rest.',
+        goodTiding: 'good word for @mike and pod 042: kicked off the el segundo tool commons map with zero extra rules.',
+        engine: 'constitutional-zero-key',
+        rogueRulesBlocked: 2,
+        at: new Date().toISOString(),
+      },
     ],
     meetupRsvps: [
       { name: 'mike', venue: 'El Segundo Brewing', bring: 'Bringing printed Nouns Money Passes + 1,000-agent swarm lab!', passId: 42, at: new Date().toISOString() },
@@ -851,6 +881,40 @@ export async function handleWellspringRequest(request: Request, env: WellspringE
     ].slice(0, 80);
     await writeState(env, state);
     return json({ ok: true, rsvp, meetupRsvps: state.meetupRsvps });
+  }
+
+  if (action === 'swarm_sprint') {
+    const podId = Math.max(0, Math.min(99, Math.floor(Number(body.podId ?? 42) || 0)));
+    const captain = cleanText(body.captain, 40, 'neighbor').replace(/^@/, '');
+    const mission = cleanText(body.mission, 140, 'El Segundo Parallel AI Sprint');
+    const artifactTitle = cleanText(body.artifactTitle, 110, `Pass #${String(podId).padStart(3, '0')} Sprint`);
+    const artifactBody = cleanText(body.artifactBody, 440, '');
+    if (!artifactBody) return json({ ok: false, error: 'missing_artifact' }, 400);
+    const promptTrick = cleanText(body.promptTrick, 220, '');
+    const goodTiding = cleanText(body.goodTiding, 220, '');
+    const engine = cleanText(body.engine, 40, 'constitutional-zero-key');
+    const rogueRulesBlocked = Math.max(0, Math.min(50, Math.floor(Number(body.rogueRulesBlocked ?? 1) || 0)));
+    const record: SwarmSprintRecord = {
+      id: `sprint-${podId}-${Date.now()}`,
+      podId,
+      captain,
+      mission,
+      artifactTitle,
+      artifactBody,
+      promptTrick,
+      goodTiding,
+      engine,
+      rogueRulesBlocked,
+      at: new Date().toISOString(),
+    };
+    state.swarmSprints = [record, ...(state.swarmSprints || [])].slice(0, 30);
+    // Also ensure the pod is marked claimed!
+    state.swarmPods = [
+      { podId, captain, mission, agentsCount: 10, at: record.at },
+      ...(state.swarmPods || []).filter((p) => Number(p.podId) !== podId),
+    ].slice(0, 100);
+    await writeState(env, state);
+    return json({ ok: true, sprint: record, swarmSprints: state.swarmSprints, swarmPods: state.swarmPods });
   }
 
   return json({ ok: false, error: 'unknown_action' }, 400);
