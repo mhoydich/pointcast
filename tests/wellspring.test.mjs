@@ -34,6 +34,7 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
     'public/wellspring/live-voice-engine.js',
     'public/wellspring/audio-studio-engine.js',
     'public/wellspring/space3d-engine.js',
+    'public/wellspring/nouns-swarm-engine.js',
     'public/wellspring/versions/v1/index.html',
     'public/wellspring/versions/v1-5/index.html',
     'public/wellspring/versions/v1-5/app.js',
@@ -51,8 +52,8 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
   const agentsData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/data/agents.json'), 'utf8'));
   assert.equal(agentsData.agents.length, 200);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/index.json'), 'utf8'));
-  assert.equal(manifest.version, '2.5');
-  assert.equal(manifest.versions.length, 4);
+  assert.equal(manifest.version, '2.6');
+  assert.equal(manifest.versions.length, 5);
 });
 
 test('/api/wellspring supports social posts, replies, follows, sparks, blooms, mural, votes, cheers, vibe', async () => {
@@ -109,6 +110,34 @@ test('/api/wellspring supports social posts, replies, follows, sparks, blooms, m
   const objData = await objRes.json();
   assert.equal(objData.ok, true);
   assert.equal(objData.object.venue, 'The Beach');
+
+  const passOnRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'pass_it_on', noun: 42, gen: 3, mutations: 1, holders: ['mike', 'shwa', 'maya'] }),
+  }), env);
+  const passOnData = await passOnRes.json();
+  assert.equal(passOnData.ok, true);
+  assert.equal(passOnData.lineage.gen, 3);
+
+  const podRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'claim_swarm_pod', podId: 88, captain: 'maya', mission: 'El Segundo Coastal Guide' }),
+  }), env);
+  const podData = await podRes.json();
+  assert.equal(podData.ok, true);
+  assert.equal(podData.pod.agentsCount, 10);
+  assert.ok(podData.activeAgents >= 40);
+
+  const rsvpRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'meetup_rsvp', name: 'maya', venue: 'El Segundo Brewing', bring: 'Laptop & prompts', passId: 88 }),
+  }), env);
+  const rsvpData = await rsvpRes.json();
+  assert.equal(rsvpData.ok, true);
+  assert.equal(rsvpData.rsvp.venue, 'El Segundo Brewing');
 
   const finalRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring'), env);
   const finalData = await finalRes.json();

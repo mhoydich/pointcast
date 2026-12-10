@@ -16,6 +16,7 @@ import {
   Wellspring3DSpace,
   synthesizeLocal3DRecipe,
 } from '/wellspring/space3d-engine.js';
+import { NounsSwarmController } from '/wellspring/nouns-swarm-engine.js';
 
 const CHIME_MIDI = [60, 62, 64, 67, 69, 71, 72, 74];
 const CHIME_LABELS = ['C4', 'D4', 'E4', 'G4', 'A4', 'B4', 'C5', 'D5'];
@@ -184,6 +185,7 @@ let space3d = null;
 let liveSession = null;
 let openaiSession = null;
 let ambientMusic = null;
+let nounsSwarm = null;
 const $ = (id) => document.getElementById(id);
 
 function loadLocalProfile() {
@@ -628,13 +630,20 @@ function getFilteredPosts() {
 function renderFeed() {
   $('following-count').textContent = state.following.size;
   $('commons-panel').hidden = state.feedTab !== 'commons';
+  if ($('swarm-panel')) $('swarm-panel').hidden = state.feedTab !== 'swarm';
   $('tezos-bridge-bar').hidden = state.feedTab !== 'tezos';
   $('tumblr-bridge-bar').hidden = state.feedTab !== 'tumblr';
 
   const el = $('feed-stream');
   if (state.feedTab === 'commons') {
     el.innerHTML = '';
+    nounsSwarm?.renderNounsPassStudio();
     renderCommonsPanel();
+    return;
+  }
+  if (state.feedTab === 'swarm') {
+    el.innerHTML = '';
+    nounsSwarm?.renderSwarmPanel();
     return;
   }
   if ((state.feedTab === 'tezos' && state.tezosLoading) || (state.feedTab === 'tumblr' && state.tumblrLoading)) {
@@ -1539,8 +1548,19 @@ async function init() {
     });
   }
 
+  nounsSwarm = new NounsSwarmController({
+    getMe: () => state.me,
+    postWellspring,
+    createSocialPost,
+    showToast,
+    beamCmaj9,
+    playChord,
+    renderLiveTownSidebar,
+  });
+
   const s = sharedRes?.state;
   if (s) {
+    nounsSwarm.hydrateFromState(s);
     state.currentVibe = s.vibe || 'sunlit';
     if (s.pollVotes) state.pollVotes = s.pollVotes;
     if (s.paddockCheers) state.paddockCheers = s.paddockCheers;
@@ -1778,6 +1798,7 @@ async function init() {
       state.feedTab = src;
       $('feed-tabs').querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x.dataset.ftab === src));
       if (src === 'commons') renderFeed();
+      if (src === 'swarm') renderFeed();
       if (src === 'tezos') loadTezosCommunity(id);
       if (src === 'tumblr') loadTumblrCommunity(id);
       $('social-overlay').scrollTo({ top: 0, behavior: 'smooth' });
