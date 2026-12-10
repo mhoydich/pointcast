@@ -31,7 +31,7 @@ async function getJson(fetcher, url) {
 }
 
 export async function resolveDomain(fetcher, name) {
-  const rows = await getJson(fetcher, `${TZKT}/domains?name=${encodeURIComponent(name)}&select=address&limit=1`);
+  const rows = await getJson(fetcher, `${TZKT}/domains?name=${encodeURIComponent(name)}&select=address.address&limit=1`);
   return Array.isArray(rows) && rows.length === 1 && isTezosAccount(rows[0]) ? rows[0] : null;
 }
 
@@ -62,15 +62,31 @@ export async function countNounsMoneyHolders(fetcher, config, now = new Date()) 
   }
   const all = await holdersOf(fetcher, contracts);
   const excluded = new Set([BURN, ...(office ? [office] : [])]);
+  const agentSet = new Set(
+    Array.isArray(config.agentWallets) ? config.agentWallets.filter((a) => isTezosAccount(a)) : [],
+  );
   let count = 0;
-  for (const a of all) if (!excluded.has(a)) count++;
-  return {
+  let agentCount = 0;
+  for (const a of all) {
+    if (excluded.has(a)) continue;
+    if (agentSet.has(a)) {
+      agentCount++;
+      continue;
+    }
+    count++;
+  }
+  const out = {
     schema: 'pointcast.nouns-money-holders/v1',
     holders: count,
     collections: contracts.length,
     excludes: { office: office || null, burn: BURN },
     observedAt: now.toISOString(),
-    definition: `Unique Tezos wallets with a positive balance of any listed Nouns Money collection, not counting ${office ? 'the office wallet or ' : ''}the burn address.`,
+    definition: `Unique Tezos wallets with a positive balance of any listed Nouns Money collection, not counting ${office ? 'the office wallet or ' : ''}the burn address${agentSet.size ? ' or listed agent desk wallets' : ''}.`,
     source: 'api.tzkt.io token balances',
   };
+  if (agentSet.size > 0) {
+    out.agentHolders = agentCount;
+    out.totalNonOfficeHolders = count + agentCount;
+  }
+  return out;
 }
