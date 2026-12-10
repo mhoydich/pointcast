@@ -35,6 +35,7 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
     'public/wellspring/audio-studio-engine.js',
     'public/wellspring/space3d-engine.js',
     'public/wellspring/nouns-swarm-engine.js',
+    'public/wellspring/meetup/index.html',
     'public/wellspring/versions/v1/index.html',
     'public/wellspring/versions/v1-5/index.html',
     'public/wellspring/versions/v1-5/app.js',
@@ -52,8 +53,8 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
   const agentsData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/data/agents.json'), 'utf8'));
   assert.equal(agentsData.agents.length, 200);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/index.json'), 'utf8'));
-  assert.equal(manifest.version, '2.6');
-  assert.equal(manifest.versions.length, 5);
+  assert.equal(manifest.version, '2.7');
+  assert.equal(manifest.versions.length, 6);
 });
 
 test('/api/wellspring supports social posts, replies, follows, sparks, blooms, mural, votes, cheers, vibe', async () => {
@@ -139,6 +140,22 @@ test('/api/wellspring supports social posts, replies, follows, sparks, blooms, m
   assert.equal(rsvpData.ok, true);
   assert.equal(rsvpData.rsvp.venue, 'El Segundo Brewing');
 
+  const sprintRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'swarm_sprint',
+      podId: 88,
+      captain: 'maya',
+      mission: 'El Segundo Coastal Guide',
+      artifactTitle: 'Pass #088 Sprint',
+      artifactBody: 'Shipped 1-page coastal guide with 9 blind drafts.',
+    }),
+  }), env);
+  const sprintData = await sprintRes.json();
+  assert.equal(sprintData.ok, true);
+  assert.equal(sprintData.sprint.podId, 88);
+
   const finalRes = await handleWellspringRequest(new Request('https://pointcast.xyz/api/wellspring'), env);
   const finalData = await finalRes.json();
   assert.equal(finalData.state.socialPosts[0].replies.length, 1);
@@ -190,4 +207,24 @@ test('/api/wellspring-sources bridges Tezos & Tumblr catalog, IPFS resolution, a
   assert.equal(cat.ok, true);
   assert.ok(cat.tezosCommunities.length >= 4);
   assert.ok(cat.tumblrCommunities.length >= 4);
+});
+
+test('/api/wellspring-swarm runs constitutional 10-agent blind-draft pod sprints', async () => {
+  const { handleWellspringSwarmRequest } = await import(path.join(ROOT, 'functions/api/wellspring-swarm.ts'));
+  const getRes = await handleWellspringSwarmRequest(new Request('https://pointcast.xyz/api/wellspring-swarm'), {});
+  assert.equal(getRes.status, 200);
+  const meta = await getRes.json();
+  assert.equal(meta.agentsTotal, 1000);
+  assert.equal(meta.constitution.length, 3);
+
+  const postRes = await handleWellspringSwarmRequest(new Request('https://pointcast.xyz/api/wellspring-swarm', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ podId: 42, captain: 'mike', mission: 'Main Street Local Guide' }),
+  }), {});
+  assert.equal(postRes.status, 200);
+  const out = await postRes.json();
+  assert.equal(out.ok, true);
+  assert.equal(out.sprint.blindDrafts.length, 9);
+  assert.equal(out.sprint.telemetry.agentsRun, 10);
 });
