@@ -49,6 +49,7 @@ export const AGENT_SURFACES = {
     coastCommonsSurfHouse: 'https://pointcast.xyz/coast-commons/sb-surf-house/',
     coastCommonsFreshMilk: 'https://pointcast.xyz/coast-commons/fresh-milk/',
     winterLight: 'https://pointcast.xyz/winter-light',
+    thursdayPull: 'https://pointcast.xyz/thursday-pull',
     guides: 'https://pointcast.xyz/guides',
     radioNetwork: 'https://pointcast.xyz/radio-network',
     houseChannelHub: 'https://pointcast.xyz/house/',
