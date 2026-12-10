@@ -133,7 +133,7 @@
   const m = location.hash.match(/do=(all|loom|read|play|make|join)(?:&q=([^&]*))?/);
   if (m) {
     what = m[1];
-    if (m[2] && q) q.value = decodeURIComponent(m[2]);
+    if (m[2] && q) { try { q.value = decodeURIComponent(m[2]); } catch {} }
   }
   apply(false);
 
@@ -164,9 +164,8 @@
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data || !Array.isArray(data.messages)) return;
-        const total = Number.isFinite(data.seq) ? data.seq : data.messages.length;
-        if (total > 0) {
-          loomStat.textContent = `#nouns-money live · ${total} notes on Loom`;
+        if (data.messages.length > 0) {
+          loomStat.textContent = '#nouns-money · recent activity available';
         }
       })
       .catch(() => {})
@@ -181,11 +180,9 @@
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!data || typeof data.holders !== 'number') return;
-        const suffix = typeof data.agentHolders === 'number'
-          ? ` · ${data.agentHolders} agent desks`
-          : ` across ${data.collections} core sets`;
-        holderStat.textContent = `${data.holders} verified holders${suffix}`;
+        if (!data || !Number.isSafeInteger(data.holders) || data.holders < 0 ||
+            !Number.isSafeInteger(data.collections) || data.collections < 1) return;
+        holderStat.textContent = `${data.holders} holder wallets across ${data.collections} core sets`;
       })
       .catch(() => {})
       .finally(() => { if (timer) clearTimeout(timer); });

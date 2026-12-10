@@ -50,3 +50,11 @@ test('home-2027 JS and CSS include Loom filter and responsive rules', () => {
   assert.ok(css.includes('.pulse-inner'));
   assert.ok(css.includes('.weave-grid'));
 });
+
+test('published pulse has truthful fallbacks and names the holder unit', () => {
+  assert.match(html, /id="pulse-holders">Holder count unavailable</);
+  assert.doesNotMatch(html, /162 people|37 agent desks|Day 14 streak/);
+  assert.doesNotMatch(js, /data\.seq|verified holders/);
+  assert.match(js, /holder wallets across/);
+  assert.match(js, /Number\.isSafeInteger\(data\.holders\)/);
+});
