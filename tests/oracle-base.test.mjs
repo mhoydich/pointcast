@@ -15,21 +15,28 @@ async function load() {
 // D1 double covering the statements this route issues.
 class DB {
   constructor() { this.rows = new Map(); this.splits = new Map(); }
+  batch(statements) { return Promise.all(statements.map((s) => s.run())); }
   prepare(sql) {
-    const db = this; const q = sql.replace(/\s+/gu, ' ').trim(); let a = [];
+    const db = this; const q = sql.replaceAll('paddle_watch_intents', 'paid_action_intents').replace(/\s+/gu, ' ').trim(); let a = [];
     const k = (action, key) => `${action}|${key}`;
     return {
       bind(...args) { a = args; return this; },
       async first() {
         if (q.startsWith('SELECT status, request_hash, result_json')) return db.rows.get(k(a[0], a[1])) ?? null;
-        if (q.startsWith("UPDATE paid_action_intents SET status = 'settling'")) {
+        if (/^UPDATE paid_action_intents SET status = '(settling|succeeded)'/.test(q)) {
           const row = db.rows.get(k(a[2], a[3]));
-          if (!row || !['created', 'settlement_failed'].includes(row.status)) return null;
-          Object.assign(row, { status: 'settling', result_json: a[0], updated_at: a[1] }); return { id: row.id };
+          if (!row || row.request_hash !== a[4] || !['created', 'settlement_failed'].includes(row.status)) return null;
+          Object.assign(row, { status: q.includes("SET status = 'succeeded'") ? 'succeeded' : 'settling', result_json: a[0], updated_at: a[1] }); return { id: row.id };
         }
         throw new Error(`first(): ${q}`);
       },
       async run() {
+        if (q.startsWith("UPDATE paid_action_intents SET status = 'succeeded'")) {
+          const row = db.rows.get(k(a[3], a[4]));
+          if (!row || row.request_hash !== a[5] || row.status !== 'settling') return { meta: { changes: 0 } };
+          Object.assign(row, {status:'succeeded', result_json:a[0], tx_hash:a[1], updated_at:a[2]});
+          return { meta: { changes: 1 } };
+        }
         if (q.startsWith('INSERT INTO paid_action_intents')) {
           const [id, action, key, requestHash, , result, now] = a;
           if (!db.rows.has(k(action, key))) db.rows.set(k(action, key), { id, status: 'created', request_hash: requestHash, result_json: result, tx_hash: null, updated_at: now });
@@ -171,5 +178,49 @@ test('a settlement timeout holds the payment; a resend after chain confirmation 
   const later = await m.handleOracleBase(get(qs, pay), env, opts);
   assert.equal(later.status, 200);
   assert.equal((await later.json()).result.answer.paddles[0].id, 'franklin-c45-aurelius');
+  assert.equal(state.settles, 1);
+});
+
+test('Base Watch quotes only deliverable windows and binds one settlement to the model and day', async (t) => {
+  const m = await load(); t.after(m.close);
+  const state = { verifies: 0, settles: 0 };
+  const db = new DB();
+  const env = { AUTH_DB: db, X402_PADDLE_WATCH_ENABLED: 'true', CDP_API_KEY_ID: 'watch-test', CDP_API_KEY_SECRET: 'test-secret' };
+  const opts = { facilitator: fakeFacilitator(state), authorizationUsed: async () => false };
+  const qs = '?watch=rpm-jade&since=2026-11-29';
+  const empty = '?watch=rpm-jade&since=2026-11-30';
+  const offer = await m.handleOracleBase(get(qs), env, opts);
+  assert.equal(offer.status, 402);
+  const terms = JSON.parse(Buffer.from(offer.headers.get('Payment-Required'), 'base64').toString());
+  assert.equal(terms.resource.url, get(qs).url);
+  const discovery = JSON.stringify(terms.extensions.bazaar);
+  assert.ok(discovery.includes('"watch"'));
+  assert.ok(discovery.includes('"no_published_changes"'));
+  const payment = paymentFor(terms, 'ef');
+  const signedEmpty = paymentFor({ ...terms, resource: { ...terms.resource, url: get(empty).url } }, 'f1');
+  for (const signature of [undefined, signedEmpty]) {
+    const free = await m.handleOracleBase(get(empty, signature), env, opts);
+    assert.equal(free.status, 200);
+    const body = await free.json();
+    assert.equal(body.state, 'no_published_changes');
+    assert.equal(body.transactionSent, false);
+    assert.equal(free.headers.has('Payment-Required'), false);
+  }
+  for (const query of [qs + '&limit=3', qs + '&since=2026-10-01', '?watch=missing&since=2026-11-29']) {
+    assert.equal((await m.handleOracleBase(get(query, payment), env, opts)).status, 400);
+  }
+  assert.equal(state.verifies, 1, 'signed empty outcome is verified before reserving a payer nonce');
+  assert.equal(state.settles, 0);
+  assert.equal((await m.handleOracleBase(get('?watch=rpm-jade&since=2026-11-28', payment), env, opts)).status, 400);
+  const paid = await m.handleOracleBase(get(qs, payment), env, opts);
+  assert.equal(paid.status, 200);
+  const packet = await paid.json();
+  assert.equal(packet.result.answer.paddle, 'rpm-jade');
+  assert.equal(packet.result.answer.events[0].evidence.length, 4);
+  const replay = await m.handleOracleBase(get('?since=2026-11-29&watch=rpm-jade', payment), { ...env, X402_PADDLE_WATCH_ENABLED: 'false' }, opts);
+  assert.deepEqual((await replay.json()).result, packet.result);
+  assert.equal((await m.handleOracleBase(get(empty, payment), env, opts)).status, 409);
+  assert.equal((await m.handleOracleBase(get('?q=jade', payment), env, opts)).status, 409);
+  assert.equal(db.splits.size, 1);
   assert.equal(state.settles, 1);
 });

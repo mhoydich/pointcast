@@ -170,7 +170,18 @@ export const publicPaddle = (p: Paddle) => ({
 
 // ── v2 ─────────────────────────────────────────────────────────────────────
 
-export interface Change { date: string; kind: string; paddle: string | null; text: string; source?: string | null }
+export interface RegisterCorrection {
+  field: string;
+  before: string;
+  after: string;
+  checked: string;
+  authority: string;
+  variants: { variant: string; officialModel: string; status: string; source: string }[];
+}
+export interface Change {
+  date: string; kind: string; paddle: string | null; text: string; source?: string | null;
+  watchCorrection?: RegisterCorrection;
+}
 export const CHANGES: Change[] = (((register as Raw).changes as Change[]) ?? [])
   .filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.date) && c.text)
   .sort((a, b) => b.date.localeCompare(a.date));

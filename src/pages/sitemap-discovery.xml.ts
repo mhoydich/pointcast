@@ -449,6 +449,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/paddles/compare', 'weekly', '0.85'],
   ['https://pointcast.xyz/paddles/legal', 'weekly', '0.9'],
   ['https://pointcast.xyz/paddles/pros', 'weekly', '0.85'],
+  ['https://pointcast.xyz/paddles/watch', 'daily', '0.85'],
+  ['https://pointcast.xyz/paddles/watch.json', 'daily', '0.7'],
   ['https://pointcast.xyz/paddles/changes', 'daily', '0.8'],
   ['https://pointcast.xyz/paddles/changes.xml', 'daily', '0.7'],
   ['https://pointcast.xyz/paddles/fund', 'weekly', '0.9'],
