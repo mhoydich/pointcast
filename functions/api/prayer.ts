@@ -49,6 +49,8 @@ export const STATIONS = [
   'night-dusk', 'night-shore', 'night-niche', 'night-bell', 'night-moon', 'night-light',
   // the open hours — /open-hours, the working day (added 2026-11-10)
   'open-bell', 'open-coin', 'open-noon', 'open-deal', 'open-count', 'open-shelf',
+  // the Thursday Pull — /thursday-pull, a prayer on three reels (2026-12-10)
+  'thursday-pull',
 ] as const;
 type Station = (typeof STATIONS)[number];
 
@@ -88,7 +90,8 @@ function isNight(station: string): boolean {
 // The open hours keep their own counts. They stay out of the altar feed and
 // out of the night wing's ledger, which counts who rang a bell together.
 function isOpen(station: string): boolean {
-  return station.startsWith('open-');
+  // The Thursday Pull is counted the same way: its own count, out of the feeds.
+  return station.startsWith('open-') || station === 'thursday-pull';
 }
 
 function json(body: unknown, init?: ResponseInit): Response {
