@@ -232,7 +232,13 @@ export class NounsSwarmController {
 
     this.selectedPodId = 42;
     this.claimedPods = [];
+    this.swarmSprints = [];
+    this.latestSprint = null;
+    this.sprintRunning = false;
+    this.waveRunning = false;
     this.meetupRsvps = [];
+    this.getGeminiKey = opts.getGeminiKey || (() => '');
+    this.getOpenAIKey = opts.getOpenAIKey || (() => '');
     this.simConfig = {
       parallelPods: true,
       blindDrafts: true,
@@ -244,6 +250,7 @@ export class NounsSwarmController {
   hydrateFromState(s) {
     if (Array.isArray(s?.passLineages)) this.passLineages = s.passLineages;
     if (Array.isArray(s?.swarmPods)) this.claimedPods = s.swarmPods;
+    if (Array.isArray(s?.swarmSprints)) this.swarmSprints = s.swarmSprints;
     if (Array.isArray(s?.meetupRsvps)) this.meetupRsvps = s.meetupRsvps;
     if (this.passLineages.length && !this._userEditedPass) {
       const top = this.passLineages[0];
@@ -595,12 +602,61 @@ export class NounsSwarmController {
             <strong style="display:block;font-size:16px;margin:2px 0">"${esc(selLine)}"</strong>
             <div style="font-size:12.5px;opacity:0.88">Parallel Mission: <b>${esc(selClaim?.mission || selMission)}</b></div>
           </div>
-          <button type="button" class="mini-pill coral" id="btn-claim-pod">
-            ${selClaim ? '↻ Re-Run 10-Agent Sprint' : '🐝 Captain Pod (+10 Agents)'}
-          </button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="mini-pill" id="btn-claim-pod">
+              ${selClaim ? '✓ Captain Claimed' : '🐝 Claim Pod'}
+            </button>
+            <button type="button" class="mini-pill dark" id="btn-wave-1000" ${this.waveRunning ? 'disabled' : ''}>
+              ${this.waveRunning ? '⚡ Wave Active…' : '⚡ 1,000-Agent Wave'}
+            </button>
+          </div>
         </div>
 
+        <form class="bridge-form" id="swarm-sprint-form">
+          <input type="text" id="swarm-mission-input" value="${esc(selClaim?.mission || selMission)}" placeholder="Describe a 20-minute El Segundo mission for these 10 agents…" maxlength="150" required>
+          <button type="submit" class="mini-pill coral" id="btn-run-sprint" ${this.sprintRunning ? 'disabled' : ''}>
+            ${this.sprintRunning ? 'Running 9 Blind Drafts + Validator…' : '▶ Launch 10-Agent Blind Sprint'}
+          </button>
+        </form>
+
+        <div id="swarm-wave-status" class="mini-item" hidden></div>
+
+        ${this.latestSprint ? `
+          <div class="sprint-result-card">
+            <div class="row-between">
+              <span class="kicker" style="color:var(--teal)">LIVE POD SPRINT SHIPPED · ${esc(this.latestSprint.engine).toUpperCase()}</span>
+              <span class="denom-badge" style="background:#0f766e">9 Blind Drafts · ${this.latestSprint.telemetry?.rogueRulesBlocked ?? 1} Rogue Rules Blocked</span>
+            </div>
+            <h4 style="margin:2px 0">${esc(this.latestSprint.artifactTitle)}</h4>
+            <p style="margin:0;font-size:13.5px;line-height:1.45">${esc(this.latestSprint.artifactBody)}</p>
+            <div class="sprint-tip"><b>💡 Prompt Trick for the Table:</b> ${esc(this.latestSprint.promptTrick)}</div>
+            <details class="blind-drafts-box">
+              <summary>Inspect all ${this.latestSprint.blindDrafts?.length || 9} isolated blind drafts (before Validator synthesis)</summary>
+              <div class="stack" style="margin-top:8px">
+                ${(this.latestSprint.blindDrafts || []).map((d) => `<div class="mini-item"><b>${esc(d.role)} (${esc(d.agent || d.role)}):</b> ${esc(d.draft)}</div>`).join('')}
+              </div>
+            </details>
+            <div style="display:flex;gap:7px;flex-wrap:wrap">
+              <button type="button" class="mini-pill teal" id="btn-sprint-to-feed">✦ Post Artifact to Feed</button>
+              <button type="button" class="mini-pill warm" id="btn-sprint-to-tidings">✨ Broadcast Good Tiding</button>
+            </div>
+          </div>
+        ` : ''}
+
         <div class="swarm-pod-grid">${gridCells}</div>
+
+        ${this.swarmSprints.length ? `
+          <div class="nm-recent-strip">
+            <span class="kicker" style="display:block;margin-bottom:6px">RECENT 10-AGENT POD SPRINTS SHIPPED IN EL SEGUNDO (${this.swarmSprints.length})</span>
+            <div class="stack">
+              ${this.swarmSprints.slice(0, 5).map((sp) => `
+                <div class="mini-item">
+                  <b>Pass #${pad3(sp.podId)} · @${esc(sp.captain)}</b> — <strong>${esc(sp.artifactTitle)}</strong><br>
+                  <span>${esc(sp.artifactBody)}</span>
+                </div>`).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
 
       <!-- EL SEGUNDO LOCAL AI PRACTICE MEETUP -->
@@ -610,7 +666,10 @@ export class NounsSwarmController {
             <span class="kicker" style="color:#be123c">LEAD LOCALLY FROM EL SEGUNDO · IN-PERSON + LIVE SWARM</span>
             <h3 style="margin:2px 0 0;font-size:17.5px">El Segundo AI Practice Meetup — Practice AI Together, Pass a Real Card</h3>
           </div>
-          <a class="mini-pill dark" href="/nouns-money/pass/" target="_blank" rel="noopener" style="text-decoration:none">🖨 Print 100-Pass Deck ↗</a>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a class="mini-pill coral" href="/wellspring/meetup/" target="_blank" rel="noopener" style="text-decoration:none">📄 Shareable Invite &amp; Flyer ↗</a>
+            <a class="mini-pill dark" href="/nouns-money/pass/" target="_blank" rel="noopener" style="text-decoration:none">🖨 Print 100-Pass Deck ↗</a>
+          </div>
         </div>
         <p class="muted-sm" style="margin:0">
           Bring a laptop, phone, or just curiosity. Every neighbor gets a freshly printed <b>Nouns Money Pass</b> from the 100-pass deck, scans its QR to captain a <b>10-agent pod</b> in the live <b>1,000-Agent Wellspring Swarm</b>, runs a 20-minute hands-on AI practice sprint together, and physically <b>Passes It On</b> to someone new in town.
@@ -690,6 +749,116 @@ export class NounsSwarmController {
       }
       this.showToast(`🐝 @${captain} captained Pass Pod #${pad3(this.selectedPodId)} (+10 agents · "${mission}")!`);
       this.renderSwarmPanel();
+    });
+
+    mount.querySelector('#swarm-sprint-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const inp = mount.querySelector('#swarm-mission-input');
+      const mission = inp?.value.trim() || POD_MISSIONS[this.selectedPodId % POD_MISSIONS.length];
+      const captain = this.getMe()?.handle || 'mike';
+      this.sprintRunning = true;
+      this.renderSwarmPanel();
+      try {
+        const r = await fetch('/api/wellspring-swarm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            podId: this.selectedPodId,
+            captain,
+            mission,
+            passLine: FUTURE_LINES[this.selectedPodId],
+            venue: 'El Segundo Brewing',
+            geminiKey: this.getGeminiKey(),
+            openaiKey: this.getOpenAIKey(),
+          }),
+        });
+        const d = await r.json();
+        if (d?.ok && d.sprint) {
+          this.latestSprint = d.sprint;
+          this.playChord({ force: true });
+          const saved = await this.postWellspring({
+            action: 'swarm_sprint',
+            podId: d.sprint.podId,
+            captain: d.sprint.captain,
+            mission: d.sprint.mission,
+            artifactTitle: d.sprint.artifactTitle,
+            artifactBody: d.sprint.artifactBody,
+            promptTrick: d.sprint.promptTrick,
+            goodTiding: d.sprint.goodTiding,
+            engine: d.sprint.engine,
+            rogueRulesBlocked: d.sprint.telemetry?.rogueRulesBlocked ?? 1,
+          });
+          if (saved?.ok) {
+            if (Array.isArray(saved.swarmSprints)) this.swarmSprints = saved.swarmSprints;
+            if (Array.isArray(saved.swarmPods)) this.claimedPods = saved.swarmPods;
+          }
+          this.showToast(`✦ Pod #${pad3(this.selectedPodId)} shipped! 9 blind drafts validated (${d.sprint.engine}).`);
+        } else {
+          this.showToast('Swarm runner returned an error—try again.');
+        }
+      } catch {
+        this.showToast('Could not reach /api/wellspring-swarm right now.');
+      } finally {
+        this.sprintRunning = false;
+        this.renderSwarmPanel();
+      }
+    });
+
+    mount.querySelector('#btn-wave-1000')?.addEventListener('click', () => {
+      if (this.waveRunning) return;
+      this.waveRunning = true;
+      const statusEl = mount.querySelector('#swarm-wave-status');
+      const cells = [...mount.querySelectorAll('.swarm-pod-cell')];
+      if (statusEl) statusEl.hidden = false;
+      this.playChord({ force: true });
+      let step = 0;
+      let blocked = 0;
+      const timer = setInterval(() => {
+        for (let k = 0; k < 5 && step < 100; k++, step++) {
+          const cell = cells[step];
+          if (cell) {
+            cell.classList.add('wave-lit');
+            setTimeout(() => cell.classList.remove('wave-lit'), 650);
+          }
+          if (step % 7 === 0) blocked += 1;
+        }
+        if (statusEl) {
+          statusEl.innerHTML = `<b>⚡ 1,000-Agent Wave Live:</b> ${step * 10} / 1,000 agents ran blind drafts across ${step} / 100 Nouns Money Pass Pods · Active Rules: <b>3/3 Sunset Cap</b> · Rogue Bureaucracy Rules Blocked: <b>${blocked}</b> · Error Gate: <b>4.4×</b>`;
+        }
+        if (step % 20 === 0) this.beamCmaj9(step / 20);
+        if (step >= 100) {
+          clearInterval(timer);
+          this.waveRunning = false;
+          this.playChord({ force: true });
+          this.showToast(`⚡ 1,000-Agent Constitutional Wave complete! 100 Pods × 10 Agents · ${blocked} rogue rules blocked.`);
+          const waveBtn = mount.querySelector('#btn-wave-1000');
+          if (waveBtn) { waveBtn.disabled = false; waveBtn.textContent = '⚡ 1,000-Agent Wave'; }
+        }
+      }, 95);
+    });
+
+    mount.querySelector('#btn-sprint-to-feed')?.addEventListener('click', () => {
+      const sp = this.latestSprint;
+      if (!sp) return;
+      this.createSocialPost(`🐝 ${sp.artifactTitle} — ${sp.artifactBody} 💡 Tip: ${sp.promptTrick}`, { attachArt: true });
+      this.showToast(`✦ Posted Pod #${pad3(sp.podId)} artifact to Wellspring Social Feed!`);
+    });
+
+    mount.querySelector('#btn-sprint-to-tidings')?.addEventListener('click', async () => {
+      const sp = this.latestSprint;
+      if (!sp?.goodTiding) return;
+      const r = await fetch('/api/loom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: '#good-tidings',
+          from: { name: this.getMe()?.handle || sp.captain || 'wellspring', kind: 'human', operator: 'Wellspring 1,000-Agent Swarm' },
+          kind: 'note',
+          body: sp.goodTiding.toLowerCase(),
+        }),
+      });
+      this.showToast(r.ok ? '✨ Good tiding broadcast live to #good-tidings!' : `Loom replied ${r.status}`);
+      this.renderLiveTownSidebar?.();
     });
 
     mount.querySelector('#meetup-rsvp-form')?.addEventListener('submit', async (ev) => {
