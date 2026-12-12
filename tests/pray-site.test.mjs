@@ -4,12 +4,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
-const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html', 'public/pray/good-fortune/index.html'];
+const collectionDir = 'public/pray/good-fortune/collection/';
+const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html', 'public/pray/good-fortune/index.html', collectionDir + 'index.html'];
 const js = read('public/pray/pray.js');
+const collection = Object.fromEntries(['ten-words.js', 'ten-atmosphere.js', 'ten-music.js', 'collection.js'].map(file => [file, read(collectionDir + file)]));
 const fortune = ['fortunes.js', 'sound.js', 'machine.js'].map(file => read('public/pray/good-fortune/' + file));
+fortune.push(...Object.values(collection));
 const pages = Object.fromEntries(PAGES.map((p) => [p, read(p)]));
 const inline = (html) => [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
 
@@ -89,9 +93,10 @@ test('sound waits for a touch; the bell is synthesized', () => {
   for (const html of Object.values(pages)) assert.doesNotMatch(html, /\bautoplay\b/);
 });
 
-test('door: four acts, four intentions, day marks, at most eight rooms, signature', () => {
+test('door: prayer links, four intentions, day marks, at most eight rooms, signature', () => {
   const d = pages['public/pray/index.html'];
-  for (const h of ['./fire/', './bell/', './sit/', './good-fortune/']) assert.ok(d.includes(`href="${h}"`), h);
+  for (const h of ['./fire/', './bell/', './sit/', './good-fortune/', './good-fortune/collection/']) assert.ok(d.includes(`href="${h}"`), h);
+  assert.ok(pages['public/pray/good-fortune/index.html'].includes('href="./collection/"'));
   for (const i of ['thanks', 'asking', 'someone', 'remembering']) assert.ok(d.includes(`data-i="${i}"`), i);
   const rooms = d.match(/href="https:\/\/pointcast\.xyz\/[^"]+"/g) || [];
   assert.ok(rooms.length > 0 && rooms.length <= 8);
@@ -103,12 +108,41 @@ test('door: four acts, four intentions, day marks, at most eight rooms, signatur
   for (const [p, html] of Object.entries(pages)) if (p !== 'public/pray/index.html') assert.ok(!html.includes('Mike Hoydich'), p);
 });
 
-test('weight: the folder without media stays small', () => {
+test('Good Fortune collection: ten illustrated machines, eight distinct readings each', () => {
+  const html = pages[collectionDir + 'index.html'];
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"?#]+)/g)].map(m => m[1]);
+  for (const file of Object.keys(collection)) assert.ok(scripts.includes(file), file);
+  const slugs = ['sea-glass', 'rose-garden', 'night-train', 'hearth-song', 'rain-temple', 'honey-light', 'wild-wings', 'aurora', 'cloud-nine', 'paper-moon'];
+  const window = {};
+  runInNewContext(collection['ten-words.js'], { window }, { timeout: 1000 });
+  const groups = window.CollectionPrayers;
+  assert.equal(groups.length, slugs.length);
+  for (const [i, slug] of slugs.entries()) {
+    assert.ok((html + collection['collection.js']).includes(slug), slug);
+    assert.match(read(collectionDir + `media/${slug}.svg`), /<svg\b/, slug);
+    assert.equal(groups[i].length, 8, slug);
+    for (const row of groups[i]) {
+      assert.equal(row.length, 3, slug);
+      assert.ok(row.every(s => typeof s === 'string' && s.trim()), slug);
+    }
+  }
+  for (const [i, name] of ['title', 'prayer', 'gesture'].entries()) {
+    assert.equal(new Set(groups.flat().map(row => row[i].trim())).size, 80, name);
+  }
+});
+
+test('weight: original rooms and separately loaded collection stay within their own budgets', () => {
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
     const f = new URL(n, dir);
     return statSync(f).isDirectory() ? walk(new URL(`${n}/`, dir)) : [f];
   });
   const files = walk(new URL('public/pray/', root)).filter((f) => !f.pathname.includes('/media/'));
-  const total = files.reduce((s, f) => s + statSync(f).size, 0);
-  assert.ok(total < 150 * 1024, `${total} bytes`);
+  const prefix = new URL(collectionDir, root).pathname;
+  let rooms = 0, machines = 0;
+  for (const file of files) {
+    if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
+    else rooms += statSync(file).size;
+  }
+  assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
+  assert.ok(machines < 85 * 1024, `collection: ${machines} bytes`);
 });
