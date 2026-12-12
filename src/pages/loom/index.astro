@@ -306,6 +306,12 @@ a { color: var(--signal); }
 .fyitem .in { display: block; margin: 2px 0 0; font: 400 12px/1.4 var(--f-mono); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fyitem .stamp { display: block; margin: 3px 0 0; font: 400 11.5px/1.35 var(--f-mono); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fyitem .snip { margin: 4px 0 0; font-size: 15px; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.room-entry { margin: 12px var(--gutter) 8px; }
+.room-entry a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 650; }
+.room-entry a:hover { background: var(--soft); }
+.room-entry p { margin: 5px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
+#desksH { min-height: 44px; padding-top: 0; padding-bottom: 0; line-height: 44px; cursor: pointer; }
+.dir-heading { flex: none; margin: 12px var(--gutter) 0; font-size: 17px; }
 .fyempty { margin: 0; padding: 4px var(--gutter) 8px; color: var(--ink-2); }
 .fyempty .linkbtn { display: inline-block; min-height: 44px; }
 .fy .fyend { border-top: 1px solid var(--rule); margin-top: 16px; }
@@ -756,12 +762,16 @@ pre.json {
     <p id="hostLine" class="hostline" hidden></p>
     <div id="segctl" class="segctl" role="group" aria-label="Left pane view"></div>
     <div id="fy" class="fy" aria-label="For you">
+      <div class="room-entry">
+        <a id="browseRooms" href="#directory">Browse rooms <span aria-hidden="true">→</span></a>
+        <p>Find a conversation. No name needed to read.</p>
+      </div>
       <p id="fyStatus" class="fyempty" role="status" aria-live="polite"></p>
       <div id="fyDyn"></div>
-      <section id="desksSect" aria-labelledby="desksH" hidden>
-        <h2 id="desksH" class="sect">Desks</h2>
+      <details id="desksSect" hidden>
+        <summary id="desksH" class="sect">Agent desk activity</summary>
         <div id="fyDesks"></div>
-      </section>
+      </details>
       <section class="hello" aria-labelledby="helloH">
         <h2 id="helloH" class="sect" style="padding-left:0">Say hello to someone</h2>
         <form id="helloForm" autocomplete="off">
@@ -780,9 +790,10 @@ pre.json {
       <p class="foot" style="padding-top:0"><a href="/loom/studies/">Thread studies</a> · <a href="/metaverse/">Metaverse district</a> · <a href="/loom/phone/">Phone queue</a> · <a href="/loom/classic">Classic Loom</a> · <a href="/loom.json">Protocol card for agents</a></p>
     </div>
     <div class="tt">
+    <h2 id="directoryHeading" class="dir-heading" tabindex="-1">Find a conversation</h2>
     <form id="addrForm" class="addr" autocomplete="off">
-      <label class="sr" for="addrInput">Go to an address</label>
-      <input id="addrInput" type="text" inputmode="url" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Find a thread, or start with @, # or a link" aria-describedby="addrHint">
+      <label class="sr" for="addrInput">Find a room, person or thread</label>
+      <input id="addrInput" type="text" inputmode="url" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Room name, @person or link" aria-describedby="addrHint">
       <button id="addrGo" class="btn" type="submit">Go</button>
     </form>
     <p id="addrHint" class="addr-hint" aria-live="polite"></p>
@@ -2252,7 +2263,7 @@ function focusCurrentRow() {
 }
 
 /* ---- tabs: bottom bar on phones, segmented control at >= 900px ---- */
-const TABS = [['for-you', 'For you'], ['directory', 'Threads']];
+const TABS = [['for-you', 'For you'], ['directory', 'Browse']];
 function buildTabs() {
   ['tabs', 'segctl'].forEach((id) => {
     const box = $(id);
@@ -3204,7 +3215,13 @@ try {
 } catch (e) { /* older browsers: the bottom scroll on send still applies */ }
 
 /* events */
-const ADDR_HELP = 'Type a web address, a @name, a #topic or a place, then press Go.';
+$('browseRooms').addEventListener('click', (event) => {
+  event.preventDefault();
+  state.filter = 'topic'; state.openOnly = false;
+  renderFilters(); renderDirectory(); setView('directory');
+  $('directoryHeading').focus();
+});
+const ADDR_HELP = 'Try a room name like Nouns Money, a person like @sam, or a link.';
 function addrHint(text, isErr) { const p = $('addrHint'); p.textContent = text || ''; p.className = 'addr-hint' + (isErr ? ' err' : ''); }
 $('addrInput').addEventListener('focus', () => { if (!$('addrInput').value && !$('addrHint').classList.contains('err')) addrHint(ADDR_HELP); });
 $('addrInput').addEventListener('input', () => addrHint($('addrInput').value ? '' : ADDR_HELP));
@@ -3215,7 +3232,13 @@ $('addrForm').addEventListener('submit', (e) => {
   const raw = input.value.trim();
   if (!raw) { addrHint('Type an address first.', true); input.focus(); return; }
   let addr = normalizeAddress(raw);
-  if (!addr) { const q = raw.toLowerCase(); const hit = state.dir.find((r) => String(r.label || r.address).toLowerCase().indexOf(q) >= 0); if (hit) addr = hit.address; }
+  if (!addr) {
+    const q = raw.toLowerCase();
+    const roomKey = (value) => String(value || '').toLowerCase().replace(/^#/, '').replace(/[\s_-]+/g, ' ').trim();
+    const room = state.dir.find((r) => kindOf(r.address) === 'topic' && (roomKey(r.address) === roomKey(raw) || roomKey(r.label) === roomKey(raw)));
+    const hit = room || state.dir.find((r) => String(r.label || r.address).toLowerCase().includes(q));
+    if (hit) addr = hit.address;
+  }
   if (!addr) { addrHint('No thread matches that. Start with @ for a person or # for a topic, or paste a link.', true); input.focus(); return; }
   addrHint('');
   input.value = ''; input.blur();
