@@ -25,7 +25,7 @@
   strip.width=1240;strip.height=248;
   const cup=rooms.map(()=>[]), last=rooms.map(()=>-1);
   let index=-1, room, sheet, symbols, reading=-1, version=0, anim, muted=false;
-  let drag=null, playing=false, meter=0, scroll=0;
+  let drag=null, playing=false, interrupted=false, meter=0, scroll=0;
   function audio(key,...args){
     try { music[key](...args); } catch { $('sound').hidden=true; }
   }
@@ -109,14 +109,14 @@
     one('#spin span').textContent='Spin again';
     showNotes();lock(false);resize();
     if(spun){
-      audio('bloom');weather.bloom();
+      if(!interrupted){audio('bloom');weather.bloom();}
       try{history.replaceState(null,'','#'+room.slug+'/'+(id+1));}catch{}
     }
   }
   function spin(){
     if(playing||!sheet||index<0)return;
     const id=pick(), targets=spinIds(id);
-    playing=true;
+    playing=true;interrupted=false;
     audio('start');audio('spin',index,id);ring();
     weather.spin();lock(true);resetOutput();
     body.classList.add('spinning');
@@ -136,7 +136,8 @@
         const route=tracks[i],u=Math.min(elapsed/stops[i],1);
         if(u===1){
           landed[i]=true;
-          draw(reels[i],[targets[i]]);audio('land',i);touch(i);
+          symbols[i]=targets[i];draw(reels[i],[symbols[i]]);
+          if(!interrupted){audio('land',i);touch(i);}
         }else if(!motion.matches){
           // Quadratic acceleration, steady speed, then a long coast to the detent.
           const a=.13,b=.47,speed=1/(1-(a+b)/2);
@@ -170,7 +171,7 @@
       }
       return;
     }
-    room=rooms[index];reading=id;symbols=id<0?room.ids:spinIds(id);
+    room=rooms[index];reading=id;symbols=(id<0?room.ids:spinIds(id)).slice();
     document.title=room.name+' · Good Fortune · PointCast';
     $('number').textContent=String(index+1).padStart(2,'0')+' / 10';
     $('next').href='./#'+rooms[(index+1)%rooms.length].slug;
@@ -198,7 +199,10 @@
         width:100*(w+6)/1240+'%',height:100*(h+6)/620+'%'
       });
       body.classList.add('playing');weather.select(index);
-      if(id>=0)reveal(id,false);
+      if(id>=0){
+        cup[index]=cup[index].filter(i=>i!==id);
+        reveal(id,false);
+      }
       else {one('#spin span').textContent='Spin for a prayer';lock(false);resize();}
     };
     image.onerror=()=>{
@@ -216,8 +220,11 @@
     catch { location.hash=''; }
   };
   window.addEventListener('hashchange',route);
-  window.addEventListener('pagehide',()=>audio('finish'));
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)audio('finish');});
+  function silence(){
+    interrupted=true;audio('finish');clearTimeout(meter);body.classList.remove('sounding');
+  }
+  window.addEventListener('pagehide',silence);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();});
   $('sound').onclick=()=>{
     muted=!muted;audio('mute',muted);
     $('sound').setAttribute('aria-pressed',String(!muted));
@@ -274,9 +281,9 @@
       const card=document.createElement('canvas');card.width=1080;card.height=1440;
       const c=card.getContext('2d');
       c.fillStyle='#061330';c.fillRect(0,0,1080,1440);
-      c.drawImage(art,0,0,1240,620,0,0,1080,1290);
+      c.drawImage(art,0,0,1240,620,0,0,1080,842);
       const shade=c.createLinearGradient(0,0,0,1440);
-      for(const [p,color] of [[0,'#070c2370'],[.4,'#070c2318'],[.63,'#080c25bd'],[.89,'#061330'],[1,'#061330']])shade.addColorStop(p,color);
+      for(const [p,color] of [[0,'#070c2370'],[.33,'#070c2318'],[.45,'#080c2599'],[.58,'#061330'],[1,'#061330']])shade.addColorStop(p,color);
       c.fillStyle=shade;c.fillRect(0,0,1080,1440);
       c.strokeStyle='#ffe1a9cc';c.lineWidth=2;c.strokeRect(40,40,1000,1360);
       c.strokeStyle='#ffe1a966';c.strokeRect(50,50,980,1340);
