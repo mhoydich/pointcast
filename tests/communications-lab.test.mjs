@@ -22,7 +22,7 @@ test('all 12 proposed briefs preserve the experiment, result, budget and human-r
  assert.match(lab.projects[10].privacy,/Physical venues, partners and installations remain unconfirmed/);
 });
 test('each built educational page exposes all sections without forms, job offers or ad-network scripts',()=>{
- for(const route of routes){const text=html(route);assert.match(text,/applications closed/);assert.doesNotMatch(text,/<form\b|JobPosting|open-ad-network|PageviewBeacon|api\/market-applications/i);assert.equal((text.match(/<main\b/g)||[]).length,1,'one main landmark on '+route);assert.match(text,/rel="canonical"/);assert.match(text,/no affiliation/);}
+ for(const route of routes){const text=html(route);assert.match(text,route==='intern'?/recruiting interns for December 2026/:/applications closed/);assert.doesNotMatch(text,/<form\b|JobPosting|open-ad-network|PageviewBeacon|api\/market-applications/i);assert.equal((text.match(/<main\b/g)||[]).length,1,'one main landmark on '+route);assert.match(text,/rel="canonical"/);assert.match(text,/no affiliation/);}
  for(const p of lab.projects){const text=decode(html('communications-lab/projects/'+p.slug));for(const field of ['question','week','stretch','success','deliverable','review'])assert.ok(text.includes(p[field]),p.slug+' missing '+field);assert.ok(text.includes(p.materials[0]));assert.match(text,/Privacy \+ boundaries/i);}
 });
 test('lab child links, anchors, downloads and mirror-relative navigation resolve',()=>{
