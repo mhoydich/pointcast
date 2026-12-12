@@ -7,13 +7,15 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
-const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html'];
+const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html', 'public/pray/good-fortune/index.html'];
 const js = read('public/pray/pray.js');
+const fortune = ['fortunes.js', 'sound.js', 'machine.js'].map(file => read('public/pray/good-fortune/' + file));
 const pages = Object.fromEntries(PAGES.map((p) => [p, read(p)]));
 const inline = (html) => [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
 
 test('every page and pray.js parses', () => {
   assert.doesNotThrow(() => new Function(js));
+  for (const script of fortune) assert.doesNotThrow(() => new Function(script));
   for (const [p, html] of Object.entries(pages)) assert.doesNotThrow(() => new Function(inline(html)), p);
 });
 
@@ -27,6 +29,11 @@ test('each page is whole: lang, title, referrer, og tags, no outside files', () 
     // src/href: relative inside the folder, data:, or an absolute pointcast.xyz room link
     for (const m of html.matchAll(/\s(?:src|href)="([^"]*)"/g)) {
       const v = m[1];
+      // Inline SVG <use> elements must refer to a symbol in this document.
+      if (/^#[a-z][a-z0-9-]*$/i.test(v)) {
+        assert.ok(html.includes('<symbol id="' + v.slice(1) + '"'), p + ': missing symbol ' + v);
+        continue;
+      }
       assert.ok(/^(\.\/|\.\.\/|media\/|data:|https:\/\/pointcast\.xyz\/)/.test(v), `${p}: ${v}`);
       if (v.startsWith('https://pointcast.xyz/')) assert.ok(p.endsWith('public/pray/index.html'), `${p} links out: ${v}`);
     }
@@ -47,7 +54,7 @@ test('relative files resolve inside public/pray/', () => {
 });
 
 test('nothing sent, one storage key', () => {
-  const all = js + Object.values(pages).map(inline).join('\n');
+  const all = js + fortune.join('\n') + Object.values(pages).map(inline).join('\n');
   assert.doesNotMatch(all, /XMLHttpRequest|sendBeacon|WebSocket|EventSource|import\(|sessionStorage|document\.cookie|indexedDB/);
   // the only fetch is the fire loading its own sounds from media/
   assert.deepEqual([...all.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ["'media/'+name+'.mp3'"]);
@@ -82,9 +89,9 @@ test('sound waits for a touch; the bell is synthesized', () => {
   for (const html of Object.values(pages)) assert.doesNotMatch(html, /\bautoplay\b/);
 });
 
-test('door: three acts, four intentions, day marks, at most eight rooms, signature', () => {
+test('door: four acts, four intentions, day marks, at most eight rooms, signature', () => {
   const d = pages['public/pray/index.html'];
-  for (const h of ['./fire/', './bell/', './sit/']) assert.ok(d.includes(`href="${h}"`), h);
+  for (const h of ['./fire/', './bell/', './sit/', './good-fortune/']) assert.ok(d.includes(`href="${h}"`), h);
   for (const i of ['thanks', 'asking', 'someone', 'remembering']) assert.ok(d.includes(`data-i="${i}"`), i);
   const rooms = d.match(/href="https:\/\/pointcast\.xyz\/[^"]+"/g) || [];
   assert.ok(rooms.length > 0 && rooms.length <= 8);

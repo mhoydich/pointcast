@@ -322,7 +322,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // The prayer site (public/pray/) links relatively (./fire/, ./bell/), so its
   // rooms must be served at their slash URLs. The generic rewrite below keeps
   // the no-slash address in the URL bar, which breaks those links; redirect.
-  if ((isGet || request.method === 'HEAD') && ['/pray', '/pray/fire', '/pray/bell', '/pray/sit'].includes(url.pathname)) {
+  if ((isGet || request.method === 'HEAD') && ['/pray', '/pray/fire', '/pray/bell', '/pray/sit', '/pray/good-fortune'].includes(url.pathname)) {
     const target = new URL(url.pathname + '/', url.origin);
     target.search = url.search;
     return Response.redirect(target.toString(), 301);
