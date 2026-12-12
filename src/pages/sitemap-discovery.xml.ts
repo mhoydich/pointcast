@@ -411,6 +411,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/baby-bonfire/ritual-atlas/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/anchors-and-open-time/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/precedents/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/vigil/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/tide/', 'monthly', '0.7'],
   ['https://pointcast.xyz/baby-bonfire/prayer/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/hearth-kit/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/room/', 'weekly', '0.8'],
