@@ -35,6 +35,8 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
     'public/wellspring/audio-studio-engine.js',
     'public/wellspring/space3d-engine.js',
     'public/wellspring/nouns-swarm-engine.js',
+    'public/wellspring/ui-2027.css',
+    'public/wellspring/ui-2027.js',
     'public/wellspring/meetup/index.html',
     'public/wellspring/versions/v1/index.html',
     'public/wellspring/versions/v1-5/index.html',
@@ -53,8 +55,8 @@ test('Wellspring V2 static assets, archive versions, and 200-agent dataset exist
   const agentsData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/data/agents.json'), 'utf8'));
   assert.equal(agentsData.agents.length, 200);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/wellspring/index.json'), 'utf8'));
-  assert.equal(manifest.version, '2.7');
-  assert.equal(manifest.versions.length, 6);
+  assert.equal(manifest.version, '3.0');
+  assert.equal(manifest.versions.length, 7);
 });
 
 test('/api/wellspring supports social posts, replies, follows, sparks, blooms, mural, votes, cheers, vibe', async () => {

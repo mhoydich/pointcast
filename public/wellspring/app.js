@@ -17,6 +17,7 @@ import {
   synthesizeLocal3DRecipe,
 } from '/wellspring/space3d-engine.js';
 import { NounsSwarmController } from '/wellspring/nouns-swarm-engine.js';
+import { init2027SpatialUI } from '/wellspring/ui-2027.js';
 
 const CHIME_MIDI = [60, 62, 64, 67, 69, 71, 72, 74];
 const CHIME_LABELS = ['C4', 'D4', 'E4', 'G4', 'A4', 'B4', 'C5', 'D5'];
@@ -186,6 +187,7 @@ let liveSession = null;
 let openaiSession = null;
 let ambientMusic = null;
 let nounsSwarm = null;
+let spatial2027 = null;
 const $ = (id) => document.getElementById(id);
 
 function loadLocalProfile() {
@@ -563,6 +565,7 @@ async function setWorld(world) {
   const isPlaza = world === 'plaza';
 
   $('social-overlay').hidden = !isFeed;
+  if ($('intent-dock-wrap')) $('intent-dock-wrap').hidden = !isFeed;
   $('space3d-overlay').hidden = !is3d;
   $('float-easel').hidden = !isPlaza;
   $('float-hint').hidden = !isPlaza;
@@ -646,6 +649,7 @@ function renderFeed() {
   if (state.feedTab === 'swarm') {
     el.innerHTML = '';
     nounsSwarm?.renderSwarmPanel();
+    spatial2027?.updateSwarmPulseRing();
     return;
   }
   if ((state.feedTab === 'tezos' && state.tezosLoading) || (state.feedTab === 'tumblr' && state.tumblrLoading)) {
@@ -1673,6 +1677,24 @@ async function init() {
   renderPaddockAndPolls();
   renderLiveTownSidebar();
   renderEaselAndSpotlight();
+
+  spatial2027 = init2027SpatialUI({
+    switchFeedTab: (tab) => {
+      state.feedTab = tab;
+      $('feed-tabs')?.querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x.dataset.ftab === tab));
+      if (tab === 'tezos' && !state.tezosPosts.length) loadTezosCommunity(state.tezosCommunity);
+      else if (tab === 'tumblr' && !state.tumblrPosts.length) loadTumblrCommunity(state.tumblrBlog);
+      else renderFeed();
+    },
+    setWorld,
+    getNounsSwarm: () => nounsSwarm,
+    createSocialPost,
+    showToast,
+    beamCmaj9,
+    playChord,
+  });
+  spatial2027.syncSpatialRail(state.feedTab);
+  spatial2027.updateSwarmPulseRing();
 
   // Living Social Network Heartbeat
   let pulseIdx = 0;
