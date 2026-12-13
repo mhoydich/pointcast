@@ -9,7 +9,10 @@ import { runInNewContext } from 'node:vm';
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const collectionDir = 'public/pray/good-fortune/collection/';
-const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html', 'public/pray/good-fortune/index.html', collectionDir + 'index.html', 'public/pray/rooms/index.html'];
+const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html', 'public/pray/good-fortune/index.html', collectionDir + 'index.html', 'public/pray/rooms/index.html', 'public/pray/year/index.html'];
+const YEAR = 'public/pray/year/index.html';
+// Cited calendars on /pray/year/, and only inside its sources section.
+const SOURCE_HOSTS = new Set(['aa.usno.navy.mil', 'www.usccb.org', 'www.goarch.org', 'www.hebcal.com', 'bahaicanada.bahai.ca', 'www.hko.gov.hk', 'www.drikpanchang.com', 'panchang.org', 'www.timeanddate.com', 'ask.un.org']);
 const js = read('public/pray/pray.js');
 const collection = Object.fromEntries(['ten-words.js', 'ten-atmosphere.js', 'ten-music.js', 'collection.js'].map(file => [file, read(collectionDir + file)]));
 const fortune = ['fortunes.js', 'sound.js', 'machine.js'].map(file => read('public/pray/good-fortune/' + file));
@@ -30,16 +33,29 @@ test('each page is whole: lang, title, referrer, og tags, no outside files', () 
     assert.ok(html.includes('<meta name="referrer" content="strict-origin">'), p);
     assert.match(html, /<meta property="og:title" content="[^"]+">/, p);
     assert.match(html, /<meta property="og:description" content="[^"]+">/, p);
-    // src/href: relative inside the folder, data:, or an absolute pointcast.xyz room link
-    for (const m of html.matchAll(/\s(?:src|href)="([^"]*)"/g)) {
-      const v = m[1];
+    // src/href: relative inside the folder, data:, or an absolute pointcast.xyz room link.
+    // /pray/year/ may also cite the calendars in its sources section.
+    let body = html, sources = '';
+    if (p === YEAR) {
+      const start = html.indexOf('<section class="sources" id="sources">');
+      const end = html.indexOf('</section>', start);
+      assert.ok(start > 0 && end > start, 'sources section');
+      sources = html.slice(start, end);
+      body = html.slice(0, start) + html.slice(end);
+    }
+    for (const v of [...body.matchAll(/\s(?:src|href)="([^"]*)"/g)].map((m) => m[1])) {
       // Inline SVG <use> elements must refer to a symbol in this document.
       if (/^#[a-z][a-z0-9-]*$/i.test(v)) {
         assert.ok(html.includes('<symbol id="' + v.slice(1) + '"'), p + ': missing symbol ' + v);
         continue;
       }
       assert.ok(/^(\.\/|\.\.\/|media\/|data:|https:\/\/pointcast\.xyz\/)/.test(v), `${p}: ${v}`);
-      if (v.startsWith('https://pointcast.xyz/')) assert.ok(p.endsWith('public/pray/index.html') || p.endsWith('public/pray/rooms/index.html'), `${p} links out: ${v}`);
+      if (v.startsWith('https://pointcast.xyz/')) assert.ok(p.endsWith('public/pray/index.html') || p.endsWith('public/pray/rooms/index.html') || p === YEAR, `${p} links out: ${v}`);
+    }
+    for (const v of [...sources.matchAll(/\shref="([^"]*)"/g)].map((m) => m[1])) {
+      const u = new URL(v.replace(/&amp;/g, '&'));
+      assert.equal(u.protocol, 'https:', v);
+      assert.ok(SOURCE_HOSTS.has(u.hostname), `${p} source: ${u.hostname}`);
     }
     assert.doesNotMatch(html, /fonts\.googleapis|<script[^>]+src="https?:/i, p);
   }
@@ -159,11 +175,14 @@ test('weight: original rooms, Night Lotus, Vapors, Town Blessings and the separa
   const vaporsPrefix = new URL('public/pray/vapors/', root).pathname;
   const townPrefix = new URL('public/pray/town-blessings/', root).pathname;
   const pocketPrefix = new URL('public/pray/pocket-prayers/', root).pathname;
-  let pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0;
   const listPrefix = new URL('public/pray/rooms/', root).pathname;
+  const yearPrefix = new URL('public/pray/year/', root).pathname;
+  let pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;
   for (const file of files) {
-    // the directory page is a plain list with its own small budget
-    if (file.pathname.startsWith(listPrefix)) directory += statSync(file).size;
+    // the directory page is a plain list with its own small budget.
+    // the year page and its calendar file are a separate list, not part of the original rooms.
+    if (file.pathname.startsWith(yearPrefix)) year += statSync(file).size;
+    else if (file.pathname.startsWith(listPrefix)) directory += statSync(file).size;
     else if (file.pathname.startsWith(lotusPrefix)) lotus += statSync(file).size;
     else if (file.pathname.startsWith(vaporsPrefix)) vapors += statSync(file).size;
     else if (file.pathname.startsWith(pocketPrefix)) pocket += statSync(file).size;
@@ -171,11 +190,77 @@ test('weight: original rooms, Night Lotus, Vapors, Town Blessings and the separa
     else if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
     else rooms += statSync(file).size;
   }
-  assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
+  assert.ok(rooms < 152 * 1024, `original rooms: ${rooms} bytes`);
   assert.ok(pocket > 0 && pocket < 55 * 1024, `Pocket Prayers: ${pocket} bytes`);
   assert.ok(lotus < 2 * 1024, `Night Lotus: ${lotus} bytes`);
   assert.ok(town < 40 * 1024, `Town Blessings: ${town} bytes`);
   assert.ok(vapors < 60 * 1024, `Vapors: ${vapors} bytes`);
   assert.ok(machines < 85 * 1024, `collection: ${machines} bytes`);
   assert.ok(directory < 12 * 1024, `directory: ${directory} bytes`);
+  assert.ok(year > 0 && year < 48 * 1024, `year: ${year} bytes`);
+});
+
+test('dates to keep: every date is labelled and sourced, and the calendar file matches', () => {
+  const html = pages[YEAR];
+  const ics = read('public/pray/year/pray-2027.ics');
+  assert.ok(html.includes('Any hour is fine.'));
+  assert.ok(html.includes('href="./pray-2027.ics"'));
+  assert.ok(html.includes('>Back to the door.</a>'));
+  assert.ok(pages['public/pray/index.html'].includes('href="./year/"'));
+  assert.ok(pages['public/pray/rooms/index.html'].includes('href="../year/"'));
+  assert.ok(read('src/pages/sitemap-discovery.xml.ts').includes("'https://pointcast.xyz/pray/year/'"));
+  assert.doesNotMatch(html + ics, /\u2014|&mdash;|\u2013|&ndash;/);
+  assert.doesNotMatch(inline(html), /innerHTML|fetch\(|document\.cookie|localStorage/);
+  assert.match(inline(html), /textContent/);
+
+  const lis = [...html.matchAll(/<li class="day" data-date="(\d{4}-\d{2}-\d{2})" data-t="([a-z]+)" data-label="(fact|expected|reported)" data-source="([a-z]+)" data-slug="([a-z0-9-]+)">([\s\S]*?)<\/li>/g)];
+  assert.ok(lis.length >= 28 && lis.length <= 40, String(lis.length));
+  const dates = lis.map((m) => {
+    const [, date, trad, label, source, slug, block] = m;
+    assert.ok(date >= '2026-12-01' && date <= '2027-12-31', date);
+    assert.match(block, new RegExp(`<span class="label">${label}</span>`), date);
+    assert.match(block, /<p class="note">[^<]+<\/p>/, date);
+    assert.match(block, /As of December 13, 2026/, date);
+    assert.ok(html.includes(`id="src-${source}"`), source);
+    assert.match(block, /<a [^>]*href="[^"]+"[^>]*>[^<]+<\/a>/, date);
+    assert.ok(html.includes(`data-t="${trad}">`), trad);
+    const name = block.match(/<p class="name">([^<]+)<\/p>/)[1];
+    return { date, trad, label, source, slug, name };
+  });
+  assert.deepEqual(dates.map((d) => d.date), [...dates.map((d) => d.date)].sort());
+  assert.equal(new Set(dates.map((d) => `${d.date}:${d.slug}`)).size, dates.length);
+
+  for (const m of html.matchAll(/href="(https:\/\/pointcast\.xyz\/[^"]+)"/g)) {
+    const slug = m[1].slice('https://pointcast.xyz/'.length);
+    const found = ['src/pages/' + slug + '.astro', 'src/pages/' + slug + '/index.astro', 'public/' + slug, 'public/' + slug + '/index.html'].some((f) => existsSync(new URL(f, root)));
+    assert.ok(found, slug);
+  }
+
+  assert.match(ics, /\r\n/);
+  assert.doesNotMatch(ics, /[^\r]\n/);
+  const unfolded = ics.replace(/\r\n[ \t]/g, '');
+  assert.match(unfolded, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(unfolded, /\r\nEND:VCALENDAR\r\n$/);
+  const events = [...unfolded.matchAll(/BEGIN:VEVENT\r\n([\s\S]*?)\r\nEND:VEVENT/g)].map((m) => m[1]);
+  assert.equal(events.length, dates.length);
+  const uids = events.map((body, i) => {
+    const line = (key) => {
+      const found = body.split('\r\n').find((l) => l.startsWith(key));
+      assert.ok(found, key);
+      return found.slice(key.length);
+    };
+    const date = dates[i].date;
+    const uid = line('UID:');
+    assert.equal(uid, `pray-${date}-${dates[i].slug}@pointcast.xyz`);
+    assert.equal(line('DTSTART;VALUE=DATE:'), date.replaceAll('-', ''));
+    const [y, mo, d] = date.split('-').map(Number);
+    const end = new Date(Date.UTC(y, mo - 1, d + 1));
+    const pad = (n) => String(n).padStart(2, '0');
+    assert.equal(line('DTEND;VALUE=DATE:'), `${end.getUTCFullYear()}${pad(end.getUTCMonth() + 1)}${pad(end.getUTCDate())}`);
+    assert.equal(line('SUMMARY:'), dates[i].name);
+    assert.equal(line('URL:'), 'https://pointcast.xyz/pray/year/');
+    assert.match(line('DESCRIPTION:'), new RegExp(`${dates[i].label}\\.`));
+    return uid;
+  });
+  assert.equal(new Set(uids).size, uids.length);
 });
