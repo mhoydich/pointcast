@@ -5,6 +5,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 const editions = new Map([
   ['fine-print', {title:'The Fine Print', file:'fine-print/manifest.json', receipt:'fine-print/receipt.json', count:8,
     hash:'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625'}],
+  ['big-type', {title:'Big Type', file:'big-type/manifest.json', receipt:'big-type/receipt.json', count:8,
+    hash:'3a079cd0fd506f235c3d117363e85d872a4b89572a9d483c3f6ec97de35f62b2'}],
   ['small-ads', {title:'Small Ads', file:'small-ads.json', receipt:'small-ads-receipt.json', count:8,
     hash:'7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0'}],
   ['original', {title:'Originals', file:'manifest.json', receipt:'receipt.json', count:40,
@@ -83,7 +85,7 @@ async function show(card) {
   $('big').alt=card.querySelector('img').alt;
   $('name').textContent=card.dataset.set;
   $('collection').textContent='Nouns Money';
-  $('series').textContent=card.dataset.edition!=='original'?'INSPIRED BY DDB · 1960s':card.dataset.kind.toUpperCase();
+  $('series').textContent=card.dataset.edition!=='original'?card.dataset.kind.toUpperCase()+' · 1960s STYLE':card.dataset.kind.toUpperCase();
   $('copy').hidden=true;
   $('copy').replaceChildren();
   $('save').hidden=true;

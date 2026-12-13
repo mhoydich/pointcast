@@ -83,6 +83,9 @@ const editions = [
   { id: 'fine-print', title: 'The Fine Print', manifest: 'fine-print/manifest.json', receipt: 'fine-print/receipt.json',
     count: 8, first: 49, block: 19220, sha256: 'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625',
     receiptHash: '6c0d9ee3004fdc9bf41a77a515cebdea1f4bb42bfe6e7b082dee339d9d8ea07e' },
+  { id: 'big-type', title: 'Big Type', manifest: 'big-type/manifest.json', receipt: 'big-type/receipt.json',
+    count: 8, first: 41, block: 19225, sha256: '3a079cd0fd506f235c3d117363e85d872a4b89572a9d483c3f6ec97de35f62b2',
+    receiptHash: '6b65e1cacf3261a959f5834656c7a31ac444b3b49978e3bda2dd386b5cd9c9da' },
   { id: 'small-ads', title: 'Small Ads', manifest: 'small-ads.json', receipt: 'small-ads-receipt.json',
     count: 8, first: 41, block: 19218, sha256: '7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0',
     receiptHash: '9a23ff3bdc519b4bc150c6bb42d75bc21a041775515411b2920885ea7e4f71e9' },
@@ -94,7 +97,7 @@ const editions = [
 // The Fine Print was stamped with edition-local IDs before it joined the wall.
 const posterId = (edition, n) => edition.id === 'fine-print'
   ? 'fp-' + String(n + 1).padStart(2, '0')
-  : String(edition.first + n).padStart(2, '0');
+  : (edition.id === 'big-type' ? 'B' : '') + String(edition.first + n).padStart(2, '0');
 
 async function checkLive(manifestPath, receiptPath) {
   const manifest = await readFile(manifestPath);
@@ -124,7 +127,7 @@ for (const edition of editions) {
   });
 }
 
-test('three editions have distinct IDs, matching receipts, originals and previews', async () => {
+test('four editions have distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
@@ -149,7 +152,7 @@ test('three editions have distinct IDs, matching receipts, originals and preview
     assert.equal(ref.bodyHash, pcc.bodyHash(stampBody(ref)));
     assert.equal(release.items.length, row.count);
     const expectedIds = new Set(Array.from({ length: row.count }, (_, n) => posterId(edition, n)));
-    if (row.id === 'fine-print') {
+    if (row.id === 'fine-print' || row.id === 'big-type') {
       assert.equal(release.url, row.url);
       assert.equal(release.license, 'CC0-1.0');
       assert.equal(release.notice, 'Art note, no cash value, CC0.');
@@ -161,13 +164,16 @@ test('three editions have distinct IDs, matching receipts, originals and preview
       ids.add(item.id);
       hashes.add(item.sha256);
       nouns.add(JSON.stringify(item.traits));
-      if (row.id === 'fine-print') {
+      if (row.id === 'fine-print' || row.id === 'big-type') {
         assert.equal(item.series, row.title);
         assert.equal(item.collectionStatus, item.collection === 'Good for Nothing' ? 'founding' : 'concept');
         assert.deepEqual([item.width, item.height, item.mediaType], [1080, 1350, 'image/png']);
         assert.deepEqual(item.traits.map(t => t.split('-')[0]), ['body', 'accessory', 'head', 'glasses']);
         assert.ok(['#d5d7e1', '#e1d7d5'].includes(item.background));
-        for (const key of ['title', 'collection', 'description', 'copy']) assert.ok(item[key].trim(), key);
+        for (const key of ['title', 'collection']) assert.ok(item[key].trim(), key);
+        if (row.id === 'fine-print') assert.ok(item.description.trim());
+        else assert.equal(item.id, 'B' + item.printedNumber);
+        assert.ok([item.copy].flat().join('').trim());
       }
       assert.equal(item.path, `art/${item.id}.png`);
       const png = await readFile(new URL(item.path, manifestURL));
@@ -181,12 +187,12 @@ test('three editions have distinct IDs, matching receipts, originals and preview
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 56);
-  assert.equal(hashes.size, 56);
-  assert.equal(nouns.size, 56);
+  assert.equal(ids.size, 64);
+  assert.equal(hashes.size, 64);
+  assert.equal(nouns.size, 64);
 });
 
-test('all 56 gallery links open their own original and display the corresponding preview', async () => {
+test('all 64 gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
   const remaining = new Map();
@@ -201,8 +207,8 @@ test('all 56 gallery links open their own original and display the corresponding
     const expected = remaining.get(id);
     assert.ok(remaining.delete(id), `Unexpected or duplicate gallery ID ${id}`);
     assert.equal(attr(tag, 'data-edition'), expected.edition, id);
-    const prefix = expected.edition === 'fine-print' ? 'fine-print/' : '';
-    if (prefix) assert.equal(attr(tag, 'data-number'), expected.number, id);
+    const prefix = ['fine-print', 'big-type'].includes(expected.edition) ? expected.edition + '/' : '';
+    if (expected.edition === 'fine-print') assert.equal(attr(tag, 'data-number'), expected.number, id);
     assert.equal(attr(tag, 'href'), `${prefix}art/${id}.png`);
     const img = content.match(/<img\b([^>]*)>/i);
     assert.ok(img, `Missing preview for ${id}`);
