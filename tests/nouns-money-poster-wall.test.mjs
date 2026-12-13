@@ -73,3 +73,28 @@ test('Yoga Club links eight poses and the Moment poster to their credited artwor
     assert.equal((await read(img.getAttribute('src'))).toString('ascii', 8, 12), 'WEBP');
   }
 });
+
+test('The Prop Room keeps eight credited prints, their thumbnails and print book together', async () => {
+  const dir = 'yoga-club/prop-room/';
+  const edition = editions.find(e => e.id === 'prop-room');
+  assert.equal(edition.manifest, dir + 'manifest.json');
+  const release = JSON.parse(await read(edition.manifest));
+  assert.equal(release.items.length, 8);
+  assert.equal(document.querySelector('a[href="' + dir + '"]').href, release.reader);
+  const page = new JSDOM(await read(dir + 'index.html'), { url: release.reader }).window.document;
+  const pdf = page.getElementById('pdf').getAttribute('href');
+  assert.equal(pdf, release.printBook.path);
+  assert.equal(hash(await read(dir + pdf)), release.printBook.sha256);
+  for (const [i, item] of release.items.entries()) {
+    assert.equal(item.id, 'YC' + (10 + i));
+    const link = page.querySelector('#rail a[data-id="' + item.id + '"]');
+    assert.equal(link.getAttribute('href'), item.path);
+    assert.equal(link.dataset.title, item.title);
+    assert.equal(link.dataset.noun, String(item.noun.id));
+    assert.equal(link.dataset.frog, String(item.froggo.tokenId));
+    const image = link.querySelector('img');
+    const src = dir + image.getAttribute('src');
+    assert.equal(document.querySelector('[data-id="' + item.id + '"] img').getAttribute('src'), src);
+    assert.equal((await read(src)).toString('ascii', 8, 12), 'WEBP');
+  }
+});

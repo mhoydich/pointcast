@@ -337,7 +337,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     '/shortwave/yo', '/shortwave/park-radio', '/froggos',
     '/froggos/choir', '/froggos/play', '/froggos/pond-radio',
     '/froggos/after-midnight', '/chain/posters', '/chain/posters/froggos-all',
-    '/chain/posters/pocket-prayers', '/chain/posters/yoga-club', '/nouns-money/ether-tides',
+    '/chain/posters/pocket-prayers', '/chain/posters/yoga-club', '/chain/posters/yoga-club/prop-room', '/nouns-money/ether-tides',
     '/loom/humans', '/shortwave/by-ear',
   ].includes(url.pathname)) {
     const target = new URL(url.pathname + '/', url.origin);

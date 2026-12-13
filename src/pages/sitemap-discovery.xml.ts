@@ -283,6 +283,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/chain/posters/froggos-all/', 'weekly', '0.7'],
   ['https://pointcast.xyz/chain/posters/pocket-prayers/', 'weekly', '0.7'],
   ['https://pointcast.xyz/chain/posters/yoga-club/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/chain/posters/yoga-club/prop-room/', 'weekly', '0.7'],
   ['https://pointcast.xyz/nouns-money/ether-tides/', 'weekly', '0.7'],
   ['https://pointcast.xyz/loom/humans/', 'weekly', '0.7'],
   ['https://pointcast.xyz/type-tide/', 'weekly', '0.75'],
