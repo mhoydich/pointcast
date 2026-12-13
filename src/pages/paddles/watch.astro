@@ -1,0 +1,368 @@
+---
+import BlockLayout from '../../layouts/BlockLayout.astro';
+import { paddlePlate } from '../../lib/paddle-drawing.mjs';
+import { ORACLE_ENDPOINT } from '../../lib/paddle-oracle';
+import { CERT_WORDS, leadVariant, paddleById, paddleUrl } from '../../lib/paddle-register';
+import { PADDLE_WATCH_EVENTS, PADDLE_WATCH_MODELS } from '../../lib/paddle-watch';
+
+const defaultPaddle = 'rpm-jade';
+const defaultSince = '2026-09-21';
+const jade = paddleById(defaultPaddle)!;
+const variant = leadVariant(jade);
+const plate = paddlePlate({
+  variant, shapes: jade.shapes, build: jade.build, layers: jade.core.layers,
+  color: '#376851', paper: '#ebf1d9', ink: '#153d31', id: 'watch-jade', dims: false,
+});
+const models = PADDLE_WATCH_MODELS;
+const byModel = new Map(models.map(model => [model.id, model]));
+const entries = PADDLE_WATCH_EVENTS.map(event => ({ model: byModel.get(event.paddle)!, event }));
+const initial = (id: string, date: string) => id === defaultPaddle && date > defaultSince;
+const initialCount = entries.filter(({model, event}) => initial(model.id, event.published)).length;
+const displayDate = (value: string) => new Intl.DateTimeFormat('en-US', {
+  year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+}).format(new Date(value + 'T12:00:00Z'));
+const sourceName = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+const previewPath = new URL(ORACLE_ENDPOINT).pathname;
+const correctionValue = (field: string, value: string) => field === 'status.usap' ? CERT_WORDS[value] ?? value : value;
+const previewHref = (id: string, since: string) => previewPath + '?' + new URLSearchParams({ preview: '1', watch: id, since });
+const description = 'Follow up to five pickleball paddles and see dated, sourced changes from the PointCast Paddle Register.';
+---
+
+<BlockLayout title="Paddle Watch | The Paddle Register" description={description} image="/images/og/paddles.png">
+  <link slot="head" rel="alternate" type="application/json" href="/paddles/watch.json" title="Paddle Watch feed" />
+  <div class="watch" id="paddle-watch" data-default-id={defaultPaddle} data-default-since={defaultSince} data-preview={previewPath}>
+    <nav class="trail" aria-label="Breadcrumb"><a href="/">PointCast</a><span aria-hidden="true">/</span><a href="/paddles">Paddle Register</a><span aria-hidden="true">/</span><span aria-current="page">Watch</span></nav>
+    <header class="mast">
+      <div class="intro">
+        <h1>Paddle<br/> Watch<span>.</span></h1>
+        <p>Follow the paddles you play. See what changed in the register and read the source behind each update.</p>
+      </div>
+      <figure class="plate">
+        <div class="drawing" set:html={plate.svg} />
+        <figcaption><a href={paddleUrl(jade)}>{jade.brand} · {variant?.name ?? jade.model}</a></figcaption>
+      </figure>
+    </header>
+
+    <div class="deck">
+      <section class="shortlist" aria-labelledby="shortlist-title">
+        <div class="section-head">
+          <h2 id="shortlist-title" tabindex="-1" aria-describedby="storage-note">Your shortlist</h2>
+          <span class="count" id="watch-count">1 / 5</span>
+        </div>
+        <p class="sub" id="storage-note">Save up to five paddles in this browser.</p>
+        <form id="watch-form" class="controls" data-interactive hidden>
+          <label for="watch-picker">Choose a paddle</label>
+          <div class="picker">
+            <select id="watch-picker">
+              <option value="">Select a model</option>
+              {models.map(m => <option value={m.id} data-href={paddleUrl(m)}>{m.brand} {m.model}</option>)}
+            </select>
+            <button type="submit" id="watch-add" disabled>Add</button>
+          </div>
+        </form>
+        <ul class="picked" id="watch-list">
+          <li><div><a class="model-link" href={paddleUrl(jade)}>{jade.brand} {jade.model}</a>
+            <a class="preview-link" href={previewHref(jade.id, defaultSince)}>Free preview (JSON)</a></div>
+            <button class="remove" type="button" aria-label={'Remove ' + jade.brand + ' ' + jade.model} data-interactive hidden>Remove</button></li>
+        </ul>
+        <p class="sub" id="no-picks" hidden>Your shortlist is empty.</p>
+        <div class="cutoff" data-interactive hidden>
+          <label for="watch-since">Show changes after</label>
+          <input id="watch-since" type="date" value={defaultSince} min="0001-01-01" max="9999-12-31" aria-describedby="date-hint" required />
+          <p class="sub" id="date-hint">The date you choose is excluded.</p>
+        </div>
+        <div class="share-tools" data-interactive hidden>
+          <div class="share-buttons">
+            <button type="button" id="watch-copy">Copy link</button>
+            <button type="button" id="watch-save-shared" hidden>Save this list</button>
+            <button type="button" id="watch-back" hidden>Back to my shortlist</button>
+          </div>
+          <p class="sub" id="watch-share-status" role="status"></p>
+          <input id="watch-share-url" type="text" aria-label="Shortlist link to copy" readonly hidden />
+        </div>
+        <noscript><p class="sub">Enable JavaScript to open a shared shortlist or edit your own.</p></noscript>
+      </section>
+
+      <section class="changes" aria-labelledby="changes-title">
+        <div class="section-head"><h2 id="changes-title">Register changes</h2></div>
+        <p class="sub" id="watch-summary" role="status">{initialCount} {initialCount === 1 ? 'change' : 'changes'} after {displayDate(defaultSince)}.</p>
+        <ol class="log" id="watch-log">
+          {entries.map(({ model, event }) => (
+            <li data-paddle={model.id} data-published={event.published} hidden={!initial(model.id, event.published)}>
+              <div class="stamp"><time datetime={event.published}>{displayDate(event.published)}</time><span>{event.kind}</span></div>
+              <h3><a href={paddleUrl(model)}>{model.brand} {model.model}</a></h3>
+              {event.correction && <p class="shift">
+                <span>{event.correction.field === 'status.usap' ? 'USA Pickleball status' : event.correction.field}</span>
+                {correctionValue(event.correction.field, event.correction.before)} → <strong>{correctionValue(event.correction.field, event.correction.after)}</strong>
+              </p>}
+              <p>{event.text}</p>
+              {event.source && <a class="source" href={event.source}>Source · {sourceName(event.source)} <span aria-hidden="true">↗</span></a>}
+              {event.correction && event.correction.variants.length > 0 && <details>
+                <summary>See the {event.correction.variants.length} official entries</summary>
+                <p>Checked <time datetime={event.correction.checked}>{displayDate(event.correction.checked)}</time>.</p>
+                <ul>{event.correction.variants.map(v => <li>
+                  <a href={v.source}>{v.variant} <span aria-hidden="true">↗</span></a>
+                  <span>{v.status}{v.listed && <> · Listed <time datetime={v.listed}>{displayDate(v.listed)}</time></>}</span>
+                </li>)}</ul>
+              </details>}
+            </li>
+          ))}
+        </ol>
+        <p class="empty" id="watch-empty" hidden={initialCount > 0}>No matching changes in the published register. Try an earlier date or another paddle.</p>
+      </section>
+    </div>
+    <footer class="foot">
+      <p>The change log and previews are free. When sales are open, an Oracle packet with matching changes costs 0.01 USDC.</p>
+      <nav aria-label="Watch resources"><a href="/paddles/watch.json">Watch feed (JSON)</a><a href="/paddles/changes">All register changes</a><a href="/paddles/oracle">Paddle Oracle</a></nav>
+    </footer>
+  </div>
+</BlockLayout>
+
+<script>
+  import { readWatchLink, SHORTLIST_LIMIT, validWatchDay, WatchShortlists, watchShareUrl } from '../../lib/paddle-watch-share';
+
+  const root = document.querySelector<HTMLElement>('#paddle-watch')!;
+  const shortlistTitle = root.querySelector<HTMLElement>('#shortlist-title')!;
+  const picker = root.querySelector<HTMLSelectElement>('#watch-picker')!;
+  const add = root.querySelector<HTMLButtonElement>('#watch-add')!;
+  const form = root.querySelector<HTMLFormElement>('#watch-form')!;
+  const date = root.querySelector<HTMLInputElement>('#watch-since')!;
+  const list = root.querySelector<HTMLUListElement>('#watch-list')!;
+  const row = list.firstElementChild!.cloneNode(true) as HTMLLIElement;
+  const options = Array.from(picker.options).filter(o => o.value);
+  const byId = new Map(options.map(o => [o.value, o]));
+  const entries = Array.from(root.querySelectorAll<HTMLLIElement>('#watch-log > li'));
+  const summary = root.querySelector<HTMLElement>('#watch-summary')!;
+  const empty = root.querySelector<HTMLElement>('#watch-empty')!;
+  const storageNote = root.querySelector<HTMLElement>('#storage-note')!;
+  const copy = root.querySelector<HTMLButtonElement>('#watch-copy')!;
+  const saveShared = root.querySelector<HTMLButtonElement>('#watch-save-shared')!;
+  const back = root.querySelector<HTMLButtonElement>('#watch-back')!;
+  const shareStatus = root.querySelector<HTMLElement>('#watch-share-status')!;
+  const shareUrl = root.querySelector<HTMLInputElement>('#watch-share-url')!;
+  const key = 'pointcast.paddles.watch.v1';
+  const personal = { picked: [root.dataset.defaultId!], since: root.dataset.defaultSince! };
+  const known = new Set(byId.keys());
+  let personalNote = 'Save up to five paddles in this browser. Copy a link to share your list and cutoff date.';
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved?.picked) && saved.picked.every((id: unknown) => typeof id === 'string')) {
+        const ids = [...new Set<string>(saved.picked)].filter(id => byId.has(id)).slice(0, SHORTLIST_LIMIT);
+        if (!saved.picked.length || ids.length) personal.picked = ids;
+      }
+      if (validWatchDay(saved?.since)) personal.since = saved.since;
+    }
+  } catch { /* A session-only shortlist still works. */ }
+  const view = new WatchShortlists(personal, list => {
+    try { localStorage.setItem(key, JSON.stringify(list)); }
+    catch { personalNote = 'Browser storage is unavailable. This shortlist lasts until you leave the page.'; }
+  });
+  const formatDay = new Intl.DateTimeFormat('en-US', {timeZone:'UTC', month:'short', day:'numeric', year:'numeric'});
+  const shownDay = () => formatDay.format(new Date(view.current.since + 'T12:00:00Z'));
+  function setAddState() {
+    const { picked } = view.current;
+    add.disabled = !!view.shared || !picker.value || picked.includes(picker.value) || picked.length >= SHORTLIST_LIMIT;
+  }
+
+  let renderNumber = 0;
+  function render() {
+    renderNumber++;
+    const { picked, since } = view.current;
+    const shared = view.shared;
+    const invalid = !!shared && 'error' in shared;
+    storageNote.textContent = !shared ? personalNote : 'error' in shared ? shared.error
+      : 'This shared list is read-only. Save this list to replace your shortlist in this browser.';
+    shortlistTitle.textContent = shared ? 'Shared shortlist' : 'Your shortlist';
+    form.hidden = !!shared;
+    date.closest<HTMLElement>('.cutoff')!.hidden = invalid;
+    date.value = since;
+    date.readOnly = !!shared;
+    date.removeAttribute('aria-invalid');
+    root.querySelector<HTMLElement>('#date-hint')!.textContent = 'The date you choose is excluded.';
+    saveShared.hidden = !shared || invalid;
+    back.hidden = !shared;
+    copy.hidden = invalid;
+    copy.disabled = picked.length === 0;
+    shareUrl.value = '';
+    shareUrl.hidden = true;
+    shareStatus.textContent = '';
+    list.replaceChildren();
+    for (const id of picked) {
+      const model = byId.get(id)!;
+      const item = row.cloneNode(true) as HTMLLIElement;
+      const link = item.querySelector<HTMLAnchorElement>('.model-link')!;
+      link.href = model.dataset.href!;
+      link.textContent = model.text;
+      item.querySelector<HTMLAnchorElement>('.preview-link')!.href = root.dataset.preview + '?' + new URLSearchParams({ preview: '1', watch: id, since }).toString();
+      const remove = item.querySelector<HTMLButtonElement>('.remove')!;
+      remove.hidden = !!shared;
+      remove.setAttribute('aria-label', 'Remove ' + model.text);
+      remove.dataset.remove = id;
+      list.append(item);
+    }
+    root.querySelector<HTMLElement>('#watch-count')!.textContent = picked.length + ' / ' + SHORTLIST_LIMIT;
+    root.querySelector<HTMLElement>('#no-picks')!.hidden = !!shared || picked.length > 0;
+    for (const option of options) option.disabled = picked.includes(option.value);
+    picker.disabled = picked.length >= SHORTLIST_LIMIT;
+    setAddState();
+    let visible = 0;
+    for (const entry of entries) {
+      entry.hidden = !picked.includes(entry.dataset.paddle!) || entry.dataset.published! <= since;
+      if (!entry.hidden) visible++;
+    }
+    summary.textContent = invalid ? 'Open a valid shortlist to see its changes.' : visible + (visible === 1 ? ' change' : ' changes') + ' after ' + shownDay() + '.';
+    empty.textContent = picked.length ? 'No matching changes in the published register. Try an earlier date or another paddle.' : 'Choose a paddle to see its recorded changes.';
+    empty.hidden = invalid || visible > 0;
+  }
+
+  picker.addEventListener('change', setAddState);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const id = picker.value;
+    const { picked, since } = view.current;
+    if (view.shared || !byId.has(id) || picked.includes(id) || picked.length >= SHORTLIST_LIMIT) return;
+    view.edit({ picked: [...picked, id], since });
+    picker.value = '';
+    render();
+    if (picker.disabled) list.querySelector<HTMLButtonElement>('li:last-child button')?.focus();
+    else picker.focus();
+  });
+  list.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-remove]');
+    if (!button || view.shared) return;
+    const { picked, since } = view.current;
+    const index = picked.indexOf(button.dataset.remove!);
+    if (index < 0) return;
+    view.edit({ picked: picked.filter(id => id !== button.dataset.remove), since });
+    render();
+    (list.querySelectorAll<HTMLButtonElement>('button')[Math.min(index, view.current.picked.length - 1)] ?? picker).focus();
+  });
+  date.addEventListener('change', () => {
+    if (view.shared) return;
+    const hint = root.querySelector<HTMLElement>('#date-hint')!;
+    if (!validWatchDay(date.value)) {
+      date.setAttribute('aria-invalid', 'true');
+      hint.textContent = 'Enter a complete date. Showing changes after ' + shownDay() + '.';
+      return;
+    }
+    date.removeAttribute('aria-invalid');
+    hint.textContent = 'The date you choose is excluded.';
+    view.edit({ picked: view.current.picked, since: date.value });
+    render();
+  });
+
+  copy.addEventListener('click', async () => {
+    if (copy.disabled) return;
+    const url = watchShareUrl(location.origin, view.current);
+    const revision = renderNumber;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (revision !== renderNumber) return;
+      shareUrl.hidden = true;
+      shareStatus.textContent = 'Link copied.';
+    } catch {
+      if (revision !== renderNumber) return;
+      shareUrl.value = url;
+      shareUrl.hidden = false;
+      shareUrl.focus();
+      shareUrl.select();
+      shareStatus.textContent = 'Copy the selected link.';
+    }
+  });
+  function closeShared(adopt: boolean) {
+    view.closeShared(adopt);
+    history.replaceState(history.state, '', location.pathname + location.search);
+    render();
+    picker.disabled ? copy.focus() : picker.focus();
+    shareStatus.textContent = adopt ? 'This shared list is now your shortlist.' : 'Your shortlist is open.';
+  }
+  saveShared.addEventListener('click', () => closeShared(true));
+  back.addEventListener('click', () => closeShared(false));
+  window.addEventListener('hashchange', () => {
+    const shared = readWatchLink(location.hash, known);
+    if (!shared && !view.shared) return;
+    view.shared = shared;
+    render();
+    if (shared || !location.hash) shortlistTitle.focus();
+  });
+  root.querySelectorAll<HTMLElement>('[data-interactive]').forEach(control => { control.hidden = false; });
+  view.shared = readWatchLink(location.hash, known);
+  render();
+</script>
+
+<style>
+  .watch{--forest:#183e34;--line:#bbc9b8;--muted:#506358;--pale:#edf2df;--accent:#c7ec74;max-width:1100px;margin:0 auto;padding:18px clamp(16px,4vw,44px) 72px;color:var(--forest);font-family:var(--pc-font-sans)}
+  .watch [hidden]{display:none!important}
+  .watch a{color:inherit;text-underline-offset:.18em}
+  .watch :focus-visible{outline:3px solid #137150;outline-offset:3px}
+  .trail,.count,.stamp,.plate figcaption{font:500 .69rem/1.5 var(--pc-font-mono);letter-spacing:.05em}
+  .trail{display:flex;flex-wrap:wrap;gap:9px;align-items:center;padding:2px 0 12px;color:var(--muted)}
+  .trail a{text-decoration:none}.trail a:hover,.model-link:hover,.log h3 a:hover{text-decoration:underline}
+  .mast{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);background:var(--forest);color:#fbfcf1;position:relative}
+  .intro{align-self:center;padding:clamp(24px,4.7vw,58px)}
+  .intro h1{font:650 clamp(3.4rem,7.4vw,6rem)/.87 var(--pc-font-sans);letter-spacing:-.076em;margin:0}
+  .intro h1 span{color:var(--accent)}
+  .intro p{max-width:32ch;margin:22px 0 0;color:#e2ebd7;font-size:clamp(.94rem,1.7vw,1.12rem);line-height:1.5}
+  .plate{background:#cfdeb6;color:var(--forest);margin:0;display:grid;place-items:center;position:relative;overflow:hidden;isolation:isolate}
+  .plate:before,.plate:after{content:'';position:absolute;inset:18% -25% 22% 18%;border:2px solid #eff4df;transform:rotate(-16deg);z-index:-1}
+  .plate:after{inset:48% -24% auto 15%;height:0;border:0;border-top:2px solid #eff4df}
+  .drawing{width:72%;height:83%;display:grid;place-items:center;transform:rotate(16deg);pointer-events:none}
+  .drawing :global(svg){width:100%;height:100%;max-height:305px}
+  .plate figcaption{position:absolute;bottom:8px;left:10px;right:10px;font-size:.62rem;letter-spacing:.015em}
+  .plate figcaption a{background:#e8f0db;padding:3px 6px;box-decoration-break:clone}
+  .deck{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.5fr);gap:clamp(22px,4vw,52px);margin:34px 0}
+  .deck section{min-width:0}
+  .section-head{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:3px solid var(--forest);padding-top:13px}
+  .watch h2{font:600 clamp(1.32rem,2.4vw,1.8rem)/1.12 var(--pc-font-sans);letter-spacing:-.04em;margin:0}
+  .count{color:var(--muted);white-space:nowrap}
+  .sub{font-size:.84rem;line-height:1.55;color:var(--muted);margin:7px 0 14px}
+  .watch label{display:block;font:600 .83rem/1.3 var(--pc-font-sans);margin-bottom:7px}
+  .picker{display:flex;gap:6px}
+  .picker select,.cutoff input,.picker button{font:400 1rem/1.25 var(--pc-font-sans);color:var(--forest);border-radius:4px;min-height:44px;box-sizing:border-box}
+  .picker select,.cutoff input{width:100%;min-width:0;background:#fff;border:1px solid #799080;padding:8px}
+  .picker select{flex:1}
+  .picker button{padding:8px 17px;border:1px solid var(--forest);background:var(--forest);color:#fff;font-weight:600;cursor:pointer}
+  .picker button:disabled{background:#e1e8dc;color:#5b6a5e;border-color:#b2bfaf;cursor:default}
+  .picked,.log,.log details ul{list-style:none;padding:0}
+  .picked{margin:12px 0 18px}
+  .picked li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:8px 0;min-height:46px}
+  .picked li:last-child{border-bottom:1px solid var(--line)}
+  .picked .model-link{display:block;font-weight:600;line-height:1.3;text-decoration:none}
+  .picked .preview-link{font-size:.77rem;color:var(--muted)}
+  .remove{flex:none;min-height:44px;padding:0 4px;border:0;background:transparent;color:var(--muted);font:500 .78rem var(--pc-font-sans);text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+  .share-tools{margin-top:16px}
+  .share-buttons{display:flex;flex-wrap:wrap;gap:6px}
+  .share-buttons button,.share-tools input{min-height:44px;max-width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid #799080;border-radius:4px;background:#fff;color:var(--forest);font:500 .88rem/1.3 var(--pc-font-sans)}
+  .share-buttons button{cursor:pointer}.share-buttons button:disabled{opacity:.58;cursor:default}
+  .share-tools input{width:100%;font-size:1rem}.share-tools .sub:empty{margin:0}
+  .cutoff input{width:auto;max-width:100%}
+  .cutoff .sub{margin-bottom:0}
+  .log{margin:18px 0 0}
+  .log>li,.empty{background:var(--pale);padding:clamp(15px,3vw,26px);margin-bottom:12px}
+  .stamp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#41594a;text-transform:uppercase}
+  .stamp span{border-left:1px solid #8b9c88;padding-left:10px}
+  .log h3{font:600 clamp(1.5rem,2.6vw,2.2rem)/1.1 var(--pc-font-sans);letter-spacing:-.04em;margin:12px 0 6px}
+  .log h3 a{text-decoration:none}
+  .log li>p,.empty{font-size:.98rem;line-height:1.55}
+  .log li>p{margin:0 0 10px}
+  .log .shift{display:flex;gap:.4em;align-items:baseline;flex-wrap:wrap;font-size:.88rem}
+  .shift>span{padding-right:.4em;color:var(--muted)}
+  .log .source{overflow-wrap:anywhere;font-size:.8rem;font-weight:550}
+  .log details{margin-top:12px;border-top:1px solid var(--line);font-size:.84rem}
+  .log summary{cursor:pointer;padding:12px 0 6px}
+  .log details ul{margin:4px 0}.log details>p{margin:4px 0;color:var(--muted)}
+  .log details li{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;padding:6px 0}
+  .log details li span:last-child{color:var(--muted)}
+  .foot{border-top:1px solid var(--line);font-size:.85rem;line-height:1.6;color:var(--muted);padding-top:12px}
+  .foot p{margin:0 0 6px}.foot nav{display:flex;gap:5px 18px;flex-wrap:wrap}.foot a{color:var(--forest)}
+  @media(max-width:650px){
+    .mast{grid-template-columns:minmax(0,1.3fr) minmax(0,.86fr)}
+    .intro{padding:24px 14px}.intro h1{font-size:clamp(2.75rem,11vw,4.25rem)}.intro p{margin-top:14px;font-size:.88rem;line-height:1.42}
+    .drawing{width:90%;height:73%}.plate figcaption{font-size:.56rem;bottom:6px;left:7px;right:4px}
+    .deck{grid-template-columns:minmax(0,1fr);gap:24px;margin:24px 0}
+    .section-head{padding-top:10px}.picked{margin-bottom:13px}
+  }
+  @media(max-width:335px){.watch{padding-inline:12px}.intro{padding:18px 10px}.intro h1{font-size:2.55rem}}
+</style>

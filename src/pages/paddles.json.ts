@@ -11,6 +11,7 @@ const body = {
     calendar: 'https://pointcast.xyz/paddle-calendar.json',
     compare: 'https://pointcast.xyz/paddles/compare?ids={id},{id}',
     legal: 'https://pointcast.xyz/paddles/legal',
+    watch: `${PADDLE_REGISTER_URL}/watch.json`,
     changesRss: 'https://pointcast.xyz/paddles/changes.xml',
     note: 'Swingweight and twistweight values are each lab\'s own measurement and link to their source. Certification is shown only where a source states it.',
   },
