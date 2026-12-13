@@ -2,7 +2,7 @@ import manifest from '../../../public/audio/starjam/manifest.json';
 import chimeChecks from '../../../public/chime/chime-checks.json';
 
 // Pages currently serves full 200s for Range requests. Keep this fallback
-// limited to STARJAM's finite AAC assets and Chime's one demonstration WAV.
+// limited to STARJAM's finite AAC assets, Chime's WAV and Open's AAC.
 // https://developers.cloudflare.com/pages/configuration/serving-pages/#behavior
 const STARJAM_AUDIO = /^\/audio\/starjam\/(?:welcome|level-clear|hit-[0-2]|(?:garden|rush|shell|storm)-(?:drift|gentle|playful))\.m4a$/;
 const MAX_BYTES = 512 * 1024;
@@ -10,23 +10,26 @@ const ASSET_BYTES = new Map(manifest.tracks.map(track => [`/audio/starjam/${trac
 const CHIME_AUDIO = '/chime/chime-demo.wav';
 // The shipped WAV is 526,252 bytes: just above STARJAM's unchanged ceiling.
 const CHIME_MAX_BYTES = 600 * 1024;
+const OPEN_AUDIO = '/pray/open/media/open.m4a';
+// Exact size of the two-minute score, checked in starjam-audio-routing.test.mjs.
+const OPEN_BYTES = 2_246_725;
 
 export async function withStaticAudioRange(request: Request, response: Response): Promise<Response> {
   const pathname = new URL(request.url).pathname;
   const isChime = pathname === CHIME_AUDIO;
+  const isOpen = pathname === OPEN_AUDIO;
   const contentType = isChime ? /^audio\/wav(?:;|$)/i : /^audio\/mp4(?:;|$)/i;
-  if ((!isChime && !STARJAM_AUDIO.test(pathname))
+  if ((!isChime && !isOpen && !STARJAM_AUDIO.test(pathname))
       || !['GET', 'HEAD'].includes(request.method) || response.status !== 200
       || !contentType.test(response.headers.get('content-type') || '')) return response;
   const encoding = response.headers.get('content-encoding');
   const lengthHeader = response.headers.get('content-length');
-  // Pages can add Content-Length only after the Function returns. The shipped
-  // manifest/check report supplies the verified size when next() omits it.
-  const size = lengthHeader === null ? (isChime ? chimeChecks.audio.bytes : ASSET_BYTES.get(pathname)) : Number(lengthHeader);
-  const maxBytes = isChime ? CHIME_MAX_BYTES : MAX_BYTES;
+  // Pages can add Content-Length only after the Function returns.
+  const knownSize = isOpen ? OPEN_BYTES : isChime ? chimeChecks.audio.bytes : ASSET_BYTES.get(pathname);
+  const size = lengthHeader === null ? knownSize : Number(lengthHeader);
   if ((encoding && encoding !== 'identity') || (lengthHeader !== null && !/^\d+$/.test(lengthHeader))
-      || size === undefined
-      || !Number.isSafeInteger(size) || size < 1 || size > maxBytes) return response;
+      || size === undefined || !Number.isSafeInteger(size) || size < 1) return response;
+  if (isOpen ? size !== OPEN_BYTES : size > (isChime ? CHIME_MAX_BYTES : MAX_BYTES)) return response;
 
   const headers = new Headers(response.headers);
   headers.set('Accept-Ranges', 'bytes');

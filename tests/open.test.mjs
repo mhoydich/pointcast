@@ -58,7 +58,15 @@ test('Open includes both painted views, fonts, social card and every local playe
 });
 
 test('Open pairs its two-minute stereo score with optional motion, sound and a timed prayer', () => {
-  assert.match(html, /<audio\b[^>]*id="music"[^>]*src="media\/open\.mp3"/);
+  const player = html.match(/<audio\b[^>]*id="music"[^>]*>([\s\S]*?)<\/audio>/)?.[1];
+  assert.match(player, /<source src="media\/open\.m4a" type="audio\/mp4">\s*<source src="media\/open\.mp3" type="audio\/mpeg">/);
+  const aac = file(root + 'media/open.m4a');
+  assert.equal(aac.toString('ascii', 4, 12), 'ftypM4A ');
+  assert.ok(aac.indexOf('moov') > 0 && aac.indexOf('moov') < aac.indexOf('mdat'), 'metadata first for streaming');
+  const movie = aac.indexOf('mvhd');
+  assert.ok(movie > 0);
+  assert.equal(aac[movie + 4], 0, '32-bit MP4 movie header');
+  assert.equal(aac.readUInt32BE(movie + 20) / aac.readUInt32BE(movie + 16), 120);
   assert.match(html, /role="timer"[^>]*>2:00</);
   for (const id of ['motion', 'sound', 'pause', 'play']) assert.ok(html.includes('id="' + id + '"'));
   assert.match(script, /prefers-reduced-motion/);
