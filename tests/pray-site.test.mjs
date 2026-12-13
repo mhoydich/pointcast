@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm';
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const collectionDir = 'public/pray/good-fortune/collection/';
-const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html', 'public/pray/good-fortune/index.html', collectionDir + 'index.html'];
+const PAGES = ['public/pray/index.html', 'public/pray/fire/index.html', 'public/pray/bell/index.html', 'public/pray/sit/index.html', 'public/pray/good-fortune/index.html', collectionDir + 'index.html', 'public/pray/rooms/index.html'];
 const js = read('public/pray/pray.js');
 const collection = Object.fromEntries(['ten-words.js', 'ten-atmosphere.js', 'ten-music.js', 'collection.js'].map(file => [file, read(collectionDir + file)]));
 const fortune = ['fortunes.js', 'sound.js', 'machine.js'].map(file => read('public/pray/good-fortune/' + file));
@@ -39,7 +39,7 @@ test('each page is whole: lang, title, referrer, og tags, no outside files', () 
         continue;
       }
       assert.ok(/^(\.\/|\.\.\/|media\/|data:|https:\/\/pointcast\.xyz\/)/.test(v), `${p}: ${v}`);
-      if (v.startsWith('https://pointcast.xyz/')) assert.ok(p.endsWith('public/pray/index.html'), `${p} links out: ${v}`);
+      if (v.startsWith('https://pointcast.xyz/')) assert.ok(p.endsWith('public/pray/index.html') || p.endsWith('public/pray/rooms/index.html'), `${p} links out: ${v}`);
     }
     assert.doesNotMatch(html, /fonts\.googleapis|<script[^>]+src="https?:/i, p);
   }
@@ -108,6 +108,23 @@ test('door: prayer links, four intentions, day marks, at most eight rooms, signa
   for (const [p, html] of Object.entries(pages)) if (p !== 'public/pray/index.html') assert.ok(!html.includes('Mike Hoydich'), p);
 });
 
+test('every room: the full list lives on its own page, and each room exists', () => {
+  const door = pages['public/pray/index.html'];
+  const list = pages['public/pray/rooms/index.html'];
+  assert.ok(door.includes('href="./rooms/"'));
+  assert.ok(door.includes('href="https://pointcast.xyz/thursday-pull"'));
+  assert.ok(list.includes('href="../"'));
+  const rooms = [...list.matchAll(/href="https:\/\/pointcast\.xyz\/([^"]+)"/g)].map((m) => m[1]).filter((r) => !r.startsWith('images/'));
+  assert.ok(rooms.length >= 25, String(rooms.length));
+  assert.equal(new Set(rooms).size, rooms.length, 'no room listed twice');
+  for (const slug of rooms) {
+    const found = ['src/pages/' + slug + '.astro', 'src/pages/' + slug + '/index.astro', 'public/' + slug, 'public/' + slug + '/index.html'].some((f) => existsSync(new URL(f, root)));
+    assert.ok(found, slug);
+  }
+  const total = (list.match(/<li>/g) || []).length;
+  assert.ok(list.includes(total + ' places to pray') && door.includes(total + ' places to pray'), 'the count on both pages is the real count');
+});
+
 test('Good Fortune collection: ten illustrated machines, eight distinct readings each', () => {
   const html = pages[collectionDir + 'index.html'];
   const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"?#]+)/g)].map(m => m[1]);
@@ -138,11 +155,15 @@ test('weight: original rooms and separately loaded collection stay within their 
   });
   const files = walk(new URL('public/pray/', root)).filter((f) => !f.pathname.includes('/media/'));
   const prefix = new URL(collectionDir, root).pathname;
-  let rooms = 0, machines = 0;
+  let rooms = 0, machines = 0, directory = 0;
+  const listPrefix = new URL('public/pray/rooms/', root).pathname;
   for (const file of files) {
-    if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
+    // the directory page is a plain list with its own small budget
+    if (file.pathname.startsWith(listPrefix)) directory += statSync(file).size;
+    else if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
     else rooms += statSync(file).size;
   }
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
   assert.ok(machines < 85 * 1024, `collection: ${machines} bytes`);
+  assert.ok(directory < 12 * 1024, `directory: ${directory} bytes`);
 });
