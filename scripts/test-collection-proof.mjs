@@ -1,5 +1,5 @@
 // Offline by default. Optional live verification, GET only:
-// node scripts/test-collection-proof.mjs --live  (both published editions)
+// node scripts/test-collection-proof.mjs --live  (every published edition)
 // node scripts/test-collection-proof.mjs manifest.json notary-receipt.json
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -80,6 +80,7 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'painted-notes', title: 'Painted Notes', manifest: 'painted-notes.json', receipt: 'painted-notes-receipt.json', count: 8, first: 49 },
   { id: 'small-ads', title: 'Small Ads', manifest: 'small-ads.json', receipt: 'small-ads-receipt.json', count: 8, first: 41 },
   { id: 'original', title: 'Originals', manifest: 'manifest.json', receipt: 'receipt.json', count: 40, first: 1 },
 ];
@@ -110,7 +111,7 @@ test('the original manifest and receipt remain byte-for-byte identical', async (
   assert.equal(release.items.length, 40);
 });
 
-test('both editions have distinct IDs, matching receipts, originals and previews', async () => {
+test('every edition has distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
@@ -145,13 +146,13 @@ test('both editions have distinct IDs, matching receipts, originals and previews
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 48);
+  assert.equal(ids.size, 56);
 });
 
-test('all 48 gallery links open their own original and display the corresponding preview', async () => {
+test('all 56 gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
-  const remaining = new Set(Array.from({ length: 48 }, (_, i) => String(i + 1).padStart(2, '0')));
+  const remaining = new Set(Array.from({ length: 56 }, (_, i) => String(i + 1).padStart(2, '0')));
   for (const [, tag, content] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
     if (!attr(tag, 'class')?.split(/\s+/).includes('print')) continue;
     const id = attr(tag, 'data-id');
