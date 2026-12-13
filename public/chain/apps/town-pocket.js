@@ -185,7 +185,7 @@ function select(i) {
   const e = edition();
   q('[data-title]').textContent = e.title;
   q('[data-size]').textContent = e.items.length;
-  q('.town-stack').dataset.palette = String(index % 6);
+  q('.town-stack').dataset.palette = String(e.palette);
   q('[data-face-title]').textContent = e.title;
   q('[data-face-height]').textContent = 'BLOCK #' + e.block;
   q('[data-fingerprint]').querySelectorAll('rect').forEach((bar, n) => {

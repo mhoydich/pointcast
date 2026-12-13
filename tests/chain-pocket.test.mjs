@@ -16,6 +16,9 @@ test('the pocket follows the gallery index, manifest order and recorded stamps',
   for (const [i, edition] of editions.entries()) {
     const source = index.editions[i];
     assert.equal(edition.title, source.title);
+    assert.ok(Number.isInteger(edition.palette) && edition.palette >= 0 && edition.palette < 7);
+    if (edition.id === 'sunny-side') assert.equal(edition.palette, 0);
+    if (edition.id === 'pocket-prayers') assert.equal(edition.palette, 6);
     assert.equal(edition.href, base + '?edition=' + source.id + '#proof');
     assert.equal(edition.manifest, base + source.manifest);
     assert.equal(edition.receipt, base + source.receipt);
