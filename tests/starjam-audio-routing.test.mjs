@@ -44,12 +44,19 @@ function assetRequest({ range, ifRange, file = 'welcome.m4a', method = 'GET', pa
   });
 }
 
+function assertUnmodifiedRequest(args, request) {
+  // Pages accepts next() or next(request). No new request or rewritten URL.
+  if (args.length === 0) return;
+  assert.equal(args.length, 1);
+  assert.equal(args[0], request);
+}
+
 async function route(onRequest, request, upstream) {
   let calls = 0;
   const response = await onRequest({
     request,
     env: {},
-    next: async (...args) => { calls++; assert.deepEqual(args, []); return upstream; },
+    next: async (...args) => { calls++; assertUnmodifiedRequest(args, request); return upstream; },
     waitUntil: () => assert.fail('audio requests do not log HTML visits'),
   });
   assert.equal(calls, 1);
@@ -375,7 +382,7 @@ for (const { file, start, end } of [
         env: {},
         next: async (...args) => {
           nextCalls += 1;
-          assert.deepEqual(args, [], 'pass the original asset request to Pages');
+          assertUnmodifiedRequest(args, request);
           assert.equal(request.url, url);
           assert.equal(request.method, 'GET');
           assert.equal(request.headers.get('accept'), '*/*');
@@ -398,3 +405,37 @@ for (const { file, start, end } of [
     });
   });
 }
+
+test('Open serves exact AAC ranges with or without an upstream length, for this score alone', async () => {
+  const pathname = '/pray/open/media/open.m4a';
+  const score = readFileSync(new URL('../public' + pathname, import.meta.url));
+  await withMiddleware(async ({ onRequest }) => {
+    for (const [range, start, end] of [
+      ['bytes=0-1', 0, 1],
+      ['bytes=1131141-1132164', 1131141, 1132164],
+      ['bytes=-32', score.length - 32, score.length - 1],
+    ]) {
+      const upstream = assetResponse(score);
+      if (start === 0) upstream.headers.delete('content-length');
+      const response = await route(onRequest, assetRequest({ pathname, range }), upstream);
+      assert.equal(response.status, 206);
+      assert.equal(response.headers.get('content-range'), `bytes ${start}-${end}/${score.length}`);
+      assert.equal(response.headers.get('accept-ranges'), 'bytes');
+      assert.equal(response.headers.get('content-length'), String(end - start + 1));
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), score.subarray(start, end + 1));
+    }
+    const beyond = await route(onRequest, assetRequest({ pathname, range: `bytes=${score.length}-` }), assetResponse(score));
+    assert.equal(beyond.status, 416);
+    assert.equal(beyond.headers.get('content-range'), `bytes */${score.length}`);
+    for (const [path, length] of [
+      ['/pray/open/media/other.m4a', score.length],
+      ['/audio/starjam/welcome.m4a', score.length],
+      [pathname, score.length + 1],
+      [pathname, score.length - 1],
+    ]) {
+      const upstream = assetResponse(score, { headers: { 'Content-Length': String(length) } });
+      assert.equal(await route(onRequest, assetRequest({ pathname: path, range: 'bytes=0-1' }), upstream), upstream);
+      assert.equal(upstream.bodyUsed, false);
+    }
+  });
+});
