@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'borrowed-light', title: 'Borrowed Light', manifest: 'borrowed-light/manifest.json', receipt: 'borrowed-light/receipt.json',
+    count: 8, first: 1, prefix: 'L', block: 19245, sha256: '2cdc9100506c896985d8d4be4db2ae2debb84d0e723017f4290e1ce506c01743',
+    receiptHash: '93516365bf5901224faea7ecfda370006b488135a5ac627e51f871196ffed0cc' },
   { id: 'pocket-prayers', title: 'Pocket Prayers', manifest: 'pocket-prayers/manifest.json', receipt: 'pocket-prayers/receipt.json',
     count: 8, first: 1, prefix: 'PP', block: 19246, sha256: '55f9aa26d1ca13c4cf696a7ff688077c1a7519c313b40f0e1dbba7c1ae0f9df7',
     receiptHash: '11500cf16b130d3f2429cfdebdbcebe1651c93348e52c30bd2e95445fb233ef3' },
@@ -143,7 +146,7 @@ async function checkPNG(item, manifestURL, width, height) {
   assert.equal(png.readUInt32BE(20), height, item.path);
 }
 
-test('seven editions have distinct IDs, matching receipts, originals and previews', async () => {
+test('eight editions have distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
@@ -215,12 +218,12 @@ test('seven editions have distinct IDs, matching receipts, originals and preview
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 88);
-  assert.equal(hashes.size, 88);
-  assert.equal(nouns.size, 88);
+  assert.equal(ids.size, 96);
+  assert.equal(hashes.size, 96);
+  assert.equal(nouns.size, 96);
 });
 
-test('all 88 gallery links open their own original and display the corresponding preview', async () => {
+test('all 96 gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
   const remaining = new Map();

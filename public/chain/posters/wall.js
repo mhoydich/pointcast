@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['borrowed-light', {title:'Borrowed Light', file:'borrowed-light/manifest.json', receipt:'borrowed-light/receipt.json', count:8,
+    hash:'2cdc9100506c896985d8d4be4db2ae2debb84d0e723017f4290e1ce506c01743', series:'BORROWED LIGHT · INSPIRED BY MONET'}],
   ['pocket-prayers', {title:'Pocket Prayers', file:'pocket-prayers/manifest.json', receipt:'pocket-prayers/receipt.json', count:8,
     hash:'55f9aa26d1ca13c4cf696a7ff688077c1a7519c313b40f0e1dbba7c1ae0f9df7', series:'POCKET PRAYERS'}],
   ['sunny-side', {title:'Sunny Side', file:'sunny-side/manifest.json', receipt:'sunny-side/receipt.json', count:8,
