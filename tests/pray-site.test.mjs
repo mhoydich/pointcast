@@ -172,7 +172,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const files = walk(new URL('public/pray/', root)).filter((f) => !f.pathname.includes('/media/'));
   const prefix = new URL(collectionDir, root).pathname;
   const openPrefix = new URL('public/pray/open/', root).pathname;
-  const buddhaRooms = ['bright', 'drops', 'bakes'].map(slug => ({
+  const buddhaRooms = ['bright', 'drops', 'bakes', 'stretch'].map(slug => ({
     prefix: new URL(`public/pray/${slug}/`, root).pathname, bytes: 0,
   }));
   const glassPrefix = new URL('public/pray/sea-glass/', root).pathname;
