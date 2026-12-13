@@ -172,6 +172,11 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const files = walk(new URL('public/pray/', root)).filter((f) => !f.pathname.includes('/media/'));
   const prefix = new URL(collectionDir, root).pathname;
   const openPrefix = new URL('public/pray/open/', root).pathname;
+  const buddhaRooms = ['bright', 'drops', 'bakes'].map(slug => ({
+    prefix: new URL(`public/pray/${slug}/`, root).pathname, bytes: 0,
+  }));
+  const glassPrefix = new URL('public/pray/sea-glass/', root).pathname;
+  let glass = 0, glassArt = 0;
   const lotusPrefix = new URL('public/pray/lotus/', root).pathname;
   const vaporsPrefix = new URL('public/pray/vapors/', root).pathname;
   const townPrefix = new URL('public/pray/town-blessings/', root).pathname;
@@ -180,6 +185,17 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const yearPrefix = new URL('public/pray/year/', root).pathname;
   let sky = 0, open = 0, pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;
   for (const file of files) {
+    const wrapper = buddhaRooms.find(room => file.pathname.startsWith(room.prefix));
+    if (wrapper) {
+      wrapper.bytes += statSync(file).size;
+      continue;
+    }
+    // Sea Glass keeps its WebP artwork alongside the game, outside media/.
+    if (file.pathname.startsWith(glassPrefix)) {
+      if (file.pathname.endsWith('.webp')) glassArt += statSync(file).size;
+      else glass += statSync(file).size;
+      continue;
+    }
     // the directory page is a plain list with its own small budget.
     // the year page and its calendar file are a separate list, not part of the original rooms.
     if (file.pathname.startsWith(yearPrefix)) year += statSync(file).size;
@@ -193,7 +209,12 @@ test('weight: original rooms, individual experiences and the collection stay wit
     else if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
     else rooms += statSync(file).size;
   }
-  assert.ok(rooms < 152 * 1024, `original rooms: ${rooms} bytes`);
+  for (const { prefix, bytes } of buddhaRooms) {
+    assert.ok(bytes > 0 && bytes < 2 * 1024, `${prefix}: ${bytes} bytes`);
+  }
+  assert.ok(glass > 0 && glass < 96 * 1024, `Sea Glass: ${glass} bytes`);
+  assert.ok(glassArt > 0 && glassArt < 12 * 1024 * 1024, `Sea Glass artwork: ${glassArt} bytes`);
+  assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
   assert.ok(sky > 0 && sky < 26 * 1024, `Sky Mint: ${sky} bytes`);
   assert.ok(open > 0 && open < 64 * 1024, `Open: ${open} bytes`);
   assert.ok(pocket > 0 && pocket < 55 * 1024, `Pocket Prayers: ${pocket} bytes`);
