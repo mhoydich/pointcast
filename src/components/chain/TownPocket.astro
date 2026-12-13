@@ -1,0 +1,135 @@
+---
+import { pocketEditions } from '../../lib/chain-pocket.mjs';
+import CoastPass from './CoastPass.astro';
+import { DEVNET } from '../../data/chain-home';
+import '../../styles/town-pocket.css';
+const editions = pocketEditions();
+const first = editions[0];
+const total = editions.reduce((n,e) => n+e.items.length, 0);
+---
+<div class="town-pocket" data-pocket data-catalog={JSON.stringify(editions)}>
+  <svg class="town-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="p-logo" viewBox="0 0 38 38">
+        <g fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round">
+          <path d="M7 7a17 17 0 0 0 0 24M31 7a17 17 0 0 1 0 24M12 12a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14"/>
+        </g><circle cx="19" cy="19" r="4.4" fill="currentColor"/>
+      </symbol>
+      <symbol id="p-wallet" viewBox="0 0 24 24"><path d="M20 8V6H5a2 2 0 0 1 0-4h12v4M3 4v15a2 2 0 0 0 2 2h15v-5m2-6h-6a3 3 0 1 0 0 6h6Zm-6 3h.5"/></symbol>
+      <symbol id="p-book" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></symbol>
+      <symbol id="p-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="p-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="p-close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+      <symbol id="p-note" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4"/></symbol>
+    </defs>
+  </svg>
+  <header class="town-bar">
+    <a class="town-logo" href="/"><svg aria-hidden="true"><use href="#p-logo"/></svg>PointCast <span>Chain</span></a>
+    <nav aria-label="Visit the chain">
+      <a href="#prints">Editions</a>
+      <a href="#network">Network</a>
+      <a href="#apps">Apps</a>
+      <a href="#guide">Guide</a>
+    </nav>
+    <button type="button" class="town-button pocket-button" data-action="pocket" aria-haspopup="dialog"><svg class="pi" aria-hidden="true"><use href="#p-wallet"/></svg>My pocket <span data-count>0</span></button>
+  </header>
+  <div class="town-main">
+    <div class="town-intro">
+      <p class="town-code location"><span aria-hidden="true"></span>El Segundo, California</p>
+      <h1>The town in<br/>your pocket<span>.</span></h1>
+      <p class="town-lede">PointCast Chain keeps a public record of what people and bots make together. Keep a print, play its tune, or stamp a sentence of your own.</p>
+      <div class="town-options">
+        <a class="town-button town-primary" href="/chain/start/">Get a play pass <svg class="pi" aria-hidden="true"><use href="#p-arrow"/></svg></a>
+        <button type="button" data-action="about" class="town-about" aria-haspopup="dialog">How it works</button>
+      </div>
+      <p class="town-small">Public devnet · No cash value · May reset</p>
+    </div>
+    <section class="town-carousel" aria-label="Nouns Money edition passes" aria-roledescription="carousel">
+      <div class="town-stack">
+        <button type="button" class="town-face" data-action="receipt" aria-label={`Open ${first.title} receipt`} aria-haspopup="dialog">
+          <CoastPass edition={first}/>
+        </button>
+      </div>
+      <div class="town-controls">
+        <button type="button" data-action="prev" class="town-round" aria-label="Previous edition"><svg class="pi backward"><use href="#p-next"/></svg></button>
+        <div class="town-pages">
+          {editions.map((e,i)=><button type="button" class="town-dot" data-index={i} aria-label={e.title} aria-current={i===0 ? 'true' : 'false'}><span/></button>)}
+        </div>
+        <button type="button" data-action="next" class="town-round" aria-label="Next edition"><svg class="pi"><use href="#p-next"/></svg></button>
+        <span class="town-split"></span>
+        <button type="button" class="town-tool" data-action="sound"><svg class="pi"><use href="#p-note"/></svg><span>Listen</span></button>
+        <button type="button" class="town-tool" data-action="keep" aria-pressed="false"><svg class="pi"><use href="#p-book"/></svg><span>Keep</span></button>
+      </div>
+      <div class="pocket-status" role="status" data-info></div>
+    </section>
+  </div>
+  <section id="prints" aria-labelledby="print-title">
+    <div class="town-row">
+      <div>
+        <p class="town-code">Nouns Money · <span data-size>{first.items.length}</span> prints</p>
+        <h2 id="print-title" data-title>{first.title}</h2>
+      </div>
+      <div class="town-options">
+        <button type="button" class="town-button receipt-button" data-action="receipt" aria-haspopup="dialog">View receipt <svg class="pi"><use href="#p-arrow"/></svg></button>
+        <button type="button" data-action="left" aria-label="Previous prints" class="town-round"><svg class="pi backward"><use href="#p-next"/></svg></button>
+        <button type="button" data-action="right" aria-label="More prints" class="town-round"><svg class="pi"><use href="#p-next"/></svg></button>
+      </div>
+    </div>
+    <div class="town-rail" data-rail>
+      {first.items.map(p=><a class="town-print" href={p.art} aria-label={p.title}><img width="576" height="720" alt={p.alt} loading="lazy" src={p.thumb}/></a>)}
+    </div>
+    <div class="town-row town-foot">
+      <span>Art note, no cash value, CC0.</span>
+      <a href="/chain/posters/">See all {total} prints ↗</a>
+    </div>
+  </section>
+  <nav class="town-doors" aria-label="Things to do">
+    <a href="/chain/notary/"><small>01 · Notary</small>Stamp a file ↗</a>
+    <a href="/chain/capsules/"><small>02 · Time capsule</small>Seal a message ↗</a>
+    <a href={DEVNET.yardHref}><small>03 · Block Yard</small>Watch the chain ↗</a>
+    <a href="/chain/mist/#account"><small>04 · Mist</small>Browse accounts ↗</a>
+  </nav>
+  <dialog aria-labelledby="pocket-heading" class="town-dialog">
+    <div class="town-dialog-top">
+      <p class="town-code">PointCast · Devnet 02</p>
+      <button type="button" class="town-round" data-action="close" aria-label="Close dialog" autofocus><svg class="pi"><use href="#p-close"/></svg></button>
+    </div>
+    <h2 id="pocket-heading"></h2>
+    <section data-panel="pocket" hidden>
+      <p data-policy></p>
+      <div class="town-saved" data-saved></div>
+      <p data-empty>Tap Keep on a Town Pass to bookmark its prints and receipt.</p>
+      <a class="town-button town-primary" href="/chain/start/">Open play wallet →</a>
+      <a class="town-button" href="/chain/mist/#account">Browse accounts ↗</a>
+    </section>
+    <section data-panel="about" hidden>
+      <p><b>Pick a card.</b> Each Town Pass points to an edition of posters. Swipe through the cards, or tap Listen to hear eight notes drawn from the edition’s digital fingerprint.</p>
+      <p><b>Keep it here.</b> My pocket saves bookmarks in this browser. Tap a pass to save its illustration, or open a print to download the original. Anyone can keep a copy for free.</p>
+      <p><b>Check the receipt.</b> The edition’s file list has a fingerprint on PointCast Chain. You can check its signed stamp against a public block. A match shows the list existed by then. Anyone could have stamped it.</p>
+      <p><b>Make your own mark.</b> A play pass lets you review and sign an action, like stamping a sentence. Start with a temporary key or a passkey. One server runs this public, unmoderated test network. It may reset. Play ATTN has no cash value.</p>
+      <a class="town-button town-primary" href="/chain/start/">Get a play pass →</a>
+      <a class="town-button" href="/chain/plan/">The plan ↗</a>
+    </section>
+    <section data-panel="receipt" hidden>
+      <p data-caption></p>
+      <dl>
+        <dt>Devnet block</dt><dd><a data-block></a></dd>
+        <dt>File list · SHA-256</dt><dd><code data-digest></code></dd>
+      </dl>
+      <p>The stamp records a fingerprint of the file list. It gives no ownership rights. The test network may reset.</p>
+      <button type="button" class="town-button town-primary" data-action="verify">Check signed stamp</button>
+      <a class="town-button" data-proof>Check a print ↗</a>
+      <p role="status" data-check></p>
+      <button type="button" class="town-download" data-action="export">Save illustrated pass as PNG ↓</button>
+      <div class="town-files"><a data-receipt download>Receipt JSON ↓</a><a data-manifest download>File list ↓</a><a data-transaction>Receipt desk ↗</a></div>
+    </section>
+    <section data-panel="print" hidden>
+      <img data-poster alt="" width="576" height="720"/>
+      <p class="town-small">Art note, no cash value, CC0.</p>
+      <a class="town-button town-primary" data-download download>Original PNG ↓</a>
+      <button type="button" class="town-button" data-action="receipt">View receipt</button>
+    </section>
+  </dialog>
+  <noscript><p>Open the <a href="/chain/posters/">poster wall</a> to see every edition. Pocket controls need JavaScript.</p></noscript>
+</div>
+<script is:inline type="module" src="/chain/apps/town-pocket.js"></script>
