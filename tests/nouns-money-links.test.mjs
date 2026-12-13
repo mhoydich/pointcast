@@ -28,3 +28,23 @@ test('the unfiltered directory and JSON advertise the same unique destinations a
   assert.equal(directory.count, jsonURLs.length);
   assert.equal(document.getElementById('count').textContent, `${jsonURLs.length} links`);
 });
+
+test('searching Posters for each edition name returns its one direct link', async t => {
+  const { window } = new JSDOM(await read('nouns-money/links/index.html'), {
+    url: 'https://pointcast.xyz/nouns-money/links/?group=Posters', runScripts: 'outside-only'
+  });
+  t.after(() => window.close());
+  const page = window.document;
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  window.eval(page.querySelector('script:not([type])').textContent);
+  const input = page.getElementById('query');
+  for (const { title, url } of wall.editions) {
+    input.value = title;
+    input.dispatchEvent(new window.Event('input'));
+    const visible = Array.from(page.querySelectorAll('#entries .row:not([hidden]) a'), a => a.href);
+    assert.deepEqual(visible, [url], title);
+    const params = new URL(window.location).searchParams;
+    assert.equal(params.get('group'), 'Posters');
+    assert.equal(params.get('q'), title);
+  }
+});
