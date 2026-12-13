@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['prop-room', {title:'The Prop Room', file:'yoga-club/prop-room/manifest.json', receipt:'yoga-club/prop-room/receipt.json', count:8,
+    hash:'5c45f83989c23979ec17e474e572eb6b93b9c56ae8941c9ed13803404f5a2424', series:'THE PROP ROOM · LOOSE CHANGE YOGA CLUB'}],
   ['atari-130xe', {title:'Atari 130XE', file:'atari-130xe/manifest.json', receipt:'atari-130xe/receipt.json', count:4,
     hash:'011f08b2607840399a965663386d35024ce9cd767d86905f73f5789a49d2d8fa', series:'FROGGOS AFTER HOURS · 1988'}],
   ['plain-english', {title:'Plain English', file:'plain-english/manifest.json', receipt:'plain-english/receipt.json', count:8,
@@ -109,14 +111,15 @@ async function show(card) {
   const reader=$('reader');
   const town=card.dataset.edition==='town-blessings';
   const atari=card.dataset.edition==='atari-130xe';
-  const yoga=card.dataset.edition==='yoga-club';
+  const props=card.dataset.edition==='prop-room';
+  const yoga=props || card.dataset.edition==='yoga-club';
   reader.hidden=!atari && !yoga && !town && card.dataset.edition!=='pocket-prayers';
   if(atari){
     reader.textContent='Read the story';
     reader.href='https://hoydich.wordpress.com/2026/12/13/froggos-after-hours-atari-130xe/';
   } else if(yoga){
-    reader.textContent='Open Yoga Club';
-    reader.href='yoga-club/#'+id;
+    reader.textContent=props?'Open The Prop Room':'Open Yoga Club';
+    reader.href=(props?'yoga-club/prop-room/#':'yoga-club/#')+id;
   } else if(!reader.hidden){
     reader.textContent=town?'Read Town Blessings':'Read Pocket Prayers';
     reader.href=town?'/pray/town-blessings/#'+id:'pocket-prayers/#'+id.slice(2);
