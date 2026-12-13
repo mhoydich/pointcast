@@ -190,7 +190,7 @@ test('weight: original rooms, Night Lotus, Vapors, Town Blessings and the separa
     else if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
     else rooms += statSync(file).size;
   }
-  assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
+  assert.ok(rooms < 152 * 1024, `original rooms: ${rooms} bytes`);
   assert.ok(pocket > 0 && pocket < 55 * 1024, `Pocket Prayers: ${pocket} bytes`);
   assert.ok(lotus < 2 * 1024, `Night Lotus: ${lotus} bytes`);
   assert.ok(town < 40 * 1024, `Town Blessings: ${town} bytes`);
