@@ -21,6 +21,7 @@ import { hasDirectorDeskAccess } from '../src/lib/director-access';
 import { POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT } from '../src/lib/auth/session-bridge-script';
 import { withStaticAudioRange } from '../src/lib/server/static-audio-range';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_CANONICAL, HOME_SHARE_TITLE, HOME_SHARE_DESCRIPTION, HOME_SHARE_WIDTH, HOME_SHARE_HEIGHT, homeShareEditionForDate } from '../src/lib/home-share-editions.mjs';
+import { isEtherTidesPlayer, etherTidesResponse } from './_lib/ether-tides-player';
 import { loomShareResponse } from './_lib/loom-share';
 import { planUnfurl, unfurlWords } from '../src/lib/unfurl/plan.mjs';
 import { isQuietUesStudyPath } from '../src/lib/ues-living-study-boundaries.mjs';
@@ -237,6 +238,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     if (!passThrough) {
       return Response.redirect(new URL(url.pathname + url.search, 'https://pointcast.xyz').toString(), 301);
     }
+  }
+
+  // Six isolated NFT players only. No account, visit or unfurl transforms.
+  if ((isGet || request.method === 'HEAD') && isEtherTidesPlayer(url.pathname)) {
+    return etherTidesResponse(await next(), isGet);
   }
 
   // Rainy Sunday is an anonymous, local-first exhibition. Leave its static
