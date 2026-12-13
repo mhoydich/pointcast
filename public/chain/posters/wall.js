@@ -1,19 +1,22 @@
 import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js';
 
 const fingerprint = 'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e';
+// Second edition, posters 41 to 48. Pinned by digest. Not stamped on the devnet.
+const second = 'e25a46176260ea6722932a30551c2d962d853c7a83969ac7126b1a5f232febd6';
+const filters = ['ed','set','kind'];
 const $ = id => document.getElementById(id);
 const cards = Array.from(document.querySelectorAll('.print'));
 const modal = $('poster');
 const visible = () => cards.filter(c => !c.hidden);
 function status(node,text,state='') { node.textContent=text;node.dataset.state=state; }
 function filter() {
-  for(const card of cards) card.hidden = ['set','kind'].some(id => $(id).value && $(id).value !== card.dataset[id]);
+  for(const card of cards) card.hidden = filters.some(id => $(id).value && $(id).value !== card.dataset[id]);
   const count = visible().length;
   document.querySelector('.total').textContent = count+' poster'+(count===1?'':'s');
   $('reset').hidden=count===cards.length;
 }
-for(const id of ['set','kind']) $(id).onchange=filter;
-$('reset').onclick=()=>{ $('set').value=$('kind').value=''; filter(); };
+for(const id of filters) $(id).onchange=filter;
+$('reset').onclick=()=>{ for(const id of filters) $(id).value=''; filter(); };
 async function get(url) {
   const r = await fetch(url,{credentials:'omit',redirect:'error'});
   if(!r.ok) throw Error('Missing file');
@@ -29,6 +32,15 @@ async function manifest() {
   })().catch(error=>{manifestRequest=null;throw error;});
   return manifestRequest;
 }
+let secondRequest;
+async function secondEdition() {
+  if(!secondRequest) secondRequest=(async()=>{
+    const m=await readCollection(await (await get('manifest-2.json')).arrayBuffer(),second);
+    if(m.items.length!==8) throw Error('Incomplete release');
+    return m.items;
+  })().catch(error=>{secondRequest=null;throw error;});
+  return secondRequest;
+}
 let current,objectUrl,turn=0;
 function clearArt(){
   $('big').removeAttribute('src');
@@ -40,7 +52,7 @@ async function show(card) {
   current=card;
   const id=card.dataset.id;
   clearArt();
-  $('index').textContent='POSTER '+id+' / 40';
+  $('index').textContent='POSTER '+id+' / '+cards.length;
   $('big').src=card.querySelector('img').src;
   $('big').alt=card.querySelector('img').alt;
   $('name').textContent=card.dataset.set;
@@ -52,7 +64,8 @@ async function show(card) {
   if(!modal.open) modal.showModal();
   modal.scrollTop=0;
   try {
-    const {items}=await manifest();
+    const later=card.dataset.ed==='2';
+    const items=later?await secondEdition():(await manifest()).items;
     if(seq!==turn) return;
     const item=items.find(item=>item.id===id);
     $('name').textContent=item.title;
@@ -65,7 +78,7 @@ async function show(card) {
     $('save').href=objectUrl;
     $('save').download='Nouns-Money-'+item.id+'.png';
     $('save').hidden=false;
-    status($('matches'),'1080 × 1350 PNG · Matches manifest','good');
+    status($('matches'),later?'1080 × 1350 PNG · Matches the second-edition list':'1080 × 1350 PNG · Matches manifest','good');
   } catch {
     if(seq===turn) status($('matches'),'Preview only. Original could not be verified.','bad');
   }
@@ -119,13 +132,13 @@ $('local').onchange=async function(){
   const result=$('local-result');
   status(result,'Checking on this device…');
   try{
-    const {items}=await manifest();
+    const items=[...(await manifest()).items,...await secondEdition().catch(()=>[])];
     let matched;
     for(const item of items){
       if(item.bytes===file.size && await verifyFile(file,item)){ matched=item; break; }
     }
     if(this.files[0]!==file)return;
-    if(matched)status(result,'Matches poster '+matched.id+' · '+matched.title+' Use Verify stamp to check the manifest on PointCast.','good');
+    if(matched)status(result,'Matches poster '+matched.id+' · '+matched.title+(matched.edition===2?' Second edition. Its list has no devnet stamp yet.':' Use Verify stamp to check the manifest on PointCast.'),'good');
     else status(result,'No exact match. Use an original PNG, since a screenshot or a resized copy has different bytes.','bad');
   }catch{status(result,'Manifest unavailable. Try again.','bad');}
 };
@@ -152,7 +165,7 @@ async function audit(full){
       }
     }
     await Promise.all(Array.from({length:3},work));
-    if(!bad.length) status(out,'Verified. All 40 original PNGs match the manifest stamped in block '+proof.stamp.height+'.','good');
+    if(!bad.length) status(out,'Verified. All 40 first-edition PNGs match the manifest stamped in block '+proof.stamp.height+'.','good');
     else status(out,'Stamp verified. Could not verify posters '+bad.sort().join(', ')+'.','bad');
   }catch{status(out,'Could not check the release. Try again or download the receipt.','bad');}
   finally{$('stamp').disabled=$('all').disabled=false;}

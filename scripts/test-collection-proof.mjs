@@ -102,3 +102,23 @@ test('the release matches the manifest and receipt, including every original', a
     assert.equal(png.readUInt32BE(20), item.height);
   }
 });
+
+test('the second edition matches its pinned list, and shares nothing with the first', async () => {
+  const base = new URL('../public/chain/posters/', import.meta.url);
+  const first = JSON.parse(await readFile(new URL('manifest.json', base), 'utf8'));
+  const bytes = await readFile(new URL('manifest-2.json', base));
+  const release = await readCollection(bytes, 'e25a46176260ea6722932a30551c2d962d853c7a83969ac7126b1a5f232febd6');
+  assert.equal(release.items.length, 8);
+  const taken = new Set(first.items.flatMap(item => [item.id, item.path, item.sha256, item.traits.join(' ')]));
+  for (const item of release.items) {
+    for (const key of [item.id, item.path, item.sha256, item.traits.join(' ')]) assert.equal(taken.has(key), false, key);
+    const png = await readFile(new URL(item.path, base));
+    assert.equal(await verifyFile(png, item), true, item.path);
+    assert.equal(png.readUInt32BE(16), item.width);
+    assert.equal(png.readUInt32BE(20), item.height);
+  }
+  const wall = await readFile(new URL('wall.js', base), 'utf8');
+  const page = await readFile(new URL('index.html', base), 'utf8');
+  assert.ok(wall.includes(digest(bytes)));
+  assert.equal(page.match(/class="print"/g).length, first.items.length + release.items.length);
+});
