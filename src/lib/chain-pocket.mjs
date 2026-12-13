@@ -11,6 +11,12 @@ const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const label = value => typeof value === 'string' && value.trim().length > 0;
 const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
 
+// A sunset belongs to the pass, even if a new edition goes to the front.
+const palettes = new Map([
+  ['sunny-side', 0], ['fine-print', 1], ['big-type', 2], ['painted-notes', 3],
+  ['small-ads', 4], ['original', 5], ['pocket-prayers', 6],
+]);
+
 function check(ok, reason) {
   if (!ok) throw new Error('Chain pocket: ' + reason);
 }
@@ -68,7 +74,8 @@ export function pocketEditions(directory = 'public/chain/posters') {
       return { id: item.id, title: item.title, alt, thumb: base + thumb, art: base + art, sha256: item.sha256 };
     });
     return {
-      id, title, block, sha256, tx: stamp.tx, manifest: base + manifest, receipt: base + receipt,
+      id, title, block, sha256, palette: palettes.get(id) ?? parseInt(sha256.slice(0, 8), 16) % 7,
+      tx: stamp.tx, manifest: base + manifest, receipt: base + receipt,
       href: base + '?edition=' + id + '#proof', items,
     };
   });
