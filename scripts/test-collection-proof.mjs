@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'pocket-prayers', title: 'Pocket Prayers', manifest: 'pocket-prayers/manifest.json', receipt: 'pocket-prayers/receipt.json',
+    count: 8, first: 1, prefix: 'PP', block: 19246, sha256: '55f9aa26d1ca13c4cf696a7ff688077c1a7519c313b40f0e1dbba7c1ae0f9df7',
+    receiptHash: '11500cf16b130d3f2429cfdebdbcebe1651c93348e52c30bd2e95445fb233ef3' },
   { id: 'sunny-side', title: 'Sunny Side', manifest: 'sunny-side/manifest.json', receipt: 'sunny-side/receipt.json',
     count: 8, first: 1, prefix: 'S', block: 19229, sha256: '77a2b4c0e06eac0cc3d1cb93454d7f8d78932d4a456a0874625cf2f00b978320',
     receiptHash: 'e103266e5242bd5e0eb9c13c407bc936c407e58e2c77e2d754832997134674d7' },
@@ -131,7 +134,16 @@ for (const edition of editions) {
   });
 }
 
-test('six editions have distinct IDs, matching receipts, originals and previews', async () => {
+async function checkPNG(item, manifestURL, width, height) {
+  assert.deepEqual([item.width, item.height, item.mediaType], [width, height, 'image/png']);
+  const png = await readFile(new URL(item.path, manifestURL));
+  assert.equal(await verifyFile(png, item), true, item.path);
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', item.path);
+  assert.equal(png.readUInt32BE(16), width, item.path);
+  assert.equal(png.readUInt32BE(20), height, item.path);
+}
+
+test('seven editions have distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
@@ -163,6 +175,15 @@ test('six editions have distinct IDs, matching receipts, originals and previews'
     assert.equal(release.license, 'CC0-1.0');
     assert.equal(release.notice, 'Art note, no cash value, CC0.');
     assert.equal(new Set(release.items.map(p => p.collection)).size, 8);
+    if (row.id === 'pocket-prayers') {
+      assert.equal(release.reader, 'https://pointcast.xyz/chain/posters/pocket-prayers/');
+      assert.deepEqual(release.prints.map(p => p.path), ['posters.pdf', 'notes.pdf']);
+      for (const print of release.prints) {
+        const pdf = await readFile(new URL(print.path, manifestURL));
+        assert.equal(pdf.toString('ascii', 0, 5), '%PDF-');
+        assert.equal(await verifyFile(pdf, print), true, print.path);
+      }
+    }
     for (const item of release.items) {
       assert.ok(expectedIds.has(item.id), `Unexpected poster ${item.id} in ${row.id}`);
       assert.ok(!ids.has(item.id), `Duplicate poster ${item.id}`);
@@ -170,7 +191,6 @@ test('six editions have distinct IDs, matching receipts, originals and previews'
       hashes.add(item.sha256);
       nouns.add(JSON.stringify(item.traits));
       assert.equal(item.collectionStatus, item.collection === 'Good for Nothing' ? 'founding' : 'concept');
-      assert.deepEqual([item.width, item.height, item.mediaType], [1080, 1350, 'image/png']);
       assert.deepEqual(item.traits.map(t => t.split('-')[0]), ['body', 'accessory', 'head', 'glasses']);
       assert.ok(['#d5d7e1', '#e1d7d5'].includes(item.background));
       for (const key of ['title', 'collection']) assert.ok(item[key].trim(), key);
@@ -181,23 +201,26 @@ test('six editions have distinct IDs, matching receipts, originals and previews'
       if (row.id === 'fine-print') assert.ok(item.description.trim());
       if (row.id === 'big-type') assert.equal(item.id, 'B' + item.printedNumber);
       assert.equal(item.path, `art/${item.id}.png`);
-      const png = await readFile(new URL(item.path, manifestURL));
-      assert.equal(await verifyFile(png, item), true, item.path);
-      assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', item.path);
-      assert.equal(png.readUInt32BE(16), item.width);
-      assert.equal(png.readUInt32BE(20), item.height);
+      if (row.id === 'pocket-prayers') {
+        await checkPNG(item, manifestURL, 1440, 1800);
+        assert.equal(item.reader, release.reader + '#' + item.id.slice(2));
+        assert.equal(item.note.path, `note/${item.id}.png`);
+        await checkPNG(item.note, manifestURL, 1920, 960);
+      } else {
+        await checkPNG(item, manifestURL, 1080, 1350);
+      }
       const preview = await readFile(new URL(`thumb/${item.id}.webp`, manifestURL));
       assert.equal(preview.toString('ascii', 0, 4), 'RIFF', item.id);
       assert.equal(preview.readUInt32LE(4), preview.length - 8, item.id);
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 80);
-  assert.equal(hashes.size, 80);
-  assert.equal(nouns.size, 80);
+  assert.equal(ids.size, 88);
+  assert.equal(hashes.size, 88);
+  assert.equal(nouns.size, 88);
 });
 
-test('all 80 gallery links open their own original and display the corresponding preview', async () => {
+test('all 88 gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
   const remaining = new Map();
