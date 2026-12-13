@@ -50,8 +50,8 @@ test('Loom directory clamps previews, exposes Latest jump button, and keeps bot 
   assert.match(loom, /id="latestBtn"/);
   assert.match(loom, /\$\('latestBtn'\)\.addEventListener/);
   assert.match(loom, /s\.length > 140/);
-  assert.match(loom, /"to":"<address>"/);
-  assert.match(loom, /#<topic>/);
+  assert.match(loom, /"to":"(?:<|\\u003c)address>"/);
+  assert.match(loom, /#(?:<|\\u003c)topic>/);
 });
 
 test('Manifesto, for-agents, apps, and OpenAdRail stay accurate and human-first', () => {
