@@ -1,5 +1,5 @@
 // Offline by default. Optional live verification, GET only:
-// node scripts/test-collection-proof.mjs --live  (every published edition)
+// node scripts/test-collection-proof.mjs --live  (all three published editions)
 // node scripts/test-collection-proof.mjs manifest.json notary-receipt.json
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -80,10 +80,27 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
-  { id: 'painted-notes', title: 'Painted Notes', manifest: 'painted-notes.json', receipt: 'painted-notes-receipt.json', count: 8, first: 49 },
-  { id: 'small-ads', title: 'Small Ads', manifest: 'small-ads.json', receipt: 'small-ads-receipt.json', count: 8, first: 41 },
-  { id: 'original', title: 'Originals', manifest: 'manifest.json', receipt: 'receipt.json', count: 40, first: 1 },
+  { id: 'fine-print', title: 'The Fine Print', manifest: 'fine-print/manifest.json', receipt: 'fine-print/receipt.json',
+    count: 8, first: 57, block: 19220, sha256: 'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625',
+    receiptHash: '6c0d9ee3004fdc9bf41a77a515cebdea1f4bb42bfe6e7b082dee339d9d8ea07e' },
+  { id: 'big-type', title: 'Big Type', manifest: 'big-type/manifest.json', receipt: 'big-type/receipt.json',
+    count: 8, first: 41, block: 19225, sha256: '3a079cd0fd506f235c3d117363e85d872a4b89572a9d483c3f6ec97de35f62b2',
+    receiptHash: '6b65e1cacf3261a959f5834656c7a31ac444b3b49978e3bda2dd386b5cd9c9da' },
+  { id: 'painted-notes', title: 'Painted Notes', manifest: 'painted-notes.json', receipt: 'painted-notes-receipt.json',
+    count: 8, first: 49, block: 19226, sha256: '86a070f511a960c715304d305e39b98c3d0ad1a77b0eb9f283e62fa8c34b37a9',
+    receiptHash: '6b40c49b4312d1a80cf2acd029694aab8ae8c12a6c7d7fe727fa235f93695ff1' },
+  { id: 'small-ads', title: 'Small Ads', manifest: 'small-ads.json', receipt: 'small-ads-receipt.json',
+    count: 8, first: 41, block: 19218, sha256: '7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0',
+    receiptHash: '9a23ff3bdc519b4bc150c6bb42d75bc21a041775515411b2920885ea7e4f71e9' },
+  { id: 'original', title: 'Originals', manifest: 'manifest.json', receipt: 'receipt.json',
+    count: 40, first: 1, block: 18986, sha256: 'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e',
+    receiptHash: '59b4cbc7471e6d751443b5248a0a6df1e16980f498ea063fdf641dea1a5ef64c' },
 ];
+
+// The Fine Print was stamped with edition-local IDs before it joined the wall.
+const posterId = (edition, n) => edition.id === 'fine-print'
+  ? 'fp-' + String(n + 1).padStart(2, '0')
+  : (edition.id === 'big-type' ? 'B' : '') + String(edition.first + n).padStart(2, '0');
 
 async function checkLive(manifestPath, receiptPath) {
   const manifest = await readFile(manifestPath);
@@ -102,26 +119,35 @@ if (process.argv[2] === '--live') {
   test('checks the supplied release against the pinned devnet', () => checkLive(process.argv[2], process.argv[3]));
 }
 
-test('the original manifest and receipt remain byte-for-byte identical', async () => {
-  const bytes = await readFile(new URL('manifest.json', base));
-  const proof = await readFile(new URL('receipt.json', base));
-  const release = await readCollection(bytes, 'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e');
-  assert.equal(digest(proof), '59b4cbc7471e6d751443b5248a0a6df1e16980f498ea063fdf641dea1a5ef64c');
-  assert.equal(readReceipt(proof.toString()).height, 18986);
-  assert.equal(release.items.length, 40);
-});
+for (const edition of editions) {
+  test(`${edition.title} manifest and receipt remain byte-for-byte identical`, async () => {
+    const bytes = await readFile(new URL(edition.manifest, base));
+    const proof = await readFile(new URL(edition.receipt, base));
+    const release = await readCollection(bytes, edition.sha256);
+    assert.equal(digest(proof), edition.receiptHash);
+    assert.equal(readReceipt(proof.toString()).height, edition.block);
+    assert.equal(release.items.length, edition.count);
+  });
+}
 
-test('every edition has distinct IDs, matching receipts, originals and previews', async () => {
+test('five editions have distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
-  const ids = new Set();
-  for (const [i, { first, ...expected }] of editions.entries()) {
+  const ids = new Set(), hashes = new Set(), nouns = new Set();
+  for (const [i, edition] of editions.entries()) {
     const row = index.editions[i];
-    for (const [key, value] of Object.entries(expected)) assert.equal(row[key], value, key);
-    const bytes = await readFile(new URL(row.manifest, base));
+    for (const key of ['id', 'title', 'manifest', 'receipt', 'count', 'block', 'sha256']) {
+      assert.equal(row[key], edition[key], `${edition.id}: ${key}`);
+    }
+    assert.equal(row.url, `https://pointcast.xyz/chain/posters/?edition=${row.id}`);
+    const manifestURL = new URL(row.manifest, base);
+    const bytes = await readFile(manifestURL);
     const release = await readCollection(bytes, row.sha256);
     const ref = readReceipt(await readFile(new URL(row.receipt, base), 'utf8'));
+    assert.equal(ref.height, row.block);
+    // The Painted Notes stamp omitted the optional file name.
+    assert.equal(ref.name, row.id === 'painted-notes' ? '' : row.manifest.split('/').at(-1));
     assert.equal(ref.genesis, receipt.devnet.genesis);
     assert.equal(ref.chainId, receipt.devnet.chain_id);
     assert.equal(ref.api, receipt.devnet.api);
@@ -129,38 +155,68 @@ test('every edition has distinct IDs, matching receipts, originals and previews'
     assert.equal(ref.bytes, bytes.length);
     assert.equal(ref.bodyHash, pcc.bodyHash(stampBody(ref)));
     assert.equal(release.items.length, row.count);
-    const expectedIds = new Set(Array.from({ length: row.count }, (_, n) => String(first + n).padStart(2, '0')));
+    const expectedIds = new Set(Array.from({ length: row.count }, (_, n) => posterId(edition, n)));
+    if (row.id === 'fine-print' || row.id === 'big-type') {
+      assert.equal(release.url, row.url);
+      assert.equal(release.license, 'CC0-1.0');
+      assert.equal(release.notice, 'Art note, no cash value, CC0.');
+      assert.equal(new Set(release.items.map(p => p.collection)).size, 8);
+    }
     for (const item of release.items) {
       assert.ok(expectedIds.has(item.id), `Unexpected poster ${item.id} in ${row.id}`);
       assert.ok(!ids.has(item.id), `Duplicate poster ${item.id}`);
       ids.add(item.id);
+      hashes.add(item.sha256);
+      nouns.add(JSON.stringify(item.traits));
+      if (row.id === 'fine-print' || row.id === 'big-type') {
+        assert.equal(item.series, row.title);
+        assert.equal(item.collectionStatus, item.collection === 'Good for Nothing' ? 'founding' : 'concept');
+        assert.deepEqual([item.width, item.height, item.mediaType], [1080, 1350, 'image/png']);
+        assert.deepEqual(item.traits.map(t => t.split('-')[0]), ['body', 'accessory', 'head', 'glasses']);
+        assert.ok(['#d5d7e1', '#e1d7d5'].includes(item.background));
+        for (const key of ['title', 'collection']) assert.ok(item[key].trim(), key);
+        if (row.id === 'fine-print') assert.ok(item.description.trim());
+        else assert.equal(item.id, 'B' + item.printedNumber);
+        assert.ok([item.copy].flat().join('').trim());
+      }
       assert.equal(item.path, `art/${item.id}.png`);
-      const png = await readFile(new URL(item.path, base));
+      const png = await readFile(new URL(item.path, manifestURL));
       assert.equal(await verifyFile(png, item), true, item.path);
       assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', item.path);
       assert.equal(png.readUInt32BE(16), item.width);
       assert.equal(png.readUInt32BE(20), item.height);
-      const preview = await readFile(new URL(`thumb/${item.id}.webp`, base));
+      const preview = await readFile(new URL(`thumb/${item.id}.webp`, manifestURL));
       assert.equal(preview.toString('ascii', 0, 4), 'RIFF', item.id);
       assert.equal(preview.readUInt32LE(4), preview.length - 8, item.id);
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 56);
+  assert.equal(ids.size, 72);
+  assert.equal(hashes.size, 72);
+  assert.equal(nouns.size, 72);
 });
 
-test('all 56 gallery links open their own original and display the corresponding preview', async () => {
+test('all 72 gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
-  const remaining = new Set(Array.from({ length: 56 }, (_, i) => String(i + 1).padStart(2, '0')));
+  const remaining = new Map();
+  for (const edition of editions) {
+    for (let n = 0; n < edition.count; n++) {
+      remaining.set(posterId(edition, n), { edition: edition.id, number: String(edition.first + n) });
+    }
+  }
   for (const [, tag, content] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
     if (!attr(tag, 'class')?.split(/\s+/).includes('print')) continue;
     const id = attr(tag, 'data-id');
+    const expected = remaining.get(id);
     assert.ok(remaining.delete(id), `Unexpected or duplicate gallery ID ${id}`);
-    assert.equal(attr(tag, 'href'), `art/${id}.png`);
+    assert.equal(attr(tag, 'data-edition'), expected.edition, id);
+    const prefix = ['fine-print', 'big-type'].includes(expected.edition) ? expected.edition + '/' : '';
+    if (expected.edition === 'fine-print') assert.equal(attr(tag, 'data-number'), expected.number, id);
+    assert.equal(attr(tag, 'href'), `${prefix}art/${id}.png`);
     const img = content.match(/<img\b([^>]*)>/i);
     assert.ok(img, `Missing preview for ${id}`);
-    assert.equal(attr(img[1], 'src'), `thumb/${id}.webp`);
+    assert.equal(attr(img[1], 'src'), `${prefix}thumb/${id}.webp`);
   }
-  assert.deepEqual([...remaining], [], 'Missing gallery IDs');
+  assert.deepEqual([...remaining.keys()], [], 'Missing gallery IDs');
 });
