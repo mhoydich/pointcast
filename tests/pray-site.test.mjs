@@ -164,28 +164,30 @@ test('Good Fortune collection: ten illustrated machines, eight distinct readings
   }
 });
 
-test('weight: original rooms, Night Lotus, Vapors, Town Blessings and the separately loaded collection stay within their own budgets', () => {
+test('weight: original rooms, individual experiences and the collection stay within their own budgets', () => {
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
     const f = new URL(n, dir);
     return statSync(f).isDirectory() ? walk(new URL(`${n}/`, dir)) : [f];
   });
   const files = walk(new URL('public/pray/', root)).filter((f) => !f.pathname.includes('/media/'));
   const prefix = new URL(collectionDir, root).pathname;
+  const openPrefix = new URL('public/pray/open/', root).pathname;
   const lotusPrefix = new URL('public/pray/lotus/', root).pathname;
   const vaporsPrefix = new URL('public/pray/vapors/', root).pathname;
   const townPrefix = new URL('public/pray/town-blessings/', root).pathname;
   const pocketPrefix = new URL('public/pray/pocket-prayers/', root).pathname;
   const listPrefix = new URL('public/pray/rooms/', root).pathname;
   const yearPrefix = new URL('public/pray/year/', root).pathname;
-  let sky = 0, pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;
+  let sky = 0, open = 0, pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;
   for (const file of files) {
     // the directory page is a plain list with its own small budget.
     // the year page and its calendar file are a separate list, not part of the original rooms.
     if (file.pathname.startsWith(yearPrefix)) year += statSync(file).size;
     else if (file.pathname.startsWith(listPrefix)) directory += statSync(file).size;
+    else if (file.pathname.startsWith(new URL('public/pray/sky-mint/', root).pathname)) sky += statSync(file).size;
+    else if (file.pathname.startsWith(openPrefix)) open += statSync(file).size;
     else if (file.pathname.startsWith(lotusPrefix)) lotus += statSync(file).size;
     else if (file.pathname.startsWith(vaporsPrefix)) vapors += statSync(file).size;
-    else if (file.pathname.startsWith(new URL('public/pray/sky-mint/', root).pathname)) sky += statSync(file).size;
     else if (file.pathname.startsWith(pocketPrefix)) pocket += statSync(file).size;
     else if (file.pathname.startsWith(townPrefix)) town += statSync(file).size;
     else if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
@@ -193,6 +195,7 @@ test('weight: original rooms, Night Lotus, Vapors, Town Blessings and the separa
   }
   assert.ok(rooms < 152 * 1024, `original rooms: ${rooms} bytes`);
   assert.ok(sky > 0 && sky < 26 * 1024, `Sky Mint: ${sky} bytes`);
+  assert.ok(open > 0 && open < 64 * 1024, `Open: ${open} bytes`);
   assert.ok(pocket > 0 && pocket < 55 * 1024, `Pocket Prayers: ${pocket} bytes`);
   assert.ok(lotus < 2 * 1024, `Night Lotus: ${lotus} bytes`);
   assert.ok(town < 40 * 1024, `Town Blessings: ${town} bytes`);
