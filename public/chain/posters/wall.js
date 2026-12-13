@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['tez-dozen', {title:'Tez Dozen ’88', file:'tez-dozen/manifest.json', receipt:'tez-dozen/receipt.json', count:9,
+    hash:'d4eff3c0ce47132b32c1a7658430a819a6917b4f708f3ac4758df17835b389e2', series:'TEZ DOZEN · 1988 TRIBUTE'}],
   ['prop-room', {title:'The Prop Room', file:'yoga-club/prop-room/manifest.json', receipt:'yoga-club/prop-room/receipt.json', count:8,
     hash:'5c45f83989c23979ec17e474e572eb6b93b9c56ae8941c9ed13803404f5a2424', series:'THE PROP ROOM · LOOSE CHANGE YOGA CLUB'}],
   ['atari-130xe', {title:'Atari 130XE', file:'atari-130xe/manifest.json', receipt:'atari-130xe/receipt.json', count:4,
@@ -110,6 +112,7 @@ async function show(card) {
   $('copy').replaceChildren();
   const reader=$('reader');
   const town=card.dataset.edition==='town-blessings';
+  const tez=card.dataset.edition==='tez-dozen';
   const atari=card.dataset.edition==='atari-130xe';
   const props=card.dataset.edition==='prop-room';
   const yoga=props || card.dataset.edition==='yoga-club';
@@ -134,7 +137,20 @@ async function show(card) {
     if(seq!==turn) return;
     const item=items.find(item=>item.id===id);
     $('name').textContent=item.title;
-    $('collection').textContent=atari ? item.subject+' · AI-assisted fan art' : item.collection+' · '+(item.collectionStatus==='founding'?'Founding collection':'Concept');
+    $('collection').textContent=tez ? 'Tez Dozen · AI-assisted fan art' : atari ? item.subject+' · AI-assisted fan art' : item.collection+' · '+(item.collectionStatus==='founding'?'Founding collection':'Concept');
+    if(tez){
+      const sources=document.createElement('p');
+      sources.append('Originals on Objkt · ');
+      item.sources.forEach(({url,name},i)=>{
+        const link=document.createElement('a');
+        link.href=url;
+        link.textContent=name;
+        if(i) sources.append(' + ');
+        sources.append(link);
+      });
+      $('copy').append(sources);
+      $('copy').hidden=false;
+    }
     if(item.copy){
       for(const paragraph of Array.isArray(item.copy)?item.copy:[item.copy]){
         const p=document.createElement('p');
@@ -149,7 +165,7 @@ async function show(card) {
     objectUrl=URL.createObjectURL(blob);
     $('big').src=objectUrl;
     $('save').href=objectUrl;
-    $('save').download=(atari?'Froggos-After-Hours-':card.dataset.edition==='froggos'?'Froggos-Money-':'Nouns-Money-')+number(card)+'.png';
+    $('save').download=(tez?'Tez-Dozen-88-':atari?'Froggos-After-Hours-':card.dataset.edition==='froggos'?'Froggos-Money-':'Nouns-Money-')+number(card)+'.png';
     $('save').hidden=false;
     status($('matches'),item.width+' × '+item.height+' PNG · Matches manifest','good');
   } catch {
