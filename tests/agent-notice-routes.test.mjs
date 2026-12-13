@@ -24,6 +24,7 @@ const stripped=stripTypeScriptTypes(middlewareSource).replace(/^import .*;\n/gm,
   '../src/lib/signal-atlas-boundary.mjs',
   '../src/lib/rainy-sunday-boundary.mjs',
   '../src/lib/standalone-static-rooms.mjs',
+  '../src/lib/seo-rules.mjs',
  ].find(path => line.includes(`'${path}'`));
  return boundary
   ? line.replace(`'${boundary}'`, JSON.stringify(new URL(boundary, import.meta.url).href))
