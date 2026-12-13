@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['sunny-side', {title:'Sunny Side', file:'sunny-side/manifest.json', receipt:'sunny-side/receipt.json', count:8,
+    hash:'77a2b4c0e06eac0cc3d1cb93454d7f8d78932d4a456a0874625cf2f00b978320', series:'SUNNY SIDE · CALIFORNIA IN THE 1970s'}],
   ['fine-print', {title:'The Fine Print', file:'fine-print/manifest.json', receipt:'fine-print/receipt.json', count:8,
     hash:'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625', series:'THE FINE PRINT · 1960s STYLE'}],
   ['big-type', {title:'Big Type', file:'big-type/manifest.json', receipt:'big-type/receipt.json', count:8,
