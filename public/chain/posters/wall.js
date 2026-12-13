@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['plain-english', {title:'Plain English', file:'plain-english/manifest.json', receipt:'plain-english/receipt.json', count:8,
+    hash:'cd141af07122e334251412c7642b80151f071001cb01d6611f8b1f52016fbee0', series:'PLAIN ENGLISH · 1960s DDB STYLE'}],
   ['yoga-club', {title:'Yoga Club', file:'yoga-club/manifest.json', receipt:'yoga-club/receipt.json', count:9,
     hash:'df21d5d8d514652bb77563e59ae6a24af60dcfabd498d4d50783cc28d2be04a7', series:'LOOSE CHANGE YOGA CLUB · NOUNS MONEY × FROGGOS'}],
   ['town-blessings', {title:'Town Blessings', file:'town-blessings/manifest.json', receipt:'town-blessings/receipt.json', count:8,
