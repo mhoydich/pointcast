@@ -92,7 +92,7 @@ test('the front page links human chips to person cards and leaves bot chips and 
 });
 
 test('the Hearth pages share their shell while For You reuses only the recap logic', () => {
-  for (const p of ['index', 'room', 'flame', 'lend']) {
+  for (const p of ['index', 'room', 'flame', 'lend', 'log']) {
     const src = readFileSync(new URL(`../src/pages/loom/hearth/${p}.astro`, import.meta.url), 'utf8');
     assert.match(src, /HearthLayout/);
   }

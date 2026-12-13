@@ -122,3 +122,18 @@ test('the Pages handler retains a cacheable successful count', async (t) => {
   assert.equal(body.excludes.office, OFFICE);
   assert.equal(body.collections, config.collections.length);
 });
+
+test('resolveDomain requests select=address.address to unwrap TzKT alias objects', async () => {
+  const { fetcher, calls } = fakeFetch([['tz1other']]);
+  await countNounsMoneyHolders(fetcher, config);
+  assert.match(calls[0], /\/domains\?name=officenoun\.tez&select=address\.address&limit=1$/);
+});
+
+test('optional agentWallets list reports agentHolders separately from people holders', async () => {
+  const AGENT = 'tz1RW2wvRdn9wj9r4EKVdda3a2ZGytRuRWkB';
+  const { fetcher } = fakeFetch([[OFFICE, BURN, AGENT, 'tz1human1', 'tz1human2']]);
+  const out = await countNounsMoneyHolders(fetcher, { ...config, agentWallets: [AGENT] });
+  assert.equal(out.holders, 2);
+  assert.equal(out.agentHolders, 1);
+  assert.equal(out.totalNonOfficeHolders, 3);
+});

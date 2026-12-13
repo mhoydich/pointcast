@@ -1,0 +1,258 @@
+import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js';
+
+// Each edition keeps its own pinned manifest. An older poster link never
+// needs a newer receipt or even the edition index in order to work.
+const editions = new Map([
+  ['plain-english', {title:'Plain English', file:'plain-english/manifest.json', receipt:'plain-english/receipt.json', count:8,
+    hash:'cd141af07122e334251412c7642b80151f071001cb01d6611f8b1f52016fbee0', series:'PLAIN ENGLISH · 1960s DDB STYLE'}],
+  ['yoga-club', {title:'Yoga Club', file:'yoga-club/manifest.json', receipt:'yoga-club/receipt.json', count:9,
+    hash:'df21d5d8d514652bb77563e59ae6a24af60dcfabd498d4d50783cc28d2be04a7', series:'LOOSE CHANGE YOGA CLUB · NOUNS MONEY × FROGGOS'}],
+  ['town-blessings', {title:'Town Blessings', file:'town-blessings/manifest.json', receipt:'town-blessings/receipt.json', count:8,
+    hash:'081007034a022eadc8fbcb52683e913e54087e5fbc10d423feae2b12a7a5f080', series:'TOWN BLESSINGS · EL SEGUNDO'}],
+  ['froggos', {title:'Froggos · DDB ’60s', file:'froggos/manifest.json', receipt:'froggos/receipt.json', count:8,
+    hash:'7584fd40221584bfb5c3595d856d150083f09146e859ff1979e311ff69e05d47', series:'FROGGOS MONEY · DDB 1960s STYLE'}],
+  ['borrowed-light', {title:'Borrowed Light', file:'borrowed-light/manifest.json', receipt:'borrowed-light/receipt.json', count:8,
+    hash:'2cdc9100506c896985d8d4be4db2ae2debb84d0e723017f4290e1ce506c01743', series:'BORROWED LIGHT · INSPIRED BY MONET'}],
+  ['pocket-prayers', {title:'Pocket Prayers', file:'pocket-prayers/manifest.json', receipt:'pocket-prayers/receipt.json', count:8,
+    hash:'55f9aa26d1ca13c4cf696a7ff688077c1a7519c313b40f0e1dbba7c1ae0f9df7', series:'POCKET PRAYERS'}],
+  ['sunny-side', {title:'Sunny Side', file:'sunny-side/manifest.json', receipt:'sunny-side/receipt.json', count:8,
+    hash:'77a2b4c0e06eac0cc3d1cb93454d7f8d78932d4a456a0874625cf2f00b978320', series:'SUNNY SIDE · CALIFORNIA IN THE 1970s'}],
+  ['fine-print', {title:'The Fine Print', file:'fine-print/manifest.json', receipt:'fine-print/receipt.json', count:8,
+    hash:'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625', series:'THE FINE PRINT · 1960s STYLE'}],
+  ['big-type', {title:'Big Type', file:'big-type/manifest.json', receipt:'big-type/receipt.json', count:8,
+    hash:'3a079cd0fd506f235c3d117363e85d872a4b89572a9d483c3f6ec97de35f62b2', series:'BIG TYPE · 1960s STYLE'}],
+  ['painted-notes', {title:'Painted Notes', file:'painted-notes.json', receipt:'painted-notes-receipt.json', count:8,
+    hash:'86a070f511a960c715304d305e39b98c3d0ad1a77b0eb9f283e62fa8c34b37a9', series:'INSPIRED BY WELLS RICH GREENE · 1960s'}],
+  ['small-ads', {title:'Small Ads', file:'small-ads.json', receipt:'small-ads-receipt.json', count:8,
+    hash:'7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0', series:'INSPIRED BY DDB · 1960s'}],
+  ['original', {title:'Originals', file:'manifest.json', receipt:'receipt.json', count:40,
+    hash:'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e'}],
+]);
+const $ = id => document.getElementById(id);
+const cards = Array.from(document.querySelectorAll('.print'));
+const modal = $('poster');
+const visible = () => cards.filter(c => !c.hidden);
+function status(node,text,state='') { node.textContent=text;node.dataset.state=state; }
+const number = card => card.dataset.number || card.dataset.id;
+const requested = () => new URLSearchParams(location.search).get('edition');
+const filePath = (release,item) => new URL(item.path, new URL(release.file, location.href));
+let view;
+function filter() {
+  const selected = id => $(id).value;
+  for(const card of cards) {
+    card.hidden = (view!=='all' && card.dataset.edition!==view) ||
+      ['set','kind'].some(id => selected(id) && selected(id)!==card.dataset[id]);
+  }
+  const count = visible().length;
+  const filtered = !!(selected('set') || selected('kind'));
+  $('reset').hidden = !filtered;
+  document.querySelector('.total').textContent = filtered ? count+' poster'+(count===1?'':'s') : '';
+}
+function setEdition(id) {
+  view=id;
+  for(const a of document.querySelectorAll('[data-view]')){
+    if(a.dataset.view===id) a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+  }
+  $('kind').closest('label').hidden=!!editions.get(id)?.series;
+  for(const opt of $('kind').options) {
+    opt.hidden=opt.disabled=!!opt.value && id!=='all' && !cards.some(c=>c.dataset.edition===id && c.dataset.kind===opt.value);
+  }
+  $('set').value=$('kind').value='';
+  filter();
+}
+for(const link of document.querySelectorAll('[data-view]')) link.onclick=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+  e.preventDefault();
+  if(location.href!==link.href)history.pushState(null,'',link.href);
+  setEdition(link.dataset.view);
+};
+for(const id of ['set','kind']) $(id).onchange=filter;
+$('reset').onclick=()=>{ $('set').value=$('kind').value=''; filter(); };
+async function get(url) {
+  const r = await fetch(url,{credentials:'omit',redirect:'error'});
+  if(!r.ok) throw Error('Missing file');
+  return r;
+}
+const requests=new Map();
+function manifest(id) {
+  if(!requests.has(id)) requests.set(id,(async()=>{
+    const release=editions.get(id);
+    const raw=await (await get(release.file)).arrayBuffer();
+    const m=await readCollection(raw,release.hash);
+    if(m.items.length!==release.count) throw Error('Incomplete release');
+    return {raw,items:m.items};
+  })().catch(error=>{requests.delete(id);throw error;}));
+  return requests.get(id);
+}
+let current,objectUrl,turn=0;
+function clearArt(){
+  $('big').removeAttribute('src');
+  if(objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl=null;
+}
+async function show(card) {
+  const seq=++turn;
+  current=card;
+  const id=card.dataset.id;
+  clearArt();
+  $('index').textContent='POSTER '+number(card)+'  /  '+editions.get(card.dataset.edition).title.toUpperCase();
+  $('big').src=card.querySelector('img').src;
+  $('big').alt=card.querySelector('img').alt;
+  $('name').textContent=card.dataset.set;
+  $('collection').textContent=card.dataset.edition==='froggos'?'Froggos Money':'Nouns Money';
+  $('series').textContent=editions.get(card.dataset.edition).series||card.dataset.kind.toUpperCase();
+  $('copy').hidden=true;
+  $('copy').replaceChildren();
+  const reader=$('reader');
+  const town=card.dataset.edition==='town-blessings';
+  const yoga=card.dataset.edition==='yoga-club';
+  reader.hidden=!yoga && !town && card.dataset.edition!=='pocket-prayers';
+  if(yoga){
+    reader.textContent='Open Yoga Club';
+    reader.href='yoga-club/#'+id;
+  } else if(!reader.hidden){
+    reader.textContent=town?'Read Town Blessings':'Read Pocket Prayers';
+    reader.href=town?'/pray/town-blessings/#'+id:'pocket-prayers/#'+id.slice(2);
+  } else reader.removeAttribute('href');
+  $('save').hidden=true;
+  $('share').textContent='Copy link';
+  status($('matches'),'Checking the original…');
+  if(!modal.open) modal.showModal();
+  modal.scrollTop=0;
+  try {
+    const {items}=await manifest(card.dataset.edition);
+    if(seq!==turn) return;
+    const item=items.find(item=>item.id===id);
+    $('name').textContent=item.title;
+    $('collection').textContent=item.collection+' · '+(item.collectionStatus==='founding'?'Founding collection':'Concept');
+    if(item.copy){
+      for(const paragraph of Array.isArray(item.copy)?item.copy:[item.copy]){
+        const p=document.createElement('p');
+        p.textContent=paragraph;
+        $('copy').append(p);
+      }
+      $('copy').hidden=false;
+    }
+    const blob=await (await get(filePath(editions.get(card.dataset.edition),item))).blob();
+    if(!await verifyFile(blob,item)) throw Error('Mismatch');
+    if(seq!==turn) return;
+    objectUrl=URL.createObjectURL(blob);
+    $('big').src=objectUrl;
+    $('save').href=objectUrl;
+    $('save').download=(card.dataset.edition==='froggos'?'Froggos-Money-':'Nouns-Money-')+number(card)+'.png';
+    $('save').hidden=false;
+    status($('matches'),item.width+' × '+item.height+' PNG · Matches manifest','good');
+  } catch {
+    if(seq===turn) status($('matches'),'Preview only. Original could not be verified.','bad');
+  }
+}
+function navigate(card,replace=false){
+  history[replace?'replaceState':'pushState']({poster:!replace || !!history.state?.poster},'', '#'+number(card));
+  show(card);
+}
+function route(){
+  const id=requested(), target=editions.has(id)?id:'all';
+  if(target!==view)setEdition(target);
+  const card=cards.find(c=>'#'+number(c)===location.hash||'#'+c.dataset.id===location.hash);
+  if(card){
+    if(view!=='all' && view!==card.dataset.edition) {
+      history.replaceState(history.state,'',location.pathname+location.hash);
+      setEdition('all');
+    }
+    if(card.hidden) $('reset').click();
+    show(card);
+  } else if(modal.open) modal.close();
+}
+function leave(){
+  if(history.state?.poster) history.back();
+  else{history.replaceState(null,'',location.pathname+location.search);modal.close();}
+}
+function step(dir){
+  const list=visible();
+  navigate(list[(list.indexOf(current)+list.length+dir)%list.length],true);
+}
+for(const card of cards)card.onclick=event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+  event.preventDefault();navigate(card);
+};
+$('close').onclick=leave;
+$('prev').onclick=()=>step(-1);
+$('next').onclick=()=>step(1);
+modal.oncancel=event=>{event.preventDefault();leave();};
+modal.onclose=()=>{if(!modal.open){++turn;clearArt();}};
+modal.onclick=e=>{if(e.target===modal)leave();};
+modal.onkeydown=e=>{
+  if(e.key==='ArrowLeft')step(-1);
+  if(e.key==='ArrowRight')step(1);
+};
+$('compare').onclick=e=>{
+  e.preventDefault();modal.close();history.replaceState(null,'','#proof');$('proof').scrollIntoView();
+};
+$('share').onclick=async()=>{
+  try {await navigator.clipboard.writeText(location.href);$('share').textContent='Copied';}
+  catch {window.prompt('Copy this poster link', location.href);}
+};
+window.addEventListener('popstate',route);
+route();
+
+$('local').onchange=async function(){
+  const file=this.files?.[0];
+  if(!file)return;
+  const result=$('local-result');
+  status(result,'Checking on this device…');
+  try{
+    const results=await Promise.allSettled(Array.from(editions.keys(),manifest));
+    const items=results.filter(r=>r.status==='fulfilled').flatMap(r=>r.value.items);
+    let matched,kind='poster';
+    for(const item of items){
+      if(item.bytes===file.size && await verifyFile(file,item)){ matched=item; break; }
+      if(item.note?.bytes===file.size && await verifyFile(file,item.note)){ matched=item; kind='art note'; break; }
+    }
+    if(this.files[0]!==file)return;
+    if(matched){
+      const card=cards.find(c=>c.dataset.id===matched.id);
+      status(result,'Matches '+kind+' '+number(card)+' · '+editions.get(card.dataset.edition).title+' · '+matched.title+' Use Verify stamps to check the manifest on PointCast.','good');
+    }
+    else if(results.some(r=>r.status==='rejected'))status(result,'One or more manifests unavailable. Try again.','bad');
+    else status(result,'No exact match. Use an original PNG, since a screenshot or a resized copy has different bytes.','bad');
+  }catch{status(result,'Manifest unavailable. Try again.','bad');}
+};
+async function audit(full){
+  const out=$('verdict');
+  $('stamp').disabled=$('all').disabled=true;
+  status(out,'Checking signatures and manifests…');
+  try{
+    const items=[],blocks=[];
+    for(const [id,release] of editions) {
+      const manifestBytes=await manifest(id);
+      const receipt=await (await get(release.receipt)).json();
+      const proof=await verifyStamp(manifestBytes.raw,receipt);
+      if(!proof.ok){status(out,release.title+' · '+proof.reason,'bad');return;}
+      blocks.push(proof.stamp.height);
+      for(const item of manifestBytes.items)items.push({release,item});
+    }
+    if(!full){
+      status(out,'Verified. All '+blocks.length+' manifests match their signed stamps in blocks '+blocks.join(', ')+'.','good');
+      return;
+    }
+    let cursor=0,finished=0;
+    const bad=[];
+    async function work(){
+      while(cursor<items.length){
+        const {release,item}=items[cursor++];
+        try{
+          const bytes=await (await get(filePath(release,item))).arrayBuffer();
+          if(!await verifyFile(bytes,item))bad.push(item.id);
+        }catch{bad.push(item.id);}
+        status(out,'Stamps verified. Checked '+(++finished)+' of '+items.length+' originals…');
+      }
+    }
+    await Promise.all(Array.from({length:3},work));
+    if(!bad.length) status(out,'Verified. All '+items.length+' original PNGs match their stamped manifests.','good');
+    else status(out,'Stamps verified. Could not verify posters '+bad.sort().join(', ')+'.','bad');
+  }catch{status(out,'Could not check the release. Try again or download the receipts.','bad');}
+  finally{$('stamp').disabled=$('all').disabled=false;}
+}
+$('stamp').onclick=()=>audit(false);
+$('all').onclick=()=>audit(true);

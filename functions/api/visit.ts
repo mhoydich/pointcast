@@ -93,6 +93,11 @@ function jsonResponse(body: unknown, init?: ResponseInit): Response {
 /** Classify a User-Agent into a type tag. */
 export function classifyUA(ua: string): string {
   if (!ua) return 'unknown';
+  const prefix = /^\s*ai:([^\s]{1,64})/i.exec(ua);
+  if (prefix) {
+    const vendor = prefix[1].toLowerCase().replace(/[^a-z0-9._:/-]/g, '').slice(0, 48);
+    if (vendor) return `ai:${vendor}`;
+  }
   if (/gptbot|chatgpt-user|openai/i.test(ua)) return 'ai:openai';
   if (/claudebot|claude-web|anthropic/i.test(ua)) return 'ai:anthropic';
   if (/perplexitybot|perplexity/i.test(ua)) return 'ai:perplexity';
@@ -103,6 +108,7 @@ export function classifyUA(ua: string): string {
   if (/cohere-ai/i.test(ua)) return 'ai:cohere';
   if (/mistralai/i.test(ua)) return 'ai:mistral';
   if (/you\.com/i.test(ua)) return 'ai:you';
+  if (/oai-searchbot/i.test(ua)) return 'ai:openai-search';
   if (/googlebot/i.test(ua)) return 'bot:google';
   if (/bingbot/i.test(ua)) return 'bot:bing';
   if (/duckduckbot/i.test(ua)) return 'bot:ddg';

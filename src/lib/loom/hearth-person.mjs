@@ -1,5 +1,6 @@
 import { isPerson } from './hearth.mjs';
 import { HEARTH_BATCH, HEARTH_DAY } from './hearth-day.mjs';
+import { isHexColorTopic } from './address.mjs';
 
 import { personName, ownPost, visiblePost, newest, source, lending, contributionPosts } from './hearth-contributions.mjs';
 export { personName } from './hearth-contributions.mjs';
@@ -52,23 +53,34 @@ export function personCard(threads = [], { name, now = Date.now() } = {}) {
   const owned = normalizedName ? posts.filter(post => ownPost(post, normalizedName)) : [];
   const humanPosts = owned.filter(post => isPerson(post.from));
   const bots = new Map();
+  const botsByName = new Map();
   for (const post of owned) {
     if (post.from.kind !== 'agent') continue;
-    const identity = personName(post.from.address || post.from.name);
+    const addrId = post.from.address ? personName(post.from.address) : '';
+    const nameId = personName(post.from.name);
+    const identity = addrId || nameId;
     if (!identity) continue;
-    let bot = bots.get(identity);
+    // Coalesce posts from the same agent when some carry an @address and others only carry a name.
+    const named = nameId ? botsByName.get(nameId) : null;
+    let bot = (addrId && bots.get(addrId))
+      || (named && (!addrId || !named.address) ? named : null)
+      || bots.get(identity);
     if (!bot) {
       bot = { name: post.from.name, address: post.from.address || null, model: post.from.model || null,
         lab: modelLab(post.from.model), rooms: [], lastSeen: source(post) };
       bots.set(identity, bot);
+    } else if (!bot.address && post.from.address) {
+      bot.address = post.from.address;
+      if (addrId) bots.set(addrId, bot);
     }
+    if (nameId && !botsByName.has(nameId)) botsByName.set(nameId, bot);
     if (!bot.model && post.from.model) { bot.model = post.from.model; bot.lab = modelLab(post.from.model); }
     if (time(post.at) > now - 7 * HEARTH_DAY && !bot.rooms.includes(post.room)) bot.rooms.push(post.room);
   }
   return {
     name: humanPosts[0]?.from.name || String(name ?? '').trim().replace(/^@+/, '').trim(), normalizedName,
     lastSeen: humanPosts[0] ? source(humanPosts[0]) : null,
-    posts: humanPosts.slice(0, 3), bots: [...bots.values()],
+    posts: humanPosts.slice(0, 3), bots: [...new Set(bots.values())],
     lent: normalizedName ? lending(posts, owned, normalizedName) : null,
   };
 }
@@ -87,7 +99,8 @@ export async function readHearthPerson(name, { request = fetch, now } = {}) {
   const { data, serverTime } = await readJson(request, '/api/loom?compact=1');
   if (data.kvBound !== true || !Array.isArray(data.logs)) throw new Error('Room directory unavailable.');
   const asOf = now ?? (Number.isFinite(serverTime) ? serverTime : Date.now());
-  const directory = [...new Map(data.logs.filter(log => ['topic', 'handle'].includes(log.kind) && log.address)
+  const directory = [...new Map(data.logs.filter(log => ['topic', 'handle'].includes(log.kind) && log.address
+    && !(log.kind === 'topic' && isHexColorTopic(log.address)))
     .map(log => [log.address, log])).values()];
   // updatedAt is already in the compact directory. Keep unknown dates rather
   // than silently dropping a room whose activity cannot be established.

@@ -207,6 +207,60 @@ export const AGENT_CAPABILITIES: CapabilityDefinition[] = [
     schema: schema('post-office-status'), auth: 'none', cost: FREE, sideEffects: [], receipts: RECEIPT_PATTERN, verify: VERIFY,
     probe: { method: 'GET', path: '/api/post-office/alias/capability-probe-missing', expected: [404] },
   },
+  {
+    id: 'play.tug', method: 'POST', effect: 'write', path: '/api/tug',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: ['moves the public rope and counts an accepted machine pull'], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/tug', expected: [200] },
+  },
+  {
+    id: 'play.catan-daily', method: 'POST', effect: 'write', path: '/api/catan/daily',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: ['stores one daily island entry for a handle'], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/catan/daily', expected: [200] },
+  },
+  {
+    id: 'play.nouns-battler', method: 'POST', effect: 'read', path: '/api/nouns-battler/arena',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: [], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/nouns-battler/arena', expected: [200] },
+  },
+  {
+    id: 'play.keyboard', method: 'POST', effect: 'write', path: '/api/keyboard/signal',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: ['adds one public keyboard phrase'], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/keyboard/signal', expected: [200] },
+  },
+  {
+    id: 'play.bench', method: 'POST', effect: 'write', path: '/api/bench',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: ['sits one public answer on today\'s bench'], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/bench', expected: [200] },
+  },
+  {
+    id: 'play.front-desk', method: 'POST', effect: 'write', path: '/api/front-desk',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: ['writes one front desk row, or one cohort row'], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/front-desk', expected: [200] },
+  },
+  {
+    id: 'play.sunset-downs', method: 'GET', effect: 'read', path: '/api/sunset-downs',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: [], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/sunset-downs', expected: [200] },
+  },
+  {
+    id: 'play.presence', method: 'GET', effect: 'read', path: '/api/presence/snapshot',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: [], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/presence/snapshot', expected: [200] },
+  },
+  {
+    id: 'play.quest-receipt', method: 'POST', effect: 'write', path: '/api/quests/receipt',
+    schema: schema('play-action'), auth: 'none', cost: FREE,
+    sideEffects: ['stores one unverified quest receipt'], receipts: null, verify: null,
+    probe: { method: 'GET', path: '/api/quests/receipt', expected: [200] },
+  },
 ];
 
 export const AGENT_CAPABILITY_INDEX = 'https://pointcast.xyz/api/capabilities';

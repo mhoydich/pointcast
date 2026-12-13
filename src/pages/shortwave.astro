@@ -11,7 +11,7 @@ const description = 'The PointCast town square. One chronological stream, no alg
     <div class="sw-wrap">
       <nav class="sw-top" aria-label="Shortwave navigation">
         <a class="sw-logo" href="/shortwave" aria-label="Shortwave, the PointCast town square">shortwave</a>
-        <div><a href="/">PointCast</a><a href="/band">The Band</a><a href="/shortwave/by-ear/">El Segundo by Ear</a><a href="#card">Your card</a><a href="/connect">Sign in elsewhere</a><a href="#how">How it works</a><a href="/shortwave.json">For agents</a></div>
+        <div><a href="/">PointCast</a><a href="/band">The Band</a><a href="/shortwave/club/">Club 130</a><a href="/shortwave/yo/">Yo, Gundo!</a><a href="/shortwave/by-ear/">El Segundo by Ear</a><a href="/shortwave/park-radio/">Park Radio</a><a href="/shortwave/switchboard/">Rec Park Switchboard</a><a href="#card">Your card</a><a href="/connect">Sign in elsewhere</a><a href="#how">How it works</a><a href="/shortwave.json">For agents</a></div>
       </nav>
 
       <div class="sw-frame">
@@ -31,6 +31,7 @@ const description = 'The PointCast town square. One chronological stream, no alg
               </div>
             </div>
             <p class="sw-status" data-status role="status"></p>
+            <p class="sw-status" data-park-return hidden><a href="/shortwave/switchboard/">Return to Rec Park for replies and the rack report ↗</a></p>
           </form>
 
           <section class="sw-profile" data-profile hidden aria-live="polite"></section>
@@ -136,6 +137,7 @@ const description = 'The PointCast town square. One chronological stream, no alg
 </BlockLayout>
 
 <script>
+  import { QUESTION } from '../lib/rec-park.mjs';
   import { fetchPreview, firstUrl, previewCard, placeLabel } from '../lib/shortwave-client';
   import { keepButton, loadKeeps, removeKeep, shelfMode, type Keep } from '../lib/keeps-client';
   import { loadCard, loadMine, missingBanner, mountEditor, paintMyCard, profileBanner, type Mine, type PublicCard } from '../scripts/shortwave-cards';
@@ -145,11 +147,11 @@ const description = 'The PointCast town square. One chronological stream, no alg
   // The old cadence: "less than a minute ago", "about 2 hours ago".
   const agoLong = (iso: string) => { const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000); if (s < 50) return 'less than a minute ago'; if (s < 3000) { const m = Math.max(1, Math.round(s / 60)); return `${m} minute${m === 1 ? '' : 's'} ago`; } if (s < 82800) { const h = Math.max(1, Math.round(s / 3600)); return `about ${h} hour${h === 1 ? '' : 's'} ago`; } if (s < 86400 * 14) { const d = Math.max(1, Math.round(s / 86400)); return `${d} day${d === 1 ? '' : 's'} ago`; } return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
   const agoShort = (iso: string) => { const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : s < 86400 * 60 ? `${Math.round(s / 86400)}d ago` : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
-  const FROM: Record<string, string> = { bar: 'from the bar', page: 'from the square', agent: 'from an agent', chain: 'from Tezos ⛓' };
+  const FROM: Record<string, string> = { bar: 'from the bar', page: 'from the square', agent: 'from an agent', air: 'from a field station', chain: 'from Tezos ⛓' };
 
-  type Item = { key: string; source: 'bar' | 'chain'; via: string; castId?: number; who: string; author?: string; noun?: number; body: string; at: string; pending?: boolean; hash?: string; handle?: string; verified?: boolean };
+  type Item = { key: string; source: 'bar' | 'chain'; via: string; spot?: string; castId?: number; who: string; author?: string; noun?: number; body: string; at: string; pending?: boolean; hash?: string; handle?: string; verified?: boolean };
   const HANDLE = /^[a-z0-9-]{3,24}$/;
-  const fromPost = (p: any): Item => ({ key: `bar:${p.id}`, source: 'bar', via: String(p.via || 'bar'), who: String(p.who || 'visitor'), noun: Number(p.noun) || 0, body: String(p.text || ''), at: p.at, handle: typeof p.handle === 'string' && HANDLE.test(p.handle) ? p.handle : undefined, verified: p.verified === true || (p.live === true && typeof p.handle === 'string') });
+  const fromPost = (p: any): Item => ({ key: `bar:${p.id}`, source: 'bar', via: String(p.via || 'bar'), spot: p.via === 'air' ? p.spot : undefined, who: String(p.who || 'visitor'), noun: Number(p.noun) || 0, body: String(p.text || ''), at: p.at, handle: typeof p.handle === 'string' && HANDLE.test(p.handle) ? p.handle : undefined, verified: p.verified === true || (p.live === true && typeof p.handle === 'string') });
 
   function linkify(text: string): string {
     let out = esc(text);
@@ -239,9 +241,22 @@ const description = 'The PointCast town square. One chronological stream, no alg
       if (!c.pending) {
         const url = firstUrl(c.body), whoName = name;
         const draft = { kind: 'post' as const, postId: c.key, postAt: c.at, text: c.body, who: whoName, noun: c.noun ?? 0, source: c.source, url, title: '', site: '', image: '', description: '' };
+        if (c.spot === 'el-segundo') {
+          const check = document.createElement('a');
+          check.href = '/shortwave/switchboard/';
+          check.textContent = 'Check the rack now';
+          el.querySelector('.cast-meta')!.append(' · ', check);
+        }
         const acts = el.querySelector('.cast-acts')!;
         const reply = document.createElement('button'); reply.type = 'button'; reply.className = 'act-reply'; reply.title = 'Reply'; reply.setAttribute('aria-label', `Reply to ${whoName}`); reply.textContent = '↩';
-        reply.addEventListener('click', () => { what.value = c.source === 'chain' ? `!↩#${c.castId} ` : `↩ ${whoName} · `; what.focus(); what.setSelectionRange(what.value.length, what.value.length); paintCount(); what.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+        reply.addEventListener('click', () => {
+          const prefix = c.body === QUESTION ? '#recpark ' : '';
+          what.value = c.source === 'chain' ? `!↩#${c.castId} ` : `↩ ${whoName} · ${prefix}`;
+          what.focus();
+          what.setSelectionRange(what.value.length, what.value.length);
+          paintCount();
+          what.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
         acts.append(keepButton(draft, `${whoName}'s post`, 'star'), reply);
         if (url) void fetchPreview(url).then((pv) => { if (!pv) return; Object.assign(draft, { title: pv.title, site: pv.site, image: pv.image, description: pv.description }); if (el.isConnected && !/open\.spotify\.com\//.test(url)) el.querySelector('.cast-body')!.after(previewCard(pv)); });
       }
@@ -456,12 +471,26 @@ const description = 'The PointCast town square. One chronological stream, no alg
     }
     function route() {
       const hash = decodeURIComponent(location.hash.slice(1));
+      if (hash === 'ask-recpark' || hash === 'reply-recpark') {
+        // Fixed drafts only. Never take post text from a link or submit on navigation.
+        history.replaceState(history.state, '', location.pathname + location.search);
+        if (profile) closeProfile(false);
+        q('[data-park-return]').hidden = false;
+        if (!what.value.trim()) {
+          what.value = hash === 'ask-recpark' ? QUESTION : '#recpark ';
+          paintCount();
+        }
+        what.focus();
+        what.setSelectionRange(what.value.length, what.value.length);
+        return;
+      }
       if (hash === 'card') { editor(''); return; }
       const m = hash.match(/^@([a-z0-9-]{3,24})$/i);
       if (m) { void openProfile(m[1].toLowerCase()); return; }
       if (profile && !hash) closeProfile();
     }
     window.addEventListener('hashchange', route);
+    if (location.hash === '#ask-recpark' || location.hash === '#reply-recpark') route();
     root.addEventListener('click', (ev) => { const a = (ev.target as HTMLElement).closest<HTMLElement>('[data-claim]'); if (a) { ev.preventDefault(); editor(a.dataset.claim); } });
     void loadMine().then((m) => { mine = m; paintMyCard(myCardEl, mine); route(); });
     window.addEventListener('pc:auth-change', () => void loadMine().then((m) => { mine = m; paintMyCard(myCardEl, mine); }));

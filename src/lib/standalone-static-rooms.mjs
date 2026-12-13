@@ -6,7 +6,8 @@
 // /pray is a self-contained prayer site that promises no requests outside
 // its own folder, so it gets no bridge either.
 // /traveling-trapper keeps editable drafts in the browser and has no account UI.
-const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper'];
+// Block Organ is a read-only devnet instrument; it does not use accounts.
+const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper', '/chain/block-organ'];
 
 export function isStandaloneStaticRoom(pathname) {
   const path = String(pathname || '');

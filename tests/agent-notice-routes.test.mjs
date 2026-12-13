@@ -19,9 +19,14 @@ test('actual Pages event catch-all and feed routes allow anonymous reads and den
 const state={};
 const middlewareSource=readFileSync(new URL('../functions/_middleware.ts',import.meta.url),'utf8');
 const stripped=stripTypeScriptTypes(middlewareSource).replace(/^import .*;\n/gm,line=>{
- // Retain the real pure Atlas boundary; imported services below remain stand-ins.
- return line.includes("'../src/lib/signal-atlas-boundary.mjs'")
-  ? line.replace("'../src/lib/signal-atlas-boundary.mjs'",JSON.stringify(new URL('../src/lib/signal-atlas-boundary.mjs',import.meta.url).href))
+ // Retain pure route boundaries; imported services below remain stand-ins.
+ const boundary = [
+  '../src/lib/signal-atlas-boundary.mjs',
+  '../src/lib/rainy-sunday-boundary.mjs',
+  '../src/lib/standalone-static-rooms.mjs',
+ ].find(path => line.includes(`'${path}'`));
+ return boundary
+  ? line.replace(`'${boundary}'`, JSON.stringify(new URL(boundary, import.meta.url).href))
   : '';
 });
 const standins=`

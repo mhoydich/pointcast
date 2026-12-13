@@ -1,32 +1,60 @@
 ---
-// Hearth pixel flame demo (Loom v2, card H-2): every size in both palettes.
+// Hearth pixel flame arcade showcase: four RPG fire levels in both palettes, tap any fire to stoke.
 import HearthLayout from '../../../layouts/HearthLayout.astro';
-import { flameSvg, FIRE_SIZES } from '../../../lib/loom/hearth.mjs';
+import { flameSvg, FIRE_SIZES, fireTier } from '../../../lib/loom/hearth.mjs';
 const rows = [
-  { palette: 'warm', label: 'Warm: a person spoke last' },
-  { palette: 'pilot', label: 'Pilot: only bots spoke' },
+  { palette: 'warm', label: 'Warm · person bonfire' },
+  { palette: 'pilot', label: 'Arcane · agent fire' },
 ];
 ---
-<HearthLayout title="Loom · the pixel flame" description="The Hearth flame: one 8 by 12 pixel shape, four sizes, two palettes." path="/loom/hearth/flame">
+<HearthLayout title="Loom · the pixel flame" description="The Hearth bonfire: an 8 by 12 pixel RPG sprite with crossed logs, rising sparks, four levels, and two palettes." path="/loom/hearth/flame">
   <header class="hearth-top">
-    <a class="hearth-mark" href="/loom/hearth/">LOOM</a>
-    <span class="hearth-meta">the flame</span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <a class="hearth-back" href="/loom/hearth/" aria-label="Back to the hearth">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <a class="hearth-mark" href="/loom/hearth/">LOOM</a>
+    </div>
+    <a class="hearth-meta" href="/loom/hearth/log" style="display:inline-flex;align-items:center;min-height:44px">Play Campfire Toss →</a>
   </header>
+
   <section class="hearth-section">
-    <h1 class="hearth-headline">One flame for every room.</h1>
-    <p class="hearth-body hearth-soft">An 8 by 12 pixel shape. Size is how recently the room moved: under 3 hours, under 12, under a day, under 3 days. Older rooms are embers. It flickers in three steps and holds still if you ask your device for less motion.</p>
+    <p class="hearth-label lit">Pixel fire sprite</p>
+    <h1 class="hearth-headline">Every room is a living bonfire.</h1>
+    <p class="hearth-body hearth-soft">An 8×12 pixel sprite grounded on crossed logs, with multi-step flame tongues and rising sparks. Tap any flame below to stoke it.</p>
   </section>
+
   {rows.map((r) => (
     <section class="hearth-section">
       <h2 class="hearth-label">{r.label}</h2>
-      <div class="hearth-card" style="flex-direction:row;align-items:flex-end;gap:24px;flex-wrap:wrap">
-        {FIRE_SIZES.map((s) => (
-          <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
-            <Fragment set:html={flameSvg(s, r.palette)} />
-            <span class="hearth-meta">{s}px</span>
-          </div>
-        ))}
+      <div class="hearth-fires" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+        {[...FIRE_SIZES].reverse().map((s) => {
+          const tier = fireTier(s);
+          return (
+            <button type="button" class={`hearth-fire ${r.palette} hearth-flame-demo`} data-stoke>
+              <span class="hearth-fire-hud" aria-hidden="true"><span class="hearth-lv">LV {tier.level}</span></span>
+              <span class="hearth-fire-stage"><Fragment set:html={flameSvg(s, r.palette)} /></span>
+              <span class="hearth-fire-name" style="font-family:var(--hearth-font-mark);font-size:11px">{tier.name}</span>
+              <span class="hearth-fire-when">{s}px</span>
+            </button>
+          );
+        })}
       </div>
     </section>
   ))}
+
+  <nav class="hearth-foot" aria-label="Hearth flame actions">
+    <a class="hearth-btn primary" href="/loom/hearth/log">Throw a log</a>
+    <a class="hearth-btn" href="/loom/hearth/">Back to Hearth</a>
+  </nav>
 </HearthLayout>
+
+<script>
+  for (const btn of document.querySelectorAll('[data-stoke]')) {
+    btn.addEventListener('click', () => {
+      btn.classList.remove('stoked');
+      void btn.offsetWidth;
+      btn.classList.add('stoked');
+    });
+  }
+</script>

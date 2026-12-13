@@ -21,10 +21,12 @@ import { hasDirectorDeskAccess } from '../src/lib/director-access';
 import { POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT } from '../src/lib/auth/session-bridge-script';
 import { withStaticAudioRange } from '../src/lib/server/static-audio-range';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_CANONICAL, HOME_SHARE_TITLE, HOME_SHARE_DESCRIPTION, HOME_SHARE_WIDTH, HOME_SHARE_HEIGHT, homeShareEditionForDate } from '../src/lib/home-share-editions.mjs';
+import { isEtherTidesPlayer, etherTidesResponse } from './_lib/ether-tides-player';
 import { loomShareResponse } from './_lib/loom-share';
 import { planUnfurl, unfurlWords } from '../src/lib/unfurl/plan.mjs';
 import { isQuietUesStudyPath } from '../src/lib/ues-living-study-boundaries.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
+import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
 
 const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
@@ -238,6 +240,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
   }
 
+  // Six isolated NFT players only. No account, visit or unfurl transforms.
+  if ((isGet || request.method === 'HEAD') && url.pathname.startsWith('/nouns-money/ether-tides/play/')
+      && isEtherTidesPlayer(url.pathname)) {
+    return etherTidesResponse(await next(), isGet);
+  }
+
+  // Rainy Sunday is an anonymous, local-first exhibition. Leave its static
+  // HTML and JSON untouched: no account bridge, ad transforms or visit writes.
+  if ((isGet || request.method === 'HEAD') && isRainySundayPath(url.pathname)) {
+    return rainySundayDirectoryRedirect(url) || next();
+  }
+
   // Isolated Signal Atlas preview: read-only public files, no session bridge,
   // ad/unfurl transforms or legacy visit logging. The JSON adapter is separate.
   if ((isGet || request.method === 'HEAD') && isSignalAtlasPreview(url.pathname)) {
@@ -315,7 +329,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // The prayer site (public/pray/) links relatively (./fire/, ./bell/), so its
   // rooms must be served at their slash URLs. The generic rewrite below keeps
   // the no-slash address in the URL bar, which breaks those links; redirect.
-  if ((isGet || request.method === 'HEAD') && ['/pray', '/pray/fire', '/pray/bell', '/pray/sit'].includes(url.pathname)) {
+  if ((isGet || request.method === 'HEAD') && ['/pray', '/pray/fire', '/pray/bell', '/pray/sit', '/pray/good-fortune', '/pray/rooms'].includes(url.pathname)) {
     const target = new URL(url.pathname + '/', url.origin);
     target.search = url.search;
     return Response.redirect(target.toString(), 301);
@@ -323,7 +337,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
   // Independent paper rooms omit visit logging, session injection and global
   // HTML transforms. Neighboring routes retain their existing behavior.
-  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/'];
+  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/lotus/', '/pray/open/'];
   if (isGet || request.method === 'HEAD') {
     for (const room of paperRooms) {
       if ([room.slice(0, -1), room.slice(0, -1) + '.html', room + 'index', room + 'index.html'].includes(url.pathname)) {

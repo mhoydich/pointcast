@@ -348,10 +348,14 @@ test('the real schedule: MBUSD break weekdays open Manhattan Middle (Nov 11, Tha
   assert.match(todaysCourtsLine({ sessions: todaysSessions(REAL, '2026-11-11'), nws: null, sunset: null }, '2026-11-11'), /Manhattan Middle School school-break open play 8 AM to dusk, free;/);
 });
 
-test('the real schedule: re-read facts carry the Oct 18 check, so the paper says checked Oct 18', () => {
+test('the paper uses the correct check date for each El Segundo season', () => {
   const es = REAL.find((c) => c.id === 'el-segundo');
-  assert.deepEqual(es.blocks.filter((b) => b.kind === 'dropin').map((b) => b.checked), ['2026-10-18', '2026-10-18', '2026-10-18', '2026-10-18']);
-  assert.equal(es.hours.checked, '2026-10-18');
+  assert.deepEqual(es.blocks.filter((b) => b.kind === 'dropin').map((b) => b.checked), [
+    ...Array(4).fill('2026-10-18'), ...Array(4).fill('2026-12-12'),
+  ]);
+  assert.equal(es.hours.checked, '2026-12-12');
+  const sunday = todaysSessions(REAL, '2026-12-13').items;
+  assert.ok(sunday.some(i => i.court === 'El Segundo Recreation Park' && i.start === '09:00' && i.checked === '2026-12-12'));
   const mh = REAL.find((c) => c.id === 'manhattan-heights');
   assert.ok(mh.blocks.every((b) => b.checked === '2026-10-18'));
   assert.equal(REAL.find((c) => c.id === 'torrance-dee').blocks[0].checked, '2026-10-18');

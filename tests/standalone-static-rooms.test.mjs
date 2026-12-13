@@ -47,3 +47,12 @@ test('the rooms that set a strict CSP really do forbid inline script', () => {
     assert.match(html, /http-equiv="Content-Security-Policy"[^>]*script-src 'self';/, p);
   }
 });
+
+test('only the Block Organ route skips the account bridge', () => {
+  for (const p of ['/chain/block-organ', '/chain/block-organ/', '/chain/block-organ/index.html']) {
+    assert.equal(isStandaloneStaticRoom(p), true, p);
+  }
+  for (const p of ['/chain', '/chain/notary/', '/chain/block-organish/', '/b/chain/block-organ/']) {
+    assert.equal(isStandaloneStaticRoom(p), false, p);
+  }
+});

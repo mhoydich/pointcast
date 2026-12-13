@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Block Organ · PointCast Chain Wind-Chime &amp; Groove Loom</title>
+<meta name="description" content="Zero-dependency Web Audio acoustic synthesizer and 16-step groove loom driven live by PointCast Devnet-2 block hashes.">
+<style>
+:root{--paper:#f8f6ee;--card:#fffdf7;--ink:#191918;--muted:#68645a;--rule:#d8d3c5;--hot:#d94826;--green:#146447;--amber:#b45309;--blue:#1d4ed8}
+@media(prefers-color-scheme:dark){:root{--paper:#151513;--card:#1e1d1a;--ink:#f4f1e8;--muted:#a49e90;--rule:#35332d;--hot:#f06543;--green:#34d399;--amber:#f59e0b;--blue:#60a5fa}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:7px 12px;font-weight:600;font-size:13px}
+button:hover{border-color:var(--ink)}
+button.primary{background:var(--hot);border-color:var(--hot);color:#fff}
+button.primary:hover{opacity:.92}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:14px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+h1{margin:0;font-size:24px;letter-spacing:-.04em}
+h2{margin:0;font-size:14px;letter-spacing:-.01em}
+.sub{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--rule);border-radius:99px;background:var(--card);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px;display:grid;gap:12px}
+.scope-box{position:relative;height:150px;border-bottom:1px solid var(--rule);margin:-14px -14px 0;border-radius:10px 10px 0 0;overflow:hidden}
+#scope{width:100%;height:100%;display:block}
+.scope-hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row.between{justify-content:space-between}
+.right{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+select,input[type=text]{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:6px 9px;font-size:13px}
+input[type=text]{flex:1;min-width:140px}
+.chimes{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.chime{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:76px;padding:10px 6px;background:var(--paper);transition:transform .09s ease}
+.chime.ringing{transform:translateY(2px) scale(.97);border-color:var(--hot)}
+.chime .bar{width:100%;height:5px;border-radius:99px;background:var(--hot);opacity:.65}
+.loom-scroll{overflow-x:auto;padding-bottom:4px}
+.loom{min-width:540px;display:grid;gap:7px}
+.track{display:grid;grid-template-columns:64px repeat(16,minmax(0,1fr));gap:4px;align-items:center}
+.track-lbl{border:0;background:none;text-align:left;padding:4px 0;color:var(--muted);font-size:12px}
+.track-lbl:hover{color:var(--ink)}
+.cell{height:30px;padding:0;border-radius:5px;background:transparent;border:1px solid var(--rule);opacity:.6;transition:transform .1s ease}
+.cell.beat{background:var(--paper);opacity:.95}
+.cell.on{background:var(--hot);border-color:var(--hot);opacity:1}
+.cell.now{outline:2px solid var(--ink);outline-offset:-1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.list{display:grid;gap:6px;max-height:220px;overflow-y:auto}
+.tape-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:var(--paper);padding:8px 10px}
+.tape-btn .lbl{color:var(--muted);font-weight:400;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saved-row{display:flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:6px 8px}
+.saved-open{flex:1;min-width:0;border:0;background:none;text-align:left;padding:2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saved-del{border:0;background:none;color:var(--muted);padding:2px 6px}
+.muted{color:var(--muted);font-size:12px;margin:0}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--rule);color:var(--muted);font-size:12px}
+@media(max-width:720px){.chimes{grid-template-columns:repeat(4,minmax(0,1fr))}.two{grid-template-columns:1fr}.right{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.chime,.cell{transition:none!important;transform:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="row"><h1>Block Organ</h1><span class="pill mono">block-organ/v1</span></div>
+      <p class="sub">Live PointCast Devnet-2 wind-chime &amp; 16-step acoustic groove loom. Zero dependencies, CC0.</p>
+    </div>
+    <div class="row">
+      <span class="pill mono"><span id="chain-dot" class="dot"></span><span id="chain-status">Connecting Devnet-2…</span></span>
+      <button id="watch-btn" type="button">Live Watch: Off</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="scope-box">
+      <canvas id="scope"></canvas>
+      <div class="scope-hud mono">
+        <span id="now-playing">Tap a chime bar, press A–K, or hit Play</span>
+        <span id="hash-pill">sha256: —</span>
+      </div>
+    </div>
+    <div class="row">
+      <button id="play-btn" type="button" class="primary">▶ Play</button>
+      <button id="seed-block-btn" type="button">Weave Tip Block</button>
+      <button id="random-btn" type="button">Shuffle</button>
+      <button id="clear-btn" type="button">Clear</button>
+      <div class="right">
+        <label class="muted">Scale
+          <select id="scale-sel">
+            <option value="pacific">Pacific Pentatonic</option>
+            <option value="dorian">El Segundo Dorian</option>
+            <option value="hirajoshi">Bell Shrine Hirajoshi</option>
+            <option value="maj9">Morning Major 9</option>
+          </select>
+        </label>
+        <label class="muted">BPM <input id="bpm-slider" type="range" min="68" max="144" value="104" style="width:84px;vertical-align:middle"> <span id="bpm-val" class="mono">104</span></label>
+        <button id="swing-btn" type="button" class="mono">Swing: On</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row between">
+      <div class="row"><h2>Acoustic Chime Bars</h2><span class="muted">Keys A S D F G H J K</span></div>
+      <div class="row">
+        <span class="muted">Voice:</span>
+        <button data-voice="bell" type="button" class="voice-btn primary">Bell</button>
+        <button data-voice="rhodes" type="button" class="voice-btn">Rhodes</button>
+        <button data-voice="wood" type="button" class="voice-btn">Wood</button>
+      </div>
+    </div>
+    <div id="chime-deck" class="chimes"></div>
+  </section>
+
+  <section class="card">
+    <div class="row between">
+      <h2>16-Step Groove Loom</h2>
+      <div class="row">
+        <span class="muted">Presets:</span>
+        <button data-preset="dawn" type="button" class="preset-btn">El Segundo Dawn</button>
+        <button data-preset="shrine" type="button" class="preset-btn">Bell Shrine</button>
+        <button data-preset="night" type="button" class="preset-btn">Night Shift</button>
+      </div>
+    </div>
+    <div class="loom-scroll"><div id="loom-grid" class="loom"></div></div>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <div class="row between">
+        <div><h2>Live Devnet-2 Block Tape</h2><p class="muted">Click any sealed block to ring its chord &amp; weave its hash.</p></div>
+        <button id="refresh-chain-btn" type="button">Refresh</button>
+      </div>
+      <div id="block-tape" class="list"><p class="muted">Reading pinned genesis a720735b…6f4280…</p></div>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <div><h2>Keep Groove &amp; Receipt</h2><p class="muted">Saved locally (up to 12). Fingerprint ready for PointCast Notary.</p></div>
+        <span id="saved-count" class="mono muted">0 / 12</span>
+      </div>
+      <div class="row">
+        <input id="groove-name" type="text" maxlength="40" placeholder="Name this groove (e.g. Harbor Dusk)">
+        <button id="keep-btn" type="button" class="primary">Keep</button>
+        <button id="copy-card-btn" type="button">Copy Card</button>
+      </div>
+      <p id="keep-status" class="muted" role="status"></p>
+      <div id="saved-list" class="list"></div>
+    </section>
+  </div>
+
+  <footer>
+    <span>PointCast Devnet-2 genesis-pinned read-only listener · No wallet, no cash value, CC0.</span>
+    <span class="mono">block-organ-v1.html</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const API = 'https://pointcast-devnet.mhoydich.workers.dev';
+  const GENESIS = 'a720735b473383057ee11e885b2d32e1565470612364f13c0265c1a1c66f4280';
+  const STORAGE_KEY = 'pointcast.block_organ.grooves.v1';
+  const MAX_SAVED = 12;
+
+  const SCALES = {
+    pacific:   { label: 'Pacific Pentatonic',    notes: ['C4','D4','E4','G4','A4','C5','D5','E5'], midi: [60,62,64,67,69,72,74,76] },
+    dorian:    { label: 'El Segundo Dorian',     notes: ['D4','F4','G4','A4','B4','C5','D5','E5'], midi: [62,65,67,69,71,72,74,76] },
+    hirajoshi: { label: 'Bell Shrine Hirajoshi', notes: ['C4','D4','Eb4','G4','Ab4','C5','D5','Eb5'], midi: [60,62,63,67,68,72,74,75] },
+    maj9:      { label: 'Morning Major 9',       notes: ['F3','A3','C4','E4','G4','A4','C5','D5'], midi: [53,57,60,64,67,69,72,74] },
+  };
+  const TRACKS = [
+    { id: 'bell',   name: 'Bell',   noteIdx: 6 },
+    { id: 'rhodes', name: 'Rhodes', noteIdx: 3 },
+    { id: 'wood',   name: 'Wood',   noteIdx: 4 },
+    { id: 'pulse',  name: 'Pulse',  noteIdx: 0 },
+  ];
+  const KEYS = ['A','S','D','F','G','H','J','K'];
+  const PRESETS = {
+    dawn:   { name: 'El Segundo Dawn', scale: 'pacific',   bpm: 104, swing: true,  grid: [[1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0],[1,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0],[0,0,1,0,0,1,0,0,0,0,1,0,0,1,0,1],[1,0,0,0,1,0,0,0,1,0,0,0,1,0,1,0]] },
+    shrine: { name: 'Bell Shrine',     scale: 'hirajoshi', bpm: 84,  swing: false, grid: [[1,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0],[0,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0],[0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1],[1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0]] },
+    night:  { name: 'Night Shift',     scale: 'dorian',    bpm: 116, swing: true,  grid: [[0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,1],[1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,0],[0,1,0,0,0,1,0,1,0,1,0,0,0,1,0,0],[1,0,0,0,1,0,0,1,1,0,0,0,1,0,1,0]] },
+  };
+  const state = { scale: 'pacific', bpm: 104, swing: true, voice: 'bell', playing: false, step: -1, grid: PRESETS.dawn.grid.map(r => r.slice()), activeBlock: null, blocks: [], tipHeight: 0, watching: false, watchTimer: null, sha256: '' };
+  const $ = id => document.getElementById(id);
+  const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+  const cleanText = (s, max = 90) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+  let ctx = null, master = null, analyser = null, freqBuf = null;
+  const ripples = [];
+  const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function ensureAudio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.65;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 3;
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      freqBuf = new Uint8Array(analyser.frequencyBinCount);
+      master.connect(comp); comp.connect(analyser); analyser.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+
+  function addRipple(xFrac, hueIdx, strength = 1) {
+    ripples.push({ x: xFrac, r: 4, maxR: 70 + strength * 75, alpha: 0.85, hueIdx });
+    if (ripples.length > 24) ripples.shift();
+  }
+
+  function playVoice(voice, freq, time, vel = 0.65, xFrac = 0.5) {
+    ensureAudio();
+    const t = time || ctx.currentTime;
+    if (voice === 'bell') {
+      const c = ctx.createOscillator(), m = ctx.createOscillator(), mg = ctx.createGain(), e = ctx.createGain();
+      c.type = 'sine'; c.frequency.setValueAtTime(freq, t);
+      m.type = 'sine'; m.frequency.setValueAtTime(freq * 2.756, t);
+      mg.gain.setValueAtTime(freq * 1.4 * vel, t); mg.gain.exponentialRampToValueAtTime(0.01, t + 0.55);
+      e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.24 * vel, t + 0.008); e.gain.exponentialRampToValueAtTime(0.0001, t + 1.65);
+      m.connect(mg); mg.connect(c.frequency); c.connect(e); e.connect(master);
+      c.start(t); m.start(t); c.stop(t + 1.7); m.stop(t + 1.7);
+      addRipple(xFrac, 0, vel);
+    } else if (voice === 'rhodes') {
+      const o = ctx.createOscillator(), ti = ctx.createOscillator(), tg = ctx.createGain(), f = ctx.createBiquadFilter(), e = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
+      ti.type = 'sine'; ti.frequency.setValueAtTime(freq * 3, t);
+      tg.gain.setValueAtTime(0.11 * vel, t); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      f.type = 'lowpass'; f.frequency.setValueAtTime(1900, t); f.frequency.exponentialRampToValueAtTime(520, t + 0.9);
+      e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.28 * vel, t + 0.012); e.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+      o.connect(f); ti.connect(tg); tg.connect(f); f.connect(e); e.connect(master);
+      o.start(t); ti.start(t); o.stop(t + 1.2); ti.stop(t + 0.2);
+      addRipple(xFrac, 1, vel * 0.9);
+    } else if (voice === 'wood') {
+      const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), e = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(freq * 1.5, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.025);
+      bp.type = 'bandpass'; bp.frequency.setValueAtTime(freq * 1.4, t); bp.Q.value = 3.2;
+      e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.36 * vel, t + 0.004); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+      o.connect(bp); bp.connect(e); e.connect(master);
+      o.start(t); o.stop(t + 0.21);
+      addRipple(xFrac, 2, vel * 0.7);
+    } else {
+      const o = ctx.createOscillator(), e = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.11);
+      e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.45 * vel, t + 0.006); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      o.connect(e); e.connect(master); o.start(t); o.stop(t + 0.3);
+      addRipple(xFrac, 3, vel);
+    }
+  }
+
+  function ringBlockChord(block, alsoWeave = false) {
+    ensureAudio();
+    const hex = String(block.hash || 'a720735b473383057ee11e885b2d32e1').replace(/[^0-9a-f]/gi, '');
+    const sc = SCALES[state.scale], now = ctx.currentTime, voices = ['bell', 'rhodes', 'bell', 'wood'];
+    for (let i = 0; i < 4; i++) {
+      const b = parseInt(hex.slice(i * 2, i * 2 + 2) || '40', 16);
+      playVoice(voices[i], midiToFreq(sc.midi[b % sc.midi.length]), now + i * 0.11, 0.72 - i * 0.08, 0.2 + i * 0.2);
+    }
+    state.activeBlock = block;
+    $('now-playing').textContent = `Block #${block.height.toLocaleString()} · ${block.label || block.hash.slice(0, 12) + '…'}`;
+    if (alsoWeave) weaveHashIntoGrid(hex);
+  }
+
+  function weaveHashIntoGrid(hex) {
+    const clean = (hex || GENESIS).padEnd(64, '0'), d = [0.28, 0.34, 0.38, 0.30];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 16; c++) {
+        const nib = parseInt(clean[(r * 16 + c) % clean.length], 16);
+        state.grid[r][c] = (r === 3 && (c === 0 || c === 8)) ? 1 : ((nib / 15) < d[r] ? 1 : 0);
+      }
+    }
+    renderGrid(); updateFingerprint();
+  }
+
+  let seqTimer = null;
+  const stepMs = s => { const base = (60 / state.bpm) * 250; return !state.swing ? base : (s % 2 === 0 ? base * 1.16 : base * 0.84); };
+
+  function tick() {
+    if (!state.playing) return;
+    state.step = (state.step + 1) % 16;
+    const sc = SCALES[state.scale], now = ctx.currentTime;
+    TRACKS.forEach((tr, r) => {
+      if (state.grid[r][state.step]) {
+        const deg = (tr.noteIdx + (state.step % 4 === 0 ? 0 : state.step % 3 === 0 ? -1 : 1) + sc.midi.length) % sc.midi.length;
+        playVoice(tr.id, midiToFreq(sc.midi[deg]), now, r === 3 ? 0.8 : 0.62, (state.step + 0.5) / 16);
+      }
+    });
+    highlightStep(state.step);
+    seqTimer = setTimeout(tick, stepMs(state.step));
+  }
+
+  function togglePlay() {
+    ensureAudio();
+    state.playing = !state.playing;
+    $('play-btn').textContent = state.playing ? '■ Stop' : '▶ Play';
+    if (state.playing) { state.step = -1; tick(); } else { clearTimeout(seqTimer); highlightStep(-1); }
+  }
+
+  function renderChimeDeck() {
+    const deck = $('chime-deck'); deck.replaceChildren();
+    const sc = SCALES[state.scale];
+    sc.notes.forEach((note, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.dataset.noteIdx = String(i); btn.className = 'chime';
+      const k = document.createElement('span'); k.className = 'mono muted'; k.textContent = KEYS[i];
+      const n = document.createElement('strong'); n.textContent = note;
+      const b = document.createElement('span'); b.className = 'bar';
+      btn.append(k, n, b);
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        playVoice(state.voice, midiToFreq(sc.midi[i]), null, 0.72, (i + 0.5) / 8);
+        btn.classList.add('ringing'); setTimeout(() => btn.classList.remove('ringing'), 140);
+        $('now-playing').textContent = `${state.voice.toUpperCase()} · ${note} (${sc.label})`;
+      });
+      deck.appendChild(btn);
+    });
+  }
+
+  function renderGrid() {
+    const wrap = $('loom-grid'); wrap.replaceChildren();
+    TRACKS.forEach((tr, r) => {
+      const row = document.createElement('div'); row.className = 'track';
+      const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'track-lbl'; lbl.textContent = tr.name;
+      lbl.onclick = () => playVoice(tr.id, midiToFreq(SCALES[state.scale].midi[tr.noteIdx]), null, 0.7, 0.25);
+      row.appendChild(lbl);
+      for (let c = 0; c < 16; c++) {
+        const cell = document.createElement('button');
+        cell.type = 'button'; cell.dataset.c = String(c);
+        cell.className = 'cell' + (state.grid[r][c] ? ' on' : (c % 4 === 0 ? ' beat' : ''));
+        cell.setAttribute('aria-pressed', String(!!state.grid[r][c]));
+        cell.setAttribute('aria-label', `${tr.name} step ${c + 1}`);
+        cell.onclick = () => {
+          state.grid[r][c] = state.grid[r][c] ? 0 : 1;
+          if (state.grid[r][c]) playVoice(tr.id, midiToFreq(SCALES[state.scale].midi[tr.noteIdx]), null, 0.55, (c + 0.5) / 16);
+          renderGrid(); updateFingerprint();
+        };
+        row.appendChild(cell);
+      }
+      wrap.appendChild(row);
+    });
+    if (state.playing) highlightStep(state.step);
+  }
+
+  function highlightStep(idx) {
+    document.querySelectorAll('#loom-grid .cell').forEach(el => el.classList.toggle('now', Number(el.dataset.c) === idx));
+  }
+
+  function patternPayload() {
+    return { schema: 'pointcast.block-organ/v1', name: cleanText($('groove-name').value || 'Untitled Groove', 40), scale: state.scale, bpm: state.bpm, swing: state.swing, steps: state.grid.map(r => r.join('')), block: state.activeBlock ? state.activeBlock.height : null };
+  }
+
+  async function updateFingerprint() {
+    try {
+      const dig = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(patternPayload())));
+      state.sha256 = Array.from(new Uint8Array(dig)).map(b => b.toString(16).padStart(2, '0')).join('');
+      $('hash-pill').textContent = `sha256: ${state.sha256.slice(0, 12)}…`;
+    } catch { $('hash-pill').textContent = 'sha256: local'; }
+  }
+
+  const loadSaved = () => { try { const a = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); return Array.isArray(a) ? a.slice(0, MAX_SAVED) : []; } catch { return []; } };
+  const saveList = list => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_SAVED))); } catch {} };
+
+  function renderSaved() {
+    const list = loadSaved();
+    $('saved-count').textContent = `${list.length} / ${MAX_SAVED}`;
+    const wrap = $('saved-list'); wrap.replaceChildren();
+    if (!list.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No kept grooves yet. Shape a pattern and press Keep.'; wrap.appendChild(p); return; }
+    list.forEach((g, idx) => {
+      const row = document.createElement('div'); row.className = 'saved-row';
+      const open = document.createElement('button'); open.type = 'button'; open.className = 'saved-open';
+      open.textContent = `${g.name} · ${g.bpm} BPM · ${(g.sha256 || '').slice(0, 8)}`;
+      open.onclick = () => {
+        state.scale = SCALES[g.scale] ? g.scale : 'pacific'; state.bpm = Number(g.bpm) || 104; state.swing = Boolean(g.swing);
+        state.grid = g.steps.map(s => s.split('').map(ch => ch === '1' ? 1 : 0));
+        $('scale-sel').value = state.scale; $('bpm-slider').value = String(state.bpm); $('bpm-val').textContent = String(state.bpm);
+        $('swing-btn').textContent = `Swing: ${state.swing ? 'On' : 'Off'}`; $('groove-name').value = g.name;
+        renderChimeDeck(); renderGrid(); updateFingerprint();
+        $('keep-status').textContent = `Reopened "${g.name}".`;
+      };
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'saved-del'; del.textContent = '×'; del.setAttribute('aria-label', `Delete ${g.name}`);
+      del.onclick = () => { saveList(loadSaved().filter((_, i) => i !== idx)); renderSaved(); };
+      row.append(open, del); wrap.appendChild(row);
+    });
+  }
+
+  async function fetchChain(quiet = false) {
+    try {
+      const stRes = await fetch(API + '/status', { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!stRes.ok) throw new Error();
+      const st = await stRes.json();
+      if (st.genesis_hash !== GENESIS) { $('chain-status').textContent = 'GENESIS CHANGED'; $('chain-dot').style.background = 'var(--hot)'; return; }
+      const prev = state.tipHeight; state.tipHeight = Number(st.height) || 0;
+      $('chain-status').textContent = `Devnet-2 #${state.tipHeight.toLocaleString()}`;
+      $('chain-dot').style.background = 'var(--green)';
+      if (state.watching && prev > 0 && state.tipHeight > prev) ringBlockChord({ height: state.tipHeight, hash: st.tip_hash || '', label: 'New sealed block' }, false);
+      if (!quiet || !state.blocks.length || state.tipHeight > prev) {
+        const fdRes = await fetch(API + '/feed?limit=10', { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (fdRes.ok) {
+          const fd = await fdRes.json();
+          state.blocks = (fd.blocks || []).map(b => {
+            const tx = (b.txs || [])[0] || {}, p = tx.payload || {};
+            return { height: Number(b.height) || 0, hash: cleanText(b.hash || '', 64), channel: cleanText(p.channel || tx.kind || 'BLOCK', 16), label: cleanText(p.title || tx.kind || 'Sealed block', 64) };
+          }).filter(b => b.height > 0);
+          renderBlockTape();
+        }
+      }
+    } catch {
+      $('chain-status').textContent = 'Offline Synth Mode'; $('chain-dot').style.background = 'var(--amber)';
+      if (!state.blocks.length) {
+        state.blocks = [
+          { height: 19230, hash: '77a2b4c0e06eac0cc3d1cb93454d7f8d78932d4a456a0874625cf2f00b978320', channel: 'ART',    label: 'Nouns Money — Sunny Side' },
+          { height: 19224, hash: '6dba160ddb90d1fd9e01742943e8acc5260d571a91dc3838ebf8d8cce9120c50', channel: 'ART',    label: 'Nouns Money — DDB ’60s' },
+          { height: 19223, hash: 'e70d0b42688b8b67bb0f02f62bd319435bf21c673a2f02a4e2854304b9ea2275', channel: 'NOTARY', label: 'DDB ’60s Notary Stamp' },
+          { height: 19218, hash: '9f059c64abbf58a298223ec82f893df6dd29778c54ac64b9c41060048fee740a', channel: 'NOTARY', label: 'Small Ads Notary Stamp' },
+        ];
+        renderBlockTape();
+      }
+    }
+  }
+
+  function renderBlockTape() {
+    const wrap = $('block-tape'); wrap.replaceChildren();
+    state.blocks.forEach(b => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tape-btn';
+      const left = document.createElement('div'); left.style.minWidth = '0';
+      const t1 = document.createElement('div'); t1.className = 'mono'; t1.textContent = `#${b.height.toLocaleString()} · ${b.channel}`;
+      const t2 = document.createElement('div'); t2.className = 'lbl'; t2.textContent = b.label;
+      left.append(t1, t2);
+      const tag = document.createElement('span'); tag.className = 'mono muted'; tag.textContent = '♫ Ring';
+      btn.append(left, tag);
+      btn.onclick = () => ringBlockChord(b, true);
+      wrap.appendChild(btn);
+    });
+  }
+
+  const canvas = $('scope'), c2d = canvas.getContext('2d');
+  const getCol = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  function drawScope() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.clientWidth || 600, h = canvas.clientHeight || 150;
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) { canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr); }
+    c2d.setTransform(dpr, 0, 0, dpr, 0, 0); c2d.clearRect(0, 0, w, h);
+    c2d.strokeStyle = getCol('--rule') || '#d8d3c5'; c2d.globalAlpha = 0.5; c2d.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) { const y = (h / 4) * i; c2d.beginPath(); c2d.moveTo(0, y); c2d.lineTo(w, y); c2d.stroke(); }
+    const pal = [getCol('--hot'), getCol('--green'), getCol('--blue'), getCol('--amber')], rm = reducedMotion();
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      c2d.beginPath(); c2d.arc(rp.x * w, h * 0.54, rm ? Math.min(rp.maxR * 0.45, 36) : rp.r, 0, Math.PI * 2);
+      c2d.strokeStyle = pal[rp.hueIdx % pal.length] || '#d94826'; c2d.globalAlpha = Math.max(0, rp.alpha); c2d.lineWidth = 2; c2d.stroke();
+      rp.r += rm ? 2.5 : 1.7; rp.alpha -= rm ? 0.05 : 0.018;
+      if (rp.alpha <= 0) ripples.splice(i, 1);
+    }
+    if (analyser && freqBuf) {
+      analyser.getByteTimeDomainData(freqBuf);
+      c2d.beginPath(); c2d.strokeStyle = pal[0] || '#d94826'; c2d.globalAlpha = 0.9; c2d.lineWidth = 2;
+      for (let i = 0; i < freqBuf.length; i++) {
+        const x = (i / (freqBuf.length - 1)) * w, y = h * 0.54 + ((freqBuf[i] - 128) / 128) * (h * 0.36);
+        if (i === 0) c2d.moveTo(x, y); else c2d.lineTo(x, y);
+      }
+      c2d.stroke();
+    }
+    c2d.globalAlpha = 1; requestAnimationFrame(drawScope);
+  }
+
+  $('play-btn').onclick = togglePlay;
+  $('seed-block-btn').onclick = () => state.blocks.length ? ringBlockChord(state.blocks[0], true) : weaveHashIntoGrid(GENESIS);
+  $('random-btn').onclick = () => { weaveHashIntoGrid(Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, '0')).join('')); $('now-playing').textContent = 'Shuffled fresh harmonic pattern'; };
+  $('clear-btn').onclick = () => { state.grid = state.grid.map(r => r.map(() => 0)); renderGrid(); updateFingerprint(); };
+  $('scale-sel').onchange = e => { state.scale = e.target.value; renderChimeDeck(); updateFingerprint(); };
+  $('bpm-slider').oninput = e => { state.bpm = Number(e.target.value); $('bpm-val').textContent = String(state.bpm); updateFingerprint(); };
+  $('swing-btn').onclick = () => { state.swing = !state.swing; $('swing-btn').textContent = `Swing: ${state.swing ? 'On' : 'Off'}`; updateFingerprint(); };
+  $('watch-btn').onclick = () => {
+    ensureAudio(); state.watching = !state.watching; $('watch-btn').textContent = `Live Watch: ${state.watching ? 'On' : 'Off'}`;
+    clearInterval(state.watchTimer);
+    if (state.watching) { state.watchTimer = setInterval(() => fetchChain(true), 6000); $('now-playing').textContent = 'Listening for new Devnet-2 blocks every 6s…'; }
+  };
+  $('refresh-chain-btn').onclick = () => fetchChain(false);
+  document.querySelectorAll('.voice-btn').forEach(btn => {
+    btn.onclick = () => { state.voice = btn.dataset.voice; document.querySelectorAll('.voice-btn').forEach(b => b.classList.toggle('primary', b.dataset.voice === state.voice)); };
+  });
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.onclick = () => {
+      const p = PRESETS[btn.dataset.preset]; if (!p) return;
+      state.scale = p.scale; state.bpm = p.bpm; state.swing = p.swing; state.grid = p.grid.map(r => r.slice());
+      $('scale-sel').value = state.scale; $('bpm-slider').value = String(state.bpm); $('bpm-val').textContent = String(state.bpm);
+      $('swing-btn').textContent = `Swing: ${state.swing ? 'On' : 'Off'}`; $('groove-name').value = p.name;
+      renderChimeDeck(); renderGrid(); updateFingerprint(); $('now-playing').textContent = `Loaded preset: ${p.name}`;
+    };
+  });
+  $('keep-btn').onclick = async () => {
+    await updateFingerprint();
+    const item = { ...patternPayload(), sha256: state.sha256, savedAt: new Date().toISOString() };
+    saveList([item, ...loadSaved().filter(g => g.sha256 !== item.sha256)]);
+    renderSaved(); $('keep-status').textContent = `Kept "${item.name}" (${item.sha256.slice(0, 10)}…).`;
+  };
+  $('copy-card-btn').onclick = async () => {
+    await updateFingerprint(); const p = patternPayload();
+    const card = ['block-organ/v1', `name: ${p.name}`, `scale: ${p.scale} · ${p.bpm} BPM · swing=${p.swing ? 'on' : 'off'}`, ...(p.block ? [`block: #${p.block} (pointcast-devnet-2)`] : []), `bell:   ${p.steps[0].replace(/0/g,'·').replace(/1/g,'●')}`, `rhodes: ${p.steps[1].replace(/0/g,'·').replace(/1/g,'●')}`, `wood:   ${p.steps[2].replace(/0/g,'·').replace(/1/g,'●')}`, `pulse:  ${p.steps[3].replace(/0/g,'·').replace(/1/g,'●')}`, `sha256: ${state.sha256}`].join('\n');
+    try { await navigator.clipboard.writeText(card); $('keep-status').textContent = 'Copied Groove Card — paste on Loom or stamp on /chain/notary/.'; }
+    catch { $('keep-status').textContent = `SHA-256: ${state.sha256}`; }
+  };
+  $('groove-name').oninput = updateFingerprint;
+  window.addEventListener('keydown', e => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); return; }
+    const i = KEYS.indexOf(e.key.toUpperCase());
+    if (i !== -1 && !e.repeat) {
+      const sc = SCALES[state.scale];
+      playVoice(state.voice, midiToFreq(sc.midi[i]), null, 0.72, (i + 0.5) / 8);
+      const b = document.querySelector(`#chime-deck [data-note-idx="${i}"]`);
+      if (b) { b.classList.add('ringing'); setTimeout(() => b.classList.remove('ringing'), 140); }
+      $('now-playing').textContent = `${state.voice.toUpperCase()} · ${sc.notes[i]} (${sc.label})`;
+    }
+  });
+  renderChimeDeck(); renderGrid(); renderSaved(); updateFingerprint(); fetchChain(false); drawScope();
+})();
+</script>
+</body>
+</html>
