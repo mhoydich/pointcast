@@ -634,6 +634,7 @@ function getFilteredPosts() {
 
 function renderFeed() {
   $('following-count').textContent = state.following.size;
+  if ($('composer-form')) $('composer-form').hidden = state.feedTab === 'swarm' || state.feedTab === 'commons';
   $('commons-panel').hidden = state.feedTab !== 'commons';
   if ($('swarm-panel')) $('swarm-panel').hidden = state.feedTab !== 'swarm';
   $('tezos-bridge-bar').hidden = state.feedTab !== 'tezos';

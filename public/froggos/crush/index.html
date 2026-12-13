@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pond Crush — Froggos Match-3 | PointCast</title>
+<meta name="description" content="Candy Crush-style Match-3 starring real minted Tezos Froggos! Match 4 for Striped Lily Beams, L/T for Lotus Bombs, and Match 5 for the Rainbow #1710 Crown Frog across 10 Pond Levels + Endless Zen.">
+<link rel="canonical" href="https://pointcast.xyz/froggos/crush/">
+<meta name="theme-color" content="#13241c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pond Crush — Froggos Match-3 on PointCast">
+<meta property="og:description" content="Match real Tezos Froggos, trigger Striped Beams, Lotus Bombs & Rainbow #1710 cascades across 10 handcrafted pond levels.">
+<meta property="og:image" content="https://pointcast.xyz/chain/posters/froggos/social.jpg">
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{
+  --paper:#f5f0e4;--card:#fbf8f0;--pond:#112219;--pond-2:#193527;--lily:#2f6c47;--mint:#72ad55;
+  --gold:#f0b429;--coral:#e55a3c;--ink:#161614;--muted:#5b574d;--shadow:4px 4px 0 #161614;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+a{color:inherit}
+header{position:sticky;top:0;z-index:30;background:rgba(245,240,228,.95);backdrop-filter:blur(10px);border-bottom:2px solid var(--ink)}
+.hdr-in{max-width:1120px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:900;font-size:15.5px;letter-spacing:-.02em}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--mint);border:2px solid var(--ink)}
+.nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.nav a{text-decoration:none;font-size:12.5px;font-weight:700;padding:5px 10px;border:1.5px solid var(--ink);border-radius:999px;background:var(--card)}
+.nav a:hover,.nav a[aria-current="page"]{background:var(--pond);color:#f5f0e4}
+
+main{max-width:1120px;margin:0 auto;padding:18px 14px 56px;display:grid;grid-template-columns:minmax(0,560px) minmax(260px,1fr);gap:20px;align-items:start}
+@media (max-width:860px){main{grid-template-columns:1fr;justify-items:center}}
+
+/* BOARD COLUMN */
+.board-col{width:100%;max-width:560px;display:flex;flex-direction:column;gap:12px}
+.hud{
+  background:var(--pond);color:#f5f0e4;border:2px solid var(--ink);border-radius:16px;
+  padding:12px 14px;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;
+}
+.hud-block{display:flex;flex-direction:column;gap:2px}
+.hud-block.right{text-align:right;align-items:flex-end}
+.hud-k{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#a8c8a2}
+.hud-v{font-size:24px;font-weight:900;line-height:1.05;letter-spacing:-.03em}
+.moves-pill{
+  background:linear-gradient(180deg,#ffcf56 0%,#e69b1a 100%);color:#1c1406;
+  border:2px solid #fff3c4;border-radius:14px;padding:6px 16px;text-align:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);min-width:84px;
+}
+.moves-pill.low{background:linear-gradient(180deg,#ff745c 0%,#d1341f 100%);color:#fff;animation:pulse .65s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.06)}}
+.moves-pill small{display:block;font-family:var(--mono);font-size:9.5px;font-weight:800;letter-spacing:.08em}
+.moves-pill strong{display:block;font-size:26px;font-weight:900;line-height:1}
+
+.progress-wrap{display:flex;flex-direction:column;gap:5px;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:9px 12px;box-shadow:3px 3px 0 var(--ink)}
+.goal-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:800}
+.stars{font-size:16px;letter-spacing:2px;color:#cfc7b4}
+.stars .lit{color:#e69b1a;text-shadow:0 1px 0 #161614}
+.bar-track{height:11px;border-radius:999px;background:#e5decb;border:1.5px solid var(--ink);overflow:hidden;position:relative}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#52b788,#72ad55,#f0b429);transition:width .25s cubic-bezier(.2,1,.3,1)}
+
+.stage-wrap{
+  position:relative;width:100%;aspect-ratio:1/1;
+  background:radial-gradient(circle at 30% 20%,#1e4733 0%,#122b1f 62%,#0c1d15 100%);
+  border:3px solid var(--ink);border-radius:18px;box-shadow:var(--shadow);
+  padding:8px;overflow:hidden;touch-action:none;user-select:none;
+}
+.stage-wrap.shake{animation:shake .24s ease-in-out}
+@keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-4px,2px)}50%{transform:translate(4px,-2px)}75%{transform:translate(-2px,-3px)}}
+canvas#board{width:100%;height:100%;display:block;border-radius:11px;cursor:pointer}
+
+.banner-pop{
+  position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:5;
+}
+.combo-text{
+  font-size:clamp(28px,7vw,46px);font-weight:900;letter-spacing:-.03em;color:#fff8dc;
+  text-shadow:0 4px 0 #161614, 0 0 24px rgba(240,180,41,.9);
+  opacity:0;transform:scale(.6);transition:none;
+}
+.combo-text.show{animation:comboPop .95s cubic-bezier(.18,1.25,.35,1) forwards}
+@keyframes comboPop{
+  0%{opacity:0;transform:scale(.4) translateY(18px)}
+  24%{opacity:1;transform:scale(1.12) translateY(-6px)}
+  75%{opacity:1;transform:scale(1) translateY(-14px)}
+  100%{opacity:0;transform:scale(.95) translateY(-32px)}
+}
+
+/* OVERLAY (WIN / LOSE) */
+.overlay{
+  position:absolute;inset:0;z-index:10;background:rgba(13,26,19,.86);backdrop-filter:blur(5px);
+  display:none;place-items:center;padding:18px;
+}
+.overlay.open{display:grid}
+.ov-card{
+  background:var(--card);color:var(--ink);border:2.5px solid var(--ink);border-radius:18px;
+  padding:22px 20px;max-width:360px;width:100%;text-align:center;box-shadow:6px 6px 0 var(--ink);
+  display:flex;flex-direction:column;gap:10px;
+}
+.ov-stars{font-size:38px;letter-spacing:6px;line-height:1}
+.ov-card h2{margin:0;font-size:28px;letter-spacing:-.03em}
+.ov-card p{margin:0;font-size:14px;color:var(--muted);line-height:1.45}
+
+/* SIDEBAR */
+.side{width:100%;display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:16px;box-shadow:3px 3px 0 var(--ink);display:flex;flex-direction:column;gap:10px}
+.panel h2{margin:0;font-size:18px;letter-spacing:-.02em}
+.kicker{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--lily)}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  appearance:none;cursor:pointer;font-family:var(--sans);font-weight:800;font-size:13px;
+  padding:9px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);
+  box-shadow:3px 3px 0 var(--ink);transition:transform .08s;
+}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary{background:var(--mint);color:#0f1d13}
+.btn.gold{background:#f7c948;color:#1b1404}
+.btn.dark{background:var(--pond);color:#f5f0e4}
+
+.lvl-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.lvl-btn{
+  appearance:none;cursor:pointer;padding:8px 4px;border-radius:10px;border:1.5px solid var(--ink);
+  background:var(--paper);font-family:var(--mono);font-size:12px;font-weight:800;text-align:center;
+}
+.lvl-btn.active{background:var(--pond);color:#f5f0e4}
+.lvl-btn small{display:block;font-size:10px;color:#d69014;margin-top:2px}
+
+.legend{display:grid;grid-template-columns:1fr;gap:8px;font-size:13px;color:var(--muted);line-height:1.4}
+.legend-item{display:flex;align-items:center;gap:9px;background:var(--paper);padding:7px 9px;border-radius:10px;border:1px solid rgba(22,22,20,.14)}
+.badge-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:900;font-size:15px;border:1.5px solid var(--ink);flex-shrink:0}
+.status{font-family:var(--mono);font-size:11.5px;color:var(--lily);min-height:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hdr-in">
+    <a class="brand" href="/froggos/"><span class="dot"></span>PointCast · POND CRUSH</a>
+    <nav class="nav" aria-label="Froggos navigation">
+      <a href="/froggos/">The Pond</a>
+      <a href="/froggos/crush/" aria-current="page">Pond Crush</a>
+      <a href="/froggos/clash/">Clash of Ponds</a>
+      <a href="/froggos/choir/">Frog Choir</a>
+      <a href="/froggos/play/">Hot Frog</a>
+      <a href="/chain/posters/?edition=froggos">Posters</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="board-col">
+    <div class="hud">
+      <div class="hud-block">
+        <span class="hud-k" id="lvl-kicker">LEVEL 01 · LILY WARMUP</span>
+        <span class="hud-v" id="score-val">0</span>
+      </div>
+      <div class="moves-pill" id="moves-pill">
+        <small>MOVES</small>
+        <strong id="moves-val">22</strong>
+      </div>
+      <div class="hud-block right">
+        <span class="hud-k" id="goal-kicker">TARGET SCORE</span>
+        <span class="hud-v" id="goal-val">2,500</span>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="goal-row">
+        <span id="goal-desc">Score 2,500 pts before moves run out</span>
+        <span class="stars" id="stars-hud"><span>★</span><span>★</span><span>★</span></span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="bar-fill"></div></div>
+    </div>
+
+    <div class="stage-wrap" id="stage-wrap">
+      <canvas id="board" width="640" height="640" aria-label="Pond Crush 8x8 Froggos Match-3 Board"></canvas>
+      <div class="banner-pop"><div class="combo-text" id="combo-text">RIBBITASTIC!</div></div>
+      <div class="overlay" id="overlay">
+        <div class="ov-card">
+          <div class="ov-stars" id="ov-stars">★★★</div>
+          <h2 id="ov-title">Pond Cleared!</h2>
+          <p id="ov-desc">You crushed 4,200 points with 5 moves to spare.</p>
+          <div class="btn-row" style="justify-content:center;margin-top:6px">
+            <button class="btn primary" id="ov-next" type="button">Next Level →</button>
+            <button class="btn" id="ov-retry" type="button">Replay</button>
+          </div>
+          <button class="btn dark" id="ov-loom" type="button" style="margin-top:2px">📣 Post Score to #froggos Loom</button>
+          <div class="status" id="ov-status"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <div class="kicker">POND MAP · 10 LEVELS + ENDLESS ZEN</div>
+      <h2>Choose Your Pond</h2>
+      <div class="lvl-grid" id="lvl-grid"></div>
+      <div class="btn-row">
+        <button class="btn gold" id="btn-zen" type="button">∞ Endless Zen Pond</button>
+        <button class="btn" id="btn-hint" type="button">💡 Hint</button>
+        <button class="btn" id="btn-restart" type="button">↻ Restart</button>
+        <button class="btn" id="btn-sound" type="button">🔊 Sound</button>
+      </div>
+      <div class="status" id="side-status">Swipe or tap two adjacent Froggos to swap!</div>
+    </div>
+
+    <div class="panel">
+      <div class="kicker">POWER-UP FROGS · BELOVED MATCH-3 RULES</div>
+      <h2>Special Combos</h2>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="badge-icon" style="background:#56c271">↔</div>
+          <div><b>Match 4 → Striped Lily Frog</b><br>Clears an entire row or column in a glowing pond beam.</div>
+        </div>
+        <div class="legend-item">
+          <div class="badge-icon" style="background:#f4a236">💥</div>
+          <div><b>L or T Match → Lotus Bomb Frog</b><br>Detonates a giant 3×3 splash crater around itself!</div>
+        </div>
+        <div class="legend-item">
+          <div class="badge-icon" style="background:linear-gradient(135deg,#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#9d4edd);color:#fff">👑</div>
+          <div><b>Match 5 → Rainbow #1710 Crown</b><br>Swap with ANY frog to zap every single one of that type off the board!</div>
+        </div>
+        <div class="legend-item">
+          <div class="badge-icon" style="background:#3a7ca5;color:#fff">⚡</div>
+          <div><b>Swap 2 Specials → Mega Combo</b><br>Striped + Bomb blasts a 3-wide giant cross. Crown + Striped turns all matching frogs striped!</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const N = 8;
+  const FROG_ORIGIN = 'https://froggos.mhoydich.workers.dev';
+  // 6 ultra-distinct real minted Tezos Froggos with crisp gem-ring color coding
+  const FROGS = [
+    { id: 1710, name: 'EVA #1710',  ring: '#e65a37', bg: '#fce2d8', glyph: '●' }, // Vermilion Orange
+    { id: 420,  name: 'Sage #420',  ring: '#38a169', bg: '#d9f5e5', glyph: '▲' }, // Emerald Green
+    { id: 777,  name: 'Sky #777',   ring: '#2b7de9', bg: '#d8eaff', glyph: '◆' }, // Cobalt Blue
+    { id: 2360, name: 'Gold #2360', ring: '#e09f1f', bg: '#fff2cc', glyph: '★' }, // Honey Gold
+    { id: 1648, name: 'Plum #1648', ring: '#8a4fff', bg: '#ece0ff', glyph: '■' }, // Royal Purple
+    { id: 2078, name: 'Rose #2078', ring: '#e04882', bg: '#ffdce9', glyph: '♥' }, // Berry Pink
+  ];
+
+  const LEVELS = [
+    { id: 1,  name: 'Lily Warmup',     moves: 22, type: 'score', target: 2400,  mud: 0,  desc: 'Score 2,400 pts in 22 moves' },
+    { id: 2,  name: 'Muddy Pads',      moves: 24, type: 'mud',   target: 2800,  mud: 12, desc: 'Clear all 12 muddy lily pads' },
+    { id: 3,  name: 'EVA-01 Harvest',  moves: 24, type: 'frog0', target: 18,    mud: 0,  desc: 'Collect 18 Froggo #1710 tiles' },
+    { id: 4,  name: 'Swamp Cascade',   moves: 25, type: 'score', target: 5200,  mud: 0,  desc: 'Hit 5,200 pts with chain combos' },
+    { id: 5,  name: 'Center Marsh',    moves: 26, type: 'mud',   target: 4500,  mud: 16, desc: 'Clear the 4×4 center mud square' },
+    { id: 6,  name: 'Double Ribbit',   moves: 26, type: 'frog0', target: 26,    mud: 0,  desc: 'Collect 26 Froggo #1710 tiles' },
+    { id: 7,  name: 'Crossroads Pond', moves: 28, type: 'mud',   target: 6000,  mud: 20, desc: 'Clear all 20 muddy pads' },
+    { id: 8,  name: 'Combo Fever',     moves: 25, type: 'score', target: 8500,  mud: 0,  desc: 'Score 8,500 pts using Specials' },
+    { id: 9,  name: 'Deep Bayou',      moves: 30, type: 'mud',   target: 7500,  mud: 28, desc: 'Clear all 28 muddy pads' },
+    { id: 10, name: 'King of the Pond',moves: 30, type: 'score', target: 12000, mud: 16, desc: 'Score 12,000 pts & survive the marsh' },
+  ];
+
+  // Load real Froggo images cleanly
+  const frogImgs = FROGS.map(f => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.src = `${FROG_ORIGIN}/img/${f.id}`;
+    return im;
+  });
+
+  // Web Audio sound effects (ascending pentatonic chimes like Candy Crush!)
+  let ac = null, soundOn = true;
+  function getAC() {
+    if (!soundOn) return null;
+    if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }
+    if (ac && ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  const SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+  function playMatchSfx(combo = 1, big = false) {
+    const ctx = getAC(); if (!ctx) return;
+    const t = ctx.currentTime;
+    const base = SCALE[Math.min(SCALE.length - 1, combo - 1)];
+    const notes = big ? [base, base * 1.25, base * 1.5] : [base, base * 1.25];
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = big ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(f, t + i * 0.045);
+      g.gain.setValueAtTime(0.001, t + i * 0.045);
+      g.gain.linearRampToValueAtTime(0.18, t + i * 0.045 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + (big ? 0.36 : 0.22));
+      o.connect(g).connect(ctx.destination);
+      o.start(t + i * 0.045); o.stop(t + i * 0.045 + 0.38);
+    });
+  }
+  function playSwapSfx(ok = true) {
+    const ctx = getAC(); if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(ok ? 360 : 210, t);
+    o.frequency.exponentialRampToValueAtTime(ok ? 520 : 140, t + 0.09);
+    g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.11);
+  }
+  function playWinSfx() {
+    const ctx = getAC(); if (!ctx) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const t = ctx.currentTime + i * 0.09;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.46);
+    });
+  }
+
+  // Persistent progress
+  const STORAGE_KEY = 'pc_pond_crush_v1';
+  let save = { stars: {}, best: {} };
+  try { const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); if (raw.stars) save = raw; } catch {}
+  function persist() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch {} }
+
+  // Game state
+  let levelIdx = 0;
+  let zenMode = false;
+  let grid = [];        // N x N of { type: 0..5, special: null|'h'|'v'|'bomb'|'rainbow', x, y, scale, alpha }
+  let mud = [];         // N x N of 0|1 (jelly pads to clear)
+  let score = 0, moves = 22, frog0Count = 0, combo = 0;
+  let busy = false, ended = false;
+  let selected = null, dragStart = null;
+  let hintPair = null, lastActionMs = performance.now();
+  let particles = [], floaters = [], beams = [];
+
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const CELL = canvas.width / N;
+
+  function makeTile(r, c, type, special = null, startRow = r) {
+    return { type, special, x: c * CELL, y: startRow * CELL, tx: c * CELL, ty: r * CELL, scale: 1, alpha: 1 };
+  }
+
+  function buildMudLayout(lvl) {
+    const m = Array.from({ length: N }, () => Array(N).fill(0));
+    if (!lvl.mud) return m;
+    if (lvl.id === 2) {
+      for (let r = 2; r <= 5; r++) for (let c = 2; c <= 4; c++) m[r][c] = 1;
+    } else if (lvl.id === 5 || lvl.id === 10) {
+      for (let r = 2; r <= 5; r++) for (let c = 2; c <= 5; c++) m[r][c] = 1;
+    } else if (lvl.id === 7) {
+      for (let i = 1; i < 7; i++) { m[i][3] = 1; m[i][4] = 1; m[3][i] = 1; m[4][i] = 1; }
+    } else {
+      let placed = 0;
+      for (let r = 1; r < 7 && placed < lvl.mud; r++) {
+        for (let c = 1; c < 7 && placed < lvl.mud; c++) {
+          if ((r + c) % 2 === 0 || placed < lvl.mud - 8) { m[r][c] = 1; placed++; }
+        }
+      }
+    }
+    return m;
+  }
+
+  function startLevel(idx, isZen = false) {
+    zenMode = isZen;
+    levelIdx = idx;
+    const lvl = LEVELS[levelIdx];
+    score = 0; moves = isZen ? 999 : lvl.moves; frog0Count = 0; combo = 0;
+    busy = false; ended = false; selected = null; hintPair = null;
+    particles = []; floaters = []; beams = [];
+    mud = isZen ? Array.from({ length: N }, () => Array(N).fill(0)) : buildMudLayout(lvl);
+
+    grid = Array.from({ length: N }, () => Array(N).fill(null));
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        let t;
+        do { t = Math.floor(Math.random() * FROGS.length); }
+        while ((c >= 2 && grid[r][c-1].type === t && grid[r][c-2].type === t) ||
+               (r >= 2 && grid[r-1][c].type === t && grid[r-2][c].type === t));
+        grid[r][c] = makeTile(r, c, t, null, r - 2 - Math.random() * 2);
+      }
+    }
+    if (!findAllValidMoves().length) shuffleBoard(false);
+    document.getElementById('overlay').classList.remove('open');
+    lastActionMs = performance.now();
+    renderLevelMap();
+    updateHud();
+  }
+
+  function mudRemaining() {
+    let cnt = 0;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (mud[r][c]) cnt++;
+    return cnt;
+  }
+
+  function getStarsForScore(s, target) {
+    if (s >= target * 1.8) return 3;
+    if (s >= target * 1.35) return 2;
+    if (s >= target) return 1;
+    return 0;
+  }
+
+  function updateHud() {
+    const lvl = LEVELS[levelIdx];
+    document.getElementById('lvl-kicker').textContent = zenMode ? 'ENDLESS ZEN POND' : `LEVEL ${String(lvl.id).padStart(2, '0')} · ${lvl.name.toUpperCase()}`;
+    document.getElementById('score-val').textContent = score.toLocaleString();
+    document.getElementById('moves-val').textContent = zenMode ? '∞' : moves;
+    document.getElementById('moves-pill').classList.toggle('low', !zenMode && moves <= 5);
+
+    let pct = 0;
+    if (zenMode) {
+      document.getElementById('goal-kicker').textContent = 'BEST ZEN';
+      const best = Math.max(score, save.best.zen || 0);
+      save.best.zen = best;
+      document.getElementById('goal-val').textContent = best.toLocaleString();
+      document.getElementById('goal-desc').textContent = 'Unlimited moves — chase massive cascades & Rainbow #1710 combos!';
+      pct = Math.min(100, (score % 5000) / 50);
+    } else if (lvl.type === 'mud') {
+      const rem = mudRemaining();
+      const total = Math.max(1, buildMudLayout(lvl).flat().reduce((a, b) => a + b, 0));
+      document.getElementById('goal-kicker').textContent = 'MUD LEFT';
+      document.getElementById('goal-val').textContent = rem;
+      document.getElementById('goal-desc').textContent = `${lvl.desc} (${total - rem}/${total} clean)`;
+      pct = Math.round(((total - rem) / total) * 100);
+    } else if (lvl.type === 'frog0') {
+      document.getElementById('goal-kicker').textContent = 'FROGGOS #1710';
+      document.getElementById('goal-val').textContent = `${Math.min(frog0Count, lvl.target)}/${lvl.target}`;
+      document.getElementById('goal-desc').textContent = lvl.desc;
+      pct = Math.min(100, Math.round((frog0Count / lvl.target) * 100));
+    } else {
+      document.getElementById('goal-kicker').textContent = 'TARGET SCORE';
+      document.getElementById('goal-val').textContent = lvl.target.toLocaleString();
+      document.getElementById('goal-desc').textContent = lvl.desc;
+      pct = Math.min(100, Math.round((score / lvl.target) * 100));
+    }
+    document.getElementById('bar-fill').style.width = pct + '%';
+
+    const stTarget = lvl.type === 'frog0' ? lvl.target * 140 : lvl.target;
+    const st = getStarsForScore(score, stTarget);
+    const spans = document.getElementById('stars-hud').querySelectorAll('span');
+    spans.forEach((sp, i) => sp.classList.toggle('lit', i < st));
+  }
+
+  function renderLevelMap() {
+    const el = document.getElementById('lvl-grid');
+    el.innerHTML = LEVELS.map((l, i) => {
+      const st = save.stars[l.id] || 0;
+      const starStr = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '···';
+      return `<button type="button" class="lvl-btn ${!zenMode && i === levelIdx ? 'active' : ''}" data-lvl="${i}">L${l.id}<small>${starStr}</small></button>`;
+    }).join('');
+    el.querySelectorAll('.lvl-btn').forEach(b => b.addEventListener('click', () => startLevel(Number(b.dataset.lvl), false)));
+  }
+
+  function showComboBanner(text) {
+    const el = document.getElementById('combo-text');
+    el.textContent = text;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  function spawnBurst(r, c, color, count = 12) {
+    const cx = (c + 0.5) * CELL, cy = (r + 0.5) * CELL;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 2.2 + Math.random() * 4.2;
+      particles.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.2, r: 4 + Math.random() * 4, color, life: 1 });
+    }
+  }
+  function spawnFloater(r, c, text, color = '#fff8dc') {
+    floaters.push({ x: (c + 0.5) * CELL, y: (r + 0.4) * CELL, text, color, life: 1 });
+  }
+  function addBeam(r, c, dir, color) {
+    beams.push({ r, c, dir, color, life: 1 });
+  }
+
+  function findMatches() {
+    const horiz = [], vert = [];
+    for (let r = 0; r < N; r++) {
+      let c = 0;
+      while (c < N) {
+        const t = grid[r][c];
+        if (!t || t.special === 'rainbow') { c++; continue; }
+        let k = c + 1;
+        while (k < N && grid[r][k] && grid[r][k].special !== 'rainbow' && grid[r][k].type === t.type) k++;
+        if (k - c >= 3) horiz.push({ cells: Array.from({ length: k - c }, (_, i) => [r, c + i]), type: t.type, dir: 'h' });
+        c = k;
+      }
+    }
+    for (let c = 0; c < N; c++) {
+      let r = 0;
+      while (r < N) {
+        const t = grid[r][c];
+        if (!t || t.special === 'rainbow') { r++; continue; }
+        let k = r + 1;
+        while (k < N && grid[k][c] && grid[k][c].special !== 'rainbow' && grid[k][c].type === t.type) k++;
+        if (k - r >= 3) vert.push({ cells: Array.from({ length: k - r }, (_, i) => [r + i, c]), type: t.type, dir: 'v' });
+        r = k;
+      }
+    }
+    return [...horiz, ...vert];
+  }
+
+  function findAllValidMoves() {
+    const list = [];
+    const dirs = [[0, 1], [1, 0]];
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        for (const [dr, dc] of dirs) {
+          const r2 = r + dr, c2 = c + dc;
+          if (r2 >= N || c2 >= N) continue;
+          const a = grid[r][c], b = grid[r2][c2];
+          if (!a || !b) continue;
+          if (a.special === 'rainbow' || b.special === 'rainbow' || (a.special && b.special)) {
+            list.push([[r, c], [r2, c2]]); continue;
+          }
+          grid[r][c] = b; grid[r2][c2] = a;
+          const ok = findMatches().length > 0;
+          grid[r][c] = a; grid[r2][c2] = b;
+          if (ok) list.push([[r, c], [r2, c2]]);
+        }
+      }
+    }
+    return list;
+  }
+
+  function shuffleBoard(announce = true) {
+    const types = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) types.push(grid[r][c].type);
+    for (let attempt = 0; attempt < 25; attempt++) {
+      for (let i = types.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [types[i], types[j]] = [types[j], types[i]];
+      }
+      let k = 0;
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) grid[r][c].type = types[k++];
+      if (findMatches().length === 0 && findAllValidMoves().length > 0) break;
+    }
+    if (announce) showComboBanner('SHUFFLE POND!');
+  }
+
+  const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+  function clearCell(r, c, toClearSet, queue) {
+    if (r < 0 || r >= N || c < 0 || c >= N) return;
+    const key = r + ',' + c;
+    if (toClearSet.has(key)) return;
+    toClearSet.add(key);
+    const tile = grid[r][c];
+    if (!tile) return;
+    if (tile.special === 'h') {
+      addBeam(r, c, 'h', FROGS[tile.type].ring);
+      for (let cc = 0; cc < N; cc++) queue.push([r, cc]);
+    } else if (tile.special === 'v') {
+      addBeam(r, c, 'v', FROGS[tile.type].ring);
+      for (let rr = 0; rr < N; rr++) queue.push([rr, c]);
+    } else if (tile.special === 'bomb') {
+      addBeam(r, c, 'bomb', '#f4a236');
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) queue.push([r + dr, c + dc]);
+    } else if (tile.special === 'rainbow') {
+      const targetType = Math.floor(Math.random() * FROGS.length);
+      for (let rr = 0; rr < N; rr++) for (let cc = 0; cc < N; cc++) {
+        if (grid[rr][cc] && grid[rr][cc].type === targetType) queue.push([rr, cc]);
+      }
+    }
+  }
+
+  async function resolveMatches(swapOrigin = null) {
+    combo = 0;
+    while (true) {
+      const groups = findMatches();
+      if (!groups.length) break;
+      combo++;
+      const cellCount = new Map();
+      groups.forEach(g => g.cells.forEach(([r, c]) => cellCount.set(r + ',' + c, (cellCount.get(r + ',' + c) || 0) + 1)));
+
+      // Determine special spawns (match 5 -> rainbow, L/T -> bomb, match 4 -> striped)
+      const spawns = [];
+      const usedForSpawn = new Set();
+      for (const g of groups) {
+        const pick = (swapOrigin && g.cells.find(([r, c]) => (r === swapOrigin[0][0] && c === swapOrigin[0][1]) || (r === swapOrigin[1][0] && c === swapOrigin[1][1]))) || g.cells[Math.floor(g.cells.length / 2)];
+        const pKey = pick[0] + ',' + pick[1];
+        if (usedForSpawn.has(pKey)) continue;
+        const hasIntersect = g.cells.some(([r, c]) => cellCount.get(r + ',' + c) > 1);
+        if (g.cells.length >= 5) {
+          spawns.push({ r: pick[0], c: pick[1], type: g.type, special: 'rainbow' });
+          usedForSpawn.add(pKey);
+        } else if (hasIntersect) {
+          const inter = g.cells.find(([r, c]) => cellCount.get(r + ',' + c) > 1) || pick;
+          const iKey = inter[0] + ',' + inter[1];
+          if (!usedForSpawn.has(iKey)) {
+            spawns.push({ r: inter[0], c: inter[1], type: g.type, special: 'bomb' });
+            usedForSpawn.add(iKey);
+          }
+        } else if (g.cells.length === 4) {
+          spawns.push({ r: pick[0], c: pick[1], type: g.type, special: g.dir === 'h' ? 'v' : 'h' });
+          usedForSpawn.add(pKey);
+        }
+      }
+      swapOrigin = null;
+
+      // Collect all cells to blast including chained specials
+      const cleared = new Set();
+      const q = [];
+      groups.forEach(g => g.cells.forEach(([r, c]) => q.push([r, c])));
+      while (q.length) {
+        const [r, c] = q.shift();
+        clearCell(r, c, cleared, q);
+      }
+
+      const gained = cleared.size * 60 * combo + (spawns.length * 150);
+      score += gained;
+      playMatchSfx(combo, cleared.size >= 6 || spawns.length > 0);
+      if (combo >= 2 || cleared.size >= 6) {
+        const words = ['', '', 'RIBBIT COMBO ×2!', 'SWEET SPLASH ×3!', 'PONDTASTIC ×4!', 'DIVINE CROAK!'];
+        showComboBanner(words[Math.min(words.length - 1, combo)] || `MEGA CASCADE ×${combo}!`);
+        const sw = document.getElementById('stage-wrap');
+        sw.classList.remove('shake'); void sw.offsetWidth; sw.classList.add('shake');
+      }
+
+      // Pop visuals + score floaters + clear mud
+      let avgR = 0, avgC = 0;
+      for (const k of cleared) {
+        const [r, c] = k.split(',').map(Number);
+        avgR += r; avgC += c;
+        const tile = grid[r][c];
+        if (tile) {
+          if (tile.type === 0) frog0Count++;
+          spawnBurst(r, c, FROGS[tile.type].ring, 9);
+        }
+        if (mud[r][c]) { mud[r][c] = 0; score += 120; spawnBurst(r, c, '#8b6844', 8); }
+        grid[r][c] = null;
+      }
+      spawnFloater(avgR / cleared.size, avgC / cleared.size, `+${gained}`, combo >= 2 ? '#ffcf56' : '#fff8dc');
+
+      // Re-insert newly forged special Froggos!
+      for (const sp of spawns) {
+        grid[sp.r][sp.c] = makeTile(sp.r, sp.c, sp.type, sp.special, sp.r);
+        grid[sp.r][sp.c].scale = 1.35;
+      }
+
+      updateHud();
+      await sleep(210);
+      applyGravity();
+      await sleep(250);
+    }
+    if (!findAllValidMoves().length) shuffleBoard(true);
+    checkEndState();
+  }
+
+  function applyGravity() {
+    for (let c = 0; c < N; c++) {
+      let write = N - 1;
+      for (let r = N - 1; r >= 0; r--) {
+        if (grid[r][c]) {
+          if (write !== r) {
+            grid[write][c] = grid[r][c];
+            grid[r][c] = null;
+          }
+          grid[write][c].tx = c * CELL;
+          grid[write][c].ty = write * CELL;
+          write--;
+        }
+      }
+      let spawnOffset = 1;
+      for (let r = write; r >= 0; r--) {
+        const t = Math.floor(Math.random() * FROGS.length);
+        grid[r][c] = makeTile(r, c, t, null, -spawnOffset);
+        grid[r][c].ty = r * CELL;
+        spawnOffset++;
+      }
+    }
+  }
+
+  async function trySwap(r1, c1, r2, c2) {
+    if (busy || ended) return;
+    if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+    busy = true;
+    selected = null;
+    hintPair = null;
+    lastActionMs = performance.now();
+
+    const a = grid[r1][c1], b = grid[r2][c2];
+    grid[r1][c1] = b; grid[r2][c2] = a;
+    a.tx = c2 * CELL; a.ty = r2 * CELL;
+    b.tx = c1 * CELL; b.ty = r1 * CELL;
+    playSwapSfx(true);
+    await sleep(170);
+
+    // Special + Special or Rainbow combos!
+    if (a.special === 'rainbow' || b.special === 'rainbow' || (a.special && b.special)) {
+      if (!zenMode) moves--;
+      const cleared = new Set(), q = [];
+      if (a.special === 'rainbow' || b.special === 'rainbow') {
+        const other = a.special === 'rainbow' ? b : a;
+        const targetType = other.type;
+        const bonusSpecial = other.special && other.special !== 'rainbow' ? other.special : null;
+        showComboBanner('👑 RAINBOW #1710 BLAST!');
+        q.push([r1, c1], [r2, c2]);
+        for (let rr = 0; rr < N; rr++) for (let cc = 0; cc < N; cc++) {
+          if (grid[rr][cc] && grid[rr][cc].type === targetType) {
+            if (bonusSpecial) grid[rr][cc].special = Math.random() < 0.5 ? 'h' : 'v';
+            q.push([rr, cc]);
+          }
+        }
+      } else {
+        // Striped + Bomb / Striped + Striped giant cross!
+        showComboBanner('⚡ MEGA POND CROSS!');
+        for (let d = -1; d <= 1; d++) {
+          for (let i = 0; i < N; i++) {
+            q.push([r2 + d, i]); q.push([i, c2 + d]);
+          }
+        }
+        addBeam(r2, c2, 'h', '#ffcf56');
+        addBeam(r2, c2, 'v', '#ffcf56');
+      }
+      while (q.length) { const [rr, cc] = q.shift(); clearCell(rr, cc, cleared, q); }
+      const pts = cleared.size * 95;
+      score += pts;
+      playMatchSfx(5, true);
+      for (const k of cleared) {
+        const [rr, cc] = k.split(',').map(Number);
+        const t = grid[rr][cc];
+        if (t) { if (t.type === 0) frog0Count++; spawnBurst(rr, cc, FROGS[t.type].ring, 10); }
+        if (mud[rr][cc]) { mud[rr][cc] = 0; score += 120; }
+        grid[rr][cc] = null;
+      }
+      spawnFloater(r2, c2, `+${pts}`, '#ffcf56');
+      updateHud();
+      await sleep(220);
+      applyGravity();
+      await sleep(250);
+      await resolveMatches();
+      busy = false;
+      return;
+    }
+
+    const m = findMatches();
+    if (!m.length) {
+      // Bounce back!
+      playSwapSfx(false);
+      grid[r1][c1] = a; grid[r2][c2] = b;
+      a.tx = c1 * CELL; a.ty = r1 * CELL;
+      b.tx = c2 * CELL; b.ty = r2 * CELL;
+      await sleep(160);
+      busy = false;
+      return;
+    }
+
+    if (!zenMode) moves--;
+    updateHud();
+    await resolveMatches([[r1, c1], [r2, c2]]);
+    busy = false;
+  }
+
+  function checkEndState() {
+    if (zenMode || ended) return;
+    const lvl = LEVELS[levelIdx];
+    const won = (lvl.type === 'score' && score >= lvl.target) ||
+                (lvl.type === 'mud' && mudRemaining() === 0) ||
+                (lvl.type === 'frog0' && frog0Count >= lvl.target);
+    if (won) {
+      ended = true;
+      const bonus = moves * 180;
+      score += bonus;
+      const stTarget = lvl.type === 'frog0' ? lvl.target * 140 : lvl.target;
+      const stars = Math.max(1, getStarsForScore(score, stTarget));
+      save.stars[lvl.id] = Math.max(save.stars[lvl.id] || 0, stars);
+      save.best[lvl.id] = Math.max(save.best[lvl.id] || 0, score);
+      persist();
+      updateHud();
+      renderLevelMap();
+      playWinSfx();
+      document.getElementById('ov-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      document.getElementById('ov-title').textContent = `Level ${lvl.id} Crushed!`;
+      document.getElementById('ov-desc').textContent = `Score: ${score.toLocaleString()} (includes +${bonus.toLocaleString()} unused moves bonus).`;
+      document.getElementById('ov-next').style.display = levelIdx < LEVELS.length - 1 ? '' : 'none';
+      document.getElementById('ov-status').textContent = '';
+      document.getElementById('overlay').classList.add('open');
+    } else if (moves <= 0) {
+      ended = true;
+      document.getElementById('ov-stars').textContent = '☆☆☆';
+      document.getElementById('ov-title').textContent = 'Out of Moves!';
+      document.getElementById('ov-desc').textContent = `You reached ${score.toLocaleString()} pts — one more splash will do it!`;
+      document.getElementById('ov-next').style.display = 'none';
+      document.getElementById('ov-status').textContent = '';
+      document.getElementById('overlay').classList.add('open');
+    }
+  }
+
+  // Input handling (click OR swipe on phone & desktop)
+  function cellFromPointer(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const c = Math.floor(x / CELL), r = Math.floor(y / CELL);
+    if (r < 0 || r >= N || c < 0 || c >= N) return null;
+    return [r, c];
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (busy || ended) return;
+    getAC();
+    const cell = cellFromPointer(e);
+    if (!cell) return;
+    dragStart = { r: cell[0], c: cell[1], x: e.clientX, y: e.clientY };
+    if (selected) {
+      const [sr, sc] = selected;
+      if (sr === cell[0] && sc === cell[1]) { selected = null; return; }
+      if (Math.abs(sr - cell[0]) + Math.abs(sc - cell[1]) === 1) {
+        dragStart = null;
+        trySwap(sr, sc, cell[0], cell[1]);
+        return;
+      }
+    }
+    selected = cell;
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragStart || busy || ended) return;
+    const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+    if (Math.hypot(dx, dy) < 22) return;
+    const { r, c } = dragStart;
+    dragStart = null;
+    if (Math.abs(dx) > Math.abs(dy)) trySwap(r, c, r, c + (dx > 0 ? 1 : -1));
+    else trySwap(r, c, r + (dy > 0 ? 1 : -1), c);
+  });
+  window.addEventListener('pointerup', () => { dragStart = null; });
+
+  // Buttons
+  document.getElementById('btn-zen').addEventListener('click', () => startLevel(levelIdx, true));
+  document.getElementById('btn-restart').addEventListener('click', () => startLevel(levelIdx, zenMode));
+  document.getElementById('btn-sound').addEventListener('click', (e) => {
+    soundOn = !soundOn;
+    e.target.textContent = soundOn ? '🔊 Sound' : '🔇 Muted';
+  });
+  document.getElementById('btn-hint').addEventListener('click', () => {
+    const valid = findAllValidMoves();
+    if (valid.length) hintPair = valid[0];
+  });
+  document.getElementById('ov-next').addEventListener('click', () => startLevel(Math.min(LEVELS.length - 1, levelIdx + 1), false));
+  document.getElementById('ov-retry').addEventListener('click', () => startLevel(levelIdx, zenMode));
+  document.getElementById('ov-loom').addEventListener('click', async () => {
+    const st = document.getElementById('ov-status');
+    st.textContent = 'Posting score to #froggos Loom…';
+    try {
+      const r = await fetch('/api/loom', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: '#froggos',
+          from: { name: 'pond-crusher', kind: 'human', operator: 'PointCast Pond Crush' },
+          kind: 'note',
+          body: `🍬🐸 Crushed Level ${LEVELS[levelIdx].id} (${LEVELS[levelIdx].name}) in Pond Crush with ${score.toLocaleString()} pts! Play: https://pointcast.xyz/froggos/crush/`,
+        }),
+      });
+      st.textContent = r.ok ? 'Posted to #froggos on PointCast Loom!' : 'Could not post right now.';
+    } catch { st.textContent = 'Loom unreachable right now.'; }
+  });
+
+  // Render loop (60 FPS smooth animations!)
+  function draw(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Auto-hint after 6s idle
+    if (!busy && !ended && !hintPair && now - lastActionMs > 6000) {
+      const valid = findAllValidMoves();
+      if (valid.length) hintPair = valid[0];
+    }
+
+    // Board cells + Muddy Pads (Jelly)
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const x = c * CELL, y = r * CELL;
+        ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.14)';
+        ctx.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+        if (mud[r][c]) {
+          ctx.fillStyle = 'rgba(139, 98, 52, 0.72)';
+          ctx.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+          ctx.strokeStyle = '#d4a373'; ctx.lineWidth = 2.5;
+          ctx.strokeRect(x + 5, y + 5, CELL - 10, CELL - 10);
+        }
+      }
+    }
+
+    // Froggo Tiles
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const t = grid[r][c];
+        if (!t) continue;
+        t.x += (t.tx - t.x) * 0.28;
+        t.y += (t.ty - t.y) * 0.28;
+        t.scale += (1 - t.scale) * 0.2;
+
+        const isSel = selected && selected[0] === r && selected[1] === c;
+        const isHint = hintPair && ((hintPair[0][0] === r && hintPair[0][1] === c) || (hintPair[1][0] === r && hintPair[1][1] === c));
+        const pulse = isHint ? 1 + Math.sin(now * 0.01) * 0.08 : (isSel ? 1.09 : 1);
+        const sc = t.scale * pulse;
+        const cx = t.x + CELL / 2, cy = t.y + CELL / 2;
+        const rad = (CELL * 0.43) * sc;
+        const f = FROGS[t.type];
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Gem-colored lily halo
+        if (t.special === 'rainbow') {
+          const gr = ctx.createConicGradient(now * 0.004, 0, 0);
+          gr.addColorStop(0, '#ff595e'); gr.addColorStop(0.25, '#ffca3a');
+          gr.addColorStop(0.5, '#8ac926'); gr.addColorStop(0.75, '#1982c4'); gr.addColorStop(1, '#ff595e');
+          ctx.fillStyle = gr;
+        } else {
+          ctx.fillStyle = f.ring;
+        }
+        ctx.beginPath(); ctx.arc(0, 0, rad + 2.5, 0, Math.PI * 2); ctx.fill();
+
+        // Clipped real Tezos Froggo portrait!
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, 0, rad - 2.5, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = f.bg;
+        ctx.fillRect(-rad, -rad, rad * 2, rad * 2);
+        const im = frogImgs[t.special === 'rainbow' ? 0 : t.type];
+        if (im && im.complete && im.naturalWidth > 0) {
+          ctx.drawImage(im, -rad, -rad, rad * 2, rad * 2);
+        }
+        ctx.restore();
+
+        // Crisp dark outline + selection glow
+        ctx.lineWidth = isSel ? 4 : 2;
+        ctx.strokeStyle = isSel ? '#fff3a8' : '#112219';
+        ctx.beginPath(); ctx.arc(0, 0, rad + 2, 0, Math.PI * 2); ctx.stroke();
+
+        // Special Frog Overlays!
+        if (t.special === 'h' || t.special === 'v') {
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+          ctx.beginPath();
+          if (t.special === 'h') { ctx.moveTo(-rad + 4, 0); ctx.lineTo(rad - 4, 0); }
+          else { ctx.moveTo(0, -rad + 4); ctx.lineTo(0, rad - 4); }
+          ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.font = '900 18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(t.special === 'h' ? '↔' : '↕', 0, 0);
+        } else if (t.special === 'bomb') {
+          ctx.strokeStyle = '#ffcf56'; ctx.lineWidth = 4;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.arc(0, 0, rad - 1, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('💥', 0, -rad * 0.45);
+        } else if (t.special === 'rainbow') {
+          ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('👑', 0, -rad * 0.42);
+        }
+        ctx.restore();
+      }
+    }
+
+    // Beams
+    beams = beams.filter(b => b.life > 0);
+    for (const b of beams) {
+      ctx.save();
+      ctx.globalAlpha = b.life * 0.85;
+      ctx.fillStyle = b.color;
+      if (b.dir === 'h') ctx.fillRect(0, b.r * CELL + CELL * 0.25, canvas.width, CELL * 0.5);
+      else if (b.dir === 'v') ctx.fillRect(b.c * CELL + CELL * 0.25, 0, CELL * 0.5, canvas.height);
+      else {
+        ctx.beginPath(); ctx.arc((b.c + 0.5) * CELL, (b.r + 0.5) * CELL, CELL * 1.65 * (1.3 - b.life * 0.3), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      b.life -= 0.05;
+    }
+
+    // Particles
+    particles = particles.filter(p => p.life > 0);
+    for (const p of particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.life -= 0.032;
+      ctx.save(); ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+
+    // Floating score popups
+    floaters = floaters.filter(f => f.life > 0);
+    for (const f of floaters) {
+      f.y -= 1.1; f.life -= 0.02;
+      ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
+      ctx.font = '900 26px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = 5; ctx.strokeStyle = '#112219'; ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); ctx.restore();
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  startLevel(0, false);
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
