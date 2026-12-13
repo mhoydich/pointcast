@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['atari-130xe', {title:'Atari 130XE', file:'atari-130xe/manifest.json', receipt:'atari-130xe/receipt.json', count:4,
+    hash:'011f08b2607840399a965663386d35024ce9cd767d86905f73f5789a49d2d8fa', series:'FROGGOS AFTER HOURS · 1988'}],
   ['plain-english', {title:'Plain English', file:'plain-english/manifest.json', receipt:'plain-english/receipt.json', count:8,
     hash:'cd141af07122e334251412c7642b80151f071001cb01d6611f8b1f52016fbee0', series:'PLAIN ENGLISH · 1960s DDB STYLE'}],
   ['yoga-club', {title:'Yoga Club', file:'yoga-club/manifest.json', receipt:'yoga-club/receipt.json', count:9,
@@ -106,9 +108,13 @@ async function show(card) {
   $('copy').replaceChildren();
   const reader=$('reader');
   const town=card.dataset.edition==='town-blessings';
+  const atari=card.dataset.edition==='atari-130xe';
   const yoga=card.dataset.edition==='yoga-club';
-  reader.hidden=!yoga && !town && card.dataset.edition!=='pocket-prayers';
-  if(yoga){
+  reader.hidden=!atari && !yoga && !town && card.dataset.edition!=='pocket-prayers';
+  if(atari){
+    reader.textContent='Read the story';
+    reader.href='https://hoydich.wordpress.com/2026/12/13/froggos-after-hours-atari-130xe/';
+  } else if(yoga){
     reader.textContent='Open Yoga Club';
     reader.href='yoga-club/#'+id;
   } else if(!reader.hidden){
@@ -125,7 +131,7 @@ async function show(card) {
     if(seq!==turn) return;
     const item=items.find(item=>item.id===id);
     $('name').textContent=item.title;
-    $('collection').textContent=item.collection+' · '+(item.collectionStatus==='founding'?'Founding collection':'Concept');
+    $('collection').textContent=atari ? item.subject+' · AI-assisted fan art' : item.collection+' · '+(item.collectionStatus==='founding'?'Founding collection':'Concept');
     if(item.copy){
       for(const paragraph of Array.isArray(item.copy)?item.copy:[item.copy]){
         const p=document.createElement('p');
@@ -140,7 +146,7 @@ async function show(card) {
     objectUrl=URL.createObjectURL(blob);
     $('big').src=objectUrl;
     $('save').href=objectUrl;
-    $('save').download=(card.dataset.edition==='froggos'?'Froggos-Money-':'Nouns-Money-')+number(card)+'.png';
+    $('save').download=(atari?'Froggos-After-Hours-':card.dataset.edition==='froggos'?'Froggos-Money-':'Nouns-Money-')+number(card)+'.png';
     $('save').hidden=false;
     status($('matches'),item.width+' × '+item.height+' PNG · Matches manifest','good');
   } catch {

@@ -14,7 +14,7 @@ test('every previous release stays accessible, including links, filters, print f
   const ids = new Set(editions.map(e => e.id));
   assert.equal(ids.size, editions.length);
   for (const id of ['original', 'small-ads', 'painted-notes', 'big-type', 'fine-print', 'sunny-side',
-    'pocket-prayers', 'borrowed-light', 'froggos', 'town-blessings', 'yoga-club']) assert.ok(ids.has(id), 'Lost edition ' + id);
+    'pocket-prayers', 'borrowed-light', 'froggos', 'town-blessings', 'yoga-club', 'atari-130xe']) assert.ok(ids.has(id), 'Lost edition ' + id);
   const all = Array.from(document.querySelectorAll('#wall .print'));
   assert.equal(all.length, editions.reduce((total, e) => total + e.count, 0));
   assert.equal(document.querySelector('[data-view="all"] span').textContent, String(all.length));
