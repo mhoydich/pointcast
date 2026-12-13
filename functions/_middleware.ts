@@ -241,7 +241,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
 
   // Six isolated NFT players only. No account, visit or unfurl transforms.
-  if ((isGet || request.method === 'HEAD') && isEtherTidesPlayer(url.pathname)) {
+  if ((isGet || request.method === 'HEAD') && url.pathname.startsWith('/nouns-money/ether-tides/play/')
+      && isEtherTidesPlayer(url.pathname)) {
     return etherTidesResponse(await next(), isGet);
   }
 
