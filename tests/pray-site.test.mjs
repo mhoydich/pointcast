@@ -158,18 +158,21 @@ test('weight: original rooms, Night Lotus, Vapors, Town Blessings and the separa
   const lotusPrefix = new URL('public/pray/lotus/', root).pathname;
   const vaporsPrefix = new URL('public/pray/vapors/', root).pathname;
   const townPrefix = new URL('public/pray/town-blessings/', root).pathname;
-  let rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0;
+  const pocketPrefix = new URL('public/pray/pocket-prayers/', root).pathname;
+  let pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0;
   const listPrefix = new URL('public/pray/rooms/', root).pathname;
   for (const file of files) {
     // the directory page is a plain list with its own small budget
     if (file.pathname.startsWith(listPrefix)) directory += statSync(file).size;
     else if (file.pathname.startsWith(lotusPrefix)) lotus += statSync(file).size;
     else if (file.pathname.startsWith(vaporsPrefix)) vapors += statSync(file).size;
+    else if (file.pathname.startsWith(pocketPrefix)) pocket += statSync(file).size;
     else if (file.pathname.startsWith(townPrefix)) town += statSync(file).size;
     else if (file.pathname.startsWith(prefix)) machines += statSync(file).size;
     else rooms += statSync(file).size;
   }
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
+  assert.ok(pocket > 0 && pocket < 55 * 1024, `Pocket Prayers: ${pocket} bytes`);
   assert.ok(lotus < 2 * 1024, `Night Lotus: ${lotus} bytes`);
   assert.ok(town < 40 * 1024, `Town Blessings: ${town} bytes`);
   assert.ok(vapors < 60 * 1024, `Vapors: ${vapors} bytes`);
