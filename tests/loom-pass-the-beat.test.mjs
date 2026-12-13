@@ -32,3 +32,13 @@ test('A dedicated preview image ships with the player',()=>{
   assert.equal(file.readUInt32BE(20),630)
   assert.match(html,/https:\/\/pointcast\.xyz\/loom\/humans\/cover\.png/)
 })
+test('The TV follows playback, honors reduced motion and leaves an accessible title',()=>{
+  assert.match(html,/<span class="visually-hidden">Pass the beat<\/span>/)
+  assert.match(html,/<svg class="boxtv"[^>]*aria-hidden="true"/)
+  assert.match(html,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.boxtv \*\{translate:none;scale:none;rotate:none\}/)
+  for(const flag of ['data-hit','data-alt']){
+    assert.ok(script.includes("$('record').toggleAttribute('"+flag+"'"))
+    assert.ok(script.includes("$('record').removeAttribute('"+flag+"')"))
+  }
+  assert.match(script,/el\.setAttribute\('aria-current','step'\)/)
+})
