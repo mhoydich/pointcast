@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['pocket-prayers', {title:'Pocket Prayers', file:'pocket-prayers/manifest.json', receipt:'pocket-prayers/receipt.json', count:8,
+    hash:'55f9aa26d1ca13c4cf696a7ff688077c1a7519c313b40f0e1dbba7c1ae0f9df7', series:'POCKET PRAYERS'}],
   ['sunny-side', {title:'Sunny Side', file:'sunny-side/manifest.json', receipt:'sunny-side/receipt.json', count:8,
     hash:'77a2b4c0e06eac0cc3d1cb93454d7f8d78932d4a456a0874625cf2f00b978320', series:'SUNNY SIDE · CALIFORNIA IN THE 1970s'}],
   ['fine-print', {title:'The Fine Print', file:'fine-print/manifest.json', receipt:'fine-print/receipt.json', count:8,
@@ -92,6 +94,8 @@ async function show(card) {
   $('series').textContent=editions.get(card.dataset.edition).series||card.dataset.kind.toUpperCase();
   $('copy').hidden=true;
   $('copy').replaceChildren();
+  $('reader').hidden=card.dataset.edition!=='pocket-prayers';
+  if(!$('reader').hidden) $('reader').href='pocket-prayers/#'+id.slice(2);
   $('save').hidden=true;
   $('share').textContent='Copy link';
   status($('matches'),'Checking the original…');
@@ -119,7 +123,7 @@ async function show(card) {
     $('save').href=objectUrl;
     $('save').download='Nouns-Money-'+number(card)+'.png';
     $('save').hidden=false;
-    status($('matches'),'1080 × 1350 PNG · Matches manifest','good');
+    status($('matches'),item.width+' × '+item.height+' PNG · Matches manifest','good');
   } catch {
     if(seq===turn) status($('matches'),'Preview only. Original could not be verified.','bad');
   }
@@ -181,14 +185,15 @@ $('local').onchange=async function(){
   try{
     const results=await Promise.allSettled(Array.from(editions.keys(),manifest));
     const items=results.filter(r=>r.status==='fulfilled').flatMap(r=>r.value.items);
-    let matched;
+    let matched,kind='poster';
     for(const item of items){
       if(item.bytes===file.size && await verifyFile(file,item)){ matched=item; break; }
+      if(item.note?.bytes===file.size && await verifyFile(file,item.note)){ matched=item; kind='art note'; break; }
     }
     if(this.files[0]!==file)return;
     if(matched){
       const card=cards.find(c=>c.dataset.id===matched.id);
-      status(result,'Matches poster '+number(card)+' · '+editions.get(card.dataset.edition).title+' · '+matched.title+' Use Verify stamps to check the manifest on PointCast.','good');
+      status(result,'Matches '+kind+' '+number(card)+' · '+editions.get(card.dataset.edition).title+' · '+matched.title+' Use Verify stamps to check the manifest on PointCast.','good');
     }
     else if(results.some(r=>r.status==='rejected'))status(result,'One or more manifests unavailable. Try again.','bad');
     else status(result,'No exact match. Use an original PNG, since a screenshot or a resized copy has different bytes.','bad');
