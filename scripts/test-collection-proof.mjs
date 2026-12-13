@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'borrowed-light', title: 'Borrowed Light', manifest: 'borrowed-light/manifest.json', receipt: 'borrowed-light/receipt.json',
+    count: 8, first: 1, prefix: 'L', block: 19245, sha256: '2cdc9100506c896985d8d4be4db2ae2debb84d0e723017f4290e1ce506c01743',
+    receiptHash: '93516365bf5901224faea7ecfda370006b488135a5ac627e51f871196ffed0cc' },
   { id: 'sunny-side', title: 'Sunny Side', manifest: 'sunny-side/manifest.json', receipt: 'sunny-side/receipt.json',
     count: 8, first: 1, prefix: 'S', block: 19229, sha256: '77a2b4c0e06eac0cc3d1cb93454d7f8d78932d4a456a0874625cf2f00b978320',
     receiptHash: 'e103266e5242bd5e0eb9c13c407bc936c407e58e2c77e2d754832997134674d7' },
@@ -131,7 +134,7 @@ for (const edition of editions) {
   });
 }
 
-test('six editions have distinct IDs, matching receipts, originals and previews', async () => {
+test('seven editions have distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
@@ -178,6 +181,7 @@ test('six editions have distinct IDs, matching receipts, originals and previews'
         assert.equal(item.series, row.title);
         assert.ok([item.copy].flat().join('').trim());
       }
+      if (row.id === 'borrowed-light') assert.ok(item.alt.trim());
       if (row.id === 'fine-print') assert.ok(item.description.trim());
       if (row.id === 'big-type') assert.equal(item.id, 'B' + item.printedNumber);
       assert.equal(item.path, `art/${item.id}.png`);
@@ -192,12 +196,12 @@ test('six editions have distinct IDs, matching receipts, originals and previews'
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 80);
-  assert.equal(hashes.size, 80);
-  assert.equal(nouns.size, 80);
+  assert.equal(ids.size, 88);
+  assert.equal(hashes.size, 88);
+  assert.equal(nouns.size, 88);
 });
 
-test('all 80 gallery links open their own original and display the corresponding preview', async () => {
+test('all 88 gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
   const remaining = new Map();
