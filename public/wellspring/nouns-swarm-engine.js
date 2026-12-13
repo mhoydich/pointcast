@@ -908,10 +908,11 @@ export class NounsSwarmController {
     const ctx = cvs.getContext('2d');
     const W = cvs.width;
     const H = cvs.height;
+    const isDusk = document.body?.dataset?.theme === 'dusk';
     ctx.clearRect(0, 0, W, H);
 
-    // Warm paper backdrop
-    ctx.fillStyle = '#fffdf8';
+    // Atmosphere-aware backdrop
+    ctx.fillStyle = isDusk ? '#0a1824' : '#fffdf8';
     ctx.fillRect(0, 0, W, H);
 
     const padL = 44, padR = 46, padT = 22, padB = 28;
@@ -921,7 +922,7 @@ export class NounsSwarmController {
     const maxRules = Math.max(10, ...sim.days.map((d) => d.rules));
 
     // Grid lines
-    ctx.strokeStyle = 'rgba(16,42,36,0.1)';
+    ctx.strokeStyle = isDusk ? 'rgba(160,224,235,0.14)' : 'rgba(16,42,36,0.1)';
     ctx.lineWidth = 1;
     for (let g = 0; g <= 3; g++) {
       const y = padT + (plotH * g) / 3;
@@ -935,23 +936,23 @@ export class NounsSwarmController {
       const bw = barSlot * 0.64;
       const bh = (d.output / maxOut) * plotH;
       const y = padT + plotH - bh;
-      ctx.fillStyle = this.simConfig.costlyRules ? '#0E9AA7' : '#d97706';
+      ctx.fillStyle = this.simConfig.costlyRules ? (isDusk ? '#2dd4bf' : '#0E9AA7') : '#f59e0b';
       ctx.beginPath();
       ctx.roundRect(x, y, bw, Math.max(3, bh), [5, 5, 0, 0]);
       ctx.fill();
 
-      ctx.fillStyle = '#192421';
+      ctx.fillStyle = isDusk ? '#eef4f6' : '#192421';
       ctx.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(String(d.output), x + bw / 2, y - 5);
 
-      ctx.fillStyle = '#5c6b66';
+      ctx.fillStyle = isDusk ? '#9ab0ba' : '#5c6b66';
       ctx.font = '10px ui-monospace, monospace';
       ctx.fillText(`D${d.day}`, x + bw / 2, H - 9);
     });
 
     // Rule proliferation line (coral red)
-    ctx.strokeStyle = '#e11d48';
+    ctx.strokeStyle = isDusk ? '#fb7185' : '#e11d48';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     sim.days.forEach((d, idx) => {
@@ -965,9 +966,9 @@ export class NounsSwarmController {
     // Legend
     ctx.textAlign = 'left';
     ctx.font = 'bold 10.5px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillStyle = this.simConfig.costlyRules ? '#0E9AA7' : '#d97706';
+    ctx.fillStyle = this.simConfig.costlyRules ? (isDusk ? '#2dd4bf' : '#0E9AA7') : '#f59e0b';
     ctx.fillText('■ Daily Creations (1,000 Agents)', padL, 13);
-    ctx.fillStyle = '#e11d48';
+    ctx.fillStyle = isDusk ? '#fb7185' : '#e11d48';
     ctx.fillText('— Active Rules (Bureaucracy)', padL + 205, 13);
   }
 }
