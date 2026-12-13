@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['town-blessings', {title:'Town Blessings', file:'town-blessings/manifest.json', receipt:'town-blessings/receipt.json', count:8,
+    hash:'081007034a022eadc8fbcb52683e913e54087e5fbc10d423feae2b12a7a5f080', series:'TOWN BLESSINGS · EL SEGUNDO'}],
   ['froggos', {title:'Froggos · DDB ’60s', file:'froggos/manifest.json', receipt:'froggos/receipt.json', count:8,
     hash:'7584fd40221584bfb5c3595d856d150083f09146e859ff1979e311ff69e05d47', series:'FROGGOS MONEY · DDB 1960s STYLE'}],
   ['borrowed-light', {title:'Borrowed Light', file:'borrowed-light/manifest.json', receipt:'borrowed-light/receipt.json', count:8,
@@ -98,8 +100,13 @@ async function show(card) {
   $('series').textContent=editions.get(card.dataset.edition).series||card.dataset.kind.toUpperCase();
   $('copy').hidden=true;
   $('copy').replaceChildren();
-  $('reader').hidden=card.dataset.edition!=='pocket-prayers';
-  if(!$('reader').hidden) $('reader').href='pocket-prayers/#'+id.slice(2);
+  const reader=$('reader');
+  const town=card.dataset.edition==='town-blessings';
+  reader.hidden=!town && card.dataset.edition!=='pocket-prayers';
+  if(!reader.hidden){
+    reader.textContent=town?'Read Town Blessings':'Read Pocket Prayers';
+    reader.href=town?'/pray/town-blessings/#'+id:'pocket-prayers/#'+id.slice(2);
+  } else reader.removeAttribute('href');
   $('save').hidden=true;
   $('share').textContent='Copy link';
   status($('matches'),'Checking the original…');
