@@ -42,3 +42,16 @@ test('the six records tie the published words, artwork and public activity toget
     assert.ok(ref.note.includes(lines.join(' ')));
   }
 });
+
+test('Town Blessings remains discoverable in the edition index, poster wall and chain page', () => {
+  const { editions } = JSON.parse(readFileSync('public/chain/posters/editions.json'));
+  const matches = editions.filter(row => row.id === 'town-blessings');
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].block, 19265);
+  const wall = readFileSync('public/chain/posters/index.html', 'utf8');
+  assert.equal(wall.split('data-edition="town-blessings"').length - 1, 8);
+  assert.ok(wall.includes('data-view="town-blessings"'));
+  for (const source of ['public/chain/posters/wall.js', 'src/pages/chain.astro', 'public/pray/index.html']) {
+    assert.ok(readFileSync(source, 'utf8').includes('town-blessings'), source);
+  }
+});

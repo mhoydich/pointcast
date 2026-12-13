@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'town-blessings', title: 'Town Blessings', manifest: 'town-blessings/manifest.json', receipt: 'town-blessings/receipt.json',
+    count: 8, first: 1, prefix: 'TB', block: 19265, sha256: '081007034a022eadc8fbcb52683e913e54087e5fbc10d423feae2b12a7a5f080',
+    receiptHash: '6b79eebfcb33ab92c9713940590bbce73159818060bff20bacb45abbaab9be2c' },
   { id: 'froggos', title: 'Froggos · DDB ’60s', manifest: 'froggos/manifest.json', receipt: 'froggos/receipt.json',
     count: 8, first: 1, prefix: 'F', block: 19258, sha256: '7584fd40221584bfb5c3595d856d150083f09146e859ff1979e311ff69e05d47',
     receiptHash: 'f256df021df24ee0b785fd4e708e1518a6be0b95ae9b1cb30a4eb9ea99d4440b' },
@@ -149,7 +152,9 @@ async function checkPNG(item, manifestURL, width, height) {
   assert.equal(png.readUInt32BE(20), height, item.path);
 }
 
-test('nine editions have distinct IDs, matching receipts, originals and previews', async () => {
+const posterCount = editions.reduce((sum, edition) => sum + edition.count, 0);
+
+test('all editions have distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
@@ -167,8 +172,8 @@ test('nine editions have distinct IDs, matching receipts, originals and previews
     const release = await readCollection(bytes, row.sha256);
     const ref = readReceipt(await readFile(new URL(row.receipt, base), 'utf8'));
     assert.equal(ref.height, row.block);
-    // Painted Notes was stamped without an optional filename.
-    assert.equal(ref.name, row.id === 'painted-notes' ? '' : row.manifest.split('/').at(-1));
+    // These stamps omitted the optional filename.
+    assert.equal(ref.name, ['painted-notes', 'town-blessings'].includes(row.id) ? '' : row.manifest.split('/').at(-1));
     assert.equal(ref.genesis, receipt.devnet.genesis);
     assert.equal(ref.chainId, receipt.devnet.chain_id);
     assert.equal(ref.api, receipt.devnet.api);
@@ -209,7 +214,12 @@ test('nine editions have distinct IDs, matching receipts, originals and previews
       for (const key of ['title', 'collection']) assert.ok(item[key].trim(), key);
       if (row.id !== 'original') {
         assert.equal(item.series, row.title);
-        assert.ok([item.copy].flat().join('').trim());
+        if (row.id === 'town-blessings') {
+          assert.match(item.title, /^May .+\.$/);
+          assert.ok(item.setting.trim());
+        } else {
+          assert.ok([item.copy].flat().join('').trim());
+        }
       }
       if (row.id === 'fine-print') assert.ok(item.description.trim());
       if (row.id === 'big-type') assert.equal(item.id, 'B' + item.printedNumber);
@@ -221,6 +231,10 @@ test('nine editions have distinct IDs, matching receipts, originals and previews
         await checkPNG(item.note, manifestURL, 1920, 960);
       } else {
         await checkPNG(item, manifestURL, 1080, 1350);
+        if (row.id === 'town-blessings') {
+          assert.equal(item.note.path, `note/${item.id}.png`);
+          await checkPNG(item.note, manifestURL, 1600, 800);
+        }
       }
       const preview = await readFile(new URL(`thumb/${item.id}.webp`, manifestURL));
       assert.equal(preview.toString('ascii', 0, 4), 'RIFF', item.id);
@@ -228,12 +242,12 @@ test('nine editions have distinct IDs, matching receipts, originals and previews
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 104);
-  assert.equal(hashes.size, 104);
-  assert.equal(nouns.size, 104);
+  assert.equal(ids.size, posterCount);
+  assert.equal(hashes.size, posterCount);
+  assert.equal(nouns.size, posterCount);
 });
 
-test('all 104 gallery links open their own original and display the corresponding preview', async () => {
+test('all gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
   const remaining = new Map();
