@@ -347,7 +347,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
   // Independent paper rooms omit visit logging, session injection and global
   // HTML transforms. Neighboring routes retain their existing behavior.
-  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/stretch/', '/pray/lotus/', '/pray/open/'];
+  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/stretch/', '/pray/garden/', '/pray/garden/koi/', '/pray/garden/rain/', '/pray/garden/train/', '/pray/garden/moon/', '/pray/garden/flame/', '/pray/lotus/', '/pray/open/'];
   if (isGet || request.method === 'HEAD') {
     for (const room of paperRooms) {
       if ([room.slice(0, -1), room.slice(0, -1) + '.html', room + 'index', room + 'index.html'].includes(url.pathname)) {

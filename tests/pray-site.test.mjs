@@ -175,6 +175,8 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const buddhaRooms = ['bright', 'drops', 'bakes', 'stretch'].map(slug => ({
     prefix: new URL(`public/pray/${slug}/`, root).pathname, bytes: 0,
   }));
+  const gardenPrefix = new URL('public/pray/garden/', root).pathname;
+  let garden = 0;
   const glassPrefix = new URL('public/pray/sea-glass/', root).pathname;
   let glass = 0, glassArt = 0;
   const lotusPrefix = new URL('public/pray/lotus/', root).pathname;
@@ -185,6 +187,10 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const yearPrefix = new URL('public/pray/year/', root).pathname;
   let sky = 0, open = 0, pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;
   for (const file of files) {
+    if (file.pathname.startsWith(gardenPrefix)) {
+      garden += statSync(file).size;
+      continue;
+    }
     const wrapper = buddhaRooms.find(room => file.pathname.startsWith(room.prefix));
     if (wrapper) {
       wrapper.bytes += statSync(file).size;
@@ -212,6 +218,8 @@ test('weight: original rooms, individual experiences and the collection stay wit
   for (const { prefix, bytes } of buddhaRooms) {
     assert.ok(bytes > 0 && bytes < 2 * 1024, `${prefix}: ${bytes} bytes`);
   }
+  // Six garden pages including their shared gift handler.
+  assert.ok(garden > 0 && garden < 13 * 1024, `Buddha Garden: ${garden} bytes`);
   assert.ok(glass > 0 && glass < 96 * 1024, `Sea Glass: ${glass} bytes`);
   assert.ok(glassArt > 0 && glassArt < 12 * 1024 * 1024, `Sea Glass artwork: ${glassArt} bytes`);
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
