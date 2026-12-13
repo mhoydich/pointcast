@@ -1,16 +1,43 @@
 import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js';
 
-const fingerprint = 'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e';
+// Each edition keeps its own pinned manifest. An older poster link never
+// needs a newer receipt or even the edition index in order to work.
+const editions = new Map([
+  ['small-ads', {title:'Small Ads', file:'small-ads.json', receipt:'small-ads-receipt.json', count:8,
+    hash:'7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0'}],
+  ['original', {title:'Originals', file:'manifest.json', receipt:'receipt.json', count:40,
+    hash:'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e'}],
+]);
 const $ = id => document.getElementById(id);
 const cards = Array.from(document.querySelectorAll('.print'));
 const modal = $('poster');
 const visible = () => cards.filter(c => !c.hidden);
 function status(node,text,state='') { node.textContent=text;node.dataset.state=state; }
+const requested = new URLSearchParams(location.search).get('edition');
+let view = editions.has(requested) ? requested : 'all';
 function filter() {
-  for(const card of cards) card.hidden = ['set','kind'].some(id => $(id).value && $(id).value !== card.dataset[id]);
+  const selected = id => $(id).value;
+  for(const card of cards) {
+    card.hidden = (view!=='all' && card.dataset.edition!==view) ||
+      ['set','kind'].some(id => selected(id) && selected(id)!==card.dataset[id]);
+  }
   const count = visible().length;
-  document.querySelector('.total').textContent = count+' poster'+(count===1?'':'s');
-  $('reset').hidden=count===cards.length;
+  const filtered = !!(selected('set') || selected('kind'));
+  $('reset').hidden = !filtered;
+  document.querySelector('.total').textContent = filtered ? count+' poster'+(count===1?'':'s') : '';
+}
+function setEdition(id) {
+  view=id;
+  for(const a of document.querySelectorAll('[data-view]')){
+    if(a.dataset.view===id) a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+  }
+  $('kind').closest('label').hidden=id==='small-ads';
+  for(const opt of $('kind').options) {
+    opt.hidden=opt.disabled=id==='original' && opt.value==='Small Ads';
+  }
+  $('set').value=$('kind').value='';
+  filter();
 }
 for(const id of ['set','kind']) $(id).onchange=filter;
 $('reset').onclick=()=>{ $('set').value=$('kind').value=''; filter(); };
@@ -19,15 +46,16 @@ async function get(url) {
   if(!r.ok) throw Error('Missing file');
   return r;
 }
-let manifestRequest;
-async function manifest() {
-  if(!manifestRequest) manifestRequest=(async()=>{
-    const raw=await (await get('manifest.json')).arrayBuffer();
-    const m=await readCollection(raw,fingerprint);
-    if(m.items.length!==40) throw Error('Incomplete release');
+const requests=new Map();
+function manifest(id) {
+  if(!requests.has(id)) requests.set(id,(async()=>{
+    const release=editions.get(id);
+    const raw=await (await get(release.file)).arrayBuffer();
+    const m=await readCollection(raw,release.hash);
+    if(m.items.length!==release.count) throw Error('Incomplete release');
     return {raw,items:m.items};
-  })().catch(error=>{manifestRequest=null;throw error;});
-  return manifestRequest;
+  })().catch(error=>{requests.delete(id);throw error;}));
+  return requests.get(id);
 }
 let current,objectUrl,turn=0;
 function clearArt(){
@@ -40,23 +68,33 @@ async function show(card) {
   current=card;
   const id=card.dataset.id;
   clearArt();
-  $('index').textContent='POSTER '+id+' / 40';
+  $('index').textContent='POSTER '+id+'  /  '+editions.get(card.dataset.edition).title.toUpperCase();
   $('big').src=card.querySelector('img').src;
   $('big').alt=card.querySelector('img').alt;
   $('name').textContent=card.dataset.set;
   $('collection').textContent='Nouns Money';
-  $('series').textContent=card.dataset.kind.toUpperCase();
+  $('series').textContent=card.dataset.edition==='small-ads'?'INSPIRED BY DDB · 1960s':card.dataset.kind.toUpperCase();
+  $('copy').hidden=true;
+  $('copy').replaceChildren();
   $('save').hidden=true;
   $('share').textContent='Copy link';
   status($('matches'),'Checking the original…');
   if(!modal.open) modal.showModal();
   modal.scrollTop=0;
   try {
-    const {items}=await manifest();
+    const {items}=await manifest(card.dataset.edition);
     if(seq!==turn) return;
     const item=items.find(item=>item.id===id);
     $('name').textContent=item.title;
     $('collection').textContent=item.collection+' · '+(item.collectionStatus==='founding'?'Founding collection':'Concept');
+    if(item.copy){
+      for(const paragraph of item.copy){
+        const p=document.createElement('p');
+        p.textContent=paragraph;
+        $('copy').append(p);
+      }
+      $('copy').hidden=false;
+    }
     const blob=await (await get(item.path)).blob();
     if(!await verifyFile(blob,item)) throw Error('Mismatch');
     if(seq!==turn) return;
@@ -71,12 +109,16 @@ async function show(card) {
   }
 }
 function navigate(card,replace=false){
-  history[replace?'replaceState':'pushState']({poster:true},'', '#'+card.dataset.id);
+  history[replace?'replaceState':'pushState']({poster:!replace || !!history.state?.poster},'', '#'+card.dataset.id);
   show(card);
 }
 function route(){
   const card=cards.find(c=>'#'+c.dataset.id===location.hash);
   if(card){
+    if(view!=='all' && view!==card.dataset.edition) {
+      history.replaceState(history.state,'',location.pathname+location.hash);
+      setEdition('all');
+    }
     if(card.hidden) $('reset').click();
     show(card);
   } else if(modal.open) modal.close();
@@ -111,7 +153,7 @@ $('share').onclick=async()=>{
   catch {window.prompt('Copy this poster link', location.href);}
 };
 window.addEventListener('popstate',route);
-filter();route();
+setEdition(view);route();
 
 $('local').onchange=async function(){
   const file=this.files?.[0];
@@ -119,26 +161,34 @@ $('local').onchange=async function(){
   const result=$('local-result');
   status(result,'Checking on this device…');
   try{
-    const {items}=await manifest();
+    const items=(await Promise.all(Array.from(editions.keys(),manifest))).flatMap(m=>m.items);
     let matched;
     for(const item of items){
       if(item.bytes===file.size && await verifyFile(file,item)){ matched=item; break; }
     }
     if(this.files[0]!==file)return;
-    if(matched)status(result,'Matches poster '+matched.id+' · '+matched.title+' Use Verify stamp to check the manifest on PointCast.','good');
+    if(matched)status(result,'Matches poster '+matched.id+' · '+matched.title+' Use Verify stamps to check the manifest on PointCast.','good');
     else status(result,'No exact match. Use an original PNG, since a screenshot or a resized copy has different bytes.','bad');
   }catch{status(result,'Manifest unavailable. Try again.','bad');}
 };
 async function audit(full){
   const out=$('verdict');
   $('stamp').disabled=$('all').disabled=true;
-  status(out,'Checking the seal, signatures and manifest…');
+  status(out,'Checking both signatures and manifests…');
   try{
-    const {items,raw}=await manifest();
-    const receipt=await (await get('receipt.json')).json();
-    const proof=await verifyStamp(raw,receipt);
-    if(!proof.ok){status(out,proof.reason,'bad');return;}
-    if(!full){status(out,'Verified. The signed stamp in block '+proof.stamp.height+' matches this manifest.','good');return;}
+    const items=[],blocks=[];
+    for(const [id,release] of editions) {
+      const manifestBytes=await manifest(id);
+      const receipt=await (await get(release.receipt)).json();
+      const proof=await verifyStamp(manifestBytes.raw,receipt);
+      if(!proof.ok){status(out,release.title+' · '+proof.reason,'bad');return;}
+      blocks.push(proof.stamp.height);
+      items.push(...manifestBytes.items);
+    }
+    if(!full){
+      status(out,'Verified. Both manifests match their signed stamps in blocks '+blocks.join(' and ')+'.','good');
+      return;
+    }
     let cursor=0,finished=0;
     const bad=[];
     async function work(){
@@ -148,13 +198,13 @@ async function audit(full){
           const bytes=await (await get(item.path)).arrayBuffer();
           if(!await verifyFile(bytes,item))bad.push(item.id);
         }catch{bad.push(item.id);}
-        status(out,'Stamp verified. Checked '+(++finished)+' of '+items.length+' originals…');
+        status(out,'Stamps verified. Checked '+(++finished)+' of '+items.length+' originals…');
       }
     }
     await Promise.all(Array.from({length:3},work));
-    if(!bad.length) status(out,'Verified. All 40 original PNGs match the manifest stamped in block '+proof.stamp.height+'.','good');
-    else status(out,'Stamp verified. Could not verify posters '+bad.sort().join(', ')+'.','bad');
-  }catch{status(out,'Could not check the release. Try again or download the receipt.','bad');}
+    if(!bad.length) status(out,'Verified. All '+items.length+' original PNGs match the two stamped manifests.','good');
+    else status(out,'Stamps verified. Could not verify posters '+bad.sort().join(', ')+'.','bad');
+  }catch{status(out,'Could not check the release. Try again or download the receipts.','bad');}
   finally{$('stamp').disabled=$('all').disabled=false;}
 }
 $('stamp').onclick=()=>audit(false);
