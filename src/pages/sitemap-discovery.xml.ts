@@ -277,6 +277,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/froggos/', 'weekly', '0.7'],
   ['https://pointcast.xyz/froggos/choir/', 'weekly', '0.7'],
   ['https://pointcast.xyz/froggos/play/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/froggos/play-all-day/', 'weekly', '0.7'],
   ['https://pointcast.xyz/froggos/pond-radio/', 'weekly', '0.7'],
   ['https://pointcast.xyz/froggos/after-midnight/', 'weekly', '0.7'],
   ['https://pointcast.xyz/chain/posters/', 'weekly', '0.7'],

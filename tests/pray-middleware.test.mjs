@@ -25,7 +25,7 @@ test('slashless static directories redirect to their slash URL and keep the quer
         '/shortwave/by-ear/side-b', '/shortwave/club', '/shortwave/club/xe',
         '/shortwave/yo', '/shortwave/park-radio', '/froggos',
         '/froggos/choir', '/froggos/play', '/froggos/pond-radio',
-        '/froggos/after-midnight', '/chain/posters', '/chain/posters/froggos-all',
+        '/froggos/after-midnight', '/froggos/play-all-day', '/chain/posters', '/chain/posters/froggos-all',
         '/chain/posters/pocket-prayers', '/chain/posters/yoga-club', '/chain/posters/yoga-club/prop-room', '/nouns-money/ether-tides',
         '/loom/humans', '/shortwave/by-ear',
       ]) {

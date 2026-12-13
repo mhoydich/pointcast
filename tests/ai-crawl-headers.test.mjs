@@ -2,15 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
-import { isNoindexPath } from '../src/lib/seo-rules.mjs';
+import { isNoindexPath, isRedirectPath } from '../src/lib/seo-rules.mjs';
 
 test('account shells use the shared noindex policy, leaving public lookalikes alone', async () => {
-  for (const name of ['me', 'messages']) {
+  for (const name of ['me', 'messages', 'messages/chain', 'messages/demo']) {
     assert.equal(isNoindexPath('/' + name), true);
     assert.equal(isNoindexPath('/' + name + '/'), true);
     const source = await readFile(new URL('../src/pages/' + name + '.astro', import.meta.url), 'utf8');
     assert.match(source, /<BlockLayout\b[^>]*\snoindex\b/);
   }
+  for (const path of ['/admin/deploy/', '/admin/feedback', '/office/', '/loom/classic/', '/station/party/', '/brick-choir/park-join/', '/nouns-money/note/123/']) {
+    assert.equal(isNoindexPath(path), true, path);
+  }
+  assert.equal(isRedirectPath('/random/'), true);
+  assert.equal(isRedirectPath('/random.json'), false);
   for (const path of ['/meditate/', '/messages-in-art/', '/pray/', '/play/']) {
     assert.equal(isNoindexPath(path), false);
   }
