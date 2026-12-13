@@ -3,8 +3,10 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['painted-notes', {title:'Painted Notes', file:'painted-notes.json', receipt:'painted-notes-receipt.json', count:8,
+    hash:'86a070f511a960c715304d305e39b98c3d0ad1a77b0eb9f283e62fa8c34b37a9', series:'INSPIRED BY WELLS RICH GREENE · 1960s'}],
   ['small-ads', {title:'Small Ads', file:'small-ads.json', receipt:'small-ads-receipt.json', count:8,
-    hash:'7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0'}],
+    hash:'7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0', series:'INSPIRED BY DDB · 1960s'}],
   ['original', {title:'Originals', file:'manifest.json', receipt:'receipt.json', count:40,
     hash:'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e'}],
 ]);
@@ -32,9 +34,10 @@ function setEdition(id) {
     if(a.dataset.view===id) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   }
-  $('kind').closest('label').hidden=id==='small-ads';
+  // Each new edition is a single print style, so the style menu only helps for Originals and All.
+  $('kind').closest('label').hidden=!!editions.get(id)?.series;
   for(const opt of $('kind').options) {
-    opt.hidden=opt.disabled=id==='original' && opt.value==='Small Ads';
+    opt.hidden=opt.disabled=id==='original' && [...editions.values()].some(e=>e.series && e.title===opt.value);
   }
   $('set').value=$('kind').value='';
   filter();
@@ -73,7 +76,7 @@ async function show(card) {
   $('big').alt=card.querySelector('img').alt;
   $('name').textContent=card.dataset.set;
   $('collection').textContent='Nouns Money';
-  $('series').textContent=card.dataset.edition==='small-ads'?'INSPIRED BY DDB · 1960s':card.dataset.kind.toUpperCase();
+  $('series').textContent=editions.get(card.dataset.edition).series||card.dataset.kind.toUpperCase();
   $('copy').hidden=true;
   $('copy').replaceChildren();
   $('save').hidden=true;
@@ -174,7 +177,7 @@ $('local').onchange=async function(){
 async function audit(full){
   const out=$('verdict');
   $('stamp').disabled=$('all').disabled=true;
-  status(out,'Checking both signatures and manifests…');
+  status(out,'Checking every signature and manifest…');
   try{
     const items=[],blocks=[];
     for(const [id,release] of editions) {
@@ -186,7 +189,7 @@ async function audit(full){
       items.push(...manifestBytes.items);
     }
     if(!full){
-      status(out,'Verified. Both manifests match their signed stamps in blocks '+blocks.join(' and ')+'.','good');
+      status(out,'Verified. All '+blocks.length+' manifests match their signed stamps in blocks '+blocks.slice(0,-1).join(', ')+' and '+blocks.at(-1)+'.','good');
       return;
     }
     let cursor=0,finished=0;
@@ -202,7 +205,7 @@ async function audit(full){
       }
     }
     await Promise.all(Array.from({length:3},work));
-    if(!bad.length) status(out,'Verified. All '+items.length+' original PNGs match the two stamped manifests.','good');
+    if(!bad.length) status(out,'Verified. All '+items.length+' original PNGs match the '+editions.size+' stamped manifests.','good');
     else status(out,'Stamps verified. Could not verify posters '+bad.sort().join(', ')+'.','bad');
   }catch{status(out,'Could not check the release. Try again or download the receipts.','bad');}
   finally{$('stamp').disabled=$('all').disabled=false;}
