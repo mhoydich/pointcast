@@ -1,10 +1,12 @@
 // Offline by default. Optional live verification, GET only:
+// node scripts/test-collection-proof.mjs --live  (both published editions)
 // node scripts/test-collection-proof.mjs manifest.json notary-receipt.json
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { makeReceipt } from '../public/chain/apps/notary.js';
+import { makeReceipt, readReceipt, stampBody } from '../public/chain/apps/notary.js';
+import { pcc } from '../public/chain/apps/chain-kit.js';
 import { readCollection, verifyFile, verifyStamp } from '../public/chain/apps/collection-proof.js';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -76,29 +78,88 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
   }
 });
 
-if (process.argv.length === 4) {
-  test('checks the supplied release against the pinned devnet', async () => {
-    const manifest = await readFile(process.argv[2]);
-    const proof = JSON.parse(await readFile(process.argv[3], 'utf8'));
-    const result = await verifyStamp(manifest, proof);
-    assert.equal(result.ok, true, result.reason);
-    assert.equal(result.stamp.txHash, proof.stamp.tx);
-  });
+const base = new URL('../public/chain/posters/', import.meta.url);
+const editions = [
+  { id: 'small-ads', title: 'Small Ads', manifest: 'small-ads.json', receipt: 'small-ads-receipt.json', count: 8, first: 41 },
+  { id: 'original', title: 'Originals', manifest: 'manifest.json', receipt: 'receipt.json', count: 40, first: 1 },
+];
+
+async function checkLive(manifestPath, receiptPath) {
+  const manifest = await readFile(manifestPath);
+  const proof = JSON.parse(await readFile(receiptPath, 'utf8'));
+  const result = await verifyStamp(manifest, proof);
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(result.stamp.txHash, proof.stamp.tx);
 }
 
-test('the release matches the manifest and receipt, including every original', async () => {
-  const base = new URL('../public/chain/posters/', import.meta.url);
-  const bytes = await readFile(new URL('manifest.json', base));
-  const receipt = JSON.parse(await readFile(new URL('receipt.json', base), 'utf8'));
-  const release = await readCollection(bytes, 'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e');
-  assert.equal(receipt.file.sha256, digest(bytes));
-  assert.equal(receipt.file.bytes, bytes.length);
-  assert.equal(receipt.stamp.height, 18986);
-  assert.equal(release.items.length, 40);
-  for (const item of release.items) {
-    const png = await readFile(new URL(item.path, base));
-    assert.equal(await verifyFile(png, item), true, item.path);
-    assert.equal(png.readUInt32BE(16), item.width);
-    assert.equal(png.readUInt32BE(20), item.height);
+if (process.argv[2] === '--live') {
+  for (const edition of editions) {
+    test(`${edition.title} stamp verifies on the pinned devnet`, () =>
+      checkLive(new URL(edition.manifest, base), new URL(edition.receipt, base)));
   }
+} else if (process.argv.length === 4) {
+  test('checks the supplied release against the pinned devnet', () => checkLive(process.argv[2], process.argv[3]));
+}
+
+test('the original manifest and receipt remain byte-for-byte identical', async () => {
+  const bytes = await readFile(new URL('manifest.json', base));
+  const proof = await readFile(new URL('receipt.json', base));
+  const release = await readCollection(bytes, 'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e');
+  assert.equal(digest(proof), '59b4cbc7471e6d751443b5248a0a6df1e16980f498ea063fdf641dea1a5ef64c');
+  assert.equal(readReceipt(proof.toString()).height, 18986);
+  assert.equal(release.items.length, 40);
+});
+
+test('both editions have distinct IDs, matching receipts, originals and previews', async () => {
+  const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
+  assert.equal(index.schema, 'pointcast.poster-editions/v1');
+  assert.equal(index.editions.length, editions.length);
+  const ids = new Set();
+  for (const [i, { first, ...expected }] of editions.entries()) {
+    const row = index.editions[i];
+    for (const [key, value] of Object.entries(expected)) assert.equal(row[key], value, key);
+    const bytes = await readFile(new URL(row.manifest, base));
+    const release = await readCollection(bytes, row.sha256);
+    const ref = readReceipt(await readFile(new URL(row.receipt, base), 'utf8'));
+    assert.equal(ref.genesis, receipt.devnet.genesis);
+    assert.equal(ref.chainId, receipt.devnet.chain_id);
+    assert.equal(ref.api, receipt.devnet.api);
+    assert.equal(ref.sha256, digest(bytes));
+    assert.equal(ref.bytes, bytes.length);
+    assert.equal(ref.bodyHash, pcc.bodyHash(stampBody(ref)));
+    assert.equal(release.items.length, row.count);
+    const expectedIds = new Set(Array.from({ length: row.count }, (_, n) => String(first + n).padStart(2, '0')));
+    for (const item of release.items) {
+      assert.ok(expectedIds.has(item.id), `Unexpected poster ${item.id} in ${row.id}`);
+      assert.ok(!ids.has(item.id), `Duplicate poster ${item.id}`);
+      ids.add(item.id);
+      assert.equal(item.path, `art/${item.id}.png`);
+      const png = await readFile(new URL(item.path, base));
+      assert.equal(await verifyFile(png, item), true, item.path);
+      assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', item.path);
+      assert.equal(png.readUInt32BE(16), item.width);
+      assert.equal(png.readUInt32BE(20), item.height);
+      const preview = await readFile(new URL(`thumb/${item.id}.webp`, base));
+      assert.equal(preview.toString('ascii', 0, 4), 'RIFF', item.id);
+      assert.equal(preview.readUInt32LE(4), preview.length - 8, item.id);
+      assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
+    }
+  }
+  assert.equal(ids.size, 48);
+});
+
+test('all 48 gallery links open their own original and display the corresponding preview', async () => {
+  const html = await readFile(new URL('index.html', base), 'utf8');
+  const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
+  const remaining = new Set(Array.from({ length: 48 }, (_, i) => String(i + 1).padStart(2, '0')));
+  for (const [, tag, content] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    if (!attr(tag, 'class')?.split(/\s+/).includes('print')) continue;
+    const id = attr(tag, 'data-id');
+    assert.ok(remaining.delete(id), `Unexpected or duplicate gallery ID ${id}`);
+    assert.equal(attr(tag, 'href'), `art/${id}.png`);
+    const img = content.match(/<img\b([^>]*)>/i);
+    assert.ok(img, `Missing preview for ${id}`);
+    assert.equal(attr(img[1], 'src'), `thumb/${id}.webp`);
+  }
+  assert.deepEqual([...remaining], [], 'Missing gallery IDs');
 });
