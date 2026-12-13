@@ -46,6 +46,7 @@ function beep(f,d=.08,delay=0,vol=.055,type='square'){
 }
 $('audio').onclick=()=>{sound=!sound;$('audio').textContent=sound?'Sound on':'Sound off';$('audio').setAttribute('aria-pressed',String(sound));if(sound)beep(740);else if(audio){audio.close().catch(()=>{});audio=null}};
 function enter(name,keys){
+ if(mode==='art'&&name!=='art')exitDesk();
  seq++;mode=name;reset();
  $('signal').textContent=name==='off'?'○ OFFLINE':name==='dial'?'◉ CALLING':'● LOCAL';
  $('dial').textContent=name==='dial'?'Skip':'Dial in';
@@ -81,7 +82,7 @@ function splash(){
  text(2,19,'[R] READ POSTS');text(22,19,'[E] ENTER NOTE');
  text(2,20,'[D] DOWNLOAD');text(22,20,'[G] GOODBYE');
  text(2,22,'[A] '+(ascii?'ATASCII':'ASCII')+'    [*] HISTORY   [Y] YELL');
- text(2,23,'COMMAND? ');put(11,23,160);
+ text(2,23,'[B] ART DESK    COMMAND? ');put(27,23,160);
 }
 function menu(){
  enter('menu',[['1','Dash'],['2','Archery'],['R','Read'],['E','Write'],['D','Download'],['G','Goodbye'],['A',ascii?'ATASCII':'ASCII'],['*','History'],['Y','Yell']]);
@@ -213,8 +214,9 @@ function command(k){
  }
 }
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
+ if(mode==='art'||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
  const k=e.key.toUpperCase();
+ if(k==='B'&&mode==='menu'){openDesk();return}
  if(e.key==='Escape'&&mode!=='menu'){menu();return}
  if(Array.from($('keys').children).some(b=>b.dataset.key===k)){
  e.preventDefault();command(k);
