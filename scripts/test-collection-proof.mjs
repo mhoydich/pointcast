@@ -81,11 +81,14 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
   { id: 'fine-print', title: 'The Fine Print', manifest: 'fine-print/manifest.json', receipt: 'fine-print/receipt.json',
-    count: 8, first: 49, block: 19220, sha256: 'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625',
+    count: 8, first: 57, block: 19220, sha256: 'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625',
     receiptHash: '6c0d9ee3004fdc9bf41a77a515cebdea1f4bb42bfe6e7b082dee339d9d8ea07e' },
   { id: 'big-type', title: 'Big Type', manifest: 'big-type/manifest.json', receipt: 'big-type/receipt.json',
     count: 8, first: 41, block: 19225, sha256: '3a079cd0fd506f235c3d117363e85d872a4b89572a9d483c3f6ec97de35f62b2',
     receiptHash: '6b65e1cacf3261a959f5834656c7a31ac444b3b49978e3bda2dd386b5cd9c9da' },
+  { id: 'painted-notes', title: 'Painted Notes', manifest: 'painted-notes.json', receipt: 'painted-notes-receipt.json',
+    count: 8, first: 49, block: 19226, sha256: '86a070f511a960c715304d305e39b98c3d0ad1a77b0eb9f283e62fa8c34b37a9',
+    receiptHash: '6b40c49b4312d1a80cf2acd029694aab8ae8c12a6c7d7fe727fa235f93695ff1' },
   { id: 'small-ads', title: 'Small Ads', manifest: 'small-ads.json', receipt: 'small-ads-receipt.json',
     count: 8, first: 41, block: 19218, sha256: '7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0',
     receiptHash: '9a23ff3bdc519b4bc150c6bb42d75bc21a041775515411b2920885ea7e4f71e9' },
@@ -127,7 +130,7 @@ for (const edition of editions) {
   });
 }
 
-test('four editions have distinct IDs, matching receipts, originals and previews', async () => {
+test('five editions have distinct IDs, matching receipts, originals and previews', async () => {
   const index = JSON.parse(await readFile(new URL('editions.json', base), 'utf8'));
   assert.equal(index.schema, 'pointcast.poster-editions/v1');
   assert.equal(index.editions.length, editions.length);
@@ -143,7 +146,8 @@ test('four editions have distinct IDs, matching receipts, originals and previews
     const release = await readCollection(bytes, row.sha256);
     const ref = readReceipt(await readFile(new URL(row.receipt, base), 'utf8'));
     assert.equal(ref.height, row.block);
-    assert.equal(ref.name, row.manifest.split('/').at(-1));
+    // The Painted Notes stamp omitted the optional file name.
+    assert.equal(ref.name, row.id === 'painted-notes' ? '' : row.manifest.split('/').at(-1));
     assert.equal(ref.genesis, receipt.devnet.genesis);
     assert.equal(ref.chainId, receipt.devnet.chain_id);
     assert.equal(ref.api, receipt.devnet.api);
@@ -187,12 +191,12 @@ test('four editions have distinct IDs, matching receipts, originals and previews
       assert.match(preview.toString('ascii', 8, 16), /^WEBPVP8[ LX]$/, item.id);
     }
   }
-  assert.equal(ids.size, 64);
-  assert.equal(hashes.size, 64);
-  assert.equal(nouns.size, 64);
+  assert.equal(ids.size, 72);
+  assert.equal(hashes.size, 72);
+  assert.equal(nouns.size, 72);
 });
 
-test('all 64 gallery links open their own original and display the corresponding preview', async () => {
+test('all 72 gallery links open their own original and display the corresponding preview', async () => {
   const html = await readFile(new URL('index.html', base), 'utf8');
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=["']([^"']*)["']`, 'i'))?.[1];
   const remaining = new Map();

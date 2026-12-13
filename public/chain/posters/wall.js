@@ -4,11 +4,13 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
   ['fine-print', {title:'The Fine Print', file:'fine-print/manifest.json', receipt:'fine-print/receipt.json', count:8,
-    hash:'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625'}],
+    hash:'faf0b4875dd2a9fa8d07ddd88bc8e5928e5700a9d04daf16a66be31d159ae625', series:'THE FINE PRINT · 1960s STYLE'}],
   ['big-type', {title:'Big Type', file:'big-type/manifest.json', receipt:'big-type/receipt.json', count:8,
-    hash:'3a079cd0fd506f235c3d117363e85d872a4b89572a9d483c3f6ec97de35f62b2'}],
+    hash:'3a079cd0fd506f235c3d117363e85d872a4b89572a9d483c3f6ec97de35f62b2', series:'BIG TYPE · 1960s STYLE'}],
+  ['painted-notes', {title:'Painted Notes', file:'painted-notes.json', receipt:'painted-notes-receipt.json', count:8,
+    hash:'86a070f511a960c715304d305e39b98c3d0ad1a77b0eb9f283e62fa8c34b37a9', series:'INSPIRED BY WELLS RICH GREENE · 1960s'}],
   ['small-ads', {title:'Small Ads', file:'small-ads.json', receipt:'small-ads-receipt.json', count:8,
-    hash:'7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0'}],
+    hash:'7f42dc7801c3f59a69047cdf16abb0aeeb1720876dc96976c7b6bd81e53d93c0', series:'INSPIRED BY DDB · 1960s'}],
   ['original', {title:'Originals', file:'manifest.json', receipt:'receipt.json', count:40,
     hash:'a21a79958bb39b4e8149041ced5c901ad0614a8bfa3aded24b5cfd15adc24c7e'}],
 ]);
@@ -38,7 +40,7 @@ function setEdition(id) {
     if(a.dataset.view===id) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   }
-  $('kind').closest('label').hidden=id!=='all' && id!=='original';
+  $('kind').closest('label').hidden=!!editions.get(id)?.series;
   for(const opt of $('kind').options) {
     opt.hidden=opt.disabled=!!opt.value && id!=='all' && !cards.some(c=>c.dataset.edition===id && c.dataset.kind===opt.value);
   }
@@ -85,7 +87,7 @@ async function show(card) {
   $('big').alt=card.querySelector('img').alt;
   $('name').textContent=card.dataset.set;
   $('collection').textContent='Nouns Money';
-  $('series').textContent=card.dataset.edition!=='original'?card.dataset.kind.toUpperCase()+' · 1960s STYLE':card.dataset.kind.toUpperCase();
+  $('series').textContent=editions.get(card.dataset.edition).series||card.dataset.kind.toUpperCase();
   $('copy').hidden=true;
   $('copy').replaceChildren();
   $('save').hidden=true;
@@ -205,7 +207,7 @@ async function audit(full){
       for(const item of manifestBytes.items)items.push({release,item});
     }
     if(!full){
-      status(out,'Verified. All manifests match their signed stamps in blocks '+blocks.join(', ')+'.','good');
+      status(out,'Verified. All '+blocks.length+' manifests match their signed stamps in blocks '+blocks.join(', ')+'.','good');
       return;
     }
     let cursor=0,finished=0;
