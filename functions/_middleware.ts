@@ -26,6 +26,7 @@ import { loomShareResponse } from './_lib/loom-share';
 import { planUnfurl, unfurlWords } from '../src/lib/unfurl/plan.mjs';
 import { isQuietUesStudyPath } from '../src/lib/ues-living-study-boundaries.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
+import { isNoindexPath } from '../src/lib/seo-rules.mjs';
 import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
 
@@ -326,10 +327,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
   if (url.pathname === '/el-segundo-motors/') return next();
 
-  // The prayer site (public/pray/) links relatively (./fire/, ./bell/), so its
-  // rooms must be served at their slash URLs. The generic rewrite below keeps
-  // the no-slash address in the URL bar, which breaks those links; redirect.
-  if ((isGet || request.method === 'HEAD') && ['/pray', '/pray/fire', '/pray/bell', '/pray/sit', '/pray/good-fortune', '/pray/rooms'].includes(url.pathname)) {
+  // These static pages use directory-relative assets and links. The generic
+  // rewrite keeps the slashless address in the browser, breaking those URLs.
+  if ((isGet || request.method === 'HEAD') && [
+    '/pray', '/pray/fire', '/pray/bell', '/pray/sit', '/pray/good-fortune', '/pray/rooms',
+    '/pray/good-fortune/collection', '/pray/pocket-prayers', '/pray/sea-glass',
+    '/pray/sky-mint', '/pray/town-blessings', '/pray/town-blessings/record', '/pray/year',
+    '/shortwave/by-ear/side-b', '/shortwave/club', '/shortwave/club/xe',
+    '/shortwave/yo', '/shortwave/park-radio', '/froggos',
+    '/froggos/crush', '/froggos/clash', '/froggos/pondware', '/froggos/choir', '/froggos/play', '/froggos/pond-radio',
+    '/froggos/after-midnight', '/froggos/play-all-day', '/chain/posters', '/chain/posters/froggos-all',
+    '/chain/posters/pocket-prayers', '/chain/posters/yoga-club', '/chain/posters/yoga-club/prop-room', '/nouns-money/ether-tides',
+    '/loom/humans', '/shortwave/by-ear',
+  ].includes(url.pathname)) {
     const target = new URL(url.pathname + '/', url.origin);
     target.search = url.search;
     return Response.redirect(target.toString(), 301);
@@ -609,11 +619,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       // Clone headers so we can add the X-Agent-Mode signal.
       const headers = new Headers(transformed.headers);
       headers.set('X-Agent-Mode', `stripped · ${type}`);
-      // Respect a noindex the route set itself (e.g. thin Loom topic pages).
+      // Preserve route directives and apply the same exclusions as the sitemaps.
+      if (!headers.has('X-Robots-Tag') && isNoindexPath(url.pathname)) {
+        headers.set('X-Robots-Tag', 'noindex');
+      }
       const routeSetRobots = headers.has('X-Robots-Tag');
       if (!routeSetRobots) headers.set('X-Robots-Tag', 'index, follow');
-      // Cache: same body per UA-class, safe to cache briefly at CDN.
-      if (url.pathname !== '/' && !routeSetRobots) headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      // Never relax an existing cache policy or mark a cookie response public.
+      if (url.pathname !== '/' && !routeSetRobots && !headers.has('Cache-Control') && !headers.has('Set-Cookie')) {
+        headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      }
       return new Response(transformed.body, {
         status: transformed.status,
         statusText: transformed.statusText,

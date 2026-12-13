@@ -97,7 +97,14 @@ function init(data){
  b.setAttribute('aria-label',pad(p.num)+' '+p.name+', '+p.access+', '+pitch(note(p)));
  if(pin){b.style.left=x/10+'%';b.style.top=y/5.9+'%';b.textContent=pad(p.num);b.title=p.name}
  else{b.innerHTML='<span>'+pad(p.num)+'</span>'+p.name+'<small>'+pitch(note(p))+'</small>'}
- b.onclick=()=>choose(p);$(pin?'pins':'list').append(b);
+ b.onclick=()=>choose(p);
+ if(pin){$('pins').append(b);continue}
+ // Keep the city listing beside its play button and available without JavaScript.
+ const row=$('station-'+p.id);
+ if(!row){$('list').append(b);continue}
+ const link=row.querySelector('a');
+ link.href=p.url;link.textContent='City ↗';link.setAttribute('aria-label','City listing for '+p.name);
+ row.prepend(b);
  }
  });
  mix=(params.get('loop')||'').split('.').slice(0,8).map(s=>parks.find(p=>p.id===Number(s))).filter(Boolean);
