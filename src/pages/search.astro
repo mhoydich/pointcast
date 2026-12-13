@@ -121,7 +121,17 @@ const productRows: IndexRow[] = products.map((pr) => ({
   ].join(' ').toLowerCase(),
 }));
 
-const projectRows: IndexRow[] = projectSearchRows(POINTCAST_APPS, newToday, FEATURES)
+// Hand-built rooms outside the app registry also need links before search runs.
+const startingPoints = [
+  { slug: '/el-segundo/', title: 'El Segundo, California', description: 'Spot planes by LAX, play pickleball at Recreation Park or take a dog for a walk.' },
+  { slug: '/shortwave/park-radio/', title: 'El Segundo Park Radio', description: 'Explore a musical map of 17 parks and fields, with city listings and access notes.' },
+  { slug: '/pray/', title: 'Online prayer room', description: 'Light a fire, ring a bell or sit for a minute of quiet meditation.' },
+  { slug: '/pray/sea-glass/', title: 'Sea Glass 2027', description: 'Turn six Tone Bloom glass sculptures above the Pacific to play music.' },
+  { slug: '/froggos/', title: 'Froggos', description: 'Make a beat with Frog Choir or play a phone game with a friend.' },
+  { slug: '/chain/posters/', title: 'Free Nouns Money posters', description: 'Browse the Nouns Money and Froggos print collections.' },
+  { slug: '/loom/humans/', title: 'Pass the beat', description: 'Make an eight-beat drum loop in El Segundo and send it to a friend.' },
+];
+const projectRows: IndexRow[] = projectSearchRows(POINTCAST_APPS, newToday, [...startingPoints, ...FEATURES])
   .filter(row => !row.url.startsWith('/') || (!isNoindexPath(row.url) && !isRedirectPath(row.url)));
 const INDEX: IndexRow[] = [...projectRows, ...blockRows, ...pollRows, ...productRows];
 const TOTAL_COUNT = INDEX.length;
@@ -200,6 +210,13 @@ const jsonLd = {
     </section>
     <button class="more-results" id="search-more" type="button" hidden>Show more results</button>
     <noscript><p>Search needs JavaScript. Browse the <a href="/apps">project directory</a> or the <a href="/archive">block archive</a>.</p></noscript>
+
+    <nav class="surfaces" aria-label="Explore PointCast">
+      <p class="kicker">EXPLORE POINTCAST</p>
+      <ul class="surfaces__list">
+        {startingPoints.map(({ slug, title }) => <li><a href={slug}>{title}</a></li>)}
+      </ul>
+    </nav>
 
     <aside class="surfaces">
       <p class="kicker">AGENT SURFACES</p>

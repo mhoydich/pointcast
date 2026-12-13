@@ -269,6 +269,22 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/nouns-money/workshop/', 'weekly', '0.75'],
   ['https://pointcast.xyz/opportunities/', 'daily', '0.85'],
   ['https://pointcast.xyz/shortwave/by-ear/', 'weekly', '0.75'],
+  ['https://pointcast.xyz/shortwave/by-ear/side-b/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/shortwave/club/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/shortwave/club/xe/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/shortwave/yo/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/shortwave/park-radio/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/froggos/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/froggos/choir/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/froggos/play/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/froggos/pond-radio/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/froggos/after-midnight/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/chain/posters/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/chain/posters/froggos-all/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/chain/posters/pocket-prayers/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/chain/posters/yoga-club/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/nouns-money/ether-tides/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/loom/humans/', 'weekly', '0.7'],
   ['https://pointcast.xyz/type-tide/', 'weekly', '0.75'],
   ['https://pointcast.xyz/waves/', 'weekly', '0.75'],
   ['https://pointcast.xyz/wellspring/', 'daily', '0.85'],
@@ -411,6 +427,18 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/baby-bonfire/ritual-atlas/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/anchors-and-open-time/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/precedents/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/rooms/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/fire/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/bell/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/sit/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/good-fortune/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/good-fortune/collection/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/pocket-prayers/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/sea-glass/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/town-blessings/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/town-blessings/record/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/stretch/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/vigil/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/tide/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/dawn/', 'monthly', '0.7'],
@@ -419,7 +447,6 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pray/drift/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/aurora/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/shrine/', 'monthly', '0.7'],
-  ['https://pointcast.xyz/pray/stretch/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/lotus/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/vapors/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/bakes/', 'monthly', '0.7'],
@@ -888,12 +915,12 @@ export const GET: APIRoute = async () => {
   const urls = [...staticUrls, ...dynamicUrls]
     .map(([loc, changefreq, priority]) => [canonicalSitemapUrl(loc), changefreq, priority] as SitemapEntry)
     .filter(([loc]) => !isNoindexPath(new URL(loc).pathname));
-  const today = new Date().toISOString().slice(0, 10);
+  // Static pages and feeds do not share a reliable last-modified timestamp.
+  // A rebuild alone is not evidence that their contents changed.
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(([loc, changefreq, priority]) => `  <url>
     <loc>${xmlEscape(loc)}</loc>
-    <lastmod>${today}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`).join('\n')}

@@ -7,6 +7,8 @@ export const NOINDEX_PATHS = new Set([
   '/auth/project/',
   '/beach-commons/v6/thanks/',
   '/desk/',
+  '/me/',
+  '/messages/',
   '/cartography/pilot/',
   '/cartography/sprint/',
   // Field Reports: /court is the courts spot under a short name (/r/courts is
