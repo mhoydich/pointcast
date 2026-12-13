@@ -14,7 +14,7 @@ test('every previous release stays accessible, including links, filters, print f
   const ids = new Set(editions.map(e => e.id));
   assert.equal(ids.size, editions.length);
   for (const id of ['original', 'small-ads', 'painted-notes', 'big-type', 'fine-print', 'sunny-side',
-    'pocket-prayers', 'borrowed-light', 'froggos', 'town-blessings']) assert.ok(ids.has(id), 'Lost edition ' + id);
+    'pocket-prayers', 'borrowed-light', 'froggos', 'town-blessings', 'yoga-club']) assert.ok(ids.has(id), 'Lost edition ' + id);
   const all = Array.from(document.querySelectorAll('#wall .print'));
   assert.equal(all.length, editions.reduce((total, e) => total + e.count, 0));
   assert.equal(document.querySelector('[data-view="all"] span').textContent, String(all.length));
@@ -56,5 +56,20 @@ test('the prayer reader, both print sheets and the Froggos companion remain link
   assert.ok(document.getElementById('reader'));
   for (const href of ['/pray/town-blessings/', 'pocket-prayers/', 'pocket-prayers/notes.pdf', 'pocket-prayers/posters.pdf', 'froggos-all/']) {
     assert.ok(document.querySelector('a[href="' + href + '"]'), href);
+  }
+});
+
+test('Yoga Club links eight poses and the Moment poster to their credited artwork', async () => {
+  const yoga = JSON.parse(await read('yoga-club/manifest.json'));
+  assert.equal(yoga.items.length, 9);
+  assert.equal(document.querySelector('a[href="yoga-club/"]').href, yoga.reader);
+  for (const [n, item] of yoga.items.entries()) {
+    assert.equal(item.id, 'YC' + String(n + 1).padStart(2, '0'));
+    assert.equal(item.noun.license, 'CC0-1.0');
+    assert.ok(item.froggo.objkt.endsWith('/' + item.froggo.tokenId));
+    assert.notEqual(yoga.license, 'CC0-1.0');
+    const img = document.querySelector('[data-id="' + item.id + '"] img');
+    assert.ok(img.alt.includes(item.title));
+    assert.equal((await read(img.getAttribute('src'))).toString('ascii', 8, 12), 'WEBP');
   }
 });

@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['yoga-club', {title:'Yoga Club', file:'yoga-club/manifest.json', receipt:'yoga-club/receipt.json', count:9,
+    hash:'df21d5d8d514652bb77563e59ae6a24af60dcfabd498d4d50783cc28d2be04a7', series:'LOOSE CHANGE YOGA CLUB · NOUNS MONEY × FROGGOS'}],
   ['town-blessings', {title:'Town Blessings', file:'town-blessings/manifest.json', receipt:'town-blessings/receipt.json', count:8,
     hash:'081007034a022eadc8fbcb52683e913e54087e5fbc10d423feae2b12a7a5f080', series:'TOWN BLESSINGS · EL SEGUNDO'}],
   ['froggos', {title:'Froggos · DDB ’60s', file:'froggos/manifest.json', receipt:'froggos/receipt.json', count:8,
@@ -102,8 +104,12 @@ async function show(card) {
   $('copy').replaceChildren();
   const reader=$('reader');
   const town=card.dataset.edition==='town-blessings';
-  reader.hidden=!town && card.dataset.edition!=='pocket-prayers';
-  if(!reader.hidden){
+  const yoga=card.dataset.edition==='yoga-club';
+  reader.hidden=!yoga && !town && card.dataset.edition!=='pocket-prayers';
+  if(yoga){
+    reader.textContent='Open Yoga Club';
+    reader.href='yoga-club/#'+id;
+  } else if(!reader.hidden){
     reader.textContent=town?'Read Town Blessings':'Read Pocket Prayers';
     reader.href=town?'/pray/town-blessings/#'+id:'pocket-prayers/#'+id.slice(2);
   } else reader.removeAttribute('href');
