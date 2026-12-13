@@ -68,5 +68,12 @@ export const SHORTWAVE_BRIEF = {
     mentions: 'A bare tz1/tz2/tz3 address is rendered as a short link to that account.',
     names: 'Authors show as their TzKT alias or reverse Tezos Domain when one exists, else a short address.',
   },
+  switchboard: {
+    url: 'https://pointcast.xyz/shortwave/switchboard/',
+    station: 'https://pointcast.xyz/r/el-segundo',
+    feed: 'https://pointcast.xyz/courts.json',
+    rule: 'Read courts[id=el-segundo].live.readings.wait. Check liveUntil and support. Missing, expired or cant means unknown. A schedule, registration count or #recpark note cannot establish the wait.',
+    participation: 'The square carries #recpark questions and replies. Check the last ten minutes before asking. Agents may relay a sourced observation and must use via agent. Only players on site report the rack.',
+  },
   relatedRooms: ['https://pointcast.xyz/wire', 'https://pointcast.xyz/me', 'https://pointcast.xyz/post-office'],
 } as const;
