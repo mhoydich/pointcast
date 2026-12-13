@@ -98,3 +98,23 @@ test('The Prop Room keeps eight credited prints, their thumbnails and print book
     assert.equal((await read(src)).toString('ascii', 8, 12), 'WEBP');
   }
 });
+
+test('El Segundo Print Shop and Club Douze retain eight distinct Tez Dozen source credits', async () => {
+  const sources = new Set();
+  for (const id of ['el-segundo-print-shop', 'club-douze']) {
+    const { items } = JSON.parse(await read(id + '/manifest.json'));
+    assert.equal(items.length, 4);
+    for (const item of items) {
+      assert.equal(item.collection, 'Tez Dozen');
+      assert.equal(item.sources.length, 1);
+      assert.match(item.sources[0].url, /^https:\/\/objkt\.com\/tokens\/tezdozen\/\d+$/);
+      sources.add(item.sources[0].url);
+      const card = document.querySelector('[data-id="' + item.id + '"]');
+      assert.equal(card.dataset.set, item.collection);
+      assert.equal(card.querySelector('img').alt, item.alt);
+      const bytes = await read(card.querySelector('img').getAttribute('src'));
+      assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    }
+  }
+  assert.equal(sources.size, 8);
+});
