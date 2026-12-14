@@ -11,6 +11,24 @@ const date = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
 const https = value => { try { return new URL(value).protocol === 'https:'; } catch { return false; } };
 export const aiServicePath = service => `${AI_SERVICES_PATH}/${service.slug}`;
 
+// BlockLayout appends the site name. Preserve uncertainty in search results.
+export function aiServiceTitle(service) {
+  if (service.identityStatus === 'unresolved') return service.name + ' · Unconfirmed AI listing';
+  return service.pageTitle || service.name + ' · ' + service.category;
+}
+
+// Only the fields used by PointCast search go into the page's local index.
+export function aiServiceSearchEntry(service) {
+  return {
+    slug: aiServicePath(service),
+    title: service.name,
+    description: service.identityStatus === 'unresolved'
+      ? 'Unconfirmed identity. Read the evidence for this listing before choosing a service.'
+      : service.dek,
+    category: [service.category, ...(service.aliases || []), service.pageTitle || '', service.spotlight?.question || ''].join(' '),
+  };
+}
+
 export function assertAIService(service) {
   if (!service || typeof service !== 'object') throw new Error('A researched service entry is required.');
   for (const field of ['slug', 'name', 'dek', 'category']) if (!readable(service[field])) throw new Error(`Missing service ${field}.`);
@@ -33,6 +51,12 @@ export function assertAIService(service) {
     ids.add(source.id);
   }
   const cited = [service, service.pricing, service.privacy, ...service.useCases, ...service.alternatives, service.companions.industrynext, service.companions.ues];
+  if (service.spotlight) {
+    if (!readable(service.spotlight.question) || !readable(service.spotlight.answer) || service.identityStatus === 'unresolved') {
+      throw new Error('A highlighted answer needs a clear question and a resolved service.');
+    }
+    cited.push(service.spotlight);
+  }
   for (const section of cited) if (!Array.isArray(section.sourceIds) || !section.sourceIds.length || section.sourceIds.some(id => !ids.has(id))) throw new Error('Every service section needs known source references.');
   if (!Array.isArray(service.rankings) || !service.rankings.length) throw new Error('Keep the source inventory membership explicit.');
   const metrics = new Set();
