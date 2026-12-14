@@ -31,8 +31,11 @@ const price = priceLabel(p as any);
 const fullDate = (iso: string, precision?: string) =>
   precision === 'day' || !precision ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}` : `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
-const title = `${p.brand} ${p.model}: release date, price, approval status`;
-const description = `${p.brand} ${p.model}: ${p.status === 'upcoming' ? 'on sale' : 'launched'} ${p.dateLabel} ${p.year}, ${price} list. ${build.label}. USA Pickleball: ${CERT_WORDS[p.reg.usap].toLowerCase()}. UPA-A: ${CERT_WORDS[p.reg.upaa].toLowerCase()}. Timeline, construction, a to-scale drawing, and links to every lab that measured it.`;
+const flx = p.id === 'neonic-flx';
+const title = flx ? 'Neonic Swift FLX vs Frost FLX · Specs and USAP approval' : `${p.brand} ${p.model}: release date, price, approval status`;
+const description = flx
+  ? 'Compare Neonic Swift FLX and Frost FLX shapes, 16 mm cores and USA Pickleball approval records. Check the exact paddle before a tournament.'
+  : `${p.brand} ${p.model}: ${p.status === 'upcoming' ? 'on sale' : 'launched'} ${p.dateLabel} ${p.year}, ${price} list. ${build.label}. USA Pickleball: ${CERT_WORDS[p.reg.usap].toLowerCase()}. UPA-A: ${CERT_WORDS[p.reg.upaa].toLowerCase()}. Timeline, construction, a to-scale drawing, and links to every lab that measured it.`;
 
 const variants = plateVariants(p);
 const plates = variants.map((v, i) => ({
@@ -55,8 +58,8 @@ const jsonLd = {
   name: `${p.brand} ${p.model}`,
   brand: { '@type': 'Brand', name: p.brand },
   category: 'Pickleball paddle',
-  description: p.take,
-  releaseDate: p.date,
+  description: flx ? description : p.take,
+  ...(p.precision === 'day' ? { releaseDate: p.date } : {}),
   image: `https://pointcast.xyz/images/og/paddles/${p.id}.png`,
   url: `${PADDLE_REGISTER_URL}/${p.id}`,
   ...(p.msrp != null ? { offers: { '@type': 'Offer', price: p.msrp, priceCurrency: 'USD', ...(p.productUrl ? { url: p.productUrl } : {}) } } : {}),
@@ -75,7 +78,7 @@ const jsonLd = {
       <div class="hero__copy">
         <p class="kicker">THE PADDLE REGISTER · {p.year} · {LIFECYCLE_WORDS[p.reg.lifecycle || 'current'].toUpperCase()}</p>
         <h1><span>{p.brand}</span> {p.model}</h1>
-        <p class="dek">{p.take}</p>
+        <p class="dek">{flx ? 'Swift FLX has an elongated face. Frost FLX has a squarer profile. Both 16 mm models have a passing USA Pickleball record for the Peel Ply finish.' : p.take}</p>
         <dl class="facts">
           <div><dt>List price</dt><dd>{price}</dd></div>
           <div><dt>{p.status === 'upcoming' ? 'On sale' : 'Launched'}</dt><dd>{p.dateLabel}, {p.year}<small>date known to the {p.precision}</small></dd></div>
@@ -87,6 +90,7 @@ const jsonLd = {
           {p.warranty && <div><dt>Warranty</dt><dd>{p.warranty}</dd></div>}
         </dl>
         <p class="hero__links">
+          {flx && <a href="#usap-records">Check both USAP records ↓</a>}
           {p.productUrl && <a href={p.productUrl} rel="noopener">photos and colorways at {hostOf(p.productUrl)} ↗</a>}
           {p.year === 2026 && <a href={`/paddle-calendar#${p.id}`}>its row on the 2026 calendar</a>}
         </p>
@@ -118,8 +122,20 @@ const jsonLd = {
         <span>{p.reg.investigation ? p.reg.investigation : 'Brand-level status, from the ITC case file and settlements.'}</span>
       </div>
     </section>
-    {p.certNote && <p class="certnote"><b>Certification note.</b> {p.certNote}</p>}
-    <p class="checked">Status checked {fullDate(REGISTER_STATS.asOf)}. Lists change; confirm on the USAP and UPA-A lists before a tournament.</p>
+    {flx && (
+      <section id="usap-records" class="records" aria-labelledby="records-title">
+        <h2 id="records-title">Which Neonic FLX models passed?</h2>
+        <p>USA Pickleball showed “Pass” for both models on December 13, 2026. Open each record to match the name, shape and finish to your paddle.</p>
+        <div class="record-links">
+          <a href="https://equipment.usapickleball.org/paddle-list/entry/12934/" rel="noopener"><strong>Swift FLX ↗</strong>16 mm · Peel Ply · Added April 14, 2026</a>
+          <a href="https://equipment.usapickleball.org/paddle-list/entry/13191/" rel="noopener"><strong>Frost FLX ↗</strong>16 mm · Peel Ply · Added May 27, 2026</a>
+        </div>
+        <p>Playing with another finish or in a UPA-A event? Check the exact variant with the organizer. UPA-A approval remains unconfirmed here.</p>
+        <p><a href="/paddles/compare?ids=neonic-flx,friday-aura">Compare Neonic FLX and Friday Aura side by side</a></p>
+      </section>
+    )}
+    {!flx && p.certNote && <p class="certnote"><b>Certification note.</b> {p.certNote}</p>}
+    <p class="checked">Full register snapshot {fullDate(REGISTER_STATS.asOf)} · <a href="/paddles/legal/">confirm on the USAP and UPA-A lists before a tournament</a>.</p>
 
     <section class="sec" aria-label="Timeline">
       <p class="kicker">TIMELINE</p>
@@ -412,6 +428,13 @@ const jsonLd = {
   .cell a{color:var(--c800)}
   .cell--ok{background:var(--c50)}.cell--ok strong{color:var(--c800)}
   .cell--no strong{color:#8a2432}.cell--split strong{color:#8a4b00}.cell--quiet strong{color:var(--pc-ink-soft)}
+  .records{padding:18px;margin-top:18px;background:var(--c50);border-left:3px solid var(--c600);scroll-margin-top:24px}
+  .records h2{margin:0;font:500 23px/1.2 var(--pc-font-sans);letter-spacing:-.025em}
+  .records p{margin:10px 0 0;font:400 15px/1.5 var(--pc-font-sans);max-width:74ch}
+  .records a,.checked a{color:var(--c800);text-decoration:underline;text-underline-offset:3px}
+  .record-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:14px 0}
+  .record-links a{padding:12px;background:white;border:1px solid var(--pc-rule-soft);font:400 13px/1.45 var(--pc-font-sans);text-decoration:none}
+  .record-links strong{display:block;font-size:16px;text-decoration:underline;text-underline-offset:3px}
   .certnote{margin:12px 0 0;max-width:760px;font:400 14.5px/1.55 var(--pc-font-sans);color:var(--pc-ink-soft)}
   .certnote b{font-weight:500;color:var(--pc-ink)}
   .checked,.fine{margin:10px 0 0;max-width:720px;font:400 12.5px/1.55 var(--pc-font-sans);color:var(--pc-ink-muted)}
