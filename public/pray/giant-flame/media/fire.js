@@ -2,6 +2,7 @@
 'use strict'
 const $=q=>document.querySelector(q),c=$('canvas'),a=$('audio'),sound=$('#sound'),pause=$('#pause'),hint=$('#hint'),dlg=$('dialog')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let movie
 let stopped=reduced.matches,resumeAudio=false,paint=()=>{},lost=false
 const instruction='Drag to turn · Slide up to stoke'
 function audioLabel(){
@@ -16,7 +17,15 @@ a.volume=.8
 a.onplaying=a.onpause=audioLabel
 sound.onclick=()=>{if(a.paused)play();else a.pause()}
 if(!document.hidden)play()
+function playFilm(){
+ if(!movie)return
+ if(stopped||document.hidden){movie.pause();return}
+ movie.play().catch(e=>{
+  if(e.name==='NotAllowedError'){stopped=true;pause.textContent='Resume'}
+ })
+}
 function sync(){
+ playFilm()
  pause.textContent=stopped?'Resume':'Pause'
  paint()
 }
@@ -25,7 +34,7 @@ reduced.addEventListener?.('change',()=>{stopped=reduced.matches;sync()})
 $('#info').onclick=()=>dlg.showModal()
 $('#close').onclick=()=>dlg.close()
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){resumeAudio=!a.paused;a.pause()}
+ playFilm();if(document.hidden){resumeAudio=!a.paused;a.pause()}
  else{if(resumeAudio)play();paint()}
 })
 let angle=.7,turn=.7,heat=0,target=0,start=null,t=3
@@ -51,7 +60,15 @@ c.onkeydown=e=>{
  paint()
 }
 function fallback(){
- lost=true;c.hidden=pause.hidden=true;hint.textContent='Still fire · Original campfire audio'
+ if(lost)return
+ lost=true;c.hidden=true
+ hint.textContent='A quiet minute by the fire'
+ movie=document.createElement('video')
+ movie.muted=true;movie.defaultMuted=true;movie.loop=true;movie.playsInline=true
+ movie.onloadeddata=()=>{movie.className='ready'}
+ movie.onerror=()=>{movie.hidden=true;pause.hidden=true;hint.textContent='Still fire · Original campfire audio'}
+ movie.src='./media/coals.mp4'
+ c.after(movie);sync()
 }
 c.addEventListener('webglcontextlost',fallback)
 async function boot(){
