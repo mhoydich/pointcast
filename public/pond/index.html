@@ -207,11 +207,14 @@ cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, i = nextWay();
   pluck(SCALE[noteAt(x)] * (y < H * .4 ? 2 : 1));
   ripples.push({ x, y, t: performance.now(), life: 2600, max: 150, c: 'rgba(255,233,176,.9)' });
-  hold = { x, y, t: performance.now(), i }; droneStart(SCALE[i % SCALE.length]); hint(found.length < N ? 'Keep holding' : '');
+  if (hold) return; // a second finger plays a note but never takes over the hold
+  hold = { x, y, t: performance.now(), i, pid: e.pointerId }; droneStart(SCALE[i % SCALE.length]); hint(found.length < N ? 'Keep holding' : '');
 });
 const lift = () => { if (!hold) return; hold = null; droneStop(); hint(found.length ? '' : 'Tap for a note. Hold to grow something.'); };
-cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-cv.addEventListener('pointermove', e => { if (hold) { const r = cv.getBoundingClientRect(); hold.x = e.clientX - r.left; hold.y = e.clientY - r.top; } });
+const liftIf = e => { if (hold && hold.pid === e.pointerId) lift(); };
+cv.addEventListener('pointerup', liftIf); cv.addEventListener('pointercancel', liftIf);
+cv.addEventListener('pointermove', e => { if (hold && hold.pid === e.pointerId) { const r = cv.getBoundingClientRect(); hold.x = e.clientX - r.left; hold.y = e.clientY - r.top; } });
+addEventListener('blur', lift);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 function finish() {
   const h = hold; hold = null; droneStop(); bloom(h.i);
@@ -233,9 +236,9 @@ $('iclose').addEventListener('click', () => { $('info').hidden = true; });
 $('reset').addEventListener('click', () => { found = []; pads = []; save(); dots(); $('info').hidden = true; hint('The pond is empty again. Hold to grow something.'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('card').hidden) hideCard(); $('info').hidden = true; } });
 // keyboard: hold Space to grow at the centre of the pond
-document.addEventListener('keydown', e => { if (e.code !== 'Space' || e.repeat || !started || hold || !$('card').hidden || !$('info').hidden || e.target.tagName === 'BUTTON') return; e.preventDefault(); const i = nextWay(); pluck(SCALE[i % SCALE.length]); hold = { x: W / 2, y: H * .55, t: performance.now(), i }; droneStart(SCALE[i % SCALE.length]); });
-document.addEventListener('keyup', e => { if (e.code === 'Space') lift(); });
-document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else if (started) ac.resume(); });
+document.addEventListener('keydown', e => { if (e.code !== 'Space' || e.repeat || !started || hold || !$('card').hidden || !$('info').hidden || e.target.tagName === 'BUTTON') return; e.preventDefault(); const i = nextWay(); pluck(SCALE[i % SCALE.length]); hold = { x: W / 2, y: H * .55, t: performance.now(), i, pid: 'key' }; droneStart(SCALE[i % SCALE.length]); });
+document.addEventListener('keyup', e => { if (e.code === 'Space' && hold && hold.pid === 'key') lift(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) lift(); if (!ac) return; if (document.hidden) ac.suspend(); else if (started) ac.resume(); });
 
 addEventListener('resize', size); size(); seedPads(); dots();
 for (let k = 0; k < (still ? 8 : 26); k++) flies.push({ x: Math.random() * 2000, y: Math.random() * 2000, a: Math.random() * 6.3, s: .2 + Math.random() * .5, b: .6 + Math.random() * 1.6 });
