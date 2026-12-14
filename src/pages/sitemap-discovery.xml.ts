@@ -48,6 +48,16 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/internship-lab/program.json', 'monthly', '0.75'],
   ['https://pointcast.xyz/games/', 'weekly', '0.95'],
   ['https://pointcast.xyz/games.json', 'weekly', '0.85'],
+  // Public HTML editions outside Astro's route list.
+  ['https://pointcast.xyz/froggos/el-segundo/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/loom/chapel/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/loom/last-light/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/loom/super-micro/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/micro-club/', 'weekly', '0.7'],
+  ['https://pointcast.xyz/pond-radio/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pond-radio/story/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/giant-flame/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/soup/', 'weekly', '0.7'],
   // Approved public studies include static documents outside Astro route discovery.
   ['https://pointcast.xyz/coastal-signal/', 'monthly', '0.6'],
   ['https://pointcast.xyz/coastal-signal-wallet/', 'monthly', '0.6'],
