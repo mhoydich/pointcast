@@ -806,6 +806,7 @@ pre.json {
       <label class="sr" for="playRange">Messages shown</label>
       <input id="playRange" type="range" min="1" step="1" value="1">
       <span id="playLbl" class="mono"></span>
+      <button id="latestBtn" class="iconbtn" type="button" aria-label="Jump to latest message">Latest ↓</button>
     </div>
     <div id="msgs" class="msgs"></div>
     <form id="composer" class="composer" autocomplete="off">
@@ -1449,7 +1450,7 @@ function drawDirectory(list) {
           h('span', { class: 'meta', text: rel(r.updatedAt) })),
         h('span', { class: 'l2' },
           h('span', { class: 'cnt', text: kw + ' · ' + plural(r.count || 0, 'message') + ' · ' }),
-          compact ? 'same note as above' : (last ? [h('b', { text: last.name }), ': ' + oneLine(last.body)] : 'No messages yet')))));
+          compact ? 'same note as above' : (last ? [h('b', { text: last.name }), ': ' + (() => { const s = oneLine(last.body); return s.length > 140 ? s.slice(0, 137).trimEnd() + '…' : s; })()] : 'No messages yet')))));
   });
   list.append(foot);
 }
@@ -3255,6 +3256,7 @@ $('msgs').addEventListener('click', (e) => {
 });
 $('backBtn').addEventListener('click', () => { setView(state.tab); focusCurrentRow(); });
 $('playBtn').addEventListener('click', () => { if (playTimer) { stopPlay(); state.playN = null; renderMessages('bottom'); renderPlaybar(); } else startPlay(); });
+$('latestBtn').addEventListener('click', () => { stopPlay(); state.playN = null; stickBottom = true; renderMessages('bottom'); renderPlaybar(); const box = $('msgs'); if (box) box.scrollTop = box.scrollHeight; });
 $('playRange').addEventListener('input', (e) => {
   const t = thread(), n = t ? t.messages.length : 0, v = parseInt(e.target.value, 10) || n;
   stopPlay(); state.playN = v >= n ? null : v; renderMessages('bottom'); renderPlaybar();
