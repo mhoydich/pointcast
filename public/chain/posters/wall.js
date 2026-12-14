@@ -3,6 +3,10 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['corner-signs', {title:'Corner Signs', file:'corner-signs/manifest.json', receipt:'corner-signs/receipt.json', count:8,
+    hash:'a175cf771de8c8449fd4103cd4e49b14c8bc242cdaf034a00566951041b37c73', series:'CORNER SIGNS · SOUTH LA HAND-PAINTED', download:'Corner-Signs-'}],
+  ['froggos-corner-signs', {title:'Froggos · Corner Signs', file:'froggos-corner-signs/manifest.json', receipt:'froggos-corner-signs/receipt.json', count:8,
+    hash:'69230de90e105ac2d1131fdfe295088d6cc763e2bc8c00fe01c5fe9464d6bea9', series:'FROGGOS MONEY · CORNER SIGNS', download:'Froggos-Corner-Signs-'}],
   ['el-segundo-print-shop', {title:'El Segundo Print Shop', file:'el-segundo-print-shop/manifest.json', receipt:'el-segundo-print-shop/receipt.json', count:4,
     hash:'85028442f69d745e23eba1bc80db8df5ce055c048035d0e273002e8028f9dd16', series:'EL SEGUNDO PRINT SHOP', download:'El-Segundo-Print-Shop-'}],
   ['club-douze', {title:'Club Douze', file:'club-douze/manifest.json', receipt:'club-douze/receipt.json', count:4,
@@ -110,7 +114,7 @@ async function show(card) {
   $('big').src=card.querySelector('img').src;
   $('big').alt=card.querySelector('img').alt;
   $('name').textContent=card.dataset.set;
-  $('collection').textContent=card.dataset.edition==='froggos'?'Froggos Money':'Nouns Money';
+  $('collection').textContent=card.dataset.edition.startsWith('froggos')?'Froggos Money':'Nouns Money';
   $('series').textContent=editions.get(card.dataset.edition).series||card.dataset.kind.toUpperCase();
   $('copy').hidden=true;
   $('copy').replaceChildren();

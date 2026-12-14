@@ -80,6 +80,12 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'corner-signs', title: 'Corner Signs', manifest: 'corner-signs/manifest.json', receipt: 'corner-signs/receipt.json',
+    count: 8, first: 1, prefix: 'CS', block: 19814, sha256: 'a175cf771de8c8449fd4103cd4e49b14c8bc242cdaf034a00566951041b37c73',
+    receiptHash: 'bac4ee412e33759ed48560f0a5bc18215aa9e4f9d86f407951160b732fec769d' },
+  { id: 'froggos-corner-signs', title: 'Froggos · Corner Signs', manifest: 'froggos-corner-signs/manifest.json', receipt: 'froggos-corner-signs/receipt.json',
+    count: 8, first: 1, prefix: 'FS', block: 19815, sha256: '69230de90e105ac2d1131fdfe295088d6cc763e2bc8c00fe01c5fe9464d6bea9',
+    receiptHash: '601ece48061c0f24c6720be0cdb66375850924599a72d67dc16116eafc3c02d5' },
   { id: 'town-blessings', title: 'Town Blessings', manifest: 'town-blessings/manifest.json', receipt: 'town-blessings/receipt.json',
     count: 8, first: 1, prefix: 'TB', block: 19265, sha256: '081007034a022eadc8fbcb52683e913e54087e5fbc10d423feae2b12a7a5f080',
     receiptHash: '6b79eebfcb33ab92c9713940590bbce73159818060bff20bacb45abbaab9be2c' },
@@ -201,7 +207,7 @@ test('all editions have distinct IDs, matching receipts, originals and previews'
       ids.add(item.id);
       hashes.add(item.sha256);
       assert.equal(item.collectionStatus, item.collection === 'Good for Nothing' ? 'founding' : 'concept');
-      if (row.id === 'froggos') {
+      if (row.id.startsWith('froggos')) {
         assert.equal(item.froggo?.chain, 'tezos');
         assert.equal(item.froggo?.contract, 'KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD');
         assert.ok(Number.isInteger(item.froggo?.tokenId) && item.froggo.tokenId > 0);
