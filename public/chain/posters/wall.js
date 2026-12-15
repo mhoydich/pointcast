@@ -3,6 +3,14 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['canyon-moon', {title:'Canyon Moon ’77', file:'canyon-moon/manifest.json', receipt:'canyon-moon/receipt.json', count:12,
+    hash:'4cd9d854285999f999ca824166bc6bcb3be4038b54f2b11648a26087555a24e6', series:'CANYON MOON ’77 · NOUNS, FROGGOS, TEZ DOZEN', download:'Canyon-Moon-'}],
+  ['long-shadow', {title:'Long Shadow ’73', file:'long-shadow/manifest.json', receipt:'long-shadow/receipt.json', count:12,
+    hash:'5daa5d3f39ef788f5889937dd1a632dc2d31b34d4e56aa881de0c583dec5a020', series:'LONG SHADOW ’73 · NOUNS, FROGGOS, TEZ DOZEN', download:'Long-Shadow-'}],
+  ['carnaby-66', {title:'Carnaby ’66', file:'carnaby-66/manifest.json', receipt:'carnaby-66/receipt.json', count:12,
+    hash:'32bf9ad8e2ee034a0744ef756ceafc3409608440930ecac2cd0ab3584b87626d', series:'CARNABY ’66 · NOUNS, FROGGOS, TEZ DOZEN', download:'Carnaby-66-'}],
+  ['surf-wagon', {title:'Surf Wagon ’63', file:'surf-wagon/manifest.json', receipt:'surf-wagon/receipt.json', count:12,
+    hash:'a7856091a7505f75d25dc3fcf48ec6f597f3d29c771fd430244aee7fb3f02fa2', series:'SURF WAGON ’63 · NOUNS, FROGGOS, TEZ DOZEN', download:'Surf-Wagon-'}],
   ['pause-and-refresh', {title:'Pause & Refresh', file:'pause-and-refresh/manifest.json', receipt:'pause-and-refresh/receipt.json', count:8,
     hash:'a824541a1894f914fe49631c9dbd257035deabd65440fe619d26af280d295dba', series:'PAUSE & REFRESH · 1950s COLA AMERICANA'}],
   ['red-and-black', {title:'Red & Black', file:'red-and-black/manifest.json', receipt:'red-and-black/receipt.json', count:8,
@@ -118,7 +126,7 @@ async function show(card) {
   $('big').src=card.querySelector('img').src;
   $('big').alt=card.querySelector('img').alt;
   $('name').textContent=card.dataset.set;
-  $('collection').textContent=card.dataset.edition.startsWith('froggos')?'Froggos Money':'Nouns Money';
+  $('collection').textContent=(card.dataset.edition.startsWith('froggos')||card.dataset.cast==='froggo')?'Froggos Money':card.dataset.cast==='tez-dozen'?'Tez Dozen':'Nouns Money';
   $('series').textContent=editions.get(card.dataset.edition).series||card.dataset.kind.toUpperCase();
   $('copy').hidden=true;
   $('copy').replaceChildren();

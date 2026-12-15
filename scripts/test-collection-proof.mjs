@@ -80,6 +80,18 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'canyon-moon', title: 'Canyon Moon ’77', manifest: 'canyon-moon/manifest.json', receipt: 'canyon-moon/receipt.json',
+    count: 12, first: 1, prefix: 'CM', block: 19851, sha256: '4cd9d854285999f999ca824166bc6bcb3be4038b54f2b11648a26087555a24e6',
+    receiptHash: '6d4e23db394acb0f775ed226515d70eb51e78853b80a10d76cdfa8e30cdf8a78' },
+  { id: 'long-shadow', title: 'Long Shadow ’73', manifest: 'long-shadow/manifest.json', receipt: 'long-shadow/receipt.json',
+    count: 12, first: 1, prefix: 'LS', block: 19852, sha256: '5daa5d3f39ef788f5889937dd1a632dc2d31b34d4e56aa881de0c583dec5a020',
+    receiptHash: '6d81ca4577fd999d839513d4d839bada9f873d355b3188e2e302e93e3a041a00' },
+  { id: 'carnaby-66', title: 'Carnaby ’66', manifest: 'carnaby-66/manifest.json', receipt: 'carnaby-66/receipt.json',
+    count: 12, first: 1, prefix: 'KR', block: 19848, sha256: '32bf9ad8e2ee034a0744ef756ceafc3409608440930ecac2cd0ab3584b87626d',
+    receiptHash: '9c41dfff847b87235a2eea9205710066982505c56c999eeca33061b2801043e1' },
+  { id: 'surf-wagon', title: 'Surf Wagon ’63', manifest: 'surf-wagon/manifest.json', receipt: 'surf-wagon/receipt.json',
+    count: 12, first: 1, prefix: 'SW', block: 19849, sha256: 'a7856091a7505f75d25dc3fcf48ec6f597f3d29c771fd430244aee7fb3f02fa2',
+    receiptHash: 'dad1bd159fb556aaf18f6c47e2d9111376e85f4caee756f42b11cebf776e2363' },
   { id: 'corner-signs', title: 'Corner Signs', manifest: 'corner-signs/manifest.json', receipt: 'corner-signs/receipt.json',
     count: 8, first: 1, prefix: 'CS', block: 19814, sha256: 'a175cf771de8c8449fd4103cd4e49b14c8bc242cdaf034a00566951041b37c73',
     receiptHash: 'bac4ee412e33759ed48560f0a5bc18215aa9e4f9d86f407951160b732fec769d' },
@@ -207,11 +219,16 @@ test('all editions have distinct IDs, matching receipts, originals and previews'
       ids.add(item.id);
       hashes.add(item.sha256);
       assert.equal(item.collectionStatus, item.collection === 'Good for Nothing' ? 'founding' : 'concept');
-      if (row.id.startsWith('froggos')) {
+      if (row.id.startsWith('froggos') || item.froggo) {
         assert.equal(item.froggo?.chain, 'tezos');
         assert.equal(item.froggo?.contract, 'KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD');
         assert.ok(Number.isInteger(item.froggo?.tokenId) && item.froggo.tokenId > 0);
         nouns.add(`froggo:${item.froggo.tokenId}`);
+      } else if (item.tezDozen) {
+        assert.equal(item.tezDozen.chain, 'tezos');
+        assert.equal(item.tezDozen.contract, 'KT1Xphnv7A1sUgRwZsecmAGFWm7WNxJz76ax');
+        assert.ok(Number.isInteger(item.tezDozen.tokenId) && item.tezDozen.tokenId > 0);
+        nouns.add(`tezdozen:${item.tezDozen.tokenId}`);
       } else {
         nouns.add(JSON.stringify(item.traits));
         assert.deepEqual(item.traits.map(t => t.split('-')[0]), ['body', 'accessory', 'head', 'glasses']);
