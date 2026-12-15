@@ -3,6 +3,10 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['pause-and-refresh', {title:'Pause & Refresh', file:'pause-and-refresh/manifest.json', receipt:'pause-and-refresh/receipt.json', count:8,
+    hash:'a824541a1894f914fe49631c9dbd257035deabd65440fe619d26af280d295dba', series:'PAUSE & REFRESH · 1950s COLA AMERICANA'}],
+  ['red-and-black', {title:'Red & Black', file:'red-and-black/manifest.json', receipt:'red-and-black/receipt.json', count:8,
+    hash:'2bfb7262116f79940e3cbaada364600401ded40992930d252f53b46ab151d924', series:'RED & BLACK · 1960s DDB SPOT COLOR'}],
   ['corner-signs', {title:'Corner Signs', file:'corner-signs/manifest.json', receipt:'corner-signs/receipt.json', count:8,
     hash:'a175cf771de8c8449fd4103cd4e49b14c8bc242cdaf034a00566951041b37c73', series:'CORNER SIGNS · SOUTH LA HAND-PAINTED', download:'Corner-Signs-'}],
   ['froggos-corner-signs', {title:'Froggos · Corner Signs', file:'froggos-corner-signs/manifest.json', receipt:'froggos-corner-signs/receipt.json', count:8,
