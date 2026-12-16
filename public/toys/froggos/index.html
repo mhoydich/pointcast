@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Froggos · a press toy on PointCast</title>
+<meta name="description" content="Nine froggos in a pond. Pop them to meet them. There are one hundred.">
+<link rel="canonical" href="https://pointcast.xyz/toys/froggos/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Froggos · a press toy on PointCast">
+<meta property="og:description" content="Nine froggos in a pond. Pop them to meet them. There are one hundred.">
+<meta property="og:url" content="https://pointcast.xyz/toys/froggos/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/froggos.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Froggos · a press toy on PointCast">
+<meta name="twitter:description" content="Nine froggos in a pond. Pop them to meet them. There are one hundred.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/froggos.jpg">
+<meta name="theme-color" content="#d7efe4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. All one hundred froggos are at <a href="/froggos/">pointcast.xyz/froggos</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+const toy = createToy({
+  id: 'froggos', title: 'Froggos', hint: 'Pop nine to meet nine. There are one hundred.',
+  palette: { day: { bg: '#dff3e8', bg2: '#b9dfcf', ink: '#10243b', accent: '#ffbf27' }, night: { bg: '#10243b', bg2: '#081424', accent: '#ffbf27' } }
+});
+
+// The El Segundo Froggos: one hundred drawings and their one-line stories, already on PointCast.
+let catalog = [];
+try { catalog = await (await fetch('/froggos/catalog.json')).json(); } catch (e) { /* offline: numbers only */ }
+if (!catalog.length) catalog = Array.from({ length: 100 }, (_, i) => [String(i + 1).padStart(3, '0'), 'Froggo ' + (i + 1), '', '', '']);
+let met = new Set(toy.store.get('met', []));
+
+function deal() {
+  const unmet = catalog.filter((f) => !met.has(f[0])), pool = unmet.length >= 9 ? unmet : catalog.slice();
+  const hand = [];
+  while (hand.length < 9 && pool.length) hand.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return hand;
+}
+const art = (f) => '/froggos/art/' + f[0] + '.svg';
+const pads = deal().map((f, i) => toy.add({ label: f[1], x: (i % 3 - 1) * 2.12, z: (Math.floor(i / 3) - 1) * 2.12, shape: 'key', w: 1.96, d: 1.96, h: 0.62, color: '#53c4d8', face: art(f), voice: 'ribbit', note: i, data: f }));
+const tally = () => { toy.setStatus('Met ' + met.size + ' of ' + catalog.length); toy.setPips(pads.filter((p) => p.down).length, 9); };
+
+toy.on('press', (it) => {
+  const f = it.data; met.add(f[0]); toy.store.set('met', [...met]);
+  toy.say(f[1] + (f[2] ? ' · ' + f[2] : ''), 2600); tally();
+});
+toy.on('alldown', () => {
+  toy.sound.play('chime');
+  const all = met.size >= catalog.length;
+  setTimeout(() => toy.say(all ? 'All one hundred. The pond knows you now.' : 'Nine more are coming up.', 2600), 900);
+  setTimeout(() => {
+    const hand = deal();
+    pads.forEach((p, i) => { p.data = hand[i]; p.label = hand[i][1]; p.button.textContent = hand[i][1]; toy.setFace(p, art(hand[i])); });
+    toy.releaseAll(); setTimeout(tally, 400);
+  }, toy.still ? 1200 : 2200);
+});
+tally(); toy.ready();
+</script>
+</body>
+</html>
