@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press · fifty levels of pressing things · PointCast</title>
+<meta name="description" content="Fifty small levels of soft things to press, in five chapters. Each chapter adds one rule. Each level has one line to read.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press · fifty levels of pressing things">
+<meta property="og:description" content="Five chapters. Each adds one rule. Each level has one line to read.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press · fifty levels of pressing things">
+<meta name="twitter:description" content="Five chapters. Each adds one rule. Each level has one line to read.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press.jpg">
+<meta name="theme-color" content="#f6f0e4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<style>
+.sheet{position:fixed;inset:0;z-index:5;display:none;align-items:flex-end;justify-content:center;background:rgba(20,14,8,.45);
+  font:500 16px/1.45 ui-rounded,"SF Pro Rounded","Nunito","Avenir Next",system-ui,sans-serif;color:#3a2a1c}
+.sheet.is-on{display:flex}
+.sheet-in{width:min(100%,520px);max-height:88dvh;overflow:auto;-webkit-overflow-scrolling:touch;background:#fffaf0;border-radius:28px 28px 0 0;
+  padding:22px 22px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+@media (min-width:560px){.sheet{align-items:center}.sheet-in{border-radius:28px}}
+.sheet h2{margin:0 0 2px;font-weight:800;font-size:26px;line-height:1.15;font-family:inherit;letter-spacing:-.01em}
+.sheet .kick{margin:0 0 6px;font:700 12px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+.sheet p{margin:10px 0}
+.sheet .go{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:14px;border:0;border-radius:999px;
+  background:var(--c,#e8902c);color:#241505;font-weight:800;font-size:17px;line-height:1;font-family:inherit;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.16)}
+.sheet .go:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.16)}
+.sheet .go.quiet{background:transparent;box-shadow:inset 0 0 0 2px rgba(58,42,28,.16);color:inherit}
+.sheet button:focus-visible,.sheet a:focus-visible{outline:3px solid #e8902c;outline-offset:2px}
+.toc h3{margin:18px 0 4px;font-weight:800;font-size:15px;line-height:1.2;font-family:inherit}
+.toc h3 small{font-weight:600;opacity:.6;margin-left:6px}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc button{display:grid;grid-template-columns:34px 1fr;gap:2px 6px;width:100%;min-height:48px;padding:7px 8px;border:0;border-radius:12px;background:transparent;
+  text-align:left;font:inherit;color:inherit;cursor:pointer}
+.toc button:not(:disabled):active{background:rgba(58,42,28,.08)}
+.toc button i{grid-row:span 2;align-self:center;font:700 13px/1 ui-monospace,Menlo,monospace;font-style:normal;opacity:.55}
+.toc button b{font-weight:800}
+.toc button span{grid-column:2;font-size:14px;opacity:.72}
+.toc button:disabled{opacity:.38;cursor:default}
+.toc button.is-here b::after{content:" · here";font-weight:600;opacity:.6}
+.toc .old{display:block;margin-top:16px;font-size:14px;opacity:.7;color:inherit}
+</style>
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-in" id="sheetIn"></div></div>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+/* ---------- layouts: each returns a list of {x, z, r} ---------- */
+const TAU = Math.PI * 2;
+const ring = (n, R, r, a0 = -Math.PI / 2) => Array.from({ length: n }, (_, i) => ({ x: Math.cos(a0 + i / n * TAU) * R, z: Math.sin(a0 + i / n * TAU) * R, r }));
+const grid = (c, rows, gap = 1.5, r = 0.62) => Array.from({ length: c * rows }, (_, i) => ({ x: (i % c - (c - 1) / 2) * gap, z: (Math.floor(i / c) - (rows - 1) / 2) * gap, r }));
+const line = (n, gap = 1.3, r = 0.56) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * gap, z: 0, r }));
+const stairs = (n) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 1.25, z: ((n - 1) / 2 - i) * 1.25, r: 0.6 }));
+const cross = () => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([x, z]) => ({ x: x * 1.45, z: z * 1.45, r: 0.62 }));
+const diamond = () => { const o = []; for (let z = -2; z <= 2; z++) for (let x = -(2 - Math.abs(z)); x <= 2 - Math.abs(z); x++) o.push({ x: x * 1.4, z: z * 1.4, r: 0.6 }); return o; };
+const flower = (n, R = 2.3, r = 0.66, big = 1.25) => [{ x: 0, z: 0, r: big }, ...ring(n, R, r)];
+const rings = (a, b) => [...ring(a, 1.35, 0.52), ...ring(b, 2.9, 0.6)];
+const spiral = (n) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1), a = t * TAU * 1.75 - Math.PI / 2, R = 0.5 + t * 3; return { x: Math.cos(a) * R, z: Math.sin(a) * R, r: 0.4 + t * 0.2 }; });
+const tri = (rows) => { const o = []; for (let r = 0; r < rows; r++) for (let i = 0; i <= r; i++) o.push({ x: (i - r / 2) * 1.5, z: (r - (rows - 1) / 2) * 1.3, r: 0.62 }); return o; };
+
+/* ---------- the book: five chapters, ten levels each ----------
+   A level is [name, line, layout, rules]. Rules: order (follow the glow), rise (seconds before one comes
+   back up), grey (which ones to leave alone), watch (a tune to play back), shuffle (scramble the order). */
+const TUNE = [0, 2, 4, 2, 5, 4, 1, 0];
+const CHAPTERS = [
+  { name: 'Everything', rule: 'Press everything.', color: '#e8902c',
+    pal: { day: { bg: '#f6f0e4', bg2: '#eadfcb', ink: '#3a2a1c', accent: '#e8902c' }, night: { bg: '#2a2118', bg2: '#15100b', accent: '#f2b63c' } },
+    tones: ['#f2b63c', '#e8902c', '#f6e7c8'],
+    after: 'That was the whole idea, ten times. A soft thing, a thumb, a small sound. Everything after this is the same idea with one rule added. The rules are there so you have something to be good at.',
+    levels: [
+      ['Nine coins', 'Start here. Press everything. That is the whole job.', flower(8), {}],
+      ['The sheet', 'Bubble wrap, but it forgives you.', grid(4, 4), {}],
+      ['Three', 'Three is a small number. Enjoy it.', line(3, 2.1, 0.9), {}],
+      ['A ring', 'A ring has no first one. Pick any.', ring(10, 2.6, 0.62), {}],
+      ['Stairs', 'Nobody is timing this.', stairs(6), {}],
+      ['A cross', 'You are allowed to use two thumbs.', cross(), {}],
+      ['Two rings', 'The inside ones feel different. They are not.', rings(6, 12), {}],
+      ['A diamond', 'Corners first is a personality type.', diamond(), {}],
+      ['The big one', 'One large one, and its friends.', flower(12, 2.9, 0.56, 1.7), {}],
+      ['Twenty-five', 'Twenty-five. You have done harder things today.', grid(5, 5, 1.4, 0.58), {}]
+    ] },
+  { name: 'In order', rule: 'Press the one that glows.', color: '#3fa7d6',
+    pal: { day: { bg: '#e6f1f6', bg2: '#c9dfea', ink: '#14303f', accent: '#3fa7d6' }, night: { bg: '#10222d', bg2: '#081219', accent: '#59c3f0' } },
+    tones: ['#3fa7d6', '#7cc6e6', '#e8f3f8'],
+    after: 'Following a glow is restful. Somebody else decided the order and all you had to do was agree. Notice that the notes went up as you went. Order is most of what a tune is.',
+    levels: [
+      ['The glow', 'New rule. Press the one that glows.', line(5, 1.5, 0.66), { order: 1 }],
+      ['Round', 'It will tell you which. Trust it.', ring(8, 2.3, 0.64), { order: 1 }],
+      ['Back up', 'A wrong one sends them all back up. No hard feelings.', grid(3, 3, 1.7, 0.7), { order: 1 }],
+      ['A scale', 'Listen. In order, they are a scale.', stairs(7), { order: 1 }],
+      ['Scrambled', 'The order is not the obvious one.', grid(3, 3, 1.7, 0.7), { order: 1, shuffle: 1 }],
+      ['Slowly', 'Slow is fine. Slow is the correct speed.', ring(10, 2.6, 0.6), { order: 1, shuffle: 1 }],
+      ['Instructions', 'This is what following instructions feels like when it is nice.', tri(4), { order: 1, shuffle: 1 }],
+      ['Spiral in', 'A spiral. Start outside and go in.', spiral(12).reverse(), { order: 1 }],
+      ['Spiral out', 'Now come back out.', spiral(14), { order: 1 }],
+      ['Sixteen', 'Sixteen, in order. Breathe out on the last one.', grid(4, 4), { order: 1, shuffle: 1 }]
+    ] },
+  { name: 'They come back', rule: 'Hold them all down at once.', color: '#ee6c7b',
+    pal: { day: { bg: '#fbe9e6', bg2: '#f3cfcb', ink: '#40161c', accent: '#ee6c7b' }, night: { bg: '#2b1318', bg2: '#16090c', accent: '#ff8696' } },
+    tones: ['#ee6c7b', '#f6a5a0', '#fbe3dc'],
+    after: 'Nothing stays pressed. That is not a flaw in the toy. It is true of inboxes and kitchens too, and you kept all of them down for one second anyway. One second counts.',
+    levels: [
+      ['Four', 'New rule. They come back up. Be quicker than they are.', grid(2, 2, 2, 0.85), { rise: 4 }],
+      ['Five', 'Four seconds each. Plenty.', flower(4, 2.1, 0.7, 0.9), { rise: 4 }],
+      ['A plan', 'A plan helps. So does a second thumb.', grid(3, 2, 1.8, 0.75), { rise: 4 }],
+      ['Faster', 'Three seconds now.', ring(6, 2, 0.72), { rise: 3 }],
+      ['Far to near', 'Start far, finish near.', grid(4, 2, 1.6, 0.68), { rise: 4 }],
+      ['Plates', 'This is plate spinning, minus the plates.', ring(8, 2.3, 0.64), { rise: 3.5 }],
+      ['Again', 'If it gets away from you, laugh and go again.', grid(3, 3, 1.7, 0.7), { rise: 4 }],
+      ['Rhythm', 'Three and a half seconds. You have a rhythm by now.', flower(8), { rise: 3.5 }],
+      ['Borrow a finger', 'Ask someone nearby for a finger.', [...line(5, 1.5, 0.64).map((p) => ({ ...p, z: -0.8 })), ...line(5, 1.5, 0.64).map((p) => ({ ...p, z: 0.8 }))], { rise: 4 }],
+      ['Twelve at once', 'Twelve at once. Then rest your hands.', grid(4, 3, 1.5, 0.64), { rise: 4.5 }]
+    ] },
+  { name: 'Not the grey ones', rule: 'Leave the grey ones alone.', color: '#58b368',
+    pal: { day: { bg: '#e9f3e6', bg2: '#cfe2ca', ink: '#17301c', accent: '#58b368' }, night: { bg: '#13241a', bg2: '#09130d', accent: '#74d088' } },
+    tones: ['#58b368', '#8fd19a', '#e4f3df'],
+    after: 'Half of pressing things is not pressing things. You knew that already. It is still odd how loud a grey one gets when you are told to leave it alone.',
+    levels: [
+      ['Grey', 'New rule. Leave the grey ones alone.', grid(3, 3, 1.7, 0.7), { grey: [4] }],
+      ['Yes and no', 'Grey means no. Everything else means yes.', ring(8, 2.3, 0.64), { grey: [1, 5] }],
+      ['More of them', 'There are more of them now.', grid(4, 4), { grey: [0, 5, 10, 15, 3, 12] }],
+      ['Wanting', 'Wanting to press it is the game.', flower(8), { grey: [0] }],
+      ['The middle', 'The grey one in the middle is the hardest to leave.', diamond(), { grey: [6, 2, 10] }],
+      ['Grey, in order', 'Grey, and in order. Follow the glow.', grid(3, 3, 1.7, 0.7), { grey: [1, 7], order: 1, shuffle: 1 }],
+      ['Grey, and rising', 'Grey, and they come back up.', ring(9, 2.5, 0.62), { grey: [0, 3, 6], rise: 4 }],
+      ['Mostly grey', 'Mostly grey. Find the few.', grid(5, 5, 1.4, 0.58), { grey: [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 14, 15, 17, 19, 20, 21, 22, 23, 24] }],
+      ['Not doing', 'You are getting good at not doing things.', rings(6, 12), { grey: [0, 2, 4, 7, 10, 13, 16] }],
+      ['Do not', 'One grey one, surrounded. Do not.', flower(12, 2.9, 0.56, 1.7), { grey: [0] }]
+    ] },
+  { name: 'Watch, then play', rule: 'Watch the tune, then play it back.', color: '#9b7fe6',
+    pal: { day: { bg: '#eeeaf8', bg2: '#d8d0ee', ink: '#251a45', accent: '#9b7fe6' }, night: { bg: '#1c1633', bg2: '#0d0a1b', accent: '#b49cf5' } },
+    tones: ['#9b7fe6', '#c3b2f2', '#efeafb'],
+    after: 'That is all fifty. You pressed everything, then in order, then faster than it could undo itself, then only what you should, then from memory. Those are most of the jobs there are. The trays are still here whenever your thumbs want something to do.',
+    levels: [
+      ['Watch', 'Last rule. Watch, then play it back.', line(6, 1.25, 0.56), { watch: TUNE.slice(0, 2), keys: 1 }],
+      ['Three notes', 'Three notes.', line(6, 1.25, 0.56), { watch: TUNE.slice(0, 3), keys: 1 }],
+      ['Four', 'Four. Hum it if that helps.', line(6, 1.25, 0.56), { watch: TUNE.slice(0, 4), keys: 1 }],
+      ['One longer', 'It is the same tune, one note longer.', line(6, 1.25, 0.56), { watch: TUNE.slice(0, 5), keys: 1 }],
+      ['Thumbs remember', 'Your thumbs remember more than you do.', line(6, 1.25, 0.56), { watch: TUNE.slice(0, 6), keys: 1 }],
+      ['On a ring', 'Six again, but the keys moved.', ring(6, 2, 0.7), { watch: TUNE.slice(0, 6) }],
+      ['It does not mind', 'Miss one and it plays again. It does not mind.', ring(6, 2, 0.7), { watch: TUNE.slice(0, 7) }],
+      ['The whole tune', 'Eight notes. This one is a real tune now.', line(6, 1.25, 0.56), { watch: TUNE, keys: 1 }],
+      ['Another tune', 'A new one, on nine. You have the knack.', grid(3, 3, 1.7, 0.7), { watch: [0, 4, 8, 4, 2, 6] }],
+      ['Everything at once', 'Glow, grey, and gone in six seconds. Then you are done.', flower(12, 2.9, 0.56, 1.5), { grey: [0, 4, 8, 12], order: 1, shuffle: 1, rise: 6 }]
+    ] }
+];
+const LEVELS = CHAPTERS.flatMap((c, ci) => c.levels.map((l, li) => ({ ci, li, name: l[0], line: l[1], spots: l[2], rules: l[3] })));
+
+const toy = createToy({ id: 'press', title: 'Press', hint: '', palette: CHAPTERS[0].pal });
+const q = new URLSearchParams(location.search);
+let best = toy.store.get('best', 0);                       // highest level finished
+let at = Math.min(LEVELS.length - 1, toy.store.get('at', 0));
+if (q.has('level')) at = Math.max(0, Math.min(LEVELS.length - 1, (parseInt(q.get('level'), 10) || 1) - 1));
+
+let gen = 0, seq = [], k = 0, busy = false, good = [];
+const later = (fn, ms) => { const g = gen; setTimeout(() => { if (g === gen) fn(); }, ms); };
+function shuffled(list, seed) { const a = list.slice(); let s = seed * 9301 + 49297; for (let i = a.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function build(n) {
+  gen++; at = n; toy.store.set('at', at);
+  const L = LEVELS[n], C = CHAPTERS[L.ci], R = L.rules, grey = new Set(R.grey || []);
+  toy.clear(); toy.setPalette(C.pal);
+  L.spots.forEach((p, i) => {
+    const isGrey = grey.has(i);
+    toy.add(Object.assign({ enter: true, label: isGrey ? 'Grey one, leave it' : 'Number ' + (i + 1), shape: R.keys ? 'key' : 'dome',
+      color: isGrey ? '#a9a59c' : C.tones[i % C.tones.length], latch: !isGrey && !R.watch, voice: isGrey ? 'key' : 'pop', note: i, burst: !isGrey, data: { i, grey: isGrey } },
+      R.keys ? { x: p.x, z: p.z, w: p.r * 2, d: p.r * 3.4, h: 0.5 } : p));
+  });
+  good = toy.items.filter((it) => !it.data.grey);
+  seq = R.watch ? R.watch.map((i) => toy.items[i]) : R.order ? (R.shuffle ? shuffled(good, n + 1) : good.slice()) : [];
+  if (R.order) seq.forEach((it, i) => { it.note = i; });
+  k = 0; busy = false;
+  toy.setTitle(L.name); toy.setHint(L.line);
+  toy.setStatus((n + 1) + ' of ' + LEVELS.length + ' · ' + C.name);
+  paint(); toy.fit();
+  if (R.watch) later(demo, 900);
+}
+function paint() {
+  const R = LEVELS[at].rules;
+  toy.items.forEach((it) => toy.glow(it, '#ffffff', 0));
+  if (R.order && seq[k]) toy.glow(seq[k], '#ffffff', 0.38);
+  const total = R.watch ? seq.length : good.length, done = R.watch ? k : good.filter((it) => it.down).length;
+  toy.setPips(done, Math.min(total, 25));
+}
+function demo() {                                           // play the tune: each key dips as it sounds
+  busy = true; k = 0; paint();
+  seq.forEach((it, i) => later(() => { toy.pulse(it, 0.3); toy.sound.play('pop', it.note); toy.glow(it, '#ffffff', 0.4); later(() => toy.glow(it, '#ffffff', 0), 260); }, 200 + i * 520));
+  later(() => { busy = false; }, 200 + seq.length * 520);
+}
+function again(why) {
+  toy.say(why, 1600); toy.sound.play('key'); k = 0;
+  toy.items.forEach((it) => { if (it.down) toy.release(it); });
+  if (LEVELS[at].rules.watch) later(demo, 1100);
+  later(paint, 50);
+}
+function win() {
+  busy = true; best = Math.max(best, at + 1); toy.store.set('best', best);
+  toy.sound.play('chime'); toy.items.forEach((it, i) => later(() => toy.burst(it, 2), i * 20));
+  const L = LEVELS[at], last = L.li === CHAPTERS[L.ci].levels.length - 1;
+  later(() => { if (last) chapterCard(L.ci); else build(at + 1); }, toy.still ? 900 : 1300);
+}
+toy.on('press', (it) => {
+  const R = LEVELS[at].rules;
+  if (busy) return;
+  if (it.data.grey) return again('Not the grey ones.');
+  if (R.watch) {
+    if (it !== seq[k]) return again('Not quite. Watch again.');
+    k++; paint(); if (k === seq.length) win(); return;
+  }
+  if (R.order) { if (it !== seq[k]) return again('Out of order. Back up they go.'); k++; }
+  if (R.rise) later(() => { if (!busy && it.down) { toy.release(it); if (R.order) again('One came back. Start over.'); else paint(); } }, R.rise * 1000);
+  paint();
+  if (good.every((g) => g.down)) win();
+});
+toy.on('theme', () => paint());
+
+/* ---------- the pages between: chapter cards and the contents ---------- */
+const sheet = document.getElementById('sheet'), sheetIn = document.getElementById('sheetIn');
+const h = (tag, attrs, ...kids) => { const n = document.createElement(tag); Object.entries(attrs || {}).forEach(([a, v]) => { if (a === 'class') n.className = v; else if (a === 'text') n.textContent = v; else n.setAttribute(a, v); }); kids.forEach((c) => c && n.append(c)); return n; };
+let opener = null;
+function openSheet(...kids) { opener = document.activeElement; sheetIn.replaceChildren(...kids.filter(Boolean)); sheet.classList.add('is-on'); sheetIn.scrollTop = 0; const f = sheetIn.querySelector('.is-here, .go'); if (f) f.focus({ preventScroll: false }); }
+function closeSheet() { sheet.classList.remove('is-on'); if (opener && opener.focus) opener.focus(); }
+sheet.addEventListener('click', (e) => { if (e.target === sheet && !sheet.dataset.hold) closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheet.classList.contains('is-on') && !sheet.dataset.hold) closeSheet(); });
+const goBtn = (text, fn, quiet) => { const b = h('button', { class: 'go' + (quiet ? ' quiet' : ''), type: 'button', text }); b.addEventListener('click', fn); return b; };
+
+function chapterCard(ci) {
+  const C = CHAPTERS[ci], next = CHAPTERS[ci + 1];
+  sheet.dataset.hold = '1'; sheetIn.style.setProperty('--c', (next || C).color);
+  const done = () => { delete sheet.dataset.hold; closeSheet(); };
+  openSheet(
+    h('p', { class: 'kick', text: next ? 'End of chapter ' + (ci + 1) + ' of 5' : 'The end' }),
+    h('h2', { id: 'sheetTitle', text: next ? C.name + ', done.' : 'All fifty.' }),
+    h('p', { text: C.after }),
+    next ? h('p', { text: 'Next: ' + next.name + '. ' + next.rule }) : null,
+    next ? goBtn('Keep going', () => { done(); build(at + 1); }) : goBtn('Start again from the first', () => { done(); build(0); }),
+    next ? null : goBtn('Read the contents', () => { done(); build(at); contents(); }, true)
+  );
+}
+function contents() {
+  sheetIn.style.setProperty('--c', CHAPTERS[LEVELS[at].ci].color);
+  const box = h('div', { class: 'toc' }, h('p', { class: 'kick', text: best + ' of ' + LEVELS.length + ' pressed' }), h('h2', { id: 'sheetTitle', text: 'Contents' }));
+  CHAPTERS.forEach((C, ci) => {
+    box.append(h('h3', { text: (ci + 1) + '. ' + C.name }, h('small', { text: C.rule })));
+    const ol = h('ol');
+    C.levels.forEach((l, li) => {
+      const n = ci * 10 + li, open = n <= best;
+      const b = h('button', { type: 'button', class: n === at ? 'is-here' : '' }, h('i', { text: String(n + 1).padStart(2, '0') }), h('b', { text: open ? l[0] : 'Not yet' }), h('span', { text: n < best ? l[1] : open ? 'Up next.' : '' }));
+      b.disabled = !open; b.addEventListener('click', () => { closeSheet(); build(n); });
+      ol.append(h('li', null, b));
+    });
+    box.append(ol);
+  });
+  box.append(h('a', { class: 'old', href: '/toys/press/v1/', text: 'The first Press, three trays, kept as it was →' }));
+  openSheet(box, goBtn('Close', closeSheet, true));
+}
+toy.tool('Contents', '☰', contents);
+
+if (q.has('test')) window.__press = { LEVELS, seq: () => seq };   // for the scripted play-through
+build(at); toy.ready();
+</script>
+</body>
+</html>

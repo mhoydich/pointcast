@@ -132,6 +132,7 @@ export function createToy(cfg) {
   const bSound = mkBtn('Sound', '', () => { sound.on = !sound.on; store.set('sound', sound.on); paintTools(); if (sound.on) sound.play('pop', 4); });
   const bNight = mkBtn('Day or night', '', () => setNight(!night, true));
   const bShare = mkBtn('Share', '↗', share);
+  const tool = (label, glyph, fn) => { const b = mkBtn(label, glyph, fn); tools.insertBefore(b, tools.firstChild); return b; };
   top.append(back, tools);
   const foot = el('footer', 'toy-foot');
   const h1 = el('h1', 'toy-title', cfg.title || 'Toy');
@@ -160,7 +161,8 @@ export function createToy(cfg) {
   }
 
   /* ----- theme ----- */
-  const pal = Object.assign({ day: {}, night: {} }, cfg.palette || {});
+  let pal = Object.assign({ day: {}, night: {} }, cfg.palette || {});
+  function setPalette(p) { pal = Object.assign({ day: {}, night: {} }, p); setNight(night, false); }
   let night = cfg.night != null ? !!cfg.night : store.get('night', !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
   function paintTools() { bSound.textContent = sound.on ? '♪' : '×'; bSound.setAttribute('aria-pressed', String(sound.on)); bNight.textContent = night ? '☼' : '☾'; }
   function setNight(v, save) {
@@ -245,6 +247,7 @@ export function createToy(cfg) {
     it.w = it.w || it.r * 2; it.d = it.d || it.r * 2;
     it.h = it.h || (it.shape === 'dome' ? Math.min(it.w, it.d) * 0.42 : it.shape === 'slab' ? 0.22 : 0.42);
     it.label = it.label || 'Button ' + (items.length + 1);
+    if (it.enter && !still) it.p = 0.9; /* pop in */
     if (three) {
       const e = it.shape === 'dome' ? 1 : it.shape === 'slab' ? 0.22 : 0.34;
       it.mat = new THREE.MeshPhysicalMaterial({ color: it.color, roughness: it.rough != null ? it.rough : 0.42, clearcoat: 0.55, clearcoatRoughness: 0.4 });
@@ -374,9 +377,10 @@ export function createToy(cfg) {
   }
 
   setNight(night, false);
+  { const here = nav.querySelector('.is-here'); if (here && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2; }
   const api = {
     id, three: THREE, items, store, sound, still, card,
-    add, clear, fit, press, pulse, enable, release, releaseAll, burst, glow, setFace, redraw, say, setPips,
+    add, clear, fit, press, pulse, enable, tool, setPalette, release, releaseAll, burst, glow, setFace, redraw, say, setPips,
     setHint: (t) => { hint.textContent = t; }, setStatus: (t) => { status.textContent = t; },
     setTitle: (t) => { h1.textContent = t; },
     on: (name, fn) => { (handlers[name] = handlers[name] || []).push(fn); return api; },
@@ -390,5 +394,6 @@ export const DEFAULT_LINKS = [
   { id: 'drum', label: 'Drum', href: '/toys/drum/' },
   { id: 'office-noun', label: 'Office Noun', href: '/toys/office-noun/' },
   { id: 'froggos', label: 'Froggos', href: '/toys/froggos/' },
-  { id: 'beads', label: 'Beads', href: '/pray/beads/' }
+  { id: 'beads', label: 'Beads', href: '/pray/beads/' },
+  { id: 'press', label: 'Press', href: '/toys/press/' }
 ];
