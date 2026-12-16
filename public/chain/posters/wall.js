@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['mixtapes', {title:'Mixtapes', file:'mixtapes/manifest.json', receipt:'mixtapes/receipt.json', count:8,
+    hash:'292090808a224d9a56348a5d77934b2cd38c04f0e9ba0c4c01d3d95af78cde30', series:'MIXTAPES · PLAYLISTS BY MHOYDICH', download:'Mixtapes-'}],
   ['canyon-moon', {title:'Canyon Moon ’77', file:'canyon-moon/manifest.json', receipt:'canyon-moon/receipt.json', count:12,
     hash:'4cd9d854285999f999ca824166bc6bcb3be4038b54f2b11648a26087555a24e6', series:'CANYON MOON ’77 · NOUNS, FROGGOS, TEZ DOZEN', download:'Canyon-Moon-'}],
   ['long-shadow', {title:'Long Shadow ’73', file:'long-shadow/manifest.json', receipt:'long-shadow/receipt.json', count:12,

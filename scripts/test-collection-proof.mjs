@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'mixtapes', title: 'Mixtapes', manifest: 'mixtapes/manifest.json', receipt: 'mixtapes/receipt.json',
+    count: 8, first: 1, prefix: 'MX', block: 20375, sha256: '292090808a224d9a56348a5d77934b2cd38c04f0e9ba0c4c01d3d95af78cde30',
+    receiptHash: 'cce17c4981a711505d3cde6640eebef9356c0fad6c9bba7237ee5a137ad0eb73' },
   { id: 'canyon-moon', title: 'Canyon Moon ’77', manifest: 'canyon-moon/manifest.json', receipt: 'canyon-moon/receipt.json',
     count: 12, first: 1, prefix: 'CM', block: 19851, sha256: '4cd9d854285999f999ca824166bc6bcb3be4038b54f2b11648a26087555a24e6',
     receiptHash: '6d4e23db394acb0f775ed226515d70eb51e78853b80a10d76cdfa8e30cdf8a78' },
