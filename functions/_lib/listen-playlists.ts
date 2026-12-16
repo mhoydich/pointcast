@@ -1,5 +1,6 @@
 /**
- * Mixtapes: Mike's public Spotify playlists that have a poster on /chain/posters/?edition=mixtapes.
+ * Mixtapes: Mike's public Spotify playlists that have a poster on /chain/posters/ (Mixtapes and Mixtapes Vol. 2)
+ * and a toy page at /tapes/<slug>/.
  * /listen/<slug> counts the visit and sends the person on to the playlist.
  */
 export interface ListenPlaylist {
@@ -17,10 +18,18 @@ export const LISTEN_PLAYLISTS: readonly ListenPlaylist[] = [
   { slug: 'doors-of-opportunity', name: 'doors of opportunity', spotify: '5A0im4TfsFCKKQGQLajMnD' },
   { slug: 'monday-go', name: 'Monday Go', spotify: '0n2eQbInuKL3AGXTYR2Tmc' },
   { slug: 'oh-baby', name: 'oh baby', spotify: '21KP7YC8JEtPlH8RYrIjvw' },
+  // Mixtapes Vol. 2 (MX09–MX15)
+  { slug: 'four-minute-reset', name: 'Alignment', spotify: '6ihRnvHgV5WIMcmWcebIR1' },
+  { slug: 'stadium-late', name: 'An Innocent Man', spotify: '359YVnYqkk3QzdphhEXuYh' },
+  { slug: 'three-loud-ones', name: 'About A Girl', spotify: '5el5H4wg1VphDFo6pHG9vZ' },
+  { slug: 'two-treasures', name: 'National Treasures', spotify: '1BJepU9BIcPrpJaUMOMkNv' },
+  { slug: 'tape-172', name: 'My Playlist #172', spotify: '0amXwm0cAQisfiKyq38nNX' },
+  { slug: 'college-radio', name: 'What I Am', spotify: '17NfnTSEB74pvU77W4CLRw' },
+  { slug: 'backstage', name: 'Turn The Page - Live', spotify: '3o6qnriJFQNRDxewrADtIR' },
 ];
 
 /** Where the person came from. Anything else counts as "other". */
-export const LISTEN_SOURCES = ['qr', 'wall', 'x', 'tumblr', 'loom', 'other'] as const;
+export const LISTEN_SOURCES = ['qr', 'wall', 'x', 'tumblr', 'loom', 'toy', 'other'] as const;
 export type ListenSource = (typeof LISTEN_SOURCES)[number];
 
 export interface ListenTally {
