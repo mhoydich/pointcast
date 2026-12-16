@@ -1,10 +1,11 @@
 // Tape Toys: a little toy for each Mixtapes playlist. Wind it up, then press play.
 // Plays go through /listen/<slug>?from=toy, which counts them (no visitor data) and opens Spotify.
-(() => {
+(async () => {
   const DATA = JSON.parse(document.getElementById('tapes-data').textContent);
   const TAPES = DATA.tapes;
   const SLUG = document.body.dataset.tape || null;
-  const tape = TAPES.find(t => t.slug === SLUG) || null;
+  const CUSTOM = document.body.dataset.custom === '1';
+  let tape = TAPES.find(t => t.slug === SLUG) || null;
   const $ = s => document.querySelector(s);
   const NS = 'http://www.w3.org/2000/svg';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,12 +60,12 @@
     el('rect', { x: 2, y: 2, width: 396, height: 246, rx: 32, fill: 'none', stroke: 'rgba(0,0,0,.14)', 'stroke-width': 4 }, svg);
     el('rect', { x: 30, y: 6, width: 200, height: 9, rx: 4.5, fill: '#fff', opacity: 0.4 }, svg);
     el('rect', { x: 22, y: 20, width: 356, height: 112, rx: 18, fill: t.card }, svg);
-    el('image', { href: `/tapes/fig/${t.slug}.png`, x: 34, y: 30, width: 88, height: 88, 'clip-path': `url(#${id}f)`, preserveAspectRatio: 'xMidYMid slice', style: 'image-rendering:pixelated' }, svg);
+    el('image', { href: t.figUrl || `/tapes/fig/${t.slug}.png`, x: 34, y: 30, width: 88, height: 88, 'clip-path': `url(#${id}f)`, preserveAspectRatio: 'xMidYMid slice', style: 'image-rendering:pixelated' }, svg);
     const fs = Math.max(19, Math.min(36, 470 / Math.max(6, t.name.length)));
     const name = el('text', { x: 136, y: 76, class: 'tname', 'data-fs': fs, 'font-family': 'Marker, cursive', 'font-size': fs, fill: t.ink }, svg);
     name.textContent = t.name;
     const sub = el('text', { x: 137, y: 104, 'font-family': 'Jost, sans-serif', 'font-weight': 700, 'font-size': 13, 'letter-spacing': 2.5, fill: t.hi }, svg);
-    sub.textContent = `${t.id} · C-${t.mins} · SIDE A`;
+    sub.textContent = t.sub || `${t.id} · C-${t.mins} · SIDE A`;
     // the face: the window, two reels for eyes, cheeks and a smile
     el('rect', { x: 96, y: 146, width: 208, height: 66, rx: 33, fill: t.ink, opacity: 0.92 }, svg);
     const spools = el('g', { 'clip-path': `url(#${id}w)` }, svg);
@@ -116,6 +117,28 @@
   soundBtn.addEventListener('click', () => { mem.muted = !mem.muted; save(); paintSound(); if (!mem.muted) plop(4); });
   paintSound();
 
+  // ---- a tape someone made at /tapes/make/ (it lives in the link) ----
+  if (CUSTOM) {
+    const raw = window.TapeCode && TapeCode.decode(location.hash);
+    tape = raw ? await TapeCode.toTape(raw) : null;
+    if (!tape) {
+      $('#stage').innerHTML = '<p class="broken">This tape link didn’t come through whole.<br><a href="/tapes/make/">Make a tape →</a></p>';
+      return;
+    }
+    const root = document.documentElement.style;
+    for (const k of ['field', 'card', 'ink', 'hi']) root.setProperty('--' + k, tape[k]);
+    document.title = `${tape.name} · a tape from ${tape.from} · Tape Toys`;
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = tape.field;
+    $('#cname').textContent = tape.name;
+    $('#ctag').textContent = tape.tag;
+    const fill = (host, rows) => { host.textContent = ''; for (const [s, a] of rows) { const li = document.createElement('li'); li.textContent = s; if (a) { const sm = document.createElement('small'); sm.textContent = a; li.appendChild(sm); } host.appendChild(li); } };
+    fill($('#sideA'), tape.a.length ? tape.a : [['(the songs are a surprise)', 'press play to find out']]);
+    fill($('#sideB'), tape.b.length ? tape.b : [['(nothing listed)', '']]);
+    $('#cfrom').textContent = `from ${tape.from}`;
+    $('#cmins').textContent = tape.mins ? `C-${tape.mins}` : 'C-??';
+    for (const a of [$('#play'), $('#skip')]) { a.href = tape.play; a.target = '_blank'; a.rel = 'noopener'; }
+  }
+
   // ---- the shelf (index page) ----
   if (!tape) {
     const shelf = $('#shelf');
@@ -132,6 +155,22 @@
     }
     $('#count').textContent = `${mem.wound.length} of ${TAPES.length} wound up`;
     fitLater();
+    const made = $('#madeShelf');
+    if (made && window.TapeCode) {
+      try {
+        const list = await TapeCode.readShelf(30);
+        if (!list.length) made.outerHTML = '<p class="foot">Nobody has added one yet. Be the first.</p>';
+        for (const it of list) {
+          const t = await TapeCode.toTape(it.raw);
+          const a = document.createElement('a'); a.href = `/tapes/play/#${it.hash}`;
+          a.appendChild(cassette(t, { small: true }).svg);
+          const n = document.createElement('div'); n.textContent = t.name; a.appendChild(n);
+          const sm = document.createElement('small'); sm.textContent = `from ${t.from} · ${TapeCode.TOY_NAMES[t.toy]}`; a.appendChild(sm);
+          made.appendChild(a);
+        }
+        fitLater();
+      } catch { made.outerHTML = '<p class="foot">The shelf didn’t load just now.</p>'; }
+    }
     return;
   }
 
@@ -210,7 +249,7 @@
 
   function win() {
     done = true; spinning = true; happy = 1;
-    if (!mem.wound.includes(tape.slug)) { mem.wound.push(tape.slug); save(); }
+    if (!tape.custom && !mem.wound.includes(tape.slug)) { mem.wound.push(tape.slug); save(); }
     const chip = document.querySelector(`.chip[data-slug="${tape.slug}"]`);
     if (chip) chip.classList.add('wound');
     setTimeout(chord, 120); buzz([10, 40, 10]);
