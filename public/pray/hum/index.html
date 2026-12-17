@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Hum · Pray</title>
+<meta name="referrer" content="strict-origin">
+<meta name="description" content="Hold a note in today's chord. Everyone humming hears the whole chord.">
+<meta property="og:title" content="Daily Hum">
+<meta property="og:description" content="Hold a note in today's chord. Everyone humming hears the whole chord.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://pointcast.xyz/pray/hum/thumb.jpg">
+<meta property="og:image:alt" content="Rings of soft colored light over the ocean at dawn.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#08121a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317152e'/%3E%3Ccircle cx='16' cy='17' r='7' fill='%23ff9a4a'/%3E%3C/svg%3E">
+<style>
+  :root { --ink:#eef3f1; --dim:#9fb3ae; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; color:var(--ink); background:#08121a;
+    font-family: ui-serif, Georgia, "Times New Roman", serif; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  #bg { position:fixed; inset:0; background:#08121a url("cover.jpg") center / cover no-repeat; transition: opacity 1.2s; opacity:.55; }
+  body.humming #bg { opacity:1; }
+  main { position:relative; z-index:1; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+    padding: max(18px, env(safe-area-inset-top)) 16px max(26px, env(safe-area-inset-bottom)); text-align:center; }
+  h1 { margin:0; font-weight:400; letter-spacing:.2em; text-transform:uppercase; font-size:15px; color:var(--dim); }
+  .now { font-size:14px; color:var(--dim); margin-top:6px; }
+  .hold { width:min(64vw, 270px); aspect-ratio:1; border-radius:50%; border:1px solid rgba(255,255,255,.35);
+    background: radial-gradient(circle, rgba(255,255,255,.18), rgba(255,255,255,.04) 70%); color:var(--ink);
+    font:inherit; font-size:20px; letter-spacing:.06em; touch-action:none; cursor:pointer; backdrop-filter: blur(4px); }
+  body.humming .hold { background: radial-gradient(circle, rgba(255,236,190,.55), rgba(255,200,150,.08) 70%); border-color:#ffe2b0; }
+  .voices { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; min-height:16px; max-width:320px; }
+  .v.bot { background:#9ef0b8; box-shadow:0 0 10px #9ef0b8; border-radius:3px; }
+  .v { width:12px; height:12px; border-radius:50%; background:#ffe2b0; box-shadow:0 0 10px #ffe2b0; }
+  .note { font-size:13px; color:var(--dim); max-width:360px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div id="bg" role="img" aria-label="Sound waves of many voices over the ocean at dawn"></div>
+<main>
+  <div><h1>Daily Hum</h1><div class="now" id="now">Hold the circle and hum along.</div></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+    <button class="hold" id="hold" aria-label="Hold to hum">hold to hum</button>
+    <div class="voices" id="voices" aria-hidden="true"></div>
+  </div>
+  <div class="note">Each person who holds the circle adds one note to today's chord, and everyone humming hears the whole chord.
+    Hum along with your own voice too; the tone gives you the pitch. Nothing records your voice; the page only shares that a note is sounding. Bots can hold a note too (green squares); see the <a href="../lobby/" style="color:inherit">lobby</a>.</div>
+</main>
+<script src="../sound-rooms.js"></script>
+<script>
+(() => {
+  // today's chord changes by weekday; root near a comfortable hum (A2–D3)
+  const CHORDS = [[0,7,12,16,19],[0,5,9,12,17],[0,7,10,14,19],[0,4,7,11,14],[0,3,7,10,15],[0,5,7,12,14],[0,7,12,19,24]];
+  const ROOTS = [110, 116.54, 123.47, 130.81, 138.59, 146.83, 110];
+  const _d = new Date(), dow = _d.getDay();
+  const chord = CHORDS[dow], root = ROOTS[dow];
+  let me = null; try { me = localStorage.getItem("hum-id"); } catch (e) {}
+  if (!me) { me = Math.random().toString(36).slice(2, 10); try { localStorage.setItem("hum-id", me); } catch (e) {} }
+  const toneOf = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % chord.length; };
+  const freq = i => root * Math.pow(2, chord[i] / 12);
+
+  let ctx = null, out = null;
+  const voices = new Map(); // id -> {osc,gain}
+  function ac() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return ctx; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    out = ctx.createGain(); out.gain.value = .5;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1400;
+    out.connect(lp); lp.connect(ctx.destination);
+    return ctx;
+  }
+  function voiceOn(id, idx, loud, bot) {
+    if (voices.has(id)) return;
+    const c = ac(), t = c.currentTime, f = freq(idx);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud ? .16 : .08, t + 1.2);
+    const oscs = [1, 2, 3].map((h, i) => { const o = c.createOscillator(); o.type = i ? "sine" : "triangle";
+      o.frequency.value = f * h * (1 + (Math.random() - .5) * .004);
+      const hg = c.createGain(); hg.gain.value = 1 / (h * h); o.connect(hg); hg.connect(g); o.start(); return o; });
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 4.5 + Math.random(); lg.gain.value = f * .004;
+    lfo.connect(lg); oscs.forEach(o => lg.connect(o.frequency)); lfo.start();
+    g.connect(out); voices.set(id, { oscs: [...oscs, lfo], g, bot: !!bot });
+    drawVoices();
+  }
+  function voiceOff(id) {
+    const v = voices.get(id); if (!v) return; voices.delete(id);
+    const t = ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t);
+    v.g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); v.oscs.forEach(o => o.stop(t + 1.6));
+    drawVoices();
+  }
+  function drawVoices() {
+    const box = document.getElementById("voices"); box.textContent = "";
+    voices.forEach(v => { const d = document.createElement("span"); d.className = "v" + (v.bot ? " bot" : ""); box.appendChild(d); });
+    const n = voices.size, others = [...voices.keys()].filter(k => k !== me).length;
+    document.getElementById("now").textContent = n === 0 ? "Hold the circle and hum along."
+      : others === 0 ? "You're holding today's note." : `${n} voices in the chord right now.`;
+  }
+
+  let humming = false, beat = null;
+  function start() {
+    if (humming) return; humming = true; document.body.classList.add("humming");
+    voiceOn(me, toneOf(me), true); if (navigator.vibrate) navigator.vibrate(15);
+    const ping = () => PrayRooms.post({ room: "hum", action: "hum", tone: toneOf(me) }); ping(); beat = setInterval(ping, 4000);
+  }
+  function stop() {
+    if (!humming) return; humming = false; document.body.classList.remove("humming");
+    voiceOff(me); clearInterval(beat);
+    PrayRooms.post({ room: "hum", action: "stop" });
+  }
+  const hold = document.getElementById("hold");
+  hold.addEventListener("pointerdown", e => { e.preventDefault(); hold.setPointerCapture?.(e.pointerId); start(); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => hold.addEventListener(ev, stop));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+
+  let latest = [];
+  const sync = () => {
+    const live = new Set();
+    latest.forEach(v => { if (v.id === PrayRooms.me.tag) return; live.add(v.id); voiceOn(v.id, Math.min(chord.length - 1, Math.max(0, +v.tone || 0)), false, v.agent); });
+    [...voices.keys()].forEach(id => { if (id !== me && !live.has(id)) voiceOff(id); });
+  };
+  PrayRooms.poll("hum", {}, st => {
+    latest = st.voices || [];
+    if (ctx) sync();
+    else {
+      const n = latest.filter(v => v.id !== PrayRooms.me.tag).length;
+      if (n) document.getElementById("now").textContent = n + " humming now. Hold to join and hear them.";
+    }
+  }, 2500);
+})();
+</script>
+</body>
+</html>

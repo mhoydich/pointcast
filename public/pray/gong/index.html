@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Gong · Pray</title>
+<meta name="referrer" content="strict-origin">
+<meta name="description" content="Strike a gong. Everyone with the page open hears it. Sit, gather, or ring together at a set time.">
+<meta property="og:title" content="The Gong">
+<meta property="og:description" content="Strike a gong. Everyone with the page open hears it. Sit, gather, or ring together at a set time.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://pointcast.xyz/pray/gong/thumb.jpg">
+<meta property="og:image:alt" content="A bronze gong on a wooden frame on a beach at sunrise.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14110d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317152e'/%3E%3Ccircle cx='16' cy='17' r='7' fill='%23ff9a4a'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#14110d; --ink:#f3e9d6; --dim:#a8987c; --brass:#c9973f; --line:#4a3c27; --card:#1d1812; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
+    font-family: ui-serif, Georgia, "Times New Roman", serif; -webkit-tap-highlight-color:transparent; }
+  main { display:flex; flex-direction:column; align-items:center;
+    padding: max(18px, env(safe-area-inset-top)) 16px 28px; gap:14px; max-width:520px; margin:0 auto; }
+  header { width:100%; display:flex; justify-content:space-between; align-items:baseline; }
+  h1 { font-weight:400; letter-spacing:.18em; text-transform:uppercase; font-size:15px; margin:0; color:var(--dim); }
+  .room { font-size:13px; color:var(--dim); }
+  .room b { color:var(--ink); font-weight:400; }
+  .stage { position:relative; width:min(76vw, 360px); aspect-ratio:1; touch-action:manipulation; cursor:pointer; }
+  .disc { position:absolute; inset:0; border-radius:50%; transform-origin:50% 50%;
+    box-shadow: 0 0 0 2px #3a2a12, 0 24px 60px rgba(0,0,0,.6), inset 0 0 40px rgba(0,0,0,.35); }
+  .disc::after { content:""; position:absolute; inset:0; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,245,210,.42), transparent 45%); }
+  .v-tamtam { background: radial-gradient(circle, #e7c27a 0 9%, #b9862f 10% 13%, #d7a956 14% 34%, #9c6c22 35% 37%, #c8963f 38% 78%, #6d4914 79% 82%, #a9772b 83% 100%); }
+  .v-wind   { background: repeating-radial-gradient(circle, #d9b267 0 3%, #b48434 3% 4.2%), radial-gradient(circle, #c99a48, #7c5419); }
+  .v-bowl   { background: radial-gradient(circle at 50% 50%, #2a1f12 0 52%, #8d6a2e 53% 60%, #d2aa5c 61% 74%, #a07a35 75% 100%); }
+  .v-bell   { background: radial-gradient(circle, #5d6b55 0 18%, #7d8a6f 19% 40%, #4d5a45 41% 44%, #8a9479 45% 82%, #3e4836 83% 100%); }
+  .glow { position:absolute; inset:-14%; border-radius:50%; pointer-events:none; opacity:0;
+    background: radial-gradient(circle, rgba(233,190,100,.35), transparent 65%); }
+  .ripple { position:absolute; width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%;
+    border:2px solid rgba(255,235,190,.8); pointer-events:none; }
+  .ripple.remote { border-color: rgba(160,210,255,.8); }
+  .ripple.bot { border-color: rgba(150,255,170,.85); border-style: dashed; }
+  .hint { color:var(--dim); font-size:14px; text-align:center; min-height:1.3em; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  button, select, input[type=time], input[type=text] { font:inherit; font-size:15px; color:var(--ink);
+    background:#241e16; border:1px solid var(--line); border-radius:999px; padding:8px 14px; }
+  button { cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--brass); color:#1b140a; border-color:var(--brass); }
+  .counts { display:flex; gap:16px; justify-content:center; font-variant-numeric: tabular-nums; color:var(--dim); font-size:14px; flex-wrap:wrap; text-align:center; }
+  .timer { font-size:38px; font-variant-numeric: tabular-nums; letter-spacing:.05em; min-height:1.2em; }
+  section.card { width:100%; background:var(--card); border:1px solid #2e261b; border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  section.card h2 { margin:0; font-size:13px; font-weight:400; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+  .next { font-size:17px; }
+  .next small { color:var(--dim); display:block; font-size:13px; margin-top:2px; }
+  canvas { width:100%; height:56px; display:block; }
+  footer { color:#6f6250; font-size:12px; text-align:center; line-height:1.5; }
+  label { color:var(--dim); font-size:14px; }
+  .muted { color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>The Gong</h1>
+    <span class="room">room <b id="roomName">commons</b></span>
+  </header>
+
+  <div class="stage" id="stage" role="button" aria-label="Strike the gong" tabindex="0">
+    <div class="glow" id="glow"></div>
+    <div class="disc v-tamtam" id="disc"></div>
+  </div>
+  <div class="hint" id="hint">Tap to strike. The center rings low, the rim rings bright.</div>
+  <div class="counts"><span id="count">0 of your strikes today</span><span id="shared"></span><span id="here"></span></div>
+
+  <div class="row" id="voices" aria-label="Voice">
+    <button data-voice="tamtam" aria-pressed="true">Tam-tam</button>
+    <button data-voice="wind">Wind gong</button>
+    <button data-voice="bowl">Bowl</button>
+    <button data-voice="bell">Temple bell</button>
+  </div>
+
+  <div class="timer" id="timer"></div>
+  <div class="row" id="modes">
+    <button data-mode="free" aria-pressed="true">Free</button>
+    <button data-mode="sit" data-min="5">Sit 5</button>
+    <button data-mode="sit" data-min="10">Sit 10</button>
+    <button data-mode="sit" data-min="20">Sit 20</button>
+    <button data-mode="interval" data-min="1">Every minute</button>
+    <button data-mode="gather">Gather</button>
+  </div>
+
+<!--V4-->
+  <section class="card" id="ringTogether">
+    <h2>Ring together</h2>
+    <div class="next" id="nextText">No ring set for this room.</div>
+    <div class="row">
+      <input type="time" id="whenInput" aria-label="Time">
+      <select id="whatInput" aria-label="What it opens">
+        <option value="gather">Gather (3 strikes)</option>
+        <option value="sit10">Sit 10 min</option>
+        <option value="move">Morning movement</option>
+        <option value="sing">Group sing</option>
+        <option value="close">Close the day (1 strike)</option>
+      </select>
+      <button id="setRing">Set</button>
+      <button id="clearRing">Clear</button>
+    </div>
+    <div class="muted">Everyone with this room open hears it at the same moment, on their own phone.</div>
+  </section>
+
+  <section class="card">
+    <h2>Today in this room</h2>
+    <canvas id="spark" width="480" height="56" aria-label="Strikes by hour today"></canvas>
+    <div class="muted">Strikes by hour, midnight to midnight. The bright bar is this hour.</div>
+  </section>
+<!--/V4-->
+
+  <section class="card">
+    <h2>Room</h2>
+    <div class="row">
+      <input type="text" id="roomInput" placeholder="commons" maxlength="24" aria-label="Room name">
+      <button id="goRoom">Join</button>
+    </div>
+    <div class="muted">A room is a group that rings together: a household, a class, a team. Anyone who types the same name joins it.</div>
+    <label><input type="checkbox" id="haptic" checked> Buzz on strike</label>
+  </section>
+
+  <footer>
+    Sit: three strikes to open, one to close. Every minute: one strike a minute for movement or breath sets.
+    The sound is made in your browser. Each strike shares only the room, the time, the voice and where on the gong it landed. Bots can ring it too (green dashed ripples); see the <a href="../lobby/" style="color:inherit">lobby</a>.
+  </footer>
+</main>
+<script src="../sound-rooms.js"></script>
+<script>
+(() => {
+  const V4 = !!document.getElementById("ringTogether");
+
+  // ---------- audio ----------
+  let ctx = null, master = null;
+  function audio() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return ctx; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.8;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+    const verb = ctx.createConvolver();
+    const len = ctx.sampleRate * 4, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 3); }
+    verb.buffer = ir;
+    const wet = ctx.createGain(); wet.gain.value = 0.35;
+    master.connect(comp); master.connect(verb); verb.connect(wet); wet.connect(comp);
+    comp.connect(ctx.destination);
+    return ctx;
+  }
+
+  const VOICES = {
+    tamtam: { partials:[1,1.52,2.11,2.74,3.35,4.07,5.12,6.3], lo:62, hi:132, dur:[9,5], bloom:.3, thump:.5, cls:"v-tamtam" },
+    wind:   { partials:[1,1.41,1.93,2.46,3.1,3.82,4.6,5.55,6.9], lo:110, hi:220, dur:[7,4], bloom:.55, thump:.35, cls:"v-wind" },
+    bowl:   { partials:[1,2.71,5.15,8.43], lo:180, hi:300, dur:[14,9], bloom:.05, thump:.12, cls:"v-bowl", beat:true },
+    bell:   { partials:[0.5,1,1.19,1.5,2,2.51,3.01], lo:120, hi:200, dur:[12,7], bloom:.02, thump:.6, cls:"v-bell" }
+  };
+  let voice = "tamtam";
+
+  function strike(pos = 0.5, power = 1, opts = {}) {
+    const v = VOICES[opts.voice] || VOICES[voice];
+    const ac = audio(); const t = ac.currentTime + 0.01;
+    const base = v.lo + pos * (v.hi - v.lo);
+    const dur = v.dur[0] - pos * (v.dur[0] - v.dur[1]);
+    v.partials.forEach((r, i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine";
+      const f = base * r * (1 + (Math.random() - .5) * 0.01);
+      o.frequency.setValueAtTime(f * 1.004, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 1.5);
+      const amp = power * 0.22 / (1 + i * (0.9 - pos * 0.55));
+      const swell = i > 2 ? v.bloom + pos * 0.25 : 0.015;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, amp), t + Math.max(0.015, swell));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * (1 - i * 0.06));
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.5);
+      if (v.beat && i < 2) {
+        const o2 = ac.createOscillator(); o2.frequency.value = f + 2.5 + i * 1.5; o2.connect(g); o2.start(t); o2.stop(t + dur + 0.5);
+      }
+    });
+    const n = ac.createBufferSource(), nb = ac.createBuffer(1, ac.sampleRate * 0.25, ac.sampleRate);
+    const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random()*2-1) * Math.pow(1 - i/nd.length, 6);
+    n.buffer = nb; const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 400 + pos * 2200;
+    const ng = ac.createGain(); ng.gain.value = power * v.thump;
+    n.connect(lp); lp.connect(ng); ng.connect(master); n.start(t);
+    visual(power, dur, opts);
+    if (!opts.remote) { bump(); share(pos, power); }
+    if (!opts.remote && haptic.checked && navigator.vibrate) navigator.vibrate(30);
+  }
+
+  // ---------- visuals ----------
+  const disc = document.getElementById("disc"), glow = document.getElementById("glow"), stage = document.getElementById("stage");
+  function visual(power, dur, opts) {
+    disc.animate([
+      { transform: "scale(1) rotate(0deg)" },
+      { transform: `scale(${1 - 0.025*power}) rotate(-0.8deg)` },
+      { transform: "scale(1.008) rotate(0.5deg)" },
+      { transform: "scale(1) rotate(0deg)" }
+    ], { duration: 900, easing: "ease-out" });
+    glow.animate([{ opacity: 0.9 * power }, { opacity: 0 }], { duration: dur * 700, easing: "ease-out" });
+    const r = document.createElement("div");
+    r.className = "ripple" + (opts.bot ? " bot" : opts.remote ? " remote" : "");
+    r.style.left = ((opts.x ?? 0.5) * 100) + "%"; r.style.top = ((opts.y ?? 0.5) * 100) + "%";
+    stage.appendChild(r);
+    r.animate([{ transform:"scale(1)", opacity:1 }, { transform:"scale(14)", opacity:0 }], { duration: 1600, easing:"ease-out" }).onfinish = () => r.remove();
+  }
+  function setVoice(name) {
+    if (!VOICES[name]) return;
+    voice = name; disc.className = "disc " + VOICES[name].cls;
+    document.querySelectorAll("#voices button").forEach(b => b.setAttribute("aria-pressed", b.dataset.voice === name));
+    try { localStorage.setItem("gong-voice", name); } catch (e) {}
+  }
+
+  // ---------- room ----------
+  function cleanRoom(s) { return (s || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24) || "commons"; }
+  const params = new URLSearchParams(location.search);
+  let saved = null; try { saved = localStorage.getItem("gong-room"); } catch (e) {}
+  const room = cleanRoom(params.get("room") || saved);
+  document.getElementById("roomName").textContent = room;
+  document.getElementById("roomInput").value = room === "commons" ? "" : room;
+  document.getElementById("goRoom").addEventListener("click", () => {
+    const next = cleanRoom(document.getElementById("roomInput").value);
+    try { localStorage.setItem("gong-room", next); } catch (e) {}
+    const u = new URL(location.href); u.searchParams.set("room", next);
+    location.href = u.toString();
+  });
+
+  // ---------- my count ----------
+  const _d = new Date(); const today = _d.getFullYear() + "-" + String(_d.getMonth()+1).padStart(2,"0") + "-" + String(_d.getDate()).padStart(2,"0");
+  const key = "gong-count-" + today;
+  let n = 0; try { n = +localStorage.getItem(key) || 0; } catch (e) {}
+  const countEl = document.getElementById("count");
+  function showCount() { countEl.textContent = n + " of your strikes today"; }
+  function bump() { n++; try { localStorage.setItem(key, n); } catch (e) {} showCount(); }
+  showCount();
+
+  // ---------- striking ----------
+  const haptic = document.getElementById("haptic");
+  stage.addEventListener("pointerdown", e => {
+    const r = stage.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    const d = Math.min(1, Math.hypot(x - .5, y - .5) * 2);
+    strike(d, 1, { x, y });
+  });
+  stage.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); strike(0.4, 1); } });
+
+  // ---------- practice modes ----------
+  const timerEl = document.getElementById("timer"), hint = document.getElementById("hint");
+  let tick = null, timeouts = [];
+  function clearAll() { clearInterval(tick); tick = null; timeouts.forEach(clearTimeout); timeouts = []; timerEl.textContent = ""; }
+  function later(ms, fn) { timeouts.push(setTimeout(fn, ms)); }
+  function fmt(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+    return (h ? h + ":" + String(m).padStart(2,"0") : m) + ":" + String(x).padStart(2, "0"); }
+  function series(count, gap, pos = 0.35) { for (let i = 0; i < count; i++) later(i * gap, () => strike(pos, 1 - i * 0.08)); }
+  function startSit(min) {
+    hint.textContent = `Sit for ${min} minutes. Three strikes to open, one to close.`;
+    series(3, 3000, 0.3);
+    const end = Date.now() + 9000 + min * 60000;
+    tick = setInterval(() => {
+      const left = (end - Date.now()) / 1000;
+      timerEl.textContent = fmt(Math.min(left, min * 60));
+      if (left <= 0) { clearInterval(tick); tick = null; strike(0.15, 1); timerEl.textContent = "done";
+        hint.textContent = "Done. Tap to ring again."; }
+    }, 250);
+  }
+  function pressMode(b) { document.querySelectorAll("#modes button").forEach(x => x.setAttribute("aria-pressed", x === b)); }
+  document.getElementById("modes").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    audio(); pressMode(b); clearAll();
+    const mode = b.dataset.mode, min = +b.dataset.min || 0;
+    if (mode === "free") { hint.textContent = "Tap to strike. The center rings low, the rim rings bright."; return; }
+    if (mode === "gather") { hint.textContent = "Calling the group in."; series(3, 4500, 0.2); return; }
+    if (mode === "sit") return startSit(min);
+    hint.textContent = "One strike every minute. Tap Free to stop.";
+    strike(0.5, 0.9); let next = Date.now() + 60000;
+    tick = setInterval(() => {
+      const left = (next - Date.now()) / 1000;
+      timerEl.textContent = fmt(left);
+      if (left <= 0) { strike(0.5, 0.9); next += 60000; }
+    }, 250);
+  });
+
+  // ---------- shared strikes ----------
+  const sharedEl = document.getElementById("shared"), hereEl = document.getElementById("here");
+  const mine = new Set(), heard = new Set();
+  const opened = Date.now();
+  let online = true, hours = new Array(24).fill(0);
+  function share(pos, power) {
+    if (!online) return;
+    PrayRooms.post({ room: "gong", action: "strike", chan: room, voice, pos: Math.round(pos * 100) / 100, power: Math.round(power * 100) / 100 })
+      .then(j => { if (j && j.ok === false && j.reason !== "rate-limited") sharedEl.textContent = "couldn't share that strike; it still rang here"; });
+  }
+
+  // voices (after share/db exist, since picking a voice rings it)
+  try { setVoice(localStorage.getItem("gong-voice") || "tamtam"); } catch (e) {}
+  document.getElementById("voices").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (b) { setVoice(b.dataset.voice); strike(0.4, 0.7); }
+  });
+
+  // ---------- v4: sparkline + ring together ----------
+  let drawSpark = () => {}, showSchedule = () => {}, scheduled = null;
+  if (V4) {
+    const spark = document.getElementById("spark"), sctx = spark.getContext("2d");
+    drawSpark = () => {
+      const w = spark.width, h = spark.height, max = Math.max(1, ...hours);
+      sctx.clearRect(0, 0, w, h);
+      const bw = w / 24, nowH = new Date().getHours();
+      hours.forEach((c, i) => {
+        const bh = c ? Math.max(3, (c / max) * (h - 12)) : 1;
+        sctx.fillStyle = i === nowH ? "#e2b45c" : (c ? "#9c7536" : "#3a3024");
+        sctx.fillRect(i * bw + 2, h - 10 - bh, bw - 4, bh);
+      });
+      sctx.fillStyle = "#6f6250"; sctx.font = "10px Georgia";
+      [["12a",0],["6a",6],["12p",12],["6p",18]].forEach(([l, i]) => sctx.fillText(l, i * bw + 2, h - 1));
+    };
+    drawSpark();
+
+    const nextText = document.getElementById("nextText");
+    const WHAT = { gather:"Gather", sit10:"Sit 10 min", move:"Morning movement", sing:"Group sing", close:"Close the day" };
+    let schedTimer = null, firedFor = null;
+    function runRing(what) {
+      audio(); clearAll(); pressMode(null);
+      if (what === "gather") { hint.textContent = "Gathering now."; series(3, 4500, 0.2); }
+      else if (what === "sit10") { startSit(10); }
+      else if (what === "move") { hint.textContent = "Morning movement: one strike to begin, one each minute for 7 minutes.";
+        strike(0.45, 1); for (let i = 1; i <= 7; i++) later(i * 60000, () => strike(0.45, i === 7 ? 1 : 0.8)); }
+      else if (what === "sing") { hint.textContent = "Group sing: two strikes, then breathe in together."; series(2, 2500, 0.55); }
+      else { hint.textContent = "Closing the day."; strike(0.1, 1); }
+    }
+    showSchedule = () => {
+      clearInterval(schedTimer);
+      if (!scheduled || typeof scheduled.at !== "number") { nextText.textContent = "No ring set for this room."; return; }
+      const label = WHAT[scheduled.what] || "Ring";
+      const t = new Date(scheduled.at).toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
+      const render = () => {
+        const left = (scheduled.at - Date.now()) / 1000;
+        if (left > 0) {
+          nextText.textContent = label + " at " + t;
+          const s = document.createElement("small"); s.textContent = "in " + fmt(left); nextText.append(s);
+        } else if (left > -30 && firedFor !== scheduled.at) {
+          firedFor = scheduled.at; runRing(scheduled.what);
+          nextText.textContent = label + " is ringing now.";
+        } else if (left <= -30) {
+          nextText.textContent = label + " rang at " + t + ".";
+          clearInterval(schedTimer);
+        }
+      };
+      render(); schedTimer = setInterval(render, 500);
+    };
+    document.getElementById("setRing").addEventListener("click", () => {
+      const v = document.getElementById("whenInput").value;
+      if (!v) { nextText.textContent = "Pick a time first."; return; }
+      const [hh, mm] = v.split(":").map(Number);
+      const at = new Date(); at.setHours(hh, mm, 0, 0);
+      if (at.getTime() < Date.now() - 1000) at.setDate(at.getDate() + 1);
+      const doc = { at: at.getTime(), what: document.getElementById("whatInput").value, room, setAt: Date.now() };
+      audio(); // unlock sound now so the scheduled ring can play
+      scheduled = doc; showSchedule();
+      PrayRooms.post({ room: "gong", action: "ring", chan: room, at: doc.at, what: doc.what })
+        .then(j => { if (!j.ok) nextText.textContent = "Couldn't share that ring; it will still ring on this phone."; });
+    });
+    document.getElementById("clearRing").addEventListener("click", () => {
+      scheduled = null; showSchedule();
+      PrayRooms.post({ room: "gong", action: "clear-ring", chan: room });
+    });
+  }
+
+  // ---------- connect ----------
+  sharedEl.textContent = "shared ringing on";
+  PrayRooms.poll("gong", { chan: room }, st => {
+    const nowT = Date.now(), skew = nowT - st.now;
+    hours = Array.isArray(st.today) ? st.today.slice(0, 24) : hours;
+    const total = hours.reduce((a, b) => a + b, 0);
+    sharedEl.textContent = total + (total === 1 ? " strike in this room today" : " strikes in this room today");
+    const recent = (st.strikes || []).filter(s => st.now - s.at < 120000);
+    const people = new Set(recent.map(s => s.agent ? "bot:" + s.agent : s.by));
+    hereEl.textContent = people.size ? people.size + " ringing in the last two minutes" : "";
+    (st.strikes || []).slice().reverse().forEach(s => {
+      if (heard.has(s.id)) return; heard.add(s.id);
+      if (s.by === PrayRooms.me.tag || s.at + skew < opened || st.now - s.at > 20000) return;
+      const p = Math.min(1, Math.max(0, +s.pos || 0.5)), w = Math.min(1, Math.max(0.2, +s.power || 1));
+      const ang = Math.random() * Math.PI * 2;
+      strike(p, w, { remote: true, bot: !!s.agent, voice: VOICES[s.voice] ? s.voice : undefined, x: .5 + Math.cos(ang) * p / 2, y: .5 + Math.sin(ang) * p / 2 });
+      if (s.agent) hint.textContent = s.agent + " rang the gong.";
+    });
+    drawSpark();
+    if (V4) {
+      const r = st.ring;
+      const cur = scheduled ? { at: scheduled.at, what: scheduled.what, setAt: scheduled.setAt } : null;
+      if (JSON.stringify(r || null) !== JSON.stringify(cur) && (!r || !scheduled || r.setAt >= (scheduled.setAt || 0))) { scheduled = r ? { ...r } : null; showSchedule(); }
+    }
+  }, 2500);
+})();
+</script>
+</body>
+</html>

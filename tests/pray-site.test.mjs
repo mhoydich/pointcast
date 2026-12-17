@@ -185,10 +185,18 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const pocketPrefix = new URL('public/pray/pocket-prayers/', root).pathname;
   const listPrefix = new URL('public/pray/rooms/', root).pathname;
   const yearPrefix = new URL('public/pray/year/', root).pathname;
+  // The four shared sound rooms and their lobby (Dec 2026) carry one cover image each.
+  const soundPrefixes = ['gong', 'lanterns', 'drum-line', 'hum', 'lobby'].map(s => new URL(`public/pray/${s}/`, root).pathname);
+  const soundClient = new URL('public/pray/sound-rooms.js', root).pathname;
+  let sound = 0;
   let sky = 0, open = 0, pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;
   for (const file of files) {
     if (file.pathname.startsWith(gardenPrefix)) {
       garden += statSync(file).size;
+      continue;
+    }
+    if (file.pathname === soundClient || soundPrefixes.some(p => file.pathname.startsWith(p))) {
+      sound += statSync(file).size;
       continue;
     }
     const wrapper = buddhaRooms.find(room => file.pathname.startsWith(room.prefix));
@@ -223,6 +231,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(glass > 0 && glass < 96 * 1024, `Sea Glass: ${glass} bytes`);
   assert.ok(glassArt > 0 && glassArt < 12 * 1024 * 1024, `Sea Glass artwork: ${glassArt} bytes`);
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
+  assert.ok(sound > 0 && sound < 900 * 1024, `sound rooms and lobby: ${sound} bytes`);
   assert.ok(sky > 0 && sky < 26 * 1024, `Sky Mint: ${sky} bytes`);
   assert.ok(open > 0 && open < 64 * 1024, `Open: ${open} bytes`);
   assert.ok(pocket > 0 && pocket < 55 * 1024, `Pocket Prayers: ${pocket} bytes`);
