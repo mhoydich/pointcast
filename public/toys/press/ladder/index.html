@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Ladder · twelve rungs, each one quicker · PointCast</title>
+<meta name="description" content="Press each rung as it lights. Twelve levels that go from a slow walk to two stairs at a time. A set about how awake you are.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/ladder/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Ladder · twelve rungs, each one quicker · PointCast">
+<meta property="og:description" content="Press each rung as it lights. Twelve levels that go from a slow walk to two stairs at a time. A set about how awake you are.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/ladder/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-ladder.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Ladder · twelve rungs, each one quicker · PointCast">
+<meta name="twitter:description" content="Press each rung as it lights. Twelve levels that go from a slow walk to two stairs at a time. A set about how awake you are.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-ladder.jpg">
+<meta name="theme-color" content="#e3ebf5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, PRESS_LINKS } from '/toys/press/book.js';
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const hex = (h, s, l) => { const f = (n) => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+const hue = (t) => (lerp(215, 368, t)) % 360;                 // cool blue, through violet, to hot red
+const pal = (t) => ({ day: { bg: hex(hue(t), 0.4, 0.93), bg2: hex(hue(t), 0.42, 0.82), ink: hex(hue(t), 0.4, 0.14), accent: hex(hue(t), 0.78, 0.55) }, night: { bg: hex(hue(t), 0.42, 0.11), bg2: hex(hue(t), 0.5, 0.05), accent: hex(hue(t), 0.85, 0.64) } });
+const LV = [
+  ['First rung', 'Arousal, the plain kind: how awake you are. Press each rung as it lights.', 5, 66],
+  ['Eyes open', 'A little quicker. About the pace of a slow walk.', 5, 76],
+  ['Sitting up', 'The light does not wait. That is the difference from the other sets.', 6, 86],
+  ['Feet on the floor', 'Six rungs.', 6, 96],
+  ['Kettle', 'You are leaning in now. Notice that.', 7, 106],
+  ['First cup', 'This is where most of a working day sits.', 7, 116],
+  ['Out the door', 'Quicker. Your thumb is ahead of your thinking.', 8, 126],
+  ['Brisk', 'Eight rungs at a brisk walk.', 8, 136],
+  ['Late', 'This is the pace of being slightly late.', 8, 146],
+  ['Two at a time', 'Breathe. It helps, oddly.', 9, 156],
+  ['Nearly there', 'Too awake to be useful for much else. Good for this.', 9, 166],
+  ['The top', 'Ten rungs, fast. Then go and do the calm one.', 10, 176]
+];
+const chapters = [{ name: 'Ladder', rule: '', color: '#e4572e',
+  after: 'Up the ladder you got quicker and narrower: more awake, and less able to think about anything else. That is useful for exactly as long as the ladder lasts. Stillness is the way back down.',
+  levels: LV.map(([name, line, rungs, bpm], i) => ({ name, line, rungs, bpm, t: i / (LV.length - 1), pal: pal(i / (LV.length - 1)) })) }];
+
+const toy = createToy({ id: 'press-ladder', title: 'Ladder', mist: 0.45, mesh: true, gloss: true, room: true, tilt: 40, links: PRESS_LINKS, back: { label: 'Press', href: '/toys/press/' }, palette: chapters[0].levels[0].pal });
+
+function setup(L, ctx) {
+  const n = L.rungs, beat = 60000 / L.bpm;
+  const rungs = Array.from({ length: n }, (_, i) => toy.add({ label: 'Rung ' + (i + 1) + ' of ' + n, shape: 'key', x: 0, z: ((n - 1) / 2 - i) * 0.84, w: 3.1, d: 0.64, h: 0.34, color: hex(hue(L.t), 0.6, lerp(0.42, 0.82, i / (n - 1))), latch: false, voice: null, burst: false, enter: true, data: { i } }));
+  let lit = -1, hit = false, run = 0, robot = false;
+  toy.setStatus(L.bpm + ' a minute'); toy.setPips(0, n);
+  const reset = () => rungs.forEach((r) => { r.target = 0; toy.glow(r, '#ffffff', 0); });
+  const light = (i, r) => {
+    if (r !== run) return;
+    lit = i; hit = false; toy.glow(rungs[i], '#ffffff', 0.5); toy.sound.play('hat');
+    if (robot) ctx.later(() => tap(rungs[i]), 40);
+    ctx.later(() => {
+      if (r !== run) return;
+      if (!hit) return miss();
+      toy.glow(rungs[i], '#ffffff', 0);
+      if (i + 1 === n) return ctx.win();
+      light(i + 1, r);
+    }, beat);
+  };
+  const start = () => { const r = ++run; lit = -1; reset(); toy.setPips(0, n); ctx.later(() => light(0, r), 1100); };
+  const miss = () => { run++; lit = -1; toy.sound.play('key'); toy.say('Missed. From the bottom.', 1300); reset(); ctx.later(start, 500); };
+  const tap = (it) => {
+    if (it !== rungs[lit] || hit) { if (lit >= 0 && it !== rungs[lit]) toy.sound.play('key'); return; }
+    hit = true; it.target = 0.55; toy.sound.play('pop', it.data.i); toy.burst(it, 3); toy.setPips(lit + 1, n);
+  };
+  start();
+  return { press: tap, auto: () => { robot = true; } };
+}
+const endless = (k) => ({ name: 'Higher', line: (180 + k * 4) + ' a minute. There is always another rung.', rungs: 8 + k % 3, bpm: Math.min(260, 180 + k * 4), t: (k % 12) / 11, pal: pal((k % 12) / 11) });
+createBook(toy, { chapters, setup, endless, title: 'Ladder', endTitle: 'The top.' }).start();
+</script>
+</body>
+</html>

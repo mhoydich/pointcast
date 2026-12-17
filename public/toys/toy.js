@@ -52,7 +52,7 @@ function softGeometry(a, b, c, e, rows = 18, cols = 44) {
 
 /* ---------- sound: a few small synthesized voices, no samples ---------- */
 function makeSound() {
-  let ac = null, out = null, noiseBuf = null, on = true;
+  let ac = null, out = null, dest = null, wet = null, noiseBuf = null, on = true, room = 0;
   const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
   const hz = (step, base = 262) => base * Math.pow(2, SCALE[((step % 13) + 13) % 13] / 12);
   function ctx() {
@@ -63,6 +63,11 @@ function makeSound() {
       const comp = ac.createDynamicsCompressor();
       out = ac.createGain(); out.gain.value = 0.8;
       out.connect(comp).connect(ac.destination);
+      /* a small room: a generated impulse, so there is still nothing to download */
+      const len = Math.floor(ac.sampleRate * 1.1), ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+      const conv = ac.createConvolver(); conv.buffer = ir; wet = ac.createGain(); wet.gain.value = room; out.connect(conv).connect(wet).connect(comp);
+      dest = out;
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -72,17 +77,18 @@ function makeSound() {
   }
   function tone(type, f0, f1, dur, vol, when = 0) {
     const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+    const j = 1 + (Math.random() - 0.5) * 0.012; f0 *= j; f1 *= j;   // never exactly the same twice
     o.type = type; o.frequency.setValueAtTime(f0, t);
     if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur * 0.8);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.03);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.03);
   }
   function noise(dur, vol, type, freq, when = 0) {
     const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     s.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur + 0.02);
+    s.connect(f).connect(g).connect(dest); s.start(t); s.stop(t + dur + 0.02);
   }
   const voices = {
     pop(n) { const f = hz(n); tone('sine', f * 1.9, f, 0.17, 0.5); noise(0.03, 0.18, 'highpass', 2500); },
@@ -93,10 +99,20 @@ function makeSound() {
     hat() { noise(0.05, 0.3, 'highpass', 7000); },
     ribbit(n) { const f = 180 + (n % 9) * 22; tone('sawtooth', f, f * 1.5, 0.07, 0.16); tone('sawtooth', f * 1.1, f * 1.7, 0.09, 0.16, 0.09); tone('sine', 520, 190, 0.14, 0.3, 0.02); },
     bell(n) { const f = hz(n, 196); [[1, 0.42, 2.6], [2.76, 0.16, 1.6], [5.4, 0.07, 0.9], [0.5, 0.2, 3]].forEach(([m, v, d]) => tone('sine', f * m, f * m, d, v)); },
+    pluck(n) { const f = 82.41 * Math.pow(2, n / 12); tone('triangle', f, f, 1.1, 0.34); tone('sawtooth', f, f, 0.09, 0.1); tone('sine', f * 2, f * 2, 0.5, 0.08); },
     chime() { [0, 2, 4, 7].forEach((s, i) => tone('sine', hz(s + 5), hz(s + 5), 0.5, 0.22, i * 0.09)); }
   };
   return {
-    play(voice, note = 0) { if (!on) return; try { if (ctx() && voices[voice]) voices[voice](note); } catch (e) { /* sound is a nicety */ } },
+    play(voice, note = 0, pan = 0) {
+      if (!on) return;
+      try {
+        if (!ctx() || !voices[voice]) return;
+        dest = out;
+        if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); dest = p; }
+        voices[voice](note); dest = out;
+      } catch (e) { /* sound is a nicety */ }
+    },
+    set room(v) { room = v; if (wet) wet.gain.value = v; },
     unlock() { try { ctx(); } catch (e) { /* */ } },
     set on(v) { on = !!v; }, get on() { return on; }
   };
@@ -119,6 +135,7 @@ export function createToy(cfg) {
 
   const sound = makeSound();
   sound.on = store.get('sound', true);
+  if (cfg.room) sound.room = typeof cfg.room === 'number' ? cfg.room : 0.22;
 
   /* ----- chrome ----- */
   mount.classList.add('toy'); if (card) mount.classList.add('toy--card');
@@ -189,7 +206,7 @@ export function createToy(cfg) {
     mount.style.setProperty('--toy-ink', p.ink); mount.style.setProperty('--toy-accent', p.accent);
     mount.classList.toggle('is-night', night);
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = p.bg;
-    if (three) { three.hemi.intensity = night ? 0.75 : 1.35; three.sun.intensity = night ? 1.5 : 2.3; three.shadow.opacity = night ? 0.45 : 0.26; wake(); }
+    if (three) { three.hemi.intensity = night ? 0.75 : 1.35; three.sun.intensity = night ? 1.5 : 2.3; three.shadow.opacity = night ? 0.45 : 0.26; tint(p); wake(); }
     paintTools(); emit('theme', night);
   }
 
@@ -198,6 +215,7 @@ export function createToy(cfg) {
   const items = [];
   const root = new THREE.Group();
   const wob = { x: 0, z: 0, vx: 0, vz: 0 };
+  let held = null;       // the thing being dragged, if any
   try {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -212,8 +230,70 @@ export function createToy(cfg) {
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
     scene.add(hemi, sun, sun.target, ground, root);
     three = { renderer, scene, cam, hemi, sun, shadow, ray: new THREE.Raycaster() };
+    if (cfg.gloss) {   /* a tiny studio to reflect: pale walls and two soft lights, baked once into an environment map */
+      const studio = new THREE.Scene(), wall = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 12), new THREE.MeshBasicMaterial({ color: 0x8c8c8c, side: THREE.BackSide }));
+      const box = (w, h, x, y, z, v) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); };
+      studio.add(wall); box(14, 10, -9, 12, 6, 6); box(8, 8, 11, 9, -4, 3); box(20, 4, 0, 14, -12, 2);
+      const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(studio, 0.04).texture; pm.dispose();
+      three.gloss = typeof cfg.gloss === 'number' ? cfg.gloss : 0.55;
+    }
   } catch (e) {
     mount.classList.add('toy--flat'); /* no WebGL: the real buttons become the toy */
+  }
+
+  /* mist and mesh: an optional look. Mist is a slow drifting field behind everything; the mesh is a fine
+     wire sheet under the pieces that ripples when something is pressed or set down. */
+  const rgb = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim()); const n = m ? parseInt(m[1], 16) : 0xf6f0e4; return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  const ripples = [];
+  let mist = null, wire = null;
+  if (three && cfg.mist) {
+    const bgScene = new THREE.Scene(), bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const mat = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      uniforms: { t: { value: 0 }, asp: { value: 1 }, a: { value: new THREE.Vector3(1, 1, 1) }, b: { value: new THREE.Vector3(1, 1, 1) }, c: { value: new THREE.Vector3(1, 1, 1) }, amt: { value: typeof cfg.mist === 'number' ? cfg.mist : 0.3 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `precision mediump float; varying vec2 vUv; uniform float t, asp, amt; uniform vec3 a, b, c;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+        float fbm(vec2 p){ float v = 0.0, s = 0.5; for (int i = 0; i < 4; i++) { v += s * n(p); p = p * 2.03 + 7.1; s *= 0.5; } return v; }
+        void main(){
+          vec2 p = vec2(vUv.x * asp, vUv.y) * 1.5;
+          float w = fbm(p + vec2(t * 0.030, -t * 0.020));
+          float m = fbm(p * 1.3 + w * 1.7 + vec2(-t * 0.015, t * 0.025));
+          vec3 col = mix(a, b, smoothstep(0.22, 0.82, m));
+          col = mix(col, c, smoothstep(0.5, 0.95, fbm(p * 0.7 + m + 5.0)) * amt);
+          col += (h(gl_FragCoord.xy + t) - 0.5) * 0.022;
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    });
+    bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+    mist = { scene: bgScene, cam: bgCam, u: mat.uniforms };
+    three.renderer.autoClear = false;
+  }
+  if (three && cfg.mesh) {
+    const N = 30, geo = new THREE.BufferGeometry(), pts = [];
+    for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) { pts.push(i, j, i, j + 1); pts.push(j, i, j + 1, i); }   // grid coords, filled in fit()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(pts.length / 2 * 3), 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false }));
+    lines.frustumCulled = false; three.scene.add(lines);
+    wire = { N, grid: pts, lines, cx: 0, cz: 0, size: 10 };
+  }
+  function tint(p) {
+    if (mist) { mist.u.a.value.set(...rgb(p.bg)); mist.u.b.value.set(...rgb(p.bg2)); mist.u.c.value.set(...rgb(p.accent)); }
+    if (wire) wire.lines.material.color.setRGB(...rgb(night ? p.accent : p.ink), THREE.SRGBColorSpace);
+  }
+  function ripple(x, z, amp = 0.16) { if (!wire || still) return; ripples.push({ x, z, amp, t: 0 }); if (ripples.length > 6) ripples.shift(); wake(); }
+  function drawWire(dt) {
+    const { N, grid, lines, cx, cz, size } = wire, pos = lines.geometry.attributes.position.array, cell = size / N;
+    for (const r of ripples) r.t += dt;
+    for (let i = ripples.length - 1; i >= 0; i--) if (ripples[i].t > 2.6) ripples.splice(i, 1);
+    for (let k = 0, o = 0; k < grid.length; k += 2, o += 3) {
+      const x = cx + (grid[k] - N / 2) * cell, z = cz + (grid[k + 1] - N / 2) * cell; let y = 0.012;
+      for (const r of ripples) { const d = Math.hypot(x - r.x, z - r.z), ph = d - r.t * 4.2; if (ph < 0 && ph > -3.2) y += r.amp * Math.sin(ph * 3.4) * Math.exp(ph * 0.9) * Math.exp(-r.t * 1.3) / (1 + d * 0.25); }
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+    }
+    lines.geometry.attributes.position.needsUpdate = true;
   }
 
   /* particles */
@@ -260,14 +340,15 @@ export function createToy(cfg) {
   }
 
   function add(o) {
-    const it = Object.assign({ shape: 'dome', x: 0, z: 0, r: 0.6, h: null, color: '#f2b63c', latch: true, voice: 'pop', note: items.length, label: null, p: 0, v: 0, target: 0, down: false, enabled: true }, o);
+    const it = Object.assign({ shape: 'dome', x: 0, z: 0, r: 0.6, h: null, color: '#f2b63c', latch: true, voice: 'pop', note: items.length, label: null, p: 0, v: 0, target: 0, down: false, enabled: true, drag: false, lift: 0 }, o);
+    it.tx = it.hx = it.x; it.tz = it.hz = it.z;
     it.w = it.w || it.r * 2; it.d = it.d || it.r * 2;
     it.h = it.h || (it.shape === 'dome' ? Math.min(it.w, it.d) * 0.42 : it.shape === 'slab' ? 0.22 : 0.42);
     it.label = it.label || 'Button ' + (items.length + 1);
     if (it.enter && !still) it.p = 0.9; /* pop in */
     if (three) {
       const e = it.shape === 'dome' ? 1 : it.shape === 'slab' ? 0.22 : 0.34;
-      it.mat = new THREE.MeshPhysicalMaterial({ color: it.color, roughness: it.rough != null ? it.rough : 0.42, clearcoat: 0.55, clearcoatRoughness: 0.4 });
+      it.mat = new THREE.MeshPhysicalMaterial({ color: it.color, roughness: it.rough != null ? it.rough : 0.42, clearcoat: 0.55, clearcoatRoughness: 0.4, envMapIntensity: three.gloss || 0 });
       it.mesh = new THREE.Mesh(softGeometry(it.w / 2, it.h, it.d / 2, e), it.mat);
       it.mesh.castShadow = true; it.mesh.receiveShadow = true; it.mesh.userData.it = it;
       it.mesh.position.set(it.x, 0, it.z);
@@ -276,7 +357,7 @@ export function createToy(cfg) {
     }
     const b = el('button', 'toy-key', it.label); b.type = 'button';
     if (it.latch) b.setAttribute('aria-pressed', 'false');
-    b.addEventListener('click', () => press(it, true));
+    b.addEventListener('click', () => { if (it.drag) { picked = it; say('Holding ' + it.label + '. Now choose where it goes.', 2600); emit('grab', it); } else press(it, true); });
     b.addEventListener('focus', () => { if (it.mat) { it.mat.emissive.set('#ffffff'); it.mat.emissiveIntensity = 0.16; wake(); } });
     b.addEventListener('blur', () => { if (it.mat) { it.mat.emissiveIntensity = it.glow || 0; if (!it.glow) it.mat.emissive.set('#000000'); wake(); } });
     b.disabled = !it.enabled;
@@ -284,7 +365,32 @@ export function createToy(cfg) {
     items.push(it); wake();
     return it;
   }
+  /* slots: flat marks on the table that dragged things can be set down on */
+  const slots = [];
+  let picked = null;     // keyboard and screen-reader carrying: choose a thing, then choose a slot
+  function addSlot(o) {
+    const sl = Object.assign({ x: 0, z: 0, r: 1, color: '#ffffff', label: 'Place ' + (slots.length + 1), data: null }, o);
+    if (three) {
+      const g = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(sl.r, 48), new THREE.MeshBasicMaterial({ color: sl.color, transparent: true, opacity: sl.fill != null ? sl.fill : 0.16, depthWrite: false }));
+      const rim = new THREE.Mesh(new THREE.RingGeometry(sl.r * 0.955, sl.r, 64), new THREE.MeshBasicMaterial({ color: sl.color, transparent: true, opacity: 0.7, depthWrite: false }));
+      disc.rotation.x = rim.rotation.x = -Math.PI / 2; g.add(disc, rim); g.position.set(sl.x, 0.02, sl.z); root.add(g);
+      if (sl.face) { const c = document.createElement('canvas'); c.width = c.height = 256; sl.face(c.getContext('2d'), 256); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; disc.material.map = tx; disc.material.opacity = 1; disc.material.color.set('#ffffff'); sl.tex = tx; sl.faceCanvas = c; }
+      sl.group = g; sl.disc = disc; sl.rim = rim;
+    }
+    const b = el('button', 'toy-key toy-slot', sl.label); b.type = 'button';
+    b.addEventListener('click', () => { if (picked) { const it = picked; picked = null; emit('drop', it, sl, true); } else say('Choose something to carry first.'); });
+    sl.button = b; keys.appendChild(b); slots.push(sl); wake();
+    return sl;
+  }
+  function redrawSlot(sl, draw) { if (!sl.faceCanvas) return; draw(sl.faceCanvas.getContext('2d'), 256); sl.tex.needsUpdate = true; wake(); }
+  function moveTo(it, x, z) { it.tx = x; it.tz = z; wake(); }
+  function home(it) { moveTo(it, it.hx, it.hz); }
+  function cancelDrag() { held = null; wake(); }
+  function remove(it) { const i = items.indexOf(it); if (i < 0) return; items.splice(i, 1); if (it.mesh) { root.remove(it.mesh); it.mesh.geometry.dispose(); it.mat.dispose(); if (it.tex) it.tex.dispose(); } it.button.remove(); wake(); }
   function clear() {
+    picked = null; held = null;
+    slots.splice(0).forEach((sl) => { if (sl.group) { root.remove(sl.group); sl.disc.geometry.dispose(); sl.rim.geometry.dispose(); sl.disc.material.dispose(); sl.rim.material.dispose(); if (sl.tex) sl.tex.dispose(); } sl.button.remove(); });
     items.splice(0).forEach((it) => { if (it.mesh) { root.remove(it.mesh); it.mesh.geometry.dispose(); it.mat.dispose(); if (it.tex) it.tex.dispose(); } it.button.remove(); });
   }
   function setFace(it, face) { if (!three) return; if (it.tex) it.tex.dispose(); faceTexture(it, face); }
@@ -297,9 +403,9 @@ export function createToy(cfg) {
     sound.unlock();
     if (it.latch) { it.down = true; it.target = 0.78; it.button.setAttribute('aria-pressed', 'true'); }
     it.v += still ? 0 : 0.34; if (still && !it.latch) { it.p = 0.6; }
-    if (it.voice) sound.play(it.voice, it.note);
+    if (it.voice) sound.play(it.voice, it.note, it.x * 0.16);   // left things sound left
     if (navigator.vibrate) { try { navigator.vibrate(it.buzz || 8); } catch (e) { /* */ } }
-    wob.vx += it.z * 0.0035; wob.vz -= it.x * 0.0035;
+    wob.vx += it.z * 0.0035; wob.vz -= it.x * 0.0035; ripple(it.x, it.z);
     if (it.burst !== false) burst(it, it.latch ? 7 : 3);
     wake();
     emit('press', it);
@@ -314,12 +420,14 @@ export function createToy(cfg) {
   const box = new THREE.Box3(), corners = [];
   for (let i = 0; i < 8; i++) corners.push(new THREE.Vector3());
   function fit() {
-    if (!three || !items.length) return;
+    if (!three || !(items.length + slots.length)) return;
     const W = mount.clientWidth, H = mount.clientHeight; if (!W || !H) return;
     const { renderer, cam, sun } = three;
-    renderer.setSize(W, H, false); cam.aspect = W / H; cam.clearViewOffset(); cam.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(W, H, false); cam.aspect = W / H; cam.clearViewOffset(); cam.updateProjectionMatrix();
     box.makeEmpty();
-    items.forEach((it) => { box.expandByPoint(new THREE.Vector3(it.x - it.w / 2, 0, it.z - it.d / 2)); box.expandByPoint(new THREE.Vector3(it.x + it.w / 2, it.h, it.z + it.d / 2)); });
+    items.forEach((it) => { box.expandByPoint(new THREE.Vector3(it.hx - it.w / 2, 0, it.hz - it.d / 2)); box.expandByPoint(new THREE.Vector3(it.hx + it.w / 2, it.h, it.hz + it.d / 2)); });
+    slots.forEach((sl) => { box.expandByPoint(new THREE.Vector3(sl.x - sl.r, 0, sl.z - sl.r)); box.expandByPoint(new THREE.Vector3(sl.x + sl.r, 0.1, sl.z + sl.r)); });
+    if (cfg.pad) box.expandByScalar(cfg.pad);
     const c = box.getCenter(new THREE.Vector3()); c.y = 0;
     /* a phone on its side: the title and links move to a left column, and the toy takes the rest */
     const side = !card && W > H && H <= 520, leftPx = side ? foot.offsetWidth : 0;
@@ -342,12 +450,14 @@ export function createToy(cfg) {
     cam.setViewOffset(W, H, -leftPx / 2, shift, W, H); cam.updateProjectionMatrix();
     const span = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.75 + 2;
     sun.position.set(c.x - span * 0.7, span * 1.5, c.z + span * 0.55); sun.target.position.copy(c);
+    if (mist) mist.u.asp.value = W / H;
+    if (wire) { wire.cx = c.x; wire.cz = c.z; wire.size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 1.9 + 6; drawWire(0); }
     const sc = sun.shadow.camera; sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.near = 0.5; sc.far = span * 5; sc.updateProjectionMatrix();
     wake();
   }
 
   /* ----- draw only while something moves ----- */
-  let raf = 0, last = 0;
+  let raf = 0, last = 0, drawn = 0;
   function wake() { if (!three || raf || document.hidden) return; last = performance.now(); raf = requestAnimationFrame(frame); }
   function frame(now) {
     raf = 0;
@@ -356,8 +466,12 @@ export function createToy(cfg) {
     for (const it of items) {
       it.v += (it.target - it.p) * 0.2 * k; it.v *= Math.pow(0.72, k); it.p = clamp(it.p + it.v * k, -0.3, 1.05);
       if (Math.abs(it.v) > 0.0008 || Math.abs(it.target - it.p) > 0.0008) busy = true; else { it.p = it.target; it.v = 0; }
-      const s = 1 - 0.55 * it.p, f = 1 + 0.07 * it.p;
-      it.mesh.scale.set(f, Math.max(0.12, s), f);
+      const s = 1 - 0.55 * it.p, f = (1 + 0.07 * it.p) * (it.grow || 1) * (1 + it.lift * 0.18);
+      it.mesh.scale.set(f, Math.max(0.12, s * (it.grow || 1)), f);
+      const dx = it.tx - it.x, dz = it.tz - it.z, want = it === held ? 1 : 0;
+      if (Math.abs(dx) + Math.abs(dz) > 0.002) { const e = 1 - Math.pow(it === held ? 0.45 : 0.76, k); it.x += dx * e; it.z += dz * e; busy = true; } else { it.x = it.tx; it.z = it.tz; }
+      if (Math.abs(want - it.lift) > 0.004) { it.lift += (want - it.lift) * (1 - Math.pow(0.7, k)); busy = true; } else it.lift = want;
+      it.mesh.position.set(it.x, it.lift * 0.42, it.z);
       if (it.latch) { /* a pressed thing also dims, so it reads as down from straight above */
         const dim = 1 - 0.36 * clamp(it.p / 0.78, 0, 1);
         if (it.mat.map) it.mat.color.setScalar(dim); else it.mat.color.set(it.color).multiplyScalar(dim);
@@ -372,8 +486,15 @@ export function createToy(cfg) {
       b.v.y -= 0.011 * k; b.m.position.addScaledVector(b.v, k); b.life -= 0.035 * k; b.m.scale.setScalar(Math.max(0.01, b.life));
       if (b.life <= 0 || b.m.position.y < 0) { b.life = 0; b.m.visible = false; } else busy = true;
     }
-    three.renderer.render(three.scene, three.cam);
-    if (busy) raf = requestAnimationFrame(frame);
+    if (wire && ripples.length) { drawWire(k / 60); busy = true; }
+    /* mist drifts on its own, but slowly: when nothing else is moving, draw about twelve frames a second */
+    const drift = mist && !still;
+    if (busy || !drift || now - drawn > 80) {
+      drawn = now;
+      if (mist) { mist.u.t.value = still ? 3 : now / 1000; three.renderer.clear(); three.renderer.render(mist.scene, mist.cam); three.renderer.clearDepth(); }
+      three.renderer.render(three.scene, three.cam);
+    }
+    if (busy || drift) raf = requestAnimationFrame(frame);
   }
 
   /* ----- touch ----- */
@@ -384,8 +505,39 @@ export function createToy(cfg) {
       ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
       three.ray.setFromCamera(ndc, three.cam);
       const hit = three.ray.intersectObjects(items.map((i) => i.mesh), false)[0];
-      if (hit) { ev.preventDefault(); press(hit.object.userData.it); } else sound.unlock();
+      if (!hit) { sound.unlock(); return; }
+      ev.preventDefault();
+      const it = hit.object.userData.it;
+      if (!it.drag || !it.enabled) { press(it); return; }
+      sound.unlock(); held = it; heldId = ev.pointerId; heldAt = ev.timeStamp;   // input time, not the time we got round to it
+      const g = groundPoint(ev); grabDx = it.x - g.x; grabDz = it.z - g.z; lastG.copy(g);
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* */ }
+      sound.play('key'); if (navigator.vibrate) { try { navigator.vibrate(6); } catch (e) { /* */ } }
+      wake(); emit('grab', it, ev.timeStamp);
     }, { passive: false });
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gp = new THREE.Vector3(), lastG = new THREE.Vector3();
+    let heldId = -1, heldAt = 0, grabDx = 0, grabDz = 0;
+    function groundPoint(ev) {
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+      three.ray.setFromCamera(ndc, three.cam);
+      return three.ray.ray.intersectPlane(plane, gp) || gp.set(0, 0, 0);
+    }
+    canvas.addEventListener('pointermove', (ev) => {
+      if (!held || ev.pointerId !== heldId) return;
+      const g = groundPoint(ev), now = ev.timeStamp, dt = Math.max(8, now - heldAt) / 1000;
+      const speed = Math.hypot(g.x - lastG.x, g.z - lastG.z) / dt; lastG.copy(g); heldAt = now;
+      held.tx = g.x + grabDx; held.tz = g.z + grabDz; wake();
+      emit('move', held, speed);
+    });
+    const letGo = (ev) => {
+      if (!held || ev.pointerId !== heldId) return;
+      const it = held; held = null; heldId = -1;
+      let best = null, bd = 1e9;
+      for (const sl of slots) { const d = Math.hypot(it.tx - sl.x, it.tz - sl.z); if (d < sl.r + it.w * 0.2 && d < bd) { bd = d; best = sl; } }
+      ripple(it.tx, it.tz, 0.1); wake(); emit('drop', it, best, false, ev.timeStamp);
+    };
+    canvas.addEventListener('pointerup', letGo); canvas.addEventListener('pointercancel', letGo);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => { items.forEach((i) => { if (i.tex) i.tex.needsUpdate = true; }); fit(); });
@@ -397,13 +549,15 @@ export function createToy(cfg) {
   { const here = nav.querySelector('.is-here'); if (here && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2; }
   const api = {
     id, three: THREE, items, store, sound, still, card,
-    add, clear, fit, press, pulse, enable, tool, send, setPalette, release, releaseAll, burst, glow, setFace, redraw, say, setPips,
+    add, addSlot, redrawSlot, slots, remove, moveTo, home, cancelDrag, ripple, clear, fit, press, pulse, enable, tool, send, setPalette, release, releaseAll, burst, glow, setFace, redraw, say, setPips,
     setHint: (t) => { hint.textContent = t; }, setStatus: (t) => { status.textContent = t; },
     setTitle: (t) => { h1.textContent = t; },
     on: (name, fn) => { (handlers[name] = handlers[name] || []).push(fn); return api; },
     get night() { return night; }, setNight,
+    cam: () => three && three.cam,
     ready() { fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); mount.classList.add('is-ready'); return api; }
   };
+  if (q.has('test')) window.__toy = api;   // for scripted play-throughs
   return api;
 }
 
