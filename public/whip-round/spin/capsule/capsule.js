@@ -8,10 +8,10 @@ import { $, RULE, GAMES, loadRounds, createSpinClient, buildPage, cardMode, foll
 import { STICKERS, drawSticker } from '/whip-round/spin/capsule/stickers.js';
 
 const GAME = GAMES.find((g) => g.id === 'capsule');
-const SHELLS = ['#e0533d', '#3b7dd8', '#5fbf4a', '#f2b52c', '#8a5cc7', '#2f9e8f'];
+const SHELLS = ['#c2311f', '#1f3f8c', '#1d6a3b', '#e3a62a', '#141b2e', '#14594e'];
 
 function globeFace(x, w, h) {
-  x.fillStyle = '#d24a3a'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#c2311f'; x.fillRect(0, 0, w, h);
   const c = w / 2;
   x.fillStyle = '#e9f2f6'; x.beginPath(); x.arc(c, c, w * 0.44, 0, 7); x.fill();
   // capsules inside, seen from above, a fixed scatter
@@ -23,7 +23,7 @@ function globeFace(x, w, h) {
     x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = w * 0.004; x.beginPath(); x.arc(x0, y0, r, 0, P2); x.stroke();
   }
   x.fillStyle = 'rgba(255,255,255,.38)'; x.beginPath(); x.ellipse(c - w * 0.15, c - w * 0.17, w * 0.13, w * 0.07, -0.6, 0, 7); x.fill();
-  x.strokeStyle = '#a8382b'; x.lineWidth = w * 0.03; x.beginPath(); x.arc(c, c, w * 0.45, 0, 7); x.stroke();
+  x.strokeStyle = '#16181d'; x.lineWidth = w * 0.03; x.beginPath(); x.arc(c, c, w * 0.45, 0, 7); x.stroke();
 }
 const P2 = Math.PI * 2;
 function crankFace(x, w, h) {
@@ -54,15 +54,15 @@ async function main() {
   const toy = createToy({
     id: 'whip-spin-capsule', mount: stage, title: GAME.title, hint: RULE, tilt: 44, room: 0.16, links: [],
     back: { label: 'Penny spins', href: '/whip-round/spin/' },
-    palette: { day: { bg: '#eef3f6', bg2: '#d2dfe7', ink: '#1d2430', accent: '#e0533d' }, night: { bg: '#141c26', bg2: '#0a0f15', accent: '#ff7a5c' } }
+    palette: { day: { bg: '#f3ecde', bg2: '#e6d9bf', ink: '#16181d', accent: '#c2311f' }, night: { bg: '#141b2e', bg2: '#0c1120', ink: '#f3ecde', accent: '#e3a62a' } }
   });
   followTheme(toy, stage);
 
   let chosen = Math.max(0, Math.min(N - 1, Number(toy.store.get('hat', 0)) || 0));
-  const machine = toy.add({ label: 'The capsule machine', shape: 'dome', w: 3.1, d: 3.1, h: 1.5, x: -0.45, z: -1.0, color: '#d24a3a', face: globeFace, faceSize: 512, latch: false, enabled: false, voice: null });
+  const machine = toy.add({ label: 'The capsule machine', shape: 'dome', w: 3.1, d: 3.1, h: 1.5, x: -0.45, z: -1.0, color: '#c2311f', face: globeFace, faceSize: 512, latch: false, enabled: false, voice: null });
   const crank = toy.add({ label: 'Turn the crank', shape: 'dome', r: 0.62, h: 0.5, x: 1.85, z: -0.35, color: '#c9ccd4', face: crankFace, faceSize: 256, latch: false, voice: 'key', burst: false, data: 'crank' });
   const gap = Math.min(1.3, 6.2 / N), hz = 1.95;
-  const hats = rounds.map((r, i) => toy.add({ label: 'Choose the hat for ' + r.title, shape: 'dome', r: Math.min(0.58, gap * 0.45), h: 0.34, x: (i - (N - 1) / 2) * gap, z: hz, color: '#3b3346', face: hatFace(r, rounds, { chosen: i === chosen }), faceSize: 256, latch: false, voice: 'pop', note: i, data: i }));
+  const hats = rounds.map((r, i) => toy.add({ label: 'Choose the hat for ' + r.title, shape: 'dome', r: Math.min(0.58, gap * 0.45), h: 0.34, x: (i - (N - 1) / 2) * gap, z: hz, color: '#20263a', face: hatFace(r, rounds, { chosen: i === chosen }), faceSize: 256, latch: false, voice: 'pop', note: i, data: i }));
   const paintHats = () => hats.forEach((h, i) => { toy.setFace(h, hatFace(rounds[i], rounds, { chosen: i === chosen })); });
   paintHats();
 

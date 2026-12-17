@@ -35,7 +35,7 @@ async function main() {
   const toy = createToy({
     id: 'whip-spin-ball', mount: stage, title: GAME.title, hint: RULE, tilt: 40, room: 0.16, links: [],
     back: { label: 'Penny spins', href: '/whip-round/spin/' },
-    palette: { day: { bg: '#eef4e6', bg2: '#cfe3bf', ink: '#1d2a1c', accent: '#f2b52c' }, night: { bg: '#14261b', bg2: '#0a140e', accent: '#f5c443' } }
+    palette: { day: { bg: '#f3ecde', bg2: '#e6d9bf', ink: '#16181d', accent: '#c2311f' }, night: { bg: '#141b2e', bg2: '#0c1120', ink: '#f3ecde', accent: '#e3a62a' } }
   });
   followTheme(toy, stage);
 
@@ -43,7 +43,7 @@ async function main() {
   toy.add({ label: 'A fingertip', shape: 'dome', w: 0.9, d: 1.5, h: 0.3, x: 0, z: 0.55, color: '#e8b892', face: fingerFace, faceSize: 128, latch: false, enabled: false, voice: null, burst: false });
   const ball = toy.add({ label: 'Flick the ball', shape: 'dome', r: 1.45, h: 1.25, x: 0, z: -0.8, color: '#fbf8f1', face: ballFace, faceSize: 512, latch: false, voice: 'tom', note: 3, burst: false, data: 'ball' });
   const gap = Math.min(1.3, 6.2 / N), hz = 1.9;
-  const hats = rounds.map((r, i) => toy.add({ label: 'Choose the hat for ' + r.title, shape: 'dome', r: Math.min(0.58, gap * 0.45), h: 0.34, x: (i - (N - 1) / 2) * gap, z: hz, color: '#3b3346', face: hatFace(r, rounds, { chosen: i === chosen }), faceSize: 256, latch: false, voice: 'pop', note: i, data: i }));
+  const hats = rounds.map((r, i) => toy.add({ label: 'Choose the hat for ' + r.title, shape: 'dome', r: Math.min(0.58, gap * 0.45), h: 0.34, x: (i - (N - 1) / 2) * gap, z: hz, color: '#20263a', face: hatFace(r, rounds, { chosen: i === chosen }), faceSize: 256, latch: false, voice: 'pop', note: i, data: i }));
   const paintHats = () => hats.forEach((h, i) => { toy.setFace(h, hatFace(rounds[i], rounds, { chosen: i === chosen })); });
   paintHats();
 
