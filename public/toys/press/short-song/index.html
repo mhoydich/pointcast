@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Short Song · drag the pick across six strings · PointCast</title>
+<meta name="description" content="Six strings and a pick. Drag it down and up across them to play the pattern. Eight short levels, then play as long as you like.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/short-song/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Short Song · drag the pick across six strings · PointCast">
+<meta property="og:description" content="Six strings and a pick. Drag it down and up across them to play the pattern. Eight short levels, then play as long as you like.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/short-song/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-short-song.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Short Song · drag the pick across six strings · PointCast">
+<meta name="twitter:description" content="Six strings and a pick. Drag it down and up across them to play the pattern. Eight short levels, then play as long as you like.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-short-song.jpg">
+<meta name="theme-color" content="#fbe9c9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, PRESS_LINKS } from '/toys/press/book.js';
+
+const PAL = { day: { bg: '#fdeccb', bg2: '#f6c9a0', ink: '#3b1f14', accent: '#ef6b4a' }, night: { bg: '#2b1722', bg2: '#150a12', ink: '#fdeccb', accent: '#ff8a6a' } };
+const OPEN = [0, 5, 10, 15, 19, 24];                            // six strings, low to high, as semitones above the lowest
+const CHORD = { G: [3, 2, 0, 0, 0, 3], C: [3, 3, 2, 0, 1, 0], D: [2, 0, 0, 2, 3, 2], Em: [0, 2, 2, 0, 0, 0], Am: [0, 0, 2, 2, 1, 0] };
+const LV = [
+  ['One down', 'Drag the pick down across all six strings.', 'd', ['G']],
+  ['Down, down', 'Twice. Lift it back to the top in between, or do not.', 'dd', ['G', 'C']],
+  ['Down, up', 'Now come back up through them.', 'du', ['Em']],
+  ['A little pattern', 'Down, down, up. That is most of a song already.', 'ddu', ['G', 'G', 'C']],
+  ['Two chords', 'The chord changes under your hand. You just keep time.', 'dudu', ['Em', 'Em', 'C', 'C']],
+  ['The campfire one', 'Down, down up, up down. Everybody knows it without knowing they know it.', 'dduud', ['G', 'G', 'G', 'D', 'D']],
+  ['Four chords', 'Four chords. A short song does not need a fifth.', 'dudududu', ['G', 'G', 'D', 'D', 'Em', 'Em', 'C', 'C']],
+  ['The whole thing', 'Twice round and out. Under a minute. Short songs are allowed.', 'dduududduudu', ['G', 'G', 'G', 'D', 'D', 'D', 'Em', 'Em', 'Em', 'C', 'C', 'C']]
+];
+const chapters = [{ name: 'Short Song', rule: '', color: '#ef6b4a', pal: PAL,
+  after: 'That was a whole song, and it took less time than reading about one. The good short ones stop while you still want them. The strings are yours now: the endless boards just let you play.',
+  levels: LV.map(([name, line, pattern, chords]) => ({ name, line, pattern, chords })) }];
+const toy = createToy({ id: 'press-short-song', title: 'Short Song', mist: 0.4, mesh: true, gloss: true, room: 0.4, pad: 0.3, links: PRESS_LINKS, back: { label: 'Press', href: '/toys/press/' }, palette: PAL });
+const ARROW = { d: '↓', u: '↑' };
+
+function setup(L, ctx) {
+  const p = toy.night ? PAL.night : PAL.day, gap = 0.62, zOf = (i) => (i - 2.5) * gap;
+  const strings = OPEN.map((_, i) => toy.add({ label: 'String ' + (i + 1), shape: 'key', x: 0, z: zOf(i), w: 5.6, d: 0.09 + (5 - i) * 0.012, h: 0.1, color: i < 3 ? '#c9a15a' : '#e7e3da', rough: 0.25, latch: false, voice: null, burst: false, data: { i } }));
+  const top = toy.addSlot({ x: 2.0, z: zOf(0) - 0.95, r: 0.5, color: p.accent, fill: 0.1, label: 'Strum up, to the top' });
+  const bottom = toy.addSlot({ x: 2.0, z: zOf(5) + 0.95, r: 0.5, color: p.accent, fill: 0.1, label: 'Strum down, to the bottom' });
+  const pick = toy.add({ label: 'The pick', x: top.x, z: top.z, r: 0.42, h: 0.3, color: '#ef6b4a', latch: false, drag: true, voice: null, burst: false, enter: true });
+  let k = 0, lastZ = pick.z, run = 0, dir = '';
+  const chord = () => CHORD[L.chords[Math.min(k, L.chords.length - 1)] || 'G'];
+  const paint = () => { toy.setStatus(L.free ? chordName() : [...L.pattern].map((c, i) => (i === k ? '[' + ARROW[c] + ']' : ARROW[c])).join(' ')); if (!L.free) toy.setPips(k, L.pattern.length); };
+  const chordName = () => 'Playing ' + (L.chords[k % L.chords.length]);
+  const pluck = (i) => { const c = L.free ? CHORD[L.chords[k % L.chords.length]] : chord(); toy.sound.play('pluck', OPEN[i] + c[i], (i - 2.5) * 0.2); toy.pulse(strings[i], 0.5); toy.ripple(0, zOf(i), 0.07); };
+  const strummed = (d) => {
+    if (L.free) { k++; paint(); return; }
+    if (d !== L.pattern[k]) { toy.say('That one goes ' + (L.pattern[k] === 'd' ? 'down' : 'up') + '.', 1300); return; }
+    k++; paint(); if (k === L.pattern.length) ctx.win();
+  };
+  const cross = (z) => {                                         // pluck every string the pick passed over since last time
+    const d = z > lastZ ? 'd' : 'u', order = d === 'd' ? [0, 1, 2, 3, 4, 5] : [5, 4, 3, 2, 1, 0];
+    for (const i of order) { const s = zOf(i); if ((lastZ < s && z >= s) || (lastZ > s && z <= s)) { if (d !== dir) { dir = d; run = 0; } pluck(i); if (++run === 6) { run = 0; dir = ''; strummed(d); } } }
+    lastZ = z;
+  };
+  paint();
+  return {
+    grab: () => { lastZ = pick.z; },
+    move: (it) => { if (Math.abs(it.tx) < 3.1) cross(it.tz); else lastZ = it.tz; },
+    drop: (it, slot, byKey) => {
+      if (byKey && slot) { const d = slot === bottom ? 'd' : 'u'; (d === 'd' ? [0, 1, 2, 3, 4, 5] : [5, 4, 3, 2, 1, 0]).forEach((i, n) => ctx.later(() => pluck(i), n * 35)); toy.moveTo(pick, slot.x, slot.z); pick.hx = slot.x; pick.hz = slot.z; lastZ = slot.z; run = 0; dir = ''; strummed(d); return; }
+      it.hx = it.tx; it.hz = it.tz; lastZ = it.tz;                // the pick stays where you leave it
+    },
+    press: (it) => { if (it !== pick) pluck(it.data.i); },
+    auto: async () => { for (const c of L.pattern) { strummed(c); await new Promise((r) => setTimeout(r, 30)); } }
+  };
+}
+const endless = (k) => ({ name: 'Play', line: 'No pattern. The chord moves on each time you strum.', pattern: 'd', free: true, chords: [['G', 'D', 'Em', 'C'], ['Em', 'C', 'G', 'D'], ['Am', 'C', 'G', 'D'], ['C', 'G', 'Am', 'Em']][k % 4] });
+createBook(toy, { chapters, setup, endless, title: 'Short Song', endTitle: 'That was the song.' }).start();
+</script>
+</body>
+</html>
