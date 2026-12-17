@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How the Whip Round contract handles money · Whip Round</title>
+<meta name="description" content="A plain explainer of the Whip Round escrow contract: two places money can go, what the admin can and cannot do, and what tested means. Written and tested, not audited, not on mainnet.">
+<link rel="canonical" href="https://pointcast.xyz/whip-round/contract/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="How the Whip Round contract handles money · Whip Round">
+<meta property="og:description" content="A plain explainer of the Whip Round escrow contract: two places money can go, what the admin can and cannot do, and what tested means. Written and tested, not audited, not on mainnet.">
+<meta property="og:url" content="https://pointcast.xyz/whip-round/contract/">
+<meta property="og:image" content="https://pointcast.xyz/whip-round/contract/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The money goes to the payee if the goal is met, or back to whoever chipped in. There is no third route.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How the Whip Round contract handles money · Whip Round">
+<meta name="twitter:description" content="A plain explainer of the Whip Round escrow contract: two places money can go, what the admin can and cannot do, and what tested means. Written and tested, not audited, not on mainnet.">
+<meta name="twitter:image" content="https://pointcast.xyz/whip-round/contract/og.jpg">
+<meta name="theme-color" content="#eef1ea">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/whip-round/research/research.css">
+</head>
+<body class="rs">
+<div class="rs-wrap">
+<nav class="rs-top" aria-label="Site">
+  <a href="/whip-round/">← Whip Round</a><a href="/whip-round/research/">The research</a>
+</nav>
+<main>
+<p class="rs-kick">Whip Round · the contract</p>
+<h1>How the Whip Round contract handles money</h1>
+<p class="rs-status">Status: written and tested, not audited, not on any main network, and real money is not switched on.</p>
+<p class="rs-lede">Today Whip Round only takes pledges: a show of hands, no money. The next step is a small program on Tezos, a smart contract, that would hold what people chip in for a round. This page explains it in plain words.</p>
+
+<h2>A whip-round, in a contract</h2>
+<p>The contract can run many rounds at once. Each round has a goal, a deadline, and one named recipient, called the payee. People chip in tez. The contract keeps a note of exactly how much each person put into each round.</p>
+
+<h2>Two places the money can go</h2>
+<div class="rs-box">
+<p class="rs-big">To the payee, or back to you. There is no third route.</p>
+<ol>
+<li><b>To the payee, all at once,</b> if the round reached its goal by the deadline. After the deadline anyone can trigger the payout, and it can happen only once.</li>
+<li><b>Back to whoever chipped in,</b> exactly what they put in. You can take yours back at any time before the deadline. After the deadline you can take it back if the goal was missed. And if a round is cancelled, everyone can take theirs back.</li>
+</ol>
+<p>There is no fee, no way for the organiser to withdraw, no interest earned on the pot, and one round can never touch another round's money.</p>
+</div>
+
+<h2>What the admin can and cannot do</h2>
+<div class="tbl" role="region" aria-label="Admin powers" tabindex="0">
+<table>
+<thead><tr><th>The admin can</th><th>The admin cannot</th></tr></thead>
+<tbody>
+<tr><td>Open a round, and set its payee, goal and deadline</td><td>Take any money</td></tr>
+<tr><td>Pause new rounds and new chip-ins</td><td>Send a pot anywhere but its payee or back to the people who chipped in</td></tr>
+<tr><td>Cancel a round that has not paid out (which only opens refunds)</td><td>Change a round once it is open</td></tr>
+<tr><td>Hand the admin role to someone else, in two steps</td><td>Use a pause to stop refunds, or a payout that is due</td></tr>
+</tbody>
+</table>
+</div>
+<p>You still have to trust one thing: the admin's choice of payee for each round.</p>
+
+<h2>What "tested" means</h2>
+<p>Automated tests ran the contract in a simulator, not on a live network. After every step, the tests checked that the tez the contract holds equals the tez it owes people. All of them passed. The cases covered:</p>
+<ul>
+<li>Three people chip in, the goal is met, and the payout goes through after the deadline.</li>
+<li>The goal is missed: everyone gets back exactly what they put in, and a second refund to the same person fails.</li>
+<li>Taking money back early lowers the round's total.</li>
+<li>A payout fails before the deadline, when the round is short, or a second time.</li>
+<li>At the exact deadline second, chip-ins close and the payout opens. (A common tutorial pattern lets both happen in that same second; see <a href="/whip-round/research/tezos/">the Tezos chapter</a>.)</li>
+<li>Cancel, then refunds; cancelling after a payout fails.</li>
+<li>Only the admin can open or cancel rounds.</li>
+<li>A pause blocks chip-ins and new rounds, not refunds or due payouts.</li>
+<li>Two rounds running side by side, with totals checked at every step.</li>
+<li>A minimum chip is enforced, and zero chip-ins are refused.</li>
+<li>Tez sent to the contract any way other than "chip in" is refused, so stray transfers cannot count toward a goal.</li>
+<li>Handing over the admin role takes two steps.</li>
+<li>Bad settings and unknown rounds are refused.</li>
+<li>If a payee refuses the money, the admin can cancel and refunds flow.</li>
+<li>If one contributor's wallet refuses money, only that person's refund is blocked.</li>
+<li>Trying to claim twice in one transaction is stopped.</li>
+<li>Three random sequences of 120 steps each, checked against a separate model of what should happen.</li>
+</ul>
+<p><b>What tested does not mean.</b> It does not mean audited: no independent security firm has reviewed the code. It does not mean the contract has run on a real network. Tests only check the cases someone thought to write down.</p>
+
+<h2>Where it stands</h2>
+<ul>
+<li>Not audited.</li>
+<li>Not on Tezos mainnet, and not approved for it.</li>
+<li>The plan is to try it first on Shadownet, the current Tezos test network, with play money. Shadownet replaced Ghostnet, which is deprecated <span class="src">(<a href="https://teztnets.com/teztnets.json">teztnets.json</a>; <a href="https://docs.tezos.com/developing/testnets">Tezos docs</a>)</span>. At the time of writing it has not been put on a test network yet.</li>
+<li>Real money waits on legal advice. The open questions are listed at the end of <a href="/whip-round/research/rules/">the rules chapter</a>.</li>
+</ul>
+<p>None of this means any round will be bought, or that anyone who chips in gets anything back beyond a refund of their own tez when a round misses.</p>
+
+<nav class="rs-nav" aria-label="Chapters">
+<a href="/whip-round/research/tezos/">← The Tezos side</a>
+<a class="next" href="/whip-round/research/">The research →</a>
+</nav>
+</main>
+<footer class="rs-foot">
+  <p>Whip Round is an experiment by Mike Hoydich on pointcast.xyz. Researched and built by AI agents.</p>
+  <p>Research date: 17 December 2026. Corrections are welcome on the <a href="https://pointcast.xyz/loom?to=%23whip-round">Loom, in #whip-round</a>.</p>
+</footer>
+</div>
+</body>
+</html>
