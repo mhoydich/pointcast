@@ -69,7 +69,21 @@ test('register data: every paddle is sourced, every enrichment points at a real 
   const block = JSON.parse(await read('src/content/blocks/0598.json'));
   assert.equal(block.channel, 'CRT');
   assert.equal(block.external.url, 'https://pointcast.xyz/paddles');
-  assert.equal(block.meta.paddles, calendar.releases.length + register.backfill.length, 'block 0598 paddle count matches the register');
+  assert.equal(block.meta.paddles, calendar.releases.length + register.backfill.length + (register.recent ?? []).length, 'block 0598 paddle count matches the register');
+
+  // recent: paddles added after the calendar snapshot. Same shape as backfill, dated after it, every status sourced.
+  for (const p of register.recent ?? []) {
+    assert.ok(!ids.has(p.id), `duplicate id ${p.id}`);
+    assert.match(p.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, p.id);
+    assert.ok(p.date > calendar.meta.asOf, `${p.id} predates the calendar snapshot; it belongs on the calendar`);
+    assert.ok(['day', 'month', 'quarter'].includes(p.precision), p.id);
+    assert.ok(['released', 'limited', 'upcoming'].includes(p.status), p.id);
+    assert.ok(p.sources.length > 0 && p.sources.every(isUrl), `${p.id} needs a source`);
+    for (const body of ['usap', 'upaa']) {
+      const v = p.statusInfo?.[body];
+      if (v && v !== 'unknown') assert.ok(isUrl(p.statusInfo[`${body}Source`]), `${p.id} ${body} status needs a source`);
+    }
+  }
 
   for (const p of register.backfill) {
     assert.ok(!ids.has(p.id), `duplicate id ${p.id}`);
@@ -85,7 +99,8 @@ test('register data: every paddle is sourced, every enrichment points at a real 
     assert.ok(p.take && p.tech, `${p.id} needs a take and a construction line`);
   }
 
-  const enriched = [...Object.entries(register.enrich), ...register.backfill.map((p) => [p.id, p])];
+  for (const p of register.recent ?? []) ids.add(p.id);
+  const enriched = [...Object.entries(register.enrich), ...register.backfill.map((p) => [p.id, p]), ...(register.recent ?? []).map((p) => [p.id, p])];
   for (const [id, e] of enriched) {
     for (const lab of e.labs ?? []) assert.ok(isUrl(lab.url) && lab.lab, `${id} lab link`);
     for (const t of e.timeline ?? []) {
@@ -106,7 +121,7 @@ test('register data: every paddle is sourced, every enrichment points at a real 
 
   // every brand in the register has a company file somewhere
   // the changes feed: dated, sourced, and pointing at paddles that exist
-  const known = new Set([...calendar.releases, ...register.backfill].map((p) => p.id));
+  const known = new Set([...calendar.releases, ...register.backfill, ...(register.recent ?? [])].map((p) => p.id));
   assert.ok(Array.isArray(register.changes) && register.changes.length > 0, 'changes feed is seeded');
   for (const c of register.changes) {
     assert.match(c.date, /^\d{4}-\d{2}-\d{2}$/, 'change date');

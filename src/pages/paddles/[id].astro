@@ -17,6 +17,9 @@ import {
   neighbours,
   paddleUrl,
   plateVariants,
+  quickAnswers,
+  statusCheckedOn,
+  whenLabel,
   type Paddle,
 } from '../../lib/paddle-register';
 
@@ -35,7 +38,7 @@ const flx = p.id === 'neonic-flx';
 const title = flx ? 'Neonic Swift FLX vs Frost FLX · Specs and USAP approval' : `${p.brand} ${p.model}: release date, price, approval status`;
 const description = flx
   ? 'Compare Neonic Swift FLX and Frost FLX shapes, 16 mm cores and USA Pickleball approval records. Check the exact paddle before a tournament.'
-  : `${p.brand} ${p.model}: ${p.status === 'upcoming' ? 'on sale' : 'launched'} ${p.dateLabel} ${p.year}, ${price} list. ${build.label}. USA Pickleball: ${CERT_WORDS[p.reg.usap].toLowerCase()}. UPA-A: ${CERT_WORDS[p.reg.upaa].toLowerCase()}. Timeline, construction, a to-scale drawing, and links to every lab that measured it.`;
+  : `${p.brand} ${p.model} pickleball paddle: ${p.status === 'upcoming' ? 'on sale' : 'released'} ${whenLabel(p)}, ${price} list. USA Pickleball: ${CERT_WORDS[p.reg.usap].toLowerCase()}; UPA-A: ${CERT_WORDS[p.reg.upaa].toLowerCase()} (checked ${fullDate(statusCheckedOn(p))}). Weight, size, timeline and sources.`;
 
 const variants = plateVariants(p);
 const plates = variants.map((v, i) => ({
@@ -51,8 +54,8 @@ const kindWord: Record<string, string> = {
 };
 const certTone = (v: string) => (v === 'yes' ? 'ok' : v === 'no' ? 'no' : v === 'split' ? 'split' : 'quiet');
 
-const jsonLd = {
-  '@context': 'https://schema.org',
+const qa = quickAnswers(p);
+const product = {
   '@type': 'Product',
   '@id': `${PADDLE_REGISTER_URL}/${p.id}`,
   name: `${p.brand} ${p.model}`,
@@ -65,6 +68,10 @@ const jsonLd = {
   ...(p.msrp != null ? { offers: { '@type': 'Offer', price: p.msrp, priceCurrency: 'USD', ...(p.productUrl ? { url: p.productUrl } : {}) } } : {}),
   isPartOf: { '@type': 'Dataset', name: 'The Paddle Register', url: PADDLE_REGISTER_URL },
 };
+// FAQ markup carries exactly the answers printed in the Quick answers block, nothing more.
+const jsonLd = qa.length
+  ? { '@context': 'https://schema.org', '@graph': [product, { '@type': 'FAQPage', '@id': `${PADDLE_REGISTER_URL}/${p.id}#quick-answers`, mainEntity: qa.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }] }
+  : { '@context': 'https://schema.org', ...product };
 ---
 
 <BlockLayout title={title} description={description} image={`/images/og/paddles/${p.id}.png`} jsonLd={jsonLd}>
@@ -135,7 +142,22 @@ const jsonLd = {
       </section>
     )}
     {!flx && p.certNote && <p class="certnote"><b>Certification note.</b> {p.certNote}</p>}
-    <p class="checked">Full register snapshot {fullDate(REGISTER_STATS.asOf)} · <a href="/paddles/legal/">confirm on the USAP and UPA-A lists before a tournament</a>.</p>
+    <p class="checked">{p.reg.usapChecked || p.reg.upaaChecked ? <>Approval checked against the lists: USA Pickleball {fullDate(statusCheckedOn(p, 'usap'))}, UPA-A {fullDate(statusCheckedOn(p, 'upaa'))}</> : <>Full register snapshot {fullDate(REGISTER_STATS.asOf)}</>} · <a href="/paddles/legal/">confirm on the USAP and UPA-A lists before a tournament</a> · <a href="/paddles/approval">how approval works</a>.</p>
+
+    {qa.length > 0 && (
+      <section class="qa" id="quick-answers" aria-labelledby="qa-title">
+        <h2 id="qa-title">Quick answers</h2>
+        <dl>
+          {qa.map((x) => (
+            <div id={`qa-${x.id}`}>
+              <dt>{x.q}</dt>
+              <dd>{x.a}{x.sources.length > 0 && <span class="qa__src"> Source: {x.sources.map((u, i) => (<>{i > 0 && ' · '}<a href={u} rel="noopener">{hostOf(u)} ↗</a></>))}</span>}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="fine">Built from this record's sourced fields. A question the record has no sourced answer for is left out rather than guessed.</p>
+      </section>
+    )}
 
     <section class="sec" aria-label="Timeline">
       <p class="kicker">TIMELINE</p>
@@ -420,7 +442,8 @@ const jsonLd = {
   .plate :global(svg){display:block;width:100%;height:auto;max-height:560px}
   .plate figcaption{padding:10px 12px;border-top:1px solid var(--pc-rule-soft);font:400 12px/1.5 var(--pc-font-sans);color:var(--pc-ink-muted)}
   .status{display:grid;grid-template-columns:repeat(4,1fr);border:1.5px solid var(--c600)}
-  .cell{padding:14px;border-right:1.5px solid var(--c600)}
+  .cell{min-width:0;padding:14px;border-right:1.5px solid var(--c600)}
+  .cell span{overflow-wrap:anywhere}
   .cell:last-child{border-right:0}
   .cell small{display:block;font:500 10px var(--pc-font-mono);letter-spacing:.12em;color:var(--pc-ink-muted)}
   .cell strong{display:block;margin:8px 0 6px;font:500 19px/1.15 var(--pc-font-sans);letter-spacing:-.01em}
@@ -437,6 +460,15 @@ const jsonLd = {
   .record-links strong{display:block;font-size:16px;text-decoration:underline;text-underline-offset:3px}
   .certnote{margin:12px 0 0;max-width:760px;font:400 14.5px/1.55 var(--pc-font-sans);color:var(--pc-ink-soft)}
   .certnote b{font-weight:500;color:var(--pc-ink)}
+  .qa{margin-top:28px;padding:18px 18px 14px;border:1.5px solid var(--c600);scroll-margin-top:24px}
+  .qa h2{margin:0 0 6px;font:500 23px/1.2 var(--pc-font-sans);letter-spacing:-.02em}
+  .qa dl{margin:0}
+  .qa div{padding:12px 0;border-bottom:1px solid var(--pc-rule-soft)}
+  .qa div:last-child{border-bottom:0}
+  .qa dt{font:500 16px/1.35 var(--pc-font-sans);color:var(--pc-ink)}
+  .qa dd{margin:6px 0 0;max-width:74ch;font:400 15px/1.55 var(--pc-font-sans);color:var(--pc-ink-soft);overflow-wrap:anywhere}
+  .qa__src{font-size:13px;color:var(--pc-ink-muted)}
+  .qa a,.checked a{color:var(--c800);display:inline-block;min-height:24px;padding:2px 0}
   .checked,.fine{margin:10px 0 0;max-width:720px;font:400 12.5px/1.55 var(--pc-font-sans);color:var(--pc-ink-muted)}
   .fine a{color:var(--c800)}
   .sec{padding-top:48px}

@@ -1,0 +1,57 @@
+---
+import RefPage from '../../components/pickleball-reference/RefPage.astro';
+import { ALTERATIONS, PADDLE_LIMITS, REFERENCE_CHECKED, citations, docsFor, refCite, refUrl } from '../../lib/pickleball-reference';
+import { PADDLE_REGISTER_URL } from '../../lib/paddle-register';
+
+const title = 'Pickleball paddle rules: size, weight, thickness and spin limits (USAP and UPA-A)';
+const description = 'Side-by-side paddle limits from the 2026 USA Pickleball rulebook, its Equipment Standards Manual and UPA-A rules v26.6: length, width, thickness, weight, power, spin, glare, markings and allowed changes, each with its section number.';
+const facts = [...PADDLE_LIMITS.flatMap((r) => [r.usap, r.upaa]), ...ALTERATIONS];
+const docs = docsFor(facts);
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'TechArticle', headline: title, description,
+  url: `${PADDLE_REGISTER_URL}/specs`, dateModified: REFERENCE_CHECKED, inLanguage: 'en-US',
+  about: { '@type': 'Thing', name: 'Pickleball paddle specifications' },
+  citation: citations(docs), isPartOf: { '@type': 'Dataset', name: 'The Paddle Register', url: PADDLE_REGISTER_URL },
+  license: 'https://creativecommons.org/publicdomain/zero/1.0/',
+};
+---
+
+<RefPage
+  title={title} description={description} jsonLd={jsonLd} docs={docs} here="/paddles/specs"
+  h1="Pickleball paddle rules: the limits, side by side"
+  kicker="THE PADDLE REGISTER · REFERENCE"
+  dek="USA Pickleball sets the rules for sanctioned amateur play; UPA-A sets them for PPA Tour and MLP pro divisions. Both cap length and width. Only UPA-A caps weight and thickness. They test power and spin in different ways."
+  crumbs={[{ href: '/', label: 'PointCast' }, { href: '/paddles', label: 'paddles' }, { label: 'specs' }]}
+>
+  <section class="ref__sec" aria-labelledby="limits">
+    <h2 id="limits">The limits</h2>
+    <ul class="ref__compare">
+      {PADDLE_LIMITS.map((row) => (
+        <li>
+          <h3>{row.topic}</h3>
+          <div class="ref__pair">
+            {([['USA Pickleball', row.usap], ['UPA-A', row.upaa]] as const).map(([who, f]) => (
+              <div>
+                <em>{who}</em>
+                {f ? <>{f.value}<small class="ref__cite"><a href={refUrl(f)} rel="noopener">{refCite(f)}</a></small>{f.note && <span class="ref__note">{f.note}</span>}</> : 'Not addressed'}
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
+    <p class="ref__fine">USA Pickleball's Equipment Standards Manual is the January 2025 revision; its power figures are PBCoR limits, measured with USA Pickleball's own protocol. UPA-A measures power as PEF and spin directly. The two numbers are not on the same scale and should not be compared with each other.</p>
+  </section>
+
+  <section class="ref__sec" aria-labelledby="changes">
+    <h2 id="changes">What you may change on a paddle</h2>
+    <ul class="ref__facts">
+      {ALTERATIONS.map((f) => (<li><b>{f.topic}</b><span>{f.value}<small><a href={refUrl(f)} rel="noopener">{refCite(f)}</a></small></span></li>))}
+    </ul>
+  </section>
+
+  <section class="ref__sec" aria-labelledby="mine">
+    <h2 id="mine">Checking one paddle</h2>
+    <p>Meeting the limits does not make a paddle legal by itself: it has to be on the list for your event. See <a href="/paddles/approval">what approval means and how to check</a>, or look the paddle up in <a href="/paddles">the register</a>, where each page gives its published size, weight and both approval statuses with sources.</p>
+  </section>
+</RefPage>
