@@ -23,6 +23,18 @@ export const PRESS_LINKS = [
   { id: 'candles', label: 'Candles', href: '/pray/candles/' }
 ];
 
+/* a short link row for one set: all sets, the one before, this one, the one after */
+export function pressLinks(id) {
+  const i = PRESS_LINKS.findIndex((l) => l.id === id), n = PRESS_LINKS.length;
+  if (i < 0) return PRESS_LINKS;
+  return [{ id: 'press-sets', label: 'All sets', href: '/toys/press/sets/' }, PRESS_LINKS[(i + n - 1) % n], PRESS_LINKS[i], PRESS_LINKS[(i + 1) % n]];
+}
+/* the daily board: one set a day, and the same board for everyone on that date */
+export const DAILY_SETS = ['press-money', 'press-far-side', 'press-one-line', 'press-pairs', 'press-cairn', 'press-prosperity', 'press-ladder', 'press-stillness'];
+export function today() { const d = new Date(), day = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 17)) / 864e5); return { day, key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }; }
+export function dailySet(day) { const id = DAILY_SETS[((day % DAILY_SETS.length) + DAILY_SETS.length) % DAILY_SETS.length]; return PRESS_LINKS.find((l) => l.id === id); }
+function seedRandom(seed) { let a = seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
 const CSS = `
 .sheet{position:fixed;inset:0;z-index:6;display:none;align-items:flex-end;justify-content:center;background:rgba(14,10,8,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   font:500 16px/1.45 ui-rounded,"SF Pro Rounded","Nunito","Avenir Next",system-ui,sans-serif;color:#3a2a1c}
@@ -60,6 +72,8 @@ export function createBook(toy, opt) {
   let at = Math.max(0, toy.store.get('at', 0)); if (!opt.endless || best < levels.length) at = Math.min(levels.length - 1, at);
   if (q.has('level')) at = Math.max(0, Math.min(opt.endless ? 1e6 : levels.length - 1, (parseInt(q.get('level'), 10) || 1) - 1));
   let gen = 0, busy = false, cur = {};
+  const daily = q.has('daily') && opt.endless ? today() : null;     // ?daily: today's board, the same for everyone
+  if (daily) at = levels.length + (((daily.day % 30) + 30) % 30);
 
   /* the sheet: chapter pages and the contents */
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
@@ -79,21 +93,23 @@ export function createBook(toy, opt) {
   const endless = opt.endless ? (k) => Object.assign({ ci: chapters.length - 1, li: -1, more: k }, opt.endless(k)) : null;
   const levelAt = (n) => (n < levels.length ? levels[n] : endless(n - levels.length));
   function build(n) {
-    gen++; at = n; busy = false; toy.store.set('at', at);
+    gen++; at = n; busy = false; if (!daily) toy.store.set('at', at);
+    if (daily) seedRandom(daily.day * 7919 + 104729);
     const L = levelAt(n), C = chapters[L.ci];
+    if (daily) { L.name = 'Daily board'; }
     toy.clear(); toy.setPalette(L.pal || C.pal);
     toy.setTitle(L.name); toy.setHint(L.line);
-    toy.setStatus(L.more != null ? 'Endless · board ' + (L.more + 1) : (n + 1) + ' of ' + levels.length + (chapters.length > 1 ? ' · ' + C.name : ''));
+    toy.setStatus(daily ? 'Daily · ' + daily.label : L.more != null ? 'Endless · board ' + (L.more + 1) : (n + 1) + ' of ' + levels.length + (chapters.length > 1 ? ' · ' + C.name : ''));
     toy.setPips(0, 0);
     cur = opt.setup(L, { n, level: L, chapter: C, later, win, busy: () => busy }) || {};
     toy.fit();
   }
   function win() {
     if (busy) return; busy = true;
-    best = Math.max(best, at + 1); toy.store.set('best', best);
+    if (!daily) { best = Math.max(best, at + 1); toy.store.set('best', best); }
     toy.sound.play('chime'); toy.items.forEach((it, i) => later(() => toy.burst(it, 2), i * 20));
     const L = levelAt(at), last = L.li === chapters[L.ci].levels.length - 1;
-    later(() => { if (last) chapterCard(L.ci); else build(at + 1); }, toy.still ? 900 : 1400);
+    later(() => { if (daily) dailyCard(); else if (last) chapterCard(L.ci); else build(at + 1); }, toy.still ? 900 : 1400);
   }
   ['press', 'grab', 'move', 'drop', 'alldown'].forEach((name) => toy.on(name, (...a) => { if (!busy && cur[name]) cur[name](...a); }));
 
@@ -109,6 +125,22 @@ export function createBook(toy, opt) {
       next ? goBtn('Keep going', () => { done(); build(at + 1); }) : goBtn('Start again from the first', () => { done(); build(0); }, !!endless),
       !next && endless ? goBtn('Keep going: endless boards', () => { done(); build(levels.length); }) : null,
       next ? null : goBtn('Read the contents', () => { done(); build(at); contents(); }, true)
+    );
+  }
+  function dailyCard() {
+    let rec = {}; try { rec = JSON.parse(localStorage.getItem('pc-press-daily') || '{}'); } catch (e) { /* */ }
+    if (rec.last !== daily.key) { const y = new Date(); y.setDate(y.getDate() - 1); const yk = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0'); rec = { last: daily.key, streak: rec.last === yk ? (rec.streak || 0) + 1 : 1, total: (rec.total || 0) + 1 }; try { localStorage.setItem('pc-press-daily', JSON.stringify(rec)); } catch (e) { /* */ } }
+    const next = dailySet(daily.day + 1), text = 'Press daily · ' + daily.label + ' · ' + (opt.title || 'Press') + ' · day ' + rec.streak;
+    sheet.dataset.hold = '1'; sheetIn.style.setProperty('--c', chapters[0].color);
+    const done = () => { delete sheet.dataset.hold; closeSheet(); };
+    openSheet(
+      h('p', { class: 'kick', text: 'Daily board · ' + daily.label }),
+      h('h2', { id: 'sheetTitle', text: 'Done for today.' }),
+      h('p', { text: rec.streak > 1 ? rec.streak + ' days in a row. ' + rec.total + ' daily boards in all.' : 'That is day one. Everybody who played today got this same board.' }),
+      h('p', { text: 'Tomorrow it is ' + next.label + '.' }),
+      goBtn('Share today', () => { const url = location.origin + '/toys/press/daily/'; if (navigator.share) navigator.share({ title: 'Press daily', text, url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => toy.say('Copied')); }),
+      goBtn('Play the whole set', () => { done(); location.href = location.pathname; }, true),
+      goBtn('All sets', () => { location.href = '/toys/press/sets/'; }, true)
     );
   }
   function contents() {
@@ -128,6 +160,7 @@ export function createBook(toy, opt) {
     });
     if (endless && best >= levels.length) { const b = goBtn('Endless boards' + (at >= levels.length ? ' · you are on ' + (at - levels.length + 1) : ''), () => { closeSheet(); build(Math.max(at, levels.length)); }); box.append(b); }
     const more = h('div', { class: 'more' });
+    more.append(h('a', { href: '/toys/press/daily/', text: 'Today’s daily' }), h('a', { href: '/toys/press/sets/', text: 'All sets' }));
     (opt.links || PRESS_LINKS).forEach((l) => { if (l.id !== toy.id) more.append(h('a', { href: l.href, text: l.label })); });
     box.append(more);
     openSheet(box, goBtn('Close', closeSheet, true));
