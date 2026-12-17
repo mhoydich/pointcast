@@ -17,6 +17,9 @@ export const PRESS_LINKS = [
   { id: 'press-ladder', label: 'Ladder', href: '/toys/press/ladder/' },
   { id: 'press-far-side', label: 'Far Side', href: '/toys/press/far-side/' },
   { id: 'press-short-song', label: 'Short Song', href: '/toys/press/short-song/' },
+  { id: 'press-pairs', label: 'Pairs', href: '/toys/press/pairs/' },
+  { id: 'press-one-line', label: 'One Line', href: '/toys/press/one-line/' },
+  { id: 'press-cairn', label: 'Cairn', href: '/toys/press/cairn/' },
   { id: 'candles', label: 'Candles', href: '/pray/candles/' }
 ];
 

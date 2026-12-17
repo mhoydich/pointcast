@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: One Line · press every stone in a single unbroken path · PointCast</title>
+<meta name="description" content="Step from stone to the stone beside it, touching each one once. Nine paths, then endless ones.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/one-line/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: One Line · press every stone in a single unbroken path · PointCast">
+<meta property="og:description" content="Step from stone to the stone beside it, touching each one once. Nine paths, then endless ones.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/one-line/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-one-line.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: One Line · press every stone in a single unbroken path · PointCast">
+<meta name="twitter:description" content="Step from stone to the stone beside it, touching each one once. Nine paths, then endless ones.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-one-line.jpg">
+<meta name="theme-color" content="#e4f0ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, PRESS_LINKS } from '/toys/press/book.js';
+
+const PAL = { day: { bg: '#e6f2f0', bg2: '#c4dedb', ink: '#12302e', accent: '#1f9d8f' }, night: { bg: '#0f2523', bg2: '#061211', ink: '#e6f2f0', accent: '#4fd1c0' } };
+/* a path is grown one step at a time across a grid, so every board has at least one answer: the way it was made */
+function grow(w, h, len, seed) {
+  let s = seed * 2654435761 % 4294967296; const rnd = (n) => { s = (s * 1664525 + 1013904223) % 4294967296; return Math.floor(s / 4294967296 * n); };
+  for (let t = 0; t < 400; t++) {
+    const seen = new Set(), path = [[rnd(w), rnd(h)]]; seen.add(path[0].join());
+    while (path.length < len) { const [x, y] = path[path.length - 1], next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < w && b < h && !seen.has([a, b].join())); if (!next.length) break; const p = next[rnd(next.length)]; path.push(p); seen.add(p.join()); }
+    if (path.length === len) return path;
+  }
+  return Array.from({ length: Math.min(len, w) }, (_, i) => [i, 0]);
+}
+const LV = [
+  ['Four', 'Press one. Then the one beside it. Touch every stone once.', 2, 2, 4, 1],
+  ['A bend', 'Beside means up, down, left or right. Not across a corner.', 3, 2, 5, 2],
+  ['Seven', 'The glowing one is a good place to begin.', 3, 3, 7, 3],
+  ['Nine', 'Press the last one again to step back.', 3, 3, 9, 4],
+  ['Gaps', 'The holes are part of the path too. They tell you where not to go.', 4, 3, 10, 5],
+  ['No hint', 'No glow this time. Look for a stone with only one neighbour.', 4, 4, 12, 6],
+  ['Fourteen', 'If you are stuck, you turned too early somewhere.', 4, 4, 14, 7],
+  ['A long walk', 'Eighteen. One line, no lifting.', 5, 4, 18, 8],
+  ['The whole field', 'Twenty-two stones. Take your finger for a walk.', 5, 5, 22, 9]
+];
+const chapters = [{ name: 'One Line', rule: '', color: '#1f9d8f', pal: PAL,
+  after: 'Every one of those had an answer because each board was made by walking it first. A puzzle is a path somebody took and then hid. The endless boards are walked fresh each time.',
+  levels: LV.map(([name, line, w, h, len, seed]) => ({ name, line, w, h, len, seed })) }];
+const toy = createToy({ id: 'press-one-line', title: 'One Line', mist: 0.3, mesh: true, gloss: true, room: true, links: PRESS_LINKS, back: { label: 'Press', href: '/toys/press/' }, palette: PAL });
+
+function setup(L, ctx) {
+  const path = grow(L.w, L.h, L.len, L.seed), key = (p) => p.join();
+  const at = new Map(path.map((p, i) => [key(p), i]));
+  const order = [...path].sort((a, b) => a[1] - b[1] || a[0] - b[0]);       // lay out by place, not by answer
+  const stones = order.map((p) => toy.add({ label: 'Stone, row ' + (p[1] + 1) + ' column ' + (p[0] + 1), x: (p[0] - (L.w - 1) / 2) * 1.5, z: (p[1] - (L.h - 1) / 2) * 1.5, r: 0.6, color: '#bfe3dd', latch: false, voice: null, burst: false, enter: true, data: { p, step: at.get(key(p)) } }));
+  const walk = [];
+  const beside = (a, b) => Math.abs(a.data.p[0] - b.data.p[0]) + Math.abs(a.data.p[1] - b.data.p[1]) === 1;
+  const mark = (s, on) => { s.on = on; s.target = on ? 0.6 : 0; s.mat.color.set(on ? '#1f9d8f' : '#bfe3dd'); s.button.textContent = s.label + (on ? ', pressed' : ''); };
+  const paint = () => {
+    stones.forEach((s) => toy.glow(s, '#ffffff', 0));
+    if (walk.length) toy.glow(walk[walk.length - 1], '#ffffff', 0.3); else if (ctx.n < 5) toy.glow(stones.find((s) => s.data.step === 0), '#ffffff', 0.3);
+    toy.setStatus(walk.length + ' of ' + stones.length); toy.setPips(walk.length, Math.min(stones.length, 25));
+  };
+  paint();
+  const press = (s) => {
+    const last = walk[walk.length - 1];
+    if (s === last) { walk.pop(); mark(s, false); toy.sound.play('key'); return paint(); }           // step back
+    if (s.on) return;
+    if (last && !beside(last, s)) { toy.say('Only the one beside where you are.', 1500); toy.sound.play('key'); return; }
+    walk.push(s); mark(s, true); toy.sound.play('pop', walk.length); toy.ripple(s.x, s.z, 0.1); paint();
+    if (walk.length === stones.length) return ctx.win();
+    if (!stones.some((o) => !o.on && beside(s, o))) toy.say('Nowhere left to go. Press this one again to step back.', 2600);
+  };
+  return { press, auto: () => { while (walk.length) press(walk[walk.length - 1]); [...stones].sort((a, b) => a.data.step - b.data.step).forEach(press); } };
+}
+const endless = (k) => { const w = 4 + (k % 3 > 0 ? 1 : 0), h = 4 + (k % 3 > 1 ? 1 : 0); return { name: 'Another walk', line: 'One line. Every stone once.', w, h, len: Math.min(w * h - 1, 12 + k % 9), seed: 100 + Math.floor(Math.random() * 1e6) }; };
+createBook(toy, { chapters, setup, endless, title: 'One Line', endTitle: 'Walked.' }).start();
+</script>
+</body>
+</html>
