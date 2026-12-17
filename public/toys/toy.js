@@ -395,5 +395,7 @@ export const DEFAULT_LINKS = [
   { id: 'office-noun', label: 'Office Noun', href: '/toys/office-noun/' },
   { id: 'froggos', label: 'Froggos', href: '/toys/froggos/' },
   { id: 'beads', label: 'Beads', href: '/pray/beads/' },
-  { id: 'press', label: 'Press', href: '/toys/press/' }
+  { id: 'press', label: 'Press', href: '/toys/press/' },
+  { id: 'pop-note', label: 'Pop Note', href: '/toys/pop-note/' },
+  { id: 'el-segundo', label: 'El Segundo', href: '/toys/el-segundo/' }
 ];
