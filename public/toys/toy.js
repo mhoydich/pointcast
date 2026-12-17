@@ -570,5 +570,10 @@ export const DEFAULT_LINKS = [
   { id: 'pop-note', label: 'Pop Note', href: '/toys/pop-note/' },
   { id: 'pass-the-froggo', label: 'Pass the Froggo', href: '/toys/pass-the-froggo/' },
   { id: 'town-pop', label: 'Town Pop', href: '/toys/town-pop/' },
-  { id: 'el-segundo', label: 'El Segundo', href: '/toys/el-segundo/' }
+  { id: 'el-segundo', label: 'El Segundo', href: '/toys/el-segundo/' },
+  { id: 'dink', label: 'Dink', href: '/toys/dink/' },
+  { id: 'blocks', label: 'Blocks', href: '/toys/blocks/' },
+  { id: 'noun-mixer', label: 'Noun Mixer', href: '/toys/noun-mixer/' },
+  { id: 'loop', label: 'Loop', href: '/toys/loop/' },
+  { id: 'front-desk', label: 'Front Desk', href: '/toys/front-desk/' }
 ];
