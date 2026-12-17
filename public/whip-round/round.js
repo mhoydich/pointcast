@@ -19,6 +19,7 @@ const GRID_W = 40, GRID_H = 25, CELLS = GRID_W * GRID_H;
 const PALETTES = {
   'match-ball': { day: { bg: '#eef4e6', bg2: '#cfe3bf', ink: '#1d2a1c', accent: '#f2b52c' }, night: { bg: '#14261b', bg2: '#0a140e', accent: '#f5c443' } },
   froggo: { day: { bg: '#e3f3ee', bg2: '#b8dfd2', ink: '#10283a', accent: '#5fbf4a' }, night: { bg: '#0f2430', bg2: '#07131a', accent: '#8ddc6f' } },
+  'the-space': { day: { bg: '#eef0f6', bg2: '#cfd5e6', ink: '#1b2133', accent: '#4f7fe0' }, night: { bg: '#141a2c', bg2: '#090d18', accent: '#7fa4ff' } },
   'a-club': { day: { bg: '#f5ece2', bg2: '#e5cfb9', ink: '#2b1d16', accent: '#d9573b' }, night: { bg: '#2a1a16', bg2: '#150c0a', accent: '#ff8a5c' } },
   'premier-league': { day: { bg: '#eef1ea', bg2: '#d3dccb', ink: '#17202a', accent: '#d99a1e' }, night: { bg: '#10202a', bg2: '#081016', accent: '#f0b92e' } }
 };
@@ -37,7 +38,8 @@ function sig(v) {
   return (Math.floor(v * p + 1e-9) / p).toFixed(d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 }
 function pct(total, goal) { return sig(goal > 0 ? (total / goal) * 100 : 0) + '%'; }
-const tez = (n) => fmt(n) + ' tez';
+/* whole tez stay whole; totals with penny spins show two places, as in 12.35 tez */
+const tez = (n) => (Number.isInteger(+n) ? fmt(n) : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' tez';
 const people = (n) => fmt(n) + (n === 1 ? ' person' : ' people');
 
 /* ---------- the meter: the goal as a pitch of 1,000 squares, then square one blown up ---------- */
@@ -120,6 +122,12 @@ function icon(x, kind, cx, cy, r) {
     x.lineWidth = r * 0.04; x.globalAlpha = 0.7;
     for (let i = 1; i < 6; i++) { const gx = cx - r + i * r / 3; x.beginPath(); x.moveTo(gx, cy - r * 0.45); x.lineTo(gx, cy + r * 0.55); x.stroke(); }
     for (let j = 1; j < 4; j++) { const gy = cy - r * 0.45 + j * r / 4; x.beginPath(); x.moveTo(cx - r, gy); x.lineTo(cx + r, gy); x.stroke(); }
+  } else if (kind === 'the-space') {   // a plain shopfront with a blank sign, our own drawing
+    x.fillStyle = '#e9e2d3'; x.fillRect(cx - r, cy - r * 0.62, r * 2, r * 1.3);
+    x.fillStyle = '#fbf8f1'; x.fillRect(cx - r * 0.86, cy - r * 0.52, r * 1.72, r * 0.34);      // the blank sign
+    x.fillStyle = '#9fc3e6'; x.fillRect(cx - r * 0.86, cy - r * 0.08, r * 0.62, r * 0.66); x.fillRect(cx + r * 0.24, cy - r * 0.08, r * 0.62, r * 0.66);
+    x.fillStyle = '#5b4a3a'; x.fillRect(cx - r * 0.18, cy - r * 0.08, r * 0.36, r * 0.7);         // the door
+    x.strokeStyle = '#5b4a3a'; x.lineWidth = r * 0.06; x.strokeRect(cx - r, cy - r * 0.62, r * 2, r * 1.3);
   } else {                              // a whole pitch
     x.fillStyle = '#45995a'; x.fillRect(cx - r, cy - r * 0.64, r * 2, r * 1.28);
     x.strokeStyle = '#fbf8f1'; x.lineWidth = r * 0.07; x.strokeRect(cx - r, cy - r * 0.64, r * 2, r * 1.28);
@@ -197,7 +205,7 @@ async function main() {
   let sid = toy.store.get('sid', '');
   if (!/^[\w-]{12,64}$/.test(sid)) { sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); toy.store.set('sid', sid); }
   const soloKey = 'solo:' + ID;
-  const st = { mine: 0, tez: 0, people: 0, cap: Number(round.perPersonTez) || MAX_ADD, solo: false, loaded: false, busy: false, addr: !!toy.store.get('addr:' + ID, false) };
+  const st = { spins: 0, mine: 0, tez: 0, people: 0, cap: Number(round.perPersonTez) || MAX_ADD, solo: false, loaded: false, busy: false, addr: !!toy.store.get('addr:' + ID, false) };
   const handTotal = () => hand.reduce((a, b) => a + b, 0);
   const room = () => Math.max(0, st.cap - st.mine);
 
@@ -213,13 +221,15 @@ async function main() {
   const bTake = $('button', 'wr-btn wr-btn--ghost', 'Take mine back'); bTake.type = 'button';
   mineRow.append(mineLine, bTake);
   const soloLine = $('p', 'wr-solo', 'The shared board is not reachable, so this round is playing on this phone only. Nothing you put in here is counted anywhere else.'); soloLine.hidden = true;
-  act.append(handLine, btns, mineRow, soloLine);
+  const spinLink = $('p', 'wr-spinlink'); const sl = $('a', '', 'Or chip in a penny a spin. Nothing to win.'); sl.href = '/whip-round/spin/'; spinLink.appendChild(sl);
+  act.append(handLine, btns, mineRow, soloLine, spinLink);
 
   /* ----- panel: plain words, in plain sight ----- */
   const plain = $('section', 'wr-plain'); plain.setAttribute('aria-label', 'Plain words');
   plain.append($('h2', '', 'Plain words'),
     $('p', '', 'A pledge is a show of hands. No money moves and no wallet connects. Nobody owes anybody anything.'),
     $('p', '', 'This is not an offer to sell anything, and there is no promise that ' + round.short + ' gets bought.'));
+  if (ID === 'the-space') plain.appendChild($('p', '', 'Nobody has asked the owner, the broker or the City. This is neighbours raising a hand.'));
 
   /* ----- panel: the meter ----- */
   const meter = $('section', 'wr-meter'); meter.setAttribute('aria-label', 'How far along');
@@ -229,7 +239,11 @@ async function main() {
   const mGoal = $('p', 'wr-goal');
   const figs = $('div', 'wr-figs');
   const mNote = $('p', 'wr-note');
-  meter.append(mH, mBig, mGoal, figs, mNote);
+  const mSpins = $('p', 'wr-spins');
+  meter.append(mH, mBig, mSpins, mGoal, figs, mNote);
+  if (typeof round.sourceUrl === 'string' && /^https:\/\//.test(round.sourceUrl)) {
+    const src = $('p', 'wr-note'); const a = $('a', '', 'The listing'); a.href = round.sourceUrl; a.rel = 'noopener noreferrer nofollow'; src.appendChild(a); meter.appendChild(src);
+  }
 
   /* ----- panel: optional address ----- */
   const addr = $('details', 'wr-addr');
@@ -266,7 +280,8 @@ async function main() {
   const l1 = $('a', '', 'All rounds'); l1.href = '/whip-round/';
   const l2 = $('a', '', 'The research'); l2.href = '/whip-round/research/';
   const l3 = $('a', '', 'The contract'); l3.href = '/whip-round/contract/';
-  more.append(l1, l2, l3);
+  const l4 = $('a', '', 'Penny spins'); l4.href = '/whip-round/spin/';
+  more.append(l1, l4, l2, l3);
   ladder.appendChild(more);
 
   const foot = $('footer', 'wr-foot');
@@ -279,6 +294,7 @@ async function main() {
   let lastFigKey = '';
   function paintMeter() {
     mTez.textContent = tez(st.tez); mPeople.textContent = people(st.people) + (st.solo ? ' (this phone only)' : '');
+    mSpins.textContent = st.spins > 0 ? 'Including ' + fmt(st.spins) + (st.spins === 1 ? ' penny spin.' : ' penny spins.') : '';
     mGoal.textContent = 'Goal: ' + tez(goal) + '. That is ' + pct(st.tez, goal) + ' of the way' + (st.tez >= goal ? '. The hat has reached the goal. A show of hands still buys nothing by itself.' : '.');
     mNote.textContent = (round.goalNote ? 'Where the goal comes from: ' + round.goalNote + ' ' : '') + 'One person can pledge up to ' + tez(st.cap) + ' to this round.';
     const lv = meterLevels(st.tez, goal);
@@ -318,10 +334,11 @@ async function main() {
   function redrawHat() { toy.setFace(hat, hatFace(ID, hand)); }
 
   /* ----- talking to the board ----- */
-  function soloLoad() { st.solo = true; st.mine = Number(toy.store.get(soloKey, 0)) || 0; st.tez = st.mine; st.people = st.mine ? 1 : 0; st.cap = Number(round.perPersonTez) || MAX_ADD; }
+  function soloLoad() { st.solo = true; st.spins = 0; st.mine = Number(toy.store.get(soloKey, 0)) || 0; st.tez = st.mine; st.people = st.mine ? 1 : 0; st.cap = Number(round.perPersonTez) || MAX_ADD; }
   function take(b) {
     if (!b || typeof b.tez !== 'number') return false;
     st.tez = b.tez; st.people = b.people || 0; if (typeof b.cap === 'number') st.cap = b.cap;
+    st.spins = typeof b.spins === 'number' ? b.spins : 0;
     if (typeof b.mine === 'number') st.mine = b.mine;
     if (typeof b.addressOnFile === 'boolean') { st.addr = b.addressOnFile; toy.store.set('addr:' + ID, st.addr); }
     return true;
@@ -416,7 +433,7 @@ async function main() {
   aDel.addEventListener('click', () => sendAddress(''));
   bTell.addEventListener('click', () => {
     const p = pct(st.tez, goal);
-    const text = (st.mine ? 'I put ' + tez(st.mine) + ' in the hat for ' + round.short + '. ' : 'A whip-round for ' + round.short + ': ') + p + ' there. Pledges only, no money moves.';
+    const text = (st.mine ? 'I put ' + tez(st.mine) + ' in the hat for ' + round.short + '. ' : 'A whip-round for ' + round.short + ': ') + p + ' there. Pledges only, no money moves.' + (ID === 'the-space' ? ' Nobody has asked the owner; this is neighbours raising a hand.' : '');
     toy.send({ title: 'Whip Round · ' + round.title, text, url: location.origin + '/whip-round/' + ID + '/' });
   });
 
