@@ -40,7 +40,7 @@ html[data-m=froggos] .scene.pond,html[data-m=skeles] .scene.night{display:block}
 @keyframes rise{to{transform:translateY(-105vh) translateX(18px);opacity:0}}
 .night i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.5}
 .card{position:relative;z-index:1;aspect-ratio:1;border:5px solid var(--hue);border-radius:22px;overflow:hidden;background:var(--deep);box-shadow:0 10px 0 var(--deep),0 22px 30px #0006}
-.card img{width:100%;height:100%;object-fit:cover;display:block;image-rendering:auto}
+.card img{position:relative;width:100%;height:100%;object-fit:cover;display:block}
 .card .blank{position:absolute;inset:0;display:grid;place-items:center;font:900 90px var(--font);color:var(--line)}
 .card .tag{position:absolute;left:12px;bottom:12px;background:var(--bg);color:var(--ink);font:900 17px var(--font);padding:6px 11px;border-radius:10px}
 .card.land{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
@@ -107,10 +107,13 @@ const M={
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okC=c=>/^KT1[1-9A-HJ-NP-Za-km-z]{33}$/.test(c),okI=i=>/^\d+$/.test(String(i));
-const thumb=t=>`https://assets.objkt.media/file/assets-003/${t.c}/${t.i}/thumb400`;
+const GW=['https://ipfs.io/ipfs/','https://ipfs.filebase.io/ipfs/','https://gateway.pinata.cloud/ipfs/'];
+function cands(){const out=[];for(const u of arguments){if(typeof u!=='string')continue;if(/^https:\/\/[^\s"'<>|]+$/.test(u))out.push(u);else if(/^ipfs:\/\/[A-Za-z0-9]+[^\s"'<>|]*$/.test(u))GW.forEach(g=>out.push(g+u.slice(7)))}return out}
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||!('next' in im.dataset))return;const n=im.dataset.next?im.dataset.next.split('|'):[];if(n.length){im.dataset.next=n.slice(1).join('|');im.src=n[0]}else im.remove()},true);
+const art=(u,alt)=>u.length?`<img src="${esc(u[0])}" data-next="${esc(u.slice(1).join('|'))}" alt="${esc(alt||'')}" referrerpolicy="strict-origin-when-cross-origin">`:'';
 const price=p=>p===0?'Free':(p/1e6).toLocaleString('en-US',{maximumFractionDigits:2})+' tez';
 const any=a=>a[Math.floor(Math.random()*a.length)];
-const FIELDS='{bigmap_key marketplace_contract price_xtz amount_left token{fa_contract token_id name fa{name}}}';
+const FIELDS='{bigmap_key marketplace_contract price_xtz amount_left token{fa_contract token_id name display_uri thumbnail_uri fa{name}}}';
 const mk=JSON.stringify(MARKETS);
 function query(id){
   const m=M[id];
@@ -129,7 +132,7 @@ function setButtons(){
 }
 function show(t,land){
   const card=$('card');
-  card.innerHTML=`<img src="${thumb(t)}" alt="${esc(t.n||'')}" onerror="this.remove()"><span class="tag">${price(t.p)}</span>`;
+  card.innerHTML=`<div class="blank">?</div>${art(t.u,t.n)}<span class="tag">${price(t.p)}</span>`;
   if(land){card.classList.remove('land');void card.offsetWidth;card.classList.add('land')}
   $('name').textContent=t.n||'Untitled';
   $('sub').textContent=(t.f||'')+(t.c===AKA?' · minted on akaSwap':'');
@@ -144,7 +147,7 @@ async function load(next){
     const d=await gql(query(id));if(my!==token)return;
     const seen={};
     pool=(d.listing_active||[]).filter(l=>l.token&&l.amount_left>0&&MARKETS.includes(l.marketplace_contract)&&okC(l.token.fa_contract)&&okI(l.token.token_id)&&okI(l.bigmap_key))
-      .map(l=>({c:l.token.fa_contract,i:String(l.token.token_id),n:l.token.name||'',f:(l.token.fa&&l.token.fa.name)||'',k:Number(l.bigmap_key),mk:l.marketplace_contract,p:Number(l.price_xtz)}))
+      .map(l=>({c:l.token.fa_contract,i:String(l.token.token_id),n:l.token.name||'',f:(l.token.fa&&l.token.fa.name)||'',k:Number(l.bigmap_key),mk:l.marketplace_contract,p:Number(l.price_xtz),u:cands(l.token.display_uri,l.token.thumbnail_uri)}))
       .filter(t=>Number.isSafeInteger(t.p)&&t.p>=0&&t.p<=m.cap*1e6&&!seen[t.c+'/'+t.i]&&(seen[t.c+'/'+t.i]=1));
   }catch(e){if(my!==token)return;$('name').textContent='Can’t reach objkt right now.';$('sub').textContent='Try again in a minute.';return}
   if(!pool.length){$('name').textContent='Nothing on this machine right now.';$('sub').textContent=id==='free'?'The free shelf is empty.':`No ${m.noun} is listed at ${m.cap} tez or less.`;setButtons();return}
