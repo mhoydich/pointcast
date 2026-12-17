@@ -1,12 +1,13 @@
 # ============================================================
-# tez_dozen_fa2.py
+# bakers_dozen_fa2.py
 # Target: SmartPy v0.24+ (compiled and tested locally with 0.25.3)
 # FA2 lib: smartpy.templates.fa2_lib
 #
-# Tez Dozen FA2: a baker's dozen of new CC0 Noun heads for Tezos bakers.
+# Baker's Dozen FA2: a baker's dozen of new CC0 Noun heads for Tezos bakers.
 # Thirteen token_ids, each one whole Noun (official CC0 body, accessory and
 # glasses + a new bakery head drawn for this set). Mike, 2026-12-17:
-# "build a tez dozen tezos minter ... mint with tezos pass costs".
+# "build a tez dozen tezos minter ... mint with tezos pass costs". Named
+# Baker's Dozen: "Tez Dozen" is an existing Tezos PFP project (tezdozen.xyz).
 #
 #   0 croissant  144 | 1 baguette 144 | 2 sourdough 144 | 3 bagel 144
 #   4 pretzel     72 | 5 donut     72 | 6 cupcake    72 | 7 cinnamon roll 72
@@ -20,7 +21,7 @@
 #
 # DEPLOY: Mike originates from his wallet via /admin/deploy at his Mac,
 # then calls register_tokens once, then pastes the KT1 into
-# src/data/contracts.json tez_dozen.mainnet.
+# src/data/contracts.json bakers_dozen.mainnet.
 # ============================================================
 
 import smartpy as sp
@@ -39,7 +40,7 @@ def m():
     import main
     import smartpy.stdlib.string_utils as string_utils
 
-    class TezDozenFA2(
+    class BakersDozenFA2(
         main.Admin,
         main.Fungible,
         main.ChangeMetadata,
@@ -47,7 +48,7 @@ def m():
         main.OffchainviewTokenMetadata,
         main.OnchainviewBalanceOf,
     ):
-        """Tez Dozen FA2 multi-asset contract.
+        """Baker's Dozen FA2 multi-asset contract.
 
         FA2 / TZIP-12 compliant fixed-edition minting contract with five
         edition tiers. Each token_id 0-12 is one whole Noun with a
@@ -79,7 +80,7 @@ def m():
 
             # ── Custom storage fields ─────────────────────────────────────
             # Base URI for token metadata. Either ipfs://<cid> or
-            # https://pointcast.xyz/tez-dozen/meta/<id>.json
+            # https://pointcast.xyz/bakers-dozen/meta/<id>.json
             # — we'll start with the HTTPS path for zero IPFS deps, migrate
             # to ipfs:// in a follow-up admin op.
             self.data.metadata_base_uri = sp.cast(metadata_base_uri, sp.string)
@@ -220,19 +221,19 @@ def m():
 
 
 @sp.add_test()
-def test_tez_dozen():
-    sc = sp.test_scenario("tez_dozen", m)
-    sc.h1("Tez Dozen FA2")
+def test_bakers_dozen():
+    sc = sp.test_scenario("bakers_dozen", m)
+    sc.h1("Baker's Dozen FA2")
     admin = sp.test_account("admin")
     alice = sp.test_account("alice")
     bob = sp.test_account("bob")
     caps = {0: 144, 1: 144, 2: 144, 3: 144, 4: 72, 5: 72, 6: 72, 7: 72, 8: 36, 9: 36, 10: 24, 11: 12, 12: 13}
     names = {0: "Croissant", 1: "Baguette", 2: "Sourdough", 3: "Bagel", 4: "Pretzel", 5: "Donut", 6: "Cupcake",
              7: "Cinnamon Roll", 8: "Muffin", 9: "Waffle", 10: "Rolling Pin", 11: "Whisk", 12: "The Thirteenth"}
-    contract = m.TezDozenFA2(
+    contract = m.BakersDozenFA2(
         administrator=admin.address,
-        metadata=sp.scenario_utils.metadata_of_url("https://pointcast.xyz/tez-dozen/meta/contract.json"),
-        metadata_base_uri="https://pointcast.xyz/tez-dozen/meta",
+        metadata=sp.scenario_utils.metadata_of_url("https://pointcast.xyz/bakers-dozen/meta/contract.json"),
+        metadata_base_uri="https://pointcast.xyz/bakers-dozen/meta",
         royalty_bps=750,
         edition_caps=sp.map(l=caps),
     )
