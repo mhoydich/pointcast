@@ -1,16 +1,19 @@
+---
+// Pull for the Pot: contribute-per-spin slot machine. Standalone page, no layout.
+---
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pull for the Pot · PointCast</title>
-<meta name="description" content="A practice slot machine where every spin is a Tezos contribution to a community pot. Line up the reels and a match fund pays into the pot on top of you. No payouts, no tez moves yet.">
+<meta name="description" content="A slot machine where every spin is a Tezos contribution. Connect a wallet and each spin sends real tez; nothing is ever paid back. Practice mode needs no wallet.">
 <meta property="og:title" content="Pull for the Pot · PointCast">
 <meta property="og:description" content="Contribute per spin. You never win it back. The pot does.">
 <link rel="canonical" href="https://pointcast.xyz/pull-for-the-pot/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
+<style is:inline>
 /* layout: one cabinet column, max 460px; pot meter on top, reels, lever row, table + ledger below */
 :root{--ink:#0b1533;--cab:#2c5cf0;--cab2:#1d43c2;--paper:#f6f1e4;--gold:#f4b63f;--mute:#a9b8ea;--ok:#7fe0a8;
 --disp:"Bungee","Arial Black",Impact,sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
@@ -36,19 +39,19 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 
 <div class="wrap">
 
-<style>
+<style is:inline>
 .head{display:grid;gap:6px}
 .head h1{font-size:clamp(28px,9vw,40px);line-height:1;color:var(--gold)}
 .head p{margin:0;color:var(--mute);max-width:40ch}
 .practice{justify-self:start;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1.5px dashed var(--gold);color:var(--gold);padding:3px 8px;border-radius:4px}
 </style>
 <header class="head">
-  <span class="practice">Practice mode · sample numbers · no tez moves</span>
+  <span class="practice">Practice until you connect a wallet</span>
   <h1>Pull for the Pot</h1>
-  <p>Every spin puts tez in the community pot. You never win it back. When the reels line up, the match fund pays into the pot on top of you.</p>
+  <p>Every spin is a contribution. You never win tez back. With a wallet connected, each spin sends real tez.</p>
 </header>
 
-<style>
+<style is:inline>
 .pot{background:#12204d;border:2px solid #24367a;border-radius:12px;padding:14px;display:grid;gap:10px}
 .pot .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .pot .big{font-family:var(--disp);font-size:30px;color:var(--paper);line-height:1}
@@ -56,14 +59,31 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .bar{height:14px;background:#0b1533;border-radius:99px;overflow:hidden;border:1.5px solid #24367a}
 .bar i{display:block;height:100%;width:31%;background:repeating-linear-gradient(135deg,var(--gold) 0 10px,#e8a020 10px 20px);transition:width .6s ease}
 </style>
-<section class="pot" aria-label="Community pot">
-  <div class="row"><div><small>Community pot</small><div class="big num"><span id="pot">312.5</span> tez</div></div>
-  <div style="text-align:right"><small>Goal</small><div class="num">1,000 tez</div></div></div>
-  <div class="bar"><i id="bar"></i></div>
-  <div class="row"><small>Match fund left: <b class="num" id="match">500.0</b> tez</small><small>You've put in: <b class="num" id="mine">0.0</b> tez over <b class="num" id="spins">0</b> spins</small></div>
+<style is:inline>
+.chain{background:#12204d;border:2px solid var(--gold);border-radius:12px;padding:14px;display:grid;gap:10px}
+.chain h2{font-size:15px;color:var(--gold)}
+.chain p{margin:0;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.chain p b{color:var(--paper)}
+.chain a{color:var(--gold)}
+#connect{font:700 15px var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:11px;cursor:pointer}
+#connect:disabled{opacity:.6;cursor:default}
+</style>
+<section class="chain" aria-label="Real tez">
+  <h2>Real tez</h2>
+  <p id="who">No wallet connected. Spins below are practice and move nothing.</p>
+  <button type="button" id="connect">Connect a Tezos wallet</button>
+  <p>Connected spins send tez to <a href="https://tzkt.io/tz2FjJhB1gb9Xc2qNB7QgFkdBZkGCCRMxdFw" rel="noopener">tz2FjJ…MxdFw</a>, Mike Hoydich's wallet, which holds the pot until it has a wallet of its own. A contribution is a gift. There are no prizes, no payouts and no refunds, and the match fund below is practice only.</p>
+  <p>You have sent <b class="num" id="sent">0.0</b> tez in <b class="num" id="sentn">0</b> real spins from this browser.<span id="lastop"></span></p>
 </section>
 
-<style>
+<section class="pot" aria-label="Practice pot">
+  <div class="row"><div><small>Practice pot (sample numbers)</small><div class="big num"><span id="pot">312.5</span> tez</div></div>
+  <div style="text-align:right"><small>Goal</small><div class="num">1,000 tez</div></div></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="row"><small>Practice match fund left: <b class="num" id="match">500.0</b> tez</small><small>Practice spins: <b class="num" id="mine">0.0</b> tez over <b class="num" id="spins">0</b> spins</small></div>
+</section>
+
+<style is:inline>
 .cab{background:linear-gradient(var(--cab),var(--cab2));border:4px solid var(--ink);box-shadow:0 0 0 3px var(--gold),0 14px 0 -2px #0a1230;border-radius:22px;padding:16px;display:grid;gap:14px}
 .reels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--ink);padding:8px;border-radius:12px;position:relative}
 .reels::after{content:"";position:absolute;left:2px;right:2px;top:50%;height:3px;background:var(--gold);opacity:.55;pointer-events:none}
@@ -93,11 +113,11 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
       <button type="button" data-bet="1" aria-pressed="true">1 tez</button>
       <button type="button" data-bet="2" aria-pressed="false">2 tez</button>
     </div>
-    <button type="button" id="spin">Contribute + spin</button>
+    <button type="button" id="spin">Practice spin</button>
   </div>
 </section>
 
-<style>
+<style is:inline>
 .panel{background:#12204d;border:2px solid #24367a;border-radius:12px;padding:14px;display:grid;gap:10px}
 .panel h2{font-size:15px;color:var(--gold);letter-spacing:.03em}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -114,7 +134,7 @@ ol li b{color:var(--paper)}
 ol li .up{color:var(--ok)}
 </style>
 <section class="panel">
-  <h2>What the reels do to the pot</h2>
+  <h2>What the reels do</h2>
   <table>
     <tr><td><span class="mini"><svg viewBox="0 0 64 64"><use href="#s-coin"/></svg><svg viewBox="0 0 64 64"><use href="#s-coin"/></svg><svg viewBox="0 0 64 64"><use href="#s-coin"/></svg></span>Three coins</td><td>pot gets 10×</td></tr>
     <tr><td><span class="mini"><svg viewBox="0 0 64 64"><use href="#s-star"/></svg><svg viewBox="0 0 64 64"><use href="#s-star"/></svg><svg viewBox="0 0 64 64"><use href="#s-star"/></svg></span>Any other three</td><td>pot gets 5× + badge</td></tr>
@@ -122,7 +142,7 @@ ol li .up{color:var(--ok)}
     <tr><td><span class="mini"><svg viewBox="0 0 64 64"><use href="#s-sun"/></svg><svg viewBox="0 0 64 64"><use href="#s-sun"/></svg></span>Any other pair</td><td>pot gets 2×</td></tr>
     <tr><td>No match</td><td>pot gets 1×</td></tr>
   </table>
-  <p class="none">The extra comes out of the match fund. Your wallet only ever pays the amount you picked.</p>
+  <p class="none">In practice, the extra comes out of a pretend match fund. With real tez, a line-up earns the badge and nothing else: your wallet pays the amount you picked, once per spin, and no match tez exists yet.</p>
 </section>
 
 <section class="panel">
@@ -135,20 +155,25 @@ ol li .up{color:var(--ok)}
 <p class="none" style="text-align:center"><a href="/commons-slots/" style="color:var(--gold)">Commons Slots</a> · <a href="/" style="color:var(--gold)">PointCast</a></p>
 
 </div>
-<script>
+<script is:inline>
 const POOL=['coin','sun','sun','wave','wave','shop','shop','star','star','specs','specs'];
 const BADGE={coin:'Baker',sun:'Daylight',wave:'High Tide',shop:'Shopkeeper',star:'Marquee',specs:'Nounish'};
 const GOAL=1000,$=i=>document.getElementById(i);
-let S={pot:312.5,match:500,mine:0,spins:0,bet:1,badges:[],log:[],reels:['wave','coin','shop']},busy=false;
+let S={pot:312.5,match:500,mine:0,spins:0,bet:1,badges:[],log:[],reels:['wave','coin','shop'],sent:0,sentn:0,lastop:''},busy=false,addr=null;
 const cell=s=>`<div class="cell"><svg viewBox="0 0 64 64"><use href="#s-${s}"/></svg></div>`;
 const pick=()=>POOL[Math.floor(Math.random()*POOL.length)];
 const f=n=>n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 function render(){
   $('pot').textContent=f(S.pot);$('match').textContent=f(S.match);$('mine').textContent=f(S.mine);$('spins').textContent=S.spins;
+  $('sent').textContent=f(S.sent||0);$('sentn').textContent=S.sentn||0;
+  $('lastop').innerHTML=/^o[1-9A-HJ-NP-Za-km-z]{50}$/.test(S.lastop||'')?` <a href="https://tzkt.io/${S.lastop}" rel="noopener">Last transfer</a>`:'';
+  $('spin').textContent=addr?`Send ${S.bet} tez + spin`:'Practice spin';
+  $('who').textContent=addr?`Connected: ${addr.slice(0,7)}…${addr.slice(-5)}. Every spin asks your wallet to send the amount you picked.`:'No wallet connected. Spins below are practice and move nothing.';
+  $('connect').hidden=!!addr;
   $('bar').style.width=Math.min(100,S.pot/GOAL*100)+'%';
   document.querySelectorAll('[data-bet]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.bet===S.bet)));
   $('badges').innerHTML=S.badges.length?S.badges.map(b=>`<span class="badge">${b}</span>`).join(''):'<p class="none">Line up three to earn one.</p>';
-  $('log').innerHTML=S.log.length?S.log.map(l=>`<li><span>#${l.n} · you put in <b>${f(l.bet)}</b></span><span class="${l.x>1?'up':''}">pot +${f(l.add)}${l.x>1?' ('+l.x+'×)':''}</span></li>`).join(''):'<li><span>No spins yet.</span></li>';
+  $('log').innerHTML=S.log.length?S.log.map(l=>`<li><span>#${l.n} · ${l.real?'sent':'practice'} <b>${f(l.bet)}</b></span><span class="${l.x>1?'up':''}">${l.real?(l.x>1?l.x+'× line-up':'no match'):'pot +'+f(l.add)+(l.x>1?' ('+l.x+'×)':'')}</span></li>`).join(''):'<li><span>No spins yet.</span></li>';
 }
 function score(r){
   const c={};r.forEach(s=>c[s]=(c[s]||0)+1);
@@ -157,21 +182,29 @@ function score(r){
   if(n===2)return{x:sym==='coin'?3:2,sym};
   return{x:1};
 }
-function settle(r,bet){
-  const sc=score(r),extra=Math.min(S.match,bet*(sc.x-1)),add=bet+extra;
-  S.pot+=add;S.match-=extra;S.mine+=bet;S.spins++;S.reels=r;
-  let m=`${f(bet)} tez in. Thanks.`;
-  if(sc.x>1)m=`${sc.x}× match. The pot got ${f(add)} tez from your ${f(bet)}.`;
-  if(sc.x>1&&extra<bet*(sc.x-1))m+=' The match fund is tapped out.';
+function settle(r,bet,real){
+  const sc=score(r),extra=real?0:Math.min(S.match,bet*(sc.x-1)),add=bet+extra;
+  S.spins++;S.reels=r;
+  let m;
+  if(real){m=`${f(bet)} tez sent. Thank you.`;if(sc.x>1)m+=` ${sc.x}× line-up.`}
+  else{S.pot+=add;S.match-=extra;S.mine+=bet;m=`Practice: ${f(bet)} tez in.`;
+    if(sc.x>1)m=`Practice: ${sc.x}× match. The pot got ${f(add)} tez from your ${f(bet)}.`;
+    if(sc.x>1&&extra<bet*(sc.x-1))m+=' The match fund is tapped out.'}
   if(sc.triple&&!S.badges.includes(BADGE[sc.sym])){S.badges.push(BADGE[sc.sym]);m+=` You earned the ${BADGE[sc.sym]} badge.`}
-  S.log.unshift({n:S.spins,bet,add,x:sc.x});S.log=S.log.slice(0,6);
+  S.log.unshift({n:S.spins,bet,add,x:sc.x,real:!!real});S.log=S.log.slice(0,6);
   $('msg').textContent=m;$('msg').classList.toggle('hit',sc.x>1);
   r.forEach((s,i)=>{const st=$('r'+i);st.style.transition='none';st.style.transform='none';st.innerHTML=cell(s)});
   busy=false;$('spin').disabled=false;render();save();
 }
-function spin(){
+async function spin(){
   if(busy)return;busy=true;$('spin').disabled=true;
-  const bet=S.bet,r=[pick(),pick(),pick()],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const real=!!addr,bet=S.bet;
+  if(real){
+    $('msg').classList.remove('hit');$('msg').textContent=`Approve ${bet} tez in your wallet…`;
+    try{const op=await window.potWallet.send(bet);S.sent=(S.sent||0)+bet;S.sentn=(S.sentn||0)+1;S.lastop=op.opHash||'';save()}
+    catch(e){$('msg').textContent='Nothing was sent. The wallet request was cancelled or failed.';busy=false;$('spin').disabled=false;return}
+  }
+  const r=[pick(),pick(),pick()],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   $('msg').textContent='Spinning…';$('msg').classList.remove('hit');
   let last=0;
   r.forEach((s,i)=>{
@@ -180,7 +213,7 @@ function spin(){
     st.style.transition='none';st.style.transform='none';st.innerHTML=h;st.getBoundingClientRect();
     st.style.transition=`transform ${d}s cubic-bezier(.15,.75,.2,1)`;st.style.transform=`translateY(-${(n-1)/n*100}%)`;
   });
-  setTimeout(()=>settle(r,bet),last*1000+120);
+  setTimeout(()=>settle(r,bet,real),last*1000+120);
 }
 function save(){try{localStorage.setItem('pot-practice-v1',JSON.stringify(S))}catch(e){}}
 function start(d){
@@ -189,10 +222,27 @@ function start(d){
   S.reels.forEach((s,i)=>$('r'+i).innerHTML=cell(s));render();
   document.querySelectorAll('[data-bet]').forEach(b=>b.addEventListener('click',()=>{S.bet=+b.dataset.bet;render();save()}));
   $('spin').addEventListener('click',spin);
+  $('connect').addEventListener('click',async()=>{
+    if(!window.potWallet){$('who').textContent='The wallet code is still loading. Try again in a moment.';return}
+    $('connect').disabled=true;
+    try{addr=await window.potWallet.connect()}catch(e){$('who').textContent='No wallet was connected.'}
+    $('connect').disabled=false;if(addr)render();
+  });
+  addEventListener('pot-wallet-ready',async()=>{try{const a=await window.potWallet.active();if(a&&!addr){addr=a;render()}}catch(e){}});
   addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();spin()}});
   window.claude?.hot?.snapshot(()=>S);
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+<script>
+  let mod: Promise<typeof import('../lib/pot-fund')> | null = null;
+  const load = () => (mod ??= import('../lib/pot-fund'));
+  (window as any).potWallet = {
+    active: async () => (await load()).potActiveAddress(),
+    connect: async () => (await load()).connectPotWallet(),
+    send: async (amount: number) => (await load()).contributeToPot(amount),
+  };
+  window.dispatchEvent(new Event('pot-wallet-ready'));
 </script>
 </body>
 </html>
