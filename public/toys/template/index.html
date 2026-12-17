@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Starter · a press toy template on PointCast</title>
+<meta name="description" content="The smallest press toy. Copy this page, change the list, and you have a new one.">
+<link rel="canonical" href="https://pointcast.xyz/toys/template/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Starter · a press toy template on PointCast">
+<meta property="og:description" content="The smallest press toy. Copy this page, change the list, and you have a new one.">
+<meta property="og:url" content="https://pointcast.xyz/toys/template/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/template.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Starter · a press toy template on PointCast">
+<meta name="twitter:description" content="The smallest press toy. Copy this page, change the list, and you have a new one.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/template.jpg">
+<meta name="theme-color" content="#f6f0e4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<!--
+  THE TEMPLATE. Copy this folder, rename it, and edit the script below.
+  Everything else (3D, sound, touch, keyboard, phones, no-WebGL fallback) comes from /toys/toy.js.
+
+  1. createToy({...})  names the toy and picks its colours.
+  2. toy.add({...})    puts one soft shape on the table. Call it as many times as you like.
+  3. toy.on('press')   is where your idea goes.
+  4. toy.ready()       fits the layout to the screen and shows it.
+
+  toy.add options
+    x, z          where it sits (z grows toward you)
+    r | w, d, h   size: r for round things, or width, depth and height
+    shape         'dome' (default), 'key' (a keycap) or 'slab' (a flat tile)
+    color         any CSS colour
+    face          a picture URL, or a function (ctx, width, height) that draws on a canvas. It is painted on top.
+    pixel         true for pixel art such as Nouns
+    latch         true (default) stays down once pressed; false springs back
+    voice, note   pop, key, kick, tom, snare, hat, ribbit, bell, chime; note picks the pitch
+    label         what a screen reader calls it. Always give one.
+    data          anything you want to find again in the press handler
+    enter         true to pop in from flat when added
+    enabled       false for things that are only for show
+
+  toy methods
+    say(text)  setStatus(text)  setHint(text)  setPips(done, total)
+    release(item)  releaseAll()  pulse(item)  burst(item)  glow(item, color, amount)  enable(item, onOrOff)
+    setFace(item, face)  redraw(item, drawFn)  store.get(key, fallback)  store.set(key, value)
+    tool(label, glyph, onClick)  setPalette({day, night})  clear() then add() and fit() to change the layout
+    sound.play(voice, note)    events: 'press' (item), 'alldown', 'theme' (isNight)
+
+  Share card: open the page with ?card and take a 1200 x 630 screenshot into /toys/og/.
+-->
+<main id="toy"><noscript>This toy needs JavaScript.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+const toy = createToy({
+  id: 'starter',                       // also the key for anything you store
+  title: 'Starter',
+  hint: 'Press all nine.',
+  palette: { day: { bg: '#f6f0e4', bg2: '#eadfcb', ink: '#3a2a1c', accent: '#e8902c' } }
+});
+
+const COLORS = ['#f2b63c', '#e8902c', '#f6e7c8'];
+for (let i = 0; i < 9; i++) {
+  toy.add({
+    label: 'Dome ' + (i + 1),
+    x: (i % 3 - 1) * 1.6,
+    z: (Math.floor(i / 3) - 1) * 1.6,
+    r: 0.7,
+    color: COLORS[i % 3],
+    note: i
+  });
+}
+
+toy.on('press', () => toy.setPips(toy.items.filter((it) => it.down).length, 9));
+toy.on('alldown', () => {
+  toy.sound.play('chime');
+  toy.say('All nine. Again?');
+  setTimeout(() => { toy.releaseAll(); toy.setPips(0, 9); }, 1400);
+});
+
+toy.setPips(0, 9);
+toy.ready();
+</script>
+</body>
+</html>
