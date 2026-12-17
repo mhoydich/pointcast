@@ -11,6 +11,8 @@
  * through textContent or canvas text.
  */
 
+import * as P from '/whip-round/poster.js';
+
 export const API = '/api/whip-round-spin';
 export const RULE = 'A penny a spin. Nothing to win. Every penny goes in the hat.';
 export const FOOT = 'Whip Round is an experiment by Mike Hoydich on pointcast.xyz. Built by AI agents.';
@@ -43,63 +45,31 @@ export async function loadRounds() {
   return { rounds, spinTez, spinNote: typeof all.spinNote === 'string' ? all.spinNote : 'A spin is ' + spinTez + ' tez.' };
 }
 
-/* colours for each round's wedge and hat label; anything new cycles through the spares */
-const ROUND_COLORS = { froggo: '#5fbf4a', 'match-ball': '#f2b52c', 'the-space': '#4f7fe0', 'a-club': '#d9573b', 'premier-league': '#8a5cc7' };
-const SPARE = ['#2f9e8f', '#e07a9a', '#7a8a3a', '#c79a2e'];
+/* colours for each round's wedge and hat label, from the poster palette; anything new cycles through the spares */
+const ROUND_COLORS = { froggo: P.C.pitch, 'match-ball': P.C.mustard, 'the-space': P.C.blue, 'a-club': P.C.signal, 'premier-league': P.C.navy };
+const SPARE = [P.C.pond, '#8a5a2b', '#5b3f8c', '#2b6f8a'];
 export function roundColor(rounds, id) { return ROUND_COLORS[id] || SPARE[Math.max(0, rounds.findIndex((r) => r.id === id)) % SPARE.length]; }
+/** Ink or paper, whichever reads on that colour. */
+export function onColor(col) { return col === P.C.mustard || col === P.C.paper ? P.C.ink : P.C.paper; }
 const SHORT_LABEL = { froggo: 'FROGGO', 'match-ball': 'MATCH BALL', 'the-space': 'THE SHOP', 'a-club': 'A CLUB', 'premier-league': 'TOP FLIGHT' };
 export function shortLabel(r) { return SHORT_LABEL[r.id] || String(r.short || r.title || r.id).toUpperCase().slice(0, 12); }
 
-/* ---------- drawings: each round's little picture, all our own ---------- */
-export function drawIcon(x, kind, cx, cy, r) {
-  x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
-  if (kind === 'match-ball') {
-    x.fillStyle = '#fbf8f1'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
-    x.fillStyle = '#2a2730'; x.beginPath();
-    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; x.lineTo(cx + Math.cos(a) * r * 0.36, cy + Math.sin(a) * r * 0.36); } x.closePath(); x.fill();
-    x.strokeStyle = '#2a2730'; x.lineWidth = r * 0.08;
-    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; x.beginPath(); x.moveTo(cx + Math.cos(a) * r * 0.36, cy + Math.sin(a) * r * 0.36); x.lineTo(cx + Math.cos(a) * r * 0.95, cy + Math.sin(a) * r * 0.95); x.stroke(); }
-  } else if (kind === 'froggo') {
-    x.fillStyle = '#4fae5c'; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, 0.35, Math.PI * 2 - 0.05); x.closePath(); x.fill();
-    x.fillStyle = '#8fd36a'; x.beginPath(); x.ellipse(cx, cy + r * 0.05, r * 0.55, r * 0.42, 0, 0, 7); x.fill();
-    [-1, 1].forEach((s) => { x.fillStyle = '#8fd36a'; x.beginPath(); x.arc(cx + s * r * 0.3, cy - r * 0.32, r * 0.2, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(cx + s * r * 0.3, cy - r * 0.34, r * 0.12, 0, 7); x.fill(); x.fillStyle = '#1b2a22'; x.beginPath(); x.arc(cx + s * r * 0.3, cy - r * 0.34, r * 0.06, 0, 7); x.fill(); });
-    x.strokeStyle = '#2c6b37'; x.lineWidth = r * 0.06; x.beginPath(); x.arc(cx, cy + r * 0.02, r * 0.22, 0.3, Math.PI - 0.3); x.stroke();
-  } else if (kind === 'a-club') {
-    x.strokeStyle = '#fbf8f1'; x.lineWidth = r * 0.13;
-    x.beginPath(); x.moveTo(cx - r, cy + r * 0.55); x.lineTo(cx - r, cy - r * 0.45); x.lineTo(cx + r, cy - r * 0.45); x.lineTo(cx + r, cy + r * 0.55); x.stroke();
-    x.lineWidth = r * 0.04; x.globalAlpha = 0.7;
-    for (let i = 1; i < 6; i++) { const gx = cx - r + i * r / 3; x.beginPath(); x.moveTo(gx, cy - r * 0.45); x.lineTo(gx, cy + r * 0.55); x.stroke(); }
-    for (let j = 1; j < 4; j++) { const gy = cy - r * 0.45 + j * r / 4; x.beginPath(); x.moveTo(cx - r, gy); x.lineTo(cx + r, gy); x.stroke(); }
-  } else if (kind === 'the-space') {   // a plain shopfront with a blank sign
-    x.fillStyle = '#e9e2d3'; x.fillRect(cx - r, cy - r * 0.62, r * 2, r * 1.3);
-    x.fillStyle = '#fbf8f1'; x.fillRect(cx - r * 0.86, cy - r * 0.52, r * 1.72, r * 0.34);
-    x.fillStyle = '#9fc3e6'; x.fillRect(cx - r * 0.86, cy - r * 0.08, r * 0.62, r * 0.66); x.fillRect(cx + r * 0.24, cy - r * 0.08, r * 0.62, r * 0.66);
-    x.fillStyle = '#5b4a3a'; x.fillRect(cx - r * 0.18, cy - r * 0.08, r * 0.36, r * 0.7);
-    x.strokeStyle = '#5b4a3a'; x.lineWidth = r * 0.06; x.strokeRect(cx - r, cy - r * 0.62, r * 2, r * 1.3);
-  } else if (kind === 'premier-league') {
-    x.fillStyle = '#45995a'; x.fillRect(cx - r, cy - r * 0.64, r * 2, r * 1.28);
-    x.strokeStyle = '#fbf8f1'; x.lineWidth = r * 0.07; x.strokeRect(cx - r, cy - r * 0.64, r * 2, r * 1.28);
-    x.beginPath(); x.moveTo(cx, cy - r * 0.64); x.lineTo(cx, cy + r * 0.64); x.stroke();
-    x.beginPath(); x.arc(cx, cy, r * 0.24, 0, 7); x.stroke();
-    x.strokeRect(cx - r, cy - r * 0.3, r * 0.3, r * 0.6); x.strokeRect(cx + r * 0.7, cy - r * 0.3, r * 0.3, r * 0.6);
-  } else {                               // a round we have not drawn yet: a plain hat
-    x.fillStyle = '#4a4158'; x.beginPath(); x.ellipse(cx, cy + r * 0.45, r, r * 0.3, 0, 0, 7); x.fill();
-    x.fillRect(cx - r * 0.6, cy - r * 0.55, r * 1.2, r); x.fillStyle = '#c9a24a'; x.fillRect(cx - r * 0.6, cy + r * 0.1, r * 1.2, r * 0.2);
-  }
-  x.restore();
-}
+/* ---------- drawings: each round's little picture, the same hand as the posters ---------- */
+export function drawIcon(x, kind, cx, cy, r) { P.icon(x, kind, cx, cy, r); }
 
 /** A hat seen from above, with the round's picture in it. Paints its own background. */
 export function hatFace(r, rounds, opts = {}) {
   return (x, w, h) => {
-    x.fillStyle = '#3b3346'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#20263a'; x.fillRect(0, 0, w, h);
     const cx = w / 2, cy = h / 2;
-    x.fillStyle = '#4a4158'; x.beginPath(); x.arc(cx, cy, w * 0.47, 0, 7); x.fill();
-    x.fillStyle = '#2a2433'; x.beginPath(); x.arc(cx, cy, w * 0.36, 0, 7); x.fill();
-    x.strokeStyle = opts.chosen ? '#ffe27a' : roundColor(rounds, r.id); x.lineWidth = w * (opts.chosen ? 0.06 : 0.035); x.beginPath(); x.arc(cx, cy, w * 0.375, 0, 7); x.stroke();
-    drawIcon(x, r.id, cx, cy - h * 0.07, w * 0.17);
-    x.fillStyle = '#efe6d6'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    const t = shortLabel(r); x.font = '800 ' + Math.round(w * (t.length > 7 ? 0.075 : 0.09)) + 'px ui-rounded, system-ui, sans-serif';
+    x.fillStyle = roundColor(rounds, r.id); x.beginPath(); x.arc(cx, cy, w * 0.47, 0, 7); x.fill();
+    x.strokeStyle = P.C.ink; x.lineWidth = w * 0.02; x.stroke();
+    x.fillStyle = P.C.ink; x.beginPath(); x.arc(cx, cy, w * 0.37, 0, 7); x.fill();
+    x.fillStyle = '#20263a'; x.beginPath(); x.arc(cx, cy, w * 0.33, 0, 7); x.fill();
+    if (opts.chosen) { x.strokeStyle = P.C.paper; x.lineWidth = w * 0.05; x.beginPath(); x.arc(cx, cy, w * 0.42, 0, 7); x.stroke(); }
+    drawIcon(x, r.id, cx, cy - h * 0.07, w * 0.15);
+    x.fillStyle = P.C.paper; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const t = shortLabel(r); x.font = '800 ' + Math.round(w * (t.length > 7 ? 0.07 : 0.085)) + 'px ' + P.MONO;
     x.fillText(t, cx, cy + h * 0.2);
   };
 }
@@ -202,22 +172,59 @@ export function createSpinClient(rounds, onChange, onSay) {
   return { st, add, load, flush, sid, waiting, left: () => Math.max(0, st.limit - st.today) };
 }
 
-/* ---------- the page around a game ---------- */
+/* ---------- the poster for a game ---------- */
+export function gameSpec(game, client, og) {
+  const st = client && client.st, all = st ? Object.values(st.totals).reduce((a, b) => a + b, 0) : 0;
+  return {
+    kicker: 'WHIP ROUND · PENNY SPINS', tag: 'PENNY SPINS', tagColor: P.C.signal,
+    title: game.title, line: 'A penny a spin, nothing to win.', lineColor: P.C.signal, art: game.id,
+    figure: og || !st ? { big: '0.05 tez a spin', small: 'About one US cent. Every penny goes in the hat.' }
+      : { big: fmt(all) + (all === 1 ? ' spin' : ' spins'), small: 'in the hats so far' + (st.solo ? ' on this phone' : '') + ' · yours today: ' + fmt(st.today) },
+    foot: 'PLEDGES ONLY · NOTHING TO WIN', url: 'pointcast.xyz/whip-round/spin/' + game.id
+  };
+}
+
+/* ---------- the page around a game: the sharable, the game, the details, the rest ---------- */
 export function buildPage({ toy, game, rounds, spinTez, spinNote, client, extra, shareLine }) {
   const page = document.querySelector('.wr-page') || document.body;
-  const panel = $('div', 'wr-panel sp-panel'); page.appendChild(panel);
+  const stage = document.getElementById('toy');
+  const shareText = () => {
+    const n = client.st.today;
+    return (n ? 'I put ' + spinsText(n) + ' of pennies in the Whip Round hats today with the ' + game.title + '. ' : 'The ' + game.title + ' on Whip Round: ') + (shareLine ? shareLine() + ' ' : '') + RULE;
+  };
+  const shareData = () => ({ title: game.title + ' · Whip Round penny spins', text: shareText(), url: location.origin + '/whip-round/spin/' + game.id + '/' });
+
+  const bar = $('header', 'wr-bar');
+  const back = $('a', '', '← Penny spins'); back.href = '/whip-round/spin/';
+  const mk = $('a', 'wr-markl'); mk.href = '/whip-round/'; mk.setAttribute('aria-label', 'Whip Round');
+  mk.innerHTML = '<svg viewBox="0 0 30 20" aria-hidden="true"><ellipse cx="15" cy="15" rx="13.5" ry="4" fill="#c2311f" stroke="#16181d" stroke-width="1.6"/><path d="M7 14.5 C7 3 23 3 23 14.5Z" fill="#c2311f" stroke="#16181d" stroke-width="1.6"/><rect x="7.2" y="10.4" width="15.6" height="2.4" fill="#16181d"/></svg>';
+  mk.appendChild(document.createTextNode('WHIP ROUND'));
+  bar.append(back, mk);
+  const h1 = $('h1', 'wr-sr', game.title + ' · Whip Round penny spins');
+  const shareHost = $('section', 'is-short'); shareHost.setAttribute('aria-label', 'The poster for this game');
+  const playPanel = $('section', 'wr-hatpanel sp-playpanel'); playPanel.id = 'play'; playPanel.tabIndex = -1; playPanel.setAttribute('aria-labelledby', 'sp-play-h');
+  const head = $('div', 'wr-hathead'); const hh = $('h2', '', 'Play'); hh.id = 'sp-play-h';
+  head.append(hh, $('span', 'wr-lab', 'Nothing to win'));
+  const body = $('div', 'wr-hatbody');
+  const col = $('div', 'wr-col sp-col');
+  const panel = $('div', 'wr-panel sp-panel');
+  page.prepend(bar, h1, shareHost, col);
+  col.appendChild(playPanel);
+  playPanel.append(head, stage, body);
+  col.appendChild(panel);
 
   const act = $('section', 'wr-act sp-act'); act.setAttribute('aria-label', 'Your spins');
   const todayLine = $('p', 'sp-today'); todayLine.setAttribute('aria-live', 'polite');
   const soloLine = $('p', 'wr-solo', 'The shared board is not reachable, so your spins are counting on this phone only. Nothing here is counted anywhere else.'); soloLine.hidden = true;
   act.append(todayLine, soloLine);
+  body.appendChild(act);
 
   const plain = $('section', 'wr-plain sp-rule'); plain.setAttribute('aria-label', 'Plain words');
-  plain.append($('p', 'sp-rule-big', RULE),
+  plain.append($('h2', '', 'Plain words'), $('p', 'sp-rule-big', RULE),
     $('p', '', spinNote + ' A spin is a pledge, a show of hands: no money moves, no wallet connects, and nobody owes anybody anything.'),
     $('p', '', 'Nothing comes back from a spin, and no stop is better than another. This is not an offer to sell anything, and there is no promise that anything gets bought.'));
 
-  const hats = $('section', 'sp-hats'); hats.setAttribute('aria-label', 'The hats');
+  const hats = $('section', 'sp-hats wr-sec'); hats.setAttribute('aria-label', 'The hats');
   hats.appendChild($('h2', '', 'The hats, from penny spins'));
   const ul = $('ul', 'sp-hatlist'); const rows = {};
   rounds.forEach((r) => {
@@ -228,30 +235,31 @@ export function buildPage({ toy, game, rounds, spinTez, spinNote, client, extra,
   });
   hats.appendChild(ul);
 
-  const tell = $('section', 'wr-tell');
-  const bTell = $('button', 'wr-btn wr-btn--go wr-btn--wide', 'Tell someone'); bTell.type = 'button'; tell.appendChild(bTell);
-  bTell.addEventListener('click', () => {
-    const n = client.st.today;
-    const text = (n ? 'I put ' + spinsText(n) + ' of pennies in the Whip Round hats today with the ' + game.title + '. ' : 'The ' + game.title + ' on Whip Round: ') + (shareLine ? shareLine() + ' ' : '') + RULE;
-    toy.send({ title: game.title + ' · Whip Round penny spins', text, url: location.origin + '/whip-round/spin/' + game.id + '/' });
-  });
-
-  const more = $('nav', 'wr-ladder sp-more'); more.setAttribute('aria-label', 'More');
+  const more = $('nav', 'sp-more wr-sec'); more.setAttribute('aria-label', 'More');
   more.appendChild($('h2', '', 'More penny spins'));
-  const mul = $('ul');
-  GAMES.forEach((g) => { const li = $('li'); const a = $('a', g.id === game.id ? 'is-here' : '', g.title); a.href = '/whip-round/spin/' + g.id + '/'; if (g.id === game.id) a.setAttribute('aria-current', 'page'); li.appendChild(a); mul.appendChild(li); });
+  const mul = $('ul', 'wr-tiles');
+  GAMES.forEach((g) => {
+    const li = $('li', 'wr-tile'); const a = $('a', g.id === game.id ? 'is-here' : ''); a.href = '/whip-round/spin/' + g.id + '/'; if (g.id === game.id) a.setAttribute('aria-current', 'page');
+    const c = $('canvas'); c.width = c.height = 128; c.setAttribute('aria-hidden', 'true'); gameIcon(c.getContext('2d'), g.id, 128);
+    a.append(c, $('b', '', g.title), $('span', '', g.id === game.id ? 'You are here. ' + g.line : g.line)); li.appendChild(a); mul.appendChild(li);
+  });
   more.appendChild(mul);
   const links = $('p', 'wr-more');
   const l1 = $('a', '', 'All penny spins'); l1.href = '/whip-round/spin/';
   const l2 = $('a', '', 'All rounds'); l2.href = '/whip-round/';
-  links.append(l1, l2); more.appendChild(links);
+  const l3 = $('a', '', 'The research'); l3.href = '/whip-round/research/';
+  links.append(l1, l2, l3); more.appendChild(links);
 
   const foot = $('footer', 'wr-foot');
   foot.append($('p', '', FOOT), $('p', '', 'Spins are counted in tez, the currency of the Tezos blockchain, and stay on this page.'));
 
-  panel.append(act, plain);
-  if (extra) panel.appendChild(extra);
-  panel.append(hats, tell, more, foot);
+  panel.append(plain);
+  if (extra) { extra.classList.add('wr-sec'); panel.appendChild(extra); }
+  panel.append(hats, more, foot);
+
+  const sharable = P.mountShare(shareHost, { name: 'whip-round-' + game.id, spec: () => gameSpec(game, client), share: shareData, chipIn: null, compact: true });
+  P.mountDock({ watch: shareHost.querySelector('.wr-share-row'), avoid: [playPanel], chipIn: { href: '#play', label: 'Play' }, onShare: () => P.shareNow(shareData(), () => gameSpec(game, client), 'whip-round-' + game.id) });
+  let posterKey = '';
 
   function paint() {
     const st = client.st, left = client.left();
@@ -263,17 +271,25 @@ export function buildPage({ toy, game, rounds, spinTez, spinNote, client, extra,
       rows[r.id].li.classList.toggle('is-last', st.last === r.id);
     });
     toy.setStatus('Spins today: ' + fmt(st.today));
+    const k = JSON.stringify(st.totals) + st.today + st.solo;
+    if (k !== posterKey) { posterKey = k; sharable.paint(); }
   }
-  return { paint, panel };
+  return { paint, panel: body };
 }
 
-/* ---------- share-card mode ---------- */
-export function cardMode(game) {
-  document.body.classList.add('wr-card');
-  const over = $('div', 'wr-cardtext');
-  over.append($('p', 'wr-cardkick', 'Whip Round · penny spins'), $('h1', '', game.title), $('p', 'wr-cardline', RULE), $('p', 'wr-cardsmall', 'Pledges only. No money moves.'));
-  document.body.appendChild(over);
+/** A game's emblem for the tiles: the wheel, the capsule machine, the ball. */
+export function gameIcon(x, id, s) {
+  x.fillStyle = P.C.paper; x.fillRect(0, 0, s, s);
+  if (id === 'wheel') P.wheel(x, s / 2, s * 0.54, s * 0.36, 1.6, 0.3);
+  else if (id === 'capsule') {
+    x.fillStyle = P.C.signal; x.fillRect(s * 0.3, s * 0.58, s * 0.4, s * 0.3); x.strokeStyle = P.C.ink; x.lineWidth = 3; x.strokeRect(s * 0.3, s * 0.58, s * 0.4, s * 0.3);
+    x.beginPath(); x.arc(s / 2, s * 0.38, s * 0.25, 0, 7); x.fillStyle = P.C.paper; x.fill(); x.stroke();
+    [[0.42, 0.42, P.C.mustard], [0.58, 0.36, P.C.blue], [0.48, 0.27, P.C.pitch]].forEach(([a, b, c]) => { x.beginPath(); x.arc(s * a, s * b, s * 0.07, 0, 7); x.fillStyle = c; x.fill(); x.lineWidth = 2; x.stroke(); });
+  } else P.ball(x, s / 2, s / 2, s * 0.34, 1.6);
 }
+
+/* ---------- share-card mode: the 1200x630 poster alone ---------- */
+export function cardMode(game) { P.cardPage(gameSpec(game, null, true)); }
 
 /* the theme colours of the toy, copied to the page so the panel matches */
 export function followTheme(toy, stage) {
