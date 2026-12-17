@@ -1,0 +1,169 @@
+---
+// Lucky Pull: one pull lands on one real listing; the visitor buys it at its listed price. Standalone page, no layout.
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucky Pull · PointCast</title>
+<meta name="description" content="Pull and land on one real Tezos NFT: a free piece from the PointCast desks, a Froggo, a Skele or a Tez Dozen. Get it right there at its listed price.">
+<meta property="og:title" content="Lucky Pull · PointCast">
+<meta property="og:description" content="One pull, one real NFT. Free shelf, Froggos, Skeles, Tez Dozen.">
+<link rel="canonical" href="https://pointcast.xyz/lucky-pull/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style is:inline>
+/* layout: one column, max 420px. Machine chips, one big card, two buttons, small print. --hue is the machine's color. */
+:root{--bg:#0b0b0e;--ink:#f5f3ee;--mute:#8d8d99;--line:#26262e;--hue:#f5f3ee;--font:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.4 var(--font);padding:18px 16px 40px}
+.wrap{max-width:420px;margin:0 auto;display:grid;gap:14px}
+h1{font:900 clamp(34px,11vw,46px)/.95 var(--font);letter-spacing:-.03em;margin:0;text-transform:uppercase}
+h1 span{color:var(--hue)}
+a{color:var(--hue)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--hue);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 13px var(--font);color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:99px;padding:8px 13px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--hue);border-color:var(--hue);color:var(--bg)}
+.card{position:relative;aspect-ratio:1;border:5px solid var(--hue);border-radius:22px;overflow:hidden;background:#16161b;box-shadow:9px 9px 0 var(--hue)}
+.card img{width:100%;height:100%;object-fit:cover;display:block;image-rendering:auto}
+.card .blank{position:absolute;inset:0;display:grid;place-items:center;font:900 90px var(--font);color:var(--line)}
+.card .tag{position:absolute;left:12px;bottom:12px;background:var(--bg);color:var(--ink);font:900 17px var(--font);padding:6px 11px;border-radius:10px}
+.card.land{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.card.land::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.55) 50%,transparent 58%);animation:sheen .7s ease-out forwards;pointer-events:none}
+@keyframes pop{from{transform:scale(.94) rotate(-1.5deg)}to{transform:none}}
+@keyframes sheen{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
+.what{display:grid;gap:2px;min-height:44px;margin-top:6px}
+.what b{font:700 18px/1.2 var(--font);overflow-wrap:anywhere}
+.what small{color:var(--mute);font-size:13px}
+.btns{display:grid;grid-template-columns:1fr 1.5fr;gap:10px}
+.btns button{font:900 17px var(--font);text-transform:uppercase;border-radius:14px;padding:15px 8px;cursor:pointer;border:2px solid var(--hue)}
+#pull{background:transparent;color:var(--hue)}
+#get{background:var(--hue);color:var(--bg)}
+.btns button:disabled{opacity:.45;cursor:default}
+#status{min-height:22px;margin:0;font-weight:700}
+.fine{color:var(--mute);font-size:13px;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.fine p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Lucky <span>Pull</span></h1>
+  <div class="chips" role="group" aria-label="Machine">
+    <button type="button" data-m="free" aria-pressed="true">Free shelf</button>
+    <button type="button" data-m="froggos" aria-pressed="false">Froggos</button>
+    <button type="button" data-m="skeles" aria-pressed="false">Skeles</button>
+    <button type="button" data-m="dozen" aria-pressed="false">Tez Dozen</button>
+  </div>
+  <div>
+    <div class="card" id="card"><div class="blank">?</div></div>
+    <div class="what"><b id="name">Reading the shelf…</b><small id="sub"></small></div>
+  </div>
+  <div class="btns">
+    <button type="button" id="pull" disabled>Pull</button>
+    <button type="button" id="get" disabled>Get it</button>
+  </div>
+  <p id="status" aria-live="polite"></p>
+  <div class="fine">
+    <p id="rules"></p>
+    <p>Getting a piece uses your own Tezos wallet. Your wallet shows the exact amount before you approve, and a network fee applies even on free pieces. The seller is paid through objkt's marketplace contract. PointCast takes nothing and holds nothing.</p>
+    <p>You see the piece before you pay, so pull as many times as you like. Sales are final and prices are set by the sellers, not by this page.</p>
+    <p><a href="/shelf-spin/">Shelf Spin</a> · <a href="/pull-for-the-pot/">Pull for the Pot</a> · <a href="/">PointCast</a></p>
+  </div>
+</div>
+<script is:inline>
+const MARKETS=['KT1FvqJwEDWb1Gwc55Jd1jjTHRVWbYKUUpyq','KT1WvzYHCNBvDSdwafTHv7nJ1dWmZ8GCYuuC','KT1SwbTqhSKF6Pdokiu1K4Fpi17ahPPzmt1X'];
+const SELLERS=["tz1MAzrjNwfiGCcdwcJFEh6wfyhsfQiyKMsT", "tz1NHZz8MxsuvwLyEJK47j25Td5fAS3x2GiM", "tz1TzHijbxUGXyaM7bmCQpV52TnKGy24gVGF", "tz1UD7uK4rdYWmbNi9V37jpipU2GEdUbZXE1", "tz1UWibBbQXvuSkThsLUGAaL4R5j7X3PSCKj", "tz1WTkeS2nMDKVCgcz468yg4ASMqcBrrM6ch", "tz1XJX3v4ePDZBbRseG1xD4RABk4zkiY6SYL", "tz1YfpSVbr4qxfPoRpP2uQcWmwtkEjrFXXkJ", "tz1ZAf6Jth6P5QpvKLaj8cEstPrcrb8hLeeQ", "tz1ZHgxVyoZ6saSuFvJ7ECqqVj4hARzAx7YW", "tz1b4crepaeeEvypkJy9d6W4ziAgtiWeB871", "tz1coVwNQbf3BqBMNGuf5i7zkGjGo4vGFux7", "tz1cyyggfy9dKyWd1gufVUGDESEZWqKuWZFR", "tz1eRrPAdUw8JYNMdPa6wcBRtNytZ2usSB8A", "tz1fQvEpkZxY6f5WzEhqPtQuSCXZZLW1GwzQ", "tz1fkbBCQpPwDy97nugLr3AJq6gHnWgKX9Q9", "tz1iAw6XB2d4V6ZFRQnVQptziVmUyWXYZgW1", "tz2FjJhB1gb9Xc2qNB7QgFkdBZkGCCRMxdFw"];
+const AKA='KT1AFq5XorPduoYyWxs5gEyrFK6fVjJVbtCj';
+const M={
+  free:{hue:'#f5f3ee',cap:0,noun:'piece',rules:'Free shelf: pieces listed at 0 tez by the PointCast desk wallets. Some were minted on akaSwap or Teia and show up there too.'},
+  froggos:{hue:'#62d962',cap:25,fa:'KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD',noun:'Froggo',rules:'Froggos: every Froggo listed on objkt at 25 tez or less. You pay the price on the card, never more than 25 tez.'},
+  skeles:{hue:'#cdbcff',cap:15,fa:'KT1HZVd9Cjc2CMe3sQvXgbxhpJkdena21pih',noun:'Skele',rules:'Skeles: randomly common skeles listed on objkt at 15 tez or less. You pay the price on the card, never more than 15 tez.'},
+  dozen:{hue:'#ff9a3c',cap:50,fa:'KT1Xphnv7A1sUgRwZsecmAGFWm7WNxJz76ax',noun:'Tez Dozen',rules:'Tez Dozen: every Tez Dozen listed on objkt at 50 tez or less. You pay the price on the card, never more than 50 tez.'}
+};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okC=c=>/^KT1[1-9A-HJ-NP-Za-km-z]{33}$/.test(c),okI=i=>/^\d+$/.test(String(i));
+const thumb=t=>`https://assets.objkt.media/file/assets-003/${t.c}/${t.i}/thumb400`;
+const price=p=>p===0?'Free':(p/1e6).toLocaleString('en-US',{maximumFractionDigits:2})+' tez';
+const any=a=>a[Math.floor(Math.random()*a.length)];
+const FIELDS='{bigmap_key marketplace_contract price_xtz amount_left token{fa_contract token_id name fa{name}}}';
+const mk=JSON.stringify(MARKETS);
+function query(id){
+  const m=M[id];
+  if(id==='free')return `{listing_active(where:{seller_address:{_in:${JSON.stringify(SELLERS)}},price_xtz:{_eq:"0"},currency_id:{_eq:1},marketplace_contract:{_in:${mk}}},order_by:{id:desc},limit:500)${FIELDS}}`;
+  return `{listing_active(where:{fa_contract:{_eq:"${m.fa}"},price_xtz:{_lte:"${m.cap*1e6}"},currency_id:{_eq:1},marketplace_contract:{_in:${mk}}},order_by:{price_xtz:asc},limit:500)${FIELDS}}`;
+}
+async function gql(q){
+  const r=await fetch('https://data.objkt.com/v3/graphql',{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({query:q})});
+  const j=await r.json();if(!j||!j.data)throw new Error('objkt');return j.data;
+}
+let id='free',pool=[],cur=null,busy=false,token=0;
+function setButtons(){
+  $('pull').disabled=busy||pool.length<1;
+  $('get').disabled=busy||!cur;
+  $('get').textContent=cur?(cur.p===0?'Get it free':'Buy · '+price(cur.p)):'Get it';
+}
+function show(t,land){
+  const card=$('card');
+  card.innerHTML=`<img src="${thumb(t)}" alt="${esc(t.n||'')}" onerror="this.remove()"><span class="tag">${price(t.p)}</span>`;
+  if(land){card.classList.remove('land');void card.offsetWidth;card.classList.add('land')}
+  $('name').textContent=t.n||'Untitled';
+  $('sub').textContent=(t.f||'')+(t.c===AKA?' · minted on akaSwap':'');
+}
+async function load(next){
+  id=next;const my=++token,m=M[id];
+  document.documentElement.style.setProperty('--hue',m.hue);
+  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===id)));
+  $('rules').textContent=m.rules;pool=[];cur=null;
+  $('card').innerHTML='<div class="blank">?</div>';$('name').textContent='Reading objkt…';$('sub').textContent='';$('status').textContent='';setButtons();
+  try{
+    const d=await gql(query(id));if(my!==token)return;
+    const seen={};
+    pool=(d.listing_active||[]).filter(l=>l.token&&l.amount_left>0&&MARKETS.includes(l.marketplace_contract)&&okC(l.token.fa_contract)&&okI(l.token.token_id)&&okI(l.bigmap_key))
+      .map(l=>({c:l.token.fa_contract,i:String(l.token.token_id),n:l.token.name||'',f:(l.token.fa&&l.token.fa.name)||'',k:Number(l.bigmap_key),mk:l.marketplace_contract,p:Number(l.price_xtz)}))
+      .filter(t=>Number.isSafeInteger(t.p)&&t.p>=0&&t.p<=m.cap*1e6&&!seen[t.c+'/'+t.i]&&(seen[t.c+'/'+t.i]=1));
+  }catch(e){if(my!==token)return;$('name').textContent='Can’t reach objkt right now.';$('sub').textContent='Try again in a minute.';return}
+  if(!pool.length){$('name').textContent='Nothing on this machine right now.';$('sub').textContent=id==='free'?'The free shelf is empty.':`No ${m.noun} is listed at ${m.cap} tez or less.`;setButtons();return}
+  cur=any(pool);show(cur,false);$('status').textContent=`${pool.length} on this machine.`;setButtons();
+}
+function pull(){
+  if(busy||!pool.length)return;busy=true;setButtons();$('status').textContent='';
+  const pick=pool.length>1?any(pool.filter(t=>t!==cur)):pool[0];
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||pool.length<3){cur=pick;show(cur,true);busy=false;setButtons();return}
+  let n=0;const my=token,tick=setInterval(()=>{
+    if(my!==token){clearInterval(tick);busy=false;setButtons();return}
+    if(++n<13){show(any(pool),false)}else{clearInterval(tick);cur=pick;show(cur,true);busy=false;setButtons()}
+  },75);
+}
+async function get(){
+  if(busy||!cur)return;const t=cur,my=token;busy=true;setButtons();
+  try{
+    $('status').textContent='Checking it is still listed…';
+    const d=await gql(`{listing_active(where:{bigmap_key:{_eq:${t.k}},marketplace_contract:{_eq:"${t.mk}"}}){price_xtz amount_left}}`);
+    const l=d.listing_active&&d.listing_active[0];
+    if(!l||!(l.amount_left>0)||Number(l.price_xtz)!==t.p){pool=pool.filter(x=>x!==t);cur=null;$('status').textContent='That one just went or changed price. Pull again.';busy=false;setButtons();return}
+    if(!window.luckyPull){$('status').textContent='The wallet code is still loading. Try again in a moment.';busy=false;setButtons();return}
+    $('status').textContent=t.p===0?'Approve it in your wallet…':`Approve ${price(t.p)} in your wallet…`;
+    const op=await window.luckyPull.buy({marketplace:t.mk,askId:t.k,priceMutez:t.p});
+    if(my===token){pool=pool.filter(x=>x!==t);cur=null}
+    const o=`https://objkt.com/tokens/${t.c}/${t.i}`,h=/^o[1-9A-HJ-NP-Za-km-z]{50}$/.test(op.opHash||'')?` · <a href="https://tzkt.io/${op.opHash}" rel="noopener">transaction</a>`:'';
+    $('status').innerHTML=`Sent. It lands in your wallet in about half a minute. <a href="${o}" rel="noopener">See it on objkt</a>${t.c===AKA?` · <a href="https://akaswap.com/akaobj/${t.i}" rel="noopener">akaSwap</a>`:''}${h}`;
+  }catch(e){$('status').textContent='Nothing was bought. The wallet request was cancelled or failed.'}
+  busy=false;setButtons();
+}
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.m!==id){try{history.replaceState(null,'','#'+b.dataset.m)}catch(e){}load(b.dataset.m)}}));
+$('pull').addEventListener('click',pull);$('get').addEventListener('click',get);
+load(M[location.hash.slice(1)]?location.hash.slice(1):'free');
+</script>
+<script>
+  let mod: Promise<typeof import('../lib/lucky-pull')> | null = null;
+  (window as any).luckyPull = {
+    buy: async (input: { marketplace: string; askId: number; priceMutez: number }) => (await (mod ??= import('../lib/lucky-pull'))).buyListing(input),
+  };
+</script>
+</body>
+</html>
