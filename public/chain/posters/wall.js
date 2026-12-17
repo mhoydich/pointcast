@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['paint-chips', {title:'Paint Chips', file:'paint-chips/manifest.json', receipt:'paint-chips/receipt.json', count:8,
+    hash:'71a6519bc151c652d6e71212e0d7ac6d80259297a77c5c5289a52cff04ef9d16', series:'PAINT CHIPS · PINTEREST BOARDS BY MHOYDICH', download:'Paint-Chips-'}],
   ['mixtapes-2', {title:'Mixtapes Vol. 2', file:'mixtapes-2/manifest.json', receipt:'mixtapes-2/receipt.json', count:7,
     hash:'2b10354b57c67956557d6ba2c22d89b8ffe01d8cbccb45191950e7043b56c495', series:'MIXTAPES VOL. 2 · PLAYLISTS BY MHOYDICH', download:'Mixtapes-Vol2-'}],
   ['mixtapes', {title:'Mixtapes', file:'mixtapes/manifest.json', receipt:'mixtapes/receipt.json', count:8,

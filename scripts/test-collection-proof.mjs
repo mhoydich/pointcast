@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'paint-chips', title: 'Paint Chips', manifest: 'paint-chips/manifest.json', receipt: 'paint-chips/receipt.json',
+    count: 8, first: 1, prefix: 'PC', block: 20483, sha256: '71a6519bc151c652d6e71212e0d7ac6d80259297a77c5c5289a52cff04ef9d16',
+    receiptHash: '403675589a8b07702d0765eea6403efe65f48b6c885df3389f2da56892e69da3' },
   { id: 'mixtapes-2', title: 'Mixtapes Vol. 2', manifest: 'mixtapes-2/manifest.json', receipt: 'mixtapes-2/receipt.json',
     count: 7, first: 9, prefix: 'MX', block: 20401, sha256: '2b10354b57c67956557d6ba2c22d89b8ffe01d8cbccb45191950e7043b56c495',
     receiptHash: 'f98e6c8041252bd151eea909fea1a416e1b66bec721ee38f398f3bacfd476e95' },
