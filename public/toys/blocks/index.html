@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blocks · a press toy on PointCast</title>
+<meta name="description" content="Real Tezos blocks land in a ring of nine as the chain makes them. Catch each one before the next one takes its place.">
+<link rel="canonical" href="https://pointcast.xyz/toys/blocks/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Blocks · a press toy on PointCast">
+<meta property="og:description" content="Real Tezos blocks land in a ring of nine as the chain makes them. Catch each one before the next one takes its place.">
+<meta property="og:url" content="https://pointcast.xyz/toys/blocks/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/blocks.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Blocks · a press toy on PointCast">
+<meta name="twitter:description" content="Real Tezos blocks land in a ring of nine as the chain makes them. Catch each one before the next one takes its place.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/blocks.jpg">
+<meta name="theme-color" content="#e7eefb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. It reads new blocks from the Tezos chain as they are made.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+const toy = createToy({
+  id: 'blocks', title: 'Blocks', hint: 'Real Tezos blocks land here as the chain makes them. Catch each one.',
+  palette: { day: { bg: '#e7eefb', bg2: '#c3d3f2', ink: '#0d1f45', accent: '#2c7df7' }, night: { bg: '#0b1630', bg2: '#050b1a', accent: '#5aa0ff' } }
+});
+
+// Nine slots. A block goes to the slot its level points at (level mod 9), so the ring turns over on its own.
+const API = 'https://api.tzkt.io/v1';
+const fmt = (n) => n.toLocaleString('en-US');
+const BLUE = '#2c7df7', WAIT = '#c9d3e6';
+function face(level, practice) {
+  return (x, w, h) => {
+    x.fillStyle = level == null ? WAIT : practice ? '#8a9bbd' : BLUE; x.fillRect(0, 0, w, h);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = level == null ? 'rgba(13,31,69,.35)' : '#ffffff';
+    if (level == null) { x.font = '800 ' + w * 0.3 + 'px ui-rounded,system-ui,sans-serif'; x.fillText('…', w / 2, h * 0.48); return; }
+    const s = String(level);
+    x.font = '800 ' + w * 0.36 + 'px ui-rounded,system-ui,sans-serif'; x.fillText(s.slice(-3).padStart(3, '0'), w / 2, h * 0.55);
+    x.font = '700 ' + w * 0.1 + 'px ui-monospace,Menlo,Consolas,monospace'; x.globalAlpha = 0.8;
+    x.fillText(practice ? 'practice' : fmt(level), w / 2, h * 0.22); x.globalAlpha = 1;
+  };
+}
+const slots = Array.from({ length: 9 }, (_, i) => toy.add({
+  label: 'Empty slot', shape: 'key', x: (i % 3 - 1) * 2.1, z: (Math.floor(i / 3) - 1) * 2.1, w: 1.9, d: 1.9, h: 0.5,
+  color: WAIT, face: face(null), faceSize: 384, enabled: false, voice: 'pop', note: i, data: { level: null }
+}));
+
+let caught = toy.store.get('caught', 0), streak = 0, best = toy.store.get('streak', 0), sinceRing = 0;
+let last = null, practice = false, every = null, live = false;
+function paint() {
+  const head = last == null ? 'Waiting for the chain' : (practice ? 'Practice block ' : 'Block ') + fmt(last);
+  toy.setStatus(head + ' · caught ' + fmt(caught) + ' · streak ' + streak + (best > 1 ? ' (best ' + best + ')' : ''));
+  toy.setPips(Math.min(9, sinceRing), 9);
+}
+
+function land(level, quiet, at) {
+  const it = slots[level % 9];
+  if (it.data.level != null && !it.down && !quiet) { if (streak) toy.say('Block ' + fmt(it.data.level) + ' got away.', 1600); streak = 0; }
+  if (it.down) toy.release(it);
+  it.data = { level, at: at || Date.now() };
+  it.label = (practice ? 'Practice block ' : 'Block ') + fmt(level);
+  it.button.textContent = it.label;
+  it.color = practice ? '#8a9bbd' : BLUE;
+  toy.enable(it, true);
+  toy.redraw(it, face(level, practice));
+  if (!quiet) { toy.pulse(it, 0.3); toy.burst(it, 4); }
+  last = Math.max(last || 0, level);
+}
+
+toy.on('press', (it) => {
+  caught++; streak++; sinceRing++; toy.store.set('caught', caught);
+  if (streak > best) { best = streak; toy.store.set('streak', best); }
+  const ago = Math.max(0, Math.round((Date.now() - it.data.at) / 1000));
+  toy.say((practice ? 'Practice block ' : 'Caught block ') + fmt(it.data.level) + (ago > 1 && ago < 600 ? ' · ' + ago + 's after it was made' : ''), 1800);
+  if (sinceRing >= 9 && slots.every((s) => s.down)) {
+    sinceRing = 0; toy.sound.play('chime');
+    setTimeout(() => toy.say('All nine.' + (every ? ' That is about ' + Math.round(every * 9) + ' seconds of Tezos.' : ''), 2600), 900);
+  }
+  paint();
+});
+
+// The chain: nine recent blocks to start, then the head every few seconds while the page is open.
+async function get(path) {
+  const r = await fetch(API + path, { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function start() {
+  try {
+    const recent = await get('/blocks?sort.desc=level&limit=9&select=level,timestamp');
+    if (!Array.isArray(recent) || !recent.length) throw new Error('empty');
+    const a = recent[recent.length - 1], b = recent[0];
+    every = (Date.parse(b.timestamp) - Date.parse(a.timestamp)) / 1000 / Math.max(1, b.level - a.level);
+    practice = false; live = true; last = null;
+    recent.slice().reverse().forEach((blk) => land(blk.level, true, Date.parse(blk.timestamp)));
+    toy.setHint('Real Tezos blocks land here as the chain makes them' + (every ? ', about one every ' + Math.round(every) + ' seconds' : '') + '. Catch each one.');
+  } catch (e) {
+    practice = true; live = false;
+    toy.setHint('The Tezos chain did not answer, so these are practice blocks. It will keep trying.');
+    for (let i = 1; i <= 9; i++) land(i, true);
+  }
+  paint();
+}
+async function poll() {
+  if (document.hidden) return;
+  if (!live) {
+    if (practice && Date.now() - lastPractice > 8000) { lastPractice = Date.now(); land(last + 1); }
+    if (Date.now() - lastTry > 30000) { lastTry = Date.now(); await start(); }
+    return paint();
+  }
+  try {
+    const head = await get('/head');
+    if (typeof head.level !== 'number') return;
+    if (last == null || head.level > last) {
+      for (let l = Math.max((last || head.level) + 1, head.level - 8); l <= head.level; l++) land(l, false, l === head.level ? Date.parse(head.timestamp) : null);
+      toy.sound.play('pop', head.level % 9);
+    }
+    paint();
+  } catch (e) { /* one missed poll is fine */ }
+}
+let lastTry = Date.now(), lastPractice = Date.now();
+paint(); toy.ready();
+await start();
+setInterval(poll, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+</script>
+</body>
+</html>
