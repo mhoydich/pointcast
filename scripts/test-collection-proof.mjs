@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'skeleton-crew', title: 'Skeleton Crew', manifest: 'skeleton-crew/manifest.json', receipt: 'skeleton-crew/receipt.json',
+    count: 8, first: 1, prefix: 'SK', block: 20671, sha256: 'e8c37ce51aa2b3edb6db1000c4b347299207e88b7699b5460396e43fdd008f94',
+    receiptHash: '67444733e39fd787f560ccb7a75d5246234332987f7923d085ff977ed13097c4' },
   { id: 'paint-chips', title: 'Paint Chips', manifest: 'paint-chips/manifest.json', receipt: 'paint-chips/receipt.json',
     count: 8, first: 1, prefix: 'PC', block: 20483, sha256: '71a6519bc151c652d6e71212e0d7ac6d80259297a77c5c5289a52cff04ef9d16',
     receiptHash: '403675589a8b07702d0765eea6403efe65f48b6c885df3389f2da56892e69da3' },
