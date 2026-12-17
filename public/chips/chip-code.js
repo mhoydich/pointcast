@@ -68,7 +68,8 @@ window.ChipCode = (() => {
     return { part: g.part, col: g.col.map((c, i) => c ? paintPixel(c, g.part[i], paints[g.part[i]], med[g.part[i]]) : null) };
   }
   async function nounCanvas(t, paints, { size = 320, bg = null } = {}) {
-    const g = await paintedGrid(t, paints || {});
+    // paints === null keeps the Noun's own colours
+    const g = paints === null ? await grid(t) : await paintedGrid(t, paints || {});
     const c = document.createElement('canvas'); c.width = c.height = size;
     const x = c.getContext('2d'); const px = size / 32;
     if (bg) { x.fillStyle = bg; x.fillRect(0, 0, size, size); }
