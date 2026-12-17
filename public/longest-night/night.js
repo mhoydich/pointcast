@@ -47,7 +47,7 @@
   async function load() {
     try {
       const j = await (await fetch(`/api/loom?to=${encodeURIComponent(ROOM)}`)).json();
-      lights = (j.messages || []).filter(m => m && m.id && !m.parent).map(m => ({ id: m.id, name: (m.from?.name || 'a neighbor').slice(0, 40), wish: cleanWish(m.body), at: m.at }));
+      lights = (j.messages || []).filter(m => m && m.id && !m.parent && /^🕯/.test(String(m.body || '').trim())).map(m => ({ id: m.id, name: (m.from?.name || 'a neighbor').slice(0, 40), wish: cleanWish(m.body), at: m.at }));
     } catch { lights = []; }
   }
 
