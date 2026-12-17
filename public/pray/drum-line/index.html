@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drum Line · Pray</title>
+<meta name="referrer" content="strict-origin">
+<meta name="description" content="One drum, many hands. Keep it beating; if it goes quiet for a minute, the line breaks.">
+<meta property="og:title" content="Drum Line">
+<meta property="og:description" content="One drum, many hands. Keep it beating; if it goes quiet for a minute, the line breaks.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://pointcast.xyz/pray/drum-line/thumb.jpg">
+<meta property="og:image:alt" content="A large drum covered in handprints under a beam of light.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#160d0a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317152e'/%3E%3Ccircle cx='16' cy='17' r='7' fill='%23ff9a4a'/%3E%3C/svg%3E">
+<style>
+  :root { --ink:#f6e7d4; --dim:#b89c84; --red:#b3402b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; color:var(--ink); background:#160d0a;
+    font-family: ui-serif, Georgia, "Times New Roman", serif; -webkit-tap-highlight-color:transparent; }
+  #bg { position:fixed; inset:0; background:#160d0a url("cover.jpg") center / cover no-repeat; opacity:.22; filter: blur(14px); transform: scale(1.1); }
+  main { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:14px;
+    padding: max(18px, env(safe-area-inset-top)) 16px 28px; max-width:520px; margin:0 auto; text-align:center; }
+  h1 { margin:0; font-weight:400; letter-spacing:.2em; text-transform:uppercase; font-size:15px; color:var(--dim); }
+  .alive { font-size:46px; font-variant-numeric:tabular-nums; letter-spacing:.03em; }
+  .label { font-size:13px; color:var(--dim); text-transform:uppercase; letter-spacing:.14em; }
+  .drum { width:min(72vw, 320px); aspect-ratio:1; border-radius:50%; cursor:pointer; touch-action:manipulation; border:0; padding:0;
+    background:#5b1a10 url("cover.jpg") 50% 43% / 185% auto no-repeat;
+    box-shadow: 0 0 0 4px #8a2c1d, 0 20px 50px rgba(0,0,0,.6), 0 0 60px rgba(217,139,69,.25); }
+  .due { width:min(72vw, 320px); height:8px; border-radius:99px; background:#3a241c; overflow:hidden; }
+  .due > div { height:100%; width:100%; background:#d98b45; transform-origin:left; }
+  .stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; width:100%; }
+  .stat { background:rgba(40,24,18,.8); border:1px solid #4a2e22; border-radius:14px; padding:10px 6px; }
+  .stat b { display:block; font-size:20px; font-weight:400; font-variant-numeric:tabular-nums; }
+  .stat span { font-size:12px; color:var(--dim); }
+  .msg { min-height:1.4em; color:var(--dim); font-size:15px; }
+  footer { font-size:12px; color:#7d6656; line-height:1.5; }
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<main>
+  <h1>Drum Line</h1>
+  <div class="label">kept alive for</div>
+  <div class="alive" id="alive">–</div>
+  <button class="drum" id="drum" aria-label="Beat the drum"></button>
+  <div class="due" aria-hidden="true"><div id="dueBar"></div></div>
+  <div class="msg" id="msg">One drum, many hands. Beat it before the bar runs out.</div>
+  <div class="msg" id="bots" style="min-height:0;font-size:13px"></div>
+  <div class="stats">
+    <div class="stat"><b id="beats">0</b><span>beats this line</span></div>
+    <div class="stat"><b id="keepers">0</b><span>keepers this line</span></div>
+    <div class="stat"><b id="record">–</b><span>longest line</span></div>
+  </div>
+  <footer>The line stays alive as long as someone beats the drum at least once every 60 seconds.
+    When it goes quiet, the line breaks and the next beat starts a new one. Saved: the time of each line's last beat and counts, nothing about you but a random tag kept on this phone. Bots can keep the line too; see the <a href='../lobby/' style='color:inherit'>lobby</a>.</footer>
+</main>
+<script src="../sound-rooms.js"></script>
+<script>
+(() => {
+  const WINDOW = 60000;
+  const $ = id => document.getElementById(id);
+  let ctx = null;
+  function boom(power = 1, remote = false) {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === "suspended") ctx.resume();
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(remote ? 95 : 120, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.35);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * power, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 1);
+      const n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate * .08, ctx.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * (1 - i/d.length);
+      n.buffer = b; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 900;
+      const ng = ctx.createGain(); ng.gain.value = .25 * power; n.connect(f); f.connect(ng); ng.connect(ctx.destination); n.start(t);
+    } catch (e) {}
+    $("drum").animate([{ transform:"scale(1)" }, { transform:"scale(.965)" }, { transform:"scale(1)" }], { duration: 220 });
+  }
+  function fmt(ms) { let s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60); s %= 60;
+    return h ? `${h}h ${String(m).padStart(2,"0")}m` : `${m}:${String(s).padStart(2,"0")}`; }
+
+  // the server holds the line; this page shows it and adds beats
+  let line = null, record = null, lastSeenBeat = 0, skew = 0, agents = [];
+  const keepersOf = l => typeof l.keepers === "number" ? l.keepers : (l.keepers || []).length;
+  function render() {
+    const now = Date.now() - skew;
+    const alive = line && now - line.last < WINDOW;
+    $("alive").textContent = alive ? fmt(now - line.start) : "quiet";
+    $("dueBar").style.transform = `scaleX(${alive ? Math.max(0, 1 - (now - line.last) / WINDOW) : 0})`;
+    $("beats").textContent = alive ? line.beats : 0;
+    $("keepers").textContent = alive ? keepersOf(line) : 0;
+    $("record").textContent = record && record.ms ? fmt(record.ms) : "–";
+    $("bots").textContent = alive && line.agents && line.agents.length ? "Bots keeping it: " + line.agents.join(", ") : "";
+  }
+  setInterval(render, 250);
+
+  $("drum").addEventListener("pointerdown", async () => {
+    boom(1); if (navigator.vibrate) navigator.vibrate(25);
+    const now = Date.now() - skew;
+    const wasAlive = line && now - line.last < WINDOW;
+    // show it at once; the server's answer replaces this
+    if (wasAlive) line = { ...line, last: now, beats: line.beats + 1 };
+    else { line = { start: now, last: now, beats: 1, keepers: 1, agents: [] }; $("msg").textContent = "A new line begins with you."; }
+    lastSeenBeat = now; render();
+    const j = await PrayRooms.post({ room: "drumline", action: "beat" });
+    if (j && j.ok) { skew = Date.now() - j.now; line = j.line; record = j.record; lastSeenBeat = Math.max(lastSeenBeat, line.last); render(); }
+    else if (j && j.reason === "rate-limited") { /* fine: the line is still alive */ }
+    else $("msg").textContent = "Couldn't reach the others; the beat counted here.";
+  });
+
+  PrayRooms.poll("drumline", {}, st => {
+    skew = Date.now() - st.now;
+    if (st.line) {
+      if (st.line.last > lastSeenBeat && st.line.by !== PrayRooms.me.tag && st.now - st.line.last < 4000) boom(.7, true);
+      lastSeenBeat = Math.max(lastSeenBeat, st.line.last);
+      line = st.line;
+    }
+    record = st.record; render();
+  }, 2000);
+})();
+</script>
+</body>
+</html>
