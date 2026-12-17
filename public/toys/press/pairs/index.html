@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Pairs · find the two Nouns that match · PointCast</title>
+<meta name="description" content="Soft tiles with whole Nouns underneath. Press two to turn them over. Eight levels, then endless.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/pairs/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Pairs · find the two Nouns that match · PointCast">
+<meta property="og:description" content="Soft tiles with whole Nouns underneath. Press two to turn them over. Eight levels, then endless.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/pairs/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-pairs.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Pairs · find the two Nouns that match · PointCast">
+<meta name="twitter:description" content="Soft tiles with whole Nouns underneath. Press two to turn them over. Eight levels, then endless.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-pairs.jpg">
+<meta name="theme-color" content="#eee9f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, PRESS_LINKS } from '/toys/press/book.js';
+
+const PAL = { day: { bg: '#f0ebf7', bg2: '#d9cfea', ink: '#241a3a', accent: '#7a5cd6' }, night: { bg: '#1d1730', bg2: '#0d0a18', ink: '#f0ebf7', accent: '#a48bf0' } };
+const IDS = [18, 30, 50, 7, 73, 77, 83, 89, 253];             // whole Nouns, CC0, served from this site
+const art = {};
+await Promise.all(IDS.map((n) => new Promise((done) => { const im = new Image(); im.onload = () => { art[n] = im; done(); }; im.onerror = done; im.src = '/toys/art/nouns/' + n + '.svg'; setTimeout(done, 2500); })));
+
+const LV = [
+  ['Two pairs', 'Press a tile to turn it over. Find the two that match.', 2, 2, 2],
+  ['Three pairs', 'Each Noun is whole: head, glasses, body. Look at all of it.', 3, 3, 2],
+  ['Four pairs', 'A wrong guess still tells you something. Keep it.', 4, 4, 2],
+  ['Five pairs', 'Say them out loud if it helps. Calculator. Laptop. Book.', 5, 5, 2],
+  ['Six pairs', 'Twelve tiles. Work a corner at a time.', 6, 4, 3],
+  ['Seven pairs', 'You are not remembering Nouns. You are remembering places.', 7, 5, 3],
+  ['Eight pairs', 'Sixteen tiles. The square is the classic.', 8, 4, 4],
+  ['Nine pairs', 'All nine. Everyone in the building.', 9, 6, 3]
+];
+const chapters = [{ name: 'Pairs', rule: '', color: '#7a5cd6', pal: PAL,
+  after: 'Nine Nouns, found twice each. They are CC0, which means they are yours as much as anyone’s. The endless boards deal them again in a new order.',
+  levels: LV.map(([name, line, pairs, cols, rows]) => ({ name, line, pairs, cols, rows })) }];
+const toy = createToy({ id: 'press-pairs', title: 'Pairs', mist: 0.32, mesh: true, gloss: true, room: true, links: PRESS_LINKS, back: { label: 'Press', href: '/toys/press/' }, palette: PAL });
+
+const back = (x, w, h) => {                                     // the tile back: a small drawn weave
+  x.fillStyle = '#7a5cd6'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = w * 0.012;
+  for (let i = -8; i < 16; i++) { x.beginPath(); x.moveTo(i * w / 8, 0); x.lineTo(i * w / 8 + w, h); x.stroke(); x.beginPath(); x.moveTo(i * w / 8 + w, 0); x.lineTo(i * w / 8, h); x.stroke(); }
+};
+const front = (n) => (x, w, h) => { const im = art[n]; x.imageSmoothingEnabled = false; if (im) { x.drawImage(im, 0, 0, w, h); const d = x.getImageData(2, 2, 1, 1).data; x.fillStyle = `rgb(${d[0]},${d[1]},${d[2]})`; x.fillRect(0, 0, w, h); x.drawImage(im, w * 0.08, h * 0.08, w * 0.84, h * 0.84); } else { x.fillStyle = '#d5d7e1'; x.fillRect(0, 0, w, h); x.fillStyle = '#241a3a'; x.font = '800 ' + w * 0.3 + 'px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), w / 2, h / 2); } };
+
+function setup(L, ctx) {
+  const deck = [...IDS].sort(() => Math.random() - 0.5).slice(0, L.pairs).flatMap((n) => [n, n]).sort(() => Math.random() - 0.5);
+  const tiles = deck.map((n, i) => toy.add({ label: 'Tile ' + (i + 1) + ', face down', shape: 'key', x: (i % L.cols - (L.cols - 1) / 2) * 1.62, z: (Math.floor(i / L.cols) - (L.rows - 1) / 2) * 1.62, w: 1.46, d: 1.46, h: 0.42, color: '#7a5cd6', face: back, faceSize: 320, pixel: true, latch: false, voice: null, burst: false, enter: true, data: { n, i } }));
+  let open = [], found = 0, wait = false, tries = 0;
+  const paint = () => { toy.setStatus(found + ' of ' + L.pairs + ' pairs' + (tries ? ' · ' + tries + (tries === 1 ? ' try' : ' tries') : '')); toy.setPips(found, L.pairs); };
+  const turn = (t, up) => { t.up = up; toy.redraw(t, up ? front(t.data.n) : back); t.button.textContent = up ? 'Noun ' + t.data.n : 'Tile ' + (t.data.i + 1) + ', face down'; };
+  paint();
+  const press = (t) => {
+    if (wait || t.up) return;
+    turn(t, true); toy.sound.play('pop', (t.data.n % 9) + 2); open.push(t);
+    if (open.length < 2) return;
+    tries++; const [a, b] = open; open = [];
+    if (a.data.n === b.data.n) { found++; [a, b].forEach((x) => { toy.glow(x, '#ffffff', 0.14); toy.burst(x, 5); x.target = 0.3; }); toy.sound.play('bell', found); paint(); if (found === L.pairs) ctx.win(); return; }
+    wait = true; paint(); ctx.later(() => { turn(a, false); turn(b, false); wait = false; }, toy.still ? 1400 : 950);
+  };
+  return { press, auto: async () => { for (const n of new Set(deck)) { const two = tiles.filter((t) => t.data.n === n && !t.up); wait = false; two.forEach(press); await new Promise((r) => setTimeout(r, 30)); } } };
+}
+const endless = (k) => ({ name: 'Dealt again', line: 'Same Nouns. New places.', pairs: [6, 8, 9][k % 3], cols: [4, 4, 6][k % 3], rows: [3, 4, 3][k % 3] });
+createBook(toy, { chapters, setup, endless, title: 'Pairs', endTitle: 'All found.' }).start();
+</script>
+</body>
+</html>
