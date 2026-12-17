@@ -148,12 +148,29 @@ export function createToy(cfg) {
 
   let toastTimer = 0;
   function say(text, ms = 2200) { toast.textContent = text; toast.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('is-on'), ms); }
-  function share() {
-    const data = { title: document.title, url: location.origin + location.pathname };
-    if (navigator.share) navigator.share(data).catch(() => {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(data.url).then(() => say('Link copied'), () => say(data.url));
-    else say(data.url);
+  /* Send a link: the phone's share sheet when there is one, otherwise Text it and Copy. */
+  let sheet = null;
+  function sheetOpen(d) {
+    if (sheet) sheet.remove();
+    sheet = el('div', 'toy-sheet'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Send this link');
+    const line = el('p', 'toy-sheet-line', d.text || d.title);
+    const sms = el('a', 'toy-sheet-go', 'Text it'); sms.href = 'sms:?&body=' + encodeURIComponent((d.text ? d.text + ' ' : '') + d.url);
+    const copy = el('button', 'toy-sheet-go', 'Copy link'); copy.type = 'button';
+    const field = el('input', 'toy-sheet-url'); field.readOnly = true; field.value = d.url; field.setAttribute('aria-label', 'Link');
+    copy.addEventListener('click', () => {
+      const ok = () => { copy.textContent = 'Copied'; }, no = () => { field.hidden = false; field.focus(); field.select(); };
+      if (navigator.clipboard) navigator.clipboard.writeText(d.url).then(ok, no); else no();
+    });
+    field.hidden = true;
+    const close = el('button', 'toy-sheet-x', 'Close'); close.type = 'button'; close.addEventListener('click', () => { sheet.remove(); sheet = null; });
+    sheet.append(line, sms, copy, field, close); mount.appendChild(sheet); copy.focus();
   }
+  function send(data = {}) {
+    const d = { title: data.title || document.title, text: data.text || '', url: data.url || location.origin + location.pathname };
+    if (navigator.share) return navigator.share(d).then(() => true, (e) => { if (!e || e.name !== 'AbortError') sheetOpen(d); return false; });
+    sheetOpen(d); return Promise.resolve(false);
+  }
+  function share() { send({}); }
   function setPips(done, total) {
     while (pips.children.length < total) pips.appendChild(el('i'));
     while (pips.children.length > total) pips.lastChild.remove();
@@ -380,7 +397,7 @@ export function createToy(cfg) {
   { const here = nav.querySelector('.is-here'); if (here && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2; }
   const api = {
     id, three: THREE, items, store, sound, still, card,
-    add, clear, fit, press, pulse, enable, tool, setPalette, release, releaseAll, burst, glow, setFace, redraw, say, setPips,
+    add, clear, fit, press, pulse, enable, tool, send, setPalette, release, releaseAll, burst, glow, setFace, redraw, say, setPips,
     setHint: (t) => { hint.textContent = t; }, setStatus: (t) => { status.textContent = t; },
     setTitle: (t) => { h1.textContent = t; },
     on: (name, fn) => { (handlers[name] = handlers[name] || []).push(fn); return api; },
@@ -397,6 +414,8 @@ export const DEFAULT_LINKS = [
   { id: 'beads', label: 'Beads', href: '/pray/beads/' },
   { id: 'press', label: 'Press', href: '/toys/press/' },
   { id: 'pop-note', label: 'Pop Note', href: '/toys/pop-note/' },
+  { id: 'pass-the-froggo', label: 'Pass the Froggo', href: '/toys/pass-the-froggo/' },
+  { id: 'town-pop', label: 'Town Pop', href: '/toys/town-pop/' },
   { id: 'el-segundo', label: 'El Segundo', href: '/toys/el-segundo/' },
   { id: 'dink', label: 'Dink', href: '/toys/dink/' },
   { id: 'blocks', label: 'Blocks', href: '/toys/blocks/' },

@@ -108,11 +108,9 @@ function read(n) {
   lay(n.m, false); toy.setStatus('0 of ' + parts.length); toy.setPips(0, parts.length);
 }
 M.addEventListener('input', () => { S.disabled = !tidy(M.value, MAX); clearTimeout(timer); timer = setTimeout(() => lay(tidy(M.value, MAX) || 'pop to read me', true), 220); });
-S.addEventListener('click', async () => {
+S.addEventListener('click', () => {
   const m = tidy(M.value, MAX), f = tidy(F.value, FROM); if (!m) return; toy.store.set('from', f); toy.sound.play('chime');
-  const url = location.origin + '/toys/pop-note/#n=' + pack(m, f), data = { title: 'Pop Note', text: f ? f + ' sent you something to pop' : 'Something to pop', url };
-  if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); toy.say('Link copied. Paste it to them.', 3000); } catch (e) { window.prompt('Copy this link and send it', url); }
+  toy.send({ title: 'Pop Note', text: f ? f + ' sent you something to pop.' : 'Something to pop.', url: location.origin + '/toys/pop-note/#n=' + pack(m, f) });
 });
 done.querySelector('#pn-back').addEventListener('click', () => { history.pushState(null, '', location.pathname); M.value = ''; write(); M.focus(); });
 toy.on('press', (it) => {
