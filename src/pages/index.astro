@@ -73,6 +73,7 @@ import HomeBroadsheetWorlds from '../components/HomeBroadsheetWorlds.astro';
 import HomeVisitWindow from '../components/HomeVisitWindow.astro';
 import HomeOctoberDesk from '../components/HomeOctoberDesk.astro';
 import HomeWebhookFeature from '../components/HomeWebhookFeature.astro';
+import HomeThisWeek from '../components/HomeThisWeek.astro';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_DESCRIPTION } from '../lib/home-share-editions.mjs';
 import { isFresh, type NewTodayItem } from '../lib/new-today.ts';
 import { kennelTodayPayload } from '../lib/kennel-today';
@@ -613,6 +614,7 @@ const alternates = [
       </p>
       <nav class="masthead__jump" aria-label="Broadsheet sections">
         <a href="#wl-cover-title">Today</a>
+        <a href="#this-week">This week</a>
         <a href="#project-showcase-title">Featured</a>
         <a href="#play-rooms">Play</a>
         <a href="#channels">Wire</a>
@@ -629,6 +631,9 @@ const alternates = [
 
     {/* Dec 8 Winter Light Edition — Full-bleed twilight living cover + unified ⌘K command search */}
     <HomeWinterCover blockCount={blockCount} appCount={appCount} latestId={latestId} />
+
+    {/* Dec 17 — This week in town: the newest live things, editable in src/data/this-week.json */}
+    <HomeThisWeek />
 
     <HomeProjectShowcase />
 
@@ -972,7 +977,17 @@ const alternates = [
     .masthead__utility :global(.auth-menu__panel) { left:0;right:auto;max-width:calc(100vw - 36px); }
   }
   @media (max-width: 560px) {
-    .masthead { grid-template-columns: 1fr; }
+    /* Phones: brand + sign-in on one row, meta on one line, section links in one scrolling row.
+       Not sticky here: the bottom dock already carries say, AI and layers. */
+    .masthead { grid-template-columns: 1fr auto; gap: 8px 10px; padding: 10px 0 8px; }
+    .masthead--sticky { position: relative; }
+    .masthead__utility { flex-wrap: nowrap; }
+    .masthead__utility > a[data-ai-header], .masthead__wallet { display: none !important; }
+    .masthead__meta { grid-column: 1 / -1; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; font-size: 8.5px; }
+    .masthead__air { overflow: hidden; text-overflow: ellipsis; }
+    .masthead__jump { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+    .masthead__jump::-webkit-scrollbar { display: none; }
+    .masthead__jump a { flex: 0 0 auto; }
     .channels__grid, .machine__list { grid-template-columns: 1fr; }
     .home-end__doors { grid-template-columns: 1fr; }
     .home-end__doors a { min-height: 126px; border-right: 0 !important; }
