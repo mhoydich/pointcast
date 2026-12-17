@@ -2,7 +2,7 @@
 // Lucky Pull: one pull lands on one real listing; the visitor buys it at its listed price. Standalone page, no layout.
 ---
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-m="free">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,10 +15,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
 <style is:inline>
 /* layout: one column, max 420px. Machine chips, one big card, two buttons, small print. --hue is the machine's color. */
-:root{--bg:#0b0b0e;--ink:#f5f3ee;--mute:#8d8d99;--line:#26262e;--hue:#f5f3ee;--font:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+:root{--bg:#0b0b0e;--deep:#17171d;--ink:#f5f3ee;--mute:#a3a3ad;--line:#ffffff26;--hue:#f5f3ee;--font:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:500 15px/1.4 var(--font);padding:18px 16px 40px}
+body{background:var(--bg);transition:background .35s;color:var(--ink);font:500 15px/1.4 var(--font);padding:18px 16px 40px}
 .wrap{max-width:420px;margin:0 auto;display:grid;gap:14px}
 h1{font:900 clamp(34px,11vw,46px)/.95 var(--font);letter-spacing:-.03em;margin:0;text-transform:uppercase}
 h1 span{color:var(--hue)}
@@ -28,12 +28,27 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--hue);outline-offset
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{font:700 13px var(--font);color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:99px;padding:8px 13px;cursor:pointer}
 .chips button[aria-pressed="true"]{background:var(--hue);border-color:var(--hue);color:var(--bg)}
-.card{position:relative;aspect-ratio:1;border:5px solid var(--hue);border-radius:22px;overflow:hidden;background:#16161b;box-shadow:9px 9px 0 var(--hue)}
+.stage{position:relative;padding-top:44px}
+.top{position:absolute;top:0;left:50%;transform:translateX(-50%);width:64%;height:70px;display:none}
+html[data-m=froggos] .top.frog,html[data-m=skeles] .top.skull,html[data-m=dozen] .top.dozen{display:block}
+.lid{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+.scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;display:none}
+html[data-m=froggos] .scene.pond,html[data-m=skeles] .scene.night{display:block}
+.pond i{position:absolute;border-radius:50%;background:conic-gradient(from 25deg,transparent 0 34deg,var(--deep) 34deg);opacity:.8}
+.pond b{position:absolute;bottom:-20px;width:10px;height:10px;border-radius:50%;border:2px solid #ffffff55;animation:rise 7s linear infinite}
+@keyframes rise{to{transform:translateY(-105vh) translateX(18px);opacity:0}}
+.night i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.5}
+.card{position:relative;z-index:1;aspect-ratio:1;border:5px solid var(--hue);border-radius:22px;overflow:hidden;background:var(--deep);box-shadow:0 10px 0 var(--deep),0 22px 30px #0006}
 .card img{width:100%;height:100%;object-fit:cover;display:block;image-rendering:auto}
 .card .blank{position:absolute;inset:0;display:grid;place-items:center;font:900 90px var(--font);color:var(--line)}
 .card .tag{position:absolute;left:12px;bottom:12px;background:var(--bg);color:var(--ink);font:900 17px var(--font);padding:6px 11px;border-radius:10px}
 .card.land{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
 .card.land::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.55) 50%,transparent 58%);animation:sheen .7s ease-out forwards;pointer-events:none}
+html[data-m=froggos] .card.land{animation:hop .55s cubic-bezier(.3,1.5,.5,1)}
+html[data-m=skeles] .card.land{animation:rattle .42s}
+@keyframes hop{0%{transform:translateY(0) scale(.95)}45%{transform:translateY(-26px) scale(1.02)}100%{transform:none}}
+@keyframes rattle{0%,100%{transform:none}20%{transform:rotate(-3deg)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg)}80%{transform:rotate(2deg)}}
 @keyframes pop{from{transform:scale(.94) rotate(-1.5deg)}to{transform:none}}
 @keyframes sheen{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
 .what{display:grid;gap:2px;min-height:44px;margin-top:6px}
@@ -50,6 +65,8 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--hue);outline-offset
 </style>
 </head>
 <body>
+<div class="scene pond" aria-hidden="true"><i style="left:-6%;top:8%;width:150px;height:150px"></i><i style="right:-8%;top:34%;width:190px;height:190px;transform:rotate(140deg)"></i><i style="left:8%;bottom:6%;width:120px;height:120px;transform:rotate(70deg)"></i><i style="right:14%;bottom:-4%;width:90px;height:90px;transform:rotate(200deg)"></i><b style="left:14%"></b><b style="left:46%;animation-delay:2.4s"></b><b style="left:78%;animation-delay:4.6s"></b></div>
+<div class="scene night" aria-hidden="true"><i style="left:8%;top:9%"></i><i style="left:31%;top:22%"></i><i style="left:72%;top:6%"></i><i style="left:88%;top:31%"></i><i style="left:17%;top:58%"></i><i style="left:64%;top:71%"></i><i style="left:92%;top:83%"></i><i style="left:40%;top:90%"></i></div>
 <div class="wrap">
   <h1>Lucky <span>Pull</span></h1>
   <div class="chips" role="group" aria-label="Machine">
@@ -58,7 +75,10 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--hue);outline-offset
     <button type="button" data-m="skeles" aria-pressed="false">Skeles</button>
     <button type="button" data-m="dozen" aria-pressed="false">Tez Dozen</button>
   </div>
-  <div>
+  <div class="stage">
+    <svg class="top frog" viewBox="0 0 200 70" aria-hidden="true"><path d="M10 70C10 40 40 34 60 40h80c20-6 50 0 50 30z" fill="#4fc24a"/><circle cx="55" cy="30" r="27" fill="#4fc24a"/><circle cx="145" cy="30" r="27" fill="#4fc24a"/><g class="lid"><circle cx="55" cy="28" r="16" fill="#fff"/><circle cx="57" cy="30" r="8" fill="#0d2b1c"/></g><g class="lid"><circle cx="145" cy="28" r="16" fill="#fff"/><circle cx="143" cy="30" r="8" fill="#0d2b1c"/></g></svg>
+    <svg class="top skull" viewBox="0 0 200 70" aria-hidden="true"><path d="M28 70V46C28 16 60 4 100 4s72 12 72 42v24z" fill="#efe9dc"/><g class="lid"><ellipse cx="68" cy="46" rx="17" ry="19" fill="#1a1326"/></g><g class="lid"><ellipse cx="132" cy="46" rx="17" ry="19" fill="#1a1326"/></g></svg>
+    <svg class="top dozen" viewBox="0 0 200 70" aria-hidden="true"><rect x="14" y="6" width="172" height="64" rx="14" fill="#7a3b0c"/><g fill="#ffd9a8"><circle cx="36" cy="26" r="10"/><circle cx="62" cy="26" r="10"/><circle cx="88" cy="26" r="10"/><circle cx="112" cy="26" r="10"/><circle cx="138" cy="26" r="10"/><circle cx="164" cy="26" r="10"/><circle cx="36" cy="52" r="10"/><circle cx="62" cy="52" r="10"/><circle cx="88" cy="52" r="10"/><circle cx="112" cy="52" r="10"/><circle cx="138" cy="52" r="10"/><circle cx="164" cy="52" r="10"/></g></svg>
     <div class="card" id="card"><div class="blank">?</div></div>
     <div class="what"><b id="name">Reading the shelf…</b><small id="sub"></small></div>
   </div>
@@ -79,10 +99,10 @@ const MARKETS=['KT1FvqJwEDWb1Gwc55Jd1jjTHRVWbYKUUpyq','KT1WvzYHCNBvDSdwafTHv7nJ1
 const SELLERS=["tz1MAzrjNwfiGCcdwcJFEh6wfyhsfQiyKMsT", "tz1NHZz8MxsuvwLyEJK47j25Td5fAS3x2GiM", "tz1TzHijbxUGXyaM7bmCQpV52TnKGy24gVGF", "tz1UD7uK4rdYWmbNi9V37jpipU2GEdUbZXE1", "tz1UWibBbQXvuSkThsLUGAaL4R5j7X3PSCKj", "tz1WTkeS2nMDKVCgcz468yg4ASMqcBrrM6ch", "tz1XJX3v4ePDZBbRseG1xD4RABk4zkiY6SYL", "tz1YfpSVbr4qxfPoRpP2uQcWmwtkEjrFXXkJ", "tz1ZAf6Jth6P5QpvKLaj8cEstPrcrb8hLeeQ", "tz1ZHgxVyoZ6saSuFvJ7ECqqVj4hARzAx7YW", "tz1b4crepaeeEvypkJy9d6W4ziAgtiWeB871", "tz1coVwNQbf3BqBMNGuf5i7zkGjGo4vGFux7", "tz1cyyggfy9dKyWd1gufVUGDESEZWqKuWZFR", "tz1eRrPAdUw8JYNMdPa6wcBRtNytZ2usSB8A", "tz1fQvEpkZxY6f5WzEhqPtQuSCXZZLW1GwzQ", "tz1fkbBCQpPwDy97nugLr3AJq6gHnWgKX9Q9", "tz1iAw6XB2d4V6ZFRQnVQptziVmUyWXYZgW1", "tz2FjJhB1gb9Xc2qNB7QgFkdBZkGCCRMxdFw"];
 const AKA='KT1AFq5XorPduoYyWxs5gEyrFK6fVjJVbtCj';
 const M={
-  free:{hue:'#f5f3ee',cap:0,noun:'piece',rules:'Free shelf: pieces listed at 0 tez by the PointCast desk wallets. Some were minted on akaSwap or Teia and show up there too.'},
-  froggos:{hue:'#62d962',cap:25,fa:'KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD',noun:'Froggo',rules:'Froggos: every Froggo listed on objkt at 25 tez or less. You pay the price on the card, never more than 25 tez.'},
-  skeles:{hue:'#cdbcff',cap:15,fa:'KT1HZVd9Cjc2CMe3sQvXgbxhpJkdena21pih',noun:'Skele',rules:'Skeles: randomly common skeles listed on objkt at 15 tez or less. You pay the price on the card, never more than 15 tez.'},
-  dozen:{hue:'#ff9a3c',cap:50,fa:'KT1Xphnv7A1sUgRwZsecmAGFWm7WNxJz76ax',noun:'Tez Dozen',rules:'Tez Dozen: every Tez Dozen listed on objkt at 50 tez or less. You pay the price on the card, never more than 50 tez.'}
+  free:{hue:'#f5f3ee',bg:'#0b0b0e',deep:'#1b1b22',pull:'Pull',cap:0,noun:'piece',rules:'Free shelf: pieces listed at 0 tez by the PointCast desk wallets. Some were minted on akaSwap or Teia and show up there too.'},
+  froggos:{hue:'#b6f36a',bg:'#0e4a34',deep:'#0a3626',pull:'Hop',cap:25,fa:'KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD',noun:'Froggo',rules:'Froggos: every Froggo listed on objkt at 25 tez or less. You pay the price on the card, never more than 25 tez.'},
+  skeles:{hue:'#efe9dc',bg:'#1a1326',deep:'#2a1f3d',pull:'Rattle',cap:15,fa:'KT1HZVd9Cjc2CMe3sQvXgbxhpJkdena21pih',noun:'Skele',rules:'Skeles: randomly common skeles listed on objkt at 15 tez or less. You pay the price on the card, never more than 15 tez.'},
+  dozen:{hue:'#ffd9a8',bg:'#b3520f',deep:'#7a3b0c',pull:'Roll',cap:50,fa:'KT1Xphnv7A1sUgRwZsecmAGFWm7WNxJz76ax',noun:'Tez Dozen',rules:'Tez Dozen: every Tez Dozen listed on objkt at 50 tez or less. You pay the price on the card, never more than 50 tez.'}
 };
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -116,7 +136,7 @@ function show(t,land){
 }
 async function load(next){
   id=next;const my=++token,m=M[id];
-  document.documentElement.style.setProperty('--hue',m.hue);
+  const R=document.documentElement;R.dataset.m=id;R.style.setProperty('--hue',m.hue);R.style.setProperty('--bg',m.bg);R.style.setProperty('--deep',m.deep);$('pull').textContent=m.pull;
   document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===id)));
   $('rules').textContent=m.rules;pool=[];cur=null;
   $('card').innerHTML='<div class="blank">?</div>';$('name').textContent='Reading objkt…';$('sub').textContent='';$('status').textContent='';setButtons();
@@ -145,7 +165,7 @@ async function get(){
     $('status').textContent='Checking it is still listed…';
     const d=await gql(`{listing_active(where:{bigmap_key:{_eq:${t.k}},marketplace_contract:{_eq:"${t.mk}"}}){price_xtz amount_left}}`);
     const l=d.listing_active&&d.listing_active[0];
-    if(!l||!(l.amount_left>0)||Number(l.price_xtz)!==t.p){pool=pool.filter(x=>x!==t);cur=null;$('status').textContent='That one just went or changed price. Pull again.';busy=false;setButtons();return}
+    if(!l||!(l.amount_left>0)||Number(l.price_xtz)!==t.p){pool=pool.filter(x=>x!==t);cur=null;$('status').textContent='That one just went or changed price. Go again.';busy=false;setButtons();return}
     if(!window.luckyPull){$('status').textContent='The wallet code is still loading. Try again in a moment.';busy=false;setButtons();return}
     $('status').textContent=t.p===0?'Approve it in your wallet…':`Approve ${price(t.p)} in your wallet…`;
     const op=await window.luckyPull.buy({marketplace:t.mk,askId:t.k,priceMutez:t.p});
