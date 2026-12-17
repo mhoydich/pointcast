@@ -17,8 +17,11 @@
  *     sha256 of CF-Connecting-IP plus the Los Angeles date; the IP itself is
  *     never stored. Skipped when the header is missing.
  *
- * GET                       → { ok, rounds: { <id>: { tez, people, cap } } }
- * GET ?id=<id>&sid=<sid>    → { ok, id, tez, people, cap, mine?, addressOnFile? }
+ * GET                       → { ok, rounds: { <id>: { tez, people, cap, pledgedTez, spins, spinTez } } }
+ * GET ?id=<id>&sid=<sid>    → { ok, id, tez, people, cap, pledgedTez, spins, spinTez, mine?, addressOnFile? }
+ *   tez is the round's public total: pledged tez plus its penny spins from
+ *   /api/whip-round-spin (0.05 tez each), with the two parts also reported.
+ *   POST answers carry the same totals.
  * POST { id, sid, add }     → add 1..1000 tez to this visitor's pledge, up to the cap
  * POST { id, sid, take: true } → withdraw this visitor's whole pledge (and address)
  * POST { id, sid, address } → attach a tz1/tz2/tz3/tz4 address; "" removes it
@@ -29,6 +32,7 @@
  */
 
 import { sha256, type Env as VisitEnv } from './visit';
+import { readSpins, spinsToTez } from './whip-round-spin';
 
 interface Env extends VisitEnv {
   /** Optional secret salt for the per-network hash; the default is public. */
@@ -39,6 +43,7 @@ interface Env extends VisitEnv {
 export const ROUNDS: Record<string, { cap: number }> = {
   'match-ball': { cap: 100 },
   froggo: { cap: 3 },
+  'the-space': { cap: 10_000 },
   'a-club': { cap: 10_000 },
   'premier-league': { cap: 100_000 },
 };
@@ -141,14 +146,15 @@ async function load(env: Env, id: string): Promise<Round> {
   return r;
 }
 
-function totals(r: Round) {
-  let tez = 0;
-  for (const e of Object.values(r.u)) tez += e[0];
-  return { tez, people: Object.keys(r.u).length };
+function totals(r: Round, spins = 0) {
+  let pledged = 0;
+  for (const e of Object.values(r.u)) pledged += e[0];
+  const spinTez = spinsToTez(spins);
+  return { tez: Number((pledged + spinTez).toFixed(6)), people: Object.keys(r.u).length, pledgedTez: pledged, spins, spinTez };
 }
 
-function view(id: string, r: Round, pid?: string) {
-  const out: Record<string, unknown> = { ok: true, id, ...totals(r), cap: ROUNDS[id].cap };
+function view(id: string, r: Round, pid?: string, spins = 0) {
+  const out: Record<string, unknown> = { ok: true, id, ...totals(r, spins), cap: ROUNDS[id].cap };
   if (pid) {
     out.mine = r.u[pid] ? r.u[pid][0] : 0;
     out.addressOnFile = !!(r.u[pid] && r.u[pid][1]);
@@ -171,14 +177,16 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (id === null) {
     const ids = Object.keys(ROUNDS);
     const all = await Promise.all(ids.map((i) => load(env, i)));
+    const spun = await Promise.all(ids.map((i) => readSpins(env.VISITS!, i)));
     const rounds: Record<string, unknown> = {};
-    ids.forEach((i, k) => { rounds[i] = { ...totals(all[k]), cap: ROUNDS[i].cap }; });
+    ids.forEach((i, k) => { rounds[i] = { ...totals(all[k], spun[k]), cap: ROUNDS[i].cap }; });
     return json({ ok: true, rounds });
   }
   if (!Object.hasOwn(ROUNDS, id)) return no(400, 'bad-round', 'There is no round by that name.');
   const sid = q.get('sid') || '';
   const pid = SID.test(sid) ? (await sha256(id + ':' + sid)).slice(0, 12) : undefined;
-  return json(view(id, await load(env, id), pid));
+  const [round, spins] = await Promise.all([load(env, id), readSpins(env.VISITS, id)]);
+  return json(view(id, round, pid, spins));
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -206,7 +214,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const pid = (await sha256(id + ':' + sid)).slice(0, 12);
   const key = PREFIX + id;
-  const round = await load(env, id);
+  const [round, spins] = await Promise.all([load(env, id), readSpins(env.VISITS, id)]);
   const cap = ROUNDS[id].cap;
   const entry = round.u[pid];
 
@@ -216,7 +224,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       delete round.u[pid];
       await env.VISITS.put(key, JSON.stringify(round));
     }
-    return json(view(id, round, pid));
+    return json(view(id, round, pid, spins));
   }
 
   if (wantsAddress) {
@@ -228,7 +236,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (!entry) return no(409, 'no-pledge', 'Put something in the hat first; an address rides along with a pledge.');
     round.u[pid] = a ? [entry[0], a] : [entry[0]];
     await env.VISITS.put(key, JSON.stringify(round));
-    return json(view(id, round, pid));
+    return json(view(id, round, pid, spins));
   }
 
   // add
@@ -238,23 +246,23 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
   const mine = entry ? entry[0] : 0;
   if (mine + add > cap) {
-    return no(429, 'cap', 'One person can put up to ' + cap.toLocaleString('en-US') + ' tez in this round. You have room for ' + (cap - mine).toLocaleString('en-US') + ' more.', view(id, round, pid));
+    return no(429, 'cap', 'One person can put up to ' + cap.toLocaleString('en-US') + ' tez in this round. You have room for ' + (cap - mine).toLocaleString('en-US') + ' more.', view(id, round, pid, spins));
   }
   if (!entry) {
     if (Object.keys(round.u).length >= MAX_PEOPLE) {
-      return no(429, 'full', 'This round has as many people as it can count right now.', view(id, round, pid));
+      return no(429, 'full', 'This round has as many people as it can count right now.', view(id, round, pid, spins));
     }
     const h = await netHash(env, request);
     if (h) {
       const nkey = PREFIX + 'net:' + id + ':' + h;
       const seen = parseInt((await env.VISITS.get(nkey)) || '0', 10) || 0;
       if (seen >= NEW_PER_NETWORK_PER_DAY) {
-        return no(429, 'network', 'A lot of new pledges have come from this network today. Try again tomorrow.', view(id, round, pid));
+        return no(429, 'network', 'A lot of new pledges have come from this network today. Try again tomorrow.', view(id, round, pid, spins));
       }
       await env.VISITS.put(nkey, String(seen + 1), { expirationTtl: NET_TTL_SECONDS });
     }
   }
   round.u[pid] = entry && entry[1] ? [mine + add, entry[1]] : [mine + add];
   await env.VISITS.put(key, JSON.stringify(round));
-  return json(view(id, round, pid));
+  return json(view(id, round, pid, spins));
 };
