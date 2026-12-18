@@ -2,18 +2,22 @@
  * Intern exploration assignments for pointcast-chain (/chain/interns and
  * /chain/interns.json). Voice and shape follow the PointCast intern desk
  * (/intern, /intern.json, /internships/roles.json and program.json):
- * educational project briefs, not employment offers, applications closed,
+ * educational project briefs; Office Noun is recruiting interns for
+ * December 2026 (facts in intern-recruiting.mjs),
  * submissions through /ping and reviewed before any public follow-up.
  *
  * Every claim about the chain points at a doc in src/data/chain-docs/ (the
  * repo at da7bc09). Nothing here asks for a key, money or a public post.
  */
 
+import { RECRUITING } from './intern-recruiting.mjs';
+
 export const INTERN_PROGRAM = {
   title: 'PointCast Chain intern exploration assignments',
-  status: 'educational_project_briefs_only',
-  statusLabel: 'Project exploration · not an employment offer',
-  applicationsOpen: false,
+  status: 'recruiting_december_2026',
+  statusLabel: 'Recruiting · December 2026',
+  applicationsOpen: RECRUITING.open,
+  recruiting: RECRUITING,
   edition: '2026-10-03',
   sourceCommit: 'da7bc09',
   submit: {
@@ -29,7 +33,7 @@ export const INTERN_PROGRAM = {
     'No people, buildings or places in any image you make for an assignment.',
     'Say what you observed and what you inferred, separately. Plans are plans.',
   ],
-  pendingTerms: ['Pay', 'Hours', 'Hiring entity', 'Supervisor', 'Eligibility', 'Agreements', 'Privacy'],
+  pendingTerms: ['Hiring entity', 'Supervisor', 'Eligibility', 'Agreements', 'Privacy'],
 } as const;
 
 export type Assignment = {

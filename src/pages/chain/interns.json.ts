@@ -10,6 +10,7 @@ export const GET: APIRoute = () =>
         status: INTERN_PROGRAM.status,
         statusLabel: INTERN_PROGRAM.statusLabel,
         applicationsOpen: INTERN_PROGRAM.applicationsOpen,
+        recruiting: INTERN_PROGRAM.recruiting,
         edition: INTERN_PROGRAM.edition,
         human: 'https://pointcast.xyz/chain/interns/',
         chain: 'https://pointcast.xyz/chain/',
