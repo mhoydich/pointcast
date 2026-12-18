@@ -13,3 +13,7 @@ Kept outside public/ because of the Pages file cap. Load through jsDelivr pinned
 ## Famous for Fifteen Hops (live)
 
 `famous-for-fifteen-hops.html`: tap anywhere and the frog hops there, leaving a pop-art print of itself. Fifteen hops make one print; tap again for a new one. One file, no outside requests. Cover: `famous-for-fifteen-hops-cover.jpg`. CC0 Nouns frog head; fan work, not affiliated with the Froggos collection.
+
+## Frog Choir (live)
+
+`frog-choir.html`: a 4x8 step sequencer of frogs. Tap a frog to wake it; awake frogs croak when the beat passes. Four voices, sound made in the browser (Web Audio), one file, no outside requests. Cover: `frog-choir-cover.jpg`. CC0 Nouns frog head; fan work, not affiliated with the Froggos collection.
