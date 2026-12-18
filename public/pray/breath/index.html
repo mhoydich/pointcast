@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Breath Room · Pray</title>
+<meta name="referrer" content="strict-origin">
+<meta name="description" content="Breathe in, hold, breathe out, on the same clock as everyone here.">
+<meta property="og:title" content="Breath Room">
+<meta property="og:description" content="Breathe in, hold, breathe out, on the same clock as everyone here.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0e1a1f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101820'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%237fd6c2'/%3E%3C/svg%3E">
+<style>
+  :root { --ink:#eef3f1; --dim:#9fb3ae; --glow:#7fd6c2; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; color:var(--ink); background:#0e1a1f; font-family: ui-serif, Georgia, serif; -webkit-tap-highlight-color:transparent; }
+  main { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding: max(18px, env(safe-area-inset-top)) 16px max(26px, env(safe-area-inset-bottom)); text-align:center; }
+  h1 { margin:0; font-weight:400; letter-spacing:.2em; text-transform:uppercase; font-size:15px; color:var(--dim); }
+  .now { font-size:14px; color:var(--dim); margin-top:6px; min-height:1.3em; }
+  .note { font-size:13px; color:var(--dim); max-width:360px; line-height:1.5; }
+  a { color:var(--dim); }
+  button { font:inherit; color:var(--ink); background:none; border:1px solid rgba(255,255,255,.35); border-radius:22px; padding:9px 20px; cursor:pointer; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  #orb { width:min(66vw,290px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 40% 35%, var(--glow), transparent 70%); box-shadow:0 0 80px var(--glow); transform:scale(.45); opacity:.6; }
+  #word { font-size:26px; letter-spacing:.1em; margin-top:-8px; }
+</style>
+</head>
+<body>
+<main>
+  <div><h1>Breath Room</h1><div class="now" id="now">finding the others…</div></div>
+  <div style="display:grid;place-items:center;gap:22px"><div id="orb"></div><div id="word">breathe</div></div>
+  <div><button id="snd" type="button">sound: off</button><p class="note">In for 4, hold for 4, out for 6. Everyone here is on the same clock. <a href="../">Back to pray</a></p></div>
+</main>
+<script src="../sound-rooms.js"></script>
+<script>
+(function () {
+  var P = [['in', 4000], ['hold', 4000], ['out', 6000]], T = 14000;
+  var orb = document.getElementById('orb'), word = document.getElementById('word'), now = document.getElementById('now');
+  var on = false, ctx, osc, gain, last = '';
+  document.getElementById('snd').onclick = function (e) {
+    on = !on; e.target.textContent = 'sound: ' + (on ? 'on' : 'off');
+    if (on && !ctx) { try { ctx = new AudioContext(); osc = ctx.createOscillator(); gain = ctx.createGain(); gain.gain.value = 0; osc.frequency.value = 196; osc.connect(gain); gain.connect(ctx.destination); osc.start(); } catch (x) {} }
+    if (!on && gain) gain.gain.value = 0;
+  };
+  function tick() {
+    var t = Date.now() % T, a = 0, name = 'in', f = 0;
+    for (var i = 0; i < P.length; i++) { if (t < a + P[i][1]) { name = P[i][0]; f = (t - a) / P[i][1]; break; } a += P[i][1]; }
+    var s = name === 'in' ? .45 + .55 * f : name === 'hold' ? 1 : 1 - .55 * f;
+    orb.style.transform = 'scale(' + s + ')'; orb.style.opacity = .6 + .4 * (s - .45) / .55;
+    if (name !== last) { word.textContent = name; last = name; }
+    if (gain && on) gain.gain.value = .03 * s;
+    requestAnimationFrame(tick);
+  }
+  tick();
+  function beat() { PrayRooms.post({ room: 'breath', action: 'here' }); }
+  beat(); setInterval(function () { if (document.visibilityState === 'visible') beat(); }, 15000);
+  PrayRooms.poll('breath', {}, function (s) {
+    now.textContent = s.here <= 1 ? 'you are breathing here' : s.here + ' people breathing with you';
+  }, 5000);
+})();
+</script>
+</body>
+</html>
