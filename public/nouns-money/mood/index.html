@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mood Money: a note for how today feels</title>
+<meta name="description" content="Print a banknote for how today feels. Drag across the note to change its colour, engraving and type, put a friend's name on it and send it. A picture of a mood, not money.">
+<link rel="canonical" href="https://pointcast.xyz/nouns-money/mood/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pointcast.xyz/nouns-money/mood/">
+<meta property="og:title" content="Mood Money: a note for how today feels">
+<meta property="og:description" content="Drag across the note to print a banknote for your mood, then send it to a friend. A picture of a mood, not money.">
+<meta property="og:image" content="https://pointcast.xyz/nouns-money/mood/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mood Money: a note for how today feels">
+<meta name="twitter:description" content="Drag across the note to print a banknote for your mood, then send it to a friend.">
+<meta name="twitter:image" content="https://pointcast.xyz/nouns-money/mood/og.jpg">
+<meta name="theme-color" content="#1b1430">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25' r='75%25'%3E%3Cstop offset='0' stop-color='%23ffd86b'/%3E%3Cstop offset='.5' stop-color='%23ff5fa2'/%3E%3Cstop offset='1' stop-color='%23b86bff'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="preload" href="big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"MM Display";src:url("big-shoulders-display.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"MM Serif";src:url("fraunces-italic.woff2") format("woff2");font-weight:100 900;font-style:italic;font-display:block}
+:root{--bg:#141019;--fg:#f3f0f6;--soft:#cfc7d6;--line:rgba(255,255,255,.22);--chip:#fff;--chipfg:#141019}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background-color .6s ease,color .6s ease;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;min-height:30px}
+.top a{text-decoration:none;opacity:.92}
+.top a:hover{text-decoration:underline}
+.brand{font-family:"MM Display",sans-serif;font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:13px;color:var(--soft)}
+.grid{display:block}
+.stagecol{display:flex;flex-direction:column;align-items:center}
+#arrival{margin:4px 0 8px;font-family:"MM Serif",Georgia,serif;font-style:italic;font-size:19px;text-align:center}
+.stage{perspective:1200px;width:100%;display:flex;justify-content:center;padding:4px 0 0}
+.card{--w:min(calc(100vw - 24px),calc((100svh - 190px) * .8),560px);width:var(--w);aspect-ratio:4/5;border-radius:12px;box-shadow:0 2px 4px rgba(0,0,0,.18),0 18px 40px -12px rgba(0,0,0,.45),0 40px 80px -40px rgba(0,0,0,.4);transform-style:preserve-3d;transition:transform .25s ease-out;will-change:transform;min-width:240px}
+.card canvas{display:block;width:100%;height:100%;border-radius:12px;touch-action:none;cursor:crosshair}
+.card canvas:focus-visible{outline:3px solid var(--fg);outline-offset:4px}
+#hint{margin:10px 0 0;font-size:14px;color:var(--soft);text-align:center;min-height:21px}
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0 4px;width:100%}
+.btn{appearance:none;border:1.5px solid var(--fg);background:transparent;color:var(--fg);font:600 16px/1 ui-sans-serif,system-ui,-apple-system,sans-serif;padding:0 18px;min-height:50px;border-radius:999px;cursor:pointer;flex:1 1 0;max-width:190px;white-space:nowrap}
+.btn.primary{background:var(--fg);color:var(--bg);flex:1.4 1 0}
+.btn:hover{filter:brightness(1.06)}
+.btn:active{transform:translateY(1px)}
+#back{flex-basis:100%;max-width:300px}
+#toast{min-height:22px;margin:4px 0 0;font-size:14px;text-align:center;color:var(--fg)}
+.details{margin:26px auto 0;max-width:560px}
+.details h2{font-family:"MM Display",sans-serif;font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:14px;margin:22px 0 10px;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{appearance:none;border:1.5px solid var(--line);background:transparent;color:var(--fg);font:700 15px/1 "MM Display",ui-sans-serif,sans-serif;letter-spacing:.14em;padding:0 14px;min-height:44px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block;box-shadow:0 0 0 1px rgba(127,127,127,.4)}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--soft)}
+.fields input{font:500 17px/1.2 ui-sans-serif,system-ui,sans-serif;padding:12px 12px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--fg);min-height:48px;width:100%}
+.fields input::placeholder{color:var(--soft);opacity:.75}
+.about{font-size:15px;line-height:1.6;color:var(--fg)}
+.about p{margin:0 0 12px}
+#status{font-size:14px;color:var(--soft);text-align:center;margin:6px 0 0;min-height:0}
+.small{font-size:13px;color:var(--soft)}
+@media (min-width:900px){
+  .grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:start;margin-top:6px}
+  .card{--w:min(calc((100vh - 200px) * .8),560px)}
+  .details{margin-top:0}
+  .details h2:first-child{margin-top:8px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="/nouns-money/">&larr; Nouns Money</a><span class="brand">Mood Money</span></div>
+  <div class="grid">
+    <div class="stagecol">
+      <p id="arrival" hidden></p>
+      <div class="stage"><div class="card" id="card"><canvas id="note" role="img" tabindex="0" aria-label="Mood note"></canvas></div></div>
+      <p id="hint">Drag across the note.</p>
+      <p id="status" hidden></p>
+      <div class="actions">
+        <button class="btn primary" id="send" type="button">Send it</button>
+        <button class="btn" id="save" type="button">Save image</button>
+        <button class="btn" id="shuffle" type="button">Shuffle</button>
+        <button class="btn" id="back" type="button" hidden>Make one back</button>
+      </div>
+      <p id="toast" role="status" aria-live="polite"></p>
+    </div>
+    <div class="details">
+      <h2 id="moods-h">Moods</h2>
+      <div class="chips" id="chips" role="group" aria-labelledby="moods-h"></div>
+      <h2>Names</h2>
+      <div class="fields">
+        <label>For<input id="for" type="text" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="a friend"></label>
+        <label>From<input id="from" type="text" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="you"></label>
+      </div>
+      <h2>About</h2>
+      <div class="about">
+        <p>Mood Money prints a banknote for how today feels. Left to right runs cool to warm, bottom to top runs quiet to loud. The colour, the engraving, the type and the number in the corners all follow where you drag. It is a picture of a mood, not money.</p>
+        <p id="nounline">The portrait is a Noun.</p>
+        <p>The Nouns art is the official CC0 set. The note design is CC0 too: take it, print it, pass it on. Nothing here is sent anywhere; the names live only in the link you share.</p>
+        <p class="small">Type: Big Shoulders Display (The Big Shoulders Project Authors) and Fraunces (The Fraunces Project Authors), both under the SIL Open Font License 1.1. See <a href="FONTS.txt">FONTS.txt</a>.</p>
+        <p class="small">More: <a href="/nouns-money/">Nouns Money</a> &middot; <a href="/nouns-money/trait-mixer/">Trait mixer</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+"use strict";
+
+/* ---------- moods ---------- */
+var MOODS = [
+  { n: "STILL",    x: 10, y: 10, g: "#0f1b2d", b: ["#2a4a6b", "#9fc3d9", "#1b3656"], ink: "#eef4f8", line: "Good for one quiet hour." },
+  { n: "MIST",     x: 38, y: 8,  g: "#f1efe8", b: ["#dfe5e3", "#b7c4c6", "#8fa3ad"], ink: "#1d2a33", line: "Good for one slow morning." },
+  { n: "TENDER",   x: 66, y: 12, g: "#fff1e6", b: ["#f6d9d0", "#f2b5a7", "#e9c9e0"], ink: "#5a1f2b", line: "Good for one long phone call." },
+  { n: "COZY",     x: 92, y: 24, g: "#3a1c14", b: ["#8a3b1e", "#d98a3a", "#5e2a17"], ink: "#fff1d6", line: "Good for one pot of soup." },
+  { n: "SALTY",    x: 10, y: 50, g: "#f7f3e3", b: ["#bfe3f2", "#4aa3d8", "#1c4f9c"], ink: "#0b2545", line: "Good for one cold swim." },
+  { n: "EASY",     x: 37, y: 46, g: "#f3f0d8", b: ["#cfe8d5", "#7fc8a9", "#2f8f83"], ink: "#0f3b36", line: "Good for one long walk." },
+  { n: "CURIOUS",  x: 63, y: 54, g: "#f4efff", b: ["#d9ccff", "#9b7bff", "#ff9ad5"], ink: "#26124d", line: "Good for one detour." },
+  { n: "GOLDEN",   x: 90, y: 50, g: "#fff6da", b: ["#ffe7a3", "#ffb84a", "#f07f2d"], ink: "#4a2500", line: "Good for one late lunch outside." },
+  { n: "ELECTRIC", x: 10, y: 90, g: "#0a0a1f", b: ["#2b2bff", "#00e5ff", "#c8ff2e"], ink: "#ffffff", line: "Good for one night drive." },
+  { n: "FERAL",    x: 37, y: 88, g: "#0f2a1a", b: ["#1fd66b", "#ff3fa4", "#f6ff6b"], ink: "#ffffff", line: "Good for one dance in the kitchen." },
+  { n: "GLOW",     x: 63, y: 90, g: "#ff7fa8", b: ["#ff5fa2", "#ffd86b", "#b86bff"], ink: "#2a0a2e", line: "Good for one sunset, shared." },
+  { n: "LOUD",     x: 90, y: 92, g: "#ff2d1a", b: ["#ff7a00", "#ffd400", "#ff4fa3"], ink: "#1a0500", line: "Good for one loud night." }
+];
+var MICRO = "A PICTURE OF A MOOD \u00b7 NOT MONEY \u00b7 PASS IT ON \u00b7 ";
+var W = 1080, H = 1350;
+var FD = "'MM Display', 'Arial Narrow', sans-serif";
+var FS = "'MM Serif', Georgia, serif";
+
+/* ---------- colour ---------- */
+function hexToRgb(h) { h = h.replace("#", ""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+function s2l(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function l2s(v) { v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.max(v, 0), 1 / 2.4) - 0.055; return Math.max(0, Math.min(255, Math.round(v * 255))); }
+function toLab(hex) {
+  var c = hexToRgb(hex), r = s2l(c[0]), g = s2l(c[1]), b = s2l(c[2]);
+  var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  var s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function labToRgb(L) {
+  var l = L[0] + 0.3963377774 * L[1] + 0.2158037573 * L[2], m = L[0] - 0.1055613458 * L[1] - 0.0638541728 * L[2], s = L[0] - 0.0894841775 * L[1] - 1.291485548 * L[2];
+  l = l * l * l; m = m * m * m; s = s * s * s;
+  return [l2s(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), l2s(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), l2s(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
+}
+function rgbHex(c) { return "#" + c.map(function (v) { return (v < 16 ? "0" : "") + v.toString(16); }).join(""); }
+function rgba(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
+function lum(c) { return 0.2126 * s2l(c[0]) + 0.7152 * s2l(c[1]) + 0.0722 * s2l(c[2]); }
+function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function mixRgb(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
+MOODS.forEach(function (m) {
+  m.gL = toLab(m.g); m.bL = m.b.map(toLab); m.iL = toLab(m.ink);
+  m.dark = lum(hexToRgb(m.g)) < 0.2;
+  m.inkDark = lum(hexToRgb(m.ink)) < 0.2;
+});
+
+function palette(px, py) {
+  var ws = [], tot = 0;
+  MOODS.forEach(function (m) {
+    var dx = (px - m.x) / 100, dy = (py - m.y) / 100, d2 = dx * dx + dy * dy;
+    var w = 1 / Math.pow(d2 + 0.0004, 2.2); ws.push(w); tot += w;
+  });
+  // Dark and light notes are never averaged together (that is where mud comes from):
+  // the side with more weight wins and only its moods are mixed.
+  var dw = 0; MOODS.forEach(function (m, i) { if (m.dark) dw += ws[i]; });
+  var darkSide = dw > tot / 2;
+  function mix(get) {
+    var acc = [0, 0, 0], t = 0;
+    MOODS.forEach(function (m, i) { if (m.dark !== darkSide) return; var v = get(m), w = ws[i]; acc[0] += v[0] * w; acc[1] += v[1] * w; acc[2] += v[2] * w; t += w; });
+    return [acc[0] / t, acc[1] / t, acc[2] / t];
+  }
+  function mixGroup(pred) {
+    var acc = [0, 0, 0], t = 0;
+    MOODS.forEach(function (m, i) { if (!pred(m)) return; var w = ws[i]; acc[0] += m.iL[0] * w; acc[1] += m.iL[1] * w; acc[2] += m.iL[2] * w; t += w; });
+    if (t < 1e-12) return null;
+    return labToRgb([acc[0] / t, acc[1] / t, acc[2] / t]);
+  }
+  var ground = labToRgb(mix(function (m) { return m.gL; }));
+  var blobs = [0, 1, 2].map(function (k) { return labToRgb(mix(function (m) { return m.bL[k]; })); });
+  var inkD = mixGroup(function (m) { return m.inkDark; }) || [20, 16, 24];
+  var inkL = mixGroup(function (m) { return !m.inkDark; }) || [250, 248, 244];
+  var ink = contrast(inkD, ground) >= contrast(inkL, ground) ? inkD : inkL;
+  // accent: the most saturated blob that still reads against the ground
+  var acc = blobs[0], best = -1;
+  blobs.forEach(function (b) { var L = toLab(rgbHex(b)); var c = Math.hypot(L[1], L[2]) * Math.min(1.6, contrast(b, ground)); if (c > best) { best = c; acc = b; } });
+  var near = 0, nd = 1e9;
+  MOODS.forEach(function (m, i) { if (m.dark !== darkSide) return; var d = Math.hypot(px - m.x, py - m.y); if (d < nd) { nd = d; near = i; } });
+  return { ground: ground, blobs: blobs, ink: ink, accent: acc, dark: lum(ground) < 0.18, mood: MOODS[near], idx: near };
+}
+
+/* ---------- state ---------- */
+var state = { x: 90, y: 50, forName: "", fromName: "", seed: "" };
+function cleanName(v) {
+  v = String(v == null ? "" : v);
+  var out = "";
+  try { out = v.replace(/[^\p{L}\p{M}\p{N} '\-.]/gu, ""); } catch (e) { out = v.replace(/[^A-Za-z0-9\u00C0-\u024F '\-.]/g, ""); }
+  out = out.replace(/\s+/g, " ").replace(/^\s+/, "");
+  return Array.from(out).slice(0, 18).join("");
+}
+function cleanSeed(v) { return String(v || "").toLowerCase().replace(/[^0-9a-z]/g, "").slice(0, 10); }
+function clampInt(v, d) { var n = parseInt(v, 10); if (!isFinite(n)) n = d; return Math.max(0, Math.min(100, n)); }
+function randomSeed() { var a = new Uint32Array(2); crypto.getRandomValues(a); return (a[0].toString(36) + a[1].toString(36)).slice(0, 7); }
+function parseHash() {
+  var h = location.hash.replace(/^#/, ""), out = {};
+  h.split("&").forEach(function (part) {
+    var i = part.indexOf("="); if (i < 1) return;
+    var k = part.slice(0, i), v = part.slice(i + 1).replace(/\+/g, " ");
+    try { v = decodeURIComponent(v); } catch (e) { /* keep raw */ }
+    if (k === "m" || k === "for" || k === "from" || k === "s") out[k] = v;
+  });
+  var st = { x: 90, y: 50, forName: "", fromName: "", seed: "" };
+  if (out.m) { var p = out.m.split(","); st.x = clampInt(p[0], 90); st.y = clampInt(p[1], 50); }
+  else { var a = new Uint8Array(2); crypto.getRandomValues(a); var mm = MOODS[a[0] % MOODS.length]; st.x = mm.x; st.y = mm.y; }
+  st.forName = cleanName(out["for"]).trim();
+  st.fromName = cleanName(out.from).trim();
+  st.seed = cleanSeed(out.s) || randomSeed();
+  return st;
+}
+var hashTimer = 0;
+function writeHash() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(function () {
+    var h = "#m=" + Math.round(state.x) + "," + Math.round(state.y);
+    if (state.forName.trim()) h += "&for=" + encodeURIComponent(state.forName.trim());
+    if (state.fromName.trim()) h += "&from=" + encodeURIComponent(state.fromName.trim());
+    h += "&s=" + state.seed;
+    try { history.replaceState(null, "", h); } catch (e) { /* ignore */ }
+  }, 120);
+}
+
+/* ---------- seeded random ---------- */
+function rng(str) {
+  var h = 2166136261 >>> 0;
+  for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  var a = h >>> 0;
+  return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function serialFor(seed) {
+  var r = rng("serial:" + seed), hx = "";
+  for (var i = 0; i < 8; i++) hx += "0123456789ABCDEF"[Math.floor(r() * 16)];
+  return "MM " + hx.slice(0, 4) + " " + hx.slice(4);
+}
+
+/* ---------- nouns ---------- */
+var IMG = null, nounCanvas = null, nounInfo = null, imgFailed = false;
+function decodeInto(px, pal, rle) {
+  var hex = rle.slice(2), n = hex.length / 2, b = new Uint8Array(n);
+  for (var i = 0; i < n; i++) b[i] = parseInt(hex.substr(i * 2, 2), 16);
+  var top = b[1], right = b[2], left = b[4], x = left, y = top;
+  for (var j = 5; j < n; j += 2) {
+    var len = b[j], ci = b[j + 1];
+    for (var k = 0; k < len; k++) {
+      if (ci && pal[ci] && x >= 0 && x < 32 && y >= 0 && y < 32) {
+        var c = hexToRgb(pal[ci]), o = (y * 32 + x) * 4;
+        px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
+      }
+      x++; if (x >= right) { x = left; y++; }
+    }
+  }
+}
+function prettyName(fn) {
+  return String(fn || "").replace(/^(head|body|accessory|glasses)-/, "").split("-").filter(Boolean).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+}
+function buildNoun() {
+  if (!IMG) { nounCanvas = null; nounInfo = null; return; }
+  var r = rng("noun:" + state.seed), im = IMG.images;
+  var pick = function (arr) { return arr[Math.floor(r() * arr.length)]; };
+  var body = pick(im.bodies), acc = pick(im.accessories), head = pick(im.heads), gl = pick(im.glasses);
+  var c = document.createElement("canvas"); c.width = 32; c.height = 32;
+  var cx = c.getContext("2d"), id = cx.createImageData(32, 32);
+  [body, acc, head, gl].forEach(function (p) { decodeInto(id.data, IMG.palette, p.data); });
+  cx.putImageData(id, 0, 0);
+  nounCanvas = c;
+  nounInfo = { head: prettyName(head.filename), body: prettyName(body.filename), acc: prettyName(acc.filename), glasses: prettyName(gl.filename) };
+}
+
+/* ---------- render ---------- */
+function makeCanvas(w, h) { var c = document.createElement("canvas"); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
+var grainTile = null;
+function getGrain() {
+  if (grainTile) return grainTile;
+  grainTile = makeCanvas(160, 160);
+  var g = grainTile.getContext("2d"), d = g.createImageData(160, 160), r = rng("grain");
+  for (var i = 0; i < d.data.length; i += 4) { var v = r() < 0.5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.floor(r() * r() * 70); }
+  g.putImageData(d, 0, 0);
+  return grainTile;
+}
+function trackText(ctx, str, x, y, sp, align) {
+  var chars = Array.from(str), ws = chars.map(function (ch) { return ctx.measureText(ch).width; });
+  var tw = ws.reduce(function (a, b) { return a + b; }, 0) + sp * (chars.length - 1);
+  var sx = align === "center" ? x - tw / 2 : align === "right" ? x - tw : x;
+  var oa = ctx.textAlign; ctx.textAlign = "left";
+  chars.forEach(function (ch, i) { ctx.fillText(ch, sx, y); sx += ws[i] + sp; });
+  ctx.textAlign = oa;
+  return tw;
+}
+function params(st) {
+  var x = st.x / 100, y = st.y / 100;
+  return {
+    petals: 7 + Math.round(x * 9),
+    curves: 14 + Math.round(y * 16),
+    amp: 22 + y * 46,
+    spread: 0.55 + x * 0.45,
+    harm: 0.15 + (1 - x) * 0.35,
+    bandWave: 92 - x * 40,
+    bandStrands: 6 + Math.round(y * 6),
+    weight: Math.round(240 + y * 660),
+    denom: [1, 5, 10, 20, 50, 100][Math.min(5, Math.floor(st.y / 16.67))]
+  };
+}
+
+var RCX = 540, RCY = 488, RR = 330;
+var WIN = { cx: 540, hw: 200, sideTop: 338, sag: 78, bottom: 704 };
+
+function drawRosette(ctx, s, cx, cy, P, pal) {
+  var ink = pal.ink, lw = Math.max(1, s) / s;
+  ctx.save(); ctx.translate(cx, cy); ctx.lineWidth = lw; ctx.lineJoin = "round";
+  var n = P.petals, K = P.curves, a = P.amp, del = Math.PI * 2 / K * P.spread;
+  var steps = 1440;
+  for (var k = 0; k < K; k++) {
+    ctx.beginPath();
+    for (var i = 0; i <= steps; i++) {
+      var t = i / steps * Math.PI * 2;
+      var r = RR + a * Math.sin(n * t + k * del) + a * P.harm * Math.sin(2 * n * t - k * del);
+      var px = r * Math.cos(t), py = r * Math.sin(t);
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.strokeStyle = k % 4 === 0 ? rgba(pal.accent, pal.dark ? 0.7 : 0.62) : rgba(ink, pal.dark ? 0.36 : 0.34);
+    ctx.stroke();
+  }
+  // inner lace hugging the portrait
+  var K2 = 7, n2 = n * 2, R2 = 240, a2 = 9 + P.amp * 0.18;
+  for (k = 0; k < K2; k++) {
+    ctx.beginPath();
+    for (i = 0; i <= steps; i++) {
+      t = i / steps * Math.PI * 2;
+      r = R2 + a2 * Math.sin(n2 * t + k * Math.PI / K2);
+      px = r * Math.cos(t); py = r * Math.sin(t);
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.strokeStyle = rgba(ink, pal.dark ? 0.32 : 0.3); ctx.stroke();
+  }
+  // outer rings
+  [RR + a * 1.3 + 14, RR + a * 1.3 + 22].forEach(function (rr, j) {
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.strokeStyle = rgba(ink, j ? 0.22 : 0.4); ctx.stroke();
+  });
+  // beaded ring
+  var beads = n * 6, br = RR + a * 1.3 + 32;
+  ctx.fillStyle = rgba(ink, 0.36);
+  for (i = 0; i < beads; i++) { t = i / beads * Math.PI * 2; ctx.beginPath(); ctx.arc(br * Math.cos(t), br * Math.sin(t), 2.2, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+function rosetteExtent(P) { return RR + P.amp * 1.3 + 40; }
+
+function archPath(ctx, inset) {
+  var hw = WIN.hw, h = WIN.sag, R0 = (hw * hw + h * h) / (2 * h), cyc = WIN.sideTop - h + R0;
+  var R1 = R0 + inset, hw1 = hw + inset, st = cyc - Math.sqrt(R1 * R1 - hw1 * hw1), b = WIN.bottom + inset;
+  var a0 = Math.atan2(st - cyc, -hw1), a1 = Math.atan2(st - cyc, hw1);
+  ctx.beginPath();
+  ctx.moveTo(WIN.cx - hw1, b);
+  ctx.lineTo(WIN.cx - hw1, st);
+  ctx.arc(WIN.cx, cyc, R1, a0, a1);
+  ctx.lineTo(WIN.cx + hw1, b);
+  ctx.closePath();
+}
+var WIN_TOP = WIN.sideTop - WIN.sag;
+
+var BAND_IN = 34, BAND_OUT = 84, MED_R = 76, MED_C = 112;
+function drawFrame(ctx, s, P, pal) {
+  var ink = pal.ink, lw = Math.max(1, s) / s;
+  ctx.lineWidth = lw;
+  var mid = (BAND_IN + BAND_OUT) / 2, A = (BAND_OUT - BAND_IN) / 2 - 3, lam = P.bandWave, K = P.bandStrands;
+  var sides = [
+    { x0: 0, y0: 0, dx: 1, dy: 0, nx: 0, ny: 1, len: W },
+    { x0: W, y0: 0, dx: 0, dy: 1, nx: -1, ny: 0, len: H },
+    { x0: W, y0: H, dx: -1, dy: 0, nx: 0, ny: -1, len: W },
+    { x0: 0, y0: H, dx: 0, dy: -1, nx: 1, ny: 0, len: H }
+  ];
+  sides.forEach(function (sd) {
+    for (var fam = 0; fam < 2; fam++) {
+      for (var k = 0; k < K; k++) {
+        ctx.beginPath();
+        var ph = k * Math.PI * 2 / K + (fam ? Math.PI / K : 0);
+        for (var u = 0; u <= sd.len; u += 3) {
+          var d = mid + (fam ? A * 0.55 : A) * Math.sin(u / (fam ? lam * 0.5 : lam) * Math.PI * 2 + ph);
+          var px = sd.x0 + sd.dx * u + sd.nx * d, py = sd.y0 + sd.dy * u + sd.ny * d;
+          if (u) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+        }
+        ctx.strokeStyle = fam ? rgba(pal.accent, pal.dark ? 0.55 : 0.5) : rgba(ink, 0.4);
+        ctx.stroke();
+      }
+    }
+  });
+  // rules
+  ctx.strokeStyle = rgba(ink, 0.55);
+  [BAND_IN - 4, BAND_OUT + 4].forEach(function (d) { ctx.strokeRect(d, d, W - 2 * d, H - 2 * d); });
+  ctx.strokeStyle = rgba(ink, 0.25);
+  ctx.strokeRect(BAND_OUT + 30, BAND_OUT + 30, W - 2 * (BAND_OUT + 30), H - 2 * (BAND_OUT + 30));
+  // microtext along the inner rule
+  ctx.fillStyle = rgba(ink, 0.62);
+  ctx.font = "600 12px " + FD;
+  ctx.textBaseline = "middle";
+  var tIn = BAND_OUT + 17;
+  [[0, tIn, tIn, W - 2 * tIn], [Math.PI / 2, W - tIn, tIn, H - 2 * tIn], [Math.PI, W - tIn, H - tIn, W - 2 * tIn], [-Math.PI / 2, tIn, H - tIn, H - 2 * tIn]].forEach(function (e) {
+    ctx.save(); ctx.translate(e[1], e[2]); ctx.rotate(e[0]);
+    var x = MED_C - tIn + MED_R - 10, end = e[3] - (MED_C - tIn + MED_R - 10), str = "";
+    while (x < end) {
+      for (var i = 0; i < MICRO.length && x < end; i++) {
+        var ch = MICRO[i], w = ctx.measureText(ch).width;
+        if (x + w > end) { x = end; break; }
+        ctx.fillText(ch, x, 0); x += w + 2.2;
+      }
+    }
+    ctx.restore();
+  });
+  // medallions
+  [[MED_C, MED_C], [W - MED_C, MED_C], [W - MED_C, H - MED_C], [MED_C, H - MED_C]].forEach(function (c) {
+    ctx.save(); ctx.translate(c[0], c[1]);
+    ctx.beginPath(); ctx.arc(0, 0, MED_R, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(pal.ground, 0.92); ctx.fill();
+    ctx.strokeStyle = rgba(ink, 0.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, MED_R - 5, 0, Math.PI * 2); ctx.strokeStyle = rgba(ink, 0.35); ctx.stroke();
+    // epitrochoid ring
+    var pn = P.petals + 4;
+    for (var k = 0; k < 6; k++) {
+      ctx.beginPath();
+      for (var i = 0; i <= 480; i++) {
+        var t = i / 480 * Math.PI * 2, r = 57 + 8 * Math.sin(pn * t + k * Math.PI / 6);
+        var px = r * Math.cos(t), py = r * Math.sin(t);
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.strokeStyle = k % 3 === 0 ? rgba(pal.accent, 0.75) : rgba(ink, 0.42); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.strokeStyle = rgba(ink, 0.5); ctx.stroke();
+    // numeral
+    var num = String(P.denom), fs = 76;
+    ctx.font = Math.max(500, P.weight) + " " + fs + "px " + FD;
+    var mw = ctx.measureText(num).width; if (mw > 70) { fs = fs * 70 / mw; ctx.font = Math.max(500, P.weight) + " " + fs.toFixed(1) + "px " + FD; }
+    ctx.fillStyle = rgba(ink, 1); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    var m = ctx.measureText(num), asc = m.actualBoundingBoxAscent || fs * 0.7;
+    ctx.fillText(num, 0, asc / 2);
+    ctx.restore();
+  });
+}
+
+function drawStatic(ctx, s, st, pal, P) {
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  drawFrame(ctx, s, P, pal);
+  var ink = pal.ink;
+  // header
+  ctx.fillStyle = rgba(ink, 1); ctx.textBaseline = "alphabetic";
+  ctx.font = "700 34px " + FD; trackText(ctx, "NOUNS MONEY", 540, 158, 9, "center");
+  ctx.font = "500 19px " + FD;
+  trackText(ctx, "MOOD NOTE  \u00b7  " + dateStr(), 540, 196, 5, "center");
+  // serials, vertical
+  var serial = serialFor(st.seed);
+  ctx.font = "600 22px " + FD; ctx.fillStyle = rgba(pal.accent, 1);
+  if (contrast(pal.accent, pal.ground) < 2.2) ctx.fillStyle = rgba(ink, 0.9);
+  ctx.font = "600 20px " + FD;
+  trackText(ctx, serial, 206, 158, 3, "left");
+  trackText(ctx, serial, W - 206, 158, 3, "right");
+
+  // the word
+  var word = pal.mood.n, wt = P.weight, fs = 100;
+  ctx.font = wt + " " + fs + "px " + FD;
+  var mw = ctx.measureText(word).width;
+  fs = Math.min(500, 100 * 880 / mw);
+  ctx.font = wt + " " + fs.toFixed(1) + "px " + FD;
+  var m = ctx.measureText(word), asc = m.actualBoundingBoxAscent || fs * 0.72;
+  if (asc > 322) { fs = fs * 322 / asc; ctx.font = wt + " " + fs.toFixed(1) + "px " + FD; asc = 322; }
+  var base = 738 + asc;
+  ctx.textAlign = "center";
+  // engraved echo
+  ctx.lineWidth = 2.2; ctx.strokeStyle = rgba(pal.accent, 0.95);
+  if (contrast(pal.accent, pal.ground) < 1.5) ctx.strokeStyle = rgba(ink, 0.45);
+  ctx.strokeText(word, 540 + 9, base + 9);
+  ctx.fillStyle = rgba(ink, 1);
+  ctx.fillText(word, 540, base);
+  ctx.textAlign = "left";
+
+  // portrait window
+  var lightest = pal.blobs.slice().sort(function (p, q) { return lum(q) - lum(p); })[0];
+  var pale = mixRgb(lightest, [255, 255, 255], pal.dark ? 0.5 : 0.62);
+  ctx.save();
+  archPath(ctx, 0); ctx.fillStyle = rgba(pale, 1); ctx.fill();
+  ctx.clip();
+  // fine horizontal hatching inside the window, like a printed tint
+  ctx.lineWidth = Math.max(1, s) / s; ctx.strokeStyle = rgba(pal.blobs[1], 0.22);
+  for (var hy = WIN_TOP; hy < WIN.bottom; hy += 6) { ctx.beginPath(); ctx.moveTo(WIN.cx - WIN.hw, hy); ctx.lineTo(WIN.cx + WIN.hw, hy); ctx.stroke(); }
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, s) / s;
+  [[0, 0.9, 2], [7, 0.45, 1], [13, 0.3, 1], [19, 0.55, 1]].forEach(function (o) {
+    archPath(ctx, o[0]); ctx.strokeStyle = rgba(ink, o[1]); ctx.lineWidth = o[2] * Math.max(1, s) / s; ctx.stroke();
+  });
+  // noun at an integer pixel scale, in device space
+  if (nounCanvas) {
+    var k = Math.max(1, Math.floor(11 * s)), size = 32 * k;
+    var dx = Math.round(WIN.cx * s - size / 2), dy = Math.round((WIN.bottom - 6) * s - size);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(nounCanvas, dx, dy, size, size); ctx.restore();
+  }
+  // ribbon line + names
+  ctx.fillStyle = rgba(ink, 1); ctx.textAlign = "center";
+  var hasFor = !!st.forName.trim(), hasFrom = !!st.fromName.trim();
+  var ly = base + 58;
+  ctx.font = "italic 400 40px " + FS;
+  fitFont(ctx, pal.mood.line, 760, 40, "italic 400 ", FS);
+  ctx.fillText(pal.mood.line, 540, ly);
+  if (hasFor) {
+    var fy = ly + 62;
+    var nm = st.forName.trim();
+    ctx.font = "700 20px " + FD;
+    var lab = "FOR";
+    fitFont(ctx, nm, 620, 50, "italic 500 ", FS);
+    var nw = ctx.measureText(nm).width;
+    ctx.font = "700 20px " + FD;
+    var fw = ctx.measureText(lab).width + 3 * 4;
+    var total = fw + 16 + nw, sx = 540 - total / 2;
+    trackText(ctx, lab, sx, fy - 4, 4, "left");
+    ctx.font = "italic 500 50px " + FS; fitFont(ctx, nm, 620, 50, "italic 500 ", FS);
+    ctx.textAlign = "left"; ctx.fillText(nm, sx + fw + 16, fy); ctx.textAlign = "center";
+    if (hasFrom) { ctx.font = "600 18px " + FD; trackText(ctx, "FROM " + st.fromName.trim().toUpperCase(), 540, fy + 36, 4, "center"); }
+  } else if (hasFrom) {
+    ctx.font = "600 18px " + FD; trackText(ctx, "FROM " + st.fromName.trim().toUpperCase(), 540, ly + 52, 4, "center");
+  }
+  ctx.textAlign = "left";
+  // paper grain + vignette
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  var pat = ctx.createPattern(getGrain(), "repeat");
+  ctx.globalAlpha = pal.dark ? 0.55 : 0.4; ctx.fillStyle = pat; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.globalAlpha = 1;
+  var cw = ctx.canvas.width, ch = ctx.canvas.height;
+  var vg = ctx.createRadialGradient(cw / 2, ch * 0.45, cw * 0.35, cw / 2, ch / 2, cw * 0.85);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, pal.dark ? "rgba(0,0,0,.35)" : "rgba(40,20,10,.14)");
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+}
+function fitFont(ctx, text, maxW, size, pre, fam) {
+  ctx.font = pre + size + "px " + fam;
+  var w = ctx.measureText(text).width;
+  if (w > maxW) ctx.font = pre + (size * maxW / w).toFixed(1) + "px " + fam;
+}
+function dateStr() {
+  var d = new Date(), M = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  return d.getDate() + " " + M[d.getMonth()] + " " + d.getFullYear();
+}
+
+/* Renderer: holds caches for one target canvas */
+function Renderer(canvas) {
+  this.c = canvas; this.ctx = canvas.getContext("2d");
+  this.aura = makeCanvas(135, 169); this.actx = this.aura.getContext("2d");
+  this.stat = null; this.ros = null; this.key = ""; this.rkey = "";
+}
+Renderer.prototype.ensure = function (st, pal, P) {
+  var c = this.c, s = c.width / W;
+  var key = [c.width, st.x, st.y, st.forName, st.fromName, st.seed, !!nounCanvas, fontsGen].join("|");
+  var rkey = [c.width, P.petals, P.curves, P.amp.toFixed(1), P.spread.toFixed(2), pal.ink.join(), pal.accent.join(), pal.dark].join("|");
+  if (rkey !== this.rkey) {
+    var ext = rosetteExtent(P), size = Math.ceil(2 * ext * s) + 4;
+    if (!this.ros || this.ros.width !== size) this.ros = makeCanvas(size, size);
+    var rc = this.ros.getContext("2d"); rc.setTransform(1, 0, 0, 1, 0, 0); rc.clearRect(0, 0, size, size);
+    rc.setTransform(s, 0, 0, s, size / 2, size / 2);
+    drawRosette(rc, s, 0, 0, P, pal);
+    this.rkey = rkey;
+  }
+  if (key !== this.key) {
+    if (!this.stat || this.stat.width !== c.width || this.stat.height !== c.height) this.stat = makeCanvas(c.width, c.height);
+    var sc = this.stat.getContext("2d"); sc.setTransform(1, 0, 0, 1, 0, 0); sc.clearRect(0, 0, c.width, c.height);
+    drawStatic(sc, s, st, pal, P);
+    this.key = key;
+  }
+};
+Renderer.prototype.draw = function (st, pal, P, t, foil, marker) {
+  this.ensure(st, pal, P);
+  var ctx = this.ctx, cw = this.c.width, ch = this.c.height, s = cw / W;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  // aura
+  var a = this.actx, aw = 135, ah = 169;
+  a.globalCompositeOperation = "source-over";
+  a.fillStyle = rgbHex(pal.ground); a.fillRect(0, 0, aw, ah);
+  var spots = [[0.2, 0.2, 0.7, 1], [0.84, 0.46, 0.62, 0.95], [0.2, 0.98, 0.7, 0.95]];
+  for (var i = 0; i < 3; i++) {
+    var sp = spots[i], ph = i * 2.1;
+    var bx = (sp[0] + 0.14 * Math.sin(t * 0.00011 + ph) + 0.06 * Math.sin(t * 0.00023 + ph * 2)) * aw;
+    var by = (sp[1] + 0.1 * Math.cos(t * 0.00009 + ph)) * ah;
+    var br = sp[2] * aw * (1 + 0.1 * Math.sin(t * 0.00017 + ph));
+    var g = a.createRadialGradient(bx, by, 0, bx, by, br);
+    g.addColorStop(0, rgba(pal.blobs[i], sp[3])); g.addColorStop(0.55, rgba(pal.blobs[i], sp[3] * 0.45)); g.addColorStop(1, rgba(pal.blobs[i], 0));
+    a.fillStyle = g; a.fillRect(0, 0, aw, ah);
+  }
+  // keep the ground present under the type: a soft wash of ground at the lower middle
+  var gw = a.createRadialGradient(aw * 0.5, ah * 0.7, 0, aw * 0.5, ah * 0.7, aw * 0.6);
+  gw.addColorStop(0, rgba(pal.ground, pal.dark ? 0.6 : 0.3)); gw.addColorStop(1, rgba(pal.ground, 0));
+  a.fillStyle = gw; a.fillRect(0, 0, aw, ah);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(this.aura, 0, 0, cw, ch);
+  // rosette, turning slowly
+  var rs = this.ros.width;
+  ctx.save(); ctx.translate(RCX * s, RCY * s); ctx.rotate(t * 0.0000105);
+  ctx.drawImage(this.ros, -rs / 2, -rs / 2); ctx.restore();
+  // static layer
+  ctx.drawImage(this.stat, 0, 0);
+  // foil
+  if (foil != null) {
+    var ang = -0.62, dx = Math.cos(ang), dy = Math.sin(ang), L = cw * Math.abs(dx) + ch * Math.abs(dy);
+    var x0 = cw / 2 - dx * L / 2, y0 = ch / 2 - dy * L / 2, x1 = cw / 2 + dx * L / 2, y1 = ch / 2 + dy * L / 2;
+    var fg = ctx.createLinearGradient(x0, y0, x1, y1), p = foil, w = 0.11;
+    function st2(o, c) { var q = p + o; if (q > 0 && q < 1) fg.addColorStop(q, c); }
+    fg.addColorStop(0, "rgba(0,0,0,0)"); fg.addColorStop(1, "rgba(0,0,0,0)");
+    st2(-w, "rgba(120,255,240,0)"); st2(-w * 0.6, "rgba(120,255,240,.9)"); st2(-w * 0.2, "rgba(150,140,255,.9)"); st2(w * 0.2, "rgba(255,120,220,.9)"); st2(w * 0.6, "rgba(255,240,130,.9)"); st2(w, "rgba(255,240,130,0)");
+    ctx.globalCompositeOperation = "overlay"; ctx.globalAlpha = 0.5; ctx.fillStyle = fg; ctx.fillRect(0, 0, cw, ch);
+    ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = pal.dark ? 0.16 : 0.1; ctx.fillRect(0, 0, cw, ch);
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  }
+  if (marker) {
+    var mx = st.x / 100 * cw, my = (1 - st.y / 100) * ch;
+    ctx.lineWidth = Math.max(1.5, 2 * s * 1.5);
+    ctx.strokeStyle = rgba(pal.ink, 0.95); ctx.beginPath(); ctx.arc(mx, my, 22 * s * 1.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = rgba(pal.ground, 0.9); ctx.beginPath(); ctx.arc(mx, my, 22 * s * 1.5 + ctx.lineWidth, 0, Math.PI * 2); ctx.stroke();
+  }
+};
+
+/* ---------- page ---------- */
+var canvas = document.getElementById("note"), card = document.getElementById("card");
+var R = new Renderer(canvas);
+var fontsGen = 0;
+var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+var pal = null, P = null, dragging = false, foilPos = 0.5, tilt = { x: 0, y: 0, src: "" }, lastT = 0, t0 = performance.now();
+var visible = !document.hidden, inView = true, running = false, dirty = true;
+var frameTimes = [];
+
+function refreshPal() { pal = palette(state.x, state.y); P = params(state); }
+function resize() {
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var cssW = card.getBoundingClientRect().width || 360;
+  var bw = Math.round(cssW * dpr), bh = Math.round(bw * 1.25);
+  if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; dirty = true; }
+}
+function now() { return reduced ? 0 : performance.now() - t0 + 40000; }
+function foilFor(t) {
+  if (reduced) return null;
+  if (tilt.src) return 0.5 + tilt.x * 0.55 + tilt.y * 0.25;
+  return ((t * 0.00006) % 1.8) - 0.4;
+}
+function render() {
+  var a = performance.now(), t = now();
+  R.draw(state, pal, P, t, foilFor(t), dragging);
+  frameTimes.push(performance.now() - a); if (frameTimes.length > 120) frameTimes.shift();
+  dirty = false;
+  if (!reduced) {
+    var rx = tilt.src ? -tilt.y * 2 : 0.8 * Math.sin(t * 0.0004), ry = tilt.src ? tilt.x * 2 : 1.2 * Math.sin(t * 0.0003);
+    card.style.transform = "rotateX(" + rx.toFixed(2) + "deg) rotateY(" + ry.toFixed(2) + "deg)";
+  }
+}
+function loop(ts) {
+  if (!shouldRun()) { running = false; return; }
+  requestAnimationFrame(loop);
+  if (ts - lastT < 32) return;
+  lastT = ts; render();
+}
+function shouldRun() { return !reduced && visible && inView; }
+function kick() { if (shouldRun()) { if (!running) { running = true; requestAnimationFrame(loop); } } else { requestAnimationFrame(function () { render(); }); } }
+function changed(writeUrl) {
+  refreshPal(); updateDom(); if (writeUrl !== false) writeHash();
+  dirty = true; if (!running) kick();
+  primeShare();
+}
+
+/* DOM sync */
+var chipsEl = document.getElementById("chips"), chipBtns = [];
+MOODS.forEach(function (m, i) {
+  var b = document.createElement("button"); b.type = "button"; b.className = "chip";
+  var dot = document.createElement("i"); dot.style.background = "linear-gradient(135deg," + m.b[1] + "," + m.b[2] + ")";
+  b.appendChild(dot); b.appendChild(document.createTextNode(m.n));
+  b.setAttribute("aria-pressed", "false");
+  b.addEventListener("click", function () { state.x = m.x; state.y = m.y; changed(); });
+  chipsEl.appendChild(b); chipBtns.push(b);
+});
+var forIn = document.getElementById("for"), fromIn = document.getElementById("from");
+function titleCase(s) { return s.charAt(0) + s.slice(1).toLowerCase(); }
+function updateDom() {
+  chipBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", i === pal.idx ? "true" : "false"); });
+  // page tint
+  var g = pal.ground, bg = pal.dark ? mixRgb(g, [6, 6, 10], 0.55) : mixRgb(g, [255, 255, 255], 0.55);
+  if (!pal.dark && lum(bg) < 0.6) bg = mixRgb(bg, [255, 255, 255], 0.5);
+  if (pal.dark && lum(bg) > 0.05) bg = mixRgb(bg, [0, 0, 0], 0.6);
+  var useDarkText = contrast([18, 14, 22], bg) >= contrast([248, 246, 250], bg);
+  var fg = useDarkText ? [18, 14, 22] : [248, 246, 250];
+  var soft = mixRgb(fg, bg, 0.28);
+  if (contrast(soft, bg) < 4.6) soft = mixRgb(fg, bg, 0.15);
+  var root = document.documentElement.style;
+  root.setProperty("--bg", rgbHex(bg)); root.setProperty("--fg", rgbHex(fg)); root.setProperty("--soft", rgbHex(soft));
+  root.setProperty("--line", rgba(fg, 0.35));
+  var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", rgbHex(bg));
+  // aria
+  var label = "Mood note: " + titleCase(pal.mood.n) + ", denomination " + P.denom;
+  if (state.forName.trim()) label += ", for " + state.forName.trim();
+  if (state.fromName.trim()) label += ", from " + state.fromName.trim();
+  if (nounInfo) label += ", with a " + nounInfo.head + "-head Noun";
+  else if (imgFailed) label += ", with an empty portrait window";
+  canvas.setAttribute("aria-label", label + ". " + pal.mood.line);
+  var nl = document.getElementById("nounline");
+  if (nounInfo) nl.textContent = "The portrait on this note is a Noun with a " + nounInfo.head + " head, " + nounInfo.body + " body, " + nounInfo.acc + " accessory and " + nounInfo.glasses + " glasses. The serial picks the Noun, so anyone who opens your link sees the same one.";
+  else if (imgFailed) nl.textContent = "The portrait could not load this time, so the window is empty.";
+  if (document.activeElement !== forIn) forIn.value = state.forName;
+  if (document.activeElement !== fromIn) fromIn.value = state.fromName;
+}
+
+/* names */
+function onName(el, key) {
+  el.addEventListener("input", function () {
+    var c = cleanName(el.value);
+    if (c !== el.value) { el.value = c; }
+    state[key] = c; changed();
+  });
+  el.addEventListener("blur", function () { state[key] = cleanName(el.value).trim(); el.value = state[key]; changed(); });
+}
+onName(forIn, "forName"); onName(fromIn, "fromName");
+
+/* drag on the note */
+var hintEl = document.getElementById("hint"), askedTilt = false;
+function setFromPointer(e) {
+  var r = canvas.getBoundingClientRect();
+  state.x = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
+  state.y = Math.max(0, Math.min(100, 100 - (e.clientY - r.top) / r.height * 100));
+  changed();
+}
+canvas.addEventListener("pointerdown", function (e) {
+  askTilt();
+  dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+  setFromPointer(e); e.preventDefault();
+});
+canvas.addEventListener("pointermove", function (e) { if (dragging) setFromPointer(e); });
+function endDrag() { if (!dragging) return; dragging = false; state.x = Math.round(state.x); state.y = Math.round(state.y); hintEl.textContent = ""; try { localStorage.setItem("mm-hint", "1"); } catch (x) {} changed(); }
+canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag); canvas.addEventListener("lostpointercapture", endDrag);
+canvas.addEventListener("keydown", function (e) {
+  var k = e.key, d = e.shiftKey ? 10 : 4;
+  if (k === "ArrowLeft") state.x = Math.max(0, state.x - d);
+  else if (k === "ArrowRight") state.x = Math.min(100, state.x + d);
+  else if (k === "ArrowUp") state.y = Math.min(100, state.y + d);
+  else if (k === "ArrowDown") state.y = Math.max(0, state.y - d);
+  else return;
+  e.preventDefault(); changed();
+});
+try { if (localStorage.getItem("mm-hint")) hintEl.textContent = ""; } catch (x) {}
+
+/* tilt + pointer for the foil */
+function askTilt() {
+  if (askedTilt || reduced) return; askedTilt = true;
+  try {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
+      DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") listenTilt(); }).catch(function () {});
+    }
+  } catch (x) {}
+}
+function listenTilt() {
+  window.addEventListener("deviceorientation", function (e) {
+    if (e.gamma == null || e.beta == null) return;
+    tilt.x = Math.max(-1, Math.min(1, e.gamma / 30)); tilt.y = Math.max(-1, Math.min(1, (e.beta - 45) / 30)); tilt.src = "tilt";
+  });
+}
+if (!reduced && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== "function") listenTilt();
+if (!reduced) window.addEventListener("pointermove", function (e) {
+  if (e.pointerType !== "mouse" || tilt.src === "tilt") return;
+  var r = card.getBoundingClientRect();
+  tilt.x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+  tilt.y = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+  tilt.src = "pointer";
+});
+
+/* visibility */
+document.addEventListener("visibilitychange", function () { visible = !document.hidden; kick(); });
+if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { inView = es[0].isIntersecting; kick(); }).observe(card);
+if ("ResizeObserver" in window) new ResizeObserver(function () { resize(); kick(); }).observe(card);
+window.addEventListener("resize", function () { resize(); kick(); });
+
+/* export + share */
+var toast = document.getElementById("toast"), toastT = 0;
+function say(msg) { toast.textContent = msg; clearTimeout(toastT); toastT = setTimeout(function () { toast.textContent = ""; }, 3200); }
+function exportCanvas() {
+  var c = makeCanvas(W, H), r = new Renderer(c), t = now();
+  r.draw(state, pal, P, t, foilFor(t), false);
+  return c;
+}
+function exportBlob(type, q) { return new Promise(function (res) { try { exportCanvas().toBlob(function (b) { res(b); }, type || "image/png", q); } catch (e) { res(null); } }); }
+function fileName(ext) { return "mood-note-" + pal.mood.n.toLowerCase() + "." + (ext || "png"); }
+/* The share sheet has to open straight from the tap (Safari drops it after an async gap),
+   so a small JPEG of the current note is made ahead of time, a moment after each change. */
+var shareFile = null, shareKey = "", shareT = 0, bootDone = false;
+function stateKey() { return Math.round(state.x) + "," + Math.round(state.y) + "|" + state.forName.trim() + "|" + state.fromName.trim() + "|" + state.seed + "|" + fontsGen + "|" + (IMG ? 1 : 0); }
+function makeShareFile() {
+  var k = stateKey();
+  return exportBlob("image/jpeg", 0.9).then(function (b) {
+    var f = null;
+    try { if (b) f = new File([b], fileName("jpg"), { type: "image/jpeg" }); } catch (x) {}
+    if (f && k === stateKey()) { shareFile = f; shareKey = k; }
+    return f;
+  });
+}
+function primeShare() { if (!bootDone) return; clearTimeout(shareT); shareT = setTimeout(makeShareFile, 450); }
+function shareUrl() { writeHashNow(); return location.href; }
+function writeHashNow() { clearTimeout(hashTimer); var h = "#m=" + Math.round(state.x) + "," + Math.round(state.y); if (state.forName.trim()) h += "&for=" + encodeURIComponent(state.forName.trim()); if (state.fromName.trim()) h += "&from=" + encodeURIComponent(state.fromName.trim()); h += "&s=" + state.seed; try { history.replaceState(null, "", h); } catch (e) {} }
+window.__moodExport = exportCanvas;
+window.__moodFrameTimes = function () { return frameTimes.slice(); };
+window.__moodRunning = function () { return running; };
+
+document.getElementById("save").addEventListener("click", function () {
+  exportBlob().then(function (b) {
+    if (!b) { say("Could not make the image."); return; }
+    var u = URL.createObjectURL(b), a = document.createElement("a");
+    a.href = u; a.download = fileName(); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    say("Saved " + fileName());
+  });
+});
+document.getElementById("send").addEventListener("click", function () {
+  var url = shareUrl(), nm = state.forName.trim();
+  var text = nm ? "A mood note for " + nm : "A mood note for you";
+  var data = { title: "Mood Money", text: text, url: url };
+  function copy() {
+    var done = function () { say("Link copied"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
+    else { fallbackCopy(url); done(); }
+  }
+  function quiet(e) { if (e && e.name === "AbortError") return; copy(); }
+  function go(file) {
+    var ok = false;
+    try { ok = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (x) {}
+    if (ok) navigator.share({ files: [file], title: data.title, text: text + " " + url }).catch(quiet);
+    else if (navigator.share) navigator.share(data).catch(quiet);
+    else copy();
+  }
+  if (shareFile && shareKey === stateKey()) go(shareFile);
+  else if (navigator.share && !navigator.canShare) go(null);
+  else makeShareFile().then(go);
+});
+function fallbackCopy(s) { var ta = document.createElement("textarea"); ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (x) {} ta.remove(); }
+document.getElementById("shuffle").addEventListener("click", function () {
+  var a = new Uint8Array(3); crypto.getRandomValues(a);
+  var m = MOODS[a[0] % MOODS.length];
+  state.x = Math.max(0, Math.min(100, m.x + (a[1] % 15) - 7)); state.y = Math.max(0, Math.min(100, m.y + (a[2] % 15) - 7));
+  state.seed = randomSeed(); buildNoun(); changed();
+});
+
+/* arrival */
+var arrival = document.getElementById("arrival"), backBtn = document.getElementById("back");
+function showArrival() {
+  if (state.forName.trim()) {
+    arrival.textContent = "A note for " + state.forName.trim() + (state.fromName.trim() ? " from " + state.fromName.trim() : "");
+    arrival.hidden = false; backBtn.hidden = false;
+  } else { arrival.hidden = true; backBtn.hidden = true; }
+}
+backBtn.addEventListener("click", function () {
+  var oldFrom = state.fromName.trim();
+  state.forName = oldFrom; state.fromName = ""; state.seed = randomSeed(); buildNoun();
+  arrival.hidden = true; backBtn.hidden = true;
+  forIn.value = state.forName; fromIn.value = "";
+  changed(); forIn.focus();
+});
+window.addEventListener("hashchange", function () {
+  var st = parseHash(); var seedChanged = st.seed !== state.seed;
+  state = st; if (seedChanged) buildNoun(); changed(false);
+});
+
+/* boot */
+state = parseHash(); refreshPal(); updateDom(); showArrival(); resize();
+var statusEl = document.getElementById("status");
+var fontsP = Promise.all([
+  document.fonts.load("900 100px 'MM Display'"), document.fonts.load("200 100px 'MM Display'"),
+  document.fonts.load("italic 400 40px 'MM Serif'")
+]).catch(function () {});
+var dataP = fetch("/nouns-money/workshop/assets/image-data.json").then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+  .then(function (j) { if (!j || !j.images || !j.palette) throw new Error("bad data"); IMG = j; buildNoun(); })
+  .catch(function () { imgFailed = true; statusEl.textContent = "The portrait could not load, so the window is empty."; statusEl.hidden = false; });
+Promise.all([fontsP, dataP]).then(function () { fontsGen++; bootDone = true; changed(false); writeHash(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fontsGen++; dirty = true; kick(); });
+window.__moodReady = Promise.all([fontsP, dataP]);
+})();
+</script>
+</body>
+</html>
