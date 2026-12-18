@@ -39,7 +39,7 @@
   void main(){vec4 pos=model*vec4(aPos,1.);worldPos=pos.xyz;worldNorm=transpose(inverse(mat3(model)))*aNorm;color=aColor;lightPos=lightVP*pos;gl_Position=vp*pos;}`;
   const fs = `#version 300 es
   precision highp float;uniform sampler2D depthTex;uniform vec3 eye;uniform vec3 lightDir;uniform vec4 base;
-  uniform float metal,rough,ground,inside;uniform vec3 emit;in vec3 worldPos;in vec3 worldNorm;in vec4 lightPos;in vec4 color;out vec4 frag;
+  uniform float metal,rough,ground,inside,chassisContact;uniform vec3 emit;in vec3 worldPos;in vec3 worldNorm;in vec4 lightPos;in vec4 color;out vec4 frag;
   float shadow(vec3 n){vec3 p=lightPos.xyz/lightPos.w*.5+.5;if(p.z>=1.||p.z<=0.||p.x<0.||p.y<0.||p.x>1.||p.y>1.)return 1.;
     float bias=max(.00022,.0013*(1.-max(dot(n,lightDir),0.)));float sum=0.;
     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){float d=texture(depthTex,p.xy+vec2(i,j)*.00088).r;sum+=(p.z-bias>d)?0.:1.;}return sum/9.;}
@@ -47,7 +47,7 @@
   void main(){vec3 n=normalize(worldNorm);if(!gl_FrontFacing)n=-n;
     float sh=shadow(n);
     if(ground>.5){float fading=1.-smoothstep(5.5,12.,length(worldPos.xz));float ink=(1.-sh)*.23;
-      float contact=.10*exp(-pow(abs(worldPos.x)/3.45,4.)-pow(abs(worldPos.z)/1.33,4.));
+      float contact=chassisContact*.10*exp(-pow(abs(worldPos.x)/3.45,4.)-pow(abs(worldPos.z)/1.33,4.));
       vec2 g=abs(fract(worldPos.xz+.5)-.5)/max(fwidth(worldPos.xz),vec2(.0001));
       float grid=(1.-min(min(g.x,g.y),1.))*.047*fading;
       float alpha=clamp(ink+contact+grid,0.,.40);
@@ -65,7 +65,7 @@
     precision highp float;void main(){}`;
   async function start() {
     const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false});
-    if(!gl)throw Error('This 3D view needs WebGL 2. Open the file in Safari, Chrome, Edge, or Firefox with hardware acceleration enabled.');
+    if (!gl) throw Error('Enable WebGL 2 to rotate the model and switch layers.');
     const response = await fetch('/unit-02/studio/station.glb.gz');
     if (!response.ok) throw new Error('The model could not be loaded. Reload to try again.');
     const payload = new Uint8Array(await response.arrayBuffer());
@@ -86,7 +86,7 @@
     }
     const mainP=program(vs,fs),shadowP=program(shadowVS,shadowFS);
     const locations=(p,keys)=>Object.fromEntries(keys.split(' ').map(k=>[k,gl.getUniformLocation(p,k)]));
-    const u=locations(mainP,'vp model lightVP eye lightDir base metal rough ground inside emit depthTex');
+    const u=locations(mainP,'vp model lightVP eye lightDir base metal rough ground inside chassisContact emit depthTex');
     const su=locations(shadowP,'vp model');
     const gpu=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,gpu);gl.bufferData(gl.ARRAY_BUFFER,bytes.subarray(bin),gl.STATIC_DRAW);
     const indexGPU=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexGPU);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,bytes.subarray(bin),gl.STATIC_DRAW);
@@ -108,7 +108,17 @@
         normal:attrs.NORMAL!==undefined,vertexColor:attrs.COLOR_0!==undefined, corners:boundsCorners(pos.min,pos.max),material:raw.material};
       geometry.set(key,out);return out;
     }
-    const recognized=['Near shell','Far shell','Roof','Ends','Scale figure','Chassis','Running gear','Access steps','Floor','Cabin'];
+    const hullSections = new Map([
+      ['Camp hull near', 'Near shell'],
+      ['Camp hull far', 'Far shell'],
+      ['Camp hull ends', 'Ends'],
+      ['Camp hull roof', 'Roof'],
+    ]);
+    const baseHull = new Set(hullSections.values());
+    const recognized = [
+      ...baseHull, ...hullSections.keys(), 'Camp dune ground', 'Camp dune roof', 'Camp field gear',
+      'Scale figure', 'Chassis', 'Running gear', 'Access steps', 'Deck', 'Cabin',
+    ];
     const bounding=(points)=>[0,1,2].map(i=>[Math.min(...points.map(p=>p[i])),Math.max(...points.map(p=>p[i]))]);
     function walk(ni,parent,path) {
       const n=g.nodes[ni],matrix=multiply(parent,nodeMatrix(n)),name=n.name||'';
@@ -141,17 +151,32 @@
       Cutaway:{angle:[-.39,.43],caption:'The near wall and roof lift away to expose the cabin arrangement.',index:'02'},
       Inside:{caption:'Standing eye level in the aft aisle, looking toward the broadcast desk.',index:'03'},
       Plan:{angle:[0,Math.PI/2-.0001],caption:'Overhead view of the entry, broadcast workspace and sleeping berths.',index:'04'},
-      'Running gear':{angle:[-.54,.31],caption:'Track belts and road wheels flank the low chassis.',index:'05'}
+      'Running gear':{angle:[-.54,.31],caption:'Track belts and road wheels flank the low chassis.',index:'05'},
+      'Field gear':{angle:[-.12,.29],caption:'ES-02 communicator, 2.4 kWh power cube, UV water station and 2200K lantern.',index:'06'}
     };
     let mode='Exterior',yaw=-.53,pitch=.27,zoom=1,pending=0,dirtyShadow=true,visible=[],center=[0,1.3,0],fit=3,visibleCorners=[];
     let interiorFoV=70;
     const cabinEye=[3.7,2.81,1.0],cabinLook=[-.65,2.4,-.55];
     function eyeAngles(){const dir=norm(minus(cabinLook,cabinEye));yaw=Math.atan2(dir[0],dir[2]);pitch=Math.asin(dir[1]);}
+    const openCamp = new URLSearchParams(location.search).get('camp') === '1';
+    const layers = { hull: openCamp, dune: openCamp, gear: openCamp };
+    const gearButton = el('inspectGear');
+
     function visibleIn(group) {
-      if(group==='Scale figure')return mode==='Cutaway'||mode==='Plan';
-      if(mode==='Running gear')return ['Running gear','Chassis'].includes(group);
-      if(mode==='Cutaway'||mode==='Plan')return !['Near shell','Roof'].includes(group);
-      return true;
+      if (mode === 'Running gear') return group === 'Running gear' || group === 'Chassis';
+      if (mode === 'Field gear') return group === 'Camp field gear';
+
+      const openCabin = mode === 'Cutaway' || mode === 'Plan';
+      if (group === 'Scale figure') return openCabin;
+      if (group === 'Camp field gear') return layers.gear;
+      if (group === 'Camp dune ground') return layers.dune;
+      if (group === 'Camp dune roof') return layers.dune && !openCabin;
+
+      const campSection = hullSections.get(group);
+      if (campSection && !layers.hull) return false;
+      if (baseHull.has(group) && layers.hull) return false;
+      const section = campSection || group;
+      return !(openCabin && (section === 'Near shell' || section === 'Roof'));
     }
     function orientedCamera(){return [Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];}
     function fitCurrent() {
@@ -162,13 +187,25 @@
       center=plus(plus(times(x,mid[0]),times(y,mid[1])),times(dir,mid[2]));
       fit=Math.max((bounds[0][1]-bounds[0][0])*.57/aspect,(bounds[1][1]-bounds[1][0])*.59,.4);
     }
+    function refreshView() {
+      visible = prims.filter(primitive => visibleIn(primitive.group));
+      visibleCorners = visible.flatMap(primitive => primitive.corners);
+      if (mode !== 'Inside' && visibleCorners.length) fitCurrent();
+      dirtyShadow = true;
+      gearButton.hidden = !layers.gear || mode === 'Inside' || mode === 'Running gear';
+      gearButton.textContent = mode === 'Field gear' ? 'Back to exterior' : 'Inspect field gear';
+      const caption = mode === 'Exterior' && layers.hull
+        ? 'Frosted panels reveal the cabin truss. The mast is coiled on the roof.'
+        : config[mode].caption;
+      el('caption').textContent = caption;
+      requestDraw();
+    }
     function setMode(next) {
       mode=next;zoom=1;interiorFoV=70;
       if(mode==='Inside')eyeAngles();else [yaw,pitch]=config[mode].angle;
-      visible=prims.filter(o=>visibleIn(o.group));visibleCorners=visible.flatMap(o=>o.corners);
-      if(mode!=='Inside'&&visibleCorners.length)fitCurrent();dirtyShadow=true;
+      refreshView();
       for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===mode);
-      el('caption').textContent=config[mode].caption;el('index').textContent=config[mode].index;el('viewname').textContent=(mode==='Running gear'?'CHASSIS':mode).toUpperCase();
+      el('index').textContent=config[mode].index;el('viewname').textContent=(mode==='Running gear'?'CHASSIS':mode).toUpperCase();
       document.querySelector('.scale').hidden=mode==='Inside';
       document.querySelector('.scale').style.display=mode==='Inside'?'none':'grid';
       const act=mode==='Inside'?'look':'orbit';document.querySelector('.hint .mouse').textContent='Drag to '+act+' · Scroll to zoom';document.querySelector('.hint .touch').textContent='Drag to '+act+' · Pinch to zoom';
@@ -194,6 +231,7 @@
       }
       gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.useProgram(mainP);gl.uniformMatrix4fv(u.vp,false,vp);gl.uniformMatrix4fv(u.lightVP,false,lightVP);
+      gl.uniform1f(u.chassisContact,mode==='Field gear'?0:1);
       gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.lightDir,lightDir);gl.uniform1f(u.inside,interior?1:0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shTex);gl.uniform1i(u.depthTex,0);
       gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(u.ground,0);
       for(const o of visible)if(o.base[3]>=.995)drawGeom(o,u,true);
@@ -211,7 +249,11 @@
     function resize(){
       const r=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
       const w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));
-      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;if(visibleCorners.length&&mode!=='Inside'){const oldYaw=yaw,oldPitch=pitch;[yaw,pitch]=config[mode].angle;fitCurrent();yaw=oldYaw;pitch=oldPitch;}requestDraw();}
+      if (canvas.width === w && canvas.height === h) return;
+      canvas.width = w;
+      canvas.height = h;
+      if (visibleCorners.length && mode !== 'Inside') fitCurrent();
+      requestDraw();
     }
     const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
     function adjustZoom(k){if(mode==='Inside')interiorFoV=clamp(interiorFoV/k,34,100);else zoom=clamp(zoom*k,.38,7);requestDraw();}
@@ -235,10 +277,34 @@
     });
     el('home').onclick=()=>setMode(mode);el('in').onclick=()=>adjustZoom(1.24);el('out').onclick=()=>adjustZoom(1/1.24);
     for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
+    for (const control of document.querySelectorAll('[data-layer]')) {
+      const layer = control.dataset.layer;
+      control.checked = layers[layer];
+      control.addEventListener('change', () => {
+        layers[layer] = control.checked;
+        if (mode === 'Running gear' || mode === 'Inside' || mode === 'Field gear') {
+          setMode('Exterior');
+        } else {
+          zoom = 1;
+          refreshView();
+        }
+      });
+    }
+    gearButton.addEventListener('click', () => setMode(mode === 'Field gear' ? 'Exterior' : 'Field gear'));
+    document.body.classList.add('model-ready');
     new ResizeObserver(resize).observe(canvas);resize();setMode('Exterior');status.hidden=true;
   }
+  status.textContent = 'Opening the model…';
   start().catch(error => {
     console.error(error);
-    status.textContent = error.message;
+    const poster = document.createElement('figure');
+    poster.className = 'fallback-poster';
+    const image = document.createElement('img');
+    image.src = '/unit-02/studio/camp-overview.webp';
+    image.alt = 'The Unit 02 rig with the Camp El Segundo hull, dune kit and field gear.';
+    const message = document.createElement('figcaption');
+    message.textContent = error.message;
+    poster.append(image, message);
+    status.replaceChildren(poster);
   });
 })();

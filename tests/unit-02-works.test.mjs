@@ -26,9 +26,33 @@ test('shipped model decompresses to a self-contained GLB and retains the named s
   const scene = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
   assert.equal(scene.asset.version, '2.0');
   assert.ok(scene.buffers.every(buffer => !buffer.uri));
-  for (const name of ['Near shell', 'Roof', 'Running gear']) {
-    assert.ok(scene.nodes.some(node => node.name === name), name);
+  const roots = scene.scenes[scene.scene].nodes;
+  function hasGeometry(index) {
+    const node = scene.nodes[index];
+    if (node.mesh !== undefined) {
+      return scene.meshes[node.mesh].primitives.some(primitive =>
+        scene.accessors[primitive.attributes.POSITION].count >= 3);
+    }
+    return (node.children ?? []).some(hasGeometry);
   }
+  for (const name of [
+    'Near shell', 'Far shell', 'Ends', 'Roof', 'Running gear',
+    'Camp hull near', 'Camp hull far', 'Camp hull ends', 'Camp hull roof',
+    'Camp dune ground', 'Camp dune roof', 'Camp field gear',
+  ]) {
+    const assembly = roots.find(index => scene.nodes[index].name === name);
+    assert.notEqual(assembly, undefined, `Missing assembly: ${name}`);
+    assert.ok(hasGeometry(assembly), `Empty assembly: ${name}`);
+  }
+});
+
+test('the studio links its downloadable editable model archive', () => {
+  const studio = new URL('../public/unit-02/studio/', import.meta.url);
+  const html = readFileSync(new URL('index.html', studio), 'utf8');
+  assert.match(html, /<a\b[^>]*href="\/unit-02\/studio\/model-source\.zip"/);
+  const archive = readFileSync(new URL('model-source.zip', studio));
+  assert.equal(archive.readUInt32LE(0), 0x04034b50);
+  assert.ok(archive.includes(Buffer.from('Unit-02-Workshop.blend')));
 });
 
 test('company and studio assets resolve at both the directory and the slashless PointCast entry', () => {
