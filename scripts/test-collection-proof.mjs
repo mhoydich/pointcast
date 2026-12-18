@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'casual-friday', title: 'Casual Friday', manifest: 'casual-friday/manifest.json', receipt: 'casual-friday/receipt.json',
+    count: 8, first: 1, prefix: 'CF', block: 21013, sha256: '85b530326ace1b31e48bb23c20847192629fbd00d62d8af01d083b3104bf3fa0',
+    receiptHash: '80a24c15635a4157e206fd983595dc6458d7ce6fcdd516ada407e2df1e5a5b38' },
   { id: 'skeleton-crew', title: 'Skeleton Crew', manifest: 'skeleton-crew/manifest.json', receipt: 'skeleton-crew/receipt.json',
     count: 8, first: 1, prefix: 'SK', block: 20671, sha256: 'e8c37ce51aa2b3edb6db1000c4b347299207e88b7699b5460396e43fdd008f94',
     receiptHash: '67444733e39fd787f560ccb7a75d5246234332987f7923d085ff977ed13097c4' },
