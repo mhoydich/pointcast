@@ -44,8 +44,9 @@ Every push to `main` runs the GitHub workflow "Deploy PointCast to Cloudflare
 Pages" (`.github/workflows/cloudflare-pages.yml`). It builds the full site
 (one retry on failure, for transient `api.tzkt.io` fetches), refuses to upload
 a dist missing `/`, `/court`, or `/blocks.json` or holding fewer than 3,000
-files, uploads with wrangler, then smoke-tests `/`, `/court/` and
-`/blocks.json` on pointcast.xyz.
+files, moves the archived folders out and checks the file budget (see "The
+20,000-file limit" below), uploads with wrangler, then smoke-tests `/`,
+`/court/` and `/blocks.json` on pointcast.xyz.
 
 - **Live means that run is green.** A merged PR whose run is still going, or
   red, is not live. `npm run audit:publishing` lists merged blocks that the
@@ -85,6 +86,65 @@ files, uploads with wrangler, then smoke-tests `/`, `/court/` and
   that depend on them.
 - Don't run `wrangler pages deploy` by hand. Every manual deploy from a
   worktree is how prod went backwards in September.
+
+### The 20,000-file limit: the file budget and the archive
+
+Cloudflare Pages refuses a deployment of more than 20,000 files on the current
+plan, and says so only at upload, after a green build. Every file in `public/`
+and every generated page counts. On 18 December 2026 the build reached 20,046
+files and deploys stopped (issue #2197). Two steps in the deploy keep it from
+happening again.
+
+**The file budget** (`scripts/pages-file-budget.mjs`, limits in
+`scripts/pages-file-budget.json`) counts `dist/` before the upload.
+
+- From 18,000 files the run carries a warning. From 19,500 the deploy stops
+  with "Pages file budget" as the failed step and nothing is uploaded.
+- The run summary lists the largest folders, so you can see where the files are.
+- A pull request that touches `public/` gets a "Pages file budget" check that
+  says how many static files it adds, and warns at 100 or more. It does not
+  block the merge.
+- When the deploy stops: archive a folder (below) or take out files that are no
+  longer used. Do not delete another desk's files to make room.
+- For recovery only, `override` in `scripts/pages-file-budget.json` moves the
+  stop line for a short time:
+  `{"failAt": 19900, "until": "2026-12-31", "reason": "why"}`. It needs a
+  reason, runs for at most 14 days, cannot go above 20,000, and is ignored once
+  it runs out. It goes in through a reviewed pull request like any other change.
+
+**The archive** (`scripts/pages-offload.mjs`, list in
+`scripts/pages-offload.json`) is a second Pages project that holds large
+folders of files that rarely change. The files stay in this repo, which is
+still their source: the build, the tests and local dev read them from
+`public/` as before. At deploy time the listed folders are moved out of `dist/`
+and published to the archive, and `dist/_redirects` gains a redirect for each,
+so every old address on pointcast.xyz still works (302 to the same path on the
+archive host). The archive is published first and every file in it is checked
+(status, size, content type, and one file per folder byte for byte). The main
+site is deployed only if that check passes, so a broken archive leaves the
+previous deploy live.
+
+- To archive a folder: add it to `prefixes` in `scripts/pages-offload.json`,
+  as `/folder/subfolder/`. Pick folders that are large, finished, and made of
+  images or media that pages load with a plain `<img>`, `<video>` or link.
+  Do not archive a folder that a Pages Function reads, that a canvas draws
+  from, that a page under a strict Content-Security-Policy loads, or whose
+  addresses are written into token metadata.
+- Never delete an archived folder from the repo. The archive is rebuilt from
+  the repo, so a deleted folder disappears from the archive on the next deploy.
+  To retire a folder, take it off the list first.
+- Changing a file in an archived folder is fine: the next deploy publishes it.
+  Browsers may show the old copy for up to a day.
+- `extra` in the same file is for folders that live outside the build, such as
+  `media/reel/v`. They are copied to the archive as they are and get no
+  redirect; the page that uses them names the archive host itself
+  (`tests/pages-offload.test.mjs` checks that the reel and the list agree).
+- jsDelivr is not an option for this repo. It refuses files from a repository
+  over 50 MB ("Package size exceeded the configured limit"), at random, a few
+  percent of requests.
+- If "Publish and check the archive" fails, the main site was not touched.
+  Read the list of files it printed, check the archive project in the
+  Cloudflare dashboard, and run the deploy again.
 
 ## 4. After the deploy
 
