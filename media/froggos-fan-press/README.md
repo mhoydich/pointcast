@@ -9,3 +9,7 @@ Kept outside public/ because of the Pages file cap. Load through jsDelivr pinned
 ## One of These Blinked (live)
 
 `one-of-these-blinked.html` is the playable version of poster no. 4: twenty-five frogs, one blinks, tap the one you think it was. One file, no outside requests, so it can be minted as an interactive (text/html) token. `one-of-these-blinked-cover.jpg` is its still cover. Same frog-head Noun from the CC0 Nouns assets; fan work, not affiliated with the Froggos collection.
+
+## Famous for Fifteen Hops (live)
+
+`famous-for-fifteen-hops.html`: tap anywhere and the frog hops there, leaving a pop-art print of itself. Fifteen hops make one print; tap again for a new one. One file, no outside requests. Cover: `famous-for-fifteen-hops-cover.jpg`. CC0 Nouns frog head; fan work, not affiliated with the Froggos collection.
