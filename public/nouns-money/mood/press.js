@@ -75,7 +75,7 @@ function palette(px, py) {
 }
 
 /* ---------- state ---------- */
-var state = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0 };
+var state = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0, look: "" };
 function cleanName(v) {
   v = String(v == null ? "" : v);
   var out = "";
@@ -92,9 +92,10 @@ function parseHash() {
     var i = part.indexOf("="); if (i < 1) return;
     var k = part.slice(0, i), v = part.slice(i + 1).replace(/\+/g, " ");
     try { v = decodeURIComponent(v); } catch (e) { /* keep raw */ }
-    if (k === "m" || k === "for" || k === "from" || k === "s" || k === "f" || k === "b" || (k === "g" && PORT.count)) out[k] = v;
+    if (k === "m" || k === "for" || k === "from" || k === "s" || k === "f" || k === "b" || (k === "g" && PORT.count) || (k === "k" && LOOKS.length)) out[k] = v;
   });
-  var st = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0 };
+  var st = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0, look: "" };
+  if (out.k && LOOKS.indexOf(out.k) >= 0) st.look = out.k;
   if (out.g && /^[0-9]{1,3}$/.test(out.g) && +out.g >= 1 && +out.g <= PORT.count) st.g = +out.g;
   if (out.f && ["wide", "square", "tall", "sticker"].indexOf(out.f) >= 0) st.fmt = out.f;
   st.back = out.b === "1" && FORMATS[st.fmt].back;
@@ -124,7 +125,7 @@ function serialFor(seed) {
    froggos: a numbered set of square SVG portraits plus a catalog, drawn as vectors. */
 var portInfo = null, imgFailed = false;
 var PORT = makePortrait(TH.portrait);
-function portKey() { return portInfo ? portInfo.id + (PORT.drawable(portInfo) ? "+" : "-") : ""; }
+function portKey() { return portInfo ? portInfo.id + (PORT.drawable(portInfo) ? "+" : "-") + (state.look ? state.look + lookGen : "") : ""; }
 function buildPortrait() { portInfo = PORT.isLoaded() ? PORT.select(state) : null; }
 function makePortrait(o) { return o.type === "froggos" ? froggoPortrait(o) : nounPortrait(o); }
 var BANNED = /\b(bet|wager|win|jackpot|odds|lucky|payout|prize|stake|invest|return|profit|yield|buy|price|value|worth|legal tender|redeem|bill)\b/i;
@@ -208,6 +209,7 @@ function froggoPortrait(o) {
         c.p.catch(function () {});
         c.img.decoding = "async";
         c.img.src = o.art + row[0] + ".svg";
+        c.id = "f" + n; c.svgText = function () { if (!c.tp) c.tp = fetch(o.art + row[0] + ".svg").then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.text(); }); return c.tp; };
       }
       return { id: "f" + n + (c.ok ? "" : c.bad ? "x" : "?"), n: n, num: String(row[0]), name: String(row[1]), scene: String(row[2]), hat: String(row[3]), line: String(row[4] || ""), cache: c };
     },
@@ -217,6 +219,7 @@ function froggoPortrait(o) {
     drawWindow: function (ctx, s, win, i) {
       if (!i.cache.ok) return;
       var b = winBox(win), side = Math.max(b.w, b.h);
+      if (state.look && LOOKS.indexOf(state.look) >= 0) { drawLook(ctx, s, i.cache, win.cx - side / 2, b.y + b.h - side, side); return; }
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
       ctx.drawImage(i.cache.img, win.cx - side / 2, b.y + b.h - side, side, side);
     },
@@ -230,10 +233,213 @@ function froggoPortrait(o) {
       var t = i.name + " is Froggo No. " + i.num + ", wearing " + (/s$/.test(h) ? h : "a " + h + extra) + ", in the " + i.scene + " scene.";
       if (i.line && !BANNED.test(i.line)) t += " " + i.line;
       t += failed && !i.cache.ok ? " The portrait could not load this time, so the window is empty." : " The serial picks the Froggo unless you choose one, and anyone who opens your link sees the same frog.";
+      if (LOOKS.length) t += " The looks are drawn in your browser from the original portraits, which are never changed.";
       el.textContent = t;
     }
   };
   return api;
+}
+
+/* ---------- looks: render-time restylings of a portrait (theme opt-in) ---------- */
+/* Each look is computed once per (portrait, look, device size, palette) and cached.
+   The static note layer is the only caller, so nothing here runs per frame.
+   While the mood is being dragged the last result is reused; the fresh one is made when the drag ends. */
+var LOOKS = (TH.looks || []).filter(function (k) { return ["engraved", "riso", "pixel", "line", "neon"].indexOf(k) >= 0; });
+var LOOK_NAMES = { engraved: "Engraved", riso: "Riso", pixel: "Pixel", line: "Line", neon: "Neon" };
+var lookCache = {}, lookOrder = [], lookLast = {}, lookGen = 0, lookPending = 0;
+var lookStats = { computes: 0, ms: {} };
+var NAVY = [16, 36, 59];
+function lookColors(p) {
+  var tint = paleOf(p);
+  var cands = [p.ink, p.ground].concat(p.blobs).slice().sort(function (a, b) { return lum(a) - lum(b); });
+  var dark = cands[0], g = 0;
+  while (contrast(dark, tint) < 7 && g++ < 8) dark = mixRgb(dark, [8, 10, 18], 0.3);
+  var labs = p.blobs.concat([p.accent]).map(function (c) { var L = toLab(rgbHex(c)); return { c: c, L: L, ch: Math.hypot(L[1], L[2]) }; }).sort(function (a, b) { return b.ch - a.ch; });
+  var kL = toLab(rgbHex(dark)), kh = Math.atan2(kL[2], kL[1]);
+  var riso = labs.filter(function (e) { return e.ch > 0.05; }).sort(function (a, b) {
+    function sc(e) { var dh = Math.abs(Math.atan2(Math.sin(Math.atan2(e.L[2], e.L[1]) - kh), Math.cos(Math.atan2(e.L[2], e.L[1]) - kh))); return e.ch * (0.6 + dh); }
+    return sc(b) - sc(a);
+  });
+  var b0 = riso[0] || labs[0], bright = b0.ch < 0.05 ? [255, 72, 176] : labToRgb([0.68, b0.L[1] * 0.17 / b0.ch, b0.L[2] * 0.17 / b0.ch]);
+  function neonOf(e, fb) {
+    if (!e || e.ch < 0.05) return fb;
+    var k = Math.min(1.5, 0.2 / Math.max(0.05, e.ch)); return labToRgb([0.84, e.L[1] * Math.max(1.1, k), e.L[2] * Math.max(1.1, k)]);
+  }
+  var n1 = neonOf(labs[0], [143, 247, 255]), second = null;
+  for (var i = 1; i < labs.length; i++) { var d = Math.hypot(labs[i].L[1] - labs[0].L[1], labs[i].L[2] - labs[0].L[2]); if (d > 0.08) { second = labs[i]; break; } }
+  var n2 = neonOf(second, n1[0] > 200 && n1[2] < 200 ? [143, 247, 255] : [255, 211, 107]);
+  var night = mixRgb(p.dark ? p.ground : dark, [3, 4, 8], p.dark ? 0.6 : 0.78);
+  return { tint: tint, dark: dark, bright: bright, n1: n1, n2: n2, night: night };
+}
+function lookUsesPalette(look) { return look !== "pixel"; }
+function sampleImage(img, N) {
+  var c = makeCanvas(N, N), x = c.getContext("2d");
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, N, N);
+  return x.getImageData(0, 0, N, N);
+}
+function isNavy(d, o) { var r = d[o] - NAVY[0], g = d[o + 1] - NAVY[1], b = d[o + 2] - NAVY[2]; return r * r + g * g + b * b < 3600; }
+function lumAt(d, o) { return (0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2]) / 255; }
+function frac(v) { return v - Math.floor(v); }
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+function lookEngraved(img, N, C) {
+  var src = sampleImage(img, N).data, Lr = new Float32Array(N * N), Lb = new Float32Array(N * N), x, y, o, i;
+  for (i = 0; i < N * N; i++) Lr[i] = lumAt(src, i * 4);
+  for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+    var s = 0, n = 0;
+    for (var yy = y - 1; yy <= y + 1; yy++) for (var xx = x - 1; xx <= x + 1; xx++) if (xx >= 0 && yy >= 0 && xx < N && yy < N) { s += Lr[yy * N + xx]; n++; }
+    Lb[y * N + x] = s / n;
+  }
+  var c = makeCanvas(N, N), ctx = c.getContext("2d"), out = ctx.createImageData(N, N), d = out.data;
+  var p = N / 70, t = C.tint, k = C.dark, ca = Math.cos(-0.95), sa = Math.sin(-0.95);
+  for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+    i = y * N + x; o = i * 4;
+    var a;
+    if (isNavy(src, o) || Lr[i] < 0.16) a = 1;
+    else {
+      var L = Lb[i], D = L > 0.92 ? 0 : Math.min(1, Math.pow(1 - L, 1.35) * 1.08);
+      var v = (y + (x - N / 2) * (x - N / 2) / (N * 3.2) + 0.32 * p * Math.sin(x / N * Math.PI * 2.3)) / p;
+      a = clamp01((D * 0.48 - Math.abs(frac(v) - 0.5)) * p + 0.5) * (D > 0 ? 1 : 0);
+      if (D > 0.6) {
+        var u = (x * ca - y * sa + 0.25 * p * Math.sin(y / N * Math.PI * 3)) / (p * 1.2), D2 = (D - 0.6) * 1.6;
+        a = Math.max(a, clamp01((D2 * 0.45 - Math.abs(frac(u) - 0.5)) * p * 1.2 + 0.5));
+      }
+    }
+    d[o] = t[0] + (k[0] - t[0]) * a; d[o + 1] = t[1] + (k[1] - t[1]) * a; d[o + 2] = t[2] + (k[2] - t[2]) * a; d[o + 3] = 255;
+  }
+  ctx.putImageData(out, 0, 0); return c;
+}
+function lookRiso(img, N, C, seed) {
+  var src = sampleImage(img, N).data, c = makeCanvas(N, N), ctx = c.getContext("2d"), out = ctx.createImageData(N, N), d = out.data;
+  var cell = Math.max(3.2, N / 58), off = Math.max(2, Math.round(N / 200)), ca = Math.cos(0.26), sa = Math.sin(0.26), r = rng("riso:" + seed);
+  var t = C.tint, B = C.bright, K = C.dark;
+  for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+    var o = (y * N + x) * 4;
+    var ad = isNavy(src, o) ? 1 : clamp01((0.34 - lumAt(src, o)) / 0.2);
+    var sx = Math.min(N - 1, Math.max(0, x - off)), sy = Math.min(N - 1, Math.max(0, y - off)), so = (sy * N + sx) * 4;
+    var ab = 0;
+    if (!isNavy(src, so)) {
+      var L = lumAt(src, so), mx = Math.max(src[so], src[so + 1], src[so + 2]), mn = Math.min(src[so], src[so + 1], src[so + 2]);
+      var cv = clamp01((1 - L) * 0.7 + (mx - mn) / 255 * 0.7 - 0.1);
+      if (cv > 0.66) ab = 1;
+      else if (cv > 0.04) {
+        var gu = (x * ca + y * sa) / cell, gv = (-x * sa + y * ca) / cell, fu = frac(gu) - 0.5, fv = frac(gv) - 0.5;
+        ab = clamp01((Math.sqrt(cv / Math.PI) * 1.05 - Math.hypot(fu, fv)) * cell + 0.5);
+      }
+    }
+    var gr = 1 + (r() - 0.5) * 0.06;
+    for (var ch = 0; ch < 3; ch++) d[o + ch] = Math.max(0, Math.min(255, t[ch] * (1 - ab + ab * B[ch] / 255) * (1 - ad + ad * K[ch] / 255) * gr));
+    d[o + 3] = 255;
+  }
+  ctx.putImageData(out, 0, 0); return c;
+}
+function lookPixel(img) {
+  var S = 4, src = sampleImage(img, 32 * S).data, cells = [], i, j;
+  for (var cy = 0; cy < 32; cy++) for (var cx = 0; cx < 32; cx++) {
+    var nv = 0, buckets = {}, bestB = null;
+    for (var yy = 0; yy < S; yy++) for (var xx = 0; xx < S; xx++) {
+      var o = ((cy * S + yy) * 32 * S + cx * S + xx) * 4; if (isNavy(src, o) || lumAt(src, o) < 0.16) { nv++; continue; }
+      var bk = (src[o] >> 5) + "," + (src[o + 1] >> 5) + "," + (src[o + 2] >> 5), q = buckets[bk] || (buckets[bk] = [0, 0, 0, 0]);
+      q[0] += src[o]; q[1] += src[o + 1]; q[2] += src[o + 2]; q[3]++; if (!bestB || q[3] > bestB[3]) bestB = q;
+    }
+    /* mode, not mean: the most common colour in the cell, so flat areas stay flat and outlines survive */
+    var col = nv >= 7 || !bestB ? NAVY.slice() : [bestB[0] / bestB[3], bestB[1] / bestB[3], bestB[2] / bestB[3]];
+    if (nv < 7) col = col.map(function (v) { return Math.max(0, Math.min(255, (v - 128) * 1.1 + 128)); });
+    cells.push({ c: col, navy: nv >= 7 });
+  }
+  // k-means to 12 colours (navy fixed), deterministic init from evenly spaced cells
+  var cen = [NAVY.slice()], free = cells.filter(function (q) { return !q.navy; });
+  for (i = 0; i < 11 && free.length; i++) cen.push(free[Math.floor((i + 0.5) * free.length / 11)].c.slice());
+  for (var it = 0; it < 8; it++) {
+    var acc = cen.map(function () { return [0, 0, 0, 0]; });
+    cells.forEach(function (q) {
+      var best = 0, bd = 1e12;
+      if (!q.navy) for (j = 1; j < cen.length; j++) { var dr = q.c[0] - cen[j][0], dg = q.c[1] - cen[j][1], db = q.c[2] - cen[j][2], dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; best = j; } }
+      q.k = best; acc[best][0] += q.c[0]; acc[best][1] += q.c[1]; acc[best][2] += q.c[2]; acc[best][3]++;
+    });
+    for (j = 1; j < cen.length; j++) if (acc[j][3]) cen[j] = [acc[j][0] / acc[j][3], acc[j][1] / acc[j][3], acc[j][2] / acc[j][3]];
+  }
+  var c = makeCanvas(32, 32), ctx = c.getContext("2d"), out = ctx.createImageData(32, 32);
+  cells.forEach(function (q, k) { var col = cen[q.k]; out.data[k * 4] = col[0]; out.data[k * 4 + 1] = col[1]; out.data[k * 4 + 2] = col[2]; out.data[k * 4 + 3] = 255; });
+  ctx.putImageData(out, 0, 0); return c;
+}
+/* Line and Neon edit a parsed copy of the SVG: fills become the tint (Line) or night (Neon), strokes take the ink. */
+function svgVariant(text, look, C) {
+  var doc = new DOMParser().parseFromString(text, "image/svg+xml"), root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== "svg") return null;
+  var fillC = rgbHex(look === "line" ? C.tint : C.night);
+  Array.prototype.forEach.call(root.querySelectorAll("path,ellipse,circle,rect,polygon,polyline,line"), function (el) {
+    var stroke = (el.getAttribute("stroke") || "#10243b").toLowerCase(), sw = parseFloat(el.getAttribute("stroke-width") || "1"), fill = el.getAttribute("fill");
+    var outline = stroke === "#10243b" && sw > 0;
+    if (fill && fill !== "none") el.setAttribute("fill", fillC);
+    if (look === "line") { el.setAttribute("stroke", rgbHex(C.dark)); el.setAttribute("stroke-width", outline ? "7" : "4"); }
+    else { el.setAttribute("stroke", rgbHex(outline ? C.n1 : C.n2)); el.setAttribute("stroke-width", outline ? "5.5" : "3"); }
+  });
+  return new XMLSerializer().serializeToString(root);
+}
+function lookNeon(img, N, C) {
+  var c = makeCanvas(N, N), x = c.getContext("2d");
+  x.fillStyle = rgbHex(C.night); x.fillRect(0, 0, N, N);
+  x.drawImage(img, 0, 0, N, N);
+  [[6, 0.85], [16, 0.55]].forEach(function (g) {
+    var m = Math.max(8, Math.round(N / g[0])), sm = makeCanvas(m, m), sx = sm.getContext("2d");
+    sx.imageSmoothingEnabled = true; sx.drawImage(img, 0, 0, m, m);
+    x.globalCompositeOperation = "lighter"; x.globalAlpha = g[1]; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(sm, 0, 0, N, N);
+  });
+  x.globalAlpha = 0.35; x.drawImage(img, 0, 0, N, N);
+  // faint reflection on the bottom edge
+  var h = Math.round(N * 0.1); x.globalCompositeOperation = "lighter";
+  x.save(); x.beginPath(); x.rect(0, N - h, N, h); x.clip(); x.globalAlpha = 0.16; x.translate(0, 2 * N - 2 * h); x.scale(1, -1); x.drawImage(img, 0, 0, N, N); x.restore();
+  x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+  var fade = x.createLinearGradient(0, N - h, 0, N); fade.addColorStop(0, rgba(C.night, 0)); fade.addColorStop(1, rgba(C.night, 0.55)); x.fillStyle = fade; x.fillRect(0, N - h, N, h);
+  return c;
+}
+function lookStore(key, lastKey, val) {
+  lookCache[key] = val; lookLast[lastKey] = val; lookOrder.push(key);
+  while (lookOrder.length > 48) { var k = lookOrder.shift(); if (lookOrder.indexOf(k) < 0) delete lookCache[k]; }
+  return val;
+}
+/* returns a canvas (or for pixel a 32x32 canvas) for this portrait in this look, or null */
+function lookCanvas(src, look, N) {
+  var C = lookColors(pal), pk = lookUsesPalette(look) ? [C.tint, C.dark, C.bright, C.n1, C.n2, C.night].join(";") : "";
+  var lastKey = look + "|" + src.id + "|" + (look === "pixel" ? 32 : N), key = lastKey + "|" + pk;
+  if (lookCache[key]) return lookCache[key];
+  if (dragging && lookLast[lastKey]) return lookLast[lastKey];
+  var t0 = performance.now(), out = null;
+  if (look === "engraved") out = lookEngraved(src.img, N, C);
+  else if (look === "riso") out = lookRiso(src.img, N, C, src.id);
+  else if (look === "pixel") out = lookPixel(src.img);
+  else {
+    var vimg = svgVariantImage(src, look, C, pk);
+    if (!vimg) return lookLast[lastKey] || null;
+    out = look === "neon" ? lookNeon(vimg, N, C) : (function () { var c = makeCanvas(N, N), x = c.getContext("2d"); x.fillStyle = rgbHex(C.tint); x.fillRect(0, 0, N, N); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(vimg, 0, 0, N, N); return c; })();
+  }
+  lookStats.computes++; lookStats.ms[look + "@" + N] = Math.round(performance.now() - t0);
+  return lookStore(key, lastKey, out);
+}
+var variantCache = {};
+function svgVariantImage(src, look, C, pk) {
+  var key = look + "|" + src.id + "|" + pk, v = variantCache[key];
+  if (v) return v.ok ? v.img : null;
+  if (!src.svgText) return null;
+  v = variantCache[key] = { ok: false, img: new Image() };
+  lookPending++;
+  src.svgText().then(function (text) {
+    var s = svgVariant(text, look, C); if (!s) throw new Error("svg");
+    var url = URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }));
+    v.img.onload = function () { v.ok = true; lookPending--; URL.revokeObjectURL(url); lookGen++; if (PORT.onUpdate) PORT.onUpdate(true); };
+    v.img.onerror = function () { lookPending--; URL.revokeObjectURL(url); };
+    v.img.src = url;
+  }).catch(function () { lookPending--; });
+  return null;
+}
+/* draw a portrait square (export units: x, y, side) through the current look */
+function drawLook(ctx, s, src, x, y, side) {
+  var dx = Math.round(x * s), dy = Math.round(y * s), N = Math.max(8, Math.round(side * s)), look = state.look;
+  var c = lookCanvas(src, look, N); if (!c) return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (look === "pixel") { ctx.imageSmoothingEnabled = false; var k = Math.max(1, Math.ceil(N / 32)), sz = 32 * k; ctx.drawImage(c, dx + Math.floor((N - sz) / 2), dy + N - sz, sz, sz); }
+  else ctx.drawImage(c, dx, dy, N, N);
+  ctx.restore();
 }
 
 /* ---------- formats + layouts ---------- */
@@ -976,6 +1182,13 @@ FORMAT_KEYS.forEach(function (k) {
   b.addEventListener("click", function () { setFormat(k); });
   fmtRow.appendChild(b); fmtBtns.push(b);
 });
+var lookBtns = [], lookRow = document.getElementById("looks");
+if (lookRow && LOOKS.length) [""].concat(LOOKS).forEach(function (k) {
+  var b = document.createElement("button"); b.type = "button"; b.className = "seg"; b.textContent = k ? LOOK_NAMES[k] : "Original";
+  b.setAttribute("aria-pressed", "false"); b.dataset.look = k;
+  b.addEventListener("click", function () { if (state.look !== k) { state.look = k; changed(); } });
+  lookRow.appendChild(b); lookBtns.push(b);
+});
 function applyCard() {
   var F = FORMATS[state.fmt];
   card.style.setProperty("--ar", (F.w / F.h).toFixed(4));
@@ -1011,6 +1224,7 @@ MOODS.forEach(function (m) {
 });
 var forIn = document.getElementById("for"), fromIn = document.getElementById("from"), hintEl = document.getElementById("hint");
 function titleCase(s) { return s.charAt(0) + s.slice(1).toLowerCase(); }
+function lookWords() { return state.look ? ", in the " + LOOK_NAMES[state.look] + " look" : ""; }
 function describe() {
   var F = FORMATS[state.fmt], mood = titleCase(pal.mood.n), names = "", A = TH.aria;
   if (state.forName.trim()) names += ", for " + state.forName.trim();
@@ -1019,15 +1233,16 @@ function describe() {
   var drawable = portInfo && PORT.drawable(portInfo);
   if (side() === "back") {
     return A.noun + fmtWord + ", back side: " + A.map + " with " + mood + " marked, the number " + P.denom + " behind it" + names +
-      ", a QR code that opens this note, a pass-along ledger with three blank lines, and a round seal with " + (drawable ? PORT.ariaSeal(portInfo) : A.sealEmpty) + ".";
+      ", a QR code that opens this note, a pass-along ledger with three blank lines, and a round seal with " + (drawable ? PORT.ariaSeal(portInfo) : A.sealEmpty) + lookWords() + ".";
   }
   var l = A.noun + fmtWord + ", front side: " + mood + ", " + A.denom(P.denom) + names;
-  if (drawable) l += PORT.ariaFront(portInfo); else if (imgFailed) l += ", with an empty portrait window";
+  if (drawable) l += PORT.ariaFront(portInfo) + lookWords(); else if (imgFailed) l += ", with an empty portrait window";
   return l + ". " + pal.mood.line + (F.back ? " Tap to see the back." : "");
 }
 function updateDom() {
   chipBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", i === pal.idx ? "true" : "false"); });
   fmtBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", FORMAT_KEYS[i] === state.fmt ? "true" : "false"); });
+  lookBtns.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.look === state.look ? "true" : "false"); });
   var hasBack = FORMATS[state.fmt].back;
   flipBtn.hidden = !hasBack; flipBtn.textContent = side() === "back" ? "See front" : "Flip";
   if (hintEl.textContent) hintEl.textContent = hasBack ? "Drag across the note. Tap it to flip." : "Drag across the note.";
@@ -1132,12 +1347,12 @@ function exportCanvas(fmt, sd, width, foil) {
 }
 function isSticker() { return state.fmt === "sticker"; }
 function exportBlob(type, q) { return new Promise(function (res) { try { exportCanvas().toBlob(function (b) { res(b); }, type || "image/png", q); } catch (e) { res(null); } }); }
-function fileName(ext) { return TH.fileStem + "-" + pal.mood.n.toLowerCase() + (state.fmt !== "note" ? "-" + state.fmt : "") + (side() === "back" ? "-back" : "") + "." + (ext || "png"); }
+function fileName(ext) { return TH.fileStem + "-" + pal.mood.n.toLowerCase() + (state.look ? "-" + state.look : "") + (state.fmt !== "note" ? "-" + state.fmt : "") + (side() === "back" ? "-back" : "") + "." + (ext || "png"); }
 /* The share sheet has to open straight from the tap (Safari drops it after an async gap),
    so a small image of what is showing is made ahead of time, a moment after each change.
    Stickers go as PNG so the transparent corners survive. */
 var shareFile = null, shareKey = "", shareT = 0, bootDone = false;
-function stateKey() { return Math.round(state.x) + "," + Math.round(state.y) + "|" + state.forName.trim() + "|" + state.fromName.trim() + "|" + state.seed + "|" + state.fmt + "|" + side() + "|" + fontsGen + "|" + portKey(); }
+function stateKey() { return Math.round(state.x) + "," + Math.round(state.y) + "|" + state.forName.trim() + "|" + state.fromName.trim() + "|" + state.seed + "|" + state.fmt + "|" + side() + "|" + state.look + "|" + fontsGen + "|" + portKey(); }
 function makeShareFile() {
   var k = stateKey(), png = isSticker();
   return exportBlob(png ? "image/png" : "image/jpeg", png ? undefined : 0.9).then(function (b) {
@@ -1154,6 +1369,7 @@ function hashFor(back) {
   if (state.fromName.trim()) h += "&from=" + encodeURIComponent(state.fromName.trim());
   h += "&s=" + state.seed;
   if (state.g) h += "&g=" + state.g;
+  if (state.look) h += "&k=" + state.look;
   if (state.fmt !== "note") h += "&f=" + state.fmt;
   if (back) h += "&b=1";
   return h;
@@ -1362,7 +1578,8 @@ function stepPortrait(d) {
   pair[0].addEventListener("click", function () { stepPortrait(pair[1]); });
   pair[0].addEventListener("keydown", function (e) { if (e.key === "ArrowLeft") { e.preventDefault(); stepPortrait(-1); } else if (e.key === "ArrowRight") { e.preventDefault(); stepPortrait(1); } });
 });
-window.__moodState = function () { return { g: state.g, n: portInfo ? portInfo.n : 0, fmt: state.fmt, back: state.back }; };
+window.__moodState = function () { return { g: state.g, n: portInfo ? portInfo.n : 0, fmt: state.fmt, back: state.back, look: state.look }; };
+window.__moodLooks = function () { return { computes: lookStats.computes, ms: lookStats.ms, pending: lookPending }; };
 Promise.all([fontsP, dataP]).then(function () { fontsGen++; bootDone = true; changed(false); writeHash(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fontsGen++; dirty = true; kick(); });
 window.__moodReady = Promise.all([fontsP, dataP]);
