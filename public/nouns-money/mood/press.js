@@ -75,7 +75,7 @@ function palette(px, py) {
 }
 
 /* ---------- state ---------- */
-var state = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0, look: "" };
+var state = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0, look: "", style: "" };
 function cleanName(v) {
   v = String(v == null ? "" : v);
   var out = "";
@@ -92,10 +92,11 @@ function parseHash() {
     var i = part.indexOf("="); if (i < 1) return;
     var k = part.slice(0, i), v = part.slice(i + 1).replace(/\+/g, " ");
     try { v = decodeURIComponent(v); } catch (e) { /* keep raw */ }
-    if (k === "m" || k === "for" || k === "from" || k === "s" || k === "f" || k === "b" || (k === "g" && PORT.count) || (k === "k" && LOOKS.length)) out[k] = v;
+    if (k === "m" || k === "for" || k === "from" || k === "s" || k === "f" || k === "b" || (k === "g" && PORT.count) || (k === "k" && LOOKS.length) || (k === "y" && STYLES.length)) out[k] = v;
   });
-  var st = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0, look: "" };
+  var st = { x: 90, y: 50, forName: "", fromName: "", seed: "", fmt: "note", back: false, g: 0, look: "", style: "" };
   if (out.k && LOOKS.indexOf(out.k) >= 0) st.look = out.k;
+  if (out.y && STYLES.indexOf(out.y) >= 0) { st.style = out.y; st.look = ""; }
   if (out.g && /^[0-9]{1,3}$/.test(out.g) && +out.g >= 1 && +out.g <= PORT.count) st.g = +out.g;
   if (out.f && ["wide", "square", "tall", "sticker"].indexOf(out.f) >= 0) st.fmt = out.f;
   st.back = out.b === "1" && FORMATS[st.fmt].back;
@@ -125,7 +126,7 @@ function serialFor(seed) {
    froggos: a numbered set of square SVG portraits plus a catalog, drawn as vectors. */
 var portInfo = null, imgFailed = false;
 var PORT = makePortrait(TH.portrait);
-function portKey() { return portInfo ? portInfo.id + (PORT.drawable(portInfo) ? "+" : "-") + (state.look ? state.look + lookGen : "") : ""; }
+function portKey() { return portInfo ? portInfo.id + (PORT.drawable(portInfo) ? "+" : "-") + (state.look && !state.style ? state.look + lookGen : "") + (state.style === "mist" ? "m" + frogOnlyGen : "") : ""; }
 function buildPortrait() { portInfo = PORT.isLoaded() ? PORT.select(state) : null; }
 function makePortrait(o) { return o.type === "froggos" ? froggoPortrait(o) : nounPortrait(o); }
 var BANNED = /\b(bet|wager|win|jackpot|odds|lucky|payout|prize|stake|invest|return|profit|yield|buy|price|value|worth|legal tender|redeem|bill)\b/i;
@@ -219,7 +220,7 @@ function froggoPortrait(o) {
     drawWindow: function (ctx, s, win, i) {
       if (!i.cache.ok) return;
       var b = winBox(win), side = Math.max(b.w, b.h);
-      if (state.look && LOOKS.indexOf(state.look) >= 0) { drawLook(ctx, s, i.cache, win.cx - side / 2, b.y + b.h - side, side); return; }
+      if (state.look && !state.style && LOOKS.indexOf(state.look) >= 0) { drawLook(ctx, s, i.cache, win.cx - side / 2, b.y + b.h - side, side); return; }
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
       ctx.drawImage(i.cache.img, win.cx - side / 2, b.y + b.h - side, side, side);
     },
@@ -234,6 +235,7 @@ function froggoPortrait(o) {
       if (i.line && !BANNED.test(i.line)) t += " " + i.line;
       t += failed && !i.cache.ok ? " The portrait could not load this time, so the window is empty." : " The serial picks the Froggo unless you choose one, and anyone who opens your link sees the same frog.";
       if (LOOKS.length) t += " The looks are drawn in your browser from the original portraits, which are never changed.";
+      if (STYLES.length) t += " The note itself comes in four styles: Classic, Brutalist, Pop and Mist.";
       el.textContent = t;
     }
   };
@@ -442,6 +444,605 @@ function drawLook(ctx, s, src, x, y, side) {
   ctx.restore();
 }
 
+/* ---------- styles: whole design languages for the note (theme opt-in) ---------- */
+/* Classic is the engraved banknote above. Each other style owns the ground, ornament,
+   composition, type and how the portrait is drawn. Heavy pieces (textures, posterised
+   panels, glyph portraits, fog) are cached; the per-frame path only blits canvases. */
+var STYLES = (TH.styles || []).filter(function (k) { return ["brutalist", "pop", "mist"].indexOf(k) >= 0; });
+var STYLE_NAMES = { brutalist: "Brutalist", pop: "Pop", mist: "Mist" };
+var FM = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
+var styleCache = {}, styleOrder = [], styleStats = { computes: 0, ms: {} };
+function sCache(key, make, tag) {
+  if (styleCache[key]) return styleCache[key];
+  var t0 = performance.now(), v = make();
+  styleStats.computes++; styleStats.ms[tag] = Math.round(performance.now() - t0);
+  styleCache[key] = v; styleOrder.push(key);
+  while (styleOrder.length > 40) delete styleCache[styleOrder.shift()];
+  return v;
+}
+var styleLastByTag = {};
+/* while the mood is being dragged, reuse the last palette-dependent result of the same size */
+function sCacheDrag(key, lastKey, make, tag) {
+  if (styleCache[key]) return styleCache[key];
+  if (dragging && styleLastByTag[lastKey]) return styleLastByTag[lastKey];
+  var v = sCache(key, make, tag); styleLastByTag[lastKey] = v; return v;
+}
+function frogSrc() { return portInfo && portInfo.cache && portInfo.cache.ok ? portInfo.cache : null; }
+function oklch(L, C, h) { return labToRgb([L, C * Math.cos(h), C * Math.sin(h)]); }
+function hueOf(c) { var l = toLab(rgbHex(c)); return Math.atan2(l[2], l[1]); }
+function chromaOf(c) { var l = toLab(rgbHex(c)); return Math.hypot(l[1], l[2]); }
+function strongest(p) { return [p.accent].concat(p.blobs, [p.ground]).sort(function (a, b) { return chromaOf(b) - chromaOf(a); })[0]; }
+function rgbs(c) { return rgbHex(c.map(function (v) { return Math.round(v); })); }
+function devRect(s, x, y, w, h) { var X = Math.round(x * s), Y = Math.round(y * s); return [X, Y, Math.round((x + w) * s) - X, Math.round((y + h) * s) - Y]; }
+function blit(ctx, s, cv, x, y, w, h, smooth) {
+  var r = devRect(s, x, y, w, h);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = !!smooth; if (smooth) ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(cv, r[0], r[1], r[2], r[3]); ctx.restore();
+}
+/* Fit a word into a box: as large as the height allows, then letter-spaced to fill the width exactly. */
+function justifyWord(ctx, word, x, top, w, h, weight, fill) {
+  var chars = Array.from(word), fs = 100;
+  ctx.font = weight + " 100px " + FD;
+  var nat = chars.reduce(function (a, c) { return a + ctx.measureText(c).width; }, 0);
+  var asc = ctx.measureText(word).actualBoundingBoxAscent || 72;
+  fs = Math.min(100 * w / nat, 100 * h / asc);
+  ctx.font = weight + " " + fs.toFixed(1) + "px " + FD;
+  var ws = chars.map(function (c) { return ctx.measureText(c).width; }), tot = ws.reduce(function (a, b) { return a + b; }, 0);
+  var sp = chars.length > 1 ? (w - tot) / (chars.length - 1) : 0, cx = x;
+  if (chars.length === 1) cx = x + (w - tot) / 2;
+  var base = top + asc * fs / 100;
+  ctx.textAlign = "left"; ctx.fillStyle = fill;
+  chars.forEach(function (c, i) { ctx.fillText(c, cx, base); cx += ws[i] + sp; });
+  return { base: base, fs: fs };
+}
+function fitTracked(ctx, text, font, size, maxW, sp) {
+  ctx.font = font + " " + size + "px " + FD; var w = trackWidth(ctx, text, sp);
+  if (w > maxW) { size = size * maxW / w; sp = sp * maxW / w; ctx.font = font + " " + size.toFixed(1) + "px " + FD; }
+  return sp;
+}
+function namesLine(st) {
+  var fr = st.forName.trim(), fm = st.fromName.trim(), t = "";
+  if (fr) t += "FOR " + fr.toUpperCase();
+  if (fm) t += (t ? "   \u00b7   " : "") + "FROM " + fm.toUpperCase();
+  return t;
+}
+function stickerFinish(ctx, s) {
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.beginPath(); ctx.arc(450, 450, 446, 0, Math.PI * 2); ctx.arc(450, 450, 433, 0, Math.PI * 2, true); ctx.fillStyle = "#ffffff"; ctx.fill("evenodd");
+  ctx.lineWidth = hair(s); ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.arc(450, 450, 446, 0, Math.PI * 2); ctx.stroke();
+}
+function clipRound(ctx) { ctx.beginPath(); ctx.arc(450, 450, 446, 0, Math.PI * 2); ctx.clip(); }
+
+/* ===== Brutalist ===== */
+function bColors(p) {
+  var dark = p.dark, base = dark ? [60, 60, 62] : [186, 184, 178];
+  var acc = strongest(p), L = toLab(rgbHex(acc)), C = Math.max(0.13, Math.hypot(L[1], L[2])), h = Math.atan2(L[2], L[1]);
+  var accent = oklch(Math.min(0.78, Math.max(0.58, L[0])), Math.min(0.2, C * 1.15), h);
+  return { dark: dark, concrete: base, black: [17, 17, 17], off: [242, 240, 232], ink: dark ? [242, 240, 232] : [17, 17, 17], knock: dark ? [242, 240, 232] : base, accent: accent };
+}
+function concreteTex(W, H, dark) {
+  return sCache("conc|" + W + "x" + H + "|" + dark, function () {
+    var c = makeCanvas(W, H), x = c.getContext("2d"), d = x.createImageData(W, H), px = d.data, r = rng("concrete" + W);
+    var base = dark ? [60, 60, 62] : [186, 184, 178], board = Math.max(8, Math.round(H / 11));
+    for (var y = 0; y < H; y++) {
+      var bi = Math.floor(y / board), bt = (rng("b" + bi)() - 0.5) * (dark ? 8 : 12), edge = (y % board) < Math.max(1, Math.round(board / 60)) ? (dark ? -10 : -16) : 0;
+      for (var xx = 0; xx < W; xx++) {
+        var o = (y * W + xx) * 4, n = (r() + r() + r() - 1.5) * (dark ? 14 : 20) + bt + edge;
+        if (r() < 0.012) n += (r() < 0.6 ? -1 : 1) * (dark ? 28 : 40);
+        px[o] = base[0] + n; px[o + 1] = base[1] + n; px[o + 2] = base[2] + n * 0.95; px[o + 3] = 255;
+      }
+    }
+    x.putImageData(d, 0, 0);
+    var pits = Math.round(W * H / 9000);
+    for (var i = 0; i < pits; i++) {
+      var pxp = r() * W, py = r() * H, rr = 0.6 + r() * r() * W / 260;
+      x.fillStyle = dark ? "rgba(0,0,0,.35)" : "rgba(40,38,34,.32)"; x.beginPath(); x.ellipse(pxp, py, rr * 1.3, rr, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = dark ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.18)"; x.beginPath(); x.ellipse(pxp + rr * 0.4, py + rr * 0.5, rr, rr * 0.6, 0, 0, Math.PI * 2); x.fill();
+    }
+    return c;
+  }, "concrete");
+}
+var BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
+function brutalFrog(src, N) {
+  return sCache("bf|" + src.id + "|" + N, function () {
+    var data = sampleImage(src.img, N).data, c = makeCanvas(N, N), x = c.getContext("2d"), out = x.createImageData(N, N), d = out.data, blk = Math.max(2, Math.round(N / 150));
+    for (var y = 0; y < N; y++) for (var xx = 0; xx < N; xx++) {
+      var o = (y * N + xx) * 4, L = lumAt(data, o), on;
+      if (isNavy(data, o) || L < 0.2) on = 1;
+      else if (L > 0.8) on = 0;
+      else { var bx = Math.floor(xx / blk) & 7, by = Math.floor(y / blk) & 7; on = (0.8 - L) / 0.6 * 0.75 > (BAYER[by * 8 + bx] + 0.5) / 64 ? 1 : 0; }
+      if (on) { d[o] = d[o + 1] = d[o + 2] = 17; d[o + 3] = 255; }
+    }
+    x.putImageData(out, 0, 0); return c;
+  }, "brutal-frog@" + N);
+}
+function bLayout(fmt) {
+  var m = 44, R = 18;
+  if (fmt === "note") return { m: m, R: R, head: [m, m, 992, 112], lab: 186, port: [m, 236, 600], num: [674, 236, 362], cap: [674, 690, 362], word: [m, 872, 992, 224], line: 1170, names: 1220, foot: 1276 };
+  if (fmt === "wide") return { m: m, R: R, head: [m, m, 1712, 104], lab: 176, port: [m, 216, 560], num: [1476, 556, 280], cap: [650, 590, 780], word: [650, 216, 1106, 230], line: 520, names: 726, foot: 836 };
+  if (fmt === "square") return { m: m, R: R, head: [m, m, 992, 100], lab: 172, port: [m, 200, 500], num: [574, 200, 250], cap: [574, 520, 462], word: [m, 734, 992, 176], line: 974, names: 1018, foot: 0 };
+  if (fmt === "tall") return { m: m, R: R, head: [m, 252, 992, 112], lab: 402, port: [m, 452, 640], num: [732, 452, 304], cap: [732, 820, 304], word: [m, 1124, 992, 270], line: 1474, names: 1530, foot: 1584 };
+  return { round: true, m: 0, R: 16, head: [120, 112, 660, 70], lab: 0, port: [250, 200, 400], num: [670, 380, 112], hopsY: 0, cap: [0, 0, 0], word: [168, 628, 564, 104], line: 0, names: 0, foot: 0 };
+}
+function bSlab(ctx, C, r) { ctx.fillStyle = rgbs(C.black); ctx.fillRect(r[0], r[1], r[2], r[3]); }
+function bLabel(ctx, C, text, x, y, size, align) {
+  ctx.font = "800 " + size + "px " + FD; var sp = size * 0.18, w = trackWidth(ctx, text, sp), pad = size * 0.45, h = size * 1.35;
+  var x0 = align === "right" ? x - w - 2 * pad : x;
+  ctx.lineWidth = Math.max(3, size * 0.16); ctx.strokeStyle = rgbs(C.ink); ctx.strokeRect(x0, y - h + size * 0.32, w + 2 * pad, h);
+  ctx.fillStyle = rgbs(C.ink); trackText(ctx, text, x0 + pad, y, sp, "left");
+  return w + 2 * pad;
+}
+function bPortrait(ctx, s, C, box) {
+  var x = box[0], y = box[1], S = box[2], R = 18;
+  ctx.fillStyle = rgbs(C.accent); ctx.fillRect(x, y, S, S);
+  var src = frogSrc();
+  if (src) { var N = Math.round((S - 2 * R) * s); blit(ctx, s, brutalFrog(src, N), x + R, y + R, S - 2 * R, S - 2 * R, false); }
+  ctx.lineWidth = R; ctx.strokeStyle = rgbs(C.black); ctx.strokeRect(x + R / 2, y + R / 2, S - R, S - R);
+}
+function bNumeral(ctx, C, P, box, hopsY) {
+  var x = box[0], y = box[1], S = box[2];
+  ctx.fillStyle = rgbs(C.black); ctx.fillRect(x, y, S, S);
+  var num = String(P.denom); ctx.fillStyle = rgbs(C.knock);
+  justifyWord(ctx, num, x + S * 0.12, y + S * 0.12, S * 0.76, S * 0.56, 900, rgbs(C.knock));
+  ctx.fillStyle = rgbs(C.knock); var sp = fitTracked(ctx, "HOPS", "900", S * 0.15, S * 0.76, S * 0.04); trackText(ctx, "HOPS", x + S / 2, y + S * 0.9, sp, "center");
+}
+function drawBrutalist(ctx, s, st, pal, P, L) {
+  var C = bColors(pal), G = bLayout(L.fmt), fw = L.fw, fh = L.fh;
+  ctx.save();
+  if (G.round) clipRound(ctx);
+  blit(ctx, s, concreteTex(ctx.canvas.width, ctx.canvas.height, C.dark), 0, 0, fw, fh, false);
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  if (L.side === "back") { drawStyleBack(ctx, s, st, pal, P, L, "brutalist"); ctx.restore(); return; }
+  var serial = serialFor(st.seed), word = pal.mood.n;
+  if (G.round) {
+    ctx.lineWidth = 34; ctx.strokeStyle = rgbs(C.black); ctx.beginPath(); ctx.arc(450, 450, 412, 0, Math.PI * 2); ctx.stroke();
+    bSlab(ctx, C, G.head); ctx.fillStyle = rgbs(C.knock);
+    var sp0 = fitTracked(ctx, "FROGGO MONEY", "900", 50, G.head[2] - 60, 6); trackText(ctx, "FROGGO MONEY", 450, G.head[1] + 52, sp0, "center");
+    bPortrait(ctx, s, C, G.port);
+    justifyWord(ctx, word, G.word[0], G.word[1], G.word[2], G.word[3], 900, rgbs(C.ink));
+    ctx.fillStyle = rgbs(C.black); ctx.fillRect(G.num[0], G.num[1], G.num[2], G.num[2]);
+    justifyWord(ctx, String(P.denom), G.num[0] + 14, G.num[1] + 22, G.num[2] - 28, G.num[2] * 0.5, 900, rgbs(C.knock));
+    ctx.font = "800 15px " + FD; ctx.fillStyle = rgbs(C.knock); trackText(ctx, "HOPS", G.num[0] + G.num[2] / 2, G.num[1] + G.num[2] - 14, 4, "center");
+    ctx.font = "800 18px " + FD; ctx.fillStyle = rgbs(C.ink); trackText(ctx, "POND NOTE \u00b7 " + serial, 450, 770, 4, "center");
+    if (portInfo && PORT.caption) { var cp = PORT.caption(portInfo); var sp1 = fitTracked(ctx, cp, "800", 16, 440, 3.5); trackText(ctx, cp, 450, 800, sp1, "center"); }
+    ctx.restore(); stickerFinish(ctx, s); return;
+  }
+  // frame
+  ctx.lineWidth = G.R; ctx.strokeStyle = rgbs(C.black); ctx.strokeRect(G.m / 2 + 2, G.m / 2 + 2, fw - G.m - 4, fh - G.m - 4);
+  // header slab
+  bSlab(ctx, C, G.head); ctx.fillStyle = rgbs(C.knock);
+  var hs = Math.round(G.head[3] * 0.62);
+  ctx.font = "900 " + hs + "px " + FD; trackText(ctx, "FROGGO MONEY", G.head[0] + 24, G.head[1] + G.head[3] * 0.5 + hs * 0.36, 2, "left");
+  ctx.font = "900 " + Math.round(hs * 0.5) + "px " + FD; trackText(ctx, "POND NOTE", G.head[0] + G.head[2] - 24, G.head[1] + G.head[3] * 0.5 + hs * 0.18, 5, "right");
+  // stencil labels
+  var lx = G.head[0]; lx += bLabel(ctx, C, "NO. " + serial, lx, G.lab, 26, "left") + 14; bLabel(ctx, C, dateStr(), lx, G.lab, 26, "left");
+  bLabel(ctx, C, "CC0", G.head[0] + G.head[2], G.lab, 26, "right");
+  bPortrait(ctx, s, C, G.port);
+  bNumeral(ctx, C, P, G.num, G.hopsY);
+  if (portInfo && PORT.caption) {
+    var parts = [portInfo.name.toUpperCase(), portInfo.scene.toUpperCase()];
+    ctx.fillStyle = rgbs(C.ink);
+    parts.forEach(function (t, i) { var sp = fitTracked(ctx, t, i ? "700" : "900", i ? 30 : 44, G.cap[2], 3); trackText(ctx, t, G.cap[0], G.cap[1] + (i ? 92 : 44), sp, "left"); });
+  }
+  // the word
+  ctx.fillStyle = rgbs(C.black); ctx.fillRect(G.word[0], G.word[1] - 14, G.word[2], G.R);
+  justifyWord(ctx, word, G.word[0], G.word[1] + 22, G.word[2], G.word[3] - 22, 900, rgbs(C.ink));
+  ctx.fillStyle = rgbs(C.black); ctx.fillRect(G.word[0], G.word[1] + G.word[3] + 8, G.word[2], G.R);
+  var lineTxt = pal.mood.line.toUpperCase(), lw = L.fmt === "wide" ? G.word[2] : G.word[2];
+  var lsp = fitTracked(ctx, lineTxt, "800", 34, lw, 4); ctx.fillStyle = rgbs(C.ink);
+  trackText(ctx, lineTxt, G.word[0], G.line + (L.fmt === "wide" ? 40 : 0), lsp, "left");
+  var nm = namesLine(st);
+  if (nm) { var nsp = fitTracked(ctx, nm, "900", 34, L.fmt === "wide" ? 760 : 992, 5); trackText(ctx, nm, L.fmt === "wide" ? G.cap[0] : G.m, G.names + (L.fmt === "wide" ? 0 : 10), nsp, "left"); }
+  if (G.foot) { ctx.font = "800 18px " + FD; ctx.fillStyle = rgbs(C.ink); trackText(ctx, "A PICTURE OF A MOOD \u00b7 NOT MONEY \u00b7 PASS IT ON", L.fmt === "wide" ? G.cap[0] : G.m, G.foot, 5, "left"); }
+  ctx.restore();
+}
+
+/* ===== Pop ===== */
+function popColors(p) {
+  var acc = strongest(p), h = hueOf(acc), dark = p.dark;
+  var field = oklch(dark ? 0.5 : 0.74, 0.19, h);
+  var word = contrast([14, 12, 16], field) >= 4.5 ? [14, 12, 16] : [255, 255, 255];
+  var shadow = oklch(dark ? 0.82 : 0.6, 0.2, h + Math.PI * 0.85);
+  var ways = [0, 1, 2, 3].map(function (k) {
+    var hk = h + k * Math.PI / 2 + 0.6;
+    return [oklch(0.52, 0.2, hk + Math.PI * 4 / 3), oklch(0.7, 0.21, hk + Math.PI * 2 / 3), oklch(0.9, 0.17, hk)];
+  });
+  return { field: field, word: word, shadow: shadow, ways: ways, disc: oklch(0.88, 0.17, h + Math.PI), h: h };
+}
+function popPanel(src, N, inks, way, s) {
+  var key = "pp|" + src.id + "|" + N + "|" + way + "|" + inks.map(rgbs).join(""), lk = "pp|" + src.id + "|" + N + "|" + way;
+  return sCacheDrag(key, lk, function () {
+    var base = sCache("ppsrc|" + src.id + "|" + N, function () {
+      var data = sampleImage(src.img, N).data, ls = [], tone = new Uint8Array(N * N), i;
+      for (i = 0; i < N * N; i++) { var o = i * 4; if (isNavy(data, o) || lumAt(data, o) < 0.2) tone[i] = 0; else { tone[i] = 255; ls.push(lumAt(data, o)); } }
+      ls.sort(function (a, b) { return a - b; });
+      var t1 = ls[Math.floor(ls.length * 0.36)] || 0.4, t2 = ls[Math.floor(ls.length * 0.72)] || 0.7;
+      for (i = 0; i < N * N; i++) if (tone[i]) { var L = lumAt(data, i * 4); tone[i] = L < t1 ? 1 : L < t2 ? 2 : 3; }
+      return tone;
+    }, "pop-tones@" + N);
+    var c = makeCanvas(N, N), x = c.getContext("2d"), out = x.createImageData(N, N), d = out.data, r = rng("pop" + src.id + way), off = Math.max(2, Math.round(4 * s));
+    for (var y = 0; y < N; y++) for (var xx = 0; xx < N; xx++) {
+      var i2 = y * N + xx, o2 = i2 * 4, t = base[i2], col = t ? inks[t - 1] : inks[0];
+      if (r() < 0.004) col = [250, 248, 240];
+      var sx = xx - off, sy = y - off, key2 = sx >= 0 && sy >= 0 && base[sy * N + sx] === 0;
+      if (key2 && r() < 0.97) col = [16, 14, 18];
+      d[o2] = col[0]; d[o2 + 1] = col[1]; d[o2 + 2] = col[2]; d[o2 + 3] = 255;
+    }
+    x.putImageData(out, 0, 0); return c;
+  }, "pop-panel@" + N);
+}
+function pLayout(fmt) {
+  if (fmt === "note") return { head: 70, names: 112, grid: [110, 138, 860, 2, 2], word: [70, 1018, 800, 190], line: 1262, foot: 1310, disc: [960, 1112, 82] };
+  if (fmt === "wide") return { head: 64, names: 104, grid: [82, 124, 1636, 4, 1], word: [82, 560, 1380, 214], line: 832, foot: 0, disc: [1626, 668, 92] };
+  if (fmt === "square") return { head: 62, names: 0, grid: [60, 96, 700, 2, 2], word: [60, 830, 960, 160], line: 1040, foot: 0, disc: [920, 240, 100], side: [790, 420, 240] };
+  if (fmt === "tall") return { head: 290, names: 332, grid: [60, 362, 960, 2, 2], word: [60, 1352, 800, 210], line: 1604, foot: 0, disc: [962, 1458, 86] };
+  return { round: true, grid: [235, 168, 430, 1, 1], word: [180, 620, 540, 108], disc: [706, 560, 66] };
+}
+function popWord(ctx, Cp, word, b) {
+  var off = Math.max(6, b[3] * 0.045);
+  justifyWord(ctx, word, b[0] + off, b[1] + off, b[2] - off, b[3], 900, rgbs(Cp.shadow));
+  return justifyWord(ctx, word, b[0], b[1], b[2] - off, b[3], 900, rgbs(Cp.word));
+}
+function popDisc(ctx, Cp, P, d) {
+  ctx.fillStyle = rgbs(Cp.disc); ctx.beginPath(); ctx.arc(d[0], d[1], d[2], 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = Math.max(4, d[2] * 0.06); ctx.strokeStyle = "#111"; ctx.stroke();
+  var num = String(P.denom); ctx.fillStyle = "#111"; ctx.textAlign = "center";
+  var fs = fitFont(ctx, num, d[2] * 1.3, d[2] * 0.95, "900 ", FD); var asc = ctx.measureText(num).actualBoundingBoxAscent || fs * 0.7;
+  ctx.fillText(num, d[0], d[1] + asc * 0.36);
+  ctx.font = "800 " + Math.round(d[2] * 0.2) + "px " + FD; trackText(ctx, "HOPS", d[0], d[1] + d[2] * 0.66, 3, "center");
+  ctx.textAlign = "left";
+}
+function popGrid(ctx, s, Cp, g) {
+  var x0 = g[0], y0 = g[1], W = g[2], cols = g[3], rows = g[4], gut = 12, S = (W - (cols - 1) * gut) / cols, src = frogSrc();
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(x0 - gut, y0 - gut, W + 2 * gut, rows * S + (rows - 1) * gut + 2 * gut);
+  for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+    var k = (r * cols + c) % 4, x = x0 + c * (S + gut), y = y0 + r * (S + gut);
+    ctx.fillStyle = rgbs(Cp.ways[k][2]); ctx.fillRect(x, y, S, S);
+    if (src) blit(ctx, s, popPanel(src, Math.round(S * s), Cp.ways[k], k, s), x, y, S, S, false);
+  }
+  return S;
+}
+function drawPop(ctx, s, st, pal, P, L) {
+  var Cp = popColors(pal), G = pLayout(L.fmt), fw = L.fw, fh = L.fh, serial = serialFor(st.seed);
+  ctx.save(); if (G.round) clipRound(ctx);
+  ctx.fillStyle = rgbs(Cp.field); ctx.fillRect(0, 0, fw, fh);
+  if (L.side === "back") { drawStyleBack(ctx, s, st, pal, P, L, "pop"); ctx.restore(); drawGrainLight(ctx, 0.22, false); return; }
+  var hc = rgbs(Cp.word);
+  if (G.round) {
+    popGrid(ctx, s, Cp, G.grid);
+    popWord(ctx, Cp, pal.mood.n, G.word);
+    popDisc(ctx, Cp, P, G.disc);
+    ctx.fillStyle = hc; ctx.font = "800 22px " + FD; arcText(ctx, "FROGGO MONEY \u00b7 POND NOTE", 450, 450, 380, -Math.PI / 2, 6);
+    if (portInfo) { ctx.font = "700 16px " + FD; arcTextBottom(ctx, PORT.caption(portInfo), 450, 450, 384, Math.PI / 2, 3.5); }
+    ctx.restore(); drawGrainLight(ctx, 0.2, true); stickerFinish(ctx, s); return;
+  }
+  ctx.fillStyle = hc; ctx.font = "700 24px " + FD;
+  var gx = G.grid[0], gw = G.grid[2];
+  trackText(ctx, "FROGGO MONEY \u00b7 POND NOTE", gx, G.head, 6, "left");
+  trackText(ctx, serial + "  \u00b7  " + dateStr(), G.side ? fw - 60 : gx + gw, G.head, 4, "right");
+  var nm = namesLine(st);
+  if (nm && G.names) { var sp = fitTracked(ctx, nm, "800", 26, gw, 5); trackText(ctx, nm, gx, G.names, sp, "left"); }
+  var S = popGrid(ctx, s, Cp, G.grid);
+  popWord(ctx, Cp, pal.mood.n, G.word);
+  ctx.fillStyle = hc; fitFont(ctx, pal.mood.line, G.word[2], 34, "italic 500 ", FS); ctx.textAlign = "left"; ctx.fillText(pal.mood.line, G.word[0], G.line);
+  if (portInfo && PORT.caption) {
+    var cp = PORT.caption(portInfo);
+    if (G.side) { ctx.fillStyle = hc; var parts = [portInfo.name.toUpperCase(), portInfo.scene.toUpperCase()]; parts.forEach(function (t, i) { var sp2 = fitTracked(ctx, t, "800", 30, G.side[2], 3); trackText(ctx, t, G.side[0], G.side[1] + i * 40, sp2, "left"); });
+      var fr = st.forName.trim(), fm = st.fromName.trim(), ny = G.side[1] + 110;
+      [fr ? "FOR " + fr.toUpperCase() : "", fm ? "FROM " + fm.toUpperCase() : ""].forEach(function (t) { if (!t) return; var sp3 = fitTracked(ctx, t, "800", 24, G.side[2], 3); trackText(ctx, t, G.side[0], ny, sp3, "left"); ny += 34; }); }
+    else { var sp4 = fitTracked(ctx, cp, "800", 22, gw * 0.6, 5); ctx.fillStyle = hc; trackText(ctx, cp, L.fmt === "wide" ? G.word[0] + G.word[2] : gx + gw, L.fmt === "wide" ? G.line : G.foot || G.line + 44, sp4, "right"); }
+  }
+  popDisc(ctx, Cp, P, G.disc);
+  ctx.restore(); drawGrainLight(ctx, 0.22, false);
+}
+function drawGrainLight(ctx, a, round) {
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (round) { var cw = ctx.canvas.width; ctx.beginPath(); ctx.arc(cw / 2, cw / 2, cw * 446 / 900, 0, Math.PI * 2); ctx.clip(); }
+  ctx.globalAlpha = a; ctx.fillStyle = ctx.createPattern(getGrain(), "repeat"); ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
+}
+
+/* ===== Mist ===== */
+var RAMP = " .\u00b7:-=+*#%@";
+function mColors(p) {
+  var dark = p.dark, g = toLab(rgbHex(p.ground)), h = hueOf(strongest(p));
+  var fog = dark ? oklch(0.24, 0.025, h) : oklch(0.9, 0.018, h), fog2 = dark ? oklch(0.33, 0.035, h + 0.6) : oklch(0.82, 0.03, h + 0.6);
+  var edge = dark ? oklch(0.13, 0.02, h) : oklch(0.7, 0.025, h);
+  var ink = dark ? oklch(0.93, 0.02, h) : oklch(0.3, 0.03, h);
+  return { dark: dark, fog: fog, fog2: fog2, edge: edge, ink: ink, h: h, soft: dark ? oklch(0.75, 0.03, h) : oklch(0.48, 0.03, h) };
+}
+function mLayout(fmt) {
+  if (fmt === "note") return { head: 84, sub: 116, area: [170, 140, 740], cols: 64, cap: 900, word: [100, 930, 880, 250], line: 1226, names: 1268, serial: 1314, ring: [972, 1290, 38] };
+  if (fmt === "wide") return { head: 160, sub: 192, hx: 1240, area: [90, 110, 640], cols: 64, cap: 812, capx: 410, word: [780, 300, 920, 250], line: 640, names: 700, serial: 846, ring: [1712, 820, 38] };
+  if (fmt === "square") return { head: 76, sub: 106, area: [210, 120, 660], cols: 64, cap: 798, word: [110, 806, 860, 150], line: 1004, names: 1044, serial: 0, ring: [1000, 78, 34] };
+  if (fmt === "tall") return { head: 292, sub: 326, area: [110, 360, 860], cols: 64, cap: 1236, word: [90, 1262, 900, 280], line: 1580, names: 1612, serial: 0, ring: [972, 300, 38] };
+  return { round: true, area: [200, 112, 500], cols: 60, cap: 0, word: [170, 600, 560, 116], line: 0, ring: [450, 790, 30] };
+}
+/* Mist portrait: the frog alone (scene removed from a parsed copy of the SVG), seen through fog
+   as a soft ghost, with real glyphs set over it by tone. */
+var frogOnlyCache = {}, frogOnlyGen = 0;
+function frogOnlyImage(src) {
+  var v = frogOnlyCache[src.id];
+  if (v) return v.ok ? v.img : null;
+  if (!src.svgText) return null;
+  v = frogOnlyCache[src.id] = { ok: false, img: new Image() };
+  lookPending++;
+  src.svgText().then(function (text) {
+    var doc = new DOMParser().parseFromString(text, "image/svg+xml"), root = doc.documentElement;
+    var g = root && root.querySelector("g"); if (!g) throw new Error("svg");
+    /* the frog starts at its torso (the same path in all 100 drawings); everything before it is scene */
+    var kids = Array.prototype.slice.call(g.children), cut = -1;
+    kids.forEach(function (el, i) { if (cut < 0 && /^M54 420Q66 314/.test(el.getAttribute("d") || "")) cut = i; });
+    if (cut < 0) throw new Error("no torso");
+    for (var i = 0; i < cut; i++) g.removeChild(kids[i]);
+    var url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
+    v.img.onload = function () { v.ok = true; lookPending--; URL.revokeObjectURL(url); frogOnlyGen++; if (PORT.onUpdate) PORT.onUpdate(true); };
+    v.img.onerror = function () { lookPending--; URL.revokeObjectURL(url); };
+    v.img.src = url;
+  }).catch(function () { lookPending--; });
+  return null;
+}
+function mistGhost(img, N, M, Cm, mask) {
+  /* desaturated, blurred, pulled toward the fog, masked */
+  var c = makeCanvas(N, M), x = c.getContext("2d"), m = Math.max(8, Math.round(N / 7)), sm = makeCanvas(m, m), sx = sm.getContext("2d");
+  sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = "high"; sx.drawImage(img, 0, 0, m, m);
+  var d = sx.getImageData(0, 0, m, m), px = d.data;
+  for (var i = 0; i < px.length; i += 4) {
+    var L = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11);
+    for (var k = 0; k < 3; k++) { var v = px[i + k] + (L - px[i + k]) * 0.45; px[i + k] = v + (Cm.fog[k] - v) * 0.25; }
+  }
+  sx.putImageData(d, 0, 0);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.globalAlpha = Cm.dark ? 0.5 : 0.55; x.drawImage(sm, 0, 0, N, N); x.globalAlpha = 1;
+  if (mask) mask(x, N, M);
+  return c;
+}
+function mistMask(x, N, M) {
+  x.globalCompositeOperation = "destination-out";
+  var g = x.createLinearGradient(0, N * 0.62, 0, N * 1.0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.92)");
+  x.fillStyle = g; x.fillRect(0, N * 0.62, N, M);
+  x.globalCompositeOperation = "source-over";
+}
+function glyphFrog(src, A, cols, s, Cm, seedKey) {
+  var N = Math.round(A * s), key = "gf2|" + src.id + "|" + N + "|" + cols + "|" + rgbs(Cm.fog) + rgbs(Cm.ink), lk = "gf2|" + src.id + "|" + N + "|" + cols;
+  var img = frogOnlyImage(src); if (!img) return null;
+  return sCacheDrag(key, lk, function () {
+    var M = Math.round(N * 1.22), c = makeCanvas(N, M), x = c.getContext("2d");
+    x.drawImage(mistGhost(img, N, M, Cm, mistMask), 0, 0);
+    x.font = "100px " + FM; var adv = x.measureText("M").width / 100 || 0.6;
+    var cw = N / cols, fsz = cw / adv, chh = fsz * 1.0, rows = Math.floor(N / chh);
+    var SS = 4, W2 = cols * SS, H2 = rows * SS, sm = makeCanvas(W2, H2), sx = sm.getContext("2d");
+    sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = "high"; sx.drawImage(img, 0, 0, W2, H2);
+    var d = sx.getImageData(0, 0, W2, H2).data, r = rng("glyph" + seedKey), fogL = toLab(rgbHex(Cm.fog)), inkC = Cm.ink;
+    var cells = new Array(rows * cols);
+    for (var gy = 0; gy < rows; gy++) for (var gx = 0; gx < cols; gx++) {
+      var R = 0, G = 0, B = 0, A2 = 0, nv = 0, cream = 0, n = SS * SS;
+      for (var yy = 0; yy < SS; yy++) for (var xx = 0; xx < SS; xx++) {
+        var o = ((gy * SS + yy) * W2 + gx * SS + xx) * 4, a = d[o + 3] / 255; if (a < 0.5) continue;
+        A2++; if (isNavy(d, o)) { nv++; continue; }
+        if (d[o] > 230 && d[o + 1] > 220 && d[o + 2] > 185) cream++;
+        R += d[o]; G += d[o + 1]; B += d[o + 2];
+      }
+      var fill = A2 - nv;
+      cells[gy * cols + gx] = { cov: A2 / n, nav: nv / n, cream: fill ? cream / fill : 0, c: fill ? [R / fill, G / fill, B / fill] : null };
+    }
+    function navAt(gx, gy) { var q = gx >= 0 && gy >= 0 && gx < cols && gy < rows ? cells[gy * cols + gx] : null; return q ? q.nav : 0; }
+    x.font = fsz.toFixed(2) + "px " + FM; x.textBaseline = "top";
+    var DR = " .:-=+*#%@";
+    for (gy = 0; gy < rows; gy++) for (gx = 0; gx < cols; gx++) {
+      var q = cells[gy * cols + gx]; if (!q || q.cov < 0.25) continue;
+      var v = gy / (rows - 1), keep = v > 0.62 ? 1 - (v - 0.62) / 0.38 * 0.95 : 1, dy = 0;
+      if (r() > keep) { if (r() < 0.3) dy = 1 + Math.floor(r() * 4); else continue; }
+      var ch, col, al;
+      if (q.nav >= 0.4) {
+        /* pupils, mouth and the outline: blobs densest, lines a continuous run */
+        var solid = navAt(gx - 1, gy) >= 0.4 && navAt(gx + 1, gy) >= 0.4 && navAt(gx, gy - 1) >= 0.4 && navAt(gx, gy + 1) >= 0.4;
+        if (Cm.dark) { if (solid) continue; ch = "+"; col = mixRgb(inkC, Cm.fog, 0.55); al = 0.6; }   /* on night fog the dark parts stay dark */
+        else { ch = solid ? "@" : "#"; col = inkC; al = 0.95; }
+      } else if (q.cream > 0.6) {
+        /* eye whites and cream: kept clear (the palest mark at most on dark fog) */
+        if (!Cm.dark) continue; ch = "%"; col = inkC; al = 0.9;
+      } else if (q.c) {
+        var lab = toLab(rgbHex(q.c.map(Math.round))), diff = Math.hypot(lab[0] - fogL[0], (lab[1] - fogL[1]) * 1.6, (lab[2] - fogL[2]) * 1.6);
+        var dens = clamp01(diff / 0.42) * Math.min(1, q.cov * 1.4);
+        var ci = Math.max(1, Math.min(7, Math.round(dens * 7))); ch = DR[ci];
+        /* the frog's own colour, kept saturated, pushed away from the fog's lightness */
+        var Lt = Cm.dark ? Math.max(lab[0], fogL[0] + 0.32) : Math.min(lab[0] * 0.72, fogL[0] - 0.36);
+        col = labToRgb([Lt, lab[1] * 0.85, lab[2] * 0.85]); al = 0.62 + 0.3 * dens;
+      } else continue;
+      x.globalAlpha = dy ? al * 0.5 : al * Math.max(0.35, keep);
+      x.fillStyle = rgbs(col); x.fillText(ch, gx * cw, (gy + dy) * chh);
+    }
+    x.globalAlpha = 1; return c;
+  }, "mist-glyphs@" + N);
+}
+function mistSeal(src, D, s, Cm, seedKey) {
+  var N = Math.round(D * s), key = "ms|" + src.id + "|" + N + "|" + rgbs(Cm.fog) + rgbs(Cm.ink);
+  var img = frogOnlyImage(src); if (!img) return null;
+  return sCacheDrag(key, "ms|" + src.id + "|" + N, function () {
+    var c = makeCanvas(N, N), x = c.getContext("2d");
+    var gh = mistGhost(img, N, N, { fog: Cm.fog, dark: Cm.dark }, null);
+    x.globalAlpha = 1; x.drawImage(gh, 0, 0); x.drawImage(gh, 0, 0);
+    x.font = (N / 22).toFixed(1) + "px " + FM; x.textBaseline = "middle"; x.textAlign = "center"; x.fillStyle = rgbs(Cm.ink);
+    var r = rng("seal" + seedKey), R0 = N * 0.455, n = 54;
+    for (var i = 0; i < n; i++) { var t = i / n * Math.PI * 2; x.globalAlpha = 0.45 + r() * 0.4; x.fillText(RAMP[3 + Math.floor(r() * 7)], N / 2 + R0 * Math.cos(t), N / 2 + R0 * Math.sin(t)); }
+    x.globalAlpha = 1; return c;
+  }, "mist-seal@" + N);
+}
+function fogLayer(W, H, Cm, seed, which) {
+  var key = "fog|" + W + "x" + H + "|" + rgbs(Cm.fog) + rgbs(Cm.fog2) + "|" + seed + "|" + which;
+  return sCacheDrag(key, "fog|" + W + "x" + H + "|" + which, function () {
+    var w = Math.max(8, Math.round(W / 6)), h = Math.max(8, Math.round(H / 6)), c = makeCanvas(w, h), x = c.getContext("2d"), r = rng("fog" + seed + which);
+    if (!which) { x.fillStyle = rgbs(Cm.fog); x.fillRect(0, 0, w, h); }
+    var n = which ? 14 : 22;
+    for (var i = 0; i < n; i++) {
+      var px = r() * w, py = r() * h, rr = (0.18 + r() * 0.35) * Math.max(w, h), col = r() < 0.55 ? Cm.fog2 : (Cm.dark ? mixRgb(Cm.fog, [0, 0, 0], 0.3) : mixRgb(Cm.fog, [255, 255, 255], 0.6));
+      var g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, rgba(col, which ? 0.32 : 0.45)); g.addColorStop(1, rgba(col, 0));
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+    }
+    if (!which) {
+      var vg = x.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.75);
+      vg.addColorStop(0, rgba(Cm.edge, 0)); vg.addColorStop(1, rgba(Cm.edge, 0.75)); x.fillStyle = vg; x.fillRect(0, 0, w, h);
+    }
+    return c;
+  }, "fog");
+}
+function mistLayer(W, H, Cm, seed, which, fsz) {
+  var key = "ml|" + W + "x" + H + "|" + rgbs(Cm.ink) + "|" + seed + "|" + which;
+  return sCacheDrag(key, "ml|" + W + "x" + H + "|" + which, function () {
+    var c = makeCanvas(W, H), x = c.getContext("2d"), r = rng("mist" + seed + which), n = Math.round(W * H / (fsz * fsz * 26));
+    x.font = fsz.toFixed(1) + "px " + FM; x.textBaseline = "top"; x.fillStyle = rgbs(Cm.ink);
+    for (var i = 0; i < n; i++) { x.globalAlpha = 0.12 + r() * (which ? 0.25 : 0.35); x.fillText(RAMP[1 + Math.floor(r() * 6)], r() * W, r() * H); }
+    return c;
+  }, "mist-layer");
+}
+function veiledWord(ctx, s, Cm, P, word, b) {
+  var wt = 200 + Math.round(P.weight / 900 * 100), N = Math.round(b[2] * s), M = Math.round(b[3] * s * 1.15);
+  var c = makeCanvas(N, M), x = c.getContext("2d");
+  x.setTransform(s, 0, 0, s, 0, 0); x.fillStyle = rgbs(Cm.ink);
+  x.font = wt + " 100px " + FD; var chars = Array.from(word), sp0 = 16;
+  var nat = trackWidth(x, word, sp0), asc = x.measureText(word).actualBoundingBoxAscent || 72, fs = Math.min(100 * b[2] / nat, 100 * b[3] / asc);
+  x.font = wt + " " + fs.toFixed(1) + "px " + FD; trackText(x, word, b[2] / 2, asc * fs / 100, sp0 * fs / 100, "center");
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "destination-out";
+  var g = x.createLinearGradient(0, M * 0.25, 0, M * 0.9); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.82)");
+  x.fillStyle = g; x.fillRect(0, 0, N, M);
+  var g2 = x.createLinearGradient(N * 0.7, 0, N, 0); g2.addColorStop(0, "rgba(0,0,0,0)"); g2.addColorStop(1, "rgba(0,0,0,.45)"); x.fillStyle = g2; x.fillRect(0, 0, N, M);
+  blit(ctx, s, c, b[0], b[1], b[2], b[3] * 1.15, true);
+  return b[1] + asc * fs / 100;
+}
+function mRing(ctx, Cm, P, r) {
+  ctx.lineWidth = 1.5; ctx.strokeStyle = rgbs(Cm.soft); ctx.beginPath(); ctx.arc(r[0], r[1], r[2], 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = rgbs(Cm.ink); ctx.textAlign = "center"; fitFont(ctx, String(P.denom), r[2] * 1.3, r[2] * 0.8, "300 ", FD);
+  var asc = ctx.measureText("0").actualBoundingBoxAscent || r[2] * 0.5; ctx.fillText(String(P.denom), r[0], r[1] + asc * 0.36);
+  ctx.font = "300 12px " + FD; trackText(ctx, "HOPS", r[0], r[1] + r[2] + 18, 4, "center"); ctx.textAlign = "left";
+}
+function drawMist(ctx, s, st, pal, P, L) {
+  var Cm = mColors(pal), G = mLayout(L.fmt), serial = serialFor(st.seed);
+  ctx.save(); if (G.round) clipRound(ctx);
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  if (L.side === "back") { drawStyleBack(ctx, s, st, pal, P, L, "mist"); ctx.restore(); drawGrainLight(ctx, Cm.dark ? 0.4 : 0.28, false); return; }
+  var src = frogSrc(), A = G.area;
+  var gfc = src && glyphFrog(src, A[2], G.cols, s, Cm, st.seed); if (gfc) blit(ctx, s, gfc, A[0], A[1], A[2], A[2] * 1.22, true);
+  ctx.fillStyle = rgbs(Cm.ink);
+  if (G.round) {
+    veiledWord(ctx, s, Cm, P, pal.mood.n, G.word);
+    ctx.font = "300 18px " + FD; arcText(ctx, "FROGGO MONEY \u00b7 POND NOTE", 450, 450, 396, -Math.PI / 2, 9);
+    if (portInfo) { ctx.font = "300 15px " + FD; arcTextBottom(ctx, PORT.caption(portInfo), 450, 450, 396, Math.PI / 2, 5); }
+    mRing(ctx, Cm, P, [450, 780, 26]);
+    ctx.restore(); drawGrainLight(ctx, Cm.dark ? 0.4 : 0.28, true); stickerFinish(ctx, s); return;
+  }
+  var hx = G.hx || L.fw / 2;
+  ctx.font = "300 22px " + FD; trackText(ctx, "FROGGO MONEY", hx, G.head, 9, "center");
+  ctx.font = "300 15px " + FD; ctx.fillStyle = rgbs(Cm.soft); trackText(ctx, "POND NOTE  \u00b7  " + dateStr(), hx, G.sub, 6, "center");
+  if (portInfo && G.cap) { ctx.font = "300 15px " + FD; var cp = PORT.caption(portInfo), sp0 = fitTracked(ctx, cp, "300", 15, 600, 6); trackText(ctx, cp, G.capx || L.fw / 2, G.cap, sp0, "center"); }
+  veiledWord(ctx, s, Cm, P, pal.mood.n, G.word);
+  var cx = G.word[0] + G.word[2] / 2;
+  ctx.fillStyle = rgbs(Cm.ink); fitFont(ctx, pal.mood.line, G.word[2] * 0.8, 30, "italic 300 ", FS); ctx.textAlign = "center"; ctx.fillText(pal.mood.line, cx, G.line); ctx.textAlign = "left";
+  var nm = namesLine(st);
+  if (nm) { ctx.fillStyle = rgbs(Cm.soft); var sp = fitTracked(ctx, nm, "300", 18, G.word[2], 6); trackText(ctx, nm, cx, G.names, sp, "center"); }
+  if (G.serial) { ctx.font = "300 14px " + FD; ctx.fillStyle = rgbs(Cm.soft); trackText(ctx, serial, L.fmt === "wide" ? G.word[0] : 100, G.serial, 6, "left"); }
+  mRing(ctx, Cm, P, G.ring);
+  ctx.restore(); drawGrainLight(ctx, Cm.dark ? 0.4 : 0.28, false);
+}
+/* per-frame mist: fog under the static layer, glyph mist over it; only drawImage here */
+function mistUnder(R, ctx, s, pal, L, t, st) {
+  var Cm = mColors(pal), cw = R.c.width, ch = R.c.height;
+  var a = fogLayer(cw, ch, Cm, st.seed, 0), b = fogLayer(cw, ch, Cm, st.seed, 1);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(a, 0, 0, cw, ch);
+  var dx = Math.sin(t * 0.00006) * cw * 0.05, dy = Math.cos(t * 0.00004) * ch * 0.02;
+  ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 0.0002); ctx.drawImage(b, dx - cw * 0.06, dy - ch * 0.03, cw * 1.12, ch * 1.06); ctx.globalAlpha = 1;
+}
+function mistOver(R, ctx, s, pal, L, t, st) {
+  var Cm = mColors(pal), cw = R.c.width, ch = R.c.height, G = mLayout(L.fmt), fsz = G.area[2] / G.cols / 0.6 * s;
+  var m1 = mistLayer(cw, ch, Cm, st.seed, 0, fsz), m2 = mistLayer(cw, ch, Cm, st.seed, 1, fsz * 1.3);
+  var y1 = (t * 0.004 * s) % ch, x2 = Math.sin(t * 0.00012) * 14 * s;
+  ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 0.0005); ctx.drawImage(m1, 0, -y1); ctx.drawImage(m1, 0, ch - y1);
+  ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 0.00031 + 1); ctx.drawImage(m2, x2, 0);
+  ctx.globalAlpha = 1;
+}
+
+/* ===== backs, shared by the three styles ===== */
+function backGeo(fmt) {
+  if (fmt === "wide") return { head: [44, 44, 1712, 100], names: 196, map: [150, 236, 840, 440], seal: [1130, 330, 92], qr: { x: 1290, y: 196, s: 400, capY: 640 }, led: [1060, 700, 680, 46] };
+  return { head: [44, 44, 992, 104], names: 206, map: [150, 260, 800, 470], seal: [250, 950, 104], qr: { x: 610, y: 812, s: 340, capY: 1196 }, led: [90, 1120, 440, 52] };
+}
+function styleBackLayout(L) {
+  var g = backGeo(L.fmt);
+  L.map = { x: g.map[0], y: g.map[1], w: g.map[2], h: g.map[3] };
+  L.qr = g.qr; L.geo = g;
+}
+function drawStyleBack(ctx, s, st, pal, P, L, style) {
+  var g = L.geo, mp = L.map, B = style === "brutalist" ? bColors(pal) : null, Cp = style === "pop" ? popColors(pal) : null, Cm = style === "mist" ? mColors(pal) : null;
+  var ink = B ? B.ink : Cp ? Cp.word : Cm.ink, inkS = rgbs(ink), serial = serialFor(st.seed), fw = L.fw;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  // header
+  if (B) {
+    ctx.lineWidth = 18; ctx.strokeStyle = rgbs(B.black); ctx.strokeRect(24, 24, fw - 48, L.fh - 48);
+    bSlab(ctx, B, g.head); ctx.fillStyle = rgbs(B.knock); ctx.font = "900 62px " + FD; trackText(ctx, "FROGGO MONEY", g.head[0] + 24, g.head[1] + 74, 2, "left");
+    ctx.font = "900 30px " + FD; trackText(ctx, "POND NOTE \u00b7 CC0 \u00b7 " + serial, g.head[0] + g.head[2] - 24, g.head[1] + 64, 4, "right");
+  } else {
+    ctx.fillStyle = inkS; ctx.font = (Cm ? "300 " : "800 ") + (Cm ? 22 : 26) + "px " + FD;
+    trackText(ctx, "FROGGO MONEY \u00b7 POND NOTE \u00b7 CC0", fw / 2, g.head[1] + 46, Cm ? 9 : 6, "center");
+    ctx.font = (Cm ? "300 " : "700 ") + "16px " + FD; trackText(ctx, serial + "  \u00b7  " + dateStr(), fw / 2, g.head[1] + 80, 5, "center");
+  }
+  var nm = namesLine(st);
+  if (nm) { ctx.fillStyle = inkS; var sp = fitTracked(ctx, nm, B ? "900" : Cm ? "300" : "800", B ? 30 : 24, mp.w + 120, 5); trackText(ctx, nm, mp.x + mp.w / 2, g.names, sp, "center"); }
+  // map
+  var px = mp.x + st.x / 100 * mp.w, py = mp.y + (1 - st.y / 100) * mp.h;
+  if (Cp) { ctx.fillStyle = "#ffffff"; ctx.fillRect(mp.x - 16, mp.y - 16, mp.w + 32, mp.h + 32); }
+  var lineCol = Cp ? "#111" : inkS;
+  ctx.globalAlpha = Cm ? 0.35 : 1;
+  ctx.lineWidth = B ? 3 : Cm ? 1 : 2; ctx.strokeStyle = lineCol;
+  for (var i = 1; i < 10; i++) { ctx.globalAlpha = Cm ? 0.18 : B ? (i === 5 ? 1 : 0.5) : 0.25; ctx.beginPath(); ctx.moveTo(mp.x + i / 10 * mp.w, mp.y); ctx.lineTo(mp.x + i / 10 * mp.w, mp.y + mp.h); ctx.moveTo(mp.x, mp.y + i / 10 * mp.h); ctx.lineTo(mp.x + mp.w, mp.y + i / 10 * mp.h); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.lineWidth = B ? 18 : Cm ? 1.5 : 6; ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+  // crosshair
+  ctx.lineWidth = B ? 8 : Cm ? 1 : 4; ctx.strokeStyle = B ? rgbs(B.black) : Cp ? rgbs(Cp.shadow) : rgbs(Cm.soft);
+  ctx.beginPath(); ctx.moveTo(mp.x, py); ctx.lineTo(mp.x + mp.w, py); ctx.moveTo(px, mp.y); ctx.lineTo(px, mp.y + mp.h); ctx.stroke();
+  // axes
+  ctx.fillStyle = inkS; ctx.font = (B ? "900 " : Cm ? "300 " : "800 ") + "18px " + FD;
+  trackText(ctx, "COOL", mp.x, mp.y + mp.h + (B ? 40 : 34), 5, "left"); trackText(ctx, "WARM", mp.x + mp.w, mp.y + mp.h + (B ? 40 : 34), 5, "right");
+  ctx.save(); ctx.translate(mp.x - (B ? 26 : 22), mp.y + mp.h); ctx.rotate(-Math.PI / 2); trackText(ctx, "QUIET", 0, 0, 5, "left"); trackText(ctx, "LOUD", mp.h, 0, 5, "right"); ctx.restore();
+  // moods
+  MOODS.forEach(function (m, k) {
+    var x = mp.x + m.x / 100 * mp.w, y = mp.y + (1 - m.y / 100) * mp.h, cur = k === pal.idx, right = m.x > 80;
+    if (B) { var q = cur ? 30 : 16; ctx.fillStyle = cur ? rgbs(B.accent) : rgbs(B.black); ctx.fillRect(x - q / 2, y - q / 2, q, q); if (cur) { ctx.lineWidth = 6; ctx.strokeStyle = rgbs(B.black); ctx.strokeRect(x - q / 2, y - q / 2, q, q); } }
+    else if (Cp) { ctx.fillStyle = cur ? rgbs(Cp.shadow) : rgbs(Cp.ways[k % 4][1]); ctx.beginPath(); ctx.arc(x, y, cur ? 18 : 10, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#111"; ctx.stroke(); }
+    else { ctx.strokeStyle = inkS; ctx.lineWidth = 1.2; [cur ? 6 : 3, cur ? 13 : 0, cur ? 21 : 0].forEach(function (rr) { if (rr) { ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke(); } }); }
+    ctx.fillStyle = Cp ? "#111" : inkS; ctx.font = (cur ? (Cm ? "500 " : "900 ") : (Cm ? "300 " : B ? "800 " : "700 ")) + (cur ? 20 : 16) + "px " + FD;
+    var off = cur ? 30 : 18; trackText(ctx, m.n, right ? x - off : x + off, y + 6, 3, right ? "right" : "left");
+  });
+  // seal
+  var se = g.seal, src = frogSrc();
+  if (B) { var S = se[2] * 2; bPortrait(ctx, s, B, [se[0] - se[2], se[1] - se[2], S]); }
+  else {
+    ctx.save(); ctx.beginPath(); ctx.arc(se[0], se[1], se[2], 0, Math.PI * 2);
+    if (Cp) { ctx.fillStyle = rgbs(Cp.ways[0][2]); ctx.fill(); ctx.clip(); if (src) blit(ctx, s, popPanel(src, Math.round(se[2] * 2 * s), Cp.ways[0], 0, s), se[0] - se[2], se[1] - se[2], se[2] * 2, se[2] * 2, false); }
+    else { ctx.clip(); var msc = src && mistSeal(src, se[2] * 2, s, Cm, st.seed); if (msc) blit(ctx, s, msc, se[0] - se[2], se[1] - se[2], se[2] * 2, se[2] * 2, true); }
+    ctx.restore();
+    ctx.lineWidth = Cp ? 6 : 1.2; ctx.strokeStyle = Cp ? "#111" : rgbs(Cm.soft); ctx.beginPath(); ctx.arc(se[0], se[1], se[2], 0, Math.PI * 2); ctx.stroke();
+    if (Cm) { ctx.beginPath(); ctx.arc(se[0], se[1], se[2] + 8, 0, Math.PI * 2); ctx.globalAlpha = 0.5; ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+  // ledger
+  var lg = g.led; ctx.fillStyle = inkS;
+  if (B) { bSlab(ctx, B, [lg[0], lg[1] - 30, 300, 40]); ctx.fillStyle = rgbs(B.knock); ctx.font = "900 26px " + FD; trackText(ctx, "PASSED ALONG BY", lg[0] + 12, lg[1], 4, "left"); }
+  else { ctx.font = (Cm ? "300 " : "800 ") + "18px " + FD; trackText(ctx, "PASSED ALONG BY", lg[0], lg[1], 5, "left"); }
+  for (var l = 1; l <= 3; l++) {
+    var ly = lg[1] + l * lg[3] + (B ? 6 : 0);
+    ctx.fillStyle = inkS; ctx.font = (B ? "900 28px " : Cm ? "300 24px " : "800 26px ") + FD; ctx.fillText(String(l), lg[0], ly);
+    if (Cp) { ctx.fillStyle = "#ffffff"; ctx.fillRect(lg[0] + 30, ly - 28, lg[2] - 30, 34); ctx.lineWidth = 3; ctx.strokeStyle = "#111"; ctx.strokeRect(lg[0] + 30, ly - 28, lg[2] - 30, 34); }
+    else { ctx.fillStyle = inkS; ctx.fillRect(lg[0] + 30, ly + 2, lg[2] - 30, B ? 8 : 1.2); }
+  }
+  // QR frame (the panel itself is painted after everything else)
+  var qb = L.qr;
+  if (B) { ctx.fillStyle = rgbs(B.black); ctx.fillRect(qb.x - 22, qb.y - 22, qb.s + 44, qb.s + 44); bSlab(ctx, B, [qb.x - 22, qb.capY - 34, qb.s + 44, 48]); ctx.fillStyle = rgbs(B.knock); ctx.font = "900 24px " + FD; trackText(ctx, "SCAN TO OPEN THIS NOTE", qb.x + qb.s / 2, qb.capY, 4, "center"); }
+  else if (Cp) { ctx.fillStyle = rgbs(Cp.shadow); ctx.fillRect(qb.x - 6, qb.y - 6, qb.s + 24, qb.s + 24); ctx.fillStyle = "#111"; ctx.fillRect(qb.x - 10, qb.y - 10, qb.s + 20, qb.s + 20); ctx.fillStyle = Cp ? rgbs(Cp.word) : inkS; ctx.font = "800 20px " + FD; trackText(ctx, "SCAN TO OPEN THIS NOTE", qb.x + qb.s / 2, qb.capY, 4, "center"); }
+  else { ctx.lineWidth = 1.2; ctx.strokeStyle = rgbs(Cm.soft); ctx.strokeRect(qb.x - 12, qb.y - 12, qb.s + 24, qb.s + 24); ctx.fillStyle = inkS; ctx.font = "300 17px " + FD; trackText(ctx, "SCAN TO OPEN THIS NOTE", qb.x + qb.s / 2, qb.capY, 6, "center"); }
+  // numeral
+  var num = String(P.denom);
+  if (B) bNumeral(ctx, B, P, L.fmt === "wide" ? [1038, 452, 130] : [400, 820, 130], 0);
+  else if (Cp) popDisc(ctx, Cp, P, L.fmt === "wide" ? [1110, 530, 62] : [520, 860, 64]);
+  else mRing(ctx, Cm, P, L.fmt === "wide" ? [1110, 520, 34] : [520, 890, 34]);
+}
+
 /* ---------- formats + layouts ---------- */
 var FORMATS = {
   note:    { w: 1080, h: 1350, back: true,  label: "Note",    maxw: 560 },
@@ -514,6 +1115,7 @@ function layoutFor(fmt, side) {
   var L = layoutBase(fmt, side);
   if (L.round && !L.arcs) L.arcs = [{ font: "700 30px", text: TH.noteTitle, r: 332, sp: 8 }, { font: "500 17px", text: TH.noteKind + " \u00b7 {date}", r: 304, sp: 4 }];
   if (TH.layout) TH.layout(L);
+  if (state.style && STYLES.indexOf(state.style) >= 0) { L.style = state.style; L.ros = null; if (side === "back") styleBackLayout(L); }
   return L;
 }
 
@@ -1006,6 +1608,7 @@ function drawBack(ctx, s, st, pal, P, L) {
 
 function drawStatic(ctx, s, st, pal, P, L) {
   ctx.setTransform(s, 0, 0, s, 0, 0);
+  if (L.style) { (L.style === "brutalist" ? drawBrutalist : L.style === "pop" ? drawPop : drawMist)(ctx, s, st, pal, P, L); return; }
   if (L.round) {
     ctx.save(); ctx.beginPath(); ctx.arc(450, 450, 446, 0, Math.PI * 2); ctx.clip();
     drawBandRound(ctx, s, P, pal);
@@ -1041,7 +1644,7 @@ function drawStatic(ctx, s, st, pal, P, L) {
 function Renderer(canvas) { this.c = canvas; this.ctx = canvas.getContext("2d"); this.aura = null; this.stat = null; this.ros = null; this.key = ""; this.rkey = ""; }
 Renderer.prototype.ensure = function (st, pal, P, L) {
   var c = this.c, s = c.width / L.fw;
-  var key = [c.width, c.height, L.fmt, L.side, st.x, st.y, st.forName, st.fromName, st.seed, portKey(), fontsGen, L.side === "back" ? frontLink() : ""].join("|");
+  var key = [c.width, c.height, L.fmt, L.side, st.x, st.y, st.forName, st.fromName, st.seed, portKey(), fontsGen, L.side === "back" ? frontLink() : "", L.style || ""].join("|");
   if (L.ros) {
     var rkey = [c.width, L.fmt, P.petals, P.curves, P.amp.toFixed(1), P.spread.toFixed(2), pal.ink.join(), pal.accent.join(), pal.dark].join("|");
     if (rkey !== this.rkey) {
@@ -1066,6 +1669,11 @@ Renderer.prototype.draw = function (st, pal, P, L, t, foil, marker) {
   ctx.clearRect(0, 0, cw, ch);
   ctx.save();
   if (L.round) { ctx.beginPath(); ctx.arc(cw / 2, ch / 2, cw * 446 / 900, 0, Math.PI * 2); ctx.clip(); }
+  if (L.style) {
+    if (L.style === "mist") mistUnder(this, ctx, s, pal, L, t, st);
+    ctx.drawImage(this.stat, 0, 0);
+    if (L.style === "mist") mistOver(this, ctx, s, pal, L, t, st);
+  } else {
   var aw = Math.round(L.fw / 8), ah = Math.round(L.fh / 8);
   if (!this.aura || this.aura.width !== aw || this.aura.height !== ah) this.aura = makeCanvas(aw, ah);
   var a = this.aura.getContext("2d");
@@ -1104,6 +1712,7 @@ Renderer.prototype.draw = function (st, pal, P, L, t, foil, marker) {
     ctx.globalCompositeOperation = "overlay"; ctx.globalAlpha = foil.a; ctx.fillStyle = fg; ctx.fillRect(0, 0, cw, ch);
     ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = (pal.dark ? 0.16 : 0.1) * foil.a / 0.5; ctx.fillRect(0, 0, cw, ch);
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  }
   }
   if (L.side === "back" && L.qr) this.qr = paintQR(ctx, s, L.qr, frontLink());
   ctx.restore();
@@ -1189,6 +1798,13 @@ if (lookRow && LOOKS.length) [""].concat(LOOKS).forEach(function (k) {
   b.addEventListener("click", function () { if (state.look !== k) { state.look = k; changed(); } });
   lookRow.appendChild(b); lookBtns.push(b);
 });
+var styleBtns = [], styleRow = document.getElementById("styles");
+if (styleRow && STYLES.length) [""].concat(STYLES).forEach(function (k) {
+  var b = document.createElement("button"); b.type = "button"; b.className = "seg"; b.textContent = k ? STYLE_NAMES[k] : "Classic";
+  b.setAttribute("aria-pressed", "false"); b.dataset.style = k;
+  b.addEventListener("click", function () { if (state.style !== k) { state.style = k; changed(); } });
+  styleRow.appendChild(b); styleBtns.push(b);
+});
 function applyCard() {
   var F = FORMATS[state.fmt];
   card.style.setProperty("--ar", (F.w / F.h).toFixed(4));
@@ -1224,7 +1840,7 @@ MOODS.forEach(function (m) {
 });
 var forIn = document.getElementById("for"), fromIn = document.getElementById("from"), hintEl = document.getElementById("hint");
 function titleCase(s) { return s.charAt(0) + s.slice(1).toLowerCase(); }
-function lookWords() { return state.look ? ", in the " + LOOK_NAMES[state.look] + " look" : ""; }
+function lookWords() { return state.style ? ", in the " + STYLE_NAMES[state.style] + " style" : state.look ? ", in the " + LOOK_NAMES[state.look] + " look" : ""; }
 function describe() {
   var F = FORMATS[state.fmt], mood = titleCase(pal.mood.n), names = "", A = TH.aria;
   if (state.forName.trim()) names += ", for " + state.forName.trim();
@@ -1243,6 +1859,8 @@ function updateDom() {
   chipBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", i === pal.idx ? "true" : "false"); });
   fmtBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", FORMAT_KEYS[i] === state.fmt ? "true" : "false"); });
   lookBtns.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.look === state.look ? "true" : "false"); });
+  styleBtns.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.style === state.style ? "true" : "false"); });
+  if (lookRow && LOOKS.length) lookRow.hidden = !!state.style;
   var hasBack = FORMATS[state.fmt].back;
   flipBtn.hidden = !hasBack; flipBtn.textContent = side() === "back" ? "See front" : "Flip";
   if (hintEl.textContent) hintEl.textContent = hasBack ? "Drag across the note. Tap it to flip." : "Drag across the note.";
@@ -1347,12 +1965,12 @@ function exportCanvas(fmt, sd, width, foil) {
 }
 function isSticker() { return state.fmt === "sticker"; }
 function exportBlob(type, q) { return new Promise(function (res) { try { exportCanvas().toBlob(function (b) { res(b); }, type || "image/png", q); } catch (e) { res(null); } }); }
-function fileName(ext) { return TH.fileStem + "-" + pal.mood.n.toLowerCase() + (state.look ? "-" + state.look : "") + (state.fmt !== "note" ? "-" + state.fmt : "") + (side() === "back" ? "-back" : "") + "." + (ext || "png"); }
+function fileName(ext) { return TH.fileStem + "-" + pal.mood.n.toLowerCase() + (state.style ? "-" + state.style : state.look ? "-" + state.look : "") + (state.fmt !== "note" ? "-" + state.fmt : "") + (side() === "back" ? "-back" : "") + "." + (ext || "png"); }
 /* The share sheet has to open straight from the tap (Safari drops it after an async gap),
    so a small image of what is showing is made ahead of time, a moment after each change.
    Stickers go as PNG so the transparent corners survive. */
 var shareFile = null, shareKey = "", shareT = 0, bootDone = false;
-function stateKey() { return Math.round(state.x) + "," + Math.round(state.y) + "|" + state.forName.trim() + "|" + state.fromName.trim() + "|" + state.seed + "|" + state.fmt + "|" + side() + "|" + state.look + "|" + fontsGen + "|" + portKey(); }
+function stateKey() { return Math.round(state.x) + "," + Math.round(state.y) + "|" + state.forName.trim() + "|" + state.fromName.trim() + "|" + state.seed + "|" + state.fmt + "|" + side() + "|" + state.look + "|" + state.style + "|" + fontsGen + "|" + portKey(); }
 function makeShareFile() {
   var k = stateKey(), png = isSticker();
   return exportBlob(png ? "image/png" : "image/jpeg", png ? undefined : 0.9).then(function (b) {
@@ -1369,7 +1987,8 @@ function hashFor(back) {
   if (state.fromName.trim()) h += "&from=" + encodeURIComponent(state.fromName.trim());
   h += "&s=" + state.seed;
   if (state.g) h += "&g=" + state.g;
-  if (state.look) h += "&k=" + state.look;
+  if (state.look && !state.style) h += "&k=" + state.look;
+  if (state.style) h += "&y=" + state.style;
   if (state.fmt !== "note") h += "&f=" + state.fmt;
   if (back) h += "&b=1";
   return h;
@@ -1579,6 +2198,7 @@ function stepPortrait(d) {
   pair[0].addEventListener("keydown", function (e) { if (e.key === "ArrowLeft") { e.preventDefault(); stepPortrait(-1); } else if (e.key === "ArrowRight") { e.preventDefault(); stepPortrait(1); } });
 });
 window.__moodState = function () { return { g: state.g, n: portInfo ? portInfo.n : 0, fmt: state.fmt, back: state.back, look: state.look }; };
+window.__moodStyles = function () { return { computes: styleStats.computes, ms: styleStats.ms }; };
 window.__moodLooks = function () { return { computes: lookStats.computes, ms: lookStats.ms, pending: lookPending }; };
 Promise.all([fontsP, dataP]).then(function () { fontsGen++; bootDone = true; changed(false); writeHash(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fontsGen++; dirty = true; kick(); });
