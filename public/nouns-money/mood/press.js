@@ -126,7 +126,7 @@ function serialFor(seed) {
    froggos: a numbered set of square SVG portraits plus a catalog, drawn as vectors. */
 var portInfo = null, imgFailed = false;
 var PORT = makePortrait(TH.portrait);
-function portKey() { return portInfo ? portInfo.id + (PORT.drawable(portInfo) ? "+" : "-") + (state.look && !state.style ? state.look + lookGen : "") + (state.style === "mist" ? "m" + frogOnlyGen : "") : ""; }
+function portKey() { return portInfo ? portInfo.id + (PORT.drawable(portInfo) ? "+" : "-") + (state.look && !state.style ? state.look + lookGen : "") + (state.style === "mist" || state.style === "atascii" ? "m" + frogOnlyGen : "") : ""; }
 function buildPortrait() { portInfo = PORT.isLoaded() ? PORT.select(state) : null; }
 function makePortrait(o) { return o.type === "froggos" ? froggoPortrait(o) : nounPortrait(o); }
 var BANNED = /\b(bet|wager|win|jackpot|odds|lucky|payout|prize|stake|invest|return|profit|yield|buy|price|value|worth|legal tender|redeem|bill)\b/i;
@@ -235,7 +235,11 @@ function froggoPortrait(o) {
       if (i.line && !BANNED.test(i.line)) t += " " + i.line;
       t += failed && !i.cache.ok ? " The portrait could not load this time, so the window is empty." : " The serial picks the Froggo unless you choose one, and anyone who opens your link sees the same frog.";
       if (LOOKS.length) t += " The looks are drawn in your browser from the original portraits, which are never changed.";
-      if (STYLES.length) t += " The note itself comes in four styles: Classic, Brutalist, Pop and Mist.";
+      if (STYLES.length) {
+        var sn = ["Classic"].concat(STYLES.map(function (k) { return STYLE_NAMES[k]; }));
+        t += " The note itself comes in " + ["", "one", "two", "three", "four", "five", "six", "seven"][sn.length] + " styles: " + sn.slice(0, -1).join(", ") + " and " + sn[sn.length - 1] + ".";
+        if (STYLES.indexOf("atascii") >= 0) t += " ATASCII is the character set of the 8-bit Atari home computers; the letters and blocks here were drawn for this page.";
+      }
       el.textContent = t;
     }
   };
@@ -448,8 +452,8 @@ function drawLook(ctx, s, src, x, y, side) {
 /* Classic is the engraved banknote above. Each other style owns the ground, ornament,
    composition, type and how the portrait is drawn. Heavy pieces (textures, posterised
    panels, glyph portraits, fog) are cached; the per-frame path only blits canvases. */
-var STYLES = (TH.styles || []).filter(function (k) { return ["brutalist", "pop", "mist"].indexOf(k) >= 0; });
-var STYLE_NAMES = { brutalist: "Brutalist", pop: "Pop", mist: "Mist" };
+var STYLES = (TH.styles || []).filter(function (k) { return ["brutalist", "pop", "mist", "atascii"].indexOf(k) >= 0; });
+var STYLE_NAMES = { brutalist: "Brutalist", pop: "Pop", mist: "Mist", atascii: "ATASCII" };
 var FM = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
 var styleCache = {}, styleOrder = [], styleStats = { computes: 0, ms: {} };
 function sCache(key, make, tag) {
@@ -1043,6 +1047,311 @@ function drawStyleBack(ctx, s, st, pal, P, L, style) {
   else mRing(ctx, Cm, P, L.fmt === "wide" ? [1110, 520, 34] : [520, 890, 34]);
 }
 
+/* ===== ATASCII: the note as an 8-bit home computer text screen ===== */
+/* The 8x8 letters below were drawn for this page (not copied from any ROM); the block
+   graphics are plain geometry. Everything sits on a hard character grid at a whole-number
+   pixel scale, in two tones of one hue. */
+var AT_FONT = {"A":"183c66667e666600","B":"7c66667c66667c00","C":"3c66606060663c00","D":"786c6666666c7800","E":"7e60607c60607e00","F":"7e60607c60606000","G":"3c66606e66663e00","H":"6666667e66666600","I":"3c18181818183c00","J":"0e06060606663c00","K":"666c7870786c6600","L":"6060606060607e00","M":"63777f6b63636300","N":"66767e7e6e666600","O":"3c66666666663c00","P":"7c66667c60606000","Q":"3c6666666e3c0600","R":"7c66667c786c6600","S":"3c66603c06663c00","T":"7e18181818181800","U":"6666666666663c00","V":"66666666663c1800","W":"6363636b7f776300","X":"66663c183c666600","Y":"6666663c18181800","Z":"7e060c1830607e00","0":"3c666e7e76663c00","1":"1838181818187e00","2":"3c66060c18307e00","3":"7e0c180c06663c00","4":"0c1c3c6c7e0c0c00","5":"7e607c0606663c00","6":"3c60607c66663c00","7":"7e060c1830303000","8":"3c66663c66663c00","9":"3c66663e060c3800"," ":"0000000000000000",".":"0000000000181800",",":"0000000000181830","'":"1818300000000000","-":"0000007e00000000",":":"0018180018180000","\u00b7":"0000001818000000","/":"060c0c1830306000","?":"3c66060c18001800","!":"1818181818001800","#":"24247e247e242400","\"":"6666660000000000","(":"0c18303030180c00",")":"30180c0c0c183000","[":"3c30303030303c00","]":"3c0c0c0c0c0c3c00","=":"00007e007e000000","+":"0018187e18180000","&":"386c38766c663b00"};
+var AT_ROWS = { note: 50, wide: 20, square: 40, tall: 71, sticker: 40 };
+var atGlyphs = null, atCands = null;
+function atInit() {
+  if (atGlyphs) return;
+  atGlyphs = {};
+  Object.keys(AT_FONT).forEach(function (k) {
+    var h = AT_FONT[k], b = new Uint8Array(64);
+    for (var y = 0; y < 8; y++) { var v = parseInt(h.substr(y * 2, 2), 16); for (var x = 0; x < 8; x++) b[y * 8 + x] = (v >> (7 - x)) & 1; }
+    atGlyphs[k] = b;
+  });
+  var L = function (v) { return v === 3 || v === 4; };
+  var shapes = {
+    full: function () { return 1; }, lh: function (x) { return x < 4; }, bh: function (x, y) { return y >= 4; },
+    q1: function (x, y) { return x < 4 && y < 4; }, q2: function (x, y) { return x >= 4 && y < 4; },
+    q3: function (x, y) { return x < 4 && y >= 4; }, q4: function (x, y) { return x >= 4 && y >= 4; },
+    tl: function (x, y) { return y >= x; }, tr: function (x, y) { return y >= 7 - x; },
+    d1: function (x, y) { return Math.abs(x - y) <= 1; }, d2: function (x, y) { return Math.abs(x - (7 - y)) <= 1; },
+    ball: function (x, y) { return (x - 3.5) * (x - 3.5) + (y - 3.5) * (y - 3.5) <= 10; },
+    hl: function (x, y) { return L(y); }, vl: function (x) { return L(x); },
+    ctl: function (x, y) { return (L(y) && x >= 3) || (L(x) && y >= 3); }, ctr: function (x, y) { return (L(y) && x <= 4) || (L(x) && y >= 3); },
+    cbl: function (x, y) { return (L(y) && x >= 3) || (L(x) && y <= 4); }, cbr: function (x, y) { return (L(y) && x <= 4) || (L(x) && y <= 4); }
+  };
+  Object.keys(shapes).forEach(function (k) { var b = new Uint8Array(64); for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) b[y * 8 + x] = shapes[k](x, y) ? 1 : 0; atGlyphs["B:" + k] = b; });
+  /* the mosaic palette: space and the block shapes, each in normal and inverse video */
+  atCands = []; var seen = {};
+  [" ", "B:lh", "B:bh", "B:q1", "B:q2", "B:q3", "B:q4", "B:tl", "B:tr", "B:d1", "B:d2", "B:ball", "B:hl", "B:vl"].forEach(function (k) {
+    [0, 1].forEach(function (inv) {
+      var b = atGlyphs[k], m = "";
+      for (var i = 0; i < 64; i++) m += b[i] ^ inv;
+      if (seen[m]) return; seen[m] = 1; atCands.push({ k: k, inv: inv, bits: b });
+    });
+  });
+}
+function atChar(c) {
+  c = String(c).toUpperCase();
+  if (AT_FONT[c]) return c;
+  var d = c.normalize ? c.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : c;
+  return AT_FONT[d] ? d : "?";
+}
+/* Atari-style palette: 16 hues x 8 luminances from a small YIQ model */
+function atRGB(h, l) {
+  var Y = 0.05 + l * 0.13, I = 0, Q = 0;
+  if (h > 0) { var a = ((h - 1) / 15) * Math.PI * 2 - 58 * Math.PI / 180, sat = 0.13 + 0.03 * Math.min(l, 7 - l); I = sat * Math.cos(a); Q = sat * Math.sin(a); }
+  return [Y + 0.956 * I + 0.621 * Q, Y - 0.272 * I - 0.647 * Q, Y - 1.106 * I + 1.703 * Q].map(function (v) { return Math.max(0, Math.min(255, Math.round(v * 255))); });
+}
+function atColors(p, st) {
+  var c = strongest(p), r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+  var I = 0.596 * r - 0.274 * g - 0.322 * b, Q = 0.211 * r - 0.523 * g + 0.312 * b, hue = 0;
+  if (Math.hypot(I, Q) > 0.04) { var a = Math.atan2(Q, I) + 58 * Math.PI / 180; hue = 1 + ((Math.round(a / (Math.PI * 2) * 15) % 15) + 15) % 15; }
+  var y = st.y, bgL, fgL, rev = false;
+  if (p.dark) { bgL = 1; fgL = y > 60 ? 7 : 6; }
+  else if (y < 30) { bgL = 6; fgL = 1; rev = true; }
+  else if (y > 70) { bgL = 1; fgL = 7; }
+  else { bgL = 2; fgL = 6; }
+  var bg = atRGB(hue, bgL), fg = atRGB(hue, fgL), t = 0;
+  while (contrast(bg, fg) < 4.5 && t++ < 3) { if (rev) { bgL = Math.min(7, bgL + 1); fgL = Math.max(0, fgL - 1); } else { bgL = Math.max(0, bgL - 1); fgL = Math.min(7, fgL + 1); } bg = atRGB(hue, bgL); fg = atRGB(hue, fgL); }
+  return { hue: hue, bgL: bgL, fgL: fgL, bg: bg, fg: fg, border: atRGB(hue, rev ? Math.max(0, bgL - 2) : Math.max(0, bgL - 1)) };
+}
+var atGeoCache = {};
+function atGeo(cw, ch, fmt) {
+  var key = cw + "x" + ch + fmt; if (atGeoCache[key]) return atGeoCache[key];
+  var cols = 40, rows = AT_ROWS[fmt], k = Math.max(1, Math.floor(Math.min(cw * 0.94 / (cols * 8), ch * 0.94 / (rows * 8))));
+  var g = { cols: cols, rows: rows, k: k, ox: Math.floor((cw - cols * 8 * k) / 2), oy: Math.floor((ch - rows * 8 * k) / 2) };
+  atGeoCache[key] = g; return g;
+}
+/* a text screen buffer */
+function AtScreen(cols, rows) { this.c = cols; this.r = rows; this.g = []; this.inv = new Uint8Array(cols * rows); this.big = []; for (var i = 0; i < cols * rows; i++) this.g.push(" "); }
+AtScreen.prototype.put = function (x, y, str, inv) {
+  if (y < 0 || y >= this.r) return;
+  var ch = Array.from(String(str));
+  for (var i = 0; i < ch.length; i++) { var xx = x + i; if (xx < 0 || xx >= this.c) continue; this.g[y * this.c + xx] = atChar(ch[i]); this.inv[y * this.c + xx] = inv ? 1 : 0; }
+};
+AtScreen.prototype.cell = function (x, y, key, inv) { if (x < 0 || y < 0 || x >= this.c || y >= this.r) return; this.g[y * this.c + x] = key; this.inv[y * this.c + x] = inv ? 1 : 0; };
+AtScreen.prototype.center = function (y, str, inv, x0, w) { x0 = x0 || 0; w = w || this.c; var n = Array.from(str).length; this.put(x0 + Math.floor((w - n) / 2), y, str, inv); };
+AtScreen.prototype.right = function (xr, y, str, inv) { this.put(xr - Array.from(str).length + 1, y, str, inv); };
+AtScreen.prototype.bar = function (y, inv) { for (var x = 0; x < this.c; x++) this.cell(x, y, " ", inv); };
+AtScreen.prototype.bigText = function (x, y, str, k) { var self = this; Array.from(str).forEach(function (c, i) { self.big.push({ x: x + i * k, y: y, ch: atChar(c), k: k }); }); };
+AtScreen.prototype.render = function (bg, fg) {
+  atInit();
+  var W = this.c * 8, H = this.r * 8, cv = makeCanvas(W, H), x = cv.getContext("2d"), id = x.createImageData(W, H), d = id.data, self = this;
+  function px(X, Y, on) { var o = (Y * W + X) * 4, c = on ? fg : bg; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; }
+  for (var cy = 0; cy < this.r; cy++) for (var cx = 0; cx < this.c; cx++) {
+    var b = atGlyphs[this.g[cy * this.c + cx]] || atGlyphs["?"], inv = this.inv[cy * this.c + cx];
+    for (var yy = 0; yy < 8; yy++) for (var xx = 0; xx < 8; xx++) px(cx * 8 + xx, cy * 8 + yy, b[yy * 8 + xx] ^ inv);
+  }
+  this.big.forEach(function (q) {
+    var b = atGlyphs[q.ch] || atGlyphs["?"];
+    for (var yy = 0; yy < 8; yy++) for (var xx = 0; xx < 8; xx++) if (b[yy * 8 + xx])
+      for (var a = 0; a < q.k; a++) for (var c = 0; c < q.k; c++) { var X = q.x * 8 + xx * q.k + c, Y = q.y * 8 + yy * q.k + a; if (X < W && Y < H) px(X, Y, 1); }
+  });
+  x.putImageData(id, 0, 0); return cv;
+};
+/* frog mosaic: 1-bit sample (outlines and dark details on), best block character per cell */
+function atMosaic(n) {
+  var src = frogSrc(); if (!src) return null;
+  var img = frogOnlyImage(src); if (!img) return null;
+  return sCache("atm|" + src.id + "|" + n, function () {
+    atInit();
+    var W = n * 8, c = makeCanvas(W, W), x = c.getContext("2d");
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, W, W);
+    var d = x.getImageData(0, 0, W, W).data, bit = new Uint8Array(W * W), i;
+    for (i = 0; i < W * W; i++) { var o = i * 4; bit[i] = d[o + 3] > 110 && (isNavy(d, o) || lumAt(d, o) < 0.24) ? 1 : 0; }
+    if (n < 24) { /* small mosaics: thicken the lines one pixel so they survive the 8x8 cells */
+      var t = bit.slice();
+      for (var yy = 1; yy < W - 1; yy++) for (var xx = 1; xx < W - 1; xx++) if (t[yy * W + xx]) { bit[yy * W + xx + 1] = 1; bit[(yy + 1) * W + xx] = 1; }
+    }
+    var out = [];
+    for (var cy = 0; cy < n; cy++) for (var cx = 0; cx < n; cx++) {
+      var best = null, be = 99;
+      for (var k = 0; k < atCands.length; k++) {
+        var cd = atCands[k], e = 0;
+        for (var p = 0; p < 64 && e < be; p++) if ((cd.bits[p] ^ cd.inv) !== bit[(cy * 8 + (p >> 3)) * W + cx * 8 + (p & 7)]) e++;
+        if (e < be) { be = e; best = cd; }
+      }
+      out.push(best);
+    }
+    return out;
+  }, "atascii-mosaic@" + n);
+}
+function atPortrait(sc, x0, y0, n) {
+  var m = atMosaic(n);
+  if (!m) { if (!frogSrc() && imgFailed) sc.center(y0 + Math.floor(n / 2), "ERROR- 170", false, x0, n); return; }
+  for (var i = 0; i < m.length; i++) if (m[i].k !== " " || m[i].inv) sc.cell(x0 + (i % n), y0 + Math.floor(i / n), m[i].k, m[i].inv);
+}
+function atWrap(str, w) {
+  var words = String(str).split(" "), lines = [], cur = "";
+  words.forEach(function (wd) {
+    while (wd.length > w) { if (cur) { lines.push(cur); cur = ""; } lines.push(wd.slice(0, w)); wd = wd.slice(w); }
+    if (!cur) cur = wd; else if ((cur + " " + wd).length <= w) cur += " " + wd; else { lines.push(cur); cur = wd; }
+  });
+  if (cur || !lines.length) lines.push(cur);
+  return lines;
+}
+/* the bottom block, as a list of items that can be dropped by priority when space is short */
+function atItems(st, pal, P, w, opt) {
+  var line = pal.mood.line.toUpperCase(), it = [], fr = st.forName.trim(), fm = st.fromName.trim();
+  var cap = portInfo ? (portInfo.name + " \u00b7 " + portInfo.scene).toUpperCase() : "";
+  if (cap && !opt.noCaption) { if (cap.length <= w) it.push({ rows: [cap], pri: 1, center: true }); else { it.push({ rows: [portInfo.name.toUpperCase()], pri: 1, center: true }); it.push({ rows: [portInfo.scene.toUpperCase()], pri: 2, center: true }); } }
+  it.push({ gap: 1, pri: 5 });
+  it.push({ word: true, pri: 0 });
+  it.push({ gap: 1, pri: 5 });
+  it.push({ rows: [P.denom + (+P.denom === 1 ? " HOP" : " HOPS")], pri: 0 });
+  if (fr) it.push({ rows: atWrap("FOR: " + fr.toUpperCase(), w), pri: 0 });
+  if (fm) it.push({ rows: atWrap("FROM: " + fm.toUpperCase(), w), pri: 0 });
+  it.push({ gap: 1, pri: 6 });
+  it.push({ rows: ["10 REM POND NOTE"], pri: 4 });
+  it.push({ rows: atWrap('20 PRINT "' + line + '"', w), pri: 0 });
+  it.push({ rows: ["RUN"], pri: 3 });
+  it.push({ rows: atWrap(line, w), pri: 0 });
+  it.push({ rows: ["READY"], pri: 0 });
+  it.push({ cursor: true, pri: 0 });
+  return it;
+}
+function atItemRows(q, wk) { return q.gap ? q.gap : q.word ? wk : q.cursor ? 1 : q.rows.length; }
+function atFit(items, budget, wk) {
+  var tot = function () { return items.reduce(function (a, q) { return a + atItemRows(q, wk); }, 0); };
+  while (tot() > budget) { var idx = -1, hp = 0; items.forEach(function (q, i) { if (q.pri >= hp && q.pri > 0) { hp = q.pri; idx = i; } }); if (idx < 0) break; items.splice(idx, 1); }
+  return items;
+}
+function atWordK(word, w, maxK) { for (var k = maxK; k >= 1; k--) if (Array.from(word).length * k <= w) return k; return 1; }
+function atLayItems(sc, items, x0, y0, w, word, wk, center) {
+  var y = y0, cur = null;
+  items.forEach(function (q) {
+    if (q.gap) { y += q.gap; return; }
+    if (q.word) { var n = Array.from(word).length * wk; sc.bigText(x0 + Math.floor((w - n) / 2), y, word, wk); y += wk; return; }
+    if (q.cursor) { sc.cell(x0, y, " ", true); cur = [x0, y]; y += 1; return; }
+    q.rows.forEach(function (r) { if (q.center && center) sc.center(y, r, false, x0, w); else sc.put(x0, y, r); y++; });
+  });
+  return y;
+}
+function atHeader(sc, y, right) { sc.bar(y, true); sc.put(1, y, "FROGGO MONEY", true); sc.right(sc.c - 2, y, right || "POND NOTE", true); }
+function atFront(st, pal, P, fmt) {
+  var rows = AT_ROWS[fmt], sc = new AtScreen(40, rows), word = pal.mood.n, serial = serialFor(st.seed), date = dateStr();
+  if (fmt === "wide") {
+    atHeader(sc, 0); sc.put(1, 1, serial); sc.right(38, 1, date);
+    atPortrait(sc, 0, 2, 18);
+    var wk = atWordK(word, 21, 3), items = atFit(atItems(st, pal, P, 21, {}), 18, wk);
+    atLayItems(sc, items, 19, 2, 21, word, wk, false);
+    return sc;
+  }
+  if (fmt === "sticker") {
+    sc.bar(1, true); sc.center(1, "FROGGO MONEY", true);
+    atPortrait(sc, 7, 3, 26);
+    if (portInfo) { var cp = (portInfo.name + " \u00b7 " + portInfo.scene).toUpperCase(); sc.center(29, cp.length <= 34 ? cp : portInfo.name.toUpperCase()); }
+    var k2 = atWordK(word, 30, 4); sc.bigText(Math.floor((40 - Array.from(word).length * k2) / 2), 31, word, k2);
+    sc.center(31 + k2 + 1, P.denom + (+P.denom === 1 ? " HOP" : " HOPS")); sc.put(15, 31 + k2 + 3, "READY"); sc.cell(15, 31 + k2 + 4, " ", true);
+    return sc;
+  }
+  var top = fmt === "tall" ? 6 : 0, end = fmt === "tall" ? 62 : fmt === "note" ? 48 : 38;
+  var minP = { note: 26, square: 22, tall: 30 }[fmt], maxP = { note: 30, square: 24, tall: 34 }[fmt];
+  atHeader(sc, top); sc.put(1, top + 1, serial); sc.right(38, top + 1, date);
+  var wk2 = atWordK(word, 36, 4), budget = end - (top + 3) - minP;
+  var its = atFit(atItems(st, pal, P, 38, {}), budget, wk2);
+  var h = its.reduce(function (a, q) { return a + atItemRows(q, wk2); }, 0), yb = end - h + 1;
+  var n = Math.max(minP, Math.min(maxP, yb - 1 - (top + 3)));
+  var py = top + 3 + Math.max(0, Math.floor((yb - 1 - (top + 3) - n) / 2));
+  atPortrait(sc, Math.floor((40 - n) / 2), py, n);
+  atLayItems(sc, its, 1, yb, 38, word, wk2, true);
+  if (fmt === "tall") { for (var x = 0; x < 40; x++) { sc.cell(x, 2, x % 2 ? "B:tr" : "B:tl", false); sc.cell(x, 67, x % 2 ? "B:tr" : "B:tl", false); } }
+  return sc;
+}
+function atMap(sc, st, pal, x0, y0, w, h, labels) {
+  /* frame */
+  sc.cell(x0, y0, "B:ctl"); sc.cell(x0 + w - 1, y0, "B:ctr"); sc.cell(x0, y0 + h - 1, "B:cbl"); sc.cell(x0 + w - 1, y0 + h - 1, "B:cbr");
+  for (var x = x0 + 1; x < x0 + w - 1; x++) { sc.cell(x, y0, "B:hl"); sc.cell(x, y0 + h - 1, "B:hl"); }
+  for (var y = y0 + 1; y < y0 + h - 1; y++) { sc.cell(x0, y, "B:vl"); sc.cell(x0 + w - 1, y, "B:vl"); }
+  var iw = w - 2, ih = h - 2, used = {};
+  for (y = 0; y < ih; y += 3) for (x = 0; x < iw; x += 6) sc.cell(x0 + 1 + x, y0 + 1 + y, "\u00b7");
+  function pos(mx, my) { return [x0 + 1 + Math.round(mx / 100 * (iw - 1)), y0 + 1 + Math.round((1 - my / 100) * (ih - 1))]; }
+  var me = pos(st.x, st.y);
+  MOODS.forEach(function (m) { var q = pos(m.x, m.y); sc.cell(q[0], q[1], "B:ball"); used[q[0] + "," + q[1]] = 1; });
+  used[me[0] + "," + me[1]] = 1;
+  MOODS.forEach(function (m, i) {
+    var q = pos(m.x, m.y), cur = i === pal.idx;
+    if (!labels && !cur) return;
+    var nm = m.n, L = nm.length, tries = [[q[0] + 1, q[1]], [q[0] - L, q[1]], [q[0] + 1, q[1] - 1], [q[0] - L, q[1] + 1], [q[0] + 1, q[1] + 1]];
+    for (var t = 0; t < tries.length; t++) {
+      var tx = tries[t][0], ty = tries[t][1], ok = tx > x0 && tx + L - 1 < x0 + w - 1 && ty > y0 && ty < y0 + h - 1;
+      for (var j = 0; ok && j < L; j++) if (used[(tx + j) + "," + ty]) ok = false;
+      if (!ok) continue;
+      sc.put(tx, ty, nm, cur); for (j = 0; j < L; j++) used[(tx + j) + "," + ty] = 1; break;
+    }
+  });
+  sc.cell(me[0], me[1], " ", true);
+}
+function atBox(sc, x0, y0, w, h) {
+  sc.cell(x0, y0, "B:ctl"); sc.cell(x0 + w - 1, y0, "B:ctr"); sc.cell(x0, y0 + h - 1, "B:cbl"); sc.cell(x0 + w - 1, y0 + h - 1, "B:cbr");
+  for (var x = x0 + 1; x < x0 + w - 1; x++) { sc.cell(x, y0, "B:hl"); sc.cell(x, y0 + h - 1, "B:hl"); }
+  for (var y = y0 + 1; y < y0 + h - 1; y++) { sc.cell(x0, y, "B:vl"); sc.cell(x0 + w - 1, y, "B:vl"); }
+}
+var AT_QR = { note: { c: 21, r: 26, n: 18 }, wide: { c: 26, r: 2, n: 14 } };
+function atBack(st, pal, P, fmt) {
+  var sc = new AtScreen(40, AT_ROWS[fmt]), fr = st.forName.trim(), fm = st.fromName.trim(), serial = serialFor(st.seed), date = dateStr();
+  atHeader(sc, 0, "POND NOTE \u00b7 CC0"); sc.put(1, 1, serial); sc.right(38, 1, date);
+  if (fmt === "note") {
+    if (fr) sc.put(1, 2, ("FOR: " + fr).toUpperCase()); if (fm) sc.put(1, 3, ("FROM: " + fm).toUpperCase());
+    sc.put(1, 4, "LOUD"); atMap(sc, st, pal, 1, 5, 38, 18, true); sc.put(1, 23, "QUIET"); sc.put(1, 24, "COOL"); sc.right(38, 24, "WARM");
+    atBox(sc, 1, 26, 16, 16); atPortrait(sc, 2, 27, 14);
+    sc.put(1, 42, P.denom + (+P.denom === 1 ? " HOP" : " HOPS")); sc.put(1, 43, "PASSED ALONG BY");
+    [45, 47, 49].forEach(function (y, i) { sc.put(1, y, String(i + 1)); for (var x = 3; x <= 16; x++) sc.cell(x, y, "B:hl"); });
+    sc.right(38, 44, "SCAN TO OPEN THIS NOTE");
+  } else {
+    sc.center(1, P.denom + (+P.denom === 1 ? " HOP" : " HOPS"));
+    sc.put(0, 2, "LOUD"); atMap(sc, st, pal, 0, 3, 16, 12, false); sc.put(0, 15, "QUIET"); sc.put(0, 16, "COOL"); sc.right(15, 16, "WARM");
+    atBox(sc, 16, 3, 10, 10); atPortrait(sc, 17, 4, 8);
+    sc.put(26, 16, "SCAN TO OPEN"); sc.put(26, 17, "THIS NOTE");
+    if (fr) sc.put(0, 17, ("FOR: " + fr).toUpperCase().slice(0, 25)); if (fm) sc.put(0, 18, ("FROM: " + fm).toUpperCase().slice(0, 25));
+    sc.put(0, 19, "PASSED ALONG BY"); [0, 1, 2].forEach(function (i) { var x = 17 + i * 8; sc.put(x, 19, String(i + 1)); for (var j = 2; j <= 6; j++) sc.cell(x + j, 19, "B:hl"); });
+  }
+  return sc;
+}
+function drawAtascii(ctx, s, st, pal, P, L) {
+  var cw = ctx.canvas.width, ch = ctx.canvas.height, g = atGeo(cw, ch, L.fmt), C = atColors(pal, st);
+  var sc = sCache("ats|" + [L.fmt, L.side, st.x, st.y, st.forName, st.fromName, st.seed, portKey(), fontsGen, dateStr()].join("|"), function () {
+    return (L.side === "back" ? atBack : atFront)(st, pal, P, L.fmt).render(C.bg, C.fg);
+  }, "atascii-screen");
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (L.round) { ctx.beginPath(); ctx.arc(cw / 2, ch / 2, cw * 446 / 900, 0, Math.PI * 2); ctx.clip(); }
+  ctx.fillStyle = rgbs(C.border); ctx.fillRect(0, 0, cw, ch);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(sc, g.ox, g.oy, g.cols * 8 * g.k, g.rows * 8 * g.k);
+  ctx.restore();
+  if (L.round) stickerFinish(ctx, s);
+}
+function atBlank(R, L, pal, st) {
+  var cw = R.c.width, ch = R.c.height, g = atGeo(cw, ch, L.fmt), C = atColors(pal, st), key = cw + "x" + ch + L.fmt + rgbs(C.bg) + rgbs(C.border) + L.round;
+  if (R.atBlankKey !== key) {
+    var c = makeCanvas(cw, ch), x = c.getContext("2d");
+    if (L.round) { x.beginPath(); x.arc(cw / 2, ch / 2, cw * 446 / 900, 0, Math.PI * 2); x.clip(); }
+    x.fillStyle = rgbs(C.border); x.fillRect(0, 0, cw, ch); x.fillStyle = rgbs(C.bg); x.fillRect(g.ox, g.oy, g.cols * 8 * g.k, g.rows * 8 * g.k);
+    if (L.round) { x.setTransform(1, 0, 0, 1, 0, 0); stickerFinish(x, cw / 900); }
+    R.atBlankC = c; R.atBlankKey = key;
+  }
+  return { g: g, C: C };
+}
+/* the break movie: reveal the finished screen through a moving clip, cursor leading */
+function atReveal(R, ctx, L, now) {
+  var rv = R.reveal; if (!rv) return -1;
+  var q = (now - rv.t0) / 1200; if (q >= 1) { R.reveal = null; return -1; }
+  var g = rv.g, n = Math.floor(q * g.cols * g.rows), row = Math.floor(n / g.cols), col = n % g.cols, c8 = 8 * g.k;
+  ctx.drawImage(R.atBlankC, 0, 0);
+  ctx.save(); ctx.beginPath();
+  if (row > 0) ctx.rect(g.ox, g.oy, g.cols * c8, row * c8);
+  if (col > 0) ctx.rect(g.ox, g.oy + row * c8, col * c8, c8);
+  ctx.clip(); ctx.drawImage(R.stat, 0, 0); ctx.restore();
+  ctx.fillStyle = rgbs(rv.fg); ctx.fillRect(g.ox + col * c8, g.oy + row * c8, c8, c8);
+  return row;
+}
+function atQrBox(R, L, s, revealRow) {
+  var g = atGeo(R.c.width, R.c.height, L.fmt), q = AT_QR[L.fmt]; if (!q) return null;
+  if (revealRow >= 0 && revealRow < q.r + q.n) return null;   /* not yet printed: absent, never half drawn */
+  var c8 = 8 * g.k;
+  return { x: (g.ox + q.c * c8) / s, y: (g.oy + q.r * c8) / s, s: (q.n * c8) / s + 1e-6 };
+}
+function atMapRect(L) {
+  var g = atGeo(L.fw, L.fh, L.fmt), c8 = 8 * g.k, m = L.fmt === "wide" ? [1, 4, 14, 10] : [2, 6, 36, 16];
+  return { x: g.ox + m[0] * c8, y: g.oy + m[1] * c8, w: m[2] * c8, h: m[3] * c8 };
+}
+var lastDragEnd = 0;
+function atRevealOK() { return !reduced && !dragging && performance.now() - lastDragEnd > 700; }
+
 /* ---------- formats + layouts ---------- */
 var FORMATS = {
   note:    { w: 1080, h: 1350, back: true,  label: "Note",    maxw: 560 },
@@ -1115,7 +1424,7 @@ function layoutFor(fmt, side) {
   var L = layoutBase(fmt, side);
   if (L.round && !L.arcs) L.arcs = [{ font: "700 30px", text: TH.noteTitle, r: 332, sp: 8 }, { font: "500 17px", text: TH.noteKind + " \u00b7 {date}", r: 304, sp: 4 }];
   if (TH.layout) TH.layout(L);
-  if (state.style && STYLES.indexOf(state.style) >= 0) { L.style = state.style; L.ros = null; if (side === "back") styleBackLayout(L); }
+  if (state.style && STYLES.indexOf(state.style) >= 0) { L.style = state.style; L.ros = null; if (side === "back") { styleBackLayout(L); if (L.style === "atascii") L.map = atMapRect(L); } }
   return L;
 }
 
@@ -1608,7 +1917,7 @@ function drawBack(ctx, s, st, pal, P, L) {
 
 function drawStatic(ctx, s, st, pal, P, L) {
   ctx.setTransform(s, 0, 0, s, 0, 0);
-  if (L.style) { (L.style === "brutalist" ? drawBrutalist : L.style === "pop" ? drawPop : drawMist)(ctx, s, st, pal, P, L); return; }
+  if (L.style) { (L.style === "atascii" ? drawAtascii : L.style === "brutalist" ? drawBrutalist : L.style === "pop" ? drawPop : drawMist)(ctx, s, st, pal, P, L); return; }
   if (L.round) {
     ctx.save(); ctx.beginPath(); ctx.arc(450, 450, 446, 0, Math.PI * 2); ctx.clip();
     drawBandRound(ctx, s, P, pal);
@@ -1659,6 +1968,7 @@ Renderer.prototype.ensure = function (st, pal, P, L) {
     if (!this.stat || this.stat.width !== c.width || this.stat.height !== c.height) this.stat = makeCanvas(c.width, c.height);
     var sc = this.stat.getContext("2d"); sc.setTransform(1, 0, 0, 1, 0, 0); sc.clearRect(0, 0, c.width, c.height);
     drawStatic(sc, s, st, pal, P, L);
+    if (L.style === "atascii" && this.live && !this.reveal && atRevealOK()) { var ab = atBlank(this, L, pal, st); this.reveal = { t0: performance.now(), g: ab.g, fg: ab.C.fg }; }
     this.key = key;
   }
 };
@@ -1671,7 +1981,9 @@ Renderer.prototype.draw = function (st, pal, P, L, t, foil, marker) {
   if (L.round) { ctx.beginPath(); ctx.arc(cw / 2, ch / 2, cw * 446 / 900, 0, Math.PI * 2); ctx.clip(); }
   if (L.style) {
     if (L.style === "mist") mistUnder(this, ctx, s, pal, L, t, st);
-    ctx.drawImage(this.stat, 0, 0);
+    var atRow = -1;
+    if (L.style === "atascii" && this.reveal) { atBlank(this, L, pal, st); atRow = atReveal(this, ctx, L, performance.now()); }
+    if (atRow < 0) ctx.drawImage(this.stat, 0, 0);
     if (L.style === "mist") mistOver(this, ctx, s, pal, L, t, st);
   } else {
   var aw = Math.round(L.fw / 8), ah = Math.round(L.fh / 8);
@@ -1714,7 +2026,7 @@ Renderer.prototype.draw = function (st, pal, P, L, t, foil, marker) {
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
   }
   }
-  if (L.side === "back" && L.qr) this.qr = paintQR(ctx, s, L.qr, frontLink());
+  if (L.side === "back" && L.qr) { var qbx = L.style === "atascii" ? atQrBox(this, L, s, atRow) : L.qr; this.qr = qbx ? paintQR(ctx, s, qbx, frontLink()) : null; }
   ctx.restore();
   if (marker && L.side !== "back") {
     var mx = st.x / 100 * cw, my = (1 - st.y / 100) * ch, rr = 33 * s;
@@ -1726,7 +2038,7 @@ Renderer.prototype.draw = function (st, pal, P, L, t, foil, marker) {
 
 /* ---------- page ---------- */
 var canvas = document.getElementById("note"), card = document.getElementById("card");
-var R = new Renderer(canvas);
+var R = new Renderer(canvas); R.live = true;
 var fontsGen = 0;
 var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 var pal = null, P = null, dragging = false, tilt = { x: 0, y: 0, src: "" }, lastT = 0, t0 = performance.now();
@@ -1763,7 +2075,7 @@ function render() {
   frameTimes.push(performance.now() - a); if (frameTimes.length > 120) frameTimes.shift();
   dirty = false;
   if (!reduced) {
-    var flat = side() === "back" && !flipAnim;   /* the back sits flat so the QR stays on the pixel grid */
+    var flat = (side() === "back" || state.style === "atascii") && !flipAnim;   /* the back sits flat so the QR stays on the pixel grid */
     var rx = flat ? 0 : tilt.src ? -tilt.y * 2 : 0.8 * Math.sin(t * 0.0004), ry = flat ? 0 : (tilt.src ? tilt.x * 2 : 1.2 * Math.sin(t * 0.0003)) + flipDeg;
     card.style.transform = flat ? "none" : "rotateX(" + rx.toFixed(2) + "deg) rotateY(" + ry.toFixed(2) + "deg)";
     card.style.willChange = flat ? "auto" : "transform";
@@ -1910,7 +2222,7 @@ function endDrag(e) {
   var p = press; press = null;
   if (!p) return;
   var wasTap = !p.moved && performance.now() - p.t < 300 && FORMATS[state.fmt].back && e && e.type === "pointerup";
-  if (dragging) { dragging = false; state.x = Math.round(state.x); state.y = Math.round(state.y); hintEl.textContent = ""; try { localStorage.setItem("mm-hint", "1"); } catch (x) {} changed(); }
+  if (dragging) { dragging = false; lastDragEnd = performance.now(); state.x = Math.round(state.x); state.y = Math.round(state.y); hintEl.textContent = ""; try { localStorage.setItem("mm-hint", "1"); } catch (x) {} changed(); }
   if (wasTap) flip();
 }
 canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
@@ -2198,6 +2510,7 @@ function stepPortrait(d) {
   pair[0].addEventListener("keydown", function (e) { if (e.key === "ArrowLeft") { e.preventDefault(); stepPortrait(-1); } else if (e.key === "ArrowRight") { e.preventDefault(); stepPortrait(1); } });
 });
 window.__moodState = function () { return { g: state.g, n: portInfo ? portInfo.n : 0, fmt: state.fmt, back: state.back, look: state.look }; };
+window.__moodReveal = function () { return R.reveal ? 1 : 0; };
 window.__moodStyles = function () { return { computes: styleStats.computes, ms: styleStats.ms }; };
 window.__moodLooks = function () { return { computes: lookStats.computes, ms: lookStats.ms, pending: lookPending }; };
 Promise.all([fontsP, dataP]).then(function () { fontsGen++; bootDone = true; changed(false); writeHash(); });
