@@ -83,7 +83,7 @@ html[data-m=skeles] .card.land{animation:rattle .42s}
     <svg class="top skull" viewBox="0 0 200 70" aria-hidden="true"><path d="M28 70V46C28 16 60 4 100 4s72 12 72 42v24z" fill="#efe9dc"/><g class="lid"><ellipse cx="68" cy="46" rx="17" ry="19" fill="#1a1326"/></g><g class="lid"><ellipse cx="132" cy="46" rx="17" ry="19" fill="#1a1326"/></g></svg>
     <svg class="top dozen" viewBox="0 0 200 70" aria-hidden="true"><rect x="14" y="6" width="172" height="64" rx="14" fill="#7a3b0c"/><g fill="#ffd9a8"><circle cx="36" cy="26" r="10"/><circle cx="62" cy="26" r="10"/><circle cx="88" cy="26" r="10"/><circle cx="112" cy="26" r="10"/><circle cx="138" cy="26" r="10"/><circle cx="164" cy="26" r="10"/><circle cx="36" cy="52" r="10"/><circle cx="62" cy="52" r="10"/><circle cx="88" cy="52" r="10"/><circle cx="112" cy="52" r="10"/><circle cx="138" cy="52" r="10"/><circle cx="164" cy="52" r="10"/></g></svg>
     <div class="card" id="card"><div class="blank">?</div></div>
-    <div class="what"><b id="name">Reading the shelf…</b><small id="sub"></small></div>
+    <div class="what"><b id="name">Reading the shelf…</b><small id="sub"></small><small><a id="ext" href="https://objkt.com/" rel="noopener" hidden>See this piece on objkt</a></small></div>
   </div>
   <div class="btns">
     <button type="button" id="pull" disabled>Pull</button>
@@ -142,13 +142,14 @@ function show(t,land){
   if(land){card.classList.remove('land');void card.offsetWidth;card.classList.add('land')}
   $('name').textContent=t.n||'Untitled';
   $('sub').textContent=(t.f||'')+(t.c===AKA?' · minted on akaSwap':'');
+  $('ext').href=`https://objkt.com/tokens/${t.c}/${t.i}`;$('ext').hidden=false;
 }
 async function load(next){
   id=next;const my=++token,m=M[id];
   const R=document.documentElement;R.dataset.m=id;R.style.setProperty('--hue',m.hue);R.style.setProperty('--bg',m.bg);R.style.setProperty('--deep',m.deep);$('pull').textContent=m.pull;
   document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===id)));
   $('rules').textContent=m.rules;pool=[];cur=null;
-  $('card').innerHTML='<div class="blank">?</div>';$('name').textContent='Reading objkt…';$('sub').textContent='';$('status').textContent='';setButtons();
+  $('ext').hidden=true;$('card').innerHTML='<div class="blank">?</div>';$('name').textContent='Reading objkt…';$('sub').textContent='';$('status').textContent='';setButtons();
   try{
     const d=await gql(query(id));if(my!==token)return;
     const seen={};
@@ -177,11 +178,12 @@ async function get(){
     if(!l||!(l.amount_left>0)||Number(l.price_xtz)!==t.p){pool=pool.filter(x=>x!==t);cur=null;$('status').textContent='That one just went or changed price. Go again.';busy=false;setButtons();return}
     if(!window.luckyPull){$('status').textContent='The wallet code is still loading. Try again in a moment.';busy=false;setButtons();return}
     $('status').textContent=t.p===0?'Approve it in your wallet…':`Approve ${price(t.p)} in your wallet…`;
-    const op=await window.luckyPull.buy({marketplace:t.mk,askId:t.k,priceMutez:t.p});
+    const slow=setTimeout(()=>{$('status').innerHTML=`Waiting on your wallet. If Kukai did not open, this browser is probably blocking it: open pointcast.xyz/lucky-pull in Safari or Chrome itself (not inside another app) and try again, or <a href="https://objkt.com/tokens/${t.c}/${t.i}" rel="noopener">get this piece on objkt</a>.`},12000);
+    let op;try{op=await window.luckyPull.buy({marketplace:t.mk,askId:t.k,priceMutez:t.p})}finally{clearTimeout(slow)}
     if(my===token){pool=pool.filter(x=>x!==t);cur=null}
     const o=`https://objkt.com/tokens/${t.c}/${t.i}`,h=/^o[1-9A-HJ-NP-Za-km-z]{50}$/.test(op.opHash||'')?` · <a href="https://tzkt.io/${op.opHash}" rel="noopener">transaction</a>`:'';
     $('status').innerHTML=`Sent. It lands in your wallet in about half a minute. <a href="${o}" rel="noopener">See it on objkt</a>${t.c===AKA?` · <a href="https://akaswap.com/akaobj/${t.i}" rel="noopener">akaSwap</a>`:''}${h}`;
-  }catch(e){$('status').textContent='Nothing was bought. The wallet request was cancelled or failed.'}
+  }catch(e){$('status').innerHTML=`Nothing was bought. The wallet request was cancelled or did not go through. You can also <a href="https://objkt.com/tokens/${t.c}/${t.i}" rel="noopener">get this piece on objkt</a>.`}
   busy=false;setButtons();
 }
 document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.m!==id){try{history.replaceState(null,'','#'+b.dataset.m)}catch(e){}load(b.dataset.m)}}));
