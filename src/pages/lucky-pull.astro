@@ -10,6 +10,11 @@
 <meta name="description" content="Pull and land on one real Tezos NFT: a free piece from the PointCast desks, a Froggo, a Skele, a Tez Dozen, a NEONZ, a GOGO or an Ottez. Get it right there at its listed price.">
 <meta property="og:title" content="Lucky Pull · PointCast">
 <meta property="og:description" content="One pull, one real NFT. Seven machines, from free to 50 tez.">
+<meta property="og:image" content="https://pointcast.xyz/lucky-pull-og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://pointcast.xyz/lucky-pull-og.jpg">
 <link rel="canonical" href="https://pointcast.xyz/lucky-pull/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
@@ -45,6 +50,15 @@ html[data-m=ottez] .card.land{animation:splash .6s cubic-bezier(.3,1.4,.5,1)}
 @keyframes splash{0%{transform:translateY(-30px) rotate(-3deg)}60%{transform:translateY(6px)}100%{transform:none}}
 #marq{width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:16px;display:block}
 #marq[hidden]{display:none}
+.tix{display:grid;gap:10px}
+.tix[hidden]{display:none}
+.tix h2{font:900 20px/1 var(--font);text-transform:uppercase;margin:6px 0 0}
+.tix p{margin:0;color:var(--mute);font-size:13px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.strip figure{flex:0 0 62%;margin:0;scroll-snap-align:start;min-width:0}
+.strip img{width:100%;aspect-ratio:1;border-radius:14px;display:block;background:var(--deep)}
+.strip figcaption{font-size:13px;margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.strip figcaption b{font-weight:700}
 .lid{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
 @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
 .scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;display:none}
@@ -108,6 +122,11 @@ html[data-m=skeles] .card.land{animation:rattle .42s}
     <button type="button" id="get" disabled>Get it</button>
   </div>
   <p id="status" aria-live="polite"></p>
+  <section class="tix" id="tix" hidden aria-label="Lucky Pull tickets">
+    <h2>Tickets</h2>
+    <p>Seven posters, one per machine, each a whole Noun from the CC0 Nouns set. They are being minted as free pieces on objkt, akaSwap and Teia; links appear here as each one lands.</p>
+    <div class="strip" id="strip"></div>
+  </section>
   <div class="fine">
     <p id="rules"></p>
     <p>Getting a piece uses your own Tezos wallet. Your wallet shows the exact amount before you approve, and a network fee applies even on free pieces. The seller is paid through objkt's marketplace contract. PointCast takes nothing and holds nothing.</p>
@@ -152,7 +171,13 @@ let id='free',pool=[],cur=null,busy=false,token=0;
 const ART='https://raw.githubusercontent.com/mhoydich/pointcast/main/media/lucky-pull/';let GFX=null;
 const okF=f=>typeof f==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(webp|png|jpg|jpeg|gif|svg)$/.test(f);
 function marquee(){const m=$('marq'),f=GFX&&GFX.marquee&&GFX.marquee[id];if(okF(f)){m.onerror=()=>{m.hidden=true};m.src=ART+f;m.hidden=false}else{m.hidden=true;m.removeAttribute('src')}}
-fetch(ART+'manifest.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j==='object'){GFX=j;marquee()}}).catch(()=>{});
+const okP=f=>typeof f==='string'&&/^(nfts\/)?[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(webp|png|jpg|jpeg|gif)$/.test(f);
+const VENUE={objkt:['objkt','https://objkt.com/'],teia:['Teia','https://teia.art/'],akaswap:['akaSwap','https://akaswap.com/']};
+function tickets(){const t=GFX&&Array.isArray(GFX.tickets)?GFX.tickets.filter(x=>x&&okP(x.file)).slice(0,24):[];if(!t.length)return;
+  $('strip').innerHTML=t.map(x=>{const l=x.links&&typeof x.links==='object'?Object.keys(VENUE).filter(k=>typeof x.links[k]==='string'&&x.links[k].startsWith(VENUE[k][1])&&!/[\s"'<>]/.test(x.links[k])).map(k=>`<a href="${esc(x.links[k])}" rel="noopener">${VENUE[k][0]}</a>`).join(''):'';
+    return `<figure><img src="${ART+x.file}" alt="${esc(x.name||'Lucky Pull ticket')}" loading="lazy"><figcaption><b>${esc(x.name||'')}</b>${l||'<span>minting soon</span>'}</figcaption></figure>`}).join('');
+  $('tix').hidden=false}
+fetch(ART+'manifest.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j==='object'){GFX=j;marquee();tickets()}}).catch(()=>{});
 function setButtons(){
   $('pull').disabled=busy||pool.length<1;
   $('get').disabled=busy||!cur;
