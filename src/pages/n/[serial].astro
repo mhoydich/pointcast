@@ -1,0 +1,210 @@
+---
+/**
+ * /n/<serial> — the page behind the QR on a Nouns Money Season One note.
+ * Static shell (100 pages); the trip and the "i've got it" claim are live
+ * against /api/nm/*. See functions/_lib/nm-ledger.ts for the rules.
+ */
+import NmSeasonOneLayout from '../../layouts/NmSeasonOneLayout.astro';
+import { SEASON_ONE_NOTES, VENUES, noteArt } from '../../lib/nouns-money-season-one';
+
+export function getStaticPaths() {
+  return SEASON_ONE_NOTES.map((note) => ({ params: { serial: note.serial }, props: { note } }));
+}
+
+const { note } = Astro.props;
+const art = noteArt(note.serial);
+const pickable = VENUES.filter((v) => v.id !== 'elsewhere');
+const title = `${note.code} · nouns money season one`;
+---
+<NmSeasonOneLayout title={title} description={`note ${note.code}, noun ${note.nounId}. scan it, stamp it, pass it on — see every hand this note has been through.`} ink={note.ink} image={art.png}>
+  <main id="nm-note" data-serial={note.serial}>
+    <figure class="art">
+      <img src={art.png} srcset={`${art.webp} 600w, ${art.png} 1200w`} sizes="(max-width: 720px) 100vw, 688px" width="1200" height="600" alt={`nouns money note ${note.code}, noun ${note.nounId}, nordic series`} fetchpriority="high" />
+    </figure>
+    <p class="serial"><span>{note.code}</span><span class="nm-muted">noun {note.nounId}</span></p>
+
+    <section class="claim" aria-live="polite">
+      <div id="claim-start">
+        <button class="nm-btn" id="got-it" type="button">i've got it</button>
+        <p class="nm-muted hint">someone handed you this note? tap it. no sign-up.</p>
+      </div>
+
+      <form id="claim-form" hidden>
+        <fieldset class="venues">
+          <legend>where did it land?</legend>
+          <div class="chips">
+            {pickable.map((v) => (
+              <label class="chip"><input type="radio" name="venue" value={v.id} /><span>{v.label}</span></label>
+            ))}
+          </div>
+        </fieldset>
+        <label class="field">your name or handle <span class="nm-muted">(optional)</span>
+          <input name="name" maxlength="24" autocomplete="nickname" placeholder="someone" />
+        </label>
+        <details class="more">
+          <summary>more (optional)</summary>
+          <label class="field">text or email me when my note moves
+            <input name="contact" maxlength="120" autocomplete="email" inputmode="email" placeholder="phone or email" />
+            <small class="nm-muted">kept on the ledger only for this. nothing is sent yet.</small>
+          </label>
+          <label class="field">tezos address for the on-chain copy
+            <input name="tz" maxlength="80" autocapitalize="off" spellcheck="false" placeholder="tz1… or name.tez" />
+            <small class="nm-muted">skip it and the note's token is held for you.</small>
+          </label>
+        </details>
+        <button class="nm-btn" type="submit">stamp it</button>
+        <button class="nm-btn ghost" type="button" id="skip">skip, just stamp it</button>
+        <p class="err" id="claim-err" role="alert" hidden></p>
+      </form>
+
+      <div id="claim-done" hidden>
+        <img id="done-stamp" class="stamp" alt="" width="140" height="140" />
+        <h2 id="done-title">you're hand #1</h2>
+        <p id="done-line" class="nm-muted">now pass it on.</p>
+        <div id="restore" class="restore" hidden>
+          <h3>save your passport link</h3>
+          <p class="nm-muted">this is the only way back into your passport on another phone. we show it once.</p>
+          <input id="restore-url" readonly />
+          <button class="nm-btn ghost" type="button" id="copy-restore">copy link</button>
+        </div>
+        <a class="nm-btn ghost link" href="/nouns-money/season-one/passport">see my passport</a>
+      </div>
+    </section>
+
+    <section class="trip">
+      <h2>its trip <span id="hand-count" class="nm-muted"></span></h2>
+      <ol id="trip-list" reversed><li class="nm-muted">loading…</li></ol>
+    </section>
+  </main>
+</NmSeasonOneLayout>
+
+<style is:global>
+  #nm-note .art { margin: 0 0 8px; border: 1px solid var(--line); background: var(--paper); }
+  #nm-note .art img { display: block; width: 100%; height: auto; }
+  #nm-note .serial { display: flex; justify-content: space-between; font-size: 13px; letter-spacing: .1em; margin: 0 0 20px; }
+  #nm-note .claim { margin-bottom: 28px; }
+  #nm-note .hint { font-size: 12px; text-align: center; }
+  #nm-note .venues { border: 0; padding: 0; margin: 0 0 14px; }
+  #nm-note .venues legend { margin-bottom: 8px; }
+  #nm-note .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  #nm-note .chip input { position: absolute; opacity: 0; }
+  #nm-note .chip span { display: inline-block; padding: 9px 12px; border: 1px solid var(--ink); border-radius: 999px; cursor: pointer; }
+  #nm-note .chip input:checked + span { background: var(--ink); color: var(--paper); }
+  #nm-note .chip input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #nm-note .field { display: block; margin: 0 0 14px; font-size: 13px; }
+  #nm-note .field input { display: block; width: 100%; margin-top: 4px; padding: 11px; font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 4px; }
+  #nm-note .field small { display: block; margin-top: 4px; font-size: 11px; }
+  #nm-note .more { margin: 0 0 16px; font-size: 13px; }
+  #nm-note .more summary { cursor: pointer; margin-bottom: 10px; }
+  #nm-note #claim-form .nm-btn + .nm-btn { margin-top: 8px; }
+  #nm-note .err { color: #a0281c; font-size: 13px; }
+  #nm-note #claim-done { text-align: center; }
+  #nm-note .stamp { display: block; margin: 0 auto 6px; }
+  #nm-note .restore { text-align: left; border: 1px dashed var(--ink); padding: 12px; margin: 16px 0; }
+  #nm-note .restore h3 { margin: 0 0 4px; font-size: 15px; }
+  #nm-note .restore p { font-size: 12px; margin: 0 0 8px; }
+  #nm-note .restore input { width: 100%; padding: 9px; font: inherit; font-size: 12px; color: var(--ink); background: transparent; border: 1px solid var(--line); }
+  #nm-note .restore .nm-btn { margin-top: 8px; }
+  #nm-note .link { text-align: center; text-decoration: none; margin-top: 8px; }
+  #nm-note .trip h2 { font-size: 17px; }
+  #nm-note .trip ol { padding: 0; margin: 0; list-style: none; }
+  #nm-note .trip li { display: grid; grid-template-columns: 3.2em 1fr auto; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  #nm-note .trip .n { color: var(--soft); }
+  #nm-note .trip .where { grid-column: 2; font-size: 12px; color: var(--soft); }
+  #nm-note .trip .when { grid-row: 1; grid-column: 3; font-size: 12px; color: var(--soft); }
+  #nm-note .trip .chain { grid-column: 2 / 4; font-size: 11px; }
+</style>
+
+<script>
+  import { esc, getJson, stampArt, timeAgo, venueLabel } from '../../scripts/nm-season-one';
+
+  type TripHand = { hand: number; name: string | null; venue: string; t: string; onTezos: { url: string } | null };
+  type Trip = { ok: boolean; degraded?: boolean; hands: number; trip: TripHand[] };
+
+  const root = document.getElementById('nm-note')!;
+  const serial = root.dataset.serial!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const start = $('claim-start');
+  const form = $<HTMLFormElement>('claim-form');
+  const done = $('claim-done');
+  const err = $('claim-err');
+
+  function renderTrip(trip: Trip | null) {
+    const list = $('trip-list');
+    const count = $('hand-count');
+    if (!trip || !trip.trip?.length) {
+      count.textContent = '';
+      list.innerHTML = `<li class="nm-muted" style="display:block">${trip?.degraded ? 'the ledger opens soon.' : 'no hands yet. you could be hand #1.'}</li>`;
+      return;
+    }
+    count.textContent = `· ${trip.hands} hand${trip.hands === 1 ? '' : 's'}`;
+    list.innerHTML = [...trip.trip].reverse().map((h) => `
+      <li>
+        <span class="n">#${h.hand}</span>
+        <span>${esc(h.name || 'someone')}</span>
+        <span class="when">${esc(timeAgo(h.t))}</span>
+        <span class="where">${esc(venueLabel(h.venue))}</span>
+        ${h.onTezos ? `<a class="chain" href="${esc(h.onTezos.url)}" rel="noopener" target="_blank">on tezos ↗</a>` : ''}
+      </li>`).join('');
+  }
+
+  async function loadTrip() {
+    const { data } = await getJson<Trip>(`/api/nm/note/${serial}`);
+    renderTrip(data);
+  }
+
+  $('got-it').addEventListener('click', () => {
+    start.hidden = true;
+    form.hidden = false;
+    form.querySelector('input')?.focus();
+  });
+
+  let savedRestore: string | null = null; // a new passport's link, kept even if the first try waits
+
+  async function submit(skip: boolean) {
+    err.hidden = true;
+    const fd = new FormData(form);
+    const body = skip
+      ? { serial }
+      : { serial, venue: fd.get('venue') || 'elsewhere', name: fd.get('name'), contact: fd.get('contact'), tz: fd.get('tz') };
+    form.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    const { status, data } = await getJson<any>('/api/nm/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    form.querySelectorAll('button').forEach((b) => (b.disabled = false));
+    if (data?.restoreUrl) savedRestore = data.restoreUrl;
+    if (!data?.ok) {
+      err.textContent = data?.error || (status === 0 ? 'no connection — try again' : 'that did not work — try again');
+      err.hidden = false;
+      return;
+    }
+    form.hidden = true;
+    done.hidden = false;
+    const venue = data.hand?.venue ?? data.note.trip.at(-1)?.venue ?? 'elsewhere';
+    ($<HTMLImageElement>('done-stamp')).src = stampArt(venue);
+    if (data.appended) {
+      $('done-title').textContent = `you're hand #${data.hand.hand}`;
+      $('done-line').textContent = `stamped at ${venueLabel(venue)}. now pass it on.`;
+    } else {
+      $('done-title').textContent = "it's already in your hands";
+      $('done-line').textContent = 'hand it to someone and let them scan it.';
+    }
+    if (savedRestore) {
+      $('restore').hidden = false;
+      ($<HTMLInputElement>('restore-url')).value = savedRestore;
+    }
+    renderTrip(data.note);
+  }
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); submit(false); });
+  $('skip').addEventListener('click', () => submit(true));
+  $('copy-restore').addEventListener('click', async () => {
+    const input = $<HTMLInputElement>('restore-url');
+    try { await navigator.clipboard.writeText(input.value); $('copy-restore').textContent = 'copied'; }
+    catch { input.select(); }
+  });
+
+  loadTrip();
+</script>
