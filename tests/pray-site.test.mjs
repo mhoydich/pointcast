@@ -186,7 +186,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const listPrefix = new URL('public/pray/rooms/', root).pathname;
   const yearPrefix = new URL('public/pray/year/', root).pathname;
   // The four shared sound rooms and their lobby (Dec 2026) carry one cover image each.
-  const soundPrefixes = ['gong', 'lanterns', 'drum-line', 'hum', 'lobby'].map(s => new URL(`public/pray/${s}/`, root).pathname);
+  const soundPrefixes = ['gong', 'lanterns', 'drum-line', 'hum', 'lobby', 'breath', 'chimes', 'flame'].map(s => new URL(`public/pray/${s}/`, root).pathname);
   const soundClient = new URL('public/pray/sound-rooms.js', root).pathname;
   let sound = 0;
   let sky = 0, open = 0, pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;

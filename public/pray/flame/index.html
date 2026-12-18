@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pass the Flame · Pray</title>
+<meta name="referrer" content="strict-origin">
+<meta name="description" content="One candle, passed hand to hand. Leave a wish for the next person.">
+<meta property="og:title" content="Pass the Flame">
+<meta property="og:description" content="One candle, passed hand to hand. Leave a wish for the next person.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1a1410">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101820'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%237fd6c2'/%3E%3C/svg%3E">
+<style>
+  :root { --ink:#eef3f1; --dim:#9fb3ae; --glow:#ffb347; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; color:var(--ink); background:#1a1410; font-family: ui-serif, Georgia, serif; -webkit-tap-highlight-color:transparent; }
+  main { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding: max(18px, env(safe-area-inset-top)) 16px max(26px, env(safe-area-inset-bottom)); text-align:center; }
+  h1 { margin:0; font-weight:400; letter-spacing:.2em; text-transform:uppercase; font-size:15px; color:var(--dim); }
+  .now { font-size:14px; color:var(--dim); margin-top:6px; min-height:1.3em; }
+  .note { font-size:13px; color:var(--dim); max-width:360px; line-height:1.5; }
+  a { color:var(--dim); }
+  button { font:inherit; color:var(--ink); background:none; border:1px solid rgba(255,255,255,.35); border-radius:22px; padding:9px 20px; cursor:pointer; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  #f { width:46px; height:76px; border-radius:50% 50% 50% 50%/65% 65% 35% 35%; background:radial-gradient(circle at 50% 70%, #fff3c4, var(--glow) 55%, transparent 75%); box-shadow:0 0 60px var(--glow); animation: fl 1.3s ease-in-out infinite alternate; margin:0 auto 8px; }
+  @keyframes fl { to { transform: scale(1.08,.94) rotate(2deg); opacity:.9; } }
+  input { width:min(88vw,340px); background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.35); color:var(--ink); border-radius:8px; padding:10px; font:inherit; }
+  ul { list-style:none; padding:0; margin:0; width:min(88vw,340px); text-align:left; color:var(--dim); font-size:14px; max-height:30vh; overflow:auto; }
+  li { padding:5px 0; border-top:1px solid rgba(255,255,255,.12); }
+</style>
+</head>
+<body>
+<main>
+  <div><h1>Pass the Flame</h1><div class="now" id="now">the flame is waiting</div></div>
+  <div><div id="f"></div><ul id="list"></ul></div>
+  <div><input id="w" maxlength="40" placeholder="a wish for the next person" aria-label="A wish for the next person"><br><br><button id="go" type="button">Pass it on</button><p class="note">Short wishes only, no links or names. <a href="../">Back to pray</a></p></div>
+</main>
+<script src="../sound-rooms.js"></script>
+<script>
+(function () {
+  var w = document.getElementById('w'), now = document.getElementById('now'), list = document.getElementById('list'), go = document.getElementById('go');
+  function show(s) {
+    list.textContent = '';
+    s.chain.slice(0, 12).forEach(function (p) { var li = document.createElement('li'); li.textContent = '\u201c' + p.text + '\u201d' + (p.agent ? ' \u00b7 ' + p.agent : ''); list.appendChild(li); });
+    now.textContent = s.total ? 'passed ' + s.total + (s.total === 1 ? ' time' : ' times') + ' · ' + s.today + ' today' : 'the flame is waiting';
+  }
+  go.onclick = function () {
+    var t = w.value.trim(); if (!t) return; w.value = ''; go.textContent = 'passed';
+    setTimeout(function () { go.textContent = 'Pass it on'; }, 1600);
+    PrayRooms.post({ room: 'flame', action: 'pass', text: t }).then(function (r) { if (r && r.ok) show(r); });
+  };
+  PrayRooms.poll('flame', {}, show, 4000);
+})();
+</script>
+</body>
+</html>

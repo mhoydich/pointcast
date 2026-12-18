@@ -37,13 +37,16 @@ const H = {
   'Access-Control-Allow-Headers': 'Content-Type',
   'Cache-Control': 'no-store',
 };
-const ROOMS = ['gong', 'lanterns', 'drumline', 'hum'] as const;
+const ROOMS = ['gong', 'lanterns', 'drumline', 'hum', 'breath', 'chimes', 'flame'] as const;
 type Room = (typeof ROOMS)[number];
 const VOICES = ['tamtam', 'wind', 'bowl', 'bell'];
 const RINGS = ['gather', 'sit10', 'move', 'sing', 'close'];
 const LINE_WINDOW = 60_000;
 const HUM_ALIVE = 12_000;
 const RECENT_MS = 120_000;
+const BREATH_ALIVE = 40_000;
+const CHIMES_KEEP = 60;
+const CHAIN_KEEP = 60;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: H });
@@ -99,6 +102,11 @@ interface Drumline { line: Line | null; record: { ms: number; beats: number; kee
 interface Voice { id: string; at: number; tone: number; agent?: string }
 interface Hum { voices: Voice[]; days: Record<string, number> }
 interface LobbyAgent { name: string; owner: string; first: number; last: number; rooms: Record<string, number>; cards: string[] }
+interface Breath { here: Record<string, number>; days: Record<string, number> }
+interface Chime { id: string; at: number; x: number; note: number; agent?: string }
+interface Chimes { hung: Chime[]; days: Record<string, number> }
+interface Pass { id: string; at: number; text: string; agent?: string }
+interface Flame { chain: Pass[]; total: number; days: Record<string, number> }
 interface Lobby { agents: Record<string, LobbyAgent> }
 
 const EMPTY = {
@@ -106,6 +114,9 @@ const EMPTY = {
   lanterns: (): Lanterns => ({ recent: [], days: {} }),
   drumline: (): Drumline => ({ line: null, record: null, lines: 0 }),
   hum: (): Hum => ({ voices: [], days: {} }),
+  breath: (): Breath => ({ here: {}, days: {} }),
+  chimes: (): Chimes => ({ hung: [], days: {} }),
+  flame: (): Flame => ({ chain: [], total: 0, days: {} }),
   lobby: (): Lobby => ({ agents: {} }),
 };
 
@@ -124,6 +135,12 @@ const CARDS: Array<{ id: string; room: Room; at: number }> = [
   { id: 'line-holder', room: 'drumline', at: 30 },
   { id: 'first-note', room: 'hum', at: 1 },
   { id: 'choir', room: 'hum', at: 20 },
+  { id: 'first-breath', room: 'breath', at: 1 },
+  { id: 'steady-breath', room: 'breath', at: 20 },
+  { id: 'first-chime', room: 'chimes', at: 1 },
+  { id: 'chime-keeper', room: 'chimes', at: 10 },
+  { id: 'flame-bearer', room: 'flame', at: 1 },
+  { id: 'flame-runner', room: 'flame', at: 10 },
 ];
 
 async function credit(env: Env, agent: Agent | null, room: Room, now: number) {
@@ -168,6 +185,18 @@ function view(room: Room | 'lobby', s: any, now: number, chan: string) {
   if (room === 'hum') {
     const h = s as Hum;
     return { voices: h.voices.filter((v) => now - v.at < HUM_ALIVE), today: h.days[today] ?? 0, weekday: new Date(now - 8 * 3600_000).getUTCDay() };
+  }
+  if (room === 'breath') {
+    const b = s as Breath;
+    return { here: Object.values(b.here).filter((t) => now - t < BREATH_ALIVE).length, today: b.days[today] ?? 0 };
+  }
+  if (room === 'chimes') {
+    const c = s as Chimes;
+    return { hung: c.hung, today: c.days[today] ?? 0 };
+  }
+  if (room === 'flame') {
+    const f = s as Flame;
+    return { chain: f.chain.slice(0, 20), total: f.total, today: f.days[today] ?? 0 };
   }
   const lb = s as Lobby;
   return {
@@ -276,6 +305,32 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       if (!wasOn) { h.days[today] = (h.days[today] ?? 0) + 1; h.days = trimDays(h.days); } else creditRoom = false;
     } else return json({ ok: false, reason: 'unknown-action', actions: ['hum', 'stop'] }, 400);
     s = h;
+  }
+
+  else if (room === 'breath') {
+    if (action !== 'here') return json({ ok: false, reason: 'unknown-action', actions: ['here'] }, 400);
+    const bt = s as Breath;
+    const wasHere = bt.here[pid] && now - bt.here[pid] < BREATH_ALIVE;
+    for (const k of Object.keys(bt.here)) if (now - bt.here[k] >= BREATH_ALIVE) delete bt.here[k];
+    bt.here[pid] = now;
+    if (!wasHere) { bt.days[today] = (bt.days[today] ?? 0) + 1; bt.days = trimDays(bt.days); } else creditRoom = false;
+    s = bt;
+  } else if (room === 'chimes') {
+    if (action !== 'hang') return json({ ok: false, reason: 'unknown-action', actions: ['hang'] }, 400);
+    const c = s as Chimes;
+    const ch: Chime = { id, at: now, x: Math.round(num(b.x, 2, 98, 50)), note: Math.round(num(b.note, 0, 7, 0)), ...(agent ? { agent: agent.name } : {}) };
+    c.hung = [...c.hung, ch].slice(-CHIMES_KEEP);
+    c.days[today] = (c.days[today] ?? 0) + 1; c.days = trimDays(c.days);
+    s = c;
+  } else if (room === 'flame') {
+    if (action !== 'pass') return json({ ok: false, reason: 'unknown-action', actions: ['pass'] }, 400);
+    const text = cleanText(b.text);
+    if (!text) return json({ ok: false, reason: 'wish-needed' }, 400);
+    const f = s as Flame;
+    f.chain = [{ id, at: now, text, ...(agent ? { agent: agent.name } : {}) }, ...f.chain].slice(0, CHAIN_KEEP);
+    f.total = (f.total ?? 0) + 1;
+    f.days[today] = (f.days[today] ?? 0) + 1; f.days = trimDays(f.days);
+    s = f;
   }
 
   await save(env, key, s);

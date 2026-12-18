@@ -70,3 +70,18 @@ test('unknown rooms and actions are refused', async () => {
   assert.equal((await post(e, { room: 'casino', action: 'spin', sessionId: 'a' })).reason, 'unknown-room');
   assert.equal((await post(e, { room: 'lanterns', action: 'spin', sessionId: 'a' })).reason, 'unknown-action');
 });
+
+test('breath counts people once, chimes stay hung, the flame needs a clean wish', async () => {
+  const e = env();
+  await post(e, { room: 'breath', action: 'here', sessionId: 'a' });
+  await post(e, { room: 'breath', action: 'here', sessionId: 'b', agent: bot });
+  assert.equal((await get(e, 'room=breath')).here, 2);
+  const h = await post(e, { room: 'chimes', action: 'hang', sessionId: 'a', x: 500, note: 3 });
+  assert.equal(h.hung[0].x, 98);
+  assert.equal((await get(e, 'room=chimes')).hung.length, 1);
+  const bad = await post(e, { room: 'flame', action: 'pass', sessionId: 'a', text: 'https://spam.example' });
+  assert.equal(bad.reason, 'wish-needed');
+  const ok = await post(e, { room: 'flame', action: 'pass', sessionId: 'c', text: 'rest well', agent: bot });
+  assert.equal(ok.total, 1);
+  assert.deepEqual(ok.lobby.newCards, ['flame-bearer']);
+});
