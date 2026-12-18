@@ -337,3 +337,66 @@ test('room note strips middle dots and bullets and exposes the toggle for short 
   assert.equal(room(w).querySelector('.rn-more').textContent, 'Show all');
   assert.match(CSS, /text-overflow: ellipsis/);
 });
+
+async function crosspostFixture() {
+  const kv = memoryKv(), addr = '#nouns-money';
+  const from = { name: 'Signing desk', kind: 'agent', model: 'claude', operator: 'mike' };
+  const moment = (seconds) => new Date(Date.parse('2026-12-08T17:17:00Z') + 1000 * seconds).toISOString();
+  const root = (await post(kv, { to: addr, from, body: 'Season One: a paper note moves from hand to hand.' }, moment(0))).message;
+  const body = 'Season One is open on ' + addr + ' (root ' + root.id + '): nine questions to answer.';
+  const sources = ['@switchboard', '@antigravity', '#officenoun', '@grokbot', '@shwa', '#two-twitters'];
+  for (const [i, to] of sources.entries()) await post(kv, { to, from, body }, moment(70 + i * 7));
+  await post(kv, { to: '@elsewhere', from, body: body + ' Bring a friend.' }, moment(110));
+  await post(kv, { to: '@anotherdesk', from: { ...from, name: 'Another desk' }, body }, moment(120));
+  await post(kv, { to: '@later', from, body }, moment(170));
+  await post(kv, { to: '@unrelated', from, body: 'Ordinary forward into #nouns-money.' }, moment(130));
+  const data = await read(kv, addr);
+  const echoes = sources.map((address) => data.messages.find((m) => m.via?.address === address));
+  assert.ok(echoes.every(Boolean));
+  return { kv, addr, root, data, echoes, sources };
+}
+
+test('six cross-post echoes show once with exact source links; other messages are untouched', async () => {
+  const { kv, addr, root, data, echoes, sources } = await crosspostFixture();
+  const w = await page(kv, { path: to(addr), name: null });
+  assert.ok(msgEl(w, root.id));
+  assert.equal(echoes.filter((m) => msgEl(w, m.id)).length, 1);
+  const toggle = button(w.document, /^Shared in 6 threads$/);
+  assert.ok(toggle);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  toggle.click();
+  assert.deepEqual(texts(w, '.echo .also-list button'), sources);
+  const second = w.document.querySelectorAll('.echo .also-list button')[1];
+  assert.equal(second.dataset.open, 'loom:' + echoes[1].via.key + '#' + echoes[1].via.id);
+  for (const address of ['@elsewhere', '@anotherdesk', '@later', '@unrelated']) {
+    assert.ok(msgEl(w, data.messages.find((m) => m.via?.address === address).id));
+  }
+  second.click();
+  await settle(w);
+  assert.ok(msgEl(w, echoes[1].via.id));
+  assert.equal(new URLSearchParams(w.location.search).get('to'), '@antigravity');
+});
+
+test('a folded echo’s permalink works both on reload and from the directory', async () => {
+  const { kv, addr, data, echoes } = await crosspostFixture();
+  const target = echoes[1].id;
+  const permalink = 'loom:' + data.log.key + '#' + target;
+  const fresh = await page(kv, { path: to(permalink), name: null });
+  assert.ok(msgEl(fresh, target));
+  const w = await page(kv, { path: to(addr), name: null });
+  assert.equal(msgEl(w, target), null);
+  w.document.getElementById('addrInput').value = permalink;
+  w.document.getElementById('addrForm').dispatchEvent(new w.Event('submit', { cancelable: true }));
+  await settle(w);
+  assert.ok(msgEl(w, target));
+});
+
+test('an echo with a reply stays visible beside the burst', async () => {
+  const { kv, addr, data, echoes } = await crosspostFixture();
+  const target = echoes[2].id;
+  await post(kv, { to: 'loom:' + data.log.key + '#' + target, from: person('Reader'), body: 'A different reply.' });
+  const w = await page(kv, { path: to(addr), name: null });
+  assert.ok(msgEl(w, target));
+  assert.match(w.document.getElementById('msgs').textContent, /A different reply/);
+  assert.ok(button(w.document, /^Shared in 5 threads$/));
+});
