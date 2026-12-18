@@ -1,6 +1,6 @@
-import { PlopAudio } from './audio.js';
+import { FlowAudio } from './audio.js';
 import { DuplexController, FROGGO_BUDDIES } from './duplex.js';
-import { FroggoToyStage } from './toys.js';
+import { FlowToyStage } from './toys.js';
 
 const stageCanvas = document.getElementById('stage');
 const buddyBubble = document.getElementById('buddyBubble');
@@ -44,6 +44,9 @@ const helpKey = document.getElementById('helpKey');
 const roundTitle = document.getElementById('roundTitle');
 const roundVerb = document.getElementById('roundVerb');
 const progressFill = document.getElementById('progressFill');
+const stemPips = Array.from(document.querySelectorAll('#stemDots .stem-pip'));
+const flowNextBtn = document.getElementById('flowNextBtn');
+const flowNextText = document.getElementById('flowNextText');
 const pearls = Array.from(document.querySelectorAll('.note-pearl'));
 const loopToggleBtn = document.getElementById('loopToggleBtn');
 const loopRandBtn = document.getElementById('loopRandBtn');
@@ -52,18 +55,24 @@ const loopClearBtn = document.getElementById('loopClearBtn');
 let bubbleTimer = null;
 let hasServerKey = false;
 
-function showBubble(text, tag = 'DUPLEX') {
+function showBubble(text, tag = 'FLOW') {
   bubbleTag.textContent = tag;
   bubbleText.textContent = text;
   buddyBubble.classList.add('show');
   if (bubbleTimer) clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => buddyBubble.classList.remove('show'), 4200);
+  bubbleTimer = setTimeout(() => buddyBubble.classList.remove('show'), 3800);
 }
 
-// 1. Audio Engine
-const audio = new PlopAudio();
+// 1. Living 5-Stem Flow Audio
+const audio = new FlowAudio();
 
-// 2. Gemini Live Duplex 1 Controller
+audio.onStemsChange = (level) => {
+  stemPips.forEach((el, i) => {
+    el.classList.toggle('on', i < Math.min(4, level));
+  });
+};
+
+// 2. Gemini Live Duplex 1 Controller (cleanly tucked in top-right pill)
 const duplex = new DuplexController({
   onStatus: (text, state) => {
     duplexStatus.textContent = text.length > 26 ? text.slice(0, 25) + '…' : text;
@@ -78,39 +87,67 @@ const duplex = new DuplexController({
     }
   },
   onBubble: (line) => {
-    audio.playBuddyChirp();
-    showBubble(line, duplex.connected ? 'LIVE DUPLEX' : `#${duplex.buddy.id}`);
+    if (duplex.connected || duplexDrawer.classList.contains('open')) {
+      audio.playBuddyChirp();
+      showBubble(line, duplex.connected ? 'LIVE DUPLEX' : `#${duplex.buddy.id}`);
+    }
   },
   onBuddySpeaking: (speaking) => {
     duplexToggleBtn.classList.toggle('speaking', speaking);
   },
   onTranscript: () => {},
-  onTimelineUpdate: ({ frames, userWave, aiWave, callouts, userLevel, aiLevel }) => {
-    stage.setVoiceLevels(aiLevel, userLevel);
+  onTimelineUpdate: ({ frames, userWave, aiWave, callouts, aiLevel }) => {
+    stage.setVoiceLevels(aiLevel);
     buddyOrb.style.transform = `scale(${1 + aiLevel * 0.22})`;
     renderTimeline(frames, userWave, aiWave, callouts);
   },
 });
 
-// 3. Tactile Plop Toy Stage
-const stage = new FroggoToyStage(stageCanvas, {
+const NEXT_NAMES = {
+  snap: 'Dew Bubbles',
+  bubble: 'Sand Loaf',
+  slice: 'Lotus Pond',
+  ripple: 'Vinyl Pond',
+  orbit: 'Cocoa Snap',
+};
+
+// 3. Brand-New 5-Toy Flow Stage
+const stage = new FlowToyStage(stageCanvas, {
   audio,
   duplex,
-  onProgress: ({ round, progress, verb, toy }) => {
-    const names = { jelly: 'Jelly', petals: 'Petals', mochi: 'Mochi', meadow: 'Meadow', chimes: 'Chimes' };
-    roundTitle.textContent = `Round ${round} · ${names[toy] || toy}`;
+  onProgress: ({ round, progress, toyName, verb }) => {
+    roundTitle.textContent = `Flow ${round} · ${toyName}`;
     roundVerb.textContent = verb;
     progressFill.style.width = `${Math.max(8, progress)}%`;
   },
   onToyHint: (info) => {
     if (!info) return;
     helpTitle.textContent = info.title;
-    helpBody.textContent = `${info.hint}. Every gesture plants a note in your 8-note pond song.`;
+    helpBody.textContent = `${info.hint}. Every gesture builds your 5-stem pond song.`;
     helpKey.textContent = info.key;
+  },
+  onToyComplete: ({ toy, label }) => {
+    flowNextText.textContent = `${label} · Next: ${NEXT_NAMES[toy]} →`;
+    flowNextBtn.classList.add('show');
+    showBubble(label, 'FLOW ✦');
   },
 });
 
 duplex.setSourceCanvas(stageCanvas);
+
+function selectToyTab(toy) {
+  flowNextBtn.classList.remove('show');
+  document.querySelectorAll('.toy-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.toy === toy);
+  });
+  stage.setToy(toy);
+}
+
+flowNextBtn.addEventListener('click', () => {
+  audio.ensure();
+  const next = stage.nextToy();
+  selectToyTab(next);
+});
 
 // Wire 8-note garden pearl visuals
 audio.onSlotsChange = (slots) => {
@@ -134,7 +171,7 @@ audio.onStep = (stepIdx, slot) => {
   stage.pulseFromSequencer(stepIdx, slot);
 };
 
-// Render synchronized Duplex Timeline (Visual filmstrip + overlapping grey/blue waveforms)
+// Render synchronized Duplex Timeline
 let lastFrameCount = -1;
 let lastFrameTs = 0;
 function renderTimeline(frames, userWave, aiWave, callouts) {
@@ -152,12 +189,10 @@ function renderTimeline(frames, userWave, aiWave, callouts) {
     }
   }
 
-  // Draw crisp dual waveform canvas
   const w = waveCanvas.width;
   const h = waveCanvas.height;
   waveCtx.clearRect(0, 0, w, h);
 
-  // Subtle divider line between User Audio (top half) & Gemini Duplex Audio (bottom half)
   waveCtx.strokeStyle = document.body.classList.contains('night')
     ? 'rgba(255,255,255,0.08)'
     : 'rgba(67,43,32,0.09)';
@@ -170,7 +205,6 @@ function renderTimeline(frames, userWave, aiWave, callouts) {
   const barW = w / userWave.length;
   for (let i = 0; i < userWave.length; i++) {
     const x = i * barW;
-    // User audio waveform (warm slate grey)
     const uh = Math.max(2, userWave[i] * (h * 0.42));
     waveCtx.fillStyle = document.body.classList.contains('night')
       ? 'rgba(205, 212, 230, 0.72)'
@@ -179,7 +213,6 @@ function renderTimeline(frames, userWave, aiWave, callouts) {
     waveCtx.roundRect(x + 1, h * 0.25 - uh / 2, Math.max(2, barW - 2), uh, 2);
     waveCtx.fill();
 
-    // Duplex Froggo audio waveform (Google Gemini blue)
     const ah = Math.max(2, aiWave[i] * (h * 0.44));
     waveCtx.fillStyle = '#4C8DF6';
     waveCtx.beginPath();
@@ -193,7 +226,7 @@ function renderTimeline(frames, userWave, aiWave, callouts) {
     .join('');
 }
 
-// Build Froggo Buddy Picker (real original Tezos Froggos!)
+// Build Froggo Buddy Picker
 FROGGO_BUDDIES.forEach((b, idx) => {
   const btn = document.createElement('button');
   btn.className = `buddy-choice ${idx === 0 ? 'active' : ''}`;
@@ -206,7 +239,7 @@ FROGGO_BUDDIES.forEach((b, idx) => {
     duplex.setBuddy(b.id);
     stage.setFroggo(b.id);
     buddyOrbImg.src = `./froggos/${b.id}.png`;
-    showBubble(`${b.name} is watching now.`, `#${b.id}`);
+    showBubble(`${b.name} is in the flow.`, `#${b.id}`);
   });
   buddyPicker.appendChild(btn);
 });
@@ -215,9 +248,7 @@ FROGGO_BUDDIES.forEach((b, idx) => {
 document.querySelectorAll('.toy-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     audio.ensure();
-    document.querySelectorAll('.toy-tab').forEach((t) => t.classList.remove('active'));
-    tab.classList.add('active');
-    stage.setToy(tab.dataset.toy);
+    selectToyTab(tab.dataset.toy);
   });
 });
 
@@ -229,13 +260,11 @@ loopToggleBtn.addEventListener('click', () => {
 });
 loopRandBtn.addEventListener('click', () => {
   audio.randomizeLoop();
-  showBubble('sparkled a fresh 8-note pond loop.', 'MELODY');
+  showBubble('sparkled a fresh 8-note pond melody.', 'MELODY');
 });
-loopClearBtn.addEventListener('click', () => {
-  audio.clearLoop();
-});
+loopClearBtn.addEventListener('click', () => audio.clearLoop());
 
-// Top-right room & HUD toggles
+// Top-right toggles
 themeBtn.addEventListener('click', () => {
   const isNight = document.body.classList.toggle('night');
   themeBtn.textContent = isNight ? '☀️' : '🌙';
@@ -261,15 +290,17 @@ duplexToggleBtn.addEventListener('click', () => {
   duplexDrawer.classList.toggle('open');
 });
 
-// Bottom-right help & reset
 helpBtn.addEventListener('click', () => helpModal.classList.add('open'));
 helpCloseBtn.addEventListener('click', () => helpModal.classList.remove('open'));
 helpModal.addEventListener('click', (e) => {
   if (e.target === helpModal) helpModal.classList.remove('open');
 });
-resetBtn.addEventListener('click', () => stage.resetCurrentToy());
+resetBtn.addEventListener('click', () => {
+  flowNextBtn.classList.remove('show');
+  stage.resetCurrentToy();
+});
 
-// Duplex Drawer interactions
+// Duplex Drawer controls
 micBtn.addEventListener('click', async () => {
   audio.ensure();
   const active = await duplex.toggleMic();
@@ -296,13 +327,12 @@ chimeForm.addEventListener('submit', (e) => {
   duplex.sendQuickPrompt(val);
 });
 
-// Load saved local key (optional, session-only)
 try {
   const saved = sessionStorage.getItem('froggo_duplex_key');
   if (saved) apiKeyInput.value = saved;
 } catch {}
 
-// Check PointCast Pages Function first, then local dev server health
+// Probe PointCast ephemeral token API first, then local dev server
 let tokenEndpoint = '/api/froggos-duplex-token';
 (async () => {
   for (const probe of [
@@ -355,8 +385,3 @@ connectBtn.addEventListener('click', async () => {
     connectBtn.disabled = false;
   }
 });
-
-// Subtle welcome whisper after 1.1s
-setTimeout(() => {
-  showBubble('hold & squish the jelly — I’m watching.', '#1710');
-}, 1100);
