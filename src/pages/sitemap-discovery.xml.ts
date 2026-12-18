@@ -87,6 +87,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/park-and-grand/', 'weekly', '0.8'],
   ['https://pointcast.xyz/commons-slots/', 'weekly', '0.8'],
   ['https://pointcast.xyz/grand-fund/', 'daily', '0.85'],
+  ['https://pointcast.xyz/pointcast-note/', 'weekly', '0.8'],
   ['https://pointcast.xyz/froggos/el-segundo/', 'monthly', '0.7'],
   ['https://pointcast.xyz/loom/chapel/', 'weekly', '0.7'],
   ['https://pointcast.xyz/loom/last-light/', 'monthly', '0.7'],
