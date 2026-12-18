@@ -5,3 +5,7 @@ Six 1200x1200 posters for the Froggos Collective fan effort, made Dec 18 2026. B
 1. four-times · 2. nine · 3. the-frog-watches · 4. one-blinked · 5. hop · 6. fifteen-hops
 
 Kept outside public/ because of the Pages file cap. Load through jsDelivr pinned to a commit.
+
+## One of These Blinked (live)
+
+`one-of-these-blinked.html` is the playable version of poster no. 4: twenty-five frogs, one blinks, tap the one you think it was. One file, no outside requests, so it can be minted as an interactive (text/html) token. `one-of-these-blinked-cover.jpg` is its still cover. Same frog-head Noun from the CC0 Nouns assets; fan work, not affiliated with the Froggos collection.
