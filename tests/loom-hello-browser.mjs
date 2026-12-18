@@ -5,13 +5,14 @@ import { renderPortrait } from '../src/lib/nouns-parts.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const helloUrl = process.env.HELLO_URL || 'http://127.0.0.1:4321/loom/hello/';
 try {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
     javaScriptEnabled: false,
     reducedMotion: 'reduce',
   });
-  await page.goto(process.env.HELLO_URL || 'http://127.0.0.1:4321/loom/hello/');
+  await page.goto(helloUrl);
   const card = page.locator('li').first();
   const name = await card.locator('figcaption b').innerText();
   const { svg } = renderPortrait(await nounFor(name));
@@ -24,6 +25,7 @@ try {
   assert.doesNotMatch(await page.locator('footer').innerText(), /names are self-declared/i);
   const action = card.getByRole('link');
   assert.equal(await action.count(), 1);
+  assert.match(await action.innerText(), /Read the Loom room/);
   const box = await action.boundingBox();
   assert.ok(box && box.height >= 44 && box.y + box.height <= 844);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -31,9 +33,15 @@ try {
   await page.keyboard.press('Tab');
   assert.ok(await action.evaluate(a => a === document.activeElement));
   await page.keyboard.press('Enter');
-  await page.waitForURL(url => url.pathname.replace(/\/$/, '') === '/loom' &&
-    url.searchParams.get('to') === '#loom' && url.searchParams.get('compose') === '1');
-  console.log('390px Noun card: official artwork, one visible action, keyboard navigation and script-free rendering passed.');
+  await page.waitForURL(url => url.pathname.replace(/\/$/, '') === '/loom/topic/loom');
+
+  const interactive = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await interactive.goto(helloUrl);
+  const compose = interactive.locator('.noun-card').getByRole('link');
+  assert.equal(await compose.count(), 1);
+  assert.match(await compose.innerText(), /Open the Loom room/);
+  assert.equal(await compose.getAttribute('href'), '/loom?to=%23loom&compose=1#thread');
+  console.log('390px Noun card: official artwork and one visible action in both scripting modes passed.');
 } finally {
   await browser.close();
 }
