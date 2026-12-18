@@ -231,7 +231,8 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(glass > 0 && glass < 96 * 1024, `Sea Glass: ${glass} bytes`);
   assert.ok(glassArt > 0 && glassArt < 12 * 1024 * 1024, `Sea Glass artwork: ${glassArt} bytes`);
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
-  assert.ok(sound > 0 && sound < 900 * 1024, `sound rooms and lobby: ${sound} bytes`);
+  // covers plus one animated share card (GIF, under 3 MB) per room
+  assert.ok(sound > 0 && sound < 12 * 1024 * 1024, `sound rooms and lobby: ${sound} bytes`);
   assert.ok(sky > 0 && sky < 26 * 1024, `Sky Mint: ${sky} bytes`);
   assert.ok(open > 0 && open < 64 * 1024, `Open: ${open} bytes`);
   assert.ok(pocket > 0 && pocket < 55 * 1024, `Pocket Prayers: ${pocket} bytes`);
