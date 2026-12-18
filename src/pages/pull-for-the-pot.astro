@@ -225,7 +225,9 @@ function start(d){
   $('connect').addEventListener('click',async()=>{
     if(!window.potWallet){$('who').textContent='The wallet code is still loading. Try again in a moment.';return}
     $('connect').disabled=true;
+    const slow=setTimeout(()=>{if(!addr)$('who').textContent='Waiting on your wallet. If Kukai did not open, this browser is probably blocking it: open this page in Safari or Chrome itself, not inside another app, and try again.'},12000);
     try{addr=await window.potWallet.connect()}catch(e){$('who').textContent='No wallet was connected.'}
+    clearTimeout(slow);
     $('connect').disabled=false;if(addr)render();
   });
   addEventListener('pot-wallet-ready',async()=>{try{const a=await window.potWallet.active();if(a&&!addr){addr=a;render()}}catch(e){}});
