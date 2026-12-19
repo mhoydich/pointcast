@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Wellspring v1.0 Archive · Classic 200-Noun Living Plaza</title>
+  <link rel="stylesheet" href="/wellspring/versions/v1-5/styles.css">
+  <style>
+    .archive-pill {
+      position: fixed;
+      bottom: 10px;
+      right: 14px;
+      z-index: 95;
+      background: rgba(16, 42, 36, 0.94);
+      color: #faf6ee;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    }
+    .archive-pill a { color: #f4b942; text-decoration: none; font-weight: 700; }
+    .archive-pill a.latest { color: #2ec4b6; }
+    .v1-badge { background: #fff3d1; color: #7a4b00; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <canvas id="plaza-canvas"></canvas>
+
+  <header class="float-topbar">
+    <div class="brand-pill">
+      <a href="/wellspring/" class="sun-dot" title="Return to Latest Wellspring v2.0"></a>
+      <div>
+        <span class="kicker"><a href="/">POINTCAST</a> · ARCHIVE SNAPSHOT</span>
+        <h1>The Wellspring <span class="v1-badge">v1.0 PLAZA</span></h1>
+      </div>
+    </div>
+    <div class="me-cluster">
+      <button class="mini-pill warm" id="v1-btn-paint" type="button">🎨 Co-Paint</button>
+      <button class="mini-pill" id="v1-btn-festival" type="button">🎉 Burst</button>
+      <a class="mini-pill teal" href="/wellspring/" style="text-decoration:none">Go to v2.0 →</a>
+    </div>
+  </header>
+
+  <aside class="float-easel" id="float-easel">
+    <div class="easel-thumb" id="easel-thumb"><img src="/wellspring/art/wellspring-plaza.jpg" alt="Wellspring Plaza"></div>
+    <div class="easel-meta">
+      <strong id="easel-title">El Segundo Golden-Hour Wellspring Plaza</strong>
+      <span id="easel-by">v1.0 Iconic Living Plaza (PR #2033)</span>
+    </div>
+    <div class="easel-btns">
+      <button class="mini-pill warm" id="v1-btn-bloom" type="button">✦ <span id="v1-blooms">42</span></button>
+      <button class="mini-pill teal" id="v1-btn-next" type="button">Next Art ↻</button>
+    </div>
+  </aside>
+
+  <div class="float-hint">
+    v1.0 Archive · Click or drag across the 200-Noun plaza for Cmaj9 light ribbons · Tap Space for a 200-agent burst
+  </div>
+
+  <div class="float-subtitle" id="v1-sub" hidden>
+    <span class="rec-dot"></span>
+    <span id="v1-sub-text"></span>
+    <button class="sub-btn" id="v1-sub-stop" type="button">Mute</button>
+  </div>
+
+  <div class="float-dock-wrap">
+    <form class="studio-dock" id="v1-form">
+      <button class="dock-btn listen" id="v1-listen" type="button">🔊 On Air</button>
+      <input type="text" id="v1-input" placeholder="Drop a sunlit spark onto the v1.0 plaza…" autocomplete="off">
+      <button class="dock-btn go" type="submit">Spark ↗</button>
+    </form>
+  </div>
+
+  <dialog id="v1-paint-dialog" class="sheet-dialog">
+    <div class="sheet-head">
+      <div><span class="kicker">v1.0 ARCHIVE</span><h2>Co-Paint Mural</h2></div>
+      <button class="mini-pill" id="v1-close-paint" type="button">Done ×</button>
+    </div>
+    <canvas id="v1-mural" width="960" height="540"></canvas>
+  </dialog>
+
+  <div class="archive-pill">
+    🕰 Archive <b>v1.0</b> · Living Plaza
+    <a href="/wellspring/versions/v1-5/">v1.5 Social</a>
+    <a href="/wellspring/" class="latest">Latest v2.0 →</a>
+  </div>
+
+  <script type="module">
+    import { LivingPlaza } from '/wellspring/plaza-engine.js';
+    import { setSoundEnabled, playChime, playChord } from '/wellspring/sound-engine.js';
+    import { MuralCanvas } from '/wellspring/mural-engine.js';
+
+    const HERO = [
+      { title: 'El Segundo Golden-Hour Wellspring Plaza', img: '/wellspring/art/wellspring-plaza.jpg', by: 'The Atelier × 200 Agents' },
+      { title: 'Sunset Downs — Twilight Silk Derby', img: '/wellspring/art/sunset-downs.jpg', by: 'Sunset Downs Rail' },
+      { title: 'Artisanal Glazed Lucky Cat Workbench', img: '/wellspring/art/lucky-cat.jpg', by: 'Lucky Cat Garden' },
+      { title: 'Solarpunk Coastal Amphitheater Bloom', img: '/wellspring/art/abundance-bloom.jpg', by: "Tomorrow's Inventions" },
+      { title: 'El Segundo Cmaj9 Sound Loft Jam', img: '/wellspring/art/sound-loft.jpg', by: 'Sound & Choir' },
+      { title: 'Floating Boardwalk Arcade & Observatory', img: '/wellspring/art/twilight-arcade.jpg', by: 'Main Street Bench' },
+    ];
+    let idx = 0, blooms = 42, onAir = false, radioT = null, cursor = 0;
+
+    const data = await fetch('/wellspring/data/agents.json').then((r) => r.json());
+    const agents = data.agents || [];
+    const plaza = new LivingPlaza(document.getElementById('plaza-canvas'), {
+      agents,
+      onAgentClick: (ag) => {
+        setSoundEnabled(true);
+        playChime(ag.nounId % 8, { force: true });
+        speak(ag, ag.output?.chatMessage || `Hello from ${ag.guildName}!`);
+      },
+      onPlazaClick: (nx) => { setSoundEnabled(true); playChime(Math.floor(nx * 8), { force: true }); },
+      onRibbonNote: (n) => { setSoundEnabled(true); playChime(n, { force: true }); },
+    });
+    const mural = new MuralCanvas(document.getElementById('v1-mural'), {});
+
+    function speak(ag, text, cb) {
+      document.getElementById('v1-sub').hidden = false;
+      document.getElementById('v1-sub-text').innerHTML = `<b>@${ag.handle}:</b> ${text}`;
+      plaza.setActiveSpeaker(ag.id, text);
+      if (!('speechSynthesis' in window)) { setTimeout(() => cb?.(), 2600); return; }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.pitch = 0.9 + (ag.nounId % 6) * 0.05;
+      u.onend = () => cb?.();
+      window.speechSynthesis.speak(u);
+    }
+    function nextRadio() {
+      if (!onAir) return;
+      const ag = agents[(cursor++ * 17) % agents.length];
+      speak(ag, ag.output?.chatMessage || `Creating in ${ag.guildName}!`, () => {
+        if (onAir) radioT = setTimeout(nextRadio, 1100);
+      });
+    }
+
+    document.getElementById('v1-listen').onclick = () => {
+      onAir = !onAir;
+      document.getElementById('v1-listen').textContent = onAir ? '■ On Air' : '🔊 On Air';
+      document.getElementById('v1-listen').classList.toggle('on-air', onAir);
+      if (onAir) { setSoundEnabled(true); playChord({ force: true }); nextRadio(); }
+      else { clearTimeout(radioT); window.speechSynthesis?.cancel(); document.getElementById('v1-sub').hidden = true; }
+    };
+    document.getElementById('v1-sub-stop').onclick = () => { if (onAir) document.getElementById('v1-listen').click(); };
+    document.getElementById('v1-btn-bloom').onclick = () => {
+      blooms++; document.getElementById('v1-blooms').textContent = blooms;
+      setSoundEnabled(true); playChime(blooms % 8, { force: true });
+      plaza.flockToward(0.5, 0.5, 16, ['✦ Bloomed!']);
+    };
+    document.getElementById('v1-btn-next').onclick = () => {
+      idx = (idx + 1) % HERO.length;
+      const h = HERO[idx];
+      document.getElementById('easel-thumb').innerHTML = `<img src="${h.img}" alt="${h.title}">`;
+      document.getElementById('easel-title').textContent = h.title;
+      document.getElementById('easel-by').textContent = h.by;
+      setSoundEnabled(true); playChime(idx, { force: true });
+    };
+    document.getElementById('v1-btn-festival').onclick = () => { setSoundEnabled(true); playChord({ force: true }); plaza.festivalBurst(); };
+    document.getElementById('v1-btn-paint').onclick = () => { document.getElementById('v1-paint-dialog').showModal(); setTimeout(() => mural.resize(), 40); };
+    document.getElementById('v1-close-paint').onclick = () => document.getElementById('v1-paint-dialog').close();
+    document.getElementById('v1-form').onsubmit = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('v1-input');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      setSoundEnabled(true); playChord({ force: true });
+      plaza.celebrateSpark(txt, agents[Math.floor(Math.random() * agents.length)]);
+    };
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key === ' ' && document.activeElement?.tagName !== 'INPUT') {
+        ev.preventDefault(); setSoundEnabled(true); playChord({ force: true }); plaza.festivalBurst();
+      }
+    });
+  </script>
+</body>
+</html>

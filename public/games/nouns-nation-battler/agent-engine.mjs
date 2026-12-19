@@ -98,7 +98,14 @@ function random(unit) {
 const distanceSquared = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
-function makeUnits(input) {
+function slotJitter(seed, slot) {
+  let x = (seed ^ Math.imul(slot + 1, 0x85ebca6b)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = (x ^ (x >>> 15)) >>> 0;
+  return { dx: (x % 33) - 16, dy: ((x >>> 8) % 73) - 36, hold: (x >>> 16) % 4 };
+}
+
+function makeUnits(input, seeded = false) {
   const units = [];
   for (const side of ['left', 'right']) {
     const config = input[side];
@@ -108,21 +115,64 @@ function makeUnits(input) {
       const role = roleById[roleId];
       const front = roleId === 'bonker' ? 250 : roleId === 'runner' ? 225 : roleId === 'captain' ? 205 : roleId === 'slinger' ? 165 : 125;
       const spread = config.tactic === 'flank' ? 88 : 72;
-      const x = front + Math.floor(slot / 6) * 18;
+      const jitter = seeded ? slotJitter(input.seed, slot) : { dx: 0, dy: 0, hold: 0 };
+      const x = front + Math.floor(slot / 6) * 18 + jitter.dx;
       const unit = {
         id: units.length, slot, side, gang: config.gang, role: roleId,
         nounId: (gangIndex * 7 + slot) % 60,
         x: side === 'left' ? x : WIDTH - x,
-        y: 300 + (slot % 6) * spread - Math.floor(spread * 5 / 2),
+        y: 300 + (slot % 6) * spread - Math.floor(spread * 5 / 2) + jitter.dy,
         hp: role.hp, maxHp: role.hp, cooldown: 0, rally: 0, swings: 0,
         rng: (input.seed ^ Math.imul(slot + 1, 0x9e3779b9)) >>> 0,
       };
-      unit.cooldown = random(unit) % role.cooldown;
+      unit.cooldown = (random(unit) % role.cooldown) + jitter.hold;
       units.push(unit);
       slot++;
     }
   }
   return units;
+}
+
+function defaultRoster(team) {
+  return ROLE_IDS.every(role => team.roster[role] === DEFAULT_ROSTER[role]);
+}
+
+/**
+ * Measured on the seeded exhibition (48 seeds, default roster).
+ * Counts are left wins, right wins, draws. Filled by the sample in tests
+ * and kept here so a match does not resimulate the matrix.
+ */
+export const SEEDED_TACTIC_PRIOR = Object.freeze({
+  seeds: 48,
+  roster: 'default',
+  'rush|rush': Object.freeze({ leftWins: 0, rightWins: 0, draws: 48 }),
+  'guard|guard': Object.freeze({ leftWins: 0, rightWins: 0, draws: 48 }),
+  'flank|flank': Object.freeze({ leftWins: 0, rightWins: 0, draws: 48 }),
+  'rush|guard': Object.freeze({ leftWins: 21, rightWins: 27, draws: 0 }),
+  'guard|rush': Object.freeze({ leftWins: 27, rightWins: 21, draws: 0 }),
+  'rush|flank': Object.freeze({ leftWins: 43, rightWins: 5, draws: 0 }),
+  'flank|rush': Object.freeze({ leftWins: 5, rightWins: 43, draws: 0 }),
+  'flank|guard': Object.freeze({ leftWins: 48, rightWins: 0, draws: 0 }),
+  'guard|flank': Object.freeze({ leftWins: 0, rightWins: 48, draws: 0 }),
+});
+
+function tacticEstimate(input) {
+  const key = `${input.left.tactic}|${input.right.tactic}`;
+  const row = SEEDED_TACTIC_PRIOR[key];
+  if (!row) return null;
+  const custom = !defaultRoster(input.left) || !defaultRoster(input.right);
+  return {
+    seeds: SEEDED_TACTIC_PRIOR.seeds,
+    leftWins: row.leftWins,
+    rightWins: row.rightWins,
+    draws: row.draws,
+    left: Math.round((row.leftWins / SEEDED_TACTIC_PRIOR.seeds) * 1000) / 1000,
+    right: Math.round((row.rightWins / SEEDED_TACTIC_PRIOR.seeds) * 1000) / 1000,
+    draw: Math.round((row.draws / SEEDED_TACTIC_PRIOR.seeds) * 1000) / 1000,
+    basis: custom
+      ? 'default-roster sample; this roster was not in that sample'
+      : 'default roster, 48 seeds',
+  };
 }
 
 function enemyFor(unit, units, tactic) {
@@ -187,10 +237,16 @@ function separateFriends(units) {
   }
 }
 
-/** Run once; inputs are copied and never mutated. No clock, network or storage. */
-export function simulateMatch(value) {
+/**
+ * Run once; inputs are copied and never mutated. No clock, network or storage.
+ * `options.seeded` turns on spawn jitter, opening hold, and a seed-dependent
+ * crit modulus. The default call stays exhibition.1 so published issue 001
+ * still replays byte for byte.
+ */
+export function simulateMatch(value, options = {}) {
+  const seeded = options.seeded === true;
   const input = parseMatchInput(value);
-  const units = makeUnits(input);
+  const units = makeUnits(input, seeded);
   const identities = units.map(({ id, side, gang, role, nounId, maxHp }) => ({ id, side, gang, role, nounId, maxHp }));
   const frames = [];
   const events = [];
@@ -238,7 +294,8 @@ export function simulateMatch(value) {
       }
       const target = enemyFor(unit, units, input[unit.side].tactic);
       if (!target || distanceSquared(unit, target) > role.range ** 2) continue;
-      const critical = random(unit) % 9 === 0;
+      const critModulus = seeded ? 7 + (input.seed % 5) : 9;
+      const critical = random(unit) % critModulus === 0;
       const guarded = input[target.side].tactic === 'guard';
       const counter = guarded && input[unit.side].tactic === 'flank';
       const amount = Math.max(1, role.damage + (critical ? 4 : 0) + (unit.rally ? 2 : 0) + (counter ? 4 : guarded ? -2 : 0));
@@ -287,6 +344,11 @@ export function simulateMatch(value) {
   const winner = difference > 0 ? 'left' : difference < 0 ? 'right' : 'draw';
   events.push({ tick: ticks, type: 'result', actor: null, target: null, amount: 0,
     text: winner === 'draw' ? `Exhibition draw. ${survivors.left}–${survivors.right} standing.` : `${gangById[input[winner].gang].name} take the exhibition. ${survivors.left}–${survivors.right} standing.` });
-  return { rulesVersion, mode: 'seeded-exhibition', input, field: { width: WIDTH, height: HEIGHT }, tickMs: TICK_MS,
+  const result = { rulesVersion: seeded ? 'nouns-nation.exhibition.2' : rulesVersion, mode: 'seeded-exhibition', input, field: { width: WIDTH, height: HEIGHT }, tickMs: TICK_MS,
     ticks, durationMs: ticks * TICK_MS, winner, reason, survivors, health, healthScore, units: identities, frames, events, eventsTruncated };
+  if (seeded) {
+    result.winProbabilityEstimate = tacticEstimate(input);
+    result.tacticMatrix = SEEDED_TACTIC_PRIOR;
+  }
+  return result;
 }

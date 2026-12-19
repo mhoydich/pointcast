@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>El Segundo — Press Toy · PointCast / ElSegundo.xyz</title>
+<meta name="description" content="Eight soft El Segundo domes around a sunny center: Tour all eight corners of elsegundo.xyz, play a Rec Park Rally echo, or send Buoy 46221 Swell ripples. Built on /toys/toy.js.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="El Segundo — Press Toy">
+<meta property="og:description" content="Eight soft El Segundo domes around a sunny center. Pop all eight corners of elsegundo.xyz, play Rec Park Rally, or ripple Buoy 46221 swells.">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/el-segundo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="El Segundo — Press Toy">
+<meta name="twitter:description" content="Eight soft El Segundo domes around a sunny center. Built on PointCast /toys/toy.js.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/el-segundo.jpg">
+<meta name="theme-color" content="#f5f2eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<link rel="canonical" href="https://pointcast.xyz/toys/el-segundo/">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. Visit <a href="https://elsegundo.xyz/">elsegundo.xyz</a>.</noscript></main>
+<script type="module">
+import { createToy, DEFAULT_LINKS } from '/toys/toy.js';
+
+const SPOTS = [
+  { key: 'today',      label: 'Today',      color: '#ff6e66', voice: 'pop',  note: 0, glyph: '☀',  line: 'South Bay Today · 25-mile local front page, refreshed every 2 hrs', url: 'https://elsegundo.xyz/today/' },
+  { key: 'now',        label: 'Now',        color: '#39b8ff', voice: 'pop',  note: 1, glyph: '≈',  line: 'Right Now · live NWS forecast, tide & Santa Monica Buoy 46221',      url: 'https://elsegundo.xyz/now/' },
+  { key: 'pickleball', label: 'Pickle',     color: '#c4f51a', voice: 'pop',  note: 2, glyph: '◎',  line: 'Pickleball · 8 Rec Park courts, 21 South Bay venues & 848 ladder',  url: 'https://elsegundo.xyz/pickleball/' },
+  { key: 'parks',      label: 'Parks',      color: '#35d69a', voice: 'pop',  note: 3, glyph: '♣',  line: 'Every Park · 48 hand-researched parks, beaches & K Line stations',  url: 'https://elsegundo.xyz/every-park/' },
+  { key: 'here',       label: 'Here',       color: '#ffb32e', voice: 'pop',  note: 4, glyph: '◉',  line: 'Here Guides · 11 zero-account on-location phone guides',             url: 'https://elsegundo.xyz/here/' },
+  { key: 'university', label: 'UES',        color: '#5f87ff', voice: 'pop',  note: 5, glyph: '★',  line: 'Open University · 24 free non-accredited AI lessons',                url: 'https://elsegundo.xyz/university/' },
+  { key: 'money',      label: 'ES1',        color: '#ffd13b', voice: 'bell', note: 6, glyph: '◈',  line: 'Money Plate ES1 · 11 CC0 solar art notes (no cash value)',          url: 'https://elsegundo.xyz/money/' },
+  { key: 'oracle',     label: 'MCP',        color: '#9b7eff', voice: 'pop',  note: 7, glyph: '⌘',  line: 'El Segundo Oracle · 17 read-only civic MCP tools, zero auth',       url: 'https://elsegundo.xyz/mcp-guide/' }
+];
+
+const links = DEFAULT_LINKS;
+
+const toy = createToy({
+  id: 'el-segundo',
+  title: 'El Segundo',
+  hint: 'Pop all eight corners of town. Tap the sun to switch modes.',
+  links,
+  palette: {
+    day:   { bg: '#f5f2eb', bg2: '#e6dfd0', ink: '#07152f', accent: '#0b6e4f' },
+    night: { bg: '#07152f', bg2: '#040c1d', ink: '#f5f2eb', accent: '#c4f51a' }
+  }
+});
+
+let mode = 'tour'; // 'tour' | 'rally' | 'swell'
+let activeSpot = SPOTS[0];
+let loops = toy.store.get('loops', 0);
+let sunMood = 'happy';
+let sunTimer = 0;
+
+// Rally echo state
+let rallySeq = [];
+let rallyPos = 0;
+let rallyLocked = false;
+let rallyBest = toy.store.get('rallyBest', 0);
+
+function drawSunFace(mood) {
+  return (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.42;
+    ctx.fillStyle = '#ffcf37'; ctx.fillRect(0, 0, w, h);
+    // Soft sun halo ring
+    ctx.strokeStyle = 'rgba(130, 68, 0, 0.22)';
+    ctx.lineWidth = r * 0.08;
+    ctx.setLineDash([r * 0.14, r * 0.14]);
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Rosy cheeks
+    ctx.fillStyle = 'rgba(235, 92, 72, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(cx - r * 0.46, cy + r * 0.14, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + r * 0.46, cy + r * 0.14, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes
+    ctx.fillStyle = '#3b2112';
+    ctx.strokeStyle = '#3b2112';
+    ctx.lineWidth = r * 0.1;
+    ctx.lineCap = 'round';
+    if (mood === 'joy') {
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.arc(cx + s * r * 0.3, cy - r * 0.06, r * 0.13, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      });
+    } else {
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.arc(cx + s * r * 0.3, cy - r * 0.1, r * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx + s * r * 0.3 - r * 0.04, cy - r * 0.14, r * 0.04, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3b2112';
+      });
+    }
+
+    // Smile
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.05, r * 0.24, 0.16 * Math.PI, 0.84 * Math.PI);
+    ctx.stroke();
+
+    // Small ES stamp
+    ctx.fillStyle = 'rgba(59, 33, 18, 0.65)';
+    ctx.font = `800 ${Math.round(r * 0.28)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ES', cx, cy + r * 0.6);
+  };
+}
+
+function drawSpotFace(spot) {
+  return (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.45;
+    ctx.fillStyle = spot.color; ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(7, 21, 47, 0.88)';
+    ctx.font = `800 ${Math.round(r * 0.72)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(spot.glyph, cx, cy - r * 0.16);
+    ctx.font = `800 ${Math.round(r * 0.34)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(spot.label.toUpperCase(), cx, cy + r * 0.44);
+  };
+}
+
+const sun = toy.add({
+  label: 'El Segundo Sun — switch mode',
+  x: 0, z: 0, r: 1.24, h: 0.62,
+  color: '#ffcf37',
+  face: drawSunFace('happy'),
+  latch: false,
+  voice: 'chime',
+  data: { isSun: true }
+});
+
+const domes = SPOTS.map((spot, i) => {
+  const a = (i / SPOTS.length) * Math.PI * 2 - Math.PI / 2;
+  return toy.add({
+    label: spot.label + ' — ' + spot.line,
+    x: Math.cos(a) * 2.38,
+    z: Math.sin(a) * 2.38,
+    r: 0.72,
+    h: 0.48,
+    color: spot.color,
+    face: drawSpotFace(spot),
+    latch: true,
+    voice: spot.voice,
+    note: spot.note,
+    data: { spot, idx: i }
+  });
+});
+
+function beamSun(ms = 600) {
+  sunMood = 'joy';
+  toy.redraw(sun, drawSunFace('joy'));
+  clearTimeout(sunTimer);
+  sunTimer = setTimeout(() => {
+    sunMood = 'happy';
+    toy.redraw(sun, drawSunFace('happy'));
+  }, ms);
+}
+
+function updateStatus(extra) {
+  const base = mode === 'tour'
+    ? `Tour · ${loops} loop${loops === 1 ? '' : 's'} · ${activeSpot.label}`
+    : mode === 'rally'
+      ? `Rec Park Rally · len ${rallySeq.length || 3} · best ${rallyBest}`
+      : `Buoy 46221 Swell · free play`;
+  toy.setStatus(extra ? `${base} · ${extra}` : base);
+}
+
+function startRallyRound(len) {
+  rallyLocked = true;
+  rallyPos = 0;
+  rallySeq = Array.from({ length: len }, () => Math.floor(Math.random() * domes.length));
+  toy.setPips(0, len);
+  toy.say(`Watch ${len} pads…`);
+  updateStatus('listen');
+  rallySeq.forEach((idx, step) => {
+    setTimeout(() => {
+      const it = domes[idx];
+      toy.pulse(it, 0.65);
+      toy.glow(it, '#ffffff', 0.9);
+      toy.sound.play('pop', idx);
+      setTimeout(() => toy.glow(it, '#000000', 0), 260);
+      if (step === rallySeq.length - 1) {
+        setTimeout(() => {
+          rallyLocked = false;
+          toy.say('Your turn.');
+          updateStatus('repeat');
+        }, 320);
+      }
+    }, 480 + step * 440);
+  });
+}
+
+function setMode(next) {
+  mode = next;
+  toy.releaseAll();
+  const shouldLatch = mode === 'tour';
+  domes.forEach((d) => { d.latch = shouldLatch; });
+  if (mode === 'tour') {
+    toy.setHint('Pop all eight corners of town. Tap the sun to switch modes.');
+    toy.setPips(0, domes.length);
+    toy.say('Tour mode · 8 corners of elsegundo.xyz');
+    updateStatus();
+  } else if (mode === 'rally') {
+    toy.setHint('Rec Park Rally · echo the sequence back.');
+    startRallyRound(3);
+  } else {
+    toy.setHint('Buoy 46221 Swell · tap any dome to ripple the bay.');
+    toy.setPips(8, 8);
+    toy.say('Swell mode · tap any dome to ripple');
+    updateStatus();
+  }
+}
+
+function cycleMode() {
+  const order = ['tour', 'rally', 'swell'];
+  setMode(order[(order.indexOf(mode) + 1) % order.length]);
+}
+
+toy.on('press', (item) => {
+  if (item.data && item.data.isSun) {
+    beamSun(500);
+    cycleMode();
+    return;
+  }
+  const { spot, idx } = item.data;
+  activeSpot = spot;
+  beamSun(420);
+
+  if (mode === 'tour') {
+    const downCount = domes.filter((d) => d.down).length;
+    toy.setPips(downCount, domes.length);
+    toy.say(spot.line);
+    updateStatus();
+    if (downCount === domes.length) {
+      loops++;
+      toy.store.set('loops', loops);
+      toy.sound.play('chime');
+      toy.burst(sun, 16);
+      domes.forEach((d) => toy.burst(d, 4));
+      toy.say(`All eight corners popped! Loop ${loops} complete.`);
+      updateStatus('refilling');
+      setTimeout(() => {
+        if (mode !== 'tour') return;
+        toy.releaseAll();
+        toy.setPips(0, domes.length);
+        updateStatus();
+      }, 1350);
+    }
+    return;
+  }
+
+  if (mode === 'rally') {
+    if (rallyLocked) return;
+    if (idx === rallySeq[rallyPos]) {
+      rallyPos++;
+      toy.setPips(rallyPos, rallySeq.length);
+      if (rallyPos === rallySeq.length) {
+        if (rallySeq.length > rallyBest) {
+          rallyBest = rallySeq.length;
+          toy.store.set('rallyBest', rallyBest);
+        }
+        toy.sound.play('chime');
+        toy.burst(sun, 14);
+        toy.say(`Clean rally of ${rallySeq.length}! Next up: ${rallySeq.length + 1}.`);
+        setTimeout(() => { if (mode === 'rally') startRallyRound(rallySeq.length + 1); }, 950);
+      }
+    } else {
+      toy.sound.play('snare');
+      toy.say('Out of bounds! Starting a fresh 3-pad rally.');
+      setTimeout(() => { if (mode === 'rally') startRallyRound(3); }, 850);
+    }
+    return;
+  }
+
+  // Swell mode: ripple clockwise & counter-clockwise
+  toy.say(`${spot.label} · ${spot.line}`);
+  updateStatus();
+  for (let dist = 1; dist <= 4; dist++) {
+    setTimeout(() => {
+      if (mode !== 'swell') return;
+      const cw = domes[(idx + dist) % domes.length];
+      const ccw = domes[(idx - dist + domes.length) % domes.length];
+      toy.pulse(cw, 0.35 / dist);
+      if (ccw !== cw) toy.pulse(ccw, 0.35 / dist);
+    }, dist * 95);
+  }
+});
+
+toy.tool('Switch mode', '↻', () => cycleMode());
+toy.tool('Open active elsegundo.xyz page', '↗', () => {
+  window.open(activeSpot.url, '_blank', 'noopener');
+});
+
+toy.setPips(0, domes.length);
+updateStatus();
+toy.ready();
+</script>
+</body>
+</html>

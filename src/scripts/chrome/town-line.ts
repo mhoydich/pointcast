@@ -103,7 +103,8 @@ export function mountTownLine(root, scope) {
     var listening = !you && s.listening ? String(s.listening) : '';
     if (listening) t.setAttribute('data-listening', 'true'); else t.removeAttribute('data-listening');
     t.removeAttribute('data-leaving');
-    var cap = you ? 'you' : kind === 'agent' ? 'AI · reading' : listening ? '♫ ' + listening : here ? 'here' : place(s.currentPath);
+    var agentCap = s && s.currentPath ? 'AI · ' + place(s.currentPath) : 'AI · reading';
+    var cap = you ? 'you' : kind === 'agent' ? agentCap : listening ? '♫ ' + listening : here ? 'here' : place(s.currentPath);
     var capEl = t.querySelector('.town-tile__cap'); if (capEl.textContent !== cap) capEl.textContent = cap;
     var label = you ? 'You — noun ' + noun + ' — open your account'
       : nameOf(noun) + (kind === 'agent' ? ' (AI)' : '') + ' — ' + (here ? 'on this page' : 'at ' + (s.currentPath || '/')) + (listening ? ' — listening to ' + listening : '') + (s.mood ? ' — ' + s.mood : '');
@@ -114,7 +115,9 @@ export function mountTownLine(root, scope) {
     var L = lineup(), now = Date.now();
     var max = phone.matches ? MAX_PHONE : MAX_DESKTOP;
     var shown = L.others.slice(0, max - 1);
-    var extra = L.others.length - shown.length;
+    var shownCount = 1 + shown.length;
+    var headcount = st.live ? Math.max(shownCount, (st.humans || 0) + (st.agents || 0)) : (L.others.length + 1);
+    var extra = Math.max(0, headcount - shownCount);
     var want = [{ key: 'you', s: null, you: true }].concat(shown.map(function (s) { return { key: tileKey(s.nounId), s: s }; }));
     var keep = {};
     want.forEach(function (w) { keep[w.key] = 1; st.lastSeen[w.key] = now; });

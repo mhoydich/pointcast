@@ -217,7 +217,9 @@ const { cap = 64 } = Astro.props;
     footprintEl.hidden = !footprintGridEl.childNodes.length;
   }
 
+  var lastYou = null;
   function renderSessions(snapshot) {
+    if (snapshot && snapshot.you) lastYou = snapshot.you;
     var sessions = Array.isArray(snapshot && snapshot.sessions) ? snapshot.sessions.slice() : [];
     var humans = (snapshot && typeof snapshot.humans === 'number') ? snapshot.humans : sessions.filter(function (s) { return s.kind === 'human'; }).length;
     var agents = (snapshot && typeof snapshot.agents === 'number') ? snapshot.agents : sessions.filter(function (s) { return s.kind === 'agent'; }).length;
@@ -266,7 +268,7 @@ const { cap = 64 } = Astro.props;
     }
 
     // Render YOUR FOOTPRINT card from the personalized `you` envelope (if present).
-    renderFootprint(snapshot && snapshot.you);
+    renderFootprint((snapshot && snapshot.you) || lastYou);
 
     // Overflow + quiet states
     var overflow = others.length - renderCount;

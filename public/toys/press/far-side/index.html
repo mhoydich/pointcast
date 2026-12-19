@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Far Side · a small puzzle about the moon · PointCast</title>
+<meta name="description" content="Press a moon and it flips, and so do its neighbours. Turn them all to the far side. Nine puzzles, then endless ones.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/far-side/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Far Side · a small puzzle about the moon · PointCast">
+<meta property="og:description" content="Press a moon and it flips, and so do its neighbours. Turn them all to the far side. Nine puzzles, then endless ones.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/far-side/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-far-side.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Far Side · a small puzzle about the moon · PointCast">
+<meta name="twitter:description" content="Press a moon and it flips, and so do its neighbours. Turn them all to the far side. Nine puzzles, then endless ones.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-far-side.jpg">
+<meta name="theme-color" content="#0d0f16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, pressLinks } from '/toys/press/book.js';
+
+/* Always night here. Day mode is a paler night. */
+const PAL = { day: { bg: '#2a2f3d', bg2: '#12141c', ink: '#eef0f6', accent: '#e9e2c8' }, night: { bg: '#161923', bg2: '#06070b', ink: '#eef0f6', accent: '#e9e2c8' } };
+const ringOf = (n, R) => ({ spots: Array.from({ length: n }, (_, i) => ({ x: Math.cos(i / n * Math.PI * 2 - Math.PI / 2) * R, z: Math.sin(i / n * Math.PI * 2 - Math.PI / 2) * R })), near: (i) => [(i + n - 1) % n, (i + 1) % n] });
+const gridOf = (c, r) => ({ spots: Array.from({ length: c * r }, (_, i) => ({ x: (i % c - (c - 1) / 2) * 1.7, z: (Math.floor(i / c) - (r - 1) / 2) * 1.7 })), near: (i) => [i % c ? i - 1 : -1, i % c < c - 1 ? i + 1 : -1, i - c, i + c].filter((j) => j >= 0 && j < c * r) });
+const LV = [
+  ['Three', 'Press a moon and it turns. So do the ones beside it. Turn them all dark.', ringOf(3, 1.5), [0]],
+  ['Five', 'The far side is not dark. It gets the same sun. We just never see it.', ringOf(5, 2.1), [1, 3]],
+  ['Six', 'The moon keeps one face to us. Everything here is the other one.', ringOf(6, 2.3), [0, 3]],
+  ['Seven', 'Each press undoes a little of the last one. Plan for that.', ringOf(7, 2.5), [0, 2, 5]],
+  ['Eight', 'It does not matter what order you press them in. Only which.', ringOf(8, 2.7), [1, 2, 6]],
+  ['A field', 'Now the neighbours are above and below as well.', gridOf(3, 3), [4]],
+  ['Corners', 'Pressing the same one twice is the same as leaving it alone.', gridOf(3, 3), [0, 2, 6, 8]],
+  ['Twelve', 'Twelve moons. Slow down. There is no clock on the far side.', gridOf(4, 3), [1, 6, 8, 11]],
+  ['Sixteen', 'Sixteen. When they are all turned away, that is the view from behind.', gridOf(4, 4), [0, 5, 6, 11, 14]]
+];
+const chapters = [{ name: 'Far Side', rule: '', color: '#e9e2c8', pal: PAL,
+  after: 'Nothing was put out. They were only turned. The far side of the moon gets as much sunlight as the near side; it is called dark because nobody could see it. Most things called dark are like that.',
+  levels: LV.map(([name, line, board, moves]) => ({ name, line, board, moves })) }];
+const toy = createToy({ id: 'press-far-side', title: 'Far Side', night: true, mist: 0.16, mesh: true, gloss: 0.4, room: 0.35, links: pressLinks('press-far-side'), back: { label: 'Press', href: '/toys/press/' }, palette: PAL });
+
+const moonFace = (lit) => (x, w, h) => {                       // a drawn moon: flat tone and a few craters
+  x.fillStyle = lit ? '#ece6cf' : '#2b2e39'; x.fillRect(0, 0, w, h);
+  x.fillStyle = lit ? 'rgba(120,110,80,.22)' : 'rgba(255,255,255,.05)';
+  [[0.34, 0.36, 0.12], [0.63, 0.3, 0.07], [0.58, 0.62, 0.15], [0.3, 0.68, 0.06], [0.46, 0.5, 0.04], [0.72, 0.48, 0.05]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a * w, b * h, r * w, 0, 7); x.fill(); });
+};
+function setup(L, ctx) {
+  const B = L.board, moons = B.spots.map((p, i) => toy.add(Object.assign({ label: 'Moon ' + (i + 1), r: 0.7, h: 0.5, color: '#ece6cf', face: moonFace(true), faceSize: 256, rough: 0.8, latch: false, voice: null, burst: false, enter: true, data: { i } }, p)));
+  const lit = moons.map(() => false);
+  const show = (i) => { toy.redraw(moons[i], moonFace(lit[i])); toy.glow(moons[i], '#fff6cf', lit[i] ? 0.22 : 0); moons[i].button.textContent = 'Moon ' + (i + 1) + (lit[i] ? ', lit' : ', dark'); };
+  const flip = (i) => { [i, ...B.near(i)].forEach((j) => { lit[j] = !lit[j]; show(j); toy.pulse(moons[j], j === i ? 0 : 0.14); }); };
+  L.moves.forEach(flip);                                        // start from dark and press a few: always solvable by pressing them again
+  const paint = () => { const d = lit.filter((v) => !v).length; toy.setStatus(d + ' of ' + moons.length + ' turned away'); toy.setPips(d, moons.length); };
+  moons.forEach((_, i) => show(i)); paint();
+  const press = (it) => { flip(it.data.i); toy.sound.play('bell', it.data.i % 9); paint(); if (lit.every((v) => !v)) ctx.win(); };
+  return { press, auto: () => L.moves.forEach((i) => press(moons[i])) };
+}
+const endless = (k) => { const g = k % 2 ? gridOf(3 + (k % 3 === 2 ? 1 : 0), 3 + (k > 5 ? 1 : 0)) : ringOf(5 + k % 5, 2.2 + (k % 5) * 0.15), n = g.spots.length, moves = new Set(); while (moves.size < Math.min(n - 1, 2 + Math.floor(k / 2))) moves.add(Math.floor(Math.random() * n)); return { name: 'Another night', line: 'Turn them all away.', board: g, moves: [...moves] }; };
+createBook(toy, { chapters, setup, endless, title: 'Far Side', endTitle: 'All turned away.' }).start();
+</script>
+</body>
+</html>

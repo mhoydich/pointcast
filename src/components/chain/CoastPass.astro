@@ -1,0 +1,122 @@
+---
+/** Printed face of the pocket. The 64 bars encode the manifest nibbles,
+ * high nibble first. It is a keepsake, never an account credential. */
+interface Props { edition: {title:string; sha256:string; block:number} }
+const { edition } = Astro.props;
+const pi = Math.PI;
+const gulls = [[358,115,1],[329,124,.62],[386,132,.7],[426,98,.45],[595,151,.55]];
+// Gaps in the reflection narrow toward the horizon.
+const glints = Array.from({length:70},(_,i) => {
+  const y = i * 1.38;
+  return { x: 490 + Math.sin(i * 43) * (44+y*.75) - (i%4)*9, y: y+238, w: 3+(i*19)%55 };
+});
+const fronds = [-1,1].flatMap(direction => [-1,-.55,-.18,.12,.48,.95,1.37].map((angle,i)=>{
+  const len = [62,80,91,87,79,59,43][i];
+  const x = Math.cos(angle)*len;
+  const y = Math.sin(angle)*len;
+  let d = 'M0 0';
+  for (let j=1;j<=16;j++){
+    const t=j/16;
+    const arc=y*t-59*t*(1-t);
+    d+='L'+(x*t).toFixed(1)+' '+arc.toFixed(1);
+  }
+  for(let j=15;j>0;j--){
+    const t=j/16;
+    const width=Math.sin(pi*t)*14;
+    const bend=Math.sin(angle)*width;
+    d+='L'+(x*t-bend).toFixed(1)+' '+(y*t-59*t*(1-t)+width).toFixed(1);
+    if(j%3!==1) d+='l'+(bend*.65-2).toFixed(1)+' '+(-width*.65).toFixed(1);
+  }
+  return {d:d+'Z', transform:'scale('+direction+' 1) rotate('+(direction===1?0:-9)+')'};
+}));
+---
+<svg class="coast" viewBox="0 0 800 490" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Town Pass, a Southern California sunset over the Pacific">
+  <defs>
+    <linearGradient id="town-sky" x2="0" y2="1">
+      <stop stop-color="var(--sky)" />
+      <stop offset=".86" stop-color="var(--haze)" />
+    </linearGradient>
+    <pattern id="town-lines" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path stroke="var(--paper)" opacity=".45" stroke-width=".9" d="M0 1H5"/>
+    </pattern>
+    <pattern id="town-dots" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r=".78" fill="var(--night)" opacity=".36"/>
+    </pattern>
+    <g id="town-palm" fill="currentColor">
+      <path d="M-7 223Q12 112 -2 0H3Q24 114 8 223Z"/>
+      {fronds.map(f=><path d={f.d} transform={f.transform}/>)}
+      <path d="M-13 1l10 24 4-7 4 8 9-21Z"/>
+    </g>
+    <g id="town-waves" fill="none" stroke="currentColor">
+      {Array.from({length:4},(_,i)=><path stroke-width="3.6" d={`M${30+10*i} 0q${16+3*i} 18 0 36`}/>)}
+    </g>
+    <filter id="town-grain" color-interpolation-filters="sRGB">
+      <feTurbulence baseFrequency=".66" numOctaves="3" stitchTiles="stitch" type="fractalNoise" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+  </defs>
+  <path fill="url(#town-sky)" d="M0 0H800V254H0Z"/>
+  <g fill="var(--paper)" opacity=".88">
+    <path d="M60 143l130-6q8-13 31-9 20-15 48 2 19-5 29 4l39 3ZM522 95l77-5q16-15 31-9 28-17 56 3l32 6Z"/>
+    <path d="M264 169l183-6 21 3ZM611 152l129-6 40 4ZM484 180l160-7 60 5Z"/>
+  </g>
+  <circle fill="var(--sun)" cx="496" cy="194" r="104"/>
+  <path d="M374 186H602m-215 11h220m-221 12h224m-222 13h222" stroke="var(--haze)" stroke-width="2" opacity=".65"/>
+  <path fill="var(--range)" d="M0 156l51-11 36 14 30-1 40 20 21-3 40 13 51 4 49 17 30-2 66 22 53 4 104-6 46-18 38-1 58-20 42-7 45-17v95H0Z"/>
+  <path fill="url(#town-lines)" d="M0 156l51-11 36 14 30-1 40 20 21-3 40 13 51 4 49 17 30-2 66 22 53 4 104-6 46-18 38-1 58-20 42-7 45-17v95H0Z"/>
+  <path fill="var(--sea)" d="M0 232H800V400H0Z"/>
+  <path fill="var(--deep)" d="M0 179l69-11 63 14 37 17 87 9 71 19 67 3 32 7H0ZM800 208l-46-8-30 6-41 15-101 11H800Z"/>
+  <g fill="var(--haze)">
+    {glints.map(g=><rect x={g.x} y={g.y} width={g.w} height="1.9"/>)}
+  </g>
+  <g fill="var(--paper)">
+    <path d="M356 254h28l-5 4h-17Zm14-3v-25l-12 25zm3 0h8l-8-17zm-88 3h38l10 1h-61Z"/>
+    <path d="M0 263l170-7 111 7-122 3-159 7Zm1 23l346-9 97 1-281 9ZM518 262l216-8 63 2-127 7ZM43 307l91-5 84-1 137-8 29 2-195 11Z"/>
+  </g>
+  <g fill="none" stroke="var(--night)" stroke-width="3.5" stroke-linecap="round">
+    {gulls.map(([x,y,s])=><path transform={`translate(${x} ${y}) scale(${s}) rotate(-9)`} d="M-14-4Q-4-5 0 2 5-5 14-4"/>)}
+  </g>
+  <g fill="var(--deep)">
+    <path d="M0 297q115-11 158 4t177 11q55 0 166-19t191-3l108-20v101H0Z"/>
+    <path d="M0 240h280v4H0zm236 0v-10h5v10zm23 0v-8h11v8zm-70-1v-11l12-8 13 8v11Z"/>
+    {Array.from({length:14},(_,i)=><path d={`M${12+i*20} 243v19m0-19 9 14`} stroke="var(--deep)" stroke-width="3"/>)}
+  </g>
+  <g fill="var(--paper)">
+    <path d="M0 321q88-18 175-7t203 3q-82 17-220 5t-158 6ZM392 320q91-23 145-17l75 2q-86 3-109 7Z"/>
+  </g>
+  <path fill="var(--sand)" d="M0 351Q190 317 373 335T800 266V406H0Z"/>
+  <g fill="var(--night)">
+    <path d="M0 296l39 15 27-4 64 26 77 12 110-8 72 11 67-5 137 9 207-48V490H0Z"/>
+    <path d="M675 313l22-17 21 6 24-22 29 2 29-9v63Z"/>
+    <g transform="translate(562 245) rotate(3)">
+      <path d="M0 27H113V33H0ZM8 27V13h3v14m91 0V12h3V27ZM7 14H104v3H7ZM24 30L12 95h8l12-65m45 0 10 55h8L84 30Z"/>
+      <path d="M19 29L10-26h75L78 29Zm-17-57 90-4 2 8H1Z"/>
+      <path fill="var(--sun)" d="M20 23l-3-21h61l-3 21Z"/>
+      <path fill="var(--haze)" d="M17-19h27V-5H20Zm34 0h28L77-5H51Z"/>
+      <path d="M54-30V-67h3v37Zm51 61l66 46h-11l-61-46Zm0-17 71 50-1 4-70-50Z"/>
+      <path fill="var(--sun)" d="M56-67l32 7-32 9Z"/>
+      <path d="M18 85 80 36M29 33l62 54m35-55v15m21 0v14" fill="none" stroke="var(--night)" stroke-width="4"/>
+    </g>
+  </g>
+  <g color="var(--night)">
+    <use href="#town-palm" transform="translate(90 151) rotate(-11) scale(1.01)"/>
+    <use href="#town-palm" transform="translate(185 183) rotate(12) scale(.76)"/>
+    <use href="#town-palm" transform="translate(12 202) rotate(-12) scale(.64)"/>
+    <use href="#town-palm" transform="translate(764 142) rotate(7) scale(.83)"/>
+  </g>
+  <path fill="url(#town-dots)" d="M0 0H800V340H0Z" opacity=".4"/>
+  <path filter="url(#town-grain)" opacity=".24" style="mix-blend-mode:soft-light" d="M0 0H800V490H0Z"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="var(--night)" font-weight="bold">
+    <text x="36" y="59" font-size="34" letter-spacing="-1.8">PointCast</text>
+    <text x="207" y="56" font-size="16" letter-spacing="3">TOWN PASS</text>
+    <g transform="translate(735 22)" color="var(--night)"><use href="#town-waves" x="-49" y="0"/></g>
+  </g>
+  <g fill="var(--paper)">
+    <text x="37" y="391" font-family="monospace" font-size="16" letter-spacing="2.6">NOUNS MONEY · CC0</text>
+    <text data-face-title x="35" y="449" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="52" letter-spacing="-2">{edition.title}</text>
+    <g data-fingerprint>
+      {Array.from(edition.sha256,(c,i)=><rect x={544+i*3.45} y={414-parseInt(c,16)*2.6} width="2.3" height={6+parseInt(c,16)*2.6}/>)}
+    </g>
+    <text data-face-height x="765" text-anchor="end" y="451" font-size="20" letter-spacing="2" font-family="monospace">BLOCK #{edition.block}</text>
+  </g>
+</svg>

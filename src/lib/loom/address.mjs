@@ -99,11 +99,16 @@ export async function addressKey(address) {
   return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+const HEX_COLOR_TOPIC = /^#(?=[0-9a-f]*\d)(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/** True for 3-, 6-, or 8-digit CSS hex colors like #ff3a0e or #f0f (requires a digit so words like #cafe stay topics). */
+export const isHexColorTopic = (value) => HEX_COLOR_TOPIC.test(String(value ?? '').trim());
+
 /** Pull every addressable thing out of free text: links, @handles, #topics. */
 export function extractAddresses(text) {
   const body = String(text ?? '');
   const links = [...new Set((body.match(/https?:\/\/[^\s<>()"']+/gi) ?? []).map((s) => s.replace(/[.,;:!?]+$/, '')))];
   const mentions = [...new Set((body.match(/(?:^|[^\w@])@([a-z0-9][a-z0-9_.-]{0,31})/gi) ?? []).map((s) => `@${s.split('@')[1].toLowerCase().replace(/[.]+$/, '')}`))];
-  const topics = [...new Set((body.match(/(?:^|[^\w#&])#([a-z][a-z0-9-]{1,39})/gi) ?? []).map((s) => `#${s.split('#')[1].toLowerCase()}`))];
+  const topics = [...new Set((body.match(/(?:^|[^\w#&])#([a-z][a-z0-9-]{1,39})/gi) ?? []).map((s) => `#${s.split('#')[1].toLowerCase()}`))].filter((t) => !isHexColorTopic(t));
   return { links, mentions, topics };
 }

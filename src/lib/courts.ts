@@ -108,6 +108,12 @@ export const PRIVATE_COURTS: PrivateCourt[] = COURTS_SCHEDULE.private;
 export const CONFIRM_ITEMS: ConfirmItem[] = COURTS_SCHEDULE.confirm;
 export const COURT_SOURCES: Record<SourceId, Source> = COURTS_SCHEDULE.sources;
 
+/** Keep previous seasons in the data for historical editions, out of the current listings. */
+export function listedBlocks(court: Court | null, now: Date): Block[] {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return (court?.blocks ?? []).filter(block => !block.until || block.until >= day);
+}
+
 /** A listed court by id, or null. */
 export function courtById(id: string | null | undefined): Court | null {
   if (!id) return null;

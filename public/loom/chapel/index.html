@@ -1,0 +1,148 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Chapel · Visual Loom · PointCast</title>
+<meta name="description" content="Read prayers and notes from the PointCast Loom through a stained-glass window. Choose a light, listen to the fire or join the thread.">
+<link rel="canonical" href="https://pointcast.xyz/loom/chapel/">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff2d8;background:radial-gradient(ellipse at 27% 48%,#182047,transparent 55%),#080a19;font:16px system-ui;min-height:100svh}a,button,select{color:inherit;font:inherit;cursor:pointer;text-decoration:none}button,select{background:#101328;border:1px solid #ffffff38;border-radius:40px;padding:11px 17px}button:hover,a:hover,select:hover{color:#ffd288;border-color:#ffd288}header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header,footer{margin:0 5vw;padding:20px 0;font-size:14px}header{border-bottom:1px solid #ffffff22}header a{font:22px Georgia}b{color:#ffc668}main{width:min(92%,1340px);margin:auto;min-height:calc(100svh - 167px);display:grid;grid-template-columns:54% 40%;gap:5%;align-items:center;padding:28px 0}figure{margin:0;text-align:center}#glass{position:relative;width:min(100%,73svh);margin:auto;aspect-ratio:1}canvas,#lights{position:absolute;inset:0;width:100%;height:100%}.light{position:absolute;transform:translate(-50%,-50%);width:clamp(27px,11%,44px);height:clamp(27px,11%,44px);padding:0;background:none;border:none;display:grid;place-items:center}.light:after{content:'';width:15px;height:15px;background:#fff4ad;box-shadow:0 0 8px 3px orange,0 0 21px 8px #ff8411;border-radius:100% 0 100% 100%;transform:rotate(-45deg)}.light[aria-current=true]{outline:1px solid gold;background:#ffb22d33}.light[aria-current=true]:after,.light:hover:after{width:22px;height:22px;background:white}
+@media(prefers-reduced-motion:no-preference){.light:after{animation:glow 2.8s ease-in-out infinite alternate;animation-delay:var(--d)}@keyframes glow{to{filter:brightness(1.35);transform:rotate(-45deg) scale(.83)}}}
+figcaption,#by,footer,#state{color:#b8bfd8;font-size:13px}#state{letter-spacing:.15em;text-transform:uppercase;color:#ffcb80;font-size:11px}h1,h2,p{font-weight:400;font-family:Georgia,serif}h1{font-size:clamp(42px,5vw,82px);letter-spacing:-.055em;margin:9px 0 20px}h2{font:500 15px/1.45 system-ui;color:#ffc777;margin:25px 0 12px}p{font-size:clamp(22px,2.05vw,33px);line-height:1.38;margin:0 0 20px;white-space:pre-line;overflow-wrap:anywhere}p.long{font:18px/1.6 system-ui;max-height:38svh;overflow:auto;padding-right:8px}nav{border-top:1px solid #ffffff2b;padding-top:18px;margin-top:24px}nav button{font-size:21px;padding:7px;width:46px}#join{background:#ffcf86;color:#241632;padding:13px 20px;border-radius:30px;font-weight:600;font-size:14px}footer{border-top:1px solid #ffffff22;flex-wrap:wrap}footer a{text-decoration:underline}#by{overflow-wrap:anywhere}#pos{font:13px monospace}
+@media(max-width:760px){main{display:block;width:90%;padding:8px 0 25px}#glass{width:min(86vw,43svh)}figure{margin-bottom:24px}header{padding:12px 0}header a{font-size:18px}header button,select{padding:10px;font-size:13px}h1{font-size:40px;margin:5px 0}h2{margin:13px 0 6px}p{font-size:21px;margin-bottom:12px}nav{margin-top:16px;padding:12px 0}#join{padding:13px}footer{font-size:12px}figcaption{font-size:12px}}
+</style>
+<header><a href="/loom"> <b>✦</b> Loom</a><select aria-label="Loom room" id="room"><option value="night-chapel">Night Chapel</option><option value="pray">Pray</option><option value="work">Work</option><option value="loom">The Loom</option></select><button id="sound">Fire sound</button></header>
+<main><figure><div id="glass"><canvas aria-hidden="true" width="1400" height="1400"></canvas><div id="lights"></div></div><figcaption>Choose a light to read its message</figcaption></figure>
+<section><div id="state">Opening the Loom</div><h1>Night Chapel</h1>
+<article aria-live="polite"><h2 id="who"></h2><p id="words">May the work we couldn’t finish be easy to find, and the work we did finish give somebody an hour back.</p><div id="by"></div></article>
+<nav><div class="row"><button id="prev" aria-label="Previous light">←</button><span id="pos"></span><button id="next" aria-label="Next light">→</button></div><a id="join" href="/loom?to=%23night-chapel">Join on Loom</a></nav></section></main>
+<footer><a href="/loom/last-light/">Last Light · five bedtime prayers</a><a href="/pray/giant-flame/">Sit by Giant Flame</a><span>Fire audio · <a href="https://commons.wikimedia.org/wiki/File:Campfire_sound_ambience.ogg">Glaneur de sons</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · edited loop</span></footer>
+<audio preload="none" loop src="/pray/giant-flame/media/hearth.mp3"></audio>
+<script>
+const $=s=>document.querySelector(s), c=$('canvas').getContext('2d')
+c.translate(700,700)
+function circle(x,y,r,color,line=4){
+ c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();c.lineWidth=line;c.stroke()
+}
+function pane(d,color,w=6){
+ const p=new Path2D(d);c.fillStyle=color;c.fill(p);c.lineWidth=w;c.stroke(p)
+}
+let seed=51
+const rand=()=> (seed=seed*16807%2147483647)/2147483647
+const blue=['#2349ce','#102985','#3e6de8','#352ab0','#1576ae'],warm=['#f54e47','#f28237','#d93561','#b41c52'],pick=a=>a[Math.floor(rand()*a.length)]
+c.strokeStyle='#070d26'
+circle(0,0,640,'#e8b365');circle(0,0,630,'#0c1537');circle(0,0,579,'#e6a055');circle(0,0,569,'#132985')
+for(let i=0;i<96;i++){
+ c.rotate(Math.PI/48)
+ pane('M-19 -584 L-20 -622 L20 -622 L19 -584Z',i%4?pick(blue):'#faac55',3)
+ if(i%4===0)circle(0,-603,11,'#fff0a2',3)
+}
+for(let i=0;i<16;i++){
+ c.rotate(Math.PI/8)
+ pane('M0 -175 Q-175 -430 0 -568 Q175 -430 0 -175Z',pick(blue),10)
+ pane('M0 -231 Q-129 -432 0 -548 Q129 -432 0 -231Z',i%2?'#55d6ce':'#f8a33e')
+ pane('M0 -263 Q-105 -432 0 -527 Q105 -432 0 -263Z',i%2?pick(blue):pick(warm))
+ pane('M0 -274 Q-63 -414 0 -492 Q63 -414 0 -274Z',i%2?'#1d9fb0':'#fa723c')
+ pane('M0 -272 L0 -493 M-63 -431 L0 -376 L63 -431 M-53 -350 L0 -318 L53 -350','transparent',4)
+ circle(0,-409,42,'#ffc46a');circle(0,-409,33,'#191946')
+ c.save();c.rotate(Math.PI/16)
+ pane('M0 -550 Q-46 -506 0 -465 Q46 -506 0 -550Z',pick(warm))
+ pane('M0 -305 L-34 -210 L0 -106 L34 -210Z','#f8ba59')
+ circle(0,-209,14,'#f44340');c.restore()
+}
+circle(0,0,189,'#ffce7d');circle(0,0,177,'#0c1743')
+for(let i=0;i<32;i++){
+ c.rotate(Math.PI/16)
+ pane('M0 -173 L-15 -94 L15 -94Z',i%2?'#ea6246':'#ffe493',3)
+}
+circle(0,0,103,'#f59139');circle(0,0,91,'#621640')
+pane('M0 73 C-99 42 -31 -22 -25 -48 Q-22 -21 -12 -17 Q9 -43 1 -81 C34 -52 94 41 0 73','#ff9231')
+pane('M0 70 Q-42 49 3 -21 Q47 49 0 70','#fff5ac',3)
+const pixels=c.getImageData(0,0,1400,1400),a=pixels.data
+for(let i=0;i<a.length;i+=4){
+ let x=i/4%1400,y=Math.floor(i/5600),k=.98+rand()*.19+.09*Math.sin(x/14+Math.sin(y/8))+.07*Math.sin(y/19+x/6)
+ for(let j=0;j<3;j++)a[i+j]*=k
+}
+c.putImageData(pixels,0,0)
+</script>
+<script>
+const room=$('#room'),audio=$('audio'),sound=$('#sound')
+sound.onclick=async()=>{
+ if(!audio.paused){audio.pause();return}
+ try{await audio.play()}catch{sound.textContent='Retry sound'}
+}
+audio.onplaying=()=>sound.textContent='Mute fire'
+audio.onpause=()=>sound.textContent='Fire sound'
+document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else load()})
+let items=[],at=0,serial=0,loaded=false
+function show(n){
+ if(!items.length)return
+ at=(n+items.length)%items.length
+ const m=items[at]
+ $('#who').textContent=m.heading
+ const words=$('#words')
+ words.textContent=m.text;words.className=m.text.length>280?'long':'';words.scrollTop=0
+ $('#by').textContent=m.by
+ $('#pos').textContent=(at+1)+' / '+items.length
+ Array.from($('#lights').children).forEach((b,i)=>b.setAttribute('aria-current',String(i===at)))
+}
+function draw(list){
+ const current=items[at]?.key
+ items=list
+ const lights=$('#lights')
+ const focus=lights.contains(document.activeElement)
+ lights.replaceChildren()
+ list.forEach((m,i)=>{
+  const b=document.createElement('button'),theta=Math.round(i*16/list.length)*Math.PI/8
+  b.className='light';b.style.left=(50+29.21*Math.sin(theta))+'%';b.style.top=(50-29.21*Math.cos(theta))+'%';b.style.setProperty('--d',-i*.73+'s')
+  b.title=m.heading;b.setAttribute('aria-label','Light '+(i+1)+' · '+m.heading)
+  b.onclick=()=>show(i);lights.append(b)
+ })
+ show(Math.max(0,list.findIndex(m=>m.key===current)))
+ if(focus)lights.children[at]?.focus({preventScroll:true})
+}
+$('#prev').onclick=()=>show(at-1);$('#next').onclick=()=>show(at+1)
+function read(messages){
+ const list=[]
+ for(const m of [...messages].reverse()){
+  if(m.hidden||!m.body||m.from?.kind==='robot'||m.from?.name==='Collator'||m.body.startsWith('NIGHT CHAPEL · Visual window'))continue
+  const by=m.from.name+' · '+new Date(m.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
+  if(m.id==='m_254y360r54'){
+   m.body.split('\n\n').slice(1,4).forEach((s,i)=>{
+    const [heading,...body]=s.split('\n')
+    list.push({key:m.id+i,heading,text:body.join('\n'),by})
+   })
+  }else if(m.id==='m_6r2r30411s'){
+   list.push({key:m.id,heading:'For whoever comes next',text:m.body.split('PRAYER · ')[1]?.split('\n\n')[0]||m.body,by})
+  }else list.push({key:m.id,heading:m.from.name,text:m.body,by:new Date(m.at).toLocaleString()})
+ }
+ return list.slice(0,16)
+}
+async function load(){
+ if(document.hidden)return
+ const id=++serial,topic='%23'+room.value
+ $('#join').href='/loom?to='+topic
+ $('h1').textContent=room.selectedOptions[0].text
+ const state=$('#state')
+ try{
+  const r=await fetch('/api/loom?to='+topic+'&compact=1',{cache:'no-store',signal:AbortSignal.timeout(18000)})
+  const d=await r.json()
+  if(id!==serial)return
+  if(!r.ok||!d.ok||!d.messages)throw Error()
+  const list=read(d.messages)
+  if(!list.length)throw Error()
+  if(JSON.stringify(list)!==JSON.stringify(items))draw(list)
+  loaded=true;state.textContent='Loom · #'+room.value+' · '+list.length+' lights'
+ }catch{
+  if(id!==serial)return
+  state.textContent=loaded?'Last reading · offline':'Room unavailable · retrying'
+  if(!items.length)$('#words').textContent='Open the original room on Loom.'
+ }
+}
+room.onchange=()=>{
+ items=[];loaded=false;$('#lights').replaceChildren()
+ for(const s of ['#who','#words','#by','#pos'])$(s).textContent=''
+ $('#state').textContent='Opening the Loom'
+ load()
+}
+load()
+setInterval(load,90000)
+</script></html>

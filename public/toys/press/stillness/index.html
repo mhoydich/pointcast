@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Stillness · carry a stone slowly · PointCast</title>
+<meta name="description" content="Nine levels with one rule: carry the stone to its mark slowly. Hurry, and it goes back.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/stillness/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Stillness · carry a stone slowly · PointCast">
+<meta property="og:description" content="Nine levels with one rule: carry the stone to its mark slowly. Hurry, and it goes back.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/stillness/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-stillness.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Stillness · carry a stone slowly · PointCast">
+<meta name="twitter:description" content="Nine levels with one rule: carry the stone to its mark slowly. Hurry, and it goes back.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-stillness.jpg">
+<meta name="theme-color" content="#dfe3ea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, pressLinks } from '/toys/press/book.js';
+
+const PAL = { day: { bg: '#e6e8ee', bg2: '#c7ccd8', ink: '#232733', accent: '#6f7fa8' }, night: { bg: '#161a26', bg2: '#0a0c13', ink: '#e6e8f2', accent: '#93a4d6' } };
+const LV = [
+  ['One stone', 'Carry it to the mark. Slowly. If you hurry, it goes back.', 1, 3.2, 0],
+  ['Further', 'The same stone, a longer way.', 1, 2.8, 1],
+  ['Two', 'Two stones. There is no order.', 2, 2.6, 0],
+  ['Slower', 'Slower than that.', 2, 2.1, 0],
+  ['Three', 'You will notice when your hand speeds up. That is the practice.', 3, 2.1, 0],
+  ['Slower still', 'The stone glows when you rush it.', 3, 1.7, 0],
+  ['The long way', 'Corner to corner. One breath out, if you can.', 1, 1.5, 2],
+  ['Four', 'Four stones. Nothing is waiting on you.', 4, 1.7, 0],
+  ['A circle', 'Five, set in a ring. Then put the phone down for a minute.', 5, 1.5, 0]
+];
+const chapters = [{ name: 'Stillness', rule: '', color: '#93a4d6', pal: PAL,
+  after: 'There was nothing to win here except the pace. The stones did not care where they sat. If your hand is slower now than when you started, that was the level.',
+  levels: LV.map(([name, line, stones, limit, far]) => ({ name, line, stones, limit, far })) }];
+
+const toy = createToy({ id: 'press-stillness', title: 'Stillness', mist: 0.55, mesh: true, gloss: true, room: true, pad: 0.5, links: pressLinks('press-stillness'), back: { label: 'Press', href: '/toys/press/' }, palette: PAL });
+const SLATE = ['#6f7785', '#8a8f98', '#5d6672', '#7b8494', '#676d78'];
+
+function setup(L, ctx) {
+  const n = L.stones, p = toy.night ? PAL.night : PAL.day;
+  const zs = L.far === 2 ? -4.4 : L.far === 1 ? -4 : -3, zm = L.far === 2 ? 4 : L.far === 1 ? 3.2 : 2.3;
+  const marks = Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 - Math.PI / 2, R = n === 1 ? 0 : 0.75 + n * 0.22; return toy.addSlot({ x: (L.far === 2 ? 2.2 : 0) + Math.cos(a) * R, z: zm + Math.sin(a) * R, r: 0.72, color: p.accent, fill: 0.1, label: 'Mark ' + (i + 1) }); });
+  const stones = Array.from({ length: n }, (_, i) => toy.add({ label: 'Stone ' + (i + 1), x: (L.far === 2 ? -2.2 : 0) + (i - (n - 1) / 2) * 1.5, z: zs, r: 0.56, h: 0.44, color: SLATE[i % 5], rough: 0.75, latch: false, drag: true, voice: null, burst: false, enter: true, data: { i } }));
+  let ema = 0, hot = 0;
+  const paint = () => { const d = stones.filter((s) => s.mark).length; toy.setStatus(d + ' of ' + n + ' set down'); toy.setPips(d, n); };
+  paint();
+  let t0 = 0;
+  const drop = (it, mark, byKey, when) => {
+    toy.glow(it, '#ff9a6a', 0); ema = hot = 0;
+    if (!mark || mark.taken) { toy.home(it); return; }
+    const secs = ((when || performance.now()) - t0) / 1000, avg = Math.hypot(mark.x - it.hx, mark.z - it.hz) / Math.max(0.05, secs);
+    if (!byKey && t0 && avg > L.limit) { toy.home(it); toy.sound.play('key'); toy.say('Too quick. It went back.', 1700); return; }
+    mark.taken = it; it.mark = mark; toy.moveTo(it, mark.x, mark.z); toy.enable(it, false); mark.button.disabled = true;
+    toy.sound.play('bell', it.data.i * 2); toy.ripple(mark.x, mark.z, 0.22); paint();
+    if (stones.every((s) => s.mark)) ctx.win();
+  };
+  return {
+    grab: (it, when) => { ema = hot = 0; t0 = when || 0; },
+    move: (it, speed) => {
+      ema = ema * 0.75 + Math.min(speed, 12) * 0.25;
+      toy.glow(it, '#ff9a6a', Math.min(0.6, Math.pow(ema / L.limit, 3) * 0.5));
+      if (ema > L.limit) { if (++hot > 2) { toy.cancelDrag(); toy.home(it); toy.glow(it, '#ff9a6a', 0); toy.sound.play('key'); toy.say('Too quick. It went back.', 1700); ema = hot = 0; } } else hot = 0;
+    },
+    drop,
+    auto: () => stones.forEach((s, i) => { if (!s.mark) drop(s, marks[i], true); })
+  };
+}
+const endless = (k) => ({ name: 'Again', line: 'Carry them over. Slowly.', stones: 1 + (k * 3 + 1) % 5, limit: Math.max(1.1, 2 - k * 0.04), far: k % 3 });
+createBook(toy, { chapters, setup, endless, title: 'Stillness', endTitle: 'Set down.' }).start();
+</script>
+</body>
+</html>

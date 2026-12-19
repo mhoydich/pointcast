@@ -87,6 +87,20 @@ test('restored scroll state and resizing update boundaries; mounting is idempote
   assert.equal(previous.getAttribute('aria-disabled'), 'true');
 });
 
+test('the phone introduction places a single native catalog link before the project rail', () => {
+  const component = readFileSync(new URL('../src/components/HomeProjectShowcase.astro', import.meta.url), 'utf8');
+  const { document, Node } = new JSDOM(component.slice(component.indexOf('<section'), component.indexOf('<script>'))).window;
+  const header = document.querySelector('.project-showcase__header');
+  const title = header.querySelector('h2 .project-showcase__phone-title');
+  assert.match(title.textContent, /^PointCast is an independent site/);
+  const links = header.querySelectorAll('a');
+  assert.equal(links.length, 1);
+  const [catalog] = links;
+  assert.equal(catalog.getAttribute('href'), '/latest/');
+  assert.equal(catalog.firstChild.textContent.trim(), 'Browse projects');
+  assert.ok(catalog.compareDocumentPosition(document.querySelector('[data-showcase-rail]')) & Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
 test('curated visuals resolve to existing verified catalog routes and original local assets', () => {
   const component = readFileSync(new URL('../src/components/HomeProjectShowcase.astro', import.meta.url), 'utf8');
   const catalog = JSON.parse(readFileSync(new URL('../src/data/home-latest-projects.json', import.meta.url), 'utf8'));
@@ -97,4 +111,22 @@ test('curated visuals resolve to existing verified catalog routes and original l
   for (const [, path] of component.matchAll(/from '\.\.\/\.\.\/(public\/[^']+)'/g)) assert.ok(existsSync(new URL('../' + path, import.meta.url)), path);
   assert.ok(new Set(ids.map(id => published.get(id).group)).size >= 4);
   assert.doesNotMatch(component, /href="\/chain/);
+});
+
+test('discovery rail opens with Rainy Sunday, then changes pace, and retains the separate toy catalog entry', () => {
+  const component = readFileSync(new URL('../src/components/HomeProjectShowcase.astro', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+  const catalog = JSON.parse(readFileSync(new URL('../src/data/home-latest-projects.json', import.meta.url), 'utf8'));
+  const ids = [...component.matchAll(/\{ id: '([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(ids.slice(0, 3), ['rainy-sunday', 'pocket-rocks', 'el-segundo-by-ear']);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(!ids.includes('hoydich-play'));
+  assert.doesNotMatch(home, /<HomeHoydichPlay\b/);
+  const verified = getPublishedProjects(catalog);
+  assert.equal(verified.find(row => row.id === 'hoydich-play')?.href, '/hoydich-play/');
+  for (const id of ['rainy-sunday', 'el-segundo-by-ear']) {
+    const row = verified.find(row => row.id === id);
+    assert.match(row.publication.receipt, /actions\/runs\/[0-9]+$/);
+    assert.equal(row.imageRights.source, 'https://pointcast.xyz' + row.image);
+  }
 });

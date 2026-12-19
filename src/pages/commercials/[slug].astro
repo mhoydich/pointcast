@@ -1,0 +1,169 @@
+---
+/**
+ * /commercials/{slug}/ — one page per spot from The Commercial Break.
+ * One template, ten looks: the body carries `t-{slug}` and the style block
+ * below gives each spot its own paper, type and ornament. Data lives in
+ * src/lib/commercials.ts; video and stills in public/commercials/.
+ */
+import { spots } from '../../lib/commercials';
+export function getStaticPaths() {
+  return spots.map((spot, index) => ({ params: { slug: spot.slug }, props: { spot, index } }));
+}
+const { spot, index } = Astro.props;
+const canonical = 'https://pointcast.xyz/commercials/' + spot.slug + '/';
+const poster = '/commercials/' + spot.slug + '.jpg';
+const video = '/commercials/' + spot.slug + '.mp4';
+const title = spot.title + ' · The Commercial Break · PointCast';
+const prev = spots[(index + spots.length - 1) % spots.length];
+const next = spots[(index + 1) % spots.length];
+const external = spot.go.href.startsWith('http');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title><meta name="description" content={spot.blurb} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:title" content={spot.title} /><meta property="og:description" content={spot.line} />
+    <meta property="og:url" content={canonical} /><meta property="og:type" content="video.other" />
+    <meta property="og:image" content={'https://pointcast.xyz' + poster} /><meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:video" content={'https://pointcast.xyz' + video} /><meta property="og:video:type" content="video/mp4" />
+  </head>
+  <body class={'t-' + spot.slug}>
+    <div class="edge" aria-hidden="true"></div>
+    <main>
+      <nav aria-label="Commercial Break">
+        <a href="/commercials/">← The Commercial Break</a>
+        <span>Spot {index + 1} of {spots.length} · {spot.seconds}s</span>
+      </nav>
+      <div class="stage">
+        <figure class="screen">
+          <video controls playsinline preload="metadata" poster={poster} src={video}></video>
+        </figure>
+        <div class="copy">
+          <p class="brand">{spot.brand}</p>
+          <h1>{spot.title}</h1>
+          <p class="line">{spot.line}</p>
+          <p class="blurb">{spot.blurb}</p>
+          <p class="actions">
+            <a class="go" href={spot.go.href} rel={external ? 'noopener' : undefined}>{spot.go.label} →</a>
+            {spot.youtube && <a class="yt" href={'https://youtube.com/shorts/' + spot.youtube} rel="noopener">Watch as a Short</a>}
+          </p>
+          <h2>The script</h2>
+          <ol class="beats">{spot.beats.map((b) => <li>{b}</li>)}</ol>
+        </div>
+      </div>
+      {spot.extra && (
+        <section class="extra" aria-label="Stills">
+          {spot.extra.map((e) => <img src={e.src} alt={e.alt} width={e.w} height={e.h} loading="lazy" decoding="async" />)}
+        </section>
+      )}
+      <footer>
+        <p class="credit">{spot.credit}</p>
+        <p class="more"><a href={'/commercials/' + prev.slug + '/'} rel="prev">← {prev.title}</a><a href={'/commercials/' + next.slug + '/'} rel="next">{next.title} →</a></p>
+      </footer>
+    </main>
+  </body>
+</html>
+<style>
+  :global(html) { color-scheme: light dark; }
+  body { --bg: #f4ecd8; --fg: #1e1a18; --ac: #e24a32; --soft: #6d6257; --head: Georgia, 'Times New Roman', serif; --text: system-ui, sans-serif;
+    margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.5 var(--text); min-height: 100vh; }
+  main { max-width: 62rem; margin: auto; padding: 0 clamp(14px, 4vw, 32px) 3rem; position: relative; }
+  a { color: inherit; text-underline-offset: .2em; }
+  a:focus-visible, video:focus-visible { outline: 3px solid var(--ac); outline-offset: 3px; }
+  nav { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: center; min-height: 56px; font-size: .85rem; }
+  nav a { min-height: 44px; display: inline-flex; align-items: center; }
+  .stage { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: clamp(1.25rem, 4vw, 3rem); align-items: start; margin-top: .5rem; }
+  .screen { margin: 0; position: sticky; top: 1rem; border-radius: 22px; overflow: hidden; background: #000; box-shadow: 0 18px 50px rgb(0 0 0 / .28); border: 3px solid var(--fg); }
+  video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #000; }
+  .brand { margin: 0; font: 700 .8rem/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ac); }
+  h1 { margin: .5rem 0 .4rem; font: 400 clamp(2.3rem, 7vw, 4.4rem)/1.02 var(--head); text-wrap: balance; }
+  .line { margin: 0 0 1rem; font: italic 400 clamp(1.15rem, 2.6vw, 1.5rem)/1.3 Georgia, serif; }
+  .blurb { max-width: 34rem; margin: 0 0 1.2rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 2rem; }
+  .actions a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 1.1rem; border: 2px solid var(--fg); border-radius: 999px; text-decoration: none; font-weight: 700; }
+  .go { background: var(--fg); color: var(--bg); }
+  h2 { font: 700 .8rem/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 .6rem; color: var(--soft); }
+  .beats { margin: 0; padding: 0; list-style: none; counter-reset: beat; border-top: 1px solid var(--soft); }
+  .beats li { counter-increment: beat; display: grid; grid-template-columns: 2.4rem 1fr; padding: .55rem 0; border-bottom: 1px solid var(--soft); font: 400 1.1rem/1.3 var(--head); }
+  .beats li::before { content: counter(beat, decimal-leading-zero); font: 700 .8rem/1.9 ui-monospace, Menlo, monospace; color: var(--ac); }
+  .extra { margin-top: 2.5rem; display: grid; gap: 1.25rem; }
+  .extra img { display: block; width: 100%; height: auto; border: 3px solid var(--fg); }
+  footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--soft); font-size: .85rem; }
+  .credit { max-width: 46rem; color: var(--soft); margin: 0 0 1rem; }
+  .more { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0; }
+  .more a { min-height: 44px; display: inline-flex; align-items: center; }
+  .edge { position: fixed; inset: 0; pointer-events: none; }
+  @media (max-width: 720px) { .stage { grid-template-columns: 1fr; } .screen { position: static; max-width: 20rem; margin-inline: auto; } }
+
+  /* --- ten looks --- */
+  .t-add-a-town .edge { top: auto; height: 90px; background:
+    linear-gradient(#1e1a18, #1e1a18) 0 100% / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, #1e1a18 0 26px, transparent 26px 34px, #6d6257 34px 52px, transparent 52px 60px, #e24a32 60px 80px, transparent 80px 92px, #1e1a18 92px 128px, transparent 128px 140px) 0 100% / 100% 70px no-repeat; opacity: .9; }
+  .t-add-a-town main { padding-bottom: 8rem; }
+
+  .t-the-loom { --bg: #10162c; --fg: #f0e8d6; --ac: #f0be3c; --soft: #8e9abf; --head: 'Arial Black', Impact, system-ui, sans-serif;
+    background: repeating-linear-gradient(90deg, transparent 0 28px, #2a3558 28px 31px), #10162c; }
+  .t-the-loom h1 { text-transform: uppercase; letter-spacing: -.01em; }
+  .t-the-loom .beats li { border: 0; margin: .35rem 0; padding: .6rem .8rem; color: #14141e; font: 700 1.05rem/1.3 system-ui, sans-serif; }
+  .t-the-loom .beats li:nth-child(6n+1) { background: #f0be3c; } .t-the-loom .beats li:nth-child(6n+2) { background: #28b4a0; margin-left: 2rem; }
+  .t-the-loom .beats li:nth-child(6n+3) { background: #f06e96; } .t-the-loom .beats li:nth-child(6n+4) { background: #5a96f0; margin-left: 2rem; }
+  .t-the-loom .beats li:nth-child(6n+5) { background: #ece2c8; } .t-the-loom .beats li:nth-child(6n) { background: #28b4a0; margin-left: 2rem; }
+  .t-the-loom .beats li::before { color: #14141e; } .t-the-loom .beats { border: 0; }
+
+  .t-109-apps { --bg: #e24a32; --fg: #1e1a18; --ac: #f4ecd8; --soft: #5c1c12; --head: Impact, 'Arial Narrow Bold', 'Arial Black', sans-serif; }
+  .t-109-apps h1 { text-transform: uppercase; font-size: clamp(3rem, 11vw, 7rem); line-height: .92; }
+  .t-109-apps main::before { content: '109'; position: absolute; right: 0; top: 2rem; font: 400 clamp(8rem, 30vw, 22rem)/.8 Impact, 'Arial Black', sans-serif; color: #ffc43c; opacity: .35; z-index: -1; pointer-events: none; }
+  .t-109-apps .brand, .t-109-apps .beats li::before { color: #f4ecd8; }
+
+  .t-one-minute { --bg: #1c1640; --fg: #faf0dc; --ac: #ffc86e; --soft: #9488c4;
+    background: radial-gradient(60rem 40rem at 70% 20%, #5a3a5c 0, #2a2058 40%, #1c1640 75%) fixed; }
+  .t-one-minute h1, .t-one-minute .beats li { font-weight: 400; }
+  .t-one-minute .edge::after { content: ''; position: absolute; right: 8vw; top: 12vh; width: 22rem; height: 22rem; border-radius: 50%; border: 2px solid #ffecc8; opacity: .35; animation: breathe 6.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.35); opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { .t-one-minute .edge::after { animation: none; } }
+
+  .t-six-forty-five { --bg: #f2ecde; --fg: #1a1816; --ac: #c83c28; --soft: #7a7064; --head: 'Old English Text MT', 'UnifrakturCook', Georgia, serif; }
+  .t-six-forty-five h1 { border-bottom: 5px double #1a1816; padding-bottom: .5rem; }
+  .t-six-forty-five .blurb { columns: 2 14rem; column-gap: 1.5rem; max-width: none; font-family: Georgia, serif; }
+  .t-six-forty-five .beats li { font-family: Georgia, serif; }
+  .t-six-forty-five main { border-inline: 1px solid #c9bfae; }
+
+  .t-this-note-is-free { --bg: #0e2e24; --fg: #f4ecd6; --ac: #e2be6e; --soft: #88a698;
+    background: repeating-radial-gradient(circle at 50% 0, transparent 0 22px, #163e30 22px 24px), #0e2e24; }
+  .t-this-note-is-free main { border: 3px solid #e2be6e; outline: 1px solid #e2be6e; outline-offset: -10px; margin-block: 1rem; padding-top: .5rem; }
+  .t-this-note-is-free h1 { color: #e2be6e; text-transform: uppercase; letter-spacing: .02em; }
+  .t-this-note-is-free .go { background: #e2be6e; color: #0e2e24; border-color: #e2be6e; }
+
+  .t-one-kind-line { --bg: #ffb347; --fg: #2a1a10; --ac: #8a2be2; --soft: #7a4a1c; --head: 'Cooper Black', 'Bookman Old Style', Georgia, serif;
+    background: linear-gradient(90deg, #f6a15b 0 25%, #f7c948 25% 50%, #8fc98b 50% 75%, #f28ca0 75%) 0 0 / 100% 14px no-repeat, #ffe9c4; }
+  .t-one-kind-line h1 { font-weight: 700; }
+
+  .t-skele-closet { --bg: #ffce54; --fg: #18161e; --ac: #18161e; --soft: #6a5418; --head: 'Courier New', ui-monospace, monospace;
+    background: linear-gradient(#18161e, #18161e) 0 0 / 100% 56px no-repeat, #ffce54; }
+  .t-skele-closet nav { color: #f4f0e2; }
+  .t-skele-closet h1 { font-weight: 700; text-transform: uppercase; letter-spacing: -.03em; }
+  .t-skele-closet .beats { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem; border: 0; }
+  .t-skele-closet .beats li { border: 3px solid #18161e; background: #f4f0e2; padding: .5rem .6rem; font: 700 .95rem/1.2 'Courier New', monospace; text-transform: uppercase; }
+  .t-skele-closet .extra img { image-rendering: auto; }
+
+  .t-eleven-ways { --bg: #eee8dc; --fg: #18161e; --ac: #d23c32; --soft: #6e6860; --head: 'Arial Black', Impact, sans-serif; }
+  .t-eleven-ways h1 { text-transform: uppercase; }
+  .t-eleven-ways .beats li { background: #fffffc; border: 0; margin: .4rem 0; padding: .6rem .8rem; box-shadow: 0 3px 8px rgb(0 0 0 / .14); font: 700 1rem/1.3 ui-monospace, Menlo, monospace; }
+  .t-eleven-ways .beats li:nth-child(odd) { transform: rotate(-.5deg); } .t-eleven-ways .beats li:nth-child(even) { transform: rotate(.4deg); }
+  .t-eleven-ways .beats { border: 0; }
+  .t-eleven-ways .extra img { border: 0; box-shadow: 0 10px 30px rgb(0 0 0 / .2); max-width: 40rem; margin-inline: auto; }
+
+  .t-atascii-mist-froggos { --bg: #1c4a96; --fg: #ecf2ff; --ac: #ffe278; --soft: #9cc0f4; --head: 'Courier New', ui-monospace, monospace; --text: 'Courier New', ui-monospace, monospace; }
+  .t-atascii-mist-froggos .edge { background:
+    repeating-linear-gradient(#c84a4a 0 8px, #c88a3c 8px 16px, #c8c04a 16px 24px, #5cb85c 24px 32px, #4aa8c8 32px 40px, #5c6cd0 40px 48px, #a05cc8 48px 56px) 0 0 / 14px 100% no-repeat,
+    repeating-linear-gradient(#c84a4a 0 8px, #c88a3c 8px 16px, #c8c04a 16px 24px, #5cb85c 24px 32px, #4aa8c8 32px 40px, #5c6cd0 40px 48px, #a05cc8 48px 56px) 100% 0 / 14px 100% no-repeat; }
+  .t-atascii-mist-froggos h1 { font-weight: 700; text-transform: uppercase; letter-spacing: -.04em; }
+  .t-atascii-mist-froggos .line { font-style: normal; font-family: 'Courier New', monospace; }
+  .t-atascii-mist-froggos .line::after { content: ' █'; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .t-atascii-mist-froggos .line::after { animation: none; } }
+  .t-atascii-mist-froggos .beats li { font: 700 1rem/1.3 'Courier New', monospace; text-transform: uppercase; }
+  .t-atascii-mist-froggos main { padding-inline: clamp(24px, 5vw, 40px); }
+</style>

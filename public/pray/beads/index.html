@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Beads · Pray</title>
+<meta name="description" content="Twelve beads and a bell. Press one for each breath, then ring it.">
+<link rel="canonical" href="https://pointcast.xyz/pray/beads/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Beads · Pray">
+<meta property="og:description" content="Twelve beads and a bell. Press one for each breath, then ring it.">
+<meta property="og:url" content="https://pointcast.xyz/pray/beads/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/beads.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Beads · Pray">
+<meta name="twitter:description" content="Twelve beads and a bell. Press one for each breath, then ring it.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/beads.jpg">
+<meta name="theme-color" content="#17152e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<style>.toy{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.toy-title{font:italic 500 34px/1.05 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:-.01em}.toy-hint{font:italic 400 18px/1.35 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;opacity:.9;text-wrap:balance}.toy-status{font:500 11px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:#ffd27a}.toy-tool,.toy-nav{border-radius:6px}.toy-nav a{border-radius:4px}</style>
+</head>
+<body>
+<main id="toy"><noscript>This room needs JavaScript. <a href="../">Back to Pray</a>.</noscript></main>
+<script src="../pray.js"></script>
+<script type="module">
+/* Beads: nothing is sent. Like the other rooms, the only thing kept is today's date, on this device. */
+import { createToy } from '/toys/toy.js';
+const P = window.Pray || window.P || null;
+const part = P && P.part ? P.part() : 'night';
+const intent = P && P.intent ? P.intent() : null;
+const LINE = { dawn: 'Early. One bead for each breath.', day: 'A minute is enough. One bead for each breath.', dusk: 'The light is going. One bead for each breath.', night: 'Late. Keep it small. One bead for each breath.' };
+
+const toy = createToy({
+  id: 'beads', title: 'Beads', night: true, tilt: 30,
+  hint: intent && P.INTENTS[intent] ? P.INTENTS[intent].line : LINE[part],
+  back: { label: 'Pray', href: '../' },
+  palette: { night: { bg: '#231f45', bg2: '#120f22', ink: '#f3e9d8', accent: '#ff9a4a' }, day: { bg: '#f3e9d8', bg2: '#e2d2b6', ink: '#2b2140', accent: '#d9762b' } }
+});
+
+const N = 12, STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
+const WOOD = ['#b9722f', '#a8612a', '#c68640'];
+const ring = (voice) => { if (!toy.sound.on) return; if (P && P.strike) P.strike(voice); else toy.sound.play('bell', 0); };
+const beads = [];
+for (let i = 0; i < N; i++) {
+  const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+  beads.push(toy.add({ label: 'Bead ' + (i + 1) + ' of ' + N, x: Math.cos(a) * 2.55, z: Math.sin(a) * 2.55, r: 0.56, h: 0.5, color: WOOD[i % 3], voice: null, burst: false, data: i }));
+}
+const bell = toy.add({ label: 'The bell', r: 1.12, h: 0.7, color: '#d59a52', rough: 0.3, voice: null, enabled: false, buzz: [18, 60, 18] });
+
+let done = 0;
+const next = () => beads.find((b) => !b.down);
+function mark() { beads.forEach((b) => toy.glow(b, '#ffd27a', 0)); const n = next(); if (n) toy.glow(n, '#ffd27a', 0.55); toy.setPips(beads.filter((b) => b.down).length, N); }
+
+toy.on('press', (it) => {
+  if (it === bell) {
+    ring({ vel: 0.7 }); toy.burst(bell, 12); done++;
+    if (P && P.markToday) P.markToday();
+    toy.glow(bell, '#ffd27a', 0); toy.setStatus(done === 1 ? 'One round' : done + ' rounds');
+    toy.setHint('That is one round. Stay as long as you like.');
+    toy.enable(bell, false);
+    setTimeout(() => { toy.release(bell); toy.releaseAll(); setTimeout(mark, 700); }, toy.still ? 1500 : 5200);
+    return;
+  }
+  ring({ pitch: Math.pow(2, STEPS[it.data] / 12) * 1.5, vel: 0.3, decay: 0.3 });
+  mark();
+});
+toy.on('alldown', () => {
+  if (bell.down) return;
+  toy.enable(bell, true); toy.glow(bell, '#ffd27a', 0.5); toy.setHint('Now ring it.');
+});
+toy.on('theme', () => mark());
+mark(); toy.ready();
+</script>
+</body>
+</html>

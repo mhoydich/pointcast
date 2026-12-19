@@ -157,7 +157,11 @@ test('receipt endpoint quotes exact terms and countersigns a mocked settled tran
   const payment = paymentFor(required);
   const originalFetch = globalThis.fetch;
   let facilitatorMode = 'success';
-  globalThis.fetch = async () => {
+  globalThis.fetch = async (_url, init) => {
+    if (facilitatorMode === 'redirect') {
+      assert.equal(init.redirect, 'manual');
+      return new Response(null, { status: 307, headers: { location: 'https://elsewhere.invalid/settle' } });
+    }
     let result;
     if (facilitatorMode === 'refused') result = {
       success: false,
@@ -228,6 +232,18 @@ test('receipt endpoint quotes exact terms and countersigns a mocked settled tran
     assert.equal(refused.status, 402);
     assert.equal(x402PaymentWasNotSubmitted(refused), true);
     assert.equal((await refused.json()).settlement, 'not-submitted');
+    facilitatorMode = 'redirect';
+    const redirected = await handleReceiptRequest(
+      new Request('https://pointcast.xyz/api/x402/receipt', {
+        headers: { 'Payment-Signature': encodeBase64Json(payment) },
+      }),
+      { X402_RECEIPT_SK: pair.privateKeyBase64, X402_MODE: 'test' },
+      pair.publicKeyBase64,
+    );
+    assert.equal(redirected.status, 502);
+    assert.equal(redirected.headers.has('Payment-Response'), false);
+    assert.equal(x402PaymentWasNotSubmitted(redirected), false);
+    assert.equal((await redirected.json()).detail, 'facilitator settlement redirect refused');
     for (facilitatorMode of ['missing-network', 'wrong-network', 'legacy-txhash']) {
       const ambiguous = await handleReceiptRequest(
         new Request('https://pointcast.xyz/api/x402/receipt', {

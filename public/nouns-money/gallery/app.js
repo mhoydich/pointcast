@@ -78,15 +78,30 @@ if (typeof document !== 'undefined') (() => {
     updateSaved();
   }
   function reset() {
-    clearTimeout(debounce);Object.assign(state,{query:'',kind:'all',collection:'all',saved:false,page:1});$('search').value='';$('collection').value='all';applyFilters();
+    clearTimeout(debounce);Object.assign(state,{query:'',kind:'all',collection:'all',saved:false,page:1});$('search').value='';$('collection').value='all';setHash(null);applyFilters();
   }
   function toggleSaved(entry) { if(favorites.has(entry.id)) favorites.delete(entry.id); else favorites.add(entry.id);persist();if(active?.id===entry.id) updatePieceSave(); }
   function updatePieceSave() { const saved=favorites.has(active.id);$('piece-save').textContent=saved?'♥ Saved to favorites':'♡ Save to favorites';$('piece-save').setAttribute('aria-pressed',String(saved)); }
-  function setHash(id) { const url=new URL(location.href);url.hash=id?`piece=${encodeURIComponent(id)}`:'';try{history.replaceState(null,'',url);}catch{} }
+  function setHash(id) {
+    const params = new URLSearchParams();
+    if (id) params.set('piece', id);
+    if (state.collection !== 'all') params.set('collection', state.collection);
+    if (id && back) params.set('side', 'back');
+    const url = new URL(location.href);
+    url.hash = params.toString();
+    try { history.replaceState(null, '', url); } catch {}
+  }
   function imageFace() {
+    $('feedback').textContent = '';
+    $('share-fallback').hidden = true;
     const img=$('piece-image');img.hidden=false;$('piece-image-error').hidden=true;
     img.style.animation='none';void img.offsetWidth;img.style.animation='';
     img.src=back&&active.back?active.back:active.image;img.alt=`${active.title}${active.back?back?' — back':' — front':''}`;
+    const proof = $('atlas-proof-link');
+    if (proof) {
+      const query = new URLSearchParams({ edition: active.id, side: back ? 'back' : 'front' });
+      proof.href = '/nouns-money/atlas-proof/?' + query;
+    }
     $('face-label').textContent=active.back?(back?'Back / 02':'Front / 01'):active.kind==='preview'?'Archive image':'Artwork';
     $('flip').textContent=back?'Back to the front ↻':'Turn it over ↻';$('flip').setAttribute('aria-label',back?'Show front of artwork':'Show back of artwork');
   }
@@ -105,14 +120,19 @@ if (typeof document !== 'undefined') (() => {
       if(active.kind==='vector-edition'){downloadLink('Download front · SVG',active.download);if(active.back?.toLowerCase().endsWith('.svg'))downloadLink('Download back · SVG',active.back,true,true);downloadLink('Open craft print sheet',active.detail,false,true);}
       else downloadLink(`Download print master · PDF${active.downloadBytes?' / '+(active.downloadBytes/1000000).toFixed(1)+' MB':''}`,active.download);
     }
-    $('flip').hidden=!active.back;back=false;imageFace();updatePieceSave();$('feedback').textContent='';$('share-fallback').hidden=true;
+    if (active.collection === 'many-worlds-atlas') {
+      const proof = el('a', 'download-link secondary', 'Open whole-Noun proof');
+      proof.id = 'atlas-proof-link';
+      $('piece-downloads').append(proof);
+    }
+    $('flip').hidden=!active.back;imageFace();updatePieceSave();
     const position=filtered.findIndex(e=>e.id===active.id);$('piece-position').textContent=position>=0?`${position+1} / ${filtered.length}`:'From the open collection';
     const sequence=filtered.some(e=>e.id===active.id)?filtered:entries;
     $('piece-prev').disabled=sequence.length<2;$('piece-next').disabled=sequence.length<2;
   }
-  function openPiece(id,source,writeHash=true) {
+  function openPiece(id,source,writeHash=true,side='front') {
     if(!lookup.has(id))return;
-    active=lookup.get(id);if(source)opener=source;paintPiece();
+    active=lookup.get(id);back=Boolean(active.back && side === 'back');if(source)opener=source;paintPiece();
     if(!$('inspector').open){$('inspector').showModal();document.body.classList.add('modal-open');$('close').focus();}
     $('inspector').scrollTop=0;if(writeHash)setHash(id);
   }
@@ -123,11 +143,11 @@ if (typeof document !== 'undefined') (() => {
       state.collection=collection;state.kind='all';state.saved=false;state.query='';$('collection').value=collection;$('search').value='';applyFilters();
       $('explore').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
     }
-    const id=GalleryData.hashId(location.hash);if(id&&lookup.has(id))openPiece(id,null,false);else if($('inspector').open)$('inspector').close();else if(location.hash.startsWith('#piece='))$('result-status').textContent='That artwork link is unavailable. Explore the collection below.';
+    const id=GalleryData.hashId(location.hash);if(id&&lookup.has(id))openPiece(id,null,false,params.get('side'));else if($('inspector').open)$('inspector').close();else if(location.hash.startsWith('#piece='))$('result-status').textContent='That artwork link is unavailable. Explore the collection below.';
   }
   $('filters').addEventListener('submit',e=>e.preventDefault());
   $('search').addEventListener('input',()=>{clearTimeout(debounce);debounce=setTimeout(()=>{state.query=GalleryData.normalize($('search').value.trim()).slice(0,150);applyFilters();},140);});
-  $('collection').addEventListener('change',()=>{state.collection=$('collection').value;applyFilters();});
+  $('collection').addEventListener('change',()=>{state.collection=$('collection').value;setHash(null);applyFilters();});
   $('sort').addEventListener('change',()=>{state.sort=$('sort').value;if(state.sort==='shuffle')shuffleOrder();applyFilters();});
   document.querySelectorAll('[data-kind]').forEach(button=>button.addEventListener('click',()=>{state.kind=button.dataset.kind;applyFilters();}));
   $('favorites').addEventListener('click',()=>{state.saved=!state.saved;applyFilters();});
@@ -137,11 +157,28 @@ if (typeof document !== 'undefined') (() => {
   $('close').addEventListener('click',()=>$('inspector').close());
   $('inspector').addEventListener('close',()=>{document.body.classList.remove('modal-open');setHash(null);if(opener?.isConnected)opener.focus();else $('surprise').focus();active=null;opener=null;});
   $('piece-image').addEventListener('error',()=>{$('piece-image').hidden=true;$('piece-image-error').hidden=false;});
-  $('flip').addEventListener('click',()=>{if(active?.back){back=!back;imageFace();}});
+  $('flip').addEventListener('click',()=>{if(active?.back){back=!back;imageFace();setHash(active.id);}});
   $('piece-prev').addEventListener('click',()=>movePiece(-1));$('piece-next').addEventListener('click',()=>movePiece(1));
   $('piece-save').addEventListener('click',()=>{if(active){toggleSaved(active);applyFilters(false);}});
   $('inspector').addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='ArrowLeft'){e.preventDefault();movePiece(-1);}if(e.key==='ArrowRight'){e.preventDefault();movePiece(1);}});
-  $('share').addEventListener('click',async()=>{if(!active)return;setHash(active.id);const link=location.href;try{await navigator.clipboard.writeText(link);$('feedback').textContent='Link copied. Send a little possibility.';}catch{$('share-fallback').value=link;$('share-fallback').hidden=false;$('share-fallback').focus();$('share-fallback').select();$('feedback').textContent='Copy the artwork link below.';}});
+  $('share').addEventListener('click', async () => {
+    if (!active) return;
+    setHash(active.id);
+    const link = location.href;
+    $('share-fallback').hidden = true;
+    try {
+      await navigator.clipboard.writeText(link);
+      if (link === location.href) $('feedback').textContent = 'Link copied. Send a little possibility.';
+    } catch {
+      if (link !== location.href) return;
+      const field = $('share-fallback');
+      field.value = link;
+      field.hidden = false;
+      field.focus();
+      field.select();
+      $('feedback').textContent = 'Copy the artwork link below.';
+    }
+  });
   window.addEventListener('hashchange',()=>{if(!loading)followHash();});
   window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY){favorites=GalleryData.parseFavorites(e.newValue);favorites=new Set([...favorites].filter(id=>lookup.has(id)));updateSaved();if(!loading){applyFilters(false);if(active)updatePieceSave();}}});
   async function init() {

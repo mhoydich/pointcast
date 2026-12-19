@@ -418,16 +418,19 @@ test('pickers: price within ±14 days, town news within 7 days, shop turns daily
   assert.equal(price.kind, 'release');
   assert.equal(price.id, 'gearbox-pressure-x', 'Oct 1 (day) beats Oct 5 (month) at the same distance');
   assert.equal(price.msrp, 279.99);
-  const far = pickPrice({ releases: calendar.releases, changes: register.changes, paddles: register.backfill, date: '2027-06-01' });
+  const far = pickPrice({ releases: calendar.releases, changes: register.changes, paddles: [...register.backfill, ...(register.recent ?? [])], date: '2027-06-01' });
   assert.equal(far.kind, 'change', 'no release within two weeks: the newest register change');
-  assert.equal(far.date, '2026-09-21');
+  // the newest non-policy change in the live register (was 2026-09-21 until the 2026-12-17 refresh)
+  const newest = register.changes.filter((c) => c.kind !== 'policy').map((c) => c.date).sort().at(-1);
+  assert.equal(far.date, newest);
   assert.ok(far.name);
   const policy = register.changes.filter((c) => c.kind === 'policy');
   assert.ok(policy.length > 0, 'the register carries a policy entry');
   assert.equal(pickPrice({ releases: [], changes: policy, date: '2027-06-01' }), null, 'a policy entry is never price news');
   assert.equal(pickPrice({ releases: [], changes: [], date: SAT }), null);
   const e = composeEdition({ date: '2027-06-01', config, sources: { price: far } });
-  assert.match(byId(e, 'price').line, /^From the register, Sep 21: /);
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  assert.match(byId(e, 'price').line, new RegExp(`^From the register, ${MON[Number(newest.slice(5, 7)) - 1]} ${Number(newest.slice(8, 10))}: `));
   assert.equal(byId(e, 'price').fallback, true);
 
   const shop = pickShop({ paddles: [...calendar.releases, ...register.backfill], date: SAT, exclude: [price.id] });

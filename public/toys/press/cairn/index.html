@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Cairn · set the stones in order of size · PointCast</title>
+<meta name="description" content="Carry each stone to a mark so they run from smallest to largest. Drop one on another and they trade places. Eight levels, then endless.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/cairn/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Cairn · set the stones in order of size · PointCast">
+<meta property="og:description" content="Carry each stone to a mark so they run from smallest to largest. Drop one on another and they trade places. Eight levels, then endless.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/cairn/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-cairn.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Cairn · set the stones in order of size · PointCast">
+<meta name="twitter:description" content="Carry each stone to a mark so they run from smallest to largest. Drop one on another and they trade places. Eight levels, then endless.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-cairn.jpg">
+<meta name="theme-color" content="#efe9df">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, pressLinks } from '/toys/press/book.js';
+
+const PAL = { day: { bg: '#f1ebe1', bg2: '#ddd0bd', ink: '#2e271c', accent: '#a9743a' }, night: { bg: '#231d15', bg2: '#110e09', ink: '#f1ebe1', accent: '#d9a25e' } };
+const TONES = ['#8d8478', '#a39a8c', '#76808a', '#b4a892', '#6f6a62', '#9a8f7f', '#827a86'];
+const LV = [
+  ['Three', 'Smallest on the left, largest on the right. Carry each to a mark.', 3, 0.22],
+  ['Four', 'Drop one on another and they trade places.', 4, 0.2],
+  ['Five', 'Find the largest first. The rest is easier after that.', 5, 0.17],
+  ['Close ones', 'Two of these are nearly the same. Hold them side by side.', 5, 0.1],
+  ['Six', 'Six. Your eye is better at this than you think.', 6, 0.12],
+  ['Seven', 'Seven, and closer together.', 7, 0.09],
+  ['By a hair', 'Very close now. Trust the first look.', 6, 0.055],
+  ['The cairn', 'Seven stones, a hair apart. Then it is built.', 7, 0.05]
+];
+const chapters = [{ name: 'Cairn', rule: '', color: '#a9743a', pal: PAL,
+  after: 'A cairn is a pile of stones somebody put in order so the next person would know the way. That is all you did, eight times. It is enough.',
+  levels: LV.map(([name, line, count, step]) => ({ name, line, count, step })) }];
+const toy = createToy({ id: 'press-cairn', title: 'Cairn', mist: 0.34, pad: 0.4, mesh: true, gloss: true, room: true, links: pressLinks('press-cairn'), back: { label: 'Press', href: '/toys/press/' }, palette: PAL });
+
+function setup(L, ctx) {
+  const n = L.count, p = toy.night ? PAL.night : PAL.day, gap = Math.min(1.75, 7.6 / n);
+  const big = gap * 0.45, sizes = Array.from({ length: n }, (_, i) => Math.max(0.16, big - (n - 1 - i) * L.step * (gap / 1.75)));   // the largest just fits its mark
+  const marks = sizes.map((_, i) => toy.addSlot({ x: (i - (n - 1) / 2) * gap, z: 1.9, r: gap * 0.44, color: p.accent, fill: 0.08, label: 'Mark ' + (i + 1) + ' of ' + n }));
+  const order = sizes.map((_, i) => i).sort(() => Math.random() - 0.5);
+  const stones = order.map((rank, i) => toy.add({ label: 'Stone ' + (i + 1), x: (i - (n - 1) / 2) * gap, z: -1.7, r: sizes[rank], h: sizes[rank] * 0.9, color: TONES[rank % TONES.length], rough: 0.8, latch: false, drag: true, voice: null, burst: false, enter: true, data: { rank } }));
+  const on = (m) => stones.find((s) => s.mark === m);
+  const sit = (s, m) => { s.mark = m; if (m) toy.moveTo(s, m.x, m.z); else toy.home(s); };
+  const paint = () => { const d = stones.filter((s) => s.mark).length; toy.setStatus(d + ' of ' + n + ' set'); toy.setPips(d, n); };
+  paint();
+  const drop = (s, m) => {
+    if (!m) { sit(s, null); return paint(); }
+    const other = on(m), from = s.mark;
+    if (other && other !== s) sit(other, from || null);                       // trade places
+    sit(s, m); toy.sound.play('pop', s.data.rank * 2); paint();
+    if (stones.every((x) => x.mark)) { if (marks.every((mk, i) => on(mk).data.rank === i)) return ctx.win(); const wrong = marks.filter((mk, i) => on(mk).data.rank !== i).length; toy.say(wrong + ' out of place. Smallest on the left.', 2000); }
+  };
+  return { drop, auto: () => { stones.forEach((s) => sit(s, null)); [...stones].sort((a, b) => a.data.rank - b.data.rank).forEach((s) => drop(s, marks[s.data.rank])); } };
+}
+const endless = (k) => ({ name: 'Another cairn', line: 'Smallest on the left.', count: 5 + k % 3, step: Math.max(0.035, 0.1 - k * 0.006) });
+createBook(toy, { chapters, setup, endless, title: 'Cairn', endTitle: 'Built.' }).start();
+</script>
+</body>
+</html>
