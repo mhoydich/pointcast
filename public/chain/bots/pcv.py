@@ -592,6 +592,11 @@ def params_hash(p):
                 record = string(r['sequencer_admin']) + uint(r['rotation_delay_blocks'], 8) + uint(r['wallet_text_version'], 1)
             elif name == 'accounts':
                 record = numbers(r, [('session_max_blocks', 8), ('max_session_keys', 4), ('max_controllers', 4), ('session_kinds', 8)])
+                # keys.rs AccountsParams: the opt-in controller-change delay (2026-10-22) is
+                # a trailing u64 only when present; absent or null encodes as before. The
+                # replay never needs it: any set_controllers on a record-6 chain stops it.
+                if r.get('controller_change_delay_blocks') is not None:
+                    record += uint(r['controller_change_delay_blocks'], 8)
             elif name == 'webauthn':
                 record = string(r['rp_id']) + sequence(r['origins'], string) + uint(r['max_webauthn_txs_per_block'], 4)
             elif name == 'editions':

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Office Noun · a press toy on PointCast</title>
+<meta name="description" content="A soft desk calculator that works, with an Office Noun to keep you company. Another day at the office.">
+<link rel="canonical" href="https://pointcast.xyz/toys/office-noun/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Office Noun · a press toy on PointCast">
+<meta property="og:description" content="A soft desk calculator that works, with an Office Noun to keep you company. Another day at the office.">
+<meta property="og:url" content="https://pointcast.xyz/toys/office-noun/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/office-noun.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Office Noun · a press toy on PointCast">
+<meta name="twitter:description" content="A soft desk calculator that works, with an Office Noun to keep you company. Another day at the office.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/office-noun.jpg">
+<meta name="theme-color" content="#e9e6df">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. Office Noun lives at <a href="https://officenoun.xyz">officenoun.xyz</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+const toy = createToy({
+  id: 'office-noun', title: 'Office Noun', hint: 'A calculator that works. Another day at the office.',
+  palette: { day: { bg: '#eeebe4', bg2: '#d9d5ca', ink: '#22241f', accent: '#4bea69' }, night: { bg: '#1d211f', bg2: '#0e100f', accent: '#4bea69' } }
+});
+
+// The Noun on duty. Tap it to change shifts.
+const STAFF = [18, 30, 50, 7, 83, 89, 73, 77];
+let shift = toy.store.get('shift', 0) % STAFF.length;
+const noun = toy.add({ label: 'The Office Noun on duty', shape: 'slab', x: 0, z: -3.75, w: 2.5, d: 2.5, h: 0.3, color: '#d5d7e1', face: '/toys/art/nouns/' + STAFF[shift] + '.svg', pixel: true, faceInset: 0.09, latch: false, voice: 'pop', note: 3 });
+const GM = ['gm.', 'gm. coffee is on.', 'gm. the printer is fine today.', 'clocking in.', 'gm. inbox zero is a rumor.', 'next shift.'];
+
+// The display: a little LCD drawn on a canvas and painted onto a slab.
+let shown = '0';
+const lcd = (x, w, h) => {
+  x.fillStyle = '#b9e6b0'; x.fillRect(0, 0, w, h);
+  x.textAlign = 'right'; x.textBaseline = 'middle';
+  x.font = '700 ' + h * 0.62 + 'px ui-monospace,Menlo,Consolas,monospace';
+  x.fillStyle = 'rgba(20,50,20,.09)'; x.fillText('88888888', w * 0.93, h * 0.54);
+  x.fillStyle = '#12301a'; x.fillText(shown, w * 0.93, h * 0.54);
+};
+const display = toy.add({ label: 'Display', shape: 'slab', x: 0, z: -1.78, w: 4.3, d: 1.0, h: 0.26, color: '#b9e6b0', face: lcd, faceSize: 1024, rough: 0.25, enabled: false, burst: false });
+
+// Keys.
+const ROWS = ['789÷', '456×', '123−', 'C0=+'];
+const cap = (glyph, bg, ink) => (x, s) => { x.fillStyle = bg; x.fillRect(0, 0, s, s); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 ' + s * 0.46 + 'px ui-rounded,system-ui,sans-serif'; x.fillText(glyph, s / 2, s * 0.53); };
+const NAMES = { '÷': 'Divide', '×': 'Times', '−': 'Minus', '+': 'Plus', '=': 'Equals', C: 'Clear' };
+ROWS.forEach((row, r) => [...row].forEach((g, c) => {
+  const digit = /[0-9]/.test(g);
+  const bg = digit ? '#f6f1e6' : g === '=' ? '#4bea69' : g === 'C' ? '#e4572e' : '#f2b63c';
+  toy.add({ label: NAMES[g] || g, shape: 'key', x: -1.65 + c * 1.1, z: -0.55 + r * 1.1, w: 0.98, d: 0.98, h: 0.44, color: bg, face: cap(g, bg, g === 'C' ? '#fff5ea' : '#22241f'), faceSize: 256, latch: false, voice: 'key', burst: false, data: g });
+}));
+
+// The sums: plain immediate-execution, like the one in the drawer.
+let acc = null, op = null, entry = '0', fresh = true, sums = toy.store.get('sums', 0);
+const FILED = ['filed.', 'that checks out.', 'noted in the ledger.', 'forwarded to accounting.', 'another day at the office.', 'approved.'];
+const calc = (a, b, o) => (o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : b === 0 ? NaN : a / b);
+const tidy = (n) => { if (!isFinite(n)) return 'ERROR'; let s = String(Math.round(n * 1e6) / 1e6); if (s.replace(/[-.]/g, '').length > 8) s = n.toPrecision(5).replace(/\.?0+(e|$)/, '$1'); return s.length > 9 ? 'ERROR' : s; };
+function show(s) { shown = s; toy.redraw(display, lcd); toy.setStatus(s === '0' && !sums ? '' : sums ? sums + (sums === 1 ? ' sum filed' : ' sums filed') : ''); }
+toy.on('press', (it) => {
+  if (it === noun) { shift = (shift + 1) % STAFF.length; toy.store.set('shift', shift); toy.setFace(noun, '/toys/art/nouns/' + STAFF[shift] + '.svg'); toy.say(GM[Math.floor(Math.random() * GM.length)]); return; }
+  const g = it.data; toy.pulse(noun, 0.06);
+  if (/[0-9]/.test(g)) { entry = fresh || entry === '0' ? g : entry.length < 8 ? entry + g : entry; fresh = false; show(entry); }
+  else if (g === 'C') { acc = op = null; entry = '0'; fresh = true; show('0'); }
+  else {
+    const v = parseFloat(entry);
+    if (op && !fresh) acc = calc(acc, v, op); else if (acc === null || !fresh) acc = v;
+    if (g === '=') {
+      if (op) { sums++; toy.store.set('sums', sums); toy.sound.play('chime'); toy.pulse(noun, 0.3); toy.burst(noun, 10); toy.say(isFinite(acc) ? FILED[sums % FILED.length] : 'you cannot divide by zero here either.'); }
+      op = null;
+    } else op = g;
+    entry = tidy(acc); fresh = true; show(entry); if (entry === 'ERROR') { acc = op = null; entry = '0'; }
+  }
+});
+show('0'); toy.ready();
+</script>
+</body>
+</html>

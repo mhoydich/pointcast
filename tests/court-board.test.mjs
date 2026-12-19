@@ -72,8 +72,9 @@ test('nextSession: the soonest start later today, else the next matching weekday
   const after = Date.parse('2026-09-28T20:00:00-07:00');
   const later = nextSession(es, after, null);
   assert.notEqual(later.when, 'today 5 PM');
-  // Past every block's season: null.
-  assert.equal(nextSession(es, Date.parse('2026-12-01T09:00:00-08:00'), null, 7), null);
+  // The December program picks up on Friday, without extending October into November.
+  assert.equal(nextSession(es, Date.parse('2026-12-01T09:00:00-08:00'), null, 7).when, 'Fri 9 AM');
+  assert.equal(nextSession(es, Date.parse('2026-12-29T09:00:00-08:00'), null, 7), null);
 });
 
 /* ---------- openState: dusk resolves to real sunset, DST included ---------- */

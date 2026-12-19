@@ -1,0 +1,35 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pond Radio · PointCast Froggos</title>
+<link rel="canonical" href="https://pointcast.xyz/froggos/pond-radio/">
+<meta name="description" content="Six original PointCast Froggos. Tap to mix a tiny radio show, save a portrait or pass your station along.">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:18px;background:#fff6df;color:#161511;font:16px Arial,sans-serif}a{color:inherit}header,footer,.controls,.caption{display:flex;align-items:center;justify-content:space-between;gap:6px}header,footer,small{font:bold 12px monospace}h1{font:1000 clamp(44px,12vw,108px)/.95 Arial;letter-spacing:-.08em;margin:24px 0 10px}p{line-height:1.35}main{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#151413;border:4px solid #151413}article{background:#fff6df;min-width:0}button{cursor:pointer;background:none;color:inherit;border:0;font:bold 16px Arial;padding:0}button:focus-visible{outline:4px dashed #fa2150;outline-offset:-5px}article button{display:block;width:100%}svg{display:block;width:100%}.caption{padding:9px;font-size:15px}.caption a{font:bold 12px monospace;padding:6px}button[aria-pressed=true]+.caption{background:#161511;color:white}.controls{position:sticky;bottom:0;background:#fff6df;padding:12px 0;z-index:2}.controls button{border:2px solid;padding:13px 4px;flex:1;border-radius:24px}.controls button:first-child{background:#d4f942}footer{padding:16px 0;border-top:2px solid}#status{min-height:21px;margin:4px 0 16px}input{width:100%;padding:12px} @media(max-width:640px){main{grid-template-columns:1fr 1fr}.caption{font-size:14px;padding:5px}.controls button{font-size:14px}body{padding:12px}}@media(prefers-reduced-motion:no-preference){.beat .throat{transform-origin:120px 164px;animation:croak .28s ease-out}@keyframes croak{50%{transform:scale(1.15,1.45)}}}
+</style></head>
+<header><a href="/froggos/">← THE POND</a>POINTCAST FROGGOS / 01</header>
+<h1>Pond Radio</h1><p>Tap a Froggo to bring it into the band. Tap again to drop it out.</p>
+<main></main><div class=controls><button id=play>Play mix</button><button id=roll>Surprise me</button><button id=share>Copy mix</button></div>
+<p id=status aria-live=polite></p><input id=url hidden readonly aria-label="Mix link">
+<footer>ORIGINAL POINTCAST CHARACTERS · UNMINTED <a href="/froggos/choir/">Frog Choir ↗</a></footer>
+<script>
+const names=['Relay','Breaker','Pollen','Luna','Stereo','Volt'],voices=['bass','surf','bells','harmony','kick','spark'],ink='#161511',cream='#fff6df',colors=['#94db43','#509ced','#ffdb35','#b49cf7','#ff6850','#45e4c5'],bg=['#ff704b','#ffd052','#fa90c7','#37338c','#5fdcca','#ff82b0'],el=id=>document.getElementById(id);
+function portrait(i){
+const circle=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>',path=(d,c='none')=>'<path d="'+d+'" fill="'+c+'"/>',pair=f=>[0,1].map(f).join(''),c=colors[i];
+let crown=[path('M117 70L106 28')+circle(105,22,11,'#ff3614'),path('M62 79Q65 13 118 19Q173 17 179 79Z','#ff6924')+path('M58 56Q120 46 181 56V77H58Z','#ff912b'),Array.from({length:7},(_,j)=>'<g transform="rotate('+j*360/7+' 120 40)">'+circle(120,20,13,cream)+'</g>').join('')+circle(120,40,14,'orange'),path('M126 10A33 33 0 1 0 151 54Q112 52 126 10Z','#ffcc25'),path('M26 135Q21 23 120 24Q219 23 214 135','none'), ''][i];
+return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 224"><rect width="240" height="224" fill="'+bg[i]+'"/><g stroke="'+ink+'" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">'+
+(i===1?path('M-8 166Q52 140 47 103Q10 110 16 131Q-3 61 92 88L246 175V235H-8Z',cream):'')+
+path('M34 228Q42 163 120 163Q198 163 206 228Z',c)+path('M70 228Q120 156 170 228',cream)+
+path('M28 126C26 47 214 47 212 126C258 213 -18 213 28 126Z',c)+crown+
+pair(j=>{let x=71+j*98;return circle(x,102,41,c)+circle(x,102,31,cream)+circle(x+[6,-6,1,4,-3,0][i],100,14,ink)+circle(x+2,94,3,cream)})+
+(i===4?pair(j=>'<rect x="'+(6+j*199)+'" y="107" width="29" height="50" rx="12" fill="#38333e"/>'):'')+
+(i===5?path('M120 60L103 95H120L112 119L141 81H126L139 60Z','#ffdc32'):'')+
+'<g class="throat">'+pair(j=>circle(45+j*150,151,10,'#ff8d73'))+path('M74 153Q120 '+[168,143,183,155,169,160][i]+' 166 153')+'</g></g></svg>'}
+let mask=/^#[0-9]{1,2}$/.test(location.hash)?Number(location.hash.slice(1))&63:21,ctx,timer,step=0;
+const pads=names.map((name,i)=>{let art=portrait(i),card=document.createElement('article');card.innerHTML='<button aria-label="'+name+' '+voices[i]+'">'+art+'</button><div class="caption"><b>'+name+'</b><a aria-label="Save '+name+' SVG" download="PointCast-'+name+'.svg" href="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(art)+'">SVG ↓</a></div>';document.querySelector('main').append(card);let btn=card.firstChild;btn.onclick=()=>{mask^=1<<i;if(!mask)stop();else start();sync()};return btn});
+function sync(){pads.forEach((p,i)=>p.setAttribute('aria-pressed',!!(mask&1<<i)));el('play').textContent=timer?'Pause':'Play mix';el('status').textContent=(timer?'On air · ':'Ready · ')+(voices.filter((_,i)=>mask&1<<i).join(' + ')||'Select a Froggo');el('url').hidden=true}
+function note(i,f,t){let o=ctx.createOscillator(),g=ctx.createGain();o.type=['triangle','sine','sine','sine','sine','triangle'][i];o.frequency.setValueAtTime(f,t);if(i===4||i===1)o.frequency.exponentialRampToValueAtTime(i===4?42:f*1.5,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime([.17,.07,.09,.06,.22,.035][i],t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+[.39,.36,.6,1.1,.24,.14][i]);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+1.2)}
+function tick(){let n=step++%16;['1001001010010010','0010001000100100','1000100100100010','1000000010000000','1000100010001000','0101010001010101'].forEach((s,i)=>{if(!(mask&1<<i)||s[n]!='1')return;let f=[110,123.47,138.59,164.81,185][(n+i+Math.floor((step-1)/16))%5]*[.5,2,4,1,1,5][i];note(i,f,ctx.currentTime);if(i===3)note(i,f*1.5,ctx.currentTime);pads[i].classList.add('beat');setTimeout(()=>pads[i].classList.remove('beat'),255)})}
+function start(){if(!mask)mask=21;ctx??=new AudioContext();ctx.resume();if(!timer){tick();timer=setInterval(tick,164)}sync()}
+function stop(){clearInterval(timer);timer=null;step=0;sync()}
+el('play').onclick=()=>timer?stop():start();el('roll').onclick=()=>{mask=1+Math.floor(Math.random()*63);start()};
+el('share').onclick=async()=>{let u=location.href.split('#')[0]+'#'+mask;try{await navigator.clipboard.writeText(u);el('status').textContent='Mix link copied. Press play after opening.'}catch{el('url').hidden=false;el('url').value=u;el('url').select()}};
+document.onvisibilitychange=()=>{if(document.hidden)stop()};sync()
+</script></html>

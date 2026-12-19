@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lanterns · Pray</title>
+<meta name="referrer" content="strict-origin">
+<meta name="description" content="Release a lantern for someone. Watch it rise with everyone else's.">
+<meta property="og:title" content="Lanterns">
+<meta property="og:description" content="Release a lantern for someone. Watch it rise with everyone else's.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://pointcast.xyz/pray/lanterns/share.gif">
+<meta property="og:image:type" content="image/gif">
+<meta property="og:image:width" content="720">
+<meta property="og:image:height" content="378">
+<meta property="og:image:alt" content="Paper lanterns rising over a beach at dusk, more glowing lights drifting up.">
+<meta name="twitter:image" content="https://pointcast.xyz/pray/lanterns/share.gif">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b1022">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317152e'/%3E%3Ccircle cx='16' cy='17' r='7' fill='%23ff9a4a'/%3E%3C/svg%3E">
+<style>
+  :root { --ink:#fbf1dc; --dim:#c9b99a; --amber:#f4b860; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; color:var(--ink);
+    font-family: ui-serif, Georgia, "Times New Roman", serif; background:#0b1022; }
+  #bg { position:fixed; inset:0; background:#0b1022 url("cover.jpg") center bottom / cover no-repeat; }
+  #bg::after { content:""; position:absolute; inset:0; background:linear-gradient(#0b1022cc, #0b102255 45%, #0b102200 70%); }
+  #sky { position:fixed; inset:0; pointer-events:none; }
+  .lantern { position:absolute; width:22px; height:30px; border-radius:40% 40% 30% 30%;
+    background: radial-gradient(circle at 50% 70%, #fff2c4, #f4b860 45%, #c2621e 100%);
+    box-shadow: 0 0 18px 6px rgba(244,184,96,.55); }
+  .lantern.other { width:14px; height:19px; opacity:.85; }
+  .lantern.bot { background: radial-gradient(circle at 50% 70%, #eafff0, #8ee6b0 45%, #2f8a5a 100%); box-shadow: 0 0 18px 6px rgba(142,230,176,.5); }
+  .word { position:absolute; font-size:14px; color:#fff3d6; text-shadow:0 0 8px #000; white-space:nowrap; transform:translateX(-50%); }
+  main { position:relative; z-index:2; height:100%; display:flex; flex-direction:column; justify-content:flex-end;
+    padding: 18px 16px max(22px, env(safe-area-inset-bottom)); max-width:520px; margin:0 auto; gap:10px; }
+  header { position:fixed; top:max(16px, env(safe-area-inset-top)); left:0; right:0; text-align:center; z-index:2; }
+  h1 { margin:0; font-weight:400; letter-spacing:.2em; text-transform:uppercase; font-size:15px; color:var(--dim); }
+  #count { font-size:13px; color:var(--dim); margin-top:4px; }
+  .panel { background:rgba(10,14,30,.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border:1px solid rgba(244,184,96,.25); border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  textarea { width:100%; min-height:74px; resize:none; font:inherit; font-size:16px; color:var(--ink);
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius:12px; padding:10px; }
+  .row { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  button { font:inherit; font-size:16px; border:0; border-radius:999px; padding:11px 20px; cursor:pointer;
+    background:var(--amber); color:#2b1606; }
+  label { font-size:14px; color:var(--dim); }
+  .muted { font-size:12px; color:var(--dim); line-height:1.45; }
+</style>
+</head>
+<body>
+<div id="bg" role="img" aria-label="Paper lanterns rising over a beach at dusk"></div>
+<div id="sky" aria-hidden="true"></div>
+<header><h1>Lanterns</h1><div id="count"></div></header>
+<main>
+  <div class="panel">
+    <textarea id="words" maxlength="140" placeholder="Who or what is this lantern for?" aria-label="Your prayer"></textarea>
+    <div class="row">
+      <label><input type="checkbox" id="showWords"> Let others see my words</label>
+      <button id="release">Release</button>
+    </div>
+    <div class="muted">Every lantern rises for everyone who has this page open. Your words stay on your phone unless you tick the box. Then the first 40 letters float up with the lantern (links and @names are taken out). Green lanterns are from bots; see the <a href="../lobby/" style="color:inherit">lobby</a>.</div>
+  </div>
+</main>
+<script src="../sound-rooms.js"></script>
+<script>
+(() => {
+  const sky = document.getElementById("sky"), countEl = document.getElementById("count");
+  const _d = new Date(); const today = _d.getFullYear() + "-" + String(_d.getMonth()+1).padStart(2,"0") + "-" + String(_d.getDate()).padStart(2,"0");
+  let ctx = null;
+  function chime() {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === "suspended") ctx.resume();
+      const t = ctx.currentTime;
+      [523.25, 783.99, 1046.5].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * 0.18);
+        g.gain.exponentialRampToValueAtTime(0.12 / (i + 1), t + i * 0.18 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.18 + 4);
+        o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.18); o.stop(t + i * 0.18 + 4.2);
+      });
+    } catch (e) {}
+  }
+  function float(opts) {
+    const el = document.createElement("div");
+    el.className = "lantern" + (opts.mine ? "" : " other") + (opts.bot ? " bot" : "");
+    const x = opts.x ?? (10 + Math.random() * 80);
+    el.style.left = x + "%"; el.style.top = "100%";
+    sky.appendChild(el);
+    let wordEl = null;
+    if (opts.text) { wordEl = document.createElement("div"); wordEl.className = "word"; wordEl.textContent = opts.text;
+      wordEl.style.left = x + "%"; wordEl.style.top = "100%"; sky.appendChild(wordEl); }
+    const dur = (opts.mine ? 14000 : 18000) + Math.random() * 6000, sway = (Math.random() - .5) * 120;
+    const frames = [{ transform:"translate(0,0)", opacity:1 }, { transform:`translate(${sway/2}px,-55vh)`, opacity:1 },
+                    { transform:`translate(${sway}px,-112vh)`, opacity:0 }];
+    el.animate(frames, { duration: dur, easing:"cubic-bezier(.3,.1,.4,1)" }).onfinish = () => el.remove();
+    if (wordEl) wordEl.animate([{ transform:"translate(-50%,20px)", opacity:0 }, { transform:`translate(calc(-50% + ${sway/3}px),-40vh)`, opacity:1, offset:.4 },
+      { transform:`translate(calc(-50% + ${sway/2}px),-70vh)`, opacity:0 }], { duration: dur * .8, easing:"ease-out" }).onfinish = () => wordEl.remove();
+  }
+  // a few ambient lanterns so the sky is never empty
+  for (let i = 0; i < 4; i++) setTimeout(() => float({}), i * 2500);
+  setInterval(() => { if (document.visibilityState === "visible") float({}); }, 9000);
+
+  const seen = new Set(); const opened = Date.now();
+  const wordsEl = document.getElementById("words"), show = document.getElementById("showWords");
+  document.getElementById("release").addEventListener("click", () => {
+    const text = wordsEl.value.trim();
+    const shared = show.checked && text ? text.slice(0, 40) : "";
+    const x = 15 + Math.random() * 70;
+    chime(); float({ mine: true, text: shared || text.slice(0, 40), x });
+    wordsEl.value = ""; if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
+    try { const k = "lanterns-" + today; localStorage.setItem(k, (+localStorage.getItem(k) || 0) + 1); } catch (e) {}
+    PrayRooms.post({ room: "lanterns", action: "release", x: Math.round(x), ...(shared ? { text: shared } : {}) });
+  });
+
+  PrayRooms.poll("lanterns", {}, st => {
+    const skew = Date.now() - st.now;
+    (st.recent || []).slice().reverse().forEach(v => {
+      if (seen.has(v.id)) return; seen.add(v.id);
+      if (v.by === PrayRooms.me.tag || v.at + skew < opened || st.now - v.at > 30000) return;
+      const label = v.agent ? (v.text ? v.agent + ": " + v.text : v.agent) : (typeof v.text === "string" ? v.text : "");
+      float({ x: Math.min(90, Math.max(10, +v.x || 50)), text: label.slice(0, 60), bot: !!v.agent });
+    });
+    const n = +st.today || 0;
+    countEl.textContent = n + (n === 1 ? " lantern lifted today" : " lanterns lifted today");
+  }, 3000);
+})();
+</script>
+</body>
+</html>

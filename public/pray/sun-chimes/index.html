@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sun Chimes · Pray</title>
+<meta name="claude:search" content="Sun Chimes: four screen-printed suns in a Warhol-style 2x2 grid with brutalist heavy type and drifting mist. Tap a sun to ring a glass chime; the colors rotate. A Bring the Sun button rings all four. Pop art meets a morning-fog meditation toy.">
+<meta name="description" content="Four screen-printed suns in drifting mist. Tap one and it chimes.">
+<meta property="og:title" content="Sun Chimes">
+<meta property="og:description" content="Four screen-printed suns in drifting mist. Tap one and it chimes.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffe600'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ff2e93' stroke='%23111' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+  :root { --k:#111; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--k); overflow:hidden; font-family: "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  header { position:fixed; z-index:5; left:0; right:0; top:0; display:flex; justify-content:space-between; align-items:center; padding:max(8px,env(safe-area-inset-top)) 10px 8px; background:var(--k); color:#fff; border-bottom:4px solid #fff; letter-spacing:.12em; text-transform:uppercase; font-size:13px; }
+  header a { color:#fff; }
+  #grid { position:fixed; inset:0; top:calc(38px + env(safe-area-inset-top)); bottom:calc(58px + env(safe-area-inset-bottom)); display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:4px; background:var(--k); }
+  .p { position:relative; overflow:hidden; border:0; padding:0; cursor:pointer; background-color:var(--c); transition:background-color .6s; }
+  .p::before { content:""; position:absolute; inset:0; background-image:radial-gradient(rgba(0,0,0,.28) 22%, transparent 24%); background-size:9px 9px; mix-blend-mode:multiply; }
+  .sun { position:absolute; left:50%; top:46%; width:58%; aspect-ratio:1; transform:translate(-50%,-50%) scale(1); border-radius:50%; background:var(--s); border:clamp(4px,1.4vw,9px) solid var(--k); box-shadow:8px 8px 0 var(--k); transition:transform .12s, background-color .6s; }
+  .p.hit .sun { animation:pulse .9s cubic-bezier(.2,.9,.3,1); }
+  @keyframes pulse { 0%{transform:translate(-50%,-50%) scale(1.2)} 100%{transform:translate(-50%,-50%) scale(1)} }
+  .tag { position:absolute; left:6px; bottom:4px; right:6px; color:var(--k); font-size:clamp(20px,7vw,46px); line-height:.9; text-transform:uppercase; letter-spacing:-.02em; text-shadow:2px 2px 0 rgba(255,255,255,.7); }
+  .mist { position:fixed; inset:0; z-index:3; pointer-events:none; mix-blend-mode:screen; opacity:.55; transition:opacity 1.5s; }
+  .mist i { position:absolute; width:90vmax; height:50vmax; border-radius:50%; background:radial-gradient(closest-side, rgba(255,255,255,.75), transparent); filter:blur(30px); animation:drift 38s linear infinite; }
+  .mist i:nth-child(1){ top:5%; left:-60vmax; }
+  .mist i:nth-child(2){ top:40%; left:-80vmax; animation-duration:52s; animation-delay:-20s; }
+  .mist i:nth-child(3){ top:68%; left:-50vmax; animation-duration:44s; animation-delay:-9s; }
+  @keyframes drift { to { transform:translateX(220vw); } }
+  body.surge .mist { opacity:.95; transition:opacity .15s; }
+  footer { position:fixed; z-index:5; left:0; right:0; bottom:0; display:flex; gap:8px; justify-content:center; align-items:center; padding:8px 10px max(8px,env(safe-area-inset-bottom)); background:var(--k); border-top:4px solid #fff; }
+  button.big { font:inherit; font-size:15px; letter-spacing:.1em; text-transform:uppercase; color:var(--k); background:#ffe600; border:4px solid #fff; padding:8px 16px; cursor:pointer; box-shadow:4px 4px 0 #ff2e93; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<header><span>Sun Chimes</span><a href="../">Pray</a></header>
+<div id="grid"></div>
+<div class="mist" aria-hidden="true"><i></i><i></i><i></i></div>
+<footer><button class="big" id="all" type="button">Bring the sun</button><button class="big" id="shift" type="button">Re-ink</button></footer>
+<script>
+(function () {
+  var INKS = [['#ff2e93','#ffe600'], ['#00c2ff','#ff6a00'], ['#ffe600','#ff2e93'], ['#ff6a00','#00e0a0'], ['#7a2cff','#ffe600'], ['#00e0a0','#ff2e93']];
+  var WORDS = ['SUN', 'MIST', 'RING', 'NOON'];
+  var NOTES = [523.25, 659.25, 783.99, 987.77];
+  var grid = document.getElementById('grid'), panels = [], ctx, base = 0;
+  function ink(i) { var p = INKS[(base + i) % INKS.length]; panels[i].style.setProperty('--c', p[0]); panels[i].style.setProperty('--s', p[1]); }
+  function chime(f) {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      var t = ctx.currentTime;
+      [1, 2.76, 5.4].forEach(function (m, k) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f * m;
+        g.gain.setValueAtTime(.14 / (k + 1), t); g.gain.exponentialRampToValueAtTime(.0001, t + 2.6 / (k + 1));
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 2.7);
+      });
+    } catch (e) {}
+  }
+  function ring(i) {
+    chime(NOTES[i]);
+    var p = panels[i]; p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit');
+    document.body.classList.add('surge'); setTimeout(function () { document.body.classList.remove('surge'); }, 350);
+  }
+  for (var i = 0; i < 4; i++) (function (i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'p'; b.setAttribute('aria-label', 'Sun ' + (i + 1));
+    b.innerHTML = '<div class="sun"></div><div class="tag">' + WORDS[i] + '</div>';
+    b.onclick = function () { ring(i); };
+    grid.appendChild(b); panels.push(b); ink(i);
+  })(i);
+  document.getElementById('all').onclick = function () { for (var i = 0; i < 4; i++) (function (i) { setTimeout(function () { ring(i); }, i * 380); })(i); };
+  document.getElementById('shift').onclick = function () { base++; for (var i = 0; i < 4; i++) ink(i); };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Make a tape · Tape Toys</title>
+<meta name="description" content="Turn any Spotify playlist into a little toy and a poster with a QR code. Free, no sign-in.">
+<link rel="canonical" href="https://pointcast.xyz/tapes/make/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Make a tape · Tape Toys"><meta property="og:description" content="Turn any Spotify playlist into a little toy and a poster with a QR code. Free, no sign-in.">
+<meta property="og:url" content="https://pointcast.xyz/tapes/make/"><meta property="og:image" content="https://pointcast.xyz/tapes/social.jpg"><meta property="og:image:alt" content="A shelf of toy cassette tapes with faces">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Make a tape · Tape Toys">
+<meta name="twitter:description" content="Turn any Spotify playlist into a little toy and a poster with a QR code. Free, no sign-in."><meta name="twitter:image" content="https://pointcast.xyz/tapes/social.jpg">
+<meta name="theme-color" content="#fffefc">
+<link rel="preload" href="/tapes/fonts/marker.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tapes/toy.css?v=3">
+</head>
+<style>
+.mk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:720px){.mk{grid-template-columns:1fr}.pv{order:2}}
+.pv canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 10px 28px rgba(60,30,20,.18);display:block}
+.fm{background:#fff;border-radius:26px;padding:20px;box-shadow:0 2px 0 rgba(74,46,34,.1),0 10px 26px rgba(74,46,34,.08)}
+.fm label.f{display:block;font-weight:700;font-size:13px;color:#4a2e22;margin:12px 0 5px}
+.fm label.f small{font-weight:500;color:#9a7b68}
+.fm input[type=text],.fm input[type=url],.fm input[type=number],.fm textarea{width:100%;font:inherit;font-size:16px;padding:11px 13px;border-radius:14px;border:2px solid #efe4da;background:#fffaf5;color:#3b2a22}
+.fm input:focus,.fm textarea:focus{outline:none;border-color:#c8462b}
+.fm textarea{min-height:96px;resize:vertical}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.figbox{display:flex;gap:14px;align-items:center}
+.figbox canvas{width:84px;height:84px;border-radius:16px;image-rendering:pixelated;box-shadow:0 0 0 3px #fff,0 4px 10px rgba(60,30,20,.15)}
+.figbox p{font-size:12px;color:#9a7b68;margin-top:6px}
+.btn{padding:11px 18px;border-radius:999px;background:#fff;font-weight:700;font-size:14px;box-shadow:0 0 0 2px #efe4da,0 4px 0 #e3d3c5;text-decoration:none;display:inline-block;color:#4a2e22}
+.btn:active{transform:translateY(3px);box-shadow:0 0 0 2px #efe4da,0 1px 0 #e3d3c5}
+.btn.main{background:#4a2e22;color:#fff;box-shadow:0 4px 0 #2a1810}
+.btn[disabled],.btn.needs[disabled]{opacity:.4;pointer-events:none}
+.swatch input,.pill input{position:absolute;opacity:0}
+.swatch span{display:block;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--f) 50%,var(--c) 50%);box-shadow:0 0 0 2px #fff,0 0 0 4px transparent;cursor:pointer}
+.swatch input:checked+span{box-shadow:0 0 0 3px #fff,0 0 0 6px #4a2e22}
+.swatch input:focus-visible+span,.pill input:focus-visible+span{outline:3px solid #c8462b;outline-offset:3px}
+.pill span{display:inline-block;padding:8px 13px;border-radius:999px;background:#fff6ee;font-size:13px;font-weight:700;color:#6b4c3c;cursor:pointer}
+.pill input:checked+span{background:#4a2e22;color:#fff}
+.out{margin-top:16px;padding-top:14px;border-top:2px dashed #efe4da}
+#msg{font-size:14px;color:#7a5a48;margin-bottom:10px;min-height:1.4em}
+#link{width:100%;font-size:12px;padding:8px 10px;border-radius:10px;border:2px solid #efe4da;background:#fffaf5;color:#7a5a48;margin-bottom:10px}
+.fine{font-size:12px;color:#9a7b68;margin-top:12px;line-height:1.5}
+</style>
+<body>
+<header class="top"><a class="logo" href="/tapes/"><i></i>tape toys</a>
+<div class="tools"><a class="tool" href="/tapes/" aria-label="The tape shelf">📼</a></div></header>
+<main>
+<div class="intro"><h1>Make a tape</h1><p>Turn any Spotify playlist into a little toy, plus a poster with a QR code.<br>Free. No sign-in. Your tape lives in its link.</p></div>
+<div class="mk">
+<div class="pv"><canvas id="poster" width="1080" height="1350" aria-label="Your poster, as it will download"></canvas></div>
+<form class="fm" id="maker" autocomplete="off">
+<label class="f" for="s">Spotify playlist link</label>
+<input type="url" id="s" name="s" placeholder="https://open.spotify.com/playlist/…" required>
+<label class="f" for="n">Tape name <small>(up to 28 letters)</small></label>
+<input type="text" id="n" name="n" maxlength="28" placeholder="sunday drive" required>
+<label class="f" for="f">From <small>(your name, optional)</small></label>
+<input type="text" id="f" name="f" maxlength="24" placeholder="you">
+<label class="f" for="g">One line about it <small>(optional)</small></label>
+<input type="text" id="g" name="g" maxlength="80" placeholder="Five songs for the drive home.">
+<label class="f" for="m">Minutes <small>(optional)</small></label>
+<input type="number" id="m" name="m" min="1" max="999" placeholder="36" style="max-width:120px">
+<label class="f" for="tracks">Songs <small>(optional, one per line: Song — Artist, up to 8)</small></label>
+<textarea id="tracks" name="tracks" placeholder="Night Moves — Bob Seger"></textarea>
+<label class="f">Your Noun <small>(a whole CC0 Noun, rolled at random)</small></label>
+<div class="figbox"><canvas id="fig" width="160" height="160"></canvas><div><button type="button" class="btn" id="roll">🎲 Roll another</button><p id="traits"></p></div></div>
+<label class="f">Colour</label><div class="row" id="swatches"></div>
+<label class="f">The toy</label><div class="row" id="toys"></div>
+<div class="out">
+<p id="msg" aria-live="polite">Paste a Spotify playlist link to start.</p>
+<input id="link" readonly aria-label="Your tape link">
+<div class="row">
+<a class="btn main needs" id="try" target="_blank" rel="noopener" disabled>▶ Try your toy</a>
+<button type="button" class="btn needs" id="copy" disabled>Copy link</button>
+<button type="button" class="btn needs" id="download" disabled>Download poster</button>
+<a class="btn needs" id="x" target="_blank" rel="noopener" disabled>Post on X</a>
+<button type="button" class="btn needs" id="shelf" disabled>Add to the shelf</button>
+</div>
+<p class="fine">Your tape lives in its link: nothing is saved unless you press “Add to the shelf”, which posts the link and your “From” name publicly on the PointCast Loom (#tape-toys). Poster art is CC0; the music stays on Spotify.</p>
+</div>
+</form>
+</div>
+<p class="foot"><a href="/tapes/">The tape shelf</a> · <a href="/chain/posters/?edition=mixtapes">Mixtapes posters</a></p>
+</main>
+<script src="/tapes/vendor/qrcode.js?v=1" defer></script>
+<script src="/tapes/tape-code.js?v=3" defer></script>
+<script src="/tapes/make/make.js?v=2" defer></script>
+</body></html>

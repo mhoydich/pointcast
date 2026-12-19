@@ -4,8 +4,8 @@ import { CHANNELS } from '../../lib/channels';
 import { BUILDS, MONTHS } from '../../lib/paddle-calendar';
 import { PADDLES, PADDLE_REGISTER_URL, REGISTER_STATS, legalUpaa, legalUsap, paddleUrl, splitRulebook, whenLabel, type LegalBucket, type Paddle } from '../../lib/paddle-register';
 
-const title = 'Which paddles are approved: USA Pickleball, UPA-A, quiet courts';
-const description = `Every paddle in the register sorted by rulebook: on the USA Pickleball approved list, on the UPA-A list for PPA and MLP play, in the USAP Quiet Category, and the paddles that are legal under one rulebook and not the other, with the reason. Status checked ${REGISTER_STATS.asOf}, with links to both official lists.`;
+const title = 'Is my pickleball paddle approved? USAP and UPA-A lookup';
+const description = `Look up pickleball paddles by brand or model. Compare USA Pickleball, UPA-A and Quiet Category listings, then check the official records. Snapshot ${REGISTER_STATS.asOf}.`;
 const court = CHANNELS.CRT;
 const asOf = `${MONTHS[Number(REGISTER_STATS.asOf.slice(5, 7)) - 1]} ${Number(REGISTER_STATS.asOf.slice(8, 10))}, ${REGISTER_STATS.asOf.slice(0, 4)}`;
 const bucket = (fn: (p: Paddle) => LegalBucket) => {
@@ -25,9 +25,16 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'Dataset', name: tit
     <nav class="crumb" aria-label="Breadcrumb"><a href="/">PointCast</a><span>/</span><a href="/paddles">paddles</a><span>/</span><span>legal</span></nav>
     <header class="hero">
       <p class="kicker">THE PADDLE REGISTER · WHERE EACH ONE IS LEGAL · CHECKED {asOf.toUpperCase()}</p>
-      <h1>Can I bring it?</h1>
-      <p class="dek">Two rulebooks govern the sport. USA Pickleball approves paddles for sanctioned amateur play and certifies for life on a new paddle. UPA-A approves them for the PPA Tour and MLP, certifies for two years, and tests after an artificial break-in. They do not always agree. This page says what each list carried on the day the register last checked.</p>
-      <p class="official">Official lists: <a href="https://equipment.usapickleball.org/" rel="noopener">USA Pickleball approved paddles ↗</a> · <a href="https://upaa.unitedpickleball.com/approved-paddles" rel="noopener">UPA-A approved paddles ↗</a>. Confirm there before an event; lists change without notice.</p>
+      <h1>Is my pickleball paddle approved?</h1>
+      <p class="dek">Check which rulebook your event uses. Look up USA Pickleball for USAP-sanctioned play, or UPA-A for the PPA Tour and MLP. The Quiet Category covers noise. Each list below reflects the register’s {asOf} snapshot.</p>
+      <div id="paddle-finder" class="finder" hidden>
+        <label for="paddle-query">Find a paddle by brand or model</label>
+        <input id="paddle-query" type="search" placeholder="Try Swift FLX or Friday" autocomplete="off" aria-controls="paddle-hits" />
+        <p id="paddle-count" role="status"></p>
+        <ul id="paddle-hits"></ul>
+      </div>
+      <p class="official"><strong>Model check</strong> · <a href="/paddles/neonic-flx#usap-records">Neonic Swift FLX and Frost FLX</a> have separate USA Pickleball records. Match the model, depth and finish before you play.</p>
+      <p class="official">Check the current <a href="https://equipment.usapickleball.org/paddle-list/" rel="noopener">USA Pickleball list ↗</a> or <a href="https://upaa.unitedpickleball.com/approved-paddles/" rel="noopener">UPA-A list ↗</a> before an event. You can also <a href="/paddles/compare">compare up to four paddles</a>, read <a href="/paddles/approval">what each approval means</a>, or see <a href="/paddles/specs">the paddle limits side by side</a>.</p>
     </header>
 
     <section class="sec split" aria-label="Legal under one rulebook, not the other">
@@ -43,9 +50,9 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'Dataset', name: tit
       </div>
     </section>
 
-    <div class="tabs" role="tablist" aria-label="Rulebook">
-      <a href="#usap" role="tab">USA Pickleball</a><a href="#upaa" role="tab">UPA-A · PPA and MLP</a><a href="#quiet" role="tab">Quiet category</a>
-    </div>
+    <nav class="tabs" aria-label="Rulebook">
+      <a href="#usap">USA Pickleball</a><a href="#upaa">UPA-A · PPA and MLP</a><a href="#quiet">Quiet category</a>
+    </nav>
 
     {([['usap', 'USA PICKLEBALL · SANCTIONED AMATEUR PLAY', usap], ['upaa', 'UPA-A · PPA TOUR AND MLP', upaa]] as const).map(([id, label, b]) => (
       <section class="sec" id={id} aria-label={label}>
@@ -58,7 +65,7 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'Dataset', name: tit
             </ul>
           </details>
         ))}
-        <p class="fine">"Not on the list" means the register did not find it on the official list on {asOf}. "Not confirmed" means no source the register checked stated it either way; it is not a verdict.</p>
+        <p class="fine">"Not on the list" means the register did not find it on the official list when it last checked: {asOf} for the full snapshot, or the later date shown on the paddle's own page. See <a href="/paddles/approval">what each approval means</a>. "Not confirmed" means no source the register checked stated it either way; it is not a verdict.</p>
       </section>
     ))}
 
@@ -71,6 +78,50 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'Dataset', name: tit
     </section>
 
     <p class="foot"><a href="/paddles">the whole register</a> · <a href="/paddles/compare">compare paddles</a> · <a href="/paddle-calendar#ahead">the Oct 1 spin-test change</a> · CC0</p>
+    <script is:inline data-astro-rerun>
+      (() => {
+        const finder = document.getElementById('paddle-finder');
+        if (!finder || finder.dataset.bound) return;
+        finder.dataset.bound = 'true';
+        const input = document.getElementById('paddle-query');
+        const hits = document.getElementById('paddle-hits');
+        const count = document.getElementById('paddle-count');
+        const normalize = value => value.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '');
+        // Read the rendered lists so search and the no-script page stay in sync.
+        const records = new Map();
+        for (const id of ['usap', 'upaa']) {
+          for (const a of document.querySelectorAll('#' + id + ' .list a')) {
+            const path = a.getAttribute('href');
+            const record = records.get(path) || { path, name: a.textContent, key: normalize(a.textContent) };
+            record[id] = a.closest('details').querySelector('summary b').textContent;
+            records.set(path, record);
+          }
+        }
+        const all = Array.from(records.values()).sort((a,b) => a.name.localeCompare(b.name));
+        function update() {
+          hits.replaceChildren();
+          const terms = input.value.split(/\s+/).map(normalize).filter(Boolean);
+          if (!terms.length) { count.textContent = ''; return; }
+          const found = all.filter(item => terms.every(term => item.key.includes(term)));
+          count.textContent = found.length === 0 ? 'No match in this snapshot. Check the official lists below.'
+            : found.length > 8 ? 'Showing 8 of ' + found.length + ' matches. Type more to narrow the list.'
+            : found.length === 1 ? '1 match' : found.length + ' matches';
+          for (const item of found.slice(0, 8)) {
+            const li = document.createElement('li');
+            const link = document.createElement('a');
+            link.setAttribute('href', item.path);
+            link.textContent = item.name;
+            const labels = document.createElement('span');
+            labels.textContent = 'USAP · ' + item.usap + '  /  UPA-A · ' + item.upaa;
+            li.append(link, labels);
+            hits.append(li);
+          }
+        }
+        input.addEventListener('input', update);
+        update();
+        finder.hidden = false;
+      })();
+    </script>
   </main>
 </BlockLayout>
 
@@ -83,7 +134,14 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'Dataset', name: tit
   .hero h1{margin:0;font:500 clamp(40px,6.4vw,76px)/.96 var(--pc-font-sans);letter-spacing:-.035em}
   .dek{margin:18px 0 0;font:400 17px/1.55 var(--pc-font-sans);color:var(--pc-ink-soft)}
   .official{margin:14px 0 0;font:400 14px/1.55 var(--pc-font-sans);color:var(--pc-ink-soft)}
-  .official a,.fine a,.list a{color:var(--c800)}
+  .official a,.fine a,.list a,.finder :global(a){color:var(--c800)}
+  .finder{margin:22px 0 16px;padding:18px;background:var(--c50);border-left:3px solid var(--c600);font:500 15px/1.4 var(--pc-font-sans)}
+  .finder input{display:block;width:100%;min-height:48px;margin-top:8px;padding:10px 12px;border:1px solid var(--c600);border-radius:4px;color:var(--pc-ink);background:white;font-size:16px}
+  .finder p,.finder ul{margin:0;padding:0;list-style:none}
+  .finder p:not(:empty){padding:12px 0 2px;font-size:14px}
+  .finder :global(li){padding:10px 0;border-top:1px solid var(--pc-rule)}
+  .finder :global(li span){display:block;font-weight:400;font-size:13px}
+  .finder :global(a){display:block;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
   .sec{padding-top:44px;scroll-margin-top:12px}
   .rows{border-top:1.5px solid var(--c600)}
   .row{display:grid;grid-template-columns:260px 300px 1fr;gap:16px;align-items:baseline;padding:13px 0 13px 14px;border-bottom:1px solid var(--pc-rule-soft);border-left:4px solid var(--b);color:var(--pc-ink)}

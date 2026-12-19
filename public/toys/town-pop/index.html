@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Town Pop · one board a day, popped by everyone</title>
+<meta name="description" content="Thirty-six tiles hide today's froggo. You get six pops. It takes a few of us to uncover it.">
+<link rel="canonical" href="https://pointcast.xyz/toys/town-pop/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Town Pop · help uncover today's froggo">
+<meta property="og:description" content="Thirty-six tiles, six pops each. It takes a few of us.">
+<meta property="og:url" content="https://pointcast.xyz/toys/town-pop/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/town-pop.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A six by six board of soft tiles. Some are popped and show pieces of a drawing of a frog.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Town Pop · help uncover today's froggo">
+<meta name="twitter:description" content="Thirty-six tiles, six pops each. It takes a few of us.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/town-pop.jpg">
+<meta name="theme-color" content="#f3ead8">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<style>
+.tp-go{pointer-events:auto;font:800 16px/1 inherit;font-family:inherit;min-height:46px;margin:10px auto 0;padding:0 22px;border-radius:999px;border:0;background:#20242b;color:#fffdf8;cursor:pointer}
+.tp-go[hidden]{display:none}
+.tp-go:focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
+</style>
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. The froggos are at <a href="/froggos/">pointcast.xyz/froggos</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+const SIDE = 6, TILES = 36, LIMIT = 6;
+const COLORS = ['#ff7a59', '#ffc83d', '#4cc38a', '#4fb3ff', '#b28dff', '#ff9ac1'];
+const toy = createToy({
+  id: 'town-pop', title: 'Town Pop', hint: 'Today\u2019s froggo is under here. You get six pops.', tilt: 24,
+  palette: { day: { bg: '#f7efdf', bg2: '#e8d8b8', ink: '#20242b', accent: '#4cc38a' }, night: { bg: '#172033', bg2: '#0b101c', accent: '#ffc83d' } }
+});
+const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+const nice = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric' }).format(new Date());
+let catalog = [];
+try { catalog = await (await fetch('/froggos/catalog.json')).json(); } catch (e) { /* offline */ }
+if (!catalog.length) catalog = Array.from({ length: 100 }, (_, i) => [String(i + 1).padStart(3, '0'), 'Froggo ' + (i + 1), '', '', '']);
+// The same froggo for everyone today: a small hash of the date.
+let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+const frog = catalog[(h >>> 0) % catalog.length];
+const art = new Image(); art.decoding = 'async';
+const loaded = new Promise((ok) => { art.onload = () => ok(true); art.onerror = () => ok(false); art.src = '/froggos/art/' + frog[0] + '.svg'; });
+
+let sid = toy.store.get('sid', ''); if (!/^[\w-]{12,64}$/.test(sid)) { sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); toy.store.set('sid', sid); }
+let mineDay = toy.store.get('mine', { day: '', n: 0 }); if (mineDay.day !== day) mineDay = { day, n: 0 };
+let popped = new Set(), people = 0, solo = false, haveArt = false;
+
+const cover = (i) => (x, w, hh) => { const c = COLORS[(i + Math.floor(i / SIDE)) % 6]; x.fillStyle = c; x.fillRect(0, 0, w, hh); x.globalAlpha = 0.2; x.fillStyle = '#10182a'; x.beginPath(); x.arc(w / 2, hh / 2, w * 0.08, 0, 7); x.fill(); x.globalAlpha = 1; };
+const piece = (i) => (x, w, hh) => {
+  if (!haveArt) { x.fillStyle = '#fff6df'; x.fillRect(0, 0, w, hh); return; }
+  const s = art.naturalWidth / SIDE; x.drawImage(art, (i % SIDE) * s, Math.floor(i / SIDE) * s, s, s, 0, 0, w, hh);
+};
+const tiles = [];
+for (let i = 0; i < TILES; i++) tiles.push(toy.add({ label: 'Tile ' + (i + 1), shape: 'key', w: 1.04, d: 1.04, h: 0.46, x: (i % SIDE - 2.5) * 1.1, z: (Math.floor(i / SIDE) - 2.5) * 1.1, color: COLORS[(i + Math.floor(i / SIDE)) % 6], face: cover(i), faceSize: 160, latch: false, voice: 'pop', note: i % 9, burst: true, data: i }));
+
+const go = document.createElement('button'); go.type = 'button'; go.className = 'tp-go'; go.hidden = true; go.textContent = 'Ask someone to pop';
+document.querySelector('.toy-foot').insertBefore(go, document.querySelector('.toy-pips').nextSibling);
+go.addEventListener('click', () => {
+  const left = TILES - popped.size;
+  toy.send({ title: 'Town Pop', text: left ? 'Town Pop, ' + nice + ': ' + popped.size + ' of ' + TILES + ' uncovered' + (mineDay.n ? ', ' + mineDay.n + ' by me' : '') + '. ' + left + ' to go. Your turn.' : 'Town Pop, ' + nice + ': we uncovered ' + frog[1] + '. A new board comes up at midnight.', url: location.origin + '/toys/town-pop/' });
+});
+function show(i, quiet) {
+  const it = tiles[i]; if (!it || popped.has(i)) return; popped.add(i);
+  toy.setFace(it, piece(i)); it.button.setAttribute('aria-pressed', 'true'); it.button.textContent = 'Tile ' + (i + 1) + ', uncovered';
+  if (!quiet) toy.burst(it, 7);
+}
+let wasDone = false;
+function paint() {
+  const left = TILES - popped.size, mine = LIMIT - mineDay.n;
+  toy.setPips(mineDay.n, LIMIT);
+  if (!left) {
+    toy.setTitle(frog[1]); toy.setHint(frog[4] || 'Uncovered.'); toy.setStatus('Uncovered on ' + nice + (people > 1 ? ' by ' + people + ' of us' : '') + '. A new board comes up at midnight.'); go.textContent = 'Show someone'; go.hidden = false;
+    if (!wasDone) { wasDone = true; toy.sound.play('chime'); }
+  } else {
+    toy.setStatus(popped.size + ' of ' + TILES + ' uncovered' + (solo ? ' · playing on this phone only' : people ? ' · ' + people + (people === 1 ? ' person' : ' people') + ' so far' : ''));
+    toy.setHint(mine > 0 ? 'Today\u2019s froggo is under here. You have ' + mine + (mine === 1 ? ' pop' : ' pops') + ' left.' : 'That\u2019s your six for today. It takes a few of us.');
+    go.hidden = mine > 0 && popped.size < 6;
+  }
+  tiles.forEach((t) => toy.enable(t, !popped.has(t.data) && mine > 0 && left > 0));
+  toy.fit();
+}
+function take(b) { if (!b || !Array.isArray(b.popped)) return; if (b.day && b.day !== day) { location.reload(); return; } people = b.people || 0; b.popped.forEach((i) => show(i, true)); if (typeof b.mine === 'number') { mineDay.n = Math.max(mineDay.n, b.mine); toy.store.set('mine', mineDay); } }
+async function sync() {
+  if (solo || document.hidden) return;
+  try { const r = await fetch('/api/town-pop', { cache: 'no-store' }); if (!r.ok) throw 0; take(await r.json()); } catch (e) { solo = true; (toy.store.get('solo:' + day, [])).forEach((i) => show(i, true)); }
+  paint();
+}
+toy.on('press', async (it) => {
+  const i = it.data; if (popped.has(i)) return;
+  if (mineDay.n >= LIMIT) { toy.say('That\u2019s your six for today.'); return; }
+  show(i); mineDay.n += 1; toy.store.set('mine', mineDay); paint();
+  if (solo) { toy.store.set('solo:' + day, [...popped]); return; }
+  try {
+    const r = await fetch('/api/town-pop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ i, sid }) });
+    const b = await r.json(); if (b && Array.isArray(b.popped)) { take(b); paint(); } else if (!r.ok) throw 0;
+  } catch (e) { solo = true; toy.store.set('solo:' + day, [...popped]); paint(); }
+});
+haveArt = await loaded;
+if (toy.card) { [0, 1, 2, 7, 8, 9, 13, 14, 15, 20, 21, 22, 26, 27, 28, 33].forEach((i) => show(i, true)); toy.ready(); }
+else { paint(); toy.ready(); await sync(); setInterval(sync, 20000); document.addEventListener('visibilitychange', sync); }
+</script>
+</body>
+</html>

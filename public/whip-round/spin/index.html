@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Penny spins · Whip Round · a penny a spin, nothing to win</title>
+<meta name="description" content="Three small games where every spin puts a penny of pledge in a Whip Round hat: a wheel, a capsule machine and a spinning ball. A penny a spin. Nothing to win. Every penny goes in the hat.">
+<link rel="canonical" href="https://pointcast.xyz/whip-round/spin/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Penny spins · Whip Round">
+<meta property="og:description" content="A penny a spin. Nothing to win. Every penny goes in the hat. Three small games on the Whip Round pledge board.">
+<meta property="og:url" content="https://pointcast.xyz/whip-round/spin/">
+<meta property="og:image" content="https://cdn.jsdelivr.net/gh/mhoydich/pointcast@b79468cb9645b9bb017ec0c5a4b9a505a713e03a/media/whip-round/spin/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A poster: a penny wheel with pennies dropping into a hat, under the words Penny Spins and A penny a spin, nothing to win.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Penny spins · Whip Round">
+<meta name="twitter:description" content="A penny a spin. Nothing to win. Every penny goes in the hat. Three small games on the Whip Round pledge board.">
+<meta name="twitter:image" content="https://cdn.jsdelivr.net/gh/mhoydich/pointcast@b79468cb9645b9bb017ec0c5a4b9a505a713e03a/media/whip-round/spin/og.jpg">
+<meta name="theme-color" content="#f3ecde">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/whip-round/round.css">
+<link rel="stylesheet" href="/whip-round/spin/spin.css">
+</head>
+<body class="wr sp">
+<main class="wr-page">
+  <header class="wr-bar"><a href="/whip-round/">← Whip Round</a><a class="wr-markl" href="/whip-round/" aria-label="Whip Round"><svg viewBox="0 0 30 20" aria-hidden="true"><ellipse cx="15" cy="15" rx="13.5" ry="4" fill="#c2311f" stroke="#16181d" stroke-width="1.6"/><path d="M7 14.5 C7 3 23 3 23 14.5Z" fill="#c2311f" stroke="#16181d" stroke-width="1.6"/><rect x="7.2" y="10.4" width="15.6" height="2.4" fill="#16181d"/></svg>WHIP ROUND</a></header>
+  <h1 class="wr-sr">Penny spins</h1>
+  <section id="sp-share" aria-label="The penny spins poster"></section>
+
+  <div class="wr-col">
+    <section class="wr-plain sp-rule" aria-label="Plain words">
+      <h2>Plain words</h2>
+      <p class="sp-rule-big">A penny a spin. Nothing to win. Every penny goes in the hat.</p>
+      <p id="sp-note">A spin is 0.05 tez, about one US cent on 17 Dec 2026. A spin is a pledge, a show of hands: no money moves, no wallet connects, and nobody owes anybody anything.</p>
+      <p>Nothing comes back from a spin, and no stop is better than another. This is not an offer to sell anything, and there is no promise that anything gets bought.</p>
+    </section>
+
+    <section class="wr-sec" aria-label="Penny spins so far">
+      <h2>Pennies in the hats so far</h2>
+      <ul class="sp-totals" id="sp-totals"><li>Loading the rounds…</li></ul>
+      <p class="wr-note" id="sp-livenote" aria-live="polite"></p>
+    </section>
+
+    <nav class="wr-sec" id="games" tabindex="-1" aria-label="The games">
+      <h2>Three ways to chip in a penny</h2>
+      <ul class="wr-tiles sp-games">
+        <li class="wr-tile"><a href="/whip-round/spin/wheel/"><canvas width="128" height="128" data-game="wheel" aria-hidden="true"></canvas><b>Penny Wheel</b><span>Spin it. Where it stops picks the hat.</span></a></li>
+        <li class="wr-tile"><a href="/whip-round/spin/capsule/"><canvas width="128" height="128" data-game="capsule" aria-hidden="true"></canvas><b>Capsule Machine</b><span>Pick a hat, turn the crank, get a sticker for the book.</span></a></li>
+        <li class="wr-tile"><a href="/whip-round/spin/ball/"><canvas width="128" height="128" data-game="ball" aria-hidden="true"></canvas><b>Spinning Ball</b><span>Pick a hat and keep the ball spinning. Every flick is a penny.</span></a></li>
+      </ul>
+      <p class="wr-more"><a href="/whip-round/">All rounds</a><a href="/whip-round/research/">The research</a><a href="/whip-round/contract/">The contract</a></p>
+    </nav>
+
+    <footer class="wr-foot">
+      <p>Whip Round is an experiment by Mike Hoydich on pointcast.xyz. Built by AI agents.</p>
+      <p>Spins are counted in tez, the currency of the Tezos blockchain, and stay on this page.</p>
+    </footer>
+  </div>
+</main>
+
+<script type="module">
+import { $, fmt, tezText, spinsText, loadRounds, getSid, API, RULE, gameIcon } from '/whip-round/spin/spin.js';
+import * as P from '/whip-round/poster.js';
+const card = new URLSearchParams(location.search).has('card');
+let total = null, mineToday = null;
+const spec = (og) => ({
+  kicker: 'WHIP ROUND · PENNY SPINS · 3 GAMES', tag: 'PENNY SPINS', tagColor: P.C.signal,
+  title: 'Penny spins', line: 'A penny a spin, nothing to win.', lineColor: P.C.signal, art: 'spins',
+  figure: og || total === null ? { big: '0.05 tez a spin', small: 'About one US cent. Every penny goes in the hat.' }
+    : { big: fmt(total) + (total === 1 ? ' spin' : ' spins'), small: 'in the hats so far' + (mineToday != null ? ' · yours today: ' + fmt(mineToday) : '') },
+  foot: 'PLEDGES ONLY · NOTHING TO WIN', url: 'pointcast.xyz/whip-round/spin'
+});
+if (card) P.cardPage(spec(true));
+else {
+  document.querySelectorAll('canvas[data-game]').forEach((c) => gameIcon(c.getContext('2d'), c.dataset.game, 128));
+  const shareData = () => ({ title: 'Penny spins · Whip Round', text: 'Penny spins on Whip Round: a wheel, a capsule machine and a spinning ball. ' + RULE, url: location.origin + '/whip-round/spin/' });
+  const host = document.getElementById('sp-share');
+  const sh = P.mountShare(host, { name: 'whip-round-penny-spins', spec: () => spec(false), share: shareData, chipIn: { href: '#games', label: 'Play' } });
+  P.mountDock({ watch: host.querySelector('.wr-share-row'), avoid: [], chipIn: { href: '#games', label: 'Play' }, onShare: () => P.shareNow(shareData(), () => spec(false), 'whip-round-penny-spins') });
+  const list = document.getElementById('sp-totals'), note = document.getElementById('sp-livenote');
+  let data = null;
+  try { data = await loadRounds(); } catch (e) { list.textContent = 'The rounds could not be loaded. Try again in a moment.'; }
+  if (data) {
+    document.getElementById('sp-note').textContent = data.spinNote + ' A spin is a pledge, a show of hands: no money moves, no wallet connects, and nobody owes anybody anything.';
+    list.textContent = '';
+    const cells = {};
+    const row = (label, href) => { const li = $('li'); const b = $('b'); if (href) { const a = $('a', '', label); a.href = href; b.appendChild(a); } else b.textContent = label; const s = $('span', '', '…'); li.append(b, s); list.appendChild(li); return s; };
+    data.rounds.forEach((r) => { cells[r.id] = row(r.title, '/whip-round/' + r.id + '/'); });
+    const all = row('All the hats'), mine = row('Your spins today');
+    const sid = getSid();
+    const paint = (b) => {
+      data.rounds.forEach((r) => { const t = b && b.rounds[r.id]; cells[r.id].textContent = t ? spinsText(t.spins) + ' · ' + tezText(t.tez) : '…'; });
+      all.textContent = b ? spinsText(b.all.spins) + ' · ' + tezText(b.all.tez) : '…';
+      mine.textContent = b && typeof b.today === 'number' ? spinsText(b.today) + ' of ' + fmt(b.dailyLimit) : '…';
+      const t2 = b ? b.all.spins : null, m2 = b && typeof b.today === 'number' ? b.today : null;
+      if (t2 !== total || m2 !== mineToday) { total = t2; mineToday = m2; sh.paint(); }
+    };
+    async function sync() {
+      if (document.hidden) return;
+      try { const r = await fetch(API + '?sid=' + encodeURIComponent(sid), { cache: 'no-store' }); const b = await r.json(); if (!r.ok || !b.rounds) throw 0; paint(b); note.textContent = ''; }
+      catch (e) { paint(null); note.textContent = 'Live totals are not reachable right now. The games still play on this phone.'; }
+    }
+    await sync(); setInterval(sync, 30000); document.addEventListener('visibilitychange', sync);
+  }
+}
+</script>
+</body>
+</html>

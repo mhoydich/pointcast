@@ -56,7 +56,7 @@ test('the real schedule: every court and private entry gets one of the four word
   const by = Object.fromEntries([...schedule.courts, ...schedule.private].map((c) => [c.id, hoursSourceOf(c, schedule.sources)]));
   for (const [id, h] of Object.entries(by)) assert.ok(HOURS_CONFIDENCE.includes(h.confidence), id);
   assert.deepEqual(by.kelly, { url: schedule.sources.HB1.url, checked: '2026-10-18', confidence: 'verified' });
-  assert.deepEqual(by['el-segundo'], { url: schedule.sources.ES2.url, checked: '2026-10-18', confidence: 'verified' });
+  assert.deepEqual(by['el-segundo'], { url: schedule.sources.ES2.url, checked: '2026-12-12', confidence: 'verified' });
   assert.equal(by['manhattan-heights'].confidence, 'reported', 'the city page contradicts itself');
   assert.equal(by['alta-vista'].confidence, 'reported', "the center's hours, with the fee sheet's later slot");
   assert.deepEqual(by.perry, { url: null, checked: null, confidence: 'unknown' }, 'blocks are verified; no hours object');

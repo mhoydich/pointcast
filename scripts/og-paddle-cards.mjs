@@ -54,12 +54,14 @@ function wrap(text, maxChars, maxLines) {
 export function loadPaddles(root = process.cwd()) {
   const calendar = JSON.parse(readFileSync(path.join(root, 'src/data/paddle-calendar.json'), 'utf8'));
   const register = JSON.parse(readFileSync(path.join(root, 'src/data/paddle-register.json'), 'utf8'));
-  const paddles = [...(register.backfill ?? []), ...calendar.releases].map((raw) => {
+  const paddles = [...(register.backfill ?? []), ...calendar.releases, ...(register.recent ?? [])].map((raw) => {
     const e = register.enrich?.[raw.id] ?? { ...raw, status: raw.statusInfo };
     const variants = (e.variants ?? []).filter(Boolean);
     const pick = (list, key) => (e.status?.[key] && e.status[key] !== 'unknown' ? e.status[key] : raw[key] ?? 'unknown');
     return {
       ...raw,
+      // the calendar row is a dated snapshot; the register's lifecycle says whether it has shipped since
+      status: raw.status === 'upcoming' && e.status?.lifecycle && e.status.lifecycle !== 'upcoming' ? 'released' : raw.status,
       short: raw.short || `${raw.brand} ${raw.model}`,
       year: Number(raw.date.slice(0, 4)),
       lead: variants.find((v) => typeof v.lengthIn === 'number' && typeof v.widthIn === 'number') ?? variants[0] ?? { shape: raw.shapes, thicknessMm: Number.parseFloat(raw.thickness) || null },

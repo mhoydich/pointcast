@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
+import { parseSitemap } from './scripts/lib/discovery-audit.mjs';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { normalizeGeneratedSeo } from './src/lib/seo-build.mjs';
 import { isNoindexPath, isRedirectPath } from './src/lib/seo-rules.mjs';
@@ -53,6 +54,13 @@ export default defineConfig({
   // from every deploy for two weeks. Do not point this at scratch paths.
   integrations: [
     sitemap({
+      // Crawlers starting at /sitemap.xml reach the index. Include the same
+      // production URL sets that robots.txt also advertises independently.
+      customSitemaps: githubPages ? [] : [
+        'https://pointcast.xyz/sitemap-discovery.xml',
+        'https://pointcast.xyz/sitemap-blocks.xml',
+        'https://pointcast.xyz/loom/sitemap.xml',
+      ],
       // Do not advertise retired URLs that Pages permanently redirects. This
       // mirrors public/_redirects and functions/_middleware.ts.
       filter: (page) => {
@@ -72,6 +80,18 @@ export default defineConfig({
       name: 'pointcast-on-page-seo',
       hooks: {
         'astro:build:generated': ({ dir, logger }) => normalizeGeneratedSeo(dir, logger),
+        'astro:build:done': ({ dir, logger }) => {
+          if (githubPages) return;
+          // Report the generated index, not just the configuration. This runs
+          // after @astrojs/sitemap and never contacts the live Loom service.
+          try {
+            const xml = readFileSync(new URL('sitemap-index.xml', dir), 'utf8');
+            const { urls } = parseSitemap(xml);
+            logger.info('[seo] Sitemap index includes ' + urls.join(', '));
+          } catch (error) {
+            logger.warn('[seo] Could not inspect the sitemap index: ' + String(error));
+          }
+        },
       },
     },
   ],
