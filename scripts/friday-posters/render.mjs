@@ -53,7 +53,7 @@ const faces = [
   ['Jost', 700, 'normal', ff('jost', 'jost-latin-700-normal.woff2')],
 ].map(([n, w, s, d]) => `@font-face{font-family:${n};font-weight:${w};font-style:${s};src:url(data:font/woff2;base64,${d}) format('woff2')}`).join('');
 const base = `${faces}*{margin:0;padding:0;box-sizing:border-box}body{width:1080px;height:1350px;position:relative;overflow:hidden}svg{display:block}`;
-const foot = (p, color, extra = '') => `<div class="foot" style="position:absolute;left:56px;right:56px;bottom:40px;display:flex;justify-content:space-between;align-items:flex-end;font-family:Jost;font-weight:500;font-size:15px;letter-spacing:.14em;text-transform:uppercase;line-height:1.6;color:${color}${extra}"><span>${ED.title} / ${p.id} / Whole CC0 Noun<br>Art note, no cash value, CC0.</span><b style="font-family:Fraunces;font-style:italic;font-weight:600;font-size:32px;letter-spacing:0;text-transform:none;line-height:1">Nouns Money</b></div>`;
+const foot = (p, color, extra = '') => `<div class="foot" style="position:absolute;left:56px;right:56px;bottom:40px;display:flex;justify-content:space-between;align-items:flex-end;font-family:Jost;font-weight:500;font-size:15px;letter-spacing:.14em;text-transform:uppercase;line-height:1.6;color:${color}${extra}"><span>${ED.title} / ${p.id} / ${p.credit || 'Whole CC0 Noun'}<br>Art note, no cash value, CC0.</span><b style="font-family:Fraunces;font-style:italic;font-weight:600;font-size:32px;letter-spacing:0;text-transform:none;line-height:1">Nouns Money</b></div>`;
 
 // small motifs
 const skull0 = (x, y, s, f, bg) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-10 2a10 10 0 1 1 20 0v4h-3v4h-14v-4h-3z" fill="${f}"/><circle cx="-4" cy="1" r="3" fill="${bg}"/><circle cx="4" cy="1" r="3" fill="${bg}"/><path d="M0 4l-1.5 3h3z" fill="${bg}"/><path d="M-5 8v2M-2 8v2M1 8v2M4 8v2" stroke="${bg}" stroke-width="1"/></g>`;
@@ -67,6 +67,18 @@ function qrSvg(url, fill) {
   const q = qrgen(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(); let d = '';
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
   return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="${fill}"/></svg>`;
+}
+
+
+// A figure from scripts/friday-posters/assets (a cut-out Froggo PNG or a drawn public-domain character SVG),
+// with an optional whole Noun companion beside it. Falls back to the Noun alone. (added 2026-12-19)
+function asset(name) { const b = readFileSync(HERE + 'assets/' + name); return `data:${name.endsWith('.svg') ? 'image/svg+xml' : 'image/png'};base64,${b.toString('base64')}`; }
+function figureHTML(p) {
+  if (!p.figure) return `<div class="fig">${noun(p.traits)}</div>`;
+  const [l, t, w] = p.figureBox || (p.figure.startsWith('froggo') ? [170, 520, 760] : [120, 680, 580]);
+  let h = `<img src="${asset(p.figure)}" style="position:absolute;left:${l}px;top:${t}px;width:${w}px;height:${w}px;object-fit:contain;object-position:bottom">`;
+  if (p.companion !== false && p.traits) { const [cl, ct, cw] = p.companionBox || [680, 930, 310]; h += `<div style="position:absolute;left:${cl}px;top:${ct}px;width:${cw}px;height:${cw}px">${noun(p.traits)}</div>`; }
+  return h;
 }
 
 const S = {
@@ -296,7 +308,7 @@ ${dripTop(0, 330, 620, p.band)}${dripTop(750, 1080, 620, p.band)}
 <path d="M250 1236 C 380 1218 640 1214 860 1232 C 700 1244 420 1250 250 1236 Z" fill="#1c1c1c"/>
 <path d="M300 1248 L 820 1246" stroke="#1c1c1c" stroke-width="6" stroke-linecap="round"/>
 ${gems}</svg>
-<div class="fig">${noun(p.traits)}</div><div class="h">${p.h}</div>${foot(p, p.ink || '#1c1c1c')}`;
+${figureHTML(p)}<div class="h">${p.h}</div>${foot(p, p.ink || '#1c1c1c')}`;
   },
 };
 
