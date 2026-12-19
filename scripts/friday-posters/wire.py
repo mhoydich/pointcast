@@ -23,7 +23,7 @@ ix = json.load(open(P + 'editions.json'))
 assert not any(e['id'] == EID for e in ix['editions']), 'edition already on the wall'
 bt = sum(x['count'] for x in ix['editions']); bn = len(ix['editions'])
 ix['editions'] = [{"id": e['id'], "title": e['title'], "manifest": e['id'] + "/manifest.json", "receipt": e['id'] + "/receipt.json",
-                   "count": 8, "sha256": e['hash'], "url": f"https://pointcast.xyz/chain/posters/?edition={e['id']}",
+                   "count": len(e['m']['items']), "sha256": e['hash'], "url": f"https://pointcast.xyz/chain/posters/?edition={e['id']}",
                    "block": e['block'], "broadcast": BROADCAST} for e in eds] + ix['editions']
 open(P + 'editions.json', 'w').write(json.dumps(ix, indent=2, ensure_ascii=False) + "\n")
 total = sum(x['count'] for x in ix['editions']); n = len(ix['editions'])
@@ -31,7 +31,7 @@ print(bt, bn, '->', total, n)
 
 j = open(P + 'wall.js').read()
 a = "const editions = new Map([\n"; assert j.count(a) == 1
-j = j.replace(a, a + ''.join(f"  ['{e['id']}', {{title:'{e['title']}', file:'{e['id']}/manifest.json', receipt:'{e['id']}/receipt.json', count:8,\n    hash:'{e['hash']}', series:'{series[e['id']]}', download:'{dl[e['id']]}'}}],\n" for e in eds))
+j = j.replace(a, a + ''.join(f"  ['{e['id']}', {{title:'{e['title']}', file:'{e['id']}/manifest.json', receipt:'{e['id']}/receipt.json', count:{len(e['m']['items'])},\n    hash:'{e['hash']}', series:'{series[e['id']]}', download:'{dl[e['id']]}'}}],\n" for e in eds))
 b = "$('collection').textContent=card.dataset.edition.startsWith('froggos')?'Froggos Money':'Nouns Money';"
 if b in j:
     j = j.replace(b, "$('collection').textContent=(card.dataset.edition.startsWith('froggos')||card.dataset.cast==='froggo')?'Froggos Money':card.dataset.cast==='tez-dozen'?'Tez Dozen':'Nouns Money';")
@@ -56,7 +56,7 @@ for prop, ext in (('og:image', 'gif'), ('twitter:image', 'jpg')):
 for prop in ('og:image:alt', 'twitter:image:alt'):
     for mm in re.findall(rf'<meta (?:property|name)="{prop}" content="[^"]*">', h):
         rep(mm, mm.split('content="')[0] + 'content="{ET} — posters with whole CC0 Nouns">')
-rep(f'aria-current="page">All editions <span>{bt}</span></a>\n', f'aria-current="page">All editions <span>{total}</span></a>\n' + ''.join(f'<a data-view="{e["id"]}" href="?edition={e["id"]}">{e["title"]} <span>8</span></a>\n' for e in eds))
+rep(f'aria-current="page">All editions <span>{bt}</span></a>\n', f'aria-current="page">All editions <span>{total}</span></a>\n' + ''.join(f'<a data-view="{e["id"]}" href="?edition={e["id"]}">{e["title"]} <span>{len(e["m"]["items"])}</span></a>\n' for e in eds))
 rep('<option value="">All styles</option>', '<option value="">All styles</option>' + ''.join(f'<option>{e["title"]}</option>' for e in eds))
 # Existing eager first-row images become lazy; the new first four are eager.
 wall_start = h.index('<div id="wall">')
@@ -78,7 +78,7 @@ tens = 'x x twenty thirty forty fifty sixty seventy eighty ninety'.split()
 def word(k): w = ones[k] if k < 20 else tens[k // 10] + ('-' + ones[k % 10] if k % 10 else ''); return w[0].upper() + w[1:]
 words = {k: word(k) for k in range(1, 100)}
 rep(f'<h2>{words[bn]} editions.<br>{words[bn]} receipts.</h2>', f'<h2>{words[n]} editions.<br>{words[n]} receipts.</h2>')
-arts = ''.join(f'''<article><h3>{e['title']} · 8 posters</h3>
+arts = ''.join(f'''<article><h3>{e['title']} · {len(e['m']['items'])} posters</h3>
 <p><a href="/chain/verify-a-block/#b={e['block']}">Stamp {e['block']:,}</a> &nbsp;·&nbsp; <a href="/chain/verify-a-block/#b={BROADCAST}">Broadcast {BROADCAST:,}</a></p>
 <div class="links"><a href="{e['id']}/manifest.json" download="{e['id']}-manifest.json">Manifest ↓</a><a href="{e['id']}/receipt.json" download="{e['id']}-receipt.json">Receipt ↓</a></div></article>
 ''' for e in eds)
@@ -92,7 +92,7 @@ print('cards', h.count('class="print"'))
 
 t = open('scripts/test-collection-proof.mjs').read()
 a = "const editions = [\n"; assert t.count(a) == 1
-t = t.replace(a, a + ''.join(f"  {{ id: '{e['id']}', title: '{e['title']}', manifest: '{e['id']}/manifest.json', receipt: '{e['id']}/receipt.json',\n    count: 8, first: 1, prefix: '{e['prefix']}', block: {e['block']}, sha256: '{e['hash']}',\n    receiptHash: '{e['rh']}' }},\n" for e in eds))
+t = t.replace(a, a + ''.join(f"  {{ id: '{e['id']}', title: '{e['title']}', manifest: '{e['id']}/manifest.json', receipt: '{e['id']}/receipt.json',\n    count: {len(e['m']['items'])}, first: 1, prefix: '{e['prefix']}',{" pad: 3," if len(e['m']['items']) >= 100 else ""} block: {e['block']}, sha256: '{e['hash']}',\n    receiptHash: '{e['rh']}' }},\n" for e in eds))
 b = "      if (row.id.startsWith('froggos')) {"
 if b in t:
     t = t.replace(b, "      if (row.id.startsWith('froggos') || item.froggo) {")
@@ -103,5 +103,5 @@ open('scripts/test-collection-proof.mjs', 'w').write(t)
 l = open('public/llms.txt').read()
 a = 'offers free CC0 prints across the [poster editions](https://pointcast.xyz/chain/posters/editions.json). '
 assert a in l
-l = l.replace(a, a + f'[{ET}](https://pointcast.xyz/chain/posters/?edition={EID}) ({ED["prefix"]}01–{ED["prefix"]}08) {ED["llms"]}. ')
+l = l.replace(a, a + f'[{ET}](https://pointcast.xyz/chain/posters/?edition={EID}) ({ED["prefix"]}{"001" if len(ED["posters"]) >= 100 else "01"}–{ED["prefix"]}{len(ED["posters"]):02d}) {ED["llms"]}. ')
 open('public/llms.txt', 'w').write(l)
