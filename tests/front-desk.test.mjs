@@ -57,6 +57,31 @@ test('a minimal agent check-in is self-declared and leaves a stamp and a receipt
   assert.equal(board.visitors[0].name, 'grok');
 });
 
+test('a cohort is one book row and counts its size as agents', async () => {
+  const kv = memoryKv();
+  const result = await checkIn(kv, {
+    cohort: { operator: 'play-operator', purpose: 'Read the play layer together.', size: 200, namePattern: 'Play {001..200}' },
+  }, { now: NOW });
+  assert.equal(result.status, 201);
+  assert.equal(result.visit.kind, 'cohort');
+  assert.equal(result.visit.size, 200);
+  assert.equal(result.visit.receipt.action, 'front_desk_cohort');
+  const again = await checkIn(kv, {
+    cohort: { operator: 'play-operator', purpose: 'A second wave.', size: 50, namePattern: 'Play {201..250}' },
+  }, { now: NOW });
+  assert.equal(again.repeat, true);
+  const board = await publicBoard(kv, '2026-10-05', NOW);
+  assert.equal(board.counts.all, 1);
+  assert.equal(board.counts.agent, 200);
+  assert.equal(board.counts.cohorts, 1);
+  assert.equal(board.capacity.perDay, 200);
+  assert.equal(board.capacity.used, 1);
+  assert.equal(board.capacity.remaining, 199);
+  assert.equal(board.limits.perIp.max, 8);
+  assert.equal(board.limits.perIp.windowSec, 600);
+  assert.match(board.checkin.cohort, /namePattern/);
+});
+
 test('a person and an agent sit side by side', async () => {
   const kv = memoryKv();
   await checkIn(kv, minimal(), { now: NOW, records: [] });

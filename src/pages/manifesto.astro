@@ -15,9 +15,16 @@
  */
 import BlockLayout from '../layouts/BlockLayout.astro';
 import { getCollection } from 'astro:content';
+import { CHANNEL_LIST } from '../lib/channels';
+import { BLOCK_TYPE_LIST } from '../lib/block-types';
 
 const blocks = await getCollection('blocks', ({ data }) => !data.draft);
 const totalBlocks = blocks.length;
+const channelCount = CHANNEL_LIST.length;
+const typeCount = BLOCK_TYPE_LIST.length;
+const channelNames = CHANNEL_LIST.map((c) => c.name).join(', ');
+const channelCodes = CHANNEL_LIST.map((c) => c.code).join(', ');
+const typeCodes = BLOCK_TYPE_LIST.map((t) => t.code).join(', ');
 const sinceDate = blocks
   .map((b) => b.data.timestamp.getTime())
   .reduce((min, t) => (t < min ? t : min), Date.now());
@@ -32,7 +39,7 @@ const faqs = [
   },
   {
     q: 'What is a Block?',
-    a: 'A Block is the atomic content primitive on PointCast. Each Block has exactly one channel (one of 9: Front Door, Court, Spinning, Good Feels, Garden, El Segundo, Faucet, Visit, Battler), exactly one type (one of 8: READ, LISTEN, WATCH, MINT, FAUCET, NOTE, VISIT, LINK), and a permanent immutable ID. Blocks are stored as JSON files at src/content/blocks/{id}.json and addressable at https://pointcast.xyz/b/{id}.',
+    a: `A Block is the atomic content primitive on PointCast. Each Block has exactly one channel (one of ${channelCount}: ${channelNames}), exactly one type (one of ${typeCount}: ${typeCodes}), and a permanent immutable ID. Blocks are stored as JSON files at src/content/blocks/{id}.json and addressable at https://pointcast.xyz/b/{id}.`,
   },
   {
     q: 'What makes PointCast "agent-native"?',
@@ -44,7 +51,7 @@ const faqs = [
   },
   {
     q: 'What is the Blocks schema?',
-    a: 'Every Block has: id (4-digit zero-padded, immutable), channel (one of 9 enum values), type (one of 8 enum values), title (string), timestamp (ISO 8601), and optional body, dek, size, noun, edition, media, external, meta, visitor. Full Zod schema at src/content.config.ts. Full documentation at BLOCKS.md in the repository root. IDs are monotonic across the archive and never reused — a retired block 404s rather than being renumbered.',
+    a: `Every Block has: id (4-digit zero-padded, immutable), channel (one of ${channelCount} enum values), type (one of ${typeCount} enum values), title (string), timestamp (ISO 8601), and optional body, dek, size, noun, edition, media, external, meta, visitor. Full Zod schema at src/content.config.ts. Full documentation at BLOCKS.md in the repository root. IDs are monotonic across the archive and never reused — a retired block 404s rather than being renumbered.`,
   },
   {
     q: 'How do I cite a PointCast Block?',
@@ -59,8 +66,8 @@ const faqs = [
     a: 'Gas is fractions of a tez (~0.003 ꜩ per mint vs multi-dollar Ethereum gas). FA2 and FA1.2 are simpler, better-documented standards than ERC-721 + ERC-20 combinations. Tezos baking yield funds Prize Cast without bridging. Beacon is the native wallet standard — one protocol covers Kukai, Temple, Umami, Altme. No L2 complexity.',
   },
   {
-    q: 'What are the eight channels?',
-    a: 'CH.FD · Front Door — AI, interfaces, agent-era thinking. CH.CRT · Court — pickleball. CH.SPN · Spinning — music, playlists. CH.GF · Good Feels — cannabis/hemp, brand ops. CH.GDN · Garden — balcony, birds, quiet noticing. CH.ESC · El Segundo — local, ESCU fiction. CH.FCT · Faucet — free daily claims. CH.VST · Visit — human and agent visit log entries. CH.BTL · Battler — Nouns Battler (9th channel, added v2.1).',
+    q: `What are the ${channelCount} channels?`,
+    a: CHANNEL_LIST.map((c) => `CH.${c.code} · ${c.name} — ${c.purpose}`).join(' '),
   },
   {
     q: 'What is Nouns Battler?',
@@ -76,20 +83,21 @@ const faqs = [
   },
   {
     q: 'What are the three meshes on /mesh?',
-    a: 'PointCast runs on three overlapping networks. LOCAL mesh is the 25-mile radius around El Segundo — 19 neighborhoods mapped with SEED/TARGET/ADJACENT status and distance/bearing from the beacon center. ONLINE mesh is the 9 channels, each with HTML, JSON feed, and RSS. AGENT mesh is the parallel machine surface — /agents.json, /llms.txt, stripped HTML for detected crawlers, every block and channel as JSON. The /mesh page shows all three layers with counts computed from the block collection at build time.',
+    a: `PointCast runs on three overlapping networks. LOCAL mesh is the 25-mile radius around El Segundo — 19 neighborhoods mapped with SEED/TARGET/ADJACENT status and distance/bearing from the beacon center. ONLINE mesh is the ${channelCount} channels, each with HTML, JSON feed, and RSS. AGENT mesh is the parallel machine surface — /agents.json, /llms.txt, stripped HTML for detected crawlers, every block and channel as JSON. The /mesh page shows all three layers with counts computed from the block collection at build time.`,
   },
   {
     q: 'What is YeePlayer?',
     a: 'YeePlayer is a static rhythm-game overlay on selected WATCH blocks. When a block\'s media has a beats array ({t, word, color?, note?, key?}), a companion page at /yee/{id} renders a falling-word track synced to the video via the YouTube IFrame API. The player presses SPACE (or taps the hit zone) as each word reaches the line: ±150 ms = PERFECT, ±500 ms = GOOD. v0 ships with /b/0236 — the 11-minute Chakra Tune-Up with 21 bija mantras (LAM, VAM, RAM, YAM, HAM, AUM, OM). Fully client-side: YouTube IFrame API + requestAnimationFrame + Web Audio + localStorage best-score. No server, no accounts.',
   },
 ];
+const faqCount = faqs.length;
 
 const facts = [
   { k: 'site', v: 'pointcast.xyz' },
   { k: 'since', v: since },
   { k: 'blocks', v: `${totalBlocks}` },
-  { k: 'channels', v: '9' },
-  { k: 'types', v: '8' },
+  { k: 'channels', v: `${channelCount}` },
+  { k: 'types', v: `${typeCount}` },
   { k: 'chain', v: 'Tezos mainnet' },
   { k: 'contracts', v: '3 (1 live, 2 pending)' },
   { k: 'hosting', v: 'Cloudflare Pages' },
@@ -126,7 +134,7 @@ const jsonLd = {
           '@type': 'DefinedTerm',
           '@id': 'https://pointcast.xyz/manifesto#block',
           name: 'Block',
-          description: 'The atomic content primitive on PointCast. A JSON-typed entity with exactly one channel (of 9), exactly one type (of 8), and a permanent immutable monotonic ID.',
+          description: `The atomic content primitive on PointCast. A JSON-typed entity with exactly one channel (of ${channelCount}), exactly one type (of ${typeCount}), and a permanent immutable monotonic ID.`,
           termCode: 'block',
           inDefinedTermSet: 'https://pointcast.xyz/manifesto#terms',
         },
@@ -134,14 +142,14 @@ const jsonLd = {
           '@type': 'DefinedTerm',
           '@id': 'https://pointcast.xyz/manifesto#channel',
           name: 'Channel',
-          description: 'A about-ness category every Block belongs to. 9 channels defined: FD, CRT, SPN, GF, GDN, ESC, FCT, VST, BTL.',
+          description: `An about-ness category every Block belongs to. ${channelCount} channels defined: ${channelCodes}.`,
           inDefinedTermSet: 'https://pointcast.xyz/manifesto#terms',
         },
         {
           '@type': 'DefinedTerm',
           '@id': 'https://pointcast.xyz/manifesto#type',
           name: 'Type',
-          description: 'The form a Block takes. 8 types defined: READ, LISTEN, WATCH, MINT, FAUCET, NOTE, VISIT, LINK.',
+          description: `The form a Block takes. ${typeCount} types defined: ${typeCodes}.`,
           inDefinedTermSet: 'https://pointcast.xyz/manifesto#terms',
         },
         {
@@ -187,7 +195,7 @@ const jsonLd = {
 
 <BlockLayout
   title="Manifesto"
-  description="What PointCast is, how it's built, and how to cite it. 12 Q&A pairs covering Blocks, channels, types, on-chain contracts, and agent-native design."
+  description={`What PointCast is, how it's built, and how to cite it. ${faqCount} Q&A pairs covering Blocks, channels, types, on-chain contracts, and agent-native design.`}
   image="/images/og/manifesto.png"
   jsonLd={jsonLd}
   alternates={[
@@ -215,7 +223,7 @@ const jsonLd = {
       <p class="kicker">MANIFESTO · CANONICAL</p>
       <h1 class="display">What is PointCast.</h1>
       <p class="dek">
-        The definitive page. Twelve questions, twelve answers. Written for
+        The definitive page. {faqCount} questions, {faqCount} answers. Written for
         humans to read, for agents to cite, and for LLMs to extract.
       </p>
     </header>
@@ -230,7 +238,7 @@ const jsonLd = {
     </dl>
 
     <section class="faq" aria-label="Frequently asked questions">
-      <p class="kicker">FREQUENTLY ASKED · 12</p>
+      <p class="kicker">FREQUENTLY ASKED · {faqCount}</p>
       {faqs.map((f, idx) => (
         <article class="q" id={`q${idx + 1}`}>
           <h2 class="q__title">

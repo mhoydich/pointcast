@@ -80,7 +80,7 @@ export async function buildCapabilityIndex(
     schema: 'pointcast.agent-capabilities/v1',
     generatedAt: new Date().toISOString(),
     cacheSeconds: CACHE_SECONDS,
-    contractScope: 'transactional, identity, receipt, verification, and recovery actions; editorial discovery remains in /agents.json',
+    contractScope: 'transactional, identity, receipt, verification, recovery, and play actions; editorial discovery remains in /agents.json and /play.json',
     capabilityCount: capabilities.length,
     capabilities,
   };

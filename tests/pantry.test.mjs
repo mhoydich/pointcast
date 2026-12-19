@@ -26,7 +26,7 @@ test('filters combine area, kind and accent-insensitive search',()=>{
  const row={name:'Café Test',area:'El Segundo',kind:'Café'};assert(matchesPantry(row,{query:'cafe',area:'El Segundo'}));assert(!matchesPantry(row,{query:'cafe',kind:'Roaster'}));assert(!matchesPantry(row,{area:'Torrance'}));
 });
 test('research price rows retain units, observation dates and real source links',()=>{
- for(const slug of ['coffee','bread']){const g=JSON.parse(fs.readFileSync(new URL(`../src/data/pantry/${slug}.json`,import.meta.url)));assert(g.prices.length>10);for(const p of g.prices){assert(p.unit);assert.match(p.observed,/^2026-10-0[35]$/);assert.match(p.url,/^https:\/\//);}assert(g.sources.length>=25);assert(g.feature.sections.length>=9);}
+ for(const slug of ['coffee','bread']){const g=JSON.parse(fs.readFileSync(new URL(`../src/data/pantry/${slug}.json`,import.meta.url)));assert(g.prices.length>10);for(const p of g.prices){assert(p.unit);assert.match(p.observed,/^2026-(10-0[35]|11-30)$/);assert.match(p.url,/^https:\/\//);}assert(g.sources.length>=25);assert(g.feature.sections.length>=9);}
 });
 test('coffee collector data identifies all five existing tokens without a supply claim',()=>{
  const c=JSON.parse(fs.readFileSync(new URL('../src/data/contracts.json',import.meta.url))).coffee_mugs;assert.equal(c.mainnet,'KT1JQ3AjzFvMnjZ9mGqrM13aj8LQBx9JpoXt');assert.deepEqual(Object.values(c.edition_caps),[333,144,64,21,8]);assert.equal(Object.keys(c.tokens).length,5);

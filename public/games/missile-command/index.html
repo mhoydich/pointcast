@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Missile Command · PointCast Arcade</title>
+  <meta name="description" content="Classic 1980 Atari-style Missile Command: defend 6 cities with 3 ABM batteries against MIRVs, bombers, and smart bombs." />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 12px; background: #0a0b0f; color: #f3f2ec;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+    .shell { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar {
+      background: #151722; border: 1px solid #2a2f42; border-radius: 12px;
+      padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px;
+    }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.08em; color: #ef4444; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #9ca3af; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link {
+      min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #383e54;
+      background: #202436; color: #f3f2ec; font-family: inherit; font-size: 12px;
+      font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+    }
+    button:hover, .nav-link:hover { background: #2c324a; }
+    .hud {
+      background: #151722; border: 1px solid #2a2f42; border-radius: 12px;
+      padding: 8px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 12px;
+    }
+    .hud .lbl { color: #9ca3af; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap { background: #151722; border: 1px solid #2a2f42; border-radius: 12px; padding: 8px; }
+    .screen {
+      position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000;
+      border-radius: 8px; overflow: hidden; border: 1px solid #2a2f42; cursor: crosshair;
+    }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+    .crt {
+      position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.28) 3px, rgba(0,0,0,0.28) 4px);
+    }
+    .legend {
+      background: #151722; border: 1px solid #2a2f42; border-radius: 12px;
+      padding: 10px 14px; font-size: 12px; color: #9ca3af;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    }
+    .legend strong { color: #f3f2ec; }
+    @media (max-width: 520px) { .hud { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>MISSILE COMMAND</h1>
+        <p>1980 Atari Tribute · Defend 6 cities with 3 ABM silos (Delta center fires fastest)</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/">← GAMES</a>
+        <a class="nav-link" href="/games/centipede/">CENTIPEDE</a>
+        <a class="nav-link" href="/games/asteroids/">ASTEROIDS</a>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">000000</div></div>
+      <div><div class="lbl">High</div><div id="hudHigh" class="val">000000</div></div>
+      <div><div class="lbl">Wave</div><div id="hudWave" class="val">1 (1×)</div></div>
+      <div><div class="lbl">Cities</div><div id="hudCities" class="val">6 / 6</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="c" width="384" height="288"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> Click / Tap sky to fire nearest silo · Keys <strong>1 / 2 / 3</strong> (or Z / X / C) fire Left / Center / Right silo at cursor · <strong>P</strong> pause · <strong>M</strong> mute</div>
+      <div><strong>Bonus:</strong> Unused missiles 5 pts · Surviving cities 100 pts (× wave multiplier) · Bonus city every 10,000 pts</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const W = 384, H = 288, GROUND_Y = 266;
+
+    const hudScore = document.getElementById('hudScore');
+    const hudHigh = document.getElementById('hudHigh');
+    const hudWave = document.getElementById('hudWave');
+    const hudCities = document.getElementById('hudCities');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    let audioCtx = null, sfxOn = true, crtOn = true;
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem('pc_missile_high') || '0', 10) || 0; } catch (_) {}
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function tone(f1, f2, dur, type = 'square', vol = 0.07) {
+      if (!sfxOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + dur);
+    }
+    function boom(dur = 0.35, freq = 320, vol = 0.14) {
+      if (!sfxOn || !audioCtx) return;
+      const len = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = i % 3 === 0 ? Math.random() * 2 - 1 : d[i - 1];
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const flt = audioCtx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = freq;
+      const g = audioCtx.createGain(); const now = audioCtx.currentTime;
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt); flt.connect(g); g.connect(audioCtx.destination); src.start(now);
+    }
+
+    const WAVE_COLORS = [
+      { bg: '#000000', ground: '#eab308', enemy: '#ef4444', player: '#38bdf8' },
+      { bg: '#000000', ground: '#22c55e', enemy: '#f97316', player: '#60a5fa' },
+      { bg: '#05081a', ground: '#ec4899', enemy: '#fde047', player: '#34d399' },
+      { bg: '#0d0514', ground: '#38bdf8', enemy: '#fb7185', player: '#facc15' }
+    ];
+
+    const SILO_X = [28, W / 2, W - 28];
+    const CITY_X = [78, 118, 152, 232, 266, 306];
+
+    const state = {
+      phase: 'title', // title | playing | paused | tally | gameover
+      score: 0,
+      nextBonusCity: 10000,
+      wave: 1,
+      tick: 0,
+      tallyTimer: 0,
+      tallyAmmoBonus: 0,
+      tallyCityBonus: 0,
+      cursor: { x: W / 2, y: 120 },
+      silos: [],
+      cities: [],
+      enemyMissiles: [],
+      playerMissiles: [],
+      explosions: [],
+      flyer: null,
+      toSpawn: 0,
+      spawnTimer: 0
+    };
+
+    function waveMult() { return Math.min(6, Math.ceil(state.wave / 2)); }
+
+    function initCities() {
+      state.cities = CITY_X.map(x => ({ x, alive: true }));
+    }
+    function refillSilos() {
+      state.silos = SILO_X.map((x, idx) => ({
+        x, y: GROUND_Y - 8,
+        ammo: 10,
+        alive: true,
+        speed: idx === 1 ? 6.4 : 4.3 // Center Delta battery is fastest!
+      }));
+    }
+
+    function startWave() {
+      refillSilos();
+      state.enemyMissiles = [];
+      state.playerMissiles = [];
+      state.explosions = [];
+      state.flyer = null;
+      state.toSpawn = 10 + state.wave * 3;
+      state.spawnTimer = 25;
+      state.phase = 'playing';
+      updateHUD();
+    }
+
+    function startNewGame() {
+      initAudio();
+      state.score = 0;
+      state.nextBonusCity = 10000;
+      state.wave = 1;
+      initCities();
+      startWave();
+    }
+
+    function addScore(pts) {
+      state.score += pts;
+      if (state.score > highScore) {
+        highScore = state.score;
+        try { localStorage.setItem('pc_missile_high', String(highScore)); } catch (_) {}
+      }
+      if (state.score >= state.nextBonusCity) {
+        state.nextBonusCity += 10000;
+        const dead = state.cities.find(c => !c.alive);
+        if (dead) {
+          dead.alive = true;
+          tone(523, 1046, 0.25);
+        }
+      }
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = String(state.score).padStart(6, '0');
+      hudHigh.textContent = String(highScore).padStart(6, '0');
+      hudWave.textContent = `${state.wave} (${waveMult()}×)`;
+      hudCities.textContent = `${state.cities.filter(c => c.alive).length} / 6`;
+    }
+
+    function pickTarget() {
+      const targets = [];
+      state.cities.forEach(c => { if (c.alive) targets.push({ x: c.x, y: GROUND_Y }); });
+      state.silos.forEach(s => { if (s.alive) targets.push({ x: s.x, y: GROUND_Y - 4 }); });
+      if (!targets.length) return { x: Math.random() * W, y: GROUND_Y };
+      return targets[Math.floor(Math.random() * targets.length)];
+    }
+
+    function spawnEnemyMissile(sx, sy, canSplit = true) {
+      const t = pickTarget();
+      const spd = Math.min(1.65, 0.42 + state.wave * 0.085 + Math.random() * 0.14);
+      const ang = Math.atan2(t.y - sy, t.x - sx);
+      state.enemyMissiles.push({
+        sx, sy, x: sx, y: sy, tx: t.x, ty: t.y,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        splitY: canSplit && state.wave >= 2 && Math.random() < 0.28 ? (60 + Math.random() * 75) : -1,
+        smart: state.wave >= 4 && Math.random() < 0.14
+      });
+    }
+
+    function fireFromSilo(forcedIdx = -1) {
+      if (state.phase !== 'playing') return;
+      const tx = Math.max(8, Math.min(W - 8, state.cursor.x));
+      const ty = Math.max(12, Math.min(GROUND_Y - 22, state.cursor.y));
+      let chosen = null;
+      if (forcedIdx >= 0 && forcedIdx < 3) {
+        const s = state.silos[forcedIdx];
+        if (s && s.alive && s.ammo > 0) chosen = s;
+      } else {
+        let bestDist = Infinity;
+        for (const s of state.silos) {
+          if (!s.alive || s.ammo <= 0) continue;
+          const d = Math.hypot(tx - s.x, ty - s.y);
+          if (d < bestDist) { bestDist = d; chosen = s; }
+        }
+      }
+      if (!chosen) { tone(120, 90, 0.06, 'sawtooth', 0.06); return; }
+      chosen.ammo--;
+      const ang = Math.atan2(ty - chosen.y, tx - chosen.x);
+      state.playerMissiles.push({
+        sx: chosen.x, sy: chosen.y, x: chosen.x, y: chosen.y,
+        tx, ty, vx: Math.cos(ang) * chosen.speed, vy: Math.sin(ang) * chosen.speed
+      });
+      tone(740, 260, 0.09, 'triangle', 0.07);
+    }
+
+    function addExplosion(x, y, maxR = 24, friendly = true) {
+      state.explosions.push({ x, y, r: 2, maxR, growing: true, friendly });
+      boom(friendly ? 0.28 : 0.45, friendly ? 420 : 220, friendly ? 0.11 : 0.17);
+    }
+
+    function update() {
+      state.tick++;
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') return;
+
+      if (state.phase === 'tally') {
+        state.tallyTimer--;
+        if (state.tallyTimer <= 0) {
+          if (state.cities.every(c => !c.alive)) {
+            state.phase = 'gameover';
+          } else {
+            state.wave++;
+            startWave();
+          }
+          updateHUD();
+        }
+        return;
+      }
+
+      // Spawn waves of enemy ICBMs
+      if (state.toSpawn > 0) {
+        state.spawnTimer--;
+        if (state.spawnTimer <= 0) {
+          const burst = Math.min(state.toSpawn, 1 + Math.floor(Math.random() * 3));
+          for (let i = 0; i < burst; i++) {
+            spawnEnemyMissile(18 + Math.random() * (W - 36), 0, true);
+            state.toSpawn--;
+          }
+          state.spawnTimer = Math.max(42, 118 - state.wave * 8);
+        }
+      }
+
+      // Occasional bomber / satellite flyby
+      if (!state.flyer && state.wave >= 2 && state.toSpawn > 2 && Math.random() < 0.0025) {
+        const fromLeft = Math.random() < 0.5;
+        state.flyer = {
+          x: fromLeft ? -14 : W + 14,
+          y: 44 + Math.random() * 68,
+          vx: (fromLeft ? 1 : -1) * (0.85 + state.wave * 0.06),
+          dropCd: 70
+        };
+      }
+      if (state.flyer) {
+        const f = state.flyer;
+        f.x += f.vx;
+        f.dropCd--;
+        if (f.dropCd <= 0 && f.x > 30 && f.x < W - 30) {
+          spawnEnemyMissile(f.x, f.y, false);
+          f.dropCd = 85;
+        }
+        if (f.x < -24 || f.x > W + 24) state.flyer = null;
+      }
+
+      // Player interceptors
+      for (let i = state.playerMissiles.length - 1; i >= 0; i--) {
+        const m = state.playerMissiles[i];
+        m.x += m.vx; m.y += m.vy;
+        if (Math.hypot(m.tx - m.x, m.ty - m.y) <= Math.hypot(m.vx, m.vy) + 1) {
+          addExplosion(m.tx, m.ty, 25, true);
+          state.playerMissiles.splice(i, 1);
+        }
+      }
+
+      // Explosions
+      for (let i = state.explosions.length - 1; i >= 0; i--) {
+        const ex = state.explosions[i];
+        if (ex.growing) {
+          ex.r += 0.85;
+          if (ex.r >= ex.maxR) ex.growing = false;
+        } else {
+          ex.r -= 0.55;
+          if (ex.r <= 0) state.explosions.splice(i, 1);
+        }
+      }
+
+      // Check flyer vs explosions
+      if (state.flyer) {
+        for (const ex of state.explosions) {
+          if (Math.hypot(state.flyer.x - ex.x, state.flyer.y - ex.y) <= ex.r + 8) {
+            addExplosion(state.flyer.x, state.flyer.y, 22, true);
+            addScore(100 * waveMult());
+            state.flyer = null;
+            break;
+          }
+        }
+      }
+
+      // Enemy missiles
+      for (let i = state.enemyMissiles.length - 1; i >= 0; i--) {
+        const em = state.enemyMissiles[i];
+
+        // Smart bomb dodges nearby explosions!
+        if (em.smart) {
+          for (const ex of state.explosions) {
+            const dist = Math.hypot(em.x - ex.x, em.y - ex.y);
+            if (dist < ex.r + 18 && dist > 1) {
+              em.x += ((em.x - ex.x) / dist) * 1.1;
+              em.y -= 0.4;
+            }
+          }
+        }
+
+        em.x += em.vx; em.y += em.vy;
+
+        // MIRV split
+        if (em.splitY > 0 && em.y >= em.splitY) {
+          em.splitY = -1;
+          spawnEnemyMissile(em.x, em.y, false);
+          spawnEnemyMissile(em.x, em.y, false);
+        }
+
+        // Destroyed by any active explosion (chain reaction!)
+        let dead = false;
+        for (const ex of state.explosions) {
+          if (Math.hypot(em.x - ex.x, em.y - ex.y) <= ex.r + 2) {
+            addExplosion(em.x, em.y, 20, true);
+            addScore((em.smart ? 125 : 25) * waveMult());
+            dead = true;
+            break;
+          }
+        }
+        if (dead) { state.enemyMissiles.splice(i, 1); continue; }
+
+        // Ground impact
+        if (em.y >= GROUND_Y - 2) {
+          addExplosion(em.x, GROUND_Y - 2, 22, false);
+          for (const c of state.cities) {
+            if (c.alive && Math.abs(c.x - em.x) < 16) { c.alive = false; updateHUD(); }
+          }
+          for (const s of state.silos) {
+            if (s.alive && Math.abs(s.x - em.x) < 16) { s.alive = false; s.ammo = 0; }
+          }
+          state.enemyMissiles.splice(i, 1);
+        }
+      }
+
+      // Wave finished?
+      if (state.toSpawn === 0 && state.enemyMissiles.length === 0 && !state.flyer && state.explosions.length === 0) {
+        const remAmmo = state.silos.reduce((sum, s) => sum + (s.alive ? s.ammo : 0), 0);
+        const aliveCities = state.cities.filter(c => c.alive).length;
+        state.tallyAmmoBonus = remAmmo * 5 * waveMult();
+        state.tallyCityBonus = aliveCities * 100 * waveMult();
+        addScore(state.tallyAmmoBonus + state.tallyCityBonus);
+        tone(440, 880, 0.22);
+        state.phase = 'tally';
+        state.tallyTimer = 135;
+      }
+    }
+
+    function drawCity(c) {
+      if (!c.alive) return;
+      const x = c.x, y = GROUND_Y;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x - 10, y - 5, 20, 5);
+      ctx.fillRect(x - 8, y - 10, 4, 5);
+      ctx.fillRect(x - 2, y - 13, 5, 8);
+      ctx.fillRect(x + 5, y - 9, 4, 4);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(x - 1, y - 10, 1, 2);
+      ctx.fillRect(x + 1, y - 8, 1, 2);
+    }
+
+    function drawSilo(s) {
+      const x = s.x, y = GROUND_Y;
+      ctx.fillStyle = s.alive ? '#cbd5e1' : '#475569';
+      ctx.beginPath();
+      ctx.moveTo(x - 14, y); ctx.lineTo(x - 7, y - 11);
+      ctx.lineTo(x + 7, y - 11); ctx.lineTo(x + 14, y);
+      ctx.closePath(); ctx.fill();
+
+      // Draw remaining ammo pyramid
+      if (s.alive) {
+        ctx.fillStyle = '#38bdf8';
+        let n = 0;
+        for (let row = 0; row < 4 && n < s.ammo; row++) {
+          for (let col = 0; col <= row && n < s.ammo; col++) {
+            const mx = x + (col - row / 2) * 5;
+            const my = y + 4 + row * 4;
+            ctx.fillRect(Math.round(mx) - 1, Math.round(my), 2, 3);
+            n++;
+          }
+        }
+        if (s.ammo === 0) {
+          ctx.fillStyle = '#ef4444'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+          ctx.fillText('OUT', x, y + 12);
+        } else if (s.ammo <= 3) {
+          ctx.fillStyle = '#facc15'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+          ctx.fillText('LOW', x, y + 12);
+        }
+      }
+    }
+
+    function draw() {
+      const pal = WAVE_COLORS[(state.wave - 1) % WAVE_COLORS.length];
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Ground terrain
+      ctx.fillStyle = pal.ground;
+      ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+      state.cities.forEach(drawCity);
+      state.silos.forEach(drawSilo);
+
+      // Enemy trails & warheads
+      for (const em of state.enemyMissiles) {
+        ctx.strokeStyle = em.smart ? '#f43f5e' : pal.enemy;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(em.sx, em.sy); ctx.lineTo(em.x, em.y); ctx.stroke();
+        ctx.fillStyle = em.smart ? (state.tick % 4 < 2 ? '#fff' : '#f43f5e') : '#ffffff';
+        ctx.fillRect(Math.round(em.x) - 1, Math.round(em.y) - 1, 3, 3);
+      }
+
+      // Flyer
+      if (state.flyer) {
+        const f = state.flyer;
+        ctx.fillStyle = '#d946ef';
+        ctx.fillRect(Math.round(f.x) - 7, Math.round(f.y) - 3, 14, 6);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(Math.round(f.x) - 3, Math.round(f.y) - 5, 6, 2);
+      }
+
+      // Player trails & target X marks
+      for (const m of state.playerMissiles) {
+        ctx.strokeStyle = pal.player;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(m.sx, m.sy); ctx.lineTo(m.x, m.y); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 2, 2);
+        // Target X
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(m.tx - 3, m.ty - 3); ctx.lineTo(m.tx + 3, m.ty + 3);
+        ctx.moveTo(m.tx + 3, m.ty - 3); ctx.lineTo(m.tx - 3, m.ty + 3);
+        ctx.stroke();
+      }
+
+      // Explosions (pulsing Atari colors)
+      const expColors = ['#ffffff', '#fde047', '#f97316', '#ef4444', '#d946ef'];
+      for (const ex of state.explosions) {
+        ctx.fillStyle = expColors[Math.floor(state.tick / 2 + ex.r) % expColors.length];
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, Math.max(1, ex.r), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Crosshair
+      if (state.phase === 'playing') {
+        const cx = Math.round(state.cursor.x), cy = Math.round(state.cursor.y);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, cy); ctx.lineTo(cx + 6, cy);
+        ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+        ctx.stroke();
+      }
+
+      if (state.phase === 'title') {
+        ctx.fillStyle = 'rgba(0,0,0,0.82)'; ctx.fillRect(42, 74, W - 84, 120);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.strokeRect(42, 74, W - 84, 120);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ef4444'; ctx.font = 'bold 20px monospace'; ctx.fillText('MISSILE COMMAND', W / 2, 110);
+        ctx.fillStyle = '#ffffff'; ctx.font = '11px monospace'; ctx.fillText('DEFEND CITIES · CLICK OR TAP SKY TO FIRE', W / 2, 138);
+        if (Math.floor(state.tick / 24) % 2 === 0) {
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 12px monospace'; ctx.fillText('PRESS SPACE OR CLICK TO START', W / 2, 170);
+        }
+      } else if (state.phase === 'tally') {
+        ctx.fillStyle = 'rgba(0,0,0,0.82)'; ctx.fillRect(58, 76, W - 116, 112);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(58, 76, W - 116, 112);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 16px monospace'; ctx.fillText(`WAVE ${state.wave} COMPLETE`, W / 2, 106);
+        ctx.fillStyle = '#ffffff'; ctx.font = '12px monospace';
+        ctx.fillText(`MISSILE BONUS: +${state.tallyAmmoBonus}`, W / 2, 134);
+        ctx.fillText(`CITY BONUS:    +${state.tallyCityBonus}`, W / 2, 156);
+      } else if (state.phase === 'paused') {
+        ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(68, 96, W - 136, 80);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.strokeRect(68, 96, W - 136, 80);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#fde047'; ctx.font = 'bold 18px monospace';
+        ctx.fillText('PAUSED', W / 2, 134);
+        ctx.fillStyle = '#fff'; ctx.font = '11px monospace'; ctx.fillText('PRESS P TO RESUME', W / 2, 158);
+      } else if (state.phase === 'gameover') {
+        // Classic Missile Command "THE END" burst!
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(W / 2, H / 2 - 10, 74, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(W / 2, H / 2 - 10, 56, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#000000'; ctx.textAlign = 'center';
+        ctx.font = 'bold 22px monospace'; ctx.fillText('THE END', W / 2, H / 2 - 4);
+        ctx.font = 'bold 11px monospace'; ctx.fillText(`SCORE ${state.score}`, W / 2, H / 2 + 18);
+        if (Math.floor(state.tick / 24) % 2 === 0) {
+          ctx.fillStyle = '#ffffff'; ctx.fillText('CLICK OR PRESS SPACE TO PLAY AGAIN', W / 2, H - 36);
+        }
+      }
+    }
+
+    function updateCursor(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      state.cursor.x = ((clientX - rect.left) / rect.width) * W;
+      state.cursor.y = ((clientY - rect.top) / rect.height) * H;
+    }
+
+    canvas.addEventListener('pointermove', (e) => updateCursor(e.clientX, e.clientY));
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      updateCursor(e.clientX, e.clientY);
+      if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+      else if (state.phase === 'playing') fireFromSilo(-1);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault(); initAudio();
+        if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+        else fireFromSilo(-1);
+      } else if (e.code === 'Digit1' || e.code === 'KeyZ') { initAudio(); fireFromSilo(0); }
+      else if (e.code === 'Digit2' || e.code === 'KeyX') { initAudio(); fireFromSilo(1); }
+      else if (e.code === 'Digit3' || e.code === 'KeyC') { initAudio(); fireFromSilo(2); }
+      else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() { sfxOn = !sfxOn; muteBtn.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; }
+
+    crtBtn.addEventListener('click', () => {
+      crtOn = !crtOn; crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF';
+      crtLayer.style.display = crtOn ? 'block' : 'none';
+    });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    initCities(); refillSilos(); updateHUD();
+    let last = 0, acc = 0, STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100); last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

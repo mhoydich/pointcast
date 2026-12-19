@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pass the Froggo · a froggo is traveling by link</title>
+<meta name="description" content="One froggo, passed from phone to phone. Squish it, stamp its passport with your name, and send it on.">
+<link rel="canonical" href="https://pointcast.xyz/toys/pass-the-froggo/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="A froggo is traveling. It's your turn.">
+<meta property="og:description" content="Squish it, stamp its passport with your name, and send it on.">
+<meta property="og:url" content="https://pointcast.xyz/toys/pass-the-froggo/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/pass-the-froggo.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A soft tile with a frog in a hat, ringed by small coloured stamps with initials.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A froggo is traveling. It's your turn.">
+<meta name="twitter:description" content="Squish it, stamp its passport with your name, and send it on.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/pass-the-froggo.jpg">
+<meta name="theme-color" content="#dff3e8">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<style>
+.pf{width:min(440px,100%);margin:10px auto 2px;display:grid;gap:8px;pointer-events:auto}
+.pf[hidden]{display:none}
+.pf-row{display:flex;gap:8px;align-items:end}
+.pf label{flex:1;min-width:0;font-size:13px;font-weight:700;text-align:left;display:grid;gap:4px}
+.pf input{font:600 16px/1.3 inherit;font-family:inherit;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:14px;border:2px solid rgba(16,36,59,.22);background:#fffdf8;color:#10243b}
+.pf button{font:800 16px/1 inherit;font-family:inherit;min-height:46px;padding:0 18px;border-radius:999px;border:0;background:#10243b;color:#fffdf8;cursor:pointer;white-space:nowrap}
+.pf button:disabled{opacity:.45;cursor:default}
+.pf input:focus-visible,.pf button:focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
+.pf-small{margin:0;font-size:12px;opacity:.75}
+.pf-trail{margin:0;font-weight:700;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. The froggos are at <a href="/froggos/">pointcast.xyz/froggos</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+// The froggo's passport lives after the # in the link, so nothing is stored on a server.
+const MAXN = 14, MAXS = 16, NEED = 5;
+const COLORS = ['#ff7a59', '#ffc83d', '#4fb3ff', '#b28dff', '#ff9ac1', '#ffa53d', '#7fd6c2', '#8aa4ff'];
+const tidy = (s) => String(s || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAXN);
+const pack = (id, names) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([id, names])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function unpack(hash) {
+  const h = (hash.match(/^#f=([\w-]{1,1200})$/) || [])[1]; if (!h) return null;
+  try {
+    const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
+    if (!/^\d{3}$/.test(a[0]) || !Array.isArray(a[1])) return null;
+    return { id: a[0], names: a[1].map(tidy).filter(Boolean).slice(0, MAXS) };
+  } catch (e) { return null; }
+}
+
+const toy = createToy({
+  id: 'pass-the-froggo', title: 'Pass the Froggo', hint: '',
+  palette: { day: { bg: '#dff3e8', bg2: '#b9dfcf', ink: '#10243b', accent: '#ffbf27' }, night: { bg: '#10243b', bg2: '#081424', accent: '#ffbf27' } }
+});
+let catalog = [];
+try { catalog = await (await fetch('/froggos/catalog.json')).json(); } catch (e) { /* offline */ }
+if (!catalog.length) catalog = Array.from({ length: 100 }, (_, i) => [String(i + 1).padStart(3, '0'), 'Froggo ' + (i + 1), '', '', '']);
+const byId = (id) => catalog.find((f) => f[0] === id);
+
+const stampFace = (color, name) => (x, w, h) => {
+  x.fillStyle = color; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(16,24,40,.9)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '800 ' + Math.round(h * 0.4) + 'px ui-rounded, system-ui, sans-serif'; x.fillText([...name].slice(0, 2).join('').toUpperCase(), w / 2, h / 2);
+};
+let trip = { id: '001', names: [] }, frog = null, squishes = 0, stamped = false;
+function lay() {
+  toy.clear(); const f = byId(trip.id);
+  frog = toy.add({ label: 'Squish ' + f[1], shape: 'key', w: 3.3, d: 3.3, h: 0.9, color: '#53c4d8', face: '/froggos/art/' + f[0] + '.svg', latch: false, voice: 'ribbit', note: 2, buzz: 14, data: 'frog' });
+  trip.names.forEach((n, i) => {
+    const a = (i / Math.max(trip.names.length, 8)) * Math.PI * 2 - Math.PI / 2;
+    toy.add({ label: 'Stamp ' + (i + 1) + ': ' + n, x: Math.cos(a) * 3.2, z: Math.sin(a) * 3.2, r: 0.56, h: 0.42, color: COLORS[i % 8], face: stampFace(COLORS[i % 8], n), faceSize: 128, latch: false, voice: 'pop', note: i, data: n });
+  });
+  toy.fit();
+}
+const foot = document.querySelector('.toy-foot'), hintEl = document.querySelector('.toy-hint');
+const form = document.createElement('div'); form.className = 'pf'; form.hidden = true;
+form.innerHTML = '<p class="pf-trail"></p><div class="pf-row"><label>Your name for the stamp<input id="pf-n" maxlength="' + MAXN + '" autocomplete="given-name" placeholder="your name"></label><button type="button" id="pf-go" disabled>Stamp and pass</button></div><p class="pf-small">The names travel inside the link. Nothing is saved here, so anyone with the link can read them.</p>';
+foot.insertBefore(form, hintEl.nextSibling);
+const N = form.querySelector('#pf-n'), GO = form.querySelector('#pf-go'), TRAIL = form.querySelector('.pf-trail');
+const full = () => trip.names.length >= MAXS;
+const trail = () => trip.names.length ? 'Stamped by ' + trip.names.join(', ') + '.' : '';
+function begin() {
+  const f = byId(trip.id); squishes = 0; stamped = false; form.hidden = true; lay();
+  toy.setTitle(trip.names.length ? f[1] + ' is on a trip' : 'Pass the Froggo');
+  toy.setHint(full() ? 'This passport is full. ' + f[1] + ' retires here.' : trip.names.length ? 'Squish ' + NEED + ' times to add your stamp.' : 'Squish ' + f[1] + ' ' + NEED + ' times to start its trip.');
+  toy.setStatus(trip.names.length ? 'Stop ' + (trip.names.length + 1) + ' of ' + MAXS : ''); toy.setPips(0, full() ? 0 : NEED);
+  if (full()) { TRAIL.textContent = trail(); form.hidden = false; form.querySelector('.pf-row').hidden = true; } else form.querySelector('.pf-row').hidden = false;
+}
+toy.on('press', (it) => {
+  if (it.data !== 'frog') { toy.say(it.data + ' was here'); return; }
+  if (stamped || full()) return;
+  squishes = Math.min(NEED, squishes + 1); toy.setPips(squishes, NEED);
+  if (squishes === NEED && form.hidden) {
+    toy.sound.play('chime'); const f = byId(trip.id); toy.say(f[1] + (f[4] ? ' · ' + f[4] : ''), 3200);
+    toy.setHint('Now stamp its passport and send it to one person.'); TRAIL.textContent = trail(); N.value = toy.store.get('name', ''); GO.disabled = !tidy(N.value); form.hidden = false; toy.fit();
+  }
+});
+N.addEventListener('input', () => { GO.disabled = !tidy(N.value); });
+GO.addEventListener('click', () => {
+  const n = tidy(N.value); if (!n) return; const f = byId(trip.id);
+  if (!stamped) { trip.names.push(n); stamped = true; toy.store.set('name', n); history.replaceState(null, '', '#f=' + pack(trip.id, trip.names)); lay(); TRAIL.textContent = trail(); GO.textContent = 'Pass it again'; N.disabled = true; toy.setStatus(trip.names.length + ' of ' + MAXS + ' stamps'); toy.setPips(0, 0); toy.setHint('Stamped. Send it to one person.'); }
+  toy.fit(); const k = trip.names.length;
+  toy.send({ title: 'Pass the Froggo', text: f[1] + ' the froggo is traveling. ' + k + (k === 1 ? ' stamp' : ' stamps') + ' so far. Add yours and pass it on.', url: location.origin + '/toys/pass-the-froggo/#f=' + pack(trip.id, trip.names) });
+});
+toy.tool('Start a new froggo', '+', () => { history.pushState(null, '', location.pathname); route(); });
+function route() {
+  const t = unpack(location.hash); N.disabled = false; GO.textContent = 'Stamp and pass';
+  if (t && byId(t.id)) trip = t; else { const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()).replace(/-/g, ''); trip = { id: catalog[(Number(d) * 7 + Math.floor(Math.random() * 100)) % catalog.length][0], names: [] }; }
+  begin();
+}
+addEventListener('hashchange', route); addEventListener('popstate', route);
+if (toy.card) { trip = { id: '042', names: ['Mike', 'Morgan', 'Kenzo', 'Kana', 'Rob', 'Tina'] }; begin(); } else route();
+toy.ready();
+</script>
+</body>
+</html>

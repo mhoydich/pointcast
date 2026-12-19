@@ -1,0 +1,153 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d24">
+<title>Last Light · PointCast Night Chapel</title>
+<meta name="description" content="Put five windows to sleep over the Pacific. A minute and a half of illustrated night prayers from El Segundo, with optional bells.">
+<link rel="canonical" href="https://pointcast.xyz/loom/last-light/">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050919;color:#fff5dc;font:15px system-ui}main{position:relative;height:100svh;min-height:580px;isolation:isolate;overflow:hidden}canvas,#veil{position:absolute;inset:0;width:100%;height:100%;z-index:-2}#veil{background:#010312;opacity:0;transition:opacity 3s;z-index:-1}
+header,footer{position:absolute;display:flex;justify-content:space-between;align-items:center;left:5%;right:5%}header{top:max(16px,env(safe-area-inset-top))}footer{bottom:max(20px,env(safe-area-inset-bottom));justify-content:center;gap:14px}button,a{color:inherit;cursor:pointer;font:inherit;text-decoration:none;padding:12px 16px;border-radius:32px;background:#080d2280;border:1px solid #ffefc93d}a{border:0;background:transparent;padding:12px 0}button:hover,a:hover{color:#ffce79}article{position:absolute;top:13%;width:94%;left:3%;text-align:center;text-shadow:0 2px 15px #060617}h1{font:normal 11px system-ui;text-transform:uppercase;letter-spacing:.27em;color:#ffd39b}p{font:normal clamp(23px,min(6.4vw,4.2svh),49px)/1.25 Georgia;margin:15px auto;width:min(23em,92%);text-wrap:balance}small{display:block;color:#d2d9ff;font-size:13px}#step{background:#ffdfa6;color:#1b1425;border:0;padding:14px 23px}#step:hover{background:white}#homes{position:absolute;inset:0;pointer-events:none}#homes button{position:absolute;width:48px;height:60px;transform:translate(-50%,-50%);pointer-events:auto;background:transparent;border:none}#homes button:disabled{pointer-events:none}#after{font-size:14px} [hidden]{display:none} @media(prefers-reduced-motion:reduce){#veil{transition:none}}@media(max-height:650px){p{font-size:21px;margin:8px auto}article{top:12%}header{top:4px}footer{bottom:9px}}
+</style>
+<main>
+<canvas aria-hidden="true"></canvas><div id="veil"></div>
+<header><a href="/loom/chapel/">‹ Night Chapel</a><button id="bell" aria-pressed="false">Bells off</button></header>
+<article aria-live="polite"><h1>Last Light · El Segundo</h1><p>May the one who waited up hear the key turn in the door.</p><small>Tap a lit window or let the night unfold.</small></article>
+<div id="homes"></div>
+<footer><button id="pause">Pause</button><button id="step">Lights out · 1 of 5</button><a hidden id="after" href="/loom?to=%23night-chapel">Leave a prayer ↗</a></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),ctx=cv.getContext('2d'),stage=$('main')
+const lines=[$('p').textContent,
+'For the hands that washed the last bowl, may someone else make breakfast.',
+'May the driver on the coast road find every light green all the way home.',
+'For the one rehearsing an apology, may morning bring a good first word.',
+'For the person we wish we could call tonight, let the ocean carry our love.',
+'The rest can wait. Good night.']
+const homes=[],xs=[.12,.31,.5,.69,.88],ys=[.765,.728,.774,.735,.763]
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let w,h,u,clock=0,tide=0,last=0,paused=reduced.matches,ac,sound=false,frame,stars=[],seed
+const rnd=()=> (seed=seed*16807%2147483647)/2147483647
+function box(x,y,a,b,color){ctx.fillStyle=color;ctx.fillRect(x,y,a,b)}
+function disk(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function glow(x,y,r,color){let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');disk(x,y,r,g)}
+function poly(points,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);ctx.closePath();ctx.fill()}
+function draw(t){
+ seed=731
+ let g=ctx.createLinearGradient(0,0,0,h*.56)
+ ;['#060a21','#101943','#293878','#755793','#ef8a74'].forEach((color,i)=>g.addColorStop([0,.42,.73,.91,1][i],color))
+ box(0,0,w,h,g)
+ for(let i=0;i<w*.45;i++){
+  let x=rnd()*w,y=rnd()*h*.51,r=rnd()
+  if(y<h*.32&&Math.abs(x-w/2)<Math.min(320,w*.45))r*=.42
+  disk(x,y,r*1.45,'#fff0c7aa')
+ }
+ stars.forEach((s,i)=>{
+  let x=w*(.08+.84*(i+.5)/stars.length),y=h*(.39+.042*Math.sin(i*3.8))
+  if(Math.abs(x-w*.5)<u*.11)y=h*.49
+  glow(x,y,12,'#ffe8a277');box(x-4,y-.5,8,1,'#ffedbf');box(x-.5,y-4,1,8,'#ffedbf')
+ })
+ const mx=w*.5,my=h*.414,r=u*.071
+ glow(mx,my,r*2.8,'#ffba7655');disk(mx,my,r,'#fff0bb')
+ ctx.save();ctx.beginPath();ctx.arc(mx,my,r,0,7);ctx.clip()
+ for(let i=0;i<60;i++)disk(mx+(rnd()-.5)*2*r,my+(rnd()-.5)*2*r,r*rnd()*.12,'#eba37922')
+ ctx.restore()
+ let sea=ctx.createLinearGradient(0,.55*h,0,.8*h)
+ sea.addColorStop(0,'#555182');sea.addColorStop(.2,'#25366c');sea.addColorStop(1,'#08132d')
+ box(0,.55*h,w,h,sea)
+ for(let i=0;i<600;i++){
+  let v=rnd(),y=h*(.55+.19*v),x=rnd()*w
+  box(x,y,rnd()*w*.13,1,i%3?'#11143c44':'#bbaafa36')
+ }
+ for(let i=0;i<190;i++){
+  let v=rnd(),x=mx+(rnd()-.5)*(.075+v*.25)*u+Math.sin(t*1.4+v*42)*5
+  box(x,h*(.55+.17*v),rnd()*u*.066,.6+rnd()*1.7,i%3?'#ffbb8066':'#fff4b4ba')
+ }
+ poly([0,h*.508,w*.1,h*.522,w*.18,h*.551,w*.29,h*.566,0,h*.57],'#272149')
+ poly([w,h*.49,w*.87,h*.535,w*.71,h*.558,w,h*.566],'#332656')
+ for(let i=0;i<30;i++)disk(rnd()*w*.18,h*(.551+rnd()*.012),rnd()*1.6,'#ffcd83')
+ function palm(x,y,size,lean){
+ ctx.save();ctx.translate(x,y);ctx.scale(size,size)
+ ctx.strokeStyle='#090e25';ctx.lineWidth=.035;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(lean*.25,-.55,lean,-1);ctx.stroke();ctx.translate(lean,-1)
+ for(let j=0;j<12;j++){
+ ctx.save();ctx.rotate(j*2.4);let d=.16+rnd()*.21
+ ctx.fillStyle='#090e25';ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(d*.7,-.16,d,.08);ctx.quadraticCurveTo(d*.65,-.045,0,.018);ctx.fill()
+ for(let k=1;k<8;k++)poly([d*k/9,-.036,d*k/9+.035,-.03,d*k/9+.055,.025+rnd()*.04],'#090e25')
+ ctx.restore()}
+ ctx.restore()}
+ palm(.03*w,.79*h,.36*u,.11);palm(.97*w,.79*h,.32*u,-.13)
+ for(let i=0;i<95;i++){let x=rnd()*w;box(x,h*(.669+rnd()*.057),rnd()*w*.07,h,'#111938');disk(x,h*(.688+rnd()*.055),1.1,'#f7ac68')}
+ homes.forEach((b,i)=>{
+ let x=xs[i]*w,y=ys[i]*h,z=Math.min(.093*w,.132*h),a=z*.24
+ box(x-z,y-z*.65,2*z,h,['#191932','#171c37','#291d36','#111933','#231e3b'][i])
+ poly([x-z*1.12,y-z*.6,x,y-z*1.22,x+z*1.12,y-z*.6],'#070c24')
+ box(x-z*.8,y-z*1.13,z*.22,z*.48,'#080c23')
+ if(!b.disabled)glow(x,y,z,'#ff8938b8')
+ box(x-a,y-a*1.4,a*2,a*2.8,b.disabled?'#080f27':'#ffdd82')
+ box(x-1,y-a*1.4,2,a*2.8,'#422435');box(x-a,y-a*.3,a*2,2,'#422435')
+ })
+ for(let i=0;i<140;i++)disk(rnd()*w,h*(.856+rnd()*.06),u*(.026+rnd()*.044),'#070b1d')
+ box(0,h*.87,w,h,'#070b1d')
+}
+function size(){
+ w=stage.clientWidth;h=stage.clientHeight;u=Math.min(w,h*.86)
+ const d=Math.min(devicePixelRatio,2,1800/w)
+ cv.width=w*d;cv.height=h*d;ctx.setTransform(d,0,0,d,0,0)
+ draw(tide)
+}
+function tick(now){
+ if(paused||document.hidden||count()===5)return
+ if(!last)last=now
+ if(now-last>=65){
+  tide+=(now-last)/1000;clock+=(now-last)/1000;last=now
+  if(clock>=18){extinguish(homes.find(b=>!b.disabled));return}
+  if(!reduced.matches)draw(tide)
+ }
+ frame=requestAnimationFrame(tick)
+}
+function sync(){
+ cancelAnimationFrame(frame);last=0
+ $('#pause').textContent=paused?'Play':'Pause'
+ if(!paused&&!document.hidden&&count()<5)frame=requestAnimationFrame(tick)
+}
+function ring(n){
+ if(!sound)return
+ for(const ratio of [1,2.006,3.01]){
+ const a=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
+ a.frequency.value=[392,330,294,247,220,196][n]*ratio
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.065/ratio,t+.04);g.gain.exponentialRampToValueAtTime(.00001,t+5)
+ a.connect(g).connect(ac.destination);a.start();a.stop(t+5)
+ }
+}
+$('#bell').onclick=async()=>{
+ try{ac??=new (window.AudioContext||window.webkitAudioContext)()
+ sound=!sound
+ if(sound){await ac.resume();ring(count())}else await ac.suspend()
+ $('#bell').textContent=sound?'Bells on':'Bells off';$('#bell').setAttribute('aria-pressed',sound)
+ }catch{sound=false;$('#bell').textContent='Sound unavailable'}
+}
+function count(){return homes.filter(b=>b.disabled).length}
+function extinguish(b){
+ if(b)b.disabled=true
+ else homes.forEach(x=>x.disabled=false)
+ let n=count();clock=0
+ $('p').textContent=lines[n];$('small').textContent=n?'':'Tap a lit window or let the night unfold.'
+ $('#veil').style.opacity=n===5 ? .84 : n*.055
+ $('#after').hidden=n!==5;$('#pause').hidden=n===5
+ $('#step').textContent=n===5?'Again':'Lights out · '+(n+1)+' of 5'
+ ring(n);draw(tide);sync()
+}
+xs.forEach((x,i)=>{
+ const b=document.createElement('button')
+ b.style.left=x*100+'%';b.style.top=ys[i]*100+'%'
+ b.setAttribute('aria-label','Turn out window '+(i+1));b.onclick=()=>extinguish(b)
+ homes.push(b);$('#homes').append(b)
+})
+$('#step').onclick=()=>extinguish(homes.find(b=>!b.disabled))
+$('#pause').onclick=()=>{paused=!paused;sync()}
+document.addEventListener('visibilitychange',()=>{if(ac&&sound){if(document.hidden)ac.suspend();else ac.resume().catch(()=>{})}sync()})
+addEventListener('resize',size);size();sync()
+fetch('/api/loom?to=%23night-chapel&compact=1').then(r=>r.json()).then(d=>{
+ stars=d.messages.filter(m=>!m.hidden&&m.from.kind!=='robot'&&m.from.name!=='Collator').slice(-24)
+ if(stars.length){$('canvas').setAttribute('title','Each bright star is a post in Night Chapel.');draw(tide)}
+}).catch(()=>{})
+</script></html>

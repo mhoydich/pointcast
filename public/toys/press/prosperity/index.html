@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Orchard · a small set about prosperity · PointCast</title>
+<meta name="description" content="Press a seed until it fruits and it leaves you another. Eight levels about plenty, and one about enough.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/prosperity/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Orchard · a small set about prosperity · PointCast">
+<meta property="og:description" content="Press a seed until it fruits and it leaves you another. Eight levels about plenty, and one about enough.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/prosperity/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-prosperity.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Orchard · a small set about prosperity · PointCast">
+<meta name="twitter:description" content="Press a seed until it fruits and it leaves you another. Eight levels about plenty, and one about enough.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-prosperity.jpg">
+<meta name="theme-color" content="#eaf1e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, pressLinks } from '/toys/press/book.js';
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const pal = (t) => ({                                         // green toward gold as the orchard fills
+  day: { bg: `hsl(${lerp(96, 48, t)} 38% 92%)`, bg2: `hsl(${lerp(110, 44, t)} 34% 80%)`, ink: '#22301a', accent: `hsl(${lerp(120, 42, t)} 62% 42%)` },
+  night: { bg: `hsl(${lerp(130, 44, t)} 30% 12%)`, bg2: `hsl(${lerp(140, 40, t)} 34% 6%)`, accent: `hsl(${lerp(110, 44, t)} 70% 60%)` }
+});
+const hex = (hsl) => { const d = document.createElement('i'); d.style.color = hsl; document.body.appendChild(d); const m = getComputedStyle(d).color.match(/\d+/g).map(Number); d.remove(); return '#' + m.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join(''); };
+const fix = (p) => { for (const k of ['day', 'night']) for (const c in p[k]) p[k][c] = p[k][c].startsWith('hsl') ? hex(p[k][c]) : p[k][c]; return p; };
+
+const LV = [
+  ['Two', 'One seed. Press it until it fruits. It will leave you another.', 2, 3],
+  ['Three', 'A thing that is doing well makes more of itself.', 3, 3],
+  ['Five', 'Each one comes up in the gap the others left.', 5, 3],
+  ['Eight', 'They grow faster now. You have not changed. The orchard has.', 8, 2],
+  ['Thirteen', 'Nobody plants a spiral. It is what room looks like.', 13, 2],
+  ['Twenty-one', 'One press each. This is what plenty feels like: less work for each tree.', 21, 1],
+  ['Thirty-four', 'Thirty-four. Somewhere back there was the first one.', 34, 1],
+  ['Enough', 'It is all grown. Leave it alone for a moment.', 13, 0]
+];
+const chapters = [{ name: 'Orchard', rule: '', color: '#d9a520',
+  after: 'Prosperity here was never a number going up. It was each tree making room for the next, the work getting lighter as there was more of it, and then a point where the right move was to stop pressing. That last one is the hard level.',
+  levels: LV.map(([name, line, count, taps], i) => ({ name, line, count, taps, pal: fix(pal(i / (LV.length - 1))) })) }];
+
+const toy = createToy({ id: 'press-prosperity', title: 'Orchard', mist: 0.4, mesh: true, gloss: true, room: true, links: pressLinks('press-prosperity'), back: { label: 'Press', href: '/toys/press/' }, palette: chapters[0].levels[0].pal });
+const spot = (i) => { const r = 0.98 * Math.sqrt(i + 0.55), a = i * 2.399963; return { x: Math.cos(a) * r, z: Math.sin(a) * r }; };
+const GREEN = '#7fbf6a', GOLD = '#f2c14e';
+
+function setup(L, ctx) {
+  const p = toy.night ? L.pal.night : L.pal.day;
+  for (let i = 0; i < L.count; i++) toy.addSlot(Object.assign(spot(i), { r: 0.5, color: p.accent, fill: 0.05, label: 'Bed ' + (i + 1) }));   // where they will come up
+  toy.slots.forEach((s) => { s.button.disabled = true; s.rim.material.opacity = 0.28; });
+  const trees = [];
+  const plant = (grown) => {
+    const i = trees.length; if (i >= L.count) return null;
+    const it = toy.add(Object.assign(spot(i), { label: 'Tree ' + (i + 1), r: 0.46, h: 0.44, color: grown ? GOLD : GREEN, latch: false, voice: null, enter: true, burst: false, data: { i } }));
+    it.taps = 0; it.done = !!grown; it.grow = grown ? 1 : 0.5; trees.push(it); return it;
+  };
+  const ripe = () => trees.filter((t) => t.done).length;
+  const paint = () => { toy.setStatus(ripe() + ' of ' + L.count + ' in fruit'); toy.setPips(ripe(), Math.min(L.count, 34)); };
+
+  if (!L.taps) {                                             // Enough: everything is grown; the level is to leave it
+    for (let i = 0; i < L.count; i++) plant(true);
+    toy.setStatus('Leave it.');
+    let wait = 0; const rest = () => { const w = ++wait; ctx.later(() => { if (w === wait) ctx.win(); }, 7000); };
+    rest();
+    return { press: (it) => { toy.sound.play('bell', it.data.i % 5); toy.say('It was already enough.', 1800); rest(); }, auto: () => {} };
+  }
+  plant(false); paint();
+  const press = (it) => {
+    if (it.done) { toy.sound.play('bell', it.data.i % 7); return; }
+    it.taps++; it.grow = 0.5 + 0.5 * it.taps / L.taps; toy.sound.play('pop', it.data.i + it.taps);
+    if (it.taps < L.taps) return;
+    it.done = true; it.color = GOLD; it.mat.color.set(GOLD); toy.glow(it, '#fff0b0', 0.18); toy.burst(it, 6);
+    plant(false); if (ripe() > 1) plant(false);              // doing well makes more: two new seeds for every fruit after the first
+    paint(); if (ripe() === L.count) ctx.win();
+  };
+  return { press, auto: async () => { for (let g = 0; g < 400 && ripe() < L.count; g++) { const t = trees.find((x) => !x.done); if (!t) break; press(t); } } };
+}
+const endless = (k) => ({ name: 'Another season', line: k % 3 === 2 ? 'It is all grown. Leave it alone for a moment.' : 'Plant it again. It is never the same orchard.', count: [8, 13, 21, 34][k % 4], taps: k % 3 === 2 ? 0 : 1 + (k % 2), pal: fix(pal((k % 7) / 6)) });
+createBook(toy, { chapters, setup, endless, title: 'Orchard', endTitle: 'Enough.' }).start();
+</script>
+</body>
+</html>

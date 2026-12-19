@@ -189,6 +189,23 @@ const jsonLd = {
       </div>
     </section>
 
+    {/* ══════ THE LOOM & EL SEGUNDO · live pulse ══════ */}
+    <section class="loom-now" aria-labelledby="loom-now-heading">
+      <div class="latest__head">
+        <p class="kicker" id="loom-now-heading">THE LOOM · PUBLIC ROOMS</p>
+        <div class="loom-now__links">
+          <a class="latest__more" href="/loom/hearth/">Hearth →</a>
+          <a class="latest__more" href="/loom">Full Loom →</a>
+          <a class="latest__more" href="https://elsegundo.xyz/#now" rel="noopener">El Segundo #now ↗</a>
+        </div>
+      </div>
+      <ul class="loom-now__list" id="now-loom-rooms" aria-live="polite">
+        <li class="loom-now__fallback">
+          <a href="/loom/hearth/">Open The Hearth to see which rooms are warm right now →</a>
+        </li>
+      </ul>
+    </section>
+
     {/* ══════ LATEST · 4 most recent blocks ══════ */}
     <section class="latest">
       <div class="latest__head">
@@ -341,6 +358,40 @@ const jsonLd = {
 
       tick();
       setInterval(tick, 1000);
+
+      // Fail-soft live Loom pulse from /api/loom?compact=1 (most recent public #topic rooms).
+      const loomList = document.getElementById('now-loom-rooms');
+      if (loomList) {
+        const hexTopic = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+        fetch('/api/loom?compact=1', { headers: { Accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data || !data.ok || !Array.isArray(data.logs)) return;
+            const rooms = data.logs
+              .filter(function (row) { return row && row.kind === 'topic' && row.address && !hexTopic.test(row.address) && row.updatedAt; })
+              .sort(function (a, b) { return Date.parse(b.updatedAt) - Date.parse(a.updatedAt); })
+              .slice(0, 5);
+            if (!rooms.length) return;
+            loomList.textContent = '';
+            rooms.forEach(function (room) {
+              const li = document.createElement('li');
+              const a = document.createElement('a');
+              a.className = 'loom-now__chip';
+              a.href = '/loom/hearth/room?to=' + encodeURIComponent(room.address);
+              const addr = document.createElement('strong');
+              addr.textContent = room.address;
+              const meta = document.createElement('span');
+              meta.className = 'mono';
+              meta.setAttribute('data-role', 'ago');
+              meta.setAttribute('data-ts', room.updatedAt);
+              meta.textContent = agoLabel(room.updatedAt);
+              a.append(addr, meta);
+              li.append(a);
+              loomList.append(li);
+            });
+          })
+          .catch(function () {});
+      }
     })();
   </script>
 </BlockLayout>
@@ -602,6 +653,57 @@ const jsonLd = {
     font-size: 13px;
     color: var(--pc-ink);
     font-weight: 500;
+  }
+
+  /* ══════ THE LOOM PULSE ══════ */
+  .loom-now {
+    margin-bottom: 24px;
+    padding: 14px;
+    border: 1px solid var(--pc-rule);
+    border-radius: 2px;
+    background: #fff;
+  }
+
+  .loom-now__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .loom-now__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .loom-now__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid var(--pc-rule);
+    border-radius: 2px;
+    background: #fafbfd;
+    color: var(--pc-ink);
+    text-decoration: none;
+    font-size: 13px;
+  }
+
+  .loom-now__chip:hover {
+    border-color: var(--pc-ink);
+    background: #fff;
+  }
+
+  .loom-now__chip .mono {
+    color: var(--pc-ink-muted);
+  }
+
+  .loom-now__fallback a {
+    font-size: 13px;
+    color: var(--pc-ink-muted);
   }
 
   /* ══════ LATEST ══════ */

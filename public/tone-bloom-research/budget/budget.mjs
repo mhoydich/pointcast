@@ -1,0 +1,4 @@
+import {estimate} from './budget-core.mjs';
+const form=document.querySelector('form');
+function update(){try{const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,Number(v)]));if(!form.checkValidity())throw new Error('Use numbers within the shown ranges.');const r=estimate(values);document.getElementById('estimate').textContent=`$${r.total.toFixed(2)} illustrative model cost for ${r.calls.toLocaleString()} requests`;document.getElementById('breakdown').textContent=`Input $${r.inputCost.toFixed(2)} + billed output $${r.outputCost.toFixed(2)}. Excludes tools, hosting, taxes and other fees. This is not spending or a quote.`;}catch(e){document.getElementById('estimate').textContent=e.message;document.getElementById('breakdown').textContent='Correct the inputs to calculate a planning estimate.';}}
+form.addEventListener('input',update);form.addEventListener('submit',e=>e.preventDefault());update();

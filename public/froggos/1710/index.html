@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="daylight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>froggos #1710 · plop pond</title>
+  <meta name="description" content="Interactive squishy-toy and puffy 3D sticker playground built around Froggos #1710 (Froggos art credit: Froggos team, not CC0)." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="froggos #1710 · plop pond" />
+  <meta property="og:description" content="Interactive squishy-toy and puffy 3D sticker playground built around Froggos #1710 (Froggos art credit: Froggos team, not CC0)." />
+  <meta property="og:url" content="https://pointcast.xyz/froggos/1710/" />
+  <meta property="og:image" content="https://pointcast.xyz/froggos/1710/og-share.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="froggos #1710 · plop pond" />
+  <meta name="twitter:description" content="Interactive squishy-toy and puffy 3D sticker playground built around Froggos #1710 (Froggos art credit: Froggos team, not CC0)." />
+  <meta name="twitter:image" content="https://pointcast.xyz/froggos/1710/og-share.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="starfield" id="starfield"></div>
+    <div class="studio-vignette"></div>
+  </div>
+
+  <!-- Floating Top HUD -->
+  <header class="hud-top">
+    <div class="brand-cluster">
+      <button class="wordmark" id="wordmarkBtn" type="button" title="Boop Froggos #1710">
+        <span class="wordmark-text">froggos</span>
+        <span class="splash-ticks" aria-hidden="true">
+          <span></span><span></span>
+        </span>
+        <span class="token-pill">#1710</span>
+      </button>
+
+      <nav class="mode-switch" role="tablist" aria-label="View mode">
+        <button class="mode-tab active" data-mode="toy" role="tab" aria-selected="true" type="button">
+          <span class="tab-dot"></span>Toy Stage
+        </button>
+        <button class="mode-tab" data-mode="sheet" role="tab" aria-selected="false" type="button">
+          <span class="tab-dot"></span>Sticker Sheet
+        </button>
+      </nav>
+    </div>
+
+    <div class="utility-bar">
+      <button class="toy-btn" id="themeBtn" type="button" title="Toggle Daylight / Nightfall" aria-label="Toggle Daylight / Nightfall">
+        <span class="toy-icon" id="themeIcon">🌙</span>
+      </button>
+      <button class="toy-btn" id="soundBtn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+        <span class="toy-icon" id="soundIcon">🔊</span>
+      </button>
+      <button class="toy-btn" id="focusBtn" type="button" title="Focus Mode" aria-label="Focus Mode">
+        <span class="toy-icon">⛶</span>
+      </button>
+      <button class="toy-btn toy-btn-labeled" id="zoomBtn" type="button" title="Toggle Zoom">
+        <span class="toy-icon">🔍</span>
+        <span class="btn-label" id="zoomLabel">Zoom</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Exit Focus Pill -->
+  <button class="exit-focus-btn" id="exitFocusBtn" type="button" hidden>
+    Show HUD
+  </button>
+
+  <!-- MAIN STAGE -->
+  <main class="stage-root">
+    <!-- MODE 1: SQUISHY TOY STAGE -->
+    <section class="view-toy active" id="viewToy" aria-label="Interactive Squishy Toy Stage">
+      <div class="toy-stage-wrap" id="toyStageWrap">
+        <canvas id="toyCanvas" width="960" height="960" aria-label="Squishy Froggos #1710 toy — click or drag to squish"></canvas>
+        <div class="toy-hint" id="toyHint">Click or drag Froggo to squish · double-tap for mega plop</div>
+      </div>
+    </section>
+
+    <!-- MODE 2: INTERACTIVE STICKER SHEET PLAYGROUND -->
+    <section class="view-sheet" id="viewSheet" aria-label="Interactive Sticker Sheet Playground" hidden>
+      <div class="sheet-layout">
+        <div class="sheet-frame" id="sheetFrame">
+          <img id="sheetImg" src="./assets/sheet-daylight.jpg" alt="Froggos #1710 Puffy 3D Everyday Sticker Sheet" draggable="false" />
+          <div class="sticker-grid-overlay" id="stickerOverlay" aria-label="Interactive sticker hotspots"></div>
+        </div>
+
+        <aside class="sheet-tray" id="sheetTray">
+          <div class="tray-preview">
+            <canvas id="stickerPreviewCanvas" width="320" height="320"></canvas>
+          </div>
+          <div class="tray-meta">
+            <span class="tray-eyebrow" id="trayEyebrow">SELECTED STICKER</span>
+            <h2 class="tray-title" id="trayTitle">GM!</h2>
+            <p class="tray-desc" id="trayDesc">Cozy steaming terracotta mug &amp; sleepy morning eyes.</p>
+          </div>
+          <div class="tray-actions">
+            <button class="action-pill action-primary" id="squishSelectedBtn" type="button">
+              ✨ Squish on Toy Stage
+            </button>
+            <button class="action-pill" id="downloadStickerBtn" type="button">
+              ⬇ Save Sticker PNG
+            </button>
+            <button class="action-pill" id="downloadSheetBtn" type="button">
+              📄 Save Full Sheet
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Bottom HUD -->
+  <footer class="hud-bottom">
+    <!-- Level / Squish Progress -->
+    <div class="level-widget" id="levelWidget">
+      <div class="level-book" aria-hidden="true">🐸</div>
+      <div class="level-info">
+        <div class="level-row">
+          <strong id="levelTitle">Level 1</strong>
+          <span class="level-sep">›</span>
+          <span class="level-next" id="levelNext">Pond Chill</span>
+        </div>
+        <div class="level-sub" id="levelSub">Squishes · 0</div>
+        <div class="level-bar-track">
+          <div class="level-bar-fill" id="levelBarFill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Plop-style Scalloped Toy Dock -->
+    <div class="toy-dock-wrap" id="toyDockWrap">
+      <div class="toy-dock" id="toyDock" role="listbox" aria-label="Choose a Froggos #1710 toy"></div>
+    </div>
+
+    <!-- Help & Reset -->
+    <div class="corner-actions">
+      <button class="toy-btn toy-btn-amber" id="infoBtn" type="button" title="About Froggos #1710" aria-label="About Froggos #1710">
+        <span class="toy-icon">?</span>
+      </button>
+      <button class="toy-btn toy-btn-coral" id="resetBtn" type="button" title="Reset Toy" aria-label="Reset Toy">
+        <span class="toy-icon">↺</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Info Modal -->
+  <div class="modal-backdrop" id="infoModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+      <button class="modal-close" id="closeModalBtn" type="button" aria-label="Close">✕</button>
+      <div class="modal-badge">TEZOS FA2 · CC0 · RANK #423</div>
+      <h2 id="infoModalTitle">Froggos #1710 × Plop Pond</h2>
+      <p class="modal-lead">
+        A local interactive squishy-toy &amp; puffy 3D sticker playground built around original Tezos token <strong>Froggos #1710</strong>.
+      </p>
+      <div class="trait-chips">
+        <span class="trait-chip"><strong>Skin:</strong> Orange Arrowhead (0.94%)</span>
+        <span class="trait-chip"><strong>Hat:</strong> EVA 01 (3.53%)</span>
+        <span class="trait-chip"><strong>Face:</strong> Bandages (3.76%)</span>
+      </div>
+      <ul class="controls-list">
+        <li><strong>Click / Drag</strong> Froggo on the stage to squish, stretch, and wobble with spring physics.</li>
+        <li><strong>Double-click</strong> for a mega jelly plop &amp; sparkle burst.</li>
+        <li><strong>Switch moods</strong> in the bottom dock or peel &amp; download individual stickers in <strong>Sticker Sheet</strong> mode.</li>
+        <li><strong>Daylight / Nightfall</strong> toggles both the studio lighting and the matching sticker sheet edition.</li>
+      </ul>
+      <div class="modal-foot">
+        Contract: <code>KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD</code> · Token <code>#1710</code>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

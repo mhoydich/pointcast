@@ -9,7 +9,7 @@ current. This is the weekly pass. It is written to be run by an agent
 | File | Holds |
 |---|---|
 | `src/data/paddle-calendar.json` | 2026 releases, anchors (news), `ahead`, `signals`, forecasts, trends, signings, company files. `meta.asOf` is the as-of date. |
-| `src/data/paddle-register.json` | `enrich` (per-paddle variants, core layers, timeline, status, lab links, keyed by release id), `backfill` (pre-2026 paddles, same shape as a release plus its own enrichment), `companies` (brand files for backfill-only brands). |
+| `src/data/paddle-register.json` | `enrich` (per-paddle variants, core layers, timeline, status, lab links, keyed by release id), `backfill` (pre-2026 paddles, same shape as a release plus its own enrichment), `recent` (paddles that launched after the calendar's `meta.asOf`, same shape as backfill; added 2026-12-17 so new paddles need not move the calendar's snapshot date), `companies` (brand files for backfill-only brands). |
 | Rally copy | In `tez-experiments/tez-rally/public/paddle-calendar/`: `data.json` is the same file as `paddle-calendar.json` (regenerate the page with `node scripts/build-paddle-calendar.mjs`), and `register.json` is the slim list of every paddle (id, brand, model, short, msrp, build, date, status) that The Bag searches. Rewrite both whenever a paddle is added. Then `node scripts/test-bag.mjs`. |
 
 ## The pass
@@ -62,6 +62,14 @@ current. This is the weekly pass. It is written to be run by an agent
     URL. Rejected claims are simply left in the queue; there is no reply
     channel yet, and the queue drops the oldest past 500. The queue response
     never includes contact fields, and neither does any public GET.
+
+## Approval status fields (added 2026-12-17)
+
+Each status object may carry, per body (`usap`, `upaa`): `…Source` (the list page or entry read), `…ListedAs` (the name and model number the list prints), `…Date` (the date the list says it was added) and `…Checked` (the day the record was compared with that list). Paddle pages print the checked date, and the Quick answers block and its FAQ markup are built only from these fields, so leave a field empty rather than guess. `currentPrice` is `{usd, date, source, note}` for a price seen on a named page on a named day; `msrp` stays the launch list price. A spec only answers a Quick-answer question when its variant has a `specSource`.
+
+A calendar row still marked `upcoming` shows as released on the register once its `status.lifecycle` is no longer `upcoming`; the calendar itself stays a snapshot of its `meta.asOf`.
+
+The UPA-A list (upaa.unitedpickleball.com/approved-paddles/) is one page of every certified model (300 on 2026-12-17), so it can be diffed whole. UPA-A certifications expire 24 months after first certification (rules v26.6 §1.2), and a paddle must be on the current list to be used in pro play: a brand's "approved" claim with no row on the list is recorded as not on the list, with the claim in `certNote`.
 
 ## Rules
 

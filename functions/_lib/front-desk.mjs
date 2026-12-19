@@ -34,7 +34,10 @@ const DEVNET = 'https://pointcast-devnet.mhoydich.workers.dev';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const VISIT_RE = /^fd[a-z0-9]{8}$/;
 const TTL_SEC = 8 * 24 * 3600;
-const MAX_VISITS = 200;
+export const MAX_VISITS = 200;
+export const CHECKIN_PER_IP = 8;
+export const CHECKIN_WINDOW_SEC = 600;
+const MAX_COHORT_SIZE = 500;
 const MAX_BODY = 20_000;
 const SECRET_KEY = /private|secret|password|token|authorization|api[-_]?key|credential/i;
 
@@ -111,7 +114,7 @@ async function readRecord(kv, id) {
 }
 
 export function publicVisit(record) {
-  return {
+  const visit = {
     id: record.id,
     created_at: record.created_at,
     date: record.date,
@@ -126,6 +129,11 @@ export function publicVisit(record) {
     stamp: record.stamp,
     receipt: record.receipt,
   };
+  if (record.kind === 'cohort') {
+    visit.size = record.size;
+    visit.namePattern = record.namePattern;
+  }
+  return visit;
 }
 
 function emptyCounts() {
@@ -133,6 +141,7 @@ function emptyCounts() {
     all: 0,
     human: 0,
     agent: 0,
+    cohorts: 0,
     levels: {
       'self-declared': 0,
       'key-signed': 0,
@@ -147,7 +156,10 @@ function countsOf(visitors) {
   counts.all = visitors.length;
   for (const visitor of visitors) {
     if (visitor.kind === 'human') counts.human += 1;
-    if (visitor.kind === 'agent') counts.agent += 1;
+    else if (visitor.kind === 'cohort') {
+      counts.cohorts += 1;
+      counts.agent += Number(visitor.size) || 0;
+    } else if (visitor.kind === 'agent') counts.agent += 1;
     if (counts.levels[visitor.level] != null) counts.levels[visitor.level] += 1;
   }
   return counts;
@@ -170,6 +182,7 @@ export async function publicBoard(kv, date, now = Date.now()) {
   const day = date || pacificDay(now);
   if (!DAY_RE.test(day)) return fail(400, 'date must be YYYY-MM-DD');
   const visitors = kv ? await listDay(kv, day) : [];
+  const used = visitors.length;
   return {
     ok: true,
     status: 200,
@@ -178,6 +191,16 @@ export async function publicBoard(kv, date, now = Date.now()) {
     timezone: TZ,
     kvBound: Boolean(kv),
     counts: countsOf(visitors),
+    capacity: {
+      perDay: MAX_VISITS,
+      used,
+      remaining: Math.max(0, MAX_VISITS - used),
+    },
+    limits: {
+      perIp: { max: CHECKIN_PER_IP, windowSec: CHECKIN_WINDOW_SEC, unit: 'check-ins' },
+      perDay: MAX_VISITS,
+      note: 'A cohort is one book row. Its size counts toward counts.agent and does not take a row per member.',
+    },
     visitors,
     note: kv
       ? 'Who is in town on this Pacific date. A level is what the passport checker could reach. A handle is a claim.'
@@ -187,7 +210,10 @@ export async function publicBoard(kv, date, now = Date.now()) {
       url: 'https://pointcast.xyz/api/front-desk',
       agent: '{ name, operator, purpose } or { passport }',
       human: '{ handle, kind: "human" }',
+      cohort: '{ cohort: { operator, purpose, size, namePattern } }',
       honeypot: 'company must be empty',
+      rateLimit: `${CHECKIN_PER_IP} check-ins every ${CHECKIN_WINDOW_SEC / 60} minutes per IP`,
+      dailyCap: MAX_VISITS,
     },
   };
 }
@@ -335,7 +361,58 @@ function makeReceipt(visit) {
     receipt.person = visit.name;
     receipt.note = 'A person checked in with a handle. This is a visit record in the receipt shape, not an agent act.';
   }
+  if (visit.kind === 'cohort') {
+    receipt.action = 'front_desk_cohort';
+    receipt.result.size = visit.size;
+    receipt.result.namePattern = visit.namePattern;
+    receipt.note = 'One book row. size counts toward the agent total and is the operator claim, not a verified headcount.';
+  }
   return receipt;
+}
+
+function prepareCohort(cohort) {
+  if (!cohort || typeof cohort !== 'object' || Array.isArray(cohort)) {
+    return fail(400, 'cohort must be an object');
+  }
+  const operator = cleanLine(cohort.operator, 80);
+  const purpose = cleanLine(cohort.purpose, 280);
+  const namePattern = cleanLine(cohort.namePattern, 80);
+  const size = Number(cohort.size);
+  if (!operator) return fail(400, 'cohort.operator is required');
+  if (!purpose) return fail(400, 'cohort.purpose is required');
+  if (!/^[\w .{}-]{2,80}$/.test(namePattern)) {
+    return fail(400, 'cohort.namePattern is 2 to 80 letters, numbers, spaces, dots, braces, or hyphens');
+  }
+  if (!Number.isInteger(size) || size < 1 || size > MAX_COHORT_SIZE) {
+    return fail(400, `cohort.size is an integer from 1 to ${MAX_COHORT_SIZE}`);
+  }
+  return {
+    ok: true,
+    kind: 'cohort',
+    name: namePattern,
+    operator,
+    purpose,
+    size,
+    namePattern,
+    level: 'self-declared',
+    claimed: null,
+    passportHash: null,
+    checks: {
+      keySigned: false,
+      attested: false,
+      devnet: 'not-a-passport',
+      keyNote: 'A cohort is one book row for many agents. Size is a claim, not a census.',
+    },
+  };
+}
+
+async function findCohort(kv, date, operator) {
+  const needle = operator.toLowerCase();
+  for (const id of await readIndex(kv, date)) {
+    const record = await readRecord(kv, id);
+    if (record && record.kind === 'cohort' && String(record.operator).toLowerCase() === needle) return record;
+  }
+  return null;
 }
 
 async function findSame(kv, date, kind, name) {
@@ -366,12 +443,15 @@ export async function checkIn(kv, body, opts = {}) {
   const now = opts.now ?? Date.now();
   const when = new Date(now).toISOString();
   const date = pacificDay(now);
-  const incoming = opts.forceAgent ? { ...body, kind: 'agent' } : body;
-  const prepared = await prepare(incoming, when, opts);
+  const prepared = body.cohort
+    ? prepareCohort(body.cohort)
+    : await prepare(opts.forceAgent ? { ...body, kind: 'agent' } : body, when, opts);
   if (!prepared.ok) return prepared;
   if (!kv) return fail(503, 'the front desk ledger is offline');
 
-  const existing = await findSame(kv, date, prepared.kind, prepared.name);
+  const existing = prepared.kind === 'cohort'
+    ? await findCohort(kv, date, prepared.operator)
+    : await findSame(kv, date, prepared.kind, prepared.name);
   if (existing) {
     return { ok: true, status: 200, repeat: true, date, visit: publicVisit(existing) };
   }
@@ -387,6 +467,8 @@ export async function checkIn(kv, body, opts = {}) {
     name: prepared.name,
     operator: prepared.operator,
     purpose: prepared.purpose,
+    size: prepared.kind === 'cohort' ? prepared.size : undefined,
+    namePattern: prepared.kind === 'cohort' ? prepared.namePattern : undefined,
     level: prepared.level,
     claimed: prepared.claimed,
     passportHash: prepared.passportHash,
