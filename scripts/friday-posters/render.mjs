@@ -310,6 +310,45 @@ ${dripTop(0, 330, 620, p.band)}${dripTop(750, 1080, 620, p.band)}
 ${gems}</svg>
 ${figureHTML(p)}<div class="h">${p.h}</div>${foot(p, p.ink || '#1c1c1c')}`;
   },
+  // Mash: a numbered trading card. Cast = public-domain characters, cut-out Froggos and whole CC0 Nouns, side by side.
+  // Finish by rarity tier: common paper, uncommon silver, rare gold, ultra holo, grail black-and-gold. (added 2026-12-19)
+  mash: p => {
+    const T = { C: ['Common', '#e9e0cb', '#1f1d29', '#1f1d29'], U: ['Uncommon', 'linear-gradient(135deg,#eef1f4,#a9b1ba 30%,#f4f6f8 52%,#8f98a3 78%,#e3e7eb)', '#1f1d29', '#1f1d29'],
+      R: ['Rare', 'linear-gradient(135deg,#fff0b8,#d9a530 28%,#fff4c8 50%,#b8821a 76%,#f6d77a)', '#2a1a05', '#2a1a05'],
+      X: ['Ultra', 'conic-gradient(from 210deg at 40% 45%,#ffd1e8,#ffe9a8,#c8f5c4,#b5e6ff,#d7c4ff,#ffd1e8)', '#1f1d29', '#1f1d29'],
+      G: ['Grail', 'linear-gradient(160deg,#1a1820,#0c0b10)', '#f2d27a', '#f2d27a'] }[p.tier];
+    const pips = { C: 1, U: 2, R: 3, X: 4, G: 5 }[p.tier];
+    const cast = p.cast.map(c => {
+      const w = c.w || 400, st = `position:absolute;left:${c.x}px;bottom:0;width:${w}px;height:${w}px`;
+      if (c.noun) return `<div style="${st}">${noun(c.noun)}</div>`;
+      return `<img src="${asset(c.img)}" style="${st};object-fit:contain;object-position:bottom">`;
+    }).join('');
+    const stats = p.stats.map(([k, v]) => `<div class="st"><span>${k}</span><i>${Array.from({ length: 9 }, (_, i) => `<b class="${i < v ? 'on' : ''}"></b>`).join('')}</i><em>${v}</em></div>`).join('');
+    const spark = p.tier === 'X' || p.tier === 'G' ? Array.from({ length: 14 }, (_, i) => { const r = ((i * 7919 + p.n * 104729) % 1000) / 1000, q = ((i * 3571 + p.n * 7907) % 1000) / 1000; return star5(30 + r * 870, 30 + q * 380, .9 + (i % 3) * .5, p.tier === 'G' ? '#f2d27a' : '#ffffff'); }).join('') : '';
+    return `<style>${base}body{background:${T[1]};font-family:Jost;color:${T[2]}}
+.card{position:absolute;left:34px;top:34px;width:1012px;height:1282px;border:6px solid ${T[3]};border-radius:30px;background:${p.tier === 'G' ? '#15131a' : '#fbf7ee'};overflow:hidden}
+.top{position:absolute;left:0;right:0;top:0;height:112px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;border-bottom:6px solid ${T[3]}}
+.no{font-family:Bowlby;font-size:46px;letter-spacing:.02em}.no small{font-size:24px;opacity:.6}
+.tier{font-weight:700;font-size:22px;letter-spacing:.22em;text-transform:uppercase;text-align:right}.tier svg{display:inline-block;margin-left:2px;vertical-align:-3px}
+.win{position:absolute;left:34px;right:34px;top:146px;height:700px;border:5px solid ${T[3]};border-radius:18px;background:${p.sky};overflow:hidden}
+.sun{position:absolute;left:${p.sunX}px;top:${p.sunY}px;width:220px;height:220px;border-radius:50%;background:${p.sun}}
+.gr{position:absolute;left:0;right:0;bottom:0;height:120px;background:${p.ground}}
+.stage{position:absolute;left:0;right:0;bottom:60px;height:560px}
+.nm{position:absolute;left:34px;right:34px;top:870px;font-family:Fraunces;font-style:italic;font-weight:600;font-size:${p.title.length > 26 ? 50 : 60}px;line-height:1.05;color:${p.tier === 'G' ? '#f2d27a' : '#1f1d29'}}
+.cr{position:absolute;left:36px;right:34px;top:${p.title.length > 26 ? 932 : 946}px;font-size:21px;letter-spacing:.12em;text-transform:uppercase;color:${p.tier === 'G' ? '#cfc4a0' : '#5b5560'}}
+.stats{position:absolute;left:34px;right:34px;top:1000px;display:flex;flex-direction:column;gap:12px}
+.st{display:flex;align-items:center;gap:18px;font-weight:700;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:${p.tier === 'G' ? '#f2d27a' : '#1f1d29'}}
+.st span{width:210px}.st i{display:flex;gap:8px}.st b{width:46px;height:22px;border-radius:6px;border:3px solid currentColor}.st b.on{background:${p.pip}}
+.st em{font-style:normal;font-family:Bowlby;font-size:30px;margin-left:8px}
+.ed{position:absolute;right:34px;top:1004px;width:150px;height:150px;border-radius:50%;border:5px solid ${T[3]};display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-8deg);background:${p.tier === 'G' ? '#15131a' : p.pip}}
+.ed b{font-family:Bowlby;font-size:44px;line-height:1}.ed span{font-size:16px;letter-spacing:.18em;font-weight:700;text-transform:uppercase}
+.foot{left:34px!important;right:34px!important;bottom:22px!important}</style>
+<div class="card"><div class="top"><div class="no">No. ${String(p.n).padStart(3, '0')}<small> / 100</small></div><div class="tier">${T[0]}<br>${Array.from({ length: pips }, () => `<svg width="26" height="26" viewBox="-11 -11 22 22">${star5(0, 0, 1, T[2])}</svg>`).join('')}</div></div>
+<div class="win"><div class="sun"></div><div class="gr"></div><svg width="936" height="690" style="position:absolute;left:0;top:0">${spark}</svg><div class="stage">${cast}</div></div>
+<div class="nm">${p.title}</div><div class="cr">${p.credit}</div>
+<div class="stats">${stats}</div><div class="ed" style="color:${T[2]}"><span>edition</span><b>${p.ed}</b><span>${p.ed === 1 ? 'one only' : 'copies'}</span></div>
+${foot(p, p.tier === 'G' ? '#cfc4a0' : '#5b5560', ';font-size:13px')}</div>`;
+  },
 };
 
 mkdirSync(outDir + '/art', { recursive: true });
