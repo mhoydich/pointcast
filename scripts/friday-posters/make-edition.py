@@ -26,7 +26,7 @@ for p in ed['posters']:
     items.append(it)
 m = {"schema": "pointcast.art-collection/v1", "title": f"Nouns Money — {ed['title']}", "url": f"https://pointcast.xyz/chain/posters/?edition={ed['id']}",
      "license": "CC0-1.0", "notice": "Art note, no cash value, CC0. Words are original. Every poster shows a whole CC0 Noun; no print is copied and no religious imagery is used.",
-     "description": f"{ed['title']} ({ed['prefix']}01–{ed['prefix']}08), {ed['short']}. Published {ed['date']} as a Friday edition. Each poster lists its Noun's traits; the Noun's own background is #d5d7e1.",
+     "description": f"{ed['title']} ({ed['prefix']}01–{ed['prefix']}08), {ed['short']}. Published {ed['date']} as a Friday edition. Each poster lists its Noun's traits; Froggos and public-domain characters are credited per poster.",
      "source": "https://github.com/nounsDAO/nouns-monorepo/blob/ea52c35ddaffec148d05e4688f5ea6e9e76fee2f/packages/nouns-assets/src/image-data.json", "items": items}
 open(E + 'manifest.json', 'w').write(json.dumps(m, indent=2, ensure_ascii=False) + '\n')
 P = [Image.open(E + f"art/{p['id']}.png").convert('RGB') for p in ed['posters']]
