@@ -60,6 +60,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/toys/press/pairs/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/one-line/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/cairn/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/toys/press/last-stone/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/money/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/stillness/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/ladder/', 'monthly', '0.7'],
