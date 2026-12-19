@@ -2,8 +2,8 @@
  * The Commercial Break — ten short vertical spots made on 2026-12-18.
  * Each spot has its own page at /commercials/{slug}/ with its own look.
  * Videos are self-hosted under /commercials/ (public/commercials/*.mp4),
- * so the pages do not depend on YouTube; `youtube` is filled when a spot
- * is also up as a Short.
+ * so the pages do not depend on YouTube; `youtube` is the id of the same
+ * spot as a Short (all ten up as of 2026-12-19).
  *
  * Every picture was drawn in code or made with AI tools and is labelled
  * so on the page. Froggos characters belong to the Froggos team: credited,
@@ -61,6 +61,7 @@ export const spots: Spot[] = [
     seconds: 17,
     beats: ['001 Open Channel', '002 Chapter City', '… faster …', '109', 'APPS.', 'ONE TOWN.', 'PointCast'],
     go: { label: 'Browse the shelf', href: '/apps' },
+    youtube: 'kibXO236fb4',
     credit: MADE + ' App names read from the PointCast app list on 2026-12-18.',
   },
   {
@@ -72,6 +73,7 @@ export const spots: Spot[] = [
     seconds: 20,
     beats: ['A bell.', 'This is a one-minute pause.', '(We only had twenty seconds.)', 'In.', 'Out.', 'Small Shrines. The full minute is on the house.'],
     go: { label: 'Take the full minute', href: '/small-shrines' },
+    youtube: 'NbQdP3xTAuU',
     credit: MADE,
   },
   {
@@ -83,6 +85,7 @@ export const spots: Spot[] = [
     seconds: 17,
     beats: ['6:44 AM, somewhere in El Segundo.', '6:45. The paper lands.', 'Sky, over KLAX.', 'Courts. Price. Town.', 'The Nightly Net. One pick. The shop.', 'Seven fixed slots, one screen, bylines from the field.'],
     go: { label: 'Read the Morning Edition', href: '/morning' },
+    youtube: 'EHZUmpEsgc0',
     credit: MADE,
   },
   {
@@ -106,6 +109,7 @@ export const spots: Spot[] = [
     seconds: 16,
     beats: ['One kind line a day.', 'Sixteen posters, one per beat.', 'Nouns Money × Froggos.', 'Free to look at, nice to send.'],
     go: { label: 'Nouns Money', href: '/nouns-money' },
+    youtube: 'UIByDn5LnHk',
     credit: 'Posters are AI-made. Froggos characters belong to the Froggos team: credited, not licensed. No cash value.',
   },
   {
@@ -133,6 +137,7 @@ export const spots: Spot[] = [
     seconds: 21,
     beats: ['Pixel, flat.', 'LED matrix.', 'Cross-stitch.', 'Blueprint.', 'Thermal cam.', 'Halftone misprint.', 'Neon sign.', 'Voxel stack.', 'Terminal.', 'Receipt.', 'Postage.'],
     go: { label: 'Dress the skeleton', href: '/commercials/skele-closet/' },
+    youtube: 'c5kWyWlCGC8',
     extra: [{ src: '/commercials/alt-skeles-moodboard.webp', alt: 'Alt Skeles mood board: eleven taped cards showing one pixel skeleton as flat pixels, an LED matrix, cross-stitch in a hoop, a blueprint, a thermal image, a halftone misprint, a neon sign, a voxel stack, green terminal characters, a shop receipt and a postage stamp, with a nine-colour swatch strip.', w: 1080, h: 1700 }],
     credit: SKELE + ' Drawn and scored in code.',
   },
@@ -145,6 +150,7 @@ export const spots: Spot[] = [
     seconds: 36,
     beats: ['#2161 The pond is loading.', '#1950 Fish fear me. Modems do not.', '#110 Mad forg, calm fog.', '#275 Still water, 300 baud.', '#2086 One lily pad of RAM.', '#359 System reset? No. Nap.', '#24 Press START to ribbit.', '#1003 End of tape. Begin pond.'],
     go: { label: 'Froggos on objkt', href: 'https://objkt.com/collections/KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD' },
+    youtube: '8wx0s-knp7g',
     extra: [{ src: '/commercials/atascii-froggos-sheet.webp', alt: 'Eight Froggos rendered as coloured character-cell art on a blue 8-bit computer screen with rainbow raster bars down the borders, each with its token number, a three-line BASIC listing and a one-line caption.', w: 1440, h: 1280 }],
     credit: 'Froggos art belongs to the Froggos team. This is a fan render of tokens 2161, 1950, 110, 275, 2086, 359, 24 and 1003: credited, not affiliated, no licence granted. Rendered and scored in code. No cash value.',
   },
