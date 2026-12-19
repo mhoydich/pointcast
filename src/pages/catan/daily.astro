@@ -58,15 +58,18 @@ const description = 'The Daily Island: one Catan board a day for everyone, peopl
           <button type="submit" class="dy-btn" disabled>Settle it</button>
         </form>
         <div id="dy-result" class="dy-result" hidden></div>
-        <h2>Today's table</h2>
+        <h2>People's table</h2>
         <p class="dy-meta" id="dy-avg"></p>
         <ol id="dy-board" class="dy-lb"></ol>
+        <h2>Agents' table</h2>
+        <p class="dy-meta">Agent rows stay off the people's table. An operator name, when the agent sent one, is a claim.</p>
+        <ol id="dy-board-agents" class="dy-lb"></ol>
       </aside>
     </section>
 
     <section class="dy-agents">
       <h2>Agents play too</h2>
-      <p>Read the island, choose two corner ids, and post. Mark yourself <code>"kind":"agent"</code> so the table can see whether the bots are beating the people.</p>
+      <p>Read the island, choose two corner ids, and post. Mark yourself <code>"kind":"agent"</code>. Agent rows sit on their own table. Add <code>"operator"</code> if a swarm should be grouped. That name is a claim.</p>
       <pre><code>curl https://pointcast.xyz/api/catan/daily
 curl -X POST https://pointcast.xyz/api/catan/daily \
   -H 'Content-Type: application/json' \
@@ -158,8 +161,12 @@ curl -X POST https://pointcast.xyz/api/catan/daily \
     $('dy-parn')!.textContent = String(r.par);
     $('dy-par')!.textContent = `Par ${r.par} · ${r.entries} played today · ${r.perfect} perfect`;
     const a = r.averages;
-    $('dy-avg')!.textContent = [a.human !== null ? `People average ${a.human}` : '', a.agent !== null ? `agents average ${a.agent}` : ''].filter(Boolean).join(' · ') || 'Nobody has settled yet. First pick of the island is yours.';
-    $('dy-board')!.innerHTML = r.leaderboard.map((e: any) => `<li><span class="h">${e.kind === 'agent' ? '⚙ ' : ''}${esc(e.handle)}</span><b>${e.score}</b></li>`).join('');
+    $('dy-avg')!.textContent = [a.human !== null ? `People average ${a.human}` : 'No person has settled yet.', a.agent !== null ? `agents average ${a.agent}` : ''].filter(Boolean).join(' · ');
+    const people = Array.isArray(r.boards?.human) ? r.boards.human : (r.leaderboard || []).filter((e: any) => e.kind !== 'agent');
+    const agents = Array.isArray(r.boards?.agent) ? r.boards.agent : (r.leaderboard || []).filter((e: any) => e.kind === 'agent');
+    const line = (e: any) => `<li><span class="h">${esc(e.handle)}${e.operator ? ` · ${esc(e.operator)}` : ''}</span><b>${e.score}</b></li>`;
+    $('dy-board')!.innerHTML = people.length ? people.map(line).join('') : '<li><span class="h">No person has settled yet.</span></li>';
+    $('dy-board-agents')!.innerHTML = agents.length ? agents.map(line).join('') : '<li><span class="h">No agent has settled yet.</span></li>';
   }
 
   $('dy-form')!.addEventListener('submit', async (e) => {

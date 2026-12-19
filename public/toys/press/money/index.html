@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Money · fifty levels of small change · PointCast</title>
+<meta name="description" content="Fifty levels of coins and notes to press, carry, sort and share. Collectible art, no cash value.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/money/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Money · fifty levels of small change · PointCast">
+<meta property="og:description" content="Fifty levels of coins and notes to press, carry, sort and share. Collectible art, no cash value.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/money/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-money.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Money · fifty levels of small change · PointCast">
+<meta name="twitter:description" content="Fifty levels of coins and notes to press, carry, sort and share. Collectible art, no cash value.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-money.jpg">
+<meta name="theme-color" content="#eef0e2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, pressLinks } from '/toys/press/book.js';
+
+/* ---------- the pieces: four coins and two notes. Collectible art, no cash value. ---------- */
+const COIN = { 1: { r: 0.44, c: '#c9793f' }, 5: { r: 0.52, c: '#c9cdd1' }, 10: { r: 0.48, c: '#a9b4c2' }, 25: { r: 0.6, c: '#e1e5e8' } };
+const NOTE = { 50: { c: '#efe6cf', ink: '#8a6a1f', noun: 50 }, 100: { c: '#e3ecd9', ink: '#2f6b4a', noun: 18 } };
+const nounArt = {};
+await Promise.all(Object.values(NOTE).map((n) => new Promise((done) => { const im = new Image(); im.onload = () => { nounArt[n.noun] = im; done(); }; im.onerror = done; im.src = '/toys/art/nouns/' + n.noun + '.svg'; setTimeout(done, 2500); })));
+
+const coinFace = (v) => (x, w, h) => {
+  const c = COIN[v].c, cx = w / 2, cy = h / 2;
+  x.fillStyle = c; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(40,24,8,.16)'; x.lineWidth = w * 0.006;
+  for (let i = 0; i < 7; i++) { x.beginPath(); x.arc(cx, cy, w * (0.2 + i * 0.035), 0, 7); x.stroke(); }
+  x.fillStyle = 'rgba(40,24,8,.3)';
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; x.beginPath(); x.arc(cx + Math.cos(a) * w * 0.455, cy + Math.sin(a) * w * 0.455, w * 0.008, 0, 7); x.fill(); }
+  x.fillStyle = c; x.beginPath(); x.arc(cx, cy, w * 0.19, 0, 7); x.fill();
+  x.fillStyle = 'rgba(40,24,8,.82)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '800 ' + w * (v > 9 ? 0.26 : 0.3) + 'px ui-rounded,system-ui,sans-serif'; x.fillText(String(v), cx, cy + w * 0.015);
+};
+const noteFace = (v) => (x, w, h) => {
+  const N = NOTE[v];
+  x.fillStyle = N.c; x.fillRect(0, 0, w, h);
+  x.strokeStyle = N.ink; x.globalAlpha = 0.22; x.lineWidth = 1.2;               // guilloche: a fine drawn mesh
+  for (let k = 0; k < 16; k++) { x.beginPath(); for (let i = 0; i <= 80; i++) { const px = i / 80 * w, py = h / 2 + Math.sin(i / 80 * Math.PI * 4 + k * 0.4) * h * (0.08 + k * 0.022); if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke(); }
+  x.globalAlpha = 0.8; x.lineWidth = w * 0.008; x.strokeRect(w * 0.045, h * 0.08, w * 0.91, h * 0.84);
+  x.globalAlpha = 1;
+  const s = h * 0.62, im = nounArt[N.noun];
+  if (im) { x.imageSmoothingEnabled = false; x.drawImage(im, w * 0.09, h * 0.17, s, s); }
+  x.fillStyle = N.ink; x.textAlign = 'right'; x.textBaseline = 'middle';
+  x.font = '800 ' + h * 0.5 + 'px ui-rounded,system-ui,sans-serif'; x.fillText(String(v), w * 0.9, h * 0.47);
+  x.font = '700 ' + h * 0.062 + 'px ui-monospace,Menlo,monospace'; x.textAlign = 'center';
+  x.fillText('NOUNS MONEY  ·  COLLECTIBLE ART  ·  NO CASH VALUE', w * 0.5, h * 0.865);
+};
+function piece(v, i) {
+  const base = { label: (v >= 50 ? 'Note of ' : 'Coin of ') + v, voice: 'pop', note: [1, 5, 10, 25, 50, 100].indexOf(v) * 2, latch: false, burst: false, enter: true, data: { v, i } };
+  return v >= 50 ? Object.assign(base, { shape: 'slab', w: 2.05, d: 1.12, h: 0.15, color: NOTE[v].c, face: noteFace(v), faceSize: 640, rough: 0.6 })
+                 : Object.assign(base, { shape: 'dome', r: COIN[v].r, h: 0.2, color: COIN[v].c, face: coinFace(v), faceSize: 256, rough: 0.3 });
+}
+/* lay pieces out in rows, far to near */
+function rows(list, zTop, maxW = 6.3) {
+  const out = []; let row = [], w = 0, z = zTop;
+  const flush = () => { let x = -w / 2; row.forEach((p) => { p.x = x + p.w / 2; p.z = z; x += p.w + 0.26; }); z += 1.42; row = []; w = 0; };
+  list.forEach((p) => { p.w = p.w || p.r * 2; if (w + p.w > maxW && row.length) flush(); row.push(p); w += p.w + (row.length > 1 ? 0.26 : 0); out.push(p); });
+  flush(); return { list: out, zEnd: z };
+}
+function shuffled(a, seed) { a = a.slice(); let s = seed * 9301 + 49297; for (let i = a.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const sum = (list) => list.reduce((t, it) => t + it.data.v, 0);
+
+/* ---------- the book ---------- */
+const L = (name, line, coins, more) => Object.assign({ name, line, coins: coins.split(' ').map(Number) }, more);
+const PAL = [
+  { day: { bg: '#f1efe1', bg2: '#dcdcc4', ink: '#2b2a1c', accent: '#b8862b' }, night: { bg: '#23241a', bg2: '#11120c', accent: '#e8b43a' } },
+  { day: { bg: '#e9f0e4', bg2: '#cddcc8', ink: '#1c2b22', accent: '#2f8f5b' }, night: { bg: '#14231b', bg2: '#0a120d', accent: '#58c98a' } },
+  { day: { bg: '#e8eef2', bg2: '#ccd8e0', ink: '#1b2630', accent: '#5b88a8' }, night: { bg: '#141d25', bg2: '#0a0f14', accent: '#86b6d8' } },
+  { day: { bg: '#f4ebe6', bg2: '#e6d3c9', ink: '#33201a', accent: '#c9793f' }, night: { bg: '#261812', bg2: '#140c09', accent: '#e79a62' } },
+  { day: { bg: '#f3efe0', bg2: '#e4d9b4', ink: '#2e2610', accent: '#d9a520' }, night: { bg: '#231d0c', bg2: '#110e05', accent: '#f2c14e' } }
+];
+const chapters = [
+  { name: 'Make it', rule: 'Press the pieces that add up to the number.', color: '#b8862b', pal: PAL[0],
+    after: 'Money began as counting, and counting is pleasant when nothing is at stake. That is the idea of this whole set. The coins are drawings. The notes have a Noun on them. None of it is worth anything, which is why it is nice to hold.',
+    levels: [
+      L('Three', 'Money starts as counting. Make three.', '1 1 1 1 1', { make: 3 }),
+      L('Six', 'A five and a one. Somebody had to decide that.', '1 1 5 5', { make: 6 }),
+      L('Twelve', 'The small ones do the fine work.', '1 1 1 5 10', { make: 12 }),
+      L('Twenty', 'Two ways to do this. Both are right.', '5 5 10 10 1', { make: 20 }),
+      L('Thirty-one', 'A coin is a promise you can drop.', '1 1 5 10 25', { make: 31 }),
+      L('Forty-one', 'Leave what you do not need. That is also counting.', '5 10 10 25 25 1 1', { make: 41 }),
+      L('Seventeen', 'The big one is not always invited.', '1 1 1 5 5 10 25', { make: 17 }),
+      L('Sixty-five', 'Nothing here is worth anything. It is still nice to get it exact.', '10 10 10 25 25 5', { make: 65 }),
+      L('Sixty-eight', 'Every one of the ones gets used. They wait a long time for this.', '1 1 1 1 5 10 25 50', { make: 68 }),
+      L('Ninety-two', 'A note at last, with a Noun on it. Make ninety-two without it.', '100 50 25 25 10 5 1 1', { make: 92 })
+    ] },
+  { name: 'Set it down', rule: 'Carry the pieces to the plate.', color: '#2f8f5b', pal: PAL[1],
+    after: 'Carrying changes it. A number you tap is arithmetic. A number you carry across a table and set down is a payment. Same sum, and it feels like something happened.',
+    levels: [
+      L('The plate', 'New rule. Carry them to the plate. Make six.', '1 1 5', { plate: 6 }),
+      L('Fifteen', 'Money feels different when you have to carry it.', '5 5 10 1', { plate: 15 }),
+      L('Twenty-two', 'Take one back off if you overshoot. Nobody saw.', '10 10 5 5 1 1', { plate: 22 }),
+      L('Thirty-six', 'The plate does not care what order.', '25 10 10 5 1', { plate: 36 }),
+      L('Forty-five', 'One of the big ones stays behind.', '25 25 10 5 5', { plate: 45 }),
+      L('Sixty-three', 'Three ones. Somebody always wants exact change.', '50 25 10 10 1 1 1', { plate: 63 }),
+      L('Seventy', 'Seventy. The five sits this one out.', '25 25 25 10 10 5', { plate: 70 }),
+      L('Eighty-seven', 'It adds up slowly and then all at once.', '50 25 10 5 5 1 1', { plate: 87 }),
+      L('One sixty-six', 'Notes are heavier than they look. Carry both.', '100 50 25 10 5 1', { plate: 166 }),
+      L('One ninety', 'The whole till is out. Most of it stays where it is.', '100 50 50 25 25 10 10 5', { plate: 190 })
+    ] },
+  { name: 'Like with like', rule: 'Sort each piece onto its own plate.', color: '#5b88a8', pal: PAL[2],
+    after: 'Sorting is the one chore that looks like progress the whole time you do it. Every shop ends its day this way, somebody alone with a drawer, putting like with like.',
+    levels: [
+      L('Ones and fives', 'New rule. Like with like.', '1 1 5 5', { sort: 1 }),
+      L('Three kinds', 'Every shop closes with this.', '1 5 10 1 5 10', { sort: 1 }),
+      L('By feel', 'You could do this with your eyes shut. Do not. The screen is flat.', '5 25 5 25 10 10', { sort: 1 }),
+      L('A handful', 'The ones always outnumber everything.', '1 1 1 5 5 10 25', { sort: 1 }),
+      L('Silver and paper', 'A note gets a plate too.', '10 25 50 10 25 50 10', { sort: 1 }),
+      L('Five plates', 'Five kinds. Five places.', '1 5 10 25 50 1 5 10', { sort: 1 }),
+      L('The big end', 'Only the large ones today.', '25 25 25 50 50 100', { sort: 1 }),
+      L('Nine', 'A till is a small filing cabinet.', '1 1 5 5 10 10 25 25 50', { sort: 1 }),
+      L('Mostly fives', 'Somebody paid for something large in fives.', '5 5 5 10 10 25 50 100 100', { sort: 1 }),
+      L('Everything', 'Every kind there is. Put the house in order.', '1 5 10 25 50 100 1 5 10 25', { sort: 1 })
+    ] },
+  { name: 'Share', rule: 'Make the plates equal. Use everything.', color: '#c9793f', pal: PAL[3],
+    after: 'Fair turned out to mean the same amount, not the same coins. One side got a note and the other got a heap, and both were right. Most arguments about sharing are about the coins.',
+    levels: [
+      L('Two fives', 'New rule. Make the plates equal. Use everything.', '5 5', { share: 2 }),
+      L('Fair', 'Fair is not the same coins. It is the same amount.', '10 5 5', { share: 2 }),
+      L('Six coins', 'Halves, then halves of what is left.', '10 10 5 5 1 1', { share: 2 }),
+      L('One big one', 'One side gets the big one. The other gets the rest. Still fair.', '25 10 10 5', { share: 2 }),
+      L('Pairs', 'This one is easy if you see the pairs.', '25 25 10 10 5 5', { share: 2 }),
+      L('Fifty and change', 'A note against two quarters. Even.', '50 25 25', { share: 2 }),
+      L('Seven', 'Seven coins, two plates. The tens do not split evenly.', '10 10 10 5 5 5 5', { share: 2 }),
+      L('Three plates', 'Three now. It is harder to be fair with three.', '25 25 5 5 10 10 10', { share: 3 }),
+      L('Two hundred', 'Two notes on one side. A pile on the other.', '50 50 25 25 10 10 10 10 10', { share: 2 }),
+      L('Three ways', 'A note, two halves, four quarters. Three ways to hold the same thing.', '100 50 50 25 25 25 25', { share: 3 })
+    ] },
+  { name: 'Fewest', rule: 'Make the number with as few pieces as you can.', color: '#d9a520', pal: PAL[4],
+    after: 'That is the whole book. You counted, carried, sorted, shared, and then did it with as little as possible, which is what people mean by being good with money. All of it was collectible art with no cash value. The Nouns on the notes are CC0, like everything here.',
+    levels: [
+      L('One coin', 'Last rule. Use as few as you can. Make five.', '1 1 1 1 1 5', { make: 5, max: 1 }),
+      L('Ten', 'The answer is sitting right there.', '5 5 10 1 1', { make: 10, max: 1 }),
+      L('Twenty-five', 'No quarter today. Three will do it.', '10 10 5 5 5 1', { make: 25, max: 3 }),
+      L('Thirty', 'Two.', '25 10 10 5 5 1 1 1', { make: 30, max: 2 }),
+      L('Fifty', 'Two again. Resist the tens.', '25 25 10 10 10 5', { make: 50, max: 2 }),
+      L('Forty-one', 'Four. The note is a decoy.', '50 25 10 10 5 1 1 1', { make: 41, max: 4 }),
+      L('Seventy-five', 'Two. You are quick at this now.', '50 25 25 10 5 5 1', { make: 75, max: 2 }),
+      L('Eighty-six', 'Four.', '100 50 25 25 10 10 5 1 1', { make: 86, max: 4 }),
+      L('One sixty-three', 'Six. The ones finally earn it.', '100 50 50 25 10 5 5 1 1 1', { make: 163, max: 6 }),
+      L('Two ninety-two', 'Eight pieces, and that is the whole book.', '100 100 50 25 25 10 10 5 1 1 1 1', { make: 292, max: 8 })
+    ] }
+];
+
+const toy = createToy({ id: 'press-money', title: 'Money', mist: 0.28, mesh: true, gloss: true, room: true, links: pressLinks('press-money'), back: { label: 'Press', href: '/toys/press/' }, palette: PAL[0] });
+
+/* find pieces that add to a number with the fewest pieces (small sets, so just try everything) */
+function subset(list, target) { let best = null; for (let m = 1; m < 1 << list.length; m++) { let s = 0, c = 0; for (let i = 0; i < list.length; i++) if (m >> i & 1) { s += list[i].data.v; c++; } if (s === target && (!best || c < best.c)) best = { m, c }; } return best ? list.filter((_, i) => best.m >> i & 1) : null; }
+function split(list, k) { const each = sum(list) / k, a = new Array(list.length).fill(0); const go = (i, t) => { if (i === list.length) return t.every((v) => v === each); for (let p = 0; p < k; p++) { if (t[p] + list[i].data.v > each) continue; t[p] += list[i].data.v; a[i] = p; if (go(i + 1, t)) return true; t[p] -= list[i].data.v; } return false; }; return go(0, new Array(k).fill(0)) ? a : null; }
+const plateFace = (text, small, color) => (x, s) => {
+  x.clearRect(0, 0, s, s); x.fillStyle = color; x.globalAlpha = 0.2; x.beginPath(); x.arc(s / 2, s / 2, s / 2, 0, 7); x.fill(); x.globalAlpha = 1;
+  x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '800 ' + s * 0.17 + 'px ui-rounded,system-ui,sans-serif'; x.fillText(text, s / 2, s * 0.8);
+  if (small) { x.font = '700 ' + s * 0.07 + 'px ui-monospace,Menlo,monospace'; x.globalAlpha = 0.7; x.fillText(small, s / 2, s * 0.92); x.globalAlpha = 1; }
+};
+
+function setup(Lv, ctx) {
+  const C = ctx.chapter, ink = toy.night ? C.pal.night.accent : C.pal.day.ink;
+  const drag = !Lv.make;
+  const laid = rows(shuffled(Lv.coins, ctx.n + 3).map((v, i) => piece(v, i)), 0);
+  const coins = laid.list.map((p) => toy.add(Object.assign(p, { drag })));
+
+  if (Lv.make) {                                              // press to choose, press again to put back
+    const chosen = () => coins.filter((c) => c.sel);
+    const paint = () => {
+      const s = sum(chosen()), n = chosen().length;
+      toy.setStatus(s + ' of ' + Lv.make + (Lv.max ? ' · ' + n + ' of ' + Lv.max + (Lv.max === 1 ? ' piece' : ' pieces') : ''));
+      if (s === Lv.make && (!Lv.max || n <= Lv.max)) return ctx.win();
+      if (s === Lv.make && Lv.max) toy.say('Right amount. Too many pieces.');
+      else if (s > Lv.make) toy.say('Over by ' + (s - Lv.make) + '.', 1300);
+    };
+    const flip = (it) => { it.sel = !it.sel; it.target = it.sel ? 0.5 : 0; toy.glow(it, '#fff2c0', it.sel ? 0.3 : 0); paint(); };
+    paint();
+    return { press: flip, auto: () => { coins.filter((c) => c.sel).forEach(flip); subset(coins, Lv.make).forEach(flip); } };
+  }
+
+  /* drag levels: one plate to fill, a plate per kind, or plates to make equal */
+  const kinds = [...new Set(Lv.coins)].sort((a, b) => a - b);
+  const n = Lv.plate ? 1 : Lv.sort ? kinds.length : Lv.share;
+  const R = Lv.sort ? Math.min(1.15, 3.1 / Math.min(n, 3)) : n === 1 ? 1.9 : n === 2 ? 1.55 : 1.1;
+  const perRow = Lv.sort && n > 3 ? 3 : n, z0 = laid.zEnd + R - 0.1;
+  const plates = Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row * perRow), col = i % perRow;
+    return toy.addSlot({ x: (col - (inRow - 1) / 2) * (R * 2 + 0.3), z: z0 + row * (R * 2 + 0.3), r: R, color: ink, fill: 0, label: Lv.sort ? 'Plate for ' + kinds[i] : 'Plate ' + (i + 1), face: plateFace('', '', ink), data: { kind: kinds[i], i } });
+  });
+  const on = (pl) => coins.filter((c) => c.plate === pl);
+  const arrange = (pl) => { const list = on(pl); list.forEach((c, i) => { const a = i / list.length * Math.PI * 2 - Math.PI / 2, rr = list.length === 1 ? 0 : Math.min(pl.r * 0.5, 0.3 + list.length * 0.09); toy.moveTo(c, pl.x + Math.cos(a) * rr, pl.z - pl.r * 0.16 + Math.sin(a) * rr * 0.8); }); };
+  const paint = () => {
+    plates.forEach((pl) => {
+      const s = sum(on(pl));
+      toy.redrawSlot(pl, plateFace(Lv.sort ? String(pl.data.kind) : String(s), Lv.plate ? 'OF ' + Lv.plate : Lv.sort ? 'ONLY' : '', ink));
+    });
+    const placed = coins.filter((c) => c.plate).length;
+    if (Lv.plate) { const s = sum(on(plates[0])); toy.setStatus(s + ' of ' + Lv.plate); if (s === Lv.plate) return ctx.win(); if (s > Lv.plate) toy.say('Over by ' + (s - Lv.plate) + '. Carry one back.', 1500); }
+    else { toy.setStatus(placed + ' of ' + coins.length + ' placed'); toy.setPips(placed, coins.length);
+      if (placed === coins.length) { if (Lv.sort || plates.every((pl) => sum(on(pl)) === sum(on(plates[0])))) return ctx.win(); toy.say('Not equal yet. Move one across.', 1700); } }
+  };
+  const drop = (it, pl) => {
+    const from = it.plate;
+    if (pl && Lv.sort && pl.data.kind !== it.data.v) { toy.say('That plate is for ' + pl.data.kind + '.', 1400); pl = from || null; }
+    it.plate = pl || null;
+    if (!pl) toy.home(it); else toy.sound.play('pop', it.note);
+    if (from && from !== pl) arrange(from); if (pl) arrange(pl);
+    paint();
+  };
+  paint();
+  return { drop, auto: () => {
+    coins.forEach((c) => { if (c.plate) drop(c, null); });
+    if (Lv.plate) subset(coins, Lv.plate).forEach((c) => drop(c, plates[0]));
+    else if (Lv.sort) coins.forEach((c) => drop(c, plates[kinds.indexOf(c.data.v)]));
+    else { const a = split(coins, n); coins.forEach((c, i) => drop(c, plates[a[i]])); }
+  } };
+}
+
+/* unlimited boards: a fresh till every time, always solvable because it is built backwards from an answer */
+function endless(k) {
+  const rnd = (n) => Math.floor(Math.random() * n), pick = (a) => a[rnd(a.length)];
+  const kinds = k < 4 ? [1, 5, 10, 25] : k < 10 ? [1, 5, 10, 25, 50] : [1, 5, 10, 25, 50, 100];
+  const some = (n) => Array.from({ length: n }, () => pick(kinds));
+  const mode = ['make', 'plate', 'sort', 'share', 'fewest'][k % 5], size = Math.min(11, 5 + Math.floor(k / 3));
+  const words = ['Odd change', 'The drawer', 'A fresh till', 'Whatever is left', 'Pocket', 'The jar', 'Loose'];
+  const base = { name: pick(words), pal: PAL[k % 5] };
+  if (mode === 'sort') return Object.assign(base, { line: 'Like with like.', coins: some(size), sort: 1 });
+  if (mode === 'share') { const n = k > 8 && rnd(2) ? 3 : 2, each = (2 + rnd(Math.min(16, 3 + k))) * 5, coins = [];
+    for (let p = 0; p < n; p++) { let left = each; while (left > 0) { const c = pick(kinds.filter((v) => v <= left && v !== 1)); coins.push(c); left -= c; } }
+    return Object.assign(base, { line: 'Make the plates equal. Use everything.', coins, share: n }); }
+  const coins = some(size), answer = coins.filter(() => rnd(2)); if (!answer.length) answer.push(coins[0]);
+  const total = answer.reduce((a, b) => a + b, 0);
+  if (mode === 'plate') return Object.assign(base, { line: 'Carry ' + total + ' to the plate.', coins, plate: total });
+  if (mode === 'fewest') { const fake = coins.map((v) => ({ data: { v } })); return Object.assign(base, { line: 'Make ' + total + ' with as few as you can.', coins, make: total, max: subset(fake, total).length }); }
+  return Object.assign(base, { line: 'Make ' + total + '.', coins, make: total });
+}
+createBook(toy, { chapters, setup, endless, title: 'Money', endTitle: 'All fifty.' }).start();
+</script>
+</body>
+</html>

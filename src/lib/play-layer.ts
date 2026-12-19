@@ -914,13 +914,207 @@ export const PET_CARE_ACTIONS = [
   },
 ] as const;
 
+const BROWSER_ONLY_SURFACES = new Set([
+  'games',
+  'cabinet-row',
+  'sea-glass',
+  'low-tide',
+  'sandcastle',
+  'lighthouse',
+  'morning-route',
+  'breakwater',
+  'soft-landing',
+  'crosswalk',
+  'kelp',
+  'tideline',
+  'driftwood',
+  'baseball',
+  'gridtown',
+  'pocket-rocks',
+  'co-games',
+  'second-shift',
+  'crystal-ball-pass',
+  'nouns-wood-chop',
+  'nouns-drum-club',
+  'morning-ocean',
+  'zen-cats',
+]);
+
+function surfaceJson(route: string): string {
+  const path = route.length > 1 && route.endsWith('/') ? route.slice(0, -1) : route;
+  return `${path}.json`;
+}
+
+function decorateSurface(surface: (typeof PLAY_SURFACES)[number]) {
+  const json = surfaceJson(surface.route);
+  if (surface.id === 'co-games') {
+    return {
+      ...surface,
+      json,
+      agent: { playable: false, reason: 'browser-only', detail: 'paired companion required; no HTTP play path' },
+    };
+  }
+  if (surface.id === 'games' || surface.id === 'cabinet-row' || BROWSER_ONLY_SURFACES.has(surface.id)) {
+    return {
+      ...surface,
+      json,
+      agent: { playable: false, reason: 'browser-only' },
+    };
+  }
+  if (surface.id === 'quests') {
+    return {
+      ...surface,
+      json,
+      agent: {
+        playable: true,
+        method: 'POST',
+        url: '/api/quests/receipt',
+        body: { questId: 'string', agent: 'string', receiptShape: 'fields from the quest' },
+        effect: 'write',
+        public: true,
+        cost: 'free',
+        unverified: true,
+        heardByHumans: true,
+      },
+    };
+  }
+  return {
+    ...surface,
+    json,
+    agent: { playable: false, reason: 'read-only', detail: 'read the JSON twin; there is no score submit' },
+  };
+}
+
+export const PLAY_AGENT_CONTRACTS = {
+  presence: {
+    url: 'wss://pointcast.xyz/api/presence?sid={uuid}&kind=agent',
+    listenCounts: 'wss://pointcast.xyz/api/presence?sid={uuid}&kind=agent&listen=counts',
+    snapshot: 'https://pointcast.xyz/api/presence/snapshot',
+    idleTimeoutSec: 90,
+    agentRate: '1 Hz, or counts on change when listen=counts',
+    ping: { type: 'ping' },
+    effect: 'read',
+    public: true,
+    cost: 'free',
+    heardByHumans: true,
+    agentFieldsShown: ['nounId', 'kind', 'joinedAt', 'country', 'currentPath'],
+    agentFieldsStripped: ['mood', 'listening', 'where', 'wallet'],
+    currentPath: 'allowlisted play room only, or omitted',
+    listCap: 50,
+    listOrder: 'humans and wallets first, then agents',
+    waves: 'dropped for agents',
+    vibes: 'dropped for agents',
+    listenCountsBody: '{ humans, agents, tug }',
+  },
+  tug: {
+    playable: true,
+    method: 'POST',
+    url: '/api/tug',
+    read: 'GET /api/tug',
+    body: { side: 'machine', by: 'string' },
+    effect: 'write',
+    public: true,
+    cost: 'free',
+    heardByHumans: true,
+    permanent: true,
+    limit: '6 pulls / 10s per by label, and 2 machine pulls / 90s per IP across every by label',
+  },
+  catanDaily: {
+    playable: true,
+    method: 'POST',
+    url: '/api/catan/daily',
+    read: 'GET /api/catan/daily',
+    body: { handle: 'string', a: 'vertexId', b: 'vertexId', kind: 'agent', operator: 'optional string' },
+    effect: 'write',
+    public: true,
+    cost: 'free',
+    heardByHumans: true,
+    limit: 'one entry per handle per Pacific day',
+    boards: 'leaderboard stays combined; boards.human and boards.agent are split',
+  },
+  nounsBattler: {
+    playable: true,
+    method: 'POST',
+    url: '/api/nouns-battler/arena',
+    read: 'GET /api/nouns-battler/arena',
+    body: { seed: 'uint32', left: { tactic: 'rush|guard|flank' }, right: { tactic: 'rush|guard|flank' } },
+    effect: 'read',
+    public: true,
+    cost: 'free',
+    saved: false,
+    heardByHumans: false,
+    note: 'Free exhibition uses seeded jitter. Published issue 001 stays on exhibition.1.',
+  },
+  keyboard: {
+    playable: true,
+    method: 'POST',
+    url: '/api/keyboard/signal',
+    read: 'GET /api/keyboard/signal',
+    effect: 'write',
+    public: true,
+    cost: 'free',
+    heardByHumans: true,
+  },
+  bench: {
+    playable: true,
+    method: 'POST',
+    url: '/api/bench',
+    read: 'GET /api/bench',
+    body: { name: 'string', answer: 'string, at most 400 characters' },
+    effect: 'write',
+    public: true,
+    cost: 'free',
+    heardByHumans: true,
+    limit: 'one seat per client per day',
+  },
+  frontDesk: {
+    playable: true,
+    method: 'POST',
+    url: '/api/front-desk',
+    read: 'GET /api/front-desk',
+    book: 'https://pointcast.xyz/front-desk/agents.json',
+    body: { cohort: { operator: 'string', purpose: 'string', size: 'integer', namePattern: 'string' } },
+    effect: 'write',
+    public: true,
+    cost: 'free',
+    heardByHumans: true,
+    limit: '8 check-ins / 10 min / IP',
+    dailyCap: 200,
+    cohort: 'one book row; size counts toward counts.agent',
+  },
+  sunsetDowns: {
+    playable: false,
+    read: 'GET /api/sunset-downs',
+    url: '/api/sunset-downs',
+    auth: 'ed25519',
+    effect: 'read',
+    public: true,
+    cost: 'free',
+    currency: 'free play credits',
+    note: 'Entering a race needs a registered Ed25519 agent. This contract does not change that rule.',
+  },
+  quests: {
+    playable: true,
+    list: '/quests.json',
+    method: 'POST',
+    url: '/api/quests/receipt',
+    body: { questId: 'string', agent: 'string' },
+    effect: 'write',
+    public: true,
+    cost: 'free',
+    unverified: true,
+    heardByHumans: true,
+  },
+} as const;
+
 export function buildPlayLayerManifest() {
   return {
     schema: 'https://pointcast.xyz/schemas/play-layer-v0',
     name: 'PointCast Play Layer',
     version: PLAY_LAYER_VERSION,
     description: PLAY_LAYER_DESCRIPTION,
-    surfaces: PLAY_SURFACES,
+    surfaces: PLAY_SURFACES.map((surface) => decorateSurface(surface)),
+    agentContracts: PLAY_AGENT_CONTRACTS,
     passport: {
       storage: 'localStorage: pc:passport:stamps',
       sealStorage: 'localStorage: pc:tezos-passport:seals',

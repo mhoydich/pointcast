@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Froggos: Roll Call · carry each froggo to its pad · PointCast</title>
+<meta name="description" content="Pick up a froggo to learn its name, then carry it to the pad with that name. Eight rounds from the hundred El Segundo Froggos.">
+<link rel="canonical" href="https://pointcast.xyz/toys/froggos/roll-call/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Froggos: Roll Call · carry each froggo to its pad · PointCast">
+<meta property="og:description" content="Pick up a froggo to learn its name, then carry it to the pad with that name. Eight rounds from the hundred El Segundo Froggos.">
+<meta property="og:url" content="https://pointcast.xyz/toys/froggos/roll-call/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/froggo-roll.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Froggos: Roll Call · carry each froggo to its pad · PointCast">
+<meta name="twitter:description" content="Pick up a froggo to learn its name, then carry it to the pad with that name. Eight rounds from the hundred El Segundo Froggos.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/froggo-roll.jpg">
+<meta name="theme-color" content="#d7efe4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook } from '/toys/press/book.js';
+
+const PAL = { day: { bg: '#dff3e8', bg2: '#aedbc8', ink: '#10243b', accent: '#2f9e6e' }, night: { bg: '#10243b', bg2: '#081424', ink: '#eaf6ef', accent: '#6fd3a2' } };
+let catalog = [];
+try { catalog = await (await fetch('/froggos/catalog.json')).json(); } catch (e) { /* offline */ }
+if (!catalog.length) catalog = Array.from({ length: 100 }, (_, i) => [String(i + 1).padStart(3, '0'), 'Froggo ' + (i + 1), '', '', '']);
+
+const LV = [
+  ['Three at the pond', 'Pick one up to learn its name. Then carry it to its pad.', 3],
+  ['Three more', 'The hat is the clue. You will start to know them.', 3],
+  ['Four', 'A wrong pad just sends it home.', 4],
+  ['Four more', 'Each one has a line about its day. Set it down to read it.', 4],
+  ['Five', 'Five. Two rows now.', 5],
+  ['Five more', 'Some of them share a last name. Look twice.', 5],
+  ['Six', 'Six. Take your time, they like being carried.', 6],
+  ['Full pond', 'Six more, and that is roll call.', 6]
+];
+const chapters = [{ name: 'Roll call', rule: '', color: '#2f9e6e', pal: PAL,
+  after: 'Everyone is on a pad. There are a hundred of them, so the pond will look different next time.',
+  levels: LV.map(([name, line, count]) => ({ name, line, count })) }];
+const LINKS = [{ id: 'froggos', label: 'Froggos', href: '/toys/froggos/' }, { id: 'froggo-roll', label: 'Roll Call', href: '/toys/froggos/roll-call/' }, { id: 'press', label: 'Press', href: '/toys/press/' }];
+const toy = createToy({ id: 'froggo-roll', title: 'Roll Call', mist: 0.3, gloss: true, room: true, links: LINKS, palette: PAL });
+
+const padFace = (name, ink) => (x, s) => {
+  x.clearRect(0, 0, s, s); x.fillStyle = '#4fb27c'; x.beginPath(); x.arc(s / 2, s / 2, s / 2, 0, 7); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = s * 0.012; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.3; x.beginPath(); x.moveTo(s / 2, s / 2); x.lineTo(s / 2 + Math.cos(a) * s * 0.46, s / 2 + Math.sin(a) * s * 0.46); x.stroke(); }
+  x.fillStyle = '#0d2a1c'; x.textAlign = 'center'; x.textBaseline = 'middle'; const [a, ...b] = name.split(' ');
+  x.font = '800 ' + s * 0.125 + 'px ui-rounded,system-ui,sans-serif'; x.fillText(a, s / 2, s * (b.length ? 0.74 : 0.8)); if (b.length) x.fillText(b.join(' '), s / 2, s * 0.87);
+};
+function setup(L, ctx) {
+  const pool = catalog.slice(), hand = [];
+  while (hand.length < L.count) hand.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  const n = L.count, per = n > 4 ? 3 : n, gap = 1.75;
+  const at = (i, z0) => { const row = Math.floor(i / per), inRow = Math.min(per, n - row * per); return { x: (i % per - (inRow - 1) / 2) * gap, z: z0 + row * gap }; };
+  const rowsN = Math.ceil(n / per);
+  const frogs = hand.map((f, i) => toy.add(Object.assign(at(i, 0), { label: f[1], shape: 'key', w: 1.5, d: 1.5, h: 0.5, color: '#53c4d8', face: '/froggos/art/' + f[0] + '.svg', latch: false, drag: true, voice: null, burst: false, enter: true, data: f })));
+  const order = hand.map((_, i) => i).sort(() => Math.random() - 0.5);
+  const pads = order.map((fi, i) => toy.addSlot(Object.assign(at(i, rowsN * gap + 0.45), { r: 0.82, color: '#ffffff', label: 'Pad for ' + hand[fi][1], face: padFace(hand[fi][1]), data: hand[fi] })));
+  const paint = () => { const d = frogs.filter((f) => f.pad).length; toy.setStatus(d + ' of ' + n + ' seated'); toy.setPips(d, n); };
+  paint();
+  const drop = (it, pad) => {
+    if (!pad) { toy.home(it); return; }
+    if (pad.data !== it.data) { toy.home(it); toy.sound.play('key'); toy.say('That pad is for ' + pad.data[1] + '.', 1500); return; }
+    it.pad = pad; toy.moveTo(it, pad.x, pad.z - 0.12); toy.enable(it, false); pad.button.disabled = true;
+    toy.sound.play('ribbit', frogs.indexOf(it)); toy.burst(it, 5); toy.say(it.data[4] || it.data[1], 3200); paint();
+    if (frogs.every((f) => f.pad)) ctx.win();
+  };
+  return { grab: (it) => toy.say(it.data[1] + (it.data[3] ? ' · ' + it.data[3] : ''), 2200), drop, auto: () => frogs.forEach((f) => { if (!f.pad) drop(f, pads.find((p) => p.data === f.data)); }) };
+}
+const endless = (k) => ({ name: 'Another pond', line: 'Six more from the hundred.', count: 6 });
+createBook(toy, { chapters, setup, endless, title: 'Roll Call', endTitle: 'All seated.', links: LINKS }).start();
+</script>
+</body>
+</html>

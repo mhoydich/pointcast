@@ -20,7 +20,9 @@ test.after(() => close());
 
 test('shop-court: upcoming is oldest-date-first, all status upcoming', () => {
   const { upcoming } = courtLane(PADDLES, REGISTER_STATS.asOf);
-  assert.ok(upcoming.length > 0, 'fixture has at least one upcoming paddle');
+  // Live data, not a fixture: on 2026-12-17 every paddle the register had as upcoming had shipped,
+  // so the lane can be empty. Whatever it holds must still be upcoming and in date order.
+  if (!upcoming.length) assert.ok(PADDLES.every((p) => p.status !== 'upcoming'), 'empty lane only when nothing is upcoming');
   for (const row of upcoming) assert.equal(row.status, 'upcoming');
   const dates = upcoming.map((r) => r.date);
   assert.deepEqual(dates, [...dates].sort(), 'upcoming sorted oldest-first');

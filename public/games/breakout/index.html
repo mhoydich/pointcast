@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Breakout · PointCast Arcade</title>
+  <meta name="description" content="Classic 1976 Atari-style Breakout: eight rainbow rows, speed escalation, ceiling paddle shrink, and crisp arcade bleeps." />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: #0c0d10;
+      color: #f3f2ec;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+    .shell { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.08em; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #9ca3af; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link {
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #383e50;
+      background: #222634;
+      color: #f3f2ec;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    button:hover, .nav-link:hover { background: #2d3346; }
+    .hud {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      font-size: 12px;
+    }
+    .hud .lbl { color: #9ca3af; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #2b2f3c;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+    .crt {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+        rgba(0,0,0,0.28) 3px, rgba(0,0,0,0.28) 4px
+      );
+    }
+    .legend {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #9ca3af;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .legend strong { color: #f3f2ec; }
+    @media (max-width: 520px) {
+      .hud { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>BREAKOUT</h1>
+        <p>1976 Arcade Tribute · 8 rainbow rows, speed ramp &amp; ceiling paddle shrink</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/">← GAMES</a>
+        <a class="nav-link" href="/games/arkanoid/">ARKANOID →</a>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">0000</div></div>
+      <div><div class="lbl">High</div><div id="hudHigh" class="val">0000</div></div>
+      <div><div class="lbl">Balls</div><div id="hudBalls" class="val">3</div></div>
+      <div><div class="lbl">Wall</div><div id="hudWall" class="val">1</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="c" width="320" height="240"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> Mouse / Touch drag, or <strong>← / →</strong> (A / D) · <strong>Space</strong> to serve · <strong>P</strong> pause · <strong>M</strong> mute</div>
+      <div><strong>Scoring:</strong> Yellow 1 · Green 3 · Orange 5 · Red 7 (breaks ceiling = half paddle!)</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const W = 320, H = 240;
+
+    const hudScore = document.getElementById('hudScore');
+    const hudHigh = document.getElementById('hudHigh');
+    const hudBalls = document.getElementById('hudBalls');
+    const hudWall = document.getElementById('hudWall');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    let audioCtx = null;
+    let sfxOn = true;
+    let crtOn = true;
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem('pc_breakout_high') || '0', 10) || 0; } catch (_) {}
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    function beep(freq, dur = 0.055, vol = 0.09, type = 'square') {
+      if (!sfxOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    const ROW_SPEC = [
+      { color: '#e53935', pts: 7, freq: 784 },
+      { color: '#e53935', pts: 7, freq: 740 },
+      { color: '#fb8c00', pts: 5, freq: 659 },
+      { color: '#fb8c00', pts: 5, freq: 622 },
+      { color: '#43a047', pts: 3, freq: 523 },
+      { color: '#43a047', pts: 3, freq: 494 },
+      { color: '#fdd835', pts: 1, freq: 415 },
+      { color: '#fdd835', pts: 1, freq: 392 }
+    ];
+
+    const COLS = 14;
+    const ROWS = 8;
+    const WALL_T = 8;
+    const TOP_Y = 34;
+    const BRICK_W = (W - WALL_T * 2) / COLS;
+    const BRICK_H = 8;
+
+    const state = {
+      phase: 'title', // title | serve | playing | paused | gameover
+      score: 0,
+      balls: 3,
+      wall: 1,
+      hits: 0,
+      hitOrange: false,
+      hitRed: false,
+      shrunk: false,
+      tick: 0,
+      paddle: { x: W / 2, w: 46, h: 6, y: H - 18 },
+      ball: { x: W / 2, y: H - 26, vx: 0, vy: 0, r: 3, speed: 2.35 },
+      bricks: []
+    };
+
+    const keys = { left: false, right: false };
+
+    function buildBricks() {
+      state.bricks = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          state.bricks.push({
+            r, c,
+            x: WALL_T + c * BRICK_W + 1,
+            y: TOP_Y + r * (BRICK_H + 1),
+            w: BRICK_W - 2,
+            h: BRICK_H - 1,
+            alive: true,
+            color: ROW_SPEC[r].color,
+            pts: ROW_SPEC[r].pts,
+            freq: ROW_SPEC[r].freq
+          });
+        }
+      }
+    }
+
+    function updateSpeed() {
+      let spd = 2.35 + (state.wall - 1) * 0.25;
+      if (state.hits >= 4) spd += 0.35;
+      if (state.hits >= 12) spd += 0.4;
+      if (state.hitOrange) spd += 0.35;
+      if (state.hitRed) spd += 0.4;
+      spd = Math.min(spd, 4.9);
+      state.ball.speed = spd;
+      const cur = Math.hypot(state.ball.vx, state.ball.vy);
+      if (cur > 0) {
+        state.ball.vx = (state.ball.vx / cur) * spd;
+        state.ball.vy = (state.ball.vy / cur) * spd;
+      }
+    }
+
+    function resetBall(toServe = true) {
+      state.hits = 0;
+      state.hitOrange = false;
+      state.hitRed = false;
+      state.ball.speed = 2.35 + (state.wall - 1) * 0.25;
+      state.ball.x = state.paddle.x;
+      state.ball.y = state.paddle.y - 6;
+      state.ball.vx = 0;
+      state.ball.vy = 0;
+      state.phase = toServe ? 'serve' : 'playing';
+    }
+
+    function launchBall() {
+      const angle = (-Math.PI / 2) + (Math.random() * 0.7 - 0.35);
+      state.ball.vx = Math.cos(angle) * state.ball.speed;
+      state.ball.vy = Math.sin(angle) * state.ball.speed;
+      state.phase = 'playing';
+      beep(440, 0.06);
+    }
+
+    function startNewGame() {
+      initAudio();
+      state.score = 0;
+      state.balls = 3;
+      state.wall = 1;
+      state.shrunk = false;
+      state.paddle.w = 46;
+      state.paddle.x = W / 2;
+      buildBricks();
+      resetBall(true);
+      launchBall();
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = String(state.score).padStart(4, '0');
+      hudHigh.textContent = String(highScore).padStart(4, '0');
+      hudBalls.textContent = String(Math.max(0, state.balls));
+      hudWall.textContent = String(state.wall);
+    }
+
+    function addScore(pts) {
+      state.score += pts;
+      if (state.score > highScore) {
+        highScore = state.score;
+        try { localStorage.setItem('pc_breakout_high', String(highScore)); } catch (_) {}
+      }
+      updateHUD();
+    }
+
+    function update() {
+      state.tick++;
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') return;
+
+      const p = state.paddle;
+      const moveSpd = 4.4;
+      if (keys.left) p.x -= moveSpd;
+      if (keys.right) p.x += moveSpd;
+      p.x = Math.max(WALL_T + p.w / 2, Math.min(W - WALL_T - p.w / 2, p.x));
+
+      const b = state.ball;
+      if (state.phase === 'serve') {
+        b.x = p.x;
+        b.y = p.y - 6;
+        return;
+      }
+
+      // Sub-stepped movement to prevent tunneling at high speed
+      const steps = 2;
+      for (let s = 0; s < steps; s++) {
+        b.x += b.vx / steps;
+        b.y += b.vy / steps;
+
+        // Side walls
+        if (b.x - b.r <= WALL_T) {
+          b.x = WALL_T + b.r;
+          b.vx = Math.abs(b.vx);
+          beep(260, 0.04, 0.07);
+        } else if (b.x + b.r >= W - WALL_T) {
+          b.x = W - WALL_T - b.r;
+          b.vx = -Math.abs(b.vx);
+          beep(260, 0.04, 0.07);
+        }
+
+        // Top ceiling (classic paddle shrink!)
+        if (b.y - b.r <= WALL_T) {
+          b.y = WALL_T + b.r;
+          b.vy = Math.abs(b.vy);
+          beep(320, 0.05, 0.08);
+          if (!state.shrunk) {
+            state.shrunk = true;
+            p.w = 24;
+          }
+        }
+
+        // Paddle collision
+        if (
+          b.vy > 0 &&
+          b.y + b.r >= p.y &&
+          b.y - b.r <= p.y + p.h &&
+          b.x + b.r >= p.x - p.w / 2 &&
+          b.x - b.r <= p.x + p.w / 2
+        ) {
+          const hitPos = Math.max(-1, Math.min(1, (b.x - p.x) / (p.w / 2)));
+          const bounceAngle = hitPos * (Math.PI * 0.37); // max ~66 deg
+          b.vx = Math.sin(bounceAngle) * b.speed;
+          b.vy = -Math.cos(bounceAngle) * b.speed;
+          b.y = p.y - b.r - 0.1;
+          state.hits++;
+          updateSpeed();
+          beep(360, 0.05, 0.08);
+        }
+
+        // Brick collision
+        for (const br of state.bricks) {
+          if (!br.alive) continue;
+          if (
+            b.x + b.r >= br.x && b.x - b.r <= br.x + br.w &&
+            b.y + b.r >= br.y && b.y - b.r <= br.y + br.h
+          ) {
+            br.alive = false;
+            const overlapL = (b.x + b.r) - br.x;
+            const overlapR = (br.x + br.w) - (b.x - b.r);
+            const overlapT = (b.y + b.r) - br.y;
+            const overlapB = (br.y + br.h) - (b.y - b.r);
+            if (Math.min(overlapL, overlapR) < Math.min(overlapT, overlapB)) {
+              b.vx = -b.vx;
+            } else {
+              b.vy = -b.vy;
+            }
+            if (br.r <= 3) state.hitOrange = true;
+            if (br.r <= 1) state.hitRed = true;
+            state.hits++;
+            updateSpeed();
+            addScore(br.pts);
+            beep(br.freq, 0.055, 0.09);
+            break;
+          }
+        }
+      }
+
+      // Check wall cleared
+      if (state.bricks.every(br => !br.alive)) {
+        state.wall++;
+        state.shrunk = false;
+        state.paddle.w = 46;
+        buildBricks();
+        resetBall(true);
+        beep(523, 0.08); setTimeout(() => beep(659, 0.08), 85); setTimeout(() => beep(784, 0.14), 170);
+        updateHUD();
+        return;
+      }
+
+      // Missed ball
+      if (b.y - b.r > H) {
+        state.balls--;
+        beep(150, 0.25, 0.12, 'sawtooth');
+        updateHUD();
+        if (state.balls <= 0) {
+          state.phase = 'gameover';
+        } else {
+          resetBall(true);
+        }
+      }
+    }
+
+    function drawOverlay(title, sub, prompt) {
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.fillRect(36, 74, W - 72, 96);
+      ctx.strokeStyle = '#fdd835';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(36, 74, W - 72, 96);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fdd835';
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText(title, W / 2, 104);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '11px monospace';
+      ctx.fillText(sub, W / 2, 128);
+      if (Math.floor(state.tick / 24) % 2 === 0) {
+        ctx.fillStyle = '#4fc3f7';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(prompt, W / 2, 152);
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+
+      // Classic grey arcade frame walls
+      ctx.fillStyle = '#cfd4dc';
+      ctx.fillRect(0, 0, W, WALL_T);
+      ctx.fillRect(0, 0, WALL_T, H);
+      ctx.fillRect(W - WALL_T, 0, WALL_T, H);
+
+      // Bricks
+      for (const br of state.bricks) {
+        if (!br.alive) continue;
+        ctx.fillStyle = br.color;
+        ctx.fillRect(Math.round(br.x), Math.round(br.y), Math.round(br.w), Math.round(br.h));
+      }
+
+      // Paddle
+      const p = state.paddle;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(Math.round(p.x - p.w / 2), Math.round(p.y), Math.round(p.w), p.h);
+
+      // Ball
+      const b = state.ball;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(b.x - b.r), Math.round(b.y - b.r), b.r * 2, b.r * 2);
+
+      if (state.phase === 'title') {
+        drawOverlay('BREAKOUT', 'CLEAR ALL 8 RAINBOW ROWS', 'PRESS SPACE OR TAP TO START');
+      } else if (state.phase === 'serve') {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fdd835';
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText('PRESS SPACE OR TAP TO SERVE', W / 2, H - 40);
+      } else if (state.phase === 'paused') {
+        drawOverlay('PAUSED', `SCORE ${state.score} · WALL ${state.wall}`, 'PRESS P TO RESUME');
+      } else if (state.phase === 'gameover') {
+        drawOverlay('GAME OVER', `FINAL SCORE: ${state.score}`, 'PRESS SPACE OR TAP TO PLAY AGAIN');
+      }
+    }
+
+    function setPaddleFromClientX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = ((clientX - rect.left) / rect.width) * W;
+      const p = state.paddle;
+      p.x = Math.max(WALL_T + p.w / 2, Math.min(W - WALL_T - p.w / 2, nx));
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (state.phase === 'playing' || state.phase === 'serve') {
+        setPaddleFromClientX(e.clientX);
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      setPaddleFromClientX(e.clientX);
+      if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+      else if (state.phase === 'serve') launchBall();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); keys.left = true; }
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); keys.right = true; }
+      else if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        initAudio();
+        if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+        else if (state.phase === 'serve') launchBall();
+      } else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() {
+      sfxOn = !sfxOn;
+      muteBtn.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF';
+    }
+
+    crtBtn.addEventListener('click', () => {
+      crtOn = !crtOn;
+      crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF';
+      crtLayer.style.display = crtOn ? 'block' : 'none';
+    });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    buildBricks();
+    updateHUD();
+
+    let last = 0, acc = 0;
+    const STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100);
+      last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

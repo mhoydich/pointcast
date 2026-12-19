@@ -559,11 +559,15 @@ export async function handleReceiptRequest(
   try {
     const response = await fetch(`${facilitator}/settle`, {
       method: 'POST',
-      redirect: 'error',
+      // Pages runtimes can reject redirect: 'error' before sending the request.
+      redirect: 'manual',
       signal: AbortSignal.timeout(15_000),
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ x402Version: X402_VERSION, paymentPayload: payload, paymentRequirements: required }),
     });
+    if (response.status >= 300 && response.status < 400) {
+      throw new Error('facilitator settlement redirect refused');
+    }
     const decoded: unknown = JSON.parse(await readBoundedText(response));
     if (!isJsonRecord(decoded)) throw new Error('facilitator settlement response is not an object');
     const settle = decoded;

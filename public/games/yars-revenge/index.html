@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Yars' Revenge · PointCast Arcade</title>
+  <meta name="description" content="Classic Atari 2600-style Yars' Revenge: Neutral Zone static shimmer, destructible Qotile shield, Zorlon Cannon, homing Destroyer Missile, launching Swirl, and TIA synth." />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: #0c0d10;
+      color: #f3f2ec;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+    .shell { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.08em; color: #fcd83c; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #9ca3af; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link {
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #383e50;
+      background: #222634;
+      color: #f3f2ec;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    button:hover, .nav-link:hover { background: #2d3346; }
+    .hud {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      font-size: 12px;
+    }
+    .hud .lbl { color: #9ca3af; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #2b2f3c;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+    .crt {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+        rgba(0,0,0,0.28) 3px, rgba(0,0,0,0.28) 4px
+      );
+    }
+    .touch-deck {
+      display: none;
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      user-select: none;
+    }
+    .dpad { display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; }
+    .touch-btn { height: 44px; justify-content: center; font-size: 14px; }
+    .fire-btn {
+      min-width: 108px;
+      height: 64px;
+      justify-content: center;
+      background: #e44434;
+      border-color: #f87171;
+      color: #fff;
+      font-size: 14px;
+    }
+    .legend {
+      background: #16181f;
+      border: 1px solid #2b2f3c;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .legend strong { color: #f3f2ec; }
+    @media (max-width: 640px) {
+      .hud { grid-template-columns: repeat(3, 1fr); }
+      .touch-deck { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>YARS' REVENGE</h1>
+        <p>Atari 2600 Tribute · Shoot or nibble the shield, charge the Zorlon Cannon, destroy the Qotile</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/">← GAMES</a>
+        <a class="nav-link" href="/games/breakout/">BREAKOUT</a>
+        <a class="nav-link" href="/games/arkanoid/">ARKANOID</a>
+        <button id="modeBtn">MODE: CLASSIC</button>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">000000</div></div>
+      <div><div class="lbl">High</div><div id="hudHigh" class="val">000000</div></div>
+      <div><div class="lbl">Wave</div><div id="hudWave" class="val">1</div></div>
+      <div><div class="lbl">Lives</div><div id="hudLives" class="val">4</div></div>
+      <div><div class="lbl">Zorlon</div><div id="hudZorlon" class="val">0 / 4</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="gameCanvas" width="320" height="240"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="touch-deck">
+      <div class="dpad">
+        <div></div>
+        <button data-dir="up" class="touch-btn">▲</button>
+        <div></div>
+        <button data-dir="left" class="touch-btn">◀</button>
+        <button data-dir="down" class="touch-btn">▼</button>
+        <button data-dir="right" class="touch-btn">▶</button>
+      </div>
+      <button id="touchFire" class="fire-btn">FIRE</button>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> Arrows / WASD to fly (wraps top/bottom) · Space / Z / J to fire · P pause · M mute</div>
+      <div><strong>Zorlon Cannon:</strong> Shoot (69 pts) or nibble (169 pts) shield cells to charge. Fire from left wall and dodge your own blast!</div>
+      <div><strong>Neutral Zone &amp; Swirl:</strong> Static band blocks the Destroyer Missile (no firing inside), but the Swirl hunts everywhere (2,000 pts mid-air).</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = 320, H = 240;
+
+    const hudScore = document.getElementById('hudScore');
+    const hudHigh = document.getElementById('hudHigh');
+    const hudWave = document.getElementById('hudWave');
+    const hudLives = document.getElementById('hudLives');
+    const hudZorlon = document.getElementById('hudZorlon');
+    const modeBtn = document.getElementById('modeBtn');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    const PALETTE = ['#e44434','#fc7c24','#fcd83c','#74d83c','#34c8b8','#4888fc','#9858fc','#f050b8'];
+
+    let audioCtx = null, sfxEnabled = true, buzzOsc = null, buzzGain = null;
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (!buzzOsc && audioCtx) {
+        buzzOsc = audioCtx.createOscillator();
+        buzzGain = audioCtx.createGain();
+        buzzOsc.type = 'sawtooth';
+        buzzOsc.frequency.value = 58;
+        buzzGain.gain.value = 0;
+        buzzOsc.connect(buzzGain);
+        buzzGain.connect(audioCtx.destination);
+        buzzOsc.start();
+      }
+    }
+    function setWingBuzz(active, speedBoost) {
+      if (!audioCtx || !buzzGain || !buzzOsc) return;
+      const now = audioCtx.currentTime;
+      if (!sfxEnabled || !active) buzzGain.gain.setTargetAtTime(0, now, 0.03);
+      else {
+        buzzOsc.frequency.setTargetAtTime(speedBoost ? 78 : 58, now, 0.03);
+        buzzGain.gain.setTargetAtTime(0.025, now, 0.03);
+      }
+    }
+    function playTone(f1, f2, dur, type = 'square', vol = 0.09) {
+      if (!sfxEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur);
+    }
+    function playNoise(dur, filterFreq = 800, vol = 0.14) {
+      if (!sfxEnabled || !audioCtx) return;
+      const len = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = i % 4 === 0 ? Math.random() * 2 - 1 : data[i - 1];
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const flt = audioCtx.createBiquadFilter();
+      flt.type = 'bandpass'; flt.frequency.value = filterFreq;
+      const gain = audioCtx.createGain();
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt); flt.connect(gain); gain.connect(audioCtx.destination);
+      src.start(now);
+    }
+    const SFX = {
+      shoot: () => playTone(880, 260, 0.07, 'square', 0.06),
+      nibble: () => { playNoise(0.055, 1400, 0.09); playTone(220, 340, 0.045, 'square', 0.05); },
+      shieldHit: () => playNoise(0.06, 950, 0.08),
+      zorlonReady: () => { playTone(440, 660, 0.08, 'square', 0.07); setTimeout(() => playTone(660, 880, 0.11, 'square', 0.07), 85); },
+      zorlonFire: () => { playTone(180, 920, 0.22, 'sawtooth', 0.10); playNoise(0.18, 1200, 0.07); },
+      swirlWarn: () => playTone(300, 720, 0.16, 'triangle', 0.09),
+      swirlLaunch: () => playTone(760, 140, 0.35, 'sawtooth', 0.09),
+      yarDeath: () => { playNoise(0.45, 500, 0.16); playTone(380, 55, 0.45, 'sawtooth', 0.11); },
+      qotileExplode: () => { playNoise(1.15, 420, 0.22); playTone(520, 42, 1.1, 'sawtooth', 0.12); },
+      extraLife: () => [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,f,0.09,'square',0.08),i*90))
+    };
+
+    const NEUTRAL_X = 94, NEUTRAL_W = 46, ZORLON_NEEDED = 4;
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem('yars_revenge_high') || '0', 10) || 0; } catch (_) {}
+    let ultimateMode = false, crtOn = true;
+
+    const state = {
+      phase: 'title', score: 0, nextExtraLife: 10000, wave: 1, lives: 4, tick: 0, phaseTimer: 0,
+      hswEasterEgg: false, zorlonCharge: 0, zorlonReady: false, zorlonCannonY: H / 2, zorlonShot: null,
+      yar: { x: 42, y: H / 2, facingX: 1, facingY: 0, fireCooldown: 0, inNeutral: false, invuln: 0 },
+      bullets: [], destroyer: { x: 240, y: 30, vx: 0, vy: 0 },
+      qotile: { x: 294, y: H / 2, vy: 0.75, mode: 'normal', swirlTimer: 260, swirlVx: 0, swirlVy: 0, angle: 0 },
+      shield: { cells: [], isBlue: false }, particles: []
+    };
+    const keys = { up: false, down: false, left: false, right: false, fire: false };
+    let fireLatch = false;
+
+    function buildShield() {
+      const cells = [];
+      state.shield.isBlue = state.wave % 2 === 0;
+      for (let r = 0; r < 13; r++) {
+        for (let c = 0; c < 7; c++) {
+          const dist = Math.hypot(c - 6.2, (r - 6) * 0.95);
+          if (dist >= 3.2 && dist <= 6.2) cells.push({ c, r, alive: true, shade: (r + c) % 2 });
+        }
+      }
+      state.shield.cells = cells;
+    }
+    function cellWorldPos(cell) {
+      let cx = 248 + cell.c * 7;
+      let cy = (state.qotile.y - 52) + cell.r * 8;
+      if (state.shield.isBlue) cy += Math.sin(state.tick * 0.045 + cell.c * 0.6) * 3;
+      return { x: cx, y: cy, w: 6, h: 7 };
+    }
+    function resetWave(keepCharge = false) {
+      state.yar.x = 42; state.yar.y = H / 2; state.yar.facingX = 1; state.yar.facingY = 0;
+      state.yar.fireCooldown = 0; state.yar.invuln = 60;
+      state.bullets = []; state.zorlonShot = null;
+      if (!keepCharge) { state.zorlonCharge = 0; state.zorlonReady = false; }
+      state.qotile.x = 294; state.qotile.y = H / 2;
+      state.qotile.vy = (0.65 + Math.min(state.wave * 0.09, 1.1)) * (ultimateMode ? 1.25 : 1);
+      state.qotile.mode = 'normal';
+      state.qotile.swirlTimer = Math.max(110, 260 - state.wave * 18);
+      state.destroyer.x = 250; state.destroyer.y = 24; state.particles = [];
+      buildShield();
+    }
+    function startNewGame() {
+      initAudio(); state.score = 0; state.nextExtraLife = 10000; state.wave = 1; state.lives = 4;
+      state.hswEasterEgg = false; state.phase = 'playing'; resetWave(false); updateHUD();
+    }
+    function addScore(pts) {
+      state.score += pts;
+      if (state.score > highScore) {
+        highScore = state.score;
+        try { localStorage.setItem('yars_revenge_high', String(highScore)); } catch (_) {}
+      }
+      if (state.score >= state.nextExtraLife) {
+        state.lives = Math.min(9, state.lives + 1); state.nextExtraLife += 10000; SFX.extraLife();
+      }
+    }
+    function addCharge(n) {
+      if (state.zorlonReady) return;
+      state.zorlonCharge = Math.min(ZORLON_NEEDED, state.zorlonCharge + n);
+      if (state.zorlonCharge >= ZORLON_NEEDED) { state.zorlonReady = true; SFX.zorlonReady(); }
+    }
+    function spawnParticles(x, y, count, colors) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 2.8;
+        state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 16 + Math.floor(Math.random() * 22), color: colors[i % colors.length], size: Math.random() < 0.5 ? 2 : 3 });
+      }
+    }
+    function killYar() {
+      if (state.yar.invuln > 0) return;
+      SFX.yarDeath(); setWingBuzz(false, false);
+      spawnParticles(state.yar.x, state.yar.y, 28, ['#fcd83c','#fc7c24','#ffffff','#e44434']);
+      state.lives -= 1; state.phase = 'yar_dead'; state.phaseTimer = 75; updateHUD();
+    }
+    function killQotile(wasSwirl) {
+      SFX.qotileExplode(); setWingBuzz(false, false);
+      addScore(wasSwirl ? 2000 : 1000); state.hswEasterEgg = wasSwirl;
+      state.phase = 'qotile_dead'; state.phaseTimer = 95; state.zorlonShot = null; state.bullets = []; updateHUD();
+    }
+    function updateHUD() {
+      hudScore.textContent = String(state.score).padStart(6, '0');
+      hudHigh.textContent = String(highScore).padStart(6, '0');
+      hudWave.textContent = String(state.wave);
+      hudLives.textContent = String(Math.max(0, state.lives));
+      hudZorlon.textContent = state.zorlonReady ? 'READY!' : `${state.zorlonCharge} / ${ZORLON_NEEDED}`;
+      hudZorlon.style.color = state.zorlonReady ? '#fcd83c' : '';
+    }
+
+    function update() {
+      state.tick++;
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') { setWingBuzz(false, false); return; }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i]; p.x += p.vx; p.y += p.vy; p.life--;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      if (state.phase === 'yar_dead') {
+        state.phaseTimer--;
+        if (state.phaseTimer <= 0) {
+          if (state.lives <= 0) state.phase = 'gameover';
+          else {
+            state.phase = 'playing'; state.yar.x = 42; state.yar.y = H / 2; state.yar.invuln = 80;
+            state.destroyer.x = 250; state.destroyer.y = state.yar.y > H / 2 ? 20 : H - 20; state.zorlonShot = null;
+            if (state.qotile.mode === 'swirl') { state.qotile.mode = 'normal'; state.qotile.x = 294; state.qotile.y = H / 2; state.qotile.swirlTimer = 180; }
+          }
+          updateHUD();
+        }
+        return;
+      }
+      if (state.phase === 'qotile_dead') {
+        state.phaseTimer--;
+        if (state.phaseTimer <= 0) { state.wave += 1; state.phase = 'playing'; resetWave(false); updateHUD(); }
+        return;
+      }
+
+      const yar = state.yar;
+      if (yar.invuln > 0) yar.invuln--;
+      if (yar.fireCooldown > 0) yar.fireCooldown--;
+      let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      let dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      const moving = dx !== 0 || dy !== 0;
+      if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+      yar.x = Math.max(14, Math.min(W - 12, yar.x + dx * 2.05));
+      yar.y += dy * 2.05;
+      if (yar.y < 6) yar.y = H - 7;
+      if (yar.y > H - 6) yar.y = 7;
+      if (moving) {
+        yar.facingX = dx !== 0 ? Math.sign(dx) : (dy !== 0 ? 0 : yar.facingX);
+        yar.facingY = dy !== 0 ? Math.sign(dy) : (dx !== 0 ? 0 : yar.facingY);
+        if (!yar.facingX && !yar.facingY) yar.facingX = 1;
+      }
+      yar.inNeutral = yar.x >= NEUTRAL_X && yar.x <= NEUTRAL_X + NEUTRAL_W;
+      setWingBuzz(moving, state.zorlonReady);
+
+      if (state.zorlonReady && !state.zorlonShot) state.zorlonCannonY += (yar.y - state.zorlonCannonY) * 0.25;
+
+      if (keys.fire && !yar.inNeutral) {
+        if (state.zorlonReady && !state.zorlonShot && !fireLatch) {
+          state.zorlonShot = { x: 10, y: state.zorlonCannonY, vx: 5.4 };
+          state.zorlonReady = false; state.zorlonCharge = 0; fireLatch = true; SFX.zorlonFire(); updateHUD();
+        } else if (!state.zorlonReady && yar.fireCooldown <= 0) {
+          const bx = yar.facingX || (yar.facingY === 0 ? 1 : 0), by = yar.facingY, mag = Math.hypot(bx, by) || 1;
+          state.bullets.push({ x: yar.x + (bx / mag) * 7, y: yar.y + (by / mag) * 7, vx: (bx / mag) * 4.4, vy: (by / mag) * 4.4, life: 62 });
+          yar.fireCooldown = 11; SFX.shoot();
+        }
+      }
+      if (!keys.fire) fireLatch = false;
+
+      const q = state.qotile; q.angle += 0.16;
+      if (q.mode === 'normal') {
+        q.y += q.vy;
+        if (q.y < 58) { q.y = 58; q.vy = Math.abs(q.vy); }
+        if (q.y > H - 58) { q.y = H - 58; q.vy = -Math.abs(q.vy); }
+        q.swirlTimer--;
+        if (q.swirlTimer <= 0) { q.mode = 'charging_swirl'; q.swirlTimer = ultimateMode ? 36 : 52; SFX.swirlWarn(); }
+      } else if (q.mode === 'charging_swirl') {
+        q.swirlTimer--;
+        if (q.swirlTimer % 16 === 0) SFX.swirlWarn();
+        if (q.swirlTimer <= 0) {
+          q.mode = 'swirl';
+          const a = Math.atan2(yar.y - q.y, yar.x - q.x);
+          const sp = (2.6 + Math.min(state.wave * 0.22, 2.0)) * (ultimateMode ? 1.25 : 1);
+          q.swirlVx = Math.cos(a) * sp; q.swirlVy = Math.sin(a) * sp; SFX.swirlLaunch();
+        }
+      } else if (q.mode === 'swirl') {
+        q.x += q.swirlVx; q.y += q.swirlVy;
+        if (Math.hypot(q.x - yar.x, q.y - yar.y) < 12) { killYar(); return; }
+        if (q.x < -16 || q.x > W + 16 || q.y < -16 || q.y > H + 16) {
+          q.mode = 'normal'; q.x = 294; q.y = H / 2; q.swirlTimer = Math.max(90, 240 - state.wave * 18);
+        }
+      }
+
+      if (q.mode === 'normal' && Math.hypot(q.x - yar.x, q.y - yar.y) < 12) {
+        if (!state.zorlonReady) { addCharge(ZORLON_NEEDED); addScore(169); updateHUD(); }
+        yar.x -= 8;
+      }
+
+      for (const cell of state.shield.cells) {
+        if (!cell.alive) continue;
+        const pos = cellWorldPos(cell);
+        if (yar.x + 6 > pos.x && yar.x - 6 < pos.x + pos.w && yar.y + 5 > pos.y && yar.y - 5 < pos.y + pos.h) {
+          cell.alive = false; addScore(169); addCharge(1); SFX.nibble();
+          spawnParticles(pos.x + 3, pos.y + 3, 5, ['#fc7c24','#fcd83c']); yar.x -= 3; updateHUD();
+        }
+      }
+
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i]; b.x += b.vx; b.y += b.vy; b.life--;
+        if (b.life <= 0 || b.x < 0 || b.x > W || b.y < 0 || b.y > H) { state.bullets.splice(i, 1); continue; }
+        let hit = false;
+        for (const cell of state.shield.cells) {
+          if (!cell.alive) continue;
+          const pos = cellWorldPos(cell);
+          if (b.x >= pos.x && b.x <= pos.x + pos.w && b.y >= pos.y && b.y <= pos.y + pos.h) {
+            cell.alive = false; addScore(69); addCharge(1); SFX.shieldHit();
+            spawnParticles(pos.x + 3, pos.y + 3, 4, ['#fc7c24','#fcd83c']); hit = true; updateHUD(); break;
+          }
+        }
+        if (hit) { state.bullets.splice(i, 1); continue; }
+        if (Math.hypot(b.x - q.x, b.y - q.y) < 10) { b.vx = -b.vx; b.vy = (Math.random() - 0.5) * 3; SFX.shieldHit(); }
+      }
+
+      if (state.zorlonShot) {
+        const z = state.zorlonShot; z.x += z.vx;
+        if (z.x > 22 && Math.abs(z.x - yar.x) < 10 && Math.abs(z.y - yar.y) < 8) { killYar(); return; }
+        for (const cell of state.shield.cells) {
+          if (!cell.alive) continue;
+          const pos = cellWorldPos(cell);
+          if (z.x + 6 >= pos.x && z.x - 6 <= pos.x + pos.w && z.y + 4 >= pos.y && z.y - 4 <= pos.y + pos.h) {
+            cell.alive = false; addScore(69); spawnParticles(pos.x + 3, pos.y + 3, 6, ['#ffffff','#34c8b8','#fcd83c']); updateHUD();
+            if (!ultimateMode) { state.zorlonShot = null; SFX.shieldHit(); break; }
+          }
+        }
+        if (state.zorlonShot && Math.hypot(z.x - q.x, z.y - q.y) < 14) { killQotile(q.mode === 'swirl'); return; }
+        if (state.zorlonShot && z.x > W + 12) state.zorlonShot = null;
+      }
+
+      const d = state.destroyer;
+      const dSpd = (0.78 + Math.min(state.wave * 0.08, 0.85)) * (ultimateMode ? 1.25 : 1);
+      const ang = Math.atan2(yar.y - d.y, yar.x - d.x);
+      d.x += Math.cos(ang) * dSpd; d.y += Math.sin(ang) * dSpd;
+      if (!yar.inNeutral && Math.hypot(d.x - yar.x, d.y - yar.y) < 9) { killYar(); return; }
+    }
+
+    function drawOverlayText(title, line1, line2) {
+      ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(28, 64, W - 56, 112);
+      ctx.strokeStyle = '#fcd83c'; ctx.lineWidth = 2; ctx.strokeRect(28, 64, W - 56, 112);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#fcd83c'; ctx.font = 'bold 18px monospace'; ctx.fillText(title, W / 2, 98);
+      ctx.fillStyle = '#ffffff'; ctx.font = '11px monospace'; ctx.fillText(line1, W / 2, 126);
+      ctx.fillStyle = '#34c8b8'; ctx.font = 'bold 12px monospace';
+      if (Math.floor(state.tick / 24) % 2 === 0) ctx.fillText(line2, W / 2, 154);
+    }
+
+    function draw() {
+      if (state.phase === 'qotile_dead') {
+        for (let y = 0; y < H; y += 6) {
+          ctx.fillStyle = PALETTE[(Math.floor(y / 6) + state.tick) % PALETTE.length];
+          ctx.fillRect(0, y, W, 6);
+        }
+        if (state.hswEasterEgg) {
+          ctx.fillStyle = '#000'; ctx.fillRect(Math.floor(W * 0.45), 0, 4, H);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+          ctx.fillText('SWIRL BONUS +2000 · HSW', W / 2, H / 2);
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(W / 2 - 72, H / 2 - 14, 144, 28);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+          ctx.fillText('QOTILE DESTROYED!', W / 2, H / 2 + 4);
+        }
+        return;
+      }
+
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      for (let y = 0; y < H; y += 4) {
+        for (let x = NEUTRAL_X; x < NEUTRAL_X + NEUTRAL_W; x += 4) {
+          const h = ((x * 37 + y * 17 + state.tick * 13) ^ (y * 7 + state.tick * 5)) & 15;
+          if (h < 8) { ctx.fillStyle = PALETTE[(h + Math.floor(state.tick / 3)) % PALETTE.length]; ctx.fillRect(x, y, 3, 3); }
+        }
+      }
+
+      const bc = state.shield.isBlue ? '#4888fc' : '#e85d28', ac = state.shield.isBlue ? '#78b8ff' : '#fc9838';
+      for (const cell of state.shield.cells) {
+        if (!cell.alive) continue;
+        const pos = cellWorldPos(cell);
+        ctx.fillStyle = cell.shade ? bc : ac;
+        ctx.fillRect(Math.round(pos.x), Math.round(pos.y), pos.w, pos.h);
+      }
+
+      const q = state.qotile, cx = Math.round(q.x), cy = Math.round(q.y);
+      if (q.mode === 'normal') {
+        ctx.fillStyle = PALETTE[Math.floor(state.tick / 6) % PALETTE.length];
+        ctx.fillRect(cx - 5, cy - 7, 10, 14); ctx.fillRect(cx - 7, cy - 4, 14, 8);
+        ctx.fillStyle = '#fff'; ctx.fillRect(cx - 2, cy - 3, 4, 6);
+      } else {
+        ctx.save(); ctx.translate(cx, cy);
+        for (let i = 0; i < 6; i++) {
+          const a = q.angle + (i * Math.PI) / 3, r = i % 2 === 0 ? 7 : 4;
+          ctx.fillStyle = PALETTE[(i + Math.floor(state.tick / 2)) % PALETTE.length];
+          ctx.fillRect(Math.round(Math.cos(a) * r) - 2, Math.round(Math.sin(a) * r) - 2, 4, 4);
+        }
+        ctx.fillStyle = '#fff'; ctx.fillRect(-2, -2, 4, 4); ctx.restore();
+      }
+
+      if (state.zorlonReady && !state.zorlonShot) {
+        const y = Math.round(state.zorlonCannonY);
+        ctx.fillStyle = PALETTE[Math.floor(state.tick / 2) % PALETTE.length];
+        ctx.fillRect(0, y - 6, 8, 12); ctx.fillRect(8, y - 3, 5, 6);
+        ctx.fillStyle = '#fff'; ctx.fillRect(10, y - 1, 4, 2);
+      }
+      if (state.zorlonShot) {
+        const z = state.zorlonShot;
+        ctx.fillStyle = PALETTE[state.tick % PALETTE.length];
+        ctx.fillRect(Math.round(z.x) - 8, Math.round(z.y) - 4, 16, 8);
+        ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(z.x) - 5, Math.round(z.y) - 2, 10, 4);
+      }
+
+      ctx.fillStyle = '#fff';
+      for (const b of state.bullets) ctx.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 1, 3, 2);
+
+      if (state.phase === 'playing' || state.phase === 'paused') {
+        const d = state.destroyer;
+        ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(d.x) - 4, Math.round(d.y) - 1, 8, 2);
+        ctx.fillStyle = PALETTE[Math.floor(state.tick / 3) % PALETTE.length]; ctx.fillRect(Math.round(d.x) - 1, Math.round(d.y) - 4, 2, 8);
+      }
+
+      if (state.phase === 'playing' || state.phase === 'paused' || state.phase === 'title') {
+        const yar = state.yar;
+        if (!(yar.invuln > 0 && Math.floor(state.tick / 4) % 2 === 0)) {
+          ctx.save(); ctx.translate(Math.round(yar.x), Math.round(yar.y));
+          if (yar.facingX < 0) ctx.scale(-1, 1);
+          const flap = Math.floor(state.tick / 3) % 2 === 0;
+          ctx.fillStyle = state.zorlonReady ? PALETTE[Math.floor(state.tick / 2) % PALETTE.length] : '#f4c842';
+          ctx.fillRect(-5, -2, 10, 4); ctx.fillRect(5, -3, 3, 2); ctx.fillRect(5, 1, 3, 2);
+          if (flap) { ctx.fillRect(-4, -6, 6, 3); ctx.fillRect(-4, 3, 6, 3); ctx.fillRect(-7, -4, 3, 2); ctx.fillRect(-7, 2, 3, 2); }
+          else { ctx.fillRect(-3, -4, 5, 2); ctx.fillRect(-3, 2, 5, 2); ctx.fillRect(-6, -2, 3, 4); }
+          ctx.fillStyle = '#000'; ctx.fillRect(2, -1, 2, 2); ctx.restore();
+        }
+      }
+
+      for (const p of state.particles) { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size); }
+
+      if (state.phase === 'playing' && !state.zorlonReady && state.zorlonCharge > 0) {
+        ctx.fillStyle = '#fcd83c';
+        for (let i = 0; i < state.zorlonCharge; i++) ctx.fillRect(2, H - 10 - i * 8, 4, 5);
+      }
+
+      if (state.phase === 'title') drawOverlayText("YARS' REVENGE", 'ARROWS/WASD FLY · SPACE FIRE', 'PRESS SPACE OR TAP TO START');
+      else if (state.phase === 'paused') drawOverlayText('PAUSED', 'TAKE A BREATHER, YAR', 'PRESS P TO RESUME');
+      else if (state.phase === 'gameover') drawOverlayText('GAME OVER', `FINAL SCORE: ${state.score}`, 'PRESS SPACE OR TAP TO PLAY AGAIN');
+    }
+
+    const keyMap = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', Space:'fire', KeyZ:'fire', KeyJ:'fire' };
+    window.addEventListener('keydown', (e) => {
+      if (keyMap[e.code]) {
+        e.preventDefault(); initAudio();
+        if ((state.phase === 'title' || state.phase === 'gameover') && (e.code === 'Space' || e.code === 'Enter')) { startNewGame(); return; }
+        keys[keyMap[e.code]] = true;
+      } else if (e.code === 'Enter' && (state.phase === 'title' || state.phase === 'gameover')) startNewGame();
+      else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+    window.addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
+    canvas.addEventListener('pointerdown', () => { initAudio(); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); });
+
+    document.querySelectorAll('.touch-btn').forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const on = (e) => { e.preventDefault(); initAudio(); keys[dir] = true; };
+      const off = (e) => { e.preventDefault(); keys[dir] = false; };
+      btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off); btn.addEventListener('pointercancel', off);
+    });
+    const tf = document.getElementById('touchFire');
+    if (tf) {
+      tf.addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); else keys.fire = true; });
+      const off = (e) => { e.preventDefault(); keys.fire = false; };
+      tf.addEventListener('pointerup', off); tf.addEventListener('pointerleave', off); tf.addEventListener('pointercancel', off);
+    }
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() {
+      sfxEnabled = !sfxEnabled; muteBtn.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+      if (!sfxEnabled) setWingBuzz(false, false);
+    }
+    modeBtn.addEventListener('click', () => { ultimateMode = !ultimateMode; modeBtn.textContent = ultimateMode ? 'MODE: ULTIMATE' : 'MODE: CLASSIC'; if (state.phase === 'playing') startNewGame(); });
+    crtBtn.addEventListener('click', () => { crtOn = !crtOn; crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF'; crtLayer.style.display = crtOn ? 'block' : 'none'; });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    resetWave(false); updateHUD();
+    let last = 0, acc = 0, STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100); last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

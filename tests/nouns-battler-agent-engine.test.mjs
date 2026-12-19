@@ -93,6 +93,25 @@ test('tactics change movement and damage, while healing and captain rallies appe
   }
 });
 
+test('seeded exhibition keeps mirror draws and lets the seed move rush against guard', () => {
+  const winners = new Set();
+  for (let seed = 0; seed < 48; seed += 1) {
+    const mirror = simulateMatch({ seed, left: config('guard'), right: config('guard') }, { seeded: true });
+    assert.equal(mirror.winner, 'draw');
+    assert.equal(mirror.rulesVersion, 'nouns-nation.exhibition.2');
+    assert.equal(mirror.winProbabilityEstimate.draw, 1);
+    const match = simulateMatch({ seed, left: config('rush'), right: config('guard', 'mint-condition') }, { seeded: true });
+    winners.add(match.winner);
+    assert.equal(match.saved, undefined);
+    assert.ok(match.winProbabilityEstimate.seeds === 48);
+  }
+  assert.ok(winners.has('left') && winners.has('right'));
+  const classic = simulateMatch({ seed: 0, left: config('rush'), right: config('guard') });
+  assert.equal(classic.rulesVersion, rulesVersion);
+  assert.equal(classic.winner, 'right');
+  assert.equal(classic.winProbabilityEstimate, undefined);
+});
+
 test('known opening matchups form a counter triangle instead of a dominant default tactic', () => {
   for (const [left, right, winner] of [['rush', 'guard', 'right'], ['rush', 'flank', 'left'], ['flank', 'guard', 'left']]) {
     const match = simulateMatch({ seed: 0, left: config(left), right: config(right) });

@@ -37,7 +37,7 @@ export async function runArena(request: Request): Promise<Response> {
   let input;
   try { input = parseMatchInput(await readBoundedJson(request, 8192)); }
   catch (e) { return paidJson({ ok: false, error: e instanceof Error ? e.message : 'invalid-match' }, 400); }
-  const match = simulateMatch(input);
+  const match = simulateMatch(input, { seeded: true });
   return paidJson({ ok: true, match, matchHash: await matchHash(match), verifiedBy: 'pointcast-server',
     saved: false, price: 'free', rulesUrl: arenaLinks.rules });
 }

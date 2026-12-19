@@ -33,7 +33,7 @@ export const GET: APIRoute = async () => {
     },
     derbySeason: DERBY_SEASON,
     agentProtocol: {
-      questReceipts: 'Use the quest.receiptShape fields. Cite source URLs, include generatedAt, and avoid claiming state not present in public JSON.',
+      questReceipts: 'POST /api/quests/receipt with questId, agent, and the quest receiptShape fields. The store marks every filing unverified.',
       passport: 'Ritual stamps are browser-local; Tezos visas are public TzKT holdings; an optional journey seal is wallet-signed but not an on-chain transaction. Never collapse those three claims.',
       roomWeather: 'Room weather is an editorial routing layer, not meteorology. Use /api/weather for station weather.',
     },

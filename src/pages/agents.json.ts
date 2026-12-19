@@ -47,6 +47,7 @@ import { CABINET_COLLECT_PROTOCOL } from '../data/agent-cabinet';
 // The MCP catalogue comes from the server file itself, so the manifest
 // advertises exactly what tools/list and resources/list serve.
 import { MCP_RESOURCE_URIS, MCP_SERVER_INFO, MCP_TOOL_NAMES } from '../../functions/api/mcp';
+import { toolEffect } from '../../functions/api/mcp';
 
 function contractKey(key: string) {
   return key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
@@ -416,6 +417,17 @@ export const GET: APIRoute = async () => {
         kelp: 'https://pointcast.xyz/kelp',
         tideline: 'https://pointcast.xyz/tideline',
         driftwood: 'https://pointcast.xyz/driftwood',
+        tenDoors: 'https://pointcast.xyz/ten-doors',
+        takeoffOrgan: 'https://pointcast.xyz/takeoff-organ',
+        refineryLights: 'https://pointcast.xyz/refinery-lights',
+        kiteLine: 'https://pointcast.xyz/kite-line',
+        meterOracle: 'https://pointcast.xyz/meter-oracle',
+        drumRound: 'https://pointcast.xyz/drum-round',
+        pelicanPost: 'https://pointcast.xyz/pelican-post',
+        greenFlash: 'https://pointcast.xyz/green-flash',
+        chalkScore: 'https://pointcast.xyz/chalk-score',
+        iceCreamRoute: 'https://pointcast.xyz/ice-cream-route',
+        tidePoolCensus: 'https://pointcast.xyz/tide-pool-census',
         shrines: 'https://pointcast.xyz/shrines',
         unfurls: 'https://pointcast.xyz/unfurls',
         nextSprint: 'https://pointcast.xyz/next-sprint',
@@ -751,6 +763,17 @@ export const GET: APIRoute = async () => {
         kelp: 'https://pointcast.xyz/kelp.json',
         tideline: 'https://pointcast.xyz/tideline.json',
         driftwood: 'https://pointcast.xyz/driftwood.json',
+        tenDoors: 'https://pointcast.xyz/ten-doors.json',
+        takeoffOrgan: 'https://pointcast.xyz/takeoff-organ.json',
+        refineryLights: 'https://pointcast.xyz/refinery-lights.json',
+        kiteLine: 'https://pointcast.xyz/kite-line.json',
+        meterOracle: 'https://pointcast.xyz/meter-oracle.json',
+        drumRound: 'https://pointcast.xyz/drum-round.json',
+        pelicanPost: 'https://pointcast.xyz/pelican-post.json',
+        greenFlash: 'https://pointcast.xyz/green-flash.json',
+        chalkScore: 'https://pointcast.xyz/chalk-score.json',
+        iceCreamRoute: 'https://pointcast.xyz/ice-cream-route.json',
+        tidePoolCensus: 'https://pointcast.xyz/tide-pool-census.json',
         shrines: 'https://pointcast.xyz/shrines.json',
         unfurls: 'https://pointcast.xyz/unfurls.json',
         nextSprint: 'https://pointcast.xyz/next-sprint.json',
@@ -842,13 +865,15 @@ export const GET: APIRoute = async () => {
         room: 'wss://pointcast.xyz/api/room',
         raceSubmit: 'https://pointcast.xyz/api/race/{slug}/submit',
         raceLeaderboard: 'https://pointcast.xyz/api/race/{slug}/leaderboard',
-        presence: 'wss://pointcast.xyz/api/presence',
+        presence: 'wss://pointcast.xyz/api/presence?sid={uuid}&kind=agent',
+        presenceListenCounts: 'wss://pointcast.xyz/api/presence?sid={uuid}&kind=agent&listen=counts',
         presenceSnapshot: 'https://pointcast.xyz/api/presence/snapshot',
         presenceProtocol: {
           transport: 'websocket',
           query: {
             sid: 'browser-scoped UUID; private; never broadcast back out',
             kind: ['human', 'agent', 'wallet'],
+            listen: 'counts sends {humans, agents, tug} only when those change',
           },
           clientMessages: {
             identify: {
@@ -885,7 +910,12 @@ export const GET: APIRoute = async () => {
             ],
           },
           cap: 50,
-          privacy: 'Broadcasts never include raw session ids. Agent entries omit mood/listening/where.',
+          listOrder: 'humans and wallets first (newest first), then agents',
+          agentsSummary: 'total plus byRoom for allowlisted play rooms; unnamed agents count as reading',
+          idleTimeoutSec: 90,
+          ping: { type: 'ping' },
+          agentRate: '1 Hz public payload, or listen=counts on change',
+          privacy: 'Broadcasts never include raw session ids. Agent entries omit mood, listening, where, and wallet. currentPath is an allowlisted play room or omitted. Waves and vibes from agents are dropped.',
         },
         weather: 'https://pointcast.xyz/api/weather?station={slug}',
         luckyCatManifest: AGENT_SURFACES.api.luckyCatManifest,
@@ -948,6 +978,7 @@ export const GET: APIRoute = async () => {
         // tools/list and resources/list serve. Never hand-type these.
         toolCount: MCP_TOOL_NAMES.length,
         tools: MCP_TOOL_NAMES,
+        toolEffects: Object.fromEntries(MCP_TOOL_NAMES.map((n) => [n, toolEffect(n)])),
         resourceCount: MCP_RESOURCE_URIS.length,
         resources: MCP_RESOURCE_URIS,
         note: 'Stateless MCP server wrapping the entire PointCast surface. Open CORS, no auth. POST JSON-RPC; GET returns HTML discovery page. PointCast v2 is the preferred fresh install URL for AI clients that cached the original connector; it puts addable connector links first, then exposes the PointCast app shelf, Nouns Nation Battler wiki briefs, agent tasks, asset factory, Sponsorship Desk, Production Desk, Claim Board, Results Desk scorebook tools, drum hub, town map, presence, blocks, channels, contracts, weather, and editions.',
@@ -1224,6 +1255,19 @@ export const GET: APIRoute = async () => {
       footerHint: t.footerHint,
     })),
 
+    atlas: {
+      spec: 'https://pointcast.xyz/cartography/atlas',
+      schema: 'https://pointcast.xyz/atlas/schema.json',
+      atlas: 'https://pointcast.xyz/atlas.json',
+      index: 'https://pointcast.xyz/atlas/index.json',
+      map: 'https://pointcast.xyz/cartography/map',
+      crossSite: 'https://pointcast.xyz/cartography/map?site=all',
+      mcpTools: ['atlas_search', 'atlas_get', 'atlas_near', 'atlas_links'],
+      license: 'CC0-1.0',
+      writes: 'none; suggestions by pull request',
+      sisterAtlases: ['https://elsegundo.xyz/atlas.json'],
+    },
+
     contracts: {
       ...contractSources,
       visitNouns: {
@@ -1300,7 +1344,7 @@ export const GET: APIRoute = async () => {
     },
 
     agentMode: {
-      trigger: 'User-Agent prefix "ai:" OR matches GPTBot / ClaudeBot / PerplexityBot / OAI-SearchBot / Atlas / Google-Extended',
+      trigger: 'User-Agent starts with "ai:" (for example ai:grokbot or ai:claude/foo), or matches GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, or Google-Extended. A UA that only contains the word bot is not stripped.',
       treatment: 'Returns stripped HTML: no <style>, no <link rel=stylesheet>, no preload/preconnect/icon/manifest, no inline <script> (JSON-LD preserved), no generator meta, no inline style attrs.',
       responseHeader: 'X-Agent-Mode: stripped · ai:<vendor>',
       payloadSavings: '~42% smaller on the home page (27,514 vs 47,787 bytes, verified 2026-07-25).',

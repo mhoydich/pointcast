@@ -51,6 +51,8 @@
  *   script_name = "pointcast-presence"
  */
 
+import { canonicalAgentRoom } from '../../../src/lib/agent-play-rooms.mjs';
+
 interface Env {
   PRESENCE: DurableObjectNamespace;
 }
@@ -76,6 +78,12 @@ interface Connection {
   sessionId: string;
   ws: WebSocket;
   lastSeen: number;
+  /** `counts` sends {humans, agents, tug} only, and only when those change. */
+  listen: 'full' | 'counts';
+  lastSentAt: number;
+  lastPublic: string;
+  lastYouSig: string;
+  lastYouAt: number;
 }
 
 interface VisitorSession {
@@ -99,6 +107,8 @@ interface VisitorSession {
   // Distinct from `where` (self-reported town) and `pathTrail` (private
   // history). Always a leading-'/' relative URL with no query or fragment.
   currentPath?: string;
+  /** Allowlisted play room for an agent. Never a free-form path. */
+  agentRoom?: string;
 }
 
 interface PeerView {
@@ -263,6 +273,8 @@ interface BroadcastPayload {
   humans: number;
   agents: number;
   sessions: PublicSessionView[];
+  /** Every agent, not only the 50 listed rows. Rooms are allowlisted. */
+  agentsSummary?: { total: number; byRoom: Record<string, number> };
   peers?: PeerView[]; // cursor positions of other active visitors (last 20s)
   chat?: ChatEntry[]; // room chat ring buffer (last 20 entries)
   waves?: WaveEntry[]; // directional waves emitted in the last WAVE_TTL_MS
@@ -301,6 +313,11 @@ const MAX_BROADCAST_SESSIONS = 50;
 const STALE_AFTER_MS = 90_000;
 const MAX_PATH_TRAIL = 5;
 const SEEN_KEY_PREFIX = 'seen:';
+const SEEN_INDEX_KEY = 'seen:index';
+const SEEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const SEEN_CAP = 2000;
+
+type SeenRow = { sid: string; at: number };
 
 // Phase 2 — cursor/chat room tunables.
 const CURSOR_COORD_MAX = 10_000; // viewport-normalized integer coords
@@ -349,8 +366,12 @@ const TUG_HALF_LIFE_MS = 90_000;
 // window, silently dropped when exceeded (no confirmation channel for
 // anyone hammering the endpoint).
 const TUG_HUMAN_RATE = 10; // taps per puller per window
-const TUG_MACHINE_RATE = 6; // MCP pulls per agent per window
+const TUG_MACHINE_RATE = 6; // MCP pulls per self-reported name per window
 const TUG_RATE_WINDOW_MS = 10_000;
+// One IP (or ASN when the IP is missing) shares a machine budget across
+// every `by` label. Two pulls per half-life cannot hold the knot at +1.
+const TUG_MACHINE_IP_RATE = 2;
+const TUG_MACHINE_IP_WINDOW_MS = 90_000;
 const MAX_TUG_RATE_KEYS = 500; // sweep the rate map above this size
 const TUG_KNOT_EPSILON = 0.0005; // below this the rope is simply centred
 const TUG_STORAGE_KEY = 'tug:v1';
@@ -621,6 +642,7 @@ export class PresenceRoom {
   lastBurstBroadcastAt = 0;
   lastActivity: number = 0;
   broadcastMode: 'idle' | 'fast' = 'idle';
+  seenAlarmArmed = false;
 
   constructor(state: DurableObjectState) {
     this.state = state;
@@ -654,7 +676,11 @@ export class PresenceRoom {
         }
         const side = body.side === 'machine' ? 'machine' : 'human';
         const by = normalizePullerId(body.by);
-        const result = await this.applyTugPull(side, by);
+        const cf = (request as unknown as { cf?: Record<string, unknown> }).cf;
+        const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+        const ip = request.headers.get('CF-Connecting-IP') || forwarded || '';
+        const asn = typeof cf?.asn === 'number' && Number.isFinite(cf.asn) ? cf.asn : undefined;
+        const result = await this.applyTugPull(side, by, { ip, asn });
         return Response.json(
           { ok: result.ok, reason: result.reason, tug: result.tug, now: Date.now() },
           { status: result.ok ? 200 : 429 },
@@ -689,6 +715,7 @@ export class PresenceRoom {
 
     const sessionId = url.searchParams.get('sid') ?? crypto.randomUUID();
     const kind = normalizeKind(url.searchParams.get('kind'));
+    const listen = url.searchParams.get('listen') === 'counts' ? 'counts' : 'full';
     const edge = extractEdge(request);
 
     const pair = new WebSocketPair();
@@ -702,6 +729,11 @@ export class PresenceRoom {
       sessionId,
       ws: server,
       lastSeen: now,
+      listen,
+      lastSentAt: 0,
+      lastPublic: '',
+      lastYouSig: '',
+      lastYouAt: 0,
     };
     this.connections.set(connectionId, connection);
 
@@ -747,13 +779,105 @@ export class PresenceRoom {
 
   async checkAndMarkSeen(sessionId: string): Promise<boolean> {
     const key = SEEN_KEY_PREFIX + sessionId;
+    const now = Date.now();
     try {
       const prior = await this.state.storage.get<number>(key);
-      await this.state.storage.put(key, Date.now());
-      return typeof prior === 'number';
+      await this.state.storage.put(key, now);
+      await this.rememberSeen(sessionId, now);
+      return typeof prior === 'number' && now - prior < SEEN_TTL_MS;
     } catch {
       return false;
     }
+  }
+
+  async deleteSeen(key: string) {
+    const storage = this.state.storage as { delete?: (storageKey: string) => Promise<boolean> };
+    if (typeof storage.delete !== 'function') return;
+    try {
+      await storage.delete(key);
+    } catch {}
+  }
+
+  /** Bound the seen:{sid} set. Old keys expire, and the index never grows past SEEN_CAP. */
+  async rememberSeen(sessionId: string, now: number) {
+    const storage = this.state.storage;
+    const raw = await storage.get<SeenRow[]>(SEEN_INDEX_KEY);
+    const index = Array.isArray(raw) ? raw : [];
+    const dropped: SeenRow[] = [];
+    const next = index.filter((row) => {
+      if (!row || row.sid === sessionId) return false;
+      if (now - row.at >= SEEN_TTL_MS) {
+        dropped.push(row);
+        return false;
+      }
+      return true;
+    });
+    next.push({ sid: sessionId, at: now });
+    next.sort((a, b) => a.at - b.at);
+    while (next.length > SEEN_CAP) {
+      const oldest = next.shift();
+      if (oldest) dropped.push(oldest);
+    }
+    await storage.put(SEEN_INDEX_KEY, next);
+    for (const row of dropped) {
+      if (row.sid !== sessionId) await this.deleteSeen(SEEN_KEY_PREFIX + row.sid);
+    }
+    await this.armSeenAlarm(now);
+  }
+
+  async sweepSeen(now = Date.now()) {
+    const storage = this.state.storage as DurableObjectStorage & {
+      list?: (options: { prefix: string }) => Promise<Map<string, number>>;
+    };
+    const raw = await storage.get<SeenRow[]>(SEEN_INDEX_KEY);
+    const index = Array.isArray(raw) ? raw : [];
+    const drop = new Set<string>();
+    const keep: SeenRow[] = [];
+    for (const row of index) {
+      if (!row || typeof row.sid !== 'string' || now - row.at >= SEEN_TTL_MS) {
+        if (row?.sid) drop.add(row.sid);
+        continue;
+      }
+      keep.push(row);
+    }
+    keep.sort((a, b) => a.at - b.at);
+    while (keep.length > SEEN_CAP) {
+      const oldest = keep.shift();
+      if (oldest) drop.add(oldest.sid);
+    }
+    if (typeof storage.list === 'function') {
+      try {
+        const listed = await storage.list({ prefix: SEEN_KEY_PREFIX });
+        for (const [key, at] of listed) {
+          const sid = key.slice(SEEN_KEY_PREFIX.length);
+          if (sid === 'index') continue;
+          if (typeof at === 'number' && now - at >= SEEN_TTL_MS) drop.add(sid);
+        }
+      } catch {}
+    }
+    for (const sid of drop) await this.deleteSeen(SEEN_KEY_PREFIX + sid);
+    await storage.put(SEEN_INDEX_KEY, keep);
+  }
+
+  async armSeenAlarm(now: number) {
+    if (this.seenAlarmArmed) return;
+    const storage = this.state.storage as {
+      setAlarm?: (scheduledTime: number) => Promise<void>;
+      getAlarm?: () => Promise<number | null>;
+    };
+    if (typeof storage.setAlarm !== 'function') return;
+    try {
+      const existing = typeof storage.getAlarm === 'function' ? await storage.getAlarm() : null;
+      if (!existing) await storage.setAlarm(now + 24 * 60 * 60 * 1000);
+      this.seenAlarmArmed = true;
+    } catch {}
+  }
+
+  async alarm() {
+    const now = Date.now();
+    await this.sweepSeen(now);
+    this.seenAlarmArmed = false;
+    await this.armSeenAlarm(now);
   }
 
   touchVisitor(sessionId: string, at: number) {
@@ -1148,7 +1272,8 @@ export class PresenceRoom {
   sweepTugRate(now: number) {
     if (this.tugRate.size <= MAX_TUG_RATE_KEYS) return;
     for (const [key, stamps] of this.tugRate) {
-      const live = stamps.filter((t) => now - t <= TUG_RATE_WINDOW_MS);
+      const window = key.startsWith('machine-scope:') ? TUG_MACHINE_IP_WINDOW_MS : TUG_RATE_WINDOW_MS;
+      const live = stamps.filter((t) => now - t <= window);
       if (live.length) this.tugRate.set(key, live);
       else this.tugRate.delete(key);
     }
@@ -1169,6 +1294,7 @@ export class PresenceRoom {
   async applyTugPull(
     side: 'human' | 'machine',
     by: string,
+    origin?: { ip?: string; asn?: number },
   ): Promise<{ ok: boolean; reason?: string; tug: TugView }> {
     const state = await this.loadTug();
     const now = Date.now();
@@ -1179,6 +1305,25 @@ export class PresenceRoom {
     if (recent.length >= limit) {
       return { ok: false, reason: 'rate-limited', tug: this.viewTug(state, now) };
     }
+
+    // Machine pulls from one address share one budget, whatever `by` says.
+    // Rejected pulls do not move the knot and do not increment machinePulls.
+    let scopeKey = '';
+    if (side === 'machine') {
+      const scope = origin?.ip
+        ? `ip:${origin.ip}`
+        : typeof origin?.asn === 'number'
+          ? `asn:${origin.asn}`
+          : `by:${by}`;
+      scopeKey = `machine-scope:${scope}`;
+      const scoped = (this.tugRate.get(scopeKey) ?? []).filter((t) => now - t <= TUG_MACHINE_IP_WINDOW_MS);
+      if (scoped.length >= TUG_MACHINE_IP_RATE) {
+        return { ok: false, reason: 'rate-limited', tug: this.viewTug(state, now) };
+      }
+      scoped.push(now);
+      this.tugRate.set(scopeKey, scoped);
+    }
+
     recent.push(now);
     this.tugRate.set(key, recent);
     this.sweepTugRate(now);
@@ -1238,6 +1383,11 @@ export class PresenceRoom {
       visitor.walletAddress = undefined;
       visitor.nostrPubkey = undefined;
       visitor.pathTrail = [];
+      if (hasOwn(patch, 'currentPath')) {
+        const room = canonicalAgentRoom(patch.currentPath);
+        if (room) visitor.agentRoom = room;
+        else delete visitor.agentRoom;
+      }
       return;
     }
 
@@ -1316,7 +1466,9 @@ export class PresenceRoom {
       kind: visitor.kind,
       joinedAt: visitor.joinedAt,
     };
-    if (visitor.kind !== 'agent') {
+    if (visitor.kind === 'agent') {
+      if (visitor.agentRoom) out.currentPath = visitor.agentRoom;
+    } else {
       if (visitor.mood) out.mood = visitor.mood;
       if (visitor.listening) out.listening = visitor.listening;
       if (visitor.where) out.where = visitor.where;
@@ -1362,9 +1514,23 @@ export class PresenceRoom {
       else humans += 1;
     }
 
-    const sessions = visitors.slice(0, MAX_BROADCAST_SESSIONS).map((v) => this.toPublicView(v));
+    // Newest people first, then agents in whatever room is left. A person
+    // who just arrived is listed even when hundreds of agents joined earlier.
+    const people = visitors.filter((v) => v.kind !== 'agent').sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+    const bots = visitors.filter((v) => v.kind === 'agent').sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+    const sessions = [...people, ...bots].slice(0, MAX_BROADCAST_SESSIONS).map((v) => this.toPublicView(v));
+    const byRoom: Record<string, number> = {};
+    for (const bot of bots) {
+      const room = bot.agentRoom || 'reading';
+      byRoom[room] = (byRoom[room] ?? 0) + 1;
+    }
 
-    const payload: BroadcastPayload = { humans, agents, sessions };
+    const payload: BroadcastPayload = {
+      humans,
+      agents,
+      sessions,
+      agentsSummary: { total: agents, byRoom },
+    };
 
     // Phase 2 — attach peer cursors + chat when the room has any. Empty
     // arrays are omitted so global-room consumers see the same shape.
@@ -1431,28 +1597,59 @@ export class PresenceRoom {
   }
 
   broadcast() {
-    // Per-viewer personalization: peers excludes self, `you` carries private
-    // edge intel. Base payload (no viewer context) computed once for fallback
-    // on connections whose visitor record has been pruned.
+    // One public snapshot, one stringify. Agents do not get a private copy.
+    // `you` goes to people when it changes, not on every cursor tick.
     const basePayload = this.snapshotFor();
     const publicSerialized = JSON.stringify(basePayload);
+    const countsSerialized = JSON.stringify({
+      humans: basePayload.humans,
+      agents: basePayload.agents,
+      tug: basePayload.tug ?? null,
+    });
+    const now = Date.now();
 
     for (const connection of this.connections.values()) {
       try {
-        const visitor = this.visitors.get(connection.sessionId);
-        if (visitor) {
-          const personalized: BroadcastPayload = {
-            ...basePayload,
-            you: this.toPrivateView(visitor),
-          };
-          // Recompute peers excluding this viewer so you don't see yourself
-          const personalizedPeers = this.collectPeers(connection.sessionId);
-          if (personalizedPeers.length) personalized.peers = personalizedPeers;
-          else delete personalized.peers;
-          connection.ws.send(JSON.stringify(personalized));
-        } else {
-          connection.ws.send(publicSerialized);
+        if (connection.listen === 'counts') {
+          if (connection.lastPublic === countsSerialized) continue;
+          connection.ws.send(countsSerialized);
+          connection.lastPublic = countsSerialized;
+          connection.lastSentAt = now;
+          continue;
         }
+
+        const visitor = this.visitors.get(connection.sessionId);
+        const agent = visitor?.kind === 'agent';
+        if (agent) {
+          const due = !connection.lastSentAt || now - connection.lastSentAt >= IDLE_BROADCAST_MS;
+          if (!due) continue;
+          if (connection.lastPublic === publicSerialized) {
+            connection.lastSentAt = now;
+            continue;
+          }
+          connection.ws.send(publicSerialized);
+          connection.lastPublic = publicSerialized;
+          connection.lastSentAt = now;
+          continue;
+        }
+
+        let wire = publicSerialized;
+        if (visitor) {
+          const you = this.toPrivateView(visitor);
+          const stable = { ...you } as PrivateSessionView & { dwellSeconds?: number };
+          delete stable.dwellSeconds;
+          const youSig = JSON.stringify(stable);
+          const youDue = connection.lastYouSig !== youSig || now - connection.lastYouAt >= 30_000;
+          if (youDue) {
+            wire = JSON.stringify({ ...basePayload, you });
+            connection.lastYouSig = youSig;
+            connection.lastYouAt = now;
+          }
+        }
+        if (wire === publicSerialized && connection.lastPublic === publicSerialized) continue;
+        connection.ws.send(wire);
+        connection.lastPublic = publicSerialized;
+        connection.lastSentAt = now;
       } catch {}
     }
   }
