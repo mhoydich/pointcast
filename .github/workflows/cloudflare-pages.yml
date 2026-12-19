@@ -8,6 +8,13 @@ name: Deploy PointCast to Cloudflare Pages
 # with wrangler, and smoke-tested on https://pointcast.xyz. A green run means
 # that commit is live.
 #
+# Pages refuses a deployment of more than 20,000 files. Two steps keep the
+# upload under that (docs/OPERATIONS.md, section 3):
+#   - the folders listed in scripts/pages-offload.json go to a second Pages
+#     project, the archive, and their old URLs redirect to it;
+#   - scripts/pages-file-budget.mjs counts what is left, warns at 18,000 and
+#     stops the deploy at 19,500, with the largest folders in the run summary.
+#
 # The CLOUDFLARE_API_TOKEN repository secret has been set since early Nov 2026.
 # If it ever goes missing, the build and gate still run and the deploy and
 # smoke steps are skipped with a "Not deployed" warning.
@@ -71,6 +78,18 @@ jobs:
           [ "$files" -ge 3000 ] || { echo "::error title=Gate::Only $files files in dist (need at least 3000). Not deploying."; exit 1; }
           echo "files=$files" >> "$GITHUB_OUTPUT"
 
+      # Frozen archives leave dist for a staging folder; dist/_redirects gains
+      # one redirect per folder. Nothing is uploaded here.
+      - name: Move frozen archives out of the upload
+        id: offload
+        run: node scripts/pages-offload.mjs stage dist "$RUNNER_TEMP/pages-archive"
+
+      # Pages reports its file limit only at upload, after the build. This
+      # stops earlier, with room to spare, and says where the files are.
+      - name: Check the file budget
+        id: budget
+        run: node scripts/pages-file-budget.mjs dist
+
       - name: Check for the Cloudflare token
         id: token
         env:
@@ -93,6 +112,29 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # The archive goes first and is checked file by file. The main site, whose
+      # redirects point at it, is deployed only if that check passes. An archive
+      # that already holds exactly these files is not uploaded again.
+      - name: Publish and check the archive
+        if: steps.token.outputs.present == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ARCHIVE_PROJECT: ${{ steps.offload.outputs.project }}
+          ARCHIVE_BRANCH: ${{ steps.offload.outputs.branch }}
+        run: |
+          state="$(node scripts/pages-offload.mjs status "$RUNNER_TEMP/pages-archive")"
+          if [ "$state" != current ]; then
+            # Run from outside the repo, so wrangler uploads plain files: none of
+            # the site's Functions, and no wrangler.toml.
+            (cd "$RUNNER_TEMP" && npx --yes wrangler@4.158.0 pages deploy pages-archive \
+              --project-name="$ARCHIVE_PROJECT" \
+              --branch="$ARCHIVE_BRANCH" \
+              --commit-hash="$GITHUB_SHA" \
+              --commit-message="Archive for ${GITHUB_SHA::8}" \
+              --commit-dirty=true)
+          fi
+          node scripts/pages-offload.mjs verify "$RUNNER_TEMP/pages-archive"
+
       # wrangler-action installs wrangler 3 into the project, and that install
       # fails on the project's @cloudflare/workers-types 5 peer range. Running
       # wrangler 4 through npx keeps it out of the project's dependency tree.
@@ -113,6 +155,9 @@ jobs:
       # The pages an outage hits first. A few retries cover edge propagation.
       - name: Smoke test pointcast.xyz
         if: steps.token.outputs.present == 'true'
+        env:
+          SAMPLES: ${{ steps.offload.outputs.samples }}
+          ARCHIVE_HOST: ${{ steps.offload.outputs.host }}
         run: |
           short="${GITHUB_SHA::8}"
           bad=0
@@ -126,6 +171,20 @@ jobs:
             echo "$path -> $code"
             [ "$code" = 200 ] || { echo "::error title=Smoke::$path returned $code after 5 tries."; bad=1; }
           done
+          # One archived file per folder, by its old address: a redirect to the
+          # archive, then the file itself.
+          for path in $SAMPLES; do
+            ok=0
+            for attempt in 1 2 3 4 5; do
+              hop=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://pointcast.xyz${path}" || true)
+              end=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 30 "https://pointcast.xyz${path}" || true)
+              case "$hop" in "302 ${ARCHIVE_HOST}/"*) [ "$end" = 200 ] && ok=1 ;; esac
+              [ "$ok" = 1 ] && break
+              [ "$attempt" = 5 ] || sleep 10
+            done
+            echo "$path -> $hop -> $end"
+            [ "$ok" = 1 ] || { echo "::error title=Smoke::$path did not redirect to the archive and load (got $hop, then $end)."; bad=1; }
+          done
           if [ "$bad" = 1 ]; then
             echo "::error title=Smoke::Deployed ${short}, but the smoke test failed. Check https://pointcast.xyz now."
             exit 1
@@ -134,12 +193,17 @@ jobs:
       - name: Summary
         if: steps.token.outputs.present == 'true'
         env:
-          FILES: ${{ steps.gate.outputs.files }}
+          BUILT: ${{ steps.gate.outputs.files }}
+          FILES: ${{ steps.budget.outputs.files }}
+          HEADROOM: ${{ steps.budget.outputs.headroom }}
+          ARCHIVED: ${{ steps.offload.outputs.count }}
+          ARCHIVE_HOST: ${{ steps.offload.outputs.host }}
         run: |
           {
             echo "## Live: ${GITHUB_SHA::8}"
             echo ""
             echo "- Commit: \`${GITHUB_SHA}\`"
-            echo "- Files in dist: ${FILES}"
-            echo "- Smoke test passed: /, /court/ and /blocks.json on https://pointcast.xyz returned 200."
+            echo "- Files built: ${BUILT}. Files uploaded to the main site: ${FILES} (${HEADROOM} below the Pages limit)."
+            echo "- Files in the archive at ${ARCHIVE_HOST}: ${ARCHIVED}, each checked before the main site went live."
+            echo "- Smoke test passed: /, /court/ and /blocks.json on https://pointcast.xyz returned 200, and archived files load by their old addresses."
           } >> "$GITHUB_STEP_SUMMARY"
