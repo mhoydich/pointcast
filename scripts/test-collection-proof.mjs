@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'gem-city', title: 'Gem City', manifest: 'gem-city/manifest.json', receipt: 'gem-city/receipt.json',
+    count: 8, first: 1, prefix: 'GC', block: 21254, sha256: '4f18ae5accd6939344d941eb18b4de0fd97f90acdd77d1763efbcdb5478ad34d',
+    receiptHash: '4816c97cadea5e98c3b3f40ec546411119038db0fd3739d173f955a82673a1f1' },
   { id: 'casual-friday', title: 'Casual Friday', manifest: 'casual-friday/manifest.json', receipt: 'casual-friday/receipt.json',
     count: 8, first: 1, prefix: 'CF', block: 21013, sha256: '85b530326ace1b31e48bb23c20847192629fbd00d62d8af01d083b3104bf3fa0',
     receiptHash: '80a24c15635a4157e206fd983595dc6458d7ce6fcdd516ada407e2df1e5a5b38' },

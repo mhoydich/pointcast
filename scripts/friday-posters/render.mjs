@@ -247,6 +247,57 @@ h1{position:absolute;top:56px;left:0;right:0;text-align:center;font-family:Jost;
 <text x="${p.textX || 470}" y="356" text-anchor="middle" font-family="Bowlby" font-size="${p.size || 150}" fill="${p.stripe || '#f7f1e3'}" letter-spacing="6">${p.h}</text>
 <path d="M20 40 L20 0 M40 40 L40 0" stroke="#7a5a37" stroke-width="6"/></svg>
 <div class="fig">${noun(p.traits)}</div><p class="body">${p.body}</p>${foot(p, '#2a2116')}`,
+  // Gem City: pop-art painting. Sky with paint drops, a bright block skyline, dripping colour bands, faceted floating gems,
+  // and one whole Noun standing front and centre on a brush-stroke shadow. Seeded per poster. (added 2026-12-19)
+  gemcity: p => {
+    let sd = [...p.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+    const R = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const B = ['#d9302b', '#f2c52a', '#2f6fd6', '#3fae5a', '#f39a1e', '#1c1c1c', '#e2367d', '#19a7a1', '#f4f1e6'];
+    let city = '', x = 20;
+    const tall = 200 + Math.floor(R() * 600);
+    while (x < 1060) {
+      const w = 34 + Math.floor(R() * 58), big = Math.abs(x - tall) < 60, h = big ? 330 : 70 + Math.floor(R() * 190), c = big ? '#d9302b' : B[Math.floor(R() * B.length)];
+      const top = 520 - h;
+      city += `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="${c}" stroke="#1c1c1c" stroke-width="3"/>`;
+      if (big) city += `<rect x="${x + w / 2 - 3}" y="${top - 70}" width="6" height="70" fill="#d9302b"/>`;
+      const wc = c === '#1c1c1c' ? '#19a7a1' : c === '#f4f1e6' ? '#1c1c1c' : R() < .5 ? '#1c1c1c' : '#f4f1e6';
+      for (let yy = top + 14; yy < 510; yy += 16) for (let xx = x + 7; xx < x + w - 8; xx += 13) if (R() < .78) city += `<rect x="${xx}" y="${yy}" width="${6 + R() * 4}" height="3.5" rx="1.5" fill="${wc}" transform="rotate(${(R() - .5) * 14} ${xx} ${yy})"/>`;
+      x += w + 4 + Math.floor(R() * 10);
+    }
+    let drops = '';
+    for (let k = 0; k < 9; k++) { const dx = 40 + R() * 1000, dy = 30 + R() * 200, r = 10 + R() * 14; drops += `<circle cx="${dx}" cy="${dy}" r="${r}" fill="${p.drop || '#6aa3c8'}" opacity=".75"/><path d="M${dx} ${dy} q ${(R() - .5) * 40} ${20 + R() * 40} ${(R() - .5) * 60} ${30 + R() * 60}" stroke="${p.drop || '#6aa3c8'}" stroke-width="5" fill="none" opacity=".6"/>`; }
+    const dripTop = (x0, x1, y0, col) => { let d = `M${x0} ${y0 - 2}`; for (let xx = x0; xx < x1; xx += 34) { const L = 25 + R() * 130, w = 10 + R() * 8; d += ` L${xx + 6} ${y0 - 2} L${xx + 6} ${y0 + L - w / 2} Q${xx + 6 + w / 2} ${y0 + L + w / 2} ${xx + 6 + w} ${y0 + L - w / 2} L${xx + 6 + w} ${y0 - 2}`; } return `<path d="${d} L${x1} ${y0 - 2} L${x1} ${y0 - 30} L${x0} ${y0 - 30} Z" fill="${col}"/>`; };
+    const drip = (x0, x1, y0, col) => { let d = `M${x0} 1350 L${x0} ${y0}`; for (let xx = x0; xx < x1; xx += 40) { const L = 20 + R() * 120; d += ` L${xx + 8} ${y0} Q${xx + 14} ${y0 + L} ${xx + 22} ${y0 + L} Q${xx + 30} ${y0 + L} ${xx + 32} ${y0}`; } return `<path d="${d} L${x1} ${y0} L${x1} 1350 Z" fill="${col}"/>`; };
+    const gem = (cx, cy, r, rot, hue) => {
+      const n = 8, pts = Array.from({ length: n }, (_, i) => { const a = rot + i * Math.PI * 2 / n; return [cx + r * Math.cos(a), cy + r * .86 * Math.sin(a)]; });
+      const inner = Array.from({ length: n }, (_, i) => { const a = rot + (i + .5) * Math.PI * 2 / n; return [cx + r * .5 * Math.cos(a), cy + r * .43 * Math.sin(a)]; });
+      let g = `<polygon points="${pts.map(q => q.join(',')).join(' ')}" fill="${hue[1]}" stroke="#2a2340" stroke-width="2"/>`;
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], b = pts[(i + 1) % n], m = inner[i], m2 = inner[(i + n - 1) % n];
+        g += `<polygon points="${a.join(',')} ${b.join(',')} ${m.join(',')}" fill="${hue[i % 4]}" opacity=".95"/><polygon points="${a.join(',')} ${m.join(',')} ${m2.join(',')}" fill="${hue[(i + 2) % 4]}" opacity=".9"/>`;
+      }
+      g += `<polygon points="${inner.map(q => q.join(',')).join(' ')}" fill="${hue[3]}" opacity=".9"/>`;
+      g += `<path d="M${cx - r * .35} ${cy - r * .5} l${r * .22} ${-r * .08}" stroke="#fff" stroke-width="${r * .07}" stroke-linecap="round" opacity=".85"/>`;
+      for (let k = 0; k < 7; k++) g += `<circle cx="${cx + (R() - .5) * r * 1.3}" cy="${cy + (R() - .5) * r}" r="${1.5 + R() * 2.5}" fill="#fff" opacity="${.4 + R() * .5}"/>`;
+      return g;
+    };
+    const gems = (p.gems || [[150, 160, 130], [930, 140, 115], [150, 1010, 120], [900, 880, 130], [1000, 420, 34]]).map(([gx, gy, gr]) => gem(gx, gy, gr, R() * 6, p.gem)).join('');
+    return `<style>${base}body{background:${p.sky}}
+svg.paint{position:absolute;inset:0}
+.fig{position:absolute;left:200px;top:560px;width:680px;height:680px}
+.h{position:absolute;left:44px;top:538px;font-family:Marker;font-size:44px;color:#f4f1e6;text-shadow:0 3px 0 #0005}</style>
+<svg class="paint" width="1080" height="1350" viewBox="0 0 1080 1350">
+<defs><linearGradient id="wash" x1="0" x2="1"><stop offset="0" stop-color="${p.wash[0]}"/><stop offset=".5" stop-color="${p.wash[1]}"/><stop offset="1" stop-color="${p.wash[0]}"/></linearGradient>
+<pattern id="streak" width="14" height="1350" patternUnits="userSpaceOnUse"><rect width="14" height="1350" fill="url(#wash)"/><rect x="3" width="2" height="1350" fill="#ffffff22"/><rect x="9" width="3" height="1350" fill="#00000010"/></pattern></defs>
+${drops}${city}<rect x="0" y="518" width="1080" height="6" fill="#1c1c1c"/>
+<rect x="0" y="524" width="1080" height="826" fill="${p.band}"/>
+<rect x="0" y="620" width="330" height="730" fill="url(#streak)"/><rect x="750" y="620" width="330" height="730" fill="url(#streak)"/>
+${dripTop(0, 330, 620, p.band)}${dripTop(750, 1080, 620, p.band)}
+<path d="M250 1236 C 380 1218 640 1214 860 1232 C 700 1244 420 1250 250 1236 Z" fill="#1c1c1c"/>
+<path d="M300 1248 L 820 1246" stroke="#1c1c1c" stroke-width="6" stroke-linecap="round"/>
+${gems}</svg>
+<div class="fig">${noun(p.traits)}</div><div class="h">${p.h}</div>${foot(p, p.ink || '#1c1c1c')}`;
+  },
 };
 
 mkdirSync(outDir + '/art', { recursive: true });

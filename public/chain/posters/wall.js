@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['gem-city', {title:'Gem City', file:'gem-city/manifest.json', receipt:'gem-city/receipt.json', count:8,
+    hash:'4f18ae5accd6939344d941eb18b4de0fd97f90acdd77d1763efbcdb5478ad34d', series:'GEM CITY · EIGHT POP PAINTINGS WITH FLOATING GEMS', download:'Gem-City-'}],
   ['casual-friday', {title:'Casual Friday', file:'casual-friday/manifest.json', receipt:'casual-friday/receipt.json', count:8,
     hash:'85b530326ace1b31e48bb23c20847192629fbd00d62d8af01d083b3104bf3fa0', series:'CASUAL FRIDAY · EIGHT POSTERS FOR THE END OF THE WEEK', download:'Casual-Friday-'}],
   ['skeleton-crew', {title:'Skeleton Crew', file:'skeleton-crew/manifest.json', receipt:'skeleton-crew/receipt.json', count:8,
