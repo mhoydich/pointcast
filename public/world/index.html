@@ -37,6 +37,17 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .help{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));font:12px/1.5 Silkscreen,monospace;opacity:.7;pointer-events:none}
 .touch .help{display:none}
 #map{position:fixed;right:12px;top:calc(104px + env(safe-area-inset-top));width:110px;height:110px;border-radius:14px;background:var(--panel);border:2px solid #fff2}
+.post{position:fixed;inset:auto 12px calc(14px + env(safe-area-inset-bottom)) auto;right:88px;width:min(340px,calc(100% - 110px));max-height:70vh;overflow:auto;background:var(--panel);backdrop-filter:blur(6px);border:2px solid #fff2;border-radius:18px;padding:14px 16px;display:none;z-index:4}
+.post.on{display:block}
+.post h2{margin:0 0 4px;font:700 14px/1.2 Silkscreen,monospace;color:var(--gold)}
+.post .d{font:italic 16px/1.2 'Instrument Serif',serif;opacity:.8;margin:0 0 10px}
+.post ol{margin:0 0 12px;padding-left:22px;font-size:18px;line-height:1.25}
+.post li{margin-bottom:6px}.post li.done{opacity:.55;text-decoration:line-through}
+.post .book{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.post .book img{width:100%;border-radius:8px;border:2px solid #fff3;display:block}
+.post .empty{font:italic 16px 'Instrument Serif',serif;opacity:.7}
+.post button{min-height:40px;border-radius:999px;border:0;background:var(--gold);color:#1b1230;font:700 12px Silkscreen,monospace;padding:0 14px;margin-top:6px;cursor:pointer}
+.card.big{z-index:6}
 .start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 60%,#3b2a63,#120e22 70%);z-index:5;transition:opacity .6s}
 .start.off{opacity:0;pointer-events:none}
 .start div{text-align:center;padding:24px;max-width:520px}
@@ -66,11 +77,13 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <button id="bTime" title="Time of day (T)">Time</button>
   <button id="bMist" title="Mist (M)">Mist</button>
   <button id="bJump" title="Jump (Space)">Jump</button>
+  <button id="bPost" title="Today's post and your postcards (P)">Post</button>
 </div>
 <div id="joy"><i></i></div>
-<div class="help">WASD / arrows to walk · drag to look · space jump · C hat · T time · M mist</div>
+<div class="help" id="help">WASD / arrows to walk · drag to look · space jump · C hat · T time · M mist</div>
 <div class="card" id="card"><b id="cName"></b><p id="cLine"></p><a id="cLink" href="#" target="_blank" rel="noopener">Open</a></div>
 <div class="toast" id="toast"></div>
+<div class="post" id="post" role="dialog" aria-label="Today's post"><h2>The Morning Post</h2><p class="d" id="postDate"></p><ol id="postList"></ol><h2>Postcards</h2><div class="book" id="book"></div><button id="postClose">Close</button></div>
 
 <script type="importmap">{"imports":{"three":"/world/three.module.min.js"}}</script>
 <script type="module">
@@ -367,11 +380,11 @@ mkHat(g => { box(1.12, 0.45, 0.82, 0x1ea096, 0, 0.18, 0, g); box(1.2, 0.18, 0.86
 mkHat(g => { box(0.9, 0.85, 0.7, 0x18161e, 0, 0.47, 0, g); box(1.4, 0.07, 1.0, 0x18161e, 0, 0.04, 0, g); box(0.92, 0.14, 0.72, 0xd22846, 0, 0.16, 0, g); g.userData.n = 'top hat'; });
 mkHat(g => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 6, 20), new THREE.MeshBasicMaterial({ color: 0xffde5a })); t.rotation.x = Math.PI / 2; t.position.y = 0.4; g.add(t); g.userData.n = 'halo'; });
 mkHat(g => { g.userData.n = 'nothing. perfect.'; });
-let hatI = 0; hats[0].visible = true;
+let hatI = 0, hatBounce = 0; hats[0].visible = true;
 const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.7, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25 })); shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.05; scene.add(shadowBlob);
 
 // ---------- grace notes (collectibles) ----------
-const NOTES = [['Rest is a currency too.', -26, -20], ['Bring someone flowers.', 4, -14], ['Clean up after the party.', 38, 0], ['An empty box, a big pond.', -8, -16], ['Walk to the end and back.', -91, 10], ['Invite the new player.', 30, 26], ['Look up.', -6, -36], ['Lend the toolbox.', 22, -2], ['Set one more place.', 4, 17], ['Channel 0 is just fog.', 30, -27]];
+const NOTES = [['Rest is a currency too.', -26, -20], ['Bring someone flowers.', 4, -14], ['Clean up after the party.', 38, 0], ['An empty box, a big pond.', -8, -16], ['Walk to the end and back.', -91, 10], ['Invite the new player.', 30, 26], ['Look up.', -6, -36], ['Lend the toolbox.', 15.5, -1.2], ['Set one more place.', 4, 17], ['Channel 0 is just fog.', 30, -27]];
 const noteTex = texCanvas(256, 128, (g, w, h) => {
   g.fillStyle = '#e2be6e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#0e2e24'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.lineWidth = 2; g.strokeRect(18, 18, w - 36, h - 36);
   g.fillStyle = '#0e2e24'; g.font = '700 30px Silkscreen, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GRACE', w / 2, h / 2 - 8); g.font = '700 14px Silkscreen, monospace'; g.fillText('NO CASH VALUE', w / 2, h / 2 + 24);
@@ -413,7 +426,8 @@ function load() {
   } catch (e) {}
 }
 function goal() {
-  if (finale) return { text: 'The parade made it. Wander as long as you like.', at: null };
+  if (finale) return (typeof postGoal === 'function' && postGoal()) || { text: 'The parade made it, and today\'s post is done. See you tomorrow.', at: null };
+  if (!collected && !parade.length) return { text: 'Noun 1 has been waiting for someone to walk with. Grab the note in front of you.', at: [15.5, -1.2] };
   if (parade.length === 10) return { text: 'Lead all ten Nouns to the end of the pier.', at: [-88, 10] };
   const waiting = nouns.filter(n => !n.joined);
   if (pocket.length) { let b = null, bd = 1e9; for (const n of waiting) { const d = n.g.position.distanceTo(player.position); if (d < bd) { bd = d; b = n; } } return { text: `Give a grace note to Noun ${b.id} at ${b.place}.`, at: [b.g.position.x, b.g.position.z] }; }
@@ -536,13 +550,14 @@ const walkers = WALKERS.map((n, i) => {
   const o = new THREE.Object3D(), col = new THREE.Color();
   cells.forEach(([x, y, k], j) => { o.position.set((x - 15.5) * NV, (31 - y) * NV + NV / 2, 0); o.updateMatrix(); im.setMatrixAt(j, o.matrix); im.setColorAt(j, col.set('#' + n.pal[k]).convertSRGBToLinear()); });
   inner.add(im); g.scale.setScalar(0.85);
-  const start = NODES[(i * 7) % NODES.length]; const off = (i % 2 ? 1 : -1) * (1.2 + (i % 3) * 0.5);
+  const far = NODES.filter(k => Math.hypot(k.x - 13, k.z - 2.2) > 14); const start = far[(i * 7) % far.length]; const off = (i % 2 ? 1 : -1) * (1.2 + (i % 3) * 0.5);
   g.position.set(start.x + off, 0, start.z + off * 0.6);
   return { id: n.id, head: n.head.replace(/-/g, ' '), g, inner, at: start.k, to: start.k, off, speed: 1.4 + (i % 5) * 0.25, ph: i, wait: i * 0.4, cool: 0 };
 });
 function stepWalkers(dt) {
   for (const w of walkers) {
     w.ph += dt; w.cool -= dt;
+    if (w === escort) continue;
     const near = w.g.position.distanceTo(player.position) < 3.2;
     if (w.wait > 0 || near) { w.wait -= dt; w.inner.position.y = 0; if (near) { const a = Math.atan2(player.position.x - w.g.position.x, player.position.z - w.g.position.z); let dr = a - w.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); w.g.rotation.y += dr * Math.min(1, dt * 5); } continue; }
     const t = nodeOf(w.to), tx = t.x + w.off, tz = t.z + w.off * 0.6;
@@ -594,6 +609,113 @@ function updateTown(dt) {
   const hi = Math.floor(el / 9) % TALK.headlines.length; if (hi !== headI) { headI = hi; drawBoard(hi); }
   const on = Math.floor(el * 1.2) % 2 === 0; beacon.material.color.setHex(on ? 0xff2a2a : 0x401010); beaconLight.intensity = on ? 4 * Math.max(0.2, 1 - hemi.intensity) : 0;
 }
+
+
+// ---------- feel: footsteps, landing puffs ----------
+function clack(v = 1) { if (!ac) return; const t = ac.currentTime; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.setValueAtTime(1400 + Math.random() * 500, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.03); g.gain.setValueAtTime(0.035 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.06); }
+const puffs = []; const puffGeo = new THREE.SphereGeometry(0.18, 6, 4);
+function puff(x, y, z) { for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.8 })); const a = i / 8 * 6.28; m.position.set(x, y + 0.1, z); scene.add(m); puffs.push({ m, vx: Math.cos(a) * 2.2, vz: Math.sin(a) * 2.2, life: 0.45 }); } }
+function stepPuffs(dt) { for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.life -= dt; p.m.position.x += p.vx * dt; p.m.position.z += p.vz * dt; p.m.position.y += dt * 0.8; p.m.material.opacity = Math.max(0, p.life / 0.45) * 0.8; p.m.scale.setScalar(1 + (0.45 - p.life) * 3); if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); puffs.splice(i, 1); } } }
+
+// ---------- the hat salute (idea from ChatGPT): stand still, jump once, jump twice ----------
+const everyone = () => nouns.concat(walkers);
+let saluteBy = null, saluteT = 0, lastJump = -9, danceT = 0;
+function nearestNoun(r) { let b = null, bd = r; for (const n of everyone()) { const d = n.g.position.distanceTo(player.position); if (d < bd) { bd = d; b = n; } } return b; }
+function onJump() {
+  const n = nearestNoun(4.2); if (!n) return;
+  if (el - lastJump < 0.9) { danceT = 3.2; for (const m of everyone()) if (m.g.position.distanceTo(player.position) < 9) m.dance = 3.2; chime(72, .3); chime(76, .3); chime(79, .5); }
+  else { n.hop = 0.55; } lastJump = el;
+}
+function stepSalute(dt) {
+  const n = nearestNoun(3.6);
+  if (n && idleT > 3) { saluteBy = n; saluteT = Math.min(1, saluteT + dt * 3); } else saluteT = Math.max(0, saluteT - dt * 3);
+  for (const m of everyone()) {
+    let y = 0, rz = null;
+    if (m === saluteBy && saluteT > 0) rz = Math.sin(saluteT * Math.PI / 2) * 0.28;
+    if (m.hop > 0) { m.hop -= dt; y = Math.sin((1 - m.hop / 0.55) * Math.PI) * 1.2; }
+    if (m.dance > 0) { m.dance -= dt; y = Math.abs(Math.sin(m.dance * 8)) * 0.6; rz = Math.sin(m.dance * 8) * 0.25; m.g.rotation.y += dt * 4; }
+    if (y) m.inner.position.y = y; if (rz !== null) m.inner.rotation.z = rz;
+  }
+}
+
+// ---------- the Morning Post (idea from ChatGPT): three small requests a day ----------
+const DAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+function rng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+const PLACES = [['the bench by the sea', -30, -20], ['the end of the pier', -86, 10], ['the pond', -12, 30], ['the drive-in', 30, -22], ['the water tower', -6, -30], ['the courts', 30, 18]];
+const HATN = hats.map(h => h.userData.n).filter(n => n !== 'nothing. perfect.');
+function makeRequests() {
+  const r = rng('little-segundo-' + DAY), pool = everyone().slice(), out = [];
+  const kinds = ['hat', 'place', 'time', 'mist', 'hat', 'place'];
+  for (let i = 0; i < 3; i++) {
+    const n = pool.splice(Math.floor(r() * pool.length), 1)[0], k = kinds[Math.floor(r() * kinds.length)];
+    const q = { id: n.id, kind: k, done: false };
+    if (k === 'hat') { q.hat = HATN[Math.floor(r() * HATN.length)]; q.text = `Noun ${n.id} wants to see the ${q.hat}.`; q.say = `Show me the ${q.hat}?`; }
+    if (k === 'place') { const p = PLACES[Math.floor(r() * PLACES.length)]; q.place = p; q.text = `Walk Noun ${n.id} to ${p[0]}.`; q.say = `Take me to ${p[0]}?`; }
+    if (k === 'time') { q.tod = ['dawn', 'dusk', 'night'][Math.floor(r() * 3)]; q.text = `Watch the ${q.tod} with Noun ${n.id}.`; q.say = `Watch the ${q.tod} with me?`; }
+    if (k === 'mist') { q.text = `Stand in the fog with Noun ${n.id}.`; q.say = 'Stand in the fog with me?'; }
+    out.push(q);
+  }
+  return out;
+}
+let post = { day: DAY, reqs: [] }, book = [];
+try { const d = JSON.parse(localStorage.getItem('little-segundo-post') || 'null'); if (d && d.day === DAY) post = d; book = JSON.parse(localStorage.getItem('little-segundo-book') || '[]'); } catch (e) {}
+if (!post.reqs.length) post.reqs = makeRequests();
+const savePost = () => { try { localStorage.setItem('little-segundo-post', JSON.stringify(post)); localStorage.setItem('little-segundo-book', JSON.stringify(book.slice(-24))); } catch (e) {} };
+const reqNoun = q => everyone().find(n => n.id === q.id);
+// envelope over requesting Nouns
+const envTex = texCanvas(64, 64, (g) => { g.fillStyle = '#fff7e8'; g.fillRect(6, 14, 52, 36); g.strokeStyle = '#c8371e'; g.lineWidth = 4; g.strokeRect(6, 14, 52, 36); g.beginPath(); g.moveTo(6, 14); g.lineTo(32, 36); g.lineTo(58, 14); g.stroke(); });
+post.reqs.forEach(q => { const n = reqNoun(q); if (!n) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: envTex, depthTest: false })); sp.scale.set(0.8, 0.8, 1); sp.position.y = 4.1; sp.renderOrder = 8; n.g.add(sp); q.sp = sp; sp.visible = !q.done; n.req = q; });
+let escort = null;
+function todName() { return TODN[Math.round((((tod % 1) + 1) % 1) * 4) % 4]; }
+function stepPost(dt) {
+  for (const q of post.reqs) {
+    if (q.done) continue; const n = reqNoun(q); if (!n) continue; const d = n.g.position.distanceTo(player.position);
+    if (q.sp) q.sp.position.y = 4.1 + Math.sin(el * 3) * 0.15;
+    if (d < 4 && !chat.some(c => c.who === n) && (n.reqSaid || 0) < el - 8 && !escort) { speakWalker(n, q.say); n.reqSaid = el; }
+    let ok = false;
+    if (q.kind === 'hat') ok = d < 3.6 && hats[hatI].userData.n === q.hat;
+    if (q.kind === 'time') ok = d < 4.5 && todName() === q.tod;
+    if (q.kind === 'mist') ok = d < 4.5 && mist > 0.6;
+    if (q.kind === 'place') {
+      if (!escort && d < 3 && !n.joined) { escort = n; toast(`Noun ${n.id} is walking with you.`); }
+      if (escort === n) { const tgt = player.position.clone().add(new THREE.Vector3(Math.sin(ry + 2.4) * 2.2, 0, Math.cos(ry + 2.4) * 2.2)); n.g.position.lerp(tgt, Math.min(1, dt * 4)); n.g.position.y = groundY(n.g.position.x, n.g.position.z); n.g.rotation.y = ry; }
+      ok = Math.hypot(n.g.position.x - q.place[1], n.g.position.z - q.place[2]) < 7 && (escort === n || n.joined);
+    }
+    if (ok) {
+      q.done = true; if (q.sp) q.sp.visible = false; if (escort === n) { escort = null; const w = walkers.find(x => x === n); if (w) { let b = NODES[0], bd = 1e9; for (const k of NODES) { const dd = Math.hypot(k.x - n.g.position.x, k.z - n.g.position.z); if (dd < bd) { bd = dd; b = k; } } w.at = w.to = b.k; } }
+      speakWalker(n, ['Thank you, truly.', 'That was exactly it.', 'Now it is a good day.'][post.reqs.indexOf(q)]); chime(76, .4); chime(81, .6); savePost(); renderPost();
+      if (post.reqs.every(x => x.done)) setTimeout(makePostcard, 1200); else toast(`${post.reqs.filter(x => x.done).length} of 3 in today's post.`);
+    }
+  }
+  // walkers with an open request stay put so they can be found
+  for (const w of walkers) if (w.req && !w.req.done && escort !== w) w.wait = 1;
+}
+function makePostcard() {
+  renderer.render(scene, camera); const src = renderer.domElement, W = 480, H = 320;
+  const c = document.createElement('canvas'); c.width = W; c.height = H + 70; const g = c.getContext('2d');
+  g.fillStyle = '#fff7e8'; g.fillRect(0, 0, W, H + 70); const s = Math.max(W / src.width, H / src.height), sw = W / s, sh = H / s;
+  g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 10, 10, W - 20, H - 20);
+  const sky = '#' + skyMat.uniforms.bot.value.getHexString(); g.fillStyle = sky; g.fillRect(W - 54, H + 14, 40, 40); g.strokeStyle = '#1b1230'; g.lineWidth = 2; g.strokeRect(W - 54, H + 14, 40, 40);
+  g.fillStyle = '#1b1230'; g.font = "700 15px Silkscreen, monospace"; g.fillText('GREETINGS FROM LITTLE SEGUNDO', 14, H + 30);
+  g.font = "italic 17px 'Instrument Serif', Georgia, serif"; g.fillText(`${DAY} · with Nouns ${post.reqs.map(q => q.id).join(', ')} · wearing the ${hats[hatI].userData.n}`, 14, H + 54);
+  const url = c.toDataURL('image/jpeg', 0.72); book.push({ day: DAY, url }); post.card = true; savePost(); renderPost();
+  toast("Today's post is done. A postcard went in your book."); showTime = 6; chime(72, 1); chime(79, 1); chime(84, 1.2);
+}
+function renderPost() {
+  $('postDate').textContent = `${DAY} · three small requests. Missing a day is fine.`;
+  $('postList').innerHTML = post.reqs.map(q => `<li class="${q.done ? 'done' : ''}">${q.text}</li>`).join('');
+  $('book').innerHTML = book.length ? book.slice().reverse().map(b => `<img src="${b.url}" alt="Postcard from ${b.day}">`).join('') : '<p class="empty">No postcards yet. Finish a day\'s post to get one.</p>';
+}
+$('bPost').onclick = () => { renderPost(); $('post').classList.toggle('on'); }; $('postClose').onclick = () => $('post').classList.remove('on');
+addEventListener('keydown', e => { if (e.code === 'KeyP') $('bPost').click(); });
+renderPost();
+function postGoal() {
+  const open = post.reqs.filter(q => !q.done); if (!open.length) return null;
+  const q = open.find(x => escort && x.id === escort.id) || open[0], n = reqNoun(q);
+  if (q.kind === 'place' && escort === n) return { text: q.text, at: [q.place[1], q.place[2]] };
+  return { text: q.text + ' Look for the envelope.', at: n ? [n.g.position.x, n.g.position.z] : null };
+}
+setTimeout(() => { const h = $('help'); if (h) h.style.opacity = 0; }, 12000);
 
 // ---------- fireworks ----------
 const sparks = [];
@@ -657,11 +779,11 @@ const endJoy = e => { if (joy.id !== e.pointerId) return; joy.id = null; joy.x =
 jb.addEventListener('pointerup', endJoy); jb.addEventListener('pointercancel', endJoy);
 function moveJoy(e) { const r = jb.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; knob.style.transform = `translate(${x * 38}px,${y * 38}px)`; }
 $('bHat').onclick = () => nextHat(); $('bTime').onclick = () => nextTime(); $('bMist').onclick = () => toggleMist(); $('bJump').onclick = () => jump();
-function nextHat() { hats[hatI].visible = false; hatI = (hatI + 1) % hats.length; hats[hatI].visible = true; toast(hats[hatI].userData.n); chime(72 + hatI * 2); if (typeof hatReaction === 'function') hatReaction(hats[hatI].userData.n); }
+function nextHat() { hats[hatI].visible = false; hatI = (hatI + 1) % hats.length; hats[hatI].visible = true; hatBounce = 0.4; toast(hats[hatI].userData.n); chime(72 + hatI * 2); if (typeof hatReaction === 'function') hatReaction(hats[hatI].userData.n); }
 function nextTime() { todTarget = (Math.round(todTarget * 4) + 1) / 4; toast(TODN[Math.round(todTarget * 4) % 4]); }
 function toggleMist() { mistTarget = mistTarget ? 0 : 1; toast(mistTarget ? 'mist mode' : 'clear'); }
-let vy = 0, py = 0;
-function jump() { if (py <= 0.01) { vy = 9; chime(79, 0.08); } }
+let vy = 0, py = 0, idleT = 0, wasAir = false;
+function jump() { if (py <= 0.01) { vy = 9; chime(79, 0.08); if (typeof onJump === 'function') onJump(); } }
 let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1600); }
 
 // ---------- audio (after first tap) ----------
@@ -706,7 +828,7 @@ function drawMap() {
 }
 
 // ---------- loop ----------
-player.position.set(4, 0, 2); let ry = Math.PI; let walkT = 0;
+player.position.set(13, 0, 2.2); let ry = Math.PI * 0.8; let walkT = 0; yaw = 0.2; pitch = 0.36;
 const clock = new THREE.Clock(); let el = 0, lastSpot = null, mapT = 0;
 const camPos = new THREE.Vector3(), tmp = new THREE.Vector3();
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); }
@@ -729,14 +851,16 @@ function frame() {
     if (!blocked(nx, player.position.z)) player.position.x = nx;
     if (!blocked(player.position.x, nz)) player.position.z = nz;
     const tr = Math.atan2(mx, mz); let dr = tr - ry; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); ry += dr * Math.min(1, dt * 12);
-    walkT += dt * 9 * Math.min(1, il);
-  } else walkT *= 0.9;
+    const pw = walkT; walkT += dt * 9 * Math.min(1, il); if (Math.floor(pw / Math.PI) !== Math.floor(walkT / Math.PI) && py <= 0.01) clack(); idleT = 0;
+  } else { walkT *= 0.9; idleT += dt; }
   const sw = Math.sin(walkT) * 0.6 * Math.min(1, il);
   parts.la.rotation.x = sw; parts.ra.rotation.x = -sw; parts.ll.rotation.x = -sw * 0.8; parts.rl.rotation.x = sw * 0.8;
   rig.position.y = Math.abs(Math.sin(walkT)) * 0.08;
   // jump & ground
   vy -= 24 * dt; py += vy * dt; if (py < 0) { py = 0; vy = 0; }
   const gy = groundY(player.position.x, player.position.z); player.position.y = gy + py; player.rotation.y = ry;
+  if (wasAir && py <= 0) { puff(player.position.x, gy, player.position.z); clack(0.7); } wasAir = py > 0.05;
+  if (hatBounce > 0) { hatBounce -= dt; const k = hatBounce / 0.4; hats[hatI].scale.setScalar(1 + Math.sin(k * Math.PI) * 0.35); hats[hatI].position.y = headTop + 0.02 + Math.sin(k * Math.PI) * 0.25; }
   shadowBlob.position.set(player.position.x, gy + 0.06, player.position.z); shadowBlob.material.opacity = 0.25 / (1 + py);
   // camera
   const target = tmp.set(player.position.x, player.position.y + 2.2, player.position.z);
@@ -778,7 +902,7 @@ function frame() {
   });
   if (showTime > 0) { showTime -= dt; if (Math.random() < dt * 3) { burst(-100 + Math.random() * 26, 16 + Math.random() * 12, Math.random() * 30 - 5, [0xffd166, 0xff5c8a, 0x78dcff, 0x9cff8a][Math.floor(Math.random() * 4)]); chime(60 + Math.floor(Math.random() * 24), 0.6); } }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt; s.v.y -= 6 * dt; s.m.position.addScaledVector(s.v, dt); s.v.multiplyScalar(0.985); s.m.material.opacity = Math.max(0, s.life / 1.6); if (s.life <= 0) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); } }
-  updateNouns(dt); updateBubble(); playBand(); updateTown(dt);
+  updateNouns(dt); updateBubble(); playBand(); updateTown(dt); stepPuffs(dt); stepSalute(dt); stepPost(dt);
   // spot cards
   let best = null, bd = 1e9; for (const s of spots) { if (!s.r) continue; const dd = Math.hypot(player.position.x - s.x, player.position.z - s.z); if (dd < s.r && dd < bd) { bd = dd; best = s; } }
   for (const n of nouns) { if (n.joined) continue; const dd = n.g.position.distanceTo(player.position); if (dd < 5 && dd < bd + 2) { bd = dd; n.spot = n.spot || { name: `Noun ${n.id} · ${n.head}`, line: `“${n.wish}” ${pocket.length ? 'Walk up and hand over a grace note.' : 'Find a grace note for them.'}`, href: `https://nouns.wtf/noun/${n.id}` }; n.spot.line = `“${n.wish}” ${pocket.length ? 'Walk up and hand over a grace note.' : 'Find a grace note for them.'}`; best = n.spot; } }
@@ -790,7 +914,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 load(); hud(); if (finale) finaleCard(); applyTime(tod); drawScreen(0);
-window.__world = { walkers, nouns, pocket: () => pocket, parade: () => parade, player, setYaw: v => yaw = v, setPitch: v => pitch = v, setTod: v => { tod = todTarget = v; }, setMist: v => { mist = mistTarget = v; }, nextHat, notes, spots };
+window.__world = { post: () => post, book: () => book, makePostcard: () => makePostcard(), walkers, nouns, pocket: () => pocket, parade: () => parade, player, setYaw: v => yaw = v, setPitch: v => pitch = v, setTod: v => { tod = todTarget = v; }, setMist: v => { mist = mistTarget = v; }, nextHat, notes, spots };
 $('go').disabled = false; $('go').textContent = 'Walk in'; $('load').textContent = touch ? 'left thumb walks, right thumb looks' : 'WASD to walk, drag to look';
 $('go').onclick = () => { $('start').classList.add('off'); startAudio(); chime(72); chime(79); };
 requestAnimationFrame(frame);
