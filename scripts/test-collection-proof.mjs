@@ -80,6 +80,9 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'storybook', title: 'Storybook', manifest: 'storybook/manifest.json', receipt: 'storybook/receipt.json',
+    count: 8, first: 1, prefix: 'SB', block: 21369, sha256: '6a4324051ac32cb98edb7e9381b7a285815fd5b7ebe2f107ffec85b5cfa4ed2e',
+    receiptHash: '2cde201c14f697612830949d7d5e296242ed020f3d59a8037eb351fbc85f9602' },
   { id: 'mash-100', title: 'Mash 100', manifest: 'mash-100/manifest.json', receipt: 'mash-100/receipt.json',
     count: 100, first: 1, prefix: 'MX', pad: 3, block: 21332, sha256: '1a77f65252f6b75f5a3e9adfa9ae4f9948257e415aaa6e771be5a16e55a60afe',
     receiptHash: '51afeac0242cc2e48065085546ffe526db175355f31a7acb2d776d0ada887b94' },

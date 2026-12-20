@@ -72,7 +72,7 @@ function qrSvg(url, fill) {
 
 // A figure from scripts/friday-posters/assets (a cut-out Froggo PNG or a drawn public-domain character SVG),
 // with an optional whole Noun companion beside it. Falls back to the Noun alone. (added 2026-12-19)
-function asset(name) { const b = readFileSync(HERE + 'assets/' + name); return `data:${name.endsWith('.svg') ? 'image/svg+xml' : 'image/png'};base64,${b.toString('base64')}`; }
+function asset(name) { const b = readFileSync(HERE + 'assets/' + name); return `data:${name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.jpg') ? 'image/jpeg' : 'image/png'};base64,${b.toString('base64')}`; }
 function figureHTML(p) {
   if (!p.figure) return `<div class="fig">${noun(p.traits)}</div>`;
   const [l, t, w] = p.figureBox || (p.figure.startsWith('froggo') ? [170, 520, 760] : [120, 680, 580]);
@@ -348,6 +348,27 @@ ${figureHTML(p)}<div class="h">${p.h}</div>${foot(p, p.ink || '#1c1c1c')}`;
 <div class="nm">${p.title}</div><div class="cr">${p.credit}</div>
 <div class="stats">${stats}</div><div class="ed" style="color:${T[2]}"><span>edition</span><b>${p.ed}</b><span>${p.ed === 1 ? 'one only' : 'copies'}</span></div>
 ${foot(p, p.tier === 'G' ? '#cfc4a0' : '#5b5560', ';font-size:13px')}</div>`;
+  },
+  // Storybook: an original public-domain book plate (Shepard 1926, Potter 1902, Denslow 1900) printed on cream,
+  // riffed with a flat Nouns-palette disc behind it and a whole CC0 Noun stepping into the scene. (added 2026-12-19)
+  storybook: p => {
+    const img = asset('storybook/' + p.plate), [ix, iy, iw, ih] = p.box, [nx, ns] = p.nounAt;
+    const disc = p.disc ? `<div style="position:absolute;left:${p.disc[0]}px;top:${p.disc[1]}px;width:${p.disc[2]}px;height:${p.disc[2]}px;border-radius:50%;background:${p.disc[3]}"></div>` : '';
+    const nounTop = p.hang ? p.hang[1] : 1010 - ns;
+    const hang = p.hang ? `<svg style="position:absolute;left:0;top:0" width="1080" height="1350"><line x1="${nx + ns * .53}" y1="${nounTop + ns * .05}" x2="${p.hang[0]}" y2="${p.hang[2]}" stroke="#1c1712" stroke-width="3"/><ellipse cx="${p.hang[0]}" cy="${p.hang[2] - 95}" rx="80" ry="96" fill="${p.hang[3]}" stroke="#1c1712" stroke-width="4"/><path d="M${p.hang[0] - 8} ${p.hang[2] + 2} l8 -12 l8 12 z" fill="${p.hang[3]}" stroke="#1c1712" stroke-width="3"/><ellipse cx="${p.hang[0] - 30}" cy="${p.hang[2] - 140}" rx="16" ry="26" fill="#fff8" transform="rotate(-20 ${p.hang[0] - 30} ${p.hang[2] - 140})"/></svg>` : '';
+    return `<style>${base}body{background:#f2ead6;font-family:Jost;color:#1c1712}
+.frame{position:absolute;left:34px;top:34px;right:34px;bottom:34px;border:3px solid #1c1712}.frame:after{content:'';position:absolute;inset:8px;border:1px solid #1c1712}
+.hd{position:absolute;left:0;right:0;top:66px;text-align:center;font-weight:600;font-size:22px;letter-spacing:.42em;text-transform:uppercase}
+.hd b{font-family:Fraunces;font-style:italic;font-weight:600;letter-spacing:.02em;text-transform:none;font-size:30px;margin:0 10px}
+.pl{position:absolute;left:${ix}px;top:${iy}px;width:${iw}px;height:${ih}px;object-fit:contain;object-position:bottom center;mix-blend-mode:multiply}
+.nn{position:absolute;left:${nx}px;top:${nounTop}px;width:${ns}px;height:${ns}px}
+.sh{position:absolute;left:${nx + ns * .18}px;top:1004px;width:${ns * .64}px;height:14px;border-radius:50%;background:#1c171226}
+.t{position:absolute;left:60px;right:60px;top:1036px;text-align:center;font-family:Fraunces;font-style:italic;font-weight:600;font-size:66px;line-height:1.05}
+.c{position:absolute;left:60px;right:60px;top:1122px;text-align:center;font-size:19px;letter-spacing:.2em;text-transform:uppercase;line-height:1.6}
+.foot{left:60px!important;right:60px!important;bottom:52px!important}</style>
+<div class="frame"></div><div class="hd">Storybook <b>·</b> Plate ${p.roman}</div>
+${disc}<img class="pl" src="${img}">${p.hang ? '' : `<div class="sh"></div>`}${hang}<div class="nn">${noun(p.traits)}</div>
+<div class="t">${p.title}</div><div class="c">${p.credit}</div>${foot(p, '#5b5146', ';font-size:13px')}`;
   },
 };
 
