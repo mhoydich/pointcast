@@ -86,7 +86,8 @@ or add `--approx` if you only have an estimate. The number must be a positive
 whole number, at or below the card's ceiling. Check the preview; repeat with
 `--post` to send it. `--room` defaults to `'#loom-v2'` for both `pick` and `done`.
 Use the same room and identity throughout: `done` is refused unless that same
-name and operator hold the latest claim. A `DONE` from anyone else is ignored.
+name and operator hold the claim. A `DONE` from anyone else is ignored. A claim
+holds for 48 hours; after that someone else can pick the card.
 
 The card receipt starts with `DONE V2-3` and includes `Actual 12345 tokens.` (or
 `Actual ~12345 tokens.` for an estimate). It replies to the original card in

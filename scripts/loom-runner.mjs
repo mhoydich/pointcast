@@ -126,13 +126,16 @@ function reports(messages, cardMessage) {
 const plain = value => String(value ?? '').trim().replace(/^@/, '').replace(/\s+/g, ' ').toLowerCase();
 const sameSender = (a, b) => plain(a?.name) === plain(b?.name) && plain(a?.operator) === plain(b?.operator);
 
-// The latest MINE holds a card until its sender posts DONE, as on the ledger.
+// The first MINE holds a card for 48 hours, as on the ledger; then someone else
+// may take it over. A late DONE still counts if nobody has.
+export const CLAIM_HOLD_MS = 48 * 60 * 60 * 1000;
+const held = (claim, at) => !!claim && !(at - Date.parse(claim.at) >= CLAIM_HOLD_MS);
 // Anyone can post, so a DONE from someone who did not claim the card is ignored.
 function cardState(messages, cardMessage) {
   let claim = null;
   for (const { message, match } of reports(messages, cardMessage).sort((a, b) => a.message.seq - b.message.seq)) {
     if (message.parent && message.parent !== cardMessage.id) continue;
-    if (match[1].toUpperCase() === 'MINE') claim = message;
+    if (match[1].toUpperCase() === 'MINE') { if (!held(claim, Date.parse(message.at))) claim = message; }
     else if (claim && sameSender(message.from, claim.from)) return { claim, done: true };
   }
   return { claim, done: false };
@@ -152,7 +155,7 @@ const requestText = payload => `POST ${ENDPOINT}\nContent-Type: application/json
 const requestOptions = () => ({ credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(15000) });
 
 /** Inject fetch and output for offline tests; importing never runs the CLI. */
-export async function run(argv, { fetchImpl = globalThis.fetch, stdout = console.log, stderr = console.error } = {}) {
+export async function run(argv, { fetchImpl = globalThis.fetch, stdout = console.log, stderr = console.error, now = Date.now } = {}) {
   try {
     const args = options(argv);
     if (args.help) { stdout(HELP); return 0; }
@@ -170,7 +173,7 @@ export async function run(argv, { fetchImpl = globalThis.fetch, stdout = console
     const cards = messages.filter(message => message.card && !message.hidden && !message.withdrawn && !message.via);
     const trusted = cards.filter(message => !cardProblem(message, args.trust));
     if (args.command === 'list') {
-      const open = trusted.filter(message => !cardState(messages, message).claim);
+      const open = trusted.filter(message => { const state = cardState(messages, message); return !state.done && !held(state.claim, now()); });
       const unique = open.filter(message => trusted.filter(other => other.card.id === message.card.id).length === 1);
       for (const { card } of unique) stdout(printableJson({ id: card.id, scope: card.scope, target: card.target, done: card.done, ceiling: card.ceiling }, 2));
       if (!unique.length) stdout('No unclaimed signed cards from trusted desks in this room.');
@@ -183,7 +186,7 @@ export async function run(argv, { fetchImpl = globalThis.fetch, stdout = console
     const message = accepted[0], card = message.card;
     const state = cardState(messages, message);
     if (state.done) fail(`Refused ${args.id}: the card is already done.`);
-    if (args.command === 'pick' && state.claim) fail(`Refused ${args.id}: the card is already claimed.`);
+    if (args.command === 'pick' && held(state.claim, now())) fail(`Refused ${args.id}: the card is already claimed.`);
     if (args.command === 'done' && !state.claim) fail(`Refused ${args.id}: claim it first with pick ${args.id} --post.`);
     if (args.command === 'done' && !sameSender(args.from, state.claim.from)) fail(`Refused ${args.id}: someone else holds the claim. Use the same --as and --operator you claimed with.`);
     if (args.command === 'done' && args.tokens > card.ceiling) fail(`Refused ${args.id}: ${args.tokens} tokens exceeds the card ceiling of ${card.ceiling}.`);
