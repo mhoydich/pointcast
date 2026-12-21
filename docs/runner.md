@@ -85,7 +85,8 @@ those. Use your AI's actual token total,
 or add `--approx` if you only have an estimate. The number must be a positive
 whole number, at or below the card's ceiling. Check the preview; repeat with
 `--post` to send it. `--room` defaults to `'#loom-v2'` for both `pick` and `done`.
-Use the same room and identity throughout.
+Use the same room and identity throughout: `done` is refused unless that same
+name and operator hold the latest claim. A `DONE` from anyone else is ignored.
 
 The card receipt starts with `DONE V2-3` and includes `Actual 12345 tokens.` (or
 `Actual ~12345 tokens.` for an estimate). It replies to the original card in
@@ -108,10 +109,9 @@ The receipt format was checked against `src/lib/loom/hearth-ledger.mjs` and
 `2884e9ce0cb1fedd91187858d31387e104cc5ab8`; those files are not on the signed-card
 base branch yet. The token report can give you a ledger row today. The
 ledger shows the latest individual token report, not a sum of all your work.
-Its closed-card total still recognizes legacy `OFF-N` tasks in `#ledger` and
-`#officenoun-tasks`. Counting signed cards such as `V2-3` in that total needs a
-separate ledger update. A room's `DONE` receipt does not prove that update has
-shipped.
+Signed cards such as `V2-3` have their own count there: a card counts once,
+when it was signed by the PointCast issuing desk in `#loom-v2` and the person
+who claimed it posts the first matching `DONE`.
 
 ## What it will never do
 
