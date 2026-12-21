@@ -1,0 +1,351 @@
+---
+/**
+ * /pixel — Daily 8x8 Bell Labs pixel prompt.
+ * One deterministic word per UTC day; draw, save to local contact sheet,
+ * export crisp PNG, or share via URL hash.
+ */
+import BlockLayout from '../layouts/BlockLayout.astro';
+---
+
+<BlockLayout
+  title="Daily Pixel"
+  description="One word per day, one 8x8 pixel grid. Draw in fifteen seconds, stamp it to your contact sheet, export PNG, or send a link."
+  themeColor="#0055A4"
+  showNetworkStrip={false}
+  hideAds={true}
+>
+  <div class="px-wrap" data-daily-pixel>
+    <header class="px-head">
+      <a class="px-back" href="/">← PointCast</a>
+      <span class="px-kicker">DAILY 8×8 · <span id="px-date">—</span></span>
+    </header>
+
+    <section class="px-intro">
+      <p class="px-kicker">TODAY'S PROMPT</p>
+      <h1 id="px-prompt">—</h1>
+      <p>Draw on the 8×8 grid in 15 seconds. Stamp it to your personal contact sheet or share it in a link.</p>
+    </section>
+
+    <section class="px-stage">
+      <div class="px-palette" id="px-palette" role="radiogroup" aria-label="Pixel color palette"></div>
+      <div class="px-board" id="px-board" role="grid" aria-label="8 by 8 pixel drawing grid"></div>
+      <div class="px-actions">
+        <button type="button" class="px-btn px-btn--primary" id="px-save">Stamp to sheet</button>
+        <button type="button" class="px-btn" id="px-png">Download PNG</button>
+        <button type="button" class="px-btn" id="px-share">Copy link</button>
+        <button type="button" class="px-btn" id="px-clear">Clear</button>
+      </div>
+      <p class="px-status" id="px-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="px-sheet" aria-labelledby="px-sheet-title">
+      <h2 id="px-sheet-title">YOUR CONTACT SHEET</h2>
+      <div class="px-sheet__grid" id="px-sheet-grid"></div>
+    </section>
+  </div>
+</BlockLayout>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector('[data-daily-pixel]');
+    if (!root || root.dataset.ready === 'true') return;
+    root.dataset.ready = 'true';
+
+    const PROMPTS = [
+      'GONG', 'FOG', 'TIDE', 'LOOM', 'COURT', 'PIER', 'BELL', 'WAVE', 'DRUM', 'SUN',
+      'MOKA', 'LAMP', 'CAT', 'PINE', 'MOON', 'STAR', 'BOAT', 'KITE', 'COIN', 'ARCH',
+      'DOOR', 'WIRE', 'DISK', 'RAIN', 'FIRE', 'SEED', 'BIRD', 'FISH', 'BOOK', 'KEY',
+      'BENCH', 'TOWER', 'SHELL', 'LEAF', 'CLOCK', 'RADIO', 'STAMP', 'FROG', 'DUCK', 'TRAIN',
+    ];
+    const PALETTE = [
+      { id: 0, name: 'Erase', hex: 'transparent' },
+      { id: 1, name: 'Ink', hex: '#111315' },
+      { id: 2, name: 'Cobalt', hex: '#0055a4' },
+      { id: 3, name: 'Signal', hex: '#157a49' },
+      { id: 4, name: 'Vermilion', hex: '#c24921' },
+      { id: 5, name: 'Amber', hex: '#d49a2a' },
+    ];
+    const STORAGE_KEY = 'pc:daily-pixel-sheet:v1';
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const dayNum = Math.floor(Date.now() / 86400000);
+    let promptWord = PROMPTS[dayNum % PROMPTS.length];
+    let activeColor = 1;
+    let painting = false;
+    let cells = Array(64).fill(0);
+
+    const dateEl = document.getElementById('px-date');
+    const promptEl = document.getElementById('px-prompt');
+    const paletteEl = document.getElementById('px-palette');
+    const boardEl = document.getElementById('px-board');
+    const saveBtn = document.getElementById('px-save');
+    const pngBtn = document.getElementById('px-png');
+    const shareBtn = document.getElementById('px-share');
+    const clearBtn = document.getElementById('px-clear');
+    const statusEl = document.getElementById('px-status');
+    const sheetEl = document.getElementById('px-sheet-grid');
+
+    dateEl.textContent = todayIso;
+
+    // Decode shared hash if present
+    if (location.hash && location.hash.length > 2) {
+      const p = new URLSearchParams(location.hash.slice(1));
+      const d = p.get('d');
+      const w = p.get('w');
+      if (d && d.length === 64 && /^[0-5]+$/.test(d)) {
+        cells = d.split('').map(Number);
+        if (w) promptWord = w.slice(0, 16).toUpperCase();
+      }
+    }
+    promptEl.textContent = promptWord;
+
+    const renderPalette = () => {
+      paletteEl.innerHTML = '';
+      for (const c of PALETTE) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-swatch';
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(c.id === activeColor));
+        btn.innerHTML = `<span style="background:${c.id === 0 ? 'var(--bl-surface)' : c.hex}"></span>${c.name}`;
+        btn.addEventListener('click', () => {
+          activeColor = c.id;
+          renderPalette();
+        });
+        paletteEl.appendChild(btn);
+      }
+    };
+
+    const paintCell = (idx, el) => {
+      cells[idx] = activeColor;
+      const swatch = PALETTE[activeColor];
+      el.style.background = activeColor === 0 ? '' : swatch.hex;
+    };
+
+    const renderBoard = () => {
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 64; i++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'px-cell';
+        cell.setAttribute('aria-label', `Pixel ${i + 1}`);
+        if (cells[i] > 0) cell.style.background = PALETTE[cells[i]].hex;
+        cell.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          painting = true;
+          paintCell(i, cell);
+        });
+        cell.addEventListener('pointerenter', () => {
+          if (painting) paintCell(i, cell);
+        });
+        boardEl.appendChild(cell);
+      }
+    };
+    window.addEventListener('pointerup', () => { painting = false; });
+
+    const svgFor = (arr) => {
+      let rects = '';
+      for (let i = 0; i < 64; i++) {
+        if (arr[i] > 0) {
+          const x = i % 8;
+          const y = Math.floor(i / 8);
+          rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PALETTE[arr[i]].hex}"/>`;
+        }
+      }
+      return `<svg viewBox="0 0 8 8" width="48" height="48" shape-rendering="crispEdges">${rects}</svg>`;
+    };
+
+    const loadSheet = () => {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+    };
+
+    const renderSheet = () => {
+      const list = loadSheet();
+      sheetEl.innerHTML = '';
+      if (!list.length) {
+        sheetEl.innerHTML = '<p class="px-empty">No stamps yet — draw today\'s prompt and click Stamp to sheet.</p>';
+        return;
+      }
+      for (const item of list) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-stamp';
+        btn.innerHTML = `${svgFor(item.cells)}<strong>${item.word}</strong><small>${item.date}</small>`;
+        btn.addEventListener('click', () => {
+          cells = [...item.cells];
+          promptWord = item.word;
+          promptEl.textContent = promptWord;
+          renderBoard();
+        });
+        sheetEl.appendChild(btn);
+      }
+    };
+
+    saveBtn.addEventListener('click', () => {
+      const list = loadSheet().filter((x) => !(x.date === todayIso && x.word === promptWord));
+      list.unshift({ date: todayIso, word: promptWord, cells: [...cells] });
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 24))); } catch {}
+      renderSheet();
+      statusEl.textContent = `Stamped "${promptWord}" to your contact sheet.`;
+    });
+
+    pngBtn.addEventListener('click', () => {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f8f7f4';
+      ctx.fillRect(0, 0, 512, 512);
+      const pad = 48;
+      const cell = (512 - pad * 2) / 8;
+      for (let i = 0; i < 64; i++) {
+        if (cells[i] > 0) {
+          ctx.fillStyle = PALETTE[cells[i]].hex;
+          ctx.fillRect(pad + (i % 8) * cell, pad + Math.floor(i / 8) * cell, cell, cell);
+        }
+      }
+      const a = document.createElement('a');
+      a.download = `pointcast-pixel-${promptWord.toLowerCase()}-${todayIso}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      statusEl.textContent = '512×512 PNG downloaded.';
+    });
+
+    shareBtn.addEventListener('click', async () => {
+      const p = new URLSearchParams();
+      p.set('w', promptWord);
+      p.set('d', cells.join(''));
+      const hash = '#' + p.toString();
+      history.replaceState(null, '', hash);
+      const url = `${location.origin}${location.pathname}${hash}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        statusEl.textContent = 'Pixel link copied.';
+      } catch {
+        statusEl.textContent = 'Link updated in your address bar.';
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      cells = Array(64).fill(0);
+      renderBoard();
+    });
+
+    renderPalette();
+    renderBoard();
+    renderSheet();
+  })();
+</script>
+
+<style is:global>
+  :root {
+    --bl-bg: #f8f7f4;
+    --bl-surface: #ffffff;
+    --bl-ink: #111315;
+    --bl-ink-2: #3c4248;
+    --bl-muted: #5c636b;
+    --bl-rule: rgba(17, 19, 21, 0.14);
+    --bl-rule-strong: rgba(17, 19, 21, 0.78);
+    --bl-accent: #0055a4;
+    --bl-signal: #157a49;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bl-bg: #0e1013;
+      --bl-surface: #15181d;
+      --bl-ink: #eceef2;
+      --bl-ink-2: #b4bcc5;
+      --bl-muted: #88929c;
+      --bl-rule: rgba(236, 238, 242, 0.14);
+      --bl-rule-strong: rgba(236, 238, 242, 0.34);
+      --bl-accent: #66aeff;
+      --bl-signal: #3cd083;
+    }
+  }
+  html:has(.px-wrap),
+  html:has(.px-wrap) body {
+    background: var(--bl-bg) !important;
+    color: var(--bl-ink) !important;
+  }
+  .px-wrap {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 18px clamp(16px, 4vw, 28px) 72px;
+    padding-right: max(clamp(16px, 4vw, 28px), 44px);
+    font-family: var(--pc-font-sans);
+  }
+  .px-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--bl-rule);
+    font: 500 11px/1 var(--pc-font-mono);
+    color: var(--bl-muted);
+  }
+  .px-back { color: var(--bl-accent); text-decoration: none; }
+  .px-kicker { margin: 0 0 6px; font: 600 10.5px/1.2 var(--pc-font-mono); letter-spacing: 0.08em; color: var(--bl-muted); text-transform: uppercase; }
+  .px-intro { padding: 26px 0 20px; border-bottom: 1px solid var(--bl-rule-strong); }
+  .px-intro h1 { margin: 0; font: 600 clamp(32px, 6vw, 48px)/1 var(--pc-font-mono); letter-spacing: 0.04em; }
+  .px-intro p { margin: 10px 0 0; color: var(--bl-ink-2); font-size: 14.5px; }
+  .px-stage { padding: 22px 0; border-bottom: 1px solid var(--bl-rule); display: flex; flex-direction: column; gap: 16px; }
+  .px-palette { display: flex; flex-wrap: wrap; gap: 6px; }
+  .px-swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border: 1px solid var(--bl-rule);
+    background: transparent;
+    color: var(--bl-ink-2);
+    font: 500 11px/1 var(--pc-font-mono);
+    cursor: pointer;
+  }
+  .px-swatch[aria-checked='true'] { border-color: var(--bl-accent); color: var(--bl-ink); }
+  .px-swatch span { width: 11px; height: 11px; border: 1px solid var(--bl-rule); display: inline-block; }
+  .px-board {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    max-width: 320px;
+    border-top: 1px solid var(--bl-rule-strong);
+    border-left: 1px solid var(--bl-rule-strong);
+    touch-action: none;
+  }
+  .px-cell {
+    aspect-ratio: 1 / 1;
+    border: 0;
+    border-right: 1px solid var(--bl-rule);
+    border-bottom: 1px solid var(--bl-rule);
+    background: var(--bl-surface);
+    cursor: crosshair;
+  }
+  .px-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .px-btn {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--bl-rule-strong);
+    background: transparent;
+    color: var(--bl-ink);
+    font: 500 12px/1 var(--pc-font-mono);
+    cursor: pointer;
+  }
+  .px-btn--primary { background: var(--bl-ink); border-color: var(--bl-ink); color: var(--bl-bg); }
+  .px-status { margin: 0; font: 500 12px/1.4 var(--pc-font-mono); color: var(--bl-signal); min-height: 18px; }
+  .px-sheet { padding-top: 24px; }
+  .px-sheet h2 { margin: 0 0 14px; font: 600 11px/1 var(--pc-font-mono); letter-spacing: 0.08em; color: var(--bl-muted); }
+  .px-sheet__grid { display: flex; flex-wrap: wrap; gap: 14px; }
+  .px-stamp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 10px;
+    border: 1px solid var(--bl-rule);
+    background: var(--bl-surface);
+    color: var(--bl-ink);
+    cursor: pointer;
+  }
+  .px-stamp strong { font: 600 11px/1 var(--pc-font-mono); }
+  .px-stamp small { font: 500 9.5px/1 var(--pc-font-mono); color: var(--bl-muted); }
+  .px-empty { margin: 0; font-size: 13.5px; color: var(--bl-muted); }
+</style>

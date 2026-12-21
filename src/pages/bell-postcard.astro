@@ -1,0 +1,517 @@
+---
+/**
+ * /bell-postcard — Bell Labs FM chime postcard encoded into a shareable URL hash.
+ * Zero backend storage, zero audio files, instant Web Audio synthesis.
+ */
+import BlockLayout from '../layouts/BlockLayout.astro';
+---
+
+<BlockLayout
+  title="Bell Postcard"
+  description="Tap an eight-step bell melody, add a one-line note, and send it as a link. Zero accounts, zero backend — the whole postcard lives in the URL."
+  themeColor="#0055A4"
+  showNetworkStrip={false}
+  hideAds={true}
+>
+  <div class="bp-wrap" data-bell-postcard>
+    <header class="bp-head">
+      <a class="bp-back" href="/">← PointCast</a>
+      <span class="bp-kicker">INSTRUMENT · ZERO-BACKEND URL POSTCARD</span>
+    </header>
+
+    <section class="bp-intro">
+      <h1>Bell Postcard</h1>
+      <p>Tap an 8-step chime pattern, write one line, and copy the link. The entire melody and note live in the URL.</p>
+    </section>
+
+    <section class="bp-received" id="bp-received" hidden aria-live="polite">
+      <div class="bp-received__head">
+        <span class="bp-stamp-preview" id="bp-recv-stamp" aria-hidden="true"></span>
+        <span class="bp-kicker">POSTCARD RECEIVED</span>
+      </div>
+      <p class="bp-received__note" id="bp-recv-note"></p>
+      <div class="bp-received__actions">
+        <button type="button" class="bp-btn bp-btn--primary" id="bp-recv-play">Play chime ▶</button>
+        <button type="button" class="bp-btn" id="bp-recv-edit">Edit / make your own</button>
+      </div>
+    </section>
+
+    <section class="bp-studio" id="bp-studio">
+      <div class="bp-row">
+        <label class="bp-label" for="bp-note">ONE-LINE NOTE</label>
+        <input
+          id="bp-note"
+          class="bp-input"
+          type="text"
+          maxlength="96"
+          placeholder="Thinking of you from El Segundo…"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="bp-row bp-row--inline">
+        <div>
+          <span class="bp-label">STAMP</span>
+          <div class="bp-stamps" id="bp-stamps" role="radiogroup" aria-label="Postcard stamp"></div>
+        </div>
+        <div>
+          <label class="bp-label" for="bp-bpm">TEMPO (<span id="bp-bpm-val">112</span> BPM)</label>
+          <input id="bp-bpm" type="range" min="72" max="156" step="4" value="112" />
+        </div>
+      </div>
+
+      <div class="bp-grid-wrap">
+        <div class="bp-grid-head">
+          <span class="bp-label">PENTATONIC BELL MATRIX (8 STEPS)</span>
+          <span class="bp-hint">C5 · D5 · E5 · G5 · A5</span>
+        </div>
+        <div class="bp-matrix" id="bp-matrix" role="grid" aria-label="8-step bell sequencer"></div>
+      </div>
+
+      <div class="bp-controls">
+        <button type="button" class="bp-btn bp-btn--primary" id="bp-play">Play ▶</button>
+        <button type="button" class="bp-btn" id="bp-loop" aria-pressed="false">Loop: Off</button>
+        <button type="button" class="bp-btn" id="bp-random">Random</button>
+        <button type="button" class="bp-btn" id="bp-clear">Clear</button>
+        <button type="button" class="bp-btn bp-btn--accent" id="bp-copy">Copy share link</button>
+      </div>
+      <p class="bp-status" id="bp-status" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</BlockLayout>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector('[data-bell-postcard]');
+    if (!root || root.dataset.ready === 'true') return;
+    root.dataset.ready = 'true';
+
+    // Top row = highest pitch (A5 down to C5)
+    const NOTES = [
+      { name: 'A5', hz: 880.0 },
+      { name: 'G5', hz: 783.99 },
+      { name: 'E5', hz: 659.25 },
+      { name: 'D5', hz: 587.33 },
+      { name: 'C5', hz: 523.25 },
+    ];
+    const STEPS = 8;
+    const STAMPS = [
+      { id: 'beacon', label: 'Beacon', svg: '<rect x="1" y="1" width="4" height="4" fill="var(--bl-accent)"/><rect x="7" y="1" width="4" height="4" fill="currentColor"/><rect x="1" y="7" width="4" height="4" fill="currentColor"/><rect x="7" y="7" width="4" height="4" fill="var(--bl-signal)"/>' },
+      { id: 'gong', label: 'Gong', svg: '<rect x="4" y="1" width="4" height="1" fill="currentColor"/><rect x="2" y="2" width="2" height="1" fill="currentColor"/><rect x="8" y="2" width="2" height="1" fill="currentColor"/><rect x="1" y="4" width="1" height="4" fill="currentColor"/><rect x="10" y="4" width="1" height="4" fill="currentColor"/><rect x="2" y="9" width="2" height="1" fill="currentColor"/><rect x="8" y="9" width="2" height="1" fill="currentColor"/><rect x="4" y="10" width="4" height="1" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="var(--bl-warm)"/>' },
+      { id: 'sun', label: 'Sun', svg: '<rect x="5" y="1" width="2" height="2" fill="var(--bl-warm)"/><rect x="5" y="9" width="2" height="2" fill="var(--bl-warm)"/><rect x="1" y="5" width="2" height="2" fill="var(--bl-warm)"/><rect x="9" y="5" width="2" height="2" fill="var(--bl-warm)"/><rect x="4" y="4" width="4" height="4" fill="currentColor"/>' },
+      { id: 'wave', label: 'Wave', svg: '<rect x="1" y="6" width="2" height="1" fill="var(--bl-accent)"/><rect x="3" y="5" width="2" height="1" fill="var(--bl-accent)"/><rect x="5" y="6" width="2" height="1" fill="var(--bl-accent)"/><rect x="7" y="5" width="2" height="1" fill="var(--bl-accent)"/><rect x="9" y="6" width="2" height="1" fill="var(--bl-accent)"/><rect x="1" y="9" width="10" height="1" fill="currentColor"/>' },
+    ];
+
+    // Grid[row][step] = boolean
+    let grid = Array.from({ length: NOTES.length }, () => Array(STEPS).fill(false));
+    // Seed a gentle starter arpeggio
+    grid[4][0] = true;
+    grid[2][2] = true;
+    grid[1][4] = true;
+    grid[0][6] = true;
+    grid[2][7] = true;
+
+    let stampId = 'beacon';
+    let bpm = 112;
+    let looping = false;
+    let timer = null;
+    let currentStep = -1;
+    let audioCtx = null;
+
+    const noteInput = document.getElementById('bp-note');
+    const bpmInput = document.getElementById('bp-bpm');
+    const bpmVal = document.getElementById('bp-bpm-val');
+    const matrixEl = document.getElementById('bp-matrix');
+    const stampsEl = document.getElementById('bp-stamps');
+    const playBtn = document.getElementById('bp-play');
+    const loopBtn = document.getElementById('bp-loop');
+    const randBtn = document.getElementById('bp-random');
+    const clearBtn = document.getElementById('bp-clear');
+    const copyBtn = document.getElementById('bp-copy');
+    const statusEl = document.getElementById('bp-status');
+    const recvBox = document.getElementById('bp-received');
+    const recvStamp = document.getElementById('bp-recv-stamp');
+    const recvNote = document.getElementById('bp-recv-note');
+    const recvPlay = document.getElementById('bp-recv-play');
+    const recvEdit = document.getElementById('bp-recv-edit');
+    const studioEl = document.getElementById('bp-studio');
+
+    const ensureAudio = () => {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    };
+
+    const strikeBell = (hz) => {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const carrier = ctx.createOscillator();
+      const mod = ctx.createOscillator();
+      const modGain = ctx.createGain();
+      const env = ctx.createGain();
+
+      carrier.type = 'sine';
+      carrier.frequency.setValueAtTime(hz, now);
+      mod.type = 'sine';
+      mod.frequency.setValueAtTime(hz * 2.756, now);
+      modGain.gain.setValueAtTime(hz * 0.45, now);
+      modGain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
+
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.16, now + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + 1.15);
+
+      mod.connect(modGain);
+      modGain.connect(carrier.frequency);
+      carrier.connect(env);
+      env.connect(ctx.destination);
+
+      carrier.start(now);
+      mod.start(now);
+      carrier.stop(now + 1.2);
+      mod.stop(now + 1.2);
+    };
+
+    const encodePattern = () => {
+      let bits = '';
+      for (let r = 0; r < NOTES.length; r++) {
+        for (let c = 0; c < STEPS; c++) bits += grid[r][c] ? '1' : '0';
+      }
+      return BigInt('0b' + bits).toString(36);
+    };
+
+    const decodePattern = (str) => {
+      try {
+        const n = parseInt(str, 36);
+        if (Number.isNaN(n)) return false;
+        let big = 0n;
+        for (const ch of str.toLowerCase()) {
+          const d = parseInt(ch, 36);
+          if (Number.isNaN(d)) return false;
+          big = big * 36n + BigInt(d);
+        }
+        const bits = big.toString(2).padStart(NOTES.length * STEPS, '0').slice(-(NOTES.length * STEPS));
+        for (let r = 0; r < NOTES.length; r++) {
+          for (let c = 0; c < STEPS; c++) {
+            grid[r][c] = bits[r * STEPS + c] === '1';
+          }
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const buildHash = () => {
+      const p = new URLSearchParams();
+      p.set('g', encodePattern());
+      p.set('b', String(bpm));
+      p.set('s', stampId);
+      const text = (noteInput.value || '').trim();
+      if (text) p.set('m', text);
+      return '#' + p.toString();
+    };
+
+    const renderStamps = () => {
+      stampsEl.innerHTML = '';
+      for (const s of STAMPS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bp-stamp-btn';
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(s.id === stampId));
+        btn.title = s.label;
+        btn.innerHTML = `<svg viewBox="0 0 12 12" width="18" height="18" shape-rendering="crispEdges">${s.svg}</svg><span>${s.label}</span>`;
+        btn.addEventListener('click', () => {
+          stampId = s.id;
+          renderStamps();
+        });
+        stampsEl.appendChild(btn);
+      }
+    };
+
+    const renderMatrix = () => {
+      matrixEl.innerHTML = '';
+      for (let r = 0; r < NOTES.length; r++) {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'bp-m-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'bp-m-note';
+        lbl.textContent = NOTES[r].name;
+        rowEl.appendChild(lbl);
+        for (let c = 0; c < STEPS; c++) {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'bp-cell';
+          cell.dataset.r = String(r);
+          cell.dataset.c = String(c);
+          cell.setAttribute('aria-pressed', String(grid[r][c]));
+          cell.setAttribute('aria-label', `${NOTES[r].name} step ${c + 1}`);
+          cell.addEventListener('click', () => {
+            grid[r][c] = !grid[r][c];
+            cell.setAttribute('aria-pressed', String(grid[r][c]));
+            if (grid[r][c]) strikeBell(NOTES[r].hz);
+          });
+          rowEl.appendChild(cell);
+        }
+        matrixEl.appendChild(rowEl);
+      }
+    };
+
+    const highlightStep = (step) => {
+      matrixEl.querySelectorAll('.bp-cell').forEach((el) => {
+        el.classList.toggle('is-active', Number(el.dataset.c) === step);
+      });
+    };
+
+    const stopPlayback = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      currentStep = -1;
+      highlightStep(-1);
+      playBtn.textContent = 'Play ▶';
+      recvPlay.textContent = 'Play chime ▶';
+    };
+
+    const startPlayback = (forceOnce = false) => {
+      stopPlayback();
+      ensureAudio();
+      let step = 0;
+      const intervalMs = Math.round((60 / bpm / 2) * 1000);
+      playBtn.textContent = 'Stop ■';
+      recvPlay.textContent = 'Playing…';
+      const tick = () => {
+        currentStep = step;
+        highlightStep(step);
+        for (let r = 0; r < NOTES.length; r++) {
+          if (grid[r][step]) strikeBell(NOTES[r].hz);
+        }
+        step++;
+        if (step >= STEPS) {
+          if (looping && !forceOnce) {
+            step = 0;
+          } else {
+            clearInterval(timer);
+            timer = null;
+            setTimeout(() => {
+              highlightStep(-1);
+              playBtn.textContent = 'Play ▶';
+              recvPlay.textContent = 'Play chime ▶';
+            }, intervalMs);
+          }
+        }
+      };
+      tick();
+      timer = setInterval(tick, intervalMs);
+    };
+
+    playBtn.addEventListener('click', () => {
+      if (timer) stopPlayback();
+      else startPlayback(false);
+    });
+
+    recvPlay.addEventListener('click', () => startPlayback(true));
+
+    recvEdit.addEventListener('click', () => {
+      recvBox.hidden = true;
+      studioEl.hidden = false;
+    });
+
+    loopBtn.addEventListener('click', () => {
+      looping = !looping;
+      loopBtn.setAttribute('aria-pressed', String(looping));
+      loopBtn.textContent = looping ? 'Loop: On' : 'Loop: Off';
+    });
+
+    bpmInput.addEventListener('input', () => {
+      bpm = Number(bpmInput.value);
+      bpmVal.textContent = String(bpm);
+    });
+
+    randBtn.addEventListener('click', () => {
+      for (let r = 0; r < NOTES.length; r++) {
+        for (let c = 0; c < STEPS; c++) grid[r][c] = false;
+      }
+      for (let c = 0; c < STEPS; c++) {
+        if (Math.random() < 0.72) {
+          const r = Math.floor(Math.random() * NOTES.length);
+          grid[r][c] = true;
+        }
+      }
+      renderMatrix();
+      startPlayback(true);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      stopPlayback();
+      for (let r = 0; r < NOTES.length; r++) {
+        for (let c = 0; c < STEPS; c++) grid[r][c] = false;
+      }
+      renderMatrix();
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const hash = buildHash();
+      const url = `${location.origin}${location.pathname}${hash}`;
+      history.replaceState(null, '', hash);
+      try {
+        await navigator.clipboard.writeText(url);
+        statusEl.textContent = 'Link copied — send it to someone and they will hear your chime.';
+      } catch {
+        statusEl.textContent = `Share URL ready in your address bar: ${url}`;
+      }
+    });
+
+    // Load from URL hash if present
+    if (location.hash && location.hash.length > 2) {
+      const p = new URLSearchParams(location.hash.slice(1));
+      const g = p.get('g');
+      if (g && decodePattern(g)) {
+        const b = Number(p.get('b'));
+        if (b >= 72 && b <= 156) {
+          bpm = b;
+          bpmInput.value = String(bpm);
+          bpmVal.textContent = String(bpm);
+        }
+        const s = p.get('s');
+        if (s && STAMPS.some((x) => x.id === s)) stampId = s;
+        const m = p.get('m') || '';
+        noteInput.value = m;
+
+        const chosen = STAMPS.find((x) => x.id === stampId) || STAMPS[0];
+        recvStamp.innerHTML = `<svg viewBox="0 0 12 12" width="22" height="22" shape-rendering="crispEdges">${chosen.svg}</svg>`;
+        recvNote.textContent = m || 'A bell chime was sent to you from PointCast.';
+        recvBox.hidden = false;
+        studioEl.hidden = true;
+      }
+    }
+
+    renderStamps();
+    renderMatrix();
+  })();
+</script>
+
+<style is:global>
+  :root {
+    --bl-bg: #f8f7f4;
+    --bl-surface: #ffffff;
+    --bl-ink: #111315;
+    --bl-ink-2: #3c4248;
+    --bl-muted: #5c636b;
+    --bl-rule: rgba(17, 19, 21, 0.14);
+    --bl-rule-strong: rgba(17, 19, 21, 0.78);
+    --bl-accent: #0055a4;
+    --bl-signal: #157a49;
+    --bl-warm: #c24921;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bl-bg: #0e1013;
+      --bl-surface: #15181d;
+      --bl-ink: #eceef2;
+      --bl-ink-2: #b4bcc5;
+      --bl-muted: #88929c;
+      --bl-rule: rgba(236, 238, 242, 0.14);
+      --bl-rule-strong: rgba(236, 238, 242, 0.34);
+      --bl-accent: #66aeff;
+      --bl-signal: #3cd083;
+      --bl-warm: #f07850;
+    }
+  }
+  html:has(.bp-wrap),
+  html:has(.bp-wrap) body {
+    background: var(--bl-bg) !important;
+    color: var(--bl-ink) !important;
+  }
+  .bp-wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 18px clamp(16px, 4vw, 28px) 72px;
+    padding-right: max(clamp(16px, 4vw, 28px), 44px);
+    font-family: var(--pc-font-sans);
+  }
+  .bp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--bl-rule);
+    font: 500 11px/1 var(--pc-font-mono);
+    color: var(--bl-muted);
+  }
+  .bp-back { color: var(--bl-accent); text-decoration: none; }
+  .bp-kicker { letter-spacing: 0.08em; text-transform: uppercase; }
+  .bp-intro { padding: 28px 0 22px; border-bottom: 1px solid var(--bl-rule-strong); }
+  .bp-intro h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); font-weight: 500; letter-spacing: -0.03em; }
+  .bp-intro p { margin: 8px 0 0; color: var(--bl-ink-2); font-size: 15px; line-height: 1.5; max-width: 54ch; }
+  .bp-received {
+    margin-top: 24px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--bl-rule);
+  }
+  .bp-received__head { display: flex; align-items: center; gap: 10px; color: var(--bl-ink); }
+  .bp-received__note { margin: 14px 0 18px; font-size: 22px; line-height: 1.3; letter-spacing: -0.02em; }
+  .bp-received__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bp-studio { padding-top: 22px; display: flex; flex-direction: column; gap: 22px; }
+  .bp-row { display: flex; flex-direction: column; gap: 8px; }
+  .bp-row--inline { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .bp-label { display: block; font: 600 10.5px/1.2 var(--pc-font-mono); letter-spacing: 0.08em; color: var(--bl-muted); text-transform: uppercase; }
+  .bp-input {
+    width: 100%;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid var(--bl-rule-strong);
+    background: transparent;
+    color: var(--bl-ink);
+    font: 400 16px/1.3 var(--pc-font-sans);
+  }
+  .bp-input:focus { outline: none; border-bottom-color: var(--bl-accent); }
+  .bp-stamps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .bp-stamp-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--bl-rule);
+    background: transparent;
+    color: var(--bl-ink-2);
+    font: 500 11px/1 var(--pc-font-mono);
+    cursor: pointer;
+  }
+  .bp-stamp-btn[aria-checked='true'] { border-color: var(--bl-accent); color: var(--bl-ink); }
+  .bp-grid-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .bp-hint { font: 500 10.5px/1 var(--pc-font-mono); color: var(--bl-muted); }
+  .bp-matrix { display: flex; flex-direction: column; gap: 6px; }
+  .bp-m-row { display: grid; grid-template-columns: 32px repeat(8, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .bp-m-note { font: 500 11px/1 var(--pc-font-mono); color: var(--bl-muted); }
+  .bp-cell {
+    aspect-ratio: 1 / 1;
+    min-height: 36px;
+    border: 1px solid var(--bl-rule);
+    background: var(--bl-surface);
+    cursor: pointer;
+    transition: background 0.1s ease, border-color 0.1s ease;
+  }
+  .bp-cell[aria-pressed='true'] { background: var(--bl-accent); border-color: var(--bl-accent); }
+  .bp-cell.is-active { outline: 2px solid var(--bl-warm); outline-offset: -2px; }
+  .bp-controls { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+  .bp-btn {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--bl-rule-strong);
+    background: transparent;
+    color: var(--bl-ink);
+    font: 500 12px/1 var(--pc-font-mono);
+    cursor: pointer;
+  }
+  .bp-btn--primary { background: var(--bl-ink); border-color: var(--bl-ink); color: var(--bl-bg); }
+  .bp-btn--accent { border-color: var(--bl-accent); color: var(--bl-accent); }
+  .bp-status { margin: 0; font: 500 12px/1.4 var(--pc-font-mono); color: var(--bl-signal); min-height: 18px; }
+</style>
