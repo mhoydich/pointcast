@@ -151,21 +151,14 @@ done
 [ "$files" -ge 3000 ] || { say "GATE: only $files files in dist — not deploying"; exit 1; }
 say "build ok: $files files"
 
-# --- archive and file budget: the same steps as the GitHub workflow ---------
-# Folders listed in scripts/pages-offload.json leave dist for the archive Pages
-# project; then what is left is counted against the Pages file limit. A release
-# pinned to a commit from before these scripts skips both.
-ARCHIVE_DIR="$DEPLOY_DIR.archive/pages-archive"
-HAS_ARCHIVE=0
-if [ -f scripts/pages-offload.mjs ] && [ -f scripts/pages-file-budget.mjs ]; then
-  HAS_ARCHIVE=1
-  rm -rf "$DEPLOY_DIR.archive"; mkdir -p "$DEPLOY_DIR.archive"
-  node scripts/pages-offload.mjs stage dist "$ARCHIVE_DIR" >>"$LOG.build" 2>&1 \
-    || { say "ARCHIVE: staging failed — not deploying. tail $LOG.build"; tail -20 "$LOG.build"; exit 1; }
+# File count against the Cloudflare Pages limit, as in the GitHub workflow. It
+# informs and never stops the deploy: over the limit, wrangler's upload below
+# is refused. A release pinned to a commit from before the script skips it.
+if [ -f scripts/pages-file-budget.mjs ]; then
   node scripts/pages-file-budget.mjs dist >>"$LOG.build" 2>&1 \
-    || { say "FILE BUDGET: too many files for Pages — not deploying. tail $LOG.build"; tail -45 "$LOG.build"; exit 1; }
-  files=$(find dist -type f | wc -l | tr -d ' ')
-  say "after archiving: $files files in the main upload"
+    || say "FILE COUNT: over the Cloudflare Pages limit, or the count failed. tail $LOG.build"
+  count_line=$(grep '^Files in the upload' "$LOG.build" | tail -1 || true)
+  [ -z "$count_line" ] || say "$count_line"
 fi
 
 if [ "$DRY" = 1 ]; then say "dry run, stopping before deploy"; exit 0; fi
@@ -182,23 +175,6 @@ if [ -z "$RELEASE_SHA" ] && [ "$NOW_MAIN" != "$SHA" ]; then
 fi
 WRANGLER=node_modules/.bin/wrangler
 [ -x "$WRANGLER" ] || WRANGLER="npx --yes wrangler@4"
-
-# The archive goes first and is checked file by file; the main site, whose
-# redirects point at it, is uploaded only if that check passes. wrangler runs
-# from outside the worktree so it uploads plain files: no Functions, no
-# wrangler.toml.
-if [ "$HAS_ARCHIVE" = 1 ]; then
-  ARCHIVE_PROJECT="$(node -p 'require("./scripts/pages-offload.json").project')"
-  ARCHIVE_BRANCH="$(node -p 'require("./scripts/pages-offload.json").branch')"
-  if [ "$(node scripts/pages-offload.mjs status "$ARCHIVE_DIR" 2>>"$LOG.build")" != current ]; then
-    say "publishing the archive to $ARCHIVE_PROJECT"
-    (cd "$DEPLOY_DIR.archive" && npx --yes wrangler@4 pages deploy pages-archive --project-name "$ARCHIVE_PROJECT" \
-      --branch "$ARCHIVE_BRANCH" --commit-hash "$SHA" --commit-message "Archive for $SHORT" --commit-dirty=true) \
-      </dev/null >>"$LOG.build" 2>&1 || { say "ARCHIVE UPLOAD FAILED — main site not touched. tail $LOG.build"; tail -20 "$LOG.build"; exit 1; }
-  fi
-  node scripts/pages-offload.mjs verify "$ARCHIVE_DIR" >>"$LOG.build" 2>&1 \
-    || { say "ARCHIVE CHECK FAILED — main site not touched. tail $LOG.build"; tail -30 "$LOG.build"; exit 1; }
-fi
 $WRANGLER pages deploy dist --project-name "$PROJECT" --branch main \
   --commit-hash "$SHA" --commit-message "$(git log -1 --format=%s | cut -c1-200)" \
   </dev/null >>"$LOG.build" 2>&1 || { say "WRANGLER FAILED — tail $LOG.build"; tail -20 "$LOG.build"; exit 1; }
@@ -215,5 +191,5 @@ if [ "$bad" = 1 ]; then
 fi
 
 echo "$SHA" > "$LIVE_FILE"
-rm -rf dist "$DEPLOY_DIR.archive"   # gigabytes; rebuilt every deploy anyway
+rm -rf dist                 # 1.8G; rebuilt every deploy anyway
 say "LIVE $SHORT on $SITE ($files files)"
