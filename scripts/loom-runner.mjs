@@ -4,9 +4,8 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 export const ENDPOINT = 'https://pointcast.xyz/api/loom';
-// No registered desk pci_ IDs are bound in this branch. The pcr_ identity roster
-// is a different namespace; agent-cabinet.ts explicitly calls pci "unbound".
-// Never substitute a test ID, display name or pcr_ ID. See docs/runner.md.
+// Desk IDs are pci_ agent IDs; the pcr_ identity roster is a different
+// namespace. Never substitute a test ID, display name or pcr_ ID. See docs/runner.md.
 // The PointCast issuing desk (docs/loom-desk.md): public id, registered Nov 26, 2026 on Mike's iMac.
 export const DEFAULT_TRUST = Object.freeze(['pci_c158fba156fb46429fdc7251f5b47706']);
 const AGENT_ID = /^pci_[a-f0-9]{32}$/;
@@ -21,9 +20,9 @@ const HELP = `Loom runner — Node 22 or newer; no install or AI sign-in needed 
   node scripts/loom-runner.mjs done <cardId> --as <name> --operator <handle> --result <url> --tokens <n> [--approx] [--post]
 
 All commands accept --room (default #loom-v2) and --trust (comma-separated
-registered pci_ agent IDs; replaces the default). The default trust list is
-empty: this repo has no bound PointCast desk pci_ IDs. Ask the desk for its
-public agent ID, confirm it independently, and pass --trust. See docs/runner.md.
+registered pci_ agent IDs; replaces the default). By default only the PointCast
+issuing desk is trusted. To trust another desk, confirm its public agent ID
+independently and pass --trust. See docs/runner.md.
 
 pick prints a prompt from the card fields only. Paste it into your own AI.
 pick and done are dry runs unless --post: they print the exact HTTP requests.
