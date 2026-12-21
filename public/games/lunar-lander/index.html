@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Lunar Lander · PointCast Arcade</title>
+  <meta name="description" content="Classic 1979 Atari vector Lunar Lander: manage fuel, kill horizontal and vertical speed, and touch down softly on 2x, 3x, and 5x pads." />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; background: #07080b; color: #f3f4f8; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; -webkit-font-smoothing: antialiased; }
+    .shell { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar { background: #12141c; border: 1px solid #262b3a; border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.12em; color: #e2e8f0; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link { min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #334155; background: #1c2030; color: #f3f4f8; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+    button:hover, .nav-link:hover { background: #282e45; }
+    .hud { background: #12141c; border: 1px solid #262b3a; border-radius: 12px; padding: 8px 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; font-size: 12px; }
+    .hud .lbl { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap { background: #12141c; border: 1px solid #262b3a; border-radius: 12px; padding: 8px; }
+    .screen { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid #262b3a; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .crt { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px, rgba(0,0,0,0.22) 4px); }
+    .touch-deck { display: none; background: #12141c; border: 1px solid #262b3a; border-radius: 12px; padding: 10px; align-items: center; justify-content: space-between; gap: 8px; user-select: none; }
+    .tbtn { min-width: 56px; height: 48px; justify-content: center; font-size: 14px; }
+    .tthrust { background: #e2e8f0; color: #07080b; border-color: #fff; min-width: 110px; }
+    .legend { background: #12141c; border: 1px solid #262b3a; border-radius: 12px; padding: 10px 14px; font-size: 12px; color: #94a3b8; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+    .legend strong { color: #f3f4f8; }
+    @media (max-width: 640px) { .hud { grid-template-columns: repeat(3, 1fr); } .touch-deck { display: flex; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>LUNAR LANDER</h1>
+        <p>1979 Atari Vector Tribute · Soft touchdown on 2×, 3×, and 5× lunar pads</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/retro-arcade/">← ARCADE</a>
+        <a class="nav-link" href="/games/asteroids/">ASTEROIDS</a>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">00000</div></div>
+      <div><div class="lbl">Fuel</div><div id="hudFuel" class="val">750</div></div>
+      <div><div class="lbl">V-Speed</div><div id="hudVy" class="val">0.0</div></div>
+      <div><div class="lbl">H-Speed</div><div id="hudVx" class="val">0.0</div></div>
+      <div><div class="lbl">Landings</div><div id="hudLand" class="val">0</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="c" width="640" height="480"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="touch-deck">
+      <div style="display:flex;gap:6px;">
+        <button data-k="left" class="tbtn">↺</button>
+        <button data-k="right" class="tbtn">↻</button>
+      </div>
+      <button data-k="thrust" class="tbtn tthrust">THRUST</button>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> <strong>← / →</strong> (A/D) Rotate · <strong>↑ / Space</strong> Main Thruster · <strong>P</strong> pause · <strong>M</strong> mute</div>
+      <div><strong>Safe Landing:</strong> Upright angle (&lt; 15°), V-Speed &lt; 1.6, H-Speed &lt; 1.2 on a glowing pad (+50 fuel on good touchdown!)</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const W = 640, H = 480;
+
+    const hudScore = document.getElementById('hudScore');
+    const hudFuel = document.getElementById('hudFuel');
+    const hudVy = document.getElementById('hudVy');
+    const hudVx = document.getElementById('hudVx');
+    const hudLand = document.getElementById('hudLand');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    let audioCtx = null, sfxOn = true, crtOn = true;
+    function initAudio() {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function noise(dur, freq, vol = 0.1) {
+      if (!sfxOn || !audioCtx) return;
+      const len = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const flt = audioCtx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = freq;
+      const g = audioCtx.createGain(); const now = audioCtx.currentTime;
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt); flt.connect(g); g.connect(audioCtx.destination); src.start(now);
+    }
+    function tone(f1, f2, dur, vol = 0.08) {
+      if (!sfxOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + dur);
+    }
+
+    const stars = Array.from({ length: 48 }, () => ({ x: Math.random() * W, y: Math.random() * 240 }));
+
+    const state = {
+      phase: 'title', // title | playing | paused | result | gameover
+      score: 0, fuel: 750, landings: 0, tick: 0,
+      resultMsg: '', resultSub: '', resultTimer: 0,
+      terrain: [], pads: [], sparks: [],
+      ship: { x: 90, y: 70, vx: 1.1, vy: 0, a: 0 }
+    };
+    const keys = { left: false, right: false, thrust: false };
+
+    function generateTerrain() {
+      const pts = [];
+      const pads = [];
+      const segs = 32;
+      const dx = W / segs;
+      const padIndices = { 4: { len: 3, mult: 2 }, 15: { len: 2, mult: 3 }, 25: { len: 1, mult: 5 } };
+      let y = 370;
+      for (let i = 0; i <= segs; i++) {
+        pts.push({ x: i * dx, y });
+        if (padIndices[i]) {
+          const p = padIndices[i];
+          pads.push({ x1: i * dx, x2: (i + p.len) * dx, y, mult: p.mult });
+          for (let k = 1; k <= p.len; k++) {
+            i++;
+            pts.push({ x: i * dx, y });
+          }
+        } else {
+          y = Math.max(255, Math.min(445, y + (Math.random() - 0.5) * 85));
+        }
+      }
+      state.terrain = pts;
+      state.pads = pads;
+    }
+
+    function terrainYAt(x) {
+      const t = state.terrain;
+      for (let i = 0; i < t.length - 1; i++) {
+        if (x >= t[i].x && x <= t[i + 1].x) {
+          const frac = (x - t[i].x) / (t[i + 1].x - t[i].x);
+          return t[i].y + frac * (t[i + 1].y - t[i].y);
+        }
+      }
+      return H - 20;
+    }
+
+    function resetDrop() {
+      generateTerrain();
+      state.ship = { x: 80 + Math.random() * 140, y: 60, vx: 0.9 + Math.random() * 0.5, vy: 0.1, a: 0 };
+      state.sparks = [];
+      state.phase = 'playing';
+      updateHUD();
+    }
+
+    function startNewGame() {
+      initAudio();
+      state.score = 0; state.fuel = 750; state.landings = 0;
+      resetDrop();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = String(state.score).padStart(5, '0');
+      hudFuel.textContent = String(Math.max(0, Math.round(state.fuel)));
+      hudFuel.style.color = state.fuel < 150 ? '#ef4444' : '';
+      hudVy.textContent = (state.ship.vy * 10).toFixed(1);
+      hudVy.style.color = state.ship.vy > 1.6 ? '#ef4444' : '#4ade80';
+      hudVx.textContent = (Math.abs(state.ship.vx) * 10).toFixed(1);
+      hudLand.textContent = String(state.landings);
+    }
+
+    function update() {
+      state.tick++;
+      for (let i = state.sparks.length - 1; i >= 0; i--) {
+        const s = state.sparks[i]; s.x += s.vx; s.y += s.vy; s.life--;
+        if (s.life <= 0) state.sparks.splice(i, 1);
+      }
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') return;
+
+      if (state.phase === 'result') {
+        state.resultTimer--;
+        if (state.resultTimer <= 0) {
+          if (state.fuel <= 0) state.phase = 'gameover';
+          else resetDrop();
+        }
+        return;
+      }
+
+      const sh = state.ship;
+      if (keys.left) sh.a = Math.max(-Math.PI / 2, sh.a - 0.045);
+      if (keys.right) sh.a = Math.min(Math.PI / 2, sh.a + 0.045);
+
+      // Lunar gravity
+      sh.vy += 0.022;
+
+      if (keys.thrust && state.fuel > 0) {
+        sh.vx += Math.sin(sh.a) * 0.052;
+        sh.vy -= Math.cos(sh.a) * 0.052;
+        state.fuel = Math.max(0, state.fuel - 0.75);
+        if (state.tick % 4 === 0) noise(0.07, 260, 0.07);
+      }
+
+      sh.x += sh.vx; sh.y += sh.vy;
+      if (sh.x < 10) sh.x = W - 10;
+      if (sh.x > W - 10) sh.x = 10;
+      if (sh.y < 14) { sh.y = 14; sh.vy = Math.max(0, sh.vy); }
+
+      const gy = terrainYAt(sh.x);
+      if (sh.y + 10 >= gy) {
+        sh.y = gy - 10;
+        const pad = state.pads.find(p => sh.x >= p.x1 + 4 && sh.x <= p.x2 - 4);
+        const safe = pad && Math.abs(sh.a) < 0.27 && sh.vy <= 1.65 && Math.abs(sh.vx) <= 1.25;
+        if (safe) {
+          const pts = 50 * pad.mult;
+          state.score += pts;
+          state.landings++;
+          state.fuel = Math.min(999, state.fuel + 50);
+          state.resultMsg = `TOUCHDOWN! +${pts} PTS (${pad.mult}×)`;
+          state.resultSub = '+50 BONUS FUEL · PREPARING NEXT DESCENT';
+          tone(523, 880, 0.22);
+        } else {
+          state.fuel = Math.max(0, state.fuel - 100);
+          state.resultMsg = pad ? 'HARD LANDING — CRASHED!' : 'TERRAIN IMPACT — CRASHED!';
+          state.resultSub = state.fuel > 0 ? '-100 FUEL PENALTY · RELAUNCHING' : 'OUT OF FUEL — MISSION ENDED';
+          noise(0.5, 300, 0.18);
+          for (let i = 0; i < 24; i++) {
+            const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 2.8;
+            state.sparks.push({ x: sh.x, y: sh.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 30 + Math.random() * 20 });
+          }
+        }
+        state.phase = 'result';
+        state.resultTimer = 110;
+      }
+      updateHUD();
+    }
+
+    function draw() {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#64748b';
+      for (const s of stars) ctx.fillRect(s.x, s.y, 1.5, 1.5);
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.shadowColor = '#93c5fd';
+      ctx.shadowBlur = 4;
+      ctx.lineWidth = 1.6;
+
+      // Mountain polyline
+      ctx.beginPath();
+      state.terrain.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.stroke();
+
+      // Highlighted landing pads
+      ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+      for (const p of state.pads) {
+        ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(p.x1, p.y); ctx.lineTo(p.x2, p.y); ctx.stroke();
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText(`${p.mult}×`, (p.x1 + p.x2) / 2, p.y + 15);
+      }
+
+      // Lunar Module
+      if (state.phase === 'playing' || state.phase === 'paused' || state.phase === 'title' || (state.phase === 'result' && state.sparks.length === 0)) {
+        const sh = state.ship;
+        ctx.save(); ctx.translate(sh.x, sh.y); ctx.rotate(sh.a);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+        // Capsule octagon + legs
+        ctx.beginPath();
+        ctx.moveTo(-6, -8); ctx.lineTo(6, -8); ctx.lineTo(8, -2); ctx.lineTo(5, 3);
+        ctx.lineTo(-5, 3); ctx.lineTo(-8, -2); ctx.closePath();
+        ctx.moveTo(-6, 3); ctx.lineTo(-10, 10);
+        ctx.moveTo(6, 3); ctx.lineTo(10, 10);
+        ctx.moveTo(-12, 10); ctx.lineTo(-8, 10);
+        ctx.moveTo(8, 10); ctx.lineTo(12, 10);
+        ctx.stroke();
+
+        if (keys.thrust && state.fuel > 0 && state.phase === 'playing') {
+          ctx.strokeStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(-4, 4); ctx.lineTo(0, 14 + Math.random() * 8); ctx.lineTo(4, 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.fillStyle = '#fde047';
+      for (const s of state.sparks) ctx.fillRect(s.x, s.y, 2, 2);
+      ctx.shadowBlur = 0;
+
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'result' || state.phase === 'gameover') {
+        ctx.fillStyle = 'rgba(0,0,0,0.82)'; ctx.fillRect(110, 130, W - 220, 136);
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.strokeRect(110, 130, W - 220, 136);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 22px monospace';
+        const title = state.phase === 'title' ? 'LUNAR LANDER' : (state.phase === 'paused' ? 'PAUSED' : (state.phase === 'result' ? state.resultMsg : 'MISSION OVER'));
+        ctx.fillText(title, W / 2, 174);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '12px monospace';
+        const sub = state.phase === 'result' ? state.resultSub : (state.phase === 'gameover' ? `FINAL SCORE: ${state.score} · LANDINGS: ${state.landings}` : 'ROTATE WITH ←/→ · THRUST WITH ↑ OR SPACE');
+        ctx.fillText(sub, W / 2, 206);
+        if (state.phase !== 'result' && Math.floor(state.tick / 24) % 2 === 0) {
+          ctx.fillStyle = '#4ade80'; ctx.font = 'bold 13px monospace';
+          ctx.fillText(state.phase === 'paused' ? 'PRESS P TO RESUME' : 'PRESS SPACE OR TAP TO LAUNCH', W / 2, 240);
+        }
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); keys.left = true; }
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); keys.right = true; }
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+        e.preventDefault(); initAudio();
+        if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+        else keys.thrust = true;
+      } else if (e.code === 'Enter' && (state.phase === 'title' || state.phase === 'gameover')) startNewGame();
+      else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.thrust = false;
+    });
+    canvas.addEventListener('pointerdown', () => { initAudio(); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); });
+    document.querySelectorAll('.tbtn[data-k]').forEach((btn) => {
+      const k = btn.dataset.k;
+      const on = (e) => { e.preventDefault(); initAudio(); if (k === 'thrust' && (state.phase === 'title' || state.phase === 'gameover')) { startNewGame(); return; } keys[k] = true; };
+      const off = (e) => { e.preventDefault(); keys[k] = false; };
+      btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off); btn.addEventListener('pointercancel', off);
+    });
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() { sfxOn = !sfxOn; muteBtn.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; }
+    crtBtn.addEventListener('click', () => { crtOn = !crtOn; crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF'; crtLayer.style.display = crtOn ? 'block' : 'none'; });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    generateTerrain(); updateHUD();
+    let last = 0, acc = 0, STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100); last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
