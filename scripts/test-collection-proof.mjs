@@ -80,6 +80,21 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
+  { id: 'storybook', title: 'Storybook', manifest: 'storybook/manifest.json', receipt: 'storybook/receipt.json',
+    count: 8, first: 1, prefix: 'SB', block: 21369, sha256: '6a4324051ac32cb98edb7e9381b7a285815fd5b7ebe2f107ffec85b5cfa4ed2e',
+    receiptHash: '2cde201c14f697612830949d7d5e296242ed020f3d59a8037eb351fbc85f9602' },
+  { id: 'mash-100', title: 'Mash 100', manifest: 'mash-100/manifest.json', receipt: 'mash-100/receipt.json',
+    count: 100, first: 1, prefix: 'MX', pad: 3, block: 21332, sha256: '1a77f65252f6b75f5a3e9adfa9ae4f9948257e415aaa6e771be5a16e55a60afe',
+    receiptHash: '51afeac0242cc2e48065085546ffe526db175355f31a7acb2d776d0ada887b94' },
+  { id: 'gem-city-ii', title: 'Gem City II', manifest: 'gem-city-ii/manifest.json', receipt: 'gem-city-ii/receipt.json',
+    count: 8, first: 1, prefix: 'GD', block: 21328, sha256: '366ddbe55b5e0122d23b0eb5d2cbc5935863f891ca6bdbf8f4b554dc2644bdec',
+    receiptHash: '9596fdd39aa526bcab96ea8a33f81be5a0f466b47e2c2449832431cb76fae37a' },
+  { id: 'gem-city', title: 'Gem City', manifest: 'gem-city/manifest.json', receipt: 'gem-city/receipt.json',
+    count: 8, first: 1, prefix: 'GC', block: 21254, sha256: '4f18ae5accd6939344d941eb18b4de0fd97f90acdd77d1763efbcdb5478ad34d',
+    receiptHash: '4816c97cadea5e98c3b3f40ec546411119038db0fd3739d173f955a82673a1f1' },
+  { id: 'casual-friday', title: 'Casual Friday', manifest: 'casual-friday/manifest.json', receipt: 'casual-friday/receipt.json',
+    count: 8, first: 1, prefix: 'CF', block: 21013, sha256: '85b530326ace1b31e48bb23c20847192629fbd00d62d8af01d083b3104bf3fa0',
+    receiptHash: '80a24c15635a4157e206fd983595dc6458d7ce6fcdd516ada407e2df1e5a5b38' },
   { id: 'skeleton-crew', title: 'Skeleton Crew', manifest: 'skeleton-crew/manifest.json', receipt: 'skeleton-crew/receipt.json',
     count: 8, first: 1, prefix: 'SK', block: 20671, sha256: 'e8c37ce51aa2b3edb6db1000c4b347299207e88b7699b5460396e43fdd008f94',
     receiptHash: '67444733e39fd787f560ccb7a75d5246234332987f7923d085ff977ed13097c4' },
@@ -143,7 +158,7 @@ const editions = [
 ];
 
 // Keep edition-local file IDs distinct from printed numbers and captions.
-const posterId = ({ prefix = '', first }, n) => prefix + String(first + n).padStart(2, '0');
+const posterId = ({ prefix = '', first, pad = 2 }, n) => prefix + String(first + n).padStart(pad, '0');
 
 async function checkLive(manifestPath, receiptPath) {
   const manifest = await readFile(manifestPath);

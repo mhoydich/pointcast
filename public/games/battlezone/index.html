@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Battlezone · 3D Vector Tank · PointCast Arcade</title>
+  <meta name="description" content="Classic 1980 Atari first-person 3D wireframe tank combat with radar scope, horizon mountains, pyramids, and enemy tanks." />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; background: #040805; color: #dcfce7; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; -webkit-font-smoothing: antialiased; }
+    .shell { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar { background: #0b140d; border: 1px solid #1e3a24; border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.14em; color: #4ade80; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #86efac; opacity: 0.8; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link { min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #22543d; background: #132518; color: #dcfce7; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+    button:hover, .nav-link:hover { background: #1c3824; }
+    .hud { background: #0b140d; border: 1px solid #1e3a24; border-radius: 12px; padding: 8px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 12px; }
+    .hud .lbl { color: #86efac; opacity: 0.75; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap { background: #0b140d; border: 1px solid #1e3a24; border-radius: 12px; padding: 8px; }
+    .screen { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid #1e3a24; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .crt { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.24) 3px, rgba(0,0,0,0.24) 4px); }
+    .touch-deck { display: none; background: #0b140d; border: 1px solid #1e3a24; border-radius: 12px; padding: 10px; align-items: center; justify-content: space-between; gap: 8px; user-select: none; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 46px); gap: 4px; }
+    .tbtn { height: 46px; justify-content: center; font-size: 14px; }
+    .tfire { background: #ef4444; color: #fff; border-color: #f87171; min-width: 82px; height: 54px; }
+    .legend { background: #0b140d; border: 1px solid #1e3a24; border-radius: 12px; padding: 10px 14px; font-size: 12px; color: #86efac; opacity: 0.85; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+    .legend strong { color: #dcfce7; }
+    @media (max-width: 640px) { .hud { grid-template-columns: repeat(2, 1fr); } .touch-deck { display: flex; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>BATTLEZONE</h1>
+        <p>1980 Atari 3D Wireframe Tribute · First-person vector tank combat &amp; radar</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/retro-arcade/">← ARCADE</a>
+        <a class="nav-link" href="/games/joust/">JOUST</a>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">000000</div></div>
+      <div><div class="lbl">High</div><div id="hudHigh" class="val">000000</div></div>
+      <div><div class="lbl">Tanks</div><div id="hudLives" class="val">3</div></div>
+      <div><div class="lbl">Target</div><div id="hudRange" class="val">--</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="c" width="640" height="480"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="touch-deck">
+      <div class="dpad">
+        <div></div><button data-k="up" class="tbtn">▲</button><div></div>
+        <button data-k="left" class="tbtn">◀</button><button data-k="down" class="tbtn">▼</button><button data-k="right" class="tbtn">▶</button>
+      </div>
+      <button data-k="fire" class="tbtn tfire">FIRE</button>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> <strong>↑ / ↓</strong> (W/S) Drive · <strong>← / →</strong> (A/D) Turn turret · <strong>Space</strong> Fire cannon · <strong>P</strong> pause · <strong>M</strong> mute</div>
+      <div><strong>Radar:</strong> Track red blips in the top scope, hide behind green cubes/pyramids, line up the reticle &amp; fire!</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const W = 640, H = 480, HORIZON = 215, FOV = 460;
+
+    const hudScore = document.getElementById('hudScore');
+    const hudHigh = document.getElementById('hudHigh');
+    const hudLives = document.getElementById('hudLives');
+    const hudRange = document.getElementById('hudRange');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    let audioCtx = null, sfxOn = true, crtOn = true;
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem('pc_battlezone_high') || '0', 10) || 0; } catch (_) {}
+
+    function initAudio() {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function boom(dur = 0.35, freq = 260, vol = 0.16) {
+      if (!sfxOn || !audioCtx) return;
+      const len = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const flt = audioCtx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = freq;
+      const g = audioCtx.createGain(); const now = audioCtx.currentTime;
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt); flt.connect(g); g.connect(audioCtx.destination); src.start(now);
+    }
+    function ping(f = 880) {
+      if (!sfxOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f, now);
+      g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.08);
+    }
+
+    // 3D wireframe mesh definitions (local x, y, z; y=0 is ground, y>0 is up)
+    const CUBE_VERTS = [
+      [-12,0,-12],[12,0,-12],[12,0,12],[-12,0,12],
+      [-12,24,-12],[12,24,-12],[12,24,12],[-12,24,12]
+    ];
+    const CUBE_EDGES = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+
+    const PYR_VERTS = [[-14,0,-14],[14,0,-14],[14,0,14],[-14,0,14],[0,28,0]];
+    const PYR_EDGES = [[0,1],[1,2],[2,3],[3,0],[0,4],[1,4],[2,4],[3,4]];
+
+    const TANK_VERTS = [
+      [-11,0,-16],[11,0,-16],[11,0,16],[-11,0,16],
+      [-9,9,-12],[9,9,-12],[9,9,12],[-9,9,12],
+      [-6,15,-6],[6,15,-6],[6,15,6],[-6,15,6],
+      [0,13,6],[0,13,24] // barrel
+    ];
+    const TANK_EDGES = [
+      [0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7],
+      [8,9],[9,10],[10,11],[11,8],[4,8],[5,9],[6,10],[7,11],[12,13]
+    ];
+
+    // Mountain silhouette around 360 degrees
+    const MOUNTAINS = [];
+    for (let i = 0; i < 48; i++) {
+      const h = (i === 12 ? 56 : 12 + Math.abs(Math.sin(i * 1.1) * 24 + Math.cos(i * 0.5) * 14));
+      MOUNTAINS.push(h);
+    }
+
+    const state = {
+      phase: 'title', score: 0, lives: 3, tick: 0, deadTimer: 0,
+      player: { x: 0, z: 0, a: 0, fireCd: 0, crack: 0 },
+      obstacles: [],
+      enemies: [],
+      shells: [],
+      debris: []
+    };
+    const keys = { up: false, down: false, left: false, right: false, fire: false };
+
+    function buildWorld() {
+      state.obstacles = [];
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+        const dist = 110 + Math.random() * 280;
+        state.obstacles.push({
+          x: Math.cos(ang) * dist, z: Math.sin(ang) * dist,
+          type: i % 2 === 0 ? 'cube' : 'pyr', r: 16
+        });
+      }
+    }
+
+    function spawnEnemy() {
+      const ang = state.player.a + (Math.random() < 0.5 ? 1 : -1) * (0.6 + Math.random() * 2.2);
+      const dist = 180 + Math.random() * 140;
+      const fast = state.score >= 3000 && Math.random() < 0.4;
+      state.enemies.push({
+        x: state.player.x + Math.sin(ang) * dist,
+        z: state.player.z + Math.cos(ang) * dist,
+        a: ang + Math.PI,
+        fast,
+        fireCd: 90 + Math.floor(Math.random() * 70)
+      });
+    }
+
+    function startNewGame() {
+      initAudio();
+      state.score = 0; state.lives = 3;
+      state.player = { x: 0, z: 0, a: 0, fireCd: 0, crack: 0 };
+      state.shells = []; state.debris = []; state.enemies = [];
+      buildWorld();
+      spawnEnemy();
+      state.phase = 'playing';
+      updateHUD();
+    }
+
+    function addScore(pts) {
+      state.score += pts;
+      if (state.score > highScore) {
+        highScore = state.score;
+        try { localStorage.setItem('pc_battlezone_high', String(highScore)); } catch (_) {}
+      }
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = String(state.score).padStart(6, '0');
+      hudHigh.textContent = String(highScore).padStart(6, '0');
+      hudLives.textContent = String(Math.max(0, state.lives));
+      if (state.enemies.length) {
+        const d = Math.round(Math.hypot(state.enemies[0].x - state.player.x, state.enemies[0].z - state.player.z));
+        hudRange.textContent = `${d}m`;
+      } else hudRange.textContent = '--';
+    }
+
+    function killPlayer() {
+      boom(0.55, 180, 0.22);
+      state.lives--;
+      state.player.crack = 65;
+      state.phase = 'dead';
+      state.deadTimer = 75;
+      updateHUD();
+    }
+
+    function blockedByObstacle(x, z, r) {
+      for (const o of state.obstacles) {
+        if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true;
+      }
+      return false;
+    }
+
+    function update() {
+      state.tick++;
+      for (let i = state.debris.length - 1; i >= 0; i--) {
+        const d = state.debris[i];
+        d.x += d.vx; d.y += d.vy; d.z += d.vz; d.vy -= 0.14;
+        if (d.y < 0) { d.y = 0; d.vy = -d.vy * 0.4; }
+        d.life--;
+        if (d.life <= 0) state.debris.splice(i, 1);
+      }
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') return;
+
+      if (state.phase === 'dead') {
+        state.deadTimer--;
+        if (state.deadTimer <= 0) {
+          if (state.lives <= 0) { state.phase = 'gameover'; return; }
+          state.shells = []; state.player.crack = 0;
+          state.phase = 'playing';
+        }
+        return;
+      }
+
+      const p = state.player;
+      if (p.fireCd > 0) p.fireCd--;
+      if (keys.left) p.a -= 0.032;
+      if (keys.right) p.a += 0.032;
+      const mv = (keys.up ? 1.85 : 0) - (keys.down ? 1.3 : 0);
+      if (mv !== 0) {
+        const nx = p.x + Math.sin(p.a) * mv;
+        const nz = p.z + Math.cos(p.a) * mv;
+        if (!blockedByObstacle(nx, nz, 12)) { p.x = nx; p.z = nz; }
+      }
+
+      if (keys.fire && p.fireCd <= 0) {
+        state.shells.push({
+          x: p.x + Math.sin(p.a) * 14, y: 11, z: p.z + Math.cos(p.a) * 14,
+          vx: Math.sin(p.a) * 6.5, vz: Math.cos(p.a) * 6.5, friendly: true, life: 70
+        });
+        p.fireCd = 22;
+        boom(0.2, 420, 0.14);
+      }
+
+      // Enemy tanks
+      const maxEnemies = state.score >= 4000 ? 2 : 1;
+      if (state.enemies.length < maxEnemies && state.tick % 90 === 0) spawnEnemy();
+      if (state.tick % 60 === 0 && state.enemies.length) ping(880);
+
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        const toP = Math.atan2(p.x - e.x, p.z - e.z);
+        let diff = toP - e.a;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        e.a += Math.sign(diff) * Math.min(Math.abs(diff), e.fast ? 0.03 : 0.02);
+
+        const dist = Math.hypot(p.x - e.x, p.z - e.z);
+        if (dist > 75) {
+          const sp = e.fast ? 1.05 : 0.72;
+          const nx = e.x + Math.sin(e.a) * sp, nz = e.z + Math.cos(e.a) * sp;
+          if (!blockedByObstacle(nx, nz, 14)) { e.x = nx; e.z = nz; }
+          else e.a += 0.06;
+        }
+
+        e.fireCd--;
+        if (e.fireCd <= 0 && Math.abs(diff) < 0.28 && dist < 340) {
+          state.shells.push({
+            x: e.x + Math.sin(e.a) * 18, y: 11, z: e.z + Math.cos(e.a) * 18,
+            vx: Math.sin(e.a) * 4.2, vz: Math.cos(e.a) * 4.2, friendly: false, life: 95
+          });
+          e.fireCd = e.fast ? 95 : 130;
+          boom(0.18, 280, 0.1);
+        }
+      }
+
+      // Shells
+      for (let i = state.shells.length - 1; i >= 0; i--) {
+        const s = state.shells[i];
+        s.x += s.vx; s.z += s.vz; s.life--;
+        if (s.life <= 0 || blockedByObstacle(s.x, s.z, 3)) { state.shells.splice(i, 1); continue; }
+
+        if (s.friendly) {
+          let hit = false;
+          for (let ei = state.enemies.length - 1; ei >= 0; ei--) {
+            const e = state.enemies[ei];
+            if (Math.hypot(s.x - e.x, s.z - e.z) < 18) {
+              addScore(e.fast ? 3000 : 1000);
+              boom(0.45, 220, 0.18);
+              for (let k = 0; k < 14; k++) {
+                state.debris.push({
+                  x: e.x, y: 10, z: e.z,
+                  vx: (Math.random() - 0.5) * 3.5, vy: 1.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 3.5,
+                  life: 45
+                });
+              }
+              state.enemies.splice(ei, 1);
+              hit = true;
+              break;
+            }
+          }
+          if (hit) { state.shells.splice(i, 1); continue; }
+        } else {
+          if (Math.hypot(s.x - p.x, s.z - p.z) < 13) { state.shells.splice(i, 1); killPlayer(); return; }
+        }
+      }
+
+      if (state.tick % 10 === 0) updateHUD();
+    }
+
+    function project(wx, wy, wz) {
+      const p = state.player;
+      const dx = wx - p.x, dz = wz - p.z;
+      const ca = Math.cos(-p.a), sa = Math.sin(-p.a);
+      const rx = dx * ca + dz * sa;
+      const rz = -dx * sa + dz * ca;
+      if (rz <= 6) return null;
+      const scale = FOV / rz;
+      return { x: W / 2 + rx * scale, y: HORIZON - (wy - 12) * scale, z: rz };
+    }
+
+    function drawMesh(wx, wz, rotY, verts, edges, color) {
+      const ca = Math.cos(rotY), sa = Math.sin(rotY);
+      const pts = verts.map(([lx, ly, lz]) => {
+        const tx = lx * ca + lz * sa + wx;
+        const tz = -lx * sa + lz * ca + wz;
+        return project(tx, ly, tz);
+      });
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.beginPath();
+      for (const [a, b] of edges) {
+        if (pts[a] && pts[b]) {
+          ctx.moveTo(pts[a].x, pts[a].y);
+          ctx.lineTo(pts[b].x, pts[b].y);
+        }
+      }
+      ctx.stroke();
+    }
+
+    function draw() {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+
+      // Horizon & 360-degree mountains
+      ctx.strokeStyle = '#22c55e'; ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 4; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, HORIZON); ctx.lineTo(W, HORIZON); ctx.stroke();
+
+      ctx.beginPath();
+      for (let sx = 0; sx <= W; sx += 16) {
+        const ang = state.player.a + ((sx - W / 2) / FOV);
+        const norm = (((ang / (Math.PI * 2)) % 1) + 1) % 1;
+        const idx = norm * MOUNTAINS.length;
+        const i0 = Math.floor(idx) % MOUNTAINS.length;
+        const i1 = (i0 + 1) % MOUNTAINS.length;
+        const mh = MOUNTAINS[i0] + (idx - Math.floor(idx)) * (MOUNTAINS[i1] - MOUNTAINS[i0]);
+        if (sx === 0) ctx.moveTo(sx, HORIZON - mh); else ctx.lineTo(sx, HORIZON - mh);
+      }
+      ctx.stroke();
+
+      // Obstacles
+      for (const o of state.obstacles) {
+        drawMesh(o.x, o.z, 0, o.type === 'cube' ? CUBE_VERTS : PYR_VERTS, o.type === 'cube' ? CUBE_EDGES : PYR_EDGES, '#22c55e');
+      }
+
+      // Enemy tanks
+      for (const e of state.enemies) {
+        drawMesh(e.x, e.z, e.a, TANK_VERTS, TANK_EDGES, e.fast ? '#fde047' : '#4ade80');
+      }
+
+      // Shells & debris
+      for (const s of state.shells) {
+        const pt = project(s.x, s.y, s.z);
+        if (!pt) continue;
+        ctx.fillStyle = s.friendly ? '#4ade80' : '#ef4444';
+        const r = Math.max(2, Math.min(8, 120 / pt.z));
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#4ade80';
+      for (const d of state.debris) {
+        const pt = project(d.x, d.y, d.z);
+        if (!pt) continue;
+        ctx.beginPath(); ctx.moveTo(pt.x - 4, pt.y - 4); ctx.lineTo(pt.x + 4, pt.y + 4); ctx.stroke();
+      }
+
+      // Top Radar Scope (classic red-zone Battlezone HUD)
+      const rcX = W / 2, rcY = 58, rcR = 44;
+      ctx.strokeStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(rcX, rcY, rcR, 0, Math.PI * 2); ctx.stroke();
+      // Field of view cone on radar
+      ctx.strokeStyle = 'rgba(239,68,68,0.45)';
+      ctx.beginPath(); ctx.moveTo(rcX, rcY); ctx.lineTo(rcX - 24, rcY - 36);
+      ctx.moveTo(rcX, rcY); ctx.lineTo(rcX + 24, rcY - 36); ctx.stroke();
+      // Sweep line
+      const swA = (state.tick * 0.08) % (Math.PI * 2);
+      ctx.beginPath(); ctx.moveTo(rcX, rcY); ctx.lineTo(rcX + Math.cos(swA) * rcR, rcY + Math.sin(swA) * rcR); ctx.stroke();
+      // Enemy blips on radar
+      for (const e of state.enemies) {
+        const dx = e.x - state.player.x, dz = e.z - state.player.z;
+        const ca = Math.cos(-state.player.a), sa = Math.sin(-state.player.a);
+        const rx = (dx * ca + dz * sa) * 0.11;
+        const rz = (-dx * sa + dz * ca) * 0.11;
+        const mag = Math.hypot(rx, rz);
+        const clamp = mag > rcR - 4 ? (rcR - 4) / mag : 1;
+        ctx.fillStyle = state.tick % 10 < 6 ? '#ef4444' : '#fde047';
+        ctx.fillRect(rcX + rx * clamp - 2, rcY - rz * clamp - 2, 4, 4);
+      }
+
+      // Center aiming reticle (locks red when enemy is dead ahead!)
+      let locked = false;
+      for (const e of state.enemies) {
+        const pt = project(e.x, 10, e.z);
+        if (pt && Math.abs(pt.x - W / 2) < 22) locked = true;
+      }
+      ctx.strokeStyle = locked ? '#ef4444' : '#4ade80';
+      ctx.shadowColor = ctx.strokeStyle; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - 22, HORIZON); ctx.lineTo(W / 2 - 8, HORIZON);
+      ctx.moveTo(W / 2 + 8, HORIZON); ctx.lineTo(W / 2 + 22, HORIZON);
+      ctx.moveTo(W / 2, HORIZON - 18); ctx.lineTo(W / 2, HORIZON - 6);
+      ctx.moveTo(W / 2, HORIZON + 6); ctx.lineTo(W / 2, HORIZON + 18);
+      ctx.stroke();
+
+      // Cracked glass effect on hit
+      if (state.player.crack > 0) {
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(W / 2, H / 2); ctx.lineTo(120, 80);
+        ctx.moveTo(W / 2, H / 2); ctx.lineTo(520, 140);
+        ctx.moveTo(W / 2, H / 2); ctx.lineTo(220, 440);
+        ctx.moveTo(W / 2, H / 2); ctx.lineTo(480, 410);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') {
+        ctx.fillStyle = 'rgba(0,0,0,0.82)'; ctx.fillRect(120, 162, W - 240, 156);
+        ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.strokeRect(120, 162, W - 240, 156);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#4ade80'; ctx.font = 'bold 28px monospace';
+        ctx.fillText(state.phase === 'title' ? 'BATTLEZONE' : (state.phase === 'paused' ? 'PAUSED' : 'GAME OVER'), W / 2, 212);
+        ctx.fillStyle = '#dcfce7'; ctx.font = '13px monospace';
+        ctx.fillText(state.phase === 'gameover' ? `FINAL SCORE: ${state.score}` : 'ARROWS DRIVE & TURN · SPACE FIRE CANNON', W / 2, 248);
+        if (Math.floor(state.tick / 24) % 2 === 0) {
+          ctx.fillStyle = '#ef4444'; ctx.font = 'bold 14px monospace';
+          ctx.fillText(state.phase === 'paused' ? 'PRESS P TO RESUME' : 'PRESS SPACE OR TAP TO START', W / 2, 288);
+        }
+      }
+    }
+
+    const km = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', Space:'fire', KeyZ:'fire' };
+    window.addEventListener('keydown', (e) => {
+      if (km[e.code]) {
+        e.preventDefault(); initAudio();
+        if ((state.phase === 'title' || state.phase === 'gameover') && e.code === 'Space') { startNewGame(); return; }
+        keys[km[e.code]] = true;
+      } else if (e.code === 'Enter' && (state.phase === 'title' || state.phase === 'gameover')) startNewGame();
+      else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+    window.addEventListener('keyup', (e) => { if (km[e.code]) keys[km[e.code]] = false; });
+    canvas.addEventListener('pointerdown', () => { initAudio(); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); });
+    document.querySelectorAll('.tbtn[data-k]').forEach((btn) => {
+      const k = btn.dataset.k;
+      const on = (e) => { e.preventDefault(); initAudio(); if (k === 'fire' && (state.phase === 'title' || state.phase === 'gameover')) { startNewGame(); return; } keys[k] = true; };
+      const off = (e) => { e.preventDefault(); keys[k] = false; };
+      btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off); btn.addEventListener('pointercancel', off);
+    });
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() { sfxOn = !sfxOn; muteBtn.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; }
+    crtBtn.addEventListener('click', () => { crtOn = !crtOn; crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF'; crtLayer.style.display = crtOn ? 'block' : 'none'; });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    buildWorld(); updateHUD();
+    let last = 0, acc = 0, STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100); last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

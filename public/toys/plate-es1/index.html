@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plate ES1 — El Segundo Solar Press · PointCast / ElSegundo.xyz</title>
+<meta name="description" content="Ink six Plate ES1 El Segundo stations and strike the center solar press to cycle Dawn, Noon, Golden, and Blue Hour CC0 art printings (no cash value).">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Plate ES1 — El Segundo Solar Press">
+<meta property="og:description" content="Ink six El Segundo station plates and strike the solar press. CC0 art notes, no cash value. Built on PointCast /toys/toy.js.">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/plate-es1.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Plate ES1 — El Segundo Solar Press">
+<meta name="twitter:description" content="Ink six El Segundo station plates and strike the solar press. CC0 art notes, no cash value.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/plate-es1.jpg">
+<meta name="theme-color" content="#f8f2e2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<link rel="canonical" href="https://pointcast.xyz/toys/plate-es1/">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. See Plate ES1 at <a href="https://elsegundo.xyz/money/">elsegundo.xyz/money/</a>.</noscript></main>
+<script type="module">
+import { createToy, DEFAULT_LINKS } from '/toys/toy.js';
+
+const links = [...DEFAULT_LINKS, { id: 'plate-es1', label: 'Plate ES1', href: '/toys/plate-es1/' }];
+
+const PRINTINGS = [
+  { name: 'Golden',    day: { bg: '#f8f0dc', bg2: '#ead8b0', ink: '#2c1d09', accent: '#d98207' }, press: '#ffd13b' },
+  { name: 'Dawn',      day: { bg: '#fae9e4', bg2: '#f0cfc6', ink: '#3a1b1b', accent: '#e05a47' }, press: '#ff9b71' },
+  { name: 'Noon',      day: { bg: '#f4f7f2', bg2: '#dde8d8', ink: '#0b261b', accent: '#0b6e4f' }, press: '#c4f51a' },
+  { name: 'Blue Hour', day: { bg: '#e5edf7', bg2: '#c5d6ed', ink: '#07152f', accent: '#3662d9' }, press: '#7cb7ff' }
+];
+
+const PLATES = [
+  { name: 'THE BEACH',    denom: '1',  good: 'GOOD FOR ONE SUNSET',    x: -2.2, z: -1.1, color: '#ff8a5b', note: 0 },
+  { name: 'MAIN STREET',  denom: '2',  good: 'GOOD FOR ONE THURSDAY',  x:  0.0, z: -1.95, color: '#ffd13b', note: 2 },
+  { name: 'LIBRARY PARK', denom: '5',  good: 'GOOD FOR ONE CHAPTER',   x:  2.2, z: -1.1, color: '#39c993', note: 4 },
+  { name: 'THE STATION',  denom: '10', good: 'GOOD FOR TEN MINUTES',   x: -2.2, z:  1.15, color: '#4cb5ff', note: 5 },
+  { name: 'REC PARK',     denom: '20', good: 'GOOD FOR ONE END',       x:  0.0, z:  1.95, color: '#c4f51a', note: 7 },
+  { name: 'BIKE PATH',    denom: '5',  good: 'GOOD FOR A TURNAROUND',  x:  2.2, z:  1.15, color: '#a186ff', note: 9 }
+];
+
+let printingIdx = toyStoreRead('printingIdx', 0);
+let strikes = 0;
+
+function toyStoreRead(k, fb) {
+  try { const v = localStorage.getItem('toy:plate-es1:' + k); return v === null ? fb : JSON.parse(v); } catch { return fb; }
+}
+
+const toy = createToy({
+  id: 'plate-es1',
+  title: 'Plate ES1',
+  hint: 'Ink all 6 stations, then strike the Solar Press. CC0 art notes · no cash value.',
+  links,
+  palette: {
+    day: PRINTINGS[printingIdx].day,
+    night: { bg: '#07152f', bg2: '#040c1d', ink: '#f5f2eb', accent: '#ffd13b' }
+  }
+});
+
+strikes = toy.store.get('strikes', 0);
+
+function drawPressFace(printing) {
+  return (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.44;
+    ctx.fillStyle = printing.press; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(58, 34, 8, 0.42)';
+    ctx.lineWidth = r * 0.08;
+    ctx.setLineDash([r * 0.14, r * 0.1]);
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.88, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#2c1d09';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(r * 0.44)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('ES1', cx, cy - r * 0.12);
+    ctx.font = `800 ${Math.round(r * 0.2)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = 'rgba(44,29,9,0.78)';
+    ctx.fillText(printing.name.toUpperCase(), cx, cy + r * 0.34);
+  };
+}
+
+function drawNoteFace(p) {
+  return (ctx, w, h) => {
+    ctx.fillStyle = p.color; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(7, 21, 47, 0.35)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.fillStyle = '#07152f';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(h * 0.34)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(p.denom, w * 0.5, h * 0.36);
+    ctx.font = `800 ${Math.round(h * 0.15)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(p.name, w * 0.5, h * 0.72);
+  };
+}
+
+const press = toy.add({
+  label: 'Solar Press — strike Plate ES1 proof',
+  x: 0, z: 0, r: 1.15, h: 0.62,
+  color: PRINTINGS[printingIdx].press,
+  face: drawPressFace(PRINTINGS[printingIdx]),
+  latch: false,
+  voice: 'bell',
+  note: 6,
+  data: { isPress: true }
+});
+
+const tiles = PLATES.map((p, i) => toy.add({
+  label: `${p.name} (${p.denom}) — ${p.good}`,
+  x: p.x, z: p.z, w: 1.56, d: 1.06, h: 0.44,
+  shape: 'key',
+  color: p.color,
+  face: drawNoteFace(p),
+  latch: true,
+  voice: 'key',
+  note: p.note,
+  data: { plate: p, idx: i }
+}));
+
+function updateStatus() {
+  const inked = tiles.filter((t) => t.down).length;
+  toy.setPips(inked, tiles.length);
+  toy.setStatus(`${PRINTINGS[printingIdx].name} printing · ${inked}/6 inked · ${strikes} proof${strikes === 1 ? '' : 's'}`);
+}
+
+function strikeProof() {
+  const inked = tiles.filter((t) => t.down).length;
+  if (inked < tiles.length) {
+    toy.say(`Ink ${tiles.length - inked} more station${tiles.length - inked === 1 ? '' : 's'} to strike a full Plate ES1 proof.`);
+    toy.pulse(press, 0.3);
+    return;
+  }
+  strikes++;
+  printingIdx = (printingIdx + 1) % PRINTINGS.length;
+  toy.store.set('strikes', strikes);
+  toy.store.set('printingIdx', printingIdx);
+  const next = PRINTINGS[printingIdx];
+  toy.sound.play('chime');
+  toy.burst(press, 18);
+  tiles.forEach((t, i) => setTimeout(() => toy.burst(t, 4), i * 55));
+  toy.setPalette({ day: next.day });
+  toy.redraw(press, drawPressFace(next));
+  toy.say(`Proof #${strikes} struck! Shifted solar press to ${next.name} printing (CC0 · no cash value).`);
+  setTimeout(() => {
+    toy.releaseAll();
+    updateStatus();
+  }, 1150);
+}
+
+toy.on('press', (item) => {
+  if (item.data && item.data.isPress) {
+    strikeProof();
+    return;
+  }
+  const { plate } = item.data;
+  toy.say(`${plate.name} · ${plate.good}`);
+  updateStatus();
+  if (tiles.every((t) => t.down)) {
+    toy.glow(press, '#ffffff', 0.85);
+    toy.say('All 6 plates inked — strike the center ES1 Solar Press!');
+  }
+});
+
+toy.tool('Cycle solar printing', '☀', () => {
+  printingIdx = (printingIdx + 1) % PRINTINGS.length;
+  toy.store.set('printingIdx', printingIdx);
+  const next = PRINTINGS[printingIdx];
+  toy.setPalette({ day: next.day });
+  toy.redraw(press, drawPressFace(next));
+  toy.say(`Solar printing: ${next.name}`);
+  updateStatus();
+});
+toy.tool('Open El Segundo Money ES1', '↗', () => {
+  window.open('https://elsegundo.xyz/money/', '_blank', 'noopener');
+});
+
+updateStatus();
+toy.ready();
+</script>
+</body>
+</html>

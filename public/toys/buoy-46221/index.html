@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Buoy 46221 — Coastal Swell Press Toy · PointCast / ElSegundo.xyz</title>
+<meta name="description" content="Tap any Pacific dome to roll a swell beneath Santa Monica Buoy 46221. Switch between 18s Groundswell, 8s Windswell, and King Tide.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Buoy 46221 — Coastal Swell Press Toy">
+<meta property="og:description" content="Tap any Pacific dome to send swells rolling under Santa Monica Buoy 46221. Built on PointCast /toys/toy.js.">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/buoy-46221.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Buoy 46221 — Coastal Swell Press Toy">
+<meta name="twitter:description" content="Tap any Pacific dome to roll a swell beneath Santa Monica Buoy 46221.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/buoy-46221.jpg">
+<meta name="theme-color" content="#eaf4f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<link rel="canonical" href="https://pointcast.xyz/toys/buoy-46221/">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. Live buoy readings at <a href="https://elsegundo.xyz/now/">elsegundo.xyz/now/</a>.</noscript></main>
+<script type="module">
+import { createToy, DEFAULT_LINKS } from '/toys/toy.js';
+
+const links = [...DEFAULT_LINKS, { id: 'buoy-46221', label: 'Buoy 46221', href: '/toys/buoy-46221/' }];
+
+const toy = createToy({
+  id: 'buoy-46221',
+  title: 'Buoy 46221',
+  hint: 'Tap any wave to roll a swell under Santa Monica Buoy 46221.',
+  links,
+  palette: {
+    day:   { bg: '#e9f4f8', bg2: '#cfe6f0', ink: '#0b2540', accent: '#f25c3b' },
+    night: { bg: '#06152b', bg2: '#030b18', ink: '#e8f5ff', accent: '#4ce8ff' }
+  }
+});
+
+const MODES = [
+  { id: 'ground', name: 'Groundswell 18s', stepMs: 135, voice: 'bell', noteBase: 0, line: 'Long-period 18s groundswell rolling toward Grand Ave.' },
+  { id: 'wind',   name: 'Windswell 8s',    stepMs: 68,  voice: 'pop',  noteBase: 4, line: 'Crisp afternoon NW windswell off El Segundo Beach.' },
+  { id: 'king',   name: 'King Tide Surge', stepMs: 92,  voice: 'tom',  noteBase: 2, line: 'High-water King Tide surge across the whole bay.' }
+];
+
+let modeIdx = 0;
+let swells = toy.store.get('swells', 0);
+let beaconLit = false;
+
+function drawBuoyFace(lit) {
+  return (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.44;
+    ctx.fillStyle = '#f25c3b'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = lit ? '#fff59d' : 'rgba(255,255,255,0.88)';
+    ctx.beginPath(); ctx.arc(cx, cy - r * 0.34, r * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0b2540';
+    ctx.font = `800 ${Math.round(r * 0.36)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('46221', cx, cy + r * 0.16);
+    ctx.font = `700 ${Math.round(r * 0.2)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = 'rgba(11,37,64,0.72)';
+    ctx.fillText('SM BAY', cx, cy + r * 0.5);
+  };
+}
+
+function drawWaveFace(col, row, color) {
+  const depth = row === 0 ? 'OFFSHORE' : 'SHORE';
+  return (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.42;
+    ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+    ctx.lineWidth = r * 0.14;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.52, cy - r * 0.06);
+    ctx.quadraticCurveTo(cx - r * 0.22, cy - r * 0.42, cx, cy - r * 0.06);
+    ctx.quadraticCurveTo(cx + r * 0.22, cy + r * 0.3, cx + r * 0.52, cy - r * 0.06);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.font = `800 ${Math.round(r * 0.22)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${depth} ${col + 1}`, cx, cy + r * 0.48);
+  };
+}
+
+// Center-back orange buoy beacon
+const buoy = toy.add({
+  label: 'Santa Monica Buoy 46221 — switch swell period',
+  x: 0, z: -2.05, r: 1.02, h: 0.68,
+  color: '#f25c3b',
+  face: drawBuoyFace(false),
+  latch: false,
+  voice: 'bell',
+  note: 7,
+  data: { isBuoy: true }
+});
+
+// Two rows of five Pacific wave domes
+const TOP_COLS = ['#48c6ef', '#32b3eb', '#219de0', '#32b3eb', '#48c6ef'];
+const BOT_COLS = ['#2489cc', '#1877bd', '#1165aa', '#1877bd', '#2489cc'];
+const waves = [];
+for (let row = 0; row < 2; row++) {
+  for (let col = 0; col < 5; col++) {
+    const it = toy.add({
+      label: `${row === 0 ? 'Offshore' : 'Shorebreak'} wave ${col + 1}`,
+      x: (col - 2) * 1.48,
+      z: row === 0 ? 0.05 : 1.55,
+      r: 0.64,
+      h: 0.44,
+      color: row === 0 ? TOP_COLS[col] : BOT_COLS[col],
+      face: drawWaveFace(col, row, row === 0 ? TOP_COLS[col] : BOT_COLS[col]),
+      latch: false,
+      voice: 'pop',
+      note: col + row * 2,
+      data: { row, col }
+    });
+    waves.push(it);
+  }
+}
+
+function flashBuoy() {
+  beaconLit = true;
+  toy.redraw(buoy, drawBuoyFace(true));
+  toy.pulse(buoy, 0.55);
+  toy.glow(buoy, '#ffe66d', 0.85);
+  setTimeout(() => {
+    beaconLit = false;
+    toy.redraw(buoy, drawBuoyFace(false));
+    toy.glow(buoy, '#000000', 0);
+  }, 340);
+}
+
+function paintStatus() {
+  const m = MODES[modeIdx];
+  toy.setStatus(`${m.name} · ${swells} swell${swells === 1 ? '' : 's'} sent`);
+  toy.setPips(swells % 8 || (swells > 0 ? 8 : 0), 8);
+}
+
+function cycleMode() {
+  modeIdx = (modeIdx + 1) % MODES.length;
+  const m = MODES[modeIdx];
+  toy.say(m.line);
+  flashBuoy();
+  paintStatus();
+}
+
+toy.on('press', (item) => {
+  if (item.data && item.data.isBuoy) {
+    cycleMode();
+    return;
+  }
+  const m = MODES[modeIdx];
+  const { row, col } = item.data;
+  swells++;
+  toy.store.set('swells', swells);
+  paintStatus();
+
+  if (m.id === 'king') {
+    toy.say('King Tide surge rolling across Santa Monica Bay!');
+    waves.forEach((w) => {
+      const dist = Math.hypot(w.data.col - col, w.data.row - row);
+      setTimeout(() => {
+        toy.pulse(w, Math.max(0.24, 0.72 - dist * 0.12));
+        toy.glow(w, '#ffffff', 0.55);
+        setTimeout(() => toy.glow(w, '#000000', 0), 220);
+      }, dist * m.stepMs);
+    });
+    setTimeout(() => { flashBuoy(); toy.sound.play('bell', 5); toy.burst(buoy, 10); }, 240);
+    return;
+  }
+
+  // Propagate horizontally & across rows
+  waves.forEach((w) => {
+    if (w === item) return;
+    const d = Math.abs(w.data.col - col) + Math.abs(w.data.row - row) * 0.7;
+    setTimeout(() => {
+      toy.pulse(w, Math.max(0.18, 0.55 - d * 0.08));
+      if (d <= 2) toy.sound.play(m.voice, m.noteBase + w.data.col);
+    }, d * m.stepMs);
+  });
+
+  // Rock Buoy 46221 as the crest reaches center column (col 2)
+  const toCenter = Math.abs(2 - col) * m.stepMs + 80;
+  setTimeout(() => {
+    flashBuoy();
+    if (swells % 8 === 0) {
+      toy.sound.play('chime');
+      toy.burst(buoy, 14);
+      toy.say(`${swells} swells · Santa Monica Buoy 46221 steady.`);
+    }
+  }, toCenter);
+});
+
+toy.tool('Switch swell period', '≈', cycleMode);
+toy.tool('Live El Segundo ocean conditions', '↗', () => {
+  window.open('https://elsegundo.xyz/now/', '_blank', 'noopener');
+});
+
+paintStatus();
+toy.ready();
+</script>
+</body>
+</html>

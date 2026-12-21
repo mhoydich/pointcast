@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Qix · Territory Claim · PointCast Arcade</title>
+  <meta name="description" content="Classic 1981 Taito-style Qix: trace lines into the void to claim 75% of the field while dodging the neon Qix ribbon and patrolling Sparx." />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; background: #07060d; color: #f3f4f8; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; -webkit-font-smoothing: antialiased; }
+    .shell { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar { background: #131122; border: 1px solid #2d284d; border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.14em; color: #22d3ee; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #a5b4fc; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link { min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #3c3566; background: #1d1a33; color: #f3f4f8; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+    button:hover, .nav-link:hover { background: #2c274d; }
+    .hud { background: #131122; border: 1px solid #2d284d; border-radius: 12px; padding: 8px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 12px; }
+    .hud .lbl { color: #a5b4fc; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap { background: #131122; border: 1px solid #2d284d; border-radius: 12px; padding: 8px; display: flex; justify-content: center; }
+    .screen { position: relative; width: 100%; max-width: 540px; aspect-ratio: 1 / 1; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid #2d284d; }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+    .crt { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px, rgba(0,0,0,0.22) 4px); }
+    .touch-deck { display: none; background: #131122; border: 1px solid #2d284d; border-radius: 12px; padding: 10px; align-items: center; justify-content: center; user-select: none; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
+    .tbtn { height: 48px; justify-content: center; font-size: 16px; }
+    .legend { background: #131122; border: 1px solid #2d284d; border-radius: 12px; padding: 10px 14px; font-size: 12px; color: #a5b4fc; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+    .legend strong { color: #f3f4f8; }
+    @media (max-width: 640px) { .hud { grid-template-columns: repeat(2, 1fr); } .touch-deck { display: flex; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>QIX</h1>
+        <p>1981 Taito Tribute · Carve territory to 75%, dodge the neon Qix ribbon &amp; border Sparx</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/retro-arcade/">← ARCADE</a>
+        <a class="nav-link" href="/games/maze-gobbler/">MAZE GOBBLER</a>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Claimed</div><div id="hudPct" class="val" style="color:#22d3ee">0% / 75%</div></div>
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">000000</div></div>
+      <div><div class="lbl">Stage</div><div id="hudStage" class="val">1</div></div>
+      <div><div class="lbl">Markers</div><div id="hudLives" class="val">3</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="c" width="320" height="320"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="touch-deck">
+      <div class="dpad">
+        <div></div><button data-k="up" class="tbtn">▲</button><div></div>
+        <button data-k="left" class="tbtn">◀</button><button data-k="down" class="tbtn">▼</button><button data-k="right" class="tbtn">▶</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> <strong>Arrows / WASD</strong> move along border or carve into empty space · <strong>P</strong> pause · <strong>M</strong> mute</div>
+      <div><strong>Goal:</strong> Connect your cyan trail back to any claimed edge to fill the side without the Qix. Reach <strong>75%</strong> to advance!</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const G = 80, CELL = 4, W = G * CELL, H = G * CELL;
+    // Grid values: 0 = empty, 1 = claimed/border, 2 = active trail
+
+    const hudPct = document.getElementById('hudPct');
+    const hudScore = document.getElementById('hudScore');
+    const hudStage = document.getElementById('hudStage');
+    const hudLives = document.getElementById('hudLives');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    let audioCtx = null, sfxOn = true, crtOn = true;
+    function initAudio() {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function tone(f1, f2, dur, type = 'square', vol = 0.06) {
+      if (!sfxOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + dur);
+    }
+
+    const state = {
+      phase: 'title', score: 0, stage: 1, lives: 3, tick: 0, pct: 0,
+      grid: new Uint8Array(G * G),
+      player: { x: 40, y: G - 1, drawing: false, startX: 40, startY: G - 1 },
+      qix: { x1: 30, y1: 30, x2: 48, y2: 45, vx1: 0.55, vy1: 0.42, vx2: -0.48, vy2: 0.58, history: [] },
+      sparx: []
+    };
+    const keys = { up: false, down: false, left: false, right: false };
+
+    function idx(x, y) { return y * G + x; }
+
+    function initBoard() {
+      state.grid.fill(0);
+      for (let i = 0; i < G; i++) {
+        state.grid[idx(i, 0)] = 1; state.grid[idx(i, G - 1)] = 1;
+        state.grid[idx(0, i)] = 1; state.grid[idx(G - 1, i)] = 1;
+      }
+      state.player = { x: Math.floor(G / 2), y: G - 1, drawing: false, startX: Math.floor(G / 2), startY: G - 1 };
+      const spd = 0.45 + state.stage * 0.08;
+      state.qix = {
+        x1: 28, y1: 28, x2: 52, y2: 46,
+        vx1: spd, vy1: spd * 0.78, vx2: -spd * 0.85, vy2: spd * 1.05, history: []
+      };
+      state.sparx = [
+        { x: 0, y: 0, dir: 1 },
+        { x: G - 1, y: 0, dir: -1 }
+      ];
+      calcPct();
+      updateHUD();
+    }
+
+    function calcPct() {
+      let claimed = 0;
+      const innerTotal = (G - 2) * (G - 2);
+      for (let y = 1; y < G - 1; y++) {
+        for (let x = 1; x < G - 1; x++) {
+          if (state.grid[idx(x, y)] === 1) claimed++;
+        }
+      }
+      state.pct = Math.floor((claimed / innerTotal) * 100);
+    }
+
+    function startNewGame() {
+      initAudio();
+      state.score = 0; state.stage = 1; state.lives = 3;
+      initBoard();
+      state.phase = 'playing';
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudPct.textContent = `${state.pct}% / 75%`;
+      hudScore.textContent = String(state.score).padStart(6, '0');
+      hudStage.textContent = String(state.stage);
+      hudLives.textContent = String(Math.max(0, state.lives));
+    }
+
+    function floodFillClaim() {
+      // Turn active trail (2) into claimed (1)
+      for (let i = 0; i < state.grid.length; i++) if (state.grid[i] === 2) state.grid[i] = 1;
+
+      // BFS from Qix midpoint to mark reachable empty cells
+      const qx = Math.max(1, Math.min(G - 2, Math.round((state.qix.x1 + state.qix.x2) / 2)));
+      const qy = Math.max(1, Math.min(G - 2, Math.round((state.qix.y1 + state.qix.y2) / 2)));
+      const visited = new Uint8Array(G * G);
+      const queue = [];
+
+      // Find nearest empty cell to Qix
+      let sx = qx, sy = qy;
+      if (state.grid[idx(sx, sy)] !== 0) {
+        outer: for (let r = 1; r < G; r++) {
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              const nx = sx + dx, ny = sy + dy;
+              if (nx > 0 && nx < G - 1 && ny > 0 && ny < G - 1 && state.grid[idx(nx, ny)] === 0) {
+                sx = nx; sy = ny; break outer;
+              }
+            }
+          }
+        }
+      }
+      if (state.grid[idx(sx, sy)] === 0) {
+        visited[idx(sx, sy)] = 1;
+        queue.push(sx, sy);
+      }
+      let head = 0;
+      while (head < queue.length) {
+        const cx = queue[head++], cy = queue[head++];
+        for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx <= 0 || nx >= G - 1 || ny <= 0 || ny >= G - 1) continue;
+          const k = idx(nx, ny);
+          if (!visited[k] && state.grid[k] === 0) { visited[k] = 1; queue.push(nx, ny); }
+        }
+      }
+
+      let newlyClaimed = 0;
+      for (let y = 1; y < G - 1; y++) {
+        for (let x = 1; x < G - 1; x++) {
+          const k = idx(x, y);
+          if (state.grid[k] === 0 && !visited[k]) {
+            state.grid[k] = 1;
+            newlyClaimed++;
+          }
+        }
+      }
+
+      const prevPct = state.pct;
+      calcPct();
+      state.score += newlyClaimed * 5 + (state.pct - prevPct) * 100;
+      tone(440, 880, 0.14, 'triangle', 0.08);
+      if (state.pct >= 75) {
+        state.score += (state.pct - 75) * 200 + 2000;
+        state.stage++;
+        tone(523, 1046, 0.25);
+        initBoard();
+      }
+      updateHUD();
+    }
+
+    function loseLife() {
+      tone(280, 60, 0.35, 'sawtooth', 0.12);
+      for (let i = 0; i < state.grid.length; i++) if (state.grid[i] === 2) state.grid[i] = 0;
+      state.lives--;
+      if (state.lives <= 0) { state.phase = 'gameover'; updateHUD(); return; }
+      state.player.x = state.player.startX;
+      state.player.y = state.player.startY;
+      state.player.drawing = false;
+      updateHUD();
+    }
+
+    function update() {
+      state.tick++;
+      if (state.phase !== 'playing') return;
+
+      // Move player every 2 frames for crisp grid control
+      if (state.tick % 2 === 0) {
+        const p = state.player;
+        let dx = 0, dy = 0;
+        if (keys.left) dx = -1; else if (keys.right) dx = 1;
+        else if (keys.up) dy = -1; else if (keys.down) dy = 1;
+
+        if (dx !== 0 || dy !== 0) {
+          const nx = p.x + dx, ny = p.y + dy;
+          if (nx >= 0 && nx < G && ny >= 0 && ny < G) {
+            const cell = state.grid[idx(nx, ny)];
+            if (cell === 1) {
+              if (p.drawing) {
+                p.x = nx; p.y = ny; p.drawing = false;
+                floodFillClaim();
+              } else {
+                p.x = nx; p.y = ny; p.startX = nx; p.startY = ny;
+              }
+            } else if (cell === 0) {
+              if (!p.drawing) { p.startX = p.x; p.startY = p.y; p.drawing = true; }
+              p.x = nx; p.y = ny;
+              state.grid[idx(nx, ny)] = 2;
+              if (state.tick % 6 === 0) tone(620, 660, 0.025, 'sine', 0.03);
+            }
+          }
+        }
+      }
+
+      // Update Qix endpoints
+      const q = state.qix;
+      for (const [xk, yk, vxk, vyk] of [['x1','y1','vx1','vy1'], ['x2','y2','vx2','vy2']]) {
+        let nx = q[xk] + q[vxk], ny = q[yk] + q[vyk];
+        const gx = Math.max(0, Math.min(G - 1, Math.round(nx)));
+        const gy = Math.max(0, Math.min(G - 1, Math.round(ny)));
+        if (state.grid[idx(gx, gy)] === 2) { loseLife(); return; }
+        if (gx <= 1 || gx >= G - 2 || state.grid[idx(gx, Math.round(q[yk]))] === 1) q[vxk] = -q[vxk];
+        else q[xk] = nx;
+        if (gy <= 1 || gy >= G - 2 || state.grid[idx(Math.round(q[xk]), gy)] === 1) q[vyk] = -q[vyk];
+        else q[yk] = ny;
+      }
+      // Check line segment between Qix endpoints against active trail
+      for (let t = 0; t <= 1; t += 0.1) {
+        const mx = Math.round(q.x1 + (q.x2 - q.x1) * t);
+        const my = Math.round(q.y1 + (q.y2 - q.y1) * t);
+        if (mx >= 0 && mx < G && my >= 0 && my < G && state.grid[idx(mx, my)] === 2) {
+          loseLife(); return;
+        }
+      }
+      q.history.push({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 });
+      if (q.history.length > 9) q.history.shift();
+
+      // Patrol outer border Sparx
+      if (state.tick % 3 === 0) {
+        for (const sp of state.sparx) {
+          if (sp.dir > 0) {
+            if (sp.y === 0 && sp.x < G - 1) sp.x++;
+            else if (sp.x === G - 1 && sp.y < G - 1) sp.y++;
+            else if (sp.y === G - 1 && sp.x > 0) sp.x--;
+            else sp.y--;
+          } else {
+            if (sp.x === 0 && sp.y < G - 1) sp.y++;
+            else if (sp.y === G - 1 && sp.x < G - 1) sp.x++;
+            else if (sp.x === G - 1 && sp.y > 0) sp.y--;
+            else sp.x--;
+          }
+          if (!state.player.drawing && Math.abs(sp.x - state.player.x) <= 1 && Math.abs(sp.y - state.player.y) <= 1) {
+            loseLife(); return;
+          }
+        }
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+
+      // Draw claimed territory & active trail
+      for (let y = 0; y < G; y++) {
+        for (let x = 0; x < G; x++) {
+          const v = state.grid[idx(x, y)];
+          if (v === 1) {
+            const isEdge = x === 0 || y === 0 || x === G - 1 || y === G - 1;
+            ctx.fillStyle = isEdge ? '#e2e8f0' : '#1e3a8a';
+            ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+          } else if (v === 2) {
+            ctx.fillStyle = '#22d3ee';
+            ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+          }
+        }
+      }
+
+      // Draw Qix neon ribbon
+      const qColors = ['#ef4444', '#f97316', '#fde047', '#22d3ee', '#d946ef'];
+      ctx.lineWidth = 2;
+      state.qix.history.forEach((h, i) => {
+        ctx.strokeStyle = qColors[(i + Math.floor(state.tick / 3)) % qColors.length];
+        ctx.beginPath();
+        ctx.moveTo(h.x1 * CELL, h.y1 * CELL);
+        ctx.lineTo(h.x2 * CELL, h.y2 * CELL);
+        ctx.stroke();
+      });
+
+      // Sparx
+      for (const sp of state.sparx) {
+        ctx.fillStyle = state.tick % 4 < 2 ? '#ef4444' : '#fde047';
+        ctx.fillRect(sp.x * CELL - 2, sp.y * CELL - 2, 8, 8);
+      }
+
+      // Player diamond marker
+      const px = state.player.x * CELL + 2, py = state.player.y * CELL + 2;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(px, py - 5); ctx.lineTo(px + 5, py); ctx.lineTo(px, py + 5); ctx.lineTo(px - 5, py);
+      ctx.closePath(); ctx.fill();
+
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') {
+        ctx.fillStyle = 'rgba(0,0,0,0.84)'; ctx.fillRect(28, 102, W - 56, 114);
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.strokeRect(28, 102, W - 56, 114);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#22d3ee'; ctx.font = 'bold 24px monospace';
+        ctx.fillText(state.phase === 'title' ? 'QIX' : (state.phase === 'paused' ? 'PAUSED' : 'GAME OVER'), W / 2, 138);
+        ctx.fillStyle = '#fff'; ctx.font = '11px monospace';
+        ctx.fillText(state.phase === 'gameover' ? `FINAL SCORE: ${state.score}` : 'ARROWS CARVE TERRITORY TO 75%', W / 2, 166);
+        if (Math.floor(state.tick / 24) % 2 === 0) {
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 12px monospace';
+          ctx.fillText(state.phase === 'paused' ? 'PRESS P TO RESUME' : 'PRESS SPACE OR TAP TO START', W / 2, 196);
+        }
+      }
+    }
+
+    const km = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right' };
+    window.addEventListener('keydown', (e) => {
+      if (km[e.code]) { e.preventDefault(); initAudio(); keys[km[e.code]] = true; }
+      else if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault(); initAudio();
+        if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+      } else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+    window.addEventListener('keyup', (e) => { if (km[e.code]) keys[km[e.code]] = false; });
+    canvas.addEventListener('pointerdown', () => { initAudio(); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); });
+    document.querySelectorAll('.tbtn[data-k]').forEach((btn) => {
+      const k = btn.dataset.k;
+      const on = (e) => { e.preventDefault(); initAudio(); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); keys[k] = true; };
+      const off = (e) => { e.preventDefault(); keys[k] = false; };
+      btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off); btn.addEventListener('pointercancel', off);
+    });
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() { sfxOn = !sfxOn; muteBtn.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; }
+    crtBtn.addEventListener('click', () => { crtOn = !crtOn; crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF'; crtLayer.style.display = crtOn ? 'block' : 'none'; });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    initBoard();
+    let last = 0, acc = 0, STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100); last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

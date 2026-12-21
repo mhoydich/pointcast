@@ -118,7 +118,7 @@ test('museum shorthand redirects before the directory rewrite and preserves quer
   const server = await createServer({ configFile: false, appType: 'custom', logLevel: 'error' });
   try {
     const { onRequest } = await server.ssrLoadModule('/functions/_middleware.ts');
-    for (const path of ['/atari', '/atari/', '/bbs', '/bbs/']) {
+    for (const path of ['/bbs', '/bbs/']) {
       for (const method of ['GET', 'HEAD']) {
         const response = await onRequest({
           request: new Request(`https://pointcast.xyz${path}?from=museum`, { method }),

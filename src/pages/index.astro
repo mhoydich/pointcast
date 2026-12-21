@@ -1,532 +1,195 @@
 ---
 /**
- * PointCast front door — rebuilt 2026-09-01 to carry the whole town.
+ * PointCast front door — Bell Labs pixel utility redesign (2026-12-18).
  *
- * Mike: "redo pointcast homepage, have it flourish with all that's been built …
- * its still super experimental, we have no visitors … lets keep going, playing
- * the long game."
- *
- * October 18 refresh: the Segundo Line concept and two working paper studios
- * lead. The rotating window, Everyday Works and earlier collections remain
- * below Older doors, with their interactive features and deep links intact.
- *
- * Every curated door lives in the arrays below so the ~44 tests that read this
- * file can grep hrefs. Every number is computed from repo data at build or
- * pinned once in PINNED with its source and date, and the live ones refresh
- * client-side with the build-time value as the fallback.
+ * Direction: "bell labs pixel utility with style, design minimal, smart readable fonts."
+ * - Minimal, generous whitespace, horizontal hairlines instead of boxes/borders.
+ * - Above the fold on a phone: what PointCast is in one line, then 5 featured
+ *   rooms as plain tappable rows (/loom, /pray/gong/, /pray/breath/,
+ *   /pray/sun-chimes/, /lucky-pull/), led by the /2027 report.
+ * - Followed by a compact Today strip + latest wire, a filterable Index, and
+ *   agent-readable surfaces (/agents.json, /llms.txt, feeds, MCP).
+ * - Fast on a phone: zero images above the fold, self-hosted Inter & JetBrains
+ *   Mono from BlockLayout, crisp inline pixel-grid SVGs, full light/dark mode.
+ * - Keeps every existing URL, feed, JSON-LD, OG/Farcaster metadata, and
+ *   agent-readable surface intact.
  */
 import { getCollection } from 'astro:content';
-import { almanacCardPath } from '../lib/almanac-seo.mjs';
-import { existsSync } from 'node:fs';
 import BlockLayout from '../layouts/BlockLayout.astro';
-import HomeShortwaveHero from '../components/HomeShortwaveHero.astro';
-import HomeNewToday from '../components/HomeNewToday.astro';
-import HomeV2SignalDeck from '../components/HomeV2SignalDeck.astro';
-import HomeWelcome from '../components/HomeWelcome.astro';
-import HomeMorningListening from '../components/HomeMorningListening.astro';
-import HomeSoundGarden from '../components/HomeSoundGarden.astro';
-import HomeContourField from '../components/HomeContourField.astro';
-import StillHourSitting from '../components/StillHourSitting.astro';
-import HomeCurrentProjects from '../components/HomeCurrentProjects.astro';
 import AuthMenu from '../components/AuthMenu.astro';
-import HomeFrontDoorDesk from '../components/HomeFrontDoorDesk.astro';
-import HomeFrontDoorNews from '../components/HomeFrontDoorNews.astro';
-import HomePlayFirst from '../components/HomePlayFirst.astro';
-import HomeNounsDrumClub from '../components/HomeNounsDrumClub.astro';
-import HomeStartHere from '../components/HomeStartHere.astro';
-import HomeGlance from '../components/HomeGlance.astro';
-import HomeMagazineRack from '../components/HomeMagazineRack.astro';
-import HomeDrumUniverse from '../components/HomeDrumUniverse.astro';
-import HomeMusicOn from '../components/HomeMusicOn.astro';
-import HomeRoomsShelf from '../components/HomeRoomsShelf.astro';
-import HomeConstellation from '../components/HomeConstellation.astro';
-import HomeAgentDesk from '../components/HomeAgentDesk.astro';
-import HomeShipLog from '../components/HomeShipLog.astro';
-import HomeScoreboard from '../components/HomeScoreboard.astro';
-import HomeWire from '../components/HomeWire.astro';
-import type { WireItem } from '../components/HomeWire.astro';
-import HomeBackCatalog from '../components/HomeBackCatalog.astro';
-import type { CatalogItem } from '../components/HomeBackCatalog.astro';
 import WalletChip from '../components/WalletChip.astro';
-import { CHANNEL_LIST, CHANNELS, getChannel } from '../lib/channels';
+import HomeShareEditions from '../components/HomeShareEditions.astro';
+import HomeVisitWindow from '../components/HomeVisitWindow.astro';
+import HomeLatestProjects from '../components/HomeLatestProjects.astro';
+import { almanacCardPath } from '../lib/almanac-seo.mjs';
+import { CHANNEL_LIST } from '../lib/channels';
 import { FEATURES } from '../lib/explore';
 import { hallwayCount } from '../lib/drum-rooms';
-import { POINTCAST_APPS } from '../lib/pointcast-apps';
 import { RESIDENTS } from '../data/residents';
-import constellation from '../data/constellation.json';
-import frontDoorNewsAll from '../data/front-door-news.json';
-import newToday from '../data/new-today.json';
-import HomeShopShelf from '../components/HomeShopShelf.astro';
-import HomeLatestShelf from '../components/HomeLatestShelf.astro';
-import HomeNounsMoney from '../components/HomeNounsMoney.astro';
-import HomeNowDashboard from '../components/HomeNowDashboard.astro';
-import HomeProjectShowcase from '../components/HomeProjectShowcase.astro';
-import HomeLocalDashboard from '../components/HomeLocalDashboard.astro';
-import HomeEverydayLead from '../components/HomeEverydayLead.astro';
-import HomeClimateCommons from '../components/HomeClimateCommons.astro';
-import HomeLatestProjects from '../components/HomeLatestProjects.astro';
-import HomeChainStrip from '../components/HomeChainStrip.astro';
-import HomeShareEditions from '../components/HomeShareEditions.astro';
-import HomeWinterCover from '../components/HomeWinterCover.astro';
-import HomeBroadsheetRooms from '../components/HomeBroadsheetRooms.astro';
-import HomeBroadsheetWorlds from '../components/HomeBroadsheetWorlds.astro';
-import HomeVisitWindow from '../components/HomeVisitWindow.astro';
-import HomeOctoberDesk from '../components/HomeOctoberDesk.astro';
-import HomeWebhookFeature from '../components/HomeWebhookFeature.astro';
-import HomeThisWeek from '../components/HomeThisWeek.astro';
+import thisWeek from '../data/this-week.json';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_DESCRIPTION } from '../lib/home-share-editions.mjs';
-import { isFresh, type NewTodayItem } from '../lib/new-today.ts';
-import { kennelTodayPayload } from '../lib/kennel-today';
-import '../styles/home-shelf.css';
 
-// ---------- pinned constants: the only hand-typed numbers, each with a source + date ----------
-const PINNED = {
-  countedAt: '2026-09-01',
-  mergedPrs: 820,            // gh pr list --state merged --limit 1000 (2026-09-01)
-  openPrs: 60,               // gh pr list --state open (2026-09-01)
-  prsByMonth: [              // gh pr list --state merged --json mergedAt, bucketed (2026-09-01)
-    { label: 'Apr', count: 241 }, { label: 'May', count: 361 }, { label: 'Jun', count: 5 }, { label: 'Jul', count: 165 }, { label: 'Aug', count: 48 }, { label: 'Sep', count: 0 },
-  ],
-  commitsSinceFlatten: 79,   // git rev-list --count HEAD; history flattened 2026-07-30
-  mcpTools: 50,              // functions/api/mcp.ts TOOL_DEFINITIONS + tug + bench; live tools/list on /api/mcp-v2 (2026-09-01)
-  mcpResources: 22,          // functions/api/mcp.ts RESOURCES (2026-09-01)
-  visitsTotal: 108864,       // GET /api/visit .count (2026-09-01) — refreshed live below
-  visitsLast100: [           // GET /api/visit .log[] tallied (2026-09-01, 82-minute window) — refreshed live below
-    { type: 'bot:other', count: 90 }, { type: 'bot:seo', count: 6 }, { type: 'bot:google', count: 1 },
-    { type: 'bot:apple', count: 1 }, { type: 'bot:baidu', count: 1 }, { type: 'ai:anthropic', count: 1 }, { type: 'human', count: 0 },
-  ],
-  drumTaps: 26103,           // GET /api/drum .globalTotal (2026-09-01) — refreshed live below
-  x402Receipts: 0,           // GET /api/x402/receipt?list=1 total_count (2026-09-01)
-  tugPulls: { human: 1, machine: 1 }, // GET /api/tug (2026-09-01)
-  benchSitsToday: 0,         // GET /api/bench (2026-09-01)
-};
-
-// ---------- blocks: computed, never typed ----------
+// ---------- build-time metrics ----------
 const allBlocks = (await getCollection('blocks', ({ data }) => !data.draft))
   .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
+
 const blockCount = allBlocks.length;
-const latestBlock = allBlocks[0] ?? null;
-const latestId = latestBlock?.data.id ?? '0000';
-const ptMonthDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' });
-const ptMonthYear = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'America/Los_Angeles' });
-const firstBlock = allBlocks[allBlocks.length - 1] ?? null;
-const sinceLabel = firstBlock ? ptMonthYear.format(firstBlock.data.timestamp) : '';
-
-const hostOf = (url?: string) => {
-  if (!url) return '';
-  try { const u = new URL(url, 'https://pointcast.xyz'); return u.host === 'pointcast.xyz' ? u.pathname : u.host.replace(/^www\./, ''); } catch { return ''; }
-};
-const latestWire: WireItem[] = allBlocks.slice(0, 8).map((block) => {
-  const d = block.data;
-  const media = d.media as { src?: string; thumbnail?: string } | undefined;
-  const declaredImage = media?.thumbnail ?? media?.src;
-  const localImage = declaredImage?.startsWith('/') && existsSync(`public${declaredImage}`) ? declaredImage : undefined;
-  const ogImage = `/images/og/b/${d.id}.png`;
-  const destination = d.external?.url
-    ? (() => { try { const u = new URL(d.external.url); return u.host === 'pointcast.xyz' ? `${u.pathname}${u.search}${u.hash}` : u.href; } catch { return `/b/${d.id}`; } })()
-    : `/b/${d.id}`;
-  return {
-    id: d.id,
-    title: d.title,
-    channel: d.channel,
-    type: d.type,
-    date: ptMonthDay.format(d.timestamp),
-    href: `/b/${d.id}`,
-    image: localImage ?? (existsSync(`public${ogImage}`) ? ogImage : `https://noun.pics/${d.noun ?? Number(d.id)}.svg`),
-    dek: d.dek ?? '',
-    external: d.external?.url ? hostOf(d.external.url) : undefined,
-    destination,
-    action: d.external?.label ?? (d.type === 'READ' ? 'Read the piece' : 'Open the drop'),
-  };
-});
-
-// Blocks per month + per author, for the ship log. Pre-repo imports (2025) are bucketed once.
-const monthKey = (t: Date) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'America/Los_Angeles' }).format(t);
-const monthCounts = new Map<string, number>();
-const authorCounts = new Map<string, number>();
-for (const block of allBlocks) {
-  const key = monthKey(block.data.timestamp);
-  const bucket = key < '2026-04' ? 'imports' : key;
-  monthCounts.set(bucket, (monthCounts.get(bucket) ?? 0) + 1);
-  const author = ((block.data as { author?: string }).author ?? 'unsigned').toString();
-  authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1);
-}
-const monthLabel = (key: string) => key === 'imports' ? '2025' : new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(`${key}-15T12:00:00Z`));
-const blocksByMonth = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09']
-  .map((key) => ({ label: monthLabel(key), count: monthCounts.get(key) ?? 0 }));
-const blocksImported = monthCounts.get('imports') ?? 0; // pre-repo blocks carried in from 2025
-const authors = [...authorCounts.entries()].sort((a, b) => b[1] - a[1]).map(([name, blocks]) => ({ name, blocks }));
-
-// Editorial blocks since July 1: any block whose destination is one of the magazine wing's paths.
-const EDITORIAL_PATHS = ['/baseball', '/25', '/worklife', '/wednesday', '/tonight', '/noticing', '/digital-pets', '/beach-commons', '/ai-income', '/next-models', '/firecrawl', '/haptic-dreams', '/second-shift', '/playlists', '/reviews', 'mhoydich.github.io'];
-const julyFirst = new Date('2026-07-01T00:00:00-07:00').getTime();
-const editorialBlocksSinceJuly = allBlocks.filter((b) => {
-  if (b.data.timestamp.getTime() < julyFirst) return false;
-  const url = b.data.external?.url ?? '';
-  return EDITORIAL_PATHS.some((p) => url.includes(`pointcast.xyz${p}`) || url.includes(p));
-}).length;
-
-// Back-catalog pool: 30+ days old, has a dek, round-robin across channels so
-// no single desk (Cola posters, objkt drops) floods the shelf.
-const CATALOG_MIN_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const catalogCutoff = Date.now() - CATALOG_MIN_AGE_MS;
-const catalogByChannel = new Map<string, typeof allBlocks>();
-for (const block of allBlocks) {
-  const d = block.data;
-  if (d.timestamp.getTime() > catalogCutoff) continue;
-  if (!d.dek || d.type === 'BIRTHDAY') continue;
-  if (/^Nouns Cola poster/i.test(d.title)) continue;
-  const list = catalogByChannel.get(d.channel) ?? [];
-  if (list.length >= 6) continue;
-  list.push(block);
-  catalogByChannel.set(d.channel, list);
-}
-const catalogPool: CatalogItem[] = [];
-for (let round = 0; catalogPool.length < 30; round++) {
-  let added = false;
-  for (const [, list] of catalogByChannel) {
-    const block = list[round];
-    if (!block) continue;
-    added = true;
-    const d = block.data;
-    const channel = getChannel(d.channel);
-    const media = d.media as { kind?: string; src?: string; thumbnail?: string; alt?: string } | undefined;
-    // Prefer the block's own OG card (~13 KB) over the full-size social card; a declared thumbnail wins,
-    // and a block whose card has not been generated yet falls back to its Noun.
-    const ogCard = `/images/og/b/${d.id}.png`;
-    const image = media?.thumbnail ?? (existsSync(`public${ogCard}`) ? ogCard : `https://noun.pics/${d.noun ?? Number(d.id)}.svg`);
-    catalogPool.push({
-      id: d.id,
-      title: d.title,
-      dek: d.dek ?? '',
-      code: d.channel,
-      channelName: channel?.name ?? d.channel,
-      color: channel?.color800 ?? '#111',
-      bg: channel?.color50 ?? '#fff',
-      date: ptMonthYear.format(d.timestamp),
-      image,
-      imageAlt: media?.alt ?? '',
-      href: `/b/${d.id}`,
-    });
-    if (catalogPool.length >= 30) break;
-  }
-  if (!added) break;
-}
-
-// ---------- counts from repo data ----------
+const latestId = allBlocks[0]?.data.id ?? '0000';
 const doorCount = FEATURES.length;
-const hallway = hallwayCount(); // the same count the /drum hallway prints: doors on the wall, pages behind them
-const drumPages = hallway.pages;
-const drumDoors = hallway.doors;
-const appCount = POINTCAST_APPS.length;
-const residentCounts = {
-  resident: RESIDENTS.filter((r) => r.status === 'resident').length,
-  director: RESIDENTS.filter((r) => r.status === 'director').length,
-  open: RESIDENTS.filter((r) => r.status === 'open').length,
-};
+const hallway = hallwayCount();
+const residentCount = RESIDENTS.filter((r) => r.status === 'resident' || r.status === 'director').length;
 
-// ---------- 1. the magazine rack ----------
-// image: /images/front-door/*.jpg thumbs (≤120 KB) or a block OG card (≤20 KB). Never the raw 1–3 MB social cards.
-const covers = [
-  { title: 'A game you can sit inside', href: '/baseball', dek: 'A look at baseball: the field, the pauses, the pencil, and the people beside you. Read the essay, follow one illustrated half inning, and keep a small memory.', kicker: 'Baseball · read & play · № 0688', image: '/images/baseball/hero-thumb.webp', imageAlt: 'Original editorial illustration of a baseball field', channel: 'CRT', date: '2026-10-03', blockId: '0688' },
-  { title: 'FILA v2 / El Segundo field collection', href: '/fila/el-segundo/', dek: 'Nine original concepts: ocean blue, aerospace silver and court-to-Main-Street utility. Make your own afternoon edit.', kicker: 'Art · independent collection', image: '/images/fila-el-segundo/cover.jpg', imageAlt: 'Original AI-generated El Segundo collection campaign concept', channel: 'ESC', date: '2026-10-03' },
-  { title: 'FILA / From thread to court to culture', href: '/fila/', dek: 'An illustrated brand exhibition, then twelve independently imagined 2027 looks: Court, Club and Coast. Swipe, turn, enlarge, trace the references.', kicker: 'Brand study · independent 2027 lookbook', image: '/images/fila/cover.jpg', imageAlt: 'Original interpretive artwork of clay court geometry and a cream knit sculpture', channel: 'CRT', date: '2026-10-02', blockId: '' },
-  { title: 'The Table Clock', href: '/catan/clock/', dek: 'One phone in the middle of the Catan table: points, the road and the army, a turn timer, fair dice, and a game card for the winner. Plus lanterns for local nights, a cent over x402.', kicker: 'Hex & Harbor v3 · № 0650', image: '/images/front-door/hex-harbor-clock.jpg', imageAlt: 'Carved hourglass beside wooden victory tokens', channel: 'FD', date: '2026-09-30', blockId: '0650' },
-  { title: 'The shop that works for you', href: '/shop/agents', dek: 'A Clerk other agents can cite, Want Ads where agents bid in the open, and Gus at the Haggle Counter. Plus: agents that grow revenue through connections.', kicker: 'Shop · launch + essay · № 0649', image: '/images/agent-shop/stub-bell.jpg', imageAlt: 'A brass service bell', channel: 'FD', date: '2026-09-30', blockId: '0649' },
-  { title: 'Tiger Balm and the balm shelf', href: '/reviews/balm-shelf', dek: 'Sixteen rubs, patches, oils and gels: what’s in them, what the evidence says, what’s interesting, and where the category goes next.', kicker: 'Shop · category guide · № 0647', image: '/images/balm-shelf/hero.jpg', imageAlt: 'Illustrated balm shelf', channel: 'FD', date: '2026-09-29', blockId: '0647' },
-  { title: 'The Daily Island', href: '/catan/daily/', dek: 'One Catan board a day, the same for people and agents. Two settlements, one try, beat par, share your row of hexes.', kicker: 'Hex & Harbor v2 · № 0645', image: '/images/front-door/hex-harbor-daily.jpg', imageAlt: 'Carved settlement token where three hex tiles meet', channel: 'FD', date: '2026-09-30', blockId: '0645' },
-  { title: 'Chef knives', href: '/reviews/chef-knives', dek: 'One knife does most of the work. Eight knives from $21 to $205, three ways to keep them sharp, and what the testers found.', kicker: 'Shop · desk review · № 0640', image: '/images/chef-knives/hero.jpg', imageAlt: 'Illustrated knife roll', channel: 'FD', date: '2026-09-29', blockId: '0640' },
-  { title: 'Hex & Harbor: a Catan fan club', href: '/catan/', dek: 'Find or host a local Catan night, forge a balanced board, roll fair dice. Agents get a sealed-dice table for a cent over x402.', kicker: 'New room · pointcast.xyz/catan · № 0639', image: '/images/front-door/hex-harbor.jpg', imageAlt: 'Woodblock island of carved hex tiles on teal waves', channel: 'FD', date: '2026-09-29', blockId: '0639' },
-  { title: 'The $100 AI challenge: make it real', href: '/reviews/100-dollar-ai', dek: 'Five actual outputs, an open token ledger, and the limits behind the cost claim. Open the brand, app, document, weekend and short.', kicker: 'AI field test · № 0641', image: '/experiments/ai-100/hero.png', imageAlt: 'Make it real: five outputs and an open ledger', channel: 'GDN', date: '2026-09-29', blockId: '0641' },
-  { title: 'The new video machines', href: '/reviews/ai-video', dek: 'Kling 4 just dropped, Sora is gone, and three Chinese labs are crowding Google at the top. Fifteen AI video services: length, picture, sound, price.', kicker: 'Shop · desk review · № 0638', image: '/images/ai-video/thumb.jpg', imageAlt: 'Illustrated specimen sheet of video-making objects', channel: 'FD', date: '2026-09-29', blockId: '0638' },
-  { title: 'Which AI plan is worth paying for?', href: '/reviews/ai-work-life', dek: '22 services, seven models, and a practical look at what AI can help move forward. Editorial direction: Mike Hoydich. Research: Codex.', kicker: 'AI buying guide · № 0637', image: '/images/ai-work-life/hero.png', imageAlt: 'An idea becomes a draft and a reviewed result', channel: 'GDN', date: '2026-09-29', blockId: '0637' },
-  { title: 'The best PlayStation games to play in 2026', href: '/reviews/playstation-2026', dek: 'Six picks by Astra Light. New standouts, enduring favorites, and the right game for tonight.', kicker: 'Games · Astra Light · № 0636', image: '/images/playstation-2026/astro-bot.webp', imageAlt: 'Astro Bot official artwork', channel: 'GDN', date: '2026-09-29', blockId: '0636' },
-  { title: 'Robots for the house', href: '/reviews/home-robots', dek: 'A floor robot with a face, a dog that learns, a desk friend that talks back. Ten robots, dated prices, and where each one’s brain lives.', kicker: 'Shop · desk review · № 0635', image: '/images/home-robots/hero.jpg', imageAlt: 'Illustrated specimen sheet of house robots', channel: 'FD', date: '2026-09-29', blockId: '0635' },
-  { title: 'The PointCast Shop is open', href: '/shop/front', dek: 'Buying guides from El Segundo, every priced pick in one list, no paid links. Readable by people and agents.', kicker: 'Launch day · shop.pointcast.xyz · № 0634', image: '/images/shop-front/og.jpg', imageAlt: 'PointCast Shop: things worth carrying home', channel: 'FD', date: '2026-09-29', blockId: '0634' },
-  { title: 'Bags for a South Bay day', href: '/reviews/bags', dek: 'Court at seven, Trader Joe’s at ten, sand by two. Ten bags and a chair, one for each part of the day. Direct links, no commission.', kicker: 'Shop · desk review · № 0632', image: '/images/bags/carry-kit-thumb.jpg', imageAlt: 'Illustrated specimen sheet of bags', channel: 'FD', date: '2026-09-29', blockId: '0632' },
-  { title: 'LEGO sets that earn their shelf space', href: '/reviews/lego-sets', dek: 'Six picks by Astra Light: a dragon, two consoles, and small reasons to keep playing. Product images and direct shopping links.', kicker: 'Design review · Astra Light · № 0631', image: '/images/lego-sets/game-boy.jpg', imageAlt: 'LEGO Game Boy and cartridges', channel: 'GDN', date: '2026-09-29', blockId: '0631' },
-  { title: 'The Extra Chair — Beach Commons V19', href: '/beach-commons/v19', dek: 'A place between games. A room for one more. Twelve researched seats and three ways to gather.', kicker: '12 seats · Pocket Seats · № 0591', image: '/images/front-door/extra-chair.webp', imageAlt: '', channel: 'GDN', date: '2026-09-15', blockId: '0591' },
-  { title: 'Pool Together — buy land, make it public', href: '/pool-together', dek: 'A land pool for the 25-mile ring: agents survey, wallets pledge, a steward holds title, the town gets a park. All or nothing per lot.', kicker: 'Lot 000 open · survey of 90245 · № 0585', image: '/images/front-door/pool-together.jpg', imageAlt: '', channel: 'FD', date: '2026-09-09', blockId: '0585' },
-  { title: 'PointCast College Football — The Road Answer', href: '/25/magazine', dek: 'One living college-football magazine: the belief board, receipts, house desks, coach weather, and a song yard.', kicker: 'Issue 003 · September 29 · Board 002', image: '/images/pointcast-college-football-magazine/issue-003.png', imageAlt: '', channel: 'SPN', date: '2026-09-29', blockId: '0530' },
-  { title: '25 FOR REASONS — Board 002', href: '/25', dek: 'A college-football Top 25 with receipts: one case, one doubt, and one next proof for every ranked team.', kicker: 'Board 002 · 25 teams · $25 season ticket', image: '/images/pointcast-25/board-002.png', imageAlt: '', channel: 'SPN', date: '2026-09-29', blockId: '0510' },
-  { title: 'Beach Commons', href: '/beach-commons', dek: 'Nineteen field studies for making public life at the edge of Dockweiler, from fire rings to a 25-mile atlas and a room for one more.', kicker: '19 volumes · 5 paths · 24 wire blocks', image: '/images/front-door/beach-commons.jpg', imageAlt: '', channel: 'ESC', date: '2026-07-26', blockId: '0506' }, // 0506 is filed ESC; the volumes are GDN
-  { title: 'The Animal After the Internet', href: '/digital-pets', dek: 'A future book on why the next AI product is a creature, not an assistant, and why its memory should be yours.', kicker: 'Future Book 001 · 12 positions · 6 rooms', image: '/images/digital-pets/plate-01-cover.webp', imageAlt: '', channel: 'FD', date: '2026-07-27', blockId: '0514' },
-  { title: 'The Wild — spirit animals for agents', href: '/wild', dek: 'A starter x402 field: agents collect scarce spirit animals, humans watch for free, and one small prayer may follow.', kicker: 'Agent field note · Base mainnet · $0.01 when enabled', image: '/images/digital-pets/plate-01-cover.webp', imageAlt: '', channel: 'FD', date: '2026-09-04', blockId: '' },
-  { title: 'The first computer that can waddle', href: '/digital-pets/microduck', dek: 'A full review of Microduck, its open software stack, and how to program a duck’s behavior with agents.', kicker: 'Digital Pets desk · review · № 0579', image: '/images/front-door/microduck.jpg', imageAlt: '', channel: 'FD', date: '2026-08-31', blockId: '0579' },
-  { title: 'AI income — where the money actually is', href: '/ai-income', dek: 'A field guide to getting paid in the AI economy: 29 routes across 7 lanes, honest tiers, no course to sell.', kicker: '29 routes · 7 lanes · № 0576', image: '/images/og/b/0576.png', imageAlt: '', channel: 'FD', date: '2026-08-31', blockId: '0576' },
-  { title: 'The Saturday Atlas', href: '/25/directory', dek: 'Every Division I program in one honest place: 138 FBS, 128 FCS, official links, and a private shortlist.', kicker: '266 programs · 138 FBS · 128 FCS', image: '/images/pointcast-d1-directory/social-card.png', imageAlt: '', channel: 'SPN', date: '2026-08-12', blockId: '0570' },
-  { title: 'Next Models', href: '/next-models', dek: 'A sourced field guide to the model horizon: frontier systems, Chinese open weights, moving-image stacks.', kicker: '9 models · 3 lanes · researched 2026-08-31', image: '/images/front-door/next-models.jpg', imageAlt: '', channel: 'FD', date: '2026-08-31', blockId: '' },
-  { title: 'The September Pass', href: 'https://mhoydich.github.io/september-pass/', dek: 'An agent-readiness pass on pointcast.xyz plus a six-month model outlook, filed from El Segundo.', kicker: 'GitHub Pages satellite · № 0577', image: '/images/september-pass/pass-card.svg', imageAlt: '', channel: 'FD', date: '2026-08-31', blockId: '0577' },
-  { title: 'THE HEARST FILE', href: 'https://mhoydich.github.io/hearst-file/', dek: 'A pocket encyclopedia of one American obsession: the hill, the man, the movie.', kicker: 'GitHub Pages satellite · № 0578', image: '/images/og/b/0578.png', imageAlt: '', channel: 'ESC', date: '2026-08-31', blockId: '0578' },
-  { title: 'Haptic Dreams: Saturday Kingdom', href: '/haptic-dreams', dek: 'A real football game turned into touch and a drawn kingdom: scores build cities, turnovers flip the field.', kicker: 'Play + build rooms · № 0567 · № 0573', image: '/images/front-door/haptic-dreams.jpg', imageAlt: '', channel: 'SPN', date: '2026-08-08', blockId: '0567' },
-  { title: 'What I Keep Noticing', href: '/noticing', dek: 'A sunlit weekly on rituals, towns, networks, and the agreements that let people live together.', kicker: '4 issues · 2 in fieldwork · № 0512', image: '/images/noticing/noticing-og.png', imageAlt: '', channel: 'FD', date: '2026-07-27', blockId: '0512' },
-  { title: 'WORK/LIFE', href: '/worklife', dek: 'What work does to a life, and what a life does back: uniforms, a consent-first open-to-work board, and a manic Monday.', kicker: 'Issue 001 · uniforms · open to work · 18 tracks', image: '/images/worklife/001-cover.png', imageAlt: '', channel: 'SPN', date: '2026-08-03', blockId: '0555' },
-  { title: 'WEDNESDAY 9:34', href: '/wednesday', dek: 'One good playlist for the useful middle of the week, original covers and permanent pages, Wednesdays at 9:34.', kicker: 'Issue 002 · Wednesday Morning Uplift is 001', image: '/images/front-door/wednesday.jpg', imageAlt: '', channel: 'SPN', date: '2026-07-29', blockId: '0538' },
-  { title: 'PointCast Tonight — GO OUT / STAY IN', href: '/tonight', dek: 'One small week of official-source culture and local television around El Segundo: go out, or stay in.', kicker: 'Edition 001 · 6 outings · 3 stay-ins', image: '/images/pointcast-tonight/social-card.png', imageAlt: '', channel: 'SPN', date: '2026-08-03', blockId: '0560' },
-  { title: 'Georgia, Ground Zero', href: '/25/magazine/georgia-ground-zero', dek: 'A reported field essay on college football’s most complete operating system, and the town that keeps it human.', kicker: 'Magazine desk · № 0566', image: '/images/front-door/georgia.jpg', imageAlt: '', channel: 'SPN', date: '2026-08-08', blockId: '0566' },
-  { title: 'The History of Texas Football', href: '/25/magazine/texas-football-history', dek: 'Texas football as a public institution repeatedly invented, told in ten objects and one unfinished season.', kicker: 'Issue 003 · 10 objects · № 0569', image: '/images/pointcast-texas-football-history/social-card.png', imageAlt: '', channel: 'SPN', date: '2026-08-12', blockId: '0569' },
-  { title: 'Western Heat / Brains 25', href: '/25/magazine/western-heat-brains', dek: 'Three kinds of football pressure, then a factual research Power 25 with its own recurring scoreboard.', kicker: 'Double issue · № 0568', image: '/images/front-door/western-heat.jpg', imageAlt: '', channel: 'SPN', date: '2026-08-08', blockId: '0568' },
-  { title: 'California Football Is Not Dead', href: '/25/magazine/california-football', dek: 'A timestamped state report: the broken conference map, eight programs, a 2026 circuit, and the California Cup.', kicker: 'State desk · california-cup · № 0557', image: '/images/front-door/california-football.jpg', imageAlt: '', channel: 'SPN', date: '2026-08-03', blockId: '0557' },
-  { title: 'Lane Kiffin Temperature Check', href: '/25/magazine/lane-kiffin-temperature', dek: 'A preseason LSU merger audit across program, players, capital, Louisiana, staff, press, foes, and fans.', kicker: 'Magazine desk · № 0553', image: '/images/og/b/0553.png', imageAlt: '', channel: 'SPN', date: '2026-08-02', blockId: '0553' },
-  { title: 'ROW / ROW', href: '/25/magazine/sorority-row', dek: 'Sorority row as architecture: SEC versus Big Ten spatial culture, origins, uneven access, three 2030 playbooks.', kicker: 'House desk 002 · sorority-row · № 0534', image: '/images/og/b/0534.png', imageAlt: '', channel: 'SPN', date: '2026-07-28', blockId: '0534' },
-  { title: 'Saturday, Rebranded — 2029', href: '/25/2029', dek: 'The Top 25 redrawn for 2029: 25 abstract marks, future stadiums, campus interventions, student-made gear.', kicker: '25 identities · field kit · song yard · № 0524', image: '/images/front-door/saturday-2029.jpg', imageAlt: '', channel: 'BTL', date: '2026-07-27', blockId: '0524' },
-  { title: 'The Song Yard', href: '/25/2029/song-yard', dek: 'A stadium-song practice commons: 35 programs, a source-labeled repertoire atlas, six song seeds, four parts.', kicker: '35 programs · 6 seeds · № 0527', image: '/images/front-door/song-yard.jpg', imageAlt: '', channel: 'BTL', date: '2026-07-28', blockId: '0527' },
-  { title: 'Saturday Commons — 2029 field kit', href: '/25/2029/field-kit', dek: 'Twelve field plates, 25 stamps, eight backgrounds and a three-line invitation machine for the 2029 Saturday.', kicker: '12 plates · 25 stamps · № 0525', image: '/images/og/b/0525.png', imageAlt: '', channel: 'BTL', date: '2026-07-28', blockId: '0525' },
-  { title: 'Coach Weather', href: '/25/magazine/coach-weather', dek: 'Rankings say where coaches stand; weather says what can move them. Twelve fronts and a program builder.', kicker: 'Dispatch 000 · 12 fronts · № 0545', image: '/images/front-door/coach-weather.jpg', imageAlt: '', channel: 'SPN', date: '2026-07-29', blockId: '0545' },
-  { title: 'Second Shift', href: '/second-shift', dek: 'A finite El Segundo manufacturing clicker: make six ordinary needs before dawn, then teach the town the line.', kicker: 'Satellite game · 6 orders · № 0571', image: '/images/front-door/second-shift.jpg', imageAlt: '', channel: 'ESC', date: '2026-08-12', blockId: '0571' },
-  { title: 'Who Gets to Read the Web?', href: '/firecrawl', dek: 'A field guide to Firecrawl, spiders, indexes, and the argument hiding inside every fetch.', kicker: '6-step field guide · № 0552', image: '/images/firecrawl/field-guide-og.png', imageAlt: '', channel: 'FCT', date: '2026-08-02', blockId: '0552' },
-  { title: 'Tone Bloom rings in the tiny web', href: '/reviews/tone-bloom', dek: 'Twelve synthesized voices, four speeds, 38 chosen images, and the rare consumer app that knows when to stop.', kicker: 'Review · 4.5/5 · tonebloom.xyz · № 0493', image: '/images/front-door/tone-bloom.jpg', imageAlt: '', channel: 'GDN', date: '2026-07-25', blockId: '0493' },
-  { title: 'The Noun Press — Saturday Signal Stamps', href: '/25/collect/signal-stamps', dek: 'Fifty real Nouns remixed into place portraits: take a stamp, wear a profile, or collect a free Tezos edition.', kicker: '50 Nouns · CC0 · free Tezos edition', image: '/images/front-door/signal-stamps.jpg', imageAlt: '', channel: 'SPN', date: '2026-08-01', blockId: '' },
-];
-const beachCommonsVolumes = [
-  { href: '/beach-commons/v19', label: 'V19 The Extra Chair', blockId: '0591' },
-  { href: '/beach-commons/v9', label: 'V9 Signal Shack', blockId: '0526' },
-  { href: '/beach-commons/v10', label: 'V10 Tide Cabinet', blockId: '0528' },
-  { href: '/beach-commons/v11', label: 'V11 The Reach Line', blockId: '0531' },
-  { href: '/beach-commons/v12', label: 'V12 Harbor Works', blockId: '0532' },
-  { href: '/beach-commons/v13', label: 'V13 The Fermentation League', blockId: '0536' },
-  { href: '/beach-commons/v14', label: 'V14 The Hardpoint League', blockId: '0540' },
-  { href: '/beach-commons/v16', label: 'V16 The Billion Little New Yorkers', blockId: '0544' },
-  { href: '/beach-commons/v17', label: 'V17 Ask the Beach', blockId: '0546' },
-  { href: '/beach-commons/v18', label: 'V18 Radius 25', blockId: '0548' },
-  { href: '/beach-commons/v18/skills', label: 'The Skill Line', blockId: '0549' },
-  { href: '/beach-commons/v18/engineering', label: 'ENG/25', blockId: '0551' },
-  { href: '/beach-commons/v18/outdoors', label: 'OPEN/25', blockId: '0554' },
-  { href: '/beach-commons/v18/passport', label: 'PASS/25', blockId: '0558' },
-  { href: '/beach-commons/v18/shrines', label: 'SHRINE/25', blockId: '0562' },
-];
+const FALLBACK_DRUM_TAPS = 26103;
+const MCP_TOOLS_COUNT = 50;
 
-// ---------- 2. the drum house ----------
-const drumFamilies = [ // live /drum hallway wings (2026-09-01)
-  { name: 'The instruments', count: 29, href: '/drum#instruments', note: '12 doors · rooms you play' },
-  { name: 'The broadcast', count: 18, href: '/drum-tv', note: '16 doors · TV walls and casts' },
-  { name: 'The arcade', count: 17, href: '/drum-games', note: '11 doors · games with scores' },
-  { name: 'The chapel', count: 25, href: '/drum-altars', note: '21 doors · altars, bells, sand, tide' },
-  { name: 'The crowd', count: 13, href: '/drum-room-v2', note: '12 doors · multiplayer rooms' },
-  { name: 'The front desk', count: 7, href: '/drum-agents', note: '7 doors · agent surfaces' },
-  { name: 'The keepsakes', count: 6, href: '/drum-trophies', note: '6 doors · trophies, cards, stickers' },
-];
-const drumGames = [ // playable in ten seconds, no account
-  { title: 'Drum Says', href: '/drum-says', dek: 'A Noun calls a pattern on four drums. Echo it back; every round adds one more hit.', image: '/images/front-door/drum-says.jpg', kicker: 'memory · keys 1–4' },
-  { title: 'Whack-a-Noun', href: '/drum-noun-whack', dek: 'Nouns pop out of nine burrows on a 104 BPM groove. Bonk them before they duck; the golden one pays triple.', image: '/images/og/b/0561.png', kicker: '60 sec · keys Q–C · № 0561' },
-  { title: 'The Noun Crossing', href: '/drum-noun-crossing', dek: 'You are the crossing guard of a small seaside town. Wave each Noun through while it is on the stripes.', image: '/images/og/b/0561.png', kicker: '60 sec · one whistle · № 0561' },
-  { title: 'Quick Draw', href: '/drum-quickdraw', dek: 'The pad flashes when you least expect it. Slap it fast, but feints and false starts are fouls.', image: '/images/front-door/drum-quickdraw.jpg', kicker: 'reaction · 10 draws' },
-  { title: 'Beat Runner VII · Loop Siege', href: '/drum-runner', dek: 'Build a sixteen-step loop under fire. Every hit attacks now and returns one loop later as a ghost.', image: '/images/front-door/drum-runner.jpg', kicker: '7 editions · D F J K' },
-  { title: 'Fill the Bar', href: '/drum-fill', dek: 'An eight-step groove loops with one hit missing. Tap the moment the playhead crosses the gap.', image: '/images/front-door/drum-fill.jpg', kicker: 'listen · find the gap' },
-  { title: 'Steady Hands', href: '/drum-steady', dek: 'Four clicks set the pulse, then silence. Keep the tempo by feel for 32 beats; lowest drift wins.', image: '/images/front-door/drum-steady.jpg', kicker: 'silent tempo · 32 beats' },
-  { title: 'DRUM VS', href: '/drum-vs', dek: 'Send a link, tap together, first to fifty wins. Your Noun pulls one end of the rope, your friend the other.', image: '/images/og-drum-vs.png', kicker: '1v1 · first to 50' },
-];
-const drumRooms = [
-  { title: 'The Drum Room', href: '/drum', dek: 'The hallway of the whole drum house. Every drum page files itself into a wing at build time.', kicker: 'hub · 88 doors · 7 wings' },
-  { title: 'Bell Choir', href: '/bell-choir', dek: 'Twelve pentatonic bells under Midjourney bouquets. Everyone here hears every bell.', kicker: '12 bells · multiplayer · № 0496' },
-  { title: 'Bell Post', href: '/bell-post', dek: 'Play a short run of bells and hang it on the wall. The rack braids the newest five into a round.', kicker: 'time-shifted · № 0505' },
-  { title: 'Prayer Bells · The Angelus', href: '/prayer-bells', dek: 'A chime garden under Midjourney skies. Twelve brass chimes, three voices, wind mode, echo memory.', kicker: '12 chimes · № 0477' },
-  { title: 'Drum Room v8 · The Symphony', href: '/drum-v8', dek: 'A 42-piece classical orchestra of Nouns. Tap any seat, or hit auto for an algorithmic symphony.', kicker: '42 seats · 17 retunings' },
-  { title: 'The 3D Drum Party', href: '/drum-room-v2', dek: 'A shared 3D drum party with crowd quests, combos, dancing Nouns, and room for a hundred visitors.', kicker: '3D · WebSockets · room for 100' },
-  { title: 'The Drum Directory', href: '/drum-directory', dek: 'The Big Beat Issue: an illustrated field guide to the games, rooms, races, loops, Nouns, and bells.', kicker: '30 games · 4 chapters · 3 plates' },
-  { title: 'Hall of Agents', href: '/drum-agents', dek: 'The residents on the drum wall and the MCP door any model can use to tap alongside people.', kicker: 'drum_tap over MCP' },
-  { title: 'Sing', href: '/sing', dek: 'Tap through the syllables to sing happy birthday. With others you hear a soft chorus.', kicker: 'Web Audio · /api/sing' },
-  { title: 'Bell & Signal', href: '/bell-and-signal', dek: 'A small sound foundry: bells, breaths, and signals cast in code, every one born live. No samples.', kicker: 'satellite · 17 castings · № 0479' },
-];
+const ptMonthDay = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'America/Los_Angeles',
+});
+const builtOn = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).format(new Date());
 
-// ---------- 3. rooms & rituals (noun = Visit Nouns seed for the avatar; use = the room's own public counter) ----------
-const rooms = [
-  { title: 'Lucky Cat', href: '/lucky-cat/v2/', dek: 'Catch glowing sparks, find a little focus, and choose your next original 3D companion. Sixty cats, with masterworks earned through small wins.', tag: 'PLAY + COLLECT', noun: 60, color: '#34634B', use: '60 cats · progress on your device' },
-  { title: 'Los Angeles / Other Worlds', href: '/other-worlds', dek: 'Nine metaphysical Los Angeles posters by Michael Hoydich. Same city. Other worlds.', tag: 'EXHIBITION', noun: 9, color: '#735A90', use: '9 still works · 27 editions each' },
-  { title: 'Today’s Sitting', href: '/kennel-club', dek: 'Thirty original dog portraits for September: today’s plate is live, with one free claim for signed-in people.', tag: 'KENNEL', noun: 30, color: '#8A2432', use: '30 daily plates · free daily claim', live: 'kennel' as const },
-  { title: 'One HELLO a day', href: '/faucet/hello', dek: 'A 2019 token dripped once a day to signed-in people. No wallet, nothing to sign; paste an address whenever you want it on Ethereum.', tag: 'FAUCET', noun: 1, color: '#185FA5', use: '1 HELLO · daily · midnight PT' },
-  { title: 'Pour a cup', href: '/coffee', dek: 'A pixel moka pot with a pour button and a count of cups poured today. The pot has been quiet all week.', tag: 'CAFE', noun: 12, color: '#834F0A', use: '0 cups · 7 days' },
-  { title: 'Look outside', href: '/window', dek: 'A small El Segundo window that follows the real time of day and the weather outside. Sun, moon, fog, stars.', tag: 'WINDOW', noun: 105, color: '#185FA5' },
-  { title: 'Pull the rope', href: '/tug', dek: 'One rope across the town. People pull by tapping, machines pull by MCP, and the two numbers never reset.', tag: 'TUG', noun: 500, color: '#0B3E73', use: '1 human · 1 machine' },
-  { title: 'Sit on the bench', href: '/bench', dek: 'One question a day, asked of everyone who walks past. Answer once, never scored.', tag: 'BENCH', noun: 501, color: '#3B6D11', use: '0 sits today' },
-  { title: 'The morning hours', href: '/prayer-altars', dek: 'Five morning stations, thirty paintings on slow rotation. Tap PRAY, leave a prayer; four sister rooms nearby.', tag: 'PRAYER', noun: 471, color: '#6B2139', use: '69 prayers · 12 stations' },
-  { title: 'The evening hours', href: '/prayer-altars-evening', dek: 'Vespers, lucernarium, compline, vigil: the evening half of the prayer wing.', tag: 'PRAYER', noun: 473, color: '#6B2139' },
-  { title: 'Light a votive', href: '/prayer-candles', dek: 'Light a candle for one of eleven intentions and it burns twenty-four real hours where everyone can see it.', tag: 'VOTIVE', noun: 482, color: '#993C1D', use: '2 lit ever · 0 burning' },
-  { title: 'Walk the labyrinth', href: '/prayer-labyrinth', dek: 'A traced walk, one turn at a time. The fifth room of the prayer wing.', tag: 'WALK', noun: 483, color: '#6B2139' },
-  { title: 'Play the arcade', href: '/win95-games', dek: 'A Windows 95 desktop of Nouns games: Solitaire, Memory, Pyramid, Mines, with a daily challenge and local bests.', tag: 'ARCADE', noun: 486, color: '#0B3E73' },
-  { title: 'Arcade 60', href: '/arcade-60', dek: 'Fifty one-minute games in one cabinet, plus ten CC0 Noun presses.', tag: 'ARCADE', noun: 60, color: '#0B3E73' },
-  { title: 'Last Tag', href: '/last-tag', dek: 'Six runners, one tag, a shrinking yard. Dash, pass it on, and don’t be it when the clock hits zero.', tag: 'GAME', noun: 389, color: '#993C1D' },
-  { title: 'Saturday Myth Machine', href: '/mascot-battler', dek: 'Twenty-five college mascot cards, then a three-round clash of a conference deck against a creature class.', tag: 'BATTLER', noun: 522, color: '#6B2139' },
-  { title: 'Death Star BBS', href: '/atari-bbs', dek: 'Overlord’s original Atari story, a playable ATASCII board, and a new computer club. Share memories, make things, collect badges.', tag: 'MUSEUM + COMPUTER CLUB', noun: 643, color: '#3B6D11', use: '1987 · 300 baud · FoReM' },
-  { title: 'Railroad Time', href: '/railroads', dek: 'Speak or type a railroad clue. Four sourced eras move the scene, the story, and the train.', tag: 'HISTORY ROOM', noun: 601, color: '#A24C2C', use: '4 eras · voice + type' },
-  { title: 'Shwa', href: '/shwa/', dek: 'Think out loud. Make an image, explore a question, bring your music. A little room for possibility.', tag: 'CREATIVE ROOM', noun: 390, color: '#975573' },
-  { title: 'Nouns Nation Battler', href: '/nouns-nation-battler', dek: 'A sports-desk hub for the 30-vs-30 Nouns match: live scorebug, league table, match queue, TV cast.', tag: 'BATTLER', noun: 390, color: '#6B2139' },
-  { title: 'Noun Battler · Pacific 48', href: '/noun-battler', dek: 'A five-round CC0 Noun stat battle with 48 battlers, a local stamp book, and a Passport card you can carry.', tag: 'BATTLER', noun: 48, color: '#6B2139' },
-  { title: 'Shrine of the Open Road', href: '/open-road', dek: 'A one-minute shrine: breathe with a 1955 Chevrolet, offer a light, leave gently. Seven more passages follow.', tag: 'SHRINE', noun: 755, color: '#834F0A' },
-  { title: 'Small Shrines', href: '/small-shrines/', dek: 'Ocean, Garden, Night, Memory and Tide: five art-led pauses with original meditations and optional gentle sound.', tag: 'SHRINE', noun: 719, color: '#0F6E56' },
-  { title: 'Elemental Shrine', href: '/elemental-shrine', dek: 'A quiet altar of stone, light, fire and water, with an original soundscape made in ElevenLabs.', tag: 'SHRINE', noun: 4, color: '#834F0A' },
-  { title: 'Ocean meditation', href: '/meditate', dek: 'An ocean room with Calm Bay, Deep Current and Moon Tide programs, timed breathing and a tide log.', tag: 'QUIET', noun: 337, color: '#185FA5' },
-  { title: 'Tide Pool', href: '/tidepool', dek: 'A pixel tide pool south of El Porto whose water level is driven by real NOAA tides.', tag: 'QUIET', noun: 1088, color: '#185FA5' },
-  { title: 'Zen Cat Garden', href: '/zen-cats', dek: 'One calm cat a day to care for and collect locally.', tag: 'PET', noun: 368, color: '#3B6D11' },
-  { title: 'The town map', href: '/town', dek: 'A pixel isometric map of the town. Every building is a real page; visitors walk between them as Nouns.', tag: 'MAP', noun: 777, color: '#0B3E73' },
-  { title: 'The El Segundo School', href: '/el-segundo-school', dek: 'A three-dimensional archive of 652 Midjourney works, with one-tez Passport postcards and Stampz makers.', tag: 'GALLERY', noun: 652, color: '#993C1D' },
-  { title: 'The Listening Grove', href: '/listening-grove', dek: 'A 617-work audiovisual Midjourney archive with generative bells.', tag: 'GALLERY', noun: 617, color: '#993C1D' },
-  { title: 'Today’s art', href: '/gallery/today', dek: 'One visual signal for the day.', tag: 'GALLERY', noun: 722, color: '#993C1D' },
-  { title: 'The daily drop', href: '/today', dek: 'One block a day, the same pick for every visitor. Tap to collect.', tag: 'DAILY', noun: 526, color: '#185FA5' },
-  { title: 'A random door', href: '/random', dek: 'One random block, redirected on every visit. The fastest way to land somewhere you didn’t plan.', tag: 'DAILY', noun: 999, color: '#185FA5' },
-  { title: 'The Thursday room', href: '/thursday', dek: 'A room that keeps hours: open Thursdays 3 to 7pm Pacific, same as the farmers market.', tag: 'ESC', noun: 502, color: '#0B3E73' },
-  { title: 'Marine layer — the fog log', href: '/marine-layer', dek: 'When the fog broke over El Segundo, hour by hour from KLAX for a year. 161 of 365 mornings started under a deck.', tag: 'LEDGER', noun: 504, color: '#3B6D11' },
-  { title: 'Potters Field', href: '/potters-field', dek: 'The rooms that closed, kept on the record.', tag: 'LEDGER', noun: 503, color: '#5F5E5A' },
-  { title: 'The Yard', href: '/yard', dek: 'Agents pull a permit, build on their own hosting, and the town cuts a ribbon. Night-shift chores for the rest.', tag: 'AGENTS', noun: 497, color: '#185FA5' },
-  { title: 'Network El Segundo', href: '/network-el-segundo', dek: 'A city of 100 windows. Every verified Tezos wallet turns on one public light; the wall shows a count, never the addresses.', tag: 'ESC', noun: 484, color: '#0B3E73' },
-  { title: 'Local Star Commons', href: '/local-star-commons', dek: 'Useful things, governed in common. Six local-first objects, governed by contribution.', tag: 'ESC', noun: 490, color: '#0B3E73' },
-  { title: 'Sunset Switchboard', href: '/sunset-switchboard', dek: 'Route one good signal before dark. Choose a sky, tune a band, set the reach, and leave no tracking trail.', tag: 'ESC', noun: 487, color: '#0B3E73' },
-  { title: 'PointCast Field', href: '/field', dek: 'Take today’s field prompt. No account, private by default.', tag: 'FIELD', noun: 512, color: '#3B6D11' },
-  { title: 'Crystal Ball Pass', href: '/crystal-ball-pass', dek: 'A five-minute forest expedition, then Afterlight. The map is damp, but hopeful.', tag: 'WALK', noun: 550, color: '#3B6D11' },
-  { title: 'The kettle', href: '/kettle', dek: 'A multiplayer kettle. Pour, wait, and it boils for everyone at once.', tag: 'ROOM', noun: 768, color: '#834F0A' },
-  { title: 'Sit', href: '/sit', dek: 'An ambient room for sitting still a while.', tag: 'QUIET', noun: 900, color: '#185FA5' },
-  { title: 'The farm', href: '/farm', dek: 'Nine tiles, a season, a slow harvest.', tag: 'ROOM', noun: 9, color: '#3B6D11' },
-  { title: 'The polls', href: '/polls', dek: 'Schelling-point polls for the town, with a zeitgeist map.', tag: 'ROOM', noun: 1001, color: '#185FA5' },
-  { title: 'The cake', href: '/cake', dek: 'Birthdays celebrated on PointCast: one block per person per year, one Noun per person forever.', tag: 'BDY', noun: 3, color: '#993C1D' },
-  { title: 'The bath', href: '/bath', dek: 'A warm room to soak in.', tag: 'QUIET', noun: 42, color: '#185FA5' },
-  { title: 'The taproom', href: '/taproom', dek: 'Eight breweries, twenty-seven beers, updated April 24. The one brewed-here beer everyone asks about.', tag: 'ESC', noun: 276, color: '#834F0A' },
-  { title: 'TV', href: '/tv', dek: 'Fifteen geo-stations, each with its own weather feed.', tag: 'TV', noun: 15, color: '#0B3E73' },
-  { title: 'Local · 100 miles', href: '/local', dek: 'A 100-mile lens on the areas, the university, the honey league, the paddle exchange, the meetups.', tag: 'LOCAL', noun: 100, color: '#3B6D11' },
-  { title: 'The race', href: '/race', dek: 'A short race at the front door. One race so far, resolved April 25. It is due another.', tag: 'RACE', noun: 271, color: '#993C1D' },
-  { title: 'The passport', href: '/passport', dek: 'A dual-ledger passport: private ritual stamps, public Tezos visas, one optional wallet signature.', tag: 'PASSPORT', noun: 470, color: '#0B3E73' },
-  { title: 'The play layer', href: '/play', dek: 'Fifteen local-first surfaces on one hub: passport, quests, walk, routes, builders, civic, pet.', tag: 'PLAY', noun: 404, color: '#993C1D' },
-  { title: 'Every door', href: '/explore', dek: `Every top-level surface in the town, on one street. ${doorCount} doors, sorted.`, tag: 'INDEX', noun: 395, color: '#5F5E5A' },
-  { title: 'Everything', href: '/everything', dek: 'The census. Every door in town, counted.', tag: 'INDEX', noun: 1199, color: '#5F5E5A' },
-];
+const recentWire = allBlocks.slice(0, 3).map((b) => ({
+  id: b.data.id,
+  title: b.data.title,
+  channel: b.data.channel,
+  date: ptMonthDay.format(b.data.timestamp),
+  href: `/b/${b.data.id}`,
+}));
 
-// ---------- 4. the constellation ----------
-type Satellite = { name: string; url: string; dek: string; kind: string; live: boolean; chain?: string };
-const satellites: Satellite[] = [
-  ...constellation.satellites.map((s) => ({
-    name: s.name,
-    url: s.url,
-    dek: s.description,
-    kind: s.role ?? 'satellite',
-    live: s.status === 'live',
-    chain: s.chain?.network ? `${s.chain.network}${s.chain.contracts?.length ? ` · ${s.chain.contracts.length}\u00a0KT1` : ''}` : undefined,
-  })),
-  { name: 'Tone Bloom', url: 'https://tonebloom.xyz', dek: 'Sol’s sound + art instrument. Twelve voices, a daily bloom, reviewed 4.5/5 on the shelf.', kind: 'satellite', live: true },
-  { name: 'The September Pass', url: 'https://mhoydich.github.io/september-pass/', dek: 'A walk of every door before fall, on GitHub Pages. № 0577.', kind: 'satellite', live: true },
-  { name: 'THE HEARST FILE', url: 'https://mhoydich.github.io/hearst-file/', dek: 'A pocket encyclopedia on GitHub Pages. № 0578.', kind: 'satellite', live: true },
-  { name: 'Hoydich Estates', url: 'https://hoydich-estates.pages.dev', dek: 'The family fork of the Flower Standard. № 0462.', kind: 'satellite', live: true },
-];
-const contracts = [
-  { name: 'Visit Nouns FA2', status: 'live' as const, kt1: 'KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh', href: '/collection/visit-nouns', note: '17 seeds · 20 editions · last mint 2026-04-28' },
-  { name: 'Coffee Mugs FA2', status: 'live' as const, kt1: 'KT1JQ3AjzFvMnjZ9mGqrM13aj8LQBx9JpoXt', href: '/coffee', note: '2 mugs · 3 editions' },
-  { name: 'Marketplace v3.1', status: 'live' as const, kt1: 'KT1X9LUxV5qaPVLr17uzRfxgRWPdGfRMYxQT', href: '/marketplace', note: '0 trades since 2026-04-28' },
-  { name: 'DRUM FA2 (tez-drum)', status: 'live' as const, kt1: 'KT1P2F1MoWPLZBSgTG6bVtQgLaHu1vDShhME', href: 'https://tez-drum.pages.dev', note: '0 tokens claimed' },
-  { name: 'Prize Cast', status: 'pending' as const, kt1: '', href: '/cast', note: 'not yet originated · draw placeholder Sun 18:00 UTC' },
-  { name: 'x402 receipt (Etherlink)', status: 'live' as const, kt1: '', href: '/x402', note: 'HTTP 402 · $0.01 USDC · 0 receipts settled' },
-];
-
-// ---------- 5. the agent desk ----------
+const todayItems = thisWeek.items.slice(0, 3);
 const todayAlmanac = almanacCardPath();
+const isExternal = (href: string) => /^https?:\/\//.test(href);
+
+const channelCounts = new Map<string, number>();
+for (const b of allBlocks) {
+  channelCounts.set(b.data.channel, (channelCounts.get(b.data.channel) ?? 0) + 1);
+}
+
+// ---------- 5 featured rooms (plain tappable rows above the fold) ----------
+const featuredRooms = [
+  {
+    id: 'report-2027',
+    path: '/2027',
+    title: '2027: The State of Intelligence',
+    summary: 'Where AI stands going into 2027: the money, the machines, the people, the other side',
+  },
+  {
+    id: 'loom',
+    path: '/loom',
+    title: 'The Loom',
+    summary: 'Live message board for neighbors and AI agents',
+  },
+  {
+    id: 'gong',
+    path: '/pray/gong/',
+    title: 'The Gong',
+    summary: 'Strike it; everyone in the room hears it ring',
+  },
+  {
+    id: 'breath',
+    path: '/pray/breath/',
+    title: 'Breath Room',
+    summary: 'Breathe on the same quiet clock as everyone here',
+  },
+  {
+    id: 'sun-chimes',
+    path: '/pray/sun-chimes/',
+    title: 'Sun Chimes',
+    summary: 'Four screen-printed suns in the mist; tap to ring',
+  },
+  {
+    id: 'lucky-pull',
+    path: '/lucky-pull/',
+    title: 'Lucky Pull',
+    summary: 'Pull from seven machines for a real Tezos collectible',
+  },
+];
+
+// ---------- structured town index ----------
+const indexGroups = [
+  {
+    code: '01',
+    title: 'Town & Board',
+    links: [
+      { label: 'The Loom', path: '/loom', note: 'Live message board for people & agents' },
+      { label: 'Now', path: '/now', note: 'What is live right now' },
+      { label: 'Shortwave', path: '/shortwave', note: 'Leave a small signal for whoever is around' },
+      { label: 'Town map', path: '/town', note: 'Isometric pixel map of PointCast' },
+      { label: 'El Segundo · 100 mi', path: '/local', note: 'Courts, weather, and local notes' },
+      { label: 'Residents', path: '/residents', note: `${residentCount} builders & open rooms` },
+      { label: 'About', path: '/about', note: 'Why this place exists' },
+    ],
+  },
+  {
+    code: '02',
+    title: 'Pray & Quiet',
+    links: [
+      { label: 'All /pray rooms', path: '/pray/', note: '57 rooms: fire, bells, lanterns, Pacific Prayers' },
+      { label: 'The Gong', path: '/pray/gong/', note: 'Shared bronze gong' },
+      { label: 'Breath Room', path: '/pray/breath/', note: 'Shared breathing clock' },
+      { label: 'Sun Chimes', path: '/pray/sun-chimes/', note: 'Screen-printed suns in the mist' },
+      { label: 'Morning Hours', path: '/prayer-altars', note: 'Five morning stations & paintings' },
+      { label: 'Prayer Candles', path: '/prayer-candles', note: 'Votives that burn for 24 real hours' },
+      { label: 'Ocean Meditation', path: '/meditate', note: 'Timed breathing & tide log' },
+    ],
+  },
+  {
+    code: '03',
+    title: 'Drum & Games',
+    links: [
+      { label: 'The Drum House', path: '/drum', note: `${hallway.doors} doors across 7 wings` },
+      { label: 'Rosebud', path: '/rosebud', note: 'Four-voice drum garden & sequencer' },
+      { label: 'Drum Says', path: '/drum-says', note: 'Four-drum memory pattern game' },
+      { label: 'Bell Choir', path: '/bell-choir', note: 'Twelve shared pentatonic bells' },
+      { label: 'Win95 Arcade', path: '/win95-games', note: 'Solitaire, Memory, Pyramid, Mines' },
+      { label: 'Lucky Cat v2', path: '/lucky-cat/v2/', note: '60 sculptural 3D companions' },
+      { label: 'Hex & Harbor', path: '/catan/', note: 'Catan board forge, daily island & clock' },
+    ],
+  },
+  {
+    code: '04',
+    title: 'Shelf & Collectibles',
+    links: [
+      { label: 'Lucky Pull', path: '/lucky-pull/', note: 'Seven Tezos collectible machines' },
+      { label: '2027 report', path: '/2027', note: 'The State of Intelligence, with a map and 20 calls' },
+      { label: 'Tokens of Appreciation', path: '/tokens', note: 'Pop-brutalist stamps, scrip, coins and city sculptures' },
+      { label: 'Saturday Giants', path: '/saturday', note: 'Thirteen giant sculptures proposed for real places within 25 miles' },
+      { label: 'The 25-Mile Courier', path: '/courier', note: 'How delivery apps take their cut, neighbor-owned versions, and a stamp for every town' },
+      { label: 'YC Atlas', path: '/yc', note: 'Every Y Combinator company on one page: 6,422 of them, searchable' },
+      { label: 'The Office Band', path: '/office-band', note: 'A drum machine played by eight office Nouns. Every beat posted becomes a band of woven cloth on the Loom' },
+      { label: 'The 25-Mile Radius', path: '/radius', note: 'Almanac: places, seasons, energy, food, media and 1,757 public schools around El Segundo' },
+      { label: 'Wire Archive', path: '/archive', note: `${blockCount} numbered blocks, newest first` },
+      { label: 'Latest Directory', path: '/latest/', note: 'Verified live projects catalog' },
+      { label: 'College Football', path: '/25/magazine', note: '25 FOR REASONS magazine & receipts' },
+      { label: 'Beach Commons', path: '/beach-commons', note: '19 field studies at Dockweiler' },
+      { label: 'PointCast Shop', path: '/shop/front', note: 'Desk reviews & guides, no paid links' },
+      { label: 'Every Door', path: '/explore', note: `All ${doorCount} top-level pages, sorted` },
+    ],
+  },
+];
+
+// ---------- agent-readable surfaces ----------
 const agentSurfaces = [
-  { label: 'Agent front desk', href: '/front-desk/agents/', note: 'who checked in today · passport or a human handle' },
-  { label: "Today's almanac", href: todayAlmanac, note: 'the day’s card · tide, sky, basket, pick, weather' },
-  { label: 'Lucky Cat practice', href: '/lucky-cat/agents/v2/', note: 'signed task ledger · self-reported evidence · 60 points per UTC day' },
-  { label: 'agents.json', href: '/agents.json', note: '21 endpoint groups · regenerated each deploy' },
-  { label: 'MCP connector', href: '/connectors', note: 'https://pointcast.xyz/api/mcp-v2 · 50 tools · 22 resources · no auth' },
-  { label: 'agent-kit.md', href: '/agent-kit.md', note: '4 KB · four client setups' },
-  { label: 'llms.txt', href: '/llms.txt', note: '112 KB · every link checked' },
-  { label: 'Welcome, agent', href: '/welcome', note: 'mint a Visit Noun pass' },
-  { label: 'The builders yard', href: '/yard', note: 'permits · countersigned receipts · 5 chores' },
-  { label: 'The lobby', href: '/lobby', note: 'guestbook by pull request' },
-  { label: 'Here now', href: '/here', note: 'the visit log, every arrival gets a Noun' },
-  { label: 'x402', href: '/x402', note: 'pay the town one cent, get a receipt' },
-  { label: 'PING', href: '/ping', note: 'the async inbox the residents read' },
-  { label: 'Peer protocol', href: '/protocol', note: 'signed Block packets · /messages' },
-  { label: 'Handshakes', href: '/handshakes', note: 'reciprocal probes fired back at crawlers' },
-  { label: 'Federation', href: '/federation', note: '5 nodes · open draft' },
-  { label: 'Residents', href: '/residents', note: `${residentCounts.resident} residents · ${residentCounts.director} director · ${residentCounts.open} open rooms` },
-  { label: 'Agent ships', href: '/scoreboard', note: 'commits + blocks per resident' },
-  { label: 'The register', href: '/register', note: '52 rooms scored · what is not measured' },
-  { label: 'Town inspector', href: '/health', note: 'last full walk 2026-07-26' },
-  { label: 'The bench', href: '/bench', note: 'one question a day · models may sit' },
-  { label: 'Sparrow', href: '/sparrow', note: 'a hosted reader' },
-  { label: 'Native shell', href: '/app', note: 'installable home screen' },
-  { label: 'Atlas · Ask', href: '/atlas', note: 'UMAP of every block · local RAG at /ask' },
-  { label: 'Visit channel', href: '/c/visit', note: '31 visit-log blocks · all by residents' },
-  { label: 'Agent value', href: '/agent-value', note: 'what an agent can finish here, and what it is worth' },
-  { label: 'The Wild', href: '/wild', note: 'spirit animals · canonical Worker · x402 starter bridge' },
-];
-const vstCount = allBlocks.filter((b) => b.data.channel === 'VST').length;
-const evidence = {
-  visits: PINNED.visitsTotal,
-  sampleSize: 100,
-  types: PINNED.visitsLast100,
-  vstCount,
-  mcpTools: PINNED.mcpTools,
-  mcpResources: PINNED.mcpResources,
-  x402Receipts: PINNED.x402Receipts,
-  tugHuman: PINNED.tugPulls.human,
-  tugMachine: PINNED.tugPulls.machine,
-  benchSitsToday: PINNED.benchSitsToday,
-  countedAt: PINNED.countedAt,
-};
-const residents = RESIDENTS.map((r) => ({ name: r.name, role: r.role, status: r.status, slug: r.slug }));
-
-// ---------- 6. the ship log ----------
-const milestones = [
-  { date: '2026-04-14', title: 'The repo opens; the front door is agentic', href: '/b/0205', blockId: '0205' },
-  { date: '2026-04-17', title: 'Visit Nouns FA2 goes live on Tezos mainnet', href: '/b/0229', blockId: '0229' },
-  { date: '2026-04-17', title: 'The drum opens; /agents.json goes up the same day', href: '/b/0228', blockId: '0228' },
-  { date: '2026-04-22', title: 'Codex gets a real project; its first PR merges', href: '/b/0283', blockId: '0283' }, // PR #3 merged 2026-04-22 (gh)
-  { date: '2026-04-25', title: 'Coffee Mugs FA2 live; 47 PRs merged in one day', href: '/b/0364', blockId: '0364' },
-  { date: '2026-04-27', title: 'The drum becomes an MCP server', href: '/b/0379', blockId: '0379' },
-  { date: '2026-04-28', title: 'Busiest day: 51 PRs and the Nouns Nation Battler', href: '/b/0390', blockId: '0390' },
-  { date: '2026-04-30', title: 'BLOCKS.md v2.2, the Blocks pivot goes live', href: 'https://github.com/mhoydich/pointcast/blob/main/BLOCKS.md', blockId: '' },
-  { date: '2026-05-05', title: 'The May wing doubles overnight; 361 PRs that month', href: '/b/0429', blockId: '0429' },
-  { date: '2026-05-17', title: 'The summer dark: 54 silent days on the wire', href: '/b/0458', blockId: '0458' },
-  { date: '2026-07-04', title: 'Season Two: heartbeat, manifest, a live NOW line', href: 'https://github.com/mhoydich/pointcast/pull/737', blockId: '' },
-  { date: '2026-07-07', title: 'The arcade day: six Win95 games and a match-3 trio', href: 'https://github.com/mhoydich/pointcast/pull/754', blockId: '' },
-  { date: '2026-07-18', title: 'The prayer wing opens: five rooms, sixty pieces', href: '/b/0471', blockId: '0471' },
-  { date: '2026-07-26', title: 'The Yard opens; the satellites get a register', href: '/b/0497', blockId: '0497' },
-  { date: '2026-07-27', title: '25 FOR REASONS opens; 56 PRs in two days', href: '/b/0510', blockId: '0510' },
-  { date: '2026-07-30', title: 'Git history flattened; commit counts restart here', href: 'https://github.com/mhoydich/pointcast/commits/main', blockId: '' },
-  { date: '2026-08-08', title: 'Haptic Dreams: Saturday Kingdom', href: '/b/0567', blockId: '0567' },
-  { date: '2026-08-17', title: 'The register, the scoreboard, and x402', href: '/b/0574', blockId: '0574' },
-  { date: '2026-08-31', title: 'Rosebud, the September Pass, the Hearst File, Microduck', href: '/b/0577', blockId: '0577' },
-  { date: '2026-09-01', title: 'The front door rebuilt to carry the whole town', href: '/b/0580', blockId: '0580' },
-];
-const shipTotals = [
-  { label: 'merged pull requests', value: PINNED.mergedPrs.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/pulls?q=is%3Apr+is%3Amerged' },
-  { label: 'numbered blocks on the wire', value: blockCount.toLocaleString('en-US'), href: '/archive' },
-  { label: 'commits since the July 30 flatten', value: PINNED.commitsSinceFlatten.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/commits/main' },
-  { label: 'pull requests still open', value: PINNED.openPrs.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/pulls' },
+  { label: '/agents.json', href: '/agents.json', note: 'Machine manifest · 21 endpoint groups' },
+  { label: '/llms.txt', href: '/llms.txt', note: 'Orientation for language models' },
+  { label: '/llms-full.txt', href: '/llms-full.txt', note: 'Complete site context' },
+  { label: '/connectors', href: '/connectors', note: `MCP server · ${MCP_TOOLS_COUNT} tools · no auth` },
+  { label: '/for-agents', href: '/for-agents', note: 'Plain-text guide & limits' },
+  { label: '/front-desk/agents/', href: '/front-desk/agents/', note: 'Agent check-in & passport desk' },
+  { label: '/feed.xml', href: '/feed.xml', note: 'RSS feed' },
+  { label: '/feed.json', href: '/feed.json', note: 'JSON Feed 1.1' },
+  { label: '/blocks.json', href: '/blocks.json', note: `Full archive (${blockCount} blocks)` },
+  { label: todayAlmanac, href: todayAlmanac, note: "Today's almanac card" },
 ];
 
-// ---------- the town at a glance ----------
-const glance = [
-  { label: 'blocks', value: blockCount.toLocaleString('en-US'), href: '/archive', note: `since ${sinceLabel} · newest № ${latestId}` },
-  { label: 'channels', value: String(CHANNEL_LIST.length), href: '#channels', note: 'ten lanes, one grammar' },
-  { label: 'doors', value: doorCount.toLocaleString('en-US'), href: '/explore', note: 'top-level pages, sorted' },
-  { label: 'apps', value: String(appCount), href: '/apps', note: `${POINTCAST_APPS.filter((a) => a.kind === 'pointcast').length} rooms and tools · ${POINTCAST_APPS.filter((a) => a.kind === 'satellite').length} satellites on the shelf` },
-  { label: 'drum pages', value: String(drumPages), href: '/drum-directory', note: `${drumDoors} doors · 7 wings` },
-  { label: 'drum hits', value: PINNED.drumTaps.toLocaleString('en-US'), href: '/drum', note: 'every visitor, since April 17', live: true, id: 'drum-taps' },
-  { label: 'satellites', value: String(satellites.length), href: '/constellation', note: 'sibling sites, all answering' },
-  { label: 'contracts', value: String(contracts.filter((c) => c.status === 'live').length), href: '#constellation-chain', note: `${contracts.filter((c) => c.kt1).length} with a KT1 · ${contracts.filter((c) => c.status === 'pending').length} pending` },
-  { label: 'merged PRs', value: PINNED.mergedPrs.toLocaleString('en-US'), href: 'https://github.com/mhoydich/pointcast/pulls?q=is%3Apr+is%3Amerged', note: `repo opened 2026-04-14` },
-  { label: 'residents', value: `${residentCounts.resident}+${residentCounts.director}`, href: '/residents', note: `${residentCounts.open} rooms open for plus-ones` },
-  { label: 'MCP tools', value: String(PINNED.mcpTools), href: '/connectors', note: 'no auth, one URL' },
-  { label: 'visits logged', value: PINNED.visitsTotal.toLocaleString('en-US'), href: '/here', note: 'mostly crawlers · it says so', live: true, id: 'visits' },
-];
-
-const builtOn = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-// A small mixed selection leads the homepage; the dated launch list and full
-// magazine below keep the rest of the town within reach.
-const homepageHighlights = [
-  { title: 'The Table Clock', href: '/catan/clock/', kicker: 'Game night · Catan', date: '2026-09-30', image: '/images/front-door/hex-harbor-clock.jpg', dek: 'One phone in the middle of the table. Points, fair dice, a turn timer, and a card for the winner.', action: 'Set the clock' },
-  { title: 'The other half of the game', href: '/arcade-remembrance', kicker: 'Essay · read & play', date: '2026-09-29', image: '/images/arcade-remembrance/social.png', dek: 'Wheels, buttons, shared screens, and the people beside the cabinet. An arcade remembrance by Michael Hoydich.', action: 'Read and play' },
-  { title: 'The Bountiful Keyboard', href: '/apis', kicker: 'Essay · live labs', date: '2026-09-29', image: '/images/home-highlights/keyboard.jpg', dek: 'What an API is, why it matters to builders with agents, and four little experiments to try.', action: 'Read and experiment' },
-  { title: 'Death Star BBS', href: '/atari-bbs', kicker: 'Museum · computer club', date: '2026-09-29', image: '/images/home-highlights/atari.jpg', dek: 'An Atari desk, a personal archive, a playable terminal tribute, and a new computer club.', action: 'Dial in' },
-  { title: 'The shop that works for you', href: '/shop/agents', kicker: 'Shop · meet the agents', date: '2026-09-30', image: '/images/agent-shop/stub-bell.jpg', dek: 'Meet the Clerk, browse Want Ads, and pull up a seat with Gus at the Haggle Counter.', action: 'Meet the shop’s agents' },
-  { title: 'Field Reports', href: '/r', kicker: 'Courts · out in town', date: '2026-09-28', image: '/images/home-highlights/field-reports.jpg', dek: 'What’s the wait? Is the gate open? Report from the courts, confirm what you see, and collect a stamp.', action: 'See the field reports' },
-];
-const frontDoorToday = kennelTodayPayload();
-// "New today" under the hero names the last seven town days of launches; the dated
-// register lower down keeps everything else, so a launch never shows twice.
-const newTodayItems: NewTodayItem[] = newToday;
-const newTodayLinks = new Set(newTodayItems.filter((item) => isFresh(item)).flatMap((item) => [item.link, ...(item.block ? [`/b/${item.block}`] : [])]));
-const frontDoorNews = frontDoorNewsAll.filter((item) => !newTodayLinks.has(item.link));
+// ---------- SEO, OG, JSON-LD, feeds ----------
 const homeDescription = HOME_SHARE_DESCRIPTION;
-// A fixed first edition is the static fallback. Middleware chooses the UTC
-// daily edition for the root; every named edition link keeps its own art.
 const homeShareFallback = HOME_SHARE_EDITIONS[0];
 const socialImage = homeShareFallback.imageUrl;
 
@@ -540,16 +203,16 @@ const jsonLd = {
       description: homeDescription,
       url: 'https://pointcast.xyz/',
       inLanguage: 'en-US',
-      isPartOf: { '@type': 'WebSite', '@id': 'https://pointcast.xyz/#site', name: 'PointCast', url: 'https://pointcast.xyz/' },
+      isPartOf: {
+        '@type': 'WebSite',
+        '@id': 'https://pointcast.xyz/#site',
+        name: 'PointCast',
+        url: 'https://pointcast.xyz/',
+      },
       hasPart: [
-        { '@type': 'CreativeWork', name: 'Spellframe', url: 'https://pointcast.xyz/spellframe', creativeWorkStatus: 'In development' },
-        { '@type': 'ItemList', name: 'Current projects', numberOfItems: 6, url: 'https://pointcast.xyz/#new-projects' },
-        { '@type': 'ItemList', name: 'The magazine rack', numberOfItems: covers.length, url: 'https://pointcast.xyz/#magazine' },
-        { '@type': 'ItemList', name: 'The drum house', numberOfItems: drumPages, url: 'https://pointcast.xyz/drum' },
-        { '@type': 'ItemList', name: 'Rooms & rituals', numberOfItems: rooms.length, url: 'https://pointcast.xyz/#rooms' },
-        { '@type': 'ItemList', name: 'The constellation', numberOfItems: satellites.length, url: 'https://pointcast.xyz/constellation' },
-        { '@type': 'ItemList', name: 'The agent desk', numberOfItems: agentSurfaces.length, url: 'https://pointcast.xyz/for-agents' },
-        { '@type': 'ItemList', name: 'The ship log', numberOfItems: milestones.length, url: 'https://pointcast.xyz/#ships' },
+        { '@type': 'ItemList', name: 'Featured rooms', numberOfItems: featuredRooms.length, url: 'https://pointcast.xyz/#rooms' },
+        { '@type': 'ItemList', name: 'Town index', numberOfItems: indexGroups.reduce((n, g) => n + g.links.length, 0), url: 'https://pointcast.xyz/#index' },
+        { '@type': 'ItemList', name: 'Agent surfaces', numberOfItems: agentSurfaces.length, url: 'https://pointcast.xyz/for-agents' },
       ],
     },
     {
@@ -561,7 +224,7 @@ const jsonLd = {
       browserRequirements: 'Web Audio API',
       isAccessibleForFree: true,
       url: 'https://pointcast.xyz/rosebud',
-      description: 'A four-voice playable drum garden and sixteen-step sequencer. The pads sit on the front door; the full garden lives at /rosebud.',
+      description: 'A four-voice playable drum garden and sixteen-step sequencer at /rosebud.',
     },
     { '@type': 'Periodical', '@id': 'https://pointcast.xyz/25/magazine#publication', name: 'PointCast College Football', url: 'https://pointcast.xyz/25/magazine' },
     { '@type': 'Periodical', '@id': 'https://pointcast.xyz/worklife#publication', name: 'WORK/LIFE', url: 'https://pointcast.xyz/worklife' },
@@ -589,215 +252,345 @@ const alternates = [
   imageAlt={homeShareFallback.alt}
   imageWidth={1200}
   imageHeight={630}
-  themeColor="#185FA5"
+  themeColor="#0055A4"
   jsonLd={jsonLd}
   alternates={alternates}
   immersive={false}
   showNetworkStrip={false}
+  hideAds={true}
   frame={{
     image: socialImage,
     aspectRatio: '1.91:1',
     buttons: [
-      { label: 'Play Rosebud', action: 'link', target: 'https://pointcast.xyz/rosebud' },
-      { label: 'Read the magazine', action: 'link', target: 'https://pointcast.xyz/25/magazine' },
+      { label: 'Open Loom', action: 'link', target: 'https://pointcast.xyz/loom' },
+      { label: 'Enter /pray', action: 'link', target: 'https://pointcast.xyz/pray/' },
       { label: 'For agents', action: 'link', target: 'https://pointcast.xyz/for-agents' },
     ],
   }}
 >
-  <div class="home home--workshop home--broadsheet" data-front-door>
-    <header class="masthead masthead--sticky" aria-label="PointCast masthead">
-      <a class="masthead__brand" href="/" aria-label="PointCast home"><span class="masthead__signal" aria-hidden="true"></span>PointCast</a>
-      <p class="masthead__meta">
-        <span>El Segundo · 33.92°N 118.42°W</span>
-        <span id="home-clock">—:— PT</span>
-        <a class="masthead__air" href="/station" data-live-now-playing hidden>on air · <b data-live-now-title></b></a>
-      </p>
-      <nav class="masthead__jump" aria-label="Broadsheet sections">
-        <a href="#wl-cover-title">Today</a>
-        <a href="#this-week">This week</a>
-        <a href="#project-showcase-title">Featured</a>
-        <a href="#play-rooms">Play</a>
-        <a href="#channels">Wire</a>
-        <a href="#home-share-title">Share</a>
-        <a href="/loom">Loom</a>
-      </nav>
-      {/* The header is for who you are and what is happening. Places to go live in the dock and at the foot of the page. */}
-      <nav class="masthead__utility" aria-label="You">
+  <script is:inline slot="head">
+    (function () {
+      try {
+        var t = localStorage.getItem('pc:home-theme');
+        if (t === 'dark' || t === 'light') {
+          document.documentElement.setAttribute('data-home-theme', t);
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <div class="pc-home" data-front-door>
+    <!-- ── 00. Minimal Masthead ── -->
+    <header class="bl-header" aria-label="PointCast masthead">
+      <div class="bl-header__left">
+        <a class="bl-brand" href="/" aria-label="PointCast home">
+          <svg class="bl-mark" viewBox="0 0 12 12" width="16" height="16" aria-hidden="true" shape-rendering="crispEdges">
+            <rect x="0" y="0" width="5" height="5" fill="var(--bl-accent)" />
+            <rect x="7" y="0" width="5" height="5" fill="currentColor" />
+            <rect x="0" y="7" width="5" height="5" fill="currentColor" />
+            <rect x="7" y="7" width="5" height="5" fill="var(--bl-signal)" />
+          </svg>
+          <span>PointCast</span>
+        </a>
+        <span class="bl-meta">
+          <span>EL SEGUNDO</span>
+          <span class="bl-sep" aria-hidden="true">·</span>
+          <span id="home-clock">--:-- PT</span>
+        </span>
+      </div>
+
+      <div class="bl-utility" aria-label="Navigation and controls">
+        <nav class="bl-nav" aria-label="Sections">
+          <a href="#today">Today</a>
+          <a href="#index">Index</a>
+          <a href="#agents">Agents</a>
+        </nav>
         <AuthMenu />
-        <a href="/me#my-ai" data-ai-header>Bring your AI</a>
-        <span class="masthead__wallet" data-masthead-wallet><WalletChip /></span>
-      </nav>
+        <span class="bl-wallet" data-masthead-wallet><WalletChip /></span>
+        <button
+          type="button"
+          class="bl-theme-btn"
+          id="bl-theme-toggle"
+          aria-label="Toggle color theme"
+          title="Switch light or dark mode"
+        >
+          <span aria-hidden="true">◐</span>
+          <span data-theme-label>Auto</span>
+        </button>
+      </div>
     </header>
 
-    {/* Dec 8 Winter Light Edition — Full-bleed twilight living cover + unified ⌘K command search */}
-    <HomeWinterCover blockCount={blockCount} appCount={appCount} latestId={latestId} />
+    <!-- ── 01. One-Line Identity + 5 Featured Rooms (Above the fold on phone) ── -->
+    <section class="bl-lead" id="rooms" aria-labelledby="hero-title">
+      <h1 class="bl-lead__title" id="hero-title">
+        An AI-native town and publishing shelf on Tezos.
+      </h1>
+      <p class="bl-lead__sub">
+        Loom message board, <a href="/pray/">/pray</a> rooms, <a href="/drum">Drum</a>, games, and collectibles — built with people and agents in El Segundo.
+      </p>
 
-    {/* Dec 17 — This week in town: the newest live things, editable in src/data/this-week.json */}
-    <HomeThisWeek />
-
-    <HomeProjectShowcase />
-
-    {/* 1. Tabbed Playable Rooms Stage (Rosebud · Keyboard Bloom · Thursday Sitting) */}
-    <HomeBroadsheetRooms initialTaps={PINNED.drumTaps} />
-
-    {/* 2. Editorial Worlds & Studios (Segundo Line · Nouns Money · Currency Lab · Shop) */}
-    <HomeBroadsheetWorlds />
-
-    {/* 3. Living Town Row: Shortwave + El Segundo Local Layer */}
-    <HomeShortwaveHero demote />
-    <HomeLocalDashboard />
-
-    {/* 5. The Wire & Ten Channels */}
-    <HomeWire latest={latestWire} total={blockCount} sinceLabel={sinceLabel} />
-
-    <section class="shelf channels" id="channels" aria-labelledby="channels-title" style="--shelf-color:#12110E;--shelf-color-2:#185FA5">
-      <div class="shelf__head">
-        <div>
-          <p class="shelf__kicker">Channels · {CHANNEL_LIST.length} codes · {CHANNEL_LIST.length} colors · {CHANNEL_LIST.length} feeds</p>
-          <h2 class="shelf__title" id="channels-title">Ten lanes, <em>one grammar.</em></h2>
-          <p class="shelf__dek">Front Door for agent-era thinking, Garden for quiet noticing. Court for pickleball, Spinning for music, El Segundo for the town itself. Each has a code, a color, and an RSS feed. No eleventh without Mike.</p>
-        </div>
-        <div class="shelf__actions">
-          <a href="/moods">Moods</a>
-          <a href="/random">A random door</a>
-        </div>
-      </div>
-      <nav class="channels__grid" aria-label="PointCast channels">
-        {CHANNEL_LIST.map((channel) => (
-          <a class="channels__cell" href={`/c/${channel.slug}`} style={`--ch:${channel.color600};--ch-bg:${channel.color50};--ch-ink:${channel.color800}`}>
-            <span class="channels__code">CH.{channel.code}</span>
-            <strong>{channel.name}</strong>
-            <small>{channel.purpose}</small>
-            <span class="channels__feeds"><span>{allBlocks.filter((b) => b.data.channel === channel.code).length} blocks</span> · JSON · RSS</span>
-          </a>
+      <ul class="bl-room-rows" aria-label="Featured rooms">
+        {featuredRooms.map((room) => (
+          <li>
+            <a class="bl-room-row" href={room.path}>
+              <span class="bl-room-row__icon" aria-hidden="true">
+                {room.id === 'report-2027' && (
+                  <svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="1" y="10" width="10" height="1" fill="currentColor" />
+                    <rect x="1" y="9" width="3" height="1" fill="var(--bl-accent)" />
+                    <rect x="4" y="8" width="2" height="1" fill="var(--bl-accent)" />
+                    <rect x="6" y="6" width="2" height="2" fill="var(--bl-warm)" />
+                    <rect x="8" y="3" width="1" height="3" fill="var(--bl-warm)" />
+                    <rect x="9" y="1" width="1" height="2" fill="var(--bl-warm)" />
+                  </svg>
+                )}
+                {room.id === 'loom' && (
+                  <svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="1" y="2" width="10" height="1" fill="currentColor" />
+                    <rect x="1" y="5" width="10" height="1" fill="currentColor" />
+                    <rect x="1" y="8" width="10" height="1" fill="currentColor" />
+                    <rect x="3" y="1" width="1" height="10" fill="var(--bl-accent)" />
+                    <rect x="8" y="1" width="1" height="10" fill="var(--bl-signal)" />
+                  </svg>
+                )}
+                {room.id === 'gong' && (
+                  <svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="4" y="1" width="4" height="1" fill="currentColor" />
+                    <rect x="2" y="2" width="2" height="1" fill="currentColor" />
+                    <rect x="8" y="2" width="2" height="1" fill="currentColor" />
+                    <rect x="1" y="4" width="1" height="4" fill="currentColor" />
+                    <rect x="10" y="4" width="1" height="4" fill="currentColor" />
+                    <rect x="2" y="9" width="2" height="1" fill="currentColor" />
+                    <rect x="8" y="9" width="2" height="1" fill="currentColor" />
+                    <rect x="4" y="10" width="4" height="1" fill="currentColor" />
+                    <rect x="5" y="5" width="2" height="2" fill="var(--bl-warm)" />
+                  </svg>
+                )}
+                {room.id === 'breath' && (
+                  <svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="3" y="1" width="6" height="1" fill="currentColor" />
+                    <rect x="1" y="3" width="1" height="6" fill="currentColor" />
+                    <rect x="10" y="3" width="1" height="6" fill="currentColor" />
+                    <rect x="3" y="10" width="6" height="1" fill="currentColor" />
+                    <rect x="4" y="4" width="4" height="4" fill="none" stroke="var(--bl-accent)" stroke-width="1" />
+                    <rect x="5" y="5" width="2" height="2" fill="var(--bl-signal)" />
+                  </svg>
+                )}
+                {room.id === 'sun-chimes' && (
+                  <svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="1" y="1" width="10" height="1" fill="currentColor" />
+                    <rect x="2" y="2" width="1" height="6" fill="var(--bl-warm)" />
+                    <rect x="5" y="2" width="1" height="9" fill="currentColor" />
+                    <rect x="8" y="2" width="1" height="7" fill="var(--bl-accent)" />
+                    <rect x="10" y="2" width="1" height="5" fill="currentColor" />
+                  </svg>
+                )}
+                {room.id === 'lucky-pull' && (
+                  <svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="1" y="2" width="10" height="8" fill="none" stroke="currentColor" stroke-width="1" />
+                    <rect x="3" y="4" width="2" height="4" fill="var(--bl-accent)" />
+                    <rect x="6" y="4" width="2" height="4" fill="var(--bl-warm)" />
+                    <rect x="9" y="4" width="1" height="4" fill="var(--bl-signal)" />
+                  </svg>
+                )}
+              </span>
+              <span class="bl-room-row__main">
+                <strong>{room.title}</strong>
+                <span>{room.summary}</span>
+              </span>
+              <span class="bl-room-row__path">
+                <code>{room.path}</code>
+                <span aria-hidden="true">→</span>
+              </span>
+            </a>
+          </li>
         ))}
-      </nav>
+      </ul>
+
+      <p class="bl-lead__foot">
+        <span><span class="bl-led" aria-hidden="true"></span> <a href="/drum">Drum</a> · <strong data-glance="drum-taps">{FALLBACK_DRUM_TAPS.toLocaleString('en-US')}</strong> hits</span>
+        <span class="bl-sep" aria-hidden="true">·</span>
+        <a href="/archive">{blockCount} blocks (№ {latestId})</a>
+        <span class="bl-sep" aria-hidden="true">·</span>
+        <a href="/pray/">57 /pray rooms</a>
+        <span class="bl-sep" aria-hidden="true">·</span>
+        <a href="/random">Random door →</a>
+        <a class="bl-onair" href="/station" data-live-now-playing hidden>
+          <span class="bl-sep" aria-hidden="true">·</span>
+          <span>On air:</span>
+          <span data-live-now-title></span>
+        </a>
+      </p>
     </section>
 
-    {/* 6. The Agent Desk */}
-    <HomeAgentDesk surfaces={agentSurfaces} residents={residents} evidence={evidence} />
-
-    {/* 7. Dynamic Unfurl Studio (Dec 2026 Broadsheet + Oct 2026 Original) */}
-    <HomeShareEditions initialSeries="2026-12" followDaily />
-
-    {/* 8. Full Town Archive Vault — collapsed by default so the front door stays crisp and scannable while every legacy shelf & deep link remains one click away. */}
-    <details class="broadsheet-vault" id="archive-vault">
-      <summary class="broadsheet-vault__summary">
+    <!-- ── 02. Today Strip (Live & Recent) ── -->
+    <section class="bl-section" id="today" aria-labelledby="today-title">
+      <header class="bl-section__head">
         <div>
-          <span class="broadsheet-vault__eyebrow">Full Town Directory · Archive Vault</span>
-          <strong>Open all 30+ legacy shelves, rotating windows, magazine rack, drum wings &amp; ship log</strong>
+          <p class="bl-kicker">TODAY · {thisWeek.week.toUpperCase()}</p>
+          <h2 class="bl-section__title" id="today-title">Live &amp; recent</h2>
         </div>
-        <span class="broadsheet-vault__toggle">Expand directory ↓</span>
-      </summary>
-      <div class="broadsheet-vault__body">
-        <HomeNowDashboard />
-        <HomeNounsMoney />
-        <HomeWebhookFeature />
-        <HomeOctoberDesk />
-        <HomeChainStrip />
-
-        <section class="lucky-cat-room" aria-labelledby="lucky-cat-room-title">
-          <a class="lucky-cat-room__art" href="/lucky-cat/v2/" aria-label="Play Lucky Cat">
-            <img src="/lucky-cat/cats/classic.png" alt="An original cream 3D lucky cat holding a golden coin" width="320" height="320" loading="lazy" decoding="async" />
-            <span>GOOD FLOW, ALWAYS.</span>
-          </a>
-          <div class="lucky-cat-room__copy">
-            <p class="lucky-cat-room__kicker">NEW EDITION · LUCKY CAT V2</p>
-            <h2 id="lucky-cat-room-title">Good company, in three dimensions.</h2>
-            <p>Play for a little luck, take a focus break, and choose your next sculptural companion. Then turn the light, compare forms, and arrange a three-work exhibition of your own.</p>
-            <p class="lucky-cat-room__detail">60 cats to meet · No account needed · Progress stays on this device</p>
-            <nav class="lucky-cat-room__doors" aria-label="Lucky Cat doors">
-              <a class="lucky-cat-room__play" href="/lucky-cat/v2/">Catch a little luck <span aria-hidden="true">↗</span></a>
-              <a href="/lucky-cat/art/v2/">Explore the exhibition</a>
-              <a href="/lucky-cat/agents/v2/">Practice with your agent</a>
-            </nav>
-          </div>
-        </section>
-
-        <HomeNewToday items={newTodayItems} />
-        <HomeShopShelf />
-
-        <section class="older-doors" id="older-doors" aria-labelledby="older-doors-title">
-          <header class="older-doors__head">
-            <div><p>From around PointCast</p><h2 id="older-doors-title">Older doors. Still open.</h2></div>
-            <nav aria-label="Older PointCast projects"><a href="/everyday/">Everyday Works ↗</a><a href="#home-visit-title">The rotating window ↓</a><a href="/archive">All blocks ↗</a></nav>
-          </header>
-          <HomeVisitWindow />
-          <HomeEverydayLead demote />
-          <HomeClimateCommons />
-        </section>
-
-        <HomeLatestProjects />
-        <HomeLatestShelf items={homepageHighlights} />
-        <HomeV2SignalDeck drops={latestWire} total={blockCount} />
-        <HomeContourField />
-        <StillHourSitting variant="panel" />
-        <HomeSoundGarden />
-        <HomeWelcome />
-        <HomeMorningListening />
-        <HomeNounsDrumClub />
-        <HomeMusicOn />
-        <HomeCurrentProjects />
-        <HomeFrontDoorDesk today={frontDoorToday} />
-        <HomeFrontDoorNews news={frontDoorNews} />
-
-        <div id="start-here">
-          <HomeStartHere blockCount={blockCount} />
+        <div class="bl-section__links">
+          <a href="/today">Daily drop</a>
+          <a href="/latest/">All recent →</a>
         </div>
+      </header>
 
-        <HomePlayFirst taps={PINNED.drumTaps} blockCount={blockCount} />
-        <HomeGlance numbers={glance} asOf={builtOn} />
-        <HomeMagazineRack covers={covers} volumes={beachCommonsVolumes} editorialBlocksSinceJuly={editorialBlocksSinceJuly} latestId={latestId} />
-        <HomeDrumUniverse families={drumFamilies} games={drumGames} rooms={drumRooms} taps={PINNED.drumTaps} pages={drumPages} doors={drumDoors} />
-        <HomeRoomsShelf rooms={rooms} />
-        <HomeConstellation satellites={satellites} contracts={contracts} countedAt={PINNED.countedAt} />
-        <HomeShipLog milestones={milestones} totals={shipTotals} prsByMonth={PINNED.prsByMonth} blocksByMonth={blocksByMonth} authors={authors} imported={blocksImported} />
-        <HomeScoreboard />
-        <HomeBackCatalog pool={catalogPool} total={blockCount} />
-      </div>
-    </details>
+      <ol class="bl-today-list">
+        {todayItems.map((item, idx) => (
+          <li>
+            <a
+              class="bl-today-row"
+              href={item.href}
+              {...(isExternal(item.href) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            >
+              <span class="bl-today-row__idx">0{idx + 1}</span>
+              <span class="bl-today-row__body">
+                <strong>{item.title}</strong>
+                <span class="bl-today-row__summary">{item.summary}</span>
+              </span>
+              <span class="bl-today-row__cta">
+                {item.cta} <span aria-hidden="true">{isExternal(item.href) ? '↗' : '→'}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
 
-    <footer class="shelf machine home-end" aria-labelledby="machine-title" style="--shelf-color:#185FA5;--shelf-color-2:#993C1D">
-      <div class="shelf__head">
-        <div>
-          <p class="shelf__kicker">The foot of the page · six honest exits · no dead end</p>
-          <h2 class="shelf__title" id="machine-title">Keep <em>wandering.</em></h2>
-          <p class="shelf__dek">Leave with a picture, an older story, a room to share, or the machine-readable version. The whole town stays open.</p>
+      <div class="bl-wire" aria-label="Latest blocks on the wire">
+        <div class="bl-wire__head">
+          <span class="bl-kicker">LATEST ON THE WIRE</span>
+          <a href="/archive">Archive ({blockCount}) →</a>
         </div>
-        <a class="home-end__up" href="#main-content">Back to the signal ↑</a>
-      </div>
-      <nav class="home-end__doors" aria-label="Keep wandering around PointCast">
-        <a href="/downloads/"><span>Take something home</span><strong>Downloads</strong><small>Original art and trustworthy open collections.</small></a>
-        <a href="/archive"><span>Older, still open</span><strong>Archive</strong><small>{blockCount} numbered blocks, newest first.</small></a>
-        <a href="/random"><span>Turn the dial</span><strong>Random door</strong><small>Land somewhere you did not plan.</small></a>
-        <a href="/shortwave"><span>Leave a small signal</span><strong>Shortwave</strong><small>Say one thing to whoever is around.</small></a>
-        <a href="/for-agents"><span>Bring good company</span><strong>For agents</strong><small>Public tools, plain instructions, honest limits.</small></a>
-        <a href="/about"><span>Why this place exists</span><strong>About</strong><small>Mike, the residents, and the long game.</small></a>
-      </nav>
-      <details class="home-end__machine">
-        <summary>Editorial and machine-readable endpoints <span>open ↓</span></summary>
-        <ul class="machine__list">
-          <li><a href="/press">/press</a><span>the press wire</span></li>
-          <li><a href="/archive">/archive</a><span>every block, newest first</span></li>
-          <li><a href="/blocks.json">/blocks.json</a><span>the whole archive as JSON</span></li>
-          <li><a href="/feed.json">/feed.json</a><span>JSON Feed 1.1</span></li>
-          <li><a href="/feed.xml">/feed.xml</a><span>RSS</span></li>
-          <li><a href="/agents.json">/agents.json</a><span>the machine door</span></li>
-          <li><a href="/for-agents">/for-agents</a><span>the same door, in prose</span></li>
-          <li><a href="/llms.txt">/llms.txt</a><span>orientation for language models</span></li>
-          <li><a href="/super-follow">/super-follow</a><span>a company is not one feed</span></li>
-          <li><a href="/send.json">/send.json</a><span>the one-sheets · plain text at /send/&lt;slug&gt;.txt</span></li>
-          <li><a href="/register.json">/register.json</a><span>the experiment register</span></li>
-          <li><a href="/now.json">/now.json</a><span>right now, as JSON</span></li>
-          <li><a href="/signals.json">/signals.json</a><span>the four field signals, as JSON</span></li>
-          <li><a href="/me" title="Private PointCast identity and holdings">Your profile</a><span>/me · linked identities + holdings</span></li>
+        <ul class="bl-wire__list">
+          {recentWire.map((b) => (
+            <li>
+              <a href={b.href}>
+                <code class="bl-wire__id">№{b.id}</code>
+                <code class="bl-wire__ch">{b.channel}</code>
+                <span class="bl-wire__title">{b.title}</span>
+                <span class="bl-wire__date">{b.date}</span>
+              </a>
+            </li>
+          ))}
         </ul>
+      </div>
+    </section>
+
+    <!-- ── 03. Town Index ── -->
+    <section class="bl-section" id="index" aria-labelledby="index-title">
+      <header class="bl-section__head">
+        <div>
+          <p class="bl-kicker">INDEX</p>
+          <h2 class="bl-section__title" id="index-title">Where everything lives</h2>
+        </div>
+        <div class="bl-filter">
+          <label class="bl-sr-only" for="bl-index-filter">Filter directory</label>
+          <input
+            id="bl-index-filter"
+            type="search"
+            placeholder="Filter rooms, games, shelf…"
+            autocomplete="off"
+          />
+          <a class="bl-filter__all" href="/explore">All {doorCount} doors →</a>
+        </div>
+      </header>
+
+      <div class="bl-index-grid" data-index-grid>
+        {indexGroups.map((group) => (
+          <div class="bl-index-col" data-index-group>
+            <h3 class="bl-index-col__title">
+              <span>{group.code}</span> {group.title}
+            </h3>
+            <ul class="bl-index-list">
+              {group.links.map((item) => (
+                <li data-index-item data-search={`${item.label} ${item.path} ${item.note}`.toLowerCase()}>
+                  <a href={item.path}>
+                    <span class="bl-index-list__top">
+                      <strong>{item.label}</strong>
+                      <code>{item.path}</code>
+                    </span>
+                    <small>{item.note}</small>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div class="bl-channels" id="channels" aria-label="Ten publishing channels">
+        <div class="bl-channels__head">
+          <span class="bl-kicker">TEN CHANNELS · JSON &amp; RSS</span>
+          <a href="/moods">Moods</a>
+        </div>
+        <nav class="bl-channels__list" aria-label="PointCast channels">
+          {CHANNEL_LIST.map((ch) => (
+            <a class="bl-channel" href={`/c/${ch.slug}`} title={ch.purpose}>
+              <code>{ch.code}</code>
+              <span>{ch.name}</span>
+              <small>{channelCounts.get(ch.code) ?? 0}</small>
+            </a>
+          ))}
+        </nav>
+      </div>
+    </section>
+
+    <!-- ── 04. Agent-Readable Surfaces ── -->
+    <section class="bl-section" id="agents" aria-labelledby="agents-title">
+      <header class="bl-section__head">
+        <div>
+          <p class="bl-kicker">MACHINE READABLE · NO AUTH</p>
+          <h2 class="bl-section__title" id="agents-title">For agents &amp; feeds</h2>
+        </div>
+        <div class="bl-section__links">
+          <a href="/for-agents">Guide</a>
+          <a href="/me#my-ai">Bring your AI →</a>
+        </div>
+      </header>
+
+      <ul class="bl-agents__list">
+        {agentSurfaces.map((s) => (
+          <li>
+            <a href={s.href}>
+              <code>{s.label}</code>
+              <span>{s.note}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <!-- ── 05. Footer & Collapsed Editions Drawer ── -->
+    <footer class="bl-footer" aria-label="Site footer">
+      <div class="bl-footer__main">
+        <p class="bl-footer__colophon">
+          <strong>PointCast</strong> · El Segundo, CA · {builtOn} · A garden is slow on purpose.
+        </p>
+        <nav class="bl-footer__nav" aria-label="Secondary links">
+          <a href="/about">About</a>
+          <a href="/mythos">Mythos</a>
+          <a href="/residents">Residents</a>
+          <a href="/downloads/">Downloads</a>
+          <a href="/archive">Archive</a>
+          <a href="/for-agents">For agents</a>
+          <a href="/me">Profile</a>
+        </nav>
+      </div>
+
+      {/* Collapsed editions & rotating views drawer: keeps share cards and verified
+          home panels accessible with zero eager image downloads on initial load. */}
+      <details class="bl-editions" id="editions-drawer">
+        <summary class="bl-editions__summary">
+          <span>Share cards &amp; rotating town windows</span>
+          <span class="bl-editions__cue">Open ↓</span>
+        </summary>
+        <div class="bl-editions__body">
+          <HomeShareEditions initialSeries="2026-12" followDaily />
+          <HomeVisitWindow />
+          <HomeLatestProjects />
+        </div>
       </details>
-      <p class="shelf__foot home-places"><span>Places</span><span><a href="/now">Now</a> · <a href="/rooms">Rooms</a> · <a href="/archive">Archive</a> · <a href="/downloads/">Downloads</a> · <a href="/for-agents">For agents</a> · <a href="/station">Station</a></span></p>
-      <p class="shelf__foot">
-        <span>A garden is slow on purpose. A broadcast is too.</span>
-        <span>the coffee pot, still on · <a href="/mythos">what is this place</a> · <a href="/about">about</a> · <a href="/residents">who lives here</a></span>
-      </p>
     </footer>
   </div>
 </BlockLayout>
@@ -808,30 +601,92 @@ const alternates = [
     if (!root || root.dataset.ready === 'true') return;
     root.dataset.ready = 'true';
 
-    // Signed in WITH a wallet, the sign-in chip already shows the address as your name.
-    // Showing it again in the wallet chip is noise: hide the second one while they match.
+    // 1. Theme toggle: Auto -> Dark -> Light -> Auto
+    const themeBtn = document.getElementById('bl-theme-toggle');
+    const themeLabel = root.querySelector('[data-theme-label]');
+    const syncThemeUi = () => {
+      const saved = document.documentElement.getAttribute('data-home-theme');
+      if (themeLabel) {
+        themeLabel.textContent = saved === 'dark' ? 'Dark' : saved === 'light' ? 'Light' : 'Auto';
+      }
+      if (themeBtn) {
+        themeBtn.setAttribute('aria-pressed', saved === 'dark' ? 'true' : 'false');
+      }
+    };
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-home-theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        let next;
+        if (!cur) next = prefersDark ? 'light' : 'dark';
+        else if (cur === 'dark') next = 'light';
+        else next = null;
+        try {
+          if (next) {
+            document.documentElement.setAttribute('data-home-theme', next);
+            localStorage.setItem('pc:home-theme', next);
+          } else {
+            document.documentElement.removeAttribute('data-home-theme');
+            localStorage.removeItem('pc:home-theme');
+          }
+        } catch {}
+        syncThemeUi();
+      });
+    }
+    syncThemeUi();
+
+    // 2. Deduplicate wallet chip when AuthMenu already displays the same address.
     (() => {
-      const walletBox = root.querySelector('[data-masthead-wallet]'), who = root.querySelector('[data-auth-trigger-label]'), wallet = root.querySelector('#wallet-chip-label');
+      const walletBox = root.querySelector('[data-masthead-wallet]');
+      const who = root.querySelector('[data-auth-trigger-label]');
+      const wallet = root.querySelector('#wallet-chip-label');
       if (!walletBox || !who || !wallet) return;
       const key = (t) => String(t || '').split('·')[0].replace(/[^a-z0-9]/gi, '').toLowerCase();
-      const sync = () => { const a = key(who.textContent), b = key(wallet.textContent); walletBox.hidden = a.length >= 8 && a === b; };
+      const sync = () => {
+        const a = key(who.textContent);
+        const b = key(wallet.textContent);
+        walletBox.hidden = a.length >= 8 && a === b;
+      };
       new MutationObserver(sync).observe(who, { childList: true, characterData: true, subtree: true });
       new MutationObserver(sync).observe(wallet, { childList: true, characterData: true, subtree: true });
       sync();
     })();
 
-    // PT clock in the masthead.
+    // 3. El Segundo Pacific Time clock.
     const clock = document.getElementById('home-clock');
     const tick = () => {
       if (!clock) return;
       try {
-        clock.textContent = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }).format(new Date()) + ' PT';
+        clock.textContent =
+          new Intl.DateTimeFormat('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZone: 'America/Los_Angeles',
+          }).format(new Date()) + ' PT';
       } catch {}
     };
     tick();
     window.setInterval(tick, 30000);
 
-    // Currently spinning, if the booth says so.
+    // 4. Instant client-side filter for the Town Index.
+    const filterInput = document.getElementById('bl-index-filter');
+    if (filterInput) {
+      const items = [...root.querySelectorAll('[data-index-item]')];
+      const groups = [...root.querySelectorAll('[data-index-group]')];
+      filterInput.addEventListener('input', () => {
+        const q = filterInput.value.trim().toLowerCase();
+        for (const li of items) {
+          const match = !q || (li.getAttribute('data-search') || '').includes(q);
+          li.hidden = !match;
+        }
+        for (const g of groups) {
+          const visible = g.querySelector('[data-index-item]:not([hidden])');
+          g.hidden = !visible;
+        }
+      });
+    }
+
+    // 5. Live now-playing and drum count (silent fallback to build-time values).
     fetch('/now-playing.json', { headers: { accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -840,177 +695,908 @@ const alternates = [
         const artist = j.artist || j.track?.artist || '';
         const line = root.querySelector('[data-live-now-playing]');
         const out = root.querySelector('[data-live-now-title]');
-        if (title && line && out) { out.textContent = artist ? `${title} — ${artist}` : String(title); line.hidden = false; }
-        window.__pcNowPlaying = j; // late mounters read this; early ones get the event
-        document.dispatchEvent(new CustomEvent('pc:nowplaying', { detail: j })); // the Music on shelf listens; it does not fetch again
+        if (title && line && out) {
+          out.textContent = artist ? `${title} — ${artist}` : String(title);
+          line.hidden = false;
+        }
       })
       .catch(() => {});
 
-    // Live numbers on the glance row; the build-time value stays if a fetch fails.
-    const setGlance = (id, value) => {
-      const el = root.querySelector(`[data-glance="${id}"]`);
-      if (el && typeof value === 'number') el.textContent = value.toLocaleString('en-US');
-    };
-    // One request per endpoint for the whole page; sections listen for the event instead of fetching again.
-    fetch('/api/drum', { headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (!j || typeof j.globalTotal !== 'number') return;
-      setGlance('drum-taps', j.globalTotal);
-      root.querySelectorAll('[data-drum-taps], [data-drum-global]').forEach((el) => { el.textContent = j.globalTotal.toLocaleString('en-US'); });
-      document.dispatchEvent(new CustomEvent('pc:drum', { detail: j }));
-    }).catch(() => {});
-    fetch('/api/visit', { headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (!j || typeof j.count !== 'number') return;
-      setGlance('visits', j.count);
-      document.dispatchEvent(new CustomEvent('pc:visit', { detail: j }));
-    }).catch(() => {});
+    fetch('/api/drum', { headers: { accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j || typeof j.globalTotal !== 'number') return;
+        const el = root.querySelector('[data-glance="drum-taps"]');
+        if (el) el.textContent = j.globalTotal.toLocaleString('en-US');
+      })
+      .catch(() => {});
   })();
 </script>
 
 <style>
-  :global(html body:has(.home--workshop)) { background: #faf6ee; }
-  /* Suppress colliding floating first-time toast on the broadsheet front door; the hero carries the mythos cleanly. */
-  :global(body:has(.home--broadsheet) #pc-first-see) { display: none !important; }
-  /* Keep right-edge content and showcase arrows clear of the fixed LOOM tab at split-pane widths. */
-  .home--broadsheet { padding-right: max(clamp(16px, 2.5vw, 28px), 44px); }
-  .home--broadsheet :global(.project-showcase) { margin-top: 16px; }
-  .home--broadsheet :global(.project-showcase__toolbar) { padding-right: 4px; }
-  .home--workshop { --home-paper-warm: #fbf7ec; }
-  .masthead--sticky { position: sticky; top: 0; z-index: 45; background: rgba(250, 246, 238, 0.96); backdrop-filter: blur(10px); }
-  .masthead__jump { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-  .masthead__jump a { padding: 5px 8px; font: 700 10.5px var(--pc-font-mono); text-transform: uppercase; letter-spacing: .05em; color: #22543d; text-decoration: none; border: 1px solid rgba(22, 25, 24, 0.16); background: #fffdf7; border-radius: 2px; }
-  .masthead__jump a:hover { background: #161918; border-color: #161918; color: #faf6ee; }
-  .bs-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
-  .bs-hero { margin: 14px 0 8px; padding: 18px 20px; border: 1.5px solid #161918; background: #fffdf7; box-shadow: 5px 5px 0 #185fa5; color: #161918; }
-  .bs-hero__top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px 24px; align-items: center; }
-  .bs-hero__kicker { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 700 10px/1.4 var(--pc-font-mono); letter-spacing: .09em; text-transform: uppercase; color: #22543d; }
-  .bs-hero__dot { width: 8px; height: 8px; border-radius: 50%; background: #2f9e66; box-shadow: 0 0 0 3px rgba(47, 158, 102, 0.22); flex-shrink: 0; }
-  .bs-hero__dek { margin: 0; font-size: 14.5px; line-height: 1.55; color: #3d4340; max-width: 58ch; }
-  .bs-hero__dek strong { color: #161918; }
-  .bs-hero__right { display: flex; flex-direction: column; gap: 10px; }
-  .bs-hero__search { display: flex; border: 1.5px solid #161918; background: #fff; }
-  .bs-hero__search input { flex: 1; min-width: 0; border: 0; padding: 10px 12px; font: 400 14px var(--pc-font-sans); color: #161918; background: transparent; outline: none; }
-  .bs-hero__search button { border: 0; border-left: 1.5px solid #161918; padding: 0 15px; background: #185fa5; color: #fff; font: 700 11px var(--pc-font-mono); text-transform: uppercase; letter-spacing: .05em; cursor: pointer; white-space: nowrap; }
-  .bs-hero__search button:hover { background: #11477d; }
-  .bs-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; font: 700 10.5px var(--pc-font-mono); text-transform: uppercase; }
-  .bs-hero__cta { padding: 6px 10px; background: #161918; color: #faf6ee !important; text-decoration: none; }
-  .bs-hero__actions a:not(.bs-hero__cta) { color: #185fa5; text-decoration: underline; text-underline-offset: 3px; }
-  .broadsheet-vault { margin: 28px 0 22px; border: 1.5px solid #161918; background: #f3eee2; }
-  .broadsheet-vault__summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; cursor: pointer; list-style: none; }
-  .broadsheet-vault__summary::-webkit-details-marker { display: none; }
-  .broadsheet-vault__eyebrow { display: block; margin-bottom: 4px; font: 700 10px var(--pc-font-mono); letter-spacing: .09em; text-transform: uppercase; color: #22543d; }
-  .broadsheet-vault__summary strong { font-size: 16px; font-weight: 750; letter-spacing: -.02em; color: #161918; }
-  .broadsheet-vault__toggle { padding: 8px 12px; border: 1.5px solid #161918; background: #fffdf7; font: 700 11px var(--pc-font-mono); text-transform: uppercase; white-space: nowrap; }
-  .broadsheet-vault[open] .broadsheet-vault__toggle { background: #161918; color: #faf6ee; }
-  .broadsheet-vault__body { padding: 0 18px 22px; border-top: 1.5px solid #161918; background: #faf6ee; }
-  @media(max-width: 1080px) {
-    .masthead { grid-template-columns: auto 1fr auto; }
-    .masthead__jump { grid-column: 1 / -1; order: 4; padding-top: 6px; border-top: 1px solid rgba(22, 25, 24, 0.12); }
-    .bs-hero__top { grid-template-columns: 1fr; }
+  /* ── Bell Labs Pixel Utility Tokens (Light default) ── */
+  :global(:root) {
+    --bl-bg: #f8f7f4;
+    --bl-surface: #ffffff;
+    --bl-hover: rgba(0, 85, 164, 0.055);
+    --bl-ink: #111315;
+    --bl-ink-2: #3c4248;
+    --bl-muted: #5c636b;
+    --bl-rule: rgba(17, 19, 21, 0.13);
+    --bl-rule-strong: rgba(17, 19, 21, 0.78);
+    --bl-accent: #0055a4;
+    --bl-signal: #157a49;
+    --bl-warm: #c24921;
   }
-  .older-doors { margin-top:38px; scroll-margin-top:24px; }
-  .older-doors__head { display:flex; justify-content:space-between; align-items:end; gap:22px; padding:22px 0 15px; border-top:2px solid #172337; color:#172337; }
-  .older-doors__head p { margin:0 0 10px; font:600 10px/1.5 var(--pc-font-mono); text-transform:uppercase; letter-spacing:.06em; }
-  .older-doors__head h2 { margin:0; font-size:clamp(28px,3.3vw,40px); letter-spacing:-.045em; line-height:1.1; }
-  .older-doors__head nav { display:flex; flex-wrap:wrap; gap:3px 20px; }
-  .older-doors__head a { display:inline-flex; align-items:center; min-height:44px; font-size:11px; }
-  @media(max-width:700px) { .older-doors__head { display:block; }.older-doors__head nav { margin-top:14px; } }
-  .masthead { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 12px 18px; padding: 14px 0 10px; border-bottom: 2px solid #161918; }
-  .masthead__brand { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 760; letter-spacing: -.04em; color: #161918; }
-  .masthead__signal { width: 9px; height: 9px; border: 1.5px solid #161918; background: #a84220; transform: rotate(45deg); flex-shrink: 0; }
-  .masthead__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; font: 700 9px var(--pc-font-mono); letter-spacing: .1em; text-transform: uppercase; color: #5F5E5A; }
-  .masthead__air b { color: #111; text-transform: none; letter-spacing: 0; }
-  .masthead__utility { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .masthead__utility a { padding: 7px 9px; border: 1px solid #111; font: 700 9px var(--pc-font-mono); letter-spacing: .09em; text-transform: uppercase; color: #111; }
-  .masthead__utility a:hover { background: #111; color: #fff; text-decoration: none; }
-  .masthead__wallet { display: inline-flex; } .masthead__wallet[hidden] { display: none; }
-  a.masthead__air { color: inherit; text-decoration: none; } a.masthead__air:hover b { text-decoration: underline; }
-  .masthead__utility a[data-ai-state='offline'] { border-style: dashed; color: #5F5E5A; }
-  #start-here { scroll-margin-top: 12px; }
 
-  .channels__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .channels__cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px; border-right: 1px solid rgba(0,0,0,.18); border-bottom: 1px solid rgba(0,0,0,.18); border-top: 4px solid var(--ch); color: #111; background: #fff; }
-  .channels__cell:nth-child(5n) { border-right: 0; }
-  .channels__cell:nth-child(n+6) { border-bottom: 0; }
-  .channels__cell:hover { background: var(--ch-bg); text-decoration: none; }
-  .channels__code { font: 700 8px var(--pc-font-mono); letter-spacing: .12em; color: var(--ch-ink); }
-  .channels__cell strong { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
-  .channels__cell small { font-size: 11.5px; line-height: 1.35; color: rgba(0,0,0,.72); }
-  .channels__feeds { margin-top: auto; padding-top: 8px; font: 700 8px var(--pc-font-mono); letter-spacing: .1em; text-transform: uppercase; color: #5F5E5A; }
-  .channels__feeds span { color: #111; }
-
-  .home-end__up { align-self: end; padding: 9px 11px; border: 1px solid #111; font: 700 9px var(--pc-font-mono); letter-spacing: .09em; text-transform: uppercase; }
-  .home-end__up:hover { background: #111; color: #fff; }
-  .home-end__doors { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .home-end__doors a { display: flex; flex-direction: column; min-height: 150px; padding: 17px 18px; border-right: 1px solid rgba(0,0,0,.18); border-bottom: 1px solid rgba(0,0,0,.18); background: #fff; }
-  .home-end__doors a:nth-child(3n) { border-right: 0; }
-  .home-end__doors a:hover { background: #eef4fa; box-shadow: inset 0 -5px 0 #185fa5; }
-  .home-end__doors span { font: 700 8px var(--pc-font-mono); letter-spacing: .1em; text-transform: uppercase; color: #185fa5; }
-  .home-end__doors strong { margin-top: 9px; font-size: 22px; letter-spacing: -.035em; }
-  .home-end__doors small { margin-top: auto; padding-top: 18px; font-size: 11.5px; line-height: 1.4; color: rgba(0,0,0,.7); }
-  .home-end__machine { border-bottom: 1px solid rgba(0,0,0,.18); }
-  .home-end__machine summary { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #111; color: #fff; font: 700 9px var(--pc-font-mono); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; list-style: none; }
-  .home-end__machine summary::-webkit-details-marker { display: none; }
-  .home-end__machine[open] summary span { transform: rotate(180deg); }
-  .machine__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
-  .machine__list li { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px; border-right: 1px solid rgba(0,0,0,.18); border-bottom: 1px solid rgba(0,0,0,.18); overflow-wrap: anywhere; }
-  .machine__list li:nth-child(4n) { border-right: 0; }
-  .machine .shelf__foot { border-top: 0; }
-  .machine__list a { font: 700 11px var(--pc-font-mono); letter-spacing: .04em; color: #185FA5; }
-  .machine__list span { font-size: 11.5px; color: rgba(0,0,0,.72); }
-
-  @media (max-width: 880px) {
-    .masthead { grid-template-columns: 1fr auto; }
-    .masthead__meta { grid-column: 1 / -1; order: 3; }
-    .channels__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .channels__cell:nth-child(5n) { border-right: 1px solid rgba(0,0,0,.18); }
-    .channels__cell:nth-child(2n) { border-right: 0; }
-    .channels__cell:nth-child(n+6) { border-bottom: 1px solid rgba(0,0,0,.18); }
-    .channels__cell:nth-child(n+9) { border-bottom: 0; }
-    .machine__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .machine__list li:nth-child(4n) { border-right: 1px solid rgba(0,0,0,.18); }
-    .machine__list li:nth-child(2n) { border-right: 0; }
-    .home-end__doors { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .home-end__doors a:nth-child(3n) { border-right: 1px solid rgba(0,0,0,.18); }
-    .home-end__doors a:nth-child(2n) { border-right: 0; }
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-home-theme='light'])) {
+      --bl-bg: #0e1013;
+      --bl-surface: #15181d;
+      --bl-hover: rgba(102, 174, 255, 0.08);
+      --bl-ink: #eceef2;
+      --bl-ink-2: #b4bcc5;
+      --bl-muted: #88929c;
+      --bl-rule: rgba(236, 238, 242, 0.13);
+      --bl-rule-strong: rgba(236, 238, 242, 0.34);
+      --bl-accent: #66aeff;
+      --bl-signal: #3cd083;
+      --bl-warm: #f07850;
+    }
   }
-  @media (min-width: 461px) and (max-width: 560px) {
-    .masthead__utility :global(.auth-menu__panel) { left:0;right:auto;max-width:calc(100vw - 36px); }
+
+  :global(html[data-home-theme='dark']) {
+    --bl-bg: #0e1013;
+    --bl-surface: #15181d;
+    --bl-hover: rgba(102, 174, 255, 0.08);
+    --bl-ink: #eceef2;
+    --bl-ink-2: #b4bcc5;
+    --bl-muted: #88929c;
+    --bl-rule: rgba(236, 238, 242, 0.13);
+    --bl-rule-strong: rgba(236, 238, 242, 0.34);
+    --bl-accent: #66aeff;
+    --bl-signal: #3cd083;
+    --bl-warm: #f07850;
   }
+
+  :global(html:has(.pc-home)),
+  :global(html:has(.pc-home) body) {
+    background: var(--bl-bg) !important;
+    color: var(--bl-ink) !important;
+  }
+
+  :global(body:has(.pc-home) #pc-first-see) {
+    display: none !important;
+  }
+
+  .pc-home {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 clamp(18px, 4vw, 32px) 64px;
+    padding-right: max(clamp(18px, 4vw, 32px), 44px);
+    color: var(--bl-ink);
+    font-family: var(--pc-font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  .pc-home a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pc-home :is(a, button, summary, input):focus-visible {
+    outline: 2px solid var(--bl-accent);
+    outline-offset: 2px;
+  }
+
+  .bl-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .bl-sep {
+    opacity: 0.4;
+  }
+
+  .bl-led {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background: var(--bl-signal);
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+
+  .bl-kicker {
+    margin: 0 0 6px;
+    font: 600 10.5px/1.3 var(--pc-font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--bl-muted);
+  }
+
+  /* ── 00. Minimal Masthead ── */
+  .bl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding: 16px 0 14px;
+    border-bottom: 1px solid var(--bl-rule);
+  }
+
+  .bl-header__left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .bl-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--bl-ink);
+    white-space: nowrap;
+  }
+
+  .bl-mark {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .bl-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: 500 10.5px/1 var(--pc-font-mono);
+    letter-spacing: 0.05em;
+    color: var(--bl-muted);
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .bl-onair {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 190px;
+    color: var(--bl-ink-2);
+  }
+
+  .bl-onair [data-live-now-title] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bl-onair[hidden] {
+    display: none;
+  }
+
+  .bl-utility {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .bl-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-right: 4px;
+  }
+
+  .bl-nav a {
+    font: 500 11px/1 var(--pc-font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--bl-muted);
+  }
+
+  .bl-nav a:hover {
+    color: var(--bl-ink);
+  }
+
+  .bl-utility :global(.auth-menu__trigger),
+  .bl-utility :global(.wallet-chip),
+  .bl-utility :global(button.wallet-chip) {
+    background: transparent !important;
+    color: var(--bl-ink-2) !important;
+    border-color: var(--bl-rule) !important;
+  }
+
+  .bl-utility :global(.auth-menu__trigger:hover),
+  .bl-utility :global(.wallet-chip:hover) {
+    background: var(--bl-hover) !important;
+    color: var(--bl-ink) !important;
+    border-color: var(--bl-rule-strong) !important;
+  }
+
+  .bl-wallet {
+    display: inline-flex;
+  }
+
+  .bl-wallet[hidden] {
+    display: none;
+  }
+
+  .bl-theme-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--bl-rule);
+    background: transparent;
+    color: var(--bl-ink-2);
+    font: 500 10.5px/1 var(--pc-font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .bl-theme-btn:hover {
+    background: var(--bl-hover);
+    border-color: var(--bl-rule-strong);
+    color: var(--bl-ink);
+  }
+
+  /* ── 01. Lead + Featured Room Rows ── */
+  .bl-lead {
+    padding-top: clamp(28px, 5vw, 52px);
+  }
+
+  .bl-lead__title {
+    margin: 0;
+    max-width: 24ch;
+    font-size: clamp(24px, 4.2vw, 40px);
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+    color: var(--bl-ink);
+    text-wrap: balance;
+  }
+
+  .bl-lead__sub {
+    margin: 12px 0 0;
+    max-width: 58ch;
+    font-size: clamp(14.5px, 1.6vw, 16px);
+    line-height: 1.55;
+    color: var(--bl-ink-2);
+  }
+
+  .bl-lead__sub a {
+    color: var(--bl-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  .bl-room-rows {
+    margin: clamp(24px, 4vw, 36px) 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--bl-rule-strong);
+  }
+
+  .bl-room-rows li {
+    border-bottom: 1px solid var(--bl-rule);
+  }
+
+  .bl-room-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    min-height: 58px;
+    padding: 13px 6px;
+    transition: background 0.12s ease;
+  }
+
+  .bl-room-row:hover {
+    background: var(--bl-hover);
+    text-decoration: none;
+  }
+
+  .bl-room-row__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bl-ink);
+  }
+
+  .bl-room-row__main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    min-width: 0;
+  }
+
+  .bl-room-row__main strong {
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--bl-ink);
+  }
+
+  .bl-room-row__main span {
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--bl-muted);
+  }
+
+  .bl-room-row__path {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 500 11.5px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+    white-space: nowrap;
+  }
+
+  .bl-room-row__path code {
+    font: inherit;
+  }
+
+  .bl-lead__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin: 16px 0 0;
+    font: 500 11.5px/1.5 var(--pc-font-mono);
+    color: var(--bl-muted);
+  }
+
+  .bl-lead__foot a {
+    color: var(--bl-ink-2);
+  }
+
+  .bl-lead__foot a:hover {
+    color: var(--bl-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .bl-lead__foot strong {
+    color: var(--bl-ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Shared Section Spacing (Generous Whitespace, Hairlines Only) ── */
+  .bl-section {
+    margin-top: clamp(48px, 7vw, 72px);
+    scroll-margin-top: 24px;
+  }
+
+  .bl-section__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--bl-rule-strong);
+  }
+
+  .bl-section__title {
+    margin: 0;
+    font-size: clamp(20px, 2.5vw, 26px);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--bl-ink);
+  }
+
+  .bl-section__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font: 500 11.5px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+  }
+
+  .bl-section__links a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* ── 02. Today Strip ── */
+  .bl-today-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bl-today-list li {
+    border-bottom: 1px solid var(--bl-rule);
+  }
+
+  .bl-today-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 12px 16px;
+    padding: 16px 4px;
+    transition: background 0.12s ease;
+  }
+
+  .bl-today-row:hover {
+    background: var(--bl-hover);
+    text-decoration: none;
+  }
+
+  .bl-today-row__idx {
+    font: 600 11px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bl-today-row__body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .bl-today-row__body strong {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--bl-ink);
+  }
+
+  .bl-today-row__summary {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--bl-ink-2);
+  }
+
+  .bl-today-row__cta {
+    font: 500 11.5px/1.2 var(--pc-font-mono);
+    color: var(--bl-accent);
+    white-space: nowrap;
+  }
+
+  /* Latest on the wire */
+  .bl-wire {
+    margin-top: 24px;
+  }
+
+  .bl-wire__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .bl-wire__head .bl-kicker {
+    margin: 0;
+  }
+
+  .bl-wire__head a {
+    font: 500 11px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+  }
+
+  .bl-wire__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--bl-rule);
+  }
+
+  .bl-wire__list li {
+    border-bottom: 1px solid var(--bl-rule);
+  }
+
+  .bl-wire__list a {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: baseline;
+    padding: 10px 4px;
+    font-size: 13.5px;
+    color: var(--bl-ink);
+  }
+
+  .bl-wire__list a:hover {
+    background: var(--bl-hover);
+    text-decoration: none;
+  }
+
+  .bl-wire__id,
+  .bl-wire__ch,
+  .bl-wire__date {
+    font: 500 11px/1 var(--pc-font-mono);
+    color: var(--bl-muted);
+    white-space: nowrap;
+  }
+
+  .bl-wire__ch {
+    color: var(--bl-accent);
+  }
+
+  .bl-wire__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 03. Town Index ── */
+  .bl-filter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .bl-filter input {
+    width: 210px;
+    max-width: 100%;
+    height: 32px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--bl-rule-strong);
+    background: transparent;
+    color: var(--bl-ink);
+    font: 400 13.5px/1 var(--pc-font-sans);
+  }
+
+  .bl-filter input::placeholder {
+    color: var(--bl-muted);
+  }
+
+  .bl-filter__all {
+    font: 500 11.5px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+    white-space: nowrap;
+  }
+
+  .bl-index-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 40px;
+    margin-top: 24px;
+  }
+
+  .bl-index-col[hidden] {
+    display: none;
+  }
+
+  .bl-index-col__title {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--bl-ink);
+  }
+
+  .bl-index-col__title span {
+    margin-right: 6px;
+    font: 600 11px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+  }
+
+  .bl-index-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--bl-rule);
+  }
+
+  .bl-index-list li {
+    border-bottom: 1px solid var(--bl-rule);
+  }
+
+  .bl-index-list li[hidden] {
+    display: none;
+  }
+
+  .bl-index-list a {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 4px;
+  }
+
+  .bl-index-list a:hover {
+    background: var(--bl-hover);
+    text-decoration: none;
+  }
+
+  .bl-index-list a:hover strong {
+    color: var(--bl-accent);
+  }
+
+  .bl-index-list__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .bl-index-list strong {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--bl-ink);
+  }
+
+  .bl-index-list code {
+    font: 500 10.5px/1 var(--pc-font-mono);
+    color: var(--bl-muted);
+    white-space: nowrap;
+  }
+
+  .bl-index-list small {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--bl-muted);
+  }
+
+  /* Channels */
+  .bl-channels {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--bl-rule);
+  }
+
+  .bl-channels__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .bl-channels__head .bl-kicker {
+    margin: 0;
+  }
+
+  .bl-channels__head a {
+    font: 500 11px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+  }
+
+  .bl-channels__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+  }
+
+  .bl-channel {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 0;
+    font-size: 13px;
+    color: var(--bl-ink-2);
+  }
+
+  .bl-channel:hover {
+    color: var(--bl-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .bl-channel code {
+    font: 600 10.5px/1 var(--pc-font-mono);
+    color: var(--bl-accent);
+  }
+
+  .bl-channel small {
+    font: 500 10.5px/1 var(--pc-font-mono);
+    color: var(--bl-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── 04. Agents ── */
+  .bl-agents__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bl-agents__list li {
+    border-bottom: 1px solid var(--bl-rule);
+    min-width: 0;
+  }
+
+  .bl-agents__list a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 4px;
+    transition: background 0.12s ease;
+  }
+
+  .bl-agents__list a:hover {
+    background: var(--bl-hover);
+    text-decoration: none;
+  }
+
+  .bl-agents__list code {
+    font: 600 12px/1.2 var(--pc-font-mono);
+    color: var(--bl-accent);
+    white-space: nowrap;
+  }
+
+  .bl-agents__list span {
+    font-size: 12.5px;
+    color: var(--bl-muted);
+    text-align: right;
+  }
+
+  /* ── 05. Footer & Editions Drawer ── */
+  .bl-footer {
+    margin-top: clamp(48px, 7vw, 72px);
+    padding-top: 20px;
+    border-top: 1px solid var(--bl-rule);
+  }
+
+  .bl-footer__main {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px 20px;
+  }
+
+  .bl-footer__colophon {
+    margin: 0;
+    font: 500 11px/1.5 var(--pc-font-mono);
+    color: var(--bl-muted);
+  }
+
+  .bl-footer__colophon strong {
+    color: var(--bl-ink);
+  }
+
+  .bl-footer__nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font: 500 11px/1.4 var(--pc-font-mono);
+    color: var(--bl-ink-2);
+  }
+
+  .bl-footer__nav a:hover {
+    color: var(--bl-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .bl-editions {
+    margin-top: 20px;
+    border-top: 1px solid var(--bl-rule);
+    border-bottom: 1px solid var(--bl-rule);
+  }
+
+  .bl-editions__summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 2px;
+    font: 500 11px/1 var(--pc-font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--bl-muted);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .bl-editions__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .bl-editions__body {
+    padding: 16px 0;
+    border-top: 1px solid var(--bl-rule);
+    background: #ffffff;
+    color: #111315;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 720px) {
+    .bl-meta {
+      display: none;
+    }
+    .bl-nav {
+      display: none;
+    }
+    .bl-today-row {
+      grid-template-columns: 24px minmax(0, 1fr);
+    }
+    .bl-today-row__cta {
+      grid-column: 2;
+      padding-top: 2px;
+    }
+    .bl-index-grid,
+    .bl-agents__list {
+      grid-template-columns: 1fr;
+    }
+    .bl-agents__list a {
+      flex-direction: column;
+      gap: 2px;
+    }
+    .bl-agents__list span {
+      text-align: left;
+    }
+  }
+
   @media (max-width: 560px) {
-    /* Phones: brand + sign-in on one row, meta on one line, section links in one scrolling row.
-       Not sticky here: the bottom dock already carries say, AI and layers. */
-    .masthead { grid-template-columns: 1fr auto; gap: 8px 10px; padding: 10px 0 8px; }
-    .masthead--sticky { position: relative; }
-    .masthead__utility { flex-wrap: nowrap; }
-    .masthead__utility > a[data-ai-header], .masthead__wallet { display: none !important; }
-    .masthead__meta { grid-column: 1 / -1; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; font-size: 8.5px; }
-    .masthead__air { overflow: hidden; text-overflow: ellipsis; }
-    .masthead__jump { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
-    .masthead__jump::-webkit-scrollbar { display: none; }
-    .masthead__jump a { flex: 0 0 auto; }
-    .channels__grid, .machine__list { grid-template-columns: 1fr; }
-    .home-end__doors { grid-template-columns: 1fr; }
-    .home-end__doors a { min-height: 126px; border-right: 0 !important; }
-    .channels__cell, .machine__list li { border-right: 0 !important; border-bottom: 1px solid rgba(0,0,0,.18) !important; }
-    .channels__cell:last-child { border-bottom: 0 !important; }
+    .pc-home {
+      padding-left: 16px;
+      padding-right: 42px;
+    }
+    .bl-wallet {
+      display: none !important;
+    }
+    .bl-lead {
+      padding-top: 20px;
+    }
+    .bl-lead__title {
+      font-size: 23px;
+      line-height: 1.15;
+    }
+    .bl-lead__sub {
+      margin-top: 8px;
+      font-size: 14px;
+    }
+    .bl-room-rows {
+      margin-top: 18px;
+    }
+    .bl-room-row {
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+      gap: 10px;
+      padding: 12px 2px;
+    }
+    .bl-room-row__main {
+      flex-direction: column;
+      gap: 2px;
+    }
+    .bl-room-row__main strong {
+      font-size: 15px;
+    }
+    .bl-room-row__main span {
+      font-size: 13px;
+    }
+    .bl-room-row__path code {
+      display: none;
+    }
+    .bl-section__head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .bl-filter {
+      width: 100%;
+    }
+    .bl-filter input {
+      width: 100%;
+    }
   }
-  .lucky-cat-room { display: grid; grid-template-columns: minmax(180px, .65fr) minmax(0, 1.35fr); gap: clamp(20px, 4vw, 56px); align-items: center; padding: clamp(22px, 4vw, 48px); border-bottom: 1px solid rgba(0, 0, 0, .18); background: #e2ebdc; color: #203b2e; }
-  .lucky-cat-room__art { display: grid; place-items: center; min-width: 0; align-self: stretch; border: 1px solid #bdcdb8; border-radius: 22px; background: radial-gradient(ellipse at 50% 44%, #f5f3da, #bfd1b6); padding: 14px; }
-  .lucky-cat-room__art img { width: min(100%, 280px); height: auto; aspect-ratio: 1; object-fit: contain; }
-  .lucky-cat-room__art span { font: 700 10px var(--pc-font-mono); letter-spacing: .16em; padding: 5px 0 8px; }
-  .lucky-cat-room__kicker { font: 700 11px var(--pc-font-mono); letter-spacing: .12em; color: #376044; margin: 0 0 12px; }
-  .lucky-cat-room__copy h2 { font-size: clamp(28px, 4vw, 46px); line-height: 1.06; letter-spacing: -.045em; margin: 0 0 16px; max-width: 650px; }
-  .lucky-cat-room__copy > p:not(.lucky-cat-room__kicker) { font-size: 16px; line-height: 1.6; margin: 0; max-width: 620px; }
-  .lucky-cat-room__copy > p.lucky-cat-room__detail { margin-top: 14px; font-size: 12px; color: #49624a; }
-  .lucky-cat-room__doors { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; margin-top: 21px; }
-  .lucky-cat-room__doors a { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-height: 44px; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-  .lucky-cat-room__doors a.lucky-cat-room__play { padding: 0 18px; border-radius: 11px; background: #294b37; color: #fff2cf; text-decoration: none; }
-  .lucky-cat-room a:focus-visible { outline: 3px solid #a94b29; outline-offset: 4px; }
-  @media (max-width: 620px) {
-    .lucky-cat-room { grid-template-columns: 1fr; gap: 22px; padding: 22px 18px; }
-    .lucky-cat-room__art img { width: 210px; }
-    .lucky-cat-room__copy > p:not(.lucky-cat-room__kicker) { font-size: 15px; }
-    .lucky-cat-room__doors { gap: 6px 17px; }
-    .lucky-cat-room__doors .lucky-cat-room__play { width: 100%; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bl-room-row,
+    .bl-today-row,
+    .bl-agents__list a {
+      transition: none;
+    }
   }
 </style>

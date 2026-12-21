@@ -262,7 +262,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
 
   // Museum shorthand must resolve before the generic directory rewrite.
-  if ((isGet || request.method === 'HEAD') && /^\/(atari|bbs)\/?$/.test(url.pathname)) {
+  if ((isGet || request.method === 'HEAD') && /^\/bbs\/?$/.test(url.pathname)) {
     const target = new URL('/atari-bbs/', url.origin);
     target.search = url.search;
     return Response.redirect(target.toString(), 301);

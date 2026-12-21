@@ -3,6 +3,16 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['storybook', {title:'Storybook', file:'storybook/manifest.json', receipt:'storybook/receipt.json', count:8,
+    hash:'6a4324051ac32cb98edb7e9381b7a285815fd5b7ebe2f107ffec85b5cfa4ed2e', series:'STORYBOOK · ORIGINAL PLATES WITH NOUNS', download:'Storybook-'}],
+  ['mash-100', {title:'Mash 100', file:'mash-100/manifest.json', receipt:'mash-100/receipt.json', count:100,
+    hash:'1a77f65252f6b75f5a3e9adfa9ae4f9948257e415aaa6e771be5a16e55a60afe', series:'MASH 100 · A TRADING-CARD SET', download:'Mash-100-'}],
+  ['gem-city-ii', {title:'Gem City II', file:'gem-city-ii/manifest.json', receipt:'gem-city-ii/receipt.json', count:8,
+    hash:'366ddbe55b5e0122d23b0eb5d2cbc5935863f891ca6bdbf8f4b554dc2644bdec', series:'GEM CITY II · FROGGOS AND PUBLIC-DOMAIN FRIENDS', download:'Gem-City-II-'}],
+  ['gem-city', {title:'Gem City', file:'gem-city/manifest.json', receipt:'gem-city/receipt.json', count:8,
+    hash:'4f18ae5accd6939344d941eb18b4de0fd97f90acdd77d1763efbcdb5478ad34d', series:'GEM CITY · EIGHT POP PAINTINGS WITH FLOATING GEMS', download:'Gem-City-'}],
+  ['casual-friday', {title:'Casual Friday', file:'casual-friday/manifest.json', receipt:'casual-friday/receipt.json', count:8,
+    hash:'85b530326ace1b31e48bb23c20847192629fbd00d62d8af01d083b3104bf3fa0', series:'CASUAL FRIDAY · EIGHT POSTERS FOR THE END OF THE WEEK', download:'Casual-Friday-'}],
   ['skeleton-crew', {title:'Skeleton Crew', file:'skeleton-crew/manifest.json', receipt:'skeleton-crew/receipt.json', count:8,
     hash:'e8c37ce51aa2b3edb6db1000c4b347299207e88b7699b5460396e43fdd008f94', series:'SKELETON CREW · EIGHT SKELETON POSTERS', download:'Skeleton-Crew-'}],
   ['paint-chips', {title:'Paint Chips', file:'paint-chips/manifest.json', receipt:'paint-chips/receipt.json', count:8,

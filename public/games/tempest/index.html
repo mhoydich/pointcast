@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Tempest · PointCast Arcade</title>
+  <meta name="description" content="Classic 1981 Atari vector Tempest: ride the neon 3D web, blast Flippers and Tankers, and fire the Superzapper." />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; background: #06070c; color: #f3f4f8; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; -webkit-font-smoothing: antialiased; }
+    .shell { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar { background: #111320; border: 1px solid #262b44; border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.12em; color: #38bdf8; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link { min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #334155; background: #1b1f33; color: #f3f4f8; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+    button:hover, .nav-link:hover { background: #262c47; }
+    .hud { background: #111320; border: 1px solid #262b44; border-radius: 12px; padding: 8px 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; font-size: 12px; }
+    .hud .lbl { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap { background: #111320; border: 1px solid #262b44; border-radius: 12px; padding: 8px; }
+    .screen { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid #262b44; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .crt { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.24) 3px, rgba(0,0,0,0.24) 4px); }
+    .touch-deck { display: none; background: #111320; border: 1px solid #262b44; border-radius: 12px; padding: 10px; align-items: center; justify-content: space-between; gap: 8px; user-select: none; }
+    .tgrp { display: flex; gap: 6px; }
+    .tbtn { min-width: 52px; height: 48px; justify-content: center; font-size: 14px; }
+    .tfire { background: #fde047; color: #06070c; border-color: #fef08a; min-width: 72px; }
+    .tzap { background: #ec4899; color: #fff; border-color: #f472b6; }
+    .legend { background: #111320; border: 1px solid #262b44; border-radius: 12px; padding: 10px 14px; font-size: 12px; color: #94a3b8; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+    .legend strong { color: #f3f4f8; }
+    @media (max-width: 640px) { .hud { grid-template-columns: repeat(3, 1fr); } .touch-deck { display: flex; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>TEMPEST</h1>
+        <p>1981 Atari Vector Tribute · 3D neon webs, Flippers, Tankers &amp; Superzapper</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/retro-arcade/">← ARCADE</a>
+        <a class="nav-link" href="/games/galaga/">GALAGA</a>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">000000</div></div>
+      <div><div class="lbl">High</div><div id="hudHigh" class="val">000000</div></div>
+      <div><div class="lbl">Web</div><div id="hudWave" class="val">1</div></div>
+      <div><div class="lbl">Claws</div><div id="hudLives" class="val">3</div></div>
+      <div><div class="lbl">Zapper</div><div id="hudZap" class="val" style="color:#ec4899">READY</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="c" width="640" height="480"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="touch-deck">
+      <div class="tgrp">
+        <button data-k="left" class="tbtn">◀</button>
+        <button data-k="right" class="tbtn">▶</button>
+      </div>
+      <div class="tgrp">
+        <button id="touchZap" class="tbtn tzap">ZAP</button>
+        <button data-k="fire" class="tbtn tfire">FIRE</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> <strong>← / →</strong> (A/D) Rotate rim · <strong>Space</strong> Fire · <strong>Z / Shift</strong> Superzapper (1 per web) · <strong>P</strong> pause · <strong>M</strong> mute</div>
+      <div><strong>Enemies:</strong> Flippers (150) climb and flip lanes on rim · Tankers (100) split into 2 Flippers</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const W = 640, H = 480, CX = W / 2, CY = H / 2;
+
+    const hudScore = document.getElementById('hudScore');
+    const hudHigh = document.getElementById('hudHigh');
+    const hudWave = document.getElementById('hudWave');
+    const hudLives = document.getElementById('hudLives');
+    const hudZap = document.getElementById('hudZap');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    let audioCtx = null, sfxOn = true, crtOn = true;
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem('pc_tempest_high') || '0', 10) || 0; } catch (_) {}
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function tone(f1, f2, dur, type = 'sawtooth', vol = 0.08) {
+      if (!sfxOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + dur);
+    }
+
+    // 4 classic closed web shapes (16 lanes each)
+    const LANES = 16;
+    const WEB_COLORS = ['#3b82f6', '#ef4444', '#eab308', '#22d3ee', '#d946ef', '#22c55e'];
+
+    function buildWeb(level) {
+      const shape = (level - 1) % 4;
+      const pts = [];
+      for (let i = 0; i < LANES; i++) {
+        const a = (i / LANES) * Math.PI * 2 - Math.PI / 2;
+        let rx = 200, ry = 175;
+        if (shape === 1) { // Square-ish octagon
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const m = Math.max(Math.abs(ca), Math.abs(sa)) || 1;
+          pts.push({ x: (ca / m) * 190, y: (sa / m) * 165 });
+          continue;
+        } else if (shape === 2) { // Plus / cross web
+          const mod = (i % 4 === 0 || i % 4 === 1) ? 1.0 : 0.62;
+          rx *= mod; ry *= mod;
+        } else if (shape === 3) { // Star / diamond pinch
+          const mod = 0.72 + 0.34 * Math.abs(Math.cos(a * 2));
+          rx *= mod; ry *= mod;
+        }
+        pts.push({ x: Math.cos(a) * rx, y: Math.sin(a) * ry });
+      }
+      return pts;
+    }
+
+    const state = {
+      phase: 'title', // title | playing | paused | dead | warp | gameover
+      score: 0, nextExtra: 20000, wave: 1, lives: 3, tick: 0,
+      phaseTimer: 0, zapReady: true, zapFlash: 0,
+      web: buildWeb(1),
+      lane: 0, moveCd: 0, fireCd: 0,
+      shots: [], enemies: [], enemyShots: [], toSpawn: 0, spawnCd: 0
+    };
+    const keys = { left: false, right: false, fire: false };
+
+    function lanePoint(laneIdx, depth) {
+      // depth: 0 = deep center, 1 = outer rim
+      const i0 = ((laneIdx % LANES) + LANES) % LANES;
+      const i1 = (i0 + 1) % LANES;
+      const p0 = state.web[i0], p1 = state.web[i1];
+      const mx = (p0.x + p1.x) * 0.5;
+      const my = (p0.y + p1.y) * 0.5;
+      const scale = 0.14 + depth * 0.86;
+      return { x: CX + mx * scale, y: CY + my * scale };
+    }
+
+    function startWave() {
+      state.web = buildWeb(state.wave);
+      state.shots = []; state.enemies = []; state.enemyShots = [];
+      state.zapReady = true; state.zapFlash = 0;
+      state.toSpawn = 12 + state.wave * 4;
+      state.spawnCd = 35;
+      state.phase = 'playing';
+      updateHUD();
+    }
+
+    function startNewGame() {
+      initAudio();
+      state.score = 0; state.nextExtra = 20000; state.wave = 1; state.lives = 3;
+      state.lane = 0;
+      startWave();
+    }
+
+    function addScore(pts) {
+      state.score += pts;
+      if (state.score > highScore) {
+        highScore = state.score;
+        try { localStorage.setItem('pc_tempest_high', String(highScore)); } catch (_) {}
+      }
+      if (state.score >= state.nextExtra) {
+        state.lives = Math.min(6, state.lives + 1); state.nextExtra += 20000;
+        tone(523, 1046, 0.2, 'square', 0.09);
+      }
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = String(state.score).padStart(6, '0');
+      hudHigh.textContent = String(highScore).padStart(6, '0');
+      hudWave.textContent = String(state.wave);
+      hudLives.textContent = String(Math.max(0, state.lives));
+      hudZap.textContent = state.zapReady ? 'READY' : 'USED';
+      hudZap.style.color = state.zapReady ? '#ec4899' : '#64748b';
+    }
+
+    function useSuperzapper() {
+      if (state.phase !== 'playing' || !state.zapReady) return;
+      state.zapReady = false;
+      state.zapFlash = 18;
+      tone(1200, 90, 0.38, 'sawtooth', 0.14);
+      for (const e of state.enemies) addScore(e.type === 'tanker' ? 100 : 150);
+      state.enemies = [];
+      state.enemyShots = [];
+      updateHUD();
+    }
+
+    function killPlayer() {
+      tone(340, 55, 0.45, 'sawtooth', 0.13);
+      state.lives--;
+      state.phase = 'dead';
+      state.phaseTimer = 70;
+      updateHUD();
+    }
+
+    function update() {
+      state.tick++;
+      if (state.zapFlash > 0) state.zapFlash--;
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') return;
+
+      if (state.phase === 'dead') {
+        state.phaseTimer--;
+        if (state.phaseTimer <= 0) {
+          if (state.lives <= 0) { state.phase = 'gameover'; return; }
+          state.enemies = state.enemies.filter(e => e.depth < 0.75);
+          state.enemyShots = [];
+          state.phase = 'playing';
+        }
+        return;
+      }
+
+      if (state.phase === 'warp') {
+        state.phaseTimer--;
+        if (state.phaseTimer <= 0) { state.wave++; startWave(); }
+        return;
+      }
+
+      if (state.moveCd > 0) state.moveCd--;
+      if (keys.left && state.moveCd <= 0) { state.lane = (state.lane - 1 + LANES) % LANES; state.moveCd = 5; tone(220, 260, 0.025, 'triangle', 0.03); }
+      if (keys.right && state.moveCd <= 0) { state.lane = (state.lane + 1) % LANES; state.moveCd = 5; tone(220, 260, 0.025, 'triangle', 0.03); }
+
+      if (state.fireCd > 0) state.fireCd--;
+      if (keys.fire && state.fireCd <= 0 && state.shots.length < 8) {
+        state.shots.push({ lane: state.lane, depth: 0.96, v: -0.055 });
+        state.fireCd = 6;
+        tone(960, 320, 0.05, 'square', 0.05);
+      }
+
+      // Spawn enemies
+      if (state.toSpawn > 0) {
+        state.spawnCd--;
+        if (state.spawnCd <= 0) {
+          const isTanker = state.wave >= 2 && Math.random() < 0.25;
+          state.enemies.push({
+            type: isTanker ? 'tanker' : 'flipper',
+            lane: Math.floor(Math.random() * LANES),
+            depth: 0.02,
+            speed: Math.min(0.014, 0.005 + state.wave * 0.0012),
+            flipCd: 30 + Math.floor(Math.random() * 45),
+            fireCd: 70 + Math.floor(Math.random() * 60)
+          });
+          state.toSpawn--;
+          state.spawnCd = Math.max(22, 68 - state.wave * 4);
+        }
+      }
+
+      // Update player shots
+      for (let i = state.shots.length - 1; i >= 0; i--) {
+        const s = state.shots[i]; s.depth += s.v;
+        if (s.depth <= 0) state.shots.splice(i, 1);
+      }
+
+      // Update enemies
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        if (e.depth < 1) {
+          e.depth = Math.min(1, e.depth + e.speed);
+          if (e.type === 'flipper' && state.wave >= 2) {
+            e.flipCd--;
+            if (e.flipCd <= 0) {
+              e.lane = (e.lane + (Math.random() < 0.5 ? 1 : -1) + LANES) % LANES;
+              e.flipCd = 45 + Math.floor(Math.random() * 40);
+            }
+          }
+          e.fireCd--;
+          if (e.fireCd <= 0 && e.depth > 0.25 && e.depth < 0.85) {
+            state.enemyShots.push({ lane: e.lane, depth: e.depth, v: 0.024 });
+            e.fireCd = 95 + Math.floor(Math.random() * 70);
+          }
+        } else {
+          // On rim: Flippers chase the player's lane!
+          e.flipCd--;
+          if (e.flipCd <= 0) {
+            const diff = (state.lane - e.lane + LANES) % LANES;
+            e.lane = (e.lane + (diff <= LANES / 2 ? 1 : -1) + LANES) % LANES;
+            e.flipCd = Math.max(12, 26 - state.wave * 2);
+            tone(300, 180, 0.04, 'triangle', 0.04);
+          }
+        }
+
+        // Shot hit?
+        let dead = false;
+        for (let si = state.shots.length - 1; si >= 0; si--) {
+          const s = state.shots[si];
+          if (s.lane === e.lane && Math.abs(s.depth - e.depth) < 0.09) {
+            state.shots.splice(si, 1);
+            dead = true;
+            break;
+          }
+        }
+        if (dead) {
+          addScore(e.type === 'tanker' ? 100 : 150);
+          tone(540, 140, 0.09, 'sawtooth', 0.08);
+          if (e.type === 'tanker') {
+            for (const off of [-1, 1]) {
+              state.enemies.push({
+                type: 'flipper', lane: (e.lane + off + LANES) % LANES, depth: e.depth,
+                speed: e.speed * 1.15, flipCd: 24, fireCd: 90
+              });
+            }
+          }
+          state.enemies.splice(i, 1);
+          continue;
+        }
+
+        if (e.depth >= 0.96 && e.lane === state.lane) { killPlayer(); return; }
+      }
+
+      // Enemy shots
+      for (let i = state.enemyShots.length - 1; i >= 0; i--) {
+        const es = state.enemyShots[i]; es.depth += es.v;
+        // Can shoot enemy projectiles!
+        let shotDown = false;
+        for (let si = state.shots.length - 1; si >= 0; si--) {
+          if (state.shots[si].lane === es.lane && Math.abs(state.shots[si].depth - es.depth) < 0.08) {
+            state.shots.splice(si, 1); shotDown = true; break;
+          }
+        }
+        if (shotDown) { state.enemyShots.splice(i, 1); continue; }
+        if (es.depth >= 0.95 && es.lane === state.lane) { state.enemyShots.splice(i, 1); killPlayer(); return; }
+        if (es.depth > 1.05) state.enemyShots.splice(i, 1);
+      }
+
+      if (state.toSpawn === 0 && state.enemies.length === 0) {
+        tone(440, 1100, 0.35, 'sawtooth', 0.1);
+        state.phase = 'warp';
+        state.phaseTimer = 65;
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = state.zapFlash > 0 && state.zapFlash % 3 === 0 ? '#3b0764' : '#000000';
+      ctx.fillRect(0, 0, W, H);
+
+      const webColor = WEB_COLORS[(state.wave - 1) % WEB_COLORS.length];
+      const warpScale = state.phase === 'warp' ? (1 + (65 - state.phaseTimer) * 0.04) : 1;
+
+      ctx.save();
+      ctx.translate(CX, CY);
+      ctx.scale(warpScale, warpScale);
+      ctx.translate(-CX, -CY);
+
+      ctx.shadowColor = webColor;
+      ctx.shadowBlur = 6;
+      ctx.lineWidth = 1.6;
+
+      // Draw web spokes & rings
+      for (let i = 0; i < LANES; i++) {
+        const p0 = state.web[i], p1 = state.web[(i + 1) % LANES];
+        const isActive = (i === state.lane || (i + 1) % LANES === state.lane);
+        ctx.strokeStyle = (i === state.lane || i === (state.lane + 1) % LANES) ? '#fde047' : webColor;
+        ctx.beginPath();
+        ctx.moveTo(CX + p0.x * 0.14, CY + p0.y * 0.14);
+        ctx.lineTo(CX + p0.x, CY + p0.y);
+        ctx.stroke();
+
+        // Outer rim segment
+        ctx.strokeStyle = i === state.lane ? '#fde047' : webColor;
+        ctx.beginPath();
+        ctx.moveTo(CX + p0.x, CY + p0.y);
+        ctx.lineTo(CX + p1.x, CY + p1.y);
+        ctx.stroke();
+
+        // Inner ring segment
+        ctx.strokeStyle = webColor;
+        ctx.beginPath();
+        ctx.moveTo(CX + p0.x * 0.14, CY + p0.y * 0.14);
+        ctx.lineTo(CX + p1.x * 0.14, CY + p1.y * 0.14);
+        ctx.stroke();
+      }
+
+      // Player Claw on rim
+      if (state.phase === 'playing' || state.phase === 'paused' || state.phase === 'title') {
+        const p0 = state.web[state.lane], p1 = state.web[(state.lane + 1) % LANES];
+        const mid = lanePoint(state.lane, 1.0);
+        const outer = lanePoint(state.lane, 1.11);
+        ctx.strokeStyle = '#fde047';
+        ctx.shadowColor = '#fde047';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(CX + p0.x, CY + p0.y);
+        ctx.lineTo(outer.x, outer.y);
+        ctx.lineTo(CX + p1.x, CY + p1.y);
+        ctx.lineTo(mid.x, mid.y);
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Player shots
+      for (const s of state.shots) {
+        const pt = lanePoint(s.lane, s.depth);
+        const rad = 2 + s.depth * 3.5;
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Enemy shots
+      for (const es of state.enemyShots) {
+        const pt = lanePoint(es.lane, es.depth);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+      }
+
+      // Enemies
+      for (const e of state.enemies) {
+        const pt = lanePoint(e.lane, e.depth);
+        const sz = 4 + e.depth * 13;
+        ctx.strokeStyle = e.type === 'tanker' ? '#d946ef' : '#ef4444';
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (e.type === 'tanker') {
+          ctx.moveTo(pt.x, pt.y - sz); ctx.lineTo(pt.x + sz, pt.y);
+          ctx.lineTo(pt.x, pt.y + sz); ctx.lineTo(pt.x - sz, pt.y); ctx.closePath();
+        } else {
+          // Flipper bowtie
+          ctx.moveTo(pt.x - sz, pt.y - sz * 0.6); ctx.lineTo(pt.x + sz, pt.y + sz * 0.6);
+          ctx.lineTo(pt.x + sz, pt.y - sz * 0.6); ctx.lineTo(pt.x - sz, pt.y + sz * 0.6); ctx.closePath();
+        }
+        ctx.stroke();
+      }
+
+      ctx.restore();
+      ctx.shadowBlur = 0;
+
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') {
+        ctx.fillStyle = 'rgba(0,0,0,0.82)'; ctx.fillRect(120, 160, W - 240, 160);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(120, 160, W - 240, 160);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 28px monospace';
+        ctx.fillText(state.phase === 'title' ? 'TEMPEST' : (state.phase === 'paused' ? 'PAUSED' : 'GAME OVER'), CX, 210);
+        ctx.fillStyle = '#ffffff'; ctx.font = '13px monospace';
+        ctx.fillText(state.phase === 'gameover' ? `FINAL SCORE: ${state.score}` : 'ARROWS ROTATE · SPACE FIRE · Z SUPERZAPPER', CX, 248);
+        if (Math.floor(state.tick / 24) % 2 === 0) {
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px monospace';
+          ctx.fillText(state.phase === 'paused' ? 'PRESS P TO RESUME' : 'PRESS SPACE OR TAP TO START', CX, 288);
+        }
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); keys.left = true; }
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); keys.right = true; }
+      else if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault(); initAudio();
+        if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+        else keys.fire = true;
+      } else if (e.code === 'KeyZ' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        e.preventDefault(); initAudio(); useSuperzapper();
+      } else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      else if (e.code === 'Space' || e.code === 'Enter') keys.fire = false;
+    });
+
+    canvas.addEventListener('pointerdown', () => { initAudio(); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); });
+    document.querySelectorAll('.tbtn[data-k]').forEach((btn) => {
+      const k = btn.dataset.k;
+      const on = (e) => { e.preventDefault(); initAudio(); if (k === 'fire' && (state.phase === 'title' || state.phase === 'gameover')) { startNewGame(); return; } keys[k] = true; };
+      const off = (e) => { e.preventDefault(); keys[k] = false; };
+      btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off); btn.addEventListener('pointercancel', off);
+    });
+    document.getElementById('touchZap').addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); useSuperzapper(); });
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() { sfxOn = !sfxOn; muteBtn.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; }
+    crtBtn.addEventListener('click', () => { crtOn = !crtOn; crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF'; crtLayer.style.display = crtOn ? 'block' : 'none'; });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    updateHUD();
+    let last = 0, acc = 0, STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100); last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
