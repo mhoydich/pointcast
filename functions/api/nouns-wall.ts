@@ -68,16 +68,17 @@ export async function readNounsWall() {
     const r = seeds[i];
     if (r.status !== 'success') return null;
     const [background, body, accessory, head, glasses] = r.result as readonly number[];
-    try { return renderSeed({ background, body, accessory, head, glasses }, { extra: extra.palette ? extra : null }).svg.replace(/<svg[^>]*>/, (m: string) => m.replace(/\s(width|height)="\d+"/g, '')); } catch { return null; }
+    try { return renderSeed({ background, body, accessory, head, glasses }, { extra: (extra.palette ? extra : null) as never }).svg.replace(/<svg[^>]*>/, (m: string) => m.replace(/\s(width|height)="\d+"/g, '')); } catch { return null; }
   };
-  const tiles = from.map((s, i) => ({ nounId: Number(s.nounId), at: s.blockTimestamp, sold: s.amount > 0n, eth: formatEther(s.amount), winner: s.winner, svg: draw(i) }));
-  tiles.push({ nounId: Number(liveId), at: endTime, sold: false, eth: formatEther(liveBid), winner: '', svg: draw(ids.length - 1), live: true } as (typeof tiles)[number] & { live: boolean });
+  type Tile = { nounId: number; at: number; sold: boolean; eth: string; winner: string; svg: string | null; live?: boolean };
+  const tiles: Tile[] = from.map((s, i) => ({ nounId: Number(s.nounId), at: s.blockTimestamp, sold: s.amount > 0n, eth: formatEther(s.amount), winner: s.winner, svg: draw(i) }));
+  tiles.push({ nounId: Number(liveId), at: endTime, sold: false, eth: formatEther(liveBid), winner: '', svg: draw(ids.length - 1), live: true });
   return {
     schema: 'pointcast.nouns-wall/v1',
     readAt: new Date().toISOString(),
     reserveEth: formatEther(reserve),
     treasury: NOUNS_TREASURY,
-    unsold: tiles.filter((t) => !t.sold && !(t as { live?: boolean }).live).length,
+    unsold: tiles.filter((t) => !t.sold && !t.live).length,
     tiles,
     license: 'Nouns art is CC0. Rendered by PointCast from the official image data.',
   };
