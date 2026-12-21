@@ -101,6 +101,8 @@ every generated page counts. Deploys stopped on this on 17 and 18 December
 - The deploy has a step, "Check the file count"
   (`scripts/pages-file-budget.mjs`). The run summary gives the count, the room
   left and the largest folders. From 18,000 files every run carries a warning.
+  It counts what Cloudflare counts, which leaves out `_headers`, `_redirects`
+  and `_routes.json`, so it is three lower than the gate's "dist holds".
 - Over the limit that step shows red and the run carries on to the upload,
   which Cloudflare refuses. The step never stops a deploy by itself.
 - A pull request that touches `public/` gets a "Pages file count" check that
@@ -112,11 +114,13 @@ every generated page counts. Deploys stopped on this on 17 and 18 December
 **Making room.**
 
 - Images, video and audio that a page loads by address do not have to be in
-  the deployment. The practice since 18 December 2026: move the folder from
-  `public/` to the same path under `media/`, merge that, then add a line to
-  `public/_redirects` that sends the old address to jsDelivr at the full
-  commit sha that holds the files. Copy the form of the lines already there
-  under "moved off the Pages build".
+  the deployment. The practice since 18 December 2026 is one pull request
+  with two commits. The first moves the folder from `public/` to the same
+  path under `media/`. The second adds a line to `public/_redirects` that
+  sends the old address to jsDelivr at the first commit's full sha. Copy the
+  form of the lines already there under "moved off the Pages build". Both
+  commits go out in one deploy, so the old addresses never stop working.
+  Never merge the move without the redirect.
 - Leave in `public/`: files a Pages Function reads, images a page draws to a
   canvas and then reads back, and anything on a page with a
   Content-Security-Policy that names its image sources.

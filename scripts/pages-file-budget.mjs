@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CONFIG_PATH = path.join(HERE, 'pages-file-budget.json');
 const DELTA_WARN = 100;
-const MEDIA = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'webm', 'mov', 'mp3', 'wav', 'm4a', 'ogg']);
+const MEDIA = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg', 'mp4', 'webm', 'mov', 'mp3', 'wav', 'm4a', 'ogg']);
 const ADVICE = 'Ways to make room are in docs/OPERATIONS.md, section 3, "The 20,000-file limit".';
 
 export function loadConfig(file = CONFIG_PATH) {
@@ -39,17 +39,32 @@ export function checkLimits({ limit, warnAt }) {
   return { limit, warnAt };
 }
 
-// Counts files under dir, grouped by top-level folder and by second-level folder.
-// It counts what `find dist -type f` counts, as the deploy gate does.
+// What wrangler leaves out of a Pages upload, and so out of Cloudflare's count:
+// these names at the top of the folder, and these names at any depth. From
+// packages/wrangler/src/pages/validate.ts at the version the deploy pins
+// (4.158.0). The deploy gate's `find dist -type f` counts them, so its number
+// is a few higher than this one.
+const SKIPPED_AT_TOP = new Set(['_worker.js', '_redirects', '_headers', '_routes.json', 'functions', '.wrangler']);
+const SKIPPED_ANYWHERE = new Set(['.DS_Store', 'node_modules', '.git']);
+
+// Counts the files Cloudflare counts under dir, grouped by top-level folder and
+// by second-level folder. Like wrangler, it follows links.
 export function countFiles(dir) {
   const top = new Map();
   const second = new Map();
+  const skipped = [];
   let total = 0;
   const bump = (map, key) => map.set(key, (map.get(key) || 0) + 1);
   const visit = (current, parts) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      if (entry.isDirectory()) visit(path.join(current, entry.name), [...parts, entry.name]);
-      else if (entry.isFile()) {
+    for (const name of fs.readdirSync(current)) {
+      if (SKIPPED_ANYWHERE.has(name) || (parts.length === 0 && SKIPPED_AT_TOP.has(name))) {
+        skipped.push([...parts, name].join('/'));
+        continue;
+      }
+      let stat;
+      try { stat = fs.statSync(path.join(current, name)); } catch { continue; } // a link to nothing
+      if (stat.isDirectory()) visit(path.join(current, name), [...parts, name]);
+      else {
         total += 1;
         bump(top, parts.length ? `${parts[0]}/` : '(files at the top level)');
         if (parts.length >= 2) bump(second, `${parts[0]}/${parts[1]}/`);
@@ -58,7 +73,7 @@ export function countFiles(dir) {
   };
   visit(dir, []);
   const ranked = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  return { total, top: ranked(top), second: ranked(second) };
+  return { total, top: ranked(top), second: ranked(second), skipped: skipped.sort() };
 }
 
 // Cloudflare accepts up to and including the limit.
@@ -77,6 +92,7 @@ export function report(counts, limits, result, { rows = 15 } = {}) {
   const lines = [];
   lines.push(`Files in the upload: ${n(result.total)} of ${n(limits.limit)} allowed (${room(result)}).`);
   lines.push(`Deploys carry a warning from ${n(limits.warnAt)} files. Above ${n(limits.limit)}, Cloudflare refuses the upload.`);
+  if (counts.skipped?.length) lines.push(`Not counted, because Cloudflare's uploader leaves them out: ${counts.skipped.join(', ')}.`);
   lines.push('');
   lines.push('Largest top-level folders:');
   for (const [name, count] of counts.top.slice(0, rows)) lines.push(`  ${String(count).padStart(6)}  ${name}`);
@@ -117,8 +133,10 @@ export function runBudget({ dist = 'dist', config = loadConfig(), log = console.
 // Files a change adds to or takes out of public/, from git alone. Every file in
 // public/ is copied into dist, so each one is a file in the upload.
 export function staticDelta(base, head, { cwd = path.join(HERE, '..'), exec = execFileSync } = {}) {
-  const git = (filter) => exec('git', ['diff', `--diff-filter=${filter}`, '--name-only', '--no-renames', base, head, '--', 'public'], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    .split('\n').filter(Boolean);
+  // -z: names come back whole, separated by NUL. Without it git quotes and
+  // escapes any name that is not plain ASCII.
+  const git = (filter) => exec('git', ['diff', `--diff-filter=${filter}`, '--name-only', '--no-renames', '-z', base, head, '--', 'public'], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\0').filter(Boolean);
   const added = git('A');
   const removed = git('D');
   const folders = new Map();
@@ -156,7 +174,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const dist = args.find((arg) => !arg.startsWith('--')) || 'dist';
       const { counts, limits, result } = runBudget({ dist });
       if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown(counts, limits, result) + '\n');
-      if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `files=${result.total}\nheadroom=${result.headroom}\nstatus=${result.status}\nnote=${room(result)}, Cloudflare Pages limit ${n(limits.limit)}\n`);
+      if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `files=${result.total}\nheadroom=${result.headroom}\nstatus=${result.status}\nnote=${n(result.total)} of ${n(limits.limit)} (${room(result)})\n`);
       if (result.status === 'fail') {
         const message = `${n(result.total)} files in dist: ${n(-result.headroom)} over the Cloudflare Pages limit of ${n(limits.limit)}. Cloudflare will refuse this upload, and the site stays on the last deploy. ${ADVICE}`;
         annotate('error', 'Pages file count', message);
