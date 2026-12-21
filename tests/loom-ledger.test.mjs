@@ -261,6 +261,14 @@ test('an earlier unsigned draft or stranger copy does not block the desk card', 
   }
 });
 
+test('a signed card closed in a task room is not counted again as a signed close', () => {
+  for (const room of ['#ledger', '#officenoun-tasks', '#efficiency']) {
+    const value = signedFixture();
+    assert.deepEqual(ledgerRows([{ ...value, address: room }], { now: NOW })
+      .filter(row => row.lent.signedClosedCards), [], room);
+  }
+});
+
 test('a signed close requires a preceding MINE for the same card id', () => {
   const unclaimed = signedFixture();
   unclaimed.messages.splice(1, 1);

@@ -45,7 +45,9 @@ function signedCardCloses(posts) {
   for (const post of posts) {
     // An unsigned draft or a stranger's copy of an ID neither counts nor
     // blocks the desk's card: LEND-1 to LEND-3 began as unsigned drafts.
-    const id = deskSigned(post) ? cardId(post) : null;
+    // Task rooms already count their cards as closed, so signed closes come
+    // from #loom-v2 only and one card cannot count twice.
+    const id = post.room === '#loom-v2' && deskSigned(post) ? cardId(post) : null;
     if (id && (!cards.has(id) || appendOrder(post, cards.get(id)) < 0)) cards.set(id, post);
   }
   const closes = [];
