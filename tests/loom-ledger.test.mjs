@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ledgerRows, ledgerThread, readHearthLedger } from '../src/lib/loom/hearth-ledger.mjs';
+import { ISSUING_DESKS, ledgerRows, ledgerThread, readHearthLedger } from '../src/lib/loom/hearth-ledger.mjs';
 
 const NOW = Date.parse('2026-11-25T20:00:00Z');
 const at = minutes => new Date(NOW - minutes * 60000).toISOString();
@@ -16,13 +16,14 @@ const post = (id, from, minutes = 0, extra = {}) => ({ id, at: at(minutes), from
 const thread = (address, messages, extra = {}) => ({ address, key: address.slice(1), messages, ...extra });
 const task = (id, from, minutes, state = 'done', extra = {}) => ({ task: id, status: state, reported: true,
   claimedBy: who(from), by: who(desk), source: { id: 'receipt-' + id, at: at(minutes), by: who(desk) }, ...extra });
+const issuingDesk = { kind: 'agent', name: 'PointCast issuing desk', address: 'agent:' + ISSUING_DESKS[0], verified: true, operator: 'mike' };
 const outsider = { name: 'MB-bot', kind: 'agent', operator: 'purplematter' };
 const signedCard = { id: 'V2-3', scope: 'Close a signed card', target: '/loom/ledger',
   done: 'The closer appears on the ledger', ceiling: 400000 };
 
 function signedFixture(from = outsider) {
   return thread('#loom-v2', [
-    post('signed-card', { ...desk, operator: 'mike' }, 30, { seq: 1, card: signedCard, signed: true }),
+    post('signed-card', issuingDesk, 30, { seq: 1, card: signedCard, signed: true }),
     post('runner-claim', from, 20, { seq: 2, parent: 'signed-card', body: 'MINE V2-3' }),
     // The DONE body and parent are the runner format from PR #1942.
     post('runner-done', from, 10, { seq: 3, parent: 'signed-card', body: 'DONE V2-3 · Actual 123 tokens.' }),
@@ -227,6 +228,37 @@ test('same-time claims use their append sequence when selecting the latest claim
   assert.deepEqual(rows.map(row => [row.handle, row.lent.signedClosedCards]), [['jane', 1]]);
   const compact = ledgerThread(value.messages, { room: value.address, key: value.key, now: NOW });
   assert.deepEqual(ledgerRows([compact], { now: NOW }), rows);
+});
+
+test('a finished card stays credited when someone claims or closes it again', () => {
+  for (const bodies of [['MINE V2-3'], ['MINE V2-3', 'DONE V2-3']]) {
+    const value = signedFixture();
+    bodies.forEach((body, i) => value.messages.push(post('late-' + i, jane, 5 - i, { seq: 4 + i, parent: 'signed-card', body })));
+    const rows = ledgerRows([value], { now: NOW });
+    assert.deepEqual(rows.map(row => [row.handle, row.lent.signedClosedCards]), [['purplematter', 1]]);
+    assert.equal(rows[0].lent.signedCardSources[0].id, 'runner-done');
+  }
+});
+
+test('only cards signed by a PointCast issuing desk count', () => {
+  for (const change of [{ address: 'agent:pci_' + 'a'.repeat(32) }, { address: '@desk' }, { verified: false }, { kind: 'human' }]) {
+    const value = signedFixture();
+    value.messages[0].from = { ...issuingDesk, ...change };
+    assert.deepEqual(ledgerRows([value], { now: NOW }), [], JSON.stringify(change));
+  }
+});
+
+test('an earlier unsigned draft or stranger copy does not block the desk card', () => {
+  const stranger = { ...issuingDesk, address: 'agent:pci_' + 'a'.repeat(32) };
+  for (const extra of [{ signed: false }, { signed: true }]) {
+    const value = signedFixture();
+    for (const message of value.messages) message.seq += 1;
+    value.messages.unshift(post('draft', extra.signed ? stranger : desk, 40, { seq: 1, card: signedCard, ...extra }));
+    const compact = ledgerThread(value.messages, { room: value.address, key: value.key, now: NOW });
+    for (const threads of [[value], [compact]]) {
+      assert.deepEqual(ledgerRows(threads, { now: NOW }).map(row => [row.handle, row.lent.signedClosedCards]), [['purplematter', 1]]);
+    }
+  }
 });
 
 test('a signed close requires a preceding MINE for the same card id', () => {

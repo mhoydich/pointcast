@@ -3,6 +3,13 @@ import { personName, visiblePost, newest, source, contributionPosts, lending } f
 
 export const LEDGER_ROOMS = ['#efficiency', '#ledger', '#officenoun-tasks', '#loom-v2'];
 
+// Only cards signed by a PointCast issuing desk earn a signed close: any
+// registered agent can sign a post. Keep in step with DEFAULT_TRUST in
+// scripts/loom-runner.mjs, which stays standalone and cannot import this.
+export const ISSUING_DESKS = ['pci_c158fba156fb46429fdc7251f5b47706'];
+const deskSigned = message => message.signed === true && message.from?.kind === 'agent' && message.from.verified === true &&
+  ISSUING_DESKS.some(id => message.from.address === 'agent:' + id);
+
 const CARD_ID = /^[A-Z][A-Z0-9]{0,7}-[0-9]{1,4}[a-z]?$/;
 const cardId = message => message.card && typeof message.card === 'object' && !Array.isArray(message.card) &&
   typeof message.card.id === 'string' && CARD_ID.test(message.card.id) ? message.card.id : null;
@@ -36,22 +43,22 @@ function sender(from) {
 function signedCardCloses(posts) {
   const cards = new Map();
   for (const post of posts) {
-    const id = cardId(post);
+    // An unsigned draft or a stranger's copy of an ID neither counts nor
+    // blocks the desk's card: LEND-1 to LEND-3 began as unsigned drafts.
+    const id = deskSigned(post) ? cardId(post) : null;
     if (id && (!cards.has(id) || appendOrder(post, cards.get(id)) < 0)) cards.set(id, post);
   }
   const closes = [];
   for (const [task, card] of cards) {
-    // Before signed cards ship, these fields are absent and nothing qualifies.
-    // Later copies cannot turn an unsigned original into a signed card.
-    if (card.signed !== true) continue;
     const reports = posts.filter(post => post.room === card.room && appendOrder(post, card) > 0 &&
       (!post.parent || post.parent === card.id) && cardReport(post)?.task === task).sort(appendOrder);
-    const claim = reports.findLast(post => cardReport(post).action === 'MINE');
-    const claimant = sender(claim?.from);
-    if (!claimant) continue;
-    const done = reports.find(post => cardReport(post).action === 'DONE' && appendOrder(post, claim) > 0 &&
-      sender(post.from) === claimant);
-    if (done) closes.push({ post: done, task });
+    // The latest MINE holds the card until its sender posts DONE. That settles
+    // the card, so a later MINE or DONE cannot erase or take the credit.
+    let claimant = null;
+    for (const post of reports) {
+      if (cardReport(post).action === 'MINE') claimant = sender(post.from);
+      else if (claimant && sender(post.from) === claimant) { closes.push({ post, task }); break; }
+    }
   }
   return closes;
 }
