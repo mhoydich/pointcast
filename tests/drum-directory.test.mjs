@@ -51,7 +51,9 @@ test("the directory is a substantial four-chapter editorial, not a five-link res
 test("every described game links to a checked-in PointCast page", async () => {
   for (const entry of DRUM_DIRECTORY_ENTRIES) {
     assert.match(entry.path, /^\/[a-z0-9-/]+$/);
-    await access(new URL(`../src/pages${entry.path}.astro`, import.meta.url));
+    // A game is a page, or a function route that serves its own HTML.
+    await access(new URL(`../src/pages${entry.path}.astro`, import.meta.url))
+      .catch(() => access(new URL(`../functions${entry.path}/index.ts`, import.meta.url)));
   }
 });
 
