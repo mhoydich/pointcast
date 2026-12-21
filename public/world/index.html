@@ -239,7 +239,7 @@ const rim = new THREE.Mesh(new THREE.RingGeometry(7, 7.8, 32), mat(0x8b8576)); r
 const pads = [];
 for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 2 + (i % 3) * 1.5; const p = new THREE.Mesh(new THREE.CircleGeometry(0.8, 12, 0.3, Math.PI * 1.85), mat(0x5fa84c)); p.rotation.x = -Math.PI / 2; p.position.set(-12 + Math.cos(a) * r, 0.09, 30 + Math.sin(a) * r); scene.add(p); pads.push(p); }
 solid(-12, 30, 13, 13, -0.6);
-spot('The pond', 'Still water. Frogs keep the minutes.', 'https://pointcast.xyz/pond/', -12, 30, 10);
+spot('The pond', 'Eight frogs live here. They sing at night. Jump beside one to wake it.', 'https://pointcast.xyz/pond/', -12, 30, 10);
 
 // Frogs (generic, our own)
 const frogs = [];
@@ -426,8 +426,9 @@ function load() {
   } catch (e) {}
 }
 function goal() {
+  if (SOLSTICE && !choirDone && isNight()) { const near = Math.hypot(player.position.x + 12, player.position.z - 30) < 15; let b = null, bd = 1e9; for (const f of CHOIR) { if (f.awake) continue; const d = f.g.position.distanceTo(player.position); if (d < bd) { bd = d; b = f; } } return near ? { text: `Jump beside a sleeping frog to wake it. ${singing()} of 8 singing.`, at: [b.g.position.x, b.g.position.z] } : { text: 'It is the longest night of the year. Follow the frogs to the pond.', at: [-12, 21] }; }
   if (finale) return (typeof postGoal === 'function' && postGoal()) || { text: 'The parade made it, and today\'s post is done. See you tomorrow.', at: null };
-  if (!collected && !parade.length) return { text: 'Noun 1 has been waiting for someone to walk with. Grab the note in front of you.', at: [15.5, -1.2] };
+  if (!collected && !parade.length) return { text: 'Noun 1 has been waiting for someone to walk with. ' + (Math.hypot(player.position.x - 15.5, player.position.z + 1.2) < 9 ? 'Grab the note in front of you.' : 'Follow the arrow to a grace note.'), at: [15.5, -1.2] };
   if (parade.length === 10) return { text: 'Lead all ten Nouns to the end of the pier.', at: [-88, 10] };
   const waiting = nouns.filter(n => !n.joined);
   if (pocket.length) { let b = null, bd = 1e9; for (const n of waiting) { const d = n.g.position.distanceTo(player.position); if (d < bd) { bd = d; b = n; } } return { text: `Give a grace note to Noun ${b.id} at ${b.place}.`, at: [b.g.position.x, b.g.position.z] }; }
@@ -717,6 +718,54 @@ function postGoal() {
 }
 setTimeout(() => { const h = $('help'); if (h) h.style.opacity = 0; }, 12000);
 
+// ---------- the frog choir: eight frogs round the pond, asleep by day, singing by night ----------
+const NOW = new Date(), SOLSTICE = NOW.getMonth() === 11 && NOW.getDate() >= 20 && NOW.getDate() <= 22;
+const CHOIR = [ // colour, belly, note, 16 steps
+  [0x4caf50, 0xd9e8a0, 38, 'x.......x.......'], [0x2f8f83, 0xbfe6d2, 45, '....x.......x...'], [0xe2a63a, 0xfff0c2, 50, 'x..x..x.........'], [0xd8604a, 0xffd9c2, 57, '........x..x..x.'],
+  [0x7f6bd6, 0xded6ff, 60, '..x...x...x...x.'], [0x3f86d6, 0xcfe6ff, 62, 'x.....x.....x...'], [0xe58ab5, 0xffe2ee, 65, '...x.......x..x.'], [0xe9e2cf, 0xffffff, 69, '..............xx'],
+].map(([col, bel, note, pat], i) => {
+  const a = i / 8 * Math.PI * 2 + 0.2, g = new THREE.Group(); g.position.set(-12 + Math.cos(a) * 9.3, 0, 30 + Math.sin(a) * 9.3); g.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); scene.add(g);
+  const b = new THREE.Group(); g.add(b);
+  box(1.5, 0.8, 1.3, col, 0, 0.55, 0, b); box(1.3, 0.45, 0.9, col, 0, 1.1, 0.15, b); box(1.1, 0.35, 0.12, bel, 0, 0.55, 0.68, b); box(1.0, 0.07, 0.08, 0x1b1230, 0, 0.98, 0.62, b);
+  for (const k of [-1, 1]) { box(0.45, 0.5, 0.8, col, k * 0.85, 0.3, -0.2, b); box(0.35, 0.16, 0.6, col, k * 0.6, 0.1, 0.75, b); }
+  const eyes = [-1, 1].map(k => { box(0.42, 0.42, 0.42, col, k * 0.42, 1.48, 0.15, b); const w = box(0.3, 0.3, 0.08, 0xffffff, k * 0.42, 1.5, 0.38, b), p = box(0.13, 0.16, 0.06, 0x1b1230, k * 0.42, 1.48, 0.44, b); return [w, p]; });
+  const sac = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), mat(bel)); sac.position.set(0, 0.78, 0.72); sac.scale.setScalar(0.01); b.add(sac);
+  return { g, b, eyes, sac, note, pat, awake: false, puff: 0, hop: 0 };
+});
+const pondLight = new THREE.PointLight(0xffb45a, 0, 34, 1.6); pondLight.position.set(-12, 7, 30); scene.add(pondLight);
+const lanternM = new THREE.MeshBasicMaterial({ color: 0xffc46b, fog: false }), lanternG = new THREE.BoxGeometry(0.42, 0.55, 0.42);
+const floats = Array.from({ length: 26 }, (_, i) => { const m = new THREE.Mesh(lanternG, lanternM); const a = i * 2.4, r = 1 + (i % 6) * 1.0; m.position.set(-12 + Math.cos(a) * r, 0.4, 30 + Math.sin(a) * r); m.visible = false; scene.add(m); return { m, x: m.position.x, z: m.position.z, k: i / 26, up: 0 }; });
+let choirDone = false, choirStep = -1, rise = 0;
+try { const c = JSON.parse(localStorage.getItem('little-segundo-choir') || 'null'); if (c && c.day === DAY) { c.awake.forEach(i => { if (CHOIR[i]) CHOIR[i].awake = true; }); choirDone = CHOIR.every(f => f.awake); } } catch (e) {}
+if (!CHOIR.some(f => f.awake)) { CHOIR[0].awake = CHOIR[5].awake = true; }
+const isNight = () => Math.abs((((tod % 1) + 1) % 1) - 0.75) < 0.13;
+const singing = () => CHOIR.filter(f => f.awake).length;
+function croak(note, vol, bright) {
+  if (!ac || vol < 0.01) return; const t = ac.currentTime, f0 = 440 * 2 ** ((note - 69) / 12);
+  for (let k = 0; k < 2; k++) { const at = t + k * 0.085, o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.setValueAtTime(f0 * 0.97, at); o.frequency.linearRampToValueAtTime(f0, at + 0.03); o2.frequency.value = f0 * 2; f.type = 'bandpass'; f.frequency.setValueAtTime(420 + bright * 60, at); f.frequency.exponentialRampToValueAtTime(900 + bright * 120, at + 0.05); f.Q.value = 2.2; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol * (k ? 0.5 : 0.34), at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + (k ? 0.24 : 0.07)); o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(at); o2.start(at); o.stop(at + 0.26); o2.stop(at + 0.26); }
+}
+function choirJump() {
+  let i = -1, bd = 3.4; CHOIR.forEach((f, k) => { const d = f.g.position.distanceTo(player.position); if (d < bd) { bd = d; i = k; } }); if (i < 0) return;
+  const f = CHOIR[i]; f.hop = 0.5; if (!isNight()) { toast('Asleep. Frogs sing at night.'); return; } if (f.awake) return;
+  f.awake = true; f.puff = 1; croak(f.note, 0.5, i); toast(singing() < 8 ? `${singing()} of 8 frogs singing` : 'The whole pond is singing.');
+  try { localStorage.setItem('little-segundo-choir', JSON.stringify({ day: DAY, awake: CHOIR.map((x, k) => x.awake ? k : -1).filter(k => k >= 0) })); } catch (e) {}
+  if (singing() === 8 && !choirDone) { choirDone = true; rise = 0.001; for (const m of everyone()) if (m.g.position.distanceTo(player.position) < 26) m.dance = 3.2; chime(74, 1); chime(81, 1.4); }
+}
+function stepChoir(dt) {
+  const night = isNight(), pd = Math.hypot(player.position.x + 12, player.position.z - 30), near = Math.max(0, 1 - pd / 46), st = Math.floor(el / 0.17);
+  if (st !== choirStep) { choirStep = st; if (night) CHOIR.forEach((f, i) => { if (f.awake && f.pat[st % 16] === 'x') { f.puff = 1; croak(f.note, 0.42 * near * near, i); } }); }
+  CHOIR.forEach((f, i) => {
+    f.puff = Math.max(0, f.puff - dt * 3.6); f.hop = Math.max(0, f.hop - dt); const on = night && f.awake;
+    f.sac.scale.setScalar(0.01 + (on ? Math.sin(f.puff * Math.PI) * 1.25 : 0)); f.b.position.y = f.hop ? Math.sin(f.hop / 0.5 * Math.PI) * 0.9 : 0; f.b.scale.y = on ? 1 + f.puff * 0.07 : 0.9 + Math.sin(el * 1.4 + i) * 0.02;
+    f.eyes.forEach(([w, p]) => { w.scale.y = on ? 1 : 0.18; p.visible = on; });
+  });
+  const lit = night ? singing() / 8 : 0; pondLight.intensity += (lit * 230 - pondLight.intensity) * Math.min(1, dt * 2);
+  if (rise > 0) rise += dt;
+  floats.forEach((f, i) => { const show = night && f.k < lit; f.m.visible = show; if (!show) return; const t = rise > 0 ? Math.max(0, rise - 0.6 - f.k * 7) : 0; f.m.position.set(f.x + Math.sin(el * 0.5 + i) * (0.15 + t * 0.12), 0.4 + Math.sin(el * 1.3 + i) * 0.06 + t * 1.5, f.z + Math.cos(el * 0.4 + i) * (0.15 + t * 0.1)); if (f.m.position.y > 60) f.m.position.y = 0.4; });
+  if (rise > 50) rise = 0;
+}
+if (SOLSTICE) setTimeout(() => toast('Tonight is the longest night.'), 2500);
+
 // ---------- fireworks ----------
 const sparks = [];
 const sparkGeo = new THREE.SphereGeometry(0.34, 6, 4);
@@ -742,7 +791,7 @@ const PAL = [ // [skyTop, skyBot, fog, sunColor, sunI, hemiI, lights]
   [C(0x080a1e), C(0x1c2050), C(0x1c2040), C(0x8fa4ff), 0.35, 0.35, 1],
 ];
 const hour = new Date().getHours();
-let tod = hour < 5 ? .75 : hour < 8 ? 0 : hour < 16 ? .25 : hour < 19 ? .5 : .75;
+let tod = SOLSTICE ? .75 : hour < 5 ? .75 : hour < 8 ? 0 : hour < 16 ? .25 : hour < 19 ? .5 : .75;
 let todTarget = tod, mist = 0, mistTarget = 0;
 const TODN = ['dawn', 'day', 'dusk', 'night'];
 function applyTime(t) {
@@ -783,7 +832,7 @@ function nextHat() { hats[hatI].visible = false; hatI = (hatI + 1) % hats.length
 function nextTime() { todTarget = (Math.round(todTarget * 4) + 1) / 4; toast(TODN[Math.round(todTarget * 4) % 4]); }
 function toggleMist() { mistTarget = mistTarget ? 0 : 1; toast(mistTarget ? 'mist mode' : 'clear'); }
 let vy = 0, py = 0, idleT = 0, wasAir = false;
-function jump() { if (py <= 0.01) { vy = 9; chime(79, 0.08); if (typeof onJump === 'function') onJump(); } }
+function jump() { if (py <= 0.01) { vy = 9; chime(79, 0.08); choirJump(); if (typeof onJump === 'function') onJump(); } }
 let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1600); }
 
 // ---------- audio (after first tap) ----------
@@ -902,7 +951,7 @@ function frame() {
   });
   if (showTime > 0) { showTime -= dt; if (Math.random() < dt * 3) { burst(-100 + Math.random() * 26, 16 + Math.random() * 12, Math.random() * 30 - 5, [0xffd166, 0xff5c8a, 0x78dcff, 0x9cff8a][Math.floor(Math.random() * 4)]); chime(60 + Math.floor(Math.random() * 24), 0.6); } }
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt; s.v.y -= 6 * dt; s.m.position.addScaledVector(s.v, dt); s.v.multiplyScalar(0.985); s.m.material.opacity = Math.max(0, s.life / 1.6); if (s.life <= 0) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); } }
-  updateNouns(dt); updateBubble(); playBand(); updateTown(dt); stepPuffs(dt); stepSalute(dt); stepPost(dt);
+  updateNouns(dt); updateBubble(); playBand(); updateTown(dt); stepPuffs(dt); stepSalute(dt); stepPost(dt); stepChoir(dt);
   // spot cards
   let best = null, bd = 1e9; for (const s of spots) { if (!s.r) continue; const dd = Math.hypot(player.position.x - s.x, player.position.z - s.z); if (dd < s.r && dd < bd) { bd = dd; best = s; } }
   for (const n of nouns) { if (n.joined) continue; const dd = n.g.position.distanceTo(player.position); if (dd < 5 && dd < bd + 2) { bd = dd; n.spot = n.spot || { name: `Noun ${n.id} · ${n.head}`, line: `“${n.wish}” ${pocket.length ? 'Walk up and hand over a grace note.' : 'Find a grace note for them.'}`, href: `https://nouns.wtf/noun/${n.id}` }; n.spot.line = `“${n.wish}” ${pocket.length ? 'Walk up and hand over a grace note.' : 'Find a grace note for them.'}`; best = n.spot; } }
@@ -914,7 +963,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 load(); hud(); if (finale) finaleCard(); applyTime(tod); drawScreen(0);
-window.__world = { post: () => post, book: () => book, makePostcard: () => makePostcard(), walkers, nouns, pocket: () => pocket, parade: () => parade, player, setYaw: v => yaw = v, setPitch: v => pitch = v, setTod: v => { tod = todTarget = v; }, setMist: v => { mist = mistTarget = v; }, nextHat, notes, spots };
+window.__world = { choir: CHOIR, choirJump, setDist: v => dist = v, post: () => post, book: () => book, makePostcard: () => makePostcard(), walkers, nouns, pocket: () => pocket, parade: () => parade, player, setYaw: v => yaw = v, setPitch: v => pitch = v, setTod: v => { tod = todTarget = v; }, setMist: v => { mist = mistTarget = v; }, nextHat, notes, spots };
 $('go').disabled = false; $('go').textContent = 'Walk in'; $('load').textContent = touch ? 'left thumb walks, right thumb looks' : 'WASD to walk, drag to look';
 $('go').onclick = () => { $('start').classList.add('off'); startAudio(); chime(72); chime(79); };
 requestAnimationFrame(frame);
