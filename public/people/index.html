@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>People’s Web · PointCast</title>
+  <meta name="description" content="Five easy, decentralized web tools built for normal people: private file proofs, QR phone-to-phone club rooms, a no-algorithm neighborhood board, portable local passes, and downloadable single-file web pages.">
+  <link rel="canonical" href="https://pointcast.xyz/people/">
+  <meta name="theme-color" content="#f6f2e8">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="People’s Web · PointCast">
+  <meta property="og:description" content="Decentralized web tools without the jargon: save private proofs, run a QR club room, post without algorithms, make local passes, and download a portable web page.">
+  <meta property="og:url" content="https://pointcast.xyz/people/">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="style.css?v=1">
+  <script type="module" src="app.js?v=1"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/">PointCast <span>People’s Web</span></a>
+      <nav class="top-links" aria-label="Related PointCast pages">
+        <a href="/chain/">Chain</a>
+        <a href="/chain/posters/">Posters</a>
+        <a href="/nouns-money/table/">Table Pot</a>
+        <a href="/shortwave/">Shortwave</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">DECENTRALIZED WEB · MADE EASY</p>
+        <h1>Helpful web tools that still belong to you.</h1>
+        <p class="lede">No app store. No seed phrases. No algorithm. Everything below works straight from your phone or laptop browser—and upgrades smoothly to PointCast Chain or Tezos only when you want a permanent record.</p>
+      </div>
+      <div class="identity-card" aria-live="polite">
+        <div class="id-label">YOUR DEVICE KEY (AUTO-READY)</div>
+        <div class="id-row">
+          <input id="user-handle" type="text" maxlength="28" placeholder="Your name or handle" aria-label="Your name or handle">
+          <button type="button" class="btn-ghost" id="save-handle">Save</button>
+        </div>
+        <div class="id-meta">
+          <span id="id-tz1" class="mono">Generating…</span>
+          <span class="dot">·</span>
+          <span>Saved only on this device</span>
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="People’s Web tools">
+      <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="proof">1. Save Proof</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="club">2. Local Club QR</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="board">3. Neighbor Board</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="pass">4. Local Pass</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="page">5. Portable Page</button>
+    </nav>
+
+    <!-- 1. SAVE PROOF -->
+    <section class="panel" id="panel-proof" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h2>Save Proof</h2>
+          <p>Timestamp a lease walkthrough, bike serial, song demo, poster, or handshake agreement. Your file never leaves this device.</p>
+        </div>
+        <a class="pill-link" href="/chain/notary/">Open full Notary ↗</a>
+      </div>
+
+      <div class="grid-2">
+        <div class="card stack">
+          <label class="dropzone" for="proof-file" id="proof-dropzone">
+            <input id="proof-file" type="file">
+            <strong id="proof-file-name">Drop any file here, or click to choose</strong>
+            <span>Hashed privately on your device (up to 64 MB)</span>
+          </label>
+          <div class="divider"><span>or seal a written note / agreement</span></div>
+          <label class="field">
+            <span>Label (optional)</span>
+            <input id="proof-label" type="text" maxlength="60" placeholder="e.g., Bike Serial #4829, Studio Move-In, Song Demo v1">
+          </label>
+          <label class="field">
+            <span>Note or handshake text</span>
+            <textarea id="proof-text" rows="3" placeholder="Write a short note, agreement, or description…"></textarea>
+          </label>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="proof-hash-btn">Create Proof Card</button>
+            <button type="button" class="btn-accent" id="proof-stamp-btn" disabled>Stamp on PointCast Chain</button>
+          </div>
+          <p class="status" id="proof-status" role="status"></p>
+        </div>
+
+        <div class="stack">
+          <div class="card stack" id="proof-card-box">
+            <div class="card-kicker">PROOF CARD</div>
+            <p class="muted">Choose a file or enter a note on the left to compute a SHA-256 fingerprint and create a portable Proof Card.</p>
+          </div>
+
+          <div class="card stack">
+            <div class="card-kicker">CHECK A SAVED FILE OFFLINE</div>
+            <p class="muted small">Drop an original file below to compare its exact bytes against your current Proof Card—or paste any 64-character SHA-256 hash.</p>
+            <input id="verify-hash-input" type="text" class="mono" placeholder="Expected SHA-256 hash (auto-filled when you make a card)">
+            <label class="file-inline">
+              <span>Choose file to verify</span>
+              <input id="verify-file-input" type="file">
+            </label>
+            <p class="status" id="verify-status" role="status"></p>
+          </div>
+        </div>
+      </div>
+
+      <details class="verify-drawer">
+        <summary>How this stays yours (without trusting any single server)</summary>
+        <p>SHA-256 hashing runs locally in your browser via WebCrypto—your file is never uploaded. Clicking <strong>Stamp on PointCast Chain</strong> publishes only the 64-character hash to <code>pointcast-devnet-2</code> via <a href="/chain/apps/notary.js">notary.js</a> and returns a downloadable receipt you can independently verify at <a href="/chain/verify-a-block/">Verify a block</a>. Note: devnet-2 is a free public test chain that may reset; keep your downloaded Proof Card &amp; receipt alongside your file.</p>
+      </details>
+    </section>
+
+    <!-- 2. LOCAL CLUB QR -->
+    <section class="panel hidden" id="panel-club" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h2>Local Club QR Room</h2>
+          <p>Scan one QR at a court, park, or meetup to sync a live open-play queue and quick group vote straight phone-to-phone—no app install, no login.</p>
+        </div>
+        <div class="room-controls">
+          <span class="badge" id="club-status-badge">Connecting…</span>
+          <input id="club-room-input" type="text" maxlength="14" class="mono room-input" aria-label="Room code">
+          <button type="button" class="btn-ghost" id="club-join-btn">Join</button>
+          <button type="button" class="btn-ghost" id="club-new-btn">New Room</button>
+        </div>
+      </div>
+
+      <div class="grid-3-club">
+        <div class="card stack qr-card">
+          <div class="card-kicker">SCAN TO JOIN LIVE</div>
+          <div id="club-qr" class="qr-host" aria-label="Room join QR code"></div>
+          <div class="btn-row">
+            <button type="button" class="btn-ghost full" id="club-copy-link">Copy Invite Link</button>
+          </div>
+          <div class="peers-box">
+            <div class="card-kicker">PHONES IN ROOM (<span id="club-peer-count">1</span>)</div>
+            <div id="club-peers" class="peer-chips"></div>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <div class="card-kicker">OPEN-PLAY QUEUE (NEXT 4 UP)</div>
+            <button type="button" class="btn-primary btn-sm" id="club-rotate-btn">Call Next 4 Up →</button>
+          </div>
+          <div class="on-court" id="club-on-court"></div>
+          <div class="stack-sm">
+            <div class="small muted">Waiting in line</div>
+            <div id="club-queue-list" class="queue-list"></div>
+          </div>
+          <form class="inline-form" id="club-add-form">
+            <input id="club-player-input" type="text" maxlength="28" placeholder="Add your name to the rack">
+            <button type="submit" class="btn-secondary">Put Name In</button>
+          </form>
+        </div>
+
+        <div class="card stack">
+          <div class="card-kicker">QUICK GROUP VOTE</div>
+          <p class="small muted">Tap to vote—syncs across every phone in the room.</p>
+          <div id="club-polls" class="stack-sm"></div>
+          <form class="inline-form" id="club-poll-form">
+            <input id="club-poll-input" type="text" maxlength="64" placeholder="Add a quick option (e.g., Tacos at 8:30)">
+            <button type="submit" class="btn-secondary">Add</button>
+          </form>
+          <div class="divider"><span>end of session</span></div>
+          <button type="button" class="btn-ghost full" id="club-export-btn">Download Signed Meetup Receipt (JSON)</button>
+        </div>
+      </div>
+
+      <details class="verify-drawer">
+        <summary>How phone-to-phone sync works</summary>
+        <p>Powered by PointCast’s WebRTC DataChannel mesh + Cloudflare Durable Object room relay (with browser <code>BroadcastChannel</code> for instant multi-tab testing). Every queue update, vote, and exported meetup receipt is signed client-side with a protocol-valid Tezos Ed25519 key (<code>tz1</code> / <code>edsig</code>).</p>
+      </details>
+    </section>
+
+    <!-- 3. NEIGHBOR BOARD -->
+    <section class="panel hidden" id="panel-board" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h2>Neighborhood Board</h2>
+          <p>Chronological local notices with zero ads and zero ranking algorithm. Posts sync to PointCast Chain channel <code>NEIGHBORS</code> with local-first backup.</p>
+        </div>
+        <div class="filter-pills" id="board-filters"></div>
+      </div>
+
+      <div class="grid-board">
+        <form class="card stack" id="board-form">
+          <div class="card-kicker">POST A LOCAL NOTE</div>
+          <label class="field">
+            <span>Category</span>
+            <select id="board-cat">
+              <option value="Courts">Courts &amp; Games</option>
+              <option value="Free Stuff">Free Stuff / Swap</option>
+              <option value="Neighbors">Neighbors</option>
+              <option value="Local Event">Local Event</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Location or street (optional)</span>
+            <input id="board-place" type="text" maxlength="40" placeholder="e.g., El Segundo · Rec Park">
+          </label>
+          <label class="field">
+            <span>Message</span>
+            <textarea id="board-msg" rows="3" maxlength="280" placeholder="Two open courts with lights on until 10, extra balls on the bench…"></textarea>
+          </label>
+          <div class="btn-row">
+            <button type="submit" class="btn-primary">Post to Board</button>
+            <button type="button" class="btn-ghost" id="board-refresh-btn">Refresh</button>
+          </div>
+          <p class="status" id="board-status" role="status"></p>
+          <div class="divider"><span>want permanent Tezos storage?</span></div>
+          <button type="button" class="btn-secondary full" id="board-shortwave-btn">Copy for Tezos Shortwave (!) &amp; Open ↗</button>
+        </form>
+
+        <div class="stack" id="board-list">
+          <div class="card muted">Loading recent neighborhood posts…</div>
+        </div>
+      </div>
+
+      <details class="verify-drawer">
+        <summary>How the board stays open &amp; ad-free</summary>
+        <p>Notes post directly to public PointCast Chain channel <code>NEIGHBORS</code> using your local device key (no account or moderator wall) and cache locally in your browser so you never lose drafts offline. To make any notice permanent on Tezos mainnet, copy it as a <code>!</code> message into <a href="/shortwave/">PointCast Shortwave</a> (<code>KT1NgPnaHLtZ2cNpb2hWGDxFH9fUCABaiaE1</code>).</p>
+      </details>
+    </section>
+
+    <!-- 4. LOCAL PASS -->
+    <section class="panel hidden" id="panel-pass" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h2>Local Club &amp; Shop Pass</h2>
+          <p>Create a portable punch card, club membership, or event pass with zero 30% platform tax. Signed with your device’s Tezos key and ready to hand out or print.</p>
+        </div>
+        <a class="pill-link" href="/nouns-money/table/">Open Table Pot ↗</a>
+      </div>
+
+      <div class="grid-2">
+        <div class="card stack">
+          <div class="card-kicker">CUSTOMIZE YOUR PASS</div>
+          <label class="field">
+            <span>Club, Shop, or Creator Name</span>
+            <input id="pass-org" type="text" maxlength="40" value="El Segundo Morning Club">
+          </label>
+          <label class="field">
+            <span>Pass Title</span>
+            <input id="pass-title" type="text" maxlength="44" value="Court &amp; Coffee 5-Visit Pass">
+          </label>
+          <label class="field">
+            <span>What it’s good for</span>
+            <input id="pass-perk" type="text" maxlength="90" value="Open-play check-in, print drops, and neighborhood espresso punch card.">
+          </label>
+          <div class="grid-2-tight">
+            <label class="field">
+              <span>Edition / Serial</span>
+              <input id="pass-serial" type="text" maxlength="16" value="#001">
+            </label>
+            <label class="field">
+              <span>Accent Style</span>
+              <select id="pass-theme">
+                <option value="forest">Court Forest</option>
+                <option value="crimson">Print Crimson</option>
+                <option value="cobalt">Pacific Blue</option>
+                <option value="ink">Charcoal Ink</option>
+              </select>
+            </label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="pass-sign-btn">Issue &amp; Sign Pass</button>
+            <button type="button" class="btn-secondary" id="pass-stamp-visit-btn">Stamp 1 Visit</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-ghost" id="pass-dl-svg">Download SVG Pass ↓</button>
+            <button type="button" class="btn-ghost" id="pass-dl-json">Download JSON Receipt ↓</button>
+          </div>
+          <p class="status" id="pass-status" role="status"></p>
+        </div>
+
+        <div class="stack">
+          <div id="pass-preview-wrap" class="pass-stage"></div>
+          <details class="verify-drawer">
+            <summary>Verify &amp; upgrade to Tezos FA2</summary>
+            <p>Each issued pass is signed with your device’s protocol-valid Tezos Ed25519 key (<code>tz1</code> / <code>edsig</code>) and exports a TZIP-21-compatible JSON metadata receipt so it can be verified offline today or anchored/minted as a transferable Tezos FA2 pass (like PointCast’s Visit Nouns &amp; Coffee Mugs contracts) whenever you choose.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PORTABLE PAGE -->
+    <section class="panel hidden" id="panel-page" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h2>Take Your Page With You</h2>
+          <p>Make a crisp, zero-dependency, single-file website for a club, artist, coach, or shop. Download the <code>.html</code> file and host it anywhere—no platform can delete it.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card stack">
+          <div class="card-kicker">BUILD YOUR SINGLE-FILE PAGE</div>
+          <div class="grid-2-tight">
+            <label class="field">
+              <span>Page Name</span>
+              <input id="pg-title" type="text" maxlength="60" value="Sunset Open Play">
+            </label>
+            <label class="field">
+              <span>Theme</span>
+              <select id="pg-theme">
+                <option value="paper">Warm Paper</option>
+                <option value="court">Court Green</option>
+                <option value="crimson">Ink &amp; Crimson</option>
+                <option value="night">Midnight Coast</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Short Description</span>
+            <input id="pg-desc" type="text" maxlength="160" value="Neighborhood evening games under the lights. Bring a paddle, good energy, and honest line calls.">
+          </label>
+          <label class="field">
+            <span>Schedule / Hours / Place</span>
+            <input id="pg-meta" type="text" maxlength="100" value="Tue &amp; Thu · 6:00–9:30 PM · Public Courts">
+          </label>
+          <label class="field">
+            <span>Links (one per line: Label | URL)</span>
+            <textarea id="pg-links" rows="4" class="mono">Join Live Court Queue | https://pointcast.xyz/people/#club
+Browse Poster Wall | https://pointcast.xyz/chain/posters/
+Table Pot &amp; Notes | https://pointcast.xyz/nouns-money/table/</textarea>
+          </label>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="pg-download-btn">Download Portable .html ↓</button>
+            <button type="button" class="btn-accent" id="pg-seal-btn">Seal Hash on Chain</button>
+          </div>
+          <div class="hash-strip mono" id="pg-hash-readout">Computing SHA-256…</div>
+          <p class="status" id="pg-status" role="status"></p>
+        </div>
+
+        <div class="card stack">
+          <div class="card-kicker">LIVE PAGE PREVIEW</div>
+          <iframe id="pg-preview-frame" class="preview-frame" title="Portable page live preview" sandbox=""></iframe>
+        </div>
+      </div>
+
+      <details class="verify-drawer">
+        <summary>Where can I host a single-file portable page?</summary>
+        <p>Anywhere that serves a plain HTML file: GitHub Pages, Cloudflare Pages, Netlify Drop, IPFS, Neocities, a local Wi-Fi box, or emailed directly as an attachment. Because it has zero external scripts or fonts, it still opens cleanly years from now—and sealing its SHA-256 hash proves the page hasn’t been tampered with.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><strong>PointCast People’s Web</strong> — local-first, open-file web tools connected to PointCast Chain &amp; Tezos.</p>
+      <p><a href="/chain/verify-a-block/">Verify a block</a> · <a href="/chain/notary/">Notary</a> · <a href="/shortwave/">Shortwave</a> · <a href="/">Home</a></p>
+    </div>
+  </footer>
+</body>
+</html>
