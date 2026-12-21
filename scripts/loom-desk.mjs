@@ -46,6 +46,10 @@ function validateCard(raw) {
   const id = clean(raw.id, 16);
   if (!/^[A-Z][A-Z0-9]{0,7}-[0-9]{1,4}[a-z]?$/.test(id)) throw new Error('card_id_invalid');
   const scope = clean(raw.scope, 280), target = clean(raw.target, 200), done = clean(raw.done, 280);
+  // The server cuts long fields. Refuse here so a signed card is never cut short.
+  for (const [key, max] of [['scope', 280], ['target', 200], ['done', 280]]) {
+    if (clean(raw[key], Infinity).length > max) throw new Error(`card_${key}_too_long`);
+  }
   if (!scope) throw new Error('card_scope_required');
   if (!target) throw new Error('card_target_required');
   if (!done) throw new Error('card_done_required');

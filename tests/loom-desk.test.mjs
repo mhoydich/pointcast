@@ -304,6 +304,17 @@ test('desk rejects every tested service-invalid card before any fetch', async (t
   }
 });
 
+test('desk refuses card text the service would cut short', async (t) => {
+  for (const [key, max] of [['scope', 280], ['target', 200], ['done', 280]]) {
+    const { cardFile, keyFile } = await files(t);
+    await writeFile(cardFile, JSON.stringify({ ...CARD, [key]: 'x'.repeat(max + 1) }));
+    const { captured, options } = output();
+    const fetchImpl = async () => assert.fail('no request may be sent');
+    assert.equal(await run(issueArgs({ keyFile, cardFile }, '--post'), { ...options, fetchImpl }), 1);
+    assert.match(captured.err, new RegExp(`card_${key}_too_long`));
+  }
+});
+
 test('desk accepts both inclusive token ceiling boundaries without changing card fields', async (t) => {
   const fixture = await files(t);
   for (const ceiling of [1000, 5000000]) {
