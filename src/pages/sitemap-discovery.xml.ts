@@ -76,6 +76,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/toys/plate-es1/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/lax-south/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/every-park/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/toys/dozen-dial/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/sakbe/', 'daily', '0.7'],
   ['https://pointcast.xyz/toys/pop-note/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/pass-the-froggo/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/town-pop/', 'daily', '0.75'],
