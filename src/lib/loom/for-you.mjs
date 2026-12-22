@@ -41,6 +41,9 @@ const SITE = 'https://pointcast.xyz';
 // Narrow phrases used for recent top-level relays asking the owner for a decision.
 export const GO_AHEAD_PHRASES = [
   (owner) => new RegExp(`\\bneeds\\s+@?${owner}(?:['’]s)?\\s+yes\\b`, 'i'),
+  (owner) => new RegExp(`\\bnot\\s+@?${owner}(?:['’]s)?\\s+(?:go|go-ahead|approval)\\b`, 'i'),
+  (owner) => new RegExp(`\\b(?:waiting\\s+on|awaiting|ready\\s+for|needs?|only\\s+on)\\s+@?${owner}(?:['’]s)?\\s+(?:go|go-ahead|word|approval)\\b`, 'i'),
+  () => /\b(?:waiting\s+on|awaiting|ready\s+for|needs?)\s+your\s+(?:go|go-ahead|word|approval)\b/i,
   () => /\bneeds your yes\b/i,
   () => /\bget his yes\b/i,
   () => /\brelay[,;:]?\s+not his signature\b/i,
