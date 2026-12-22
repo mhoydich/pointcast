@@ -34,6 +34,7 @@ const themeMeta = document.getElementById('themeMeta');
 const muteBtn = document.getElementById('muteBtn');
 const focusBtn = document.getElementById('focusBtn');
 const resetBtn = document.getElementById('resetBtn');
+const frogRainBtn = document.getElementById('frogRainBtn');
 const helpBtn = document.getElementById('helpBtn');
 const helpModal = document.getElementById('helpModal');
 const helpCloseBtn = document.getElementById('helpCloseBtn');
@@ -298,6 +299,12 @@ helpModal.addEventListener('click', (e) => {
 resetBtn.addEventListener('click', () => {
   flowNextBtn.classList.remove('show');
   stage.resetCurrentToy();
+  showBubble('dealt fresh Froggos from all 24!', 'SHUFFLE 🐸');
+});
+
+frogRainBtn.addEventListener('click', () => {
+  stage.triggerFroggoRain(10);
+  showBubble('froggo rain! tap them to boing.', '🐸+');
 });
 
 // Duplex Drawer controls
