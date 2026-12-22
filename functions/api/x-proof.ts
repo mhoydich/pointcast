@@ -1,5 +1,5 @@
 /**
- * GET /api/x-proof?post=https://x.com/<handle>/status/<id>&address=<tz1 or solana address>
+ * GET /api/x-proof?post=https://x.com/<handle>/status/<id>&address=<tezos or solana address>
  *
  * Does this public X post, by this handle, contain this wallet address? That is
  * the whole question. It lets someone tie an X handle to a pocket by posting one
@@ -11,7 +11,7 @@
  */
 import { rateLimit, rateLimitResponse } from '../_rate-limit.ts';
 
-const ADDRESS = /^(?:tz1[1-9A-HJ-NP-Za-km-z]{33}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
+const ADDRESS = /^(?:tz[1-4][1-9A-HJ-NP-Za-km-z]{33}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
 const POST = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d{5,25})(?:[/?#].*)?$/;
 
 export interface XProof { ok: boolean; proven?: boolean; handle?: string; post?: string; reason?: string }
