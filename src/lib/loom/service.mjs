@@ -9,6 +9,7 @@
  * #topic or cites a URL drops an echo into those logs too, and the Collator
  * (a house robot) tells the thread where else the same link is being talked
  * about. That is how threads on different pages and sites find each other.
+ * Echoes follow their message: an edit rewrites them, a withdraw or hide hides them.
  *
  * Storage (KV, prefix `loom:`):
  *   loom:log:<key>   { address, kind, label, title, seq, ops[] }   capped at MAX_OPS
@@ -38,6 +39,7 @@ const KINDS = new Set(['note', 'question', 'claim', 'answer', 'image', 'poll', '
 const KEEP_WITH_MEDIA = new Set(['question', 'claim', 'answer', 'link', 'poll']);
 const SENDER_KINDS = new Set(['human', 'agent']);
 const RIPPLE_MAX = 4;
+const ECHO_EXCERPT = 280;
 const READ_CACHE = 'public, max-age=10';
 
 const HEADERS = {
@@ -483,21 +485,48 @@ async function resolveTarget(kv, to) {
   return { log: await loadLog(kv, target.address), parent: null };
 }
 
-/** Echo a message into every log it reaches (mentions, topics, cited URLs). */
-async function ripple(kv, source, op, now) {
+/** The logs a message is echoed into (mentions, topics, cited URLs), in the order ripple() writes them. */
+function echoTargets(source, op) {
   const { links, mentions, topics } = extractAddresses(op.body);
   const targets = [];
-  for (const raw of [...mentions, ...topics, ...op.cites, ...links]) {
+  for (const raw of [...mentions, ...topics, ...(op.cites ?? []), ...links]) {
     try { const a = parseAddress(raw).address; if (a !== source.address && a !== '@collator' && !targets.includes(a)) targets.push(a); } catch { /* not an address; leave the text alone */ }
   }
+  return targets.slice(0, RIPPLE_MAX);
+}
+
+/**
+ * An edit, withdraw or hide has to reach the echoes too, or the old words stay up in every room the message
+ * was copied to. `original` is the append as first posted, so these are the same logs ripple() wrote to.
+ * `change` is the op without its id. Returns the addresses whose copy changed; one that is gone is skipped,
+ * and one that fails does not stop the others.
+ */
+async function retouchEchoes(kv, source, original, change, now) {
+  const reached = [];
+  for (const address of echoTargets(source, original)) {
+    try {
+      const log = await loadLog(kv, address);
+      const copies = log.ops.filter((op) => op.op === 'append' && op.via?.key === source.key && op.via.id === original.id);
+      if (!copies.length) continue;
+      for (const copy of copies) pushOp(log, { ...change, id: copy.id }, now);
+      await saveLog(kv, log);
+      reached.push(address);
+      await retouchIndex(kv, log);
+    } catch { /* the message itself is already saved; sending the same edit again retries this copy */ }
+  }
+  return reached;
+}
+
+/** Echo a message into every log it reaches (mentions, topics, cited URLs). */
+async function ripple(kv, source, op, now) {
   const reached = [];
   const elsewhere = new Map();
-  for (const address of targets.slice(0, RIPPLE_MAX)) {
+  for (const address of echoTargets(source, op)) {
     const log = await loadLog(kv, address);
     for (const prior of log.ops) {
       if (prior.op === 'append' && prior.via && prior.via.address !== source.address && !elsewhere.has(prior.via.address)) elsewhere.set(prior.via.address, address);
     }
-    pushOp(log, { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: op.from, body: excerpt(op.body, 280), cites: [], tags: [], mentions: [],
+    pushOp(log, { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: op.from, body: excerpt(op.body, ECHO_EXCERPT), cites: [], tags: [], mentions: [],
       via: { address: source.address, key: source.key, id: op.id, label: source.label } }, now);
     log.title ??= null;
     await saveLog(kv, log);
@@ -727,6 +756,7 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
     const id = target.kind === 'reply' ? target.parent : String(body.id ?? '');
     const original = log?.ops.find((op) => op.op === 'append' && op.id === id);
     if (!original) return fail('message_not_found', 404);
+    let forEchoes = null; // what an edit, withdraw or hide does to the copies in other rooms
 
     if (action === 'edit' || action === 'withdraw') {
       if (!original.tokenHash || !safeEqual(await sha(String(body.token ?? '')), original.tokenHash)) return fail('edit_token_invalid', 403);
@@ -735,7 +765,11 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
         const text = clean(body.body, BODY_MAX);
         if (!text) return fail('body_required');
         pushOp(log, { op: 'edit', id, body: text }, now);
-      } else pushOp(log, { op: 'hide', id, reason: 'withdrawn' }, now);
+        forEchoes = { op: 'edit', body: excerpt(text, ECHO_EXCERPT) };
+      } else {
+        forEchoes = { op: 'hide', reason: 'withdrawn' };
+        pushOp(log, { ...forEchoes, id }, now);
+      }
     } else if (action === 'plus') {
       const g = await gate(limit, 'loom:plus');
       if (!g.allowed) return limited(g.retryAfter);
@@ -748,12 +782,14 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
       pushOp(log, { op: 'vote', id, choice, by: await clientTag(request, body) }, now);
     } else if (action === 'hide') {
       if (!adminKey || !safeEqual(request.headers.get('X-Loom-Admin') ?? '', adminKey)) return fail('admin_required', 403);
-      pushOp(log, { op: 'hide', id, reason: clean(body.reason, 80) || 'moderated' }, now);
+      forEchoes = { op: 'hide', reason: clean(body.reason, 80) || 'moderated' };
+      pushOp(log, { ...forEchoes, id }, now);
     } else return fail('action_unknown');
     await saveLog(kv, log);
+    const reached = forEchoes ? await retouchEchoes(kv, log, original, forEchoes, now) : null;
     if (action !== 'plus' && action !== 'vote') { try { await retouchIndex(kv, log); } catch { /* the log is saved; the excerpt refreshes on the next post */ } }
     const view = publicView(log);
-    return json({ ok: true, spec: SPEC, seq: log.seq, message: view.messages.find((m) => m.id === id) ?? null });
+    return json({ ok: true, spec: SPEC, seq: log.seq, message: view.messages.find((m) => m.id === id) ?? null, ...(reached ? { reached } : {}) });
   } catch (error) {
     if (error instanceof AddressError) return fail(error.message);
     return fail('loom_unavailable', 500);
