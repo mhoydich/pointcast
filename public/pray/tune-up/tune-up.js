@@ -137,25 +137,28 @@ function words(i){var f=FL[i],n=$('#name');n.classList.add('gone');$('#say').cla
 function cue(s){var c=$('#cue');if(M.say===s)return;M.say=s;M.sayT=M.t;if(!s){c.classList.add('gone');return;}c.hidden=false;c.textContent=s;c.classList.remove('gone');}
 function load(i){var f=FL[i];if(!f||f.p)return f&&f.p;f.p=new Promise(function(ok){var im=new Image();im.decoding='async';im.onload=function(){try{if(gl){f.tx=tex(im,{m:1});f.gt=soft(im);}}catch(e){}ok();};im.onerror=function(){ok();};im.src='./media/'+f.id+'.webp';});return f.p;}
 function open(i){
-  M.i=i;M.u=0;M.locked=0;M.steer=0;M.near=0;M.idle=0;M.end=0;M.moved=false;M.gap=M.mode==='hand'?OFF[i]:D0;M.sign=M.gap>0?1:-1;load(i);load(i+1);words(i);$('#peg').value=M.gap;$('#peg').disabled=M.mode!=='hand';stage.classList.toggle('tuning',M.mode==='hand');$('#skip').hidden=M.mode!=='hand';
+  M.i=i;M.u=0;M.locked=0;M.steer=0;M.near=0;M.idle=0;M.end=0;M.moved=false;M.gap=M.mode!=='sit'?OFF[i]:D0;M.sign=M.gap>0?1:-1;load(i);load(i+1);words(i);$('#peg').value=M.gap;$('#peg').disabled=M.mode!=='hand';stage.classList.toggle('tuning',M.mode==='hand');$('#skip').hidden=M.mode==='sit';
   if(A){M.vs.forEach(function(v){level(v,.052/(1+.10*i),2.4);});var v=voice(i);M.vs.push(v);M.v=v;strike((i+2)*55,BOWL,.09,.4);}
-  if(M.mode==='hand')cue(i===0?(matchMedia('(pointer:coarse)').matches?'turn the loose flower with your finger':'drag the loose flower round, or use the arrow keys'):'');else cue('');}
+  if(M.mode==='hum'){V.round=0;call();}
+  else if(M.mode==='hand')cue(i===0?(matchMedia('(pointer:coarse)').matches?'turn the loose flower with your finger':'drag the loose flower round, or use the arrow keys'):'');else cue('');}
 function lock(){
   M.locked=M.t;M.lit[M.i]=1;stage.classList.remove('tuning','held');M.hold=false;$('#peg').disabled=true;if(M.v){var v=M.v;v.shut=1;}
-  if(A)strike((M.i+2)*55*(M.i<2?4:2),BELL,.10,0);if(M.mode==='hand')cue(YES[M.i]);if(navigator.vibrate&&M.mode==='hand')try{navigator.vibrate(18);}catch(e){}}
+  if(M.mode==='hum'){V.phase='';out(1,.12);M.vs.forEach(function(v,j){level(v,v===M.v?.12:.055/(1+.10*j),.5);});if(M.i===6)deaf();}
+  if(A)strike((M.i+2)*55*(M.i<2?4:2),BELL,.10,0);if(M.mode!=='sit')cue(YES[M.i]);if(navigator.vibrate&&M.mode!=='sit')try{navigator.vibrate(18);}catch(e){}}
 function begin(mode){
   M.mode=mode;audio();if(A&&A.c.state!=='running')A.c.resume();$('#intro').hidden=$('#small').hidden=true;$('#end').hidden=true;$('#tools').hidden=false;M.vs.forEach(function(v){quiet(v,.4);});M.vs=[];if(M.last){try{M.last.g.gain.setTargetAtTime(0,A.c.currentTime,.5);M.last.o.stop(A.c.currentTime+3);}catch(e){}M.last=null;}
-  M.lit=[0,0,0,0,0,0,0];M.done=0;M.finale=0;open(0);}
+  if(mode!=='hum')deaf();out(1,.2);M.lit=[0,0,0,0,0,0,0];M.done=0;M.finale=0;open(0);}
 function quiet(v,s){try{level(v,0,s);v.a.stop(A.c.currentTime+s*7);v.b.stop(A.c.currentTime+s*7);}catch(e){}}
 function finale(){                                                               // harmonics two to eight of one string, and no string
   M.finale=M.t;cue('now listen low. there’s an eighth note under these seven.');$('#name').classList.add('gone');$('#say').classList.add('gone');$('#skip').hidden=true;
   if(!A)return;var c=A.c,r=new Float32Array(9);for(var i=2;i<9;i++)r[i]=1;var o=c.createOscillator(),g=c.createGain();o.setPeriodicWave(c.createPeriodicWave(r,new Float32Array(9),{disableNormalization:true}));o.frequency.value=55;g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.085,c.currentTime+5);o.connect(g);g.connect(A.dry);g.connect(A.send);o.start();M.last={o:o,g:g};M.vs.forEach(function(v){quiet(v,2.2);});M.vs=[];M.v=null;}
 function step(dt){
-  M.t+=dt;var hand=M.mode==='hand',t=M.t;M.eye+=((M.mode&&!M.wake?0:1)-M.eye)*Math.min(1,dt*3.2);
+  M.t+=dt;var hand=M.mode==='hand',own=M.mode!=='sit',t=M.t;M.eye+=((M.mode&&!M.wake?0:1)-M.eye)*Math.min(1,dt*3.2);
   if(M.i<0){M.day+=(6-M.day)*Math.min(1,dt);return;}
   var f=FL[M.i];M.u+=dt;var goal=M.finale?(t-M.finale>14?274:236):f.day+Math.min(1,M.u/30)*24;M.day+=(goal-M.day)*Math.min(1,dt*(M.finale?.16:.28));
   if(!M.locked){
-    if(hand){var g=Math.abs(M.gap);M.idle=M.hold?0:M.idle+dt;
+    if(M.mode==='hum')listen(dt);
+    else if(hand){var g=Math.abs(M.gap);M.idle=M.hold?0:M.idle+dt;
       if(M.moved&&g<(M.near?1.:.85)&&(!M.hold||g<.2)){M.near+=dt;if(M.near>.35){M.gap*=Math.exp(-dt/1.15);if(Math.abs(M.gap)<.07&&M.near>1.1)M.gap=0;}}else M.near=0;
       if(M.moved&&M.gap===0){aim();lock();}
       else if(M.moved&&g<1.5&&g>=.85&&M.i<3)cue('slower. you’re close.');else if(M.moved&&M.near>.35&&M.i<3)cue('let it settle');
@@ -164,21 +167,49 @@ function step(dt){
       if(document.activeElement!==$('#peg'))$('#peg').value=M.gap;}
     else{M.gap=M.u<7?D0:M.u<LOCK?D0*Math.pow((LOCK-M.u)/13,1.6):0;if(M.i===0){var b=(M.u%10);cue(b<3.9?'in':b>4.1&&b<9.6?'out':'');}if(M.u>=LOCK-.02){aim();lock();}}}
   else{var w=t-M.locked;if(M.steer&&w>M.steerT){M.steer=0;}
-    if(!hand&&M.i===0){b=(M.u%10);cue(b<3.9?'in':b>4.1&&b<9.6?'out':'');}
-    var keep=hand?6.2:7.2;if(M.i<6){M.end=ss(keep,keep+2.6,w);if(w>keep-1&&hand)cue('');if(w>keep+2.7)open(M.i+1);}
-    else{if(!M.finale&&w>(hand?6:8))finale();if(M.finale){var q=t-M.finale;if(q>9&&q<18)cue('nobody is playing it. your ear adds it.');else if(q>=18)cue('');M.end=ss(19,29,q);if(q>24&&!M.wake)M.wake=1;if(q>25&&$('#end').hidden){$('#end').hidden=false;$('#end').classList.add('gone');requestAnimationFrame(function(){$('#end').classList.remove('gone');});}if(M.last&&q>70&&!M.last.off){M.last.off=1;M.last.g.gain.setTargetAtTime(0,A.c.currentTime,6);}}}}
-  if(A){var br=breath(t),s=A.c.currentTime;A.bf.frequency.setTargetAtTime(mix(420,980,br),s,.3);A.bg.gain.setTargetAtTime((rising(t)?.020:.012)*(M.finale&&t-M.finale>30?.4:1),s,.5);if(M.v)feed(M.v,function(){return M.locked?(M.steer||0):M.gap;});}}
+    if(!own&&M.i===0){b=(M.u%10);cue(b<3.9?'in':b>4.1&&b<9.6?'out':'');}
+    var keep=own?6.2:7.2;if(M.i<6){M.end=ss(keep,keep+2.6,w);if(w>keep-1&&own)cue('');if(w>keep+2.7)open(M.i+1);}
+    else{if(!M.finale&&w>(own?6:8))finale();if(M.finale){var q=t-M.finale;if(q>9&&q<18)cue('nobody is playing it. your ear adds it.');else if(q>=18)cue('');M.end=ss(19,29,q);if(q>24&&!M.wake)M.wake=1;if(q>25&&$('#end').hidden){$('#end').hidden=false;$('#end').classList.add('gone');requestAnimationFrame(function(){$('#end').classList.remove('gone');});}if(M.last&&q>70&&!M.last.off){M.last.off=1;M.last.g.gain.setTargetAtTime(0,A.c.currentTime,6);}}}}
+  if(A){var br=breath(t),s=A.c.currentTime;A.bf.frequency.setTargetAtTime(mix(420,980,br),s,.3);A.bg.gain.setTargetAtTime((rising(t)?.020:.012)*(M.finale&&t-M.finale>30?.4:1),s,.5);if(M.v)feed(M.v,function(){return M.locked?(M.steer||0):M.mode==='hum'?0:M.gap;});}}
 function aim(){                                                                  // land the wobble on a full swell, not a hollow
   if(!M.v){M.steer=0;return;}var p=M.v.ph%(2*Math.PI);if(p>Math.PI)p-=2*Math.PI;if(p<-Math.PI)p+=2*Math.PI;M.steerT=.9;M.steer=-p/(2*Math.PI*.9);}
 function breath(t){var u=t%10;return u<4?.5-.5*Math.cos(Math.PI*u/4):.5+.5*Math.cos(Math.PI*(u-4)/6);}
 function rising(t){return t%10<4;}
 function look(){
   var t=M.t,on=M.i>=0,u=M.u,g=on?(M.locked?0:M.gap):0,w=M.locked?t-M.locked:-1,ph=on&&M.v?heard(M.v):g*2*Math.PI*t,b=Math.cos(ph)*Math.min(1,Math.abs(g)*1.6+(M.steer?.4:0)),
-  fl=w>=0?Math.exp(-w/2.4):0,won=on?(M.locked?ss(0,1.2,w):0):0,wp=on&&FL[M.i].tx?Math.pow(ss(0,M.mode==='hand'?5.5:8.6,u),.85):0,ip=on?Math.min(1,Math.max(0,(u-1.6)/(M.mode==='hand'?6:9.5))):0,br=breath(t),z={i:M.i,wp:wp,ip:ip,end:M.end,br:br,ph:ph,day:M.day,flare:fl,won:won,eye:M.eye<.02?0:M.eye,fade:ss(0,1.6,t),lit:M.lit.slice()};
-  if(M.mode==='hand'){z.r0=0;z.r1=-g*K;z.ds=-.004*Math.min(2,Math.abs(g));z.sx=.003*Math.min(1.5,g)*(g>0?1:1);}else{var a=Math.pow(Math.min(1,Math.abs(g)/D0),.7)*(.70+.30*Math.cos(ph)),s=still?0:.016*Math.sin(t*.17);z.r0=s+.058*a;z.r1=s-.058*a;z.ds=.016*a;z.sx=.0098*a;}
+  fl=w>=0?Math.exp(-w/2.4):0,won=on?(M.locked?ss(0,1.2,w):0):0,wp=on&&FL[M.i].tx?Math.pow(ss(0,M.mode!=='sit'?5.5:8.6,u),.85):0,ip=on?Math.min(1,Math.max(0,(u-1.6)/(M.mode!=='sit'?6:9.5))):0,br=breath(t),z={i:M.i,wp:wp,ip:ip,end:M.end,br:br,ph:ph,day:M.day,flare:fl,won:won,eye:M.eye<.02?0:M.eye,fade:ss(0,1.6,t),lit:M.lit.slice()};
+  if(M.mode!=='sit'){z.r0=0;z.r1=-g*K;z.ds=-.004*Math.min(2,Math.abs(g));z.sx=.003*Math.min(1.5,g)*(g>0?1:1);}else{var a=Math.pow(Math.min(1,Math.abs(g)/D0),.7)*(.70+.30*Math.cos(ph)),s=still?0:.016*Math.sin(t*.17);z.r0=s+.058*a;z.r1=s-.058*a;z.ds=.016*a;z.sx=.0098*a;}
   z.light=1.16+.17*br+.17*b*wp+(M.i<5?.75:.42)*fl;z.gold=.46+.10*b+.45*won+1.7*fl;z.rip=.16+Math.min(1.15,Math.abs(g)*.45)*(.72+.28*Math.cos(ph));z.ring=w>=0?60+215*Math.pow(w,.82):0;z.ringa=w>=0?1.5*Math.exp(-w/3.2):0;
-  if(on&&!M.locked)z.lit[M.i]=ss(.5,4,u)*(.42+.30*b);if(M.finale){z.lit=z.lit.map(function(v){return v*(1-ss(24,32,t-M.finale));});}
+  if(on&&!M.locked)z.lit[M.i]=ss(.5,4,u)*(.42+.30*b);if(V.phase==='hear'){var l=Math.min(1,V.show*16);z.rip=.12+1.1*l;z.light+=.20*l;z.lit[M.i]=.30+.75*l;}if(M.finale){z.lit=z.lit.map(function(v){return v*(1-ss(24,32,t-M.finale));});}
   z.lift=M.i===6&&M.locked?ss(1,14,w)*(17+5*Math.sin(t*.8))*(M.finale?1-ss(24,29,t-M.finale):1):0;return z;}
+
+/* ---------- your voice ----------
+   It sings its note, then goes quiet and listens. Whatever you hum is measured here, in the page, and forgotten. */
+var V={phase:'',t:0,round:0,ok:0,off:0,idle:0,show:0,hist:[],st:null};
+function out(x,s){if(A)A.out.gain.setTargetAtTime(A.on||!x?x*.9:0,A.c.currentTime,s);}
+function ears(){
+  var m=navigator.mediaDevices;if(!A||!m||!m.getUserMedia)return Promise.reject();if(V.st)return Promise.resolve();
+  try{if(navigator.audioSession){V.was=navigator.audioSession.type;navigator.audioSession.type='play-and-record';}}catch(e){}
+  return m.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}}).then(function(s){V.st=s;V.src=A.c.createMediaStreamSource(s);V.an=A.c.createAnalyser();V.an.fftSize=4096;V.src.connect(V.an);V.b=new Float32Array(4096);});}
+function deaf(){if(V.st)V.st.getTracks().forEach(function(k){k.stop();});if(V.src)V.src.disconnect();V.st=V.an=V.src=null;V.phase='';try{if(V.was)navigator.audioSession.type=V.was;}catch(e){}V.was='';}
+function pitch(){                                                                // how far a sound has to slide along itself before it matches again
+  var q=Math.max(1,Math.round(A.c.sampleRate/16000)),n=Math.floor(4096/q),x=V.x||(V.x=new Float32Array(n)),r=A.c.sampleRate/q,lo=Math.floor(r/640),hi=Math.ceil(r/68),D=V.d||(V.d=new Float32Array(hi+2)),top=0,m=0,e=0,i,j,t;
+  V.an.getFloatTimeDomainData(V.b);for(i=0;i<n;i++){for(t=0,j=0;j<q;j++)t+=V.b[i*q+j];x[i]=t/q;m+=x[i];}m/=n;for(i=0;i<n;i++){x[i]-=m;e+=x[i]*x[i];}
+  V.loud=Math.sqrt(e/n);if(V.loud<.004)return 0;
+  for(t=lo;t<=hi;t++){var a=0,z=0;for(i=0;i<n-t;i++){a+=x[i]*x[i+t];z+=x[i]*x[i]+x[i+t]*x[i+t];}D[t]=z?2*a/z:0;if(D[t]>top)top=D[t];}
+  if(top<.84)return 0;for(t=lo+1;t<hi;t++)if(D[t]>top*.92&&D[t]>=D[t-1]&&D[t]>=D[t+1]){a=D[t-1]-2*D[t]+D[t+1];return r/(t+(a?(D[t-1]-D[t+1])/(2*a):0));}return 0;}
+function call(){V.phase='call';V.t=M.t;V.ok=V.off=V.idle=V.show=0;V.hist=[];out(1,.15);M.vs.forEach(function(v){level(v,v===M.v?.15:0,.25);});cue(V.round?'once more. listen.':M.i?'listen':'listen. this is its note.');}
+function listen(dt){
+  var w=M.t-V.t;
+  if(V.phase==='call'){M.gap+=(OFF[M.i]-M.gap)*Math.min(1,dt*1.5);if(w>(M.i||V.round?3.4:4.6)){V.phase='hear';V.t=M.t;out(0,.09);cue(M.i?'now you':'now hum it. any octave is fine.');}return;}
+  if(!V.an||w<.55)return;
+  var p=pitch(),wide=48+22*Math.min(3,V.round);V.show+=(((p?V.loud:0))-V.show)*Math.min(1,dt*9);
+  if(p){var e=1200*Math.log(p/((M.i+2)*55))/Math.LN2;e=((e+600)%1200+1200)%1200-600;V.hist.push(e);if(V.hist.length>7)V.hist.shift();var c=V.hist.slice().sort(function(a,b){return a-b;})[V.hist.length>>1],near=Math.abs(c)<wide&&V.hist.length>3;
+    V.idle=0;M.gap+=(Math.max(-6,Math.min(6,c/60))-M.gap)*Math.min(1,dt*(near?5:8));V.ok=near?V.ok+dt:Math.max(0,V.ok-dt*2.5);V.off=near?0:V.off+dt;
+    if(near&&V.ok>.25)cue('there. hold it.');else if(V.off>1.1)cue(Math.abs(c)>330?'slide around until it feels like home':c>0?'a little lower':'a little higher');
+    if(V.ok>1.15){M.gap=0;aim();lock();}}
+  else{V.hist=[];V.idle+=dt;V.ok=Math.max(0,V.ok-dt);M.gap+=(OFF[M.i]-M.gap)*Math.min(1,dt*.8);}
+  if(V.phase==='hear'&&(V.idle>6||w>15&&V.ok<.2)){V.round++;call();}}
 
 /* ---------- hands ---------- */
 function ang(e){var b=cv.getBoundingClientRect(),k=b.width/W;return Math.atan2(e.clientY-b.top-G.L.y*k,e.clientX-b.left-W/2*k);}
@@ -190,16 +221,18 @@ function turn(d){M.moved=true;M.near=0;M.gap=Math.max(-7,Math.min(7,M.gap+d*(Mat
 $('#peg').addEventListener('input',function(){if(M.mode==='hand'&&!M.locked){M.moved=true;M.near=0;M.gap=+this.value;}});
 document.addEventListener('keydown',function(e){if(M.mode!=='hand'||M.locked||M.i<0||e.target===$('#peg')||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();turn(e.key==='ArrowLeft'?.16:-.16);}});
 $('#hand').addEventListener('click',function(){begin('hand');});$('#sit').addEventListener('click',function(){begin('sit');});
-$('#again').addEventListener('click',function(){M.wake=0;M.day=6;begin(M.mode||'hand');});
+function hum(){audio();ears().then(function(){begin('hum');}).catch(function(){deaf();if(M.i>=0&&M.mode==='hum'&&!M.wake&&$('#end').hidden)return;var n=$('#small');$('#intro').hidden=n.hidden=false;$('#end').hidden=true;n.textContent='No microphone, so it can’t hear you. Try it by hand.';});}
+$('#voice').addEventListener('click',hum);
+$('#again').addEventListener('click',function(){M.wake=0;M.day=6;if(M.mode==='hum')hum();else begin(M.mode||'hand');});
 $('#skip').addEventListener('click',function(){if(M.i>=0&&!M.locked){M.gap=0;aim();lock();}});
-$('#mute').addEventListener('click',function(){if(!A)return;A.on=!A.on;A.out.gain.setTargetAtTime(A.on?.9:0,A.c.currentTime,.15);this.setAttribute('aria-pressed',String(!A.on));this.textContent=A.on?'sound off':'sound on';});
-document.addEventListener('visibilitychange',function(){if(!A)return;if(document.hidden)A.c.suspend();else if(M.mode)A.c.resume();prev=0;});
+$('#mute').addEventListener('click',function(){if(!A)return;A.on=!A.on;A.out.gain.setTargetAtTime(A.on&&V.phase!=='hear'?.9:0,A.c.currentTime,.15);this.setAttribute('aria-pressed',String(!A.on));this.textContent=A.on?'sound off':'sound on';});
+document.addEventListener('visibilitychange',function(){if(!A)return;if(V.st)V.st.getTracks().forEach(function(k){k.enabled=!document.hidden;});if(document.hidden)A.c.suspend();else if(M.mode)A.c.resume();prev=0;});
 
 /* ---------- go ---------- */
 var prev=0,vis=true;
 if('IntersectionObserver' in window)new IntersectionObserver(function(e){vis=e[0].isIntersecting;}).observe(stage);
 function pic(u,k){return new Promise(function(ok){var i=new Image();i.onload=function(){if(gl)G[k]=tex(i);ok();};i.onerror=ok;i.src=u;});}
 function tick(n){requestAnimationFrame(tick);if(document.hidden)return;if(!prev){prev=n;return;}var dt=(n-prev)/1000;if(dt<.030)return;prev=n;dt=Math.min(.12,dt);step(dt);if(gl&&vis&&G.frog){size();paint(M.t,look());}}
-window.__tune={M:M,FL:FL,step:step,paint:function(t){size();paint(t,look());},begin:begin,audio:function(){return A;}};
+window.__tune={M:M,V:V,FL:FL,step:step,paint:function(t){size();paint(t,look());},begin:begin,audio:function(){return A;}};
 if(gl){try{setup();size();Promise.all([pic('./media/frog.webp','frog'),pic('./media/pad.webp','pad'),load(0)]).then(function(){requestAnimationFrame(tick);});}catch(e){gl=null;console.error(e);requestAnimationFrame(tick);}}else requestAnimationFrame(tick);
 })();
