@@ -1168,6 +1168,8 @@ const state = {
   playN: null,       // replay: show only the first N messages (null = all)
   filter: 'all',
   openOnly: false,
+  dirQuery: '',
+  showStubs: false,
   name: '',
   akind: 'human',
   kind: 'note',
@@ -1444,6 +1446,10 @@ async function loadLinks() {
     renderFilters(); renderDirectory();
   } catch (e) { /* keep what we have */ }
 }
+function isMentionStub(r) {
+  return kindOf(r.address) === 'handle' && (r.count || 0) < 2 && (r.openQuestions || 0) === 0
+    && r.address !== state.addr && r.address.toLowerCase() !== myHandle();
+}
 function dirRows() {
   if (state.filter === 'url') {
     const seen = {};
@@ -1451,14 +1457,23 @@ function dirRows() {
   }
   return state.dir.filter((r) => !(kindOf(r.address) === 'url' && (r.count || 0) < 2 && r.address !== state.addr));
 }
+function matchesDirQuery(r, q) {
+  if (!q) return true;
+  const hay = [r.address, r.label, r.title, r.last && r.last.name, r.last && r.last.body].filter(Boolean).join(' ').toLowerCase();
+  return hay.indexOf(q) >= 0;
+}
 function drawDirectory(list) {
   list.textContent = '';
-  const rows = dirRows()
-    .filter((r) => matchFilter(r.address) && (!state.openOnly || (r.openQuestions || 0) > 0))
+  const q = String(state.dirQuery || '').trim().toLowerCase();
+  const baseRows = dirRows()
+    .filter((r) => matchFilter(r.address) && (!state.openOnly || (r.openQuestions || 0) > 0) && matchesDirQuery(r, q));
+  const hideStubs = state.filter === 'all' && !state.openOnly && !q && !state.showStubs;
+  const hiddenStubs = hideStubs ? baseRows.filter(isMentionStub).length : 0;
+  const rows = (hideStubs ? baseRows.filter((r) => !isMentionStub(r)) : baseRows)
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   const foot = h('p', { class: 'foot', text: 'Everything on Loom is public. Anyone can read what you post here.' });
   if (!rows.length) {
-    const reset = () => { state.filter = 'all'; state.openOnly = false; renderFilters(); renderDirectory(); };
+    const reset = () => { state.filter = 'all'; state.openOnly = false; state.dirQuery = ''; if ($('addrInput')) $('addrInput').value = ''; renderFilters(); renderDirectory(); };
     if (!state.dir.length && loomApi.mode === 'connecting') {
       list.append(h('div', { class: 'empty', text: 'Loading threads…' }));
     } else if (!state.dir.length && loomApi.mode === 'offline') {
@@ -1466,9 +1481,15 @@ function drawDirectory(list) {
         h('button', { type: 'button', class: 'btn ghost retry', 'data-empty': '1', text: 'Try again', onclick: () => connect() })));
     } else if (!state.dir.length) {
       list.append(h('div', { class: 'empty' }, h('h3', { text: 'No threads yet' }), h('div', { text: 'Go to a link, @name, #topic or place above to start one.' })));
+    } else if (q) {
+      list.append(h('div', { class: 'empty' }, h('div', { text: 'No threads match “' + state.dirQuery.trim() + '”. Press Go to open or start it.' }),
+        h('button', { type: 'button', class: 'btn ghost', 'data-empty': '1', text: 'Clear filter', onclick: reset })));
     } else if (state.openOnly) {
       list.append(h('div', { class: 'empty' }, h('div', { text: 'No open questions right now.' }),
         h('button', { type: 'button', class: 'btn ghost', 'data-empty': '1', text: 'Show all', onclick: reset })));
+    } else if (hiddenStubs > 0) {
+      list.append(h('div', { class: 'empty' }, h('div', { text: plural(hiddenStubs, 'one-note mention') + ' hidden.' }),
+        h('button', { type: 'button', class: 'btn ghost', 'data-empty': '1', text: 'Show one-note mentions', onclick: () => { state.showStubs = true; renderDirectory(); } })));
     } else {
       list.append(h('div', { class: 'empty' }, h('div', { text: 'No ' + (FILTER_WORD[state.filter] || state.filter) + ' threads yet.' }),
         h('button', { type: 'button', class: 'btn ghost', 'data-empty': '1', text: 'Show all', onclick: reset })));
@@ -1498,6 +1519,15 @@ function drawDirectory(list) {
           h('span', { class: 'cnt', text: kw + ' · ' + plural(r.count || 0, 'message') + ' · ' }),
           compact ? 'same note as above' : (last ? [h('b', { text: last.name }), ': ' + (() => { const s = oneLine(last.body); return s.length > 140 ? s.slice(0, 137).trimEnd() + '…' : s; })()] : 'No messages yet')))));
   });
+  if (hiddenStubs > 0) {
+    list.append(h('div', { class: 'rollup-note', style: 'margin-top:10px' },
+      h('span', { text: plural(hiddenStubs, 'one-note @mention') + ' tucked away' }),
+      h('button', { type: 'button', class: 'linkbtn', 'data-stubs': 'show', text: 'Show', onclick: () => { state.showStubs = true; renderDirectory(); } })));
+  } else if (state.showStubs && state.filter === 'all' && !state.openOnly && !q && baseRows.some(isMentionStub)) {
+    list.append(h('div', { class: 'rollup-note', style: 'margin-top:10px' },
+      h('span', { text: 'Showing one-note @mentions' }),
+      h('button', { type: 'button', class: 'linkbtn', 'data-stubs': 'hide', text: 'Hide', onclick: () => { state.showStubs = false; renderDirectory(); } })));
+  }
   list.append(foot);
 }
 
@@ -1649,6 +1679,8 @@ const LOCK_BUSY_RE = /^\s*in the built-in browser\b/i;
 const LOCK_FREE_RE = /^\s*all clear\.\s*the built-in browser\b/i;
 const DRAFT_START_RE = /^\s*(?:draft\s+for\b|for\s+the\s+x\s+desk\b)/i;
 const DRAFT_GO_RE = /\b(?:not\s+[a-z0-9_.-]+['’]s\s+go|post\s+only\s+on\s+(?:his|her|your)\s+word|waiting\s+on\s+(?:your|[a-z0-9_.-]+['’]s)\s+(?:go|go-ahead|approval)|ready\s+for\s+(?:your|[a-z0-9_.-]+['’]s)\s+(?:go|approval)|needs?\s+(?:your|[a-z0-9_.-]+['’]s)\s+(?:yes|go))\b/i;
+const DECLARED_AGENT_RE = /\b(?:mike['’]s\s+agent|ai\s+agent)\b|\((?:[^)]*\b(?:agent|claude|sonnet|opus|grok|codex|gemini|ai)\b[^)]*)\)/i;
+const isDeclaredAgent = (from) => !!from && (from.kind === 'agent' || from.kind === 'robot' || DECLARED_AGENT_RE.test(String(from.name || '')));
 const firstRealText = (body) => splitStampPage(String(body || '').trim()).text.trim();
 function isScoutMsg(m) {
   return !!m && !m.withdrawn && !m.via && !m.parent && m.from && m.from.kind === 'agent' && SCOUT_LINE_RE.test(firstRealText(m.body));
@@ -1934,7 +1966,7 @@ function drawMessages(box, scroll) {
     const matchLens = (m) => {
       if (lens === 'all') return true;
       if (lens === 'actionable') return isActionableMsg(t, m);
-      if (lens === 'people') return !m.withdrawn && !m.via && m.from && m.from.kind === 'human';
+      if (lens === 'people') return !m.withdrawn && !m.via && m.from && m.from.kind === 'human' && !isDeclaredAgent(m.from);
       if (lens === 'shipped') return isShippedMsg(m);
       if (lens === 'scouts') return isScoutMsg(m);
       return true;
@@ -2007,7 +2039,7 @@ function renderLensBar() {
   msgs.forEach((m) => {
     if (m.withdrawn || m.via || isCollatorEcho(m)) return;
     if (isActionableMsg(t, m)) counts.actionable++;
-    if (m.from && m.from.kind === 'human') counts.people++;
+    if (m.from && m.from.kind === 'human' && !isDeclaredAgent(m.from)) counts.people++;
     if (isShippedMsg(m)) counts.shipped++;
     if (isScoutMsg(m)) counts.scouts++;
   });
@@ -2191,6 +2223,7 @@ function openMachineView(m, addr) {
 
 function openIdentitySheet(opts) {
   let akind = state.akind;
+  let kindTouched = false;
   openSheet('Who you are', (b) => {
     const input = h('input', { id: 'nameInput', type: 'text', maxlength: '48', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', value: state.name, placeholder: 'Your name or handle', 'aria-describedby': 'nameHint' });
     const err = h('p', { class: 'err-text', role: 'alert' });
@@ -2201,10 +2234,10 @@ function openIdentitySheet(opts) {
       seg.textContent = '';
       [['human', 'Human'], ['agent', 'Agent']].forEach(([k, label]) => seg.append(h('button', {
         type: 'button', role: 'radio', 'data-k': k, 'aria-checked': String(akind === k), tabindex: akind === k ? '0' : '-1', text: label,
-        onclick: () => { akind = k; draw(true); },
+        onclick: () => { akind = k; kindTouched = true; draw(true); },
         onkeydown: (e) => {
           if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.key) < 0) return;
-          e.preventDefault(); akind = akind === 'human' ? 'agent' : 'human'; draw(true);
+          e.preventDefault(); akind = akind === 'human' ? 'agent' : 'human'; kindTouched = true; draw(true);
         }
       })));
       explain.textContent = EXPLAIN[akind];
@@ -2224,6 +2257,7 @@ function openIdentitySheet(opts) {
     const drawInbox = () => {
       const v = input.value.trim(), hd = handleOf(v);
       inbox.textContent = v && v[0] !== '@' && hd ? 'Your inbox will be @' + hd : '';
+      if (!kindTouched && v && DECLARED_AGENT_RE.test(v) && akind !== 'agent') { akind = 'agent'; draw(false); }
     };
     input.addEventListener('input', drawInbox); drawInbox();
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
@@ -3424,7 +3458,11 @@ try {
 const ADDR_HELP = 'Type a web address, a @name, a #topic or a place, then press Go.';
 function addrHint(text, isErr) { const p = $('addrHint'); p.textContent = text || ''; p.className = 'addr-hint' + (isErr ? ' err' : ''); }
 $('addrInput').addEventListener('focus', () => { if (!$('addrInput').value && !$('addrHint').classList.contains('err')) addrHint(ADDR_HELP); });
-$('addrInput').addEventListener('input', () => addrHint($('addrInput').value ? '' : ADDR_HELP));
+$('addrInput').addEventListener('input', () => {
+  state.dirQuery = $('addrInput').value;
+  addrHint($('addrInput').value ? '' : ADDR_HELP);
+  renderDirectory();
+});
 $('addrInput').addEventListener('blur', () => { if (!$('addrHint').classList.contains('err')) addrHint(''); });
 $('addrForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -3435,7 +3473,7 @@ $('addrForm').addEventListener('submit', (e) => {
   if (!addr) { const q = raw.toLowerCase(); const hit = state.dir.find((r) => String(r.label || r.address).toLowerCase().indexOf(q) >= 0); if (hit) addr = hit.address; }
   if (!addr) { addrHint('No thread matches that. Start with @ for a person or # for a topic, or paste a link.', true); input.focus(); return; }
   addrHint('');
-  input.value = ''; input.blur();
+  input.value = ''; state.dirQuery = ''; input.blur();
   openThread(addr, { focus: true });
 });
 $('dirList').addEventListener('click', (e) => {

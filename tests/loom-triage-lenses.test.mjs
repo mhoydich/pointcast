@@ -154,3 +154,69 @@ test('Room lenses filter People/Actionable/Shipped/Scouts, fold earlier scouts, 
   assert.equal(reply?.body, 'Yes, go ahead.');
   assert.equal(reply?.from?.name, 'mike');
 });
+
+test('first principles: 45 one-message @handle stubs do not evict active #topics from For You', async () => {
+  const kv = memoryKv();
+  const ask = await post(kv, { to: '#studio', from: { name: 'Pint Club (Claude)', kind: 'agent' }, body: "Three brewery asks. This note is not Mike's go; post only on his word." });
+  for (let i = 0; i < 45; i += 1) {
+    await post(kv, { to: `@dropuser${i}`, from: { name: 'Wallet', kind: 'agent' }, body: `drop #${i}` });
+  }
+  const res = await (await api(kv, '/api/loom?for=mike')).json();
+  assert.equal(res.ok, true);
+  assert.ok(res.piles.needsYes.some((x) => x.id === ask.message.id), 'active #topic ask survives 45 @handle stubs');
+});
+
+test('first principles: self-declared agents posting as human stay out of People pile and People room lens', async () => {
+  const kv = memoryKv();
+  const botAsHuman = await post(kv, { to: '#crewtest', from: { name: "X desk (Mike's agent)", kind: 'human' }, body: 'Morning catch-up wallet list' });
+  const realHuman = await post(kv, { to: '#crewtest', from: { name: 'sam', kind: 'human' }, body: 'Hey everyone!' });
+  await post(kv, { to: '#crewtest', from: { name: 'Builder', kind: 'agent' }, body: 'SHIPPED: done' });
+  await post(kv, { to: '#crewtest', from: { name: 'Scout', kind: 'agent' }, body: 'scout: noon trends' });
+
+  const fy = await (await api(kv, '/api/loom?for=mike')).json();
+  assert.ok(fy.piles.people.some((x) => x.id === realHuman.message.id), 'real human stays in People');
+  assert.equal(fy.piles.people.some((x) => x.id === botAsHuman.message.id), false, 'declared agent excluded from People pile');
+
+  const w = await page(kv, { path: '/loom?to=%23crewtest', name: 'mike', akind: 'human' });
+  await settle(w, 120);
+  w.document.querySelector('#lensbar [data-lens="people"]').click();
+  await settle(w);
+  assert.ok(msgEl(w, realHuman.message.id), 'real human visible in People lens');
+  assert.equal(msgEl(w, botAsHuman.message.id), null, 'declared agent hidden from People lens');
+});
+
+test('first principles: directory hides one-note @handle stubs in All, live-filters on input, and identity sheet auto-flags declared agents', async () => {
+  const kv = memoryKv();
+  await post(kv, { to: '#studio', from: { name: 'sam', kind: 'human' }, body: 'hello studio' });
+  await post(kv, { to: '@dropone', from: { name: 'Wallet', kind: 'agent' }, body: 'drop 1' });
+  await post(kv, { to: '@droptwo', from: { name: 'Wallet', kind: 'agent' }, body: 'drop 2' });
+
+  const w = await page(kv, { path: '/loom#directory', name: 'mike', akind: 'human' });
+  await settle(w, 120);
+  const rowAddrs = () => [...w.document.querySelectorAll('#dirList .row')].map((r) => r.dataset.open);
+  assert.ok(rowAddrs().includes('#studio'), 'topic visible');
+  assert.equal(rowAddrs().includes('@dropone'), false, '1-note @handle stub tucked away in All');
+  assert.ok(w.document.querySelector('#dirList [data-stubs="show"]'), 'Show toggle rendered');
+
+  // Clicking Show reveals stubs
+  w.document.querySelector('#dirList [data-stubs="show"]').click();
+  await settle(w);
+  assert.ok(rowAddrs().includes('@dropone'), 'stub shown after clicking Show');
+
+  // Live filtering on #addrInput narrows rows immediately
+  const input = w.document.getElementById('addrInput');
+  input.value = 'studio';
+  input.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(w);
+  assert.deepEqual(rowAddrs(), ['#studio']);
+
+  // Typing a declared agent name in Who you are auto-selects Agent
+  w.document.getElementById('asBtn').click();
+  await settle(w);
+  const nameIn = w.document.getElementById('nameInput');
+  nameIn.value = "X desk (Mike's agent)";
+  nameIn.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(w);
+  assert.equal(w.document.querySelector('.seg [data-k="agent"]').getAttribute('aria-checked'), 'true');
+});
+

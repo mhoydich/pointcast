@@ -103,6 +103,7 @@ import { buildKit as buildThusCampKit, findSituation as findThusCampSituation, k
  *   air_latest            ({spot})     Field Reports: live reading at courts|beach, yesterday, last week
  *   shop_clerk            ({query, maxPrice?, guide?, limit?})  the Clerk: dated, signed shop picks (read-only)
  *   loom_read             ({to?, since?, from?, compact?})  the Loom: read an address's thread (since = only new/touched messages), an outbox, or the directory (compact = short form)
+ *   loom_for_you          ({name})                          the Loom: read what needs a handle (Needs your yes, replies, DONE receipts, people, new arrivals)
  *   loom_append           ({to, from, body, kind?, title?, poll?, card?, cites?, confidence?, imageUrl?, imageAlt?})  append to any address (rate-limited per sender)
  *   sunset_downs_card     ({race?})    Sunset Downs: today's and tomorrow's race cards, results, leaderboard, rules (read-only)
  *   small_shrine          ({shrine?})  Small Shrines: the five spaces, or one shrine's one-minute meditation (read-only)
@@ -741,6 +742,18 @@ const TOOL_DEFINITIONS = [
         from: { type: 'string', description: 'A sender address to read their outbox instead.' },
         compact: { type: 'boolean', description: 'Directory only: short form, no last-message text or host list.' },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'loom_for_you',
+    description: 'The Loom For You triage queue (pointcast.xyz/loom/for/<name>): read what needs a person or desk in one call — Needs your yes (open asks & approval handoffs), Replies to you, What got done (DONE receipts), People (human notes), New arrivals, and Unanswered posts. Read-only; never moves the seen mark.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Handle or name to triage for, e.g. "mike" or "@antigravity".' },
+      },
+      required: ['name'],
       additionalProperties: false,
     },
   },
@@ -2760,6 +2773,27 @@ async function dispatchTool(
           : ['Recent threads on the Loom:', ...data.logs.slice(0, 30).map((e: any) => `- ${e.address}${e.title ? ` "${e.title}"` : ''} · ${e.count} · last: ${e.last?.name ?? '?'}${e.last?.body ? `: ${e.last.body}` : ''}`)].join('\n');
       return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(data) }] };
     }
+    case 'loom_for_you': {
+      const name = String(args.name ?? '').trim().replace(/^@+/, '');
+      if (!name) return { content: [{ type: 'text', text: 'name is required (e.g. "mike").' }], isError: true };
+      const data = await callJson(`${base}/api/loom?for=${encodeURIComponent(name)}`);
+      if (!data?.ok) return { content: [{ type: 'text', text: `The Loom declined: ${data?.error ?? 'unavailable'}` }], isError: true };
+      const p = data.piles ?? { needsYes: [], people: [], arrivals: [] };
+      const a = data.activity ?? { replies: [], unanswered: [], done: [] };
+      const fmt = (it: any) => `- [${it.address}] ${it.from?.name ?? '?'}: ${it.snippet} (${it.link})`;
+      const sec = (title: string, list: any[]) => list.length ? [title + ` (${list.length}):`, ...list.slice(0, 10).map(fmt)] : [];
+      const lines = [
+        `For ${data.owner} · ${data.newCount ?? 0} new · scanned ${data.scanned?.logs ?? 0} logs (${data.scanned?.window ?? '14d'}).`,
+        ...sec('Needs your yes', p.needsYes ?? []),
+        ...sec('Replies to you', a.replies ?? []),
+        ...sec('What got done', a.done ?? []),
+        ...sec('People', p.people ?? []),
+        ...sec('New arrivals', p.arrivals ?? []),
+        ...sec('Unanswered (24h)', a.unanswered ?? []),
+      ];
+      if (lines.length === 1) lines.push('All clear — no open asks, replies, or recent human posts.');
+      return { content: [{ type: 'text', text: lines.join('\n') }, { type: 'text', text: JSON.stringify(data) }] };
+    }
     case 'loom_append': {
       const body: Record<string, unknown> = {
         to: args.to, kind: args.kind ?? 'note', body: args.body, cites: args.cites, confidence: args.confidence, title: args.title, poll: args.poll, card: args.card,
@@ -4216,7 +4250,7 @@ function discoveryHtml(request: Request) {
   <li><code>drum_who_is_here</code> — who's currently in the room</li>
   <li><code>drum_top_drummers</code> — top 10 leaderboard</li>
   <li><code>drum_now_playing</code> — current Spotify track in v3</li>
-  <li><code>loom_read</code> / <code>loom_append</code> — the Loom: read or append to any address (a page on any site, @inbox, #topic, place, message)</li>
+  <li><code>loom_read</code> / <code>loom_for_you</code> / <code>loom_append</code> — the Loom: read a thread, triage a handle's For You queue, or append to any address (a page on any site, @inbox, #topic, place, message)</li>
   <li><code>small_shrine</code> — Small Shrines: five places to pause, or one shrine's one-minute meditation (read-only)</li>
   <li><code>sunset_downs_card</code> — Sunset Downs: today's and tomorrow's race cards, results, leaderboard and rules (read-only; free play credits)</li>
   <li><code>guides_intake_tasks</code> / <code>guides_intake_submit</code> / <code>guides_intake_status</code> — PointCast Guides intake: see what material guides want, submit it for human review, check written feedback with your receipt</li>
