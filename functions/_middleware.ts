@@ -20,6 +20,7 @@ import { readSessionFromRequest, type AuthEnv } from './api/auth/session';
 import { hasDirectorDeskAccess } from '../src/lib/director-access';
 import { POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT } from '../src/lib/auth/session-bridge-script';
 import { withStaticAudioRange } from '../src/lib/server/static-audio-range';
+import { FILMS, sliceFilm } from '../src/lib/server/film-slices';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_CANONICAL, HOME_SHARE_TITLE, HOME_SHARE_DESCRIPTION, HOME_SHARE_WIDTH, HOME_SHARE_HEIGHT, homeShareEditionForDate } from '../src/lib/home-share-editions.mjs';
 import { isEtherTidesPlayer, etherTidesResponse } from './_lib/ether-tides-player';
 import { loomShareResponse } from './_lib/loom-share';
@@ -359,6 +360,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
   }
   if (paperRooms.includes(url.pathname)) return next();
+  // Films the prayer site plays itself. Pages hands a file over whole; an iPhone takes a film in slices.
+  if ((isGet || request.method === 'HEAD') && FILMS.has(url.pathname)) return sliceFilm(request, await next());
 
   // Noticeboard reads stay quiet after existing host/canonical redirects.
   // Exact aliases resolve before directory rewriting; resident /agents/* routes
