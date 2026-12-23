@@ -384,6 +384,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // Tell-two links carry three people's names and bring their own card
   // (functions/two/[[path]].ts). Same reason: no visit log, no rewriting.
   if (url.pathname.startsWith('/two/')) return next();
+  // Business card links (functions/printer/[[path]].ts): the same, for one name.
+  if (url.pathname.startsWith('/printer/')) return next();
 
   // Generic trailing-slash rewrite — applies to ANY path that
   //   • is a GET asking for HTML
