@@ -69,8 +69,9 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pray/lobby/', 'weekly', '0.8'],
   // Served by Pages Functions, so no build step knows about them.
   ['https://pointcast.xyz/2027/', 'monthly', '0.9'],
-  ['https://pointcast.xyz/agent-economy/', 'monthly', '0.9'],
-  ['https://pointcast.xyz/agent-economy.json', 'monthly', '0.8'],
+  ['https://pointcast.xyz/agent-economy/', 'weekly', '0.9'],
+  ['https://pointcast.xyz/agent-economy/calls/', 'weekly', '0.85'],
+  ['https://pointcast.xyz/agent-economy.json', 'weekly', '0.8'],
   ['https://pointcast.xyz/saturday/', 'weekly', '0.8'],
   ['https://pointcast.xyz/courier/', 'monthly', '0.7'],
   ['https://pointcast.xyz/radius/', 'weekly', '0.8'],
