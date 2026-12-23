@@ -16,7 +16,8 @@ export const FALLBACK_CARD = '/images/og/og-home-v5.png';
 
 let wasmReady: Promise<void> | undefined;
 
-export async function renderPng(svg: string): Promise<Uint8Array> {
+/** `extraFonts` is for a card that letters itself in something other than Inter or JetBrains Mono. */
+export async function renderPng(svg: string, extraFonts: Uint8Array[] = []): Promise<Uint8Array> {
   // One module instance per isolate; resvg rejects a second initialisation.
   wasmReady ??= initWasm(wasm).catch((error) => {
     // A warm isolate that already initialised the module is ready; anything else retries next time.
@@ -29,7 +30,7 @@ export async function renderPng(svg: string): Promise<Uint8Array> {
     fitTo: { mode: 'width', value: 1200 },
     font: {
       loadSystemFonts: false,
-      fontBuffers: [new Uint8Array(interFont), new Uint8Array(jetBrainsMonoFont)],
+      fontBuffers: [new Uint8Array(interFont), new Uint8Array(jetBrainsMonoFont), ...extraFonts],
       defaultFontFamily: 'Inter',
       sansSerifFamily: 'Inter',
       monospaceFamily: 'JetBrains Mono Variable',
