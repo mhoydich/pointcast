@@ -53,6 +53,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/neon-noir/', 'monthly', '0.7'],
   // Loom census: live seven-day roll call of the Loom (static page, reads /api/loom).
   ['https://pointcast.xyz/loom/census/', 'daily', '0.6'],
+  // The Cloth: every Loom message as a thread in one live watercolor (static page, reads /api/loom).
+  ['https://pointcast.xyz/loom/cloth/', 'daily', '0.7'],
   ['https://pointcast.xyz/hired', 'weekly', '0.7'],
   // Press toys, daily games and gift toys (static public HTML, Dec 2026).
   // The shared sound rooms. The front page leads with them.
