@@ -114,7 +114,7 @@ test('door: prayer links, four intentions, day marks, at most eight rooms, signa
   for (const h of ['./fire/', './bell/', './sit/', './good-fortune/', './good-fortune/collection/']) assert.ok(d.includes(`href="${h}"`), h);
   assert.ok(pages['public/pray/good-fortune/index.html'].includes('href="./collection/"'));
   for (const i of ['thanks', 'asking', 'someone', 'remembering']) assert.ok(d.includes(`data-i="${i}"`), i);
-  const rooms = d.match(/href="https:\/\/pointcast\.xyz\/[^"]+"/g) || [];
+  const rooms = [...d.matchAll(/<a\b[^>]*\s(href="https:\/\/pointcast\.xyz\/[^"]+")/g)].map((m) => m[1]);
   assert.ok(rooms.length > 0 && rooms.length <= 8);
   for (const r of rooms) {
     const slug = r.slice('href="https://pointcast.xyz/'.length, -1);
@@ -122,6 +122,22 @@ test('door: prayer links, four intentions, day marks, at most eight rooms, signa
   }
   assert.ok(d.includes('Made by Mike Hoydich and Claude'));
   for (const [p, html] of Object.entries(pages)) if (p !== 'public/pray/index.html') assert.ok(!html.includes('Mike Hoydich'), p);
+});
+
+test('front page: one day in four hours, each with its picture, and it opens on the hour it is', () => {
+  const d = pages['public/pray/index.html'];
+  const css = read('public/pray/door.css');
+  for (const hour of ['dawn', 'day', 'dusk', 'night']) {
+    assert.equal(d.split(`data-h="${hour}"`).length, 2, hour);
+    assert.ok(existsSync(new URL(`public/pray/media/sky-${hour}.webp`, root)), hour);
+  }
+  assert.equal((d.match(/<i style="--x:[0-3];--y:[0-3]"><\/i>/g) || []).length, 16, 'sixteen room pictures');
+  for (const m of css.matchAll(/url\(([^)]+)\)/g)) assert.ok(existsSync(new URL('public/pray/' + m[1], root)), m[1]);
+  // every room that has its own folder here can be reached from the front page
+  const dirs = readdirSync(new URL('public/pray/', root)).filter((n) => existsSync(new URL(`public/pray/${n}/index.html`, root)));
+  for (const n of dirs) assert.ok(d.includes(`href="./${n}/"`), n);
+  const hrefs = [...d.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(hrefs).size, hrefs.length, 'no room listed twice');
 });
 
 test('every room: the full list lives on its own page, and each room exists', () => {
