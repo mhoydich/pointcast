@@ -8,6 +8,11 @@ name: Deploy PointCast to Cloudflare Pages
 # with wrangler, and smoke-tested on https://pointcast.xyz. A green run means
 # that commit is live.
 #
+# Cloudflare Pages accepts at most 20,000 files in one deployment on the
+# current plan. scripts/pages-file-budget.mjs counts dist before the upload and
+# puts the count, the room left and the largest folders in the run summary,
+# with a warning from 18,000 files (docs/OPERATIONS.md, section 3).
+#
 # The CLOUDFLARE_API_TOKEN repository secret has been set since early Nov 2026.
 # If it ever goes missing, the build and gate still run and the deploy and
 # smoke steps are skipped with a "Not deployed" warning.
@@ -71,6 +76,23 @@ jobs:
           [ "$files" -ge 3000 ] || { echo "::error title=Gate::Only $files files in dist (need at least 3000). Not deploying."; exit 1; }
           echo "files=$files" >> "$GITHUB_OUTPUT"
 
+      # Hundreds of small files go into a few, so the upload stays far below
+      # Cloudflare's limit (docs/PACKS.md). Every address keeps working. If this
+      # fails, the build goes up as it is.
+      - name: Pack small files
+        id: pack
+        continue-on-error: true
+        run: node scripts/pack-dist.mjs dist
+
+      # Cloudflare reports its file limit only at upload. This counts first and
+      # says how much room is left and where the files are. It informs and never
+      # stops a deploy: over the limit the step shows red, the run carries on,
+      # and Cloudflare refuses the upload in the deploy step.
+      - name: Check the file count
+        id: budget
+        continue-on-error: true
+        run: node scripts/pages-file-budget.mjs dist
+
       - name: Check for the Cloudflare token
         id: token
         env:
@@ -131,15 +153,23 @@ jobs:
             exit 1
           fi
 
+      # Packed files are answered by a function, which the smoke test doesn't
+      # cover. This fetches two from every pack at their own addresses.
+      - name: Check packed files on pointcast.xyz
+        if: steps.token.outputs.present == 'true'
+        run: node scripts/pack-dist.mjs --live https://pointcast.xyz
+
       - name: Summary
         if: steps.token.outputs.present == 'true'
         env:
           FILES: ${{ steps.gate.outputs.files }}
+          NOTE: ${{ steps.budget.outputs.note }}
         run: |
           {
             echo "## Live: ${GITHUB_SHA::8}"
             echo ""
             echo "- Commit: \`${GITHUB_SHA}\`"
             echo "- Files in dist: ${FILES}"
+            [ -z "$NOTE" ] || echo "- Counted against the Cloudflare Pages file limit: ${NOTE}"
             echo "- Smoke test passed: /, /court/ and /blocks.json on https://pointcast.xyz returned 200."
           } >> "$GITHUB_STEP_SUMMARY"

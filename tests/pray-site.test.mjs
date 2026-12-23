@@ -216,6 +216,12 @@ test('weight: original rooms, individual experiences and the collection stay wit
   // The yoga book: one page of words, its data twice (script and JSON), and the code that runs it.
   const bookPrefix = new URL('public/pray/eighty-four/', root).pathname;
   let book = 0;
+  // The tune-up: seven flowers to tune by ear. It draws its own picture and makes its own sound.
+  const tunePrefix = new URL('public/pray/tune-up/', root).pathname;
+  let tune = 0;
+  // Quiet films: some play from here, some from YouTube, and only when somebody picks one.
+  const filmsPrefix = new URL('public/pray/films/', root).pathname;
+  let films = 0;
   // Candles and Beads are newer shared rooms, not part of the original set.
   const altarPrefixes = ['candles', 'beads'].map(s => new URL(`public/pray/${s}/`, root).pathname);
   let altars = 0;
@@ -228,6 +234,14 @@ test('weight: original rooms, individual experiences and the collection stay wit
   for (const file of files) {
     if (file.pathname.startsWith(bookPrefix)) {
       book += statSync(file).size;
+      continue;
+    }
+    if (file.pathname.startsWith(filmsPrefix)) {
+      films += statSync(file).size;
+      continue;
+    }
+    if (file.pathname.startsWith(tunePrefix)) {
+      tune += statSync(file).size;
       continue;
     }
     if (doorPaths.includes(file.pathname)) {
@@ -279,6 +293,13 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(glassArt > 0 && glassArt < 12 * 1024 * 1024, `Sea Glass artwork: ${glassArt} bytes`);
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
   assert.ok(book > 0 && book < 288 * 1024, `Eighty-Four: ${book} bytes`);
+  assert.ok(tune > 0 && tune < 56 * 1024, `The tune-up: ${tune} bytes`);
+  assert.ok(films > 0 && films < 32 * 1024, `Quiet films: ${films} bytes`);
+  // Pages takes files up to 25 MiB, and a film the page plays itself has to be there.
+  for (const [, film] of readFileSync(new URL('public/pray/films/films.js', root), 'utf8').matchAll(/src:'\.\/(media\/[\w-]+\.mp4)'/g)) {
+    const { size } = statSync(new URL(`public/pray/films/${film}`, root));
+    assert.ok(size > 1024 * 1024 && size < 25 * 1024 * 1024, `${film}: ${size} bytes`);
+  }
   assert.ok(altars < 96 * 1024, `Candles and Beads: ${altars} bytes`);
   assert.ok(door > 0 && door < 48 * 1024, `front page: ${door} bytes`);
   // covers plus one animated share card (GIF, under 3 MB) per room

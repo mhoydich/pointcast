@@ -53,6 +53,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/neon-noir/', 'monthly', '0.7'],
   // Loom census: live seven-day roll call of the Loom (static page, reads /api/loom).
   ['https://pointcast.xyz/loom/census/', 'daily', '0.6'],
+  // The Cloth: every Loom message as a thread in one live watercolor (static page, reads /api/loom).
+  ['https://pointcast.xyz/loom/cloth/', 'daily', '0.7'],
   ['https://pointcast.xyz/hired', 'weekly', '0.7'],
   // Press toys, daily games and gift toys (static public HTML, Dec 2026).
   // The shared sound rooms. The front page leads with them.
@@ -67,6 +69,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pray/lobby/', 'weekly', '0.8'],
   // Served by Pages Functions, so no build step knows about them.
   ['https://pointcast.xyz/2027/', 'monthly', '0.9'],
+  ['https://pointcast.xyz/agent-economy/', 'monthly', '0.9'],
+  ['https://pointcast.xyz/agent-economy.json', 'monthly', '0.8'],
   ['https://pointcast.xyz/saturday/', 'weekly', '0.8'],
   ['https://pointcast.xyz/courier/', 'monthly', '0.7'],
   ['https://pointcast.xyz/radius/', 'weekly', '0.8'],
@@ -80,6 +84,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/toys/press/pairs/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/one-line/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/cairn/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/toys/press/last-stone/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/money/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/stillness/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/press/ladder/', 'monthly', '0.7'],
@@ -95,6 +100,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/toys/plate-es1/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/lax-south/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/every-park/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/toys/dozen-dial/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/sakbe/', 'daily', '0.7'],
   ['https://pointcast.xyz/toys/pop-note/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/pass-the-froggo/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/town-pop/', 'daily', '0.75'],
@@ -546,6 +553,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pray/sky-mint/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/open/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/eighty-four/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/tune-up/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/films/', 'weekly', '0.8'],
   ['https://pointcast.xyz/pray/year/', 'monthly', '0.7'],
   ['https://pointcast.xyz/baby-bonfire/prayer/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/hearth-kit/', 'weekly', '0.8'],

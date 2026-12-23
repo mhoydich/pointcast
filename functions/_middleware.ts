@@ -20,6 +20,7 @@ import { readSessionFromRequest, type AuthEnv } from './api/auth/session';
 import { hasDirectorDeskAccess } from '../src/lib/director-access';
 import { POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT } from '../src/lib/auth/session-bridge-script';
 import { withStaticAudioRange } from '../src/lib/server/static-audio-range';
+import { FILMS, sliceFilm } from '../src/lib/server/film-slices';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_CANONICAL, HOME_SHARE_TITLE, HOME_SHARE_DESCRIPTION, HOME_SHARE_WIDTH, HOME_SHARE_HEIGHT, homeShareEditionForDate } from '../src/lib/home-share-editions.mjs';
 import { isEtherTidesPlayer, etherTidesResponse } from './_lib/ether-tides-player';
 import { loomShareResponse } from './_lib/loom-share';
@@ -348,7 +349,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
   // Independent paper rooms omit visit logging, session injection and global
   // HTML transforms. Neighboring routes retain their existing behavior.
-  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/stretch/', '/pray/giant-flame/', '/pray/garden/', '/pray/garden/koi/', '/pray/garden/rain/', '/pray/garden/train/', '/pray/garden/moon/', '/pray/garden/flame/', '/pray/lotus/', '/pray/open/', '/pray/eighty-four/'];
+  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/stretch/', '/pray/giant-flame/', '/pray/garden/', '/pray/garden/koi/', '/pray/garden/rain/', '/pray/garden/train/', '/pray/garden/moon/', '/pray/garden/flame/', '/pray/lotus/', '/pray/open/', '/pray/eighty-four/', '/pray/tune-up/', '/pray/films/'];
   if (isGet || request.method === 'HEAD') {
     for (const room of paperRooms) {
       if ([room.slice(0, -1), room.slice(0, -1) + '.html', room + 'index', room + 'index.html'].includes(url.pathname)) {
@@ -359,6 +360,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
   }
   if (paperRooms.includes(url.pathname)) return next();
+  // Films the prayer site plays itself. Pages hands a file over whole; an iPhone takes a film in slices.
+  const film = isGet || request.method === 'HEAD' ? FILMS.get(url.pathname) : undefined;
+  if (film) {
+    const assets = (env as unknown as { ASSETS: { fetch: (r: Request) => Promise<Response> } }).ASSETS;
+    return sliceFilm(request, await assets.fetch(new Request(new URL(film.file, url.origin).toString(), request)), film.bytes);
+  }
 
   // Noticeboard reads stay quiet after existing host/canonical redirects.
   // Exact aliases resolve before directory rewriting; resident /agents/* routes

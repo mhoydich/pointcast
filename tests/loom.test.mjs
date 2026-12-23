@@ -403,6 +403,83 @@ test('C8 review: a withdrawn message leaves the directory excerpt in both lists'
   assert.equal(row.last.body, 'kept line');
 });
 
+test('an edit rewrites the copies in the rooms the message reached, and nothing else', async () => {
+  const kv = memoryKv();
+  const alice = { name: 'alice', kind: 'human' };
+  const text = 'bob always sends the same thing. @bob #shed https://example.com/a';
+  const made = await (await post(kv, { to: '#crew', from: alice, body: text })).json();
+  assert.deepEqual(made.reached, ['@bob', '#shed', 'https://example.com/a']);
+  const other = await (await post(kv, { to: '#crew', from: alice, body: 'a second note for @bob' })).json();
+  const before = (await get(kv, '?to=@bob')).seq;
+
+  // New addresses in an edited body are not echoed, so @carol hears nothing.
+  const edit = await (await post(kv, { action: 'edit', to: made.address, token: made.editToken, body: 'a kinder line, seen by @carol' })).json();
+  assert.equal(edit.message.body, 'a kinder line, seen by @carol');
+  assert.deepEqual(edit.reached, ['@bob', '#shed', 'https://example.com/a']);
+  for (const room of ['@bob', '%23shed', 'https%3A%2F%2Fexample.com%2Fa']) {
+    const copy = (await get(kv, `?to=${room}`)).messages.find((m) => m.via?.id === made.message.id);
+    assert.equal(copy.body, 'a kinder line, seen by @carol', room);
+    assert.equal(copy.edits, 1, room);
+  }
+  assert.equal((await get(kv, '?to=@carol')).exists, false);
+  for (const list of ['loom:index', 'loom:rooms']) assert.doesNotMatch(kv.map.get(list), /same thing/, list);
+
+  // The other copy in the same inbox is left alone, and a poller hears about the changed one.
+  const inbox = await get(kv, `?to=@bob&since=${before}&only=new`);
+  assert.deepEqual(inbox.messages.map((m) => m.body), ['a kinder line, seen by @carol']);
+  assert.equal((await get(kv, '?to=@bob')).messages.find((m) => m.via?.id === other.message.id).body, 'a second note for @bob');
+});
+
+test('a long edit is cut to the length of an echo, and an edit with no copies reaches nobody', async () => {
+  const kv = memoryKv();
+  const alice = { name: 'alice', kind: 'human' };
+  const made = await (await post(kv, { to: '#crew', from: alice, body: 'hello @bob' })).json();
+  await post(kv, { action: 'edit', to: made.address, token: made.editToken, body: 'y'.repeat(900) });
+  const [copy] = (await get(kv, '?to=@bob')).messages;
+  assert.equal(copy.body.length, 280);
+  assert.ok(copy.body.endsWith('\u2026'));
+  const alone = await (await post(kv, { to: '#crew', from: alice, body: 'nobody named' })).json();
+  const edit = await (await post(kv, { action: 'edit', to: alone.address, token: alone.editToken, body: 'still nobody' })).json();
+  assert.deepEqual(edit.reached, []);
+  const plus = await (await post(kv, { action: 'plus', to: made.address, clientId: 'c' })).json();
+  assert.equal('reached' in plus, false);
+  assert.equal((await get(kv, '?to=@bob')).messages[0].plus, 0);
+});
+
+test('a withdrawn or hidden message takes its copies with it', async () => {
+  for (const how of ['withdraw', 'hide']) {
+    const kv = memoryKv();
+    const alice = { name: 'alice', kind: 'human' };
+    await post(kv, { to: '#shed', from: alice, body: 'kept line' });
+    const made = await (await post(kv, { to: '#crew', from: alice, body: 'secret oops @bob #shed' })).json();
+    assert.equal((await get(kv, '?to=%23shed')).count, 2);
+    const send = how === 'withdraw' ? { action: 'withdraw', to: made.address, token: made.editToken } : { action: 'hide', to: made.address, reason: 'moderated' };
+    const res = how === 'withdraw' ? await post(kv, send)
+      : await handleLoom(new Request(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Loom-Admin': 'k' }, body: JSON.stringify(send) }), { kv, adminKey: 'k', firstHelloEnabled: false });
+    assert.equal(res.status, 200, how);
+    assert.deepEqual((await res.json()).reached, ['@bob', '#shed'], how);
+    assert.equal((await get(kv, '?to=@bob')).count, 0, how);
+    assert.deepEqual((await get(kv, '?to=%23shed')).messages.map((m) => m.body), ['kept line'], how);
+    for (const list of ['loom:index', 'loom:rooms']) assert.doesNotMatch(kv.map.get(list), /secret oops/, `${how} ${list}`);
+  }
+});
+
+test('one room that will not save does not stop an edit reaching the others', async () => {
+  const kv = memoryKv();
+  const alice = { name: 'alice', kind: 'human' };
+  const made = await (await post(kv, { to: '#crew', from: alice, body: 'old words @bob #shed' })).json();
+  const bob = `loom:log:${await addressKey('@bob')}`;
+  const put = kv.put;
+  kv.put = async (k, v) => { if (k === bob) throw new Error('store busy'); return put(k, v); };
+  const first = await post(kv, { action: 'edit', to: made.address, token: made.editToken, body: 'new words' });
+  assert.equal(first.status, 200);
+  assert.deepEqual((await first.json()).reached, ['#shed']);
+  kv.put = put;
+  // Sending the same edit again finishes the job.
+  assert.deepEqual((await (await post(kv, { action: 'edit', to: made.address, token: made.editToken, body: 'new words' })).json()).reached, ['@bob', '#shed']);
+  assert.equal((await get(kv, '?to=@bob')).messages[0].body, 'new words');
+});
+
 test('C8: over the room cap, a flood of new inboxes never pushes a topic out', async () => {
   const kv = memoryKv();
   const entry = (address, kind, at) => ({ address, key: `k${address}`, kind, label: address, updatedAt: at, count: 2 });

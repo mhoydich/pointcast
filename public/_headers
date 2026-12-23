@@ -1,10 +1,19 @@
 # Cloudflare Pages headers.
 #
-# HTML: no-store so returning visitors do not get a stale shell from
+# Cloudflare reads the first 100 rules in this file and ignores the rest
+# without a word (tests/headers.test.mjs counts them). Before adding one,
+# see whether a rule with a * already covers it.
+#
+# Pages: no-store so returning visitors do not get a stale shell from
 # Chrome's normal navigation cache. The home page embeds fresh content
 # like presence, race state, daily blocks, and visits; Cmd+Shift+R should
-# not be required to see the current front door. Bundled JS/CSS have
-# content-hashed filenames so they can still be cached forever.
+# not be required to see the current front door. Every page's address ends
+# in a slash, so the rule for pages is /*/ (and / for the front door).
+#
+# Everything else: no-cache. A browser keeps the file and asks whether it
+# changed, every time. A new picture shows at once, and an old one is not
+# downloaded again. Bundled JS/CSS have content-hashed filenames so they
+# can be cached forever.
 #
 # Long-cache the OG image. iMessage's LinkPresentation will occasionally
 # fail to show a preview if the image response has ambiguous caching.
@@ -12,17 +21,23 @@
 # same bytes indefinitely; we bust by changing the filename when the
 # asset actually changes.
 
-/
-  Link: <https://pointcast.xyz/llms.txt>; rel="describedby"; type="text/plain"
-  Link: <https://pointcast.xyz/agents.json>; rel="alternate"; type="application/json"
-  Link: <https://pointcast.xyz/.well-known/agents.json>; rel="alternate"; type="application/json"
-
 /*
-  Cache-Control: no-store, max-age=0
+  Cache-Control: no-cache
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
+
+/*/
+  ! Cache-Control
+  Cache-Control: no-store, max-age=0
+
+/
+  Link: <https://pointcast.xyz/llms.txt>; rel="describedby"; type="text/plain"
+  Link: <https://pointcast.xyz/agents.json>; rel="alternate"; type="application/json"
+  Link: <https://pointcast.xyz/.well-known/agents.json>; rel="alternate"; type="application/json"
+  ! Cache-Control
+  Cache-Control: no-store, max-age=0
 
 # Family Room: the family's Grok bots chat here. Kept off search engines.
 /family-room/*
@@ -307,15 +322,13 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-/images/og-home-v3.png
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-home-v3.svg
+/images/og-*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
 
 /images/og/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
 
@@ -333,52 +346,14 @@
   Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=604800
 
 /images/second-shift/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
 
 # Legacy v2 — kept served for any stale shares. Safe to drop after a few weeks.
-/images/og-home-v2.png
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-home-v2.svg
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-drum.png
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-drum.svg
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-collect.png
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-collect.svg
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-about.png
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-about.svg
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
 # Keep the legacy default served — existing shared links may reference it.
-/images/og-default.png
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
-/images/og-default.svg
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
-
 /images/morning-ocean/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
 
@@ -413,6 +388,7 @@
 # week. Short enough to refresh when we re-run fetch-market.mjs, long
 # enough that Cloudflare's edge does the heavy lifting.
 /images/tokens/*
+  ! Cache-Control
   Cache-Control: public, max-age=604800
 /ues/radius.json
   Access-Control-Allow-Origin: *
@@ -458,23 +434,11 @@
   ! Cache-Control
   Cache-Control: public, max-age=86400
 
-/spaceship-gardens.json
-  Content-Type: application/json; charset=utf-8
-  Access-Control-Allow-Origin: *
-
 # September 14 original artwork and complete download set.
 /downloads/coastal-camps/*
   Content-Disposition: attachment
   ! Cache-Control
   Cache-Control: public, max-age=86400
-
-/downloads/2026-09-14.json
-  Content-Type: application/json; charset=utf-8
-  Access-Control-Allow-Origin: *
-
-/downloads.json
-  Content-Type: application/json; charset=utf-8
-  Access-Control-Allow-Origin: *
 
 # Hummingbird originals and three download bundles.
 /downloads/hummingbirds/*
@@ -520,17 +484,7 @@
   ! Cache-Control
   Cache-Control: public, max-age=300
 
-/atlas.json
-  Access-Control-Allow-Origin: *
-  Access-Control-Allow-Methods: GET, OPTIONS
-  Cache-Control: public, max-age=300
-
-/atlas/index.json
-  Access-Control-Allow-Origin: *
-  Access-Control-Allow-Methods: GET, OPTIONS
-  Cache-Control: public, max-age=300
-
-/atlas/schema.json
+/atlas*.json
   Access-Control-Allow-Origin: *
   Access-Control-Allow-Methods: GET, OPTIONS
   Cache-Control: public, max-age=300

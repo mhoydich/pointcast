@@ -1,0 +1,358 @@
+---
+/**
+ * /receipt — Bell Labs thermal-paper receipt printer.
+ * Renders a crisp 2x PNG on canvas in the browser; shareable via URL hash.
+ */
+import BlockLayout from '../layouts/BlockLayout.astro';
+---
+
+<BlockLayout
+  title="Receipt Printer"
+  description="Print a crisp Bell Labs thermal-paper receipt for a small moment — download a 2x PNG or send it as a link."
+  themeColor="#0055A4"
+  showNetworkStrip={false}
+  hideAds={true}
+>
+  <div class="rc-wrap" data-receipt-printer>
+    <header class="rc-head">
+      <a class="rc-back" href="/">← PointCast</a>
+      <span class="rc-kicker">UTILITY · THERMAL RECEIPT PRINTER</span>
+    </header>
+
+    <section class="rc-intro">
+      <h1>Receipt Printer</h1>
+      <p>Log a small moment — a coffee, a game score, a walk — and print a crisp thermal-paper PNG.</p>
+    </section>
+
+    <div class="rc-layout">
+      <form class="rc-form" id="rc-form" autocomplete="off">
+        <label class="rc-field">
+          <span>HEADER / PLACE</span>
+          <input id="rc-title" type="text" maxlength="32" value="POINTCAST · EL SEGUNDO" />
+        </label>
+
+        <label class="rc-field">
+          <span>SUBHEADER</span>
+          <input id="rc-sub" type="text" maxlength="40" value="33.92°N 118.42°W · STATION 01" />
+        </label>
+
+        <label class="rc-field">
+          <span>ITEMS (ONE PER LINE · USE | FOR RIGHT COLUMN)</span>
+          <textarea id="rc-lines" rows="5">Blue Butterfly coffee | 07:40
+El Porto glass check | CLEAR
+Court 2 pickleball | 11-9
+Sunset walk | FREE</textarea>
+        </label>
+
+        <label class="rc-field">
+          <span>FOOTER NOTE</span>
+          <input id="rc-foot" type="text" maxlength="44" value="A GARDEN IS SLOW ON PURPOSE." />
+        </label>
+
+        <div class="rc-actions">
+          <button type="button" class="rc-btn rc-btn--primary" id="rc-download">Download PNG ↓</button>
+          <button type="button" class="rc-btn" id="rc-copy">Copy link</button>
+        </div>
+        <p class="rc-status" id="rc-status" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="rc-preview-col">
+        <canvas id="rc-canvas" width="640" height="840" aria-label="Rendered thermal receipt"></canvas>
+      </div>
+    </div>
+  </div>
+</BlockLayout>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector('[data-receipt-printer]');
+    if (!root || root.dataset.ready === 'true') return;
+    root.dataset.ready = 'true';
+
+    const titleEl = document.getElementById('rc-title');
+    const subEl = document.getElementById('rc-sub');
+    const linesEl = document.getElementById('rc-lines');
+    const footEl = document.getElementById('rc-foot');
+    const canvas = document.getElementById('rc-canvas');
+    const dlBtn = document.getElementById('rc-download');
+    const copyBtn = document.getElementById('rc-copy');
+    const statusEl = document.getElementById('rc-status');
+
+    const dateStamp = () => {
+      try {
+        return new Intl.DateTimeFormat('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'America/Los_Angeles',
+        }).format(new Date()) + ' PT';
+      } catch {
+        return new Date().toISOString().slice(0, 16);
+      }
+    };
+
+    const drawReceipt = () => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const rawLines = (linesEl.value || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .slice(0, 10);
+
+      const W = 640;
+      const lineH = 38;
+      const H = Math.max(520, 340 + rawLines.length * lineH + 160);
+      canvas.width = W;
+      canvas.height = H;
+
+      // Crisp off-white thermal paper
+      ctx.fillStyle = '#faf8f3';
+      ctx.fillRect(0, 0, W, H);
+
+      // Top & bottom serrated receipt teeth
+      ctx.fillStyle = '#e6e2d8';
+      for (let x = 0; x < W; x += 20) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 10, 10);
+        ctx.lineTo(x + 20, 0);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x, H);
+        ctx.lineTo(x + 10, H - 10);
+        ctx.lineTo(x + 20, H);
+        ctx.fill();
+      }
+
+      const pad = 44;
+      let y = 58;
+
+      // Bell Labs 2x2 pixel beacon mark
+      ctx.fillStyle = '#0055a4';
+      ctx.fillRect(pad, y - 22, 11, 11);
+      ctx.fillStyle = '#111315';
+      ctx.fillRect(pad + 14, y - 22, 11, 11);
+      ctx.fillRect(pad, y - 8, 11, 11);
+      ctx.fillStyle = '#157a49';
+      ctx.fillRect(pad + 14, y - 8, 11, 11);
+
+      ctx.fillStyle = '#111315';
+      ctx.font = '600 22px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText((titleEl.value || 'POINTCAST').toUpperCase().slice(0, 32), pad + 38, y - 2);
+
+      y += 28;
+      ctx.fillStyle = '#555b62';
+      ctx.font = '500 15px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillText((subEl.value || '').toUpperCase().slice(0, 42), pad, y);
+
+      y += 26;
+      ctx.fillText(dateStamp().toUpperCase(), pad, y);
+
+      const rule = (yy) => {
+        ctx.strokeStyle = '#111315';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(pad, yy);
+        ctx.lineTo(W - pad, yy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+
+      y += 22;
+      rule(y);
+      y += 42;
+
+      ctx.font = '500 18px "JetBrains Mono", ui-monospace, monospace';
+      for (const row of rawLines) {
+        const [left, right] = row.split('|').map((s) => s.trim());
+        ctx.fillStyle = '#111315';
+        ctx.textAlign = 'left';
+        ctx.fillText((left || '').slice(0, 28), pad, y);
+        if (right) {
+          ctx.fillStyle = '#0055a4';
+          ctx.textAlign = 'right';
+          ctx.fillText(right.slice(0, 14), W - pad, y);
+        }
+        y += lineH;
+      }
+
+      y += 10;
+      rule(y);
+      y += 38;
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#111315';
+      ctx.font = '600 16px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillText(`ITEMS: ${String(rawLines.length).padStart(2, '0')}`, pad, y);
+      ctx.textAlign = 'right';
+      ctx.fillText('PAID: $0.00', W - pad, y);
+
+      y += 42;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#3c4248';
+      ctx.font = '500 14px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillText((footEl.value || '').toUpperCase().slice(0, 44), W / 2, y);
+
+      // Minimal barcode strip
+      y += 28;
+      const barW = W - pad * 2;
+      const seed = (titleEl.value + linesEl.value).length || 17;
+      ctx.fillStyle = '#111315';
+      let bx = pad;
+      for (let i = 0; bx < pad + barW - 4; i++) {
+        const w = ((i * 7 + seed) % 3) * 2 + 2;
+        if (i % 2 === 0) ctx.fillRect(bx, y, w, 34);
+        bx += w + 2;
+      }
+
+      y += 56;
+      ctx.fillStyle = '#6c727a';
+      ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillText('POINTCAST.XYZ/RECEIPT', W / 2, y);
+    };
+
+    if (location.hash && location.hash.length > 2) {
+      const p = new URLSearchParams(location.hash.slice(1));
+      if (p.get('t')) titleEl.value = p.get('t');
+      if (p.get('s')) subEl.value = p.get('s');
+      if (p.get('l')) linesEl.value = p.get('l');
+      if (p.get('f')) footEl.value = p.get('f');
+    }
+
+    for (const el of [titleEl, subEl, linesEl, footEl]) {
+      el.addEventListener('input', drawReceipt);
+    }
+
+    dlBtn.addEventListener('click', () => {
+      drawReceipt();
+      const a = document.createElement('a');
+      a.download = `pointcast-receipt-${Date.now().toString(36)}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      statusEl.textContent = 'PNG downloaded.';
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const p = new URLSearchParams();
+      p.set('t', titleEl.value);
+      p.set('s', subEl.value);
+      p.set('l', linesEl.value);
+      p.set('f', footEl.value);
+      const hash = '#' + p.toString();
+      history.replaceState(null, '', hash);
+      const url = `${location.origin}${location.pathname}${hash}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        statusEl.textContent = 'Receipt link copied.';
+      } catch {
+        statusEl.textContent = 'Link updated in your address bar.';
+      }
+    });
+
+    drawReceipt();
+  })();
+</script>
+
+<style>
+  :global(:root) {
+    --bl-bg: #f8f7f4;
+    --bl-surface: #ffffff;
+    --bl-ink: #111315;
+    --bl-ink-2: #3c4248;
+    --bl-muted: #5c636b;
+    --bl-rule: rgba(17, 19, 21, 0.14);
+    --bl-rule-strong: rgba(17, 19, 21, 0.78);
+    --bl-accent: #0055a4;
+    --bl-signal: #157a49;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root) {
+      --bl-bg: #0e1013;
+      --bl-surface: #15181d;
+      --bl-ink: #eceef2;
+      --bl-ink-2: #b4bcc5;
+      --bl-muted: #88929c;
+      --bl-rule: rgba(236, 238, 242, 0.14);
+      --bl-rule-strong: rgba(236, 238, 242, 0.34);
+      --bl-accent: #66aeff;
+      --bl-signal: #3cd083;
+    }
+  }
+  :global(html:has(.rc-wrap)),
+  :global(html:has(.rc-wrap) body) {
+    background: var(--bl-bg) !important;
+    color: var(--bl-ink) !important;
+  }
+  .rc-wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 18px clamp(16px, 4vw, 28px) 72px;
+    padding-right: max(clamp(16px, 4vw, 28px), 44px);
+    font-family: var(--pc-font-sans);
+  }
+  .rc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--bl-rule);
+    font: 500 11px/1 var(--pc-font-mono);
+    color: var(--bl-muted);
+  }
+  .rc-back { color: var(--bl-accent); text-decoration: none; }
+  .rc-kicker { letter-spacing: 0.08em; text-transform: uppercase; }
+  .rc-intro { padding: 28px 0 22px; border-bottom: 1px solid var(--bl-rule-strong); }
+  .rc-intro h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); font-weight: 500; letter-spacing: -0.03em; }
+  .rc-intro p { margin: 8px 0 0; color: var(--bl-ink-2); font-size: 15px; line-height: 1.5; }
+  .rc-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    gap: 32px;
+    padding-top: 24px;
+    align-items: start;
+  }
+  .rc-form { display: flex; flex-direction: column; gap: 18px; }
+  .rc-field { display: flex; flex-direction: column; gap: 6px; }
+  .rc-field span { font: 600 10.5px/1.2 var(--pc-font-mono); letter-spacing: 0.08em; color: var(--bl-muted); }
+  .rc-field input,
+  .rc-field textarea {
+    width: 100%;
+    padding: 9px 2px;
+    border: 0;
+    border-bottom: 1px solid var(--bl-rule-strong);
+    background: transparent;
+    color: var(--bl-ink);
+    font: 400 14.5px/1.45 var(--pc-font-mono);
+    resize: vertical;
+  }
+  .rc-field input:focus,
+  .rc-field textarea:focus { outline: none; border-bottom-color: var(--bl-accent); }
+  .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+  .rc-btn {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--bl-rule-strong);
+    background: transparent;
+    color: var(--bl-ink);
+    font: 500 12px/1 var(--pc-font-mono);
+    cursor: pointer;
+  }
+  .rc-btn--primary { background: var(--bl-ink); border-color: var(--bl-ink); color: var(--bl-bg); }
+  .rc-status { margin: 0; font: 500 12px/1.4 var(--pc-font-mono); color: var(--bl-signal); min-height: 18px; }
+  .rc-preview-col canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: 1px solid var(--bl-rule);
+  }
+  @media (max-width: 720px) {
+    .rc-layout { grid-template-columns: 1fr; }
+  }
+</style>
