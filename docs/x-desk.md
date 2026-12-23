@@ -23,20 +23,16 @@ The account owner decides which to rely on. Asking X for approval is the cautiou
 1. The X app already exists: **office noun desk** (app id 33773776) in [console.x.com](https://console.x.com).
    Check its **User authentication settings** say exactly:
    - App permissions: **Read and write**
-   - Type of app: **Web App, Automated App or Bot** (a confidential client)
+   - Type of app: **Native App** (a public client, so there is no client secret to paste anywhere)
    - Callback URI: `https://pointcast.xyz/api/x-desk/callback`
    - Website URL: `https://officenoun.xyz`
 
    Set a spending limit per billing cycle while you are there. OAuth 1.0a is not offered to apps made since
    December 1, 2026; the desk uses only OAuth 2.0 user context.
-2. In Cloudflare: Workers & Pages → `pointcast` → Settings → Variables and Secrets → Production.
-   Add the app's **OAuth 2.0** Client ID and Client Secret as two **Secrets** named
-   `X_DESK_CLIENT_ID` and `X_DESK_CLIENT_SECRET`.
-   Then redeploy: GitHub → Actions → "Deploy PointCast to Cloudflare Pages" → Run workflow.
-   Do not use `X_CLIENT_ID` / `X_CLIENT_SECRET`: those switch on PointCast's separate "Sign in with X".
-   The Client ID is the short one (34 characters). If the two go in the wrong way round, connect and status say so
-   and nothing is sent anywhere. Before 2026-12-23 13:05 Pacific they did not, and a swapped secret showed in the
-   connect link: if that ever happens, rotate the secret.
+2. Nothing to add in Cloudflare. The client id is public and lives in `functions/_lib/x-desk.mjs`.
+   The stored sign-in is locked with a key derived from `SPOTIFY_TOKEN_ENCRYPTION_KEY`, which production already has.
+   To give the desk a key of its own, add a secret named `X_DESK_TOKEN_KEY` (32 characters or more) and connect again.
+   `X_DESK_CLIENT_ID` and `X_DESK_CLIENT_SECRET` were used for one hour on 2026-12-23. Nothing reads them now: delete them.
 3. Signed in to X **as @officenoun**, open `https://pointcast.xyz/api/x-desk/connect` and allow it.
    The page should say "Connected to @officenoun".
 4. On @officenoun: turn on the **Automated** account label, and say in the bio that it is a bot and who runs it
@@ -106,7 +102,7 @@ Those numbers are constants at the top of `functions/_lib/x-desk.mjs`.
 a person checks X and, if it truly is not there, adds it under a new `id` after the old row is removed from `x_desk_items`.
 
 If X rejects the stored sign-in, status shows `connected: false`: open connect again.
-Changing the client secret does the same, because the stored tokens are encrypted with a key derived from it.
+Changing the key it is locked with does the same.
 
 ## Why D1 and not KV
 
@@ -117,7 +113,7 @@ Tokens are stored only AES-GCM encrypted. OAuth state lasts 10 minutes, is tied 
 ## What X's documentation says (checked 2026-12-23)
 
 - [OAuth 2.0 with PKCE](https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code):
-  authorize at `x.com/i/oauth2/authorize`, token at `api.x.com/2/oauth2/token`, Basic auth for confidential clients,
+  authorize at `x.com/i/oauth2/authorize`, token at `api.x.com/2/oauth2/token`, `client_id` in the body and no Authorization header for public clients (this one),
   the code lasts 30 seconds, access tokens 2 hours, `offline.access` gives a refresh token.
   Scopes asked for, as the app's console lists them: `tweet.read tweet.write users.read media.write offline.access`.
   The docs page calls `media.write` a deprecated alias of `media` that still works.

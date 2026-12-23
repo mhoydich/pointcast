@@ -10,10 +10,10 @@ import { onRequestGet as callback } from '../functions/api/x-desk/callback.js';
 import { onRequestGet as runRoute } from '../functions/api/x-desk/run.js';
 import { onRequestGet as statusRoute } from '../functions/api/x-desk/status.js';
 
-/** Shaped like X's: base64 for "...:1:ci". */
-const CLIENT_ID = 'YWJjZGVmZ2hpamtsbW5vcHFyOjE6Y2k=';
+/** Stands in for the key the site already keeps for locking tokens. */
+const LOCK = 'SECRET-lock-0123456789abcdef0123456789';
 
-const SECRETS = ['SECRET-client', 'ACCESS-1', 'ACCESS-2', 'REFRESH-1', 'REFRESH-2', 'CODE-abc'];
+const SECRETS = ['SECRET-lock', 'ACCESS-1', 'ACCESS-2', 'REFRESH-1', 'REFRESH-2', 'CODE-abc'];
 
 class D1 {
   sqlite = new DatabaseSync(':memory:');
@@ -40,7 +40,7 @@ const reply = (body, status = 200, headers = {}) =>
 function world(t, items = [item()], extra = {}) {
   const w = {
     clock: Date.parse('2026-12-23T12:00:00Z'), calls: [], queue: { items }, stop: null, username: 'OfficeNoun', posted: 0,
-    env: { AUTH_DB: new D1(), X_DESK_CLIENT_ID: CLIENT_ID, X_DESK_CLIENT_SECRET: 'SECRET-client' }, ...extra,
+    env: { AUTH_DB: new D1(), SPOTIFY_TOKEN_ENCRYPTION_KEY: LOCK }, ...extra,
   };
   const fake = async (url, init = {}) => {
     url = String(url);
@@ -113,9 +113,9 @@ test('connect uses PKCE and the five scopes; the callback stores tokens encrypte
   assert.equal((await status(w)).connected, true);
 });
 
-test('missing secrets give a plain page', async (t) => {
+test('with nothing to lock the sign-in with, connect gives a plain page', async (t) => {
   const w = world(t);
-  delete w.env.X_DESK_CLIENT_SECRET;
+  delete w.env.SPOTIFY_TOKEN_ENCRYPTION_KEY;
   const response = await connect({ request: new Request(`${desk.ORIGIN}/api/x-desk/connect`), env: w.env });
   assert.equal(response.status, 503);
   assert.match(await response.text(), /not set up/u);
@@ -366,17 +366,31 @@ test('weighted length, near-repeats, and the migration matches the code', () => 
   for (const sql of store.SCHEMA) assert.ok(migration.includes(sql));
 });
 
-test('two values pasted the wrong way round never reach the connect link', async () => {
-  const secret = 'Zx9_' + 'q'.repeat(20) + '-' + 'R7'.repeat(12) + 'k';
-  assert.equal(desk.looksLikeClientId(CLIENT_ID), true);
-  assert.equal(desk.looksLikeClientId(secret), false);
-  const env = { AUTH_DB: {}, X_DESK_CLIENT_ID: secret, X_DESK_CLIENT_SECRET: CLIENT_ID };
-  assert.equal(desk.swapped(env), true);
-  assert.equal(desk.configured(env), false);
-  const { onRequestGet } = await import('../functions/api/x-desk/connect.js');
-  const res = await onRequestGet({ request: new Request('https://pointcast.xyz/api/x-desk/connect'), env });
-  const said = await res.text() + JSON.stringify([...res.headers]);
-  assert.equal(res.status, 503);
-  assert.ok(!said.includes(secret) && !said.includes(CLIENT_ID));
-  assert.match(said, /wrong way round/);
+test('the app needs no client secret: the public id goes in the link and in the body, and nothing else does', async (t) => {
+  const w = world(t);
+  // What was pasted into the site before is ignored, whichever way round it went in.
+  Object.assign(w.env, { X_DESK_CLIENT_ID: 'SECRET-client', X_DESK_CLIENT_SECRET: 'SECRET-other' });
+  const { target } = await connected(w);
+  assert.equal(target.searchParams.get('client_id'), desk.CLIENT_ID);
+  assert.ok(!target.toString().includes('SECRET'));
+  w.later(2 * 3_600_000);
+  assert.equal((await run(w)).sent, true);
+  const asks = w.calls.filter((c) => c.url.endsWith('/oauth2/token'));
+  assert.deepEqual(asks.map((c) => new URLSearchParams(c.init.body).get('grant_type')), ['authorization_code', 'refresh_token']);
+  for (const ask of asks) {
+    assert.equal(new URLSearchParams(ask.init.body).get('client_id'), desk.CLIENT_ID);
+    assert.equal(new Headers(ask.init.headers).get('authorization'), null);
+    assert.ok(!JSON.stringify(ask.init).includes('SECRET'));
+  }
+});
+
+test('the lock: a key of its own wins, a short one does not count, a changed one means connect again', async (t) => {
+  const w = world(t);
+  await connected(w);
+  assert.equal((await status(w)).connected, true);
+  w.env.X_DESK_TOKEN_KEY = 'short';
+  assert.equal((await status(w)).connected, true);
+  w.env.X_DESK_TOKEN_KEY = `SECRET-lock-${'n'.repeat(40)}`;
+  assert.equal((await status(w)).connected, false);
+  assert.equal((await run(w)).reason, 'not_connected');
 });
