@@ -381,6 +381,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // the circle. Hand them straight to functions/light/c/[[path]].ts so the
   // path is never logged as a visit or written into an unfurl-card URL.
   if (url.pathname.startsWith('/light/c/')) return next();
+  // Tell-two links carry three people's names and bring their own card
+  // (functions/two/[[path]].ts). Same reason: no visit log, no rewriting.
+  if (url.pathname.startsWith('/two/')) return next();
 
   // Generic trailing-slash rewrite — applies to ANY path that
   //   • is a GET asking for HTML
