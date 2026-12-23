@@ -28,6 +28,8 @@ test('/agent-economy HTML Pages Function returns 200 with full report, canonical
   assert.match(html, /x402 Foundation/);
   assert.match(html, /Machine Payments Protocol/);
   assert.match(html, /FIDO Alliance/);
+  assert.match(html, /3,003%/);
+  assert.doesNotMatch(html, /3,029%/);
   assert.doesNotMatch(html, /undefined/);
 });
 
