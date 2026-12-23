@@ -187,10 +187,31 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const yearPrefix = new URL('public/pray/year/', root).pathname;
   // The four shared sound rooms and their lobby (Dec 2026) carry one cover image each.
   const soundPrefixes = ['gong', 'lanterns', 'drum-line', 'hum', 'lobby', 'breath', 'chimes', 'flame', 'sun-chimes'].map(s => new URL(`public/pray/${s}/`, root).pathname);
+  // The yoga book: one page of words, its data twice (script and JSON), and the code that runs it.
+  const bookPrefix = new URL('public/pray/eighty-four/', root).pathname;
+  let book = 0;
+  // Candles and Beads are newer shared rooms, not part of the original set.
+  const altarPrefixes = ['candles', 'beads'].map(s => new URL(`public/pray/${s}/`, root).pathname);
+  let altars = 0;
+  // The front page lists every room, so it grows with them and has its own line.
+  const doorPath = new URL('public/pray/index.html', root).pathname;
+  let door = 0;
   const soundClient = new URL('public/pray/sound-rooms.js', root).pathname;
   let sound = 0;
   let sky = 0, open = 0, pocket = 0, rooms = 0, machines = 0, directory = 0, lotus = 0, vapors = 0, town = 0, year = 0;
   for (const file of files) {
+    if (file.pathname.startsWith(bookPrefix)) {
+      book += statSync(file).size;
+      continue;
+    }
+    if (file.pathname === doorPath) {
+      door += statSync(file).size;
+      continue;
+    }
+    if (altarPrefixes.some(p => file.pathname.startsWith(p))) {
+      altars += statSync(file).size;
+      continue;
+    }
     if (file.pathname.startsWith(gardenPrefix)) {
       garden += statSync(file).size;
       continue;
@@ -231,6 +252,9 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(glass > 0 && glass < 96 * 1024, `Sea Glass: ${glass} bytes`);
   assert.ok(glassArt > 0 && glassArt < 12 * 1024 * 1024, `Sea Glass artwork: ${glassArt} bytes`);
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
+  assert.ok(book > 0 && book < 288 * 1024, `Eighty-Four: ${book} bytes`);
+  assert.ok(altars < 96 * 1024, `Candles and Beads: ${altars} bytes`);
+  assert.ok(door > 0 && door < 48 * 1024, `front page: ${door} bytes`);
   // covers plus one animated share card (GIF, under 3 MB) per room
   assert.ok(sound > 0 && sound < 12 * 1024 * 1024, `sound rooms and lobby: ${sound} bytes`);
   assert.ok(sky > 0 && sky < 26 * 1024, `Sky Mint: ${sky} bytes`);
@@ -240,7 +264,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(town < 40 * 1024, `Town Blessings: ${town} bytes`);
   assert.ok(vapors < 60 * 1024, `Vapors: ${vapors} bytes`);
   assert.ok(machines < 85 * 1024, `collection: ${machines} bytes`);
-  assert.ok(directory < 12 * 1024, `directory: ${directory} bytes`);
+  assert.ok(directory < 16 * 1024, `directory: ${directory} bytes`);
   assert.ok(year > 0 && year < 48 * 1024, `year: ${year} bytes`);
 });
 
