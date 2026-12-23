@@ -361,7 +361,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
   if (paperRooms.includes(url.pathname)) return next();
   // Films the prayer site plays itself. Pages hands a file over whole; an iPhone takes a film in slices.
-  if ((isGet || request.method === 'HEAD') && FILMS.has(url.pathname)) return sliceFilm(request, await next());
+  const film = isGet || request.method === 'HEAD' ? FILMS.get(url.pathname) : undefined;
+  if (film) {
+    const assets = (env as unknown as { ASSETS: { fetch: (r: Request) => Promise<Response> } }).ASSETS;
+    return sliceFilm(request, await assets.fetch(new Request(new URL(film.file, url.origin).toString(), request)), film.bytes);
+  }
 
   // Noticeboard reads stay quiet after existing host/canonical redirects.
   // Exact aliases resolve before directory rewriting; resident /agents/* routes

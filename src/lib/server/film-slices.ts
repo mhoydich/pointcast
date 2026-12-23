@@ -5,10 +5,15 @@
 // plays a film it can take in slices. static-audio-range.ts does this for a few small audio files by
 // holding the file in memory. A film is too big for that, so here it runs straight through.
 //
+// A film plays from /pray/films/play/<name>. There is no ".mp4" in that address because
+// public/_routes.json keeps everything ending in .mp4 away from Functions.
+//
 // The sizes are exact, because Pages adds Content-Length only after the Function returns.
 // tests/film-slices.test.mjs checks them against the files.
-export const FILMS = new Map([
-  ['/pray/films/media/six-moons.mp4', 24_766_516],
+export type Film = { file: string; bytes: number };
+export const FILMS = new Map<string, Film>([
+  ['/pray/films/play/six-moons', { file: '/pray/films/media/six-moons.mp4', bytes: 24_766_516 }],
+  ['/pray/films/play/when-you-blink', { file: '/pray/films/media/when-you-blink.mp4', bytes: 23_254_830 }],
 ]);
 
 const PIECE = 4 * 1024 * 1024;
@@ -33,11 +38,10 @@ async function take(reader: Reader, count: number, buffer = new ArrayBuffer(coun
   return new Uint8Array(buffer, 0, count);
 }
 
-export async function sliceFilm(request: Request, whole: Response): Promise<Response> {
-  const size = FILMS.get(new URL(request.url).pathname);
+export async function sliceFilm(request: Request, whole: Response, size: number): Promise<Response> {
   const told = whole.headers.get('content-length');
   const encoding = whole.headers.get('content-encoding');
-  if (!size || whole.status !== 200 || (told !== null && Number(told) !== size)
+  if (whole.status !== 200 || (told !== null && Number(told) !== size)
       || (encoding && encoding !== 'identity')) return whole;
 
   const headers = new Headers(whole.headers);
