@@ -1,0 +1,29 @@
+---
+/**
+ * SameStreet: the eight main addresses, drawn as buildings on one street.
+ * The list lives in src/data/constellation.json ("street"); other sites carry a copy.
+ * Drawing: scripts/street/art.mjs, written to public/street/street.svg. Styles: public/street/street.css.
+ * `here` turns the lights on in the building the reader is already in.
+ */
+import register from '../data/constellation.json';
+
+export interface Props { here?: string; band?: boolean }
+const { here = 'pointcast', band = true } = Astro.props;
+const Tag = band ? 'aside' : 'div';
+---
+
+<link rel="stylesheet" href="/street/street.css" />
+<Tag class:list={[{ 'ss-band': band }]}>
+  <nav class="same-street" aria-label="Sites on the same street">
+    <p class="ss-top"><b>On the same street</b> <span>Eight places by Michael Hoydich and his AI crew.</span> <a href={register.map}>Map of the network</a></p>
+    <ul>
+      {register.street.map((s) => (
+        <li>
+          {s.id === here
+            ? <div class="ss-here" aria-current="true"><svg viewBox="0 0 44 40" aria-hidden="true"><use href={`/street/street.svg#${s.id}`} /></svg><b>{s.name}</b><i>You’re here</i></div>
+            : <a href={s.url}><svg viewBox="0 0 44 40" aria-hidden="true"><use href={`/street/street.svg#${s.id}`} /></svg><b>{s.name}</b><i>{s.line}</i></a>}
+        </li>
+      ))}
+    </ul>
+  </nav>
+</Tag>

@@ -17,7 +17,7 @@ export const GET: APIRoute = () =>
       {
         ...register,
         generatedAt: new Date().toISOString(),
-        count: register.satellites.length,
+        count: register.street.length + register.satellites.length,
         human: 'https://pointcast.xyz/constellation',
       },
       null,
