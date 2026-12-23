@@ -47,6 +47,19 @@ for (const width of [290, 360, 880]) test(`every message gets a thread and stays
   assert.ok(c.slices.every((s, k) => !k || s.z === c.slices[k - 1].a), 'no message is left out or woven twice');
 });
 
+test('one person has one name, and nobody posts by being typed into the commercials form', () => {
+  const at = '2026-12-23T17:00:00Z', base = { at, kind: 'note', body: 'hello' };
+  const c = loom.fill([
+    { ...base, id: 'm_name000001', to: '#outside', from: { name: '@paraxenod', kind: 'human' } },
+    { ...base, id: 'm_name000002', to: '#lastchristmas', from: { name: 'paraxenod', kind: 'human' } },
+    { ...base, id: 'm_name000003', to: '#commercials', from: { name: '@somebodyfamous', kind: 'human' } },
+  ], 360);
+  const name = (id) => c.names[c.N[c.I.indexOf(id)]][0];
+  assert.equal(name('name000001'), 'paraxenod');
+  assert.equal(name('name000002'), 'paraxenod');
+  assert.equal(name('name000003'), 'A visitor');
+});
+
 test('days change at midnight in El Segundo, summer and winter', () => {
   const at = (s) => loom.dayOf(Date.parse(s) / 1000);
   assert.equal(at('2026-12-23T07:59:00Z') + 1, at('2026-12-23T08:01:00Z'));
