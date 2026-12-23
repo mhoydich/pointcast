@@ -16,6 +16,8 @@ export const NOINDEX_PATHS = new Set([
   '/brick-choir/lanes-join/',
   '/brick-choir/park-join/',
   '/brick-choir/rally-join/',
+  // One token holder's own tool: it prepares a batch for their wallet.
+  '/carry/',
   '/check-in/',
   '/loom/classic/',
   '/nouns/drum-club/bandmates/launch/',

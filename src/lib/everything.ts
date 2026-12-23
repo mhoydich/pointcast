@@ -150,6 +150,8 @@ function buildPageDoors(): Door[] {
     if (isJunk(path)) continue;
     // /admin is a service closet, not a town door.
     if (path.startsWith('../pages/admin/')) continue;
+    // /carry is one token holder's own tool, unlisted on purpose (see src/pages/carry.astro).
+    if (path === '../pages/carry.astro') continue;
     const route = routeFromPath(path);
     if (route === '/') continue;
     const fm = frontmatter(raw);
