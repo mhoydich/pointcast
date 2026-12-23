@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Press: Last Stone · a small puzzle on the water · PointCast</title>
+<meta name="description" content="Hop a stone over its neighbour and the neighbour goes under. Finish with one. Nine boards, then endless ones.">
+<link rel="canonical" href="https://pointcast.xyz/toys/press/last-stone/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Press: Last Stone · a small puzzle on the water · PointCast">
+<meta property="og:description" content="Hop a stone over its neighbour and the neighbour goes under. Finish with one. Nine boards, then endless ones.">
+<meta property="og:url" content="https://pointcast.xyz/toys/press/last-stone/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/press-last-stone.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Press: Last Stone · a small puzzle on the water · PointCast">
+<meta name="twitter:description" content="Hop a stone over its neighbour and the neighbour goes under. Finish with one. Nine boards, then endless ones.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/press-last-stone.jpg">
+<meta name="theme-color" content="#dde6f0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<style>@media (max-width:350px){.toy-tools{gap:2px}.toy-tool{width:42px}} @media (orientation:landscape) and (max-height:520px){.toy-top{align-items:flex-start}.toy-tools{flex-direction:column}}</style>
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+import { createBook, pressLinks } from '/toys/press/book.js';
+
+const PAL = { day: { bg: '#dde6f0', bg2: '#a9bfd6', ink: '#16263a', accent: '#7fb0e6' }, night: { bg: '#131e30', bg2: '#060b14', ink: '#e8eef7', accent: '#8fbcf0' } };
+const TONES = ['#d2b98f', '#bfa07a', '#dccbaa', '#b0937a', '#c9ad98'];
+const WATER = { day: '#7f9dbd', night: '#2b4160' }, LIT = { day: '#0b4fb0', night: '#a9d2ff' };   // an empty place, and one that can be landed on
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/* boards are made backwards: start with one stone and take hops back until there are enough, so there is always a way down to one */
+function unhop(w, h, count, seed) {
+  let s = seed * 2654435761 % 4294967296; const rnd = (n) => { s = (s * 1664525 + 1013904223) % 4294967296; return Math.floor(s / 4294967296 * n); };
+  for (let t = 0; t < 400; t++) {
+    const on = new Set([rnd(w) + rnd(h) * w]), hops = [];
+    while (on.size < count) {
+      const can = [];
+      for (const c of [...on].sort((a, b) => a - b)) for (const [dx, dy] of DIRS) { const x = c % w, y = Math.floor(c / w), fx = x + 2 * dx, fy = y + 2 * dy; if (fx < 0 || fy < 0 || fx >= w || fy >= h) continue; const over = x + dx + (y + dy) * w, from = fx + fy * w; if (!on.has(over) && !on.has(from)) can.push([from, over, c]); }
+      if (!can.length) break;
+      const m = can[rnd(can.length)]; on.delete(m[2]); on.add(m[1]); on.add(m[0]); hops.push(m);
+    }
+    if (on.size === count) return { on, hops: hops.reverse() };
+  }
+  return { on: new Set([0, 1]), hops: [[0, 1, 2]] };
+}
+const LV = [
+  ['Two', 'Press a stone, then the empty place past its neighbour. It hops over. The other goes under.', 3, 1, 2, 1],
+  ['Three', 'Every hop takes one away. Stop when there is one left.', 4, 1, 3, 1],
+  ['A corner', 'Up, down, left or right. Never across a corner.', 3, 3, 4, 5],
+  ['Five', 'A stone on its own cannot hop. Try not to leave one behind.', 4, 3, 5, 30],
+  ['Six', 'The arrow at the top steps back, as many times as you like.', 4, 4, 6, 92],
+  ['Seven', 'The same stone can hop twice, or three times, if the way is there.', 4, 4, 7, 80],
+  ['Eight', 'Begin with the one that is furthest from the rest.', 5, 4, 8, 107],
+  ['Ten', 'Before you press, look at what the hop leaves behind.', 5, 4, 10, 47],
+  ['Twelve', 'Twelve stones, eleven hops, one left. There is no clock on the water.', 5, 5, 12, 39]
+];
+const chapters = [{ name: 'Last Stone', rule: '', color: '#8fbcf0', pal: PAL,
+  after: 'Each board was made backwards. It began as one stone, and a hop was taken back, and another, until there were enough. So there was always a way down to one. If yours was a different way, that counts too.',
+  levels: LV.map(([name, line, w, h, count, seed]) => ({ name, line, w, h, count, seed })) }];
+const toy = createToy({ id: 'press-last-stone', title: 'Last Stone', mist: 0.34, pad: 0.2, mesh: true, gloss: true, room: true, links: pressLinks('press-last-stone'), back: { label: 'Press', href: '/toys/press/' }, palette: PAL });
+let board = null;
+toy.on('theme', () => board && board.paint());
+toy.tool('Step back', '↺', () => board && board.back());
+
+function setup(L, ctx) {
+  const { w, h } = L, made = unhop(w, h, L.count, L.seed), name = (c) => (h > 1 ? 'row ' + (Math.floor(c / w) + 1) + ' ' : '') + 'column ' + (c % w + 1);
+  const at = (c) => ({ x: (c % w - (w - 1) / 2) * 1.35, z: (Math.floor(c / w) - (h - 1) / 2) * 1.35 });
+  const places = [], stones = []; let picked = null; const past = [];
+  for (let c = 0; c < w * h; c++) {
+    places.push(toy.add(Object.assign({ label: 'Empty place, ' + name(c), r: 0.5, h: 0.09, color: WATER.day, rough: 0.35, latch: false, voice: null, burst: false, data: { c, place: true } }, at(c))));
+    if (made.on.has(c)) stones.push(toy.add(Object.assign({ label: 'Stone, ' + name(c), r: 0.56, h: 0.46, color: TONES[(c * 7 + stones.length) % TONES.length], rough: 0.7, latch: false, voice: null, burst: false, enter: true, data: { c } }, at(c))));
+  }
+  const up = () => stones.filter((s) => !s.gone), on = (c) => up().find((s) => s.data.c === c);
+  const hopsFrom = (s) => DIRS.map(([dx, dy]) => { const x = s.data.c % w, y = Math.floor(s.data.c / w), tx = x + 2 * dx, ty = y + 2 * dy; if (tx < 0 || ty < 0 || tx >= w || ty >= h) return null; const over = on(x + dx + (y + dy) * w), to = tx + ty * w; return over && !on(to) ? { over, to } : null; }).filter(Boolean);
+  const paint = () => {
+    const land = picked ? hopsFrom(picked).map((m) => m.to) : [];
+    places.forEach((p, c) => {
+      const covered = !!on(c), lit = land.includes(c);
+      toy.enable(p, !covered); p.button.hidden = covered; p.button.textContent = p.label + (lit ? ', can land here' : '');
+      if (p.mat) p.mat.color.set((lit ? LIT : WATER)[toy.night ? 'night' : 'day']);
+      p.grow = lit ? 1.2 : 1; toy.glow(p, LIT.night, lit && toy.night ? 0.35 : 0); if (lit) toy.pulse(p, 0.12);
+    });
+    stones.forEach((s) => { s.button.textContent = 'Stone, ' + name(s.data.c) + (s === picked ? ', picked up' : ''); if (!s.gone) s.grow = s === picked ? 1.2 : 1; toy.glow(s, '#ffffff', s === picked ? 0.16 : 0); });
+    const n = up().length; toy.setStatus(n === 1 ? 'One left' : n + ' stones'); toy.setPips(stones.length - n, stones.length - 1);
+  };
+  const go = (s, c) => { const held = document.activeElement && document.activeElement.classList.contains('toy-key'); s.data.c = c; const p = at(c); toy.moveTo(s, p.x, p.z); s.lift = toy.still ? 0 : 1; places[c].button.after(s.button); return () => { if (held) s.button.focus(); }; };
+  const under = (s, gone) => {                                       // the passed stone goes under, or comes back up
+    s.gone = gone; toy.enable(s, !gone); s.button.hidden = gone; s.grow = gone ? 0.55 : 1; toy.pulse(s, gone ? 0.1 : 0.2);
+    if (gone) { toy.ripple(s.x, s.z, 0.24); ctx.later(() => { if (s.gone) { s.grow = 0.001; toy.pulse(s, 0); } }, toy.still ? 0 : 130); }
+  };
+  const stuck = () => !up().some((o) => hopsFrom(o).length), tellStuck = () => toy.say('No hops left. Step back with the arrow at the top.', 3200);
+  const hop = (s, m) => {
+    past.push({ s, from: s.data.c, over: m.over }); picked = null;
+    const focus = go(s, m.to); under(m.over, true); toy.sound.play('pop', past.length * 2 % 11, s.tx * 0.16); paint(); focus();
+    if (up().length === 1) return ctx.win();
+    if (stuck()) tellStuck();
+  };
+  const back = () => {
+    if (ctx.busy()) return;
+    const m = past.pop(); if (!m) { if (picked) { picked = null; paint(); } else toy.say('This is the beginning.', 1400); return; }
+    picked = null; const focus = go(m.s, m.from); under(m.over, false); toy.sound.play('key'); paint(); focus();
+  };
+  const press = (it) => {
+    if (it.data.place) {
+      const m = picked && hopsFrom(picked).find((o) => o.to === it.data.c);
+      if (m) return hop(picked, m);
+      toy.sound.play('key'); return toy.say(picked ? 'It can only land just past a neighbour.' : 'Press a stone first.', 1600);
+    }
+    if (it === picked) { picked = null; toy.sound.play('key'); return paint(); }
+    if (!hopsFrom(it).length) { toy.sound.play('key'); return stuck() ? tellStuck() : toy.say('That one has nowhere to hop.', 1600); }
+    picked = it; toy.sound.play('pluck', 12 + it.data.c % 7); paint();
+  };
+  places[0].button.parentElement.style.gridTemplateColumns = 'repeat(' + w + ',1fr)';   // with no WebGL the buttons are the board
+  board = { back, paint }; paint();
+  return { press, auto: () => { while (past.length) back(); made.hops.forEach(([from, , to]) => { picked = null; press(on(from)); press(places[to]); }); } };
+}
+const endless = (k) => { const count = 7 + k % 6; return { name: 'Another pond', line: 'Hop until there is one left.', w: count > 7 ? 5 : 4, h: count > 10 ? 5 : 4, count, seed: 200 + Math.floor(Math.random() * 1e6) }; };
+createBook(toy, { chapters, setup, endless, title: 'Last Stone', endTitle: 'One left.' }).start();
+</script>
+</body>
+</html>
