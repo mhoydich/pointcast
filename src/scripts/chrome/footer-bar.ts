@@ -385,18 +385,23 @@ export function mountFooterBar(root, scope) {
       window.dispatchEvent(new CustomEvent('pc:shortwave:post', { detail: { post: post, own: false, live: true } }));
       swFlashFeed();
     });
-    function postShortwave(text, via) {
+    // The /shortwave box hands the words back to the writer when a reply is not saved.
+    function swReplyFailed(text, replyTo, error) { window.dispatchEvent(new CustomEvent('pc:shortwave:failed', { detail: { text: text, replyTo: replyTo, error: error } })); }
+    function postShortwave(text, via, replyTo) {
       var body = Array.from(String(text || '')).slice(0, AIR_MAX).join('');
       if (!body.trim()) return;
-      fetch('/api/shortwave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: body, who: swWho(), noun: swNoun(), via: via === 'page' ? 'page' : 'bar', clientId: swSid() }) })
+      fetch('/api/shortwave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: body, who: swWho(), noun: swNoun(), via: via === 'page' ? 'page' : 'bar', clientId: swSid(), reply_to: replyTo || undefined }) })
         .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { status: r.status, j: j }; }); })
         .then(function (res) {
           if (res.j && res.j.ok && res.j.post) {
             swSeen[res.j.post.id] = 1; swRememberOwn(res.j.post.id);
             window.dispatchEvent(new CustomEvent('pc:shortwave:post', { detail: { post: res.j.post, own: true } }));
             airToast(res.j.live ? 'said · live across town · on shortwave ◉' : 'said · on shortwave ◉', 3200); swFlashFeed();
-          } else if (res.status === 429) { airToast('shown in the room · shortwave limit reached for this hour', 5000); }
-        }).catch(function () { /* the room still heard it */ });
+          } else {
+            if (res.status === 429) airToast('shown in the room · shortwave limit reached for this hour', 5000);
+            if (replyTo) swReplyFailed(body, replyTo, res.j && res.j.error);
+          }
+        }).catch(function () { /* the room still heard it */ if (replyTo) swReplyFailed(body, replyTo); });
     }
     function swPoll(force) {
       if (force !== true && document.visibilityState !== 'visible') return;
@@ -611,14 +616,14 @@ export function mountFooterBar(root, scope) {
     // One path for anything said: the room hears it (bubble + ticker), and
     // Shortwave keeps it. The homepage panel uses the same path via
     // pc:shortwave:say so a single word can never be mistaken for a route.
-    function sayLine(raw, via) {
+    function sayLine(raw, via, replyTo) {
       raw = String(raw || '').trim();
       if (!raw) return;
       window.dispatchEvent(new CustomEvent('pc:room:chat', { detail: { msg: raw } }));
       try { showBubble(raw, 4000, true); } catch (e) {}
-      try { postShortwave(raw, via); } catch (e) {}
+      try { postShortwave(raw, via, replyTo); } catch (e) {}
     }
-    on(window, 'pc:shortwave:say', function (e) { var d = (e && e.detail) || {}; sayLine(d.text, d.via === 'page' ? 'page' : 'bar'); });
+    on(window, 'pc:shortwave:say', function (e) { var d = (e && e.detail) || {}; sayLine(d.text, d.via === 'page' ? 'page' : 'bar', d.replyTo); });
 
     // Enter always submits. Implicit form submission is not reliable across
     // mobile keyboards and automation, and the bar is now the town composer.

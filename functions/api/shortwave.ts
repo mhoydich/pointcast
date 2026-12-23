@@ -24,6 +24,9 @@ import { ALT_MAX, PICTURE_HOSTS, STAMP_NET, pictureUrl, type ShortwaveStamp } fr
 
 const PREFIX = 'shortwave:post:v1:';
 const MEMBER_PREFIX = 'shortwave:member:v1:';
+// A thread's replies, keyed oldest first: shortwave:thread:v1:{root id}:{time}:{reply id}.
+const THREAD_PREFIX = 'shortwave:thread:v1:';
+const THREAD_MAX = 100;
 const TTL = 365 * 24 * 60 * 60;
 const MAX_CHARS = 280;
 const PER_HOUR = 20;
@@ -32,7 +35,7 @@ const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Con
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'Cache-Control': 'no-store', ...headers, ...extra } });
 type ShortwaveEnv = Pick<Cloudflare.Env, 'VISITS' | 'PC_RATES_KV'> & AuthEnv & { PRESENCE?: DurableObjectNamespace };
 // Stored posts also carry the station kind; VIAS stays the public list.
-export type ShortwavePost = { id: string; at: string; who: string; noun: number; text: string; via: (typeof VIAS)[number] | 'air'; attribution: 'self-reported' | 'card' | 'station'; handle?: string; color?: string; verified?: true; mhz?: number; spot?: string; image?: string; alt?: string; chain?: ShortwaveStamp };
+export type ShortwavePost = { id: string; at: string; who: string; noun: number; text: string; via: (typeof VIAS)[number] | 'air'; attribution: 'self-reported' | 'card' | 'station'; handle?: string; color?: string; verified?: true; mhz?: number; spot?: string; image?: string; alt?: string; chain?: ShortwaveStamp; reply_to?: string; root?: string };
 type SessionReader = (request: Request, env: ShortwaveEnv) => Promise<{ user: Pick<PointCastUser, 'userId'> } | null>;
 export type ShortwaveDeps = { readSession?: SessionReader };
 
@@ -54,7 +57,14 @@ export function normalizePost(input: unknown) {
   if (!Number.isInteger(nounRaw) || nounRaw < 0 || nounRaw > 1199) throw new Error('noun must be a whole number from 0 to 1199.');
   const via = b.via === undefined ? 'bar' : b.via;
   if (typeof via !== 'string' || !(VIAS as readonly string[]).includes(via)) throw new Error('via must be bar, page or agent.');
-  return { text, who, noun: nounRaw, via: via as (typeof VIAS)[number], ...normalizePicture(b), ...normalizeStamp(b.chain, via) };
+  return { text, who, noun: nounRaw, via: via as (typeof VIAS)[number], ...normalizePicture(b), ...normalizeStamp(b.chain, via), ...normalizeReply(b.reply_to) };
+}
+
+/** Shape only; the handler checks the post is really there. */
+function normalizeReply(input: unknown): { reply_to?: string } {
+  if (input === undefined) return {};
+  if (typeof input !== 'string' || !POST_ID.test(input)) throw new Error('reply_to must be a post id.');
+  return { reply_to: input };
 }
 
 /** One picture from a listed host, always with words for it. Nothing sent means nothing added. */
@@ -103,11 +113,11 @@ export async function announce(env: ShortwaveEnv, post: ShortwavePost, clientId:
     const stub = env.PRESENCE.get(env.PRESENCE.idFromName('global'));
     const color = post.color || '#185FA5';
     // The bus keeps the first ten meta keys; handle rides ninth, clientId tenth.
-    // A picture or stamp does not fit: `more` asks pages to refetch, and is the one dropped if all ten are taken.
+    // A picture, stamp or reply link does not fit: `more` asks pages to refetch, and is the one dropped if all ten are taken.
     // A station has neither, so its spot and frequency ride in the label's place.
     const tail = post.via === 'air'
       ? { air: true, spot: post.spot ?? '', mhz: post.mhz ?? 0, color }
-      : { label: 'on shortwave', color, ...(post.handle ? { handle: post.handle } : {}), ...(clientId ? { clientId } : {}), ...(post.image || post.chain ? { more: true } : {}) };
+      : { label: 'on shortwave', color, ...(post.handle ? { handle: post.handle } : {}), ...(clientId ? { clientId } : {}), ...(post.image || post.chain || post.root ? { more: true } : {}) };
     const res = await stub.fetch(new Request(new URL('/burst', origin).toString(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -185,6 +195,19 @@ async function listPosts(env: ShortwaveEnv, prefix: string, { limit, cursor, sin
   return { posts, nextCursor: at ?? null };
 }
 
+/** The root and its replies, oldest first. Asking by a reply's id gives the same thread. */
+async function readThread(env: ShortwaveEnv, id: string) {
+  if (!POST_ID.test(id)) return null;
+  const asked = await env.VISITS.get<ShortwavePost>(PREFIX + id, 'json');
+  const rootId = asked?.root || id;
+  const root = rootId === id ? asked : await env.VISITS.get<ShortwavePost>(PREFIX + rootId, 'json');
+  const page = await env.VISITS.list({ prefix: `${THREAD_PREFIX}${rootId}:`, limit: THREAD_MAX });
+  const replies = (await Promise.all(page.keys.map((k) => env.VISITS.get<ShortwavePost>(k.name, 'json')))).filter(Boolean) as ShortwavePost[];
+  const all = [...(root ? [root] : []), ...replies];
+  // The root can expire before its replies do; the rest of the thread still reads.
+  return all.length ? { root: rootId, posts: all.slice(0, THREAD_MAX), more: all.length > THREAD_MAX || !page.list_complete } : null;
+}
+
 /** ?since=, ?tag= and ?who= as a query. Throws a plain sentence on a bad one. */
 function readFilters(params: URLSearchParams): Pick<Query, 'since' | 'match'> {
   const since = params.get('since') ?? undefined;
@@ -219,6 +242,10 @@ export async function handleShortwave(request: Request, env: ShortwaveEnv, deps:
         // A miss is never cached: a brand new post can take a moment to be readable.
         return post ? json({ ok: true, post }, 200, shortCache) : json({ ok: false, error: 'That post is not here. It may be gone, or the link is wrong.' }, 404);
       }
+      if (u.searchParams.has('thread')) {
+        const thread = await readThread(env, u.searchParams.get('thread') || '');
+        return thread ? json({ ok: true, ...thread }, 200, shortCache) : json({ ok: false, error: 'That post is not here. It may be gone, or the link is wrong.' }, 404);
+      }
       let filters: Pick<Query, 'since' | 'match'>;
       try { filters = readFilters(u.searchParams); } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : 'Invalid filter.' }, 400); }
       if (u.searchParams.has('handle')) {
@@ -245,6 +272,13 @@ export async function handleShortwave(request: Request, env: ShortwaveEnv, deps:
     const rateKey = `shortwave:rate:v1:${addressHash}:${window}`;
     const count = Number((await env.PC_RATES_KV.get(rateKey)) || 0);
     if (!Number.isFinite(count) || count >= PER_HOUR) return json({ ok: false, error: 'Posting limit reached. Try again within the hour.' }, 429, { 'Retry-After': String(Math.max(1, Math.ceil(((window + 1) * 3600000 - Date.now()) / 1000))) });
+    // A reply must answer a post that is here. Threads stay one level deep under the first post.
+    let thread: Pick<ShortwavePost, 'reply_to' | 'root'> = {};
+    if (body.reply_to) {
+      const parent = await env.VISITS.get<ShortwavePost>(PREFIX + body.reply_to, 'json');
+      if (!parent) return json({ ok: false, error: 'reply_to: that post is not here, so nothing was saved.' }, 400);
+      thread = { reply_to: parent.id, root: parent.root || parent.id };
+    }
     await env.PC_RATES_KV.put(rateKey, String(count + 1), { expirationTtl: 3700 });
     // Who is speaking: the card of the signed-in account, if there is one.
     // A missing or broken session never blocks a post; it just stays self-reported.
@@ -263,9 +297,10 @@ export async function handleShortwave(request: Request, env: ShortwaveEnv, deps:
     } catch { /* self-reported */ }
     const now = Date.now();
     const id = `${String(9999999999999 - now).padStart(13, '0')}-${crypto.randomUUID()}`;
-    const post: ShortwavePost = { ...body, id, at: new Date(now).toISOString(), attribution: 'self-reported', ...signed };
+    const post: ShortwavePost = { ...body, ...thread, id, at: new Date(now).toISOString(), attribution: 'self-reported', ...signed };
     await env.VISITS.put(PREFIX + id, JSON.stringify(post), { expirationTtl: TTL });
     if (memberId) await env.VISITS.put(`${MEMBER_PREFIX}${memberId}:${id}`, JSON.stringify(post), { expirationTtl: TTL });
+    if (post.root) await env.VISITS.put(`${THREAD_PREFIX}${post.root}:${String(now).padStart(13, '0')}:${id}`, JSON.stringify(post), { expirationTtl: TTL });
     const live = await announce(env, post, clientId, request.url);
     return json({ ok: true, post, live }, 201);
   } catch {

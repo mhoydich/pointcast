@@ -27,6 +27,7 @@ const description = 'Read the latest notes from the PointCast community, post a 
               <label for="sw-what">What’s happening in town?</label>
               <span class="sw-count" data-count aria-live="off">280</span>
             </div>
+            <p class="sw-to" data-to hidden><span data-to-label></span> <button type="button" class="sw-link" data-to-clear aria-label="Stop replying">×</button></p>
             <textarea id="sw-what" data-what rows="2" maxlength="600" placeholder="Say it plainly. Everyone in town sees it in about a second."></textarea>
             <div class="sw-box-foot">
               <p class="sw-latest" data-latest><b>Latest:</b> <span data-latest-text>nothing from you yet</span></p>
@@ -146,7 +147,7 @@ const description = 'Read the latest notes from the PointCast community, post a 
 <script>
   import { QUESTION } from '../lib/rec-park.mjs';
   import { fetchPreview, firstUrl, previewCard, placeLabel } from '../lib/shortwave-client';
-  import { POST_ID, copyLinkButton, lastSeen, permalink, pictureNode, rememberSeen, sinceMarks, stampNode } from '../scripts/shortwave-extras';
+  import { POST_ID, copyLinkButton, groupThreads, isNewSince, lastSeen, permalink, postPath, pictureNode, rememberSeen, sinceMarks, stampNode } from '../scripts/shortwave-extras';
   import { keepButton, loadKeeps, removeKeep, shelfMode, type Keep } from '../lib/keeps-client';
   import { loadCard, loadMine, missingBanner, mountEditor, paintMyCard, profileBanner, type Mine, type PublicCard } from '../scripts/shortwave-cards';
   const SHORT = (a: string) => a.slice(0, 5) + '…' + a.slice(-4);
@@ -157,9 +158,10 @@ const description = 'Read the latest notes from the PointCast community, post a 
   const agoShort = (iso: string) => { const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : s < 86400 * 60 ? `${Math.round(s / 86400)}d ago` : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
   const FROM: Record<string, string> = { bar: 'from the bar', page: 'from the square', agent: 'from an agent', air: 'from a field station', chain: 'from Tezos ⛓' };
 
-  type Item = { key: string; source: 'bar' | 'chain'; via: string; spot?: string; castId?: number; who: string; author?: string; noun?: number; body: string; at: string; pending?: boolean; hash?: string; handle?: string; verified?: boolean; image?: string; alt?: string; chain?: unknown; more?: boolean };
+  type Item = { key: string; source: 'bar' | 'chain'; via: string; spot?: string; castId?: number; who: string; author?: string; noun?: number; body: string; at: string; pending?: boolean; hash?: string; handle?: string; verified?: boolean; image?: string; alt?: string; chain?: unknown; more?: boolean; replyTo?: string; root?: string };
   const HANDLE = /^[a-z0-9-]{3,24}$/;
-  const fromPost = (p: any): Item => ({ key: `bar:${p.id}`, source: 'bar', via: String(p.via || 'bar'), spot: p.via === 'air' ? p.spot : undefined, who: String(p.who || 'visitor'), noun: Number(p.noun) || 0, body: String(p.text || ''), at: p.at, handle: typeof p.handle === 'string' && HANDLE.test(p.handle) ? p.handle : undefined, verified: p.verified === true || (p.live === true && typeof p.handle === 'string'), image: p.image, alt: p.alt, chain: p.chain, more: p.more === true });
+  const threadOf = (p: any) => ({ replyTo: typeof p.reply_to === 'string' && POST_ID.test(p.reply_to) ? p.reply_to : undefined, root: typeof p.root === 'string' && POST_ID.test(p.root) ? p.root : undefined });
+  const fromPost = (p: any): Item => ({ key: `bar:${p.id}`, source: 'bar', via: String(p.via || 'bar'), spot: p.via === 'air' ? p.spot : undefined, who: String(p.who || 'visitor'), noun: Number(p.noun) || 0, body: String(p.text || ''), at: p.at, handle: typeof p.handle === 'string' && HANDLE.test(p.handle) ? p.handle : undefined, verified: p.verified === true || (p.live === true && typeof p.handle === 'string'), image: p.image, alt: p.alt, chain: p.chain, more: p.more === true, ...threadOf(p) });
 
   function linkify(text: string): string {
     let out = esc(text);
@@ -196,7 +198,10 @@ const description = 'Read the latest notes from the PointCast community, post a 
     const asked = new URLSearchParams(location.search).get('p');
     const sinceWas = lastSeen();
     let sinceTop = '';
-    let one: Item | null = null;
+    let thread: Item[] = [];
+    let replyTo: { id: string; name: string } | null = null;
+    const opened = new Set<string>();
+    const FIRST_REPLIES = 3;
     let profile: string | null = null, profileItems: Item[] = [], profileCard: PublicCard | null = null, profileSeq = 0;
     let mine: Mine = { signedIn: false, card: null, wallets: [], name: '', colors: [] };
     const profileEl = q('[data-profile]'), myCardEl = q('[data-mycard]');
@@ -264,6 +269,11 @@ const description = 'Read the latest notes from the PointCast community, post a 
       if (!c.pending) {
         const url = firstUrl(c.body), whoName = name;
         const draft = { kind: 'post' as const, postId: c.key, postAt: c.at, text: c.body, who: whoName, noun: c.noun ?? 0, source: c.source, url, title: '', site: '', image: '', description: '' };
+        if (POST_ID.test(c.root || '')) {
+          const up = document.createElement('a');
+          up.className = 'sw-up'; up.href = postPath(c.root!); up.setAttribute('data-astro-reload', ''); up.textContent = 'a reply · see the thread';
+          el.querySelector('.cast-meta')!.append(' · ', up);
+        }
         if (c.spot === 'el-segundo') {
           const check = document.createElement('a');
           check.href = '/shortwave/switchboard/';
@@ -274,7 +284,9 @@ const description = 'Read the latest notes from the PointCast community, post a 
         const reply = document.createElement('button'); reply.type = 'button'; reply.className = 'act-reply'; reply.title = 'Reply'; reply.setAttribute('aria-label', `Reply to ${whoName}`); reply.textContent = '↩';
         reply.addEventListener('click', () => {
           const prefix = c.body === QUESTION ? '#recpark ' : '';
-          what.value = c.source === 'chain' ? `!↩#${c.castId} ` : `↩ ${whoName} · ${prefix}`;
+          // A post gets a real reply. A Tezos cast keeps its ↩#number, which is all the chain has.
+          if (POST_ID.test(id)) { setReply({ id, name: whoName }); what.value = prefix || what.value.replace(/^!?↩#\d+\s*/, ''); }
+          else { setReply(null); what.value = `!↩#${c.castId} `; }
           what.focus();
           what.setSelectionRange(what.value.length, what.value.length);
           paintCount();
@@ -321,20 +333,50 @@ const description = 'Read the latest notes from the PointCast community, post a 
       if (tag) { const re = new RegExp(`(^|\\s)#${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_-])`, 'iu'); items = items.filter((i) => re.test(i.body)); }
       return items;
     }
+    /** A post with its replies under it: the first three, then the rest on request. */
+    function threadNode(root: Item, replies: Item[], newKeys: Set<string>, isNew: (i: Item) => boolean): HTMLElement {
+      const el = card(root, newKeys.has(root.key));
+      if (!replies.length) return el;
+      // Never fold away a reply that just landed or is new since the last visit.
+      const must = replies.reduce((n, r, i) => (newKeys.has(r.key) || isNew(r) ? i + 1 : n), 0);
+      const shown = opened.has(root.key) ? replies.length : Math.max(FIRST_REPLIES, must);
+      const wrap = document.createElement('div'); wrap.className = 'sw-thread';
+      const list = document.createElement('div'); list.className = 'sw-replies';
+      const one = (r: Item) => { const c = card(r, newKeys.has(r.key)); c.querySelector('.sw-up')?.previousSibling?.remove(); c.querySelector('.sw-up')?.remove(); return c; };
+      list.append(...replies.slice(0, shown).map(one));
+      if (replies.length > shown) {
+        const more = document.createElement('button'); more.type = 'button'; more.className = 'sw-link sw-show';
+        more.textContent = `show ${replies.length - shown} more`;
+        more.addEventListener('click', () => { opened.add(root.key); more.replaceWith(...replies.slice(shown).map(one)); });
+        list.append(more);
+      }
+      wrap.append(el, list);
+      return wrap;
+    }
+    function setReply(to: { id: string; name: string } | null) {
+      replyTo = to;
+      q('[data-to]').hidden = !to;
+      q('[data-to-label]').textContent = to ? `to ${to.name}` : '';
+    }
     function render(newKeys: Set<string> = new Set()) {
       if (tab === 'kept') { renderKept(); return; }
       const items = visible();
-      const nodes: HTMLElement[] = items.map((i) => card(i, newKeys.has(i.key)));
-      if (!asked && !profile && !tag && tab === 'all' && barItems.length) {
-        const ids = items.map((i) => (i.source === 'bar' && !i.pending ? i.key.slice(4) : ''));
-        sinceTop ||= barItems.map((i) => i.key.slice(4)).sort()[0];
-        const marks = sinceMarks(ids, sinceWas, sinceTop, Boolean(cursor));
+      const groups = groupThreads(items);
+      const counting = !asked && !profile && !tag && tab === 'all' && barItems.length > 0;
+      if (counting) sinceTop ||= barItems.map((i) => i.key.slice(4)).sort()[0];
+      const isNew = (i: Item) => counting && isNewSince(i.source === 'bar' && !i.pending ? i.key.slice(4) : '', sinceWas, sinceTop);
+      const nodes: HTMLElement[] = groups.map((g) => threadNode(g.item, g.replies, newKeys, isNew));
+      if (counting) {
+        const ids = groups.map((g) => (g.item.source === 'bar' && !g.item.pending ? g.item.key.slice(4) : ''));
+        const replies = { above: 0, below: 0 };
+        for (const g of groups) replies[isNew(g.item) ? 'above' : 'below'] += g.replies.filter(isNew).length;
+        const marks = sinceMarks(ids, sinceWas, sinceTop, Boolean(cursor), replies);
         if (marks) {
           const line = (text: string) => { const p = document.createElement('p'); p.className = 'muted sw-since'; p.textContent = text; return p; };
-          if (marks.end >= 0) nodes.splice(marks.end, 0, line('that’s everything.'));
+          if (marks.end >= 0) nodes.splice(marks.end, 0, line(marks.endText));
           nodes.splice(marks.start, 0, line(marks.label));
         }
-        rememberSeen(ids.filter(Boolean).sort()[0] || '');
+        rememberSeen(items.map((i) => (i.source === 'bar' && !i.pending ? i.key.slice(4) : '')).filter(Boolean).sort()[0] || '');
       }
       feed.replaceChildren(...nodes);
       if (!items.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = profile ? (tag ? `Nothing from @${profile} tagged #${tag}.` : `Nothing from @${profile} yet.`) : tag ? `Nothing tagged #${tag} yet.` : tab === 'chain' ? 'Nothing on the tower yet.' : 'The square is quiet. Say the first thing.'; feed.append(p); }
@@ -418,20 +460,30 @@ const description = 'Read the latest notes from the PointCast community, post a 
       const text = what.value.replace(/\s+/g, ' ').trim();
       if (!text || update.disabled) return;
       update.disabled = true;
+      const to = replyTo;
       if (/^!/.test(text)) {
+        setReply(null);
         // Permanent casts are signed in the bar, where the wallet lives.
         const omni = document.querySelector<HTMLInputElement>('[data-pc-ref="fb-omni"]');
         if (omni && bar()) { omni.value = text; omni.dispatchEvent(new Event('input', { bubbles: true })); bar()!.requestSubmit(); what.value = ''; paintCount(); status.textContent = 'Handing it to your wallet…'; }
         else status.textContent = 'Tezos casts need the bar at the bottom of the page.';
         return;
       }
-      if (bar()) { window.dispatchEvent(new CustomEvent('pc:shortwave:say', { detail: { text, via: 'page' } })); what.value = ''; paintCount(); status.textContent = 'Sending…'; return; }
+      if (bar()) { window.dispatchEvent(new CustomEvent('pc:shortwave:say', { detail: { text, via: 'page', replyTo: to?.id } })); setReply(null); what.value = ''; paintCount(); status.textContent = 'Sending…'; return; }
       try {
-        const data = await (await fetch('/api/shortwave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, via: 'page' }) })).json();
-        if (data?.ok && data.post) { what.value = ''; try { const own = JSON.parse(sessionStorage.getItem('pc:shortwave:own') || '[]'); own.push(data.post.id); sessionStorage.setItem('pc:shortwave:own', JSON.stringify(own.slice(-30))); } catch { /* fine */ } window.dispatchEvent(new CustomEvent('pc:shortwave:post', { detail: { post: data.post, own: true, live: data.live } })); }
+        const data = await (await fetch('/api/shortwave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, via: 'page', reply_to: to?.id }) })).json();
+        if (data?.ok && data.post) { what.value = ''; setReply(null); try { const own = JSON.parse(sessionStorage.getItem('pc:shortwave:own') || '[]'); own.push(data.post.id); sessionStorage.setItem('pc:shortwave:own', JSON.stringify(own.slice(-30))); } catch { /* fine */ } window.dispatchEvent(new CustomEvent('pc:shortwave:post', { detail: { post: data.post, own: true, live: data.live } })); }
         else status.textContent = data?.error || 'Could not send that.';
       } catch { status.textContent = 'Could not send that.'; } finally { paintCount(); }
     });
+
+    q('[data-to-clear]').addEventListener('click', () => { setReply(null); what.focus(); });
+    const onFailed = (ev: Event) => {
+      const d = (ev as CustomEvent).detail || {};
+      if (!what.value.trim()) { what.value = String(d.text || ''); paintCount(); }
+      status.textContent = d.error || 'That reply was not saved. Try again.';
+    };
+    window.addEventListener('pc:shortwave:failed', onFailed);
 
     // ── one post ──
     async function fetchOne(id: string): Promise<Item | null> {
@@ -448,18 +500,42 @@ const description = 'Read the latest notes from the PointCast community, post a 
       await new Promise((done) => setTimeout(done, wait));
       const full = await fetchOne(item.key.slice(4)).catch(() => null);
       if (!full) return fillIn(item, later);
-      Object.assign(item, { image: full.image, alt: full.alt, chain: full.chain, more: false });
+      Object.assign(item, { image: full.image, alt: full.alt, chain: full.chain, replyTo: full.replyTo, root: full.root, more: false });
+      joinThread(item);
+      // A reply moves under its post; anything else changes only its own card.
+      if (item.root) { if (tab !== 'kept') render(); return; }
       for (const el of root!.querySelectorAll<HTMLElement>('.cast[data-key]')) if (el.dataset.key === item.key) el.replaceWith(card(item));
+    }
+    /** The post's own page is its whole thread, all of it open, with the asked one marked. */
+    function paintThread(id: string) {
+      const rootId = thread[0].root || thread[0].key.slice(4);
+      const posts = thread.map((i) => { const c = card(i); c.querySelector('.sw-up')?.previousSibling?.remove(); c.querySelector('.sw-up')?.remove(); if (i.key === `bar:${id}` && id !== rootId) c.classList.add('is-asked'); return c; });
+      // If the first post has expired, what is left are all replies.
+      const headless = Boolean(thread[0].root);
+      const list = document.createElement('div'); list.className = 'sw-replies';
+      list.append(...posts.slice(headless ? 0 : 1));
+      q('[data-one-post]').replaceChildren(...(headless ? [] : [posts[0]]), list);
     }
     async function openOne(id: string) {
       q('[data-one]').hidden = false;
-      const holder = q('[data-one-post]');
-      const say = (text: string) => { const p = document.createElement('p'); p.className = 'muted'; p.textContent = text; holder.replaceChildren(p); };
+      const say = (text: string) => { const p = document.createElement('p'); p.className = 'muted'; p.textContent = text; q('[data-one-post]').replaceChildren(p); };
+      const gone = () => say('That post is not here. It may be gone, or the link is wrong.');
+      if (!POST_ID.test(id)) return gone();
       try {
-        one = POST_ID.test(id) ? await fetchOne(id) : null;
-        if (one) holder.replaceChildren(card(one));
-        else say('That post is not here. It may be gone, or the link is wrong.');
+        const res = await fetch(`/api/shortwave?thread=${encodeURIComponent(id)}`, { headers: { accept: 'application/json' } });
+        if (res.status === 404) return gone();
+        const data = await res.json();
+        if (!res.ok || !data?.posts?.length) throw new Error('no thread');
+        thread = data.posts.map(fromPost);
+        paintThread(id);
       } catch { say('Could not load that post. Try reloading.'); }
+    }
+    /** A new reply to the thread on this page joins it at the end. */
+    function joinThread(item: Item) {
+      if (!asked || !item.root || !thread.length || thread.some((i) => i.key === item.key)) return;
+      if (item.root !== (thread[0].root || thread[0].key.slice(4))) return;
+      thread.push(item);
+      paintThread(asked);
     }
     if (asked !== null) void openOne(asked);
 
@@ -467,15 +543,20 @@ const description = 'Read the latest notes from the PointCast community, post a 
     function paintNewBar() { fresh.hidden = !queued.length; fresh.textContent = queued.length === 1 ? '1 new update' : `${queued.length} new updates`; }
     function flush() { if (!queued.length) return; const keys = new Set(queued.map((i) => i.key)); live.unshift(...queued.splice(0)); paintNewBar(); if (tab === 'all' || tab === 'chain') render(keys); }
     fresh.addEventListener('click', () => { flush(); q('#feed').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
-    window.addEventListener('pc:shortwave:post', (ev: Event) => {
+    window.addEventListener('pc:shortwave:post', async (ev: Event) => {
       const d = (ev as CustomEvent).detail || {}; const p = d.post; if (!p?.id) return;
-      const item: Item = fromPost(p);
+      let item: Item = fromPost(p);
+      // The bus carries words only. Ask once for the rest before showing it, so a reply lands in place.
+      if (item.more) {
+        await new Promise((done) => setTimeout(done, 1500));
+        item = await fetchOne(p.id).catch(() => null) || item;
+      }
+      joinThread(item);
       if (profile && item.handle === profile && !profileItems.some((i) => i.key === item.key)) profileItems.unshift(item);
       if ([...live, ...queued, ...barItems].some((i) => i.key === item.key)) return;
       // Your own words land at once. Other people's wait behind the bar if you are reading further down.
       if (d.own || (window.scrollY < 420 && tab === 'all')) { live.unshift(item); if (tab !== 'kept') render(new Set([item.key])); }
       else { queued.push(item); paintNewBar(); }
-      // The bus carries words only. Fetch the picture or stamp for this one post.
       if (item.more) void fillIn(item, [3000, 30000, 70000]);
       if (d.own) status.textContent = d.live === false ? 'Updated.' : 'Updated. The whole town just saw it.';
       const face = root.querySelector<HTMLElement>(`[data-faces] li[data-noun="${Number(p.noun) || 0}"]`); if (face) { face.dataset.speaking = 'true'; setTimeout(() => { delete face.dataset.speaking; }, 5000); }
@@ -631,6 +712,17 @@ const description = 'Read the latest notes from the PointCast community, post a 
   .sw .cast-body .where, .sw .cast-body .tag { white-space: nowrap; }
   .sw .sw-copy { font: inherit; padding: 0; border: 0; background: none; color: var(--soft); cursor: pointer; overflow-wrap: anywhere; }
   .sw .sw-since { margin: 0; padding: 10px 6px; text-align: center; border-bottom: 1px solid var(--rule); font: italic 13px/1.4 Georgia, 'Times New Roman', serif; }
+  .sw .sw-replies { margin-left: 44px; border-left: 2px solid var(--rule); padding-left: 8px; }
+  .sw .sw-replies:empty { display: none; }
+  .sw .sw-replies .cast { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .sw .sw-replies .pfp { width: 34px; height: 34px; }
+  .sw .sw-replies .cast-body { font-size: 14.5px; }
+  .sw .sw-show { display: block; margin: 0; padding: 8px 6px; }
+  .sw .sw-one .sw-replies .cast-body { font-size: 15px; }
+  .sw .cast.is-asked { background: var(--new); }
+  .sw .sw-to { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+  .sw .sw-to[hidden] { display: none; }
+  .sw .sw-to button { padding: 0 4px; }
   .sw .sw-one { margin: 0 0 20px; padding-bottom: 6px; border-bottom: 2px solid var(--rule); }
   .sw .sw-one .cast { border-bottom: 0; }
   .sw .sw-one .cast-body { font-size: 20px; }
@@ -731,6 +823,7 @@ const description = 'Read the latest notes from the PointCast community, post a 
     .sw-top { align-items: center; padding: 14px 4px 10px; } .sw-logo { font-size: 30px; } .sw-top div { font-size: 12.5px; padding: 6px 9px; gap: 2px 12px; }
     .sw-frame { grid-template-columns: 1fr; } .sw-main { padding: 16px 14px 20px; } .sw-side { border-left: 0; border-top: 1px solid var(--side-rule); }
     .sw-tabs { flex-direction: row; } .sw-tabs button { flex: 1; text-align: center; border-right: 1px solid var(--side-rule); } .sw-tabs button[aria-selected='true'] { margin: 0; border-left: 0; }
+    .sw .sw-replies { margin-left: 20px; padding-left: 6px; } .sw .sw-replies .cast { grid-template-columns: 30px minmax(0, 1fr); } .sw .sw-replies .pfp { width: 30px; height: 30px; }
     .sw-box-head label { font-size: 19px; } .sw-chip span { display: none; } .sw .cast { padding: 12px 2px; gap: 10px; } .sw .cast-acts { flex-direction: row; grid-column: 2; grid-row: 2; margin-top: -2px; } .sw .cast { grid-template-columns: 44px minmax(0, 1fr); } .sw .pfp { width: 44px; height: 44px; }
   }
   @media (prefers-color-scheme: dark) {

@@ -182,10 +182,57 @@ test('tag and who filter without skipping a match across pages', async () => {
 test('the new-since lines: where they go, and nothing on a first visit', async () => {
   const { sinceMarks, permalink, POST_ID } = await import('../src/scripts/shortwave-extras.ts');
   const ids = [idAt(5), '', idAt(4), idAt(3), idAt(2)];
-  assert.deepEqual(sinceMarks(ids, idAt(3), idAt(5), false), { start: 0, end: 3, label: '2 new since you were here' });
-  assert.deepEqual(sinceMarks(ids, idAt(3), idAt(4), false), { start: 2, end: 3, label: '1 new since you were here' });
-  assert.deepEqual(sinceMarks(ids.slice(0, 3), idAt(1), idAt(5), true), { start: 0, end: -1, label: '2+ new since you were here' });
+  assert.deepEqual(sinceMarks(ids, idAt(3), idAt(5), false), { start: 0, end: 3, label: '2 new since you were here', endText: 'that’s everything.' });
+  assert.deepEqual(sinceMarks(ids, idAt(3), idAt(4), false), { start: 2, end: 3, label: '1 new since you were here', endText: 'that’s everything.' });
+  assert.deepEqual(sinceMarks(ids.slice(0, 3), idAt(1), idAt(5), true), { start: 0, end: -1, label: '2+ new since you were here', endText: 'that’s everything.' });
   assert.equal(sinceMarks(ids, '', idAt(5), false), null);
   assert.equal(sinceMarks(ids, idAt(5), idAt(5), false), null);
   assert.ok(POST_ID.test(idAt(5)) && permalink);
+});
+
+const say = async (e, b) => { await new Promise((r) => setTimeout(r, 2)); const r = await handleShortwave(post(b), e); return { status: r.status, ...(await r.json()) }; };
+test('replies: one level under the first post, read in time order, with everything a post can do', async () => {
+  const e = env();
+  const root = (await say(e, { text: 'who is at the courts?' })).post;
+  assert.ok(!('reply_to' in root) && !('root' in root));
+  const a = (await say(e, { text: 'two of us', reply_to: root.id, via: 'agent', ...picture, chain })).post;
+  assert.equal(a.reply_to, root.id); assert.equal(a.root, root.id); assert.equal(a.image, picture.image); assert.deepEqual(a.chain, chain);
+  const b = (await say(e, { text: 'on my way', reply_to: a.id })).post;
+  assert.equal(b.reply_to, a.id); assert.equal(b.root, root.id);
+  await say(e, { text: 'unrelated' });
+  for (const id of [root.id, a.id, b.id]) {
+    const t = await get(e, '?thread=' + id);
+    assert.equal(t.root, root.id); assert.equal(t.more, false);
+    assert.deepEqual(t.posts.map((p) => p.text), ['who is at the courts?', 'two of us', 'on my way']);
+  }
+  assert.equal((await get(e, '')).posts.length, 4);
+  e.VISITS.data.delete('shortwave:post:v1:' + root.id);
+  assert.deepEqual((await get(e, '?thread=' + root.id)).posts.map((p) => p.text), ['two of us', 'on my way']);
+});
+test('replies: a missing or bad reply_to saves nothing and does not use the limit', async () => {
+  const e = env();
+  for (const bad of [idAt(5), 'abc', 7, null]) {
+    const r = await say(e, { text: 'x', reply_to: bad });
+    assert.equal(r.status, 400, String(bad)); assert.match(r.error, /reply_to/);
+  }
+  assert.equal(e.VISITS.data.size, 0); assert.equal(e.PC_RATES_KV.data.size, 0);
+  for (const id of [idAt(5), 'nope']) assert.equal((await get(e, '?thread=' + id)).status, 404);
+  const root = (await say(e, { text: 'root' })).post;
+  for (let i = 0; i < 19; i++) assert.equal((await say(e, { text: 'r' + i, reply_to: root.id })).status, 201);
+  assert.equal((await say(e, { text: 'over', reply_to: root.id })).status, 429, 'replies share the hourly limit');
+});
+test('a long thread stops at 100 and says there is more', async () => {
+  const e = await seeded([[1000, {}]]);
+  for (let i = 1; i <= 120; i++) await e.VISITS.put(`shortwave:thread:v1:${idAt(1000)}:${String(1000 + i).padStart(13, '0')}:x`.replace(/x$/, idAt(1000 + i)), JSON.stringify({ id: idAt(1000 + i), text: 'r' + i, root: idAt(1000) }));
+  const t = await get(e, '?thread=' + idAt(1000));
+  assert.equal(t.posts.length, 100); assert.equal(t.posts[1].text, 'r1'); assert.equal(t.more, true);
+});
+test('grouping and the new-since lines with replies', async () => {
+  const { groupThreads, sinceMarks } = await import('../src/scripts/shortwave-extras.ts');
+  const items = [{ key: 'bar:c', root: 'a', at: '3' }, { key: 'bar:b', at: '2' }, { key: 'bar:d', root: 'a', at: '2.5' }, { key: 'bar:a', at: '1' }, { key: 'bar:e', root: 'gone', at: '0' }];
+  assert.deepEqual(groupThreads(items).map((g) => [g.item.key, g.replies.map((r) => r.key)]), [['bar:b', []], ['bar:a', ['bar:d', 'bar:c']], ['bar:e', []]]);
+  const ids = [idAt(5), idAt(3)];
+  assert.equal(sinceMarks(ids, idAt(3), idAt(5), false, { above: 1, below: 2 }).label, '4 new since you were here');
+  assert.match(sinceMarks(ids, idAt(3), idAt(5), false, { above: 0, below: 2 }).endText, /2 new replies under older posts/);
+  assert.equal(sinceMarks([idAt(3)], idAt(3), idAt(5), false, { above: 0, below: 1 }).label, '1 new reply under older posts since you were here');
 });
