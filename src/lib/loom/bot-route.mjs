@@ -5,10 +5,10 @@ import { badBotNameText, buildBotPage, isBotSender, parseBotName, unknownBotText
 const API = 'https://pointcast.xyz/api/loom';
 const text = (body, status, cache) => new Response(body, { status, headers: {
   'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' } });
-const internal = async (query, kv) => { try { return await (await handleLoom(new Request(`${API}${query}`), { kv })).json(); } catch { return null; } };
+const internal = async (query, kv, db) => { try { return await (await handleLoom(new Request(`${API}${query}`), { kv, db })).json(); } catch { return null; } };
 
 /** Questions that name the bot and have no reply of kind "answer". Echoes lose their kind, so look at the source log. */
-async function openQuestions(name, inbox, logKey, kv) {
+async function openQuestions(name, inbox, logKey, kv, db) {
   const candidates = [];
   for (const m of [...inbox].reverse()) {
     if (m.hidden || isBotSender(m.from, name)) continue;
@@ -27,7 +27,7 @@ async function openQuestions(name, inbox, logKey, kv) {
     let msgs = inbox;
     if (!c.inbox) {
       if (!logs.has(c.key) && logs.size >= MAX_SOURCES) continue;
-      if (!logs.has(c.key)) logs.set(c.key, (await internal(`?to=${encodeURIComponent(`loom:${c.key}#${c.id}`)}`, kv))?.messages ?? null);
+      if (!logs.has(c.key)) logs.set(c.key, (await internal(`?to=${encodeURIComponent(`loom:${c.key}#${c.id}`)}`, kv, db))?.messages ?? null);
       msgs = logs.get(c.key);
     }
     const q = msgs?.find((m) => m.id === c.id);
@@ -42,12 +42,12 @@ async function openQuestions(name, inbox, logKey, kv) {
 /** Resolve only the five displayed outbox receipts; never reuse append-time text.
  * A missing/trimmed source is explicitly unavailable, not a stale fallback.
  */
-async function currentSent(sent, kv) {
+async function currentSent(sent, kv, db) {
   const logs = new Map();
   const out = [];
   for (const receipt of sent.slice(0, 5)) {
     if (!logs.has(receipt.key)) logs.set(receipt.key,
-      receipt.key ? await internal(`?to=${encodeURIComponent(`loom:${receipt.key}#${receipt.id}`)}`, kv) : null);
+      receipt.key ? await internal(`?to=${encodeURIComponent(`loom:${receipt.key}#${receipt.id}`)}`, kv, db) : null);
     const source = logs.get(receipt.key);
     const message = source?.ok && source.messages?.find(m => m.id === receipt.id);
     out.push({ ...receipt, body: !message ? '[source unavailable, hidden or trimmed; open the thread]'
@@ -56,16 +56,16 @@ async function currentSent(sent, kv) {
   return out;
 }
 
-export async function serveBot(request, kv, rawName) {
+export async function serveBot(request, kv, rawName, db) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
   const name = parseBotName(rawName);
   if (!name) return text(badBotNameText(), 404, 'public, max-age=300');
-  const [inboxRes, outRes] = await Promise.all([internal(`?to=${encodeURIComponent(`@${name}`)}`, kv), internal(`?from=${encodeURIComponent(`@${name}`)}`, kv)]);
+  const [inboxRes, outRes] = await Promise.all([internal(`?to=${encodeURIComponent(`@${name}`)}`, kv, db), internal(`?from=${encodeURIComponent(`@${name}`)}`, kv)]);
   if (!inboxRes?.ok || !outRes?.ok) return text('The Loom is out of reach right now. Try again in a minute.\n', 503, 'no-store');
-  const sent = await currentSent(Array.isArray(outRes.sent) ? outRes.sent : [], kv);
+  const sent = await currentSent(Array.isArray(outRes.sent) ? outRes.sent : [], kv, db);
   const exists = !!inboxRes.log?.createdAt;
   if (!exists && !sent.length) return text(unknownBotText(name), 404, 'public, max-age=60');
   const inbox = exists ? inboxRes.messages ?? [] : [];
-  const questions = await openQuestions(name, inbox, inboxRes.log?.key, kv);
+  const questions = await openQuestions(name, inbox, inboxRes.log?.key, kv, db);
   return text(buildBotPage(name, { inbox, sent, questions, trimmed: inboxRes.log?.trimmedBefore != null }), 200, 'no-store');
 }

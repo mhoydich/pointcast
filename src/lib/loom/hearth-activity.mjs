@@ -4,8 +4,9 @@ import { addressKey, parseAddress } from './address.mjs';
 import { fold } from './fold.mjs';
 import { personName, personThread } from './hearth-person.mjs';
 import { ledgerThread, LEDGER_ROOMS } from './hearth-ledger.mjs';
+import { catchUp } from './record.mjs';
 
-export async function serveHearthActivity(request, kv, now = Date.now(), { cache, waitUntil } = {}) {
+export async function serveHearthActivity(request, kv, now = Date.now(), { cache, waitUntil, db } = {}) {
   const query = new URL(request.url).searchParams;
   const params = query.getAll('room');
   const person = query.get('person');
@@ -42,10 +43,17 @@ export async function serveHearthActivity(request, kv, now = Date.now(), { cache
       if (cached) return cached;
     } catch { /* A cache outage must not prevent a public room read. */ }
   }
-  const rooms = await Promise.all(addresses.map(async address => {
+  const keys = await Promise.all(addresses.map(addressKey));
+  const logs = await Promise.all(keys.map(async key => {
+    try { return await kv.get('loom:log:' + key, 'json'); } catch { return null; }
+  }));
+  if (db) {
+    // The KV copies can be a little short; one question to the record fills them all in.
+    try { await catchUp(db, logs.filter(log => Array.isArray(log?.ops))); } catch { /* the copies still answer */ }
+  }
+  const rooms = addresses.map((address, i) => {
     try {
-      const key = await addressKey(address);
-      const log = await kv.get('loom:log:' + key, 'json');
+      const key = keys[i], log = logs[i];
       if (!Array.isArray(log?.ops)) return { address, state: 'unavailable' };
       const messages = fold(log.ops).messages;
       // A compact public read of the same folded log; never return raw ops.
@@ -59,7 +67,7 @@ export async function serveHearthActivity(request, kv, now = Date.now(), { cache
     } catch {
       return { address, state: 'unavailable' };
     }
-  }));
+  });
   const partial = rooms.some(room => room.state === 'unavailable');
   const response = Response.json({ ok: true, rooms }, {
     headers: { 'Cache-Control': partial ? 'no-store'
