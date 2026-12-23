@@ -1,0 +1,50 @@
+name: Pages file count
+
+# Cloudflare Pages accepts at most 20,000 files in one deployment on the
+# current plan (docs/OPERATIONS.md, section 3). This check tells a pull request
+# how many files it adds to public/, each of which is a file in that upload,
+# and runs the tests for the script that does the counting. The count is a
+# notice, or a warning at 100 or more. It never fails the check.
+
+on:
+  pull_request:
+    paths:
+      - 'public/**'
+      - 'scripts/pages-file-budget.*'
+      - 'tests/pages-file-budget.test.mjs'
+      - '.github/workflows/pages-file-budget.yml'
+      - '.github/workflows/cloudflare-pages.yml'
+      - 'scripts/deploy.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-file-count-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Depth 2 on a pull request gives the merge commit and both parents, which
+      # is all the count needs.
+      - name: Check out PointCast
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # The script and its tests use Node alone, so there is no install.
+      - name: Test the file count script
+        run: node --test tests/pages-file-budget.test.mjs
+
+      - name: Count the files this pull request adds
+        if: github.event_name == 'pull_request'
+        run: node scripts/pages-file-budget.mjs --delta HEAD^1 HEAD

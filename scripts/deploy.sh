@@ -151,6 +151,16 @@ done
 [ "$files" -ge 3000 ] || { say "GATE: only $files files in dist — not deploying"; exit 1; }
 say "build ok: $files files"
 
+# File count against the Cloudflare Pages limit, as in the GitHub workflow. It
+# informs and never stops the deploy: over the limit, wrangler's upload below
+# is refused. A release pinned to a commit from before the script skips it.
+if [ -f scripts/pages-file-budget.mjs ]; then
+  node scripts/pages-file-budget.mjs dist >>"$LOG.build" 2>&1 \
+    || say "FILE COUNT: over the Cloudflare Pages limit, or the count failed. tail $LOG.build"
+  count_line=$(grep '^Files in the upload' "$LOG.build" | tail -1 || true)
+  [ -z "$count_line" ] || say "$count_line"
+fi
+
 if [ "$DRY" = 1 ]; then say "dry run, stopping before deploy"; exit 0; fi
 
 # Main may have moved while we built. If it did, GitHub is shipping (or has
