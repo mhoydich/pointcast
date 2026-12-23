@@ -170,7 +170,14 @@ import BlockLayout from '../layouts/BlockLayout.astro';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'px-stamp';
-        btn.innerHTML = `${svgFor(item.cells)}<strong>${item.word}</strong><small>${item.date}</small>`;
+        // The word can come from a shared link, so it goes in as text, never as markup.
+        const drawn = Array.isArray(item.cells) ? item.cells.map((c) => (Number.isInteger(c) && c >= 0 && c <= 5 ? c : 0)) : Array(64).fill(0);
+        btn.innerHTML = svgFor(drawn);
+        const wordEl = document.createElement('strong');
+        const dateSmall = document.createElement('small');
+        wordEl.textContent = item.word;
+        dateSmall.textContent = item.date;
+        btn.append(wordEl, dateSmall);
         btn.addEventListener('click', () => {
           cells = [...item.cells];
           promptWord = item.word;
