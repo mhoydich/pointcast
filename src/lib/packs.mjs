@@ -3,7 +3,7 @@
  *
  * Cloudflare Pages takes at most 20,000 files in one deployment, and a folder of 779 thumbnails is 779 of them. A pack
  * holds a whole folder in a handful of files. The pictures keep their addresses: public/_redirects sends the old address
- * to /api/pack/{set}?f={file}, and that function (functions/api/pack/[set].ts) takes the picture out and returns it.
+ * to /api/pack/{set}/{file}/pic, and that function (functions/api/pack/[set]/[[path]].ts) takes the picture out and returns it.
  * Everything stays on pointcast.xyz.
  *
  * `from` is the folder's address on the site. The originals live at the same path under media/. `shards` is how many files
@@ -32,8 +32,15 @@ export function shardOf(name, shards) {
   return hash % shards;
 }
 export const shardPath = (set, shard) => `/_pack/${set}/${String(shard).padStart(2, '0')}.bin`;
-export const packUrl = (set, name) => `/api/pack/${set}?f=${name}`;
-export const redirectRule = (set) => `${PACKS[set].from}* /api/pack/${set}?f=:splat 302`;
+export const packUrl = (set, name) => `/api/pack/${set}/${name}/pic`;
+export const redirectRule = (set) => `${PACKS[set].from}* ${packUrl(set, ':splat')} 302`;
+
+/** The file in a pack address, or '' when the address isn't one of this set's. */
+export function nameFrom(set, pathname) {
+  const start = `/api/pack/${set}/`, end = '/pic';
+  if (!pathname.startsWith(start) || !pathname.endsWith(end) || pathname.length <= start.length + end.length) return '';
+  try { return decodeURIComponent(pathname.slice(start.length, -end.length)); } catch { return ''; }
+}
 
 /** One shard: a marker, the length of the list, the list ({ name: [offset, length, tag] }), then the pictures end to end. */
 export function writeShard(files) {

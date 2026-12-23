@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
-import { PACKS, openShard, packable, readShard, redirectRule, shardOf, shardPath, writeShard } from '../src/lib/packs.mjs';
+import { PACKS, nameFrom, openShard, packUrl, packable, readShard, redirectRule, shardOf, shardPath, writeShard } from '../src/lib/packs.mjs';
 import { buildPack, originals } from '../scripts/pack-folder.mjs';
 
 const at = (p) => new URL(`../${p}`, import.meta.url);
@@ -59,10 +59,10 @@ test('odd names and damaged packs give nothing, not an error', () => {
 });
 
 test('the function returns the picture, its type and a tag, and says no politely', async () => {
-  const out = await build({ entryPoints: [at('functions/api/pack/[set].ts').pathname], bundle: true, format: 'esm', write: false, logLevel: 'silent' });
+  const out = await build({ entryPoints: [at('functions/api/pack/[set]/[[path]].ts').pathname], bundle: true, format: 'esm', write: false, logLevel: 'silent' });
   const { onRequest } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].contents).toString('base64')}`);
   const env = { ASSETS: { fetch: async (url) => { const f = at(`public${new URL(url).pathname}`); return existsSync(f) ? new Response(readFileSync(f)) : new Response('', { status: 404 }); } } };
-  const ask = (set, name, init) => onRequest({ request: new Request(`https://pointcast.xyz/api/pack/${set}?f=${name}`, init), params: { set }, env });
+  const ask = (set, name, init) => onRequest({ request: new Request(`https://pointcast.xyz${packUrl(set, name)}`, init), params: { set, path: [] }, env });
   const want = originals('nouns-100-portraits').find((f) => f.name === 'backgrounds/noun-0001.png');
   const got = await ask('nouns-100-portraits', want.name);
   assert.equal(got.status, 200); assert.equal(got.headers.get('content-type'), 'image/png');
@@ -76,4 +76,22 @@ test('the function returns the picture, its type and a tag, and says no politely
   assert.equal((await ask('nouns-100-portraits', '../../blocks.json')).status, 404);
   assert.equal((await ask('constructor', 'a.png')).status, 404);
   assert.equal((await ask('collected-gallery', 'x.webp', { method: 'POST' })).status, 405);
+});
+
+// On December 22, 2026 the first rules put :splat in a query (?f=:splat). It worked in wrangler's local server and not on
+// the live site, which sent the word ":splat" itself, and 1,079 pictures went missing until this changed.
+test('the file name travels in the path, and the address does not end like a static file', () => {
+  for (const set of Object.keys(PACKS)) {
+    const to = redirectRule(set).split(' ')[1];
+    assert.ok(to.includes('/:splat/') && !to.includes('?'), to);
+    const excluded = JSON.parse(readFileSync(at('public/_routes.json'), 'utf8')).exclude.map((r) => new RegExp(`^${r.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`));
+    for (const name of originals(set).slice(0, 5).map((f) => f.name)) {
+      const url = to.replace(':splat', name);
+      assert.equal(url, packUrl(set, name)); assert.equal(nameFrom(set, url), name);
+      assert.ok(!excluded.some((r) => r.test(url)), `${url} would never reach the function`);
+    }
+  }
+  assert.equal(nameFrom('collected-gallery', '/api/pack/collected-gallery/pic'), '');
+  assert.equal(nameFrom('collected-gallery', '/api/pack/other/a.webp/pic'), '');
+  assert.equal(nameFrom('collected-gallery', '/api/pack/collected-gallery/%E0%A4%A/pic'), '');
 });

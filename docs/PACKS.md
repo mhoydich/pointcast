@@ -6,8 +6,8 @@ Cloudflare Pages takes at most 20,000 files in one deployment on the plan this a
 
 1. The originals live in `media/`, at the same path they had under `public/`. They are not deployed.
 2. `scripts/pack-folder.mjs` writes them into `public/_pack/{set}/NN.bin`, about 250 KB each.
-3. `public/_redirects` sends the old address to `/api/pack/{set}?f={file}`.
-4. `functions/api/pack/[set].ts` reads the one file that holds the picture and returns it with the right type.
+3. `public/_redirects` sends the old address to `/api/pack/{set}/{file}/pic`.
+4. `functions/api/pack/[set]/[[path]].ts` reads the one file that holds the picture and returns it with the right type.
 
 Everything stays on pointcast.xyz: no other host, no storage, no setting, nothing to pay.
 
