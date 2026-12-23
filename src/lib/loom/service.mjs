@@ -114,6 +114,10 @@ const archivedCountOf = (log) => (Array.isArray(log?.archiveBuf) ? log.archiveBu
   + (Array.isArray(log?.archives) ? log.archives.reduce((n, a) => n + (Number(a?.count) || 0), 0) : 0);
 
 async function saveLog(kv, log) {
+  delete log.seed;
+  // Atomic stores preserve trimmed history and enforce their byte ceiling
+  // before the legacy count-only trim can discard any operations.
+  if (kv.saveLog) return kv.saveLog(log);
   if (log.ops.length > MAX_OPS) {
     const cut = log.ops.length - MAX_OPS;
     const dropped = log.ops.slice(0, cut).map(({ tokenHash, ...op }) => op);
@@ -136,7 +140,6 @@ async function saveLog(kv, log) {
       }
     }
   }
-  delete log.seed;
   await writeJson(kv, `loom:log:${log.key}`, log);
 }
 
