@@ -219,6 +219,9 @@ test('weight: original rooms, individual experiences and the collection stay wit
   // The tune-up: seven flowers to tune by ear. It draws its own picture and makes its own sound.
   const tunePrefix = new URL('public/pray/tune-up/', root).pathname;
   let tune = 0;
+  // Say it to the moon: ten lines out loud. It also draws and sounds itself.
+  const moonPrefix = new URL('public/pray/moon/', root).pathname;
+  let moon = 0;
   // Quiet films: some play from here, some from YouTube, and only when somebody picks one.
   const filmsPrefix = new URL('public/pray/films/', root).pathname;
   let films = 0;
@@ -238,6 +241,10 @@ test('weight: original rooms, individual experiences and the collection stay wit
     }
     if (file.pathname.startsWith(filmsPrefix)) {
       films += statSync(file).size;
+      continue;
+    }
+    if (file.pathname.startsWith(moonPrefix)) {
+      moon += statSync(file).size;
       continue;
     }
     if (file.pathname.startsWith(tunePrefix)) {
@@ -294,6 +301,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(rooms < 150 * 1024, `original rooms: ${rooms} bytes`);
   assert.ok(book > 0 && book < 288 * 1024, `Eighty-Four: ${book} bytes`);
   assert.ok(tune > 0 && tune < 56 * 1024, `The tune-up: ${tune} bytes`);
+  assert.ok(moon > 0 && moon < 56 * 1024, `Say it to the moon: ${moon} bytes`);
   assert.ok(films > 0 && films < 32 * 1024, `Quiet films: ${films} bytes`);
   // Pages takes files up to 25 MiB, and a film the page plays itself has to be there.
   for (const [, film] of readFileSync(new URL('public/pray/films/films.js', root), 'utf8').matchAll(/src:'\.\/(media\/[\w-]+\.mp4)'/g)) {
