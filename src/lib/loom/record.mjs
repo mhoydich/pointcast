@@ -64,8 +64,11 @@ const noTableYet = (error) => /no such table/i.test(String(error?.message));
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const rowsAfter = (db, logs) => db.prepare(ROWS_AFTER).bind(JSON.stringify(logs.map((log) => [log.key, log.recorded ?? 0])));
 
-/** What makes an op itself. An append has its message id; the others only point at one. */
-const uidOf = (op) => (op.op === 'append' ? op.id : `${op.op}:${op.id}:${op.at}:${op.seq}`);
+/** What makes an op itself: a message's id, or for the rest all it says. Never the seq, which can change on moving in. */
+const uidOf = ({ seq, ...op }) => (op.op === 'append' ? op.id : JSON.stringify(op));
+
+/** Logs whose KV copy the old way wrote last, and when the record got ahead of that copy. */
+const oldCopies = new WeakMap();
 
 function byRoom(rows) {
   const rooms = new Map();
@@ -90,6 +93,7 @@ function merge(log, found = []) {
   const ops = rows.map((row) => ({ ...JSON.parse(row.op), seq: row.seq }));
   const from = had.size ? log.updatedAt ?? '' : '';
   const ahead = ops.find((op, i) => !had.has(rows[i].uid) && op.at >= from);
+  if (had.size && !oldCopies.has(log)) oldCopies.set(log, ahead?.at ?? from);
   log.ops = [...kept, ...ops].sort((a, b) => a.seq - b.seq);
   const newest = log.ops[log.ops.length - 1];
   log.seq = Math.max(log.seq, newest.seq);
@@ -151,21 +155,20 @@ function* chunks(items) {
  * `entries` is [{ log, op, title? }]; each op gets its seq here. When this returns they are saved. When it
  * throws RecordError nobody may be told they were.
  *
- * A log that has only just moved in comes back marked `settling`: its KV copy must not be written yet. The old way
- * may have saved something there seconds ago that this place cannot see, and it would be gone.
+ * A log that moved in less than SETTLED_MS ago comes back marked `settling`: its KV copy must not be written yet.
+ * The old way may have saved something there seconds ago that this place cannot see, and it would be gone.
  */
 export async function appendOps(db, entries) {
   const logs = [...new Set(entries.map((entry) => entry.log))];
-  const moveIn = [], rest = [], moved = new Set();
+  const moveIn = [], rest = [];
   for (const log of logs) {
     const old = log.ops.filter((op) => op.seq > (log.recorded ?? 0));
-    if (old.length) moved.add(log);
     for (const chunk of chunks(old.map((op, i) => ({ s: op.seq, u: uidOf(op), t: i ? undefined : log.title ?? undefined, o: JSON.stringify(op) })))) {
       moveIn.push(db.prepare(MOVE_IN).bind(log.key, log.address, chunk));
       rest.push(db.prepare(MOVE_IN_REST).bind(log.key, log.address, chunk));
     }
   }
-  const added = entries.map(({ log, op, title }) => ({ log, op, title: title || null, uid: op.op === 'append' ? op.id : crypto.randomUUID(), text: JSON.stringify(op) }));
+  const added = entries.map(({ log, op, title }) => ({ log, op, title: title || null, uid: uidOf(op), text: JSON.stringify(op) }));
   let results;
   try {
     results = await save(db, [...moveIn, ...rest,
@@ -180,7 +183,7 @@ export async function appendOps(db, entries) {
     a.op.seq = row.seq;
   }
   for (const log of logs) {
-    const since = merge(log, rooms.get(log.key));
-    if (moved.has(log) && !(Date.parse(log.updatedAt) - Date.parse(since) >= SETTLED_MS)) log.settling = true;
+    merge(log, rooms.get(log.key));
+    if (oldCopies.has(log) && !(Date.parse(log.updatedAt) - Date.parse(oldCopies.get(log)) >= SETTLED_MS)) log.settling = true;
   }
 }

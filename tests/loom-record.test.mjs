@@ -86,6 +86,13 @@ async function everyOp(w, place, to) {
 }
 const seqs = (ops) => ops.map((op) => op.seq);
 const appendsOf = (ops, id) => ops.filter((op) => op.op === 'append' && op.id === id);
+/** The same rolls for the same seed, so a failure can be run again. */
+function dice(seed) {
+  let state = seed;
+  const random = () => { state = (Math.imul(state, 48271) >>> 0) % 2147483647; return state / 2147483647; };
+  for (let i = 0; i < 5; i += 1) random();
+  return { random, pick: (list) => list[Math.floor(random() * list.length)] };
+}
 const upTo = (n, from = 1) => Array.from({ length: n - from + 1 }, (_, i) => from + i);
 
 /** A busy room the way KV holds it today: long enough to have an archive, then a title, reply, star, vote and hidden post. */
@@ -530,9 +537,7 @@ test('turned off, the old way reads the same rooms; turned on again, posts made 
 // ---- Any mix of all this
 
 test('three hundred random steps from four places, with KV and D1 failing now and then: nothing confirmed is lost', async () => {
-  let state = 20261223;
-  const random = () => { state = (Math.imul(state, 48271) >>> 0) % 2147483647; return state / 2147483647; };
-  const pick = (list) => list[Math.floor(random() * list.length)];
+  const { random, pick } = dice(20261223);
   const w = world(), rooms = ['#a', '#b', '@sam'], places = ['ORD', 'LAX', 'FRA', 'NRT'];
   w.refusePut = () => random() < 0.15;
   const posted = [], stars = new Map();
@@ -565,6 +570,40 @@ test('three hundred random steps from four places, with KV and D1 failing now an
   }
   const echoes = (await everyOp(w, 'ORD', '@sam')).filter((op) => op.via);
   for (const m of posted.filter((x) => x.reached.includes('@sam'))) assert.equal(echoes.filter((op) => op.via.id === m.message.id).length, 1, 'one echo each');
+});
+
+test('eighty random deploys: what the old way had saved and what the new way confirmed is all there, once', async () => {
+  const name = (op) => (op.op === 'append' ? op.id : `${op.op} ${op.id} ${op.at}`);
+  const key = `loom:log:${await addressKey('#crew')}`;
+  for (let seed = 1; seed <= 80; seed += 1) {
+    const { random, pick } = dice(seed), w = world(), record = w.db, posts = [], must = new Set();
+    const act = async (db) => {
+      const place = pick(['ORD', 'LAX', 'FRA']), roll = random(), target = pick(posts), star = random() < 0.6;
+      if (roll < 0.2) { await w.call(place, at('#crew'), undefined, { db }); return; }
+      if (roll < 0.6 || !target) {
+        const res = await w.send(place, { to: '#crew', from: desk(place), body: `at ${w.now}` }, { db });
+        if (res.status !== 201) return;
+        const made = await res.json();
+        posts.push(made);
+        if (db) must.add(made.message.id);
+        return;
+      }
+      const res = await w.send(place, star ? { action: 'plus', to: target.address, clientId: `${w.now}` } : { action: 'edit', to: target.address, token: target.editToken, body: `now ${w.now}` }, { db });
+      if (db && res.status === 200) must.add(`${star ? 'plus' : 'edit'} ${target.message.id} ${new Date(w.now).toISOString()}`);
+    };
+    const run = async (db) => { for (let i = 0; i < 25; i += 1) { w.later(pick([300, 1100, 2500, 8000, 20_000, 45_000])); await act(db); } };
+    await run(undefined);
+    w.later(1100);
+    await Promise.all([act(undefined), act(record), act(undefined), act(record)]); // the deploy, with requests still under way
+    for (const op of JSON.parse(w.kv.get(key)).ops) must.add(name(op));
+    await run(record);
+    w.later(10 * 60_000);
+    await w.post('ORD', '#crew', 'last');
+    const ops = await everyOp(w, 'FRA', '#crew'), names = ops.map(name);
+    assert.deepEqual(seqs(ops), upTo(ops.length), `seed ${seed}: every seq once`);
+    assert.deepEqual([...must].filter((x) => !names.includes(x)), [], `seed ${seed}: nothing missing`);
+    assert.equal(new Set(names).size, names.length, `seed ${seed}: nothing twice`);
+  }
 });
 
 // ---- The real entry point
