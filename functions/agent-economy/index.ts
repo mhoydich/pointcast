@@ -262,7 +262,7 @@ footer{margin-top:52px;padding:20px 0 64px;border-top:1px solid var(--rule);font
   <h2>Nine things to know going into 2027</h2>
   <ol>
     <li><b>Two economies, not one.</b> Visa and Artemis split agentic commerce in two: <em>macro commerce</em> (consumer carts and bookings that fit card rails) and <em>micro commerce</em> (sub-dollar software-to-software calls where fixed card fees break).</li>
-    <li><b>The 30-cent floor killed the web's first attempt.</b> Standard U.S. online card processing (2.9% + $0.30) equals a <b>3,029%</b> fee on a 1¢ API call and <b>32.9%</b> on a $1 purchase—why HTTP 402 sat dormant from 1997 until 2025.</li>
+    <li><b>The 30-cent floor killed the web's first attempt.</b> Standard U.S. online card processing (2.9% + $0.30) equals a <b>3,003%</b> fee on a 1¢ API call and <b>32.9%</b> on a $1 purchase—why HTTP 402 sat dormant from 1997 until 2025.</li>
     <li><b>Every major payment network joined the same HTTP 402 board.</b> On 14 July 2026, the Linux Foundation launched the <b>x402 Foundation</b> with 40 members—including Visa, Mastercard, Amex, Stripe, Adyen, Google, Shopify, AWS, Cloudflare, Coinbase, Circle and Solana Foundation.</li>
     <li><b>Eighteen months produced five converging protocol layers.</b> Between April 2025 and July 2026 the industry moved <b>MCP</b> to the Linux Foundation AAIF, <b>AP2 + Verifiable Intent</b> to the FIDO Alliance, and launched <b>ACP</b>, <b>UCP</b>, <b>TAP</b>, <b>MPP</b> and <b>Agent Pay for Machines</b>.</li>
     <li><b>The rails work; real autonomous volume is still tiny.</b> TRM Labs counted ~$52.7M across 198.9M x402 settlements since May 2025 (99.6% USDC). Half fell away under wash and bulk screens ($25.62M), and only <b>0.6%–7.5%</b> of that looked genuinely agentic (~$5K–$11K/month in mid-2026).</li>
@@ -297,7 +297,7 @@ footer{margin-top:52px;padding:20px 0 64px;border-top:1px solid var(--rule);font
     </div>
     <div>
       <p>At <b>$200</b>—roughly the $209 average agentic order Accertify saw on Black Friday 2026—a standard card fee (2.9% + $0.30) is <b>3.05%</b>, and buys chargeback mediation, consumer familiarity and global acceptance.</p>
-      <p>At <b>$0.01</b>—the price of an API lookup, a headless browser render or a PointCast receipt—that same 30¢ fixed fee becomes a <b>3,029%</b> surcharge. Even Bitcoin's base layer ($0.228 average fee on 22 Dec 2026) costs 23× the purchase.</p>
+      <p>At <b>$0.01</b>—the price of an API lookup, a headless browser render or a PointCast receipt—that same 30¢ fixed fee becomes a <b>3,003%</b> surcharge. Even Bitcoin's base layer ($0.228 average fee on 22 Dec 2026) costs 23× the purchase.</p>
       <p class="aside">The crossover happens near $10–$20. Below a dollar, flat sub-cent settlement (Base, Solana, Etherlink, Tempo, Lightning) is not an optimization; it is the only way a transaction can clear without a negative margin.</p>
       <p class="src">Card rate: <a href="https://stripe.com/pricing/local-payment-methods" rel="noopener nofollow">Stripe published US online pricing</a> · BTC L1 avg: <a href="https://www.blockchain.com/explorer/charts/fees-usd-per-transaction" rel="noopener nofollow">Blockchain.com, 22 Dec 2026</a> · Solana base fee: <a href="https://solana.com/developers/docs/core/fees" rel="noopener nofollow">Solana Docs</a> · Etherlink x402: <a href="/x402">PointCast /x402</a>.</p>
     </div>
@@ -367,49 +367,52 @@ footer{margin-top:52px;padding:20px 0 64px;border-top:1px solid var(--rule);font
     <div class="wide">
       <h3>The five-layer agent commerce stack (December 2026)</h3>
       <div class="stack-box">
-        <svg viewBox="0 0 960 400" role="img" aria-label="Five-layer diagram of the 2026 agent commerce stack from settlement rails up to commerce discovery">
+        <svg viewBox="0 0 960 416" role="img" aria-label="Five-layer diagram of the 2026 agent commerce stack from settlement rails up to commerce discovery">
           <defs>
             <style>
               .st-lbl{font:600 13px "IBM Plex Mono",monospace;fill:var(--ink)}
               .st-sub{font:12px "IBM Plex Sans",sans-serif;fill:var(--dim)}
-              .st-chip{font:500 11.5px "IBM Plex Mono",monospace;fill:var(--ink)}
+              .st-chip{font:500 11px "IBM Plex Mono",monospace;fill:var(--ink)}
               .st-num{font:600 12px "IBM Plex Mono",monospace;fill:var(--o)}
             </style>
           </defs>
           <g transform="translate(12,12)">
-            <rect x="0" y="0" width="936" height="66" rx="3" fill="none" stroke="var(--rule)" stroke-width="1.5"/>
-            <rect x="0" y="0" width="6" height="66" fill="var(--b)"/>
+            <rect x="0" y="0" width="936" height="68" rx="3" fill="none" stroke="var(--rule)" stroke-width="1.5"/>
+            <rect x="0" y="0" width="6" height="68" fill="var(--b)"/>
             <text x="20" y="25" class="st-num">L5 · COMMERCE &amp; DISCOVERY</text>
-            <text x="20" y="47" class="st-sub">What is for sale, license terms, cart lifecycle</text>
-            <text x="410" y="39" class="st-chip">UCP (Google/Shopify) · ACP (Stripe/OpenAI) · llms.txt · RSL 1.0</text>
+            <text x="20" y="48" class="st-sub">What is for sale, license terms, cart lifecycle</text>
+            <text x="380" y="39" class="st-chip">UCP (Google/Shopify) · ACP (Stripe/OpenAI) · llms.txt · RSL 1.0</text>
           </g>
-          <g transform="translate(12,88)">
-            <rect x="0" y="0" width="936" height="66" rx="3" fill="none" stroke="var(--rule)" stroke-width="1.5"/>
-            <rect x="0" y="0" width="6" height="66" fill="var(--b)"/>
+          <g transform="translate(12,92)">
+            <rect x="0" y="0" width="936" height="68" rx="3" fill="none" stroke="var(--rule)" stroke-width="1.5"/>
+            <rect x="0" y="0" width="6" height="68" fill="var(--b)"/>
             <text x="20" y="25" class="st-num">L4 · AGENT &amp; TOOL TRANSPORT</text>
-            <text x="20" y="47" class="st-sub">How models call tools, read data and delegate tasks</text>
-            <text x="410" y="39" class="st-chip">MCP (Linux Foundation AAIF) · A2A (Agent2Agent)</text>
+            <text x="20" y="48" class="st-sub">How models call tools, read data and delegate tasks</text>
+            <text x="380" y="39" class="st-chip">MCP (Linux Foundation AAIF) · A2A (Agent2Agent)</text>
           </g>
-          <g transform="translate(12,164)">
-            <rect x="0" y="0" width="936" height="66" rx="3" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
-            <rect x="0" y="0" width="6" height="66" fill="var(--o)"/>
+          <g transform="translate(12,172)">
+            <rect x="0" y="0" width="936" height="68" rx="3" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+            <rect x="0" y="0" width="6" height="68" fill="var(--o)"/>
             <text x="20" y="25" class="st-num">L3 · IDENTITY, MANDATES &amp; LIMITS</text>
-            <text x="20" y="47" class="st-sub">Who authorized this bot, what cap applies, tamper-proof log</text>
-            <text x="410" y="39" class="st-chip">AP2 + Verifiable Intent (FIDO) · Visa TAP · Stripe SPT · ERC-8004 · Web Bot Auth</text>
+            <text x="20" y="48" class="st-sub">Who authorized this bot, spend caps, tamper-proof log</text>
+            <text x="380" y="28" class="st-chip">AP2 + Verifiable Intent (FIDO) · Visa TAP · Stripe SPT</text>
+            <text x="380" y="49" class="st-chip">Mastercard Agent Pay / AP4M · ERC-8004 · IETF Web Bot Auth</text>
           </g>
-          <g transform="translate(12,240)">
-            <rect x="0" y="0" width="936" height="66" rx="3" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
-            <rect x="0" y="0" width="6" height="66" fill="var(--o)"/>
+          <g transform="translate(12,252)">
+            <rect x="0" y="0" width="936" height="68" rx="3" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+            <rect x="0" y="0" width="6" height="68" fill="var(--o)"/>
             <text x="20" y="25" class="st-num">L2 · HTTP PAYMENT HANDSHAKE</text>
-            <text x="20" y="47" class="st-sub">Inline 402 quote → signed payload → receipt without accounts</text>
-            <text x="410" y="39" class="st-chip">x402 (Linux Foundation) · MPP (Stripe/Tempo) · L402 / pi402 · Pay Per Crawl</text>
+            <text x="20" y="48" class="st-sub">Inline 402 quote → signed payload → receipt without accounts</text>
+            <text x="380" y="28" class="st-chip">x402 (Linux Foundation) · MPP (Stripe &amp; Tempo)</text>
+            <text x="380" y="49" class="st-chip">L402 / pi402 (Lightning Labs) · Cloudflare Pay Per Crawl</text>
           </g>
-          <g transform="translate(12,316)">
-            <rect x="0" y="0" width="936" height="66" rx="3" fill="none" stroke="var(--rule)" stroke-width="1.5"/>
-            <rect x="0" y="0" width="6" height="66" fill="var(--g)"/>
+          <g transform="translate(12,332)">
+            <rect x="0" y="0" width="936" height="68" rx="3" fill="none" stroke="var(--rule)" stroke-width="1.5"/>
+            <rect x="0" y="0" width="6" height="68" fill="var(--g)"/>
             <text x="20" y="25" class="st-num">L1 · SETTLEMENT RAILS</text>
-            <text x="20" y="47" class="st-sub">Final value movement: macro cards or sub-cent digital dollars</text>
-            <text x="410" y="39" class="st-chip">Visa / Mastercard · USDC (Base, Solana, Polygon, Etherlink) · Tempo L1 · Lightning</text>
+            <text x="20" y="48" class="st-sub">Final value movement: macro cards or sub-cent digital dollars</text>
+            <text x="380" y="28" class="st-chip">Visa / Mastercard / Amex · Tempo L1 · Bitcoin Lightning</text>
+            <text x="380" y="49" class="st-chip">USDC on Base, Solana, Polygon &amp; Etherlink (Tezos)</text>
           </g>
         </svg>
       </div>

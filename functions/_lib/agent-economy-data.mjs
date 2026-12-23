@@ -38,7 +38,7 @@ export const AGENT_ECONOMY_DATA = {
     },
     {
       id: 'ae-02',
-      claim: 'Standard online card pricing (2.9% + $0.30 on Stripe US) imposes an effective 3,029% fee on a $0.01 call and 32.9% on a $1.00 purchase, pricing cards out of machine micropayments.',
+      claim: 'Standard online card pricing (2.9% + $0.30 on Stripe US) imposes an effective 3,003% fee on a $0.01 call and 32.9% on a $1.00 purchase, pricing cards out of machine micropayments.',
       evidence: 'Stripe published US online card pricing (2.9% + $0.30 per successful domestic card charge).',
       status: 'primary',
       source: 'https://stripe.com/pricing/local-payment-methods',
