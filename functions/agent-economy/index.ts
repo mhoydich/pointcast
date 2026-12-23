@@ -166,6 +166,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
 .top .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;font-size:12px;letter-spacing:.04em;padding-top:6px;padding-bottom:6px;flex-wrap:wrap}
 .top nav{display:flex;flex-wrap:wrap;gap:12px}
+.top nav::-webkit-scrollbar{display:none}
 .top nav a{color:var(--dim);text-decoration:none}
 .top nav a:hover{color:var(--ink)}
 .top nav a.nav-cta{color:var(--o);font-weight:500}
@@ -188,7 +189,7 @@ h1 em{font-style:italic;color:var(--b)}
 .caption{font:12px/1.5 "IBM Plex Mono",monospace;color:var(--dim);margin:8px 0 0}
 
 /* summary grid */
-.ten{padding:52px 0 8px}
+.ten{padding:52px 0 8px;scroll-margin-top:64px}
 .ten h2,.ch h2{font-family:"IBM Plex Serif",Georgia,serif;font-weight:400;font-size:clamp(28px,4.4vw,44px);letter-spacing:-.02em;line-height:1.08;margin:6px 0 18px}
 .ten ol{list-style:none;counter-reset:t;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 34px}
 .ten li{counter-increment:t;padding:14px 0 14px 44px;border-top:1px solid var(--rule);position:relative;font-size:15.5px}
@@ -196,7 +197,7 @@ h1 em{font-style:italic;color:var(--b)}
 .ten b{font-weight:600}
 
 /* chapters & slides */
-.ch{padding:68px 0 8px;border-top:2px solid var(--ink);margin-top:52px}
+.ch{padding:68px 0 8px;border-top:2px solid var(--ink);margin-top:52px;scroll-margin-top:64px}
 .ch .num{font:500 12px "IBM Plex Mono",monospace;color:var(--o);letter-spacing:.14em;text-transform:uppercase}
 .ch .lead{max-width:740px;color:var(--dim);font-size:18px;margin:0 0 24px}
 .slide{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:28px;padding:26px 0;border-top:1px solid var(--rule)}
@@ -236,7 +237,7 @@ h1 em{font-style:italic;color:var(--b)}
 .sc-top h4{font-family:"IBM Plex Serif",Georgia,serif;font-weight:400;font-size:28px;margin:0;line-height:1.1}
 .sc-stance{font:500 11.5px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--o)}
 .sc-trigger{background:var(--btint);border-left:3px solid var(--b);padding:10px 14px;font-size:14.5px;margin:12px 0 16px}
-.sc-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.sc-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
 .sc-metrics>div{background:var(--bg);padding:12px 14px}
 .sc-metrics .mlbl{font:500 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin-bottom:4px}
 .sc-metrics .mval{font-size:14.5px;line-height:1.45}
@@ -270,6 +271,7 @@ h1 em{font-style:italic;color:var(--b)}
 table.t{width:100%;border-collapse:collapse;font-size:14px}
 table.t th,table.t td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--rule);vertical-align:top;line-height:1.45}
 table.t th{font:500 11px "IBM Plex Mono",monospace;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+table.t th.mono{white-space:nowrap}
 
 /* stack SVG */
 .stack-box{border:1px solid var(--rule);background:var(--card);padding:16px;border-radius:3px}
@@ -315,10 +317,16 @@ table.t th{font:500 11px "IBM Plex Mono",monospace;color:var(--dim);letter-spaci
 footer{margin-top:52px;padding:20px 0 64px;border-top:1px solid var(--rule);font:12px/1.6 "IBM Plex Mono",monospace;color:var(--dim)}
 
 @media(max-width:820px){
+  .top .wrap{flex-wrap:nowrap}
+  .top nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;white-space:nowrap;padding-bottom:2px}
   .slide{grid-template-columns:1fr}
   .calc{grid-template-columns:1fr}
   .wl-grid{grid-template-columns:1fr}
+  .sc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   table.t{display:block;overflow-x:auto}
+}
+@media(max-width:540px){
+  .sc-metrics{grid-template-columns:1fr}
 }
 </style>
 </head>
