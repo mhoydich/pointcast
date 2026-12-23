@@ -22,6 +22,10 @@ test('old links keep meaning the same thing', () => {
   assert.equal(lists, '51fe7c90f40c04d6', 'the lists changed. shared links count from them, so only change this on purpose');
   assert.equal(day.officePull('2026-12-22'), day.officePull('2026-12-22'));
 });
+test('this copy matches the one in mhoydich/officenoun (public/day), so both draw the same page', async () => {
+  const files = (await read('core.js')) + (await read('staff.js')) + (await read('letters.js'));
+  assert.equal(createHash('sha256').update(files).digest('hex').slice(0, 16), '8d604acbc26f10b1', 'change both copies together');
+});
 test('only real numbers and real dates get through', () => {
   for (const bad of [0, -1, 115201, 1.5, '', '007', '1e3', 'x', null, undefined, '1 ']) assert.equal(day.pull(bad), null, String(bad));
   for (const bad of ['2026-12-21', '2026-13-01', '2027-02-30', '2037-01-01', '26-12-22', '', null, '<b>']) assert.equal(day.date(bad), null, String(bad));
