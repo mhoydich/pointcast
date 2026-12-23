@@ -1,7 +1,7 @@
 import glob,cairocffi as cairo,functools
 from fontTools.ttLib import TTFont
 from fontTools.pens.basePen import BasePen
-D='/home/claude/aka/fonts/'
+D='fonts/'
 @functools.lru_cache(None)
 def index(fam):
     m={}
