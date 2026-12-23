@@ -8,7 +8,7 @@ import * as store from '../../_lib/x-desk-store.mjs';
 export async function onRequestGet({ request, env }) {
   const done = (message, status = 200) => desk.page(message, status, desk.cookie('', 0));
   const failed = () => done('Not connected. Start again at /api/x-desk/connect.', 400);
-  if (!desk.configured(env)) return done('The X desk is not set up yet: its two secrets are missing.', 503);
+  if (!desk.configured(env)) return done('The X desk is not set up yet: X_DESK_CLIENT_ID and X_DESK_CLIENT_SECRET are missing.', 503);
   try {
     const url = new URL(request.url);
     const state = url.searchParams.get('state') ?? '';
@@ -28,6 +28,7 @@ export async function onRequestGet({ request, env }) {
       grant_type: 'authorization_code', code, redirect_uri: desk.REDIRECT_URI, code_verifier: JSON.parse(taken).verifier,
     });
     if (!grant.ok || !grant.refresh) return failed();
+    await desk.charge(env, desk.io, desk.PRICE_USD.userRead);
     const who = await desk.io.fetch('https://api.x.com/2/users/me', {
       headers: { Authorization: `Bearer ${grant.access}` }, redirect: 'manual', signal: AbortSignal.timeout(10_000),
     });

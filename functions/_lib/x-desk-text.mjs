@@ -35,6 +35,13 @@ export function weightedLength(text) {
   return total + weighPlain(normal.slice(from));
 }
 
+// Deliberately wide: anything shaped like a domain. A missed link costs twenty times a plain reply.
+const LINKISH_RE = /:\/\/|\bwww\.|[\p{L}\p{N}-]\.(?:\p{L}{2,}|xn--[a-z0-9-]+)(?![\p{L}\p{N}])/iu;
+
+export function hasLink(text) {
+  return LINKISH_RE.test(String(text).normalize('NFKC').replace(/\u3002/gu, '.'));
+}
+
 export function mentions(text) {
   return [...String(text).normalize('NFKC').matchAll(/(?<![a-z0-9_])@([a-z0-9_]{1,15})/giu)]
     .map((match) => match[1].toLowerCase());

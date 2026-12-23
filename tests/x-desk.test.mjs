@@ -37,7 +37,7 @@ const reply = (body, status = 200, headers = {}) =>
 function world(t, items = [item()], extra = {}) {
   const w = {
     clock: Date.parse('2026-12-23T12:00:00Z'), calls: [], queue: { items }, stop: null, username: 'OfficeNoun', posted: 0,
-    env: { AUTH_DB: new D1(), X_CLIENT_ID: 'client-id', X_CLIENT_SECRET: 'SECRET-client' }, ...extra,
+    env: { AUTH_DB: new D1(), X_DESK_CLIENT_ID: 'client-id', X_DESK_CLIENT_SECRET: 'SECRET-client' }, ...extra,
   };
   const fake = async (url, init = {}) => {
     url = String(url);
@@ -112,7 +112,7 @@ test('connect uses PKCE and the five scopes; the callback stores tokens encrypte
 
 test('missing secrets give a plain page', async (t) => {
   const w = world(t);
-  delete w.env.X_CLIENT_SECRET;
+  delete w.env.X_DESK_CLIENT_SECRET;
   const response = await connect({ request: new Request(`${desk.ORIGIN}/api/x-desk/connect`), env: w.env });
   assert.equal(response.status, 503);
   assert.match(await response.text(), /not set up/u);
@@ -238,6 +238,30 @@ test('unknown outcome is unsure and never retried', async (t) => {
       assert.equal(w.tweets().length, 1);
     });
   }
+});
+
+test('a link needs allow_link: true', async (t) => {
+  for (const text of ['see officenoun.xyz', 'HTTPS://x.y/z', 'go to www.thing', 'at example\u3002museum now']) {
+    assert.equal(desk.parseItem(item(1, { text })).why, 'link', text);
+    assert.equal(desk.parseItem(item(1, { text, allow_link: 'true' })).why, 'link');
+    assert.equal(desk.parseItem(item(1, { text, allow_link: true })).why, undefined);
+  }
+  assert.equal(desk.parseItem(item(1, { text: 'Version 2.5, e.g. the U.S. one.' })).why, undefined);
+});
+
+test('estimated spend stops at the daily limit and ages out', async (t) => {
+  const items = Array.from({ length: 6 }, (_, n) => item(n + 1, {
+    text: `${crypto.randomUUID()} officenoun.xyz/${crypto.randomUUID()}`, allow_link: true,
+  }));
+  const w = world(t, items);
+  await connected(w);
+  // users/me at connect (0.01), then 0.20 a link reply: four fit under 1.00, a fifth would not.
+  for (let n = 0; n < 4; n += 1) { assert.equal((await run(w)).sent, true); w.later(); }
+  assert.equal((await run(w)).reason, 'spend_limit');
+  assert.equal((await status(w)).estimatedSpendUsd24h, 0.81);
+  assert.equal(w.tweets().length, 4);
+  w.later(86_400_000);
+  assert.equal((await run(w)).sent, true);
 });
 
 test('a run that died mid-send becomes unsure and is not sent again', async (t) => {

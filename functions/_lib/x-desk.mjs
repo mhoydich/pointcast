@@ -2,13 +2,17 @@
  * The X desk: sends approved replies for one account through X's official API v2.
  * See docs/x-desk.md. Nothing here logs, and no response carries a token or secret.
  */
-import { fingerprint, mentions, nearlySame, weightedLength, MAX_WEIGHTED } from './x-desk-text.mjs';
+import { fingerprint, hasLink, mentions, nearlySame, weightedLength, MAX_WEIGHTED } from './x-desk-text.mjs';
 import * as store from './x-desk-store.mjs';
 
 export const ACCOUNT = 'officenoun';
 export const MAX_PER_RUN = 1;
 export const MIN_GAP_MS = 90_000;
 export const MAX_PER_DAY = 60;
+/** Hard stop on the estimated X bill in any 24 hours. */
+export const MAX_SPEND_USD_PER_DAY = 1.00;
+/** docs.x.com pricing, 2026-12-23. The media upload itself has no listed price. */
+export const PRICE_USD = { reply: 0.010, replyWithLink: 0.200, altText: 0.005, userRead: 0.010 };
 export const REPEAT_WINDOW_MS = 7 * 86_400_000;
 export const STATE_TTL_MS = 10 * 60_000;
 /** Longer than every timeout in one run added together. */
@@ -25,12 +29,12 @@ export const STOP_URL = 'https://raw.githubusercontent.com/mhoydich/officenoun/m
 export const PICTURE_HOSTS = ['live.officenoun.pages.dev', 'officenoun.xyz'];
 export const ORIGIN = 'https://pointcast.xyz';
 export const REDIRECT_URI = `${ORIGIN}/api/x-desk/callback`;
-// X's docs now name the media scope `media`; `media.write` is its deprecated alias.
-export const SCOPES = 'tweet.read tweet.write users.read media offline.access';
+// What X's console lists for this app. The docs also call the media scope `media`.
+export const SCOPES = 'tweet.read tweet.write users.read media.write offline.access';
 export const COOKIE = '__Host-pc_x_desk';
 const TOKEN_URL = 'https://api.x.com/2/oauth2/token';
 
-export const configured = (env) => Boolean(env.X_CLIENT_ID?.trim() && env.X_CLIENT_SECRET?.trim() && env.AUTH_DB);
+export const configured = (env) => Boolean(env.X_DESK_CLIENT_ID?.trim() && env.X_DESK_CLIENT_SECRET?.trim() && env.AUTH_DB);
 export const switchedOff = (env) => Boolean(String(env.X_DESK_OFF ?? '').trim());
 
 // ---------- encryption ----------
@@ -39,10 +43,9 @@ const utf8 = (value) => new TextEncoder().encode(value);
 export const base64url = (bytes) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
   .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '');
 const unbase64url = (value) => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
-export const randomString = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 async function tokenKey(env) {
-  const base = await crypto.subtle.importKey('raw', utf8(env.X_CLIENT_SECRET), 'HKDF', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', utf8(env.X_DESK_CLIENT_SECRET), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: utf8('pointcast:x-desk'), info: utf8('x-tokens:v1') },
     base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -142,7 +145,7 @@ async function fetchPicture(io, url) {
   return { bytes, type };
 }
 
-async function uploadPicture(io, access, item) {
+async function uploadPicture(env, io, access, item) {
   const { bytes, type } = await fetchPicture(io, item.picture);
   const form = new FormData();
   form.set('media', new Blob([bytes], { type }), `picture.${type.slice(6)}`);
@@ -151,6 +154,7 @@ async function uploadPicture(io, access, item) {
   const uploaded = await call(io, 'https://api.x.com/2/media/upload', { method: 'POST', headers: auth, body: form }, 30_000);
   const id = uploaded.ok ? (await uploaded.json().catch(() => null))?.data?.id : null;
   if (typeof id !== 'string' || !/^\d{1,19}$/u.test(id)) throw new Error('picture-upload');
+  await charge(env, io, PRICE_USD.altText);
   const described = await call(io, 'https://api.x.com/2/media/metadata', {
     method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ id, metadata: { alt_text: { text: item.alt } } }),
@@ -166,7 +170,7 @@ export async function tokenRequest(env, io, params) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${btoa(`${env.X_CLIENT_ID}:${env.X_CLIENT_SECRET}`)}`,
+      Authorization: `Basic ${btoa(`${env.X_DESK_CLIENT_ID}:${env.X_DESK_CLIENT_SECRET}`)}`,
     },
     body: new URLSearchParams(params).toString(),
   }, 15_000);
@@ -209,6 +213,21 @@ async function accessToken(env, io) {
   return await store.swap(env.AUTH_DB, 'tokens', sealed, saved) ? next.access : null;
 }
 
+// ---------- spend ----------
+
+// Kept in millionths of a dollar so sums are exact. Each charge ages out after 24 hours.
+const micro = (usd) => Math.round(usd * 1e6);
+
+export async function charge(env, io, usd) {
+  await store.write(env.AUTH_DB, `spend:${crypto.randomUUID()}`, String(micro(usd)), io.now() + 86_400_000);
+}
+
+export async function spentUsd(env, io) {
+  return await store.total(env.AUTH_DB, 'spend:', io.now()) / 1e6;
+}
+
+const costOf = (item) => (item.link ? PRICE_USD.replyWithLink : PRICE_USD.reply) + (item.picture ? PRICE_USD.altText : 0);
+
 // ---------- queue rules ----------
 
 export function parseItem(raw) {
@@ -221,6 +240,8 @@ export function parseItem(raw) {
   if (typeof raw.text !== 'string' || !raw.text.trim() || raw.text.length > 2000) return bad('bad_text');
   if (weightedLength(raw.text) > MAX_WEIGHTED) return bad('too_long');
   if (mentions(raw.text).length > 1) return bad('too_many_mentions');
+  const link = hasLink(raw.text);
+  if (link && raw.allow_link !== true) return bad('link');
   let notBefore = 0;
   if (raw.not_before != null) {
     notBefore = typeof raw.not_before === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/u.test(raw.not_before)
@@ -233,7 +254,7 @@ export function parseItem(raw) {
     if (!picture) return bad('bad_picture');
     if (typeof raw.alt !== 'string' || !raw.alt.trim() || raw.alt.length > 1000) return bad('bad_alt');
   }
-  return { id, to: raw.to, who: who.toLowerCase(), text: raw.text, picture, alt: raw.alt, notBefore };
+  return { id, to: raw.to, who: who.toLowerCase(), text: raw.text, link, picture, alt: raw.alt, notBefore };
 }
 
 /** States that used up a send, or may have. */
@@ -328,6 +349,7 @@ export async function run(env, io) {
     if (day >= MAX_PER_DAY) return done('daily_limit');
     const { item, print, tries, refused } = await pick(env, io, queue, stopped, rows);
     if (!item) return done('nothing_waiting', refused);
+    if (micro(await spentUsd(env, io)) + micro(costOf(item)) > micro(MAX_SPEND_USD_PER_DAY)) return done('spend_limit', refused);
     const access = await accessToken(env, io);
     if (!access) return done('not_connected');
     if (!await store.claim(db, item, print, io.now())) return done('already_claimed');
@@ -335,12 +357,14 @@ export async function run(env, io) {
     await store.write(db, 'last', String(io.now()));
     let mediaId = null;
     if (item.picture) {
-      try { mediaId = await uploadPicture(io, access, item); } catch {
+      try { mediaId = await uploadPicture(env, io, access, item); } catch {
         const state = tries + 1 >= MAX_TRIES ? 'failed' : 'waiting';
         await store.release(db, item.id, state, tries + 1, io.now());
         return done('picture_problem', { id: item.id, state, url: null });
       }
     }
+    // Counted before the request, whatever the answer turns out to be.
+    await charge(env, io, item.link ? PRICE_USD.replyWithLink : PRICE_USD.reply);
     const outcome = await post(io, access, item, mediaId);
     if (outcome.coolUntil) await store.write(db, 'cool', '1', outcome.coolUntil);
     if (outcome.state === 'waiting') await store.release(db, item.id, 'waiting', tries, io.now());
@@ -357,10 +381,12 @@ export async function status(env, io) {
     try { paused = (await readQueue(io)).paused; } catch { paused = null; }
   }
   const out = { configured: configured(env), connected: false, account: ACCOUNT, paused,
-    last24h: {}, dailyLimit: MAX_PER_DAY, results: [] };
+    last24h: {}, dailyLimit: MAX_PER_DAY,
+    estimatedSpendUsd24h: 0, spendLimitUsd24h: MAX_SPEND_USD_PER_DAY, results: [] };
   if (!env.AUTH_DB) return out;
   await store.ensureSchema(env.AUTH_DB);
   out.connected = configured(env) && await isConnected(env, io);
+  out.estimatedSpendUsd24h = await spentUsd(env, io);
   for (const row of await store.countsSince(env.AUTH_DB, io.now() - 86_400_000)) out.last24h[row.state] = row.n;
   out.results = (await store.recent(env.AUTH_DB, 20)).map((r) => ({
     id: r.id, state: r.state, at: new Date(r.at).toISOString(), url: statusUrl(r.posted_id),

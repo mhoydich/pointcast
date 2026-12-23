@@ -3,11 +3,13 @@
  * Anybody may open it; the callback keeps a grant only for @officenoun.
  */
 import { rateLimit, rateLimitResponse } from '../../_rate-limit.ts';
+import { randomUrlSafeString } from '../auth/_oauth.ts';
+import { pkceChallenge } from '../auth/x/_shared.ts';
 import * as desk from '../../_lib/x-desk.mjs';
 import * as store from '../../_lib/x-desk-store.mjs';
 
 export async function onRequestGet({ request, env }) {
-  if (!desk.configured(env)) return desk.page('The X desk is not set up yet: its two secrets are missing.', 503);
+  if (!desk.configured(env)) return desk.page('The X desk is not set up yet: X_DESK_CLIENT_ID and X_DESK_CLIENT_SECRET are missing.', 503);
   // The cookie and the callback live on one address.
   if (new URL(request.url).origin !== desk.ORIGIN) {
     return new Response(null, { status: 302, headers: { Location: `${desk.ORIGIN}/api/x-desk/connect` } });
@@ -18,14 +20,14 @@ export async function onRequestGet({ request, env }) {
     const now = desk.io.now();
     await store.ensureSchema(env.AUTH_DB);
     await env.AUTH_DB.prepare("DELETE FROM x_desk_state WHERE k LIKE 'oauth:%' AND expires_at <= ?").bind(now).run();
-    const state = desk.randomString();
-    const verifier = desk.randomString();
-    const browser = desk.randomString();
+    const state = randomUrlSafeString();
+    const verifier = randomUrlSafeString();
+    const browser = randomUrlSafeString();
     await store.write(env.AUTH_DB, `oauth:${state}`, JSON.stringify({ verifier, browser }), now + desk.STATE_TTL_MS);
-    const challenge = desk.base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    const challenge = await pkceChallenge(verifier);
     const target = new URL('https://x.com/i/oauth2/authorize');
     target.search = new URLSearchParams({
-      response_type: 'code', client_id: env.X_CLIENT_ID, redirect_uri: desk.REDIRECT_URI,
+      response_type: 'code', client_id: env.X_DESK_CLIENT_ID, redirect_uri: desk.REDIRECT_URI,
       scope: desk.SCOPES, state, code_challenge: challenge, code_challenge_method: 'S256',
     }).toString();
     return new Response(null, { status: 302, headers: {

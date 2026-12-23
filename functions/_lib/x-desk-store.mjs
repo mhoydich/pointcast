@@ -61,6 +61,14 @@ export async function acquire(db, key, now, ttlMs) {
     RETURNING k`).bind(key, now + ttlMs, now).first());
 }
 
+/** Sum of the unexpired numbers under a prefix, dropping the expired ones. */
+export async function total(db, prefix, now) {
+  await db.prepare('DELETE FROM x_desk_state WHERE k LIKE ? AND expires_at <= ?').bind(`${prefix}%`, now).run();
+  const row = await db.prepare('SELECT COALESCE(SUM(CAST(v AS INTEGER)), 0) AS n FROM x_desk_state WHERE k LIKE ?')
+    .bind(`${prefix}%`).first();
+  return row.n;
+}
+
 export async function allItems(db) {
   return (await db.prepare('SELECT id, reply_to, state, fingerprint, tries, at FROM x_desk_items').all()).results;
 }

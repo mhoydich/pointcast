@@ -20,25 +20,26 @@ The account owner decides which to rely on. Asking X for approval is the cautiou
 
 ## Set it up
 
-1. In [console.x.com](https://console.x.com), open (or create) the app and its **User authentication settings**:
+1. The X app already exists: **office noun desk** (app id 33773776) in [console.x.com](https://console.x.com).
+   Check its **User authentication settings** say exactly:
    - App permissions: **Read and write**
    - Type of app: **Web App, Automated App or Bot** (a confidential client)
    - Callback URI: `https://pointcast.xyz/api/x-desk/callback`
    - Website URL: `https://officenoun.xyz`
-   - Add API credit and set a spending limit per billing cycle.
+
+   Set a spending limit per billing cycle while you are there. OAuth 1.0a is not offered to apps made since
+   December 1, 2026; the desk uses only OAuth 2.0 user context.
 2. In Cloudflare: Workers & Pages → `pointcast` → Settings → Variables and Secrets → Production.
-   Add `X_CLIENT_ID` and `X_CLIENT_SECRET` (the **OAuth 2.0** pair) as **Secrets**.
+   Add the app's **OAuth 2.0** Client ID and Client Secret as two **Secrets** named
+   `X_DESK_CLIENT_ID` and `X_DESK_CLIENT_SECRET`.
    Then redeploy: GitHub → Actions → "Deploy PointCast to Cloudflare Pages" → Run workflow.
+   Do not use `X_CLIENT_ID` / `X_CLIENT_SECRET`: those switch on PointCast's separate "Sign in with X".
 3. Signed in to X **as @officenoun**, open `https://pointcast.xyz/api/x-desk/connect` and allow it.
    The page should say "Connected to @officenoun".
 4. On @officenoun: turn on the **Automated** account label, and say in the bio that it is a bot and who runs it
    ([labels](https://help.x.com/en/using-x/automated-account-labels), [guidelines](https://docs.x.com/developer-guidelines)).
 
 No database step: the two tables (`x_desk_state`, `x_desk_items`, in `AUTH_DB`) are made on first use.
-
-The same two secrets are what PointCast's existing "Sign in with X" reads ([setup](setup/x-auth.md)).
-Setting them may turn that button on; if you want it to work, also register
-`https://pointcast.xyz/api/auth/x/callback` on the app.
 
 ## The queue
 
@@ -67,6 +68,8 @@ Setting them may turn that button on; if you want it to work, also register
 - `picture`, `alt`: optional together. `alt` is required with a picture (1,000 characters at most).
   The picture must be `https`, on `live.officenoun.pages.dev` or `officenoun.xyz`, `.png` `.jpg` `.gif`, under 5 MB, no redirect.
 - `not_before`: optional ISO time with `Z` or an offset.
+- `allow_link`: text with a link, or anything shaped like a domain, is refused unless this is exactly `true`
+  (a link costs twenty times as much).
 
 `data/replies-stop.json` lists people who asked us to stop: `{ "handles": ["someone"] }`.
 Add a handle as soon as anyone asks; the desk that reads replies has to notice that, this sender does not.
@@ -82,6 +85,8 @@ If the file is missing the list is empty; if it cannot be read or parsed, nothin
 
 No timer: this repo has no cron pattern for Pages Functions, so **a desk calls `/api/x-desk/run`**.
 Each call sends at most 1; sends are at least 90 seconds apart; at most 60 in any 24 hours.
+It also stops at an **estimated $1.00 of X charges in any 24 hours**; status shows the estimate.
+The estimate counts every attempt at list price, so it can run high, and leaves out the unpriced media upload.
 Those numbers are constants at the top of `functions/_lib/x-desk.mjs`.
 
 | State | Meaning |
@@ -90,7 +95,7 @@ Those numbers are constants at the top of `functions/_lib/x-desk.mjs`.
 | `unsure` | No clear answer after the request left. Never retried. Look on X. |
 | `not_allowed` | X says the author did not mention or quote the account. Not retried. |
 | `rejected` | X refused it some other way. Not retried. After an unexplained 403 the desk rests an hour. |
-| `refused` | Our rules: too long (280 weighted), more than one @mention, same or nearly the same as one in the last 7 days, tweet already answered, stop list, or a bad field. A corrected item is looked at again. |
+| `refused` | Our rules: too long (280 weighted), more than one @mention, same or nearly the same as one in the last 7 days, tweet already answered, stop list, a link without `allow_link`, or a bad field. A corrected item is looked at again. |
 | `waiting` | Not posted (rate limit, account trouble, picture trouble); tried again later. |
 | `failed` | The picture could not be attached three times. |
 
@@ -111,8 +116,8 @@ Tokens are stored only AES-GCM encrypted. OAuth state lasts 10 minutes, is tied 
 - [OAuth 2.0 with PKCE](https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code):
   authorize at `x.com/i/oauth2/authorize`, token at `api.x.com/2/oauth2/token`, Basic auth for confidential clients,
   the code lasts 30 seconds, access tokens 2 hours, `offline.access` gives a refresh token.
-  Scopes asked for: `tweet.read tweet.write users.read media offline.access`
-  (`media` replaces the older name `media.write`).
+  Scopes asked for, as the app's console lists them: `tweet.read tweet.write users.read media.write offline.access`.
+  The docs page calls `media.write` a deprecated alias of `media` that still works.
 - Refresh tokens being single use: widely reported, **not found on the documentation pages**. The code assumes it.
 - [Create a post](https://docs.x.com/x-api/posts/create-post): `reply.in_reply_to_tweet_id`, `media.media_ids`.
 - Reply rule, [changelog](https://docs.x.com/changelog) 2026-02-23 and
@@ -130,7 +135,8 @@ Tokens are stored only AES-GCM encrypted. OAuth state lasts 10 minutes, is tied 
 ## Cost
 
 Pay per use ([pricing](https://docs.x.com/x-api/getting-started/pricing), [changelog](https://docs.x.com/changelog) 2026-04-16):
-a summoned reply $0.01; an ordinary post $0.015; a post with a link $0.20; media metadata (alt text) $0.005;
-a user read (the check at connect) $0.010. A price for the media upload itself is **not listed**.
-At the cap, 60 picture replies a day come to about $0.90. Whether a summoned reply with a link costs $0.01 or $0.20
-is not clear, so leave links out: 60 of those could be $12 a day.
+a summoned reply $0.010; an ordinary post $0.015; a post with a link $0.200; media metadata (alt text) $0.005;
+a user read (the check at connect) $0.010; owned reads $0.001. A price for the media upload itself is **not listed**.
+At the cap, 60 picture replies a day come to about $0.90. The desk prices a linked reply at $0.200.
+The account had $3.39 of free credit on 2026-12-23: under four days at the full rate. With no credit, X refuses
+and the desk waits.
