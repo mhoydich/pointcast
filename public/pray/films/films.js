@@ -17,6 +17,8 @@ var NAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday
 var F={
 'old-clock':{id:'s1UHDr7F2rY',name:'one day by the old clock',line:'every point plays a note. the higher it sits, the higher the note.'},
 'tune-up':{id:'BOQ-nlCbdzk',name:'chakra tune-up',line:'headphones, if you have them.'},
+'affirmations':{src:'./media/affirmations.mp4',name:'affirmations, more or less',line:'you say these. he’ll just sit here.'},
+'all-the-poses':{src:'./media/all-the-poses.mp4',name:'eighty-two poses',line:'a bell when he gets there. the taller he is, the higher it rings.'},
 'rain':{id:'s9q22S_GIs8',name:'ten minutes of rain',line:'big leaves play low, small leaves play high.'},
 'long-tune-up':{src:'./media/long-tune-up.mp4',name:'the long tune-up',line:'when he moves, you move.'},
 'when-you-blink':{src:'./media/when-you-blink.mp4',name:'when you blink',line:'in for four, out for six, blink.'},
