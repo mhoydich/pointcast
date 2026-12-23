@@ -81,8 +81,13 @@ function isReceipt(body) {
 
 // Shared with Hearth's room summary; callers supply the addressee and context.
 export function asksForGoAhead(message, phrases, owner, inbox) {
+  if (message.intent === 'shipped' || message.intent === 'scout' || message.intent === 'lock') return false;
   if (isReceipt(message.body)) return false;
   const prose = requestProse(message.body, owner);
+  if ((message.intent === 'ask' || message.intent === 'draft') && owner) {
+    const nameRe = new RegExp(`(^|[^A-Za-z0-9_])@?${escapeRe(owner)}(?![A-Za-z0-9_]|[.-][A-Za-z0-9_])`, 'i');
+    if (nameRe.test(prose) || (inbox && !/@[A-Za-z0-9_.-]+/.test(prose))) return true;
+  }
   if (phrases.some((re) => re.test(prose))) return true;
   // Other natural requests must address this owner, not another desk or a quoted example.
   const name = `${escapeRe(owner)}(?![A-Za-z0-9_]|[.-][A-Za-z0-9_])`;
@@ -201,7 +206,7 @@ export function buildPiles({ owner, threads = [], seenAt = null, now = new Date(
         const bucket = time(m.at) >= nowMs - FIRST_LOOK_MS ? activity.unanswered : activity.olderUnanswered;
         bucket.push(item(thread, m));
       }
-      if (!own && isNewAt(m.at) && /^\s*DONE\b/i.test(m.body ?? '')) {
+      if (!own && isNewAt(m.at) && (m.intent === 'shipped' || /^\s*DONE\b/i.test(m.body ?? ''))) {
         const it = item(thread, m);
         const urls = String(m.body ?? '').match(/https?:\/\/[^\s<>"']+/gi) ?? [];
         const safe = (s) => { try { const u = new URL(String(s).replace(/[.,;!?)]+$/, '')); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } };

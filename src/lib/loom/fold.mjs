@@ -28,7 +28,7 @@ export function fold(ops, { until = Infinity } = {}) {
     if (op.op === 'append') {
       if (byId.has(op.id)) continue;
       const message = {
-        id: op.id, seq: op.seq, at: op.at, from: op.from, kind: op.kind, body: op.body,
+        id: op.id, seq: op.seq, at: op.at, from: op.from, kind: op.kind, intent: op.intent ?? null, body: op.body,
         media: op.media ?? null, cites: op.cites ?? [], parent: op.parent ?? null,
         confidence: op.confidence ?? null, via: op.via ?? null, links: op.links ?? null,
         poll: op.poll ? { question: op.poll.question, options: op.poll.options.map((label) => ({ label, votes: 0 })) } : null,
