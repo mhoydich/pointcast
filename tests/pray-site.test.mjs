@@ -140,6 +140,16 @@ test('front page: one day in four hours, each with its picture, and it opens on 
   assert.equal(new Set(hrefs).size, hrefs.length, 'no room listed twice');
 });
 
+test('front page: the pond only moves when it may, and asks nothing of anyone', () => {
+  const pond = read('public/pray/door.js');
+  assert.doesNotThrow(() => new Function(pond));
+  assert.match(pond, /prefers-reduced-motion: reduce/);
+  assert.match(pond, /saveData/);
+  assert.match(pond, /IntersectionObserver/);
+  assert.doesNotMatch(pond, /\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage)\b|innerHTML|document\.cookie/);
+  assert.ok(pages['public/pray/index.html'].includes('<script src="./door.js" defer></script>'));
+});
+
 test('every room: the full list lives on its own page, and each room exists', () => {
   const door = pages['public/pray/index.html'];
   const list = pages['public/pray/rooms/index.html'];
