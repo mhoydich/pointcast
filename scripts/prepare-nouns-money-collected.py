@@ -37,8 +37,12 @@ def main():
     args = parser.parse_args()
     root = args.repo / 'public/nouns-money/collected'
     root.mkdir(parents=True, exist_ok=True)
-    for name in ('gallery', 'atlas', 'regional/notes', 'downloads'):
+    for name in ('atlas', 'regional/notes', 'downloads'):
         (root / name).mkdir(parents=True, exist_ok=True)
+    # The previews are served from a pack (src/lib/packs.mjs), so their originals live in media/.
+    # After writing them: node scripts/pack-folder.mjs collected-gallery
+    gallery_dir = args.repo / 'media/nouns-money/collected/gallery'
+    gallery_dir.mkdir(parents=True, exist_ok=True)
     prefix = '/nouns-money/collected/'
     entries, collections, downloads, excluded, sources, reuse = [], [], [], [], [], []
 
@@ -83,7 +87,7 @@ def main():
                 with Image.open(io.BytesIO(data)) as im:
                     width, height = im.size
                     im.verify()
-                target = root / 'gallery' / name
+                target = gallery_dir / name
                 image = prefix + 'gallery/' + name
                 for candidate in existing.get(name, []):
                     if digest(candidate.read_bytes()) == digest(data):
