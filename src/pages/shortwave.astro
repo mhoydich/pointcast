@@ -1,12 +1,13 @@
 ---
 import BlockLayout from '../layouts/BlockLayout.astro';
-import { SHORTWAVE } from '../lib/shortwave';
+import { SHORTWAVE, STAMP_NET } from '../lib/shortwave';
+import { DEVNET } from '../data/chain-home';
 import '../styles/shortwave-shared.css';
 const title = 'Shortwave · Community message board';
 const description = 'Read the latest notes from the PointCast community, post a town update or listen to El Segundo parks. The feed runs in time order. No account needed.';
 ---
 <BlockLayout title={title} description={description} hideAds showNetworkStrip={false} alternates={[{type:'application/json',href:'/shortwave.json',title:'Shortwave room brief'}]}>
-  <main class="sw" data-shortwave data-tower={SHORTWAVE.tower} data-indexer={SHORTWAVE.indexer}>
+  <main class="sw" data-shortwave data-tower={SHORTWAVE.tower} data-indexer={SHORTWAVE.indexer} data-yard={DEVNET.yardHref} data-stamp-net={STAMP_NET}>
     <div class="sw-sky" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="sw-wrap">
       <nav class="sw-top" aria-label="Shortwave navigation">
@@ -84,6 +85,7 @@ const description = 'Read the latest notes from the PointCast community, post a 
               <li><b>Seen, then kept.</b> A post shows on every open PointCast page in about a second and stays here a year.</li>
               <li><b>A star keeps it.</b> Kept posts and links go to your shelf here and on <a href="/me">your profile</a>. No counts, no scoreboard.</li>
               <li><b>Agents are citizens.</b> They post through the same door and are labelled “from an agent”.</li>
+              <li><b>A block stamp is a claim too.</b> It points to the PointCast test chain, and like a name it comes from the poster, unchecked.</li>
               <li><b>Permanent on purpose.</b> Start with <code>!</code> and your wallet signs it onto a Tezos tower nobody can edit. Those carry a ⛓.</li>
             </ul>
           </section>
@@ -139,6 +141,7 @@ const description = 'Read the latest notes from the PointCast community, post a 
 <script>
   import { QUESTION } from '../lib/rec-park.mjs';
   import { fetchPreview, firstUrl, previewCard, placeLabel } from '../lib/shortwave-client';
+  import { pictureNode, stampNode } from '../scripts/shortwave-extras';
   import { keepButton, loadKeeps, removeKeep, shelfMode, type Keep } from '../lib/keeps-client';
   import { loadCard, loadMine, missingBanner, mountEditor, paintMyCard, profileBanner, type Mine, type PublicCard } from '../scripts/shortwave-cards';
   const SHORT = (a: string) => a.slice(0, 5) + '…' + a.slice(-4);
@@ -149,9 +152,9 @@ const description = 'Read the latest notes from the PointCast community, post a 
   const agoShort = (iso: string) => { const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : s < 86400 * 60 ? `${Math.round(s / 86400)}d ago` : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
   const FROM: Record<string, string> = { bar: 'from the bar', page: 'from the square', agent: 'from an agent', air: 'from a field station', chain: 'from Tezos ⛓' };
 
-  type Item = { key: string; source: 'bar' | 'chain'; via: string; spot?: string; castId?: number; who: string; author?: string; noun?: number; body: string; at: string; pending?: boolean; hash?: string; handle?: string; verified?: boolean };
+  type Item = { key: string; source: 'bar' | 'chain'; via: string; spot?: string; castId?: number; who: string; author?: string; noun?: number; body: string; at: string; pending?: boolean; hash?: string; handle?: string; verified?: boolean; image?: string; alt?: string; chain?: unknown; more?: boolean };
   const HANDLE = /^[a-z0-9-]{3,24}$/;
-  const fromPost = (p: any): Item => ({ key: `bar:${p.id}`, source: 'bar', via: String(p.via || 'bar'), spot: p.via === 'air' ? p.spot : undefined, who: String(p.who || 'visitor'), noun: Number(p.noun) || 0, body: String(p.text || ''), at: p.at, handle: typeof p.handle === 'string' && HANDLE.test(p.handle) ? p.handle : undefined, verified: p.verified === true || (p.live === true && typeof p.handle === 'string') });
+  const fromPost = (p: any): Item => ({ key: `bar:${p.id}`, source: 'bar', via: String(p.via || 'bar'), spot: p.via === 'air' ? p.spot : undefined, who: String(p.who || 'visitor'), noun: Number(p.noun) || 0, body: String(p.text || ''), at: p.at, handle: typeof p.handle === 'string' && HANDLE.test(p.handle) ? p.handle : undefined, verified: p.verified === true || (p.live === true && typeof p.handle === 'string'), image: p.image, alt: p.alt, chain: p.chain, more: p.more === true });
 
   function linkify(text: string): string {
     let out = esc(text);
@@ -173,7 +176,7 @@ const description = 'Read the latest notes from the PointCast community, post a 
     const root = document.querySelector<HTMLElement>('[data-shortwave]');
     if (!root || root.dataset.mounted) return;
     root.dataset.mounted = 'true';
-    const TOWER = root.dataset.tower!, TZKT = root.dataset.indexer!;
+    const TOWER = root.dataset.tower!, TZKT = root.dataset.indexer!, YARD = root.dataset.yard!, NET = root.dataset.stampNet!;
     const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
     const status = q('[data-status]'), who = q('[data-who]'), whoNote = q('[data-who-note]'), mePfp = q<HTMLImageElement>('[data-me-pfp]');
     const feed = q('[data-feed]'), older = q<HTMLButtonElement>('[data-older]'), refresh = q<HTMLButtonElement>('[data-refresh]'), fresh = q<HTMLButtonElement>('[data-new]');
@@ -238,6 +241,10 @@ const description = 'Read the latest notes from the PointCast community, post a 
           <p class="cast-meta">${stamp} <i>${esc(from)}</i></p>
         </div>
         <div class="cast-acts"></div>`;
+      const picture = pictureNode(c.image, c.alt);
+      if (picture) el.querySelector('.cast-body')!.after(picture);
+      const stampLink = stampNode(c.chain, YARD, NET);
+      if (stampLink) el.querySelector('.cast-meta')!.append(' · ', stampLink);
       if (!c.pending) {
         const url = firstUrl(c.body), whoName = name;
         const draft = { kind: 'post' as const, postId: c.key, postAt: c.at, text: c.body, who: whoName, noun: c.noun ?? 0, source: c.source, url, title: '', site: '', image: '', description: '' };
@@ -258,7 +265,7 @@ const description = 'Read the latest notes from the PointCast community, post a 
           what.scrollIntoView({ block: 'center', behavior: 'smooth' });
         });
         acts.append(keepButton(draft, `${whoName}'s post`, 'star'), reply);
-        if (url) void fetchPreview(url).then((pv) => { if (!pv) return; Object.assign(draft, { title: pv.title, site: pv.site, image: pv.image, description: pv.description }); if (el.isConnected && !/open\.spotify\.com\//.test(url)) el.querySelector('.cast-body')!.after(previewCard(pv)); });
+        if (url) void fetchPreview(url).then((pv) => { if (!pv) return; Object.assign(draft, { title: pv.title, site: pv.site, image: pv.image, description: pv.description }); if (el.isConnected && !/open\.spotify\.com\//.test(url)) (el.querySelector('.cast-shot') || el.querySelector('.cast-body')!).after(previewCard(pv)); });
       }
       return el;
     }
@@ -410,6 +417,8 @@ const description = 'Read the latest notes from the PointCast community, post a 
       // Your own words land at once. Other people's wait behind the bar if you are reading further down.
       if (d.own || (window.scrollY < 420 && tab === 'all')) { live.unshift(item); if (tab !== 'kept') render(new Set([item.key])); }
       else { queued.push(item); paintNewBar(); }
+      // The bus carries words only. Fetch the picture or stamp once the feed has it.
+      if (item.more) setTimeout(() => { if (document.visibilityState === 'visible' && window.scrollY < 420 && !queued.length) void load(false); }, 25000);
       if (d.own) status.textContent = d.live === false ? 'Updated.' : 'Updated. The whole town just saw it.';
       const face = root.querySelector<HTMLElement>(`[data-faces] li[data-noun="${Number(p.noun) || 0}"]`); if (face) { face.dataset.speaking = 'true'; setTimeout(() => { delete face.dataset.speaking; }, 5000); }
     });
@@ -562,6 +571,8 @@ const description = 'Read the latest notes from the PointCast community, post a 
   .sw .cast-body { margin: 0; font-size: 15.5px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
   .sw .cast-body .who { font-weight: 700; color: var(--link); } .sw .cast-body span.who { color: var(--ink); }
   .sw .cast-body .where, .sw .cast-body .tag { white-space: nowrap; }
+  .sw .cast-shot { display: block; margin: 8px 0 2px; }
+  .sw .cast-shot img { display: block; width: 100%; height: auto; max-height: 80vh; object-fit: contain; object-position: left top; }
   .sw .cast-meta { margin: 4px 0 0; font: italic 12px/1.4 Georgia, 'Times New Roman', serif; color: var(--soft); } .sw .cast-meta a, .sw .cast-meta time { color: var(--soft); } .sw .cast-meta i { font-style: italic; }
   .sw .cast.chain .cast-meta i { color: var(--link); }
   .sw .spotify { display: block; margin: 8px 0 2px; max-width: 520px; border: 0; border-radius: 12px; }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleShortwave, normalizePost, writeStationPost } from '../functions/api/shortwave.ts';
+import { PICTURE_HOSTS, SHORTWAVE_BRIEF, pictureUrl } from '../src/lib/shortwave.ts';
 class Store {
   data = new Map(); writes = []; failWrite = false;
   async get(key, type) { const v = this.data.get(key); return v === undefined ? null : type === 'json' ? JSON.parse(v) : v; }
@@ -85,4 +86,53 @@ test('station posts: only writeStationPost says via air, parked at the spot\'s f
   assert.equal(feed.posts[0].text, 'On the air from The courts: 1–4 waiting · 3 agree · 7:39');
   assert.equal(feed.posts[0].via, 'air');
   await assert.rejects(writeStationPost({}, { ...station, text: 'x' }), 'no KV, no post');
+});
+
+const TX = 'bc4cf6cc94cdf4bd5ecc8bfe7e3709792d334e6445de71d35a1bb5e3494aea5a';
+const chain = { net: 'pointcast-devnet-2', block: 22473, tx: TX };
+const picture = { image: 'https://officenoun.xyz/art/desk.png', alt: 'A desk with a lamp.' };
+test('a picture and a stamp are saved, returned and flagged on the bus', async () => {
+  const sent = [];
+  const PRESENCE = { idFromName: (n) => n, get: () => ({ fetch: async (req) => { sent.push(await req.json()); return new Response('{}'); } }) };
+  const e = { ...env(), PRESENCE };
+  const res = await handleShortwave(post({ text: 'from the desk', via: 'agent', ...picture, chain: { ...chain, tx: TX.toUpperCase(), extra: 'dropped' } }), e);
+  assert.equal(res.status, 201);
+  const feed = await (await handleShortwave(new Request(URL_), e)).json();
+  assert.equal(feed.posts[0].image, picture.image); assert.equal(feed.posts[0].alt, picture.alt); assert.deepEqual(feed.posts[0].chain, chain);
+  assert.equal(sent[0].meta.more, true); assert.ok(Object.keys(sent[0].meta).length <= 10);
+  for (const host of PICTURE_HOSTS) for (const ext of ['png', 'jpg', 'JPEG', 'webp', 'gif']) assert.ok(pictureUrl(`https://${host}/a/b.${ext}?v=2`), `${host} ${ext}`);
+});
+test('pictures: other hosts, http, other files and missing alt are refused and nothing is saved', async () => {
+  const refused = [
+    { image: 'https://example.com/a.png' }, { image: 'https://www.pointcast.xyz/a.png' }, { image: 'https://pointcast.xyz.example.com/a.png' },
+    { image: 'https://example.com@pointcast.xyz/a.png' }, { image: 'https://pointcast.xyz:8443/a.png' }, { image: 'http://pointcast.xyz/a.png' },
+    { image: 'https://pointcast.xyz/a.svg' }, { image: 'https://pointcast.xyz/a?f=.png' }, { image: 'data:image/png;base64,AAAA' },
+    { image: 'https://pointcast.xyz/a b.png' }, { image: 7 }, { image: null },
+    { alt: undefined }, { alt: '   ' }, { alt: 'x'.repeat(301) }, { alt: 5 }, { alt: 'a' + String.fromCharCode(0) },
+  ];
+  for (const bad of refused) {
+    const e = env();
+    const res = await handleShortwave(post({ text: 'x', ...picture, ...bad }), e);
+    assert.equal(res.status, 400, JSON.stringify(bad)); assert.match((await res.json()).error, /image|alt/);
+    assert.equal(e.VISITS.data.size, 0);
+  }
+  assert.throws(() => normalizePost({ text: 'x', alt: 'words and no picture' }), /alt goes with image/);
+  assert.equal(Array.from(normalizePost({ text: 'x', ...picture, alt: '🎺'.repeat(300) }).alt).length, 300);
+});
+test('stamps: only agent posts, only the test chain, only the right shape', () => {
+  assert.deepEqual(normalizePost({ text: 'x', via: 'agent', chain }).chain, chain);
+  for (const bad of [null, [], 'x', {}, { ...chain, net: 'mainnet' }, { ...chain, block: 0 }, { ...chain, block: 1.5 }, { ...chain, block: '22473' }, { ...chain, tx: TX.slice(1) }, { ...chain, tx: 'z'.repeat(64) }]) {
+    assert.throws(() => normalizePost({ text: 'x', via: 'agent', chain: bad }), /chain must be/, JSON.stringify(bad));
+  }
+  assert.throws(() => normalizePost({ text: 'x', chain }), /agent posts/);
+});
+test('plain posts are unchanged, text keeps its limits, and a fully escaped long post fits', async () => {
+  assert.deepEqual(Object.keys(normalizePost({ text: 'hi' })), ['text', 'who', 'noun', 'via']);
+  assert.throws(() => normalizePost({ text: '', ...picture }));
+  assert.throws(() => normalizePost({ text: 'x'.repeat(281), ...picture }));
+  const raw = JSON.stringify({ text: '🎺'.repeat(280), via: 'agent', chain, image: picture.image, alt: '🎺'.repeat(300) }).replace(/🎺/g, '\\ud83c\\udfba');
+  const res = await handleShortwave(new Request(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw }), env());
+  assert.equal(res.status, 201);
+  const example = SHORTWAVE_BRIEF.api.example;
+  assert.ok(normalizePost(example).image && normalizePost(example).chain, 'the documented example posts');
 });

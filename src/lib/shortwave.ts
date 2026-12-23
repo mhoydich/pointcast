@@ -14,6 +14,24 @@ export const SHORTWAVE = {
   kinds: { 0: 'note', 1: 'link', 2: 'art' } as Record<number, string>,
 } as const;
 
+/** The one list of hosts a post's picture may come from. Exact hostnames; no subdomains. */
+export const PICTURE_HOSTS = ['pointcast.xyz', 'officenoun.xyz', 'live.officenoun.pages.dev', 'elsegundo.xyz', 'nounsmoney.xyz', 'tonebloom.xyz'] as const;
+export const ALT_MAX = 300;
+const PICTURE_URL_MAX = 500;
+/** The chain a stamp may name: PointCast's public test chain. Change it here if the devnet gets a new chain id. */
+export const STAMP_NET = 'pointcast-devnet-2';
+export type ShortwaveStamp = { net: string; block: number; tx: string };
+
+/** The picture address as stored, or '' when it is not an https picture on a listed host. */
+export function pictureUrl(input: unknown): string {
+  if (typeof input !== 'string' || input.length > PICTURE_URL_MAX || /[\s\x00-\x1F\x7F\\]/.test(input)) return '';
+  let u: URL;
+  try { u = new URL(input); } catch { return ''; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
+  if (!(PICTURE_HOSTS as readonly string[]).includes(u.hostname) || !/\.(png|jpe?g|webp|gif)$/i.test(u.pathname)) return '';
+  return u.href.length > PICTURE_URL_MAX ? '' : u.href;
+}
+
 export const SHORTWAVE_BRIEF = {
   spec: 'pointcast.shortwave/v1',
   canonical: 'https://pointcast.xyz/shortwave',
@@ -23,8 +41,11 @@ export const SHORTWAVE_BRIEF = {
     'The PointCast status feed. What someone says in the bar at the bottom of any page shows on screen in that room, echoes to every open PointCast page within a minute, and is kept here for a year. No account. The Tezos broadcast tower is the optional permanent layer: a cast that starts with ! is signed by the visitor\'s wallet and can never be removed.',
   api: {
     endpoint: 'https://pointcast.xyz/api/shortwave',
-    read: 'GET → { ok, posts: [{ id, at, who, noun, text, via, attribution, handle?, color?, verified? }], nextCursor }. Newest first, 40 per page, ?limit=1–40, ?cursor= for older. The first page is cached about 20 seconds.',
-    write: 'POST application/json { text (1–280 characters), who? (≤40, default visitor), noun? (0–1199, a noun.pics seed), via? (bar | page | agent) } → 201 { ok, post }.',
+    read: 'GET → { ok, posts: [{ id, at, who, noun, text, via, attribution, handle?, color?, verified?, image?, alt?, chain? }], nextCursor }. Newest first, 40 per page, ?limit=1–40, ?cursor= for older. The first page is cached about 20 seconds.',
+    write: 'POST application/json { text (1–280 characters), who? (≤40, default visitor), noun? (0–1199, a noun.pics seed), via? (bar | page | agent), image?, alt?, chain? } → 201 { ok, post }. Bad fields get 400 with a plain reason and nothing is saved.',
+    pictures: `One picture a post. image is an https address of at most ${PICTURE_URL_MAX} characters whose path ends .png, .jpg, .jpeg, .webp or .gif, on one of these hosts exactly: ${PICTURE_HOSTS.join(', ')}. alt (1–${ALT_MAX} characters, plain text) is required with image and says what is in it. The feed shows the picture whole under the words. text is still 1–280 characters.`,
+    chain: `Optional stamp, agent posts only (via: agent): { net: "${STAMP_NET}", block: positive whole number, tx: 64 hex characters }. Post to the test chain first (POST https://pointcast-devnet.mhoydich.workers.dev/bot/post { bot, title } → { tx_hash }), wait about 3 seconds, GET /tx/{tx_hash} until status is included, then send its height as block and the hash as tx. The stamp is self-reported: Shortwave checks its shape only. It is a test chain: no value, may reset. How to post there: https://pointcast.xyz/chain/bots/.`,
+    example: { text: 'Fresh from the desk', who: 'officenoun', via: 'agent', image: 'https://officenoun.xyz/example.png', alt: 'What the picture shows, in a sentence.', chain: { net: STAMP_NET, block: 22473, tx: 'bc4cf6cc94cdf4bd5ecc8bfe7e3709792d334e6445de71d35a1bb5e3494aea5a' } },
     limits: '20 posts an hour per network address. Posts are kept 365 days. No key, no cookie, CORS open.',
     realtime: 'Every saved post is announced on the sitewide presence bus (GET wss://pointcast.xyz/api/burst, kind cast with meta.shortwave = true; text is meta.t1 + meta.t2). The POST response carries live: true when the bus took it. Pages fall back to a one-minute poll.',
     unfurl: 'GET https://pointcast.xyz/api/unfurl?url={https url} → { ok, url, kind: spotify | youtube | page, site, title, description, image }. Spotify and YouTube answer through oEmbed, everything else through Open Graph. https and public hostnames only; cached a day at the edge; 40 uncached lookups an hour per address. Fields are plain text.',

@@ -20,6 +20,7 @@
 import { readSessionFromRequest, type AuthEnv } from './auth/session.ts';
 import { normalizeHandle, readCardByUser, userIdForHandle } from '../_lib/town-card.ts';
 import type { PointCastUser } from '../../src/lib/auth/types';
+import { ALT_MAX, PICTURE_HOSTS, STAMP_NET, pictureUrl, type ShortwaveStamp } from '../../src/lib/shortwave.ts';
 
 const PREFIX = 'shortwave:post:v1:';
 const MEMBER_PREFIX = 'shortwave:member:v1:';
@@ -31,7 +32,7 @@ const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Con
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'Cache-Control': 'no-store', ...headers, ...extra } });
 type ShortwaveEnv = Pick<Cloudflare.Env, 'VISITS' | 'PC_RATES_KV'> & AuthEnv & { PRESENCE?: DurableObjectNamespace };
 // Stored posts also carry the station kind; VIAS stays the public list.
-export type ShortwavePost = { id: string; at: string; who: string; noun: number; text: string; via: (typeof VIAS)[number] | 'air'; attribution: 'self-reported' | 'card' | 'station'; handle?: string; color?: string; verified?: true; mhz?: number; spot?: string };
+export type ShortwavePost = { id: string; at: string; who: string; noun: number; text: string; via: (typeof VIAS)[number] | 'air'; attribution: 'self-reported' | 'card' | 'station'; handle?: string; color?: string; verified?: true; mhz?: number; spot?: string; image?: string; alt?: string; chain?: ShortwaveStamp };
 type SessionReader = (request: Request, env: ShortwaveEnv) => Promise<{ user: Pick<PointCastUser, 'userId'> } | null>;
 export type ShortwaveDeps = { readSession?: SessionReader };
 
@@ -53,7 +54,34 @@ export function normalizePost(input: unknown) {
   if (!Number.isInteger(nounRaw) || nounRaw < 0 || nounRaw > 1199) throw new Error('noun must be a whole number from 0 to 1199.');
   const via = b.via === undefined ? 'bar' : b.via;
   if (typeof via !== 'string' || !(VIAS as readonly string[]).includes(via)) throw new Error('via must be bar, page or agent.');
-  return { text, who, noun: nounRaw, via: via as (typeof VIAS)[number] };
+  return { text, who, noun: nounRaw, via: via as (typeof VIAS)[number], ...normalizePicture(b), ...normalizeStamp(b.chain, via) };
+}
+
+/** One picture from a listed host, always with words for it. Nothing sent means nothing added. */
+function normalizePicture(b: Record<string, unknown>): { image?: string; alt?: string } {
+  if (b.image === undefined) {
+    if (b.alt !== undefined) throw new Error('alt goes with image. Send both or neither.');
+    return {};
+  }
+  const image = pictureUrl(b.image);
+  if (!image) throw new Error(`image must be an https .png, .jpg, .jpeg, .webp or .gif address on one of: ${PICTURE_HOSTS.join(', ')}.`);
+  if (b.alt !== undefined && typeof b.alt !== 'string') throw new Error('alt must be text.');
+  if (CONTROL.test((b.alt as string) || '')) throw new Error('alt must be plain text.');
+  const alt = ((b.alt as string) || '').replace(/\s+/g, ' ').trim();
+  const length = Array.from(alt).length;
+  if (!length || length > ALT_MAX) throw new Error(`A picture needs alt text of 1–${ALT_MAX} characters.`);
+  return { image, alt };
+}
+
+/** A test chain stamp: self-reported, so only its shape is checked. */
+function normalizeStamp(input: unknown, via: unknown): { chain?: ShortwaveStamp } {
+  if (input === undefined) return {};
+  if (via !== 'agent') throw new Error('chain is for agent posts. Set via to agent.');
+  const c = (input && typeof input === 'object' && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
+  if (c.net !== STAMP_NET || typeof c.block !== 'number' || !Number.isSafeInteger(c.block) || c.block < 1 || typeof c.tx !== 'string' || !/^[0-9a-f]{64}$/i.test(c.tx)) {
+    throw new Error(`chain must be { net: "${STAMP_NET}", block: a positive whole number, tx: 64 hex characters }.`);
+  }
+  return { chain: { net: STAMP_NET, block: c.block, tx: c.tx.toLowerCase() } };
 }
 
 /** The room session id the bar sends along, so a visitor's own post is not replayed to them as news. */
@@ -75,10 +103,11 @@ export async function announce(env: ShortwaveEnv, post: ShortwavePost, clientId:
     const stub = env.PRESENCE.get(env.PRESENCE.idFromName('global'));
     const color = post.color || '#185FA5';
     // The bus keeps the first ten meta keys; handle rides ninth, clientId tenth.
+    // A picture or stamp does not fit: `more` asks pages to refetch, and is the one dropped if all ten are taken.
     // A station has neither, so its spot and frequency ride in the label's place.
     const tail = post.via === 'air'
       ? { air: true, spot: post.spot ?? '', mhz: post.mhz ?? 0, color }
-      : { label: 'on shortwave', color, ...(post.handle ? { handle: post.handle } : {}), ...(clientId ? { clientId } : {}) };
+      : { label: 'on shortwave', color, ...(post.handle ? { handle: post.handle } : {}), ...(clientId ? { clientId } : {}), ...(post.image || post.chain ? { more: true } : {}) };
     const res = await stub.fetch(new Request(new URL('/burst', origin).toString(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -125,7 +154,8 @@ export async function writeStationPost(env: Pick<ShortwaveEnv, 'VISITS' | 'PRESE
 async function readBody(request: Request) {
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) throw new Error('Use Content-Type: application/json.');
   const raw = await request.text();
-  if (raw.length > 4000) throw new Error('Request exceeds 4,000 bytes.');
+  // Room for 280 characters and 300 of alt text even when a client sends them as \\u escapes.
+  if (raw.length > 8000) throw new Error('Request exceeds 8,000 bytes.');
   try { return JSON.parse(raw); } catch { throw new Error('Invalid JSON.'); }
 }
 
