@@ -220,7 +220,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   const altarPrefixes = ['candles', 'beads'].map(s => new URL(`public/pray/${s}/`, root).pathname);
   let altars = 0;
   // The front page lists every room, so it grows with them and has its own line.
-  const doorPath = new URL('public/pray/index.html', root).pathname;
+  const doorPaths = ['index.html', 'door.css', 'door.js'].map(f => new URL('public/pray/' + f, root).pathname);
   let door = 0;
   const soundClient = new URL('public/pray/sound-rooms.js', root).pathname;
   let sound = 0;
@@ -230,7 +230,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
       book += statSync(file).size;
       continue;
     }
-    if (file.pathname === doorPath) {
+    if (doorPaths.includes(file.pathname)) {
       door += statSync(file).size;
       continue;
     }
