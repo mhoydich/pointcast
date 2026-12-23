@@ -20,6 +20,7 @@ export const PRESS_LINKS = [
   { id: 'press-pairs', label: 'Pairs', href: '/toys/press/pairs/' },
   { id: 'press-one-line', label: 'One Line', href: '/toys/press/one-line/' },
   { id: 'press-cairn', label: 'Cairn', href: '/toys/press/cairn/' },
+  { id: 'press-last-stone', label: 'Last Stone', href: '/toys/press/last-stone/' },
   { id: 'candles', label: 'Candles', href: '/pray/candles/' }
 ];
 
@@ -30,7 +31,7 @@ export function pressLinks(id) {
   return [{ id: 'press-sets', label: 'All sets', href: '/toys/press/sets/' }, PRESS_LINKS[(i + n - 1) % n], PRESS_LINKS[i], PRESS_LINKS[(i + 1) % n]];
 }
 /* the daily board: one set a day, and the same board for everyone on that date */
-export const DAILY_SETS = ['press-money', 'press-far-side', 'press-one-line', 'press-pairs', 'press-cairn', 'press-prosperity', 'press-ladder', 'press-stillness'];
+export const DAILY_SETS = ['press-money', 'press-far-side', 'press-one-line', 'press-pairs', 'press-cairn', 'press-prosperity', 'press-ladder', 'press-stillness', 'press-last-stone'];
 export function today() { const d = new Date(), day = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 17)) / 864e5); return { day, key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }; }
 export function dailySet(day) { const id = DAILY_SETS[((day % DAILY_SETS.length) + DAILY_SETS.length) % DAILY_SETS.length]; return PRESS_LINKS.find((l) => l.id === id); }
 function seedRandom(seed) { let a = seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
