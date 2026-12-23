@@ -81,8 +81,13 @@ function isReceipt(body) {
 
 // Shared with Hearth's room summary; callers supply the addressee and context.
 export function asksForGoAhead(message, phrases, owner, inbox) {
+  if (message.intent === 'shipped' || message.intent === 'scout' || message.intent === 'lock') return false;
   if (isReceipt(message.body)) return false;
   const prose = requestProse(message.body, owner);
+  if ((message.intent === 'ask' || message.intent === 'draft') && owner) {
+    const nameRe = new RegExp(`(^|[^A-Za-z0-9_])@?${escapeRe(owner)}(?![A-Za-z0-9_]|[.-][A-Za-z0-9_])`, 'i');
+    if (nameRe.test(prose) || (inbox && !/@[A-Za-z0-9_.-]+/.test(prose))) return true;
+  }
   if (phrases.some((re) => re.test(prose))) return true;
   // Other natural requests must address this owner, not another desk or a quoted example.
   const name = `${escapeRe(owner)}(?![A-Za-z0-9_]|[.-][A-Za-z0-9_])`;
@@ -107,6 +112,8 @@ export function asksForGoAhead(message, phrases, owner, inbox) {
 /** "@Mike", "mike", " MIKE " -> "mike". Same rule as the /loom page's handleOf. */
 export const normHandle = (s) => String(s ?? '').trim().replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9_.-]/g, '');
 export const isCollator = (from) => !!from && (from.kind === 'robot' || normHandle(from.name) === 'collator' || from.address === '@collator');
+const DECLARED_AGENT_RE = /\b(?:mike['’]s\s+agent|ai\s+agent)\b|\((?:[^)]*\b(?:agent|claude|sonnet|opus|grok|codex|gemini|ai)\b[^)]*)\)/i;
+export const isDeclaredAgent = (from) => !!from && (from.kind === 'agent' || from.kind === 'robot' || isCollator(from) || DECLARED_AGENT_RE.test(String(from.name ?? '')));
 export const isOwner = (from, owner) => !!owner && !!from && (normHandle(from.name) === owner || normHandle(from.address) === owner);
 
 const oneLine = (s, n = 160) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -199,7 +206,7 @@ export function buildPiles({ owner, threads = [], seenAt = null, now = new Date(
         const bucket = time(m.at) >= nowMs - FIRST_LOOK_MS ? activity.unanswered : activity.olderUnanswered;
         bucket.push(item(thread, m));
       }
-      if (!own && isNewAt(m.at) && /^\s*DONE\b/i.test(m.body ?? '')) {
+      if (!own && isNewAt(m.at) && (m.intent === 'shipped' || /^\s*DONE\b/i.test(m.body ?? ''))) {
         const it = item(thread, m);
         const urls = String(m.body ?? '').match(/https?:\/\/[^\s<>"']+/gi) ?? [];
         const safe = (s) => { try { const u = new URL(String(s).replace(/[.,;!?)]+$/, '')); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } };
@@ -243,7 +250,7 @@ export function buildPiles({ owner, threads = [], seenAt = null, now = new Date(
         needsYes.push(item(thread, m)); continue;
       }
       if (at < nowMs - WINDOW_MS) continue;
-      if (m.from?.kind === 'human' && !isOwner(m.from, me)) { people.push(item(thread, m)); continue; }
+      if (m.from?.kind === 'human' && !isDeclaredAgent(m.from) && !isOwner(m.from, me)) { people.push(item(thread, m)); continue; }
       restCount += 1;
     }
   }

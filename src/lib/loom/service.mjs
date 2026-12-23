@@ -28,6 +28,8 @@ import { TASK_TOPIC, WELCOME_BUCKET, isDesk, normalName, pickOpenTask, skipsWelc
 
 export const SPEC = 'pointcast.loom/v1';
 export const MAX_OPS = 600;
+export const ARCHIVE_CHUNK = 100;
+export const MAX_ARCHIVES = 50;
 export const MAX_INDEX = 300;
 export const MAX_ROOMS = 400;
 export const MAX_WINDOW = 120; // recent non-room threads the default directory shows
@@ -36,6 +38,7 @@ const ROOM_KINDS = new Set(['topic', 'handle', 'agent', 'wallet', 'geo']);
 export const MAX_OUTBOX = 200;
 export const BODY_MAX = 2000;
 const KINDS = new Set(['note', 'question', 'claim', 'answer', 'image', 'poll', 'link']);
+export const INTENTS = new Set(['ask', 'draft', 'shipped', 'lock', 'scout', 'handoff']);
 const KEEP_WITH_MEDIA = new Set(['question', 'claim', 'answer', 'link', 'poll']);
 const SENDER_KINDS = new Set(['human', 'agent']);
 const RIPPLE_MAX = 4;
@@ -107,13 +110,66 @@ async function loadLogByKey(kv, key) {
   for (const address of Object.keys(SEEDS)) if (await addressKey(address) === key) return seedLog(address, key);
   return null;
 }
+const archivedCountOf = (log) => (Array.isArray(log?.archiveBuf) ? log.archiveBuf.length : 0)
+  + (Array.isArray(log?.archives) ? log.archives.reduce((n, a) => n + (Number(a?.count) || 0), 0) : 0);
+
 async function saveLog(kv, log) {
   if (log.ops.length > MAX_OPS) {
-    log.trimmedBefore = log.ops[log.ops.length - MAX_OPS].seq;
-    log.ops = log.ops.slice(-MAX_OPS);
+    const cut = log.ops.length - MAX_OPS;
+    const dropped = log.ops.slice(0, cut).map(({ tokenHash, ...op }) => op);
+    log.trimmedBefore = log.ops[cut].seq;
+    log.ops = log.ops.slice(cut);
+    if (kv && dropped.length) {
+      log.archiveBuf = [...(Array.isArray(log.archiveBuf) ? log.archiveBuf : []), ...dropped];
+      log.archives = Array.isArray(log.archives) ? log.archives : [];
+      while (log.archiveBuf.length >= ARCHIVE_CHUNK) {
+        const chunk = log.archiveBuf.splice(0, ARCHIVE_CHUNK);
+        const fromSeq = chunk[0].seq, endSeq = chunk[chunk.length - 1].seq;
+        try {
+          await writeJson(kv, `loom:arch:${log.key}:${endSeq}`, { v: 1, key: log.key, fromSeq, endSeq, ops: chunk });
+          log.archives.push({ fromSeq, endSeq, count: chunk.length });
+          if (log.archives.length > MAX_ARCHIVES) log.archives = log.archives.slice(-MAX_ARCHIVES);
+        } catch {
+          log.archiveBuf = [...chunk, ...log.archiveBuf].slice(-ARCHIVE_CHUNK * 2);
+          break;
+        }
+      }
+    }
   }
   delete log.seed;
   await writeJson(kv, `loom:log:${log.key}`, log);
+}
+
+async function readArchiveBefore(kv, log, before, maxOps = 150) {
+  const ops = [];
+  const buf = Array.isArray(log.archiveBuf) ? log.archiveBuf : [];
+  for (let i = buf.length - 1; i >= 0 && ops.length < maxOps; i -= 1) {
+    if (buf[i] && buf[i].seq < before) ops.push(buf[i]);
+  }
+  const chunks = (Array.isArray(log.archives) ? log.archives : []).filter((a) => a && a.fromSeq < before).sort((a, b) => b.endSeq - a.endSeq);
+  let reads = 0;
+  for (const meta of chunks) {
+    if (ops.length >= maxOps || reads >= 3) break;
+    reads += 1;
+    const stored = await readJson(kv, `loom:arch:${log.key}:${meta.endSeq}`, null);
+    const list = Array.isArray(stored?.ops) ? stored.ops : [];
+    for (let i = list.length - 1; i >= 0 && ops.length < maxOps; i -= 1) {
+      if (list[i] && list[i].seq < before) ops.push(list[i]);
+    }
+  }
+  ops.sort((a, b) => a.seq - b.seq);
+  const folded = fold(ops);
+  const fromSeq = ops.length ? ops[0].seq : null;
+  const endSeq = ops.length ? ops[ops.length - 1].seq : null;
+  const oldestBuf = buf.length ? buf[0].seq : Infinity;
+  const oldestChunk = chunks.length ? chunks[chunks.length - 1].fromSeq : Infinity;
+  const oldestAvailable = Math.min(oldestBuf, oldestChunk);
+  const hasMore = fromSeq != null && oldestAvailable < fromSeq;
+  return {
+    log: { address: log.address, key: log.key, kind: log.kind, label: log.label, title: log.title, trimmedBefore: log.trimmedBefore ?? null, archivedCount: archivedCountOf(log) },
+    before, fromSeq, endSeq, hasMore, nextBefore: hasMore ? fromSeq : null,
+    ops, messages: folded.messages, count: folded.count,
+  };
 }
 function pushOp(log, op, now) {
   log.seq += 1;
@@ -194,7 +250,7 @@ function publicView(log, { since = 0, onlyNew = false } = {}) {
   const newer = folded.messages.filter((m) => m.seq > since || touched.has(m.id));
   return {
     log: { address: log.address, key: log.key, kind: log.kind, label: log.label, title: log.title, createdAt: log.createdAt, updatedAt: log.updatedAt,
-      reply: `loom:${log.key}#<message id>`, url: `${SITE}/loom?to=${encodeURIComponent(log.address)}`, trimmedBefore: log.trimmedBefore ?? null, seed: !!log.seed },
+      reply: `loom:${log.key}#<message id>`, url: `${SITE}/loom?to=${encodeURIComponent(log.address)}`, trimmedBefore: log.trimmedBefore ?? null, archivedCount: archivedCountOf(log), seed: !!log.seed },
     seq: log.seq, ops, messages: onlyNew ? newer : folded.messages, count: folded.count, participants: folded.participants,
     ...(since ? { since, newCount: newer.length } : {}),
   };
@@ -280,7 +336,12 @@ async function forYou(kv, owner, now) {
   const inboxKey = await addressKey(inboxAddress);
   const recent = index.filter((e) => e && e.key && e.key !== inboxKey && Date.parse(e.updatedAt) >= nowMs - NEEDS_WINDOW_MS);
   const inbox = await readJson(kv, `loom:log:${inboxKey}`, null);
-  const picked = recent.slice(0, inbox ? FOR_LOGS - 1 : FOR_LOGS);
+  // Prioritize substantive rooms (#topics, multi-message threads, or open questions)
+  // ahead of one-message @handle/URL mention stubs so a batch drop listing 40 handles
+  // cannot evict active rooms out of the bounded For You scan window.
+  const isSubstantive = (e) => e.kind === 'topic' || (e.count || 0) > 1 || (e.openQuestions || 0) > 0;
+  const prioritized = [...recent.filter(isSubstantive), ...recent.filter((e) => !isSubstantive(e))];
+  const picked = prioritized.slice(0, inbox ? FOR_LOGS - 1 : FOR_LOGS);
   // Also inspect the reader's own recent posting locations, even if other rooms
   // have pushed them out of the latest-activity slice.
   const ownOut = await readJson(kv, `loom:out:${await addressKey(inboxAddress)}`, []);
@@ -414,6 +475,11 @@ function validateMessage(body, text) {
     out.body ||= question;
   }
   if (body.card !== undefined && body.card !== null) out.card = validateCard(body.card);
+  if (body.intent !== undefined && body.intent !== null && body.intent !== '') {
+    const intent = String(body.intent).trim().toLowerCase();
+    if (!INTENTS.has(intent)) throw new AddressError('invalid_intent');
+    out.intent = intent;
+  }
   if (!out.body && !out.media) throw new AddressError('body_required');
   if (body.confidence !== undefined && body.confidence !== null) {
     const c = Number(body.confidence);
@@ -613,6 +679,11 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
         const format = url.searchParams.get('format');
         if (format === 'as2') return json(asActivityStreams(log), 200, { 'Content-Type': 'application/activity+json; charset=utf-8', 'Cache-Control': READ_CACHE });
         if (format === 'rss') return new Response(asRss(log), { headers: { ...HEADERS, 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': READ_CACHE } });
+        const before = Math.max(0, Math.floor(Number(url.searchParams.get('before')) || 0));
+        if (before > 0) {
+          const page = await readArchiveBefore(kv, log, before);
+          return json({ ok: true, spec: SPEC, kvBound: !!kv, exists: !!log.createdAt, ...page }, 200, { 'Cache-Control': READ_CACHE });
+        }
         const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
         // since= alone keeps the whole folded thread in `messages` (the /loom page patches from it);
         // only=new (what the MCP tool sends) trims `messages` to seq > since.

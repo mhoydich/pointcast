@@ -1,11 +1,18 @@
-// Froggos × Museum Collaboratory — Pixel-Exact Public Domain Museum Masterworks + 24 Tezos Froggos
-// 4 Art-History Poster Systems: MoMA Swiss, Exhibition Litho, Monograph Plate, Collab Zine
+// Froggos × Museum Collaboratory — Wing II (16 Verified Public Domain Masterworks + 24 Tezos Froggos)
+// 4 Art-History Poster Systems · 4 Froggo Glaze Modes · 3 Export Formats (4:5, 16:9, 9:16) · Banana 3 Handoff
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
+
+const FORMAT_SPECS = {
+  '4:5': { w: 1080, h: 1350, label: '1080×1350', frameClass: '' },
+  '16:9': { w: 1200, h: 675, label: '1200×675', frameClass: 'fmt-16x9' },
+  '9:16': { w: 1080, h: 1920, label: '1080×1920', frameClass: 'fmt-9x16' },
+};
 
 const wallView = document.getElementById('wallView');
 const studioView = document.getElementById('studioView');
 const galleryGrid = document.getElementById('galleryGrid');
+const posterFrame = document.getElementById('posterFrame');
 const posterCanvas = document.getElementById('posterCanvas');
 const ctx = posterCanvas.getContext('2d');
 
@@ -23,8 +30,12 @@ const headlineInput = document.getElementById('headlineInput');
 const noteInput = document.getElementById('noteInput');
 const pinToWallBtn = document.getElementById('pinToWallBtn');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
+const openBananaBtn = document.getElementById('openBananaBtn');
+const postLoomBtn = document.getElementById('postLoomBtn');
 const randomPairBtn = document.getElementById('randomPairBtn');
 const exportPngBtn = document.getElementById('exportPngBtn');
+const communityStrip = document.getElementById('communityStrip');
+const communityList = document.getElementById('communityList');
 const toastEl = document.getElementById('toast');
 
 let artworks = [];
@@ -39,6 +50,8 @@ let state = {
   plateIdx: 0,
   style: 'moma', // moma | litho | plate | zine
   treatment: 'archival', // archival | grain | duotone | riso
+  format: '4:5', // 4:5 | 16:9 | 9:16
+  glaze: 'original', // original | oil | woodblock | multiply
   headline: '',
   note: '',
   frogs: [
@@ -48,6 +61,7 @@ let state = {
 };
 
 let wallStyle = 'moma';
+let wallWing = 'all';
 let pinnedRemixes = [];
 let toastTimer = null;
 
@@ -134,7 +148,6 @@ function getGrainCanvas() {
   return c;
 }
 
-// Draw cover-fitted image into rect
 function drawCover(targetCtx, img, x, y, w, h) {
   const ir = img.naturalWidth / img.naturalHeight;
   const rr = w / h;
@@ -149,11 +162,10 @@ function drawCover(targetCtx, img, x, y, w, h) {
   targetCtx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-// Wrap text cleanly onto 1-2 lines
 function drawWrapped(targetCtx, text, x, y, maxW, lineH, maxLines = 2) {
   const words = (text || '').split(/\s+/);
   let line = '';
-  let lines = [];
+  const lines = [];
   for (const w of words) {
     const test = line ? `${line} ${w}` : w;
     if (targetCtx.measureText(test).width > maxW && line) {
@@ -168,87 +180,9 @@ function drawWrapped(targetCtx, text, x, y, maxW, lineH, maxLines = 2) {
   lines.slice(0, maxLines).forEach((ln, i) => targetCtx.fillText(ln, x, y + i * lineH));
 }
 
-// Core 1080×1350 Exhibition Poster Renderer (used for BOTH Studio Canvas & Wall Thumbnails!)
-function renderPoster(targetCtx, W, H, doc) {
-  const plate = artworks[doc.plateIdx] || artworks[0];
-  if (!plate) return;
+// Shared helper: render painting + Froggos with fine-art glaze modes inside artBox
+function drawPaintingAndFroggos(targetCtx, artBox, plate, doc, s) {
   const artImg = artImages.get(plate.slug);
-  const s = W / 1080;
-
-  targetCtx.save();
-  targetCtx.clearRect(0, 0, W, H);
-
-  // Paper base
-  targetCtx.fillStyle = plate.paper || '#F7F4EC';
-  targetCtx.fillRect(0, 0, W, H);
-
-  // Determine painting viewport based on Art History Poster Style
-  let artBox = { x: 64 * s, y: 208 * s, w: W - 128 * s, h: 830 * s };
-  if (doc.style === 'litho') {
-    artBox = { x: 48 * s, y: 240 * s, w: W - 96 * s, h: 880 * s };
-  } else if (doc.style === 'plate') {
-    artBox = { x: 108 * s, y: 180 * s, w: W - 216 * s, h: 830 * s };
-  } else if (doc.style === 'zine') {
-    artBox = { x: 56 * s, y: 152 * s, w: W - 112 * s, h: 940 * s };
-  }
-
-  // Style-specific header chrome
-  if (doc.style === 'moma') {
-    // Classic MoMA Swiss International Typographic Grid
-    targetCtx.fillStyle = '#161513';
-    targetCtx.font = `600 ${17 * s}px "JetBrains Mono", monospace`;
-    targetCtx.fillText(`MUSEUM COLLABORATORY · PLATE ${ROMAN[doc.plateIdx] || doc.plateIdx + 1}`, 64 * s, 68 * s);
-    targetCtx.textAlign = 'right';
-    targetCtx.fillStyle = plate.accent;
-    targetCtx.fillText('PUBLIC DOMAIN × TEZOS FROGGOS', W - 64 * s, 68 * s);
-    targetCtx.textAlign = 'left';
-
-    targetCtx.strokeStyle = '#161513';
-    targetCtx.lineWidth = 2.5 * s;
-    targetCtx.beginPath();
-    targetCtx.moveTo(64 * s, 86 * s);
-    targetCtx.lineTo(W - 64 * s, 86 * s);
-    targetCtx.stroke();
-
-    targetCtx.fillStyle = '#161513';
-    targetCtx.font = `900 ${78 * s}px "Inter", "Helvetica Neue", sans-serif`;
-    targetCtx.fillText((doc.headline || plate.headline).toUpperCase(), 62 * s, 174 * s, W - 124 * s);
-  } else if (doc.style === 'litho') {
-    // Bold 1960s Museum Exhibition Lithograph Band
-    targetCtx.fillStyle = plate.accent || '#2E5EAA';
-    targetCtx.fillRect(0, 0, W, 212 * s);
-    targetCtx.fillStyle = '#FBF8F0';
-    targetCtx.font = `600 ${16 * s}px "JetBrains Mono", monospace`;
-    targetCtx.fillText(`${plate.museum.toUpperCase()} · ${plate.year}`, 48 * s, 56 * s);
-    targetCtx.font = `900 ${86 * s}px "Inter", sans-serif`;
-    targetCtx.fillText((doc.headline || plate.headline).toUpperCase(), 46 * s, 162 * s, W - 92 * s);
-  } else if (doc.style === 'plate') {
-    // Fine-Art Catalogue Raisonné Plate
-    targetCtx.fillStyle = '#161513';
-    targetCtx.textAlign = 'center';
-    targetCtx.font = `600 ${16 * s}px "JetBrains Mono", monospace`;
-    targetCtx.fillText(`CATALOGUE PLATE ${ROMAN[doc.plateIdx] || doc.plateIdx + 1} · ${plate.year}`, W / 2, 76 * s);
-    targetCtx.font = `italic 400 ${66 * s}px "Instrument Serif", Georgia, serif`;
-    targetCtx.fillText(doc.headline || plate.headline, W / 2, 146 * s, W - 160 * s);
-    targetCtx.textAlign = 'left';
-  } else if (doc.style === 'zine') {
-    // Experimental Art-School Collaboratory Zine
-    targetCtx.fillStyle = '#161513';
-    targetCtx.font = `900 ${64 * s}px "Inter", sans-serif`;
-    targetCtx.fillText((doc.headline || plate.headline).toUpperCase(), 56 * s, 112 * s, W - 300 * s);
-    // Pill badge top-right
-    targetCtx.fillStyle = plate.accent;
-    targetCtx.beginPath();
-    targetCtx.roundRect(W - 256 * s, 54 * s, 200 * s, 44 * s, 22 * s);
-    targetCtx.fill();
-    targetCtx.fillStyle = '#FFFDF8';
-    targetCtx.font = `700 ${16 * s}px "JetBrains Mono", monospace`;
-    targetCtx.textAlign = 'center';
-    targetCtx.fillText('COLLAB ZINE', W - 156 * s, 82 * s);
-    targetCtx.textAlign = 'left';
-  }
-
-  // ---------- PAINTING STAGE + COMPOSITED REAL FROGGOS ----------
   targetCtx.save();
   targetCtx.beginPath();
   targetCtx.rect(artBox.x, artBox.y, artBox.w, artBox.h);
@@ -276,23 +210,36 @@ function renderPoster(targetCtx, W, H, doc) {
     }
   }
 
-  // Draw each real Tezos Froggo layer right inside the masterwork!
+  const glaze = doc.glaze || 'original';
+
   doc.frogs.forEach((f, idx) => {
     const fx = artBox.x + f.x * artBox.w;
     const fy = artBox.y + f.y * artBox.h;
-    const size = f.scale * artBox.w;
+    const size = f.scale * Math.min(artBox.w, artBox.h * 1.15);
 
     targetCtx.save();
     targetCtx.translate(fx, fy);
     if (f.flip) targetCtx.scale(-1, 1);
 
+    // Apply requested Froggo glaze mode inside the painting
+    if (glaze === 'oil') {
+      targetCtx.filter = 'sepia(14%) saturate(92%) contrast(106%)';
+    } else if (glaze === 'woodblock') {
+      targetCtx.filter = 'contrast(124%) saturate(85%) sepia(18%)';
+      targetCtx.globalCompositeOperation = 'darken';
+    } else if (glaze === 'multiply') {
+      targetCtx.globalCompositeOperation = 'multiply';
+      targetCtx.filter = 'contrast(108%)';
+    }
+
     if (f.cutout) {
       const cut = getCutoutFroggo(f.id);
       if (cut) {
-        // Subtle museum-lighting integration shadow so the Froggo sits naturally inside the painting!
-        targetCtx.shadowColor = 'rgba(15, 12, 8, 0.34)';
-        targetCtx.shadowBlur = 24 * s;
-        targetCtx.shadowOffsetY = 10 * s;
+        if (glaze === 'original' || glaze === 'oil') {
+          targetCtx.shadowColor = 'rgba(15, 12, 8, 0.34)';
+          targetCtx.shadowBlur = 24 * s;
+          targetCtx.shadowOffsetY = 10 * s;
+        }
         targetCtx.drawImage(cut, -size / 2, -size / 2, size, size);
         targetCtx.shadowBlur = 0;
         targetCtx.shadowOffsetY = 0;
@@ -300,6 +247,8 @@ function renderPoster(targetCtx, W, H, doc) {
     } else {
       const raw = frogRawImages.get(f.id);
       if (raw) {
+        targetCtx.filter = 'none';
+        targetCtx.globalCompositeOperation = 'source-over';
         const pad = 12 * s;
         targetCtx.shadowColor = 'rgba(15, 12, 8, 0.28)';
         targetCtx.shadowBlur = 20 * s;
@@ -317,7 +266,9 @@ function renderPoster(targetCtx, W, H, doc) {
       }
     }
 
-    // Selection guide ring in Studio only
+    targetCtx.filter = 'none';
+    targetCtx.globalCompositeOperation = 'source-over';
+
     if (doc.showGuides && idx === doc.selectedFrogIdx) {
       targetCtx.strokeStyle = '#FFCF37';
       targetCtx.lineWidth = 3 * s;
@@ -329,46 +280,237 @@ function renderPoster(targetCtx, W, H, doc) {
 
   targetCtx.restore();
 
-  // Crisp gallery frame line around painting
   targetCtx.strokeStyle = 'rgba(22, 21, 19, 0.22)';
   targetCtx.lineWidth = 2 * s;
   targetCtx.strokeRect(artBox.x, artBox.y, artBox.w, artBox.h);
+}
 
-  // ---------- MUSEUM WALL LABEL FOOTER (Accurate Public Domain + Tezos Provenance!) ----------
-  const footY = artBox.y + artBox.h + 36 * s;
-  const leftX = doc.style === 'plate' ? 108 * s : doc.style === 'litho' ? 48 * s : 64 * s;
-  const rightX = W - leftX;
+// ---------- MULTI-FORMAT EXHIBITION RENDERER (4:5 Poster, 16:9 X Card, 9:16 Story) ----------
+function renderPoster(targetCtx, W, H, doc) {
+  const plate = artworks[doc.plateIdx] || artworks[0];
+  if (!plate) return;
+  const fmt = doc.format || '4:5';
   const frogList = doc.frogs.map((f) => `#${f.id}`).join(', ');
-
-  // Perforated specimen stamp of primary Froggo on bottom-right!
-  const stampSize = 112 * s;
-  const sx = rightX - stampSize;
-  const sy = footY - 8 * s;
   const primaryFrog = frogRawImages.get(doc.frogs[0]?.id || plate.defaultFroggo);
-  if (primaryFrog) {
-    targetCtx.save();
-    targetCtx.fillStyle = '#FFFFFF';
-    targetCtx.strokeStyle = '#161513';
-    targetCtx.lineWidth = 2 * s;
-    targetCtx.fillRect(sx - 6 * s, sy - 6 * s, stampSize + 12 * s, stampSize + 12 * s);
-    targetCtx.strokeRect(sx - 6 * s, sy - 6 * s, stampSize + 12 * s, stampSize + 12 * s);
-    targetCtx.drawImage(primaryFrog, sx, sy, stampSize, stampSize);
-    targetCtx.restore();
+
+  targetCtx.save();
+  targetCtx.clearRect(0, 0, W, H);
+  targetCtx.fillStyle = plate.paper || '#F7F4EC';
+  targetCtx.fillRect(0, 0, W, H);
+
+  let artBox;
+
+  if (fmt === '16:9') {
+    // 1200×675 Twitter/X Editorial Split Card
+    const s = W / 1200;
+    artBox = { x: 40 * s, y: 40 * s, w: 690 * s, h: H - 80 * s };
+    drawPaintingAndFroggos(targetCtx, artBox, plate, doc, s);
+
+    const rx = 762 * s;
+    const rw = W - rx - 42 * s;
+
+    // Accent bar on top-right
+    targetCtx.fillStyle = plate.accent || '#2E5EAA';
+    targetCtx.fillRect(rx, 40 * s, rw, 10 * s);
+
+    targetCtx.fillStyle = '#161513';
+    targetCtx.font = `600 ${13 * s}px "JetBrains Mono", monospace`;
+    targetCtx.fillText(`MUSEUM COLLABORATORY · PLATE ${ROMAN[doc.plateIdx] || doc.plateIdx + 1}`, rx, 82 * s, rw);
+
+    targetCtx.fillStyle = '#161513';
+    targetCtx.font = doc.style === 'plate'
+      ? `italic 400 ${54 * s}px "Instrument Serif", Georgia, serif`
+      : `900 ${48 * s}px "Inter", sans-serif`;
+    drawWrapped(targetCtx, (doc.headline || plate.headline).toUpperCase(), rx, 146 * s, rw, 52 * s, 2);
+
+    targetCtx.strokeStyle = 'rgba(22,21,19,0.2)';
+    targetCtx.lineWidth = 1.5 * s;
+    targetCtx.beginPath();
+    targetCtx.moveTo(rx, 224 * s);
+    targetCtx.lineTo(rx + rw, 224 * s);
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = '#161513';
+    targetCtx.font = `800 ${19 * s}px "Inter", sans-serif`;
+    drawWrapped(targetCtx, `${plate.artist} — ${plate.title} (${plate.year})`, rx, 260 * s, rw, 24 * s, 2);
+
+    targetCtx.fillStyle = '#4B473F';
+    targetCtx.font = `italic 400 ${22 * s}px "Instrument Serif", Georgia, serif`;
+    drawWrapped(targetCtx, doc.note || plate.note, rx, 326 * s, rw, 27 * s, 3);
+
+    // Bottom specimen stamp + provenance
+    const stampSize = 114 * s;
+    const sx = rx;
+    const sy = H - 40 * s - stampSize;
+    if (primaryFrog) {
+      targetCtx.fillStyle = '#FFFFFF';
+      targetCtx.strokeStyle = '#161513';
+      targetCtx.lineWidth = 2 * s;
+      targetCtx.fillRect(sx - 5 * s, sy - 5 * s, stampSize + 10 * s, stampSize + 10 * s);
+      targetCtx.strokeRect(sx - 5 * s, sy - 5 * s, stampSize + 10 * s, stampSize + 10 * s);
+      targetCtx.drawImage(primaryFrog, sx, sy, stampSize, stampSize);
+    }
+
+    const px = sx + stampSize + 18 * s;
+    const pw = W - px - 40 * s;
+    targetCtx.fillStyle = '#6A6459';
+    targetCtx.font = `600 ${12 * s}px "JetBrains Mono", monospace`;
+    drawWrapped(targetCtx, plate.museum, px, sy + 20 * s, pw, 17 * s, 2);
+    drawWrapped(targetCtx, plate.license, px, sy + 64 * s, pw, 17 * s, 1);
+    targetCtx.fillStyle = '#161513';
+    targetCtx.fillText(`TEZOS FROGGOS ${frogList}`, px, sy + 94 * s, pw);
+    targetCtx.fillStyle = plate.accent;
+    targetCtx.fillText('pointcast.xyz/froggos/museum', px, sy + 114 * s, pw);
+
+  } else if (fmt === '9:16') {
+    // 1080×1920 Vertical Exhibition Story / TikTok Print
+    const s = W / 1080;
+    artBox = { x: 64 * s, y: 340 * s, w: W - 128 * s, h: 1120 * s };
+
+    if (doc.style === 'litho') {
+      targetCtx.fillStyle = plate.accent || '#2E5EAA';
+      targetCtx.fillRect(0, 0, W, 300 * s);
+      targetCtx.fillStyle = '#FBF8F0';
+    } else {
+      targetCtx.fillStyle = '#161513';
+    }
+
+    targetCtx.textAlign = 'center';
+    targetCtx.font = `600 ${18 * s}px "JetBrains Mono", monospace`;
+    targetCtx.fillText(`FROGGOS MUSEUM COLLABORATORY · PLATE ${ROMAN[doc.plateIdx] || doc.plateIdx + 1}`, W / 2, 118 * s);
+    targetCtx.font = doc.style === 'plate'
+      ? `italic 400 ${86 * s}px "Instrument Serif", Georgia, serif`
+      : `900 ${82 * s}px "Inter", sans-serif`;
+    targetCtx.fillText((doc.headline || plate.headline).toUpperCase(), W / 2, 232 * s, W - 110 * s);
+    targetCtx.textAlign = 'left';
+
+    drawPaintingAndFroggos(targetCtx, artBox, plate, doc, s);
+
+    // Wall Label below painting
+    const footY = artBox.y + artBox.h + 56 * s;
+    const stampSize = 136 * s;
+    const sx = W - 64 * s - stampSize;
+    const sy = footY;
+    if (primaryFrog) {
+      targetCtx.fillStyle = '#FFFFFF';
+      targetCtx.strokeStyle = '#161513';
+      targetCtx.lineWidth = 2.5 * s;
+      targetCtx.fillRect(sx - 6 * s, sy - 6 * s, stampSize + 12 * s, stampSize + 12 * s);
+      targetCtx.strokeRect(sx - 6 * s, sy - 6 * s, stampSize + 12 * s, stampSize + 12 * s);
+      targetCtx.drawImage(primaryFrog, sx, sy, stampSize, stampSize);
+    }
+
+    const textMaxW = sx - 64 * s - 28 * s;
+    targetCtx.fillStyle = '#161513';
+    targetCtx.font = `800 ${28 * s}px "Inter", sans-serif`;
+    drawWrapped(targetCtx, `${plate.artist} — ${plate.title} (${plate.year})`, 64 * s, footY + 26 * s, textMaxW, 34 * s, 2);
+
+    targetCtx.fillStyle = '#4B473F';
+    targetCtx.font = `italic 400 ${28 * s}px "Instrument Serif", Georgia, serif`;
+    drawWrapped(targetCtx, doc.note || plate.note, 64 * s, footY + 104 * s, textMaxW, 34 * s, 2);
+
+    targetCtx.fillStyle = '#6A6459';
+    targetCtx.font = `600 ${15 * s}px "JetBrains Mono", monospace`;
+    targetCtx.fillText(`${plate.museum} · ${plate.license}`, 64 * s, H - 140 * s, W - 128 * s);
+    targetCtx.fillStyle = plate.accent;
+    targetCtx.fillText(`TEZOS FROGGOS ${frogList}  ·  pointcast.xyz/froggos/museum`, 64 * s, H - 108 * s, W - 128 * s);
+
+  } else {
+    // 1080×1350 Classic 4:5 Exhibition Poster
+    const s = W / 1080;
+    artBox = { x: 64 * s, y: 208 * s, w: W - 128 * s, h: 830 * s };
+    if (doc.style === 'litho') {
+      artBox = { x: 48 * s, y: 240 * s, w: W - 96 * s, h: 880 * s };
+    } else if (doc.style === 'plate') {
+      artBox = { x: 108 * s, y: 180 * s, w: W - 216 * s, h: 830 * s };
+    } else if (doc.style === 'zine') {
+      artBox = { x: 56 * s, y: 152 * s, w: W - 112 * s, h: 940 * s };
+    }
+
+    if (doc.style === 'moma') {
+      targetCtx.fillStyle = '#161513';
+      targetCtx.font = `600 ${17 * s}px "JetBrains Mono", monospace`;
+      targetCtx.fillText(`MUSEUM COLLABORATORY · PLATE ${ROMAN[doc.plateIdx] || doc.plateIdx + 1}`, 64 * s, 68 * s);
+      targetCtx.textAlign = 'right';
+      targetCtx.fillStyle = plate.accent;
+      targetCtx.fillText('PUBLIC DOMAIN × TEZOS FROGGOS', W - 64 * s, 68 * s);
+      targetCtx.textAlign = 'left';
+
+      targetCtx.strokeStyle = '#161513';
+      targetCtx.lineWidth = 2.5 * s;
+      targetCtx.beginPath();
+      targetCtx.moveTo(64 * s, 86 * s);
+      targetCtx.lineTo(W - 64 * s, 86 * s);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = '#161513';
+      targetCtx.font = `900 ${78 * s}px "Inter", "Helvetica Neue", sans-serif`;
+      targetCtx.fillText((doc.headline || plate.headline).toUpperCase(), 62 * s, 174 * s, W - 124 * s);
+    } else if (doc.style === 'litho') {
+      targetCtx.fillStyle = plate.accent || '#2E5EAA';
+      targetCtx.fillRect(0, 0, W, 212 * s);
+      targetCtx.fillStyle = '#FBF8F0';
+      targetCtx.font = `600 ${16 * s}px "JetBrains Mono", monospace`;
+      targetCtx.fillText(`${plate.museum.toUpperCase()} · ${plate.year}`, 48 * s, 56 * s);
+      targetCtx.font = `900 ${86 * s}px "Inter", sans-serif`;
+      targetCtx.fillText((doc.headline || plate.headline).toUpperCase(), 46 * s, 162 * s, W - 92 * s);
+    } else if (doc.style === 'plate') {
+      targetCtx.fillStyle = '#161513';
+      targetCtx.textAlign = 'center';
+      targetCtx.font = `600 ${16 * s}px "JetBrains Mono", monospace`;
+      targetCtx.fillText(`CATALOGUE PLATE ${ROMAN[doc.plateIdx] || doc.plateIdx + 1} · ${plate.year}`, W / 2, 76 * s);
+      targetCtx.font = `italic 400 ${66 * s}px "Instrument Serif", Georgia, serif`;
+      targetCtx.fillText(doc.headline || plate.headline, W / 2, 146 * s, W - 160 * s);
+      targetCtx.textAlign = 'left';
+    } else if (doc.style === 'zine') {
+      targetCtx.fillStyle = '#161513';
+      targetCtx.font = `900 ${64 * s}px "Inter", sans-serif`;
+      targetCtx.fillText((doc.headline || plate.headline).toUpperCase(), 56 * s, 112 * s, W - 300 * s);
+      targetCtx.fillStyle = plate.accent;
+      targetCtx.beginPath();
+      targetCtx.roundRect(W - 256 * s, 54 * s, 200 * s, 44 * s, 22 * s);
+      targetCtx.fill();
+      targetCtx.fillStyle = '#FFFDF8';
+      targetCtx.font = `700 ${16 * s}px "JetBrains Mono", monospace`;
+      targetCtx.textAlign = 'center';
+      targetCtx.fillText('COLLAB ZINE', W - 156 * s, 82 * s);
+      targetCtx.textAlign = 'left';
+    }
+
+    drawPaintingAndFroggos(targetCtx, artBox, plate, doc, s);
+
+    const footY = artBox.y + artBox.h + 36 * s;
+    const leftX = doc.style === 'plate' ? 108 * s : doc.style === 'litho' ? 48 * s : 64 * s;
+    const rightX = W - leftX;
+
+    const stampSize = 112 * s;
+    const sx = rightX - stampSize;
+    const sy = footY - 8 * s;
+    if (primaryFrog) {
+      targetCtx.save();
+      targetCtx.fillStyle = '#FFFFFF';
+      targetCtx.strokeStyle = '#161513';
+      targetCtx.lineWidth = 2 * s;
+      targetCtx.fillRect(sx - 6 * s, sy - 6 * s, stampSize + 12 * s, stampSize + 12 * s);
+      targetCtx.strokeRect(sx - 6 * s, sy - 6 * s, stampSize + 12 * s, stampSize + 12 * s);
+      targetCtx.drawImage(primaryFrog, sx, sy, stampSize, stampSize);
+      targetCtx.restore();
+    }
+
+    const textMaxW = sx - leftX - 28 * s;
+    targetCtx.fillStyle = '#161513';
+    targetCtx.font = `800 ${26 * s}px "Inter", sans-serif`;
+    targetCtx.fillText(`${plate.artist} — ${plate.title} (${plate.year})`, leftX, footY + 18 * s, textMaxW);
+
+    targetCtx.fillStyle = '#4B473F';
+    targetCtx.font = `italic 400 ${24 * s}px "Instrument Serif", Georgia, serif`;
+    drawWrapped(targetCtx, doc.note || plate.note, leftX, footY + 54 * s, textMaxW, 28 * s, 2);
+
+    targetCtx.fillStyle = '#6A6459';
+    targetCtx.font = `600 ${13.5 * s}px "JetBrains Mono", monospace`;
+    targetCtx.fillText(`${plate.museum} · ${plate.accession}`, leftX, H - 64 * s, textMaxW);
+    targetCtx.fillText(`${plate.license}  ·  TEZOS FROGGOS ${frogList}`, leftX, H - 40 * s, textMaxW);
   }
-
-  const textMaxW = sx - leftX - 28 * s;
-  targetCtx.fillStyle = '#161513';
-  targetCtx.font = `800 ${26 * s}px "Inter", sans-serif`;
-  targetCtx.fillText(`${plate.artist} — ${plate.title} (${plate.year})`, leftX, footY + 18 * s, textMaxW);
-
-  targetCtx.fillStyle = '#4B473F';
-  targetCtx.font = `italic 400 ${24 * s}px "Instrument Serif", Georgia, serif`;
-  drawWrapped(targetCtx, doc.note || plate.note, leftX, footY + 54 * s, textMaxW, 28 * s, 2);
-
-  targetCtx.fillStyle = '#6A6459';
-  targetCtx.font = `600 ${13.5 * s}px "JetBrains Mono", monospace`;
-  targetCtx.fillText(`${plate.museum} · ${plate.accession}`, leftX, H - 64 * s, textMaxW);
-  targetCtx.fillText(`${plate.license}  ·  TEZOS FROGGOS ${frogList}`, leftX, H - 40 * s, textMaxW);
 
   // Subtle tactile archival paper grain over full poster
   if (doc.treatment !== 'archival' || doc.style === 'plate' || doc.style === 'zine') {
@@ -386,39 +528,62 @@ function renderPoster(targetCtx, W, H, doc) {
 let lastArtBox = { x: 64, y: 208, w: 952, h: 830 };
 
 function redrawStudio() {
-  lastArtBox = renderPoster(ctx, 1080, 1350, { ...state, showGuides: true }) || lastArtBox;
+  const spec = FORMAT_SPECS[state.format] || FORMAT_SPECS['4:5'];
+  if (posterCanvas.width !== spec.w || posterCanvas.height !== spec.h) {
+    posterCanvas.width = spec.w;
+    posterCanvas.height = spec.h;
+  }
+  posterFrame.className = `poster-frame ${spec.frameClass}`.trim();
+  exportPngBtn.textContent = `↓ Export ${spec.label} PNG`;
+  lastArtBox = renderPoster(ctx, spec.w, spec.h, { ...state, showGuides: true }) || lastArtBox;
 }
 
-// ---------- BUILD GALLERY WALL ----------
+// ---------- BUILD GALLERY WALL (WITH WING FILTERS) ----------
 function renderGalleryWall() {
   galleryGrid.innerHTML = '';
 
-  const allEntries = [
-    ...pinnedRemixes.map((r, i) => ({ doc: r, pinned: true, label: `Collaboratory Remix #${i + 1}` })),
-    ...artworks.map((plate, i) => ({
+  const curated = artworks
+    .map((plate, i) => ({ plate, i }))
+    .filter(({ plate }) => wallWing === 'all' || plate.wing === wallWing)
+    .map(({ plate, i }) => ({
       doc: {
         plateIdx: i,
         style: wallStyle,
         treatment: wallStyle === 'zine' ? 'riso' : wallStyle === 'plate' ? 'grain' : 'archival',
+        format: '4:5',
+        glaze: 'original',
         headline: plate.headline,
         note: plate.note,
         frogs: [{ id: plate.defaultFroggo, x: i % 2 === 0 ? 0.72 : 0.28, y: 0.76, scale: 0.37, flip: i % 2 === 1, cutout: true }],
         selectedFrogIdx: 0,
       },
       pinned: false,
-      label: plate.museum.includes('MoMA') ? 'MoMA PD' : plate.museum.includes('Metropolitan') ? 'Met CC0' : 'AIC CC0',
-    })),
+      label: plate.museum.includes('MoMA')
+        ? 'MoMA PD'
+        : plate.museum.includes('Metropolitan')
+        ? 'Met CC0'
+        : plate.museum.includes('Chicago')
+        ? 'AIC CC0'
+        : 'PD-US',
+    }));
+
+  const allEntries = [
+    ...(wallWing === 'all'
+      ? pinnedRemixes.map((r, i) => ({ doc: r, pinned: true, label: `Remix #${i + 1}` }))
+      : []),
+    ...curated,
   ];
 
   allEntries.forEach(({ doc, pinned, label }) => {
     const plate = artworks[doc.plateIdx];
+    if (!plate) return;
     const card = document.createElement('article');
     card.className = 'wall-card';
 
     const c = document.createElement('canvas');
     c.width = 540;
     c.height = 675;
-    renderPoster(c.getContext('2d'), 540, 675, { ...doc, showGuides: false });
+    renderPoster(c.getContext('2d'), 540, 675, { ...doc, format: '4:5', showGuides: false });
 
     const meta = document.createElement('div');
     meta.className = 'wall-card-meta';
@@ -439,6 +604,74 @@ function renderGalleryWall() {
     });
     galleryGrid.appendChild(card);
   });
+}
+
+// ---------- LIVE #FROGGOS LOOM COLLABORATORY STRIP ----------
+function encodeRemixHash(doc) {
+  return btoa(unescape(encodeURIComponent(JSON.stringify({
+    p: doc.plateIdx,
+    s: doc.style,
+    t: doc.treatment,
+    fmt: doc.format || '4:5',
+    g: doc.glaze || 'original',
+    h: doc.headline,
+    n: doc.note,
+    f: doc.frogs,
+  }))));
+}
+
+function decodeRemixHash(b64) {
+  const parsed = JSON.parse(decodeURIComponent(escape(atob(b64))));
+  const idx = Math.min(artworks.length - 1, Math.max(0, parsed.p ?? 0));
+  const plate = artworks[idx] || artworks[0];
+  return {
+    plateIdx: idx,
+    style: parsed.s || 'moma',
+    treatment: parsed.t || 'archival',
+    format: FORMAT_SPECS[parsed.fmt] ? parsed.fmt : '4:5',
+    glaze: parsed.g || 'original',
+    headline: parsed.h || plate.headline,
+    note: parsed.n || plate.note,
+    frogs: Array.isArray(parsed.f) && parsed.f.length
+      ? parsed.f
+      : [{ id: plate.defaultFroggo, x: 0.72, y: 0.76, scale: 0.36, flip: false, cutout: true }],
+    selectedFrogIdx: 0,
+  };
+}
+
+async function loadCommunityRemixes() {
+  if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') return;
+  try {
+    const res = await fetch('/api/loom?to=%23froggos&limit=30');
+    if (!res.ok) return;
+    const data = await res.json();
+    const msgs = Array.isArray(data) ? data : (data.messages || data.items || []);
+    const remixes = [];
+    for (const m of msgs) {
+      const txt = String(m.text || m.body || '');
+      const match = /#collab=([A-Za-z0-9+/=]+)/.exec(txt);
+      if (!match) continue;
+      try {
+        const doc = decodeRemixHash(match[1]);
+        remixes.push({ doc, who: m.from || m.author || 'curator' });
+      } catch {}
+      if (remixes.length >= 8) break;
+    }
+    if (!remixes.length) return;
+    communityStrip.classList.remove('hidden');
+    communityList.innerHTML = '';
+    remixes.forEach(({ doc, who }) => {
+      const btn = document.createElement('button');
+      btn.className = 'community-chip';
+      btn.textContent = `🎨 ${doc.headline} · @${who}`;
+      btn.onclick = () => {
+        state = JSON.parse(JSON.stringify(doc));
+        syncStudioUI();
+        switchView('studio');
+      };
+      communityList.appendChild(btn);
+    });
+  } catch {}
 }
 
 // ---------- STUDIO UI SYNC ----------
@@ -465,8 +698,13 @@ function syncStudioUI() {
   document.querySelectorAll('#treatmentGroup .seg').forEach((el) => {
     el.classList.toggle('active', el.dataset.treat === state.treatment);
   });
+  document.querySelectorAll('#glazeGroup .seg').forEach((el) => {
+    el.classList.toggle('active', el.dataset.glaze === (state.glaze || 'original'));
+  });
+  document.querySelectorAll('.format-bar .seg').forEach((el) => {
+    el.classList.toggle('active', el.dataset.format === (state.format || '4:5'));
+  });
 
-  // Layer chips
   layerChips.innerHTML = '';
   state.frogs.forEach((f, idx) => {
     const chip = document.createElement('button');
@@ -500,15 +738,15 @@ function switchView(view) {
   else renderGalleryWall();
 }
 
-// ---------- DIRECT CANVAS DRAG & WHEEL FOR FROGGOS ----------
+// ---------- DIRECT CANVAS DRAG & WHEEL FOR FROGGOS (ALL 3 FORMATS!) ----------
 let dragging = false;
 let dragOffset = { x: 0, y: 0 };
 
 function canvasCoords(ev) {
   const r = posterCanvas.getBoundingClientRect();
   return {
-    x: ((ev.clientX - r.left) / r.width) * 1080,
-    y: ((ev.clientY - r.top) / r.height) * 1350,
+    x: ((ev.clientX - r.left) / r.width) * posterCanvas.width,
+    y: ((ev.clientY - r.top) / r.height) * posterCanvas.height,
   };
 }
 
@@ -519,7 +757,7 @@ posterCanvas.addEventListener('pointerdown', (e) => {
     const f = state.frogs[i];
     const fx = lastArtBox.x + f.x * lastArtBox.w;
     const fy = lastArtBox.y + f.y * lastArtBox.h;
-    const half = (f.scale * lastArtBox.w) / 2;
+    const half = (f.scale * Math.min(lastArtBox.w, lastArtBox.h * 1.15)) / 2;
     if (Math.abs(pt.x - fx) <= half && Math.abs(pt.y - fy) <= half) {
       state.selectedFrogIdx = i;
       dragging = true;
@@ -548,7 +786,7 @@ posterCanvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const f = state.frogs[state.selectedFrogIdx];
   if (!f) return;
-  f.scale = Math.max(0.16, Math.min(0.72, f.scale - e.deltaY * 0.0005));
+  f.scale = Math.max(0.14, Math.min(0.72, f.scale - e.deltaY * 0.0005));
   frogScale.value = f.scale;
   redrawStudio();
 }, { passive: false });
@@ -558,11 +796,26 @@ document.querySelectorAll('.view-tab').forEach((btn) => {
   btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
 
+document.querySelectorAll('#wingFilterGroup .seg').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    wallWing = btn.dataset.wing;
+    document.querySelectorAll('#wingFilterGroup .seg').forEach((b) => b.classList.toggle('active', b === btn));
+    renderGalleryWall();
+  });
+});
+
 document.querySelectorAll('#wallStyleGroup .seg').forEach((btn) => {
   btn.addEventListener('click', () => {
     wallStyle = btn.dataset.style;
     document.querySelectorAll('#wallStyleGroup .seg').forEach((b) => b.classList.toggle('active', b === btn));
     renderGalleryWall();
+  });
+});
+
+document.querySelectorAll('.format-bar .seg').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.format = btn.dataset.format;
+    syncStudioUI();
   });
 });
 
@@ -576,6 +829,13 @@ document.querySelectorAll('#studioStyleGroup .seg').forEach((btn) => {
 document.querySelectorAll('#treatmentGroup .seg').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.treatment = btn.dataset.treat;
+    syncStudioUI();
+  });
+});
+
+document.querySelectorAll('#glazeGroup .seg').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.glaze = btn.dataset.glaze;
     syncStudioUI();
   });
 });
@@ -624,30 +884,66 @@ noteInput.addEventListener('input', () => { state.note = noteInput.value; redraw
 pinToWallBtn.addEventListener('click', () => {
   pinnedRemixes.unshift(JSON.parse(JSON.stringify(state)));
   if (pinnedRemixes.length > 8) pinnedRemixes.pop();
+  wallWing = 'all';
+  document.querySelectorAll('#wingFilterGroup .seg').forEach((b) => b.classList.toggle('active', b.dataset.wing === 'all'));
   showToast('Pinned your remix to the Gallery Wall!');
   switchView('wall');
 });
 
 copyLinkBtn.addEventListener('click', async () => {
-  const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
-    p: state.plateIdx, s: state.style, t: state.treatment,
-    h: state.headline, n: state.note, f: state.frogs,
-  }))));
+  const payload = encodeRemixHash(state);
   const url = `${location.origin}${location.pathname}#collab=${payload}`;
   history.replaceState(null, '', `#collab=${payload}`);
   try { await navigator.clipboard.writeText(url); } catch {}
   showToast('Copied Collaboratory remix link!');
 });
 
+openBananaBtn.addEventListener('click', () => {
+  const plate = artworks[state.plateIdx];
+  const frogId = state.frogs[0]?.id || plate?.defaultFroggo || '1710';
+  const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  const base = isLocal ? 'http://127.0.0.1:4323/' : '/froggos/banana/';
+  const target = `${base}?plate=${encodeURIComponent(plate.slug)}&froggo=${encodeURIComponent(frogId)}`;
+  window.open(target, '_blank', 'noopener');
+});
+
+postLoomBtn.addEventListener('click', async () => {
+  const payload = encodeRemixHash(state);
+  const url = `${location.origin}/froggos/museum/#collab=${payload}`;
+  const plate = artworks[state.plateIdx];
+  const frogId = state.frogs[0]?.id || '1710';
+  const text = `🏛️ ${state.headline || plate.headline} (${plate.artist} × Froggo #${frogId}) — remix: ${url}`;
+  try {
+    const res = await fetch('/api/loom', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: '#froggos', from: `froggo-${frogId}`, text }),
+    });
+    if (res.ok) {
+      showToast('Posted museum remix to #froggos Loom!');
+      loadCommunityRemixes();
+    } else {
+      try { await navigator.clipboard.writeText(text); } catch {}
+      showToast('Copied Loom post text to clipboard!');
+    }
+  } catch {
+    try { await navigator.clipboard.writeText(text); } catch {}
+    showToast('Copied Loom post text to clipboard!');
+  }
+});
+
 randomPairBtn.addEventListener('click', () => {
   const idx = Math.floor(Math.random() * artworks.length);
   const plate = artworks[idx];
   const styles = ['moma', 'litho', 'plate', 'zine'];
+  const glazes = ['original', 'oil', 'woodblock'];
   const f1 = froggoIds[Math.floor(Math.random() * froggoIds.length)];
   state = {
     plateIdx: idx,
     style: styles[Math.floor(Math.random() * styles.length)],
     treatment: 'archival',
+    format: state.format || '4:5',
+    glaze: glazes[Math.floor(Math.random() * glazes.length)],
     headline: plate.headline,
     note: `${plate.title} (${plate.year}) — curated with Tezos Froggo #${f1}.`,
     frogs: [{ id: f1, x: 0.28 + Math.random() * 0.44, y: 0.72, scale: 0.36, flip: Math.random() < 0.5, cutout: true }],
@@ -658,22 +954,25 @@ randomPairBtn.addEventListener('click', () => {
 });
 
 exportPngBtn.addEventListener('click', () => {
-  // Render clean export without selection dashes!
+  const spec = FORMAT_SPECS[state.format] || FORMAT_SPECS['4:5'];
   const exp = document.createElement('canvas');
-  exp.width = 1080;
-  exp.height = 1350;
-  renderPoster(exp.getContext('2d'), 1080, 1350, { ...state, showGuides: false });
+  exp.width = spec.w;
+  exp.height = spec.h;
+  renderPoster(exp.getContext('2d'), spec.w, spec.h, { ...state, showGuides: false });
   const plate = artworks[state.plateIdx];
+  const fmtTag = state.format.replace(':', 'x');
   const a = document.createElement('a');
-  a.download = `froggos-${plate.slug}-${state.frogs[0]?.id || '1710'}.png`;
+  a.download = `froggos-${plate.slug}-${state.frogs[0]?.id || '1710'}-${fmtTag}.png`;
   a.href = exp.toDataURL('image/png');
   a.click();
-  showToast(`Exported 1080×1350 PNG (${a.download})`);
+  showToast(`Exported ${spec.label} PNG (${a.download})`);
 });
 
 // ---------- BOOTSTRAP ----------
 async function loadFroggoManifest() {
-  for (const base of ['./froggos', '../plop/froggos']) {
+  const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  const order = isLocal ? ['./froggos', '../plop/froggos'] : ['../plop/froggos', './froggos'];
+  for (const base of order) {
     try {
       const r = await fetch(`${base}/manifest.json`);
       if (r.ok) {
@@ -694,18 +993,16 @@ async function init() {
   artworks = arts;
   froggoIds = manifest.ids || ['1710', '420', '2360', '1648', '294', '777', '1482', '2078'];
 
-  // Preload all 8 museum masterworks + all 24 real Froggos
   await Promise.all([
     ...artworks.map((a) => loadImage(a.file).then((img) => artImages.set(a.slug, img)).catch(() => {})),
     ...froggoIds.map((id) => loadImage(`${froggoBase}/${id}.png`).then((img) => frogRawImages.set(id, img)).catch(() => {})),
   ]);
 
-  // Populate Plate Picker
   artworks.forEach((p, idx) => {
     const btn = document.createElement('button');
     btn.className = 'plate-thumb';
     btn.title = `${p.artist} — ${p.title} (${p.museum})`;
-    btn.innerHTML = `<img src="${p.file}" alt="${p.title}" />`;
+    btn.innerHTML = `<img src="${p.file}" alt="${p.title}" loading="lazy" />`;
     btn.addEventListener('click', () => {
       state.plateIdx = idx;
       state.headline = p.headline;
@@ -715,7 +1012,6 @@ async function init() {
     plateStrip.appendChild(btn);
   });
 
-  // Populate 24 Froggo Picker
   froggoIds.forEach((id) => {
     const btn = document.createElement('button');
     btn.className = 'frog-btn';
@@ -729,24 +1025,16 @@ async function init() {
     froggoPicker.appendChild(btn);
   });
 
-  // Default studio state or hydrate #collab= share hash
   const first = artworks[0];
   state.headline = first.headline;
   state.note = first.note;
   state.frogs = [{ id: first.defaultFroggo, x: 0.72, y: 0.76, scale: 0.37, flip: false, cutout: true }];
 
+  loadCommunityRemixes();
+
   if (location.hash.startsWith('#collab=')) {
     try {
-      const parsed = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8)))));
-      state = {
-        plateIdx: parsed.p ?? 0,
-        style: parsed.s || 'moma',
-        treatment: parsed.t || 'archival',
-        headline: parsed.h || first.headline,
-        note: parsed.n || first.note,
-        frogs: Array.isArray(parsed.f) && parsed.f.length ? parsed.f : state.frogs,
-        selectedFrogIdx: 0,
-      };
+      state = decodeRemixHash(location.hash.slice(8));
       syncStudioUI();
       switchView('studio');
       return;

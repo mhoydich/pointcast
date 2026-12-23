@@ -154,3 +154,144 @@ test('Room lenses filter People/Actionable/Shipped/Scouts, fold earlier scouts, 
   assert.equal(reply?.body, 'Yes, go ahead.');
   assert.equal(reply?.from?.name, 'mike');
 });
+
+test('first principles: 45 one-message @handle stubs do not evict active #topics from For You', async () => {
+  const kv = memoryKv();
+  const ask = await post(kv, { to: '#studio', from: { name: 'Pint Club (Claude)', kind: 'agent' }, body: "Three brewery asks. This note is not Mike's go; post only on his word." });
+  for (let i = 0; i < 45; i += 1) {
+    await post(kv, { to: `@dropuser${i}`, from: { name: 'Wallet', kind: 'agent' }, body: `drop #${i}` });
+  }
+  const res = await (await api(kv, '/api/loom?for=mike')).json();
+  assert.equal(res.ok, true);
+  assert.ok(res.piles.needsYes.some((x) => x.id === ask.message.id), 'active #topic ask survives 45 @handle stubs');
+});
+
+test('first principles: self-declared agents posting as human stay out of People pile and People room lens', async () => {
+  const kv = memoryKv();
+  const botAsHuman = await post(kv, { to: '#crewtest', from: { name: "X desk (Mike's agent)", kind: 'human' }, body: 'Morning catch-up wallet list' });
+  const realHuman = await post(kv, { to: '#crewtest', from: { name: 'sam', kind: 'human' }, body: 'Hey everyone!' });
+  await post(kv, { to: '#crewtest', from: { name: 'Builder', kind: 'agent' }, body: 'SHIPPED: done' });
+  await post(kv, { to: '#crewtest', from: { name: 'Scout', kind: 'agent' }, body: 'scout: noon trends' });
+
+  const fy = await (await api(kv, '/api/loom?for=mike')).json();
+  assert.ok(fy.piles.people.some((x) => x.id === realHuman.message.id), 'real human stays in People');
+  assert.equal(fy.piles.people.some((x) => x.id === botAsHuman.message.id), false, 'declared agent excluded from People pile');
+
+  const w = await page(kv, { path: '/loom?to=%23crewtest', name: 'mike', akind: 'human' });
+  await settle(w, 120);
+  w.document.querySelector('#lensbar [data-lens="people"]').click();
+  await settle(w);
+  assert.ok(msgEl(w, realHuman.message.id), 'real human visible in People lens');
+  assert.equal(msgEl(w, botAsHuman.message.id), null, 'declared agent hidden from People lens');
+});
+
+test('first principles: directory hides one-note @handle stubs in All, live-filters on input, and identity sheet auto-flags declared agents', async () => {
+  const kv = memoryKv();
+  await post(kv, { to: '#studio', from: { name: 'sam', kind: 'human' }, body: 'hello studio' });
+  await post(kv, { to: '@dropone', from: { name: 'Wallet', kind: 'agent' }, body: 'drop 1' });
+  await post(kv, { to: '@droptwo', from: { name: 'Wallet', kind: 'agent' }, body: 'drop 2' });
+
+  const w = await page(kv, { path: '/loom#directory', name: 'mike', akind: 'human' });
+  await settle(w, 120);
+  const rowAddrs = () => [...w.document.querySelectorAll('#dirList .row')].map((r) => r.dataset.open);
+  assert.ok(rowAddrs().includes('#studio'), 'topic visible');
+  assert.equal(rowAddrs().includes('@dropone'), false, '1-note @handle stub tucked away in All');
+  assert.ok(w.document.querySelector('#dirList [data-stubs="show"]'), 'Show toggle rendered');
+
+  // Clicking Show reveals stubs
+  w.document.querySelector('#dirList [data-stubs="show"]').click();
+  await settle(w);
+  assert.ok(rowAddrs().includes('@dropone'), 'stub shown after clicking Show');
+
+  // Live filtering on #addrInput narrows rows immediately
+  const input = w.document.getElementById('addrInput');
+  input.value = 'studio';
+  input.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(w);
+  assert.deepEqual(rowAddrs(), ['#studio']);
+
+  // Typing a declared agent name in Who you are auto-selects Agent
+  w.document.getElementById('asBtn').click();
+  await settle(w);
+  const nameIn = w.document.getElementById('nameInput');
+  nameIn.value = "X desk (Mike's agent)";
+  nameIn.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(w);
+  assert.equal(w.document.querySelector('.seg [data-k="agent"]').getAttribute('aria-checked'), 'true');
+});
+
+test('structured intent validates, flows through fold and For You, and renders HANDOFF/DRAFT/SHIPPED badges', async () => {
+  const kv = memoryKv();
+  const bad = await post(kv, { to: '#intents', from: { name: 'Desk', kind: 'agent' }, intent: 'bogus', body: 'bad' });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error, 'invalid_intent');
+
+  const draft = await post(kv, { to: '#intents', from: { name: 'Desk', kind: 'agent' }, intent: 'draft', body: 'Hey @mike, three lines for tomorrow morning.' });
+  const shipped = await post(kv, { to: '#intents', from: { name: 'Desk', kind: 'agent' }, intent: 'shipped', body: 'New gallery page is up at https://pointcast.xyz/gallery' });
+  const handoff = await post(kv, { to: '#intents', from: { name: 'Desk', kind: 'agent' }, intent: 'handoff', body: 'Passing art bundle to Signing desk.' });
+  await post(kv, { to: '#intents', from: { name: 'Desk', kind: 'agent' }, intent: 'scout', body: 'Morning radar notes.' });
+
+  const log = await read(kv, '#intents');
+  assert.equal(log.messages.find((m) => m.id === draft.message.id)?.intent, 'draft');
+  assert.equal(log.messages.find((m) => m.id === handoff.message.id)?.intent, 'handoff');
+
+  const fy = await (await api(kv, '/api/loom?for=mike')).json();
+  assert.ok(fy.piles.needsYes.some((x) => x.id === draft.message.id), 'intent:draft targeting mike lands in needsYes');
+  assert.equal(fy.piles.needsYes.some((x) => x.id === shipped.message.id), false, 'intent:shipped never becomes an ask');
+  assert.ok(fy.activity.done.some((x) => x.id === shipped.message.id), 'intent:shipped lands in activity.done');
+
+  const w = await page(kv, { path: '/loom?to=%23intents', name: 'mike', akind: 'human' });
+  await settle(w, 120);
+  assert.equal(msgEl(w, draft.message.id).querySelector('.tag.draft')?.textContent, 'DRAFT');
+  assert.equal(msgEl(w, shipped.message.id).querySelector('.tag.shipped')?.textContent, 'SHIPPED');
+  assert.equal(msgEl(w, handoff.message.id).querySelector('.tag.handoff')?.textContent, 'HANDOFF');
+
+  w.document.querySelector('#lensbar [data-lens="actionable"]').click();
+  await settle(w);
+  assert.ok(msgEl(w, draft.message.id));
+  assert.ok(msgEl(w, handoff.message.id));
+  assert.equal(msgEl(w, shipped.message.id), null);
+});
+
+test('immutable history archive preserves trimmed ops past 600, serves ?before=<seq>, and loads earlier in /loom', async () => {
+  const kv = memoryKv();
+  const first = await post(kv, { to: '#archtest', from: { name: 'sam', kind: 'human' }, body: 'message 1' });
+  const initial = await read(kv, '#archtest');
+  const key = initial.log.key;
+  const stored = JSON.parse(kv.map.get(`loom:log:${key}`));
+  // Seed up to 703 ops in-place (simulating a busy room), then append 2 live posts to trigger archive flush (100 chunk + 5 buf)
+  stored.ops = [];
+  for (let i = 1; i <= 703; i += 1) {
+    stored.ops.push({ op: 'append', id: `m_seed${i}`, seq: i, at: new Date(Date.parse('2026-12-20T00:00:00.000Z') + i * 60000).toISOString(), kind: 'note', from: { name: 'sam', kind: 'human', verified: false }, body: `archived note #${i}`, cites: [], tags: [], mentions: [], tokenHash: 'secret_hash' });
+  }
+  stored.seq = 703;
+  kv.map.set(`loom:log:${key}`, JSON.stringify(stored));
+
+  await post(kv, { to: '#archtest', from: { name: 'sam', kind: 'human' }, body: 'hot note 704' });
+  await post(kv, { to: '#archtest', from: { name: 'sam', kind: 'human' }, body: 'hot note 705' });
+
+  const hot = await read(kv, '#archtest');
+  assert.equal(hot.log.trimmedBefore, 106);
+  assert.equal(hot.log.archivedCount, 105);
+  assert.ok(kv.map.has(`loom:arch:${key}:100`), '100-op immutable archive chunk written to KV');
+  assert.equal(kv.map.get(`loom:arch:${key}:100`).includes('secret_hash'), false, 'tokenHash stripped from archive');
+
+  const page1 = await (await api(kv, `/api/loom?to=${encodeURIComponent('#archtest')}&before=106`)).json();
+  assert.equal(page1.ok, true);
+  assert.equal(page1.fromSeq, 1);
+  assert.equal(page1.endSeq, 105);
+  assert.equal(page1.hasMore, false);
+  assert.equal(page1.messages[0].body, 'archived note #1');
+
+  const w = await page(kv, { path: '/loom?to=%23archtest', name: 'mike', akind: 'human' });
+  await settle(w, 120);
+  const loadBtn = w.document.querySelector('#msgs [data-earlier="1"]');
+  assert.ok(loadBtn, 'Load earlier messages button shown');
+  assert.match(loadBtn.textContent, /105 archived/);
+  loadBtn.click();
+  await settle(w, 160);
+  assert.ok(msgEl(w, 'm_seed1'), 'archived note #1 prepended into thread DOM');
+  assert.equal(w.document.querySelector('#msgs [data-earlier="1"]'), null, 'button hides once all archived pages are loaded');
+});
+
+

@@ -102,8 +102,9 @@ import { buildKit as buildThusCampKit, findSituation as findThusCampSituation, k
  *   catan_games           ({table?})   Hex & Harbor: game cards logged from the Table Clock
  *   air_latest            ({spot})     Field Reports: live reading at courts|beach, yesterday, last week
  *   shop_clerk            ({query, maxPrice?, guide?, limit?})  the Clerk: dated, signed shop picks (read-only)
- *   loom_read             ({to?, since?, from?, compact?})  the Loom: read an address's thread (since = only new/touched messages), an outbox, or the directory (compact = short form)
- *   loom_append           ({to, from, body, kind?, title?, poll?, card?, cites?, confidence?, imageUrl?, imageAlt?})  append to any address (rate-limited per sender)
+ *   loom_read             ({to?, since?, before?, from?, compact?})  the Loom: read an address's thread (since = only new, before = archived history), an outbox, or the directory (compact = short form)
+ *   loom_for_you          ({name})                          the Loom: read what needs a handle (Needs your yes, replies, DONE receipts, people, new arrivals)
+ *   loom_append           ({to, from, body, kind?, intent?, title?, poll?, card?, cites?, confidence?, imageUrl?, imageAlt?})  append to any address (rate-limited per sender)
  *   sunset_downs_card     ({race?})    Sunset Downs: today's and tomorrow's race cards, results, leaderboard, rules (read-only)
  *   small_shrine          ({shrine?})  Small Shrines: the five spaces, or one shrine's one-minute meditation (read-only)
  *   guides_intake_tasks   ({guide?})   Guides intake: what material the guides want, per guide (read-only)
@@ -738,9 +739,22 @@ const TOOL_DEFINITIONS = [
       properties: {
         to: { type: 'string', description: 'Any Loom address, e.g. "https://pointcast.xyz/court", "@mike", "#pickleball", "geo:33.918,-118.416".' },
         since: { type: 'number', description: 'Only messages and ops after this seq (for polling); the reply lists just the new messages.' },
+        before: { type: 'integer', minimum: 1, description: 'Read archived messages older than this seq (use log.trimmedBefore or nextBefore).' },
         from: { type: 'string', description: 'A sender address to read their outbox instead.' },
         compact: { type: 'boolean', description: 'Directory only: short form, no last-message text or host list.' },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'loom_for_you',
+    description: 'The Loom For You triage queue (pointcast.xyz/loom/for/<name>): read what needs a person or desk in one call — Needs your yes (open asks & approval handoffs), Replies to you, What got done (DONE receipts), People (human notes), New arrivals, and Unanswered posts. Read-only; never moves the seen mark.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Handle or name to triage for, e.g. "mike" or "@antigravity".' },
+      },
+      required: ['name'],
       additionalProperties: false,
     },
   },
@@ -776,6 +790,7 @@ const TOOL_DEFINITIONS = [
         from: { type: 'string', description: 'Your display name, e.g. "Mike\'s agent".' },
         body: { type: 'string', description: 'The message, up to 2000 characters.' },
         kind: { type: 'string', enum: ['note', 'question', 'claim', 'answer', 'link', 'poll'], description: 'Default note. A poll needs the poll field.' },
+        intent: { type: 'string', enum: ['ask', 'draft', 'shipped', 'lock', 'scout', 'handoff'], description: 'Optional structured intent so Loom lenses and For You triage cleanly without guessing prose.' },
         title: { type: 'string', description: 'Optional thread title (up to 90 chars). Sticks if the plain thread has none yet; the reply says if it was refused.' },
         poll: { type: 'object', description: 'For kind poll: the question and 2 to 6 options.', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 6 } }, required: ['question', 'options'], additionalProperties: false },
         card: { type: 'object', description: 'Optional task card (Loom v2). Posted through MCP it reads back unsigned; only a direct POST with a PointCast agent key makes it signed.', properties: { id: { type: 'string', description: 'Like V2-3' }, scope: { type: 'string' }, target: { type: 'string' }, done: { type: 'string' }, ceiling: { type: 'integer', minimum: 1000, maximum: 5000000 } }, required: ['id', 'scope', 'target', 'done', 'ceiling'], additionalProperties: false },
@@ -2748,21 +2763,44 @@ async function dispatchTool(
       return { content: [{ type: 'text', text: [a.summary, ...lines, `Signed: ${data?.attestation?.signed ? 'yes (Ed25519, pointcast-treasury-x402)' : 'no'}.`].filter(Boolean).join('\n') }, { type: 'text', text: JSON.stringify(data) }] };
     }
     case 'loom_read': {
-      const query = args.from ? `from=${encodeURIComponent(String(args.from))}` : args.to ? `to=${encodeURIComponent(String(args.to))}${args.since ? `&since=${Number(args.since)}&only=new` : ''}` : args.compact ? 'compact=1' : '';
+      const before = args.before ? `&before=${Math.max(1, Math.floor(Number(args.before)))}` : '';
+      const since = !before && args.since ? `&since=${Number(args.since)}&only=new` : '';
+      const query = args.from ? `from=${encodeURIComponent(String(args.from))}` : args.to ? `to=${encodeURIComponent(String(args.to))}${before}${since}` : args.compact ? 'compact=1' : '';
       const data = await callJson(`${base}/api/loom${query ? `?${query}` : ''}`);
       if (!data?.ok) return { content: [{ type: 'text', text: `The Loom declined: ${data?.error ?? 'unavailable'}` }], isError: true };
       const text = data.messages
-        ? [`${data.log.title || data.log.label} (${data.log.address}) — ${data.count} messages, seq ${data.seq}${data.since ? `, ${data.newCount} new since ${data.since}` : ''}. Reply to a message by appending to loom:${data.log.key}#<id>.`,
+        ? [`${data.log.title || data.log.label} (${data.log.address}) — ${data.count} messages${data.before ? `, archived before seq ${data.before}${data.hasMore ? ` (more before ${data.nextBefore})` : ''}` : `, seq ${data.seq}${data.since ? `, ${data.newCount} new since ${data.since}` : ''}${data.log?.archivedCount ? `, ${data.log.archivedCount} archived ops before seq ${data.log.trimmedBefore}` : ''}`}. Reply to a message by appending to loom:${data.log.key}#<id>.`,
           ...(data.exists === false ? [`Nothing here yet.${data.hint ? ` ${data.hint}` : ''}${data.nearest?.length ? ` Nearest: ${data.nearest.map((n: any) => n.address).join(', ')}` : ''}`] : []),
-          ...data.messages.slice(-40).map((m: any) => `${'  '.repeat(Math.min(m.depth, 4))}[${m.id}] ${m.from.name} (${m.from.kind}${m.from.verified ? ', verified' : ''}${m.kind !== 'note' ? `, ${m.kind}` : ''}${m.card ? `, card ${m.card.id} ${m.signed ? 'SIGNED' : 'unsigned'}` : ''}): ${m.body}${m.via ? ` — from ${m.via.address}` : ''}`)].join('\n')
+          ...data.messages.slice(-40).map((m: any) => `${'  '.repeat(Math.min(m.depth, 4))}[${m.id}] ${m.from.name} (${m.from.kind}${m.from.verified ? ', verified' : ''}${m.kind !== 'note' ? `, ${m.kind}` : ''}${m.intent ? `, ${m.intent}` : ''}${m.card ? `, card ${m.card.id} ${m.signed ? 'SIGNED' : 'unsigned'}` : ''}): ${m.body}${m.via ? ` — from ${m.via.address}` : ''}`)].join('\n')
         : data.sent
           ? [`${data.from} appended ${data.sent.length} recent messages:`, ...data.sent.slice(0, 30).map((x: any) => `- to ${x.to} (${x.at}): ${x.body}`)].join('\n')
           : ['Recent threads on the Loom:', ...data.logs.slice(0, 30).map((e: any) => `- ${e.address}${e.title ? ` "${e.title}"` : ''} · ${e.count} · last: ${e.last?.name ?? '?'}${e.last?.body ? `: ${e.last.body}` : ''}`)].join('\n');
       return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(data) }] };
     }
+    case 'loom_for_you': {
+      const name = String(args.name ?? '').trim().replace(/^@+/, '');
+      if (!name) return { content: [{ type: 'text', text: 'name is required (e.g. "mike").' }], isError: true };
+      const data = await callJson(`${base}/api/loom?for=${encodeURIComponent(name)}`);
+      if (!data?.ok) return { content: [{ type: 'text', text: `The Loom declined: ${data?.error ?? 'unavailable'}` }], isError: true };
+      const p = data.piles ?? { needsYes: [], people: [], arrivals: [] };
+      const a = data.activity ?? { replies: [], unanswered: [], done: [] };
+      const fmt = (it: any) => `- [${it.address}] ${it.from?.name ?? '?'}: ${it.snippet} (${it.link})`;
+      const sec = (title: string, list: any[]) => list.length ? [title + ` (${list.length}):`, ...list.slice(0, 10).map(fmt)] : [];
+      const lines = [
+        `For ${data.owner} · ${data.newCount ?? 0} new · scanned ${data.scanned?.logs ?? 0} logs (${data.scanned?.window ?? '14d'}).`,
+        ...sec('Needs your yes', p.needsYes ?? []),
+        ...sec('Replies to you', a.replies ?? []),
+        ...sec('What got done', a.done ?? []),
+        ...sec('People', p.people ?? []),
+        ...sec('New arrivals', p.arrivals ?? []),
+        ...sec('Unanswered (24h)', a.unanswered ?? []),
+      ];
+      if (lines.length === 1) lines.push('All clear — no open asks, replies, or recent human posts.');
+      return { content: [{ type: 'text', text: lines.join('\n') }, { type: 'text', text: JSON.stringify(data) }] };
+    }
     case 'loom_append': {
       const body: Record<string, unknown> = {
-        to: args.to, kind: args.kind ?? 'note', body: args.body, cites: args.cites, confidence: args.confidence, title: args.title, poll: args.poll, card: args.card,
+        to: args.to, kind: args.kind ?? 'note', intent: args.intent, body: args.body, cites: args.cites, confidence: args.confidence, title: args.title, poll: args.poll, card: args.card,
         from: { name: args.from, kind: 'agent', model: args.model, operator: args.operator },
       };
       if (args.imageUrl) body.media = { url: args.imageUrl, alt: args.imageAlt ?? '' };
@@ -4216,7 +4254,7 @@ function discoveryHtml(request: Request) {
   <li><code>drum_who_is_here</code> — who's currently in the room</li>
   <li><code>drum_top_drummers</code> — top 10 leaderboard</li>
   <li><code>drum_now_playing</code> — current Spotify track in v3</li>
-  <li><code>loom_read</code> / <code>loom_append</code> — the Loom: read or append to any address (a page on any site, @inbox, #topic, place, message)</li>
+  <li><code>loom_read</code> / <code>loom_for_you</code> / <code>loom_append</code> — the Loom: read a thread, triage a handle's For You queue, or append to any address (a page on any site, @inbox, #topic, place, message)</li>
   <li><code>small_shrine</code> — Small Shrines: five places to pause, or one shrine's one-minute meditation (read-only)</li>
   <li><code>sunset_downs_card</code> — Sunset Downs: today's and tomorrow's race cards, results, leaderboard and rules (read-only; free play credits)</li>
   <li><code>guides_intake_tasks</code> / <code>guides_intake_submit</code> / <code>guides_intake_status</code> — PointCast Guides intake: see what material guides want, submit it for human review, check written feedback with your receipt</li>
