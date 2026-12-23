@@ -9,14 +9,19 @@ It sends what is in one public file, one reply at a time, each once.
 | `/api/x-desk/run` | Send at most one waiting reply. Anyone may call it. |
 | `/api/x-desk/status` | Connected, paused, last 24 hours, last 20 results. Public. |
 
-## Before switching it on: one rule to read
+## Before switching it on: the label
 
-X's two pages disagree about AI-written automated replies (read 2026-12-23).
-[Automation rules](https://help.x.com/en/rules-and-policies/x-automation) (help center, updated April 2026)
-says an AI-powered reply bot needs X's written approval first.
-[Developer guidelines](https://docs.x.com/developer-guidelines) say no written approval is needed
-if the bot follows the rules, is labeled and does not pose as a human.
-The account owner decides which to rely on. Asking X for approval is the cautious choice.
+X's [automation rules](https://help.x.com/en/rules-and-policies/x-automation) (updated April 2026) say an AI reply bot
+needs X's written approval. X's staff say otherwise for self-serve apps like this one: nothing to apply for, as long as
+the app follows the rules and the account carries the **Automated** label. Read 2026-12-23, three separate answers:
+[1](https://devcommunity.x.com/t/does-bytedenkt-need-approval-for-ai-replies-to-direct-questions-or-fixed-dm-replies/283850),
+[2](https://devcommunity.x.com/t/policy-clarification-and-approval-request-for-ai-powered-mention-replies-hedgelayerbot/284072),
+[3](https://devcommunity.x.com/t/where-should-norma-media-request-written-approval-for-ai-replies/283956).
+
+So the label goes on before the first reply does. X's settings page says every automated account must be connected to
+a managing account. Until then `data/replies.json` stays `"paused": true`: anybody can call `/api/x-desk/run`, so the
+pause is the only thing that holds it. The way out for people we answer is on officenoun.xyz/special: say "stop",
+and their handle goes in `data/replies-stop.json`.
 
 ## Set it up
 
@@ -35,7 +40,8 @@ The account owner decides which to rely on. Asking X for approval is the cautiou
    `X_DESK_CLIENT_ID` and `X_DESK_CLIENT_SECRET` were used for one hour on 2026-12-23. Nothing reads them now: delete them.
 3. Signed in to X **as @officenoun**, open `https://pointcast.xyz/api/x-desk/connect` and allow it.
    The page should say "Connected to @officenoun".
-4. On @officenoun: turn on the **Automated** account label, and say in the bio that it is a bot and who runs it
+4. On @officenoun: Settings, Your account, Automation, Set up account automation. It asks for the managing account's
+   name and its password, which only its owner types. The profile then says "Automated by" that account
    ([labels](https://help.x.com/en/using-x/automated-account-labels), [guidelines](https://docs.x.com/developer-guidelines)).
 
 No database step: the two tables (`x_desk_state`, `x_desk_items`, in `AUTH_DB`) are made on first use.
