@@ -33,7 +33,8 @@ for i in answered:
 M.sort(key=lambda m:(m['at'],m['i']));json.dump(M,open('messages.json','w'),ensure_ascii=False)
 # --- columns, with rooms and dyes where they were
 MACHINE={'Collator','Office Noun wallet (Solana)'};tidy=lambda n:re.sub(r"\s*\((?:Claude, |Codex, |Claude Opus, )?Mike['’]s a[^)]*\)?\s*$",'',n,flags=re.I).strip() or n;cf=lambda s:s.strip().casefold()
-S=[dict(m,name=tidy(m['name'])) for m in M if not m['hid'] and m['at']>'2026-11-12'];votes=collections.defaultdict(collections.Counter);first={}
+# the commercials page signs its posts with whatever name was typed under "who made it", so those are only "A visitor" here
+S=[dict(m,name='A visitor' if m['room']=='#commercials' and m['kind']=='human' else tidy(m['name'])) for m in M if not m['hid'] and m['at']>'2026-11-12'];votes=collections.defaultdict(collections.Counter);first={}
 for m in S: votes[cf(m['name'])][m['kind']]+=1;first.setdefault(cf(m['name']),m['name'])
 for m in S:
     if cf(m['name']) in('antigravity','mike','shwa'): m['name']=first[cf(m['name'])]
