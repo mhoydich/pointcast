@@ -60,16 +60,39 @@ export function rememberSeen(id: string): void {
 }
 
 /**
- * Where the "new since you were here" lines go. `ids` are the feed's post ids in
- * order ('' for anything that is not a post). `was` is last visit's newest and
- * `top` this visit's newest on arrival; posts that land later are not counted.
+ * Where the "new since you were here" lines go. `ids` are the feed's top-level
+ * post ids in order ('' for anything that is not a post). `was` is last visit's
+ * newest and `top` this visit's newest on arrival; posts that land later are not
+ * counted. `replies` counts new ones tucked under new posts (above) and under
+ * older ones (below), which the lines cannot sit around.
  */
-export function sinceMarks(ids: string[], was: string, top: string, more: boolean): { start: number; end: number; label: string } | null {
+export function sinceMarks(ids: string[], was: string, top: string, more: boolean, replies = { above: 0, below: 0 }): { start: number; end: number; label: string; endText: string } | null {
   if (!was || !top || top >= was) return null;
-  const fresh = ids.map((id, i) => (id && id >= top && id < was ? i : -1)).filter((i) => i >= 0);
-  if (!fresh.length) return null;
+  const fresh = ids.map((id, i) => (isNewSince(id, was, top) ? i : -1)).filter((i) => i >= 0);
+  const under = `${replies.below} new ${replies.below === 1 ? 'reply' : 'replies'}`;
+  if (!fresh.length) return replies.below ? { start: 0, end: -1, label: `${under} under older posts since you were here`, endText: '' } : null;
   const seen = ids.findIndex((id) => id && id >= was);
   // The end is only marked once we know we reached it.
   const end = seen >= 0 ? seen : more ? -1 : ids.length;
-  return { start: fresh[0], end, label: `${fresh.length}${end < 0 ? '+' : ''} new since you were here` };
+  return {
+    start: fresh[0], end,
+    label: `${fresh.length + replies.above + replies.below}${end < 0 ? '+' : ''} new since you were here`,
+    endText: replies.below ? `that’s every new post. ${under} under older posts.` : 'that’s everything.',
+  };
+}
+/** Ids run backwards in time: newer than `was`, and already there on arrival. */
+export const isNewSince = (id: string, was: string, top: string) => Boolean(id && was && top && id >= top && id < was);
+
+/**
+ * Puts each reply under its thread's first post, oldest first. A reply whose
+ * first post is not in the list keeps its own place. One level, never deeper.
+ */
+export function groupThreads<T extends { key: string; root?: string; at: string }>(items: T[]): { item: T; replies: T[] }[] {
+  const roots = new Map(items.filter((i) => !i.root).map((i) => [i.key, [] as T[]]));
+  const top: T[] = [];
+  for (const i of items) {
+    const under = i.root ? roots.get(`bar:${i.root}`) : undefined;
+    if (under) under.push(i); else top.push(i);
+  }
+  return top.map((item) => ({ item, replies: (roots.get(item.key) || []).sort((a, b) => a.at.localeCompare(b.at)) }));
 }
