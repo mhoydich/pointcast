@@ -14,7 +14,7 @@ const handle: PagesFunction = async ({ request, waitUntil }) => {
   try {
     const t = parse(new URL(request.url).searchParams.get('k') ?? '');
     if (!t) return Response.redirect(PLAIN, 302);
-    const key = `https://pointcast.xyz/og/two.png?c=1&k=${encodeURIComponent(keyOf(t))}`;
+    const key = `https://pointcast.xyz/og/two.png?c=2&k=${encodeURIComponent(keyOf(t))}`;
     return await cached(request, key, (p) => waitUntil(p), async () =>
       pngResponse(await renderPng(await cardSvg(art, t), [new Uint8Array(jost)]), 86400, { 'X-PointCast-Card': 'two' }));
   } catch {
