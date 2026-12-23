@@ -1,0 +1,51 @@
+name: Dist report (temporary, not for merging)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/dist-report/**', '.github/workflows/dist-report.yml', 'scripts/pack-dist.mjs', 'src/lib/packs.mjs', 'functions/**']
+permissions:
+  contents: read
+concurrency:
+  group: dist-report
+  cancel-in-progress: true
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: cp -r dist /tmp/before
+      - name: Pack
+        run: time node scripts/pack-dist.mjs dist
+      - run: node scripts/pages-file-budget.mjs dist | head -40
+      - name: Serve it with Cloudflare's local server and compare every packed file
+        run: |
+          mkdir -p /tmp/pk/functions/api/auth && cp -r src tsconfig.json package.json /tmp/pk/ && ln -s "$PWD/node_modules" /tmp/pk/node_modules && ln -s "$PWD/public" /tmp/pk/public
+          cp -r functions/_middleware.ts functions/_lib functions/_rate-limit.ts functions/b functions/federation functions/mood functions/pairings functions/paddles /tmp/pk/functions/
+          cp functions/api/visit*.ts /tmp/pk/functions/api/; cp functions/api/auth/session*.ts /tmp/pk/functions/api/auth/; cp -r functions/api/pack /tmp/pk/functions/api/
+          printf 'name = "pk"\ncompatibility_date = "2026-07-22"\ncompatibility_flags = ["nodejs_compat"]\npages_build_output_dir = "dist"\n' > /tmp/pk/wrangler.toml
+          mv dist /tmp/pk/dist && ln -s /tmp/pk/dist dist
+          cd /tmp/pk && (WRANGLER_SEND_METRICS=false npx --yes wrangler@4.158.0 pages dev dist --port 8788 --ip 127.0.0.1 > /tmp/dev.log 2>&1 &)
+          for i in $(seq 1 60); do sleep 3; curl -s -o /dev/null -m 5 http://127.0.0.1:8788/b/0771.json && break; done; tail -4 /tmp/dev.log
+          cd - && node .github/dist-report/verify.mjs /tmp/before /tmp/pk/dist http://127.0.0.1:8788
+          grep -c "Uncaught\|exceeded" /tmp/dev.log || true
+      - name: Pictures of pages before and after
+        run: |
+          mkdir -p shots && (cd /tmp/before && python3 -m http.server 9001 >/dev/null 2>&1 &) ; (cd /tmp/pk/dist && python3 -m http.server 9002 >/dev/null 2>&1 &) ; sleep 2
+          node -e 'const {pages}=JSON.parse(require("fs").readFileSync("moved.json"));const n=pages.length,o=[];for(let i=0;i<16;i++)o.push(pages[Math.floor(i*n/16)]);console.log(o.map(p=>p.replace(/index\.html$/,"")).join("\n"))' > pages.txt; cat pages.txt
+          i=0; while read -r p; do for s in 9001 9002; do timeout 60 google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --virtual-time-budget=6000 --window-size=1200,1500 --screenshot="shots/$i-$s.png" "http://127.0.0.1:$s$p" >/dev/null 2>&1 || true; done; i=$((i+1)); done < pages.txt; ls shots | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pack-check
+          path: |
+            shots
+            moved.json
+            pages.txt
+          retention-days: 3
