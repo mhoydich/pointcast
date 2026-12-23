@@ -88,8 +88,8 @@ int main(int ac,char**v){int bw=atoi(v[3]),bh=atoi(v[4]);W=atoi(v[5]);H=atoi(v[6
     /* arms reach in to the bowl */
     f ba=rot+i*.6283185f-1.5707963f,hx=x+cosf(ba)*R*.835f,hy=y+sinf(ba)*R*.835f;for(int k=-1;k<=1;k+=2){f ax=px+tx*sh*.72f*k-ca*dp*.2f,ay=py+ty*sh*.72f*k-sa*dp*.2f,cx=hx+tx*R*.088f*k,cy=hy+ty*R*.088f*k;lline(ax,ay,cx,cy,3.3f*Z+.2f,.95f);line(ax,ay,cx,cy,3.0f*Z+.15f,.85f,skin);}
     liftE(px,py,sh*1.03f,dp*1.05f,a+1.5707963f+lean,.97f);dab(px,py,sh,dp,a+1.5707963f+lean,0,.045f,kd[i]?.90f:.78f,.62f,1.3f*Z+.2f,.40f,c,cl2,S+100+i,0);
-    f hd=R*.044f,kx=px-ca*hd+tx*sinf(lean)*R*.05f,ky=py-sa*hd+ty*sinf(lean)*R*.05f,hr=R*(.079f+.008f*rnd(&q));f hh=rnd(&q);if(no==109)hh=i==0?.30f:i==1?.70f:.05f;
-    if(hh>.95f&&no!=109){f br=R*.118f;Pg hat=rnd(&q)<.75f?pg(228,190,112):cl2;lift(kx,ky,br*1.04f,.02f,.97f,S+120+i,0);blot(kx,ky,br,.02f,.62f,.8f,1.2f*Z+.2f,.35f,hat,hat,S+130+i,0);blot(kx,ky,br*.55f,.03f,.25f,1.6f,1.1f*Z+.2f,.3f,hat,pg(170,120,70),S+140+i,0);}
+    f hd=R*.044f,kx=px-ca*hd+tx*sinf(lean)*R*.05f,ky=py-sa*hd+ty*sinf(lean)*R*.05f,hr=R*(.079f+.008f*rnd(&q));f hh=rnd(&q);
+    if(hh>.95f){f br=R*.118f;Pg hat=rnd(&q)<.75f?pg(228,190,112):cl2;lift(kx,ky,br*1.04f,.02f,.97f,S+120+i,0);blot(kx,ky,br,.02f,.62f,.8f,1.2f*Z+.2f,.35f,hat,hat,S+130+i,0);blot(kx,ky,br*.55f,.03f,.25f,1.6f,1.1f*Z+.2f,.3f,hat,pg(170,120,70),S+140+i,0);}
     else{Pg hc=hh<.60f?pg(34,30,38):hh<.76f?pg(72,46,34):hh<.83f?pg(142,142,150):hh<.86f?pg(214,212,214):hh<.88f?pg(226,96,146):hh<.90f?pg(58,118,196):hh<.915f?pg(84,160,112):pg(212,152,72);lift(kx,ky,hr*1.05f,.03f,.95f,S+120+i,0);blot(kx,ky,hr,.045f,hh<.76f?1.05f:.85f,.35f,1.2f*Z+.2f,.30f,hc,hc,S+130+i,0);
      if(hh<.10f){f bx=kx+ca*hr*.95f,by=ky+sa*hr*.95f;blot(bx,by,hr*.46f,.03f,1.0f,.3f,1*Z+.2f,.3f,hc,hc,S+150+i,0);}   /* a bun */
      lift(kx-hr*.30f,ky-hr*.34f,hr*.22f,.12f,.42f,S+160+i,hr*.18f);}}

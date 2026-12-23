@@ -69,7 +69,12 @@ for _ in range(60):
     d=X[Dr][:,None]-XT[None];q=np.hypot(d[...,0],d[...,1]);j=q.argmin(1);qq=q[np.arange(len(Dr)),j];bad=qq<R*1.30
     if not bad.any(): break
     v=d[np.arange(len(Dr)),j]/np.maximum(qq,1)[:,None];X[Dr[bad]]+=v[bad]*(R*1.31-qq[bad])[:,None]*.7
-print('dabs centred under a table or its guests:',int(bad.sum()))
+
+for i in Dr[bad]:      # squeezed between two tables: walk to the nearest open water
+    for rad in range(10,900,10):
+        th=rng.uniform(0,6.283)+np.arange(24)*6.283/24;Y=X[i]+rad*np.stack([np.cos(th),np.sin(th)],-1);good=(np.hypot(Y[:,None,0]-XT[None,:,0],Y[:,None,1]-XT[None,:,1]).min(1)>=R*1.31)&(samp(g,Y)>3)
+        if good.any(): X[i]=Y[np.argmax(good)];break
+d=X[Dr][:,None]-XT[None];print('nearest stroke to a table centre:',round(np.hypot(d[...,0],d[...,1]).min(),1),'px')
 ang=np.arctan2(samp(dy,X),samp(dx,X))
 isp=np.zeros(n,int);isp[[i for i in splash if samp(g,X[i:i+1])[0]<-3]]=1;print('splashes',isp.sum())
 # paper the river runs on from and off to: clear water, nobody in it
