@@ -280,7 +280,12 @@ async function forYou(kv, owner, now) {
   const inboxKey = await addressKey(inboxAddress);
   const recent = index.filter((e) => e && e.key && e.key !== inboxKey && Date.parse(e.updatedAt) >= nowMs - NEEDS_WINDOW_MS);
   const inbox = await readJson(kv, `loom:log:${inboxKey}`, null);
-  const picked = recent.slice(0, inbox ? FOR_LOGS - 1 : FOR_LOGS);
+  // Prioritize substantive rooms (#topics, multi-message threads, or open questions)
+  // ahead of one-message @handle/URL mention stubs so a batch drop listing 40 handles
+  // cannot evict active rooms out of the bounded For You scan window.
+  const isSubstantive = (e) => e.kind === 'topic' || (e.count || 0) > 1 || (e.openQuestions || 0) > 0;
+  const prioritized = [...recent.filter(isSubstantive), ...recent.filter((e) => !isSubstantive(e))];
+  const picked = prioritized.slice(0, inbox ? FOR_LOGS - 1 : FOR_LOGS);
   // Also inspect the reader's own recent posting locations, even if other rooms
   // have pushed them out of the latest-activity slice.
   const ownOut = await readJson(kv, `loom:out:${await addressKey(inboxAddress)}`, []);

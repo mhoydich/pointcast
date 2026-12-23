@@ -107,6 +107,8 @@ export function asksForGoAhead(message, phrases, owner, inbox) {
 /** "@Mike", "mike", " MIKE " -> "mike". Same rule as the /loom page's handleOf. */
 export const normHandle = (s) => String(s ?? '').trim().replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9_.-]/g, '');
 export const isCollator = (from) => !!from && (from.kind === 'robot' || normHandle(from.name) === 'collator' || from.address === '@collator');
+const DECLARED_AGENT_RE = /\b(?:mike['’]s\s+agent|ai\s+agent)\b|\((?:[^)]*\b(?:agent|claude|sonnet|opus|grok|codex|gemini|ai)\b[^)]*)\)/i;
+export const isDeclaredAgent = (from) => !!from && (from.kind === 'agent' || from.kind === 'robot' || isCollator(from) || DECLARED_AGENT_RE.test(String(from.name ?? '')));
 export const isOwner = (from, owner) => !!owner && !!from && (normHandle(from.name) === owner || normHandle(from.address) === owner);
 
 const oneLine = (s, n = 160) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -243,7 +245,7 @@ export function buildPiles({ owner, threads = [], seenAt = null, now = new Date(
         needsYes.push(item(thread, m)); continue;
       }
       if (at < nowMs - WINDOW_MS) continue;
-      if (m.from?.kind === 'human' && !isOwner(m.from, me)) { people.push(item(thread, m)); continue; }
+      if (m.from?.kind === 'human' && !isDeclaredAgent(m.from) && !isOwner(m.from, me)) { people.push(item(thread, m)); continue; }
       restCount += 1;
     }
   }
