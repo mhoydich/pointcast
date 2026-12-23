@@ -37,6 +37,7 @@ const recordVisit=async()=>{state.records++};const NOUN_ID_RANGE=1200;
 const readSessionFromRequest=async()=>{state.sessions++;return null};
 const hasDirectorDeskAccess=()=>false;const POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT='fixture';
 const withStaticAudioRange=async(_request,response)=>{state.audio++;return response};
+const FILMS=new Map(),sliceFilm=async(_request,response)=>response;
 const HOME_SHARE_EDITIONS=[],HOME_SHARE_CANONICAL='',HOME_SHARE_TITLE='',HOME_SHARE_DESCRIPTION='',HOME_SHARE_WIDTH=0,HOME_SHARE_HEIGHT=0;
 const homeShareEditionForDate=()=>({id:'fixture',imageUrl:'',alt:''});
 const planUnfurl=()=>({}),unfurlWords=()=>null,isQuietUesStudyPath=()=>false;
