@@ -1,0 +1,2 @@
+import sys,subprocess,numpy as np,cv2,time
+Z=float(sys.argv[1]);out=sys.argv[2];W,H=round(4800*Z),round(6000*Z);t=time.time();print(subprocess.run(['python3','prep.py',str(Z)],check=True,capture_output=True,text=True).stdout.strip().split('\n')[-1]);subprocess.run(['./moon',str(W),str(H),str(Z)],check=True);im=np.fromfile('o.rgb',np.uint8).reshape(H,W,3);cv2.imwrite(out,im[...,::-1]);print(out,im.shape,round(time.time()-t,1),'s')
