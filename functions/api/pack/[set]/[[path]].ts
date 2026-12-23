@@ -1,11 +1,15 @@
 /**
- * GET /api/pack/{set}?f={file} — one picture out of a pack.
+ * GET /api/pack/{set}/{file}/pic — one picture out of a pack.
  *
  * Some folders of small pictures are packed into a few files, because Cloudflare Pages takes at most 20,000 files in one
  * deployment (src/lib/packs.mjs). Their old addresses still work: public/_redirects sends them here. This reads the one
  * shard that holds the picture from this deployment's own files and returns the picture. No storage, no other host.
+ *
+ * Two things about the address. It ends in /pic because public/_routes.json keeps anything that ends in .webp, .svg or
+ * .jpg away from Functions. And the file is in the path, not in a query, because Cloudflare fills in :splat only there:
+ * in a query the live site sends the word ":splat" itself, although wrangler's local server fills it in.
  */
-import { PACKS, packable, readShard, shardOf, shardPath } from '../../../src/lib/packs.mjs';
+import { PACKS, nameFrom, packable, readShard, shardOf, shardPath } from '../../../../src/lib/packs.mjs';
 
 interface Env { ASSETS: { fetch: (request: Request | URL | string) => Promise<Response> } }
 
@@ -20,7 +24,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, params, env }) =>
   }
   const url = new URL(request.url);
   const set = String(params.set);
-  const name = url.searchParams.get('f') ?? '';
+  const name = nameFrom(set, url.pathname);
   const pack = Object.hasOwn(PACKS, set) ? (PACKS as Record<string, { from: string; shards: number }>)[set] : null;
   if (!pack || !packable(name)) return missing();
 
