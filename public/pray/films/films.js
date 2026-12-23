@@ -18,6 +18,7 @@ var F={
 'old-clock':{id:'s1UHDr7F2rY',name:'one day by the old clock',line:'every point plays a note. the higher it sits, the higher the note.'},
 'tune-up':{id:'BOQ-nlCbdzk',name:'chakra tune-up',line:'headphones, if you have them.'},
 'rain':{id:'s9q22S_GIs8',name:'ten minutes of rain',line:'big leaves play low, small leaves play high.'},
+'when-you-blink':{src:'./media/when-you-blink.mp4',name:'when you blink',line:'in for four, out for six, blink.'},
 'six-moons':{src:'./media/six-moons.mp4',name:'six moons',line:'stay in each one until its moon goes down.'}};
 if(today){
   F.flower={id:today.d[0],name:today.d[1]+', three breaths',line:'in while it opens, out while it closes.',tall:true};
@@ -28,7 +29,7 @@ if(today){
   $('#todayText').textContent='The first one opens at seven in the morning, Pacific time. After that there’s one a day, root on Monday through to crown on Sunday.';
 }
 var show=$('#show'),frame=$('#frame'),from=null,stop=null,kept=null;
-/* Some phones only take a film in slices, and this shelf hands it over whole. So when one says no, fetch it all and play it from memory. */
+/* A film plays from ./play/, where it comes in slices (src/lib/server/film-slices.ts). If that fails, fetch the whole file and play it from memory. */
 function whole(v,f){
   if(!v.isConnected)return;
   var p=document.createElement('p'),say=document.createElement('span'),n=document.createElement('span'),c=stop=new AbortController();
@@ -42,7 +43,7 @@ function whole(v,f){
 function open(k,el){
   var f=F[k];if(!f)return false;from=el||null;frame.textContent='';
   var v;
-  if(f.src){v=document.createElement('video');v.controls=true;v.autoplay=true;v.playsInline=true;v.preload='auto';v.poster=f.src.replace('.mp4','.webp');v.addEventListener('error',function(){whole(v,f);},{once:true});v.src=f.src;v.setAttribute('aria-label',f.name);}
+  if(f.src){v=document.createElement('video');v.controls=true;v.autoplay=true;v.playsInline=true;v.preload='auto';v.poster=f.src.replace('.mp4','.webp');v.addEventListener('error',function(){whole(v,f);},{once:true});v.src=f.src.replace('/media/','/play/').replace('.mp4','');v.setAttribute('aria-label',f.name);}
   else{v=document.createElement('iframe');v.src='https://www.youtube-nocookie.com/embed/'+f.id+'?autoplay=1&rel=0&playsinline=1'+(f.tall?'&loop=1&playlist='+f.id:'');v.title=f.name;v.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';v.allowFullscreen=true;v.referrerPolicy='strict-origin-when-cross-origin';}
   frame.appendChild(v);if(f.src)v.play().catch(function(){});show.classList.toggle('tall',!!f.tall);$('#showName').textContent=f.name;$('#showLine').textContent=f.line;show.hidden=false;$('#ask').inert=true;
   $('#stage').scrollIntoView({block:'start',behavior:'auto'});$('#close').focus({preventScroll:true});

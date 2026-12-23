@@ -6,8 +6,9 @@ import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'vite';
 
 const root = new URL('../', import.meta.url);
-const film = '/pray/films/media/six-moons.mp4';
-const file = readFileSync(new URL(`public${film}`, root));
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const play = '/pray/films/play/six-moons';
+const file = readFileSync(new URL('public/pray/films/media/six-moons.mp4', root));
 const size = file.length;
 
 test('films come in slices', async (t) => {
@@ -16,19 +17,36 @@ test('films come in slices', async (t) => {
     const { FILMS } = await server.ssrLoadModule('/src/lib/server/film-slices.ts');
     const { onRequest } = await server.ssrLoadModule('/functions/_middleware.ts');
     // Like Pages: the whole file, whatever was asked for, and no length told yet.
-    const ask = async (headers = {}, { method = 'GET', path = film, whole } = {}) => {
+    const ask = async (headers = {}, { method = 'GET', whole } = {}) => {
+      const asked = [];
       const response = await onRequest({
-        request: new Request('https://pointcast.xyz' + path, { method, headers }), env: {}, waitUntil: () => {},
-        next: async () => whole ?? new Response(method === 'HEAD' ? null : file, { headers: { 'content-type': 'video/mp4', etag: '"now"', 'cache-control': 'no-cache' } }),
+        request: new Request('https://pointcast.xyz' + play, { method, headers }), waitUntil: () => {},
+        next: () => assert.fail('a film comes from the assets, not from next()'),
+        env: { ASSETS: { fetch: async (request) => { asked.push(new URL(request.url).pathname); return whole ?? new Response(method === 'HEAD' ? null : file, { headers: { 'content-type': 'video/mp4', etag: '"now"', 'cache-control': 'no-cache' } }); } } },
       });
+      assert.deepEqual(asked, ['/pray/films/media/six-moons.mp4']);
       return { status: response.status, headers: response.headers, body: Buffer.from(await response.arrayBuffer()) };
     };
 
-    await t.test('the sizes on record are the sizes of the files, and every film the page plays is on record', () => {
-      for (const [path, bytes] of FILMS) assert.equal(statSync(new URL(`public${path}`, root)).size, bytes, path);
-      const page = readFileSync(new URL('public/pray/films/films.js', root), 'utf8');
-      const played = [...page.matchAll(/src:'\.\/(media\/[\w-]+\.mp4)'/g)].map(([, name]) => `/pray/films/${name}`);
-      assert.deepEqual(played.sort(), [...FILMS.keys()].sort());
+    await t.test('every film the page plays is on record, at its exact size', () => {
+      const played = [...read('public/pray/films/films.js').matchAll(/src:'\.\/media\/([\w-]+)\.mp4'/g)].map(([, name]) => name);
+      assert.ok(played.length);
+      assert.deepEqual([...FILMS.keys()].sort(), played.map((name) => `/pray/films/play/${name}`).sort());
+      for (const [address, { file: path, bytes }] of FILMS) {
+        assert.equal(path, address.replace('/play/', '/media/') + '.mp4');
+        assert.equal(statSync(new URL(`public${path}`, root)).size, bytes, path);
+      }
+    });
+
+    // _routes.json keeps some addresses away from Functions. Then nothing here would run, and nobody would say so.
+    await t.test('the address a film plays from reaches the middleware', () => {
+      const { include, exclude } = JSON.parse(read('public/_routes.json'));
+      const hits = (rules, path) => rules.some((rule) => new RegExp(`^${rule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(path));
+      for (const address of FILMS.keys()) {
+        assert.ok(hits(include, address), address);
+        assert.ok(!hits(exclude, address), `${address} never gets to a Function`);
+      }
+      assert.ok(hits(exclude, '/pray/films/media/six-moons.mp4'), 'the plain file does not need one');
     });
 
     await t.test('each slice matches the file', async () => {
@@ -61,11 +79,11 @@ test('films come in slices', async (t) => {
       assert.equal((await ask({ range: 'bytes=0-1' }, { method: 'HEAD' })).status, 200);
     });
 
-    await t.test('a file that is not the one on record is left alone, and so is everything else', async () => {
-      const other = () => new Response('short', { headers: { 'content-type': 'video/mp4', 'content-length': '5' } });
-      assert.equal((await ask({ range: 'bytes=0-1' }, { whole: other() })).body.toString(), 'short');
+    await t.test('a file that is not the one on record is left alone', async () => {
+      const other = new Response('short', { headers: { 'content-type': 'video/mp4', 'content-length': '5' } });
+      assert.equal((await ask({ range: 'bytes=0-1' }, { whole: other })).body.toString(), 'short');
       assert.equal((await ask({ range: 'bytes=0-1' }, { whole: new Response(null, { status: 304 }) })).status, 304);
-      assert.equal((await ask({ range: 'bytes=0-1' }, { path: '/pray/giant-flame/media/coals.mp4', whole: other() })).status, 200);
+      assert.equal((await ask({ range: 'bytes=0-1' }, { whole: new Response('gone', { status: 404 }) })).status, 404);
     });
   } finally {
     await server.close();
