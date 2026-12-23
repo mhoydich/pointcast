@@ -3,7 +3,7 @@
 // one storage key, sound and speech only after a tap, and the page reads without scripts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 
@@ -89,4 +89,41 @@ test('It stays in its folder: no requests, no accounts, one storage key, no soun
   assert.equal(file(root + 'media/share.jpg').readUInt16BE(0), 0xffd8);
   const weight = ['small', 'body', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'].reduce((sum, n) => sum + statSync(new URL('../' + root + `media/${n}.webp`, import.meta.url)).size, 0);
   assert.ok(weight < 5 * 1024 * 1024, 'pictures: ' + weight);
+});
+
+test('The films: every clip is there, small enough, and points at real poses in order', () => {
+  const reel = read(root + 'reel.js');
+  const stage = { window: {} };
+  runInNewContext(reel, stage, { timeout: 1000 });
+  const films = JSON.parse(JSON.stringify(stage.window.REEL.films));
+  assert.ok(films.length >= 1);
+  assert.equal(new Set(films.map(f => f.id)).size, films.length);
+  let all = 0;
+  for (const f of films) {
+    assert.match(f.id, /^[a-z-]+$/);
+    const clip = file(root + 'media/film/' + f.id + '.mp4');
+    assert.equal(clip.toString('ascii', 4, 8), 'ftyp', f.id);
+    assert.ok(clip.length < 6 * 1024 * 1024, f.id + ' ' + clip.length);
+    all += clip.length;
+    assert.ok(f.w > 300 && f.h > 200 && f.g > .5 && f.g <= 1 && f.arc.length === 2, f.id);
+    let before = -1;
+    for (const [n, starts, arrives] of f.marks) {
+      assert.ok(poses[n - 1], f.id + ' ' + n);
+      assert.ok(starts >= before && arrives > starts, f.id + ' ' + n);
+      before = arrives;
+    }
+  }
+  assert.ok(all < 40 * 1024 * 1024, 'films: ' + all);
+  assert.equal(file(root + 'media/film/' + films[0].id + '.webp').toString('ascii', 8, 12), 'WEBP');
+  // the site is close to its host's limit on the number of files, so this folder stays small
+  assert.ok(readdirSync(new URL('../' + root + 'media/film/', import.meta.url)).length <= films.length + 1);
+  // one request, for a clip in this folder, and only when a film is asked for
+  assert.doesNotThrow(() => new Function(reel));
+  assert.equal((reel.match(/\bfetch\(/g) || []).length, 1);
+  assert.match(reel, /fetch\('\.\/media\/film\/'\+f\.id\+'\.mp4'\)/);
+  assert.doesNotMatch(reel, /XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|https?:/);
+  assert.match(reel, /v\.muted=true/);
+  // no script, no WebGL or no films: the section never shows
+  assert.match(html, /<section class="watch" id="watch"[^>]* hidden>/);
+  assert.match(js, /!still\.matches&&!lean/);
 });
