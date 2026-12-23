@@ -151,6 +151,13 @@ done
 [ "$files" -ge 3000 ] || { say "GATE: only $files files in dist — not deploying"; exit 1; }
 say "build ok: $files files"
 
+# Hundreds of small files go into a few, as in the GitHub workflow
+# (docs/PACKS.md). If it fails, the build goes up as it is.
+if [ -f scripts/pack-dist.mjs ]; then
+  node scripts/pack-dist.mjs dist >>"$LOG.build" 2>&1 \
+    || say "PACKS: packing failed, deploying the build as it is. tail $LOG.build"
+fi
+
 # File count against the Cloudflare Pages limit, as in the GitHub workflow. It
 # informs and never stops the deploy: over the limit, wrangler's upload below
 # is refused. A release pinned to a commit from before the script skips it.
