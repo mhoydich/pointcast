@@ -16,6 +16,7 @@ export const FILMS = new Map<string, Film>([
   ['/pray/films/play/all-the-poses', { file: '/pray/films/media/all-the-poses.mp4', bytes: 17_824_648 }],
   ['/pray/films/play/long-tune-up', { file: '/pray/films/media/long-tune-up.mp4', bytes: 24_897_811 }],
   ['/pray/films/play/six-moons', { file: '/pray/films/media/six-moons.mp4', bytes: 24_766_516 }],
+  ['/pray/films/play/snow', { file: '/pray/films/media/snow.mp4', bytes: 12_310_338 }],
   ['/pray/films/play/when-you-blink', { file: '/pray/films/media/when-you-blink.mp4', bytes: 23_254_830 }],
 ]);
 
