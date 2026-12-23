@@ -34,7 +34,19 @@ export const SCOPES = 'tweet.read tweet.write users.read media.write offline.acc
 export const COOKIE = '__Host-pc_x_desk';
 const TOKEN_URL = 'https://api.x.com/2/oauth2/token';
 
-export const configured = (env) => Boolean(env.X_DESK_CLIENT_ID?.trim() && env.X_DESK_CLIENT_SECRET?.trim() && env.AUTH_DB);
+/**
+ * An OAuth 2.0 client id is base64 for "...:ci" (or ":na"). A client secret is not.
+ * The id goes into the public connect link, so if the two were pasted the wrong way
+ * round we must not send anybody there: that would show the secret.
+ */
+export function looksLikeClientId(value) {
+  const id = String(value ?? '').trim();
+  if (!/^[A-Za-z0-9+/_-]{20,60}={0,2}$/u.test(id)) return false;
+  try { return /:(ci|na)$/u.test(atob(id.replaceAll('-', '+').replaceAll('_', '/'))); } catch { return false; }
+}
+export const swapped = (env) => Boolean(env.X_DESK_CLIENT_ID?.trim() && env.X_DESK_CLIENT_SECRET?.trim()
+  && (!looksLikeClientId(env.X_DESK_CLIENT_ID) || looksLikeClientId(env.X_DESK_CLIENT_SECRET)));
+export const configured = (env) => Boolean(env.X_DESK_CLIENT_ID?.trim() && env.X_DESK_CLIENT_SECRET?.trim() && env.AUTH_DB) && !swapped(env);
 export const switchedOff = (env) => Boolean(String(env.X_DESK_OFF ?? '').trim());
 
 // ---------- encryption ----------
@@ -380,7 +392,7 @@ export async function status(env, io) {
   if (!paused) {
     try { paused = (await readQueue(io)).paused; } catch { paused = null; }
   }
-  const out = { configured: configured(env), connected: false, account: ACCOUNT, paused,
+  const out = { configured: configured(env), ...(swapped(env) ? { problem: 'X_DESK_CLIENT_ID does not look like a client id. The two values may be the wrong way round.' } : {}), connected: false, account: ACCOUNT, paused,
     last24h: {}, dailyLimit: MAX_PER_DAY,
     estimatedSpendUsd24h: 0, spendLimitUsd24h: MAX_SPEND_USD_PER_DAY, results: [] };
   if (!env.AUTH_DB) return out;

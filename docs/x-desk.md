@@ -34,6 +34,9 @@ The account owner decides which to rely on. Asking X for approval is the cautiou
    `X_DESK_CLIENT_ID` and `X_DESK_CLIENT_SECRET`.
    Then redeploy: GitHub → Actions → "Deploy PointCast to Cloudflare Pages" → Run workflow.
    Do not use `X_CLIENT_ID` / `X_CLIENT_SECRET`: those switch on PointCast's separate "Sign in with X".
+   The Client ID is the short one (34 characters). If the two go in the wrong way round, connect and status say so
+   and nothing is sent anywhere. Before 2026-12-23 13:05 Pacific they did not, and a swapped secret showed in the
+   connect link: if that ever happens, rotate the secret.
 3. Signed in to X **as @officenoun**, open `https://pointcast.xyz/api/x-desk/connect` and allow it.
    The page should say "Connected to @officenoun".
 4. On @officenoun: turn on the **Automated** account label, and say in the bio that it is a bot and who runs it
