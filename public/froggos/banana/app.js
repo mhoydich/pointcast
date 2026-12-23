@@ -287,10 +287,12 @@ async function loadAssets() {
       if (r.ok) {
         const list = await r.json();
         state.artworkBase = base;
-        state.artworks = list.slice(0, 8).map((a) => ({
+        state.artworks = list.map((a) => ({
           ...a,
           url: `${base}/${a.file.replace(/^\.\/artworks\//, '')}`,
         }));
+        const mTab = $('#museumSrcTab');
+        if (mTab) mTab.textContent = `🏛️ Museum Plates (${state.artworks.length})`;
         break;
       }
     } catch {}
@@ -1602,6 +1604,25 @@ async function boot() {
   wireEvents();
   renderPins();
   await Promise.all([checkServerHealth(), loadAssets()]);
+
+  // Support deep-link handoff from Museum Collaboratory: ?plate=<slug>&froggo=<id>
+  const params = new URLSearchParams(location.search);
+  const reqFroggo = params.get('froggo');
+  const reqPlate = params.get('plate');
+  if (reqFroggo && state.froggos.some((f) => String(f.id) === String(reqFroggo))) {
+    state.selectedFroggoId = String(reqFroggo);
+    renderFroggoPickers();
+  }
+  if (reqPlate && state.artworks.some((a) => a.slug === reqPlate)) {
+    state.selectedArtworkSlug = reqPlate;
+    state.sourceTab = 'museum';
+    $$('.src-tab[data-src]').forEach((t) => t.classList.toggle('active', t.dataset.src === 'museum'));
+    renderSourceTray();
+    await loadCurrentSourceToBase();
+    showToast(`Loaded museum plate + Froggo #${state.selectedFroggoId} from Collaboratory!`);
+    return;
+  }
+
   await renderVinylSceneToBase(true);
 }
 
