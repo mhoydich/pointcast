@@ -9,6 +9,7 @@ import * as desk from '../../_lib/x-desk.mjs';
 import * as store from '../../_lib/x-desk-store.mjs';
 
 export async function onRequestGet({ request, env }) {
+  if (desk.swapped(env)) return desk.page('X_DESK_CLIENT_ID does not look like a client id. The two values may be the wrong way round. If so, make a new client secret, because the old one may have been shown.', 503);
   if (!desk.configured(env)) return desk.page('The X desk is not set up yet: X_DESK_CLIENT_ID and X_DESK_CLIENT_SECRET are missing.', 503);
   // The cookie and the callback live on one address.
   if (new URL(request.url).origin !== desk.ORIGIN) {

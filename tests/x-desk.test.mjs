@@ -10,6 +10,9 @@ import { onRequestGet as callback } from '../functions/api/x-desk/callback.js';
 import { onRequestGet as runRoute } from '../functions/api/x-desk/run.js';
 import { onRequestGet as statusRoute } from '../functions/api/x-desk/status.js';
 
+/** Shaped like X's: base64 for "...:1:ci". */
+const CLIENT_ID = 'YWJjZGVmZ2hpamtsbW5vcHFyOjE6Y2k=';
+
 const SECRETS = ['SECRET-client', 'ACCESS-1', 'ACCESS-2', 'REFRESH-1', 'REFRESH-2', 'CODE-abc'];
 
 class D1 {
@@ -37,7 +40,7 @@ const reply = (body, status = 200, headers = {}) =>
 function world(t, items = [item()], extra = {}) {
   const w = {
     clock: Date.parse('2026-12-23T12:00:00Z'), calls: [], queue: { items }, stop: null, username: 'OfficeNoun', posted: 0,
-    env: { AUTH_DB: new D1(), X_DESK_CLIENT_ID: 'client-id', X_DESK_CLIENT_SECRET: 'SECRET-client' }, ...extra,
+    env: { AUTH_DB: new D1(), X_DESK_CLIENT_ID: CLIENT_ID, X_DESK_CLIENT_SECRET: 'SECRET-client' }, ...extra,
   };
   const fake = async (url, init = {}) => {
     url = String(url);
@@ -361,4 +364,19 @@ test('weighted length, near-repeats, and the migration matches the code', () => 
   assert.ok(!nearlySame(fingerprint(WORDS[0]), fingerprint(WORDS[1])));
   const migration = readFileSync(new URL('../migrations/auth/0036_x_desk.sql', import.meta.url), 'utf8');
   for (const sql of store.SCHEMA) assert.ok(migration.includes(sql));
+});
+
+test('two values pasted the wrong way round never reach the connect link', async () => {
+  const secret = 'Zx9_' + 'q'.repeat(20) + '-' + 'R7'.repeat(12) + 'k';
+  assert.equal(desk.looksLikeClientId(CLIENT_ID), true);
+  assert.equal(desk.looksLikeClientId(secret), false);
+  const env = { AUTH_DB: {}, X_DESK_CLIENT_ID: secret, X_DESK_CLIENT_SECRET: CLIENT_ID };
+  assert.equal(desk.swapped(env), true);
+  assert.equal(desk.configured(env), false);
+  const { onRequestGet } = await import('../functions/api/x-desk/connect.js');
+  const res = await onRequestGet({ request: new Request('https://pointcast.xyz/api/x-desk/connect'), env });
+  const said = await res.text() + JSON.stringify([...res.headers]);
+  assert.equal(res.status, 503);
+  assert.ok(!said.includes(secret) && !said.includes(CLIENT_ID));
+  assert.match(said, /wrong way round/);
 });
