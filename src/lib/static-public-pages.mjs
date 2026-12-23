@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { isNoindexPath } from './seo-rules.mjs';
 
 const ORIGIN = 'https://pointcast.xyz';
+// The production bundle polyfills `process`, so process.cwd() is wrong there and this found nothing.
+// Astro's `define` gives the real folder (as for og-version.mjs); tests and plain Node use cwd.
+const PUBLIC_DIR = typeof __PC_PUBLIC_DIR__ === 'string' ? __PC_PUBLIC_DIR__ : join(globalThis.process?.cwd?.() ?? '.', 'public');
 const attr = (tag, name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined) ?? '';
 const bare = (path) => path.replace(/\/+$/, '') || '/';
 
@@ -21,7 +24,7 @@ export function wantsIndexing(html, path) {
 }
 
 /** Every page under public/ that asks to be found, as canonical URLs. Paths robots.txt keeps out are not listed. */
-export function staticPublicPages(root = join(process.cwd(), 'public')) {
+export function staticPublicPages(root = PUBLIC_DIR) {
   if (!existsSync(root)) return [];
   const robots = join(root, 'robots.txt');
   const shut = existsSync(robots) ? [...readFileSync(robots, 'utf8').matchAll(/^Disallow:[ \t]*(\/\S+)/gim)].map((m) => m[1].replace(/\*.*$/, '')).filter((p) => p.length > 1) : [];
