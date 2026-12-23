@@ -8,8 +8,7 @@ declare namespace Cloudflare {
     X_CLIENT_ID?: string;
     X_CLIENT_SECRET?: string;
     /** The @officenoun reply desk (docs/x-desk.md); separate from X sign-in above. */
-    X_DESK_CLIENT_ID?: string;
-    X_DESK_CLIENT_SECRET?: string;
+    X_DESK_TOKEN_KEY?: string;
     X_DESK_OFF?: string;
     PASSKEY_ALLOWED_ORIGINS?: string;
     SEND_EMAIL?: SendEmail;

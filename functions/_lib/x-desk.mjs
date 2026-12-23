@@ -35,18 +35,20 @@ export const COOKIE = '__Host-pc_x_desk';
 const TOKEN_URL = 'https://api.x.com/2/oauth2/token';
 
 /**
- * An OAuth 2.0 client id is base64 for "...:ci" (or ":na"). A client secret is not.
- * The id goes into the public connect link, so if the two were pasted the wrong way
- * round we must not send anybody there: that would show the secret.
+ * The app's OAuth 2.0 client id. It is public: everybody who opens the connect link sees it.
+ * The app is a "Native app" in X's console, a public client, so there is no client secret
+ * to hold, paste or lose. PKCE does that job.
  */
-export function looksLikeClientId(value) {
-  const id = String(value ?? '').trim();
-  if (!/^[A-Za-z0-9+/_-]{20,60}={0,2}$/u.test(id)) return false;
-  try { return /:(ci|na)$/u.test(atob(id.replaceAll('-', '+').replaceAll('_', '/'))); } catch { return false; }
-}
-export const swapped = (env) => Boolean(env.X_DESK_CLIENT_ID?.trim() && env.X_DESK_CLIENT_SECRET?.trim()
-  && (!looksLikeClientId(env.X_DESK_CLIENT_ID) || looksLikeClientId(env.X_DESK_CLIENT_SECRET)));
-export const configured = (env) => Boolean(env.X_DESK_CLIENT_ID?.trim() && env.X_DESK_CLIENT_SECRET?.trim() && env.AUTH_DB) && !swapped(env);
+export const CLIENT_ID = 'RWllWFd3alJYejE1dDdENURkYWc6MTpjaQ';
+
+/**
+ * What the stored sign-in is locked with. X_DESK_TOKEN_KEY if somebody sets one, otherwise the
+ * key this site already keeps for locking Spotify tokens. Neither is used as it is: see tokenKey.
+ */
+const lockSecret = (env) => [env.X_DESK_TOKEN_KEY, env.SPOTIFY_TOKEN_ENCRYPTION_KEY]
+  .map((value) => String(value ?? '').trim()).find((value) => value.length >= 32) ?? '';
+export const configured = (env) => Boolean(lockSecret(env) && env.AUTH_DB);
+export const NOT_SET_UP = 'The X desk is not set up yet: it needs the AUTH_DB database and a key to lock the sign-in with (X_DESK_TOKEN_KEY or SPOTIFY_TOKEN_ENCRYPTION_KEY).';
 export const switchedOff = (env) => Boolean(String(env.X_DESK_OFF ?? '').trim());
 
 // ---------- encryption ----------
@@ -57,7 +59,7 @@ export const base64url = (bytes) => btoa(Array.from(bytes, (b) => String.fromCha
 const unbase64url = (value) => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
 async function tokenKey(env) {
-  const base = await crypto.subtle.importKey('raw', utf8(env.X_DESK_CLIENT_SECRET), 'HKDF', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', utf8(lockSecret(env)), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: utf8('pointcast:x-desk'), info: utf8('x-tokens:v1') },
     base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -177,14 +179,12 @@ async function uploadPicture(env, io, access, item) {
 
 // ---------- tokens ----------
 
-export async function tokenRequest(env, io, params) {
+export async function tokenRequest(io, params) {
+  // A public client says who it is in the body and sends no Authorization header.
   const response = await call(io, TOKEN_URL, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${btoa(`${env.X_DESK_CLIENT_ID}:${env.X_DESK_CLIENT_SECRET}`)}`,
-    },
-    body: new URLSearchParams(params).toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ ...params, client_id: CLIENT_ID }).toString(),
   }, 15_000);
   const body = await response.json().catch(() => null);
   if (!response.ok || typeof body?.access_token !== 'string' || !body.access_token) {
@@ -212,7 +212,7 @@ async function accessToken(env, io) {
   if (!found) return null;
   const { sealed, tokens } = found;
   if (tokens.expiresAt - io.now() > 5 * 60_000) return tokens.access;
-  const next = await tokenRequest(env, io, { grant_type: 'refresh_token', refresh_token: tokens.refresh });
+  const next = await tokenRequest(io, { grant_type: 'refresh_token', refresh_token: tokens.refresh });
   if (!next.ok) {
     // The grant is dead: forget it so status says "not connected".
     if (next.error === 'invalid_grant' || next.error === 'invalid_request') {
@@ -392,7 +392,7 @@ export async function status(env, io) {
   if (!paused) {
     try { paused = (await readQueue(io)).paused; } catch { paused = null; }
   }
-  const out = { configured: configured(env), ...(swapped(env) ? { problem: 'X_DESK_CLIENT_ID does not look like a client id. The two values may be the wrong way round.' } : {}), connected: false, account: ACCOUNT, paused,
+  const out = { configured: configured(env), ...(configured(env) ? {} : { problem: NOT_SET_UP }), connected: false, account: ACCOUNT, paused,
     last24h: {}, dailyLimit: MAX_PER_DAY,
     estimatedSpendUsd24h: 0, spendLimitUsd24h: MAX_SPEND_USD_PER_DAY, results: [] };
   if (!env.AUTH_DB) return out;

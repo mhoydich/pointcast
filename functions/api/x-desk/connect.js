@@ -9,8 +9,7 @@ import * as desk from '../../_lib/x-desk.mjs';
 import * as store from '../../_lib/x-desk-store.mjs';
 
 export async function onRequestGet({ request, env }) {
-  if (desk.swapped(env)) return desk.page('X_DESK_CLIENT_ID does not look like a client id. The two values may be the wrong way round. If so, make a new client secret, because the old one may have been shown.', 503);
-  if (!desk.configured(env)) return desk.page('The X desk is not set up yet: X_DESK_CLIENT_ID and X_DESK_CLIENT_SECRET are missing.', 503);
+  if (!desk.configured(env)) return desk.page(desk.NOT_SET_UP, 503);
   // The cookie and the callback live on one address.
   if (new URL(request.url).origin !== desk.ORIGIN) {
     return new Response(null, { status: 302, headers: { Location: `${desk.ORIGIN}/api/x-desk/connect` } });
@@ -28,7 +27,7 @@ export async function onRequestGet({ request, env }) {
     const challenge = await pkceChallenge(verifier);
     const target = new URL('https://x.com/i/oauth2/authorize');
     target.search = new URLSearchParams({
-      response_type: 'code', client_id: env.X_DESK_CLIENT_ID, redirect_uri: desk.REDIRECT_URI,
+      response_type: 'code', client_id: desk.CLIENT_ID, redirect_uri: desk.REDIRECT_URI,
       scope: desk.SCOPES, state, code_challenge: challenge, code_challenge_method: 'S256',
     }).toString();
     return new Response(null, { status: 302, headers: {
