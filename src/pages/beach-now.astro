@@ -1,0 +1,292 @@
+---
+/**
+ * /beach-now — El Porto / Dockweiler single-screen live coastal readout.
+ * Pulls live NOAA tides (Santa Monica 9410840) + Open-Meteo marine & weather.
+ */
+import BlockLayout from '../layouts/BlockLayout.astro';
+---
+
+<BlockLayout
+  title="El Porto Right Now"
+  description="Single-screen live Bell Labs readout for El Porto and Dockweiler Beach: swell, wind, marine layer, NOAA tides, and sunset countdown."
+  themeColor="#0055A4"
+  showNetworkStrip={false}
+  hideAds={true}
+>
+  <div class="bn-wrap" data-beach-now>
+    <header class="bn-head">
+      <a class="bn-back" href="/">← PointCast</a>
+      <span class="bn-kicker">EL PORTO · 33.901°N 118.420°W</span>
+    </header>
+
+    <section class="bn-verdict-box" aria-live="polite">
+      <p class="bn-kicker">COASTAL VERDICT · <span id="bn-updated">CHECKING SENSORS…</span></p>
+      <h1 class="bn-verdict" id="bn-verdict">Reading ocean &amp; sky…</h1>
+      <p class="bn-note" id="bn-note">Fetching live swell, wind, cloud cover, and NOAA Santa Monica tides.</p>
+    </section>
+
+    <dl class="bn-grid" aria-label="Live beach readings">
+      <div class="bn-cell">
+        <dt>SWELL</dt>
+        <dd id="bn-swell">—</dd>
+        <small id="bn-swell-sub">Open-Meteo Marine</small>
+      </div>
+      <div class="bn-cell">
+        <dt>WIND</dt>
+        <dd id="bn-wind">—</dd>
+        <small id="bn-wind-sub">10m surface</small>
+      </div>
+      <div class="bn-cell">
+        <dt>AIR &amp; SKY</dt>
+        <dd id="bn-air">—</dd>
+        <small id="bn-sky-sub">Cloud cover / marine layer</small>
+      </div>
+      <div class="bn-cell">
+        <dt>SUNSET</dt>
+        <dd id="bn-sunset">—</dd>
+        <small id="bn-sunset-sub">Pacific Time</small>
+      </div>
+    </dl>
+
+    <section class="bn-tides" aria-labelledby="bn-tides-title">
+      <div class="bn-tides__head">
+        <h2 id="bn-tides-title">Today's Tides · NOAA 9410840</h2>
+        <button type="button" class="bn-refresh" id="bn-refresh">Refresh</button>
+      </div>
+      <ul class="bn-tides__list" id="bn-tides-list">
+        <li><span>Loading NOAA tide predictions…</span></li>
+      </ul>
+    </section>
+
+    <footer class="bn-foot">
+      <a href="/tidepool">Pixel Tide Pool</a>
+      <span>·</span>
+      <a href="/marine-layer">Marine Layer Log</a>
+      <span>·</span>
+      <a href="/beach-commons">Beach Commons</a>
+      <span>·</span>
+      <a href="/radius">25-Mile Radius</a>
+    </footer>
+  </div>
+</BlockLayout>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector('[data-beach-now]');
+    if (!root || root.dataset.ready === 'true') return;
+    root.dataset.ready = 'true';
+
+    const verdictEl = document.getElementById('bn-verdict');
+    const noteEl = document.getElementById('bn-note');
+    const updatedEl = document.getElementById('bn-updated');
+    const swellEl = document.getElementById('bn-swell');
+    const swellSub = document.getElementById('bn-swell-sub');
+    const windEl = document.getElementById('bn-wind');
+    const windSub = document.getElementById('bn-wind-sub');
+    const airEl = document.getElementById('bn-air');
+    const skySub = document.getElementById('bn-sky-sub');
+    const sunsetEl = document.getElementById('bn-sunset');
+    const sunsetSub = document.getElementById('bn-sunset-sub');
+    const tidesList = document.getElementById('bn-tides-list');
+    const refreshBtn = document.getElementById('bn-refresh');
+
+    const compass = (deg) => {
+      if (typeof deg !== 'number') return '';
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      return dirs[Math.round(deg / 45) % 8];
+    };
+
+    const load = async () => {
+      updatedEl.textContent = 'READING…';
+      let weather = null;
+      let marine = null;
+      let tides = null;
+
+      await Promise.all([
+        fetch('https://api.open-meteo.com/v1/forecast?latitude=33.901&longitude=-118.420&current=temperature_2m,cloud_cover,wind_speed_10m,wind_direction_10m&daily=sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FLos_Angeles')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => { weather = j; })
+          .catch(() => {}),
+        fetch('https://marine-api.open-meteo.com/v1/marine?latitude=33.901&longitude=-118.420&current=wave_height,wave_period,wave_direction&length_unit=imperial')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => { marine = j; })
+          .catch(() => {}),
+        fetch('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?station=9410840&product=predictions&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=english&format=json&date=today')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => { tides = j; })
+          .catch(() => {}),
+      ]);
+
+      const curW = weather?.current;
+      const curM = marine?.current;
+
+      if (curM && typeof curM.wave_height === 'number') {
+        swellEl.textContent = `${curM.wave_height.toFixed(1)} ft`;
+        swellSub.textContent = `${Math.round(curM.wave_period || 0)}s · ${compass(curM.wave_direction)}`;
+      } else {
+        swellEl.textContent = 'Offline';
+      }
+
+      if (curW && typeof curW.wind_speed_10m === 'number') {
+        windEl.textContent = `${Math.round(curW.wind_speed_10m)} mph`;
+        windSub.textContent = `${compass(curW.wind_direction_10m)} wind`;
+      } else {
+        windEl.textContent = 'Offline';
+      }
+
+      if (curW && typeof curW.temperature_2m === 'number') {
+        airEl.textContent = `${Math.round(curW.temperature_2m)}°F`;
+        const cc = curW.cloud_cover ?? 0;
+        skySub.textContent = cc >= 70 ? `Marine layer (${cc}% cloud)` : cc >= 30 ? `Partly cloudy (${cc}%)` : `Clear sky (${cc}%)`;
+      } else {
+        airEl.textContent = 'Offline';
+      }
+
+      const sunsetIso = weather?.daily?.sunset?.[0];
+      if (sunsetIso) {
+        const timePart = sunsetIso.split('T')[1] || '';
+        const [hh, mm] = timePart.split(':').map(Number);
+        const h12 = hh > 12 ? hh - 12 : hh;
+        sunsetEl.textContent = `${h12}:${String(mm).padStart(2, '0')} PM`;
+        sunsetSub.textContent = 'El Segundo PT';
+      } else {
+        sunsetEl.textContent = '—';
+      }
+
+      // Compute calm, honest verdict
+      if (curW || curM) {
+        const wind = curW?.wind_speed_10m ?? 6;
+        const cloud = curW?.cloud_cover ?? 20;
+        const wave = curM?.wave_height ?? 2;
+        if (wind <= 8 && cloud < 50) {
+          verdictEl.textContent = 'CLEAR · CLEAN · GO';
+          noteEl.textContent = `Light wind (${Math.round(wind)} mph), open sky, and ${wave.toFixed(1)} ft surf at El Porto.`;
+        } else if (cloud >= 70 && wind <= 10) {
+          verdictEl.textContent = 'MARINE LAYER · CALM';
+          noteEl.textContent = `Gray coastal deck (${cloud}% cloud) with gentle wind. Bring a sweatshirt for the sand.`;
+        } else if (wind > 13) {
+          verdictEl.textContent = 'BREEZY · CHOPPY';
+          noteEl.textContent = `Wind is up at ${Math.round(wind)} mph ${compass(curW?.wind_direction_10m)}. Better for a brisk walk than glass.`;
+        } else {
+          verdictEl.textContent = 'GOOD WINDOW';
+          noteEl.textContent = `${Math.round(curW?.temperature_2m ?? 65)}°F on the sand with ${wave.toFixed(1)} ft swell and ${Math.round(wind)} mph wind.`;
+        }
+      } else {
+        verdictEl.textContent = 'SENSORS OFFLINE';
+        noteEl.textContent = 'Could not reach NOAA or Open-Meteo from this browser. Try Refresh.';
+      }
+
+      const preds = tides?.predictions;
+      if (Array.isArray(preds) && preds.length) {
+        tidesList.innerHTML = '';
+        for (const p of preds) {
+          const li = document.createElement('li');
+          const type = p.type === 'H' ? 'HIGH' : 'LOW';
+          const t = (p.t || '').split(' ')[1] || p.t;
+          li.innerHTML = `<code>${type}</code><strong>${Number(p.v).toFixed(1)} ft</strong><span>${t} PT</span>`;
+          tidesList.appendChild(li);
+        }
+      } else {
+        tidesList.innerHTML = '<li><span>NOAA tide data unavailable right now.</span></li>';
+      }
+
+      try {
+        updatedEl.textContent = new Intl.DateTimeFormat('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZone: 'America/Los_Angeles',
+        }).format(new Date()) + ' PT';
+      } catch {
+        updatedEl.textContent = 'LIVE';
+      }
+    };
+
+    refreshBtn.addEventListener('click', load);
+    load();
+  })();
+</script>
+
+<style is:global>
+  :root {
+    --bl-bg: #f8f7f4;
+    --bl-ink: #111315;
+    --bl-ink-2: #3c4248;
+    --bl-muted: #5c636b;
+    --bl-rule: rgba(17, 19, 21, 0.14);
+    --bl-rule-strong: rgba(17, 19, 21, 0.78);
+    --bl-accent: #0055a4;
+    --bl-signal: #157a49;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bl-bg: #0e1013;
+      --bl-ink: #eceef2;
+      --bl-ink-2: #b4bcc5;
+      --bl-muted: #88929c;
+      --bl-rule: rgba(236, 238, 242, 0.14);
+      --bl-rule-strong: rgba(236, 238, 242, 0.34);
+      --bl-accent: #66aeff;
+      --bl-signal: #3cd083;
+    }
+  }
+  html:has(.bn-wrap),
+  html:has(.bn-wrap) body {
+    background: var(--bl-bg) !important;
+    color: var(--bl-ink) !important;
+  }
+  .bn-wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 18px clamp(16px, 4vw, 28px) 72px;
+    padding-right: max(clamp(16px, 4vw, 28px), 44px);
+    font-family: var(--pc-font-sans);
+  }
+  .bn-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--bl-rule);
+    font: 500 11px/1 var(--pc-font-mono);
+    color: var(--bl-muted);
+  }
+  .bn-back { color: var(--bl-accent); text-decoration: none; }
+  .bn-kicker { margin: 0 0 8px; font: 600 10.5px/1.2 var(--pc-font-mono); letter-spacing: 0.08em; color: var(--bl-muted); text-transform: uppercase; }
+  .bn-verdict-box { padding: 30px 0 24px; border-bottom: 1px solid var(--bl-rule-strong); }
+  .bn-verdict { margin: 0; font-size: clamp(28px, 5vw, 44px); font-weight: 500; letter-spacing: -0.03em; line-height: 1.08; }
+  .bn-note { margin: 10px 0 0; font-size: 15.5px; line-height: 1.5; color: var(--bl-ink-2); }
+  .bn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--bl-rule);
+  }
+  .bn-cell dt { font: 600 10px/1 var(--pc-font-mono); letter-spacing: 0.09em; color: var(--bl-muted); }
+  .bn-cell dd { margin: 8px 0 4px; font: 500 22px/1.1 var(--pc-font-mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .bn-cell small { font-size: 12px; color: var(--bl-muted); }
+  .bn-tides { padding: 24px 0; border-bottom: 1px solid var(--bl-rule); }
+  .bn-tides__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .bn-tides__head h2 { margin: 0; font: 600 11px/1 var(--pc-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--bl-muted); }
+  .bn-refresh { padding: 6px 10px; border: 1px solid var(--bl-rule-strong); background: transparent; color: var(--bl-ink); font: 500 11px/1 var(--pc-font-mono); cursor: pointer; }
+  .bn-tides__list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--bl-rule); }
+  .bn-tides__list li {
+    display: grid;
+    grid-template-columns: 64px 90px 1fr;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--bl-rule);
+    font: 500 13px/1 var(--pc-font-mono);
+  }
+  .bn-tides__list code { color: var(--bl-accent); }
+  .bn-tides__list span { color: var(--bl-muted); text-align: right; }
+  .bn-foot { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 20px; font: 500 12px/1.4 var(--pc-font-mono); color: var(--bl-muted); }
+  .bn-foot a { color: var(--bl-ink-2); text-decoration: none; }
+  .bn-foot a:hover { color: var(--bl-accent); text-decoration: underline; }
+  @media (max-width: 640px) {
+    .bn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
