@@ -1,33 +1,41 @@
-# Packs: many small pictures in a few files
+# Packs: fewer files in the upload, same site
 
-Cloudflare Pages takes at most 20,000 files in one deployment on the plan this account is on. A folder of 779 thumbnails is 779 of them. A pack holds a whole folder in a handful of files, and every picture keeps its address.
+Cloudflare Pages takes at most 20,000 files in one deployment on the plan this account is on. Past that it refuses the upload and nothing new goes live. That happened on December 17 and 18, 2026.
 
-## How it works
+So every deploy packs the finished build just before it uploads it (`scripts/pack-dist.mjs`). You don't have to do anything. Keep putting files in `public/` and pages in `src/pages/`.
 
-1. The originals live in `media/`, at the same path they had under `public/`. They are not deployed.
-2. `scripts/pack-folder.mjs` writes them into `public/_pack/{set}/NN.bin`, about 250 KB each.
-3. `public/_redirects` sends the old address to `/api/pack/{set}/{file}/pic`.
-4. `functions/api/pack/[set]/[[path]].ts` reads the one file that holds the picture and returns it with the right type.
+## What it does
 
-Everything stays on pointcast.xyz: no other host, no storage, no setting, nothing to pay.
+1. **Stylesheets.** Astro writes one stylesheet per page. If only one page uses it, it moves into that page. Same bytes, one request less.
+2. **Packs.** The sets listed in `src/lib/packs.mjs` go into `/_pack`, a few files each, and every file keeps its address.
+   - **Pictures:** a line in the deployed `_redirects` sends the old address to `/api/pack/{set}/{version}/{file}/pic`, and a small function hands the picture back.
+   - **Data** (`only: 'json'`): a function beside the pages answers at the same address, with no redirect.
 
-## Add a pack
+Everything stays on pointcast.xyz: no other host, no storage, no setting. Local development never packs anything, so what you see there is the plain files.
 
-1. Add a line to `PACKS` in `src/lib/packs.mjs`: a name, the folder's address, and how many files to cut it into (total size divided by 250 KB).
-2. `mkdir -p media/{parent}` and `git mv public/{folder} media/{folder}`.
-3. `node scripts/pack-folder.mjs {set}`. It prints the line that `public/_redirects` needs. Add it.
-4. `node --test tests/packs.test.mjs`. It compares every picture with its original, byte for byte.
+## If something goes wrong
 
-To change a picture, change it in `media/` and run step 3 again. To undo a pack, move the folder back and take out both lines.
+- A set with anything odd in it stays as it was, and the run shows a warning.
+- If the whole step fails, the build goes up unpacked. It still works.
+- After the deploy, the run fetches two files from every pack at their own addresses. If one is missing or different, the run is red.
 
-## What to pack
+## Add a set
 
-- Good: a finished set of small pictures that pages load with `<img>`, such as thumbnails, portraits or card fronts.
-- Leave in `public/`: link preview pictures (some crawlers don't follow a redirect), token metadata and token art, anything a Pages Function reads, audio and video, and pictures over about 1 MB.
-- Leave another desk's working folder alone while it is still adding to it.
+When a deploy warns that it's past 18,000 files, look at the largest folders in the run summary and add a line to `PACKS` in `src/lib/packs.mjs`:
 
-Each packed picture that a visitor loads runs one Pages Function, and the free plan has 100,000 of those a day for the whole site. A visitor's browser keeps a picture for a day. So pack archives, not the pictures on the front page.
+- `from`: the folder's address, with a slash at both ends. For pictures, everything under it has to be a picture.
+- `shards`: how many files to cut it into. Aim for 250 KB each for small files and up to 1 MB for big ones.
+- For data beside pages, also add `only: 'json'` and a function like `functions/b/[file].ts`.
 
-## Why not jsDelivr
+Then run `node --test tests/packs.test.mjs`.
 
-About 1,000 files moved out in December are served by jsDelivr, a free public host. That works. But on December 22, 2026 it started refusing one address after about 470 pictures in a row ("Too many requests", try again in 41 hours). Somebody scrolling through a set of 779 could meet that. A pack has no such limit and depends on nobody else.
+**Good to pack:** a finished set of small pictures that pages load with `<img>`, and data files with one per page.
+
+**Leave alone:**
+
+- Link preview pictures. Some robots don't follow a redirect.
+- Token metadata and token art.
+- Anything a function reads with `env.ASSETS`.
+- Audio, video, and pictures over about 1 MB.
+
+Each packed picture a visitor loads runs one Pages Function, and the free plan has 100,000 of those a day for the whole site. A browser keeps a packed picture for good, because its address changes when the set does. Data files already ran a function before they were packed, so they add nothing.

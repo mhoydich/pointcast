@@ -113,6 +113,10 @@ every generated page counts. Deploys stopped on this on 17 and 18 December
 
 **Making room.**
 
+- Every deploy packs the build before it uploads it: 3,400 small files go
+  into about 180, and stylesheets that one page uses move into that page.
+  To add a set, see `docs/PACKS.md`. Try that first: it keeps everything on
+  pointcast.xyz.
 - Images, video and audio that a page loads by address do not have to be in
   the deployment. The practice since 18 December 2026 is one pull request
   with two commits. The first moves the folder from `public/` to the same
