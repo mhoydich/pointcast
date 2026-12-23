@@ -9,6 +9,7 @@ import afterimageExamples from '../data/afterimage-examples.json';
 import { CABINET_PROFILES } from '../data/agent-cabinet';
 import { isNoindexPath } from '../lib/seo-rules.mjs';
 import { BRANDS, PADDLES } from '../lib/paddle-register';
+import { staticPublicPages } from '../lib/static-public-pages.mjs';
 
 type SitemapEntry = [loc: string, changefreq: string, priority: string];
 
@@ -54,6 +55,24 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/loom/census/', 'daily', '0.6'],
   ['https://pointcast.xyz/hired', 'weekly', '0.7'],
   // Press toys, daily games and gift toys (static public HTML, Dec 2026).
+  // The shared sound rooms. The front page leads with them.
+  ['https://pointcast.xyz/pray/gong/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/breath/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/sun-chimes/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/hum/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/lanterns/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/chimes/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/flame/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/drum-line/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/lobby/', 'weekly', '0.8'],
+  // Served by Pages Functions, so no build step knows about them.
+  ['https://pointcast.xyz/2027/', 'monthly', '0.9'],
+  ['https://pointcast.xyz/saturday/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/courier/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/radius/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/yc/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/tokens/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/office-band/', 'monthly', '0.7'],
   ['https://pointcast.xyz/toys/', 'weekly', '0.85'],
   ['https://pointcast.xyz/toys/press/', 'weekly', '0.8'],
   ['https://pointcast.xyz/toys/press/sets/', 'weekly', '0.8'],
@@ -989,6 +1008,10 @@ export const GET: APIRoute = async () => {
   const urls = [...staticUrls, ...dynamicUrls]
     .map(([loc, changefreq, priority]) => [canonicalSitemapUrl(loc), changefreq, priority] as SitemapEntry)
     .filter(([loc]) => !isNoindexPath(new URL(loc).pathname));
+  // Pages under public/ aren't Astro routes, so nothing listed them unless somebody added a line above. Any that
+  // name themselves as canonical and don't say noindex are added here, after the ones with a line of their own.
+  const listed = new Set(urls.map(([loc]) => loc));
+  urls.push(...staticPublicPages().filter((loc) => !listed.has(loc)).map((loc) => [loc, 'monthly', '0.5'] as SitemapEntry));
   // Static pages and feeds do not share a reliable last-modified timestamp.
   // A rebuild alone is not evidence that their contents changed.
   const body = `<?xml version="1.0" encoding="UTF-8"?>
