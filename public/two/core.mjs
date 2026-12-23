@@ -22,6 +22,7 @@ export const STOPS = [
   ['parks', 'six little parks', 'six little parks in el segundo, and a stamp at each one.', '#a5dd9b'],
   ['dice', 'game night', 'game night, and the dice are fair.', '#8fb4ff'],
   ['today', 'today in el segundo', 'el segundo today: weather, tides, plans.', '#8fd8ff'],
+  ['genuary', 'the genuary calendar', '31 days of art made with code, and every theme on one page.', '#ffb81f'],
   ['badge', 'an office badge', "everybody gets an office badge. there's one with your name on it.", '#ffcf6b'],
 ];
 export const stopFor = (k) => STOPS.find((s) => s[0] === (k === 'map' ? 'network' : k)) || null;
@@ -116,22 +117,29 @@ export function pageHtml(rawKey) {
 <body><p>${esc(w.title)}.</p><p><a id="go" href="${esc(go)}">see what about</a></p><script>location.replace(document.getElementById('go').href)</script></body></html>`;
 }
 
-/** 1200 by 630. One Noun says it, two Nouns hear it. */
+/**
+ * 1200 by 630. One Noun says it, two Nouns hear it. X lays the link's title over
+ * the bottom left corner, so whoever's talking is named in the bubble instead.
+ */
 export async function cardSvg(art, t) {
   const T = (x, y, size, text, fill, anchor = 'start') => `<text x="${x}" y="${y}" font-family="Jost" font-weight="700" font-size="${size}" letter-spacing="${(-size * 0.028).toFixed(2)}" fill="${fill}" text-anchor="${anchor}">${esc(text)}</text>`;
-  const Z = 10, FLOOR = 540, who = [[t.from || 'somebody', 176, 'somebody', 320], [t.name, 720, 'one', 268], [t.other, 1030, 'two', 268]];
+  const Z = 10, FLOOR = 540, who = [[t.from || 'somebody', 176, 'somebody'], [t.name, 720, 'one'], [t.other, 1030, 'two']];
   const nouns = await Promise.all(who.map(async ([n, cx]) => nounSvg(art, await traitsFor(art, n), cx - 16 * Z, FLOOR - 32 * Z, Z)));
   const fit = (text, room, most) => Math.min(most, Math.floor(room / (text.length * 0.53)));
   // The biggest lettering that says it in two lines.
-  let size = 60, lines;
+  let size = 56, lines;
   do { size -= 2; lines = wrap(t.stop[2], Math.floor(1050 / (size * 0.5))); } while (lines.length > 2 && size > 34);
-  const step = size * 1.1, top = 30, tall = 44 + lines.length * step;
+  // Two short sentences read better on a line each.
+  const two = t.stop[2].split(/(?<=[.?!]) /), room = Math.floor(1050 / (Math.max(...two.map((x) => x.length)) * 0.5));
+  if (two.length === 2 && room >= 44) { lines = two; size = Math.min(54, room); }
+  const step = size * 1.08, top = 24, head = 40, tall = 40 + head + lines.length * step;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${t.stop[3]}"/>`;
   s += `<rect x="34" y="${top}" width="1132" height="${tall}" rx="26" fill="${INK}"/><rect x="42" y="${top + 8}" width="1116" height="${tall - 16}" rx="19" fill="#ffffff"/>`;
   s += `<path d="M250 ${top + tall - 9} L236 ${top + tall + 38} L316 ${top + tall - 9} Z" fill="${INK}"/><path d="M259 ${top + tall - 12} L250 ${top + tall + 19} L299 ${top + tall - 12} Z" fill="#ffffff"/>`;
-  lines.forEach((line, i) => { s += T(74, top + 19 + size * 0.86 + i * step, size, line, INK); });
+  s += T(74, top + 48, 34, `${letters(who[0][0], 'somebody')}:`, '#33488f');
+  lines.forEach((line, i) => { s += T(74, top + 16 + head + size * 0.86 + i * step, size, line, INK); });
   s += `<rect x="0" y="${FLOOR - 8}" width="1200" height="8" fill="${CREAM}"/>${nouns.join('')}<rect x="0" y="${FLOOR}" width="1200" height="90" fill="${INK}"/>`;
-  who.forEach(([n, cx, stand, room], i) => { const name = letters(n, stand); s += T(cx, FLOOR + 60, fit(name, room, 50), name, i ? CREAM : SUN, 'middle'); });
-  s += T(448, FLOOR + 60, 50, 'told', CREAM, 'middle') + T(876, FLOOR + 60, 40, '+', CREAM, 'middle');
+  who.slice(1).forEach(([n, cx, stand]) => { const name = letters(n, stand); s += T(cx, FLOOR + 60, fit(name, 268, 50), name, CREAM, 'middle'); });
+  s += T(876, FLOOR + 60, 40, '+', SUN, 'middle');
   return `${s}</svg>`;
 }

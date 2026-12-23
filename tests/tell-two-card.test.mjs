@@ -47,6 +47,11 @@ test('every stop fits the picture in two lines, and none of it is about a coin',
   }
   assert.equal(stopFor('constructor'), null);
 });
+test('nothing is written in the bottom left corner, where X puts the title', async () => {
+  const svg = await cardSvg(art, parse(KEY));
+  for (const [, x, y] of svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g)) assert.ok(!(Number(x) < 560 && Number(y) > 500), `${x},${y}`);
+  assert.match(svg, />mike:<\/text>/);
+});
 test('a link never ends in something Pages would treat as a static file', async () => {
   const skip = JSON.parse(await read('public/_routes.json')).exclude.filter((x) => x.startsWith('/*.')).map((x) => x.slice(3));
   for (const [k] of STOPS) assert.ok(!skip.includes(k), k);
