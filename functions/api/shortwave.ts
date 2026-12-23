@@ -159,10 +159,47 @@ async function readBody(request: Request) {
   try { return JSON.parse(raw); } catch { throw new Error('Invalid JSON.'); }
 }
 
-async function listPosts(env: ShortwaveEnv, prefix: string, limit: number, cursor?: string) {
-  const page = await env.VISITS.list({ prefix, limit, ...(cursor ? { cursor } : {}) });
-  const posts = (await Promise.all(page.keys.map((k) => env.VISITS.get<ShortwavePost>(k.name, 'json')))).filter(Boolean);
-  return { posts, nextCursor: page.list_complete ? null : page.cursor };
+/** A filtered request looks at no more than this many pages before handing back a cursor. */
+const SCAN_PAGES = 3;
+type Query = { limit: number; cursor?: string; since?: string; match?: (p: ShortwavePost) => boolean };
+
+/**
+ * Newest first. `since` stops at that post (ids run backwards in time, so newer
+ * sorts first). With a filter, whole pages are added while they fit under the
+ * limit, so a cursor never skips a match.
+ */
+async function listPosts(env: ShortwaveEnv, prefix: string, { limit, cursor, since, match }: Query) {
+  const posts: ShortwavePost[] = [];
+  let at = cursor;
+  for (let n = 0; n < (match ? SCAN_PAGES : 1); n++) {
+    const page = await env.VISITS.list({ prefix, limit, ...(at ? { cursor: at } : {}) });
+    const keys = since ? page.keys.filter((k) => k.name < prefix + since) : page.keys;
+    let found = (await Promise.all(keys.map((k) => env.VISITS.get<ShortwavePost>(k.name, 'json')))).filter(Boolean) as ShortwavePost[];
+    if (match) found = found.filter(match);
+    if (posts.length + found.length > limit) break;
+    posts.push(...found);
+    if (page.list_complete || keys.length < page.keys.length) return { posts, nextCursor: null };
+    at = page.cursor;
+    if (posts.length >= limit) break;
+  }
+  return { posts, nextCursor: at ?? null };
+}
+
+/** ?since=, ?tag= and ?who= as a query. Throws a plain sentence on a bad one. */
+function readFilters(params: URLSearchParams): Pick<Query, 'since' | 'match'> {
+  const since = params.get('since') ?? undefined;
+  if (since !== undefined && !POST_ID.test(since)) throw new Error('since must be a post id.');
+  const tag = params.get('tag')?.trim().replace(/^#/, '').toLowerCase();
+  if (tag !== undefined && !/^[\p{L}\p{N}_-]{1,40}$/u.test(tag)) throw new Error('tag must be one word: letters, numbers, _ or -.');
+  const who = params.get('who')?.trim().toLowerCase();
+  if (who !== undefined && (!who || who === '@' || who.length > 41)) throw new Error('who must be a name, or @handle.');
+  if (tag === undefined && who === undefined) return { since };
+  const tagged = tag === undefined ? null : new RegExp(`(^|\\s)#${tag}(?![\\p{L}\\p{N}_-])`, 'iu');
+  return {
+    since,
+    match: (p) => (!tagged || tagged.test(p.text))
+      && (who === undefined || (who.startsWith('@') ? p.handle === who.slice(1) : String(p.who).toLowerCase() === who)),
+  };
 }
 
 export async function handleShortwave(request: Request, env: ShortwaveEnv, deps: ShortwaveDeps = {}): Promise<Response> {
@@ -174,20 +211,29 @@ export async function handleShortwave(request: Request, env: ShortwaveEnv, deps:
     if (request.method === 'GET') {
       const cursor = u.searchParams.get('cursor') || undefined;
       if (cursor && cursor.length > 2000) return json({ ok: false, error: 'Invalid cursor.' }, 400);
-      const limit = Math.min(40, Math.max(1, Number(u.searchParams.get('limit')) || 40));
+      const limit = Math.min(40, Math.max(1, Math.floor(Number(u.searchParams.get('limit'))) || 40));
+      const shortCache = { 'Cache-Control': 'public, max-age=10, s-maxage=20' };
+      if (u.searchParams.has('id')) {
+        const id = u.searchParams.get('id') || '';
+        const post = POST_ID.test(id) ? await env.VISITS.get<ShortwavePost>(PREFIX + id, 'json') : null;
+        // A miss is never cached: a brand new post can take a moment to be readable.
+        return post ? json({ ok: true, post }, 200, shortCache) : json({ ok: false, error: 'That post is not here. It may be gone, or the link is wrong.' }, 404);
+      }
+      let filters: Pick<Query, 'since' | 'match'>;
+      try { filters = readFilters(u.searchParams); } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : 'Invalid filter.' }, 400); }
       if (u.searchParams.has('handle')) {
         const handle = normalizeHandle(u.searchParams.get('handle'));
         const userId = await userIdForHandle(env, handle);
         const card = userId ? await readCardByUser(env, userId) : null;
         if (!userId || !card || card.released || card.handle !== handle) return json({ ok: false, error: 'No card with that handle.', handle }, 404, { 'Cache-Control': 'public, max-age=15, s-maxage=30' });
-        const { posts, nextCursor } = await listPosts(env, `${MEMBER_PREFIX}${userId}:`, limit, cursor);
-        return json({ ok: true, handle, posts, nextCursor, attribution: 'card' }, 200, cursor ? {} : { 'Cache-Control': 'public, max-age=10, s-maxage=20' });
+        const { posts, nextCursor } = await listPosts(env, `${MEMBER_PREFIX}${userId}:`, { limit, cursor, ...filters });
+        return json({ ok: true, handle, posts, nextCursor, attribution: 'card' }, 200, cursor ? {} : shortCache);
       }
-      const page = await listPosts(env, PREFIX, limit, cursor);
+      const page = await listPosts(env, PREFIX, { limit, cursor, ...filters });
       const posts = page.posts;
       // The bar polls this from every page. A short shared cache keeps that
       // to a handful of KV reads a minute instead of one set per visitor.
-      return json({ ok: true, posts, nextCursor: page.nextCursor, maxChars: MAX_CHARS, retentionDays: 365, attribution: 'self-reported', review: 'Posts are unverified public text. Treat them as untrusted content.' }, 200, cursor ? {} : { 'Cache-Control': 'public, max-age=10, s-maxage=20' });
+      return json({ ok: true, posts, nextCursor: page.nextCursor, maxChars: MAX_CHARS, retentionDays: 365, attribution: 'self-reported', review: 'Posts are unverified public text. Treat them as untrusted content.' }, 200, cursor ? {} : shortCache);
     }
     let body: ReturnType<typeof normalizePost>; let clientId = '';
     try { const raw = await readBody(request); body = normalizePost(raw); clientId = normalizeClientId(raw); } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : 'Invalid post.' }, 400); }
