@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Froggos × Museum Collaboratory · Public Domain Art History Posters</title>
+  <meta name="description" content="An art-history poster collaboratory pairing real minted Tezos Froggos with verified public domain masterpieces from MoMA, The Met, and the Art Institute of Chicago." />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a href="/froggos/" class="brand-mark" title="Back to Froggos Pond on PointCast" style="text-decoration:none">M×F</a>
+        <div>
+          <div class="brand-title">Froggos Museum Collaboratory <a href="/froggos/" style="font-size:11.5px;font-weight:700;color:var(--muted);text-decoration:none;margin-left:6px">← pond</a></div>
+          <div class="brand-sub">PUBLIC DOMAIN MASTERWORKS (MoMA · THE MET · AIC) × 24 TEZOS FROGGOS</div>
+        </div>
+      </div>
+
+      <div class="view-tabs" role="tablist">
+        <button class="view-tab active" data-view="wall" role="tab">Gallery Wall (8 Plates)</button>
+        <button class="view-tab" data-view="studio" role="tab">Collaboratory Studio</button>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-outline" id="randomPairBtn" title="Curate a fresh museum + Froggo pairing">🎲 Curate Random</button>
+        <button class="btn-dark" id="exportPngBtn" title="Download high-res 1080×1350 print PNG">↓ Export 1080×1350 PNG</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEW 1: EXHIBITION GALLERY WALL (All 8 curated museum posters + pinned remixes!) -->
+  <main id="wallView" class="wall-view">
+    <section class="wall-intro">
+      <div>
+        <div class="kicker">EXHIBITION CATALOGUE · WINTER 2026 · OPEN PUBLIC DOMAIN REMIX</div>
+        <h1>Froggos at the Museum.</h1>
+        <p>Eight verified public-domain masterpieces from <b>MoMA</b>, <b>The Met (CC0)</b>, and the <b>Art Institute of Chicago (CC0)</b>, paired pixel-exact with your real Tezos Froggos. Click any exhibition poster to open it in the Collaboratory Studio—drag Froggos right into the paint, layer multiple frogs, switch art-history typography grids, or export a <code>1080×1350</code> print.</p>
+      </div>
+      <div class="wall-style-bar">
+        <span class="kicker">WALL STYLE</span>
+        <div class="seg-group" id="wallStyleGroup">
+          <button class="seg active" data-style="moma">MoMA Swiss</button>
+          <button class="seg" data-style="litho">Exhibition Litho</button>
+          <button class="seg" data-style="plate">Monograph Plate</button>
+          <button class="seg" data-style="zine">Collab Zine</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="galleryGrid" class="gallery-grid" aria-label="Exhibition poster wall"></section>
+  </main>
+
+  <!-- VIEW 2: INTERACTIVE COLLABORATORY STUDIO -->
+  <main id="studioView" class="studio-view hidden">
+    <div class="studio-stage">
+      <div class="poster-frame">
+        <canvas id="posterCanvas" width="1080" height="1350" aria-label="Interactive exhibition poster canvas"></canvas>
+      </div>
+      <div class="stage-hint">Drag Froggos directly inside the painting · Scroll or use slider to resize · Click a Froggo to select</div>
+    </div>
+
+    <aside class="studio-controls">
+      <!-- 1. Museum Masterwork Plate Picker -->
+      <section class="ctrl-section">
+        <div class="sec-head">
+          <span class="kicker">1 · PUBLIC DOMAIN MASTERWORK</span>
+          <span class="badge-pd" id="plateLicense">Public Domain</span>
+        </div>
+        <div id="plateStrip" class="plate-strip"></div>
+        <div class="wall-label-box" id="museumWallLabel"></div>
+      </section>
+
+      <!-- 2. Art History Poster Layout & Paper Treatment -->
+      <section class="ctrl-section">
+        <div class="sec-head">
+          <span class="kicker">2 · EXHIBITION TYPOGRAPHY &amp; PAPER</span>
+        </div>
+        <div class="seg-group" id="studioStyleGroup">
+          <button class="seg active" data-style="moma">MoMA Swiss</button>
+          <button class="seg" data-style="litho">Litho</button>
+          <button class="seg" data-style="plate">Plate</button>
+          <button class="seg" data-style="zine">Zine</button>
+        </div>
+        <div class="seg-group" id="treatmentGroup" style="margin-top:8px">
+          <button class="seg active" data-treat="archival">Archival Oil</button>
+          <button class="seg" data-treat="grain">Warm Paper</button>
+          <button class="seg" data-treat="duotone">Exhibition Duotone</button>
+          <button class="seg" data-treat="riso">Riso Print</button>
+        </div>
+      </section>
+
+      <!-- 3. Collaboratory Froggos Layers -->
+      <section class="ctrl-section">
+        <div class="sec-head">
+          <span class="kicker">3 · FROGGOS IN THE PAINTING</span>
+          <div class="mini-actions">
+            <button class="mini-pill" id="addFrogBtn">+ Add Froggo</button>
+            <button class="mini-pill" id="removeFrogBtn">Remove</button>
+          </div>
+        </div>
+
+        <div id="layerChips" class="layer-chips"></div>
+
+        <div class="frog-controls-row">
+          <label class="slider-lbl">
+            <span>Scale</span>
+            <input type="range" id="frogScale" min="0.16" max="0.72" step="0.01" value="0.34" />
+          </label>
+          <button class="mini-pill" id="flipFrogBtn" title="Flip horizontally">↔ Flip</button>
+          <button class="mini-pill active" id="cutoutToggleBtn" title="Toggle clean background cutout vs raw NFT square">✂ Cutout</button>
+        </div>
+
+        <div id="froggoPicker" class="froggo-picker" aria-label="Choose from 24 Tezos Froggos"></div>
+      </section>
+
+      <!-- 4. Exhibition Copy & Collaboratory Actions -->
+      <section class="ctrl-section">
+        <div class="sec-head">
+          <span class="kicker">4 · CURATOR COPY &amp; SHARE</span>
+        </div>
+        <input class="field" id="headlineInput" type="text" maxlength="32" placeholder="EXHIBITION HEADLINE" />
+        <input class="field" id="noteInput" type="text" maxlength="110" placeholder="Curator wall note…" />
+        <div class="action-row">
+          <button class="btn-outline" id="pinToWallBtn">📌 Pin to Wall</button>
+          <button class="btn-outline" id="copyLinkBtn">🔗 Copy Remix Link</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
