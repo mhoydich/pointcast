@@ -1,8 +1,8 @@
 /**
- * The two extras a Shortwave post may carry: a picture and a test chain stamp.
- * Built from DOM nodes and textContent only, and checked again on the way out.
+ * Small Shortwave pieces: a post's picture and test chain stamp, its own link,
+ * and where you left off. Built from DOM nodes and textContent only.
  */
-import { pictureUrl } from '../lib/shortwave';
+import { pictureUrl } from '../lib/shortwave.ts';
 
 /** The whole picture, never cropped; pressing it opens the full file. */
 export function pictureNode(image: unknown, alt: unknown): HTMLAnchorElement | null {
@@ -26,4 +26,50 @@ export function stampNode(chain: unknown, yard: string, net: string): HTMLElemen
   a.title = `PointCast test chain (${net}): no value, may reset. Reported by the poster, not checked.`;
   a.textContent = `block ${(c.block as number).toLocaleString('en-US')}`;
   return a;
+}
+
+export const POST_ID = /^\d{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const postPath = (id: string) => `/shortwave/?p=${id}`;
+
+/** The time, linking to the post's own page. A full load, so the page always starts clean. */
+export function permalink(id: string, time: Node): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.href = postPath(id); a.title = 'This post'; a.setAttribute('data-astro-reload', '');
+  a.append(time);
+  return a;
+}
+
+export function copyLinkButton(id: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'sw-link sw-copy'; b.textContent = 'copy link';
+  b.addEventListener('click', async () => {
+    const url = new URL(postPath(id), location.origin).toString();
+    try { await navigator.clipboard.writeText(url); b.textContent = 'copied'; } catch { b.textContent = url; }
+  });
+  return b;
+}
+
+const SEEN = 'pc:shortwave:seen:v1';
+/** The newest post this browser saw last time, or ''. */
+export function lastSeen(): string {
+  try { const id = localStorage.getItem(SEEN) || ''; return POST_ID.test(id) ? id : ''; } catch { return ''; }
+}
+export function rememberSeen(id: string): void {
+  // Ids run backwards in time: a smaller one is newer. Never move the mark back.
+  try { const was = lastSeen(); if (POST_ID.test(id) && (!was || id < was)) localStorage.setItem(SEEN, id); } catch { /* private mode */ }
+}
+
+/**
+ * Where the "new since you were here" lines go. `ids` are the feed's post ids in
+ * order ('' for anything that is not a post). `was` is last visit's newest and
+ * `top` this visit's newest on arrival; posts that land later are not counted.
+ */
+export function sinceMarks(ids: string[], was: string, top: string, more: boolean): { start: number; end: number; label: string } | null {
+  if (!was || !top || top >= was) return null;
+  const fresh = ids.map((id, i) => (id && id >= top && id < was ? i : -1)).filter((i) => i >= 0);
+  if (!fresh.length) return null;
+  const seen = ids.findIndex((id) => id && id >= was);
+  // The end is only marked once we know we reached it.
+  const end = seen >= 0 ? seen : more ? -1 : ids.length;
+  return { start: fresh[0], end, label: `${fresh.length}${end < 0 ? '+' : ''} new since you were here` };
 }

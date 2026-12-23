@@ -136,3 +136,56 @@ test('plain posts are unchanged, text keeps its limits, and a fully escaped long
   const example = SHORTWAVE_BRIEF.api.example;
   assert.ok(normalizePost(example).image && normalizePost(example).chain, 'the documented example posts');
 });
+
+const idAt = (ms) => `${String(9999999999999 - ms).padStart(13, '0')}-00000000-0000-4000-8000-000000000000`;
+async function seeded(rows) {
+  const e = env();
+  for (const [n, extra] of rows) await e.VISITS.put('shortwave:post:v1:' + idAt(n), JSON.stringify({ id: idAt(n), text: 't' + n, who: 'frog', ...extra }));
+  return e;
+}
+const get = async (e, q) => { const r = await handleShortwave(new Request(URL_ + q), e); return { status: r.status, cache: r.headers.get('Cache-Control'), ...(await r.json()) }; };
+test('one post by id, and a plain 404 that is not cached', async () => {
+  const e = await seeded([[1000, {}]]); await e.VISITS.put('unrelated:private', '"secret"');
+  assert.equal((await get(e, '?id=' + idAt(1000))).post.text, 't1000');
+  for (const id of [idAt(5), 'unrelated:private', '../x', '']) {
+    const r = await get(e, '?id=' + encodeURIComponent(id));
+    assert.equal(r.status, 404, id); assert.equal(r.cache, 'no-store'); assert.match(r.error, /not here/);
+  }
+});
+test('since gives only newer posts, at most 40, with a cursor when there are more', async () => {
+  const e = await seeded(Array.from({ length: 100 }, (_, i) => [1000 + i, {}]));
+  const few = await get(e, '?since=' + idAt(1096));
+  assert.deepEqual(few.posts.map((p) => p.text), ['t1099', 't1098', 't1097']); assert.equal(few.nextCursor, null);
+  assert.deepEqual((await get(e, '?since=' + idAt(1099))).posts, []);
+  const first = await get(e, '?since=' + idAt(1049));
+  assert.equal(first.posts.length, 40); assert.ok(first.nextCursor);
+  const rest = await get(e, `?since=${idAt(1049)}&cursor=${first.nextCursor}`);
+  assert.equal(rest.posts.length, 10); assert.equal(rest.posts.at(-1).text, 't1050'); assert.equal(rest.nextCursor, null);
+  assert.equal((await get(e, '?since=yesterday')).status, 400);
+});
+test('tag and who filter without skipping a match across pages', async () => {
+  const e = await seeded(Array.from({ length: 200 }, (_, i) => [1000 + i, {
+    text: i % 3 === 0 ? `t${i} #RecPark` : `t${i} #recparking`,
+    ...(i % 10 === 0 ? { who: 'Office Noun' } : {}), ...(i === 7 ? { handle: 'mike', who: 'Mike' } : {}),
+  }]));
+  const all = []; let cursor = null, calls = 0;
+  do { const r = await get(e, `?tag=%23recpark${cursor ? '&cursor=' + cursor : ''}`); assert.ok(r.posts.length <= 40); all.push(...r.posts); cursor = r.nextCursor; calls++; } while (cursor && calls < 20);
+  assert.equal(all.length, 67); assert.equal(new Set(all.map((p) => p.id)).size, 67);
+  const nouns = await get(e, '?who=office%20noun&limit=5');
+  assert.ok(nouns.posts.length <= 5 && nouns.posts.every((p) => p.who === 'Office Noun'));
+  assert.equal((await get(e, '?who=office+noun&tag=recpark&since=' + idAt(1150))).posts.every((p) => /#RecPark/.test(p.text) && p.who === 'Office Noun'), true);
+  let found = [], next = null;
+  do { const r = await get(e, `?who=%40mike${next ? '&cursor=' + next : ''}`); found.push(...r.posts); next = r.nextCursor; } while (next);
+  assert.deepEqual(found.map((p) => p.text), ['t7 #recparking']);
+  for (const bad of ['?tag=two%20words', '?tag=a.b', '?who=', '?who=%40']) assert.equal((await get(e, bad)).status, 400, bad);
+});
+test('the new-since lines: where they go, and nothing on a first visit', async () => {
+  const { sinceMarks, permalink, POST_ID } = await import('../src/scripts/shortwave-extras.ts');
+  const ids = [idAt(5), '', idAt(4), idAt(3), idAt(2)];
+  assert.deepEqual(sinceMarks(ids, idAt(3), idAt(5), false), { start: 0, end: 3, label: '2 new since you were here' });
+  assert.deepEqual(sinceMarks(ids, idAt(3), idAt(4), false), { start: 2, end: 3, label: '1 new since you were here' });
+  assert.deepEqual(sinceMarks(ids.slice(0, 3), idAt(1), idAt(5), true), { start: 0, end: -1, label: '2+ new since you were here' });
+  assert.equal(sinceMarks(ids, '', idAt(5), false), null);
+  assert.equal(sinceMarks(ids, idAt(5), idAt(5), false), null);
+  assert.ok(POST_ID.test(idAt(5)) && permalink);
+});
