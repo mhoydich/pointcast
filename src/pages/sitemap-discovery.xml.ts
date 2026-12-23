@@ -544,6 +544,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pray/bright/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/sky-mint/', 'monthly', '0.7'],
   ['https://pointcast.xyz/pray/open/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/pray/eighty-four/', 'monthly', '0.8'],
   ['https://pointcast.xyz/pray/year/', 'monthly', '0.7'],
   ['https://pointcast.xyz/baby-bonfire/prayer/', 'weekly', '0.8'],
   ['https://pointcast.xyz/baby-bonfire/hearth-kit/', 'weekly', '0.8'],
