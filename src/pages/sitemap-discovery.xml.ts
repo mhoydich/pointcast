@@ -367,6 +367,8 @@ const staticUrls: SitemapEntry[] = [
   ["https://pointcast.xyz/arcade-remembrance", "monthly", "0.9"],
   ["https://pointcast.xyz/arcade-remembrance.json", "monthly", "0.85"],
   ['https://pointcast.xyz/ai-grand-prix/', 'weekly', '0.9'],
+  ['https://pointcast.xyz/atari/', 'monthly', '0.85'],
+  ['https://pointcast.xyz/atari/type-in/', 'monthly', '0.85'],
   ['https://pointcast.xyz/atari-bbs/', 'monthly', '0.9'],
   ['https://pointcast.xyz/atari-bbs.json', 'monthly', '0.85'],
   ['https://pointcast.xyz/atari-bbs/death-star/', 'monthly', '0.85'],
