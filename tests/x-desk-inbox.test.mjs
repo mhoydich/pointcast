@@ -44,6 +44,9 @@ async function world(t, posts = [], { expiresIn = 7_200_000 } = {}) {
     const handled = await w.on?.(url, init);
     if (handled) return handled;
     if (String(url) === box.WANTED_URL) return w.wanted ? reply({ handles: w.wanted }) : new Response('', { status: 404 });
+    if (String(url) === box.LOOKS_URL) return w.looks ? reply({ asks: w.looks }) : new Response('', { status: 404 });
+    if (url.pathname === '/2/tweets') return reply({ data: url.searchParams.get('ids').split(',').map((n) => ({ ...post(1, 'a door opens', '77'), id: n })) });
+    if (url.pathname === '/2/tweets/search/recent') { assert.ok(Number(url.searchParams.get('max_results')) >= 10 && url.searchParams.get('query')); return reply({ data: [post(7, 'day 24: light', '77')], meta: { result_count: 1 } }); }
     if (url.pathname === '/2/users/by') { const all = url.searchParams.get('usernames').split(','); assert.ok(all.length <= 100); return reply({ data: all.filter((h) => !h.startsWith('gone')).map((h, i) => ({ id: String(900 + i), username: h, name: `${h[0].toUpperCase()}${h.slice(1)} Lamp` })) }); }
     if (url.pathname === '/2/oauth2/token') {
       w.refreshes += 1;
@@ -67,12 +70,12 @@ async function world(t, posts = [], { expiresIn = 7_200_000 } = {}) {
   t.after(() => assert.deepEqual(logged, [], 'nothing is ever logged'));
   await store.ensureSchema(w.env.AUTH_DB);
   await store.write(w.env.AUTH_DB, 'tokens', await desk.seal(w.env, { access: 'ACCESS-1', refresh: 'REFRESH-1', expiresAt: w.clock + expiresIn }));
-  w.ask = async (after, names) => {
-    const response = await route({ request: new Request(`https://pointcast.xyz/api/x-desk/inbox?${new URLSearchParams({ ...(after ? { after } : {}), ...(names ? { names: '1' } : {}) })}`), env: w.env });
+  w.ask = async (after, names, looks) => {
+    const response = await route({ request: new Request(`https://pointcast.xyz/api/x-desk/inbox?${new URLSearchParams({ ...(after ? { after } : {}), ...(names ? { names: '1' } : {}), ...(looks ? { looks: '1' } : {}) })}`), env: w.env });
     const text = await response.text();
     for (const word of ['SECRET', 'ACCESS', 'REFRESH', '@officenoun', 'friend', 'trains', SOL]) assert.ok(!text.includes(word), `the answer shows ${word}`);
     const body = JSON.parse(text);
-    return { ...body, status: response.status, items: body.locked ? await box.unlock(pair.privateKey, body.locked) : [], ...(body.names ? { names: Object.fromEntries(await box.unlock(pair.privateKey, body.names)) } : {}) };
+    return { ...body, status: response.status, items: body.locked ? await box.unlock(pair.privateKey, body.locked) : [], ...(body.names ? { names: Object.fromEntries(await box.unlock(pair.privateKey, body.names)) } : {}), ...(body.looks ? { looks: Object.fromEntries(await box.unlock(pair.privateKey, body.looks)) } : {}) };
   };
   w.to = (path) => w.calls.filter((c) => c.url.pathname === path);
   w.later = (ms = box.READ_GAP_MS + 1) => { w.clock += ms; };
@@ -187,6 +190,40 @@ test('names never use up the day, and never get in the way of the posts', async 
   w.posts.push(post(2, 'still there?'));
   w.later(6 * 60_000);
   assert.deepEqual((await w.ask(id(1))).items.map((p) => p.text), ['@officenoun still there?']);
+});
+
+test('the desk can ask to see a post, or search, once each, and it comes back locked', async (t) => {
+  const w = await world(t, [post(1, 'gm')]);
+  w.looks = [{ key: 'one', ids: [id(40), id(40), 'nope'] }, { key: 'word', query: 'from:calendar "day 24"' }, { key: 'not a key', query: 'x' }, { key: 'empty' }, { key: 'later', query: 'more' }];
+  const got = await w.ask('', false, true);
+  assert.deepEqual(Object.keys(got.looks), ['one', 'word', 'empty'], 'three at a time');
+  assert.deepEqual(got.looks.one.posts.map((p) => [p.id, p.text]), [[id(40), '@officenoun a door opens']]);
+  assert.deepEqual([got.looks.word.posts[0].text, got.looks.word.posts[0].by], ['@officenoun day 24: light', '77']);
+  assert.equal(got.looks.empty.why, 'nothing_asked');
+  assert.ok(Math.abs(got.estimatedReadUsd24h - (3 * box.PRICE_USD.post + box.PRICE_USD.person)) < 1e-9);
+  assert.equal((await w.ask()).looks, undefined, 'only when asked');
+  w.later(3 * 60_000);
+  assert.deepEqual(Object.keys((await w.ask('', false, true)).looks), ['one', 'word', 'empty', 'later']);
+  w.later(3 * 60_000); await w.ask();
+  assert.equal(w.to('/2/tweets').length, 1, 'once each');
+  assert.equal(w.to('/2/tweets/search/recent').length, 2);
+  w.looks = [w.looks[1]];
+  w.later(box.KEEP_MS);
+  assert.deepEqual((await w.ask('', false, true)).looks.word.posts, [], 'dropped after two days');
+  assert.equal(w.to('/2/tweets/search/recent').length, 2, 'and not asked for again');
+});
+
+test('a look that goes wrong stops nothing, and there is always enough left to listen', async (t) => {
+  const w = await world(t, [post(1, 'gm')]);
+  w.looks = [{ key: 'word', query: 'x' }];
+  w.on = (url) => (url.pathname === '/2/tweets/search/recent' ? reply({ detail: 'SECRET detail' }, 403) : null);
+  assert.deepEqual((await w.ask('', false, true)).looks.word, { at: w.clock, why: 'x_said_403', posts: [] });
+  w.on = null; w.posts.push(post(2, 'still there?')); w.later(3 * 60_000);
+  assert.equal((await w.ask(id(1))).count, 1);
+  await store.write(w.env.AUTH_DB, 'read-spend:x', String((box.MAX_READ_USD_PER_DAY - box.KEEP_FOR_READING_USD - 0.03) * 1e6), w.clock + 86_400_000);
+  w.looks = [{ key: 'big', query: 'x' }, { key: 'many', ids: Array.from({ length: 25 }, (_, i) => id(50 + i)) }];
+  w.later(3 * 60_000);
+  assert.deepEqual((await w.ask('', false, true)).looks, {}, 'no room today, so it waits');
 });
 
 test('when X says no it rests, and says why in a word', async (t) => {
