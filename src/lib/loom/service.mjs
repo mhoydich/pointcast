@@ -711,6 +711,7 @@ async function firstHello(kv, { log, op, from, now, limit }) {
  * `db` is the D1 binding that holds the record. null means this site should have one and does not, so nothing can
  * be posted. Left out, as tests and local scripts do, KV is all there is. `waitUntil` keeps the worker up for tidy().
  */
+const isSpecialOrder = (body) => String(body?.to ?? '').trim().toLowerCase() === '#holiday-special' && /(^|\n)\s*order:\s*\S/iu.test(String(body?.body ?? ''));
 export async function handleLoom(request, { kv = null, db, clock = () => new Date(), limit = async () => true, verifiedAgent = null, adminKey = '', firstHelloEnabled = true, drumCount = null, waitUntil = null } = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
   const url = new URL(request.url);
@@ -830,6 +831,14 @@ export async function handleLoom(request, { kv = null, db, clock = () => new Dat
       if (!verifiedAgent) {
         const ceiling = await gate(limit, 'loom:append:ip');
         if (!ceiling.allowed) return limited(ceiling.retryAfter);
+        // Orders for the office's holiday special cost real money to fill, so one connection gets a few a day,
+        // and the room takes a day's worth at most, whoever's asking and from whatever page.
+        if (isSpecialOrder(body)) {
+          for (const [bucket, who] of [['loom:order:ip'], ['loom:order:day', 'everybody']]) {
+            const desk = await gate(limit, bucket, who);
+            if (!desk.allowed) return limited(desk.retryAfter);
+          }
+        }
       }
       const text = clean(body.body, Infinity);
       if (text.length > BODY_MAX) return fail('body_too_long', 400, { bodyMax: BODY_MAX, bodyLength: text.length });

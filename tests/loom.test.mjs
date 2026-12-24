@@ -491,3 +491,23 @@ test('C8: over the room cap, a flood of new inboxes never pushes a topic out', a
   assert.ok(rooms.some((e) => e.address === '#quiet'));
   assert.ok(rooms.some((e) => e.address === '@newcomer'));
 });
+
+test('orders for the holiday special: a few a day from one connection, and a day only holds so many', async () => {
+  const kv = memoryKv();
+  const seen = new Map();
+  const limit = async (bucket, clientId = 'ip') => {
+    const k = `${bucket}:${clientId}`; const n = (seen.get(k) ?? 0) + 1; seen.set(k, n);
+    return { allowed: n <= ({ 'loom:order:ip': 3, 'loom:order:day': 5 }[bucket] ?? 1000), retryAfter: 40_000 };
+  };
+  const order = (n, body = `order: wallet${n}`) => post(kv, { to: '#holiday-special', from: { name: `guest ${n}`, kind: 'human' }, body }, { limit });
+  assert.deepEqual([(await order(1)).status, (await order(2)).status, (await order(3, 'a nice thing to say.\n\norder: wallet3')).status], [201, 201, 201]);
+  const no = await order(4);
+  assert.equal(no.status, 429);
+  assert.equal((await no.json()).retryAfterSec, 40_000);
+  // talking in the room, and orders anywhere else, aren't orders for the special
+  assert.equal((await order(5, 'thank you, it came')).status, 201);
+  assert.equal((await post(kv, { to: '#t', from: alice, body: 'order: two coffees' }, { limit })).status, 201);
+  // somebody somewhere else still gets theirs, until the day is full
+  seen.delete('loom:order:ip:ip');
+  assert.deepEqual([(await order(6)).status, (await order(7)).status, (await order(8)).status], [201, 201, 429]);
+});
