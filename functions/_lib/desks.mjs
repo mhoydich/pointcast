@@ -7,6 +7,10 @@ export const NAME_MAX = 24;
 export const LINE_MAX = 60;
 export const SITS_A_DAY = 4;
 export const CHANGES_A_DAY = 12;
+export const WAVES_A_DAY = 60;
+/** Waving at the same desk again inside an hour is the same wave. */
+export const WAVE_GAP = 3600;
+export const WAVES_SHOWN = 6;
 export const SITS_A_DAY_ALL = 20_000;
 export const IN_SECONDS = 360;
 export const SEEN_GAP = 180;
