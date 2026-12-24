@@ -164,14 +164,14 @@ test('the desk can ask what people are called, once each, and it comes back lock
   const w = await world(t, [post(1, 'gm')]);
   w.wanted = ['Mo', 'mo', 'gone_1', '__proto__', 'not a handle', 7, 'friend501'];
   const got = await w.ask('', true);
-  assert.deepEqual(got.names, { mo: 'Mo Lamp', gone_1: null, ['__proto__']: '__proto__ Lamp', friend501: 'Friend 501' });
+  assert.deepEqual(got.names, { mo: { id: '900', name: 'Mo Lamp' }, gone_1: null, ['__proto__']: { id: '901', name: '__proto__ Lamp' }, friend501: { id: '501', name: 'Friend 501' } });
   assert.equal((await w.ask()).names, undefined, 'only when asked');
   assert.equal(w.to('/2/users/by').length, 1);
   assert.equal(w.to('/2/users/by')[0].url.searchParams.get('usernames'), 'mo,gone_1,__proto__');
   assert.ok(Math.abs(got.estimatedReadUsd24h - (box.PRICE_USD.post + 3 * box.PRICE_USD.person)) < 1e-9);
   w.later(6 * 60_000);
   w.wanted = ['mo', 'ana'];
-  assert.deepEqual((await w.ask('', true)).names, { mo: 'Mo Lamp', ana: 'Ana Lamp' }, 'whoever is off the list is forgotten');
+  assert.deepEqual((await w.ask('', true)).names, { mo: { id: '900', name: 'Mo Lamp' }, ana: { id: '900', name: 'Ana Lamp' } }, 'whoever is off the list is forgotten');
   assert.equal(w.to('/2/users/by')[1].url.searchParams.get('usernames'), 'ana');
 });
 

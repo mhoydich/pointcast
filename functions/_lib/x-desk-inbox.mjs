@@ -216,8 +216,10 @@ async function nameWanted(db, io, headers) {
   const wanted = [...new Set((Array.isArray(file?.handles) ? file.handles : []).filter((h) => typeof h === 'string' && /^\w{1,15}$/u.test(h)).map((h) => h.toLowerCase()))].slice(0, 2000);
   if (!wanted.length) return;
   const had = await namesNow(db, io);
-  const met = new Map(Object.values(await people(db, io)).filter((p) => p?.handle).map((p) => [p.handle.toLowerCase(), p.name]));
-  const names = new Map(wanted.filter((h) => had.has(h) || met.has(h)).map((h) => [h, had.get(h) ?? met.get(h) ?? null]));
+  // The id says which post is theirs: somebody who only wrote an address has no name in the inbox.
+  const met = new Map(Object.entries(await people(db, io)).filter(([, p]) => p?.handle).map(([id, p]) => [p.handle.toLowerCase(), { id, name: p.name }]));
+  const known = (h) => met.has(h) || (had.has(h) && typeof had.get(h) !== 'string');   // a string is from before ids were kept
+  const names = new Map(wanted.filter(known).map((h) => [h, met.get(h) ?? had.get(h) ?? null]));
   const left = Math.floor((micro(MAX_READ_USD_PER_DAY - KEEP_FOR_READING_USD) - micro(await spent(db, io))) / micro(PRICE_USD.person));
   const ask = wanted.filter((h) => !names.has(h)).slice(0, Math.max(0, Math.min(MAX_WANTED, left)));
   if (ask.length) {
@@ -227,7 +229,7 @@ async function nameWanted(db, io, headers) {
       const found = (Array.isArray(body.data) ? body.data : []).filter((u) => typeof u?.username === 'string');
       if (found.length) await spend(db, io, found.length * PRICE_USD.person);
       for (const h of ask) names.set(h, null);
-      for (const u of found) if (names.has(u.username.toLowerCase())) names.set(u.username.toLowerCase(), String(u.name ?? '').slice(0, 100));
+      for (const u of found) if (names.has(u.username.toLowerCase())) names.set(u.username.toLowerCase(), { id: String(u.id ?? ''), name: String(u.name ?? '').slice(0, 100) });
     }
   }
   await store.write(db, 'mail-names', JSON.stringify([...names]), io.now() + KNOW_MS);
