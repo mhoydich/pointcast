@@ -316,7 +316,23 @@ async function pick(env, io, queue, stopped, rows) {
   return { item: null, refused };
 }
 
-/** Send one. Returns { state, postedId?, coolUntil? }. */
+/**
+ * Why X said no, as one word. X's own sentence isn't kept or shown, because it can name people,
+ * and the status address is public.
+ */
+export function reason(status, body) {
+  const said = [body?.title, body?.detail, ...(Array.isArray(body?.errors) ? body.errors : []).flatMap((e) => [e?.message, e?.detail])]
+    .filter((s) => typeof s === 'string').join(' ').toLowerCase();
+  if (/deleted|not visible|not found/u.test(said)) return 'post_gone';
+  if (/locked|unlock|suspended/u.test(said)) return 'account_locked';
+  if (/automated|spam|malicious/u.test(said)) return 'looks_automated';
+  if (/duplicate/u.test(said)) return 'duplicate';
+  if (/limit/u.test(said)) return 'limit';
+  if (/permi|not allowed|forbidden/u.test(said)) return 'not_permitted';
+  return `http_${status}`;
+}
+
+/** Send one. Returns { state, postedId?, coolUntil?, why? }. */
 async function post(io, access, item, mediaId) {
   let response;
   try {
@@ -345,11 +361,11 @@ async function post(io, access, item, mediaId) {
     // The post has gone, or that person blocks us. It's about that one post, so the next person needn't wait an hour.
     if (/\b(tweet|post)\b.*\b(deleted|not visible)\b/iu.test(detail)) return { state: 'not_allowed' };
     // Some other 403 (a limited account, a permission): stop for an hour and do not burn the queue.
-    return { state: 'rejected', coolUntil: io.now() + COOL_OFF_MS };
+    return { state: 'rejected', coolUntil: io.now() + COOL_OFF_MS, why: reason(403, body) };
   }
   // 401 and 402 (no credit) are about the account, not this reply.
   if (response.status === 401 || response.status === 402) return { state: 'waiting', coolUntil: io.now() + COOL_OFF_MS };
-  if (response.status >= 400 && response.status < 500 && response.status !== 408) return { state: 'rejected' };
+  if (response.status >= 400 && response.status < 500 && response.status !== 408) return { state: 'rejected', why: reason(response.status, body) };
   return { state: 'unsure' };
 }
 
@@ -397,9 +413,10 @@ export async function run(env, io) {
     await charge(env, io, item.link ? PRICE_USD.replyWithLink : PRICE_USD.reply);
     const outcome = await post(io, access, item, mediaId);
     if (outcome.coolUntil) await store.write(db, 'cool', '1', outcome.coolUntil);
+    if (outcome.why) await store.write(db, `why:${item.id}`, outcome.why, io.now() + 7 * 86_400_000);
     if (outcome.state === 'waiting') await store.release(db, item.id, 'waiting', tries, io.now());
     else await store.settle(db, item.id, outcome.state, io.now(), outcome.postedId ?? null);
-    return done(outcome.state, { id: item.id, state: outcome.state, url: statusUrl(outcome.postedId) });
+    return done(outcome.state, { id: item.id, state: outcome.state, url: statusUrl(outcome.postedId), ...(outcome.why ? { why: outcome.why } : {}) });
   } finally {
     await store.write(db, 'gate', '1', io.now() + gap);
   }
@@ -418,8 +435,9 @@ export async function status(env, io) {
   out.connected = configured(env) && await isConnected(env, io);
   out.estimatedSpendUsd24h = await spentUsd(env, io);
   for (const row of await store.countsSince(env.AUTH_DB, io.now() - 86_400_000)) out.last24h[row.state] = row.n;
-  out.results = (await store.recent(env.AUTH_DB, 20)).map((r) => ({
-    id: r.id, state: r.state, at: new Date(r.at).toISOString(), url: statusUrl(r.posted_id),
+  out.results = await Promise.all((await store.recent(env.AUTH_DB, 20)).map(async (r) => {
+    const why = r.state === 'rejected' ? await store.read(env.AUTH_DB, `why:${r.id}`, io.now()) : null;
+    return { id: r.id, state: r.state, at: new Date(r.at).toISOString(), url: statusUrl(r.posted_id), ...(why ? { why } : {}) };
   }));
   return out;
 }

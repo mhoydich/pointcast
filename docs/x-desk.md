@@ -100,7 +100,7 @@ Those numbers are constants at the top of `functions/_lib/x-desk.mjs`.
 | `sent` | Posted. |
 | `unsure` | No clear answer after the request left. Never retried. Look on X. |
 | `not_allowed` | X says the author did not mention or quote the account, or that their post is gone. Not retried. |
-| `rejected` | X refused it some other way. Not retried. After an unexplained 403 the desk rests an hour. |
+| `rejected` | X refused it some other way. Not retried. After an unexplained 403 the desk rests an hour. `why` says the kind of refusal in one word (`account_locked`, `looks_automated`, `duplicate`, `limit`, `not_permitted`, or `http_403`), for a week. X's own sentence isn't kept. |
 | `refused` | Our rules: too long (280 weighted), more than one @mention, same or nearly the same as one in the last 7 days, tweet already answered, stop list, a link without `allow_link`, or a bad field. A corrected item is looked at again. |
 | `waiting` | Not posted (rate limit, account trouble, picture trouble); tried again later. |
 | `failed` | The picture could not be attached three times. |
