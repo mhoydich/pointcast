@@ -43,6 +43,8 @@ async function world(t, posts = [], { expiresIn = 7_200_000 } = {}) {
     assert.equal(init.redirect, 'manual');
     const handled = await w.on?.(url, init);
     if (handled) return handled;
+    if (String(url) === box.WANTED_URL) return w.wanted ? reply({ handles: w.wanted }) : new Response('', { status: 404 });
+    if (url.pathname === '/2/users/by') { const all = url.searchParams.get('usernames').split(','); assert.ok(all.length <= 100); return reply({ data: all.filter((h) => !h.startsWith('gone')).map((h, i) => ({ id: String(900 + i), username: h, name: `${h[0].toUpperCase()}${h.slice(1)} Lamp` })) }); }
     if (url.pathname === '/2/oauth2/token') {
       w.refreshes += 1;
       return reply({ access_token: 'ACCESS-2', refresh_token: 'REFRESH-2', expires_in: 7200 });
@@ -65,12 +67,12 @@ async function world(t, posts = [], { expiresIn = 7_200_000 } = {}) {
   t.after(() => assert.deepEqual(logged, [], 'nothing is ever logged'));
   await store.ensureSchema(w.env.AUTH_DB);
   await store.write(w.env.AUTH_DB, 'tokens', await desk.seal(w.env, { access: 'ACCESS-1', refresh: 'REFRESH-1', expiresAt: w.clock + expiresIn }));
-  w.ask = async (after) => {
-    const response = await route({ request: new Request(`https://pointcast.xyz/api/x-desk/inbox${after ? `?after=${after}` : ''}`), env: w.env });
+  w.ask = async (after, names) => {
+    const response = await route({ request: new Request(`https://pointcast.xyz/api/x-desk/inbox?${new URLSearchParams({ ...(after ? { after } : {}), ...(names ? { names: '1' } : {}) })}`), env: w.env });
     const text = await response.text();
     for (const word of ['SECRET', 'ACCESS', 'REFRESH', '@officenoun', 'friend', 'trains', SOL]) assert.ok(!text.includes(word), `the answer shows ${word}`);
     const body = JSON.parse(text);
-    return { ...body, status: response.status, items: body.locked ? await box.unlock(pair.privateKey, body.locked) : [] };
+    return { ...body, status: response.status, items: body.locked ? await box.unlock(pair.privateKey, body.locked) : [], ...(body.names ? { names: Object.fromEntries(await box.unlock(pair.privateKey, body.names)) } : {}) };
   };
   w.to = (path) => w.calls.filter((c) => c.url.pathname === path);
   w.later = (ms = box.READ_GAP_MS + 1) => { w.clock += ms; };
@@ -156,6 +158,32 @@ test('a page is never asked for that the limit cannot pay for', async (t) => {
   assert.equal(got.count, 10);
   assert.equal(got.reason, 'read_some');
   assert.ok(got.estimatedReadUsd24h <= box.MAX_READ_USD_PER_DAY + 1e-9);
+});
+
+test('the desk can ask what people are called, once each, and it comes back locked', async (t) => {
+  const w = await world(t, [post(1, 'gm')]);
+  w.wanted = ['Mo', 'mo', 'gone_1', '__proto__', 'not a handle', 7, 'friend501'];
+  const got = await w.ask('', true);
+  assert.deepEqual(got.names, { mo: 'Mo Lamp', gone_1: null, ['__proto__']: '__proto__ Lamp', friend501: 'Friend 501' });
+  assert.equal((await w.ask()).names, undefined, 'only when asked');
+  assert.equal(w.to('/2/users/by').length, 1);
+  assert.equal(w.to('/2/users/by')[0].url.searchParams.get('usernames'), 'mo,gone_1,__proto__');
+  assert.ok(Math.abs(got.estimatedReadUsd24h - (box.PRICE_USD.post + 3 * box.PRICE_USD.person)) < 1e-9);
+  w.later(6 * 60_000);
+  w.wanted = ['mo', 'ana'];
+  assert.deepEqual((await w.ask('', true)).names, { mo: 'Mo Lamp', ana: 'Ana Lamp' }, 'whoever is off the list is forgotten');
+  assert.equal(w.to('/2/users/by')[1].url.searchParams.get('usernames'), 'ana');
+});
+
+test('names never use up the day, and never get in the way of the posts', async (t) => {
+  const w = await world(t, [post(1, 'gm')]);
+  w.wanted = Array.from({ length: 400 }, (_, i) => `p${i}`);
+  for (let i = 0; i < 4; i += 1) { await w.ask(); w.later(6 * 60_000); }
+  assert.deepEqual(w.to('/2/users/by').map((c) => c.url.searchParams.get('usernames').split(',').length), [100, 48], 'half the day is kept for listening');
+  w.on = (url) => { if (String(url) === box.WANTED_URL) throw new Error('down'); };
+  w.posts.push(post(2, 'still there?'));
+  w.later(6 * 60_000);
+  assert.deepEqual((await w.ask(id(1))).items.map((p) => p.text), ['@officenoun still there?']);
 });
 
 test('when X says no it rests, and says why in a word', async (t) => {
