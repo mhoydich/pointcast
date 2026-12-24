@@ -53,7 +53,8 @@ async function world(t, posts = [], { expiresIn = 7_200_000 } = {}) {
       assert.ok(size >= 5 && size <= 100);
       const all = w.posts.filter((p) => BigInt(p.id) > since).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? 1 : -1));
       const data = all.slice(from, from + size);
-      return reply({ ...(data.length ? { data } : {}), meta: { result_count: data.length, ...(from + size < all.length ? { next_token: String(from + size) } : {}) } });
+      assert.equal(url.searchParams.get('expansions'), 'attachments.media_keys');
+      return reply({ ...(data.length ? { data } : {}), ...(w.media ? { includes: { media: w.media } } : {}), meta: { result_count: data.length, ...(from + size < all.length ? { next_token: String(from + size) } : {}) } });
     }
     if (url.pathname === '/2/users') return reply({ data: url.searchParams.get('ids').split(',').map((n) => ({ id: n, username: `friend${n}`, name: `Friend ${n}`,
       description: 'likes trains', created_at: '2019-01-01T00:00:00.000Z', public_metrics: { tweet_count: 10, followers_count: 3 } })) });
@@ -263,4 +264,20 @@ test('nothing goes when the inbox has not been read for six hours', async (t) =>
   w.later(desk.RETRY_AFTER_MS + 1);
   assert.equal((await w.run()).sent, true);
   assert.equal((await desk.status(w.env, desk.io)).lookedAt, new Date(w.clock).toISOString());
+});
+
+test('a picture somebody sends comes along with their post, and only from X itself', async (t) => {
+  const w = await world(t, [post(1, 'spotted', '501', { attachments: { media_keys: ['3_1', '7_2', '3_3', '3_404'] } }), post(2, 'no picture here')]);
+  w.media = [
+    { media_key: '3_1', type: 'photo', url: 'https://pbs.twimg.com/media/AbC-123_x.jpg', alt_text: 'an ad, in the wild' },
+    { media_key: '7_2', type: 'video', preview_image_url: 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/still.jpg' },
+    { media_key: '3_3', type: 'photo', url: 'https://pbs.twimg.com.example.org/media/no.jpg' },
+  ];
+  const got = await w.ask();
+  assert.deepEqual(got.items[0].pictures, [
+    { type: 'photo', url: 'https://pbs.twimg.com/media/AbC-123_x.jpg', alt: 'an ad, in the wild' },
+    { type: 'video', url: 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/still.jpg', alt: null },
+  ]);
+  assert.ok(!('pictures' in got.items[1]));
+  assert.equal(got.estimatedReadUsd24h, 2 * box.PRICE_USD.post + 2 * box.PRICE_USD.person);
 });

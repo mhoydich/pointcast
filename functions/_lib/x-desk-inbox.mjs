@@ -80,12 +80,23 @@ export const spent = async (db, io) => await store.total(db, 'read-spend:', io.n
 /** How many more of these the day's limit has room for. */
 export const room = async (db, io, price) => Math.floor((micro(MAX_READ_USD_PER_DAY) - micro(await spent(db, io))) / micro(price));
 
-function tidy(post) {
+/** What somebody attached: only pictures and stills that X itself serves, four at most, with the words they gave them. */
+function seen(post, media) {
+  const keys = Array.isArray(post.attachments?.media_keys) ? post.attachments.media_keys : [];
+  return keys.map((key) => media.get(key)).filter(Boolean).slice(0, 4).flatMap((m) => {
+    const url = m.url ?? m.preview_image_url;
+    if (typeof url !== 'string' || !/^https:\/\/pbs\.twimg\.com\/[\w/.-]+(?:\?[\w=&]*)?$/u.test(url)) return [];
+    return [{ type: String(m.type ?? 'photo').slice(0, 20), url, alt: typeof m.alt_text === 'string' ? m.alt_text.slice(0, 1000) : null }];
+  });
+}
+
+function tidy(post, media) {
   const linked = (type) => post.referenced_tweets?.find((r) => r?.type === type && isId(r.id))?.id;
   const text = String(post.note_tweet?.text ?? post.text ?? '').slice(0, 4000);
+  const pictures = seen(post, media);
   return { id: post.id, by: isId(post.author_id) ? post.author_id : null, at: post.created_at ?? null, text,
     lang: post.lang ?? null, thread: isId(post.conversation_id) ? post.conversation_id : null,
-    to: linked('replied_to') ?? null, quotes: linked('quoted') ?? null };
+    to: linked('replied_to') ?? null, quotes: linked('quoted') ?? null, ...(pictures.length ? { pictures } : {}) };
 }
 
 /** X said no. Rest a while and say why in one word; nothing from X's answer is passed on. */
@@ -116,14 +127,17 @@ export async function readNew(env, io) {
     const left = await room(db, io, PRICE_USD.post);
     if (left < 5) { if (page === 0) return 'read_limit'; break; }       // five is the fewest X will return
     const query = new URLSearchParams({ since_id: since, max_results: String(Math.min(100, left)),
-      'tweet.fields': 'author_id,conversation_id,created_at,lang,note_tweet,referenced_tweets', ...(next ? { pagination_token: next } : {}) });
+      'tweet.fields': 'attachments,author_id,conversation_id,created_at,lang,note_tweet,referenced_tweets',
+      // Pictures come along with the post; X prices posts and people, not what is attached to them.
+      expansions: 'attachments.media_keys', 'media.fields': 'alt_text,preview_image_url,type,url', ...(next ? { pagination_token: next } : {}) });
     const response = await call(io, `https://api.x.com/2/users/${ACCOUNT_ID}/mentions?${query}`, { headers }, 15_000);
     if (!response.ok) { const why = await rest(db, io, response); if (page === 0) return why; break; }
     if (page === 0) await store.write(db, 'mail-ok', String(io.now()));
     const body = await response.json().catch(() => null);
     const found = (Array.isArray(body?.data) ? body.data : []).filter((p) => isId(p?.id));
     if (found.length) await spend(db, io, found.length * PRICE_USD.post);
-    posts.push(...found.map(tidy));
+    const media = new Map((Array.isArray(body?.includes?.media) ? body.includes.media : []).map((m) => [m?.media_key, m]));
+    posts.push(...found.map((post) => tidy(post, media)));
     next = typeof body?.meta?.next_token === 'string' ? body.meta.next_token : null;
     if (!next) break;
   }
