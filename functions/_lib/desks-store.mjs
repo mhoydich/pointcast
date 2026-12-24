@@ -281,7 +281,8 @@ export async function seen(db, n, hash) {
 
 /** From one desk to another. There are no words in it, so there's nothing to check. */
 export async function wave(db, ip, n, to) {
-  if (n === to || !await db.prepare('SELECT n FROM desks WHERE n = ?').bind(to).first()) return { why: 'number' };
+  const there = (await heldDesks()).has(to) || await db.prepare('SELECT n FROM desks WHERE n = ?').bind(to).first();
+  if (n === to || !there) return { why: 'number' };
   const before = await db.prepare('SELECT at FROM desk_waves WHERE to_n = ? AND from_n = ?').bind(to, n).first();
   const now = seconds();
   if (before && now - before.at < WAVE_GAP) return null;

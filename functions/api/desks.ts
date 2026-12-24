@@ -104,7 +104,10 @@ async function write(request: Request, env: Env) {
   let refused: { why: string } | null = null;
   if (act === 'change') refused = await store.change(db, ip, n, hash, desk);
   else if (act === 'leave') refused = await store.leave(db, n, hash);
-  else if (act === 'in') await store.seen(db, n, hash);
+  else if (act === 'in') {
+    await store.seen(db, n, hash);
+    return json({ ok: true, n, waves: await store.waves(db, n) });
+  }
   else if (act === 'wave') {
     const no_ = await store.wave(db, ip, n, to!);
     return no_ ? no(no_.why) : json({ ok: true, n, to });
