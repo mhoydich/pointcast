@@ -60,6 +60,19 @@ test('one person has one name, and nobody posts by being typed into the commerci
   assert.equal(name('name000003'), 'A visitor');
 });
 
+test('an address left on the order form is gray thread, and somebody writing in that room is still a person', () => {
+  const at = '2026-12-24T17:00:00Z', base = { at, kind: 'note', to: '#holiday-special' };
+  const c = loom.fill([
+    { ...base, id: 'm_order00001', body: 'order: 9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', from: { name: 'guest 9xQe', kind: 'human' } },
+    { ...base, id: 'm_order00002', body: 'order: 4Nd1mYw1rBqf2kq8nT8g6bT9C5kM9m1YzZ7b3o6sZ9xK', from: { name: 'guest 4Nd1', kind: 'human' } },
+    { ...base, id: 'm_order00003', body: 'thank you, mine got here', from: { name: 'somebody', kind: 'human' } },
+  ], 360);
+  const from = (id) => c.names[c.N[c.I.indexOf(id)]].slice(0, 2);
+  assert.deepEqual(from('order00001'), ['An order', 2]);
+  assert.deepEqual(from('order00002'), ['An order', 2]);
+  assert.deepEqual(from('order00003'), ['somebody', 0]);
+});
+
 test('days change at midnight in El Segundo, summer and winter', () => {
   const at = (s) => loom.dayOf(Date.parse(s) / 1000);
   assert.equal(at('2026-12-23T07:59:00Z') + 1, at('2026-12-23T08:01:00Z'));
