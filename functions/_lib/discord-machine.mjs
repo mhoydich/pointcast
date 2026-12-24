@@ -1,0 +1,261 @@
+// The office's Discord machine: six slash commands, answered from a signed POST.
+// No database, nothing kept, nothing logged about who asked. What somebody typed only ever comes back as text.
+// Pictures live in the Office Noun site repo, under public/machine/. The commands are registered from there too
+// (mhoydich/officenoun, data/discord.json), so a new command needs both.
+
+import { DISCORD_PUBLIC_KEY } from './discord-key.mjs';
+
+export const PICTURES = 'https://officenoun.xyz/machine/';
+export const LIVE_NOW = 'https://live.officenoun.pages.dev/live/now';
+export const CHANNEL = 'https://officenoun.xyz/live';
+export const MAX = { who: 60, what: 200, thing: 80, how: 80 };
+const COLOR = { navy: 0x13204d, sun: 0xffb81f, coral: 0xff5f3f, mint: 0x79d3bd };
+const MAX_BODY = 32 * 1024;
+
+export const DICE = {
+  '1-1': "snake eyes. the stapler saw it and won't say anything.", '1-2': 'three. you may leave three minutes early.',
+  '1-3': 'four. one for each leg of the chair.', '1-4': 'five. there were five donuts. there are four.',
+  '1-5': 'six. somebody says "good question" to you today.', '1-6': 'seven. you get the window seat.',
+  '2-2': 'double two. a cup in each hand. use your elbow for the door.', '2-3': 'five. high.',
+  '2-4': 'six. half a dozen donuts, in the kitchen, unattended.', '2-5': 'seven. the printer works first time.',
+  '2-6': "eight. the wifi password's on the fridge.", '3-3': "double three. take the stairs, it's only three.",
+  '3-4': "seven. there's still cake.", '3-5': "eight. you're excused from the eight o'clock. there wasn't one.",
+  '3-6': "nine. that's when we open. no rush.", '4-4': 'double four. your chair goes down slowly, by itself, all day.',
+  '4-5': 'nine. one for each life. spend one on a nap.', '4-6': 'ten. out of ten.',
+  '5-5': "double five. that's a high ten.", '5-6': "eleven. that's one more than you needed.",
+  '6-6': 'boxcars. somebody ring the bell.',
+};
+
+// Each one is baked into fortune-NN.jpg, so this list only grows at the end, with a new picture for each.
+export const FORTUNES = [
+  'the meeting will end early. act normal.',
+  'a chair you like is about to be free.',
+  'the printer has decided you are all right.',
+  'someone saved you the corner piece.',
+  'you will find the pen. it was in your hand.',
+  'the next email can wait. it told us.',
+  'your mug is exactly where you left it.',
+  'a small task will finish itself while you stretch.',
+  'the elevator is already on your floor.',
+  'you will say the right thing, then stop talking.',
+  'the good stapler returns to those who wait.',
+  'nobody noticed. keep walking.',
+  'your plant is rooting for you.',
+  'a window seat opens up this week.',
+  'the file is in the second place you look.',
+  'today you may use the nice tape.',
+  'somebody liked the thing you made.',
+  'the coffee is still warm. barely. enough.',
+  'you are allowed to close that tab.',
+  'the question you were afraid to ask is a good one.',
+  'lunch will be better than planned.',
+  'a coworker will hold the door. let them.',
+  'the draft is fine. send the draft.',
+  'your desk will be clean for almost an hour.',
+  'the reply you want is being typed slowly.',
+  'you can leave the party when you like.',
+  'a short walk has been approved.',
+  'the cord you need is in the drawer of cords.',
+  'your socks were a strong choice.',
+  'one of your ideas is better than you think.',
+  'the fan is pointed at you on purpose.',
+  'it was not a reply all. breathe.',
+  'you will get the last clean fork.',
+  'the thing can be done on monday.',
+  'someone is glad you came in.',
+  'the sticky note still sticks.',
+];
+
+export const REASONS = [
+  'it holds still when asked.', 'the corners are doing their best.', 'it has never once sent an email.',
+  'we have seen better. we have seen it from here.', 'it matches nothing, confidently.', 'it would be missed, a little.',
+  'it does the job and does not bring it up.', 'the color was a decision.', 'it wobbles, but with purpose.',
+  'nobody knows who ordered it.', 'it fits in the drawer. that counts.', 'it has the energy of a tuesday.',
+  'it was here before us and it shows.', 'it is mostly the shape it should be.', 'the stapler spoke well of it.',
+  'it squeaks once, then behaves.', 'we would not move it for anyone.', 'it looks better from across the room.',
+  'it came with no instructions and needed none.', 'it takes up exactly one spot.', 'it has a small flaw and no plans to fix it.',
+  'it is good near a window.', 'the intern is very attached to it.', 'it has been borrowed and returned. rare.',
+  'it smells faintly of the supply closet.', 'it is trying. you can tell.', 'we tested it by looking at it.',
+  'it would survive the move.',
+];
+
+const MOODS = [
+  [/\b(tired|sleepy|exhausted|drained|beat)\b/, 'noted. the couch is free and nobody is timing you.'],
+  [/\b(sad|down|bad|rough|awful|terrible|lonely|low|blue)\b/, "noted. that's a heavy one. there's a chair here as long as you want it."],
+  [/\b(busy|swamped|stressed|overwhelmed|anxious|frazzled)\b/, 'noted. one thing, then the next thing. the rest can stand in line.'],
+  [/\b(angry|mad|annoyed|grumpy|frustrated|irritated)\b/, 'noted. the old printer is out back if you need somebody to glare at.'],
+  [/\b(bored|meh|flat|whatever)\b/, 'noted. the paperclips need sorting by personality.'],
+  [/\b(hungry|starving|snacky)\b/, 'noted. check the kitchen. act surprised.'],
+  [/\b(happy|good|great|fine|excited|glad|proud|calm|ok|okay)\b/, 'noted. we will try not to disturb it.'],
+];
+const MOOD_ANY = ['noted. it goes on the board.', 'noted. we have filed it under today.', 'noted. the desk next to you says same.', 'noted. that is a real one.'];
+const CRISIS = /\b(suicid\w*|kill (?:myself|me)|end (?:it all|my life)|want(?:ing)? to die|wanna die|self.?harm|hurt(?:ing)? myself)\b/i;
+export const CRISIS_LINE = "that sounds really heavy, and you shouldn't have to hold it alone. please reach someone now: in the us, call or text 988. anywhere else, your local emergency number. a person you trust counts too.";
+
+export const REFUSAL = 'we only do things. try a chair.';
+
+/** Words somebody typed, made safe to say back: no pings, no links, no formatting, no invisible characters. */
+export function clean(value, max) {
+  let s = String(value ?? '').normalize('NFC')
+    .replace(/<a?:(\w+):\d+>/g, '$1')                 // custom emoji keep their name
+    .replace(/<(?:@[!&]?|#)\d+>/g, ' ')               // member, role and channel mentions
+    .replace(/<\/[^>]*:\d+>|<t:[^>]*>|<id:[^>]*>/g, ' ')
+    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+    .replace(/@+\s*(everyone|here)\b/gi, ' ')
+    .replace(/[@＠]/g, '')
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/gi, '(link)')
+    .replace(/\b(?:www\.|discord\.gg\/|discord(?:app)?\.com\/invite\/)\S*/gi, '(link)')
+    .replace(/\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|xyz|io|gg|co|app|me|ru|ly|fun|link)\b(?:\/\S*)?/gi, '(link)')
+    .replace(/\s+/g, ' ').trim();
+  const chars = [...s];
+  if (chars.length > max) s = chars.slice(0, max - 1).join('').trimEnd() + '…';
+  return s.replace(/[\\*_~`|>\[\]()#<:-]/g, '\\$&');
+}
+
+const PEOPLE = new Set(('me myself you yourself u he him she her they them we us everyone everybody someone somebody anyone nobody '
+  + 'person people human guy girl man woman boy lady dude boss manager intern coworker colleague teacher doctor nurse neighbor neighbour '
+  + 'mom mum dad mother father parent parents brother sister wife husband son daughter kid kids baby child friend girlfriend boyfriend partner '
+  + 'roommate landlord ex ceo president mayor senator king queen pope').split(' '));
+const NAMES = new Set(('james john robert michael mike william david richard joseph thomas charles chris christopher daniel matthew anthony '
+  + 'steven andrew paul joshua kevin brian george timothy jason jeff jeffrey ryan jacob gary nicholas eric stephen larry justin scott brandon '
+  + 'benjamin samuel sam alex alexander tyler aaron jose adam nathan henry peter pete zach kyle noah ethan jeremy sean '
+  + 'mary patricia jennifer linda elizabeth barbara susan jessica sarah karen lisa nancy sandra ashley emily michelle amanda melissa '
+  + 'stephanie rebecca laura helen amy anna angela ruth brenda nicole katherine emma samantha rachel janet maria heather diane julie '
+  + 'olivia sophia taylor').split(' '));
+// public figures people will try anyway
+const FAMOUS = new Set('elon musk trump biden obama beyonce kanye zuckerberg bezos satoshi vitalik'.split(' '));
+const COINS = new Set(('coin coins memecoin shitcoin altcoin token tokens crypto cryptocurrency bitcoin btc ethereum eth solana doge dogecoin '
+  + 'shib pepe bonk wif xrp ada usdc usdt stablecoin tezos xtz tez nft nfts').split(' '));
+const SMALL = new Set(['a', 'an', 'the', 'my', 'your', 'our', 'this', 'that', 'his', 'their', 'some', 'old', 'new']);
+
+/** True for anything that looks like a person or a coin. A guess, on purpose a cautious one. */
+export function notAThing(raw) {
+  const s = String(raw ?? '');
+  if (/<@[!&]?\d+>|(^|\s)[@＠]\w|@(everyone|here)/i.test(s)) return true;
+  if (/\$[a-z]{2,}/i.test(s) || /\b0x[0-9a-f]{20,}\b/i.test(s) || /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/.test(s)) return true;
+  if (/^\s*(mr|mrs|ms|dr|prof)\.?\s+\p{L}/iu.test(s)) return true;
+  const words = s.toLowerCase().replace(/[’']/g, "'").match(/[\p{L}\p{N}']+/gu) || [];
+  if (!words.length) return false;
+  const bare = words.map((w) => w.replace(/'s$/, ''));
+  if (bare.some((w) => COINS.has(w)) || /\boffice\s?noun\b/i.test(s)) return true;
+  // the head of the phrase decides: "my boss" is a person, "my boss's chair" is a chair
+  const head = words[words.length - 1].replace(/'s$/, '');
+  if (PEOPLE.has(head)) return true;
+  const first = words.findIndex((w) => !SMALL.has(w));
+  if (first >= 0 && PEOPLE.has(words[first]) && /^(from|in|who|at|next|over)$/.test(words[first + 1] || '')) return true;
+  // a first name on its own, or with a surname. "sam's mug" is still a mug.
+  return words.length <= 3 && words.some((w, i) => (NAMES.has(w.replace(/'s$/, '')) || FAMOUS.has(w.replace(/'s$/, ''))) && !(w.endsWith("'s") && i < words.length - 1));
+}
+
+/** A whole number from 0 to n-1 from the system's randomness, with no lean. */
+export function pick(n, fill = (a) => crypto.getRandomValues(a)) {
+  const limit = Math.floor(0x100000000 / n) * n;
+  const a = new Uint32Array(1);
+  do { fill(a); } while (a[0] >= limit);
+  return a[0] % n;
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const embed = (title, description, picture, color) => ({ title, description, color, image: { url: PICTURES + picture } });
+export const reply = (e, { quiet = false } = {}) => ({
+  type: 4,
+  data: { embeds: [e], allowed_mentions: { parse: [] }, ...(quiet ? { flags: 64 } : {}) },
+});
+
+export function starLine(halves) {
+  const full = Math.floor(halves / 2), half = halves % 2;
+  return '★'.repeat(full) + (half ? '½' : '') + '☆'.repeat(5 - full - half);
+}
+
+async function whatIsOn(fetcher) {
+  const down = embed('the channel', `the channel isn't answering. it's probably still on. ${CHANNEL}`, 'on.jpg', COLOR.navy);
+  try {
+    const res = await fetcher(LIVE_NOW, { signal: AbortSignal.timeout(1800), headers: { accept: 'application/json' } });
+    if (!res.ok) return down;
+    const show = await res.json();
+    const title = clean(show?.title, 120).toLowerCase();
+    if (!title) return down;
+    const lines = [`on now: ${title}.`];
+    const line = clean(show?.now?.line, 160).toLowerCase();
+    if (line) lines.push(line);
+    const next = Array.isArray(show.guide) ? show.guide.find((g) => Date.parse(g?.at) > Date.now()) : null;
+    if (next) lines.push(`next: ${clean(next.title, 120).toLowerCase()}${next.local ? `, ${clean(next.local, 20)} el segundo time` : ''}.`);
+    lines.push(CHANNEL);
+    return embed('the channel', lines.join('\n'), 'on.jpg', COLOR.navy);
+  } catch {
+    return down;
+  }
+}
+
+/** The answer to one slash command. `interaction` is Discord's object; only the command name and options are read. */
+export async function command(interaction, { fetcher = fetch, random = pick } = {}) {
+  const name = interaction?.data?.name;
+  const opts = Object.fromEntries((interaction?.data?.options || []).map((o) => [o.name, o.value]));
+  if (name === 'dice') {
+    const [a, b] = [random(6) + 1, random(6) + 1].sort((x, y) => x - y);
+    return reply(embed(`${a} and ${b}`, DICE[`${a}-${b}`], `dice-${a}-${b}.jpg`, COLOR.coral));
+  }
+  if (name === 'fortune') {
+    const i = random(FORTUNES.length);
+    return reply(embed('a fortune', FORTUNES[i], `fortune-${pad(i + 1)}.jpg`, COLOR.sun));
+  }
+  if (name === 'rate') {
+    const thing = clean(opts.thing, MAX.thing);
+    if (notAThing(opts.thing)) return reply(embed('no rating', REFUSAL, 'rate.jpg', COLOR.navy));
+    if (!thing) return reply(embed('no rating', 'we need a thing. try a chair.', 'rate.jpg', COLOR.navy));
+    const halves = random(9) + 2;
+    return reply(embed(`${starLine(halves)}  ${halves / 2} of 5`, `${thing.toLowerCase()}\n${REASONS[random(REASONS.length)]}`, 'rate.jpg', COLOR.mint));
+  }
+  if (name === 'mood') {
+    const raw = String(opts.how ?? '');
+    if (CRISIS.test(raw.replace(/’/g, "'"))) return reply(embed('hey', CRISIS_LINE, 'mood.jpg', COLOR.mint), { quiet: true });
+    const how = clean(raw, MAX.how);
+    const match = MOODS.find(([re]) => re.test(raw.toLowerCase()) && !/\b(not|no|never)\b|n't\b/i.test(raw));
+    const answer = match ? match[1] : MOOD_ANY[random(MOOD_ANY.length)];
+    return reply(embed('mood board', how ? `${how.toLowerCase()}\n${answer}` : answer, 'mood.jpg', COLOR.mint));
+  }
+  if (name === 'kudos') {
+    const who = clean(opts.who, MAX.who) || 'somebody';
+    const what = clean(opts.what, MAX.what) || 'being here';
+    return reply(embed('kudos', `to ${who}, for ${what}\nit goes on the fridge.`, 'kudos.jpg', COLOR.sun));
+  }
+  if (name === 'what-is-on') return reply(await whatIsOn(fetcher));
+  return reply(embed('hm', "the machine doesn't know that one.", 'rate.jpg', COLOR.navy), { quiet: true });
+}
+
+const bytes = (hex) => (typeof hex === 'string' && hex.length % 2 === 0 && /^[0-9a-f]+$/i.test(hex))
+  ? Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16)) : null;
+
+/** Discord's signature: Ed25519 over the timestamp followed by the body exactly as it arrived. */
+export async function verify(publicKeyHex, signatureHex, timestamp, body) {
+  const key = bytes(String(publicKeyHex || '').trim()), sig = bytes(signatureHex);
+  if (!key || key.length !== 32 || !sig || sig.length !== 64 || !timestamp) return false;
+  try {
+    const imported = await crypto.subtle.importKey('raw', key, { name: 'Ed25519' }, false, ['verify']);
+    const head = new TextEncoder().encode(timestamp);
+    const message = new Uint8Array(head.length + body.length);
+    message.set(head); message.set(body, head.length);
+    return await crypto.subtle.verify({ name: 'Ed25519' }, imported, sig, message);
+  } catch {
+    return false;
+  }
+}
+
+const json = (value, status = 200) => new Response(JSON.stringify(value), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+
+export async function handle(request, env, deps) {
+  if (request.method !== 'POST') return json({ error: 'post only' }, 405);
+  if (Number(request.headers.get('content-length')) > MAX_BODY) return json({ error: 'too big' }, 413);
+  const body = new Uint8Array(await request.arrayBuffer());
+  if (body.length > MAX_BODY) return json({ error: 'too big' }, 413);
+  const key = env?.DISCORD_PUBLIC_KEY || (deps?.publicKey ?? DISCORD_PUBLIC_KEY);
+  const ok = await verify(key, request.headers.get('x-signature-ed25519'), request.headers.get('x-signature-timestamp'), body);
+  if (!ok) return json({ error: 'bad signature' }, 401);
+  let interaction;
+  try { interaction = JSON.parse(new TextDecoder().decode(body)); } catch { return json({ error: 'bad body' }, 400); }
+  if (interaction?.type === 1) return json({ type: 1 });
+  if (interaction?.type === 2) return json(await command(interaction, deps));
+  return json({ error: 'not a command' }, 400);
+}
