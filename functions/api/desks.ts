@@ -4,7 +4,7 @@
  * welcome. Rules in _lib/desks.mjs, D1 (AUTH_DB) in _lib/desks-store.mjs.
  * Nothing is logged, and the ip is only ever hashed with a salt that lasts a day.
  */
-import { MAX_BODY, TOTAL, beside, isKept, parseNumber, readDesk } from '../_lib/desks.mjs';
+import { MAX_BODY, TOTAL, beside, parseNumber, readDesk } from '../_lib/desks.mjs';
 import * as store from '../_lib/desks-store.mjs';
 
 type Env = { AUTH_DB?: D1Database };
@@ -81,7 +81,10 @@ async function write(request: Request, env: Env) {
     desk = readDesk(body);
     if (!desk.ok) return no(desk.why as string);
   }
-  if (act === 'sit' && isKept(n)) return no('kept');
+  if (act === 'sit') {
+    const why = await store.spokenFor(n);
+    if (why) return no(why);
+  }
   let to: number | null = null;
   if (act === 'move') {
     to = parseNumber(body.to);
@@ -102,7 +105,8 @@ async function write(request: Request, env: Env) {
   else if (act === 'leave') refused = await store.leave(db, n, hash);
   else if (act === 'in') await store.seen(db, n, hash);
   else if (to !== n) {
-    if (isKept(to!)) return no('kept');
+    const why = await store.spokenFor(to!);
+    if (why) return no(why);
     refused = await store.move(db, ip, n, hash, to);
   }
   return refused ? no(refused.why) : json({ ok: true, n: to ?? n });

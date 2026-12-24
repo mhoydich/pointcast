@@ -37,7 +37,7 @@ function world(t) {
   t.mock.method(store.io, 'now', () => w.clock);
   t.mock.method(store.io, 'fetch', async (url) => {
     if (w.fail) throw new Error('down');
-    if (String(url) === 'https://officenoun.xyz/desks/kept.json') { w.asked = (w.asked ?? 0) + 1; return new Response(JSON.stringify({ kept: w.kept ?? {} })); }
+    if (String(url) === 'https://officenoun.xyz/desks/kept.json') { w.asked = (w.asked ?? 0) + 1; return new Response(JSON.stringify({ kept: w.kept ?? {}, ...(w.held ? { held: w.held } : {}) })); }
     assert.equal(String(url), 'https://officenoun.xyz/desks/hidden.json');
     return new Response(JSON.stringify({ hidden: w.hidden }));
   });
@@ -101,13 +101,13 @@ test('the first 999 have the names they came with', async (t) => {
   w.kept = { 5: 'VanExile', 6: 'Bo', 7: 42, 8: 'x'.repeat(90) };
   await w.sit(2000);
   assert.equal((await w.call('?n=2000')).desk.name, 'Sam');
-  assert.equal(w.asked, undefined, 'the list is only read for the first 999');
+  assert.equal(w.asked, 1);
   const five = await w.call('?n=5');
   assert.deepEqual([five.desk.name, five.desk.line, five.desk.thing, five.left, five.right.name], ['VanExile', '', 10, null, 'Bo']);
   assert.equal((await w.call('?n=7')).desk, null);
   assert.equal((await w.call('?n=8')).desk.name.length, 40);
   assert.equal((await w.call('?n=constructor')).status, 400);
-  assert.equal(w.asked, 1);
+  assert.equal(w.asked, 1, 'one read does for a while');
   assert.deepEqual([(await w.sit(5)).why, (await w.sit(9)).why], ['kept', 'kept'], 'and nobody else can take one');
   w.hidden = [5];
   w.clock += 301_000;
@@ -284,4 +284,28 @@ test('a floor gives 4000 desks, lowest first', async (t) => {
   for (let n = 10_000; n < 14_000; n++) add.run(n);
   const r = await w.call('?floor=0');
   assert.deepEqual([r.desks.length, r.more, r.desks[0][0], r.desks[1][0]], [4000, true, 5000, 10_000]);
+});
+
+test('somebody said a number: the lamp is on, the name is on it, and nobody else can sit there', async (t) => {
+  const w = world(t);
+  w.held = { 4204269: ['mo', 1798121000], 4204271: ['Ana 🌙', 1798121060], 12: ['no', 1], 1000000000: ['no', 1], x: ['no', 1], 5000: 'no', 5001: ['  '], 5002: [7] };
+  const one = await w.call('?n=4204269');
+  assert.deepEqual(one.desk, { n: 4204269, name: 'mo', line: store.HELD_LINE, thing: 4204269 % 24, kind: 'person', at: 1798121000, in: 0 });
+  assert.equal(one.left, null);
+  assert.deepEqual((await w.call('?n=4204270')).left, { n: 4204269, name: 'mo' });
+  assert.deepEqual((await w.call('?n=4204270')).right, { n: 4204271, name: 'Ana 🌙' });
+  assert.deepEqual(await w.sit(4204269).then((r) => [r.status, r.why]), [409, 'taken']);
+  const mine = await w.sit(4204270, 'Sam');
+  assert.equal(mine.status, 201);
+  assert.deepEqual(await w.post({ do: 'move', n: 4204270, key: mine.key, to: 4204271 }).then((r) => [r.status, r.why]), [409, 'taken']);
+  const floor = await w.call('?floor=4');
+  assert.deepEqual(floor.desks.map((d) => [d[0], d[1]]), [[4204270, 'Sam'], [4204269, 'mo'], [4204271, 'Ana 🌙']]);
+  const all = await w.call('');
+  assert.equal(all.total, 3);
+  assert.deepEqual(all.floors, { 4: 3 });
+  for (const n of [12, 5000, 5001, 5002, 1000000000]) assert.equal((await w.call(`?n=${n}`)).desk, null, String(n));
+  w.hidden = [4204269];
+  store.forgetHidden();
+  assert.equal((await w.call('?n=4204269')).desk.name, 'somebody');
+  assert.equal((await w.call('?n=4204269')).desk.line, '');
 });

@@ -2,7 +2,7 @@
 // the primary key, and the floor's count changes in the same batch.
 // The desks table holds nothing about anybody's ip.
 import {
-  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, beside, floorOf,
+  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, THINGS, TOTAL, beside, floorOf, isKept,
 } from './desks.mjs';
 
 export const SCHEMA = [
@@ -54,20 +54,38 @@ export async function hiddenSet() {
   return hidden.set;
 }
 
-let kept = { at: -Infinity, names: {} };
-export function forgetKept() { kept = { at: -Infinity, names: {} }; }
+let kept = { at: -Infinity, names: {}, held: new Map() };
+export function forgetKept() { kept = { at: -Infinity, names: {}, held: new Map() }; }
 
 /** Names on the first 999 desks. If the list can't be read they are simply kept. */
 export async function keptNames() {
-  if (io.now() - kept.at < 300_000) return kept.names;
+  if (io.now() - kept.at < 120_000) return kept.names;
   kept.at = io.now();
   try {
     const res = await io.fetch(KEPT_URL, { signal: AbortSignal.timeout(2000) });
-    const names = res.ok ? (await res.json()).kept : null;
+    const file = res.ok ? await res.json() : null;
+    const names = file?.kept;
     if (names && typeof names === 'object' && !Array.isArray(names)) kept.names = names;
+    if (file?.held && typeof file.held === 'object') kept.held = readHeld(file.held);
   } catch { /* keep what we had */ }
   return kept.names;
 }
+
+/** {"4204269": ["mo", 1798121000]}: somebody said a number, so we turned the lamp on and wrote their name down. */
+function readHeld(list) {
+  const out = new Map();
+  for (const [k, v] of Object.entries(list)) {
+    const n = /^\d{4,10}$/.test(k) ? Number(k) : NaN;
+    if (!(n > KEPT_TOP && n < TOTAL) || !Array.isArray(v) || typeof v[0] !== 'string' || !v[0].trim()) continue;
+    out.set(n, { n, name: [...v[0].trim()].slice(0, 40).join(''), line: HELD_LINE, thing: n % THINGS, kind: 'person', at: Number.isInteger(v[1]) ? v[1] : 0, in: 0 });
+  }
+  return out;
+}
+export const HELD_LINE = 'said a number, so we turned the lamp on.';
+
+/** Desks we've lit for people who asked for them by number. Nobody else can sit there. */
+export async function heldDesks() { await keptNames(); return kept.held; }
+export const spokenFor = async (n) => (isKept(n) ? 'kept' : (await heldDesks()).has(n) ? 'taken' : null);
 
 const veil = (set, d) => (set.has(d.n) ? { ...d, name: 'somebody', line: '' } : d);
 
@@ -88,6 +106,10 @@ export async function totals(db) {
     floors[f.floor] = f.n;
     total += f.n;
   }
+  for (const n of (await heldDesks()).keys()) {
+    floors[floorOf(n)] = (floors[floorOf(n)] ?? 0) + 1;
+    total += 1;
+  }
   const here = await db.prepare('SELECT COUNT(*) AS n FROM desks WHERE seen > ?').bind(seconds() - IN_SECONDS).first();
   const latest = (await db.prepare('SELECT n, name, at FROM desks ORDER BY at DESC, n DESC LIMIT ?').bind(LATEST).all()).results
     .map((d) => veil(set, d)).map((d) => [d.n, d.name, d.at]);
@@ -98,9 +120,10 @@ export async function floor(db, f) {
   const set = await hiddenSet();
   const rows = (await db.prepare(`SELECT ${COLUMNS} FROM desks WHERE n >= ? AND n < ? ORDER BY n LIMIT ?`)
     .bind(f * 1_000_000, (f + 1) * 1_000_000, FLOOR_PAGE + 1).all()).results;
+  const lit = [...(await heldDesks()).values()].filter((d) => floorOf(d.n) === f && !rows.some((r) => r.n === d.n)).map((d) => veil(set, d));
   return {
     floor: f,
-    desks: rows.slice(0, FLOOR_PAGE).map((r) => show(set, r)).map((d) => [d.n, d.name, d.line, d.thing, d.kind, d.at, d.in]),
+    desks: [...rows.slice(0, FLOOR_PAGE).map((r) => show(set, r)), ...lit].map((d) => [d.n, d.name, d.line, d.thing, d.kind, d.at, d.in]),
     more: rows.length > FLOOR_PAGE,
   };
 }
@@ -112,13 +135,14 @@ export async function around(db, n) {
   const rows = (await db.prepare(`SELECT ${COLUMNS} FROM desks WHERE n IN (?, ?, ?)`).bind(n, left ?? -1, right ?? -1).all()).results;
   const early = (m) => m !== null && m >= 1 && m <= KEPT_TOP;
   const names = [n, left, right].some(early) ? await keptNames() : {};
+  const held = await heldDesks();
   const at = (m) => {
     if (early(m)) {
       const name = Object.hasOwn(names, m) && typeof names[m] === 'string' ? [...names[m]].slice(0, 40).join('') : '';
       return name ? veil(set, { n: m, name, line: '', thing: LUNCHBOX, kind: 'person', at: 0, in: 0 }) : null;
     }
     const row = rows.find((r) => r.n === m);
-    return row ? show(set, row) : null;
+    return row ? show(set, row) : held.has(m) ? veil(set, held.get(m)) : null;
   };
   return { desk: at(n), left: at(left), right: at(right) };
 }
