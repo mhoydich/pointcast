@@ -41,6 +41,18 @@ const shelf = (id) => id.padStart(20, '0');
 /** A Solana address in a post: the office wallet answers those and its receipt says who it was. */
 const HAS_SOLANA = /(?<![1-9A-HJ-NP-Za-km-z])(?!tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/u;
 
+/**
+ * "Stop", on its own or nearly, in the languages people write to us in. It errs towards stopping: a wrong guess
+ * costs one reply, and a missed one costs somebody their patience.
+ */
+const STOP = new RegExp(`^(?:(?:please|pls|just|ok|okay|hey|bot) )*(?:stop|stopp|unsubscribe|opt ?out|leave me alone|go away`
+  + `|(?:do not|don't|dont|stop|no more) (?:reply|replies|replying|tag|tagging|mention|mentioning|message|messaging|write|writing)(?: (?:to )?me)?`
+  + `|arrêtez?|para|pare|basta|berhenti|dừng(?: lại)?|стоп|хватит|(?:请)?(?:停|停止|停下来?|(?:不要|别)再?(?:回复?|打扰|艾特)我?)了?|やめて|그만)(?: (?:it|this|that|please|pls|now|replying|bot|me|all|thanks|thank|you))*$`, 'u');
+export function askedToStop(text) {
+  return STOP.test(text.normalize('NFKC').toLowerCase().replaceAll('’', "'").replace(/@\w{1,15}|https?:\/\/\S+/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/\s+/gu, ' ').trim());
+}
+
 const unbase64 = (value) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 
 /** Lock a value so only the holder of the private key can open it. */
@@ -84,13 +96,19 @@ async function rest(db, io, response) {
   return response.status === 429 ? 'rate_limited' : response.status === 402 ? 'no_credit' : [401, 403].includes(response.status) ? 'refused_by_x' : 'x_trouble';
 }
 
-async function readNew(env, io) {
+/** Read what's new, if it's time to. The timer that sends calls this first, so "stop" works with nobody at the desk. */
+export async function readNew(env, io) {
+  if (switchedOff(env)) return 'paused';
+  if (!configured(env)) return 'not_configured';
   const db = env.AUTH_DB;
+  await store.ensureSchema(db);
   if (await store.read(db, 'mail-cool', io.now())) return 'cooling_off';
   if (!await store.acquire(db, 'mail-gate', io.now(), READ_GAP_MS)) return 'too_soon';
   const access = await accessToken(env, io);
   if (!access) return 'not_connected';
   const headers = { Authorization: `Bearer ${access}` };
+  const owed = await unnamed(db, io);
+  if (owed.length) await meet(db, io, headers, [], owed);               // before the limit gets a say
   const since = await store.read(db, 'mail-since', io.now()) ?? START_ID;
   const posts = [];
   let next = null;
@@ -101,6 +119,7 @@ async function readNew(env, io) {
       'tweet.fields': 'author_id,conversation_id,created_at,lang,note_tweet,referenced_tweets', ...(next ? { pagination_token: next } : {}) });
     const response = await call(io, `https://api.x.com/2/users/${ACCOUNT_ID}/mentions?${query}`, { headers }, 15_000);
     if (!response.ok) { const why = await rest(db, io, response); if (page === 0) return why; break; }
+    if (page === 0) await store.write(db, 'mail-ok', String(io.now()));
     const body = await response.json().catch(() => null);
     const found = (Array.isArray(body?.data) ? body.data : []).filter((p) => isId(p?.id));
     if (found.length) await spend(db, io, found.length * PRICE_USD.post);
@@ -113,31 +132,47 @@ async function readNew(env, io) {
     posts.sort((a, b) => (shelf(a.id) < shelf(b.id) ? -1 : 1));
     const newest = posts.at(-1).id;
     await store.write(db, `mail:${shelf(newest)}`, JSON.stringify(posts), io.now() + KEEP_MS);
+    // Written down before the newest id is: if this dies in between, the posts are read again and nobody's "stop" is lost.
+    const asking = posts.filter((p) => p.by && p.by !== ACCOUNT_ID && askedToStop(p.text)).map((p) => p.by);
+    if (asking.length) await store.write(db, 'stop-unnamed', JSON.stringify([...new Set([...await unnamed(db, io), ...asking])]));
     await store.write(db, 'mail-since', newest);
-    await meet(db, io, headers, posts);
+    await meet(db, io, headers, posts, await unnamed(db, io));
   }
   return next ? 'read_some' : 'read';
 }
 
+/** People who said "stop" whose handle we don't know yet. The queue goes by handle, so the sender waits while there are any. */
+const unnamed = async (db, io) => JSON.parse(await store.read(db, 'stop-unnamed', io.now()) ?? '[]');
+
 const people = async (db, io) => JSON.parse(await store.read(db, 'mail-people', io.now()) ?? '{}');
 
-/** Look up people we have not met, except the ones the wallet will name for us. A person is paid for once a month. */
-async function meet(db, io, headers, posts) {
+/**
+ * Look up people we have not met, except the ones the wallet will name for us. A person is paid for once a month.
+ * Anybody who said "stop" goes first, limit or no limit, and is put on the stop list for good.
+ */
+async function meet(db, io, headers, posts, asked) {
   const known = await people(db, io);
+  const stop = async (id) => { if (known[id]?.handle) await store.write(db, `stop:${known[id].handle.toLowerCase()}`, id); };
   const met = (id) => known[id] && io.now() - known[id].met < KNOW_MS;
   const strangers = [...new Set(posts.filter((p) => p.by && p.by !== ACCOUNT_ID && !met(p.by) && !HAS_SOLANA.test(p.text)).map((p) => p.by))];
-  const ids = strangers.slice(0, Math.max(0, Math.min(MAX_PEOPLE, await room(db, io, PRICE_USD.person))));
+  for (const id of asked) if (met(id)) await stop(id);
+  const nameless = asked.filter((id) => !met(id)), first = nameless.slice(0, 80);
+  const ids = [...new Set([...first, ...strangers.filter((id) => !first.includes(id)).slice(0, Math.max(0, Math.min(MAX_PEOPLE, await room(db, io, PRICE_USD.person))))])];
+  await store.write(db, 'stop-unnamed', JSON.stringify(nameless));
   if (!ids.length) return;
   const query = new URLSearchParams({ ids: ids.join(','), 'user.fields': 'created_at,description,public_metrics' });
   const response = await call(io, `https://api.x.com/2/users?${query}`, { headers }, 15_000).catch(() => null);
-  if (!response?.ok) return;                                             // no names this time; the posts are safe
-  const found = ((await response.json().catch(() => null))?.data ?? []).filter((u) => isId(u?.id));
-  if (!found.length) return;
-  await spend(db, io, found.length * PRICE_USD.person);
+  const body = response?.ok ? await response.json().catch(() => null) : null;
+  if (!body) return;                                                     // no names this time; the posts are safe
+  const found = (body.data ?? []).filter((u) => isId(u?.id));
+  if (found.length) await spend(db, io, found.length * PRICE_USD.person);
   for (const u of found) {
     known[u.id] = { met: io.now(), handle: u.username, name: u.name, about: u.description ?? '', since: u.created_at ?? null,
       posts: u.public_metrics?.tweet_count ?? null, followers: u.public_metrics?.followers_count ?? null };
   }
+  // Whoever X has no name for has left. There's nobody there to bother.
+  for (const id of first) await stop(id);
+  await store.write(db, 'stop-unnamed', JSON.stringify(nameless.slice(80)));
   const recent = Object.entries(known).filter(([id]) => met(id)).sort((a, b) => b[1].met - a[1].met).slice(0, 2000);
   await store.write(db, 'mail-people', JSON.stringify(Object.fromEntries(recent)));
 }
@@ -147,7 +182,6 @@ export async function inbox(env, io, after = '0') {
   if (switchedOff(env)) return out;
   if (!configured(env)) return { ...out, reason: 'not_configured' };
   const db = env.AUTH_DB;
-  await store.ensureSchema(db);
   try { out.reason = await readNew(env, io); } catch { out.reason = 'x_trouble'; }
   const known = await people(db, io);
   const items = (await store.list(db, 'mail:', shelf(after), io.now())).flatMap((row) => JSON.parse(row.v))

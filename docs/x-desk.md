@@ -6,8 +6,8 @@ It sends what is in one public file, one reply at a time, each once.
 | Address | What it does |
 | --- | --- |
 | `/api/x-desk/connect` | Start connecting. Only @officenoun can finish. |
-| `/api/x-desk/run` | Send at most one waiting reply. Anyone may call it. |
-| `/api/x-desk/status` | Connected, paused, last 24 hours, last 20 results. Public. |
+| `/api/x-desk/run` | Read the inbox, then send at most one waiting reply. Anyone may call it. |
+| `/api/x-desk/status` | Connected, paused, when the inbox was last read, last 24 hours, last 20 results. Public. |
 | `/api/x-desk/inbox` | Who wrote to the account, locked so only the answering desk can read it. |
 
 ## Before switching it on: the label
@@ -77,8 +77,10 @@ No database step: the two tables (`x_desk_state`, `x_desk_items`, in `AUTH_DB`) 
 - `allow_link`: text with a link, or anything shaped like a domain, is refused unless this is exactly `true`
   (a link costs twenty times as much).
 
-`data/replies-stop.json` lists people who asked us to stop: `{ "handles": ["someone"] }`.
-Add a handle as soon as anyone asks; the desk that reads replies has to notice that, this sender does not.
+**"Stop" works by itself.** `/api/x-desk/run` reads the inbox before it sends. Anybody who writes "stop" to us, on its own or
+nearly, in any of the languages people write to us in (`askedToStop` in `functions/_lib/x-desk-inbox.mjs`), is never replied to
+again, whatever is in the queue and whether or not a desk is awake. Until X has told us that person's handle, nothing goes to anybody.
+`data/replies-stop.json` is for the ones only a person would catch: `{ "handles": ["someone"] }`. Add a handle as soon as anyone asks.
 If the file is missing the list is empty; if it cannot be read or parsed, nothing is sent.
 
 ## Stop it
@@ -91,6 +93,7 @@ If the file is missing the list is empty; if it cannot be read or parsed, nothin
 
 No timer: this repo has no cron pattern for Pages Functions, so **a desk calls `/api/x-desk/run`**.
 Each call sends at most 1; sends are at least 90 seconds apart; at most 60 in any 24 hours.
+It sends nothing if the inbox hasn't been read for six hours (`not_listening`), since somebody may have asked us to stop.
 It also stops at an **estimated $1.00 of X charges in any 24 hours**; status shows the estimate.
 The estimate counts every attempt at list price, so it can run high, and leaves out the unpriced media upload.
 Those numbers are constants at the top of `functions/_lib/x-desk.mjs`.
