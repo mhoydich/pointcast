@@ -137,6 +137,14 @@ It replaces reading the website with a browser. It uses the same sign-in and nee
 
 The sender and the inbox share one refresh token that works once, so refreshing is behind a lock (`token-gate`).
 
+## Counting: our own numbers
+
+`GET /api/x-desk/counts` answers with views, likes, replies, reposts, quotes and bookmarks for the posts listed in
+`data/counted.json` in the officenoun repo (`{"posts":[{"id":"…","what":"…"}]}`, at most 40), with a history for each.
+Nothing is taken from the request. It reads X at most once every five minutes, at $0.005 a post into the inbox's
+read ledger, and stops itself at $0.50 a day so the inbox always has budget left. `paidViews` and `organicViews`
+appear only if X lets the account's sign-in see them; if it refuses, only the public numbers are asked for, for a week.
+
 ## Why D1 and not KV
 
 A claim has to be atomic or two calls can send the same reply twice, and X's refresh token changes

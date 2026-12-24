@@ -73,12 +73,12 @@ export async function unlock(privateKey, locked) {
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
-async function spend(db, io, usd) {
+export async function spend(db, io, usd) {
   await store.write(db, `read-spend:${crypto.randomUUID()}`, String(micro(usd)), io.now() + 86_400_000);
 }
-const spent = async (db, io) => await store.total(db, 'read-spend:', io.now()) / 1e6;
+export const spent = async (db, io) => await store.total(db, 'read-spend:', io.now()) / 1e6;
 /** How many more of these the day's limit has room for. */
-const room = async (db, io, price) => Math.floor((micro(MAX_READ_USD_PER_DAY) - micro(await spent(db, io))) / micro(price));
+export const room = async (db, io, price) => Math.floor((micro(MAX_READ_USD_PER_DAY) - micro(await spent(db, io))) / micro(price));
 
 function tidy(post) {
   const linked = (type) => post.referenced_tweets?.find((r) => r?.type === type && isId(r.id))?.id;
