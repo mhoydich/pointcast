@@ -1,14 +1,19 @@
-// The office's Discord machine: six slash commands, answered from a signed POST.
-// No database, nothing kept, nothing logged about who asked. What somebody typed only ever comes back as text.
+// The office's Discord machine: eight slash commands and their buttons, answered from a signed POST.
+// Nothing is logged about who asked. Only /clock-in keeps anything: a date and two counts under a hash, and a
+// daily total, in KV. No name, no id, no server. What somebody typed only ever comes back as text.
 // Pictures live in the Office Noun site repo, under public/machine/. The commands are registered from there too
 // (mhoydich/officenoun, data/discord.json), so a new command needs both.
 
 import { DISCORD_PUBLIC_KEY } from './discord-key.mjs';
+import { BADGES } from './discord-badges.mjs';
 
 export const PICTURES = 'https://officenoun.xyz/machine/';
 export const LIVE_NOW = 'https://live.officenoun.pages.dev/live/now';
 export const CHANNEL = 'https://officenoun.xyz/live';
 export const MAX = { who: 60, what: 200, thing: 80, how: 80 };
+// Fixed on purpose, not BADGES.length: the modulo decides everybody's desk, so raising this moves people.
+export const DESKS = 120;
+export const KV_BUDGET_MS = 1500;
 const COLOR = { navy: 0x13204d, sun: 0xffb81f, coral: 0xff5f3f, mint: 0x79d3bd };
 const MAX_BODY = 32 * 1024;
 
@@ -187,10 +192,149 @@ async function whatIsOn(fetcher) {
   }
 }
 
-/** The answer to one slash command. `interaction` is Discord's object; only the command name and options are read. */
-export async function command(interaction, { fetcher = fetch, random = pick } = {}) {
-  const name = interaction?.data?.name;
+const userId = (interaction) => String(interaction?.member?.user?.id || interaction?.user?.id || '');
+
+async function sha256(text) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+}
+
+/** Which badge is theirs, 0 to DESKS-1. The same id always lands on the same one. Two can share. That's offices. */
+export async function deskFor(id) {
+  return new DataView((await sha256(`office-noun-desk:${id}`)).buffer).getUint32(0) % DESKS;
+}
+
+async function desk(id) {
+  const i = await deskFor(id);
+  const [head, job] = BADGES[i];
+  return reply(embed(`desk ${i + 1}`, `you're the one with ${head} for a head.\nyour job: ${job}.`, `badge-${String(i + 1).padStart(3, '0')}.jpg`, COLOR.navy));
+}
+
+const LA = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles', hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+});
+
+/** The office's clock: the time to show, and which day it counts as. A day starts at 4am in Los Angeles. */
+export function officeTime(now) {
+  const p = Object.fromEntries(LA.formatToParts(now).map((x) => [x.type, x.value]));
+  const hour = Number(p.hour);
+  // calendar arithmetic on the local date, so the daylight saving nights can't shift the line
+  const date = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) - (hour < 4 ? 1 : 0));
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  return { time: `${hour % 12 || 12}:${p.minute}`, today: iso(date), yesterday: iso(date - 86400000) };
+}
+
+// The first of each is the usual one.
+export const IN_PLAIN = [
+  "you're in. the coffee's down the hall.", "you're in. grab any chair.", "you're in. the door was open.",
+  "you're in. mind the box by the printer.", "you're in. nobody saw you arrive. very smooth.", "you're in. the kettle's on.",
+];
+export const FIRST_IN = [
+  "you're the first one in. the lights are on the left.", "you're the first one in. the coffee is yours to start.",
+  "you're the first one in. pick the good chair.", "you're the first one in. it's very quiet. enjoy it.",
+  "you're the first one in. the blinds are up to you.", "you're the first one in. the plants say morning.",
+];
+export const CAME_BACK = [
+  "we kept your chair.", "your mug is where you left it.", "the plant held your spot.",
+  "nobody touched your drawer.", "your sticky notes are still up.", "the stapler asked after you.",
+];
+export const ALREADY = [
+  "you're already in. sit down.", "you're already in. the clock heard you.", "you're already in. once is plenty.",
+  "you're already in. take your coat off.", "you're already in. we saw.", "you're already in. go get a coffee.",
+];
+const NTH = ['second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+
+const count = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+
+/** Reads and writes the two records. Says nothing about who: the key is a hash and the values are a date and counts. */
+async function punch(kv, id, { today, yesterday }) {
+  const key = `discord:clock:${[...(await sha256(`office-noun-clock:${id}`)).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  const dayKey = `discord:clock-day:${today}`;
+  const [me, day] = await Promise.all([kv.get(key, 'json'), kv.get(dayKey, 'json')]);
+  if (me?.last === today) return { already: true };
+  const run = me?.last === yesterday ? count(me.run) + 1 : 1;
+  // not atomic: two people in the same second can lose a count, which is fine
+  const n = count(day?.n) + 1;
+  await Promise.all([
+    kv.put(key, JSON.stringify({ last: today, run, days: count(me?.days) + 1 }), { expirationTtl: 40 * 86400 }),
+    kv.put(dayKey, JSON.stringify({ n }), { expirationTtl: 8 * 86400 }),
+  ]);
+  return { ever: !me, back: Boolean(me) && me.last !== yesterday, run, n };
+}
+
+async function clockIn(id, { kv, now, random, budget }) {
+  const when = officeTime(now);
+  let got = null;
+  if (kv && id) {
+    let timer;
+    try {
+      // one budget for all of it, so a slow store can't run past Discord's three seconds
+      got = await Promise.race([
+        punch(kv, id, when),
+        new Promise((resolve) => { timer = setTimeout(resolve, budget, null); }),
+      ]);
+    } catch {
+      got = null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const card = (text) => embed(when.time, text, 'clock.jpg', COLOR.mint);
+  const one = (list) => list[random(list.length)];
+  if (!got) return reply(card(one(IN_PLAIN)));
+  if (got.already) return reply(card(one(ALREADY)), { quiet: true });
+  const first = got.n === 1 ? one(FIRST_IN) : '';
+  if (got.ever) return reply(card(["you're in. that's your first day. the coffee's down the hall.", first].filter(Boolean).join('\n')));
+  const lines = [];
+  if (got.back) lines.push(`you're in. ${one(CAME_BACK)}`, first);
+  else lines.push(first || `you're in. ${got.n} of us today.`);
+  if (got.run > 1) lines.push(got.run <= 10 ? `${NTH[got.run - 2]} day in a row.` : `${got.run} days in a row.`);
+  return reply(card(lines.filter(Boolean).join('\n')));
+}
+
+const BUTTONS = {
+  dice: { what: 'dice', label: 'roll again', emoji: '🎲' },
+  fortune: { what: 'fortune', label: 'another cookie', emoji: '🥠' },
+  desk: { what: 'clock-in', label: 'clock in', emoji: '⏰' },
+};
+
+/** The answer to one slash command or button, with its button if it has one. Quiet answers keep their buttons quiet. */
+async function answer(name, interaction, quiet, deps) {
+  const res = await run(name, interaction, deps);
+  if (quiet) res.data.flags = 64;
+  if (Object.hasOwn(BUTTONS, name)) {
+    const { what, label, emoji } = BUTTONS[name];
+    res.data.components = [{ type: 1, components: [{ type: 2, style: 2, label, emoji: { name: emoji }, custom_id: `m:${what}${quiet ? ':q' : ''}` }] }];
+  }
+  return res;
+}
+
+const unknown = () => reply(embed('hm', "the machine doesn't know that one.", 'rate.jpg', COLOR.navy), { quiet: true });
+
+/** `interaction` is Discord's object; only the command name and options are read, plus the user's id for desk and clock. */
+export function command(interaction, deps) {
+  return answer(interaction?.data?.name, interaction, false, deps);
+}
+
+/** A press of `m:WHAT` or `m:WHAT:q` gives what /WHAT gives, and :q means only they see it. */
+export async function button(interaction, deps) {
+  const m = /^m:(dice|fortune|desk|clock-in|what-is-on)(:q)?$/.exec(String(interaction?.data?.custom_id));
+  if (!m) return unknown();
+  const res = await answer(m[1], interaction, Boolean(m[2]), deps);
+  // discord says who used a slash command but not who pressed a button, so a public answer says whose it is.
+  // allowed_mentions is empty, so it shows their name and pings nobody.
+  const id = userId(interaction);
+  if (!res.data.flags && /^\d{15,22}$/.test(id)) res.data.content = `<@${id}>`;
+  return res;
+}
+
+async function run(name, interaction, { fetcher = fetch, random = pick, kv, now = Date.now(), budget = KV_BUDGET_MS } = {}) {
   const opts = Object.fromEntries((interaction?.data?.options || []).map((o) => [o.name, o.value]));
+  if (name === 'desk') {
+    const id = userId(interaction);
+    return id ? desk(id) : unknown();
+  }
+  if (name === 'clock-in') return clockIn(userId(interaction), { kv, now, random, budget });
   if (name === 'dice') {
     const [a, b] = [random(6) + 1, random(6) + 1].sort((x, y) => x - y);
     return reply(embed(`${a} and ${b}`, DICE[`${a}-${b}`], `dice-${a}-${b}.jpg`, COLOR.coral));
@@ -220,7 +364,7 @@ export async function command(interaction, { fetcher = fetch, random = pick } = 
     return reply(embed('kudos', `to ${who}, for ${what}\nit goes on the fridge.`, 'kudos.jpg', COLOR.sun));
   }
   if (name === 'what-is-on') return reply(await whatIsOn(fetcher));
-  return reply(embed('hm', "the machine doesn't know that one.", 'rate.jpg', COLOR.navy), { quiet: true });
+  return unknown();
 }
 
 const bytes = (hex) => (typeof hex === 'string' && hex.length % 2 === 0 && /^[0-9a-f]+$/i.test(hex))
@@ -256,6 +400,8 @@ export async function handle(request, env, deps) {
   let interaction;
   try { interaction = JSON.parse(new TextDecoder().decode(body)); } catch { return json({ error: 'bad body' }, 400); }
   if (interaction?.type === 1) return json({ type: 1 });
-  if (interaction?.type === 2) return json(await command(interaction, deps));
+  const opts = { kv: env?.VISITS, ...deps };
+  if (interaction?.type === 2) return json(await command(interaction, opts));
+  if (interaction?.type === 3) return json(await button(interaction, opts));
   return json({ error: 'not a command' }, 400);
 }
