@@ -264,6 +264,11 @@ async function lookWanted(db, io, headers) {
     .map(([key, v]) => [key, io.now() - v.at < KEEP_MS ? v : { at: v.at, why: 'dropped', posts: [] }])), io.now() + KNOW_MS);
 }
 
+/** A look comes with how the post is doing; X doesn't charge extra for that. */
+const LOOK_FIELDS = { ...FIELDS, 'tweet.fields': `${FIELDS['tweet.fields']},public_metrics` };
+const doing = (m) => (m && typeof m === 'object' ? { counts: Object.fromEntries([['views', 'impression_count'], ['likes', 'like_count'], ['replies', 'reply_count'],
+  ['reposts', 'retweet_count'], ['quotes', 'quote_count'], ['bookmarks', 'bookmark_count']].map(([k, x]) => [k, Number.isInteger(m[x]) ? m[x] : null])) } : {});
+
 /** One question to X. If X says no here, that's this question's answer; it doesn't stop the desk hearing people. */
 async function look(db, io, headers, ask) {
   const left = Math.floor((micro(MAX_READ_USD_PER_DAY - KEEP_FOR_READING_USD) - micro(await spent(db, io))) / micro(PRICE_USD.post));
@@ -273,14 +278,14 @@ async function look(db, io, headers, ask) {
   if (!ids.length && (!query || query.length > 400)) return { why: 'nothing_asked', posts: [] };
   if (ids.length ? left < ids.length : most < 10) return null;           // ten is the fewest a search will return
   const response = ids.length
-    ? await call(io, `https://api.x.com/2/tweets?${new URLSearchParams({ ids: ids.join(','), ...FIELDS })}`, { headers }, 15_000)
-    : await call(io, `https://api.x.com/2/tweets/search/recent?${new URLSearchParams({ query, max_results: String(most), ...FIELDS })}`, { headers }, 15_000);
+    ? await call(io, `https://api.x.com/2/tweets?${new URLSearchParams({ ids: ids.join(','), ...LOOK_FIELDS })}`, { headers }, 15_000)
+    : await call(io, `https://api.x.com/2/tweets/search/recent?${new URLSearchParams({ query, max_results: String(most), ...LOOK_FIELDS })}`, { headers }, 15_000);
   if (!response.ok) return { why: `x_said_${response.status}`, posts: [] };
   const body = await response.json().catch(() => null);
   const found = (Array.isArray(body?.data) ? body.data : []).filter((p) => isId(p?.id));
   if (found.length) await spend(db, io, found.length * PRICE_USD.post);
   const media = new Map((Array.isArray(body?.includes?.media) ? body.includes.media : []).map((m) => [m?.media_key, m]));
-  return { posts: found.map((post) => tidy(post, media)) };
+  return { posts: found.map((post) => ({ ...tidy(post, media), ...doing(post.public_metrics) })) };
 }
 
 export async function inbox(env, io, after = '0', withNames = false, withLooks = false) {
