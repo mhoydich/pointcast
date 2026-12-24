@@ -10,7 +10,7 @@ export const MAX_PER_RUN = 1;
 export const MIN_GAP_MS = 45_000;
 export const MAX_PER_DAY = 400;
 /** Hard stop on the estimated X bill in any 24 hours. */
-export const MAX_SPEND_USD_PER_DAY = 7.50;
+export const MAX_SPEND_USD_PER_DAY = 12;
 /** docs.x.com pricing, 2026-12-23. The media upload itself has no listed price. */
 export const PRICE_USD = { reply: 0.010, replyWithLink: 0.200, altText: 0.005, userRead: 0.010 };
 export const REPEAT_WINDOW_MS = 7 * 86_400_000;

@@ -291,16 +291,16 @@ test('a link needs allow_link: true', async (t) => {
 });
 
 test('estimated spend stops at the daily limit and ages out', async (t) => {
-  const items = Array.from({ length: 39 }, (_, n) => item(n + 1, {
+  const items = Array.from({ length: 61 }, (_, n) => item(n + 1, {
     text: `${crypto.randomUUID()} officenoun.xyz/${crypto.randomUUID()}`, allow_link: true,
   }));
   const w = world(t, items);
   await connected(w);
-  // users/me at connect (0.01), then 0.20 a link reply: thirty-seven fit under 7.50, a thirty-eighth would not.
-  for (let n = 0; n < 37; n += 1) { assert.equal((await run(w)).sent, true); w.later(); }
+  // users/me at connect (0.01), then 0.20 a link reply: fifty-nine fit under 12.00, a sixtieth would not.
+  for (let n = 0; n < 59; n += 1) { assert.equal((await run(w)).sent, true); w.later(); }
   assert.equal((await run(w)).reason, 'spend_limit');
-  assert.equal((await status(w)).estimatedSpendUsd24h, 7.41);
-  assert.equal(w.tweets().length, 37);
+  assert.equal((await status(w)).estimatedSpendUsd24h, 11.81);
+  assert.equal(w.tweets().length, 59);
   w.later(86_400_000);
   assert.equal((await run(w)).sent, true);
 });
