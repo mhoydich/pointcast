@@ -76,7 +76,7 @@ function readHeld(list) {
   const out = new Map();
   for (const [k, v] of Object.entries(list)) {
     const n = /^\d{4,10}$/.test(k) ? Number(k) : NaN;
-    if (!(n > KEPT_TOP && n < TOTAL) || !Array.isArray(v) || typeof v[0] !== 'string' || !v[0].trim()) continue;
+    if (!(n > KEPT_TOP && n <= TOTAL) || !Array.isArray(v) || typeof v[0] !== 'string' || !v[0].trim()) continue;
     out.set(n, { n, name: [...v[0].trim()].slice(0, 40).join(''), line: HELD_LINE, thing: n % THINGS, kind: 'person', at: Number.isInteger(v[1]) ? v[1] : 0, in: 0 });
   }
   return out;

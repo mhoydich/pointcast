@@ -288,7 +288,7 @@ test('a floor gives 4000 desks, lowest first', async (t) => {
 
 test('somebody said a number: the lamp is on, the name is on it, and nobody else can sit there', async (t) => {
   const w = world(t);
-  w.held = { 4204269: ['mo', 1798121000], 4204271: ['Ana 🌙', 1798121060], 12: ['no', 1], 1000000000: ['no', 1], x: ['no', 1], 5000: 'no', 5001: ['  '], 5002: [7] };
+  w.held = { 4204269: ['mo', 1798121000], 4204271: ['Ana 🌙', 1798121060], 12: ['no', 1], 1000000001: ['no', 1], x: ['no', 1], 1000000000: ['bo', 1798121070], 5000: 'no', 5001: ['  '], 5002: [7] };
   const one = await w.call('?n=4204269');
   assert.deepEqual(one.desk, { n: 4204269, name: 'mo', line: store.HELD_LINE, thing: 4204269 % 24, kind: 'person', at: 1798121000, in: 0 });
   assert.equal(one.left, null);
@@ -301,9 +301,10 @@ test('somebody said a number: the lamp is on, the name is on it, and nobody else
   const floor = await w.call('?floor=4');
   assert.deepEqual(floor.desks.map((d) => [d[0], d[1]]), [[4204270, 'Sam'], [4204269, 'mo'], [4204271, 'Ana 🌙']]);
   const all = await w.call('');
-  assert.equal(all.total, 3);
-  assert.deepEqual(all.floors, { 4: 3 });
-  for (const n of [12, 5000, 5001, 5002, 1000000000]) assert.equal((await w.call(`?n=${n}`)).desk, null, String(n));
+  assert.equal(all.total, 4);
+  assert.deepEqual(all.floors, { 4: 3, 1000: 1 });
+  assert.deepEqual((await w.call('?floor=1000')).desks.map((d) => [d[0], d[1]]), [[1000000000, 'bo']], 'somebody always says a billion');
+  for (const n of [12, 5000, 5001, 5002]) assert.equal((await w.call(`?n=${n}`)).desk, null, String(n));
   w.hidden = [4204269];
   store.forgetHidden();
   assert.equal((await w.call('?n=4204269')).desk.name, 'somebody');
