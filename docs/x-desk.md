@@ -133,7 +133,7 @@ It replaces reading the website with a browser. It uses the same sign-in and nee
 - `reason` says what happened: `read`, `read_some` (there was more than we took), `too_soon`, `read_limit`, `cooling_off`,
   `rate_limited`, `no_credit`, `refused_by_x`, `x_trouble`, `not_connected`, `not_configured`, `paused`.
   Whatever it says, posts read earlier still come back.
-- It stops at an **estimated $4.00 of reading in any 24 hours**, apart from the sender's own limit. Set `X_DESK_OFF` to stop both. A busy night is about 200 posts, or $1.
+- It stops at an **estimated $5.50 of reading in any 24 hours**, apart from the sender's own limit. Set `X_DESK_OFF` to stop both. A busy night is about 200 posts, or $1.
 - `data/names-wanted.json` in the officenoun repository, `{"handles": ["…"]}`, asks for the names people go by ($0.010 each, once a month at most, a hundred at a time). They come back locked with `&names=1`, each with the account's id, so the desk can tell whose post is whose. Names stop with $1.50 of the day's reading left, so they can't keep the desk from hearing somebody.
 - `data/looks.json` in the officenoun repository, `{"asks": [{"key": "advent-24", "query": "from:somebody \"day 24\""}, {"key": "one-post", "ids": ["…"]}]}`, asks to see posts that don't mention us: up to 25 by id, or a search of the last week (`max` 10 to 25). $0.005 a post. Each key is asked once. Each post comes with how it's doing (views, likes, replies). They come back locked with `&looks=1` and are dropped after 48 hours. Looks share the names' budget, so they stop with $1.50 of the day's reading left. The list is public: it's what we read, so it's for things like a calendar's word of the day, not for keeping an eye on anybody.
 

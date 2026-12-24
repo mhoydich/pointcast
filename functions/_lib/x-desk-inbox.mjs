@@ -15,7 +15,7 @@ export const READ_GAP_MS = 60_000;
 export const KEEP_MS = 48 * 3_600_000;
 const KNOW_MS = 30 * 86_400_000;
 /** Hard stop on the estimated bill for reading in any 24 hours. Sending has its own. */
-export const MAX_READ_USD_PER_DAY = 4.00;
+export const MAX_READ_USD_PER_DAY = 5.50;
 /** docs.x.com pricing, 2026-12-23. A post is $0.001 if the account owns the app; we count the higher price. */
 export const PRICE_USD = { post: 0.005, person: 0.010 };
 const MAX_PAGES = 3;
