@@ -179,7 +179,7 @@ test('names never use up the day, and never get in the way of the posts', async 
   const w = await world(t, [post(1, 'gm')]);
   w.wanted = Array.from({ length: 400 }, (_, i) => `p${i}`);
   for (let i = 0; i < 4; i += 1) { await w.ask(); w.later(6 * 60_000); }
-  assert.deepEqual(w.to('/2/users/by').map((c) => c.url.searchParams.get('usernames').split(',').length), [100, 48], 'half the day is kept for listening');
+  assert.deepEqual(w.to('/2/users/by').map((c) => c.url.searchParams.get('usernames').split(',').length), [100, 99], 'a third of the day is kept for listening');
   w.on = (url) => { if (String(url) === box.WANTED_URL) throw new Error('down'); };
   w.posts.push(post(2, 'still there?'));
   w.later(6 * 60_000);
