@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createServer as createHttp } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createServer } from 'vite';
@@ -32,7 +33,7 @@ function chain(over = {}) {
 
 const server = await createServer({ configFile: false, appType: 'custom', logLevel: 'error' });
 test.after(() => server.close());
-const { handleDoor, DOORS } = await server.ssrLoadModule('/functions/api/faucet/[slug]/door.ts');
+const { handleDoor, DOORS, connection } = await server.ssrLoadModule('/functions/api/faucet/[slug]/door.ts');
 const claims = await server.ssrLoadModule('/functions/api/faucet/_claims.ts');
 const { getFaucet } = await server.ssrLoadModule('/src/lib/faucet.ts');
 const sql = await Promise.all(['0001_init', '0009_faucet_claims', '0010_faucet_signed_tx'].map((f) => readFile(new URL(`migrations/auth/${f}.sql`, root), 'utf8')));
@@ -134,4 +135,47 @@ test('shut, no key, no such faucet, other pages', async () => {
   assert.equal((await ask('POST', A, '1.1.1.1', { slug: 'fishclub' })).status, 404); assert.equal((await ask('POST', A, '1.1.1.1', { slug: 'constructor' })).status, 404);
   assert.equal((await ask('DELETE')).status, 405); const o = await ask('OPTIONS'); assert.equal(o.status, 204); assert.equal(o.headers.get('access-control-allow-origin'), '*');
   assert.equal((await ask('GET', C)).state, 'none');
+});
+
+test('one connection can\'t take the day by asking many times at once', async () => {
+  const { c, ask, rows } = setup();
+  const all = await Promise.all(Array.from({ length: 20 }, (_, i) => ask('POST', `0x${String(i + 1).padStart(40, 'e')}`, `2001:db8:1:2${String(i).padStart(2, '0')}::${i + 1}`)));
+  assert.equal(rows().length, 4); assert.ok(c.sent.length <= 4); assert.equal(all.filter((r) => r.why === 'slow').length, 16);
+  assert.equal(connection('2001:DB8:1:200::1'), connection('2001:0db8:0001:02ff:aaaa:bbbb:cccc:dddd')); assert.notEqual(connection('2001:db8:1:200::1'), connection('2001:db8:1:300::1'));
+  assert.deepEqual(['1.2.3.4', '::ffff:1.2.3.4', '::1', ''].map(connection), ['1.2.3.4', '1.2.3.4', '0000:0000:0000:00', 'nobody']);
+});
+
+test('a try that got nothing doesn\'t use up one of the four, and nobody\'s address is kept', async () => {
+  const { env, ask, c } = setup(); const was = c.snapshot; c.snapshot = async () => ({ ...(await was()), lowGas: true });
+  for (let i = 1; i <= 6; i++) assert.equal((await ask('POST', `0x${String(i).padStart(40, 'f')}`, '8.8.4.4')).why, 'dry');
+  c.snapshot = was; assert.equal((await ask('POST', A, '8.8.4.4')).state, 'sent');
+  assert.doesNotMatch(JSON.stringify(env.AUTH_DB.db.prepare('SELECT * FROM faucet_door_people').all()), /8\.8\.4\.4/);
+});
+
+test('closing the page doesn\'t stop a send', async () => {
+  const { c, ask } = setup(), jobs = [];
+  await ask('POST', A, '1.1.1.1', { waitUntil: (p) => jobs.push(p) });
+  assert.ok(jobs.length >= 2, 'the send itself is handed to waitUntil'); await Promise.all(jobs); assert.equal(c.sent.length, 1);
+});
+
+test('a send that stopped halfway is picked up by the next visitor, once it\'s old enough to be sure', async () => {
+  const { env, c, ask, rows } = setup();
+  await ask('POST', A, '1.1.1.1', { gas: HIGH });
+  const at = (min) => env.AUTH_DB.db.prepare("UPDATE faucet_claims SET status = 'submitting', tx_hash = NULL, created_at = '2026-01-01T00:00:00.000Z', delivered_at = ?").run(new Date(Date.now() - min * 60_000).toISOString());
+  const look = async () => { const jobs = []; await ask('GET', undefined, '2.2.2.2', { waitUntil: (p) => jobs.push(p) }); await Promise.all(jobs); };
+  at(12); await look(); assert.equal(c.sent.length, 0); assert.equal(rows()[0].status, 'submitting');
+  at(31); await look(); assert.equal(c.sent.length, 1); assert.equal(rows()[0].status, 'delivered');
+});
+
+test('a node having a bad moment isn\'t the same as a send that isn\'t there', async () => {
+  let bad = true; const hash = `0x${'a'.repeat(64)}`;
+  const node = createHttp((req, res) => { let b = ''; req.on('data', (x) => b += x).on('end', () => {
+    const one = (q) => q.method === 'eth_getTransactionCount' ? { jsonrpc: '2.0', id: q.id, result: '0x9' } : bad ? { jsonrpc: '2.0', id: q.id, error: { code: -32005, message: 'limit exceeded' } } : { jsonrpc: '2.0', id: q.id, result: null };
+    const q = JSON.parse(b); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(Array.isArray(q) ? q.map(one) : one(q))); }); });
+  await new Promise((r) => node.listen(0, '127.0.0.1', r));
+  try {
+    const real = await claims.createViemFaucetChain(SECRET, `http://127.0.0.1:${node.address().port}`, getFaucet('hello'));
+    await assert.rejects(real.probe(hash, 3)); bad = false;
+    assert.deepEqual(await real.probe(hash, 3), { mined: false, known: false, nonceConsumed: true });
+  } finally { node.close(); }
 });
