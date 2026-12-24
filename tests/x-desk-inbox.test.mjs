@@ -5,6 +5,7 @@ import * as desk from '../functions/_lib/x-desk.mjs';
 import * as store from '../functions/_lib/x-desk-store.mjs';
 import * as box from '../functions/_lib/x-desk-inbox.mjs';
 import { onRequestGet as route } from '../functions/api/x-desk/inbox.js';
+import { onRequestGet as runRoute } from '../functions/api/x-desk/run.js';
 
 class D1 {
   sqlite = new DatabaseSync(':memory:');
@@ -197,4 +198,69 @@ test('the key in the code is a real public key', async () => {
   const locked = await box.lock(box.PUBLIC_KEY, ['hello']);
   assert.deepEqual(Object.keys(locked), ['key', 'iv', 'data']);
   assert.ok(!JSON.stringify(locked).includes('hello'));
+});
+
+test('"stop" is heard in the ways people say it, and only then', () => {
+  for (const said of ['stop', 'STOP!!', 'please stop', 'ok stop it please', 'stop replying to me', "don't tag me", 'Don’t reply', 'unsubscribe', 'opt out', 'leave me alone', 'stop bot',
+    'para', 'basta', 'berhenti', 'dừng lại', 'стоп', '停', '停止', '请停止', '不要再回复我了', '别艾特我', 'やめて', '그만'])
+    assert.equal(box.askedToStop(`@officenoun ${said} https://t.co/abc`), true, said);
+  for (const said of ['', 'gm', "don't stop", 'never stop', "can't stop laughing", 'stop by the office', 'the bus stop', 'one stop shop', 'para mim', 'non-stop', '停车场在哪', `${SOL}`])
+    assert.equal(box.askedToStop(`@officenoun ${said}`), false, said);
+});
+
+/** A queue with one reply waiting for friend72, and a place for it to go. */
+function withQueue(w) {
+  w.sent = [];
+  w.queue = [{ id: 'r1', to: '2135900000000000001', who: 'friend72', text: 'The coffee is on.' }];
+  w.on = (url, init) => {
+    if (String(url) === desk.QUEUE_URL) return reply({ items: w.queue });
+    if (String(url) === desk.STOP_URL) return reply('', 404);
+    if (url.pathname === '/2/tweets') { w.sent.push(JSON.parse(init.body)); return reply({ data: { id: String(9000 + w.sent.length) } }, 201); }
+    return w.also?.(url, init);
+  };
+  w.run = async () => (await runRoute({ env: w.env })).json();
+}
+
+test('somebody who has just said stop is not answered, with nobody at the desk, and never again', async (t) => {
+  const w = await world(t, [post(1, 'Stop.', '72')]);
+  withQueue(w);
+  const first = await w.run();
+  assert.deepEqual([first.reason, first.result.why], ['nothing_waiting', 'asked_to_stop']);
+  w.later(box.KEEP_MS);
+  await store.write(w.env.AUTH_DB, 'tokens', await desk.seal(w.env, { access: 'ACCESS-1', refresh: 'REFRESH-1', expiresAt: w.clock + 7_200_000 }));
+  w.queue = [{ id: 'r2', to: '2135900000000000002', who: '@Friend72', text: 'Your noun is filed under Tuesday.' }, { id: 'r3', to: '2135900000000000003', who: 'friend73', text: 'Stapler located, thank you.' }];
+  assert.equal((await w.run()).sent, true);
+  assert.deepEqual(w.sent.map((s) => s.reply.in_reply_to_tweet_id), ['2135900000000000003']);
+});
+
+test('nothing goes while we do not know who said stop, and finding out does not wait for the daily limit', async (t) => {
+  const w = await world(t, [post(1, 'stop', '71')]);
+  withQueue(w);
+  await store.write(w.env.AUTH_DB, 'read-spend:x', String((box.MAX_READ_USD_PER_DAY - 0.025) * 1e6), w.clock + 86_400_000);
+  w.also = (url) => (url.pathname === '/2/users' ? reply({}, 503) : null);
+  assert.equal((await w.run()).reason, 'somebody_said_stop');
+  assert.equal(w.sent.length, 0);
+  w.also = null;
+  w.later();
+  assert.equal((await w.run()).sent, true);
+  assert.equal(w.to(MENTIONS).length, 1, 'the limit stops the reading');
+  assert.equal(await store.read(w.env.AUTH_DB, 'stop:friend71', w.clock), '71');
+});
+
+test('somebody who said stop and left X does not hold everybody up', async (t) => {
+  const w = await world(t, [post(1, 'stop', '71')]);
+  withQueue(w);
+  w.also = (url) => (url.pathname === '/2/users' ? reply({ errors: [{ title: 'Not Found Error' }] }) : null);
+  assert.equal((await w.run()).sent, true);
+});
+
+test('nothing goes when the inbox has not been read for six hours', async (t) => {
+  const w = await world(t, []);
+  withQueue(w);
+  w.also = (url) => (url.pathname === MENTIONS ? reply({}, 503) : null);
+  assert.equal((await w.run()).reason, 'not_listening');
+  w.also = null;
+  w.later(desk.RETRY_AFTER_MS + 1);
+  assert.equal((await w.run()).sent, true);
+  assert.equal((await desk.status(w.env, desk.io)).lookedAt, new Date(w.clock).toISOString());
 });

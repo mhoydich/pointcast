@@ -54,6 +54,7 @@ function world(t, items = [item()], extra = {}) {
       const again = new URLSearchParams(init.body).get('grant_type') === 'refresh_token';
       return reply({ access_token: again ? 'ACCESS-2' : 'ACCESS-1', refresh_token: again ? 'REFRESH-2' : 'REFRESH-1', expires_in: 7200 });
     }
+    if (url.startsWith('https://api.x.com/2/users/') && url.includes('/mentions?')) return reply({ meta: { result_count: 0 } });
     if (url === 'https://api.x.com/2/users/me') return reply({ data: { id: '1', username: w.username } });
     if (url === 'https://api.x.com/2/tweets') { w.posted += 1; return reply({ data: { id: String(9000 + w.posted) } }, 201); }
     if (url === 'https://api.x.com/2/media/upload') return reply({ data: { id: '555' } });

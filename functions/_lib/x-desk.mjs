@@ -22,6 +22,8 @@ const COOL_OFF_MS = 60 * 60_000;
 /** Longer than the token request's own timeout. */
 const TOKEN_LOCK_MS = 30_000;
 export const RETRY_AFTER_MS = 15 * 60_000;
+/** Nothing is sent if the inbox hasn't been read for this long: somebody may have asked us to stop. */
+export const MAX_DEAF_MS = 6 * 60 * 60_000;
 const MAX_TRIES = 3;
 export const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -138,6 +140,12 @@ export async function readStopList(io) {
   const list = Array.isArray(file) ? file : file?.handles;
   if (!Array.isArray(list) || list.some((h) => typeof h !== 'string')) throw new Error('stop-shape');
   return new Set(list.map((h) => h.trim().replace(/^@/u, '').toLowerCase()));
+}
+
+/** Everybody who asked us to stop: the ones a desk wrote in the repo, and the ones the inbox heard itself. */
+async function stopList(env, io) {
+  const heard = await store.list(env.AUTH_DB, 'stop:', '', io.now());
+  return new Set([...await readStopList(io), ...heard.map((row) => row.k.slice(5))]);
 }
 
 export function pictureUrl(value) {
@@ -387,7 +395,9 @@ export async function run(env, io) {
     // Either file unreadable means nothing goes.
     const queue = await readQueue(io);
     if (queue.paused) return done('paused');
-    const stopped = await readStopList(io);
+    if (io.now() - Number(await store.read(db, 'mail-ok', io.now()) ?? 0) > MAX_DEAF_MS) return done('not_listening');
+    if ((await store.read(db, 'stop-unnamed', io.now()) ?? '[]') !== '[]') return done('somebody_said_stop');
+    const stopped = await stopList(env, io);
     // A run that died mid-send leaves 'sending' behind: we hold the gate, so nobody else is on it.
     await store.sweep(db);
     const rows = await store.allItems(db);
@@ -428,12 +438,14 @@ export async function status(env, io) {
     try { paused = (await readQueue(io)).paused; } catch { paused = null; }
   }
   const out = { configured: configured(env), ...(configured(env) ? {} : { problem: NOT_SET_UP }), connected: false, account: ACCOUNT, paused,
-    last24h: {}, dailyLimit: MAX_PER_DAY,
+    lookedAt: null, last24h: {}, dailyLimit: MAX_PER_DAY,
     estimatedSpendUsd24h: 0, spendLimitUsd24h: MAX_SPEND_USD_PER_DAY, results: [] };
   if (!env.AUTH_DB) return out;
   await store.ensureSchema(env.AUTH_DB);
   out.connected = configured(env) && await isConnected(env, io);
   out.estimatedSpendUsd24h = await spentUsd(env, io);
+  const looked = Number(await store.read(env.AUTH_DB, 'mail-ok', io.now()) ?? 0);
+  if (looked) out.lookedAt = new Date(looked).toISOString();
   for (const row of await store.countsSince(env.AUTH_DB, io.now() - 86_400_000)) out.last24h[row.state] = row.n;
   out.results = await Promise.all((await store.recent(env.AUTH_DB, 20)).map(async (r) => {
     const why = r.state === 'rejected' ? await store.read(env.AUTH_DB, `why:${r.id}`, io.now()) : null;
