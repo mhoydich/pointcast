@@ -270,7 +270,10 @@ export function parseItem(raw) {
   const id = raw?.id;
   if (typeof id !== 'string' || !/^[a-zA-Z0-9._:-]{1,80}$/u.test(id)) return null;
   const bad = (why) => ({ id, why });
-  if (typeof raw.to !== 'string' || !/^\d{1,19}$/u.test(raw.to)) return bad('bad_to');
+  // "after": the id of another answer of ours. This one goes under it, once it's been sent, so one answer can run to a few posts.
+  const after = raw.after ?? null;
+  if (after !== null && (typeof after !== 'string' || !/^[a-zA-Z0-9._:-]{1,80}$/u.test(after) || after === id || raw.to != null)) return bad('bad_after');
+  if (after === null && (typeof raw.to !== 'string' || !/^\d{1,19}$/u.test(raw.to))) return bad('bad_to');
   const who = typeof raw.who === 'string' ? raw.who.replace(/^@/u, '') : '';
   if (!/^[a-zA-Z0-9_]{1,15}$/u.test(who)) return bad('bad_who');
   if (typeof raw.text !== 'string' || !raw.text.trim() || raw.text.length > 2000) return bad('bad_text');
@@ -290,7 +293,7 @@ export function parseItem(raw) {
     if (!picture) return bad('bad_picture');
     if (typeof raw.alt !== 'string' || !raw.alt.trim() || raw.alt.length > 1000) return bad('bad_alt');
   }
-  return { id, to: raw.to, who: who.toLowerCase(), text: raw.text, link, picture, alt: raw.alt, notBefore };
+  return { id, to: raw.to ?? null, after, who: who.toLowerCase(), text: raw.text, link, picture, alt: raw.alt, notBefore };
 }
 
 /** States that used up a send, or may have. */
@@ -312,6 +315,11 @@ async function pick(env, io, queue, stopped, rows) {
     let why = item.why;
     if (!why) {
       if (item.notBefore > now) continue;
+      if (item.after) {
+        const first = byId.get(item.after);
+        if (first?.state === 'sent' && first.posted_id) item.to = first.posted_id;
+        else continue;                                                     // not said yet, or never will be: neither will this
+      }
       const print = fingerprint(item.text);
       if (stopped.has(item.who) || mentions(item.text).some((h) => stopped.has(h))) why = 'asked_to_stop';
       else if (answered.has(item.to)) why = 'already_answered';
