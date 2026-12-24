@@ -319,7 +319,13 @@ export function command(interaction, deps) {
 /** A press of `m:WHAT` or `m:WHAT:q` gives what /WHAT gives, and :q means only they see it. */
 export async function button(interaction, deps) {
   const m = /^m:(dice|fortune|desk|clock-in|what-is-on)(:q)?$/.exec(String(interaction?.data?.custom_id));
-  return m ? answer(m[1], interaction, Boolean(m[2]), deps) : unknown();
+  if (!m) return unknown();
+  const res = await answer(m[1], interaction, Boolean(m[2]), deps);
+  // discord says who used a slash command but not who pressed a button, so a public answer says whose it is.
+  // allowed_mentions is empty, so it shows their name and pings nobody.
+  const id = userId(interaction);
+  if (!res.data.flags && /^\d{15,22}$/.test(id)) res.data.content = `<@${id}>`;
+  return res;
 }
 
 async function run(name, interaction, { fetcher = fetch, random = pick, kv, now = Date.now(), budget = KV_BUDGET_MS } = {}) {

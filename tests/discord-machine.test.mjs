@@ -22,7 +22,7 @@ const card = (r) => r.data.embeds[0];
 const shape = (r) => {
   assert.equal(r.type, 4);
   assert.deepEqual(r.data.allowed_mentions, { parse: [] });
-  assert.equal(r.data.content, undefined);
+  assert.match(r.data.content ?? '', /^(<@\d{15,22}>)?$/);
   assert.equal(r.data.embeds.length, 1);
   assert.match(card(r).image.url, /^https:\/\/officenoun\.xyz\/machine\/[\w-]+\.jpg$/);
   assert.ok(card(r).title.length <= 256 && card(r).description.length <= 4096);
@@ -175,6 +175,7 @@ test('buttons: a public press answers in the open, with its own button', async (
     const r = await press(`m:${what}`, { random: first });
     shape(r);
     assert.equal(r.data.flags, undefined);
+    assert.equal(r.data.content, `<@${ID}>`); // says who pressed, and allowed_mentions keeps it from pinging
     assert.deepEqual(theButton(r), { type: 2, style: 2, label, emoji: { name: emoji }, custom_id: `m:${next}` });
   }
   const slash = await command({ data: { name: 'dice' }, ...who() });
@@ -191,6 +192,7 @@ test('buttons: :q is only for them, and stays that way', async () => {
     const r = await press(`m:${what}:q`, { fetcher: async () => Response.json({}), random: first });
     shape(r);
     assert.equal(r.data.flags, 64);
+    assert.equal(r.data.content, undefined);
     if (theButton(r)) assert.ok(theButton(r).custom_id.endsWith(':q'));
   }
 });
