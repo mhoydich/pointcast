@@ -19,6 +19,8 @@ export const IN_SECONDS = 360;
 export const SEEN_GAP = 180;
 export const FLOOR_PAGE = 4000;
 export const LATEST = 12;
+/** How many lights you can see from outside. */
+export const SKY = 1500;
 export const MAX_BODY = 2048;
 export const HOME = 'https://officenoun.xyz/desks/';
 export const HIDDEN_URL = `${HOME}hidden.json`;

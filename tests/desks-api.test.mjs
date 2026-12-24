@@ -220,6 +220,17 @@ test('ten sits and twelve changes a day, then tomorrow', async (t) => {
   assert.equal((await w.sit(5011)).status, 201);
 });
 
+test('the whole building in one go: every light, newest first, and hidden names stay hidden', async (t) => {
+  const w = world(t);
+  await w.sit(5000, 'Sam'); w.clock += 1000; await w.sit(900_000_001, 'Ana'); w.clock += 1000;
+  assert.equal((await w.post({ do: 'lamp', n: 777_000_001, name: 'maria', by: 'jo', because: 5, thing: 1 })).status, 201);
+  const got = await w.call('?sky');
+  assert.deepEqual(got.lights.map((x) => [x[0], x[1], x[2], ...x.slice(5)]), [[777_000_001, 'maria', 'lamp', 'jo', 5], [900_000_001, 'Ana', 'person'], [5000, 'Sam', 'person']]);
+  assert.match(got.headers.get('cache-control'), /max-age=60/);
+  w.hidden = [777_000_001]; store.forgetHidden(); w.clock += 200_000;
+  assert.deepEqual((await w.call('?sky=2')).lights[0].slice(0, 2), [777_000_001, 'somebody']);
+});
+
 test('the building takes 20,000 sits a day', async (t) => {
   const w = world(t);
   await w.sit(5000);

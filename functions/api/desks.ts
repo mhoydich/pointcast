@@ -2,6 +2,7 @@
  * /api/desks: "a billion desks" (officenoun.xyz/desks/). Pick a number, sit
  * down, the lamp stays on. Or leave one on for somebody else (`lamp`), and send
  * them the link (`got`). No account, no cookies, so CORS is open and bots are welcome. Rules in _lib/desks.mjs, D1 (AUTH_DB) in _lib/desks-store.mjs.
+ * `?sky` is every light in the building at once, for the map at officenoun.xyz/sky/.
  * Nothing is logged, and the ip is only ever hashed with a salt that lasts a day.
  */
 import { LAMPS_ASKED, MAX_BODY, TOTAL, beside, isKept, parseNumber, readDesk, readLamp } from '../_lib/desks.mjs';
@@ -24,7 +25,7 @@ const no = (why: string, status = STATUS[why]) => json({ ok: false, why }, statu
 
 async function read(request: Request, env: Env, waitUntil?: (p: Promise<unknown>) => void) {
   const q = new URL(request.url).searchParams;
-  const one = q.get('n'), level = q.get('floor'), asked = q.get('lamps');
+  const one = q.get('n'), level = q.get('floor'), asked = q.get('lamps'), sky = one === null && level === null && q.has('sky');
   const n = one === null ? null : parseNumber(one);
   const f = one !== null || level === null ? null : parseNumber(level);
   if (one !== null ? n === null : level !== null && (f === null || f > TOTAL / 1_000_000)) return no('number');
@@ -47,12 +48,12 @@ async function read(request: Request, env: Env, waitUntil?: (p: Promise<unknown>
   }
 
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
-  const key = new Request(`https://pointcast.xyz/api/desks${f === null ? '' : `?floor=${f}`}`);
+  const key = new Request(`https://pointcast.xyz/api/desks${sky ? '?sky' : f === null ? '' : `?floor=${f}`}`);
   const hit = await cache?.match(key).catch(() => undefined);
   if (hit) return hit;
   await store.ensureSchema(db);
-  const age = f === null ? 20 : 12;
-  const body = f === null ? await store.totals(db) : await store.floor(db, f);
+  const age = sky ? 60 : f === null ? 20 : 12;
+  const body = sky ? await store.sky(db) : f === null ? await store.totals(db) : await store.floor(db, f);
   const res = json({ ok: true, ...body }, 200, `public, max-age=${age}, s-maxage=${age}`);
   if (cache) {
     const kept = cache.put(key, res.clone()).catch(() => {});
