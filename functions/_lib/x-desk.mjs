@@ -8,9 +8,9 @@ import * as store from './x-desk-store.mjs';
 export const ACCOUNT = 'officenoun';
 export const MAX_PER_RUN = 1;
 export const MIN_GAP_MS = 90_000;
-export const MAX_PER_DAY = 160;
+export const MAX_PER_DAY = 260;
 /** Hard stop on the estimated X bill in any 24 hours. */
-export const MAX_SPEND_USD_PER_DAY = 3.00;
+export const MAX_SPEND_USD_PER_DAY = 4.50;
 /** docs.x.com pricing, 2026-12-23. The media upload itself has no listed price. */
 export const PRICE_USD = { reply: 0.010, replyWithLink: 0.200, altText: 0.005, userRead: 0.010 };
 export const REPEAT_WINDOW_MS = 7 * 86_400_000;
@@ -293,7 +293,10 @@ export function parseItem(raw) {
     if (!picture) return bad('bad_picture');
     if (typeof raw.alt !== 'string' || !raw.alt.trim() || raw.alt.length > 1000) return bad('bad_alt');
   }
-  return { id, to: raw.to ?? null, after, who: who.toLowerCase(), text: raw.text, link, picture, alt: raw.alt, notBefore };
+  // "leave_out": ids of people the post we answer happens to mention. X tells everybody a reply mentions, and they didn't ask us anything.
+  const leaveOut = raw.leave_out ?? [];
+  if (!Array.isArray(leaveOut) || leaveOut.length > 10 || !leaveOut.every((v) => typeof v === 'string' && /^\d{1,19}$/u.test(v))) return bad('bad_leave_out');
+  return { id, to: raw.to ?? null, after, who: who.toLowerCase(), text: raw.text, link, picture, alt: raw.alt, notBefore, leaveOut };
 }
 
 /** States that used up a send, or may have. */
@@ -357,7 +360,7 @@ async function post(io, access, item, mediaId) {
       headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json', 'Idempotency-Key': `x-desk:${item.id}` },
       body: JSON.stringify({
         text: item.text,
-        reply: { in_reply_to_tweet_id: item.to },
+        reply: { in_reply_to_tweet_id: item.to, ...(item.leaveOut?.length ? { exclude_reply_user_ids: item.leaveOut } : {}) },
         ...(mediaId ? { media: { media_ids: [mediaId] } } : {}),
       }),
     }, 20_000);

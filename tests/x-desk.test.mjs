@@ -220,8 +220,8 @@ test('two runs at once send once; the claim holds item and tweet', async (t) => 
   assert.equal(await store.claim(db, { id: 'other', to: '1001' }, 'x', w.clock), false);
 });
 
-test('one per run, 90 seconds apart, 160 a day', async (t) => {
-  const items = Array.from({ length: 170 }, (_, n) => item(n + 1, { text: `${crypto.randomUUID()} ${crypto.randomUUID()}` }));
+test('one per run, 90 seconds apart, 260 a day', async (t) => {
+  const items = Array.from({ length: 270 }, (_, n) => item(n + 1, { text: `${crypto.randomUUID()} ${crypto.randomUUID()}` }));
   const w = world(t, items);
   await connected(w);
   assert.equal((await run(w)).sent, true);
@@ -231,6 +231,20 @@ test('one per run, 90 seconds apart, 160 a day', async (t) => {
   w.later();
   assert.equal((await run(w)).reason, 'daily_limit');
   assert.equal(w.tweets().length, desk.MAX_PER_DAY);
+});
+
+test('people who only got mentioned are left out of the answer, and out of the parts after it', async (t) => {
+  const { to, ...second } = item(2, { after: 'r1' });
+  const w = world(t, [item(1, { leave_out: ['31233119', '42'] }), second]);
+  await connected(w);
+  assert.equal((await run(w)).sent, true);
+  w.later();
+  assert.equal((await run(w)).sent, true);
+  const [first, next] = w.tweets().map((c) => JSON.parse(c.init.body).reply);
+  assert.deepEqual(first, { in_reply_to_tweet_id: '1001', exclude_reply_user_ids: ['31233119', '42'] });
+  assert.deepEqual(Object.keys(next), ['in_reply_to_tweet_id']);
+  for (const leave_out of ['42', [42], ['@peets'], [''], Array(11).fill('1')]) assert.equal(desk.parseItem(item(3, { leave_out })).why, 'bad_leave_out');
+  assert.deepEqual(desk.parseItem(item(3)).leaveOut, []);
 });
 
 test('refuses repeats, extra mentions, long text, a second answer and stopped handles', async (t) => {
@@ -277,16 +291,16 @@ test('a link needs allow_link: true', async (t) => {
 });
 
 test('estimated spend stops at the daily limit and ages out', async (t) => {
-  const items = Array.from({ length: 16 }, (_, n) => item(n + 1, {
+  const items = Array.from({ length: 24 }, (_, n) => item(n + 1, {
     text: `${crypto.randomUUID()} officenoun.xyz/${crypto.randomUUID()}`, allow_link: true,
   }));
   const w = world(t, items);
   await connected(w);
-  // users/me at connect (0.01), then 0.20 a link reply: fourteen fit under 3.00, a fifteenth would not.
-  for (let n = 0; n < 14; n += 1) { assert.equal((await run(w)).sent, true); w.later(); }
+  // users/me at connect (0.01), then 0.20 a link reply: twenty-two fit under 4.50, a twenty-third would not.
+  for (let n = 0; n < 22; n += 1) { assert.equal((await run(w)).sent, true); w.later(); }
   assert.equal((await run(w)).reason, 'spend_limit');
-  assert.equal((await status(w)).estimatedSpendUsd24h, 2.81);
-  assert.equal(w.tweets().length, 14);
+  assert.equal((await status(w)).estimatedSpendUsd24h, 4.41);
+  assert.equal(w.tweets().length, 22);
   w.later(86_400_000);
   assert.equal((await run(w)).sent, true);
 });
