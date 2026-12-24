@@ -287,6 +287,16 @@ test('403 not mentioned is not_allowed and the next one goes', async (t) => {
   assert.equal((await run(w)).result.state, 'sent');
 });
 
+test('a deleted post is not_allowed too, so one dead post does not hold everybody up', async (t) => {
+  const w = world(t, [item(1), item(2)]);
+  await connected(w);
+  w.on = (url, init) => url === 'https://api.x.com/2/tweets' && init.body.includes('1001')
+    ? reply({ title: 'Forbidden', detail: 'You attempted to reply to a Tweet that is deleted or not visible to you.' }, 403) : null;
+  assert.equal((await run(w)).result.state, 'not_allowed');
+  w.later();
+  assert.equal((await run(w)).result.state, 'sent');
+});
+
 test('other 403 and 429 cool off; 429 is retried later', async (t) => {
   const w = world(t, [item(1), item(2)]);
   await connected(w);

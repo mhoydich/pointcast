@@ -342,6 +342,8 @@ async function post(io, access, item, mediaId) {
   if (response.status === 403) {
     const detail = `${body?.detail ?? ''} ${body?.title ?? ''}`;
     if (/mention|quot|summon|engaged|part of (the|this) conversation/iu.test(detail)) return { state: 'not_allowed' };
+    // The post has gone, or that person blocks us. It's about that one post, so the next person needn't wait an hour.
+    if (/\b(tweet|post)\b.*\b(deleted|not visible)\b/iu.test(detail)) return { state: 'not_allowed' };
     // Some other 403 (a limited account, a permission): stop for an hour and do not burn the queue.
     return { state: 'rejected', coolUntil: io.now() + COOL_OFF_MS };
   }
