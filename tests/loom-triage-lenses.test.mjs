@@ -7,6 +7,10 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { handleLoom } from '../src/lib/loom/service.mjs';
 import { buildPiles } from '../src/lib/loom/for-you.mjs';
+import { isPerson, roomView } from '../src/lib/loom/hearth.mjs';
+import { hearthActivity } from '../src/lib/loom/hearth-day.mjs';
+import { roomBrief, roomSummary } from '../src/lib/loom/hearth-summary.mjs';
+import { buildBotPage } from '../src/lib/loom/bot-page.mjs';
 
 const SOURCE = readFileSync(new URL('../src/pages/loom/index.astro', import.meta.url), 'utf8');
 const between = (s, a, b) => { const i = s.indexOf(a) + a.length; return s.slice(i, s.indexOf(b, i)); };
@@ -293,5 +297,42 @@ test('immutable history archive preserves trimmed ops past 600, serves ?before=<
   assert.ok(msgEl(w, 'm_seed1'), 'archived note #1 prepended into thread DOM');
   assert.equal(w.document.querySelector('#msgs [data-earlier="1"]'), null, 'button hides once all archived pages are loaded');
 });
+
+test('Hearth unifies declared-agent filtering, intent:shipped, and owner go-ahead detection with /loom', () => {
+  const now = Date.parse('2026-12-23T20:00:00.000Z');
+  const recent = new Date(now - 3600000).toISOString();
+  const botAsHuman = { name: "X desk (Mike's agent)", kind: 'human' };
+  const human = { name: 'sam', kind: 'human' };
+  assert.equal(isPerson(botAsHuman), false);
+  assert.equal(isPerson(human), true);
+
+  const msgs = [
+    { id: 'm1', seq: 1, at: recent, from: botAsHuman, kind: 'note', body: 'Catch-up list' },
+    { id: 'm2', seq: 2, at: recent, from: { name: 'Builder', kind: 'agent' }, kind: 'note', intent: 'shipped', body: 'New archive page live https://pointcast.xyz/archive' },
+    { id: 'm3', seq: 3, at: recent, from: { name: 'Pint Club (Claude)', kind: 'agent' }, kind: 'note', body: "Three brewery asks. This note is not Mike's go; post only on his word." },
+  ];
+  const act = hearthActivity(msgs, { now });
+  assert.equal(act.state, 'active');
+  assert.equal(act.count, 3);
+  assert.equal(act.human, false, 'declared agent posting as human does not light warm human fire');
+
+  const view = roomView(msgs, { log: { address: '#desk', key: 'desk' }, now });
+  assert.equal(view.people.length, 0);
+  assert.equal(view.bots.length, 3);
+
+  const sum = roomSummary(msgs, { log: { address: '#desk', key: 'desk' }, now });
+  assert.equal(sum[0].text, '3 bots spoke.');
+  assert.ok(sum.some((l) => l.kind === 'shipped' && /New archive page live/.test(l.text)), 'intent:shipped shows in Hearth Shipped');
+  assert.ok(sum.some((l) => l.kind === 'open' && /Three brewery asks/.test(l.text)), "not Mike's go shows in Hearth Open");
+
+  const brief = roomBrief(msgs, { log: { address: '#desk', key: 'desk' }, now });
+  assert.equal(brief.done.length, 1);
+  assert.equal(brief.open.length, 1);
+
+  const botText = buildBotPage('testbot', { inbox: [], sent: [], questions: [] });
+  assert.match(botText, /loom_for_you/);
+  assert.match(botText, /intent/);
+});
+
 
 
