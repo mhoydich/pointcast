@@ -179,3 +179,17 @@ test('a node having a bad moment isn\'t the same as a send that isn\'t there', a
     assert.deepEqual(await real.probe(hash, 3), { mined: false, known: false, nonceConsumed: true });
   } finally { node.close(); }
 });
+
+test('when one node doesn\'t pick up the next one does, and when none do it says busy, not closed', async () => {
+  const word = (n) => `0x${BigInt(n).toString(16).padStart(64, '0')}`; let calls = 0;
+  const up = (answer) => new Promise((done) => { const s = createHttp((req, res) => { let b = ''; req.on('data', (x) => b += x).on('end', () => answer(JSON.parse(b), res)); }); s.listen(0, '127.0.0.1', () => done(s)); });
+  const dead = await up((q, res) => { calls++; res.statusCode = 503; res.end('no'); });
+  const live = await up((q, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ jsonrpc: '2.0', id: q.id, result: q.method === 'eth_getBalance' ? word(3n * 10n ** 15n) : q.params[0].data.startsWith('0x313ce567') ? word(18) : word(900n * 10n ** 18n) })); });
+  try {
+    const at = (s) => `http://127.0.0.1:${s.address().port}`, c = await claims.createViemFaucetChain(SECRET, `${at(dead)}, ${at(live)}`, getFaucet('hello'));
+    const tank = await c.snapshot(); assert.deepEqual([tank.tokenBalance, tank.ethBalance, tank.lowGas], [900, '0.003', false]); assert.ok(calls > 0);
+  } finally { dead.close(); live.close(); }
+  const { env, rows } = setup(); const res = await handleDoor(new Request('https://pointcast.xyz/api/faucet/hello/door', { method: 'POST', headers: { 'cf-connecting-ip': '1.1.1.1' }, body: JSON.stringify({ address: A }) }), env, 'hello', { chainFactory: async () => { throw new Error('nobody home'); }, gas: LOW });
+  assert.deepEqual([res.status, (await res.json()).why, rows().length], [503, 'busy', 0]);
+});
+

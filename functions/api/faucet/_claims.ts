@@ -52,7 +52,13 @@ import {
   type RewardReceiptPayload,
 } from '../../../src/lib/rewards';
 
-const DEFAULT_RPC = 'https://cloudflare-eth.com';
+/**
+ * Public nodes, in the order we ask. If one doesn't pick up the next one gets the
+ * call, so a single quiet node can't make a full spigot look empty.
+ * FAUCET_ETH_RPC_URL can be one address, or several with commas between them.
+ */
+const DEFAULT_RPC = 'https://ethereum-rpc.publicnode.com,https://eth.drpc.org,https://cloudflare-eth.com';
+export const rpcList = (urls: string | undefined): string[] => (urls?.trim() || DEFAULT_RPC).split(',').map((url) => url.trim()).filter(Boolean);
 /** A public RPC that hangs must not hang the desk with it. */
 const RPC_TIMEOUT_MS = 3_000;
 const RPC_RETRY_COUNT = 1;
@@ -791,7 +797,7 @@ async function redeemRewardReceipt(options: {
 
 export async function createViemFaucetChain(secretKey: string, rpcUrl: string, faucet: FaucetToken): Promise<FaucetChain> {
   const [
-    { createPublicClient, http, erc20Abi, encodeFunctionData, keccak256, parseUnits, formatEther },
+    { createPublicClient, fallback, http, erc20Abi, encodeFunctionData, keccak256, parseUnits, formatEther },
     { privateKeyToAccount },
     { mainnet },
   ] = await Promise.all([
@@ -800,7 +806,8 @@ export async function createViemFaucetChain(secretKey: string, rpcUrl: string, f
     import('viem/chains'),
   ]);
   const account = privateKeyToAccount(secretKey as `0x${string}`);
-  const transport = http(rpcUrl, { timeout: RPC_TIMEOUT_MS, retryCount: RPC_RETRY_COUNT });
+  const nodes = rpcList(rpcUrl).map((url) => http(url, { timeout: RPC_TIMEOUT_MS, retryCount: 0 }));
+  const transport = fallback(nodes, { retryCount: RPC_RETRY_COUNT });
   const publicClient = createPublicClient({ chain: mainnet, transport });
   let decimalsCache: number | null = null;
 
