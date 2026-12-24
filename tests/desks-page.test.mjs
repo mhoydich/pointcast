@@ -28,6 +28,9 @@ test('the words for taken and empty', () => {
 
 test('kept, the front desk and the roof', () => {
   assert.deepEqual(say(123), ['desk 123 is kept.', "it's for whoever had holiday special no. 123."]);
+  assert.deepEqual(say(5, desk('VanExile', 10)), ["desk 5 is VanExile's.", 'floor 0, row 0, seat 5. it came with holiday special no. 5.']);
+  assert.deepEqual([of(5, desk(), null, desk('Bo')).right.state, of(5, desk()).left.state], ['lit', 'kept']);
+  assert.equal(of(1000, null, null, null).left.state, 'none');
   assert.deepEqual(say(0), ['the front desk.', 'ring the bell.']);
   assert.deepEqual(say(1_000_000_000), ['desk 1,000,000,000 is empty.', "floor 1,000 is the roof. there's one desk on it."]);
   assert.equal(say(1_000_000_000, desk())[1], "floor 1,000 is the roof. there's one desk on it.");

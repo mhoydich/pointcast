@@ -2,7 +2,7 @@
 // the primary key, and the floor's count changes in the same batch.
 // The desks table holds nothing about anybody's ip.
 import {
-  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, LATEST, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, beside, floorOf,
+  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, beside, floorOf,
 } from './desks.mjs';
 
 export const SCHEMA = [
@@ -54,6 +54,21 @@ export async function hiddenSet() {
   return hidden.set;
 }
 
+let kept = { at: -Infinity, names: {} };
+export function forgetKept() { kept = { at: -Infinity, names: {} }; }
+
+/** Names on the first 999 desks. If the list can't be read they are simply kept. */
+export async function keptNames() {
+  if (io.now() - kept.at < 300_000) return kept.names;
+  kept.at = io.now();
+  try {
+    const res = await io.fetch(KEPT_URL, { signal: AbortSignal.timeout(2000) });
+    const names = res.ok ? (await res.json()).kept : null;
+    if (names && typeof names === 'object' && !Array.isArray(names)) kept.names = names;
+  } catch { /* keep what we had */ }
+  return kept.names;
+}
+
 const veil = (set, d) => (set.has(d.n) ? { ...d, name: 'somebody', line: '' } : d);
 
 // ---- reading ----
@@ -95,7 +110,16 @@ export async function around(db, n) {
   const set = await hiddenSet();
   const { left, right } = beside(n);
   const rows = (await db.prepare(`SELECT ${COLUMNS} FROM desks WHERE n IN (?, ?, ?)`).bind(n, left ?? -1, right ?? -1).all()).results;
-  const at = (m) => { const row = rows.find((r) => r.n === m); return row ? show(set, row) : null; };
+  const early = (m) => m !== null && m >= 1 && m <= KEPT_TOP;
+  const names = [n, left, right].some(early) ? await keptNames() : {};
+  const at = (m) => {
+    if (early(m)) {
+      const name = Object.hasOwn(names, m) && typeof names[m] === 'string' ? [...names[m]].slice(0, 40).join('') : '';
+      return name ? veil(set, { n: m, name, line: '', thing: LUNCHBOX, kind: 'person', at: 0, in: 0 }) : null;
+    }
+    const row = rows.find((r) => r.n === m);
+    return row ? show(set, row) : null;
+  };
   return { desk: at(n), left: at(left), right: at(right) };
 }
 
