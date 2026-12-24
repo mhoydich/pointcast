@@ -139,3 +139,34 @@ test('twenty-four things, sixteen by sixteen', () => {
     for (const c of t.px) assert.ok(c === '.' || t.pal[parseInt(c, 36)], t.name);
   }
 });
+
+const waiting = (name, by = 'jo', left = null) => facts(412009003, { desk: { ...desk(name, 3), kind: 'lamp' }, left, right: null, lamp: { by, because: 0, got: 0 } });
+
+test("a lamp's link says who it's for, in the language it was left in, and keeps its pass", () => {
+  const f = waiting('maria');
+  assert.deepEqual([f.state, f.name, f.by], ['lamp', 'maria', 'jo']);
+  assert.equal(words(f).title, "there's a lamp on for maria.");
+  assert.equal(words(f).description, 'jo left it on, on floor 412. it stays on.');
+  assert.equal(words(waiting('maria', '')).description, 'somebody left it on, on floor 412. it stays on.');
+  assert.equal(words(f, 'es').title, 'hay una lámpara encendida para maria.');
+  assert.equal(words(f, 'toString').title, words(f).title);
+  const html = pageHtml(f, { pass: 'abcDEF12345', l: 'ja' });
+  assert.match(html, /<html lang="ja">/);
+  assert.match(html, /og:url" content="https:\/\/pointcast\.xyz\/d\/412009003\?for=abcDEF12345&amp;l=ja"/);
+  assert.match(html, /url=https:\/\/officenoun\.xyz\/desks\/\?for=abcDEF12345&amp;l=ja#412009003/);
+  assert.match(html, /og\/desk\.png\?n=412009003&amp;v=[0-9a-f]{8}&amp;l=ja/);
+  const odd = pageHtml(f, { pass: '"><script>', l: '"><b>' });
+  assert.ok(!odd.includes('"><script>') && !odd.includes('"><b>'));
+  assert.ok(!pageHtml(of(8675309, desk()), { pass: 'abcDEF12345', l: 'es' }).includes('abcDEF12345'), "only a lamp's link has one");
+  assert.notEqual(cardHash(f), cardHash({ ...f, state: 'taken' }));
+});
+
+test("the lamp's card: an empty chair, a note, and no Noun until somebody's in it", () => {
+  const svg = cardSvg(art, things, waiting('maria'));
+  assert.ok(svg.includes('>for maria.<') && svg.includes('the lamp\u2019s on.') && !svg.includes('noun-412009003'));
+  assert.ok(cardSvg(art, things, waiting('maria'), 'pt').includes('>pra maria.<'));
+  const zh = cardSvg(art, things, waiting('小明'), 'zh');
+  assert.ok(!zh.includes('小明') && zh.includes('desk 412,009,003.'), "a name the lettering can't draw is left off");
+  const next = cardSvg(art, things, of(8675309, desk(), { ...desk('maria', 3), kind: 'lamp' }));
+  assert.ok(next.includes('noun-8675309') && !next.includes('noun-8675308'));
+});

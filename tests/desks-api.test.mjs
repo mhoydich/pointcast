@@ -364,3 +364,86 @@ test('sixty waves a day, and kept desks have none', async (t) => {
   assert.equal((await w.post({ do: 'wave', n: 5000, key, to: 4204269 }, '1.1.1.1')).status, 200);
   assert.deepEqual((await w.call('?n=4204269')).waves.latest.map((x) => x[1]), ['mo'], 'somebody who said a number can be waved at too');
 });
+
+const lamp = (w, n, name = 'maria', more = {}, ip) => w.post({ do: 'lamp', n, name, by: 'jo', because: 0, thing: 3, ...more }, ip);
+
+test('a lamp for somebody: it lights the desk, and nobody is sitting there', async (t) => {
+  const w = world(t);
+  const a = await lamp(w, 412009003);
+  assert.equal(a.status, 201);
+  assert.match(a.key, /^[\w-]{22,}$/);
+  assert.match(a.pass, /^[\w-]{11}$/);
+  const at = w.clock / 1000, one = await w.call('?n=412009003');
+  assert.deepEqual(one.desk, { n: 412009003, name: 'maria', line: 'left on by jo. working tonight.', thing: 3, kind: 'lamp', at, in: 0 });
+  assert.deepEqual(one.lamp, { by: 'jo', because: 0, got: 0 });
+  assert.deepEqual((await w.call('?floor=412')).desks, [[412009003, 'maria', 'left on by jo. working tonight.', 3, 'lamp', at, 0, 'jo', 0]]);
+  const all = await w.call();
+  assert.deepEqual([all.total, all.in, all.lamps, all.floors], [1, 0, 1, { 412: 1 }]);
+  assert.equal((await w.sit(412009003, 'Bo', '198.51.100.9')).why, 'taken');
+  assert.equal((await lamp(w, 412009003, 'pat')).why, 'taken');
+  assert.equal((await w.post({ do: 'in', n: 412009003, key: a.key })).ok, true);
+  assert.equal((await w.call('?n=412009003')).desk.in, 0, 'whoever left it is not the one sitting there');
+  countsRight(w);
+  assert.ok(!JSON.stringify(w.db.rows('SELECT * FROM desk_lamps')).includes(a.pass), 'the pass is only kept as a hash');
+});
+
+test('whoever has the link can sit down, once, and then it is theirs', async (t) => {
+  const w = world(t);
+  const a = await lamp(w, 5005005);
+  for (const pass of ['nope', undefined, 'aaaaaaaaaaa', a.key]) assert.equal((await w.post({ do: 'got', n: 5005005, pass, sit: true })).why, 'key');
+  assert.equal((await w.post({ do: 'got', n: 5005006, pass: a.pass, sit: true })).why, 'key');
+  w.clock += 60_000;
+  const b = await w.post({ do: 'got', n: 5005005, pass: a.pass, sit: true }, '198.51.100.3');
+  assert.equal(b.status, 200);
+  assert.notEqual(b.key, a.key);
+  const one = await w.call('?n=5005005');
+  assert.deepEqual([one.desk.kind, one.desk.name, one.desk.line, one.desk.in], ['person', 'maria', '', 1]);
+  assert.deepEqual(one.lamp, { by: 'jo', because: 0, got: w.clock / 1000 }, 'the note stays');
+  assert.equal((await w.post({ do: 'got', n: 5005005, pass: a.pass, sit: true })).why, 'taken');
+  assert.equal((await w.post({ do: 'leave', n: 5005005, key: a.key })).why, 'key', "it isn't jo's to switch off now");
+  assert.equal((await w.post({ do: 'change', n: 5005005, key: b.key, name: 'maria', line: 'got in at nine', thing: 1 })).ok, true);
+  assert.deepEqual((await w.call('?lamps=5005005,77,x,,5005005')).lamps, [[5005005, 'maria', w.clock / 1000]]);
+  assert.equal((await w.post({ do: 'move', n: 5005005, key: b.key, to: 6006006 })).ok, true);
+  assert.equal((await w.call('?n=6006006')).lamp.by, 'jo');
+  assert.equal((await w.call('?n=5005005')).lamp, undefined);
+  countsRight(w);
+  assert.equal((await w.post({ do: 'leave', n: 6006006, key: b.key })).ok, true);
+  assert.equal((await w.call()).lamps, 0);
+  countsRight(w);
+});
+
+test('somebody who has a desk already just says they got it', async (t) => {
+  const w = world(t);
+  const a = await lamp(w, 5005005, 'maria', { by: '' });
+  assert.equal((await w.call('?n=5005005')).desk.line, 'left on by somebody. working tonight.');
+  const b = await w.post({ do: 'got', n: 5005005, pass: a.pass });
+  assert.deepEqual([b.ok, b.key], [true, undefined]);
+  const first = w.clock / 1000;
+  w.clock += 90_000;
+  assert.equal((await w.post({ do: 'got', n: 5005005, pass: a.pass })).ok, true);
+  const one = await w.call('?n=5005005');
+  assert.deepEqual([one.desk.kind, one.lamp.got], ['lamp', first], 'the first time is the one that counts');
+  assert.equal((await w.post({ do: 'got', n: 5005005, pass: a.pass, sit: true })).ok, true, 'and they can still sit down later');
+  assert.equal((await w.call('?n=5005005')).lamp.got, first);
+});
+
+test('a lamp can be switched off, says no to the same words, and has a limit', async (t) => {
+  const w = world(t);
+  const a = await lamp(w, 5005005);
+  assert.equal((await w.post({ do: 'leave', n: 5005005, key: a.key })).ok, true);
+  assert.deepEqual([(await w.call()).total, (await w.call('?lamps=5005005')).lamps], [0, []]);
+  for (const [more, why] of [[{ name: '' }, 'name'], [{ name: 'x'.repeat(25) }, 'name'], [{ by: 'x'.repeat(25) }, 'by'], [{ by: 7 }, 'by'], [{ by: '!!' }, 'by'], [{ because: 7 }, 'because'], [{ because: '0' }, 'because'], [{ because: undefined }, 'because'], [{ thing: 24 }, 'thing'], [{ name: 'see evil.com' }, 'words'], [{ by: 'the front desk' }, 'words'], [{ by: 'dm me' }, 'words']]) {
+    const r = await lamp(w, 5005007, 'maria', more);
+    assert.deepEqual([r.status, r.why], [400, why], JSON.stringify(more));
+  }
+  assert.equal((await lamp(w, 12)).why, 'kept');
+  assert.equal((await lamp(w, 0)).why, 'number');
+  for (let i = 0; i < 11; i++) assert.equal((await lamp(w, 9_000_000 + i)).status, 201);
+  assert.equal((await lamp(w, 9_100_000)).why, 'slow');
+  assert.equal((await w.sit(9_100_000)).status, 201, 'leaving lamps on does not use up your own chairs');
+  countsRight(w);
+  w.hidden = [9_000_000]; store.forgetHidden();
+  const one = await w.call('?n=9000000');
+  assert.deepEqual([one.desk.name, one.desk.line, one.lamp.by], ['somebody', '', '']);
+  assert.deepEqual((await w.call('?floor=9')).desks[0].slice(1, 3).concat((await w.call('?floor=9')).desks[0].slice(7)), ['somebody', '', '', 0]);
+});
