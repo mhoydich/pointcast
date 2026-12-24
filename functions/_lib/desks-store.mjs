@@ -2,7 +2,7 @@
 // the primary key, and the floor's count changes in the same batch.
 // The desks table holds nothing about anybody's ip.
 import {
-  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, THINGS, TOTAL, WAVES_A_DAY, WAVES_SHOWN, WAVE_GAP, beside, floorOf, isKept,
+  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LAMPS_A_DAY, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, THINGS, TOTAL, WAVES_A_DAY, WAVES_SHOWN, WAVE_GAP, beside, floorOf, isKept, isPass, lampLine,
 } from './desks.mjs';
 
 export const SCHEMA = [
@@ -25,6 +25,7 @@ export const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS desk_reports (n INTEGER NOT NULL, who TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (n, who))',
   'CREATE TABLE IF NOT EXISTS desk_waves (to_n INTEGER NOT NULL, from_n INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (to_n, from_n))',
   'CREATE INDEX IF NOT EXISTS desk_waves_from ON desk_waves (from_n)',
+  'CREATE TABLE IF NOT EXISTS desk_lamps (n INTEGER PRIMARY KEY, by_name TEXT NOT NULL, because INTEGER NOT NULL, pass_hash TEXT NOT NULL, at INTEGER NOT NULL, got INTEGER NOT NULL DEFAULT 0)',
 ];
 
 export const io = { now: () => Date.now(), fetch: (...args) => fetch(...args) };
@@ -89,7 +90,7 @@ export const HELD_LINE = 'said a number, so we turned the lamp on.';
 export async function heldDesks() { await keptNames(); return kept.held; }
 export const spokenFor = async (n) => (isKept(n) ? 'kept' : (await heldDesks()).has(n) ? 'taken' : null);
 
-const veil = (set, d) => (set.has(d.n) ? { ...d, name: 'somebody', line: '' } : d);
+const veil = (set, d) => (set.has(d.n) ? { ...d, name: 'somebody', line: '', ...(d.by ? { by: '' } : {}) } : d);
 
 // ---- reading ----
 
@@ -115,17 +116,19 @@ export async function totals(db) {
   const here = await db.prepare('SELECT COUNT(*) AS n FROM desks WHERE seen > ?').bind(seconds() - IN_SECONDS).first();
   const latest = (await db.prepare('SELECT n, name, at FROM desks ORDER BY at DESC, n DESC LIMIT ?').bind(LATEST).all()).results
     .map((d) => veil(set, d)).map((d) => [d.n, d.name, d.at]);
-  return { total, in: here.n, floors, latest };
+  const lamps = await db.prepare('SELECT COUNT(*) AS n FROM desk_lamps').first();
+  return { total, in: here.n, lamps: lamps.n, floors, latest };
 }
 
 export async function floor(db, f) {
   const set = await hiddenSet();
-  const rows = (await db.prepare(`SELECT ${COLUMNS} FROM desks WHERE n >= ? AND n < ? ORDER BY n LIMIT ?`)
+  const rows = (await db.prepare(`SELECT ${COLUMNS.split(', ').map((c) => `d.${c}`).join(', ')}, l.by_name AS by, l.because FROM desks d LEFT JOIN desk_lamps l ON l.n = d.n WHERE d.n >= ? AND d.n < ? ORDER BY d.n LIMIT ?`)
     .bind(f * 1_000_000, (f + 1) * 1_000_000, FLOOR_PAGE + 1).all()).results;
   const lit = [...(await heldDesks()).values()].filter((d) => floorOf(d.n) === f && !rows.some((r) => r.n === d.n)).map((d) => veil(set, d));
   return {
     floor: f,
-    desks: [...rows.slice(0, FLOOR_PAGE).map((r) => show(set, r)), ...lit].map((d) => [d.n, d.name, d.line, d.thing, d.kind, d.at, d.in]),
+    // a lamp nobody's got to yet has two more: who left it on, and why
+    desks: [...rows.slice(0, FLOOR_PAGE).map((r) => ({ ...show(set, r), ...(r.kind === 'lamp' ? { more: [veil(set, r).by ?? '', r.because ?? 0] } : {}) })), ...lit].map((d) => [d.n, d.name, d.line, d.thing, d.kind, d.at, d.in, ...(d.more ?? [])]),
     more: rows.length > FLOOR_PAGE,
   };
 }
@@ -146,7 +149,16 @@ export async function around(db, n) {
     const row = rows.find((r) => r.n === m);
     return row ? show(set, row) : held.has(m) ? veil(set, held.get(m)) : null;
   };
-  return { desk: at(n), left: at(left), right: at(right) };
+  const mine = rows.some((r) => r.n === n) ? await db.prepare('SELECT n, by_name AS by, because, got FROM desk_lamps WHERE n = ?').bind(n).first() : null;
+  return { desk: at(n), left: at(left), right: at(right), lamp: mine ? { by: veil(set, mine).by, because: mine.because, got: mine.got } : null };
+}
+
+/** How the lamps somebody left are doing: [n, name, when they got there or 0]. */
+export async function lampsAt(db, list) {
+  if (!list.length) return [];
+  const set = await hiddenSet();
+  return (await db.prepare(`SELECT l.n, d.name, l.got FROM desk_lamps l JOIN desks d ON d.n = l.n WHERE l.n IN (${list.map(() => '?').join(', ')}) ORDER BY l.n`)
+    .bind(...list).all()).results.map((d) => veil(set, d)).map((d) => [d.n, d.name, d.got]);
 }
 
 /** Who has waved at a desk: how many, and the last few by name. */
@@ -220,6 +232,54 @@ export async function sit(db, ip, n, d, kind) {
   return { key };
 }
 
+const newPass = () => newKey().slice(0, 11);
+
+/** Turns a lamp on at an empty desk, for somebody who isn't there yet. */
+export async function lamp(db, ip, n, d) {
+  const me = await who(db, ip);
+  if (!await spend(db, me, me.id, 'lamp', LAMPS_A_DAY)) return { why: 'slow' };
+  if (!await spend(db, me, '*', 'sit', SITS_A_DAY_ALL)) {
+    await refund(db, me, me.id, 'lamp');
+    return { why: 'full' };
+  }
+  const key = newKey(), pass = newPass(), now = seconds();
+  try {
+    await db.batch([
+      db.prepare("INSERT INTO desks (n, name, line, thing, kind, at, seen, key_hash) VALUES (?, ?, ?, ?, 'lamp', ?, 0, ?)")
+        .bind(n, d.name, lampLine(d.by, d.because), d.thing, now, await sha256(key)),
+      db.prepare('INSERT INTO desk_floors (floor, n) VALUES (?, 1) ON CONFLICT(floor) DO UPDATE SET n = n + 1').bind(floorOf(n)),
+      db.prepare('INSERT OR REPLACE INTO desk_lamps (n, by_name, because, pass_hash, at, got) VALUES (?, ?, ?, ?, ?, 0)')
+        .bind(n, d.by, d.because, await sha256(pass), now),
+    ]);
+  } catch (error) {
+    await refund(db, me, me.id, 'lamp');
+    await refund(db, me, '*', 'sit');
+    if (taken(error)) return { why: 'taken' };
+    throw error;
+  }
+  return { key, pass };
+}
+
+/**
+ * Somebody's got to the lamp that was left on for them. If they sit down the desk
+ * is theirs, with a key of its own. If they have a desk already, it's just marked.
+ */
+export async function got(db, n, pass, sits) {
+  if (!isPass(pass)) return { why: 'key' };
+  const hash = await sha256(pass), now = seconds();
+  const row = await db.prepare('SELECT got FROM desk_lamps WHERE n = ? AND pass_hash = ?').bind(n, hash).first();
+  if (!row) return { why: 'key' };
+  const mark = db.prepare('UPDATE desk_lamps SET got = ? WHERE n = ? AND pass_hash = ? AND got = 0').bind(now, n, hash);
+  if (!sits) { await mark.run(); return {}; }
+  const key = newKey();
+  const done = await db.batch([
+    db.prepare("UPDATE desks SET kind = 'person', line = '', key_hash = ?, seen = ? WHERE n = ? AND kind = 'lamp' AND EXISTS (SELECT 1 FROM desk_lamps WHERE n = ? AND pass_hash = ?) RETURNING n")
+      .bind(await sha256(key), now, n, n, hash),
+    mark,
+  ]);
+  return done[0].results.length ? { key } : { why: 'taken' };
+}
+
 export async function holds(db, n, key) {
   if (typeof key !== 'string' || key.length < 1 || key.length > 100) return null;
   const hash = await sha256(key);
@@ -252,6 +312,7 @@ export async function move(db, ip, n, hash, to) {
       db.prepare(`UPDATE OR REPLACE desk_reports SET n = ? WHERE n = ? AND ${MINE}`).bind(to, n, n, hash),
       db.prepare(`UPDATE OR REPLACE desk_waves SET to_n = ? WHERE to_n = ? AND ${MINE}`).bind(to, n, n, hash),
       db.prepare(`UPDATE OR REPLACE desk_waves SET from_n = ? WHERE from_n = ? AND ${MINE}`).bind(to, n, n, hash),
+      db.prepare(`UPDATE OR REPLACE desk_lamps SET n = ? WHERE n = ? AND ${MINE}`).bind(to, n, n, hash),
       db.prepare('UPDATE desks SET n = ? WHERE n = ? AND key_hash = ? RETURNING n').bind(to, n, hash),
     ]);
   } catch (error) {
@@ -269,6 +330,7 @@ export async function leave(db, n, hash) {
     lower(db, n, hash),
     db.prepare(`DELETE FROM desk_reports WHERE n = ? AND ${MINE}`).bind(n, n, hash),
     db.prepare(`DELETE FROM desk_waves WHERE (to_n = ? OR from_n = ?) AND ${MINE}`).bind(n, n, n, hash),
+    db.prepare(`DELETE FROM desk_lamps WHERE n = ? AND ${MINE}`).bind(n, n, hash),
     db.prepare('DELETE FROM desks WHERE n = ? AND key_hash = ? RETURNING n').bind(n, hash),
   ]);
   return done.at(-1).results.length ? null : { why: 'key' };
@@ -276,7 +338,7 @@ export async function leave(db, n, hash) {
 
 export async function seen(db, n, hash) {
   const now = seconds();
-  await db.prepare('UPDATE desks SET seen = ? WHERE n = ? AND key_hash = ? AND seen <= ?').bind(now, n, hash, now - SEEN_GAP).run();
+  await db.prepare("UPDATE desks SET seen = ? WHERE n = ? AND key_hash = ? AND seen <= ? AND kind <> 'lamp'").bind(now, n, hash, now - SEEN_GAP).run();
 }
 
 /** From one desk to another. There are no words in it, so there's nothing to check. */

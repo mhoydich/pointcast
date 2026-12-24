@@ -8,6 +8,9 @@ export const LINE_MAX = 60;
 export const SITS_A_DAY = 4;
 export const CHANGES_A_DAY = 12;
 export const WAVES_A_DAY = 60;
+/** Lamps left on for other people. */
+export const LAMPS_A_DAY = 12;
+export const LAMPS_ASKED = 24;
 /** Waving at the same desk again inside an hour is the same wave. */
 export const WAVE_GAP = 3600;
 export const WAVES_SHOWN = 6;
@@ -130,6 +133,30 @@ export function readDesk(body) {
 }
 
 /**
+ * Why somebody left a lamp on for somebody else. It's only ever one of these, by
+ * number, so there are no words to check and each page says it in its own language.
+ */
+export const BECAUSE = ['working tonight.', 'on the road.', 'a long way off.', 'had a long year.', 'thank you.', 'missed.', 'no reason.'];
+export const lampLine = (by, because) => `left on by ${by || 'somebody'}. ${BECAUSE[because]}`;
+
+/** A lamp for somebody: { ok, name, by, because, thing, line } or { ok: false, why }. */
+export function readLamp(body) {
+  const no = (why) => ({ ok: false, why });
+  const by = body.by ?? '';
+  if (typeof by !== 'string') return no('by');
+  const from = clean(by);
+  if ([...from].length > NAME_MAX || (from && !/[\p{L}\p{N}]/u.test(from))) return no('by');
+  if (!Number.isInteger(body.because) || body.because < 0 || body.because >= BECAUSE.length) return no('because');
+  const desk = readDesk({ name: body.name, line: '', thing: body.thing ?? 0 });
+  if (!desk.ok) return desk;
+  if (badWords(from) || pretends(from)) return no('words');
+  return { ...desk, by: from, because: body.because, line: lampLine(from, body.because) };
+}
+
+/** The word in a lamp's link. Whoever has it can sit down. */
+export const isPass = (v) => typeof v === 'string' && /^[\w-]{8,24}$/.test(v);
+
+/**
  * Everything the card shows, and nothing else. `around` is { desk, left, right },
  * each a desk ({ name, thing }) or null.
  */
@@ -138,28 +165,42 @@ export function facts(n, around) {
   const side = (m, desk) => {
     if (m === null) return { state: 'none' };
     if (isKept(m) && !desk) return { state: 'kept', n: m };
-    return desk ? { state: 'lit', n: m, thing: desk.thing, name: desk.name } : { state: 'dark', n: m };
+    return desk ? { state: 'lit', n: m, thing: desk.thing, name: desk.name, ...(desk.kind === 'lamp' ? { waiting: true } : {}) } : { state: 'dark', n: m };
   };
-  const state = n === 0 ? 'front' : around.desk ? 'taken' : isKept(n) ? 'kept' : 'empty';
+  const waiting = around.desk?.kind === 'lamp';
+  const state = n === 0 ? 'front' : waiting ? 'lamp' : around.desk ? 'taken' : isKept(n) ? 'kept' : 'empty';
   return {
     n,
     state,
-    ...(state === 'taken' ? { name: around.desk.name, thing: around.desk.thing } : {}),
+    ...(state === 'taken' || waiting ? { name: around.desk.name, thing: around.desk.thing } : {}),
+    ...(waiting ? { by: around.lamp?.by ?? '' } : {}),
     left: side(sides.left, around.left),
     right: side(sides.right, around.right),
   };
 }
 
 export function cardHash(f) {
-  const side = (s) => [s.state, s.thing ?? null];
+  const side = (s) => [s.state, s.thing ?? null, ...(s.waiting ? ['waiting'] : [])];
   const text = JSON.stringify([CARD_VERSION, f.n, f.state, f.name ?? null, f.thing ?? null, side(f.left), side(f.right)]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');
 }
 
-export function words(f) {
+/** What a lamp's link says for itself. It goes to somebody else, so it's in the language of whoever left it. */
+const LAMP = {
+  en: { for: (x) => `for ${x}.`, on: 'the lamp’s on.', title: (x) => `there's a lamp on for ${x}.`, from: (x, f) => `${x || 'somebody'} left it on, on floor ${f}. it stays on.` },
+  es: { for: (x) => `para ${x}.`, on: 'la lámpara está encendida.', title: (x) => `hay una lámpara encendida para ${x}.`, from: (x, f) => `la dejó encendida ${x || 'alguien'}, en el piso ${f}. no se apaga.` },
+  pt: { for: (x) => `pra ${x}.`, on: 'a luz está acesa.', title: (x) => `tem uma luz acesa pra ${x}.`, from: (x, f) => `${x || 'alguém'} deixou acesa, no andar ${f}. ela não apaga.` },
+  zh: { for: (x) => `for ${x}.`, on: 'the lamp’s on.', title: (x) => `有一盏灯为 ${x} 亮着。`, from: (x, f) => `${x || '有人'}在 ${f} 层留的灯，一直亮着。` },
+  ja: { for: (x) => `for ${x}.`, on: 'the lamp’s on.', title: (x) => `${x} さんのために、灯りがついています。`, from: (x, f) => `${x ? `${x} さん` : '誰か'}が ${f} 階でつけておきました。消えません。` },
+};
+export const tongue = (l) => (Object.hasOwn(LAMP, l) ? l : 'en');
+export const lampWords = (l) => LAMP[tongue(l)];
+
+export function words(f, l = 'en') {
   const n = f.n, num = commas(n);
+  if (f.state === 'lamp') return { title: lampWords(l).title(f.name), description: lampWords(l).from(f.by, commas(floorOf(n))), alt: `Desk ${num} at night. The chair is empty, the lamp is on, and there's a note for ${f.name}.` };
   if (f.state === 'front') return { title: 'the front desk.', description: 'ring the bell.', alt: 'The front desk at night.' };
   if (f.state === 'kept') return { title: `desk ${num} is kept.`, description: `it's for whoever had holiday special no. ${num}.`, alt: `Desk ${num} at night, kept, its lamp off.` };
   const roof = n === TOTAL;
@@ -179,11 +220,12 @@ export function words(f) {
 
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-/** The page behind /d/<n>: tags for the unfurl, then on to officenoun.xyz. */
-export function pageHtml(f) {
-  const w = words(f), url = `${SITE}/d/${f.n}`, image = `${SITE}/og/desk.png?n=${f.n}&v=${cardHash(f)}`, go = `${HOME}#${f.n}`;
+/** The page behind /d/<n>: tags for the unfurl, then on to officenoun.xyz. A lamp's link keeps its pass, or an app that tidies links would lose it. */
+export function pageHtml(f, { pass = '', l = 'en' } = {}) {
+  const lamp = f.state === 'lamp', q = lamp ? new URLSearchParams([...(isPass(pass) ? [['for', pass]] : []), ...(tongue(l) === 'en' ? [] : [['l', l]])]).toString() : '';
+  const w = words(f, l), url = `${SITE}/d/${f.n}${q && `?${q}`}`, image = `${SITE}/og/desk.png?n=${f.n}&v=${cardHash(f)}${lamp && tongue(l) !== 'en' ? `&l=${l}` : ''}`, go = `${HOME}${q && `?${q}`}#${f.n}`;
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${lamp ? tongue(l) : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${esc(w.title)}</title><meta name="description" content="${esc(w.description)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Office Noun"><meta property="og:title" content="${esc(w.title)}"><meta property="og:description" content="${esc(w.description)}">
 <meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(w.alt)}">

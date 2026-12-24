@@ -1,7 +1,7 @@
 // The card for one desk, 1200 by 630: a night office, three desks in a row. Flat
 // shapes and whole Nouns; nothing is ever drawn over a Noun. `art` is
 // desk-staff-data.json and `things` is desk-things.json (16 by 16 pictures).
-import { commas, esc } from './desks.mjs';
+import { commas, esc, lampWords } from './desks.mjs';
 import { pixels } from './desk-staff.mjs';
 
 const NAVY = '#13204d', DEEP = '#0b1533', CREAM = '#ffeecb', SUN = '#ffb81f', CORAL = '#ff5f3f', BLUE = '#33488f', SKY = '#8fb4ff', BROWN = '#8a5a34';
@@ -79,6 +79,24 @@ function glow(s, x0, x) {
     + `<ellipse cx="${cx}" cy="${FLOOR + 4 * u}" rx="${rx}" ry="${30 * u}" fill="${SUN}" opacity="0.24"/>`;
 }
 
+/** Nobody's in the chair yet. It has the same box as a Noun: 128 wide in the drawing, standing on the floor. */
+function chair(s, x0) {
+  const k = (32 * s.noun) / 128, lit = '#4c63b8', edge = '#9db9ff';
+  return `<g transform="translate(${x0} ${FLOOR - 128 * k}) scale(${k})">`
+    + `<path d="M69 92V110M69 108L38 118M69 108L100 118" fill="none" stroke="${BLUE}" stroke-width="8" stroke-linecap="round"/>`
+    + [38, 69, 100].map((x) => `<circle cx="${x}" cy="122" r="6" fill="${BLUE}"/>`).join('')
+    + `<path d="M42 70Q44 86 58 87" fill="none" stroke="${BLUE}" stroke-width="8"/>`
+    + `<rect x="33" y="20" width="16" height="58" rx="8" fill="${lit}" transform="rotate(-5 41 49)"/><rect x="45" y="25" width="4" height="48" rx="2" fill="${edge}" transform="rotate(-5 41 49)"/>`
+    + `<rect x="38" y="80" width="66" height="14" rx="7" fill="${lit}"/><rect x="44" y="80" width="56" height="4" rx="2" fill="${edge}"/></g>`;
+}
+
+/** A folded card with their name on it, between the lamp and whatever else is on the desk. */
+function note(s, x) {
+  const y = FLOOR - s.tall, u = s.u, a = x + 140 * u;
+  return poly(`${a},${y} ${a + 7 * u},${y - 46 * u} ${a + 51 * u},${y - 46 * u} ${a + 58 * u},${y}`, CREAM)
+    + rect(a + 15 * u, y - 34 * u, 28 * u, 5 * u, NAVY) + rect(a + 14 * u, y - 23 * u, 20 * u, 5 * u, NAVY) + rect(a + 13 * u, y - 12 * u, 8 * u, 6 * u, CORAL);
+}
+
 /** Outline only, chair pushed in, lamp off. */
 function darkDesk(s, x, label) {
   const y = FLOOR - s.tall, u = s.u, right = x + s.wide, mid = x + s.wide / 2;
@@ -100,11 +118,11 @@ function darkDesk(s, x, label) {
 }
 
 /** One desk with its Noun, centred on cx. Returns [light, things]. */
-function station(art, things, s, cx, n, state, thing) {
+function station(art, things, s, cx, n, state, thing, waiting = state === 'lamp') {
   const noun = 32 * s.noun, x0 = cx - (noun + s.gap + s.wide) / 2;
-  if (state === 'taken' || state === 'lit') {
+  if (state === 'taken' || state === 'lit' || waiting) {
     const x = x0 + noun + s.gap;
-    return [glow(s, x0, x), litDesk(s, x, things, thing) + nounSvg(art, n, x0, FLOOR - noun, s.noun)];
+    return [glow(s, x0, x), litDesk(s, x, things, thing) + (waiting ? chair(s, x0) + note(s, x) : nounSvg(art, n, x0, FLOOR - noun, s.noun))];
   }
   return ['', darkDesk(s, cx - s.wide / 2, state === 'empty' || state === 'dark')];
 }
@@ -119,24 +137,26 @@ function windows() {
   return out;
 }
 
-export function cardSvg(art, things, f) {
+export function cardSvg(art, things, f, l = 'en') {
   const desks = [station(art, things, BIG, 600, f.n, f.state, f.thing)];
   for (const [side, cx] of [[f.left, 170], [f.right, 1030]]) {
-    if (side.state !== 'none') desks.push(station(art, things, SMALL, cx, side.n, side.state, side.thing));
+    if (side.state !== 'none') desks.push(station(art, things, SMALL, cx, side.n, side.state, side.thing, side.waiting));
   }
-  const under = f.state === 'taken' ? `${nameOnCard(f.name)}'s desk.` : f.state === 'empty' ? 'is empty.' : f.state === 'kept' ? 'is kept.' : 'the front desk.';
+  const lamp = f.state === 'lamp' ? lampWords(l) : null, named = lamp && DRAWABLE.test(f.name);
+  const top = !lamp ? commas(f.n) : named ? lamp.for(f.name) : lamp.on;
+  const under = lamp ? (named ? lamp.on : `desk ${commas(f.n)}.`) : f.state === 'taken' ? `${nameOnCard(f.name)}'s desk.` : f.state === 'empty' ? 'is empty.' : f.state === 'kept' ? 'is kept.' : 'the front desk.';
   // A wide name still has to stop short of the windows.
-  const wide = [...under].reduce((w, c) => w + (/[MW@%mw\u00c6\u0152]/.test(c) ? 0.92 : /[A-Z0-9\u00c0-\u00de]/.test(c) ? 0.68 : /[ il.,'!|:;]/.test(c) ? 0.3 : 0.55), 0);
-  const size = Math.min(38, Math.floor(800 / wide));
+  const wide = (s) => [...s].reduce((w, c) => w + (/[MW@%mw\u00c6\u0152]/.test(c) ? 0.92 : /[A-Z0-9\u00c0-\u00de]/.test(c) ? 0.68 : /[ il.,'!|:;]/.test(c) ? 0.3 : 0.55), 0);
+  const size = Math.min(38, Math.floor(800 / wide(under)));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">`
     + rect(0, 0, 1200, 630, DEEP)
     + windows()
     + rect(0, FLOOR, 1200, 630 - FLOOR, NAVY)
     + desks.map((d) => d[0]).join('')
     + desks.map((d) => d[1]).join('')
-    + text(56, 122, 104, commas(f.n), CREAM)
-    + text(60, 180, size, under, CREAM)
-    + text(56, 598, 28, 'a billion desks.', CREAM)
+    + text(56, 122, lamp ? Math.min(104, Math.floor(800 / wide(top))) : 104, top, CREAM)
+    + text(60, 180, size, under, lamp ? SUN : CREAM)
+    + text(56, 598, 28, lamp ? `${named ? `desk ${commas(f.n)}, ` : ''}a billion desks.` : 'a billion desks.', CREAM)
     + text(1144, 598, 28, '@officenoun', SKY, 'end')
     + '</svg>';
 }

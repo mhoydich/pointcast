@@ -1,10 +1,10 @@
 /**
  * /api/desks: "a billion desks" (officenoun.xyz/desks/). Pick a number, sit
- * down, the lamp stays on. No account, no cookies, so CORS is open and bots are
- * welcome. Rules in _lib/desks.mjs, D1 (AUTH_DB) in _lib/desks-store.mjs.
+ * down, the lamp stays on. Or leave one on for somebody else (`lamp`), and send
+ * them the link (`got`). No account, no cookies, so CORS is open and bots are welcome. Rules in _lib/desks.mjs, D1 (AUTH_DB) in _lib/desks-store.mjs.
  * Nothing is logged, and the ip is only ever hashed with a salt that lasts a day.
  */
-import { MAX_BODY, TOTAL, beside, isKept, parseNumber, readDesk } from '../_lib/desks.mjs';
+import { LAMPS_ASKED, MAX_BODY, TOTAL, beside, isKept, parseNumber, readDesk, readLamp } from '../_lib/desks.mjs';
 import * as store from '../_lib/desks-store.mjs';
 
 type Env = { AUTH_DB?: D1Database };
@@ -15,7 +15,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Max-Age': '86400',
 };
-const STATUS: Record<string, number> = { number: 400, name: 400, line: 400, thing: 400, words: 400, do: 400, key: 403, taken: 409, kept: 409, slow: 429, full: 503 };
+const STATUS: Record<string, number> = { number: 400, name: 400, line: 400, thing: 400, by: 400, because: 400, words: 400, do: 400, key: 403, taken: 409, kept: 409, slow: 429, full: 503 };
 
 const json = (body: unknown, status = 200, cache = 'no-store') => new Response(JSON.stringify(body), {
   status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' },
@@ -24,12 +24,18 @@ const no = (why: string, status = STATUS[why]) => json({ ok: false, why }, statu
 
 async function read(request: Request, env: Env, waitUntil?: (p: Promise<unknown>) => void) {
   const q = new URL(request.url).searchParams;
-  const one = q.get('n'), level = q.get('floor');
+  const one = q.get('n'), level = q.get('floor'), asked = q.get('lamps');
   const n = one === null ? null : parseNumber(one);
   const f = one !== null || level === null ? null : parseNumber(level);
   if (one !== null ? n === null : level !== null && (f === null || f > TOTAL / 1_000_000)) return no('number');
   const db = env.AUTH_DB;
   if (!db) return no('full');
+
+  if (asked !== null && one === null && level === null) {
+    const list = [...new Set(asked.split(',').map(parseNumber))].filter((m): m is number => m !== null).slice(0, LAMPS_ASKED);
+    await store.ensureSchema(db);
+    return json({ ok: true, lamps: await store.lampsAt(db, list) });
+  }
 
   if (n !== null) {
     await store.ensureSchema(db);
@@ -37,7 +43,7 @@ async function read(request: Request, env: Env, waitUntil?: (p: Promise<unknown>
     const sides = beside(n);
     const side = (m: number | null, d: { name: string } | null) => (d ? { n: m, name: d.name } : null);
     const waved = a.desk && !isKept(n) ? await store.waves(db, n) : { n: 0, latest: [] };
-    return json({ ok: true, n, desk: a.desk, left: side(sides.left, a.left), right: side(sides.right, a.right), waves: waved });
+    return json({ ok: true, n, desk: a.desk, left: side(sides.left, a.left), right: side(sides.right, a.right), waves: waved, ...(a.lamp ? { lamp: a.lamp } : {}) });
   }
 
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
@@ -63,7 +69,7 @@ async function write(request: Request, env: Env) {
   let body: Record<string, unknown>;
   try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return no('do'); }
   const act = body?.do;
-  if (!['sit', 'change', 'move', 'leave', 'in', 'report', 'wave'].includes(act as string)) return no('do');
+  if (!['sit', 'change', 'move', 'leave', 'in', 'report', 'wave', 'lamp', 'got'].includes(act as string)) return no('do');
 
   const n = parseNumber(body.n);
   const db = env.AUTH_DB;
@@ -82,7 +88,11 @@ async function write(request: Request, env: Env) {
     desk = readDesk(body);
     if (!desk.ok) return no(desk.why as string);
   }
-  if (act === 'sit') {
+  if (act === 'lamp') {
+    desk = readLamp(body);
+    if (!desk.ok) return no(desk.why as string);
+  }
+  if (act === 'sit' || act === 'lamp') {
     const why = await store.spokenFor(n);
     if (why) return no(why);
   }
@@ -97,6 +107,15 @@ async function write(request: Request, env: Env) {
   if (act === 'sit') {
     const done = await store.sit(db, ip, n, desk, body.kind === 'bot' ? 'bot' : 'person');
     return done.why ? no(done.why) : json({ ok: true, n, key: done.key }, 201);
+  }
+
+  if (act === 'lamp') {
+    const done = await store.lamp(db, ip, n, desk);
+    return done.why ? no(done.why) : json({ ok: true, n, key: done.key, pass: done.pass }, 201);
+  }
+  if (act === 'got') {
+    const done = await store.got(db, n, body.pass, body.sit === true);
+    return done.why ? no(done.why) : json({ ok: true, n, ...(done.key ? { key: done.key } : {}) });
   }
 
   const hash = await store.holds(db, n, body.key);
