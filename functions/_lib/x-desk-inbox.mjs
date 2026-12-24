@@ -29,7 +29,7 @@ const WANTED_GAP_MS = 5 * 60_000;
 /** X takes a hundred at a time. */
 const MAX_WANTED = 100;
 /** Names never eat into this much of the day's reading. */
-const KEEP_FOR_READING_USD = 1.50;
+const KEEP_FOR_READING_USD = 1.00;
 /** Everything up to here was read by hand, so it is not fetched and not paid for. */
 export const START_ID = '2135902882813927608';
 
