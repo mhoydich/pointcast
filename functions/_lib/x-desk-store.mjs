@@ -77,7 +77,7 @@ export async function list(db, prefix, after, now) {
 }
 
 export async function allItems(db) {
-  return (await db.prepare('SELECT id, reply_to, state, fingerprint, tries, at FROM x_desk_items').all()).results;
+  return (await db.prepare('SELECT id, reply_to, state, fingerprint, tries, posted_id, at FROM x_desk_items').all()).results;
 }
 
 /**

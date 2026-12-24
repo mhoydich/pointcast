@@ -160,6 +160,29 @@ test('sends one reply with picture and alt text, once', async (t) => {
   assert.equal(w.tweets().length, 1);
 });
 
+test('one answer can run to a few posts, each under the one before, in order and at the usual pace', async (t) => {
+  const part = (n, after) => { const { to, ...rest } = item(n, { who: 'friend1' }); return { ...rest, after }; };
+  // written down out of order, on purpose
+  const w = world(t, [part(3, 'r2'), part(2, 'r1'), item(1)]);
+  await connected(w);
+  assert.equal((await run(w)).result.id, 'r1');
+  assert.equal((await run(w)).reason, 'too_soon');
+  w.later(); assert.equal((await run(w)).result.id, 'r2');
+  w.later(); assert.equal((await run(w)).result.id, 'r3');
+  assert.deepEqual(w.tweets().map((c) => JSON.parse(c.init.body).reply.in_reply_to_tweet_id), ['1001', '9001', '9002']);
+  w.later(); assert.equal((await run(w)).reason, 'nothing_waiting');
+});
+
+test('a second part never goes if the first one never did', async (t) => {
+  const { to, ...second } = item(2, { after: 'r1' });
+  const w = world(t, [second, { ...item(1), text: '' }]);
+  await connected(w);
+  assert.equal((await run(w)).reason, 'nothing_waiting');
+  assert.equal(w.tweets().length, 0);
+  assert.equal(desk.parseItem({ ...second, to: '1' }).why, 'bad_after');
+  assert.equal(desk.parseItem({ ...second, after: 'r2' }).why, 'bad_after');
+});
+
 test('a rotated refresh token is saved before the new access token is used', async (t) => {
   const w = world(t);
   await connected(w);

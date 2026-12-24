@@ -74,6 +74,7 @@ No database step: the two tables (`x_desk_state`, `x_desk_items`, in `AUTH_DB`) 
 - `picture`, `alt`: optional together. `alt` is required with a picture (1,000 characters at most).
   The picture must be `https`, on `live.officenoun.pages.dev` or `officenoun.xyz`, `.png` `.jpg` `.gif`, under 5 MB, no redirect.
 - `not_before`: optional ISO time with `Z` or an offset.
+- `after`: the `id` of another item, in place of `to`. This one goes under that one once it's been sent, so one answer can run to a few posts. If the first never goes, neither does this.
 - `allow_link`: text with a link, or anything shaped like a domain, is refused unless this is exactly `true`
   (a link costs twenty times as much).
 
