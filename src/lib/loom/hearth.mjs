@@ -1,4 +1,5 @@
 /** The shared Hearth pixel flame, front-page recap and people-first room view. */
+import { isDeclaredAgent } from './for-you.mjs';
 import { roomSummary } from './hearth-summary.mjs';
 
 export const FIRE_SIZES = [64, 56, 40, 32];
@@ -41,7 +42,7 @@ const PATHS = {
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const time = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 export const isCollator = (from) => !!from && (from.kind === 'robot' || String(from.name ?? '').toLowerCase() === 'collator' || from.address === '@collator');
-export const isPerson = (from) => !!from && from.kind === 'human';
+export const isPerson = (from) => !!from && from.kind === 'human' && !isDeclaredAgent(from);
 
 /** The 8x12 pixel RPG bonfire. size is its width in px (height is 1.5x); palette "warm" or "pilot". */
 export function flameSvg(size = 40, palette = 'warm', { still = false } = {}) {

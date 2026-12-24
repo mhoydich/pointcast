@@ -1,5 +1,5 @@
 /** A deterministic room recap. Reads folded posts only; no network or storage. */
-import { asksForGoAhead, GO_AHEAD_PHRASES, isCollator, normHandle } from './for-you.mjs';
+import { asksForGoAhead, GO_AHEAD_PHRASES, isCollator, isDeclaredAgent, normHandle } from './for-you.mjs';
 import { splitStamp } from './stamp.mjs';
 
 const DAY = 86400000;
@@ -52,6 +52,8 @@ function phrase(value, fallback) {
 }
 
 function receipt(m) {
+  if (m.intent === 'shipped') return true;
+  if (m.intent === 'ask' || m.intent === 'draft' || m.intent === 'scout' || m.intent === 'lock' || m.intent === 'handoff') return false;
   const body = status(m);
   if (SHIPPED.test(body)) return true;
   // A bare PR URL cannot tell us its GitHub state. Require a reported merge,
@@ -75,6 +77,7 @@ function askOwners(m) {
     ...[...body.matchAll(/@([A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)/g)].map(m => normHandle(m[1])),
     ...[...body.matchAll(/(?:^|\n|[.!?]\s+)(?:(?:hi|hey|hello)\s+)?([A-Za-z][\w.-]*)\s*[,;:—–-]/gi)].map(m => normHandle(m[1])),
     ...[...body.matchAll(/\bneeds\s+([A-Za-z][\w.-]*)(?:['’]s)?\s+yes\b/gi)].map(m => normHandle(m[1])),
+    ...[...body.matchAll(/\b(?:not|waiting\s+on|awaiting|ready\s+for|needs?|only\s+on)\s+@?([A-Za-z][\w.-]*)(?:['’]s)?\s+(?:go|go-ahead|word|approval)\b/gi)].map(m => normHandle(m[1])),
     ...[...body.matchAll(/,\s+([A-Za-z][\w-]*)[?.!]*(?:$|\n)/g)].map(m => normHandle(m[1])),
   ]);
   const matched = [...candidates].filter(owner => asksForGoAhead(m, GO_AHEAD_PHRASES.map(make => make(owner.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&'))), owner, false));
@@ -202,7 +205,7 @@ export function roomSummary(messages = [], { log = {}, now = Date.now() } = {}) 
   for (const m of recent) {
     if (!speakers.some(speaker => sameSender(speaker, m))) speakers.push(m);
   }
-  const humans = speakers.filter(m => m.from?.kind === 'human').map(m => phrase(m.from.name || 'Someone', 'Someone'));
+  const humans = speakers.filter(m => m.from?.kind === 'human' && !isDeclaredAgent(m.from)).map(m => phrase(m.from.name || 'Someone', 'Someone'));
   const bots = speakers.length - humans.length;
   const names = [...humans, ...(bots ? [`${bots} ${bots === 1 ? 'bot' : 'bots'}`] : [])];
   const who = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
