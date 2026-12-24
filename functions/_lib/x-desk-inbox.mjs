@@ -28,7 +28,16 @@ export const WANTED_URL = 'https://raw.githubusercontent.com/mhoydich/officenoun
 const WANTED_GAP_MS = 5 * 60_000;
 /** X takes a hundred at a time. */
 const MAX_WANTED = 100;
-/** Names never eat into this much of the day's reading. */
+/**
+ * Posts the desk asks to see: a few by id, or a search. For the ones that don't come to us, like the word of the
+ * day in somebody's calendar, or a post with our link in it that doesn't mention us. The list is public, so it
+ * says what we read. The posts themselves come back locked, like everything else here.
+ */
+export const LOOKS_URL = 'https://raw.githubusercontent.com/mhoydich/officenoun/main/data/looks.json';
+const LOOKS_GAP_MS = 2 * 60_000;
+const MAX_LOOKS = 3;
+const MAX_LOOK_POSTS = 25;
+/** Names and looks never eat into this much of the day's reading. */
 export const KEEP_FOR_READING_USD = 1.50;
 /** Everything up to here was read by hand, so it is not fetched and not paid for. */
 export const START_ID = '2135902882813927608';
@@ -67,6 +76,10 @@ export function askedToStop(text) {
   return STOP.test(text.normalize('NFKC').toLowerCase().replaceAll('’', "'").replace(/@\w{1,15}|https?:\/\/\S+/gu, ' ')
     .replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/\s+/gu, ' ').trim());
 }
+
+/** What we ask X to say about a post. Pictures come along with it; X prices posts and people, not what is attached to them. */
+const FIELDS = { 'tweet.fields': 'attachments,author_id,conversation_id,created_at,lang,note_tweet,referenced_tweets',
+  expansions: 'attachments.media_keys', 'media.fields': 'alt_text,preview_image_url,type,url' };
 
 const unbase64 = (value) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 
@@ -141,10 +154,7 @@ export async function readNew(env, io) {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const left = await room(db, io, PRICE_USD.post);
     if (left < 5) { if (page === 0) return 'read_limit'; break; }       // five is the fewest X will return
-    const query = new URLSearchParams({ since_id: since, max_results: String(Math.min(100, left)),
-      'tweet.fields': 'attachments,author_id,conversation_id,created_at,lang,note_tweet,referenced_tweets',
-      // Pictures come along with the post; X prices posts and people, not what is attached to them.
-      expansions: 'attachments.media_keys', 'media.fields': 'alt_text,preview_image_url,type,url', ...(next ? { pagination_token: next } : {}) });
+    const query = new URLSearchParams({ since_id: since, max_results: String(Math.min(100, left)), ...FIELDS, ...(next ? { pagination_token: next } : {}) });
     const response = await call(io, `https://api.x.com/2/users/${ACCOUNT_ID}/mentions?${query}`, { headers }, 15_000);
     if (!response.ok) { const why = await rest(db, io, response); if (page === 0) return why; break; }
     if (page === 0) await store.write(db, 'mail-ok', String(io.now()));
@@ -168,6 +178,7 @@ export async function readNew(env, io) {
     await meet(db, io, headers, posts, await unnamed(db, io));
   }
   await nameWanted(db, io, headers).catch(() => {});                     // names can wait, posts can't
+  await lookWanted(db, io, headers).catch(() => {});                     // and so can these
   return next ? 'read_some' : 'read';
 }
 
@@ -235,7 +246,44 @@ async function nameWanted(db, io, headers) {
   await store.write(db, 'mail-names', JSON.stringify([...names]), io.now() + KNOW_MS);
 }
 
-export async function inbox(env, io, after = '0', withNames = false) {
+const looksNow = async (db, io) => JSON.parse(await store.read(db, 'mail-looks', io.now()) ?? '[]');
+
+/** Each thing in the list is asked for once, by its key. Its posts are dropped after two days and the key is remembered. */
+async function lookWanted(db, io, headers) {
+  if (!await store.acquire(db, 'looks-gate', io.now(), LOOKS_GAP_MS)) return;
+  const file = await repoFile(io, LOOKS_URL);
+  const asks = (Array.isArray(file?.asks) ? file.asks : []).filter((a) => typeof a?.key === 'string' && /^[\w-]{1,40}$/u.test(a.key));
+  if (!asks.length) return;
+  const had = new Map(await looksNow(db, io));
+  for (const ask of asks.filter((a) => !had.has(a.key)).slice(0, MAX_LOOKS)) {
+    const got = await look(db, io, headers, ask);
+    if (got) had.set(ask.key, { at: io.now(), ...got });                 // no room today: ask again tomorrow
+  }
+  const listed = new Set(asks.map((a) => a.key));
+  await store.write(db, 'mail-looks', JSON.stringify([...had].filter(([key]) => listed.has(key))
+    .map(([key, v]) => [key, io.now() - v.at < KEEP_MS ? v : { at: v.at, why: 'dropped', posts: [] }])), io.now() + KNOW_MS);
+}
+
+/** One question to X. If X says no here, that's this question's answer; it doesn't stop the desk hearing people. */
+async function look(db, io, headers, ask) {
+  const left = Math.floor((micro(MAX_READ_USD_PER_DAY - KEEP_FOR_READING_USD) - micro(await spent(db, io))) / micro(PRICE_USD.post));
+  const ids = [...new Set((Array.isArray(ask.ids) ? ask.ids : []).filter(isId))].slice(0, MAX_LOOK_POSTS);
+  const query = typeof ask.query === 'string' ? ask.query.trim() : '';
+  const most = Math.min(MAX_LOOK_POSTS, left, Number.isInteger(ask.max) ? Math.max(10, ask.max) : 10);
+  if (!ids.length && (!query || query.length > 400)) return { why: 'nothing_asked', posts: [] };
+  if (ids.length ? left < ids.length : most < 10) return null;           // ten is the fewest a search will return
+  const response = ids.length
+    ? await call(io, `https://api.x.com/2/tweets?${new URLSearchParams({ ids: ids.join(','), ...FIELDS })}`, { headers }, 15_000)
+    : await call(io, `https://api.x.com/2/tweets/search/recent?${new URLSearchParams({ query, max_results: String(most), ...FIELDS })}`, { headers }, 15_000);
+  if (!response.ok) return { why: `x_said_${response.status}`, posts: [] };
+  const body = await response.json().catch(() => null);
+  const found = (Array.isArray(body?.data) ? body.data : []).filter((p) => isId(p?.id));
+  if (found.length) await spend(db, io, found.length * PRICE_USD.post);
+  const media = new Map((Array.isArray(body?.includes?.media) ? body.includes.media : []).map((m) => [m?.media_key, m]));
+  return { posts: found.map((post) => tidy(post, media)) };
+}
+
+export async function inbox(env, io, after = '0', withNames = false, withLooks = false) {
   const out = { ok: true, reason: 'paused', count: 0, newest: null, estimatedReadUsd24h: 0, readLimitUsd24h: MAX_READ_USD_PER_DAY, locked: null };
   if (switchedOff(env)) return out;
   if (!configured(env)) return { ...out, reason: 'not_configured' };
@@ -249,6 +297,7 @@ export async function inbox(env, io, after = '0', withNames = false) {
   out.estimatedReadUsd24h = await spent(db, io);
   if (items.length) out.locked = await lock(env.X_DESK_INBOX_KEY || PUBLIC_KEY, items);
   if (withNames) out.names = await lock(env.X_DESK_INBOX_KEY || PUBLIC_KEY, [...await namesNow(db, io)]);
+  if (withLooks) out.looks = await lock(env.X_DESK_INBOX_KEY || PUBLIC_KEY, await looksNow(db, io));
   return out;
 }
 
