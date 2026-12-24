@@ -217,7 +217,7 @@ test('ten sits and twelve changes a day, then tomorrow', async (t) => {
   assert.equal((await w.post({ do: 'move', n: 5002, key: keys[2], to: 7001 })).why, 'slow');
   w.clock += 86_400_000;
   assert.equal((await change()).status, 200);
-  assert.equal((await w.sit(5005)).status, 201);
+  assert.equal((await w.sit(5011)).status, 201);
 });
 
 test('the building takes 20,000 sits a day', async (t) => {
