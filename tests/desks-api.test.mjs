@@ -36,11 +36,13 @@ function world(t) {
   const w = { db: new D1(), clock: Date.parse('2026-12-24T12:00:00Z'), hidden: [], fail: false };
   t.mock.method(store.io, 'now', () => w.clock);
   t.mock.method(store.io, 'fetch', async (url) => {
-    assert.equal(String(url), 'https://officenoun.xyz/desks/hidden.json');
     if (w.fail) throw new Error('down');
+    if (String(url) === 'https://officenoun.xyz/desks/kept.json') { w.asked = (w.asked ?? 0) + 1; return new Response(JSON.stringify({ kept: w.kept ?? {} })); }
+    assert.equal(String(url), 'https://officenoun.xyz/desks/hidden.json');
     return new Response(JSON.stringify({ hidden: w.hidden }));
   });
   store.forgetHidden();
+  store.forgetKept();
   const logged = [];
   for (const name of ['log', 'warn', 'error', 'info']) t.mock.method(console, name, (...a) => { if (!String(a[0]).includes('Warning')) logged.push(a); });
   t.after(() => assert.deepEqual(logged, [], 'nothing is logged'));
@@ -92,6 +94,27 @@ test('two sits at once on one desk: one gets it', async (t) => {
   // The one who missed hasn't used up a sit.
   assert.deepEqual(w.db.rows("SELECT n FROM desk_counts WHERE who = '*'"), [{ n: 1 }]);
   countsRight(w);
+});
+
+test('the first 999 have the names they came with', async (t) => {
+  const w = world(t);
+  w.kept = { 5: 'VanExile', 6: 'Bo', 7: 42, 8: 'x'.repeat(90) };
+  await w.sit(2000);
+  assert.equal((await w.call('?n=2000')).desk.name, 'Sam');
+  assert.equal(w.asked, undefined, 'the list is only read for the first 999');
+  const five = await w.call('?n=5');
+  assert.deepEqual([five.desk.name, five.desk.line, five.desk.thing, five.left, five.right.name], ['VanExile', '', 10, null, 'Bo']);
+  assert.equal((await w.call('?n=7')).desk, null);
+  assert.equal((await w.call('?n=8')).desk.name.length, 40);
+  assert.equal((await w.call('?n=constructor')).status, 400);
+  assert.equal(w.asked, 1);
+  assert.deepEqual([(await w.sit(5)).why, (await w.sit(9)).why], ['kept', 'kept'], 'and nobody else can take one');
+  w.hidden = [5];
+  w.clock += 301_000;
+  assert.equal((await w.call('?n=5')).desk.name, 'somebody');
+  w.fail = true;
+  w.clock += 301_000;
+  assert.equal((await w.call('?n=6')).desk.name, 'Bo', 'a list that is down keeps the last good copy');
 });
 
 test('kept desks, bad numbers, bad bodies', async (t) => {

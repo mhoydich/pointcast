@@ -15,6 +15,9 @@ export const LATEST = 12;
 export const MAX_BODY = 2048;
 export const HOME = 'https://officenoun.xyz/desks/';
 export const HIDDEN_URL = `${HOME}hidden.json`;
+// Who already has one of the first 999, by number. The page reads the same file.
+export const KEPT_URL = `${HOME}kept.json`;
+export const LUNCHBOX = 10;
 export const PLAIN_CARD = `${HOME}card.jpg`;
 export const SITE = 'https://pointcast.xyz';
 // Raise this when the drawing changes, so links get a new picture address.
@@ -130,10 +133,10 @@ export function facts(n, around) {
   const sides = beside(n);
   const side = (m, desk) => {
     if (m === null) return { state: 'none' };
-    if (isKept(m)) return { state: 'kept', n: m };
+    if (isKept(m) && !desk) return { state: 'kept', n: m };
     return desk ? { state: 'lit', n: m, thing: desk.thing, name: desk.name } : { state: 'dark', n: m };
   };
-  const state = n === 0 ? 'front' : isKept(n) ? 'kept' : around.desk ? 'taken' : 'empty';
+  const state = n === 0 ? 'front' : around.desk ? 'taken' : isKept(n) ? 'kept' : 'empty';
   return {
     n,
     state,
@@ -160,6 +163,7 @@ export function words(f) {
   const sides = [f.left, f.right].filter((s) => s.state !== 'none');
   const lit = sides.filter((s) => s.state === 'lit');
   if (f.state === 'taken') {
+    if (isKept(n)) return { title: `desk ${num} is ${f.name}'s.`, description: `${place} it came with holiday special no. ${num}.`, alt: `Desk ${num} at night. ${f.name}'s lamp is on.` };
     let next = '';
     if (sides.length === 2) next = lit.length === 2 ? ' both desks next to it are taken.' : ' the desk next to it is empty.';
     else if (sides.length === 1) next = lit.length ? ' the desk next to it is taken.' : ' the desk next to it is empty.';
