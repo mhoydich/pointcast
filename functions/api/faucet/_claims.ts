@@ -859,9 +859,12 @@ export async function createViemFaucetChain(secretKey: string, rpcUrl: string, f
       return await publicClient.sendRawTransaction({ serializedTransaction: signedTx });
     },
     async probe(txHash, nonce) {
+      // Only "not found" means it isn't there. Any other error is a node having a bad
+      // moment, and it has to reach the caller, or a send that arrived is owed again.
+      const absent = (name: string) => (error: unknown) => { if ((error as { name?: string } | null)?.name === name) return null; throw error; };
       const [receipt, known, latestNonce] = await Promise.all([
-        publicClient.getTransactionReceipt({ hash: txHash }).catch(() => null),
-        publicClient.getTransaction({ hash: txHash }).then(() => true).catch(() => false),
+        publicClient.getTransactionReceipt({ hash: txHash }).catch(absent('TransactionReceiptNotFoundError')),
+        publicClient.getTransaction({ hash: txHash }).catch(absent('TransactionNotFoundError')).then(Boolean),
         publicClient.getTransactionCount({ address: account.address, blockTag: 'latest' }),
       ]);
       // A reverted transfer moved no tokens but did spend the nonce, so report
