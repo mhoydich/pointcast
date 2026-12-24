@@ -2,7 +2,7 @@
 // the primary key, and the floor's count changes in the same batch.
 // The desks table holds nothing about anybody's ip.
 import {
-  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LAMPS_A_DAY, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, THINGS, TOTAL, WAVES_A_DAY, WAVES_SHOWN, WAVE_GAP, beside, floorOf, isKept, isPass, lampLine,
+  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LAMPS_A_DAY, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, SKY, THINGS, TOTAL, WAVES_A_DAY, WAVES_SHOWN, WAVE_GAP, beside, floorOf, isKept, isPass, lampLine,
 } from './desks.mjs';
 
 export const SCHEMA = [
@@ -131,6 +131,14 @@ export async function floor(db, f) {
     desks: [...rows.slice(0, FLOOR_PAGE).map((r) => ({ ...show(set, r), ...(r.kind === 'lamp' ? { more: [veil(set, r).by ?? '', r.because ?? 0] } : {}) })), ...lit].map((d) => [d.n, d.name, d.line, d.thing, d.kind, d.at, d.in, ...(d.more ?? [])]),
     more: rows.length > FLOOR_PAGE,
   };
+}
+
+/** Every light in the building in one go, newest first, for looking at all of it from a long way off. */
+export async function sky(db) {
+  const set = await hiddenSet();
+  const rows = (await db.prepare(`SELECT ${COLUMNS.split(', ').map((c) => `d.${c}`).join(', ')}, l.by_name AS by, l.because FROM desks d LEFT JOIN desk_lamps l ON l.n = d.n ORDER BY d.at DESC, d.n DESC LIMIT ?`).bind(SKY).all()).results;
+  const lit = [...(await heldDesks()).values()].filter((d) => !rows.some((r) => r.n === d.n));
+  return { lights: [...rows, ...lit].map((r) => veil(set, r)).map((d) => [d.n, d.name, d.kind, d.at, inNow(d.seen ?? 0), ...(d.kind === 'lamp' ? [d.by ?? '', d.because ?? 0] : [])]) };
 }
 
 /** The desk and whoever is on either side of it. */
