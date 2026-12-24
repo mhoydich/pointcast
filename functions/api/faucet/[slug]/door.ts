@@ -4,6 +4,7 @@
  * POST { address }   one helping per address, ever, sent straight away.
  * GET  ?address=     where it's got to. Asking gives a waiting one another try.
  * GET                how many have gone today.
+ * When it can't: { ok: false, why } with address, slow, today, dry, busy (nobody answered, try again) or closed.
  *
  * Nothing in here touches the chain. It writes one `held` line under a guest
  * made from the address and hands it to deliverHeldFaucetDrips, which signs,
@@ -15,7 +16,7 @@
  */
 import { getFaucet, losAngelesDate, type FaucetToken } from '../../../../src/lib/faucet';
 import {
-  checkedDestination, createViemFaucetChain, deliverHeldFaucetDrips, ensureFaucetSchema, readSpigot, spigotConfigured,
+  checkedDestination, createViemFaucetChain, deliverHeldFaucetDrips, ensureFaucetSchema, readSpigot, rpcList, spigotConfigured,
   type FaucetChainFactory, type FaucetClaimEnv,
 } from '../_claims';
 
@@ -42,14 +43,17 @@ const STATE = { held: 'line', submitting: 'sending', delivered: 'sent' } as cons
 const say = (line: Line) => json({ ok: true, state: STATE[line.status], tx: line.status === 'held' ? null : line.tx_hash, amount: line.amount });
 
 async function gasNow(env: DoorEnv): Promise<bigint | null> {
-  try {
-    const res = await fetch(env.FAUCET_ETH_RPC_URL?.trim() || 'https://cloudflare-eth.com', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(2500),
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_gasPrice', params: [] }),
-    });
-    const { result } = await res.json() as { result?: unknown };
-    return typeof result === 'string' && /^0x[0-9a-f]+$/i.test(result) ? BigInt(result) : null;
-  } catch { return null; }
+  for (const url of rpcList(env.FAUCET_ETH_RPC_URL)) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(2500),
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_gasPrice', params: [] }),
+      });
+      const { result } = await res.json() as { result?: unknown };
+      if (typeof result === 'string' && /^0x[0-9a-f]+$/i.test(result)) return BigInt(result);
+    } catch { /* ask the next one */ }
+  }
+  return null;
 }
 
 /** One internet connection, more or less. A single IPv6 customer has more addresses than there are people, so those count by their /56. */
@@ -156,7 +160,7 @@ export async function handleDoor(request: Request, env: DoorEnv, slug: string, o
   if (Number(so?.mine) >= PER_PERSON_A_DAY) return no('slow', 429);
   if (Number(so?.all_today) >= door.aDay) return no('today', 503);
   const tank = await readSpigot(env, faucet, chainFactory);
-  if (!tank) return no('closed', 503);
+  if (!tank) return no('busy', 503);
   if (tank.lowGas || tank.tokenBalance < door.amount) return no('dry', 503);
   // counted in the statement that checks, so asking twenty times at once still gets four
   const mine = await db.prepare(`
@@ -187,6 +191,6 @@ export const onRequest: PagesFunction<DoorEnv> = async ({ request, env, params, 
     return await handleDoor(request, env, typeof params.slug === 'string' ? params.slug : '', { waitUntil });
   } catch (error) {
     console.error(JSON.stringify({ message: 'faucet-door', error: error instanceof Error ? error.message : String(error) }));
-    return no('closed', 503);
+    return no('busy', 503);
   }
 };
