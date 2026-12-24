@@ -92,9 +92,9 @@ If the file is missing the list is empty; if it cannot be read or parsed, nothin
 ## Sending
 
 No timer: this repo has no cron pattern for Pages Functions, so **a desk calls `/api/x-desk/run`**.
-Each call sends at most 1; sends are at least 90 seconds apart; at most 120 in any 24 hours.
+Each call sends at most 1; sends are at least 90 seconds apart; at most 160 in any 24 hours.
 It sends nothing if the inbox hasn't been read for six hours (`not_listening`), since somebody may have asked us to stop.
-It also stops at an **estimated $2.00 of X charges in any 24 hours**; status shows the estimate.
+It also stops at an **estimated $3.00 of X charges in any 24 hours**; status shows the estimate.
 The estimate counts every attempt at list price, so it can run high, and leaves out the unpriced media upload.
 Those numbers are constants at the top of `functions/_lib/x-desk.mjs`.
 
@@ -178,7 +178,7 @@ Tokens are stored only AES-GCM encrypted. OAuth state lasts 10 minutes, is tied 
 Pay per use ([pricing](https://docs.x.com/x-api/getting-started/pricing), [changelog](https://docs.x.com/changelog) 2026-04-16):
 a summoned reply $0.010; an ordinary post $0.015; a post with a link $0.200; media metadata (alt text) $0.005;
 a user read (the check at connect) $0.010; owned reads $0.001. A price for the media upload itself is **not listed**.
-At the cap, 120 picture replies a day come to about $1.80. The desk prices a linked reply at $0.200.
+At the cap, 160 picture replies a day come to about $2.40. The desk prices a linked reply at $0.200.
 Reading: a post is $0.005, or $0.001 as an "owned read" when the app belongs to the account being read; the inbox counts $0.005
 because we have not confirmed which applies. A name is $0.010.
 The account had about $28 of credit on 2026-12-23: a couple of weeks at the full rate. With no credit, X refuses

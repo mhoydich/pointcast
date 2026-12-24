@@ -8,9 +8,9 @@ import * as store from './x-desk-store.mjs';
 export const ACCOUNT = 'officenoun';
 export const MAX_PER_RUN = 1;
 export const MIN_GAP_MS = 90_000;
-export const MAX_PER_DAY = 120;
+export const MAX_PER_DAY = 160;
 /** Hard stop on the estimated X bill in any 24 hours. */
-export const MAX_SPEND_USD_PER_DAY = 2.00;
+export const MAX_SPEND_USD_PER_DAY = 3.00;
 /** docs.x.com pricing, 2026-12-23. The media upload itself has no listed price. */
 export const PRICE_USD = { reply: 0.010, replyWithLink: 0.200, altText: 0.005, userRead: 0.010 };
 export const REPEAT_WINDOW_MS = 7 * 86_400_000;
