@@ -327,6 +327,8 @@ test('one desk waves at another, and it is there when they come back', async (t)
   await wave(5000, mo, 5001);
   assert.deepEqual((await w.call('?n=5001')).waves.latest.map((x) => x[1]), ['mo', 'Sam'], 'an hour later it counts as saying hello again');
   assert.equal((await w.call('?n=5001')).waves.n, 2);
+  const here = await w.post({ do: 'in', n: 5001, key: ana }, '2.2.2.2');
+  assert.deepEqual([here.ok, here.n, here.waves.n, here.waves.latest[0][1]], [true, 5001, 2, 'mo'], 'saying you are in tells you who waved');
 
   assert.deepEqual([(await wave(5000, 'nope', 5001)).status, (await wave(5000, mo, 5000)).why, (await wave(5000, mo, 7777)).why, (await wave(5000, mo, 'x')).why], [403, 'number', 'number', 'number']);
   w.hidden = [5000];
@@ -356,4 +358,9 @@ test('sixty waves a day, and kept desks have none', async (t) => {
   store.forgetKept();
   assert.deepEqual((await w.call('?n=5')).waves, { n: 0, latest: [] });
   assert.equal((await w.post({ do: 'wave', n: 5000, key, to: 5 }, '1.1.1.1')).why, 'number');
+  w.held = { 4204269: ['Bo', 1798121000] };
+  store.forgetKept();
+  w.clock += 86_400_000;
+  assert.equal((await w.post({ do: 'wave', n: 5000, key, to: 4204269 }, '1.1.1.1')).status, 200);
+  assert.deepEqual((await w.call('?n=4204269')).waves.latest.map((x) => x[1]), ['mo'], 'somebody who said a number can be waved at too');
 });
