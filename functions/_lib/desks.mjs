@@ -187,13 +187,15 @@ export function cardHash(f) {
   return h.toString(16).padStart(8, '0');
 }
 
+/** Grandma's already おばあちゃん. She doesn't need another one. */
+const san = (x) => (/(さん|さま|様|ちゃん|くん|君|たん|先生|先輩|氏|殿)$/.test(x) ? x : `${x} さん`);
 /** What a lamp's link says for itself. It goes to somebody else, so it's in the language of whoever left it. */
 const LAMP = {
   en: { for: (x) => `for ${x}.`, on: 'the lamp’s on.', title: (x) => `there's a lamp on for ${x}.`, from: (x, f) => `${x || 'somebody'} left it on, on floor ${f}. it stays on.` },
   es: { for: (x) => `para ${x}.`, on: 'la lámpara está encendida.', title: (x) => `hay una lámpara encendida para ${x}.`, from: (x, f) => `la dejó encendida ${x || 'alguien'}, en el piso ${f}. no se apaga.` },
   pt: { for: (x) => `pra ${x}.`, on: 'a luz está acesa.', title: (x) => `tem uma luz acesa pra ${x}.`, from: (x, f) => `${x || 'alguém'} deixou acesa, no andar ${f}. ela não apaga.` },
   zh: { for: (x) => `for ${x}.`, on: 'the lamp’s on.', title: (x) => `有一盏灯为 ${x} 亮着。`, from: (x, f) => `${x || '有人'}在 ${f} 层留的灯，一直亮着。` },
-  ja: { for: (x) => `for ${x}.`, on: 'the lamp’s on.', title: (x) => `${x} さんのために、灯りがついています。`, from: (x, f) => `${x ? `${x} さん` : '誰か'}が ${f} 階でつけておきました。消えません。` },
+  ja: { for: (x) => `for ${x}.`, on: 'the lamp’s on.', title: (x) => `${san(x)}のために、灯りがついています。`, from: (x, f) => `${x ? san(x) : '誰か'}が ${f} 階でつけておきました。消えません。` },
 };
 export const tongue = (l) => (Object.hasOwn(LAMP, l) ? l : 'en');
 export const lampWords = (l) => LAMP[tongue(l)];

@@ -150,6 +150,7 @@ test("a lamp's link says who it's for, in the language it was left in, and keeps
   assert.equal(words(waiting('maria', '')).description, 'somebody left it on, on floor 412. it stays on.');
   assert.equal(words(f, 'es').title, 'hay una lámpara encendida para maria.');
   assert.equal(words(f, 'toString').title, words(f).title);
+  assert.deepEqual(['ゆき', 'おばあちゃん', 'お母さん'].map((x) => words(waiting(x), 'ja').title), ['ゆき さんのために、灯りがついています。', 'おばあちゃんのために、灯りがついています。', 'お母さんのために、灯りがついています。']);
   const html = pageHtml(f, { pass: 'abcDEF12345', l: 'ja' });
   assert.match(html, /<html lang="ja">/);
   assert.match(html, /og:url" content="https:\/\/pointcast\.xyz\/d\/412009003\?for=abcDEF12345&amp;l=ja"/);
