@@ -393,6 +393,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   if (url.pathname.startsWith('/two/')) return next();
   // Business card links (functions/printer/[[path]].ts): the same, for one name.
   if (url.pathname.startsWith('/printer/')) return next();
+  // Links to one desk (functions/d/[[path]].ts) bring their own card too.
+  if (url.pathname.startsWith('/d/')) return next();
 
   // Generic trailing-slash rewrite — applies to ANY path that
   //   • is a GET asking for HTML

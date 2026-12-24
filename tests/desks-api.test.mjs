@@ -1,0 +1,264 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { onRequest } from '../functions/api/desks.ts';
+import * as store from '../functions/_lib/desks-store.mjs';
+
+class D1 {
+  sqlite = new DatabaseSync(':memory:');
+  prepare(sql) {
+    const db = this;
+    return {
+      args: [],
+      bind(...args) { this.args = args; return this; },
+      now() { return db.sqlite.prepare(sql).all(...this.args); },
+      async first() { return this.now()[0] ?? null; },
+      async all() { return { results: this.now() }; },
+      async run() { this.now(); return { success: true }; },
+    };
+  }
+  // D1 runs a batch as one transaction.
+  async batch(list) {
+    this.sqlite.exec('BEGIN');
+    try {
+      const out = list.map((s) => ({ results: s.now() }));
+      this.sqlite.exec('COMMIT');
+      return out;
+    } catch (error) {
+      this.sqlite.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  rows(sql) { return this.sqlite.prepare(sql).all().map((r) => ({ ...r })); }
+}
+
+function world(t) {
+  const w = { db: new D1(), clock: Date.parse('2026-12-24T12:00:00Z'), hidden: [], fail: false };
+  t.mock.method(store.io, 'now', () => w.clock);
+  t.mock.method(store.io, 'fetch', async (url) => {
+    assert.equal(String(url), 'https://officenoun.xyz/desks/hidden.json');
+    if (w.fail) throw new Error('down');
+    return new Response(JSON.stringify({ hidden: w.hidden }));
+  });
+  store.forgetHidden();
+  const logged = [];
+  for (const name of ['log', 'warn', 'error', 'info']) t.mock.method(console, name, (...a) => { if (!String(a[0]).includes('Warning')) logged.push(a); });
+  t.after(() => assert.deepEqual(logged, [], 'nothing is logged'));
+  w.call = async (query = '', init, env = { AUTH_DB: w.db }) => {
+    const res = await onRequest({ request: new Request(`https://pointcast.xyz/api/desks${query}`, init), env });
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
+    return { status: res.status, headers: res.headers, ...(res.status === 204 ? {} : await res.json()) };
+  };
+  w.post = (body, ip = '203.0.113.77', env) => w.call('', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify(body) }, env);
+  w.sit = (n, name = 'Sam', ip, more = {}) => w.post({ do: 'sit', n, name, line: '', thing: 0, ...more }, ip);
+  return w;
+}
+
+/** The kept counts against the desks themselves. */
+function countsRight(w) {
+  const want = w.db.rows('SELECT n / 1000000 AS floor, COUNT(*) AS n FROM desks GROUP BY 1 ORDER BY 1');
+  assert.deepEqual(w.db.rows('SELECT floor, n FROM desk_floors WHERE n <> 0 ORDER BY floor'), want);
+}
+
+test('sit, then read it three ways', async (t) => {
+  const w = world(t);
+  const a = await w.sit(8675309, 'Sam', undefined, { line: 'hello' });
+  assert.equal(a.status, 201);
+  assert.match(a.key, /^[A-Za-z0-9_-]{22,}$/);
+  const at = w.clock / 1000;
+  const one = await w.call('?n=8675309');
+  assert.deepEqual(one.desk, { n: 8675309, name: 'Sam', line: 'hello', thing: 0, kind: 'person', at, in: 1 });
+  assert.deepEqual([one.left, one.right], [null, null]);
+  assert.equal(one.headers.get('cache-control'), 'no-store');
+  assert.deepEqual((await w.call('?n=8675310')).left, { n: 8675309, name: 'Sam' });
+  const level = await w.call('?floor=8');
+  assert.deepEqual(level.desks, [[8675309, 'Sam', 'hello', 0, 'person', at, 1]]);
+  assert.equal(level.more, false);
+  assert.match(level.headers.get('cache-control'), /max-age=12/);
+  const all = await w.call();
+  assert.deepEqual([all.total, all.in, all.floors, all.latest], [1, 1, { 8: 1 }, [[8675309, 'Sam', at]]]);
+  w.clock += 7 * 60_000;
+  assert.equal((await w.call()).in, 0);
+  assert.equal((await w.call('?n=8675309')).desk.in, 0);
+});
+
+test('two sits at once on one desk: one gets it', async (t) => {
+  const w = world(t);
+  const both = await Promise.all([w.sit(5000, 'Ann', '198.51.100.1'), w.sit(5000, 'Bo', '198.51.100.2')]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
+  assert.equal(both.find((r) => r.status === 409).why, 'taken');
+  assert.equal(w.db.rows('SELECT * FROM desks').length, 1);
+  assert.deepEqual((await w.call()).floors, { 0: 1 });
+  // The one who missed hasn't used up a sit.
+  assert.deepEqual(w.db.rows("SELECT n FROM desk_counts WHERE who = '*'"), [{ n: 1 }]);
+  countsRight(w);
+});
+
+test('kept desks, bad numbers, bad bodies', async (t) => {
+  const w = world(t);
+  for (const n of [0, 1, 999]) assert.deepEqual([(await w.sit(n)).why, (await w.sit(n)).status], ['kept', 409]);
+  for (const n of [-1, 1.5, 1_000_000_001, 'x']) assert.equal((await w.sit(n)).why, 'number');
+  assert.equal((await w.sit(1000, 'see x.com')).why, 'words');
+  assert.equal((await w.post({ do: 'dance', n: 1000 })).why, 'do');
+  assert.equal((await w.post({ do: 'sit', n: 1000, name: 'x'.repeat(3000) })).status, 413);
+  assert.equal((await w.call('', { method: 'POST', body: '{}' })).status, 415);
+  assert.equal((await w.call('?n=abc')).why, 'number');
+  assert.equal((await w.call('?floor=1001')).why, 'number');
+  assert.equal((await w.call('', { method: 'OPTIONS' })).status, 204);
+  assert.equal((await w.post({ do: 'sit', n: 1000, name: 'Sam', thing: 0 }, undefined, {})).status, 503);
+  assert.equal((await w.call('', undefined, {})).why, 'full');
+});
+
+test('a wrong key changes nothing', async (t) => {
+  const w = world(t);
+  await w.sit(5000);
+  const before = w.db.rows('SELECT * FROM desks'), spent = w.db.rows('SELECT * FROM desk_counts');
+  w.clock += 600_000;
+  for (const key of ['nope', '', undefined, 7, 'x'.repeat(500)]) {
+    for (const body of [{ do: 'change', name: 'Eve', line: '', thing: 1 }, { do: 'move', to: 6000 }, { do: 'leave' }, { do: 'in' }]) {
+      const r = await w.post({ ...body, n: 5000, key });
+      assert.deepEqual([r.status, r.why], [403, 'key']);
+    }
+  }
+  assert.deepEqual(w.db.rows('SELECT * FROM desks'), before);
+  assert.deepEqual(w.db.rows('SELECT * FROM desk_counts'), spent);
+  countsRight(w);
+});
+
+test('change, move and leave keep the counts right', async (t) => {
+  const w = world(t);
+  const { key } = await w.sit(8675309);
+  await w.sit(8675400, 'Bo');
+  assert.equal((await w.post({ do: 'change', n: 8675309, key, name: 'Sam S', line: 'hi', thing: 3 })).status, 200);
+  const at = w.clock / 1000;
+  w.clock += 1000_000;
+  const moved = await w.post({ do: 'move', n: 8675309, key, to: 12_000_005 });
+  assert.deepEqual([moved.status, moved.n], [200, 12_000_005]);
+  assert.deepEqual(w.db.rows('SELECT name, line, thing, at FROM desks WHERE n = 12000005'), [{ name: 'Sam S', line: 'hi', thing: 3, at }]);
+  assert.equal((await w.call('?n=8675309')).desk, null);
+  assert.deepEqual((await w.call()).floors, { 8: 1, 12: 1 });
+  countsRight(w);
+  assert.equal((await w.post({ do: 'move', n: 12_000_005, key, to: 12_000_005 })).status, 200);
+  assert.equal((await w.post({ do: 'move', n: 12_000_005, key, to: 5 })).why, 'kept');
+  assert.equal((await w.post({ do: 'leave', n: 12_000_005, key })).status, 200);
+  assert.equal((await w.post({ do: 'leave', n: 12_000_005, key })).status, 403);
+  const all = await w.call();
+  assert.deepEqual([all.total, all.floors], [1, { 8: 1 }]);
+  countsRight(w);
+});
+
+test('a move to a taken desk does nothing at all', async (t) => {
+  const w = world(t);
+  const { key } = await w.sit(1_000_000);
+  await w.sit(2_000_000, 'Bo');
+  await w.post({ do: 'report', n: 1_000_000 });
+  const all = () => ['desks', 'desk_floors', 'desk_reports', 'desk_counts'].map((x) => w.db.rows(`SELECT * FROM ${x}${x === 'desk_counts' ? ' WHERE n > 0' : ''} ORDER BY 1, 2`));
+  const before = all();
+  const r = await w.post({ do: 'move', n: 1_000_000, key, to: 2_000_000 });
+  assert.deepEqual([r.status, r.why], [409, 'taken']);
+  assert.deepEqual(all(), before);
+  countsRight(w);
+});
+
+test('move and leave at once leave the counts right', async (t) => {
+  const w = world(t);
+  const { key } = await w.sit(5000);
+  await Promise.all([w.post({ do: 'move', n: 5000, key, to: 3_000_000 }), w.post({ do: 'leave', n: 5000, key }), w.post({ do: 'move', n: 5000, key, to: 4_000_000 })]);
+  countsRight(w);
+});
+
+test('"in" only writes after three minutes', async (t) => {
+  const w = world(t);
+  const { key } = await w.sit(5000);
+  const seen = () => w.db.rows('SELECT seen FROM desks')[0].seen;
+  const first = seen();
+  w.clock += 179_000;
+  assert.equal((await w.post({ do: 'in', n: 5000, key })).status, 200);
+  assert.equal(seen(), first);
+  w.clock += 1000;
+  await w.post({ do: 'in', n: 5000, key });
+  assert.equal(seen(), first + 180);
+});
+
+test('four sits and twelve changes a day, then tomorrow', async (t) => {
+  const w = world(t);
+  const keys = [];
+  for (let i = 0; i < 4; i++) keys.push((await w.sit(5000 + i)).key);
+  const fifth = await w.sit(5004);
+  assert.deepEqual([fifth.status, fifth.why], [429, 'slow']);
+  assert.equal((await w.sit(5004, 'Bo', '198.51.100.9')).status, 201);
+  const change = () => w.post({ do: 'change', n: 5000, key: keys[0], name: 'Sam', line: '', thing: 1 });
+  for (let i = 0; i < 11; i++) assert.equal((await change()).status, 200);
+  assert.equal((await w.post({ do: 'move', n: 5001, key: keys[1], to: 7000 })).status, 200);
+  assert.equal((await change()).why, 'slow');
+  assert.equal((await w.post({ do: 'move', n: 5002, key: keys[2], to: 7001 })).why, 'slow');
+  w.clock += 86_400_000;
+  assert.equal((await change()).status, 200);
+  assert.equal((await w.sit(5005)).status, 201);
+});
+
+test('the building takes 20,000 sits a day', async (t) => {
+  const w = world(t);
+  await w.sit(5000);
+  w.db.sqlite.exec("UPDATE desk_counts SET n = 20000 WHERE who = '*'");
+  const r = await w.sit(5001, 'Bo', '198.51.100.9');
+  assert.deepEqual([r.status, r.why], [503, 'full']);
+  assert.deepEqual(w.db.rows("SELECT n FROM desk_counts WHERE who <> '*' ORDER BY n"), [{ n: 0 }, { n: 1 }]);
+  countsRight(w);
+});
+
+test('the ip is never stored, and old salts and counts are deleted', async (t) => {
+  const w = world(t);
+  const ip = '203.0.113.77';
+  const { key } = await w.sit(5000, 'Sam', ip);
+  await w.post({ do: 'report', n: 5000 }, ip);
+  const tables = w.db.rows("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r.name);
+  const dump = () => JSON.stringify(tables.map((x) => w.db.rows(`SELECT * FROM ${x}`)));
+  assert.ok(!dump().includes(ip));
+  assert.ok(!dump().includes(await store.sha256(ip)), 'not even hashed without the salt');
+  assert.ok(!dump().includes(key), 'only the hash of the key is kept');
+  assert.deepEqual(Object.keys(w.db.rows('SELECT * FROM desks')[0]), ['n', 'name', 'line', 'thing', 'kind', 'at', 'seen', 'key_hash', 'reports']);
+  const salt = w.db.rows('SELECT salt FROM desk_salts')[0].salt;
+  w.clock += 2 * 86_400_000;
+  await w.sit(5001, 'Bo', ip);
+  for (const x of ['desk_salts', 'desk_counts', 'desk_reports']) assert.deepEqual([...new Set(w.db.rows(`SELECT day FROM ${x}`).map((r) => r.day))], x === 'desk_reports' ? [] : ['2026-12-26'], x);
+  assert.notEqual(w.db.rows('SELECT salt FROM desk_salts')[0].salt, salt);
+});
+
+test('a report counts once per person and hides nothing', async (t) => {
+  const w = world(t);
+  await w.sit(5000);
+  for (const ip of ['198.51.100.1', '198.51.100.1', '198.51.100.2']) assert.equal((await w.post({ do: 'report', n: 5000 }, ip)).status, 200);
+  for (const n of [6000, 'x', 0]) assert.equal((await w.post({ do: 'report', n })).status, 200);
+  assert.equal((await w.post({ do: 'report', n: 5000 }, undefined, {})).status, 200);
+  assert.deepEqual(w.db.rows('SELECT reports FROM desks'), [{ reports: 2 }]);
+  assert.equal((await w.call('?n=5000')).desk.name, 'Sam');
+});
+
+test('hidden words are hidden everywhere, and a bad read keeps the last good list', async (t) => {
+  const w = world(t);
+  await w.sit(5000, 'Rude', undefined, { line: 'rude line' });
+  w.hidden = [5000];
+  const check = async () => {
+    const one = await w.call('?n=5000');
+    assert.deepEqual([one.desk.name, one.desk.line], ['somebody', '']);
+    assert.equal((await w.call('?n=5001')).left.name, 'somebody');
+    assert.deepEqual((await w.call('?floor=0')).desks[0].slice(1, 3), ['somebody', '']);
+    assert.equal((await w.call()).latest[0][1], 'somebody');
+  };
+  await check();
+  w.fail = true;
+  w.clock += 301_000;
+  await check();
+  store.forgetHidden();
+  assert.equal((await w.call('?n=5000')).desk.name, 'Rude', 'never read: an empty list');
+});
+
+test('a floor gives 4000 desks, lowest first', async (t) => {
+  const w = world(t);
+  await w.sit(5000);
+  const add = w.db.sqlite.prepare("INSERT INTO desks (n, name, line, thing, kind, at, seen, key_hash) VALUES (?, 'x', '', 0, 'bot', 1, 1, 'h')");
+  for (let n = 10_000; n < 14_000; n++) add.run(n);
+  const r = await w.call('?floor=0');
+  assert.deepEqual([r.desks.length, r.more, r.desks[0][0], r.desks[1][0]], [4000, true, 5000, 10_000]);
+});
