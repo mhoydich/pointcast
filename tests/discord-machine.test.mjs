@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DISCORD_PUBLIC_KEY } from '../functions/_lib/discord-key.mjs';
+import { BADGES } from '../functions/_lib/discord-badges.mjs';
 import { onRequest } from '../functions/api/discord/interactions.js';
-import { CRISIS_LINE, DICE, FORTUNES, REASONS, REFUSAL, LIVE_NOW, clean, command, handle, notAThing, pick, starLine } from '../functions/_lib/discord-machine.mjs';
+import { CRISIS_LINE, DESKS, DICE, FORTUNES, REASONS, REFUSAL, LIVE_NOW, button, clean, command, deskFor, officeTime, handle, notAThing, pick, starLine } from '../functions/_lib/discord-machine.mjs';
 
 const hex = (buf) => Buffer.from(buf).toString('hex');
 const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
@@ -160,5 +161,151 @@ test('what-is-on fails softly', async () => {
     const r = await ask('what-is-on', {}, { fetcher });
     shape(r);
     assert.match(card(r).description, /isn't answering.*officenoun\.xyz\/live/);
+  }
+});
+
+const ID = '123456789012345678';
+const who = (id = ID) => ({ member: { user: { id, username: 'samsmith', global_name: 'Sam Smith' }, nick: 'sammy' }, guild_id: '999888777666555444', channel_id: '111222333444555666' });
+const press = (custom_id, deps, id) => button({ type: 3, data: { custom_id }, ...who(id) }, deps);
+const theButton = (r) => r.data.components?.[0].components[0];
+const first = () => 0;
+
+test('buttons: a public press answers in the open, with its own button', async () => {
+  for (const [what, label, emoji, next] of [['dice', 'roll again', '🎲', 'dice'], ['fortune', 'another cookie', '🥠', 'fortune'], ['desk', 'clock in', '⏰', 'clock-in']]) {
+    const r = await press(`m:${what}`, { random: first });
+    shape(r);
+    assert.equal(r.data.flags, undefined);
+    assert.deepEqual(theButton(r), { type: 2, style: 2, label, emoji: { name: emoji }, custom_id: `m:${next}` });
+  }
+  const slash = await command({ data: { name: 'dice' }, ...who() });
+  assert.equal(theButton(slash).custom_id, 'm:dice');
+  for (const what of ['clock-in', 'what-is-on']) {
+    const r = await press(`m:${what}`, { fetcher: async () => Response.json({}), random: first });
+    shape(r);
+    assert.equal(r.data.components, undefined);
+  }
+});
+
+test('buttons: :q is only for them, and stays that way', async () => {
+  for (const what of ['dice', 'fortune', 'desk', 'clock-in', 'what-is-on']) {
+    const r = await press(`m:${what}:q`, { fetcher: async () => Response.json({}), random: first });
+    shape(r);
+    assert.equal(r.data.flags, 64);
+    if (theButton(r)) assert.ok(theButton(r).custom_id.endsWith(':q'));
+  }
+});
+
+test('buttons: anything else is quietly unknown, and a signed press is answered', async () => {
+  for (const custom_id of ['m:rate', 'm:dice:x', 'x:dice', 'm:toString', 'm:', '', undefined, 'm:dice:q:q']) {
+    const r = await press(custom_id);
+    shape(r);
+    assert.equal(r.data.flags, 64);
+    assert.match(card(r).description, /doesn't know/);
+    assert.equal(r.data.components, undefined);
+  }
+  const res = await handle(await signed({ type: 3, data: { custom_id: 'm:fortune' } }), env);
+  assert.equal(res.status, 200);
+  shape(await res.json());
+});
+
+test('desk: the same person keeps the same desk, and desks spread out', async () => {
+  assert.equal(DESKS, 120);
+  assert.ok(BADGES.length >= DESKS);
+  for (const [head, job] of BADGES) assert.ok(head && job && !/[!—]/.test(head + job), head);
+  const a = await command({ data: { name: 'desk' }, ...who() });
+  const b = await command({ data: { name: 'desk' }, user: { id: ID } });
+  shape(a);
+  assert.deepEqual(a, b);
+  const i = await deskFor(ID);
+  assert.equal(card(a).title, `desk ${i + 1}`);
+  assert.equal(card(a).description, `you're the one with ${BADGES[i][0]} for a head.\nyour job: ${BADGES[i][1]}.`);
+  assert.ok(card(a).image.url.endsWith(`/badge-${String(i + 1).padStart(3, '0')}.jpg`));
+  const seen = new Set();
+  for (let n = 0; n < 600; n++) seen.add(await deskFor(String(100000000000000000n + BigInt(n))));
+  assert.ok(seen.size > 110 && [...seen].every((d) => d >= 0 && d < DESKS), String(seen.size));
+});
+
+function fakeKv() {
+  const store = new Map(), writes = [];
+  return {
+    store, writes,
+    get: async (key) => (store.has(key) ? JSON.parse(store.get(key)) : null),
+    put: async (key, value, options) => { writes.push({ key, value, options }); store.set(key, value); },
+  };
+}
+const at = (iso) => Date.parse(iso);
+const clock = (kv, iso, id = ID) => command({ data: { name: 'clock-in' }, ...who(id) }, { kv, now: at(iso), random: first });
+
+test('clock: the day starts at 4am in Los Angeles, summer and winter', () => {
+  assert.deepEqual(officeTime(at('2026-12-24T17:04:00Z')), { time: '9:04', today: '2026-12-24', yesterday: '2026-12-23' });
+  assert.equal(officeTime(at('2026-12-24T11:59:00Z')).today, '2026-12-23');
+  assert.equal(officeTime(at('2026-12-24T12:00:00Z')).today, '2026-12-24');
+  assert.equal(officeTime(at('2026-07-01T11:00:00Z')).today, '2026-07-01');
+  assert.equal(officeTime(at('2027-03-14T10:59:00Z')).today, '2027-03-13');
+  assert.equal(officeTime(at('2027-03-14T11:00:00Z')).today, '2027-03-14');
+  assert.equal(officeTime(at('2027-01-01T08:00:00Z')).time, '12:00');
+});
+
+test('clock: the first time, again today, and the next person in', async () => {
+  const kv = fakeKv();
+  const r = await clock(kv, '2026-12-24T17:04:00Z');
+  shape(r);
+  assert.equal(card(r).title, '9:04');
+  assert.ok(card(r).image.url.endsWith('/clock.jpg'));
+  assert.equal(card(r).description, "you're in. that's your first day. the coffee's down the hall.\nyou're the first one in. the lights are on the left.");
+  assert.equal(r.data.flags, undefined);
+  const again = await clock(kv, '2026-12-24T20:00:00Z');
+  shape(again);
+  assert.equal(card(again).description, "you're already in. sit down.");
+  assert.equal(again.data.flags, 64);
+  assert.equal(kv.writes.length, 2);
+  const next = await clock(kv, '2026-12-24T20:01:00Z', '222222222222222222');
+  assert.equal(card(next).description, "you're in. that's your first day. the coffee's down the hall.");
+  assert.deepEqual(kv.writes.map((w) => w.options.expirationTtl), [40 * 86400, 8 * 86400, 40 * 86400, 8 * 86400]);
+});
+
+test('clock: a streak across the 4am line, then a gap', async () => {
+  const kv = fakeKv();
+  await clock(kv, '2026-12-24T11:00:00Z'); // 3am, still the 23rd
+  const two = await clock(kv, '2026-12-24T13:00:00Z'); // 5am the 24th
+  assert.equal(card(two).description, "you're the first one in. the lights are on the left.\nsecond day in a row.");
+  await clock(kv, '2026-12-25T17:00:00Z', '222222222222222222');
+  const three = await clock(kv, '2026-12-25T18:00:00Z');
+  assert.equal(card(three).description, "you're in. 2 of us today.\nthird day in a row.");
+  for (let d = 26; d <= 31; d++) await clock(kv, `2026-12-${d}T17:00:00Z`);
+  assert.match(card(await clock(kv, '2027-01-01T17:00:00Z')).description, /\ntenth day in a row\.$/);
+  assert.match(card(await clock(kv, '2027-01-02T17:00:00Z')).description, /\n11 days in a row\.$/);
+  const back = await clock(kv, '2027-01-05T17:00:00Z');
+  shape(back);
+  assert.equal(card(back).description, "you're in. we kept your chair.\nyou're the first one in. the lights are on the left.");
+  const me = [...kv.store].find(([k]) => /^discord:clock:/.test(k));
+  assert.equal(JSON.parse(me[1]).run, 1);
+});
+
+test('clock: no store, a broken store and a slow store still answer, without numbers', async () => {
+  const hang = () => new Promise(() => {});
+  const broken = async () => { throw new Error('down'); };
+  const stores = [undefined, { get: broken, put: broken }, { get: async () => null, put: broken }, { get: hang, put: hang }, { get: async () => null, put: hang }];
+  for (const kv of stores) {
+    const started = Date.now();
+    const r = await command({ data: { name: 'clock-in' }, ...who() }, { kv, random: first, budget: 30 });
+    shape(r);
+    assert.equal(card(r).description, "you're in. the coffee's down the hall.");
+    assert.ok(Date.now() - started < 1000);
+  }
+  const res = await handle(await signed({ type: 2, data: { name: 'clock-in' }, ...who() }), env);
+  assert.doesNotMatch((await res.json()).data.embeds[0].description, /\d/);
+});
+
+test('clock: nothing written to the store says who or where', async () => {
+  const kv = fakeKv();
+  await handle(await signed({ type: 2, data: { name: 'clock-in' }, ...who() }), { ...env, VISITS: kv });
+  await handle(await signed({ type: 3, data: { custom_id: 'm:clock-in' }, ...who('222222222222222222') }), { ...env, VISITS: kv });
+  assert.equal(kv.writes.length, 4);
+  const all = JSON.stringify(kv.writes);
+  assert.doesNotMatch(all, /123456789012345678|222222222222222222|999888777666555444|111222333444555666|sam/i);
+  for (const { key, value } of kv.writes) {
+    assert.match(key, /^discord:clock:[0-9a-f]{24}$|^discord:clock-day:\d{4}-\d\d-\d\d$/);
+    assert.deepEqual(Object.keys(JSON.parse(value)).sort(), key.includes('clock-day') ? ['n'] : ['days', 'last', 'run']);
   }
 });
