@@ -2,7 +2,7 @@
 // the primary key, and the floor's count changes in the same batch.
 // The desks table holds nothing about anybody's ip.
 import {
-  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, THINGS, TOTAL, beside, floorOf, isKept,
+  CHANGES_A_DAY, FLOOR_PAGE, HIDDEN_URL, IN_SECONDS, KEPT_TOP, KEPT_URL, LATEST, LUNCHBOX, SEEN_GAP, SITS_A_DAY, SITS_A_DAY_ALL, THINGS, TOTAL, WAVES_A_DAY, WAVES_SHOWN, WAVE_GAP, beside, floorOf, isKept,
 } from './desks.mjs';
 
 export const SCHEMA = [
@@ -23,6 +23,8 @@ export const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS desk_salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS desk_counts (day TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who, what))',
   'CREATE TABLE IF NOT EXISTS desk_reports (n INTEGER NOT NULL, who TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (n, who))',
+  'CREATE TABLE IF NOT EXISTS desk_waves (to_n INTEGER NOT NULL, from_n INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (to_n, from_n))',
+  'CREATE INDEX IF NOT EXISTS desk_waves_from ON desk_waves (from_n)',
 ];
 
 export const io = { now: () => Date.now(), fetch: (...args) => fetch(...args) };
@@ -147,6 +149,16 @@ export async function around(db, n) {
   return { desk: at(n), left: at(left), right: at(right) };
 }
 
+/** Who has waved at a desk: how many, and the last few by name. */
+export async function waves(db, n) {
+  const set = await hiddenSet();
+  const all = await db.prepare('SELECT COUNT(*) AS n FROM desk_waves WHERE to_n = ?').bind(n).first();
+  if (!all?.n) return { n: 0, latest: [] };
+  const rows = (await db.prepare('SELECT w.from_n AS n, d.name, w.at FROM desk_waves w JOIN desks d ON d.n = w.from_n WHERE w.to_n = ? ORDER BY w.at DESC, w.from_n LIMIT ?')
+    .bind(n, WAVES_SHOWN).all()).results;
+  return { n: all.n, latest: rows.map((d) => veil(set, d)).map((d) => [d.n, d.name, d.at]) };
+}
+
 // ---- keys, salts and limits ----
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -238,6 +250,8 @@ export async function move(db, ip, n, hash, to) {
       db.prepare(`INSERT INTO desk_floors (floor, n) SELECT ?, 1 WHERE ${MINE} ON CONFLICT(floor) DO UPDATE SET n = n + 1`)
         .bind(floorOf(to), n, hash),
       db.prepare(`UPDATE OR REPLACE desk_reports SET n = ? WHERE n = ? AND ${MINE}`).bind(to, n, n, hash),
+      db.prepare(`UPDATE OR REPLACE desk_waves SET to_n = ? WHERE to_n = ? AND ${MINE}`).bind(to, n, n, hash),
+      db.prepare(`UPDATE OR REPLACE desk_waves SET from_n = ? WHERE from_n = ? AND ${MINE}`).bind(to, n, n, hash),
       db.prepare('UPDATE desks SET n = ? WHERE n = ? AND key_hash = ? RETURNING n').bind(to, n, hash),
     ]);
   } catch (error) {
@@ -254,6 +268,7 @@ export async function leave(db, n, hash) {
   const done = await db.batch([
     lower(db, n, hash),
     db.prepare(`DELETE FROM desk_reports WHERE n = ? AND ${MINE}`).bind(n, n, hash),
+    db.prepare(`DELETE FROM desk_waves WHERE (to_n = ? OR from_n = ?) AND ${MINE}`).bind(n, n, n, hash),
     db.prepare('DELETE FROM desks WHERE n = ? AND key_hash = ? RETURNING n').bind(n, hash),
   ]);
   return done.at(-1).results.length ? null : { why: 'key' };
@@ -262,6 +277,18 @@ export async function leave(db, n, hash) {
 export async function seen(db, n, hash) {
   const now = seconds();
   await db.prepare('UPDATE desks SET seen = ? WHERE n = ? AND key_hash = ? AND seen <= ?').bind(now, n, hash, now - SEEN_GAP).run();
+}
+
+/** From one desk to another. There are no words in it, so there's nothing to check. */
+export async function wave(db, ip, n, to) {
+  if (n === to || !await db.prepare('SELECT n FROM desks WHERE n = ?').bind(to).first()) return { why: 'number' };
+  const before = await db.prepare('SELECT at FROM desk_waves WHERE to_n = ? AND from_n = ?').bind(to, n).first();
+  const now = seconds();
+  if (before && now - before.at < WAVE_GAP) return null;
+  const me = await who(db, ip);
+  if (!await spend(db, me, me.id, 'wave', WAVES_A_DAY)) return { why: 'slow' };
+  await db.prepare('INSERT INTO desk_waves (to_n, from_n, at) VALUES (?, ?, ?) ON CONFLICT(to_n, from_n) DO UPDATE SET at = excluded.at').bind(to, n, now).run();
+  return null;
 }
 
 /** Adds to a desk's count, once per person. Hides nothing by itself. */
