@@ -69,6 +69,13 @@ export async function total(db, prefix, now) {
   return row.n;
 }
 
+/** The unexpired values under a prefix after a key, oldest first, dropping the expired ones. */
+export async function list(db, prefix, after, now) {
+  await db.prepare('DELETE FROM x_desk_state WHERE k LIKE ? AND expires_at <= ?').bind(`${prefix}%`, now).run();
+  return (await db.prepare('SELECT k, v FROM x_desk_state WHERE k LIKE ? AND k > ? ORDER BY k')
+    .bind(`${prefix}%`, `${prefix}${after}`).all()).results;
+}
+
 export async function allItems(db) {
   return (await db.prepare('SELECT id, reply_to, state, fingerprint, tries, at FROM x_desk_items').all()).results;
 }

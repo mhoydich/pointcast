@@ -19,7 +19,9 @@ export const STATE_TTL_MS = 10 * 60_000;
 const RUN_LOCK_MS = 4 * 60_000;
 const IDLE_GAP_MS = 20_000;
 const COOL_OFF_MS = 60 * 60_000;
-const RETRY_AFTER_MS = 15 * 60_000;
+/** Longer than the token request's own timeout. */
+const TOKEN_LOCK_MS = 30_000;
+export const RETRY_AFTER_MS = 15 * 60_000;
 const MAX_TRIES = 3;
 export const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -53,10 +55,10 @@ export const switchedOff = (env) => Boolean(String(env.X_DESK_OFF ?? '').trim())
 
 // ---------- encryption ----------
 
-const utf8 = (value) => new TextEncoder().encode(value);
+export const utf8 = (value) => new TextEncoder().encode(value);
 export const base64url = (bytes) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
   .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '');
-const unbase64url = (value) => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+export const unbase64url = (value) => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
 async function tokenKey(env) {
   const base = await crypto.subtle.importKey('raw', utf8(lockSecret(env)), 'HKDF', false, ['deriveKey']);
@@ -92,7 +94,7 @@ export async function sameString(a, b) {
 // ---------- outside world ----------
 
 // Workers fetch has no redirect:'error'; 'manual' hands back the 3xx, which is never ok.
-const call = (io, url, init = {}, ms = 10_000) =>
+export const call = (io, url, init = {}, ms = 10_000) =>
   io.fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(ms) });
 
 async function readCapped(response, cap) {
@@ -206,12 +208,26 @@ async function storedTokens(env, io) {
 
 export async function isConnected(env, io) { return Boolean(await storedTokens(env, io)); }
 
-/** An access token that is good now. A rotated refresh token is saved before the new access token is used. */
-async function accessToken(env, io) {
+const stillGood = (found, io) => found.tokens.expiresAt - io.now() > 5 * 60_000;
+
+/**
+ * An access token that is good now. A rotated refresh token is saved before the new access token is used.
+ * The sender and the inbox can both be here at once, and a refresh token works once, so one of them
+ * refreshes and the other comes back later.
+ */
+export async function accessToken(env, io) {
   const found = await storedTokens(env, io);
   if (!found) return null;
+  if (stillGood(found, io)) return found.tokens.access;
+  if (!await store.acquire(env.AUTH_DB, 'token-gate', io.now(), TOKEN_LOCK_MS)) return null;
+  try { return await refreshed(env, io); } finally { await store.remove(env.AUTH_DB, 'token-gate'); }
+}
+
+async function refreshed(env, io) {
+  const found = await storedTokens(env, io);
+  if (!found) return null;
+  if (stillGood(found, io)) return found.tokens.access;
   const { sealed, tokens } = found;
-  if (tokens.expiresAt - io.now() > 5 * 60_000) return tokens.access;
   const next = await tokenRequest(io, { grant_type: 'refresh_token', refresh_token: tokens.refresh });
   if (!next.ok) {
     // The grant is dead: forget it so status says "not connected".

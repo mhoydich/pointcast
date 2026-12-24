@@ -8,6 +8,7 @@ It sends what is in one public file, one reply at a time, each once.
 | `/api/x-desk/connect` | Start connecting. Only @officenoun can finish. |
 | `/api/x-desk/run` | Send at most one waiting reply. Anyone may call it. |
 | `/api/x-desk/status` | Connected, paused, last 24 hours, last 20 results. Public. |
+| `/api/x-desk/inbox` | Who wrote to the account, locked so only the answering desk can read it. |
 
 ## Before switching it on: the label
 
@@ -110,6 +111,29 @@ a person checks X and, if it truly is not there, adds it under a new `id` after 
 If X rejects the stored sign-in, status shows `connected: false`: open connect again.
 Changing the key it is locked with does the same.
 
+## Reading: the inbox
+
+`GET /api/x-desk/inbox?after=<post id>` reads X's
+[mentions timeline](https://docs.x.com/x-api/users/get-mentions) for @officenoun, which has every reply to our posts in it.
+It replaces reading the website with a browser. It uses the same sign-in and needs no new permission.
+
+- It asks X at most once a minute, for posts newer than the last one it saw, so a post is fetched and paid for once.
+- **The answer is locked.** The address is public, and X's developer terms let an app hand on post ids but not a feed of
+  other people's posts. So the posts are encrypted (AES-256-GCM, the key wrapped with RSA-OAEP) to a public key whose other half
+  only the X desk has. Everybody else sees a count, the newest id and the estimated cost.
+- If the desk loses its half: make a new pair, then change `PUBLIC_KEY` in `functions/_lib/x-desk-inbox.mjs`
+  or set the Pages variable `X_DESK_INBOX_KEY` to the new public key (base64 SPKI).
+  `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out inbox.pem`, then
+  `openssl pkey -in inbox.pem -pubout -outform DER | base64 -w0`.
+- Posts are kept 48 hours, then dropped. Names are kept 30 days, so a person is paid for once a month.
+- Names are not looked up for a post with a Solana address in it: the office wallet's receipt already says who that was.
+- `reason` says what happened: `read`, `read_some` (there was more than we took), `too_soon`, `read_limit`, `cooling_off`,
+  `rate_limited`, `no_credit`, `refused_by_x`, `x_trouble`, `not_connected`, `not_configured`, `paused`.
+  Whatever it says, posts read earlier still come back.
+- It stops at an **estimated $1.00 of reading in any 24 hours**, apart from the sender's own limit. Set `X_DESK_OFF` to stop both.
+
+The sender and the inbox share one refresh token that works once, so refreshing is behind a lock (`token-gate`).
+
 ## Why D1 and not KV
 
 A claim has to be atomic or two calls can send the same reply twice, and X's refresh token changes
@@ -143,5 +167,7 @@ Pay per use ([pricing](https://docs.x.com/x-api/getting-started/pricing), [chang
 a summoned reply $0.010; an ordinary post $0.015; a post with a link $0.200; media metadata (alt text) $0.005;
 a user read (the check at connect) $0.010; owned reads $0.001. A price for the media upload itself is **not listed**.
 At the cap, 60 picture replies a day come to about $0.90. The desk prices a linked reply at $0.200.
+Reading: a post is $0.005, or $0.001 as an "owned read" when the app belongs to the account being read; the inbox counts $0.005
+because we have not confirmed which applies. A name is $0.010.
 The account had $3.39 of free credit on 2026-12-23: under four days at the full rate. With no credit, X refuses
 and the desk waits.
