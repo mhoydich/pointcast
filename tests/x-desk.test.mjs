@@ -197,8 +197,8 @@ test('two runs at once send once; the claim holds item and tweet', async (t) => 
   assert.equal(await store.claim(db, { id: 'other', to: '1001' }, 'x', w.clock), false);
 });
 
-test('one per run, 90 seconds apart, 60 a day', async (t) => {
-  const items = Array.from({ length: 70 }, (_, n) => item(n + 1, { text: `${crypto.randomUUID()} ${crypto.randomUUID()}` }));
+test('one per run, 90 seconds apart, 120 a day', async (t) => {
+  const items = Array.from({ length: 130 }, (_, n) => item(n + 1, { text: `${crypto.randomUUID()} ${crypto.randomUUID()}` }));
   const w = world(t, items);
   await connected(w);
   assert.equal((await run(w)).sent, true);
@@ -254,16 +254,16 @@ test('a link needs allow_link: true', async (t) => {
 });
 
 test('estimated spend stops at the daily limit and ages out', async (t) => {
-  const items = Array.from({ length: 6 }, (_, n) => item(n + 1, {
+  const items = Array.from({ length: 11 }, (_, n) => item(n + 1, {
     text: `${crypto.randomUUID()} officenoun.xyz/${crypto.randomUUID()}`, allow_link: true,
   }));
   const w = world(t, items);
   await connected(w);
-  // users/me at connect (0.01), then 0.20 a link reply: four fit under 1.00, a fifth would not.
-  for (let n = 0; n < 4; n += 1) { assert.equal((await run(w)).sent, true); w.later(); }
+  // users/me at connect (0.01), then 0.20 a link reply: nine fit under 2.00, a tenth would not.
+  for (let n = 0; n < 9; n += 1) { assert.equal((await run(w)).sent, true); w.later(); }
   assert.equal((await run(w)).reason, 'spend_limit');
-  assert.equal((await status(w)).estimatedSpendUsd24h, 0.81);
-  assert.equal(w.tweets().length, 4);
+  assert.equal((await status(w)).estimatedSpendUsd24h, 1.81);
+  assert.equal(w.tweets().length, 9);
   w.later(86_400_000);
   assert.equal((await run(w)).sent, true);
 });
