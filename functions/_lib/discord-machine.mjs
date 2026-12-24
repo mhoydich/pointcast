@@ -97,6 +97,9 @@ const MOOD_ANY = ['noted. it goes on the board.', 'noted. we have filed it under
 const CRISIS = /\b(suicid\w*|kill (?:myself|me)|end (?:it all|my life)|want(?:ing)? to die|wanna die|self.?harm|hurt(?:ing)? myself)\b/i;
 export const CRISIS_LINE = "that sounds really heavy, and you shouldn't have to hold it alone. please reach someone now: in the us, call or text 988. anywhere else, your local emergency number. a person you trust counts too.";
 
+/** True for words that sound like somebody is in real trouble. */
+export const inCrisis = (raw) => CRISIS.test(String(raw ?? '').replace(/’/g, "'"));
+
 export const REFUSAL = 'we only do things. try a chair.';
 
 /** Words somebody typed, made safe to say back: no pings, no links, no formatting, no invisible characters. */
@@ -352,7 +355,7 @@ async function run(name, interaction, { fetcher = fetch, random = pick, kv, now 
   }
   if (name === 'mood') {
     const raw = String(opts.how ?? '');
-    if (CRISIS.test(raw.replace(/’/g, "'"))) return reply(embed('hey', CRISIS_LINE, 'mood.jpg', COLOR.mint), { quiet: true });
+    if (inCrisis(raw)) return reply(embed('hey', CRISIS_LINE, 'mood.jpg', COLOR.mint), { quiet: true });
     const how = clean(raw, MAX.how);
     const match = MOODS.find(([re]) => re.test(raw.toLowerCase()) && !/\b(not|no|never)\b|n't\b/i.test(raw));
     const answer = match ? match[1] : MOOD_ANY[random(MOOD_ANY.length)];
