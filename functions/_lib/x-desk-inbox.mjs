@@ -6,7 +6,7 @@
  * let an app pass on post ids, not a feed of other people's posts.
  */
 import * as store from './x-desk-store.mjs';
-import { accessToken, base64url, call, configured, RETRY_AFTER_MS, switchedOff, unbase64url, utf8 } from './x-desk.mjs';
+import { accessToken, base64url, call, configured, repoFile, RETRY_AFTER_MS, switchedOff, unbase64url, utf8 } from './x-desk.mjs';
 
 /** @officenoun. Not a secret: it is in the address of every post. */
 export const ACCOUNT_ID = '2092000033034113024';
@@ -15,11 +15,21 @@ export const READ_GAP_MS = 60_000;
 export const KEEP_MS = 48 * 3_600_000;
 const KNOW_MS = 30 * 86_400_000;
 /** Hard stop on the estimated bill for reading in any 24 hours. Sending has its own. */
-export const MAX_READ_USD_PER_DAY = 1.00;
+export const MAX_READ_USD_PER_DAY = 3.00;
 /** docs.x.com pricing, 2026-12-23. A post is $0.001 if the account owns the app; we count the higher price. */
 export const PRICE_USD = { post: 0.005, person: 0.010 };
 const MAX_PAGES = 3;
 const MAX_PEOPLE = 20;
+/**
+ * People the wallet sent something to often only ever write an address, so nobody has looked them up. The desk
+ * lists their handles here and gets back the name each of them goes by, for their receipt and their desk.
+ */
+export const WANTED_URL = 'https://raw.githubusercontent.com/mhoydich/officenoun/main/data/names-wanted.json';
+const WANTED_GAP_MS = 5 * 60_000;
+/** X takes a hundred at a time. */
+const MAX_WANTED = 100;
+/** Names never eat into this much of the day's reading. */
+const KEEP_FOR_READING_USD = 1.50;
 /** Everything up to here was read by hand, so it is not fetched and not paid for. */
 export const START_ID = '2135902882813927608';
 
@@ -157,6 +167,7 @@ export async function readNew(env, io) {
     await store.write(db, 'mail-since', newest);
     await meet(db, io, headers, posts, await unnamed(db, io));
   }
+  await nameWanted(db, io, headers).catch(() => {});                     // names can wait, posts can't
   return next ? 'read_some' : 'read';
 }
 
@@ -196,7 +207,33 @@ async function meet(db, io, headers, posts, asked) {
   await store.write(db, 'mail-people', JSON.stringify(Object.fromEntries(recent)));
 }
 
-export async function inbox(env, io, after = '0') {
+const namesNow = async (db, io) => new Map(JSON.parse(await store.read(db, 'mail-names', io.now()) ?? '[]'));
+
+/** One question to X for up to a hundred handles. Each is asked once: an account that has gone is written down as null. */
+async function nameWanted(db, io, headers) {
+  if (!await store.acquire(db, 'names-gate', io.now(), WANTED_GAP_MS)) return;
+  const file = await repoFile(io, WANTED_URL);
+  const wanted = [...new Set((Array.isArray(file?.handles) ? file.handles : []).filter((h) => typeof h === 'string' && /^\w{1,15}$/u.test(h)).map((h) => h.toLowerCase()))].slice(0, 2000);
+  if (!wanted.length) return;
+  const had = await namesNow(db, io);
+  const met = new Map(Object.values(await people(db, io)).filter((p) => p?.handle).map((p) => [p.handle.toLowerCase(), p.name]));
+  const names = new Map(wanted.filter((h) => had.has(h) || met.has(h)).map((h) => [h, had.get(h) ?? met.get(h) ?? null]));
+  const left = Math.floor((micro(MAX_READ_USD_PER_DAY - KEEP_FOR_READING_USD) - micro(await spent(db, io))) / micro(PRICE_USD.person));
+  const ask = wanted.filter((h) => !names.has(h)).slice(0, Math.max(0, Math.min(MAX_WANTED, left)));
+  if (ask.length) {
+    const response = await call(io, `https://api.x.com/2/users/by?${new URLSearchParams({ usernames: ask.join(',') })}`, { headers }, 15_000);
+    const body = response.ok ? await response.json().catch(() => null) : null;
+    if (body) {
+      const found = (Array.isArray(body.data) ? body.data : []).filter((u) => typeof u?.username === 'string');
+      if (found.length) await spend(db, io, found.length * PRICE_USD.person);
+      for (const h of ask) names.set(h, null);
+      for (const u of found) if (names.has(u.username.toLowerCase())) names.set(u.username.toLowerCase(), String(u.name ?? '').slice(0, 100));
+    }
+  }
+  await store.write(db, 'mail-names', JSON.stringify([...names]), io.now() + KNOW_MS);
+}
+
+export async function inbox(env, io, after = '0', withNames = false) {
   const out = { ok: true, reason: 'paused', count: 0, newest: null, estimatedReadUsd24h: 0, readLimitUsd24h: MAX_READ_USD_PER_DAY, locked: null };
   if (switchedOff(env)) return out;
   if (!configured(env)) return { ...out, reason: 'not_configured' };
@@ -209,6 +246,7 @@ export async function inbox(env, io, after = '0') {
   out.newest = items.at(-1)?.id ?? null;
   out.estimatedReadUsd24h = await spent(db, io);
   if (items.length) out.locked = await lock(env.X_DESK_INBOX_KEY || PUBLIC_KEY, items);
+  if (withNames) out.names = await lock(env.X_DESK_INBOX_KEY || PUBLIC_KEY, [...await namesNow(db, io)]);
   return out;
 }
 

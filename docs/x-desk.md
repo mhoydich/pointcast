@@ -133,7 +133,8 @@ It replaces reading the website with a browser. It uses the same sign-in and nee
 - `reason` says what happened: `read`, `read_some` (there was more than we took), `too_soon`, `read_limit`, `cooling_off`,
   `rate_limited`, `no_credit`, `refused_by_x`, `x_trouble`, `not_connected`, `not_configured`, `paused`.
   Whatever it says, posts read earlier still come back.
-- It stops at an **estimated $1.00 of reading in any 24 hours**, apart from the sender's own limit. Set `X_DESK_OFF` to stop both.
+- It stops at an **estimated $3.00 of reading in any 24 hours**, apart from the sender's own limit. Set `X_DESK_OFF` to stop both. A busy night is about 200 posts, or $1.
+- `data/names-wanted.json` in the officenoun repository, `{"handles": ["…"]}`, asks for the names people go by ($0.010 each, once a month at most, a hundred at a time). They come back locked with `&names=1`. Names stop when half the day's reading is used, so they can't keep the desk from hearing somebody.
 
 The sender and the inbox share one refresh token that works once, so refreshing is behind a lock (`token-gate`).
 
