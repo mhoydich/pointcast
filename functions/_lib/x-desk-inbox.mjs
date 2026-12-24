@@ -38,8 +38,13 @@ const micro = (usd) => Math.round(usd * 1e6);
 const isId = (value) => typeof value === 'string' && /^\d{1,19}$/u.test(value);
 /** Ids sort as text once they are the same length. */
 const shelf = (id) => id.padStart(20, '0');
-/** A Solana address in a post: the office wallet answers those and its receipt says who it was. */
-const HAS_SOLANA = /(?<![1-9A-HJ-NP-Za-km-z])(?!tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/u;
+const SOLANA = /(?<![1-9A-HJ-NP-Za-km-z])(?!tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/gu;
+/** The office's own coins. Somebody writing these is writing about us, and we want to know who to thank. */
+const OUR_COINS = new Set(['8eR2JE36nE1J4DDYJugm5yCE4nxEtkfkoS5eCmcg8UKu', 'As8u7KjSeu2SismVWfz5R9bKWmSim9qWSr9o5MxHitMB',
+  '3W51GaYhGyKVNR5zZrHYRr2FWQedj82mz5fvTVpKVLzF', 'DWcwrJcuFCdW3154P46gEi6RFnBUaxE5eYmeB5uGCbtc', 'kBpnoiScwCiR8Bjk4GL5R9ydqH8PuAivwPXqdj5p1mf',
+  '818bDpuFt2UJmh94r7LUyMAXF5hdygZDXCxMUYQQErW8', 'E332qbgjF4ZJPu8ZqVNrRs4vjUS5jexkQMbSuVDUDjJp']);
+/** A Solana address of their own in a post: the office wallet answers those and its receipt says who it was. */
+const hasOwnAddress = (text) => (String(text).match(SOLANA) ?? []).some((address) => !OUR_COINS.has(address));
 
 /**
  * "Stop", on its own or nearly, in the languages people write to us in. It errs towards stopping: a wrong guess
@@ -168,7 +173,7 @@ async function meet(db, io, headers, posts, asked) {
   const known = await people(db, io);
   const stop = async (id) => { if (known[id]?.handle) await store.write(db, `stop:${known[id].handle.toLowerCase()}`, id); };
   const met = (id) => known[id] && io.now() - known[id].met < KNOW_MS;
-  const strangers = [...new Set(posts.filter((p) => p.by && p.by !== ACCOUNT_ID && !met(p.by) && !HAS_SOLANA.test(p.text)).map((p) => p.by))];
+  const strangers = [...new Set(posts.filter((p) => p.by && p.by !== ACCOUNT_ID && !met(p.by) && !hasOwnAddress(p.text)).map((p) => p.by))];
   for (const id of asked) if (met(id)) await stop(id);
   const nameless = asked.filter((id) => !met(id)), first = nameless.slice(0, 80);
   const ids = [...new Set([...first, ...strangers.filter((id) => !first.includes(id)).slice(0, Math.max(0, Math.min(MAX_PEOPLE, await room(db, io, PRICE_USD.person))))])];

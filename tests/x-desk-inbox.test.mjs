@@ -118,6 +118,13 @@ test('people are looked up once, and not when the wallet will name them', async 
   assert.equal(w.to('/2/users').length, 1);
 });
 
+test('somebody writing about our coin is looked up, unless their own address is in there too', async (t) => {
+  const coin = '8eR2JE36nE1J4DDYJugm5yCE4nxEtkfkoS5eCmcg8UKu';
+  const w = await world(t, [post(1, `meet solana:${coin}, an office that never closes. CA: ${coin}`, '81'), post(2, `${coin} and mine is ${SOL}`, '82')]);
+  assert.deepEqual((await w.ask()).items.map((p) => p.who?.handle ?? null), ['friend81', null]);
+  assert.equal(w.to('/2/users')[0].url.searchParams.get('ids'), '81');
+});
+
 test('more than a page is read in pages, in few database steps', async (t) => {
   const w = await world(t, Array.from({ length: 130 }, (_, n) => post(n + 1, `hello ${SOL}`, '71')));
   w.env.AUTH_DB.steps = 0;
