@@ -118,7 +118,7 @@ async function readCapped(response, cap) {
 }
 
 /** A public repo file. null when it does not exist; throws when we cannot tell. */
-async function repoFile(io, url) {
+export async function repoFile(io, url) {
   const response = await call(io, url, { headers: { Accept: 'application/json' } });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('repo-unavailable');
