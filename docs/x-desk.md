@@ -8,7 +8,7 @@ It sends what is in one public file, one reply at a time, each once.
 | `/api/x-desk/connect` | Start connecting. Only @officenoun can finish. |
 | `/api/x-desk/run` | Read the inbox, then send at most one waiting reply. Anyone may call it. |
 | `/api/x-desk/status` | Connected, paused, when the inbox was last read, last 24 hours, last 20 results. Public. |
-| `/api/x-desk/inbox` | Who wrote to the account, locked so only the answering desk can read it. |
+| `/api/x-desk/inbox` | Who wrote to the account and any pictures they attached, locked so only the answering desk can read it. |
 
 ## Before switching it on: the label
 
