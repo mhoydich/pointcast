@@ -19,7 +19,9 @@ export const STATE_TTL_MS = 10 * 60_000;
 const RUN_LOCK_MS = 4 * 60_000;
 const IDLE_GAP_MS = 20_000;
 const COOL_OFF_MS = 60 * 60_000;
-const RETRY_AFTER_MS = 15 * 60_000;
+/** Longer than the token request's own timeout. */
+const TOKEN_LOCK_MS = 30_000;
+export const RETRY_AFTER_MS = 15 * 60_000;
 const MAX_TRIES = 3;
 export const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -53,10 +55,10 @@ export const switchedOff = (env) => Boolean(String(env.X_DESK_OFF ?? '').trim())
 
 // ---------- encryption ----------
 
-const utf8 = (value) => new TextEncoder().encode(value);
+export const utf8 = (value) => new TextEncoder().encode(value);
 export const base64url = (bytes) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
   .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '');
-const unbase64url = (value) => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+export const unbase64url = (value) => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
 async function tokenKey(env) {
   const base = await crypto.subtle.importKey('raw', utf8(lockSecret(env)), 'HKDF', false, ['deriveKey']);
@@ -92,7 +94,7 @@ export async function sameString(a, b) {
 // ---------- outside world ----------
 
 // Workers fetch has no redirect:'error'; 'manual' hands back the 3xx, which is never ok.
-const call = (io, url, init = {}, ms = 10_000) =>
+export const call = (io, url, init = {}, ms = 10_000) =>
   io.fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(ms) });
 
 async function readCapped(response, cap) {
@@ -206,12 +208,26 @@ async function storedTokens(env, io) {
 
 export async function isConnected(env, io) { return Boolean(await storedTokens(env, io)); }
 
-/** An access token that is good now. A rotated refresh token is saved before the new access token is used. */
-async function accessToken(env, io) {
+const stillGood = (found, io) => found.tokens.expiresAt - io.now() > 5 * 60_000;
+
+/**
+ * An access token that is good now. A rotated refresh token is saved before the new access token is used.
+ * The sender and the inbox can both be here at once, and a refresh token works once, so one of them
+ * refreshes and the other comes back later.
+ */
+export async function accessToken(env, io) {
   const found = await storedTokens(env, io);
   if (!found) return null;
+  if (stillGood(found, io)) return found.tokens.access;
+  if (!await store.acquire(env.AUTH_DB, 'token-gate', io.now(), TOKEN_LOCK_MS)) return null;
+  try { return await refreshed(env, io); } finally { await store.remove(env.AUTH_DB, 'token-gate'); }
+}
+
+async function refreshed(env, io) {
+  const found = await storedTokens(env, io);
+  if (!found) return null;
+  if (stillGood(found, io)) return found.tokens.access;
   const { sealed, tokens } = found;
-  if (tokens.expiresAt - io.now() > 5 * 60_000) return tokens.access;
   const next = await tokenRequest(io, { grant_type: 'refresh_token', refresh_token: tokens.refresh });
   if (!next.ok) {
     // The grant is dead: forget it so status says "not connected".
@@ -300,7 +316,23 @@ async function pick(env, io, queue, stopped, rows) {
   return { item: null, refused };
 }
 
-/** Send one. Returns { state, postedId?, coolUntil? }. */
+/**
+ * Why X said no, as one word. X's own sentence isn't kept or shown, because it can name people,
+ * and the status address is public.
+ */
+export function reason(status, body) {
+  const said = [body?.title, body?.detail, ...(Array.isArray(body?.errors) ? body.errors : []).flatMap((e) => [e?.message, e?.detail])]
+    .filter((s) => typeof s === 'string').join(' ').toLowerCase();
+  if (/deleted|not visible|not found/u.test(said)) return 'post_gone';
+  if (/locked|unlock|suspended/u.test(said)) return 'account_locked';
+  if (/automated|spam|malicious/u.test(said)) return 'looks_automated';
+  if (/duplicate/u.test(said)) return 'duplicate';
+  if (/limit/u.test(said)) return 'limit';
+  if (/permi|not allowed|forbidden/u.test(said)) return 'not_permitted';
+  return `http_${status}`;
+}
+
+/** Send one. Returns { state, postedId?, coolUntil?, why? }. */
 async function post(io, access, item, mediaId) {
   let response;
   try {
@@ -326,12 +358,14 @@ async function post(io, access, item, mediaId) {
   if (response.status === 403) {
     const detail = `${body?.detail ?? ''} ${body?.title ?? ''}`;
     if (/mention|quot|summon|engaged|part of (the|this) conversation/iu.test(detail)) return { state: 'not_allowed' };
+    // The post has gone, or that person blocks us. It's about that one post, so the next person needn't wait an hour.
+    if (/\b(tweet|post)\b.*\b(deleted|not visible)\b/iu.test(detail)) return { state: 'not_allowed' };
     // Some other 403 (a limited account, a permission): stop for an hour and do not burn the queue.
-    return { state: 'rejected', coolUntil: io.now() + COOL_OFF_MS };
+    return { state: 'rejected', coolUntil: io.now() + COOL_OFF_MS, why: reason(403, body) };
   }
   // 401 and 402 (no credit) are about the account, not this reply.
   if (response.status === 401 || response.status === 402) return { state: 'waiting', coolUntil: io.now() + COOL_OFF_MS };
-  if (response.status >= 400 && response.status < 500 && response.status !== 408) return { state: 'rejected' };
+  if (response.status >= 400 && response.status < 500 && response.status !== 408) return { state: 'rejected', why: reason(response.status, body) };
   return { state: 'unsure' };
 }
 
@@ -379,9 +413,10 @@ export async function run(env, io) {
     await charge(env, io, item.link ? PRICE_USD.replyWithLink : PRICE_USD.reply);
     const outcome = await post(io, access, item, mediaId);
     if (outcome.coolUntil) await store.write(db, 'cool', '1', outcome.coolUntil);
+    if (outcome.why) await store.write(db, `why:${item.id}`, outcome.why, io.now() + 7 * 86_400_000);
     if (outcome.state === 'waiting') await store.release(db, item.id, 'waiting', tries, io.now());
     else await store.settle(db, item.id, outcome.state, io.now(), outcome.postedId ?? null);
-    return done(outcome.state, { id: item.id, state: outcome.state, url: statusUrl(outcome.postedId) });
+    return done(outcome.state, { id: item.id, state: outcome.state, url: statusUrl(outcome.postedId), ...(outcome.why ? { why: outcome.why } : {}) });
   } finally {
     await store.write(db, 'gate', '1', io.now() + gap);
   }
@@ -400,8 +435,9 @@ export async function status(env, io) {
   out.connected = configured(env) && await isConnected(env, io);
   out.estimatedSpendUsd24h = await spentUsd(env, io);
   for (const row of await store.countsSince(env.AUTH_DB, io.now() - 86_400_000)) out.last24h[row.state] = row.n;
-  out.results = (await store.recent(env.AUTH_DB, 20)).map((r) => ({
-    id: r.id, state: r.state, at: new Date(r.at).toISOString(), url: statusUrl(r.posted_id),
+  out.results = await Promise.all((await store.recent(env.AUTH_DB, 20)).map(async (r) => {
+    const why = r.state === 'rejected' ? await store.read(env.AUTH_DB, `why:${r.id}`, io.now()) : null;
+    return { id: r.id, state: r.state, at: new Date(r.at).toISOString(), url: statusUrl(r.posted_id), ...(why ? { why } : {}) };
   }));
   return out;
 }
