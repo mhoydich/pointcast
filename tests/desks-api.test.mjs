@@ -203,13 +203,13 @@ test('"in" only writes after three minutes', async (t) => {
   assert.equal(seen(), first + 180);
 });
 
-test('four sits and twelve changes a day, then tomorrow', async (t) => {
+test('ten sits and twelve changes a day, then tomorrow', async (t) => {
   const w = world(t);
   const keys = [];
-  for (let i = 0; i < 4; i++) keys.push((await w.sit(5000 + i)).key);
-  const fifth = await w.sit(5004);
-  assert.deepEqual([fifth.status, fifth.why], [429, 'slow']);
-  assert.equal((await w.sit(5004, 'Bo', '198.51.100.9')).status, 201);
+  for (let i = 0; i < 10; i++) keys.push((await w.sit(5000 + i)).key);
+  const next = await w.sit(5010);
+  assert.deepEqual([next.status, next.why], [429, 'slow']);
+  assert.equal((await w.sit(5010, 'Bo', '198.51.100.9')).status, 201);
   const change = () => w.post({ do: 'change', n: 5000, key: keys[0], name: 'Sam', line: '', thing: 1 });
   for (let i = 0; i < 11; i++) assert.equal((await change()).status, 200);
   assert.equal((await w.post({ do: 'move', n: 5001, key: keys[1], to: 7000 })).status, 200);
@@ -438,7 +438,7 @@ test('a lamp can be switched off, says no to the same words, and has a limit', a
   }
   assert.equal((await lamp(w, 12)).why, 'kept');
   assert.equal((await lamp(w, 0)).why, 'number');
-  for (let i = 0; i < 11; i++) assert.equal((await lamp(w, 9_000_000 + i)).status, 201);
+  for (let i = 0; i < 39; i++) assert.equal((await lamp(w, 9_000_000 + i)).status, 201);
   assert.equal((await lamp(w, 9_100_000)).why, 'slow');
   assert.equal((await w.sit(9_100_000)).status, 201, 'leaving lamps on does not use up your own chairs');
   countsRight(w);
