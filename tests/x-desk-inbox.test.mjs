@@ -46,7 +46,7 @@ async function world(t, posts = [], { expiresIn = 7_200_000 } = {}) {
     if (String(url) === box.WANTED_URL) return w.wanted ? reply({ handles: w.wanted }) : new Response('', { status: 404 });
     if (String(url) === box.LOOKS_URL) return w.looks ? reply({ asks: w.looks }) : new Response('', { status: 404 });
     if (url.pathname === '/2/tweets') return reply({ data: url.searchParams.get('ids').split(',').map((n) => ({ ...post(1, 'a door opens', '77'), id: n })) });
-    if (url.pathname === '/2/tweets/search/recent') { assert.ok(Number(url.searchParams.get('max_results')) >= 10 && url.searchParams.get('query')); return reply({ data: [post(7, 'day 24: light', '77')], meta: { result_count: 1 } }); }
+    if (url.pathname === '/2/tweets/search/recent') { assert.ok(Number(url.searchParams.get('max_results')) >= 10 && url.searchParams.get('query')); assert.match(url.searchParams.get('tweet.fields'), /public_metrics/); return reply({ data: [post(7, 'day 24: light', '77', { public_metrics: { impression_count: 90, like_count: 3, reply_count: 1, retweet_count: 0, quote_count: 0, bookmark_count: 'x' } })], meta: { result_count: 1 } }); }
     if (url.pathname === '/2/users/by') { const all = url.searchParams.get('usernames').split(','); assert.ok(all.length <= 100); return reply({ data: all.filter((h) => !h.startsWith('gone')).map((h, i) => ({ id: String(900 + i), username: h, name: `${h[0].toUpperCase()}${h.slice(1)} Lamp` })) }); }
     if (url.pathname === '/2/oauth2/token') {
       w.refreshes += 1;
@@ -200,6 +200,8 @@ test('the desk can ask to see a post, or search, once each, and it comes back lo
   assert.deepEqual(got.looks.one.posts.map((p) => [p.id, p.text]), [[id(40), '@officenoun a door opens']]);
   assert.deepEqual([got.looks.word.posts[0].text, got.looks.word.posts[0].by], ['@officenoun day 24: light', '77']);
   assert.equal(got.looks.empty.why, 'nothing_asked');
+  assert.deepEqual(got.looks.word.posts[0].counts, { views: 90, likes: 3, replies: 1, reposts: 0, quotes: 0, bookmarks: null });
+  assert.equal(got.looks.one.posts[0].counts, undefined);
   assert.ok(Math.abs(got.estimatedReadUsd24h - (3 * box.PRICE_USD.post + box.PRICE_USD.person)) < 1e-9);
   assert.equal((await w.ask()).looks, undefined, 'only when asked');
   w.later(3 * 60_000);
