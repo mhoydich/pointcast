@@ -371,7 +371,7 @@ export async function getPublicFaucetClaims(
   const [counts, recent] = await Promise.all([
     db.prepare(`
       SELECT
-        SUM(CASE WHEN day = ? THEN 1 ELSE 0 END) AS claimed_today,
+        SUM(CASE WHEN day = ? AND (via IS NULL OR via <> 'door') THEN 1 ELSE 0 END) AS claimed_today,
         SUM(CASE WHEN status IN ('held', 'submitting') THEN amount ELSE 0 END) AS held_total,
         SUM(CASE WHEN status = 'delivered' THEN amount ELSE 0 END) AS delivered_total
       FROM faucet_claims
@@ -580,7 +580,7 @@ function claimInsert(db: D1Database, values: {
   return db.prepare(`
     INSERT INTO faucet_claims (id, user_id, faucet, day, amount, status, tx_hash, delivered_to, created_at, delivered_at, via, program, reward_run_id)
     SELECT ?, ?, ?, ?, ?, 'held', NULL, NULL, ?, NULL, ?, ?, ?
-    WHERE (SELECT COUNT(*) FROM faucet_claims WHERE faucet = ? AND day = ?) < ?
+    WHERE (SELECT COUNT(*) FROM faucet_claims WHERE faucet = ? AND day = ? AND (via IS NULL OR via <> 'door')) < ?
       AND NOT EXISTS (
         SELECT 1 FROM faucet_claims WHERE user_id = ? AND faucet = ? AND day = ?
       )
@@ -943,7 +943,7 @@ async function acquireSendLock(db: D1Database, faucet: FaucetToken): Promise<(()
  * to. Mixed case carries an EIP-55 checksum, so a single typo is detectable for
  * free; an all-one-case paste carries no checksum and is taken at its word.
  */
-async function checkedDestination(value: string, faucet: FaucetToken): Promise<`0x${string}` | null> {
+export async function checkedDestination(value: string, faucet: FaucetToken): Promise<`0x${string}` | null> {
   if (!isEvmAddress(value)) return null;
   const body = value.slice(2);
   // viem reads all-lowercase as unchecksummed already; all-uppercase it does not.
