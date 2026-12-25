@@ -370,6 +370,48 @@ ${foot(p, p.tier === 'G' ? '#cfc4a0' : '#5b5560', ';font-size:13px')}</div>`;
 ${disc}<img class="pl" src="${img}">${p.hang ? '' : `<div class="sh"></div>`}${hang}<div class="nn">${noun(p.traits)}</div>
 <div class="t">${p.title}</div><div class="c">${p.credit}</div>${foot(p, '#5b5146', ';font-size:13px')}`;
   },
+  // Gift wrap: a full sheet of repeat-pattern paper (a small one-ink whole Noun and the motif, laid out as a
+  // grid, half-drop or diagonal stripe), a satin ribbon cross with a bow, and a die-cut gift tag on a string
+  // holding the full-colour Noun, a title and a handwritten To/From. (added 2026-12-25)
+  wrap: p => {
+    const T = p.tile || 150, pi = p.patInk || '#f3d27a', ri = p.ribbon || '#c8a23a', rx = p.rx ?? 210, ry = p.ry ?? 300;
+    const mini = p.mini || p.traits, nm = `<svg x="${T * .1}" y="${T * .08}" width="${T * .44}" height="${T * .44}" viewBox="0 0 32 32" shape-rendering="crispEdges">${nounRects(mini, () => pi)}</svg>`;
+    let cell;
+    if (p.pattern === 'stripe') cell = `<rect x="0" y="0" width="${T}" height="${T}" fill="${p.paper}"/><path d="M${-T} ${T}L${T} ${-T}M0 ${T * 2}L${T * 2} 0" stroke="${p.paper2 || pi}" stroke-width="${T * .16}" opacity=".55"/>${nm}${skull(T * .78, T * .78, T / 75, pi, p.paper)}`;
+    else if (p.pattern === 'drop') cell = `<rect width="${T}" height="${T}" fill="${p.paper}"/>${nm}<svg x="${T * .5}" y="${T * .5}" width="${T * .44}" height="${T * .44}" viewBox="0 0 32 32" shape-rendering="crispEdges">${nounRects(p.mini2 || mini, () => p.patInk2 || pi)}</svg>${skull(T * .78, T * .28, T / 95, p.patInk2 || pi, p.paper)}${skull(T * .28, T * .78, T / 95, pi, p.paper)}`;
+    else cell = `<rect width="${T}" height="${T}" fill="${p.paper}"/>${nm}${skull(T * .78, T * .3, T / 90, pi, p.paper)}<circle cx="${T * .3}" cy="${T * .82}" r="${T * .035}" fill="${pi}"/><circle cx="${T * .8}" cy="${T * .8}" r="${T * .05}" fill="none" stroke="${pi}" stroke-width="${T * .02}"/>`;
+    const tl = p.tag || [400, 410, 600], [tx, ty, tw] = tl, th = 800;
+    const hole = [tx + tw / 2, ty + 54];
+    const band = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${ri}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#sat)"/>`;
+    const bx = rx + 50, by = ry + 50;
+    const bow = `<g transform="translate(${bx} ${by})" stroke="#0003" stroke-width="3">
+<path d="M-14 10 L-90 170 L-58 160 L-40 190 L-2 16Z" fill="${ri}"/><path d="M14 10 L80 176 L50 164 L30 196 L4 16Z" fill="${ri}"/>
+<path d="M0 0C-40 -110 -170 -90 -150 -10C-140 40 -60 30 0 0Z" fill="${ri}"/><path d="M0 0C40 -110 170 -90 150 -10C140 40 60 30 0 0Z" fill="${ri}"/>
+<path d="M-12 -8C-50 -60 -110 -60 -118 -24" fill="none" stroke="#0002" stroke-width="10"/><path d="M12 -8C50 -60 110 -60 118 -24" fill="none" stroke="#0002" stroke-width="10"/>
+<ellipse rx="34" ry="30" fill="${ri}"/><ellipse rx="34" ry="30" fill="url(#sat)"/></g>`;
+    return `<style>${base}body{background:${p.paper};font-family:Jost;color:#241b14}
+.tag{position:absolute;left:${tx}px;top:${ty}px;width:${tw}px;height:${th}px;background:${p.card || '#fbf6ea'};transform:rotate(${p.tilt ?? -4}deg);transform-origin:50% 54px;
+clip-path:polygon(22% 0,78% 0,100% 11%,100% 100%,0 100%,0 11%);box-shadow:0 0 0 1px #0002;padding:108px 46px 0}
+.tag:before{content:'';position:absolute;left:${tw / 2 - 18}px;top:36px;width:36px;height:36px;border-radius:50%;background:${p.paper};box-shadow:inset 0 0 0 6px ${p.card2 || '#e9dfc8'}}
+.tag .k{text-align:center;font-weight:700;font-size:18px;letter-spacing:.34em;text-transform:uppercase;color:${p.accent || '#b3262f'}}
+.tag .n{width:260px;height:260px;margin:10px auto 0}
+.tag h1{text-align:center;font-family:Fraunces;font-style:italic;font-weight:600;font-size:${p.hs || 62}px;line-height:1.02;margin-top:10px}
+.tag .tf{margin:18px 10px 0;font-family:Marker;font-size:30px;line-height:1.55;color:${p.accent || '#b3262f'}}
+.tag .tf span{font-family:Jost;font-weight:700;font-size:16px;letter-spacing:.22em;color:#241b14;margin-right:14px;display:inline-block;width:70px;border-bottom:none}
+.tag .tf div{border-bottom:2px dotted #241b1455}
+.tag p{margin:16px 10px 0;font-size:22px;line-height:1.42;text-align:center}
+.base{position:absolute;left:0;right:0;bottom:0;height:128px;background:${p.base || '#1d1712'}}</style>
+<svg width="1080" height="1350" style="position:absolute;left:0;top:0"><defs>
+<pattern id="pt" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="rotate(${p.rot || 0})">${cell}</pattern>
+<linearGradient id="sat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#000" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/></linearGradient></defs>
+<rect width="1080" height="1350" fill="url(#pt)"/>
+${band(rx, 0, 100, 1350)}${band(0, ry, 1080, 100)}
+<path d="M${bx} ${by} C ${bx + 120} ${by + 40}, ${hole[0] - 80} ${hole[1] - 60}, ${hole[0]} ${hole[1]}" fill="none" stroke="${p.string || '#f6efe0'}" stroke-width="4"/>
+${bow}</svg>
+<div class="tag"><div class="k">${p.kicker}</div><div class="n">${noun(p.traits)}</div><h1>${p.h}</h1>
+<div class="tf"><div><span>TO</span>${p.to}</div><div><span>FROM</span>${p.from}</div></div><p>${p.body}</p></div>
+<div class="base"></div>${foot(p, p.footInk || '#efe6d2', ';font-size:13px')}`;
+  },
 };
 
 mkdirSync(outDir + '/art', { recursive: true });
