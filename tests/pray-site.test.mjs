@@ -463,5 +463,8 @@ test('108 good mornings: twelve names, twelve neighbors, eighty-four other thing
     assert.equal(Math.round(minutes(n)), says);
     assert.match(page, new RegExp(`<b>${n}</b><span>${says} minutes</span>`));
   }
-  assert.doesNotMatch(code, /\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage)\b|document\.cookie/, 'names and places stay on the phone');
+  // An iPhone won't play a clip straight off this server, so the page fetches it whole and plays it from memory. That's the only thing it fetches.
+  assert.deepEqual([...code.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ["'./media/round.mp4'"]);
+  assert.match(code, /createObjectURL\(b\)/);
+  assert.doesNotMatch(code, /\b(XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage)\b|document\.cookie/, 'names and places stay on the phone');
 });

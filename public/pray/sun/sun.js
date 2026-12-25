@@ -278,9 +278,11 @@ function stars(){                                                               
 /* ---------- him ---------- */
 var V=document.createElement('video');V.muted=true;V.setAttribute('muted','');V.setAttribute('playsinline','');V.playsInline=true;V.loop=true;V.preload='auto';V.crossOrigin='anonymous';
 var HAVE=false,asked=false,NOPE=0;
-function fetchHim(){if(asked)return;asked=true;V.src='./media/round.mp4';V.load();}
+function fetchHim(){                                                              // the whole clip first, then play it from memory: an iPhone won't take it straight off this server
+  if(asked)return;asked=true;function got(u){V.src=u;V.load();if(M.n)nudge();}fetch('./media/round.mp4').then(function(r){if(!r.ok)throw 0;return r.blob();}).then(function(b){got(URL.createObjectURL(b));}).catch(function(){got('./media/round.mp4');});}
+function nudge(){M.nt=M.t;var q=V.play();if(q&&q.catch)q.catch(function(){});}
 function him(dt){                                                                 // keep the film where the count is. a little fast or a little slow, and a jump only if it's lost
-  if(M.still)return;if(M.who!=='him'||!M.n||V.readyState<2)return;var w=where(M.p,M.n),L_=V.duration||39,b=w.ph==='go'?w.b:w.ph==='lead'?0:w.ph==='over'?0:0,go=w.ph==='go'&&!M.wait,want=b/12*39,e=want-V.currentTime;if(e>L_/2)e-=L_;if(e<-L_/2)e+=L_;
+  if(M.still||M.who!=='him'||!M.n)return;if(V.readyState<2){if(asked&&M.t-(M.nt||0)>1.5)nudge();if(M.t-M.h0>2.5&&!M.st){M.st=1;pic('./media/steps.webp','steps').catch(function(){});}return;}var w=where(M.p,M.n),L_=V.duration||39,b=w.ph==='go'?w.b:w.ph==='lead'?0:w.ph==='over'?0:0,go=w.ph==='go'&&!M.wait,want=b/12*39,e=want-V.currentTime;if(e>L_/2)e-=L_;if(e<-L_/2)e+=L_;
   if(!go){if(!V.paused)V.pause();if(Math.abs(e)>.05&&!V.seeking)V.currentTime=want%39;return;}
   if(Math.abs(e)>.6&&!V.seeking)V.currentTime=(want+.05)%39;V.playbackRate=clamp(CLIP/M.beat*(1+clamp(e*.8,-.3,.3)),.25,3);if(!V.paused)return;if(NOPE>4){if(!V.seeking&&Math.abs(e)>.07)V.currentTime=want%39;return;}var q=V.play();if(q&&q.then)q.then(function(){NOPE=0;},function(){NOPE++;});}   // if the phone won't play it, turn the pages by hand
 function grab(){                                                                  // the newest frame, if there's one
@@ -293,6 +295,7 @@ function drawing(){                                                             
   var q=SEQ[M.seq],e=M.t-M.s0,p=M.seq==='wake'?0:M.seq==='down'?7:M.seq==='tea'?1:0,i=0,len=0;if(M.seq==='tea'){for(i=1;i<q.length;i++)len+=q[i][1];if(e>q[0][1]+len){e=q[0][1]+(e-q[0][1])%len;p=15;}}
   for(i=0;i<q.length-1&&e>=q[i][1];i++){e-=q[i][1];p=q[i][0];}var f=ss(0,.16,e),a=GO[q[i][0]]||0,b=GO[p]||0;return[q[i][0],p,f,mix(b,a,f)];}
 function act(al){
+  if(M.who==='him'&&G.steps){var B=Math.floor(where(M.p,M.n).b)%12,s=where(M.p,M.n).ph==='go'?B:0,k1=L.k;sprite({u:7,W:1248,H:416},{x:s%6*208,y:(s/6|0)*208,w:208,h:208},M.cx+(409-FR.mid)*k1,L.by+(FR.h-FR.foot)*k1+M.bob,790*k1,790*k1,C.amb,{rw:0,al:al});return;}   // no film today, so twelve drawings
   var q=drawing(),br=.5-.5*Math.cos(6.28319*M.t/7),H={u:7,W:AT16.W,H:AT16.H};if(!G.acts)return;
   function one(i,l){var a=AT16.a[i],k=L.a;if(!a||l<.01)return;var sit=i<4||i>7?1:0,w=a[6]*k*(1+.003*br*sit),h=a[7]*k*(1+.012*br*sit);sprite(H,{x:a[0],y:a[1],w:a[2],h:a[3]},M.cx+(a[4]+a[6]/2+q[3])*k,L.by+6+M.bob+a[5]*k,w,h,C.amb,{rw:4,al:l*al});}
   if(q[2]<1)one(q[1],1-ss(.55,1,q[2]));one(q[0],ss(0,.6,q[2]));}
@@ -306,7 +309,7 @@ function sprite(H,a,x,y,w,h,am,o){                                              
 function himAt(mode){var k=L.k,w=FR.w*k,h=FR.h*k,y=L.by+4+M.bob,x=M.cx-FR.mid*k,r=mode===1?[x,y-(FR.h-FR.foot)*k+10,w,h]:mode===2?[x,y-(FR.h-FR.foot)*k*.34,w,h*.34]:[x,y-FR.foot*k,w,h],u=use(G.him_,r);gl.uniform1i(u.V,5);gl.uniform2f(u.sk,L.vh[0],L.vh[1]);gl.uniform3fv(u.am,C.amb);gl.uniform1f(u.mode,mode);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
 function paint(){
   if(!gl||!G.pond)return;size();var k=L.k,t=M.t,full=[0,0,S[0],S[1]],u,i,P=AT;light(mix(-8,7.5,M.day));gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);
-  bind(0,G.mist);bind(2,G.temple);bind(3,G.pond);bind(4,G.lotus);bind(6,G.nb||G.mist);bind(7,G.acts||G.mist);
+  bind(0,G.mist);bind(2,G.temple);bind(3,G.pond);bind(4,G.lotus);bind(6,G.nb||G.mist);bind(7,M.who==='him'&&G.steps||G.acts||G.mist);
   var z=sunAt(M.day);L.sun=[z[0],z[1],L.R,ss(.40,.56,M.day)*(1+.5*M.hold2)];M.bob=1.5*Math.sin(t*.55);M.cx=L.fx+(calm?0:3*Math.sin(t*.31));
   var tw=L.temple[1],th=tw*TM.h/TM.w,tx=L.temple[0],ty=L.hz+5-th*TM.by/TM.h;
   u=use(G.scene,full);gl.uniform1i(u.BO,2);gl.uniform4f(u.bo,tx,ty,tw,th);['wat','cc','h0','h1','h2','disc'].forEach(function(q){gl.uniform3fv(u[q],C[q]);});gl.uniform1f(u.win,C.etc[2]*(calm?.6:.58+.03*Math.sin(t*1.7)+.02*Math.sin(t*4.1)));gl.uniform1f(u.puff,ss(.60,.70,M.day));
