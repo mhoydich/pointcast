@@ -216,7 +216,7 @@ async function offTheWall(fetcher, random) {
       title: clean(p.name, 90) || 'untitled',
       description: by ? `by ${by}` : "there's no name on the wallet",
       color: COLOR.navy,
-      image: { url: `https://assets.objkt.media/file/assets-003/${p.c}/${p.t}/thumb400` },
+      image: { url: /^[a-z0-9-]+\.webp$/.test(p.pic) ? `${WALL}art/${p.pic}` : `https://assets.objkt.media/file/assets-003/${p.c}/${p.t}/thumb400` },
     });
     out.data.components = [{ type: 1, components: [
       { type: 2, style: 5, label: "the artist's page", url: `https://objkt.com/tokens/${p.c}/${p.t}` },
