@@ -1,15 +1,20 @@
-// The office's Discord machine: eight slash commands and their buttons, answered from a signed POST.
-// Nothing is logged about who asked. Only /clock-in keeps anything: a date and two counts under a hash, and a
-// daily total, in KV. No name, no id, no server. What somebody typed only ever comes back as text.
+// The office's Discord machine: ten slash commands and their buttons, answered from a signed POST.
+// Nothing is logged about who asked. /clock-in keeps a date and two counts under a hash, and a daily total, in KV:
+// no name, no id, no server. /glue puts the two things somebody typed on the paper chain, which is public, and says so.
+// Everything else somebody types only ever comes back as text.
 // Pictures live in the Office Noun site repo, under public/machine/. The commands are registered from there too
 // (mhoydich/officenoun, data/discord.json), so a new command needs both.
 
 import { DISCORD_PUBLIC_KEY } from './discord-key.mjs';
 import { BADGES } from './discord-badges.mjs';
+import { readStrip } from './paper-chain.mjs';
 
 export const PICTURES = 'https://officenoun.xyz/machine/';
 export const LIVE_NOW = 'https://live.officenoun.pages.dev/live/now';
 export const CHANNEL = 'https://officenoun.xyz/live';
+export const WALL = 'https://officenoun.xyz/wall/';
+export const PAPER_CHAIN = 'https://officenoun.xyz/paper-chain/';
+export const GLUE_BUDGET_MS = 2300;
 export const MAX = { who: 60, what: 200, thing: 80, how: 80 };
 // Fixed on purpose, not BADGES.length: the modulo decides everybody's desk, so raising this moves people.
 export const DESKS = 120;
@@ -195,6 +200,63 @@ async function whatIsOn(fetcher) {
   }
 }
 
+const linkButton = (label, url) => ({ type: 1, components: [{ type: 2, style: 5, label, url }] });
+
+/** One picture off the office wall: something the office owns that somebody else made. */
+async function offTheWall(fetcher, random) {
+  const down = () => reply(embed('the wall', `the lights are off in there. try ${WALL}`, 'on.jpg', COLOR.navy), { quiet: true });
+  try {
+    const res = await fetcher(`${WALL}pieces.json`, { signal: AbortSignal.timeout(1800), headers: { accept: 'application/json' } });
+    if (!res.ok) return down();
+    const pieces = (await res.json()).pieces.filter((p) => /^KT1[1-9A-HJ-NP-Za-km-z]{33}$/.test(p?.c) && /^\d{1,80}$/.test(p?.t));
+    if (!pieces.length) return down();
+    const p = pieces[random(pieces.length)];
+    const by = clean(p.by, 60);
+    const out = reply({
+      title: clean(p.name, 90) || 'untitled',
+      description: by ? `by ${by}` : "there's no name on the wallet",
+      color: COLOR.navy,
+      image: { url: `https://assets.objkt.media/file/assets-003/${p.c}/${p.t}/thumb400` },
+    });
+    out.data.components = [{ type: 1, components: [
+      { type: 2, style: 5, label: "the artist's page", url: `https://objkt.com/tokens/${p.c}/${p.t}` },
+      { type: 2, style: 5, label: 'the wall', url: WALL },
+    ] }];
+    return out;
+  } catch {
+    return down();
+  }
+}
+
+const UNSTUCK = {
+  name: "that name won't stick. letters or numbers, 24 at most.",
+  line: "that won't stick. something small, 70 letters at most.",
+  words: "that one won't stick. no links, no coins, nothing unkind.",
+  slow: "that's plenty of glue for one day. more tomorrow.",
+  full: "the glue's run out for now. try later.",
+};
+
+/** Puts a strip on the public paper chain. `glue(who, strip)` is the chain's own; `keep` lets it finish if we've had to answer. */
+async function glueOn(opts, id, { glue, keep = () => {}, glueBudget = GLUE_BUDGET_MS }) {
+  const card = (text) => ({ title: 'the paper chain', description: text, color: COLOR.sun });
+  const no = (why) => reply(card(UNSTUCK[why] ?? UNSTUCK.full), { quiet: true });
+  if (inCrisis(opts.line) || inCrisis(opts.name)) return reply(embed('hey', CRISIS_LINE, 'mood.jpg', COLOR.mint), { quiet: true });
+  const strip = readStrip({ name: opts.name, line: opts.line });
+  if (!strip.ok) return no(strip.why);
+  if (!glue || !id) return no('full');
+  let timer;
+  const going = Promise.resolve().then(() => glue(`discord:${id}`, strip)).catch(() => ({ why: 'full' }));
+  keep(going);
+  const done = await Promise.race([going, new Promise((resolve) => { timer = setTimeout(resolve, glueBudget, null); })]);
+  clearTimeout(timer);
+  if (!done) return reply(card(`the glue's slow today. it may be on already, so have a look before you try again. ${PAPER_CHAIN}`), { quiet: true });
+  if (done.why) return no(done.why);
+  const s = done.strip;
+  const out = reply({ ...card(`${clean(s.line, 80)}\n${clean(s.name, 30)}`), title: `strip ${s.n}. it's on.`, footer: { text: `glued to ${String(s.prev).slice(0, 8)}, and now it's ${String(s.print).slice(0, 8)}` } });
+  out.data.components = [linkButton('the whole chain', PAPER_CHAIN)];
+  return out;
+}
+
 const userId = (interaction) => String(interaction?.member?.user?.id || interaction?.user?.id || '');
 
 async function sha256(text) {
@@ -331,7 +393,7 @@ export async function button(interaction, deps) {
   return res;
 }
 
-async function run(name, interaction, { fetcher = fetch, random = pick, kv, now = Date.now(), budget = KV_BUDGET_MS } = {}) {
+async function run(name, interaction, { fetcher = fetch, random = pick, kv, now = Date.now(), budget = KV_BUDGET_MS, glue, keep, glueBudget } = {}) {
   const opts = Object.fromEntries((interaction?.data?.options || []).map((o) => [o.name, o.value]));
   if (name === 'desk') {
     const id = userId(interaction);
@@ -367,6 +429,8 @@ async function run(name, interaction, { fetcher = fetch, random = pick, kv, now 
     return reply(embed('kudos', `to ${who}, for ${what}\nit goes on the fridge.`, 'kudos.jpg', COLOR.sun));
   }
   if (name === 'what-is-on') return reply(await whatIsOn(fetcher));
+  if (name === 'wall') return offTheWall(fetcher, random);
+  if (name === 'glue') return glueOn(opts, userId(interaction), { glue, keep, glueBudget });
   return unknown();
 }
 

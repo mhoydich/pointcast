@@ -311,3 +311,55 @@ test('clock: nothing written to the store says who or where', async () => {
     assert.deepEqual(Object.keys(JSON.parse(value)).sort(), key.includes('clock-day') ? ['n'] : ['days', 'last', 'run']);
   }
 });
+
+const askAs = (name, options, deps) => command({ member: { user: { id: ID } }, data: { name, options: Object.entries(options).map(([n, value]) => ({ name: n, value })) } }, deps);
+
+test('/wall shows one whole picture with its maker and a way to the artist', async () => {
+  const c = `KT1${'A'.repeat(33)}`;
+  const fetcher = async (url) => { assert.equal(url, 'https://officenoun.xyz/wall/pieces.json'); return new Response(JSON.stringify({ pieces: [{ c: 'evil', t: '1' }, { c, t: '7', name: 'a *cat* @everyone', by: 'ann' }] })); };
+  const res = await command({ data: { name: 'wall' } }, { fetcher, random: () => 0 });
+  assert.equal(card(res).title, 'a \\*cat\\*');
+  assert.equal(card(res).description, 'by ann');
+  assert.equal(card(res).image.url, `https://assets.objkt.media/file/assets-003/${c}/7/thumb400`);
+  assert.deepEqual(res.data.components[0].components.map((b) => b.url), [`https://objkt.com/tokens/${c}/7`, 'https://officenoun.xyz/wall/']);
+  assert.deepEqual(res.data.allowed_mentions, { parse: [] });
+});
+
+test('/wall is quiet when the list is down', async () => {
+  for (const fetcher of [async () => { throw new Error('no'); }, async () => new Response('x', { status: 500 }), async () => new Response('{"pieces":[]}')]) {
+    assert.equal((await command({ data: { name: 'wall' } }, { fetcher })).data.flags, 64);
+  }
+});
+
+test('/glue puts on what was typed, and says it back safely', async () => {
+  const got = [];
+  const glue = async (who, strip) => { got.push([who, strip.name, strip.line]); return { strip: { n: 6, prev: 'aaaaaaaabb', print: 'ccccccccdd', name: strip.name, line: strip.line } }; };
+  const res = await askAs('glue', { line: 'happy *holidays*', name: 'table nine' }, { glue });
+  assert.deepEqual(got, [[`discord:${ID}`, 'table nine', 'happy *holidays*']]);
+  assert.equal(card(res).title, "strip 6. it's on.");
+  assert.equal(card(res).description, 'happy \\*holidays\\*\ntable nine');
+  assert.equal(res.data.flags, undefined);
+});
+
+test('/glue turns down quietly, and never glues words from somebody in trouble', async () => {
+  let glued = 0;
+  const glue = async () => { glued++; return { why: 'slow' }; };
+  const link = await askAs('glue', { line: 'see https://x.example/free', name: 'a' }, { glue });
+  assert.equal(link.data.flags, 64);
+  const hard = await askAs('glue', { line: 'i want to die', name: 'a' }, { glue });
+  assert.equal(card(hard).description, CRISIS_LINE);
+  assert.equal(hard.data.flags, 64);
+  assert.equal(glued, 0);
+  assert.equal((await askAs('glue', { line: 'hi', name: 'a' }, { glue })).data.flags, 64);
+  assert.equal((await askAs('glue', { line: 'hi', name: 'a' }, {})).data.flags, 64);
+  assert.equal((await askAs('glue', { line: 'hi', name: 'a' }, { glue: async () => { throw new Error('d1'); } })).data.flags, 64);
+});
+
+test('/glue answers in time when the chain is slow, and lets it finish', async () => {
+  let kept, finish;
+  const glue = () => new Promise((resolve) => { finish = resolve; });
+  const res = await askAs('glue', { line: 'hi', name: 'a' }, { glue, glueBudget: 5, keep: (p) => { kept = p; } });
+  assert.match(card(res).description, /slow today/);
+  finish({ strip: {} });
+  await kept;
+});
