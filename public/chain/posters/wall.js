@@ -3,6 +3,8 @@ import {readCollection,verifyFile,verifyStamp} from '../apps/collection-proof.js
 // Each edition keeps its own pinned manifest. An older poster link never
 // needs a newer receipt or even the edition index in order to work.
 const editions = new Map([
+  ['gift-wrap', {title:'Gift Wrap', file:'gift-wrap/manifest.json', receipt:'gift-wrap/receipt.json', count:8,
+    hash:'57a72c123f80293193a9f48a6d943c4453066beba3ac0f896eade9fc1238fa30', series:'GIFT WRAP · EIGHT SHEETS OF PAPER WITH NOUNS', download:'Gift-Wrap-'}],
   ['storybook', {title:'Storybook', file:'storybook/manifest.json', receipt:'storybook/receipt.json', count:8,
     hash:'6a4324051ac32cb98edb7e9381b7a285815fd5b7ebe2f107ffec85b5cfa4ed2e', series:'STORYBOOK · ORIGINAL PLATES WITH NOUNS', download:'Storybook-'}],
   ['mash-100', {title:'Mash 100', file:'mash-100/manifest.json', receipt:'mash-100/receipt.json', count:100,
