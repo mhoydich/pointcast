@@ -358,3 +358,17 @@ test('a picture somebody sends comes along with their post, and only from X itse
   assert.ok(!('pictures' in got.items[1]));
   assert.equal(got.estimatedReadUsd24h, 2 * box.PRICE_USD.post + 2 * box.PRICE_USD.person);
 });
+
+test("a look at a poll brings the votes, in order, and a post without one doesn't", async (t) => {
+  const w = await world(t, [post(1, 'gm')]);
+  w.on = (url) => {
+    if (url.pathname !== '/2/tweets') return null;
+    assert.match(url.searchParams.get('expansions'), /attachments\.poll_ids/);
+    return reply({ data: [{ ...post(1, 'pick one'), id: id(40), attachments: { poll_ids: ['9'] } }, { ...post(1, 'no poll'), id: id(41) }],
+      includes: { polls: [{ id: '9', voting_status: 'closed', end_datetime: '2026-12-23T00:00:00.000Z', options: [{ position: 2, label: 'tea', votes: 0 }, { position: 1, label: 'coffee', votes: 4 }] }] } });
+  };
+  w.looks = [{ key: 'poll', ids: [id(40), id(41)] }];
+  const [one, two] = (await w.ask('', false, true)).looks.poll.posts;
+  assert.deepEqual(one.poll, { closed: true, ends: '2026-12-23T00:00:00.000Z', options: [['coffee', 4], ['tea', 0]] });
+  assert.equal(two.poll, undefined);
+});
