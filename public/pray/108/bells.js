@@ -65,7 +65,7 @@ function audio(given){
   o.far=c.createBiquadFilter();o.far.type='lowpass';o.far.frequency.value=2300;o.far.Q.value=.4;var pl=pan(c,-.2);o.far.connect(pl);pl.connect(o.dry);pl.connect(o.send);
   [[420,.7,.011],[1500,.5,.0032]].forEach(function(q){var b=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain();b.buffer=o.wh;b.loop=true;f.type='bandpass';f.frequency.value=q[0];f.Q.value=q[1];g.gain.value=q[2];l.frequency.value=.07;lg.gain.value=q[2]*.35;l.connect(lg);lg.connect(g.gain);b.connect(f);f.connect(g);g.connect(o.out);b.start();l.start();});
   Object.keys(CH).forEach(function(q){var g=c.createGain();g.gain.value=0;g.connect(o.out);g.connect(o.send);o.ch[q]=g;CH[q].forEach(function(f,m){if(q==='V'&&m===3)return;[-1,1].forEach(function(z){var s=c.createOscillator(),y=c.createGain(),p=pan(c,z*.6),l=c.createOscillator(),lg=c.createGain(),v=[.5,.6,.36,.26,.15][m]*.040;s.frequency.value=f*(1+z*.0008*(1+.3*m));y.gain.value=v;l.frequency.value=.09+.017*m;lg.gain.value=v*.26;l.connect(lg);lg.connect(y.gain);s.connect(y);y.connect(p);p.connect(g);s.start();l.start();});});});
-  if(!given)A=o;return o;}
+  if(!given){A=o;c.onstatechange=function(){if(c.state==='running')rewind();};}return o;}
 function group(o,t,far){var g=o.c.createGain();if(far)g.connect(o.far);else{g.connect(o.dry);g.connect(o.send);}if(o===A)SCH.push([t,g]);return g;}
 function toll(o,t,v){var g=group(o,t,true),s=o.c.createBufferSource();g.gain.value=v;s.buffer=o.bell;s.connect(g);s.start(t);}
 function string(o,f){                                                           // a plucked string is a bit of noise going round and round, losing its edges
@@ -82,8 +82,9 @@ function lay(o,T,to,base,q){                                                    
   while((e=EV.notes[q.n])&&e.t<to){if(e.t>T-.05)chime(o,Math.max(0,base+e.t),e.f,M.mode==='short'?.42:e.k<0?.34:.30,!e.d,e.k<0?0:.42*Math.sin(e.k*2.4));q.n++;}
   while((e=EV.chords[q.c])&&e.t<to){if(e.t>T-.05)Object.keys(o.ch).forEach(function(k){o.ch[k].gain.setTargetAtTime(k===e.c?1:0,Math.max(0,base+e.t),e.c?.16:1.4);});q.c++;}
   while((e=EV.pops[q.p])&&e.t<to){var y=e.t+1.1+e.y*1.6;if(y>T)thump(o,Math.max(0,base+y),(.024+.036*e.R)*(1-.4*e.y),e.x*1.6-.8);q.p++;}}
-function feed(){if(!A||!M.mode||A.c.state!=='running')return;var T=secs();lay(A,T,T+(M.mode==='short'?4:70),A.c.currentTime-T,AT_);var c=A.c.currentTime;if(SCH.length>60)SCH=SCH.filter(function(s){return s[0]>c-24;});}
-function rewind(){if(A){var c=A.c.currentTime;SCH.forEach(function(s){if(s[0]>c+.03)s[1].disconnect();});SCH=SCH.filter(function(s){return s[0]<=c+.03;});Object.keys(A.ch).forEach(function(k){A.ch[k].gain.cancelScheduledValues(c);A.ch[k].gain.setTargetAtTime(0,c,.4);});}AT_={b:0,n:0,c:0,p:0};feed();}
+function feed(){                                                                 // if the phone put the sound to sleep for a bit, the tape's running late: cut it and lay it again
+  if(!A||!M.mode||A.c.state!=='running')return;var T=secs(),m=A.c.currentTime-T;if(A.m!==undefined&&Math.abs(m-A.m)>.12){rewind();return;}A.m=m;lay(A,T,T+(M.mode==='short'?4:70),A.c.currentTime-T,AT_);var c=A.c.currentTime;if(SCH.length>60)SCH=SCH.filter(function(s){return s[0]>c-24;});}
+function rewind(){if(A){var c=A.c.currentTime;SCH.forEach(function(s){if(s[0]>c+.03)s[1].disconnect();});SCH=SCH.filter(function(s){return s[0]<=c+.03;});Object.keys(A.ch).forEach(function(k){A.ch[k].gain.cancelScheduledValues(c);A.ch[k].gain.setTargetAtTime(0,c,.4);});}if(A)A.m=undefined;AT_={b:0,n:0,c:0,p:0};feed();}
 function loud(x,s){if(A)A.out.gain.setTargetAtTime(A.on?x:0,A.c.currentTime,s||.2);}
 
 /* ---------- the pond ---------- */
