@@ -1,0 +1,2 @@
+import fs from 'node:fs'; import { page, readFilm } from '/home/claude/pointcast/functions/_lib/for-film/film.mjs'; import { IDS, DECK } from '/home/claude/pointcast/functions/_lib/for-film/deck.mjs';
+const all = {}; for (const id of IDS) Object.assign(all, JSON.parse(/id="cards">(.*?)<\/script>/s.exec(page(readFilm(`https://pointcast.xyz/for/a?say=${id}`)))[1])); for (const id of IDS) all[id].paper = DECK[id].paper; fs.writeFileSync('allcards.json', JSON.stringify(all)); console.log(Object.keys(all).length);

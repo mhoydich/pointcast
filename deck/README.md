@@ -1,0 +1,15 @@
+# Tools for the deck (pointcast.xyz/cards/)
+
+The cards themselves are in `functions/_lib/for-film/deck.mjs` on main, one line each. These are the tools used to make and check them. They need Chrome, Playwright for Python, Pillow, ffmpeg, and a local `wrangler pages dev` of the site's functions on port 8799. Paths are the ones from the session that wrote them: change `/home/claude/...` to yours.
+
+After changing a card:
+
+1. If somebody else turns up on it: `node scripts/for-cast.mjs` (on main) picks their pixels.
+2. `node beats.mjs` lists any tune whose chords don't add up to the same length.
+3. `sync.sh` copies the repo into the local server.
+4. `node allcards.mjs`, then `python3 stills.py birthday` makes that card's link picture again (`all` for every one).
+5. `python3 ends.py birthday 300x650 out.jpg` shows how it ends. `look.py` shows a whole film, `odd.py` the awkward names and sizes, `pages.py` the maker, the rack and the box.
+6. `python3 sing.py birthday sam` plays it without speakers and prints how loud each part is. The tune should land between -14 and -17 LUFS. `g` in the deck is the knob.
+7. `python3 flow.py chrome` and `python3 flow.py safari` walk from the rack to a box to a film and back.
+
+Then `node --test tests/for-film.test.mjs` on main.
