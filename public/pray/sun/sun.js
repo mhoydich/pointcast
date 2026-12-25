@@ -354,12 +354,12 @@ function hold(on){
 function pace(k){if(!M.n||M.ph==='over')return;rebase();M.beat=clamp(M.beat*k,2.2,6);M.sync=false;rewind();ans(hours((total(M.n)-M.p)*M.beat)+' to go, at this speed.',4);}
 function drop(x,y,k){M.drops.push({x:x,y:y,k:k,t:M.t});if(M.drops.length>9)M.drops.shift();}
 function arrive(i,quick){M.up[i]=quick?-999:M.t;if(quick)return;if(VOX[i]&&A&&A.c.state==='running'&&!M.wait)VOX[i](A,A.c.currentTime+.05,Math.random,1.35);
-  if(M.n===1){if(i===5)ans(UP[i],5);}else if(M.n<108)ans(UP[i],6.5);else if(ALSO[i])ans(ALSO[i],7);landed(i);}
+  if(M.n===1){if(i===5)ans(UP[i],5);}else if(M.n===12){}else if(M.n<108)ans(UP[i],6.5);else if(ALSO[i])ans(ALSO[i],7);landed(i);}
 function round(r){
   var l=LINES[line(M.n,r)];rows(LI,l.t,'span');show(LI,1);rows(LE,['good morning,'],'span');show(LE,1);M.cue--;
   if(l.sun&&(M.n===12||M.n===108))ans(r===0?l.sun+'. the sun has twelve names.':l.sun+'.',7);
   if(M.cue===-1&&M.n>3&&!flip)ans('that’s all of it. touch the water if you want the words again.',7);}
-function move(b,r){var c=$('#cue');if(flip)flip.style.backgroundPosition=b%6*20+'% '+(b/6|0)*100+'%';if(M.cue>=0||flip){put(c,CUE[b].replace('{a}',r%2?'left':'right'));show(c,1);}else show(c,0);}
+function move(b,r){var c=$('#cue');if(M.n===12&&r&&b===4)ans(UP[r-1],7);if(flip)flip.style.backgroundPosition=b%6*20+'% '+(b/6|0)*100+'%';if(M.cue>=0||flip){put(c,CUE[b].replace('{a}',r%2?'left':'right'));show(c,1);}else show(c,0);}
 function once(k){if(M.did[k])return false;M.did[k]=1;return true;}
 function newyear(){var d=new Date(now());return(d.getMonth()===0&&d.getDate()<9)||(d.getMonth()===11&&d.getDate()===31);}
 function over(b){
