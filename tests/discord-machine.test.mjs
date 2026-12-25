@@ -321,6 +321,8 @@ test('/wall shows one whole picture with its maker and a way to the artist', asy
   assert.equal(card(res).title, 'a \\*cat\\*');
   assert.equal(card(res).description, 'by ann');
   assert.equal(card(res).image.url, `https://assets.objkt.media/file/assets-003/${c}/7/thumb400`);
+  const own = async () => new Response(JSON.stringify({ pieces: [{ c, t: '7', name: 'a', by: 'b', pic: 'a-7.webp' }] }));
+  assert.equal(card(await command({ data: { name: 'wall' } }, { fetcher: own, random: () => 0 })).image.url, 'https://officenoun.xyz/wall/art/a-7.webp');
   assert.deepEqual(res.data.components[0].components.map((b) => b.url), [`https://objkt.com/tokens/${c}/7`, 'https://officenoun.xyz/wall/']);
   assert.deepEqual(res.data.allowed_mentions, { parse: [] });
 });
