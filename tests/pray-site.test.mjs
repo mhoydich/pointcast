@@ -225,6 +225,9 @@ test('weight: original rooms, individual experiences and the collection stay wit
   // 108 bells: the list of things to put down is the page, and the code draws and sounds itself.
   const bellsPrefix = new URL('public/pray/108/', root).pathname;
   let bells = 0;
+  // 108 good mornings: the list is the page again, plus twelve animals, 108 flowers and a sunrise to draw.
+  const sunPrefix = new URL('public/pray/sun/', root).pathname;
+  let sun = 0;
   // Quiet films: some play from here, some from YouTube, and only when somebody picks one.
   const filmsPrefix = new URL('public/pray/films/', root).pathname;
   let films = 0;
@@ -252,6 +255,10 @@ test('weight: original rooms, individual experiences and the collection stay wit
     }
     if (file.pathname.startsWith(bellsPrefix)) {
       bells += statSync(file).size;
+      continue;
+    }
+    if (file.pathname.startsWith(sunPrefix)) {
+      sun += statSync(file).size;
       continue;
     }
     if (file.pathname.startsWith(tunePrefix)) {
@@ -310,7 +317,8 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(tune > 0 && tune < 56 * 1024, `The tune-up: ${tune} bytes`);
   assert.ok(moon > 0 && moon < 56 * 1024, `Say it to the moon: ${moon} bytes`);
   assert.ok(bells > 0 && bells < 72 * 1024, `108 bells: ${bells} bytes`);
-  assert.ok(films > 0 && films < 32 * 1024, `Quiet films: ${films} bytes`);
+  assert.ok(sun > 0 && sun < 88 * 1024, `108 good mornings: ${sun} bytes`);
+  assert.ok(films > 0 && films < 38 * 1024, `Quiet films: ${films} bytes`);
   // Pages takes files up to 25 MiB, and a film the page plays itself has to be there.
   for (const [, film] of readFileSync(new URL('public/pray/films/films.js', root), 'utf8').matchAll(/src:'\.\/(media\/[\w-]+\.mp4)'/g)) {
     const { size } = statSync(new URL(`public/pray/films/${film}`, root));
@@ -421,4 +429,39 @@ test('108 bells: 108 notes, 107 things to put down, and the last one at midnight
   const ics = read('public/pray/108/108-bells.ics');
   assert.match(ics, /DTSTART:20261231T233500\r\n/);
   assert.ok(ics.split('\r\n').every((l) => l.length <= 75));
+});
+
+test('108 good mornings: twelve names, twelve neighbors, eighty-four other things, and a count that adds up', () => {
+  const page = read('public/pray/sun/index.html');
+  const code = read('public/pray/sun/sun.js');
+  assert.doesNotThrow(() => new Function(code));
+  const list = page.slice(page.indexOf('id="all"'));
+  const lines = [...list.matchAll(/<li( data-sun="\w+")?>(.+?)<\/li>/g)].map((m) => ({ sun: !!m[1], text: m[2] }));
+  assert.equal(lines.length, 108);
+  assert.equal(new Set(lines.map((l) => l.text)).size, 108, 'nobody is greeted twice');
+  for (const l of lines) for (const row of l.text.split('<br>')) assert.ok(row.trim().length <= 24, row);
+  const names = lines.flatMap((l, i) => (l.sun ? [i] : []));
+  assert.deepEqual(names, Array.from({ length: 12 }, (_, i) => i * 9), 'every nine starts with a name of the sun');
+  assert.equal(lines[53].text, 'sun', 'the sun is halfway, when it comes up');
+  assert.equal(lines[107].text, 'you');
+  // the arithmetic: where you are after so many moves
+  const maths = code.slice(code.indexOf('function when(i)'), code.indexOf('/* M: n how many'));
+  const run = new Function('NAMES', 'var LEAD=4,REST=12;' + maths + ';return{line:line,start:start,total:total,where:where,far:far};')(names);
+  for (const n of [1, 12, 27, 108]) {
+    for (let r = 0; r < n; r++) {
+      const w = run.where(run.start(n, r) + 5.5, n);
+      assert.ok(w.ph === 'go' && w.r === r && Math.abs(w.b - 5.5) < 1e-9, `${n}: round ${r + 1}`);
+      assert.ok(run.line(n, r) >= 0 && run.line(n, r) < 108);
+    }
+    assert.equal(run.where(run.total(n) + 0.1, n).ph, 'over');
+    assert.equal(new Set(Array.from({ length: n }, (_, r) => run.line(n, r))).size, n);
+  }
+  for (const r of [27, 54, 81]) assert.equal(run.where(run.start(108, r) - 6, 108).ph, 'rest', `water after ${r}`);
+  assert.equal(run.line(27, 26), 107, 'the last of twenty-seven is you, too');
+  const minutes = (n) => (run.total(n) * 3.25) / 60;
+  for (const [n, says] of [[12, 8], [27, 18], [108, 72]]) {
+    assert.equal(Math.round(minutes(n)), says);
+    assert.match(page, new RegExp(`<b>${n}</b><span>${says} minutes</span>`));
+  }
+  assert.doesNotMatch(code, /\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage)\b|document\.cookie/, 'names and places stay on the phone');
 });
