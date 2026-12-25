@@ -1,5 +1,6 @@
 /**
- * The deck: 52 small films and two jokers. pointcast.xyz/cards/ and pointcast.xyz/for/
+ * A hundred small films. pointcast.xyz/cards/ and pointcast.xyz/for/
+ * The ones that tell somebody something are here. The 27 that ask are in asks.mjs, and join these at the bottom.
  * One line of cards per kind. Each card has its last words, when to open it, the Noun who turns up at the end,
  * its own way through Tone Bloom's rooms, its own sky and weather, and the old tune the name turns into.
  * The Nouns are official CC0 art: [head, glasses, body, accessory]. cast.mjs holds their pixels (scripts/for-cast.mjs makes it).
@@ -9,11 +10,12 @@
  * g is how hard it's played, so that no card is much louder than the next.
  * Every tune is old enough to belong to everybody. Where a card has none, the name sings its own tune again, and again an octave up.
  */
+import { ASKS, asking } from './asks.mjs';
 const T = (u, n, c, o = {}) => ({ u, n, c, k: 72, v: 'bell', ...o });
 const BIRTHDAY = "5,:.75 5,:.25 | 6, 5, 1 | 7,:2 5,:.75 5,:.25 | 6, 5, 2 | 1:2 5,:.75 5,:.25 | 5 3 1 | 7, 6, 4:.75 4:.25 | 3 1 2 | 1:3";
 const CHOPSTICKS = '4+5 4+5 4+5 | 4+5 4+5 4+5 | 3+5 3+5 3+5 | 3+5 3+5 3+5 | 2+7 2+7 2+7 | 2+7 2+6 2+7 | 1+1\' 1+1\' 1+1\' | 1+1\' 2+7 3+6 | 4+5 4+5 4+5 | 3+5 3+5 3+5 | 2+7 2+6 2+7 | 1+1\':3';
 
-export const KINDS = { everyday: 'every day', big: 'big days', holidays: 'holidays', nobody: 'nobody sells these', joker: 'the jokers' };
+export const KINDS = { nobody: 'nobody sells these', ask: 'icebreakers', how: 'how are you', great: 'do great', well: 'get well', everyday: 'every day', big: 'big days', holidays: 'holidays', joker: 'the jokers', back: 'to answer with' };
 
 /* id: [kind, last words (| breaks the line), open it…, who turns up, [head, glasses, body, accessory], paper, sky, weather, way, tune's name, tune] */
 const ROWS = {
@@ -75,25 +77,54 @@ const ROWS = {
 
   brother: ['joker', 'hey, brother', 'this one first', 'another mug, just like him', ['mug', 'square-blue', 'orange', 'tie-black-on-white'], '#5fb8a5', 'gold', 'confetti', 'subway campfire kitchen record-shop', 'chopsticks', T(212, CHOPSTICKS, 'V:6 I:6 V:6 I:4 V:2 V:3 I:3 V:3 I:3', { v: 'ember', g: .82 })],
   sister: ['joker', 'hey, sister', 'this one first', 'another mug, just like him', ['mug', 'square-green-blue-multi', 'magenta', 'bling-sparkles'], '#ffbe5c', 'rose', 'confetti', 'subway campfire kitchen record-shop', 'chopsticks', T(212, CHOPSTICKS, 'V:6 I:6 V:6 I:4 V:2 V:3 I:3 V:3 I:3', { v: 'ember', g: .82 })],
+
+  interview: ['great', "they'd be lucky|to have you", 'right before the interview', 'a unicorn', ['unicorn', 'square-blue', 'grayscale-9', 'tie-red'], '#f4c6e0', 'gold', 'confetti', 'subway bells', 'a minuet in g, by christian petzold', T(160, "5 1:.5 2:.5 3:.5 4:.5 | 5 1 1 | 6 4:.5 5:.5 6:.5 7:.5 | 1' 1 1 | 4 5:.5 4:.5 3:.5 2:.5 | 3 4:.5 3:.5 2:.5 1:.5 | 2 3:.5 2:.5 1:.5 7,:.5 | 1:3", 'I:6 IV:3 I:3 ii:3 I:3 V:3 I:3', { g: .85 })],
+  exam: ['great', 'you know this', 'outside the exam room', 'a pencil', ['pencil-tip', 'square-fullblack', 'blue-sky', 'txt-a2+b2'], '#ffe28a', 'blue', 'stars', 'kitchen bells', 'eine kleine nachtmusik, by mozart', T(136, '1 0:.5 5,:.5 1 0:.5 5,:.5 | 1:.5 5,:.5 1:.5 3:.5 5 0 | 4 0:.5 2:.5 4 0:.5 2:.5 | 4:.5 2:.5 7,:.5 2:.5 5, 0 | 1:3', 'I:8 V7:8 I:3')],
+  race: ['great', 'see you at|the finish', 'at the start line', 'a road', ['road', 'square-yellow-saturated', 'orange', 'safety-vest'], '#9fd3f2', 'blue', 'confetti', 'subway campfire', 'the rondo alla turca, by mozart', T(440, "2 1 7, 1 | b3:4 4 b3 2 b3 | 5:4 b6 5 #4 5 | 2' 1' 7 1' 2' 1' 7 1' | b3':4 1':2 b3':2 | 1':6", 'N:4 i:16 V:8 i:14', { v: 'kitchen', g: .72 })],
+  stage: ['great', 'break a leg', 'in the wings', 'a flamingo', ['flamingo', 'square-black', 'teal', 'none'], '#8fd6cf', 'rose', 'feathers', 'crickets record-shop', 'the can-can, by jacques offenbach', T(300, "1:4 | 2 4 3 2 | 5:2 5:2 | 5 6 3 4 | 2:2 2:2 | 2 4 3 2 | 1 1' 7 6 | 5 4 3 2 | 1:4", 'I:4 V7:4 I:8 V7:8 I:4 V7:4 I:4', { v: 'ember', g: .9 })],
+  date: ['great', 'wear the|good shirt', 'before the date', 'a mirror', ['mirror', 'hip-rose', 'redpinkish', 'shirt-black'], '#e2c4f0', 'rose', 'hearts', 'rain record-shop', 'skip to my lou', T(220, '3 3 1 1 | 3 3:.5 3:.5 5:2 | 2 2 7, 7, | 2 2:.5 2:.5 4:2 | 3 3 1 1 | 3 3:.5 3:.5 5:2 | 2 3:.5 4:.5 3 2 | 1:2 1:2', 'I:8 V7:8 I:8 V:4 I:4', { g: .8 })],
+  game: ['great', 'go get them', 'before the game', 'a basketball', ['basketball', 'square-black-eyes-red', 'red', '1n'], '#ffb067', 'gold', 'confetti', 'campfire subway', 'a hungarian dance, by johannes brahms', T(150, "5,:1.5 1:.5 b3:1.5 1:.5 | 7,:1.5 1:.25 2:.25 1:2 | 5:1.5 1':.5 b3':1.5 1':.5 | 7:1.5 1':.25 2':.25 1':2", 'i:4 V:2 i:2 i:4 V:2 i:2', { v: 'ember', under: 'kitchen', k: 69 })],
+  unmute: ['great', "don't forget|to unmute", 'before the big call', 'a laptop', ['laptop', 'square-green-blue-multi', 'red', 'tie-black-on-white'], '#b8c4f2', 'blue', 'bits', 'kitchen crickets', 'silent night', T(150, "5:1.5 6:.5 5 | 3:3 | 5:1.5 6:.5 5 | 3:3 | 2':2 2' | 7:3 | 1':2 1' | 5:3", 'I:12 V:6 I:6', { g: 1.15 })],
+  knew: ['great', 'i knew|you would', 'right after it goes well', 'some cotton candy', ['cotton-candy', 'square-blue', 'yellow', 'bling-gold-ingot'], '#ffd6a5', 'gold', 'fireworks', 'bells campfire', 'see, the conquering hero comes, by george frideric handel', T(210, "5:2 3:1.5 4:.5 | 5:2 1:2 | 2:.5 3:.5 4:.5 5:.5 4 3 | 3:2 2:2 | 3:.5 4:.5 5:.5 6:.5 5 5 | 1':2 5:2 | 4:.5 3:.5 2:.5 1:.5 2:2 | 1:4", 'I:8 V:8 I:8 V:4 I:4')],
+
+  soup: ['well', 'soup is|on the way', 'under a blanket', 'a head of garlic', ['garlic', 'square-orange', 'red', 'sweater'], '#f3b37a', 'gold', 'petals', 'rain kitchen campfire bowls', 'hot cross buns', T(108, '3 2 1:2 | 3 2 1:2 | 1:.5 1:.5 1:.5 1:.5 2:.5 2:.5 2:.5 2:.5 | 3 2 1:2', 'I:1 V:1 I:2 I:1 V:1 I:2 I:2 V:2 I:1 V:1 I:2')],
+  rest: ['well', 'rest is|the whole job', 'when lying down feels lazy', 'an otter', ['otter', 'square-honey', 'blue-sky', 'wave'], '#9ccfe0', 'blue', 'bubbles', 'crickets ferry kitchen bowls', 'frère jacques', T(200, '1 2 3 1 | 1 2 3 1 | 3 4 5:2 | 3 4 5:2 | 5:.5 6:.5 5:.5 4:.5 3 1 | 5:.5 6:.5 5:.5 4:.5 3 1 | 1 5, 1:2 | 1 5, 1:2', 'I:8 I:8 I:8 V:2 I:2 V:2 I:2')],
+  mend: ['well', 'still under|construction', "when you're in a cast", 'a hard hat', ['hardhat', 'square-fullblack', 'orange', 'safety-vest'], '#ffce54', 'gold', 'bits', 'rain kitchen subway campfire', 'london bridge', T(210, '5:1.5 6:.5 5 4 | 3 4 5:2 | 2 3 4:2 | 3 4 5:2 | 5:1.5 6:.5 5 4 | 3 4 5:2 | 2:2 5:2 | 3 1:3', 'I:8 V7:4 I:4 I:8 V:4 I:4')],
+  hospital: ['well', 'see you|at home', 'in the hospital', 'a cotton ball', ['cottonball', 'square-blue-med-saturated', 'peachy-B', 'heart'], '#d3e2f2', 'dawn', 'petals', 'crickets ferry campfire bowls', 'simple gifts', T(112, '5,:.5 5,:.5 | 1 1:.5 2:.5 3:.5 1:.5 3:.5 4:.5 | 5 5:.5 4:.5 3 2:.5 1:.5 | 2 2 3 3:.5 2:.5 | 1 1:.5 2:.5 1:2', 'N:1 I:4 I:4 V:4 I:4', { k: 65 })],
+  dentist: ['well', "it's only|the dentist", 'before the dentist', 'a tooth', ['tooth', 'square-teal', 'blue-sky', 'none'], '#cfeee6', 'mint', 'bubbles', 'subway bells kitchen bowls', "beethoven's fifth", T(260, "0 5 5 5 | b3:4 | 0 4 4 4 | 2:6 | 0 5 5 5 | b3 b6 b6 b6 | 5 b3' b3' b3' | 1':4", 'N:4 i:4 N:4 V:6 N:4 i:12', { v: 'kitchen', under: 'foghorn', k: 60, g: .92 })],
+  quiet: ['well', "it's too quiet|without you", "when you've been out all week", 'a fax machine', ['fax-machine', 'square-red', 'blue-sky', 'txt-copy'], '#cfc8ee', 'lilac', 'leaves', 'kitchen record-shop ferry bells', 'the surprise symphony, by joseph haydn', T(230, "1 1 3 3 | 5 5 3:2 | 4 4 2 2 | 7, 7, 5,:2 | 1 1 3 3 | 5 5 3:2 | 1' 1' #4 #4 | 5 0 5+2':2! | 1:2", 'I:8 V7:8 I:8 I:2 N:2 V:4 I:2', { v: 'kitchen', g: .86 })],
+  steady: ['well', 'one day|at a time', "when it's going slowly", 'a cactus', ['saguaro', 'square-honey', 'computerblue', 'none'], '#dbe9c2', 'mint', 'petals', 'rain ferry kitchen bowls', 'a prelude in c, by johann sebastian bach', T(300, "1 3 5 1' 3' 5 1' 3' | 1 2 6 2' 4' 6 2' 4' | 7, 2 5 2' 4' 5 2' 4' | 1 3 5 1' 3' 5 1' 3' | 1+5:4", 'I:8 ii:8 V7:8 I:12', { v: 'kitchen', k: 60, g: .75 })],
+  up: ['well', "look who's up", 'the first day back on your feet', 'a kangaroo', ['kangaroo', 'square-orange', 'green', 'none'], '#ffcf9f', 'dawn', 'rays', 'crickets campfire bells record-shop', 'morning mood, by edvard grieg', T(150, '5 3 2 1 2 3 | 5 3 2 1 2:.5 3:.5 2:.5 3:.5 | 5 3 5 6 3 6 | 5 3 2 1:3', 'I:12 I:3 vi:3 I:6')],
+
+  same: ['back', 'same', 'when you picked the same one', 'a panda', ['panda', 'square-blue', 'yellow', 'none'], '#cdd6de', 'blue', 'confetti', 'crickets'],
+  friends: ['back', 'we can still|be friends', "when you didn't", 'a shark', ['shark', 'square-yellow-saturated', 'red', 'bling-love'], '#9cc4e4', 'rose', 'hearts', 'campfire'],
+  calling: ['back', 'calling you|now', "when a text won't do", 'a satellite', ['satellite', 'square-red', 'computerblue', 'none'], '#c2b3ee', 'dusk', 'stars', 'subway'],
 };
 
-/** the mug who floats through every one of them, and whose name is on none */
+/** the mug who floats through nearly all of them */
 export const HOST = ['mug', 'square-red', 'computerblue', 'tie-purple-on-white'];
-export const DECK = Object.fromEntries(Object.entries(ROWS).map(([id, [kind, words, when, who, seed, paper, sky, weather, way, song, tune]]) => [id, { id, kind, words, when, who, seed, paper, sky, weather, way: way.split(' '), song: song || '', tune: tune || null }]));
+const tell = ([id, [kind, words, when, who, seed, paper, sky, weather, way, song, tune]]) => [id, { id, kind, words, when, who, seed, paper, sky, weather, way: way.split(' '), song: song || '', tune: tune || null, ...(kind === 'back' && { both: true }) }];
+export const DECK = Object.fromEntries([...Object.entries(ROWS).map(tell), ...Object.entries(ASKS).map(([id, a]) => [id, asking(id, a)])]);
 export const IDS = Object.keys(DECK);
 export const isCard = (id) => Object.hasOwn(DECK, id);
 /** 'you can have|the last slice' said in one line */
 export const said = (card) => card.words.replace('|', ' ');
+/** what's on the front of the card: the question itself, or when to open it */
+export const front = (card) => (card.ask ? said(card) + card.mark : `open ${card.when}`);
 
 /** Ready-made boxes. Each is one link: /cards/juniper?set=brother */
 const kind = (k) => IDS.filter((id) => DECK[id].kind === k);
 export const SETS = {
   brother: { name: 'for a brother', cards: ['brother', 'newyear', 'birthday', 'slice', 'nextyear', 'nothing', 'neither', 'parking', 'cancelled', 'luck', 'getwell', 'coffee', 'night'] },
   sister: { name: 'for a sister', cards: ['sister', 'newyear', 'birthday', 'slice', 'cat', 'nothing', 'neither', 'parking', 'cancelled', 'luck', 'getwell', 'coffee', 'night'] },
+  icebreakers: { name: 'icebreakers', cards: kind('ask') },
+  how: { name: 'how are you', cards: ['how', ...kind('how').filter((id) => id !== 'how')] },
+  great: { name: 'do great', cards: kind('great') },
+  well: { name: 'get well', cards: ['getwell', ...kind('well')] },
   everyday: { name: 'every day', cards: kind('everyday') },
   big: { name: 'big days', cards: kind('big') },
   holidays: { name: 'holidays', cards: kind('holidays') },
   nobody: { name: 'nobody sells these', cards: kind('nobody') },
-  all: { name: 'the whole deck', cards: IDS },
+  all: { name: 'all hundred', cards: IDS },
 };
 export const isSet = (id) => Object.hasOwn(SETS, id);

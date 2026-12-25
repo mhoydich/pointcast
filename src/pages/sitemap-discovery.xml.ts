@@ -75,6 +75,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/claude-5-6', 'monthly', '0.8'],
   ['https://pointcast.xyz/for/', 'monthly', '0.8'],
   ['https://pointcast.xyz/cards/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/icebreakers/', 'monthly', '0.8'],
   ['https://pointcast.xyz/ues/office-noun-froggo-pump/', 'weekly', '0.9'],
   ['https://pointcast.xyz/ues/office-noun-froggo-pump.json', 'weekly', '0.8'],
   ['https://pointcast.xyz/saturday/', 'weekly', '0.8'],

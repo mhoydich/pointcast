@@ -1227,7 +1227,7 @@ function showWhisper() {}
 const $ = (id) => document.getElementById(id), B = 60 / 66;
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (v) => { v = cl(v); return v * v * (3 - 2 * v); }, mix = (a, b, p) => a + (b - a) * p;
 const CARDS = JSON.parse($('cards').textContent), GUESTS = {};
-const cardOf = (say) => CARDS[say] || Object.values(CARDS)[0], guestOf = (c) => GUESTS[c.id] ??= nounFrom(...c.noun), said = (c) => c.words.replace('|', ' ');
+const cardOf = (say) => CARDS[say] || Object.values(CARDS)[0], guestOf = (c) => GUESTS[c.id] ??= nounFrom(...c.noun), hostOf = (c) => c.host ? GUESTS[c.id + ' host'] ??= nounFrom(...c.host) : OFFICE_NOUN_CC0, said = (c) => c.words.replace('|', ' ');
 const NAME_MAX = 24;
 const cleanName = (raw) => [...String(raw ?? '').normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} .'’&+-]/gu, '').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trimStart()].slice(0, NAME_MAX).join('').toLowerCase();
 
@@ -1261,19 +1261,22 @@ const TOUR = {
   subway: [3, 63, .46, [0, 1]], kitchen: [9, 57, .47, [0, 1]], ferry: [3, 51, .66, [0, 1]], 'record-shop': [5, 65, .47, [0, 2]],
 };
 const STEPS = [2, 7, 7, 0], DRONES = [50, 55, 55, 48], INTRO = 4.2;
-let card = cardOf(document.body.dataset.say), R = 4, ACTS = [], CARD = 60; // R rooms, then the desk, then sunrise
+let card = cardOf(document.body.dataset.say), R = 4, D = 4, SUN = 5, quick = false, ACTS = [], CARD = 60; // R rooms, then the desk (D), then sunrise (SUN)
+/* a question or an answer is quick: one room, straight into the words, fifteen seconds in all */
 function route() {
-  const way = card.way.map((id, i) => { const [key, root, vel, ch] = TOUR[id], move = (STEPS[i] - key + 18) % 12 - 6; return { id, root: root + move, move, vel, ch, drone: DRONES[i] }; }); R = way.length; let at0 = INTRO;
-  ACTS = [...way, { id: 'office-noun', root: 60, move: 0, vel: .45, ch: [0, 3], drone: 48 }, { id: 'sunbreak', root: 60, move: 0, vel: .5, ch: [0, 2], drone: 53 }].map((a) => { const room = ROOMS.find((r) => r.id === a.id), act = { ...a, room, idx: ROOMS.indexOf(room), from: at0, to: at0 + 8 * B }; at0 = act.to; return act; });
-  CARD = ACTS[R + 1].to + 9;
+  R = card.way.length; quick = R < 2; D = quick ? -9 : R; SUN = quick ? 1 : R + 1;
+  const way = card.way.map((id, i) => { const [key, root, vel, ch] = TOUR[id], to = quick ? 7 : STEPS[i], move = (to - key + 18) % 12 - 6; return { id, root: root + move, move, vel, ch, drone: quick ? 55 : DRONES[i] }; }); let at0 = quick ? 1.1 : INTRO;
+  ACTS = [...way, ...(quick ? [] : [{ id: 'office-noun', root: 60, move: 0, vel: .45, ch: [0, 3], drone: 48 }]), { id: 'sunbreak', root: 60, move: 0, vel: .5, ch: [0, 2], drone: 53 }].map((a, i) => { const room = ROOMS.find((r) => r.id === a.id), act = { ...a, room, idx: ROOMS.indexOf(room), from: at0, to: at0 + (quick && i === SUN ? 1.1 : 8 * B) }; at0 = act.to; return act; });
+  CARD = ACTS[SUN].to + 9;
 }
 const DESK = ['press', 'kitchen', 'rail', 'bell', 'sunbreak'], DESK_VOICE = [null, 'kitchen']; // at the desk the first name types and the second makes the coffee
 const OCTAVE = [12, 0, -12, 12];
 /* when name p of P sings in act a: [its first beat, how many beats it has]. Alone, it sings in every room. Two names take a room each,
    answer each other in the third, chase each other through the fourth, share the desk, and sing together at sunrise */
 function turn(a, p, P) {
-  if (P === 1) return [1, a === R ? 4.6 : a > R ? 6.4 : 6];
-  if (a === R) return [1 + p * .25, 4.4]; if (a > R) return [1, 6.4];
+  if (quick) return a === SUN ? null : P === 1 ? [.6, 6.4] : [.6 + p * 6.6 / P, 6.6 / P - .3];
+  if (P === 1) return [1, a === D ? 4.6 : a === SUN ? 6.4 : 6];
+  if (a === D) return [1 + p * .25, 4.4]; if (a === SUN) return [1, 6.4];
   if (a < Math.min(P, R)) return a === p ? [1, 6] : null;
   return a === 2 ? [1 + p * 3.25, 3] : [1 + p, 5];
 }
@@ -1297,9 +1300,17 @@ function ownTune(cast) {
   }
   under.push({ t: turns * each, s: 2, m: CHORDS.I }); return { notes: notes.sort((a, b) => a.t - b.t), under, len: turns * each + 1.4 };
 }
+/* a question sings the name, then two notes that go up and stay there. an answer sings both names, and the two notes come home */
+function askTune(cast, lands) {
+  const P = cast.length, n = cast.reduce((n, T) => n + T.len, 0), gap = P > 1 ? .18 : .1, f = Math.min(.92 * B, ((lands ? 4 : 3.3) - gap * P) / n), notes = []; let t = 0;
+  cast.forEach((T, p) => { for (const q of T.notes) notes.push({ t: t + q.at * f, s: (q.v ? 1 : .5) * f, bar: p, m: [PENT[q.d] - (lands && P > 1 && !p ? 12 : 0)] }); t += T.len * f + gap; });
+  const under = [{ t: 0, s: t / 2, m: CHORDS.I }, { t: t / 2, s: t / 2, m: CHORDS[lands ? 'IV' : 'vi'] }, { t, s: lands ? .45 : 1.6, m: CHORDS.V }];
+  if (lands) { notes.push({ t, s: .4, bar: 0, m: [14] }, { t: t + .46, s: 1.4, bar: 1, m: [12, 4] }); under.push({ t: t + .46, s: 1.5, m: CHORDS.I }); } else notes.push({ t, s: .28, bar: 0, m: [7] }, { t: t + .3, s: 1.4, bar: 1, m: [14] });
+  return { notes, under, len: t + 1.9 };
+}
 const LOUD = { bell: .74, kitchen: .5, ember: .52, raindrop: .5, foghorn: .74, bowl: .6 };
 function song(S, cast) {
-  const T = card.tune || { k: 72, v: 'bell' }, U = card.tune ? readTune(T) : ownTune(cast), a = R + 1, t0 = ACTS[a].to + .3, P = cast.length, n = U.notes.length, g = T.g || 1, add = (t, o) => S.push({ t: t0 + t, a, ...o, ...(o.vel && { vel: o.vel * g }) });
+  const T = card.tune || { k: 72, v: 'bell' }, U = card.tune ? readTune(T) : quick ? askTune(cast, !card.ask) : ownTune(cast), a = SUN, t0 = ACTS[a].to + (quick ? 0 : .3), P = cast.length, n = U.notes.length, g = T.g || 1, add = (t, o) => S.push({ t: t0 + t, a, ...o, ...(o.vel && { vel: o.vel * g }) });
   add(-.75, { k: 'song' }); let i = 0;
   for (const q of U.notes) {
     const p = q.bar % 2, pan = P > 1 ? (p ? .32 : -.32) : 0; i++;
@@ -1319,14 +1330,14 @@ function compose(name) {
   route(); const cast = singers(name), P = cast.length, letters = cast.reduce((n, T) => n + T.notes.length, 0), S = [], add = (a, beat, o) => S.push({ t: ACTS[a].from + beat * B, a, ...o });
   S.push({ t: .5, a: 0, k: 'bed' }, { t: 1.3, a: 0, k: 'n', v: 'cricket', m: 62, vel: .3, pan: -.3 }, { t: 2.5, a: 0, k: 'n', v: 'cricket', m: 69, vel: .32, pan: .3 });
   ACTS.forEach((A, a) => {
-    const voice = A.room.voice; add(a, 0, { k: 'room' });
+    const voice = A.room.voice; add(a, 0, { k: 'room' }); if (quick && a === SUN) return;
     A.ch.forEach((c, i) => { const chord = A.room.chords[c]; add(a, i * 4, { k: 'swell' }); chord.forEach((m, j) => add(a, i * 4 + j * (A.id === 'bowls' ? .3 : .13), { k: 'n', v: voice, m: m + A.move, vel: A.vel * .72, pan: (j / (chord.length - 1) - .5) * 1.1, soft: 1 })); });
     cast.forEach((T, p) => {
-      const go = turn(a, p, P); if (!go) return; const desk = a === R;
+      const go = turn(a, p, P); if (!go) return; const desk = a === D;
       const [first, room] = go, n = T.notes.length, len = desk ? n * .5 : T.len, f = Math.min(1.25, room / len), twice = a < R && room > 4 && len * 2 + .5 <= room, up = P > 1 ? OCTAVE[p] : 0, loud = (up > 0 ? .8 : 1) * (P > 1 && a > P ? .88 : 1), side = p % 2 ? .4 : -.4;
       for (let r = 0; r < (twice ? 2 : 1); r++) T.notes.forEach((q, i) => add(a, first + (desk ? i * .5 * Math.min(1, f) : (q.at + r * (len + .5)) * (twice ? 1 : f)), { k: 'n', v: desk ? DESK_VOICE[p % 2] ?? voice : voice, m: A.root + up + PENT[q.d], vel: A.vel * (q.v ? 1.08 : .92) * loud, pan: n > 1 ? (i / (n - 1) - .5) * (P > 1 ? .3 : .9) + (P > 1 ? side : 0) : P > 1 ? side : 0, i: r ? -1 : q.k, u: letters > 1 ? q.k / (letters - 1) : .5, desk: desk ? p % 2 : null, d: q.d, p }));
     });
-    if (a === R) [[1.2 + Math.min(4.6, Math.max(...cast.map((T) => T.notes.length)) * .5), 3, 84, .26], [5.9, 1, 69, .46], [6.4, 2, 43, .56], [6.9, 4, 79, .42], [7.3, 0, 76, .32], [7.55, 0, 72, .32]].forEach(([b, i, m, vel]) => add(a, b, { k: 'n', v: DESK[i], m, vel, pan: (i - 2) * .3, desk: i }));
+    if (a === D) [[1.2 + Math.min(4.6, Math.max(...cast.map((T) => T.notes.length)) * .5), 3, 84, .26], [5.9, 1, 69, .46], [6.4, 2, 43, .56], [6.9, 4, 79, .42], [7.3, 0, 76, .32], [7.55, 0, 72, .32]].forEach(([b, i, m, vel]) => add(a, b, { k: 'n', v: DESK[i], m, vel, pan: (i - 2) * .3, desk: i }));
   });
   song(S, cast); return S.sort((x, y) => x.t - y.t);
 }
@@ -1343,17 +1354,23 @@ const DARK = ['storm', 'night', 'dusk'], along = (K, t) => { let i = 0; while (i
 let NIGHT = [], KEYS = [], PAIR = []; // the sky, where he floats alone, and where he floats with company: his friend mirrors him across the last number
 const blend = (a, b, p) => a.map((v, i) => mix(v, b[i], p));
 function sky() {
-  const end = SKIES[card.sky] || SKIES.dawn, dark = DARK.includes(card.sky), wet = card.sky === 'clearing', grey = [116, 134, 152, .58], last = ACTS[R + 1], third = dark ? blend([112, 88, 128, .58], end, .4) : wet ? grey : [170, 120, 102, .54], fourth = dark ? end : wet ? grey : blend([222, 200, 172, .46], end, .45), desk = dark ? blend(end, [150, 140, 190, .56], .22) : wet ? grey : blend([248, 238, 226, .42], end, .45);
+  const end = SKIES[card.sky] || SKIES.dawn, dark = DARK.includes(card.sky), wet = card.sky === 'clearing', grey = [116, 134, 152, .58], last = ACTS[SUN], third = dark ? blend([112, 88, 128, .58], end, .4) : wet ? grey : [170, 120, 102, .54], fourth = dark ? end : wet ? grey : blend([222, 200, 172, .46], end, .45), desk = dark ? blend(end, [150, 140, 190, .56], .22) : wet ? grey : blend([248, 238, 226, .42], end, .45);
   document.body.dataset.sky = dark ? 'dark' : 'light';
-  NIGHT = [[-9, 40, 56, 92, .6], [0, 36, 50, 88, .62], [ACTS[0].from + 4, 72, 100, 134, .6], [ACTS[1].from + 4, 106, 124, 168, .58], ...(R > 2 ? [[ACTS[2].from + 4, ...third], [ACTS[3].from + 4, ...fourth]] : []), [ACTS[R].from + 4, ...desk], ...(wet ? [[last.to + 3, ...grey], [last.to + 5.5, ...end]] : [[last.from + 4, ...end]]), [CARD + 9, ...end]];
+  if (quick) { NIGHT = [[-9, 40, 56, 92, .6], [0, 40, 54, 92, .6], [ACTS[0].from + 4.5, ...blend([106, 112, 152, .58], end, dark ? .5 : .25)], [last.from + 1.9, ...end], [CARD + 9, ...end]]; return; }
+  NIGHT = [[-9, 40, 56, 92, .6], [0, 36, 50, 88, .62], [ACTS[0].from + 4, 72, 100, 134, .6], [ACTS[1].from + 4, 106, 124, 168, .58], ...(R > 2 ? [[ACTS[2].from + 4, ...third], [ACTS[3].from + 4, ...fourth]] : []), [ACTS[D].from + 4, ...desk], ...(wet ? [[last.to + 3, ...grey], [last.to + 5.5, ...end]] : [[last.from + 4, ...end]]), [CARD + 9, ...end]];
 }
 function layout() {
   W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2); gpu.resize(W, H); fxCanvas.width = W * DPR; fxCanvas.height = H * DPR; fx.setTransform(DPR, 0, 0, DPR, 0, 0); const k = Math.min(DPR, 1.5); wx.width = W * k; wx.height = H * k; wc.setTransform(k, 0, 0, k, 0, 0); wc.imageSmoothingEnabled = false;
-  U = Math.min(H, W * 1.5) / 1080; unit = Math.min(W, H) * .92 / 3.2; const tall = H > W, flat = !tall && H < 520, cx = flat ? .13 : .5, low = !tall && H < 660, up = tall ? .255 : flat ? .46 : low ? .18 : .205, big = tall ? Math.min(330, .215 * H / U) : flat ? 330 : low ? 225 : 270, D = R, S = R + 1, at = (a, p) => mix(ACTS[a].from, ACTS[a].to, p);
+  U = Math.min(H, W * 1.5) / 1080; unit = Math.min(W, H) * .92 / 3.2; const tall = H > W, flat = !tall && H < 520, cx = flat ? .13 : .5, low = !tall && H < 660, up = tall ? .255 : flat ? .46 : low ? .18 : .205, big = tall ? Math.min(330, .215 * H / U) : flat ? 330 : low ? 225 : 270, at = (a, p) => mix(ACTS[a].from, ACTS[a].to, p);
   const dk = Math.min(1.34 * unit / U, 420), dy = (H / 2 + .09 * unit - dk * U / 2) / H, four = R > 2;
-  KEYS = [[-9, cx, up, big, .22, .06, 0], [2.6, cx, up, big, .22, .06, 0], [4.5, tall ? .2 : .24, .46, 245, .6, .08, -.08], [5.9, .2, .68, 235, .72, .08, -.05], [at(0, .6), .34, .68, 255, .32, .02, -.03], [at(1, .15), .5, .735, 255, 0, -.05, .02], [at(1, .8), .62, .735, 260, -.26, -.06, .03], ...(four ? [[at(2, .3), .75, .67, 270, -.52, 0, .04], [at(2, .85), .66, .56, 275, -.4, .07, 0], [at(3, .25), .5, tall ? .35 : .27, 280, -.08, .14, 0], [at(3, .85), .5, tall ? .35 : .27, 284, .14, .14, 0]] : []), [at(D, .15), .5, dy, dk, .2, .05, 0], [at(D, .5), .5, dy, dk, -.2, .05, 0], [at(D, .86), .5, dy, dk, .1, .04, 0], [at(S, .4), cx, up, big, .28, .03, 0], [CARD, cx, up, big * .98, -.16, .05, 0], [CARD + 9, cx, up, big, .14, .05, 0]].map((k) => [...k, .5]);
+  if (!quick) KEYS = [[-9, cx, up, big, .22, .06, 0], [2.6, cx, up, big, .22, .06, 0], [4.5, tall ? .2 : .24, .46, 245, .6, .08, -.08], [5.9, .2, .68, 235, .72, .08, -.05], [at(0, .6), .34, .68, 255, .32, .02, -.03], [at(1, .15), .5, .735, 255, 0, -.05, .02], [at(1, .8), .62, .735, 260, -.26, -.06, .03], ...(four ? [[at(2, .3), .75, .67, 270, -.52, 0, .04], [at(2, .85), .66, .56, 275, -.4, .07, 0], [at(3, .25), .5, tall ? .35 : .27, 280, -.08, .14, 0], [at(3, .85), .5, tall ? .35 : .27, 284, .14, .14, 0]] : []), [at(D, .15), .5, dy, dk, .2, .05, 0], [at(D, .5), .5, dy, dk, -.2, .05, 0], [at(D, .86), .5, dy, dk, .1, .04, 0], [at(SUN, .4), cx, up, big, .28, .03, 0], [CARD, cx, up, big * .98, -.16, .05, 0], [CARD + 9, cx, up, big, .14, .05, 0]].map((k) => [...k, .5]);
   const off = (h) => Math.min(flat ? .052 : .34, .47 * h * U / W), both = big * (tall ? .88 : .92), c2 = flat ? .15 : .5, top = c2 - off(both), bowl = [.5 - off(258), tall ? .35 : .27, 258], dk2 = dk * .88, desk = [.5 - off(dk2), dy + (dk - dk2) * U / 2 / H, dk2];
-  PAIR = [[-9, top, up, both, .26, .06, 0, c2], [2.6, top, up, both, .26, .06, 0, c2], [4.5, tall ? .2 : .26, .46, 232, .5, .08, -.06, .5], [5.9, .2, .68, 226, .6, .08, -.05, .5], [at(0, .6), .22, .69, 236, .36, .03, -.03, .5], [at(1, .15), .21, .72, 238, .3, -.03, .02, .5], [at(1, .8), .2, .71, 242, .42, -.04, -.02, .5], ...(four ? [[at(2, .3), .21, .67, 252, .5, 0, -.04, .5], [at(2, .85), .25, .57, 252, .36, .06, 0, .5], [at(3, .25), ...bowl, .2, .14, 0, .5], [at(3, .85), ...bowl, -.06, .14, 0, .5]] : []), [at(D, .15), ...desk, .2, .05, 0, .5], [at(D, .5), ...desk, -.1, .05, 0, .5], [at(D, .86), ...desk, .16, .04, 0, .5], [at(S, .4), top, up, both, .3, .03, 0, c2], [CARD, top, up, both, .1, .05, 0, c2], [CARD + 9, top, up, both, .24, .05, 0, c2]];
+  if (!quick) PAIR = [[-9, top, up, both, .26, .06, 0, c2], [2.6, top, up, both, .26, .06, 0, c2], [4.5, tall ? .2 : .26, .46, 232, .5, .08, -.06, .5], [5.9, .2, .68, 226, .6, .08, -.05, .5], [at(0, .6), .22, .69, 236, .36, .03, -.03, .5], [at(1, .15), .21, .72, 238, .3, -.03, .02, .5], [at(1, .8), .2, .71, 242, .42, -.04, -.02, .5], ...(four ? [[at(2, .3), .21, .67, 252, .5, 0, -.04, .5], [at(2, .85), .25, .57, 252, .36, .06, 0, .5], [at(3, .25), ...bowl, .2, .14, 0, .5], [at(3, .85), ...bowl, -.06, .14, 0, .5]] : []), [at(D, .15), ...desk, .2, .05, 0, .5], [at(D, .5), ...desk, -.1, .05, 0, .5], [at(D, .86), ...desk, .16, .04, 0, .5], [at(SUN, .4), top, up, both, .3, .03, 0, c2], [CARD, top, up, both, .1, .05, 0, c2], [CARD + 9, top, up, both, .24, .05, 0, c2]];
+  if (quick) { // down into the room and straight back up
+    const end = [[at(SUN, 1), cx, up, big, .28, .03, 0, .5], [CARD, cx, up, big * .98, -.16, .05, 0, .5], [CARD + 9, cx, up, big, .14, .05, 0, .5]], y = tall ? .7 : .7;
+    KEYS = [[-9, cx, up, big, .22, .06, 0, .5], [.3, cx, up, big, .22, .06, 0, .5], [at(0, .3), .34, y, 250, .42, .05, -.04, .5], [at(0, .72), .62, y, 262, -.3, .02, .03, .5], ...end];
+    PAIR = [[-9, top, up, both, .26, .06, 0, c2], [.3, top, up, both, .26, .06, 0, c2], [at(0, .3), .21, y, 238, .42, .03, -.03, .5], [at(0, .72), .23, y, 244, .4, -.03, .02, .5], [at(SUN, 1), top, up, both, .3, .03, 0, c2], [CARD, top, up, both, .1, .05, 0, c2], [CARD + 9, top, up, both, .24, .05, 0, c2]];
+  }
   under = flat ? 8 : up * H + both * U * .53; sky();
 }
 let under = 0; // how far down the screen he reaches at sunrise, so the last words fit beneath
@@ -1364,17 +1381,23 @@ const across = () => Math.min(W * (W > H && H < 520 ? .7 : .84), 1000);
 const sizeFor = (name, wide, most) => { meter.font = FACE; return Math.min(most, wide / Math.max(.3, meter.measureText(name).width / 100)); }, bigFor = (name) => sizeFor(name || 'someone', across(), Math.min(W * .27, H * .19, 168));
 const JOINS = /[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1000-\u109f\u1780-\u17ff]/;
 let spans = [], line = null, letters = [], night = { name: '', from: '', say: 'night' };
+/* who the rooms sing for. An answer sings both names; a question for nobody in particular sings itself */
+const singing = () => [card.both && night.from, night.name].filter(Boolean).join(' & ') || card.sings || said(card);
 function spell(a) {
   const old = line; if (old) { old.classList.add('gone'); setTimeout(() => old.remove(), 1500); } const el = document.createElement('div'); el.className = 'spell ' + ACTS[a].id + (duo ? ' duo' : '') + (a >= Math.min(R, 3) ? ' late' : '') + (a === 3 && R === 4 ? ' low' : ''); el.setAttribute('aria-hidden', 'true');
-  el.style.fontSize = bigFor(night.name) + 'px'; spans = []; const whole = JOINS.test(night.name), chars = whole ? [{ ch: night.name, who: 0 }] : lineOf(night.name), n = chars.filter(({ ch }) => ch !== ' ').length; let k = 0;
+  const last = quick && a === SUN, text = last ? night.name && night.name + (card.ask ? card.mark : '') : singing(); el.style.fontSize = bigFor(text) + 'px'; spans = []; const whole = JOINS.test(text), chars = whole ? [{ ch: text, who: 0 }] : lineOf(text), n = chars.filter(({ ch }) => ch !== ' ').length; let k = 0;
   for (const { ch: c, who } of chars) { if (/\p{M}/u.test(c) && spans.length) { spans[spans.length - 1].textContent += c; continue; } const s = document.createElement('span'); s.textContent = c === ' ' ? ' ' : c; if (who < 0 || QUIET.test(c)) s.className = 'on quiet'; else { const u = n > 1 ? k / (n - 1) - .5 : 0; s.style.setProperty('--u', u.toFixed(3)); s.style.setProperty('--w', Math.sin(k * 1.25).toFixed(3)); s.style.setProperty('--c', (1 - 4 * u * u).toFixed(3)); spans.push(s); k++; } el.append(s); }
-  spellBox.append(el); line = el;
+  spellBox.append(el); line = el; if (last) requestAnimationFrame(() => requestAnimationFrame(() => { for (const s of el.children) { s.classList.remove('quiet'); s.classList.add('on'); } }));
 }
-/* the last words sit above the name, and the old tune lights them a few letters at a time */
+/* the last words sit above the name, and the old tune lights them a few letters at a time. With no name to say, they have the middle to themselves */
+const ending = () => night.name ? (/[?!.]$/.test(card.words) ? '' : ',') : card.ask ? card.mark : /[?!.]$/.test(card.words) ? '' : '.';
+function wordSize() {
+  const rows = card.words.split('|'), solo = !night.name, mid = H * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mid')) / 100, big = solo ? 0 : bigFor(night.name);
+  return { rows, solo, size: Math.min(...rows.map((r) => sizeFor(r + ',', across(), 400)), (solo ? (mid - under) * 1.7 : mid - big * .5 - under) / rows.length / 1.16, H * (solo ? .15 : .1), solo ? 132 : 84) };
+}
 function lastWords() {
-  const rows = card.words.split('|'), el = document.createElement('div'); el.className = 'spell words late'; el.setAttribute('aria-hidden', 'true'); letters = [];
-  const mid = H * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mid')) / 100, big = bigFor(night.name), size = Math.min(...rows.map((r) => sizeFor(r + ',', across(), 400)), (mid - big * .5 - under) / rows.length / 1.16, H * .1, 84);
-  el.style.fontSize = size + 'px'; rows.forEach((row, r) => { const div = document.createElement('div'); for (const c of row + (r === rows.length - 1 ? ',' : '')) { const s = document.createElement('span'); s.textContent = c === ' ' ? ' ' : c; div.append(s); letters.push(s); } el.append(div); }); spellBox.append(el);
+  const { rows, solo, size } = wordSize(), el = document.createElement('div'); el.className = 'spell words late' + (solo ? ' solo' : ''); el.setAttribute('aria-hidden', 'true'); letters = [];
+  el.style.fontSize = size + 'px'; rows.forEach((row, r) => { const div = document.createElement('div'); for (const c of row + (r === rows.length - 1 ? ending() : '')) { const s = document.createElement('span'); s.textContent = c === ' ' ? ' ' : c; div.append(s); letters.push(s); } el.append(div); }); spellBox.append(el);
 }
 
 /* ---- the weather, all of it in pixels ---- */
@@ -1395,7 +1418,7 @@ const any = (list) => list[Math.floor(Math.random() * list.length)];
 function begin() { since = 0; burst = 0; const w = WEATHERS[card.weather]; bits = []; if (!w || state.reducedMotion && w[3] !== 'still') return; const [n, shape, colors, go, speed, px] = w; for (let i = 0; i < n * cl(W / 900, .55, 1); i++) bits.push({ go, s: sprite(shape, any(colors)), x: Math.random() * (card.weather === 'half' ? .47 : 1), y: go === 'still' ? Math.random() * .8 : go === 'cross' ? .06 + Math.random() * .5 : go === 'rise' ? 1.05 + Math.random() * 1.1 : -.05 - Math.random() * (go === 'rain' ? 1 : 1.2), v: speed * (.65 + Math.random() * .8), px: px * (.7 + Math.random() * .6) * cl(U * 1.3, .8, 1.5), r: Math.random() * 6.28, w: (Math.random() - .5) * 3, f: Math.random() * 6.28, late: Math.random() * 3 }); if (go === 'cross') bits.forEach((b, i) => { b.x = -.1 - i * .13; }); }
 function rocket() { const x = .12 + Math.random() * .76, y = .1 + Math.random() * .34, color = any(['#ffd23f', '#ff6a6a', '#7ee0ff', '#fa6fe2', '#fff8e8', '#8df08a']); for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, v = .34 * (i % 2 ? 1 : .6); bits.push({ go: 'spark', s: sprite('dot', color), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, px: 5 * cl(U * 1.3, .8, 1.4), age: 0, r: 0 }); } }
 function weather(dt, s) {
-  if (since < 0) return; since += dt; wc.clearRect(0, 0, W, H); const t = clock() - zero, stop = ONCE.includes(card.weather) && t > CARD + 1, dry = card.weather === 'rain' && t > ACTS[R + 1].to + 4;
+  if (since < 0) return; since += dt; wc.clearRect(0, 0, W, H); const t = clock() - zero, stop = ONCE.includes(card.weather) && t > CARD + 1, dry = card.weather === 'rain' && t > ACTS[SUN].to + 4;
   if (card.weather === 'fireworks' && !state.reducedMotion && since > burst && since < 26) { rocket(); burst = since + (since < 12 ? .55 : 1.5) + Math.random() * .5; }
   bits = bits.filter((b) => {
     let a = 1, sx = 1; const round = Math.min(W, H);
@@ -1424,12 +1447,12 @@ function sound() {
 }
 function hold(m) { audio.startHold(m, 0); if (!audio.hold) return; const g = audio.hold.g.gain, n = audio.ctx.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(.0001, n); g.linearRampToValueAtTime(.04, n + 2.6); }
 function clearStage() { spellBox.replaceChildren(); line = null; letters = []; guest = false; since = -1; bits = []; wc.clearRect(0, 0, W, H); act = -1; }
-function play() { sound(); wall = false; stuck = performance.now(); score = compose(night.name); layout(); sp = 0; clearStage(); world = 0; mode = 'film'; zero = clock() + .05; document.body.dataset.mode = 'film'; state.rings3D.length = 0; }
+function play() { sound(); wall = false; stuck = performance.now(); score = compose(singing()); layout(); sp = 0; clearStage(); world = 0; mode = 'film'; zero = clock() + .05; document.body.dataset.mode = 'film'; state.rings3D.length = 0; }
 /* late: the phone stuttered. Skip the sound, but still change rooms and light the letter. */
 function fire(e, late) {
   const A = ACTS[e.a], lit = e.i >= 0 && spans[Math.min(e.i, spans.length - 1)];
   if (e.k === 'bed') { audio.startAmbient(A.id); hold(50); return; }
-  if (e.k === 'room') { act = e.a; state.roomIdx = A.idx; spell(e.a); hold(A.drone); if (e.a) audio.startAmbient(A.id); return; }
+  if (e.k === 'room') { act = e.a; state.roomIdx = A.idx; spell(e.a); if (quick && e.a === SUN) audio.stopHold(); else hold(A.drone); if (e.a) audio.startAmbient(A.id); return; }
   if (e.k === 'song') { guest = true; audio.stopHold(); lastWords(); begin(); bow(null, 1); return; }
   if (e.msg) { const n = Math.ceil(e.msg * letters.length); for (let i = 0; i < n; i++) letters[i].classList.add('on'); bow(e.p, .8); if (e.pop) { bow(1, 1.6); pair = Math.max(pair, .98); } }
   if (late) { if (lit) lit.classList.add('on'); return; }
@@ -1441,20 +1464,20 @@ function fire(e, late) {
   if (A.id === 'bells') { const b = state.bells[Math.min(7, Math.floor((e.u ?? .5) * 7.99))]; b.vel += (Math.random() > .5 ? 1 : -1) * 3.2; b.glow = 1; }
   if (lit) { lit.classList.add('on'); bow(e.p, .6); }
 }
-function finish() { mode = 'after'; document.body.dataset.mode = 'after'; for (const s of letters) s.classList.add('on'); $('said-it').textContent = `${said(card)}, ${night.name}${night.from ? `. from ${night.from}` : ''}`; }
+function finish() { mode = 'after'; document.body.dataset.mode = 'after'; for (const s of letters) s.classList.add('on'); $('said-it').textContent = `${said(card)}${ending()}${night.name && ` ${night.name}${card.ask ? card.mark : ''}`}${night.from ? ` from ${night.from}` : ''}`; }
 
 function frame(ms) {
   requestAnimationFrame(frame); const dt = cl((ms - last) / 1000, 0, .05); if (last && document.visibilityState === 'visible') { slow += ms - last > 26 ? 1 : -.5; slow = Math.max(0, slow); if (++seen > 90 && slow > 40 && quality > .45) { quality *= .72; slow = 0; seen = 0; gpu.resize(W, H); } } last = ms; keepTime(ms);
   const t = mode === 'card' ? -6 + Math.sin(ms / 9000) : clock() - zero, s = ms / 1000;
   if (mode !== 'card') { while (sp < score.length && score[sp].t <= t) { const e = score[sp++]; fire(e, t - e.t > .35); } if (mode === 'film' && t > CARD) { finish(); } }
-  $('title').classList.toggle('on', mode === 'film' && t < 3.3); state.noteLabels.length = 0;
+  $('title').classList.toggle('on', mode === 'film' && !quick && t < 3.3); state.noteLabels.length = 0;
   const calm = state.reducedMotion, room = mode === 'card' ? ACTS[0].room : ACTS[Math.max(0, act)].room, k = Math.min(1, dt * 2.2);
   for (const [a, b] of [['curColA', 'cA'], ['curColB', 'cB'], ['curColC', 'cC']]) for (let i = 0; i < 3; i++) state[a][i] += (room[b][i] - state[a][i]) * k;
   if (!calm) { state.camX += (Math.sin(s * .13) * .55 - state.camX) * Math.min(1, dt * 1.4); state.camY += (Math.sin(s * .097 + 1) * .32 - state.camY) * Math.min(1, dt * 1.4); } state.touchPulse = Math.max(0, state.touchPulse - dt * 1.1);
   const energy = audio.ctx && mode !== 'card' ? Math.min(.6, audio.sample() * 1.5) : .22 + .05 * Math.sin(s * .8), b = audio.ctx && mode !== 'card' ? audio.bands : { low: .34, mid: .28, high: .14 }, g = along(NIGHT, t);
   if (gpu.ok) { gpu.gl.uniform3f(G.g, g[1] / 255, g[2] / 255, g[3] / 255); gpu.gl.uniform1f(G.o, g[4]); gpu.render({ t: s, energy, low: Math.min(.8, b.low * 1.1), mid: Math.min(.7, b.mid * 1.25), high: Math.min(.5, b.high * 1.5), colA: state.curColA, colB: state.curColB, colC: state.curColC, camX: state.camX, camY: state.camY, touchX: state.touchX, touchY: state.touchY, pulse: state.touchPulse, calm }); }
   else document.body.style.background = `rgb(${g[1] | 0} ${g[2] | 0} ${g[3] | 0})`; // no 3D graphics: the night still turns into morning
-  const A = ACTS[Math.max(0, act)], want = mode === 'card' ? 0 : act < 0 ? 0 : sm((t - A.from) / 1) * (act > R ? 1 - .82 * sm((t - CARD + 1.6) / 2.2) : sm((A.to - t) / .8)); world += (want - world) * Math.min(1, dt * 9); fxCanvas.style.opacity = Math.max(mode === 'card' ? .5 : .12, world).toFixed(3);
+  const A = ACTS[Math.max(0, act)], want = mode === 'card' ? 0 : act < 0 ? 0 : sm((t - A.from) / 1) * (act === SUN ? 1 - .82 * sm((t - CARD + 1.6) / 2.2) : sm((A.to - t) / .8)); world += (want - world) * Math.min(1, dt * 9); fxCanvas.style.opacity = Math.max(mode === 'card' ? .5 : .12, world).toFixed(3);
   for (let i = 0; i < 5; i++) hit[i] *= Math.pow(.05, dt); if (mode === 'card' || act < 0) { fx.clearRect(0, 0, W, H); motes(dt, s); } else render3DWorld(room, dt, s, energy, b); weather(dt, s);
   const two = duo || guest ? 1 : 0; pair += (two - pair) * Math.min(1, dt * (duo ? 3.4 : 1.7)); if (Math.abs(pair - two) < .004) pair = two;
   float(0, t, s, dt, calm); float(1, t, s, dt, calm);
@@ -1466,7 +1489,7 @@ function float(i, t, s, dt, calm) {
   if (i) { x = 2 * two[7] - two[1] + (duo ? 0 : (1 - sm(pair)) * .3); yaw = -yaw; lean = -lean; h *= mix(.7, 1, sm(pair)); s += 2.3; o.cv.style.opacity = o.glow.style.opacity = sm(pair).toFixed(3); }
   h *= U; o.nod = Math.max(0, o.nod - dt * 2.2); x = x * W + Math.sin(s * .61 + 1) * h * .022 * bob; y = y * H + (Math.sin(s * 1.05) * .030 - Math.sin(Math.min(1, o.nod) * Math.PI) * .032 * Math.max(1, o.nod * 1.6)) * h * bob; yaw += Math.sin(s * .47) * .07 * bob; lean += Math.sin(s * .73) * .022 * bob;
   const c = o.c, px = Math.round(Math.min(900, h * 1.25 * Math.max(DPR, 1.5))); if (o.cv.width !== px) { o.cv.width = o.cv.height = px; } c.clearRect(0, 0, px, px); drawNoun({ n: o.n, c, yTop: -.56, yaw, pitch: pit, fov: 2.286 * px, hw: px / 2, hh: px / 2 });
-  const dim = .2 * (1 - sm((t - 8) / 22)); if (dim > .004) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(22, 28, 50, ${dim.toFixed(3)})`; c.fillRect(0, 0, px, px); c.globalCompositeOperation = 'source-over'; } // a little darker at night
+  const dim = .2 * (1 - sm(quick ? (t - 3) / 6 : (t - 8) / 22)); if (dim > .004) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(22, 28, 50, ${dim.toFixed(3)})`; c.fillRect(0, 0, px, px); c.globalCompositeOperation = 'source-over'; } // a little darker at night
   const put = (el, k) => { el.style.width = el.style.height = (h * 2 * k).toFixed(1) + 'px'; return `translate(${(x - h * k).toFixed(1)}px,${(y - h * k).toFixed(1)}px)`; }; o.cv.style.transform = put(o.cv, .625) + ` rotate(${lean.toFixed(4)}rad)`; o.glow.style.transform = put(o.glow, 1.2);
 }
 function motes(dt, s) { for (const p of state.particles3D) { p.y += p.vy * dt * .5; if (p.y < -1.5) p.y = 1.5; const q = project3D(p.x + Math.sin(s * .4 + p.phase) * .1, p.y, p.z); fx.globalAlpha = .16; fx.fillStyle = '#fff6df'; fx.beginPath(); fx.arc(q.x, q.y, p.r * .7, 0, 7); fx.fill(); } fx.globalAlpha = 1; }
@@ -1480,8 +1503,23 @@ document.addEventListener('visibilitychange', () => { if (!audio.ctx || mode ===
 /* ---- the card, the maker, the link ---- */
 const slug = (n) => encodeURIComponent(n.trim().replace(/ /g, '_')), box = document.body.dataset.box || '';
 const linkFor = (n) => { const q = new URLSearchParams(); if (n.say !== 'night') q.set('say', n.say); if (n.from) q.set('from', n.from); return `https://pointcast.xyz/for/${slug(n.name)}${q.size ? '?' + q : ''}`; };
-const company = () => { duo = castOf(document.body.dataset.mode === 'make' ? cleanName($('who').value).trim() : night.name).length > 1; };
-function dress() { company(); card = cardOf(night.say); FLOAT[1].n = guestOf(card); route(); layout(); for (const el of document.querySelectorAll('[data-name]')) el.textContent = night.name; for (const el of document.querySelectorAll('[data-from]')) { el.textContent = night.from ? `from ${night.from}` : ''; } $('tune').textContent = `the tune at the end is ${card.song || 'your own'}.`; document.documentElement.style.setProperty('--big', bigFor(night.name) + 'px'); document.title = night.name ? `a small film for ${night.name}` : 'a small film for someone'; }
+const company = () => { duo = Boolean(card.sides) || castOf(document.body.dataset.mode === 'make' ? cleanName($('who').value).trim() : singing()).length > 1; };
+function dress() {
+  card = cardOf(night.say); company(); FLOAT[0].n = hostOf(card); FLOAT[1].n = guestOf(card); route(); layout(); for (const el of document.querySelectorAll('[data-name]')) el.textContent = night.name; for (const el of document.querySelectorAll('[data-from]')) { el.textContent = night.from ? `from ${night.from}` : ''; }
+  $('tune').textContent = card.ask ? "it goes up at the end because it's a question." : card.both ? night.from && night.name ? 'that tune is both your names.' : '' : `the tune at the end is ${card.song || 'your own'}.`; const w = night.name ? null : wordSize(); document.documentElement.style.setProperty('--big', (w ? w.size * w.rows.length * 1.16 : bigFor(night.name)) + 'px');
+  if (made) document.title = `a small film for ${night.name}`; answers();
+}
+/* what you can say back. A question comes with its answers, and an answer comes with two things to say to that. Tapping one sends a film the other way */
+const asks = '/icebreakers/', backTo = () => { const q = new URLSearchParams(); if (night.from) q.set('for', night.from); if (night.name) q.set('from', night.name); return asks + (q.size ? `?${q}` : ''); };
+function replyLink(key) {
+  if (card.ask) { const q = new URLSearchParams({ ...(night.from && { say: card.id }), a: key }); if (night.name) q.set('from', night.name); return night.from ? `/for/${slug(night.from)}?${q}` : `${asks}${card.slug}?${q}`; }
+  const q = new URLSearchParams({ say: key }); if (night.name) q.set('from', night.name); return `/for/${slug(night.from)}?${q}`;
+}
+function answers() {
+  const kind = made ? '' : card.ask ? 'ask' : card.both ? 'answer' : '', list = kind && (card.ask || night.from) ? card.answers || [] : []; if (kind) document.body.dataset.kind = kind; else delete document.body.dataset.kind;
+  $('answers').hidden = !list.length; $('answers').replaceChildren(...list.map(([key, say]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = say; b.addEventListener('click', () => share(new URL(replyLink(key), 'https://pointcast.xyz').href, night.from ? `${say}, ${night.from}` : say, $('sent'), night.from ? `paste it to ${night.from}.` : 'paste it anywhere.')); return b; }));
+  if (kind) { if (!box) $('another').textContent = card.ask ? night.from ? `ask ${night.from} one` : 'ask somebody one' : 'ask another'; if (!list.length && card.ask) $('sent').textContent = `now go tell ${night.from || 'somebody'}.`; }
+}
 let made = false;
 function show(view) { mode = 'card'; if (audio.ctx) { audio.stopHold(); audio.stopAmbient(); } clearStage(); document.body.dataset.mode = view; dress(); state.roomIdx = ACTS[0].idx; }
 const read = () => ({ name: cleanName($('who').value).trim(), from: cleanName($('from').value).trim(), say: (document.querySelector('input[name=say]:checked') || {}).value || 'night' });
@@ -1495,19 +1533,20 @@ $('who').addEventListener('input', () => {
 });
 for (const el of document.querySelectorAll('input[name=say]')) el.addEventListener('change', () => { FLOAT[1].n = guestOf(cardOf(el.value)); bow(1, 1); });
 const ready = () => { const n = read(); if (!n.name) { $('told').textContent = 'who is it for?'; $('who').focus(); return null; } night = n; dress(); return n; };
-$('make').addEventListener('submit', (e) => { e.preventDefault(); const n = ready(); if (!n) return; document.activeElement?.blur(); made = true; document.body.classList.add('made'); $('another').textContent = 'change it'; if (!document.body.dataset.preview) try { history.pushState(null, '', new URL(linkFor(n)).pathname + new URL(linkFor(n)).search); } catch {} setTimeout(play, 120); });
-async function send(told) {
-  const url = linkFor(night); if (document.body.dataset.preview) { told.textContent = 'sending switches on when this is live. for now you can watch it here.'; return; }
-  try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: `a small film for ${night.name}`, url }); told.textContent = 'sent.'; return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(url); told.textContent = 'link copied. paste it to them.'; } catch { told.textContent = url; }
+$('make').addEventListener('submit', (e) => { e.preventDefault(); const n = ready(); if (!n) return; document.activeElement?.blur(); made = true; document.body.classList.add('made'); answers(); $('another').textContent = 'change it'; if (!document.body.dataset.preview) try { history.pushState(null, '', new URL(linkFor(n)).pathname + new URL(linkFor(n)).search); } catch {} setTimeout(play, 120); });
+async function share(url, title, told, paste = 'paste it to them.') {
+  if (document.body.dataset.preview) { told.textContent = 'sending switches on when this is live. for now you can watch it here.'; return; }
+  try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title, url }); told.textContent = 'sent.'; return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); told.textContent = `link copied. ${paste}`; } catch { told.textContent = url; }
 }
+const send = (told) => share(linkFor(night), card.ask ? `${said(card)}, ${night.name}${card.mark}` : `a small film for ${night.name}`, told);
 $('send').addEventListener('click', () => { if (ready()) send($('told')); }); $('send-now').addEventListener('click', () => send($('sent')));
 $('play').addEventListener('click', play); $('again').addEventListener('click', play);
 if (box) $('another').textContent = 'back to the box';
-$('another').addEventListener('click', () => { if (box) { location.href = box; return; } if (!made) { $('who').value = ''; typed = ''; } $('told').textContent = $('sent').textContent = ''; show('make'); fit(); if (!document.body.dataset.preview) try { history.pushState(null, '', '/for/'); } catch {} });
+$('another').addEventListener('click', () => { if (box) { location.href = box; return; } if (document.body.dataset.kind) { location.href = backTo(); return; } if (!made) { $('who').value = ''; typed = ''; } $('told').textContent = $('sent').textContent = ''; show('make'); fit(); if (!document.body.dataset.preview) try { history.pushState(null, '', '/for/'); } catch {} });
 $('mute').addEventListener('click', () => { audio.muted = !audio.muted; if (audio.master) audio.master.gain.setTargetAtTime(audio.muted ? 0 : audio.volume, audio.ctx.currentTime, .05); $('mute').setAttribute('aria-pressed', audio.muted); $('mute').textContent = audio.muted ? 'sound off' : 'sound on'; });
 addEventListener('resize', () => { if (mode === 'card') dress(); else layout(); fit(); }); addEventListener('popstate', () => location.reload());
 night = { name: cleanName(document.body.dataset.for).trim(), from: cleanName(document.body.dataset.by).trim(), say: card.id };
 state.inRoom = true; state.autoConduct = false; state.openPlay = true; route(); state.roomIdx = ACTS[0].idx; for (const [k, c] of [['curColA', 'cA'], ['curColB', 'cB'], ['curColC', 'cC']]) state[k] = [...ACTS[0].room[c]];
-show(night.name ? 'open' : 'make'); requestAnimationFrame(frame); document.fonts?.ready.then(() => { if (mode === 'card') dress(); });
+show(document.body.dataset.mode === 'open' ? 'open' : 'make'); requestAnimationFrame(frame); document.fonts?.ready.then(() => { if (mode === 'card') dress(); });
 })();
