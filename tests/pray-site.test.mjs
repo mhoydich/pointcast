@@ -222,6 +222,9 @@ test('weight: original rooms, individual experiences and the collection stay wit
   // Say it to the moon: ten lines out loud. It also draws and sounds itself.
   const moonPrefix = new URL('public/pray/moon/', root).pathname;
   let moon = 0;
+  // 108 bells: the list of things to put down is the page, and the code draws and sounds itself.
+  const bellsPrefix = new URL('public/pray/108/', root).pathname;
+  let bells = 0;
   // Quiet films: some play from here, some from YouTube, and only when somebody picks one.
   const filmsPrefix = new URL('public/pray/films/', root).pathname;
   let films = 0;
@@ -245,6 +248,10 @@ test('weight: original rooms, individual experiences and the collection stay wit
     }
     if (file.pathname.startsWith(moonPrefix)) {
       moon += statSync(file).size;
+      continue;
+    }
+    if (file.pathname.startsWith(bellsPrefix)) {
+      bells += statSync(file).size;
       continue;
     }
     if (file.pathname.startsWith(tunePrefix)) {
@@ -302,6 +309,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(book > 0 && book < 288 * 1024, `Eighty-Four: ${book} bytes`);
   assert.ok(tune > 0 && tune < 56 * 1024, `The tune-up: ${tune} bytes`);
   assert.ok(moon > 0 && moon < 56 * 1024, `Say it to the moon: ${moon} bytes`);
+  assert.ok(bells > 0 && bells < 72 * 1024, `108 bells: ${bells} bytes`);
   assert.ok(films > 0 && films < 32 * 1024, `Quiet films: ${films} bytes`);
   // Pages takes files up to 25 MiB, and a film the page plays itself has to be there.
   for (const [, film] of readFileSync(new URL('public/pray/films/films.js', root), 'utf8').matchAll(/src:'\.\/(media\/[\w-]+\.mp4)'/g)) {
@@ -386,4 +394,31 @@ test('dates to keep: every date is labelled and sourced, and the calendar file m
     return uid;
   });
   assert.equal(new Set(uids).size, uids.length);
+});
+
+test('108 bells: 108 notes, 107 things to put down, and the last one at midnight', () => {
+  const page = read('public/pray/108/index.html');
+  const code = read('public/pray/108/bells.js');
+  assert.doesNotThrow(() => new Function(code));
+  const things = [...page.matchAll(/<li>(.+?)<\/li>/g)].map((m) => m[1]);
+  assert.equal(things.length, 107);
+  assert.equal(new Set(things).size, 107, 'nothing is on there twice');
+  for (const t of things) for (const row of t.split('<br>')) assert.ok(row.trim().length <= 26, row);
+  // the tune: 54 notes, twice through, ending where it should
+  const half = /HALF='([^']+)'/.exec(code)[1];
+  const round = new Function('HALF', 'return ' + /var ROUND=(.+?);/.exec(code)[1])(half);
+  assert.equal(round.length, 54);
+  assert.equal(round.reduce((n, x) => n + Number(x.slice(1)), 0), 64, 'sixteen bars of four');
+  assert.equal(round.at(-1)[0], '1');
+  // the short way uses real entries from the list, in order
+  const brief = JSON.parse(/var BRIEF=(\[[^\]]+\])/.exec(code)[1]);
+  assert.equal(brief.length, 15);
+  assert.ok(brief.every((n, i) => n >= 1 && n <= 107 && (!i || n > brief[i - 1])));
+  // 107 gaps of eleven seconds is under twenty minutes, so 11:40 is early enough
+  const gap = Number(/GAP=(\d+)/.exec(code)[1]);
+  assert.ok(107 * gap < 20 * 60 && 107 * gap > 19 * 60);
+  assert.doesNotMatch(code, /\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage)\b|document\.cookie/, 'what you write stays here');
+  const ics = read('public/pray/108/108-bells.ics');
+  assert.match(ics, /DTSTART:20261231T233500\r\n/);
+  assert.ok(ics.split('\r\n').every((l) => l.length <= 75));
 });
