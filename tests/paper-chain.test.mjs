@@ -98,3 +98,16 @@ test('odd requests get a plain no', async (t) => {
   assert.equal((await w.post({ do: 'delete', n: 1 })).why, 'do'); assert.equal((await w.post({ name: 'Sam', line: 'x'.repeat(2000) })).status, 413); assert.equal((await w.post({ name: 'Sam', line: 'hello' }, '203.0.113.1', {})).status, 503);
   assert.match((await w.call()).headers.get('Cache-Control'), /max-age=8/);
 });
+
+test('the Discord command and the page glue to the same chain', async (t) => {
+  const w = world(t);
+  const { command } = await import('../functions/_lib/discord-machine.mjs');
+  const glue = async (who, strip) => { await store.ensureSchema(w.db); return store.glue(w.db, who, strip); };
+  const ask = (line) => command({ member: { user: { id: '123456789012345678' } }, data: { name: 'glue', options: [{ name: 'line', value: line }, { name: 'name', value: 'ann' }] } }, { glue });
+  assert.match((await ask('one')).data.embeds[0].title, /^strip 1\./);
+  assert.match((await ask('two')).data.embeds[0].title, /^strip 2\./);
+  const all = await store.strips(w.db);
+  assert.deepEqual(all.strips.slice(1).map((s) => [s[2], s[3]]), [['ann', 'one'], ['ann', 'two']]);
+  for (let i = 3; i <= STRIPS_A_DAY; i++) await ask(`n${i}`);
+  assert.equal((await ask('too many')).data.flags, 64);
+});
