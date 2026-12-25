@@ -1,6 +1,7 @@
 /**
  * /for/              make a small film for somebody
  * /for/juniper        the film for juniper. ?say=christmas picks the last words, ?from=alex signs it
+ * /for/mom_&_dad     two names, a duet
  * The name is only ever in the link. It isn't saved.
  */
 import { page, readFilm, slug } from '../_lib/for-film/film.mjs';
