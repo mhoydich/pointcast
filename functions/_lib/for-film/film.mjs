@@ -15,7 +15,7 @@ export const cleanName = (raw) => [...String(raw ?? '').normalize('NFKC').replac
 const nameOr = (raw, other) => { const n = cleanName(raw).trim(); return !/[\p{L}\p{N}]/u.test(n) ? '' : badWords(n) ? other : n; };
 const plain = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
 
-/** /for/mom_&_dad?say=christmas&from=mike, and the same for its picture at /og/for/mom_&_dad.png?from=mike */
+/** /for/mom_&_dad?say=christmas&from=alex, and the same for its picture at /og/for/mom_&_dad.png?from=alex */
 export function readFilm(href) {
   const url = new URL(href), parts = url.pathname.replace(/^(\/og)?\/for(?=\/|$)/, '').replace(/\.png$/, '').split('/').filter(Boolean);
   const say = url.searchParams.get('say');

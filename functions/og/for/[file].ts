@@ -1,5 +1,5 @@
 /**
- * /og/for/morgan.png?from=mike   the picture a text message shows for pointcast.xyz/for/morgan
+ * /og/for/juniper.png?from=alex   the picture a text message shows for pointcast.xyz/for/juniper
  * A still from the film with the name lettered on it, 1200 by 630. Names go through the same cleaning as the page.
  */
 import { cardSvg, readFilm, slug } from '../../_lib/for-film/film.mjs';
