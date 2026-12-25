@@ -81,7 +81,7 @@ function apart(m){if(!A)return;var c=A.c,t=c.currentTime,g=c.createGain();g.gain
 
 /* ---------- the pond ---------- */
 var gl=null,G={},S=[1080,1920],U=1,Q=1,tall=true,L={hz:1150,by:1370,fx:540,R:300,y0:0,y1:0,k:1};
-var AT={W:1024,H:1800,s:{pad:{x:0,y:0,w:1000,h:208},rest:{x:0,y:214,w:839,h:274},sit:{x:0,y:494,w:600,h:447},head:{x:612,y:494,w:331,h:617,foot:222},reedl:{x:0,y:1117,w:240,h:544},reedr:{x:250,y:1117,w:240,h:680},eyes:{x:505,y:1117,w:275,h:181,dx:145,dy:26},pads:{x:505,y:1306,w:280,h:58}},boat:{w:650,h:278,by:239}};
+var AT={W:1024,H:1800,s:{pad:{x:0,y:0,w:1000,h:208},rest:{x:0,y:214,w:839,h:274},sit:{x:0,y:494,w:600,h:447},head:{x:612,y:494,w:331,h:617,foot:222},reedl:{x:0,y:1117,w:240,h:544},reedr:{x:250,y:1117,w:240,h:680},eyes:{x:506,y:1118,w:273,h:178,dx:146,dy:27},pads:{x:505,y:1306,w:280,h:58}},boat:{w:650,h:278,by:239}};
 var SMALL={t:[[.12,.112,150],[.66,.082,96],[.92,.132,132],[.04,.60,250],[.95,.74,300],[.30,.93,250]],w:[[.078,.125,120],[.29,.10,84],[.417,.1875,136],[.548,.139,92],[.925,.159,128],[.036,.5,210],[.29,.654,300],[.965,.60,250],[.458,.885,280],[.84,.94,320]]};
 var VS='attribute vec2 p;uniform vec4 q;uniform vec2 S;varying vec2 v,X;void main(){v=p;X=q.xy+p*q.zw;gl_Position=vec4(X.x/S.x*2.-1.,1.-X.y/S.y*2.,0.,1.);}';
 var LIB='precision highp float;varying vec2 v,X;uniform sampler2D N;uniform vec2 S;uniform float t,hz,lit,up,by;uniform vec3 top,low,tint;'+
