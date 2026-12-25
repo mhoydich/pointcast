@@ -8,7 +8,7 @@
 // /traveling-trapper keeps editable drafts in the browser and has no account UI.
 // Block Organ is a read-only devnet instrument; it does not use accounts.
 // /for is a one-minute film people text to each other. It has no account UI, and says it keeps nothing.
-const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper', '/chain/block-organ', '/for'];
+const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper', '/chain/block-organ', '/for', '/cards'];
 
 export function isStandaloneStaticRoom(pathname) {
   const path = String(pathname || '');
