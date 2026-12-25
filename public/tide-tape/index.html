@@ -1,0 +1,171 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Tide Tape · PointCast</title><meta name=description content="Draw a glowing current. Hear it play back as a six-second melody and send a friend the loop.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#04131d;color:#fbf4dc;--ink:#80ffdc;font:14px/1.4 Arial,sans-serif}main{width:min(92vw,900px,100svh);margin:3vh auto}a{color:inherit;text-decoration:none}header,footer,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}header,footer,button,.tag{font:600 12px monospace;letter-spacing:.05em}header{color:var(--ink);text-transform:uppercase;border-bottom:1px solid #ffffff26;padding-bottom:14px}h1{font:italic 500 clamp(44px,7vw,82px)/1 Georgia,serif;letter-spacing:-.055em;margin:17px 0}button{color:inherit;background:transparent;border:1px solid #ffffff47;border-radius:32px;min-height:44px;padding:0 17px;cursor:pointer;touch-action:manipulation}button:hover,button[aria-pressed=true],#send{background:var(--ink);color:#051421}button:disabled{opacity:.4;cursor:default}canvas{display:block;width:100%;height:clamp(310px,53svh,580px);border-radius:20px;touch-action:none;cursor:crosshair;border:1px solid #ffffff29;background:#031023}canvas:focus-visible{outline:2px solid var(--ink)}
+nav{margin:15px 0;justify-content:flex-start;flex-wrap:wrap}#send{margin-left:auto}p{margin:11px 0;color:#d5e3e5}footer{margin:20px 0 36px;color:var(--ink);flex-wrap:wrap}input{width:100%;padding:12px}img{height:68px;width:68px;image-rendering:pixelated;transform:rotate(5deg)}.tag{color:var(--ink)}#note{min-height:20px}body.office{background:#171129;--ink:#ffbb72}.office h1{font:bold clamp(37px,6.8vw,72px)/1.15 monospace;letter-spacing:-.08em}.office canvas,.office button{border-radius:4px}
+@media(max-width:570px){button{padding:0 10px;font-size:11px}header,footer,.tag{font-size:10px}nav{gap:5px}main{margin-top:15px}canvas{height:47svh}img{height:48px;width:48px}h1{margin:15px 0}.bar{gap:5px}p{font-size:13px}}
+</style>
+<body class=""><main>
+<header><a href="/">← PointCast</a><span>LOOP 01 &nbsp; / &nbsp; 06 SEC</span></header>
+<div class=bar><h1>Tide Tape</h1><button id=sound aria-pressed=false>Sound off</button></div>
+<canvas tabindex=0 aria-label="Draw up to six paths. Press a letter to add a musical wave. Space pauses."></canvas>
+<p id=note aria-live=polite>Draw across the water. Higher strokes play higher notes.</p>
+<nav><button id=play>Pause</button><button id=undo>Undo</button><button id=clear>Clear</button><button id=demo>Remix</button><button id=send>Copy link</button></nav>
+<input hidden readonly aria-label="Your loop link">
+<footer><a href="/honey-keys/">← Honey Keys</a><span id=counter></span><a id=twin href="https://officenoun.xyz/night-lines/">Night Lines ↗</a></footer>
+</main>
+<script>
+'use strict';
+const office=document.body.classList.contains('office'),$=q=>document.querySelector(q),el=$('canvas'),c=el.getContext('2d'),msg=$('#note');
+const TAU=Math.PI*2,{sin,cos,PI}=Math,clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,u)=>a+(b-a)*u;
+const palette=office?['#ff7754','#ffcf68','#ae78ff','#5befee','#ff66ab','#85a8ff']:['#35eccc','#70adff','#ffaf58','#ed80bf','#bb9eff','#ffed98'];
+let W,H,time=0,last=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,on=false,ctx,master,paths=[],history=[],stroke=null,active=null,prevStep=-1,room=0,root=0;
+const count=48,notes=[0,2,4,7,9,12,14,16,19,21,24],sprites=palette.map(color=>{
+ const e=document.createElement('canvas');e.width=e.height=96;let g=e.getContext('2d'),r=g.createRadialGradient(48,48,0,48,48,48);
+ r.addColorStop(0,'#fffceb');r.addColorStop(.08,color);r.addColorStop(.35,color+'56');r.addColorStop(1,color+'00');g.fillStyle=r;g.fillRect(0,0,96,96);return e
+});
+function glow(i,x,y,r){c.drawImage(sprites[i],x-r,y-r,r*2,r*2)}
+function shape(fn){return Array.from({length:count},(_,j)=>fn(j/(count-1)).map(n=>Math.round(clamp(n)*255)/255))}
+function wave(i,phase=0){
+ return shape(u=>{
+ let x=.07+.86*u,y=.5+(.145+.035*i)*sin(u*TAU*(1.05+i*.24)+phase+i*2.1)+.085*cos(u*TAU*2.3+i);
+ if(office)y=Math.round(y*10)/10;
+ return [x,y]
+ })
+}
+function demo(){paths=[0,1,2].map(i=>wave(i,room));room+=1.35}
+function save(){history.push(paths.slice());if(history.length>16)history.shift()}
+function add(p){save();paths=paths.slice(-5).concat([p]);update()}
+function update(){
+ $("#twin").hash=paths.length?encode():"";
+ $('#undo').disabled=!history.length;$('#clear').disabled=!paths.length;$('#counter').textContent=paths.length+' / 6 tracks';
+ $('#play').textContent=paused?'Play':'Pause';$('input').hidden=true;
+ if(paused)render()
+}
+function encode(){
+ let data='';for(let p of paths)for(let [x,y] of p)data+=String.fromCharCode(Math.round(x*255),Math.round(y*255));
+ return btoa(data).replaceAll('+','-').replaceAll('/','_')
+}
+function load(){
+ const data=location.hash.slice(1);if(!/^[a-zA-Z0-9_-]{128,768}$/.test(data)||data.length%128)return false;
+ let bytes=atob(data.replaceAll('-','+').replaceAll('_','/'));
+ for(let i=0;i<bytes.length;i+=96)paths.push(Array.from({length:48},(_,j)=>[bytes.charCodeAt(i+j*2)/255,bytes.charCodeAt(i+j*2+1)/255]));
+ return true
+}
+function point(p,u){
+ let k=clamp(u)*47,i=Math.min(46,Math.floor(k)),a=p[i],b=p[i+1];
+ return [mix(a[0],b[0],k-i)*W,mix(a[1],b[1],k-i)*H]
+}
+function resize(){
+ const d=Math.min(2,devicePixelRatio);W=el.clientWidth;H=el.clientHeight;el.width=W*d;el.height=H*d;c.setTransform(d,0,0,d,0,0);render()
+}
+function render(){
+ const t=time,phase=(t%6)/6,beat=Math.floor(phase*16);
+ const bg=c.createLinearGradient(0,0,0,H);
+ bg.addColorStop(0,office?'#1c1032':'#031327');bg.addColorStop(.55,office?'#361536':'#073040');bg.addColorStop(1,office?'#0e0b26':'#041125');
+ c.fillStyle=bg;c.fillRect(0,0,W,H);
+ c.save();c.globalCompositeOperation='lighter';
+ c.strokeStyle=office?'#ffd5ef18':'#8beef711';c.lineWidth=.7;
+ for(let j=1;j<16;j++){c.beginPath();c.moveTo(W*j/16,0);c.lineTo(W*j/16,H);c.stroke()}
+ for(let j=1;j<24;j++){
+  c.beginPath();for(let x=0;x<=W+6;x+=6)c.lineTo(x,j*H/24+(office?0:4*sin(x*.019+t*.8+j*.35)+2*cos(x*.033-t)));c.stroke()
+ }
+ for(let j=0;j<220;j++){
+  let x=(j*89.713+t*(4+j%11))%W,y=H*(.5+.48*sin(j*2.343))+(office?0:9*sin(t+j));
+  c.fillStyle=j%6?'#b6daff4d':'#fff9bbac';c.fillRect(x,y,1+j%2,1+j%2)
+ }
+ paths.forEach((p,i)=>{
+  let color=palette[i],u=.5-.5*cos(TAU*phase),[x,y]=point(p,u);
+  // Draw a flexible bundle of filaments around the path normal.
+  const pts=p.map(([px,py],k)=>{
+   let a=p[Math.max(0,k-1)],b=p[Math.min(47,k+1)],dx=(b[0]-a[0])*W,dy=(b[1]-a[1])*H,L=Math.hypot(dx,dy)||1;
+   return [px*W,py*H,-dy/L,dx/L]
+  });
+  c.lineJoin='round';c.lineCap='round';c.strokeStyle=color;
+  for(let j=-10;j<=10;j++){
+   let before=0;c.beginPath();c.lineWidth=j===0?1.6:.85;c.globalAlpha=j===0?.76:.16;
+   for(let k=0;k<48;k++){
+    let [a,b,n,m]=pts[k],d=j*(1.6+1.8*sin(k*.22+t*1.3+i+j*.07))*(.27+.73*sin(k/47*PI));
+    if(office){d=Math.round(d/6)*6;if(k)c.lineTo(a,before);before=b+d;c.lineTo(a,before)}
+    else c.lineTo(a+n*d,b+m*d)
+   }c.stroke()
+  }
+  c.globalAlpha=.35;
+  for(let j=0;j<85;j++){
+   let v=(j*.382+t*.076)%1,[a,b]=point(p,v),r=4+8*(.5+.5*sin(j+t));
+   b+=12*sin(t*1.9+v*16+i+j)*sin(v*PI);
+   if(office){c.fillStyle=color;c.fillRect(a,b,2+j%4,2+j%4)}else glow(i,a,b,r)
+  }
+  for(let j=1;j<=23;j++){
+   let [a,b]=point(p,.5-.5*cos(TAU*(phase-j*.003)));c.globalAlpha=.31-j*.012;glow(i,a,b,24-j*.7)
+  }
+  c.globalAlpha=.78;glow(i,x,y,46);
+  for(let j=0;j<3;j++){
+   let f=(t*.85+j/3)%1,r=6+f*65;c.globalAlpha=(1-f)*.65;c.lineWidth=1.25;c.beginPath();
+   if(office)c.rect(x-r,y-r*.63,2*r,1.26*r);else c.ellipse(x,y,r,r*.47,0,0,TAU);
+   c.stroke()
+  }
+  c.globalAlpha=1;c.fillStyle='#fff9de';c.beginPath();if(office)c.rect(x-5,y-5,10,10);else c.arc(x,y,4.5,0,TAU);c.fill()
+ });
+ if(stroke){c.globalAlpha=1;c.beginPath();for(let [x,y] of stroke)c.lineTo(x*W,y*H);c.strokeStyle='#fff9d1';c.lineWidth=3;c.stroke()}
+ c.restore();
+ for(let j=0;j<16;j++){c.fillStyle=j===beat?'#fffbd6':'#ffffff47';c.fillRect(14+j*(W-28)/16,H-17,(W-28)/16-4,3)}
+}
+function tone(i,y){
+ if(!on||!ctx)return;
+ const n=ctx.currentTime,f=(office?146.83:130.81)*2**((notes[Math.round((1-clamp(y))*10)]+root+(i%2)*12)/12);
+ for(let h of [1,2.005]){
+ let o=ctx.createOscillator(),g=ctx.createGain();o.type=office&&h===1?'triangle':'sine';o.frequency.value=f*h;
+ g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.082/h,n+.018);g.gain.exponentialRampToValueAtTime(.0001,n+1.8/h);
+ o.connect(g).connect(master);o.start(n);o.stop(n+2/h)
+ }
+}
+function tick(now){
+ if(!paused&&!document.hidden&&now-last>=30){
+ time+=last?Math.min(.12,(now-last)/1000):0;last=now;
+ let step=Math.floor(time*16/6);
+ if(step!==prevStep&&paths.length&&on){
+  let i=(step%16)%paths.length;tone(i,point(paths[i],.5-.5*cos(TAU*time/6))[1]/H)
+ }prevStep=step;render()
+ }
+ requestAnimationFrame(tick)
+}
+function pos(e){let b=el.getBoundingClientRect();return [clamp((e.clientX-b.left)/b.width),clamp((e.clientY-b.top)/b.height)]}
+el.onpointerdown=e=>{if(active!==null)return;el.setPointerCapture(e.pointerId);active=e.pointerId;stroke=[pos(e)];if(paused)render()};
+el.onpointermove=e=>{if(e.pointerId===active&&stroke.length<750){stroke.push(pos(e));if(paused)render()}};
+el.onpointercancel=e=>{if(active===e.pointerId){active=stroke=null;render()}};
+el.onpointerup=e=>{
+ if(active!==e.pointerId)return;
+ let a=stroke;active=stroke=null;a.push(pos(e));let [x,y]=a[0],d=[0];
+ for(let i=1;i<a.length;i++)d.push(d[i-1]+Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]));
+ let total=d.at(-1),k=1;
+ add(shape(u=>{
+ if(total<.025)return [x+.11*cos(u*TAU),y+.077*sin(u*TAU)];
+ while(k<d.length-1&&d[k]<total*u)k++;
+ let v=(total*u-d[k-1])/(d[k]-d[k-1]||1);
+ return a[k-1].map((z,j)=>mix(z,a[k][j],v))
+ }));tone(paths.length-1,y);msg.textContent='Layer another line, or copy a link to keep this loop.'
+};
+$('#play').onclick=()=>{paused=!paused;last=0;update()};
+$('#clear').onclick=()=>{save();paths=[];update();msg.textContent='Tap for a ring or drag to draw a track.'};
+$('#undo').onclick=()=>{if(history.length)paths=history.pop();update()};
+$('#demo').onclick=()=>{save();demo();update();msg.textContent='Three new lines. Draw the next one.'};
+$('#sound').onclick=async()=>{
+ if(!ctx){ctx=new AudioContext();master=ctx.createGain();master.gain.value=.54;master.connect(ctx.destination)}
+ on=!on;$('#sound').textContent=on?'Sound on':'Sound off';$('#sound').setAttribute('aria-pressed',String(on));
+ if(on){await ctx.resume();if(paused){paused=false;last=0;update()}if(paths.length)tone(0,paths[0][0][1])}else await ctx.suspend()
+};
+$('#send').onclick=async()=>{
+ if(!paths.length){msg.textContent='Draw something first.';return}
+ let url=location.href.split('#')[0]+'#'+encode();
+ try{await navigator.clipboard.writeText(url);msg.textContent='Loop link copied. Your drawing travels in the link.'}
+ catch{let inp=$('input');inp.value=url;inp.hidden=false;inp.select();msg.textContent='Copy this link to keep the loop.'}
+};
+el.onkeydown=e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(e.code==='Space'){e.preventDefault();$('#play').click()}
+ else if(/^[a-z]$/i.test(e.key)){let j=e.key.toLowerCase().charCodeAt(0)-97;add(wave(j%4,j*.73));tone(j,.3+(j%6)/12)}
+};
+if(!load())demo();else msg.textContent='A loop arrived. Turn on sound to hear it.';
+resize();update();new ResizeObserver(resize).observe(el);requestAnimationFrame(tick)
+</script></body></html>
