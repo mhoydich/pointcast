@@ -265,7 +265,15 @@ async function lookWanted(db, io, headers) {
 }
 
 /** A look comes with how the post is doing; X doesn't charge extra for that. */
-const LOOK_FIELDS = { ...FIELDS, 'tweet.fields': `${FIELDS['tweet.fields']},public_metrics` };
+const LOOK_FIELDS = { ...FIELDS, 'tweet.fields': `${FIELDS['tweet.fields']},public_metrics`,
+  expansions: `${FIELDS.expansions},attachments.poll_ids`, 'poll.fields': 'end_datetime,options,voting_status' };
+/** A poll's answers and how many people picked each one. X only ever gives numbers, never who. */
+function votes(post, polls) {
+  const poll = polls.get(post.attachments?.poll_ids?.[0]);
+  if (!Array.isArray(poll?.options)) return {};
+  return { poll: { closed: poll.voting_status === 'closed', ends: poll.end_datetime ?? null,
+    options: [...poll.options].sort((a, b) => a.position - b.position).slice(0, 4).map((o) => [String(o.label ?? '').slice(0, 100), Number.isInteger(o.votes) ? o.votes : null]) } };
+}
 const doing = (m) => (m && typeof m === 'object' ? { counts: Object.fromEntries([['views', 'impression_count'], ['likes', 'like_count'], ['replies', 'reply_count'],
   ['reposts', 'retweet_count'], ['quotes', 'quote_count'], ['bookmarks', 'bookmark_count']].map(([k, x]) => [k, Number.isInteger(m[x]) ? m[x] : null])) } : {});
 
@@ -285,7 +293,8 @@ async function look(db, io, headers, ask) {
   const found = (Array.isArray(body?.data) ? body.data : []).filter((p) => isId(p?.id));
   if (found.length) await spend(db, io, found.length * PRICE_USD.post);
   const media = new Map((Array.isArray(body?.includes?.media) ? body.includes.media : []).map((m) => [m?.media_key, m]));
-  return { posts: found.map((post) => ({ ...tidy(post, media), ...doing(post.public_metrics) })) };
+  const polls = new Map((Array.isArray(body?.includes?.polls) ? body.includes.polls : []).map((p) => [p?.id, p]));
+  return { posts: found.map((post) => ({ ...tidy(post, media), ...doing(post.public_metrics), ...votes(post, polls) })) };
 }
 
 export async function inbox(env, io, after = '0', withNames = false, withLooks = false) {
