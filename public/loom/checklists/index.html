@@ -71,16 +71,25 @@
 (() => {
   const status = document.querySelector('#saving');
   const key = 'pointcast.loom.checklists.v1';
-  const saved = new Map();
   let persistent = true;
-  try {
-    const raw = localStorage.getItem(key);
-    const data = raw ? JSON.parse(raw) : {};
-    for (const id of ['visit', 'handoff', 'proof']) {
-      if (Array.isArray(data?.[id])) saved.set(id, data[id]);
+  let legacy;
+  function readList(id) {
+    if (!persistent) return [];
+    try {
+      const raw = localStorage.getItem(key + '.' + id);
+      // A saved empty array is intentional: don't restore an old reset list.
+      if (raw !== null) {
+        const data = JSON.parse(raw);
+        return Array.isArray(data) ? data : [];
+      }
+      if (legacy === undefined) {
+        legacy = JSON.parse(localStorage.getItem(key) || '{}') ?? {};
+      }
+      return Array.isArray(legacy[id]) ? legacy[id] : [];
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) persistent = false;
+      return [];
     }
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) persistent = false;
   }
 
   const showStorage = () => {
@@ -96,7 +105,8 @@
     const progress = sheet.querySelector('progress');
     const count = sheet.querySelector('output');
     const reset = sheet.querySelector('button');
-    for (const box of boxes) box.checked = saved.get(id)?.includes(box.value) ?? false;
+    const checked = readList(id);
+    for (const box of boxes) box.checked = checked.includes(box.value);
 
     function render() {
       const checked = boxes.filter(box => box.checked);
@@ -110,9 +120,9 @@
     }
 
     function save() {
-      saved.set(id, render());
+      const checked = render();
       if (persistent) {
-        try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(saved))); }
+        try { localStorage.setItem(key + '.' + id, JSON.stringify(checked)); }
         catch { persistent = false; showStorage(); }
       }
     }
