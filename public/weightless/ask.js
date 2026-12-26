@@ -11,7 +11,7 @@ const pathOf = (key) => { const q = new URLSearchParams(who() ? { say: key } : {
 function show() {
   const url = SITE + pathOf(id), title = who() ? `${ASKS[id].title.replace(/[?.]$/, '')}, ${who()}${ASKS[id].title.at(-1)}` : ASKS[id].title;
   $('text').href = `sms:?&body=${encodeURIComponent(url)}`; $('post').href = `https://x.com/intent/post?${new URLSearchParams({ url })}`; $('post').setAttribute('aria-label', `post it: ${title}`); $('text').setAttribute('aria-label', `text it: ${title}`);
-  $('watch').href = pathOf(id); card.href = pathOf(id); card.querySelector('.when').textContent = title; $('clip').hidden = !ASKS[id].clip; $('clip').href = `/weightless/clips/${ASKS[id].slug}.mp4`; $('clip').download = `${ASKS[id].slug}.mp4`; $('clip').textContent = 'save the video'; clip = null; $('told').textContent = '';
+  $('watch').href = pathOf(id); card.href = pathOf(id); card.querySelector('.when').textContent = title; $('clip').hidden = !ASKS[id].clip; $('clip').href = `/weightless/clips/${ASKS[id].slug}.mp4`; $('clip').download = `${ASKS[id].slug}.mp4`; $('clip').textContent = 'save the video'; clip = null; $('told').textContent = ''; $('today').style.visibility = id === $('today').dataset.id ? '' : 'hidden';
   for (const [key, a] of Object.entries(small)) a.href = pathOf(key);
 }
 /* the big card borrows its face from the small one */
@@ -39,5 +39,5 @@ $('clip').addEventListener('click', async (e) => {
   if (clip) { try { await navigator.share({ files: [clip] }); $('told').textContent = 'sent.'; } catch (x) { if (x && x.name !== 'AbortError') location.href = $('clip').href; } return; }
   $('clip').textContent = 'getting it'; const key = id; try { const blob = await (await fetch($('clip').href)).blob(), file = new File([blob], name, { type: 'video/mp4' }); if (key !== id) return; if (!navigator.canShare({ files: [file] })) { location.href = $('clip').href; return; } clip = file; $('clip').textContent = 'send the video'; } catch { $('clip').textContent = 'save the video'; $('told').textContent = "that didn't load. try again."; }
 });
-show(); if (!location.search) { id = all[Math.floor(Math.random() * all.length)]; if (id !== card.dataset.id) turn(id); }
+show(); // the first one is today's, the same for everybody
 })();
