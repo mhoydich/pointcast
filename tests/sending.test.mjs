@@ -1,20 +1,21 @@
-// Things to send somebody that Astra made: /sparkler/, /fortune/, /clink/, /fireworks/ and /newyear/, and the page that leads to them, /hi/.
+// Things to send somebody that Astra made. Each has a page for whoever makes it and one for whoever gets it, and /hi/ leads to all of them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
+const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve'];
 
 test('each has a preview, one page for whoever makes it and one for whoever gets it', async () => {
-  for (const path of ['sparkler/', 'sparkler/you/', 'fortune/', 'fortune/you/', 'clink/', 'clink/you/', 'fireworks/', 'fireworks/you/', 'newyear/', 'hi/']) {
+  for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'hi/']) {
     const html = await read(`${path}index.html`), of = (k) => html.match(new RegExp(`(?:property|name)="${k}" content="([^"]+)"`))?.[1]; assert.equal(of('og:url'), `https://pointcast.xyz/${path}`); assert.ok(of('og:title') && of('og:description') && of('og:image:alt'), path); assert.equal(html.includes('noindex'), path.endsWith('you/'), path); assert.doesNotMatch(html, /<script(?![^>]*src=)/, 'nothing inline'); assert.ok(isStandaloneStaticRoom(`/${path}`));
     const card = await readFile(new URL(`../public${new URL(of('og:image')).pathname}`, import.meta.url)); assert.ok(card.length > 2e4 && card.length < 2e5, path);
   }
 });
 test('what they write never leaves in a request', async () => {
-  for (const file of ['sparkler/sparkler.js', 'fortune/fortune.js', 'clink/clink.js', 'fireworks/fireworks.js', 'newyear/midnight.js', 'hi/hi.js', 'hi/gift.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz)/, file);
-  for (const file of ['sparkler/sparkler.js', 'fortune/fortune.js', 'clink/clink.js', 'fireworks/fireworks.js']) assert.match(await read(file), /location\.origin\+'\/(sparkler|fortune|clink|fireworks)\/you\/#'\+/);
+  for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz)/, file);
+  for (const g of GIFTS) assert.match(await read(`${g}/${g}.js`), new RegExp(`location\\.origin\\+'/${g}/you/#'\\+`));
 });
 test('eighty fortunes, all different, and every one fits on the paper', async () => {
   const all = (await read('fortune/fortune.js')).match(/const fortunes=`([^`]+)`/)[1].split('\n'); assert.equal(all.length, 80); assert.equal(new Set(all).size, 80); for (const f of all) assert.ok(f.length <= 90 && f === f.toLowerCase() && f.endsWith('.'), f);
@@ -22,7 +23,7 @@ test('eighty fortunes, all different, and every one fits on the paper', async ()
 test('the front door leads to all of them, and every picture is there', async () => {
   const html = await read('hi/index.html'), links = [...html.matchAll(/<li><a href="([^"]+)"><img src="([^"]+)" width="800" height="420" alt="([^"]+)"/g)]; assert.ok(links.length >= 11); assert.equal(new Set(links.map((l) => l[1])).size, links.length);
   for (const [, href, src, alt] of links) { assert.ok(isStandaloneStaticRoom(href), href); assert.ok(alt.length > 20, href); const pic = await readFile(new URL(`../public${src}`, import.meta.url)); assert.ok(pic.length > 1e4 && pic.length < 9e4, src); }
-  for (const path of ['/fireworks/', '/sparkler/', '/fortune/', '/clink/', '/newyear/', '/clips/', '/clips/for/', '/for/', '/cards/', '/sign/', '/pass/', '/icebreakers/']) assert.ok(links.some((l) => l[1] === path), path);
+  for (const path of [...GIFTS.map((g) => `/${g}/`), '/newyear/', '/clips/', '/clips/for/', '/for/', '/cards/', '/sign/', '/pass/', '/icebreakers/']) assert.ok(links.some((l) => l[1] === path), path);
 });
 test('what somebody wrote survives being texted: a period stuck on the end, a link that lost its end, and links sent before', async () => {
   const location = { hash: '' }, box = vm.createContext({ location, document: { querySelector() {}, addEventListener() {} }, addEventListener() {}, performance, TextEncoder, TextDecoder, btoa, atob, Intl }); vm.runInContext(`${await read('hi/gift.js')}; globalThis.GIFT = GIFT`, box); const { GIFT } = box, open = (hash) => { location.hash = `#${hash}`; return JSON.parse(JSON.stringify(GIFT.read())); };
@@ -34,7 +35,7 @@ test('what somebody wrote survives being texted: a period stuck on the end, a li
   location.hash = '#v2_AcAMhxsAbW9t_end”.'; assert.equal(GIFT.payload(70000), 'AcAMhxsAbW9t'); location.hash = '#AcAMhxsAbW9t.'; assert.equal(GIFT.payload(70000), 'AcAMhxsAbW9t');
 });
 test('every one of them loads the shared file first, and the ones that need a first tap have one', async () => {
-  for (const name of ['sparkler', 'fortune', 'clink', 'fireworks']) for (const page of ['', 'you/']) { const html = await read(`${name}/${page}index.html`); assert.ok(html.indexOf('/hi/gift.js') > 0 && html.indexOf('/hi/gift.js') < html.indexOf(`/${name}/${name}.js`), name); assert.ok(html.indexOf('/hi/gift.css') < html.indexOf(`/${name}/${name}.css`), name); if (name !== 'fireworks') assert.match(html, /id="startHere" type="button" hidden>[\s\S]*id="silentStart" type="button" hidden>/); }
+  for (const name of GIFTS) for (const page of ['', 'you/']) { const html = await read(`${name}/${page}index.html`); assert.ok(html.indexOf('/hi/gift.js') > 0 && html.indexOf('/hi/gift.js') < html.indexOf(`/${name}/${name}.js`), name); assert.ok(html.indexOf('/hi/gift.css') < html.indexOf(`/${name}/${name}.css`), name); if (['sparkler', 'fortune', 'clink'].includes(name)) assert.match(html, /id="startHere" type="button" hidden>[\s\S]*id="silentStart" type="button" hidden>/); }
 });
 test('sixty toasts, all different, each to something small', async () => {
   const all = (await read('clink/clink.js')).match(/const toasts=`([^`]+)`/)[1].split('\n'); assert.equal(all.length, 60); assert.equal(new Set(all).size, 60); for (const t of all) assert.ok(`to ${t}`.length <= 80 && t === t.toLowerCase() && t.endsWith('.'), t);
@@ -45,4 +46,9 @@ test('midnight is right in every place on the list, worked out a second way', as
     const t = midnight(zone, year), offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }).formatToParts(t).find((p) => p.type === 'timeZoneName').value.match(/GMT(?:([+-])(\d\d):(\d\d))?/), minutes = offset[1] ? (offset[1] === '-' ? -1 : 1) * (offset[2] * 60 + +offset[3]) : 0; assert.equal(t, Date.UTC(year, 0, 1) - minutes * 60000, zone);
   }
   const la = (zone) => new Date(midnight(zone, 2027)).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, ' '); assert.deepEqual(['America/New_York', 'Pacific/Auckland', 'Pacific/Honolulu', 'Asia/Kathmandu'].map(la), ['Thu 9:00 PM', 'Thu 3:00 AM', 'Fri 2:00 AM', 'Thu 10:15 AM']);
+});
+test('sixty small pictures, and every month that comes filled in has its own', async () => {
+  const box = vm.createContext({ Path2D: class { constructor(d) { this.d = d; } } }); vm.runInContext(`${await read('hi/pictures.js')}; globalThis.PICTURES = PICTURES`, box); const all = box.PICTURES; assert.equal(all.length, 60); assert.equal(new Set(all.map((p) => p[0])).size, 60);
+  for (const [name, words, red, ink] of all) { assert.ok(words.test(name), name); for (const part of [red, ink]) assert.match(part.d, /^M[-\d. MLHVCSQTAZ]+$/, name); }
+  const year = (await read('twelve/twelve.js')).match(/sample=(\[[^\]]+\])/)[1].replaceAll("'", '"'), sample = JSON.parse(year); assert.equal(sample.length, 12); for (const line of sample) assert.ok(line.length <= 28 && all.some((p) => p[1].test(line)), line);
 });
