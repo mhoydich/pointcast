@@ -158,7 +158,7 @@ class PrinterAudio {
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const t = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setTargetAtTime(0.42, t, 0.08);
+    this.master.gain.setTargetAtTime(1.5, t, 0.08);
     this.active = true;
   }
 
