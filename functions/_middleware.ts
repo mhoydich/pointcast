@@ -27,6 +27,7 @@ import { loomShareResponse } from './_lib/loom-share';
 import { planUnfurl, unfurlWords } from '../src/lib/unfurl/plan.mjs';
 import { isQuietUesStudyPath } from '../src/lib/ues-living-study-boundaries.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
+import { needsTrailingSlash } from '../src/lib/relative-page.mjs';
 import { isNoindexPath } from '../src/lib/seo-rules.mjs';
 import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
@@ -434,6 +435,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const upstream = await assets.fetch(new Request(internalUrl.toString(), request));
         const contentType = upstream.headers.get('content-type') ?? '';
         if (upstream.status === 200 && contentType.startsWith('text/html')) {
+          // Pages that name files beside them only work at the slash address.
+          if (needsTrailingSlash(await upstream.clone().text())) {
+            await upstream.body?.cancel().catch(() => {});
+            return Response.redirect(internalUrl.toString(), 301);
+          }
           directoryAsset = upstream;
           // Loom thread links get their own share tags (functions/_lib/loom-share.ts); fails open to the static page.
           if (url.pathname === '/loom' && url.searchParams.has('to')) {
