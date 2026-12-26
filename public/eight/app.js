@@ -34,6 +34,8 @@
   var nudgeResetBtn = document.getElementById("nudge-reset");
   var nudgeValEl = document.getElementById("nudge-val");
 
+  var moreTrayEl = document.getElementById("more-tray");
+  var btnMore = document.getElementById("btn-more");
   var btnMute = document.getElementById("btn-mute");
   var btnPractice = document.getElementById("btn-practice");
   var btnSync = document.getElementById("btn-sync");
@@ -64,6 +66,7 @@
     muted: false,
     practice: false,
     syncOpen: false,
+    moreOpen: false,
     qrOpen: false,
     lastFocusBeforeQr: null,
     rafId: null,
@@ -479,8 +482,15 @@
       btnSync.setAttribute("aria-expanded", state.syncOpen ? "true" : "false");
       btnSync.classList.toggle("is-active", state.syncOpen);
     }
+    if (btnMore) {
+      btnMore.setAttribute("aria-expanded", state.moreOpen ? "true" : "false");
+      btnMore.classList.toggle("is-active", state.moreOpen);
+    }
     if (syncTrayEl) {
       syncTrayEl.hidden = !state.syncOpen;
+    }
+    if (moreTrayEl) {
+      moreTrayEl.hidden = !state.moreOpen;
     }
     if (joinOverlayEl) {
       joinOverlayEl.hidden = state.audioStarted;
@@ -516,6 +526,7 @@
       !state.audioStarted ||
       state.muted ||
       state.syncOpen ||
+      state.moreOpen ||
       state.qrOpen
     ) {
       return;
@@ -603,6 +614,7 @@
     state.partId = null;
     state.audioStarted = false;
     state.syncOpen = false;
+    state.moreOpen = false;
     state.lastLyricKey = "";
 
     if (stageViewEl) stageViewEl.hidden = true;
@@ -641,8 +653,16 @@
 
   function toggleSyncTray() {
     state.syncOpen = !state.syncOpen;
+    if (state.syncOpen) state.moreOpen = false;
     updateControlButtons();
     updateClockReadout();
+    scheduleQuietHud();
+  }
+
+  function toggleMoreTray() {
+    state.moreOpen = !state.moreOpen;
+    if (state.moreOpen) state.syncOpen = false;
+    updateControlButtons();
     scheduleQuietHud();
   }
 
@@ -789,7 +809,7 @@
           beatFrac: pos.beatFrac,
           bar: pos.bar,
           isAuld: isAuld,
-          syncOpen: state.syncOpen,
+          syncOpen: state.syncOpen || state.moreOpen,
           joinVisible: !state.audioStarted,
           dockHeight: dockEl ? dockEl.offsetHeight : 0
         });
@@ -861,6 +881,7 @@
     }
 
     if (btnJoin) btnJoin.addEventListener("click", joinFromOverlay);
+    if (btnMore) btnMore.addEventListener("click", toggleMoreTray);
     if (btnMute) btnMute.addEventListener("click", toggleMute);
     if (btnPractice) btnPractice.addEventListener("click", togglePractice);
     if (btnSync) btnSync.addEventListener("click", toggleSyncTray);
@@ -877,6 +898,11 @@
         if (!state.audioStarted && e.target === stageCanvas) {
           joinFromOverlay();
           return;
+        }
+        if (e.target === stageCanvas && (state.moreOpen || state.syncOpen)) {
+          state.moreOpen = false;
+          state.syncOpen = false;
+          updateControlButtons();
         }
         scheduleQuietHud();
       });
@@ -982,11 +1008,13 @@
         toggleSyncTray();
       } else if (key === "q" || key === "Q") {
         e.preventDefault();
-        openQrModal(btnQr);
+        openQrModal(btnMore || btnQr);
       } else if (key === "Escape") {
         e.preventDefault();
         if (state.syncOpen) {
           toggleSyncTray();
+        } else if (state.moreOpen) {
+          toggleMoreTray();
         } else {
           exitStage();
         }
