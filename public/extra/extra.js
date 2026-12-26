@@ -170,7 +170,7 @@ for(let a of [.66,1.8,2,2.3,2.55,2.73,3,9,9.3,9.6,9.9,10.2,10.5]){
 let hit=a==3||a==.66
 for(let i=0;i<rate*.65;i++){
 let t=i/rate,h=(r=r*16807%2147483647)/1073741824-1
-x[Math.round(a*rate)+i]+=(hit?.5*sin(485*t-9*exp(-80*t))*exp(-10*t)+.2*h*exp(-53*t):a==1.8?.5*(sin(1610*t+6*sin(72*t))+h)*exp(-39*t):.15*h*(a>8?exp(-47*t):sin(min(PI,14*t))**2))*K(t*600)
+x[Math.round(a*rate)+i]+=(hit?.5*sin(485*t-9*exp(-80*t))*exp(-10*t)+.2*h*exp(-53*t):a==1.8?.32*(sin(1610*t+6*sin(72*t))+h)*exp(-39*t):.15*h*(a>8?exp(-47*t):sin(min(PI,14*t))**2))*K(t*600)
 }
 }
 return b

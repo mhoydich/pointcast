@@ -98,7 +98,7 @@ const letters = (s) => (cut ? Array.from(cut.segment(s), (p) => p.segment) : s.m
 const way = (s) => (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(s.match(/\p{L}/u)?.[0] || '') ? 'rtl' : 'ltr');
 
 /* Somebody who needs bigger letters taps the words and gets them as real text, in the size their phone is set to */
-let page;
+let page, opened = 0; // the click that follows the tap that opened it can land on it too, so for a moment it doesn't listen
 function plain(d) { // iPhones before iOS 15.4 have no dialog, so it's a box that behaves like one
   if (d.showModal) return d;
   let back; d.hidden = true; d.style.display = 'none'; d.setAttribute('role', 'dialog');
@@ -110,9 +110,9 @@ document.querySelectorAll?.('dialog').forEach(plain);
 function bigger(text) {
   if (!page) {
     page = document.createElement('dialog'); page.id = 'bigger'; page.setAttribute('aria-label', 'in large letters'); page.innerHTML = '<p dir="auto"></p><button type="button">close</button>'; document.body.append(page);
-    page.querySelector('button').onclick = () => page.close(); page.onclick = (e) => { if (e.target === page) page.close(); };
+    const shut = () => { if (now() - opened > .4) page.close(); }; page.querySelector('button').onclick = shut; page.onclick = (e) => { if (e.target === page) shut(); };
   }
-  plain(page).setAttribute('aria-describedby', 'giftWords'); page.querySelector('p').id = 'giftWords'; page.querySelector('p').textContent = text; page.showModal();
+  plain(page).setAttribute('aria-describedby', 'giftWords'); page.querySelector('p').id = 'giftWords'; page.querySelector('p').textContent = text; page.showModal(); opened = now();
 }
 const reading = () => Boolean(document.querySelector('dialog[open]'));
 
