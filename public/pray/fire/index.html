@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="../quiet.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin">
@@ -375,7 +376,7 @@ function pop(t){
   s.start(t,Math.random()*0.9,dur+0.05);
 }
 setInterval(function(){
-  if(!A.ok||state==='unlit'||document.hidden)return;
+  if(!A.ok||state==='unlit'||!window.PrayQuiet.active)return;
   var now=A.ctx.currentTime,rate=1.2+9*blow+(burst>0?12:0);
   if(nextPop<now)nextPop=now;
   var t=nextPop;
@@ -421,9 +422,9 @@ soundBtn.addEventListener('click',function(){
   if(A.ok){if(A.ctx.state==='suspended'){try{A.ctx.resume()}catch(e){}}setMaster()}
   tick();
 });
-document.addEventListener('visibilitychange',function(){
+document.addEventListener('pray:visibility',function(){
   if(!A.ok)return;
-  try{if(document.hidden)A.ctx.suspend();else if(state!=='unlit')A.ctx.resume()}catch(e){}
+  try{if(!window.PrayQuiet.active)A.ctx.suspend();else if(state!=='unlit')A.ctx.resume()}catch(e){}
 });
 
 /* ---------- the picture: where the flame is on screen ---------- */
@@ -484,7 +485,7 @@ function launch(text){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  if(document.hidden)return;
+  if(!window.PrayQuiet.active)return;
   var dt=Math.min(0.05,(now-(frame.last||now))/1000);frame.last=now;
   locate();
   /* blow */

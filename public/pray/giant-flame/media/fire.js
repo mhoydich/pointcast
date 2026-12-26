@@ -16,10 +16,10 @@ async function play(){
 a.volume=.8
 a.onplaying=a.onpause=audioLabel
 sound.onclick=()=>{if(a.paused)play();else a.pause()}
-if(!document.hidden)play()
+if(window.PrayQuiet.active)play()
 function playFilm(){
  if(!movie)return
- if(stopped||document.hidden){movie.pause();return}
+ if(stopped||!window.PrayQuiet.active){movie.pause();return}
  movie.play().catch(e=>{
   if(e.name==='NotAllowedError'){stopped=true;pause.textContent='Resume'}
  })
@@ -33,8 +33,8 @@ pause.onclick=()=>{stopped=!stopped;sync()}
 reduced.addEventListener?.('change',()=>{stopped=reduced.matches;sync()})
 $('#info').onclick=()=>dlg.showModal()
 $('#close').onclick=()=>dlg.close()
-document.addEventListener('visibilitychange',()=>{
- playFilm();if(document.hidden){resumeAudio=!a.paused;a.pause()}
+document.addEventListener('pray:visibility',()=>{
+ playFilm();if(!window.PrayQuiet.active){resumeAudio=!a.paused;a.pause()}
  else{if(resumeAudio)play();paint()}
 })
 let angle=.7,turn=.7,heat=0,target=0,start=null,t=3
@@ -110,7 +110,7 @@ async function boot(){
  }
  function frame(ms){
   request=0
-  if(lost||document.hidden){last=0;return}
+  if(lost||!window.PrayQuiet.active){last=0;return}
   if(!stopped&&last&&ms-last<31){paint();return}
   let dt=last?Math.min(.09,(ms-last)/1000):0;last=ms
   if(!stopped){

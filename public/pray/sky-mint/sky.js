@@ -84,7 +84,7 @@ stage.onlostpointercapture=e=>{if(e.pointerId===press)release()};
 stage.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)begin(x)}else if(m===1&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();listen();pluck(x+(((key<0?3:key)+(e.key==='ArrowRight'?1:7))%8-3.5)*r/3.55)}};
 stage.onkeyup=release;stage.onblur=release;
 stage.onclick=e=>{if(e.detail===0&&!down){begin(x);setTimeout(release,1200)}};
-document.onvisibilitychange=()=>{if(document.hidden){release();clearTimeout(finish);audio?.suspend()}};
+document.onvisibilitychange=()=>{if(!window.PrayQuiet.active){release();clearTimeout(finish);audio?.suspend()}};
 let seed=7;
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const stars=Array.from({length:135},()=>[rand(),rand(),rand()]);

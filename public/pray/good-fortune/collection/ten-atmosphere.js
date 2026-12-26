@@ -22,7 +22,7 @@ window.makeWeather = function (canvas) {
   const hex = new Path2D('M0 -1 L.866 -.5 L.866 .5 L0 1 L-.866 .5 L-.866 -.5Z');
   const stars = Array.from({length:128},()=>[random(), random(), random(), random()*tau]);
   let w, h, unit, dial, id=0, mode=0, on=false, time=0, last=0, energy=0, turning=-5000, particles=[];
-  const visible = () => on && !motion.matches && !document.hidden;
+  const visible = () => on && !motion.matches && window.PrayQuiet.active;
 
   function resize() {
     w = canvas.clientWidth || innerWidth;
@@ -264,7 +264,7 @@ window.makeWeather = function (canvas) {
     if(visible()){last=performance.now();id=requestAnimationFrame(draw);}
   }
   window.addEventListener('resize',resize,{passive:true});
-  document.addEventListener('visibilitychange',refresh);
+  document.addEventListener('pray:visibility',refresh);
   if(motion.addEventListener) motion.addEventListener('change',refresh);
   else motion.addListener(refresh);
   resize();

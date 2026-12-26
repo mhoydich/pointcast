@@ -33,7 +33,7 @@ function size(){
   if(B<A)w=B/A;else h=A/B;gl.uniform4f(ub,(1-w)*px,(1-h)*py,w,h);gl.uniform1f(U('a'),A);
 }
 function draw(ms){
-  raf=0;if(!seen||document.hidden)return;raf=requestAnimationFrame(draw);if(ms-last<32)return;clock+=Math.min(.1,(ms-last)/1000);last=ms;
+  raf=0;if(!seen||!window.PrayQuiet.active)return;raf=requestAnimationFrame(draw);if(ms-last<32)return;clock+=Math.min(.1,(ms-last)/1000);last=ms;
   gl.uniform1f(ut,clock);gl.drawArrays(gl.TRIANGLES,0,3);if(!shown){shown=true;cv.style.opacity='1';}
 }
 function wake(){if(!raf){last=performance.now();raf=requestAnimationFrame(draw);}}
@@ -43,7 +43,7 @@ function start(){
   gl.uniform1f(U('h'),S[0]);gl.uniform1f(U('m'),S[1]);gl.uniform1f(U('g'),S[2]);gl.uniform4f(U('k'),S[3],S[4],S[5]/1.5,S[6]/1.5);gl.uniform1f(U('r'),part==='day'?1:0);
   cv.className='sky moving';cv.setAttribute('aria-hidden','true');cv.style.opacity='0';img.after(cv);size();window.addEventListener('resize',size);
   if('IntersectionObserver' in window)new IntersectionObserver(function(x){seen=x[0].isIntersecting;if(seen)wake();}).observe(now);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)wake();});cv.addEventListener('webglcontextlost',function(){cv.remove();seen=false;});wake();
+  document.addEventListener('pray:visibility',function(){if(window.PrayQuiet.active)wake();});cv.addEventListener('webglcontextlost',function(){cv.remove();seen=false;});wake();
 }
 if(img.complete&&img.naturalWidth)start();else img.addEventListener('load',start);
 })();

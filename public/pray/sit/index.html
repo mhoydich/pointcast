@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="../quiet.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin">
@@ -64,6 +65,7 @@ var P=window.Pray;if(!P)return;
 var $=function(id){return document.getElementById(id)};
 var part=P.part(),stage=$('stage'),word=$('word'),left=$('left'),endEl=$('end');
 var begin=$('begin'),stop=$('stop'),home=$('home'),again=$('again'),note=$('note');
+var closingBell=null;
 var LEN=60000,CYCLE=10000,t0=0,timer=0,state='ready';
 $('hour').textContent={dawn:'Early',day:'Daytime',dusk:'Evening',night:'Late'}[part]+' · one minute';
 var i=P.intent();if(i)$('quiet').textContent=P.INTENTS[i].line;
@@ -73,22 +75,25 @@ function show(el,on){el.hidden=!on}
 function tickView(){
   var e=performance.now()-t0;
   if(e>=LEN){finish();return}
+  if(!window.PrayQuiet.active)return;
   var c=e%CYCLE,lab=c<CYCLE/2?'In':'Out';if(word.textContent!==lab)word.textContent=lab;
   var s=Math.ceil((LEN-e)/1000);left.textContent=s+'s';
 }
 function start(){
   if(state==='going')return;
+  if(closingBell)closingBell.cancel();
+  closingBell=P.prepareClosingBell();
   P.strike({part:part,vel:0.5});P.buzz(18);
   state='going';t0=performance.now();endEl.textContent='';
   stage.classList.remove('going');void stage.offsetWidth;stage.classList.add('going');
   show(begin,false);show(again,false);show(home,false);show(stop,true);note.hidden=true;
   try{stop.focus()}catch(e){}
-  tickView();timer=setInterval(tickView,200);
+  tickView();timer=window.PrayQuiet.interval(tickView,200);
 }
 function quiet(){clearInterval(timer);stage.classList.remove('going');word.textContent='';left.textContent=''}
 function finish(){
   if(state!=='going')return;state='done';quiet();
-  P.strike({part:part,vel:0.6,pitch:0.75,decay:1.4});P.buzz([0,40,60,30]);
+  closingBell({part:part,vel:0.6,pitch:0.75,decay:1.4});P.buzz([0,40,60,30]);
   P.markToday();
   endEl.textContent=who?'That was a minute, for '+who+'.':'That was a minute. It was enough.';
   show(stop,false);show(home,true);show(again,true);
@@ -97,11 +102,11 @@ function finish(){
 begin.addEventListener('click',start);
 again.addEventListener('click',start);
 stop.addEventListener('click',function(){
-  if(state!=='going')return;state='ready';quiet();
+  if(state!=='going')return;state='ready';quiet();closingBell.cancel();
   endEl.textContent='Stopped. Come back any time.';
   show(stop,false);show(home,true);show(again,true);
 });
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&state==='going')tickView()});
+document.addEventListener('pray:visibility',function(){if(window.PrayQuiet.active&&state==='going')tickView()});
 window.__sit={get state(){return state},set len(v){LEN=v},get audio(){return P.audioState()}};
 })();
 </script>

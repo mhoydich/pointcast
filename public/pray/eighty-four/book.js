@@ -130,7 +130,7 @@ function makeWheel(cv){
     if(!n||n===lit)return;lit=n;p=byN[n];$$('.more a').forEach(function(x){x.classList.toggle('lit',+x.dataset.n===n);});own=n===today.n;clear(light).append(own?'Today’s pose is ':hover?'That’s ':'In the light now, ',link(p),h('br'),h('span',{},p.sa+', “'+p.mean+'”'));
   }
   function frame(ms){
-    raf=0;if(!seen||document.hidden)return;
+    raf=0;if(!seen||!window.PrayQuiet.active)return;
     var slow=!drag&&Math.abs(zoom-want)<.002&&Math.abs(spin)<.05&&!hover;if(slow&&ms-last<30&&!need){wake();return;}
     var dt=Math.max(0,Math.min(.06,(ms-last)/1000||.016)),time=Math.max(0,(ms-(t0||ms))/1000),i,k;last=ms;need=false;
     if(still.matches){open=1;zoom=want;for(i=1;i<8;i++)foc[i]=focus===i?1:0;beam=at(today.n).th;draw(0);tell();return;}
@@ -159,7 +159,7 @@ function makeWheel(cv){
     if(e.type!=='pointerup')return;var n=hit(e);if(n===-1)sunB.click();else if(n)location.hash='pose/'+byN[n].id;}
   window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
   if('IntersectionObserver' in window)new IntersectionObserver(function(x){seen=x[0].isIntersecting;if(seen)wake();}).observe(cv);
-  document.addEventListener('visibilitychange',function(){last=performance.now();wake();});
+  document.addEventListener('pray:visibility',function(){last=performance.now();wake();});
   if('ResizeObserver' in window)new ResizeObserver(size).observe(cv);window.addEventListener('resize',size);size();
   return{wake:function(){need=true;wake();},chapter:function(q){focus=q;want=q?q-1:0;lit=0;need=true;wake();},point:function(n){hover=n;lit=0;need=true;tell();wake();}};
 }
@@ -388,7 +388,7 @@ function play(list,name,flow){
 }
 pd.addEventListener('close',function(){if(run)run.stop();clear(pd);pd.classList.remove('end');});
 pd.addEventListener('keydown',function(e){if(!run)return;if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();run.pause();}if(e.key==='ArrowRight')run.step(1);if(e.key==='ArrowLeft')run.step(-1);});
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&run)run.lockAgain();});
+document.addEventListener('pray:visibility',function(){if(window.PrayQuiet.active&&run)run.lockAgain();});
 
 /* ---------- a story ---------- */
 var told=0;

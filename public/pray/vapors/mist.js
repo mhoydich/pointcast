@@ -303,7 +303,7 @@
     }
     function tick(now){
       frame=0;
-      if(paused||document.hidden)return;
+      if(paused||!window.PrayQuiet.active)return;
       frame=requestAnimationFrame(tick);
       if(prior&&now-prior<15.5)return;
       const dt=prior?Math.min(.08,(now-prior)/1000):.02;
@@ -317,10 +317,10 @@
     function schedule(){
       if(frame)cancelAnimationFrame(frame);
       frame=0;prior=0;
-      if(!paused&&!document.hidden)frame=requestAnimationFrame(tick);
+      if(!paused&&window.PrayQuiet.active)frame=requestAnimationFrame(tick);
     }
     addEventListener('resize',sizing);
-    document.addEventListener('visibilitychange',schedule);
+    document.addEventListener('pray:visibility',schedule);
     sizing();
     return {
       scene(i){scene=i;if(paused)draw(0);},

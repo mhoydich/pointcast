@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="../quiet.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Gong · Pray</title>
@@ -191,7 +192,7 @@
     n.buffer = nb; const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 400 + pos * 2200;
     const ng = ac.createGain(); ng.gain.value = power * v.thump;
     n.connect(lp); lp.connect(ng); ng.connect(master); n.start(t);
-    visual(power, dur, opts);
+    if (window.PrayQuiet.active) visual(power, dur, opts);
     if (!opts.remote) { bump(); share(pos, power); }
     if (!opts.remote && haptic.checked && navigator.vibrate) navigator.vibrate(30);
   }
@@ -254,20 +255,32 @@
 
   // ---------- practice modes ----------
   const timerEl = document.getElementById("timer"), hint = document.getElementById("hint");
-  let tick = null, timeouts = [];
-  function clearAll() { clearInterval(tick); tick = null; timeouts.forEach(clearTimeout); timeouts = []; timerEl.textContent = ""; }
+  let tick = null, timeouts = [], sitting = false, closing = null;
+  function clearAll() { sitting = false; if (closing) { closing.ctx.close(); closing = null; } clearInterval(tick); tick = null; timeouts.forEach(clearTimeout); timeouts = []; timerEl.textContent = ""; }
   function later(ms, fn) { timeouts.push(setTimeout(fn, ms)); }
   function fmt(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
     return (h ? h + ":" + String(m).padStart(2,"0") : m) + ":" + String(x).padStart(2, "0"); }
   function series(count, gap, pos = 0.35) { for (let i = 0; i < count; i++) later(i * gap, () => strike(pos, 1 - i * 0.08)); }
-  function startSit(min) {
+  function startSit(min, visitor = false) {
+    sitting = visitor;
+    if (visitor) {
+      const saved = [ctx, master]; ctx = master = null; audio();
+      closing = {ctx, master}; [ctx, master] = saved;
+    }
     hint.textContent = `Sit for ${min} minutes. Three strikes to open, one to close.`;
     series(3, 3000, 0.3);
     const end = Date.now() + 9000 + min * 60000;
-    tick = setInterval(() => {
+    tick = window.PrayQuiet.interval(() => {
+      if (!window.PrayQuiet.active && !sitting) return;
       const left = (end - Date.now()) / 1000;
       timerEl.textContent = fmt(Math.min(left, min * 60));
-      if (left <= 0) { clearInterval(tick); tick = null; strike(0.15, 1); timerEl.textContent = "done";
+      if (left <= 0) { clearInterval(tick); tick = null;
+        if (closing) {
+          const saved = [ctx, master], done = closing; closing = null; sitting = false;
+          [ctx, master] = [done.ctx, done.master];
+          window.PrayQuiet.closingBell(() => { ctx.resume(); strike(0.15, 1); });
+          [ctx, master] = saved; window.PrayQuiet.timeout(() => done.ctx.close(), 45000);
+        } else strike(0.15, 1); timerEl.textContent = "done";
         hint.textContent = "Done. Tap to ring again."; }
     }, 250);
   }
@@ -278,7 +291,7 @@
     const mode = b.dataset.mode, min = +b.dataset.min || 0;
     if (mode === "free") { hint.textContent = "Tap to strike. The center rings low, the rim rings bright."; return; }
     if (mode === "gather") { hint.textContent = "Calling the group in."; series(3, 4500, 0.2); return; }
-    if (mode === "sit") return startSit(min);
+    if (mode === "sit") return startSit(min, true);
     hint.textContent = "One strike every minute. Tap Free to stop.";
     strike(0.5, 0.9); let next = Date.now() + 60000;
     tick = setInterval(() => {
@@ -373,6 +386,11 @@
     });
   }
 
+  window.PrayQuiet.onSleep(() => {
+    timeouts.forEach(clearTimeout); timeouts = [];
+    if (!sitting) clearAll();
+    scheduled = null; showSchedule();
+  });
   // ---------- connect ----------
   sharedEl.textContent = "shared ringing on";
   PrayRooms.poll("gong", { chan: room }, st => {

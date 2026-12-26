@@ -66,7 +66,7 @@ $('play').onclick=()=>{
  song.push(setTimeout(()=>{face.forEach((v,i)=>{sound.color(v,i,true);glow(i)})},4030));
  song.push(setTimeout(stopSong,5530));
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSong()});
+document.addEventListener('pray:visibility',()=>{if(!window.PrayQuiet.active)stopSong()});
 function renderReel(i){
  tint(i,face[i]);
  const reel=reels[i],v=face[i],on=held.includes(i);
@@ -246,7 +246,7 @@ function burst(el,n){
  }
 }
 function frame(t){
- if(document.hidden||reduced.matches)return;
+ if(!window.PrayQuiet.active||reduced.matches)return;
  const s=t/1000;
  ctx.clearRect(0,0,vw,vh);
  for(const m of motes){
@@ -263,5 +263,5 @@ function frame(t){
  raf=requestAnimationFrame(frame)
 }
 function animate(){cancelAnimationFrame(raf);resize();raf=requestAnimationFrame(frame)}
-addEventListener('resize',resize);document.addEventListener('visibilitychange',animate);reduced.addEventListener?.('change',animate);
+addEventListener('resize',resize);document.addEventListener('pray:visibility',animate);reduced.addEventListener?.('change',animate);
 announceMusic();showWish();animate();
