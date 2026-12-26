@@ -36,6 +36,8 @@ const lum = h => { const n = parseInt(h, 16); return (0.299 * (n >> 16) + 0.587 
 const noun = (t, map) => `<svg viewBox="0 0 32 32" shape-rendering="crispEdges" preserveAspectRatio="xMidYMax meet">${nounRects(t, map)}</svg>`;
 // one-ink versions: print a Noun in a single ink, light areas left as paper (relief print look)
 const ink = (col, cut = 0.72) => c => lum(c) > cut ? 'none' : col;
+// a small whole Noun in one ink for repeats: figure in ink, frames and pupils knocked out to the paper, lens whites in ink, so the face still reads
+const oneInk = (t, col, paper) => nounRects(t.filter(x => !x.startsWith('glasses')), () => col) + nounRects(t.filter(x => x.startsWith('glasses')), c => lum(c) > 0.93 ? col : paper);
 const tone = (dark, light) => c => { const l = lum(c); const k = Math.round(l * 4) / 4; return mix(dark, light, k); };
 function mix(a, b, t) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const ch = s => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t); return '#' + [16, 8, 0].map(s => ch(s).toString(16).padStart(2, '0')).join(''); }
 
@@ -375,10 +377,10 @@ ${disc}<img class="pl" src="${img}">${p.hang ? '' : `<div class="sh"></div>`}${h
   // holding the full-colour Noun, a title and a handwritten To/From. (added 2026-12-25)
   wrap: p => {
     const T = p.tile || 150, pi = p.patInk || '#f3d27a', ri = p.ribbon || '#c8a23a', rx = p.rx ?? 210, ry = p.ry ?? 300;
-    const mini = p.mini || p.traits, nm = `<svg x="${T * .1}" y="${T * .08}" width="${T * .44}" height="${T * .44}" viewBox="0 0 32 32" shape-rendering="crispEdges">${nounRects(mini, () => pi)}</svg>`;
+    const mini = p.mini || p.traits, nm = `<svg x="${T * .1}" y="${T * .08}" width="${T * .44}" height="${T * .44}" viewBox="0 0 32 32" shape-rendering="crispEdges">${oneInk(mini, pi, p.paper)}</svg>`;
     let cell;
-    if (p.pattern === 'stripe') cell = `<rect x="0" y="0" width="${T}" height="${T}" fill="${p.paper}"/><path d="M${-T} ${T}L${T} ${-T}M0 ${T * 2}L${T * 2} 0" stroke="${p.paper2 || pi}" stroke-width="${T * .16}" opacity=".55"/>${nm}${skull(T * .78, T * .78, T / 75, pi, p.paper)}`;
-    else if (p.pattern === 'drop') cell = `<rect width="${T}" height="${T}" fill="${p.paper}"/>${nm}<svg x="${T * .5}" y="${T * .5}" width="${T * .44}" height="${T * .44}" viewBox="0 0 32 32" shape-rendering="crispEdges">${nounRects(p.mini2 || mini, () => p.patInk2 || pi)}</svg>${skull(T * .78, T * .28, T / 95, p.patInk2 || pi, p.paper)}${skull(T * .28, T * .78, T / 95, pi, p.paper)}`;
+    if (p.pattern === 'stripe') cell = `<rect x="0" y="0" width="${T}" height="${T}" fill="${p.paper}"/><path d="M${-T} ${T}L${T} ${-T}M${-T} ${T * 2}L${T * 2} ${-T}M0 ${T * 2}L${T * 2} 0" stroke="${p.paper2 || pi}" stroke-width="${T * .16}" opacity=".55"/>${nm}${skull(T * .78, T * .78, T / 75, pi, p.paper)}`;
+    else if (p.pattern === 'drop') cell = `<rect width="${T}" height="${T}" fill="${p.paper}"/>${nm}<svg x="${T * .5}" y="${T * .5}" width="${T * .44}" height="${T * .44}" viewBox="0 0 32 32" shape-rendering="crispEdges">${oneInk(p.mini2 || mini, p.patInk2 || pi, p.paper)}</svg>${skull(T * .78, T * .28, T / 95, p.patInk2 || pi, p.paper)}${skull(T * .28, T * .78, T / 95, pi, p.paper)}`;
     else cell = `<rect width="${T}" height="${T}" fill="${p.paper}"/>${nm}${skull(T * .78, T * .3, T / 90, pi, p.paper)}<circle cx="${T * .3}" cy="${T * .82}" r="${T * .035}" fill="${pi}"/><circle cx="${T * .8}" cy="${T * .8}" r="${T * .05}" fill="none" stroke="${pi}" stroke-width="${T * .02}"/>`;
     const tl = p.tag || [400, 410, 600], [tx, ty, tw] = tl, th = 800;
     const hole = [tx + tw / 2, ty + 54];
@@ -406,10 +408,10 @@ clip-path:polygon(22% 0,78% 0,100% 11%,100% 100%,0 100%,0 11%);box-shadow:0 0 0 
 <linearGradient id="sat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#000" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/></linearGradient></defs>
 <rect width="1080" height="1350" fill="url(#pt)"/>
 ${band(rx, 0, 100, 1350)}${band(0, ry, 1080, 100)}
-<path d="M${bx} ${by} C ${bx + 120} ${by + 40}, ${hole[0] - 80} ${hole[1] - 60}, ${hole[0]} ${hole[1]}" fill="none" stroke="${p.string || '#f6efe0'}" stroke-width="4"/>
-${bow}</svg>
+</svg>
 <div class="tag"><div class="k">${p.kicker}</div><div class="n">${noun(p.traits)}</div><h1>${p.h}</h1>
 <div class="tf"><div><span>TO</span>${p.to}</div><div><span>FROM</span>${p.from}</div></div><p>${p.body}</p></div>
+<svg width="1080" height="1350" style="position:absolute;left:0;top:0">${['#0006', p.string || '#f6efe0'].map((c, i) => `<path d="M${bx} ${by} Q ${(bx + hole[0]) / 2} ${Math.max(by, hole[1]) + 34}, ${hole[0]} ${hole[1]}" fill="none" stroke="${c}" stroke-width="${i ? 5 : 9}" stroke-linecap="round"/>`).join('')}${bow}</svg>
 <div class="base"></div>${foot(p, p.footInk || '#efe6d2', ';font-size:13px')}`;
   },
 };
