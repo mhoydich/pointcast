@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
-const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles', 'drawers', 'squeeze', 'ovation', 'snowglobe', 'story', 'flowers', 'dial', 'wordsearch', 'bottle', 'cootie', 'maze', 'puppets', 'jigsaw', 'napkin', 'recipe', 'itemized', 'pact', 'invite', 'greetings', 'arrivals', 'pack', 'porchlight', 'sleeps', 'overdue', 'hunt', 'rps', 'dog', 'smallparty', 'truths', 'straws', 'extra', 'weatherman', 'lunchbox', 'fridge', 'windows', 'jar'];
+const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles', 'drawers', 'squeeze', 'ovation', 'snowglobe', 'story', 'flowers', 'dial', 'wordsearch', 'bottle', 'cootie', 'maze', 'puppets', 'jigsaw', 'napkin', 'recipe', 'itemized', 'pact', 'invite', 'greetings', 'arrivals', 'pack', 'porchlight', 'sleeps', 'overdue', 'hunt', 'rps', 'dog', 'smallparty', 'truths', 'straws', 'extra', 'weatherman', 'lunchbox', 'fridge', 'windows', 'jar', 'slip', 'glass', 'jam', 'handshake', 'howareyou', 'pressone', 'crayon', 'doorframe', 'one'];
 
 test('each has a preview, one page for whoever makes it and one for whoever gets it', async () => {
   for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'midnights/', 'painted/', 'everybody/', 'hi/']) {
-    const html = await read(`${path}index.html`), of = (k) => html.match(new RegExp(`(?:property|name)="${k}" content="([^"]+)"`))?.[1]; assert.equal(of('og:url'), `https://pointcast.xyz/${path}`); assert.ok(of('og:title') && of('og:description') && of('og:image:alt'), path); assert.equal(html.includes('noindex'), path.endsWith('you/'), path); assert.doesNotMatch(html, /<script(?![^>]*src=)/, 'nothing inline'); assert.ok(isStandaloneStaticRoom(`/${path}`));
+    const html = await read(`${path}index.html`), of = (k) => html.match(new RegExp(`(?:property|name)="${k}" content="([^"]+)"`))?.[1]; assert.equal(of('og:url'), `https://pointcast.xyz/${path}`); assert.ok(of('og:title') && of('og:description') && of('og:image:alt'), path); assert.equal(html.includes('noindex'), path.endsWith('/you/'), path); assert.doesNotMatch(html, /<script(?![^>]*src=)/, 'nothing inline'); assert.ok(isStandaloneStaticRoom(`/${path}`));
     const card = await readFile(new URL(`../public${new URL(of('og:image')).pathname}`, import.meta.url)); assert.ok(card.length > 2e4 && card.length < 2e5, path);
   }
 });
@@ -21,13 +21,14 @@ test('eighty fortunes, all different, and every one fits on the paper', async ()
   const all = (await read('fortune/fortune.js')).match(/const fortunes=`([^`]+)`/)[1].split('\n'); assert.equal(all.length, 80); assert.equal(new Set(all).size, 80); for (const f of all) assert.ok(f.length <= 90 && f === f.toLowerCase() && f.endsWith('.'), f);
 });
 test('the front door leads to all of them, and every picture is there', async () => {
-  const html = await read('hi/index.html'), links = [...html.matchAll(/<li data-for="([^";]+);([^"]*)" data-es="([^"|]+)\|([^"]+)"><a href="([^"]+)"><img src="([^"]+)" width="330" height="330" alt="" loading="lazy" decoding="async"><b>([^<]+)<\/b><span>([^<]+)<\/span><\/a>/g)];
+  const html = await read('hi/index.html'), links = [...html.matchAll(/<li data-for="([^";]+);([^"]*)" data-es="([^"|]+)\|([^"]+)"(?: data-at="[^"]+")?><a href="([^"]+)"><img src="([^"]+)" width="330" height="330" alt="" loading="lazy" decoding="async"><b>([^<]+)<\/b><span>([^<]+)<\/span><\/a>/g)];
   const paths = links.map((l) => l[5]), id = (p) => p.slice(1, -1).replaceAll('/', '-'); assert.equal(links.length, html.split('<li ').length - 1); assert.equal(new Set(paths).size, links.length);
   for (const [, words, near, , , href, small] of links) {
     assert.ok(isStandaloneStaticRoom(href), href); assert.equal(small, `/hi/s/${id(href)}.jpg`); assert.ok(words.split(' ').length >= 3, href);
     for (const n of near.split(' ')) assert.ok(paths.some((p) => id(p) === n && p !== href), `${href} says ${n} is close to it`);
     const [big, tiny] = await Promise.all([`hi/${id(href)}.jpg`, small.slice(1)].map((p) => readFile(new URL(`../public/${p}`, import.meta.url)))); assert.ok(big.length > 1e4 && big.length < 1.2e5, href); assert.ok(tiny.length > 3e3 && tiny.length < 4e4, href);
   }
+  const at = [...html.match(/data-at="([^"]+)"/)[1].matchAll(/(\d+):/g)].map((m) => +m[1]); assert.deepEqual(at, Array.from({ length: 12 }, (_, i) => i + 1)); for (const n of at) for (const f of [`${n}.mp4`, `${n}.m4a`, `${n}.jpg`, `s/${n}.jpg`]) assert.ok((await readFile(new URL(`../public/painted/${f}`, import.meta.url))).length > 2e3, f);
   for (const path of [...GIFTS.map((g) => `/${g}/`), '/newyear/', '/midnights/', '/painted/', '/everybody/', '/clips/', '/clips/for/', '/for/', '/cards/', '/sign/', '/pass/', '/icebreakers/']) assert.ok(paths.includes(path), path);
 });
 test('what somebody wrote survives being texted: a period stuck on the end, a link that lost its end, and links sent before', async () => {

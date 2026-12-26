@@ -10,7 +10,7 @@ chips=['birthday','luck','thanks','hug','proud','play'],
 by=s=>all.find(a=>id(a)==s),
 original=new Map()
 if(season)shelf.prepend(shelf.lastElementChild)
-let es=navigator.language.startsWith('es'),picks=[],choice='',timer
+let typed='',es=navigator.language.startsWith('es'),picks=[],choice='',timer
 const watch=new IntersectionObserver(entries=>{
 for(let {target:a,isIntersecting:v} of entries)if(v){
 if(a.isConnected)a.src=a.dataset.pic;watch.unobserve(a)
@@ -19,7 +19,8 @@ if(a.isConnected)a.src=a.dataset.pic;watch.unobserve(a)
 function show(){
 for(let a of box.querySelectorAll('img'))watch.unobserve(a)
 box.replaceChildren(...picks.map((li,i)=>{
-let a=li.querySelector('a').cloneNode(true),pic=new Image()
+let a=li.querySelector('a').cloneNode(true),pic=new Image(),spot=(li.dataset.at||'').split(';').map(x=>x.split(':')).find(([,l])=>l?.split(' ').some(w=>typed.includes(' '+clean(w)+' ')))
+if(spot)a.hash=spot[0]
 a.querySelector('img')?.remove()
 if(i)a.lastElementChild.remove()
 pic.alt='';pic.dataset.pic='/hi/'+id(li)+'.jpg'
@@ -40,7 +41,7 @@ for(let b of ways.children)b.setAttribute('aria-pressed',b.value==choice)
 function find(key=''){
 clearTimeout(timer)
 choice=key
-let v=key||clean(q.value),words=' '+v+' ',score=a=>{
+let v=key||clean(q.value),words=typed=' '+v+' ',score=a=>{
 let list=a.dataset.for.split(';')[0].split(' '),n=v&&[id(a),a.querySelector('b').textContent].some(x=>clean(x)==v)?8:0
 for(let s of list)if(words.includes(' '+clean(s)+' '))n+=s[0]=='-'?1:s.includes('+')?5:2
 if(id(a)=='candles'&&/\b([1-9]\d?|1[01]\d)\b/.test(v))n+=/\b(is|turns|cumple|wordt|wird|fait) \d/.test(v)?4:1
@@ -48,7 +49,7 @@ return n
 }
 let rank=all.map(a=>[a,score(a)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])
 let pain=CARE(q.value)?.after||/cancer|chemo|diagnos|intensive care|icu\b|(not|isn t|isnt) getting better|terminally|rehab|divorce|moved out|quimio/.test(v)
-if(pain||/\b(death|dying of|died|dead\b|funeral|miscar|griev|stillbirth|bereav|grief|mourning|without (?:(?:my|her|his|our|their) (?:mom|mum|mother|dad|father|parents|husband|wife|partner|brother|sister|son|daughter|baby|friend|grandma|grandpa|grandmother|grandfather|dog|cat)|dad|mom|mum|him|her|them)\b|lost (my|her|his|their|our|the|a) |passed (away|on)|memorial|loss of|stillborn|murio|falleci|perdio al bebe|muerte|duelo)/.test(v))rank=[by('porchlight'),by('squeeze'),by('drawers')]
+if(pain||/\b(death|dying of|died|dead\b|funeral|miscar|griev|stillbirth|bereav|grief|mourning|without (?:(?:my|her|his|our|their) (?:mom|mum|mother|dad|father|parents|husband|wife|partner|brother|sister|son|daughter|baby|friend|grandma|grandpa|grandmother|grandfather|dog|cat)|dad|mom|mum|him|her|them)\b|lost (my|her|his|their|our|the|a) (?!(?:first |front |baby )?(?:tooth|teeth|bet|game|match|race|keys?|phone|wallet|glasses|job|way)\b)|passed (away|on)|memorial|loss of|stillborn|murio|falleci|perdio al bebe|muerte|duelo)/.test(v))rank=[by('porchlight'),by('squeeze'),by('drawers')]
 else if(rank[0]==by('squeeze'))rank.length=1
 if(/\b(sick|hurt|surgery|operation|vet|missing|ran away|put down|enferm|perdid|krank|malad|ziek)/.test(v))rank=rank.filter(a=>id(a)!='dog')
 note.className=q.value.trim()&&!rank.length?'miss':''
