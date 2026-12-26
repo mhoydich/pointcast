@@ -97,7 +97,6 @@ void main() {
 }
 `;
 
-// Calibrate a small exposure table once, including the toe of the film curve.
 const stockSource = head + GLSL + `
 in vec2 uv;
 out vec4 ink;
@@ -117,9 +116,26 @@ void main() {
 }
 `;
 
+const terrain = `
+uniform sampler2D matter;
+
+vec2 ridges(vec2 v) {
+    vec2 a = v*inversesqrt(max(0.000001,dot(v,v)));
+    float broad = textureLod(matter,a*0.47+0.37,1.0).r;
+    float medium = textureLod(matter,a*1.47+0.81,0.5).r;
+    float fine = textureLod(matter,a*5.37,0.0).r;
+    float tooth = textureLod(matter,a*17.2,0.0).g;
+    float back = 0.009+0.076*broad*broad+0.024*medium
+               +0.008*fine+0.0028*tooth;
+    float front = 0.003+0.040*textureLod(matter,a*0.79+0.16,1.0).r
+                +0.009*textureLod(matter,a*3.1+0.72,0.0).r
+                +0.002*fine;
+    return vec2(back,front);
+}
+`;
+
 const light = `
 uniform sampler2D stock;
-uniform sampler2D matter;
 uniform vec3 lunar;
 uniform vec3 sunward;
 uniform float phase;
@@ -132,6 +148,7 @@ float expose(float v) {
     vec2 code = textureLod(stock,vec2((clamp(v,0.0,254.0)+0.5)/256.0,0.5),0.0).rg;
     return exp2(31.0*dot(code,vec2(1.0,1.0/255.0))-25.0);
 }
+
 vec3 printLight(vec3 v) {
     return vec3(expose(v.r),expose(v.g),expose(v.b));
 }
@@ -140,44 +157,41 @@ const vec3 pole = vec3(-0.8676661,-0.1980764,0.4559840);
 const vec3 centre = vec3(-0.0548756,-0.8734371,-0.4838350);
 const vec3 along = vec3(0.4941094,-0.4448296,0.7469822);
 
+// Longitude wraps an integer number of times around the material map.
+// The large clouds are a few degrees across. The smaller ones break their edges.
 float galaxy(vec3 eq) {
     float b = dot(eq,pole);
+    if (abs(b)>0.54) return 0.0;
     float l = dot(eq,along);
     float c = dot(eq,centre);
+    float longitude = atan(l,c)*0.1591549431;
     float core = pow(max(0.0,c),5.0);
-    vec2 circle = vec2(l,c);
-    vec2 p = circle*0.72+vec2(0.37,0.69);
-    vec2 warp = textureLod(matter,p+vec2(b*0.58,b*0.32),0.5).rg-0.5;
-    vec2 q = p+vec2(0.62*b,1.88*b)+0.096*warp;
+    vec2 p = vec2(longitude*7.0,b*1.23)+vec2(0.37,0.69);
+    vec2 drift = textureLod(matter,p*vec2(1.0,0.73),0.0).rg-0.5;
+    vec2 q = p+0.115*drift;
     vec4 a = textureLod(matter,q,0.0);
-    vec4 f = textureLod(matter,q*3.73+0.13,0.0);
-    vec4 g = textureLod(matter,q*10.21,0.0);
-    float width = 0.106+0.085*core+0.043*warp.x;
-    float lat = b+0.021*warp.y;
-    float belt = exp(-lat*lat/max(0.002,width*width));
-    float apron = exp(-b*b/(0.052+0.052*core));
-    float knots = 0.49*a.r+0.26*f.r+0.14*f.g+0.11*g.r;
-    knots = smoothstep(0.17,0.81,knots);
-    float lane = b+0.013+0.087*warp.x+0.026*(f.r-0.5)-0.021*l;
-    float split = lane-0.058-0.027*(a.g-0.5);
-    float rift = exp(-lane*lane/0.00052)+0.48*exp(-split*split/0.00024);
-    float opacity = min(0.89,rift*(0.42+0.57*f.g)*(0.68+0.32*max(0.0,c)));
-    float body = 0.24*apron+belt*(0.40+1.31*knots);
-    return body*(1.0-opacity)*(0.72+0.23*c+1.18*core);
-}
+    vec4 f = textureLod(matter,q*3.0+0.13,0.0);
+    vec4 g = textureLod(matter,q*7.0+0.43,0.0);
+    vec4 fine = textureLod(matter,q*15.0+0.19,0.0);
 
-vec2 ridges(vec2 v) {
-    vec2 a = v*inversesqrt(max(0.000001,dot(v,v)));
-    float broad = textureLod(matter,a*0.47+0.37,1.0).r;
-    float medium = textureLod(matter,a*1.47+0.81,0.5).r;
-    float fine = textureLod(matter,a*5.37,0.0).r;
-    float tooth = textureLod(matter,a*17.2,0.0).g;
-    float back = 0.009+0.076*broad*broad+0.024*medium
-               + 0.008*fine+0.0028*tooth;
-    float front = 0.003+0.040*textureLod(matter,a*0.79+0.16,1.0).r
-                + 0.009*textureLod(matter,a*3.1+0.72,0.0).r
-                + 0.002*fine;
-    return vec2(back,front);
+    float width = 0.093+0.081*core+0.092*drift.x+0.032*(f.r-0.5);
+    width = max(0.036,width);
+    float lat = b+0.043*drift.y+0.017*(g.r-0.5);
+    float belt = exp(-lat*lat/(width*width));
+    float apron = exp(-b*b/(0.046+0.058*core));
+    float knots = 0.47*a.r+0.28*f.r+0.16*g.r+0.09*fine.g;
+    knots = smoothstep(0.325,0.68,knots);
+    float broken = smoothstep(0.23,0.67,0.56*f.r+0.29*g.r+0.15*fine.r);
+
+    float lane = b+0.012+0.121*drift.x+0.039*(f.r-0.5)
+               +0.014*(g.r-0.5)-0.021*l;
+    float split = lane-0.057-0.049*(a.g-0.5);
+    float rift = exp(-lane*lane/0.00047)
+               +0.61*exp(-split*split/0.00019);
+    float obstruction = min(0.96,rift*(0.70+0.43*f.g));
+    float body = 0.16*apron+belt*(0.17+1.71*knots+0.40*broken);
+    float torn = 0.73+0.27*smoothstep(0.22,0.72,g.g);
+    return body*torn*(1.0-obstruction)*(0.89+0.18*c+1.12*core);
 }
 
 vec3 hillLight(float h,vec2 heights,float aa) {
@@ -187,7 +201,7 @@ vec3 hillLight(float h,vec2 heights,float aa) {
     return mix(nearHill,farHill,farSide)*(1.0+0.19*moonlight);
 }
 
-vec3 atmosphere(vec3 d,float h) {
+vec3 atmosphere(vec3 d,float h,float reflected) {
     float z = max(0.0,h);
     float middle = exp(-2.44*z);
     float air = exp(-11.4*z);
@@ -203,58 +217,82 @@ vec3 atmosphere(vec3 d,float h) {
     vec3 eq = transpose(skyTurn)*d;
     float milk = galaxy(eq);
     vec3 river = printLight(vec3(22.0,29.0,42.0))-zenith;
-    col += river*milk*(0.90-0.61*air);
+    col += river*milk*(2.64-1.29*air)*mix(1.0,0.79,reflected);
 
     float r2 = dot(d-lunar,d-lunar);
-    float scatter = 0.10+0.59/(1.0+6.4*r2)+0.85/(1.0+91.0*r2);
-    col += printLight(vec3(31.0,37.0,46.0))*moonlight*scatter;
+    float scatter = 0.10+0.63/(1.0+6.4*r2)+0.91/(1.0+83.0*r2);
+    float nearRise = 1.0-smoothstep(0.0,0.26,moonAlt);
+    vec3 moonTint = mix(printLight(vec3(31.0,37.0,46.0)),
+                        printLight(vec3(42.0,41.0,39.0)),nearRise);
+    col += moonTint*moonlight*scatter;
     return col;
 }
 
-// Evaluate the limb in the tangent plane of the Moon.
-vec3 moonDisc(vec3 col,vec3 d,float ripple) {
-    const float radius = 0.00765;
-    if (dot(d,lunar)<0.99965) return col;
-    vec3 up = vec3(0.0,tilt.x,tilt.y);
-    vec3 vertical = up-lunar*dot(up,lunar);
+// The projected centre follows the sky. The angular disc has its own
+// tangent frame so the extra ground in the lens cannot squash its limb.
+vec3 moonDisc(vec3 col,vec2 st,float reflected,float ripple) {
+    const float angularRadius = 0.00765;
+    vec3 world = localRay(lunar);
+    vec3 axis = vec3(0.0,tilt.x,tilt.y);
+    vec3 vertical = axis-lunar*dot(axis,lunar);
     vertical *= inversesqrt(max(0.0000001,dot(vertical,vertical)));
     vec3 across = cross(vertical,lunar);
-    vec3 delta = d-lunar;
-    float low = 1.0-smoothstep(0.0,0.26,moonAlt);
-    float x = dot(delta,across)/radius;
-    float y = (dot(delta,vertical)+ripple)/radius;
-    y /= 1.0-0.095*low;
+    vec3 centreRay = lunar;
+    vec3 upRay = vertical;
+    if (reflected>0.5) {
+        world.y = -world.y;
+        centreRay = toCamera(world);
+        vec3 upWorld = localRay(vertical);
+        upWorld.y = -upWorld.y;
+        upRay = toCamera(upWorld);
+    }
+    if (centreRay.z<0.05) return col;
+
+    vec2 centrePx = projectRay(centreRay);
+    vec2 screenPx = (st-0.5)*vec2(size.x/size.y,1.0);
+    float radius = angularRadius*focal/max(0.01,1.0+centreRay.z);
+    vec2 delta = (screenPx-centrePx)/radius;
+    if (dot(delta,delta)>3.5) return col;
+
+    vec2 up = projectRay(centreRay+upRay*0.001)-centrePx;
+    up *= inversesqrt(max(0.0000000001,dot(up,up)));
+    vec2 right = vec2(up.y,-up.x);
+    if (reflected>0.5) right = -right;
+    float low = 1.0-smoothstep(0.0,0.20,moonAlt);
+    float x = dot(delta,right);
+    float y = (dot(delta,up)+ripple)/(1.0-0.083*low);
     vec2 p = vec2(x,y);
     float r = length(p);
-    float aa = clamp(1.8/(size.y*focal*radius),0.018,0.36);
-    float disc = 1.0-smoothstep(1.0-aa*0.58,1.0+aa*0.58,r);
+    float aa = clamp(1.0/max(0.01,size.y*radius),0.018,0.42);
+    float disc = 1.0-smoothstep(1.0-aa*0.60,1.0+aa*0.60,r);
     float depth = sqrt(max(0.0,1.0-dot(p,p)));
     vec3 normal = across*x+vertical*y;
     float incidence = dot(normal,sunward)*sqrt(max(0.0,4.0*phase*(1.0-phase)))
                     +depth*(2.0*phase-1.0);
-    float lit = smoothstep(-aa*0.65,aa*0.65,incidence);
+    float lit = smoothstep(-aa*0.67,aa*0.67,incidence);
     float maria = textureLod(matter,p*0.105+vec2(0.37,0.56),1.2).r;
-    float mineral = 0.92+0.12*smoothstep(0.29,0.66,maria);
-    vec3 tint = mix(vec3(1.0,0.952,0.84),vec3(1.0,0.71,0.42),low);
-    vec3 face = tint*mineral*(1.48+0.72*depth)*(1.0-0.39*low);
+    float mineral = 0.89+0.15*smoothstep(0.29,0.66,maria);
+    vec3 tint = mix(vec3(1.0,0.952,0.84),vec3(1.0,0.73,0.46),low);
+    vec3 face = tint*mineral*(1.48+0.72*depth)*(1.0-0.35*low);
     vec3 dark = printLight(vec3(20.0,24.0,31.0))*(1.0-phase);
     return mix(col,mix(dark,face,lit),disc);
 }
 `;
 
-const skySource = head + GLSL + optics + light + `
+const skySource = head + GLSL + optics + terrain + light + `
 in vec2 uv;
 out vec4 ink;
+
 void main() {
     vec3 d = sight(uv);
     float h = dot(d.yz,tilt);
-    vec3 col = atmosphere(d,h);
-    col = moonDisc(col,d,0.0);
+    vec3 col = atmosphere(d,h,0.0);
+    col = moonDisc(col,uv,0.0,0.0);
     ink = vec4(dither(film(max(col,vec3(0.0))),gl_FragCoord.xy),1.0);
 }
 `;
 
-const groundSource = head + GLSL + optics + light + `
+const groundSource = head + GLSL + optics + terrain + light + `
 in vec2 uv;
 out vec4 ink;
 
@@ -282,7 +320,7 @@ vec3 stone(vec2 p,float footprint,float side) {
     return (base+moonlight*lit)*albedo*side;
 }
 
-vec3 water(vec3 world,vec2 p,float footprint) {
+vec3 water(vec3 world,vec2 p) {
     vec3 mirror = vec3(world.x,-world.y,world.z);
     float slope = textureLod(matter,p*vec2(0.041,0.17)
                             +vec2(0.0,seconds*0.006),1.0).g-0.5;
@@ -293,8 +331,10 @@ vec3 water(vec3 world,vec2 p,float footprint) {
     mirror *= inversesqrt(max(0.00001,dot(mirror,mirror)));
     vec3 d = toCamera(mirror);
     float h = mirror.y;
-    vec3 sky = atmosphere(d,h);
-    sky = moonDisc(sky,d,ripple*1.9);
+    vec3 sky = atmosphere(d,h,1.0);
+    sky = moonDisc(sky,uv,1.0,ripple*190.0);
+
+    // The same two ridges occult both the Moon and its image.
     vec2 hills = ridges(mirror.xz);
     float aa = 0.0013+0.001*abs(slope);
     float skyline = max(hills.x,hills.y);
@@ -308,7 +348,7 @@ vec3 water(vec3 world,vec2 p,float footprint) {
     float distanceToMoon = dot(d-lunar,d-lunar);
     float track = exp(-distanceToMoon*560.0);
     col += printLight(vec3(31.0,32.0,30.0))*moonlight*track
-          *(0.40+0.65*slope)*f;
+          *(0.40+0.65*slope)*f*smoothstep(skyline-aa,skyline+aa,h);
     return col;
 }
 
@@ -317,17 +357,18 @@ void main() {
     float h = world.y;
     if (h>0.125 || through>=1.0) discard;
     vec2 hills = ridges(world.xz);
-    float aa = 1.65/(size.y*focal);
+    float aa = max(0.0001,0.65*fwidth(h));
     float skyline = max(hills.x,hills.y);
     float cover = 1.0-smoothstep(skyline-aa,skyline+aa,h);
     if (cover<0.001) discard;
+
     vec3 col = hillLight(h,hills,aa);
     vec2 v = terraceRay(world);
-
     if (h < -0.00001) {
         float distanceToFloor = 1.6/(-h);
         vec2 p = v*distanceToFloor;
-        float footprint = min(1.8,distanceToFloor*aa/max(0.035,-h));
+        float footprint = min(1.8,distanceToFloor*(1.65/(size.y*focal))
+                             /max(0.035,-h));
         float edge = poolEdge(p);
         float farEdge = max(abs(p.x+1.15)-18.2,p.y-63.0);
         if (farEdge<0.0) {
@@ -339,14 +380,13 @@ void main() {
                 vec2 bed = p*(1.665/1.6);
                 float wet = 1.0-smoothstep(-footprint,footprint,poolEdge(bed));
                 vec3 recess = stone(vec2(p.x,p.y*0.46),footprint,0.42);
-                col = mix(recess,water(world,bed,footprint),wet);
+                col = mix(recess,water(world,bed),wet);
             }
         }
 
-        // A low return to the right, its end cut across the bedding.
         vec3 ray = vec3(v.x,h,v.y);
         vec3 inv = mix(vec3(-1.0),vec3(1.0),step(vec3(0.0),ray))
-                 / max(abs(ray),vec3(0.000001));
+                 /max(abs(ray),vec3(0.000001));
         vec3 a = vec3(5.92,-1.6,5.15)*inv;
         vec3 b = vec3(6.52,-1.13,10.16)*inv;
         vec3 nearBox = min(a,b);
@@ -369,7 +409,7 @@ void main() {
 }
 `;
 
-const starVertex = head + optics + `
+const starVertex = head + optics + terrain + `
 layout(location=0) in vec3 equator;
 layout(location=1) in vec2 photometry;
 layout(location=2) in vec2 touch;
@@ -383,11 +423,30 @@ uniform float reduced;
 uniform float dustPass;
 
 out vec3 peak;
-out float sigma;
+out vec2 sigma;
 out float extent;
 out float skirt;
-out float stretch;
 out float wingWidth;
+out float reflected;
+out float wave;
+
+float diameter(float m) {
+    return 3.4-0.5*clamp(m,0.0,2.0)
+              -0.4*clamp(m-2.0,0.0,2.0)
+              -0.3*clamp(m-4.0,0.0,1.0)
+              -0.2*clamp(m-5.0,0.0,1.0)
+              +0.24*max(0.0,-m);
+}
+
+float intensity(float m) {
+    float flux = exp2(-1.32877124*m);
+    float response = pow(max(0.0,flux),0.45);
+    float bright = 1.0-exp(-10.6*response);
+    float middle = mix(0.96,0.72,smoothstep(2.0,4.0,m));
+    float faint = mix(0.72,0.45,clamp(m-4.0,0.0,1.0));
+    faint = mix(faint,0.28,clamp(m-5.0,0.0,1.0));
+    return m<2.0 ? max(0.96,bright) : (m<4.0 ? middle : faint);
+}
 
 void main() {
     vec3 d = skyTurn*equator;
@@ -401,69 +460,72 @@ void main() {
     float id = float(gl_VertexID);
     float low = 1.0-smoothstep(0.0,0.42262,h);
     float wind = 0.52*sin(seconds*15.7+id*18.31)
-               + 0.31*sin(seconds*23.1+id*2.73)
-               + 0.17*sin(seconds*8.7+id*43.17);
-    float scintillation = 1.0+0.082*wind*low*(1.0-reduced);
-    float extinction = mix(1.0,0.50+0.50*smoothstep(0.0,0.24,h),
+               +0.31*sin(seconds*23.1+id*2.73)
+               +0.17*sin(seconds*8.7+id*43.17);
+    float scintillation = 1.0+0.085*wind*low*(1.0-reduced);
+    float extinction = mix(1.0,0.59+0.41*smoothstep(0.0,0.24,h),
                            smoothstep(-0.10,0.0,h));
     float wash = moonlight/(1.0+36.0*dot(d-lunar,d-lunar));
 
-    vec3 cold = vec3(0.65,0.80,1.0);
-    vec3 warm = vec3(1.0,0.665,0.375);
-    vec3 tint = mix(cold,vec3(1.0,0.97,0.91),smoothstep(-0.4,0.61,index));
+    vec3 cold = vec3(0.66,0.82,1.0);
+    vec3 warm = vec3(1.0,0.68,0.415);
+    vec3 tint = mix(cold,vec3(1.0,0.975,0.92),smoothstep(-0.4,0.61,index));
     tint = mix(tint,warm,smoothstep(0.61,1.91,index));
-    tint = mix(vec3(0.91,0.94,1.0),tint,0.50+0.50*(1.0-smoothstep(1.5,5.8,m)));
-    tint = mix(tint,vec3(1.0,0.902,0.711),picked*0.62);
+    tint = mix(vec3(0.92,0.95,1.0),tint,
+               0.52+0.48*(1.0-smoothstep(1.5,5.8,m)));
+    tint = mix(tint,vec3(1.0,0.875,0.655),picked*0.74);
 
-    // The eye compresses the catalogue's energy before it resolves the core.
-    float flux = exp2(-1.32877124*m);
-    float response = pow(max(0.0,flux),0.45);
-    float brightness = 1.0-exp(-7.0*response);
-    brightness *= mix(1.0,0.685,smoothstep(4.0,5.5,m));
-    brightness = max(brightness,0.245);
-    float width = 2.60-0.365*clamp(m,0.0,2.0)
-                -0.285*clamp(m-2.0,0.0,2.0)
-                -0.20*clamp(m-4.0,0.0,1.5);
-    width += 0.21*max(0.0,-m);
-    width *= 1.0+0.29*picked+0.40*swell;
-    brightness = mix(brightness,1.0,picked*0.76);
-    brightness *= 1.0+0.26*swell;
+    float brightness = intensity(m);
+    float width = diameter(m)*(1.0+0.32*picked+0.38*swell);
+    brightness = mix(brightness,1.0,picked*0.79);
+    brightness *= 1.0+0.22*swell;
     brightness *= scintillation*extinction;
     brightness *= 1.0-dim*(1.0-picked)/3.0;
     brightness *= 1.0-wash*smoothstep(0.2,5.7,m)*0.94;
-    skirt = 0.15*(1.0-smoothstep(0.0,3.4,m))+0.042*picked;
-    wingWidth = (2.10+0.19*max(0.0,-m))*pixel;
-    stretch = 1.0;
+
+    skirt = id<30.0 ? 0.126+0.048*max(0.0,1.0-m) : 0.0;
+    skirt += 0.026*picked;
+    wingWidth = (2.26+0.22*max(0.0,-m))*pixel;
+    reflected = reflection;
+    wave = 0.0;
     bool visible = d.z>-0.85;
     float separation = dot(d-lunar,d-lunar);
     if (separation<0.0000585) visible = false;
 
     if (dustPass>0.5) {
-        width = 0.60+0.30*index;
-        brightness = (0.044+0.089*(m-7.0))*extinction;
+        width = 0.64+0.32*index;
+        brightness = (0.064+0.121*(m-7.0))*extinction;
         brightness *= (1.0-0.85*wash)*(1.0-0.28*dim);
-        tint = vec3(0.79,0.87,1.0);
+        tint = vec3(0.79,0.88,1.0);
         skirt = 0.0;
     }
 
+    sigma = vec2(max(0.28,width*pixel/2.35482));
+
     if (reflection>0.5) {
-        visible = visible && h>0.01;
+        vec2 hills = ridges(world.xz);
+        visible = visible && h>max(hills.x,hills.y);
         vec2 p = terraceRay(world)*(1.665/max(0.001,h));
-        visible = visible && poolEdge(p)<-0.035;
+        visible = visible && poolEdge(p)<-0.025;
         float ripple = sin(2.7*seconds+p.y*3.7+p.x*0.81)
                      +0.40*sin(4.1*seconds+p.y*7.2);
         float f = fresnel(max(0.001,h));
-        brightness *= (0.23+0.57*f)*(1.0-through);
-        world.y = -h+0.00054*ripple*(1.0-reduced);
+        float strength = clamp((6.2-m)/5.4,0.0,1.0);
+        brightness = (0.21+0.44*strength)*(0.58+0.52*f)
+                   * (1.0-through)*(1.0-0.53*wash);
+        brightness *= 1.0+0.066*ripple*(1.0-reduced);
+        world.y = -h+0.00066*ripple*(1.0-reduced);
         d = toCamera(world);
-        width = 1.16+0.21*max(0.0,2.0-m);
-        stretch = 2.12+0.34*ripple*(1.0-reduced);
-        skirt = 0.018;
-        wingWidth = 1.19*pixel;
+        float lengthCss = 6.0+8.0*strength;
+        float widthCss = 0.94+0.54*strength;
+        sigma = vec2(widthCss/2.35482,lengthCss/3.65)*pixel;
+        sigma.y *= 1.0+0.085*ripple*(1.0-reduced);
+        skirt = 0.0;
+        wave = ripple*(1.0-reduced);
     }
 
-    sigma = max(0.28,width*pixel/2.35482);
-    extent = ceil(max(3.65*sigma,skirt>0.001 ? 3.4*wingWidth : 0.0)*stretch);
+    extent = ceil(max(3.55*max(sigma.x,sigma.y),
+                      skirt>0.001 ? 3.35*wingWidth : 0.0));
     gl_PointSize = 2.0*extent;
     vec2 ndc = projectRay(d)*vec2(2.0*size.y/size.x,2.0);
     gl_Position = visible ? vec4(ndc,0.0,1.0) : vec4(4.0,4.0,0.0,1.0);
@@ -471,23 +533,37 @@ void main() {
 }
 `;
 
-const starSource = head + `
+const starSource = head + optics + terrain + `
 in vec3 peak;
-in float sigma;
+in vec2 sigma;
 in float extent;
 in float skirt;
-in float stretch;
 in float wingWidth;
+in float reflected;
+in float wave;
 out vec4 ink;
+
 void main() {
     vec2 p = (gl_PointCoord-0.5)*2.0*extent;
-    p.y /= stretch;
-    float r2 = dot(p,p);
-    float variance = sigma*sigma+0.08333;
-    float core = exp(-0.5*r2/variance);
-    float wing = skirt*exp(-0.5*r2/max(0.01,wingWidth*wingWidth));
-    float coverage = min(1.0,0.88+0.12*sigma);
-    ink = vec4(clamp(peak*(core*coverage+wing),0.0,1.0),0.0);
+    if (reflected>0.5) {
+        vec3 world = localRay(sight(gl_FragCoord.xy/size));
+        if (world.y>=-0.0001) discard;
+        vec2 bed = terraceRay(world)*(1.665/(-world.y));
+        if (poolEdge(bed)>0.0) discard;
+        vec2 hills = ridges(world.xz);
+        if (-world.y<max(hills.x,hills.y)) discard;
+        p.x += sigma.x*0.19*wave*sin(p.y/max(0.1,sigma.y)*2.4);
+    }
+
+    vec2 variance = sigma*sigma+vec2(0.08333);
+    float core = exp(-0.5*dot(p*p,1.0/variance));
+    float wing = skirt*exp(-0.5*dot(p,p)/max(0.01,wingWidth*wingWidth));
+    float compensation = 1.0+0.19*exp(-sigma.x*sigma.x);
+    vec3 col = peak*(core*compensation+wing);
+    if (reflected>0.5) {
+        col *= 0.94+0.06*cos(p.y/max(0.1,sigma.y)*4.7+wave);
+    }
+    ink = vec4(clamp(col,0.0,1.0),0.0);
 }
 `;
 
@@ -520,7 +596,7 @@ void main() {
     vec2 after = projectRay(arc(a,b,t+0.0002,angle));
     vec2 tangent = after-before;
     vec2 normal = vec2(-tangent.y,tangent.x)
-                * inversesqrt(max(0.0000000001,dot(tangent,tangent)));
+                *inversesqrt(max(0.0000000001,dot(tangent,tangent)));
     float width = 1.65+0.65*css.y/size.y;
     p += normal*side*width/css.y;
     vec2 ndc = p*vec2(2.0*size.y/size.x,2.0);
@@ -606,7 +682,8 @@ export default function picture(S) {
     const states = new Float32Array(COUNT*2);
     const joins = new Float32Array(COUNT*9);
     const matrix = new Float32Array(9);
-    const dustCount = 8600;
+    const reflections = new Uint16Array(30);
+    const dustCount = 8900;
     const dust = new Float32Array(dustCount*5);
 
     for (let i=0;i<COUNT;i++) {
@@ -619,7 +696,7 @@ export default function picture(S) {
         catalogue[k+4] = Number.isFinite(bv[i]) ? bv[i] : 0.62;
     }
 
-    // The unresolved population belongs to the celestial sphere too.
+    // Fixed populations in the outer disc, the central lane and its shoulders.
     let seed = 7381349;
     function random() {
         seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
@@ -628,10 +705,16 @@ export default function picture(S) {
 
     for (let i=0;i<dustCount;i++) {
         const longitude = random()*Math.PI*2;
+        const population = random();
         let latitude;
-        if (random()<0.79) {
-            const spread = 0.096+0.068*Math.max(0,Math.cos(longitude));
-            latitude = Math.sqrt(-2*Math.log(random()))*Math.cos(random()*Math.PI*2)*spread;
+        if (population<0.91) {
+            const spread = (population<0.57 ? 0.055 : 0.127)
+                         +0.038*Math.max(0,Math.cos(longitude));
+            const normal = Math.sqrt(-2*Math.log(random()))*Math.cos(random()*Math.PI*2);
+            const shoulder = random()<0.5 ? -0.032 : 0.044;
+            latitude = normal*spread+shoulder
+                     +0.012*Math.sin(longitude*7.0)
+                     +0.009*Math.sin(longitude*19.0);
         } else {
             latitude = Math.asin(2*random()-1);
         }
@@ -671,6 +754,9 @@ export default function picture(S) {
     gl.bindBuffer(gl.ARRAY_BUFFER,stateBuffer);
     gl.bufferData(gl.ARRAY_BUFFER,states.byteLength,gl.DYNAMIC_DRAW);
     attribute(2,2,8,0,0);
+    const reflectionBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,reflectionBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,reflections.byteLength,gl.DYNAMIC_DRAW);
 
     const silkVAO = gl.createVertexArray();
     gl.bindVertexArray(silkVAO);
@@ -693,8 +779,8 @@ export default function picture(S) {
     let phase = 0, moonlight = 0, moonAlt = 0;
     let through = 0, lookAz = 0;
     let lastCount = -1, lastTouched = false;
-    let lastThread = -1, lastPick = -1;
-    let lastOrder = 0;
+    let lastThread = -1, lastPick = -1, lastOrder = 0;
+    let reflectionCount = 0;
 
     function lens() {
         const angle = (view.tall ? 62 : 50)*Math.PI/180;
@@ -746,11 +832,10 @@ export default function picture(S) {
         my = ct*Math.sin(m.alt)-st*forward;
         mz = st*Math.sin(m.alt)+ct*forward;
         phase = Math.max(0,Math.min(1,m.lit));
-        const rise = Math.max(0,Math.min(1,(m.alt+0.057)/0.10));
+        const rise = Math.max(0,Math.min(1,(m.alt+0.068)/0.115));
         moonlight = Math.pow(phase,1.45)*rise
-                  * (0.33+0.67*Math.sqrt(Math.max(0,Math.sin(m.alt))));
+                  * (0.38+0.62*Math.sqrt(Math.max(0,Math.sin(m.alt))));
 
-        // Project the ecliptic tangent toward conjunction.
         const py = -0.39777716, pz = 0.91748206;
         const ex = matrix[3]*py+matrix[6]*pz;
         const ey = matrix[4]*py+matrix[7]*pz;
@@ -834,6 +919,48 @@ export default function picture(S) {
         return locate(i,{x:0,y:0,seen:false});
     }
 
+    // Select in catalogue order among rays that actually reach visible water.
+    // The vertex and fragment shaders apply the detailed ridge silhouette.
+    function selectReflections() {
+        let count = 0;
+        const limitX = 0.5*view.w/view.h;
+        for (let i=0;i<COUNT && count<30;i++) {
+            const k = i*5;
+            const a = catalogue[k], b = catalogue[k+1], c = catalogue[k+2];
+            const y = matrix[1]*a+matrix[4]*b+matrix[7]*c;
+            const z = matrix[2]*a+matrix[5]*b+matrix[8]*c;
+            const h = ct*y+st*z;
+            if (h<0.032 || h>0.164) continue;
+
+            const x = matrix[0]*a+matrix[3]*b+matrix[6]*c;
+            const forward = ct*z-st*y;
+            const east = ca*x+sa*forward;
+            const north = ca*forward-sa*x;
+            const distance = 1.665/h;
+            const px = (shoreX*east-shoreY*north)*distance;
+            const pz = (shoreY*east+shoreX*north)*distance;
+            if (Math.abs(px+1.15)>=14.56 || pz<=10.24 || pz>=61.76) continue;
+
+            const ry = -ct*h-st*forward;
+            const rz = -st*h+ct*forward;
+            if (rz<=-0.85) continue;
+            const scale = focal/(1+rz);
+            if (Math.abs(x*scale)>limitX) continue;
+            let screenY = ry*scale;
+            const v = Math.max(0,-screenY);
+            screenY *= 1-drop*v/(0.15+v);
+            if (screenY< -0.5 || screenY>0.5) continue;
+            reflections[count++] = i;
+        }
+        reflectionCount = count;
+        if (count) {
+            gl.bindVertexArray(starVAO);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,reflectionBuffer);
+            gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,0,reflections,0,count);
+            gl.bindVertexArray(null);
+        }
+    }
+
     function updateSelection(s) {
         const count = s.picked.length;
         const end = count ? s.picked[count-1] : -1;
@@ -863,8 +990,8 @@ export default function picture(S) {
                     joins[offset+k] = catalogue[a*5+k];
                     joins[offset+3+k] = catalogue[b*5+k];
                 }
-                joins[offset+6] = 2.17+Math.max(0,3-mag[a])*0.35;
-                joins[offset+7] = 2.17+Math.max(0,3-mag[b])*0.35;
+                joins[offset+6] = 2.42+Math.max(0,3-mag[a])*0.41;
+                joins[offset+7] = 2.42+Math.max(0,3-mag[b])*0.41;
                 joins[offset+8] = j===count-1 ? s.thread : 1;
             }
             gl.bindBuffer(gl.ARRAY_BUFFER,joinBuffer);
@@ -895,7 +1022,11 @@ export default function picture(S) {
 
         gl.uniform1f(stars.u.dustPass,0);
         gl.bindVertexArray(starVAO);
-        gl.drawArrays(gl.POINTS,0,reflected ? Math.min(40,COUNT) : COUNT);
+        if (reflected) {
+            gl.drawElements(gl.POINTS,reflectionCount,gl.UNSIGNED_SHORT,0);
+        } else {
+            gl.drawArrays(gl.POINTS,0,COUNT);
+        }
         gl.bindVertexArray(null);
     }
 
@@ -903,6 +1034,8 @@ export default function picture(S) {
         orient(s);
         through = s.through;
         updateSelection(s);
+        if (through<1) selectReflections();
+
         screen(gl,view);
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.CULL_FACE);
@@ -932,9 +1065,10 @@ export default function picture(S) {
             land.use();
             camera(land);
             gl.uniform1f(land.u.seconds,S.calm ? 0 : s.t);
+            gl.enable(gl.BLEND);
             gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
             quad(gl);
-            drawStars(s,1);
+            if (reflectionCount) drawStars(s,1);
         }
 
         if (s.ring>=0 && s.ring<COUNT) {
@@ -947,6 +1081,7 @@ export default function picture(S) {
                              view.ph-focus.y*ratio);
                 gl.uniform1f(ring.u.diameter,Math.ceil(21*ratio));
                 gl.uniform1f(ring.u.ratio,ratio);
+                gl.enable(gl.BLEND);
                 gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
                 gl.bindVertexArray(null);
                 gl.drawArrays(gl.POINTS,0,1);

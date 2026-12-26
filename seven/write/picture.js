@@ -1,4 +1,5 @@
 import { program, SCREEN, quad, target, screen, GLSL } from '../seven.js';
+import smoke from './smoke.js';
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -13,50 +14,67 @@ out vec4 frag;
 
 const float tau = 6.28318530718;
 
+// A short comb is drawn through the bed in overlapping passes.
+// Tooth spacing, drag and the pressure of the stroke vary independently.
 float furrow(vec2 p) {
-    float tooth = p.x * (110.0 / 3.0);
-    float drag = n2(vec2(tooth*.29,p.y*2.1));
-    float phase = tau*(tooth+.045*drag+.022*n2(p*vec2(11.0,3.2)));
-    float depth = .75+.32*n2(vec2(tooth*.73,p.y*3.5));
-    return depth*(.00064*cos(phase)+.00016*cos(phase*2.0+.6));
+    float tooth = p.x*48.2;
+    float drift = .64*(n2(vec2(tooth*.17,3.8))-.5)
+                 +.29*(n2(vec2(tooth*.46,7.3))-.5);
+    float bow = .56*(n2(p*vec2(2.5,1.71)+5.3)-.5)
+               +.29*(n2(p*vec2(5.3,3.2)+12.7)-.5);
+    float track = tooth+drift+bow;
+    float drag = n2(vec2(track*.41,p.y*2.7));
+    float liftA = p.y+.29+.087*(n2(vec2(p.x*3.7,1.8))-.5);
+    float liftB = p.y-.58+.135*(n2(vec2(p.x*2.6,8.3))-.5);
+    float passA = smoothstep(-.038,.031,liftA);
+    float passB = smoothstep(-.045,.028,liftB);
+    float pressure = 1.0-.64*exp(-abs(liftA)*29.0)
+                        -.52*exp(-abs(liftB)*24.0);
+    track += .115*drag+.19*passA-.24*passB;
+    float phase = tau*track;
+    float toothDepth = .53+.64*n2(vec2(tooth*.79,p.y*2.8));
+    float broken = n2(p*vec2(127.0,68.0));
+    float crest = cos(phase)+.17*cos(phase*2.0+.6);
+    return .000344*pressure*toothDepth*crest*(.78+.39*broken);
 }
 
 float surface(vec2 p) {
-    return furrow(p)+.0011*n2(p*32.0)
-                     +.00045*n2(p*119.0)
-                     +.00019*n2(p*291.0);
+    return furrow(p)+.00097*n2(p*29.0)
+                     +.00037*n2(p*117.0)
+                     +.00021*n2(p*267.0);
 }
 
 void main() {
     vec2 p = uv*2.0-1.0;
-    vec2 e = vec2(.0016,0.0);
+    vec2 e = vec2(.00165,0.0);
     float z = surface(p);
-    float sx = (surface(p+e)-surface(p-e))/.0032;
-    float sy = (surface(p+e.yx)-surface(p-e.yx))/.0032;
+    float sx = (surface(p+e)-surface(p-e))/.0033;
+    float sy = (surface(p+e.yx)-surface(p-e.yx))/.0033;
 
-    vec2 cell = p*88.0;
+    vec2 cell = p*103.0;
     vec2 id = floor(cell);
-    vec2 q = fract(cell)-.25-.5*h22(id);
+    vec2 q = fract(cell)-.23-.54*h22(id);
     float seed = h21(id+21.8);
-    float r = length(q*vec2(1.0,1.35));
-    float chip = step(.88,seed)*(1.0-smoothstep(.03,.25,r));
-    float thrown = step(.88,seed)*
-        (1.0-smoothstep(.03,.22,length((q-vec2(.23,.06))*vec2(.63,1.4))));
-    sx -= chip*q.x*3.8;
-    sy -= chip*q.y*4.2;
+    float radius = .105+.157*h21(id+4.3);
+    float r = length(q*vec2(1.0,1.23));
+    float chip = step(.84,seed)*(1.0-smoothstep(.012,radius,r));
+    float thrown = step(.84,seed)*(1.0-smoothstep(.01,radius,
+                         length((q-vec2(.18,.055))*vec2(.72,1.4))));
+    sx -= chip*q.x*4.2;
+    sy -= chip*q.y*4.6;
 
     vec2 toward = vec2(-.955,-.296);
     float horizon = 0.0;
-    for (int i=1;i<=4;++i) {
-        float d = float(i)*.0029;
+    for (int i=1;i<=3;++i) {
+        float d = float(i)*.0031;
         horizon = max(horizon,(surface(p+toward*d)-z)/d);
     }
-    float occlusion = smoothstep(.13,.39,horizon);
+    float occlusion = smoothstep(.105,.32,horizon);
     float grain = h21(gl_FragCoord.xy);
-    float body = .5+.23*(n2(p*5.1)-.5)
-                   +.18*(n2(p*23.0)-.5)
-                   +.22*(n2(p*173.0)-.5)
-                   +.37*(grain-.5)+chip*.18-thrown*.27;
+    float body = .5+.25*(n2(p*5.1)-.5)
+                   +.19*(n2(p*24.0)-.5)
+                   +.26*(n2(p*173.0)-.5)
+                   +.42*(grain-.5)+chip*.23-thrown*.24;
     frag = vec4(clamp(vec2(sx,sy)*.74+.5,0.0,1.0),
                 clamp(body,0.0,1.0),occlusion);
 }
@@ -75,8 +93,6 @@ float box(vec2 p,float b,float r) {
     return min(max(d.x,d.y),0.0)+length(max(d,0.0))-r;
 }
 
-// The ash is the reference plane. The rim stands 5 mm above it.
-// In the unforeshortened image a vertical unit projects .625 units.
 vec2 rimPoint(vec2 a) {
     return unturn(a-vec2(0.0,.02840));
 }
@@ -109,7 +125,6 @@ void main() {
     float foot = box(bottom,1.057,.034);
     float aa = max(.00035,fwidth(outer)*.66);
 
-    // Old boards, planed along the length of the room.
     vec2 floorP = bottom;
     vec2 wood = floorP*vec2(1.6,31.0);
     wood.y += 1.35*n2(floorP*1.26)+.43*n2(floorP*4.6);
@@ -126,11 +141,10 @@ void main() {
     float contact = smoothstep(-.009,.083,foot);
     vec3 c = vec3(.00265,.00202,.00173);
     vec3 boardLight = vec3(.030,.0185,.0114)
-                    * (.28+.91*fibre+.12*ring)*(.99-.63*joint);
+                    *(.28+.91*fibre+.12*ring)*(.99-.63*joint);
     c += boardLight*reach*(.16+1.37*spill)*(.19+.81*penumbra)
-       * (.32+.68*contact);
+       *(.32+.68*contact);
 
-    // Sweep the rounded cross section down to the floor.
     float side = min(outer,foot);
     for (int i=1;i<5;++i) {
         float u = float(i)*.2;
@@ -147,24 +161,21 @@ void main() {
     float leftSoft = exp(-1.22*(top.y+.30)*(top.y+.30));
     float farSoft = exp(-1.17*(top.x+.73)*(top.x+.73));
     float nearSoft = exp(-1.54*(top.x+.85)*(top.x+.85));
-
     float depth = clamp(outer/.07954,0.0,1.0);
     float polish = .52*n2(top*vec2(4.0,58.0))
                   +.31*n2(top*vec2(12.0,116.0))
                   +.17*n2(top*vec2(28.0,326.0));
     vec3 wall = vec3(.0052,.00365,.0030)
-              * (.73+.47*polish+.34*proximity);
-    float reflected = (.18+.82*nearSoft)*nearSide
-                     +1.4*left*leftSoft;
+              *(.73+.47*polish+.34*proximity);
+    float reflected = (.18+.82*nearSoft)*nearSide+1.4*left*leftSoft;
     wall += vec3(.025,.0148,.0096)*reflected
-          * (.31+.69*exp(-18.0*(depth-.27)*(depth-.27)))
-          * (.87+.24*polish);
+          *(.31+.69*exp(-18.0*(depth-.27)*(depth-.27)))
+          *(.87+.24*polish);
     wall *= .44+.56*smoothstep(.0,.024,-foot);
     wall += vec3(.023,.012,.0065)*nearSoft
-          * (1.0-smoothstep(.0,.006,abs(foot+.009)));
+          *(1.0-smoothstep(.0,.006,abs(foot+.009)));
     c = mix(c,wall,1.0-smoothstep(-aa,aa,side));
 
-    // The inner face is visible across the back of the box.
     float inside = box(p,1.0,.015);
     float backWall = (1.0-smoothstep(-aa,aa,inner))
                     *smoothstep(-aa,aa,inside);
@@ -174,8 +185,6 @@ void main() {
     returnWall *= .68+.32*smoothstep(.0,.008,inside);
     c = mix(c,returnWall,backWall);
 
-    // A rolled lip catches a broad image of the lamp. The exposed
-    // undercoat follows islands of wear along the crown.
     float crown = min(-outer,inner);
     float roundness = 1.0-smoothstep(.0,.018,max(.0,crown));
     float spec = exp(-.5*pow(abs(outer+.013)/.009,2.0));
@@ -190,7 +199,6 @@ void main() {
              *(.29+.46*spec+.25*insideSpec)*(.88+.23*waviness);
     lacquer += vec3(.025,.015,.0084)*proximity
              *(.28+.72*spec)*(.39+.61*roundness);
-
     float cornerWear = smoothstep(.89,1.045,min(abs(top.x),abs(top.y)));
     float abrasion = .58*n2(top*3.7+8.2)
                     +.27*n2(vec2(along*13.7,outer*32.0))
@@ -236,30 +244,6 @@ void main() {
 }
 `;
 
-const THREAD_V = `#version 300 es
-precision highp float;
-precision highp int;
-layout(location=0) in vec4 pos;
-layout(location=1) in vec2 light;
-out vec4 fibre;
-void main() {
-    gl_Position = vec4(pos.xy,0.0,1.0);
-    fibre = vec4(pos.zw,light);
-}
-`;
-
-const THREAD_F = `#version 300 es
-precision highp float;
-precision highp int;
-in vec4 fibre;
-out vec4 frag;
-void main() {
-    float u = fibre.x;
-    float profile = max(.0,exp(-4.25*u*u)-.01427);
-    float density = fibre.y*profile;
-    frag = vec4(density,density*fibre.z,density*fibre.w,0.0);
-}
-`;
 
 const FINISH = HEAD+GEOMETRY+`
 in vec2 uv;
@@ -276,11 +260,11 @@ uniform float texel;
 
 float relief(vec2 m) {
     float d = 1.0-m.x;
-    float trough = 1.0-smoothstep(.16,.68,d);
-    float bank = 1.0-smoothstep(.0,.245,abs(d-.66));
-    float cord = 1.0-smoothstep(.015,.295,d);
+    float trough = 1.0-smoothstep(.18,.71,d);
+    float bank = 1.0-smoothstep(.0,.302,abs(d-.687));
+    float cord = 1.0-smoothstep(.015,.341,d);
     float burnt = smoothstep(.48,.66,m.y);
-    return -.0105*trough+.0041*bank+(.0092+.0016*burnt)*cord;
+    return -.0093*trough+.00265*bank+(.0088+.0013*burnt)*cord;
 }
 
 vec3 ash(vec2 p,vec2 st,float edge,float aa) {
@@ -288,20 +272,19 @@ vec3 ash(vec2 p,vec2 st,float edge,float aa) {
     vec2 m = texture(marks,st).rg;
     float grain = base.b-.5;
     float d = 1.0-m.x;
-    float press = 1.0-smoothstep(.39,.86,d);
+    float press = 1.0-smoothstep(.40,.86,d);
     float burnt = smoothstep(.48,.65,m.y);
     float grit = h21(floor((p+1.0)*672.0));
     float broken = n2(p*187.0);
-    float irregular = grain*.14+(broken-.5)*.065;
-    float powder = 1.0-smoothstep(.177,.253,d+irregular);
-    float stray = smoothstep(.905,.99,grit)
-                *(1.0-smoothstep(.25,.58,d))*(1.0-powder);
-    powder = max(powder,stray*.92);
-
-    float rope = burnt*(1.0-smoothstep(.129,.202,
-                             d+.37*irregular));
+    float crumble = n2(p*57.0+31.7);
+    float irregular = grain*.12+(broken-.5)*.054;
+    float powder = 1.0-smoothstep(.222,.308,d+irregular);
+    float stray = smoothstep(.898,.99,grit)
+                *(1.0-smoothstep(.28,.61,d))*(1.0-powder);
+    powder = max(powder,stray*.91);
+    float rope = burnt*(1.0-smoothstep(.139,.211,d+.37*irregular));
     vec2 slope = (base.rg-.5)/.74;
-    slope *= 1.0-.91*press;
+    slope *= 1.0-.88*press;
     float low = 0.0;
     if (m.x>.003) {
         vec2 e = vec2(texel,0.0);
@@ -309,11 +292,16 @@ vec3 ash(vec2 p,vec2 st,float edge,float aa) {
         float r = relief(texture(marks,st+e).rg);
         float b = relief(texture(marks,st-e.yx).rg);
         float t = relief(texture(marks,st+e.yx).rg);
-        slope += vec2(r-l,t-b)/max(.00001,4.0*texel);
+        vec2 pushed = vec2(r-l,t-b)/max(.00001,4.0*texel);
+        float bank = smoothstep(.33,.59,d)*(1.0-smoothstep(.79,.99,d));
+        float intact = smoothstep(.19,.71,.67*crumble+.33*broken);
+        pushed *= 1.0-bank*(.74-.63*intact);
+        slope += pushed;
+        slope += bank*vec2(broken-.5,grit-.5)*.23;
         float z = relief(m);
         float high = relief(texture(marks,st-vec2(.0055,.0016)).rg);
         low = smoothstep(.001,.0065,high-z-.0021);
-        slope += (vec2(grit,broken)-.5)*(.16*press+.32*powder);
+        slope += (vec2(grit,broken)-.5)*(.14*press+.26*powder);
         slope *= 1.0-.69*rope;
         low *= 1.0-.91*rope;
     }
@@ -327,9 +315,8 @@ vec3 ash(vec2 p,vec2 st,float edge,float aa) {
     float lamp = 3.16/(2.08+dist2);
     float nearLamp = 1.0-smoothstep(.0,2.4,p.x+1.0);
     float shadow = (1.0-(.39+.21*nearLamp)*base.a*(1.0-press))
-                  *(1.0-.66*low);
+                  *(1.0-.59*low);
 
-    // The finite lamp makes a penumbra behind both inner walls.
     float wallX = .04545*max(0.0,-ray.x)/max(.04,ray.z);
     float wallY = .04545*max(0.0,-ray.y)/max(.04,ray.z);
     float litX = smoothstep(.35*wallX-.009,1.44*wallX+.013,p.x+1.0);
@@ -337,15 +324,14 @@ vec3 ash(vec2 p,vec2 st,float edge,float aa) {
     float rim = smoothstep(.0,.021,-edge);
     shadow *= (.19+.81*litX*litY)*(.66+.34*rim);
 
-    vec3 albedo = vec3(.89,.855,.798)*(1.0+grain*.34);
-    vec3 incense = mix(vec3(.206,.147,.063),vec3(.302,.226,.103),
-                       clamp(.49+grain+(.5-grit)*.47,.0,1.0));
-    float charred = burnt*(1.0-smoothstep(.209,.274,d+irregular*.64));
+    vec3 albedo = vec3(.89,.855,.798)*(1.0+grain*.37);
+    vec3 incense = mix(vec3(.167,.096,.037),vec3(.273,.173,.070),
+                       clamp(.49+grain+(.5-grit)*.43,.0,1.0));
+    float charred = burnt*(1.0-smoothstep(.221,.287,d+irregular*.64));
     vec3 coal = vec3(.053,.034,.022)*(.78+.44*broken);
     albedo = mix(albedo,incense,powder);
     albedo = mix(albedo,coal,charred);
-    vec3 spent = vec3(1.24,1.21,1.155)
-               *(.925+.15*broken+.19*grain);
+    vec3 spent = vec3(1.24,1.21,1.155)*(.925+.15*broken+.19*grain);
     albedo = mix(albedo,spent,rope);
 
     vec2 source = p-startAt.xy;
@@ -357,17 +343,15 @@ vec3 ash(vec2 p,vec2 st,float edge,float aa) {
     vec3 bounce = vec3(.086,.083,.081)*(.74+.26*rim)
                 *(.89+.25*nearLamp);
     bounce *= 1.0-.23*press-.16*low;
-    vec3 direct = vec3(1.0,.844,.681)*lamp
-                *(.091+1.63*facing)*shadow;
+    vec3 direct = vec3(1.0,.844,.681)*lamp*(.091+1.63*facing)*shadow;
     vec3 c = albedo*(bounce+direct);
-    // Scattering inside the porous rope fills its own small shadows.
     vec3 ropeLight = spent*(bounce*1.54+vec3(1.0,.884,.754)
                  *lamp*(.15+1.39*ray.z)*(.52+.48*litX*litY));
     c = mix(c,ropeLight,.68*rope);
     vec3 bisector = ray+vec3(0.0,-.53,.848);
     bisector *= inversesqrt(max(.0001,dot(bisector,bisector)));
     float sheen = pow(max(0.0,dot(normal,bisector)),26.0);
-    c += vec3(.088,.071,.049)*sheen*press*(1.0-powder)*lamp;
+    c += vec3(.057,.047,.033)*sheen*press*(1.0-powder)*lamp;
     c += first*vec3(.113,.034,.005)*(.65+.35*sin(moment.x*1.47))
        *(1.0-smoothstep(.002,.016,hole));
 
@@ -376,21 +360,21 @@ vec3 ash(vec2 p,vec2 st,float edge,float aa) {
     if (fire.z>.0001 && rr<.125) {
         vec2 axis = vec2(cos(fire.w),sin(fire.w));
         vec2 f = vec2(dot(v,axis),dot(v,vec2(-axis.y,axis.x)));
-        float ember = length(vec2((f.x+.004)*.87,f.y));
-        float core = 1.0-smoothstep(.013-aa,.0185+aa,
-                                    ember+.003*(broken-.5));
-        float lip = 1.0-smoothstep(.002,.014,length(vec2(f.x-.006,f.y*.88)));
-        float breath = 1.0+.043*sin(moment.x*6.1)+.024*sin(moment.x*9.7);
+        float ember = length(vec2((f.x+.003)*.87,f.y));
+        float scallop = .0041*(n2(p*131.0)-.5)+.0017*(broken-.5);
+        float core = 1.0-smoothstep(.012-aa,.0185+aa,ember+scallop);
+        float front = smoothstep(-.013,.009,f.x);
+        float crust = .68+.32*n2(p*119.0+4.3);
+        float breath = 1.0+.035*sin(moment.x*6.1)+.019*sin(moment.x*9.7);
         float flux = fire.z*breath;
         vec3 toCoal = vec3(-v,.019);
         toCoal *= inversesqrt(max(.00001,dot(toCoal,toCoal)));
         float receive = max(.0,dot(normal,toCoal));
-        float incident = .0039/(rr+.00087)
-                       *(.245+.755*receive)
+        float incident = .0039/(rr+.00087)*(.245+.755*receive)
                        *(1.0-smoothstep(.035,.115,rr));
         c += albedo*vec3(1.0,.245,.035)*flux*incident;
-        vec3 hot = vec3(1.84,.078,.009)*(.63+.67*broken)
-                 +vec3(5.4,2.04,.43)*lip;
+        vec3 hot = mix(vec3(1.17,.057,.009),
+                       vec3(3.53,.74,.115),front)*crust;
         c = mix(c,hot*flux,core*min(1.0,fire.z*3.0));
     }
     return c;
@@ -420,8 +404,6 @@ void main() {
         c += point*vec3(5.2,1.14,.10)*sparkAt.w;
     }
 
-    // Integrate the side-lit sheets in linear light. The bed can be
-    // brighter than the smoke while the room behind it is nearly black.
     vec3 veil = texture(air,uv).rgb;
     float depth = min(3.2,veil.r*1.85);
     vec3 cool = vec3(.36,.457,.553);
@@ -454,11 +436,12 @@ void main() {
 
 export default function picture(S) {
     const gl = S.gl;
-    const bedPass = program(gl, SCREEN, BED, 'write / pressed ash');
-    const roomPass = program(gl, SCREEN, ROOM, 'write / lacquer');
-    const stampPass = program(gl, STAMP_V, STAMP_F, 'write / impressions');
-    const threadPass = program(gl, THREAD_V, THREAD_F, 'write / smoke');
-    const finish = program(gl, SCREEN, FINISH, 'write / lamp');
+    const bedPass = program(gl,SCREEN,BED,'write / pressed ash');
+    const roomPass = program(gl,SCREEN,ROOM,'write / lacquer');
+    const stampPass = program(gl,STAMP_V,STAMP_F,'write / impressions');
+    const calm = S.calm ? .55 : 1;
+    const plume = smoke(gl,calm);
+    const finish = program(gl,SCREEN,FINISH,'write / lamp');
 
     const N = 1024;
     const opts = {
@@ -471,7 +454,6 @@ export default function picture(S) {
     let cx, cy, spanX, spanY, co, si, scale;
     let lastW = 0, lastH = 0, lastTall = false;
     const tilt = .8480481;
-    const lift = .5299193;
 
     function plain() {
         gl.disable(gl.BLEND);
@@ -537,7 +519,7 @@ export default function picture(S) {
     }
 
     function dab(x,y,w,k) {
-        if (count === capacity) work();
+        if (count===capacity) work();
         let j = count++*4;
         stamps[j++] = x;
         stamps[j++] = y;
@@ -569,49 +551,11 @@ export default function picture(S) {
         gl.disable(gl.SCISSOR_TEST);
     }
 
-    // Four material lines across a single sheet. Birth times are shared
-    // so the separation of adjacent lines measures transverse stretch.
-    const strands = 4;
-    const length = 672;
-    const total = length*strands;
-    const step = 1/60;
-    const life = 10.6;
-    const calm = S.calm ? .55 : 1;
-    const x = new Float32Array(total);
-    const y = new Float32Array(total);
-    const z = new Float32Array(total);
-    const vx = new Float32Array(total);
-    const vy = new Float32Array(total);
-    const px = new Float32Array(total);
-    const py = new Float32Array(total);
-    const radius = new Float32Array(total);
-    const height = new Float32Array(length);
-    const age = new Float32Array(length);
-    const energy = new Float32Array(length);
-    const group = new Uint32Array(length);
-
-    let head = 0, alive = 0, serial = 1;
-    let emitting = false, clock = 0, elapsed = 0;
-    let oldX = 0, oldY = 0, oldHeat = 0;
-
-    // A separate strip begins after each break in combustion.
-    const vertices = new Float32Array((total+strands)*12);
-    const starts = new Int32Array(total);
-    const sizes = new Int32Array(total);
-    const smokeVAO = gl.createVertexArray();
-    const smokeBuffer = gl.createBuffer();
-    gl.bindVertexArray(smokeVAO);
-    gl.bindBuffer(gl.ARRAY_BUFFER,smokeBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER,vertices.byteLength,gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0,4,gl.FLOAT,false,24,0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,16);
-    gl.bindVertexArray(null);
+    let ceiling = 0, column = 0;
 
     function resize(v) {
-        const same = room && room.w === v.pw && room.h === v.ph
-            && lastW === v.w && lastH === v.h && lastTall === v.tall;
+        const same = room && room.w===v.pw && room.h===v.ph
+            && lastW===v.w && lastH===v.h && lastTall===v.tall;
         view = v;
         if (same) return;
         lastW = v.w;
@@ -627,12 +571,15 @@ export default function picture(S) {
         scale = Math.max(1,scale);
         spanX = v.w/scale;
         spanY = v.h/(scale*tilt);
+        ceiling = (.945-cy)*spanY*tilt;
+        column = Math.max(.27,ceiling-tilt*1.055);
+        plume.shape(ceiling,column);
 
         if (room) room.free();
         if (air) air.free();
         room = target(gl,v.pw,v.ph,opts);
-        air = target(gl,Math.max(1,Math.ceil(v.pw*.68)),
-                       Math.max(1,Math.ceil(v.ph*.68)),opts);
+        air = target(gl,Math.max(1,Math.ceil(v.pw*.75)),
+                       Math.max(1,Math.ceil(v.ph*.75)),opts);
         plain();
         room.bind();
         roomPass.use();
@@ -648,300 +595,23 @@ export default function picture(S) {
         return { x: co*u+si*v, y: co*v-si*u };
     }
 
-    function push(a,b,dx,dy) {
-        const u = (a/view.w-cx)*spanX;
-        const v = (1-b/view.h-cy)*spanY*tilt;
-        const ux = dx/scale, uy = -dy/scale;
-        const speed = Math.sqrt(ux*ux+uy*uy);
-        const gain = calm*Math.min(4.2,.33/Math.max(.001,speed));
-        for (let j=0;j<alive;j++) {
-            const k = (head+length-1-j)%length;
-            const free = Math.min(1,height[k]*5);
-            for (let f=0;f<strands;f++) {
-                const i = k+f*length;
-                const rx = x[i]-u;
-                const ry = y[i]+height[k]*lift+z[i]*tilt-v;
-                const rr = rx*rx+ry*ry;
-                if (rr>.34) continue;
-                const influence = gain*Math.exp(-rr*17)*free;
-                const dot = (rx*ux+ry*uy)/(.018+rr);
-                vx[i] += influence*(ux-.64*rx*dot);
-                vy[i] += influence*(uy-.64*ry*dot);
-            }
-        }
-    }
-
-    function release(a,b,heat) {
-        const k = head;
-        age[k] = 0;
-        height[k] = 0;
-        energy[k] = heat;
-        group[k] = serial;
-        for (let f=0;f<strands;f++) {
-            const i = k+f*length;
-            const s = (f-1.5)/1.5;
-            x[i] = a+s*.0033;
-            y[i] = b;
-            z[i] = s*.0012;
-            vx[i] = 0;
-            vy[i] = 0;
-        }
-        head = (head+1)%length;
-        if (alive<length) alive++;
-    }
-
     function ease(a) {
         a = Math.max(0,Math.min(1,a));
         return a*a*(3-2*a);
     }
 
-    function advance(dt,moveX,moveY) {
-        clock += dt;
-        const t = clock*calm;
-        const damp = Math.exp(-dt*2.65);
-        const roomWind = view.tall ? -.038 : -.118;
-        const slow = Math.sin(t*.61);
-        const crossWind = Math.sin(t*.37+1.6);
-        const big = 7.67945;
-        const small = 19.74715;
-
-        for (let j=0;j<alive;j++) {
-            const k = (head+length-1-j)%length;
-            const a = age[k]+dt;
-            age[k] = a;
-
-            // 9 cm/s at release, approaching 4 cm/s aloft.
-            // At ten seconds h is 4.74 units. The air carries the
-            // sheet another .60 units away across the tray.
-            const h = height[k];
-            const rise = .363636+.454545*Math.exp(-.405*a);
-            height[k] = h+dt*rise;
-            const free = ease(h/.62);
-            const middle = ease((h-.88)/1.15);
-            const upper = ease((h-2.52)/1.28);
-            const follow = group[k] === serial && emitting
-                ? Math.exp(-2.8*h*h) : 0;
-            const breeze = roomWind*(.27*free+.73*middle);
-            const sway = calm*middle*(.139*Math.sin(t*.71-h*2.26)
-                       +.047*Math.sin(t*.43-h*1.38+.7));
-            const carrying = .021*free+.074*middle;
-            const diffusion = .0015*free+.009*middle+.031*upper;
-            const strength = calm*(.012*middle+.988*upper);
-
-            for (let f=0;f<strands;f++) {
-                const i = k+f*length;
-                const side = (f-1.5)/1.5;
-                const u = x[i];
-                const v = h+y[i]*.31;
-                const w = z[i];
-
-                // Partial derivatives of two stream functions. The
-                // large rolls travel upward more slowly than the smoke.
-                const A = big*(u+.28*w)+.49*t;
-                const B = big*(v-.116*t)+.63;
-                const C = small*(.84*u+.5426*v+.40*w)-1.31*t;
-                const D = small*(.84*v-.5426*u-.071*t)+1.19;
-                const sa = Math.sin(A), ca = Math.cos(A);
-                const sb = Math.sin(B), cb = Math.cos(B);
-                const sc = Math.sin(C), cc = Math.cos(C);
-                const sd = Math.sin(D), cd = Math.cos(D);
-                const curlX = .224*sa*cb+.067*(.5426*cc*sd+.84*sc*cd);
-                const curlY = -.224*ca*sb-.067*(.84*cc*sd-.5426*sc*cd);
-
-                x[i] = u+moveX*follow+dt*(
-                    breeze+sway+.012*slow*free+strength*curlX
-                    +side*diffusion+vx[i]);
-                y[i] += moveY*follow+dt*(
-                    strength*curlY*lift+vy[i]);
-                z[i] = w+dt*(carrying+.009*crossWind*free
-                    +strength*.082*(sa*sb+cc*sd)
-                    +side*diffusion*.63);
-                vx[i] *= damp;
-                vy[i] *= damp;
-            }
-        }
-        while (alive && age[(head+length-alive)%length]>=life) alive--;
+    function push(a,b,dx,dy) {
+        plume.push((a/view.w-cx)*spanX,(1-b/view.h-cy)*spanY*tilt,dx/scale,-dy/scale);
     }
 
+    // The ember in the plane of the screen, where the smoke lives.
     function tick(dt,s) {
         const e = s.ember;
-        const heat = e ? Math.max(0,e.heat) : 0;
-        const a = heat ? co*e.x-si*e.y : oldX;
-        const b = heat ? (si*e.x+co*e.y)*tilt : oldY;
-        if (heat && (!emitting || (a-oldX)**2+(b-oldY)**2>.055)) {
-            serial++;
-            oldX = a;
-            oldY = b;
-            oldHeat = heat;
-            release(a,b,heat);
-        }
-        emitting = heat>0;
-        const duration = Math.max(.000001,dt);
-        const dx = (a-oldX)/duration;
-        const dy = (b-oldY)/duration;
-        let remaining = Math.max(0,dt);
-        while (remaining>.0000001) {
-            const delta = Math.min(remaining,step-elapsed);
-            if (alive) advance(delta,dx*delta,dy*delta);
-            else clock += delta;
-            elapsed += delta;
-            remaining -= delta;
-            if (elapsed>=step-.0000001) {
-                elapsed = 0;
-                if (emitting) {
-                    const f = 1-remaining/duration;
-                    release(oldX+(a-oldX)*f,oldY+(b-oldY)*f,
-                            oldHeat+(heat-oldHeat)*f);
-                }
-            }
-        }
-        oldX = a;
-        oldY = b;
-        oldHeat = heat;
+        plume.tick(dt,co*e.x-si*e.y,(si*e.x+co*e.y)*tilt,Math.max(0,e.heat));
     }
 
     function ribbon() {
-        air.bind();
-        clear();
-        if (alive<2) return;
-        const sx = 2/spanX;
-        const sy = 2/(spanY*tilt);
-        const offsetX = 2*cx-1, offsetY = 2*cy-1;
-        const minWidth = 1.57*spanX/air.w;
-        let n = 0, runs = 0;
-
-        // Project once, then use the same positions for every tangent
-        // and for the measured separation across the sheet.
-        for (let j=0;j<alive;j++) {
-            const k = (head+length-1-j)%length;
-            const h = height[k];
-            for (let f=0;f<strands;f++) {
-                const i = k+f*length;
-                px[i] = x[i];
-                py[i] = y[i]+h*lift+z[i]*tilt;
-            }
-        }
-
-        for (let f=0;f<strands;f++) {
-            const base = f*length;
-            let prevNx = -1, prevNy = 0;
-            let first = n;
-            let previousGroup = 0;
-            for (let j=0;j<alive;j++) {
-                const k = (head+length-1-j)%length;
-                const i = base+k;
-                const g = group[k];
-                const h = height[k];
-                const a = age[k];
-                const u = px[i], v = py[i];
-                if (g!==previousGroup) {
-                    if (n-first>=24) {
-                        starts[runs] = first/6;
-                        sizes[runs++] = (n-first)/6;
-                    }
-                    first = n;
-                    previousGroup = g;
-                    prevNx = -1;
-                    prevNy = 0;
-                }
-
-                let b = (k+1)%length;
-                let d = (k+length-1)%length;
-                if (!j || group[b]!==g) b = k;
-                if (j===alive-1 || group[d]!==g) d = k;
-                let b2 = (b+1)%length;
-                let d2 = (d+length-1)%length;
-                if (j<2 || b===k || group[b2]!==g) b2 = b;
-                if (j+2>=alive || d===k || group[d2]!==g) d2 = d;
-
-                const tx = px[base+d2]-px[base+b2];
-                const ty = py[base+d2]-py[base+b2];
-                const ds = Math.sqrt(tx*tx+ty*ty);
-                let nx = prevNx, ny = prevNy;
-                if (ds>.000025) {
-                    nx = -ty/ds;
-                    ny = tx/ds;
-                    if (nx*prevNx+ny*prevNy<0) {
-                        nx = -nx;
-                        ny = -ny;
-                    }
-                }
-                prevNx = nx;
-                prevNy = ny;
-
-                const lo = f ? i-length : i;
-                const hi = f<strands-1 ? i+length : i;
-                const div = f===0 || f===strands-1 ? 1 : .5;
-                const acrossX = (px[hi]-px[lo])*div;
-                const acrossY = (py[hi]-py[lo])*div;
-                const separation = Math.abs(acrossX*nx+acrossY*ny);
-                const physical = Math.sqrt(acrossX*acrossX+
-                    acrossY*acrossY+(z[hi]-z[lo])**2*div*div);
-                const middle = ease((h-1.04)/1.29);
-                const upper = ease((h-2.49)/1.39);
-                const ageSpan = Math.max(step,age[d2]-age[b2]);
-                const nominal = ageSpan*(lift*(.363636+
-                    .454545*Math.exp(-.405*a))+.068*middle);
-                const stretch = Math.max(.43,Math.min(5.0,
-                    ds/Math.max(.00001,nominal)));
-                const edgeOn = Math.min(1,separation/Math.max(.002,physical));
-                const thickness = .0076+.0033*h+.008*middle+.024*upper;
-                const spread = Math.min(.31,separation*1.47);
-                let width = Math.max(minWidth,
-                    thickness/Math.sqrt(stretch)+spread);
-                if (b!==k) width = .72*width+.28*radius[base+b];
-                radius[i] = width;
-
-                const fade = 1-ease((a-7.17)/3.17);
-                const tornEnd = b===k && (j || !emitting)
-                    ? 0 : d===k ? 0 : 1;
-                const mass = .00182+.0015*middle+.0023*upper;
-                const catchLight = .77+.34*(1-edgeOn);
-                let density = energy[k]*mass*fade*catchLight/
-                    (Math.max(.0001,width)*Math.pow(stretch,.72));
-                density *= .99-.29*upper;
-                if (f===0 || f===3) density *= .77;
-                density = Math.min(.31,density)*tornEnd;
-
-                const lamp = Math.min(1,Math.max(0,
-                    .54-.12*u-.052*h-.19*(f-1.5)
-                    +.17*(1-edgeOn)+.09*nx));
-                const warmth = energy[k]*Math.exp(-h*11.8);
-
-                // Extend the youngest cross section to the live coal.
-                // All older sections have already received the same
-                // displacement, decaying smoothly with height.
-                const anchor = !j && emitting && g===serial;
-                const centerX = anchor ? oldX+(f-1.5)*.0022 : u;
-                const centerY = anchor ? oldY : v;
-                for (let side=-1;side<=1;side+=2) {
-                    vertices[n++] = (centerX+side*nx*width)*sx+offsetX;
-                    vertices[n++] = (centerY+side*ny*width)*sy+offsetY;
-                    vertices[n++] = side;
-                    vertices[n++] = density;
-                    vertices[n++] = lamp;
-                    vertices[n++] = warmth;
-                }
-            }
-            if (n-first>=24) {
-                starts[runs] = first/6;
-                sizes[runs++] = (n-first)/6;
-            }
-        }
-
-        if (!runs) return;
-        threadPass.use();
-        gl.bindVertexArray(smokeVAO);
-        gl.bindBuffer(gl.ARRAY_BUFFER,smokeBuffer);
-        gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices,0,n);
-        gl.enable(gl.BLEND);
-        gl.blendEquation(gl.FUNC_ADD);
-        gl.blendFunc(gl.ONE,gl.ONE);
-        for (let i=0;i<runs;i++) {
-            gl.drawArrays(gl.TRIANGLE_STRIP,starts[i],sizes[i]);
-        }
-        gl.disable(gl.BLEND);
-        gl.bindVertexArray(null);
+        plume.draw(air,{ sx:2/spanX, sy:2/(spanY*tilt), ox:2*cx-1, oy:2*cy-1, px:air.w/spanX });
     }
 
     function bind(unit,t,location) {

@@ -32,8 +32,6 @@ mat2 turn(float a) {
 }
 `;
 
-// Reflectance and slope are independent. A worn edge only catches
-// the sun when an image of the sun actually crosses it.
 const stoneSource = head + ground + `
 in vec2 uv;
 out vec4 frag;
@@ -115,8 +113,6 @@ void main() {
     vec3 rock=vec3(1.045,1.012,.944)*value;
     rock+=vec3(.046,.014,-.044)*(tile.y-.5+bed-.5);
 
-    // Dust fills the shallow joints. Moss grows in separate cushions
-    // where water stays in the deeper ones.
     float wet=n2(p*12.+41.);
     float clump=n2(p*38.+vec2(13.,6.));
     float mossField=.39*wetness+.23*wet+.19*clump+.12*tile.w+.07*grit;
@@ -139,7 +135,6 @@ void main() {
     slope+=.055*tile.z*worn;
     slope=mix(slope,-.64*ridge+.33*(grain-.5),tuft);
 
-    // A single turned block, worn on the inside by the water.
     float rr=r+.0014*(coarse-.5)+.00065*(grit-.5);
     float outer=1.-smoothstep(.2185,.2205,rr);
     float az=v.y/max(r,.001);
@@ -220,8 +215,8 @@ void main() {
 }
 `;
 
-// Integrate the visible chord over the aperture. The intersection
-// is removed before averaging, even for the last thread of sunlight.
+// The aperture averages the visible chord, including the intersection
+// of the two limbs. No separate crescent approximation is needed.
 const spotFragment = head + `
 in vec2 disc;
 flat in vec3 spec;
@@ -248,7 +243,7 @@ void main() {
         amount*=dy/max(.00001,3.14159265*radius*radius);
     }
     float flux=amount*spec.y;
-    frag=vec4(flux*.205,flux*spec.z*.205,0.,0.);
+    frag=vec4(flux*.125,flux*spec.z*.125,0.,0.);
 }
 `;
 
@@ -272,8 +267,6 @@ vec2 treeAt(vec2 p) {
         vec2(sin(18.*q.y+air.z),cos(13.*q.x-air.z));
 }
 
-// Three low sprays intercept a little of the open sky as well as
-// the direct light. Their penumbra is the width of the nearby sun.
 float leafShade(vec2 p,float a,float lengthwise,float width,float pen) {
     vec2 q=turn(a)*p;
     float t=q.x/lengthwise;
@@ -282,23 +275,26 @@ float leafShade(vec2 p,float a,float lengthwise,float width,float pen) {
     return 1.-smoothstep(-pen,pen,d);
 }
 
+// The nearest sprays interrupt both the open sky and the direct sun.
 float sprayShade(vec2 p) {
     float total=0.;
     for(int i=0;i<3;i++) {
         vec4 pose=sprays[i];
         vec2 q=turn(pose.z)*(p-pose.xy);
-        if(abs(q.x)<.265 && abs(q.y)<.173) {
+        q.x*=.746;
+        if(abs(q.x)<.27 && abs(q.y)<.173) {
             float pen=pose.w;
             float stem=abs(q.y-.085*q.x*q.x+.036*q.x);
-            float twig=(1.-smoothstep(.001,.006+pen,stem))
-                      *(1.-smoothstep(.183,.213,abs(q.x)));
-            float blades=leafShade(q-vec2(-.127,.037),-.88,.062,.025,pen);
+            float twig=(1.-smoothstep(.001,.007+pen,stem))
+                      *(1.-smoothstep(.205,.247,abs(q.x)));
+            float blades=leafShade(q-vec2(-.165,-.033),.91,.049,.021,pen);
+            blades=max(blades,leafShade(q-vec2(-.127,.037),-.88,.062,.025,pen));
             blades=max(blades,leafShade(q-vec2(-.066,-.042),.98,.059,.022,pen));
             blades=max(blades,leafShade(q-vec2(.008,.036),-.79,.052,.022,pen));
             blades=max(blades,leafShade(q-vec2(.067,-.046),1.08,.061,.026,pen));
             blades=max(blades,leafShade(q-vec2(.128,.028),-.73,.058,.024,pen));
             blades=max(blades,leafShade(q-vec2(.191,-.013),.24,.05,.019,pen));
-            total=max(total,max(.64*twig,blades));
+            total=max(total,max(.74*twig,blades));
         }
     }
     return total;
@@ -308,7 +304,7 @@ vec3 shadeAt(vec2 p,vec2 st) {
     float sky=n2(p*1.47+7.);
     float lower=(1.-smoothstep(.05,.48,st.y))*
                 (1.-smoothstep(.18,.76,st.x));
-    vec3 day=vec3(.185,.226,.268)*(.88+.18*sky-.24*lower);
+    vec3 day=vec3(.154,.196,.251)*(.88+.18*sky-.24*lower);
     float lift=1.+.34*(1.-smoothstep(.28,.73,st.y));
     vec3 night=vec3(.018,.023,.043)*(.83+.27*sky-.14*lower)*lift;
     float horizon=smoothstep(.67,1.07,st.y);
@@ -325,20 +321,22 @@ vec3 illumination(vec2 p,vec2 st,float slope) {
     float veil=smoothstep(.12,.78,n2(p*2.15+air.xy*6.));
     float localShade=sprayShade(p);
     vec3 sky=shadeAt(p,st)*(.935+.105*holes);
-    sky*=1.-localShade*(.135-.084*weather.y);
-    vec3 green=vec3(.173,.158,.036)*transmission
-        *(.28+.97*veil)*weather.z*(1.-.66*localShade);
+    sky*=1.-localShade*(.218-.167*weather.y);
+    vec3 green=vec3(.179,.164,.037)*transmission
+        *(.21+1.02*veil)*weather.z*(1.-.78*localShade);
 
-    vec2 energy=texture(sunMap,st).rg*4.87804878;
-    float shadow=(.68+.32*holes)*(1.-.82*localShade);
+    vec2 energy=texture(sunMap,st).rg*8.;
+    float shadow=(.74+.26*holes)*(1.-.89*localShade);
     float relief=clamp(1.+1.25*slope,.18,1.74);
     float tint=energy.y/max(.001,energy.x);
     float e=energy.x*shadow;
-    // A broad photographic shoulder leaves the individual overlaps visible.
-    float shoulder=min(e,1.65)+.78*(1.-exp(-max(0.,e-1.65)*1.28));
-    vec3 sunlight=mix(vec3(.515,.402,.254),
-                      vec3(.458,.484,.497),weather.w);
-    vec3 beam=(sunlight+vec3(.026,.023,.004)*tint)*shoulder;
+
+    // Keep the first overlaps additive. Roll off only the concentrated
+    // centres of clearings, leaving their scalloped edges intact.
+    float shoulder=min(e,2.12)+2.04*(1.-exp(-max(0.,e-2.12)*.49));
+    vec3 sunlight=mix(vec3(.785,.604,.365),
+                      vec3(.595,.627,.652),weather.w);
+    vec3 beam=(sunlight+vec3(.041,.032,.005)*tint)*shoulder;
     return sky+green+beam*relief;
 }
 
@@ -510,7 +508,6 @@ function ease(a, b, x) {
     return u * u * (3 - 2 * u);
 }
 
-// Fraction of the photosphere left between the two circular limbs.
 function solarArea(d) {
     const r = 1.064;
     if (d <= r - 1) return 0;
@@ -544,6 +541,7 @@ export default function picture(S) {
     const next = new Int16Array(N);
     const peaks = new Float32Array(N);
     const centres = new Uint8Array(N);
+    const knots = new Float32Array(BOUGHS * 6 * 7);
 
     function geometry(bytes, stride, second, usage) {
         const vao = gl.createVertexArray();
@@ -739,12 +737,18 @@ export default function picture(S) {
         traits[k + 3] = tint;
     }
 
+    // The gaps follow six asymmetric branches. The spaces between
+    // branches are as important as the clearings beneath them.
     const portrait = [
-        .13,.85, .42,.59, .88,.91, .83,.37, .13,.39, .70,.115
+        .108,.814, .398,.557, .922,.934,
+        .858,.384, .058,.433, .727,.199
     ];
     const landscape = [
-        .12,.72, .38,.88, .48,.43, .89,.77, .77,.23, .23,.33
+        .106,.705, .362,.876, .478,.446,
+        .898,.785, .788,.215, .217,.335
     ];
+    const portraitAngle = [.68,-.22,-1.05,.89,-.91,1.21];
+    const landscapeAngle = [.42,-.49,.28,-.82,.59,-.31];
     const portraitLeaves = [
         .19,.755, .77,.432, .39,.314, .86,.156, .31,.894, .13,.535
     ];
@@ -769,10 +773,10 @@ export default function picture(S) {
         heads[cell] = i;
     }
 
-    // Allow a pair of neighbouring discs to overlap. A third aperture
-    // has to find its own opening further along the same spray.
-    function room(x, y, r, cell) {
-        let score = 2.8, near = 0;
+    // Only reject concentrations that would obliterate the individual
+    // limbs. The rest of the distribution belongs to the branches.
+    function crowding(x, y, r, cell) {
+        let cover = 0;
         for (let row = -1; row <= 1; row++) {
             const start = cell + row * GRID;
             for (let col = -1; col <= 1; col++) {
@@ -782,17 +786,17 @@ export default function picture(S) {
                     const dy = (y - gaps[k + 1]) * .74315;
                     const span = r + gaps[k + 2];
                     const d = (dx * dx + dy * dy) / (span * span);
-                    if (d < .155) return 0;
-                    if (d < .78) near++;
-                    score = Math.min(score, d);
+                    if (d < .018) cover += 1.65;
+                    if (d < .35) cover += 1 - d * 1.53;
                 }
             }
         }
-        return score / (1 + Math.max(0, near - 1) * 2.8);
+        return cover;
     }
 
     function arrange(seed) {
         const layout = view.tall ? portrait : landscape;
+        const angles = view.tall ? portraitAngle : landscapeAngle;
         const positions = view.tall ? portraitLeaves : landscapeLeaves;
         const spraysAt = view.tall ? portraitSprays : landscapeSprays;
         randomState = seed ^ 0x1dceba75;
@@ -805,8 +809,8 @@ export default function picture(S) {
 
         for (let j = 0; j < BOUGHS; j++) {
             const b = j * 10;
-            const x = layout[j * 2] + .051 * bell();
-            const y = layout[j * 2 + 1] + .041 * bell();
+            const x = layout[j * 2] + .056 * bell();
+            const y = layout[j * 2 + 1] + .042 * bell();
             arms[b] = groundX(x, y);
             arms[b + 1] = groundY(y);
             arms[b + 2] = 5.85 + 2.36 * random() + .64 * y;
@@ -814,84 +818,110 @@ export default function picture(S) {
             arms[b + 4] = .31 + random() * .25;
         }
 
-        // The high branches continue outside the frame. Distribute
-        // their apertures in metres, so perspective cannot compress
-        // the foreground into a single overexposed patch.
-        const branchX = new Float32Array(60);
-        const branchY = new Float32Array(60);
-        const branchPhase = new Float32Array(60);
-        const branchSpread = new Float32Array(60);
-
+        // Two openings in each bough admit most of the sun. The thinner
+        // tips carry loose chains of gaps and a few solitary pinholes.
         for (let j = 0; j < BOUGHS; j++) {
             const b = j * 10;
-            const a = random() * TAU;
-            const length = view.tall ? .49 : .78;
-            for (let c = 0; c < 10; c++) {
-                const t = j * 10 + c;
-                const along = (c - 4.5) * length * .193;
-                const across = .23 * bell();
-                branchX[t] = arms[b] + along * Math.cos(a) + across * Math.sin(a);
-                branchY[t] = arms[b + 1] + along * Math.sin(a) - across * Math.cos(a);
-                branchPhase[t] = TAU * random();
-                branchSpread[t] = (view.tall ? .125 : .164) + .133 * random();
+            const a = angles[j] + .52 * bell();
+            const co = Math.cos(a), si = Math.sin(a);
+            const length = (view.tall ? .385 : .615) * (.88 + .24 * random());
+            const bend = .16 * bell();
+            const width = view.tall ? 1 : 1.43;
+            const exposed = .78 + .22 * random();
+
+            for (let c = 0; c < 6; c++) {
+                const k = (j * 6 + c) * 7;
+                const along = c === 0 ? -.154 :
+                              c === 1 ? .202 :
+                              c === 2 ? -.49 :
+                              c === 3 ? .485 :
+                              c === 4 ? .085 : .72;
+                const t = along + .094 * bell();
+                const lateral = (c === 4 ? -.197 : c === 5 ? .125 : .047 * bell())
+                              + bend * t * t;
+                const d = t * length;
+                knots[k] = arms[b] + d * co - lateral * si;
+                knots[k + 1] = arms[b + 1] + d * si + lateral * co;
+                knots[k + 2] = a + .69 * bell();
+                knots[k + 3] = width * (c < 2 ? .124 + .044 * random() :
+                    c < 4 ? .168 + .064 * random() : .264 + .097 * random());
+                knots[k + 4] = .57 + .48 * random();
+                knots[k + 5] = TAU * random();
+                knots[k + 6] = exposed * (c < 2 ? 1 : c < 4 ? .79 : .49);
             }
         }
 
         for (let i = 0; i < N; i++) {
             const j = i % BOUGHS;
             const b = j * 10;
-            const t = j * 10 + Math.floor(i / BOUGHS) % 10;
+            const n = Math.floor(i / BOUGHS);
+            const c = n < 36 ? 0 : n < 68 ? 1 :
+                      n < 86 ? 2 : n < 103 ? 3 : n < 113 ? 4 : 5;
+            const t = (j * 6 + c) * 7;
             const k = i * STRIDE;
-            const high = clamp((branchY[t] - .8) * .68, 0, 1);
+            const high = clamp((knots[t + 1] - .8) * .68, 0, 1);
+
             let h = arms[b + 2] + 1.39 * bell() + .64 * high;
             const sizeChoice = random();
-            if (sizeChoice < .13) h = 3.2 + 2.5 * random() + high;
-            if (sizeChoice > .91) h = 8.5 + 1.5 * random();
+            if (sizeChoice < .15) h = 3.2 + 2.5 * random() + high;
+            if (sizeChoice > .89) h = 8.5 + 1.5 * random();
             h = clamp(h, 3.21, 10);
             const r = h / 214;
-            const spread = branchSpread[t];
-            const wanted = .36 + .64 * random();
-            let x = 0, y = 0, best = -1, cell = 0;
+            const co = Math.cos(knots[t + 2]);
+            const si = Math.sin(knots[t + 2]);
+            const spread = knots[t + 3];
+            const limit = c < 2 ? 3.45 + random() * 1.35 : 1.48 + random() * 1.33;
+            let x = 0, y = 0, best = Infinity, cell = 0;
 
-            for (let trial = 0; trial < 7; trial++) {
-                const width = spread * (1 + trial * .096);
-                const xx = branchX[t] + width * bell();
-                const yy = branchY[t] + width * 1.22 * bell();
+            for (let trial = 0; trial < 5; trial++) {
+                const scale = spread * (1 + .117 * trial);
+                const along = scale * bell();
+                const across = scale * knots[t + 4] * bell();
+                const xx = knots[t] + co * along - si * across;
+                const yy = knots[t + 1] + 1.16 * (si * along + co * across);
                 const bucket = gridCell(xx, yy);
-                const available = room(xx, yy, r, bucket);
-                if (available > best) {
-                    best = available;
+                const density = crowding(xx, yy, r, bucket);
+                if (density < best) {
+                    best = density;
                     x = xx;
                     y = yy;
                     cell = bucket;
                 }
-                if (available >= wanted) break;
+                if (density <= limit) break;
             }
 
+            // Small sharp images share the clearing with broader soft ones.
             const chance = random();
             let aperture = .104 + .137 * random();
             if (chance < .17) aperture = .065 + .052 * random();
             if (chance > .89) aperture = .25 + .19 * random();
-            const depth = 1.6 * SN + CS * y;
+            if (sizeChoice < .15) aperture = Math.min(aperture, .105 + .055 * random());
+            if (sizeChoice > .89 && chance > .52)
+                aperture = Math.max(aperture, .212 + .114 * random());
+
+            const depth = Math.max(.2, 1.6 * SN + CS * y);
             const u = ax + x / (fx * depth);
             const v = ay + (SN * y - 1.6 * CS) / (fy * depth);
-            const quiet = ease(.148, .346, v + .29 * u);
-            const separation = ease(.028, .377, best);
-            const sparse = .15 + .85 * separation;
-            const opening = sparse * (.085 + .915 * quiet);
+            const quiet = ease(.142, .335, v + .265 * u);
+            const open = knots[t + 6];
+            const crowded = 1 - .55 * ease(4.6, 7.1, best);
+            const proportion = clamp((aperture - .065) / .22, 0, 1);
+            const area = .19 + .81 * (.62 * proportion * proportion + .38 * random());
+            const strength = (.19 + .81 * open) * (.13 + .87 * quiet) * crowded;
+
             gaps[k] = x;
             gaps[k + 1] = y;
             gaps[k + 2] = r;
             gaps[k + 3] = aperture;
-            gaps[k + 4] = branchPhase[t] + .41 * bell();
+            gaps[k + 4] = knots[t + 5] + .41 * bell();
             gaps[k + 5] = 3.12 + 1.72 * random();
             gaps[k + 6] = j;
-            gaps[k + 7] = opening;
-            gaps[k + 8] = .78 + .39 * random();
+            gaps[k + 7] = strength;
+            gaps[k + 8] = area;
             gaps[k + 9] = .25 + .75 * random();
             gaps[k + 10] = bell();
             gaps[k + 11] = bell();
-            if (opening > .21) insert(i, cell);
+            if (strength > .22) insert(i, cell);
         }
 
         for (let j = 0; j < 3; j++) {
@@ -1024,8 +1054,6 @@ export default function picture(S) {
         }
     }
 
-    // Compare nearby images in the ground plane. Two intersecting
-    // crescents can still be read separately if their limbs are apart.
     function countImages(separation) {
         visible = 0;
         if (separation <= .064) return;
@@ -1050,19 +1078,19 @@ export default function picture(S) {
                         const dy = (instances[k + 1] - y) * .74315;
                         const rr = instances[k + 2];
                         const d2 = dx * dx + dy * dy;
-                        const limit = rr * (1 - .34 * thin);
+                        const limit = rr * (.91 - .32 * thin);
                         if (d2 < limit * limit &&
                             (rr > r * .77 || peaks[j] > power * 1.38)) {
                             hidden = true;
                             break;
                         }
                         const span = r + rr;
-                        if (d2 < span * span * .57)
-                            overlap += (1 - d2 / (span * span * .57)) * peaks[j];
+                        if (d2 < span * span * .49)
+                            overlap += (1 - d2 / (span * span * .49)) * peaks[j];
                     }
                 }
             }
-            if (!hidden && overlap < power * (1.58 + thin)) visible++;
+            if (!hidden && overlap < power * (1.9 + thin)) visible++;
         }
     }
 
@@ -1123,9 +1151,9 @@ export default function picture(S) {
             const aperture = Math.max(.042, gaps[k + 3] *
                 (1 + .23 * gust * rustle) + .112 * reach * arms[b + 9]);
             const blur = Math.sqrt(aperture * aperture + .165 / Math.max(.1, px * px));
-            const transmission = .16 + .82 * aperture * aperture /
-                (.0205 + aperture * aperture);
-            const strength = transmission * gaps[k + 8] * gaps[k + 7] * exposure;
+            const change = aperture / Math.max(.042, gaps[k + 3]);
+            const transmission = clamp(gaps[k + 8] * change * change, .085, 1.24);
+            const strength = transmission * gaps[k + 7] * exposure * 1.23;
 
             instances[o] = x;
             instances[o + 1] = y;
@@ -1138,7 +1166,7 @@ export default function picture(S) {
                                       / Math.max(.035, 1.39 * blur));
             peaks[i] = peak;
             const inBasin = x * x + (y - 1.44) ** 2 < .0328;
-            if (peak > .238 && !inBasin && u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+            if (peak > .168 && !inBasin && u >= 0 && u <= 1 && v >= 0 && v <= 1) {
                 centres[i] = 1;
                 insert(i, gridCell(x, y));
             }
