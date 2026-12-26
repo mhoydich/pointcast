@@ -1135,6 +1135,20 @@ window.__POPUP__ = {
     timeSec = Number.isFinite(n) ? n : 0;
     if (ready) { applyBookState(bookPos, 1 / 30); renderer.render(scene, camera); }
   },
+  setFrame(pos, tide, wheel, sec) {
+    coverPeek = false;
+    velocity = 0;
+    const np = Number(pos);
+    const nt = Number(tide);
+    const nw = Number(wheel);
+    const ns = Number(sec);
+    bookPos = Math.max(0, Math.min(TOTAL_SPREADS, Number.isFinite(np) ? np : 0));
+    targetPos = bookPos;
+    summerTide = Math.max(0, Math.min(1, Number.isFinite(nt) ? nt : 0.18));
+    fallWheel = Math.max(0, Math.min(1, Number.isFinite(nw) ? nw : 0.78));
+    timeSec = Number.isFinite(ns) ? ns : 0;
+    if (ready) { applyBookState(bookPos, 1 / 30); renderer.render(scene, camera); }
+  },
   getPos() { return bookPos; },
   getAngleDeg() {
     const base = bookPos > 0 ? Math.ceil(bookPos) - 1 : 0;
