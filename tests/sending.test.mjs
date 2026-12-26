@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
-const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles', 'drawers', 'squeeze', 'ovation', 'snowglobe', 'story', 'flowers', 'dial', 'wordsearch', 'bottle', 'cootie', 'maze', 'puppets', 'jigsaw', 'napkin', 'recipe', 'itemized', 'pact', 'invite', 'greetings', 'arrivals', 'pack', 'porchlight', 'sleeps', 'overdue', 'hunt', 'rps', 'dog', 'smallparty', 'truths', 'straws', 'extra', 'weatherman', 'lunchbox', 'fridge', 'windows', 'jar', 'slip', 'glass', 'jam', 'handshake', 'howareyou', 'pressone', 'crayon', 'doorframe', 'one'];
+const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles', 'drawers', 'squeeze', 'ovation', 'snowglobe', 'story', 'flowers', 'dial', 'wordsearch', 'bottle', 'cootie', 'maze', 'puppets', 'jigsaw', 'napkin', 'recipe', 'itemized', 'pact', 'invite', 'greetings', 'arrivals', 'pack', 'porchlight', 'sleeps', 'overdue', 'hunt', 'rps', 'dog', 'smallparty', 'truths', 'straws', 'extra', 'weatherman', 'lunchbox', 'fridge', 'windows', 'jar', 'slip', 'glass', 'jam', 'handshake', 'howareyou', 'pressone', 'crayon', 'doorframe', 'one', 'museum', 'snowman', 'putt', 'claw', 'crossword', 'exam', 'trick', 'awards', 'karaoke', 'fruit', 'lost', 'platform', 'stars', 'firstfoot', 'bingo', 'calendar'];
 
 test('each has a preview, one page for whoever makes it and one for whoever gets it', async () => {
   for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'midnights/', 'painted/', 'everybody/', 'hi/']) {
@@ -28,7 +28,7 @@ test('the front door leads to all of them, and every picture is there', async ()
     for (const n of near.split(' ')) assert.ok(paths.some((p) => id(p) === n && p !== href), `${href} says ${n} is close to it`);
     const [big, tiny] = await Promise.all([`hi/${id(href)}.jpg`, small.slice(1)].map((p) => readFile(new URL(`../public/${p}`, import.meta.url)))); assert.ok(big.length > 1e4 && big.length < 1.2e5, href); assert.ok(tiny.length > 3e3 && tiny.length < 4e4, href);
   }
-  const at = [...html.match(/data-at="([^"]+)"/)[1].matchAll(/(\d+):/g)].map((m) => +m[1]); assert.deepEqual(at, Array.from({ length: 12 }, (_, i) => i + 1)); for (const n of at) for (const f of [`${n}.mp4`, `${n}.m4a`, `${n}.jpg`, `s/${n}.jpg`]) assert.ok((await readFile(new URL(`../public/painted/${f}`, import.meta.url))).length > 2e3, f);
+  const at = [...html.match(/data-at="([^"]+)"/)[1].matchAll(/(\d+):/g)].map((m) => +m[1]); assert.deepEqual(at, Array.from({ length: 18 }, (_, i) => i + 1)); for (const n of at) for (const f of [`${n}.mp4`, `${n}.m4a`, `${n}.jpg`, `s/${n}.jpg`]) assert.ok((await readFile(new URL(`../public/painted/${f}`, import.meta.url))).length > 2e3, f);
   for (const path of [...GIFTS.map((g) => `/${g}/`), '/newyear/', '/midnights/', '/painted/', '/everybody/', '/clips/', '/clips/for/', '/for/', '/cards/', '/sign/', '/pass/', '/icebreakers/']) assert.ok(paths.includes(path), path);
 });
 test('what somebody wrote survives being texted: a period stuck on the end, a link that lost its end, and links sent before', async () => {
@@ -74,4 +74,15 @@ test('the letter that waits: it says the lock is a paper one, midnight is theirs
 test('the birthday cake: the microphone says what it does before it asks, keeps nothing and is switched off with the last candle', async () => {
   const js = await read('candles/candles.js'); assert.match(js, /only its loudness, nothing recorded, nothing sent\./);
   assert.doesNotMatch(js, /MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon|WebSocket/); assert.match(js, /getTracks\(\)\.forEach\(\w+=>\w+\.stop\(\)\)/); assert.match(js, /getFloatTimeDomainData/); assert.doesNotMatch(js, /getUserMedia[^\n]*\n?[^\n]*(video|camera)/);
+});
+test('the sky is the real one: a thousand stars, where an almanac puts them, and it never asks where the phone is', async () => {
+  const source = await read('hi/sky.js'), w = {}; vm.runInNewContext(source, { window: w, Intl, Date, Math }); const S = w.SKY, place = (n) => S.places.find((p) => p.name === n), star = (n) => S.stars.find((s) => s.name === n);
+  const up = (n, when, p) => S.altaz(star(n).ra, star(n).dec, when, p.lat, p.lon).alt, la = place('los angeles'), sydney = place('sydney'), nine = new Date(Date.UTC(2026, 11, 27, 5)), noon = new Date(Date.UTC(2026, 11, 26, 20));
+  assert.equal(S.stars.length, 1018); assert.ok(S.places.length > 100); assert.ok(Math.abs(up('Polaris', nine, la) - la.lat) < 1.1); assert.ok(Math.abs(up('Sirius', nine, la) - 21) < 1.5);
+  for (let h = 0; h < 24; h++) assert.ok(up('Polaris', new Date(+nine + h * 36e5), sydney) < 0);
+  assert.ok(S.dark(nine, la.lat, la.lon)); assert.ok(!S.dark(noon, la.lat, la.lon)); assert.doesNotMatch(source, /geolocation|fetch\(/);
+  for (const page of ['', 'you/']) { const html = await read(`stars/${page}index.html`); assert.ok(html.indexOf('/hi/sky.js') > 0 && html.indexOf('/hi/sky.js') < html.indexOf('/stars/stars.js')); }
+});
+test('the calendar has its twelve paintings, one size for a phone and one for paper', async () => {
+  for (let m = 1; m <= 12; m++) for (const [dir, least, most] of [['', 4e5, 9e5], ['s/', 1e5, 3e5]]) { const { length } = await readFile(new URL(`../public/calendar/${dir}${String(m).padStart(2, '0')}.jpg`, import.meta.url)); assert.ok(length > least && length < most, `${dir}${m} ${length}`); }
 });
