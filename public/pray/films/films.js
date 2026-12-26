@@ -23,6 +23,8 @@ var F={
 'affirmations':{src:'./media/affirmations.mp4',name:'affirmations, more or less',line:'you say these. he’ll just sit here.'},
 'all-the-poses':{src:'./media/all-the-poses.mp4',name:'eighty-two poses',line:'a bell when he gets there. the taller he is, the higher it rings.'},
 'rain':{id:'s9q22S_GIs8',name:'ten minutes of rain',line:'big leaves play low, small leaves play high.'},
+'places-on-you':{src:'./media/places-on-you.mp4',name:'places on you',line:'press when he does. just your fingers.'},
+'both-sides':{src:'./media/both-sides.mp4',name:'both sides',line:'down one side, and back up the other.'},
 'long-tune-up':{src:'./media/long-tune-up.mp4',name:'the long tune-up',line:'when he moves, you move.'},
 'when-you-blink':{src:'./media/when-you-blink.mp4',name:'when you blink',line:'in for four, out for six, blink.'},
 'six-moons':{src:'./media/six-moons.mp4',name:'six moons',line:'stay in each one until its moon goes down.'}};
