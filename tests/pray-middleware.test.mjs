@@ -21,7 +21,7 @@ test('slashless static directories redirect to their slash URL and keep the quer
       for (const path of [
         '/pray', '/pray/fire', '/pray/bell', '/pray/sit', '/pray/good-fortune', '/pray/rooms',
         '/pray/good-fortune/collection', '/pray/pocket-prayers', '/pray/sea-glass',
-        '/pray/sky-mint', '/pray/town-blessings', '/pray/town-blessings/record', '/pray/year',
+        '/pray/sky-mint', '/pray/town-blessings', '/pray/town-blessings/record', '/pray/year', '/pray/seven', '/pray/seven/let-go',
         '/shortwave/by-ear/side-b', '/shortwave/club', '/shortwave/club/xe',
         '/shortwave/yo', '/shortwave/park-radio', '/froggos',
         '/froggos/crush', '/froggos/clash', '/froggos/pondware', '/froggos/choir', '/froggos/play', '/froggos/pond-radio',
