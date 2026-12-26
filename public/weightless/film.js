@@ -1406,7 +1406,7 @@ function seat(names) {
   FLOAT.forEach((o, i) => { const n = i < names.length ? person(at[i]) : i ? null : OFFICE_NOUN_CC0; if (n !== o.n) { o.n = n; o.nod = 1; } if (i >= sitting) o.keys = o.pose = null; else if (!o.pose && mode !== 'card') o.pose = [0, .5, 1.25, 120, 0, 0, 0]; }); return at;
 }
 function crowd(tall, flat) {
-  const n = sitting, rows = tall && n > 4 ? 2 : 1, per = Math.ceil(n / rows), h = Math.min(tall ? 290 : flat ? 230 : 250, W * (flat ? .36 : .9) / per / .8 / U, (tall ? .29 : .32) * H / rows / U), dx = h * .8 * U / W, dy = h * .92 * U / H, y0 = tall ? .055 + rows * dy / 2 + .03 : flat ? .46 : .2, mid = flat ? .2 : .5, small = Math.min(118, W * .92 / Math.max(n, 5) / .8 / U), last = ACTS[SUN];
+  const n = sitting, low = tall && H < 560, rows = tall && n > 4 && !low ? 2 : 1, per = Math.ceil(n / rows), h = Math.min(tall ? 290 : flat ? 230 : 250, W * (flat ? .36 : .9) / per / .8 / U, (low ? .17 : tall ? .29 : .32) * H / rows / U), dx = h * .8 * U / W, dy = h * .92 * U / H, y0 = tall ? .055 + rows * dy / 2 + .03 : flat ? .46 : .2, mid = flat ? .2 : .5, small = Math.min(118, W * .92 / Math.max(n, 5) / .8 / U), last = ACTS[SUN];
   FLOAT.slice(0, n).forEach((o, i) => {
     const r = Math.floor(i / per), row = r === rows - 1 ? n - r * per : per, k = i % per - (row - 1) / 2, turn = k ? -Math.sign(k) * .22 : .16, home = [mid + k * dx, y0 + (r - (rows - 1) / 2) * dy, h, turn, .05, 0], wait = [.5 + (i - (n - 1) / 2) * small * .84 * U / W, tall ? .94 : .9, small, turn, .08, 0], spot = [flat ? .3 : .5, tall ? .67 : .64, tall ? 330 : 300, i % 2 ? -.3 : .3, .05, 0], A = i < chain.length && ACTS[i], K = [[-9, ...home], [.25, ...home]];
     if (A) K.push(...(i ? [[1.5, ...wait], [A.from - .5, ...wait]] : []), [A.from + .5, ...spot], [A.to - .45, ...spot], [A.to + .5, ...wait], [last.from + .1, ...wait]); K.push([last.from + 1.4, ...home], [CARD + 99, ...home]); o.keys = K.reduce((kept, q) => { if (!kept.length || q[0] > kept.at(-1)[0] + .05) kept.push(q); return kept; }, []);
@@ -1426,7 +1426,7 @@ let spans = [], line = null, letters = [], night = { name: '', from: '', say: 'n
 const singing = () => [card.both && night.from, night.name].filter(Boolean).join(' & ') || card.sings || said(card);
 /* everybody who's on it, one to a line, and room for one more */
 function stack() {
-  const el = document.createElement('div'); el.className = 'spell stack late'; el.setAttribute('aria-hidden', 'true'); el.style.fontSize = rowPx + 'px'; spans = [];
+  const el = document.createElement('div'); el.className = 'spell stack late'; el.setAttribute('aria-hidden', 'true'); spans = [];
   for (const name of chain) { const row = document.createElement('div'), whole = JOINS.test(name), k = lineTune(name).notes.length; for (const { ch: c, who } of whole ? [{ ch: name, who: 0 }] : lineOf(name)) { if (/\p{M}/u.test(c) && row.lastChild && !whole) { row.lastChild.textContent += c; continue; } const s = document.createElement('span'); s.textContent = c === ' ' ? '\u00a0' : c; if (!whole && (who < 0 || QUIET.test(c))) s.className = 'on quiet'; else spans.push(...(whole ? Array(Math.max(1, k)).fill(s) : [s])); row.append(s); } el.append(row); }
   return el;
 }
@@ -1548,7 +1548,7 @@ function motes(dt, s) { for (const p of state.particles3D) { p.y += p.vy * dt * 
 /* ---- touch the film and it plays along, in whatever key the night is in ---- */
 function along2(nx, ny) { const A = ACTS[act], scale = A.room.scale; triggerAt(nx, ny, { isUser: true, vel: .5, forceMidi: scale[Math.min(scale.length - 1, Math.floor((nx * .72 + (1 - ny) * .28) * scale.length))] + A.move }); }
 $('stage').addEventListener('pointerdown', (e) => { if (mode === 'card') return; sound(); if (act < 0) return; along2(e.clientX / W, e.clientY / H); });
-addEventListener('keydown', (e) => { const n = e.key.length === 1 ? e.key.toLowerCase().charCodeAt(0) - 97 : -1; if (mode === 'card' || act < 0 || n < 0 || n > 25 || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; along2(.12 + .76 * n / 25, .32 + .4 * ((n * 7) % 10) / 10); });
+addEventListener('keydown', (e) => { const n = e.key.length === 1 ? e.key.toLowerCase().charCodeAt(0) - 97 : -1; if (mode === 'card' || act < 0 || n < 0 || n > 25 || e.target.tagName === 'INPUT' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; along2(.12 + .76 * n / 25, .32 + .4 * ((n * 7) % 10) / 10); });
 document.addEventListener('visibilitychange', () => { if (!audio.ctx || mode === 'card') return; if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume().catch(() => {}); });
 
 /* ---- the card, the maker, the link ---- */
@@ -1595,7 +1595,7 @@ const send = (told) => share(linkFor(night), card.ask ? `${said(card)}, ${night.
 /* pass it on: put your name on the end, see who you are, and send it to whoever's next */
 const names = () => mine && !added ? [...chain, mine] : chain, togo = () => { const k = PASS.full - names().length; return k > 1 ? `${k} to go.` : k ? 'one more and it’s finished.' : 'that’s all eight.'; };
 function hello(field, says) { mine = cleanName($(field).value).trim(); if (!SINGS.test(mine)) mine = ''; const at = seat(names()); layout(); $(says).textContent = mine ? `you’re ${PASS.who[at.at(-1)]}.` : ''; $('again').textContent = mine ? 'hear it with you' : 'again'; if (mine && sound()) { const q = lineTune(mine).notes.at(-1); if (q) { audio.play('bell', 72 + PENT[q.d], { vel: .5 }); bow(names().length - 1, 1); } } }
-function sungIt() { const done = chain.length >= PASS.full; $('said-it').textContent = `pass it on. ${chain.join(', ')}.`; $('mine').hidden = $('which').hidden = added || done; $('on').textContent = done ? 'send it round' : 'pass it on'; $('sent').textContent = done ? 'finished. eight people made that.' : added ? togo() : ''; layout(); }
+function sungIt() { const done = chain.length >= PASS.full; $('said-it').textContent = `pass it on. ${chain.join(', ')}.`; $('mine').hidden = $('which').hidden = added || done; $('anew').hidden = !done; $('again').textContent = mine ? 'hear it with you' : 'again'; $('on').textContent = done ? 'send it round' : 'pass it on'; $('sent').textContent = done ? 'finished. eight people made that.' : added ? togo() : ''; layout(); }
 function join() { if (!mine || added) return; chain = [...chain, mine]; added = true; mine = ''; try { history.replaceState(null, '', `/pass/${chain.map(slug).join('/')}`); } catch {} dress(); }
 if (PASS) {
   $('first').addEventListener('input', () => hello('first', 'told')); $('mine').addEventListener('input', () => hello('mine', 'which'));
