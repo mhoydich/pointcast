@@ -390,7 +390,7 @@
 
     // Section C: soaring rich 2-voice cello+violin harmonies lifting under the Voices
     strings.push(
-      note(16, 0, [N.D4, N.Bb4], 3.9, 0.76),
+      note(16, 0, [N.D4, N.F4], 3.9, 0.76),
       note(17, 0, [N.Db4, N.Ab4], 3.9, 0.78),
       note(18, 0, [N.C4, N.A4], 3.9, 0.76),
       note(19, 0, [N.C4, N.Fs4], 3.9, 0.74),
