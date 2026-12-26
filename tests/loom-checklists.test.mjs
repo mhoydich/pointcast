@@ -31,7 +31,9 @@ function visit(storage) {
   return { status, sheets };
 }
 function memory(raw = null) {
-  return { raw, getItem() { return this.raw; }, setItem(_, value) { this.raw = value; } };
+  const values = new Map();
+  if (raw !== null) values.set('pointcast.loom.checklists.v1', raw);
+  return { getItem(key) { return values.get(key) ?? null; }, setItem(key, value) { values.set(key, value); } };
 }
 function tick(sheet, index) {
   sheet.boxes[index].checked = true;
@@ -80,6 +82,26 @@ test('malformed saved state can be replaced and unknown step keys are ignored', 
     const { sheets } = visit(storage);
     assert.equal(sheets[0].count.textContent, '0 / 3 done');
     tick(sheets[0], 0);
-    assert.deepEqual(JSON.parse(storage.raw).visit, ['read']);
+    assert.deepEqual(JSON.parse(storage.getItem('pointcast.loom.checklists.v1.visit')), ['read']);
   }
+});
+
+test('tabs opened before any edits preserve changes and resets across different lists', () => {
+  const storage = memory();
+  const first = visit(storage), second = visit(storage);
+  tick(first.sheets[0], 0);
+  tick(second.sheets[1], 3);
+  const reloaded = visit(storage);
+  assert.equal(reloaded.sheets[0].boxes[0].checked, true);
+  assert.equal(reloaded.sheets[1].boxes[3].checked, true);
+  first.sheets[0].reset.fire('click');
+  assert.equal(visit(storage).sheets[1].boxes[3].checked, true);
+});
+
+test('legacy ticks survive and resetting a migrated list does not restore them', () => {
+  const storage = memory(JSON.stringify({ visit: ['read'] }));
+  const { sheets } = visit(storage);
+  assert.equal(sheets[0].boxes[0].checked, true);
+  sheets[0].reset.fire('click');
+  assert.equal(visit(storage).sheets[0].boxes[0].checked, false);
 });
