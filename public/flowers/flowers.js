@@ -255,11 +255,14 @@ A.hidden=edit||day>=15
 let first=!edit&&stage<2
 A.classList.toggle('main',first);M.classList.toggle('main',!first)
 A.textContent=['pull the string','put them in water','water them'][stage]
-C.setAttribute('aria-label',(day>=15?'pressed flower':stage<2?A.textContent:'touch a flower or turn the vase')+'. '+[...kinds].map(k=>names[k]).join(', '))
+C.setAttribute('role',day>=15?'img':'button')
+C.tabIndex=day>=15?-1:0
+C.setAttribute('aria-label',day>=15?'pressed between the pages. '+names[+([...kinds].find(k=>k!='7')||7)]:(stage<2?A.textContent:'touch a flower or turn the vase')+'. '+[...kinds].map(k=>names[k]).join(', '))
 size()
 }
 new ResizeObserver(size).observe($('main'))
 A.onclick=()=>{
+if(A.hidden)return
 if(stage==2){pour=now();play(true);paint();return}
 stage++;start=now();play(false);ui()
 try{if(sent)localStorage.setItem(key(),stage)}catch{}
@@ -338,15 +341,18 @@ let s=G.write([Date.now(),seed,kinds,paper.selectedIndex,tie.selectedIndex,msg.v
 if(s.length>4096){I.textContent='a little shorter, please';return}
 G.send(location.origin+'/flowers/you/#'+s,{info:I,box:B})
 }
-const date=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5
+const span=86400000
 const key=()=>'flowers:'+sent+':'+seed
 function clock(){
-let n=sent?min(15,max(1,1+date(new Date())-date(new Date(sent)))):3
-if(n==day)return
-if(!day){
-stage=sent?0:2;start=-9
-try{if(sent)stage=[0,1,2][+localStorage.getItem(key())]||0}catch{}
-}
+clearTimeout(clock.id)
+let n=sent?min(15,max(1,1+Math.floor((Date.now()-sent)/span))):3
+if(sent&&n<15&&!document.hidden)
+ clock.id=setTimeout(clock,min(60000,sent+n*span-Date.now()))
+let old=stage
+if(!day){stage=sent?0:2;start=-9}
+try{if(sent)stage=max(stage,[0,1,2][+localStorage.getItem(key())]||0)}catch{}
+if(day&&stage!==old){hand=null;pull=0;start=-9}
+if(n==day&&stage===old)return
 day=n
 if(day==15){stage=2;hand=null}
 ui()
@@ -364,9 +370,9 @@ turn=a[7]||0;sent=t;seed=n;kinds=k;paper.selectedIndex=p;tie.selectedIndex=s;msg
 clock()
 if(bad)Y.textContent="part of this link is missing. here's one anyway."
 }
-setInterval(clock,30000)
+addEventListener('storage',e=>{if(sent&&e.key===key())clock()})
 window.onhashchange=load
-G.nap(()=>{hand=null;hush();cancelAnimationFrame(raf)},()=>{clock();cancel()})
+G.nap(()=>{clearTimeout(clock.id);hand=null;hush();cancelAnimationFrame(raf)},()=>{clock();cancel()})
 load()
 document.fonts.load('400 17px Jost').then(size,size)
 const V=window.FLOWERS={seconds:12,sound:r=>sound(r),draw(c,t,w,h){

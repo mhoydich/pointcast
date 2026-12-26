@@ -387,7 +387,10 @@ if(e?.target!=note)dirty=true
 }
 let dirty=false
 function ready(){
-if(dirty){room();dirty=false}
+let d=new Date,h=d.getHours(),s=Math.floor((d.getMonth()+1)%12/3)
+if(!dirty&&h==hour&&s==season)return false
+hour=h;season=s;room();dirty=false
+return true
 }
 note.oninput=e=>{P='';sync(e)}
 name.oninput=sky.onchange=sync
@@ -456,7 +459,12 @@ M=cut(m,40);N=cut(n,20);A=a;W=w;P=q
 }catch{tip.textContent="part of this link is missing. here's one anyway."}
 window.onhashchange=()=>location.reload()
 window.onresize=size
-GIFT.nap(()=>{cancelAnimationFrame(raf);H.length=0;stroke=null;hush();target.fill(round((L[0]+L[1])/2))},()=>{then=now();size();tick()})
+GIFT.nap(()=>{cancelAnimationFrame(raf);H.length=0;stroke=null;hush();target.fill(round((L[0]+L[1])/2))},()=>{then=now();if(!busy&&!D.open)ready();size();tick()})
+function daylight(){
+if(!document.hidden&&!busy&&!D.open&&ready())paint()
+setTimeout(daylight,60000-Date.now()%60000)
+}
+daylight()
 document.fonts.load('500 31px Jost').then(paint)
 room();size()
 })()

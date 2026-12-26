@@ -189,7 +189,13 @@ let d=days(),s=d<0?'expired. it was a good run. again?':d==0?'last day':d?d+' da
 if(say.textContent!=s)say.textContent=s
 }
 }
-setInterval(date,30000)
+function watch(){
+clearTimeout(watch.timer)
+if(document.hidden)return
+date()
+watch.timer=setTimeout(watch,60000-Date.now()%60000)
+}
+watch()
 function show(m){
 mode=m
 cancelAnimationFrame(raf)
@@ -266,7 +272,7 @@ b.maxLength=b==W?600:20
 make.onclick=()=>{
 let [a,b,t,u,r,k]=v
 let edit=mode==3||mode==6
-A.value=edit?a:'';H.value=edit?b:'';W.value=t;U.value=edit&&days()>=0?u:''
+A.value=edit?a:'';H.value=edit?b:'';W.value=t;U.value=edit?u:''
 S.forEach((s,i)=>s.selectedIndex=i==3?k:r[i])
 open(true)
 }
@@ -398,7 +404,7 @@ function showSample(){
 v=['jo','sam','we will call each other on tuesdays.','',[0,1,2],0,456,'2yajhuip0j8kne8p6wpbhohbniglc1mzsntvnk5m1dl79lc1mgali3','29wit7isvkb5lf3mjxndzohgogumf9lvjno5nohm0onollw3njym6dnp9m6qnunmmf']
 show(0)
 }
-G.nap(()=>{id=null;if(D.open&&F.hidden)pen();hook=0;G.close(ac);ac=null},date)
+G.nap(()=>{id=null;if(D.open&&F.hidden)pen();hook=0;G.close(ac);ac=null},watch)
 onhashchange=()=>location.reload()
 load()
 })()

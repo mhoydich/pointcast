@@ -28,7 +28,7 @@ ideas=[
 "our usual table for two|the usual|i checked. they still do the potatoes."
 ].map(s=>s.split('|')),
 iso=n=>new Date(n*864e5).toISOString().slice(0,10),day=s=>Date.parse(s)/864e5,
-now=()=>performance.now()/1000,d=new Date,today=day(new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)),
+now=()=>performance.now()/1000,localDay=()=>{let d=new Date;return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5},
 date=n=>new Date(n*864e5).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}),
 limit=[30,20,10,40,28,80],sample=[ideas[0][0],'sam','2024-10-03',ideas[0][1],"the kitchen at jo's",ideas[0][2]]
 function ok(s,n){return typeof s=='string'&&L(s).length<=n&&!/[\x00-\x1f\p{Sc}]/u.test(s)}
@@ -50,9 +50,10 @@ function age(a){return a[2]?max(0,today-day(a[2])):-1}
 function late(n){return n<0?'years late':n==1?'1 day late':n+' days late'}
 function marks(a){
 let n=age(a)
+if(!n)return [date(day(a[2])).toUpperCase()]
 return n<0?['AGES AGO','STILL OUT','TODAY']:[...new Set([today-n,today-round(n/2),today])].map(i=>date(i).toUpperCase())
 }
-let card,clip,pick=-1,pos,placed
+let today=localDay(),card,clip,pick=-1,pos,placed
 function draw(c,t,w,h,a=clip||card,live=false){
 let [item,who,start,fine,lib,note,...log]=a,z=min(w/400,h/500),u=e((t-.3)/2),
 red='#a32d22',ink='#243548',paper='#fff1cc',n=age(a),last=log.at(-1)||[5,200,424],old=log.slice(0,-1)
@@ -325,7 +326,7 @@ M.hidden=reply;R.hidden=!reply
 if(reply){
 let i=placed[0]
 R.replaceChildren()
-R.append(titles[i]+(i?'':' until '+date(today+14)))
+R.append(titles[i]+(i?'':' until '+date(placed[3]+14)))
 let a=field(R,['two more weeks because','when','what happened','a word of mercy','one more thing'][i],60)
 a.value=placed[4]
 a.addEventListener('input',()=>placed[4]=a.value.trim())
@@ -381,9 +382,24 @@ try{
 let r=await movie({...opt,seconds:12,sound:sound(48000),draw:(c,t)=>draw(c,t,1080,1350),onProgress:p=>F.textContent=round(100*p)+'%'})
 file=new File([r.blob],'overdue.mp4',{type:'video/mp4'});F.textContent='send or save'
 }catch{fresh();I.textContent='try the link instead'}
-finally{busy=D.inert=false;clip=null}
+finally{busy=D.inert=false;clip=null;roll()}
 }
-G.nap(()=>{pause();hand=null;cancelAnimationFrame(frame);G.close(ac);ac=src=null},gap=>{base+=gap;paint()})
+G.nap(()=>{pause();hand=null;cancelAnimationFrame(frame);G.close(ac);ac=src=null},gap=>{base+=gap;roll();paint()})
+function roll(){
+clearTimeout(roll.timer)
+if(document.hidden)return
+roll.timer=setTimeout(roll,60000-Date.now()%60000)
+let n=localDay()
+if(busy||n==today)return
+let count=marks(card).length
+today=n;since.max=iso(n)
+if(marks(card).length!=count)tape=sound(24000,card)
+let back=A.querySelector('button')
+transcript()
+if(back)A.append(back)
+paint()
+}
+roll()
 window.onhashchange=()=>location.reload()
 transcript();paint()
 document.fonts.load('400 17px Jost').then(paint,paint)

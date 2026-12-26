@@ -333,10 +333,11 @@ if(p.split('\n').length>2||p.includes('\n\n')||L(p.replace('\n','')).length>16)r
 if(L(m).length>160||L(t).length>30||L(f).length>30)return '160 letters for the message, 30 for each name'
 if(a.join('').length>1200||(base+G.write(a)).length>=1200)return 'a little shorter for the post, please'
 }
+let postmark
 function draft(){
-let a=[place.value.trim().split('\n').map(x=>x.trim()).join('\n'),kind.selectedIndex,sky.selectedIndex,to.value.trim(),msg.value.trim(),from.value.trim(),day()]
+let a=[place.value.trim().split('\n').map(x=>x.trim()).join('\n'),kind.selectedIndex,sky.selectedIndex,to.value.trim(),msg.value.trim(),from.value.trim(),postmark??day()]
 I.textContent=check(a)||''
-if(!I.textContent)return a
+if(!I.textContent){postmark=a[6];return a}
 I.scrollIntoView({block:'nearest'})
 }
 G.fit(D)
@@ -354,7 +355,7 @@ $('#look').onclick=()=>{
 let a=draft()
 if(a){D.close();v=a;original.hidden=!reply;replace(v);broken='';$('#make').textContent='edit';show(1)}
 }
-F.oninput=()=>{file=null;V.textContent='as a video';I.textContent='';B.hidden=true}
+F.oninput=()=>{file=postmark=null;V.textContent='as a video';I.textContent='';B.hidden=true}
 F.onsubmit=e=>{
 e.preventDefault()
 let a=draft()

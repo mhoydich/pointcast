@@ -30,9 +30,9 @@ if(!p.name)p=places[H.selectedIndex=1]
 clock=new Intl.DateTimeFormat('sv-SE',{timeZone:p.zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
 let wall=d=>{let [y,m,j,h,i,s]=clock.format(d).match(/\d+/g).map(Number)
 return Date.UTC(y,m-1,j,h,i,s)}
+nine=n=>{
 let day=wall(new Date)
 day-=day%864e5
-nine=n=>{
 let u=day+864e5*n+21*36e5,d=u
 for(let i=0;i<2;i++)d+=u-wall(d)
 return new Date(d)}
@@ -403,6 +403,23 @@ load(evening([])||nine(0))
 map=[[0,find(0),'the night kettle','for all the times you put it on before i even sat down.']]
 }
 window.onhashchange=()=>location.reload()
-G.nap(()=>cancelAnimationFrame(raf),()=>tick())
+function revisit(){
+clearTimeout(revisit.timer)
+if(document.hidden)return
+revisit.timer=setTimeout(revisit,60000-Date.now()%60000)
+if(busy||drag||mode>1||!when||+when>=Math.floor(Date.now()/60000)*60000)return
+if(!mode&&wait)return open(index)
+let d=new Date(max(+nine(0),Date.now()))
+if(!S.dark(d,p.lat,p.lon)||ids().some(i=>pos(i,d).alt<=8))d=evening(ids())
+load(d);aim(ids())
+if(mode==1){
+if(!when)return ui()
+say(a[2].toUpperCase()+'\n'+guide())
+}else if(k)say(label(when)+' · follow the light')
+else return ui()
+tick()
+}
+G.nap(()=>{drag=null;cancelAnimationFrame(raf)},()=>{revisit();tick()})
 open(0)
+revisit()
 })()

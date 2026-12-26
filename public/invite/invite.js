@@ -13,14 +13,15 @@ for(let s of split("the kitchen|a blanket in the park|a fire on the beach|a desk
 function when(t,z){
 let fmt=(d,o)=>new Date(d).toLocaleString('en-US',{timeZone:z,...o}).toLowerCase(),
 day=d=>Date.parse(new Date(d).toLocaleDateString('sv-SE',{timeZone:z}))/864e5,
-n=day(t)-day(Date.now())
+n=z==zone()?day(t)-day(Date.now()):7
 return (n==0?'today':n==1?'tomorrow':(n>1&&n<7?'this ':'')+fmt(t,n>1&&n<7?{weekday:'long'}:{weekday:'short',month:'short',day:'numeric',year:'numeric'}))+' at '+fmt(t,{hour:'numeric',minute:'2-digit'}).replace(':00','')
 }
 function clock(){
 let [,,t,z]=v,l=zone()
 times=[when(t,l)]
 if(z!=l){times[0]+=' here';times.push(when(t,z)+' · '+z.split('/').pop().replaceAll('_',' '))}
-past=Date.now()>t+2*hour
+past=Date.now()>=t+2*hour
+if(past)hand=anim=null
 }
 function draw(c,t,w,h,live=false){
 let [,what,,,where,line,k,name]=v,s=min(w/360,h/500),a=E((t-.5)/1.1),u=E((t-1.6)/1.65),b=E((t-3)/1.4),end=live&&past,
@@ -344,7 +345,15 @@ start=now()-(answer?4.8:0);hand=anim=null;pull=flip=0;refresh()
 window.onhashchange=load;window.onresize=size;calm.onchange=paint
 G.nap(()=>{if(hand)reset();cancelAnimationFrame(frame)},gap=>{start+=gap;if(anim)anim[1]+=gap;if(!busy)refresh()})
 load()
-setInterval(()=>{if(!document.hidden&&!D.open&&!hand&&!anim){let a=times+past;clock();if(a!=times+past)refresh()}},30000)
+function watch(){
+if(!document.hidden&&!busy){
+let a=times+past
+clock()
+if(a!=times+past)refresh()
+}
+setTimeout(watch,60000-Date.now()%60000)
+}
+watch()
 document.fonts.load('500 19px Jost').then(paint,paint)
 const opt={width:1080,height:1350,fps:30}
 import('/weightless/movie.js').then(async m=>movie=(await m.canFilm({...opt,sound:true})).ok&&m).catch(()=>{})

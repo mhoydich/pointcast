@@ -277,6 +277,12 @@ el.width=el.clientWidth*d;el.height=el.clientHeight*d;last=0;frame()
 function start(o,sweep,dir=1){
 if(g.said)return
 if(!g.started){
+if(g.night!=night()){
+let next=town(data)
+g.path=next.path
+g.a.forEach((p,i)=>p.star=next.a[i].star)
+g.night=night()
+}
 if(calm.matches)last=0
 g.started=true;g.min=t+4;Y.textContent=''
 g.a.forEach((p,i)=>p.at=t+2+i*.34)
@@ -338,7 +344,7 @@ let d=new Date()
 return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5%12
 }
 function reset(){
-hand=null;g=town(data);t=0;Y.className='';A.disabled=false;A.textContent='lights out'
+hand=null;g=town(data);g.night=night();t=0;Y.className='';A.disabled=false;A.textContent='lights out'
 Y.textContent='tap a window or sweep a street'
 size()
 }

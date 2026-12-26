@@ -1,149 +1,139 @@
-/* The front door: say who the present is for and why, and it suggests three. Everything is worked out here, on this device,
- * and nothing anybody types is sent. By Astra (GPT-6.3), December 26, 2026. care.js is by Claude: pointcast.xyz/hi/ */
-;(()=>{
+(()=>{
 'use strict'
-const $=s=>document.querySelector(s),q=$('#q'),ways=$('#ways'),mix=$('#mix'),lang=$('#lang'),more=$('#more'),box=$('#picks'),note=$('#notice'),shelf=$('#shelf'),
-all=[...shelf.querySelectorAll('li')],id=a=>a.querySelector('a').pathname.slice(1,-1).replace('/','-'),
-clean=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\d]+/gu,' ').trim(),
-date=new Date(),season=date.getMonth()==11&&date.getDate()>=26||date.getMonth()==0&&date.getDate()<3,
-chips=['birthday','luck','thanks','hug','proud','play'],
+let $=s=>document.querySelector(s),q=$('#q'),w=$('#ways'),b=$('#picks'),n=$('#notice'),m=$('#mix'),l=$('#lang'),h=$('#shelf'),
+all=[...h.querySelectorAll('li')],es=/^es/.test(navigator.language),key='',bag=[],d=new Date,
+id=a=>a.firstElementChild.pathname.slice(1,-1).replace('/','-'),
 by=s=>all.find(a=>id(a)==s),
-original=new Map()
-if(season)shelf.prepend(shelf.lastElementChild)
-let typed='',es=navigator.language.startsWith('es'),picks=[],choice='',timer
-const watch=new IntersectionObserver(entries=>{
-for(let {target:a,isIntersecting:v} of entries)if(v){
-if(a.isConnected)a.src=a.dataset.pic;watch.unobserve(a)
-}
+one=by(d.getMonth()==11&&d.getDate()>25||!d.getMonth()&&d.getDate()<4?'fireworks':'plane')||all[0],
+clean=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\d]+/gu,' ').trim(),
+pad=s=>' '+clean(s)+' ',
+data=all.map(a=>{
+let [f,r='']=a.dataset.for.split(';')
+return [a,f.split(' ').filter(Boolean).map(x=>[pad(x),x[0]=='-'?1:x.includes('+')?9:5]),r.split(' ').map(by).filter(Boolean),pad([id(a),...Array.from(a.querySelectorAll('b,span'),e=>e.textContent)].join(' ')),(a.dataset.see||'').split(' ').filter(Boolean).map(pad),[id(a),...Array.from(a.querySelectorAll('b'),e=>e.textContent)].map(clean)]
 })
+for(let i of h.querySelectorAll('.strip img'))i.fetchPriority='low'
+let cards=new WeakMap
+let timer,spoken=$('#spoken')
 function show(){
-for(let a of box.querySelectorAll('img'))watch.unobserve(a)
-box.replaceChildren(...picks.map((li,i)=>{
-let a=li.querySelector('a').cloneNode(true),pic=new Image(),spot=(li.dataset.at||'').split(';').map(x=>x.split(':')).find(([,l])=>l?.split(' ').some(w=>typed.includes(' '+clean(w)+' ')))
-if(spot)a.hash=spot[0]
-a.querySelector('img')?.remove()
-if(i)a.lastElementChild.remove()
-pic.alt='';pic.dataset.pic='/hi/'+id(li)+'.jpg'
-pic.onerror=()=>pic.remove()
-a.prepend(pic);watch.observe(pic)
-return a
-}))
-note.replaceChildren()
-note.lang=''
-if(CARE(q.value)?.after)lines(gone[es?'es':'en'],'left',es?'es':'en')
-else if(note.className=='left')note.className=''
-if(note.className=='miss')note.append(es?'quizá una carta. en ella cabe todo.':'maybe a letter. there’s room for anything in a letter.')
-let s=document.createElement('span')
-s.textContent=' '+picks.map(a=>a.querySelector('b').textContent).join('. ')
-note.append(s)
-for(let b of ways.children)b.setAttribute('aria-pressed',b.value==choice)
-}
-function find(key=''){
 clearTimeout(timer)
-choice=key
-let v=key||clean(q.value),words=typed=' '+v+' ',score=a=>{
-let list=a.dataset.for.split(';')[0].split(' '),n=v&&[id(a),a.querySelector('b').textContent].some(x=>clean(x)==v)?8:0
-for(let s of list)if(words.includes(' '+clean(s)+' '))n+=s[0]=='-'?1:s.includes('+')?5:2
-if(id(a)=='candles'&&/\b([1-9]\d?|1[01]\d)\b/.test(v))n+=/\b(is|turns|cumple|wordt|wird|fait) \d/.test(v)?4:1
-return n
+let r,t=es?'es':'en'
+try{r=window.CARE?.(q.value)}catch{r={lang:t}}
+let on=r&&!r.after
+for(let a of [w,b,m,l,h,$('#all'),$('#intro'),$('footer'),$('#safe')])a.hidden=!!on
+let code=r?(on?'!':'+')+(r.lang||t):''
+$('#hint').textContent=''
+$('header').hidden=!!on
+$('#ask').classList.toggle('help',!!on)
+if(on||!q.value)spoken.textContent=''
+if(on)b.replaceChildren()
+if(n.dataset.mode!==code){
+n.dataset.mode=code
+n.replaceChildren()
+n.lang=r?.lang||t
+if(r){
+let a=$(on?'#aid':'#gone').content
+let u=a.querySelector('[lang='+n.lang+']')||a.firstElementChild
+let [x,y,z,j]=u.textContent.split('|'),[tel,sms,web]=$('#calls').content.cloneNode(true).children
+n.lang=u.lang
+let i=Math.max(x.lastIndexOf(','),x.lastIndexOf(':'))+1
+let p=y.startsWith(' an ')?3:y.indexOf(')')+1,k=z.indexOf('.')+1,f=z.lastIndexOf('.')+1
+tel.textContent=x.slice(i)+'988'+y.slice(0,p)
+sms.textContent=y.slice(p)+'988'+z.slice(0,k)
+if(web.hostname!='findahelpline.com')web.href='https://findahelpline.com/'
+web.textContent=z.slice(f)+web.textContent+j
+n.append(x.slice(0,i),tel,sms,z.slice(k,f),web)
 }
-let rank=all.map(a=>[a,score(a)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])
-let pain=CARE(q.value)?.after||/cancer|chemo|diagnos|intensive care|icu\b|(not|isn t|isnt) getting better|terminally|rehab|divorce|moved out|quimio/.test(v)
-if(pain||/\b(death|dying of|died|dead\b|funeral|miscar|griev|stillbirth|bereav|grief|mourning|without (?:(?:my|her|his|our|their) (?:mom|mum|mother|dad|father|parents|husband|wife|partner|brother|sister|son|daughter|baby|friend|grandma|grandpa|grandmother|grandfather|dog|cat)|dad|mom|mum|him|her|them)\b|lost (my|her|his|their|our|the|a) (?!(?:first |front |baby )?(?:tooth|teeth|bet|game|match|race|keys?|phone|wallet|glasses|job|way)\b)|passed (away|on)|memorial|loss of|stillborn|murio|falleci|perdio al bebe|muerte|duelo)/.test(v))rank=[by('porchlight'),by('squeeze'),by('drawers')]
-else if(rank[0]==by('squeeze'))rank.length=1
-if(/\b(sick|hurt|surgery|operation|vet|missing|ran away|put down|enferm|perdid|krank|malad|ziek)/.test(v))rank=rank.filter(a=>id(a)!='dog')
-note.className=q.value.trim()&&!rank.length?'miss':''
-let first=rank[0]||by(note.className?'notyet':season?'fireworks':'plane')
-let near=(first.dataset.for.split(';')[1]||'').split(' ').map(by).filter(Boolean)
-picks=[...new Set([first,...rank,...near,...first.closest('ul').children,...all])].slice(0,3)
-show()
 }
-function translate(a,t){
-if(!original.has(a))original.set(a,a.textContent)
-a.textContent=es?t:original.get(a)
+if(on)return
+let v=key||clean(q.value),s=' '+v+' ',has=x=>s.includes(pad(x)),list=[one]
+for(let a of w.children)a.setAttribute('aria-pressed',a.value==key)
+b.className=v?'':'solo'
+m.hidden=!!v;w.hidden=!!v&&!key
+if(r||v){
+let terms=v.split(' ',140).filter(x=>x.length>2&&!/^(thing|something|the|with|one|and|for|that|her|him|his|its|they|you|your|how|was|she|have|dad|mom|mum|mis|sus|como|papa|mama|from|gift|this|who|los|las|una|con|del|que|para|por|esa|algo)$/.test(x))
+// "the one with the ___": what's in its picture counts for more when that's all somebody remembers
+let recall=v.split(' ').length<3||/\b(with|remember|del|de la|con|el de|la de)\b/.test(v)
+let named=/ (with|remember|the one|del|de la|con|el de|la de) /.test(s)
+let hit=data.map(([a,f,,words,see,titles])=>{
+let k=titles.includes(v)?50:0
+for(let [x,y] of f)if(s.includes(x))k+=y
+for(let x of see)if(s.includes(x)||x==' cat '&&has('gato'))k+=named?12:recall?4.9:1
+if(!key)for(let x of terms)if(words.includes(' '+x+' '))k+=3
+if(id(a)=='candles'&&/\b([1-9]\d?|1[01]\d)\b/.test(v))k+=/\b(is|s|turns|cumple|wordt|wird|fait) \d/.test(v)?10:1
+return [a,k]
+}).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
+hit=hit.filter(x=>x[1]>=Math.min(4.9,hit[0][1])).map(x=>x[0])
+let pain=r||/cancer|chemo|diagnos|intensive care|icu\b|(not|isn t|isnt) getting better|terminally|rehab|divorce|moved out|quimio/.test(v)
+if(pain||/\b(death|dying of|died|dead\b|funeral|miscar|griev|stillbirth|bereav|grief|mourning|without (?:(?:my|her|his|our|their) (?:mom|mum|mother|dad|father|parents|husband|wife|partner|brother|sister|son|daughter|baby|friend|grandma|grandpa|grandmother|grandfather|dog|cat)|dad|mom|mum|him|her|them)\b|lost (?:her|him|them)$|lost (my|her|his|their|our|the|a) (?!(?:first |front |baby )?(?:tooth|teeth|bet|game|match|race|keys?|phone|wallet|glasses|job|way)\b)|passed (away|on)|memorial|loss of|stillborn|murio|falleci|(?:perdi|perdio|perdimos|perder) (?:a|al)\b|perdi(?:o|mos)? (?:mi|su) (?:madre|padre|mama|papa|herman|hij|abuel)|muert[oa]\b|muerte|duelo)/.test(v))list=[by('porchlight'),by('squeeze'),by('drawers')]
+else{
+if(!hit.length)$('#hint').textContent=es?'¿una carta? en una carta cabe todo.':'maybe a letter. there’s room for anything in a letter.'
+let a=hit[0]||by('notyet')||one
+list=[...new Set([a,...hit,...(!hit.length||key?data.find(x=>x[0]==a)[2]:[])])]
+if(/\b(sick|hurt|surgery|operation|vet|missing|ran away|put down|enferm|perdid|krank|malad|ziek)/.test(v))list=list.filter(x=>!['dog','lost'].includes(id(x)))
 }
-function language(){
-document.documentElement.lang=es?'es':'en'
-for(let a of document.querySelectorAll('[data-es]')){
-let nodes=a.matches('li')?a.querySelectorAll('b,span'):[a]
-nodes.forEach((n,i)=>{
-translate(n,a.dataset.es.split('|')[i])
+}
+list=list.filter(Boolean)
+if(!list.length&&!r)list=[by('porchlight')||one]
+let rows=list.slice(0,6).map(a=>{
+let [i,...copy]=a.firstElementChild.children,x=a.firstElementChild.cloneNode()
+if(v&&cards.has(a))x=cards.get(a)
+else{
+let pic=new Image()
+pic.alt='';pic.loading='eager';pic.fetchPriority='high';pic.decoding='async'
+pic.src=v?i.src:'/hi/'+id(a)+'.jpg'
+pic.onerror=()=>{pic.onerror=null;pic.src=i.src}
+x.append(pic)
+x.append(...copy.map(e=>e.cloneNode(true)))
+if(v)cards.set(a,x)
+}
+x.href=a.firstElementChild.href
+for(let z of (a.dataset.at||'').split(';')){
+let [k,f]=z.split(':')
+if(f?.split(' ').some(has)){x.hash=k;break}
+}
+return x
 })
+rows.forEach((x,i)=>{if(b.children[i]!=x)b.insertBefore(x,b.children[i]||null)})
+while(b.children.length>rows.length)b.lastChild.remove()
+if(!v||r){spoken.textContent='';return}
+let msg=list.slice(0,3).map(a=>a.querySelector('div[lang='+t+'] b').textContent).join('. ')
+if(msg!==spoken.textContent)timer=setTimeout(()=>spoken.textContent=msg,700)
 }
-for(let [s,t] of Object.entries({'label':'¿para quién y por qué?','#safe':'sin nombres. tu búsqueda no se envía.','#mix':'sorpréndeme','#more':'otra idea','#intro':'pequeños detalles para enviar por mensaje. sin instalar nada ni registrarte. elige uno, hazlo suyo y envíaselo.','footer':'nadie guarda lo que escribes. va en el enlace o se queda en tu teléfono.'})){
-translate($(s),t)
-}
-lang.lang=es?'en':'es';lang.textContent=es?'english':'español'
-q.placeholder=es?'mi papá cumple 70 el viernes':'my dad is 70 on friday'
-ways.replaceChildren(...chips.map((v,i)=>{
-let b=document.createElement('button')
-b.value=v;b.textContent=(es?'cumpleaños|suerte|gracias|un abrazo|bravo|jugar':'birthday|good luck|thank you|a hug|well done|let’s play').split('|')[i]
-b.onclick=()=>{q.value='';find(choice==v?'':v)}
-return b
-}))
-if(picks.length)show();else find()
-}
-// somebody who may not be safe: who to call, and nothing else. care.js decides, on this device
-const aid={
-en:'that sounds like a lot to carry, and you shouldn’t have to carry it alone. please talk to somebody now. in the us, call |or text |, any hour. you can call about somebody else, too. anywhere else, ~ has a number near you.',
-es:'no tienes que cargar con esto a solas. habla con alguien ahora. en ee. uu., a cualquier hora, llama al |(oprime 2 para español) o manda AYUDA al |. también puedes llamar por otra persona. en otros países, en ~ hay un número cerca de ti.',
-fr:'tu n’as pas à porter ça sans aide. parle à quelqu’un maintenant. aux états-unis, à toute heure, appelle le |ou écris au |. ailleurs, ~ a un numéro près de chez toi.',
-de:'du musst das nicht allein tragen. sprich jetzt mit jemandem. in den usa, rund um die uhr: ruf |an oder schreib an |. überall sonst hat ~ eine nummer in deiner nähe.',
-nl:'je hoeft dit niet alleen te dragen. praat nu met iemand. in de vs, dag en nacht: bel |of sms naar |. ergens anders heeft ~ een nummer bij jou in de buurt.',
-it:'non devi affrontarlo senza aiuto. parla con qualcuno adesso. negli stati uniti, a ogni ora, chiama il |o scrivi al |. altrove, su ~ c’è un numero vicino a te.',
-pt:'você não precisa enfrentar isso sem apoio. fale com alguém agora. nos eua, a qualquer hora, ligue |ou mande mensagem para |. em outros países, ~ tem um número perto de você.',
-sv:'du behöver inte bära det här ensam. prata med någon nu. i usa, dygnet runt: ring |eller sms:a |. på andra ställen har ~ ett nummer nära dig.'}
-const gone={en:'i’m sorry. if you or they need somebody to talk to: in the us, call |or text |, any hour. anywhere else, ~.',es:'lo siento. si tú o esa persona necesitan hablar con alguien: en ee. uu., a cualquier hora, llama al |(oprime 2) o manda AYUDA al |. en otros países, ~.'}
-let helping=false
-function lines(text,kind,tongue){
-note.className=kind;note.lang=tongue
-let [a,b,c]=text.split('|'),tel=document.createElement('a'),sms=document.createElement('a'),web=document.createElement('a'),[d,e]=c.split('~')
-tel.href='tel:988';sms.href='sms:988';web.href='https://findahelpline.com';web.target='_blank';web.rel='noreferrer'
-tel.textContent=sms.textContent='988';web.textContent='findahelpline.com'
-note.replaceChildren(a,tel,' '+b,sms,d,web,e)
-}
-function help(){
-let r=CARE(q.value),on=!!r?.lang&&!r.after
-for(let a of [mix,lang,ways,box,more,shelf,$('#intro'),$('footer'),$('#safe')])a.hidden=on
-if(on){clearTimeout(timer);lines(aid[r.lang],'aid',r.lang)}
-else if(helping){note.className='';note.lang='';find()}
-return helping=on
-}
-q.oninput=e=>{clearTimeout(timer);if(!help()&&!e.isComposing)timer=setTimeout(()=>find(),220)}
-q.onkeydown=e=>{if(!helping&&e.key=='Enter'&&!e.isComposing){find();q.blur();box.firstChild.focus()}}
-lang.onclick=()=>{es=!es;language()}
-mix.onclick=()=>{
-clearTimeout(timer)
-q.value=choice=note.className=''
-let pool=all.filter(a=>a!=picks[0])
-picks=[]
-while(picks.length<3)picks.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])
+function set(){
+document.documentElement.lang=$('main').className=es?'es':'en'
+l.lang=es?'en':'es';l.textContent=es?'english':'español'
+q.placeholder=es?'papá cumple 70 · o «gato»':'dad’s 70 · or try “cat”'
+;[...w.children].forEach((a,i)=>a.textContent=(es?'cumpleaños|gracias|un abrazo|suerte|bravo|jugar':'birthday|thank you|a hug|good luck|well done|let’s play').split('|')[i])
 show()
 }
-function turn(back){
-if(helping)return
-if(back)picks.unshift(picks.pop());else picks.push(picks.shift())
-show()
+l.onclick=()=>{es=!es;set()}
+w.onclick=e=>{
+let k=e.target.value
+if(k){q.value='';key=k==key?'':k;show()}
 }
-more.onclick=()=>turn(false)
-box.onkeydown=e=>{
-if(['ArrowLeft','ArrowRight'].includes(e.key)){
-e.preventDefault();turn(e.key=='ArrowLeft');box.firstChild.focus()
+let turns=0
+m.onclick=()=>{
+if(++turns==5){
+m.children[0].textContent='just one more'
+m.children[1].textContent='otra y ya'
+}
+if(!bag.length)bag=all.filter(a=>a!=one)
+one=bag.splice(Math.random()*bag.length,1)[0]||one
+show();b.firstChild?.focus()
+}
+if(typeof CARE=='function'){
+q.oninput=()=>{key='';show()}
+q.onkeydown=e=>{
+if(e.key=='Enter'&&!e.isComposing){
+show();clearTimeout(timer)
+;(n.firstElementChild?n:b.firstChild)?.focus()
 }
 }
-let start
-box.ontouchstart=e=>start=e.touches.length==1?e.touches[0]:null
-box.ontouchcancel=()=>start=null
-box.addEventListener('touchend',e=>{
-let a=start,b=e.changedTouches[0];start=null
-if(!a||a.identifier!=b.identifier)return
-let dx=b.clientX-a.clientX
-if(Math.abs(dx)>maxSwipe(b.clientY-a.clientY)){
-if(e.cancelable)e.preventDefault()
-turn(dx>0)
+onpagehide=()=>{q.value=key='';clearTimeout(timer);cards=new WeakMap}
+onpageshow=e=>{if(e.persisted){q.value=key='';show()}}
+$('#ask').hidden=false
 }
-},{passive:false})
-function maxSwipe(d){return Math.max(40,1.6*Math.abs(d))}
-$('#ask').hidden=mix.hidden=lang.hidden=false
-language()
+$('#intro strong').textContent=all.length
+l.hidden=false
+set()
 })()

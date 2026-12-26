@@ -14,21 +14,24 @@ test('each has a preview, one page for whoever makes it and one for whoever gets
   }
 });
 test('what they write never leaves in a request', async () => {
-  for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'everybody/everybody.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz|findahelpline\.com'|www\.w3\.org\/2000\/svg')/, file);
+  for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'everybody/everybody.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz|findahelpline\.com\/?'|www\.w3\.org\/2000\/svg')/, file);
   for (const g of GIFTS) assert.match(await read(`${g}/${g}.js`), new RegExp(`location\\.origin\\+'/${g}/(you/#)?'`));
 });
 test('eighty fortunes, all different, and every one fits on the paper', async () => {
   const all = (await read('fortune/fortune.js')).match(/const fortunes=`([^`]+)`/)[1].split('\n'); assert.equal(all.length, 80); assert.equal(new Set(all).size, 80); for (const f of all) assert.ok(f.length <= 90 && f === f.toLowerCase() && f.endsWith('.'), f);
 });
-test('the front door leads to all of them, and every picture is there', async () => {
-  const html = await read('hi/index.html'), links = [...html.matchAll(/<li data-for="([^";]+);([^"]*)" data-es="([^"|]+)\|([^"]+)"(?: data-at="[^"]+")?><a href="([^"]+)"><img src="([^"]+)" width="330" height="330" alt="" loading="lazy" decoding="async"><b>([^<]+)<\/b><span>([^<]+)<\/span><\/a>/g)];
-  const paths = links.map((l) => l[5]), id = (p) => p.slice(1, -1).replaceAll('/', '-'); assert.equal(links.length, html.split('<li ').length - 1); assert.equal(new Set(paths).size, links.length);
-  for (const [, words, near, , , href, small] of links) {
-    assert.ok(isStandaloneStaticRoom(href), href); assert.equal(small, `/hi/s/${id(href)}.jpg`); assert.ok(words.split(' ').length >= 3, href);
+test('the front door leads to all of them, in two languages, and every picture is there', async () => {
+  const html = await read('hi/index.html'), pic = '<img src="([^"]+)" width="330" height="330" alt="" loading="lazy" decoding="async">', two = (l) => `<div lang="${l}"><b>([^<]+)</b><span>([^<]+)</span></div>`;
+  const links = [...html.matchAll(new RegExp(`<li data-for="([^";]+);([^"]*)" data-see="([^"]+)"(?: data-at="[^"]+")?><a href="([^"]+)">${pic}${two('en')}${two('es')}</a>`, 'g'))];
+  const paths = links.map((l) => l[4]), id = (p) => p.slice(1, -1).replaceAll('/', '-'); assert.equal(links.length, html.split('<li ').length - 1); assert.equal(new Set(paths).size, links.length); assert.equal(new Set(links.map((l) => l[6])).size, links.length, 'no two have the same name');
+  for (const [, words, near, see, href, small, name, line, nombre, frase] of links) {
+    assert.ok(isStandaloneStaticRoom(href), href); assert.equal(small, `/hi/s/${id(href)}.jpg`); assert.ok(words.split(' ').length >= 3 && see.length > 2, href); for (const t of [name, line, nombre, frase]) assert.ok(t.trim(), href);
     for (const n of near.split(' ')) assert.ok(paths.some((p) => id(p) === n && p !== href), `${href} says ${n} is close to it`);
     const [big, tiny] = await Promise.all([`hi/${id(href)}.jpg`, small.slice(1)].map((p) => readFile(new URL(`../public/${p}`, import.meta.url)))); assert.ok(big.length > 1e4 && big.length < 1.2e5, href); assert.ok(tiny.length > 3e3 && tiny.length < 4e4, href);
   }
-  const at = [...html.match(/data-at="([^"]+)"/)[1].matchAll(/(\d+):/g)].map((m) => +m[1]); assert.deepEqual(at, Array.from({ length: 18 }, (_, i) => i + 1)); for (const n of at) for (const f of [`${n}.mp4`, `${n}.m4a`, `${n}.jpg`, `s/${n}.jpg`]) assert.ok((await readFile(new URL(`../public/painted/${f}`, import.meta.url))).length > 2e3, f);
+  const shelves = [...html.matchAll(/<summary><span lang="en">[^<]+, (\d+) things<\/span><span lang="es">[^<]+, (\d+) cosas<\/span><span class="strip" aria-hidden="true">(.*?)<\/span><\/summary><ul>([\s\S]*?)<\/ul>/g)]; assert.equal(shelves.length, 7);
+  for (const [, en, es, strip, list] of shelves) { const n = list.split('<li ').length - 1; assert.equal(+en, n); assert.equal(+es, n); assert.equal(strip.split('<img ').length - 1, 5); }
+  const at = [...html.match(/data-at="([^"]+)"/)[1].matchAll(/(\d+):/g)].map((m) => +m[1]); assert.deepEqual(at, Array.from({ length: 24 }, (_, i) => i + 1)); for (const n of at) for (const f of [`${n}.mp4`, `${n}.m4a`, `${n}.jpg`, `s/${n}.jpg`]) assert.ok((await readFile(new URL(`../public/painted/${f}`, import.meta.url))).length > 2e3, f);
   for (const path of [...GIFTS.map((g) => `/${g}/`), '/newyear/', '/midnights/', '/painted/', '/everybody/', '/clips/', '/clips/for/', '/for/', '/cards/', '/sign/', '/pass/', '/icebreakers/']) assert.ok(paths.includes(path), path);
 });
 test('what somebody wrote survives being texted: a period stuck on the end, a link that lost its end, and links sent before', async () => {
@@ -69,7 +72,7 @@ test('a hundred pairs for snap: two different pictures each, no pair twice, and 
 });
 test('the letter that waits: it says the lock is a paper one, midnight is theirs and not the sender\'s, and nothing reads the words out early', async () => {
   const js = await read('notyet/notyet.js'); assert.match(await read('notyet/index.html'), /it's a paper lock\. anyone determined can get in\./);
-  assert.match(js, /year\+'-01-01T00:00'/); assert.doesNotMatch(js, /01-01T00:00(:00)?(Z|[+-]\d\d)/); assert.match(js, /aria-label',mode===3\?data\.slice\(0,3\)/); assert.match(js, /the link waits\. the video doesn\\'t\./);
+  assert.match(js, /year\+'-01-01T00:00'/); assert.doesNotMatch(js, /01-01T00:00(:00)?(Z|[+-]\d\d)/); assert.match(js, /aria-label',mode===3\?data\.slice\(0,3\)/); assert.match(js, /the video opens straight away\./);
 });
 test('the birthday cake: the microphone says what it does before it asks, keeps nothing and is switched off with the last candle', async () => {
   const js = await read('candles/candles.js'); assert.match(js, /only its loudness, nothing recorded, nothing sent\./);

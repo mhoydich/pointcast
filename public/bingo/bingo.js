@@ -201,7 +201,12 @@ s.buffer=sound(24000,hit);s.connect(ac.destination);s.start()
 }catch{}
 show();save()
 }
+let big=document.createElement('button')
+big.textContent='big print'
+big.onclick=()=>{big.textContent=U.classList.toggle('list')?'card':'big print';U.firstChild.focus()}
+U.parentElement.before(big)
 function play(n){
+big.hidden=!n
 who=n;d=deal(v,n||'near the dip')
 H.hidden=U.hidden=!n;N.hidden=!!n
 marks=d.map((_,i)=>+(i==5));award=null;prize=false
@@ -214,6 +219,7 @@ d.forEach((s,i)=>{
 let b=document.createElement('button')
 b.setAttribute('aria-label','row '+(1+(i>>2))+', column '+(1+i%4)+', '+(i==5?'free, ':'')+s)
 if(i==5)b.setAttribute('aria-disabled','true')
+b.textContent=(i==5?'free · ':'')+s
 b.onclick=()=>dab(i);U.append(b)
 })
 start=-5;show()

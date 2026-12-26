@@ -13,24 +13,44 @@ path=(m,big)=>'/calendar/'+(big?'':'s/')+pad(m)+'.jpg',
 today=new Date,calm=matchMedia('(prefers-reduced-motion:reduce)')
 let mon=!/-(US|CA|PH|JP|IN|BR|MX|TW|IL|KR)\b/i.test(navigator.language)
 try{let l=new Intl.Locale(navigator.language);mon=(l.weekInfo||l.getWeekInfo()).firstDay==1}catch{}
-const offset=m=>(new Date(2027,m-1,1).getDay()+7-mon)%7,week=i=>'SMTWTFS'[(i+ +mon)%7]
+const pick=add(D,'select'),phone=navigator.language,cache=new Map
+pick.setAttribute('aria-label','language');D.children[0].after(pick)
+for(let pair of 'en English|es español|fr français|pt português|de Deutsch|it italiano|pl polski|ru русский|fil tagalog|ar-SY العربية|he עברית|hi हिन्दी|th ไทย|bn বাংলা|ko 한국어|zh 中文|ja 日本語'.split('|')){
+let [k,s]=pair.split(' '),yes=k.split('-')[0]==phone.split('-')[0].replace(/^tl$/,'fil')
+let opt=new Option(s,yes&&k!='en'&&phone.includes('-')?phone:k,false,yes)
+opt.lang=k;opt.dir='auto';pick.add(opt)
+}
+function cal(k='en'){
+if(cache.has(k))return cache.get(k)
+let en=k=='en',rtl=/^(ar|he)\b/.test(k),fmt=o=>new Intl.DateTimeFormat(k,{calendar:'gregory',...o}).format,
+num=new Intl.NumberFormat(k,{useGrouping:false}).format,
+day=(i,w='narrow')=>fmt({weekday:w})(new Date(2027,0,3+i)),
+names=months.map((s,i)=>en||!i||i==13?s:fmt({month:'long'})(new Date(2027,i-1,1))),
+r=k.match(/-([A-Z]{2})\b/)?.[1]||k,start=/^(ar|SY|EG|IQ|JO|BH|DZ|KW|LY|OM|QA|SD)$/.test(r)?6:/^(he|hi|th|bn|ko|ja|pt|fil|tl|SA|US|IL|IN|TH|BD|KR|JP|BR|PH|MX|CA|TW|HK|CO|PE|AR|CL|VE|PR|DO)$/.test(r)?0:1
+try{let l=new Intl.Locale(k);start=(l.getWeekInfo?.()||l.weekInfo).firstDay%7}catch{}
+let days=Array.from({length:7},(_,i)=>day(i)),a={k,rtl,day,num,names,start:en?+mon:start,year:num(2027),sp:s=>en?'2027'.split('').join(s):num(2027),full:fmt({month:'long',day:'numeric'}),date:fmt({month:'numeric',day:'numeric'}),
+col:i=>rtl?6-i%7:i%7,week:i=>days[(i+a.start)%7],offset:m=>(new Date(2027,m-1,1).getDay()+7-a.start)%7}
+cache.set(k,a);return a
+}
+let M
 let v=['jo',[[1,7,'the day we met',2],[3,20,'open the windows',1],[6,1,"swimming’s back",4],[10,9,'sam. bring matches',0],[12,31,'my kitchen. eight.',3]],"i put a few things in. i left most of it blank. those are the days i’d like to spend with you."],
 bad='',clip,file,movie,ac,hand,anim,pic,pg=0
 function check(a){
 let ok=(s,n)=>typeof s=='string'&&L(s).length<=n
-if(!Array.isArray(a)||a.length!=3||!ok(a[0],24)||!a[0].trim()||!ok(a[2],160))throw 'a name up to 24 letters and a note up to 160.'
+if(!Array.isArray(a)||!(a.length==3||a.length==4&&typeof a[3]=='string'&&/^(es|fr|pt|de|it|pl|ru|fil|tl|ar|he|hi|th|bn|ko|zh|ja)\b/.test(a[3])&&Intl.getCanonicalLocales(a[3]).length)||!ok(a[0],24)||!a[0].trim()||!ok(a[2],160))throw 'a name up to 24 letters and a note up to 160.'
 let r=a[1],seen=new Set
 if(!Array.isArray(r)||r.length>24)throw 0
 for(let p of r){
 let [m,d,s,i]=p
 if(!Array.isArray(p)||p.length!=4||![m,d,i].every(Number.isInteger)||m<1||m>12||d<1||d>len(m)||!icons[i]||!ok(s,22)||!s.trim())throw 'a line up to 22 letters for each day.'
-if(seen.has(m*100+d))throw months[m]+' '+d+' is here twice.'
+if(seen.has(m*100+d))throw cal(a[3]).date(new Date(2027,m-1,d))+' is here twice.'
 seen.add(m*100+d)
 }
 if(G.write(a).length>1900)throw 'a little shorter for the link, please.'
 return a
 }
 if(location.hash||location.pathname.includes('/you'))try{if(location.hash.length>1901)throw 0;v=check(G.read())}catch{bad="part of this link is missing. here's one anyway."}
+if(!bad&&!location.hash&&pick.value!='en')v.push(pick.value)
 let imgs=[],loads=[],fonts=document.fonts.load('300 48px Jost').catch(()=>{})
 function load(m,big=false){
 if(!big&&loads[m])return loads[m]
@@ -41,7 +61,7 @@ return big?p:loads[m]=p.then(a=>{if(!a)loads[m]=null;return imgs[m]=a})
 }
 let all=()=>Promise.all([fonts,...months.slice(1,13).map((_,i)=>load(i+1))])
 function sheet(c,n,a,lock=false){
-let m=n||1,h=lock?783:640,f=pale(m)?ink:iv,
+let {names:months,week,col,offset,num,sp}=cal(a[3]),m=n||1,tall=/^(ar|hi|th|bn)/.test(a[3]),h=lock?783:640,f=pale(m)?ink:iv,
 box=(s,...p)=>{c.fillStyle=s;c.fillRect(...p)},
 txt=(s,x,y,z,w,k=ink,b=400)=>{
 s=String(s);c.textAlign='center';c.direction=G.way(s);c.fillStyle=k;c.font=b+' '+z+'px Jost,system-ui';c.fillText(s,x,y,w)
@@ -50,8 +70,8 @@ box('#fff8e7',0,0,360,h)
 if(n==13){
 txt('✧',180,121,34,100,red)
 let l=G.fold(a[2]||a[0],26)
-l.forEach((s,i)=>txt(s,180,310+28*(i-l.length/2),21,304))
-txt('2 0 2 7',180,535,14,200,red);return
+l.forEach((s,i)=>txt(s,180,310+(a[3]?33:28)*(i-l.length/2),21,304))
+txt(sp(' '),180,535,14,200,red);return
 }
 let y=lock?h:n?380:640,img=imgs[m],w=max(360,y*.8)
 c.save();box(wall(m),0,0,360,y);c.beginPath();c.rect(0,0,360,y);c.clip()
@@ -62,16 +82,16 @@ l.addColorStop(0,'#09152700');l.addColorStop(1,'#091527e5')
 box(l,0,330,360,460)
 }
 if(f==iv){c.shadowColor='#ffb457b0';c.shadowBlur=11}
-txt(n?months[n]:a[0],180,lock?248:n?87:143,58,320,f,300)
-txt('2   0   2   7',180,lock?271:n?112:183,n?14:21,245,f)
+txt(n?months[n]:a[0],180,lock?248:n?87:143,tall&&n?47:58,320,f,300)
+txt(sp('   '),180,lock?tall?286:271:n?tall?124:112:183,n?14:21,245,f)
 c.restore()
 if(!n)return
 let k=lock?iv:ink,t=lock?24:0
-for(let i=0;i<7;i++)txt(week(i),30+i*50,404+t,13,35,k)
+for(let i=0;i<7;i++)txt(week(i),30+col(i)*50,404+t,13,35,k)
 for(let d=1;d<=len(m);d++){
-let j=d-1+offset(m),x=30+j%7*50,y=432+floor(j/7)*36+t,p=a[1].find(r=>r[0]==m&&r[1]==d)
+let j=d-1+offset(m),x=30+col(j)*50,y=432+floor(j/7)*36+t,p=a[1].find(r=>r[0]==m&&r[1]==d)
 if(!(j%7)||d==1)box(lock?'#fff4':'#15334025',12,y-20,336,.6)
-txt(d,x-(p?6:0),y+5,18,25,p?lock?'#ffda83':red:k,p?700:400)
+txt(num(d),x-(p?6:0),y+5,18,25,p?lock?'#ffda83':red:k,p?700:400)
 if(p){
 c.save();c.translate(x+12,y-6);c.lineJoin='round'
 c.strokeStyle=lock?'#ffda83':red;c.lineWidth=1.6
@@ -121,20 +141,27 @@ const main=$('main'),marks=$('section'),paint=(p=pg)=>view(C.getContext('2d'),10
 opts(Q,months)
 let skip,[prev,next]=document.querySelectorAll('nav button')
 function refresh(n=pg){
+M=cal(v[3])
+let {names:months,offset,year,col,k,rtl}=M
+O.lang=C.lang=marks.lang=Q.lang=k
+O.dir=Q.dir=rtl?'rtl':'ltr'
+$('header').childNodes[1].data=year
+Q.length=0;opts(Q,months)
 pg=n;Q.selectedIndex=n;pic=null;B.textContent='keep this month'
 B.hidden=!n||n==13;J.hidden=!v[1].length;prev.disabled=!n;next.disabled=n==13
-U.textContent=(mon?'monday':'sunday')+' first ⇄'
+U.textContent=(M.k=='en'?M.start?'monday first':'sunday first':M.day(M.start,'long'))+' ⇄'
 marks.replaceChildren()
-let s=n==13?(v[2]||v[0]):n?months[n]+' 2027':'2027 · '+v[0]
+let s=n==13?(v[2]||v[0]):n?months[n]+' '+year:year+' · '+v[0]
 C.setAttribute('aria-label',s)
 for(let [m,d,l] of v[1])if(m==n){
-let j=d-1+offset(m),b=add(marks,'button'),t=months[n]+' '+d+' · '+l
+let j=d-1+offset(m),b=add(marks,'button'),t=(k=='en'?months[n]+' '+d:M.full(new Date(2027,m-1,d)))+' · '+l
 b.setAttribute('aria-label',t)
-b.style.left=(30+j%7*50)/3.6+'%'
+b.style.left=(30+col(j)*50)/3.6+'%'
 b.style.top=(432+36*floor(j/7))/6.4+'%'
 b.onclick=e=>{if(!anim&&(!e.detail||!skip))G.bigger(t)}
 }
-Y.textContent=bad||(!n?'lift the page':marks.childElementCount?'tap a marked day':'')
+Y.textContent=bad||(!n?'lift the page':'')
+if(marks.childElementCount)add(Y,'button','read marked days').onclick=()=>G.bigger([...marks.children].map(b=>b.getAttribute('aria-label')).join('\n'))
 paint()
 }
 function turn(n,p=pg){
@@ -181,7 +208,7 @@ function reset(){
 O.replaceChildren();R.hidden=true;H.textContent=''
 refresh()
 }
-U.onclick=()=>{mon=!mon;fresh();reset()}
+U.onclick=()=>{M.start=M.start==1?0:M.start?1:/^ar/.test(M.k)?6:1;fresh();reset()}
 refresh()
 Promise.all([fonts,load(pg||1)]).then(()=>paint())
 all().then(()=>paint())
@@ -193,22 +220,22 @@ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 B.onclick=async()=>{
 if(pic)return save(pic)
-let m=pg,k=mon
+let m=pg,k=M.start,u=v
 await Promise.all([fonts,load(m)])
 if(!imgs[m])return B.textContent='painting missing · retry'
 let a=document.createElement('canvas')
 a.width=1206;a.height=2622
 let c=a.getContext('2d')
 c.scale(3.35,2622/783);sheet(c,m,v,true)
-a.toBlob(b=>{if(b&&pg==m&&mon==k){
-pic=new File([b],months[m]+'.png',{type:b.type});B.textContent='save picture'
+a.toBlob(b=>{if(b&&pg==m&&M.start==k&&u==v){
+pic=new File([b],M.names[m]+'.png',{type:b.type});B.textContent='save picture'
 }})
 }
 J.onclick=()=>{
 let s=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//pointcast//2027//EN']
 for(let [m,d,l] of v[1]){
 let t='2027'+pad(m)+pad(d)
-s.push('BEGIN:VEVENT','UID:'+t+'-'+G.write([v[0],l])+'@pointcast.xyz','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART;VALUE=DATE:'+t,'SUMMARY:'+l.replace(/([\\,;])/g,'\\$1').replace(/[\r\n]+/g,'\\n'),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:today','TRIGGER:PT9H','END:VALARM','END:VEVENT')
+s.push('BEGIN:VEVENT','UID:'+t+'-'+G.write([v[0],l])+'@pointcast.xyz','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART;VALUE=DATE:'+t,'SUMMARY;LANGUAGE='+M.k+':'+l.replace(/([\\,;])/g,'\\$1').replace(/[\r\n]+/g,'\\n'),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION;LANGUAGE='+M.k+':'+M.date(new Date(2027,m-1,d)),'TRIGGER:PT9H','END:VALARM','END:VEVENT')
 }
 s.push('END:VCALENDAR')
 let r=''
@@ -226,9 +253,9 @@ window.onbeforeprint=()=>{if(!O.childElementCount)print(true,true)}
 async function print(one,auto=false){
 if(!auto){reset();document.body.inert=true}
 try{
-let page=()=>add(O,'article'),a=page(),p=one?add(a,'section'):a
+let {names:months,week,num,offset,year,date,sp}=M,page=()=>add(O,'article'),a=page(),p=one?add(a,'section'):a
 function title(b,s){add(b,'h2',s)}
-if(one){title(a,v[0]+' · 2027');a.prepend(a.lastChild)}
+if(one){title(a,v[0]+' · '+year);a.prepend(a.lastChild)}
 for(let i=one?1:0;i<=12;i++){
 let m=i||1,s=months[i]
 if(!one){
@@ -237,26 +264,26 @@ if(i)a=page()
 let f=add(a,'figure'),b=await load(m,true)||await load(m)
 if(!b)throw 0
 f.append(i?b:b.cloneNode())
-let h=add(f,'div',(i?s:v[0])+(i?'':'\n2 0 2 7'))
+let h=add(f,'div',(i?s:v[0])+(i?'':'\n'+sp(' ')))
 h.dir='auto';h.style.color=b&&!pale(m)?iv:ink
 if(!i&&L(v[0]).length>12)h.style.fontSize='23pt'
 if(!i)continue
 p=a
 }
 let g=one?add(p,'div'):p
-title(g,s+(one?'':' · 2027'))
+title(g,s+(one?'':' · '+year))
 let t=add(g,'address')
 for(let i=0;i<7;i++)add(t,'b',week(i))
 for(let d=1;d<=len(m);d++){
 let b=add(t,'div'),r=v[1].find(x=>x[0]==m&&x[1]==d)
 if(d==1)b.style.gridColumn=offset(m)+1
-add(b,r?'strong':'span',d+(one&&r?'•':''))
+add(b,r?'strong':'span',num(d)+(one&&r?'•':''))
 if(!one&&r)add(b,'small',r[2]).dir='auto'
 }
 }
 if(one){
 let g=add(a,'section')
-for(let [m,d,s] of v[1]){let b=add(g,'small');add(b,'span',months[m].slice(0,3)+' '+d);add(b,'span',s).dir='auto'}
+for(let [m,d,s] of v[1]){let b=add(g,'small');add(b,'span',date(new Date(2027,m-1,d)));add(b,'span',s).dir='auto'}
 }else if(v[2])a=page()
 if(v[2])add(a,'p',v[2]).dir='auto'
 if(auto)return
@@ -279,23 +306,32 @@ X.onclick=()=>{
 let g=add(Z,'div'),sel=s=>{
 let b=add(g,'select');b.setAttribute('aria-label',s);return b
 },m=sel('month'),d=sel('day'),i=sel('drawing'),b=add(g,'button','×'),l=add(g,'input')
-opts(m,months.slice(1,13));opts(i,icons)
+opts(m,cal(pick.value).names.slice(1,13));opts(i,icons)
 m.selectedIndex=pg%13?pg-1:0
 m.onchange=()=>{
+m.lang=d.lang=pick.value
+m.dir=d.dir=cal(pick.value).rtl?'rtl':'ltr'
 let old=d.value
 d.replaceChildren()
-for(let j=1;j<=len(m.selectedIndex+1);j++)d.add(new Option(j))
+for(let j=1;j<=len(m.selectedIndex+1);j++)d.add(new Option(cal(pick.value).num(j),j))
 if(old)d.value=min(+old,d.length)
 }
 m.onchange()
 b.setAttribute('aria-label','remove day');b.onclick=()=>{g.remove();fresh()}
 l.placeholder='what happens · 22 letters';l.setAttribute('aria-label',l.placeholder);l.dir='auto';fresh();m.focus()
 }
+pick.onchange=()=>{
+for(let g of Z.children){
+let m=g.firstChild,i=m.selectedIndex
+m.length=0;opts(m,cal(pick.value).names.slice(1,13));m.selectedIndex=i;m.onchange()
+}
+fresh()
+}
 function draft(){
 try{return check([T.value.trim(),Array.from(Z.children,g=>{
 let [m,d,i,b,l]=g.children
 return [m.selectedIndex+1,+d.value,l.value.trim(),i.selectedIndex]
-}).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),W.value.trim().replace(/\s+/g,' ')])}catch(e){I.textContent=e}
+}).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),W.value.trim().replace(/\s+/g,' '),...pick.value=='en'?[]:[pick.value]])}catch(e){I.textContent=e}
 }
 G.fit(D)
 $('#make').onclick=()=>D.showModal()

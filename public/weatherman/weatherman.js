@@ -24,10 +24,12 @@ let rows=v.slice(3),spots=[[72,131],[158,156],[71,190],[70,246],[158,222]],line=
 function clock(){
 let old=current
 let d=new Date
-diff=Date.parse(v[0])/864e5-date()
+diff=Date.parse(v[0])/864e5-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5
 current=0
-rows.forEach(([t],i)=>{if(!diff&&+t.replace(':','')<=d.getHours()*100+d.getMinutes())current=i})
-$('#day').textContent=v[1]?'what really happened · '+v[0]:diff==-1?'the forecast was for yesterday. how was it really?':diff==1?'tomorrow':diff?v[0]:'today'
+rows.forEach(([t],i)=>{
+ if(!diff&&(new Date(v[0]+'T'+t)<=d||+t.replace(':','')<=d.getHours()*100+d.getMinutes()))current=i
+})
+$('#day').textContent=v[1]?'what really happened · '+v[0]:diff==-1?'the forecast was for yesterday. how was it really?':diff<0?'the forecast was for '+v[0]+'. how was it really?':diff==1?'tomorrow':diff?v[0]:'today'
 if(!placed&&current!=old)pick=-1
 M.textContent=proof?'edit & send':diff<0&&!v[1]?'send back':'make one'
 }
@@ -275,7 +277,7 @@ if(start){
 let i=pick>=0?pick:t>2*rows.length+1?current:min(rows.length-1,max(0,Math.floor((t-1.5)/2)))
 let m=placed&&rows.some((_,j)=>!placed[j])?'tap each + to put up your weather':line(rows[i])+(pick<0&&t>=2?' · tap a magnet':'')
 if(Y.textContent!=m)Y.textContent=m
-if(!calm.matches&&(t<=2*rows.length+1||t<4||pick>=0&&(now()-stamp<1.1||![6,10].includes(rows[pick][2]))))raf=requestAnimationFrame(paint)
+if(!calm.matches&&(t<=2*rows.length+1||t<4||pick>=0&&(now()-stamp<([6,10].includes(rows[pick][2])?1.1:8))))raf=requestAnimationFrame(paint)
 }
 }
 document.addEventListener('close',paint,true)
@@ -286,8 +288,16 @@ C.onclick=e=>{if(!start||e.offsetX>C.clientWidth*.8)A.click()}
 $('#mute').onclick=e=>{mute=!mute;G.loud(!mute);if(mute)hush();e.target.textContent=mute?'sound':'mute'}
 $('#read').onclick=()=>G.bigger([v[0],...rows.map(line),v[2],'not a real forecast'].join('\n\n'))
 onkeydown=e=>{if(!G.reading()&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&start&&/^[1-5]$/.test(e.key))keys[e.key-1]?.click()}
-setInterval(()=>{clock();paint()},15000)
-G.nap(()=>{hush();cancelAnimationFrame(raf)},g=>{if(start)start+=g;clock();paint()})
+function tick(){
+ clearTimeout(tick.id)
+ if(document.hidden)return
+ let d=diff,i=current
+ clock()
+ if(d!==diff||i!==current)paint()
+ tick.id=setTimeout(tick,60000-Date.now()%60000)
+}
+tick()
+G.nap(()=>{clearTimeout(tick.id);hush();cancelAnimationFrame(raf)},g=>{if(start)start+=g;tick();paint()})
 onhashchange=()=>location.reload()
 clock();paint()
 let fields=spots.map((_,i)=>{
@@ -302,6 +312,8 @@ b.setAttribute('aria-label',i+1+' '+list('place, 24 letters|time|weather|line, 4
 P.add(new Option('what really happened'))
 sets.forEach(s=>P.add(new Option(s)))
 function fresh(){
+let day=T.value?new Date(T.value+'T12:00').toLocaleDateString('en-GB',{dateStyle:'full'}):'pick a date'
+$('form small').textContent=day+' · check their date. clear a place to leave it out · 24 letters per place · 48 per line'
 I.textContent='';file=null;B.hidden=true;V.textContent='as a video'
 }
 function fill(){
@@ -313,11 +325,28 @@ t.value=h;m.value=s;k.selectedIndex=w;l.value=i?z:''
 })
 fresh()
 }
-P.onchange=()=>{let d=T.value;fill();if(d)T.value=d}
+let drafts=[],slot,lastAction
+const inputs=[P,T,U,...fields.flat()]
+function swap(i){
+if(slot!=null)drafts[slot]=inputs.map(x=>x.value)
+slot=i
+if(drafts[i]){
+ inputs.forEach((x,j)=>x.value=drafts[i][j])
+ fresh()
+}else{P.selectedIndex=i;fill()}
+}
+P.onchange=()=>{
+let d=T.value,i=+!!P.selectedIndex
+fill()
+if(i&&slot===i&&d)T.value=d
+slot=i;fresh()
+}
 F.oninput=fresh
 M.onclick=()=>{
-hush()
-if(!T.value){P.selectedIndex=diff<0&&!v[1]?0:1;fill()}
+hush();clock()
+let i=+(diff>=0||v[1])
+if(!proof&&i!==lastAction&&i!==slot)swap(i)
+lastAction=i
 D.showModal();D.scrollTop=0
 }
 G.fit(D)

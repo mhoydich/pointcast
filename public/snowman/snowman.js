@@ -294,7 +294,7 @@ else{
 S.textContent=(bad?bad+'\n':'')+(msg?'a snowman or a letter.':'a snowman for three days.')+'\nhold to melt, freeze, or let it be.'
 button('freeze',()=>{
 if(hold==null&&confirm('keep it here next to the peas?'+(msg?' the letter stays inside for good on this phone.':''))){
-keep(age);if(frozen!=null){ui();paint()}
+keep(min(3,max(0,(Date.now()-d[0])/day)));if(frozen!=null){ui();paint()}
 }
 })
 button('melt now',()=>{if(hold==null&&confirm(msg?'let it melt and read the letter?':'let it melt?')){hold=now();paint()}})
@@ -361,7 +361,7 @@ clearTimeout(raf)
 if(document.hidden||busy)return
 let t=now()
 if(!make){
-let a=age,b=frozen??3*K((Date.now()-d[0])/(3*day))
+let elapsed=min(3*day,max(0,Date.now()-d[0])),a=age,b=frozen??elapsed/day
 age=b
 if(hold!=null&&frozen==null){
 let k=K((t-hold)/4)
@@ -370,7 +370,7 @@ else if(!calm.matches)age=b+(3-b)*k
 }
 if(age>=3&&a<3){keep(3);age=frozen;hold=hand=null;ui()}
 if(frozen==null){
-let h=Math.ceil((3-b)*24),s=(h>1?h+' hours':'under an hour')+' left · '+d[5]+(d[5]==1?' winter':' winters')
+let left=3*day-elapsed,h=Math.ceil(left/36e5),s=(left<36e5?'under an hour':h==1?'1 hour':h+' hours')+' left · '+d[5]+(d[5]==1?' winter':' winters')
 if($('small').textContent!=s)$('small').textContent=s
 }
 }
@@ -418,6 +418,7 @@ paint()
 }
 C.onpointerup=C.onlostpointercapture=C.onpointercancel=e=>{
 if(hand?.id!=e.pointerId)return
+if(e.type=='pointerup'&&hold!=null&&now()-hold>=4)return paint()
 hand=hold=null
 if(make&&step==3)ui()
 paint()

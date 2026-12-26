@@ -179,15 +179,20 @@ function clock(){
  if(mode)return
  let m=Math.ceil(ms/60000),h=Math.floor(m/60)
  const unit=(x,s)=>x+' '+s+(x===1?'':'s')
- let left=m<=1?unit(Math.ceil(ms/1000),'second'):h>=48?unit(Math.floor(h/24),'day')+' and '+unit(h%24,'hour'):h?unit(h,'hour')+' and '+unit(m%60,'minute'):unit(m,'minute')
- T.textContent=promise?v.slice(1):ok?"it's time.":'not yet. '+left+'.'
- if(!hand)go.textContent=angle<.5?'turn it over':promise?'hold to promise':ok?'break the seal':'turn it over'
+ let left=m<=1?unit(Math.ceil(ms/1000),'second'):h>=48?unit(Math.floor(h/24),'day')+(h%24?', '+unit(h%24,'hour'):'')+(m%60?', '+unit(m%60,'minute'):''):h?unit(h,'hour')+' and '+unit(m%60,'minute'):unit(m,'minute')
+ let line=promise?v.slice(1):ok?"it's time.":'not yet. '+left+'.'
+ if(T.textContent!==line){
+  if(!ok&&info.textContent==='the seal is warm.')info.textContent=''
+  if(ok&&T.textContent.startsWith('not yet.'))info.textContent='the seal is warm.'
+  T.textContent=line
+ }
+ if(!hand||ready)go.textContent=angle<.5?'turn it over':promise?'hold to promise':ok?'break the seal':'turn it over'
 }
 function ui(){
  shake.hidden=!!mode||!window.DeviceMotionEvent||!matchMedia('(pointer:coarse)').matches||!!window.ondevicemotion
  V.hidden=mode!==2
  W.textContent=mode===1||mode===2?'edit':sample?'write a letter':'write one back'
- T.textContent=['','press the wax.','sealed. the link waits. the video doesn\'t.',''][mode]
+ T.textContent=['','press the wax.','sealed. '+(data[3][0]=='!'?data[3].slice(1):data[3].replace('T',' · ')+' on their clock')+". the video opens straight away.",''][mode]
  go.textContent=['','press the seal','send it','keep it'][mode]
  C.setAttribute('aria-label',mode===3?data.slice(0,3).join('. '):'for '+(data[0]||'you')+'. drag to turn. hold for light.')
  clock();paint()
@@ -234,12 +239,23 @@ function size(){
  paint()
 }
 new ResizeObserver(size).observe(C)
-setInterval(()=>{if(!document.hidden&&!mode&&!start&&!hand){let r=ready;clock();if(r!==ready)paint()}},1000)
+function tick(){
+ clearTimeout(tick.id)
+ if(document.hidden)return
+ if(!mode&&!start){
+  let r=ready
+  clock()
+  if(r!==ready)paint()
+ }
+ tick.id=setTimeout(tick,1000-Date.now()%1000)
+}
+document.addEventListener('visibilitychange',tick)
+tick.id=setTimeout(tick,1000-Date.now()%1000)
 function crack(){
  clock()
  if(mode===1){closing=0;mode=2;pressed=now()+.27;play(1);ui();return}
  if(mode||start||!ready&&!promise)return
- turn=null;angle=1;start=now();go.disabled=W.disabled=true
+ info.textContent='';turn=null;angle=1;start=now();go.disabled=W.disabled=true
  track.slice(2).forEach(([t,i])=>play(i,t-4))
  paint()
 }
@@ -302,7 +318,7 @@ cancel.onclick=()=>D.close()
 let year
 W.onclick=()=>{
  hand=null
- if(!year||!msg.value)year=new Date().getFullYear()+1
+ if(!year||!msg.value)year=new Date(Date.now()-13*3600000).getUTCFullYear()+1
  when.options[0].text='their midnight · jan 1, '+year
  when.options[1].text='a date and time where they are'
  D.showModal();to.focus()

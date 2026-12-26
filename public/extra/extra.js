@@ -17,7 +17,8 @@ stories=[
 titles=split('The Kitchen Table|The Hallway Observer|The Back Step|The Spare Chair|The Tea Towel|The Side Gate|The Top Drawer|The Good Mug|The Landing|The Bedside Lamp|The Other Sock|The Biscuit Tin'),
 img=split('runner|cake|shelf|swimmer|dog|parking|key|graduate|bicycle|crowd'),
 url=v=>location.origin+'/extra/you/#'+G.write(v)
-let data,seed,video,file,movie,busy
+let data,seed,video,file,movie,busy,edition
+const today=()=>{let d=new Date;return floor((+d-d.getTimezoneOffset()*60000)/864e5)}
 function check(v){
 return Array.isArray(v)&&(v.length==6||v.length==7&&Number.isInteger(v[6])&&v[6]>0&&v[6]<1e5)&&[50,90,24,0,24].every((n,i)=>n?typeof v[i]=='string'&&v[i].trim()&&L(v[i]).length<=n:Number.isInteger(v[i])&&img[v[i]])&&Number.isInteger(v[5])&&v[5]>0&&v[5]<=1e8&&url(v).length<900
 }
@@ -103,7 +104,7 @@ function issue([h,u,n,k,b,r,day],back=false){
 let a=document.createElement('canvas')
 a.width=1440;a.height=1800;c=a.getContext('2d');c.scale(4,4)
 let pick=s=>{let q=split(s);return q[(r=r*16807%2147483647)%q.length]},
-title=pick(titles.join('|')),date=(day?new Date(day*864e5):new Date()).toLocaleDateString('en',{dateStyle:'long',timeZone:day?'UTC':undefined}),
+title=pick(titles.join('|')),date=day?new Date(day*864e5).toLocaleDateString('en',{dateStyle:'long',timeZone:'UTC'}):'Special edition',
 heads=split('Witnesses|Local weather|Correction|Small ads|One across|Late edition'),
 cols=[
 pick('“I was in the kitchen,” said the kitchen.|“We had a good view,” said the neighbours. “We brought chairs.”|“I knew,” said the dog. “I knew yesterday.”|“I saw the lot,” said the window.|“That’s my friend,” said a small witness.|“I kept the whole page,” said the neighbour.'),
@@ -325,7 +326,7 @@ a.width=0
 }
 G.nap(()=>{cancelAnimationFrame(raf);G.close(ac);ac=null},g=>{start+=g;paint()})
 function fresh(){
-file=null;I.textContent='';$('#link').hidden=true;V.textContent='as a video'
+file=edition=null;I.textContent='';$('#link').hidden=true;V.textContent='as a video'
 }
 stories.forEach(s=>P.add(new Option(s[0])))
 img.forEach(s=>A.add(new Option(s)))
@@ -343,9 +344,8 @@ P.onchange()
 seed=1+floor(Math.random()*1e8)
 function draft(){
 let v=[H,U,N,A,B].map(e=>e==A?e.selectedIndex:e.value.trim().replace(/\s+/g,' '))
-let d=new Date
-v.push(seed,floor((+d-d.getTimezoneOffset()*60000)/864e5))
-if(check(v))return v
+v.push(seed,edition??today())
+if(check(v)){edition=v[6];return v}
 I.textContent='fill every line. 50 for the headline, 90 below, 24 per name. a little shorter?'
 }
 $('#make').onclick=()=>D.showModal()
@@ -372,7 +372,7 @@ file=new File([r.blob],'extra.mp4',{type:'video/mp4'});V.textContent='send the v
 }catch{fresh();I.textContent='try the link instead.'}
 finally{video=null;busy=F.inert=false;paint()}
 }
-data=[...stories[0],seed];data[3]=2
+data=[...stories[0],seed,today()];data[3]=2
 if(location.hash||location.pathname.includes('/you'))try{
 let v=G.read()
 if(!check(v))throw 0
