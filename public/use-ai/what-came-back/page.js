@@ -1,0 +1,68 @@
+(function () {
+  // mark: the red pencil, drawn over the first try. Numbers are in a 780 by 1248 box, the size of the pictures.
+  var JOBS = [
+    { k: 'light', name: 'Hold it up to the light', url: '/nouns-money/light/', what: 'A banknote with six things hidden in the paper.',
+      note: 'Everything that’s hidden works. But it’s cream on cream and nothing leads. Stand it up, lay it on something dark, and give it a color you could see from across a room.',
+      a: 'A small pale banknote lying sideways on a cream page', b: 'The same note standing upright on dark blue leather, with a coffee bean Noun and a big green 2027',
+      mark: ['M92 372C190 300 610 308 706 380 784 440 772 712 690 770 590 838 176 828 74 760 -4 694 10 440 118 354', 'M392 980C388 930 394 890 390 854M390 854C376 876 362 890 346 902M390 854C404 874 420 890 438 900'] },
+    { k: 'eight', name: 'It takes eight', url: '/eight/', what: 'Eight phones, one song. Each phone plays a part.',
+      note: 'The list of players is the best first screen of the lot. The instruments look like cartoons, though. Make them like the plates in an old instrument catalog, and half as big again.',
+      a: 'A small Noun beside a cartoon French horn with thick outlines', b: 'A larger Noun above a finely painted brass French horn',
+      mark: ['M430 420C500 350 720 350 758 470 792 590 740 760 600 768 460 774 396 690 398 570 400 480 452 412 520 392'] },
+    { k: 'desks', name: 'What was on the desk', url: '', what: 'Eight hundred desks in old photographs, 1900 to now.',
+      note: 'The numbers are right. The snapshots aren’t, and they were our idea. Use one real photograph for each decade, with nobody sitting there, and line up the desks.',
+      a: 'Tiny snapshots scattered on a brown rectangle', b: 'A photograph of a president’s desk in 1946 with an empty chair, and small labels pointing at the telephone, the ashtray and the water carafe',
+      mark: ['M70 540C240 660 480 860 712 1030', 'M700 520C520 690 280 880 92 1040'] },
+    { k: 'pop', name: 'A pop-up book of one year', url: '/pop-up/', what: 'Paper that really folds, and a card you can print.',
+      note: 'This is wonderful. Come closer: the book is a quarter of the screen and the rest is tablecloth. And put one small Noun in the snow, in front of the church.',
+      a: 'A pop-up winter town, small in the middle of a large tablecloth', b: 'The same town filling the screen, with fireworks, 2027, and a Noun standing in the snow',
+      mark: ['M30 420C160 330 620 326 748 420 800 500 790 700 730 764 600 830 180 836 52 770 -14 690 -10 500 60 402', 'M390 100V270M390 270C372 246 356 232 340 222M390 270C406 248 424 232 440 224', 'M390 1046V884M390 884C372 908 358 922 342 932M390 884C406 906 422 922 440 930'] },
+    { k: 'glide', name: 'Glide', url: '/glide/', what: 'You’re a gull over El Segundo, in the light outside right now.',
+      note: 'It’s beautiful at every hour of the day. But it says pelicans and there aren’t any. Don’t tell us about a thing until we can see it. And give that sea some surf.',
+      a: 'A dark bird over a smooth evening sea, with a caption about pelicans', b: 'A white gull over rolling lines of surf, with seven pelicans flying in a line below',
+      mark: ['M214 50C290 10 520 12 578 66 612 120 594 220 540 248 440 276 262 270 214 228 176 176 186 78 252 40', 'M560 300C610 390 560 450 470 490M470 490C496 468 506 448 508 426M470 490C496 490 518 496 536 506'] },
+    { k: 'lw', name: 'The long way to midnight', url: '/long-way/', what: 'One marble sets off a whole office. It ends on a gong.',
+      note: 'The gong is struck at 88 seconds exactly, and we believed the mug. But on a phone it’s cut in half right when it’s struck. End on the gong, all of it, with January 1 beside it.',
+      a: 'A brass gong cut off by the right edge of the picture', b: 'The whole gong in its frame, with a calendar turned to January 1, 2027',
+      mark: ['M560 250C640 230 730 236 776 262M560 250C470 330 450 760 540 850 610 900 720 890 776 860'] }
+  ];
+  var main = document.getElementById('jobs'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(t, c, h) { var e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }
+  function pic(j, n) { return '<img src="img/' + j.k + '-' + n + '.webp" alt="' + (n === 1 ? j.a : j.b) + '" width="780" height="1248" loading="lazy" decoding="async" draggable="false">'; }
+  JOBS.forEach(function (j, i) {
+    var s = el('article', 'job');
+    var marks = '<svg class="wax" viewBox="0 0 780 1248" aria-hidden="true">' + j.mark.map(function (d) { return '<path d="' + d + '"/>'; }).join('') + '</svg>';
+    var name = j.url ? '<a href="' + j.url + '">' + j.name + '</a>' : j.name;
+    s.innerHTML =
+      '<div class="film" style="--x:0%">' +
+        '<p class="edge" aria-hidden="true"><span>first try</span><span>came back</span></p>' +
+        '<div class="frame">' +
+          '<div class="two">' + pic(j, 2) + '</div>' +
+          '<div class="one">' + pic(j, 1) + marks + '</div>' +
+          '<span class="line" aria-hidden="true"></span>' +
+          '<input type="range" min="0" max="100" value="0" step="1" aria-label="' + j.name + ': drag from the first try to what came back">' +
+        '</div>' +
+      '</div>' +
+      '<div class="words"><h2>' + name + '</h2><p class="what">' + j.what + '</p><p class="note">' + j.note + '</p>' +
+        (j.url ? '<p class="open"><a href="' + j.url + '">Open it</a></p>' : '') + '</div>';
+    main.appendChild(s);
+    var film = s.querySelector('.film'), r = s.querySelector('input');
+    function set(v) { film.style.setProperty('--x', v + '%'); r.value = v; film.classList.toggle('past', v > 50); }
+    r.addEventListener('input', function () { film.dataset.used = '1'; set(+r.value); });
+    // a finger anywhere on the picture moves the line; up and down still scrolls the page
+    var frame = s.querySelector('.frame'), sx = 0, sy = 0, on = false, live = false;
+    frame.addEventListener('pointerdown', function (e) { on = true; live = e.pointerType === 'mouse'; sx = e.clientX; sy = e.clientY; if (live) go(e); });
+    function go(e) { var b = frame.getBoundingClientRect(); film.dataset.used = '1'; set(Math.max(0, Math.min(100, (e.clientX - b.left) / b.width * 100))); }
+    window.addEventListener('pointermove', function (e) { if (!on) return; if (!live && Math.abs(e.clientX - sx) > 6 && Math.abs(e.clientX - sx) > Math.abs(e.clientY - sy)) live = true; if (live) go(e); });
+    window.addEventListener('pointerup', function (e) { if (on && !live && Math.abs(e.clientX - sx) < 7 && Math.abs(e.clientY - sy) < 7) slide(film.classList.contains('past') ? 0 : 100); on = false; });
+    window.addEventListener('pointercancel', function () { on = false; });
+    function slide(to) { film.dataset.used = '1'; if (calm) return set(to); var a = parseFloat(film.style.getPropertyValue('--x')) || 0, t0 = 0; requestAnimationFrame(function f(t) { t0 = t0 || t; var k = Math.min(1, (t - t0) / 520); k = 1 - Math.pow(1 - k, 3); set(a + (to - a) * k); if (k < 1) requestAnimationFrame(f); }); }
+    // the first one shows how it works, once
+    if (i === 0 && !calm && 'IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (en) {
+        if (!en[0].isIntersecting) return; io.disconnect();
+        setTimeout(function () { if (film.dataset.used) return; var t0 = 0; requestAnimationFrame(function f(t) { if (film.dataset.used) return; t0 = t0 || t; var k = (t - t0) / 2200; if (k >= 1) return set(0); set(34 * Math.sin(Math.PI * k) * Math.sin(Math.PI * k)); requestAnimationFrame(f); }); }, 900);
+      }, { threshold: .6 }); io.observe(film);
+    }
+  });
+})();
