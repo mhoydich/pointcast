@@ -14,18 +14,12 @@ uniform vec2 aim;
 const float eye = 1.6;
 const float sn = .88294759;
 const float cs = .46947156;
-const float focal = .53170943;
 const vec2 well = vec2(0.,1.44);
 
 vec2 paving(vec2 st) {
-    vec2 q = (st-aim)*frame;
-    float z = max(.12,sn-cs*q.y);
+    vec2 q=(st-aim)*frame;
+    float z=max(.12,sn-cs*q.y);
     return eye*vec2(q.x,cs+sn*q.y)/z;
-}
-
-vec2 projectFloor(vec2 p) {
-    float z = max(.1,eye*sn+cs*p.y);
-    return aim+vec2(p.x,sn*p.y-eye*cs)/(z*frame);
 }
 
 float band(float x,float w,float a) {
@@ -38,8 +32,8 @@ mat2 turn(float a) {
 }
 `;
 
-// Store reflectance and the signed slope towards the sun separately.
-// The same fissure can consequently disappear into shade or catch light.
+// Reflectance and slope are independent. A worn edge only catches
+// the sun when an image of the sun actually crosses it.
 const stoneSource = head + ground + `
 in vec2 uv;
 out vec4 frag;
@@ -53,7 +47,7 @@ float joint(float i,float j) {
           +.55*h11(j+14.);
 }
 
-vec3 slab(vec2 p) {
+vec4 slab(vec2 p) {
     float j=floor(p.y/.475);
     if(p.y<rowEdge(j)) j-=1.;
     if(p.y>rowEdge(j+1.)) j+=1.;
@@ -63,14 +57,15 @@ vec3 slab(vec2 p) {
     float l=joint(i,j),r=joint(i+1.,j);
     float b=rowEdge(j),t=rowEdge(j+1.);
     vec2 d=min(vec2(p.x-l,p.y-b),vec2(r-p.x,t-p.y));
-    float k=h21(vec2(i,j)+77.);
     float edge=min(d.x,d.y);
     edge-=.0045*max(0.,1.-max(d.x,d.y)*55.);
-    float side=d.y<d.x ? (p.y-b<t-p.y ? 1. : -1.) : .14;
-    return vec3(edge,k,side);
+    float side=d.y<d.x ? (p.y-b<t-p.y ? 1. : -1.) :
+                         (p.x-l<r-p.x ? .19 : -.19);
+    float seam=d.y<d.x ? h11(j+step(t-p.y,p.y-b)+93.) :
+                         h21(vec2(i+step(r-p.x,p.x-l),j)+61.);
+    return vec4(edge,h21(vec2(i,j)+77.),side,seam);
 }
 
-// Shell sections have a thick outer wall and fine, interrupted septa.
 float shell(vec2 p) {
     vec2 cell=floor(p/.27);
     vec2 f=fract(p/.27)-.5;
@@ -92,11 +87,10 @@ void main() {
     vec2 p=paving(uv);
     vec2 v=p-well;
     float r=length(v);
-    vec2 a=p+vec2(.186,.117);
-    a=turn(.083)*a;
+    vec2 a=turn(.083)*(p+vec2(.186,.117));
     vec2 warp=vec2(n2(a*4.7),n2(a*4.7+17.))-.5;
     a+=.007*warp+.0018*(vec2(n2(a*41.),n2(a*41.+23.))-.5);
-    vec3 tile=slab(a);
+    vec4 tile=slab(a);
 
     float grain=n2(p*670.);
     float grit=n2(p*248.+6.);
@@ -104,9 +98,11 @@ void main() {
     float cloud=n2(p*9.2+3.);
     float bed=n2(p*vec2(8.,23.)+warp*1.7);
     float chalk=n2(p*36.+cloud*1.8);
-    float chip=smoothstep(.52,.91,coarse*.62+grit*.38);
-    float e=tile.x-.0022-.009*chip-.0015*(grain-.5);
-    float openStone=smoothstep(-.0008,.0013,e);
+    float chip=smoothstep(.55,.91,coarse*.62+grit*.38);
+    float wetness=n2(p*5.8+41.);
+    float seamWidth=.002+.005*clamp(.63*tile.w+.37*wetness,0.,1.);
+    float e=tile.x-seamWidth-.0055*chip-.0012*(grain-.5);
+    float openStone=smoothstep(-.0009,.0012,e);
     float bevel=1.-smoothstep(.0007,.010,e);
     float worn=1.-smoothstep(.008,.086,e);
     float pits=smoothstep(.754,.925,.62*grain+.38*grit);
@@ -118,16 +114,30 @@ void main() {
     value+=.022*worn-.085*bevel;
     vec3 rock=vec3(1.045,1.012,.944)*value;
     rock+=vec3(.046,.014,-.044)*(tile.y-.5+bed-.5);
-    float damp=n2(p*12.+41.);
-    float turf=smoothstep(.465,.69,damp*.64+grit*.24+grain*.12)
-             *(1.-smoothstep(.001,.008,e));
-    vec3 dust=vec3(.38,.351,.293)*(.71+.55*grit);
-    dust=mix(dust,vec3(.32,.385,.156)*(.64+.62*grain),turf);
+
+    // Dust fills the shallow joints. Moss grows in separate cushions
+    // where water stays in the deeper ones.
+    float wet=n2(p*12.+41.);
+    float clump=n2(p*38.+vec2(13.,6.));
+    float mossField=.39*wetness+.23*wet+.19*clump+.12*tile.w+.07*grit;
+    float growth=smoothstep(.472,.638,mossField);
+    float extent=.001+.005*growth+.003*clump;
+    float tuft=growth*(1.-smoothstep(-.001,extent,e+.0014*(.5-grain)));
+    float depth=clamp((seamWidth-tile.x)/max(.002,seamWidth),0.,1.);
+    float loose=.49+.14*grit+.08*grain-.13*depth;
+    vec3 dust=vec3(1.01,.945,.816)*loose;
+    dust*=1.-.22*wetness;
     rock=mix(dust,rock,openStone);
-    rock=mix(rock,vec3(.35,.423,.19),turf*.52);
-    float slope=tile.z*bevel*openStone*.68
+    float ridge=tile.z*(.4+.6*clump)*smoothstep(-.003,.002,e);
+    vec3 moss=mix(vec3(.20,.245,.105),vec3(.405,.465,.198),
+                  .38*grain+.37*grit+.25*clump);
+    moss*=.88+.19*ridge+.17*grain;
+    rock=mix(rock,moss,tuft);
+
+    float slope=tile.z*bevel*openStone*.66
                +.16*(grain-.5)+.13*(grit-.5)-.14*pits;
     slope+=.055*tile.z*worn;
+    slope=mix(slope,-.64*ridge+.33*(grain-.5),tuft);
 
     // A single turned block, worn on the inside by the water.
     float rr=r+.0014*(coarse-.5)+.00065*(grit-.5);
@@ -136,13 +146,13 @@ void main() {
     float skirt=1.-smoothstep(.219,.232,rr);
     rock*=1.-.29*skirt;
     float lip=smoothstep(.179,.188,rr)*(1.-smoothstep(.212,.220,rr));
-    float wet=1.-smoothstep(.183,.197,rr+.004*(chalk-.5));
+    float soaked=1.-smoothstep(.183,.197,rr+.004*(chalk-.5));
     float cut=band(rr-.208,.00035,.00085);
     vec3 stone=vec3(.91,.882,.815)
         *(.84+.11*cloud+.09*(coarse-.5)+.12*(grit-.5)
           +.10*(grain-.5)-.21*pits-.092*cut);
     stone*=.58+.42*lip;
-    stone*=1.-.36*wet;
+    stone*=1.-.36*soaked;
     float facing=az*(smoothstep(.208,.219,rr)
                       -(1.-smoothstep(.18,.191,rr)));
     stone*=1.+.12*facing;
@@ -152,8 +162,6 @@ void main() {
 }
 `;
 
-// A second, much nearer layer of the tree. Its silhouettes are also
-// used by the water, where the eye sees the undersides of the leaves.
 const canopyVertex = `#version 300 es
 precision highp float;
 precision highp int;
@@ -202,7 +210,7 @@ flat out vec3 spec;
 void main() {
     vec2 corner=vec2((gl_VertexID==1 || gl_VertexID==2) ? 1. : -1.,
                      gl_VertexID>=2 ? 1. : -1.);
-    float extent=1.05+gap.w;
+    float extent=1.005+gap.w;
     vec2 p=gap.xy+corner*extent*gap.z*vec2(1.,1.34563);
     float z=1.41271614+.46947156*p.y;
     vec2 st=aim+vec2(p.x,.88294759*p.y-.75115450)/(frame*z);
@@ -212,8 +220,8 @@ void main() {
 }
 `;
 
-// Integrate the visible chord of the sun across a circular aperture.
-// Subtracting the intersection before averaging preserves thin crescents.
+// Integrate the visible chord over the aperture. The intersection
+// is removed before averaging, even for the last thread of sunlight.
 const spotFragment = head + `
 in vec2 disc;
 flat in vec3 spec;
@@ -240,7 +248,7 @@ void main() {
         amount*=dy/max(.00001,3.14159265*radius*radius);
     }
     float flux=amount*spec.y;
-    frag=vec4(flux*.19,flux*spec.z*.19,0.,0.);
+    frag=vec4(flux*.205,flux*spec.z*.205,0.,0.);
 }
 `;
 
@@ -255,6 +263,7 @@ uniform vec4 air;
 uniform vec4 rings;
 uniform vec4 leaves[8];
 uniform vec4 traits[8];
+uniform vec4 sprays[3];
 
 vec2 treeAt(vec2 p) {
     vec2 q=p*vec2(.286,.214)+vec2(.461,.237);
@@ -263,12 +272,45 @@ vec2 treeAt(vec2 p) {
         vec2(sin(18.*q.y+air.z),cos(13.*q.x-air.z));
 }
 
+// Three low sprays intercept a little of the open sky as well as
+// the direct light. Their penumbra is the width of the nearby sun.
+float leafShade(vec2 p,float a,float lengthwise,float width,float pen) {
+    vec2 q=turn(a)*p;
+    float t=q.x/lengthwise;
+    float w=width*max(0.,1.-t*t);
+    float d=max(abs(q.x)-lengthwise,abs(q.y+.002*t)-w);
+    return 1.-smoothstep(-pen,pen,d);
+}
+
+float sprayShade(vec2 p) {
+    float total=0.;
+    for(int i=0;i<3;i++) {
+        vec4 pose=sprays[i];
+        vec2 q=turn(pose.z)*(p-pose.xy);
+        if(abs(q.x)<.265 && abs(q.y)<.173) {
+            float pen=pose.w;
+            float stem=abs(q.y-.085*q.x*q.x+.036*q.x);
+            float twig=(1.-smoothstep(.001,.006+pen,stem))
+                      *(1.-smoothstep(.183,.213,abs(q.x)));
+            float blades=leafShade(q-vec2(-.127,.037),-.88,.062,.025,pen);
+            blades=max(blades,leafShade(q-vec2(-.066,-.042),.98,.059,.022,pen));
+            blades=max(blades,leafShade(q-vec2(.008,.036),-.79,.052,.022,pen));
+            blades=max(blades,leafShade(q-vec2(.067,-.046),1.08,.061,.026,pen));
+            blades=max(blades,leafShade(q-vec2(.128,.028),-.73,.058,.024,pen));
+            blades=max(blades,leafShade(q-vec2(.191,-.013),.24,.05,.019,pen));
+            total=max(total,max(.64*twig,blades));
+        }
+    }
+    return total;
+}
+
 vec3 shadeAt(vec2 p,vec2 st) {
     float sky=n2(p*1.47+7.);
     float lower=(1.-smoothstep(.05,.48,st.y))*
                 (1.-smoothstep(.18,.76,st.x));
     vec3 day=vec3(.185,.226,.268)*(.88+.18*sky-.24*lower);
-    vec3 night=vec3(.018,.023,.043)*(.83+.27*sky-.14*lower);
+    float lift=1.+.34*(1.-smoothstep(.28,.73,st.y));
+    vec3 night=vec3(.018,.023,.043)*(.83+.27*sky-.14*lower)*lift;
     float horizon=smoothstep(.67,1.07,st.y);
     night+=vec3(.037,.012,.003)*horizon*horizon;
     return mix(day,night,weather.y);
@@ -276,22 +318,28 @@ vec3 shadeAt(vec2 p,vec2 st) {
 
 vec3 illumination(vec2 p,vec2 st,float slope) {
     vec2 q=treeAt(p);
-    vec4 twig=textureLod(treeMap,q,3.08);
+    vec4 twig=textureLod(treeMap,q,3.22);
     vec4 crown=textureLod(treeMap,q,5.4);
     float holes=1.-twig.a;
     float transmission=crown.g*(1.-.73*twig.b);
     float veil=smoothstep(.12,.78,n2(p*2.15+air.xy*6.));
-    float daylight=weather.z;
-    vec3 sky=shadeAt(p,st)*(.94+.10*holes);
-    vec3 green=vec3(.177,.158,.036)*transmission
-        *(.28+.97*veil)*daylight;
-    vec2 energy=texture(sunMap,st).rg*5.263158;
-    float shadow=.19+.81*holes;
-    float relief=clamp(1.+1.32*slope,.12,1.85);
-    vec3 sunlight=mix(vec3(2.72,2.13,1.32),
-                      vec3(1.65,1.77,1.84),weather.y);
-    vec3 beam=sunlight*energy.x+vec3(.22,.175,.029)*energy.y;
-    return sky+green+beam*shadow*relief*(1.-.67*weather.y);
+    float localShade=sprayShade(p);
+    vec3 sky=shadeAt(p,st)*(.935+.105*holes);
+    sky*=1.-localShade*(.135-.084*weather.y);
+    vec3 green=vec3(.173,.158,.036)*transmission
+        *(.28+.97*veil)*weather.z*(1.-.66*localShade);
+
+    vec2 energy=texture(sunMap,st).rg*4.87804878;
+    float shadow=(.68+.32*holes)*(1.-.82*localShade);
+    float relief=clamp(1.+1.25*slope,.18,1.74);
+    float tint=energy.y/max(.001,energy.x);
+    float e=energy.x*shadow;
+    // A broad photographic shoulder leaves the individual overlaps visible.
+    float shoulder=min(e,1.65)+.78*(1.-exp(-max(0.,e-1.65)*1.28));
+    vec3 sunlight=mix(vec3(.515,.402,.254),
+                      vec3(.458,.484,.497),weather.w);
+    vec3 beam=(sunlight+vec3(.026,.023,.004)*tint)*shoulder;
+    return sky+green+beam*relief;
 }
 
 float coronaRay(vec2 x,float r) {
@@ -303,12 +351,12 @@ float coronaRay(vec2 x,float r) {
     float fine=n2(u*94.+strand*1.7);
     float feathers=.56+.65*strand+.21*fine;
     float d=max(0.,r-1.);
-    float belt=exp(-d*(1.58+latitude*2.5))*fan;
+    float belt=exp(-d*(1.45+latitude*2.6))*fan;
     float brushes=exp(-d*4.6)*(.4+.6*abs(sin(31.*a+.8*strand)));
-    float plumes=exp(-d*1.14)*
+    float plumes=exp(-d*.88)*
         (exp(-19.*abs(u.y-.14*u.x-.046*sin(r*2.)))
         +.64*exp(-24.*abs(u.y+.24*u.x+.04*r)));
-    return (.78*belt+.23*brushes+.29*plumes)*feathers
+    return (.78*belt+.23*brushes+.31*plumes)*feathers
            +.59*exp(-d*9.);
 }
 
@@ -333,7 +381,7 @@ vec3 reflection(vec2 p,vec3 floorLight) {
     vec4 tree=textureLod(treeMap,q,.45);
     vec4 farTree=textureLod(treeMap,q*.76+vec2(.19,.075)-air.xy,1.5);
     float opening=smoothstep(.56,.99,weather.y);
-    float window=1.-smoothstep(.083,.179,length(ray*vec2(.87,1.)));
+    float window=1.-smoothstep(.098,.182,length(ray*vec2(.81,1.)));
     float cover=max(tree.a,farTree.a*.76)*(1.-opening*window);
     vec3 leafSky=vec3(.041,.073,.039)*(.58+tree.g);
     vec3 blue=mix(vec3(.9,1.33,1.76),vec3(.039,.056,.098),weather.y);
@@ -346,7 +394,6 @@ vec3 reflection(vec2 p,vec3 floorLight) {
     pool+=reflected*(fresnel*4.9+.065);
     pool*=1.-.43*smoothstep(.158,.183,r);
 
-    // In reflection, the moon travels opposite the images on the floor.
     float moon=2.064*(weather.x-1.);
     float scale=mix(.0077,.0405,smoothstep(.55,.985,weather.y));
     vec2 x=turn(-.108)*(ray*vec2(1.,.819))/scale;
@@ -355,7 +402,7 @@ vec3 reflection(vec2 p,vec3 floorLight) {
     float aa=clamp(fwidth(sr)*.66,.009,.17);
     float sun=1.-smoothstep(1.-aa,1.+aa,sr);
     float occult=1.-smoothstep(1.064-aa,1.064+aa,mr);
-    float clearSky=(1.-cover);
+    float clearSky=1.-cover;
     float lunar=smoothstep(.62,.98,weather.y);
     vec3 black=vec3(.0014,.0021,.0036);
     float visible=sun*(1.-occult);
@@ -366,15 +413,15 @@ vec3 reflection(vec2 p,vec3 floorLight) {
 
     if(lunar>.001) {
         float corona=coronaRay(x,sr);
-        float pearl=band(sr-1.058,.009,.024);
-        float pink=smoothstep(.47,.83,n2(x*17.3+4.));
-        vec3 atmosphere=vec3(.54,.666,.752)*corona
-            +vec3(.79,.172,.18)*pearl*pink;
+        float pearl=band(mr-1.081,.012,.019+aa*.48);
+        float pink=.29+.71*smoothstep(.38,.78,n2(x*17.3+4.));
+        vec3 atmosphere=vec3(.54,.666,.752)*corona;
         pool+=atmosphere*lunar*clearSky*(1.-occult);
         pool=mix(pool,black,occult*lunar*clearSky);
+        pool+=vec3(.79,.091,.128)*pearl*pink*lunar*clearSky*(1.-.68*occult);
         vec2 planet=(ray-vec2(-.105,.079))*vec2(1.,.89);
-        float star=1.-smoothstep(.00065,.00191,length(planet));
-        pool+=vec3(.74,.77,.72)*star*lunar*clearSky;
+        float star=1.-smoothstep(.00118,.00262,length(planet));
+        pool+=vec3(1.24,1.29,1.17)*star*lunar*clearSky;
     }
     float bead=smoothstep(1.029,1.033,weather.x)*
                (1.-smoothstep(1.034,1.055,weather.x));
@@ -383,7 +430,6 @@ vec3 reflection(vec2 p,vec3 floorLight) {
     return pool;
 }
 
-// A folded beech leaf, with the midrib raised above the two blades.
 float blade(vec2 q,float bend) {
     float u=q.x;
     float w=max(0.,1.-u*u);
@@ -449,9 +495,33 @@ const TAU = Math.PI * 2;
 const SN = .88294759;
 const CS = .46947156;
 const FOV = 1.06341886;
-const N = 768;
+const N = 720;
 const BOUGHS = 6;
 const STRIDE = 12;
+const GRID = 64;
+const CELL = .128;
+
+function clamp(x, lo, hi) {
+    return Math.max(lo, Math.min(hi, x));
+}
+
+function ease(a, b, x) {
+    const u = clamp((x - a) / (b - a), 0, 1);
+    return u * u * (3 - 2 * u);
+}
+
+// Fraction of the photosphere left between the two circular limbs.
+function solarArea(d) {
+    const r = 1.064;
+    if (d <= r - 1) return 0;
+    if (d >= 1 + r) return 1;
+    const x = (d * d + 1 - r * r) / (2 * d);
+    const y = (d - x) / r;
+    const area = Math.acos(clamp(x, -1, 1)) +
+        r * r * Math.acos(clamp(y, -1, 1)) -
+        d * Math.sqrt(Math.max(0, 1 - x * x));
+    return clamp(1 - area / Math.PI, 0, 1);
+}
 
 export default function picture(S) {
     const gl = S.gl;
@@ -463,10 +533,17 @@ export default function picture(S) {
     const gaps = new Float32Array(N * STRIDE);
     const instances = new Float32Array(N * 6);
     const arms = new Float32Array(BOUGHS * 10);
+    const motion = new Float32Array(BOUGHS * 3);
     const fallen = new Float32Array(32);
     const traits = new Float32Array(32);
     const flight = new Float32Array(12);
+    const sprays = new Float32Array(12);
+    const sprayBase = new Float32Array(12);
     const crownData = new Float32Array(4800 * 8);
+    const heads = new Int16Array(GRID * GRID);
+    const next = new Int16Array(N);
+    const peaks = new Float32Array(N);
+    const centres = new Uint8Array(N);
 
     function geometry(bytes, stride, second, usage) {
         const vao = gl.createVertexArray();
@@ -501,6 +578,7 @@ export default function picture(S) {
     let nextLeaf = 0, nextSeed = 17, ringAge = 10;
     let ringX = 0, ringY = 0, ringForce = 0;
     let elapsed = 0, moon = 0, dark = 0, daylight = 1;
+    let adaptation = 0, silver = 0;
 
     function random() {
         randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
@@ -619,7 +697,6 @@ export default function picture(S) {
                  a + Math.PI + bell() * .79, .29 + random() * .20,
                  .006 + random() * .013, 5);
         }
-        // One twig passes in front of the reflected morning sun.
         grow(-.47, .133, -.215, .258, .0065, 2);
         silhouette(.011, .047, .83, .043, .016, 0, .44, -.6);
         silhouette(.039, .018, -.53, .032, .014, 0, .67, .3);
@@ -631,6 +708,7 @@ export default function picture(S) {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND);
+        gl.blendEquation(gl.FUNC_ADD);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         canopy.use();
         gl.bindVertexArray(twigs.vao);
@@ -661,9 +739,8 @@ export default function picture(S) {
         traits[k + 3] = tint;
     }
 
-    // Branch positions are composed in the view, then hung in world space.
     const portrait = [
-        .11,.84, .46,.59, .91,.91, .83,.36, .13,.43, .70,.085
+        .13,.85, .42,.59, .88,.91, .83,.37, .13,.39, .70,.115
     ];
     const landscape = [
         .12,.72, .38,.88, .48,.43, .89,.77, .77,.23, .23,.33
@@ -674,55 +751,159 @@ export default function picture(S) {
     const landscapeLeaves = [
         .16,.58, .70,.36, .34,.24, .83,.72, .425,.805, .91,.115
     ];
+    const portraitSprays = [
+        .065,.637,-.68, .897,.532,.84, .49,.268,-.49
+    ];
+    const landscapeSprays = [
+        .28,.62,-.59, .735,.495,.77, .528,.19,-.32
+    ];
+
+    function gridCell(x, y) {
+        const a = clamp(Math.floor(x / CELL) + 32, 1, GRID - 2);
+        const b = clamp(Math.floor(y / CELL) + 25, 1, GRID - 2);
+        return b * GRID + a;
+    }
+
+    function insert(i, cell) {
+        next[i] = heads[cell];
+        heads[cell] = i;
+    }
+
+    // Allow a pair of neighbouring discs to overlap. A third aperture
+    // has to find its own opening further along the same spray.
+    function room(x, y, r, cell) {
+        let score = 2.8, near = 0;
+        for (let row = -1; row <= 1; row++) {
+            const start = cell + row * GRID;
+            for (let col = -1; col <= 1; col++) {
+                for (let i = heads[start + col]; i >= 0; i = next[i]) {
+                    const k = i * STRIDE;
+                    const dx = x - gaps[k];
+                    const dy = (y - gaps[k + 1]) * .74315;
+                    const span = r + gaps[k + 2];
+                    const d = (dx * dx + dy * dy) / (span * span);
+                    if (d < .155) return 0;
+                    if (d < .78) near++;
+                    score = Math.min(score, d);
+                }
+            }
+        }
+        return score / (1 + Math.max(0, near - 1) * 2.8);
+    }
 
     function arrange(seed) {
         const layout = view.tall ? portrait : landscape;
         const positions = view.tall ? portraitLeaves : landscapeLeaves;
+        const spraysAt = view.tall ? portraitSprays : landscapeSprays;
         randomState = seed ^ 0x1dceba75;
         arms.fill(0);
         traits.fill(0);
         flight.fill(0);
+        heads.fill(-1);
         held = false;
         grasp = -1;
-        let index = 0;
+
         for (let j = 0; j < BOUGHS; j++) {
             const b = j * 10;
-            const x = layout[j * 2] + .056 * bell();
-            const y = layout[j * 2 + 1] + .047 * bell();
-            const height = 2.95 + j * 1.17 + .95 * random();
+            const x = layout[j * 2] + .051 * bell();
+            const y = layout[j * 2 + 1] + .041 * bell();
             arms[b] = groundX(x, y);
             arms[b + 1] = groundY(y);
-            arms[b + 2] = height;
+            arms[b + 2] = 5.85 + 2.36 * random() + .64 * y;
             arms[b + 3] = random() * TAU;
             arms[b + 4] = .31 + random() * .25;
+        }
+
+        // The high branches continue outside the frame. Distribute
+        // their apertures in metres, so perspective cannot compress
+        // the foreground into a single overexposed patch.
+        const branchX = new Float32Array(60);
+        const branchY = new Float32Array(60);
+        const branchPhase = new Float32Array(60);
+        const branchSpread = new Float32Array(60);
+
+        for (let j = 0; j < BOUGHS; j++) {
+            const b = j * 10;
             const a = random() * TAU;
-            for (let cluster = 0; cluster < 8; cluster++) {
-                const along = (cluster - 3.5) * .051;
-                const across = .084 * bell();
-                const u = x + along * Math.cos(a) + across * Math.sin(a);
-                const v = y + along * Math.sin(a) - across * Math.cos(a);
-                const cx = groundX(u, v), cy = groundY(v);
-                const spread = (.052 + random() * .145) * (view.tall ? .74 : 1);
-                const phase = random() * TAU;
-                for (let n = 0; n < 16; n++) {
-                    const k = index++ * STRIDE;
-                    const h = Math.min(10, Math.max(2.5, height + .93 * bell()));
-                    const aperture = .105 + .96 * Math.pow(random(), 2.55);
-                    gaps[k] = cx + spread * bell();
-                    gaps[k + 1] = cy + spread * bell();
-                    gaps[k + 2] = h / 214;
-                    gaps[k + 3] = aperture;
-                    gaps[k + 4] = phase + .57 * bell();
-                    gaps[k + 5] = 3.12 + 1.72 * random();
-                    gaps[k + 6] = j;
-                    gaps[k + 7] = random();
-                    gaps[k + 8] = .7 + random() * .52;
-                    gaps[k + 9] = .25 + .75 * random();
-                    gaps[k + 10] = bell();
-                    gaps[k + 11] = bell();
-                }
+            const length = view.tall ? .49 : .78;
+            for (let c = 0; c < 10; c++) {
+                const t = j * 10 + c;
+                const along = (c - 4.5) * length * .193;
+                const across = .23 * bell();
+                branchX[t] = arms[b] + along * Math.cos(a) + across * Math.sin(a);
+                branchY[t] = arms[b + 1] + along * Math.sin(a) - across * Math.cos(a);
+                branchPhase[t] = TAU * random();
+                branchSpread[t] = (view.tall ? .125 : .164) + .133 * random();
             }
         }
+
+        for (let i = 0; i < N; i++) {
+            const j = i % BOUGHS;
+            const b = j * 10;
+            const t = j * 10 + Math.floor(i / BOUGHS) % 10;
+            const k = i * STRIDE;
+            const high = clamp((branchY[t] - .8) * .68, 0, 1);
+            let h = arms[b + 2] + 1.39 * bell() + .64 * high;
+            const sizeChoice = random();
+            if (sizeChoice < .13) h = 3.2 + 2.5 * random() + high;
+            if (sizeChoice > .91) h = 8.5 + 1.5 * random();
+            h = clamp(h, 3.21, 10);
+            const r = h / 214;
+            const spread = branchSpread[t];
+            const wanted = .36 + .64 * random();
+            let x = 0, y = 0, best = -1, cell = 0;
+
+            for (let trial = 0; trial < 7; trial++) {
+                const width = spread * (1 + trial * .096);
+                const xx = branchX[t] + width * bell();
+                const yy = branchY[t] + width * 1.22 * bell();
+                const bucket = gridCell(xx, yy);
+                const available = room(xx, yy, r, bucket);
+                if (available > best) {
+                    best = available;
+                    x = xx;
+                    y = yy;
+                    cell = bucket;
+                }
+                if (available >= wanted) break;
+            }
+
+            const chance = random();
+            let aperture = .104 + .137 * random();
+            if (chance < .17) aperture = .065 + .052 * random();
+            if (chance > .89) aperture = .25 + .19 * random();
+            const depth = 1.6 * SN + CS * y;
+            const u = ax + x / (fx * depth);
+            const v = ay + (SN * y - 1.6 * CS) / (fy * depth);
+            const quiet = ease(.148, .346, v + .29 * u);
+            const separation = ease(.028, .377, best);
+            const sparse = .15 + .85 * separation;
+            const opening = sparse * (.085 + .915 * quiet);
+            gaps[k] = x;
+            gaps[k + 1] = y;
+            gaps[k + 2] = r;
+            gaps[k + 3] = aperture;
+            gaps[k + 4] = branchPhase[t] + .41 * bell();
+            gaps[k + 5] = 3.12 + 1.72 * random();
+            gaps[k + 6] = j;
+            gaps[k + 7] = opening;
+            gaps[k + 8] = .78 + .39 * random();
+            gaps[k + 9] = .25 + .75 * random();
+            gaps[k + 10] = bell();
+            gaps[k + 11] = bell();
+            if (opening > .21) insert(i, cell);
+        }
+
+        for (let j = 0; j < 3; j++) {
+            const k = j * 4, t = j * 3;
+            const u = spraysAt[t] + .032 * bell();
+            const v = spraysAt[t + 1] + .031 * bell();
+            sprayBase[k] = groundX(u, v);
+            sprayBase[k + 1] = groundY(v);
+            sprayBase[k + 2] = spraysAt[t + 2] + .17 * bell();
+            sprayBase[k + 3] = .009 + .009 * random();
+        }
+        randomState = seed ^ 0x6a72cc53;
         for (let i = 0; i < 6; i++) {
             const x = positions[i * 2] + bell() * .044;
             const y = positions[i * 2 + 1] + bell() * .043;
@@ -810,6 +991,7 @@ export default function picture(S) {
                 let nearest = Infinity;
                 for (let i = 0; i < N; i++) {
                     const k = i * STRIDE;
+                    if (gaps[k + 7] < .24) continue;
                     const dx = gaps[k] - x;
                     const dy = gaps[k + 1] - y;
                     const d = dx * dx + dy * dy;
@@ -830,8 +1012,8 @@ export default function picture(S) {
         for (let j = 0; j < BOUGHS; j++) {
             const b = j * 10;
             const tension = down && j === grasp ? hand.on : 0;
-            const dx = Math.max(-.46, Math.min(.46, x - handX)) * tension;
-            const dy = Math.max(-.46, Math.min(.46, y - handY)) * tension;
+            const dx = clamp(x - handX, -.46, .46) * tension;
+            const dy = clamp(y - handY, -.46, .46) * tension;
             const spring = tension ? 49 : 24;
             const drag = tension ? 10.7 : 4.6;
             arms[b + 7] += dt * (spring * (dx - arms[b + 5]) - drag * arms[b + 7]);
@@ -842,15 +1024,60 @@ export default function picture(S) {
         }
     }
 
-    const motion = new Float32Array(BOUGHS * 3);
+    // Compare nearby images in the ground plane. Two intersecting
+    // crescents can still be read separately if their limbs are apart.
+    function countImages(separation) {
+        visible = 0;
+        if (separation <= .064) return;
+        const thin = 1 - ease(.12, 1.22, separation);
+        for (let i = 0; i < N; i++) {
+            if (!centres[i]) continue;
+            const o = i * 6;
+            const x = instances[o], y = instances[o + 1];
+            const r = instances[o + 2];
+            const power = peaks[i];
+            const cell = gridCell(x, y);
+            let hidden = false;
+            let overlap = 0;
+            for (let row = -1; row <= 1 && !hidden; row++) {
+                const start = cell + row * GRID;
+                for (let col = -1; col <= 1 && !hidden; col++) {
+                    for (let j = heads[start + col]; j >= 0; j = next[j]) {
+                        if (j === i || peaks[j] < power) continue;
+                        if (peaks[j] === power && j > i) continue;
+                        const k = j * 6;
+                        const dx = instances[k] - x;
+                        const dy = (instances[k + 1] - y) * .74315;
+                        const rr = instances[k + 2];
+                        const d2 = dx * dx + dy * dy;
+                        const limit = rr * (1 - .34 * thin);
+                        if (d2 < limit * limit &&
+                            (rr > r * .77 || peaks[j] > power * 1.38)) {
+                            hidden = true;
+                            break;
+                        }
+                        const span = r + rr;
+                        if (d2 < span * span * .57)
+                            overlap += (1 - d2 / (span * span * .57)) * peaks[j];
+                    }
+                }
+            }
+            if (!hidden && overlap < power * (1.58 + thin)) visible++;
+        }
+    }
 
     function locate(s) {
-        moon = Math.max(0, Math.min(2, s.moon));
-        dark = Math.max(0, Math.min(1, s.dark));
+        moon = clamp(s.moon, 0, 2);
+        dark = clamp(s.dark, 0, 1);
         const separation = 2.064 * Math.abs(1 - moon);
-        const arc = Math.min(1, Math.max(0, (separation - .064) / 2));
-        daylight = Math.sqrt(arc) * (1 - .65 * dark);
-        visible = 0;
+        const area = solarArea(separation);
+        const late = 1 - ease(.015, .49, area);
+        const last = 1 - ease(.001, .095, area);
+        const exposure = 1 + .35 * late + 1.05 * last;
+        adaptation = dark * (.26 + .74 * late);
+        silver = clamp(.55 * (1 - area) + .45 * adaptation, 0, 1);
+        daylight = Math.pow(area, .34) * (1 - .56 * adaptation);
+
         for (let j = 0; j < BOUGHS; j++) {
             const b = j * 10, m = j * 3;
             const t = windTime - arms[b] * .76 - arms[b + 1] * .34;
@@ -865,6 +1092,18 @@ export default function picture(S) {
         windX = motion[6] * .23;
         windY = motion[7] * .23;
 
+        for (let i = 0; i < 3; i++) {
+            const k = i * 4;
+            const j = i === 0 ? 0 : i === 1 ? 3 : 4;
+            const b = j * 10, m = j * 3;
+            sprays[k] = sprayBase[k] + motion[m] * .74 + arms[b + 5] * .48;
+            sprays[k + 1] = sprayBase[k + 1] + motion[m + 1] + arms[b + 6] * .48;
+            sprays[k + 2] = sprayBase[k + 2] + 1.23 * motion[m + 1];
+            sprays[k + 3] = sprayBase[k + 3];
+        }
+
+        heads.fill(-1);
+        centres.fill(0);
         for (let i = 0; i < N; i++) {
             const k = i * STRIDE, o = i * 6;
             const j = gaps[k + 6], b = j * 10, m = j * 3;
@@ -873,41 +1112,45 @@ export default function picture(S) {
             const reach = .31 + .69 / (1 + d * 11);
             const rustle = Math.sin(windTime * TAU * gaps[k + 5] + gaps[k + 4]);
             const gust = motion[m + 2];
-            const shake = gust * .0033 * rustle;
+            const shake = gust * .0028 * rustle;
             const x = x0 + motion[m] + shake * gaps[k + 10] + arms[b + 5] * reach;
             const y = y0 + motion[m + 1] + shake * gaps[k + 11] + arms[b + 6] * reach;
-            const z = 1.6 * SN + CS * y;
+            const z = Math.max(.2, 1.6 * SN + CS * y);
             const u = ax + x / (fx * z);
             const v = ay + (SN * y - 1.6 * CS) / (fy * z);
             const radius = gaps[k + 2];
             const px = radius * view.pw / (fx * z);
-            const aperture = Math.max(.036, gaps[k + 3] *
-                (1 + .32 * gust * rustle) + .28 * reach * arms[b + 9]);
-            const blur = Math.sqrt(aperture * aperture + .28 / Math.max(.1, px * px));
-            const quiet = Math.max(0, Math.min(1, (v + .34 * u - .152) * 5.4));
-            const strength = Math.min(1.12, .058 + 2.54 * aperture * aperture)
-                           * gaps[k + 8] * quiet;
+            const aperture = Math.max(.042, gaps[k + 3] *
+                (1 + .23 * gust * rustle) + .112 * reach * arms[b + 9]);
+            const blur = Math.sqrt(aperture * aperture + .165 / Math.max(.1, px * px));
+            const transmission = .16 + .82 * aperture * aperture /
+                (.0205 + aperture * aperture);
+            const strength = transmission * gaps[k + 8] * gaps[k + 7] * exposure;
+
             instances[o] = x;
             instances[o + 1] = y;
             instances[o + 2] = radius;
             instances[o + 3] = blur;
             instances[o + 4] = strength;
             instances[o + 5] = gaps[k + 9];
-            const reachX = radius / (fx * z);
-            const reachY = radius * 2.15 / (fy * z * z);
-            const inBasin = x * x + (y - 1.44) ** 2 < .0328;
+
             const peak = strength * Math.min(1, Math.max(0, separation - .064)
-                                      / Math.max(.035, 1.45 * blur));
-            if (peak > .071 && !inBasin && u > -reachX && u < 1 + reachX &&
-                v > -reachY && v < 1 + reachY) visible++;
+                                      / Math.max(.035, 1.39 * blur));
+            peaks[i] = peak;
+            const inBasin = x * x + (y - 1.44) ** 2 < .0328;
+            if (peak > .238 && !inBasin && u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+                centres[i] = 1;
+                insert(i, gridCell(x, y));
+            }
         }
+        countImages(separation);
     }
 
     function tick(dt, s) {
         prepare(s);
         elapsed += dt;
         windTime += dt;
-        breeze = Math.max(0, Math.min(1, s.wind)) * (S.calm ? .3333 : 1);
+        breeze = clamp(s.wind, 0, 1) * (S.calm ? .3333 : 1);
         moveBranches(dt, s);
         updateLeaves(dt);
         locate(s);
@@ -953,11 +1196,12 @@ export default function picture(S) {
         bindMap(0, floor.tex, finish.u.rockMap);
         bindMap(1, light.tex, finish.u.sunMap);
         bindMap(2, tree.tex, finish.u.treeMap);
-        gl.uniform4f(finish.u.weather, moon, dark, daylight, 0);
+        gl.uniform4f(finish.u.weather, moon, adaptation, daylight, silver);
         gl.uniform4f(finish.u.air, windX, windY, windTime * .92, breeze);
         gl.uniform4f(finish.u.rings, ringX, ringY, ringAge, ringForce);
         gl.uniform4fv(finish.u['leaves[0]'] ?? finish.u.leaves, fallen);
         gl.uniform4fv(finish.u['traits[0]'] ?? finish.u.traits, traits);
+        gl.uniform4fv(finish.u['sprays[0]'] ?? finish.u.sprays, sprays);
         quad(gl);
         gl.activeTexture(gl.TEXTURE0);
     }
