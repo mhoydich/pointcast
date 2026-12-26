@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="../quiet.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Breath Room · Pray</title>
@@ -37,24 +38,26 @@
 (function () {
   var P = [['in', 4000], ['hold', 4000], ['out', 6000]], T = 14000;
   var orb = document.getElementById('orb'), word = document.getElementById('word'), now = document.getElementById('now');
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)');
   var on = false, ctx, osc, gain, last = '';
   document.getElementById('snd').onclick = function (e) {
     on = !on; e.target.textContent = 'sound: ' + (on ? 'on' : 'off');
     if (on && !ctx) { try { ctx = new AudioContext(); osc = ctx.createOscillator(); gain = ctx.createGain(); gain.gain.value = 0; osc.frequency.value = 196; osc.connect(gain); gain.connect(ctx.destination); osc.start(); } catch (x) {} }
+    if (on && ctx && ctx.state !== 'running') ctx.resume().catch(function () {});
     if (!on && gain) gain.gain.value = 0;
   };
   function tick() {
     var t = Date.now() % T, a = 0, name = 'in', f = 0;
     for (var i = 0; i < P.length; i++) { if (t < a + P[i][1]) { name = P[i][0]; f = (t - a) / P[i][1]; break; } a += P[i][1]; }
     var s = name === 'in' ? .45 + .55 * f : name === 'hold' ? 1 : 1 - .55 * f;
-    orb.style.transform = 'scale(' + s + ')'; orb.style.opacity = .6 + .4 * (s - .45) / .55;
+    orb.style.transform = 'scale(' + (reduced.matches ? .7 : s) + ')'; orb.style.opacity = reduced.matches ? .8 : .6 + .4 * (s - .45) / .55;
     if (name !== last) { word.textContent = name; last = name; }
     if (gain && on) gain.gain.value = .03 * s;
     requestAnimationFrame(tick);
   }
   tick();
   function beat() { PrayRooms.post({ room: 'breath', action: 'here' }); }
-  beat(); setInterval(function () { if (document.visibilityState === 'visible') beat(); }, 15000);
+  beat(); setInterval(function () { if (window.PrayQuiet.active) beat(); }, 15000);
   PrayRooms.poll('breath', {}, function (s) {
     now.textContent = s.here <= 1 ? 'you are breathing here' : s.here + ' people breathing with you';
   }, 5000);

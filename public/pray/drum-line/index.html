@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="../quiet.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drum Line · Pray</title>
@@ -40,6 +41,7 @@
   .stat span { font-size:12px; color:var(--dim); }
   .msg { min-height:1.4em; color:var(--dim); font-size:15px; }
   footer { font-size:12px; color:#7d6656; line-height:1.5; }
+@media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
@@ -63,6 +65,10 @@
 <script src="../sound-rooms.js"></script>
 <script>
 (() => {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  motion.addEventListener?.('change', () => {
+    if (motion.matches) document.querySelectorAll('#drum').forEach(el => el.getAnimations().forEach(a => a.finish()));
+  });
   const WINDOW = 60000;
   const $ = id => document.getElementById(id);
   let ctx = null;
@@ -80,7 +86,7 @@
       n.buffer = b; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 900;
       const ng = ctx.createGain(); ng.gain.value = .25 * power; n.connect(f); f.connect(ng); ng.connect(ctx.destination); n.start(t);
     } catch (e) {}
-    $("drum").animate([{ transform:"scale(1)" }, { transform:"scale(.965)" }, { transform:"scale(1)" }], { duration: 220 });
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $("drum").animate([{ transform:"scale(1)" }, { transform:"scale(.965)" }, { transform:"scale(1)" }], { duration: 220 });
   }
   function fmt(ms) { let s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60); s %= 60;
     return h ? `${h}h ${String(m).padStart(2,"0")}m` : `${m}:${String(s).padStart(2,"0")}`; }
