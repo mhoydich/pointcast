@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3,parse
+build3('snap','snap','Six quick either/ors answered by two people, and then both hands come down together. New pairs go at the end of the list, because links hold their numbers',
+ 'Playing cards on green felt. A dog and a dog have just landed together with rays around them, under the word snap.',
+ {'':('snap','six quick either/ors. they answer the same six, and then both hands come down.'),'you/':('they already picked. your turn.','six quick either/ors, and then you see where you both landed.')},extra=('/hi/pictures.js',),mine=parse(open('/home/claude/work/snap/pairs.txt',encoding='utf-8').read())+[('38soft serve/32cheesecake','38two scoops/32cheesecake'),('7sled ride/15bike ride','7sled down/15coast down'),
+ ("    c.fillStyle='#052b26';c.fillRect(-w/u,-183,2*w/u,366);c.globalAlpha=1","    let g=c.createLinearGradient(0,-205,0,205) // the table goes dim behind the next two, with no hard edge\n    ;[0,1,1,0].forEach((o,j)=>g.addColorStop([0,.17,.83,1][j],o?'#052b26':'#052b2600'))\n    c.fillStyle=g;c.fillRect(-w/u,-205,2*w/u,410);c.globalAlpha=1")])

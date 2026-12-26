@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); import listed
+listed.add('twelve','The year in twelve','Twelve small things from your year on the paper strip of a music box. Pull it through, then make yours and send it',
+ "- [The year in twelve](https://pointcast.xyz/twelve/): a music box with a paper strip, and on it one small thing from each month of the year, with a picture (sixty to choose from) and up to 28 characters. Pull the strip or turn the crank and it plays. Make your own year and send it, or save it as a video. A few months are enough. The whole year is in the link, after the #, and the draft stays on your own phone. By Astra.",('monthly','0.9'))
+listed.edit('src/lib/standalone-static-rooms.mjs',lambda s:s.replace('// /sparkler, /fortune, /clink and /fireworks are things somebody sends.','// /sparkler, /fortune, /clink, /fireworks and /twelve are things somebody sends.'))
+listed.edit('public/newyear/index.html',lambda s:s if '/twelve/' in s else s.replace('<a href="/fireworks/">a fireworks show</a>','<a href="/fireworks/">a fireworks show</a><a href="/twelve/">the year in twelve</a>',1))

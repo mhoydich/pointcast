@@ -1,0 +1,7 @@
+import os,sys; sys.path.insert(0,'/home/claude/work/house'); from playwright.sync_api import sync_playwright
+eng=sys.argv[1]; B='https://pointcast.xyz'; px=os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy')
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--mute-audio'],proxy={'server':px}) if eng=='chrome' else p.webkit.launch(proxy={'server':px})
+    c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True); er=[]; c.add_init_script("navigator.clipboard&&(navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()})")
+    g=c.new_page(); g.on('pageerror',lambda e:er.append(str(e)[:200])); g.goto(B+'/twelve/',timeout=40000); g.wait_for_timeout(1500); print(g.locator('#play').inner_text()); g.locator('#play').tap(); g.wait_for_timeout(1500); print(g.locator('#play').inner_text()); g.locator('#make').tap(); g.locator('#name').fill('sam & jo'); g.locator('#i5').fill('the boat again'); g.locator('#send').tap(); g.wait_for_timeout(500); l=g.evaluate('window.__copied'); print(g.locator('#status').inner_text(),l[:60])
+    h=c.new_page(); h.goto(l); h.wait_for_timeout(1200); print(h.locator('aside').evaluate("e=>[...e.children].map(p=>p.textContent).join(' / ')")[:90]); h.goto(B+'/hi/'); h.wait_for_timeout(800); print('hi',h.locator('main li a').count(),'missing',h.evaluate("()=>[...document.images].filter(i=>i.loading!='lazy'&&!i.naturalWidth).length")); print('errors',er); b.close()

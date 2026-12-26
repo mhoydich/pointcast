@@ -1,0 +1,7 @@
+/* test only: this machine's browsers have no AAC encoder, so ffmpeg is one, over a function the test hands the page */
+if (!window.__noaac) window.AudioEncoder = class { static async isConfigSupported(c) { return { supported: c.codec === 'mp4a.40.2', config: c }; }
+  constructor(o) { this.o = o; this.state = 'unconfigured'; this.encodeQueueSize = 0; this.parts = []; } configure(c) { this.c = c; this.state = 'configured'; }
+  encode(d) { const n = d.numberOfFrames, ch = d.numberOfChannels, out = new Float32Array(n * ch), one = new Float32Array(n); for (let k = 0; k < ch; k++) { d.copyTo(one, { planeIndex: k, format: 'f32-planar' }); for (let i = 0; i < n; i++) out[i * ch + k] = one[i]; } this.parts.push(out); }
+  async flush() { const all = new Float32Array(this.parts.reduce((a, p) => a + p.length, 0)); let at = 0; for (const p of this.parts) { all.set(p, at); at += p.length; } let s = ''; const u = new Uint8Array(all.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+    const frames = await window.__ffaac(btoa(s), this.c.sampleRate, this.c.numberOfChannels); let t = 0; for (const f of frames) { const b = Uint8Array.from(atob(f), (c) => c.charCodeAt(0)); this.o.output({ type: 'key', timestamp: Math.round(t), byteLength: b.length, copyTo: (o) => o.set(b) }, t ? {} : { decoderConfig: { description: null } }); t += 1024e6 / this.c.sampleRate; } }
+  close() { this.state = 'closed'; } };

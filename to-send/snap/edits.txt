@@ -1,0 +1,153 @@
+1. “Pick six” leaves the first move vague.
+
+<<<<
+text('pick six'
+====
+text('tap one from each pair'
+>>>>
+
+2. A slow audio unlock can save up the first slap and play it over the second card.
+
+<<<<
+ac.onstatechange=()=>{if(ac.state!='running')stop()}
+ ac.resume().catch(()=>{})
+}
+function stop(){for(let v of voices)v.stop();voices.clear()}
+function play(d,offset=0){
+ if(!ac)return
+ let s=ac.createBufferSource()
+====
+ac.onstatechange=sync
+ ac.resume().catch(()=>{})
+}
+function stop(){for(let v of voices)v.stop();voices.clear()}
+function play(d,offset=0){
+ if(!ac)return
+ if(d==slap&&ac.state!='running'){
+  let t=now()
+  ac.resume().then(()=>{
+   if(ac.state=='running'&&!document.hidden&&now()-t<.1)play(d)
+  }).catch(()=>{})
+  return
+ }
+ let s=ac.createBufferSource()
+>>>>
+
+3. Two thumbs landing on the same pair can accidentally answer the next one.
+
+<<<<
+L.onclick=()=>pick(0)
+R.onclick=()=>pick(1)
+====
+;[L,R].forEach((e,j)=>{
+ let hand
+ e.onpointerdown=p=>{hand=p.isPrimary&&(!flight||now()-then>.09)?n:-1}
+ e.onclick=p=>{
+  if(!p.detail||hand==n)pick(j)
+ }
+})
+>>>>
+
+4. Sitting there with six cards face down, I'd want to know whether they'll see my answers before picking.
+
+<<<<
+m?'six picked.'
+====
+m?'they pick before they see yours.'
+>>>>
+
+5. The keyboard can leave the name field above the visible part of the screen.
+
+<<<<
+window.visualViewport?.addEventListener('resize',()=>document.body.style.height=visualViewport.height+'px')
+====
+function fit(){
+ let v=window.visualViewport
+ if(!v||v.scale>1.05)return
+ document.body.style.height=v.height+'px'
+ let e=document.activeElement
+ if(e==who||e==box){
+  let r=e.getBoundingClientRect()
+  if(r.top<v.offsetTop||r.bottom>v.offsetTop+v.height)e.scrollIntoView({block:'center'})
+ }
+}
+for(let k of ['resize','scroll'])window.visualViewport?.addEventListener(k,fit)
+foot.addEventListener('focusin',()=>requestAnimationFrame(fit))
+>>>>
+
+6. A call can leave the cards dealing in silence. Hold the pair, then resume with the next sound.
+
+<<<<
+GIFT.nap(()=>{stop();halt()},g=>{
+ then+=g;size();ac?.resume().catch(()=>{})
+ if(flight||mode==3)tick()
+ if(mode==3&&ac){stop();play(sound(),time)}
+})
+====
+let away=false,frozen=false
+function sync(){
+ if(away||document.hidden||ac&&ac.state!='running'){
+  stop()
+  if(mode==3){halt();frozen=true;hear.hidden=false}
+  if(!away&&!document.hidden)ac?.resume().catch(()=>{})
+ }else if(frozen&&mode==3){
+  frozen=false;hear.hidden=!!ac;then=now()-time;tick()
+  if(ac&&mode==3){
+   let d=sound(),from=seconds
+   ids.forEach((_,i)=>{
+    for(let f of same(i)?[.27,.348,.49]:[.27,.348]){
+     let t=times[i]+f*(times[i+1]-times[i])
+     if(t>=time)from=min(from,t)
+    }
+   })
+   for(let j of [0,1])d.getChannelData(j).fill(0,0,round(from*d.sampleRate))
+   play(d,time)
+  }
+ }
+}
+GIFT.nap(()=>{away=true;halt();sync()},g=>{
+ away=false;then+=g;size();sync()
+ if(flight)tick()
+})
+>>>>
+
+7. “Tell them” doesn't say what goes back. “Deal again” sounds like losing this lovely result.
+
+<<<<
+'tell '+(a||'them')
+====
+a?'tell '+a:'send results back'
+ again.textContent='watch again'
+ hear.textContent='restart with sound'
+>>>>
+
+8. Sam opens the return link, finds the sound button halfway through, and misses the first three snaps.
+
+<<<<
+hear.hidden=true;play(sound(),time)
+====
+frozen=false;reveal()
+>>>>
+
+9. Filming keeps the unused faces from the picking round alive. Release those and keep the faces the film needs.
+
+<<<<
+stop();busy=foot.inert=true
+====
+stop()
+ for(let [k,o] of Object.entries(cache)){
+  if(k!='back'&&!ids.some((_,i)=>[A,B].some((x,j)=>k==pair(i)[bit(x,i)][0]+'-'+j))){
+   o.width=0;delete cache[k]
+  }
+ }
+ busy=foot.inert=true
+>>>>
+
+10. Switching between the phone and recording sizes can leave another full sheet of felt in Safari's canvas memory.
+
+<<<<
+cloth=document.createElement('canvas')
+====
+if(cloth)cloth.width=0
+ cloth=document.createElement('canvas')
+>>>>
