@@ -6,7 +6,7 @@ const G=GIFT,$=s=>document.querySelector(s),C=$('canvas'),Y=$('p'),A=$('#go'),F=
 {min,max,sin,cos,PI,exp,round}=Math,K=x=>min(1,max(0,x)),E=x=>K(x)**2*(3-2*K(x)),now=()=>performance.now()/1000,L=G.letters,
 list=s=>s.split('|'),cloth=list('cuadros frambuesa|estrellas de medianoche|pavo real|caléndula|ciruela|rayas rojas|musgo|mezclilla'),
 sign=list('NO PASAR|LLENO|NO CABE NADIE|CERRADO'),pets=list('el gato|el oso|el búho'),
-rev=s=>[...s].reverse().join(''),norm=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/^the\s+/,'').replace(/\s/g,''),
+rev=s=>[...s].reverse().join(''),norm=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/^(?:el|la|los|las)\s+/,'').replace(/\s/g,''),
 valid=a=>Array.isArray(a)&&a.length>=7&&a.length<=12&&a.every((x,i)=>i>1&&i<6?Number.isInteger(x)&&x>=0&&x<[8,8,4,3][i-2]:typeof x=='string'&&x.trim()&&L(i==1?rev(x):x).length<=([60,24][i]||50))&&norm(rev(a[1])),
 sample=['¿cómo le decíamos al coche?',rev('la tetera'),0,1,0,0,'te guardé el lado de la lámpara.','aquí se oye mejor la lluvia.','encontré nuestro mapa en un libro de cocina.','nos sigue faltando lo del lago.']
 let data=sample,clip,bad='',movie,file,busy

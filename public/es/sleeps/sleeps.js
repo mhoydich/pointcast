@@ -61,7 +61,7 @@ for(let k=0;k<4;k++)dot('#fff4dc40',x+10+k*k,y-26-k*6,k+2)
 for(let j=0;j<12;j++)dot('#183749',j*32,421,31,30+10*sin(j))
 rect(grad(400,36,'#834536','#381c2b'),17,400,330,40)
 rect('#ac6644',17,403,330,6)
-let q=age<=3?(/cake|birth|party/i.test(what)?3:/bus|school|trip/i.test(what)?4:5):a%3
+let q=age<=3?(/pastel|tarta|cumple|fiesta/i.test(what)?3:/autob|escuela|cole|viaje/i.test(what)?4:5):a%3
 at(181+83*sin(a*3),399)
 if(!q){
 dot('#dd582d',0,-10,23,11);dot('#ef7d37',15,-16,11)

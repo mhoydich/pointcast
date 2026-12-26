@@ -165,7 +165,7 @@ ac??=new AudioContext();ac.resume().catch(()=>{})
 ac.onstatechange=()=>{if(ac?.state=='interrupted')hush()}
 let b=ac.createBufferSource();b.buffer=rustle(24000);b.connect(ac.destination);b.start()
 if(s&&voices){
-let v=voices.getVoices().find(x=>x.localService&&x.lang.startsWith('en'))
+let v=voices.getVoices().find(x=>x.localService&&x.lang.startsWith('es'))
 if(v){
 let m=new SpeechSynthesisUtterance(s);m.voice=v;m.rate=1.1;m.volume=.6
 voices.cancel();voices.speak(m)

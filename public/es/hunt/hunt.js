@@ -21,7 +21,7 @@ let b=document.createElement('fieldset')
 S.append(b)
 b.innerHTML='<legend>pista '+S.children.length+'</legend>'
 for(let [p,x] of [['pista · 80',clue],['palabra secreta',word],['esconder en',place]]){
-let a=document.createElement(p[0]=='c'?'textarea':'input')
+let a=document.createElement(p[1]=='i'?'textarea':'input')
 a.placeholder=p;a.setAttribute('aria-label',p);a.dir='auto';a.value=x
 if(a.tagName=='INPUT'){
 let l=document.createElement('label')
@@ -64,7 +64,7 @@ return a
 }
 function fail(s){
 I.textContent=s
-let i=s.match(/(?:clue|slip) (\d+)/)
+let i=s.match(/(?:pista|papelito) (\d+)/)
 if(i){
 let b=S.children[i[1]-1]
 b.scrollIntoView({block:'center'})
