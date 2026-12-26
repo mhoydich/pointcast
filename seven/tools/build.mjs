@@ -1,13 +1,13 @@
 // node tools/build.mjs  writes each shrine's index.html from its words.js, so the page reads as a page with no script at all.
-import { writeFileSync } from 'node:fs'; import { resolve } from 'node:path';
+import { writeFileSync } from 'node:fs'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
 const root = resolve(import.meta.dirname, '..'), SITE = 'https://pointcast.xyz/pray/seven/';
-const LOOK = { wait: ['#f1e2cb', '9,8,7'], look: ['#fffaf0', '44,52,60'], 'let-go': ['#2a241d', '214,209,200'], mend: ['#f2e6d2', '18,12,8'], ask: ['#e6e6ee', '10,11,14'], write: ['#efe1d1', '11,9,8'], give: ['#e9edf6', '4,6,11'] };
+export const LOOK = { wait: ['#f1e2cb', '9,8,7'], look: ['#fffaf0', '44,52,60'], 'let-go': ['#2a241d', '214,209,200'], mend: ['#f2e6d2', '18,12,8'], ask: ['#e6e6ee', '10,11,14'], write: ['#efe1d1', '11,9,8'], give: ['#e9edf6', '4,6,11'] };
 const DEEP = { wait: .74, look: .74 }; // how much of the room's own dark sits behind the words
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const hex = (rgb) => '#' + rgb.split(',').map((n) => (+n).toString(16).padStart(2, '0')).join('');
-for (const [id, [ink, shade]] of Object.entries(LOOK)) {
-  const w = (await import('../' + id + '/words.js')).default, a = w.about, light = id === 'let-go';
-  writeFileSync(root + '/' + id + '/index.html', `<!DOCTYPE html>
+export function page(id, w) {
+  const [ink, shade] = LOOK[id], a = w.about, light = id === 'let-go';
+  return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -51,6 +51,9 @@ open('${id}', make, words);
 </script>
 </body>
 </html>
-`);
+`;
 }
-console.log('built', Object.keys(LOOK).join(' '));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  for (const id of Object.keys(LOOK)) writeFileSync(root + '/' + id + '/index.html', page(id, (await import(pathToFileURL(root + '/' + id + '/words.js'))).default));
+  console.log('built', Object.keys(LOOK).join(' '));
+}

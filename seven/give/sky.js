@@ -37,9 +37,9 @@ export function when(stars, here, from = Date.now()) {
   for (let d = 5; d < 366; d += 5) for (let k = 0; k < 144; k += 3) { const at = from + d * 864e5 + k * 6e5, h = new Date(at).getHours(), v = look(at); if (h >= 19 && h <= 23 && v.dark && v.alt > 20 * D) return { season: true, at, alt: v.alt, az: v.az }; }
   return { never: true };
 }
-const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], FISTS = ['', 'one fist', 'two fists', 'three fists', 'four fists', 'five fists', 'six fists', 'seven fists'];
+const WINDS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'], FISTS = ['', 'one fist', 'two fists', 'three fists', 'four fists', 'five fists', 'six fists', 'seven fists'];
 export const wind = (az) => WINDS[Math.round(az / TAU * 8) % 8];
-// "in the south-east, about three fists up"
+// "in the southeast, about three fists up"
 export const spot = (v) => (v.alt > 75 * D ? 'almost straight overhead' : 'in the ' + wind(v.az) + ', about ' + FISTS[Math.max(1, Math.min(7, Math.round(v.alt / D / 10)))] + ' up');
 export function tell(v, from = Date.now()) {
   if (v.never) return 'It never comes up where you are. It’s still yours.';

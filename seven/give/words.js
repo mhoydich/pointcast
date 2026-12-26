@@ -16,6 +16,7 @@ export default {
     head: 'Where to look',
     text: [
       'These are the real stars, where they really are right now, worked out from your clock and roughly your part of the world.',
+      'Hold your fist out at arm’s length. That’s one fist of sky, and straight up is nine.',
       'Astronomers agreed on a list of 88 constellations in 1922. People had been drawing their own for thousands of years before that, and nothing stops you now.',
       'Nobody can sell you a star. You can point at one, though, and whoever you’re with will be looking at the same one.',
     ],
