@@ -213,7 +213,13 @@ const support=Promise.all([import('/weightless/movie.js'),import('/weightless/fr
  ;[movie,reader]=a
  ok=(await movie.canFilm({...size,sound:true})).ok
 }).catch(()=>{})
-const route=()=>pick(/^#[1-6]$/.test(location.hash)?+location.hash[1]:0)
+// #3 opens on the third place, and #3=juniper puts a name in the box as well. The name comes straight back out of the address.
+function asked(){
+ const m=location.hash.match(/^#([1-6])(?:=(.{1,500}))?$/)
+ if(m?.[2]){try{box.value=cut(decodeURIComponent(m[2]))}catch{}history.replaceState(null,'','#'+m[1])}
+ return m?+m[1]:0
+}
+const route=()=>pick(asked())
 window.onhashchange=route
 Promise.all(['low tide','kitchen','rooftop','snow','night bus','morning'].map((label,i)=>{
  const b=buttons[i+1]=document.createElement('button'),im=b.still=new Image()
@@ -224,7 +230,7 @@ Promise.all(['low tide','kitchen','rooftop','snow','night bus','morning'].map((l
   im.onload=()=>{
    b.style.backgroundImage='url('+im.src+')'
    $('nav').insertBefore(b,buttons.slice(i+2).find(x=>x.isConnected)||null)
-   const want=/^#[1-6]$/.test(location.hash)?+location.hash[1]:1
+   const want=asked()||1
    if(!scene&&want===i+1)pick(want)
    else if(!scene)setTimeout(()=>{if(!scene)route()},2000)
    resolve()
