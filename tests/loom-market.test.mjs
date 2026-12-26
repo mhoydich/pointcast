@@ -141,3 +141,16 @@ test('listing card is a 1200x630 SVG with the price and escapes text', () => {
   assert.match(svg, /1\.5 tez/);
   assert.doesNotMatch(svg, /<script>/);
 });
+
+test('live ask 0 (2026-12-26): Visit Noun 417 with sp.pack-prefixed name reads cleanly', async () => {
+  const { metaText } = await import('../src/lib/loom/market.mjs');
+  const live = { key: '0', value: { seller: 'tz1UWibBbQXvuSkThsLUGAaL4R5j7X3PSCKj', token_id: '417', royalty_bps: '1000', amount_mutez: '500000', fa2_contract: 'KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh' } };
+  const l = toListing(live, { meta: { name: '\u0005\u0001\u0000\u0000\u0000\bNoun 417' } });
+  assert.equal(l.title, 'Noun 417');
+  assert.equal(l.collectionName, 'Visit Nouns');
+  assert.equal(l.price, '0.5 tez');
+  assert.equal(l.image, 'https://noun.pics/417.svg');
+  assert.equal(metaText('\\u0005\\u0001\\u0000\\u0000\\u0000\\bNoun 417'), 'Noun 417');
+  assert.equal(metaText('Ceramic Mug'), 'Ceramic Mug');
+  assert.equal(splitFor(l, 250).sellerMutez, 500000 - 12500 - 50000);
+});

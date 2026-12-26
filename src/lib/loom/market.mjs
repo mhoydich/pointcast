@@ -84,6 +84,17 @@ export function ipfsToHttp(uri) {
 }
 
 /**
+ * A metadata string as people should read it. Some house FA2s (Visit Nouns)
+ * stored token_info as sp.pack'd bytes, so TzKT hands back "\u0005\u0001…\bNoun 417":
+ * keep what follows the last control character (raw or JSON-escaped).
+ */
+export function metaText(raw) {
+  const s = String(raw ?? '').replace(/\\u00[0-1][0-9a-f]|\\[bfnrt0]/gi, '\u0000');
+  const tail = s.split(/[\u0000-\u001f]/).pop();
+  return clean(tail, '');
+}
+
+/**
  * One ask from TzKT's bigmap keys (select=key,value) into a listing. Returns
  * null for anything malformed. `bots` maps wallet address -> { id, name } for
  * PointCast's agent wallets; `meta` is the token's TzKT metadata, if fetched.
@@ -96,8 +107,9 @@ export function toListing(row, { bots = new Map(), meta = null, origin = SITE } 
   const house = Boolean(collection);
   const sellerBot = bots.get(v.seller) ?? null;
   const botMade = collection === 'bot_editions';
-  const name = house ? clean(meta?.name ?? '', '') : '';
-  const image = house ? ipfsToHttp(meta?.displayUri ?? meta?.thumbnailUri ?? meta?.artifactUri ?? '') : '';
+  const name = house ? metaText(meta?.name) : '';
+  // Visit Nouns tokens are Noun seeds with no image in their metadata; the site draws them from noun.pics.
+  const image = house ? ipfsToHttp(meta?.displayUri ?? meta?.thumbnailUri ?? meta?.artifactUri ?? '') || (collection === 'visit_nouns' ? `https://noun.pics/${v.token_id}.svg` : '') : '';
   const title = name || `Token #${v.token_id}${house ? ` · ${collectionName(collection)}` : ''}`;
   return {
     askId: Number(key),
