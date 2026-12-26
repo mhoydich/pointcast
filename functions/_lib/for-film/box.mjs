@@ -5,6 +5,7 @@
  */
 import { esc } from '../desks.mjs';
 import { CAST, COLORS, PARTS } from './cast.mjs';
+import { clipOf } from './clip-files.mjs';
 import { DECK, IDS, KINDS, SETS, front, isSet, said } from './deck.mjs';
 import { NAME_MAX, SITE, askPath, boxPath, filmPath, inkOn, isDuet, long, readBox, readFilm, slug, inScript, words } from './film.mjs';
 
@@ -24,7 +25,7 @@ export function drawNoun(id) {
   const art = Object.entries(paths).map(([c, d]) => `<path fill="#${COLORS[c]}" d="${d.join('')}"/>`).join(''); DRAWN.set(id, art); return art;
 }
 /** who's on the front: one Noun, or the two sides of a question */
-const onFront = (id) => { const c = DECK[id]; return c.sides ? c.answers.map(([key]) => `${id}-${key}`) : [id]; };
+const onFront = (id) => { const c = DECK[id]; return c?.sides ? c.answers.map(([key]) => `${id}-${key}`) : [id]; };
 const picture = (id) => onFront(id).map((key) => `<svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${drawNoun(key)}</svg>`).join('');
 export const tilt = (id) => (((id.charCodeAt(0) * 7 + id.length * 13 + id.charCodeAt(id.length - 1) * 3) % 9) - 4) * .42;
 const MUG = `<svg class="mug" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${drawNoun('host')}</svg>`;
@@ -54,12 +55,12 @@ export function rackPage() {
 <form id="who" novalidate><p class="names"><label>for <input id="name" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="a name, or two"></label> <label>from <input id="from" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you"></label></p>
 <fieldset><legend>start with</legend>${sets.map(([key, s]) => `<label><input type="radio" name="set" value="${key}"><span>${esc(s.name)}</span></label>`).join('')}</fieldset></form></header>
 ${Object.entries(KINDS).map(([kind, name]) => `<section aria-labelledby="k-${kind}"><h2 id="k-${kind}">${esc(name)}</h2>${kind === 'ask' ? '<p class="note">short ones that ask. they tap an answer and one comes back to you. <a href="/icebreakers/">send just one</a></p>' : ''}<ul class="cards">${IDS.filter((id) => DECK[id].kind === kind).map((id) => { const c = DECK[id]; return `${card(id, c.ask ? askPath({ say: id }) : filmPath({ name: '', from: '', say: id }), 'in the box')}<p class="says">${c.ask ? `<small>${esc(under(c))}</small>` : `${esc(said(c))}<small>${esc(c.both ? 'both your names' : c.song || 'their own name, sung again')}</small>`}</p></li>`; }).join('')}</ul></section>`).join('\n')}
-<footer><p class="fine">tap a card to put it in the box. names stay in the link, and nobody keeps a list.</p><p class="fine">the rooms and the instrument are tone bloom, by antigravity. the little people are nouns, and nouns are cc0. the old tunes belong to everybody.</p></footer></main>
+<footer><p><a class="ghost" href="/clips/">some of them as videos</a> <a class="ghost" href="/pass/">pass a song around</a></p><p class="fine">tap a card to put it in the box. names stay in the link, and nobody keeps a list.</p><p class="fine">the rooms and the instrument are tone bloom, by antigravity. the little people are nouns, and nouns are cc0. the old tunes belong to everybody.</p></footer></main>
 <div id="bar" hidden><p id="count" role="status"></p><a id="look" class="ghost" href="/cards/">look inside</a><button id="send" class="go" type="button">send it</button></div>
 <script type="application/json" id="sets">${inScript(Object.fromEntries(sets.map(([key, s]) => [key, s.cards])))}</script><script src="/weightless/cards.js"></script></body></html>`;
 }
 
-const standing = (id, w, h) => { const who = onFront(id), k = (who.length > 1 ? w * .58 : w * .92) / 32; return who.map((key, i) => `<g transform="translate(${(who.length > 1 ? (i ? w * .44 : w * -.02) : w * .04).toFixed(1)} ${(h - 32 * k).toFixed(1)}) scale(${k.toFixed(3)})" shape-rendering="crispEdges">${drawNoun(key)}</g>`).join(''); };
+export const standing = (id, w, h) => { const who = onFront(id), k = (who.length > 1 ? w * .58 : w * .92) / 32; return who.map((key, i) => `<g transform="translate(${(who.length > 1 ? (i ? w * .44 : w * -.02) : w * .04).toFixed(1)} ${(h - 32 * k).toFixed(1)}) scale(${k.toFixed(3)})" shape-rendering="crispEdges">${drawNoun(key)}</g>`).join(''); };
 /* ---- the picture: up to six of the cards, laid out on a table, and who they're for ---- */
 const LAID = { 1: [1, 300], 2: [2, 226], 3: [3, 156], 4: [2, 186], 5: [3, 152], 6: [3, 152] }; // how many: columns, and how wide a card is
 export function boxSvg({ name, from, box, rack = { name: 'a hundred cards', line: 'all of them small films', size: 520 } }) {
@@ -70,7 +71,6 @@ export function boxSvg({ name, from, box, rack = { name: 'a hundred cards', line
 }
 
 /* ---- the page of questions, pointcast.xyz/icebreakers/ : one big card at a time, and three ways to send it ---- */
-export const CLIPS = [];
 export function askPage({ to = '', from = '' }) {
   const ids = IDS.filter((id) => DECK[id].ask), about = 'a question, as a fifteen-second film. text it to somebody. they tap an answer, and one comes back to you.', first = ids[0];
   const field = (id, label, value, hint) => `<label>${label} <input id="${id}" value="${esc(value)}" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${hint}"></label>`;
@@ -81,6 +81,6 @@ export function askPage({ to = '', from = '' }) {
 <p class="names">${field('name', 'for', to, 'anybody')} ${field('from', 'from', from, 'you')}</p>
 <p class="ways"><a id="watch" href="${askPath({ say: first })}">watch it first</a> <button id="copy" type="button">copy the link</button> <a id="clip" href="/icebreakers/" hidden>save the video</a></p><p id="told" class="fine" role="status"></p>
 ${['ask', 'how'].map((kind) => `<section aria-labelledby="k-${kind}"><h2 id="k-${kind}">${kind === 'ask' ? 'to get talking' : 'to check in'}</h2><ul class="cards">${ids.filter((id) => DECK[id].kind === kind).map((id) => `${card(id, askPath({ say: id }))}</li>`).join('')}</ul></section>`).join('\n')}
-<footer><p class="fine">put a name on it and the letters of their name are the tune. the answer that comes back sings both your names. they stay in the link, and nobody keeps a list.</p><p><a class="ghost" href="/cards/">all hundred cards</a></p><p class="fine">the rooms and the instrument are tone bloom, by antigravity. the little people are nouns, and nouns are cc0.</p></footer></main>
-<script type="application/json" id="asks">${inScript(Object.fromEntries(ids.map((id) => [id, { slug: DECK[id].slug, title: front(DECK[id]), ...(CLIPS.includes(id) && { clip: 1 }) }])))}</script><script src="/weightless/ask.js"></script></body></html>`;
+<footer><p class="fine">put a name on it and the letters of their name are the tune. the answer that comes back sings both your names. they stay in the link, and nobody keeps a list.</p><p><a class="ghost" href="/cards/">all hundred cards</a> <a class="ghost" href="/clips/">videos</a> <a class="ghost" href="/pass/">pass a song around</a></p><p class="fine">the rooms and the instrument are tone bloom, by antigravity. the little people are nouns, and nouns are cc0.</p></footer></main>
+<script type="application/json" id="asks">${inScript(Object.fromEntries(ids.map((id) => [id, { slug: DECK[id].slug, title: front(DECK[id]), ...(clipOf(id) && { clip: 1 }) }])))}</script><script src="/weightless/ask.js"></script></body></html>`;
 }

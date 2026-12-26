@@ -18,7 +18,7 @@ export const ASKS = {
   cats: two('cats or dogs', [['cats', 'cats', 'a cat', ['cat', 'square-pink-purple-multi', 'teal', 'heart']], ['dogs', 'dogs', 'a dog', ['dog', 'square-red', 'blue-sky', 'tie-red']]], '#f7c0cf', 'lilac', 'hearts', 'record-shop', 'cats & dogs'),
   beach: two('mountains or|the beach', [['mountains', 'mountains', 'a mountain', ['mountain-snowcap', 'square-blue', 'green', 'leaf']], ['beach', 'the beach', 'a sandcastle', ['sand-castle', 'square-red', 'blue-sky', 'wave']]], '#9fdcc8', 'blue', 'bubbles', 'ferry', 'mountains & beach'),
   call: two('call or text', [['call', 'call', 'a telephone', ['cordlessphone', 'square-red', 'yellow', 'none']], ['text', 'text', 'a speech bubble', ['bubble-speech', 'square-magenta', 'green', 'think']]], '#a7b8f7', 'lilac', 'none', 'campfire', 'call & text'),
-  hotdog: two('is a hot dog|a sandwich', [['yes', 'of course', 'a sandwich', ['sandwich', 'square-green-blue-multi', 'red', 'none']], ['no', 'absolutely not', 'a hot dog', ['hotdog', 'square-blue-med-saturated', 'yellow', 'none']]], '#ffc94d', 'gold', 'confetti', 'record-shop', 'hot dog & sandwich'),
+  hotdog: two('is a hot dog|a sandwich', [['no', 'absolutely not', 'a hot dog', ['hotdog', 'square-blue-med-saturated', 'yellow', 'none']], ['yes', 'of course', 'a sandwich', ['sandwich', 'square-green-blue-multi', 'red', 'none']]], '#ffc94d', 'gold', 'confetti', 'record-shop', 'hot dog & sandwich'),
   pineapple: two('pineapple|on pizza', [['yes', 'yes, please', 'a pineapple', ['pineapple', 'square-fullblack', 'teal', 'bling-sparkles']], ['no', 'we need to talk', 'a slice of pizza', ['pizza', 'square-blue', 'red', 'none']]], '#ff9c80', 'gold', 'confetti', 'subway', 'pineapple & pizza'),
   real: two('ufos or|bigfoot', [['ufos', 'ufos', 'a flying saucer', ['ufo', 'square-red', 'grayscale-7', 'robot']], ['bigfoot', 'bigfoot', 'bigfoot', ['bigfoot', 'hip-rose', 'blue-sky', 'none']]], '#9bd08c', 'dusk', 'stars', 'rain', 'ufos & bigfoot'),
 
@@ -46,7 +46,7 @@ export const ASKS = {
 /** what you can say to an answer: the names of three small cards in deck.mjs, and one that was there already */
 export const REACTS = { ask: ['same', 'friends'], how: ['calling', 'thinking'] };
 
-const tidy = (words) => words.replace('|', ' ').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-');
+export const tidy = (words) => words.replace('|', ' ').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-');
 /** a question, in the shape of every other card */
 export const asking = (id, a) => ({ id, kind: a.kind, words: a.words, when: '', who: a.who || a.answers.map(([, , who]) => who).join(' and '), seed: a.seed || a.answers[1][3], paper: a.paper, sky: a.sky, weather: a.weather, way: [a.room], song: '', tune: null, ask: true, mark: a.mark || '?', answers: a.answers.map(([key, say]) => [key, say]), sides: Boolean(a.sides), sings: a.sings, slug: tidy(a.words) });
 /** the answer to it: whoever that answer is, both names, and somewhere else to go */

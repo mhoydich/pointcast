@@ -2,20 +2,23 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { ASKS, REACTS, answering } from '../functions/_lib/for-film/asks.mjs';
-import { CLIPS, askPage, boxPage, boxSvg, drawNoun, rackPage, readCards } from '../functions/_lib/for-film/box.mjs';
+import { askPage, boxPage, boxSvg, drawNoun, rackPage, readCards } from '../functions/_lib/for-film/box.mjs';
 import { CAST, COLORS, PARTS } from '../functions/_lib/for-film/cast.mjs';
+import { BYTES, SHELVES, clipIds, clipNamed, clipOf } from '../functions/_lib/for-film/clip-files.mjs';
+import { clipPage, clipsPage } from '../functions/_lib/for-film/clips.mjs';
 import { DECK, IDS, KINDS, SETS, front, said } from '../functions/_lib/for-film/deck.mjs';
 import { NAME_MAX, SAYS, askPath, boxPath, cardSvg, castOf, cleanName, filmPath, inkOn, isDuet, nounOf, page, readAsk, readBox, readFilm, slug, stillFor, titleOf, viewOf } from '../functions/_lib/for-film/film.mjs';
+import { FULL, POOL, passPage, passPath, passSvg, passTitle, readPass, seats } from '../functions/_lib/for-film/pass.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 const at = (path) => readFilm(`https://pointcast.xyz${path}`), cards = (path) => readCards(`https://pointcast.xyz${path}`), asked = (path) => readAsk(`https://pointcast.xyz${path}`);
 const handed = (html) => JSON.parse(/<script type="application\/json" id="cards">(.*?)<\/script>/s.exec(html)[1]);
 /** the film's own music and scenery code, run with plain chords standing in for the rooms */
-async function filmParts(id, a) {
+async function filmParts(id, a, chain = null) {
   const film = await read('public/weightless/film.js'), from = film.indexOf('/* ---- letters to notes'), music = film.slice(from, film.indexOf('/* ---- layers ---- */', from)), names = ['crickets', 'bells', 'campfire', 'bowls', 'rain', 'nouns-money', 'subway', 'kitchen', 'ferry', 'record-shop', 'office-noun', 'sunbreak'];
   const ROOMS = names.map((id) => ({ id, voice: id, chords: Array(4).fill([48, 55, 60, 64]) }));
-  return new Function('ROOMS', 'B', 'cardOf', 'document', `${music} return { compose, singers, readTune, TOUR, LOUD, get ACTS() { return ACTS }, get CARD() { return CARD }, get R() { return R }, get SUN() { return SUN } };`)(ROOMS, 60 / 66, () => viewOf({ say: id, a }), { body: { dataset: { say: id } } });
+  return new Function('ROOMS', 'B', 'cardOf', 'document', 'PASS', 'chain', `${music} return { compose, singers, readTune, TOUR, LOUD, get ACTS() { return ACTS }, get CARD() { return CARD }, get R() { return R }, get SUN() { return SUN } };`)(ROOMS, 60 / 66, () => viewOf({ say: id, a }), { body: { dataset: { say: id } } }, chain && { full: FULL }, chain);
 }
 
 test('the link is the whole film', () => {
@@ -117,7 +120,7 @@ test('a question can be for nobody in particular, and has an address you can rea
   for (const id of IDS.filter((id) => DECK[id].ask)) { const film = asked(askPath({ say: id })); assert.deepEqual([film.say, film.solo, film.deep], [id, true, false]); const html = page(film); assert.doesNotMatch(html, /noindex/); assert.ok(html.includes(`rel="canonical" href="https://pointcast.xyz/icebreakers/${DECK[id].slug}"`), id); assert.match(html, /data-mode="open" data-for=""/); assert.equal(titleOf(film), front(DECK[id])); }
   const back = asked('/icebreakers/cake-or-pie?a=pie&from=Sam'); assert.deepEqual([back.a, back.from, titleOf(back)], ['pie', 'sam', 'pie']); assert.match(page(back), /noindex/); assert.equal(asked('/icebreakers/nope').deep, true); assert.equal(asked('/icebreakers/__proto__').deep, true); assert.equal(asked('/icebreakers/').deep, false); assert.equal(asked('/og/icebreakers/cake-or-pie.png?a=pie').a, 'pie');
   const html = askPage(asked('/icebreakers/?for=Alex&from=%22%3E%3Cscript%3E')); assert.match(html, /id="name" value="alex"/); assert.doesNotMatch(html, /"><script>|undefined|NaN/); assert.match(html, /noindex/); assert.doesNotMatch(askPage(asked('/icebreakers/')), /noindex/);
-  assert.equal([...askPage(asked('/icebreakers/')).matchAll(/<li><a class="card/g)].length, 27); assert.ok(CLIPS.every((id) => id in DECK));
+  assert.equal([...askPage(asked('/icebreakers/')).matchAll(/<li><a class="card/g)].length, 27); assert.equal((askPage(asked('/icebreakers/')).match(/"clip":1/g) || []).length, clipIds().filter((id) => DECK[id].ask).length);
 });
 test('the card picks who floats beside him, in the film and in its picture', async () => {
   for (const say of SAYS) { assert.equal(stillFor({ name: 'jo', say }), `/weightless/cards/${say}.jpg`); for (const still of new Set([say, ...(ASKS[say]?.answers || []).map(([a]) => stillFor({ name: 'jo', say, a }).slice(18, -4))])) { const jpg = await readFile(new URL(`../public/weightless/cards/${still}.jpg`, import.meta.url)); assert.ok(jpg.length > 9000 && jpg.length < 120000, `${still}: ${jpg.length}`); } }
@@ -173,5 +176,47 @@ test('the pictures are lettered with the name, or say you when they have no lett
 test('both are listed, and carry no wallet script', async () => {
   for (const path of ['/for', '/for/juniper', '/cards', '/cards/juniper', '/icebreakers', '/icebreakers/cake-or-pie']) assert.equal(isStandaloneStaticRoom(path), true, path); for (const path of ['/for-agents', '/forecast', '/cardsharp']) assert.equal(isStandaloneStaticRoom(path), false, path);
   const [map, llms, home] = await Promise.all(['src/pages/sitemap-discovery.xml.ts', 'public/llms.txt', 'src/pages/index.astro'].map(read));
-  for (const p of ['for', 'cards', 'icebreakers']) { assert.ok(map.includes(`https://pointcast.xyz/${p}/'`), p); assert.ok(llms.includes(`(https://pointcast.xyz/${p}/)`), p); assert.ok(home.includes(`path: '/${p}/'`), p); }
+  for (const path of ['/clips', '/clips/get-well-soon', '/pass', '/pass/alex/sam']) assert.equal(isStandaloneStaticRoom(path), true, path); assert.equal(isStandaloneStaticRoom('/passport'), false);
+  for (const p of ['for', 'cards', 'icebreakers', 'clips', 'pass']) { assert.ok(map.includes(`https://pointcast.xyz/${p}/'`), p); assert.ok(llms.includes(`(https://pointcast.xyz/${p}/)`), p); assert.ok(home.includes(`path: '/${p}/'`), p); }
+});
+
+test('a song that gets passed on: the whole of it is in the link', () => {
+  const song = (path) => readPass(`https://pointcast.xyz${path}`); assert.deepEqual(song('/pass/alex/sam/juniper'), { names: ['alex', 'sam', 'juniper'], tidy: true }); assert.deepEqual(song('/pass/'), { names: [], tidy: true }); assert.deepEqual(song('/og/pass/Mom_%26_Dad/jo.png').names, ['mom & dad', 'jo']);
+  assert.deepEqual(song('/pass/%3Cscript%3E/---/%E0%A4%A/jo'), { names: ['script', 'jo'], tidy: false }); assert.deepEqual(song('/pass/a/b/c/d/e/f/g/h/i'), { names: [...'abcdefgh'], tidy: false }); assert.deepEqual(song('/pass/www.example.com').names, ['someone']);
+  for (const names of [['alex'], ['mom & dad', "o'connor", '美咲'], [...'abcdefgh']]) assert.deepEqual(song(passPath(names)).names, names);
+  assert.deepEqual([[], ['alex'], ['alex', 'sam'], ['alex', 'sam', 'jo'], ['alex', 'sam', 'jo', 'kit', 'robin'], [...'abcdefgh']].map(passTitle), ['pass it on', 'alex passed you a song', 'alex and sam passed you a song', 'alex, sam and jo passed you a song', 'alex, sam and 3 others passed you a song', 'a song by a, b and 6 others']);
+  const start = passPage(song('/pass/')), three = passPage(song('/pass/alex/sam/juniper')), done = passPage(song(`/pass/${[...'abcdefgh'].join('/')}`)); assert.doesNotMatch(start, /noindex/); assert.match(start, /data-mode="make"/); assert.match(three, /noindex/); assert.match(three, /data-mode="open"/); assert.match(three, /og\/pass\/alex\/sam\/juniper\.png"/); assert.match(done, /finished it/);
+  for (const html of [start, three, done]) { assert.doesNotMatch(html.replace(/<script type[\s\S]*?<\/script>/g, ''), /undefined|null|NaN/); for (const id of ['play', 'make', 'first', 'told', 'join', 'mine', 'which', 'again', 'on', 'sent', 'crowd', 'mute', 'stage', 'spells', 'wx', 'noun', 'noun2', 'glow', 'glow2', 'glStage', 'fxStage', 'cards', 'pass', 'said-it']) assert.equal(html.split(`id="${id}"`).length, 2, id); }
+  assert.doesNotMatch(passPage(song('/pass/%22%3E%3Cimg%20src=x%3E')), /"><img/); assert.match(passSvg(song('/pass/alex/sam')), />alex<.*>sam<.*>you\?</); assert.doesNotMatch(passSvg(song(`/pass/${[...'abcdefgh'].join('/')}`)), /you\?|NaN|undefined/); assert.doesNotMatch(passSvg(song('/pass/%E7%BE%8E%E5%92%B2')), /美咲/);
+});
+test('everybody on it is somebody different, and the page and the film agree who', async () => {
+  const film = await read('public/weightless/film.js'), theirs = new Function(`${/function seats\(names, size\) \{.+\}/.exec(film)[0]} return seats;`)(); assert.equal(new Set(POOL).size, POOL.length);
+  for (const names of [['alex'], ['sam', 'sam', 'sam'], ['alex', 'sam', 'juniper', 'mom & dad', 'jo', 'bartholomew', 'taylor', 'robin'], ['zoë', '美咲', 'محمد'], Array(FULL).fill('jo')]) { const at = seats(names); assert.deepEqual(theirs(names, POOL.length), at); assert.equal(new Set(at).size, names.length); assert.ok(at.every((i) => i >= 0 && i < POOL.length)); }
+  assert.deepEqual(seats(['sam', 'alex']).slice(0, 1), seats(['sam']), 'nobody changes when somebody joins'); const who = JSON.parse(/id="pass">(.*?)<\/script>/s.exec(passPage({ names: [] }))[1]); assert.equal(who.cast.length, POOL.length); assert.equal(who.full, FULL);
+  who.cast.forEach((cast, i) => { assert.equal(cast.length, 4); assert.match(who.who[i], /^[a-z]/, POOL[i]); for (const p of cast.map((k) => who.parts[k])) for (let k = 14; k < p.length; k += 4) { const c = parseInt(p.slice(k, k + 2), 16); assert.ok(!c || who.colors[c], `${POOL[i]}: a color is missing`); } });
+});
+test('each name sings alone, then they all do, and it only comes home at eight', async () => {
+  const eight = ['alex', 'sam', 'juniper', 'mom & dad', 'jo', 'w'.repeat(24), '美咲', "o'connor"];
+  for (let n = 1; n <= FULL; n++) {
+    const names = eight.slice(0, n), f = await filmParts('night', undefined, names), score = f.compose(''), sung = score.filter((e) => e.i >= 0 && e.p >= 0); assert.equal(f.ACTS.length, n + 1); assert.equal(f.SUN, n); assert.ok(f.CARD > 12 && f.CARD < 41, `${n}: ${f.CARD}`);
+    names.forEach((_, p) => { assert.deepEqual([...new Set(sung.filter((e) => e.a === p).map((e) => e.p))], [p], `${n}: name ${p + 1} has a room alone`); assert.ok(sung.some((e) => e.a === n && e.p === p), `${n}: name ${p + 1} sings at the end`); });
+    const lit = sung.filter((e) => e.a === n).map((e) => e.i); assert.deepEqual([...lit].sort((a, b) => a - b), lit.map((_, i) => i), `${n}: every letter lights once`); assert.deepEqual(score.filter((e) => e.v === 'bell' && !e.soft && e.a === n).slice(-2).map((e) => e.m - 72), n < FULL ? [7, 14] : [14, 12], `${n}: ${n < FULL ? 'it wants another name' : 'it comes home'}`);
+    for (const e of score) { assert.ok(Number.isFinite(e.t) && e.t >= 0 && e.t < f.CARD, `${n}: ${e.t}`); if (e.k === 'n') assert.ok(e.m >= 24 && e.m <= 100 && e.vel > 0 && e.vel < 1 && Math.abs(e.pan) <= 1, `${n}: ${JSON.stringify(e)}`); }
+  }
+});
+test('two dozen of them are videos, and every file is what the list says', async () => {
+  assert.equal(clipIds().length, 24); assert.deepEqual(Object.keys(BYTES).sort(), Object.values(SHELVES).flatMap(([, ids]) => ids).sort()); assert.equal(new Set(clipIds().map((id) => clipOf(id).slug)).size, 24);
+  for (const id of clipIds()) {
+    const c = clipOf(id), mp4 = await readFile(new URL(`../public${c.file}`, import.meta.url)), jpg = await readFile(new URL(`../public${c.still}`, import.meta.url)); assert.equal(mp4.length, c.bytes, `${id}: its size is on the list, and pieces are cut by it`); assert.ok(mp4.length < 3e6 && jpg.length > 9000 && jpg.length < 9e4, id); assert.match(c.slug, /^[a-z0-9]+(-[a-z0-9]+)+$/); assert.equal(clipNamed(c.slug), id);
+    assert.equal(mp4.toString('latin1', 4, 8), 'ftyp'); const moov = mp4.indexOf('moov'), mdat = mp4.indexOf('mdat'); assert.ok(moov > 0 && moov < mdat, `${id}: it can start before it has all arrived`);
+    const html = clipPage(id); assert.ok(html.includes(`property="og:video" content="https://pointcast.xyz${c.file}"`), id); assert.ok(html.includes(`property="og:image" content="https://pointcast.xyz${c.still}"`), id); assert.match(html, /og:image:width" content="720".*og:image:height" content="900".*og:video:width" content="720".*og:video:height" content="900"/s); assert.ok(html.includes(`src="${c.play}"`) && html.includes(`/og/clips/${c.slug}.png`), id); assert.doesNotMatch(html, /undefined|NaN|noindex/);
+  }
+  const all = clipsPage(); assert.equal([...all.matchAll(/class="clip" href="\/clips\/([a-z0-9-]+)"/g)].filter(([, slug]) => clipNamed(slug)).length, 24); assert.match(all, /two dozen to text somebody/); assert.doesNotMatch(all, /undefined|NaN|noindex/); assert.equal(clipNamed('nope'), ''); assert.equal(clipOf('__proto__'), null);
+  for (const [, href] of all.matchAll(/<a href="([^"]+)" aria-label="with/g)) assert.ok(href.startsWith('/icebreakers/') ? asked(href).say : isCardLink(href), href);
+  const js = await read('public/weightless/clips.js'); assert.doesNotMatch(js.replace('fetch(a.href)', ''), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|document\.cookie|indexedDB/, 'the one thing it fetches is a video somebody asked for');
+});
+const isCardLink = (href) => at(href).say !== 'night' && at(href).name === '';
+test('a question for nobody in particular plays in the message, and one with a name on it shows the name', () => {
+  const plain = page(asked('/icebreakers/cake-or-pie')); assert.match(plain, /og:video" content="https:\/\/pointcast\.xyz\/weightless\/clips\/cake-or-pie\.mp4"/); assert.match(plain, /og:image" content="https:\/\/pointcast\.xyz\/weightless\/clips\/cake-or-pie\.jpg"/); assert.match(plain, /twitter:image" content="https:\/\/pointcast\.xyz\/og\/icebreakers\/cake-or-pie\.png"/);
+  for (const html of [page(asked('/icebreakers/cake-or-pie?from=sam')), page(asked('/icebreakers/cake-or-pie?a=pie')), page(at('/for/sam?say=cake&from=alex')), page(at('/for/jo?say=getwell')), page(asked('/icebreakers/cats-or-dogs'))]) { assert.doesNotMatch(html, /og:video/); assert.match(html, /og:image:width" content="1200"/); }
 });
