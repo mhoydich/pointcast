@@ -169,13 +169,8 @@ snail(X(q)+(X(j)-X(q))*(u-i),Y(q)+(Y(j)-Y(q))*(u-i))
 c.restore()
 if(r){
 c.save();c.globalAlpha=E(2*r-1);c.fillStyle=ink;c.textAlign='center';c.direction=G.way(g.msg)
-let z=min(W/340,H/240),b=G.letters(g.msg),l=[]
+let z=min(W/340,H/240),l=G.fold(g.msg,26)
 c.font='italic '+22*z+'px Georgia,serif'
-while(b.length){
-let n=min(26,b.length)
-if(n<b.length)for(let i=n;i>15;i--)if(b[i]==' '){n=i+1;break}
-l.push(b.splice(0,n).join(''))
-}
 l.forEach((s,i)=>c.fillText(s.trim(),W/2,H*.8+(i-(l.length-1)/2)*z*25,W*.88))
 c.restore()
 }

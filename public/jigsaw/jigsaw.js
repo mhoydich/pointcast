@@ -42,15 +42,11 @@ function text(s,x,y,n,w,f=J){
 c.fillStyle=f;c.textAlign='center';c.font='600 '+n+'px Jost,system-ui';c.direction=G.way(s);c.fillText(s,x,y,w)
 }
 function sign(s,x,y){
-let a=G.letters(s),i=a.length>21?a.length/2|0:0
-if(i)for(let j=0;j<6;j++){
-if(a[i+j]==' '){i+=j;break}
-if(a[i-j]==' '){i-=j;break}
-}
+let [l,m]=G.fold(s,21,2)
 b(x-111,y-24,222,48,J);b(x-109,y-22,218,44,W)
 for(let j of [-106,106])d(x+j,y,1.6,R)
-if(i)text(a.splice(0,i).join(''),x,y-3,17,208)
-text(a.join('').trim(),x,y+(i?16:7),i?17:21,208)
+if(m)text(l,x,y-3,17,208)
+text(m||l,x,y+(m?16:7),m?17:21,208)
 }
 function art([i,,s],t){
 let z=sin(t*5),f=i==4,g=i==6,k=i==1||i==7

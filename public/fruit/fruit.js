@@ -168,11 +168,7 @@ pop()
 if(special)pop()
 })
 if(!q.length||live&&left.size==q.length){
-let s=G.letters(a[2]),l=[]
-while(s.length){
-let j=s.length>21?s.lastIndexOf(' ',21):0
-l.push(s.splice(0,j>11?j+1:21).join('').trim())
-}
+let l=G.fold(a[2],21,5)
 let y=10*(1-l.length)
 for(let x of l){
 c.textAlign='center';c.fillStyle=blue;c.direction=G.way(x);c.font='italic 17px Georgia,serif';c.fillText(x,0,y+5,191);y+=21

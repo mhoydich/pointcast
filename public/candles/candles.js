@@ -63,12 +63,7 @@ function prepare(){
 icing=colors[data[3]];N=data[5]||5;count=N>24?2:N
 card??=document.createElement('canvas');card.width=720;card.height=360
 c=card.getContext('2d');c.scale(3,3)
-let a=GIFT.letters(data[1]),s=[]
-while(a.length){
-let n=min(23,a.length)
-if(n<a.length)for(let j=n;j>max(14,a.length-23*(2-s.length));j--)if(a[j]==' '){n=j+1;break}
-s.push(a.splice(0,n).join('').trim())
-}
+let s=GIFT.fold(data[1],23,3)
 s.forEach((l,i)=>text(l,120,(data[0]?34:48)+(i-(s.length-1)/2)*19,s.length>1?15:19,175,red))
 text(data[0],120,data[1]?77:46,data[0].length>12?22:29,157,'#7d2445')
 base??=document.createElement('canvas')

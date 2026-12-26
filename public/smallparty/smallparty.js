@@ -114,11 +114,7 @@ for(let i of [-1,1])line(gold,2,157*i,-70,142*i,-33)
 box(ink,-151,-36,302,80,5)
 box(milk,-150,-40,300,80,5)
 for(let i of [-142,142])dot(red,i,-33,3)
-let l=z==1?'thank you for coming':msg,q=G.letters(l),rows=[]
-while(q.length){
-let j=q.lastIndexOf(' ',18)
-rows.push(q.splice(0,q.length<=18||j<7||q.length-j>37-18*rows.length?18:j+1).join('').trim())
-}
+let rows=G.fold(z==1?'thank you for coming':msg,18,3)
 if(z==1||!live&&t>=10)rows=['thank you for coming',by].filter(Boolean)
 rows.forEach((l,i)=>text(l,0,7+(i-(rows.length-1)/2)*23,rows.length==1?28:21,286))
 pop()

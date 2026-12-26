@@ -223,12 +223,7 @@ box('#ffecd00c',-153,-74,306,42,6)
 let l=[]
 if(ok){
 l=[a[0]?'and this one goes out to '+a[0]:'and this one goes out to you']
-let b=GIFT.letters(a[2])
-while(b.length){
-let n=min(27,b.length)
-if(b.length>n)for(let i=27;i>=max(12,b.length-27*(4-l.length));i--)if(b[i]==' '){n=i+1;break}
-l.push(b.splice(0,n).join('').trim())
-}
+l.push(...GIFT.fold(a[2],27,3))
 if(a[1])l.push('from '+a[1])
 }else if(m.d<11&&m.m)l=shows[m.m-1].split('|')
 else l=[hot>.38?'✦':'·   ·   ·']

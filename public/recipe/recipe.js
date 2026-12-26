@@ -252,9 +252,7 @@ l.forEach((x,i)=>text(x,-96+i*Math.min(21,231/l.length),Math.min(size,216/l.leng
 if(turn>.5){
 c.globalAlpha=e(t-9)
 at(0,157,-.056)
-let q=L(m),i=q.length>32?q.lastIndexOf(' ',32):32
-if(i<15)i=31
-;[q.slice(0,i),q.slice(i)].forEach((x,j)=>text(x.join(''),j*21,'italic 18',red,'Georgia,serif'))
+G.fold(m,32,2).forEach((x,j)=>text(x,j*21,'italic 18',red,'Georgia,serif'))
 pop()
 }
 pop()

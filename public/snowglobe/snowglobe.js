@@ -230,15 +230,10 @@ O('#fff5',112,64,17,3,-1)
 c.restore()
 c.drawImage(foot,-150,103,300,130)
 c.textAlign='center'
-let a=G.letters(data[6]),j=Math.ceil(a.length/2)
-for(let i=0;i<6;i++){
-if(a[j+i]==' '){j+=i;break}
-if(a[j-i]==' '){j-=i;break}
-}
-let b=a.length>21?[a.slice(0,j),a.slice(j)]:[a]
+let b=G.fold(data[6],21,2)
 c.font='500 '+(b.length>1?13:16)+'px Jost,serif'
-b.forEach((v,i)=>{
-let l=v.join('').trim(),y=171+(i-(b.length-1)/2)*14
+b.forEach((l,i)=>{
+let y=171+(i-(b.length-1)/2)*14
 c.direction=G.way(l);c.fillStyle=milk;c.fillText(l,0,y+1,156)
 c.fillStyle='#472313';c.fillText(l,0,y,156)
 })

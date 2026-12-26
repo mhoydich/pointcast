@@ -42,12 +42,7 @@ let h=66+v*36
 b('#39221944',-57,-h/2+3,118,h)
 b(cream,-59,-h/2,118,h)
 for(let i=-55;i<56;i+=4)o('#c6a878',i,-h/2+3,.6)
-let a=G.letters(s.trim().replace(/\s+/g,' ')),l=[]
-while(a.length){
-let n=18
-if(a.length>n)for(let i=18;i>5;i--)if(a[i]==' '){n=i+1;break}
-l.push(a.splice(0,n).join('').trim())
-}
+let l=G.fold(s,18)
 let g=min(11,94/l.length)
 if(v)l.forEach((s,i)=>{at(0,(i-(l.length-1)/2)*g);write(s,g*.91,108);end()})
 if(v<1){

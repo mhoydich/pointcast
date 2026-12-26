@@ -9,19 +9,35 @@ const $ = (s) => document.querySelector(s), now = () => performance.now() / 1000
  * A period or a bracket stuck on by the sentence around it is taken off again. Links sent before December 26 still open. */
 const STUCK = /[\s.,!?:;)\]}'"’”。，、…»›」』】）〉》،؛؟]+$/u;
 const seal = (p) => `v2_${p}_end`;
-function payload(limit = 4096) {
-  const raw = location.hash.slice(1); if (raw.length > limit) throw 0;
-  const s = decodeURIComponent(raw).replace(STUCK, ''); if (!s.startsWith('v2_')) return s;
+function unwrap(limit){
+  let s=location.hash.slice(1)
+  if(s.length>limit)throw 0
+  for(let i=0;i<2;i++){
+    if(i&&!/^(?:%5b|%7b|%22|%76|v%|v2[%_])/i.test(s))break
+    try{s=decodeURIComponent(s)}catch(e){if(!/^\s*\[/.test(s))throw e;break}
+  }
+  if(/^v2_/i.test(s)&&!s.startsWith('v2_'))throw 0
+  return s.replace(/(_end|\])[?&](?:utm_\w+|fbclid|gclid|igsh|igshid|twclid)=[\w.%+&=-]*[)\].,!?]*$/,'$1')
+}
+function payload(limit=4096){
+  const s=unwrap(limit).replace(STUCK,'')
+  if(!s.startsWith('v2_'))return s
   if (!/^v2_[\w-]+_end$/.test(s)) throw 0; return s.slice(3, -4);
 }
-const write = (value) => seal(btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''));
+const write = (value) => seal(btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/, ''));
 function read() {
-  const raw = location.hash.slice(1); if (raw.length > 4096) throw 0;
-  if (!decodeURIComponent(raw).startsWith('v2_')) {
-    let s = decodeURIComponent(raw); try { return JSON.parse(s); } catch { s = s.replace(/(\])[\s.,!?:;)}'"’”。，、…»›」』】）〉》،؛؟]+$/u, '$1'); }
-    try { return JSON.parse(s); } catch { return JSON.parse(s.replace(/(\])[\s.,!?:;)\]}'"’”。，、…]+$/u, '$1')); }
+  const s=unwrap(4096)
+  if(!s.startsWith('v2_')){
+    try{return JSON.parse(s)}catch(e){
+      const m=s.match(STUCK)
+      if(m&&/^\s*\[/.test(s))for(let i=m.index;i<s.length;i++)
+        if(s[i]==']')try{return JSON.parse(s.slice(0,i+1))}catch{}
+      throw e
+    }
   }
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(payload().replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))));
+  const p=payload().replace(/-/g,'+').replace(/_/g,'/'),b=atob(p)
+  if(btoa(b).replace(/=+$/,'')!==p)throw 0
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(b,c=>c.charCodeAt(0))))
 }
 
 /* The share sheet, or the clipboard, or a box to copy it from by hand. The two buttons are there before the sheet opens, because in some apps' own
@@ -33,14 +49,18 @@ async function send(url, { info, box, shown, done }) {
     if (done) info.append(' ', button('done', () => { box.hidden = true; info.textContent = ''; done(); }));
   };
   const show = button('show the link', byHand), here = () => show.parentNode === info;
-  const copy = async () => { try { await navigator.clipboard.writeText(url); if (here()) info.replaceChildren('link copied ', show); } catch { if (here()) byHand(); } };
-  box.hidden = true; info.replaceChildren(button('copy the link', copy), ' ', show);
-  if (!navigator.share) return copy();
-  try { await navigator.share({ url }); if (here()) info.replaceChildren(); } catch { /* they closed it, and the two buttons are still there */ }
+  const put=(...a)=>{info.textContent='';info.append(...a);info.scrollIntoView?.({block:'nearest'})}
+  const copy=async()=>{
+    try{await navigator.clipboard.writeText(url);if(here())put('link copied ',show)}
+    catch{if(here())byHand()}
+  }
+  box.hidden=true;put(button('copy the link',copy),' ',show)
+  try { if(!navigator.share)return copy(); await navigator.share({url}) } catch {}
 }
 
 /* One tap first. An iPhone won't start sound while a finger is still down, so the match gets struck, the cookie unwrapped, the glass picked up, and that tap is what wakes it. With a mouse there's no need. */
-function gate({ art, listen, muted, hush, enter }) {
+function gate({ art, listen:audio, muted, hush, enter }) {
+  const listen=()=>{try{return audio()}catch{}}
   const start = $('#startHere'), silent = $('#silentStart'), says = start.firstElementChild, caption = says.textContent, touch = matchMedia('(any-pointer:coarse)').matches; let ticket = 0;
   const still = (v) => art.forEach((e) => { e.inert = v; });
   function shut() { ticket++; start.hidden = silent.hidden = true; still(false); }
@@ -57,7 +77,7 @@ function gate({ art, listen, muted, hush, enter }) {
   };
   silent.onclick = () => { if (!muted()) hush(); go(); };
   for (const key of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(key, (e) => { // from then on any tap or key can wake it again
-    if (!start.hidden || !e.isTrusted || muted() || document.hidden || (e.target !== art[0] && e.target !== document.body) || (e.type === 'keydown' && !['Enter', ' ', 'ArrowLeft'].includes(e.key))) return; listen();
+    if (!start.hidden || !e.isTrusted || muted() || document.hidden || (!Array.from(art).includes(e.target) && e.target !== document.body) || (e.type === 'keydown' && !['Enter', ' ', 'ArrowLeft'].includes(e.key))) return; listen();
   }, { capture: true, passive: true });
   document.addEventListener('keydown', (e) => { if (!start.hidden && e.target === document.body && ['Enter', ' '].includes(e.key) && !e.repeat) { e.preventDefault(); start.click(); } });
   return {
@@ -67,7 +87,7 @@ function gate({ art, listen, muted, hush, enter }) {
 }
 
 /* Sound that was playing when a call came in, or when the phone went in a pocket, is let go. The next tap starts a new one. */
-function close(ac) { if (ac) { ac.onstatechange = null; if (ac.state !== 'closed') ac.close().catch(() => {}); } }
+function close(ac) { if (ac) { ac.onstatechange = null; if (ac.state !== 'closed') try{ac.close()?.catch(()=>{})}catch{} } }
 let asked = false; /* only somebody who turns the sound on by hand hears it with the ringer off */
 function loud(yes) { try { const s = navigator.audioSession; if (s && (yes || (asked && s.type === 'playback'))) s.type = yes ? 'playback' : 'auto'; } catch { /* most browsers don't have it */ } asked = yes; }
 
@@ -77,6 +97,7 @@ function nap(stop, wake) {
   const sleep = () => { if (away === undefined) { away = now(); stop(); } };
   const back = () => { if (document.hidden || away === undefined) return; const gap = now() - away; away = undefined; wake(gap); };
   document.addEventListener('visibilitychange', () => (document.hidden ? sleep() : back())); addEventListener('pagehide', sleep); addEventListener('pageshow', back);
+  if(document.hidden)queueMicrotask(()=>{if(document.hidden)sleep()})
 }
 
 /* A box to write in stays above the keyboard */
@@ -85,7 +106,7 @@ function fit(dialog) {
     const v = window.visualViewport; if (!dialog.open || !v || v.scale > 1.05) return;
     dialog.style.setProperty('--vh', `${Math.max(96, v.height - 24)}px`); dialog.style.setProperty('--vt', `${v.offsetTop + Math.max(12, (v.height - dialog.offsetHeight) / 2)}px`);
     const a = document.activeElement; if (!dialog.contains(a) || a === dialog) return;
-    const r = a.getBoundingClientRect(), b = dialog.getBoundingClientRect(); if (r.bottom > b.bottom) dialog.scrollTop += r.bottom - b.bottom + 8; else if (r.top < b.top) dialog.scrollTop -= b.top - r.top + 8;
+    const r = a.getBoundingClientRect(), b = dialog.getBoundingClientRect(); if(r.height>b.height-16&&r.top<b.bottom&&r.bottom>b.top)return; if (r.bottom > b.bottom) dialog.scrollTop += r.bottom - b.bottom + 8; else if (r.top < b.top) dialog.scrollTop -= b.top - r.top + 8;
   };
   for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, place);
   dialog.addEventListener('focusin', () => requestAnimationFrame(place));
@@ -96,6 +117,49 @@ const cut = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granula
 const joined = /(?:\r\n|\p{Regional_Indicator}{2}|.)[\p{M}\p{Emoji_Modifier}\u{e0020}-\u{e007f}]*(?:\u200d.[\p{M}\p{Emoji_Modifier}]*)*/gsu; // nearly the same, where there's no Segmenter
 const letters = (s) => (cut ? Array.from(cut.segment(s), (p) => p.segment) : s.match(joined) || []);
 const way = (s) => (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(s.match(/\p{L}/u)?.[0] || '') ? 'rtl' : 'ltr');
+
+/* Lines break between words, never inside one, and come out about even, so there's no last line with one word on it. When there's only room for so many lines,
+ * each gets a little longer and the page draws it a little narrower. A word nobody could fit on a line is the only thing that's ever cut. */
+const recent=new Map()
+function fold(text,width,most=99){
+  const size=x=>Math.max(1,Math.floor(x)||1),key=[width,most,text].join('|')
+  if(!recent.has(key)){
+    if(recent.size>=8)recent.delete(recent.keys().next().value)
+    recent.set(key,layout(text,size(width),size(most)))
+  }
+  return recent.get(key).slice()
+}
+function layout(text,width,most){
+  const all = letters(text.trim().replace(/\s+/g, ' ')); let run = 0, long = 0;
+  for (const x of all) { run = x === ' ' ? 0 : run + 1; long = Math.max(long, run); }
+  const rows=n=>{
+    let a=[],i=0
+    while(i<all.length){
+      let j=Math.min(i+n,all.length),k=j
+      if(j<all.length)while(k>i&&all[k]!=' ')k--
+      if(k>i)j=k
+      a.push(all.slice(i,j).join(''))
+      i=j+(all[j]==' '?1:0)
+    }
+    return a
+  }
+  let lo=long<=width*1.5?long:width,hi=all.length
+  width=Math.max(lo,width)
+  most=Math.min(most,rows(width).length)
+  while(lo<hi){
+    let n=Math.floor((lo+hi)/2)
+    if(rows(n).length>most)lo=n+1
+    else hi=n
+  }
+  let a=rows(long<=1.5*lo?Math.max(long,lo):lo)
+  if(long<=1.5*lo)for(let i=a.length-1;i>0;i--){
+    let s=a[i-1],k=s.lastIndexOf(' ')
+    if(k>0&&letters(s.slice(0,k)).length>letters(a[i]).length){
+      a[i]=s.slice(k+1)+' '+a[i];a[i-1]=s.slice(0,k)
+    }
+  }
+  return a
+}
 
 /* Somebody who needs bigger letters taps the words and gets them as real text, in the size their phone is set to */
 let page, opened = 0; // the click that follows the tap that opened it can land on it too, so for a moment it doesn't listen
@@ -112,9 +176,9 @@ function bigger(text) {
     page = document.createElement('dialog'); page.id = 'bigger'; page.setAttribute('aria-label', 'in large letters'); page.innerHTML = '<p dir="auto"></p><button type="button">close</button>'; document.body.append(page);
     const shut = () => { if (now() - opened > .4) page.close(); }; page.querySelector('button').onclick = shut; page.onclick = (e) => { if (e.target === page) shut(); };
   }
-  plain(page).setAttribute('aria-describedby', 'giftWords'); page.querySelector('p').id = 'giftWords'; page.querySelector('p').textContent = text; page.showModal(); opened = now();
+  plain(page).setAttribute('aria-describedby', 'giftWords'); page.querySelector('p').id = 'giftWords'; page.querySelector('p').textContent = text; page.querySelector('p').tabIndex=-1; if(!page.open)page.showModal(); page.scrollTop=0; opened=now();
 }
 const reading = () => Boolean(document.querySelector('dialog[open]'));
 
-return { seal, payload, write, read, send, gate, close, loud, nap, fit, letters, way, bigger, reading };
+return { seal, payload, write, read, send, gate, close, loud, nap, fit, letters, fold, way, bigger, reading };
 })();

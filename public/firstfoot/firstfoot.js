@@ -243,9 +243,8 @@ end()
 }
 for(let i=0;i<720;i++)b(i%2?'#ffe19611':'#13083113',i*139%359,i*i*71%389,1+i%4,1)
 b('#161429ed',0,388,360,62)
-let s=G.letters(cap),i=s.length>36?s.lastIndexOf(' ',s.length*.59):0
-if(s.length>36){if(i<s.length*.39)i=s.length>>1;txt(s.splice(0,i).join(''),180,414,18)}
-txt(s.join('').trim(),180,i?437:426,18)
+let q=G.fold(cap,36,2)
+q.forEach((s,i)=>txt(s,180,q[1]?414+23*i:426,18))
 end()
 }
 function sound(rate){

@@ -49,11 +49,7 @@ s=String(s);c.textAlign='center';c.direction=G.way(s);c.fillStyle=k;c.font=b+' '
 box('#fff8e7',0,0,360,h)
 if(n==13){
 txt('✧',180,121,34,100,red)
-let q=L(a[2]||a[0]),l=[]
-while(q.length){
-let i=q.lastIndexOf(' ',26)
-l.push(q.splice(0,q.length>26&&i>16?i+1:26).join('').trim())
-}
+let l=G.fold(a[2]||a[0],26)
 l.forEach((s,i)=>txt(s,180,310+28*(i-l.length/2),21,304))
 txt('2 0 2 7',180,535,14,200,red);return
 }

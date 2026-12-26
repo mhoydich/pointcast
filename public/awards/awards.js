@@ -27,11 +27,7 @@ if(l){c.strokeStyle=f;c.lineWidth=l;c.stroke(q)}else{c.fillStyle=f;c.fill(q)}},
 g=(x,y,h,...a)=>{let v=c.createLinearGradient(x,y,x+h,y+(x?0:h));a.forEach((f,i)=>v.addColorStop(i/(a.length-1),f));return v},
 metal=r=>g(-r,0,r*2,'#87421b',gold,'#fffac5','#dc8022','#974219','#ffdb6e'),
 text=(s,y,n,f=iv,w=312,k=30,reveal=1)=>{
-let a=G.letters(s),l=[]
-while(a.length){
-let j=a.lastIndexOf(' ',k)
-l.push(a.splice(0,a.length>k&&j>k*.69?j+1:k).join('').trim())
-}
+let l=G.fold(s,k)
 c.font='bold '+n+'px Georgia,serif';c.textAlign='center';c.fillStyle=f
 let z=Math.ceil(reveal*G.letters(s).length)
 l.forEach((s,i)=>{let a=G.letters(s);c.direction=G.way(s);c.fillText(a.slice(0,max(0,z)).join(''),0,y+(i-(l.length-1)/2)*n*1.08,w);z-=a.length})

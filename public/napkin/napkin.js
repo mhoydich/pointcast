@@ -176,9 +176,9 @@ end()
 }
 if(p==1&&v[3]){
 box(cream,13,343,374,55)
-let l=L(v[3]),i=l.lastIndexOf(' ',30)
-if(l.length>30)say(l.splice(0,i>16?i+1:30).join(''),200,364,21,342,red)
-say(l.join(''),200,386,21,342,red)
+let [l,m]=G.fold(v[3],30,2)
+if(m)say(l,200,364,21,342,red)
+say(m||l,200,386,21,342,red)
 }
 end()
 }

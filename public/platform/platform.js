@@ -16,15 +16,7 @@ if(!valid(v))throw 0
 data=v
 }catch{bad="part of this link is missing. here's one anyway."}
 function wrap(s,n){
-let l=[]
-for(let r of s.split('\n')){
-let a=L(r.trim())
-while(a.length){
-let i=a.length>n?a.lastIndexOf(' ',n):0
-l.push(a.splice(0,i>n*.55?i+1:n).join('').trim())
-}
-}
-return l
+return s.split('\n').flatMap(r=>G.fold(r,n))
 }
 function b(f,x,y,w,h,r=0){
 c.fillStyle=f

@@ -132,11 +132,7 @@ c.direction=G.way(s);c.textAlign='center';c.fillStyle=f;c.font='italic '+n+'px "
 c.fillText(s,0,y,w)
 }
 function lines(s,y,n,w){
-let a=G.letters(s.trim().replace(/\s+/g,' ')),l=[]
-while(a.length){
-let i=a.lastIndexOf(' ',21)
-l.push(a.splice(0,a.length<=21||i<14?21:i+1).join('').trim())
-}
+let l=G.fold(s,21,5)
 l.forEach((s,i)=>say(s,y+n*1.22*(i-(l.length-1)/2),n,w))
 }
 const left=j=>K(min(1-used[j]/960,(2000-D[1].length)/510))

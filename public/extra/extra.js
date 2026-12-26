@@ -97,13 +97,7 @@ for(let i=-240;i<240;i+=2)path(i+' 53l58 -106',.5,'#ffeac755')
 pop()
 }
 function wrap(s,n){
-let a=L(s),r=[]
-while(a.length){
-let m=Math.ceil(a.length/Math.ceil(a.length/n)),j=-1
-for(let i=1;i<=n;i++)if(a[i]==' '&&abs(i-m)<abs(j-m))j=i
-r.push(a.splice(0,a.length<=n?n:j>=m*.6?j+1:m).join('').trim())
-}
-return r
+return G.fold(s,n)
 }
 function issue([h,u,n,k,b,r,day],back=false){
 let a=document.createElement('canvas')

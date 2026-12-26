@@ -128,18 +128,8 @@ c.save()
 if(book.length%2)c.scale(-1,1)
 c.drawImage(back.canvas,-130,0,260,300);c.restore()
 rect('#fff5ddcb',-116,77,232,137)
-let a=GIFT.letters(msg),l=[]
-while(a.length){
-let j=a.indexOf('\n')
-if(j>=0&&j<=16&&l.length+1+Math.ceil((a.length-j-1)/16)<=5){
-l.push(a.splice(0,j+1).join('').trim());continue
-}
-let n=min(16,a.length)
-if(n<a.length)for(let j=n;j>max(10,a.length-16*(4-l.length)-2);j--)if(a[j]==' '){n=j+1;break}
-l.push(a.splice(0,n).join('').trim())
-}
-let z=l.length-1,q=l[z-1]?.lastIndexOf(' '),n=l[z-1]?.slice(q+1)+' '+l[z]
-if(q>3&&GIFT.letters(l[z]).length<6&&GIFT.letters(n).length<=16){l[z]=n;l[z-1]=l[z-1].slice(0,q)}
+let l=msg.split('\n').flatMap(s=>s.trim()?GIFT.fold(s,16):'')
+if(l.length>5)l=GIFT.fold(msg,16,5)
 l.forEach((s,i)=>text(s,153+23*(i-(l.length-1)/2),22,210))
 rect('#fff1cb82',-47,232,94,20)
 text('flight '+(book.length-1)+' / 6',246,13,93)

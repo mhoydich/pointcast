@@ -84,9 +84,8 @@ function build([lines,i,k],W=1344){
  if(lines.length<3){
  let i=lines.findIndex(x=>a.measureText(x).width>940)
  if(i>=0){
- let s=GIFT.letters(lines[i]),m=s.length/2|0
- for(let j=0;j<s.length*.22;j++)if(s[m+j]==' '||s[m-j]==' '){m+=s[m+j]==' '?j:-j;break}
- lines=lines.slice();if(s[m]==' '||GIFT.way(lines[i])!='rtl')lines.splice(i,1,s.slice(0,m).join('').trim(),s.slice(m).join('').trim())
+ let s=GIFT.letters(lines[i]),m=s.length/2|0,k=s.map((x,j)=>x==' '?j:0).filter(Boolean).sort((a,b)=>Math.abs(a-m)-Math.abs(b-m))[0]
+ lines=lines.slice();if(k||s.length>20&&GIFT.way(lines[i])!='rtl')lines.splice(i,1,s.slice(0,k||m).join('').trim(),s.slice(k||m).join('').trim())
  }
  }
  let w=max(...lines.map(s=>a.measureText(s).width/100)),l=lines.length,

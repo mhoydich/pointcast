@@ -86,16 +86,14 @@ for(let j of [-15,15])q==4?dot(ink,j,-4,6):rect('#913d32',j,-34,4,31)
 }
 pop()
 if(night)rect('#22185349',0,285,360,150)
-let title=G.letters(age<=0?what:'until '+what)
-if(title.length>21){
-let j=floor(title.length/2)
-for(let i=-3;i<=3;i++)if(title[j+i]==' '){j+=i;break}
+let title=G.fold(age<=0?what:'until '+what,21,2)
+if(title[1]){
 text(count(age),76,56)
-text(title.splice(0,j).join(''),102,19)
-text(title.join('').trim(),123,19)
+text(title[0],102,19)
+text(title[1],123,19)
 }else{
 text(count(age),86,60)
-text(title.join(''),119,23)
+text(title[0],119,23)
 }
 for(let j=0;j<2700;j++)rect(j%2?'#fff6bf12':'#1b163412',180+160*sin(j*13),j*23%428,2,1)
 pop()
@@ -159,11 +157,7 @@ rect(rem<=1?gold:iv,-152,-50,304,100)
 for(let j=-48;j<50;j+=6)rect(rem<=1?gold:iv,-155,-j,308+2*sin(j),3)
 if(!live)text(fmt(day0-age+1),8,24,ink,0)
 else{
-let l=G.letters(note(min(i,n-1)).replace(/\s+/g,' ')),a=[]
-while(l.length){
-let j=l.lastIndexOf(' ',20)
-a.push(l.splice(0,l.length>20&&j>13?j+1:20).join('').trim())
-}
+let a=G.fold(note(min(i,n-1)),20,4)
 a.forEach((s,i)=>text(s,7+(i-(a.length-1)/2)*22,20,ink,0,282))
 }
 pop()

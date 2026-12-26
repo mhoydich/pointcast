@@ -115,11 +115,10 @@ text('this gives',166,99,'italic 16')
 text(n,166,129,'italic bold 28',280,blue)
 dots(134)
 text('permission',166,153,'italic 16')
-let b=G.letters(m),i=30
-if(b.length>30){while(i>20&&b[i]!=' ')i--;if(i==20)i=30}
+let b=G.fold(m,30,2)
 for(let y of [180,207]){
-text(b.splice(0,i).join('').trim(),166,y,'italic 22',292,blue)
-dots(y+4);i=60
+text(b.shift()||'',166,y,'italic 22',292,blue)
+dots(y+4)
 }
 at(0,225)
 let d=-cos(f*PI/2)
