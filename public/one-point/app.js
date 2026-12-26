@@ -1,6 +1,6 @@
 // Main application controller for One point.
-// Loads point.json, mounts Three.js 3D court (or 2D architectural diagram fallback),
-// wires timeline scrubbing, 3 views, Web Audio foley, keyboard navigation, and reduced motion.
+// Loads point.json, mounts Three.js 3D beachside court (or 2D diagram fallback),
+// slows the last two shots once so the turning point lands, then loops at full speed.
 
 import { buildAudioEvents, getShotIndexAtTime } from './trajectory.js';
 import { CourtAudio } from './audio.js';
@@ -17,8 +17,13 @@ function hasWebGL() {
 }
 
 function fmtTime(sec) {
-  const s = Math.max(0, sec);
-  return `${s.toFixed(1)}s`;
+  return `${Math.max(0, sec).toFixed(1)}s`;
+}
+
+function fmtClipClock(sec) {
+  const m = Math.floor(sec / 60);
+  const s = (sec % 60).toFixed(1).padStart(4, '0');
+  return `${m}:${s}`;
 }
 
 async function main() {
@@ -35,7 +40,9 @@ async function main() {
 
   const stageEl = document.getElementById('stage');
   const noteEl = document.getElementById('shot-note');
-  const metaEl = document.getElementById('shot-meta');
+  const detailsBtn = document.getElementById('details-toggle');
+  const detailsEl = document.getElementById('shot-details');
+  const slowMoEl = document.getElementById('slowmo-note');
   const timeEl = document.getElementById('time-readout');
   const timelineEl = document.getElementById('timeline');
   const ticksEl = document.getElementById('timeline-ticks');
@@ -49,12 +56,51 @@ async function main() {
   const fallbackBadge = document.getElementById('fallback-badge');
   const viewBtns = [...document.querySelectorAll('[data-view]')];
 
+  function syncViewButtons(mode) {
+    state.view = mode;
+    for (const btn of viewBtns) {
+      btn.setAttribute('aria-pressed', btn.dataset.view === mode ? 'true' : 'false');
+    }
+  }
+
+  // Slow-motion threshold: the last two shots of whatever point.json is loaded!
+  const slowStartIdx = Math.max(0, point.shots.length - 2);
+  const slowStartT = point.shots[slowStartIdx] ? point.shots[slowStartIdx].t_hit : point.duration_sec;
+
+  const state = {
+    t: reducedMotion ? slowStartT : 0,
+    playing: !reducedMotion && !filmMode,
+    view: 'baseline',
+    soundOn: false,
+    soundTouched: false,
+    scrubbing: false,
+    detailsOpen: false,
+    // Slow the last two shots down ONCE on the first watch, then replay at full speed!
+    hasDoneSlowPass: reducedMotion || filmMode,
+    inSlowMo: false,
+    endHoldSec: 0,
+    lastShotIdx: -1,
+    lastFrameMs: 0,
+    rafId: 0,
+    hintHidden: false,
+  };
+
+  // Wait for bundled web fonts (fast ~50ms local woff2) so Noun cards render with Libre Caslon Text
+  if (document.fonts && document.fonts.ready) {
+    try {
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 350))]);
+    } catch { /* ignore */ }
+  }
+
   // Mount 3D WebGL scene or graceful 2D rag-paper diagram fallback
   let renderer = null;
   let usingFallback = false;
   if (!forceFallback && hasWebGL()) {
     try {
-      renderer = new CourtScene3D(stageEl, point, { reducedMotion });
+      renderer = new CourtScene3D(stageEl, point, {
+        reducedMotion,
+        onViewChange: (mode) => syncViewButtons(mode),
+      });
     } catch (err) {
       console.warn('WebGL init failed, switching to 2D court diagram:', err);
     }
@@ -63,26 +109,12 @@ async function main() {
     usingFallback = true;
     renderer = new FallbackCourt2D(stageEl, point);
     if (fallbackBadge) fallbackBadge.hidden = false;
-    if (hintEl) hintEl.textContent = '2D diagram · drag the bar or tap any tick';
+    if (hintEl) hintEl.textContent = '2D diagram · drag bar or tap any tick';
   }
 
   const audio = new CourtAudio();
   const audioEvents = buildAudioEvents(point);
   const playersById = new Map(point.players.map((p) => [p.id, p]));
-
-  const state = {
-    // Under reduced motion, open still on the turning point (Shot 13 -> 14) so nothing moves unasked.
-    t: reducedMotion ? 13.56 : 0,
-    playing: !reducedMotion && !filmMode,
-    view: 'baseline',
-    soundOn: false,
-    soundTouched: false,
-    scrubbing: false,
-    lastShotIdx: -1,
-    lastFrameMs: 0,
-    rafId: 0,
-    hintHidden: false,
-  };
 
   function hideHint() {
     if (!state.hintHidden && hintEl) {
@@ -91,7 +123,6 @@ async function main() {
     }
   }
 
-  // First intentional gesture enables sound (silent until first touch, with obvious toggle)
   function unlockAudioOnFirstTouch() {
     if (state.soundTouched || filmMode) return;
     state.soundTouched = true;
@@ -114,15 +145,12 @@ async function main() {
   }
 
   function setView(mode) {
-    state.view = mode;
+    syncViewButtons(mode);
     renderer.setView(mode);
-    for (const btn of viewBtns) {
-      btn.setAttribute('aria-pressed', btn.dataset.view === mode ? 'true' : 'false');
-    }
     renderer.update(state.t, { paused: !state.playing, snapCamera: reducedMotion });
   }
 
-  // Build 14 shot ticks along the bottom ink rule
+  // Build shot ticks along the bottom ink rule
   const tickButtons = [];
   for (let i = 0; i < point.shots.length; i += 1) {
     const shot = point.shots[i];
@@ -144,26 +172,38 @@ async function main() {
     tickButtons.push(btn);
   }
 
+  function renderDetails(shot) {
+    const hitter = playersById.get(shot.hitter);
+    const conf = shot.height_confidence || 'medium';
+    const errStr = typeof shot.height_error_ft === 'number' ? `±${shot.height_error_ft.toFixed(2)} ft` : '';
+    const clipStr = typeof shot.t_clip === 'number' ? ` · clip ${fmtClipClock(shot.t_clip)}` : '';
+    const apexStr = typeof shot.apex_ft === 'number' ? ` · peak ${shot.apex_ft.toFixed(1)} ft` : '';
+    detailsEl.innerHTML =
+      `<span class="detail-lead">Shot ${shot.index} of ${point.shots.length} · ${shot.label}` +
+      (hitter ? ` (${hitter.name})` : '') +
+      `</span>${clipStr}${apexStr} · ` +
+      `<span class="conf-dot conf-${conf}" aria-hidden="true"></span>height est. ${errStr} (${conf})` +
+      (shot.height_note ? `<br>${shot.height_note}` : '');
+  }
+
   function updateUI() {
-    const pct = Math.max(0, Math.min(100, (state.t / point.duration_sec) * 100));
+    const clampedT = Math.max(0, Math.min(point.duration_sec, state.t));
+    const pct = (clampedT / point.duration_sec) * 100;
     fillEl.style.width = `${pct.toFixed(3)}%`;
     playheadEl.style.left = `${pct.toFixed(3)}%`;
-    timeEl.textContent = `${fmtTime(state.t)} / ${fmtTime(point.duration_sec)}`;
+    timeEl.textContent = `${fmtTime(clampedT)} / ${fmtTime(point.duration_sec)}`;
 
-    const shotIdx = getShotIndexAtTime(point, state.t);
+    if (slowMoEl) {
+      slowMoEl.classList.toggle('is-visible', state.inSlowMo && state.playing && !filmMode);
+    }
+
+    const shotIdx = getShotIndexAtTime(point, clampedT);
     if (shotIdx !== state.lastShotIdx) {
       state.lastShotIdx = shotIdx;
       const shot = point.shots[shotIdx];
-      const hitter = playersById.get(shot.hitter);
       noteEl.textContent = shot.note;
-
-      const conf = shot.height_confidence || 'medium';
-      const errStr = typeof shot.height_error_ft === 'number' ? `±${shot.height_error_ft.toFixed(2)} ft` : '';
-      metaEl.innerHTML =
-        `<span class="conf-dot conf-${conf}" aria-hidden="true"></span>` +
-        `Shot ${shot.index} of ${point.shots.length} · ${shot.label}` +
-        (hitter ? ` (${hitter.name})` : '') +
-        ` · height est. ${errStr} (${conf})`;
+      detailsBtn.textContent = state.detailsOpen ? `Shot ${shot.index} · hide` : `Shot ${shot.index} · details`;
+      renderDetails(shot);
 
       for (let i = 0; i < tickButtons.length; i += 1) {
         tickButtons[i].classList.toggle('is-active', i === shotIdx);
@@ -171,10 +211,25 @@ async function main() {
     }
   }
 
+  detailsBtn.addEventListener('click', () => {
+    state.detailsOpen = !state.detailsOpen;
+    detailsBtn.setAttribute('aria-expanded', state.detailsOpen ? 'true' : 'false');
+    detailsEl.hidden = !state.detailsOpen;
+    const shot = point.shots[Math.max(0, state.lastShotIdx)];
+    if (shot) {
+      detailsBtn.textContent = state.detailsOpen ? `Shot ${shot.index} · hide` : `Shot ${shot.index} · details`;
+    }
+    // Re-fit WebGL / 2D canvas cleanly as dock height changes
+    renderer.resize();
+    renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
+  });
+
   function jumpToShot(idx) {
     const clamped = Math.max(0, Math.min(point.shots.length - 1, idx));
     state.t = point.shots[clamped].t_hit + 0.001;
     state.playing = false;
+    state.inSlowMo = false;
+    state.endHoldSec = 0;
     updatePlayButton();
     updateUI();
     renderer.update(state.t, { paused: true, snapCamera: reducedMotion });
@@ -183,7 +238,6 @@ async function main() {
     }
   }
 
-  // Timeline drag scrubbing (one-thumb friendly!)
   function timeFromClientX(clientX) {
     const rect = timelineEl.getBoundingClientRect();
     const frac = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
@@ -192,11 +246,13 @@ async function main() {
 
   let wasPlayingBeforeScrub = false;
   timelineEl.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.tick-btn')) return; // let tick tap snap cleanly
+    if (e.target.closest('.tick-btn')) return;
     unlockAudioOnFirstTouch();
     hideHint();
     timelineEl.setPointerCapture(e.pointerId);
     state.scrubbing = true;
+    state.inSlowMo = false;
+    state.endHoldSec = 0;
     wasPlayingBeforeScrub = state.playing;
     state.playing = false;
     updatePlayButton();
@@ -217,26 +273,27 @@ async function main() {
     state.scrubbing = false;
     if (wasPlayingBeforeScrub && !reducedMotion) {
       state.playing = true;
-      state.lastFrameMs = performance.now();
+      state.lastFrameMs = 0;
       updatePlayButton();
     }
   };
   timelineEl.addEventListener('pointerup', endScrub);
   timelineEl.addEventListener('pointercancel', endScrub);
 
-  // Stage pointer touch unlocks audio gently on first interaction
   stageEl.addEventListener('pointerdown', () => {
     hideHint();
     unlockAudioOnFirstTouch();
   }, { passive: true });
 
-  // Buttons
   playBtn.addEventListener('click', () => {
     unlockAudioOnFirstTouch();
     hideHint();
-    if (state.t >= point.duration_sec - 0.05) state.t = 0;
+    if (state.t >= point.duration_sec - 0.05) {
+      state.t = 0;
+      state.endHoldSec = 0;
+    }
     state.playing = !state.playing;
-    state.lastFrameMs = performance.now();
+    state.lastFrameMs = 0;
     updatePlayButton();
   });
 
@@ -271,19 +328,35 @@ async function main() {
     });
   }
 
-  // Full keyboard control on its own
+  // Full keyboard navigation without double-activating focused buttons!
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
-    if (e.code === 'Space' || e.key === 'k' || e.key === 'K') {
+    if (e.code === 'Space') {
+      // If a button has keyboard focus, let native button activation handle Space cleanly
+      if (tag === 'BUTTON' || tag === 'A') return;
       e.preventDefault();
       unlockAudioOnFirstTouch();
       hideHint();
-      if (state.t >= point.duration_sec - 0.05) state.t = 0;
+      if (state.t >= point.duration_sec - 0.05) {
+        state.t = 0;
+        state.endHoldSec = 0;
+      }
       state.playing = !state.playing;
-      state.lastFrameMs = performance.now();
+      state.lastFrameMs = 0;
+      updatePlayButton();
+    } else if (e.key === 'k' || e.key === 'K') {
+      e.preventDefault();
+      unlockAudioOnFirstTouch();
+      hideHint();
+      if (state.t >= point.duration_sec - 0.05) {
+        state.t = 0;
+        state.endHoldSec = 0;
+      }
+      state.playing = !state.playing;
+      state.lastFrameMs = 0;
       updatePlayButton();
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -318,22 +391,21 @@ async function main() {
     if (document.hidden) {
       audio.setAmbientPlaying(false);
     } else {
-      state.lastFrameMs = performance.now();
+      state.lastFrameMs = 0;
       if (state.playing && state.soundOn) audio.setAmbientPlaying(true);
     }
   });
 
   window.addEventListener('resize', () => {
     renderer.resize();
-    renderer.update(state.t, { paused: !state.playing, snapCamera: true });
+    renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
   });
 
-  // Main animation loop (halted when tab is hidden or in deterministic film capture mode)
-  function triggerEventsBetween(tPrev, tNext) {
+  function triggerEventsBetween(tPrev, tNext, slowMo) {
     if (!state.soundOn || tNext <= tPrev) return;
     for (const ev of audioEvents) {
       if (ev.t > tPrev && ev.t <= tNext) {
-        audio.playEvent(ev);
+        audio.playEvent(ev, { slowMo });
       }
     }
   }
@@ -341,20 +413,29 @@ async function main() {
   function tick(now) {
     state.rafId = requestAnimationFrame(tick);
     if (document.hidden || filmMode) return;
-    const dt = state.lastFrameMs ? Math.min(0.05, (now - state.lastFrameMs) / 1000) : 0;
+    const rawDt = state.lastFrameMs ? (now - state.lastFrameMs) / 1000 : 0;
+    const dt = Math.max(0, Math.min(0.05, rawDt));
     state.lastFrameMs = now;
 
     if (state.playing && !state.scrubbing) {
-      const prevT = state.t;
-      state.t += dt;
-      if (state.t >= point.duration_sec) {
-        // Brief beat at the end, then loop quietly back to the serve
-        if (state.t >= point.duration_sec + 1.1) {
-          state.t = 0;
-          if (state.soundOn) audio.playEvent(audioEvents[0]);
-        }
+      if (state.t < point.duration_sec) {
+        // Slow the last two shots down ONCE on the first pass (0.38x), then replay at full 1.0x!
+        const shouldSlow = !state.hasDoneSlowPass && state.t >= slowStartT;
+        state.inSlowMo = shouldSlow;
+        const speed = shouldSlow ? 0.38 : 1.0;
+        const prevT = state.t;
+        state.t = Math.min(point.duration_sec, state.t + dt * speed);
+        triggerEventsBetween(prevT, state.t, shouldSlow);
       } else {
-        triggerEventsBetween(prevT, state.t);
+        state.endHoldSec += dt;
+        const holdGoal = !state.hasDoneSlowPass ? 1.5 : 1.1;
+        if (state.endHoldSec >= holdGoal) {
+          state.hasDoneSlowPass = true;
+          state.inSlowMo = false;
+          state.endHoldSec = 0;
+          state.t = 0;
+          if (state.soundOn && audioEvents[0]) audio.playEvent(audioEvents[0]);
+        }
       }
       updateUI();
     }
@@ -367,6 +448,7 @@ async function main() {
     usingFallback,
     setTime(tSec) {
       state.t = Math.max(0, Math.min(point.duration_sec, tSec));
+      state.endHoldSec = 0;
       updateUI();
       renderer.update(state.t, { paused: !state.playing, snapCamera: true });
     },
@@ -375,6 +457,7 @@ async function main() {
     },
     setPlaying(on) {
       state.playing = Boolean(on);
+      state.lastFrameMs = 0;
       updatePlayButton();
     },
     setCamera(pos, target, fov) {
@@ -392,6 +475,9 @@ async function main() {
         playing: state.playing,
         view: state.view,
         soundOn: state.soundOn,
+        detailsOpen: state.detailsOpen,
+        hasDoneSlowPass: state.hasDoneSlowPass,
+        inSlowMo: state.inSlowMo,
         shotIndex: getShotIndexAtTime(point, state.t),
         usingFallback,
         reducedMotion,
@@ -399,12 +485,11 @@ async function main() {
     },
   };
 
-  // Initial render
   updateSoundButton();
   updatePlayButton();
   updateUI();
   renderer.update(state.t, { paused: !state.playing, snapCamera: true });
-  state.lastFrameMs = performance.now();
+  state.lastFrameMs = 0;
   state.rafId = requestAnimationFrame(tick);
 }
 

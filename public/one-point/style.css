@@ -1,15 +1,47 @@
-/* One point — warm ink, rag paper, sunlit court */
+/* One point — warm ink, rag paper, late-afternoon beachside court */
+
+@font-face {
+  font-family: "Libre Caslon Text";
+  src: url("./fonts/libre-caslon-text-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libre Caslon Text";
+  src: url("./fonts/libre-caslon-text-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libre Caslon Text";
+  src: url("./fonts/libre-caslon-text-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Ysabeau";
+  src: url("./fonts/ysabeau.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  --paper: #f2ece0;
-  --paper-soft: #eae2d2;
+  --paper: #f3ece0;
+  --paper-deep: #eae0cf;
   --ink: #1f1b16;
   --ink-muted: #5a5248;
-  --ink-faint: rgba(31, 27, 22, 0.16);
-  --vermilion: #b8452a;
-  --slate: #3d5c66;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+  --ink-faint: rgba(31, 27, 22, 0.15);
+  --vermilion: #c23e24;
+  --slate: #395863;
+  --serif: "Libre Caslon Text", "Iowan Old Style", Georgia, serif;
+  --sans: "Ysabeau", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 *, *::before, *::after {
@@ -29,7 +61,6 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
-/* Subtle rag-paper edge vignette without muddying the stage */
 .app {
   display: flex;
   flex-direction: column;
@@ -46,8 +77,8 @@ html, body {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px 20px;
-  padding: 12px 18px 8px;
+  gap: 6px 20px;
+  padding: 11px 18px 8px;
   border-bottom: 1px solid var(--ink-faint);
   background: var(--paper);
   z-index: 10;
@@ -57,15 +88,15 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: 3px 12px;
   min-width: 0;
 }
 
 .title-block h1 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 1.32rem;
-  font-weight: 600;
+  font-size: 1.3rem;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.15;
   color: var(--ink);
@@ -73,7 +104,7 @@ html, body {
 
 .title-block .subtitle {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   color: var(--ink-muted);
   line-height: 1.3;
 }
@@ -81,7 +112,7 @@ html, body {
 .controls-top {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .view-group {
@@ -96,7 +127,7 @@ html, body {
   background: transparent;
   color: var(--ink-muted);
   font-family: var(--sans);
-  font-size: 0.875rem;
+  font-size: 0.92rem;
   font-weight: 500;
   padding: 7px 10px;
   min-height: 36px;
@@ -130,6 +161,7 @@ html, body {
 .tick-btn:focus-visible,
 .play-btn:focus-visible,
 .step-btn:focus-visible,
+.details-toggle:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--vermilion);
   outline-offset: 2px;
@@ -171,13 +203,14 @@ a:focus-visible {
   cursor: grabbing;
 }
 
+/* Quiet unobtrusive hint tucked cleanly at top-left sky, never over player cards */
 .stage-hint {
   position: absolute;
   left: 18px;
-  bottom: 10px;
+  top: 10px;
   margin: 0;
-  font-size: 0.78rem;
-  color: rgba(31, 27, 22, 0.52);
+  font-size: 0.8rem;
+  color: rgba(31, 27, 22, 0.58);
   pointer-events: none;
   transition: opacity 400ms ease;
 }
@@ -186,21 +219,40 @@ a:focus-visible {
   opacity: 0;
 }
 
+/* Quiet italic slow-mo whisper on the first pass through shots 13-14 */
+.slowmo-note {
+  position: absolute;
+  right: 18px;
+  top: 10px;
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.86rem;
+  color: var(--vermilion);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.slowmo-note.is-visible {
+  opacity: 1;
+}
+
 .fallback-badge {
   position: absolute;
   right: 16px;
   top: 10px;
   margin: 0;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   color: var(--ink-muted);
-  background: rgba(242, 236, 224, 0.88);
+  background: rgba(243, 236, 224, 0.9);
   padding: 3px 8px;
   border-radius: 2px;
   border: 1px solid var(--ink-faint);
   pointer-events: none;
 }
 
-/* Bottom scrubber & commentary dock */
+/* Bottom scrubber & clean plain sentence dock */
 .dock {
   flex: 0 0 auto;
   padding: 10px 18px 10px;
@@ -214,40 +266,81 @@ a:focus-visible {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 16px;
-  margin-bottom: 10px;
+  gap: 4px 14px;
+  margin-bottom: 6px;
 }
 
 .shot-note {
   margin: 0;
   font-family: var(--serif);
-  font-size: 1.04rem;
+  font-size: 1.02rem;
   line-height: 1.38;
   color: var(--ink);
-  flex: 1 1 320px;
+  flex: 1 1 280px;
 }
 
-.shot-meta {
-  margin: 0;
-  font-size: 0.8rem;
+.details-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
   color: var(--ink-muted);
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding: 4px 6px;
+  min-height: 32px;
+  cursor: pointer;
+  border-radius: 3px;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: rgba(31, 27, 22, 0.25);
+  text-underline-offset: 3px;
+  transition: color 140ms ease;
 }
 
-.shot-meta .conf-dot {
+.details-toggle:hover {
+  color: var(--ink);
+  text-decoration-color: var(--vermilion);
+}
+
+.details-toggle[aria-expanded="true"] {
+  color: var(--vermilion);
+  text-decoration-color: var(--vermilion);
+}
+
+/* Small print tucked cleanly behind the tap */
+.shot-details {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  background: var(--paper-deep);
+  border-left: 2px solid var(--vermilion);
+  border-radius: 0 3px 3px 0;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  color: var(--ink-muted);
+}
+
+.shot-details[hidden] {
+  display: none;
+}
+
+.shot-details .detail-lead {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.shot-details .conf-dot {
   display: inline-block;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  margin-right: 5px;
+  margin: 0 5px 0 2px;
   vertical-align: 1px;
-  background: var(--slate);
 }
 
-.shot-meta .conf-high { background: #3b6b57; }
-.shot-meta .conf-medium { background: #a8762c; }
-.shot-meta .conf-low { background: #b8452a; }
+.shot-details .conf-high { background: #3b6b57; }
+.shot-details .conf-medium { background: #a8762c; }
+.shot-details .conf-low { background: #c23e24; }
 
 /* Scrubber row */
 .scrub-row {
@@ -270,7 +363,7 @@ a:focus-visible {
   background: transparent;
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 500;
   min-height: 38px;
   min-width: 38px;
@@ -388,18 +481,9 @@ a:focus-visible {
   height: 18px;
 }
 
-/* Native accessible range overlay kept for screen readers & keyboard */
-.sr-range {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
 .time-readout {
   flex: 0 0 auto;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   min-width: 78px;
@@ -408,14 +492,14 @@ a:focus-visible {
 
 /* Quiet bottom credit colophon */
 .colophon {
-  margin: 8px 0 0;
-  padding-top: 7px;
+  margin: 7px 0 0;
+  padding-top: 6px;
   border-top: 1px solid rgba(31, 27, 22, 0.08);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 16px;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   color: var(--ink-muted);
 }
 
@@ -431,10 +515,11 @@ a:focus-visible {
   text-decoration-color: var(--vermilion);
 }
 
-/* Film capture mode (?film=1) removes UI chrome for pure 1080x1920 frame rendering */
+/* Film capture mode (?film=1) hides UI chrome for pure 1080x1920 frame rendering */
 body.film-mode .masthead,
 body.film-mode .dock,
 body.film-mode .stage-hint,
+body.film-mode .slowmo-note,
 body.film-mode .fallback-badge {
   display: none !important;
 }
@@ -449,47 +534,59 @@ body.film-mode .stage {
 /* Phone-first refinements (390x844 one-thumb ergonomics) */
 @media (max-width: 640px) {
   .masthead {
-    padding: 10px 14px 6px;
-    gap: 4px 10px;
+    padding: 9px 14px 5px;
+    gap: 3px 10px;
   }
 
   .title-block h1 {
-    font-size: 1.18rem;
+    font-size: 1.16rem;
   }
 
   .title-block .subtitle {
-    font-size: 0.8rem;
+    font-size: 0.84rem;
     width: 100%;
   }
 
   .controls-top {
     width: 100%;
     justify-content: space-between;
-    margin-top: 2px;
+    margin-top: 1px;
   }
 
   .ink-btn {
     padding: 6px 8px;
-    font-size: 0.84rem;
+    font-size: 0.88rem;
     min-height: 36px;
   }
 
+  .stage-hint {
+    left: 14px;
+    top: 8px;
+    font-size: 0.76rem;
+  }
+
   .dock {
-    padding: 8px 14px 10px;
+    padding: 8px 14px 9px;
   }
 
   .shot-note {
     font-size: 0.94rem;
-    line-height: 1.32;
+    line-height: 1.34;
+    flex: 1 1 210px;
   }
 
-  .shot-meta {
-    font-size: 0.74rem;
+  .details-toggle {
+    font-size: 0.8rem;
+  }
+
+  .shot-details {
+    font-size: 0.78rem;
+    padding: 6px 9px;
   }
 
   .scrub-row {
     flex-wrap: wrap;
-    gap: 8px 8px;
+    gap: 6px 8px;
   }
 
   .timeline {
@@ -509,8 +606,8 @@ body.film-mode .stage {
   }
 
   .colophon {
-    font-size: 0.7rem;
-    margin-top: 6px;
-    padding-top: 6px;
+    font-size: 0.72rem;
+    margin-top: 5px;
+    padding-top: 5px;
   }
 }
