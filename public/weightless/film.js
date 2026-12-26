@@ -357,7 +357,7 @@ function showWhisper() {}
           const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
           if (!gl) return;
           const vs = this._compile(gl, gl.VERTEX_SHADER, VERT_SRC);
-          const fs = this._compile(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+          const fs = this._compile(gl, gl.FRAGMENT_SHADER, window.REEL ? FRAG_SRC.replace('fract(uTime) * 100.0) - 0.5) * 0.028', '0.0) - 0.5) * 0.008') : FRAG_SRC);
           const prog = gl.createProgram();
           gl.attachShader(prog, vs);
           gl.attachShader(prog, fs);
@@ -1224,7 +1224,7 @@ function showWhisper() {}
    The letters of a name become a tune. A few rooms play it, one after another, and spell it in light. At sunrise somebody turns up,
    and the tune becomes one you already know. The rooms, the guest, the sky and the old tune come from the card: functions/_lib/for-film/deck.mjs.
    The page hands this script the cards it needs. */
-const $ = (id) => document.getElementById(id), B = 60 / 66;
+const $ = (id) => document.getElementById(id), B = 60 / 66, reel = window.REEL || null; // reel: a video is being made of this (reel.js), so it's framed for a 4 by 5 picture
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (v) => { v = cl(v); return v * v * (3 - 2 * v); }, mix = (a, b, p) => a + (b - a) * p;
 const CARDS = JSON.parse($('cards').textContent), GUESTS = {}, PASS = $('pass') ? JSON.parse($('pass').textContent) : null; const SIGN = PASS && PASS.sign || null; let chain = PASS && [...PASS.names]; // chain: the names on a song that's being passed around, or on a card that's being signed
 const cardOf = (say) => CARDS[say] || Object.values(CARDS)[0], guestOf = (c) => GUESTS[c.id] ??= nounFrom(...c.noun), hostOf = (c) => c.host ? GUESTS[c.id + ' host'] ??= nounFrom(...c.host) : OFFICE_NOUN_CC0, said = (c) => c.words.replace('|', ' ');
@@ -1265,7 +1265,7 @@ let card = cardOf(document.body.dataset.say), R = 4, D = 4, SUN = 5, quick = fal
 /* a question or an answer is quick: one room, straight into the words, fifteen seconds in all */
 function route() {
   if (chain) return walk(); R = card.way.length; quick = R < 2; D = quick ? -9 : R; SUN = quick ? 1 : R + 1;
-  const way = card.way.map((id, i) => { const [key, root, vel, ch] = TOUR[id], to = quick ? 7 : STEPS[i], move = (to - key + 18) % 12 - 6; return { id, root: root + move, move, vel, ch, drone: quick ? 55 : DRONES[i] }; }); let at0 = quick ? 1.1 : INTRO;
+  const way = card.way.map((id, i) => { const [key, root, vel, ch] = TOUR[id], to = quick ? 7 : STEPS[i], move = (to - key + 18) % 12 - 6; return { id, root: root + move, move, vel, ch, drone: quick ? 55 : DRONES[i] }; }); let at0 = quick ? reel ? 2 : 1.1 : INTRO;
   ACTS = [...way, ...(quick ? [] : [{ id: 'office-noun', root: 60, move: 0, vel: .45, ch: [0, 3], drone: 48 }]), { id: 'sunbreak', root: 60, move: 0, vel: .5, ch: [0, 2], drone: 53 }].map((a, i) => { const room = ROOMS.find((r) => r.id === a.id), act = { ...a, room, idx: ROOMS.indexOf(room), from: at0, to: at0 + (quick && i === SUN ? 1.1 : 8 * B) }; at0 = act.to; return act; });
   CARD = ACTS[SUN].to + 9;
 }
@@ -1390,16 +1390,16 @@ function sky() {
   NIGHT = [[-9, 40, 56, 92, .6], [0, 36, 50, 88, .62], [ACTS[0].from + 4, 72, 100, 134, .6], [ACTS[1].from + 4, 106, 124, 168, .58], ...(R > 2 ? [[ACTS[2].from + 4, ...third], [ACTS[3].from + 4, ...fourth]] : []), [ACTS[D].from + 4, ...desk], ...(wet ? [[last.to + 3, ...grey], [last.to + 5.5, ...end]] : [[last.from + 4, ...end]]), [CARD + 9, ...end]];
 }
 function layout() {
-  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2); gpu.resize(W, H); fxCanvas.width = W * DPR; fxCanvas.height = H * DPR; fx.setTransform(DPR, 0, 0, DPR, 0, 0); const k = Math.min(DPR, 1.5); wx.width = W * k; wx.height = H * k; wc.setTransform(k, 0, 0, k, 0, 0); wc.imageSmoothingEnabled = false;
-  U = Math.min(H, W * 1.5) / 1080; unit = Math.min(W, H) * .92 / 3.2; const tall = H > W, flat = !tall && H < 520, cx = flat ? .13 : .5, low = !tall && H < 660, up = tall ? .255 : flat ? .46 : low ? .18 : .205, big = tall ? Math.min(330, .215 * H / U) : flat ? 330 : low ? 225 : 270, at = (a, p) => mix(ACTS[a].from, ACTS[a].to, p);
+  W = innerWidth; H = innerHeight; DPR = reel ? 2 : Math.min(devicePixelRatio || 1, 2); gpu.resize(W, H); fxCanvas.width = W * DPR; fxCanvas.height = H * DPR; fx.setTransform(DPR, 0, 0, DPR, 0, 0); const k = Math.min(DPR, 1.5); wx.width = W * k; wx.height = H * k; wc.setTransform(k, 0, 0, k, 0, 0); wc.imageSmoothingEnabled = false;
+  U = Math.min(H, W * 1.5) / 1080; unit = Math.min(W, H) * .92 / 3.2; const tall = H > W, flat = !tall && H < 520, cx = flat ? .13 : .5, low = !tall && H < 660, up = tall ? reel ? .275 : .255 : flat ? .46 : low ? .18 : .205, big = tall ? reel ? .318 * H / U : Math.min(330, .215 * H / U) : flat ? 330 : low ? 225 : 270, at = (a, p) => mix(ACTS[a].from, ACTS[a].to, p);
   const dk = Math.min(1.34 * unit / U, 420), dy = (H / 2 + .09 * unit - dk * U / 2) / H, four = R > 2;
   if (!quick && !chain) KEYS = [[-9, cx, up, big, .22, .06, 0], [2.6, cx, up, big, .22, .06, 0], [4.5, tall ? .2 : .24, .46, 245, .6, .08, -.08], [5.9, .2, .68, 235, .72, .08, -.05], [at(0, .6), .34, .68, 255, .32, .02, -.03], [at(1, .15), .5, .735, 255, 0, -.05, .02], [at(1, .8), .62, .735, 260, -.26, -.06, .03], ...(four ? [[at(2, .3), .75, .67, 270, -.52, 0, .04], [at(2, .85), .66, .56, 275, -.4, .07, 0], [at(3, .25), .5, tall ? .35 : .27, 280, -.08, .14, 0], [at(3, .85), .5, tall ? .35 : .27, 284, .14, .14, 0]] : []), [at(D, .15), .5, dy, dk, .2, .05, 0], [at(D, .5), .5, dy, dk, -.2, .05, 0], [at(D, .86), .5, dy, dk, .1, .04, 0], [at(SUN, .4), cx, up, big, .28, .03, 0], [CARD, cx, up, big * .98, -.16, .05, 0], [CARD + 9, cx, up, big, .14, .05, 0]].map((k) => [...k, .5]);
-  const off = (h) => Math.min(flat ? .052 : .34, .47 * h * U / W), both = big * (tall ? .88 : .92), c2 = flat ? .15 : .5, top = c2 - off(both), bowl = [.5 - off(258), tall ? .35 : .27, 258], dk2 = dk * .88, desk = [.5 - off(dk2), dy + (dk - dk2) * U / 2 / H, dk2];
+  const off = (h) => Math.min(flat ? .052 : .34, (reel ? .5 : .47) * h * U / W), both = big * (reel ? .94 : tall ? .88 : .92), c2 = flat ? .15 : .5, top = c2 - off(both), bowl = [.5 - off(258), tall ? .35 : .27, 258], dk2 = dk * .88, desk = [.5 - off(dk2), dy + (dk - dk2) * U / 2 / H, dk2];
   if (!quick && !chain) PAIR = [[-9, top, up, both, .26, .06, 0, c2], [2.6, top, up, both, .26, .06, 0, c2], [4.5, tall ? .2 : .26, .46, 232, .5, .08, -.06, .5], [5.9, .2, .68, 226, .6, .08, -.05, .5], [at(0, .6), .22, .69, 236, .36, .03, -.03, .5], [at(1, .15), .21, .72, 238, .3, -.03, .02, .5], [at(1, .8), .2, .71, 242, .42, -.04, -.02, .5], ...(four ? [[at(2, .3), .21, .67, 252, .5, 0, -.04, .5], [at(2, .85), .25, .57, 252, .36, .06, 0, .5], [at(3, .25), ...bowl, .2, .14, 0, .5], [at(3, .85), ...bowl, -.06, .14, 0, .5]] : []), [at(D, .15), ...desk, .2, .05, 0, .5], [at(D, .5), ...desk, -.1, .05, 0, .5], [at(D, .86), ...desk, .16, .04, 0, .5], [at(SUN, .4), top, up, both, .3, .03, 0, c2], [CARD, top, up, both, .1, .05, 0, c2], [CARD + 9, top, up, both, .24, .05, 0, c2]];
   if (quick) { // down into the room and straight back up
-    const end = [[at(SUN, 1), cx, up, big, .28, .03, 0, .5], [CARD, cx, up, big * .98, -.16, .05, 0, .5], [CARD + 9, cx, up, big, .14, .05, 0, .5]], y = tall ? .7 : .7;
-    KEYS = [[-9, cx, up, big, .22, .06, 0, .5], [.3, cx, up, big, .22, .06, 0, .5], [at(0, .3), .34, y, 250, .42, .05, -.04, .5], [at(0, .72), .62, y, 262, -.3, .02, .03, .5], ...end];
-    PAIR = [[-9, top, up, both, .26, .06, 0, c2], [.3, top, up, both, .26, .06, 0, c2], [at(0, .3), .21, y, 238, .42, .03, -.03, .5], [at(0, .72), .23, y, 244, .4, -.03, .02, .5], [at(SUN, 1), top, up, both, .3, .03, 0, c2], [CARD, top, up, both, .1, .05, 0, c2], [CARD + 9, top, up, both, .24, .05, 0, c2]];
+    const end = [[at(SUN, 1), cx, up, big, .28, .03, 0, .5], [CARD, cx, up, big * .98, -.16, .05, 0, .5], [CARD + 9, cx, up, big, .14, .05, 0, .5]], y = reel ? .71 : .7, dip = reel ? [330, 340, .22, 312, .24, 320] : [250, 262, .21, 238, .23, 244];
+    KEYS = [[-9, cx, up, big, .22, .06, 0, .5], [.3, cx, up, big, .22, .06, 0, .5], [at(0, .3), .34, y, dip[0], .42, .05, -.04, .5], [at(0, .72), .62, y, dip[1], -.3, .02, .03, .5], ...end];
+    PAIR = [[-9, top, up, both, .26, .06, 0, c2], [.3, top, up, both, .26, .06, 0, c2], [at(0, .3), dip[2], y, dip[3], .42, .03, -.03, .5], [at(0, .72), dip[4], y, dip[5], .4, -.03, .02, .5], [at(SUN, 1), top, up, both, .3, .03, 0, c2], [CARD, top, up, both, .1, .05, 0, c2], [CARD + 9, top, up, both, .24, .05, 0, c2]];
   }
   under = flat ? 8 : up * H + both * U * .53; if (chain) crowd(tall, flat); sky();
 }
@@ -1536,7 +1536,7 @@ function fire(e, late) {
 function finish() { mode = 'after'; document.body.dataset.mode = 'after'; for (const s of letters) s.classList.add('on'); if (chain) return SIGN ? signed() : sungIt(); $('said-it').textContent = `${said(card)}${ending()}${night.name && ` ${night.name}${card.ask ? card.mark : ''}`}${night.from ? ` from ${night.from}` : ''}`; }
 
 function frame(ms) {
-  requestAnimationFrame(frame); const dt = cl((ms - last) / 1000, 0, .05); if (last && document.visibilityState === 'visible') { slow += ms - last > 26 ? 1 : -.5; slow = Math.max(0, slow); if (++seen > 90 && slow > 40 && quality > .45) { quality *= .72; slow = 0; seen = 0; gpu.resize(W, H); } } last = ms; keepTime(ms);
+  requestAnimationFrame(frame); const dt = cl((ms - last) / 1000, 0, .05); if (last && document.visibilityState === 'visible') { slow += ms - last > 26 ? 1 : -.5; slow = reel ? 0 : Math.max(0, slow); if (++seen > 90 && slow > 40 && quality > .45) { quality *= .72; slow = 0; seen = 0; gpu.resize(W, H); } } last = ms; keepTime(ms);
   const t = mode === 'card' ? -6 + Math.sin(ms / 9000) : clock() - zero, s = ms / 1000;
   if (mode !== 'card') { while (sp < score.length && score[sp].t <= t) { const e = score[sp++]; fire(e, t - e.t > .35); } if (mode === 'film' && t > CARD) { finish(); } }
   $('title')?.classList.toggle('on', mode === 'film' && !quick && t < 3.3); state.noteLabels.length = 0;
@@ -1577,7 +1577,7 @@ function dress() {
   if (chain) { card = cardOf(SIGN ? night.say : 'pass'); seat(mine ? [...chain, mine] : chain); route(); layout(); if (SIGN) { for (const el of document.querySelectorAll('[data-name]')) el.textContent = night.name; document.documentElement.style.setProperty('--big', bigFor(night.name) + 'px'); } return; }
   card = cardOf(night.say); company(); FLOAT[0].n = hostOf(card); FLOAT[1].n = guestOf(card); route(); layout(); for (const el of document.querySelectorAll('[data-name]')) el.textContent = night.name; for (const el of document.querySelectorAll('[data-from]')) { el.textContent = night.from ? `from ${night.from}` : ''; }
   $('tune').textContent = card.ask ? "it goes up at the end because it's a question." : card.both ? night.from && night.name ? 'that tune is both your names.' : '' : `the tune at the end is ${card.song || 'your own'}.`; const w = night.name ? null : wordSize(); document.documentElement.style.setProperty('--big', (w ? w.size * w.rows.length * 1.16 : bigFor(night.name)) + 'px');
-  if (made) document.title = `a small film for ${night.name}`; answers();
+  if (made) document.title = `a small film for ${night.name}`; if (night.name && (made || !card.ask && !card.both)) { const a = document.createElement('a'); a.href = `/clips/for/${slug(night.name)}?say=${card.id}`; a.textContent = 'make it a video'; $('tune').append(' ', a); } answers();
 }
 /* what you can say back. A question comes with its answers, and an answer comes with two things to say to that. Tapping one sends a film the other way */
 const asks = '/icebreakers/', backTo = () => { const q = new URLSearchParams(); if (night.from) q.set('for', night.from); if (night.name) q.set('from', night.name); return asks + (q.size ? `?${q}` : ''); };
@@ -1642,4 +1642,5 @@ addEventListener('resize', () => { if (mode === 'card') dress(); else layout(); 
 night = { name: cleanName(document.body.dataset.for).trim(), from: cleanName(document.body.dataset.by).trim(), say: card.id };
 state.inRoom = true; state.autoConduct = false; state.openPlay = true; route(); state.roomIdx = ACTS[0].idx; for (const [k, c] of [['curColA', 'cA'], ['curColB', 'cB'], ['curColC', 'cC']]) state[k] = [...ACTS[0].room[c]];
 show(document.body.dataset.mode === 'open' ? 'open' : 'make'); requestAnimationFrame(frame); document.fonts?.ready.then(() => { if (mode === 'card') dress(); });
+reel?.ready({ audio, compose, singing, fire, sound, play, dress, spellBox, wordSize, ending, bigFor, get night() { return night; }, reset() { audio.ctx = null; audio.ready = false; audio.hold = null; audio.amb = null; clearStage(); pair = 0; state.rings3D.length = 0; for (const b of state.bells) { b.vel = 0; b.glow = 0; } for (const o of FLOAT) o.nod = 0; hit.fill(0); }, get zero() { return zero; }, get end() { return CARD; }, get quick() { return quick; } });
 })();

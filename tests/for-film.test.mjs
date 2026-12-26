@@ -6,6 +6,7 @@ import { askPage, boxPage, boxSvg, drawNoun, rackPage, readCards } from '../func
 import { CAST, COLORS, PARTS } from '../functions/_lib/for-film/cast.mjs';
 import { BYTES, FOR_THEM, PEOPLE, SHELVES, clipIds, clipNamed, clipOf, madeOut, slugOf } from '../functions/_lib/for-film/clip-files.mjs';
 import { clipPage, clipsPage, line } from '../functions/_lib/for-film/clips.mjs';
+import { fileName, makerPage, makerPath, readMaker, usual } from '../functions/_lib/for-film/maker.mjs';
 import { DECK, IDS, KINDS, SETS, front, said } from '../functions/_lib/for-film/deck.mjs';
 import { NAME_MAX, SAYS, askPath, boxPath, cardSvg, castOf, cleanName, filmPath, inkOn, isDuet, nounOf, page, readAsk, readBox, readFilm, slug, stillFor, titleOf, viewOf } from '../functions/_lib/for-film/film.mjs';
 import { FULL, POOL, passPage, passPath, passSvg, passTitle, readPass, seats } from '../functions/_lib/for-film/pass.mjs';
@@ -20,7 +21,7 @@ const handed = (html) => JSON.parse(/<script type="application\/json" id="cards"
 async function filmParts(id, a, chain = null, signedFor = '') {
   const film = await read('public/weightless/film.js'), from = film.indexOf('/* ---- letters to notes'), music = film.slice(from, film.indexOf('/* ---- layers ---- */', from)), names = ['crickets', 'bells', 'campfire', 'bowls', 'rain', 'nouns-money', 'subway', 'kitchen', 'ferry', 'record-shop', 'office-noun', 'sunbreak'];
   const ROOMS = names.map((id) => ({ id, voice: id, chords: Array(4).fill([48, 55, 60, 64]) }));
-  return new Function('ROOMS', 'B', 'cl', 'cardOf', 'document', 'PASS', 'SIGN', 'night', 'chain', `${music} return { compose, singers, readTune, TOUR, LOUD, get ACTS() { return ACTS }, get CARD() { return CARD }, get R() { return R }, get SUN() { return SUN } };`)(ROOMS, 60 / 66, (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), () => viewOf({ say: id, a }), { body: { dataset: { say: id } } }, chain && { full: FULL }, signedFor ? { sealed: false } : null, { name: signedFor }, chain);
+  return new Function('ROOMS', 'B', 'cl', 'cardOf', 'document', 'PASS', 'SIGN', 'night', 'chain', `const reel = null; ${music} return { compose, singers, readTune, TOUR, LOUD, get ACTS() { return ACTS }, get CARD() { return CARD }, get R() { return R }, get SUN() { return SUN } };`)(ROOMS, 60 / 66, (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), () => viewOf({ say: id, a }), { body: { dataset: { say: id } } }, chain && { full: FULL }, signedFor ? { sealed: false } : null, { name: signedFor }, chain);
 }
 
 test('the link is the whole film', () => {
@@ -258,11 +259,25 @@ test('every one of them is also a video, and every file is what the list says', 
   const all = clipsPage(); assert.equal([...all.matchAll(/class="clip" href="\/clips\/([a-z0-9-]+)"/g)].filter(([, slug]) => clipNamed(slug)).length, total); assert.ok(all.includes(`${total} to text somebody`));
   for (const key of [...Object.keys(SHELVES), 'name']) { assert.ok(all.includes(`href="#k-${key}"`), key); assert.equal(all.split(`id="k-${key}"`).length, 2, key); } const found = (word) => [...all.matchAll(/<li data-find="([^"]+)"(?: data-for="[a-z]+")?><a class="clip" href="\/clips\/([a-z0-9-]+)"/g)].filter(([, words]) => words.split(' ').some((w) => w.startsWith(word))).map(([, , slug]) => slug);
   assert.deepEqual(['dentist', 'xmas', 'parking'].map((w) => found(w)[0]), ['its-only-the-dentist', 'merry-christmas', 'what-a-parking-spot']); assert.equal(found('mom').length, 7, 'six with her name on them, and her day'); assert.ok(found('birthday').length >= 10); for (const name of PEOPLE) assert.ok(all.includes(`data-name="${name}"`), name); assert.deepEqual(found('zzz'), []); assert.doesNotMatch(all, /undefined|NaN|noindex/); assert.equal(clipNamed('nope'), ''); assert.equal(clipOf('__proto__'), null);
-  for (const [, href] of all.matchAll(/<a href="([^"]+)" aria-label="with/g)) assert.ok(href.startsWith('/icebreakers/') ? asked(href).say : isCardLink(href), href); for (const [, href] of all.matchAll(/<a href="([^"]+)" aria-label="the long one/g)) assert.ok(PEOPLE.includes(at(href).name) && FOR_THEM.includes(at(href).say), href);
+  for (const [, href] of all.matchAll(/<a href="([^"]+)" aria-label="with/g)) assert.ok(href.startsWith('/icebreakers/') ? asked(href).say : isMakerLink(href), href); for (const [, href] of all.matchAll(/<a href="([^"]+)" aria-label="the long one/g)) assert.ok(PEOPLE.includes(at(href).name) && FOR_THEM.includes(at(href).say), href);
   const js = await read('public/weightless/clips.js'); assert.doesNotMatch(js.replace('fetch(a.href)', ''), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|document\.cookie|indexedDB/, 'the one thing it fetches is a video somebody asked for');
 });
-const isCardLink = (href) => href === `/for/?say=${at(href).say}` && at(href).name === '';
+const isMakerLink = (href) => { const m = readMaker(`https://pointcast.xyz${href}`); return href === `/clips/for/?say=${m.say}` && !m.name; };
 test('a question for nobody in particular plays in the message, and one with a name on it shows the name', () => {
   const plain = page(asked('/icebreakers/cake-or-pie')); assert.match(plain, /og:video" content="https:\/\/pointcast\.xyz\/weightless\/clips\/cake-or-pie\.mp4"/); assert.match(plain, /og:image" content="https:\/\/pointcast\.xyz\/weightless\/clips\/cake-or-pie\.jpg"/); assert.match(plain, /twitter:image" content="https:\/\/pointcast\.xyz\/og\/icebreakers\/cake-or-pie\.png"/);
   for (const html of [page(asked('/icebreakers/cake-or-pie?from=sam')), page(asked('/icebreakers/cake-or-pie?a=pie')), page(at('/for/sam?say=cake&from=alex')), page(at('/for/jo?say=getwell'))]) { assert.doesNotMatch(html, /og:video/); assert.match(html, /og:image:width" content="1200"/); }
+});
+test('any name can be a video, and the link is all there is to it', () => {
+  const m = (path, now) => readMaker(`https://pointcast.xyz${path}`, now), xmas = new Date('2026-12-27T20:00:00Z'), june = new Date('2027-06-01T20:00:00Z');
+  assert.deepEqual(m('/clips/for/juniper?say=birthday'), { name: 'juniper', say: 'birthday', typed: false, deep: false }); assert.equal(usual(xmas), 'newyear'); assert.equal(usual(new Date('2027-01-02T20:00:00Z')), 'newyear'); assert.equal(usual(june), 'birthday'); assert.equal(m('/clips/for/sam?say=nope', june).say, 'birthday');
+  const typed = m('/clips/for/?to=Sam+%26+Alex&say=thanks'); assert.equal(typed.typed, true); assert.equal(makerPath(typed), '/clips/for/sam_%26_alex?say=thanks'); assert.deepEqual({ ...m(makerPath(typed)) }, { ...typed, typed: false });
+  assert.equal(fileName({ name: 'josé', say: 'birthday' }), 'happy-birthday-jose.mp4'); assert.equal(fileName({ name: 'さくら', say: 'newyear' }), 'happy-new-year.mp4'); assert.equal(m('/clips/for/%3Cscript%3E').name, 'script');
+  const page = makerPage(m('/clips/for/juniper?say=birthday')), empty = makerPage(m('/clips/for/', june)); assert.match(page, /data-film="\/for\/juniper\?say=birthday"/); assert.match(page, /name="robots" content="noindex"/); assert.doesNotMatch(empty, /data-film|noindex/); assert.match(empty, /value="birthday" checked/);
+  for (const html of [page, empty]) { assert.doesNotMatch(html, /<script(?![^>]*src=)/); assert.match(html, /name="to" maxlength="24"/); }
+  assert.ok(clipsPage().includes('/clips/for/?say=dentist')); assert.ok(isStandaloneStaticRoom('/sparkler/you/'));
+});
+test('a video goes through one room, and the film only changes when one is being made', async () => {
+  const reel = readFilm('https://pointcast.xyz/for/juniper?say=birthday&reel'), html = page(reel), cards = JSON.parse(html.match(/id="cards">(.*?)<\/script>/s)[1]); assert.equal(cards.birthday.way.length, 1); assert.ok(DECK.birthday.way.includes(cards.birthday.way[0])); assert.ok(html.indexOf('/weightless/reel.js') < html.indexOf('/weightless/film.js') && html.includes('/weightless/reel.js'));
+  const plain = page(readFilm('https://pointcast.xyz/for/juniper?say=birthday')); assert.ok(!plain.includes('reel.js')); assert.deepEqual(JSON.parse(plain.match(/id="cards">(.*?)<\/script>/s)[1]).birthday.way, DECK.birthday.way);
+  const js = await readFile(new URL('../public/weightless/film.js', import.meta.url), 'utf8'), maker = await readFile(new URL('../public/weightless/reel.js', import.meta.url), 'utf8'); assert.match(js, /reel\?\.ready\(/); for (const src of [maker, await readFile(new URL('../public/weightless/maker.js', import.meta.url), 'utf8'), await readFile(new URL('../public/weightless/movie.js', import.meta.url), 'utf8'), await readFile(new URL('../public/sparkler/sparkler.js', import.meta.url), 'utf8')]) assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage/);
 });
