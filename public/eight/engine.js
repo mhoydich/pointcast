@@ -21,6 +21,12 @@
 
   var DEFAULT_PANS = [-0.58, -0.40, -0.22, -0.06, 0.12, 0.28, 0.44, 0.58];
 
+  // Per-phone solo makeup gains calibrated to hit the 300 Hz phone-speaker LUFS targets
+  // (0: bass -20, 1: drums -23, 2: left hand -20, 3: right hand -18,
+  //  4: strings -20, 5: horn -20, 6: bells -22, 7: voices -20).
+  // Applied only when a phone plays a single part; ensemble/multi-part stays at 1.0.
+  var SOLO_PART_GAINS = [4.80, 2.39, 2.64, 1.73, 1.86, 1.48, 1.87, 1.19];
+
   // Telemetry ring buffer for automated multi-window sync measurement
   var TELEMETRY_LIMIT = 64;
   var telemetry = [];
@@ -242,6 +248,30 @@
     return curve;
   }
 
+  // Transparent true-peak safety ceiling WaveShaper curve.
+  // Expects input pre-scaled by 0.25 (so u in [-1, 1] maps to x in [-4, 4]):
+  //   |x| <= 0.86: exact linear identity y = x (zero coloration)
+  //   |x| >  0.86: C2-smooth tanh knee asymptoting to +-0.97
+  // Combined with masterGain = 0.88, output never exceeds 0.854 (-1.37 dBFS / < -1.0 dBTP).
+  function createSafetyCurve() {
+    var samples = 4097;
+    var curve = new Float32Array(samples);
+    var knee = 0.86;
+    var headroom = 0.11; // max 0.97
+    for (var i = 0; i < samples; i++) {
+      var u = (i * 2) / (samples - 1) - 1;
+      var x = u * 4.0;
+      var ax = Math.abs(x);
+      if (ax <= knee) {
+        curve[i] = x;
+      } else {
+        var y = knee + headroom * Math.tanh((ax - knee) / headroom);
+        curve[i] = x < 0 ? -y : y;
+      }
+    }
+    return curve;
+  }
+
   function getResources(ctx) {
     if (contextResources && contextResources.has(ctx)) {
       return contextResources.get(ctx);
@@ -251,7 +281,8 @@
       pinkBuf: buildPinkNoiseBuffer(ctx, 2.5),
       airBuf: buildAirNoiseBuffer(ctx, 1.5),
       roomIR: createRoomIR(ctx, 1.55),
-      tapeCurve: createTapeCurve()
+      tapeCurve: createTapeCurve(),
+      safetyCurve: createSafetyCurve()
     };
     if (contextResources) {
       contextResources.set(ctx, res);
@@ -272,41 +303,48 @@
 
     var outGain = ctx.createGain();
     outGain.gain.setValueAtTime(0.0001, t);
-    outGain.gain.linearRampToValueAtTime(0.27 * vel, t + 0.014);
-    outGain.gain.exponentialRampToValueAtTime(0.21 * vel, t + Math.min(0.28, dur * 0.45));
-    outGain.gain.exponentialRampToValueAtTime(0.075 * vel, t + dur);
+    outGain.gain.linearRampToValueAtTime(0.235 * vel, t + 0.014);
+    outGain.gain.exponentialRampToValueAtTime(0.205 * vel, t + Math.min(0.32, dur * 0.48));
+    outGain.gain.exponentialRampToValueAtTime(0.105 * vel, t + dur);
     outGain.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.28);
 
-    // Gentle sub-rumble highpass + dynamic lowpass + dual spruce-body resonant filters
-    // Ensures strong 120-400Hz warmth so upright bass is clearly audible on phone speakers!
+    // Gentle sub-rumble highpass + open wooden dynamic lowpass + spruce/bridge/fingerboard presence
+    // Gives unmistakable upright finger & gut-string clarity in 400-1500 Hz on phone speakers
     var hpf = ctx.createBiquadFilter();
     hpf.type = "highpass";
-    hpf.frequency.value = 48;
+    hpf.frequency.value = 52;
     hpf.Q.value = 0.7;
 
     var lpf = ctx.createBiquadFilter();
     lpf.type = "lowpass";
-    lpf.frequency.setValueAtTime(1650 + 550 * vel, t);
-    lpf.frequency.exponentialRampToValueAtTime(540 + 150 * vel, t + Math.min(0.45, dur * 0.7));
-    lpf.Q.value = 0.8;
+    lpf.frequency.setValueAtTime(2450 + 550 * vel, t);
+    lpf.frequency.exponentialRampToValueAtTime(1060 + 240 * vel, t + Math.min(0.52, dur * 0.75));
+    lpf.Q.value = 0.72;
 
     var body1 = ctx.createBiquadFilter();
     body1.type = "peaking";
     body1.frequency.value = 155;
-    body1.Q.value = 1.25;
-    body1.gain.value = 3.2;
+    body1.Q.value = 1.2;
+    body1.gain.value = 0.4;
 
     var body2 = ctx.createBiquadFilter();
     body2.type = "peaking";
-    body2.frequency.value = 285;
-    body2.Q.value = 1.45;
-    body2.gain.value = 3.8;
+    body2.frequency.value = 540;
+    body2.Q.value = 1.25;
+    body2.gain.value = 5.8;
+
+    var body3 = ctx.createBiquadFilter();
+    body3.type = "peaking";
+    body3.frequency.value = 1020;
+    body3.Q.value = 1.35;
+    body3.gain.value = 5.2;
 
     var panner = createPanner(ctx, pan);
     hpf.connect(lpf);
     lpf.connect(body1);
     body1.connect(body2);
-    body2.connect(outGain);
+    body2.connect(body3);
+    body3.connect(outGain);
     outGain.connect(panner);
 
     var dryG = ctx.createGain();
@@ -321,14 +359,15 @@
       wetG.connect(wetDest);
     }
 
-    // 5-harmonic plucked acoustic upright bass: rich 2nd & 3rd partials (like a real spruce body)
+    // 6-harmonic plucked acoustic upright bass: warm low body + organic 4th-6th partials (400-1200 Hz)
     // with natural +12c pluck tension drop over 42ms
     var harmonics = [
-      { mult: 1, amp: 0.44, decay: dur + 0.26 },
-      { mult: 2, amp: 0.52, decay: Math.min(dur + 0.18, 1.45) },
-      { mult: 3, amp: 0.27, decay: Math.min(dur * 0.72, 0.72) },
-      { mult: 4, amp: 0.12, decay: Math.min(dur * 0.48, 0.36) },
-      { mult: 5, amp: 0.05, decay: Math.min(dur * 0.32, 0.20) }
+      { mult: 1, amp: 0.25, decay: dur + 0.24 },
+      { mult: 2, amp: 0.37, decay: Math.min(dur + 0.18, 1.45) },
+      { mult: 3, amp: 0.31, decay: Math.min(dur * 0.90, 1.05) },
+      { mult: 4, amp: 0.29, decay: Math.min(dur * 0.80, 0.85) },
+      { mult: 5, amp: 0.24, decay: Math.min(dur * 0.70, 0.68) },
+      { mult: 6, amp: 0.18, decay: Math.min(dur * 0.60, 0.54) }
     ];
     for (var i = 0; i < harmonics.length; i++) {
       var h = harmonics[i];
@@ -348,36 +387,79 @@
       osc.stop(t + h.decay + 0.06);
     }
 
-    // Finger-on-string pluck noise burst (bandpass 680 Hz, 20ms)
+    // Quiet octave-above plucked gut-string harmonic voice (2*f, 4*f, 6*f, 8*f)
+    // Gives small phone speakers unambiguous pitch while blending like natural upright overtones
+    var octFreq = freq * 2.0 * 1.00045; // +0.8c organic sympathetic shimmer
+    var octBus = ctx.createGain();
+    octBus.gain.value = 0.62;
+    var octHp = ctx.createBiquadFilter();
+    octHp.type = "highpass";
+    octHp.frequency.value = 260;
+    octHp.Q.value = 0.7;
+    var octLp = ctx.createBiquadFilter();
+    octLp.type = "lowpass";
+    octLp.frequency.setValueAtTime(2200 + 400 * vel, t);
+    octLp.frequency.exponentialRampToValueAtTime(1280, t + Math.min(0.48, dur * 0.72));
+    octLp.Q.value = 0.7;
+    octBus.connect(octHp);
+    octHp.connect(octLp);
+    octLp.connect(body2);
+
+    var octPartials = [
+      { mult: 1, amp: 0.30, decay: Math.min(dur + 0.12, 1.15) },
+      { mult: 2, amp: 0.52, decay: Math.min(dur * 0.88, 0.98) },
+      { mult: 3, amp: 0.42, decay: Math.min(dur * 0.76, 0.76) },
+      { mult: 4, amp: 0.24, decay: Math.min(dur * 0.60, 0.54) },
+      { mult: 5, amp: 0.11, decay: Math.min(dur * 0.44, 0.36) }
+    ];
+    for (var oi = 0; oi < octPartials.length; oi++) {
+      var oh = octPartials[oi];
+      var oOsc = ctx.createOscillator();
+      var oG = ctx.createGain();
+      oOsc.type = "sine";
+      oOsc.frequency.setValueAtTime(octFreq * oh.mult * 1.006, t);
+      oOsc.frequency.exponentialRampToValueAtTime(octFreq * oh.mult, t + 0.036);
+
+      oG.gain.setValueAtTime(0.0001, t);
+      oG.gain.linearRampToValueAtTime(oh.amp, t + 0.011);
+      oG.gain.exponentialRampToValueAtTime(0.0001, t + oh.decay + 0.04);
+
+      oOsc.connect(oG);
+      oG.connect(octBus);
+      oOsc.start(t);
+      oOsc.stop(t + oh.decay + 0.06);
+    }
+
+    // Tactile finger-on-gut-string pluck transient (bandpass 1000 Hz spanning 650-1450 Hz, ~28ms)
     var pNoise = ctx.createBufferSource();
     pNoise.buffer = res.airBuf;
     pNoise.loop = true;
     var pBp = ctx.createBiquadFilter();
     pBp.type = "bandpass";
-    pBp.frequency.value = 680;
-    pBp.Q.value = 1.6;
+    pBp.frequency.value = 1000;
+    pBp.Q.value = 1.1;
     var pGain = ctx.createGain();
     pGain.gain.setValueAtTime(0.0001, t);
-    pGain.gain.linearRampToValueAtTime(0.14 * vel, t + 0.004);
-    pGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
+    pGain.gain.linearRampToValueAtTime(0.26 * vel, t + 0.0035);
+    pGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
     pNoise.connect(pBp);
     pBp.connect(pGain);
-    pGain.connect(body1);
-    pNoise.start(t, (ev.beat * 0.13) % 1.2, 0.045);
+    pGain.connect(body2);
+    pNoise.start(t, (ev.beat * 0.13) % 1.2, 0.048);
 
-    // Subtle fingerboard wood thump (140 -> 72 Hz sine, 26ms)
+    // Subtle fingerboard wood thump (145 -> 76 Hz sine, 24ms)
     var thump = ctx.createOscillator();
     var tGain = ctx.createGain();
     thump.type = "sine";
-    thump.frequency.setValueAtTime(140, t);
-    thump.frequency.exponentialRampToValueAtTime(72, t + 0.026);
+    thump.frequency.setValueAtTime(145, t);
+    thump.frequency.exponentialRampToValueAtTime(76, t + 0.024);
     tGain.gain.setValueAtTime(0.0001, t);
-    tGain.gain.linearRampToValueAtTime(0.09 * vel, t + 0.004);
-    tGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.030);
+    tGain.gain.linearRampToValueAtTime(0.065 * vel, t + 0.004);
+    tGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
     thump.connect(tGain);
     tGain.connect(outGain);
     thump.start(t);
-    thump.stop(t + 0.038);
+    thump.stop(t + 0.036);
   }
 
   // --- 1: JAZZ BRUSHED DRUMS (Swirls, Taps, Felt Kick, Bronze Ride, Rim) ---
@@ -1236,9 +1318,19 @@
   // =========================================================================
   // SHARED ACOUSTIC MIXER BUS (Dry + Wooden Room IR + Tape Warmth + Practice Bus)
   // =========================================================================
+  function getSoloGainForPart(partId) {
+    if (typeof partId === "number" && partId >= 0 && partId < 8) {
+      return SOLO_PART_GAINS[Math.floor(partId)] || 1.0;
+    }
+    return 1.0;
+  }
+
   function createSynth(ctx, opts) {
     var res = getResources(ctx);
     var practiceEnabled = !!(opts && opts.practice);
+    var initialSoloGain = (opts && typeof opts.soloGain === "number")
+      ? opts.soloGain
+      : getSoloGainForPart(opts ? opts.soloPart : null);
 
     var dryBus = ctx.createGain();
     dryBus.gain.value = 1.0;
@@ -1252,7 +1344,7 @@
     var wetReturn = ctx.createGain();
     wetReturn.gain.value = 0.78;
 
-    // "Next door" practice bus (muffled gently through a warm wall, ~-16 dB below active player!)
+    // "Next door" practice bus (muffled gently through a warm wall, ~-16 to -20 dB below active player!)
     var practiceIn = ctx.createGain();
     practiceIn.gain.value = 1.0;
 
@@ -1269,16 +1361,28 @@
     var practiceGain = ctx.createGain();
     practiceGain.gain.value = practiceEnabled ? 0.072 : 0.0001;
 
-    var practiceWetSend = ctx.createGain();
-    practiceWetSend.gain.value = 0.04;
+    var practicePre = ctx.createGain();
+    practicePre.gain.value = 0.88;
 
-    // Master chain: dry + wet + practice -> subtle tape warmth -> glue comp -> true-peak safety limiter -> masterGain
+    var practiceWetSend = ctx.createGain();
+    practiceWetSend.gain.value = 0.04 / Math.max(1.0, initialSoloGain);
+
+    // Master chain:
+    //   main (dry + wet) -> masterPre (0.88) -> subtle tape warmth -> soloGainNode -> mixBus
+    //   practice -> wallLp -> wallShelf -> practiceGain -> practicePre (0.88) -> mixBus (unboosted!)
+    //   mixBus -> glue comp -> protective limiter -> transparent safety ceiling -> masterGain
     var masterPre = ctx.createGain();
     masterPre.gain.value = 0.88;
 
     var tape = ctx.createWaveShaper();
     tape.curve = res.tapeCurve;
     tape.oversample = "2x";
+
+    var soloGainNode = ctx.createGain();
+    soloGainNode.gain.value = initialSoloGain;
+
+    var mixBus = ctx.createGain();
+    mixBus.gain.value = 1.0;
 
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12;
@@ -1293,6 +1397,13 @@
     limiter.ratio.value = 16.0;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.075;
+
+    var safetyPre = ctx.createGain();
+    safetyPre.gain.value = 0.25;
+
+    var safetyClip = ctx.createWaveShaper();
+    safetyClip.curve = res.safetyCurve;
+    safetyClip.oversample = "4x";
 
     var masterGain = ctx.createGain();
     masterGain.gain.value = (opts && typeof opts.volume === "number") ? opts.volume : 0.88;
@@ -1312,18 +1423,44 @@
     convolver.connect(wetReturn);
     wetReturn.connect(masterPre);
 
+    masterPre.connect(tape);
+    tape.connect(soloGainNode);
+    soloGainNode.connect(mixBus);
+
     practiceIn.connect(wallLp);
     wallLp.connect(wallShelf);
     wallShelf.connect(practiceGain);
-    practiceGain.connect(masterPre);
+    practiceGain.connect(practicePre);
+    practicePre.connect(mixBus);
     practiceGain.connect(practiceWetSend);
     practiceWetSend.connect(wetBus);
 
-    masterPre.connect(tape);
-    tape.connect(comp);
+    mixBus.connect(comp);
     comp.connect(limiter);
-    limiter.connect(masterGain);
+    limiter.connect(safetyPre);
+    safetyPre.connect(safetyClip);
+    safetyClip.connect(masterGain);
     masterGain.connect(ctx.destination);
+
+    function setSoloGain(g) {
+      var target = Math.max(0.1, Number(g) || 1.0);
+      var now = ctx.currentTime;
+      soloGainNode.gain.cancelScheduledValues(now);
+      if (now <= 0.001) {
+        soloGainNode.gain.setValueAtTime(target, now);
+        practiceWetSend.gain.setValueAtTime(0.04 / Math.max(1.0, target), now);
+      } else {
+        soloGainNode.gain.setValueAtTime(Math.max(0.0001, soloGainNode.gain.value), now);
+        soloGainNode.gain.linearRampToValueAtTime(target, now + 0.045);
+        practiceWetSend.gain.cancelScheduledValues(now);
+        practiceWetSend.gain.setValueAtTime(Math.max(0.0001, practiceWetSend.gain.value), now);
+        practiceWetSend.gain.linearRampToValueAtTime(0.04 / Math.max(1.0, target), now + 0.045);
+      }
+    }
+
+    function setSoloPart(partId) {
+      setSoloGain(getSoloGainForPart(partId));
+    }
 
     function setPractice(on) {
       practiceEnabled = !!on;
@@ -1354,9 +1491,12 @@
       ctx: ctx,
       dryBus: dryBus,
       wetBus: wetBus,
+      soloGainNode: soloGainNode,
       practiceIn: practiceIn,
       practiceGain: practiceGain,
       masterGain: masterGain,
+      setSoloGain: setSoloGain,
+      setSoloPart: setSoloPart,
       setPractice: setPractice,
       getEnergy: getEnergy,
       triggerEvent: trigger
@@ -1377,9 +1517,11 @@
     var OfflineCtx = root.OfflineAudioContext || root.webkitOfflineAudioContext;
     if (!OfflineCtx) throw new Error("OfflineAudioContext is not supported in this environment");
 
-    var octx = new OfflineCtx(2, Math.ceil(dur * sr), sr);
-    var synth = createSynth(octx, { practice: false, volume: 0.88 });
     var parts = partIds === "all" || !partIds ? [0, 1, 2, 3, 4, 5, 6, 7] : (Array.isArray(partIds) ? partIds : [partIds]);
+    var soloPart = parts.length === 1 ? Number(parts[0]) : null;
+
+    var octx = new OfflineCtx(2, Math.ceil(dur * sr), sr);
+    var synth = createSynth(octx, { practice: false, volume: 0.88, soloPart: soloPart });
     var players = root.EIGHT_PLAYERS || [];
 
     var cycleSec = TOTAL_BEATS * BEAT_SEC; // 96.0s
@@ -1435,6 +1577,15 @@
       set[Math.floor(partSpec)] = true;
     }
     return set;
+  }
+
+  function getSingleActivePart(set) {
+    var keys = Object.keys(set);
+    if (keys.length === 1) {
+      var id = Number(keys[0]);
+      if (id >= 0 && id < 8) return id;
+    }
+    return null;
   }
 
   function updateClockOffset() {
@@ -1590,7 +1741,11 @@
       var AudioCtx = root.AudioContext || root.webkitAudioContext;
       if (!AudioCtx) throw new Error("Web Audio API is not available");
       audioCtx = new AudioCtx({ latencyHint: "interactive" });
-      synth = createSynth(audioCtx, { practice: practiceMode, volume: targetVolume });
+      synth = createSynth(audioCtx, {
+        practice: practiceMode,
+        volume: targetVolume,
+        soloPart: getSingleActivePart(activePartSet)
+      });
     }
     if (!clockUnsub && root.EIGHT_CLOCK && typeof root.EIGHT_CLOCK.onChange === "function") {
       clockUnsub = root.EIGHT_CLOCK.onChange(function () {
@@ -1618,6 +1773,7 @@
 
     activePartsSpec = partId;
     activePartSet = normalizeParts(partId);
+    if (synth) synth.setSoloPart(getSingleActivePart(activePartSet));
     hiddenSuspended = false;
 
     if (audioCtx.state === "suspended") {
@@ -1658,6 +1814,7 @@
   function setPart(partId) {
     activePartsSpec = partId;
     activePartSet = normalizeParts(partId);
+    if (synth) synth.setSoloPart(getSingleActivePart(activePartSet));
     if (running) {
       scheduleTick();
       joinSustainedNotes();

@@ -242,10 +242,10 @@
       [11, [N.D3, N.A3, N.C4, N.F4], [N.A3, N.C4, N.F4], 0.64],
       [12, [N.G2, N.D3, N.F3, N.A3], [N.D3, N.F3, N.Bb3], 0.64],
       [13, [N.C3, N.E3, N.Bb3, N.A4], [N.E3, N.Bb3, N.D4], 0.64],
-      [14, [N.F3, N.A3, N.C4, N.E4], [N.A3, N.C4, N.E4], 0.66],
+      [14, [N.F3, N.A3, N.C4, N.D4], [N.A3, N.C4, N.D4], 0.66],
       [15, [N.Eb3, N.A3, N.C4, N.F4], [N.Eb3, N.A3, N.C4], 0.68],
       // Section C (rich, golden, rolled voicings)
-      [16, [N.Bb2, N.F3, N.A3, N.D4], [N.F3, N.A3, N.D4], 0.74],
+      [16, [N.Bb2, N.F3, N.G3, N.D4], [N.F3, N.G3, N.D4], 0.74],
       [17, [N.Bb2, N.F3, N.Ab3, N.Db4], [N.F3, N.Ab3, N.Db4], 0.74],
       [18, [N.A2, N.F3, N.A3, N.C4], [N.F3, N.A3, N.C4], 0.74],
       [19, [N.D3, N.Fs3, N.C4, N.Eb4], [N.Fs3, N.A3, N.C4], 0.72],
@@ -260,7 +260,7 @@
       [27, [N.D3, N.A3, N.C4, N.E4], [N.A3, N.C4], 0.56],
       [28, [N.G2, N.D3, N.F3, N.Bb3], [N.D3, N.F3], 0.54],
       [29, [N.C3, N.G3, N.Bb3, N.D4], [N.C3, N.E3, N.Bb3], 0.54],
-      [30, [N.F3, N.C4, N.E4, N.G4], null, 0.54],
+      [30, [N.F3, N.C4, N.D4, N.G4], null, 0.54],
       [31, [N.C3, N.A3, N.D4], null, 0.46]
     ];
 
@@ -409,7 +409,7 @@
       note(27, 0, [N.C4, N.F4], 3.5, 0.46),
       note(28, 0, [N.Bb3, N.F4], 3.6, 0.42),
       note(29, 0, [N.D4, N.G4], 3.4, 0.40),
-      note(30, 0, [N.A3, N.E4], 3.8, 0.36)
+      note(30, 0, [N.A3, N.D4], 3.8, 0.36)
     );
 
     // --- PART 5: HORN ("brass line" — velvety flugelhorn) ---
@@ -721,10 +721,10 @@
 
     // --- PART 2: PIANO LEFT HAND (rich hymn-chamber rolled chords) ---
     var auldBars = [
-      [[N.F3, N.A3, N.C4], [N.F3, N.C4, N.E4]],
+      [[N.F3, N.A3, N.C4], [N.F3, N.C4, N.D4]],
       [[N.G3, N.Bb3, N.D4], [N.C3, N.E3, N.Bb3]],
       [[N.D3, N.A3, N.C4], [N.C3, N.A3, N.C4]],
-      [[N.Bb2, N.F3, N.A3, N.D4], [N.Bb2, N.F3, N.D4]],
+      [[N.Bb2, N.F3, N.G3, N.D4], [N.Bb2, N.F3, N.D4]],
       [[N.A2, N.F3, N.C4], [N.D3, N.A3, N.F4]],
       [[N.G2, N.D3, N.F3, N.Bb3], [N.C3, N.E3, N.Bb3]],
       [[N.Bb2, N.F3, N.D4], [N.C3, N.G3, N.Bb3]],
@@ -748,7 +748,7 @@
       note(17, 0, [N.Bb4, N.D5], 1.8, 0.48, "roll"),
       note(17, 2, [N.Bb4, N.E5], 1.8, 0.50, "roll"),
       note(18, 0, [N.A4, N.F5], 2.2, 0.52, "roll"),
-      note(19, 0, [N.A4, N.D5], 3.2, 0.54, "roll"),
+      note(19, 0, [N.G4, N.D5], 3.2, 0.54, "roll"),
       note(20, 0, [N.C5, N.F5], 1.8, 0.52, "roll"),
       note(20, 2, [N.A4, N.F5], 1.8, 0.50, "roll"),
       note(21, 0, [N.Bb4, N.D5], 1.8, 0.50, "roll"),
