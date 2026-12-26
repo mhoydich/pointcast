@@ -1,4 +1,4 @@
-import { order, orderCost, counter, sample, numbers } from './math.mjs';
+import { order, orderCost, counter, sample, numbers, share } from './math.mjs';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const num = (v, d = 0) => v.toLocaleString('en-US', { maximumFractionDigits: d });
 const usd = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: v < 100 ? 2 : 0 });
@@ -57,9 +57,10 @@ function doCounter() {
   }
 }
 
+const skipped = bad => bad.length ? ` I skipped “${bad[0].slice(0, 20)}”${bad.length > 1 ? ` and ${bad.length - 1} more` : ''}, since I couldn’t read ${bad.length > 1 ? 'them as numbers' : 'it as a number'}.` : '';
 function doSample() {
   const { good: xs, bad } = numbers($('fs').elements.x.value), S = $('sc'); S.replaceChildren(); S.setAttribute('aria-label', '');
-  const skip = bad.length ? ` I skipped “${bad[0].slice(0, 20)}”${bad.length > 1 ? ` and ${bad.length - 1} more` : ''}, since I couldn’t read it as a number.` : '';
+  const skip = skipped(bad);
   if (xs.length < 2) { $('sa').textContent = 'Put in at least two numbers.'; $('ss').textContent = skip.trim(); return; }
   const r = sample(xs), big = Math.max(Math.abs(r.lo), Math.abs(r.hi)), dp = big >= 100 ? 0 : big >= 10 ? 1 : 2, g = v => num(Math.abs(v) < 10 ** -dp / 2 ? 0 : v, dp).replace('-', '−');
   if (r.sd < 1e-12 * Math.max(1, Math.abs(r.mean))) { $('sa').textContent = `They’re all ${g(r.mean)}.`; $('ss').textContent = 'With no spread at all, there’s nothing here to work out a range from.' + skip; return; }
@@ -77,5 +78,31 @@ function doSample() {
   el(S, 'circle', { cx: x(r.mean), cy: yy, r: 7, fill: '#b8321c', stroke: '#fbfcf7', 'stroke-width': 2 });
   const mid = Math.max(130, Math.min(W - 130, (x(r.lo) + x(r.hi)) / 2)); el(S, 'text', { x: mid, y: 132, 'text-anchor': 'middle', class: 'k' }, `${g(r.lo)} to ${g(r.hi)}, average ${g(r.mean)}`);
 }
-for (const [f, go] of [['fo', doOrder], ['fc', doCounter], ['fs', doSample]]) { $(f).addEventListener('input', go); $(f).addEventListener('submit', e => e.preventDefault()); go(); }
-let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; doOrder(); doSample(); } });
+function doFew() {
+  const { good, bad } = numbers($('ff').elements.x.value), xs = good.filter(v => v > 0), none = good.length - xs.length, S = $('fg');
+  S.replaceChildren(); S.setAttribute('aria-label', ''); S.onpointermove = S.onpointerleave = null; $('fr').textContent = '';
+  const note = (none ? ` I left out ${none} with nothing spent.` : '') + skipped(bad);
+  if (xs.length < 2) { $('fa').textContent = 'Put in at least two customers.'; $('fw').textContent = note.trim(); return; }
+  const r = share(xs), pc = v => v > 0 && v < .01 ? 'under 1%' : v < 1 && v > .99 ? 'over 99%' : num(v * 100) + '%';
+  $('fa').textContent = r.top(1) - 1 / r.n < 1e-9 ? 'Your customers all spend the same.' : `Your biggest customer is ${pc(r.top(1))} of your sales.`;
+  const k = r.half;
+  $('fw').textContent = (r.top(1) - 1 / r.n < 1e-9 ? `Each one is ${pc(1 / r.n)} of your sales.` : k === 1 ? 'That one customer is at least half of everything.' : `Your ${k} biggest, out of ${num(r.n)}, bring in ${pc(r.top(k))}.`)
+    + ` ${r.top(1) - 1 / r.n < 1e-9 ? 'If one' : 'If the biggest'} left, you’d be down ${usd(Math.max(...xs))} a year.` + note;
+  const W = fit(S, 330), L = 8, R = W - 8, T = 34, B = 280, x = v => L + v * (R - L), y = v => B - v * (B - T);
+  S.setAttribute('aria-label', `Customers lined up from smallest to biggest against their share of sales. The biggest is ${pc(r.top(1))}.`);
+  el(S, 'text', { x: L, y: 14 }, 'Share of your sales');
+  el(S, 'line', { x1: L, x2: R, y1: B, y2: B, stroke: '#7c8d7e' });
+  el(S, 'line', { x1: x(0), y1: y(0), x2: x(1), y2: y(1), stroke: '#7c8d7e', 'stroke-dasharray': '4 5' });
+  el(S, 'text', { x: x(.5) - 2, y: y(.5) - 10, 'text-anchor': 'end' }, 'If they all spent the same');
+  const P = r.curve.map(([a, b]) => [x(a), y(b)]), d = P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1));
+  el(S, 'path', { d: d.join(''), fill: 'none', stroke: '#16241b', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  el(S, 'path', { d: `M${P[r.n - 1].join(' ')}L${P[r.n].join(' ')}`, fill: 'none', stroke: '#b8321c', 'stroke-width': 4, 'stroke-linecap': 'round' });
+  el(S, 'text', { x: R, y: B + 24, 'text-anchor': 'end', class: 'k' }, `Biggest: ${pc(r.top(1))}`);
+  el(S, 'text', { x: L, y: B + 24 }, 'Smallest customers');
+  const dot = el(S, 'circle', { r: 5, fill: '#1f55e0', visibility: 'hidden' });
+  S.onpointermove = e => { const b = S.getBoundingClientRect(), i = Math.max(1, Math.min(r.n, Math.round(((e.clientX - b.left) / b.width * W - L) / (R - L) * r.n)));
+    dot.setAttribute('visibility', 'visible'); dot.setAttribute('cx', P[i][0]); dot.setAttribute('cy', P[i][1]); $('fr').textContent = i === r.n ? 'All your customers: 100% of sales' : `Your ${num(i)} smallest ${i === 1 ? 'customer brings' : 'customers bring'} in ${pc(r.curve[i][1])} of sales`.replace('Your 1 smallest', 'Your smallest'); };
+  S.onpointerleave = () => { dot.setAttribute('visibility', 'hidden'); $('fr').textContent = ''; };
+}
+for (const [f, go] of [['fo', doOrder], ['fc', doCounter], ['fs', doSample], ['ff', doFew]]) { $(f).addEventListener('input', go); $(f).addEventListener('submit', e => e.preventDefault()); go(); }
+let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; doOrder(); doSample(); doFew(); } });

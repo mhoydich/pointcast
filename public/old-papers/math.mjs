@@ -46,9 +46,22 @@ export function sample(xs) {
   const sd = Math.sqrt(xs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)), half = t95(n - 1) * sd / Math.sqrt(n);
   return { n, mean, sd, lo: mean - half, hi: mean + half };
 }
-/** Numbers from pasted text, split on spaces, commas, semicolons and new lines. Returns the numbers and anything it could not read. */
+/** Numbers from pasted text: spaces, new lines, commas or semicolons between them. 1,200 is one number. Returns the numbers and anything it could not read. */
 export function numbers(text) {
-  const parts = text.replace(/[−–]/g, '-').split(/[\s,;]+/).filter(Boolean), good = [], bad = [];
-  for (const p of parts) { const v = p.replace(/^([-+]?)\$/, '$1').replace(/%$/, ''); /^[-+]?(\d+\.?\d*|\.\d+)$/.test(v) ? good.push(Number(v)) : bad.push(p); }
-  return { good: good.slice(0, 500), bad };
+  const good = [], bad = [], big = /^[-+]?\$?\d{1,3}(,\d{3})+(\.\d+)?%?$/;
+  let parts = text.replace(/[−–]/g, '-').split(/[\s;]+|,(?=\s|$)/).filter(Boolean);
+  if (parts.length === 1) parts = parts[0].split(','); // 100,200,300 on its own is a list
+  for (const p of parts.flatMap(p => big.test(p) ? p.replace(/,/g, '') : p.split(',')).filter(Boolean)) {
+    const v = p.replace(/^([-+]?)\$/, '$1').replace(/%$/, '');
+    /^[-+]?(\d+\.?\d*|\.\d+)$/.test(v) ? good.push(Number(v)) : bad.push(p);
+  }
+  return { good, bad };
+}
+
+/** How concentrated sales are. xs are sales per customer, above zero. curve runs from smallest customer to biggest, as shares from 0 to 1. */
+export function share(xs) {
+  const up = [...xs].sort((a, b) => a - b), n = up.length, total = up.reduce((a, b) => a + b, 0), curve = [[0, 0]];
+  let sum = 0; up.forEach((v, i) => { sum += v; curve.push([(i + 1) / n, sum / total]); });
+  const top = k => 1 - curve[n - k][1]; let half = 1; while (half < n && top(half) < .5 - 1e-12) half++;
+  return { n, total, top, half, curve };
 }
