@@ -416,6 +416,17 @@
       '.boundary{padding:10px 6px 2px;color:#85828e}',
       ':host([data-theme="light"]) .unit{--paper:#11111a}',
       '@media(max-width:640px){.unit{width:min(100% - 16px,1120px);margin:18px auto;border-radius:22px}.unit--fixed{width:min(var(--fixed-width),100%);margin:18px auto;border-radius:0}.now{grid-template-columns:auto minmax(0,1fr)}.now__cta{grid-column:2}.scene{min-height:480px}.creative{grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto auto;gap:14px;padding:24px}.creative h2,.copy{grid-column:1/-1}.number{font-size:40px}.head,.boundary{align-items:flex-start;flex-direction:column}}',
+      // A unit placed above the page ("...-lead") is a strip, so the page itself is what a visitor sees first.
+      ':host([data-placement$="-lead"]) .unit{margin:10px auto;padding:7px 12px;border-radius:16px}',
+      ':host([data-placement$="-lead"]) .head{padding:0 2px 6px}',
+      ':host([data-placement$="-lead"]) .now,:host([data-placement$="-lead"]) .hint,:host([data-placement$="-lead"]) .back,:host([data-placement$="-lead"]) .middle,:host([data-placement$="-lead"]) .number,:host([data-placement$="-lead"]) .meta{display:none}',
+      ':host([data-placement$="-lead"]) .scene{min-height:0;margin-top:7px}',
+      ':host([data-placement$="-lead"]) .creative{position:relative;inset:auto;display:flex;align-items:center;gap:8px 18px;padding:10px 16px;border-radius:12px;transform:none}',
+      ':host([data-placement$="-lead"]) h2{flex:none;align-self:center;font-size:21px;line-height:1.1;letter-spacing:-.02em}',
+      ':host([data-placement$="-lead"]) .copy{flex:1;max-width:none;font-size:12px;line-height:1.35}',
+      ':host([data-placement$="-lead"]) .cta{flex:none;padding:8px 12px}',
+      ':host([data-placement$="-lead"]) .boundary{padding:6px 2px 0}',
+      '@media(max-width:640px){:host([data-placement$="-lead"]) .copy,:host([data-placement$="-lead"]) .boundary span{display:none}:host([data-placement$="-lead"]) .creative{min-height:0;justify-content:space-between}:host([data-placement$="-lead"]) h2{flex:1;font-size:18px}:host([data-placement$="-lead"]) .head{flex-direction:row}}',
       '@media(prefers-reduced-motion:reduce){.back,.middle,.creative{transition:none;transform:none}.hint{display:none}}',
     ].join('');
 
