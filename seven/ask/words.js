@@ -14,8 +14,8 @@ export default {
   about: {
     head: 'How deep is it?',
     text: [
-      'Count the seconds until you hear it. Multiply that by itself, then by four, and you have roughly how many metres down the water is. The sound takes a moment to climb back up, so you see the splash just before you hear it.',
-      'The deepest well ever dug by hand is at Woodingdean, outside Brighton in England: 391 metres, four years of digging, and they reached water on March 16, 1862. You’d wait more than ten seconds for that one.',
+      'Count the seconds until you hear it. Multiply that by itself, then by four, and you have roughly how many meters down the water is. The sound takes a moment to climb back up, so you see the splash just before you hear it.',
+      'The deepest well ever dug by hand is at Woodingdean, outside Brighton in England: 391 meters, four years of digging, and they reached water on March 16, 1862. You’d wait more than ten seconds for that one.',
     ],
     real: 'The real one: ask somebody a question, then wait longer than feels polite.',
     small: 'Nobody hears the question, including this page.',

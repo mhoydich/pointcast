@@ -17,7 +17,7 @@ export default {
   about: {
     head: 'Two minutes with nothing in them',
     text: [
-      'At Newgrange in Ireland there’s a stone passage about 5,200 years old. On the mornings around the winter solstice the rising sun comes in through a slot above the door, runs 19 metres along the passage and lights the room at the end for about 17 minutes.',
+      'At Newgrange in Ireland there’s a stone passage about 5,200 years old. On the mornings around the winter solstice the rising sun comes in through a slot above the door, runs 62 feet along the passage and lights the room at the end for about 17 minutes.',
       'One year nearly 33,000 people put their names in to stand there, and 60 were picked. On cloudy mornings nothing comes in at all.',
       'This isn’t that room. It’s the same idea, and the sun in it only moves while you don’t.',
     ],

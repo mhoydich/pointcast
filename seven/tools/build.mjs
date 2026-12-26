@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs'; import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..'), SITE = 'https://pointcast.xyz/pray/seven/';
 const LOOK = { wait: ['#f1e2cb', '9,8,7'], look: ['#fffaf0', '44,52,60'], 'let-go': ['#2a241d', '214,209,200'], mend: ['#f2e6d2', '18,12,8'], ask: ['#e6e6ee', '10,11,14'], write: ['#efe1d1', '11,9,8'], give: ['#e9edf6', '4,6,11'] };
+const DEEP = { wait: .74, look: .74 }; // how much of the room's own dark sits behind the words
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const hex = (rgb) => '#' + rgb.split(',').map((n) => (+n).toString(16).padStart(2, '0')).join('');
 for (const [id, [ink, shade]] of Object.entries(LOOK)) {
@@ -27,11 +28,11 @@ for (const [id, [ink, shade]] of Object.entries(LOOK)) {
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23${hex(shade).slice(1)}'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23${ink.slice(1)}'/%3E%3C/svg%3E">
 <link rel="preload" href="../media/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../seven.css">
-<style>:root{--ink:${ink};--shade:${shade}${light ? ';color-scheme:light' : ''}}</style>
+<style>:root{--ink:${ink};--shade:${shade}${DEEP[id] ? ';--deep:' + DEEP[id] : ''}${light ? ';color-scheme:light' : ''}}</style>
 </head>
 <body class="shrine">
 <canvas id="view" tabindex="0" role="application" aria-label="${esc(w.picture)} Space or Enter is your hand, and the arrow keys move it." aria-describedby="line"></canvas>
-<div class="under"></div>
+<div class="over"></div><div class="under"></div>
 <header class="bar"><a href="../" aria-label="${esc(w.title)}. Back to all seven shrines">${esc(w.title)}</a><div><button type="button" id="sound">Sound is on</button><button type="button" id="more" aria-expanded="false" aria-controls="about">About</button></div></header>
 <main class="words"><h1 class="sr">${esc(w.title)}</h1><p id="line" aria-live="polite">${esc(w.start)}</p><div id="acts"></div></main>
 <aside id="about" class="about" aria-label="About this shrine" hidden>
@@ -41,7 +42,7 @@ ${a.text.map((p) => `<p>${esc(p)}</p>`).join('\n')}
 <p class="real">${esc(a.real)}</p>
 <small>${a.small ? esc(a.small) + '<br>' : ''}Read more: ${a.sources.map(([n, u]) => `<a href="${esc(u)}" rel="noreferrer">${esc(n)}</a>`).join('; ')}.</small>
 </aside>
-<noscript><style>#view,.under,#sound,#more,.about .shut{display:none}body.shrine{position:static;overflow:auto}.words{position:static;padding:96px 22px 10px}.about{display:block!important;position:static;width:auto;max-width:640px;background:none;padding:0 22px 60px}</style></noscript>
+<noscript><style>#view,.under,.over,#sound,#more,.about .shut{display:none}body.shrine{position:static;overflow:auto}.words{position:static;padding:96px 22px 10px}.about{display:block!important;position:static;width:auto;max-width:640px;background:none;padding:0 22px 60px}</style></noscript>
 <script type="module">
 import { open } from '../seven.js';
 import make from './scene.js';

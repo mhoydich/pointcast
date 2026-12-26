@@ -46,7 +46,7 @@ export default function scene(S) {
       if (stage === 'yours') { if (clock > .8 && once('made')) show(L.made(name)); if (clock > 5.5 && once('tell')) { plan = when(order, here, now()); show(tell(plan, now())); S.done([{ label: W.send, run: send }, navigator.geolocation && !here.exact && { label: W.where, run: where }]); go('done'); } if (once('sendbtn')) S.acts([{ label: W.send, run: send }]); }
       if (stage === 'given') { if (clock > 3 && once('turn')) { plan = when(order, here, now()); const hidden = plan.never || plan.low; const target = hidden ? culmination(order) : plan.at; run2 = { from: ahead, to: ahead + (target - now()), u: 0, secs: S.calm ? 1.2 : Math.min(8, 2.5 + Math.abs(target - now()) / 36e5 * .8) }; if (hidden) want.through = 1; want.dim = .8; } }
       if (run2) { run2.u = Math.min(1, run2.u + dt / run2.secs); const u = run2.u, k = u * u * u * (u * (u * 6 - 15) + 10); ahead = run2.from + (run2.to - run2.from) * k; if (u > .35 && !aim && once('face')) { const keep = ahead; ahead = run2.to; sky(); face(order, run2.secs * .62); ahead = keep; sky(); } if (u >= 1) { run2 = null; if (!seen.face) face(order); go('drawing'); show(''); play(.9); } }
-      if (stage === 'shown') { if (clock > .9 && name && once('called')) show(L.called(name)); if (clock > (name ? 6 : 1.2) && once('tell')) { show(tell(plan, base + s.t * 1000)); S.done([{ label: W.mine, run: fresh }]); } }
+      if (stage === 'shown') { if (clock > .9 && name && once('called')) show(L.called(name)); if (clock > (name ? 6 : 1.2) && once('tell')) { show(tell(plan, base + s.t * 1000)); S.done([{ label: W.mine, run: fresh }], false); } }
       snd?.night(s.dim);
     },
     draw: () => pic.draw(s),

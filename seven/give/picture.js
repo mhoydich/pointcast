@@ -216,8 +216,8 @@ vec3 atmosphere(vec3 d,float h,float reflected) {
 
     vec3 eq = transpose(skyTurn)*d;
     float milk = galaxy(eq);
-    vec3 river = printLight(vec3(22.0,29.0,42.0))-zenith;
-    col += river*milk*(2.64-1.29*air)*mix(1.0,0.79,reflected);
+    vec3 river = printLight(vec3(24.0,28.0,45.0))-zenith;
+    col += river*milk*(2.3-1.1*air)*mix(1.0,0.79,reflected);
 
     float r2 = dot(d-lunar,d-lunar);
     float scatter = 0.10+0.63/(1.0+6.4*r2)+0.91/(1.0+83.0*r2);

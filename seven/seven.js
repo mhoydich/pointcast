@@ -53,8 +53,8 @@ function makeSound(ctx) {
 export async function open(id, make, words) {
   const canvas = $('view'), line = $('line'), acts = $('acts'), body = document.body, qs = new URLSearchParams(location.search);
   const calmQ = matchMedia('(prefers-reduced-motion: reduce)');
-  const still = qs.has('still');                       // pictures and tests: nothing moves until seven.step() says so
-  let scene = null, quality = 1, last = 0, running = false, slow = 0, fast = 0, frames = 0, lineTimer = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0;
+  const still = qs.has('still'); if (still) body.classList.add('still'); // pictures and tests: nothing moves until seven.step() says so
+  let scene = null, quality = 1, last = 0, running = false, frames = 0, lineTimer = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0;
 
   const plain = (why) => { dead = true; body.classList.add('plain'); body.dataset.why = why; line.textContent = words.without || 'This one needs a newer browser. The idea still works without it.'; acts.replaceChildren(); $('about').hidden = false; };
   const gl = qs.has('plain') ? null : canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
@@ -83,10 +83,10 @@ export async function open(id, make, words) {
       }));
     },
     // The end: anything special, then Again, then the next shrine of the day.
-    done(extra = []) {
+    done(extra = [], again = true) {
       const i = ORDER.findIndex((o) => o[0] === id), n = ORDER[(i + 1) % ORDER.length];
       S.finished = true; S.awake(false);
-      S.acts([...extra, { label: words.again || 'Again', run: () => S.again() }, i < ORDER.length - 1 ? { label: 'Next: ' + n[1], href: '../' + n[0] + '/' } : { label: 'All seven', href: '../' }]);
+      S.acts([...extra, again && { label: words.again || 'Again', run: () => S.again() }, i < ORDER.length - 1 ? { label: 'Next: ' + n[1], href: '../' + n[0] + '/' } : { label: 'All seven', href: '../' }]);
     },
     again() { S.finished = false; S.acts([]); S.say(words.start); scene.again?.(); },
     // The colour of the words, and the room's own shade behind them ("r,g,b").
@@ -133,7 +133,7 @@ export async function open(id, make, words) {
 
   /* about */
   const about = $('about'), more = $('more');
-  const show = (on) => { about.hidden = !on; more.setAttribute('aria-expanded', String(on)); (on ? about.querySelector('.shut') : more).focus({ preventScroll: true }); };
+  const show = (on) => { about.hidden = !on; body.classList.toggle('reading', on); more.setAttribute('aria-expanded', String(on)); (on ? about.querySelector('.shut') : more).focus({ preventScroll: true }); };
   more.addEventListener('click', () => show(about.hidden)); about.querySelector('.shut').addEventListener('click', () => show(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !about.hidden) show(false); });
 
@@ -145,7 +145,7 @@ export async function open(id, make, words) {
   const point = (e) => ({ x: e.clientX, y: e.clientY, nx: e.clientX / S.view.w, ny: e.clientY / S.view.h, type: e.pointerType || 'mouse', down: held !== null, time: e.timeStamp / 1000 });
   canvas.addEventListener('pointerdown', (e) => { if (held !== null || (e.pointerType === 'mouse' && e.button)) return; held = e.pointerId; try { canvas.setPointerCapture(held); } catch { /* synthetic */ } canvas.focus({ preventScroll: true }); wake(); scene?.press?.(point(e)); });
   canvas.addEventListener('pointermove', (e) => { if (held !== null && e.pointerId !== held) return; scene?.move?.(point(e)); });
-  const lift = (e) => { if (e.pointerId !== held) return; held = null; scene?.release?.(point(e), e.type === 'pointercancel'); };
+  const lift = (e) => { if (e.pointerId !== held) return; held = null; if (e.type === 'pointerup') wake(); scene?.release?.(point(e), e.type === 'pointercancel'); }; // phones only let sound start when the finger comes up
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // Keys on the picture: space or enter is the hand, arrows move it. Scenes get 'hand', 'left', 'right', 'up', 'down'.
@@ -153,12 +153,18 @@ export async function open(id, make, words) {
   canvas.addEventListener('keydown', (e) => { const n = NAMES[e.key]; if (!n || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); wake(); if (!e.repeat || n !== 'hand') scene?.key?.(n, true, e.repeat); });
   canvas.addEventListener('keyup', (e) => { const n = NAMES[e.key]; if (n) scene?.key?.(n, false, false); });
 
-  /* the loop, and a picture that gets smaller before it gets slow */
+  /* the loop, and a picture that gets smaller before it gets slow (unless smaller doesn't help, as on a phone saving its battery) */
+  let sum = 0, count = 0, before = 0, tries = 0, fixed = false;
+  function pace(real) {
+    if (fixed || real > .2) return; sum += real; if (++count < 70) return; const mean = sum / count; sum = count = 0; if (frames < 120) return;
+    if (mean < .0225) { before = 0; return; }
+    if (before && mean > before * .9 && ++tries > 1) { fixed = true; quality = 1; measure(); return; }
+    if (quality <= .5) { fixed = true; return; } before = mean; quality = Math.max(.5, quality * .8); measure();
+  }
   function frame(ms) {
     if (!running) return; requestAnimationFrame(frame);
     const real = (ms - last) / 1000; last = ms; if (real <= 0 || real > .5) return;
-    const dt = Math.min(real, .05); clock += dt; scene.update(dt, clock); scene.draw();
-    if (++frames > 50) { if (real > .0235) { slow++; fast = 0; } else if (real < .0125) { fast++; } if (slow > 26 && quality > .5) { quality = Math.max(.5, quality * .84); slow = 0; frames = 0; measure(); } if (frames % 240 === 0) slow = 0; }
+    const dt = Math.min(real, .05); clock += dt; frames++; scene.update(dt, clock); scene.draw(); pace(real);
   }
   const go = () => { if (running || still || dead) return; running = true; last = performance.now(); requestAnimationFrame(frame); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { running = false; audio?.suspend?.().catch(() => {}); scene?.away?.(true); } else { audio?.resume?.().catch(() => {}); scene?.away?.(false); if (wantAwake) S.awake(true); go(); } });
