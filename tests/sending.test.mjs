@@ -61,6 +61,11 @@ test('a hundred things, and our street has a door for every one of them', async 
   const html = await read('hi/index.html'), front = [...html.matchAll(/<li data-for=[^>]+><a href="([^"]+)"/g)].map((m) => m[1]), js = await read('ourstreet/ourstreet.js'); assert.equal(front.length, 100); assert.match(html, /href="\/ourstreet\/"/);
   const doors = js.match(/`([^`]*answers little answers[^`]*)`/)[1].split('|').map((l) => `/${l.trim().split(' ')[0]}/`).filter((l) => l.length > 2); assert.deepEqual([...new Set(doors)].sort(), [...front].sort());
 });
+test('nothing funny for anybody who has lost somebody, in eight languages, and nobody is taken for sad who only sounds it', async () => {
+  const sad = new RegExp((await read('hi/hi.js')).match(/let SAD=\/(.+)\/\n/)[1]), clean = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]+/gu, ' ').trim();
+  for (const s of ['just had to put our old dog to sleep', 'our ivf didnt work again', 'she should have been due tomorrow', 'ayer tuvimos que dormir a la perrita', 'pour papa on a enterré son ami hier', 'wir mussten heute seinen hund einschläfern lassen', 'mia sorella sta divorziando', 'a vó dela faleceu', 'mormor dog igår', 'papà è morto ieri', 'opa is overleden', 'die oma ist tot']) assert.match(clean(s), sad, s);
+  for (const s of ['trying to put the baby to sleep', 'i put him down for a table of four', 'the pup needs putting down on the list for daycare', 'mort de rire', 'morto dal ridere', 'tot straks', 'ich bin tot müde', 'jag har en dog', 'dad is 70 on friday', 'my dog is so funny']) assert.doesNotMatch(clean(s), sad, s);
+});
 test('sixty small pictures, and every month that comes filled in has its own', async () => {
   const box = vm.createContext({ Path2D: class { constructor(d) { this.d = d; } } }); vm.runInContext(`${await read('hi/pictures.js')}; globalThis.PICTURES = PICTURES`, box); const all = box.PICTURES; assert.equal(all.length, 60); assert.equal(new Set(all.map((p) => p[0])).size, 60);
   for (const [name, words, red, ink] of all) { assert.ok(words.test(name), name); for (const part of [red, ink]) assert.match(part.d, /^M[-\d. MLHVCSQTAZ]+$/, name); }
