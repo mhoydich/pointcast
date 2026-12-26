@@ -20,3 +20,4 @@ Added Dec 25, for the questions, the videos and pass it on:
 - `askpage.py`, `clipslook.py` use pointcast.xyz/icebreakers/ and /clips/ on a phone, a small phone and a laptop.
 - `strip.py` films the short ones as a strip. `passlook.py`, `passflow.py` and `passsizes.py` do the same for /pass/: with 1, 3 and 7 names, from one name to three, and on five screens.
 - `sing.py` takes a whole address now, like `/pass/alex/sam`, not only a card.
+- `tapname.py https://pointcast.xyz` puts a finger on "your name" and checks the box gets it. `keyb.py` shrinks the screen the way a phone's keyboard can. `passend.py` shows a finished song on four screens.
