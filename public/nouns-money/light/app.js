@@ -13,10 +13,10 @@ import { createPaperAudio } from './audio.js';
 
 const FEATURES = [
   { id: 'intaglio', name: 'raised ink', hint: 'Tilt the note slowly to catch the light on the ink.' },
-  { id: 'ovi', name: 'shifting 2027', hint: 'Watch the 2027 in the corner as you tilt it sideways.' },
-  { id: 'foil', name: 'sunrise foil', hint: 'Tilt the strip on the right to watch the sun rise.' },
+  { id: 'ovi', name: 'shifting 2027', hint: 'Watch the 2027 at the bottom as you tilt it sideways.' },
+  { id: 'foil', name: 'sunrise foil', hint: 'Tilt the foil strip along the edge to watch the sun rise.' },
   { id: 'watermark', name: 'watermark', hint: 'Try holding it up to the window.' },
-  { id: 'microprint', name: 'hidden line', hint: 'Bring the lens over the thin line beneath the frame.' },
+  { id: 'microprint', name: 'hidden line', hint: 'Bring the lens over the thin line under art note, no cash value.' },
   { id: 'uv', name: 'uv drawing', hint: 'Switch on the lamp and move it slowly over the paper.' },
 ];
 
@@ -28,11 +28,6 @@ const forceHighRes = params.get('highres') === '1';
 
 const reducedQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 let reducedMotion = forceReduced || Boolean(reducedQuery && reducedQuery.matches);
-if (reducedQuery && reducedQuery.addEventListener) {
-  reducedQuery.addEventListener('change', (e) => {
-    reducedMotion = forceReduced || e.matches;
-  });
-}
 
 if (isFilmMode) {
   document.body.classList.add('film-mode');
@@ -50,6 +45,7 @@ const hintEl = document.getElementById('hint');
 const markLabelEl = document.getElementById('mark-label');
 const marksEl = document.getElementById('marks');
 const tiltPromptEl = document.getElementById('tilt-prompt');
+const dockEl = document.getElementById('dock');
 
 const btnWindow = document.getElementById('btn-window');
 const btnLens = document.getElementById('btn-lens');
@@ -66,70 +62,42 @@ if (isFilmMode) {
   document.body.appendChild(filmTitleEl);
 }
 
-// Build authentic whole Office Noun (32x32, no background)
+// Build authentic whole Office Noun (Day 14: vivid coffee bean, coral noggles, cobalt body)
 const noun = globalThis.OfficeNoun.forDay(NOUN_DAY);
-
-const isSmallPhone = Math.min(window.innerWidth, window.innerHeight) < 500;
-const texWidth = isFilmMode || forceHighRes ? 3072 : (isSmallPhone ? 1536 : 2048);
-
-let textures = null;
-let renderer = null;
-let useFallback2D = false;
-
-try {
-  textures = buildNoteTextures(noun, { width: texWidth });
-  if (!forceNoWebGL) {
-    renderer = createNoteRenderer(glCanvas, textures);
-  }
-} catch (err) {
-  console.warn('Note WebGL setup fell back:', err);
-  renderer = null;
-}
-
-if (!renderer) {
-  useFallback2D = true;
-  glCanvas.hidden = true;
-  if (textures && fallbackCanvas && fallbackCanvas.getContext) {
-    fallbackCanvas.hidden = false;
-  } else if (stillFallbackEl) {
-    stillFallbackEl.hidden = false;
-  }
-}
-
 const audio = createPaperAudio();
 
 // Interactive state
 const state = {
-  // Smooth current values
-  tiltX: 0.08,
-  tiltY: -0.10,
-  flipAngle: 0, // 0 = front, PI = back
+  tiltX: 0.07,
+  tiltY: -0.09,
+  flipAngle: 0,
   flexX: 0,
   flexY: 0,
   flexVel: 0,
   windowAmt: 0,
   uvAmt: 0,
-  lightX: -0.35,
-  lightY: 0.42,
-  lampU: 0.50,
-  lampV: 0.46,
+  lightX: -0.38,
+  lightY: 0.44,
+  lampU: 0.48,
+  lampV: 0.48,
   lampScreenX: 0.5,
   lampScreenY: 0.48,
   time: 0,
   reducedMotion,
   zoomScale: 1.0,
+  noteOffsetX: 0.0,
   noteOffsetY: 0.0,
 
   // Targets
-  targetTiltX: 0.08,
-  targetTiltY: -0.10,
+  targetTiltX: 0.07,
+  targetTiltY: -0.09,
   targetFlip: 0,
   targetWindow: 0,
   targetUv: 0,
-  targetLightX: -0.35,
-  targetLightY: 0.42,
-  targetLampU: 0.50,
-  targetLampV: 0.46,
+  targetLightX: -0.38,
+  targetLightY: 0.44,
+  targetLampU: 0.48,
+  targetLampV: 0.48,
 
   // Modes
   windowOn: false,
@@ -138,11 +106,11 @@ const state = {
   isBack: false,
 
   // Loupe state (20x default)
-  loupeU: 0.50,
-  loupeV: 0.816,
+  loupeU: 0.42,
+  loupeV: ZONES.microprint.v,
   loupeZoom: 20,
   loupeScreenX: window.innerWidth * 0.5,
-  loupeScreenY: window.innerHeight * 0.46,
+  loupeScreenY: window.innerHeight * 0.48,
   loupeVisible: false,
 
   // Interaction
@@ -156,8 +124,37 @@ const state = {
   gyroBaseBeta: null,
   gyroBaseGamma: null,
   soundUnlocked: false,
-  manualOverride: false,
+  usedTool: false,
 };
+
+// Sync reduced-motion media query immediately when OS preference toggles
+if (reducedQuery && reducedQuery.addEventListener) {
+  reducedQuery.addEventListener('change', (e) => {
+    reducedMotion = forceReduced || e.matches;
+    state.reducedMotion = reducedMotion;
+    if (reducedMotion) {
+      state.flexX = 0;
+      state.flexY = 0;
+      state.flexVel = 0;
+    }
+  });
+}
+
+// Quiet dock once somebody has used a button
+let dockAwakeTimer = 0;
+function markToolUsed() {
+  if (isFilmMode) return;
+  if (!state.usedTool) {
+    state.usedTool = true;
+    document.body.classList.add('has-used-tool');
+  }
+  document.body.classList.add('dock-awake');
+  if (dockAwakeTimer) window.clearTimeout(dockAwakeTimer);
+  dockAwakeTimer = window.setTimeout(() => {
+    document.body.classList.remove('dock-awake');
+    dockAwakeTimer = 0;
+  }, 1900);
+}
 
 // Discovery tracking
 const discovered = new Set();
@@ -174,12 +171,9 @@ const progress = {
   oviTime: 0,
   microTime: 0,
   uvTime: 0,
-  uvStartU: 0.5,
-  uvMoved: 0,
   lastDiscoveryAt: performance.now(),
   hintVisible: false,
   finaleTriggered: false,
-  finaleTimer: 0,
 };
 
 function clamp(v, lo, hi) {
@@ -188,6 +182,16 @@ function clamp(v, lo, hi) {
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
+}
+
+function impulseFlex(amount) {
+  if (reducedMotion) return;
+  state.flexVel = clamp(state.flexVel + amount, -4, 4);
+}
+
+function isLandscapeLayout() {
+  const rect = stageEl.getBoundingClientRect();
+  return (rect.width / Math.max(1, rect.height)) >= 1.0;
 }
 
 function syncBodyMode() {
@@ -251,18 +255,18 @@ function markDiscovered(id) {
     showMarkLabel(`${meta ? meta.name : id} · ${discovered.size} of 6`);
   } else if (!progress.finaleTriggered) {
     progress.finaleTriggered = true;
+    if (marksEl) marksEl.classList.add('all-found');
     audio.playAllFound();
     showMarkLabel('All six found.');
-    // Gentle finale: after a brief breath, return to calm daylight, turn the note over once, and leave it there.
     window.setTimeout(() => {
       if (state.lensOn) setLens(false, { silent: true });
       if (state.lampOn) setLamp(false, { silent: true });
       if (state.windowOn) setWindow(false, { silent: true });
       state.isBack = !state.isBack;
       state.targetFlip = state.isBack ? Math.PI : 0;
-      state.targetTiltX = 0.06;
-      state.targetTiltY = -0.07;
-      state.flexVel += 1.4;
+      state.targetTiltX = 0.05;
+      state.targetTiltY = -0.06;
+      impulseFlex(1.3);
       audio.playFlip();
       syncBodyMode();
     }, 850);
@@ -278,7 +282,7 @@ function setWindow(on, { silent = false } = {}) {
   state.targetWindow = state.windowOn ? 1 : 0;
   if (!silent) {
     audio.playWindow(state.windowOn);
-    state.flexVel += state.windowOn ? 0.9 : -0.7;
+    impulseFlex(state.windowOn ? 0.85 : -0.65);
   }
   syncBodyMode();
 }
@@ -301,9 +305,8 @@ function setLens(on, { silent = false } = {}) {
     loupeEl.hidden = !state.lensOn;
   }
   if (state.lensOn) {
-    // Start gently near the lower-center of the note so the user immediately sees razor-sharp 20x engraving
-    state.loupeU = clamp(state.loupeU || 0.50, 0.08, 0.92);
-    state.loupeV = clamp(state.loupeV || 0.62, 0.08, 0.92);
+    state.loupeU = clamp(state.loupeU || 0.42, 0.08, 0.92);
+    state.loupeV = clamp(state.loupeV || ZONES.microprint.v, 0.08, 0.92);
     positionLoupeFromUV(state.loupeU, state.loupeV);
     updateLoupeMagLabel();
   }
@@ -314,16 +317,16 @@ function setLens(on, { silent = false } = {}) {
 function toggleFlip() {
   state.isBack = !state.isBack;
   state.targetFlip = state.isBack ? Math.PI : 0;
-  state.flexVel += 1.5;
+  impulseFlex(1.4);
   audio.playFlip();
   syncBodyMode();
 }
 
 function resetView() {
-  state.targetTiltX = 0.08;
-  state.targetTiltY = -0.10;
-  state.targetLightX = -0.35;
-  state.targetLightY = 0.42;
+  state.targetTiltX = 0.07;
+  state.targetTiltY = -0.09;
+  state.targetLightX = -0.38;
+  state.targetLightY = 0.44;
   setWindow(false, { silent: true });
   setLamp(false, { silent: true });
   setLens(false, { silent: true });
@@ -338,29 +341,39 @@ function updateLoupeMagLabel() {
   }
 }
 
-// Compute approximate note rectangle on screen for 2D fallback & loupe positioning
+// Compute aspect-preserved screen box matching upright-on-phone & sideways-on-laptop
 function getNoteScreenBox() {
   const rect = stageEl.getBoundingClientRect();
   const w = rect.width;
   const h = rect.height;
-  const padX = w < 520 ? 22 : Math.max(60, w * 0.11);
-  const padY = h < 700 ? 36 : Math.max(70, h * 0.14);
-  const availW = Math.max(120, w - padX * 2);
-  const availH = Math.max(80, h - padY * 2);
+  const sideways = (w / Math.max(1, h)) >= 1.0;
+  const visualAspect = sideways ? (1 / NOTE_MM.aspect) : NOTE_MM.aspect;
+
+  const padX = sideways ? Math.max(64, w * 0.13) : Math.max(24, w * 0.09);
+  const padTop = sideways ? Math.max(76, h * 0.13) : Math.max(78, h * 0.11);
+  const padBottom = sideways ? Math.max(94, h * 0.16) : Math.max(92, h * 0.13);
+
+  const availW = Math.max(100, w - padX * 2);
+  const availH = Math.max(100, h - padTop - padBottom);
   let noteW = availW;
-  let noteH = noteW / NOTE_MM.aspect;
+  let noteH = noteW / visualAspect;
   if (noteH > availH) {
     noteH = availH;
-    noteW = noteH * NOTE_MM.aspect;
+    noteW = noteH * visualAspect;
   }
   return {
     left: rect.left + (w - noteW) * 0.5,
-    top: rect.top + (h - noteH) * 0.5,
+    top: rect.top + padTop + (availH - noteH) * 0.5,
     width: noteW,
     height: noteH,
+    sideways,
     stageRect: rect,
   };
 }
+
+let textures = null;
+let renderer = null;
+let useFallback2D = false;
 
 function clientToNoteUV(clientX, clientY) {
   if (renderer && !useFallback2D) {
@@ -374,12 +387,22 @@ function clientToNoteUV(clientX, clientY) {
     }
   }
   const box = getNoteScreenBox();
-  const u = (clientX - box.left) / box.width;
-  const v = (clientY - box.top) / box.height;
+  const nx = (clientX - box.left) / Math.max(1, box.width);
+  const ny = (clientY - box.top) / Math.max(1, box.height);
+  let u, v;
+  if (box.sideways) {
+    // Turned -90 deg CCW: top of note (v=0) is at screen left (nx=0), left of note (u=0) is at screen bottom (ny=1)
+    v = nx;
+    u = 1 - ny;
+  } else {
+    u = nx;
+    v = ny;
+  }
+  if (state.isBack) u = 1 - u;
   return {
     u: clamp(u, 0.02, 0.98),
     v: clamp(v, 0.02, 0.98),
-    inside: u >= 0 && u <= 1 && v >= 0 && v <= 1,
+    inside: nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1,
   };
 }
 
@@ -388,8 +411,8 @@ function positionLoupeElement(clientX, clientY) {
   const rect = stageEl.getBoundingClientRect();
   const lSize = loupeEl.offsetWidth || 220;
   const half = lSize * 0.5;
-  const x = clamp(clientX - rect.left, half + 8, Math.max(half + 8, rect.width - half - 8));
-  const y = clamp(clientY - rect.top, half + 8, Math.max(half + 8, rect.height - half - 8));
+  const x = clamp(clientX, half + 8, Math.max(half + 8, rect.width - half - 8));
+  const y = clamp(clientY, half + 8, Math.max(half + 8, rect.height - half - 8));
   state.loupeScreenX = x;
   state.loupeScreenY = y;
   loupeEl.style.left = `${x.toFixed(1)}px`;
@@ -398,30 +421,41 @@ function positionLoupeElement(clientX, clientY) {
 
 function positionLoupeFromUV(u, v) {
   const box = getNoteScreenBox();
-  const displayU = state.isBack ? (1 - u) : u;
-  const cx = box.left + displayU * box.width;
-  const cy = box.top + v * box.height;
+  const dispU = state.isBack ? (1 - u) : u;
+  let cx, cy;
+  if (box.sideways) {
+    cx = box.left + v * box.width;
+    cy = box.top + (1 - dispU) * box.height;
+  } else {
+    cx = box.left + dispU * box.width;
+    cy = box.top + v * box.height;
+  }
   positionLoupeElement(cx, cy);
 }
 
 // Button handlers
 btnWindow.addEventListener('click', () => {
   unlockAudioOnGesture();
+  markToolUsed();
   setWindow(!state.windowOn);
 });
 btnLens.addEventListener('click', () => {
   unlockAudioOnGesture();
+  markToolUsed();
   setLens(!state.lensOn);
 });
 btnLamp.addEventListener('click', () => {
   unlockAudioOnGesture();
+  markToolUsed();
   setLamp(!state.lampOn);
 });
 btnFlip.addEventListener('click', () => {
   unlockAudioOnGesture();
+  markToolUsed();
   toggleFlip();
 });
 btnSound.addEventListener('click', () => {
+  markToolUsed();
   if (!state.soundUnlocked) {
     unlockAudioOnGesture();
     audio.setMuted(false);
@@ -468,7 +502,6 @@ stageEl.addEventListener('pointermove', (e) => {
   const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
   const ny = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
 
-  // Desktop hover lamp & lens tracking without needing to hold button
   if (!state.dragging && e.pointerType === 'mouse') {
     if (state.lampOn) {
       const uv = clientToNoteUV(e.clientX, e.clientY);
@@ -487,9 +520,8 @@ stageEl.addEventListener('pointermove', (e) => {
       positionLoupeElement(e.clientX, e.clientY);
       return;
     }
-    // Gentle light response on laptop mouse move even before dragging
-    state.targetLightX = clamp(-0.25 + nx * 0.55, -0.95, 0.95);
-    state.targetLightY = clamp(0.32 + ny * 0.45, -0.85, 0.95);
+    state.targetLightX = clamp(-0.28 + nx * 0.58, -0.95, 0.95);
+    state.targetLightY = clamp(0.35 + ny * 0.45, -0.85, 0.95);
     return;
   }
 
@@ -507,26 +539,23 @@ stageEl.addEventListener('pointermove', (e) => {
     state.loupeU = uv.u;
     state.loupeV = uv.v;
     positionLoupeElement(e.clientX, sampleY);
-    // Slight subtle tilt response so raised ink still answers light under the lens
     state.targetTiltY = clamp(state.targetTiltY + dx * 0.0012, -0.35, 0.35);
     state.targetTiltX = clamp(state.targetTiltX + dy * 0.0012, -0.30, 0.30);
     return;
   }
 
   if (state.lampOn && state.pointerType === 'touch') {
-    // On phone, dragging under UV lamp smoothly sweeps the lamp beam and gently tilts
     const uv = clientToNoteUV(e.clientX, e.clientY);
     state.targetLampU = uv.u;
     state.targetLampV = uv.v;
     state.lampScreenX = clamp((e.clientX - rect.left) / rect.width, 0, 1);
     state.lampScreenY = clamp((e.clientY - rect.top) / rect.height, 0, 1);
-    state.targetTiltY = clamp(state.targetTiltY + dx * 0.0028, -0.58, 0.58);
-    state.targetTiltX = clamp(state.targetTiltX + dy * 0.0024, -0.48, 0.48);
-    state.flexVel += Math.hypot(dx, dy) * 0.012;
+    state.targetTiltY = clamp(state.targetTiltY + dx * 0.0026, -0.56, 0.56);
+    state.targetTiltX = clamp(state.targetTiltX + dy * 0.0024, -0.46, 0.46);
+    impulseFlex(Math.hypot(dx, dy) * 0.012);
     return;
   }
 
-  // Direct tactile tilting of the note
   const sens = state.pointerType === 'touch' ? 0.0056 : 0.0048;
   state.targetTiltY = clamp(state.targetTiltY + dx * sens, -0.68, 0.68);
   state.targetTiltX = clamp(state.targetTiltX + dy * sens, -0.54, 0.54);
@@ -534,7 +563,7 @@ stageEl.addEventListener('pointermove', (e) => {
   state.targetLightY = clamp(0.35 - state.targetTiltX * 0.85, -0.85, 0.95);
 
   const speed = Math.hypot(dx, dy);
-  state.flexVel = clamp(state.flexVel + speed * 0.025, -4, 4);
+  impulseFlex(speed * 0.024);
   if (speed > 2.5) {
     audio.onPaperMove(Math.min(1, speed / 32), Math.hypot(state.flexX, state.flexY));
   }
@@ -558,7 +587,6 @@ function endPointerDrag(e) {
 stageEl.addEventListener('pointerup', endPointerDrag);
 stageEl.addEventListener('pointercancel', endPointerDrag);
 
-// Wheel zoom for lens magnification (8x .. 20x)
 stageEl.addEventListener('wheel', (e) => {
   if (!state.lensOn || isFilmMode) return;
   e.preventDefault();
@@ -576,16 +604,18 @@ window.addEventListener('keydown', (e) => {
     unlockAudioOnGesture();
   }
 
-  if (key === 'w') { e.preventDefault(); setWindow(!state.windowOn); return; }
-  if (key === 'l') { e.preventDefault(); setLens(!state.lensOn); return; }
-  if (key === 'u') { e.preventDefault(); setLamp(!state.lampOn); return; }
+  if (key === 'w') { e.preventDefault(); markToolUsed(); setWindow(!state.windowOn); return; }
+  if (key === 'l') { e.preventDefault(); markToolUsed(); setLens(!state.lensOn); return; }
+  if (key === 'u') { e.preventDefault(); markToolUsed(); setLamp(!state.lampOn); return; }
   if (key === 'f' || (key === ' ' && document.activeElement === stageEl)) {
     e.preventDefault();
+    markToolUsed();
     toggleFlip();
     return;
   }
   if (key === 'm') {
     e.preventDefault();
+    markToolUsed();
     audio.setMuted(!audio.isMuted());
     syncBodyMode();
     return;
@@ -609,30 +639,36 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     const dx = key === 'arrowright' ? 1 : (key === 'arrowleft' ? -1 : 0);
     const dy = key === 'arrowdown' ? 1 : (key === 'arrowup' ? -1 : 0);
+    const sideways = isLandscapeLayout();
 
     if (state.lensOn) {
       const uvStep = e.shiftKey ? 0.015 : 0.038;
-      state.loupeU = clamp(state.loupeU + dx * uvStep, 0.04, 0.96);
-      state.loupeV = clamp(state.loupeV + dy * uvStep, 0.04, 0.96);
+      // Move loupe intuitively in screen directions regardless of upright/sideways orientation
+      const du = sideways ? -dy * uvStep : dx * uvStep;
+      const dv = sideways ? dx * uvStep : dy * uvStep;
+      state.loupeU = clamp(state.loupeU + du, 0.04, 0.96);
+      state.loupeV = clamp(state.loupeV + dv, 0.04, 0.96);
       positionLoupeFromUV(state.loupeU, state.loupeV);
     } else if (state.lampOn) {
       const uvStep = 0.055;
-      state.targetLampU = clamp(state.targetLampU + dx * uvStep, 0.05, 0.95);
-      state.targetLampV = clamp(state.targetLampV + dy * uvStep, 0.05, 0.95);
-      state.lampScreenX = clamp(0.15 + state.targetLampU * 0.7, 0.1, 0.9);
-      state.lampScreenY = clamp(0.2 + state.targetLampV * 0.6, 0.1, 0.9);
+      const du = sideways ? -dy * uvStep : dx * uvStep;
+      const dv = sideways ? dx * uvStep : dy * uvStep;
+      state.targetLampU = clamp(state.targetLampU + du, 0.05, 0.95);
+      state.targetLampV = clamp(state.targetLampV + dv, 0.05, 0.95);
+      state.lampScreenX = clamp(state.lampScreenX + dx * 0.055, 0.08, 0.92);
+      state.lampScreenY = clamp(state.lampScreenY + dy * 0.055, 0.08, 0.92);
     } else {
       state.targetTiltY = clamp(state.targetTiltY + dx * step * 2.2, -0.68, 0.68);
       state.targetTiltX = clamp(state.targetTiltX + dy * step * 2.0, -0.54, 0.54);
       state.targetLightX = clamp(-0.2 + state.targetTiltY * 0.9, -0.95, 0.95);
       state.targetLightY = clamp(0.35 - state.targetTiltX * 0.85, -0.85, 0.95);
-      state.flexVel += 0.65;
+      impulseFlex(0.60);
       audio.onPaperMove(0.42, 0.35);
     }
   }
 });
 
-// Gentle mobile tilt (DeviceOrientation) — ask nicely on touch phones, never required
+// Gentle mobile tilt (DeviceOrientation)
 const isTouchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 if (!isFilmMode && isTouchDevice && 'DeviceOrientationEvent' in window && tiltPromptEl) {
   tiltPromptEl.hidden = false;
@@ -674,7 +710,7 @@ function evaluateDiscoveries(dt) {
   const daylight = state.windowAmt < 0.45 && state.uvAmt < 0.45;
   const tiltMag = Math.hypot(state.tiltX, state.tiltY);
 
-  // 1. Raised ink (intaglio)
+  // 1. Raised ink
   const dTilt = Math.hypot(state.tiltX - progress.lastTiltX, state.tiltY - progress.lastTiltY);
   progress.lastTiltX = state.tiltX;
   progress.lastTiltY = state.tiltY;
@@ -683,13 +719,13 @@ function evaluateDiscoveries(dt) {
     if (progress.tiltAccum > 0.95) markDiscovered('intaglio');
   }
 
-  // 2. Watermark + security thread + see-through register
+  // 2. Watermark + thread + see-through register
   if (state.windowAmt > 0.72) {
     progress.windowTime += dt;
     if (progress.windowTime > 0.9) markDiscovered('watermark');
   }
 
-  // 3. Sunrise foil (front right strip)
+  // 3. Sunrise foil
   if (frontFacing && daylight) {
     const sunLift = clamp(0.24 + state.tiltY * 0.95 - state.tiltX * 0.70, 0, 1);
     if (sunLift < 0.36) progress.foilLowSeen = true;
@@ -705,7 +741,7 @@ function evaluateDiscoveries(dt) {
   // 4. Shifting 2027 (OVI green -> blue)
   if (frontFacing && daylight) {
     if (tiltMag < 0.25) progress.oviGreenSeen = true;
-    if (tiltMag > 0.44 || Math.abs(state.tiltY) > 0.40) {
+    if (tiltMag > 0.42 || Math.abs(state.tiltY) > 0.38) {
       progress.oviBlueSeen = true;
       progress.oviTime += dt;
     }
@@ -717,8 +753,8 @@ function evaluateDiscoveries(dt) {
   // 5. Microprint hidden line under the 20x lens
   if (state.lensOn && frontFacing && state.loupeZoom >= 12) {
     const mp = ZONES.microprint;
-    const onLine = state.loupeU >= mp.u0 - 0.03 && state.loupeU <= mp.u1 + 0.03 &&
-      Math.abs(state.loupeV - mp.v) <= 0.055;
+    const onLine = state.loupeU >= mp.u0 - 0.04 && state.loupeU <= mp.u1 + 0.04 &&
+      Math.abs(state.loupeV - mp.v) <= 0.045;
     if (onLine) {
       progress.microTime += dt;
       if (progress.microTime > 0.65) markDiscovered('microprint');
@@ -727,11 +763,8 @@ function evaluateDiscoveries(dt) {
 
   // 6. UV lamp drawing
   if (state.uvAmt > 0.72) {
-    const nearDrawing = Math.hypot(state.lampU - 0.50, state.lampV - 0.47) < 0.44;
-    if (nearDrawing) {
-      progress.uvTime += dt;
-      if (progress.uvTime > 0.95) markDiscovered('uv');
-    }
+    progress.uvTime += dt;
+    if (progress.uvTime > 0.9) markDiscovered('uv');
   }
 
   // Gentle hint after 15 seconds without a new discovery
@@ -745,6 +778,8 @@ function evaluateDiscoveries(dt) {
 }
 
 // Resize handling
+let lastFallbackKey = '';
+
 function handleResize() {
   const rect = stageEl.getBoundingClientRect();
   const w = Math.max(1, Math.round(rect.width));
@@ -758,6 +793,7 @@ function handleResize() {
     fallbackCanvas.height = Math.round(h * dpr);
     fallbackCanvas.style.width = `${w}px`;
     fallbackCanvas.style.height = `${h}px`;
+    lastFallbackKey = '';
   }
 
   if (state.loupeVisible) {
@@ -766,22 +802,37 @@ function handleResize() {
 }
 
 window.addEventListener('resize', handleResize);
-handleResize();
-syncBodyMode();
 
-// Render single frame (used by both rAF loop and deterministic film API)
 const loupeCtx = loupeCanvas ? loupeCanvas.getContext('2d') : null;
 
-function renderAll() {
+function renderAll(forceFallback = false) {
   state.reducedMotion = reducedMotion;
 
   if (renderer && !useFallback2D) {
     renderer.render(state);
   } else if (fallbackCanvas && !fallbackCanvas.hidden && textures) {
-    renderStillFallback(fallbackCanvas, noun, {
-      ...state,
-      side: Math.cos(state.flipAngle) < 0 ? 'back' : 'front',
-    });
+    const side = Math.cos(state.flipAngle) < 0 ? 'back' : 'front';
+    const key = [
+      side,
+      state.tiltX.toFixed(3),
+      state.tiltY.toFixed(3),
+      state.windowAmt.toFixed(3),
+      state.uvAmt.toFixed(3),
+      state.lightX.toFixed(2),
+      state.lightY.toFixed(2),
+      state.lampU.toFixed(3),
+      state.lampV.toFixed(3),
+      fallbackCanvas.width,
+      fallbackCanvas.height,
+    ].join('|');
+    if (forceFallback || key !== lastFallbackKey) {
+      lastFallbackKey = key;
+      renderStillFallback(fallbackCanvas, noun, {
+        ...state,
+        side,
+        sideways: isLandscapeLayout(),
+      }, textures);
+    }
   }
 
   if (state.loupeVisible && loupeCtx) {
@@ -821,12 +872,11 @@ function tick(now) {
   const modeSmooth = reducedMotion ? 1.0 : (1 - Math.exp(-dt * 6.5));
   const flipSmooth = reducedMotion ? 1.0 : (1 - Math.exp(-dt * 7.2));
 
-  // Subtle living breath when untouched (disabled under reduced motion)
   const breathX = (!state.dragging && !state.lensOn && !reducedMotion)
-    ? Math.sin(state.time * 0.85) * 0.018
+    ? Math.sin(state.time * 0.85) * 0.016
     : 0;
   const breathY = (!state.dragging && !state.lensOn && !reducedMotion)
-    ? Math.cos(state.time * 0.65) * 0.022
+    ? Math.cos(state.time * 0.65) * 0.020
     : 0;
 
   const prevTiltX = state.tiltX;
@@ -843,16 +893,20 @@ function tick(now) {
   state.lampU = lerp(state.lampU, state.targetLampU, smooth);
   state.lampV = lerp(state.lampV, state.targetLampV, smooth);
 
-  // Soft-body cotton paper flex spring driven by rotational inertia
-  const velY = (state.tiltY - prevTiltY) / dt;
-  const velX = (state.tiltX - prevTiltX) / dt;
-  const velFlip = (state.flipAngle - prevFlip) / dt;
-  const flexTargetX = reducedMotion ? 0 : clamp(velY * 0.055 + velFlip * 0.045, -0.32, 0.32);
-  const flexTargetY = reducedMotion ? 0 : clamp(velX * 0.055, -0.28, 0.28);
-
-  state.flexX = lerp(state.flexX, flexTargetX, 1 - Math.exp(-dt * 12));
-  state.flexY = lerp(state.flexY, flexTargetY, 1 - Math.exp(-dt * 12));
-  state.flexVel *= Math.exp(-dt * 6.5);
+  if (reducedMotion) {
+    state.flexX = 0;
+    state.flexY = 0;
+    state.flexVel = 0;
+  } else {
+    const velY = (state.tiltY - prevTiltY) / dt;
+    const velX = (state.tiltX - prevTiltX) / dt;
+    const velFlip = (state.flipAngle - prevFlip) / dt;
+    const flexTargetX = clamp(velY * 0.055 + velFlip * 0.045, -0.32, 0.32);
+    const flexTargetY = clamp(velX * 0.055, -0.28, 0.28);
+    state.flexX = lerp(state.flexX, flexTargetX, 1 - Math.exp(-dt * 12));
+    state.flexY = lerp(state.flexY, flexTargetY, 1 - Math.exp(-dt * 12));
+    state.flexVel *= Math.exp(-dt * 6.5);
+  }
 
   evaluateDiscoveries(dt);
   renderAll();
@@ -879,62 +933,102 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Deterministic test & film rendering API
-window.__LIGHT_API = {
-  NOTE_MM,
-  ZONES,
-  MICROPRINT_TEXT,
-  isWebGL2: Boolean(renderer && !useFallback2D),
-  getState: () => ({ ...state, discovered: [...discovered] }),
-  getDiscovered: () => [...discovered],
-  setState: (patch = {}) => {
-    Object.assign(state, patch);
-    if (patch.tiltX !== undefined) state.targetTiltX = patch.tiltX;
-    if (patch.tiltY !== undefined) state.targetTiltY = patch.tiltY;
-    if (patch.flipAngle !== undefined) {
-      state.targetFlip = patch.flipAngle;
-      state.isBack = Math.cos(patch.flipAngle) < 0;
-    }
-    if (patch.windowAmt !== undefined) {
-      state.targetWindow = patch.windowAmt;
-      state.windowOn = patch.windowAmt > 0.5;
-    }
-    if (patch.uvAmt !== undefined) {
-      state.targetUv = patch.uvAmt;
-      state.lampOn = patch.uvAmt > 0.5;
-    }
-    if (patch.lightX !== undefined) state.targetLightX = patch.lightX;
-    if (patch.lightY !== undefined) state.targetLightY = patch.lightY;
-    if (patch.lampU !== undefined) state.targetLampU = patch.lampU;
-    if (patch.lampV !== undefined) state.targetLampV = patch.lampV;
-    if (patch.lensOn !== undefined) {
-      state.lensOn = Boolean(patch.lensOn);
-      state.loupeVisible = state.lensOn;
-      if (loupeEl) loupeEl.hidden = !state.lensOn;
-    }
-    if (patch.loupeScreenX !== undefined && patch.loupeScreenY !== undefined && loupeEl) {
-      loupeEl.style.left = `${patch.loupeScreenX.toFixed(1)}px`;
-      loupeEl.style.top = `${patch.loupeScreenY.toFixed(1)}px`;
-    } else if (state.loupeVisible && (patch.loupeU !== undefined || patch.loupeV !== undefined)) {
-      positionLoupeFromUV(state.loupeU, state.loupeV);
-    }
-    if (patch.loupeZoom !== undefined) updateLoupeMagLabel();
-    syncBodyMode();
-    renderAll();
-  },
-  renderFrame: () => renderAll(),
-  setFilmCaption: (text, opacity = 1) => {
-    if (!filmTitleEl) return;
-    filmTitleEl.textContent = text || '';
-    filmTitleEl.style.opacity = String(opacity);
-  },
-  triggerAllFound: () => {
-    for (const f of FEATURES) markDiscovered(f.id);
-  },
-};
+// Boot once bundled woff2 fonts are ready (fast local load, 450ms safety guard)
+async function boot() {
+  if (document.fonts && document.fonts.ready) {
+    try {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => window.setTimeout(resolve, 450)),
+      ]);
+    } catch {}
+  }
 
-// Initial render
-renderAll();
-if (!isFilmMode) {
-  startLoop();
+  const isSmallPhone = Math.min(window.innerWidth, window.innerHeight) < 500;
+  const maxDim = isFilmMode || forceHighRes ? 3072 : (isSmallPhone ? 1536 : 2048);
+
+  try {
+    textures = buildNoteTextures(noun, { maxDim, width: maxDim });
+    if (!forceNoWebGL) {
+      renderer = createNoteRenderer(glCanvas, textures);
+    }
+  } catch (err) {
+    console.warn('Note WebGL setup fell back:', err);
+    renderer = null;
+  }
+
+  if (!renderer) {
+    useFallback2D = true;
+    glCanvas.hidden = true;
+    if (textures && fallbackCanvas && fallbackCanvas.getContext) {
+      fallbackCanvas.hidden = false;
+    } else if (stillFallbackEl) {
+      stillFallbackEl.hidden = false;
+    }
+  }
+
+  handleResize();
+  syncBodyMode();
+
+  // Expose deterministic test & film rendering API once ready
+  window.__LIGHT_API = {
+    NOTE_MM,
+    ZONES,
+    MICROPRINT_TEXT,
+    isWebGL2: Boolean(renderer && !useFallback2D),
+    isSideways: () => isLandscapeLayout(),
+    getState: () => ({ ...state, discovered: [...discovered] }),
+    getDiscovered: () => [...discovered],
+    setState: (patch = {}) => {
+      Object.assign(state, patch);
+      if (patch.tiltX !== undefined) state.targetTiltX = patch.tiltX;
+      if (patch.tiltY !== undefined) state.targetTiltY = patch.tiltY;
+      if (patch.flipAngle !== undefined) {
+        state.targetFlip = patch.flipAngle;
+        state.isBack = Math.cos(patch.flipAngle) < 0;
+      }
+      if (patch.windowAmt !== undefined) {
+        state.targetWindow = patch.windowAmt;
+        state.windowOn = patch.windowAmt > 0.5;
+      }
+      if (patch.uvAmt !== undefined) {
+        state.targetUv = patch.uvAmt;
+        state.lampOn = patch.uvAmt > 0.5;
+      }
+      if (patch.lightX !== undefined) state.targetLightX = patch.lightX;
+      if (patch.lightY !== undefined) state.targetLightY = patch.lightY;
+      if (patch.lampU !== undefined) state.targetLampU = patch.lampU;
+      if (patch.lampV !== undefined) state.targetLampV = patch.lampV;
+      if (patch.lensOn !== undefined) {
+        state.lensOn = Boolean(patch.lensOn);
+        state.loupeVisible = state.lensOn;
+        if (loupeEl) loupeEl.hidden = !state.lensOn;
+      }
+      if (patch.loupeScreenX !== undefined && patch.loupeScreenY !== undefined && loupeEl) {
+        loupeEl.style.left = `${patch.loupeScreenX.toFixed(1)}px`;
+        loupeEl.style.top = `${patch.loupeScreenY.toFixed(1)}px`;
+      } else if (state.loupeVisible && (patch.loupeU !== undefined || patch.loupeV !== undefined)) {
+        positionLoupeFromUV(state.loupeU, state.loupeV);
+      }
+      if (patch.loupeZoom !== undefined) updateLoupeMagLabel();
+      syncBodyMode();
+      renderAll(true);
+    },
+    renderFrame: () => renderAll(true),
+    setFilmCaption: (text, opacity = 1) => {
+      if (!filmTitleEl) return;
+      filmTitleEl.textContent = text || '';
+      filmTitleEl.style.opacity = String(opacity);
+    },
+    triggerAllFound: () => {
+      for (const f of FEATURES) markDiscovered(f.id);
+    },
+  };
+
+  renderAll(true);
+  if (!isFilmMode) {
+    startLoop();
+  }
 }
+
+boot();

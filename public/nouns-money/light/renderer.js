@@ -1,6 +1,6 @@
 // Zero-dependency WebGL2 banknote optical renderer for "Hold it up to the light"
-// Renders conservator-desk / north-window / 365nm-UV backdrop + subdivided 48x22
-// flexing cotton-rag banknote with exact 3D ray-plane UV hit testing.
+// Renders dark midnight-blue conservator's desk blotter / north-window / 365nm-UV backdrop
+// + subdivided 26x52 tall European cotton-rag banknote with exact 3D ray-plane UV hit testing.
 
 import {
   NOTE_ASPECT,
@@ -12,8 +12,8 @@ import {
 
 export { NOTE_ASPECT };
 
-const SEG_X = 48;
-const SEG_Y = 22;
+const SEG_X = 26;
+const SEG_Y = 52;
 const FOV_Y_RAD = (34 * Math.PI) / 180;
 const TAN_HALF_FOV_Y = Math.tan(FOV_Y_RAD * 0.5);
 const NEAR_PLANE = 0.1;
@@ -70,29 +70,44 @@ function mat3Mul(a, b) {
   return out;
 }
 
-// Build exact rotation R = rotateY(ry) * rotateX(rx) * rotateZ(rz)
-function buildRotationMat3(rx, ry, rz) {
-  const cx = Math.cos(rx), sx = Math.sin(rx);
-  const cy = Math.cos(ry), sy = Math.sin(ry);
-  const cz = Math.cos(rz), sz = Math.sin(rz);
+function mat3RotX(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return new Float32Array([
+    1,  0, 0,
+    0,  c, s,
+    0, -s, c,
+  ]);
+}
 
-  const rotX = new Float32Array([
-    1,  0,  0,
-    0, cx, sx,
-    0, -sx, cx,
+function mat3RotY(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return new Float32Array([
+    c, 0, -s,
+    0, 1,  0,
+    s, 0,  c,
   ]);
-  const rotY = new Float32Array([
-    cy, 0, -sy,
-     0, 1,   0,
-    sy, 0,  cy,
-  ]);
-  const rotZ = new Float32Array([
-     cz, sz, 0,
-    -sz, cz, 0,
-      0,  0, 1,
-  ]);
+}
 
-  return mat3Mul(rotY, mat3Mul(rotX, rotZ));
+function mat3RotZ(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return new Float32Array([
+     c, s, 0,
+    -s, c, 0,
+     0, 0, 1,
+  ]);
+}
+
+// Exact screen-intuitive rotation order:
+// R = rotateY(tiltY) * rotateX(tiltX) * rotateZ(baseRoll + roll) * rotateY(flipAngle)
+// 1. flipAngle turns the tall note around its own 156mm vertical paper spine
+// 2. baseRoll + roll stands the note upright (0) on phones or sideways (-90 deg) on laptops
+// 3. tiltX / tiltY tilt the note in screen space so dragging feels identical on both
+function buildNoteRotationMat3(tiltX, tiltY, totalRoll, flipAngle) {
+  const rFlip = mat3RotY(flipAngle);
+  const rRoll = mat3RotZ(totalRoll);
+  const rTiltX = mat3RotX(tiltX);
+  const rTiltY = mat3RotY(tiltY);
+  return mat3Mul(rTiltY, mat3Mul(rTiltX, mat3Mul(rRoll, rFlip)));
 }
 
 // Build column-major 4x4 model matrix: Translate(tx, ty, tz) * Scale(s) * R
@@ -320,7 +335,7 @@ export function createNoteRenderer(canvas, textures = {}) {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  // Subdivided 48x22 banknote mesh VAO
+  // Subdivided 26x52 tall European banknote mesh VAO
   const mesh = buildNoteMeshData();
   const noteVao = gl.createVertexArray();
   const posVbo = gl.createBuffer();
@@ -380,8 +395,8 @@ export function createNoteRenderer(canvas, textures = {}) {
 
   // Upload all 10 optical material textures
   const glTextures = new Map();
-  let intaglioSize = [1560, 720];
-  let uvSize = [1560, 720];
+  let intaglioSize = [720, 1560];
+  let uvSize = [720, 1560];
 
   gl.useProgram(noteProg);
   for (const spec of TEXTURE_SPECS) {
@@ -410,40 +425,55 @@ export function createNoteRenderer(canvas, textures = {}) {
   let fbHeight = Math.max(1, canvas.height || cssHeight);
   let disposed = false;
 
-  // Shared camera & model transform used identically by render() and screenToNoteUV()
+  // Shared camera & model transform used identically by render(), screenToNoteUV(), and getLayoutInfo()
   function computeCameraAndTransform(state = {}) {
     const aspect = cssWidth / Math.max(cssHeight, 1);
 
-    // Responsive editorial framing: generous width on portrait phones (390x844),
-    // balanced museum margin on landscape desktop (1440x900)
-    const landscapeT = smoothstep(0.60, 1.35, aspect);
-    const fillW = mix(0.93, 0.72, landscapeT);
-    const fillH = mix(0.62, 0.58, landscapeT);
+    // Automatic orientation: upright tall note on portrait phone/tall/film,
+    // rotated -90 deg sideways across the blotter on landscape laptop/share card
+    const isLandscape = state.orientation === 'landscape'
+      ? true
+      : state.orientation === 'portrait'
+        ? false
+        : aspect >= 1.0;
 
-    const camZForWidth = (NOTE_ASPECT / fillW) / (2 * TAN_HALF_FOV_Y * Math.max(aspect, 0.2));
-    const camZForHeight = (1.0 / fillH) / (2 * TAN_HALF_FOV_Y);
-    const camZ = Math.max(camZForWidth, camZForHeight, 2.30);
+    const baseRoll = isLandscape ? -Math.PI * 0.5 : 0.0;
+
+    // Effective screen-space note spans (local height = 1.0, local width = NOTE_ASPECT = 72/156)
+    const effW = isLandscape ? 1.0 : NOTE_ASPECT;
+    const effH = isLandscape ? NOTE_ASPECT : 1.0;
+    const fillW = isLandscape ? 0.72 : 0.80;
+    const fillH = isLandscape ? 0.58 : 0.69;
+
+    const camZForWidth = (effW / fillW) / (2 * TAN_HALF_FOV_Y * Math.max(aspect, 0.2));
+    const camZForHeight = (effH / fillH) / (2 * TAN_HALF_FOV_Y);
+    const camZ = Math.max(camZForWidth, camZForHeight, 1.15);
 
     const visH = 2 * camZ * TAN_HALF_FOV_Y;
-    // Slight upward framing nudge on tall portrait phones so note sits cleanly above bottom dock
-    const portraitNudgeY = aspect < 0.75 ? visH * 0.045 : 0.0;
+    // Gentle upward framing nudge on portrait viewports so note sits cleanly between title & controls
+    const portraitNudgeY = !isLandscape ? visH * 0.015 : 0.0;
 
     const tiltX = state.tiltX ?? 0;
     const tiltY = state.tiltY ?? 0;
     const roll = state.roll ?? 0;
+    const totalRoll = baseRoll + roll;
     const flipAngle = state.flipAngle ?? 0;
     const zoomScale = Math.max(0.15, state.zoomScale ?? 1);
     const tx = state.noteOffsetX ?? 0;
     const ty = (state.noteOffsetY ?? 0) + portraitNudgeY;
     const tz = 0;
 
-    const rot3 = buildRotationMat3(tiltX, flipAngle + tiltY, roll);
+    const rot3 = buildNoteRotationMat3(tiltX, tiltY, totalRoll, flipAngle);
     const modelMat = buildModelMat4(rot3, tx, ty, tz, zoomScale);
     const viewProjMat = buildViewProjMat4(aspect, camZ);
 
     return {
       aspect,
+      isLandscape,
+      baseRoll,
+      totalRoll,
       camZ,
+      visH,
       tiltX,
       tiltY,
       roll,
@@ -456,6 +486,25 @@ export function createNoteRenderer(canvas, textures = {}) {
       modelMat,
       viewProjMat,
     };
+  }
+
+  function getLayoutInfo(state = {}) {
+    const xf = computeCameraAndTransform(state);
+    return {
+      isLandscape: xf.isLandscape,
+      isSideways: xf.isLandscape,
+      orientation: xf.isLandscape ? 'landscape' : 'portrait',
+      baseRoll: xf.baseRoll,
+      aspect: xf.aspect,
+      noteAspect: NOTE_ASPECT,
+      camZ: xf.camZ,
+      cssWidth,
+      cssHeight,
+    };
+  }
+
+  function isSideways(state = {}) {
+    return computeCameraAndTransform(state).isLandscape;
   }
 
   function resize(nextCssWidth, nextCssHeight, dpr = 1) {
@@ -504,8 +553,9 @@ export function createNoteRenderer(canvas, textures = {}) {
       lampScreenX = state.lampScreenX;
       lampScreenY = state.lampScreenY;
     } else {
-      // Project (lampU, lampV) on the visible face into screen UV space
-      const isBackVisible = Math.cos(xf.flipAngle + xf.tiltY) < 0;
+      // Exact world-space front/back visibility check valid for both portrait and sideways orientations
+      const viewDotN = xf.rot3[6] * -xf.tx + xf.rot3[7] * -xf.ty + xf.rot3[8] * (xf.camZ - xf.tz);
+      const isBackVisible = viewDotN < 0;
       const subU = isBackVisible ? 1 - lampU : lampU;
       const lx = (subU - 0.5) * NOTE_ASPECT;
       const ly = 0.5 - lampV;
@@ -517,7 +567,7 @@ export function createNoteRenderer(canvas, textures = {}) {
 
     // Dynamic cast shadow footprint projected along upper-left key light onto desk plane
     const tiltMag = Math.hypot(xf.tiltX, xf.tiltY);
-    const liftHeight = 0.13 + tiltMag * 0.22 + windowMix * 0.55;
+    const liftHeight = 0.068 + tiltMag * 0.125 + windowMix * 0.30;
     const lightInvZ = 1 / Math.max(lightDir[2], 0.25);
     const shWorldX = xf.tx - lightDir[0] * lightInvZ * liftHeight;
     const shWorldY = xf.ty - lightDir[1] * lightInvZ * liftHeight;
@@ -525,25 +575,43 @@ export function createNoteRenderer(canvas, textures = {}) {
 
     const shadowCenter = projectWorldToScreenUv(xf.viewProjMat, shWorldX, shWorldY, shWorldZ);
 
-    // Compute projected half-width and half-height accounting for flip/tilt foreshortening
-    const yawCos = Math.max(0.08, Math.abs(Math.cos(xf.flipAngle + xf.tiltY)));
-    const pitchCos = Math.max(0.18, Math.abs(Math.cos(xf.tiltX)));
+    // Project note local half-axes onto the desk plane so shadow matches upright AND sideways + tilt + flip
+    const halfW = NOTE_ASPECT * 0.5 * xf.zoomScale;
+    const halfH = 0.5 * xf.zoomScale;
+    const exX = xf.rot3[0] * halfW;
+    const exY = xf.rot3[1] * halfW;
+    const exZ = xf.rot3[2] * halfW;
+    const eyX = xf.rot3[3] * halfH;
+    const eyY = xf.rot3[4] * halfH;
+    const eyZ = xf.rot3[5] * halfH;
+
+    const shExX = exX - exZ * lightDir[0] * lightInvZ;
+    const shExY = exY - exZ * lightDir[1] * lightInvZ;
+    const shEyX = eyX - eyZ * lightDir[0] * lightInvZ;
+    const shEyY = eyY - eyZ * lightDir[1] * lightInvZ;
+
+    const shHalfLenX = Math.max(0.022 * xf.zoomScale, Math.hypot(shExX, shExY));
+    const shHalfLenY = Math.max(0.022 * xf.zoomScale, Math.hypot(shEyX, shEyY));
+
+    // Align shadow box with tall note axis (+Y_local -> -Y_screen); never degenerates mid-flip
+    const shadowAngle = Math.atan2(-shEyY, shEyX) + Math.PI * 0.5;
     const visHAtDesk = 2 * (xf.camZ - shWorldZ) * TAN_HALF_FOV_Y;
     const visWAtDesk = visHAtDesk * xf.aspect;
-    const shadowHalfW = ((NOTE_ASPECT * 0.5 * xf.zoomScale) * yawCos) / visWAtDesk;
-    const shadowHalfH = ((0.5 * xf.zoomScale) * pitchCos) / visHAtDesk;
+    const shadowHalfW = shHalfLenX / visWAtDesk;
+    const shadowHalfH = shHalfLenY / visHAtDesk;
 
-    const shadowSoftness = mix(0.020, 0.068, clamp(tiltMag * 0.85 + windowMix * 0.90, 0, 1));
+    const faceCos = Math.max(0.10, Math.abs(xf.rot3[8]));
+    const shadowSoftness = mix(0.018, 0.064, clamp(tiltMag * 0.85 + windowMix * 0.90, 0, 1));
     const shadowStrength =
       (1 - smoothstep(0.05, 0.82, windowMix)) *
-      (0.55 + 0.45 * yawCos) *
+      (0.55 + 0.45 * faceCos) *
       clamp(1.0 - Math.max(0, xf.zoomScale - 1.4) * 0.25, 0.4, 1.0);
 
     gl.viewport(0, 0, fbWidth, fbHeight);
     gl.disable(gl.CULL_FACE);
 
     // -------------------------------------------------------------------------
-    // Pass 1: Full-screen conservator desk / north window / UV study backdrop
+    // Pass 1: Full-screen dark blue desk blotter / north window / UV study backdrop
     // -------------------------------------------------------------------------
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
@@ -556,7 +624,7 @@ export function createNoteRenderer(canvas, textures = {}) {
     gl.uniform2f(bgLoc.uLampScreen, lampScreenX, lampScreenY);
     gl.uniform2f(bgLoc.uShadowCenter, shadowCenter[0], shadowCenter[1]);
     gl.uniform2f(bgLoc.uShadowHalfSize, shadowHalfW, shadowHalfH);
-    gl.uniform1f(bgLoc.uShadowAngle, xf.roll);
+    gl.uniform1f(bgLoc.uShadowAngle, shadowAngle);
     gl.uniform1f(bgLoc.uShadowSoftness, shadowSoftness);
     gl.uniform1f(bgLoc.uShadowStrength, shadowStrength);
     gl.uniform2f(bgLoc.uTilt, xf.tiltX, xf.tiltY);
@@ -579,12 +647,16 @@ export function createNoteRenderer(canvas, textures = {}) {
       gl.bindTexture(gl.TEXTURE_2D, glTextures.get(spec.key));
     }
 
+    // Align screen-space drag flex cleanly with the note's long 156mm axis in both orientations
+    const noteFlexX = xf.isLandscape ? -flexY : flexX;
+    const noteFlexY = xf.isLandscape ? flexX : flexY;
+
     gl.uniformMatrix4fv(noteLoc.uModelMatrix, false, xf.modelMat);
     gl.uniformMatrix4fv(noteLoc.uViewProjMatrix, false, xf.viewProjMat);
     gl.uniformMatrix3fv(noteLoc.uNormalMatrix, false, xf.rot3);
     gl.uniform1f(noteLoc.uNoteAspect, NOTE_ASPECT);
-    gl.uniform1f(noteLoc.uFlexX, flexX);
-    gl.uniform1f(noteLoc.uFlexY, flexY);
+    gl.uniform1f(noteLoc.uFlexX, noteFlexX);
+    gl.uniform1f(noteLoc.uFlexY, noteFlexY);
     gl.uniform1f(noteLoc.uFlexVel, flexVel);
     gl.uniform1f(noteLoc.uWindow, windowMix);
     gl.uniform1f(noteLoc.uReducedMotion, reducedMotion);
@@ -603,7 +675,7 @@ export function createNoteRenderer(canvas, textures = {}) {
     gl.bindVertexArray(null);
   }
 
-  // Exact analytical 3D ray-plane intersection matching render() transform
+  // Exact analytical 3D ray-plane intersection matching render() transform identically
   function screenToNoteUV(clientX, clientY, state = {}) {
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(rect.width, 1);
@@ -643,6 +715,8 @@ export function createNoteRenderer(canvas, textures = {}) {
         side,
         clampedU: 0.5,
         clampedV: 0.5,
+        isLandscape: xf.isLandscape,
+        isSideways: xf.isLandscape,
       };
     }
 
@@ -655,6 +729,8 @@ export function createNoteRenderer(canvas, textures = {}) {
         side,
         clampedU: 0.5,
         clampedV: 0.5,
+        isLandscape: xf.isLandscape,
+        isSideways: xf.isLandscape,
       };
     }
 
@@ -676,6 +752,8 @@ export function createNoteRenderer(canvas, textures = {}) {
       side,
       clampedU: clamp(u, 0, 1),
       clampedV: clamp(v, 0, 1),
+      isLandscape: xf.isLandscape,
+      isSideways: xf.isLandscape,
     };
   }
 
@@ -719,6 +797,8 @@ export function createNoteRenderer(canvas, textures = {}) {
     resize,
     render,
     screenToNoteUV,
+    getLayoutInfo,
+    isSideways,
     updateTextures,
     dispose,
   };

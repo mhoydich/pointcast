@@ -1,51 +1,62 @@
 // Master banknote engraving & procedural graphics engine for "Hold it up to the light"
-// 2027 Nouns Money family — quiet European architectural fields, fine mathematical guilloché,
-// whole nearest-neighbor Office Noun on the front, steel-plate Pacific coast on the back.
+// 2027 Nouns Money family — Tall upright European banknote (72 x 156 mm, Swiss CHF 9th Series format).
+// Bold Prussian cobalt, deep botanical pine-emerald & bright vermilion-persimmon leadership,
+// whole nearest-neighbor Day-14 Office Noun on the front, tall vertical steel-plate Pacific coast on the back.
 // Zero dependencies. Pure ES module.
 
-export const NOTE_MM = { width: 156, height: 72, aspect: 156 / 72 };
-export const NOUN_DAY = 28;
+export const NOTE_MM = { width: 72, height: 156, aspect: 72 / 156 };
+export const NOUN_DAY = 14;
 export const MICROPRINT_TEXT =
   'thank you for looking this closely. may the rest of your day be an easy one.';
 
 export const ZONES = {
-  watermark: { u0: 0.055, u1: 0.275, v0: 0.125, v1: 0.625 },
-  ovi: { u0: 0.055, u1: 0.278, v0: 0.705, v1: 0.915 },
-  foil: { u0: 0.772, u1: 0.884, v0: 0.058, v1: 0.942 },
-  noun: { u0: 0.355, u1: 0.605, v0: 0.135, v1: 0.675 },
-  register: { u: 0.310, v: 0.178, r: 0.044 },
-  threadU: 0.655,
-  microprint: { u0: 0.292, u1: 0.742, v: 0.816, bandH: 0.016 },
-  uvCenter: { u: 0.50, v: 0.45 },
+  watermark:  { u0: 0.10,  u1: 0.61,  v0: 0.068, v1: 0.258 },
+  register:   { u:  0.79,  v:  0.162, r:  0.088 },
+  noun:       { u0: 0.145, u1: 0.725, v0: 0.315, v1: 0.585 },
+  foil:       { u0: 0.795, u1: 0.942, v0: 0.275, v1: 0.895 },
+  microprint: { u0: 0.085, u1: 0.755, v:  0.752, bandH: 0.011 },
+  ovi:        { u0: 0.085, u1: 0.745, v0: 0.795, v1: 0.930 },
+  threadU:    0.695,
+  uvCenter:   { u:  0.48,  v:  0.48 },
 };
 
-// Quiet European palette — warm cotton rag, calm Baltic sage, alabaster, Adriatic pine & cedar
+// Bold 2-deep + 1-bright European banknote ink leadership on warm unbleached cotton rag
 const PALETTE = {
-  paper: '#f4efe2',
-  paperWarm: '#f0e9d8',
-  fieldSage: '#dde6df',
-  fieldAlabaster: '#f6f1e6',
-  fieldOchre: '#e9decb',
-  fieldMist: '#e3ebea',
-  fieldSand: '#f3ede0',
-  inkPrimary: '#1c3840',      // Deep Adriatic slate-pine
-  inkSecondary: '#a65e3e',    // Warm coastal cedar-terracotta
-  inkSlate: '#426872',        // Muted sea-slate
-  inkBronze: '#756744',       // Antique olive-bronze
-  inkFaint: '#96a39e',        // Quiet structural hairline
-  oviEmerald: '#156f58',      // Botanical emerald base for OVI 2027
-  registerFront: '#b55d3b',   // Warm terracotta front register half
-  registerBack: '#1d5563',    // Deep Adriatic teal back register half
-  foilBase: '#e4dfd3',        // Pale silver-champagne foil base
-  uvGold: '#ffc44d',          // Nocturnal UV amber-gold
-  uvCyan: '#48f5cf',          // Nocturnal UV seafoam-cyan
-  uvSoftGold: '#ffd980',
-  fiberColors: ['#ff5e6c', '#3ef2d0', '#ffe45e'],
+  paper:          '#f6efe0', // Warm unbleached cotton rag
+  paperIvory:     '#f8f2e4', // Clean warm ivory portrait window
+  paperCream:     '#f2e9d6', // Subtle lower rag shade
+  cobaltDeep:     '#112d4e', // Deep Ink 1 — Deep Prussian Cobalt
+  cobaltField:    '#163a63', // Rich engraved architectural cobalt band
+  cobaltLathe:    '#1d4b7a', // Wave lathe-work mid-cobalt
+  cobaltHighlight:'#4a82b5', // Fine engraved highlight thread inside cobalt band
+  pineDeep:       '#0c4c3b', // Deep Ink 2 — Deep Botanical Pine-Emerald
+  pineMid:        '#146650', // Secondary botanical pine-emerald
+  vermilion:      '#e64c2e', // Bright Ink 3 — Bright Vermilion-Persimmon
+  vermilionSoft:  '#ee6d52', // Subtle vermilion tint for rays/rosette accents
+  registerFront:  '#e64c2e', // Front interlocking sun-over-waves compass
+  registerBack:   '#0d5263', // Back interlocking deep Prussian teal half
+  oviEmerald:     '#0c5c46', // Botanical pine-emerald face-on OVI base
+  oviCobalt:      '#1e4ed8', // Electric royal cobalt oblique OVI target
+  goldAccent:     '#c79a48', // Fine architectural gold accent
+  foilBase:       '#e4dfd2', // Pale silver-champagne foil base
+  uvGold:         '#ffd64a', // Blazing solar-gold UV astrolabe & moons
+  uvAmber:        '#ffd248', // Sweeping amber-gold lighthouse & constellation UV
+  uvCyan:         '#34ffda', // Electric seafoam-cyan Pacific tide & compass UV
+  uvBioCyan:      '#2cffd6', // Bioluminescent surf crests UV
+  uvCoral:        '#ff6040', // Vivid coral-vermilion UV 2027 & starbursts
+  fiberColors:    ['#ff5a68', '#36ffe0', '#ffe652'],
 };
 
-const FONT_SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
-const FONT_SANS = '"Helvetica Neue", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-const FONT_MONO = '"SFMono-Regular", ui-monospace, Menlo, Consolas, monospace';
+// Bundled local typefaces (zero Times fallback)
+const FONT_SERIF = "'Fraunces', Georgia, serif";
+const FONT_SANS  = "'Jost', sans-serif";
+const FONT_MONO  = "'Space Mono', monospace";
+
+// Architectural layout geometry in millimeters (72 x 156 mm)
+const BAND_COBALT_Y0 = 42.90;  // v = 0.275
+const BAND_COBALT_Y1 = 102.96; // v = 0.660
+const REGISTER_R_MM  = 5.65;   // Fits cleanly inside r = 0.088 * 72 = 6.336 mm & clears threadU
+const THREAD_W_MM    = 1.75;   // Authentic 1.75 mm embedded European security thread
 
 // ---------------------------------------------------------------------------
 // Deterministic PRNG & Math Utilities
@@ -88,7 +99,7 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function intaglioColor(height01, varnish01 = height01 * 0.82) {
+function intaglioColor(height01, varnish01 = height01 * 0.84) {
   const r = Math.round(clamp(height01, 0, 1) * 255);
   const g = Math.round(clamp(varnish01, 0, 1) * 255);
   return `rgb(${r},${g},${r})`;
@@ -106,33 +117,33 @@ function rectsOverlap(a, b) {
 }
 
 // ---------------------------------------------------------------------------
-// Deterministic UV Security Fibers (shared between uvFibersMap & 20x loupe)
+// Deterministic UV Security Fibers (160 crisp curved fibers across 72 x 156 mm)
 // ---------------------------------------------------------------------------
 
 const UV_FIBERS = (() => {
-  const rng = mulberry32(0x20270028);
+  const rng = mulberry32(0x20270014);
   const fibers = [];
-  const count = 95;
+  const count = 160;
   for (let i = 0; i < count; i++) {
-    const x0 = 5 + rng() * (NOTE_MM.width - 10);
-    const y0 = 4.5 + rng() * (NOTE_MM.height - 9);
-    const len = 2.5 + rng() * 3.5; // 2.5 - 6.0 mm
+    const x0 = 3.5 + rng() * (NOTE_MM.width - 7.0);
+    const y0 = 3.5 + rng() * (NOTE_MM.height - 7.0);
+    const len = 2.6 + rng() * 4.2; // 2.6 - 6.8 mm curved silk fibers
     const angle = rng() * Math.PI * 2;
-    const bend = (rng() - 0.5) * len * 0.72;
-    const bend2 = (rng() - 0.5) * len * 0.45;
+    const bend = (rng() - 0.5) * len * 0.78;
+    const bend2 = (rng() - 0.5) * len * 0.52;
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
     const nx = -dy;
     const ny = dx;
     const x1 = x0 + dx * len;
     const y1 = y0 + dy * len;
-    const cx1 = x0 + dx * len * 0.35 + nx * bend;
-    const cy1 = y0 + dy * len * 0.35 + ny * bend;
-    const cx2 = x0 + dx * len * 0.72 + nx * bend2;
-    const cy2 = y0 + dy * len * 0.72 + ny * bend2;
+    const cx1 = x0 + dx * len * 0.34 + nx * bend;
+    const cy1 = y0 + dy * len * 0.34 + ny * bend;
+    const cx2 = x0 + dx * len * 0.70 + nx * bend2;
+    const cy2 = y0 + dy * len * 0.70 + ny * bend2;
     const color = PALETTE.fiberColors[i % PALETTE.fiberColors.length];
-    const widthMm = 0.055 + rng() * 0.032;
-    const pad = 0.6;
+    const widthMm = 0.068 + rng() * 0.042;
+    const pad = 0.8;
     fibers.push({
       x0, y0, cx1, cy1, cx2, cy2, x1, y1, color, widthMm,
       box: {
@@ -156,11 +167,10 @@ function traceDigitPath(ctx, ch, x, y, w, h) {
   const py = (v) => y + v * h;
 
   if (ch === '0') {
-    // Taut architectural super-oval with optical stroke modulation (evenodd counter)
     const cx = 0.5;
     const cy = 0.5;
     const rx = 0.46;
-    const ry = 0.485;
+    const ry = 0.488;
     const k = 0.60;
     ctx.moveTo(px(cx), py(cy - ry));
     ctx.bezierCurveTo(px(cx + rx * k), py(cy - ry), px(cx + rx), py(cy - ry * k), px(cx + rx), py(cy));
@@ -169,8 +179,7 @@ function traceDigitPath(ctx, ch, x, y, w, h) {
     ctx.bezierCurveTo(px(cx - rx), py(cy - ry * k), px(cx - rx * k), py(cy - ry), px(cx), py(cy - ry));
     ctx.closePath();
 
-    // Inner counter (counter-clockwise for nonzero & evenodd compatibility)
-    const irx = 0.225;
+    const irx = 0.22;
     const iry = 0.305;
     const ik = 0.58;
     ctx.moveTo(px(cx), py(cy - iry));
@@ -183,39 +192,39 @@ function traceDigitPath(ctx, ch, x, y, w, h) {
   }
 
   if (ch === '2') {
-    ctx.moveTo(px(0.08), py(0.32));
-    ctx.bezierCurveTo(px(0.09), py(0.11), px(0.27), py(0.015), px(0.51), py(0.015));
-    ctx.bezierCurveTo(px(0.76), py(0.015), px(0.92), py(0.125), px(0.92), py(0.305));
-    ctx.bezierCurveTo(px(0.92), py(0.45), px(0.82), py(0.55), px(0.58), py(0.69));
-    ctx.bezierCurveTo(px(0.45), py(0.765), px(0.39), py(0.79), px(0.35), py(0.81));
-    ctx.lineTo(px(0.93), py(0.81));
-    ctx.lineTo(px(0.93), py(0.98));
-    ctx.lineTo(px(0.06), py(0.98));
-    ctx.lineTo(px(0.06), py(0.855));
-    ctx.bezierCurveTo(px(0.06), py(0.76), px(0.16), py(0.68), px(0.43), py(0.53));
-    ctx.bezierCurveTo(px(0.62), py(0.425), px(0.69), py(0.375), px(0.69), py(0.295));
-    ctx.bezierCurveTo(px(0.69), py(0.215), px(0.62), py(0.175), px(0.50), py(0.175));
-    ctx.bezierCurveTo(px(0.37), py(0.175), px(0.295), py(0.23), px(0.285), py(0.34));
-    ctx.lineTo(px(0.08), py(0.32));
+    ctx.moveTo(px(0.07), py(0.32));
+    ctx.bezierCurveTo(px(0.08), py(0.105), px(0.27), py(0.012), px(0.51), py(0.012));
+    ctx.bezierCurveTo(px(0.76), py(0.012), px(0.93), py(0.12), px(0.93), py(0.305));
+    ctx.bezierCurveTo(px(0.93), py(0.45), px(0.82), py(0.555), px(0.58), py(0.695));
+    ctx.bezierCurveTo(px(0.45), py(0.768), px(0.39), py(0.792), px(0.35), py(0.81));
+    ctx.lineTo(px(0.94), py(0.81));
+    ctx.lineTo(px(0.94), py(0.985));
+    ctx.lineTo(px(0.055), py(0.985));
+    ctx.lineTo(px(0.055), py(0.855));
+    ctx.bezierCurveTo(px(0.055), py(0.758), px(0.16), py(0.678), px(0.43), py(0.528));
+    ctx.bezierCurveTo(px(0.62), py(0.422), px(0.69), py(0.372), px(0.69), py(0.292));
+    ctx.bezierCurveTo(px(0.69), py(0.212), px(0.62), py(0.172), px(0.50), py(0.172));
+    ctx.bezierCurveTo(px(0.37), py(0.172), px(0.292), py(0.228), px(0.282), py(0.34));
+    ctx.lineTo(px(0.07), py(0.32));
     ctx.closePath();
     return;
   }
 
   if (ch === '7') {
-    ctx.moveTo(px(0.06), py(0.025));
-    ctx.lineTo(px(0.94), py(0.025));
-    ctx.lineTo(px(0.94), py(0.17));
-    ctx.bezierCurveTo(px(0.75), py(0.38), px(0.57), py(0.66), px(0.47), py(0.98));
-    ctx.lineTo(px(0.22), py(0.98));
-    ctx.bezierCurveTo(px(0.33), py(0.67), px(0.49), py(0.41), px(0.68), py(0.195));
-    ctx.lineTo(px(0.06), py(0.195));
+    ctx.moveTo(px(0.055), py(0.022));
+    ctx.lineTo(px(0.945), py(0.022));
+    ctx.lineTo(px(0.945), py(0.172));
+    ctx.bezierCurveTo(px(0.75), py(0.382), px(0.57), py(0.665), px(0.475), py(0.985));
+    ctx.lineTo(px(0.215), py(0.985));
+    ctx.bezierCurveTo(px(0.325), py(0.67), px(0.49), py(0.41), px(0.675), py(0.195));
+    ctx.lineTo(px(0.055), py(0.195));
     ctx.closePath();
   }
 }
 
 function trace2027(ctx, cx, cy, totalW, h) {
   const digits = ['2', '0', '2', '7'];
-  const gapRatio = 0.14;
+  const gapRatio = 0.13;
   const dw = totalW / (digits.length + (digits.length - 1) * gapRatio);
   const gap = dw * gapRatio;
   const x0 = cx - totalW * 0.5;
@@ -227,22 +236,22 @@ function trace2027(ctx, cx, cy, totalW, h) {
 }
 
 function computeOviColor(tiltX = 0, tiltY = 0) {
-  // Smooth optical shift from botanical emerald (#156f58) -> deep marine teal -> cobalt sapphire (#1d4ca6)
-  const shift = clamp(0.18 + tiltX * 0.58 + Math.abs(tiltY) * 0.42, 0, 1);
-  if (shift < 0.5) {
-    return mixRgb([21, 111, 88], [14, 108, 126], shift * 2);
+  // Smooth optical shift: deep botanical pine-emerald (#0c5c46) -> teal -> electric royal cobalt (#1e4ed8)
+  const shift = clamp(0.14 + Math.abs(tiltX) * 0.62 + Math.abs(tiltY) * 0.68 + tiltY * 0.25, 0, 1);
+  if (shift < 0.48) {
+    return mixRgb([12, 92, 70], [11, 108, 134], shift / 0.48);
   }
-  return mixRgb([14, 108, 126], [30, 76, 166], (shift - 0.5) * 2);
+  return mixRgb([11, 108, 134], [30, 78, 216], (shift - 0.48) / 0.52);
 }
 
 function drawEngraved2027(ctx, cx, cy, totalW, h, opts = {}) {
   const {
     mode = 'albedo', // 'albedo' | 'intaglio' | 'mask' | 'uv' | 'loupe'
     fill = PALETTE.oviEmerald,
-    outline = '#0f4a3c',
-    hatchColor = 'rgba(255, 252, 240, 0.24)',
-    hatchDark = 'rgba(10, 32, 34, 0.22)',
-    hatchStep = 0.28,
+    outline = '#07352a',
+    hatchColor = 'rgba(255, 250, 236, 0.26)',
+    hatchDark = 'rgba(6, 26, 28, 0.24)',
+    hatchStep = 0.36,
     lightX = -0.55,
     lightY = -0.75,
   } = opts;
@@ -255,28 +264,27 @@ function drawEngraved2027(ctx, cx, cy, totalW, h, opts = {}) {
   }
 
   if (mode === 'intaglio') {
-    // High-relief body + carved fine interior grooves + crisp raised edge
     ctx.save();
     trace2027(ctx, cx, cy, totalW, h);
-    ctx.fillStyle = intaglioColor(0.86, 0.94);
+    ctx.fillStyle = intaglioColor(0.88, 0.96);
     ctx.fill('evenodd');
     ctx.clip('evenodd');
     ctx.strokeStyle = intaglioColor(0.99, 1.0);
-    ctx.lineWidth = Math.max(0.08, hatchStep * 0.34);
+    ctx.lineWidth = Math.max(0.10, hatchStep * 0.32);
     const x0 = cx - totalW * 0.55;
     const y0 = cy - h * 0.55;
     const span = totalW + h;
     ctx.beginPath();
     for (let d = -h; d < span; d += hatchStep) {
       ctx.moveTo(x0 + d, y0);
-      ctx.lineTo(x0 + d - h * 0.55, y0 + h * 1.12);
+      ctx.lineTo(x0 + d - h * 0.52, y0 + h * 1.12);
     }
     ctx.stroke();
     ctx.restore();
 
     trace2027(ctx, cx, cy, totalW, h);
-    ctx.strokeStyle = intaglioColor(0.98, 0.96);
-    ctx.lineWidth = Math.max(0.14, h * 0.018);
+    ctx.strokeStyle = intaglioColor(0.99, 0.98);
+    ctx.lineWidth = Math.max(0.16, h * 0.016);
     ctx.stroke();
     return;
   }
@@ -285,32 +293,30 @@ function drawEngraved2027(ctx, cx, cy, totalW, h, opts = {}) {
     ctx.save();
     trace2027(ctx, cx, cy, totalW, h);
     ctx.strokeStyle = fill;
-    ctx.lineWidth = Math.max(0.16, h * 0.032);
+    ctx.lineWidth = Math.max(0.28, h * 0.032);
     ctx.stroke();
     ctx.clip('evenodd');
     ctx.strokeStyle = fill;
-    ctx.lineWidth = Math.max(0.09, hatchStep * 0.28);
+    ctx.lineWidth = Math.max(0.14, hatchStep * 0.30);
     const x0 = cx - totalW * 0.55;
     const y0 = cy - h * 0.55;
     const span = totalW + h;
     ctx.beginPath();
-    for (let d = -h; d < span; d += hatchStep * 1.35) {
+    for (let d = -h; d < span; d += hatchStep * 1.4) {
       ctx.moveTo(x0 + d, y0);
-      ctx.lineTo(x0 + d - h * 0.5, y0 + h * 1.12);
+      ctx.lineTo(x0 + d - h * 0.50, y0 + h * 1.12);
     }
     ctx.stroke();
     ctx.restore();
     return;
   }
 
-  // 'albedo' or 'loupe'
   const isLoupe = mode === 'loupe';
   if (isLoupe) {
-    // Tactile cast micro-shadow beneath raised OVI ink
     ctx.save();
     ctx.translate(-lightX * 0.09, -lightY * 0.09);
     trace2027(ctx, cx, cy, totalW, h);
-    ctx.fillStyle = 'rgba(12, 22, 24, 0.24)';
+    ctx.fillStyle = 'rgba(10, 20, 26, 0.26)';
     ctx.fill('evenodd');
     ctx.restore();
   }
@@ -321,8 +327,7 @@ function drawEngraved2027(ctx, cx, cy, totalW, h, opts = {}) {
   ctx.fill('evenodd');
   ctx.clip('evenodd');
 
-  // Fine engraved parallel burin lines inside the numeral body
-  const step = isLoupe ? 0.16 : hatchStep;
+  const step = isLoupe ? 0.18 : hatchStep;
   const x0 = cx - totalW * 0.55;
   const y0 = cy - h * 0.55;
   const span = totalW + h;
@@ -330,23 +335,21 @@ function drawEngraved2027(ctx, cx, cy, totalW, h, opts = {}) {
   ctx.beginPath();
   for (let d = -h; d < span; d += step) {
     ctx.moveTo(x0 + d, y0);
-    ctx.lineTo(x0 + d - h * 0.55, y0 + h * 1.12);
+    ctx.lineTo(x0 + d - h * 0.52, y0 + h * 1.12);
   }
   ctx.strokeStyle = hatchColor;
-  ctx.lineWidth = step * 0.30;
+  ctx.lineWidth = step * 0.28;
   ctx.stroke();
 
-  // Secondary subtle counter-ridge shadow line
   ctx.beginPath();
   for (let d = -h + step * 0.45; d < span; d += step) {
     ctx.moveTo(x0 + d, y0);
-    ctx.lineTo(x0 + d - h * 0.55, y0 + h * 1.12);
+    ctx.lineTo(x0 + d - h * 0.52, y0 + h * 1.12);
   }
   ctx.strokeStyle = hatchDark;
   ctx.lineWidth = step * 0.22;
   ctx.stroke();
 
-  // Subtle metallic satin sheen band when tilted in loupe
   if (isLoupe) {
     const grad = ctx.createLinearGradient(
       cx - totalW * 0.5,
@@ -355,25 +358,24 @@ function drawEngraved2027(ctx, cx, cy, totalW, h, opts = {}) {
       cy + h * 0.5
     );
     grad.addColorStop(0, 'rgba(255,255,255,0.0)');
-    grad.addColorStop(0.45, 'rgba(255,255,255,0.22)');
-    grad.addColorStop(0.55, 'rgba(180,255,245,0.12)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.24)');
+    grad.addColorStop(0.55, 'rgba(170,245,255,0.16)');
     grad.addColorStop(1, 'rgba(0,0,0,0.08)');
     ctx.fillStyle = grad;
     ctx.fillRect(cx - totalW * 0.6, cy - h * 0.6, totalW * 1.2, h * 1.2);
   }
   ctx.restore();
 
-  // Crisp outer burin outline
   trace2027(ctx, cx, cy, totalW, h);
   ctx.strokeStyle = outline;
-  ctx.lineWidth = Math.max(0.11, h * 0.015);
+  ctx.lineWidth = Math.max(0.13, h * 0.015);
   ctx.stroke();
 
   if (isLoupe) {
     ctx.save();
     ctx.translate(lightX * 0.04, lightY * 0.04);
     trace2027(ctx, cx, cy, totalW, h);
-    ctx.strokeStyle = 'rgba(255, 252, 238, 0.30)';
+    ctx.strokeStyle = 'rgba(255, 252, 238, 0.32)';
     ctx.lineWidth = 0.06;
     ctx.stroke();
     ctx.restore();
@@ -381,27 +383,34 @@ function drawEngraved2027(ctx, cx, cy, totalW, h, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Mathematical Guilloché, Lathe-Work & Architectural Borders
+// Mathematical Guilloché, Lathe-Work & Architectural Borders (72 x 156 mm)
 // ---------------------------------------------------------------------------
 
-function drawBorderBraid(ctx, { intaglio = false, color = PALETTE.inkPrimary, accent = PALETTE.inkSlate, viewBox = null } = {}) {
-  const x0 = 4.6;
-  const x1 = NOTE_MM.width - 4.6;
-  const y0 = 4.6;
-  const y1 = NOTE_MM.height - 4.6;
+function drawBorderBraid(ctx, {
+  intaglio = false,
+  color = PALETTE.cobaltDeep,
+  accent = PALETTE.pineDeep,
+  bright = PALETTE.vermilion,
+  viewBox = null,
+} = {}) {
+  const x0 = 3.2;
+  const x1 = NOTE_MM.width - 3.2;  // 68.8
+  const y0 = 3.2;
+  const y1 = NOTE_MM.height - 3.2; // 152.8
 
-  // Outer & inner crisp guard hairlines
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'miter';
-  ctx.strokeStyle = intaglio ? intaglioColor(0.74, 0.68) : color;
-  ctx.lineWidth = 0.18;
-  ctx.strokeRect(x0 - 0.95, y0 - 0.95, (x1 - x0) + 1.9, (y1 - y0) + 1.9);
 
-  ctx.strokeStyle = intaglio ? intaglioColor(0.52, 0.48) : accent;
+  // Crisp outer architectural frame
+  ctx.strokeStyle = intaglio ? intaglioColor(0.78, 0.72) : color;
+  ctx.lineWidth = 0.22;
+  ctx.strokeRect(x0 - 0.85, y0 - 0.85, (x1 - x0) + 1.7, (y1 - y0) + 1.7);
+
+  // Inner companion hairline
+  ctx.strokeStyle = intaglio ? intaglioColor(0.56, 0.52) : accent;
   ctx.lineWidth = 0.11;
-  ctx.strokeRect(x0 + 0.95, y0 + 0.95, (x1 - x0) - 1.9, (y1 - y0) - 1.9);
+  ctx.strokeRect(x0 + 0.85, y0 + 0.85, (x1 - x0) - 1.7, (y1 - y0) - 1.7);
 
-  // 3 interwoven sinusoidal strands along a straight segment
   const drawStrandSegment = (ax, ay, bx, by, freqPerMm, amp) => {
     const segBox = {
       x0: Math.min(ax, bx) - amp - 1,
@@ -416,9 +425,8 @@ function drawBorderBraid(ctx, { intaglio = false, color = PALETTE.inkPrimary, ac
     const uy = (by - ay) / len;
     const nx = -uy;
     const ny = ux;
-    const stepMm = viewBox ? 0.14 : 0.36;
+    const stepMm = viewBox ? 0.14 : 0.38;
 
-    // Clip loop range to visible viewBox if magnifying
     let sStart = 0;
     let sEnd = len;
     if (viewBox) {
@@ -453,33 +461,33 @@ function drawBorderBraid(ctx, { intaglio = false, color = PALETTE.inkPrimary, ac
         }
       }
       ctx.strokeStyle = intaglio
-        ? intaglioColor(strand === 0 ? 0.68 : 0.54, 0.58)
+        ? intaglioColor(strand === 0 ? 0.72 : 0.56, 0.62)
         : strand === 0
           ? color
           : strand === 1
             ? accent
-            : PALETTE.inkBronze;
-      ctx.lineWidth = strand === 0 ? 0.115 : 0.088;
+            : bright;
+      ctx.lineWidth = strand === 0 ? 0.115 : 0.085;
       ctx.stroke();
     }
   };
 
-  const cInset = 5.6;
-  drawStrandSegment(x0 + cInset, y0, x1 - cInset, y0, 0.42, 0.56);
-  drawStrandSegment(x0 + cInset, y1, x1 - cInset, y1, 0.42, 0.56);
-  drawStrandSegment(x0, y0 + cInset, x0, y1 - cInset, 0.42, 0.56);
-  drawStrandSegment(x1, y0 + cInset, x1, y1 - cInset, 0.42, 0.56);
+  const cInset = 4.2;
+  drawStrandSegment(x0 + cInset, y0, x1 - cInset, y0, 0.44, 0.48);
+  drawStrandSegment(x0 + cInset, y1, x1 - cInset, y1, 0.44, 0.48);
+  drawStrandSegment(x0, y0 + cInset, x0, y1 - cInset, 0.44, 0.48);
+  drawStrandSegment(x1, y0 + cInset, x1, y1 - cInset, 0.44, 0.48);
 
-  // Corner tabs with fine diagonal anti-counterfeit ruling tint
+  // Compact European corner ruling tabs with bright vermilion diamond accents
+  const sz = 4.5;
   const corners = [
-    [x0 - 0.95, y0 - 0.95],
-    [x1 + 0.95 - 6.2, y0 - 0.95],
-    [x0 - 0.95, y1 + 0.95 - 6.2],
-    [x1 + 0.95 - 6.2, y1 + 0.95 - 6.2],
+    [x0 - 0.85, y0 - 0.85],
+    [x1 + 0.85 - sz, y0 - 0.85],
+    [x0 - 0.85, y1 + 0.85 - sz],
+    [x1 + 0.85 - sz, y1 + 0.85 - sz],
   ];
   for (let i = 0; i < corners.length; i++) {
     const [cx0, cy0] = corners[i];
-    const sz = 6.2;
     if (viewBox && !rectsOverlap({ x0: cx0, y0: cy0, x1: cx0 + sz, y1: cy0 + sz }, viewBox)) continue;
 
     ctx.save();
@@ -487,49 +495,60 @@ function drawBorderBraid(ctx, { intaglio = false, color = PALETTE.inkPrimary, ac
     ctx.rect(cx0, cy0, sz, sz);
     ctx.clip();
 
+    if (!intaglio) {
+      ctx.fillStyle = PALETTE.paper;
+      ctx.fillRect(cx0, cy0, sz, sz);
+    }
     ctx.beginPath();
-    const step = 0.42;
-    for (let d = -sz; d <= sz * 2; d += step) {
+    for (let d = -sz; d <= sz * 2; d += 0.40) {
       ctx.moveTo(cx0 + d, cy0);
       ctx.lineTo(cx0 + d - sz, cy0 + sz);
     }
-    ctx.strokeStyle = intaglio ? intaglioColor(0.32, 0.30) : 'rgba(66, 104, 114, 0.28)';
-    ctx.lineWidth = 0.075;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.36, 0.32) : 'rgba(17, 45, 78, 0.24)';
+    ctx.lineWidth = 0.07;
     ctx.stroke();
     ctx.restore();
 
-    ctx.strokeStyle = intaglio ? intaglioColor(0.70, 0.65) : color;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.76, 0.70) : color;
     ctx.lineWidth = 0.14;
     ctx.strokeRect(cx0, cy0, sz, sz);
 
-    // Small crisp geometric diamond inside each corner tab
     const mcx = cx0 + sz * 0.5;
     const mcy = cy0 + sz * 0.5;
     ctx.beginPath();
-    ctx.moveTo(mcx, mcy - 1.65);
-    ctx.lineTo(mcx + 1.65, mcy);
-    ctx.lineTo(mcx, mcy + 1.65);
-    ctx.lineTo(mcx - 1.65, mcy);
+    ctx.moveTo(mcx, mcy - 1.25);
+    ctx.lineTo(mcx + 1.25, mcy);
+    ctx.lineTo(mcx, mcy + 1.25);
+    ctx.lineTo(mcx - 1.25, mcy);
     ctx.closePath();
-    ctx.strokeStyle = intaglio ? intaglioColor(0.75, 0.72) : accent;
-    ctx.lineWidth = 0.13;
-    ctx.stroke();
+    ctx.fillStyle = intaglio ? intaglioColor(0.80, 0.76) : bright;
+    ctx.fill();
   }
 }
 
-function drawLatheBand(ctx, x0, x1, cy, amp, { threads = 7, intaglio = false, color = PALETTE.inkSlate, alpha = 0.44, viewBox = null } = {}) {
-  const box = { x0: x0 - 1, y0: cy - amp - 0.5, x1: x1 + 1, y1: cy + amp + 0.5 };
+function drawLatheBand(ctx, x0, x1, cy, amp, {
+  threads = 7,
+  intaglio = false,
+  color = PALETTE.cobaltLathe,
+  accentColor = null,
+  alpha = 0.52,
+  lineWidth = 0.088,
+  freq1 = 0.68,
+  freq2 = 1.85,
+  relief = 0.46,
+  viewBox = null,
+} = {}) {
+  const box = { x0: x0 - 1, y0: cy - amp - 0.6, x1: x1 + 1, y1: cy + amp + 0.6 };
   if (viewBox && !rectsOverlap(box, viewBox)) return;
 
   const xs = viewBox ? clamp(viewBox.x0 - 0.8, x0, x1) : x0;
   const xe = viewBox ? clamp(viewBox.x1 + 0.8, x0, x1) : x1;
   if (xe <= xs) return;
 
-  const step = viewBox ? 0.16 : 0.42;
+  const step = viewBox ? 0.14 : 0.36;
   ctx.save();
   if (!intaglio) ctx.globalAlpha = alpha;
-  ctx.strokeStyle = intaglio ? intaglioColor(0.42, 0.38) : color;
-  ctx.lineWidth = 0.082;
+  ctx.lineWidth = lineWidth;
 
   for (let t = 0; t < threads; t++) {
     const phi = (t / threads) * Math.PI * 2;
@@ -537,12 +556,12 @@ function drawLatheBand(ctx, x0, x1, cy, amp, { threads = 7, intaglio = false, co
     let first = true;
     for (let x = xs; x <= xe + step * 0.5; x += step) {
       const xc = x > xe ? xe : x;
-      const u = (xc - x0) / (x1 - x0);
+      const u = (xc - x0) / Math.max(1e-4, x1 - x0);
       const env = Math.sin(u * Math.PI);
       const wave =
-        Math.sin(xc * 0.72 + phi) * 0.62 +
-        Math.sin(xc * 1.95 - phi * 1.5) * 0.38;
-      const y = cy + wave * amp * (0.35 + 0.65 * env);
+        Math.sin(xc * freq1 + phi) * 0.64 +
+        Math.sin(xc * freq2 - phi * 1.45) * 0.36;
+      const y = cy + wave * amp * (0.38 + 0.62 * env);
       if (first) {
         ctx.moveTo(xc, y);
         first = false;
@@ -550,6 +569,11 @@ function drawLatheBand(ctx, x0, x1, cy, amp, { threads = 7, intaglio = false, co
         ctx.lineTo(xc, y);
       }
     }
+    ctx.strokeStyle = intaglio
+      ? intaglioColor(relief + (t % 2) * 0.08, relief * 0.92)
+      : accentColor && t % 3 === 0
+        ? accentColor
+        : color;
     ctx.stroke();
   }
   ctx.restore();
@@ -558,11 +582,11 @@ function drawLatheBand(ctx, x0, x1, cy, amp, { threads = 7, intaglio = false, co
 function drawGuillocheRosette(ctx, cx, cy, outerR, {
   intaglio = false,
   layers = [
-    { lobes: 18, rInner: 0.72, dRatio: 0.25, color: PALETTE.inkSlate, alpha: 0.36, lw: 0.085, phase: 0 },
-    { lobes: 24, rInner: 0.82, dRatio: 0.16, color: PALETTE.inkBronze, alpha: 0.30, lw: 0.075, phase: 0.14 },
-    { lobes: 12, rInner: 0.62, dRatio: 0.20, color: PALETTE.inkPrimary, alpha: 0.22, lw: 0.075, phase: 0.28 },
+    { lobes: 18, rInner: 0.74, dRatio: 0.24, color: PALETTE.cobaltHighlight, alpha: 0.44, lw: 0.095, phase: 0 },
+    { lobes: 24, rInner: 0.84, dRatio: 0.15, color: PALETTE.vermilion, alpha: 0.42, lw: 0.088, phase: 0.14 },
+    { lobes: 12, rInner: 0.64, dRatio: 0.20, color: PALETTE.goldAccent, alpha: 0.34, lw: 0.080, phase: 0.28 },
   ],
-  clearHole = null, // optional { type: 'rect', x, y, w, h } or { type: 'circle', r }
+  clearHole = null,
   viewBox = null,
 } = {}) {
   const box = { x0: cx - outerR - 1, y0: cy - outerR - 1, x1: cx + outerR + 1, y1: cy + outerR + 1 };
@@ -570,7 +594,6 @@ function drawGuillocheRosette(ctx, cx, cy, outerR, {
 
   ctx.save();
   if (clearHole) {
-    // Even-odd clip outside the inner clear hole so Noun or numeral stays 100% uncluttered
     ctx.beginPath();
     ctx.rect(cx - outerR - 3, cy - outerR - 3, (outerR + 3) * 2, (outerR + 3) * 2);
     if (clearHole.type === 'rect') {
@@ -598,7 +621,7 @@ function drawGuillocheRosette(ctx, cx, cy, outerR, {
     }
     ctx.closePath();
     ctx.globalAlpha = intaglio ? 1 : L.alpha;
-    ctx.strokeStyle = intaglio ? intaglioColor(0.36 + i * 0.06, 0.34) : L.color;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.44 + i * 0.07, 0.42) : L.color;
     ctx.lineWidth = L.lw;
     ctx.stroke();
   }
@@ -606,14 +629,14 @@ function drawGuillocheRosette(ctx, cx, cy, outerR, {
 }
 
 // ---------------------------------------------------------------------------
-// Whole Real Office Noun (Flat, Square, Nearest-Neighbor, Uncropped, Uncovered)
+// Whole Real Day-14 Office Noun (Flat, Square, Nearest-Neighbor, Uncropped, Uncovered)
 // ---------------------------------------------------------------------------
 
 function getNounFrameGeom() {
-  const cx = (ZONES.noun.u0 + ZONES.noun.u1) * 0.5 * NOTE_MM.width;  // 74.88 mm
-  const cy = (ZONES.noun.v0 + ZONES.noun.v1) * 0.5 * NOTE_MM.height; // 29.16 mm
-  const nounMm = 31.68; // ~32 mm square -> 0.99 mm per pixel, leaves 2.8 mm quiet margin inside frame
-  const frameMm = 37.2;
+  const cx = (ZONES.noun.u0 + ZONES.noun.u1) * 0.5 * NOTE_MM.width;  // 31.32 mm
+  const cy = (ZONES.noun.v0 + ZONES.noun.v1) * 0.5 * NOTE_MM.height; // 70.20 mm
+  const nounMm = 34.4;   // ~34.4 mm square inside crisp 40.4 mm warm ivory chamfered window
+  const frameMm = 40.4;
   return { cx, cy, nounMm, frameMm };
 }
 
@@ -635,35 +658,40 @@ function drawOctagonalFrame(ctx, cx, cy, sizeMm, chamferMm) {
 function drawNounPortraitFrame(ctx, { intaglio = false, viewBox = null } = {}) {
   const { cx, cy, frameMm } = getNounFrameGeom();
   const half = frameMm * 0.5;
-  if (viewBox && !rectsOverlap({ x0: cx - half - 2, y0: cy - half - 2, x1: cx + half + 2, y1: cy + half + 2 }, viewBox)) {
+  if (viewBox && !rectsOverlap({ x0: cx - half - 3, y0: cy - half - 3, x1: cx + half + 3, y1: cy + half + 3 }, viewBox)) {
     return;
   }
 
-  // Calm Baltic sea-mist portrait field behind the whole Office Noun (never obscures pixels, gives crisp contrast)
+  // Crisp warm ivory portrait window (#f8f2e4) so vivid chestnut/coral/cobalt Day-14 Noun POPS off Prussian blue!
   if (!intaglio) {
-    drawOctagonalFrame(ctx, cx, cy, frameMm - 1.35, 2.2);
-    ctx.fillStyle = '#dde5e2';
+    // Thin warm cotton reserve collar around frame for surgical edge separation against deep Prussian cobalt
+    drawOctagonalFrame(ctx, cx, cy, frameMm + 1.5, 3.3);
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fill();
+
+    drawOctagonalFrame(ctx, cx, cy, frameMm - 1.25, 2.5);
+    ctx.fillStyle = PALETTE.paperIvory;
     ctx.fill();
   }
 
-  // Outer understated double-hairline chamfered European portrait frame
-  drawOctagonalFrame(ctx, cx, cy, frameMm, 2.6);
-  ctx.strokeStyle = intaglio ? intaglioColor(0.68, 0.64) : PALETTE.inkPrimary;
-  ctx.lineWidth = 0.22;
+  // Outer bold Prussian cobalt chamfered architectural frame
+  drawOctagonalFrame(ctx, cx, cy, frameMm, 2.9);
+  ctx.strokeStyle = intaglio ? intaglioColor(0.76, 0.72) : PALETTE.cobaltDeep;
+  ctx.lineWidth = 0.28;
   ctx.stroke();
 
-  drawOctagonalFrame(ctx, cx, cy, frameMm - 1.35, 2.2);
-  ctx.strokeStyle = intaglio ? intaglioColor(0.48, 0.45) : PALETTE.inkSlate;
-  ctx.lineWidth = 0.11;
-  ctx.stroke();
-
-  // Tiny engraved corner registration ticks outside the frame
-  const tickR = half + 0.9;
-  const tickLen = 1.1;
-  ctx.strokeStyle = intaglio ? intaglioColor(0.60, 0.55) : PALETTE.inkBronze;
+  // Inner bright vermilion-persimmon hairline accent frame
+  drawOctagonalFrame(ctx, cx, cy, frameMm - 1.25, 2.5);
+  ctx.strokeStyle = intaglio ? intaglioColor(0.56, 0.52) : PALETTE.vermilion;
   ctx.lineWidth = 0.14;
+  ctx.stroke();
+
+  // Outer cardinal engraved registration ticks in warm gold/vermilion
+  const tickR = half + 1.35;
+  const tickLen = 1.25;
+  ctx.strokeStyle = intaglio ? intaglioColor(0.68, 0.64) : PALETTE.vermilion;
+  ctx.lineWidth = 0.18;
   ctx.beginPath();
-  // Top, bottom, left, right mid-ticks
   ctx.moveTo(cx, cy - tickR); ctx.lineTo(cx, cy - tickR - tickLen);
   ctx.moveTo(cx, cy + tickR); ctx.lineTo(cx, cy + tickR + tickLen);
   ctx.moveTo(cx - tickR, cy); ctx.lineTo(cx - tickR - tickLen, cy);
@@ -675,7 +703,7 @@ function drawNounWholeNearest(ctx, noun, {
   targetWidthPx = null,
   targetHeightPx = null,
   intaglio = false,
-  loupeTransform = null, // { centerX, centerY, pxPerMm, size, lightX, lightY }
+  loupeTransform = null, // { centerX, centerY, pxPerMm, size, lightX, lightY, baseTransform, rotationRad }
 } = {}) {
   if (!noun || !noun.grid) return;
   const grid = noun.grid;
@@ -683,13 +711,21 @@ function drawNounWholeNearest(ctx, noun, {
   const { cx, cy, nounMm } = getNounFrameGeom();
 
   if (loupeTransform) {
-    // Direct nearest-neighbor square drawing in 20x loupe
-    const { centerX, centerY, pxPerMm, size, lightX = -0.55, lightY = -0.75, baseTransform = null } = loupeTransform;
+    const {
+      centerX,
+      centerY,
+      pxPerMm,
+      size,
+      lightX = -0.55,
+      lightY = -0.75,
+      baseTransform = null,
+      rotationRad = 0,
+    } = loupeTransform;
     const x0Mm = cx - nounMm * 0.5;
     const y0Mm = cy - nounMm * 0.5;
     const cellMm = nounMm / N;
 
-    const halfSpan = (size * 0.5) / pxPerMm;
+    const halfSpan = (size * 0.72) / pxPerMm;
     if (
       x0Mm + nounMm < centerX - halfSpan ||
       x0Mm > centerX + halfSpan ||
@@ -699,6 +735,45 @@ function drawNounWholeNearest(ctx, noun, {
       return;
     }
 
+    // If rotated inside loupe, draw directly in millimeter space with crisp nearest-neighbor disabled smoothing
+    if (Math.abs(rotationRad) > 1e-4) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const shX = -lightX * cellMm * 0.04;
+      const shY = -lightY * cellMm * 0.04;
+      ctx.fillStyle = 'rgba(14, 22, 34, 0.14)';
+      for (let r = 0; r < N; r++) {
+        const row = grid[r];
+        const py = y0Mm + r * cellMm;
+        for (let c = 0; c < N; ) {
+          const col = row[c];
+          let end = c + 1;
+          while (col && end < N && row[end] === col) end++;
+          if (col) {
+            ctx.fillRect(x0Mm + c * cellMm + shX, py + shY, (end - c) * cellMm, cellMm);
+          }
+          c = end;
+        }
+      }
+      for (let r = 0; r < N; r++) {
+        const row = grid[r];
+        const py = y0Mm + r * cellMm;
+        for (let c = 0; c < N; ) {
+          const col = row[c];
+          let end = c + 1;
+          while (col && end < N && row[end] === col) end++;
+          if (col) {
+            ctx.fillStyle = col;
+            ctx.fillRect(x0Mm + c * cellMm, py, (end - c) * cellMm + 0.002, cellMm + 0.002);
+          }
+          c = end;
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Upright 20x loupe: exact integer pixel cell snapping
     ctx.save();
     if (baseTransform) {
       ctx.setTransform(baseTransform);
@@ -710,10 +785,9 @@ function drawNounWholeNearest(ctx, noun, {
     const originX = Math.round(size * 0.5 + (x0Mm - centerX) * pxPerMm);
     const originY = Math.round(size * 0.5 + (y0Mm - centerY) * pxPerMm);
 
-    // Subtle silkscreen relief shadow under non-null pixel cells
     const shX = Math.round(-lightX * Math.max(1, cellPx * 0.04));
     const shY = Math.round(-lightY * Math.max(1, cellPx * 0.04));
-    ctx.fillStyle = 'rgba(20, 26, 28, 0.14)';
+    ctx.fillStyle = 'rgba(14, 22, 34, 0.14)';
     for (let r = 0; r < N; r++) {
       const row = grid[r];
       const py = originY + r * cellPx;
@@ -726,7 +800,6 @@ function drawNounWholeNearest(ctx, noun, {
       }
     }
 
-    // Crisp flat square nearest-neighbor Noun pixels (run-length merged per row for zero seams)
     for (let r = 0; r < N; r++) {
       const row = grid[r];
       const py = originY + r * cellPx;
@@ -750,10 +823,10 @@ function drawNounWholeNearest(ctx, noun, {
     return;
   }
 
-  // Texture / fallback pass: exact whole-number integer pixel cell scaling!
+  // Texture pass: exact whole-number integer pixel cell scaling (flat, square, nearest-neighbor)
   const scaleX = targetWidthPx / NOTE_MM.width;
   const scaleY = targetHeightPx / NOTE_MM.height;
-  const cellPx = Math.max(1, Math.floor((nounMm * scaleX) / N));
+  const cellPx = Math.max(1, Math.floor((nounMm * Math.min(scaleX, scaleY)) / N));
   const totalPx = cellPx * N;
   const startX = Math.round(cx * scaleX - totalPx * 0.5);
   const startY = Math.round(cy * scaleY - totalPx * 0.5);
@@ -769,12 +842,7 @@ function drawNounWholeNearest(ctx, noun, {
       let end = c + 1;
       while (col && end < N && row[end] === col) end++;
       if (col) {
-        if (intaglio) {
-          // Flat matte lithographic ink presence so crisp square Noun pixels never sparkle obliquely
-          ctx.fillStyle = intaglioColor(0.14, 0.06);
-        } else {
-          ctx.fillStyle = col;
-        }
+        ctx.fillStyle = intaglio ? intaglioColor(0.14, 0.06) : col;
         ctx.fillRect(startX + c * cellPx, startY + r * cellPx, (end - c) * cellPx, cellPx);
       }
       c = end;
@@ -785,9 +853,8 @@ function drawNounWholeNearest(ctx, noun, {
 
 // ---------------------------------------------------------------------------
 // See-Through Register Mark (Sun-over-Waves Compass — Interlocking Halves)
-// Front half at (ZONES.register.u, ZONES.register.v)
-// Back half at (1 - ZONES.register.u, ZONES.register.v) with local X mirrored (-1, 1)
-// so when viewed in transmitted light (u_back = 1 - u_front) both halves snap into ONE emblem!
+// Front half at (u = 0.79, v = 0.162) in bright vermilion (#e64c2e)
+// Back half at (u = 0.21, v = 0.162) mirrored in local X in deep Prussian teal (#0d5263)
 // ---------------------------------------------------------------------------
 
 function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
@@ -802,7 +869,7 @@ function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
 
   let ink = isFront ? PALETTE.registerFront : PALETTE.registerBack;
   if (mode === 'mask') ink = '#0000ff';
-  else if (mode === 'intaglio') ink = intaglioColor(0.68, 0.62);
+  else if (mode === 'intaglio') ink = intaglioColor(0.72, 0.66);
 
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = ink;
@@ -814,18 +881,16 @@ function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
   const sunR = R * 0.34;
   const outerRingR = R * 0.88;
 
-  // 1. Outer diamond border segments (upper-left on front, lower-right on back)
-  ctx.lineWidth = Math.max(0.16, R * 0.048);
+  // 1. Interlocking outer diamond compass border
+  ctx.lineWidth = Math.max(0.18, R * 0.050);
   ctx.beginPath();
   if (isFront) {
-    // Top-left & upper-right-top segments + left apex
     ctx.moveTo(0, -R);
     ctx.lineTo(-R, 0);
     ctx.lineTo(-R * 0.56, R * 0.44);
     ctx.moveTo(0, -R);
     ctx.lineTo(R * 0.44, -R * 0.56);
   } else {
-    // Bottom-right & lower-left-bottom segments + right apex
     ctx.moveTo(R * 0.44, -R * 0.56);
     ctx.lineTo(R, 0);
     ctx.lineTo(0, R);
@@ -833,8 +898,8 @@ function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
   }
   ctx.stroke();
 
-  // 2. Interlocking circular compass ring (alternating 45-degree arcs)
-  ctx.lineWidth = Math.max(0.12, R * 0.036);
+  // 2. Alternating 45-degree circular azimuth ring arcs
+  ctx.lineWidth = Math.max(0.14, R * 0.038);
   for (let i = 0; i < 8; i++) {
     if ((i % 2 === 0) !== isFront) continue;
     const a0 = (i * Math.PI) / 4 + 0.05;
@@ -844,13 +909,13 @@ function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
     ctx.stroke();
   }
 
-  // 3. Alternating 8 compass rays (front = 0,2,4,6; back = 1,3,5,7)
+  // 3. Alternating 8 compass star rays
   for (let i = 0; i < 8; i++) {
     if ((i % 2 === 0) !== isFront) continue;
     const ang = (i * Math.PI) / 4 - Math.PI * 0.5;
     const r0 = sunR * 1.18;
-    const r1 = (i % 2 === 0 ? R * 0.80 : R * 0.72);
-    const halfW = 0.11;
+    const r1 = (i % 2 === 0 ? R * 0.82 : R * 0.74);
+    const halfW = 0.115;
     ctx.beginPath();
     ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
     ctx.lineTo(Math.cos(ang - halfW) * r0, Math.sin(ang - halfW) * r0);
@@ -859,7 +924,7 @@ function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
     ctx.fill();
   }
 
-  // 4. Central sun disk split into upper sun arc (front) & lower sun arc (back)
+  // 4. Split central sun disc (upper half front, lower half back)
   ctx.beginPath();
   if (isFront) {
     ctx.arc(0, -R * 0.04, sunR, Math.PI, 0, false);
@@ -870,8 +935,8 @@ function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
   }
   ctx.fill();
 
-  // 5. Ocean swell arcs below the sun (left-hand swells on front, right-hand swells on back)
-  ctx.lineWidth = Math.max(0.14, R * 0.042);
+  // 5. Interlocking ocean swell arcs below the sun
+  ctx.lineWidth = Math.max(0.16, R * 0.044);
   for (let row = 0; row < 2; row++) {
     const wy = R * (0.24 + row * 0.20);
     const span = R * (0.56 - row * 0.14);
@@ -890,23 +955,23 @@ function drawRegisterHalf(ctx, cx, cy, rVisualMm, half, {
 }
 
 // ---------------------------------------------------------------------------
-// Foil Strip Silhouette & Holographic Sunrise-Over-Hills Micro-Grooves (Front)
+// Tall Scalloped European Kinegram Foil Strip (Front — ZONES.foil)
+// x = 57.24..67.82 mm, y = 42.90..139.62 mm (96.72 mm tall)
 // ---------------------------------------------------------------------------
 
 function traceFoilPath(ctx) {
-  const x0 = ZONES.foil.u0 * NOTE_MM.width;  // 120.43 mm
-  const x1 = ZONES.foil.u1 * NOTE_MM.width;  // 137.90 mm
-  const y0 = ZONES.foil.v0 * NOTE_MM.height; // 4.18 mm
-  const y1 = ZONES.foil.v1 * NOTE_MM.height; // 67.82 mm
-  const teeth = 16;
+  const x0 = ZONES.foil.u0 * NOTE_MM.width;  // 57.24 mm
+  const x1 = ZONES.foil.u1 * NOTE_MM.width;  // 67.82 mm
+  const y0 = ZONES.foil.v0 * NOTE_MM.height; // 42.90 mm
+  const y1 = ZONES.foil.v1 * NOTE_MM.height; // 139.62 mm
+  const teeth = 22;
   const dy = (y1 - y0) / teeth;
-  const notch = 0.68;
+  const notch = 0.56;
 
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y0);
 
-  // Right scalloped/notched edge
   for (let i = 0; i < teeth; i++) {
     const ya = y0 + i * dy;
     const ym = ya + dy * 0.5;
@@ -915,7 +980,6 @@ function traceFoilPath(ctx) {
   }
   ctx.lineTo(x0, y1);
 
-  // Left scalloped/notched edge
   for (let i = teeth - 1; i >= 0; i--) {
     const ya = y0 + i * dy;
     const ym = ya + dy * 0.5;
@@ -930,7 +994,7 @@ function drawFoilStrip(ctx, { mode = 'albedo', tiltX = 0, tiltY = 0, viewBox = n
   const y0 = ZONES.foil.v0 * NOTE_MM.height;
   const y1 = ZONES.foil.v1 * NOTE_MM.height;
   const cx = (x0 + x1) * 0.5;
-  const w = x1 - x0;
+  const centersY = [55.0, 79.0, 103.0, 127.0];
 
   if (viewBox && !rectsOverlap({ x0: x0 - 1, y0: y0 - 1, x1: x1 + 1, y1: y1 + 1 }, viewBox)) return;
 
@@ -942,152 +1006,138 @@ function drawFoilStrip(ctx, { mode = 'albedo', tiltX = 0, tiltY = 0, viewBox = n
   }
 
   if (mode === 'intaglio') {
-    // Crisp hot-stamped guilloché edge teeth + sunrise diffraction micro-rings
     traceFoilPath(ctx);
-    ctx.strokeStyle = intaglioColor(0.72, 0.92);
-    ctx.lineWidth = 0.22;
+    ctx.strokeStyle = intaglioColor(0.76, 0.94);
+    ctx.lineWidth = 0.20;
     ctx.stroke();
 
     ctx.save();
     traceFoilPath(ctx);
     ctx.clip();
-    // Subtle embossed sunrise medallions down the foil ribbon
-    const centersY = [17, 36, 55];
     for (let i = 0; i < centersY.length; i++) {
       const cy = centersY[i];
-      ctx.strokeStyle = intaglioColor(0.46, 0.85);
-      ctx.lineWidth = 0.10;
-      for (let r = 1.6; r <= 6.4; r += 1.2) {
+      ctx.strokeStyle = intaglioColor(0.48, 0.88);
+      ctx.lineWidth = 0.095;
+      for (let r = 1.2; r <= 4.6; r += 0.95) {
         ctx.beginPath();
-        ctx.arc(cx, cy + 1.2, r, Math.PI, 0);
+        ctx.arc(cx, cy + 1.0, r, Math.PI, 0);
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.moveTo(x0 + 1.5, cy + 1.4);
-      ctx.quadraticCurveTo(cx - 2.6, cy - 0.6, cx + 0.5, cy + 1.4);
-      ctx.quadraticCurveTo(cx + 3.8, cy + 0.0, x1 - 1.5, cy + 1.4);
+      ctx.moveTo(x0 + 1.0, cy + 1.2);
+      ctx.quadraticCurveTo(cx - 1.8, cy - 0.5, cx + 0.3, cy + 1.2);
+      ctx.quadraticCurveTo(cx + 2.4, cy + 0.0, x1 - 1.0, cy + 1.2);
       ctx.stroke();
     }
     ctx.restore();
     return;
   }
 
-  // 'albedo' or 'loupe'
   const isLoupe = mode === 'loupe';
   ctx.save();
   traceFoilPath(ctx);
 
   if (isLoupe) {
-    // Live iridescent sunrise-over-hills holographic shimmer driven by tiltX, tiltY
-    const shift = clamp(0.5 + tiltX * 0.45 + tiltY * 0.25, 0.05, 0.95);
+    const shift = clamp(0.5 + tiltX * 0.48 + tiltY * 0.32, 0.05, 0.95);
     const grad = ctx.createLinearGradient(x0, y0, x1, y1);
     grad.addColorStop(0, '#d8d2c6');
-    grad.addColorStop(clamp(shift - 0.28, 0.02, 0.94), '#e8c49a');
-    grad.addColorStop(clamp(shift - 0.08, 0.04, 0.96), '#f8e6b8');
-    grad.addColorStop(clamp(shift + 0.12, 0.06, 0.98), '#9cd7d6');
-    grad.addColorStop(clamp(shift + 0.30, 0.08, 0.99), '#c2b9df');
+    grad.addColorStop(clamp(shift - 0.26, 0.02, 0.92), '#eec594');
+    grad.addColorStop(clamp(shift - 0.08, 0.04, 0.95), '#faebbc');
+    grad.addColorStop(clamp(shift + 0.12, 0.06, 0.97), '#94dad6');
+    grad.addColorStop(clamp(shift + 0.28, 0.08, 0.99), '#b8bce6');
     grad.addColorStop(1, '#d7d1c5');
     ctx.fillStyle = grad;
   } else {
-    // Subtle pale metallic base tint on frontAlbedo (shader adds holographic iridescence via mask.G)
     const grad = ctx.createLinearGradient(x0, y0, x1, y0);
-    grad.addColorStop(0, '#ddd7ca');
-    grad.addColorStop(0.35, '#ede8dc');
+    grad.addColorStop(0, '#dcd6c8');
+    grad.addColorStop(0.35, '#efeae0');
     grad.addColorStop(0.65, '#e2ddd0');
-    grad.addColorStop(1, '#d6d0c3');
+    grad.addColorStop(1, '#d4cec0');
     ctx.fillStyle = grad;
   }
   ctx.fill();
-
   ctx.clip();
 
-  // Holographic diffraction micro-grooves + sunrise-over-hills etched ribbons
   if (isLoupe) {
     const ys = clamp(viewBox ? viewBox.y0 - 0.5 : y0, y0, y1);
     const ye = clamp(viewBox ? viewBox.y1 + 0.5 : y1, y0, y1);
-    ctx.lineWidth = 0.055;
-    for (let y = Math.floor(ys / 0.18) * 0.18; y <= ye; y += 0.18) {
-      const hue = ((y * 14 + tiltX * 140 + tiltY * 90) % 360 + 360) % 360;
-      ctx.strokeStyle = `hsla(${hue.toFixed(0)}, 55%, 72%, 0.34)`;
+    ctx.lineWidth = 0.052;
+    for (let y = Math.floor(ys / 0.17) * 0.17; y <= ye; y += 0.17) {
+      const hue = ((y * 13 + tiltX * 150 + tiltY * 110) % 360 + 360) % 360;
+      ctx.strokeStyle = `hsla(${hue.toFixed(0)}, 58%, 72%, 0.36)`;
       ctx.beginPath();
       ctx.moveTo(x0, y);
-      ctx.lineTo(x1, y + Math.sin(y * 0.4) * 0.25);
+      ctx.lineTo(x1, y + Math.sin(y * 0.42) * 0.22);
       ctx.stroke();
     }
   }
 
-  // Three repeated sunrise-over-coastal-hills holographic motifs along the vertical ribbon
-  const centersY = [17, 36, 55];
   for (let i = 0; i < centersY.length; i++) {
     const cy = centersY[i];
-    if (viewBox && (cy + 9 < viewBox.y0 || cy - 9 > viewBox.y1)) continue;
+    if (viewBox && (cy + 10 < viewBox.y0 || cy - 10 > viewBox.y1)) continue;
 
-    // Fine concentric sunrise arcs
-    ctx.strokeStyle = isLoupe ? 'rgba(255, 246, 212, 0.72)' : 'rgba(130, 122, 104, 0.30)';
-    ctx.lineWidth = isLoupe ? 0.08 : 0.11;
-    for (let r = 1.5; r <= 6.3; r += 0.95) {
+    ctx.strokeStyle = isLoupe ? 'rgba(255, 246, 212, 0.78)' : 'rgba(126, 118, 98, 0.34)';
+    ctx.lineWidth = isLoupe ? 0.075 : 0.10;
+    for (let r = 1.1; r <= 4.6; r += 0.85) {
       ctx.beginPath();
-      ctx.arc(cx, cy + 1.2, r, Math.PI, 0);
+      ctx.arc(cx, cy + 1.0, r, Math.PI, 0);
       ctx.stroke();
     }
 
-    // Coastal hills silhouette line
-    ctx.strokeStyle = isLoupe ? 'rgba(42, 74, 84, 0.58)' : 'rgba(92, 102, 98, 0.36)';
-    ctx.lineWidth = isLoupe ? 0.12 : 0.14;
+    ctx.strokeStyle = isLoupe ? 'rgba(17, 45, 78, 0.62)' : 'rgba(66, 86, 102, 0.40)';
+    ctx.lineWidth = isLoupe ? 0.11 : 0.13;
     ctx.beginPath();
-    ctx.moveTo(x0 + 1.2, cy + 1.4);
-    ctx.quadraticCurveTo(cx - 2.8, cy - 1.1, cx + 0.4, cy + 1.4);
-    ctx.quadraticCurveTo(cx + 3.8, cy - 0.4, x1 - 1.2, cy + 1.4);
+    ctx.moveTo(x0 + 0.9, cy + 1.2);
+    ctx.quadraticCurveTo(cx - 2.0, cy - 0.9, cx + 0.2, cy + 1.2);
+    ctx.quadraticCurveTo(cx + 2.5, cy - 0.3, x1 - 0.9, cy + 1.2);
     ctx.stroke();
 
-    // Subtle 2027 micro-stamp inside each foil repeat
-    ctx.fillStyle = isLoupe ? 'rgba(38, 66, 74, 0.65)' : 'rgba(96, 102, 96, 0.36)';
-    ctx.font = `500 1.65px ${FONT_SANS}`;
+    ctx.fillStyle = isLoupe ? 'rgba(17, 45, 78, 0.70)' : 'rgba(72, 84, 96, 0.42)';
+    ctx.font = `500 1.48px ${FONT_SANS}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('2027', cx, cy + 4.3);
+    ctx.fillText('2027', cx, cy + 3.8);
   }
 
-  // Fine vertical foil security borders
-  ctx.strokeStyle = isLoupe ? 'rgba(255,255,255,0.45)' : 'rgba(128, 120, 104, 0.34)';
-  ctx.lineWidth = 0.10;
+  ctx.strokeStyle = isLoupe ? 'rgba(255,255,255,0.48)' : 'rgba(122, 114, 98, 0.38)';
+  ctx.lineWidth = 0.095;
   ctx.beginPath();
-  ctx.moveTo(x0 + 1.35, y0);
-  ctx.lineTo(x0 + 1.35, y1);
-  ctx.moveTo(x1 - 1.35, y0);
-  ctx.lineTo(x1 - 1.35, y1);
+  ctx.moveTo(x0 + 1.05, y0);
+  ctx.lineTo(x0 + 1.05, y1);
+  ctx.moveTo(x1 - 1.05, y0);
+  ctx.lineTo(x1 - 1.05, y1);
   ctx.stroke();
   ctx.restore();
 
-  // Crisp outer edge stroke
   traceFoilPath(ctx);
-  ctx.strokeStyle = isLoupe ? 'rgba(96, 88, 72, 0.55)' : 'rgba(130, 122, 106, 0.45)';
-  ctx.lineWidth = 0.14;
+  ctx.strokeStyle = isLoupe ? 'rgba(84, 78, 66, 0.60)' : 'rgba(120, 114, 100, 0.48)';
+  ctx.lineWidth = 0.13;
   ctx.stroke();
 }
 
 // ---------------------------------------------------------------------------
 // Microprint Line (Front — ZONES.microprint)
+// x = 6.12..54.36 mm, y = 117.31 mm
 // At 1x: crisp double-hairline frame with fine micro-tick ink line.
-// At 20x: razor-sharp engraved lettering spelling MICROPRINT_TEXT with guilloché rails!
+// At 20x: razor-sharp Fraunces lettering spelling MICROPRINT_TEXT!
 // ---------------------------------------------------------------------------
 
 function drawMicroprintBand(ctx, { mode = 'albedo', lightX = -0.55, lightY = -0.75, viewBox = null } = {}) {
-  const x0 = ZONES.microprint.u0 * NOTE_MM.width;  // 45.55 mm
-  const x1 = ZONES.microprint.u1 * NOTE_MM.width;  // 115.75 mm
-  const cy = ZONES.microprint.v * NOTE_MM.height;  // 58.75 mm
-  const halfH = ZONES.microprint.bandH * NOTE_MM.height * 0.5; // 0.576 mm
+  const x0 = ZONES.microprint.u0 * NOTE_MM.width;             // 6.12 mm
+  const x1 = ZONES.microprint.u1 * NOTE_MM.width;             // 54.36 mm
+  const cy = ZONES.microprint.v * NOTE_MM.height;             // 117.31 mm
+  const halfH = ZONES.microprint.bandH * NOTE_MM.height * 0.5; // 0.858 mm
 
-  if (viewBox && !rectsOverlap({ x0: x0 - 1, y0: cy - 1.4, x1: x1 + 1, y1: cy + 1.4 }, viewBox)) {
+  if (viewBox && !rectsOverlap({ x0: x0 - 1, y0: cy - 1.8, x1: x1 + 1, y1: cy + 1.8 }, viewBox)) {
     return;
   }
 
   const isIntaglio = mode === 'intaglio';
   const isLoupe = mode === 'loupe';
 
-  // Crisp double-hairline guard rails above and below
-  ctx.strokeStyle = isIntaglio ? intaglioColor(0.54, 0.50) : PALETTE.inkPrimary;
-  ctx.lineWidth = isLoupe ? 0.055 : 0.095;
+  // Crisp double-hairline guard rails in Deep Prussian Cobalt
+  ctx.strokeStyle = isIntaglio ? intaglioColor(0.58, 0.54) : PALETTE.cobaltDeep;
+  ctx.lineWidth = isLoupe ? 0.055 : 0.10;
   ctx.beginPath();
   ctx.moveTo(x0, cy - halfH);
   ctx.lineTo(x1, cy - halfH);
@@ -1095,36 +1145,45 @@ function drawMicroprintBand(ctx, { mode = 'albedo', lightX = -0.55, lightY = -0.
   ctx.lineTo(x1, cy + halfH);
   ctx.stroke();
 
+  // Tiny bright vermilion end-stops framing the hidden line
+  ctx.strokeStyle = isIntaglio ? intaglioColor(0.64, 0.60) : PALETTE.vermilion;
+  ctx.lineWidth = isLoupe ? 0.08 : 0.16;
+  ctx.beginPath();
+  ctx.moveTo(x0, cy - halfH); ctx.lineTo(x0, cy + halfH);
+  ctx.moveTo(x1, cy - halfH); ctx.lineTo(x1, cy + halfH);
+  ctx.stroke();
+
   if (isLoupe) {
-    // Delicate sinusoidal security micro-waves outside the guard rails (visible at 20x!)
     const xs = clamp(viewBox.x0 - 0.5, x0, x1);
     const xe = clamp(viewBox.x1 + 0.5, x0, x1);
-    ctx.strokeStyle = 'rgba(66, 104, 114, 0.52)';
+    ctx.strokeStyle = 'rgba(12, 76, 59, 0.54)';
     ctx.lineWidth = 0.036;
     for (const dir of [-1, 1]) {
-      const ry = cy + dir * (halfH + 0.16);
+      const ry = cy + dir * (halfH + 0.18);
       ctx.beginPath();
       for (let x = xs; x <= xe; x += 0.05) {
-        const y = ry + Math.sin(x * 11.5) * 0.065;
+        const y = ry + Math.sin(x * 11.5) * 0.068;
         if (x === xs) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
 
-    // Razor-sharp engraved MICROPRINT_TEXT repeated cleanly along the band!
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, cy - halfH, x1 - x0, halfH * 2);
     ctx.clip();
 
+    // Scale down by 1/20 so Chromium/Skia lays out crisp 11.6px Fraunces with true kerning & measureText!
+    const S = 20;
+    ctx.scale(1 / S, 1 / S);
+
     const phrase = `${MICROPRINT_TEXT}   ·   `;
-    ctx.font = `500 0.54px ${FONT_SERIF}`;
+    ctx.font = `400 ${(0.58 * S).toFixed(1)}px ${FONT_SERIF}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const phraseW = ctx.measureText(phrase).width || 22.0;
+    const phraseW = (ctx.measureText(phrase).width / S) || 26.0;
 
-    // Find start repeat visible in viewBox
     const startIdx = Math.max(0, Math.floor((viewBox.x0 - x0 - 1) / phraseW));
     const endIdx = Math.ceil((x1 - x0) / phraseW);
 
@@ -1132,27 +1191,24 @@ function drawMicroprintBand(ctx, { mode = 'albedo', lightX = -0.55, lightY = -0.
       const tx = x0 + 0.6 + i * phraseW;
       if (tx > viewBox.x1 + 1 || tx + phraseW < viewBox.x0 - 1) continue;
 
-      // Raised-ink micro-shadow
-      ctx.fillStyle = 'rgba(12, 22, 24, 0.22)';
-      ctx.fillText(phrase, tx - lightX * 0.025, cy + 0.02 - lightY * 0.025);
+      ctx.fillStyle = 'rgba(10, 22, 36, 0.22)';
+      ctx.fillText(phrase, (tx - lightX * 0.026) * S, (cy + 0.02 - lightY * 0.026) * S);
 
-      // Crisp Adriatic slate-pine engraved lettering
-      ctx.fillStyle = PALETTE.inkPrimary;
-      ctx.fillText(phrase, tx, cy + 0.02);
+      ctx.fillStyle = PALETTE.cobaltDeep;
+      ctx.fillText(phrase, tx * S, (cy + 0.02) * S);
 
-      // Subtle raking-light ridge glint
-      ctx.fillStyle = 'rgba(255, 250, 236, 0.20)';
-      ctx.fillText(phrase, tx + lightX * 0.014, cy + 0.02 + lightY * 0.014);
+      ctx.fillStyle = 'rgba(255, 250, 236, 0.22)';
+      ctx.fillText(phrase, (tx + lightX * 0.015) * S, (cy + 0.02 + lightY * 0.015) * S);
     }
     ctx.restore();
     return;
   }
 
-  // At 1x texture resolution: fine micro-tick engraved texture representing the hidden text line
+  // At 1x texture resolution: fine engraved micro-tick pulse line
   ctx.save();
-  ctx.strokeStyle = isIntaglio ? intaglioColor(0.62, 0.56) : PALETTE.inkPrimary;
-  ctx.lineWidth = 0.26;
-  ctx.setLineDash([0.28, 0.16, 0.44, 0.14, 0.22, 0.18, 0.36, 0.15]);
+  ctx.strokeStyle = isIntaglio ? intaglioColor(0.66, 0.60) : PALETTE.cobaltDeep;
+  ctx.lineWidth = 0.28;
+  ctx.setLineDash([0.28, 0.15, 0.44, 0.14, 0.22, 0.17, 0.36, 0.14]);
   ctx.beginPath();
   ctx.moveTo(x0 + 0.5, cy);
   ctx.lineTo(x1 - 0.5, cy);
@@ -1162,119 +1218,166 @@ function drawMicroprintBand(ctx, { mode = 'albedo', lightX = -0.55, lightY = -0.
 }
 
 // ---------------------------------------------------------------------------
-// Front Artwork Assembly (shared between buildNoteTextures & renderLoupeVector)
+// Front Artwork Assembly (Tall Upright 72 x 156 mm)
 // ---------------------------------------------------------------------------
 
 function drawFrontPaperFields(ctx, { uvDarken = 0 } = {}) {
-  // Base warm cotton rag paper
+  // 1. Warm Unbleached Cotton Rag base (#f6efe0) — kept pristine in upper watermark & lower OVI bands
   ctx.fillStyle = PALETTE.paper;
   ctx.fillRect(0, 0, NOTE_MM.width, NOTE_MM.height);
 
-  // Calm Baltic celadon-sage architectural field on the left (watermark + OVI zone)
-  ctx.fillStyle = PALETTE.fieldSage;
-  ctx.fillRect(5.6, 5.6, 37.9, NOTE_MM.height - 11.2);
+  // 2. Subtle warm cream lower rag field beneath the Prussian cobalt portrait band
+  ctx.fillStyle = PALETTE.paperCream;
+  ctx.fillRect(4.2, BAND_COBALT_Y1, NOTE_MM.width - 8.4, 151.8 - BAND_COBALT_Y1);
 
-  // Calm alabaster-sand center field
-  ctx.fillStyle = PALETTE.fieldAlabaster;
-  ctx.fillRect(43.5, 5.6, 76.9, NOTE_MM.height - 11.2);
+  // 3. BOLD DEEP PRUSSIAN COBALT PORTRAIT BAND (v in [0.275, 0.660] -> y = 42.90..102.96 mm)
+  const bandGrad = ctx.createLinearGradient(0, BAND_COBALT_Y0, NOTE_MM.width, BAND_COBALT_Y1);
+  bandGrad.addColorStop(0.0, PALETTE.cobaltDeep);
+  bandGrad.addColorStop(0.45, PALETTE.cobaltField);
+  bandGrad.addColorStop(0.85, PALETTE.cobaltDeep);
+  bandGrad.addColorStop(1.0, '#0d233d');
+  ctx.fillStyle = bandGrad;
+  ctx.fillRect(4.2, BAND_COBALT_Y0, NOTE_MM.width - 8.4, BAND_COBALT_Y1 - BAND_COBALT_Y0);
 
-  // Quiet pale ochre-stone side trim on the far right (u > 0.89)
-  ctx.fillStyle = PALETTE.fieldOchre;
-  ctx.fillRect(138.84, 5.6, 12.56, NOTE_MM.height - 11.2);
+  // Subtle architectural cobalt step panels inside the middle band
+  ctx.fillStyle = 'rgba(29, 75, 122, 0.46)';
+  ctx.fillRect(6.2, BAND_COBALT_Y0 + 2.2, 48.2, BAND_COBALT_Y1 - BAND_COBALT_Y0 - 4.4);
 
-  // Hairline architectural field dividers
-  ctx.strokeStyle = 'rgba(66, 104, 114, 0.34)';
-  ctx.lineWidth = 0.12;
-  ctx.beginPath();
-  ctx.moveTo(43.5, 5.6);
-  ctx.lineTo(43.5, NOTE_MM.height - 5.6);
-  ctx.moveTo(138.84, 5.6);
-  ctx.lineTo(138.84, NOTE_MM.height - 5.6);
-  ctx.stroke();
+  // 4. BOLD BRIGHT VERMILION-PERSIMMON (#e64c2e) VERTICAL ARCHITECTURAL ACCENT STRIPES
+  // Left architectural spine stripe (x = 4.35..5.45 mm, clear of watermark u0=7.2 & microprint u0=6.12)
+  ctx.fillStyle = PALETTE.vermilion;
+  ctx.fillRect(4.35, 10.2, 1.10, 136.4);
+
+  // Right vertical divider ribbon between Noun/OVI (u1<=54.36 mm) and Foil strip (u0=57.24 mm)
+  ctx.fillStyle = PALETTE.vermilion;
+  ctx.fillRect(55.25, BAND_COBALT_Y0, 1.25, 102.8);
+
+  // Crisp top & bottom bright vermilion architectural bars framing the Prussian cobalt band
+  ctx.fillStyle = PALETTE.vermilion;
+  ctx.fillRect(4.2, BAND_COBALT_Y0 - 0.55, NOTE_MM.width - 8.4, 0.72);
+  ctx.fillRect(4.2, BAND_COBALT_Y1 - 0.15, NOTE_MM.width - 8.4, 0.72);
+
+  // Crisp top header vermilion hairline divider (above watermark v0 = 10.61 mm)
+  ctx.fillStyle = PALETTE.vermilion;
+  ctx.fillRect(4.6, 9.65, NOTE_MM.width - 9.2, 0.32);
+
+  // Subtle deep botanical pine-emerald footer bar framing serial area
+  ctx.fillStyle = PALETTE.pineDeep;
+  ctx.fillRect(5.6, 146.15, 50.8, 0.30);
 
   if (uvDarken > 0.01) {
-    ctx.fillStyle = `rgba(14, 18, 34, ${(uvDarken * 0.72).toFixed(3)})`;
+    ctx.fillStyle = `rgba(10, 14, 30, ${(uvDarken * 0.80).toFixed(3)})`;
     ctx.fillRect(0, 0, NOTE_MM.width, NOTE_MM.height);
   }
 }
 
+function drawCobaltBandLatheWork(ctx, { intaglio = false, viewBox = null } = {}) {
+  const bandBox = { x0: 4.2, y0: BAND_COBALT_Y0, x1: 67.8, y1: BAND_COBALT_Y1 };
+  if (viewBox && !rectsOverlap(bandBox, viewBox)) return;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(4.2, BAND_COBALT_Y0 + 0.2, NOTE_MM.width - 8.4, BAND_COBALT_Y1 - BAND_COBALT_Y0 - 0.4);
+  ctx.clip();
+
+  // Rich undulating wave lathe-work sweeping horizontally through the Deep Prussian Cobalt band
+  const rows = [45.6, 51.0, 56.5, 62.0, 67.5, 73.0, 78.5, 84.0, 89.5, 95.0, 99.8];
+  for (let i = 0; i < rows.length; i++) {
+    const ry = rows[i];
+    drawLatheBand(ctx, 5.2, 67.2, ry, 2.2, {
+      threads: 6,
+      intaglio,
+      color: i % 2 === 0 ? PALETTE.cobaltLathe : PALETTE.cobaltHighlight,
+      accentColor: i === 0 || i === rows.length - 1 ? PALETTE.vermilionSoft : PALETTE.pineMid,
+      alpha: i % 2 === 0 ? 0.65 : 0.34,
+      lineWidth: 0.095,
+      freq1: 0.46 + (i % 3) * 0.08,
+      freq2: 1.35 + (i % 2) * 0.25,
+      relief: 0.42,
+      viewBox,
+    });
+  }
+
+  // Fine diagonal architectural ruling grid inside deep Prussian cobalt band (subtle banknote security pattern)
+  if (!viewBox || rectsOverlap(bandBox, viewBox)) {
+    ctx.strokeStyle = intaglio ? intaglioColor(0.28, 0.26) : 'rgba(74, 130, 181, 0.16)';
+    ctx.lineWidth = 0.075;
+    ctx.beginPath();
+    for (let x = -56; x <= 74; x += 2.2) {
+      ctx.moveTo(x, BAND_COBALT_Y0);
+      ctx.lineTo(x + 60, BAND_COBALT_Y1);
+    }
+    ctx.stroke();
+  }
+
+  // Crisp bottom lathe ribbon inside Prussian cobalt band (beneath Noun portrait frame, y = 96.8 mm)
+  drawLatheBand(ctx, 7.2, 54.4, 97.2, 1.95, {
+    threads: 8,
+    intaglio,
+    color: PALETTE.cobaltHighlight,
+    accentColor: PALETTE.vermilion,
+    alpha: 0.62,
+    lineWidth: 0.10,
+    freq1: 0.62,
+    freq2: 1.92,
+    relief: 0.56,
+    viewBox,
+  });
+
+  ctx.restore();
+}
+
 function drawFrontTypography(ctx, { intaglio = false, loupe = false, lightX = -0.55, lightY = -0.75, viewBox = null } = {}) {
-  const drawText = (text, x, y, font, color, align = 'left', relief = 0.72) => {
+  const drawText = (text, x, y, font, color, align = 'left', relief = 0.76) => {
     if (viewBox && (y + 5 < viewBox.y0 || y - 5 > viewBox.y1)) return;
-    ctx.font = font;
+    const S = 20;
+    const scaledFont = font.replace(/(\d+(?:\.\d+)?)px/, (_, n) => `${(parseFloat(n) * S).toFixed(1)}px`);
+    ctx.save();
+    ctx.scale(1 / S, 1 / S);
+    ctx.font = scaledFont;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     if (intaglio) {
-      ctx.fillStyle = intaglioColor(relief, relief * 0.9);
-      ctx.fillText(text, x, y);
+      ctx.fillStyle = intaglioColor(relief, relief * 0.92);
+      ctx.fillText(text, x * S, y * S);
+      ctx.restore();
       return;
     }
     if (loupe) {
-      ctx.fillStyle = 'rgba(12, 22, 24, 0.22)';
-      ctx.fillText(text, x - lightX * 0.045, y - lightY * 0.045);
+      ctx.fillStyle = 'rgba(10, 22, 36, 0.24)';
+      ctx.fillText(text, (x - lightX * 0.045) * S, (y - lightY * 0.045) * S);
     }
     ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
+    ctx.fillText(text, x * S, y * S);
     if (loupe) {
-      ctx.fillStyle = 'rgba(255, 250, 236, 0.20)';
-      ctx.fillText(text, x + lightX * 0.022, y + lightY * 0.022);
-    }
-  };
-
-  // Top bar: quiet refined lowercase European lettering (clear of corner diamond box)
-  drawText('nouns money', 12.6, 8.7, `500 2.50px ${FONT_SERIF}`, PALETTE.inkPrimary, 'left', 0.74);
-  drawText('series 2027', 115.6, 8.7, `400 2.05px ${FONT_SANS}`, PALETTE.inkSlate, 'right', 0.56);
-
-  // Subtle quiet caption beneath the watermark zone
-  drawText('hold to light', 25.8, 47.4, `italic 1.65px ${FONT_SERIF}`, 'rgba(66, 104, 114, 0.72)', 'center', 0.32);
-
-  // Clear lower band: "art note, no cash value" — crisp, calm, unmistakably readable!
-  drawText('art note, no cash value', 75.0, 53.5, `500 2.95px ${FONT_SERIF}`, PALETTE.inkPrimary, 'center', 0.80);
-
-  // Small refined 2027 in upper-right ochre margin (clear of corner box)
-  drawEngraved2027(ctx, 143.6, 13.8, 7.6, 3.2, {
-    mode: intaglio ? 'intaglio' : loupe ? 'loupe' : 'albedo',
-    fill: PALETTE.inkPrimary,
-    outline: PALETTE.inkPrimary,
-    hatchColor: 'rgba(255, 250, 236, 0.22)',
-    hatchDark: 'rgba(15, 28, 32, 0.18)',
-    hatchStep: 0.22,
-    lightX,
-    lightY,
-  });
-
-  // Vertical serial number NM27 · 0028 · 2027 down the right architectural margin
-  if (!viewBox || (viewBox.x1 >= 140 && viewBox.x0 <= 151)) {
-    ctx.save();
-    ctx.translate(145.4, 38.5);
-    ctx.rotate(-Math.PI * 0.5);
-    ctx.font = `500 2.15px ${FONT_MONO}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const serial = 'NM27 · 0028 · 2027';
-    if (intaglio) {
-      ctx.fillStyle = intaglioColor(0.68, 0.65);
-      ctx.fillText(serial, 0, 0);
-    } else {
-      if (loupe) {
-        ctx.fillStyle = 'rgba(12, 22, 24, 0.20)';
-        ctx.fillText(serial, -lightX * 0.035, -lightY * 0.035);
-      }
-      ctx.fillStyle = PALETTE.inkSecondary;
-      ctx.fillText(serial, 0, 0);
+      ctx.fillStyle = 'rgba(255, 250, 236, 0.22)';
+      ctx.fillText(text, (x + lightX * 0.022) * S, (y + lightY * 0.022) * S);
     }
     ctx.restore();
-  }
+  };
 
-  // Quiet European tactile edge bars along the far right margin (subtle intaglio feature)
-  if (!viewBox || viewBox.x1 >= 148) {
-    ctx.strokeStyle = intaglio ? intaglioColor(0.92, 0.86) : 'rgba(28, 56, 64, 0.45)';
-    ctx.lineWidth = 0.28;
+  // Top bar (clear of 4.5 mm corner tabs: x = 7.6..64.4)
+  drawText('nouns money', 8.2, 7.0, `400 2.75px ${FONT_SERIF}`, PALETTE.cobaltDeep, 'left', 0.78);
+  drawText('series 2027', 63.8, 7.1, `500 2.05px ${FONT_SANS}`, PALETTE.vermilion, 'right', 0.64);
+
+  // Subtle quiet watermark prompt cleanly below watermark pocket (v1 = 40.25 mm) and above cobalt band (42.90 mm)
+  drawText('hold to light', 25.56, 41.35, `italic 400 1.48px ${FONT_SERIF}`, 'rgba(17, 45, 78, 0.66)', 'center', 0.36);
+
+  // Clear lower band: "art note, no cash value" (y = 109.5 mm)
+  drawText('art note, no cash value', 30.24, 109.5, `400 3.05px ${FONT_SERIF}`, PALETTE.cobaltDeep, 'center', 0.84);
+
+  // Bottom margin serial number in Space Mono bright vermilion (y = 149.2 mm)
+  drawText('NM27 · 0014 · 2027', 36.0, 149.2, `400 2.30px ${FONT_MONO}`, PALETTE.vermilion, 'center', 0.74);
+
+  // Six tactile European raised intaglio bars below the foil strip (x = 58.6..66.2, y = 141.0..145.5)
+  if (!viewBox || (viewBox.x1 >= 58 && viewBox.y1 >= 140)) {
+    ctx.strokeStyle = intaglio ? intaglioColor(0.95, 0.90) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.32;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
-      const ty = 55.2 + i * 1.45;
-      ctx.moveTo(148.6, ty);
-      ctx.lineTo(150.6, ty);
+      const ty = 141.0 + i * 0.92;
+      ctx.moveTo(58.6, ty);
+      ctx.lineTo(66.2, ty);
     }
     ctx.stroke();
   }
@@ -1294,23 +1397,26 @@ function drawFrontEngraving(ctx, noun, {
 } = {}) {
   const { cx, cy, frameMm } = getNounFrameGeom();
 
-  // 1. Braided architectural border & corner ruling tabs
+  // 1. Braided architectural border & vermilion-diamond corner ruling tabs
   drawBorderBraid(ctx, { intaglio, viewBox });
 
-  // 2. Top & bottom horizontal lathe-work guilloché bands
-  drawLatheBand(ctx, 45.0, 118.2, 6.75, 0.95, { threads: 6, intaglio, color: PALETTE.inkSlate, alpha: 0.36, viewBox });
-  drawLatheBand(ctx, 45.0, 118.2, 63.6, 1.35, { threads: 8, intaglio, color: PALETTE.inkSlate, alpha: 0.44, viewBox });
-  drawLatheBand(ctx, 8.0, 41.2, 6.75, 0.72, { threads: 5, intaglio, color: PALETTE.inkBronze, alpha: 0.34, viewBox });
+  // 2. Rich wave lathe-work inside the Deep Prussian Cobalt middle band
+  drawCobaltBandLatheWork(ctx, { intaglio, viewBox });
 
-  // 3. Delicate hypotrochoid spirograph rosette behind the Noun frame (strictly outside portrait well!)
-  const wellHalf = frameMm * 0.5 - 0.3;
-  drawGuillocheRosette(ctx, cx, cy, 24.4, {
+  // 3. Bold hypotrochoid rosette behind the Noun frame (clipped strictly outside portrait window!)
+  const wellHalf = frameMm * 0.5 + 0.55;
+  drawGuillocheRosette(ctx, cx, cy, 27.6, {
     intaglio,
+    layers: [
+      { lobes: 18, rInner: 0.74, dRatio: 0.24, color: PALETTE.cobaltHighlight, alpha: 0.52, lw: 0.10, phase: 0.0 },
+      { lobes: 24, rInner: 0.84, dRatio: 0.15, color: PALETTE.vermilion, alpha: 0.54, lw: 0.095, phase: 0.14 },
+      { lobes: 12, rInner: 0.66, dRatio: 0.20, color: PALETTE.goldAccent, alpha: 0.40, lw: 0.085, phase: 0.28 },
+    ],
     clearHole: { type: 'rect', x: cx - wellHalf, y: cy - wellHalf, w: wellHalf * 2, h: wellHalf * 2 },
     viewBox,
   });
 
-  // 4. Portrait double-hairline chamfered frame + whole nearest-neighbor Office Noun
+  // 4. Crisp chamfered warm-ivory portrait window + Whole Day-14 Office Noun (flat, square, nearest-neighbor)
   drawNounPortraitFrame(ctx, { intaglio, viewBox });
   drawNounWholeNearest(ctx, noun, {
     targetWidthPx,
@@ -1319,35 +1425,46 @@ function drawFrontEngraving(ctx, noun, {
     loupeTransform,
   });
 
-  // 5. See-through register mark — Front interlocking half (warm terracotta)
-  const regX = ZONES.register.u * NOTE_MM.width;
-  const regY = ZONES.register.v * NOTE_MM.height;
-  const regR = 4.65;
-  if (!viewBox || rectsOverlap({ x0: regX - regR - 1, y0: regY - regR - 1, x1: regX + regR + 1, y1: regY + regR + 1 }, viewBox)) {
-    drawRegisterHalf(ctx, regX, regY, regR, 'front', {
+  // 5. Lower botanical pine-emerald + vermilion architectural guilloché ribbon (between text & microprint)
+  drawLatheBand(ctx, 6.4, 54.0, 113.5, 1.05, {
+    threads: 7,
+    intaglio,
+    color: PALETTE.pineDeep,
+    accentColor: PALETTE.vermilion,
+    alpha: 0.52,
+    lineWidth: 0.086,
+    relief: 0.50,
+    viewBox,
+  });
+
+  // 6. See-through register mark — Front interlocking half (bright vermilion #e64c2e)
+  const regX = ZONES.register.u * NOTE_MM.width;  // 56.88 mm
+  const regY = ZONES.register.v * NOTE_MM.height; // 25.27 mm
+  if (!viewBox || rectsOverlap({ x0: regX - REGISTER_R_MM - 1, y0: regY - REGISTER_R_MM - 1, x1: regX + REGISTER_R_MM + 1, y1: regY + REGISTER_R_MM + 1 }, viewBox)) {
+    drawRegisterHalf(ctx, regX, regY, REGISTER_R_MM, 'front', {
       mirroredX: false,
       mode: intaglio ? 'intaglio' : 'albedo',
     });
   }
 
-  // 6. Bold engraved European OVI "2027" in ZONES.ovi
-  const oviCx = (ZONES.ovi.u0 + ZONES.ovi.u1) * 0.5 * NOTE_MM.width;  // 25.97 mm
-  const oviCy = (ZONES.ovi.v0 + ZONES.ovi.v1) * 0.5 * NOTE_MM.height; // 58.32 mm
-  const oviW = 30.2;
-  const oviH = 11.4;
-  if (!viewBox || rectsOverlap({ x0: oviCx - 17, y0: oviCy - 8, x1: oviCx + 17, y1: oviCy + 8 }, viewBox)) {
+  // 7. Towering Engraved European OVI "2027" in ZONES.ovi (deep emerald -> electric royal cobalt!)
+  const oviCx = (ZONES.ovi.u0 + ZONES.ovi.u1) * 0.5 * NOTE_MM.width;  // 29.88 mm
+  const oviCy = (ZONES.ovi.v0 + ZONES.ovi.v1) * 0.5 * NOTE_MM.height; // 134.55 mm
+  const oviW = 45.4;
+  const oviH = 18.8;
+  if (!viewBox || rectsOverlap({ x0: oviCx - 24, y0: oviCy - 11, x1: oviCx + 24, y1: oviCy + 11 }, viewBox)) {
     const oviFill = loupe ? computeOviColor(tiltX, tiltY) : PALETTE.oviEmerald;
     drawEngraved2027(ctx, oviCx, oviCy, oviW, oviH, {
       mode: intaglio ? 'intaglio' : loupe ? 'loupe' : 'albedo',
       fill: oviFill,
-      outline: loupe ? '#0d3e4a' : '#0f4c3d',
-      hatchStep: 0.30,
+      outline: loupe ? '#0a3348' : '#083a2d',
+      hatchStep: 0.36,
       lightX,
       lightY,
     });
   }
 
-  // 7. Scalloped holographic foil strip (ZONES.foil)
+  // 8. Tall scalloped holographic Kinegram foil strip (ZONES.foil)
   drawFoilStrip(ctx, {
     mode: intaglio ? 'intaglio' : loupe ? 'loupe' : 'albedo',
     tiltX,
@@ -1355,7 +1472,7 @@ function drawFrontEngraving(ctx, noun, {
     viewBox,
   });
 
-  // 8. Microprint band (ZONES.microprint)
+  // 9. Hidden 20x microprint band (ZONES.microprint)
   drawMicroprintBand(ctx, {
     mode: intaglio ? 'intaglio' : loupe ? 'loupe' : 'albedo',
     lightX,
@@ -1363,126 +1480,175 @@ function drawFrontEngraving(ctx, noun, {
     viewBox,
   });
 
-  // 9. Clear typography & right-margin architectural details
+  // 10. Crisp bundled-font typography & tactile edge bars
   drawFrontTypography(ctx, { intaglio, loupe, lightX, lightY, viewBox });
 }
 
 // ---------------------------------------------------------------------------
-// Back Artwork — Pure Steel-Plate Coastal Line Engraving (ZERO Noun / ZERO Noggles!)
+// Back Artwork — Tall Vertical Panoramic Steel-Plate Coastal Engraving (ZERO Noun / ZERO Noggles!)
+// Coastal viewport: x = 6.2..65.8 mm (59.6 mm), y = 43.0..120.0 mm (77.0 mm)
+// Upper-right watermark backing: x_back = 28.08..64.80 mm, y = 10.61..40.25 mm (100% calm & unprinted!)
 // ---------------------------------------------------------------------------
 
-// Analytical headland profile functions so coastal shading, pier & UV beacon share exact geometry
+const COAST = {
+  x0: 6.2,
+  x1: 65.8,
+  y0: 43.0,
+  y1: 120.0,
+  horizonY: 82.0,
+  sunX: 46.5,
+  sunY: 73.2,
+  sunR: 5.4,
+};
+
 function distantCapeY(x) {
-  if (x < 36 || x > 74) return 33.8;
-  const u = (x - 36) / 38;
-  return 33.8 - Math.sin(u * Math.PI) * 5.2 - Math.sin(u * Math.PI * 2.5) * 0.85;
+  if (x < 24 || x > 50) return COAST.horizonY;
+  const u = (x - 24) / 26;
+  return COAST.horizonY - Math.sin(u * Math.PI) * 6.4 - Math.sin(u * Math.PI * 2.5) * 1.1;
 }
 
 function midgroundHeadlandY(x) {
-  if (x > 55) return 35.6;
-  const t = clamp((x - 8.5) / 46.5, 0, 1);
-  const ridge = 20.6 + t * t * 14.8;
-  const undul = Math.sin(x * 0.24) * 1.15 + Math.cos(x * 0.58) * 0.45;
-  return Math.min(35.6, ridge + undul * (1 - t * 0.6));
+  if (x > 40.5) return 84.2;
+  const t = clamp((x - COAST.x0) / (40.5 - COAST.x0), 0, 1);
+  const ridge = 56.8 + Math.pow(t, 1.85) * 27.2;
+  const undul = Math.sin(x * 0.28) * 1.35 + Math.cos(x * 0.65) * 0.55;
+  return Math.min(84.2, ridge + undul * (1 - t * 0.55));
 }
 
 function foregroundBluffY(x) {
-  if (x > 34) return 44.0;
-  const t = clamp((x - 8.5) / 25.5, 0, 1);
-  const slope = 25.4 + Math.pow(t, 1.55) * 18.2;
-  const crag = Math.sin(x * 0.42 + 0.8) * 0.9 + Math.sin(x * 1.05) * 0.35;
-  return Math.min(44.0, slope + crag * (1 - t * 0.5));
+  if (x > 27.5) return 96.5;
+  const t = clamp((x - COAST.x0) / (27.5 - COAST.x0), 0, 1);
+  const slope = 67.0 + Math.pow(t, 1.50) * 29.2;
+  const crag = Math.sin(x * 0.45 + 0.7) * 1.05 + Math.sin(x * 1.15) * 0.42;
+  return Math.min(96.5, slope + crag * (1 - t * 0.45));
 }
 
 function drawBackPaperFields(ctx, { uvDarken = 0 } = {}) {
+  // Warm unbleached cotton rag across entire sheet (upper-right watermark backing stays 100% calm & unprinted!)
   ctx.fillStyle = PALETTE.paper;
   ctx.fillRect(0, 0, NOTE_MM.width, NOTE_MM.height);
 
-  // Pale coastal mist sky field behind panoramic engraving (left-to-center)
-  const skyGrad = ctx.createLinearGradient(0, 9.2, 0, 35.0);
-  skyGrad.addColorStop(0, PALETTE.fieldMist);
-  skyGrad.addColorStop(0.75, '#edf1ec');
-  skyGrad.addColorStop(1, '#f4efe2');
+  // Subtle top bar accent hairline above watermark pocket (y = 9.65 mm < v0 = 10.61 mm)
+  ctx.fillStyle = PALETTE.vermilion;
+  ctx.fillRect(4.6, 9.65, NOTE_MM.width - 9.2, 0.30);
+
+  // Subtle vertical cobalt architectural spine along left margin below register
+  ctx.fillStyle = PALETTE.cobaltDeep;
+  ctx.fillRect(4.35, COAST.y0, 0.95, 103.0);
+  ctx.fillStyle = PALETTE.vermilion;
+  ctx.fillRect(NOTE_MM.width - 5.30, COAST.y0, 0.95, 103.0);
+
+  // Pale dawn sky tint inside tall coastal engraving panel
+  const skyGrad = ctx.createLinearGradient(0, COAST.y0, 0, COAST.horizonY);
+  skyGrad.addColorStop(0.0, '#e3ebf0');
+  skyGrad.addColorStop(0.55, '#eef1eb');
+  skyGrad.addColorStop(0.86, '#f9ede0');
+  skyGrad.addColorStop(1.0, '#f8e6d4');
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(8.5, 9.8, 92.3, 24.4);
+  ctx.fillRect(COAST.x0, COAST.y0, COAST.x1 - COAST.x0, COAST.horizonY - COAST.y0);
 
-  // Subtle pale coastal bay tint beneath horizon
-  const seaGrad = ctx.createLinearGradient(0, 33.8, 0, 56.0);
-  seaGrad.addColorStop(0, '#eef1eb');
-  seaGrad.addColorStop(1, '#e7ece8');
+  // Deep cool-mist ocean tint beneath horizon
+  const seaGrad = ctx.createLinearGradient(0, COAST.horizonY, 0, COAST.y1);
+  seaGrad.addColorStop(0.0, '#e6edea');
+  seaGrad.addColorStop(0.5, '#dbe6ea');
+  seaGrad.addColorStop(1.0, '#d0dee4');
   ctx.fillStyle = seaGrad;
-  ctx.fillRect(8.5, 33.8, 92.3, 22.2);
-
-  // Calm right-hand sand-linen architectural field (u > 0.73 -> x > 113.8 mm)
-  ctx.fillStyle = PALETTE.fieldSand;
-  ctx.fillRect(113.8, 5.6, 36.6, NOTE_MM.height - 11.2);
-
-  // Subtle architectural hairline divider (cleanly right of back register mark)
-  ctx.strokeStyle = 'rgba(66, 104, 114, 0.32)';
-  ctx.lineWidth = 0.12;
-  ctx.beginPath();
-  ctx.moveTo(113.8, 5.6);
-  ctx.lineTo(113.8, NOTE_MM.height - 5.6);
-  ctx.stroke();
+  ctx.fillRect(COAST.x0, COAST.horizonY, COAST.x1 - COAST.x0, COAST.y1 - COAST.horizonY);
 
   if (uvDarken > 0.01) {
-    ctx.fillStyle = `rgba(14, 18, 34, ${(uvDarken * 0.74).toFixed(3)})`;
+    ctx.fillStyle = `rgba(10, 14, 30, ${(uvDarken * 0.80).toFixed(3)})`;
     ctx.fillRect(0, 0, NOTE_MM.width, NOTE_MM.height);
   }
 }
 
 function drawCoastalEngraving(ctx, { intaglio = false, loupe = false, viewBox = null } = {}) {
-  const vx0 = 8.5;
-  const vx1 = 100.8;
-  const vy0 = 9.8;
-  const vy1 = 56.0;
-  const horizonY = 33.8;
-  const sunX = 74.5;
-  const sunY = 31.6;
+  const { x0: vx0, x1: vx1, y0: vy0, y1: vy1, horizonY, sunX, sunY, sunR } = COAST;
 
-  if (viewBox && !rectsOverlap({ x0: vx0 - 1, y0: vy0 - 1, x1: vx1 + 1, y1: vy1 + 1 }, viewBox)) {
+  if (viewBox && !rectsOverlap({ x0: vx0 - 1.5, y0: vy0 - 1.5, x1: vx1 + 1.5, y1: vy1 + 1.5 }, viewBox)) {
     return;
   }
 
   ctx.save();
-  // Clip coastal engraving cleanly to its architectural panoramic frame
   ctx.beginPath();
   ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0);
   ctx.clip();
 
-  // ---- 1. Low Horizon Sun & Concentric Lathe-Work Sky Rings ----
+  // ---- 1. Bright Vermilion Setting/Rising Coastal Sun & Concentric Sky Lathe-Work Rays ----
   if (!viewBox || viewBox.y0 <= horizonY + 1) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(vx0, vy0, vx1 - vx0, horizonY - vy0);
     ctx.clip();
 
-    // Sun disc outline
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, 3.15, 0, Math.PI * 2);
-    ctx.strokeStyle = intaglio ? intaglioColor(0.56, 0.52) : PALETTE.inkSecondary;
-    ctx.lineWidth = 0.16;
-    ctx.stroke();
-
-    // Concentric fine circular lathe-work light rings radiating through the mist sky
-    ctx.strokeStyle = intaglio ? intaglioColor(0.24, 0.22) : 'rgba(66, 104, 114, 0.26)';
-    ctx.lineWidth = 0.072;
-    for (let r = 4.6; r <= 42; r += 1.55) {
+    // Concentric fine-line lathe-work rays filling the tall upper sky
+    for (let r = sunR + 1.8; r <= 52; r += 1.55) {
+      const idx = Math.round(r);
+      ctx.strokeStyle = intaglio
+        ? intaglioColor(idx % 3 === 0 ? 0.34 : 0.22, 0.24)
+        : idx % 3 === 0
+          ? 'rgba(230, 76, 46, 0.34)'
+          : 'rgba(17, 45, 78, 0.24)';
+      ctx.lineWidth = idx % 3 === 0 ? 0.095 : 0.070;
       ctx.beginPath();
-      ctx.arc(sunX, sunY, r, Math.PI * 1.03, Math.PI * 1.97);
+      ctx.arc(sunX, sunY, r, Math.PI * 0.96, Math.PI * 2.04);
       ctx.stroke();
     }
 
-    // Engraved cumulus marine cloud bands (horizontal fine burin strokes)
+    // Radial delicate sky sunbeams fanning upward into the tall sky
+    ctx.strokeStyle = intaglio ? intaglioColor(0.26, 0.24) : 'rgba(230, 76, 46, 0.18)';
+    ctx.lineWidth = 0.075;
+    ctx.beginPath();
+    for (let a = 0; a < 18; a++) {
+      const ang = -Math.PI + (a / 17) * Math.PI;
+      ctx.moveTo(sunX + Math.cos(ang) * (sunR + 1.2), sunY + Math.sin(ang) * (sunR + 1.2));
+      ctx.lineTo(sunX + Math.cos(ang) * 44, sunY + Math.sin(ang) * 44);
+    }
+    ctx.stroke();
+
+    // Vivid Bright Vermilion-Persimmon Sun Disc with subtle horizontal engraved burin slats
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+    if (!intaglio) {
+      ctx.fillStyle = PALETTE.vermilion;
+      ctx.fill();
+    } else {
+      ctx.fillStyle = intaglioColor(0.72, 0.76);
+      ctx.fill();
+    }
+    ctx.clip();
+    // Subtle luminous paper-slat relief inside lower half of sun
+    ctx.strokeStyle = intaglio ? intaglioColor(0.32, 0.30) : 'rgba(248, 242, 228, 0.42)';
+    ctx.lineWidth = 0.22;
+    for (let sy = sunY + 0.4; sy <= sunY + sunR; sy += 0.95) {
+      ctx.beginPath();
+      ctx.moveTo(sunX - sunR, sy);
+      ctx.lineTo(sunX + sunR, sy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+    ctx.strokeStyle = intaglio ? intaglioColor(0.82, 0.80) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.18;
+    ctx.stroke();
+
+    // Engraved cumulus marine cloud bands across the tall upper sky
     const clouds = [
-      { cx: 46, cy: 14.5, rx: 14.5, ry: 2.3 },
-      { cx: 88, cy: 17.8, rx: 12.0, ry: 2.0 },
-      { cx: 61, cy: 23.2, rx: 10.5, ry: 1.5 },
+      { cx: 22.5, cy: 49.5, rx: 13.5, ry: 2.8 },
+      { cx: 48.0, cy: 52.8, rx: 12.2, ry: 2.3 },
+      { cx: 34.0, cy: 59.8, rx: 14.0, ry: 2.1 },
+      { cx: 56.0, cy: 63.4, rx: 9.2, ry: 1.7 },
     ];
-    ctx.strokeStyle = intaglio ? intaglioColor(0.30, 0.26) : 'rgba(66, 104, 114, 0.34)';
-    ctx.lineWidth = 0.082;
     for (let i = 0; i < clouds.length; i++) {
       const cl = clouds[i];
+      ctx.strokeStyle = intaglio
+        ? intaglioColor(0.36, 0.32)
+        : i % 2 === 0
+          ? 'rgba(17, 45, 78, 0.42)'
+          : 'rgba(12, 76, 59, 0.34)';
+      ctx.lineWidth = 0.09;
       for (let dy = -cl.ry; dy <= cl.ry; dy += 0.36) {
         const frac = 1 - (dy * dy) / (cl.ry * cl.ry);
         if (frac <= 0) continue;
@@ -1494,101 +1660,100 @@ function drawCoastalEngraving(ctx, { intaglio = false, loupe = false, viewBox = 
       }
     }
 
-    // 3 small graceful seabirds in flight
+    // 5 soaring Pacific seabirds arcing across the tall sky
     const birds = [
-      [62.5, 19.6, 1.35],
-      [67.8, 17.8, 1.05],
-      [71.6, 21.2, 0.92],
+      [30.5, 53.6, 1.55],
+      [36.2, 51.0, 1.25],
+      [41.4, 55.2, 1.05],
+      [25.2, 57.4, 0.95],
+      [53.8, 57.6, 1.15],
     ];
-    ctx.strokeStyle = intaglio ? intaglioColor(0.64, 0.60) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.16;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.72, 0.68) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.19;
     ctx.lineCap = 'round';
     for (let i = 0; i < birds.length; i++) {
       const [bx, by, bs] = birds[i];
       ctx.beginPath();
-      ctx.moveTo(bx - bs * 1.3, by + bs * 0.25);
-      ctx.quadraticCurveTo(bx - bs * 0.55, by - bs * 0.55, bx, by);
-      ctx.quadraticCurveTo(bx + bs * 0.55, by - bs * 0.55, bx + bs * 1.3, by + bs * 0.25);
+      ctx.moveTo(bx - bs * 1.35, by + bs * 0.25);
+      ctx.quadraticCurveTo(bx - bs * 0.55, by - bs * 0.58, bx, by);
+      ctx.quadraticCurveTo(bx + bs * 0.55, by - bs * 0.58, bx + bs * 1.35, by + bs * 0.25);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // ---- 2. Distant Cape (pale sea-slate contour hachures) ----
-  if (!viewBox || (viewBox.x0 <= 75 && viewBox.x1 >= 35 && viewBox.y0 <= 36 && viewBox.y1 >= 27)) {
+  // ---- 2. Distant Coastal Cape (Prussian cobalt contour hachures) ----
+  if (!viewBox || (viewBox.x0 <= 52 && viewBox.x1 >= 22 && viewBox.y0 <= 84 && viewBox.y1 >= 73)) {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(36, horizonY);
-    for (let x = 36; x <= 74; x += 0.6) ctx.lineTo(x, distantCapeY(x));
-    ctx.lineTo(74, horizonY);
+    ctx.moveTo(24, horizonY);
+    for (let x = 24; x <= 50; x += 0.5) ctx.lineTo(x, distantCapeY(x));
+    ctx.lineTo(50, horizonY);
     ctx.closePath();
     if (!intaglio) {
-      ctx.fillStyle = '#e7ece8';
+      ctx.fillStyle = '#dfe8e6';
       ctx.fill();
     }
     ctx.clip();
-    // Fine angled distance hachures
-    ctx.strokeStyle = intaglio ? intaglioColor(0.32, 0.28) : 'rgba(66, 104, 114, 0.44)';
-    ctx.lineWidth = 0.085;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.38, 0.34) : 'rgba(17, 45, 78, 0.48)';
+    ctx.lineWidth = 0.09;
     ctx.beginPath();
-    for (let x = 35; x <= 78; x += 0.55) {
-      ctx.moveTo(x, 27);
+    for (let x = 23; x <= 54; x += 0.52) {
+      ctx.moveTo(x, 73);
       ctx.lineTo(x - 4.5, horizonY + 1);
     }
     ctx.stroke();
     ctx.restore();
 
     ctx.beginPath();
-    for (let x = 36; x <= 74; x += 0.6) {
+    for (let x = 24; x <= 50; x += 0.5) {
       const y = distantCapeY(x);
-      if (x === 36) ctx.moveTo(x, y);
+      if (x === 24) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = intaglio ? intaglioColor(0.45, 0.42) : PALETTE.inkSlate;
-    ctx.lineWidth = 0.13;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.52, 0.48) : PALETTE.cobaltLathe;
+    ctx.lineWidth = 0.15;
     ctx.stroke();
   }
 
-  // ---- 3. Midground Coastal Headland (contour strokes + 38° cliff cross-hatching) ----
-  if (!viewBox || (viewBox.x0 <= 56 && viewBox.y0 <= 38 && viewBox.y1 >= 18)) {
+  // ---- 3. Towering Midground Coastal Headland Bluff (Deep Pine-Emerald & Prussian Cobalt Cross-Hatching) ----
+  if (!viewBox || (viewBox.x0 <= 42 && viewBox.y0 <= 86 && viewBox.y1 >= 52)) {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(vx0, 36.2);
-    for (let x = vx0; x <= 55; x += 0.5) ctx.lineTo(x, midgroundHeadlandY(x));
-    ctx.lineTo(55, 36.2);
+    ctx.moveTo(vx0, 84.8);
+    for (let x = vx0; x <= 40.5; x += 0.45) ctx.lineTo(x, midgroundHeadlandY(x));
+    ctx.lineTo(40.5, 84.8);
     ctx.closePath();
     if (!intaglio) {
-      ctx.fillStyle = '#ede7da';
+      ctx.fillStyle = '#e7e2d3';
       ctx.fill();
     }
     ctx.clip();
 
-    // Contour-following burin slope strokes
-    ctx.strokeStyle = intaglio ? intaglioColor(0.56, 0.52) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.105;
-    for (let offset = 0.6; offset <= 15.5; offset += 0.62) {
+    // Contour-following deep pine-emerald slope strokes
+    ctx.strokeStyle = intaglio ? intaglioColor(0.62, 0.58) : PALETTE.pineDeep;
+    ctx.lineWidth = 0.115;
+    for (let offset = 0.55; offset <= 28.0; offset += 0.64) {
       ctx.beginPath();
       let first = true;
-      for (let x = vx0; x <= 55; x += 0.8) {
-        const y = midgroundHeadlandY(x) + offset + Math.sin(x * 0.35 + offset) * 0.25;
+      for (let x = vx0; x <= 40.5; x += 0.7) {
+        const y = midgroundHeadlandY(x) + offset + Math.sin(x * 0.38 + offset) * 0.28;
         if (first) { ctx.moveTo(x, y); first = false; }
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
 
-    // 38° cross-hatching on shaded leeward cliff facets
-    const dx38 = Math.cos((38 * Math.PI) / 180) * 18;
-    const dy38 = Math.sin((38 * Math.PI) / 180) * 18;
-    ctx.strokeStyle = intaglio ? intaglioColor(0.66, 0.60) : 'rgba(28, 56, 64, 0.58)';
-    ctx.lineWidth = 0.095;
+    // 38-degree cliff shadow cross-hatching in Deep Prussian Cobalt
+    const dx38 = Math.cos((38 * Math.PI) / 180) * 28;
+    const dy38 = Math.sin((38 * Math.PI) / 180) * 28;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.72, 0.66) : 'rgba(17, 45, 78, 0.62)';
+    ctx.lineWidth = 0.10;
     ctx.beginPath();
-    for (let x = vx0 - 8; x <= 46; x += 0.58) {
-      // Cluster denser shading on steeper western & central facets
-      const shadeMask = Math.sin(x * 0.22 + 0.5);
-      if (shadeMask > -0.35) {
-        ctx.moveTo(x, 19);
-        ctx.lineTo(x + dx38, 19 + dy38);
+    for (let x = vx0 - 12; x <= 34; x += 0.56) {
+      if (Math.sin(x * 0.25 + 0.4) > -0.38) {
+        ctx.moveTo(x, 54);
+        ctx.lineTo(x + dx38, 54 + dy38);
       }
     }
     ctx.stroke();
@@ -1596,208 +1761,209 @@ function drawCoastalEngraving(ctx, { intaglio = false, loupe = false, viewBox = 
 
     // Crisp engraved headland ridge line
     ctx.beginPath();
-    for (let x = vx0; x <= 55; x += 0.45) {
+    for (let x = vx0; x <= 40.5; x += 0.45) {
       const y = midgroundHeadlandY(x);
       if (x === vx0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = intaglio ? intaglioColor(0.82, 0.78) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.20;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.86, 0.82) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.24;
     ctx.stroke();
 
-    // Subtle engraved coastal cypress / pine crowns along upper bluff ridge
-    ctx.strokeStyle = intaglio ? intaglioColor(0.74, 0.68) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.11;
-    const trees = [11.2, 13.0, 14.6, 17.2, 18.8, 21.4, 24.0];
+    // Wind-sculpted coastal cypress & Monterey pine crowns along upper bluff ridge
+    ctx.strokeStyle = intaglio ? intaglioColor(0.78, 0.72) : PALETTE.pineDeep;
+    ctx.lineWidth = 0.13;
+    const trees = [7.8, 9.6, 11.3, 13.4, 15.2, 17.5, 19.6, 21.8];
     for (let i = 0; i < trees.length; i++) {
       const tx = trees[i];
       const ty = midgroundHeadlandY(tx);
-      const th = 1.6 + (i % 3) * 0.55;
+      const th = 2.0 + (i % 3) * 0.75;
       ctx.beginPath();
-      ctx.moveTo(tx, ty + 0.3);
-      ctx.lineTo(tx, ty - th);
-      for (let b = 0.25; b < 0.9; b += 0.22) {
-        const bw = (1 - b) * 0.85;
-        ctx.moveTo(tx - bw, ty - th * b + 0.2);
-        ctx.lineTo(tx + bw, ty - th * b);
+      ctx.moveTo(tx, ty + 0.35);
+      ctx.lineTo(tx + 0.25, ty - th);
+      for (let b = 0.24; b < 0.92; b += 0.20) {
+        const bw = (1 - b) * 1.15;
+        ctx.moveTo(tx - bw * 0.8, ty - th * b + 0.22);
+        ctx.lineTo(tx + bw * 1.1, ty - th * b - 0.05);
       }
       ctx.stroke();
     }
   }
 
-  // ---- 4. Ocean Horizon Line & 42 Rolling Mathematical Ocean Swell Lines ----
+  // ---- 4. Ocean Horizon & 52 Rolling Mathematical Pacific Ocean Swells ----
   if (!viewBox || viewBox.y1 >= horizonY - 1) {
-    // Crisp horizon line (broken gently at the sun reflection)
-    ctx.strokeStyle = intaglio ? intaglioColor(0.55, 0.50) : PALETTE.inkSlate;
-    ctx.lineWidth = 0.13;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.60, 0.56) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.15;
     ctx.beginPath();
-    ctx.moveTo(52.0, horizonY);
-    ctx.lineTo(sunX - 3.6, horizonY);
-    ctx.moveTo(sunX + 3.6, horizonY);
+    ctx.moveTo(38.0, horizonY);
+    ctx.lineTo(sunX - sunR * 0.9, horizonY);
+    ctx.moveTo(sunX + sunR * 0.9, horizonY);
     ctx.lineTo(vx1, horizonY);
     ctx.stroke();
 
-    // 42 perspective-spaced wave contour lines with analytical swell lighting & sun-glint channel
-    const waveCount = 42;
+    const waveCount = 52;
     const xs = viewBox ? clamp(viewBox.x0 - 1.2, vx0, vx1) : vx0;
     const xe = viewBox ? clamp(viewBox.x1 + 1.2, vx0, vx1) : vx1;
-    const stepX = loupe ? 0.24 : 0.62;
+    const stepX = loupe ? 0.22 : 0.55;
 
     for (let i = 0; i < waveCount; i++) {
-      const t = i / (waveCount - 1); // 0 = horizon, 1 = foreground
-      const yBase = horizonY + 0.35 + Math.pow(t, 1.38) * (vy1 - horizonY - 0.6);
-      if (viewBox && (yBase + 1.2 < viewBox.y0 || yBase - 1.2 > viewBox.y1)) continue;
+      const t = i / (waveCount - 1);
+      const yBase = horizonY + 0.45 + Math.pow(t, 1.32) * (vy1 - horizonY - 0.8);
+      if (viewBox && (yBase + 1.4 < viewBox.y0 || yBase - 1.4 > viewBox.y1)) continue;
 
-      const amp = 0.10 + t * 0.44;
-      const k1 = 0.22 - t * 0.08;
-      const k2 = 0.56 - t * 0.16;
-      const p1 = i * 0.78;
-      const p2 = i * 1.43 + 0.6;
-      const glintHalfW = 2.8 + t * 9.5;
+      const amp = 0.12 + t * 0.58;
+      const k1 = 0.25 - t * 0.08;
+      const k2 = 0.62 - t * 0.18;
+      const p1 = i * 0.76;
+      const p2 = i * 1.41 + 0.5;
+      const glintHalfW = 3.2 + t * 10.5;
 
-      // Pass A: fine continuous wave contour line (breaks cleanly through bright sun-glint core)
+      // Pass A: continuous ocean swell contour line (Prussian cobalt & deep pine-emerald)
       ctx.beginPath();
       let penDown = false;
       for (let x = xs; x <= xe + stepX * 0.5; x += stepX) {
         const xc = x > xe ? xe : x;
         const distSun = Math.abs(xc - sunX);
-        const glint = Math.exp(-(distSun * distSun) / (glintHalfW * glintHalfW * 0.55));
-        const shimmerBreak = glint > 0.58 && ((Math.sin(xc * 1.7 + i * 2.1) + 1) * 0.5) > 0.42;
+        const glint = Math.exp(-(distSun * distSun) / (glintHalfW * glintHalfW * 0.50));
+        const shimmerBreak = glint > 0.56 && ((Math.sin(xc * 1.9 + i * 2.2) + 1) * 0.5) > 0.44;
         if (shimmerBreak) {
           penDown = false;
           continue;
         }
-        const y = yBase + amp * (Math.sin(xc * k1 + p1) + 0.42 * Math.sin(xc * k2 + p2));
-        if (!penDown) {
-          ctx.moveTo(xc, y);
-          penDown = true;
-        } else {
-          ctx.lineTo(xc, y);
-        }
+        const y = yBase + amp * (Math.sin(xc * k1 + p1) + 0.44 * Math.sin(xc * k2 + p2));
+        if (!penDown) { ctx.moveTo(xc, y); penDown = true; }
+        else ctx.lineTo(xc, y);
       }
       ctx.strokeStyle = intaglio
-        ? intaglioColor(0.32 + t * 0.38, 0.30 + t * 0.36)
-        : i % 4 === 0
-          ? PALETTE.inkPrimary
-          : PALETTE.inkSlate;
-      ctx.lineWidth = 0.085 + t * 0.105;
+        ? intaglioColor(0.36 + t * 0.42, 0.34 + t * 0.40)
+        : i % 3 === 0
+          ? PALETTE.pineDeep
+          : PALETTE.cobaltLathe;
+      ctx.lineWidth = 0.09 + t * 0.12;
       ctx.stroke();
 
-      // Pass B: deeper burin trough strokes where wave slope faces away from the sun
+      // Pass B: deeper Prussian cobalt burin troughs where swell slopes face away from sun
       ctx.beginPath();
       penDown = false;
       for (let x = xs; x <= xe + stepX * 0.5; x += stepX) {
         const xc = x > xe ? xe : x;
         const slope = Math.cos(xc * k1 + p1) + 0.5 * Math.cos(xc * k2 + p2);
         const distSun = Math.abs(xc - sunX);
-        const outsideGlint = distSun > glintHalfW * 0.72;
-        if (slope < -0.18 && outsideGlint) {
-          const y = yBase + amp * (Math.sin(xc * k1 + p1) + 0.42 * Math.sin(xc * k2 + p2));
-          if (!penDown) {
-            ctx.moveTo(xc, y);
-            penDown = true;
-          } else {
-            ctx.lineTo(xc, y);
-          }
+        if (slope < -0.15 && distSun > glintHalfW * 0.68) {
+          const y = yBase + amp * (Math.sin(xc * k1 + p1) + 0.44 * Math.sin(xc * k2 + p2));
+          if (!penDown) { ctx.moveTo(xc, y); penDown = true; }
+          else ctx.lineTo(xc, y);
         } else {
           penDown = false;
         }
       }
       ctx.strokeStyle = intaglio
-        ? intaglioColor(0.55 + t * 0.36, 0.52 + t * 0.35)
-        : PALETTE.inkPrimary;
-      ctx.lineWidth = 0.14 + t * 0.17;
+        ? intaglioColor(0.58 + t * 0.36, 0.56 + t * 0.34)
+        : PALETTE.cobaltDeep;
+      ctx.lineWidth = 0.15 + t * 0.20;
       ctx.stroke();
+
+      // Pass C: bright vermilion sun-reflection shimmer flecks dancing on the swell crests below sun
+      if (!intaglio && i % 2 === 0) {
+        ctx.beginPath();
+        const rHalf = glintHalfW * 0.52;
+        const r0 = Math.max(xs, sunX - rHalf);
+        const r1 = Math.min(xe, sunX + rHalf);
+        for (let x = r0; x <= r1; x += 1.45) {
+          if (Math.sin(x * 2.4 + i * 1.9) > 0.15) {
+            const y = yBase + amp * (Math.sin(x * k1 + p1) + 0.44 * Math.sin(x * k2 + p2));
+            ctx.moveTo(x - 0.45, y);
+            ctx.lineTo(x + 0.45, y);
+          }
+        }
+        ctx.strokeStyle = 'rgba(230, 76, 46, 0.56)';
+        ctx.lineWidth = 0.12 + t * 0.11;
+        ctx.stroke();
+      }
     }
   }
 
-  // ---- 5. Foreground Coastal Bluff Shoulder (Left Cove — Bold Deep Burin Cross-Hatching) ----
-  if (!viewBox || (viewBox.x0 <= 36 && viewBox.y0 <= 46 && viewBox.y1 >= 24)) {
+  // ---- 5. Foreground Coastal Bluff Shoulder (Left Cove — Bold Deep Prussian Cobalt Cross-Hatching) ----
+  if (!viewBox || (viewBox.x0 <= 29 && viewBox.y0 <= 98 && viewBox.y1 >= 65)) {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(vx0, 44.6);
-    for (let x = vx0; x <= 34; x += 0.45) ctx.lineTo(x, foregroundBluffY(x));
-    ctx.lineTo(34, 44.6);
-    ctx.lineTo(vx0, 44.6);
+    ctx.moveTo(vx0, 97.2);
+    for (let x = vx0; x <= 27.5; x += 0.45) ctx.lineTo(x, foregroundBluffY(x));
+    ctx.lineTo(27.5, 97.2);
     ctx.closePath();
     if (!intaglio) {
-      ctx.fillStyle = '#e7dfd0';
+      ctx.fillStyle = '#e2dac9';
       ctx.fill();
     }
     ctx.clip();
 
-    // Contour strokes
-    ctx.strokeStyle = intaglio ? intaglioColor(0.70, 0.65) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.125;
-    for (let off = 0.5; off <= 17; off += 0.58) {
+    ctx.strokeStyle = intaglio ? intaglioColor(0.74, 0.68) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.13;
+    for (let off = 0.5; off <= 30; off += 0.62) {
       ctx.beginPath();
       let first = true;
-      for (let x = vx0; x <= 34; x += 0.7) {
-        const y = foregroundBluffY(x) + off + Math.cos(x * 0.45 + off) * 0.22;
+      for (let x = vx0; x <= 27.5; x += 0.65) {
+        const y = foregroundBluffY(x) + off + Math.cos(x * 0.48 + off) * 0.24;
         if (first) { ctx.moveTo(x, y); first = false; }
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
 
-    // 38° deep shadow cross-hatching
-    ctx.strokeStyle = intaglio ? intaglioColor(0.84, 0.78) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.115;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.86, 0.80) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.12;
     ctx.beginPath();
-    for (let x = vx0 - 6; x <= 34; x += 0.52) {
-      ctx.moveTo(x, 24);
-      ctx.lineTo(x + 15.8, 24 + 12.3);
+    for (let x = vx0 - 8; x <= 27.5; x += 0.55) {
+      ctx.moveTo(x, 66);
+      ctx.lineTo(x + 19.0, 66 + 15.0);
     }
     ctx.stroke();
     ctx.restore();
 
     ctx.beginPath();
-    for (let x = vx0; x <= 34; x += 0.45) {
+    for (let x = vx0; x <= 27.5; x += 0.45) {
       const y = foregroundBluffY(x);
       if (x === vx0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = intaglio ? intaglioColor(0.90, 0.86) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.24;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.92, 0.88) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.26;
     ctx.stroke();
   }
 
   // ---- 6. Slender Perspective Timber Coastal Pier Reaching Into the Surf ----
-  if (!viewBox || rectsOverlap({ x0: 31, y0: 33, x1: 64, y1: 44 }, viewBox)) {
-    const px0 = 33.2;
-    const px1 = 61.6;
-    const deckY0 = 38.6;
-    const deckY1 = 35.15;
+  if (!viewBox || rectsOverlap({ x0: 22, y0: 82, x1: 49, y1: 98 }, viewBox)) {
+    const px0 = 24.4;
+    const px1 = 46.8;
+    const deckY0 = 90.8;
+    const deckY1 = 84.4;
 
-    // Pilings descending into the bay + tiny water reflection ripple ticks
     const pilingCount = 9;
-    ctx.strokeStyle = intaglio ? intaglioColor(0.76, 0.72) : PALETTE.inkPrimary;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.80, 0.76) : PALETTE.cobaltDeep;
     for (let i = 0; i < pilingCount; i++) {
       const u = i / (pilingCount - 1);
-      const px = lerp(px0 + 1.2, px1 - 0.5, u);
+      const px = lerp(px0 + 0.8, px1 - 0.4, u);
       const pyTop = lerp(deckY0, deckY1, u);
-      const hPile = lerp(3.4, 1.35, u);
-      ctx.lineWidth = lerp(0.24, 0.13, u);
+      const hPile = lerp(4.2, 1.6, u);
+      ctx.lineWidth = lerp(0.26, 0.14, u);
       ctx.beginPath();
       ctx.moveTo(px, pyTop);
       ctx.lineTo(px, pyTop + hPile);
       ctx.stroke();
 
-      // Tiny horizontal reflection ticks beneath each piling
-      ctx.lineWidth = 0.085;
+      ctx.lineWidth = 0.09;
       ctx.beginPath();
       for (let r = 0; r < 3; r++) {
-        const ry = pyTop + hPile + 0.35 + r * 0.32;
-        const rw = lerp(0.95, 0.42, u) * (1 - r * 0.24);
+        const ry = pyTop + hPile + 0.4 + r * 0.36;
+        const rw = lerp(1.05, 0.44, u) * (1 - r * 0.24);
         ctx.moveTo(px - rw, ry);
         ctx.lineTo(px + rw, ry);
       }
       ctx.stroke();
     }
 
-    // Pier deck beam & subtle handrail
-    ctx.strokeStyle = intaglio ? intaglioColor(0.84, 0.80) : PALETTE.inkPrimary;
-    ctx.lineWidth = 0.28;
+    ctx.strokeStyle = intaglio ? intaglioColor(0.88, 0.84) : PALETTE.cobaltDeep;
+    ctx.lineWidth = 0.30;
     ctx.beginPath();
     ctx.moveTo(px0, deckY0);
     ctx.lineTo(px1, deckY1);
@@ -1805,35 +1971,34 @@ function drawCoastalEngraving(ctx, { intaglio = false, loupe = false, viewBox = 
 
     ctx.lineWidth = 0.14;
     ctx.beginPath();
-    ctx.moveTo(px0, deckY0 - 0.55);
-    ctx.lineTo(px1, deckY1 - 0.28);
+    ctx.moveTo(px0, deckY0 - 0.60);
+    ctx.lineTo(px1, deckY1 - 0.30);
     ctx.stroke();
 
-    // Handrail posts & slender top wire
     ctx.lineWidth = 0.10;
     ctx.beginPath();
-    ctx.moveTo(px0, deckY0 - 1.15);
-    ctx.lineTo(px1, deckY1 - 0.62);
+    ctx.moveTo(px0, deckY0 - 1.25);
+    ctx.lineTo(px1, deckY1 - 0.65);
     for (let i = 0; i < pilingCount; i++) {
       const u = i / (pilingCount - 1);
-      const px = lerp(px0 + 1.2, px1 - 0.5, u);
+      const px = lerp(px0 + 0.8, px1 - 0.4, u);
       const py = lerp(deckY0, deckY1, u);
       ctx.moveTo(px, py - 0.2);
-      ctx.lineTo(px, py - lerp(1.15, 0.62, u));
+      ctx.lineTo(px, py - lerp(1.25, 0.65, u));
     }
     ctx.stroke();
   }
 
   ctx.restore();
 
-  // Crisp double-hairline frame around the panoramic coastal vignette
-  ctx.strokeStyle = intaglio ? intaglioColor(0.68, 0.64) : PALETTE.inkPrimary;
-  ctx.lineWidth = 0.20;
+  // Crisp double-hairline architectural frame around the tall coastal steel-plate engraving
+  ctx.strokeStyle = intaglio ? intaglioColor(0.76, 0.72) : PALETTE.cobaltDeep;
+  ctx.lineWidth = 0.24;
   ctx.strokeRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
 
-  ctx.strokeStyle = intaglio ? intaglioColor(0.44, 0.40) : PALETTE.inkSlate;
-  ctx.lineWidth = 0.10;
-  ctx.strokeRect(vx0 - 0.85, vy0 - 0.85, (vx1 - vx0) + 1.7, (vy1 - vy0) + 1.7);
+  ctx.strokeStyle = intaglio ? intaglioColor(0.50, 0.46) : PALETTE.vermilion;
+  ctx.lineWidth = 0.12;
+  ctx.strokeRect(vx0 - 0.75, vy0 - 0.75, (vx1 - vx0) + 1.5, (vy1 - vy0) + 1.5);
 }
 
 function drawBackEngraving(ctx, {
@@ -1843,80 +2008,106 @@ function drawBackEngraving(ctx, {
   lightY = -0.75,
   viewBox = null,
 } = {}) {
-  // 1. Matching European braided border & lathe-work bands
-  drawBorderBraid(ctx, { intaglio, color: PALETTE.inkPrimary, accent: PALETTE.inkSlate, viewBox });
-  drawLatheBand(ctx, 11.0, 99.8, 6.95, 0.78, { threads: 6, intaglio, color: PALETTE.inkSlate, alpha: 0.36, viewBox });
-  drawLatheBand(ctx, 11.0, 145.0, 64.0, 1.15, { threads: 7, intaglio, color: PALETTE.inkSlate, alpha: 0.42, viewBox });
+  // 1. Matching European braided border & vermilion-diamond corner tabs
+  drawBorderBraid(ctx, {
+    intaglio,
+    color: PALETTE.cobaltDeep,
+    accent: PALETTE.pineDeep,
+    bright: PALETTE.vermilion,
+    viewBox,
+  });
 
-  // 2. Panoramic steel-plate coastal line engraving
+  // 2. Dramatic tall vertical steel-plate coastal engraving (x = 6.2..65.8, y = 43.0..120.0)
   drawCoastalEngraving(ctx, { intaglio, loupe, viewBox });
 
-  // 3. See-through register mark — Back interlocking half (deep Adriatic teal, mirrored local X!)
-  const regX = (1 - ZONES.register.u) * NOTE_MM.width; // 107.64 mm
-  const regY = ZONES.register.v * NOTE_MM.height;      // 12.82 mm
-  const regR = 4.65;
-  if (!viewBox || rectsOverlap({ x0: regX - regR - 1, y0: regY - regR - 1, x1: regX + regR + 1, y1: regY + regR + 1 }, viewBox)) {
-    drawRegisterHalf(ctx, regX, regY, regR, 'back', {
+  // 3. See-through register mark — Back interlocking half (deep Prussian teal #0d5263, mirrored local X!)
+  // Positioned at u_back = 0.21 (15.12 mm), v = 0.162 (25.27 mm) — completely clear of right watermark reserve!
+  const regX = (1 - ZONES.register.u) * NOTE_MM.width; // 15.12 mm
+  const regY = ZONES.register.v * NOTE_MM.height;      // 25.27 mm
+  if (!viewBox || rectsOverlap({ x0: regX - REGISTER_R_MM - 1, y0: regY - REGISTER_R_MM - 1, x1: regX + REGISTER_R_MM + 1, y1: regY + REGISTER_R_MM + 1 }, viewBox)) {
+    drawRegisterHalf(ctx, regX, regY, REGISTER_R_MM, 'back', {
       mirroredX: true,
       mode: intaglio ? 'intaglio' : 'albedo',
     });
   }
 
-  // 4. Right-hand lower field (backing the front OVI 2027): guilloché medallion framing clean 2027
-  // Upper-right stays calm & unprinted like real European banknotes so the whole-Noun watermark
-  // glows unobstructed when held up to the window!
-  const medCx = 132.1;
-  const medCy = 52.8;
-  drawGuillocheRosette(ctx, medCx, medCy, 10.6, {
+  // 4. Lower band (y = 121..150 mm, backing front's opaque OVI 2027):
+  // Deep Prussian cobalt + vermilion guilloché rosette framing crisp engraved 2027!
+  const medCx = 36.0;
+  const medCy = 136.5;
+  drawLatheBand(ctx, 7.0, 65.0, medCy, 3.8, {
+    threads: 6,
     intaglio,
-    layers: [
-      { lobes: 16, rInner: 0.78, dRatio: 0.20, color: PALETTE.inkSlate, alpha: 0.40, lw: 0.085, phase: 0.1 },
-      { lobes: 24, rInner: 0.88, dRatio: 0.12, color: PALETTE.inkBronze, alpha: 0.32, lw: 0.075, phase: 0.25 },
-    ],
-    clearHole: { type: 'circle', r: 6.4 },
+    color: PALETTE.cobaltLathe,
+    accentColor: PALETTE.pineMid,
+    alpha: 0.34,
+    lineWidth: 0.085,
     viewBox,
   });
 
-  if (!viewBox || rectsOverlap({ x0: medCx - 9, y0: medCy - 4, x1: medCx + 9, y1: medCy + 4 }, viewBox)) {
-    drawEngraved2027(ctx, medCx, medCy, 13.6, 5.4, {
+  drawGuillocheRosette(ctx, medCx, medCy, 12.6, {
+    intaglio,
+    layers: [
+      { lobes: 18, rInner: 0.78, dRatio: 0.20, color: PALETTE.cobaltDeep, alpha: 0.44, lw: 0.095, phase: 0.08 },
+      { lobes: 24, rInner: 0.88, dRatio: 0.12, color: PALETTE.vermilion, alpha: 0.44, lw: 0.085, phase: 0.22 },
+      { lobes: 12, rInner: 0.68, dRatio: 0.18, color: PALETTE.pineDeep, alpha: 0.34, lw: 0.080, phase: 0.35 },
+    ],
+    clearHole: { type: 'rect', x: medCx - 13.8, y: medCy - 5.4, w: 27.6, h: 10.8 },
+    viewBox,
+  });
+
+  if (!viewBox || rectsOverlap({ x0: medCx - 15, y0: medCy - 6, x1: medCx + 15, y1: medCy + 6 }, viewBox)) {
+    drawEngraved2027(ctx, medCx, medCy, 25.0, 9.2, {
       mode: intaglio ? 'intaglio' : loupe ? 'loupe' : 'albedo',
-      fill: PALETTE.inkPrimary,
-      outline: PALETTE.inkPrimary,
-      hatchColor: 'rgba(255, 250, 236, 0.26)',
-      hatchDark: 'rgba(12, 26, 30, 0.20)',
-      hatchStep: 0.24,
+      fill: PALETTE.cobaltDeep,
+      outline: PALETTE.cobaltDeep,
+      hatchColor: 'rgba(248, 242, 228, 0.28)',
+      hatchDark: 'rgba(8, 22, 40, 0.22)',
+      hatchStep: 0.28,
       lightX,
       lightY,
     });
   }
 
-  // 5. Quiet right-hand metadata (clear of watermark pocket) & clear "art note, no cash value" on bottom band
-  const drawText = (text, x, y, font, color, align = 'center', relief = 0.72) => {
+  // 5. Crisp bundled-font back typography (upper-right watermark backing x=28..65, y=10.6..40.3 stays 100% unprinted!)
+  const drawText = (text, x, y, font, color, align = 'center', relief = 0.76) => {
     if (viewBox && (y + 5 < viewBox.y0 || y - 5 > viewBox.y1)) return;
-    ctx.font = font;
+    const S = 20;
+    const scaledFont = font.replace(/(\d+(?:\.\d+)?)px/, (_, n) => `${(parseFloat(n) * S).toFixed(1)}px`);
+    ctx.save();
+    ctx.scale(1 / S, 1 / S);
+    ctx.font = scaledFont;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     if (intaglio) {
-      ctx.fillStyle = intaglioColor(relief, relief * 0.9);
-      ctx.fillText(text, x, y);
+      ctx.fillStyle = intaglioColor(relief, relief * 0.92);
+      ctx.fillText(text, x * S, y * S);
+      ctx.restore();
       return;
     }
     if (loupe) {
-      ctx.fillStyle = 'rgba(12, 22, 24, 0.22)';
-      ctx.fillText(text, x - lightX * 0.04, y - lightY * 0.04);
+      ctx.fillStyle = 'rgba(10, 22, 36, 0.22)';
+      ctx.fillText(text, (x - lightX * 0.04) * S, (y - lightY * 0.04) * S);
     }
     ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
+    ctx.fillText(text, x * S, y * S);
+    ctx.restore();
   };
 
-  drawText('nouns money', 132.1, 8.7, `500 2.35px ${FONT_SERIF}`, PALETTE.inkPrimary, 'center', 0.70);
-  drawText('pacific coast', 132.1, 41.2, `italic 1.75px ${FONT_SERIF}`, 'rgba(66, 104, 114, 0.70)', 'center', 0.34);
-  drawText('NM27 · 0028 · 2027', 132.1, 61.2, `500 1.85px ${FONT_MONO}`, PALETTE.inkSecondary, 'center', 0.62);
-  drawText('art note, no cash value', 54.6, 59.8, `500 2.95px ${FONT_SERIF}`, PALETTE.inkPrimary, 'center', 0.80);
+  // Upper header row (cleanly above y = 10.61 mm watermark zone)
+  drawText('nouns money', 8.2, 7.0, `400 2.65px ${FONT_SERIF}`, PALETTE.cobaltDeep, 'left', 0.76);
+  drawText('pacific coast', 63.8, 7.0, `italic 400 2.15px ${FONT_SERIF}`, PALETTE.pineDeep, 'right', 0.56);
+
+  // Subtle vertical coordinate tag tucked cleanly below the back register mark (x = 15.12 mm < 28.08 mm watermark!)
+  drawText('37°N · 122°W', regX, 36.2, `400 1.50px ${FONT_MONO}`, 'rgba(17, 45, 78, 0.72)', 'center', 0.44);
+
+  // Lower band typography
+  drawText('art note, no cash value', 36.0, 124.4, `400 3.00px ${FONT_SERIF}`, PALETTE.cobaltDeep, 'center', 0.82);
+  drawText('NM27 · 0014 · 2027', 36.0, 148.8, `400 2.30px ${FONT_MONO}`, PALETTE.vermilion, 'center', 0.72);
 }
 
 // ---------------------------------------------------------------------------
-// UV Fluorescence Drawings (Front & Back — shared between textures & 20x loupe)
+// GASP-WORTHY FULL-SHEET UV FLUORESCENCE ARTWORK (72 x 156 mm)
 // ---------------------------------------------------------------------------
 
 function drawFrontUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
@@ -1925,44 +2116,73 @@ function drawFrontUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  const { cx, cy } = getNounFrameGeom(); // 74.88, 29.16
+  // ---- 1. UPPER HALF (y = 8..64 mm): Huge Blazing Solar-Gold Celestial Astrolabe & 7-Phase Lunar Crown ----
+  const astroCx = 36.0;
+  const astroCy = 36.5;
+  if (!viewBox || rectsOverlap({ x0: 4, y0: 6, x1: 68, y1: 68 }, viewBox)) {
+    // Bold concentric astrolabe rings with fine degree ticks
+    const radii = [27.0, 24.4, 18.8, 11.2];
+    for (let i = 0; i < radii.length; i++) {
+      ctx.strokeStyle = i < 2 ? PALETTE.uvGold : 'rgba(255, 214, 74, 0.74)';
+      ctx.lineWidth = i === 0 ? 0.42 : i === 1 ? 0.24 : 0.20;
+      ctx.beginPath();
+      ctx.arc(astroCx, astroCy, radii[i], 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
-  // 1. Glowing amber-gold lunar phase arc curving cleanly above the Noun portrait
-  const arcCx = cx;
-  const arcCy = cy + 8.5;
-  const arcR = 30.5;
-  if (!viewBox || rectsOverlap({ x0: arcCx - 34, y0: 4, x1: arcCx + 34, y1: 28 }, viewBox)) {
-    // Delicate dotted orbital arc
-    ctx.strokeStyle = 'rgba(255, 196, 77, 0.55)';
-    ctx.lineWidth = 0.14;
-    ctx.setLineDash([0.7, 0.7]);
+    // 36 luminous astrolabe degree ticks between r=24.4 and r=27.0
+    ctx.strokeStyle = PALETTE.uvGold;
+    ctx.lineWidth = 0.22;
     ctx.beginPath();
-    ctx.arc(arcCx, arcCy, arcR, Math.PI * 1.18, Math.PI * 1.82);
+    for (let deg = 0; deg < 360; deg += 10) {
+      const a = (deg * Math.PI) / 180;
+      const rIn = deg % 30 === 0 ? 22.8 : 24.4;
+      ctx.moveTo(astroCx + Math.cos(a) * rIn, astroCy + Math.sin(a) * rIn);
+      ctx.lineTo(astroCx + Math.cos(a) * 27.0, astroCy + Math.sin(a) * 27.0);
+    }
     ctx.stroke();
-    ctx.setLineDash([]);
 
-    // 7 lunar phases along the upper arc (waxing crescent -> full -> waning crescent)
-    const phases = [-0.75, -0.45, -0.18, 0.0, 0.18, 0.45, 0.75];
+    // Intersecting golden ecliptic orbital ellipses
+    ctx.strokeStyle = 'rgba(255, 214, 74, 0.72)';
+    ctx.lineWidth = 0.24;
+    for (const rot of [-0.42, 0.42]) {
+      ctx.save();
+      ctx.translate(astroCx, astroCy);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 25.5, 10.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Radiant 7-phase lunar crown spanning boldly across y = 11..35 mm
+    const phases = [-0.78, -0.48, -0.20, 0.0, 0.20, 0.48, 0.78];
+    const crownR = 24.4;
     for (let i = 0; i < phases.length; i++) {
       const t = i / (phases.length - 1);
-      const ang = lerp(Math.PI * 1.21, Math.PI * 1.79, t);
-      const mx = arcCx + Math.cos(ang) * arcR;
-      const my = arcCy + Math.sin(ang) * arcR;
-      const mr = i === 3 ? 2.5 : 1.75;
+      const ang = lerp(Math.PI * 1.10, Math.PI * 1.90, t);
+      const mx = astroCx + Math.cos(ang) * crownR;
+      const my = astroCy + Math.sin(ang) * crownR;
+      const mr = i === 3 ? 3.5 : 2.55;
 
-      // Outer lunar ring
+      // Soft luminous lunar halo
+      ctx.strokeStyle = 'rgba(255, 214, 74, 0.45)';
+      ctx.lineWidth = 0.55;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr + 0.55, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.strokeStyle = PALETTE.uvGold;
-      ctx.lineWidth = 0.16;
+      ctx.lineWidth = 0.26;
       ctx.beginPath();
       ctx.arc(mx, my, mr, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Illuminated lunar phase crescent / gibbous fill
       const ph = phases[i];
-      ctx.fillStyle = i === 3 ? 'rgba(255, 206, 98, 0.85)' : 'rgba(255, 196, 77, 0.72)';
+      ctx.fillStyle = i === 3 ? '#ffe878' : PALETTE.uvGold;
       ctx.beginPath();
       if (Math.abs(ph) < 0.05) {
-        ctx.arc(mx, my, mr * 0.88, 0, Math.PI * 2);
+        ctx.arc(mx, my, mr * 0.90, 0, Math.PI * 2);
       } else {
         const rightLit = ph < 0;
         ctx.arc(mx, my, mr * 0.90, -Math.PI * 0.5, Math.PI * 0.5, !rightLit);
@@ -1973,77 +2193,113 @@ function drawFrontUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
     }
   }
 
-  // 2. Glowing seafoam-cyan coastal tide-chart & compass rose weaving across lower field
-  if (!viewBox || rectsOverlap({ x0: 14, y0: 44, x1: 140, y1: 68 }, viewBox)) {
-    // Harmonic tide-curve chart spanning the lower field
-    const tx0 = 26.0;
-    const tx1 = 128.0;
-    const tBaseY = 56.5;
-
-    // Subtle tide chart baseline & vertical hour ticks
-    ctx.strokeStyle = 'rgba(72, 245, 207, 0.34)';
-    ctx.lineWidth = 0.11;
-    ctx.beginPath();
-    ctx.moveTo(tx0, tBaseY);
-    ctx.lineTo(tx1, tBaseY);
-    for (let x = tx0; x <= tx1; x += 4.25) {
-      ctx.moveTo(x, tBaseY - 0.7);
-      ctx.lineTo(x, tBaseY + 0.7);
-    }
-    ctx.stroke();
-
-    // Primary & secondary sinusoidal tide envelopes
-    for (let pass = 0; pass < 3; pass++) {
+  // ---- 2. MIDDLE & LOWER FIELD (y = 45..148 mm): Huge Electric Seafoam-Cyan Compass Rose, Tide Chart & Meridians ----
+  if (!viewBox || rectsOverlap({ x0: 4, y0: 44, x1: 68, y1: 150 }, viewBox)) {
+    // Sweeping vertical latitude & longitude meridian arcs across the lower 2/3 of the sheet
+    ctx.strokeStyle = 'rgba(52, 255, 218, 0.34)';
+    ctx.lineWidth = 0.16;
+    for (let k = -2; k <= 2; k++) {
       ctx.beginPath();
-      for (let x = tx0; x <= tx1; x += 0.65) {
-        const u = (x - tx0) / (tx1 - tx0);
-        const y =
-          tBaseY +
-          Math.sin(u * Math.PI * 4.0 + pass * 0.42) * (4.4 - pass * 0.9) +
-          Math.cos(u * Math.PI * 7.5 - pass * 0.5) * 1.1;
-        if (x === tx0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = pass === 0 ? PALETTE.uvCyan : 'rgba(72, 245, 207, 0.45)';
-      ctx.lineWidth = pass === 0 ? 0.24 : 0.11;
+      const ctrlX = 36.0 + k * 14.5;
+      ctx.moveTo(36.0 + k * 5.2, 46.0);
+      ctx.quadraticCurveTo(ctrlX, 97.0, 36.0 + k * 5.2, 148.0);
       ctx.stroke();
     }
 
-    // Glowing compass rose at (107.5, 42.5)
-    const crx = 107.5;
-    const cry = 42.5;
-    const crr = 8.4;
+    // Grand Nautical Compass Rose (radius 18 mm!) centered at (36.0, 72.5)
+    const crx = 36.0;
+    const cry = 72.5;
+    const crr = 18.0;
     ctx.strokeStyle = PALETTE.uvCyan;
-    ctx.lineWidth = 0.16;
+    ctx.lineWidth = 0.34;
     ctx.beginPath();
     ctx.arc(crx, cry, crr, 0, Math.PI * 2);
-    ctx.arc(crx, cry, crr * 0.72, 0, Math.PI * 2);
     ctx.stroke();
 
-    for (let i = 0; i < 8; i++) {
-      const ang = (i * Math.PI) / 4;
-      const len = i % 2 === 0 ? crr * 1.18 : crr * 0.76;
+    ctx.lineWidth = 0.18;
+    ctx.beginPath();
+    ctx.arc(crx, cry, crr * 0.80, 0, Math.PI * 2);
+    ctx.arc(crx, cry, crr * 0.54, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 16 compass points (8 bold cardinal/intercardinal + 8 fine intermediate needles)
+    for (let i = 0; i < 16; i++) {
+      const ang = (i * Math.PI) / 8;
+      const isMajor = i % 2 === 0;
+      const isCardinal = i % 4 === 0;
+      const len = isCardinal ? crr * 1.18 : isMajor ? crr * 0.94 : crr * 0.68;
+      const baseW = isCardinal ? 2.1 : isMajor ? 1.45 : 0.85;
       ctx.beginPath();
       ctx.moveTo(crx + Math.cos(ang) * len, cry + Math.sin(ang) * len);
-      ctx.lineTo(crx + Math.cos(ang + 0.22) * 1.4, cry + Math.sin(ang + 0.22) * 1.4);
+      ctx.lineTo(crx + Math.cos(ang + 0.24) * baseW, cry + Math.sin(ang + 0.24) * baseW);
       ctx.lineTo(crx, cry);
-      ctx.lineTo(crx + Math.cos(ang - 0.22) * 1.4, cry + Math.sin(ang - 0.22) * 1.4);
+      ctx.lineTo(crx + Math.cos(ang - 0.24) * baseW, cry + Math.sin(ang - 0.24) * baseW);
       ctx.closePath();
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(72, 245, 207, 0.78)' : 'rgba(255, 196, 77, 0.65)';
+      ctx.fillStyle = isCardinal
+        ? 'rgba(52, 255, 218, 0.86)'
+        : isMajor
+          ? 'rgba(255, 214, 74, 0.76)'
+          : 'rgba(52, 255, 218, 0.45)';
       ctx.fill();
+    }
+
+    // Sweeping Pacific Tide-Chart Harmonic Waves spanning x = 6..66 mm, y = 96..145 mm
+    const tx0 = 6.0;
+    const tx1 = 66.0;
+    const waveCenters = [101.0, 121.0, 138.0];
+    for (let wIdx = 0; wIdx < waveCenters.length; wIdx++) {
+      const baseY = waveCenters[wIdx];
+      // Chart baseline + hour ticks
+      ctx.strokeStyle = 'rgba(52, 255, 218, 0.32)';
+      ctx.lineWidth = 0.13;
+      ctx.beginPath();
+      ctx.moveTo(tx0, baseY);
+      ctx.lineTo(tx1, baseY);
+      for (let x = tx0; x <= tx1; x += 5.0) {
+        ctx.moveTo(x, baseY - 0.9);
+        ctx.lineTo(x, baseY + 0.9);
+      }
+      ctx.stroke();
+
+      for (let pass = 0; pass < 3; pass++) {
+        ctx.beginPath();
+        for (let x = tx0; x <= tx1; x += 0.6) {
+          const u = (x - tx0) / (tx1 - tx0);
+          const y =
+            baseY +
+            Math.sin(u * Math.PI * (3.2 + wIdx * 0.6) + pass * 0.48 + wIdx) * (5.2 - pass * 1.1) +
+            Math.cos(u * Math.PI * 6.5 - pass * 0.55) * 1.4;
+          if (x === tx0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = pass === 0 ? PALETTE.uvCyan : 'rgba(52, 255, 218, 0.50)';
+        ctx.lineWidth = pass === 0 ? 0.38 : 0.18;
+        ctx.stroke();
+      }
     }
   }
 
-  // 3. Delicate constellation lines & fine star points
+  // ---- 3. Vivid Coral-Vermilion (#ff6040) Bold Hollow-Engraved "2027" UV Overprint & Starbursts ----
+  if (!viewBox || rectsOverlap({ x0: 10, y0: 98, x1: 62, y1: 124 }, viewBox)) {
+    drawEngraved2027(ctx, 36.0, 111.5, 44.0, 16.8, {
+      mode: 'uv',
+      fill: PALETTE.uvCoral,
+      hatchStep: 0.48,
+    });
+  }
+
+  // Radiating coral-vermilion corner starbursts & full-sheet constellation network
   const stars = [
-    [18.5, 18.0, 0.65], [24.2, 14.5, 0.48], [30.8, 19.6, 0.72], [26.4, 27.2, 0.55],
-    [19.6, 31.8, 0.50], [34.5, 34.0, 0.60],
-    [101.2, 16.5, 0.62], [108.6, 13.8, 0.76], [114.2, 20.6, 0.52], [106.0, 26.2, 0.48],
-    [143.0, 21.5, 0.58], [146.5, 29.0, 0.45],
+    [11.5, 13.5, 1.10], [21.0, 9.8, 0.72], [52.0, 10.2, 0.78], [61.5, 14.5, 1.10],
+    [10.0, 44.5, 0.85], [62.5, 46.5, 0.90], [11.0, 88.0, 0.92], [61.5, 90.0, 0.88],
+    [12.5, 128.5, 0.95], [60.5, 129.5, 0.92], [14.0, 146.0, 1.05], [58.5, 146.5, 1.05],
   ];
-  const links = [[0, 1], [1, 2], [2, 3], [3, 4], [3, 5], [6, 7], [7, 8], [8, 9], [9, 6], [10, 11]];
-  ctx.strokeStyle = 'rgba(255, 217, 128, 0.46)';
-  ctx.lineWidth = 0.11;
+  const links = [
+    [0, 1], [2, 3], [0, 4], [3, 5], [4, 6], [5, 7],
+    [6, 8], [7, 9], [8, 10], [9, 11], [10, 11],
+  ];
+  ctx.strokeStyle = 'rgba(255, 96, 64, 0.52)';
+  ctx.lineWidth = 0.16;
   ctx.beginPath();
   for (let i = 0; i < links.length; i++) {
     const a = stars[links[i][0]];
@@ -2055,27 +2311,21 @@ function drawFrontUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
 
   for (let i = 0; i < stars.length; i++) {
     const [sx, sy, sr] = stars[i];
-    if (viewBox && (sx + 2 < viewBox.x0 || sx - 2 > viewBox.x1 || sy + 2 < viewBox.y0 || sy - 2 > viewBox.y1)) continue;
-    ctx.fillStyle = i % 2 === 0 ? PALETTE.uvGold : PALETTE.uvCyan;
+    if (viewBox && (sx + 4 < viewBox.x0 || sx - 4 > viewBox.x1 || sy + 4 < viewBox.y0 || sy - 4 > viewBox.y1)) continue;
+    const col = i % 3 === 0 ? PALETTE.uvCoral : i % 3 === 1 ? PALETTE.uvGold : PALETTE.uvCyan;
+    ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(sx, sy, sr, 0, Math.PI * 2);
     ctx.fill();
-    // 4-point star sparkle cross
-    ctx.strokeStyle = i % 2 === 0 ? PALETTE.uvGold : PALETTE.uvCyan;
-    ctx.lineWidth = 0.10;
-    ctx.beginPath();
-    ctx.moveTo(sx - sr * 2.4, sy); ctx.lineTo(sx + sr * 2.4, sy);
-    ctx.moveTo(sx, sy - sr * 2.4); ctx.lineTo(sx, sy + sr * 2.4);
-    ctx.stroke();
-  }
 
-  // 4. Glowing engraved 2027 UV seal in the quiet watermark pocket
-  if (!viewBox || rectsOverlap({ x0: 14, y0: 36, x1: 38, y1: 48 }, viewBox)) {
-    drawEngraved2027(ctx, 25.8, 42.0, 17.5, 6.6, {
-      mode: 'uv',
-      fill: PALETTE.uvGold,
-      hatchStep: 0.34,
-    });
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 0.18;
+    ctx.beginPath();
+    ctx.moveTo(sx - sr * 3.0, sy); ctx.lineTo(sx + sr * 3.0, sy);
+    ctx.moveTo(sx, sy - sr * 3.0); ctx.lineTo(sx, sy + sr * 3.0);
+    ctx.moveTo(sx - sr * 1.9, sy - sr * 1.9); ctx.lineTo(sx + sr * 1.9, sy + sr * 1.9);
+    ctx.moveTo(sx + sr * 1.9, sy - sr * 1.9); ctx.lineTo(sx - sr * 1.9, sy + sr * 1.9);
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -2087,61 +2337,116 @@ function drawBackUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // 1. Glowing amber-gold lighthouse beacon arcs sweeping across the engraved coast from the headland
-  const lx = 22.8;
-  const ly = midgroundHeadlandY(22.8) - 1.2; // atop coastal promontory
-  if (!viewBox || rectsOverlap({ x0: 14, y0: 8, x1: 112, y1: 42 }, viewBox)) {
-    // Beacon lamp core
-    ctx.fillStyle = PALETTE.uvGold;
-    ctx.beginPath();
-    ctx.arc(lx, ly, 1.05, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sweeping golden light beams
-    const beamGrad = ctx.createRadialGradient(lx, ly, 0.8, lx, ly, 78);
-    beamGrad.addColorStop(0, 'rgba(255, 196, 77, 0.62)');
-    beamGrad.addColorStop(0.5, 'rgba(255, 196, 77, 0.18)');
-    beamGrad.addColorStop(1, 'rgba(255, 196, 77, 0.0)');
+  // ---- 1. TALL UPPER COASTAL SKY (y = 14..78 mm): Blazing Amber-Gold Lighthouse Beacon + Crescent Moon + Constellations ----
+  const lx = 17.6;
+  const ly = midgroundHeadlandY(17.6) - 1.5; // Atop coastal bluff promontory
+  if (!viewBox || rectsOverlap({ x0: 4, y0: 8, x1: 68, y1: 82 }, viewBox)) {
+    // Radiant golden beacon beam cone sweeping dramatically up & across the entire tall coastal sky
+    const beamGrad = ctx.createRadialGradient(lx, ly, 1.0, lx, ly, 56);
+    beamGrad.addColorStop(0.0, 'rgba(255, 210, 72, 0.86)');
+    beamGrad.addColorStop(0.45, 'rgba(255, 210, 72, 0.30)');
+    beamGrad.addColorStop(1.0, 'rgba(255, 210, 72, 0.0)');
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
     ctx.moveTo(lx, ly);
-    ctx.arc(lx, ly, 78, -0.22, 0.14);
+    ctx.arc(lx, ly, 56, -0.78, -0.05);
     ctx.closePath();
     ctx.fill();
 
-    // Crisp concentric engraved lighthouse signal arcs
-    ctx.strokeStyle = PALETTE.uvGold;
-    for (let r = 6; r <= 76; r += 6.5) {
-      ctx.lineWidth = r < 30 ? 0.22 : 0.15;
-      ctx.globalAlpha = alpha * clamp(1.05 - r / 88, 0.22, 0.92);
+    // Blazing lighthouse lantern core
+    ctx.fillStyle = '#fff099';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 1.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp concentric engraved lighthouse signal arcs fanning across sky
+    ctx.strokeStyle = PALETTE.uvAmber;
+    for (let r = 5.5; r <= 54; r += 4.8) {
+      ctx.lineWidth = r < 24 ? 0.36 : 0.24;
+      ctx.globalAlpha = alpha * clamp(1.08 - r / 64, 0.28, 0.96);
       ctx.beginPath();
-      ctx.arc(lx, ly, r, -0.28, 0.18);
+      ctx.arc(lx, ly, r, -0.86, 0.02);
       ctx.stroke();
     }
     ctx.globalAlpha = alpha;
+
+    // Glowing amber-gold crescent moon in upper-right coastal sky
+    const mx = 52.0;
+    const my = 24.5;
+    const mr = 6.2;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(-0.28);
+    ctx.fillStyle = PALETTE.uvAmber;
+    ctx.beginPath();
+    ctx.arc(0, 0, mr, -Math.PI * 0.5, Math.PI * 0.5, true);
+    ctx.ellipse(0, 0, mr * 0.42, mr, 0, Math.PI * 0.5, -Math.PI * 0.5, false);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 210, 72, 0.58)';
+    ctx.lineWidth = 0.20;
+    ctx.beginPath();
+    ctx.arc(0, 0, mr + 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Full celestial navigation constellation chart across y = 12..68 mm
+    const navStars = [
+      [14.0, 15.5, 0.95], [24.5, 19.2, 0.78], [33.0, 14.8, 1.05], [40.8, 22.5, 0.82],
+      [27.5, 31.0, 0.90], [38.2, 35.4, 0.76], [49.0, 41.2, 1.02], [59.5, 38.0, 0.82],
+      [34.5, 48.0, 0.88], [45.2, 53.5, 0.96], [58.0, 56.0, 0.85], [26.0, 44.0, 0.72],
+    ];
+    const navLinks = [
+      [0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 3],
+      [5, 6], [6, 7], [4, 11], [11, 8], [8, 9], [9, 6], [9, 10],
+    ];
+    ctx.strokeStyle = 'rgba(255, 210, 72, 0.55)';
+    ctx.lineWidth = 0.16;
+    ctx.beginPath();
+    for (let i = 0; i < navLinks.length; i++) {
+      const a = navStars[navLinks[i][0]];
+      const b = navStars[navLinks[i][1]];
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+    }
+    ctx.stroke();
+
+    for (let i = 0; i < navStars.length; i++) {
+      const [sx, sy, sr] = navStars[i];
+      const col = i % 2 === 0 ? PALETTE.uvAmber : PALETTE.uvBioCyan;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 0.16;
+      ctx.beginPath();
+      ctx.moveTo(sx - sr * 2.8, sy); ctx.lineTo(sx + sr * 2.8, sy);
+      ctx.moveTo(sx, sy - sr * 2.8); ctx.lineTo(sx, sy + sr * 2.8);
+      ctx.stroke();
+    }
   }
 
-  // 2. Luminous seafoam-cyan bioluminescent wave crests tracing the foreground swells
-  if (!viewBox || rectsOverlap({ x0: 8, y0: 38, x1: 101, y1: 57 }, viewBox)) {
-    const horizonY = 33.8;
-    const vy1 = 56.0;
-    const waveCount = 42;
-    for (let i = 16; i < waveCount; i += 2) {
+  // ---- 2. FOREGROUND SURF (y = 78..122 mm): Bright Electric Bioluminescent Cyan Wave Crests ----
+  if (!viewBox || rectsOverlap({ x0: 5, y0: 78, x1: 67, y1: 122 }, viewBox)) {
+    const waveCount = 52;
+    for (let i = 8; i < waveCount; i += 2) {
       const t = i / (waveCount - 1);
-      const yBase = horizonY + 0.35 + Math.pow(t, 1.38) * (vy1 - horizonY - 0.6);
-      if (viewBox && (yBase + 1.2 < viewBox.y0 || yBase - 1.2 > viewBox.y1)) continue;
+      const yBase = COAST.horizonY + 0.45 + Math.pow(t, 1.32) * (COAST.y1 - COAST.horizonY - 0.8);
+      if (viewBox && (yBase + 1.6 < viewBox.y0 || yBase - 1.6 > viewBox.y1)) continue;
 
-      const amp = 0.10 + t * 0.44;
-      const k1 = 0.22 - t * 0.08;
-      const k2 = 0.56 - t * 0.16;
-      const p1 = i * 0.78;
-      const p2 = i * 1.43 + 0.6;
+      const amp = 0.12 + t * 0.58;
+      const k1 = 0.25 - t * 0.08;
+      const k2 = 0.62 - t * 0.18;
+      const p1 = i * 0.76;
+      const p2 = i * 1.41 + 0.5;
 
       ctx.beginPath();
       let penDown = false;
-      for (let x = 14; x <= 99.5; x += 0.75) {
-        const crest = Math.sin(x * k1 + p1) + 0.42 * Math.sin(x * k2 + p2);
-        if (crest > 0.48) {
+      for (let x = COAST.x0 + 1.0; x <= COAST.x1 - 1.0; x += 0.65) {
+        const crest = Math.sin(x * k1 + p1) + 0.44 * Math.sin(x * k2 + p2);
+        if (crest > 0.30) {
           const y = yBase + amp * crest;
           if (!penDown) { ctx.moveTo(x, y); penDown = true; }
           else ctx.lineTo(x, y);
@@ -2149,45 +2454,36 @@ function drawBackUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
           penDown = false;
         }
       }
-      ctx.strokeStyle = PALETTE.uvCyan;
-      ctx.lineWidth = 0.18 + t * 0.24;
+      ctx.strokeStyle = PALETTE.uvBioCyan;
+      ctx.lineWidth = 0.26 + t * 0.36;
       ctx.stroke();
     }
   }
 
-  // 3. Glowing coastal navigation stars in the engraved sky + subtle UV 2027 halo
-  const navStars = [
-    [40.2, 13.5, 0.68], [52.8, 11.8, 0.52], [64.0, 15.2, 0.78], [82.5, 13.0, 0.62],
-    [94.0, 16.5, 0.55], [48.0, 20.4, 0.45], [88.2, 23.4, 0.50],
-  ];
-  ctx.strokeStyle = 'rgba(72, 245, 207, 0.38)';
-  ctx.lineWidth = 0.10;
-  ctx.beginPath();
-  ctx.moveTo(40.2, 13.5); ctx.lineTo(52.8, 11.8); ctx.lineTo(64.0, 15.2); ctx.lineTo(82.5, 13.0); ctx.lineTo(94.0, 16.5);
-  ctx.stroke();
-
-  for (let i = 0; i < navStars.length; i++) {
-    const [sx, sy, sr] = navStars[i];
-    ctx.fillStyle = i % 2 === 0 ? PALETTE.uvGold : PALETTE.uvCyan;
+  // ---- 3. BOTTOM NAVIGATION SEAL (y = 123..150 mm): Glowing Coral-Gold Compass Ring + 2027 ----
+  if (!viewBox || rectsOverlap({ x0: 12, y0: 122, x1: 60, y1: 151 }, viewBox)) {
+    const cx = 36.0;
+    const cy = 136.5;
+    ctx.strokeStyle = PALETTE.uvAmber;
+    ctx.lineWidth = 0.28;
+    ctx.setLineDash([1.6, 1.0]);
     ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = ctx.fillStyle;
-    ctx.lineWidth = 0.11;
-    ctx.beginPath();
-    ctx.moveTo(sx - sr * 2.5, sy); ctx.lineTo(sx + sr * 2.5, sy);
-    ctx.moveTo(sx, sy - sr * 2.5); ctx.lineTo(sx, sy + sr * 2.5);
+    ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
     ctx.stroke();
-  }
+    ctx.setLineDash([]);
 
-  // Glowing navigation rose ring around right-hand medallion
-  ctx.strokeStyle = 'rgba(255, 196, 77, 0.75)';
-  ctx.lineWidth = 0.18;
-  ctx.setLineDash([1.1, 0.8]);
-  ctx.beginPath();
-  ctx.arc(132.1, 31.8, 12.6, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
+    ctx.strokeStyle = PALETTE.uvCoral;
+    ctx.lineWidth = 0.20;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 12.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    drawEngraved2027(ctx, cx, cy, 26.5, 10.2, {
+      mode: 'uv',
+      fill: PALETTE.uvCoral,
+      hatchStep: 0.38,
+    });
+  }
 
   ctx.restore();
 }
@@ -2215,8 +2511,8 @@ function drawUvFibers(ctx, { mirroredX = false, viewBox = null, alpha = 1, glow 
 
     if (glow) {
       ctx.strokeStyle = f.color;
-      ctx.globalAlpha = alpha * 0.34;
-      ctx.lineWidth = f.widthMm * 3.1;
+      ctx.globalAlpha = alpha * 0.38;
+      ctx.lineWidth = f.widthMm * 3.2;
       ctx.stroke();
     }
 
@@ -2235,7 +2531,6 @@ function drawUvFibers(ctx, { mirroredX = false, viewBox = null, alpha = 1, glow 
 function boxBlurFloat(src, dst, w, h, radius) {
   const tmp = new Float32Array(w * h);
   const inv = 1 / (radius * 2 + 1);
-  // Horizontal pass
   for (let y = 0; y < h; y++) {
     const row = y * w;
     let acc = 0;
@@ -2247,7 +2542,6 @@ function boxBlurFloat(src, dst, w, h, radius) {
       acc += src[row + clamp(x + radius + 1, 0, w - 1)] - src[row + clamp(x - radius, 0, w - 1)];
     }
   }
-  // Vertical pass
   for (let x = 0; x < w; x++) {
     let acc = 0;
     for (let y = -radius; y <= radius; y++) {
@@ -2261,21 +2555,20 @@ function boxBlurFloat(src, dst, w, h, radius) {
 }
 
 function buildWatermarkPatchCanvas(noun) {
-  // Compact 144 x 152 buffer representing ZONES.watermark in pure Red channel (128 = neutral pulp)
-  const pw = 144;
-  const ph = 152;
+  // 160 x 132 buffer closely matching ZONES.watermark (36.72 x 29.64 mm, aspect ~1.24)
+  // Pure Red channel: 128 = neutral pulp, <128 thin bright translucent, >128 dense dark pulp
+  const pw = 160;
+  const ph = 132;
   const base = new Float32Array(pw * ph);
   base.fill(128);
 
   if (noun && noun.grid) {
     const grid = noun.grid;
     const N = grid.length; // 32
-    // Place crisp square Noun in upper 76% of watermark zone (leaving bottom for electrotype 2027)
-    const cell = 3; // 32 * 3 = 96 px square
+    const cell = 3; // 96 x 96 px square whole Day-14 Noun in upper 76% of watermark pocket
     const ox = Math.floor((pw - N * cell) * 0.5);
-    const oy = 12;
+    const oy = 4;
 
-    // Soft bright halo (thin translucent pulp ~92) behind Noun silhouette
     const halo = new Float32Array(pw * ph);
     for (let r = 0; r < N; r++) {
       for (let c = 0; c < N; c++) {
@@ -2292,10 +2585,9 @@ function buildWatermarkPatchCanvas(noun) {
     boxBlurFloat(haloBlur, halo, pw, ph, 5);
 
     for (let i = 0; i < pw * ph; i++) {
-      base[i] -= halo[i] * 36; // bright translucent halo around figure
+      base[i] -= halo[i] * 40;
     }
 
-    // Per-pixel luminance -> cylinder-mold pulp thickness
     const sharp = new Float32Array(base);
     for (let r = 0; r < N; r++) {
       const row = grid[r];
@@ -2304,13 +2596,11 @@ function buildWatermarkPatchCanvas(noun) {
         if (!hex) continue;
         const [rr, gg, bb] = hexToRgb(hex);
         const lum = (0.299 * rr + 0.587 * gg + 0.114 * bb) / 255;
-        // Dark ink features (noggles, outline) -> dense thick pulp (~216)
-        // Bright highlights -> thin translucent pulp (~46)
-        const pulp = lum < 0.25
-          ? lerp(218, 192, lum / 0.25)
-          : lum > 0.78
-            ? lerp(82, 46, (lum - 0.78) / 0.22)
-            : lerp(182, 86, (lum - 0.25) / 0.53);
+        const pulp = lum < 0.28
+          ? lerp(222, 194, lum / 0.28)
+          : lum > 0.76
+            ? lerp(80, 42, (lum - 0.76) / 0.24)
+            : lerp(186, 82, (lum - 0.28) / 0.48);
 
         for (let dy = 0; dy < cell; dy++) {
           const y = oy + r * cell + dy;
@@ -2321,13 +2611,12 @@ function buildWatermarkPatchCanvas(noun) {
       }
     }
 
-    // Soft mold bevels while retaining unmistakable whole-Noun crispness
     const soft1 = new Float32Array(pw * ph);
     const soft2 = new Float32Array(pw * ph);
     boxBlurFloat(sharp, soft1, pw, ph, 1);
     boxBlurFloat(soft1, soft2, pw, ph, 3);
     for (let i = 0; i < pw * ph; i++) {
-      base[i] = soft1[i] * 0.66 + soft2[i] * 0.34;
+      base[i] = soft1[i] * 0.68 + soft2[i] * 0.32;
     }
   }
 
@@ -2336,7 +2625,7 @@ function buildWatermarkPatchCanvas(noun) {
   const img = ctx.createImageData(pw, ph);
   const d = img.data;
   for (let i = 0; i < pw * ph; i++) {
-    const v = Math.round(clamp(base[i], 18, 240));
+    const v = Math.round(clamp(base[i], 16, 242));
     const idx = i * 4;
     d[idx] = v;
     d[idx + 1] = 0;
@@ -2345,11 +2634,11 @@ function buildWatermarkPatchCanvas(noun) {
   }
   ctx.putImageData(img, 0, 0);
 
-  // Electrotype luminous "2027" watermark underneath the Noun (thin translucent pulp = ~32)
+  // Translucent electrotype "2027" watermark cleanly underneath the whole Day-14 Noun
   ctx.save();
-  ctx.globalAlpha = 0.88;
-  trace2027(ctx, pw * 0.5, ph * 0.84, pw * 0.66, ph * 0.17);
-  ctx.fillStyle = 'rgb(34, 0, 0)';
+  ctx.globalAlpha = 0.90;
+  trace2027(ctx, pw * 0.5, ph * 0.875, pw * 0.62, ph * 0.165);
+  ctx.fillStyle = 'rgb(30, 0, 0)';
   ctx.fill('evenodd');
   ctx.restore();
 
@@ -2357,10 +2646,10 @@ function buildWatermarkPatchCanvas(noun) {
 }
 
 function buildCottonNoiseBlueCanvas() {
-  // Fast deterministic multi-octave cotton-rag paper cloudiness + subtle laid-screen texture in B channel
-  const nw = 256;
-  const nh = 118;
-  const rng = mulberry32(0x7027c077);
+  // Isotropic portrait multi-octave cotton-rag paper cloudiness + laid-screen texture in B channel
+  const nw = 120;
+  const nh = 256;
+  const rng = mulberry32(0x7027c014);
 
   const makeGrid = (gw, gh) => {
     const arr = new Float32Array(gw * gh);
@@ -2386,9 +2675,9 @@ function buildCottonNoiseBlueCanvas() {
     return lerp(lerp(a, b, sx), lerp(c, d, sx), sy);
   };
 
-  const g1 = makeGrid(24, 12);
-  const g2 = makeGrid(64, 30);
-  const g3 = makeGrid(144, 68);
+  const g1 = makeGrid(12, 24);
+  const g2 = makeGrid(30, 64);
+  const g3 = makeGrid(68, 144);
 
   const c = createCanvas(nw, nh);
   const ctx = c.getContext('2d');
@@ -2421,11 +2710,10 @@ function buildSubstrateMap(noun, w, h) {
   const canvas = createCanvas(w, h);
   const ctx = canvas.getContext('2d');
 
-  // 1. Start opaque black (#000000 -> A=255 everywhere)
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, w, h);
 
-  // 2. R channel: neutral 128 cotton pulp + cylinder-mold whole-Noun & 2027 watermark
+  // R channel: neutral 128 pulp + cylinder-mold whole Day-14 Noun & 2027 watermark
   const rCanvas = createCanvas(w, h);
   const rCtx = rCanvas.getContext('2d');
   rCtx.fillStyle = 'rgb(128, 0, 0)';
@@ -2441,33 +2729,33 @@ function buildSubstrateMap(noun, w, h) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.drawImage(rCanvas, 0, 0);
 
-  // 3. G channel: embedded security thread at u = ZONES.threadU with reverse-out text
+  // G channel: full-height embedded security thread at u = ZONES.threadU (0.695)
   const gCanvas = createCanvas(w, h);
   const gCtx = gCanvas.getContext('2d');
   gCtx.fillStyle = '#000000';
   gCtx.fillRect(0, 0, w, h);
 
-  const threadW = Math.max(4, Math.round(0.014 * w));
+  const threadW = Math.max(4, Math.round((THREAD_W_MM / NOTE_MM.width) * w));
   const threadX = Math.round(ZONES.threadU * w - threadW * 0.5);
   gCtx.fillStyle = 'rgb(0, 230, 0)';
   gCtx.fillRect(threadX, 0, threadW, h);
 
-  // Crisp rotated vertical reverse-out text punched out to G = 25
+  // Crisp rotated vertical reverse-out lettering punched to G = 25
   gCtx.save();
   gCtx.translate(ZONES.threadU * w, h * 0.5);
   gCtx.rotate(-Math.PI * 0.5);
-  const fontSize = Math.max(8, threadW * 0.64);
-  gCtx.font = `700 ${fontSize.toFixed(1)}px ${FONT_SANS}`;
+  const fontSize = Math.max(8, threadW * 0.66);
+  gCtx.font = `500 ${fontSize.toFixed(1)}px ${FONT_SANS}`;
   gCtx.textAlign = 'center';
   gCtx.textBaseline = 'middle';
   gCtx.fillStyle = 'rgb(0, 25, 0)';
-  const threadText = '2027 · art note · 2027 · art note · 2027 · art note · 2027 · art note · ';
+  const threadText = '2027 · art note · '.repeat(14);
   gCtx.fillText(threadText, 0, 0.5);
   gCtx.restore();
 
   ctx.drawImage(gCanvas, 0, 0);
 
-  // 4. B channel: multi-frequency organic cotton-rag cloudiness + laid-screen texture
+  // B channel: multi-frequency organic cotton-rag cloudiness + laid-screen texture
   const bNoise = buildCottonNoiseBlueCanvas();
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(bNoise, 0, 0, w, h);
@@ -2478,20 +2766,24 @@ function buildSubstrateMap(noun, w, h) {
 
 // ---------------------------------------------------------------------------
 // Public API #1: buildNoteTextures
+// Accepts { maxDim = 2048, width = null, height = null }
+// Long side = height (e.g. 945 x 2048 standard, 1418 x 3072 highres/film)
 // ---------------------------------------------------------------------------
 
-export function buildNoteTextures(noun, { width = 2048 } = {}) {
-  const height = Math.round(width / NOTE_MM.aspect);
-  const uvW = Math.round(width * 0.75);
-  const uvH = Math.round(uvW / NOTE_MM.aspect);
+export function buildNoteTextures(noun, { maxDim = 2048, width = null, height = null } = {}) {
+  const longSide = Math.max(256, Math.round(height || width || maxDim || 2048));
+  const h = longSide;
+  const w = Math.round(h * NOTE_MM.aspect);
+  const uvH = Math.round(h * 0.75);
+  const uvW = Math.round(uvH * NOTE_MM.aspect);
 
-  const sx = width / NOTE_MM.width;
-  const sy = height / NOTE_MM.height;
+  const sx = w / NOTE_MM.width;
+  const sy = h / NOTE_MM.height;
   const uvSx = uvW / NOTE_MM.width;
   const uvSy = uvH / NOTE_MM.height;
 
   // --- Front Albedo ---
-  const frontAlbedo = createCanvas(width, height);
+  const frontAlbedo = createCanvas(w, h);
   {
     const ctx = frontAlbedo.getContext('2d');
     ctx.save();
@@ -2499,41 +2791,41 @@ export function buildNoteTextures(noun, { width = 2048 } = {}) {
     drawFrontPaperFields(ctx);
     drawFrontEngraving(ctx, noun, {
       intaglio: false,
-      targetWidthPx: width,
-      targetHeightPx: height,
+      targetWidthPx: w,
+      targetHeightPx: h,
     });
     ctx.restore();
   }
 
   // --- Front Intaglio (R = height, G = satin varnish, on #000000 black) ---
-  const frontIntaglio = createCanvas(width, height);
+  const frontIntaglio = createCanvas(w, h);
   {
     const ctx = frontIntaglio.getContext('2d');
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.scale(sx, sy);
     drawFrontEngraving(ctx, noun, {
       intaglio: true,
-      targetWidthPx: width,
-      targetHeightPx: height,
+      targetWidthPx: w,
+      targetHeightPx: h,
     });
     ctx.restore();
   }
 
   // --- Front Mask (R = OVI 2027, G = Foil strip, B = Register front half) ---
-  const frontMask = createCanvas(width, height);
+  const frontMask = createCanvas(w, h);
   {
     const ctx = frontMask.getContext('2d');
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.scale(sx, sy);
     ctx.globalCompositeOperation = 'lighter';
 
     const oviCx = (ZONES.ovi.u0 + ZONES.ovi.u1) * 0.5 * NOTE_MM.width;
     const oviCy = (ZONES.ovi.v0 + ZONES.ovi.v1) * 0.5 * NOTE_MM.height;
-    drawEngraved2027(ctx, oviCx, oviCy, 30.2, 11.4, { mode: 'mask' });
+    drawEngraved2027(ctx, oviCx, oviCy, 45.4, 18.8, { mode: 'mask' });
 
     drawFoilStrip(ctx, { mode: 'mask' });
 
@@ -2541,7 +2833,7 @@ export function buildNoteTextures(noun, { width = 2048 } = {}) {
       ctx,
       ZONES.register.u * NOTE_MM.width,
       ZONES.register.v * NOTE_MM.height,
-      4.65,
+      REGISTER_R_MM,
       'front',
       { mirroredX: false, mode: 'mask' }
     );
@@ -2549,7 +2841,7 @@ export function buildNoteTextures(noun, { width = 2048 } = {}) {
   }
 
   // --- Back Albedo ---
-  const backAlbedo = createCanvas(width, height);
+  const backAlbedo = createCanvas(w, h);
   {
     const ctx = backAlbedo.getContext('2d');
     ctx.save();
@@ -2560,30 +2852,35 @@ export function buildNoteTextures(noun, { width = 2048 } = {}) {
   }
 
   // --- Back Intaglio ---
-  const backIntaglio = createCanvas(width, height);
+  const backIntaglio = createCanvas(w, h);
   {
     const ctx = backIntaglio.getContext('2d');
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.scale(sx, sy);
     drawBackEngraving(ctx, { intaglio: true });
     ctx.restore();
   }
 
-  // --- Back Mask (B = Register back half, mirrored local X for transmitted lock) ---
-  const backMask = createCanvas(width, height);
+  // --- Back Mask (R = subtle metallic 2027 sheen, B = Register back half mirrored local X) ---
+  const backMask = createCanvas(w, h);
   {
     const ctx = backMask.getContext('2d');
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, w, h);
     ctx.save();
     ctx.scale(sx, sy);
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Subtle metallic sheen mask on lower back 2027 numeral
+    drawEngraved2027(ctx, 36.0, 136.5, 25.0, 9.2, { mode: 'mask' });
+
     drawRegisterHalf(
       ctx,
       (1 - ZONES.register.u) * NOTE_MM.width,
       ZONES.register.v * NOTE_MM.height,
-      4.65,
+      REGISTER_R_MM,
       'back',
       { mirroredX: true, mode: 'mask' }
     );
@@ -2630,8 +2927,8 @@ export function buildNoteTextures(noun, { width = 2048 } = {}) {
   }
 
   return {
-    width,
-    height,
+    width: w,
+    height: h,
     frontAlbedo,
     backAlbedo,
     frontIntaglio,
@@ -2646,11 +2943,10 @@ export function buildNoteTextures(noun, { width = 2048 } = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// 20x Cotton-Rag Micro-Fibers & Backlit Transmission Helpers for Loupe
+// 20x Cotton-Rag Micro-Fibers & Backlit Transmission Helpers for Loupe / Fallback
 // ---------------------------------------------------------------------------
 
 function drawLoupePaperFibers(ctx, viewBox, uvLocal) {
-  // Spatial cell hash (2.5mm cells) so 20x cotton fibers stay rock-solid & 100% deterministic as you pan!
   const cellMm = 2.5;
   const cx0 = Math.floor(viewBox.x0 / cellMm);
   const cx1 = Math.ceil(viewBox.x1 / cellMm);
@@ -2660,9 +2956,8 @@ function drawLoupePaperFibers(ctx, viewBox, uvLocal) {
   ctx.save();
   ctx.lineCap = 'round';
 
-  // Subtle laid-paper horizontal cotton screen lines
   const yStart = Math.floor(viewBox.y0 / 0.55) * 0.55;
-  ctx.strokeStyle = uvLocal > 0.35 ? 'rgba(90, 105, 160, 0.05)' : 'rgba(140, 126, 98, 0.075)';
+  ctx.strokeStyle = uvLocal > 0.35 ? 'rgba(90, 105, 160, 0.05)' : 'rgba(136, 122, 94, 0.075)';
   ctx.lineWidth = 0.06;
   ctx.beginPath();
   for (let y = yStart; y <= viewBox.y1; y += 0.55) {
@@ -2671,7 +2966,6 @@ function drawLoupePaperFibers(ctx, viewBox, uvLocal) {
   }
   ctx.stroke();
 
-  // Organic curly cotton-rag micro-fibers
   for (let gy = cy0; gy <= cy1; gy++) {
     for (let gx = cx0; gx <= cx1; gx++) {
       const seed = (((gx * 73856093) ^ (gy * 19349663) ^ 0x2027) >>> 0);
@@ -2723,19 +3017,19 @@ function getLoupeWatermarkVisual(noun) {
   const dst = img.data;
 
   for (let i = 0; i < w * h; i++) {
-    const pulp = src[i * 4]; // <128 bright translucent, >128 dense dark pulp
-    const delta = (128 - pulp) / 128; // positive = bright glow, negative = dark shadow
+    const pulp = src[i * 4];
+    const delta = (128 - pulp) / 128;
     const idx = i * 4;
     if (delta >= 0) {
       dst[idx] = 255;
       dst[idx + 1] = 248;
       dst[idx + 2] = 224;
-      dst[idx + 3] = Math.round(clamp(delta * 1.15, 0, 1) * 235);
+      dst[idx + 3] = Math.round(clamp(delta * 1.18, 0, 1) * 238);
     } else {
-      dst[idx] = 68;
-      dst[idx + 1] = 64;
-      dst[idx + 2] = 52;
-      dst[idx + 3] = Math.round(clamp(-delta * 1.15, 0, 1) * 220);
+      dst[idx] = 66;
+      dst[idx + 1] = 60;
+      dst[idx + 2] = 48;
+      dst[idx + 3] = Math.round(clamp(-delta * 1.18, 0, 1) * 224);
     }
   }
   oCtx.putImageData(img, 0, 0);
@@ -2748,16 +3042,15 @@ function drawBacklitSubstrateVector(ctx, noun, side, windowAmt, viewBox = null) 
   if (windowAmt <= 0.02) return;
   const isBack = side === 'back';
 
-  // Warm sunlit transmission glow across cotton paper
   ctx.save();
-  ctx.fillStyle = `rgba(255, 247, 224, ${(windowAmt * 0.24).toFixed(3)})`;
+  ctx.fillStyle = `rgba(255, 247, 224, ${(windowAmt * 0.26).toFixed(3)})`;
   if (viewBox) {
     ctx.fillRect(viewBox.x0, viewBox.y0, viewBox.x1 - viewBox.x0, viewBox.y1 - viewBox.y0);
   } else {
     ctx.fillRect(0, 0, NOTE_MM.width, NOTE_MM.height);
   }
 
-  // 1. Cylinder-mold whole-Noun + 2027 watermark
+  // 1. Cylinder-mold whole Day-14 Noun + 2027 watermark
   const wx0 = (isBack ? 1 - ZONES.watermark.u1 : ZONES.watermark.u0) * NOTE_MM.width;
   const wx1 = (isBack ? 1 - ZONES.watermark.u0 : ZONES.watermark.u1) * NOTE_MM.width;
   const wy0 = ZONES.watermark.v0 * NOTE_MM.height;
@@ -2765,7 +3058,7 @@ function drawBacklitSubstrateVector(ctx, noun, side, windowAmt, viewBox = null) 
   if (!viewBox || rectsOverlap({ x0: wx0, y0: wy0, x1: wx1, y1: wy1 }, viewBox)) {
     const wmVis = getLoupeWatermarkVisual(noun);
     ctx.save();
-    ctx.globalAlpha = clamp(windowAmt * 0.92, 0, 0.95);
+    ctx.globalAlpha = clamp(windowAmt * 0.94, 0, 0.96);
     if (isBack) {
       ctx.translate(wx0 + wx1, 0);
       ctx.scale(-1, 1);
@@ -2776,35 +3069,33 @@ function drawBacklitSubstrateVector(ctx, noun, side, windowAmt, viewBox = null) 
     ctx.restore();
   }
 
-  // 2. Embedded vertical security thread with glowing backlit reverse-out lettering!
+  // 2. Full-height embedded security thread with glowing reverse-out lettering
   const threadX = (isBack ? 1 - ZONES.threadU : ZONES.threadU) * NOTE_MM.width;
-  const threadW = 0.014 * NOTE_MM.width; // 2.184 mm
+  const threadW = THREAD_W_MM;
   if (!viewBox || rectsOverlap({ x0: threadX - threadW, y0: 0, x1: threadX + threadW, y1: NOTE_MM.height }, viewBox)) {
     ctx.save();
-    ctx.fillStyle = `rgba(28, 34, 38, ${(windowAmt * 0.78).toFixed(3)})`;
+    ctx.fillStyle = `rgba(24, 30, 38, ${(windowAmt * 0.80).toFixed(3)})`;
     ctx.fillRect(threadX - threadW * 0.5, 0, threadW, NOTE_MM.height);
 
-    // Reverse-out glowing sunlit lettering inside the thread
     ctx.translate(threadX, NOTE_MM.height * 0.5);
     if (isBack) ctx.scale(-1, 1);
     ctx.rotate(-Math.PI * 0.5);
-    ctx.font = `700 ${(threadW * 0.62).toFixed(2)}px ${FONT_SANS}`;
+    ctx.font = `500 ${(threadW * 0.64).toFixed(2)}px ${FONT_SANS}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = `rgba(255, 250, 228, ${(windowAmt * 0.92).toFixed(3)})`;
-    ctx.fillText('2027 · art note · 2027 · art note · 2027 · art note · 2027 · art note · ', 0, 0.05);
+    ctx.fillStyle = `rgba(255, 250, 228, ${(windowAmt * 0.94).toFixed(3)})`;
+    ctx.fillText('2027 · art note · '.repeat(14), 0, 0.04);
     ctx.restore();
   }
 
-  // 3. Opposite side's interlocking see-through register mark transmitted through the paper!
+  // 3. Opposite side's interlocking see-through register mark transmitted cleanly through paper
   const regX = (isBack ? 1 - ZONES.register.u : ZONES.register.u) * NOTE_MM.width;
   const regY = ZONES.register.v * NOTE_MM.height;
-  const regR = 4.65;
-  if (!viewBox || rectsOverlap({ x0: regX - regR - 1, y0: regY - regR - 1, x1: regX + regR + 1, y1: regY + regR + 1 }, viewBox)) {
-    drawRegisterHalf(ctx, regX, regY, regR, isBack ? 'front' : 'back', {
-      mirroredX: isBack, // when viewing back, front's half is mirrored relative to back!
+  if (!viewBox || rectsOverlap({ x0: regX - REGISTER_R_MM - 1, y0: regY - REGISTER_R_MM - 1, x1: regX + REGISTER_R_MM + 1, y1: regY + REGISTER_R_MM + 1 }, viewBox)) {
+    drawRegisterHalf(ctx, regX, regY, REGISTER_R_MM, isBack ? 'front' : 'back', {
+      mirroredX: isBack,
       mode: 'transmitted',
-      alpha: windowAmt * 0.85,
+      alpha: windowAmt * 0.88,
     });
   }
 
@@ -2813,6 +3104,7 @@ function drawBacklitSubstrateVector(ctx, noun, side, windowAmt, viewBox = null) 
 
 // ---------------------------------------------------------------------------
 // Public API #2: renderLoupeVector — TRUE 20x LIFE-SIZE VECTOR RENDERER
+// Supports optional rotationRad so microprint & engraving stay cleanly upright & readable!
 // ---------------------------------------------------------------------------
 
 export function renderLoupeVector(ctx, size, state = {}) {
@@ -2830,28 +3122,28 @@ export function renderLoupeVector(ctx, size, state = {}) {
     uvAmt = 0,
     lampU = u,
     lampV = v,
+    rotationRad = 0,
   } = state;
 
   const isBack = side === 'back';
-  const spanMm = (10.5 * 20) / Math.max(1, zoom); // 10.5 mm across lens at 20x
+  const spanMm = (9.5 * 20) / Math.max(1, zoom); // ~9.5 mm visible diameter at 20x
   const halfSpan = spanMm * 0.5;
+  const cullHalf = Math.abs(rotationRad) > 1e-4 ? halfSpan * 1.45 : halfSpan;
   const pxPerMm = size / spanMm;
   const centerX = u * NOTE_MM.width;
   const centerY = v * NOTE_MM.height;
   const viewBox = {
-    x0: centerX - halfSpan - 0.5,
-    y0: centerY - halfSpan - 0.5,
-    x1: centerX + halfSpan + 0.5,
-    y1: centerY + halfSpan + 0.5,
+    x0: centerX - cullHalf - 0.6,
+    y0: centerY - cullHalf - 0.6,
+    x1: centerX + cullHalf + 0.6,
+    y1: centerY + cullHalf + 0.6,
   };
 
-  // UV lamp local intensity at loupe center
   const lampX = (lampU != null ? lampU : u) * NOTE_MM.width;
   const lampY = (lampV != null ? lampV : v) * NOTE_MM.height;
   const distLampMm = Math.hypot(centerX - lampX, centerY - lampY);
-  const uvLocal = uvAmt * smoothstep(52, 8, distLampMm);
+  const uvLocal = uvAmt * smoothstep(58, 8, distLampMm);
 
-  // Preserve incoming transform (e.g. devicePixelRatio scaling) for crisp nearest-neighbor Noun rendering
   const baseTransform = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
 
   ctx.save();
@@ -2863,20 +3155,23 @@ export function renderLoupeVector(ctx, size, state = {}) {
   ctx.arc(size * 0.5, size * 0.5, rLens, 0, Math.PI * 2);
   ctx.clip();
 
-  // Transform canvas pixels directly into exact note millimeters!
+  // Transform canvas pixels directly into exact note millimeters (with optional rotationRad)
   ctx.save();
   ctx.translate(size * 0.5, size * 0.5);
+  if (Math.abs(rotationRad) > 1e-4) {
+    ctx.rotate(rotationRad);
+  }
   ctx.scale(pxPerMm, pxPerMm);
   ctx.translate(-centerX, -centerY);
 
-  // 1. Paper fields + subtle UV twilight dimming
+  // 1. Paper fields + UV twilight darkening
   if (isBack) {
     drawBackPaperFields(ctx, { uvDarken: uvLocal });
   } else {
     drawFrontPaperFields(ctx, { uvDarken: uvLocal });
   }
 
-  // 2. Visible 20x cotton-rag paper fibers & laid screen lines
+  // 2. Visible 20x cotton-rag micro-fibers & laid screen lines
   drawLoupePaperFibers(ctx, viewBox, uvLocal);
 
   // 3. Live backlit watermark, security thread & opposite register half
@@ -2884,20 +3179,18 @@ export function renderLoupeVector(ctx, size, state = {}) {
     drawBacklitSubstrateVector(ctx, noun, side, windowAmt, viewBox);
   }
 
-  // 4. Shared mathematical vector engraving with per-stroke raised-ink intaglio lighting!
-  const lMag = Math.hypot(lightX, lightY) || 1;
-  const lx = lightX / lMag;
-  const ly = lightY / lMag;
+  // 4. Shared mathematical vector engraving with 3-pass raised-ink intaglio lighting
+  const lMag = Math.hypot(lightX, lightY);
+  const lx = lMag > 1e-4 ? lightX / lMag : -0.55;
+  const ly = lMag > 1e-4 ? lightY / lMag : -0.75;
 
   if (isBack) {
-    // Subtle raised-ink cast micro-shadow pass
     ctx.save();
     ctx.translate(-lx * 0.042, -ly * 0.042);
     ctx.globalAlpha = 0.22;
     drawBackEngraving(ctx, { intaglio: false, loupe: false, lightX: lx, lightY: ly, viewBox });
     ctx.restore();
 
-    // Primary crisp engraved steel-plate pass
     drawBackEngraving(ctx, {
       intaglio: false,
       loupe: true,
@@ -2906,7 +3199,6 @@ export function renderLoupeVector(ctx, size, state = {}) {
       viewBox,
     });
 
-    // Subtle raking-light raised ridge glint pass
     ctx.save();
     ctx.translate(lx * 0.024, ly * 0.024);
     ctx.globalCompositeOperation = 'lighter';
@@ -2914,17 +3206,14 @@ export function renderLoupeVector(ctx, size, state = {}) {
     drawBackEngraving(ctx, { intaglio: true, loupe: false, lightX: lx, lightY: ly, viewBox });
     ctx.restore();
   } else {
-    // Subtle raised-ink cast micro-shadow pass for guilloché & borders (excluding Noun/foil)
     ctx.save();
     ctx.translate(-lx * 0.042, -ly * 0.042);
     ctx.globalAlpha = 0.18;
     drawBorderBraid(ctx, { intaglio: false, viewBox });
-    drawLatheBand(ctx, 45.0, 118.2, 6.75, 0.95, { threads: 6, intaglio: false, color: PALETTE.inkPrimary, alpha: 0.45, viewBox });
-    drawLatheBand(ctx, 45.0, 118.2, 63.6, 1.35, { threads: 8, intaglio: false, color: PALETTE.inkPrimary, alpha: 0.50, viewBox });
+    drawCobaltBandLatheWork(ctx, { intaglio: false, viewBox });
     drawNounPortraitFrame(ctx, { intaglio: false, viewBox });
     ctx.restore();
 
-    // Primary crisp vector front engraving
     drawFrontEngraving(ctx, noun, {
       intaglio: false,
       loupe: true,
@@ -2933,47 +3222,45 @@ export function renderLoupeVector(ctx, size, state = {}) {
       lightX: lx,
       lightY: ly,
       viewBox,
-      loupeTransform: { centerX, centerY, pxPerMm, size, lightX: lx, lightY: ly, baseTransform },
+      loupeTransform: { centerX, centerY, pxPerMm, size, lightX: lx, lightY: ly, baseTransform, rotationRad },
     });
 
-    // Subtle raking-light ridge glint on raised intaglio strokes
     ctx.save();
     ctx.translate(lx * 0.024, ly * 0.024);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.14;
     drawBorderBraid(ctx, { intaglio: true, viewBox });
-    drawLatheBand(ctx, 45.0, 118.2, 63.6, 1.35, { threads: 8, intaglio: true, viewBox });
+    drawCobaltBandLatheWork(ctx, { intaglio: true, viewBox });
     drawNounPortraitFrame(ctx, { intaglio: true, viewBox });
     ctx.restore();
   }
 
-  // 5. Live UV fluorescence artwork + razor-sharp glowing silk fibers
+  // 5. Full bright live UV fluorescence artwork + glowing silk fibers
   if (uvLocal > 0.03) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (isBack) {
-      drawBackUvArt(ctx, { viewBox, alpha: uvLocal * 0.96 });
+      drawBackUvArt(ctx, { viewBox, alpha: uvLocal * 0.98 });
     } else {
-      drawFrontUvArt(ctx, { viewBox, alpha: uvLocal * 0.96 });
+      drawFrontUvArt(ctx, { viewBox, alpha: uvLocal * 0.98 });
     }
     drawUvFibers(ctx, { mirroredX: isBack, viewBox, alpha: uvLocal, glow: true });
     ctx.restore();
   }
 
-  ctx.restore(); // exit millimeter space back to lens pixel space
+  ctx.restore();
 
-  // 6. Optical loupe glass barrel sheen, gentle edge vignette & hairline brass 1mm scale ticks
+  // 6. Optical loupe glass vignette, highlight crescent & brass 1 mm measurement scale ticks
   const vig = ctx.createRadialGradient(
     size * 0.5, size * 0.5, rLens * 0.76,
     size * 0.5, size * 0.5, rLens
   );
   vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vig.addColorStop(0.84, 'rgba(18, 22, 24, 0.06)');
-  vig.addColorStop(1, 'rgba(12, 16, 18, 0.24)');
+  vig.addColorStop(0.84, 'rgba(12, 18, 28, 0.06)');
+  vig.addColorStop(1, 'rgba(8, 12, 20, 0.26)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle curved optical glass highlight crescent
   const sheen = ctx.createLinearGradient(0, 0, size * 0.65, size * 0.65);
   sheen.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
   sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.05)');
@@ -2985,14 +3272,12 @@ export function renderLoupeVector(ctx, size, state = {}) {
   ctx.closePath();
   ctx.fill();
 
-  // Fine hairline brass measurement scale ticks at cardinal edges (1 mm spacing!)
-  ctx.strokeStyle = 'rgba(156, 134, 88, 0.56)';
+  ctx.strokeStyle = 'rgba(176, 148, 92, 0.58)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let mm = -3; mm <= 3; mm++) {
     const offset = mm * pxPerMm;
     const len = mm === 0 ? 7 : 4;
-    // Bottom edge horizontal mm scale
     const bx = size * 0.5 + offset;
     const dx = bx - size * 0.5;
     if (Math.abs(dx) < rLens - 10) {
@@ -3000,19 +3285,17 @@ export function renderLoupeVector(ctx, size, state = {}) {
       ctx.moveTo(bx, by);
       ctx.lineTo(bx, by - len);
     }
-    // Left edge vertical mm scale
-    const ly = size * 0.5 + offset;
-    const dy = ly - size * 0.5;
+    const lyTick = size * 0.5 + offset;
+    const dy = lyTick - size * 0.5;
     if (Math.abs(dy) < rLens - 10) {
-      const lx = size * 0.5 - Math.sqrt(Math.max(0, rLens * rLens - dy * dy)) + 2;
-      ctx.moveTo(lx, ly);
-      ctx.lineTo(lx + len, ly);
+      const lxTick = size * 0.5 - Math.sqrt(Math.max(0, rLens * rLens - dy * dy)) + 2;
+      ctx.moveTo(lxTick, lyTick);
+      ctx.lineTo(lxTick + len, lyTick);
     }
   }
   ctx.stroke();
 
-  // Crisp inner brass bezel hairline
-  ctx.strokeStyle = 'rgba(148, 128, 86, 0.45)';
+  ctx.strokeStyle = 'rgba(164, 138, 88, 0.48)';
   ctx.lineWidth = 1.25;
   ctx.beginPath();
   ctx.arc(size * 0.5, size * 0.5, rLens - 0.5, 0, Math.PI * 2);
@@ -3022,119 +3305,294 @@ export function renderLoupeVector(ctx, size, state = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Public API #3: renderStillFallback — High-Craft 2D Specimen (No-WebGL2 Fallback)
+// Public API #3: renderStillFallback — High-Craft 60 FPS 2D Specimen (No-WebGL2 Fallback)
+// Accepts either renderStillFallback(canvas, noun, state, textures) OR
+// renderStillFallback({ canvas, noun, state, textures }).
 // ---------------------------------------------------------------------------
 
-export function renderStillFallback(canvas, noun, state = {}) {
+let cachedFallbackNoun = null;
+let cachedFallbackTextures = null;
+let cachedUvScratch = null;
+
+function getFallbackTextures(noun, providedTextures) {
+  if (providedTextures && providedTextures.frontAlbedo && providedTextures.backAlbedo) {
+    return providedTextures;
+  }
+  if (cachedFallbackTextures && cachedFallbackNoun === noun) {
+    return cachedFallbackTextures;
+  }
+  cachedFallbackNoun = noun;
+  cachedFallbackTextures = buildNoteTextures(noun, { maxDim: 1536 });
+  return cachedFallbackTextures;
+}
+
+function getUvScratchCanvas(w, h) {
+  if (!cachedUvScratch) {
+    cachedUvScratch = createCanvas(w, h);
+  } else if (cachedUvScratch.width !== w || cachedUvScratch.height !== h) {
+    cachedUvScratch.width = w;
+    cachedUvScratch.height = h;
+  }
+  return cachedUvScratch;
+}
+
+export function renderStillFallback(canvasOrOpts, nounArg, stateArg = {}, texturesArg = null) {
+  let canvas = canvasOrOpts;
+  let noun = nounArg;
+  let state = stateArg;
+  let textures = texturesArg;
+
+  if (canvasOrOpts && typeof canvasOrOpts === 'object' && canvasOrOpts.canvas && !canvasOrOpts.getContext) {
+    canvas = canvasOrOpts.canvas;
+    noun = canvasOrOpts.noun;
+    state = canvasOrOpts.state || {};
+    textures = canvasOrOpts.textures || null;
+  } else if (!textures && state && state.textures) {
+    textures = state.textures;
+  }
+
+  if (!canvas || !canvas.getContext) return;
+
   const {
-    side = 'front',
+    side = null,
+    flipAngle = 0,
     windowAmt = 0,
     uvAmt = 0,
     tiltX = 0,
     tiltY = 0,
-    lightX = -0.55,
-    lightY = -0.75,
+    lightX = -0.45,
+    lightY = -0.65,
     lampU = ZONES.uvCenter.u,
     lampV = ZONES.uvCenter.v,
-  } = state;
+    rotationRad = null,
+  } = state || {};
 
-  const w = canvas.width || 1248;
-  const h = canvas.height || Math.round(w / NOTE_MM.aspect);
+  const w = canvas.width || 1280;
+  const h = canvas.height || 800;
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
 
   const ctx = canvas.getContext('2d');
-  const sx = w / NOTE_MM.width;
-  const sy = h / NOTE_MM.height;
-  const isBack = side === 'back';
+  const tex = getFallbackTextures(noun, textures);
+  const isBack = side ? side === 'back' : Math.cos(flipAngle) < 0;
+
+  // Uniform aspect-preserving layout: rotate tall 72x156 note sideways (-90 deg) on landscape viewports
+  const isLandscape = w > h;
+  const rot = rotationRad !== null && rotationRad !== undefined
+    ? rotationRad
+    : (isLandscape ? -Math.PI * 0.5 : 0);
+
+  const availW = w * 0.84;
+  const availH = h * 0.78;
+  const absCos = Math.abs(Math.cos(rot));
+  const absSin = Math.abs(Math.sin(rot));
+
+  // Compute uniform scale so rotated note bounding box fits cleanly inside availW x availH with zero distortion
+  const boundWPerMm = NOTE_MM.width * absCos + NOTE_MM.height * absSin;
+  const boundHPerMm = NOTE_MM.width * absSin + NOTE_MM.height * absCos;
+  const mmScale = Math.min(availW / boundWPerMm, availH / boundHPerMm);
+  const noteW = NOTE_MM.width * mmScale;
+  const noteH = NOTE_MM.height * mmScale;
+  const cx = w * 0.5 + tiltY * Math.min(w, h) * 0.015;
+  const cy = h * 0.5 + tiltX * Math.min(w, h) * 0.015;
+
+  // Map lamp (lampU, lampV) in note space -> screen space for backdrop UV torch pool
+  const localLampX = (lampU - 0.5) * noteW;
+  const localLampY = (lampV - 0.5) * noteH;
+  const cosR = Math.cos(rot);
+  const sinR = Math.sin(rot);
+  const lampScreenX = cx + localLampX * cosR - localLampY * sinR;
+  const lampScreenY = cy + localLampX * sinR + localLampY * cosR;
 
   ctx.save();
   ctx.clearRect(0, 0, w, h);
-  ctx.scale(sx, sy);
 
-  // 1. Paper fields
-  if (isBack) {
-    drawBackPaperFields(ctx, { uvDarken: uvAmt * 0.85 });
-  } else {
-    drawFrontPaperFields(ctx, { uvDarken: uvAmt * 0.85 });
-  }
+  // ---- 1. Conservator's Desk / Warm North Window / Deep Twilight UV Backdrop ----
+  // Base: dark midnight-blue conservator's desk blotter
+  const deskGrad = ctx.createRadialGradient(w * 0.36, h * 0.34, Math.min(w, h) * 0.06, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+  deskGrad.addColorStop(0.0, '#182840');
+  deskGrad.addColorStop(0.55, '#101b2c');
+  deskGrad.addColorStop(1.0, '#09101c');
+  ctx.fillStyle = deskGrad;
+  ctx.fillRect(0, 0, w, h);
 
-  // 2. Backlit substrate transmission (watermark, thread, opposite register half)
-  if (windowAmt > 0.02) {
-    drawBacklitSubstrateVector(ctx, noun, side, windowAmt, null);
-  }
-
-  // 3. Full engraved artwork with live tilt OVI & foil shimmer
-  if (isBack) {
-    drawBackEngraving(ctx, {
-      intaglio: false,
-      loupe: false,
-      lightX,
-      lightY,
-    });
-  } else {
-    drawFrontEngraving(ctx, noun, {
-      intaglio: false,
-      loupe: false,
-      tiltX,
-      tiltY,
-      lightX,
-      lightY,
-      targetWidthPx: w,
-      targetHeightPx: h,
-    });
-
-    // Live OVI emerald-to-sapphire shift & foil shimmer response to tilt in 2D fallback
-    if (Math.abs(tiltX) > 0.02 || Math.abs(tiltY) > 0.02) {
-      const oviCx = (ZONES.ovi.u0 + ZONES.ovi.u1) * 0.5 * NOTE_MM.width;
-      const oviCy = (ZONES.ovi.v0 + ZONES.ovi.v1) * 0.5 * NOTE_MM.height;
-      drawEngraved2027(ctx, oviCx, oviCy, 30.2, 11.4, {
-        mode: 'albedo',
-        fill: computeOviColor(tiltX, tiltY),
-        outline: '#0d3e4a',
-        hatchStep: 0.30,
-      });
-      drawFoilStrip(ctx, { mode: 'loupe', tiltX, tiltY });
-    }
-  }
-
-  // 4. Subtle directional raking sheen across the sheet
-  const sheenGrad = ctx.createLinearGradient(
-    NOTE_MM.width * (0.5 + lightX * 0.5),
-    NOTE_MM.height * (0.5 + lightY * 0.5),
-    NOTE_MM.width * (0.5 - lightX * 0.5),
-    NOTE_MM.height * (0.5 - lightY * 0.5)
-  );
-  sheenGrad.addColorStop(0, 'rgba(255, 252, 240, 0.09)');
-  sheenGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-  sheenGrad.addColorStop(1, 'rgba(18, 24, 28, 0.08)');
-  ctx.fillStyle = sheenGrad;
-  ctx.fillRect(0, 0, NOTE_MM.width, NOTE_MM.height);
-
-  // 5. UV lamp cone + nocturnal fluorescence drawing + glowing silk fibers
-  if (uvAmt > 0.02) {
-    const lx = lampU * NOTE_MM.width;
-    const ly = lampV * NOTE_MM.height;
-    const coneR = 64;
-
+  // Smooth blend toward warm overcast-gold north window glow when holding up to the window
+  if (windowAmt > 0.01) {
     ctx.save();
-    // Clip/feather UV effect around lamp cone
-    const uvGlow = ctx.createRadialGradient(lx, ly, 4, lx, ly, coneR);
-    uvGlow.addColorStop(0, `rgba(90, 68, 220, ${(uvAmt * 0.24).toFixed(3)})`);
-    uvGlow.addColorStop(0.6, `rgba(48, 34, 150, ${(uvAmt * 0.12).toFixed(3)})`);
-    uvGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = uvGlow;
-    ctx.fillRect(0, 0, NOTE_MM.width, NOTE_MM.height);
+    ctx.globalAlpha = clamp(windowAmt, 0, 1);
+    const winGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.05, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+    winGrad.addColorStop(0.0, '#faf6ec');
+    winGrad.addColorStop(0.60, '#efeae0');
+    winGrad.addColorStop(1.0, '#ddd7c9');
+    ctx.fillStyle = winGrad;
+    ctx.fillRect(0, 0, w, h);
 
-    if (isBack) {
-      drawBackUvArt(ctx, { alpha: uvAmt * 0.94 });
-    } else {
-      drawFrontUvArt(ctx, { alpha: uvAmt * 0.94 });
-    }
-    drawUvFibers(ctx, { mirroredX: isBack, alpha: uvAmt * 0.95, glow: true });
+    // Subtle soft window mullions behind the note
+    ctx.fillStyle = 'rgba(130, 124, 114, 0.14)';
+    ctx.fillRect(w * 0.5 - w * 0.018, 0, w * 0.036, h);
+    ctx.fillRect(0, h * 0.36 - h * 0.018, w, h * 0.036);
     ctx.restore();
   }
 
+  // Smooth blend toward deep twilight study + circular 365nm violet UV torch pool
+  if (uvAmt > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = clamp(uvAmt, 0, 1);
+    const uvBg = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.80);
+    uvBg.addColorStop(0.0, '#121426');
+    uvBg.addColorStop(1.0, '#070811');
+    ctx.fillStyle = uvBg;
+    ctx.fillRect(0, 0, w, h);
+
+    const torchR = Math.max(noteW, noteH) * 0.58;
+    const pool = ctx.createRadialGradient(lampScreenX, lampScreenY, torchR * 0.04, lampScreenX, lampScreenY, torchR);
+    pool.addColorStop(0.0, 'rgba(98, 62, 214, 0.44)');
+    pool.addColorStop(0.55, 'rgba(54, 34, 138, 0.20)');
+    pool.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  // ---- 2. Soft Grounded Drop Shadow & Aspect-Preserved Note Composite ----
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+
+  // Soft drop shadow beneath the banknote (softens gently when held up to window)
+  const shadowAlpha = (1 - windowAmt * 0.65) * (0.48 - uvAmt * 0.12);
+  if (shadowAlpha > 0.02) {
+    ctx.save();
+    ctx.shadowColor = `rgba(3, 6, 14, ${clamp(shadowAlpha, 0, 0.6).toFixed(3)})`;
+    ctx.shadowBlur = Math.max(18, Math.min(w, h) * 0.045);
+    ctx.shadowOffsetX = -tiltY * 14 + 4;
+    ctx.shadowOffsetY = -tiltX * 14 + 10;
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillRect(-noteW * 0.5, -noteH * 0.5, noteW, noteH);
+    ctx.restore();
+  }
+
+  // Clip strictly to the exact crisp cut-sheet banknote rectangle
+  ctx.beginPath();
+  ctx.rect(-noteW * 0.5, -noteH * 0.5, noteW, noteH);
+  ctx.clip();
+
+  // Composite high-res pre-rendered front or back albedo with zero distortion
+  const albedoCanvas = isBack ? tex.backAlbedo : tex.frontAlbedo;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(albedoCanvas, -noteW * 0.5, -noteH * 0.5, noteW, noteH);
+
+  // Live tilt OVI emerald-to-cobalt shift & iridescent foil shimmer on front
+  if (!isBack && (Math.abs(tiltX) > 0.02 || Math.abs(tiltY) > 0.02)) {
+    ctx.save();
+    ctx.translate(-noteW * 0.5, -noteH * 0.5);
+    ctx.scale(mmScale, mmScale);
+    const oviCx = (ZONES.ovi.u0 + ZONES.ovi.u1) * 0.5 * NOTE_MM.width;
+    const oviCy = (ZONES.ovi.v0 + ZONES.ovi.v1) * 0.5 * NOTE_MM.height;
+    drawEngraved2027(ctx, oviCx, oviCy, 45.4, 18.8, {
+      mode: 'albedo',
+      fill: computeOviColor(tiltX, tiltY),
+      outline: '#0a3348',
+      hatchStep: 0.36,
+    });
+    drawFoilStrip(ctx, { mode: 'loupe', tiltX, tiltY });
+    ctx.restore();
+  }
+
+  // Live backlit window transmission (whole Day-14 Noun watermark, security thread & opposite register mark)
+  if (windowAmt > 0.02) {
+    ctx.save();
+    ctx.translate(-noteW * 0.5, -noteH * 0.5);
+    ctx.scale(mmScale, mmScale);
+    drawBacklitSubstrateVector(ctx, noun, isBack ? 'back' : 'front', windowAmt, null);
+    ctx.restore();
+  }
+
+  // ---- 3. Directional Raking Sheen (Clamped vector length >= 0.15 so gradient NEVER collapses!) ----
+  {
+    const rawLen = Math.hypot(lightX, lightY);
+    const dirX = rawLen >= 0.15 ? lightX / rawLen : (rawLen > 1e-4 ? (lightX / rawLen) : -0.52);
+    const dirY = rawLen >= 0.15 ? lightY / rawLen : (rawLen > 1e-4 ? (lightY / rawLen) : -0.78);
+    const span = Math.max(0.45, Math.min(0.85, Math.max(rawLen, 0.45)));
+    const gx0 = dirX * noteW * span;
+    const gy0 = dirY * noteH * span;
+    const sheenGrad = ctx.createLinearGradient(gx0, gy0, -gx0, -gy0);
+    sheenGrad.addColorStop(0.0, 'rgba(255, 252, 240, 0.10)');
+    sheenGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.0)');
+    sheenGrad.addColorStop(1.0, 'rgba(10, 16, 28, 0.10)');
+    ctx.fillStyle = sheenGrad;
+    ctx.fillRect(-noteW * 0.5, -noteH * 0.5, noteW, noteH);
+  }
+
+  // ---- 4. UV Lamp Mode: Darken ENTIRE Note Uniformly FIRST, Then Composite Radial-Masked UV + Fibers ----
+  if (uvAmt > 0.02) {
+    // Step A: Uniform twilight darkening across the whole sheet BEFORE UV fluorescence
+    ctx.fillStyle = `rgba(9, 12, 26, ${(clamp(uvAmt, 0, 1) * 0.84).toFixed(3)})`;
+    ctx.fillRect(-noteW * 0.5, -noteH * 0.5, noteW, noteH);
+
+    // Step B: Soft 365nm violet torch illumination pool around (lampU, lampV) in note space
+    const lxNote = (lampU - 0.5) * noteW;
+    const lyNote = (lampV - 0.5) * noteH;
+    const coneR = noteH * 0.44;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const uvPool = ctx.createRadialGradient(lxNote, lyNote, coneR * 0.05, lxNote, lyNote, coneR);
+    uvPool.addColorStop(0.0, `rgba(96, 66, 224, ${(uvAmt * 0.30).toFixed(3)})`);
+    uvPool.addColorStop(0.55, `rgba(52, 34, 152, ${(uvAmt * 0.14).toFixed(3)})`);
+    uvPool.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = uvPool;
+    ctx.fillRect(-noteW * 0.5, -noteH * 0.5, noteW, noteH);
+
+    // Step C: Mask pre-rendered frontUv/backUv + uvFibersMap by a soft radial gradient around (lampU, lampV)
+    const uvCanvas = isBack ? tex.backUv : tex.frontUv;
+    const fibersCanvas = tex.uvFibersMap;
+    if (uvCanvas && fibersCanvas) {
+      const sw = uvCanvas.width;
+      const sh = uvCanvas.height;
+      const scratch = getUvScratchCanvas(sw, sh);
+      const sCtx = scratch.getContext('2d');
+      sCtx.save();
+      sCtx.setTransform(1, 0, 0, 1, 0, 0);
+      sCtx.globalCompositeOperation = 'source-over';
+      sCtx.clearRect(0, 0, sw, sh);
+
+      // Draw UV artwork + silk fibers (mirror fibers horizontally when viewing back face)
+      sCtx.drawImage(uvCanvas, 0, 0, sw, sh);
+      sCtx.globalCompositeOperation = 'lighter';
+      if (isBack) {
+        sCtx.save();
+        sCtx.translate(sw, 0);
+        sCtx.scale(-1, 1);
+        sCtx.drawImage(fibersCanvas, 0, 0, sw, sh);
+        sCtx.restore();
+      } else {
+        sCtx.drawImage(fibersCanvas, 0, 0, sw, sh);
+      }
+
+      // Soft circular radial mask centered at (lampU, lampV)
+      sCtx.globalCompositeOperation = 'destination-in';
+      const mlX = lampU * sw;
+      const mlY = lampV * sh;
+      const mlR = sh * 0.44;
+      const maskGrad = sCtx.createRadialGradient(mlX, mlY, mlR * 0.12, mlX, mlY, mlR);
+      maskGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      maskGrad.addColorStop(0.62, 'rgba(255, 255, 255, 0.84)');
+      maskGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      sCtx.fillStyle = maskGrad;
+      sCtx.fillRect(0, 0, sw, sh);
+      sCtx.restore();
+
+      ctx.globalAlpha = clamp(uvAmt * 0.98, 0, 1);
+      ctx.drawImage(scratch, -noteW * 0.5, -noteH * 0.5, noteW, noteH);
+    }
+    ctx.restore();
+  }
+
+  // Crisp subtle paper cut-edge hairline
+  ctx.strokeStyle = 'rgba(255, 250, 238, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-noteW * 0.5 + 0.5, -noteH * 0.5 + 0.5, noteW - 1, noteH - 1);
+
+  ctx.restore(); // exit note transform
   ctx.restore();
 }
