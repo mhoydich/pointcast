@@ -32,7 +32,7 @@ let h=a[4]+b[4]+11
 let z=[h%3,(h+1+h%2)%3];return replay?z.reverse():z
 }
 function result(){
-let s=((ended||replay)?loser[0]:b[0]=='?'?'sam':b[0])+' '+q.replace(/^who\s+/i,'').replace(/[?.]+$/,'')+'.'
+let s=((ended||replay)?loser[0]:b[0]=='?'?'sam':b[0])+' '+q.replace(/^¿?qui[eé]n(?:es)?\s+/i,'').replace(/[?.]+$/,'')+'.'
 return s
 }
 const ink='#341c22',milk='#fff0bb',sun='#ffca52',red='#b33c27',colors=[red,'#126266','#46538b','#673556','#b96523','#386043','#263342','#b74458']
@@ -182,7 +182,7 @@ rect(ink,-W/2,-38,W,76)
 if(G.letters(result()).length<26)text(result(),8,25,milk,334)
 else{
 text(loser[0]||'sam',-5,23,sun)
-text(q.replace(/^who\s+/i,''),21,21,milk,334)
+text(q.replace(/^¿?qui[eé]n(?:es)?\s+/i,''),21,21,milk,334)
 }
 }
 }

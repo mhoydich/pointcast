@@ -181,7 +181,7 @@ function sheet([promise,small],from,to,index,seed,cover=false){
  text('para',0,50,26,rust,'bold')
  text(to||'tú',0,116,61,blue,'italic',490)
  }else{
- if(/airport/.test(promise)){
+ if(/airport|aeropuerto/.test(promise)){
  c.save();c.translate(0,-138);c.rotate(-.18)
  path('M-150 -3C-88 -26 -107 32 -120 6S-69 1 -53 1',0,blue,2)
  path('M-48 2L-52 -17L-43 -17L-31 -5L-7 -6L-24 -34L-13 -34L17 -7Q48 -9 50 0Q48 8 16 6L-14 32L-25 32L-7 6L-39 6Z',rust)

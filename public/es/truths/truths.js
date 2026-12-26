@@ -152,7 +152,7 @@ speech?.cancel();G.close(ac);ac=null
 V.hidden=!speech
 speech?.getVoices()
 V.onclick=()=>{
-if(!voice&&!speech.getVoices().some(v=>v.localService&&v.lang.startsWith('en')))return V.textContent='voz no disponible'
+if(!voice&&!speech.getVoices().some(v=>v.localService&&v.lang.startsWith('es')))return V.textContent='voz no disponible'
 voice=!voice;V.textContent=voice?'con voz':'sin voz';V.setAttribute('aria-pressed',voice)
 if(!voice)speech.cancel()
 }
@@ -161,7 +161,7 @@ if(Y.textContent==s)return
 Y.textContent=s
 if(voice&&s&&phase==1&&t>=1){
 let u=new SpeechSynthesisUtterance(s)
-let local=speech.getVoices().find(v=>v.localService&&v.lang.startsWith('en'))
+let local=speech.getVoices().find(v=>v.localService&&v.lang.startsWith('es'))
 if(local){u.voice=local;speech.cancel();speech.speak(u)}
 }
 }

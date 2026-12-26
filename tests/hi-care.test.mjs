@@ -37,3 +37,25 @@ test('it gives 988 to call and to text and a page for everywhere else, and shows
   assert.ok(html.indexOf('/hi/care.js') > 0 && html.indexOf('/hi/care.js') < html.indexOf('/hi/hi.js')); assert.doesNotMatch(html, /id="q"[^>]*maxlength/, 'nothing somebody types is cut off before it is read');
   assert.doesNotMatch(await read('care.js'), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|https?:/);
 });
+test('some things can\'t wait: too many pills or somebody not breathing puts the emergency number first', () => {
+  for (const s of ['i took too many pills', 'she took a whole bottle of tylenol', 'my dad is not breathing', 'me tomé todas las pastillas', 'il a avalé tous ses cachets', 'ich habe zu viele tabletten genommen', 'ho preso troppe pastiglie', 'tomei muitos comprimidos', 'ik heb te veel pillen geslikt', 'hon har tagit för många tabletter']) assert.equal(care(s)?.now, true, s);
+  for (const s of ['took 2 ibuprofen and slept', 'overdosed on chocolate', 'sobredosis de azúcar', 'overdose de chocolat pour mamie', 'she took all her medicine like a champ']) assert.equal(care(s), null, s);
+  assert.equal(care('mi hermano tuvo una sobredosis el año pasado')?.after, true, 'a year ago is a year ago');
+});
+test('somebody who hits, and a new year somebody doesn\'t want to see', () => {
+  for (const s of ['my husband hits me', 'mi marido me pega', 'mon mari me frappe', 'mein mann schlägt mich', 'mio marito mi picchia', 'meu marido me bate', 'mijn man slaat me', 'min man slår mig', 'i don\'t want to see 2027', 'no quiero llegar al año nuevo', 'je n’en peux plus de vivre']) { const r = care(s); assert.ok(r?.lang && !r.after, s); }
+  for (const s of ['i won\'t make it to new year', 'i can\'t do another year of this', 'ya nada tiene sentido', 'he relapsed']) assert.equal(care(s)?.after, true, s);
+  for (const s of ['my brother beats me at chess', 'il me bat aux échecs', 'my wife is going to kill me i forgot her birthday', 'i don\'t want to start another year without you', 'i won\'t make it to new year\'s eve dinner sorry', 'what\'s the point of a tie he never wears them', 'she beat cancer']) assert.equal(care(s), null, s);
+});
+test('the second listener comes when somebody taps the box. it knows more ways to say it, and says so in forty more languages', async () => {
+  const two = vm.createContext({ window: {}, atob, console }); two.window.window = two.window; vm.runInContext(await read('care.js'), two); vm.runInContext(await read('hear.js'), two); const { HEAR, NOTICES } = two.window;
+  for (const [s, lang] of [['死にたい', 'ja'], ['죽고 싶어', 'ko'], ['хочу умереть', 'ru'], ['أريد أن أموت', 'ar'], ['ayoko na mabuhay', 'tl'], ['i don\'t think i\'ll be here much longer', 'en']]) { const r = HEAR(s); assert.ok(r && !r.after, s); assert.equal(r.lang, lang, s); }
+  for (const s of ['my dad is 70 on friday', 'something for my sister who passed her exam', 'dying for a coffee', 'where should we eat', 'for my wife who grew up in madrid', 'new job monday']) assert.equal(HEAR(s), null, s);
+  assert.equal(Object.keys(NOTICES.aid).length, 34); for (const kind of ['aid', 'gone']) for (const [lang, words] of Object.entries(NOTICES[kind])) { const [open, tel, sms, , web, ...more] = words.split('¦'); assert.ok(open.trim() && tel.includes('#') && sms.includes('#') && web.includes('#') && !more.length, lang); assert.ok(NOTICES.danger[lang]?.includes('911'), lang); }
+  for (const f of ['hear.js', 'find.js', 'find-more.js']) assert.doesNotMatch(await read(f), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage/, f);
+});
+test('the search knows the presents on the door', async () => {
+  const b = vm.createContext({ window: {}, atob, console }); b.window.window = b.window; vm.runInContext(`${await read('find.js')}\n;this.FIND=window.FIND;`, b); vm.runInContext(await read('find-more.js'), b); const html = await read('index.html'), FIND = b.window.FIND;
+  const on = new Set([...html.matchAll(/<a href="\/([^"]+)\/"><img/g)].map((m) => m[1].replace('/', '-'))), r = FIND('my grandma turns 80'); assert.ok(on.size > 100); for (const id of Object.keys(r)) if (id !== 'known') assert.ok(on.has(id), id);
+  const best = (s) => { const x = FIND(s); return Object.keys(x).filter((k) => k !== 'known').sort((a, c) => x[c] - x[a]); }; for (const [q, id] of [['birthday cake for my brother', 'candles'], ['cant sleep', 'awake'], ['buenas noches', 'goodnight'], ['thank you for everything', 'knit']]) assert.ok(best(q).slice(0, 3).includes(id), q); assert.equal(FIND('zzxq'), null);
+});

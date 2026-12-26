@@ -304,7 +304,7 @@ src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.at=ac
 draw()
 }
 if(ac&&!muted)try{
-let s=speechSynthesis,v=s.getVoices().find(v=>v.localService&&v.lang.startsWith('en'))
+let s=speechSynthesis,v=s.getVoices().find(v=>v.localService&&v.lang.startsWith('es'))
 if(v){
 job=new SpeechSynthesisUtterance('tienes un mensaje nuevo. de: '+o.a[4])
 job.voice=v;job.onend=job.onerror=go
