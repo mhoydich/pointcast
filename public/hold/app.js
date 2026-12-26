@@ -398,7 +398,33 @@ function buildNozzle() {
   return grp;
 }
 
+let sharedDepthMat = null;
+function getSharedDepthMat() {
+  if (sharedDepthMat) return sharedDepthMat;
+  const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  dm.onBeforeCompile = (shader) => {
+    shader.uniforms.uPrintZ = sharedPrintZ;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uPrintZ;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z = min(position.z, uPrintZ);`);
+  };
+  dm.customProgramCacheKey = () => 'hold-depth-printz-v1';
+  sharedDepthMat = dm;
+  return dm;
+}
+
+function probeWebGL() {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
 function initWebGL() {
+  if (!probeWebGL()) return false;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas: els.canvas,
@@ -422,16 +448,17 @@ function initWebGL() {
   scene = new THREE.Scene();
 
   camera = new THREE.PerspectiveCamera(32, 1, 1, 1000);
-  camera.position.set(62, 68, 152);
+  camera.position.set(52, 62, 182);
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
+  controls.enableZoom = false; // Keep mouse-wheel page scrolling natural
   controls.minDistance = 55;
   controls.maxDistance = 300;
   controls.maxPolarAngle = Math.PI * 0.54;
-  controls.target.set(0, 36, 0);
+  controls.target.set(0, 41, 0);
 
   controls.addEventListener('start', () => {
     userInteracting = true;
@@ -458,7 +485,8 @@ function initWebGL() {
   sun.shadow.camera.right = d;
   sun.shadow.camera.top = d;
   sun.shadow.camera.bottom = -d;
-  sun.shadow.bias = -0.0005;
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.08;
   sun.shadow.radius = 4;
   scene.add(sun);
 
@@ -548,10 +576,10 @@ function setDefaultCamera(animate = true) {
   let pos, tgt;
   if (state.printing) {
     if (state.kind === 'stand') {
-      pos = new THREE.Vector3(78, 86, 108);
-      tgt = new THREE.Vector3(0, 4, 0);
+      pos = new THREE.Vector3(88, 98, 128);
+      tgt = new THREE.Vector3(0, 6, 4);
     } else {
-      pos = new THREE.Vector3(52, 58, 68);
+      pos = new THREE.Vector3(58, 66, 78);
       tgt = new THREE.Vector3(0, 2, 0);
     }
   } else if (state.flippedBack) {
@@ -595,11 +623,13 @@ function rebuildSceneMesh() {
   if (!state.webglOk || !state.model) return;
   disposePieceGroup();
   const zBase = state.model.spec.zLevels[0];
+  const depthMat = getSharedDepthMat();
 
   if (state.oneColor) {
     const geo = buildThreeBufferGeometry(state.model.unifiedMesh);
     const mat = makeMattePlaMaterial('#ebe5d8', false);
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.customDepthMaterial = depthMat;
     mesh.userData.minZ = 0;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -609,6 +639,7 @@ function rebuildSceneMesh() {
       const geo = buildThreeBufferGeometry(part.mesh);
       const mat = makeMattePlaMaterial(part.color, Boolean(part.isBase));
       const mesh = new THREE.Mesh(geo, mat);
+      mesh.customDepthMaterial = depthMat;
       mesh.userData.minZ = part.isBase ? 0 : zBase;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -660,7 +691,8 @@ function formatReadableDate(iso) {
 
 function formatMonthDay(iso) {
   const [, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(2026, m - 1, d));
+  // Use leap year 2024 so February 29 formats accurately as "February 29"
+  const dt = new Date(Date.UTC(2024, m - 1, d));
   return new Intl.DateTimeFormat('en-US', {
     month: 'long', day: 'numeric', timeZone: 'UTC',
   }).format(dt);
@@ -705,6 +737,7 @@ function updateUI() {
 
   els.printBtn.textContent = state.printing ? 'Stop print preview' : 'Watch it print';
   els.prevDayBtn.disabled = noun.day <= 1;
+  els.nextDayBtn.disabled = noun.day >= 99999;
 
   // Keep USDZ href ready for instant tap on iOS Safari
   els.usdzLink.setAttribute('download', fileNameFor(noun.day, state.kind, 'usdz'));
@@ -716,6 +749,7 @@ function selectDay(day, { dateInputValue = null, dateMode = 'direct' } = {}) {
   state.dateMode = dateMode;
   state.dateInputValue = dateInputValue || officeDayToDate(clamped);
   els.datePicker.value = state.dateInputValue;
+  els.dlStatus.textContent = '';
 
   if (state.printing) stopPrintPreview(false);
   state.model = buildNounModel(state.day, state.kind);
@@ -725,10 +759,11 @@ function selectDay(day, { dateInputValue = null, dateMode = 'direct' } = {}) {
 }
 
 function selectKind(kind) {
-  if (!KIND_SPECS[kind]) return;
+  if (!Object.hasOwn(KIND_SPECS, kind)) return;
   if (state.printing) stopPrintPreview(false);
   state.kind = kind;
   state.flippedBack = false;
+  els.dlStatus.textContent = '';
   state.model = buildNounModel(state.day, state.kind);
   rebuildSceneMesh();
   setDefaultCamera(true);
@@ -870,7 +905,7 @@ function handleExport(format, event) {
     triggerDownload(bytes, filename, mime);
     const ms = Math.max(1, Math.round(performance.now() - t0));
     const kb = Math.round(bytes.byteLength / 1024);
-    els.dlStatus.textContent = `Downloaded ${filename} (${kb} KB, built in ${ms} ms).`;
+    els.dlStatus.textContent = `Saved ${filename} (${kb} KB · ${ms}\u00a0ms).`;
   } catch (err) {
     els.dlStatus.textContent = `Could not build ${filename}: ${err.message}`;
   }
@@ -1075,8 +1110,9 @@ function bindEvents() {
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       piecePivot.rotation.x = Math.min(0.9, piecePivot.rotation.x + step * 0.7);
-    } else if (e.key === ' ' || e.key === 'Enter') {
+    } else if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
       e.preventDefault();
+      e.stopPropagation();
       if (state.printing) stopPrintPreview(true);
       else startPrintPreview();
     } else if (e.key === 'f' || e.key === 'F') {
@@ -1107,13 +1143,18 @@ function bindEvents() {
 }
 
 function boot() {
-  // Parse optional ?day= & ?kind= params
+  // Parse optional ?day= & ?kind= params safely
   try {
     const params = new URLSearchParams(window.location.search);
-    const d = Number(params.get('day'));
-    if (Number.isFinite(d) && d >= 1) state.day = Math.floor(d);
+    const rawDay = params.get('day');
+    if (rawDay !== null && rawDay.trim() !== '') {
+      const d = Number(rawDay);
+      if (Number.isFinite(d)) {
+        state.day = Math.max(1, Math.min(99999, Math.floor(d)));
+      }
+    }
     const k = params.get('kind');
-    if (k && KIND_SPECS[k]) state.kind = k;
+    if (k && Object.hasOwn(KIND_SPECS, k)) state.kind = k;
   } catch { /* ignore */ }
 
   state.webglOk = initWebGL();

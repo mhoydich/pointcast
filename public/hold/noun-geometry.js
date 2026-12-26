@@ -1162,7 +1162,7 @@ export function buildNounModel(day, kind = 'stand') {
 }
 
 export function fileNameFor(day, kind, ext) {
-  const spec = KIND_SPECS[kind] || KIND_SPECS.stand;
+  const spec = Object.hasOwn(KIND_SPECS, kind) ? KIND_SPECS[kind] : KIND_SPECS.stand;
   const d = Math.max(1, Math.floor(Number(day) || 1));
   return `office-noun-day-${d}-${spec.suffix}.${ext}`;
 }
