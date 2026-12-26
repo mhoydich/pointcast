@@ -13,8 +13,8 @@ import { NAME_MAX, SITE, cleanName, inScript, nameOr, slug } from './film.mjs';
 export const FULL = 8;
 /** who you might be */
 export const POOL = 'hello because thanks thinking miss love getwell luck gotthis hard night birthday belated congrats graduation firstday home engaged anniversary baby retirement travels newyear lunar valentine patrick passover easter mother father halloween christmas kwanzaa slice nextyear neither parking coffee password cat half waiting interview stage game knew rest steady up same friends calling six taught laugh song expert view tonight weather there'.split(' ');
-/** film.js seats people the same way: the letters pick a Noun, and if it's taken, the next one along */
-export function seats(names, size = POOL.length) { const taken = new Set(); return names.map((name) => { let h = 7; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 100003; h %= size; while (taken.has(h)) h = (h + 1) % size; taken.add(h); return h; }); }
+/** film.js seats people the same way: the letters pick a Noun, and if it's taken, the next one along. skip is somebody who's already there */
+export function seats(names, size = POOL.length, skip = -1) { const taken = new Set([skip]); return names.map((name) => { let h = 7; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 100003; h %= size; while (taken.has(h)) h = (h + 1) % size; taken.add(h); return h; }); }
 const plain = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
 export function readPass(href) {
   const parts = new URL(href).pathname.replace(/^(\/og)?\/pass(?=\/|$)/, '').replace(/\.png$/, '').split('/').filter(Boolean), names = parts.map((p) => nameOr(plain(p).replace(/_/g, ' '), 'someone')).filter(Boolean).slice(0, FULL);
@@ -27,6 +27,7 @@ export const passTitle = (names) => (!names.length ? 'pass it on' : names.length
 
 const compact = () => { const ids = [...new Set(POOL.flatMap((id) => CAST[id]))], at = new Map(ids.map((p, i) => [p, i])), parts = ids.map((i) => PARTS[i]), used = new Set(); for (const p of parts) for (let i = 14; i < p.length; i += 4) used.add(parseInt(p.slice(i, i + 2), 16)); return { colors: Object.fromEntries([...used].filter(Boolean).map((i) => [i, `#${COLORS[i]}`])), parts, cast: POOL.map((id) => CAST[id].map((p) => at.get(p))), who: POOL.map((id) => DECK[id].who) }; };
 let pool = null;
+export const everyone = () => (pool ??= compact());
 export function passPage({ names }) {
   const n = names.length, left = FULL - n, title = passTitle(names), whole = `${n ? Math.round((11 + n * 3.7) / 5) * 5 : 15} seconds, with sound`;
   const about = !n ? 'a song that gets one name longer every time somebody passes it on. eight names and it’s finished.' : left > 0 ? `it gets one name longer every time. put yours on it and pass it on. ${left === 1 ? 'one more and it’s finished' : `${left} to go`}.` : 'eight people made it, one name at a time.';
@@ -44,7 +45,7 @@ ${tag('og:type', 'website')}${tag('og:site_name', 'PointCast')}${tag('og:title',
 <section class="after"><form id="join" novalidate>${field('mine', 'your name')}<p id="which" class="from" role="status"></p><div class="row"><button id="again" class="ghost" type="button">again</button><button id="on" class="go" type="submit">pass it on</button></div></form><p id="sent" class="fine" role="status"></p><p class="fine"><a id="anew" href="/pass/" hidden>start another</a></p></section>
 </main><button id="mute" type="button" aria-pressed="false">sound on</button><p id="said-it" class="sr" role="status"></p>
 <noscript><p style="position:fixed;inset:auto 0 12%;text-align:center">this song needs javascript switched on.</p></noscript>
-<script type="application/json" id="cards">${inScript({ pass: { id: 'pass', words: 'pass it on', song: '', tune: null, way: ['crickets'], sky: n >= FULL ? 'gold' : 'dawn', weather: 'confetti', noun: [{ 1: '#000000' }, ['0x0000000000']] } })}</script><script type="application/json" id="pass">${inScript({ names, full: FULL, ...(pool ??= compact()) })}</script><script src="/weightless/film.js"></script></body></html>`;
+<script type="application/json" id="cards">${inScript({ pass: { id: 'pass', words: 'pass it on', song: '', tune: null, way: ['crickets'], sky: n >= FULL ? 'gold' : 'dawn', weather: 'confetti', noun: [{ 1: '#000000' }, ['0x0000000000']] } })}</script><script type="application/json" id="pass">${inScript({ names, full: FULL, ...everyone() })}</script><script src="/weightless/film.js"></script></body></html>`;
 }
 
 /** the picture: everybody on it so far, and an empty place */

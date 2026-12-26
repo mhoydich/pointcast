@@ -24,7 +24,7 @@ export function nounOf(id) {
   for (const p of parts) for (let i = 14; i < p.length; i += 4) used.add(parseInt(p.slice(i, i + 2), 16));
   return [Object.fromEntries([...used].filter(Boolean).map((i) => [i, `#${COLORS[i]}`])), parts];
 }
-const forFilm = (c) => {
+export const forFilm = (c) => {
   const { id, words, song, tune, way, sky, weather, ask, mark, both, sides, sings, slug } = c, pair = sides ? [`${id}-${c.answers[0][0]}`, `${id}-${c.answers[1][0]}`] : null;
   return { id, words, song, tune, way, sky, weather, noun: nounOf(pair ? pair[1] : c.cast || id), ...(pair && { host: nounOf(pair[0]), sides }), ...((ask || both) && { ask, mark, both, sings, slug, answers: c.kind === 'answer' ? c.answers.map((r) => [r, said(DECK[r])]) : c.answers }) };
 };
@@ -57,7 +57,7 @@ export const slug = (name) => encodeURIComponent(name.replace(/ /g, '_'));
 /** A box is a ready-made set ("brother") or a list of cards ("birthday.night.slice"). Anything else is no box. */
 export function readBox(raw) {
   if (!raw) return null; if (isSet(raw)) return { key: raw, name: SETS[raw].name, cards: SETS[raw].cards };
-  const cards = [...new Set(String(raw).slice(0, 700).split('.'))].filter(isCard); return cards.length ? { key: cards.join('.'), name: '', cards } : null;
+  const cards = [...new Set(String(raw).slice(0, 1200).split('.'))].filter(isCard); return cards.length ? { key: cards.join('.'), name: '', cards } : null;
 }
 /** /cards/juniper?set=brother&from=alex */
 export const boxPath = ({ name, from, box }) => `/cards/${slug(name)}?${new URLSearchParams({ set: box.key, ...(from && { from }) })}`;

@@ -1226,7 +1226,7 @@ function showWhisper() {}
    The page hands this script the cards it needs. */
 const $ = (id) => document.getElementById(id), B = 60 / 66;
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (v) => { v = cl(v); return v * v * (3 - 2 * v); }, mix = (a, b, p) => a + (b - a) * p;
-const CARDS = JSON.parse($('cards').textContent), GUESTS = {}, PASS = $('pass') ? JSON.parse($('pass').textContent) : null; let chain = PASS && [...PASS.names]; // chain: the names on a song that's being passed around
+const CARDS = JSON.parse($('cards').textContent), GUESTS = {}, PASS = $('pass') ? JSON.parse($('pass').textContent) : null; const SIGN = PASS && PASS.sign || null; let chain = PASS && [...PASS.names]; // chain: the names on a song that's being passed around, or on a card that's being signed
 const cardOf = (say) => CARDS[say] || Object.values(CARDS)[0], guestOf = (c) => GUESTS[c.id] ??= nounFrom(...c.noun), hostOf = (c) => c.host ? GUESTS[c.id + ' host'] ??= nounFrom(...c.host) : OFFICE_NOUN_CC0, said = (c) => c.words.replace('|', ' ');
 const NAME_MAX = 24;
 const cleanName = (raw) => [...String(raw ?? '').normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} .'’&+-]/gu, '').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trimStart()].slice(0, NAME_MAX).join('').toLowerCase();
@@ -1313,7 +1313,7 @@ function song(S, cast) {
   const T = card.tune || { k: 72, v: 'bell' }, U = card.tune ? readTune(T) : quick ? askTune(cast, !card.ask) : ownTune(cast), a = SUN, t0 = ACTS[a].to + (quick ? 0 : .3), P = cast.length, n = U.notes.length, g = T.g || 1, add = (t, o) => S.push({ t: t0 + t, a, ...o, ...(o.vel && { vel: o.vel * g }) });
   add(-.75, { k: 'song' }); let i = 0;
   for (const q of U.notes) {
-    const p = q.bar % 2, pan = P > 1 ? (p ? .32 : -.32) : 0; i++;
+    const all = SIGN ? chain.length : 0, p = all ? i % all : q.bar % 2, pan = all > 1 ? p / (all - 1) * 1.1 - .55 : P > 1 ? (p ? .32 : -.32) : 0; i++;
     q.m.forEach((m, j) => add(q.t, { k: 'n', v: T.v, m: T.k + m, vel: LOUD[T.v] * (q.m.length > 1 ? .72 : 1), pan: pan + (q.m.length > 1 ? (j - .5) * .5 : 0), msg: j ? 0 : i / n, p, pop: q.pop && !j }));
     if (T.v === 'bell') add(q.t, { k: 'n', v: 'kitchen', m: T.k + q.m[0] - 12, vel: .2, pan: -pan, soft: 1 });
     if (T.under && q.s > .34) add(q.t, { k: 'n', v: T.under, m: T.k + q.m[0] - 12, vel: .34, pan: -pan, soft: 1 });
@@ -1346,8 +1346,8 @@ function compose(name) {
    Each name has a room and four beats of its own. Then they all sing. The last chord wants another name, until there are eight */
 const WALK = ['crickets', 'subway', 'kitchen', 'campfire', 'ferry', 'record-shop', 'rain', 'bells'], EVEN = { subway: 1.12, kitchen: .95, ferry: 1.16, 'record-shop': .82, rain: .9, bells: 1.06 }; // so nobody's room is louder than anybody else's
 function walk() {
-  const n = chain.length; R = n; quick = false; D = -9; SUN = n; let at0 = 1.4;
-  ACTS = [...chain.map((_, i) => { const id = WALK[i % 8], [key, root, vel, ch] = TOUR[id], move = (STEPS[i % 4] - key + 18) % 12 - 6; return { id, root: root + move, move, vel: vel * (EVEN[id] || 1), ch, drone: DRONES[i % 4] }; }), { id: 'sunbreak', root: 60, move: 0, vel: .5, ch: [0, 2], drone: 53 }].map((a, i) => { const room = ROOMS.find((r) => r.id === a.id), act = { ...a, room, idx: ROOMS.indexOf(room), from: at0, to: at0 + (i < n ? 4.1 : 8.4) * B }; at0 = act.to; return act; });
+  const n = chain.length, beats = SIGN && n > 6 ? 3.3 : 4.1; R = n; quick = false; D = -9; SUN = n; let at0 = 1.4;
+  ACTS = [...chain.map((_, i) => { const id = WALK[i % 8], [key, root, vel, ch] = TOUR[id], move = (STEPS[i % 4] - key + 18) % 12 - 6; return { id, root: root + move, move, vel: vel * (EVEN[id] || 1), ch, drone: DRONES[i % 4] }; }), { id: 'sunbreak', root: 60, move: 0, vel: .5, ch: [0, 2], drone: 53 }].map((a, i) => { const room = ROOMS.find((r) => r.id === a.id), act = { ...a, room, idx: ROOMS.indexOf(room), from: at0, to: at0 + (i < n ? beats : 8.4) * B }; at0 = act.to; return act; });
   CARD = ACTS[SUN].to + .6;
 }
 /* the notes of one name, whoever is in it: "mom & dad" is one line on the song */
@@ -1357,14 +1357,19 @@ function round() {
   S.push({ t: .25, a: 0, k: 'bed' }, { t: .5, a: 0, k: 'n', v: 'cricket', m: 62, vel: .3, pan: -.3 });
   ACTS.forEach((A, a) => {
     const voice = A.room.voice; add(a, 0, { k: 'room' }); (a < n ? [0] : [0, 1]).forEach((i) => { const chord = A.room.chords[A.ch[i]]; add(a, i * 4, { k: 'swell' }); chord.forEach((m, j) => add(a, i * 4 + j * .13, { k: 'n', v: voice, m: m + A.move, vel: A.vel * .66, pan: (j / (chord.length - 1) - .5) * 1.1, soft: 1 })); });
-    if (a < n) { const T = tunes[a], f = Math.min(1.05, 3.1 / T.len), k = T.notes.length; T.notes.forEach((q, i) => add(a, .5 + q.at * f, { k: 'n', v: voice, m: A.root + PENT[q.d], vel: A.vel * (q.v ? 1.12 : .96), pan: k > 1 ? (i / (k - 1) - .5) * .9 : 0, i, u: k > 1 ? i / (k - 1) : .5, d: q.d, p: a })); return; }
-    const total = tunes.reduce((sum, T) => sum + T.notes.length, 0); tunes.forEach((T, p) => { const f = Math.min(1, 3.6 / T.len), first = .4 + p * (n > 4 ? .3 : .45); T.notes.forEach((q) => { add(a, first + q.at * f, { k: 'n', v: voice, m: A.root + (n > 1 ? OCTAVE[p % 4] : 0) + PENT[q.d], vel: A.vel * Math.min(1, 1.55 / Math.sqrt(n + 1)), pan: n > 1 ? p / (n - 1) * 1.2 - .6 : 0, i: lit, u: total > 1 ? lit / (total - 1) : .5, d: q.d, p }); lit++; }); });
+    if (a < n) { const T = tunes[a], f = Math.min(1.05, (SIGN && n > 6 ? 2.4 : 3.1) / T.len), k = T.notes.length; T.notes.forEach((q, i) => add(a, .5 + q.at * f, { k: 'n', v: voice, m: A.root + PENT[q.d], vel: A.vel * (q.v ? 1.12 : .96), pan: k > 1 ? (i / (k - 1) - .5) * .9 : 0, i, u: k > 1 ? i / (k - 1) : .5, d: q.d, p: a })); return; }
+    if (SIGN) { everybody(add, A, a); return; } const total = tunes.reduce((sum, T) => sum + T.notes.length, 0); tunes.forEach((T, p) => { const f = Math.min(1, 3.6 / T.len), first = .4 + p * (n > 4 ? .3 : .45); T.notes.forEach((q) => { add(a, first + q.at * f, { k: 'n', v: voice, m: A.root + (n > 1 ? OCTAVE[p % 4] : 0) + PENT[q.d], vel: A.vel * Math.min(1, 1.55 / Math.sqrt(n + 1)), pan: n > 1 ? p / (n - 1) * 1.2 - .6 : 0, i: lit, u: total > 1 ? lit / (total - 1) : .5, d: q.d, p }); lit++; }); });
     for (const [beat, m] of home ? [[6.6, 14], [7.05, 12]] : [[6.6, 7], [6.95, 14]]) add(a, beat, { k: 'n', v: 'bell', m: 72 + m, vel: .7, pan: 0 }); add(a, 6.6, { k: 'n', v: 'bowl', m: 43, vel: .36, pan: 0, soft: 1 }); if (home) { add(a, 7.05, { k: 'n', v: 'bowl', m: 36, vel: .4, pan: 0, soft: 1 }); add(a, 7.05, { k: 'n', v: 'bell', m: 76, vel: .4, pan: .3, soft: 1 }); }
   });
-  return S.sort((x, y) => x.t - y.t);
+  if (SIGN) song(S, singers(night.name)); return S.sort((x, y) => x.t - y.t);
+}
+/* a card everybody signed, pointcast.xyz/sign/: when the sun comes up they all sing the name it's for, a hair apart, the way people do. Then comes the card's own tune, handed from one to the next */
+function everybody(add, A, a) {
+  const T = lineTune(night.name), k = T.notes.length, f = Math.min(1.25, 6 / T.len), many = cl(chain.length, 1, 6);
+  T.notes.forEach((q, i) => { for (let p = 0; p < many; p++) add(a, .9 + q.at * f + p * .04, { k: 'n', v: A.room.voice, m: A.root + (many > 1 ? OCTAVE[p % 4] : 0) + PENT[q.d], vel: A.vel * (q.v ? 1.08 : .94) * Math.min(1, 1.5 / Math.sqrt(many + 1)), pan: many > 1 ? p / (many - 1) * 1.2 - .6 : 0, p, ...(p ? { soft: 1 } : { i, u: k > 1 ? i / (k - 1) : .5, d: q.d }) }); });
 }
 /* the letters of a name pick a Noun, and if somebody's already that one, the next one along. pass.mjs seats people the same way */
-function seats(names, size) { const taken = new Set(); return names.map((name) => { let h = 7; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 100003; h %= size; while (taken.has(h)) h = (h + 1) % size; taken.add(h); return h; }); }
+function seats(names, size, skip = -1) { const taken = new Set([skip]); return names.map((name) => { let h = 7; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 100003; h %= size; while (taken.has(h)) h = (h + 1) % size; taken.add(h); return h; }); }
 
 /* ---- layers ---- */
 const spellBox = $('spells'), FLOAT = [[OFFICE_NOUN_CC0, ''], [guestOf(card), '2']].map(([n, id]) => ({ n, cv: $('noun' + id), glow: $('glow' + id), c: $('noun' + id).getContext('2d'), nod: 0 }));
@@ -1378,7 +1383,7 @@ const DARK = ['storm', 'night', 'dusk'], along = (K, t) => { let i = 0; while (i
 let NIGHT = [], KEYS = [], PAIR = []; // the sky, where he floats alone, and where he floats with company: his friend mirrors him across the last number
 const blend = (a, b, p) => a.map((v, i) => mix(v, b[i], p));
 function sky() {
-  if (chain) { const end = SKIES[card.sky], a = [40, 54, 92, .6], b = [132, 118, 138, .55]; document.body.dataset.sky = 'light'; NIGHT = [[-9, ...a], [.4, ...a], ...ACTS.slice(0, SUN).map((A, i) => [A.to - .6, ...blend(a, b, (i + 1) / SUN)]), [ACTS[SUN].from + 1.8, ...end], [CARD + 9, ...end]]; return; }
+  if (chain) { const end = SKIES[card.sky], dark = DARK.includes(card.sky), a = [40, 54, 92, .6], b = dark ? [86, 74, 116, .58] : [132, 118, 138, .55]; document.body.dataset.sky = dark ? 'dark' : 'light'; NIGHT = [[-9, ...a], [.4, ...a], ...ACTS.slice(0, SUN).map((A, i) => [A.to - .6, ...blend(a, b, (i + 1) / SUN)]), [ACTS[SUN].from + 1.8, ...end], [CARD + 9, ...end]]; return; }
   const end = SKIES[card.sky] || SKIES.dawn, dark = DARK.includes(card.sky), wet = card.sky === 'clearing', grey = [116, 134, 152, .58], last = ACTS[SUN], third = dark ? blend([112, 88, 128, .58], end, .4) : wet ? grey : [170, 120, 102, .54], fourth = dark ? end : wet ? grey : blend([222, 200, 172, .46], end, .45), desk = dark ? blend(end, [150, 140, 190, .56], .22) : wet ? grey : blend([248, 238, 226, .42], end, .45);
   document.body.dataset.sky = dark ? 'dark' : 'light';
   if (quick) { NIGHT = [[-9, 40, 56, 92, .6], [0, 40, 54, 92, .6], [ACTS[0].from + 4.5, ...blend([106, 112, 152, .58], end, dark ? .5 : .25)], [last.from + 1.9, ...end], [CARD + 9, ...end]]; return; }
@@ -1401,11 +1406,24 @@ function layout() {
 /* everybody floats together at the top. When it's your turn you come to the middle, and the rest wait along the bottom */
 let sitting = 1, rowPx = 40; const PEOPLE = {}, person = (k) => PEOPLE[k] ??= nounFrom(PASS.colors, PASS.cast[k].map((i) => PASS.parts[i]));
 function seat(names) {
-  const at = seats(names, PASS.cast.length); sitting = Math.max(1, names.length);
+  const off = SIGN ? 1 : 0, at = seats(names, PASS.cast.length, SIGN ? PASS.ids.indexOf(card.id) : -1); sitting = Math.max(1, names.length + off); // on a signed card the first one is whoever the card brings
   while (FLOAT.length < sitting) { const [glow, cv] = [['div', 'glow'], ['canvas', 'noun']].map(([tag, cls]) => { const el = document.createElement(tag); el.className = cls; $('crowd').append(el); return el; }); FLOAT.push({ cv, glow, c: cv.getContext('2d'), nod: 0 }); }
-  FLOAT.forEach((o, i) => { const n = i < names.length ? person(at[i]) : i ? null : OFFICE_NOUN_CC0; if (n !== o.n) { o.n = n; o.nod = 1; } if (i >= sitting) o.keys = o.pose = null; else if (!o.pose && mode !== 'card') o.pose = [0, .5, 1.25, 120, 0, 0, 0]; }); return at;
+  FLOAT.forEach((o, i) => { const n = off && !i ? guestOf(card) : i - off < names.length ? person(at[i - off]) : i ? null : OFFICE_NOUN_CC0; if (n !== o.n) { o.n = n; o.nod = 1; } if (i >= sitting) o.keys = o.pose = null; else if (!o.pose && mode !== 'card') o.pose = [0, .5, 1.25, 120, 0, 0, 0]; }); return at;
+}
+/* a card everybody signed is a group photo, with whoever the card brings in the middle of the front row. They're the last to arrive */
+function photo(tall, flat) {
+  const n = sitting - 1, all = n + 1, make = document.body.dataset.mode === 'make', tight = tall && make && H < 720, low = tall && H < 560, rows = low || tight ? 1 : flat ? (all > 5 ? 2 : 1) : tall ? (all > 10 ? 3 : all > 4 ? 2 : 1) : all > 9 ? 2 : 1, per = Math.ceil(all / rows), high = low ? .16 : tight ? .125 : tall ? (H < 620 ? .2 : [0, .24, .28, .32][rows]) : flat ? .6 : rows > 1 ? .32 : .26, h = Math.min(tall ? 260 : 230, W * (flat ? .38 : .9) / per / .8 / U, high * H / rows / U), dx = h * .8 * U / W, dy = h * .92 * U / H, y0 = tight ? .035 + dy / 2 : tall ? .06 + rows * dy / 2 + .02 : flat ? .48 : .05 + rows * dy / 2, mid = flat ? .21 : .5, small = Math.min(110, W * .92 / Math.max(n, 5) / .8 / U), last = ACTS[SUN], front = all - (rows - 1) * per, middle = (rows - 1) * per + Math.floor(front / 2);
+  const at = (k) => { const r = Math.floor(k / per), row = r === rows - 1 ? front : per, q = k % per - (row - 1) / 2; return [mid + q * dx, y0 + (r - (rows - 1) / 2) * dy, h, q ? -Math.sign(q) * .22 : .1, .05, 0]; }, tidy = (K) => K.reduce((kept, q) => { if (!kept.length || q[0] > kept.at(-1)[0] + .05) kept.push(q); return kept; }, []);
+  const away = [mid, 1.3, h, 0, .05, 0]; FLOAT[0].keys = tidy([[-9, ...at(middle)], [.25, ...at(middle)], [1.3, ...away], [last.from + .5, ...away], [last.from + 2.4, ...at(middle)], [CARD + 99, ...at(middle)]]);
+  FLOAT.slice(1, all).forEach((o, i) => {
+    const home = at(i < middle ? i : i + 1), turn = home[3], wait = [.5 + (i - (n - 1) / 2) * small * .84 * U / W, tall ? .94 : .9, small, turn, .08, 0], spot = [flat ? .3 : .5, tall ? .67 : .64, tall ? 330 : 300, i % 2 ? -.3 : .3, .05, 0], A = i < chain.length && ACTS[i], K = [[-9, ...home], [.25, ...home]];
+    if (A) K.push(...(i ? [[1.5, ...wait], [A.from - .5, ...wait]] : []), [A.from + .5, ...spot], [A.to - .45, ...spot], [A.to + .5, ...wait], [last.from + .1, ...wait]); K.push([last.from + 1.6, ...home], [CARD + 99, ...home]); o.keys = tidy(K);
+  });
+  under = flat ? 8 : (y0 + dy * rows / 2) * H; const big = bigFor(night.name), lines = card.words.split('|').length, room = lines * Math.min(tall ? 62 : 66, H * .075) * 1.16 + 6; if (make) return; const root = document.documentElement.style; root.setProperty('--mid', (flat ? 40 : (under + room + big * .5) / H * 100).toFixed(2) + '%');
+  if (mode !== 'card') { root.setProperty('--big', big + 'px'); const w = spellBox.querySelector('.words'); if (w) w.style.fontSize = wordSize().size + 'px'; if (line && act === SUN) line.style.fontSize = big + 'px'; } // a keyboard came up, or somebody turned the phone
 }
 function crowd(tall, flat) {
+  if (SIGN) return photo(tall, flat);
   const n = sitting, low = tall && H < 560, rows = tall && n > 4 && !low ? 2 : 1, per = Math.ceil(n / rows), h = Math.min(tall ? 290 : flat ? 230 : 250, W * (flat ? .36 : .9) / per / .8 / U, (low ? .17 : tall ? .29 : .32) * H / rows / U), dx = h * .8 * U / W, dy = h * .92 * U / H, y0 = tall ? .055 + rows * dy / 2 + .03 : flat ? .46 : .2, mid = flat ? .2 : .5, small = Math.min(118, W * .92 / Math.max(n, 5) / .8 / U), last = ACTS[SUN];
   FLOAT.slice(0, n).forEach((o, i) => {
     const r = Math.floor(i / per), row = r === rows - 1 ? n - r * per : per, k = i % per - (row - 1) / 2, turn = k ? -Math.sign(k) * .22 : .16, home = [mid + k * dx, y0 + (r - (rows - 1) / 2) * dy, h, turn, .05, 0], wait = [.5 + (i - (n - 1) / 2) * small * .84 * U / W, tall ? .94 : .9, small, turn, .08, 0], spot = [flat ? .3 : .5, tall ? .67 : .64, tall ? 330 : 300, i % 2 ? -.3 : .3, .05, 0], A = i < chain.length && ACTS[i], K = [[-9, ...home], [.25, ...home]];
@@ -1418,7 +1436,7 @@ let under = 0; // how far down the screen he reaches at sunrise, so the last wor
 
 /* ---- spelling the name, and the last words ---- */
 const FACE = '300 100px Jost, Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif', meter = document.createElement('canvas').getContext('2d');
-const across = () => Math.min(W * (W > H && H < 520 ? .7 : .84), 1000);
+const across = () => Math.min(W * (W > H && H < 520 ? (SIGN ? .52 : .7) : .84), 1000);
 const sizeFor = (name, wide, most) => { meter.font = FACE; return Math.min(most, wide / Math.max(.3, meter.measureText(name).width / 100)); }, bigFor = (name) => sizeFor(name || 'someone', across(), Math.min(W * .27, H * .19, 168));
 const JOINS = /[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1000-\u109f\u1780-\u17ff]/;
 let spans = [], line = null, letters = [], night = { name: '', from: '', say: 'night' };
@@ -1431,8 +1449,8 @@ function stack() {
   return el;
 }
 function spell(a) {
-  const old = line; if (old) { old.classList.add('gone'); setTimeout(() => old.remove(), 1500); } if (chain && a === SUN) { line = stack(); spellBox.append(line); return; } const el = document.createElement('div'); el.className = 'spell ' + ACTS[a].id + (duo ? ' duo' : '') + (a >= Math.min(R, 3) ? ' late' : '') + (a === 3 && R === 4 ? ' low' : ''); el.setAttribute('aria-hidden', 'true');
-  const last = quick && a === SUN, text = last ? night.name && night.name + (card.ask ? card.mark : '') : chain ? chain[a] : singing(); el.style.fontSize = bigFor(text) + 'px'; spans = []; const whole = JOINS.test(text), chars = whole ? [{ ch: text, who: 0 }] : lineOf(text), n = chars.filter(({ ch }) => ch !== ' ').length; let k = 0;
+  const old = line; if (old) { old.classList.add('gone'); setTimeout(() => old.remove(), 1500); } if (chain && !SIGN && a === SUN) { line = stack(); spellBox.append(line); return; } const el = document.createElement('div'); el.className = 'spell ' + ACTS[a].id + (duo ? ' duo' : '') + (a >= Math.min(R, 3) ? ' late' : '') + (a === 3 && R === 4 && !chain ? ' low' : ''); el.setAttribute('aria-hidden', 'true');
+  const last = quick && a === SUN, text = last ? night.name && night.name + (card.ask ? card.mark : '') : chain && a < SUN ? chain[a] : singing(); el.style.fontSize = bigFor(text) + 'px'; spans = []; const whole = JOINS.test(text), chars = whole ? [{ ch: text, who: 0 }] : lineOf(text), n = chars.filter(({ ch }) => ch !== ' ').length; let k = 0;
   for (const { ch: c, who } of chars) { if (/\p{M}/u.test(c) && spans.length) { spans[spans.length - 1].textContent += c; continue; } const s = document.createElement('span'); s.textContent = c === ' ' ? ' ' : c; if (who < 0 || QUIET.test(c)) s.className = 'on quiet'; else { const u = n > 1 ? k / (n - 1) - .5 : 0; s.style.setProperty('--u', u.toFixed(3)); s.style.setProperty('--w', Math.sin(k * 1.25).toFixed(3)); s.style.setProperty('--c', (1 - 4 * u * u).toFixed(3)); spans.push(s); k++; } el.append(s); }
   spellBox.append(el); line = el; if (last) requestAnimationFrame(() => requestAnimationFrame(() => { for (const s of el.children) { s.classList.remove('quiet'); s.classList.add('on'); } }));
 }
@@ -1486,7 +1504,7 @@ function weather(dt, s) {
 
 /* ---- playing ---- */
 let mode = 'card', score = [], sp = 0, act = -1, zero = 0, world = 0, last = 0, slow = 0, seen = 0, limiter = null; const hit = [0, 0, 0, 0, 0]; window.__hit = hit;
-const bow = (p, v) => { for (const i of p == null ? FLOAT.keys() : [chain ? p : p % 2]) if (FLOAT[i]) FLOAT[i].nod = Math.max(FLOAT[i].nod, v); }; // each nods when it's their name
+const bow = (p, v) => { for (const i of p == null ? FLOAT.keys() : [chain ? p + (SIGN ? 1 : 0) : p % 2]) if (FLOAT[i]) FLOAT[i].nod = Math.max(FLOAT[i].nod, v); }; // each nods when it's their name
 let wall = false, stuck = 0, heard = -1;
 const clock = () => audio.ctx && !wall ? audio.ctx.currentTime : performance.now() / 1000;
 function keepTime(ms) { if (wall || !audio.ctx || mode === 'card' || document.hidden) { stuck = ms; return; } if (audio.ctx.currentTime !== heard) { heard = audio.ctx.currentTime; stuck = ms; } else if (ms - stuck > 1600) { const t = clock() - zero; wall = true; zero = clock() - t; } }
@@ -1515,7 +1533,7 @@ function fire(e, late) {
   if (A.id === 'bells') { const b = state.bells[Math.min(7, Math.floor((e.u ?? .5) * 7.99))]; b.vel += (Math.random() > .5 ? 1 : -1) * 3.2; b.glow = 1; }
   if (lit) { lit.classList.add('on'); bow(e.p, .6); }
 }
-function finish() { mode = 'after'; document.body.dataset.mode = 'after'; for (const s of letters) s.classList.add('on'); if (chain) return sungIt(); $('said-it').textContent = `${said(card)}${ending()}${night.name && ` ${night.name}${card.ask ? card.mark : ''}`}${night.from ? ` from ${night.from}` : ''}`; }
+function finish() { mode = 'after'; document.body.dataset.mode = 'after'; for (const s of letters) s.classList.add('on'); if (chain) return SIGN ? signed() : sungIt(); $('said-it').textContent = `${said(card)}${ending()}${night.name && ` ${night.name}${card.ask ? card.mark : ''}`}${night.from ? ` from ${night.from}` : ''}`; }
 
 function frame(ms) {
   requestAnimationFrame(frame); const dt = cl((ms - last) / 1000, 0, .05); if (last && document.visibilityState === 'visible') { slow += ms - last > 26 ? 1 : -.5; slow = Math.max(0, slow); if (++seen > 90 && slow > 40 && quality > .45) { quality *= .72; slow = 0; seen = 0; gpu.resize(W, H); } } last = ms; keepTime(ms);
@@ -1556,7 +1574,7 @@ const slug = (n) => encodeURIComponent(n.trim().replace(/ /g, '_')), box = docum
 const linkFor = (n) => { const q = new URLSearchParams(); if (n.say !== 'night') q.set('say', n.say); if (n.from) q.set('from', n.from); return `https://pointcast.xyz/for/${slug(n.name)}${q.size ? '?' + q : ''}`; };
 const company = () => { duo = Boolean(card.sides) || castOf(document.body.dataset.mode === 'make' ? cleanName($('who').value).trim() : singing()).length > 1; };
 function dress() {
-  if (chain) { card = cardOf('pass'); seat(mine ? [...chain, mine] : chain); route(); layout(); return; }
+  if (chain) { card = cardOf(SIGN ? night.say : 'pass'); seat(mine ? [...chain, mine] : chain); route(); layout(); if (SIGN) { for (const el of document.querySelectorAll('[data-name]')) el.textContent = night.name; document.documentElement.style.setProperty('--big', bigFor(night.name) + 'px'); } return; }
   card = cardOf(night.say); company(); FLOAT[0].n = hostOf(card); FLOAT[1].n = guestOf(card); route(); layout(); for (const el of document.querySelectorAll('[data-name]')) el.textContent = night.name; for (const el of document.querySelectorAll('[data-from]')) { el.textContent = night.from ? `from ${night.from}` : ''; }
   $('tune').textContent = card.ask ? "it goes up at the end because it's a question." : card.both ? night.from && night.name ? 'that tune is both your names.' : '' : `the tune at the end is ${card.song || 'your own'}.`; const w = night.name ? null : wordSize(); document.documentElement.style.setProperty('--big', (w ? w.size * w.rows.length * 1.16 : bigFor(night.name)) + 'px');
   if (made) document.title = `a small film for ${night.name}`; answers();
@@ -1583,7 +1601,7 @@ if (!PASS) $('who').addEventListener('input', () => {
   if (v.length > typed.length && v.startsWith(typed) && SINGS.test(v.at(-1)) && sound()) { const cast = singers(v), p = cast.length - 1, q = cast[p].notes.at(-1); if (q) { audio.play('cricket', 62 + (p ? 12 : 0) + PENT[q.d], { pan: p ? .35 : 0, vel: .5, bright: .7 }); state.touchX = .3 + .4 * Math.random(); state.touchY = .3; state.touchPulse = .8; bow(p, 1); } }
   typed = v; $('told').textContent = ''; fit();
 });
-for (const el of document.querySelectorAll('input[name=say]')) el.addEventListener('change', () => { FLOAT[1].n = guestOf(cardOf(el.value)); bow(1, 1); });
+if (!PASS) for (const el of document.querySelectorAll('input[name=say]')) el.addEventListener('change', () => { FLOAT[1].n = guestOf(cardOf(el.value)); bow(1, 1); });
 const ready = () => { const n = read(); if (!n.name) { $('told').textContent = 'who is it for?'; $('who').focus(); return null; } night = n; dress(); return n; };
 if (!PASS) $('make').addEventListener('submit', (e) => { e.preventDefault(); const n = ready(); if (!n) return; document.activeElement?.blur(); made = true; document.body.classList.add('made'); answers(); $('another').textContent = 'change it'; if (!document.body.dataset.preview) try { history.pushState(null, '', new URL(linkFor(n)).pathname + new URL(linkFor(n)).search); } catch {} setTimeout(play, 120); });
 async function share(url, title, told, paste = 'paste it to them.') {
@@ -1594,20 +1612,33 @@ async function share(url, title, told, paste = 'paste it to them.') {
 const send = (told) => share(linkFor(night), card.ask ? `${said(card)}, ${night.name}${card.mark}` : `a small film for ${night.name}`, told);
 /* pass it on: put your name on the end, see who you are, and send it to whoever's next */
 const names = () => mine && !added ? [...chain, mine] : chain, togo = () => { const k = PASS.full - names().length; return k > 1 ? `${k} to go.` : k ? 'one more and it’s finished.' : 'that’s all eight.'; };
-function hello(field, says) { mine = cleanName($(field).value).trim(); if (!SINGS.test(mine)) mine = ''; const at = seat(names()); layout(); $(says).textContent = mine ? `you’re ${PASS.who[at.at(-1)]}.` : ''; $('again').textContent = mine ? 'hear it with you' : 'again'; if (mine && sound()) { const q = lineTune(mine).notes.at(-1); if (q) { audio.play('bell', 72 + PENT[q.d], { vel: .5 }); bow(names().length - 1, 1); } } }
+function hello(field, says) { mine = cleanName($(field).value).trim(); if (!SINGS.test(mine)) mine = ''; const at = seat(names()); layout(); $(says).textContent = mine ? `you’re ${PASS.who[at.at(-1)]}.` : ''; $('again').textContent = mine ? 'hear it with you' : 'again'; if (SIGN && field === 'mine') $('by').textContent = `from ${list(names())}`; if (mine && sound()) { const q = lineTune(mine).notes.at(-1); if (q) { audio.play('bell', 72 + PENT[q.d], { vel: .5 }); bow(names().length - 1, 1); } } }
 function sungIt() { const done = chain.length >= PASS.full; $('said-it').textContent = `pass it on. ${chain.join(', ')}.`; $('mine').hidden = $('which').hidden = added || done; $('anew').hidden = !done; $('again').textContent = mine ? 'hear it with you' : 'again'; $('on').textContent = done ? 'send it round' : 'pass it on'; $('sent').textContent = done ? 'finished. eight people made that.' : added ? togo() : ''; layout(); }
-function join() { if (!mine || added) return; chain = [...chain, mine]; added = true; mine = ''; try { history.replaceState(null, '', `/pass/${chain.map(slug).join('/')}`); } catch {} dress(); }
-if (PASS) {
+function join() { if (!mine || added) return; chain = [...chain, mine]; added = true; mine = ''; try { const u = new URL(SIGN ? signLink() : `https://pointcast.xyz/pass/${chain.map(slug).join('/')}`); history.replaceState(null, '', u.pathname + u.search); } catch {} dress(); }
+/* the card everybody signs. One link asks for names, and the other, sealed, goes to whoever it's for */
+const signLink = (sealed) => `https://pointcast.xyz/sign/${[night.name, ...names()].map(slug).join('/')}?${new URLSearchParams({ say: card.id, ...(sealed && { sealed: 1 }) })}`, list = (a) => (a.length < 2 ? a[0] || '' : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+function signed() { const full = chain.length >= PASS.full; $('said-it').textContent = `${said(card)}${ending()} ${night.name}. from ${list(chain)}.`; $('by').textContent = `from ${list(chain)}`; if (!SIGN.sealed) { $('mine').hidden = $('which').hidden = added || full; $('on').hidden = full; $('again').textContent = mine ? 'hear it with you' : 'again'; $('sent').textContent = full ? 'that’s twelve. the card is full.' : ''; } layout(); }
+if (SIGN) {
+  const all = () => names().length, tap = (id, fn) => $(id)?.addEventListener('click', fn);
+  if ($('who')) {
+    $('who').addEventListener('input', () => { const v = cleanName($('who').value); if (v.length > typed.length && v.startsWith(typed) && SINGS.test(v.at(-1)) && sound()) { const q = lineTune(v).notes.at(-1); if (q) { audio.play('cricket', 62 + PENT[q.d], { vel: .5, bright: .7 }); bow(-1, 1); } } typed = v; $('told').textContent = ''; fit(); });
+    $('from').addEventListener('input', () => hello('from', 'told')); for (const el of document.querySelectorAll('input[name=say]')) el.addEventListener('change', () => { night.say = el.value; dress(); bow(-1, 1); });
+    $('make').addEventListener('submit', (e) => { e.preventDefault(); const to = cleanName($('who').value).trim(); if (!SINGS.test(to)) { $('told').textContent = 'who is it for?'; $('who').focus(); return; } if (!mine) { $('told').textContent = 'and who are you?'; $('from').focus(); return; } document.activeElement?.blur(); night.name = to; join(); setTimeout(play, 120); });
+  }
+  $('mine')?.addEventListener('input', () => hello('mine', 'which'));
+  $('join')?.addEventListener('submit', (e) => { e.preventDefault(); if (!mine && !added) { $('which').textContent = 'put your name on it first.'; $('mine').focus(); return; } document.activeElement?.blur(); share(signLink(), `sign ${night.name}’s card`, $('sent'), 'paste it to whoever’s next.'); });
+  tap('give', () => { document.activeElement?.blur(); if (all()) share(signLink(true), `a card for ${night.name}`, $('sent'), `paste it to ${night.name}.`); }); tap('again', () => { join(); if ($('which')) $('which').textContent = ''; play(); });
+} else if (PASS) {
   $('first').addEventListener('input', () => hello('first', 'told')); $('mine').addEventListener('input', () => hello('mine', 'which'));
   $('make').addEventListener('submit', (e) => { e.preventDefault(); if (!mine) { $('told').textContent = 'who are you?'; $('first').focus(); return; } document.activeElement?.blur(); join(); setTimeout(play, 120); });
   $('join').addEventListener('submit', (e) => { e.preventDefault(); const all = names(), n = all.length; if (!mine && !added && n < PASS.full) { $('which').textContent = 'put your name on it first.'; $('mine').focus(); return; } document.activeElement?.blur(); share(`https://pointcast.xyz/pass/${all.map(slug).join('/')}`, n >= PASS.full ? 'a song eight people made' : 'pass it on', $('sent'), n >= PASS.full ? 'send it to everybody on it.' : `paste it to whoever’s next. ${togo()}`); });
   $('again').addEventListener('click', () => { join(); $('which').textContent = ''; $('again').textContent = 'again'; play(); });
 } else { $('send').addEventListener('click', () => { if (ready()) send($('told')); }); $('send-now').addEventListener('click', () => send($('sent'))); $('again').addEventListener('click', play); }
-$('play').addEventListener('click', play);
+$('play')?.addEventListener('click', play);
 if (box) $('another').textContent = 'back to the box';
 if (!PASS) $('another').addEventListener('click', () => { if (box) { location.href = box; return; } if (document.body.dataset.kind) { location.href = backTo(); return; } if (!made) { $('who').value = ''; typed = ''; } $('told').textContent = $('sent').textContent = ''; show('make'); fit(); if (!document.body.dataset.preview) try { history.pushState(null, '', '/for/'); } catch {} });
 $('mute').addEventListener('click', () => { audio.muted = !audio.muted; if (audio.master) audio.master.gain.setTargetAtTime(audio.muted ? 0 : audio.volume, audio.ctx.currentTime, .05); $('mute').setAttribute('aria-pressed', audio.muted); $('mute').textContent = audio.muted ? 'sound off' : 'sound on'; });
-addEventListener('resize', () => { if (mode === 'card') dress(); else layout(); if (!PASS) fit(); }); addEventListener('popstate', () => location.reload());
+addEventListener('resize', () => { if (mode === 'card') dress(); else layout(); if (!PASS || SIGN && $('who')) fit(); }); addEventListener('popstate', () => location.reload());
 night = { name: cleanName(document.body.dataset.for).trim(), from: cleanName(document.body.dataset.by).trim(), say: card.id };
 state.inRoom = true; state.autoConduct = false; state.openPlay = true; route(); state.roomIdx = ACTS[0].idx; for (const [k, c] of [['curColA', 'cA'], ['curColB', 'cB'], ['curColC', 'cC']]) state[k] = [...ACTS[0].room[c]];
 show(document.body.dataset.mode === 'open' ? 'open' : 'make'); requestAnimationFrame(frame); document.fonts?.ready.then(() => { if (mode === 'card') dress(); });

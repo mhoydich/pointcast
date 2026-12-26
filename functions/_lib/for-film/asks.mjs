@@ -1,6 +1,6 @@
 /**
  * The cards that ask. "cake or pie, sam?" is a fifteen-second film with two ways out. Tap one and a film goes back the other way.
- * The question sings one name and ends up in the air. The answer sings both names, and lands.
+ * The question sings one name and ends up in the air. The answer sings both names, and lands. Some are to get talking, some to make a plan, some to check in.
  *
  * A question: its words, its answers, its paper, sky and weather, the one room it goes through, and what it sings when it isn't for anybody in particular.
  * Where the two answers each have a Noun, those two float through the film together. Otherwise it's the mug, and somebody who turns up.
@@ -9,6 +9,7 @@
 const two = (words, answers, paper, sky, weather, room, sings) => ({ kind: 'ask', words, answers, paper, sky, weather, room, sings, sides: true });
 const open = (words, who, seed, paper, sky, weather, room, sings, mark = '?') => ({ kind: 'ask', words, who, seed, answers: [], paper, sky, weather, room, sings, mark });
 const how = (words, who, seed, paper, sky, weather, room, sings, answers, mark = '?') => ({ kind: 'how', words, who, seed, answers, paper, sky, weather, room, sings, mark });
+const plan = (...it) => ({ ...how(...it), kind: 'plan' });
 
 /* answers: [key, what it says, who that is, their Noun] */
 export const ASKS = {
@@ -31,6 +32,19 @@ export const ASKS = {
   mugs: open('show me|your mug', 'another mug', ['mug', 'square-green-blue-multi', 'green', 'sunset'], '#f0a35e', 'gold', 'rays', 'kitchen', 'your mug', '.'),
   view: open("what's out|your window", 'a camera', ['rangefinder', 'square-orange', 'cold', 'cloud'], '#a8c7e6', 'blue', 'leaves', 'rain', 'your window'),
 
+  tacos: plan('tacos', 'a chilli', ['chilli', 'square-yellow-saturated', 'green', 'none'], '#ff9a76', 'gold', 'confetti', 'campfire', 'tacos', [['obviously', 'obviously'], ['when', 'just say when'], ['rain', 'rain check']]),
+  swim: plan('beach today', 'a wave', ['wave', 'square-red', 'yellow', 'sunset'], '#8fd0ea', 'blue', 'bubbles', 'ferry', 'beach today', [['way', 'on my way'], ['towel', 'bring a towel'], ['rain', 'next time']]),
+  saturday: plan('are you free|saturday', 'a skateboard', ['skateboard', 'square-teal', 'orange', 'none'], '#ffd76e', 'gold', 'rays', 'record-shop', 'saturday', [['day', 'all day'], ['after', 'after lunch'], ['sunday', 'sunday?']]),
+  pickleball: plan('pickleball', 'a pickle', ['pickle', 'square-fullblack', 'blue-sky', 'none'], '#bfe37f', 'mint', 'confetti', 'subway', 'pickleball', [['paddle', 'get your paddle'], ['dinks', 'only dinks'], ['knee', 'my knee says no']]),
+  cafe: plan('coffee|this week', 'a cookie', ['cookie', 'square-blue', 'teal', 'none'], '#e2bd94', 'rose', 'leaves', 'kitchen', 'coffee', [['today', 'how about today'], ['tuesday', 'tuesday'], ['paying', "if you're buying"]]),
+  dinner: plan('dinner|at ours', "a chef's hat", ['chefhat', 'square-red', 'green', 'none'], '#f6bba6', 'rose', 'petals', 'kitchen', 'dinner', [['there', "we'll be there"], ['bring', 'what do i bring?'], ['rain', 'rain check']]),
+  walk: plan('want to go|for a walk', 'a boot', ['boot', 'square-orange', 'blue-sky', 'leaf'], '#aed6a4', 'mint', 'leaves', 'rain', 'a walk', [['five', 'give me five minutes'], ['dog', "i'll get the dog"], ['after', 'after lunch']]),
+  movie: plan('movie|tonight', 'a roll of film', ['film-35mm', 'square-magenta', 'computerblue', 'none'], '#4a4d86', 'night', 'stars', 'nouns-money', 'movie tonight', [['pick', 'you pick'], ['popcorn', 'popcorn first'], ['sleep', "i'll fall asleep"]]),
+  couch: plan('can you help me|move a couch', 'a box', ['box', 'square-blue-med-saturated', 'red', 'none'], '#d8c3a2', 'dusk', 'none', 'bowls', 'one couch', [['pizza', "if there's pizza"], ['way', 'on my way'], ['big', 'how big a couch?']]),
+  ride: plan('need|a ride', 'a helicopter', ['helicopter', 'square-yellow-saturated', 'red', 'none'], '#ffc877', 'dusk', 'planes', 'crickets', 'need a ride', [['please', 'yes, please'], ['outside', "i'm outside"], ['helicopter', 'is it the helicopter?']]),
+  board: plan('game night', 'a game console', ['console-handheld', 'square-pink-purple-multi', 'yellow', 'none'], '#bda8e6', 'lilac', 'confetti', 'record-shop', 'game night', [['in', "i'm in"], ['lose', 'prepare to lose'], ['snacks', "i'll bring snacks"]]),
+  minutes: plan('got five|minutes', 'a bell', ['bell', 'square-blue', 'magenta', 'none'], '#a6c8f3', 'blue', 'bits', 'bells', 'five minutes', [['now', 'calling now'], ['hour', 'in an hour'], ['ten', 'for you, ten']]),
+
   how: how('how are you', 'a smile', ['smile', 'square-blue', 'blue-sky', 'none'], '#ffdf70', 'gold', 'rays', 'crickets', 'how are you', [['good', 'really good'], ['there', 'getting there'], ['call', 'call me']]),
   ate: how('did you eat', 'a bowl of macaroni', ['macaroni', 'square-red', 'blue-sky', 'sweater'], '#ffbf85', 'gold', 'none', 'kitchen', 'did you eat', [['yes', 'i did'], ['cereal', 'cereal counts'], ['over', 'come over']]),
   slept: how('did you sleep', 'a pillow', ['pillow', 'square-blue-med-saturated', 'computerblue', 'moon-block'], '#7d86d6', 'night', 'feathers', 'bowls', 'did you sleep', [['rock', 'like a rock'], ['cat', 'like a cat'], ['no', 'not yet']]),
@@ -43,8 +57,8 @@ export const ASKS = {
   weather: how("how's the weather|over there", 'a snow globe', ['snowglobe', 'square-orange', 'redpinkish', 'snowflake'], '#b5d8ee', 'lilac', 'snow', 'bells', 'over there', [['nice', 'beautiful'], ['ask', "don't ask"], ['see', 'come see']]),
 };
 
-/** what you can say to an answer: the names of three small cards in deck.mjs, and one that was there already */
-export const REACTS = { ask: ['same', 'friends'], how: ['calling', 'thinking'] };
+/** what you can say to an answer: the names of cards in deck.mjs, small ones made for it and one that was there already */
+export const REACTS = { ask: ['same', 'friends'], plan: ['deal', 'seeyou', 'nexttime'], how: ['calling', 'thinking'] };
 
 export const tidy = (words) => words.replace('|', ' ').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-');
 /** a question, in the shape of every other card */

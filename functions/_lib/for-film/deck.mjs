@@ -1,6 +1,6 @@
 /**
- * A hundred small films. pointcast.xyz/cards/ and pointcast.xyz/for/
- * The ones that tell somebody something are here. The 27 that ask are in asks.mjs, and join these at the bottom.
+ * A hundred and some small films. pointcast.xyz/cards/ and pointcast.xyz/for/
+ * The ones that tell somebody something are here. The ones that ask are in asks.mjs, and join these at the bottom.
  * One line of cards per kind. Each card has its last words, when to open it, the Noun who turns up at the end,
  * its own way through Tone Bloom's rooms, its own sky and weather, and the old tune the name turns into.
  * The Nouns are official CC0 art: [head, glasses, body, accessory]. cast.mjs holds their pixels (scripts/for-cast.mjs makes it).
@@ -15,7 +15,7 @@ const T = (u, n, c, o = {}) => ({ u, n, c, k: 72, v: 'bell', ...o });
 const BIRTHDAY = "5,:.75 5,:.25 | 6, 5, 1 | 7,:2 5,:.75 5,:.25 | 6, 5, 2 | 1:2 5,:.75 5,:.25 | 5 3 1 | 7, 6, 4:.75 4:.25 | 3 1 2 | 1:3";
 const CHOPSTICKS = '4+5 4+5 4+5 | 4+5 4+5 4+5 | 3+5 3+5 3+5 | 3+5 3+5 3+5 | 2+7 2+7 2+7 | 2+7 2+6 2+7 | 1+1\' 1+1\' 1+1\' | 1+1\' 2+7 3+6 | 4+5 4+5 4+5 | 3+5 3+5 3+5 | 2+7 2+6 2+7 | 1+1\':3';
 
-export const KINDS = { nobody: 'nobody sells these', ask: 'icebreakers', how: 'how are you', great: 'do great', well: 'get well', everyday: 'every day', big: 'big days', holidays: 'holidays', joker: 'the jokers', back: 'to answer with' };
+export const KINDS = { nobody: 'nobody sells these', ask: 'icebreakers', plan: 'make a plan', how: 'how are you', great: 'do great', well: 'get well', everyday: 'every day', big: 'big days', holidays: 'holidays', joker: 'the jokers', back: 'to answer with' };
 
 /* id: [kind, last words (| breaks the line), open it…, who turns up, [head, glasses, body, accessory], paper, sky, weather, way, tune's name, tune] */
 const ROWS = {
@@ -99,6 +99,9 @@ const ROWS = {
   same: ['back', 'same', 'when you picked the same one', 'a panda', ['panda', 'square-blue', 'yellow', 'none'], '#cdd6de', 'blue', 'confetti', 'crickets'],
   friends: ['back', 'we can still|be friends', "when you didn't", 'a shark', ['shark', 'square-yellow-saturated', 'red', 'bling-love'], '#9cc4e4', 'rose', 'hearts', 'campfire'],
   calling: ['back', 'calling you|now', "when a text won't do", 'a satellite', ['satellite', 'square-red', 'computerblue', 'none'], '#c2b3ee', 'dusk', 'stars', 'subway'],
+  deal: ['back', "it's a plan", "when it's settled", 'a robot', ['robot', 'square-teal', 'orange', 'none'], '#a9e0c8', 'mint', 'confetti', 'kitchen'],
+  seeyou: ['back', 'see you there', "when you're both going", 'a fox', ['fox', 'square-yellow-saturated', 'purple', 'sunset'], '#ffd08a', 'gold', 'rays', 'ferry'],
+  nexttime: ['back', 'next time', "when it isn't this time", 'an igloo', ['igloo', 'square-red', 'blue-sky', 'snowflake'], '#c9def5', 'blue', 'snow', 'bells'],
 };
 
 /** the mug who floats through nearly all of them */
@@ -118,6 +121,7 @@ export const SETS = {
   brother: { name: 'for a brother', cards: ['brother', 'newyear', 'birthday', 'slice', 'nextyear', 'nothing', 'neither', 'parking', 'cancelled', 'luck', 'getwell', 'coffee', 'night'] },
   sister: { name: 'for a sister', cards: ['sister', 'newyear', 'birthday', 'slice', 'cat', 'nothing', 'neither', 'parking', 'cancelled', 'luck', 'getwell', 'coffee', 'night'] },
   icebreakers: { name: 'icebreakers', cards: kind('ask') },
+  plans: { name: 'make a plan', cards: kind('plan') },
   how: { name: 'how are you', cards: ['how', ...kind('how').filter((id) => id !== 'how')] },
   great: { name: 'do great', cards: kind('great') },
   well: { name: 'get well', cards: ['getwell', ...kind('well')] },
@@ -125,6 +129,6 @@ export const SETS = {
   big: { name: 'big days', cards: kind('big') },
   holidays: { name: 'holidays', cards: kind('holidays') },
   nobody: { name: 'nobody sells these', cards: kind('nobody') },
-  all: { name: 'all hundred', cards: IDS },
+  all: { name: 'all of them', cards: IDS },
 };
 export const isSet = (id) => Object.hasOwn(SETS, id);
