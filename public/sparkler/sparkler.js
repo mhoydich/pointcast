@@ -250,8 +250,19 @@ function render(out,t,width,height,cache,intro=false){
    g.globalAlpha=clamp(len/count*.17,.04,1)
    for(let j=0;j<count;j++){
     let f=(j+.5)/count
-    glow(g,x+(u-x)*f,y+(v-y)*f,20*z,'#ff4d0009')
-    glow(g,x+(u-x)*f,y+(v-y)*f,5*z,'#ff580044')
+    if(!cache.halo){ // one soft halo with a little headroom, instead of hundreds of thin gradients that leave a grid
+     const a=cache.halo=document.createElement('canvas')
+     a.width=a.height=64
+     const h=a.getContext('2d'),p=h.createImageData(64,64)
+     for(let n=0;n<4096;n++){
+      const k=n*4,r=Math.hypot(n%64-31.5,(n>>6)-31.5)/32
+      p.data[k]=255;p.data[k+1]=r<.25?87:77
+      p.data[k+3]=9*(1-r)+66*max(0,1-4*r)
+     }
+     h.putImageData(p,0,0)
+    }
+    const R=20*z
+    g.drawImage(cache.halo,x+(u-x)*f-R,y+(v-y)*f-R,2*R,2*R)
    }
    g.globalAlpha=1
    g.lineCap=x===u&&y===v?'round':'butt' // see-through round ends would pile up into beads along the line
