@@ -76,15 +76,22 @@ function find(f){
 let pool=sky.map((b,i)=>i).filter(i=>sky[i].alt>8)
 let points=fig[f][0],best=1e9,out,used=base.flatMap(b=>b[1])
 tilt=90;pan=0;z=1
-let q=pool.map(i=>[...project(sky[i]),i])
+let q=pool.map(i=>[...project(sky[i]),i]),sorted=q.slice().sort((a,b)=>a[0]-b[0])
 for(let [x,y] of q)for(let j=0;j<15;j++){
 let s=(T.length<200?.23:.084)+.014*(j%6),u=cos(j*2.4)*s,v=sin(j*2.4)*s,r=.89+j%4*.075,b=[],cost=0
 for(let [l,h] of points){
 l-=4;h=(h-5)*r
 let X=x+l*u-h*v,Y=y+h*u+l*v,m=1e6,o
-for(let n=0;n<q.length;n++){
-let e=q[n],d=(e[0]-X)**2+(e[1]-Y)**2
-if(d<m&&!b.includes(e[2])){m=d;o=e[2]}
+let lo=0,hi=q.length
+while(lo<hi){
+let mid=(lo+hi)>>1
+if(sorted[mid][0]<X)lo=mid+1;else hi=mid
+}
+for(let step=-1;step<=1;step+=2)for(let n=step<0?lo-1:lo;n>=0&&n<q.length;n+=step){
+let e=sorted[n],d=(e[0]-X)**2
+if(d>m)break
+d+=(e[1]-Y)**2
+if((d<m||d==m&&e[2]<o)&&!b.includes(e[2])){m=d;o=e[2]}
 }
 b.push(o);cost+=m/s**2+.04*T[o].mag+(used.includes(o)?5:0)
 }
@@ -308,6 +315,7 @@ if(mode==2)say(label(when))
 }else choose()
 }
 N.oninput=W.oninput=()=>{fresh();a[2]=N.value;tick()}
+const reach=n=>max(n,22*360/C.getBoundingClientRect().width)
 const point=e=>{
 let r=C.getBoundingClientRect()
 return [(e.clientX-r.left)*360/r.width-180,(e.clientY-r.top)*450/r.height-225]}
@@ -319,7 +327,7 @@ C.onpointermove=e=>{
 if(drag?.[5]!=e.pointerId)return
 let [x,y]=point(e),[l,h,u,v]=drag
 if(!mode&&!wait){
-let near=(i,x,y)=>{let [a,b]=xy(ids()[i]);return hypot(a-x,b-y)<21}
+let near=(i,x,y)=>{let [a,b]=xy(ids()[i]);return hypot(a-x,b-y)<reach(21)}
 if(!drag[4]&&(near(k,l,h)||k&&near(k-1,l,h))){
 drag[4]=true
 if(near(k,l,h))advance()
@@ -340,10 +348,10 @@ let dist=i=>{let [u,v]=xy(i);return hypot(x-u,y-v)}
 if(!mode){
 if(wait)return advance()
 let i=ids()[k]
-if((!when||sky[i].alt>=0)&&dist(i)<32)advance()
+if((!when||sky[i].alt>=0)&&dist(i)<reach(32))advance()
 }else if(ids().length<10){
 let i=T.map((_,i)=>i).filter(i=>sky[i].alt>8&&!ids().includes(i)).sort((a,b)=>dist(a)-dist(b))[0]
-if(i!=null&&dist(i)<21){ids().push(i);ui()}
+if(i!=null&&dist(i)<reach(21)){ids().push(i);ui()}
 }
 }
 C.onlostpointercapture=C.onpointercancel=e=>{if(drag?.[5]==e.pointerId)drag=null}

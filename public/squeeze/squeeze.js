@@ -4,7 +4,11 @@
 'use strict'
 const $=s=>document.querySelector(s),G=GIFT,C=$('canvas'),D=$('dialog'),H=$('#hint'),M=$('#sound'),A=$('#again'),P=$('#play'),N=$('#next'),B=$('#note'),F=$('#film'),info=$('#status'),box=$('#link')
 const [S,W,Y]=$('form').elements,{min,max,sin,cos,exp,PI}=Math,K=x=>min(1,max(0,x)),E=x=>K(x)**2*(3-2*K(x)),now=()=>performance.now(),calm=matchMedia('(prefers-reduced-motion:reduce)')
+const prints=new Map
 function print(seed,pink){
+if(prints.has(seed))return prints.get(seed)(pink)
+if(prints.size==2)prints.clear()
+let key=seed
 let c=document.createElement('canvas'),w=c.width=400,h=c.height=512,g=c.getContext('2d'),a=g.createImageData(w,h)
 let r=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
 let kind=seed%3,u=r()*30-15,v=r()*32-19,b=r()-.5,j=r()*6,f=1.5+r()*.21
@@ -26,11 +30,18 @@ let k=i*4
 a.data[k]=255;a.data[k+1]=pink?134:192;a.data[k+2]=pink?127:117
 a.data[k+3]=255*p*(.27+.73*q)*(1-.5*slip)
 }
+let tint=p=>{
+for(let i=1;i<a.data.length;i+=4){
+a.data[i]=p?134:192;a.data[i+1]=p?127:117
+}
 g.putImageData(a,0,0)
 g.globalCompositeOperation='lighter'
 g.globalAlpha=.063;g.drawImage(c,3,1)
 g.globalAlpha=.09;g.drawImage(c,6,2)
 return c
+}
+prints.set(key,tint)
+return tint(pink)
 }
 let one,two
 const mist=document.createElement('canvas')
@@ -277,6 +288,7 @@ finish();D.showModal();S.focus()
 }
 A.onclick=()=>init(null,seed)
 function init(a,n){
+window.scrollTo(0,0)
 quiet();buzz(0);fresh();D.close()
 if(n!==seed||receive){
 draft=''

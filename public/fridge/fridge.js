@@ -301,7 +301,7 @@ return [(e.clientX-r.left-r.width/2)/s+180,(e.clientY-r.top-r.height/2)/s+225]
 }
 C.onpointerdown=e=>{
 if(t!=8||swing||!e.isPrimary||e.button)return
-let [x,y]=point(e),b=y>390?a.filter(b=>!b.y).slice(0,10)[round((x-39)/31)]:a.filter(b=>b.y&&hypot(x-b.x,y-b.y)<21).sort((b,c)=>hypot(x-b.x,y-b.y)-hypot(x-c.x,y-c.y))[0]
+let [x,y]=point(e),b=y>390?a.filter(b=>!b.y).slice(0,10)[round((x-39)/31)]:a.filter(b=>b.y&&hypot(x-b.x,y-b.y)<max(21,22/min(C.clientWidth/360,C.clientHeight/450))).sort((b,c)=>hypot(x-b.x,y-b.y)-hypot(x-c.x,y-c.y))[0]
 if(!b)return
 C.setPointerCapture(e.pointerId);sel=b.i;hand=e.pointerId;paint()
 }

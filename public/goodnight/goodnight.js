@@ -302,7 +302,7 @@ listen()
 start(null,true)
 }
 function hit(e){
-let s=min(el.clientWidth/360,el.clientHeight/500),x=(e.clientX-el.clientWidth/2)/s,y=(e.clientY-el.clientHeight*.39)/s
+let s=min(el.clientWidth/360,el.clientHeight/500),x=(e.clientX-el.clientWidth/2)/s,y=(e.clientY-el.getBoundingClientRect().top-el.clientHeight*.39)/s
 let best,d=max(22/s,23)
 for(let p of g.a){
 let r=Math.hypot(p.X-x,p.Y-y)
