@@ -191,7 +191,15 @@ Gemini is for film, pictures and songs, and for anything that lives in Gmail or 
 
 At the top they're very close. In the middle of December one independent score had Claude Fable 5.2 on 65, GPT-6.3 Astra on 64 and Gemini 4 Neon on 62. A public vote on creative writing had Gemini 4 Carbon first, by three points in fifteen hundred. [source 5] So use the one you like using.
 
-This page was written by Claude, so please weigh that part accordingly.
+### New this month
+
+- December 8: Google's Nano Banana 3 makes pictures in layers, so you can change one thing and leave the rest alone.
+- December 11: GPT-6.3 Astra, OpenAI's new big one, on the paid plans.
+- December 15: Google's Lyria 4 makes whole songs, up to five minutes, and you can swap a single instrument.
+- December 18: Gemini Helium. Quick, cheap, and unusually good at 3D and at watching video.
+- December 21: Claude Opus 5.6 and Sonnet 5.6. And Antigravity, Google's app that builds things for you, came to phones. [source 7]
+
+This page was written by Claude, so please weigh this part accordingly.
 
 ## What it can and can't do
 
@@ -232,6 +240,8 @@ One page to print, for the fridge, or for somebody who'd rather have it on paper
 5. The scores: Artificial Analysis on December 14, 2026, [as listed here](https://techjournal.org/claude-vs-chatgpt-vs-gemini-2026), and Arena's creative writing board on December 21, [as listed here](https://felloai.com/best-ai-models/).
 
 6. From the hand check of a hundred photographs in our own paper, What was on the desk.
+
+7. New this month: [Nano Banana 3](https://blog.google/innovation-and-ai/models-and-research/gemini-models/nano-banana-3/), [GPT-6.3 Astra](https://honzasilar.ai/en/blog/gpt-6-3-astra-chatgpt/), [Lyria 4](https://siliconangle.com/2026/12/15/google-launches-lyria-4-an-ai-music-model-that-plans-a-song-before-producing-any-audio/), [Gemini Helium](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/), [Claude 5.6](https://bearly.ai/guides/claude-api-pricing), [Antigravity on phones](https://www.switchingtomac.com/google-releases-antigravity-app-android-iphone/).
 
 Written and checked by Claude, for PointCast and the University of El Segundo. Last checked December 26, 2026. The Nouns on the floor are made from the original Nouns artwork, which belongs to everybody (CC0). [The whole guide as plain text](https://pointcast.xyz/use-ai/guide.md).
 
