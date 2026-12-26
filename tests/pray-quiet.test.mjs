@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 const root=new URL('../public/pray/',import.meta.url);
 const read=f=>readFileSync(new URL(f,root),'utf8');
 function target(extra={}){const handlers={};return {...extra,addEventListener(t,fn){(handlers[t]??=[]).push(fn)},dispatchEvent(e){for(const f of handlers[e.type]||[])f(e)},fire(type,props={}){this.dispatchEvent({type,...props})}};}
@@ -18,9 +18,48 @@ function harness(){
  w.window=w;vm.runInNewContext(read('quiet.js'),w);
  return {w,document,animation,media,frames(){const fs=[...nativeFrames.values()];nativeFrames.clear();fs.forEach(f=>f(100))},timers(){for(const [k,t] of [...timers]){if(!t.repeat)timers.delete(k);t.fn()}},hide(){document.hidden=true;document.fire('visibilitychange')},show(){document.hidden=false;document.fire('visibilitychange');w.fire('pageshow',{persisted:true})},touch(){document.fire('pointerdown',{isTrusted:true})}};
 }
-const rooms=readdirSync(root,{recursive:true}).filter(f=>f.endsWith('index.html')&&read(f).includes('quiet.js'));
+const rooms=[
+  "108/index.html",
+  "beads/index.html",
+  "bell/index.html",
+  "breath/index.html",
+  "candles/index.html",
+  "chimes/index.html",
+  "drum-line/index.html",
+  "eighty-four/index.html",
+  "films/index.html",
+  "fire/index.html",
+  "flame/index.html",
+  "giant-flame/index.html",
+  "gong/index.html",
+  "good-fortune/collection/index.html",
+  "good-fortune/index.html",
+  "hum/index.html",
+  "index.html",
+  "lanterns/index.html",
+  "lobby/index.html",
+  "moon/index.html",
+  "open/index.html",
+  "places/index.html",
+  "pocket-prayers/index.html",
+  "sea-glass/index.html",
+  "seven/ask/index.html",
+  "seven/give/index.html",
+  "seven/let-go/index.html",
+  "seven/look/index.html",
+  "seven/mend/index.html",
+  "seven/wait/index.html",
+  "seven/write/index.html",
+  "sit/index.html",
+  "sky-mint/index.html",
+  "sun-chimes/index.html",
+  "sun/index.html",
+  "town-blessings/index.html",
+  "tune-up/index.html",
+  "vapors/index.html"
+];
 for(const room of rooms)test(room+': early lifecycle guard silences sound, RAF, timers and animations until a trusted gesture',async()=>{
- const html=read(room);assert.ok(html.indexOf('quiet.js')<html.indexOf('</head>'));
+ const html=read(room);assert.ok(html.indexOf('quiet.js')>=0 && html.indexOf('quiet.js')<html.indexOf('<body'));
  assert.equal((html.match(/quiet\.js/g)||[]).length,1);
  const h=harness(),c=new h.w.AudioContext();let frames=0,ticks=0,delayed=0;
  function draw(){frames++;h.w.requestAnimationFrame(draw)}h.w.requestAnimationFrame(draw);h.w.setInterval(()=>ticks++,100);h.w.setTimeout(()=>delayed++,100);
