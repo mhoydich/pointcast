@@ -312,6 +312,8 @@ let d=document.createElement('div')
 d.innerHTML='<input aria-label="name" dir="auto" placeholder="nickname"><input aria-label="height" placeholder="height"><input type="date" aria-label="when"><button type="button" aria-label="remove mark">×</button>'
 let [a,b,t,r]=d.children
 a.value=n;b.value=h?h/10+' cm':'';t.max=today();t.value=s
+if(h)t.dataset.original=s
+else{t.auto=true;t.oninput=()=>t.auto=false}
 r.onclick=()=>{fresh();d.remove()}
 F.append(d);return a
 }
@@ -325,11 +327,23 @@ if(!F.children.length){
 if(!sample)v.forEach(o=>row(o.n,o.h,o.s))
 if(F.children.length<14)row()
 }
-D.showModal();D.scrollTop=0;$('#back').focus()
+D.showModal();dates();D.scrollTop=0;$('#back').focus()
 }
 $('#new').onclick=()=>{
 if(F.querySelector('input')&&!confirm('start fresh and clear these entries?'))return
 F.replaceChildren();fresh();row().focus()
+}
+function dates(){
+clearTimeout(dates.timer)
+if(!D.open||document.hidden)return
+let s=today()
+for(let d of F.children){
+let [n,h,t]=d.children
+let old=t.dataset.original
+t.max=old>s?old:s
+if(t.auto&&!n.value&&!h.value&&t.value!=s)t.value=s
+}
+dates.timer=setTimeout(dates,60000-Date.now()%60000)
 }
 G.fit(D)
 $('#back').onclick=()=>D.close()
@@ -340,7 +354,7 @@ for(let d of F.children){
 let [n,h,t]=d.children,s=n.value.trim().normalize(),x=height(h.value)
 if(!s&&!h.value.trim())continue
 names.add(s)
-let y=!s||G.letters(s).length>18||names.size>6?n:!x||x<10||x>2750?h:!t.value||t.value>today()||t.value<'1000-01-01'?t:null
+let y=!s||G.letters(s).length>18||names.size>6?n:!x||x<10||x>2750?h:!t.value||t.value>today()&&t.value!=t.dataset.original||t.value<'1000-01-01'?t:null
 if(y){
 I.textContent=y==n?'six names, up to 18 letters each.':y==h?'one more look at that height? try 124 cm or 4′ 1″.':'when was that? today or earlier.'
 y.focus();y.setCustomValidity(I.textContent);y.reportValidity();y.setCustomValidity('');return
@@ -377,7 +391,7 @@ if(location.hash||location.pathname.includes('/you/'))try{
 v=build(G.read());sample=false;M.textContent='stand up straight'
 }catch{bad="part of this link is missing. here's one anyway."}
 v??=build(demo)
-G.nap(()=>{drag=null;cancelAnimationFrame(raf);ac?.suspend().catch(()=>{})},g=>{if(start)start+=g;ac?.resume().catch(()=>{});paint()})
+G.nap(()=>{drag=null;cancelAnimationFrame(raf);ac?.suspend().catch(()=>{})},g=>{dates();if(start)start+=g;ac?.resume().catch(()=>{});paint()})
 window.onhashchange=()=>location.reload()
 show();paint()
 document.fonts.load('400 16px Jost').then(paint,paint)

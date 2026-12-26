@@ -223,6 +223,12 @@ row().own=one.value;finish()}
 $('#reset').onclick=()=>{if(row().own!=null)delete row().done
 delete row().own;finish()}
 G.fit(D)
+let layout=new ResizeObserver(()=>{
+let h=$('header'),p=$('#stamp')
+h.style.position=h.offsetHeight>innerHeight/4?'static':'sticky'
+env.style.paddingTop=p.offsetHeight>42?p.offsetHeight+40+'px':''
+})
+layout.observe($('header'));layout.observe($('#stamp'))
 try{
 thud=new AudioBuffer({length:9600,sampleRate:24000,numberOfChannels:1})
 let y=thud.getChannelData(0),f=0
@@ -262,10 +268,15 @@ copied=false;return post('copied')
 }
 let url=make(row().n,row().own).url,native=!force&&share()
 lock(true);box.hidden=copy.hidden=true;info.textContent=''
+let stop=document.createElement('button')
+stop.textContent='still here? go back'
+let timer
 try{
-if(force||!native&&navigator.share)await navigator.clipboard.writeText(url)
-else await G.send(url,{info,box})
-if(native&&!info.childNodes.length)return post('shared')
+let op=native?navigator.share({url}):navigator.clipboard.writeText(url)
+timer=setTimeout(()=>{$('article').after(stop);stop.scrollIntoView({block:'nearest'})},1500)
+await Promise.race([op,
+new Promise((_,fail)=>stop.onclick=fail)]).finally(()=>{clearTimeout(timer);stop.remove()})
+if(native)return post('shared')
 }catch{if(!native){box.value=url;box.hidden=false}}
 lock(false)
 if(native){

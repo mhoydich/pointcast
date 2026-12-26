@@ -170,8 +170,9 @@ function season(t) {
       try { return format({timeZone:p.zone}).resolvedOptions().timeZone===local }
       catch { return false }
     })
-  const y=new Date(t).getUTCFullYear()
-  year=y+Number(t>=midnight('Etc/GMT+12',y)+60000)
+  year=new Date(t-60*3600000).getUTCFullYear()+1
+  $('tonight').textContent='new year · '+year
+  $('status').textContent=''
   for (const p of [...places,me]) p.at=midnight(p.zone,year)
   first=places.find(p=>p.zone==='Pacific/Kiritimati').at
   last=places.at(-1).at
@@ -183,14 +184,30 @@ function season(t) {
 season(now())
 const key='midnight.people.1'
 let saved=[], selected=null, added=false, matches=[], active=-1, passed
-try {
-  for (const [name,city] of JSON.parse(localStorage.getItem(key)||'[]')) {
+let snapshot
+function reloadList(){
+  if (!$('storage').hidden) return
+  try {
+    const raw=localStorage.getItem(key)||'[]'
+    if(raw===snapshot)return
+    snapshot=raw
+    saved=[]
+    for (const [name,city] of JSON.parse(raw)) {
     const p=places.find(q=>q.name===city)
     if (p && typeof name==='string' && name.trim()) saved.push({name,p})
   }
 } catch { $('storage').hidden=false }
+}
+reloadList()
+function sync(){
+  const old=saved
+  reloadList()
+  if(old!==saved) render()
+}
+addEventListener('storage',sync)
+addEventListener('pageshow',sync)
 function store() {
-  try { localStorage.setItem(key,JSON.stringify(saved.map(s=>[s.name,s.p.name]))) }
+  try { localStorage.setItem(key,snapshot=JSON.stringify(saved.map(s=>[s.name,s.p.name]))) }
   catch { $('storage').hidden=false }
 }
 function message(s='') {
@@ -237,6 +254,7 @@ function search() {
   if (!q) { matches=[]; return }
   function score(p) {
     const n=clean(p.name), a=' '+p.terms
+    if (q==='la' && n==='los angeles') return 0
     if (q.length>2 && n.startsWith(q+' ')) return .5
     return n===q ? 0 : (a+' ').includes(' '+q+' ') ? 1 :
       n.startsWith(q) ? 2 : (' '+n).includes(' '+q) ? 3 :
@@ -296,7 +314,13 @@ where.onkeydown=e=>{
     $('add').focus({preventScroll:true})
   }
 }
-who.oninput=()=>{message();update(false)}
+who.oninput=()=>{
+  if(selected===me){
+    selected=places.find(p=>p.zone===local&&p.name===where.value)
+    if(!selected)where.value=''
+  }
+  message();update(false)
+}
 function update(done) {
   added=done
   $('add').classList.toggle('extra',done)
@@ -357,10 +381,14 @@ function answer(t) {
     if (count>0) parts.push(count+' '+word+(count===1?'':'s'))
     n%=size
   }
-  $('until').textContent=past?'happy new year, '+p.name+'.':'in '+parts.slice(0,3).join(', ')+'.'
+  $('remind').hidden=left<=300
+  const line=past?'happy new year, '+(who.value.trim()||p.name)+'.':'in '+parts.join(', ')+'.'
+  if($('until').textContent!==line)$('until').textContent=line
 }
-let list=[]
+let list=[],pins,next
 function render() {
+  pins=new Set([me,...saved.map(s=>s.p)])
+  next=0
   list=[...saved,{name:'you',p:me}].sort((a,b)=>a.p.at-b.p.at)
   $('rows').replaceChildren()
   list.forEach(({name,p},i)=>{
@@ -583,8 +611,9 @@ mode()
 $('preview').onclick=()=>{paused=!paused;mode();paint()}
 reduce.onchange=()=>{paused=reduce.matches;mode();paint()}
 function paint() {
+  if(!layer.width)return // not measured yet
   const t=now(), m=performance.now()
-  live=t>=first && t<=last+60000
+  live=t>=first
   if (!live && !paused) phase=(phase+Math.min(m-prev,200)/96000)%1
   prev=m
   const instant=live?t:first+phase*(last-first)
@@ -625,7 +654,7 @@ function paint() {
   const anim=live ? !reduce.matches : !paused
   const a=anim?m/1000:1.3
   star(ctx,line,unit*3+(h-unit*6)*((a/8)%1),unit*1.3)
-  const towns=places.filter(p=>instant>=p.at && instant-p.at<3600000 && !list.some(s=>s.p===p))
+  const towns=places.filter(p=>instant>=p.at && instant-p.at<3600000 && !pins.has(p))
   for (let i=0;i<Math.min(3,towns.length);i++) {
     const f=(a*.37+i*.37)%1
     const p=towns[(Math.floor(a*.37+i*.37)*3+i)%towns.length]
@@ -643,14 +672,14 @@ function paint() {
     ctx.stroke()
     ctx.restore()
   }
-  for (const p of new Set([...list.map(s=>s.p),selected].filter(Boolean))) {
+  for (const p of selected&&!pins.has(selected)?[...pins,selected]:pins) {
     const x=X(p.x),y=Y(p.y),r=Math.max(3,unit*.84)
     const recent=t>=p.at && t-p.at<60000
     const color=p.at<=t?'#ffda88':'#fff8e8'
     dot(ctx,x,y,r*1.8,'#152445cb')
     dot(ctx,x,y,r,color)
     if (p===me) dot(ctx,x,y,r*.52,'#22335a')
-    if (recent) fire(ctx,x,y,r*7,reduce.matches ? .45 : ((t-p.at)/2400)%1,3)
+    if (recent) fire(ctx,x,y,r*7,reduce.matches ? .45 : (.12+(t-p.at)/2400)%1,3)
     if (p===selected) {
       ctx.strokeStyle=color
       ctx.lineWidth=1.25
@@ -660,45 +689,32 @@ function paint() {
     }
   }
 }
-let zoneCheck=0
-function tick(force=false) {
-  if (document.hidden) return
+let visible=true,timer
+function tick(force=false){
+  if(document.hidden)return
   const t=now()
-  let changed=false
-  if (force || t>=zoneCheck) {
-    changed=phoneZone()!==local
-    zoneCheck=t+30000
-  }
-  if (changed || t>=last+60000) {
+  if(phoneZone()!==local||t>=Date.UTC(year,0,3,12)){
     painted=null
     season(t)
-    if (selected===me) where.value=me.name
+    if(selected===me)where.value=me.name
     passed=undefined
     render()
   }
   answer(t)
   const hits=[]
-  list.forEach(({name,p},i)=>{
-    const row=$('rows').children[i]
-    if (p.at<=t && !row.classList.contains('lit')) {
-      row.classList.add('lit')
-      hits.push(name)
-    }
-  })
-  if (hits.length) $('status').textContent='happy new year, '+hits.join(', ')+'.'
-  const active=t>=first && t<last+60000
+  while(next<list.length&&list[next].p.at<=t){
+    const {p,name}=list[next]
+    const row=$('rows').children[next++]
+    if(t-p.at<60000&&!row.classList.contains('lit'))hits.push(name)
+    row.classList.add('lit')
+  }
+  if(hits.length)$('status').textContent='happy new year, '+(hits.length>4?'everyone':hits.join(', '))+'.'
+  const active=t>=first,done=t>=last+60000
   $('preview').hidden=active
   $('live').hidden=!active
-  map.setAttribute('aria-label',(active?'live':'preview')+' world map. gold places have reached '+year+'. blue places are waiting.')
-  if (paused || reduce.matches || live!==active) paint()
-}
-let frame=0
-function animate(m) {
-  if (m-frame>50 && (live ? !reduce.matches : !paused)) {
-    paint()
-    frame=m
-  }
-  requestAnimationFrame(animate)
+  $('live').textContent=done?'arrived':'live'
+  map.setAttribute('aria-label',done?'everywhere is in '+year:(active?'live':'preview')+' map. gold means '+year+'.')
+  if(visible&&(force||painted==null||active!==live||active&&t<last+61000))paint()
 }
 window.addEventListener('resize',resize)
 // Safari can hand back a page that slept through midnight
@@ -713,5 +729,21 @@ window.addEventListener('pageshow',refresh)
 window.addEventListener('focus',refresh)
 resize()
 tick()
-setInterval(()=>tick(),1000)
-requestAnimationFrame(animate)
+new IntersectionObserver(([e])=>{
+  visible=e.isIntersecting
+  if(visible)paint()
+}).observe(map)
+let second
+function pulse(){
+  clearTimeout(timer)
+  if(document.hidden)return
+  const t=now(),s=Math.floor(t/1000)
+  const fresh=s!==second
+  if(fresh){second=s;tick()}
+  const move=visible&&(live?!reduce.matches&&t<last+60000&&t%900000<60000:!paused)
+  if(move&&!fresh)paint()
+  timer=setTimeout(pulse,Math.min(move?100:1000,(s+1)*1000-now()))
+}
+document.addEventListener('visibilitychange',pulse)
+window.addEventListener('pageshow',pulse)
+pulse()

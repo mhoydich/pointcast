@@ -66,7 +66,7 @@ r=sin(t*5),a=E((u-10.98)/1.15),x=180+10*r*E(m)-390*E((u-12.28)/.83),y=320+16*E(u
 z=1-.77*a,ride=u>=8.15&&u<11,run=E((u-1.6)/2.7),q=m*5+max(0,m-2)*4,
 leg=sin(q)*min(1,m),jump=max(0,1-((u-6.8)/.54)**2),
 phase=E((t-4)/6),lean=ride?.13:run*.18
-c=ctx;at(w/2,h/2,0,min(w/360,h/450));c.translate(-180,-225);c.lineCap=c.lineJoin='round'
+c=ctx;if(!c.roundRect)c.roundRect=c.rect;at(w/2,h/2,0,min(w/360,h/450));c.translate(-180,-225);c.lineCap=c.lineJoin='round'
 b(ink,-500,-500,1400,1400);b(g('#ed865a','#ffc877','#fff0a7'),0,0,360,450)
 c.globalAlpha=1-phase;b(g('#71a5ac','#ffecaa','#ffbe51'),0,0,360,340);c.globalAlpha=1
 o(iv,296-d*.014,119+phase*35,36)
@@ -299,7 +299,7 @@ Y.textContent=a[6]?'a hand in the last window':'wave across the glass'
 try{
 ac=new AudioContext();ac.resume().catch(()=>{})
 let s=ac.createBufferSource()
-s.buffer=sound(24000,a[6]?15:24,a)
+s.buffer=sound(12000,a[6]?15:24,a)
 gain=ac.createGain();s.connect(gain);gain.connect(ac.destination);s.start()
 }catch{}
 start=now();tick()

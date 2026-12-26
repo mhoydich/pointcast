@@ -198,10 +198,10 @@ pop()
 c.globalAlpha=sun
 glow(194,47,139,'#fff1aeff')
 txt(num,96,75,317)
-c.shadowColor='#391028';c.shadowBlur=5*z
+v.low=194;c.shadowColor='#391028';c.shadowBlur=5*z
 for(let s of G.fold(m,34)){
 txt(s,466,'italic 19',364,milk)
-c.translate(0,20)
+v.low+=20;c.translate(0,20)
 }
 }
 c.restore()
@@ -218,7 +218,7 @@ let b=new AudioBuffer({sampleRate:rate,length:rate*12,numberOfChannels:2}),s=71
 function rnd(){return (s=s*16807%2147483647)/2147483647}
 let last=-1
 for(let [i,p] of d.a.entries()){
-if(p.t-last<.025&&i<d.a.length-1)continue
+if(p.t-last<(rate==16000 ? .13 : .025)&&i<d.a.length-1)continue
 last=p.t+.047*rnd()-.019
 let f=(1920-1190*i/d.a.length)*(.59+.84*rnd()),a=i==0||i==d.a.length-1?.19:.049+.11*rnd()**2,gap=.028+.052*rnd()
 for(let j=0;j<2;j++){
@@ -234,7 +234,7 @@ return b
 window.JAR={seconds:12,draw:(c,t,w,h)=>scene(c,t,w,h,clip||v),sound}
 function hush(){G.close(ac);ac=null}
 function warm(){
-if(!bank)bank=sound(24000,v)
+if(!bank)bank=sound(16000,v)
 }
 function paint(){
 cancelAnimationFrame(frame)
@@ -260,7 +260,16 @@ A.hidden=false;A.textContent='read it'
 }
 if(state==1||star)frame=requestAnimationFrame(paint)
 }
+function fitFoot(){
+let f=$('footer'),h=C.clientHeight,z=min(C.clientWidth/400,h/680)
+C.style.marginTop=max(0,$('header').offsetTop+$('header').offsetHeight-h/2+z*237)+'px'
+f.style.marginTop=-min(f.offsetHeight,h/2-z*(state==2?v.low:176))+'px'
+C.style.touchAction=state==2||C.offsetTop>0?'pan-y':'none'
+}
+let ro=new ResizeObserver(fitFoot)
+ro.observe($('footer'));ro.observe($('header'))
 function size(){
+fitFoot()
 let d=min(devicePixelRatio,2,1500/max(innerWidth,innerHeight))
 C.width=C.clientWidth*d;C.height=C.clientHeight*d;paint()
 }

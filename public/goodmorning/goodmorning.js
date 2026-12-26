@@ -276,6 +276,10 @@ if(!busy)draw(el.getContext('2d'),calm.matches?0:t,el.width,el.height,...L,...V,
 }
 function size(){
 if(busy)return
+let y=max(0,...[ear,$('#home')].map(b=>b.getBoundingClientRect().bottom))
+let gap=max(0,(y-innerHeight*.18)/.82)
+el.style.top=gap+'px';el.style.height='calc(100% - '+gap+'px)'
+$('footer').style.maxHeight=(innerHeight-gap)*.49+'px'
 d=min(devicePixelRatio,2)
 el.width=el.clientWidth*d;el.height=el.clientHeight*d;paint()
 }
@@ -310,7 +314,7 @@ if(e.button||busy)return
 let i=+(e.clientX>innerWidth/2)
 if(pen){
 if(stroke==null){
-if(abs(e.clientX*d-el.width/2)>130*sx||abs(e.clientY*d/sy-202)>73||P.length>=1318)return
+if(abs(e.clientX*d-el.width/2)>130*sx||abs((e.clientY-el.getBoundingClientRect().top)*d/sy-202)>73||P.length>=1318)return
 stroke=e.pointerId;P+='ÿÿ';add(e);paint()}
 }else{
 if(H[i])return
@@ -319,7 +323,7 @@ H[i]={id:e.pointerId,x:e.clientX,p:L[i]}
 el.setPointerCapture(e.pointerId)
 }
 function add(e){
-let x=round((e.clientX*d-el.width/2)/sx+130),y=round(e.clientY*d/sy-129)
+let x=round((e.clientX*d-el.width/2)/sx+130),y=round((e.clientY-el.getBoundingClientRect().top)*d/sy-129)
 x=min(254,max(0,x));y=min(146,max(0,y))
 let n=P.length
 if(n>=1320){tip.textContent='glass full. done or clear.';return}
@@ -387,7 +391,10 @@ if(e?.target!=note)dirty=true
 }
 let dirty=false
 function ready(){
-if(dirty){room();dirty=false}
+let d=new Date,h=d.getHours(),s=Math.floor((d.getMonth()+1)%12/3)
+if(!dirty&&h==hour&&s==season)return false
+hour=h;season=s;room();dirty=false
+return true
 }
 note.oninput=e=>{P='';sync(e)}
 name.oninput=sky.onchange=sync
@@ -455,8 +462,15 @@ if(!q&&!m.trim()||q&&m||q&&(!q.startsWith('ÿÿ')||!/^(?:ÿÿ(?:[\x00-þ][\x00-\
 M=cut(m,40);N=cut(n,20);A=a;W=w;P=q
 }catch{tip.textContent="part of this link is missing. here's one anyway."}
 window.onhashchange=()=>location.reload()
+let bounds=new ResizeObserver(size)
+bounds.observe(ear);bounds.observe($('#home'))
 window.onresize=size
-GIFT.nap(()=>{cancelAnimationFrame(raf);H.length=0;stroke=null;hush();target.fill(round((L[0]+L[1])/2))},()=>{then=now();size();tick()})
+GIFT.nap(()=>{cancelAnimationFrame(raf);H.length=0;stroke=null;hush();target.fill(round((L[0]+L[1])/2))},()=>{then=now();if(!busy&&!D.open)ready();size();tick()})
+function daylight(){
+if(!document.hidden&&!busy&&!D.open&&ready())paint()
+setTimeout(daylight,60000-Date.now()%60000)
+}
+daylight()
 document.fonts.load('500 31px Jost').then(paint)
 room();size()
 })()

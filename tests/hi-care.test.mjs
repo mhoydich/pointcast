@@ -27,9 +27,13 @@ test('for somebody who lost somebody that way there are presents, and a number u
   for (const s of ['her brother killed himself', 'he died by suicide', 'she lost her son to suicide']) assert.equal(care(s)?.after, true, s);
 });
 test('it gives 988 to call and to text and a page for everywhere else, and shows no presents beside it', async () => {
-  const js = await read('hi.js'), html = await read('index.html'); assert.match(js, /tel\.href='tel:988';sms\.href='sms:988';web\.href='https:\/\/findahelpline\.com'/);
-  const said = js.match(/const aid=\{([\s\S]*?)\}\n/)[1]; assert.deepEqual([...said.matchAll(/^(\w\w):'/gm)].map((m) => m[1]).sort(), ['de', 'en', 'es', 'fr', 'it', 'nl', 'pt', 'sv']);
-  for (const line of said.trim().split('\n')) { assert.equal(line.split('|').length, 3, line); assert.equal(line.split('~').length, 2, line); }
-  assert.match(js, /for\(let a of \[mix,lang,ways,box,more,shelf,\$\('#intro'\),\$\('footer'\),\$\('#safe'\)\]\)a\.hidden=on/); assert.ok(html.indexOf('/hi/care.js') > 0 && html.indexOf('/hi/care.js') < html.indexOf('/hi/hi.js'));
+  const js = await read('hi.js'), html = await read('index.html'), part = (id) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))[1];
+  assert.deepEqual([...part('calls').matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ['tel:988', 'sms:988', 'https://findahelpline.com']);
+  for (const kind of ['aid', 'gone']) {
+    const said = [...part(kind).matchAll(/<div lang="(\w\w)" data-call="([^"]+)" data-text="([^"]+)">([^<]+)<\/div>/g)]; assert.deepEqual(said.map((m) => m[1]).sort(), ['de', 'en', 'es', 'fr', 'it', 'nl', 'pt', 'sv'], kind);
+    for (const [, lang, call, text, words] of said) { const [open, tel, sms, , web, ...more] = words.split('¦'); assert.ok(call.includes('988') && text.includes('988') && open.trim() && !more.length, lang); for (const row of [tel, sms, web]) assert.equal(row.split('#').length, 2, `${kind} ${lang}`); }
+  }
+  assert.match(js, /for\(let a of \[w,b,m,l,h,\$\('#all'\),\$\('#intro'\),\$\('footer'\),\$\('#safe'\)\]\)a\.hidden=!!on/); assert.match(js, /if\(on\)b\.replaceChildren\(\)/); assert.match(js, /try\{r=window\.CARE\?\.\(q\.value\)\}catch\{r=\{lang:t\}\}/);
+  assert.ok(html.indexOf('/hi/care.js') > 0 && html.indexOf('/hi/care.js') < html.indexOf('/hi/hi.js')); assert.doesNotMatch(html, /id="q"[^>]*maxlength/, 'nothing somebody types is cut off before it is read');
   assert.doesNotMatch(await read('care.js'), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|https?:/);
 });

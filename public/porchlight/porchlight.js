@@ -284,8 +284,9 @@ lamp(-104,y,2.3);moth(-104,y,1.55)
 b(g(Y*.28,Y,'#0b0c1800','#0b0c1844','#070e20cc'),-X,Y*.28,2*X,Y*.72)
 c.restore()
 }
-function audio(rate,len,k=0,a=clip||data){
+function audio(rate,len,k=0,a=clip||data,ready){
 let b=new AudioBuffer({sampleRate:rate,length:rate*len,numberOfChannels:2}),s=39
+function* fill(){
 for(let j of [0,1]){
 let x=b.getChannelData(j),v=0,l=0
 for(let i=0;i<x.length;i++){
@@ -304,8 +305,13 @@ let u=k?t:t-1.75
 x[i]+=.013*sin(1640*u+30*sin(9*u))*sin(PI*u/.8)**2+.11*v*exp(-19*u)*K(u*90)
 }
 x[i]*=1.4*K((k==1?90:6)*(len-t))*K(50*t)
+if(ready&&i%8192==8191)yield
 }
 }
+}
+let it=fill()
+function part(){if(it.next().done)ready?.(b);else setTimeout(part,4)}
+part()
 return b
 }
 let bank,ac,started,mute=false,bugs
@@ -337,8 +343,10 @@ if(bank)return
 bank=[]
 for(let i of [4,5])bank[i]=audio(22050,i==4?.42:.8,i,data)
 for(let i of [1,2,3])setTimeout(()=>{
-bank[i]=audio(22050,[0,13,17,14][i],i,data)
+audio(22050,[0,13,17,14][i],i,data,b=>{
+bank[i]=b
 if(i==1)play(1,true)
+})
 },i*35)
 }
 let foot=0,train=0

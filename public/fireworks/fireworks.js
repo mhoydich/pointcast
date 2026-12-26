@@ -58,7 +58,7 @@ function halo(c,x,y,r,color,a=1){
 function stroke(c,x,y,u,v,color,r=1){
  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=r;c.stroke()
 }
-let bg,txt,points
+let bg,txt,points,ink
 function beach(w,h){
  let c=canvas(w,h),r=random(3721),m=min(w,h),H=h*.725,x,y
  const grad=(a,b,...cols)=>{
@@ -155,7 +155,7 @@ const tips=colors.concat('#ff8041','#fff2cb','#abb4d5').map((v,i)=>{
  return c.canvas
 })
 function letters(){
- let c=canvas(300,118),a=[...words],k=0
+ let c=canvas(300,118),a=GIFT.letters?.(words)||[...words],k=0
  if(a.length>12){
   k=round(a.length/2)
   for(let j=0;j<5;j++){
@@ -165,12 +165,16 @@ function letters(){
  }
  let lines=(k?[a.slice(0,k),a.slice(k)]:[a]).map(s=>s.join('').trim())
  c.textAlign='center';c.textBaseline='middle'
+ c.fillStyle='#fff4cf'
  let size=48
  do{c.font='500 '+size--+'px Jost,Futura,system-ui,sans-serif'}
  while(size>10&&lines.some(v=>c.measureText(v).width>287))
- lines.forEach((v,i)=>c.fillText(v,150,57+(k?i-.5:0)*size*1.23,289))
+ lines.forEach((v,i)=>{
+  c.direction=GIFT.way?.(v)||'ltr'
+  c.fillText(v,150,57+(k?i-.5:0)*size*1.23,289)
+ })
  let d=c.getImageData(0,0,300,118).data,r=random(182)
- points=[];txt=words
+ points=[];txt=words;ink=c.canvas
  for(let y=0;y<118;y+=2)for(let x=0;x<300;x+=2)
  if(d[(y*300+x)*4+3]>65){
   let a=r()*tau,v=40+r()*120
@@ -222,6 +226,10 @@ function draw(c,t,w,h,events=show,final=true,film=false){
  }
  function reflect(x,y,s,i,a,r){
   if(a<.006)return
+  c.globalAlpha=clamp(a*.52/(1+9*(x/w-.9)**2))
+  c.fillStyle=colors[i]
+  c.fillRect(w*.78,h*.79,w*.22,scale*1.6)
+  for(let j=0;j<8;j++)c.fillRect(w*(.79+.027*j),h*.79,scale,m*.031)
   let D=h*.26
   c.globalAlpha=clamp(a*.42)
   if(!busy)c.drawImage(mist[i],0,20,40,20,x-s*.69,H,s*1.38,D)
@@ -233,13 +241,13 @@ function draw(c,t,w,h,events=show,final=true,film=false){
    c.fillRect(x+s*u*(.56+f)+s*.06*sin(f*45+(still?0:t*3))-l/2,H+D*f,l,scale*(.8+f))
   }
  }
- function rocket(x,y,a,d,r){
+ function rocket(x,y,a,d,r,k){
   if(still||a<0||a>d)return
   for(let j=0;j<36*density;j++){
    let u=a/d-j*.007/density
    if(u<0)break
    let v=(1-u)*(1-u*.54)
-   let px=x+(w*.5-x)*.19*v+sin(u*6)*m*.009*(1-u)
+   let px=x+m*(k===4?.073*sin(PI*u)*sin(5*u):.009*sin(u*6)*(1-u))
    let py=y+(H-y)*v
    spark(px+(r()-.5)*scale*j*.27,py,scale*(j?4:14),j?1:7,(1-j*density/36)*density)
   }
@@ -280,7 +288,11 @@ function draw(c,t,w,h,events=show,final=true,film=false){
   if(u<0||a>4.3)continue
   let x=X(o,w),y=Y(o,h),s=m*(.09+.034*o.p)
   let life=lives[k],col=color(o,index)
-  rocket(x,y,u,d,random(index+1))
+  if(!final&&!still&&u<d&&tip.has(o)){
+   let f=u/d,[tx,ty]=tip.get(o)
+   spark(x+(w*tx-x)*(1-f),y+(h*ty-y)*(1-f)-m*.042*sin(PI*f),9*scale,7)
+  }
+  rocket(x,y,u,d,random(index+1),k)
   if(a<0||a>life)continue
   let b=still?.76:a
   if(k===5)b=still?.8:a<.72?a:a<1.24?.72:a-.52
@@ -352,6 +364,8 @@ function draw(c,t,w,h,events=show,final=true,film=false){
   let x=w/2,y=h*.36,s=min(w,h*1.62)/320
   rocket(x,y,dt+.85,.85,random(42))
   if(dt>=0){
+   let drift=still?0:dt
+   for(let i=-2;i<=2;i++)spark(x+s*(39*i+wind*630*drift),y+s*(9*sin(i*4)-9*drift),s*(43+7*drift),8,.1*fade(dt-2)*fade((5-dt)*2))
    const a=fade(dt/.55)*fade((4.9-dt)/1.38)
    reflect(x,y,s*118,1,a*.57,random(87))
    for(let [u,v,j,k,r] of points){
@@ -361,6 +375,9 @@ function draw(c,t,w,h,events=show,final=true,film=false){
     let py=y+s*(v*f+k*p+78*b*b)
     spark(px,py,s*3.5,r>.52?3:7,a*(.61+.32*r)*(1-b*.47))
    }
+   c.globalCompositeOperation='source-over'
+   c.globalAlpha=.82*fade((dt-1)*3)*fade((3.56-dt)*4)
+   c.drawImage(ink,x-150*s,y-59*s,300*s,118*s)
   }
  }
  c.restore()
@@ -407,6 +424,20 @@ function* mix(rate,seconds,list,sea=true,limit=false){
    l[j+i]+=v*(1-p);r[j+i]+=v*p
   }
  }
+ if(limit){
+  let n=random(91),b=0
+  for(let j=0;j<5;j++){
+   let k=round((seconds-[1.31,.91,.71,.47,.34][j])*rate)
+   for(let i=0;i<rate*.27;i++){
+    let t=i/rate,p=1250*t+62*(1-exp(-10*t))
+    b+=.38*(n()-.5-b)
+    let v=j?.084*b*(exp(-67*t)+.42*exp(-95*abs(t-.016))):
+     .009*(sin(p)+sin(2*p)+.45*sin(3*p)+4*b)*exp(-16*t)
+    v*=fade(t*(j?900:130))*fade((.27-t)*20)
+    l[k+i]+=v;r[k+i]+=v*(j?.48:1.4)
+   }
+  }
+ }
  if(limit)for(let a of [l,r])for(let i=0;i<a.length;i++)a[i]=.8*Math.tanh(a[i]*3.4)
  return buf
 }
@@ -432,7 +463,7 @@ function unlock(){
    ac.onstatechange=()=>{ // a call can take the sound away while the page is still in front of them
     if(ac.state!=='interrupted'&&(ac.state!=='suspended'||document.hidden))return
     if(state==='make'&&(cold||source||voices.size))hush()
-    if(state==='playing'&&!frozen&&music){sleep();state='resume';ui()}
+    if(state==='playing'&&!frozen&&music&&clock()-started>.8){sleep();state='resume';ui()}
    }
    volume=ac.createGain()
    volume.gain.value=muted?0:1
@@ -478,9 +509,12 @@ readShow()
 let state=viewer?'ready':'make',base=0,offset=0,frozen=false,announced=false,music,hold
 const clock=()=>performance.now()/1000
 let ctx=sky.getContext('2d',{alpha:false})
-let pending=0
+let pending=0,painted=-1
 function redraw(){ // a picture that isn't moving isn't painted again
- if(!pending&&!document.hidden)pending=requestAnimationFrame(()=>{pending=0;frame()})
+ if(!pending&&!document.hidden)pending=requestAnimationFrame(()=>{pending=0
+  let t=clock()
+  if(shells.length>5&&!hold&&t-painted<.029)return redraw()
+  painted=t;frame()})
 }
 function resize(){
  const d=min(devicePixelRatio||1,1.5,1250/max(innerWidth,innerHeight),sqrt(540000/(innerWidth*innerHeight)))
@@ -499,17 +533,17 @@ function ui(){
  $('play').hidden=make
  $('bar').hidden=!(done||make&&!empty)
  for(let id of ['undo','count','send'])$(id).hidden=!make
- $('count').textContent=shells.length+' / 40'
+ $('count').textContent=shells.length===40?'40 · full':shells.length+' / 40'
  $('again').hidden=$('back').hidden=!done
  $('back').textContent=viewer?'make one back':'send it'
  sky.tabIndex=make?0:-1
  sky.setAttribute("aria-hidden",!make)
  sky.setAttribute('aria-label',make?'tap the sky or press enter to launch':'fireworks')
 }
-let first=0,started=0
+let first=0,started=0,early=clock()
 // Three rockets and the sea, made ahead a few milliseconds at a time, so a quick string of taps never waits for its own sound
 const clips=[],voices=new Set()
-let cold,warmed=false
+let cold,tip=new WeakMap,warmed=false
 function warm(i=0){
  if(!i){if(warmed||!window.AudioBuffer)return;warmed=true}
  if(i===4)return
@@ -534,6 +568,7 @@ function add(x,y,p,stamp=clock(),batch=false){
  if(!shells.length)first=stamp
  const o={x:round(127*clamp((x/innerWidth-.025)/.95)),y:round(63*clamp((y/innerHeight-.035)/.63)),t:max(shells.at(-1)?.t||0,stamp-first),p}
  shells.push(o)
+ if(!batch)tip.set(o,[x/innerWidth,y/innerHeight])
  if(!batch){build();ui()}
  if(!ac||ac.state==='interrupted'||batch&&ac.state!=='running')return
  if(!source&&clips[3])source=playBuffer(clips[3],true)
@@ -548,13 +583,14 @@ function add(x,y,p,stamp=clock(),batch=false){
  if(clips[0])play();else cold=play
 }
 function launch(){
+ if(shells.length===40)return
  unlock()
  let i=shells.length
  add(innerWidth*(.5+.32*sin(i*4)),innerHeight*(.34+.14*sin(i*8)),3)
 }
 sky.onpointerdown=e=>{
  if(hold||!e.isPrimary||e.button!==0)return
- if(state!=='make'||e.clientY>innerHeight*.73)return
+ if(state!=='make'||shells.length===40||e.clientY>innerHeight*.73)return
  e.preventDefault();redraw()
  if(e.pointerType==='mouse')unlock() // a finger can't start sound until it lifts
  sky.setPointerCapture(e.pointerId)
@@ -583,7 +619,7 @@ sky.onpointerup=e=>{
 sky.onlostpointercapture=sky.onpointercancel=e=>{if(e.pointerId===hold?.id)hold=null;redraw()}
 sky.onclick=e=>{if(state==='ready'||state==='resume')start();else if(!e.detail&&state==='make')launch()}
 document.onkeydown=e=>{
- if(box.open||e.repeat||e.target instanceof HTMLButtonElement)return
+ if(box.open||e.repeat||e.target.closest?.('a,button,input'))return
  if(e.key==='Enter'||e.key===' '){
   e.preventDefault()
   if(state==='make')launch()
@@ -596,12 +632,22 @@ $('undo').onclick=()=>{
  sky.focus()
 }
 function fields(){
- for(let [el,n] of [[who,20],[line,24]])el.value=[...el.value].slice(0,n).join('')
- $('note').textContent='';$('link').hidden=true;fresh()
+ let long=/[\x00-\x1f\uD800-\uDFFF]/u.test(who.value+line.value)||[...who.value.trim()].length>20||[...line.value.trim()].length>24
+ $('note').textContent=long?'name 20 · sky 24. check tabs and long emoji.':''
+ $('link').hidden=true;fresh()
+ reel.disabled=$('share').disabled=$('preview').disabled=long
+ if(long)return
  return build()
 }
 who.oninput=line.oninput=fields
-$('send').onclick=()=>{fields();box.showModal()}
+$('send').onpointerup=e=>{
+ if(e.isPrimary&&e.pointerType==='touch'&&document.elementFromPoint(e.clientX,e.clientY)===$('send'))
+  $('send').timer=setTimeout(()=>{if(!box.open&&state==='make'&&shells.length)$('send').click()},180)
+}
+$('send').onclick=()=>{
+ clearTimeout($('send').timer)
+ if(!box.open){fields();box.showModal()}
+}
 $('edit').onclick=()=>box.close()
 $('share').onclick=()=>GIFT.send(fields(),{info:$('note'),box:$('link')})
 GIFT.fit(box)
@@ -611,27 +657,27 @@ import('/weightless/movie.js').then(m=>movie=m,()=>{})
 function fresh(){busy++;file=null;reel.disabled=false;reel.textContent='as a video'}
 reel.onclick=async()=>{
  if(file){
-  if(navigator.canShare?.({files:[file]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[file]})}catch{}return}
-  let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();$('note').textContent='saved';return
+  if(navigator.canShare?.({files:[file]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('note').textContent='saved';return
  }
  fields()
  if(!movie){$('note').textContent='one sec, then try that again';return}
  let mine=++busy,size={width:1080,height:1350,fps:30}
- reel.disabled=true;reel.textContent='0%'
+ box.oncancel=e=>e.preventDefault();box.inert=reel.disabled=true;reel.textContent='0%'
  try{
   if(!(await movie.canFilm({...size,sound:true})).ok)throw 0
   filming=true
   let out=await movie.film({...size,seconds:duration(),sound:sound(48000),bitrate:5e6,draw:(c,t)=>FIREWORKS.draw(c,t,1080,1350),onProgress:p=>{if(mine===busy)reel.textContent=round(p*100)+'%'}})
   if(mine===busy){file=new File([out.blob],'fireworks.mp4',{type:'video/mp4'});reel.textContent='send the video'}
  }catch(e){if(mine===busy){reel.textContent='as a video';$('note').textContent='no video from this browser. the link works everywhere.'}}
- finally{filming=false;redraw();if(mine===busy)reel.disabled=false}
+ finally{box.inert=false;box.oncancel=null;filming=false;redraw();if(mine===busy)reel.disabled=false}
 }
 function position(){
  if(frozen)return offset
  return offset+(music?ac.currentTime:clock())-base
 }
 function run(){
- started=clock();frozen=false
+ early=null;started=clock();frozen=false
  base=music?ac.currentTime:clock()
  if(music&&offset<duration())source=playBuffer(music,false,offset,volume)
  state='playing';ui()
@@ -639,7 +685,7 @@ function run(){
 function start(){
  unlock()
  if(state!=='resume'){
-  silence();build();announced=false;$('read').textContent=''
+  hush();build();announced=false;$('read').textContent=''
   offset=0;music=ac?made?.buffer||sound(32000):null
  }
  run()
@@ -648,15 +694,15 @@ $('play').onclick=$('again').onclick=start
 $('preview').onclick=()=>{box.close();start()}
 $('back').onclick=()=>{
  if(!viewer){state='make';ui();$('send').focus();$('send').click();return}
- viewer=false;state='make';shells=[];who.value='';line.value='happy new year'
+ made=null;viewer=false;state='make';shells=[];who.value='';line.value='happy new year'
  music=null;$('read').textContent=''
  try{history.replaceState(null,'','/fireworks/')}catch{}
  build();ui();warm();sky.focus()
 }
 window.onhashchange=()=>{
- box.close();silence();hold=null;music=null;frozen=false
+ box.close();hush();made=null;hold=null;music=null;frozen=false
  $('read').textContent=''
- readShow();state=viewer?'ready':'make';build();ui();if(viewer)prepare()
+ readShow();state=viewer?'ready':'make';build();ui();if(viewer)prepare();else warm()
 }
 let away
 function sleep(){
@@ -686,7 +732,7 @@ function frame(){
  if(state==='playing'){
   let t=position()
   if(!frozen&&music&&ac.state!=='running'&&clock()-started>.8){
-   sleep();state='resume';ui()
+   sleep();music=null;run()
   }
   draw(ctx,t,w,h)
   if(!announced&&t>=end+1.25){
@@ -698,7 +744,11 @@ function frame(){
  }else if(state==='resume'){
   draw(ctx,offset,w,h)
  }else{
-  draw(ctx,clock()-first,w,h,state==='make'?shells:[],false)
+  if(hold||motion.matches||state!=='ready'&&!(state==='make'&&!shells.length))early=null
+  if(early!=null&&clock()-early<4){
+   draw(ctx,clock()-early,w,h,[{x:34,y:51,p:0,t:.5}],false)
+   redraw()
+  }else draw(ctx,clock()-first,w,h,state==='make'?shells:[],false)
   if(state==='make'&&!shells.length){
    let s=min(w,h)*.103
    let x=w/2,y=h*.37-s*1.34-10
@@ -717,6 +767,7 @@ function frame(){
  }
  const last=shells.at(-1)
  if(state==='playing'&&!frozen||state==='make'&&(last&&clock()-first<last.t+6||hold&&!hold.drag&&!motion.matches&&clock()-hold.t<1))redraw()
+ else if(state==='make'&&source)hush()
 }
 window.onresize=resize
 motion.addEventListener?.('change',redraw)
