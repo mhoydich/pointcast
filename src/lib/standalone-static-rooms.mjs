@@ -9,7 +9,7 @@
 // Block Organ is a read-only devnet instrument; it does not use accounts.
 // /for is a one-minute film people text to each other. It has no account UI, and says it keeps nothing.
 // /sixscore is a game with no account UI. Your place in it stays in your browser.
-const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper', '/chain/block-organ', '/for', '/cards', '/icebreakers', '/clips', '/pass', '/sixscore'];
+const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper', '/chain/block-organ', '/for', '/cards', '/icebreakers', '/clips', '/pass', '/sign', '/sixscore'];
 
 export function isStandaloneStaticRoom(pathname) {
   const path = String(pathname || '');

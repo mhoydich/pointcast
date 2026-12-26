@@ -27,7 +27,7 @@ export function clipsPage() {
 <body class="clips"><main><header><h1>videos</h1><p class="lead">${many()} to text somebody, about twenty seconds each, with sound. tap one to watch it. send it, and the video itself lands in the text.</p></header>
 <p id="told" class="fine" role="status"></p>
 ${Object.entries(SHELVES).map(([key, [name, ids]]) => `<section aria-labelledby="k-${key}"><h2 id="k-${key}">${esc(name)}</h2>${key === 'ask' ? '<p class="note">a video can’t take an answer. “with answers” sends a link instead, and they tap one.</p>' : ''}<ul class="reel">${ids.filter(clipOf).map(tile).join('')}</ul></section>`).join('\n')}
-<footer><p class="fine">a video doesn’t know anybody’s name either. “with a name” makes one that sings theirs.</p><p><a class="ghost" href="/cards/">all hundred cards</a> <a class="ghost" href="/pass/">pass a song around</a></p>${credit}</footer></main>
+<footer><p class="fine">a video doesn’t know anybody’s name either. “with a name” makes one that sings theirs.</p><p><a class="ghost" href="/cards/">all the cards</a> <a class="ghost" href="/sign/">one everybody signs</a></p>${credit}</footer></main>
 <script src="/weightless/clips.js"></script></body></html>`;
 }
 

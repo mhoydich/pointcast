@@ -9,16 +9,17 @@ import { clipPage, clipsPage } from '../functions/_lib/for-film/clips.mjs';
 import { DECK, IDS, KINDS, SETS, front, said } from '../functions/_lib/for-film/deck.mjs';
 import { NAME_MAX, SAYS, askPath, boxPath, cardSvg, castOf, cleanName, filmPath, inkOn, isDuet, nounOf, page, readAsk, readBox, readFilm, slug, stillFor, titleOf, viewOf } from '../functions/_lib/for-film/film.mjs';
 import { FULL, POOL, passPage, passPath, passSvg, passTitle, readPass, seats } from '../functions/_lib/for-film/pass.mjs';
+import { OFFER, ROOM, readSign, signPage, signPath, signSvg, signTitle } from '../functions/_lib/for-film/sign.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 const at = (path) => readFilm(`https://pointcast.xyz${path}`), cards = (path) => readCards(`https://pointcast.xyz${path}`), asked = (path) => readAsk(`https://pointcast.xyz${path}`);
 const handed = (html) => JSON.parse(/<script type="application\/json" id="cards">(.*?)<\/script>/s.exec(html)[1]);
 /** the film's own music and scenery code, run with plain chords standing in for the rooms */
-async function filmParts(id, a, chain = null) {
+async function filmParts(id, a, chain = null, signedFor = '') {
   const film = await read('public/weightless/film.js'), from = film.indexOf('/* ---- letters to notes'), music = film.slice(from, film.indexOf('/* ---- layers ---- */', from)), names = ['crickets', 'bells', 'campfire', 'bowls', 'rain', 'nouns-money', 'subway', 'kitchen', 'ferry', 'record-shop', 'office-noun', 'sunbreak'];
   const ROOMS = names.map((id) => ({ id, voice: id, chords: Array(4).fill([48, 55, 60, 64]) }));
-  return new Function('ROOMS', 'B', 'cardOf', 'document', 'PASS', 'chain', `${music} return { compose, singers, readTune, TOUR, LOUD, get ACTS() { return ACTS }, get CARD() { return CARD }, get R() { return R }, get SUN() { return SUN } };`)(ROOMS, 60 / 66, () => viewOf({ say: id, a }), { body: { dataset: { say: id } } }, chain && { full: FULL }, chain);
+  return new Function('ROOMS', 'B', 'cl', 'cardOf', 'document', 'PASS', 'SIGN', 'night', 'chain', `${music} return { compose, singers, readTune, TOUR, LOUD, get ACTS() { return ACTS }, get CARD() { return CARD }, get R() { return R }, get SUN() { return SUN } };`)(ROOMS, 60 / 66, (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), () => viewOf({ say: id, a }), { body: { dataset: { say: id } } }, chain && { full: FULL }, signedFor ? { sealed: false } : null, { name: signedFor }, chain);
 }
 
 test('the link is the whole film', () => {
@@ -53,10 +54,10 @@ test('the film cleans names exactly as the page does, and keeps no list', async 
   }
 });
 
-test('there are a hundred cards, and every one is whole', () => {
-  assert.equal(IDS.length, 100); assert.deepEqual(IDS.filter((id) => DECK[id].kind === 'joker'), ['brother', 'sister']); assert.deepEqual(SAYS, IDS);
+test('there are a hundred and some cards, and every one is whole', () => {
+  assert.equal(IDS.length, 115); assert.deepEqual(IDS.filter((id) => DECK[id].kind === 'joker'), ['brother', 'sister']); assert.deepEqual(SAYS, IDS);
   for (const id of IDS) { const c = DECK[id]; assert.match(id, /^[a-z]+$/); assert.ok(c.kind in KINDS, id); assert.ok(c.words && c.who && (c.ask || c.when), id); assert.ok(front(c).length > 5, id); assert.match(c.paper, /^#[0-9a-f]{6}$/, id); assert.ok(said(c).length < 46 && c.words.split('|').every((row) => row.length < 27), id); assert.equal(c.words, c.words.toLowerCase(), id); assert.equal(Boolean(c.song), Boolean(c.tune), id); assert.equal(c.seed.length, 4, id); }
-  assert.equal(new Set(IDS.map((id) => said(DECK[id]))).size, 100, 'no two say the same thing');
+  assert.equal(new Set(IDS.map((id) => said(DECK[id]))).size, IDS.length, 'no two say the same thing');
   for (const [key, set] of Object.entries(SETS)) { assert.ok(set.cards.length > 7 && set.cards.every((id) => id in DECK), key); assert.equal(new Set(set.cards).size, set.cards.length, key); assert.ok(!(key in DECK) || set.cards[0] === key, `${key}: a set that shares a card's name starts with it`); }
 });
 test('every card has a whole Noun, drawn the same way in the film and on the card', () => {
@@ -116,11 +117,11 @@ test('a question, its answer, and what you say to that', () => {
   const open = page(at('/for/sam?say=job&from=alex')); assert.match(open, /then go tell alex/); assert.deepEqual(handed(open).job.answers, []);
 });
 test('a question can be for nobody in particular, and has an address you can read', () => {
-  const slugs = IDS.filter((id) => DECK[id].ask).map((id) => DECK[id].slug); assert.equal(slugs.length, 27); assert.equal(new Set(slugs).size, 27); assert.ok(slugs.includes('is-a-hot-dog-a-sandwich') && slugs.includes('whats-out-your-window')); for (const s of slugs) assert.match(s, /^[a-z0-9]+(-[a-z0-9]+)+$/);
+  const slugs = IDS.filter((id) => DECK[id].ask).map((id) => DECK[id].slug); assert.equal(slugs.length, 39); assert.equal(new Set(slugs).size, 39); assert.ok(slugs.includes('is-a-hot-dog-a-sandwich') && slugs.includes('whats-out-your-window')); for (const s of slugs) assert.match(s, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   for (const id of IDS.filter((id) => DECK[id].ask)) { const film = asked(askPath({ say: id })); assert.deepEqual([film.say, film.solo, film.deep], [id, true, false]); const html = page(film); assert.doesNotMatch(html, /noindex/); assert.ok(html.includes(`rel="canonical" href="https://pointcast.xyz/icebreakers/${DECK[id].slug}"`), id); assert.match(html, /data-mode="open" data-for=""/); assert.equal(titleOf(film), front(DECK[id])); }
   const back = asked('/icebreakers/cake-or-pie?a=pie&from=Sam'); assert.deepEqual([back.a, back.from, titleOf(back)], ['pie', 'sam', 'pie']); assert.match(page(back), /noindex/); assert.equal(asked('/icebreakers/nope').deep, true); assert.equal(asked('/icebreakers/__proto__').deep, true); assert.equal(asked('/icebreakers/').deep, false); assert.equal(asked('/og/icebreakers/cake-or-pie.png?a=pie').a, 'pie');
   const html = askPage(asked('/icebreakers/?for=Alex&from=%22%3E%3Cscript%3E')); assert.match(html, /id="name" value="alex"/); assert.doesNotMatch(html, /"><script>|undefined|NaN/); assert.match(html, /noindex/); assert.doesNotMatch(askPage(asked('/icebreakers/')), /noindex/);
-  assert.equal([...askPage(asked('/icebreakers/')).matchAll(/<li><a class="card/g)].length, 27); assert.equal((askPage(asked('/icebreakers/')).match(/"clip":1/g) || []).length, clipIds().filter((id) => DECK[id].ask).length);
+  assert.equal([...askPage(asked('/icebreakers/')).matchAll(/<li><a class="card/g)].length, 39); assert.match(askPage(asked('/icebreakers/')), /to get talking.*to make a plan.*to check in/s); assert.equal((askPage(asked('/icebreakers/')).match(/"clip":1/g) || []).length, clipIds().filter((id) => DECK[id].ask).length);
 });
 test('the card picks who floats beside him, in the film and in its picture', async () => {
   for (const say of SAYS) { assert.equal(stillFor({ name: 'jo', say }), `/weightless/cards/${say}.jpg`); for (const still of new Set([say, ...(ASKS[say]?.answers || []).map(([a]) => stillFor({ name: 'jo', say, a }).slice(18, -4))])) { const jpg = await readFile(new URL(`../public/weightless/cards/${still}.jpg`, import.meta.url)); assert.ok(jpg.length > 9000 && jpg.length < 120000, `${still}: ${jpg.length}`); } }
@@ -146,7 +147,7 @@ test('a box is one link, and every card in it leads back', () => {
   const box = cards('/cards/juniper?set=brother&from=alex'); assert.deepEqual([box.name, box.from, box.box.key, box.deep], ['juniper', 'alex', 'brother', false]);
   assert.equal(boxPath(box), '/cards/juniper?set=brother&from=alex'); assert.equal(cards('/cards').name, ''); assert.equal(cards('/cards/').name, ''); assert.equal(cards('/cards/a/b').deep, true); assert.equal(cards('/og/cards/juniper.png?set=big').box.key, 'big');
   assert.deepEqual(cards('/cards/jo?set=slice.nope.coffee.slice.%3Cb%3E').box.cards, ['slice', 'coffee']); for (const set of ['', 'nope', '__proto__', '<script>']) assert.equal(cards(`/cards/jo?set=${encodeURIComponent(set)}`).box.key, 'nobody', set);
-  assert.equal(cards(`/cards/jo?set=${IDS.join('.')}`).box.cards.length, 100, 'a box can hold all of them, one by one');
+  assert.equal(cards(`/cards/jo?set=${IDS.join('.')}`).box.cards.length, IDS.length, 'a box can hold all of them, one by one');
   for (const [key, set] of Object.entries(SETS)) {
     const html = boxPage(cards(`/cards/mom_%26_dad?set=${key}&from=alex`)), links = [...html.matchAll(/<a class="card[a-z ]*" href="([^"]+)"/g)].map((m) => at(m[1].replace(/&amp;/g, '&')));
     assert.deepEqual(links.map((l) => l.say), set.cards, key); assert.ok(links.every((l) => l.name === 'mom & dad' && l.from === 'alex' && l.box.key === key), key); assert.match(html, /noindex/); assert.doesNotMatch(html, /undefined|null|NaN/, key);
@@ -157,7 +158,7 @@ test('a box is one link, and every card in it leads back', () => {
 });
 test('the rack shows every card and what it says, and works as plain links', async () => {
   const html = rackPage(), css = await read('public/weightless/cards.css'); assert.doesNotMatch(html, /noindex|undefined|NaN/); assert.match(html, /rel="canonical" href="https:\/\/pointcast\.xyz\/cards\/"/);
-  const links = [...html.matchAll(/<a class="card[a-z ]*" href="([^"]+)"/g)].map((m) => (m[1].startsWith('/icebreakers/') ? asked(m[1]) : at(m[1]))); assert.equal(links.length, 100); assert.ok(links.every((l) => l.name === '')); assert.deepEqual([...links.map((l) => l.say)].sort(), [...IDS].sort());
+  const links = [...html.matchAll(/<a class="card[a-z ]*" href="([^"]+)"/g)].map((m) => (m[1].startsWith('/icebreakers/') ? asked(m[1]) : at(m[1]))); assert.equal(links.length, IDS.length); assert.ok(links.every((l) => l.name === '')); assert.deepEqual([...links.map((l) => l.say)].sort(), [...IDS].sort());
   for (const id of IDS) assert.ok(html.includes(`${(DECK[id].ask ? front : said)(DECK[id]).replace(/'/g, '&#39;')}<${DECK[id].ask ? '/span' : 'small'}>`), id);
   assert.deepEqual(JSON.parse(/id="sets">(.*?)<\/script>/.exec(html)[1]), Object.fromEntries(Object.entries(SETS).map(([k, s]) => [k, s.cards]))); assert.match(css, /prefers-reduced-motion/);
 });
@@ -167,17 +168,20 @@ test('the pictures are lettered with the name, or say you when they have no lett
   assert.match(cardSvg(at('/for/')), />someone</);
   assert.match(cardSvg(at('/for/mom_%26_dad')), />mom &amp; dad</);
   assert.match(cardSvg(at('/for/jo?say=birthday')), /fill="#2a2036">jo</); assert.match(cardSvg(at('/for/jo?say=night')), /fill="#fff8e8">jo</);
-  assert.match(boxSvg(cards('/cards/zo%C3%AB?set=brother&from=alex')), />a box of small films for<.*>zoë<.*>from alex</); assert.match(boxSvg({ ...cards('/cards/'), name: '' }), />a hundred cards</);
+  assert.match(boxSvg(cards('/cards/zo%C3%AB?set=brother&from=alex')), />a box of small films for<.*>zoë<.*>from alex</); assert.ok(boxSvg({ ...cards('/cards/'), name: '' }).includes(`>${IDS.length} cards<`));
   const lettered = (film) => [...cardSvg(film).matchAll(/<text[^>]*>([^<]*)/g)].map((m) => m[1]).join(' '); assert.equal(lettered(at('/for/sam?say=cake&from=alex')), 'cake or pie, sam? from alex'); assert.equal(lettered(at('/for/%E7%BE%8E%E5%92%B2?say=cake')), 'cake or pie?'); assert.equal(lettered(asked('/icebreakers/how-are-you?a=there&from=sam')), 'getting there from sam');
   for (const id of Object.keys(ASKS)) for (const path of [`/for/${'w'.repeat(24)}?say=${id}&from=${'m'.repeat(24)}`, `/for/jo?say=${id}`]) for (const [, y, size] of cardSvg(at(path)).matchAll(/<text x="\d+" y="([\d.-]+)"[^>]*font-size="([\d.]+)"/g)) assert.ok(+y - size * .8 > 0 && +y + size * .3 < 630, `${path}: lettering at ${y}`);
   for (const path of ['/for/jo', '/for/grandma_%26_grandpa?from=sam', `/for/${'w'.repeat(24)}`]) assert.doesNotMatch(cardSvg(at(path)), /NaN|undefined|Infinity/);
   for (const set of ['slice', 'slice.cat', 'slice.cat.rain', 'slice.cat.rain.half', 'slice.cat.rain.half.luck', 'slice.cat.rain.half.luck.home', ...Object.keys(SETS)]) { const svg = boxSvg(cards(`/cards/jo?set=${set}`)); assert.doesNotMatch(svg, /NaN|undefined|Infinity/, set); assert.ok((svg.match(/scale\(/g) || []).length >= Math.min(6, readBox(set).cards.length), set); }
 });
+test('when there are more cards the picture of all of them gets a new address, because the old one is kept for a day', () => {
+  assert.ok(rackPage().includes(`/og/cards/rack.png?n=${IDS.length}"`)); assert.ok(askPage(asked('/icebreakers/')).includes(`/og/icebreakers/all.png?n=${Object.keys(ASKS).length}"`));
+});
 test('both are listed, and carry no wallet script', async () => {
   for (const path of ['/for', '/for/juniper', '/cards', '/cards/juniper', '/icebreakers', '/icebreakers/cake-or-pie']) assert.equal(isStandaloneStaticRoom(path), true, path); for (const path of ['/for-agents', '/forecast', '/cardsharp']) assert.equal(isStandaloneStaticRoom(path), false, path);
   const [map, llms, home] = await Promise.all(['src/pages/sitemap-discovery.xml.ts', 'public/llms.txt', 'src/pages/index.astro'].map(read));
-  for (const path of ['/clips', '/clips/get-well-soon', '/pass', '/pass/alex/sam']) assert.equal(isStandaloneStaticRoom(path), true, path); assert.equal(isStandaloneStaticRoom('/passport'), false);
-  for (const p of ['for', 'cards', 'icebreakers', 'clips', 'pass']) { assert.ok(map.includes(`https://pointcast.xyz/${p}/'`), p); assert.ok(llms.includes(`(https://pointcast.xyz/${p}/)`), p); assert.ok(home.includes(`path: '/${p}/'`), p); }
+  for (const path of ['/clips', '/clips/get-well-soon', '/pass', '/pass/alex/sam']) assert.equal(isStandaloneStaticRoom(path), true, path); for (const path of ['/sign', '/sign/juniper/alex/sam']) assert.equal(isStandaloneStaticRoom(path), true, path); for (const path of ['/passport', '/signature', '/signal-garden']) assert.equal(isStandaloneStaticRoom(path), false, path);
+  for (const p of ['for', 'cards', 'icebreakers', 'clips', 'pass', 'sign']) { assert.ok(map.includes(`https://pointcast.xyz/${p}/'`), p); assert.ok(llms.includes(`(https://pointcast.xyz/${p}/)`), p); assert.ok(home.includes(`path: '/${p}/'`), p); }
 });
 
 test('a song that gets passed on: the whole of it is in the link', () => {
@@ -193,7 +197,7 @@ test('a finger can reach the name box and the links after the film, not only the
   const css = await read('public/weightless/film.css'); assert.match(css, /main\{position:fixed;inset:0;pointer-events:none\}/); assert.match(css, /\[data-mode=after\] \.after :is\(button,input,a\)\{pointer-events:auto\}/, 'the film lets touches through to the music, so anything you can tap has to ask for them back');
 });
 test('everybody on it is somebody different, and the page and the film agree who', async () => {
-  const film = await read('public/weightless/film.js'), theirs = new Function(`${/function seats\(names, size\) \{.+\}/.exec(film)[0]} return seats;`)(); assert.equal(new Set(POOL).size, POOL.length);
+  const film = await read('public/weightless/film.js'), theirs = new Function(`${/function seats\(names, size, skip = -1\) \{.+\}/.exec(film)[0]} return seats;`)(); assert.equal(new Set(POOL).size, POOL.length);
   for (const names of [['alex'], ['sam', 'sam', 'sam'], ['alex', 'sam', 'juniper', 'mom & dad', 'jo', 'bartholomew', 'taylor', 'robin'], ['zoë', '美咲', 'محمد'], Array(FULL).fill('jo')]) { const at = seats(names); assert.deepEqual(theirs(names, POOL.length), at); assert.equal(new Set(at).size, names.length); assert.ok(at.every((i) => i >= 0 && i < POOL.length)); }
   assert.deepEqual(seats(['sam', 'alex']).slice(0, 1), seats(['sam']), 'nobody changes when somebody joins'); const who = JSON.parse(/id="pass">(.*?)<\/script>/s.exec(passPage({ names: [] }))[1]); assert.equal(who.cast.length, POOL.length); assert.equal(who.full, FULL);
   who.cast.forEach((cast, i) => { assert.equal(cast.length, 4); assert.match(who.who[i], /^[a-z]/, POOL[i]); for (const p of cast.map((k) => who.parts[k])) for (let k = 14; k < p.length; k += 4) { const c = parseInt(p.slice(k, k + 2), 16); assert.ok(!c || who.colors[c], `${POOL[i]}: a color is missing`); } });
@@ -206,6 +210,32 @@ test('each name sings alone, then they all do, and it only comes home at eight',
     const lit = sung.filter((e) => e.a === n).map((e) => e.i); assert.deepEqual([...lit].sort((a, b) => a - b), lit.map((_, i) => i), `${n}: every letter lights once`); assert.deepEqual(score.filter((e) => e.v === 'bell' && !e.soft && e.a === n).slice(-2).map((e) => e.m - 72), n < FULL ? [7, 14] : [14, 12], `${n}: ${n < FULL ? 'it wants another name' : 'it comes home'}`);
     for (const e of score) { assert.ok(Number.isFinite(e.t) && e.t >= 0 && e.t < f.CARD, `${n}: ${e.t}`); if (e.k === 'n') assert.ok(e.m >= 24 && e.m <= 100 && e.vel > 0 && e.vel < 1 && Math.abs(e.pan) <= 1, `${n}: ${JSON.stringify(e)}`); }
   }
+});
+const sign = (path) => readSign(`https://pointcast.xyz${path}`), TWELVE = ['alex', 'sam', 'jo', 'mom & dad', 'robin', 'taylor', 'w'.repeat(24), 'kit', '美咲', "o'connor", 'ada', 'noor'];
+test('a card everybody signs: who it is for, who signed it and what it says are all in the link', () => {
+  assert.deepEqual(sign('/sign/juniper/alex/sam?say=getwell'), { to: 'juniper', names: ['alex', 'sam'], say: 'getwell', sealed: false, tidy: true }); assert.deepEqual(sign('/sign/'), { to: '', names: [], say: 'birthday', sealed: false, tidy: true }); assert.deepEqual(sign('/og/sign/Mom_%26_Dad/jo.png?say=anniversary&sealed=1'), { to: 'mom & dad', names: ['jo'], say: 'anniversary', sealed: true, tidy: true });
+  for (const say of ['cake', 'how', 'tacos', 'nope', '__proto__', '<script>', '']) assert.equal(sign(`/sign/jo/sam?say=${encodeURIComponent(say)}`).say, 'birthday', `${say} isn't something you can sign`); assert.equal(sign('/sign/jo?sealed=1').sealed, false, 'nobody has signed it, so it can not be finished');
+  assert.equal(ROOM, 12); assert.deepEqual(sign(`/sign/jo/${[...'abcdefghijklmn'].join('/')}`).names, [...'abcdefghijkl']); assert.deepEqual(sign('/sign/%3Cscript%3E/---/%E0%A4%A/jo'), { to: 'script', names: ['jo'], say: 'birthday', sealed: false, tidy: false });
+  for (const card of [{ to: 'juniper', names: ['alex'], say: 'birthday', sealed: false }, { to: "o'connor", names: TWELVE, say: 'thanks', sealed: true }, { to: '美咲', names: [], say: 'luck', sealed: false }]) assert.deepEqual(sign(signPath(card)), { ...card, tidy: true });
+  assert.deepEqual([{ to: '' }, { to: 'juniper', names: ['alex'] }, { to: 'juniper', names: ['alex', 'sam'], sealed: true }].map(signTitle), ['a card everybody signs', 'sign juniper’s card', 'a card for juniper, from alex and sam']); for (const id of OFFER) assert.ok(id in DECK && !DECK[id].ask && !DECK[id].both, id);
+});
+test('the page for signing it, the one for whoever it is for, and the picture', () => {
+  const start = signPage(sign('/sign/')), open = signPage(sign('/sign/juniper/alex/sam?say=getwell')), done = signPage(sign('/sign/juniper/alex/sam?say=getwell&sealed=1')), once = (html, ids) => { for (const id of ids) assert.equal(html.split(`id="${id}"`).length, 2, id); }, none = (html, ids) => { for (const id of ids) assert.ok(!html.includes(`id="${id}"`), id); };
+  for (const html of [start, open, done]) { assert.doesNotMatch(html.replace(/<script type[\s\S]*?<\/script>/g, ''), /undefined|null|NaN/); once(html, ['by', 'again', 'sent', 'crowd', 'mute', 'stage', 'spells', 'wx', 'noun', 'noun2', 'glow', 'glow2', 'glStage', 'fxStage', 'cards', 'pass', 'said-it']); }
+  once(start, ['make', 'who', 'from', 'told', 'join', 'mine', 'on', 'give']); none(start, ['play']); once(open, ['play', 'join', 'mine', 'which', 'on', 'give']); none(open, ['make', 'who']); once(done, ['play']); none(done, ['make', 'join', 'mine', 'on', 'give']);
+  assert.doesNotMatch(start, /noindex/); assert.match(start, /rel="canonical" href="https:\/\/pointcast\.xyz\/sign\/"/); assert.match(open, /noindex/); assert.match(open, /<title>sign juniper’s card<\/title>/); assert.match(open, /og:image" content="https:\/\/pointcast\.xyz\/og\/sign\/juniper\/alex\/sam\.png\?say=getwell"/); assert.match(done, /href="\/for\/everybody\?say=thanks&amp;from=juniper"/); assert.match(done, /<title>a card for juniper, from alex and sam<\/title>/);
+  assert.deepEqual(Object.keys(handed(start)).sort(), [...OFFER].sort(), 'whatever it can say, the page has'); assert.deepEqual(Object.keys(handed(open)), ['getwell']); assert.doesNotMatch(signPage(sign('/sign/%22%3E%3Cimg%20src=x%3E/%22%3E%3Cscript%3E')), /"><(img|script)/);
+  const lettered = (path) => [...signSvg(sign(path)).matchAll(/<text[^>]*>([^<]*)/g)].map((m) => m[1]); assert.deepEqual(lettered('/sign/juniper/alex/sam'), ['a card for juniper', 'sign it and pass it on', 'alex', 'sam', 'you?']); assert.deepEqual(lettered('/sign/juniper/alex?sealed=1'), ['a card for juniper', 'everybody signed it', 'alex']); assert.deepEqual(lettered('/sign/%E7%BE%8E%E5%92%B2/%E7%BE%8E?sealed=1'), ['a card for you', 'everybody signed it']);
+  for (let n = 0; n <= ROOM; n++) for (const sealed of [false, true]) { const svg = signSvg({ to: 'grandma and grandpa', names: TWELVE.slice(0, n), say: 'thanks', sealed }); assert.doesNotMatch(svg, /NaN|undefined|Infinity/, String(n)); for (const [, x, y] of svg.matchAll(/translate\((-?[\d.]+) (-?[\d.]+)\)"/g)) assert.ok(+x >= 0 && +x < 1200 && +y > 200 && +y < 630, `${n}: somebody stands at ${x}, ${y}`); }
+});
+test('everybody who signed gets a room, then they sing her name and hand the tune along', async () => {
+  for (const id of ['birthday', 'getwell', 'thanks', 'newyear', 'night']) for (const n of [1, 2, 5, 6, 7, ROOM]) {
+    const names = TWELVE.slice(0, n), f = await filmParts(id, undefined, names, 'juniper'), score = f.compose(''), sung = score.filter((e) => e.i >= 0 && e.p >= 0), tune = score.filter((e) => e.msg); assert.equal(f.ACTS.length, n + 1); assert.ok(f.CARD > 14 && f.CARD < 62, `${id}, ${n}: ${f.CARD.toFixed(1)} seconds`);
+    names.forEach((name, p) => assert.deepEqual([...new Set(sung.filter((e) => e.a === p).map((e) => e.p))], [p], `${n}: ${name} has a room alone`)); assert.deepEqual(sung.filter((e) => e.a === n).map((e) => e.i), [...'juniper'].map((_, i) => i), 'every letter of her name lights once');
+    assert.equal(new Set(score.filter((e) => e.a === n && e.p >= 0 && !e.msg && e.t < f.ACTS[n].to).map((e) => e.p)).size, Math.min(n, 6), `${n}: they sing it together`); assert.equal(new Set(tune.map((e) => e.p)).size, Math.min(n, tune.length), `${id}, ${n}: everybody has a piece of the tune`); assert.ok(Math.abs(tune.at(-1).msg - 1) < 1e-9);
+    for (const e of score) { assert.ok(Number.isFinite(e.t) && e.t >= 0 && e.t < f.CARD + 1, `${id}, ${n}: ${e.t}`); if (e.k === 'n') assert.ok(e.m >= 24 && e.m <= 100 && e.vel > 0 && e.vel < 1 && Math.abs(e.pan) <= 1, `${id}, ${n}: ${JSON.stringify(e)}`); }
+  }
+  assert.ok(!seats(TWELVE, POOL.length, 3).includes(3), 'nobody who signs is the one the card brings'); assert.equal(new Set(seats(TWELVE, POOL.length, 3)).size, ROOM);
 });
 test('two dozen of them are videos, and every file is what the list says', async () => {
   assert.equal(clipIds().length, 24); assert.deepEqual(Object.keys(BYTES).sort(), Object.values(SHELVES).flatMap(([, ids]) => ids).sort()); assert.equal(new Set(clipIds().map((id) => clipOf(id).slug)).size, 24);
