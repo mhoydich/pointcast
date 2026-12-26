@@ -7,7 +7,7 @@ const $ = (s) => document.querySelector(s), now = () => performance.now() / 1000
 
 /* Links. What somebody wrote goes after the #, in letters no messaging app trips over and with its end marked, so a link that lost a piece on the way can be told from a whole one.
  * A period or a bracket stuck on by the sentence around it is taken off again. Links sent before December 26 still open. */
-const STUCK = /[\s.,!?:;)\]}'"’”。，、…]+$/u;
+const STUCK = /[\s.,!?:;)\]}'"’”。，、…»›」』】）〉》،؛؟]+$/u;
 const seal = (p) => `v2_${p}_end`;
 function payload(limit = 4096) {
   const raw = location.hash.slice(1); if (raw.length > limit) throw 0;
@@ -17,20 +17,26 @@ function payload(limit = 4096) {
 const write = (value) => seal(btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''));
 function read() {
   const raw = location.hash.slice(1); if (raw.length > 4096) throw 0;
-  if (!raw.startsWith('v2_')) { const s = decodeURIComponent(raw); try { return JSON.parse(s); } catch { return JSON.parse(s.replace(/(\])[\s.,!?:;)\]}'"’”。，、…]+$/u, '$1')); } }
+  if (!decodeURIComponent(raw).startsWith('v2_')) {
+    let s = decodeURIComponent(raw); try { return JSON.parse(s); } catch { s = s.replace(/(\])[\s.,!?:;)}'"’”。，、…»›」』】）〉》،؛؟]+$/u, '$1'); }
+    try { return JSON.parse(s); } catch { return JSON.parse(s.replace(/(\])[\s.,!?:;)\]}'"’”。，、…]+$/u, '$1')); }
+  }
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(payload().replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))));
 }
 
-/* The share sheet, or the clipboard, or a box to copy it from by hand. Closing the sheet never copies anything by itself. It leaves a button that does. */
+/* The share sheet, or the clipboard, or a box to copy it from by hand. The two buttons are there before the sheet opens, because in some apps' own
+ * browsers it never does, and nothing says so. Closing the sheet never copies anything by itself. */
 async function send(url, { info, box, shown, done }) {
   const button = (says, does) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = says; b.onclick = does; return b; };
   const byHand = () => {
-    shown?.(); box.hidden = false; box.value = url; box.focus(); box.select(); box.setSelectionRange(0, url.length); info.textContent = 'press and hold to copy';
+    shown?.(); box.hidden = false; box.value = url; box.setAttribute('aria-label', 'the link. use copy, or press and hold'); box.focus(); box.select(); box.setSelectionRange(0, url.length); info.textContent = 'use copy or press and hold';
     if (done) info.append(' ', button('done', () => { box.hidden = true; info.textContent = ''; done(); }));
   };
-  const copy = async () => { try { await navigator.clipboard.writeText(url); info.textContent = 'link copied'; } catch { byHand(); } };
+  const show = button('show the link', byHand), here = () => show.parentNode === info;
+  const copy = async () => { try { await navigator.clipboard.writeText(url); if (here()) info.replaceChildren('link copied ', show); } catch { if (here()) byHand(); } };
+  box.hidden = true; info.replaceChildren(button('copy the link', copy), ' ', show);
   if (!navigator.share) return copy();
-  try { await navigator.share({ url }); } catch { info.replaceChildren(button('copy the link', copy)); }
+  try { await navigator.share({ url }); if (here()) info.replaceChildren(); } catch { /* they closed it, and the two buttons are still there */ }
 }
 
 /* One tap first. An iPhone won't start sound while a finger is still down, so the match gets struck, the cookie unwrapped, the glass picked up, and that tap is what wakes it. With a mouse there's no need. */
@@ -87,17 +93,26 @@ function fit(dialog) {
 
 /* Letters as people see them, so a family of emoji doesn't come apart at the end of a line, and which way a message runs */
 const cut = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
-const letters = (s) => (cut ? Array.from(cut.segment(s), (p) => p.segment) : Array.from(s));
+const joined = /(?:\r\n|\p{Regional_Indicator}{2}|.)[\p{M}\p{Emoji_Modifier}\u{e0020}-\u{e007f}]*(?:\u200d.[\p{M}\p{Emoji_Modifier}]*)*/gsu; // nearly the same, where there's no Segmenter
+const letters = (s) => (cut ? Array.from(cut.segment(s), (p) => p.segment) : s.match(joined) || []);
 const way = (s) => (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(s.match(/\p{L}/u)?.[0] || '') ? 'rtl' : 'ltr');
 
 /* Somebody who needs bigger letters taps the words and gets them as real text, in the size their phone is set to */
 let page;
+function plain(d) { // iPhones before iOS 15.4 have no dialog, so it's a box that behaves like one
+  if (d.showModal) return d;
+  let back; d.hidden = true; d.style.display = 'none'; d.setAttribute('role', 'dialog');
+  d.showModal = () => { back = document.activeElement; d.hidden = false; d.open = true; d.setAttribute('open', ''); d.style.cssText = 'display:block;position:fixed;z-index:1000'; d.querySelector('input,textarea,button')?.focus(); };
+  d.close = () => { if (!d.open) return; d.hidden = true; d.open = false; d.removeAttribute('open'); d.style.display = 'none'; back?.focus(); d.dispatchEvent(new Event('close')); };
+  return d;
+}
+document.querySelectorAll?.('dialog').forEach(plain);
 function bigger(text) {
   if (!page) {
     page = document.createElement('dialog'); page.id = 'bigger'; page.setAttribute('aria-label', 'in large letters'); page.innerHTML = '<p dir="auto"></p><button type="button">close</button>'; document.body.append(page);
     page.querySelector('button').onclick = () => page.close(); page.onclick = (e) => { if (e.target === page) page.close(); };
   }
-  page.querySelector('p').textContent = text; page.showModal();
+  plain(page).setAttribute('aria-describedby', 'giftWords'); page.querySelector('p').id = 'giftWords'; page.querySelector('p').textContent = text; page.showModal();
 }
 const reading = () => Boolean(document.querySelector('dialog[open]'));
 
