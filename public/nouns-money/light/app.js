@@ -153,7 +153,7 @@ function markToolUsed() {
   dockAwakeTimer = window.setTimeout(() => {
     document.body.classList.remove('dock-awake');
     dockAwakeTimer = 0;
-  }, 1900);
+  }, 1300);
 }
 
 // Discovery tracking
@@ -355,21 +355,21 @@ function getNoteScreenBox() {
   const sideways = (w / Math.max(1, h)) >= 1.0;
   const visualAspect = sideways ? (1 / NOTE_MM.aspect) : NOTE_MM.aspect;
 
-  const padX = sideways ? Math.max(64, w * 0.13) : Math.max(24, w * 0.09);
-  const padTop = sideways ? Math.max(76, h * 0.13) : Math.max(78, h * 0.11);
-  const padBottom = sideways ? Math.max(94, h * 0.16) : Math.max(92, h * 0.13);
+  const fillW = useFallback2D ? 0.84 : (sideways ? 0.72 : 0.80);
+  const fillH = useFallback2D ? 0.78 : (sideways ? 0.58 : 0.69);
+  const availW = Math.max(100, w * fillW);
+  const availH = Math.max(100, h * fillH);
 
-  const availW = Math.max(100, w - padX * 2);
-  const availH = Math.max(100, h - padTop - padBottom);
   let noteW = availW;
   let noteH = noteW / visualAspect;
   if (noteH > availH) {
     noteH = availH;
     noteW = noteH * visualAspect;
   }
+  const nudgeY = (!useFallback2D && !sideways) ? -h * 0.015 : 0;
   return {
     left: rect.left + (w - noteW) * 0.5,
-    top: rect.top + padTop + (availH - noteH) * 0.5,
+    top: rect.top + (h - noteH) * 0.5 + nudgeY,
     width: noteW,
     height: noteH,
     sideways,
@@ -397,14 +397,13 @@ function clientToNoteUV(clientX, clientY) {
   const ny = (clientY - box.top) / Math.max(1, box.height);
   let u, v;
   if (box.sideways) {
-    // Turned -90 deg CCW: top of note (v=0) is at screen left (nx=0), left of note (u=0) is at screen bottom (ny=1)
+    // Sideways: top of note (v=0) is at screen left (nx=0), right of note (u=1) is at screen top (ny=0)
     v = nx;
     u = 1 - ny;
   } else {
     u = nx;
     v = ny;
   }
-  if (state.isBack) u = 1 - u;
   return {
     u: clamp(u, 0.02, 0.98),
     v: clamp(v, 0.02, 0.98),
@@ -427,13 +426,12 @@ function positionLoupeElement(clientX, clientY) {
 
 function positionLoupeFromUV(u, v) {
   const box = getNoteScreenBox();
-  const dispU = state.isBack ? (1 - u) : u;
   let cx, cy;
   if (box.sideways) {
     cx = box.left + v * box.width;
-    cy = box.top + (1 - dispU) * box.height;
+    cy = box.top + (1 - u) * box.height;
   } else {
-    cx = box.left + dispU * box.width;
+    cx = box.left + u * box.width;
     cy = box.top + v * box.height;
   }
   positionLoupeElement(cx, cy);
@@ -606,6 +604,7 @@ window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const key = e.key.toLowerCase();
 
+  const wasSoundUnlocked = state.soundUnlocked;
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'l', 'u', 'f', 'm', 'r', ' ', '+', '=', '-', '[', ']'].includes(key)) {
     unlockAudioOnGesture();
   }
@@ -622,7 +621,11 @@ window.addEventListener('keydown', (e) => {
   if (key === 'm') {
     e.preventDefault();
     markToolUsed();
-    audio.setMuted(!audio.isMuted());
+    if (!wasSoundUnlocked) {
+      audio.setMuted(false);
+    } else {
+      audio.setMuted(!audio.isMuted());
+    }
     syncBodyMode();
     return;
   }
@@ -878,10 +881,10 @@ function tick(now) {
   const modeSmooth = reducedMotion ? 1.0 : (1 - Math.exp(-dt * 6.5));
   const flipSmooth = reducedMotion ? 1.0 : (1 - Math.exp(-dt * 7.2));
 
-  const breathX = (!state.dragging && !state.lensOn && !reducedMotion)
+  const breathX = (!useFallback2D && !state.dragging && !state.lensOn && !reducedMotion)
     ? Math.sin(state.time * 0.85) * 0.016
     : 0;
-  const breathY = (!state.dragging && !state.lensOn && !reducedMotion)
+  const breathY = (!useFallback2D && !state.dragging && !state.lensOn && !reducedMotion)
     ? Math.cos(state.time * 0.65) * 0.020
     : 0;
 
@@ -1031,6 +1034,7 @@ async function boot() {
     },
   };
 
+  progress.lastDiscoveryAt = performance.now();
   renderAll(true);
   if (!isFilmMode) {
     startLoop();

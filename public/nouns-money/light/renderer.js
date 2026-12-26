@@ -437,7 +437,7 @@ export function createNoteRenderer(canvas, textures = {}) {
         ? false
         : aspect >= 1.0;
 
-    const baseRoll = isLandscape ? -Math.PI * 0.5 : 0.0;
+    const baseRoll = isLandscape ? Math.PI * 0.5 : 0.0;
 
     // Effective screen-space note spans (local height = 1.0, local width = NOTE_ASPECT = 72/156)
     const effW = isLandscape ? 1.0 : NOTE_ASPECT;
