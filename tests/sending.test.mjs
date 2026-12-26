@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
-const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover'];
+const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles'];
 
 test('each has a preview, one page for whoever makes it and one for whoever gets it', async () => {
   for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'hi/']) {
@@ -14,7 +14,7 @@ test('each has a preview, one page for whoever makes it and one for whoever gets
   }
 });
 test('what they write never leaves in a request', async () => {
-  for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz)/, file);
+  for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz|www\.w3\.org\/2000\/svg')/, file);
   for (const g of GIFTS) assert.match(await read(`${g}/${g}.js`), new RegExp(`location\\.origin\\+'/${g}/(you/#)?'`));
 });
 test('eighty fortunes, all different, and every one fits on the paper', async () => {
@@ -63,4 +63,8 @@ test('a hundred pairs for snap: two different pictures each, no pair twice, and 
 test('the letter that waits: it says the lock is a paper one, midnight is theirs and not the sender\'s, and nothing reads the words out early', async () => {
   const js = await read('notyet/notyet.js'); assert.match(await read('notyet/index.html'), /it's a paper lock\. anyone determined can get in\./);
   assert.match(js, /year\+'-01-01T00:00'/); assert.doesNotMatch(js, /01-01T00:00(:00)?(Z|[+-]\d\d)/); assert.match(js, /aria-label',mode===3\?data\.slice\(0,3\)/); assert.match(js, /the link waits\. the video doesn\\'t\./);
+});
+test('the birthday cake: the microphone says what it does before it asks, keeps nothing and is switched off with the last candle', async () => {
+  const js = await read('candles/candles.js'); assert.match(js, /only its loudness, nothing recorded, nothing sent\./);
+  assert.doesNotMatch(js, /MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon|WebSocket/); assert.match(js, /getTracks\(\)\.forEach\(\w+=>\w+\.stop\(\)\)/); assert.match(js, /getFloatTimeDomainData/); assert.doesNotMatch(js, /getUserMedia[^\n]*\n?[^\n]*(video|camera)/);
 });
