@@ -23,7 +23,7 @@ async function make() {
   };
   if (can.how === 'fast') return go(); give.disabled = false; give.textContent = 'make the video'; told.textContent = can.how === 'live' ? `it takes ${Math.round(it.seconds)} seconds. keep this page open.` : ''; give.addEventListener('click', () => go().catch(sorry), { once: true });
   function done(blob) {
-    const file = new File([blob], called, { type: 'video/mp4' }), url = URL.createObjectURL(file), v = $('one'); v.poster = first.toDataURL('image/jpeg', .9); v.src = url; v.hidden = false; see.hidden = true; $('so-far').hidden = true; body.classList.add('filmed'); told.textContent = `done. ${Math.round(it.seconds)} seconds, ${(file.size / 1e6).toFixed(1)} mb. nothing was uploaded.`;
+    const file = new File([blob], called, { type: 'video/mp4' }), url = URL.createObjectURL(file), v = $('one'); v.poster = first.toDataURL('image/jpeg', .9); small.drawImage(first, 0, 0, see.width, see.height); v.addEventListener('loadedmetadata', () => body.classList.add('plays'), { once: true }); v.src = url; $('so-far').hidden = true; body.classList.add('filmed'); /* the picture stays up until the video can really play */ told.textContent = `done. ${Math.round(it.seconds)} seconds, ${(file.size / 1e6).toFixed(1)} mb. nothing was uploaded.`;
     const share = phone && navigator.canShare({ files: [file] }); give.disabled = false; give.textContent = share ? 'send it' : 'save it';
     give.addEventListener('click', async () => {
       if (!share) { const a = document.createElement('a'); a.href = url; a.download = called; body.append(a); a.click(); a.remove(); return; }
