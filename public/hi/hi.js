@@ -33,15 +33,12 @@ n.lang=r?.lang||t
 if(r){
 let a=$(on?'#aid':'#gone').content
 let u=a.querySelector('[lang='+n.lang+']')||a.firstElementChild
-let [x,y,z,j]=u.textContent.split('|'),[tel,sms,web]=$('#calls').content.cloneNode(true).children
+let [x,y,z,more,j]=u.textContent.split('¦'),[tel,sms,web]=$('#calls').content.cloneNode(true).children
 n.lang=u.lang
-let i=Math.max(x.lastIndexOf(','),x.lastIndexOf(':'))+1
-let p=y.startsWith(' an ')?3:y.indexOf(')')+1,k=z.indexOf('.')+1,f=z.lastIndexOf('.')+1
-tel.textContent=x.slice(i)+'988'+y.slice(0,p)
-sms.textContent=y.slice(p)+'988'+z.slice(0,k)
-if(web.hostname!='findahelpline.com')web.href='https://findahelpline.com/'
-web.textContent=z.slice(f)+web.textContent+j
-n.append(x.slice(0,i),tel,sms,z.slice(k,f),web)
+tel.textContent=y.replace('#','988')
+sms.textContent=z.replace('#','988')
+web.textContent=j.replace('#',web.textContent)
+n.append(x,tel,sms,more,web)
 }
 }
 if(on)return
