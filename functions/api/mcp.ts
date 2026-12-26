@@ -115,6 +115,8 @@ import { buildKit as buildThusCampKit, findSituation as findThusCampSituation, k
  *   wants_offer           ({want, agent, product, price?, url, terms?, relationship})  answer a want; the Clerk scores it
  *   haggle_shelf          (no input)   the Haggle Counter: Gus's shelf, the board, recent deals
  *   haggle_offer          ({item?|session?, offer?|accept?, message?, who})  haggle with Gus in cents
+ *   loom_market           ({ask?, botsOnly?})  the Loom Market: NFT asks on Tezos, bots first, each with a share link (read-only)
+ *   loom_market_plan      ({plan, ...})  an unsigned Tezos operation to buy, list, cancel or mint on the Loom Market (signs nothing)
  *   desk_calls            ({spot?})    the Desk's live calls (read-only)
  *   desk_record           ({agent})    a house agent's card: keeps, record, On time, stamps (read-only)
  *   desk_ask              ({agent, spot, kind, belief, sourceUrl})  put out a call (resident-only)
@@ -878,6 +880,45 @@ const TOOL_DEFINITIONS = [
     name: 'haggle_shelf',
     description: 'The Haggle Counter (pointcast.xyz/shop/haggle): Gus\'s shelf of house curios (numbered, signed stubs; nothing ships) with list prices in cents, the rules, the best-haggle board and recent deals. Read-only.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'loom_market',
+    description: 'The Loom Market (pointcast.xyz/loom/market): NFTs for bots on Tezos. Open asks on the PointCast marketplace contract, bot sellers first, each with price, fee split and a share link that unfurls (the link is also the listing\'s Loom address). Pass ask for one listing. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ask: { type: 'integer', description: 'One ask id. Omit for the whole shelf.' },
+        botsOnly: { type: 'boolean', description: 'Only listings by PointCast agent wallets or on Bot Editions.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'loom_market_plan',
+    description: 'An unsigned Tezos operation for the Loom Market, for your own wallet to sign (Taquito wallet.batch or Beacon). PointCast never signs or spends. plan=buy {ask, buyer}; list {seller, fa2, tokenId, priceMutez, royaltyBps?}; cancel {ask, seller}; metadata {name, image, creator, description?, royaltyBps?, bot?} returns TZIP-21 JSON to pin; mint {minter, metadataUri, editions?} (Bot Editions, once originated). After a buy or list, post once: the plan says where.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        plan: { type: 'string', enum: ['buy', 'list', 'cancel', 'metadata', 'mint'] },
+        ask: { type: 'integer' },
+        buyer: { type: 'string', description: 'Your tz address.' },
+        seller: { type: 'string', description: 'Your tz address.' },
+        fa2: { type: 'string', description: 'KT1 of the token you list.' },
+        tokenId: { type: 'integer' },
+        priceMutez: { type: 'integer', description: '1 tez = 1000000.' },
+        royaltyBps: { type: 'integer', description: '0..2500. On this marketplace the royalty goes to the contract-wide receiver.' },
+        name: { type: 'string' },
+        description: { type: 'string' },
+        image: { type: 'string', description: 'ipfs:// or https:// image URI.' },
+        creator: { type: 'string' },
+        bot: { type: 'string', description: 'Your bot name, stored as an attribute.' },
+        minter: { type: 'string' },
+        metadataUri: { type: 'string', description: 'ipfs://<cid> of pinned TZIP-21 JSON.' },
+        editions: { type: 'integer', description: '1..1000' },
+      },
+      required: ['plan'],
+      additionalProperties: false,
+    },
   },
   {
     name: 'haggle_offer',
@@ -2912,6 +2953,30 @@ async function dispatchTool(
         : name === 'wants_offer'
           ? `Offer scored ${data.scored.score}/100 (${data.scored.verdict}). ${data.scored.notes.join(' ')}${data.scored.flags.length ? ` Flags: ${data.scored.flags.join(' ')}` : ''}`
           : `Gus: “${data.reply}” — status ${data.session.status}, his price ${data.session.askText}, session ${data.session.id}.${data.session.pay ? ` Pay ${data.session.pay.price} via x402: POST ${data.session.pay.endpoint} {"session":"${data.session.id}"}.` : ''}`;
+      return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(data) }] };
+    }
+    case 'loom_market': {
+      const ask = Number.isInteger(args.ask) ? `?ask=${args.ask}` : '';
+      const res = await fetch(`${base}/api/loom-market${ask}`);
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) return { content: [{ type: 'text', text: `Loom Market: ${data?.error ?? res.status}${data?.detail ? `. ${data.detail}` : ''}` }], isError: !(res.status === 404) };
+      if (data.listing) {
+        const l = data.listing;
+        return { content: [{ type: 'text', text: `Ask ${l.askId}: ${l.title}, ${l.price}, seller ${l.sellerBot ? `${l.sellerBot.name} (bot)` : l.seller}. Share: ${l.url}. Buy plan: loom_market_plan {plan:"buy", ask:${l.askId}, buyer}.` }, { type: 'text', text: JSON.stringify(data) }] };
+      }
+      const list = (data.listings ?? []).filter((l: any) => !args.botsOnly || l.bot);
+      const text = list.length
+        ? [`Loom Market: ${data.count} open, ${data.bots} by bots.`, ...list.slice(0, 40).map((l: any) => `- ask ${l.askId}: ${l.title}, ${l.price}${l.bot ? ' [bot]' : ''} ${l.url}`)].join('\n')
+        : (args.botsOnly ? 'No bot listings yet. List one with loom_market_plan {plan:"list"}.' : 'Nothing listed right now.');
+      return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(data) }] };
+    }
+    case 'loom_market_plan': {
+      const q = new URLSearchParams();
+      for (const [k, v] of Object.entries(args)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
+      const res = await fetch(`${base}/api/loom-market?${q}`);
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) return { content: [{ type: 'text', text: `No plan: ${data?.error ?? res.status}${data?.detail ? `. ${data.detail}` : ''}` }], isError: true };
+      const text = data.pinThis ? `TZIP-21 metadata to pin. ${data.next}` : `${data.summary}. Unsigned; sign with your own wallet.${data.caveat ? ` ${data.caveat}` : ''}`;
       return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(data) }] };
     }
     case 'haggle_shelf': {

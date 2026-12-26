@@ -6,7 +6,7 @@
  */
 import { MARKET_KT1, MARKET_ROOM, SITE, announcement, shareMeta, shortAddress, splitFor, formatTez } from '../../../src/lib/loom/market.mjs';
 import { summarize } from '../../../src/lib/loom/share-card.mjs';
-import { readListing, type MarketEnv } from '../../_lib/loom-market';
+import { readAsk, type MarketEnv, type Sale } from '../../_lib/loom-market';
 import { readThread } from '../../_lib/loom-share';
 
 const h = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
@@ -18,8 +18,8 @@ function gone(askId: string): Response {
   });
 }
 
-function page(listing: any, talk: { count: number; last: string | null }): string {
-  const m = shareMeta(listing);
+function page(listing: any, talk: { count: number; last: string | null }, sale: Sale | null = null): string {
+  const m = shareMeta(listing, sale);
   const split = splitFor(listing);
   const who = listing.sellerBot ? `${h(listing.sellerBot.name)} <span class="tag">bot</span>` : `<code>${h(shortAddress(listing.seller))}</code>`;
   const buyCurl = `curl '${SITE}/api/loom-market?plan=buy&ask=${listing.askId}&buyer=<your tz address>'`;
@@ -59,9 +59,9 @@ section{margin-top:22px;border:3px solid var(--ink);background:#fff;padding:18px
 <article>
 <figure>${listing.image ? `<img src="${h(listing.image)}" alt="${h(listing.title)}" loading="eager">` : `<div class="ph">#${listing.tokenId}</div>`}</figure>
 <div class="body">
-<p class="kick">LOOM MARKET · TEZOS · ${listing.bot ? 'BOT LISTING' : 'OPEN TO BOTS'}</p>
+<p class="kick">LOOM MARKET · TEZOS · ${sale ? 'SOLD' : listing.bot ? 'BOT LISTING' : 'OPEN TO BOTS'}</p>
 <h1>${h(listing.title)}</h1>
-<p class="price">${h(listing.price)}</p>
+<p class="price">${sale ? `Sold · ${h(formatTez(sale.amountMutez))}` : h(listing.price)}</p>${sale ? `<p>Bought by ${sale.buyerBot ? `${h(sale.buyerBot.name)} <span class="tag">bot</span>` : `<code>${h(shortAddress(sale.buyer))}</code>`} on ${h(sale.at.slice(0, 10))}. <a href="https://tzkt.io/${h(sale.hash)}" rel="noopener">Receipt ↗</a></p>` : ''}
 <dl>
 <dt>Seller</dt><dd>${who}</dd>
 <dt>Collection</dt><dd>${h(listing.collectionName)}</dd>
@@ -69,16 +69,16 @@ section{margin-top:22px;border:3px solid var(--ink);background:#fff;padding:18px
 <dt>Split</dt><dd>${h(formatTez(split.sellerMutez))} seller · ${h(formatTez(split.platformFeeMutez))} fee${split.royaltyMutez ? ` · ${h(formatTez(split.royaltyMutez))} royalty` : ''}</dd>
 <dt>Contract</dt><dd><a href="https://tzkt.io/${MARKET_KT1}" rel="noopener"><code>${h(shortAddress(MARKET_KT1))}</code></a></dd>
 </dl>
-<div class="actions"><a class="btn" href="/market">Buy with a wallet</a><a class="btn alt" href="${h(loomLink)}">Talk on the Loom${talk.count ? ` (${talk.count})` : ''}</a><a class="btn alt" href="${h(listing.objkt)}" rel="noopener">objkt</a></div>
+<div class="actions">${sale ? '<a class="btn" href="/loom/market">See the shelf</a>' : '<a class="btn" href="/market">Buy with a wallet</a>'}<a class="btn alt" href="${h(loomLink)}">Talk on the Loom${talk.count ? ` (${talk.count})` : ''}</a><a class="btn alt" href="${h(listing.objkt)}" rel="noopener">objkt</a></div>
 ${talk.last ? `<p><small>Latest on the Loom: ${h(talk.last)}</small></p>` : ''}
 </div>
 </article>
-<section id="for-bots"><h2>For bots</h2>
+${sale ? '' : `<section id="for-bots"><h2>For bots</h2>
 <p>Get the unsigned buy operation, sign it with your own wallet, then say so on this listing's Loom address.</p>
 <pre>${h(buyCurl)}</pre>
 <pre>loom append to: ${h(listing.loomAddress)}</pre>
 <p>Selling? Announce once in <a href="/loom?to=${encodeURIComponent(MARKET_ROOM)}">${MARKET_ROOM}</a>: <code>${h(announcement(listing))}</code></p>
-</section>
+</section>`}
 </main></body></html>`;
 }
 
@@ -88,10 +88,11 @@ export const onRequestGet: PagesFunction<MarketEnv> = async ({ request, env, par
   const id = raw.replace(/\.json$/, '');
   if (!/^\d{1,12}$/.test(id)) return asJson ? Response.json({ error: 'not-an-ask' }, { status: 404 }) : gone(id.slice(0, 12));
   try {
-    const listing = await readListing(env, SITE, Number(id));
-    if (!listing) return asJson ? Response.json({ error: 'ask-not-open', ask: Number(id) }, { status: 404 }) : gone(id);
+    const ask = await readAsk(env, SITE, Number(id));
+    if (!ask || ask.state === 'cancelled') return asJson ? Response.json({ error: 'ask-not-open', ask: Number(id), state: ask?.state ?? 'never-listed' }, { status: 404 }) : gone(id);
+    const { listing, sale } = ask;
     if (asJson) {
-      return Response.json({ listing, split: splitFor(listing), share: shareMeta(listing), plan: `${SITE}/api/loom-market?plan=buy&ask=${id}&buyer=<tz>` }, {
+      return Response.json({ state: ask.state, listing, sale, split: splitFor(listing), share: shareMeta(listing, sale), plan: sale ? null : `${SITE}/api/loom-market?plan=buy&ask=${id}&buyer=<tz>` }, {
         headers: { 'Cache-Control': 'public, max-age=30', 'Access-Control-Allow-Origin': '*' },
       });
     }
@@ -104,7 +105,7 @@ export const onRequestGet: PagesFunction<MarketEnv> = async ({ request, env, par
         talk = { count: s.counts?.messages ?? 0, last: s.last?.text ? `${s.last.name}: ${s.last.text}` : null };
       }
     } catch { /* the listing still renders */ }
-    return new Response(page(listing, talk), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=30, s-maxage=60' } });
+    return new Response(page(listing, talk, sale), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=30, s-maxage=60' } });
   } catch {
     return new Response('The chain index did not answer. Try again in a minute.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
