@@ -108,7 +108,15 @@ class HeightTier {
     const h11 = d[y1 * w + x1] * 0.1;
     const hx0 = h00 + (h10 - h00) * tx;
     const hx1 = h01 + (h11 - h01) * tx;
-    return hx0 + (hx1 - hx0) * ty;
+    const raw = hx0 + (hx1 - hx0) * ty;
+    // Stretch land heights ~1.5x so Palos Verdes, bluffs, and dunes stand up the way they live in memory;
+    // keep underwater bathymetry 1:1 true meters so shallows and NOAA tide surf stay exact.
+    if (raw > 0.0) {
+      // Smooth blend over first 1.5m above water so shoreline stays gently sloped
+      const s = Math.min(1.0, raw / 1.5);
+      return raw * (1.0 + 0.52 * s);
+    }
+    return raw;
   }
 }
 
@@ -482,13 +490,17 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
           baseCol = mix(baseCol, townBlock, townW * 0.80);
         }
 
-        // LAX flat airfield plateau (quiet warm cement & parallel runway bands)
+        // LAX flat airfield plateau (unmistakably recognizable flat concrete terrace + 4 parallel runways)
         if (urban >= 0.84) {
-          float laxW = smoothstep(0.84, 0.90, urban);
-          float rwyW = smoothstep(0.91, 0.985, urban);
-          vec3 tarmac = mix(vec3(0.74, 0.71, 0.65), vec3(0.68, 0.65, 0.60), stroke);
-          vec3 runway = vec3(0.84, 0.81, 0.76);
-          vec3 laxCol = mix(tarmac, runway, rwyW * 0.82);
+          float laxW = smoothstep(0.84, 0.89, urban);
+          float rwyEdge = smoothstep(0.895, 0.945, urban);
+          float rwyCenter = smoothstep(0.952, 0.992, urban);
+          // Calm sun-bleached flat concrete apron contrasted softly against darker runway asphalt & pale ivory centerline
+          vec3 tarmac = mix(vec3(0.80, 0.77, 0.71), vec3(0.75, 0.72, 0.66), stroke * 0.65);
+          vec3 rwyAsphalt = vec3(0.58, 0.57, 0.55);
+          vec3 rwyStripe = vec3(0.94, 0.92, 0.88);
+          vec3 laxCol = mix(tarmac, rwyAsphalt, rwyEdge * 0.88);
+          laxCol = mix(laxCol, rwyStripe, rwyCenter * 0.85);
           baseCol = mix(baseCol, laxCol, laxW);
         }
 
@@ -639,26 +651,27 @@ function createPaintedDabLayer(terrain, sharedUniforms, isLite) {
     let col;
     let sx, sy;
     if (isTree) {
-      // Dusty eucalyptus, coastal cypress, sage
+      // Soft dusty eucalyptus, coastal sage & sunlit olive watercolor washes
       const t = rand();
       col = new THREE.Color().setRGB(
-        0.31 + t * 0.16,
-        0.41 + t * 0.14,
-        0.31 + t * 0.09
+        0.46 + t * 0.14,
+        0.54 + t * 0.12,
+        0.44 + t * 0.08,
+        THREE.LinearSRGBColorSpace
       );
-      sx = 18 + rand() * 24;
-      sy = 12 + rand() * 14;
+      sx = 24 + rand() * 28;
+      sy = 9 + rand() * 9;
     } else {
-      // Warm soft gouache roof marks (terracotta, cream, coastal ochre, slate)
+      // Soft gouache coastal roof & stucco marks (warm bleached terracotta, cream, sea-slate)
       const pick = rand();
-      if (pick < 0.35) col = new THREE.Color(0.76, 0.56, 0.44);
-      else if (pick < 0.70) col = new THREE.Color(0.83, 0.77, 0.67);
-      else col = new THREE.Color(0.56, 0.59, 0.61);
-      sx = 16 + rand() * 18;
-      sy = 7 + rand() * 6;
+      if (pick < 0.38) col = new THREE.Color().setRGB(0.80, 0.67, 0.56, THREE.LinearSRGBColorSpace);
+      else if (pick < 0.72) col = new THREE.Color().setRGB(0.87, 0.82, 0.74, THREE.LinearSRGBColorSpace);
+      else col = new THREE.Color().setRGB(0.66, 0.68, 0.70, THREE.LinearSRGBColorSpace);
+      sx = 20 + rand() * 20;
+      sy = 6 + rand() * 5;
     }
 
-    entries.push({ x, y: y + sy * 0.32, z, sx, sy, rot: rand() * Math.PI, col });
+    entries.push({ x, y: y + sy * 0.24, z, sx, sy, rot: rand() * Math.PI, col });
   }
 
   // Two crossed vertical soft brush cards baked into one tiny geometry = 1 draw call!
@@ -684,7 +697,7 @@ function createPaintedDabLayer(terrain, sharedUniforms, isLite) {
         #ifdef USE_INSTANCING_COLOR
           vCol = instanceColor;
         #else
-          vCol = vec3(0.5, 0.55, 0.45);
+          vCol = vec3(0.54, 0.58, 0.48);
         #endif
         vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
@@ -714,18 +727,18 @@ function createPaintedDabLayer(terrain, sharedUniforms, isLite) {
         if (a < 0.08) discard;
         // Fade gently when far away so distant terrain stays seamless
         float dist = length(vWorldPos - cameraPosition);
-        float distFade = 1.0 - smoothstep(2600.0, 5200.0, dist);
+        float distFade = 1.0 - smoothstep(1800.0, 4200.0, dist);
         if (distFade < 0.02) discard;
 
-        float topLight = mix(0.72, 1.08, vUv.y);
-        vec3 ambient = mix(uAmbientGround, uAmbientSky, 0.65);
-        vec3 sun = uSunLightColor * (max(uSunDir.y + 0.25, 0.0) * uSunIntensity * 0.85);
+        float topLight = mix(0.84, 1.08, vUv.y);
+        vec3 ambient = mix(uAmbientGround, uAmbientSky, 0.70);
+        vec3 sun = uSunLightColor * (max(uSunDir.y + 0.30, 0.0) * uSunIntensity * 0.85);
         vec3 lit = vCol * topLight * (ambient + sun);
 
         vec3 finalCol = applyCoastalMist(
           lit, vWorldPos, cameraPosition, uSunDir, uFogColor, uSunGlowColor, uFogDensity, uSunVis
         );
-        gl_FragColor = vec4(finalCol, a * 0.78 * distFade);
+        gl_FragColor = vec4(finalCol, a * 0.44 * distFade);
       }
     `,
   });
@@ -923,17 +936,19 @@ function createOceanMesh(terrain, sharedUniforms, isLite) {
           waterCol += moonPath;
         }
 
-        // Real bathymetric coastal surf bands! Rolling white-cream gouache foam in the shallows (< 5.5m)
-        if (depth > -0.25 && depth < 6.2) {
-          float surfZone = smoothstep(6.2, 0.35, depth);
-          float breakerPhase = depth * 1.45 + uTime * 1.15 + wave1 * 2.2;
-          float waveCrest = smoothstep(0.58, 0.94, sin(breakerPhase) * 0.5 + 0.5);
-          float swash = smoothstep(1.35, -0.05, depth);
-          float foamAmt = clamp(swash * 0.86 + waveCrest * surfZone * 0.72, 0.0, 0.94);
-          foamAmt *= (0.72 + 0.28 * wave2);
+        // Real bathymetric coastal surf bands! Rolling white-cream gouache foam in the shallows (< 7m)
+        if (depth > -0.25 && depth < 7.2) {
+          float surfZone = smoothstep(7.2, 0.30, depth);
+          float alongNoise = vnoise(vec2(vWorldPos.z * 0.0085, vWorldPos.x * 0.0085 + uTime * 0.08));
+          float breakerPhase = depth * 1.65 + uTime * 1.12 + alongNoise * 3.1;
+          float waveCrest = smoothstep(0.56, 0.92, sin(breakerPhase) * 0.5 + 0.5) * (0.45 + 0.55 * alongNoise);
+          float outerSet = smoothstep(0.68, 0.96, sin(depth * 0.95 + uTime * 0.78 - alongNoise * 2.2) * 0.5 + 0.5) * smoothstep(7.0, 2.2, depth);
+          float swash = smoothstep(1.15, -0.05, depth) * (0.76 + 0.24 * wave2);
+          float foamAmt = clamp(swash * 0.88 + waveCrest * surfZone * 0.74 + outerSet * 0.42, 0.0, 0.94);
+          foamAmt *= (0.74 + 0.26 * wave2);
           // Warm cream foam tinted by sunset/twilight light
-          vec3 foamCol = mix(vec3(0.96, 0.94, 0.90), uSunGlowColor, 0.32 * uSunVis);
-          foamCol *= clamp(0.28 + uSunIntensity * 0.85, 0.28, 1.08);
+          vec3 foamCol = mix(vec3(0.96, 0.94, 0.90), uSunGlowColor, 0.30 * uSunVis);
+          foamCol *= clamp(0.32 + uSunIntensity * 0.95, 0.32, 1.05);
           waterCol = mix(waterCol, foamCol, foamAmt);
         }
 

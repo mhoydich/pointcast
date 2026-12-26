@@ -124,10 +124,10 @@ function buildGullBodyGeometry() {
   const colors = [];
   const indices = [];
 
-  const cCream = new THREE.Color('#f7f2e7');
-  const cPearl = new THREE.Color('#fbf8f1');
-  const cWarmBelly = new THREE.Color('#efe7d8');
-  const cMantle = new THREE.Color('#7c8a97');
+  const cCream = new THREE.Color('#fffdf8');
+  const cPearl = new THREE.Color('#ffffff');
+  const cWarmBelly = new THREE.Color('#f7f2e8');
+  const cMantle = new THREE.Color('#8697a8');
   const tmpCol = new THREE.Color();
 
   for (let i = 0; i < stations.length; i++) {
@@ -159,8 +159,8 @@ function buildGullBodyGeometry() {
       const b = a + 1;
       const c = (i + 1) * ringVerts + j;
       const d = c + 1;
-      indices.push(a, c, b);
-      indices.push(b, c, d);
+      indices.push(a, b, c);
+      indices.push(b, d, c);
     }
   }
 
@@ -263,12 +263,12 @@ function buildGullWing(side, material) {
   const restMeta = new Float32Array(totalVerts * 4); // [s, c, isTop (1/-1), thickness]
   const indices = [];
 
-  const cMantle = new THREE.Color('#778594');
-  const cMidCovert = new THREE.Color('#637282');
-  const cPrimary = new THREE.Color('#232831');
-  const cCream = new THREE.Color('#f5f0e5');
-  const cUnderWing = new THREE.Color('#f3eee3');
-  const cUnderTip = new THREE.Color('#464e5a');
+  const cMantle = new THREE.Color('#8a9aa9');
+  const cMidCovert = new THREE.Color('#708192');
+  const cPrimary = new THREE.Color('#14181f');
+  const cCream = new THREE.Color('#fffdf8');
+  const cUnderWing = new THREE.Color('#fbf7ee');
+  const cUnderTip = new THREE.Color('#2c323c');
   const tmpCol = new THREE.Color();
 
   for (let face = 0; face < 2; face++) {
@@ -291,27 +291,26 @@ function buildGullWing(side, material) {
         restMeta[idx * 4 + 2] = isTop;
         restMeta[idx * 4 + 3] = thick;
 
-        // Hand-painted Western Gull plumage colors
+        // Crisp Western Gull plumage: clean slate-gray coverts, crisp ink-black wingtips with white mirror, bright white trailing edge
         if (isTop > 0) {
-          if (s > 0.64) {
-            // Charcoal-ink outer primaries with tiny white mirror near very tip
-            const tipBlend = smoothstep(0.62, 0.76, s);
+          if (s > 0.60) {
+            const tipBlend = smoothstep(0.58, 0.74, s);
             tmpCol.copy(cMidCovert).lerp(cPrimary, tipBlend);
-            if (s > 0.87 && s < 0.96 && c > 0.25 && c < 0.65) {
-              tmpCol.lerp(cCream, 0.45);
+            if (s > 0.86 && s < 0.95 && c > 0.22 && c < 0.62) {
+              tmpCol.lerp(cCream, 0.65);
             }
           } else {
-            tmpCol.copy(cMantle).lerp(cMidCovert, s / 0.64);
+            tmpCol.copy(cMantle).lerp(cMidCovert, s / 0.60);
           }
-          // Crisp warm-cream trailing edge band (classic adult Western Gull border)
-          if (c > 0.72 && s < 0.78) {
-            tmpCol.lerp(cCream, smoothstep(0.72, 0.96, c) * (1 - smoothstep(0.62, 0.78, s)));
+          // Bright white trailing edge band (classic gull contrast)
+          if (c > 0.68 && s < 0.76) {
+            tmpCol.lerp(cCream, smoothstep(0.68, 0.94, c) * (1 - smoothstep(0.60, 0.76, s)));
           }
         } else {
-          // Clean matte cream underside with soft dusky primary tips
+          // Bright white underwing with dark charcoal primary tips
           tmpCol.copy(cUnderWing);
-          if (s > 0.66) {
-            tmpCol.lerp(cUnderTip, smoothstep(0.66, 0.92, s) * (0.45 + 0.55 * (1 - c * 0.4)));
+          if (s > 0.64) {
+            tmpCol.lerp(cUnderTip, smoothstep(0.64, 0.90, s) * (0.52 + 0.48 * (1 - c * 0.35)));
           }
         }
 
@@ -351,18 +350,86 @@ function buildGullWing(side, material) {
 }
 
 /**
- * Creates a graceful, hand-painted gouache Western Gull (3 meshes total:
+ * Creates a graceful, sunlit hand-painted gouache Western Gull (3 meshes total:
  * body+tail+bill, left articulated wing, right articulated wing).
  */
 export function createGullMesh() {
   const group = new THREE.Group();
   group.name = 'westernGull';
   group.rotation.order = 'YXZ';
+  group.scale.setScalar(1.38);
 
-  const matteMat = new THREE.MeshLambertMaterial({
-    vertexColors: true,
-    flatShading: false,
+  const gullUniforms = {
+    uSunDir: { value: new THREE.Vector3(-0.85, 0.22, 0.45).normalize() },
+    uSunLightColor: { value: new THREE.Color('#ffd9a6') },
+    uSunGlowColor: { value: new THREE.Color('#ffcb88') },
+    uAmbientSky: { value: new THREE.Color('#9db5cc') },
+    uAmbientGround: { value: new THREE.Color('#66615d') },
+    uSunIntensity: { value: 0.72 },
+  };
+
+  // Custom gouache sunlit feather shader (exact sRGB pigments catching warm sun + rim highlight!)
+  const matteMat = new THREE.ShaderMaterial({
+    uniforms: gullUniforms,
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      varying vec3 vCol;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        // Convert linear Three.js vertex colors back to bright sRGB gouache pigment space
+        vCol = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision mediump float;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunLightColor;
+      uniform vec3 uSunGlowColor;
+      uniform vec3 uAmbientSky;
+      uniform vec3 uAmbientGround;
+      uniform float uSunIntensity;
+      varying vec3 vCol;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 n = normalize(vWorldNormal);
+        vec3 v = normalize(cameraPosition - vWorldPos);
+        float ndl = dot(n, uSunDir);
+        float wrap = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
+        float hemi = 0.5 + 0.5 * n.y;
+        vec3 ambient = mix(uAmbientGround, uAmbientSky, hemi) * 0.92;
+        vec3 direct = uSunLightColor * (wrap * uSunIntensity * 1.15);
+        // Sunlit feather edge catch-light (especially luminous on white head, tail & wing edges!)
+        float sunSide = clamp(ndl * 0.5 + 0.5, 0.0, 1.0);
+        float rim = pow(1.0 - max(dot(n, v), 0.0), 2.4) * sunSide * clamp(uSunIntensity * 1.25, 0.0, 1.0);
+        float luma = dot(vCol, vec3(0.299, 0.587, 0.114));
+        vec3 lit = vCol * (ambient + direct) + uSunGlowColor * rim * (0.18 + 0.34 * luma);
+        // Soft sunlit highlight shoulder so bright white gull feathers glow cleanly without clipping flat
+        lit = lit / (1.0 + max(lit - vec3(0.95), vec3(0.0)) * 0.55);
+        gl_FragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
+      }
+    `,
   });
+
+  function setRawSRGB(col, hex) {
+    const h = hex.startsWith('#') ? hex.slice(1) : hex;
+    const n = parseInt(h, 16);
+    col.setRGB(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, THREE.LinearSRGBColorSpace);
+  }
+
+  function updateLight({ sunDir, palette }) {
+    gullUniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
+    setRawSRGB(gullUniforms.uSunLightColor.value, palette.sunLightColor);
+    setRawSRGB(gullUniforms.uSunGlowColor.value, palette.sunGlowColor);
+    setRawSRGB(gullUniforms.uAmbientSky.value, palette.ambientSkyColor);
+    setRawSRGB(gullUniforms.uAmbientGround.value, palette.ambientGroundColor);
+    gullUniforms.uSunIntensity.value = palette.sunIntensity * 0.42;
+  }
 
   const bodyMesh = new THREE.Mesh(buildGullBodyGeometry(), matteMat);
   bodyMesh.name = 'gullBody';
@@ -432,13 +499,13 @@ export function createGullMesh() {
       const camber = Math.sin(c * Math.PI) * (0.048 * (1 - s * 0.55) + 0.025 * liftFlex);
       const flapTwist = -Math.cos(lagPhase) * 0.16 * flapEnv * s * (c - 0.3);
 
-      // Open-wing coordinates
-      const openX = side * (0.14 + s * halfSpan * flapSpanPull);
+      // Open-wing coordinates (wing root tucked seamlessly inside mantle torso)
+      const openX = side * (0.075 + s * (halfSpan + 0.065) * flapSpanPull);
       const openY = 0.055 + innerRise + outerArch + flapY + breatheY + ridgeY + bankTrimY + camber + flapTwist + isTop * thick;
       const openZ = leadingZ + c * chord;
 
       // Folded-on-water coordinates (wings sweep cleanly back & hug the flanks)
-      const foldX = side * (0.15 + Math.sin(s * Math.PI * 0.85) * 0.075);
+      const foldX = side * (0.11 + Math.sin(s * Math.PI * 0.85) * 0.085);
       const foldY = 0.065 + (1 - c) * 0.045 - s * 0.04 + isTop * thick * 0.7;
       const foldZ = -0.18 + s * 0.96 + c * 0.22 * (1 - s * 0.5);
 
@@ -495,6 +562,7 @@ export function createGullMesh() {
   return {
     group,
     updatePose,
+    updateLight,
     drawCalls: 3,
   };
 }
@@ -1099,8 +1167,8 @@ export function createFlightController(terrain, scene = null) {
     const rzNow = Math.sin(heading);
 
     const speedFrac = clamp((speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN), 0, 1);
-    const chaseDist = onWater ? 8.2 : (reducedMotion ? 11.2 : 10.4 + speedFrac * 2.2);
-    const chaseHeight = onWater ? 2.15 : (reducedMotion ? 3.2 : 2.65 - pitch * 2.2 + lift * 0.45);
+    const chaseDist = onWater ? 7.6 : (reducedMotion ? 10.2 : 9.4 + speedFrac * 1.9);
+    const chaseHeight = onWater ? 2.05 : (reducedMotion ? 3.0 : 2.5 - pitch * 2.0 + lift * 0.42);
     const sideOffset = reducedMotion ? 0 : bank * 1.65;
 
     desiredCamPos.set(

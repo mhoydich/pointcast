@@ -424,31 +424,31 @@ function buildManhattanPierParts(terrain, parts, rng) {
   const startX = shoreX + 26; // Anchored cleanly onto dry Manhattan Beach sand
   const startZ = raw.z;
 
-  // Pier runs 285m WSW perpendicular to Manhattan Beach shoreline (~252° compass)
-  const pierLen = 285;
+  // Pier runs 320m WSW perpendicular to Manhattan Beach shoreline (~252° compass)
+  const pierLen = 320;
   const dirX = -0.951;
   const dirZ = 0.309;
   const perpX = -dirZ;
   const perpZ = dirX;
   const yaw = Math.atan2(dirX, dirZ); // angle around Y so local +Z aligns with pier direction
-  const deckY = Math.max(7.2, sampleElev(terrain, startX, startZ) + 3.2);
-  const deckW = 10.6;
+  const deckY = Math.max(9.2, sampleElev(terrain, startX, startZ) + 3.6);
+  const deckW = 13.8;
 
   // Main timber deck slab
-  const deck = new THREE.BoxGeometry(deckW, 0.85, pierLen);
+  const deck = new THREE.BoxGeometry(deckW, 1.05, pierLen);
   deck.translate(0, deckY, pierLen * 0.5);
   deck.rotateY(yaw);
   deck.translate(startX, 0, startZ);
-  colorize(deck, '#b89f80', 0.03, rng);
+  colorize(deck, '#c6ae8e', 0.03, rng);
   parts.push(deck);
 
   // Twin low driftwood railings along both edges
   for (const side of [-1, 1]) {
-    const rail = new THREE.BoxGeometry(0.42, 1.05, pierLen - 6);
-    rail.translate(side * (deckW * 0.5 - 0.35), deckY + 0.88, (pierLen - 6) * 0.5);
+    const rail = new THREE.BoxGeometry(0.55, 1.25, pierLen - 6);
+    rail.translate(side * (deckW * 0.5 - 0.4), deckY + 1.0, (pierLen - 6) * 0.5);
     rail.rotateY(yaw);
     rail.translate(startX, 0, startZ);
-    colorize(rail, '#988168', 0.02, rng);
+    colorize(rail, '#9c866d', 0.02, rng);
     parts.push(rail);
   }
 
@@ -462,20 +462,20 @@ function buildManhattanPierParts(terrain, parts, rng) {
     const bottomY = Math.min(bedY - 3.5, -2.5);
     const pileH = Math.max(2.5, deckY - 0.3 - bottomY);
 
-    for (const s of [-3.9, 0, 3.9]) {
+    for (const s of [-4.9, 0, 4.9]) {
       const px = cx + perpX * s;
       const pz = cz + perpZ * s;
-      const pile = new THREE.CylinderGeometry(0.32, 0.38, pileH, 6);
+      const pile = new THREE.CylinderGeometry(0.42, 0.48, pileH, 6);
       pile.translate(px, bottomY + pileH * 0.5, pz);
-      colorize(pile, '#433e39', 0.03, rng);
+      colorize(pile, '#3c3732', 0.03, rng);
       parts.push(pile);
     }
 
     // Horizontal cross-cap beneath deck
-    const cap = new THREE.BoxGeometry(deckW + 0.6, 0.55, 0.65);
+    const cap = new THREE.BoxGeometry(deckW + 0.8, 0.68, 0.78);
     cap.rotateY(yaw);
-    cap.translate(cx, deckY - 0.62, cz);
-    colorize(cap, '#594e45', 0.02, rng);
+    cap.translate(cx, deckY - 0.7, cz);
+    colorize(cap, '#544940', 0.02, rng);
     parts.push(cap);
   }
 
@@ -485,69 +485,69 @@ function buildManhattanPierParts(terrain, parts, rng) {
   const endBed = sampleElev(terrain, endX, endZ);
 
   // Widened octagonal pier platform & perimeter pilings under the Roundhouse
-  const apron = new THREE.CylinderGeometry(12.2, 12.2, 1.0, 8);
+  const apron = new THREE.CylinderGeometry(15.6, 15.6, 1.2, 8);
   apron.translate(endX, deckY, endZ);
-  colorize(apron, '#b59c7e', 0.02, rng);
+  colorize(apron, '#c2a989', 0.02, rng);
   parts.push(apron);
 
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU + Math.PI / 8;
-    const px = endX + Math.cos(a) * 10.2;
-    const pz = endZ + Math.sin(a) * 10.2;
+    const px = endX + Math.cos(a) * 13.0;
+    const pz = endZ + Math.sin(a) * 13.0;
     const pBot = Math.min(endBed - 4.0, -3.0);
     const pH = deckY - pBot;
-    const p = new THREE.CylinderGeometry(0.38, 0.44, pH, 6);
+    const p = new THREE.CylinderGeometry(0.46, 0.54, pH, 6);
     p.translate(px, pBot + pH * 0.5, pz);
-    colorize(p, '#403b36', 0.02, rng);
+    colorize(p, '#3a3530', 0.02, rng);
     parts.push(p);
   }
 
   // Roundhouse cream stucco octagonal walls
-  const walls = new THREE.CylinderGeometry(7.9, 8.2, 5.2, 8);
-  walls.translate(endX, deckY + 3.0, endZ);
-  colorize(walls, '#efe6d4', 0.02, rng);
+  const walls = new THREE.CylinderGeometry(10.2, 10.6, 6.6, 8);
+  walls.translate(endX, deckY + 3.8, endZ);
+  colorize(walls, '#f5ecdb', 0.02, rng);
   parts.push(walls);
 
   // Recessed coastal teal-slate window band wrapping the octagon
-  const windows = new THREE.CylinderGeometry(8.18, 8.25, 2.0, 8);
-  windows.translate(endX, deckY + 3.2, endZ);
-  colorize(windows, '#3c5864', 0.02, rng);
+  const windows = new THREE.CylinderGeometry(10.55, 10.65, 2.5, 8);
+  windows.translate(endX, deckY + 4.1, endZ);
+  colorize(windows, '#345260', 0.02, rng);
   parts.push(windows);
 
   // Iconic overhanging terracotta-red octagonal hipped roof
-  const roof = new THREE.ConeGeometry(10.8, 4.4, 8);
-  roof.translate(endX, deckY + 7.45, endZ);
-  colorize(roof, '#c25c3a', 0.03, rng);
+  const roof = new THREE.ConeGeometry(14.0, 5.6, 8);
+  roof.translate(endX, deckY + 9.4, endZ);
+  colorize(roof, '#cc5e3a', 0.03, rng);
   parts.push(roof);
 
   // Small cupola turret + golden lantern housing at the peak & seaward eave
-  const cupola = new THREE.CylinderGeometry(1.5, 1.8, 1.7, 8);
-  cupola.translate(endX, deckY + 9.8, endZ);
-  colorize(cupola, '#f3ead8', 0.02, rng);
+  const cupola = new THREE.CylinderGeometry(2.0, 2.3, 2.2, 8);
+  cupola.translate(endX, deckY + 12.3, endZ);
+  colorize(cupola, '#f6ede0', 0.02, rng);
   parts.push(cupola);
 
-  const cupolaCap = new THREE.ConeGeometry(2.1, 1.15, 8);
-  cupolaCap.translate(endX, deckY + 11.15, endZ);
-  colorize(cupolaCap, '#b45232', 0.02, rng);
+  const cupolaCap = new THREE.ConeGeometry(2.8, 1.5, 8);
+  cupolaCap.translate(endX, deckY + 14.0, endZ);
+  colorize(cupolaCap, '#bc5432', 0.02, rng);
   parts.push(cupolaCap);
 
   // Seaward lamp post projecting out at the very tip of the pier
-  const lampX = endX + dirX * 11.0;
-  const lampZ = endZ + dirZ * 11.0;
-  const lampPost = new THREE.CylinderGeometry(0.16, 0.22, 4.4, 6);
-  lampPost.translate(lampX, deckY + 2.6, lampZ);
+  const lampX = endX + dirX * 14.2;
+  const lampZ = endZ + dirZ * 14.2;
+  const lampPost = new THREE.CylinderGeometry(0.22, 0.28, 5.6, 6);
+  lampPost.translate(lampX, deckY + 3.2, lampZ);
   colorize(lampPost, '#383d42', 0.01, rng);
   parts.push(lampPost);
 
-  const lampGlobe = new THREE.SphereGeometry(0.55, 8, 6);
-  lampGlobe.translate(lampX, deckY + 4.95, lampZ);
-  colorize(lampGlobe, '#ffdf93', 0, rng);
+  const lampGlobe = new THREE.SphereGeometry(0.82, 8, 6);
+  lampGlobe.translate(lampX, deckY + 6.2, lampZ);
+  colorize(lampGlobe, '#ffe399', 0, rng);
   parts.push(lampGlobe);
 
   return {
-    endPos: new THREE.Vector3(endX, deckY + 5.0, endZ),
-    lampPos: new THREE.Vector3(lampX, deckY + 5.1, lampZ),
-    cupolaPos: new THREE.Vector3(endX, deckY + 9.9, endZ),
+    endPos: new THREE.Vector3(endX, deckY + 6.0, endZ),
+    lampPos: new THREE.Vector3(lampX, deckY + 6.4, lampZ),
+    cupolaPos: new THREE.Vector3(endX, deckY + 12.6, endZ),
   };
 }
 
@@ -644,28 +644,28 @@ function buildElSegundoJettyParts(terrain, parts, rng) {
   const startX = shoreX + 18;
   const startZ = raw.z;
 
-  // Extends ~175m WSW from the real El Segundo shoreline into the surf
-  const jettyLen = 175;
+  // Extends ~225m WSW from the real El Segundo shoreline into the breaking surf
+  const jettyLen = 225;
   const dirX = -0.946;
   const dirZ = 0.324;
   const perpX = -dirZ;
   const perpZ = dirX;
 
-  const rockColors = ['#534f49', '#6b6256', '#46433e', '#766b5d'];
-  const rockCount = 58;
+  const rockColors = ['#47433e', '#5e564b', '#3b3935', '#6a6054'];
+  const rockCount = 68;
 
   for (let i = 0; i < rockCount; i++) {
     const frac = i / (rockCount - 1);
     const along = frac * jettyLen;
-    const widthSpread = (1.0 - frac * 0.25) * 6.5;
+    const widthSpread = (1.0 - frac * 0.22) * 9.2;
     const sideOff = (rng() - 0.5) * 2.0 * widthSpread;
 
     const rx = startX + dirX * along + perpX * sideOff;
     const rz = startZ + dirZ * along + perpZ * sideOff;
     const bedY = sampleElev(terrain, rx, rz);
-    const crestY = Math.max(bedY + 1.5, lerp(3.4, 2.2, frac) - Math.abs(sideOff) * 0.22);
-    const radius = lerp(3.6, 2.7, frac) * (0.78 + rng() * 0.45);
-    const rockH = Math.max(2.6, crestY - Math.min(bedY - 2.0, -2.5));
+    const crestY = Math.max(bedY + 2.0, lerp(4.6, 3.0, frac) - Math.abs(sideOff) * 0.20);
+    const radius = lerp(4.6, 3.5, frac) * (0.80 + rng() * 0.42);
+    const rockH = Math.max(3.2, crestY - Math.min(bedY - 2.2, -2.8));
 
     const rock = new THREE.DodecahedronGeometry(radius, 0);
     rock.scale(1.15, rockH / (radius * 1.8), 0.95);
@@ -1293,16 +1293,16 @@ function createDunesEcosystem(terrain, quality, rng) {
 
   // 1. Coastal buckwheat shrubs (soft mounded multi-lobe tuft geometry)
   const shrubParts = [];
-  const mainMound = new THREE.DodecahedronGeometry(1.55, 1);
-  mainMound.scale(1.25, 0.68, 1.15);
-  mainMound.translate(0, 0.55, 0);
+  const mainMound = new THREE.DodecahedronGeometry(1.45, 0);
+  mainMound.scale(1.35, 0.42, 1.2);
+  mainMound.translate(0, 0.28, 0);
   colorize(mainMound, '#ffffff');
   shrubParts.push(mainMound);
 
   const sideMound = new THREE.DodecahedronGeometry(1.05, 0);
-  sideMound.scale(1.1, 0.65, 1.0);
-  sideMound.translate(1.05, 0.42, 0.55);
-  colorize(sideMound, '#f4ebe8');
+  sideMound.scale(1.2, 0.38, 1.05);
+  sideMound.translate(0.95, 0.22, 0.55);
+  colorize(sideMound, '#ece8de');
   shrubParts.push(sideMound);
 
   const shrubGeom = mergeGeometries(shrubParts);
@@ -1311,11 +1311,11 @@ function createDunesEcosystem(terrain, quality, rng) {
   buckwheatMesh.name = 'coastalBuckwheat';
 
   const palette = [
-    new THREE.Color('#c2827c'), // dusty rose buckwheat bloom
-    new THREE.Color('#cf978e'), // pale rose-terracotta bloom
-    new THREE.Color('#7f9177'), // coastal sage
-    new THREE.Color('#6c7d66'), // deep dune sage
-    new THREE.Color('#a88777'), // weathered buckwheat umbel
+    new THREE.Color('#8a987e'), // silvery coastal sage
+    new THREE.Color('#77876f'), // dusty dune sage
+    new THREE.Color('#b69e94'), // pale dusty heather buckwheat bloom
+    new THREE.Color('#9e957d'), // dry coastal grass-ochre
+    new THREE.Color('#c2ada0'), // sun-bleached buckwheat umbel
   ];
 
   const dummy = new THREE.Object3D();
@@ -1332,10 +1332,10 @@ function createDunesEcosystem(terrain, quality, rng) {
     const sz = center.z + lx * Math.sin(rot) + lz * Math.cos(rot);
     const sy = sampleElev(terrain, sx, sz);
 
-    const sc = 0.9 + rng() * 1.35;
-    dummy.position.set(sx, sy - 0.15, sz);
+    const sc = 0.8 + rng() * 1.15;
+    dummy.position.set(sx, sy - 0.12, sz);
     dummy.rotation.set(0, rng() * TAU, 0);
-    dummy.scale.set(sc, sc * (0.8 + rng() * 0.4), sc);
+    dummy.scale.set(sc, sc * (0.65 + rng() * 0.35), sc);
     dummy.updateMatrix();
     buckwheatMesh.setMatrixAt(i, dummy.matrix);
     buckwheatMesh.setColorAt(i, palette[i % palette.length]);
@@ -1643,51 +1643,51 @@ export function createLandmarks(scene, terrain, quality = 'full') {
     return [
       {
         id: 'pier',
-        text: 'The lamp at the end of Manhattan Beach Pier.',
+        text: 'Manhattan Beach Pier. The lamp at the end is on.',
         pos: pierInfo.lampPos,
-        radius: 360,
+        radius: 380,
       },
       {
         id: 'pelicans',
-        text: 'Brown pelicans skimming the trough\u2014easy to fall in behind.',
+        text: 'Pelicans, low over the water. You could join them.',
         pos: pelicans.getCenter(),
-        radius: 220,
+        radius: 230,
       },
       {
         id: 'whale',
-        text: 'A gray whale breathing out past the shelf.',
+        text: 'A spout, far out past the shelf.',
         pos: whalePos,
-        radius: 480 + whaleSpoutStrength * 140,
+        radius: 500 + whaleSpoutStrength * 140,
       },
       {
         id: 'kite',
-        text: 'A kite pulling hard on the afternoon breeze.',
+        text: 'A kite, tugging hard on the sea breeze.',
         pos: kite.getPos(),
         radius: 270,
       },
       {
         id: 'planes',
-        text: 'Out of LAX, climbing west over the bay.',
+        text: 'Out of the airport, climbing west over the bay.',
         pos: null, // Computed dynamically from nearest jet
         radius: 560,
       },
       {
         id: 'fire',
-        text: 'Woodsmoke from a fire pit on Dockweiler Beach.',
+        text: 'Woodsmoke from a fire on Dockweiler Beach.',
         pos: firePos,
-        radius: 290,
+        radius: 300,
       },
       {
         id: 'dunes',
-        text: 'The dunes where the El Segundo blue butterflies live.',
+        text: 'The dunes where the blue butterflies live.',
         pos: dunes.centerPos,
-        radius: 340,
+        radius: 350,
       },
       {
         id: 'porch',
         text: 'One porch light on the hill, always left on.',
         pos: porchInfo.lightPos,
-        radius: 290,
+        radius: 300,
       },
     ];
   }

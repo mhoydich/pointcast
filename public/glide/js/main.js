@@ -19,7 +19,11 @@ const forceNoWebGL = params.get('nowebgl') === '1';
 
 const canvas = document.getElementById('glide-canvas');
 const openingEl = document.getElementById('opening');
+const openingPlaceTimeEl = document.getElementById('opening-place-time');
 const cueEl = document.getElementById('cue');
+const aboutBtn = document.getElementById('about-btn');
+const aboutBackdrop = document.getElementById('about-backdrop');
+const aboutCloseBtn = document.getElementById('about-close');
 const soundBtn = document.getElementById('sound-btn');
 const soundLabel = document.getElementById('sound-label');
 const scrubberEl = document.getElementById('scrubber');
@@ -32,6 +36,7 @@ function showFallback() {
   if (fallbackEl) fallbackEl.hidden = false;
   if (canvas) canvas.style.display = 'none';
   if (openingEl) openingEl.style.display = 'none';
+  if (aboutBtn) aboutBtn.style.display = 'none';
   if (soundBtn) soundBtn.style.display = 'none';
   const sw = document.getElementById('scrubber-wrap');
   if (sw) sw.style.display = 'none';
@@ -67,7 +72,7 @@ function detectQuality(renderer) {
   return 'full';
 }
 
-function formatElSegundoTime(date) {
+function formatElSegundoPlaceTime(date) {
   try {
     const str = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/Los_Angeles',
@@ -75,7 +80,7 @@ function formatElSegundoTime(date) {
       minute: '2-digit',
       hour12: true,
     }).format(date);
-    return `${str.toLowerCase()} — El Segundo`;
+    return `El Segundo, ${str.toLowerCase()}`;
   } catch {
     return 'El Segundo';
   }
@@ -91,97 +96,138 @@ function parseForcedDate() {
   if (!tParam) return null;
   const now = new Date();
   const sunset = getSunsetUtc(now);
-  if (tParam === 'sunset') return new Date(sunset.getTime() - 12 * 60 * 1000);
+  if (tParam === 'sunset') return new Date(sunset.getTime() - 17 * 60 * 1000); // ~4:30 pm golden light
   if (tParam === 'dusk') return new Date(sunset.getTime() + 18 * 60 * 1000);
   if (tParam === 'night') return new Date(sunset.getTime() + 140 * 60 * 1000);
-  if (tParam === 'noon') return new Date(sunset.getTime() - 5 * 60 * 60 * 1000);
-  if (tParam === 'dawn') return new Date(sunset.getTime() - 10 * 60 * 60 * 1000);
+  if (tParam === '2am') return new Date(sunset.getTime() + 9.2 * 60 * 60 * 1000);
+  if (tParam === 'noon') return new Date(sunset.getTime() - 4.8 * 60 * 60 * 1000);
+  if (tParam === 'dawn') return new Date(sunset.getTime() - 9.8 * 60 * 60 * 1000);
   const m = /^sunset([+-]\d+(?:\.\d+)?)$/.exec(tParam);
   if (m) return new Date(sunset.getTime() + parseFloat(m[1]) * 60 * 1000);
   return null;
 }
 
+function smoothstep(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
 // ============================================================================
-// FILM & STILL CHOREOGRAPHY (Palos Verdes -> El Segundo, last 30 min to sunset)
+// FILM & STILL CHOREOGRAPHY
+// 20 seconds: Palos Verdes to El Segundo, last half hour before sunset (~4:17 -> 4:47 pm),
+// with the final 3.8 seconds holding on a serene golden vista while the gull glides on
+// and the coastal soundscape fades gently by itself.
 // ============================================================================
 function createFilmChoreography(terrain) {
-  // Smooth coastal spline from Palos Verdes headland -> Manhattan Beach Pier -> El Segundo Jetty -> Dockweiler Bluff -> Blue Butterfly Dunes
-  const shorePV = terrain.findShoreX(10400, 0.85);
+  const shorePV = terrain.findShoreX(10200, 0.85);
+  const shoreRedondo = terrain.findShoreX(6800, 0.85);
   const shorePier = terrain.findShoreX(3904, 0.85);
   const shoreJetty = terrain.findShoreX(887, 0.85);
   const shoreFire = terrain.findShoreX(-921, 0.85);
   const shoreDunes = terrain.findShoreX(-2474, 0.85);
 
   const waypoints = [
-    new THREE.Vector3(shorePV - 520, 152, 10600),     // 0.00: Palos Verdes northern cliffs, Catalina in haze
-    new THREE.Vector3(shorePier - 980, 108, 6900),    // 0.20: Sweeping across Redondo/Hermosa shallows
-    new THREE.Vector3(shorePier - 620, 74, 3820),     // 0.42: Gliding past Manhattan Beach Pier & golden lamp
-    new THREE.Vector3(shoreJetty - 520, 62, 1050),    // 0.62: Skimming El Segundo Jetty & pelicans in surf trough
-    new THREE.Vector3(shoreFire - 360, 76, -820),     // 0.82: Riding El Segundo bluff lift past Dockweiler fire & town lights
-    new THREE.Vector3(shoreDunes - 260, 72, -2380),   // 1.00: Reaching El Segundo blue butterfly dunes at sunset
+    new THREE.Vector3(shorePV - 280, 178, 10200),     // 0.00: Tall Palos Verdes cliffs sloping to sea
+    new THREE.Vector3(shoreRedondo - 340, 118, 6800), // 0.22: Sweeping north over Redondo/Hermosa surf
+    new THREE.Vector3(shorePier - 295, 62, 3960),     // 0.44: Passing right beside Manhattan Beach Pier & Roundhouse lamp
+    new THREE.Vector3(shoreJetty - 210, 62, 920),     // 0.65: Skimming El Segundo Jetty & surf pelicans
+    new THREE.Vector3(shoreFire - 165, 76, -860),     // 0.83: Riding El Segundo bluff beside Dockweiler beach fire & town
+    new THREE.Vector3(shoreDunes - 125, 82, -2380),   // 1.00: Gliding on toward the dunes & Malibu in golden light
   ];
   const gullCurve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.45);
-
   const baseSunset = getSunsetUtc(new Date('2026-12-26T20:00:00Z'));
 
-  function evaluate(tSec, duration = 20.0) {
-    const u = Math.max(0, Math.min(1, tSec / duration));
-    // Smooth ease so motion is ALREADY alive at t=0 and settles poetically at t=20
-    const s = u;
-    const gullPos = gullCurve.getPoint(s);
-    const lookAheadS = Math.min(1, s + 0.032);
-    const aheadPos = gullCurve.getPoint(lookAheadS);
+  // Compute the held final camera anchor at tHold = 16.2s (uHold = 0.81)
+  const HOLD_START = 16.2;
+  function getTrackingFrame(u, tSec) {
+    const gullPos = gullCurve.getPoint(u);
+    const lookAheadU = Math.min(1, u + 0.032);
+    const aheadPos = gullCurve.getPoint(lookAheadU);
     const tangent = aheadPos.clone().sub(gullPos).normalize();
     const heading = Math.atan2(tangent.x, -tangent.z);
 
-    // Subtle graceful banking into curves
-    const sPrev = Math.max(0, s - 0.025);
-    const prevTan = gullCurve.getPoint(s).sub(gullCurve.getPoint(sPrev)).normalize();
+    const prevU = Math.max(0, u - 0.024);
+    const prevTan = gullCurve.getPoint(u).sub(gullCurve.getPoint(prevU)).normalize();
     const crossY = prevTan.x * tangent.z - prevTan.z * tangent.x;
-    const bank = Math.max(-0.34, Math.min(0.34, crossY * 14.0 + Math.sin(tSec * 0.55) * 0.07));
+    const bank = Math.max(-0.30, Math.min(0.30, crossY * 14.0 + Math.sin(tSec * 0.62) * 0.07));
 
-    // Three gentle graceful flaps across the 20s film (first one at t=0.45s -> immediate life in first second!)
-    const flapTimes = [0.35, 6.4, 13.6];
-    let flapPhase = 0;
-    for (const ft of flapTimes) {
-      const dtF = tSec - ft;
-      if (dtF >= 0 && dtF <= 0.92) {
-        flapPhase = dtF / 0.92;
-        break;
-      }
-    }
+    gullPos.y += Math.sin(tSec * 0.46) * 2.8;
 
-    // Gentle swoop elevation modulation for breathing flight feel
-    gullPos.y += Math.sin(tSec * 0.42) * 3.5;
-
-    // Camera glides poetically behind and slightly right-above the gull so both the coastal bluff/landmarks AND the sunset ocean horizon compose together!
-    const backDist = 11.5;
-    const rightOffset = 3.2 - Math.sin(u * Math.PI) * 1.6;
+    const backDist = 9.4;
     const rightVec = new THREE.Vector3(Math.cos(heading), 0, Math.sin(heading));
     const camPos = gullPos
       .clone()
       .addScaledVector(tangent, -backDist)
-      .addScaledVector(rightVec, rightOffset);
-    camPos.y += 3.1;
+      .addScaledVector(rightVec, -2.2);
+    camPos.y += 2.4;
 
-    // Look ahead and gently ocean-ward toward the sunset glow as we reach El Segundo
+    const coastBias = 28 + Math.sin(u * Math.PI) * 26;
     const lookAt = gullPos
       .clone()
-      .addScaledVector(tangent, 120)
-      .addScaledVector(rightVec, -18 - u * 26);
-    lookAt.y -= 6.5 - u * 4.0;
+      .addScaledVector(tangent, 165)
+      .addScaledVector(rightVec, coastBias);
+    lookAt.y -= 5.0 - u * 2.5;
 
-    // Last half hour before sunset: sunset - 30 min -> sunset + 1 min
-    const minsBeforeSunset = 30.0 * (1.0 - u) - 1.0 * u;
+    return { gullPos, heading, bank, camPos, lookAt, tangent, rightVec };
+  }
+
+  const holdAnchor = getTrackingFrame(HOLD_START / 20.0, HOLD_START);
+
+  function evaluate(tSec, duration = 20.0) {
+    const u = Math.max(0, Math.min(1, tSec / duration));
+    const track = getTrackingFrame(u, tSec);
+
+    // Three graceful flaps (first immediately at t=0.25s for motion in the first second!)
+    const flapTimes = [0.25, 6.2, 13.0];
+    let flapPhase = 0;
+    for (const ft of flapTimes) {
+      const dtF = tSec - ft;
+      if (dtF >= 0 && dtF <= 0.90) {
+        flapPhase = dtF / 0.90;
+        break;
+      }
+    }
+
+    // Smoothly settle camera into a serene 3.8-second held composition over El Segundo from t=16.2..20.0s,
+    // while the gull continues gliding calmly away into the sunset mist so sound can fade by itself!
+    let camPos = track.camPos;
+    let lookAt = track.lookAt;
+    if (tSec > HOLD_START - 0.8) {
+      const holdBlend = smoothstep(HOLD_START - 0.8, HOLD_START + 0.6, tSec);
+      const holdAge = Math.max(0, tSec - HOLD_START);
+      // Tiny imperceptible breathing drift (only ~1.2m/s) so the held painting feels alive, not frozen
+      const heldCam = holdAnchor.camPos
+        .clone()
+        .addScaledVector(holdAnchor.tangent, holdAge * 1.4);
+      const heldLook = holdAnchor.lookAt
+        .clone()
+        .addScaledVector(holdAnchor.tangent, holdAge * 4.0);
+      camPos = track.camPos.clone().lerp(heldCam, holdBlend);
+      lookAt = track.lookAt.clone().lerp(heldLook, holdBlend);
+    }
+
+    // Last half hour before sunset (~4:17 pm -> ~4:47 pm PST), keeping luminous golden 4:30 pm light!
+    // Slow light progression slightly during the held ending so the golden glow lingers like a painting.
+    const lightU = tSec <= HOLD_START ? (tSec / HOLD_START) * 0.88 : 0.88 + ((tSec - HOLD_START) / (duration - HOLD_START)) * 0.12;
+    const minsBeforeSunset = 29.0 * (1.0 - lightU) + 2.0 * lightU;
     const skyDate = new Date(baseSunset.getTime() - minsBeforeSunset * 60 * 1000);
 
-    // Title card envelope (5 words: "Glide" / "El Segundo, right now"), visible 0.5s .. 5.2s
+    // Title card (5 words: "Glide" / "El Segundo, 4:30 pm"), upper-left safe zone, visible 0.35s .. 4.9s
     let titleOpacity = 0;
-    if (tSec > 0.4 && tSec < 1.4) titleOpacity = (tSec - 0.4) / 1.0;
-    else if (tSec >= 1.4 && tSec <= 4.0) titleOpacity = 1.0;
-    else if (tSec > 4.0 && tSec < 5.2) titleOpacity = 1.0 - (tSec - 4.0) / 1.2;
+    if (tSec > 0.35 && tSec < 1.25) titleOpacity = (tSec - 0.35) / 0.9;
+    else if (tSec >= 1.25 && tSec <= 3.8) titleOpacity = 1.0;
+    else if (tSec > 3.8 && tSec < 4.9) titleOpacity = 1.0 - (tSec - 3.8) / 1.1;
 
-    return { gullPos, heading, bank, flapPhase, camPos, lookAt, skyDate, titleOpacity };
+    return {
+      gullPos: track.gullPos,
+      heading: track.heading,
+      bank: track.bank,
+      flapPhase,
+      camPos,
+      lookAt,
+      skyDate,
+      titleOpacity,
+    };
   }
 
   return { evaluate, baseSunset };
@@ -237,7 +283,7 @@ async function boot() {
     130000
   );
 
-  // Subtle ambient + directional lighting for standard-material landmarks & gull
+  // Ambient + directional lights for standard-material landmarks
   const hemiLight = new THREE.HemisphereLight('#a8bdd4', '#6c5a4d', 0.95);
   scene.add(hemiLight);
   const sunDirLight = new THREE.DirectionalLight('#ffd3a0', 1.35);
@@ -251,7 +297,6 @@ async function boot() {
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     camera.aspect = w / Math.max(1, h);
-    // Slightly wider vertical framing on narrow portrait phones so horizon & coast feel expansive
     camera.fov = isFilmMode ? 52 : w < h ? 60 : 52;
     camera.updateProjectionMatrix();
   }
@@ -290,7 +335,6 @@ async function boot() {
       Object.assign(targetConditions, live);
     });
   } else {
-    // Film & hero stills: serene clear golden sunset evening with gentle onshore sea breeze & clear Catalina visibility
     targetConditions.tideM = 0.88;
     targetConditions.windSpeedMs = 4.8;
     targetConditions.windFromDeg = 256;
@@ -312,7 +356,7 @@ async function boot() {
       scrubberEl.setAttribute('aria-valuenow', timeOffsetHours.toFixed(1));
       scrubberEl.setAttribute(
         'aria-valuetext',
-        Math.abs(timeOffsetHours) < 0.08 ? 'Right now' : formatElSegundoTime(activeDate)
+        Math.abs(timeOffsetHours) < 0.08 ? 'Right now' : formatElSegundoPlaceTime(activeDate)
       );
       scrubberEl.classList.toggle('dragging', isScrubbing || keyScrubDir !== 0);
     }
@@ -320,10 +364,36 @@ async function boot() {
       const show = isScrubbing || keyScrubDir !== 0 || Math.abs(timeOffsetHours) > 0.15;
       timeReadoutEl.classList.toggle('active', show);
       if (show) {
-        timeReadoutEl.textContent = formatElSegundoTime(activeDate);
+        timeReadoutEl.textContent = formatElSegundoPlaceTime(activeDate);
       }
     }
   }
+
+  // "about" quiet archival paper sheet
+  let aboutOpen = false;
+  function setAboutOpen(next) {
+    aboutOpen = next;
+    if (aboutBackdrop) aboutBackdrop.hidden = !next;
+    if (aboutBtn) aboutBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    if (next) {
+      dismissOpening();
+      aboutCloseBtn?.focus();
+    } else {
+      aboutBtn?.focus();
+    }
+  }
+
+  aboutBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setAboutOpen(!aboutOpen);
+  });
+  aboutCloseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setAboutOpen(false);
+  });
+  aboutBackdrop?.addEventListener('click', (e) => {
+    if (e.target === aboutBackdrop) setAboutOpen(false);
+  });
 
   // Sound state & button
   let userMutedExplicitly = false;
@@ -334,7 +404,7 @@ async function boot() {
       soundBtn.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
     }
     if (soundLabel) {
-      soundLabel.textContent = on ? 'Sound on' : 'Sound off';
+      soundLabel.textContent = on ? 'sound on' : 'sound off';
     }
   }
 
@@ -361,16 +431,23 @@ async function boot() {
     syncSoundButton();
   });
 
-  // Opening title fade helper
+  // Opening where-and-when line ("El Segundo, 4:42 pm") — fades quietly, leaving nothing until you come across something
+  const initialDate = forcedBaseDate || new Date();
+  if (openingPlaceTimeEl) {
+    openingPlaceTimeEl.textContent = formatElSegundoPlaceTime(initialDate);
+  }
   let openingDismissed = false;
+  let openingDismissedAt = -1;
   function dismissOpening() {
     if (openingDismissed) return;
     openingDismissed = true;
+    openingDismissedAt = elapsed;
     openingEl?.classList.add('faded');
   }
   if (!isFilmMode && !stillPreset) {
-    setTimeout(dismissOpening, 6200);
-  } else if (stillPreset) {
+    setTimeout(dismissOpening, 4200);
+  } else {
+    openingDismissed = true;
     openingEl?.classList.add('faded');
   }
 
@@ -384,7 +461,7 @@ async function boot() {
   let pointerPitch = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (isFilmMode) return;
+    if (isFilmMode || aboutOpen) return;
     dismissOpening();
     unlockAudioOnGesture();
     dragPointerId = e.pointerId;
@@ -404,7 +481,6 @@ async function boot() {
     if (Math.hypot(dx, dy) > 12) dragMoved = true;
     const span = Math.max(90, Math.min(window.innerWidth, window.innerHeight) * 0.24);
     pointerTurn = Math.max(-1, Math.min(1, dx / span));
-    // Dragging thumb down pulls nose up gently (like a kite / glider); dragging up dives gently
     pointerPitch = Math.max(-1, Math.min(1, dy / span));
   });
 
@@ -432,6 +508,7 @@ async function boot() {
 
   scrubberEl?.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    if (aboutOpen) setAboutOpen(false);
     dismissOpening();
     unlockAudioOnGesture();
     scrubPointerId = e.pointerId;
@@ -453,13 +530,20 @@ async function boot() {
   scrubberEl?.addEventListener('pointerup', endScrub);
   scrubberEl?.addEventListener('pointercancel', endScrub);
 
-  // Keyboard controls (standalone keyboard playability!)
+  // Keyboard controls (full standalone keyboard playability!)
   const keys = new Set();
   window.addEventListener('keydown', (e) => {
     if (isFilmMode) return;
     const code = e.code;
-    const onScrubber = document.activeElement === scrubberEl;
 
+    if (code === 'Escape' && aboutOpen) {
+      e.preventDefault();
+      setAboutOpen(false);
+      return;
+    }
+    if (aboutOpen) return;
+
+    const onScrubber = document.activeElement === scrubberEl;
     if (onScrubber && (code === 'ArrowLeft' || code === 'ArrowRight')) {
       e.preventDefault();
       dismissOpening();
@@ -534,6 +618,9 @@ async function boot() {
 
   document.addEventListener('visibilitychange', () => {
     tabHidden = document.hidden;
+    if (window.__GLIDE_STATS__) {
+      window.__GLIDE_STATS__.tabHidden = tabHidden;
+    }
     if (tabHidden) {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
@@ -549,12 +636,10 @@ async function boot() {
     }
   });
 
-  // Cache star calculations every ~15s of sky time so we don't recompute 175 trig ops every single frame
   let lastStarDateMs = -Infinity;
   let cachedStars = [];
 
   function stepScene(dt, elapsedSec, skyDate, filmTime = null) {
-    // Smoothly blend live weather & tide into current conditions
     const blend = Math.min(1, dt * 1.4);
     conditions.tideM += (targetConditions.tideM - conditions.tideM) * blend;
     conditions.windSpeedMs += (targetConditions.windSpeedMs - conditions.windSpeedMs) * blend;
@@ -572,17 +657,20 @@ async function boot() {
       lastStarDateMs = skyDate.getTime();
     }
 
-    // Update Three.js lights for standard-material landmarks & gull
+    // Update Three.js lights for standard-material landmarks
     hemiLight.color.set(palette.ambientSkyColor);
     hemiLight.groundColor.set(palette.ambientGroundColor);
-    hemiLight.intensity = 0.72 + Math.max(0, Math.min(0.45, (sunAltDeg + 6) / 35));
+    hemiLight.intensity = 0.78 + Math.max(0, Math.min(0.45, (sunAltDeg + 6) / 35));
     sunDirLight.color.set(palette.sunLightColor);
-    sunDirLight.intensity = Math.max(0.16, palette.sunIntensity * 0.62);
+    sunDirLight.intensity = Math.max(0.18, palette.sunIntensity * 0.65);
     sunDirLight.position.set(
       sunPos.direction[0] * 1000,
       Math.max(40, sunPos.direction[1] * 1000),
       sunPos.direction[2] * 1000
     );
+
+    // Keep the sunlit gouache gull catching the live sun & coastal sky
+    flight.gull.updateLight({ sunDir: sunPos.direction, palette });
 
     world.updateAtmosphere({
       time: elapsedSec,
@@ -598,7 +686,6 @@ async function boot() {
       pixelRatio: renderer.getPixelRatio(),
     });
 
-    // Combine touch/mouse + keyboard steer
     const kbTurn =
       (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) -
       (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
@@ -634,7 +721,9 @@ async function boot() {
     });
 
     if (!isFilmMode && !stillPreset) {
-      const cue = openingDismissed ? landmarks.getActiveCue(fState.pos, elapsedSec) : null;
+      // Nothing on screen until the opening place/time has cleanly faded, then at most one quiet line at a time
+      const openingClear = openingDismissed && (elapsedSec - openingDismissedAt) > 0.85;
+      const cue = openingClear && !aboutOpen ? landmarks.getActiveCue(fState.pos, elapsedSec) : null;
       if (cue && cue.opacity > 0.02) {
         if (cueEl.textContent !== cue.text) cueEl.textContent = cue.text;
         cueEl.classList.add('visible');
@@ -662,7 +751,6 @@ async function boot() {
 
     renderer.render(scene, camera);
 
-    // Expose live metrics for automated performance & QA testing
     window.__GLIDE_STATS__ = {
       webgl: true,
       fallback: false,
@@ -686,16 +774,15 @@ async function boot() {
       sunAltDeg: Math.round(sunAltDeg * 10) / 10,
       skyIso: skyDate.toISOString(),
       soundOn: audio.isUnlocked() && !audio.isMuted(),
+      aboutOpen,
       tabHidden,
     };
   }
 
-  // Deterministic hero still presets (?still=share or ?still=tall) or film mode (?film=1)
   const filmChoreo = createFilmChoreography(terrain);
 
   if (stillPreset) {
-    // Frame the quintessential California gouache sunset view: gull gliding along the El Segundo bluff past Manhattan Pier & Dockweiler toward golden sunset & Palos Verdes/Catalina!
-    const tHero = stillPreset === 'tall' ? 11.4 : 13.8;
+    const tHero = stillPreset === 'tall' ? 8.2 : 12.6;
     const frame = filmChoreo.evaluate(tHero, 20.0);
     flight.setCameraOverride(
       frame.camPos,
@@ -703,9 +790,8 @@ async function boot() {
       frame.gullPos,
       frame.heading,
       frame.bank,
-      0.22
+      stillPreset === 'tall' ? 0.18 : 0.24
     );
-    // Warm up 2 steps so dynamic landmarks settle cleanly
     stepScene(0.033, tHero, frame.skyDate, tHero);
     stepScene(0.033, tHero, frame.skyDate, tHero);
     window.__GLIDE_READY__ = true;
@@ -713,7 +799,6 @@ async function boot() {
   }
 
   if (isFilmMode) {
-    // Exposed deterministic frame-by-frame renderer for 1080x1920 30fps film
     window.__GLIDE_FILM__ = {
       renderFrame(frameIdx, totalFrames = 600, fps = 30) {
         const tSec = frameIdx / fps;
@@ -731,14 +816,29 @@ async function boot() {
           triangles: renderer.info.render.triangles,
         };
       },
+      renderCustomView({ camPos, lookAt, gullPos, heading = 0, bank = 0, flapPhase = 0, skyIso, simTime = 10 }) {
+        if (filmTitleEl) filmTitleEl.style.opacity = '0';
+        flight.setCameraOverride(
+          new THREE.Vector3(...camPos),
+          new THREE.Vector3(...lookAt),
+          new THREE.Vector3(...gullPos),
+          heading,
+          bank,
+          flapPhase
+        );
+        const d = skyIso ? new Date(skyIso) : filmChoreo.baseSunset;
+        stepScene(0.033, simTime, d, simTime);
+        stepScene(0.033, simTime, d, simTime);
+        return { positions: landmarks.positions, stats: window.__GLIDE_STATS__ };
+      },
+      positions: landmarks.positions,
+      baseSunsetIso: filmChoreo.baseSunset.toISOString(),
     };
-    // Render frame 0 immediately
     window.__GLIDE_FILM__.renderFrame(0, 600, 30);
     window.__GLIDE_READY__ = true;
     return;
   }
 
-  // Normal interactive real-time loop
   function tick(nowMs) {
     if (tabHidden) {
       rafId = null;
@@ -748,7 +848,6 @@ async function boot() {
     lastFrameMs = nowMs;
     elapsed += dt;
 
-    // Keyboard time scrubbing or smooth spring-back to now when released
     if (keyScrubDir !== 0) {
       timeOffsetHours = Math.max(-12, Math.min(12, timeOffsetHours + keyScrubDir * dt * 3.8));
     } else if (!isScrubbing && Math.abs(timeOffsetHours) > 0.002) {
@@ -764,8 +863,6 @@ async function boot() {
     rafId = requestAnimationFrame(tick);
   }
 
-  // Paint frame 1 immediately!
-  const initialDate = forcedBaseDate || new Date();
   updateScrubberUI(initialDate);
   stepScene(0.016, 0.016, initialDate, null);
   window.__GLIDE_READY__ = true;
