@@ -330,7 +330,7 @@ if(!clip)return
 D.inert=true;F.textContent='loading'
 try{
 await all()
-if(months.slice(1,13).some((_,i)=>!imgs[i]))return fresh(),I.textContent='a painting is missing. try again.'
+if(months.slice(1,13).some((_,i)=>!imgs[i+1]))return fresh(),I.textContent='a painting is missing. try again.'
 let r=await movie({...opt,seconds:13,sound:sound(48000),draw:(c,t)=>CALENDAR.draw(c,t,1080,1920),onProgress:p=>F.textContent=Math.round(100*p)+'%'})
 file=new File([r.blob],'calendar.mp4',{type:'video/mp4'});F.textContent='send the video'
 }catch{fresh();I.textContent='try the link instead.'}
