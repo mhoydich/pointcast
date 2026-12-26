@@ -1,0 +1,28 @@
+# 4. Mend (afternoon)
+
+**The one thing:** put a broken bowl back together, and hold each piece still while the gold sets. It rings differently at the end.
+
+**The place.** A low table by a window at about four in the afternoon. Old dark wood, nearly black, waxed, with grain you can feel. Warm low sun from a paned window out of the picture, high on the left, so a soft slanting window shape lies across the table and climbs the far wall, which is plain clay plaster in deep shade. On the table: a tea bowl in five pieces. The largest, with the foot and most of the wall, stands upright; four shards lie around it where they fell, inside faces and outside faces showing.
+
+**The bowl.** Thrown by hand and not quite round: 12.4 cm across the rim, 7.6 cm high, a small foot ring, walls 4 to 6 mm, a lip that rises and falls by 2 mm. Glaze: a soft celadon-grey, thick where it pooled inside and at a few runs outside, thin and iron-brown at the rim, a fine crackle in it, stopping short of the foot in an uneven line, bare stoneware below. The broken edges are raw: pale, sandy, sharp-lit.
+
+**Camera.** Sitting at the table, looking down about 34 degrees, long lens (vertical field about 26 degrees). Tall: bowl in the upper middle, about 62% of the width, shards on the table around and below it but clear of the words. Wide: bowl right of centre, shards to its left and front.
+
+**Building it.** One idea that works: define the bowl as a profile curve spun around with a little wobble, inside and outside surface, parameters angle and height. Cut it with four or five jagged lines in that (angle, height) space, meeting at one impact point near the rim. Each piece is the same surface with everything outside its own outline cut away, plus a strip of wall joining inside to outside along its outline (real thickness, rough normals). The pieces then fit exactly, because they came from the same cut. The gold is a rounded, slightly uneven bead along the shared outline, inside and out, drawn only as far as it has run.
+
+**Gold.** Real gold, laid on lacquer: not chrome, not yellow paint. Base colour about (1.0, .78, .34) as reflectance, roughness .22 to .38 varying along the line, tiny brush drags, edges where red-brown lacquer shows by a hair. It lives by what it reflects: build a small honest environment (the bright window with its bars, warm wall, dark room, dark table) and let the seams pick up the window as the bowl turns. Same environment, dimmer and blurrier, for the glaze, with proper Fresnel.
+
+**What happens.**
+- Start: `S.words.start`. Tapping the big piece: a dull, short clack, the piece rocks by a hair, `lines.dull` for 4 s, then `lines.find`. (If they go straight for a shard, that's fine, skip ahead.)
+- Shards: press one and it lifts off the table (its shadow slides away and softens), following the finger with weight, turning by itself toward the way it needs to face as it nears the bowl. Any order that has something to join to. When it is within about 2 cm of home it draws itself in, slowly at the end, and seats with one small ceramic tick, S.buzz(10). `lines.hold`.
+- Holding: while the finger stays down, gold runs along the seams from the point nearest the finger, both ways, like something liquid that knows where to go: quick at first, slowing, 3.4 s to fill everything that piece touches. Lift early and it stops where it is, still wet-looking; hold again anywhere on the piece to go on. When it closes, it settles from liquid bright to a softer set, S.buzz(6), and the next of `lines.next` shows for 3 s.
+- A shard let go away from the bowl goes gently back to the table.
+- After the second piece, `lines.tap` once: the sound has opened a little. Tapping always works.
+- When all are set: the sun outside comes a little lower and warmer over 6 s. `lines.tap`. The tap rings, long. When it has rung 4 s: `lines.end`, then 6 s later `lines.turn`, and S.done(). Dragging sideways on the bowl now turns it on the table, with weight, and it can be tapped as often as they like. The Again button says "Break it again": the bowl gives one bright crack, the pieces slip apart and slide to new places on the table (different cuts every time, from a new seed), slowly enough to be sad rather than violent.
+- Keys: left and right choose a piece (say which by a slight lift), `hand` held brings it home and holds it while the gold runs; with the bowl whole, left and right turn it and `hand` taps it.
+
+**Colour.** Table #1b120d to #3a2718 in the light, wall #3b3229, glaze #a9b5a2 with #7d8f82 where thick, iron rim #6b4327, clay #c9ab86, sun #ffcf8e. Words `S.ink('#f2e6d2', '18,12,8')`.
+
+**Sound.** The bowl is a set of modes, and the mend changes it for real. Whole bowl: about 742 Hz with a partner 3.1 Hz away (it isn't quite round, so it beats), then ratios near 2.71, 5.05, 8.0, with decays 4.6, 2.6, 1.1 and .5 s. Broken: the same modes about 4% lower, decays of 50 to 90 ms, more noise at the strike. Every seam that sets moves decay and pitch part of the way back (decay times grow quickly at the end, not evenly), but at the end the pitch stays about 2.5% below where it started and one partial that was not there before stays in, at 2.08: gold is heavy. Room: 1.6 s, dark .55. While gold runs: a very quiet, rising, glassy shimmer, like a wet finger on a rim just about to speak. Wood: the soft knock of a shard set down. Outside, nearly nothing: the room tone of an afternoon.
+
+**Mind:** it has to look like a photograph of one particular bowl somebody loved. If it looks like a 3D model of a bowl on a brown plane, it has failed. Spend your effort on the glaze, the window's light and the raw broken edges.
