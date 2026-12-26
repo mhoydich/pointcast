@@ -228,6 +228,9 @@ test('weight: original rooms, individual experiences and the collection stay wit
   // 108 good mornings: the list is the page again, plus twelve animals, 108 flowers and a sunrise to draw.
   const sunPrefix = new URL('public/pray/sun/', root).pathname;
   let sun = 0;
+  // Places on you: the twelve and how to find them are the page, and the code draws, times and sounds itself.
+  const placesPrefix = new URL('public/pray/places/', root).pathname;
+  let places = 0;
   // Quiet films: some play from here, some from YouTube, and only when somebody picks one.
   const filmsPrefix = new URL('public/pray/films/', root).pathname;
   let films = 0;
@@ -259,6 +262,10 @@ test('weight: original rooms, individual experiences and the collection stay wit
     }
     if (file.pathname.startsWith(sunPrefix)) {
       sun += statSync(file).size;
+      continue;
+    }
+    if (file.pathname.startsWith(placesPrefix)) {
+      places += statSync(file).size;
       continue;
     }
     if (file.pathname.startsWith(tunePrefix)) {
@@ -318,6 +325,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(moon > 0 && moon < 56 * 1024, `Say it to the moon: ${moon} bytes`);
   assert.ok(bells > 0 && bells < 72 * 1024, `108 bells: ${bells} bytes`);
   assert.ok(sun > 0 && sun < 88 * 1024, `108 good mornings: ${sun} bytes`);
+  assert.ok(places > 0 && places < 56 * 1024, `Places on you: ${places} bytes`);
   assert.ok(films > 0 && films < 38 * 1024, `Quiet films: ${films} bytes`);
   // Pages takes files up to 25 MiB, and a film the page plays itself has to be there.
   for (const [, film] of readFileSync(new URL('public/pray/films/films.js', root), 'utf8').matchAll(/src:'\.\/(media\/[\w-]+\.mp4)'/g)) {
@@ -467,4 +475,48 @@ test('108 good mornings: twelve names, twelve neighbors, eighty-four other thing
   assert.deepEqual([...code.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ["'./media/round.mp4'"]);
   assert.match(code, /createObjectURL\(b\)/);
   assert.doesNotMatch(code, /\b(XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage)\b|document\.cookie/, 'names and places stay on the phone');
+});
+
+test('places on you: twelve real points, a dot for each, and nothing leaves the page', () => {
+  const page = read('public/pray/places/index.html');
+  const code = read('public/pray/places/places.js');
+  assert.doesNotThrow(() => new Function(code));
+  const list = [...page.matchAll(/<li id="([\w-]+)" data-again="([^"]+)" data-lore2="([^"]+)"><h3><a href="#([\w-]+)">([^<]+)<\/a> <span lang="zh-Hant">([^<]+)<\/span><\/h3><p class="code">([^<]+)<\/p><p class="where">([^<]+)<\/p><p class="find">([^<]+)<\/p><p class="lore">([^<]+)<\/p><\/li>/g)];
+  assert.equal(list.length, 12);
+  // top of the head to the sole of the foot, by their standard codes. The temple point is an extra one and has none.
+  assert.deepEqual(list.map((m) => m[7].split(', ')[1] ?? ''), ['GV20', '', 'LI20', 'GB20', 'LU2', 'LI11', 'PC6', 'PC8', 'ST36', 'BL57', 'KI6', 'KI1']);
+  assert.deepEqual(list.map((m) => m[6]).join(' '), '百會 太陽 迎香 風池 雲門 曲池 内關 勞宮 足三里 承山 照海 涌泉');
+  const dots = [...page.matchAll(/<a href="#([\w-]+)" data-i="(\d+)" aria-label="([^"]+)">/g)];
+  assert.deepEqual(dots.map((m) => [m[1], m[3]]), list.map((m) => [m[1], m[5]]), 'every dot on the chart has a place');
+  for (const m of list) {
+    assert.equal(m[1], m[4]);
+    assert.equal(m[1], m[5].replaceAll(' ', '-'));
+  }
+  // the code has a drawing for each place, and every light falls inside its drawing
+  const data = JSON.parse(code.match(/var D=(\[\[.*?\]\]);/s)[1]);
+  assert.equal(data.length, 12);
+  data.forEach(([x, y, w, h, points, water], i) => {
+    const n = String(i + 1).padStart(2, '0');
+    for (const kind of ['p', 'f']) assert.ok(statSync(new URL(`public/pray/places/media/${kind}${n}.webp`, root)).size < 200 * 1024);
+    for (const [a, b] of points) assert.ok(a > x && a < x + w && b > y && b < y + h, list[i][5]);
+    assert.ok(water > 0.6 && water < 0.7);
+  });
+  // the timing: four presses, about eight minutes for one side
+  const lines = (name) => code.slice(code.indexOf(`function ${name}(`)).split('\n')[0];
+  const run = new Function('CY', 'LET', 'PRESSES', `${lines('ss')}${lines('lead')}${lines('press')}${lines('count')}${lines('long')}return{press:press,count:count,long:long,lead:lead};`)(6, 2.55, 4);
+  const p = { walk: {} };
+  assert.equal(Math.round((run.long(p) * 12) / 60), 8);
+  assert.equal(Math.round((run.long(p) * 24) / 60), 15);
+  assert.equal(run.press(p, run.lead(p)), 0);
+  for (let j = 0; j < 4; j++) {
+    assert.ok(run.press(p, run.lead(p) + j * 6 + 2) > 0.999, 'pressed in');
+    assert.ok(run.press(p, run.lead(p) + j * 6 + 5) < 0.001, 'let go');
+    assert.equal(run.count(p, run.lead(p) + j * 6 + 5), j + 1);
+  }
+  assert.equal(run.press(p, run.lead(p) + 26), 0, 'four is plenty');
+  assert.ok(run.press({ walk: null }, run.lead({ walk: null }) + 26) > 0.999, 'one place on its own keeps going');
+  assert.match(page, /isn’t medicine/);
+  assert.match(page, /pregnant/);
+  assert.doesNotMatch(page + code, /\u2014|\u2013/);
+  assert.doesNotMatch(code, /\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage)\b|document\.cookie|innerHTML/, 'nothing is kept or sent');
 });
