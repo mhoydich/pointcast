@@ -1,0 +1,2788 @@
+// Hand-painted watercolor & gouache coastal flora for "The Blue"
+// Eriogonum parvifolium (coast buckwheat), Eriogonum fasciculatum (California buckwheat),
+// coastal dune grass drifts, and soft marine-mist scrub silhouettes.
+
+import * as THREE from './vendor/three.module.min.js';
+
+// ---------------------------------------------------------------------------
+// Deterministic PRNG & Color Helpers
+// ---------------------------------------------------------------------------
+
+function hashSeed(seed) {
+  if (typeof seed === 'number' && Number.isFinite(seed)) {
+    return (Math.floor(seed * 2654435761) >>> 0) || 1;
+  }
+  const str = String(seed ?? 'parvifolium');
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h || 1;
+}
+
+function createRng(seed) {
+  let a = hashSeed(seed);
+  return function rng() {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0 || 1e-6), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+// ---------------------------------------------------------------------------
+// Lightweight Self-Contained BufferGeometry Merger & Vertex Color Helpers
+// ---------------------------------------------------------------------------
+
+function mergeGeometries(geometries) {
+  const valid = geometries.filter(Boolean);
+  if (valid.length === 0) return new THREE.BufferGeometry();
+
+  let totalVerts = 0;
+  let totalIndices = 0;
+  let hasColor = false;
+
+  for (let i = 0; i < valid.length; i++) {
+    const g = valid[i];
+    const pos = g.getAttribute('position');
+    if (!pos) continue;
+    totalVerts += pos.count;
+    totalIndices += g.index ? g.index.count : pos.count;
+    if (g.getAttribute('color')) hasColor = true;
+  }
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const colors = hasColor ? new Float32Array(totalVerts * 3) : null;
+  const indices = new Uint32Array(totalIndices);
+
+  let vOffset = 0;
+  let iOffset = 0;
+
+  for (let i = 0; i < valid.length; i++) {
+    const g = valid[i];
+    const pos = g.getAttribute('position');
+    if (!pos) continue;
+    const norm = g.getAttribute('normal');
+    const uv = g.getAttribute('uv');
+    const col = g.getAttribute('color');
+    const count = pos.count;
+
+    positions.set(pos.array, vOffset * 3);
+    if (norm) {
+      normals.set(norm.array, vOffset * 3);
+    } else {
+      for (let k = 0; k < count; k++) {
+        normals[(vOffset + k) * 3 + 1] = 1;
+      }
+    }
+    if (uv) {
+      uvs.set(uv.array, vOffset * 2);
+    }
+    if (colors) {
+      if (col) {
+        colors.set(col.array, vOffset * 3);
+      } else {
+        for (let k = 0; k < count * 3; k++) {
+          colors[vOffset * 3 + k] = 1;
+        }
+      }
+    }
+
+    if (g.index) {
+      const idxArr = g.index.array;
+      for (let k = 0; k < idxArr.length; k++) {
+        indices[iOffset + k] = idxArr[k] + vOffset;
+      }
+      iOffset += idxArr.length;
+    } else {
+      for (let k = 0; k < count; k++) {
+        indices[iOffset + k] = vOffset + k;
+      }
+      iOffset += count;
+    }
+
+    vOffset += count;
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  if (colors) {
+    merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+  merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  return merged;
+}
+
+function setGeometryVertexColor(geom, colorHex, variation = 0, rng = null) {
+  const pos = geom.getAttribute('position');
+  if (!pos) return geom;
+  const base = new THREE.Color(colorHex);
+  const arr = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const jitter = variation && rng ? (rng() - 0.5) * variation : 0;
+    arr[i * 3] = clamp(base.r + jitter, 0, 1);
+    arr[i * 3 + 1] = clamp(base.g + jitter, 0, 1);
+    arr[i * 3 + 2] = clamp(base.b + jitter, 0, 1);
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return geom;
+}
+
+function setGeometryGradientVertexColor(geom, bottomHex, midHex, topHex, yMin, yMax) {
+  const pos = geom.getAttribute('position');
+  if (!pos) return geom;
+  const cBot = new THREE.Color(bottomHex);
+  const cMid = new THREE.Color(midHex);
+  const cTop = new THREE.Color(topHex);
+  const tmp = new THREE.Color();
+  const arr = new Float32Array(pos.count * 3);
+  const span = yMax - yMin || 1;
+
+  for (let i = 0; i < pos.count; i++) {
+    const t = clamp((pos.getY(i) - yMin) / span, 0, 1);
+    if (t < 0.5) {
+      tmp.copy(cBot).lerp(cMid, t * 2);
+    } else {
+      tmp.copy(cMid).lerp(cTop, (t - 0.5) * 2);
+    }
+    arr[i * 3] = tmp.r;
+    arr[i * 3 + 1] = tmp.g;
+    arr[i * 3 + 2] = tmp.b;
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return geom;
+}
+
+// ---------------------------------------------------------------------------
+// Watercolor & Gouache 2D Canvas Painting Primitives
+// ---------------------------------------------------------------------------
+
+function makeCanvas(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  return { canvas, ctx };
+}
+
+function bleedTransparentEdges(ctx, w, h, passes = 2) {
+  if (!ctx || typeof ctx.getImageData !== 'function') return;
+  const img = ctx.getImageData(0, 0, w, h);
+  const data = img.data;
+  const copy = new Uint8ClampedArray(data);
+
+  for (let pass = 0; pass < passes; pass++) {
+    copy.set(data);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = (y * w + x) * 4;
+        if (copy[idx + 3] > 6) continue;
+
+        let r = 0, g = 0, b = 0, weight = 0;
+        const nOffsets = [-4, 4, -w * 4, w * 4, -w * 4 - 4, -w * 4 + 4, w * 4 - 4, w * 4 + 4];
+        for (let k = 0; k < nOffsets.length; k++) {
+          const nIdx = idx + nOffsets[k];
+          const na = copy[nIdx + 3];
+          if (na > 20) {
+            r += copy[nIdx] * na;
+            g += copy[nIdx + 1] * na;
+            b += copy[nIdx + 2] * na;
+            weight += na;
+          }
+        }
+        if (weight > 0) {
+          data[idx] = Math.round(r / weight);
+          data[idx + 1] = Math.round(g / weight);
+          data[idx + 2] = Math.round(b / weight);
+        }
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function finalizeTexture(canvas, ctx, { bleed = true, linearFilter = true } = {}) {
+  if (bleed && ctx) {
+    bleedTransparentEdges(ctx, canvas.width, canvas.height, 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  if (linearFilter) {
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+  }
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function traceOrganicOval(ctx, cx, cy, rx, ry, rot, rng, wobble = 0.14, steps = 14) {
+  ctx.beginPath();
+  const pts = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const n = 1 + (rng() - 0.5) * 2 * wobble;
+    const lx = Math.cos(a) * rx * n;
+    const ly = Math.sin(a) * ry * n;
+    const ca = Math.cos(rot);
+    const sa = Math.sin(rot);
+    pts.push([cx + lx * ca - ly * sa, cy + lx * sa + ly * ca]);
+  }
+  for (let i = 0; i < steps; i++) {
+    const p0 = pts[i];
+    const p1 = pts[(i + 1) % steps];
+    const mx = (p0[0] + p1[0]) * 0.5;
+    const my = (p0[1] + p1[1]) * 0.5;
+    if (i === 0) {
+      const prev = pts[steps - 1];
+      ctx.moveTo((prev[0] + p0[0]) * 0.5, (prev[1] + p0[1]) * 0.5);
+    }
+    ctx.quadraticCurveTo(p0[0], p0[1], mx, my);
+  }
+  ctx.closePath();
+}
+
+function paintWatercolorBlob(ctx, cx, cy, rx, ry, rot, fillColor, rimColor, alpha, rng, wobble = 0.14) {
+  ctx.save();
+  const layers = 3;
+  for (let i = 0; i < layers; i++) {
+    const ox = (rng() - 0.5) * rx * 0.18;
+    const oy = (rng() - 0.5) * ry * 0.18;
+    const s = 0.92 + rng() * 0.16;
+    traceOrganicOval(ctx, cx + ox, cy + oy, rx * s, ry * s, rot + (rng() - 0.5) * 0.15, rng, wobble, 12);
+    ctx.globalAlpha = alpha * (0.48 + i * 0.18);
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+  if (rimColor) {
+    traceOrganicOval(ctx, cx, cy, rx * 0.98, ry * 0.98, rot, rng, wobble * 0.9, 12);
+    ctx.globalAlpha = alpha * 0.22;
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = Math.max(0.7, Math.min(rx, ry) * 0.1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function applyPaperTooth(ctx, w, h, rng, count = 420, strength = 0.075) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  for (let i = 0; i < count; i++) {
+    const x = rng() * w;
+    const y = rng() * h;
+    const r = 0.7 + rng() * 2.5;
+    const light = rng() > 0.46;
+    ctx.fillStyle = light ? 'rgba(253, 248, 236, 1)' : 'rgba(84, 68, 54, 1)';
+    ctx.globalAlpha = (0.35 + rng() * 0.65) * strength;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// Texture 1: Eriogonum parvifolium Leaf Cluster (512x512)
+// Airy hand-painted coastal olive-sage (#627455-#7c8b6d) oval-to-rolled leaves
+// on slender weathered coastal cinnamon-gray-brown twigs with warm sepia shading
+// ---------------------------------------------------------------------------
+
+function paintParvLeaf(ctx, x, y, len, wid, angle, variant, rng) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Airy coastal olive-sage palette with delicate warm sepia shading (no heavy dark ink!)
+  let bodyCol = '#6c7d5e';
+  let midCol = '#7c8b6d';
+  let baseCol = '#5c6d4f';
+  let hlCol = '#a4b195';
+  let sepiaEdge = 'rgba(92, 76, 58, 0.20)';
+  let veinCol = 'rgba(86, 74, 58, 0.22)';
+
+  if (variant === 'darkOlive') {
+    bodyCol = '#627455';
+    midCol = '#718262';
+    baseCol = '#556549';
+    hlCol = '#93a184';
+  } else if (variant === 'underside') {
+    // Pale felted coastal sage-silver curled underside
+    bodyCol = '#aeb9a1';
+    midCol = '#c0cab3';
+    baseCol = '#8c997f';
+    hlCol = '#d8dfd0';
+    sepiaEdge = 'rgba(104, 96, 80, 0.16)';
+    veinCol = 'rgba(108, 102, 86, 0.18)';
+  } else if (variant === 'rusty') {
+    // Soft muted weathered terracotta-rose aged leaf accent (gentle, never harsh red)
+    bodyCol = '#a46450';
+    midCol = '#b8765f';
+    baseCol = '#844c3c';
+    hlCol = '#d5a080';
+    sepiaEdge = 'rgba(98, 58, 44, 0.22)';
+    veinCol = 'rgba(94, 58, 44, 0.20)';
+  }
+
+  const tipNarrow = variant === 'underside' ? 0.54 : 0.64 + rng() * 0.14;
+  const tipJitter = (rng() - 0.5) * wid * 0.1;
+  const drawLeafShape = (scale = 1, ox = 0, oy = 0) => {
+    const L = len * scale;
+    const W = wid * scale;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.bezierCurveTo(
+      ox + L * 0.18, oy - W * 0.90,
+      ox + L * 0.66, oy - W * tipNarrow,
+      ox + L, oy + tipJitter * scale
+    );
+    ctx.bezierCurveTo(
+      ox + L * 0.66, oy + W * tipNarrow,
+      ox + L * 0.18, oy + W * 0.90,
+      ox, oy
+    );
+    ctx.closePath();
+  };
+
+  // Delicate outer wet-on-wet watercolor bleed halo
+  drawLeafShape(1.06, -0.5, 0);
+  ctx.fillStyle = midCol;
+  ctx.globalAlpha = 0.24;
+  ctx.fill();
+
+  // Main watercolor pigment wash
+  drawLeafShape(1.0, 0, 0);
+  const grad = ctx.createLinearGradient(0, -wid * 0.55, len, wid * 0.55);
+  grad.addColorStop(0, baseCol);
+  grad.addColorStop(0.32, bodyCol);
+  grad.addColorStop(0.76, midCol);
+  grad.addColorStop(1, hlCol);
+  ctx.fillStyle = grad;
+  ctx.globalAlpha = 0.90;
+  ctx.fill();
+
+  // Soft mottled pigment dabs inside clipped leaf silhouette
+  ctx.save();
+  ctx.clip();
+  for (let i = 0; i < 4; i++) {
+    const dx = len * (0.18 + rng() * 0.66);
+    const dy = (rng() - 0.5) * wid * 0.66;
+    const dr = wid * (0.25 + rng() * 0.34);
+    ctx.fillStyle = i % 2 === 0 ? hlCol : baseCol;
+    ctx.globalAlpha = variant === 'rusty' ? 0.22 : 0.17;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, dr * 1.18, dr * 0.72, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (variant === 'rusty') {
+    for (let s = 0; s < 2; s++) {
+      ctx.fillStyle = '#cfa874';
+      ctx.globalAlpha = 0.44;
+      ctx.beginPath();
+      ctx.arc(len * (0.36 + rng() * 0.34), (rng() - 0.5) * wid * 0.42, wid * (0.13 + rng() * 0.09), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Sunlit rolled margin highlight along upper edge
+  ctx.strokeStyle = hlCol;
+  ctx.globalAlpha = 0.44;
+  ctx.lineWidth = Math.max(1.1, wid * 0.11);
+  ctx.beginPath();
+  ctx.moveTo(len * 0.16, -wid * 0.44);
+  ctx.quadraticCurveTo(len * 0.52, -wid * 0.56, len * 0.88, -wid * 0.12);
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle warm sepia watercolor drying edge (never heavy black cartoon outline!)
+  drawLeafShape(0.99, 0, 0);
+  ctx.strokeStyle = sepiaEdge;
+  ctx.globalAlpha = 1.0;
+  ctx.lineWidth = Math.max(0.8, wid * 0.055);
+  ctx.stroke();
+
+  // Delicate whisper-soft botanical midrib
+  ctx.strokeStyle = veinCol;
+  ctx.lineWidth = Math.max(0.7, wid * 0.045);
+  ctx.beginPath();
+  ctx.moveTo(len * 0.08, 0);
+  ctx.quadraticCurveTo(len * 0.46, (rng() - 0.5) * wid * 0.1, len * 0.84, 0);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function buildParvLeafClusterTexture() {
+  const W = 512, H = 512;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('parv-leaf-cluster-v2');
+
+  // Slender weathered coastal cinnamon-gray-brown twigs radiating from bottom-center
+  const twigs = [
+    [[256, 492], [250, 392], [236, 265], [220, 128]],
+    [[252, 412], [190, 330], [128, 236], [88, 168]],
+    [[248, 378], [326, 314], [386, 224], [426, 154]],
+    [[238, 286], [176, 204], [142, 118]],
+    [[242, 264], [312, 188], [358, 108]],
+  ];
+
+  // Draw fine naturally tapered twigs in muted coastal cinnamon-gray-brown (#7a5a48 -> #655246)
+  for (let t = 0; t < twigs.length; t++) {
+    const pts = twigs[t];
+    const baseWidth = t === 0 ? 5.6 : 3.6;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const strokePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+        const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
+        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last[0], last[1]);
+    };
+
+    strokePath();
+    ctx.strokeStyle = '#655246';
+    ctx.lineWidth = baseWidth;
+    ctx.globalAlpha = 0.88;
+    ctx.stroke();
+
+    strokePath();
+    ctx.strokeStyle = '#7a5a48';
+    ctx.lineWidth = baseWidth * 0.62;
+    ctx.globalAlpha = 0.78;
+    ctx.stroke();
+
+    strokePath();
+    ctx.strokeStyle = '#a38a78';
+    ctx.lineWidth = baseWidth * 0.26;
+    ctx.globalAlpha = 0.42;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const leafQueue = [];
+  let rustyBudget = 3;
+
+  for (let t = 0; t < twigs.length; t++) {
+    const pts = twigs[t];
+    const nodes = t === 0 ? 6 : 4;
+    for (let n = 0; n < nodes; n++) {
+      const f = (n + 0.42) / (nodes + 0.15);
+      const segF = f * (pts.length - 1);
+      const idx = Math.min(pts.length - 2, Math.floor(segF));
+      const localF = segF - idx;
+      const nx = lerp(pts[idx][0], pts[idx + 1][0], localF);
+      const ny = lerp(pts[idx][1], pts[idx + 1][1], localF);
+      const dirAngle = Math.atan2(pts[idx + 1][1] - pts[idx][1], pts[idx + 1][0] - pts[idx][0]);
+
+      const count = 3 + (rng() > 0.52 ? 1 : 0);
+      for (let k = 0; k < count; k++) {
+        const side = (k % 2 === 0 ? 1 : -1) * (0.45 + rng() * 0.92);
+        const angle = dirAngle + side + (rng() - 0.5) * 0.34;
+        const scale = (0.76 + rng() * 0.46) * (1.06 - f * 0.24);
+        let variant = rng() > 0.46 ? 'olive' : 'darkOlive';
+        if (rng() < 0.22) variant = 'underside';
+        if (rustyBudget > 0 && n >= 1 && rng() < 0.08) {
+          variant = 'rusty';
+          rustyBudget--;
+        }
+        leafQueue.push({
+          x: nx + (rng() - 0.5) * 9,
+          y: ny + (rng() - 0.5) * 9,
+          len: 56 * scale,
+          wid: 25 * scale,
+          angle,
+          variant,
+          depth: variant === 'darkOlive' ? 0 : variant === 'olive' ? 1 : 2,
+        });
+      }
+    }
+  }
+
+  if (rustyBudget > 1) {
+    const pickA = leafQueue[Math.floor(leafQueue.length * 0.38)];
+    const pickB = leafQueue[Math.floor(leafQueue.length * 0.74)];
+    if (pickA) { pickA.variant = 'rusty'; pickA.depth = 2; }
+    if (pickB) { pickB.variant = 'rusty'; pickB.depth = 2; }
+  }
+
+  leafQueue.sort((a, b) => a.depth - b.depth);
+  for (let i = 0; i < leafQueue.length; i++) {
+    const lf = leafQueue[i];
+    paintParvLeaf(ctx, lf.x, lf.y, lf.len, lf.wid, lf.angle, lf.variant, rng);
+  }
+
+  applyPaperTooth(ctx, W, H, rng, 560, 0.07);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 2: Eriogonum parvifolium Bud Rosette Cluster (256x256)
+// Tight pale greenish-cream & dusty-rose watercolor bud rosette for 3D cluster
+// (Opaque center region [0.34..0.66] doubles cleanly as core-sphere texture!)
+// ---------------------------------------------------------------------------
+
+function buildParvFlowerBudTexture() {
+  const W = 256, H = 256;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('parv-flower-bud-rosette-v2');
+  const cx = 128, cy = 128;
+
+  // Soft opaque sage-blush watercolor base cushion in center
+  paintWatercolorBlob(ctx, cx, cy, 82, 80, 0.1, '#ced4bc', null, 0.96, rng, 0.12);
+  paintWatercolorBlob(ctx, cx - 4, cy - 4, 72, 70, -0.2, '#dde0ca', '#a3ab90', 0.9, rng, 0.12);
+
+  // Ring of 8 outer tight buds + 4 central tight rose-green buds forming scalloped rosette
+  const buds = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + (rng() - 0.5) * 0.25;
+    const r = 56 + rng() * 18;
+    buds.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, rad: 25 + rng() * 7, rose: rng() });
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const r = 18 + rng() * 14;
+    buds.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, rad: 26 + rng() * 6, rose: rng() + 0.15 });
+  }
+
+  for (let i = 0; i < buds.length; i++) {
+    const b = buds[i];
+    const baseCol = b.rose > 0.52 ? '#e3bac2' : '#e2e6cf';
+    const rimCol = b.rose > 0.52 ? '#bc848f' : '#a1aa8f';
+    paintWatercolorBlob(ctx, b.x, b.y, b.rad, b.rad * 0.92, rng() * Math.PI, baseCol, rimCol, 0.96, rng, 0.12);
+
+    ctx.save();
+    ctx.fillStyle = b.rose > 0.36 ? '#dda3b0' : '#f4f1e4';
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.arc(b.x - b.rad * 0.18, b.y - b.rad * 0.2, b.rad * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  applyPaperTooth(ctx, W, H, rng, 240, 0.065);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 3: Eriogonum parvifolium Multi-Floret Watercolor Rosette (512x512)
+// Lush circular cluster of 7-9 delicate creamy-white & blush-pink star florets
+// painted for outward-facing cupped 3D rosettes (zero intersecting planes!).
+// Central [0.34..0.66] is opaque warm blush-cream so core sphere shares it cleanly.
+// ---------------------------------------------------------------------------
+
+function paintParvFloret(ctx, x, y, size, rot, blushAmt, lightFactor, rng) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+
+  const petals = rng() > 0.32 ? 6 : 5;
+  for (let p = 0; p < petals; p++) {
+    const a = (p / petals) * Math.PI * 2 + (rng() - 0.5) * 0.16;
+    const px = Math.cos(a) * size * 0.54;
+    const py = Math.sin(a) * size * 0.54;
+    const isBlush = rng() < blushAmt;
+
+    let col = '#f7f3e9';
+    if (isBlush) {
+      col = lightFactor > 0.55 ? '#f2d3d8' : '#e8bcc5';
+    } else if (lightFactor < 0.42) {
+      col = '#eae4d7';
+    } else if (lightFactor > 0.70) {
+      col = '#fdfaf2';
+    }
+
+    // Soft translucent petal under-wash
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.94;
+    ctx.beginPath();
+    ctx.ellipse(px, py, size * 0.54, size * 0.35, a, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gentle blush watercolor flush on petal tips
+    if (isBlush || rng() < blushAmt * 0.55) {
+      ctx.fillStyle = '#e0a5b1';
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath();
+      ctx.ellipse(px * 1.15, py * 1.15, size * 0.30, size * 0.20, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle sunlit ivory gouache dab on upper petals
+    if (lightFactor > 0.52 && rng() > 0.45) {
+      ctx.fillStyle = '#fffdf8';
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.ellipse(px * 0.85, py * 0.85, size * 0.24, size * 0.14, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Pale celadon-cream floret throat
+  ctx.fillStyle = lightFactor > 0.5 ? '#e3e6cc' : '#cfd0b8';
+  ctx.globalAlpha = 0.82;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Whisper-delicate warm sepia-rose shadow arc for crisp floret separation
+  ctx.strokeStyle = 'rgba(136, 100, 96, 0.18)';
+  ctx.lineWidth = Math.max(0.8, size * 0.065);
+  ctx.beginPath();
+  ctx.arc(size * 0.05, size * 0.07, size * 0.46, 0.2, Math.PI * 1.1);
+  ctx.stroke();
+
+  // Tiny nestled inner ruby-rose pollen fleck deep in some floret centers
+  if (rng() < 0.55) {
+    ctx.fillStyle = '#b72748';
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.arc((rng() - 0.5) * size * 0.22, (rng() - 0.5) * size * 0.22, Math.max(2.2, size * 0.095), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function buildParvFlowerBloomTexture() {
+  const W = 512, H = 512;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('parv-flower-rosette-bloom-v3');
+  const cx = 256, cy = 256;
+
+  // 1. Soft opaque blush-cream-sage watercolor cushion at center (guarantees solid core-sphere UVs!)
+  paintWatercolorBlob(ctx, cx + 6, cy + 8, 162, 158, 0.15, '#e2ddd0', null, 0.94, rng, 0.12);
+  paintWatercolorBlob(ctx, cx - 6, cy - 6, 148, 144, -0.2, '#f3ece2', '#d7c0c2', 0.92, rng, 0.12);
+
+  // 2. Outer scalloped wreath of 8 star florets creating a fluffy organic botanical edge
+  const florets = [];
+  const outerCount = 8;
+  for (let i = 0; i < outerCount; i++) {
+    const a = (i / outerCount) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+    const dist = 114 + rng() * 30;
+    const x = cx + Math.cos(a) * dist;
+    const y = cy + Math.sin(a) * dist;
+    const light = clamp(0.58 - ((x - cx) * 0.45 + (y - cy) * 0.55) / 260 + (rng() - 0.5) * 0.16, 0.25, 0.92);
+    florets.push({ x, y, size: 54 + rng() * 14, rot: rng() * Math.PI * 2, blush: 0.62, light });
+  }
+
+  // 3. Inner crown of 5 lush overlapping cream-and-blush star florets
+  const innerCount = 5;
+  for (let i = 0; i < innerCount; i++) {
+    const a = (i / innerCount) * Math.PI * 2 + 0.35 + (rng() - 0.5) * 0.28;
+    const dist = 34 + rng() * 34;
+    const x = cx + Math.cos(a) * dist;
+    const y = cy + Math.sin(a) * dist;
+    const light = clamp(0.68 - ((x - cx) * 0.4 + (y - cy) * 0.5) / 260 + (rng() - 0.5) * 0.14, 0.38, 0.96);
+    florets.push({ x, y, size: 58 + rng() * 14, rot: rng() * Math.PI * 2, blush: 0.48, light });
+  }
+
+  // Center jewel floret
+  florets.push({
+    x: cx + (rng() - 0.5) * 14,
+    y: cy + (rng() - 0.5) * 14,
+    size: 62,
+    rot: rng() * Math.PI * 2,
+    blush: 0.52,
+    light: 0.82,
+  });
+
+  for (let i = 0; i < florets.length; i++) {
+    const fl = florets[i];
+    paintParvFloret(ctx, fl.x, fl.y, fl.size, fl.rot, fl.blush, fl.light, rng);
+  }
+
+  // Soft sunlit watercolor highlight dabs across the rosette crown
+  ctx.save();
+  for (let i = 0; i < 12; i++) {
+    const x = cx - 24 + (rng() - 0.5) * 180;
+    const y = cy - 24 + (rng() - 0.5) * 180;
+    ctx.fillStyle = '#fffdf7';
+    ctx.globalAlpha = 0.28 + rng() * 0.22;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 8 + rng() * 9, 5 + rng() * 6, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  applyPaperTooth(ctx, W, H, rng, 460, 0.06);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 4: Eriogonum parvifolium Rust / Spent Rosette (384x384)
+// Warm cinnamon-terracotta & dusty-rose dried autumn florets
+// ---------------------------------------------------------------------------
+
+function buildParvFlowerRustTexture() {
+  const W = 384, H = 384;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('parv-flower-rust-rosette-v2');
+  const cx = 192, cy = 192;
+
+  // Opaque warm terracotta-cinnamon center cushion
+  paintWatercolorBlob(ctx, cx + 4, cy + 5, 118, 114, 0.1, '#8c513a', null, 0.95, rng, 0.14);
+  paintWatercolorBlob(ctx, cx - 4, cy - 4, 108, 104, -0.2, '#a66449', '#75402c', 0.92, rng, 0.14);
+
+  const palette = ['#a46045', '#92523a', '#b67358', '#bd8572', '#cda086', '#844b35'];
+
+  // Outer scalloped dried papery florets + inner dried cushion
+  for (let ring = 0; ring < 2; ring++) {
+    const count = ring === 0 ? 9 : 6;
+    const rBase = ring === 0 ? 86 : 34;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + ring * 0.4 + (rng() - 0.5) * 0.24;
+      const dist = rBase + rng() * 20;
+      const x = cx + Math.cos(a) * dist;
+      const y = cy + Math.sin(a) * dist;
+      const fSize = 32 + rng() * 10;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rng() * Math.PI * 2);
+      for (let p = 0; p < 5; p++) {
+        const pa = (p / 5) * Math.PI * 2 + (rng() - 0.5) * 0.2;
+        const col = palette[Math.floor(rng() * palette.length)];
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(pa) * fSize * 0.45, Math.sin(pa) * fSize * 0.45, fSize * 0.44, fSize * 0.28, pa, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Papery warm tan edge glint
+      ctx.strokeStyle = 'rgba(218, 186, 158, 0.36)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(-2, -2, fSize * 0.42, Math.PI * 0.9, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  applyPaperTooth(ctx, W, H, rng, 380, 0.08);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 5: Parvifolium Eggs & Miniature Caterpillar Overlay (256x256)
+// Tiny pearlescent ivory eggs & a camouflaged blush-cream El Segundo blue larva
+// ---------------------------------------------------------------------------
+
+function buildParvEggCaterpillarTexture() {
+  const W = 256, H = 256;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('parv-egg-caterpillar-v2');
+
+  paintWatercolorBlob(ctx, 128, 134, 58, 46, -0.15, '#d8bcba', null, 0.18, rng, 0.18);
+
+  const segCount = 9;
+  const curvePts = [];
+  for (let i = 0; i < segCount; i++) {
+    const t = i / (segCount - 1);
+    const a = lerp(-2.35, 0.55, t);
+    curvePts.push([
+      118 + Math.cos(a) * 44,
+      138 + Math.sin(a) * 32,
+      lerp(11.5, 16.2, Math.sin(t * Math.PI)) * (i === 0 ? 0.85 : 1),
+    ]);
+  }
+
+  ctx.save();
+  for (let i = 0; i < curvePts.length; i++) {
+    const [x, y, r] = curvePts[i];
+    ctx.fillStyle = 'rgba(116, 84, 78, 0.22)';
+    ctx.beginPath();
+    ctx.arc(x + 3, y + 4, r * 0.94, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  for (let i = 0; i < curvePts.length; i++) {
+    const [x, y, r] = curvePts[i];
+    paintWatercolorBlob(ctx, x, y, r * 1.06, r * 0.92, i * 0.3, '#f3e5db', '#c8a3a2', 0.92, rng, 0.1);
+    ctx.save();
+    ctx.fillStyle = '#dca2ac';
+    ctx.globalAlpha = 0.42;
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.08, y - r * 0.14, r * 0.46, r * 0.30, i * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fffbf3';
+    ctx.globalAlpha = 0.56;
+    ctx.beginPath();
+    ctx.arc(x - r * 0.25, y - r * 0.3, r * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const eggs = [
+    { x: 168, y: 102, r: 10.2 },
+    { x: 184, y: 120, r: 9.0 },
+    { x: 154, y: 126, r: 8.5 },
+    { x: 102, y: 84, r: 8.8 },
+  ];
+
+  for (let i = 0; i < eggs.length; i++) {
+    const e = eggs[i];
+    ctx.save();
+    ctx.fillStyle = 'rgba(114, 92, 82, 0.24)';
+    ctx.beginPath();
+    ctx.arc(e.x + 2, e.y + 3, e.r * 1.02, 0, Math.PI * 2);
+    ctx.fill();
+
+    const g = ctx.createRadialGradient(e.x - e.r * 0.3, e.y - e.r * 0.3, e.r * 0.1, e.x, e.y, e.r);
+    g.addColorStop(0, '#fffef9');
+    g.addColorStop(0.55, '#f2f0e2');
+    g.addColorStop(0.88, '#d6ddc9');
+    g.addColorStop(1, '#b2bca8');
+    ctx.fillStyle = g;
+    ctx.globalAlpha = 0.96;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(154, 164, 144, 0.42)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.88;
+    ctx.beginPath();
+    ctx.arc(e.x - e.r * 0.32, e.y - e.r * 0.34, e.r * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 6: Eriogonum fasciculatum Leaf Cluster (512x512)
+// Airy feathery coastal olive-sage narrow linear needle fascicles on fine stems
+// ---------------------------------------------------------------------------
+
+function paintNeedleFascicle(ctx, x, y, baseAngle, scale, rng) {
+  const needles = 6 + Math.floor(rng() * 4);
+  for (let i = 0; i < needles; i++) {
+    const spread = (i / (needles - 1) - 0.5) * 1.72 + (rng() - 0.5) * 0.22;
+    const a = baseAngle + spread;
+    const len = (36 + rng() * 32) * scale;
+    const wid = (3.3 + rng() * 2.0) * scale;
+    const bend = (rng() - 0.5) * 14 * scale;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+
+    const isPale = rng() < 0.30;
+    const col = isPale ? '#a6b39a' : (rng() > 0.45 ? '#748567' : '#637557');
+    const tipCol = isPale ? '#c6d0bb' : '#8e9e81';
+
+    const grad = ctx.createLinearGradient(0, 0, len, 0);
+    grad.addColorStop(0, '#5a6b50');
+    grad.addColorStop(0.55, col);
+    grad.addColorStop(1, tipCol);
+
+    ctx.fillStyle = grad;
+    ctx.globalAlpha = 0.90;
+    ctx.beginPath();
+    ctx.moveTo(0, -wid * 0.45);
+    ctx.quadraticCurveTo(len * 0.52, -wid * 0.68 + bend * 0.4, len, bend);
+    ctx.quadraticCurveTo(len * 0.52, wid * 0.68 + bend * 0.4, 0, wid * 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft warm sepia shading hairline instead of heavy dark ink
+    ctx.strokeStyle = 'rgba(88, 76, 62, 0.16)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function buildFascLeafClusterTexture() {
+  const W = 512, H = 512;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('fasc-leaf-cluster-v2');
+
+  const stems = [
+    [[256, 492], [254, 340], [250, 190], [244, 72]],
+    [[255, 385], [192, 270], [148, 152], [124, 86]],
+    [[254, 370], [322, 260], [364, 150], [388, 84]],
+    [[252, 250], [198, 162], [174, 90]],
+    [[252, 238], [306, 156], [332, 86]],
+  ];
+
+  for (let s = 0; s < stems.length; s++) {
+    const pts = stems[s];
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    ctx.strokeStyle = '#6c5d50';
+    ctx.lineWidth = s === 0 ? 4.8 : 3.0;
+    ctx.globalAlpha = 0.88;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#998878';
+    ctx.lineWidth = s === 0 ? 2.0 : 1.3;
+    ctx.globalAlpha = 0.52;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (let s = 0; s < stems.length; s++) {
+    const pts = stems[s];
+    const nodes = s === 0 ? 8 : 6;
+    for (let n = 0; n < nodes; n++) {
+      const f = (n + 0.35) / (nodes + 0.1);
+      const segF = f * (pts.length - 1);
+      const idx = Math.min(pts.length - 2, Math.floor(segF));
+      const localF = segF - idx;
+      const nx = lerp(pts[idx][0], pts[idx + 1][0], localF);
+      const ny = lerp(pts[idx][1], pts[idx + 1][1], localF);
+      const dir = Math.atan2(pts[idx + 1][1] - pts[idx][1], pts[idx + 1][0] - pts[idx][0]);
+      const sc = lerp(1.06, 0.72, f);
+
+      paintNeedleFascicle(ctx, nx, ny, dir - 0.75, sc, rng);
+      paintNeedleFascicle(ctx, nx, ny, dir + 0.75, sc, rng);
+    }
+  }
+
+  applyPaperTooth(ctx, W, H, rng, 460, 0.065);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 7: Eriogonum fasciculatum Cream-White Floret Rosette (512x512)
+// Tiny clustered cream-white & warm champagne florets for flatter wide 3D dome
+// ---------------------------------------------------------------------------
+
+function buildFascFlowerBloomTexture() {
+  const W = 512, H = 512;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('fasc-flower-rosette-bloom-v2');
+  const cx = 256, cy = 256;
+
+  // Opaque warm cream-olive center cushion for dome core UVs
+  paintWatercolorBlob(ctx, cx + 4, cy + 5, 160, 156, 0.1, '#dcd7c2', null, 0.94, rng, 0.12);
+  paintWatercolorBlob(ctx, cx - 4, cy - 4, 146, 144, -0.2, '#f0ead6', '#c6bfa6', 0.92, rng, 0.12);
+
+  // Scalloped cluster of 16 tiny cream-white & ivory starry florets (no ruby anthers)
+  const rings = [
+    { count: 10, rMin: 104, rMax: 142, sMin: 34, sMax: 44 },
+    { count: 6, rMin: 36, rMax: 78, sMin: 36, sMax: 46 },
+    { count: 2, rMin: 0, rMax: 24, sMin: 38, sMax: 46 },
+  ];
+
+  for (let r = 0; r < rings.length; r++) {
+    const spec = rings[r];
+    for (let i = 0; i < spec.count; i++) {
+      const a = (i / spec.count) * Math.PI * 2 + r * 0.45 + (rng() - 0.5) * 0.25;
+      const d = lerp(spec.rMin, spec.rMax, rng());
+      const fx = cx + Math.cos(a) * d;
+      const fy = cy + Math.sin(a) * d;
+      const fSize = lerp(spec.sMin, spec.sMax, rng());
+
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(rng() * Math.PI * 2);
+      const col = rng() > 0.28 ? '#f8f3e4' : '#ede6d1';
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.94;
+      for (let p = 0; p < 5; p++) {
+        const pa = (p / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(pa) * fSize * 0.48, Math.sin(pa) * fSize * 0.48, fSize * 0.45, fSize * 0.27, pa, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle warm champagne-tan center dot
+      ctx.fillStyle = rng() > 0.5 ? '#d4bf98' : '#c6ae89';
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.arc(0, 0, fSize * 0.23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  applyPaperTooth(ctx, W, H, rng, 420, 0.06);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 8: Eriogonum fasciculatum Rust / Spent Rosette (384x384)
+// Warm dried bronze-cinnamon clustered florets
+// ---------------------------------------------------------------------------
+
+function buildFascFlowerRustTexture() {
+  const W = 384, H = 384;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('fasc-flower-rosette-rust-v2');
+  const cx = 192, cy = 192;
+
+  paintWatercolorBlob(ctx, cx + 4, cy + 4, 118, 114, 0.1, '#6f4830', null, 0.94, rng, 0.15);
+  paintWatercolorBlob(ctx, cx - 4, cy - 4, 108, 104, -0.2, '#86573b', '#5a3824', 0.92, rng, 0.15);
+
+  const palette = ['#7b4d33', '#8c5a3c', '#69412a', '#9a6848', '#a87d5c'];
+  for (let ring = 0; ring < 2; ring++) {
+    const count = ring === 0 ? 10 : 6;
+    const rBase = ring === 0 ? 84 : 32;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + ring * 0.5 + (rng() - 0.5) * 0.26;
+      const dist = rBase + rng() * 18;
+      const fx = cx + Math.cos(a) * dist;
+      const fy = cy + Math.sin(a) * dist;
+      const rad = 22 + rng() * 8;
+      const col = palette[Math.floor(rng() * palette.length)];
+      paintWatercolorBlob(ctx, fx, fy, rad, rad * 0.84, rng() * Math.PI, col, '#52311f', 0.88, rng, 0.2);
+    }
+  }
+
+  applyPaperTooth(ctx, W, H, rng, 340, 0.08);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 9: Coastal Dune Grass / Sea-Oats Graceful Sweeping Fan (512x512)
+// Sweeping arched coastal sea-oats & beach grass fan in pale sun-bleached
+// coastal straw & misty sage (#9e9a81, #b8b096, #7a836d) with soft rooted base
+// ---------------------------------------------------------------------------
+
+function buildDuneGrassTexture() {
+  const W = 512, H = 512;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('coastal-dune-grass-fan-v2');
+
+  const rootX = 256;
+  const rootY = 508;
+
+  // 26 gracefully arching, sweeping fountain-like coastal beach grass blades
+  const blades = [];
+  const totalBlades = 26;
+  for (let i = 0; i < totalBlades; i++) {
+    const f = i / (totalBlades - 1); // 0 (far left) .. 1 (far right)
+    const spread = (f - 0.5) * 2; // -1..1
+    const absS = Math.abs(spread);
+
+    // Outer blades arch lower and wider; inner blades arch tall and sweep gently downwind
+    const windBias = 26 + rng() * 24;
+    const x0 = rootX + spread * 34 + (rng() - 0.5) * 14;
+    const tipX = clamp(rootX + spread * (195 + rng() * 52) + windBias * (0.45 + 0.55 * (1 - absS)), 18, W - 18);
+    const tipY = lerp(42, 265, Math.pow(absS, 1.45)) + (rng() - 0.5) * 58;
+
+    // Graceful outward & upward control point creating authentic arched marram grass droop
+    const ctrlX = lerp(x0, tipX, 0.42) - spread * 24 + (rng() - 0.5) * 18;
+    const ctrlY = Math.min(tipY - 28, lerp(rootY, tipY, 0.68)) - (1 - absS) * 44;
+
+    const palettePick = rng();
+    let midCol = '#9e9a81';
+    let tipCol = '#cfc7ad';
+    let baseCol = '#8a8770';
+    if (palettePick < 0.34) {
+      // Sun-bleached pale coastal straw
+      midCol = '#b8b096';
+      tipCol = '#ddd5bc';
+      baseCol = '#9c947b';
+    } else if (palettePick < 0.68) {
+      // Misty sage coastal grass
+      midCol = '#7a836d';
+      tipCol = '#b8b298';
+      baseCol = '#7c816c';
+    }
+
+    blades.push({
+      x0,
+      tipX,
+      tipY: clamp(tipY, 26, H - 150),
+      ctrlX,
+      ctrlY: clamp(ctrlY, 18, H - 140),
+      w: 5.5 + rng() * 5.2,
+      baseCol,
+      midCol,
+      tipCol,
+      alpha: 0.74 + rng() * 0.22,
+      depth: rng(),
+    });
+  }
+
+  blades.sort((a, b) => a.depth - b.depth);
+
+  for (let i = 0; i < blades.length; i++) {
+    const b = blades[i];
+    const grad = ctx.createLinearGradient(b.x0, rootY, b.tipX, b.tipY);
+    grad.addColorStop(0.0, '#aea387'); // sandy-straw base blending softly into dune sand
+    grad.addColorStop(0.18, b.baseCol);
+    grad.addColorStop(0.62, b.midCol);
+    grad.addColorStop(1.0, b.tipCol);
+
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.globalAlpha = b.alpha;
+    ctx.beginPath();
+    ctx.moveTo(b.x0 - b.w * 0.52, rootY);
+    ctx.quadraticCurveTo(b.ctrlX - b.w * 0.28, b.ctrlY, b.tipX, b.tipY);
+    ctx.quadraticCurveTo(b.ctrlX + b.w * 0.30, b.ctrlY + 5, b.x0 + b.w * 0.52, rootY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Whisper-soft pale sunlit blade edge highlight (no harsh dark strokes!)
+    ctx.strokeStyle = 'rgba(238, 232, 212, 0.32)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(b.x0 - b.w * 0.12, rootY - 6);
+    ctx.quadraticCurveTo(b.ctrlX - b.w * 0.08, b.ctrlY, b.tipX, b.tipY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4 airy nodding coastal sea-oat plumes sweeping gracefully with the ocean breeze
+  const plumes = [
+    { x0: 244, y0: 360, cx: 185, cy: 170, x1: 112, y1: 72 },
+    { x0: 256, y0: 350, cx: 242, cy: 145, x1: 214, y1: 38 },
+    { x0: 266, y0: 355, cx: 312, cy: 158, x1: 366, y1: 62 },
+    { x0: 274, y0: 372, cx: 360, cy: 198, x1: 428, y1: 124 },
+  ];
+
+  for (let p = 0; p < plumes.length; p++) {
+    const pl = plumes[p];
+    ctx.save();
+    ctx.strokeStyle = '#b4ab8e';
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.78;
+    ctx.beginPath();
+    ctx.moveTo(pl.x0, pl.y0);
+    ctx.quadraticCurveTo(pl.cx, pl.cy, pl.x1, pl.y1);
+    ctx.stroke();
+
+    // Feathery golden-straw nodding spikelets along upper curving third
+    for (let k = 0; k < 9; k++) {
+      const t = 0.44 + (k / 8) * 0.56;
+      const it = 1 - t;
+      const sx = it * it * pl.x0 + 2 * it * t * pl.cx + t * t * pl.x1;
+      const sy = it * it * pl.y0 + 2 * it * t * pl.cy + t * t * pl.y1;
+      const side = k % 2 === 0 ? -1 : 1;
+      paintWatercolorBlob(
+        ctx,
+        sx + side * (5 + rng() * 3),
+        sy + 2,
+        6.2 + rng() * 2.2,
+        2.8 + rng() * 1.1,
+        side * 0.55 + 0.25,
+        '#dfd6b8',
+        '#aba184',
+        0.78,
+        rng,
+        0.15
+      );
+    }
+    ctx.restore();
+  }
+
+  // Soft warm sandy-straw base wash narrowing slightly at bottom so sunk roots never show hard edges
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  const baseWash = ctx.createLinearGradient(0, H - 72, 0, H);
+  baseWash.addColorStop(0, 'rgba(186, 174, 146, 0)');
+  baseWash.addColorStop(1, 'rgba(186, 174, 146, 0.48)');
+  ctx.fillStyle = baseWash;
+  ctx.fillRect(0, H - 72, W, 72);
+  ctx.restore();
+
+  applyPaperTooth(ctx, W, H, rng, 340, 0.06);
+  return finalizeTexture(canvas, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Texture 10: Ultra-Soft Misty Background Coastal Scrub Wash (512x256)
+// Wet-on-wet marine-mist dune scrub silhouettes dissolving into morning horizon
+// ---------------------------------------------------------------------------
+
+function buildSoftScrubWashTexture() {
+  const W = 512, H = 256;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('soft-scrub-wash-v2');
+
+  const domes = [
+    { x: 148, y: 176, rx: 118, ry: 64, col: 'rgba(154, 163, 150, 0.26)' },
+    { x: 256, y: 164, rx: 148, ry: 78, col: 'rgba(148, 158, 145, 0.30)' },
+    { x: 364, y: 178, rx: 118, ry: 62, col: 'rgba(158, 166, 154, 0.24)' },
+    { x: 208, y: 150, rx: 94, ry: 52, col: 'rgba(170, 176, 164, 0.24)' },
+    { x: 310, y: 154, rx: 98, ry: 54, col: 'rgba(166, 172, 162, 0.22)' },
+  ];
+
+  for (let i = 0; i < domes.length; i++) {
+    const d = domes[i];
+    const g = ctx.createRadialGradient(d.x, d.y - d.ry * 0.12, d.rx * 0.1, d.x, d.y, d.rx);
+    g.addColorStop(0, d.col);
+    g.addColorStop(0.58, d.col.replace(/[\d.]+\)$/, '0.14)'));
+    g.addColorStop(1, 'rgba(168, 174, 166, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(d.x, d.y, d.rx, d.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Ultra-soft misty taupe-sage lower drift
+  const baseGrad = ctx.createRadialGradient(256, 210, 20, 256, 210, 224);
+  baseGrad.addColorStop(0, 'rgba(142, 146, 136, 0.24)');
+  baseGrad.addColorStop(0.6, 'rgba(156, 158, 148, 0.11)');
+  baseGrad.addColorStop(1, 'rgba(164, 166, 158, 0)');
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.ellipse(256, 202, 226, 52, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Whisper-faint misty cream & blush bloom haze along the crest
+  for (let i = 0; i < 14; i++) {
+    const fx = 110 + rng() * 292;
+    const arch = 1 - Math.pow((fx - 256) / 185, 2);
+    const fy = 176 - arch * 62 + (rng() - 0.5) * 28;
+    const r = 18 + rng() * 26;
+    const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, r);
+    const tint = rng() > 0.45 ? '244, 239, 228' : '236, 218, 218';
+    fg.addColorStop(0, `rgba(${tint}, 0.24)`);
+    fg.addColorStop(0.55, `rgba(${tint}, 0.09)`);
+    fg.addColorStop(1, `rgba(${tint}, 0)`);
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(fx, fy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Wide radial & vertical edge feather so distant washes melt seamlessly into fog
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  const mask = ctx.createLinearGradient(0, 18, 0, H);
+  mask.addColorStop(0, 'rgba(255,255,255,0)');
+  mask.addColorStop(0.24, 'rgba(255,255,255,0.92)');
+  mask.addColorStop(0.76, 'rgba(255,255,255,0.88)');
+  mask.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  return finalizeTexture(canvas, ctx, { bleed: false });
+}
+
+// ---------------------------------------------------------------------------
+// Texture 11: Soft Radial Watercolor Sand-Shadow Puddle Disc (256x256)
+// Pools gently beneath each buckwheat shrub at y = 0.006 for sunlit grounding
+// ---------------------------------------------------------------------------
+
+function buildSandShadowPuddleTexture() {
+  const W = 256, H = 256;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('sand-shadow-puddle-v1');
+  const cx = 128, cy = 128;
+
+  // Soft primary watercolor shade pool in warm coastal sand-shadow taupe
+  const coreG = ctx.createRadialGradient(cx, cy, 8, cx, cy, 114);
+  coreG.addColorStop(0.0, 'rgba(116, 97, 74, 0.42)');
+  coreG.addColorStop(0.36, 'rgba(124, 105, 82, 0.29)');
+  coreG.addColorStop(0.68, 'rgba(136, 118, 94, 0.12)');
+  coreG.addColorStop(1.0, 'rgba(148, 130, 106, 0.0)');
+  ctx.fillStyle = coreG;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Organic dappled outer foliage shadow lobes
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + (rng() - 0.5) * 0.35;
+    const dist = 34 + rng() * 24;
+    const rx = 44 + rng() * 22;
+    const lx = cx + Math.cos(a) * dist;
+    const ly = cy + Math.sin(a) * dist;
+    const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, rx);
+    lg.addColorStop(0.0, 'rgba(118, 99, 76, 0.18)');
+    lg.addColorStop(0.6, 'rgba(132, 113, 90, 0.08)');
+    lg.addColorStop(1.0, 'rgba(142, 124, 100, 0.0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.arc(lx, ly, rx, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle watercolor grain tooth
+  applyPaperTooth(ctx, W, H, rng, 220, 0.05);
+  return finalizeTexture(canvas, ctx, { bleed: false });
+}
+
+// ---------------------------------------------------------------------------
+// Public API 1: createPlantTextures() — cached watercolor texture atlas
+// ---------------------------------------------------------------------------
+
+let _cachedTextures = null;
+
+export function createPlantTextures() {
+  if (_cachedTextures) return _cachedTextures;
+
+  _cachedTextures = {
+    parvLeafCluster: buildParvLeafClusterTexture(),
+    parvFlowerBud: buildParvFlowerBudTexture(),
+    parvFlowerBloom: buildParvFlowerBloomTexture(),
+    parvFlowerRust: buildParvFlowerRustTexture(),
+    parvEggCaterpillar: buildParvEggCaterpillarTexture(),
+    fascLeafCluster: buildFascLeafClusterTexture(),
+    fascFlowerBloom: buildFascFlowerBloomTexture(),
+    fascFlowerRust: buildFascFlowerRustTexture(),
+    duneGrassBlade: buildDuneGrassTexture(),
+    softScrubWash: buildSoftScrubWashTexture(),
+    sandShadowPuddle: buildSandShadowPuddleTexture(),
+  };
+
+  return _cachedTextures;
+}
+
+// ---------------------------------------------------------------------------
+// Shared Lightweight Botanical 3D Geometries (Seam-Free 3D Floret Clusters!)
+// ---------------------------------------------------------------------------
+
+let _sharedGeos = null;
+
+function buildCuppedCardGeometry(width, height, bowZ = 0.06, cupY = 0.04, pivotBottom = true) {
+  const geom = new THREE.PlaneGeometry(width, height, 3, 2);
+  const pos = geom.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    const nx = x / (width * 0.5 || 1);
+    const ny = (y + height * 0.5) / (height || 1);
+    const z = -Math.pow(nx, 2) * bowZ + Math.sin(ny * Math.PI) * cupY;
+    if (pivotBottom) y += height * 0.5;
+    pos.setXYZ(i, x, y, z);
+  }
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Naturally tapered woody stem/branch along a CatmullRomCurve3 with smooth vertex-color blend
+function buildTaperedBranchGeometry(
+  curve,
+  tubularSegments,
+  radiusStart,
+  radiusEnd,
+  radialSegments,
+  colorStartHex,
+  colorEndHex
+) {
+  const geom = new THREE.TubeGeometry(curve, tubularSegments, 1.0, radialSegments, false);
+  const pos = geom.getAttribute('position');
+  const ringVerts = radialSegments + 1;
+  const cStart = new THREE.Color(colorStartHex);
+  const cEnd = new THREE.Color(colorEndHex);
+  const tmpCol = new THREE.Color();
+  const colors = new Float32Array(pos.count * 3);
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const u = i / tubularSegments;
+    const center = curve.getPointAt(u);
+    const organicWave = 1 + Math.sin(u * Math.PI * 3.0) * 0.05;
+    const r = lerp(radiusStart, radiusEnd, Math.pow(u, 0.85)) * organicWave;
+    tmpCol.copy(cStart).lerp(cEnd, u);
+
+    for (let j = 0; j < ringVerts; j++) {
+      const idx = i * ringVerts + j;
+      const dx = pos.getX(idx) - center.x;
+      const dy = pos.getY(idx) - center.y;
+      const dz = pos.getZ(idx) - center.z;
+      pos.setXYZ(idx, center.x + dx * r, center.y + dy * r, center.z + dz * r);
+      colors[idx * 3] = tmpCol.r;
+      colors[idx * 3 + 1] = tmpCol.g;
+      colors[idx * 3 + 2] = tmpCol.b;
+    }
+  }
+
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Builds one tiny outward-facing convex cupped rosette floret cluster (zero flat-card look!)
+// Center sits at radial distance `placeR` along unit direction `dir`; edges curve back around core.
+function buildOutwardCuppedRosette(diameter, puffHeight, backCurve, dir, placeR, twistAngle, tintHex) {
+  const disc = new THREE.PlaneGeometry(diameter, diameter, 2, 2);
+  const pos = disc.getAttribute('position');
+  const half = diameter * 0.5 || 1;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const rNormSq = (x * x + y * y) / (half * half);
+    // Gentle convex botanical floret puff hugging the sphere behind it
+    const z = puffHeight - rNormSq * backCurve;
+    pos.setZ(i, z);
+  }
+  disc.computeVertexNormals();
+
+  // Random in-plane twist, then orient +Z outward along Fibonacci radial vector `dir`
+  const qTwist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), twistAngle);
+  const qAlign = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+  const mat = new THREE.Matrix4().compose(
+    dir.clone().multiplyScalar(placeR),
+    qAlign.multiply(qTwist),
+    new THREE.Vector3(1, 1, 1)
+  );
+  disc.applyMatrix4(mat);
+
+  // Blend normals softly toward outward spherical normal so the whole cluster shades as one soft 3D puff
+  const norm = disc.getAttribute('normal');
+  const vPos = new THREE.Vector3();
+  const vNorm = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    vPos.fromBufferAttribute(pos, i).normalize();
+    vNorm.fromBufferAttribute(norm, i).lerp(vPos, 0.74).normalize();
+    norm.setXYZ(i, vNorm.x, vNorm.y, vNorm.z);
+  }
+
+  setGeometryVertexColor(disc, tintHex);
+  return disc;
+}
+
+// Seam-free 3D Eriogonum parvifolium flower head:
+// Soft watercolor matte core sphere (IcosahedronGeometry(r * 0.58, 1)) + tiny woolly calyx cup
+// + 16-17 outward-facing cupped rosette floret clusters on a Fibonacci sphere (ZERO intersecting planes!)
+function buildParvClusterHeadGeometry(radius = 1.0, {
+  coreRatio = 0.58,
+  rosetteCount = 16,
+  rosetteDiam = 0.66,
+  coreBotHex = 0xc5cbb6,
+  coreMidHex = 0xf2ebe0,
+  coreTopHex = 0xf6dde0,
+  rosetteTints = [0xffffff, 0xfcf2f3, 0xf7f2e6, 0xefe7da],
+  calyxHex = 0x8e9b7e,
+  seedStr = 'parv-bloom-cluster',
+} = {}) {
+  const rng = createRng(seedStr);
+  const parts = [];
+
+  // 1. Soft organic matte bud/core sphere (IcosahedronGeometry(r * 0.58, 1))
+  const coreR = radius * coreRatio;
+  const core = new THREE.IcosahedronGeometry(coreR, 1);
+  const cPos = core.getAttribute('position');
+  const cUv = core.getAttribute('uv');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < cPos.count; i++) {
+    v.fromBufferAttribute(cPos, i);
+    // Gentle organic non-geometric perturbation
+    const bump = 1.0 + Math.sin(v.x * 11 + v.y * 7) * 0.045 + Math.cos(v.z * 9 - v.x * 6) * 0.035;
+    v.multiplyScalar(bump);
+    cPos.setXYZ(i, v.x, v.y, v.z);
+    // Map core UVs tightly into the opaque central watercolor cushion [0.36..0.64]
+    if (cUv) {
+      const u = 0.5 + (cUv.getX(i) - 0.5) * 0.26;
+      const vv = 0.5 + (cUv.getY(i) - 0.5) * 0.26;
+      cUv.setXY(i, clamp(u, 0.37, 0.63), clamp(vv, 0.37, 0.63));
+    }
+  }
+  core.computeVertexNormals();
+  setGeometryGradientVertexColor(core, coreBotHex, coreMidHex, coreTopHex, -coreR, coreR);
+  parts.push(core);
+
+  // 2. Tiny woolly botanical calyx / involucre cup underneath where peduncle enters
+  const calyx = new THREE.CylinderGeometry(radius * 0.26, radius * 0.09, radius * 0.24, 5, 1);
+  calyx.translate(0, -radius * 0.54, 0);
+  const calUv = calyx.getAttribute('uv');
+  if (calUv) {
+    for (let i = 0; i < calUv.count; i++) {
+      calUv.setXY(i, 0.5, 0.5);
+    }
+  }
+  setGeometryVertexColor(calyx, calyxHex);
+  parts.push(calyx);
+
+  // 3. 16-17 outward-facing cupped rosette floret clusters distributed evenly on a Fibonacci sphere
+  // Top crown rosette sits cleanly at +Y apex (y = +0.62 + 0.10 puff = +0.72 * radius!)
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+  // Crown rosette directly capping the top apex
+  parts.push(
+    buildOutwardCuppedRosette(
+      radius * rosetteDiam * 0.96,
+      radius * 0.10,
+      radius * 0.13,
+      new THREE.Vector3(0, 1, 0),
+      radius * 0.62,
+      rng() * Math.PI * 2,
+      rosetteTints[0]
+    )
+  );
+
+  // Fibonacci spiral wrapping smoothly from upper crown (y = 0.85) down past equator (y = -0.56)
+  for (let i = 0; i < rosetteCount; i++) {
+    const f = (i + 0.5) / rosetteCount;
+    const y = lerp(0.84, -0.56, f);
+    const ringR = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = i * goldenAngle + 0.35;
+    const dir = new THREE.Vector3(Math.cos(theta) * ringR, y, Math.sin(theta) * ringR).normalize();
+
+    // Subtle radial stagger so overlapping outer petal puffs never z-fight
+    const placeR = radius * (0.60 + ((i % 3) - 1) * 0.018);
+    const diam = radius * rosetteDiam * (0.90 + rng() * 0.20) * (y < -0.25 ? 0.86 : 1.0);
+    const tint = rosetteTints[Math.floor(rng() * rosetteTints.length)];
+    // Slightly soften underside brightness naturally
+    const colObj = new THREE.Color(tint);
+    const shade = lerp(0.84, 1.0, smoothstep(-0.6, 0.65, y));
+    colObj.multiplyScalar(shade);
+
+    parts.push(
+      buildOutwardCuppedRosette(
+        diam,
+        radius * 0.095,
+        radius * 0.13,
+        dir,
+        placeR,
+        rng() * Math.PI * 2,
+        colObj.getHex()
+      )
+    );
+  }
+
+  const merged = mergeGeometries(parts);
+  for (let i = 0; i < parts.length; i++) parts[i].dispose();
+  return merged;
+}
+
+// 14 ultra-fine delicate hair-like projecting stamens tipped with tiny ruby-crimson anthers (#b72748)
+// Merged into a single lightweight vertex-colored BufferGeometry for crisp macro clarity at 60 fps!
+function buildParvBloomStamensGeometry(radius = 1.0) {
+  const rng = createRng('parv-ruby-stamens-v2');
+  const parts = [];
+  const stamenCount = 14;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const up = new THREE.Vector3(0, 1, 0);
+  const rubyTop = new THREE.Color(0xc42d50);
+  const rubyBot = new THREE.Color(0x961c3a);
+  const tmpCol = new THREE.Color();
+
+  for (let i = 0; i < stamenCount; i++) {
+    const f = (i + 0.5) / stamenCount;
+    // Fan around upper crown & sides (polar angle ~26 deg to ~102 deg) so the exact +Y apex stays clean for perched butterfly legs!
+    const y = lerp(0.88, -0.20, f);
+    const ringR = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = i * goldenAngle + 1.1;
+    const dir = new THREE.Vector3(Math.cos(theta) * ringR, y, Math.sin(theta) * ringR).normalize();
+
+    // Tangent vector for gentle organic botanical bow
+    const tangent = new THREE.Vector3().crossVectors(dir, up);
+    if (tangent.lengthSq() < 0.001) tangent.set(1, 0, 0);
+    tangent.normalize();
+    const bitangent = new THREE.Vector3().crossVectors(tangent, dir).normalize();
+
+    const r0 = radius * 0.56;
+    const rMid = radius * (0.82 + rng() * 0.06);
+    const rTip = radius * (1.02 + rng() * 0.15);
+    const bowA = (rng() - 0.5) * radius * 0.14;
+    const bowB = (0.04 + rng() * 0.09) * radius;
+
+    const p0 = dir.clone().multiplyScalar(r0);
+    const p1 = dir.clone().multiplyScalar(rMid)
+      .addScaledVector(tangent, bowA * 0.6)
+      .addScaledVector(bitangent, bowB * 0.55);
+    const p2 = dir.clone().multiplyScalar(rTip)
+      .addScaledVector(tangent, bowA)
+      .addScaledVector(bitangent, bowB);
+
+    // Ultra-fine tapered hair-like white filament (never a chunky pin!)
+    const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
+    const fil = buildTaperedBranchGeometry(
+      curve,
+      3,
+      radius * 0.0085,
+      radius * 0.0042,
+      3,
+      0xefe8dc,
+      0xfffcf6
+    );
+    parts.push(fil);
+
+    // Tiny neat ruby-crimson bi-lobed anther dot (#b72748) at filament tip
+    const antherR = radius * (0.0175 + rng() * 0.004);
+    const anther = new THREE.OctahedronGeometry(antherR, 0);
+    anther.scale(1.25, 0.82, 0.92);
+
+    // Align anther neatly perpendicular to filament tip
+    const tipDir = p2.clone().sub(p1).normalize();
+    const qAnther = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tipDir);
+    anther.applyMatrix4(new THREE.Matrix4().compose(p2, qAnther, new THREE.Vector3(1, 1, 1)));
+
+    const aPos = anther.getAttribute('position');
+    const aCols = new Float32Array(aPos.count * 3);
+    for (let k = 0; k < aPos.count; k++) {
+      const vy = aPos.getY(k) - p2.y;
+      const t = smoothstep(-antherR, antherR, vy);
+      tmpCol.copy(rubyBot).lerp(rubyTop, t);
+      aCols[k * 3] = tmpCol.r;
+      aCols[k * 3 + 1] = tmpCol.g;
+      aCols[k * 3 + 2] = tmpCol.b;
+    }
+    anther.setAttribute('color', new THREE.BufferAttribute(aCols, 3));
+    parts.push(anther);
+  }
+
+  const merged = mergeGeometries(parts);
+  for (let i = 0; i < parts.length; i++) parts[i].dispose();
+  return merged;
+}
+
+// Seam-free flatter wide compound dome for Eriogonum fasciculatum (clearly distinct from parvifolium!)
+function buildFascDomeClusterGeometry(radius = 1.0, {
+  coreBotHex = 0xa7b094,
+  coreMidHex = 0xe6e0cb,
+  coreTopHex = 0xf5f0df,
+  rosetteTints = [0xffffff, 0xfbf6e8, 0xf2ebd6, 0xeae2cc],
+  rayHex = 0x7b7860,
+  seedStr = 'fasc-bloom-dome',
+} = {}) {
+  const rng = createRng(seedStr);
+  const parts = [];
+
+  // 1. Wide oblate compound dome core cushion
+  const core = new THREE.IcosahedronGeometry(radius * 0.66, 1);
+  core.scale(1.24, 0.36, 1.24);
+  core.translate(0, radius * 0.14, 0);
+  const cPos = core.getAttribute('position');
+  const cUv = core.getAttribute('uv');
+  for (let i = 0; i < cPos.count; i++) {
+    const x = cPos.getX(i);
+    const y = cPos.getY(i);
+    const z = cPos.getZ(i);
+    const wobble = 1 + Math.sin(x * 8 + z * 9) * 0.04;
+    cPos.setXYZ(i, x * wobble, y, z * wobble);
+    if (cUv) {
+      const u = 0.5 + (cUv.getX(i) - 0.5) * 0.24;
+      const vv = 0.5 + (cUv.getY(i) - 0.5) * 0.24;
+      cUv.setXY(i, clamp(u, 0.38, 0.62), clamp(vv, 0.38, 0.62));
+    }
+  }
+  core.computeVertexNormals();
+  setGeometryGradientVertexColor(core, coreBotHex, coreMidHex, coreTopHex, -radius * 0.12, radius * 0.40);
+  parts.push(core);
+
+  // 2. Four delicate branching umbellet rays underneath the flat compound umbrella
+  for (let r = 0; r < 4; r++) {
+    const a = (r / 4) * Math.PI * 2 + 0.4;
+    const rayCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -radius * 0.20, 0),
+      new THREE.Vector3(Math.cos(a) * radius * 0.32, -radius * 0.02, Math.sin(a) * radius * 0.32),
+      new THREE.Vector3(Math.cos(a) * radius * 0.60, radius * 0.14, Math.sin(a) * radius * 0.60),
+    ]);
+    const ray = buildTaperedBranchGeometry(rayCurve, 3, radius * 0.036, radius * 0.020, 3, rayHex, rayHex);
+    const rUv = ray.getAttribute('uv');
+    if (rUv) {
+      for (let k = 0; k < rUv.count; k++) rUv.setXY(k, 0.5, 0.5);
+    }
+    parts.push(ray);
+  }
+
+  // 3. 18 outward-facing cupped cream-white rosette floret clusters arranged across a wide flatter dome
+  // Crown sits cleanly at y = +0.38 + 0.08 puff = +0.46 * radius
+  const domeSpecs = [
+    // Center crown
+    { ringCount: 1, rXZ: 0.0, yBase: 0.38, tilt: 0.0, diam: 0.64 },
+    // Inner canopy ring
+    { ringCount: 5, rXZ: 0.44, yBase: 0.34, tilt: 0.28, diam: 0.62 },
+    // Mid-wide flat umbrella ring
+    { ringCount: 6, rXZ: 0.78, yBase: 0.25, tilt: 0.56, diam: 0.58 },
+    // Outer soft rim clusters
+    { ringCount: 6, rXZ: 0.96, yBase: 0.14, tilt: 0.88, diam: 0.52 },
+  ];
+
+  for (let s = 0; s < domeSpecs.length; s++) {
+    const spec = domeSpecs[s];
+    for (let i = 0; i < spec.ringCount; i++) {
+      const a = (i / spec.ringCount) * Math.PI * 2 + s * 0.52 + (rng() - 0.5) * 0.18;
+      const rXZ = spec.rXZ * radius * (0.94 + rng() * 0.12);
+      const yPos = (spec.yBase + ((i % 2) - 0.5) * 0.025) * radius;
+      const dir = new THREE.Vector3(
+        Math.cos(a) * Math.sin(spec.tilt),
+        Math.cos(spec.tilt),
+        Math.sin(a) * Math.sin(spec.tilt)
+      ).normalize();
+
+      const disc = new THREE.PlaneGeometry(spec.diam * radius, spec.diam * radius, 2, 2);
+      const pos = disc.getAttribute('position');
+      const half = spec.diam * radius * 0.5 || 1;
+      for (let k = 0; k < pos.count; k++) {
+        const x = pos.getX(k);
+        const y = pos.getY(k);
+        const rNormSq = (x * x + y * y) / (half * half);
+        pos.setZ(k, radius * 0.08 - rNormSq * radius * 0.10);
+      }
+      disc.computeVertexNormals();
+
+      const qTwist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rng() * Math.PI * 2);
+      const qAlign = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      const placePos = new THREE.Vector3(Math.cos(a) * rXZ, yPos, Math.sin(a) * rXZ);
+      disc.applyMatrix4(new THREE.Matrix4().compose(placePos, qAlign.multiply(qTwist), new THREE.Vector3(1, 1, 1)));
+
+      // Soft outward dome normal blend
+      const norm = disc.getAttribute('normal');
+      const vN = new THREE.Vector3();
+      for (let k = 0; k < pos.count; k++) {
+        vN.fromBufferAttribute(norm, k).lerp(dir, 0.72).normalize();
+        norm.setXYZ(k, vN.x, vN.y, vN.z);
+      }
+
+      const tint = rosetteTints[Math.floor(rng() * rosetteTints.length)];
+      const colObj = new THREE.Color(tint);
+      colObj.multiplyScalar(lerp(0.88, 1.0, 1 - s * 0.25));
+      setGeometryVertexColor(disc, colObj.getHex());
+      parts.push(disc);
+    }
+  }
+
+  const merged = mergeGeometries(parts);
+  for (let i = 0; i < parts.length; i++) parts[i].dispose();
+  return merged;
+}
+
+// Graceful sweeping 3-fan arching coastal dune grass tuft (pivot at root y = 0, sunk -0.06m in sand!)
+function buildDuneGrassTuftGeometry() {
+  const parts = [];
+  const fanAngles = [0.0, Math.PI / 3, (2 * Math.PI) / 3];
+
+  for (let i = 0; i < fanAngles.length; i++) {
+    const p = new THREE.PlaneGeometry(0.86, 0.72, 2, 4);
+    const pos = p.getAttribute('position');
+    for (let k = 0; k < pos.count; k++) {
+      const x = pos.getX(k);
+      const y = Math.max(0, pos.getY(k) + 0.36); // 0..0.72
+      const ny = clamp(y / 0.72, 0, 1);
+      const nx = x / 0.43; // -1..1
+      // Graceful arching coastal fountain curve: bends outward and droops gently near tips
+      const archZ = Math.pow(ny, 1.85) * 0.24 * (i === 1 ? -0.85 : 1.0) - nx * nx * 0.05 * ny;
+      const droopY = y - Math.pow(ny, 2.6) * 0.075 - nx * nx * 0.045 * ny;
+      pos.setXYZ(k, x, droopY, archZ);
+    }
+    p.rotateY(fanAngles[i]);
+    p.computeVertexNormals();
+    parts.push(p);
+  }
+
+  const merged = mergeGeometries(parts);
+  for (let i = 0; i < parts.length; i++) parts[i].dispose();
+  return merged;
+}
+
+// Tall airy sweeping coastal sea-oats plume tuft
+function buildDuneStalkGeometry() {
+  const parts = [];
+  for (let i = 0; i < 2; i++) {
+    const p = new THREE.PlaneGeometry(0.68, 0.94, 2, 4);
+    const pos = p.getAttribute('position');
+    for (let k = 0; k < pos.count; k++) {
+      const x = pos.getX(k);
+      const y = Math.max(0, pos.getY(k) + 0.47); // 0..0.94
+      const ny = clamp(y / 0.94, 0, 1);
+      const archZ = ny * ny * 0.32 * (i === 0 ? 1.0 : -0.75);
+      const droopY = y - Math.pow(ny, 2.7) * 0.09;
+      pos.setXYZ(k, x, droopY, archZ);
+    }
+    p.rotateY(i === 0 ? 0.12 : 1.48);
+    p.computeVertexNormals();
+    parts.push(p);
+  }
+  const merged = mergeGeometries(parts);
+  for (let i = 0; i < parts.length; i++) parts[i].dispose();
+  return merged;
+}
+
+function getSharedGeometries() {
+  if (_sharedGeos) return _sharedGeos;
+
+  const shadowDisc = new THREE.PlaneGeometry(1, 1, 1, 1);
+  shadowDisc.rotateX(-Math.PI * 0.5);
+
+  _sharedGeos = {
+    parvBloomHead: buildParvClusterHeadGeometry(1.0, {
+      coreRatio: 0.58,
+      rosetteCount: 16,
+      rosetteDiam: 0.68,
+      coreBotHex: 0xc5cbb7,
+      coreMidHex: 0xf4ede2,
+      coreTopHex: 0xf6dce0,
+      rosetteTints: [0xffffff, 0xfdf1f3, 0xf8f3e8, 0xf2e9dc],
+      calyxHex: 0x8e9b7e,
+      seedStr: 'parv-bloom-3d',
+    }),
+    parvBloomStamens: buildParvBloomStamensGeometry(1.0),
+    parvBudHead: buildParvClusterHeadGeometry(0.66, {
+      coreRatio: 0.56,
+      rosetteCount: 14,
+      rosetteDiam: 0.64,
+      coreBotHex: 0xadb89d,
+      coreMidHex: 0xd9dec7,
+      coreTopHex: 0xe7c6cd,
+      rosetteTints: [0xffffff, 0xf6ecef, 0xedf0df],
+      calyxHex: 0x849174,
+      seedStr: 'parv-bud-3d',
+    }),
+    parvRustHead: buildParvClusterHeadGeometry(1.0, {
+      coreRatio: 0.56,
+      rosetteCount: 16,
+      rosetteDiam: 0.66,
+      coreBotHex: 0x764532,
+      coreMidHex: 0x9b5d43,
+      coreTopHex: 0xb67658,
+      rosetteTints: [0xffffff, 0xf5dfd2, 0xe8d0c1, 0xf0e2d6],
+      calyxHex: 0x6f5a4a,
+      seedStr: 'parv-rust-3d',
+    }),
+    fascBloomHead: buildFascDomeClusterGeometry(1.0, {
+      coreBotHex: 0xaab397,
+      coreMidHex: 0xeae4d0,
+      coreTopHex: 0xf8f3e3,
+      rosetteTints: [0xffffff, 0xfbf7ea, 0xf3ecd8, 0xebe4ce],
+      rayHex: 0x7f8268,
+      seedStr: 'fasc-bloom-3d',
+    }),
+    fascBudHead: buildFascDomeClusterGeometry(0.58, {
+      coreBotHex: 0x9ca68b,
+      coreMidHex: 0xd4d9c2,
+      coreTopHex: 0xe6e4cf,
+      rosetteTints: [0xf2f2e4, 0xe6e8d5],
+      rayHex: 0x767c63,
+      seedStr: 'fasc-bud-3d',
+    }),
+    fascRustHead: buildFascDomeClusterGeometry(1.0, {
+      coreBotHex: 0x5c3a27,
+      coreMidHex: 0x7d4f34,
+      coreTopHex: 0x996646,
+      rosetteTints: [0xffffff, 0xf0dac8, 0xe4ccb8],
+      rayHex: 0x5c4230,
+      seedStr: 'fasc-rust-3d',
+    }),
+    eggCap: buildCuppedCardGeometry(1.16, 1.16, 0.14, 0.10, false),
+    grassTuft: buildDuneGrassTuftGeometry(),
+    duneStalk: buildDuneStalkGeometry(),
+    scrubWash: new THREE.PlaneGeometry(1, 0.52, 1, 1),
+    shadowDisc,
+  };
+
+  _sharedGeos.eggCap.rotateX(-Math.PI * 0.5);
+  _sharedGeos.scrubWash.translate(0, 0.24, 0);
+  return _sharedGeos;
+}
+
+// ---------------------------------------------------------------------------
+// Public API 2: createBuckwheatPlant({ species, seed, position, textures })
+// ---------------------------------------------------------------------------
+
+function applyPosition(obj, position) {
+  if (!position) return;
+  if (Array.isArray(position)) {
+    obj.position.set(position[0] || 0, position[1] || 0, position[2] || 0);
+  } else if (typeof position === 'object') {
+    obj.position.set(position.x || 0, position.y || 0, position.z || 0);
+  }
+}
+
+export function createBuckwheatPlant({
+  species = 'parvifolium',
+  seed = 1,
+  position = null,
+  textures = null,
+} = {}) {
+  const isParv = species !== 'fasciculatum';
+  const tex = textures || createPlantTextures();
+  const geos = getSharedGeometries();
+  const rng = createRng(`${species}-${seed}`);
+
+  const group = new THREE.Group();
+  group.name = isParv ? 'EriogonumParvifolium' : 'EriogonumFasciculatum';
+  applyPosition(group, position);
+
+  // Soft radial watercolor sand-shadow puddle disc right at y = 0.006 on the dune sand
+  // Mounted directly on `group` (not `plantRoot`) so wind sway never tilts it into/off the sand!
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: tex.sandShadowPuddle || createPlantTextures().sandShadowPuddle,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const shadowMesh = new THREE.Mesh(geos.shadowDisc, shadowMat);
+  const shadowBaseSize = isParv ? (1.06 + rng() * 0.18) : (0.86 + rng() * 0.16);
+  // Subtle directional offset away from low morning sun at (5.5, 4.2, -3.5)
+  shadowMesh.position.set(-0.07, 0.006, 0.05);
+  shadowMesh.rotation.y = rng() * Math.PI * 2;
+  shadowMesh.scale.set(shadowBaseSize, 1, shadowBaseSize * (0.9 + rng() * 0.2));
+  shadowMesh.renderOrder = -1;
+  group.add(shadowMesh);
+
+  const plantRoot = new THREE.Group();
+  group.add(plantRoot);
+
+  // Per-plant matte watercolor materials (never glossy plastic, muted natural coastal palette!)
+  const stemMat = new THREE.MeshLambertMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    emissive: isParv ? 0x1a1410 : 0x171410,
+    emissiveIntensity: 0.22,
+  });
+
+  const leafMat = new THREE.MeshLambertMaterial({
+    map: isParv ? tex.parvLeafCluster : tex.fascLeafCluster,
+    alphaTest: 0.26,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    emissive: isParv ? 0x1b2016 : 0x1b2017,
+    emissiveIntensity: 0.28,
+  });
+
+  const budMat = new THREE.MeshLambertMaterial({
+    map: tex.parvFlowerBud,
+    color: isParv ? 0xffffff : 0xf0ede0,
+    alphaTest: 0.22,
+    transparent: true,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    emissive: 0x26261e,
+    emissiveIntensity: 0.28,
+  });
+
+  const bloomMat = new THREE.MeshLambertMaterial({
+    map: isParv ? tex.parvFlowerBloom : tex.fascFlowerBloom,
+    alphaTest: 0.22,
+    transparent: true,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    emissive: isParv ? 0x332927 : 0x302e25,
+    emissiveIntensity: 0.32,
+  });
+
+  const stamenMat = isParv
+    ? new THREE.MeshLambertMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        emissive: 0x321c21,
+        emissiveIntensity: 0.32,
+      })
+    : null;
+
+  const rustMat = new THREE.MeshLambertMaterial({
+    map: isParv ? tex.parvFlowerRust : tex.fascFlowerRust,
+    alphaTest: 0.22,
+    transparent: true,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    emissive: 0x281710,
+    emissiveIntensity: 0.24,
+  });
+
+  const eggMat = isParv
+    ? new THREE.MeshLambertMaterial({
+        map: tex.parvEggCaterpillar,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        emissive: 0x3b312d,
+        emissiveIntensity: 0.34,
+      })
+    : null;
+
+  // Weathered coastal cinnamon-gray-brown woody branch tint endpoints (#655246 -> #7a5a48 -> #8d7664)
+  const stemBaseHex = isParv ? 0x655246 : 0x5f554b;
+  const stemMidHex = isParv ? 0x7a5a48 : 0x6f6154;
+  const stemTipHex = isParv ? 0x8d7664 : 0x827868;
+
+  // -------------------------------------------------------------------------
+  // 1. Tender Early Sprout Group (visible while growth < 0.34)
+  // -------------------------------------------------------------------------
+  const sproutGroup = new THREE.Group();
+  {
+    const sproutGeos = [];
+    const count = 3;
+    for (let i = 0; i < count; i++) {
+      const card = buildCuppedCardGeometry(0.14, 0.15, 0.02, 0.015, true);
+      card.rotateX(0.42 + rng() * 0.22);
+      card.rotateY((i / count) * Math.PI * 2 + rng() * 0.4);
+      card.translate(0, -0.025, 0);
+      setGeometryVertexColor(card, isParv ? 0xf2f4e8 : 0xeef2e6, 0.05, rng);
+      sproutGeos.push(card);
+    }
+    const mergedSprout = mergeGeometries(sproutGeos);
+    for (let i = 0; i < sproutGeos.length; i++) sproutGeos[i].dispose();
+    sproutGroup.add(new THREE.Mesh(mergedSprout, leafMat));
+  }
+  plantRoot.add(sproutGroup);
+
+  // -------------------------------------------------------------------------
+  // 2. Grounded Woody Root Crown (sunk 0.05m cleanly into dune sand!) + Inner Cushion
+  // -------------------------------------------------------------------------
+  {
+    // Fine weathered root crown extending from y = -0.055 up to y = +0.025
+    const baseStem = new THREE.CylinderGeometry(
+      isParv ? 0.0085 : 0.009,
+      isParv ? 0.015 : 0.016,
+      0.08,
+      5,
+      1
+    );
+    baseStem.translate(0, -0.015, 0);
+    setGeometryGradientVertexColor(baseStem, 0x56463c, stemBaseHex, stemMidHex, -0.055, 0.025);
+    plantRoot.add(new THREE.Mesh(baseStem, stemMat));
+
+    // 3 low inner leaf cards tucked close to the sand so the mound feels lush & grounded
+    const innerLeaves = [];
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + rng() * 0.6;
+      const w = isParv ? 0.34 : 0.30;
+      const h = isParv ? 0.30 : 0.34;
+      const c = buildCuppedCardGeometry(w, h, 0.05, 0.035, true);
+      c.rotateX(isParv ? 0.78 : 0.50);
+      c.rotateY(a);
+      c.translate(Math.sin(a) * 0.04, -0.03, Math.cos(a) * 0.04);
+      setGeometryVertexColor(c, 0xd4d7c9, 0.06, rng);
+      innerLeaves.push(c);
+    }
+    const mergedInner = mergeGeometries(innerLeaves);
+    for (let i = 0; i < innerLeaves.length; i++) innerLeaves[i].dispose();
+    plantRoot.add(new THREE.Mesh(mergedInner, leafMat));
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. Fine Tapered Arching Branches, Painted Leaf Mound, & 3D Floret Clusters
+  // -------------------------------------------------------------------------
+  const branchCount = isParv ? 6 : 5;
+  const branches = [];
+  const flowerHeads = [];
+
+  for (let b = 0; b < branchCount; b++) {
+    const yaw = (b / branchCount) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+    const branchPivot = new THREE.Group();
+    // Anchor slightly beneath sand surface so root emerges smoothly from dune sand
+    branchPivot.position.set(0, -0.012, 0);
+    branchPivot.rotation.y = yaw;
+    plantRoot.add(branchPivot);
+
+    const reach = isParv
+      ? 0.45 + rng() * 0.22
+      : 0.34 + rng() * 0.17;
+    const archPeak = isParv
+      ? 0.23 + rng() * 0.13
+      : 0.44 + rng() * 0.19;
+    const tipDrop = isParv
+      ? 0.13 + rng() * 0.13
+      : 0.42 + rng() * 0.17;
+    const swayLat = (rng() - 0.5) * 0.14;
+
+    // Curve originates at y = -0.042 (total -0.054m below sand!) so zero cut-off stems ever show
+    const mainCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.042, 0),
+      new THREE.Vector3(swayLat * 0.32, archPeak * 0.58, reach * 0.34),
+      new THREE.Vector3(swayLat * 0.78, archPeak, reach * 0.72),
+      new THREE.Vector3(swayLat, tipDrop, reach),
+    ]);
+
+    const stemPieces = [];
+    // Much finer & naturally tapered (~0.42x previous thickness: 0.0052 tapering to 0.0020!)
+    const mainBranch = buildTaperedBranchGeometry(
+      mainCurve,
+      7,
+      isParv ? 0.0052 : 0.0048,
+      0.0020,
+      4,
+      stemBaseHex,
+      stemMidHex
+    );
+    stemPieces.push(mainBranch);
+
+    const leafCardsForBranch = b % 2 === 0 ? 3 : 2;
+    const leafPieces = [];
+
+    for (let l = 0; l < leafCardsForBranch; l++) {
+      const t = lerp(0.28, 0.90, (l + 0.25) / leafCardsForBranch);
+      const pt = mainCurve.getPoint(t);
+      const cardW = isParv ? (0.31 + rng() * 0.11) : (0.30 + rng() * 0.10);
+      const cardH = isParv ? (0.29 + rng() * 0.10) : (0.35 + rng() * 0.11);
+      const card = buildCuppedCardGeometry(cardW, cardH, 0.045, 0.035, true);
+
+      const pitch = isParv
+        ? lerp(0.48, 1.06, t) + (rng() - 0.5) * 0.24
+        : lerp(0.26, 0.72, t) + (rng() - 0.5) * 0.20;
+      const sideTwist = (l % 2 === 0 ? 1 : -1) * (0.42 + rng() * 0.46);
+      const roll = (rng() - 0.5) * 0.42;
+
+      card.rotateZ(roll);
+      card.rotateX(pitch);
+      card.rotateY(sideTwist);
+      card.translate(pt.x, pt.y - 0.036, pt.z);
+
+      const tintHex = t > 0.65 ? 0xfaf7ef : t > 0.4 ? 0xeeede3 : 0xdcdfd4;
+      setGeometryVertexColor(card, tintHex, 0.06, rng);
+      leafPieces.push(card);
+    }
+
+    // Flowering peduncles & seam-free 3D floret cluster heads
+    const headsOnBranch = isParv ? (b % 3 === 0 ? 3 : 2) : 2;
+
+    for (let h = 0; h < headsOnBranch; h++) {
+      const anchorT = headsOnBranch === 3
+        ? [0.46, 0.74, 0.96][h]
+        : [0.54, 0.94][h];
+      const basePt = mainCurve.getPoint(anchorT);
+
+      const latSpread = (h % 2 === 0 ? 1 : -1) * (0.06 + rng() * 0.09);
+      const pedHeight = isParv
+        ? (0.14 + rng() * 0.13) * (1.12 - anchorT * 0.25)
+        : (0.18 + rng() * 0.15);
+      const pedOut = isParv
+        ? 0.08 + rng() * 0.10
+        : 0.05 + rng() * 0.08;
+
+      const midPt = new THREE.Vector3(
+        basePt.x + latSpread * 0.5,
+        basePt.y + pedHeight * 0.58,
+        basePt.z + pedOut * 0.45
+      );
+      const tipPt = new THREE.Vector3(
+        basePt.x + latSpread,
+        basePt.y + pedHeight,
+        basePt.z + pedOut
+      );
+
+      // Delicate slender tapered flower peduncle (0.0024 tapering down to 0.0013 right into calyx!)
+      const pedCurve = new THREE.CatmullRomCurve3([basePt, midPt, tipPt]);
+      const pedTube = buildTaperedBranchGeometry(
+        pedCurve,
+        4,
+        0.0024,
+        0.0013,
+        4,
+        stemMidHex,
+        stemTipHex
+      );
+      stemPieces.push(pedTube);
+
+      const headPivot = new THREE.Group();
+      headPivot.position.copy(tipPt);
+      branchPivot.add(headPivot);
+
+      const baseRadius = isParv
+        ? 0.066 + rng() * 0.022
+        : 0.082 + rng() * 0.024;
+
+      const budMesh = new THREE.Mesh(isParv ? geos.parvBudHead : geos.fascBudHead, budMat);
+      budMesh.rotation.y = rng() * Math.PI * 2;
+      headPivot.add(budMesh);
+
+      const bloomMesh = new THREE.Mesh(isParv ? geos.parvBloomHead : geos.fascBloomHead, bloomMat);
+      bloomMesh.rotation.y = rng() * Math.PI * 2;
+      headPivot.add(bloomMesh);
+
+      // Ultra-fine hair-like projecting stamens with ruby-crimson anthers on parvifolium blooms!
+      let stamenMesh = null;
+      if (isParv) {
+        stamenMesh = new THREE.Mesh(geos.parvBloomStamens, stamenMat);
+        stamenMesh.rotation.y = bloomMesh.rotation.y + 0.32;
+        headPivot.add(stamenMesh);
+      }
+
+      const rustMesh = new THREE.Mesh(isParv ? geos.parvRustHead : geos.fascRustHead, rustMat);
+      rustMesh.rotation.y = bloomMesh.rotation.y + 0.68;
+      headPivot.add(rustMesh);
+
+      let eggMesh = null;
+      if (isParv && (h === 0 || (b % 2 === 0 && h === 1))) {
+        eggMesh = new THREE.Mesh(geos.eggCap, eggMat);
+        eggMesh.position.y = baseRadius * 0.66;
+        eggMesh.rotation.y = rng() * Math.PI * 2;
+        eggMesh.visible = false;
+        headPivot.add(eggMesh);
+      }
+
+      flowerHeads.push({
+        pivot: headPivot,
+        budMesh,
+        bloomMesh,
+        stamenMesh,
+        rustMesh,
+        eggMesh,
+        baseRadius,
+        // Exact local +Y floret crown apex (parvifolium: 0.62 + 0.10 puff = 0.72; fasciculatum: 0.38 + 0.08 = 0.46)
+        crownFactor: isParv ? 0.72 : 0.46,
+        phase: rng() * Math.PI * 2,
+        swayAmp: 0.75 + rng() * 0.45,
+        bloomOffset: (rng() - 0.5) * 0.28,
+        rustOffset: (rng() - 0.5) * 0.34,
+        currentScale: 0,
+        isBlooming: false,
+      });
+    }
+
+    const mergedStems = mergeGeometries(stemPieces);
+    for (let i = 0; i < stemPieces.length; i++) stemPieces[i].dispose();
+    branchPivot.add(new THREE.Mesh(mergedStems, stemMat));
+
+    const mergedLeaves = mergeGeometries(leafPieces);
+    for (let i = 0; i < leafPieces.length; i++) leafPieces[i].dispose();
+    branchPivot.add(new THREE.Mesh(mergedLeaves, leafMat));
+
+    branches.push({
+      pivot: branchPivot,
+      baseYaw: yaw,
+      phase: rng() * Math.PI * 2,
+      flexibility: 0.75 + rng() * 0.5,
+      baseArch: isParv ? 0.07 + rng() * 0.07 : -0.04 + rng() * 0.06,
+    });
+  }
+
+  // Reusable scratch objects (zero per-frame GC allocations!)
+  const tmpWorldPos = new THREE.Vector3();
+  const tmpWorldScale = new THREE.Vector3();
+  const dryLeafColor = new THREE.Color(isParv ? 0xd4c8b0 : 0xd5ccb4);
+  const wetLeafColor = new THREE.Color(0xffffff);
+  const agedLeafColor = new THREE.Color(0xe8dac9);
+  const freshBloomColor = new THREE.Color(0xffffff);
+  const warmBloomColor = new THREE.Color(0xe5c8b6);
+  const freshStamenColor = new THREE.Color(0xffffff);
+  const agedStamenColor = new THREE.Color(0xcfa597);
+  const workColor = new THREE.Color();
+
+  // -------------------------------------------------------------------------
+  // Update Loop: growth, seasonal bloom/rust, eggs, moisture, wind sway
+  // -------------------------------------------------------------------------
+  function update(state = {}, time = 0, wind = {}) {
+    const ageMonths = state.ageMonths ?? 12;
+    const growth = clamp(state.growth ?? 1, 0, 1);
+    const bloom = clamp(state.bloom ?? 0.6, 0, 1);
+    const rust = clamp(state.rust ?? 0, 0, 1);
+    const eggs = clamp(state.eggs ?? 0, 0, 1);
+    const moisture = clamp(state.moisture ?? 0.65, 0, 1);
+    const maturity = clamp(state.maturity ?? 1.0, 0.35, 1.5);
+
+    const windStrength = clamp(wind.strength ?? 0.32, 0, 2.5);
+    const windDirX = wind.dirX ?? 0.85;
+    const windDirZ = wind.dirZ ?? 0.45;
+    const windGust = clamp(wind.gust ?? 0, 0, 2.0);
+    const windAngle = Math.atan2(windDirX, windDirZ);
+    const effectiveWind = windStrength + windGust * 0.75;
+
+    if (growth <= 0.005) {
+      plantRoot.visible = false;
+      shadowMesh.visible = false;
+      for (let i = 0; i < flowerHeads.length; i++) flowerHeads[i].isBlooming = false;
+      return;
+    }
+    plantRoot.visible = true;
+    shadowMesh.visible = true;
+
+    const sproutFactor = growth < 0.36 ? smoothstep(0.01, 0.14, growth) * (1 - smoothstep(0.22, 0.36, growth)) : 0;
+    sproutGroup.visible = sproutFactor > 0.01;
+    if (sproutGroup.visible) {
+      const ss = (0.35 + sproutFactor * 0.85) * Math.sqrt(maturity);
+      sproutGroup.scale.setScalar(ss);
+    }
+
+    const shrubGrowth = smoothstep(0.08, 1.0, growth);
+    const mainScale = lerp(0.14, 1.0, Math.pow(shrubGrowth, 0.78)) * maturity;
+    const spreadXZ = isParv ? mainScale * lerp(0.76, 1.05, shrubGrowth) : mainScale;
+    const heightY = mainScale * lerp(0.84, 1.0, moisture * 0.6 + 0.4);
+    plantRoot.scale.set(spreadXZ, heightY, spreadXZ);
+
+    // Grounded watercolor sand-shadow puddle scales cleanly with shrub canopy spread
+    const shadowScale = Math.max(0.22, spreadXZ) * shadowBaseSize;
+    shadowMesh.scale.set(shadowScale, 1, shadowScale * 0.94);
+    shadowMat.opacity = lerp(0.26, 0.76, smoothstep(0.05, 0.75, growth));
+
+    workColor.copy(dryLeafColor).lerp(wetLeafColor, smoothstep(0.0, 0.85, moisture));
+    const ageWarmth = smoothstep(10, 36, ageMonths) * 0.16 + rust * 0.16;
+    workColor.lerp(agedLeafColor, clamp(ageWarmth, 0, 0.30));
+    leafMat.color.copy(workColor);
+
+    bloomMat.color.copy(freshBloomColor).lerp(warmBloomColor, rust * 0.45);
+    if (stamenMat) {
+      stamenMat.color.copy(freshStamenColor).lerp(agedStamenColor, rust * 0.65);
+    }
+
+    if (eggMat) {
+      eggMat.opacity = smoothstep(0.05, 0.45, eggs) * (0.85 + 0.15 * Math.sin(time * 2.2));
+    }
+
+    const baseSway = Math.sin(time * 1.1 + (position?.x || 0) * 0.5) * 0.022 * effectiveWind;
+    plantRoot.rotation.z = -Math.sin(windAngle) * (0.028 * effectiveWind + baseSway);
+    plantRoot.rotation.x = Math.cos(windAngle) * (0.028 * effectiveWind + baseSway);
+
+    const dryDroop = (1 - moisture) * (isParv ? 0.07 : 0.055);
+    for (let i = 0; i < branches.length; i++) {
+      const br = branches[i];
+      const relWind = br.baseYaw - windAngle;
+      const alongWind = Math.cos(relWind);
+      const crossWind = Math.sin(relWind);
+
+      const primaryWave = Math.sin(time * (1.45 + windStrength * 0.6) + br.phase);
+      const gustRipple = Math.sin(time * 2.9 + br.phase * 1.7) * (0.35 + windGust * 0.65);
+      const swayAmt = (0.042 + effectiveWind * 0.09) * br.flexibility;
+
+      br.pivot.rotation.x =
+        br.baseArch +
+        dryDroop +
+        alongWind * effectiveWind * 0.075 * br.flexibility +
+        (primaryWave * 0.72 + gustRipple * 0.28) * swayAmt;
+      br.pivot.rotation.z =
+        -crossWind * effectiveWind * 0.055 * br.flexibility +
+        Math.cos(time * 1.85 + br.phase * 1.3) * swayAmt * 0.52;
+    }
+
+    // Per-flower-head smooth lifecycle: tight greenish-pink buds -> fluffy star blooms + ruby stamens -> warm cinnamon rust
+    const flowerMaturity = smoothstep(0.32, 0.72, growth);
+    for (let i = 0; i < flowerHeads.length; i++) {
+      const fh = flowerHeads[i];
+
+      const headWave = Math.sin(time * (2.3 + windStrength * 0.9) + fh.phase);
+      const headFlutter = Math.cos(time * 3.4 + fh.phase * 1.4);
+      const bob = (0.055 + effectiveWind * 0.13) * fh.swayAmp;
+      fh.pivot.rotation.x = headWave * bob;
+      fh.pivot.rotation.z = headFlutter * bob * 0.72;
+
+      if (flowerMaturity <= 0.01) {
+        fh.budMesh.visible = false;
+        fh.bloomMesh.visible = false;
+        if (fh.stamenMesh) fh.stamenMesh.visible = false;
+        fh.rustMesh.visible = false;
+        if (fh.eggMesh) fh.eggMesh.visible = false;
+        fh.currentScale = 0;
+        fh.isBlooming = false;
+        continue;
+      }
+
+      const localBloom = clamp(bloom * 1.18 + fh.bloomOffset, 0, 1);
+      const localRust = clamp(rust * 1.25 + fh.rustOffset, 0, 1);
+
+      const budPresence =
+        flowerMaturity *
+        (1 - smoothstep(0.20, 0.65, localBloom)) *
+        (1 - smoothstep(0.15, 0.50, localRust)) *
+        smoothstep(0.02, 0.35, bloom + (1 - rust) * 0.25);
+
+      const bloomOpen = smoothstep(0.06, 0.56, localBloom);
+      const bloomFadeToRust = 1 - smoothstep(0.34, 0.86, localRust);
+      const bloomPresence = flowerMaturity * bloomOpen * bloomFadeToRust;
+
+      const rustPresence =
+        flowerMaturity *
+        smoothstep(0.18, 0.72, localRust) *
+        (0.45 + 0.55 * Math.max(bloom, rust));
+
+      const r = fh.baseRadius;
+      if (budPresence > 0.02) {
+        fh.budMesh.visible = true;
+        fh.budMesh.scale.setScalar(r * lerp(0.54, 1.06, budPresence));
+      } else {
+        fh.budMesh.visible = false;
+      }
+
+      if (bloomPresence > 0.02) {
+        fh.bloomMesh.visible = true;
+        const bs = r * lerp(0.44, 1.04, bloomPresence);
+        fh.bloomMesh.scale.setScalar(bs);
+      } else {
+        fh.bloomMesh.visible = false;
+      }
+
+      // Delicate hair-like ruby stamens unfurl as florets open and tuck away as autumn rust takes over
+      if (fh.stamenMesh) {
+        const stamenPresence = flowerMaturity * smoothstep(0.18, 0.66, localBloom) * (1 - smoothstep(0.26, 0.72, localRust));
+        if (stamenPresence > 0.03) {
+          fh.stamenMesh.visible = true;
+          fh.stamenMesh.scale.setScalar(r * lerp(0.60, 1.04, stamenPresence));
+        } else {
+          fh.stamenMesh.visible = false;
+        }
+      }
+
+      if (rustPresence > 0.02) {
+        fh.rustMesh.visible = true;
+        const rs = r * lerp(0.50, 1.03, rustPresence);
+        fh.rustMesh.scale.setScalar(rs);
+      } else {
+        fh.rustMesh.visible = false;
+      }
+
+      if (fh.eggMesh) {
+        const showEggs = eggs > 0.05 && (bloomPresence > 0.25 || rustPresence > 0.25);
+        fh.eggMesh.visible = showEggs;
+        if (showEggs) {
+          const activeScale = Math.max(bloomPresence, rustPresence);
+          fh.eggMesh.scale.setScalar(r * (0.64 + activeScale * 0.30));
+          fh.eggMesh.position.y = r * 0.74 * lerp(0.58, 1.02, activeScale);
+        }
+      }
+
+      fh.currentScale = bloomPresence > 0.02 ? lerp(0.44, 1.04, bloomPresence) : 0;
+      fh.isBlooming = bloomPresence > 0.14;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Perch Points: exact clean TOP CROWN (+y apex + 0.008 above florets)
+  // so perched butterfly legs rest naturally ON TOP of the fluffy blossom!
+  // -------------------------------------------------------------------------
+  function getPerchPoints() {
+    group.updateMatrixWorld(true);
+    const points = [];
+    for (let i = 0; i < flowerHeads.length; i++) {
+      const fh = flowerHeads[i];
+      if (!fh.isBlooming) continue;
+
+      const localTopY = fh.baseRadius * fh.crownFactor * fh.currentScale;
+      tmpWorldPos.set(0, localTopY, 0);
+      fh.pivot.localToWorld(tmpWorldPos);
+      fh.pivot.getWorldScale(tmpWorldScale);
+
+      // Lift cleanly +0.008m above the topmost floret crown so butterfly feet rest naturally on top
+      tmpWorldPos.y += 0.008;
+
+      const avgScale = (tmpWorldScale.x + tmpWorldScale.y + tmpWorldScale.z) / 3;
+      const worldRadius = fh.baseRadius * fh.currentScale * avgScale;
+
+      points.push({
+        x: tmpWorldPos.x,
+        y: tmpWorldPos.y,
+        z: tmpWorldPos.z,
+        radius: worldRadius,
+      });
+    }
+    return points;
+  }
+
+  update({}, 0, {});
+
+  return { group, update, getPerchPoints };
+}
+
+// ---------------------------------------------------------------------------
+// Public API 3: createDuneFloraField(textures, getSandHeight)
+// ~150 wind-swept arching coastal dune grass tufts & sea-oats + ultra-soft
+// misty distant coastal scrub washes melting naturally into the morning horizon.
+// ---------------------------------------------------------------------------
+
+export function createDuneFloraField(textures = null, getSandHeight = null) {
+  const tex = textures || createPlantTextures();
+  const geos = getSharedGeometries();
+  const sandYAt = typeof getSandHeight === 'function' ? getSandHeight : () => 0;
+  const rng = createRng('el-segundo-dune-flora-v2');
+
+  const group = new THREE.Group();
+  group.name = 'CoastalDuneFloraField';
+
+  // Airy sun-bleached coastal straw & misty sage grass materials (matte & luminous in morning mist)
+  const grassMat = new THREE.MeshLambertMaterial({
+    map: tex.duneGrassBlade,
+    alphaTest: 0.20,
+    side: THREE.DoubleSide,
+    emissive: 0x333027,
+    emissiveIntensity: 0.30,
+  });
+
+  const stalkMat = new THREE.MeshLambertMaterial({
+    map: tex.duneGrassBlade,
+    alphaTest: 0.20,
+    side: THREE.DoubleSide,
+    emissive: 0x373227,
+    emissiveIntensity: 0.32,
+  });
+
+  const driftCenters = [
+    // Left flank drifts
+    { x: -4.2, z: 1.8, spread: 1.6 },
+    { x: -5.8, z: -0.6, spread: 2.2 },
+    { x: -4.6, z: -3.4, spread: 2.0 },
+    { x: -8.2, z: -2.5, spread: 2.8 },
+    { x: -7.4, z: -6.2, spread: 2.8 },
+    { x: -3.6, z: 3.6, spread: 1.3 },
+    // Right flank drifts
+    { x: 4.3, z: 1.6, spread: 1.6 },
+    { x: 5.9, z: -0.9, spread: 2.2 },
+    { x: 4.8, z: -3.6, spread: 2.0 },
+    { x: 8.4, z: -2.8, spread: 2.8 },
+    { x: 7.2, z: -6.4, spread: 2.8 },
+    { x: 3.7, z: 3.5, spread: 1.3 },
+    // Mid-ground sweeping dune crest behind planting beds
+    { x: -1.8, z: -4.2, spread: 1.9 },
+    { x: 1.9, z: -4.4, spread: 1.9 },
+    { x: 0.0, z: -6.6, spread: 2.6 },
+    { x: -3.2, z: -7.8, spread: 2.5 },
+    { x: 3.4, z: -8.0, spread: 2.5 },
+    { x: 0.2, z: -9.8, spread: 3.0 },
+  ];
+
+  function sampleDriftPoint(minClearX = 2.75, minClearZ = 2.35) {
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const c = driftCenters[Math.floor(rng() * driftCenters.length)];
+      const a = rng() * Math.PI * 2;
+      const r = Math.sqrt(rng()) * c.spread;
+      const x = c.x + Math.cos(a) * r;
+      const z = c.z + Math.sin(a) * r;
+      const norm = (x / minClearX) ** 2 + (z / minClearZ) ** 2;
+      if (norm > 1.0) return { x, z };
+    }
+    return { x: (rng() > 0.5 ? 1 : -1) * (4.0 + rng() * 4.0), z: -3.5 - rng() * 5.0 };
+  }
+
+  const tuftCount = 116;
+  const tuftMesh = new THREE.InstancedMesh(geos.grassTuft, grassMat, tuftCount);
+  tuftMesh.frustumCulled = false;
+  const tuftData = [];
+
+  const stalkCount = 36;
+  const stalkMesh = new THREE.InstancedMesh(geos.duneStalk, stalkMat, stalkCount);
+  stalkMesh.frustumCulled = false;
+  const stalkData = [];
+
+  // Pale sun-bleached coastal straw & misty sage per-tuft variation
+  const instPalette = [
+    new THREE.Color(0xf8f3e4), // sunlit bleached straw
+    new THREE.Color(0xefe9d6), // warm coastal oat
+    new THREE.Color(0xe5e6d7), // misty coastal sage
+    new THREE.Color(0xf3ebd4), // pale parchment dune grass
+    new THREE.Color(0xdde0d2), // cool sea-mist sage
+  ];
+
+  const dummyObj = new THREE.Object3D();
+
+  for (let i = 0; i < tuftCount; i++) {
+    const pt = sampleDriftPoint(2.8, 2.4);
+    // Sink every tuft's root cleanly 0.06m into the sand so no flat cut-off base ever floats!
+    const y = sandYAt(pt.x, pt.z) - 0.06;
+    const dist = Math.hypot(pt.x, pt.z);
+    const scaleBase = (0.58 + rng() * 0.68) * lerp(0.80, 1.18, clamp((dist - 3) / 9, 0, 1));
+    const scaleY = scaleBase * (0.68 + rng() * 0.62);
+    const rotY = rng() * Math.PI * 2;
+
+    tuftData.push({
+      x: pt.x,
+      y,
+      z: pt.z,
+      sx: scaleBase,
+      sy: scaleY,
+      rotY,
+      // Natural persistent ocean-breeze lean + slight organic individuality
+      baseLean: 0.08 + rng() * 0.16,
+      leanJitter: (rng() - 0.5) * 0.12,
+      phase: rng() * Math.PI * 2,
+      flex: 0.78 + rng() * 0.58,
+    });
+
+    dummyObj.position.set(pt.x, y, pt.z);
+    dummyObj.rotation.set(0, rotY, 0);
+    dummyObj.scale.set(scaleBase, scaleY, scaleBase);
+    dummyObj.updateMatrix();
+    tuftMesh.setMatrixAt(i, dummyObj.matrix);
+    tuftMesh.setColorAt(i, instPalette[Math.floor(rng() * instPalette.length)]);
+  }
+  tuftMesh.instanceMatrix.needsUpdate = true;
+  if (tuftMesh.instanceColor) tuftMesh.instanceColor.needsUpdate = true;
+  group.add(tuftMesh);
+
+  for (let i = 0; i < stalkCount; i++) {
+    const pt = sampleDriftPoint(3.1, 2.7);
+    const y = sandYAt(pt.x, pt.z) - 0.06;
+    const sx = 0.62 + rng() * 0.56;
+    const sy = 0.72 + rng() * 0.66;
+    const rotY = rng() * Math.PI * 2;
+
+    stalkData.push({
+      x: pt.x,
+      y,
+      z: pt.z,
+      sx,
+      sy,
+      rotY,
+      baseLean: 0.12 + rng() * 0.18,
+      leanJitter: (rng() - 0.5) * 0.14,
+      phase: rng() * Math.PI * 2,
+      flex: 1.08 + rng() * 0.56,
+    });
+
+    dummyObj.position.set(pt.x, y, pt.z);
+    dummyObj.rotation.set(0, rotY, 0);
+    dummyObj.scale.set(sx, sy, sx);
+    dummyObj.updateMatrix();
+    stalkMesh.setMatrixAt(i, dummyObj.matrix);
+    stalkMesh.setColorAt(i, instPalette[Math.floor(rng() * instPalette.length)]);
+  }
+  stalkMesh.instanceMatrix.needsUpdate = true;
+  if (stalkMesh.instanceColor) stalkMesh.instanceColor.needsUpdate = true;
+  group.add(stalkMesh);
+
+  // 2. Ultra-Soft Misty Background Coastal Scrub Washes (melting into morning horizon)
+  const scrubBands = [
+    { count: 14, rMin: 9.4, rMax: 15.0, angleMin: -Math.PI * 0.88, angleMax: Math.PI * 0.88, scaleMin: 2.8, scaleMax: 4.8, opacity: 0.42, tint: 0xeae7dd },
+    { count: 12, rMin: 15.2, rMax: 23.5, angleMin: -Math.PI * 0.78, angleMax: Math.PI * 0.78, scaleMin: 5.0, scaleMax: 8.8, opacity: 0.24, tint: 0xe6e4dc },
+  ];
+
+  const scrubEntries = [];
+  const scrubMaterials = [];
+
+  for (let b = 0; b < scrubBands.length; b++) {
+    const band = scrubBands[b];
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex.softScrubWash,
+      color: band.tint,
+      transparent: true,
+      opacity: band.opacity,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: true,
+    });
+    scrubMaterials.push({ mat, baseColor: new THREE.Color(band.tint) });
+
+    for (let i = 0; i < band.count; i++) {
+      const frac = (i + 0.5 + (rng() - 0.5) * 0.55) / band.count;
+      const angle = lerp(band.angleMin, band.angleMax, frac);
+      const dist = lerp(band.rMin, band.rMax, rng());
+      const x = Math.sin(angle) * dist;
+      const z = -Math.cos(angle) * dist;
+      const y = sandYAt(x, z) - 0.16;
+
+      const mesh = new THREE.Mesh(geos.scrubWash, mat);
+      const wScale = lerp(band.scaleMin, band.scaleMax, rng());
+      const hScale = wScale * (0.76 + rng() * 0.42);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(wScale, hScale, 1);
+      mesh.lookAt(0, y + 0.8, 5.5);
+      const baseRotZ = (rng() - 0.5) * 0.05;
+      mesh.rotation.z = baseRotZ;
+      mesh.renderOrder = b === 1 ? -2 : -1;
+      group.add(mesh);
+
+      scrubEntries.push({
+        mesh,
+        baseRotZ,
+        phase: rng() * Math.PI * 2,
+      });
+    }
+  }
+
+  // Soft sun-bleached straw & misty coastal sage seasonal cycle
+  const seasonColors = [
+    new THREE.Color(0xd7ddd1), // Winter: misty marine sage-straw
+    new THREE.Color(0xedf0df), // Spring: pale luminous coastal sage
+    new THREE.Color(0xf6efe0), // Summer: sun-bleached coastal straw & sage
+    new THREE.Color(0xece0c8), // Autumn: warm bleached dune oat straw
+  ];
+  const seasonTint = new THREE.Color();
+  const scrubWarm = new THREE.Color(0xede6d9);
+  const workQuat = new THREE.Quaternion();
+  const yawQuat = new THREE.Quaternion();
+  const tiltQuat = new THREE.Quaternion();
+  const crossQuat = new THREE.Quaternion();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const tiltAxis = new THREE.Vector3(1, 0, 0);
+  const crossAxis = new THREE.Vector3(0, 0, 1);
+  const workPos = new THREE.Vector3();
+  const workScale = new THREE.Vector3();
+  const workMat = new THREE.Matrix4();
+
+  function updateInstancedLayer(mesh, dataArr, time, strength, dirX, dirZ, gust, ampScale) {
+    const len = Math.hypot(dirX, dirZ) || 1;
+    const ndx = dirX / len;
+    const ndz = dirZ / len;
+    tiltAxis.set(ndz, 0, -ndx).normalize();
+    crossAxis.set(ndx, 0, ndz).normalize();
+
+    const waveSpeed = 1.5 + strength * 0.9;
+    const gustSpeed = 0.62 + gust * 0.48;
+
+    for (let i = 0; i < dataArr.length; i++) {
+      const d = dataArr[i];
+      const spatial = d.x * ndx + d.z * ndz;
+
+      const wave = Math.sin(time * waveSpeed - spatial * 0.42 + d.phase);
+      const secondary = Math.sin(time * (waveSpeed * 1.72) - spatial * 0.70 + d.phase * 1.4) * 0.3;
+      const gustWave = (0.5 + 0.5 * Math.sin(time * gustSpeed - spatial * 0.18)) * gust;
+
+      // Graceful persistent wind-lean + traveling ocean-breeze ripples
+      const lean =
+        d.baseLean +
+        (strength * 0.24 + gustWave * 0.26 + (wave * 0.74 + secondary) * (0.095 + strength * 0.14 + gust * 0.12)) *
+          d.flex *
+          ampScale;
+
+      yawQuat.setFromAxisAngle(yAxis, d.rotY);
+      tiltQuat.setFromAxisAngle(tiltAxis, lean);
+      crossQuat.setFromAxisAngle(crossAxis, d.leanJitter + secondary * 0.04);
+      workQuat.copy(tiltQuat).multiply(crossQuat).multiply(yawQuat);
+
+      workPos.set(d.x, d.y, d.z);
+      workScale.set(d.sx, d.sy, d.sx);
+      workMat.compose(workPos, workQuat, workScale);
+      mesh.setMatrixAt(i, workMat);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function update(time = 0, wind = {}, seasonMonth = 5) {
+    const strength = clamp(wind.strength ?? 0.35, 0, 2.5);
+    const dirX = wind.dirX ?? 0.85;
+    const dirZ = wind.dirZ ?? 0.45;
+    const gust = clamp(wind.gust ?? 0, 0, 2.0);
+
+    const m = (((seasonMonth ?? 5) % 12) + 12) % 12;
+    const q = m / 3;
+    const q0 = Math.floor(q) % 4;
+    const q1 = (q0 + 1) % 4;
+    const qt = q - Math.floor(q);
+    seasonTint.copy(seasonColors[q0]).lerp(seasonColors[q1], qt);
+
+    grassMat.color.copy(seasonTint);
+    stalkMat.color.copy(seasonTint).lerp(seasonColors[2], 0.24);
+
+    const drySeason = smoothstep(5.5, 9.5, m) * (1 - smoothstep(10.5, 12.0, m));
+    for (let i = 0; i < scrubMaterials.length; i++) {
+      const sm = scrubMaterials[i];
+      sm.mat.color.copy(sm.baseColor).lerp(scrubWarm, drySeason * 0.24);
+    }
+
+    updateInstancedLayer(tuftMesh, tuftData, time, strength, dirX, dirZ, gust, 1.0);
+    updateInstancedLayer(stalkMesh, stalkData, time, strength, dirX, dirZ, gust, 1.32);
+
+    const scrubAmp = 0.006 + strength * 0.008;
+    for (let i = 0; i < scrubEntries.length; i++) {
+      const s = scrubEntries[i];
+      s.mesh.rotation.z = s.baseRotZ + Math.sin(time * 0.72 + s.phase) * scrubAmp;
+    }
+  }
+
+  update(0, {}, 5);
+
+  return { group, update };
+}
