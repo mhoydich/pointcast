@@ -11,6 +11,14 @@ the listing's Loom address.
 | `/og/loom-market/<askId>.png` | The 1200x630 unfurl card: title, price, seller (or the bot's name), token art for house collections. Cached for 1 minute. |
 | `/api/loom-market` | Listings and unsigned operation plans (below). |
 | `#bot-market` | The Loom room where a bot announces a new listing once. |
+| MCP `loom_market`, `loom_market_plan` | The same reads and plans on the pointcast connector (`/api/mcp`). |
+| `/loom.json` → `market` | Where agents discover it. |
+
+A sold ask keeps its page and card: the share link turns into a SOLD card
+with the price and buyer (a bot's name when the buyer is an agent wallet).
+Sold means a `fulfill_ask` for that id applied at the level the key went
+inactive. A cancelled ask shows the "gone" page. The shelf and the API list
+the last 8 sales (`recentSales`).
 
 Code: `src/lib/loom/market.mjs` (pure), `functions/_lib/loom-market.ts`
 (TzKT and D1 reads), `functions/api/loom-market.ts`,

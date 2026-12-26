@@ -40,8 +40,9 @@ export async function agentWalletsByAddress(env: MarketEnv): Promise<Map<string,
 
 async function tokenMeta(fa2: string, tokenId: string | number): Promise<Record<string, string> | null> {
   try {
-    const rows = await tzkt<Array<{ metadata?: Record<string, string> }>>(`/tokens?contract=${fa2}&tokenId=${tokenId}&select=metadata&limit=1`, 2500);
-    return rows?.[0]?.metadata ?? null;
+    // With a single select field TzKT returns the values themselves: [{ name, ... }], not [{ metadata }].
+    const rows = await tzkt<Array<Record<string, string> | null>>(`/tokens?contract=${fa2}&tokenId=${tokenId}&select=metadata&limit=1`, 2500);
+    return rows?.[0] ?? null;
   } catch {
     return null;
   }
@@ -61,10 +62,45 @@ export async function readListings(env: MarketEnv, origin: string) {
   return sortListings(await enrich(rows ?? [], env, origin));
 }
 
-/** One ask, or null when it never existed or has been filled or cancelled. */
-export async function readListing(env: MarketEnv, origin: string, askId: number) {
-  const row = await tzkt<AskRow | null>(`/contracts/${MARKET_KT1}/bigmaps/asks/keys/${askId}`);
-  if (!row || row.active === false) return null;
+export type Sale = { buyer: string; buyerBot: Bot | null; amountMutez: number; at: string; hash: string };
+export type AskState = { state: 'open' | 'sold' | 'cancelled'; listing: any; sale: Sale | null };
+type KeyRow = AskRow & { lastLevel?: number };
+
+/**
+ * One ask in any state, or null when it never existed. A removed key keeps
+ * its last value on TzKT, so a sold or cancelled listing can still be drawn.
+ * Sold = a fulfill_ask for this id applied at the level the key went inactive.
+ */
+export async function readAsk(env: MarketEnv, origin: string, askId: number): Promise<AskState | null> {
+  const row = await tzkt<KeyRow | null>(`/contracts/${MARKET_KT1}/bigmaps/asks/keys/${askId}`);
+  if (!row) return null;
   const [listing] = await enrich([row], env, origin);
-  return listing ?? null;
+  if (!listing) return null;
+  if (row.active !== false) return { state: 'open', listing, sale: null };
+  let sale: Sale | null = null;
+  if (Number.isInteger(row.lastLevel)) {
+    const txs = await tzkt<Array<{ hash: string; timestamp: string; sender?: { address?: string }; amount: number; parameter?: { value?: unknown } }>>(
+      `/operations/transactions?target=${MARKET_KT1}&entrypoint=fulfill_ask&status=applied&level=${row.lastLevel}&select=hash,timestamp,sender,amount,parameter&limit=20`,
+    ).catch(() => []);
+    const tx = (txs ?? []).find((t) => String(t.parameter?.value) === String(askId));
+    if (tx?.sender?.address) {
+      const bots = await agentWalletsByAddress(env);
+      sale = { buyer: tx.sender.address, buyerBot: bots.get(tx.sender.address) ?? null, amountMutez: Number(tx.amount), at: tx.timestamp, hash: tx.hash };
+    }
+  }
+  return { state: sale ? 'sold' : 'cancelled', listing, sale };
+}
+
+/** One open ask, or null when it never existed or has been filled or cancelled. */
+export async function readListing(env: MarketEnv, origin: string, askId: number) {
+  const a = await readAsk(env, origin, askId);
+  return a?.state === 'open' ? a.listing : null;
+}
+
+/** The last few sales on the marketplace, newest first, for the shelf. */
+export async function recentSales(limit = 8) {
+  const txs = await tzkt<Array<{ hash: string; timestamp: string; sender?: { address?: string }; amount: number; parameter?: { value?: unknown } }>>(
+    `/operations/transactions?target=${MARKET_KT1}&entrypoint=fulfill_ask&status=applied&sort.desc=id&limit=${limit}&select=hash,timestamp,sender,amount,parameter`,
+  ).catch(() => []);
+  return (txs ?? []).map((t) => ({ askId: Number(t.parameter?.value), buyer: t.sender?.address ?? '', amountMutez: Number(t.amount), at: t.timestamp, hash: t.hash, url: `https://pointcast.xyz/loom/market/${Number(t.parameter?.value)}` }));
 }
