@@ -1,0 +1,35 @@
+/**
+ * /og/loom-market/<askId>.png — the unfurl card for one Loom Market listing:
+ * title, price, seller (or the bot's name), and the token art for house
+ * collections. Cached a minute; any failure falls back to the static card.
+ */
+import { lightAt } from '../../../src/lib/unfurl/light.mjs';
+import { unfurlClient } from '../../../src/lib/unfurl/client.mjs';
+import { SITE, listingCard } from '../../../src/lib/loom/market.mjs';
+import { readListing, type MarketEnv } from '../../_lib/loom-market';
+import { bumpUnfurlCounter, cached, fallback, imageDataUri, pngResponse, renderPng } from '../../_lib/og-render';
+
+async function handle({ request, env, params, waitUntil }: {
+  request: Request; env: MarketEnv; params: Record<string, string | string[]>; waitUntil: (p: Promise<unknown>) => void;
+}): Promise<Response> {
+  const raw = String(Array.isArray(params.id) ? params.id[0] : params.id ?? '').replace(/\.png$/, '');
+  if (!/^\d{1,12}$/.test(raw)) return new Response('Not found', { status: 404 });
+  const now = Date.now();
+  const client = unfurlClient(request.headers.get('user-agent') ?? '');
+  const key = `${SITE}/og/loom-market/${raw}.png?m=${Math.floor(now / 60_000)}&c=${client || 'none'}`;
+  try {
+    return await cached(request, key, waitUntil, async () => {
+      const listing = await readListing(env, SITE, Number(raw));
+      if (!listing) return fallback(request, 'ask-not-open');
+      const art = listing.image ? await imageDataUri(listing.image, 2500) : '';
+      const serial = client ? await bumpUnfurlCounter(env as any) : 0;
+      const svg = listingCard(listing, { light: lightAt(new Date(now), ''), art, client, serial });
+      return pngResponse(await renderPng(svg), 60, { 'X-PointCast-Card': `loom-market:${raw}` });
+    });
+  } catch {
+    return fallback(request, 'render');
+  }
+}
+
+export const onRequestGet: PagesFunction<MarketEnv> = (ctx) => handle(ctx as any);
+export const onRequestHead: PagesFunction<MarketEnv> = (ctx) => handle(ctx as any);
