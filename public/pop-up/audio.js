@@ -1,8 +1,6 @@
 /**
- * Procedural tactile paper, cardstock, glue & book-spine Web Audio foley.
- * Silent until the first user gesture, with an instant mute/unmute toggle.
- * Every sound is synthesized from filtered noise bursts and warm woody/linen
- * resonances driven directly by the page's real angular velocity and angle.
+ * Procedural tactile paper, cardstock, glue, book-spine, pull-tab, and paper-wheel foley.
+ * Silent until the first user gesture, with an obvious mute/unmute toggle.
  */
 export class PaperAudio {
   constructor() {
@@ -13,13 +11,13 @@ export class PaperAudio {
     this.noiseBuffer = null;
     this.slideGain = null;
     this.slideFilter = null;
-    this.lastTheta = null;
+    this.lastBookPos = null;
     this.lastCreakBucket = -1;
     this.lastCreaseBucket = -1;
     this.lastSettleAt = 0;
+    this.lastWheelStep = -1;
   }
 
-  /** Must be called from a direct user gesture (pointerdown / keydown / click). */
   unlock() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended' && !this.muted) {
@@ -35,7 +33,6 @@ export class PaperAudio {
       this.master.gain.value = this.muted ? 0 : 0.72;
       this.master.connect(this.ctx.destination);
 
-      // 3-second soft pink-ish cotton paper noise buffer
       const sr = this.ctx.sampleRate;
       const len = sr * 3;
       const buf = this.ctx.createBuffer(1, len, sr);
@@ -49,13 +46,11 @@ export class PaperAudio {
         b3 = 0.86650 * b3 + white * 0.3104856;
         b4 = 0.55000 * b4 + white * 0.5329522;
         b5 = -0.7616 * b5 - white * 0.0168980;
-        // Occasional micro-fiber crinkle
-        const crinkle = (Math.random() < 0.0018) ? (Math.random() * 2 - 1) * 0.9 : 0;
+        const crinkle = Math.random() < 0.0018 ? (Math.random() * 2 - 1) * 0.9 : 0;
         data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + white * 0.12) * 0.14 + crinkle * 0.25));
       }
       this.noiseBuffer = buf;
 
-      // Continuous paper-whisper loop modulated by page speed
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
@@ -107,57 +102,102 @@ export class PaperAudio {
   }
 
   /**
-   * Update continuous paper foley from current spread opening angle theta (radians)
-   * and frame dt (seconds).
+   * Update continuous paper foley from book position (in spread units [0..5]) and frame dt.
    */
-  update(theta, dt) {
+  update(bookPos, dt) {
     if (!this.started || !this.ctx || this.ctx.state !== 'running') {
-      this.lastTheta = theta;
+      this.lastBookPos = bookPos;
       return;
     }
-    if (this.lastTheta === null) {
-      this.lastTheta = theta;
+    if (this.lastBookPos === null) {
+      this.lastBookPos = bookPos;
       return;
     }
-    const delta = theta - this.lastTheta;
-    this.lastTheta = theta;
-    const speed = Math.min(8, Math.abs(delta) / Math.max(0.008, dt));
+    const deltaRad = (bookPos - this.lastBookPos) * Math.PI;
+    this.lastBookPos = bookPos;
+    const speed = Math.min(8, Math.abs(deltaRad) / Math.max(0.008, dt));
     const now = this.ctx.currentTime;
 
-    // 1. Continuous paper-on-paper & air-whisper rustle
+    const frac = bookPos - Math.floor(bookPos);
+    const localTheta = frac * Math.PI;
+
+    // 1. Continuous paper whisper
     const targetGain = speed > 0.035 ? Math.min(0.36, Math.pow(speed * 0.22, 0.85) * 0.24) : 0;
-    const targetFreq = 950 + Math.min(2200, speed * 540) + Math.sin(theta) * 320;
+    const targetFreq = 950 + Math.min(2200, speed * 540) + Math.sin(localTheta) * 320;
     this.slideGain.gain.setTargetAtTime(targetGain, now, 0.035);
     this.slideFilter.frequency.setTargetAtTime(targetFreq, now, 0.045);
 
-    // 2. Book spine linen/glue creak near opening/closing hinges (~18 deg and ~162 deg)
-    const deg = (theta * 180) / Math.PI;
-    const creakZone = deg < 26 ? 0 : (deg > 154 ? 2 : 1);
-    if (creakZone !== this.lastCreakBucket && speed > 0.12) {
+    // 2. Book spine creak near each leaf hinge opening/closing
+    const deg = frac * 180;
+    const spreadIdx = Math.floor(bookPos);
+    const creakZone = spreadIdx * 3 + (deg < 24 ? 0 : (deg > 156 ? 2 : 1));
+    if (creakZone !== this.lastCreakBucket && speed > 0.14) {
       this.lastCreakBucket = creakZone;
       this.playSpineCreak(Math.min(1, 0.4 + speed * 0.2));
     }
 
-    // 3. Pleated-paper crisp fold rustle as fireworks fan unfolds across 45°, 85°, 120°, 150°
-    const pleatBucket = Math.floor(deg / 34);
+    // 3. Crisp paper fold rustle as mechanisms deploy across mid-angles
+    const pleatBucket = spreadIdx * 6 + Math.floor(deg / 34);
     if (pleatBucket !== this.lastCreaseBucket && speed > 0.08 && deg > 15 && deg < 172) {
       this.lastCreaseBucket = pleatBucket;
-      this.playPaperPleatSnap(Math.min(1, 0.35 + speed * 0.18), 1100 + pleatBucket * 240);
+      this.playPaperPleatSnap(Math.min(1, 0.35 + speed * 0.18), 1100 + (pleatBucket % 5) * 230);
     }
 
-    // 4. Soft cardstock settle thump when arriving flat open or closed
-    if ((deg > 177 || deg < 3) && speed > 0.25 && now - this.lastSettleAt > 0.35) {
+    // 4. Soft cardstock settle thump when a spread lands flat open
+    const distToInt = Math.abs(bookPos - Math.round(bookPos));
+    if (distToInt < 0.02 && speed > 0.22 && now - this.lastSettleAt > 0.32) {
       this.lastSettleAt = now;
-      this.playCardSettle(deg < 10 ? 0.85 : 0.65);
+      this.playCardSettle(0.72);
     }
   }
 
-  /** Warm bookbinding linen & dry-glue spine creak */
+  /** Dry cardstock-in-slot rustle + soft tidal paper hush for Summer pull-tab */
+  playTabSlide(speed01) {
+    if (!this.ctx || !this.noiseBuffer || this.muted || speed01 < 0.02) return;
+    const now = this.ctx.currentTime;
+    const n = this.ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 780 + speed01 * 1200;
+    bp.Q.value = 1.4;
+    const g = this.ctx.createGain();
+    const amp = Math.min(0.11, 0.03 + speed01 * 0.08);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(amp, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    n.connect(bp);
+    bp.connect(g);
+    g.connect(this.master);
+    n.start(now, Math.random() * 2.1, 0.11);
+  }
+
+  /** Gentle cardstock rub & tiny brass-brad notch click for Fall volvelle wheel */
+  playWheelTick(stepIndex) {
+    if (!this.ctx || !this.noiseBuffer || this.muted) return;
+    if (stepIndex === this.lastWheelStep) return;
+    this.lastWheelStep = stepIndex;
+    const now = this.ctx.currentTime;
+    const n = this.ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1750 + (stepIndex % 4) * 140;
+    bp.Q.value = 3.0;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.075, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    n.connect(bp);
+    bp.connect(g);
+    g.connect(this.master);
+    n.start(now, Math.random() * 2.3, 0.07);
+  }
+
   playSpineCreak(intensity = 0.6) {
     if (!this.ctx || !this.noiseBuffer || this.muted) return;
     const now = this.ctx.currentTime;
 
-    // Short resonant woody/board pulse
     const osc = this.ctx.createOscillator();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(148 + Math.random() * 24, now);
@@ -179,7 +219,6 @@ export class PaperAudio {
     osc.start(now);
     osc.stop(now + 0.18);
 
-    // Dry glue fiber crackle burst
     const n = this.ctx.createBufferSource();
     n.buffer = this.noiseBuffer;
     const bp = this.ctx.createBiquadFilter();
@@ -197,7 +236,6 @@ export class PaperAudio {
     n.start(now, Math.random() * 2.2, 0.11);
   }
 
-  /** Crisp accordion-pleat heavy cardstock flutter */
   playPaperPleatSnap(intensity = 0.5, centerFreq = 1600) {
     if (!this.ctx || !this.noiseBuffer || this.muted) return;
     const now = this.ctx.currentTime;
@@ -221,7 +259,6 @@ export class PaperAudio {
     n.start(now, Math.random() * 2.3, 0.12);
   }
 
-  /** Muted low thump + paper flutter when board settles onto linen table */
   playCardSettle(intensity = 0.7) {
     if (!this.ctx || !this.noiseBuffer || this.muted) return;
     const now = this.ctx.currentTime;
@@ -241,7 +278,6 @@ export class PaperAudio {
     osc.start(now);
     osc.stop(now + 0.12);
 
-    // Subtle paper air-puff
     const n = this.ctx.createBufferSource();
     n.buffer = this.noiseBuffer;
     const lp = this.ctx.createBiquadFilter();

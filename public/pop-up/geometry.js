@@ -1,17 +1,17 @@
 /**
- * Shared exact millimeter geometry & rigid-paper pop-up kinematics.
+ * Shared exact millimeter geometry & rigid-paper pop-up kinematics for all five spreads.
  * Used identically by:
  *   1. The 3D WebGL pop-up book (public/pop-up/app.js)
- *   2. The printable US Letter & A4 New Year's card PDF generator
+ *   2. The printable US Letter & A4 New Year's card PDF generator (A card for midnight)
  *   3. Automated kinematics & non-intersection verification tests
  *
- * Coordinate system (local to a single open spread, in millimeters):
+ * Coordinate system (local to a single spread, in millimeters):
  *   - Spine gutter crease runs along the Z-axis (x = 0, z in [-H/2, +H/2]).
  *   - +Z is toward the bottom of the page (closer to the reader).
  *   - -Z is toward the top of the page (the sky).
  *   - Right page Pi_R lies in the +X half-plane (y = 0, x in [0, W]).
  *   - Left page Pi_L hinges around the Z-axis at dihedral opening angle theta in [0, PI]:
- *       theta = 0    -> book completely shut flat (Pi_L lies on top of Pi_R along +X)
+ *       theta = 0    -> spread completely shut flat (Pi_L lies on top of Pi_R along +X)
  *       theta = PI/2 -> half open (Pi_L stands vertically along +Y)
  *       theta = PI   -> fully open flat (Pi_L lies along -X)
  */
@@ -35,18 +35,209 @@ export const BOOK = {
   mmToWorld: 0.01,
 };
 
+/** Spread 1: January — Hills fold up behind the same small town; a string of lights crosses the gap. */
+export const SPREAD_1_SPEC = {
+  id: 'january',
+  title: 'January',
+  subtitle: 'Hills behind the town, and a string of lights across the gap.',
+  glueAngleDeg: 62,
+  town: {
+    id: 'jan-town',
+    apexZMm: 24,
+    glueAngleDeg: 62,
+    halfWidthMm: 62,
+    heightMm: 45.2,
+    tabDepthMm: 6.5,
+    curlMm: 0.7,
+  },
+  hills: {
+    id: 'jan-hills',
+    apexZMm: 5,
+    glueAngleDeg: 62,
+    halfWidthMm: 66,
+    heightMm: 46.5,
+    tabDepthMm: 6.5,
+    curlMm: 0.8,
+  },
+  /** Catenary string of lights spanning between two gable anchors on the town V-fold */
+  stringLights: {
+    leftAnchorUV: [0.31, 0.56],
+    rightAnchorUV: [0.68, 0.58],
+    /** Physical waxed-linen cord length (mm); longer than open span so it hangs in a true catenary */
+    cordLengthMm: 56,
+    bulbCount: 9,
+  },
+};
+
+/** Spread 2: Spring — A window box grows beneath the open cottage window; bees bob on elastic wires. */
+export const SPREAD_2_SPEC = {
+  id: 'spring',
+  title: 'Spring',
+  subtitle: 'A window box grows, with bees on wires.',
+  glueAngleDeg: 66,
+  /** Distant coastal bay & church steeple visible right through the open cottage window panes */
+  horizon: {
+    id: 'spring-horizon',
+    apexZMm: -9,
+    glueAngleDeg: 66,
+    halfWidthMm: 46,
+    bottomHeightMm: 10.0,
+    heightMm: 44.0,
+    tabDepthMm: 5.0,
+    curlMm: 0.4,
+  },
+  windowFrame: {
+    id: 'spring-window',
+    apexZMm: 5,
+    glueAngleDeg: 66,
+    halfWidthMm: 46,
+    heightMm: 61.4,
+    tabDepthMm: 6.0,
+    curlMm: 0.5,
+  },
+  /** True rigid parallel V-fold wooden planter box (back wall + front wall + parallelogram side walls) */
+  windowBox: {
+    glueAngleDeg: 66,
+    backApexZMm: 16,
+    frontApexZMm: 28,
+    halfWidthMm: 35,
+    heightMm: 18.5,
+  },
+  /** Two nested tiers of painted daffodils, tulips & forget-me-nots rising out of the box */
+  flowersBack: {
+    id: 'spring-flowers',
+    apexZMm: 19,
+    glueAngleDeg: 66,
+    halfWidthMm: 35,
+    bottomHeightMm: 11.0,
+    heightMm: 24.4,
+    tabDepthMm: 5.0,
+    curlMm: 1.0,
+  },
+  flowersFront: {
+    id: 'spring-flowers',
+    apexZMm: 25,
+    glueAngleDeg: 66,
+    halfWidthMm: 33,
+    bottomHeightMm: 10.0,
+    heightMm: 23.0,
+    tabDepthMm: 5.0,
+    curlMm: 1.2,
+  },
+  /** Three painted bees on springy brass craft wires anchored inside the window box */
+  bees: [
+    { id: 'spring-bee-1', side: 'left',  baseS: 17, apexZMm: 21, wireHeightMm: 31, swayXMm: 4.5, sizeMm: 11.0, freq: 3.1, phase: 0.0 },
+    { id: 'spring-bee-2', side: 'right', baseS: 15, apexZMm: 23, wireHeightMm: 35, swayXMm: 5.0, sizeMm: 11.5, freq: 2.6, phase: 1.7 },
+    { id: 'spring-bee-1', side: 'right', baseS: 26, apexZMm: 22, wireHeightMm: 26, swayXMm: 3.8, sizeMm: 9.8,  freq: 3.7, phase: 3.2 },
+  ],
+};
+
+/** Spread 3: Summer — Beach in sliding layers; pull the tab for high tide; one whole Noun in a deck chair. */
+export const SPREAD_3_SPEC = {
+  id: 'summer',
+  title: 'Summer',
+  subtitle: 'Pull the tab and the tide comes in.',
+  glueAngleDeg: 64,
+  /** Sunlit coastal hill with the small church steeple overlooking the cove behind the waves */
+  horizon: {
+    id: 'summer-horizon',
+    apexZMm: -9,
+    glueAngleDeg: 64,
+    halfWidthMm: 62,
+    heightMm: 41.5,
+    tabDepthMm: 6.0,
+    curlMm: 0.5,
+  },
+  waveFar: {
+    id: 'summer-wave-1',
+    apexZMm: 6,
+    glueAngleDeg: 64,
+    halfWidthMm: 66,
+    heightMm: 24.5,
+    slideForwardMm: 8.5,
+    slideSideMm: -5.5,
+    tabDepthMm: 6.0,
+    curlMm: 0.6,
+  },
+  waveNear: {
+    id: 'summer-wave-2',
+    apexZMm: 18,
+    glueAngleDeg: 64,
+    halfWidthMm: 68,
+    heightMm: 18.5,
+    slideForwardMm: 13.5,
+    slideSideMm: 6.0,
+    tabDepthMm: 6.0,
+    curlMm: 0.5,
+  },
+  /** Hand-painted striped deck chair + whole Office Noun (Day 178) on dry upper sand */
+  chair: {
+    id: 'summer-chair',
+    apexZMm: 35,
+    glueAngleDeg: 64,
+    offsetAlongRayMm: 12.0,
+    widthMm: 23.0,
+    heightMm: 26.4,
+    tabDepthMm: 5.0,
+  },
+  noun: {
+    id: 'summer-noun',
+    day: 178, // June 27 — coffee mug head, watermelon noggles, lightbulb shirt
+    apexZMm: 36.8,
+    glueAngleDeg: 64,
+    offsetAlongRayMm: 14.5,
+    bottomHeightMm: 7.4,
+    sizeMm: 14.2,
+    tabDepthMm: 4.0,
+  },
+  /** Paper pull-tab on lower-right foreground sand, cleanly grabbable on a 390px phone at both low & high tide */
+  pullTab: {
+    baseXMm: 24,
+    zMm: 51.5,
+    widthMm: 25,
+    heightMm: 10.2,
+    travelMm: 12,
+  },
+};
+
+/** Spread 4: Fall — Turn the paper wheel; trees go from green to gold and the moon shows real 2027 phases. */
+export const SPREAD_4_SPEC = {
+  id: 'fall',
+  title: 'Fall',
+  subtitle: 'Turn the wheel for autumn leaves and the 2027 moons.',
+  glueAngleDeg: 64,
+  trees: {
+    id: 'fall-trees',
+    apexZMm: 14,
+    glueAngleDeg: 64,
+    halfWidthMm: 58,
+    heightMm: 60.0,
+    tabDepthMm: 6.0,
+    curlMm: 0.6,
+  },
+  /** Paper volvelle wheel mounted directly behind the right wing of the autumn grove on a brass brad */
+  wheel: {
+    apexZMm: 12.6,
+    glueAngleDeg: 64,
+    centerSMm: 38,
+    centerHMm: 34,
+    radiusMm: 27,
+    /** Exact measured circular moon cutout center in fall-trees.webp UV coordinates */
+    moonWindowUV: [0.7954, 0.8547],
+  },
+};
+
 /**
- * Exact millimeter layout for Spread 5 (Midnight — 2027) AND the printable New Year's card.
+ * Exact millimeter layout for Spread 5 (Midnight — 2027) AND the printable New Year's card ("A card for midnight").
  * Every piece uses an honest 180-degree V-fold (psi = 90 deg) or rigid 6-pleat spherical
  * accordion fan. Every number here drives both the 3D scene and the printable PDFs.
  */
 export const SPREAD_5_SPEC = {
   id: 'midnight',
   title: 'Midnight',
+  subtitle: '2027. Open the page slowly and the fireworks unfold from the crease.',
   year: '2027',
-  /** Shared glue-line angle from +Z gutter axis (62 deg: inviting open amphitheater facing the reader at both 90° and 180°) */
   glueAngleDeg: 62,
-  /** Front layer: small winter town at midnight (symmetric V-fold, psi = 90 deg, aspect 3.13) */
   town: {
     id: 'midnight-town',
     apexZMm: 25,
@@ -56,7 +247,6 @@ export const SPREAD_5_SPEC = {
     tabDepthMm: 6.5,
     curlMm: 0.7,
   },
-  /** Midground layer: moonlit snowy hills & pines behind the town (symmetric V-fold, psi = 90 deg, aspect 2.66) */
   hills: {
     id: 'midnight-hills',
     apexZMm: 12,
@@ -66,7 +256,6 @@ export const SPREAD_5_SPEC = {
     tabDepthMm: 6.5,
     curlMm: 0.7,
   },
-  /** Upper center medallion: 2027 scalloped paper crest on a tucked V-fold stem (aspect 1.386) */
   crest: {
     id: 'crest-2027',
     apexZMm: 5,
@@ -77,25 +266,77 @@ export const SPREAD_5_SPEC = {
     stemHalfWidthMm: 2.8,
     tabDepthMm: 5.5,
   },
-  /** Back layer: 6-panel accordion-pleated fireworks fan unfolding directly from the crease */
   fireworks: {
     id: 'midnight-fireworks',
     apexZMm: -4,
     glueAngleDeg: 62,
-    /** Number of equal rigid pleats on EACH side of the center crease (total panels = 2 * pleatsPerSide) */
     pleatsPerSide: 3,
-    /** Flat-paper angular width of each pleat wedge (degrees). 3 * 32.5 = 97.5 deg > 90 deg -> crisp 3D pleats when open */
     pleatAngleDeg: 32.5,
-    /** Outer radius of the scalloped semicircular firework fan (mm) */
     radiusMm: 56,
-    /** Inner hub radius near the crease apex (mm) */
     innerRadiusMm: 2.0,
-    /** Glue tab width along outer edges (mm) */
     tabWidthMm: 7.0,
-    /** Sign for accordion zig: -1 pushes inner pleat back (-Z) away from crest, +1 forward */
     zigSign: -1,
   },
+  /** Small whole Office Noun (Day 31: calendar head) standing on its own V-fold tab in the snow in front of the church */
+  noun: {
+    id: 'midnight-noun',
+    day: 31,
+    apexZMm: 34,
+    glueAngleDeg: 62,
+    side: 'right',
+    offsetAlongRayMm: 3.2,
+    sizeMm: 13.5,
+    tabDepthMm: 4.0,
+  },
 };
+
+export const SPREAD_ORDER = [
+  SPREAD_1_SPEC,
+  SPREAD_2_SPEC,
+  SPREAD_3_SPEC,
+  SPREAD_4_SPEC,
+  SPREAD_5_SPEC,
+];
+
+// --- Real 2027 Astronomical Lunar Phase Ephemeris ---
+// Reference astronomical New Moon: 2027-01-07 20:24 UTC (Jean Meeus / USNO 2027 lunar ephemeris)
+const NEW_MOON_2027_UTC_MS = Date.UTC(2027, 0, 7, 20, 24, 0);
+const SYNODIC_MONTH_DAYS = 29.530588853;
+const YEAR_2027_START_MS = Date.UTC(2027, 0, 1, 12, 0, 0);
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Given wheelTurn in [0, 1] across 2027 (Jan 1 -> Dec 31, 2027), return exact date,
+ * normalized lunar phase in [0, 1) (0 = new, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter),
+ * illuminated fraction [0, 1], and plain English phase name.
+ */
+export function moonPhaseFor2027(turn01) {
+  const t = Math.max(0, Math.min(1, turn01));
+  const dayOfYear = Math.round(t * 364); // 0..364
+  const ms = YEAR_2027_START_MS + dayOfYear * 86400000;
+  const d = new Date(ms);
+  const daysSinceNew = (ms - NEW_MOON_2027_UTC_MS) / 86400000;
+  let phase = (daysSinceNew / SYNODIC_MONTH_DAYS) % 1;
+  if (phase < 0) phase += 1;
+  const illumination = 0.5 * (1 - Math.cos(phase * Math.PI * 2));
+
+  let name = 'New moon';
+  if (phase < 0.04 || phase >= 0.96) name = 'New moon';
+  else if (phase < 0.21) name = 'Waxing crescent';
+  else if (phase < 0.29) name = 'First quarter';
+  else if (phase < 0.46) name = 'Waxing gibbous';
+  else if (phase < 0.54) name = 'Full moon';
+  else if (phase < 0.71) name = 'Waning gibbous';
+  else if (phase < 0.79) name = 'Last quarter';
+  else name = 'Waning crescent';
+
+  return {
+    dateLabel: `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}, 2027`,
+    phase,
+    illumination,
+    name,
+  };
+}
 
 // --- Small 3D vector helpers (plain arrays [x, y, z] so this runs anywhere) ---
 
@@ -119,7 +360,6 @@ export function vNorm(a) {
 /**
  * Exact closed-form rigid-body kinematics for a symmetric 180-degree V-fold (psi = 90 deg).
  * Supports both backward-folding (glueAngleDeg < 90) and forward-folding (glueAngleDeg > 90).
- * Always chooses the upward-lifting branch (vb >= 0 so v = (0, +1, 0) at theta = PI).
  */
 export function solveVFold(theta, glueAngleDeg) {
   const t = Math.max(0, Math.min(Math.PI, theta));
@@ -149,11 +389,6 @@ export function solveVFold(theta, glueAngleDeg) {
 /**
  * Exact closed-form spherical origami kinematics for a symmetric 6-panel (3 pleats per side)
  * radial accordion fan hinged at O = (0, 0, apexZ).
- *
- * At theta = 0 (closed): alpha = g + 3*w -> spherical span Delta(0) = 3*w exactly -> c = 0 (100% flat!).
- * For all theta in (0, PI): alpha(theta) = alphaV(theta) + (3*w - PI/2)*cos(theta/2) stays strictly
- * behind the parallel V-fold hills while maintaining exact rigid wedge angles w to machine precision!
- * At theta = PI (open): alpha = 90 deg (vertical +Y), Delta(PI) = 90 deg < 3*w -> crisp 3D accordion pleats!
  */
 export function solvePleatedFan(theta, glueAngleDeg, pleatAngleDeg, zigSign = -1) {
   const t = Math.max(0, Math.min(Math.PI, theta));
@@ -175,18 +410,12 @@ export function solvePleatedFan(theta, glueAngleDeg, pleatAngleDeg, zigSign = -1
   const alpha = alphaV + extra;
   const e0 = [Math.sin(alpha) * b[0], Math.sin(alpha) * b[1], Math.cos(alpha)];
 
-  // Solve symmetric 3-bar spherical chain between e0 and endpoint u (either uR or uL)
   function solveHalfChain(endRay, sideSign) {
     const dotEnd = Math.max(-1, Math.min(1, vDot(e0, endRay)));
-    const delta = Math.acos(dotEnd) * 0.5; // half of spherical span Delta(theta)
+    const delta = Math.acos(dotEnd) * 0.5;
 
-    // Midpoint m, tangent tVec (from e0 toward endRay), and normal nVec perpendicular to great circle
     const m = vNorm(vAdd(e0, endRay));
     const tVec = vNorm(vSub(endRay, e0));
-    // Choose nVec so zigSign = -1 pushes e1 backward (-Z when open) and e2 forward (+Z when open)
-    // On right side (sideSign = +1): e0=(0,1,0), endRay=(+sg,0,+cg), m~(+0.6,0.7,+0.3), tVec~(+0.7,-0.7,+0.3)
-    // m x tVec = (+0.42, 0, -0.84) points toward -Z!
-    // On left side (sideSign = -1): endRay=(-sg,0,+cg), m x tVec points toward +Z, so multiply by sideSign!
     let nVec = vCross(m, tVec);
     if (vLen(nVec) < 1e-9) {
       nVec = [0, 0, -1];
@@ -205,8 +434,6 @@ export function solvePleatedFan(theta, glueAngleDeg, pleatAngleDeg, zigSign = -1
     const bCoeff = Math.max(-shw, Math.min(shw, rawB));
     const cCoeff = Math.sqrt(Math.max(0, shw * shw - bCoeff * bCoeff));
 
-    // e1 = a*m - b*tVec + c*nVec
-    // e2 = a*m + b*tVec - c*nVec
     const e1 = vNorm(vAdd(vSub(vScale(m, a), vScale(tVec, bCoeff)), vScale(nVec, cCoeff)));
     const e2 = vNorm(vSub(vAdd(vScale(m, a), vScale(tVec, bCoeff)), vScale(nVec, cCoeff)));
     return [e1, e2];
@@ -225,22 +452,17 @@ export function solvePleatedFan(theta, glueAngleDeg, pleatAngleDeg, zigSign = -1
 
 /**
  * Evaluate a 3D point on a symmetric V-fold piece (in mm, local spread coordinates).
- * @param {number} theta - opening angle [0, PI]
- * @param {object} spec - { apexZMm, glueAngleDeg, halfWidthMm, heightMm, curlMm }
- * @param {number} u - normalized horizontal texture coord [0, 1] (0.5 is center spine)
- * @param {number} vCoord - normalized vertical texture coord [0, 1] (0 is base glue line, 1 is top edge)
  */
 export function evalVFoldPoint(theta, spec, u, vCoord) {
   const { uR, uL, v, nR, nL } = solveVFold(theta, spec.glueAngleDeg);
   const isRight = u >= 0.5;
-  const sNorm = isRight ? (u - 0.5) * 2 : (0.5 - u) * 2; // 0 at center spine, 1 at outer edge
+  const sNorm = isRight ? (u - 0.5) * 2 : (0.5 - u) * 2;
   const s = sNorm * spec.halfWidthMm;
   const hBase = spec.bottomHeightMm || 0;
   const h = hBase + vCoord * spec.heightMm;
 
   const uDir = isRight ? uR : uL;
   const nDir = isRight ? nR : nL;
-  // Subtle natural cotton-paper curl along upper edge, fading strictly to 0 when closed (sin(theta/2))
   const openEase = Math.sin(theta * 0.5);
   const curl = (spec.curlMm || 0) * openEase * openEase * vCoord * vCoord * (0.35 + 0.65 * sNorm);
 
@@ -249,4 +471,22 @@ export function evalVFoldPoint(theta, spec, u, vCoord) {
     uDir[1] * s + v[1] * h - nDir[1] * curl,
     spec.apexZMm + uDir[2] * s + v[2] * h - nDir[2] * curl,
   ];
+}
+
+/**
+ * Solve constant-arc-length hanging catenary sag between two 3D anchor points pA, pB (in mm)
+ * for a flexible cord of physical length cordLenMm, drooping downward along -Y (clamped above page).
+ */
+export function evalHangingCatenary(pA, pB, cordLenMm, tFrac, minYMm = 2.0) {
+  const dist = vLen(vSub(pB, pA));
+  // Parabolic/catenary arc-length relation: L ≈ dist * (1 + (8/3)*(sag/dist)^2) -> sag ≈ sqrt(max(0, L^2 - dist^2)) * 0.42
+  const excess = Math.max(0, cordLenMm * cordLenMm - dist * dist);
+  const sag = Math.sqrt(excess) * 0.40;
+  // Blend linearly between anchors and drop vertically along -Y by parabolic catenary profile 4*t*(1-t)
+  const x = pA[0] + (pB[0] - pA[0]) * tFrac;
+  const yLin = pA[1] + (pB[1] - pA[1]) * tFrac;
+  const z = pA[2] + (pB[2] - pA[2]) * tFrac;
+  const drop = 4 * tFrac * (1 - tFrac) * sag;
+  const y = Math.max(minYMm, yLin - drop);
+  return [x, y, z];
 }
