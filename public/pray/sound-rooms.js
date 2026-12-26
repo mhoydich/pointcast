@@ -21,8 +21,8 @@
     const qs = new URLSearchParams({ room, ...(params || {}) }).toString();
     async function tick() {
       if (stopped) return;
-      if (document.visibilityState === 'visible') {
-        try { const r = await fetch(API + '?' + qs, { cache: 'no-store' }); const j = await r.json(); if (!stopped && document.visibilityState === 'visible' && j && j.ok) cb(j); } catch (e) {}
+      if ((window.PrayQuiet ? window.PrayQuiet.active : document.visibilityState === 'visible')) {
+        try { const r = await fetch(API + '?' + qs, { cache: 'no-store' }); const j = await r.json(); if (!stopped && (window.PrayQuiet ? window.PrayQuiet.active : document.visibilityState === 'visible') && j && j.ok) cb(j); } catch (e) {}
       }
       if (!stopped) timer = setTimeout(tick, ms || 2500);
     }
