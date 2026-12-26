@@ -1,0 +1,28 @@
+# 3. Let go (noon)
+
+**The one thing:** pull the weight back once and let go. It draws until it stops, and you can't help it.
+
+**The place.** A round white room, lime plaster, hand-trowelled. Winter noon: low hard sun through one tall opening off to the left, about 24 degrees above the floor. In the middle, a round bed of fine pale sand, 1.7 m across, level with a low plaster rim. Over it a brass weight hangs on a long thin wire that goes up out of the picture. The point of the weight just touches the sand.
+
+**Camera.** Standing at the edge, looking down about 52 degrees. Tall: the sand circle nearly fills the width and sits in the upper two thirds; below it, the rim and a calm stretch of plaster floor in soft shade for the words. Wide: the circle right of centre and large, the left third is floor and wall in shade with one long slant of sun.
+
+**Sand is the star.** Keep a height field (at least 768 square, half float if available, packed bytes if not). The point ploughs a groove: it pushes sand down and aside into two small ridges, a little more on the outside of a curve, and leaves a tiny plume ahead. Loose sand slumps to its angle of repose (about 33 degrees), a couple of relaxation passes a frame near the point is enough. Crossing an old line cuts through it and knocks its ridges down; that crossing is where it looks real. Light it with the low sun: normals from the height field, plus real little shadows, by marching a few steps toward the sun in the height field. Grains: fine speckle in three tones (cream, ochre, grey) that belongs to the sand and doesn't swim, with a rare mica glint that depends on the angle. Before anything happens the sand has been smoothed by hand with a board: faint broad arcs, not a perfect plane.
+
+**The weight.** Turned brass, a plumb bob: about 9 cm across, a steel point. It reflects the room (white walls, the bright opening, the sand with its drawing, darkening toward the rim). Worn, slightly uneven lathe lines, fingerprints dulling one side. A real cast shadow on the sand, sharp near the point, softer with height, and the wire's hair-thin shadow running away across the sand and up over the rim. Wire: one crisp antialiased line with a glint that slides as it swings.
+
+**Motion is real.** Two damped oscillators at right angles with slightly different speeds. x(t) = A cos(2πft + a) e^(-t/τ), y the same with its own frequency. Base period about 2.6 s for the slower one. The ratio is musical: go through 3:2, 4:3, 5:4, 2:1, 5:3 in that order, a new one each time the sand is smoothed (start again after the last). Detune the ratio by about 0.2 to 0.4 percent so the figure slowly turns and fills instead of retracing. τ about 34 s; it is at rest after about 110 s. The swing starts exactly where the finger let go, with whatever sideways speed the finger had (capped), so every drawing is different. Turn the axes about 20 degrees from the screen's so it never looks like a graph.
+
+**What happens.**
+- Start: `S.words.start`. The weight hangs still at the centre; its point has made one small dimple.
+- Press anywhere on the sand: the weight comes to the finger along the floor of its swing, with mass, about a third of a second behind, and rises a little as it goes out (it is on a wire). The point lifts clear of the sand while it is being held, so pulling back draws nothing. Past 35% of the radius: `lines.further`. Past 65%: `lines.now`. It can't pass 88%; the wire gets heavier and heavier. S.buzz(8) at the end of its reach.
+- Released under 12%: it just settles back; show start again. Otherwise the point drops to the sand at once and it is away. `say('')`. After 6 s, `lines.gone` for 6 s. Then nothing until it stops.
+- While it swings a finger on the sand does nothing. That is the point of the room. No line about it.
+- When the swing is under 0.6% of the radius, let it come to rest over 3 s, dead centre. Wait 2 s. `lines.rest`. 5 s later `lines.interval[ratio]`. Then `S.done([{label: S.words.keep, run: () => S.keep('let-go')}])`; the frame's own Again button is labelled "Smooth the sand".
+- again(): a long straight board of shadow and pressure crosses the bed once, left to right, over 3.2 s, and the sand behind it is smooth with faint new arcs. The drawing is gone. The next ratio is ready.
+- Keys: arrows pull the weight back in that direction a step at a time (hold to go further), `hand` lets go. From rest, `hand` alone pulls it back to a good place slowly and a second press lets go.
+
+**Colour.** Plaster in sun #fbf3e2, in shade #b9b7b4 leaning blue, sand #e4cfa6 lit and #b59f7d in its own shade, brass #b98a3e with near-white highlights. Midday light, so words are dark: `S.ink('#2a241d', '214,209,200')`. Check they read on the floor.
+
+**Sound.** The chord is the ratio. Two tones, x and y, base 110 Hz for the slower and 110 times the ratio for the faster: soft, bowed-glass timbre (a sine, a little 2nd and 3rd harmonic, and a breath of band-passed noise at the pitch). Each one swells with the speed of its own swing, so they lean in and out against each other, and both fade as the swing does. Under them the sand: a dry hiss, noise band-passed around 3 to 6 kHz, following the point's speed, panned with x. When held, nothing but a faint creak of wire near the limit. At rest: silence for 2 s, then the two notes once more, struck very softly together like a small bell. Room: 2.2 s, dark .45.
+
+**Mind:** the drawing at the end has to be something a person wants to keep: fine, deep, crisp, evenly spaced, thousands of tiny shadows. Get the groove about 1.1% of the bed's width. If it looks like a line drawn on a texture, it has failed.
