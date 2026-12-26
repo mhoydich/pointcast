@@ -2107,385 +2107,608 @@ function drawBackEngraving(ctx, {
 }
 
 // ---------------------------------------------------------------------------
-// GASP-WORTHY FULL-SHEET UV FLUORESCENCE ARTWORK (72 x 156 mm)
+// NIGHT BAY UV FLUORESCENCE PICTURE (72 x 156 mm)
+// The exact bay from the back of the note, at night:
+//   1. Blazing gold & coral fireworks going up over the headland and pier (seen FIRST)
+//   2. Shimmering firework light lying across the dark bay water
+//   3. Three steel-plate engraved whales gliding beneath the surface (found a second later)
+// Uses our same three glowing inks: solar-gold, coral-vermilion, electric seafoam-cyan.
 // ---------------------------------------------------------------------------
 
-function drawFrontUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  // ---- 1. UPPER HALF (y = 8..64 mm): Huge Blazing Solar-Gold Celestial Astrolabe & 7-Phase Lunar Crown ----
-  const astroCx = 36.0;
-  const astroCy = 36.5;
-  if (!viewBox || rectsOverlap({ x0: 4, y0: 6, x1: 68, y1: 68 }, viewBox)) {
-    // Bold concentric astrolabe rings with fine degree ticks
-    const radii = [27.0, 24.4, 18.8, 11.2];
-    for (let i = 0; i < radii.length; i++) {
-      ctx.strokeStyle = i < 2 ? PALETTE.uvGold : 'rgba(255, 214, 74, 0.74)';
-      ctx.lineWidth = i === 0 ? 0.42 : i === 1 ? 0.24 : 0.20;
-      ctx.beginPath();
-      ctx.arc(astroCx, astroCy, radii[i], 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // 36 luminous astrolabe degree ticks between r=24.4 and r=27.0
-    ctx.strokeStyle = PALETTE.uvGold;
-    ctx.lineWidth = 0.22;
-    ctx.beginPath();
-    for (let deg = 0; deg < 360; deg += 10) {
-      const a = (deg * Math.PI) / 180;
-      const rIn = deg % 30 === 0 ? 22.8 : 24.4;
-      ctx.moveTo(astroCx + Math.cos(a) * rIn, astroCy + Math.sin(a) * rIn);
-      ctx.lineTo(astroCx + Math.cos(a) * 27.0, astroCy + Math.sin(a) * 27.0);
-    }
-    ctx.stroke();
-
-    // Intersecting golden ecliptic orbital ellipses
-    ctx.strokeStyle = 'rgba(255, 214, 74, 0.72)';
-    ctx.lineWidth = 0.24;
-    for (const rot of [-0.42, 0.42]) {
-      ctx.save();
-      ctx.translate(astroCx, astroCy);
-      ctx.rotate(rot);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 25.5, 10.8, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Radiant 7-phase lunar crown spanning boldly across y = 11..35 mm
-    const phases = [-0.78, -0.48, -0.20, 0.0, 0.20, 0.48, 0.78];
-    const crownR = 24.4;
-    for (let i = 0; i < phases.length; i++) {
-      const t = i / (phases.length - 1);
-      const ang = lerp(Math.PI * 1.10, Math.PI * 1.90, t);
-      const mx = astroCx + Math.cos(ang) * crownR;
-      const my = astroCy + Math.sin(ang) * crownR;
-      const mr = i === 3 ? 3.5 : 2.55;
-
-      // Soft luminous lunar halo
-      ctx.strokeStyle = 'rgba(255, 214, 74, 0.45)';
-      ctx.lineWidth = 0.55;
-      ctx.beginPath();
-      ctx.arc(mx, my, mr + 0.55, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = PALETTE.uvGold;
-      ctx.lineWidth = 0.26;
-      ctx.beginPath();
-      ctx.arc(mx, my, mr, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const ph = phases[i];
-      ctx.fillStyle = i === 3 ? '#ffe878' : PALETTE.uvGold;
-      ctx.beginPath();
-      if (Math.abs(ph) < 0.05) {
-        ctx.arc(mx, my, mr * 0.90, 0, Math.PI * 2);
-      } else {
-        const rightLit = ph < 0;
-        ctx.arc(mx, my, mr * 0.90, -Math.PI * 0.5, Math.PI * 0.5, !rightLit);
-        ctx.ellipse(mx, my, Math.abs(ph) * mr * 0.92, mr * 0.90, 0, Math.PI * 0.5, -Math.PI * 0.5, rightLit);
-        ctx.closePath();
-      }
-      ctx.fill();
-    }
+function drawUvFirework(ctx, cx, cy, radius, {
+  primary = PALETTE.uvGold,
+  secondary = PALETTE.uvCoral,
+  coreColor = '#fff6b8',
+  rays = 32,
+  droop = 3.8,
+  seed = 1,
+  viewBox = null,
+} = {}) {
+  if (viewBox && !rectsOverlap({ x0: cx - radius - 3, y0: cy - radius - 3, x1: cx + radius + 3, y1: cy + radius + droop + 3 }, viewBox)) {
+    return;
   }
+  const rng = mulberry32(seed);
 
-  // ---- 2. MIDDLE & LOWER FIELD (y = 45..148 mm): Huge Electric Seafoam-Cyan Compass Rose, Tide Chart & Meridians ----
-  if (!viewBox || rectsOverlap({ x0: 4, y0: 44, x1: 68, y1: 150 }, viewBox)) {
-    // Sweeping vertical latitude & longitude meridian arcs across the lower 2/3 of the sheet
-    ctx.strokeStyle = 'rgba(52, 255, 218, 0.34)';
-    ctx.lineWidth = 0.16;
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath();
-      const ctrlX = 36.0 + k * 14.5;
-      ctx.moveTo(36.0 + k * 5.2, 46.0);
-      ctx.quadraticCurveTo(ctrlX, 97.0, 36.0 + k * 5.2, 148.0);
-      ctx.stroke();
-    }
-
-    // Grand Nautical Compass Rose (radius 18 mm!) centered at (36.0, 72.5)
-    const crx = 36.0;
-    const cry = 72.5;
-    const crr = 18.0;
-    ctx.strokeStyle = PALETTE.uvCyan;
-    ctx.lineWidth = 0.34;
-    ctx.beginPath();
-    ctx.arc(crx, cry, crr, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.lineWidth = 0.18;
-    ctx.beginPath();
-    ctx.arc(crx, cry, crr * 0.80, 0, Math.PI * 2);
-    ctx.arc(crx, cry, crr * 0.54, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 16 compass points (8 bold cardinal/intercardinal + 8 fine intermediate needles)
-    for (let i = 0; i < 16; i++) {
-      const ang = (i * Math.PI) / 8;
-      const isMajor = i % 2 === 0;
-      const isCardinal = i % 4 === 0;
-      const len = isCardinal ? crr * 1.18 : isMajor ? crr * 0.94 : crr * 0.68;
-      const baseW = isCardinal ? 2.1 : isMajor ? 1.45 : 0.85;
-      ctx.beginPath();
-      ctx.moveTo(crx + Math.cos(ang) * len, cry + Math.sin(ang) * len);
-      ctx.lineTo(crx + Math.cos(ang + 0.24) * baseW, cry + Math.sin(ang + 0.24) * baseW);
-      ctx.lineTo(crx, cry);
-      ctx.lineTo(crx + Math.cos(ang - 0.24) * baseW, cry + Math.sin(ang - 0.24) * baseW);
-      ctx.closePath();
-      ctx.fillStyle = isCardinal
-        ? 'rgba(52, 255, 218, 0.86)'
-        : isMajor
-          ? 'rgba(255, 214, 74, 0.76)'
-          : 'rgba(52, 255, 218, 0.45)';
-      ctx.fill();
-    }
-
-    // Sweeping Pacific Tide-Chart Harmonic Waves spanning x = 6..66 mm, y = 96..145 mm
-    const tx0 = 6.0;
-    const tx1 = 66.0;
-    const waveCenters = [101.0, 121.0, 138.0];
-    for (let wIdx = 0; wIdx < waveCenters.length; wIdx++) {
-      const baseY = waveCenters[wIdx];
-      // Chart baseline + hour ticks
-      ctx.strokeStyle = 'rgba(52, 255, 218, 0.32)';
-      ctx.lineWidth = 0.13;
-      ctx.beginPath();
-      ctx.moveTo(tx0, baseY);
-      ctx.lineTo(tx1, baseY);
-      for (let x = tx0; x <= tx1; x += 5.0) {
-        ctx.moveTo(x, baseY - 0.9);
-        ctx.lineTo(x, baseY + 0.9);
-      }
-      ctx.stroke();
-
-      for (let pass = 0; pass < 3; pass++) {
-        ctx.beginPath();
-        for (let x = tx0; x <= tx1; x += 0.6) {
-          const u = (x - tx0) / (tx1 - tx0);
-          const y =
-            baseY +
-            Math.sin(u * Math.PI * (3.2 + wIdx * 0.6) + pass * 0.48 + wIdx) * (5.2 - pass * 1.1) +
-            Math.cos(u * Math.PI * 6.5 - pass * 0.55) * 1.4;
-          if (x === tx0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = pass === 0 ? PALETTE.uvCyan : 'rgba(52, 255, 218, 0.50)';
-        ctx.lineWidth = pass === 0 ? 0.38 : 0.18;
-        ctx.stroke();
-      }
-    }
-  }
-
-  // ---- 3. Vivid Coral-Vermilion (#ff6040) Bold Hollow-Engraved "2027" UV Overprint & Starbursts ----
-  if (!viewBox || rectsOverlap({ x0: 10, y0: 98, x1: 62, y1: 124 }, viewBox)) {
-    drawEngraved2027(ctx, 36.0, 111.5, 44.0, 16.8, {
-      mode: 'uv',
-      fill: PALETTE.uvCoral,
-      hatchStep: 0.48,
-    });
-  }
-
-  // Radiating coral-vermilion corner starbursts & full-sheet constellation network
-  const stars = [
-    [11.5, 13.5, 1.10], [21.0, 9.8, 0.72], [52.0, 10.2, 0.78], [61.5, 14.5, 1.10],
-    [10.0, 44.5, 0.85], [62.5, 46.5, 0.90], [11.0, 88.0, 0.92], [61.5, 90.0, 0.88],
-    [12.5, 128.5, 0.95], [60.5, 129.5, 0.92], [14.0, 146.0, 1.05], [58.5, 146.5, 1.05],
-  ];
-  const links = [
-    [0, 1], [2, 3], [0, 4], [3, 5], [4, 6], [5, 7],
-    [6, 8], [7, 9], [8, 10], [9, 11], [10, 11],
-  ];
-  ctx.strokeStyle = 'rgba(255, 96, 64, 0.52)';
-  ctx.lineWidth = 0.16;
+  // Soft radiant glow center
+  const coreGrad = ctx.createRadialGradient(cx, cy, 0.2, cx, cy, radius * 0.52);
+  coreGrad.addColorStop(0.0, 'rgba(255, 246, 184, 0.72)');
+  coreGrad.addColorStop(0.35, primary === PALETTE.uvGold ? 'rgba(255, 214, 74, 0.28)' : 'rgba(255, 96, 64, 0.28)');
+  coreGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = coreGrad;
   ctx.beginPath();
-  for (let i = 0; i < links.length; i++) {
-    const a = stars[links[i][0]];
-    const b = stars[links[i][1]];
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
+  ctx.arc(cx, cy, radius * 0.52, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer willow/chrysanthemum parabolic gravity-drooping engraved spark trails
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2 + (rng() - 0.5) * 0.08;
+    const rLen = radius * (0.68 + rng() * 0.36);
+    const dx = Math.cos(a) * rLen;
+    const dy = Math.sin(a) * rLen;
+    const drop = droop * (0.55 + 0.45 * (0.5 + 0.5 * Math.abs(Math.cos(a))));
+
+    // Inner bright ray stem (from 12% to 88% of path)
+    ctx.strokeStyle = i % 4 === 0 ? secondary : primary;
+    ctx.lineWidth = i % 3 === 0 ? 0.34 : 0.22;
+    ctx.beginPath();
+    const steps = 10;
+    for (let s = 1; s <= steps; s++) {
+      const t = 0.12 + (s / steps) * 0.78;
+      const px = cx + dx * t;
+      const py = cy + dy * t + drop * t * t;
+      if (s === 1) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Detached sparkling tip comet & ember dot beyond the drooping trail
+    const tipT = 0.98;
+    const tx = cx + dx * tipT;
+    const ty = cy + dy * tipT + drop * tipT * tipT;
+    ctx.fillStyle = i % 5 === 0 ? coreColor : (i % 4 === 0 ? secondary : primary);
+    ctx.beginPath();
+    ctx.arc(tx, ty, i % 3 === 0 ? 0.46 : 0.30, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Occasional trailing secondary glitter spark
+    if (i % 2 === 0) {
+      const st = 1.07 + rng() * 0.06;
+      ctx.fillStyle = i % 4 === 0 ? primary : secondary;
+      ctx.beginPath();
+      ctx.arc(cx + dx * st, cy + dy * st + drop * st * st + 0.4, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Inner crisp rosette burst
+  const innerRays = Math.round(rays * 0.5);
+  ctx.strokeStyle = secondary;
+  ctx.lineWidth = 0.24;
+  ctx.beginPath();
+  for (let i = 0; i < innerRays; i++) {
+    const a = (i / innerRays) * Math.PI * 2 + 0.15;
+    const ir = radius * (0.28 + (i % 2) * 0.10);
+    ctx.moveTo(cx + Math.cos(a) * 1.1, cy + Math.sin(a) * 1.1);
+    ctx.lineTo(cx + Math.cos(a) * ir, cy + Math.sin(a) * ir + droop * 0.14);
   }
   ctx.stroke();
 
-  for (let i = 0; i < stars.length; i++) {
-    const [sx, sy, sr] = stars[i];
-    if (viewBox && (sx + 4 < viewBox.x0 || sx - 4 > viewBox.x1 || sy + 4 < viewBox.y0 || sy - 4 > viewBox.y1)) continue;
-    const col = i % 3 === 0 ? PALETTE.uvCoral : i % 3 === 1 ? PALETTE.uvGold : PALETTE.uvCyan;
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fill();
+  // Bright central flash star
+  ctx.fillStyle = coreColor;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 1.15, 0, Math.PI * 2);
+  ctx.fill();
+}
 
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 0.18;
+function drawEngravedWhale(ctx, {
+  cx,
+  cy,
+  length = 40,
+  angle = -0.16,
+  flipX = false,
+  alpha = 0.84,
+  primary = PALETTE.uvCyan,
+  rimTint = 'rgba(255, 214, 74, 0.55)',
+  viewBox = null,
+} = {}) {
+  const half = length * 0.62;
+  if (viewBox && !rectsOverlap({ x0: cx - half, y0: cy - half * 0.7, x1: cx + half, y1: cy + half * 0.7 }, viewBox)) {
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  if (flipX) ctx.scale(-1, 1);
+  // Normalize whale coordinates into length=100 space (head at +50, tail fluke at -50)
+  const sc = length / 100;
+  ctx.scale(sc, sc);
+  ctx.globalAlpha *= alpha;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Whale body silhouette path helper (humpback whale swimming toward +X, dorsal up -Y)
+  const traceBody = () => {
     ctx.beginPath();
-    ctx.moveTo(sx - sr * 3.0, sy); ctx.lineTo(sx + sr * 3.0, sy);
-    ctx.moveTo(sx, sy - sr * 3.0); ctx.lineTo(sx, sy + sr * 3.0);
-    ctx.moveTo(sx - sr * 1.9, sy - sr * 1.9); ctx.lineTo(sx + sr * 1.9, sy + sr * 1.9);
-    ctx.moveTo(sx + sr * 1.9, sy - sr * 1.9); ctx.lineTo(sx - sr * 1.9, sy + sr * 1.9);
+    // Nose / rostrum tip (+48, -1)
+    ctx.moveTo(48, -1.5);
+    // Gently domed head & sweeping arched back
+    ctx.bezierCurveTo(43, -11.5, 25, -16.5, 4, -15.0);
+    // Small classic humpback dorsal fin hump at x ~ -12
+    ctx.bezierCurveTo(-4, -14.4, -8, -14.8, -12.5, -18.2);
+    ctx.bezierCurveTo(-15.5, -18.4, -15.8, -14.0, -21, -11.5);
+    // Tapering muscular tailstock (peduncle) to fluke notch
+    ctx.bezierCurveTo(-30, -8.5, -38, -5.2, -43.5, -3.5);
+    // Upper fluke blade sweeping gracefully up & back
+    ctx.bezierCurveTo(-48, -12.0, -54, -19.5, -58.5, -21.5);
+    ctx.bezierCurveTo(-55.5, -13.0, -52.5, -6.5, -49.5, -0.5);
+    // Center fluke notch & lower fluke blade
+    ctx.lineTo(-51.5, 0.8);
+    ctx.bezierCurveTo(-54.0, 5.5, -56.5, 11.0, -57.5, 16.5);
+    ctx.bezierCurveTo(-51.5, 13.5, -46.5, 8.2, -42.5, 2.8);
+    // Underside of tailstock & belly
+    ctx.bezierCurveTo(-33, 5.8, -22, 10.5, -6, 13.8);
+    // Deep curved pleated throat & lower jaw meeting rostrum
+    ctx.bezierCurveTo(12, 17.0, 32, 14.5, 44.5, 6.2);
+    ctx.bezierCurveTo(48.2, 3.8, 49.5, 0.5, 48, -1.5);
+    ctx.closePath();
+  };
+
+  // 1. Far-side pectoral fin peeking gently below throat
+  ctx.strokeStyle = 'rgba(52, 255, 218, 0.45)';
+  ctx.lineWidth = 0.65 / sc * 0.32;
+  ctx.fillStyle = 'rgba(20, 110, 105, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(22, 12.5);
+  ctx.bezierCurveTo(18, 22, 12, 28, 7, 30);
+  ctx.bezierCurveTo(13, 25, 15, 18, 16, 13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 2. Subtle deep bioluminescent inner wash inside whale silhouette
+  traceBody();
+  const bodyGrad = ctx.createLinearGradient(0, -17, 0, 16);
+  bodyGrad.addColorStop(0.0, 'rgba(52, 255, 218, 0.24)');
+  bodyGrad.addColorStop(0.55, 'rgba(32, 195, 178, 0.14)');
+  bodyGrad.addColorStop(1.0, 'rgba(18, 120, 125, 0.08)');
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  // 3. Steel-plate engraved longitudinal contour lines sculpting the whale's curved back & flanks
+  ctx.save();
+  traceBody();
+  ctx.clip();
+
+  // Back & flank burin contour lines
+  for (let i = 0; i < 7; i++) {
+    const f = i / 6;
+    const yOff = lerp(-13.2, 4.2, f);
+    ctx.strokeStyle = i === 0 ? rimTint : `rgba(52, 255, 218, ${(0.72 - f * 0.26).toFixed(2)})`;
+    ctx.lineWidth = (i === 0 ? 0.34 : 0.22) / sc;
+    ctx.beginPath();
+    ctx.moveTo(46, yOff * 0.25 + 0.5);
+    ctx.bezierCurveTo(28, yOff - 2.4, -2, yOff - 1.0, -44, yOff * 0.22);
+    ctx.stroke();
+  }
+
+  // Classic humpback ventral throat pleats (fine curved parallel belly grooves!)
+  ctx.strokeStyle = 'rgba(52, 255, 218, 0.62)';
+  ctx.lineWidth = 0.20 / sc;
+  for (let p = 0; p < 6; p++) {
+    const py = 5.5 + p * 1.95;
+    ctx.beginPath();
+    ctx.moveTo(45 - p * 1.2, 2.2 + p * 0.85);
+    ctx.bezierCurveTo(32, py + 2.8, 16, py + 3.2, 2 - p * 1.8, py - 0.5);
+    ctx.stroke();
+  }
+
+  // Fluke radiating vein lines
+  ctx.strokeStyle = 'rgba(52, 255, 218, 0.52)';
+  ctx.lineWidth = 0.18 / sc;
+  for (let k = -2; k <= 2; k++) {
+    ctx.beginPath();
+    ctx.moveTo(-43, 0);
+    ctx.quadraticCurveTo(-49, k * 3.8, -56, k * 7.2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4. Crisp luminous outer engraved silhouette + subtle warm dorsal glint from fireworks overhead
+  traceBody();
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 0.36 / sc;
+  ctx.stroke();
+
+  // Warm firework-reflected rim highlight along upper back ridge
+  ctx.strokeStyle = rimTint;
+  ctx.lineWidth = 0.30 / sc;
+  ctx.beginPath();
+  ctx.moveTo(45, -4.5);
+  ctx.bezierCurveTo(36, -12.8, 20, -16.2, -10, -15.0);
+  ctx.stroke();
+
+  // 5. Iconic sweeping humpback near-side pectoral flipper with engraved edge scallops & ribs
+  const traceFlipper = () => {
+    ctx.beginPath();
+    ctx.moveTo(15, 6.2);
+    ctx.bezierCurveTo(9, 14.5, -1, 25.5, -13.5, 31.5);
+    ctx.bezierCurveTo(-15.5, 32.2, -15.8, 29.8, -12.5, 26.8);
+    ctx.bezierCurveTo(-5, 20.5, 2.5, 13.0, 6.5, 6.8);
+    ctx.closePath();
+  };
+  traceFlipper();
+  ctx.fillStyle = 'rgba(18, 42, 62, 0.65)';
+  ctx.fill();
+  ctx.fillStyle = 'rgba(52, 255, 218, 0.22)';
+  ctx.fill();
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 0.32 / sc;
+  ctx.stroke();
+
+  // Fine engraved lines along flipper
+  ctx.strokeStyle = 'rgba(52, 255, 218, 0.56)';
+  ctx.lineWidth = 0.18 / sc;
+  ctx.beginPath();
+  ctx.moveTo(11, 8.5);
+  ctx.quadraticCurveTo(2, 18.5, -11, 28.5);
+  ctx.moveTo(8.5, 9.2);
+  ctx.quadraticCurveTo(0, 17.0, -9, 25.0);
+  ctx.stroke();
+
+  // 6. Gentle curved mouth line & luminous eye dot
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 0.26 / sc;
+  ctx.beginPath();
+  ctx.moveTo(47.2, 1.5);
+  ctx.quadraticCurveTo(36, 5.2, 24.5, 4.2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#d6fff7';
+  ctx.beginPath();
+  ctx.arc(27.5, 1.8, 0.95, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 7. Delicate underwater wake ribbons trailing behind the tail fluke
+  ctx.strokeStyle = 'rgba(52, 255, 218, 0.34)';
+  ctx.lineWidth = 0.18 / sc;
+  for (let w = -1; w <= 1; w++) {
+    ctx.beginPath();
+    ctx.moveTo(-58, w * 5.2);
+    ctx.bezierCurveTo(-68, w * 7.5 - 3, -78, w * 4.5 + 3, -88, w * 6.0);
+    ctx.stroke();
+  }
+
+  // Tiny rising bubbles drifting upward toward the lit bay surface
+  const bubbles = [[40, -14, 0.75], [34, -21, 0.55], [22, -24, 0.65], [10, -20, 0.48], [-18, -22, 0.58]];
+  ctx.strokeStyle = 'rgba(52, 255, 218, 0.58)';
+  ctx.lineWidth = 0.18 / sc;
+  for (let b = 0; b < bubbles.length; b++) {
+    const [bx, by, br] = bubbles[b];
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   ctx.restore();
 }
 
-function drawBackUvArt(ctx, { viewBox = null, alpha = 1 } = {}) {
+function drawNightBayUvPicture(ctx, { viewBox = null, alpha = 1, isBack = false } = {}) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // ---- 1. TALL UPPER COASTAL SKY (y = 14..78 mm): Blazing Amber-Gold Lighthouse Beacon + Crescent Moon + Constellations ----
-  const lx = 17.6;
-  const ly = midgroundHeadlandY(17.6) - 1.5; // Atop coastal bluff promontory
-  if (!viewBox || rectsOverlap({ x0: 4, y0: 8, x1: 68, y1: 82 }, viewBox)) {
-    // Radiant golden beacon beam cone sweeping dramatically up & across the entire tall coastal sky
-    const beamGrad = ctx.createRadialGradient(lx, ly, 1.0, lx, ly, 56);
-    beamGrad.addColorStop(0.0, 'rgba(255, 210, 72, 0.86)');
-    beamGrad.addColorStop(0.45, 'rgba(255, 210, 72, 0.30)');
-    beamGrad.addColorStop(1.0, 'rgba(255, 210, 72, 0.0)');
-    ctx.fillStyle = beamGrad;
-    ctx.beginPath();
-    ctx.moveTo(lx, ly);
-    ctx.arc(lx, ly, 56, -0.78, -0.05);
-    ctx.closePath();
-    ctx.fill();
+  const horizonY = COAST.horizonY; // 78.0 mm — exact bay horizon from the back!
+  const bayX0 = 5.6;
+  const bayX1 = 66.4;
 
-    // Blazing lighthouse lantern core
-    ctx.fillStyle = '#fff099';
-    ctx.beginPath();
-    ctx.arc(lx, ly, 1.65, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp concentric engraved lighthouse signal arcs fanning across sky
-    ctx.strokeStyle = PALETTE.uvAmber;
-    for (let r = 5.5; r <= 54; r += 4.8) {
-      ctx.lineWidth = r < 24 ? 0.36 : 0.24;
-      ctx.globalAlpha = alpha * clamp(1.08 - r / 64, 0.28, 0.96);
-      ctx.beginPath();
-      ctx.arc(lx, ly, r, -0.86, 0.02);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = alpha;
-
-    // Glowing amber-gold crescent moon in upper-right coastal sky
-    const mx = 52.0;
-    const my = 24.5;
-    const mr = 6.2;
-    ctx.save();
-    ctx.translate(mx, my);
-    ctx.rotate(-0.28);
-    ctx.fillStyle = PALETTE.uvAmber;
-    ctx.beginPath();
-    ctx.arc(0, 0, mr, -Math.PI * 0.5, Math.PI * 0.5, true);
-    ctx.ellipse(0, 0, mr * 0.42, mr, 0, Math.PI * 0.5, -Math.PI * 0.5, false);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255, 210, 72, 0.58)';
-    ctx.lineWidth = 0.20;
-    ctx.beginPath();
-    ctx.arc(0, 0, mr + 2.2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Full celestial navigation constellation chart across y = 12..68 mm
-    const navStars = [
-      [14.0, 15.5, 0.95], [24.5, 19.2, 0.78], [33.0, 14.8, 1.05], [40.8, 22.5, 0.82],
-      [27.5, 31.0, 0.90], [38.2, 35.4, 0.76], [49.0, 41.2, 1.02], [59.5, 38.0, 0.82],
-      [34.5, 48.0, 0.88], [45.2, 53.5, 0.96], [58.0, 56.0, 0.85], [26.0, 44.0, 0.72],
+  // ---- 1. QUIET NIGHT SKY STARS (high upper sky, subtle so fireworks command first attention) ----
+  if (!viewBox || viewBox.y0 <= horizonY) {
+    const skyStars = [
+      [11.2, 11.5, 0.38], [32.0, 9.8, 0.44], [60.8, 12.2, 0.40],
+      [14.5, 27.0, 0.34], [62.2, 29.5, 0.38], [33.5, 44.0, 0.32],
+      [10.5, 56.5, 0.30], [63.0, 62.0, 0.34], [38.0, 63.5, 0.30],
     ];
-    const navLinks = [
-      [0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 3],
-      [5, 6], [6, 7], [4, 11], [11, 8], [8, 9], [9, 6], [9, 10],
-    ];
-    ctx.strokeStyle = 'rgba(255, 210, 72, 0.55)';
-    ctx.lineWidth = 0.16;
-    ctx.beginPath();
-    for (let i = 0; i < navLinks.length; i++) {
-      const a = navStars[navLinks[i][0]];
-      const b = navStars[navLinks[i][1]];
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-    }
-    ctx.stroke();
-
-    for (let i = 0; i < navStars.length; i++) {
-      const [sx, sy, sr] = navStars[i];
-      const col = i % 2 === 0 ? PALETTE.uvAmber : PALETTE.uvBioCyan;
-      ctx.fillStyle = col;
+    for (let i = 0; i < skyStars.length; i++) {
+      const [sx, sy, sr] = skyStars[i];
+      if (viewBox && (sx + 2 < viewBox.x0 || sx - 2 > viewBox.x1 || sy + 2 < viewBox.y0 || sy - 2 > viewBox.y1)) continue;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(52, 255, 218, 0.55)' : 'rgba(255, 214, 74, 0.62)';
       ctx.beginPath();
       ctx.arc(sx, sy, sr, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 0.16;
-      ctx.beginPath();
-      ctx.moveTo(sx - sr * 2.8, sy); ctx.lineTo(sx + sr * 2.8, sy);
-      ctx.moveTo(sx, sy - sr * 2.8); ctx.lineTo(sx, sy + sr * 2.8);
-      ctx.stroke();
     }
   }
 
-  // ---- 2. FOREGROUND SURF (y = 78..122 mm): Bright Electric Bioluminescent Cyan Wave Crests ----
-  if (!viewBox || rectsOverlap({ x0: 5, y0: 78, x1: 67, y1: 122 }, viewBox)) {
-    const waveCount = 52;
-    for (let i = 8; i < waveCount; i += 2) {
-      const t = i / (waveCount - 1);
-      const yBase = COAST.horizonY + 0.45 + Math.pow(t, 1.32) * (COAST.y1 - COAST.horizonY - 0.8);
-      if (viewBox && (yBase + 1.6 < viewBox.y0 || yBase - 1.6 > viewBox.y1)) continue;
-
-      const amp = 0.12 + t * 0.58;
-      const k1 = 0.25 - t * 0.08;
-      const k2 = 0.62 - t * 0.18;
-      const p1 = i * 0.76;
-      const p2 = i * 1.41 + 0.5;
-
+  // ---- 2. BEAT 1 — BLAZING FIREWORKS GOING UP OVER THE BAY (y = 8..78 mm, seen FIRST!) ----
+  if (!viewBox || rectsOverlap({ x0: 4, y0: 6, x1: 68, y1: 82 }, viewBox)) {
+    // Graceful curving launch trails rising from the pier & headland skyward
+    const trails = [
+      { x0: 34.5, y0: horizonY - 0.5, cx: 38.5, cy: 52.0, x1: 44.5, y1: 28.5, col: 'rgba(255, 214, 74, 0.62)' },
+      { x0: 27.0, y0: horizonY - 1.0, cx: 24.0, cy: 61.0, x1: 20.5, y1: 44.0, col: 'rgba(255, 96, 64, 0.60)' },
+      { x0: 48.0, y0: horizonY - 0.5, cx: 52.5, cy: 64.0, x1: 55.2, y1: 50.5, col: 'rgba(255, 214, 74, 0.48)' },
+    ];
+    ctx.setLineDash([0.85, 0.95]);
+    ctx.lineWidth = 0.22;
+    for (let i = 0; i < trails.length; i++) {
+      const tr = trails[i];
+      ctx.strokeStyle = tr.col;
       ctx.beginPath();
-      let penDown = false;
-      for (let x = COAST.x0 + 1.0; x <= COAST.x1 - 1.0; x += 0.65) {
-        const crest = Math.sin(x * k1 + p1) + 0.44 * Math.sin(x * k2 + p2);
-        if (crest > 0.30) {
-          const y = yBase + amp * crest;
-          if (!penDown) { ctx.moveTo(x, y); penDown = true; }
-          else ctx.lineTo(x, y);
-        } else {
-          penDown = false;
-        }
-      }
-      ctx.strokeStyle = PALETTE.uvBioCyan;
-      ctx.lineWidth = 0.26 + t * 0.36;
+      ctx.moveTo(tr.x0, tr.y0);
+      ctx.quadraticCurveTo(tr.cx, tr.cy, tr.x1, tr.y1);
       ctx.stroke();
     }
-  }
-
-  // ---- 3. BOTTOM NAVIGATION SEAL (y = 123..150 mm): Glowing Coral-Gold Compass Ring + 2027 ----
-  if (!viewBox || rectsOverlap({ x0: 12, y0: 122, x1: 60, y1: 151 }, viewBox)) {
-    const cx = 36.0;
-    const cy = 136.5;
-    ctx.strokeStyle = PALETTE.uvAmber;
-    ctx.lineWidth = 0.28;
-    ctx.setLineDash([1.6, 1.0]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.strokeStyle = PALETTE.uvCoral;
-    ctx.lineWidth = 0.20;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 12.2, 0, Math.PI * 2);
-    ctx.stroke();
+    // 4 layered fireworks filling the tall night sky over the bay
+    // Main hero golden chrysanthemum high over the open bay
+    drawUvFirework(ctx, 44.5, 28.5, 19.2, {
+      primary: PALETTE.uvGold,
+      secondary: PALETTE.uvCoral,
+      rays: 38,
+      droop: 4.6,
+      seed: 0x202701,
+      viewBox,
+    });
 
-    drawEngraved2027(ctx, cx, cy, 26.5, 10.2, {
-      mode: 'uv',
-      fill: PALETTE.uvCoral,
-      hatchStep: 0.38,
+    // Vivid coral-vermilion willow burst above the coastal headland
+    drawUvFirework(ctx, 20.5, 44.0, 14.8, {
+      primary: PALETTE.uvCoral,
+      secondary: PALETTE.uvGold,
+      rays: 30,
+      droop: 4.2,
+      seed: 0x202702,
+      viewBox,
+    });
+
+    // Crisp right-horizon gold + electric cyan starburst above the outer bay
+    drawUvFirework(ctx, 55.2, 50.5, 10.6, {
+      primary: PALETTE.uvGold,
+      secondary: PALETTE.uvCyan,
+      rays: 24,
+      droop: 2.8,
+      seed: 0x202703,
+      viewBox,
+    });
+
+    // High upper-left delicate golden peony balancing the top sky
+    drawUvFirework(ctx, 21.8, 17.2, 9.2, {
+      primary: PALETTE.uvGold,
+      secondary: PALETTE.uvCoral,
+      rays: 22,
+      droop: 2.4,
+      seed: 0x202704,
+      viewBox,
     });
   }
 
+  // ---- 3. THE EXACT BAY COASTLINE & PIER AT NIGHT (rim-lit by the fireworks overhead!) ----
+  if (!viewBox || rectsOverlap({ x0: 4, y0: 50, x1: 68, y1: 96 }, viewBox)) {
+    // Distant coastal cape ridge (rim-lit soft coral-gold)
+    ctx.strokeStyle = 'rgba(255, 196, 86, 0.42)';
+    ctx.lineWidth = 0.22;
+    ctx.beginPath();
+    for (let x = 24; x <= 50; x += 0.6) {
+      const y = distantCapeY(x);
+      if (x === 24) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Main coastal headland ridge + tiny glowing cypress silhouettes
+    ctx.strokeStyle = 'rgba(255, 214, 74, 0.70)';
+    ctx.lineWidth = 0.30;
+    ctx.beginPath();
+    for (let x = COAST.x0; x <= 44.0; x += 0.5) {
+      const y = midgroundHeadlandY(x);
+      if (x === COAST.x0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Rim-lit cypress spires on the bluff crest
+    const trees = [8.2, 10.6, 13.0, 15.8, 18.6, 21.6, 24.4];
+    ctx.strokeStyle = 'rgba(255, 176, 72, 0.56)';
+    ctx.lineWidth = 0.22;
+    for (let i = 0; i < trees.length; i++) {
+      const tx = trees[i];
+      const ty = midgroundHeadlandY(tx);
+      const th = 2.0 + (i % 3) * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty + 0.2);
+      ctx.lineTo(tx, ty - th);
+      ctx.stroke();
+    }
+
+    // Foreground cliff silhouette edge
+    ctx.strokeStyle = 'rgba(255, 96, 64, 0.52)';
+    ctx.lineWidth = 0.26;
+    ctx.beginPath();
+    for (let x = COAST.x0; x <= 27.5; x += 0.5) {
+      const y = foregroundBluffY(x);
+      if (x === COAST.x0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Night coastal horizon line across the open bay
+    ctx.strokeStyle = 'rgba(255, 214, 74, 0.45)';
+    ctx.lineWidth = 0.20;
+    ctx.beginPath();
+    ctx.moveTo(COAST.x0, horizonY);
+    ctx.lineTo(COAST.x1, horizonY);
+    ctx.stroke();
+
+    // Timber pier stretching out into the bay (warm firework-lit deck + pilings!)
+    const px0 = 18.0;
+    const px1 = 42.5;
+    const py0 = 84.8;
+    const py1 = 79.4;
+    ctx.strokeStyle = 'rgba(255, 214, 74, 0.78)';
+    ctx.lineWidth = 0.34;
+    ctx.beginPath();
+    ctx.moveTo(px0, py0);
+    ctx.lineTo(px1, py1);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 96, 64, 0.60)';
+    ctx.lineWidth = 0.22;
+    for (let i = 0; i <= 11; i++) {
+      const t = i / 11;
+      const x = lerp(px0, px1, t);
+      const yTop = lerp(py0, py1, t);
+      const leg = lerp(4.6, 1.35, t);
+      ctx.beginPath();
+      ctx.moveTo(x, yTop);
+      ctx.lineTo(x, yTop + leg);
+      ctx.stroke();
+    }
+    // Tiny warm lantern glowing at the end of the pier!
+    ctx.fillStyle = '#fff3a8';
+    ctx.beginPath();
+    ctx.arc(px1, py1 - 0.6, 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ---- 4. FIREWORK LIGHT LYING ON THE WATER (y = 78.5 .. 103.5 mm) ----
+  if (!viewBox || rectsOverlap({ x0: 5, y0: 78, x1: 67, y1: 105 }, viewBox)) {
+    const rng = mulberry32(0x77a7e2);
+    const columns = [
+      { cx: 44.5, spread: 13.5, col1: PALETTE.uvGold, col2: PALETTE.uvCoral, weight: 1.0 },
+      { cx: 21.5, spread: 9.5,  col1: PALETTE.uvCoral, col2: PALETTE.uvGold, weight: 0.78 },
+      { cx: 55.2, spread: 7.2,  col1: PALETTE.uvGold, col2: PALETTE.uvCyan, weight: 0.66 },
+    ];
+
+    for (let row = 0; row < 28; row++) {
+      const t = row / 27;
+      const y = horizonY + 0.9 + Math.pow(t, 1.24) * 23.5;
+      if (viewBox && (y + 1.5 < viewBox.y0 || y - 1.5 > viewBox.y1)) continue;
+
+      const rowAlpha = lerp(0.92, 0.34, t);
+      for (let c = 0; c < columns.length; c++) {
+        const col = columns[c];
+        const segs = 2 + Math.floor(rng() * 3);
+        const envW = col.spread * (0.38 + t * 0.92);
+        for (let s = 0; s < segs; s++) {
+          const off = (rng() - 0.5) * envW * 1.4;
+          const segW = (1.1 + t * 3.8) * (0.45 + rng() * 0.75);
+          const xStart = clamp(col.cx + off - segW * 0.5, bayX0 + 1, bayX1 - 1);
+          const xEnd = clamp(xStart + segW, bayX0 + 1, bayX1 - 1);
+          if (xEnd - xStart < 0.35) continue;
+
+          // Keep reflections clear of foreground bluff on the far left
+          if (xStart < 27.0 && y < foregroundBluffY(xStart) + 0.5) continue;
+
+          ctx.strokeStyle = (row + s) % 3 === 0 ? col.col2 : col.col1;
+          ctx.globalAlpha = alpha * rowAlpha * col.weight * (0.55 + rng() * 0.45);
+          ctx.lineWidth = lerp(0.24, 0.42, t);
+          ctx.beginPath();
+          ctx.moveTo(xStart, y);
+          ctx.lineTo(xEnd, y + Math.sin(xStart * 0.5 + row) * 0.12);
+          ctx.stroke();
+        }
+      }
+
+      // Gentle quiet dark-water ripple lines in faint cyan spanning the bay surface
+      if (row % 3 === 0) {
+        ctx.strokeStyle = 'rgba(52, 255, 218, 0.24)';
+        ctx.globalAlpha = alpha * lerp(0.55, 0.22, t);
+        ctx.lineWidth = 0.16;
+        ctx.beginPath();
+        for (let x = bayX0 + 1.5; x <= bayX1 - 1.5; x += 2.2) {
+          if (x < 27.0 && y < foregroundBluffY(x) + 0.5) continue;
+          const wave = Math.sin(x * 0.34 + row * 0.9) * 0.25;
+          if (x === bayX0 + 1.5) ctx.moveTo(x, y + wave);
+          else ctx.lineTo(x, y + wave);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = alpha;
+  }
+
+  // ---- 5. BEAT 2 — THREE ENGRAVED WHALES UNDER THE SURFACE (y = 95..149 mm, found a second later!) ----
+  // Slightly softer, deeper luminous cyan than the blazing fireworks overhead so the eye
+  // discovers the fireworks FIRST, follows the light onto the water, and then discovers the whales!
+  if (!viewBox || rectsOverlap({ x0: 4, y0: 92, x1: 68, y1: 152 }, viewBox)) {
+    // Subtle underwater depth light shafts filtering softly down from the fireworks above
+    const shafts = [
+      [44.5, 96, 39.5, 134],
+      [23.0, 96, 26.0, 128],
+      [54.0, 98, 50.0, 126],
+    ];
+    ctx.strokeStyle = 'rgba(52, 255, 218, 0.16)';
+    ctx.lineWidth = 0.22;
+    ctx.beginPath();
+    for (let i = 0; i < shafts.length; i++) {
+      const [x0, y0, x1, y1] = shafts[i];
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+    }
+    ctx.stroke();
+
+    // Whale 1 — Grand Mother Humpback gliding right & gently upward beneath the shimmering water
+    drawEngravedWhale(ctx, {
+      cx: 34.5,
+      cy: 114.5,
+      length: 44.0,
+      angle: -0.17,
+      flipX: false,
+      alpha: 0.86,
+      primary: PALETTE.uvCyan,
+      rimTint: 'rgba(255, 214, 74, 0.58)',
+      viewBox,
+    });
+
+    // Whale 2 — Young Calf swimming closely beside & slightly below her
+    drawEngravedWhale(ctx, {
+      cx: 48.5,
+      cy: 127.8,
+      length: 21.5,
+      angle: -0.22,
+      flipX: false,
+      alpha: 0.80,
+      primary: PALETTE.uvCyan,
+      rimTint: 'rgba(255, 214, 74, 0.44)',
+      viewBox,
+    });
+
+    // Whale 3 — Deep Whale curving gracefully leftward across the lower bay depths
+    drawEngravedWhale(ctx, {
+      cx: 27.0,
+      cy: 139.8,
+      length: 34.5,
+      angle: 0.12,
+      flipX: true,
+      alpha: 0.72,
+      primary: PALETTE.uvBioCyan,
+      rimTint: 'rgba(255, 96, 64, 0.34)',
+      viewBox,
+    });
+  }
+
+  // Subtle quiet UV "2027" watermark stamp tucked discreetly at very top-center sky border on back
+  if (isBack && (!viewBox || viewBox.y0 <= 16)) {
+    ctx.fillStyle = 'rgba(255, 214, 74, 0.28)';
+    const S = 20;
+    ctx.save();
+    ctx.scale(1 / S, 1 / S);
+    ctx.font = `400 ${(1.6 * S).toFixed(1)}px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('2027 · night bay', 36.0 * S, 9.2 * S);
+    ctx.restore();
+  }
+
   ctx.restore();
+}
+
+function drawFrontUvArt(ctx, opts = {}) {
+  drawNightBayUvPicture(ctx, { ...opts, isBack: false });
+}
+
+function drawBackUvArt(ctx, opts = {}) {
+  drawNightBayUvPicture(ctx, { ...opts, isBack: true });
 }
 
 function drawUvFibers(ctx, { mirroredX = false, viewBox = null, alpha = 1, glow = true } = {}) {

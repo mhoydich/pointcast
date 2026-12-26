@@ -884,7 +884,7 @@ void main() {
     // Broad, dramatic full-note 365nm torch cone + subtle ambient UV floor (0.18)
     float beamCore = smoothstep(0.76, 0.14, lampDist);
     float beamHalo = exp(-sq(lampDist) / sq(0.56));
-    float uvBeam   = mix(0.18, 1.0, clamp(beamCore * 0.72 + beamHalo * 0.62, 0.0, 1.0));
+    float uvBeam   = mix(0.28, 1.0, clamp(beamCore * 0.72 + beamHalo * 0.62, 0.0, 1.0));
 
     // Subtle incidence attenuation as the note tilts steeply away from the lamp
     float uvIncidence = clamp(0.38 + 0.62 * max(dot(N_paper, normalize(vec3(0.0, 0.08, 1.0))), 0.0), 0.30, 1.0);

@@ -293,6 +293,12 @@ function setLamp(on, { silent = false } = {}) {
     state.windowOn = false;
     state.targetWindow = 0;
   }
+  if (state.lampOn) {
+    state.targetLampU = 0.50;
+    state.targetLampV = 0.34;
+    state.lampScreenX = 0.50;
+    state.lampScreenY = 0.38;
+  }
   state.targetUv = state.lampOn ? 1 : 0;
   if (!silent) audio.playTool('lamp');
   syncBodyMode();
