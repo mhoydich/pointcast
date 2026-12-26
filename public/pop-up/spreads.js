@@ -1004,8 +1004,16 @@ export function buildSpread4Fall(assets, cutouts, shared) {
     new THREE.CircleGeometry(wSpec.radiusMm * S, 64),
     new THREE.MeshStandardMaterial({ map: wheelTex, roughness: 0.9, side: THREE.DoubleSide })
   );
-  wheelMesh.userData.interactive = 'fallWheel';
   group.add(wheelMesh);
+
+  // Hit-test only the exposed right crescent of the wheel (not the hidden half behind the trees)
+  // so horizontal page-turn swipes over the trees turn smoothly to Midnight!
+  const wheelHitMesh = new THREE.Mesh(
+    new THREE.RingGeometry(wSpec.radiusMm * 0.42 * S, (wSpec.radiusMm + 3.5) * S, 24, 1, -Math.PI * 0.44, Math.PI * 0.88),
+    new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
+  );
+  wheelHitMesh.userData.interactive = 'fallWheel';
+  group.add(wheelHitMesh);
 
   const bradMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(1.8 * S, 1.8 * S, 1.2 * S, 16),
@@ -1014,7 +1022,7 @@ export function buildSpread4Fall(assets, cutouts, shared) {
   group.add(bradMesh);
 
   const moonMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(11.6 * S, 11.6 * S),
+    new THREE.PlaneGeometry(10.0 * S, 10.0 * S),
     new THREE.MeshStandardMaterial({ map: moonTex, roughness: 0.88, side: THREE.DoubleSide })
   );
   group.add(moonMesh);
@@ -1028,7 +1036,7 @@ export function buildSpread4Fall(assets, cutouts, shared) {
   dateTex.colorSpace = THREE.SRGBColorSpace;
   let lastDateStr = '';
   function redrawDateSlip(info) {
-    const label = `${info.dateLabel} · ${info.name} ↻`;
+    const label = `${info.dateLabel}. ${info.name} ↻`;
     if (label === lastDateStr) return;
     lastDateStr = label;
     dctx.fillStyle = '#f5ecd9';
@@ -1044,11 +1052,11 @@ export function buildSpread4Fall(assets, cutouts, shared) {
     dateTex.needsUpdate = true;
   }
   const dateSlipMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(44 * S, 10.2 * S),
+    new THREE.PlaneGeometry(42 * S, 9.8 * S),
     new THREE.MeshStandardMaterial({ map: dateTex, roughness: 0.92 })
   );
   dateSlipMesh.rotation.x = -Math.PI / 2;
-  dateSlipMesh.position.set(34 * S, 0.0024, 49 * S);
+  dateSlipMesh.position.set(27 * S, 0.0024, 49 * S);
   dateSlipMesh.userData.interactive = 'fallWheel';
   group.add(dateSlipMesh);
 
@@ -1079,6 +1087,8 @@ export function buildSpread4Fall(assets, cutouts, shared) {
     const wcZ = (az + uR[2] * wSpec.centerSMm + v[2] * wSpec.centerHMm) * S + nR[2] * backOff;
     wheelMesh.position.set(wcX, wcY, wcZ);
     wheelMesh.quaternion.copy(q);
+    wheelHitMesh.position.set(wcX, wcY, wcZ);
+    wheelHitMesh.quaternion.copy(q);
 
     bradMesh.position.set(wcX + nR[0] * 3.0 * S, wcY + nR[1] * 3.0 * S, wcZ + nR[2] * 3.0 * S);
     bradMesh.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
@@ -1086,7 +1096,7 @@ export function buildSpread4Fall(assets, cutouts, shared) {
     // Position real 2027 Moon Phase aperture tightly behind the circular upper-right cutout window (minimal parallax!)
     const [mu, mv] = wSpec.moonWindowUV;
     const mPt = evalVFoldPoint(theta, SPREAD_4_SPEC.trees, mu, mv);
-    const mBack = -0.45 * S;
+    const mBack = -0.42 * S;
     moonMesh.position.set(mPt[0] * S + nR[0] * mBack, mPt[1] * S + nR[1] * mBack + 0.002, mPt[2] * S + nR[2] * mBack);
     moonMesh.quaternion.copy(q);
 
@@ -1094,7 +1104,7 @@ export function buildSpread4Fall(assets, cutouts, shared) {
     dateSlipMesh.visible = openSin > 0.25;
   }
 
-  return { group, spec: SPREAD_4_SPEC, skyTex: assets.fallSky, interactiveMeshes: [wheelMesh, dateSlipMesh], update };
+  return { group, spec: SPREAD_4_SPEC, skyTex: assets.fallSky, interactiveMeshes: [wheelHitMesh, dateSlipMesh], update };
 }
 
 // ============================================================================

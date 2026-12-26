@@ -39,7 +39,7 @@ export const BOOK = {
 export const SPREAD_1_SPEC = {
   id: 'january',
   title: 'January',
-  subtitle: 'Hills behind the town, and a string of lights across the gap.',
+  subtitle: 'Hills fold up behind the town.',
   glueAngleDeg: 62,
   town: {
     id: 'jan-town',
@@ -73,7 +73,7 @@ export const SPREAD_1_SPEC = {
 export const SPREAD_2_SPEC = {
   id: 'spring',
   title: 'Spring',
-  subtitle: 'A window box grows, with bees on wires.',
+  subtitle: 'A window box, and bees on wires.',
   glueAngleDeg: 66,
   /** Distant coastal bay & church steeple visible right through the open cottage window panes */
   horizon: {
@@ -204,24 +204,24 @@ export const SPREAD_3_SPEC = {
 export const SPREAD_4_SPEC = {
   id: 'fall',
   title: 'Fall',
-  subtitle: 'Turn the wheel for autumn leaves and the 2027 moons.',
+  subtitle: 'Turn the wheel.',
   glueAngleDeg: 64,
   trees: {
     id: 'fall-trees',
     apexZMm: 14,
     glueAngleDeg: 64,
-    halfWidthMm: 58,
-    heightMm: 60.0,
+    halfWidthMm: 45,
+    heightMm: 56.0,
     tabDepthMm: 6.0,
     curlMm: 0.6,
   },
-  /** Paper volvelle wheel mounted directly behind the right wing of the autumn grove on a brass brad */
+  /** Paper volvelle wheel mounted cleanly inside a 390px phone viewport so its rim is unmistakably visible & touchable */
   wheel: {
     apexZMm: 12.6,
     glueAngleDeg: 64,
-    centerSMm: 38,
-    centerHMm: 34,
-    radiusMm: 27,
+    centerSMm: 29,
+    centerHMm: 32,
+    radiusMm: 25,
     /** Exact measured circular moon cutout center in fall-trees.webp UV coordinates */
     moonWindowUV: [0.7954, 0.8547],
   },
@@ -235,7 +235,7 @@ export const SPREAD_4_SPEC = {
 export const SPREAD_5_SPEC = {
   id: 'midnight',
   title: 'Midnight',
-  subtitle: '2027. Open the page slowly and the fireworks unfold from the crease.',
+  subtitle: 'Open it slowly.',
   year: '2027',
   glueAngleDeg: 62,
   town: {

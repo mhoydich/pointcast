@@ -82,17 +82,18 @@ function createRenderer() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     return renderer;
   } catch {
     return null;
   }
 }
 
+function bootBook() {
 const renderer = createRenderer();
 if (!renderer) {
   showFallback();
-  throw new Error('WebGL unavailable; displaying still fallback.');
+  return;
 }
 
 // --- Procedural Cold-Press Rag Paper Grain & Hardcover Textures ---
@@ -508,22 +509,32 @@ function parseInitialBookPos() {
     return 4 + angFrac;
   }
   if (baseSpread !== null) return baseSpread;
-  // Default: open gently from front cover into Spread 1 (January) so the reader moves through the whole year!
-  return reducedMotion ? 1.0 : 0.14;
+  // Default: arrive at the closed navy cloth cover; a one-time gentle cover lift invites opening
+  return 0.0;
+}
+
+function parseFiniteParam(name, fallback) {
+  if (!params.has(name)) return fallback;
+  const raw = params.get(name);
+  if (raw === null || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
 }
 
 const explicitStart = params.has('pos') || params.has('angle') || params.has('spread');
 let bookPos = parseInitialBookPos();
-let targetPos = explicitStart ? bookPos : 1.0;
+let targetPos = bookPos;
 let velocity = 0;
 let isDragging = false;
 let dragMode = 'page'; // 'page' | 'pullTab' | 'fallWheel'
-let autoOpening = !explicitStart && !isFilm && !reducedMotion;
+let coverPeek = !explicitStart && !isFilm && !reducedMotion;
+let coverPeekElapsed = 0;
 let hasInteracted = false;
 
 // Interactive spread states
-let summerTide = params.has('tide') ? Math.max(0, Math.min(1, Number(params.get('tide')))) : 0.18;
-let fallWheel = params.has('wheel') ? Math.max(0, Math.min(1, Number(params.get('wheel')))) : 0.78;
+let summerTide = parseFiniteParam('tide', 0.18);
+let fallWheel = parseFiniteParam('wheel', 0.78);
+let fallWheelInteracted = params.has('wheel') && Number.isFinite(Number(params.get('wheel')));
 let timeSec = 0;
 let lastBookPosForVel = bookPos;
 
@@ -577,19 +588,23 @@ function updateCameraForViewport(pos) {
 
 function updateSubtitleForPos(pos) {
   if (!subtitleEl) return;
-  if (pos < 0.12) {
+  if (pos < 0.15) {
     subtitleEl.textContent = 'Drag the cover open slowly.';
     return;
   }
   const idx = Math.max(0, Math.min(TOTAL_SPREADS - 1, Math.round(pos) - 1));
   const sp = SPREAD_ORDER[idx];
   if (idx === 3) {
-    const info = moonPhaseFor2027(fallWheel);
-    subtitleEl.textContent = `${sp.title} · ${info.dateLabel} · ${info.name}`;
+    if (fallWheelInteracted) {
+      const info = moonPhaseFor2027(fallWheel);
+      subtitleEl.textContent = `${sp.title}. ${info.dateLabel}. ${info.name}.`;
+    } else {
+      subtitleEl.textContent = `${sp.title}. ${sp.subtitle}`;
+    }
   } else if (idx === 2 && summerTide > 0.55) {
-    subtitleEl.textContent = `${sp.title} · High tide.`;
+    subtitleEl.textContent = `${sp.title}. High tide.`;
   } else {
-    subtitleEl.textContent = `${sp.title} — ${sp.subtitle}`;
+    subtitleEl.textContent = `${sp.title}. ${sp.subtitle}`;
   }
 }
 
@@ -705,7 +720,8 @@ function applyBookState(pos, dt = 0.016) {
   updateSubtitleForPos(p);
 
   // Sync hidden accessible controls
-  const localDeg = Math.round((p - Math.floor(Math.min(p, 4.9999))) * 180);
+  const spreadBase = p > 0 ? Math.ceil(p) - 1 : 0;
+  const localDeg = Math.round((p - spreadBase) * 180);
   if (foldSlider) {
     foldSlider.max = String(TOTAL_SPREADS * 180);
     foldSlider.value = String(Math.round(p * 180));
@@ -770,7 +786,7 @@ function onFirstGesture() {
 
 canvas.addEventListener('pointerdown', (e) => {
   onFirstGesture();
-  autoOpening = false;
+  coverPeek = false;
   isDragging = true;
   movedDuringDrag = false;
   velocity = 0;
@@ -810,6 +826,7 @@ canvas.addEventListener('pointermove', (e) => {
     // Dragging down or right turns the paper wheel forward through 2027
     const delta = (dyTotal + dxTotal * 0.4) / span;
     fallWheel = Math.max(0, Math.min(1, dragStartInteractive + delta));
+    fallWheelInteracted = true;
     audio.playWheelTick(Math.floor(fallWheel * 24));
   } else {
     // Dragging LEFT turns the page forward (bookPos increases 0 -> 5); dragging RIGHT turns backward (5 -> 0)
@@ -845,6 +862,7 @@ function finishDrag(e) {
     if (!movedDuringDrag) {
       // Tap on wheel steps forward by one lunar month (~1/12 of 2027)
       fallWheel = (fallWheel + 1 / 12) % 1;
+      fallWheelInteracted = true;
       audio.playWheelTick(Math.floor(fallWheel * 24));
     }
     wakeLoop();
@@ -878,7 +896,7 @@ canvas.addEventListener('pointercancel', finishDrag);
 // Hidden accessible controls (keyboard & screen-reader support)
 btnOpen?.addEventListener('click', () => {
   onFirstGesture();
-  autoOpening = false;
+  coverPeek = false;
   velocity = 0;
   targetPos = Math.min(TOTAL_SPREADS, Math.floor(bookPos + 0.05) + 1);
   if (reducedMotion) bookPos = targetPos;
@@ -887,7 +905,7 @@ btnOpen?.addEventListener('click', () => {
 
 btnClose?.addEventListener('click', () => {
   onFirstGesture();
-  autoOpening = false;
+  coverPeek = false;
   velocity = 0;
   targetPos = Math.max(0, Math.ceil(bookPos - 0.05) - 1);
   if (reducedMotion) bookPos = targetPos;
@@ -896,7 +914,7 @@ btnClose?.addEventListener('click', () => {
 
 foldSlider?.addEventListener('input', () => {
   onFirstGesture();
-  autoOpening = false;
+  coverPeek = false;
   velocity = 0;
   bookPos = (Number(foldSlider.value) || 0) / 180;
   targetPos = bookPos;
@@ -935,7 +953,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') {
     e.preventDefault();
     onFirstGesture();
-    autoOpening = false;
+    coverPeek = false;
     velocity = 0;
     const step = (e.shiftKey ? 5 : 18) / 180;
     targetPos = Math.min(TOTAL_SPREADS, targetPos + step);
@@ -944,7 +962,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
     onFirstGesture();
-    autoOpening = false;
+    coverPeek = false;
     velocity = 0;
     const step = (e.shiftKey ? 5 : 18) / 180;
     targetPos = Math.max(0, targetPos - step);
@@ -953,6 +971,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault();
     onFirstGesture();
+    coverPeek = false;
     const dir = e.key === 'ArrowUp' ? 1 : -1;
     if (Math.abs(bookPos - 3) < 0.35) {
       summerTide = Math.max(0, Math.min(1, summerTide + dir * 0.12));
@@ -960,10 +979,10 @@ window.addEventListener('keydown', (e) => {
       wakeLoop();
     } else if (Math.abs(bookPos - 4) < 0.35) {
       fallWheel = (fallWheel + dir * (1 / 24) + 1) % 1;
+      fallWheelInteracted = true;
       audio.playWheelTick(Math.floor(fallWheel * 24));
       wakeLoop();
     } else {
-      autoOpening = false;
       velocity = 0;
       targetPos = Math.max(0, Math.min(TOTAL_SPREADS, targetPos + dir * 0.1));
       if (reducedMotion) bookPos = targetPos;
@@ -972,7 +991,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key >= '1' && e.key <= '5') {
     e.preventDefault();
     onFirstGesture();
-    autoOpening = false;
+    coverPeek = false;
     velocity = 0;
     targetPos = Number(e.key);
     if (reducedMotion) bookPos = targetPos;
@@ -980,7 +999,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'Home') {
     e.preventDefault();
     onFirstGesture();
-    autoOpening = false;
+    coverPeek = false;
     velocity = 0;
     targetPos = 0;
     if (reducedMotion) bookPos = 0;
@@ -988,7 +1007,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'End') {
     e.preventDefault();
     onFirstGesture();
-    autoOpening = false;
+    coverPeek = false;
     velocity = 0;
     targetPos = TOTAL_SPREADS;
     if (reducedMotion) bookPos = TOTAL_SPREADS;
@@ -1027,13 +1046,30 @@ function tick(now) {
   lastFrameTime = now;
   timeSec += dt;
 
+  const prevPos = bookPos;
   let stillMoving = false;
   if (!isDragging) {
-    if (autoOpening) {
-      const diff = targetPos - bookPos;
-      bookPos += diff * Math.min(1, dt * 2.2);
-      if (Math.abs(diff) < 0.002) { bookPos = targetPos; autoOpening = false; }
-      else stillMoving = true;
+    if (coverPeek) {
+      // One-time gentle cover lift by a finger's width (~20 deg) and settle back so visitors know it opens
+      coverPeekElapsed += dt;
+      const delay = 0.30;
+      const dur = 1.35;
+      if (coverPeekElapsed < delay) {
+        bookPos = 0;
+        targetPos = 0;
+        stillMoving = true;
+      } else if (coverPeekElapsed < delay + dur) {
+        const u = (coverPeekElapsed - delay) / dur;
+        // Smooth asymmetric lift & soft settle back down
+        const lift = Math.pow(Math.sin(u * Math.PI), 1.3) * 0.11;
+        bookPos = lift;
+        targetPos = lift;
+        stillMoving = true;
+      } else {
+        bookPos = 0;
+        targetPos = 0;
+        coverPeek = false;
+      }
     } else if (Math.abs(velocity) > 0.001) {
       bookPos = Math.max(0, Math.min(TOTAL_SPREADS, bookPos + velocity * dt));
       velocity *= Math.exp(-5.5 * dt);
@@ -1041,13 +1077,17 @@ function tick(now) {
       targetPos = bookPos;
       stillMoving = Math.abs(velocity) > 0.001;
     } else if (Math.abs(targetPos - bookPos) > 0.0008) {
-      bookPos += (targetPos - bookPos) * Math.min(1, dt * 8.0);
+      const alpha = 1 - Math.exp(-8.0 * dt);
+      bookPos += (targetPos - bookPos) * alpha;
       if (Math.abs(targetPos - bookPos) < 0.001) bookPos = targetPos;
       else stillMoving = true;
     }
   } else {
     stillMoving = true;
   }
+
+  // Always render & sync DOM on the final settling frame whenever bookPos changed!
+  if (bookPos !== prevPos) needsRender = true;
 
   // Keep gentle bee-wire animation alive only when viewing Spring (and reducedMotion is off)
   const beesActive = !reducedMotion && !isFilm && bookPos > 1.2 && bookPos < 2.8;
@@ -1067,31 +1107,37 @@ function tick(now) {
 // Deterministic external hook for frame-by-frame film rendering & testing
 window.__POPUP__ = {
   setPos(pos) {
-    autoOpening = false;
+    coverPeek = false;
     velocity = 0;
-    bookPos = Math.max(0, Math.min(TOTAL_SPREADS, Number(pos) || 0));
+    const n = Number(pos);
+    bookPos = Math.max(0, Math.min(TOTAL_SPREADS, Number.isFinite(n) ? n : 0));
     targetPos = bookPos;
     if (ready) { applyBookState(bookPos, 1 / 30); renderer.render(scene, camera); }
   },
   setAngleDeg(deg) {
     const spreadBase = Math.max(0, Math.min(TOTAL_SPREADS - 1, Math.floor(Math.min(bookPos, 4.9999))));
-    this.setPos(spreadBase + Math.max(0, Math.min(180, deg)) / 180);
+    const d = Number(deg);
+    this.setPos(spreadBase + Math.max(0, Math.min(180, Number.isFinite(d) ? d : 0)) / 180);
   },
   setTide(v) {
-    summerTide = Math.max(0, Math.min(1, Number(v) || 0));
+    const n = Number(v);
+    summerTide = Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0.18));
     if (ready) { applyBookState(bookPos, 1 / 30); renderer.render(scene, camera); }
   },
   setWheel(v) {
-    fallWheel = Math.max(0, Math.min(1, Number(v) || 0));
+    const n = Number(v);
+    fallWheel = Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0.78));
+    fallWheelInteracted = true;
     if (ready) { applyBookState(bookPos, 1 / 30); renderer.render(scene, camera); }
   },
   setTime(sec) {
-    timeSec = Number(sec) || 0;
+    const n = Number(sec);
+    timeSec = Number.isFinite(n) ? n : 0;
     if (ready) { applyBookState(bookPos, 1 / 30); renderer.render(scene, camera); }
   },
   getPos() { return bookPos; },
   getAngleDeg() {
-    const base = Math.floor(Math.min(bookPos, 4.9999));
+    const base = bookPos > 0 ? Math.ceil(bookPos) - 1 : 0;
     return (bookPos - base) * 180;
   },
   getTide() { return summerTide; },
@@ -1177,7 +1223,7 @@ async function init() {
     applyBookState(bookPos, 0.016);
     renderer.render(scene, camera);
 
-    if (!isFilm && !tabHidden && (autoOpening || (bookPos > 1.2 && bookPos < 2.8 && !reducedMotion))) {
+    if (!isFilm && !tabHidden && (coverPeek || (bookPos > 1.2 && bookPos < 2.8 && !reducedMotion))) {
       wakeLoop();
     }
   } catch (err) {
@@ -1187,3 +1233,6 @@ async function init() {
 }
 
 init();
+}
+
+bootBook();
