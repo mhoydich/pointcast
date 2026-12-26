@@ -32,7 +32,7 @@ const state = {
   printing: false,
   printProgress: 0,
   printDurationSec: 9.5,
-  daylightPhase: 0.16, // starts in crisp warm morning sun, gently sweeps to golden hour & back
+  daylightPhase: 0.0, // starts in clear warm morning sun (hard shadows off glasses), then sweeps across the day
   reducedMotion: reducedMotionQuery.matches,
   webglOk: false,
   model: null,
@@ -231,6 +231,8 @@ let rafId = null;
 let lastFrameTime = 0;
 let lastLayerIndex = -1;
 let userInteracting = false;
+let userTurnedPiece = false;
+let settleTargetY = -0.36;
 let targetCameraPos = null;
 let targetControlsTarget = null;
 let finishHoldTimer = 0;
@@ -398,15 +400,19 @@ function buildWindowsillEnv() {
   plasterWall.receiveShadow = true;
   grp.add(plasterWall);
 
-  // Off-camera window mullion bars casting moving daylight bars across wall & sill
+  // Off-camera window mullion bars: clear of the Noun's glasses in the opening morning sun,
+  // then drifting naturally across the sill and figurine as the day passes
   const barMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-  const vBar = new THREE.Mesh(new THREE.BoxGeometry(12, 360, 12), barMat);
-  vBar.position.set(-88, 130, 108);
-  vBar.castShadow = true;
-  const hBar = new THREE.Mesh(new THREE.BoxGeometry(380, 10, 12), barMat);
-  hBar.position.set(0, 138, 108);
+  const vBarLeft = new THREE.Mesh(new THREE.BoxGeometry(10, 360, 10), barMat);
+  vBarLeft.position.set(-128, 130, 108);
+  vBarLeft.castShadow = true;
+  const vBarRight = new THREE.Mesh(new THREE.BoxGeometry(10, 360, 10), barMat);
+  vBarRight.position.set(78, 130, 108);
+  vBarRight.castShadow = true;
+  const hBar = new THREE.Mesh(new THREE.BoxGeometry(420, 9, 10), barMat);
+  hBar.position.set(0, 166, 108);
   hBar.castShadow = true;
-  grp.add(vBar, hBar);
+  grp.add(vBarLeft, vBarRight, hBar);
 
   return grp;
 }
@@ -522,21 +528,21 @@ function updateDaylight(phase) {
     return;
   }
 
-  // Smooth ping-pong sweep from morning gold -> noon -> warm late-afternoon amber
-  const sNorm = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-  const sunAngle = -1.0 + sNorm * 1.95;
-  const sunElev = 72 + Math.sin(sNorm * Math.PI) * 90;
+  // Smooth sweep from clean morning sun (sNorm=0.18 -> clear on glasses!) -> noon -> late-afternoon golden hour
+  const sNorm = 0.5 - 0.5 * Math.cos((phase + 0.14) * Math.PI * 2);
+  const sunAngle = -0.82 + sNorm * 1.82;
+  const sunElev = 76 + Math.sin(sNorm * Math.PI) * 86;
   sunLight.position.set(
     Math.sin(sunAngle) * 185,
     sunElev,
-    Math.cos(sunAngle * 0.65) * 135 + 42
+    Math.cos(sunAngle * 0.65) * 140 + 44
   );
 
   const sunCol = sNorm < 0.45
     ? cMorning.clone().lerp(cNoon, sNorm / 0.45)
     : cNoon.clone().lerp(cGolden, (sNorm - 0.45) / 0.55);
   sunLight.color.copy(sunCol);
-  sunLight.intensity = 2.05 + Math.sin(sNorm * Math.PI) * 0.42;
+  sunLight.intensity = 2.0 + Math.sin(sNorm * Math.PI) * 0.38;
 
   const bgCol = sNorm < 0.45
     ? bgMorning.clone().lerp(bgNoon, sNorm / 0.45)
@@ -544,7 +550,7 @@ function updateDaylight(phase) {
   scene.background = bgCol;
   hemiLight.color.setHex(sNorm > 0.62 ? 0xcad9ef : 0xf3f7fc);
   hemiLight.groundColor.setHex(0xd8c8b0);
-  hemiLight.intensity = 0.96 - sNorm * 0.22;
+  hemiLight.intensity = 1.0 - sNorm * 0.22;
 }
 
 function probeWebGL() {
@@ -582,7 +588,7 @@ function initWebGL() {
   scene.background = bgMorning.clone();
 
   camera = new THREE.PerspectiveCamera(28, 1, 1, 1200);
-  camera.position.set(42, 64, 210);
+  camera.position.set(44, 58, 206);
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -591,10 +597,11 @@ function initWebGL() {
   controls.enableZoom = false; // Never hijack page scroll on wheel
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.minPolarAngle = 0.25;
-  controls.target.set(0, 38, 0);
+  controls.target.set(0, 40, -2);
 
   controls.addEventListener('start', () => {
     userInteracting = true;
+    userTurnedPiece = true;
     targetCameraPos = null;
     targetControlsTarget = null;
   });
@@ -602,23 +609,23 @@ function initWebGL() {
     userInteracting = false;
   });
 
-  hemiLight = new THREE.HemisphereLight(0xf3f7fc, 0xd8c8b0, 0.95);
+  hemiLight = new THREE.HemisphereLight(0xf3f7fc, 0xd8c8b0, 0.98);
   scene.add(hemiLight);
 
-  sunLight = new THREE.DirectionalLight(0xfff4e0, 2.2);
+  sunLight = new THREE.DirectionalLight(0xfff4e0, 2.15);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 1024;
-  sunLight.shadow.mapSize.height = 1024;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
   sunLight.shadow.camera.near = 20;
   sunLight.shadow.camera.far = 480;
-  const d = 135;
+  const d = 140;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
-  sunLight.shadow.camera.top = 155;
-  sunLight.shadow.camera.bottom = -115;
-  sunLight.shadow.bias = -0.0012;
-  sunLight.shadow.normalBias = 0.08;
-  sunLight.shadow.radius = 4;
+  sunLight.shadow.camera.top = 160;
+  sunLight.shadow.camera.bottom = -120;
+  sunLight.shadow.bias = -0.0008;
+  sunLight.shadow.normalBias = 0.06;
+  sunLight.shadow.radius = 5;
   scene.add(sunLight);
 
   fillLight = new THREE.DirectionalLight(0xd8e6f6, 0.48);
@@ -667,14 +674,14 @@ function disposePieceGroup() {
   }
 }
 
-function orientPieceForMode() {
+function orientPieceForMode(resetTurn = false) {
   if (!pieceGroup || !state.model) return;
   const kind = state.kind;
 
   if (state.printing) {
     pieceGroup.rotation.set(-Math.PI / 2, 0, 0);
     if (kind === 'stand') {
-      pieceGroup.position.set(0, 0, 40);
+      pieceGroup.position.set(0, 0, 42);
     } else if (kind === 'tag') {
       pieceGroup.position.set(0, 0, 4);
     } else {
@@ -683,8 +690,9 @@ function orientPieceForMode() {
     piecePivot.rotation.set(0, 0, 0);
   } else {
     if (kind === 'stand') {
-      pieceGroup.rotation.set(0, 0, 0);
-      pieceGroup.position.set(0, 0, -4);
+      const leanRad = ((state.model.spec.leanDeg || 0) * Math.PI) / 180;
+      pieceGroup.rotation.set(leanRad, 0, 0);
+      pieceGroup.position.set(0, 0, -10);
     } else if (kind === 'pocket') {
       pieceGroup.rotation.set(-0.18, 0, 0);
       pieceGroup.position.set(0, 19.2, 0);
@@ -692,7 +700,13 @@ function orientPieceForMode() {
       pieceGroup.rotation.set(-0.14, 0, 0);
       pieceGroup.position.set(0, 21.2, 0);
     }
-    piecePivot.rotation.set(0, state.flippedBack ? Math.PI : -0.18, 0);
+    settleTargetY = state.flippedBack ? Math.PI - 0.30 : -0.36;
+    if (resetTurn) {
+      userTurnedPiece = false;
+      piecePivot.rotation.set(0, state.reducedMotion ? settleTargetY : settleTargetY - 0.16, 0);
+    } else if (!userTurnedPiece) {
+      piecePivot.rotation.set(0, settleTargetY, 0);
+    }
   }
 }
 
@@ -705,7 +719,7 @@ function setDefaultCamera(animate = true) {
   let pos, tgt;
   if (state.printing) {
     if (state.kind === 'stand') {
-      pos = new THREE.Vector3(82 * narrowScale, 102 * narrowScale, 128 * narrowScale);
+      pos = new THREE.Vector3(84 * narrowScale, 106 * narrowScale, 132 * narrowScale);
       tgt = new THREE.Vector3(0, 4, 4);
     } else {
       pos = new THREE.Vector3(56 * narrowScale, 68 * narrowScale, 78 * narrowScale);
@@ -713,8 +727,8 @@ function setDefaultCamera(animate = true) {
     }
   } else if (state.flippedBack) {
     if (state.kind === 'stand') {
-      pos = new THREE.Vector3(44 * narrowScale, 58, 196 * narrowScale);
-      tgt = new THREE.Vector3(0, 38, -2);
+      pos = new THREE.Vector3(44 * narrowScale, 58, 202 * narrowScale);
+      tgt = new THREE.Vector3(0, 40, -2);
     } else if (state.kind === 'pocket') {
       pos = new THREE.Vector3(30 * narrowScale, 26, 98 * narrowScale);
       tgt = new THREE.Vector3(0, 19.5, 0);
@@ -724,8 +738,8 @@ function setDefaultCamera(animate = true) {
     }
   } else {
     if (state.kind === 'stand') {
-      pos = new THREE.Vector3(46 * narrowScale, 60, 202 * narrowScale);
-      tgt = new THREE.Vector3(0, 38, -4);
+      pos = new THREE.Vector3(44 * narrowScale, 58, 206 * narrowScale);
+      tgt = new THREE.Vector3(0, 40, -2);
     } else if (state.kind === 'pocket') {
       pos = new THREE.Vector3(28 * narrowScale, 30, 104 * narrowScale);
       tgt = new THREE.Vector3(0, 19.5, 0);
@@ -900,6 +914,7 @@ function selectKind(kind) {
   els.dlStatus.textContent = '';
   state.model = buildNounModel(state.day, state.kind);
   rebuildSceneMesh();
+  orientPieceForMode(true);
   setDefaultCamera(true);
   updateUI();
   syncUrl();
@@ -1145,11 +1160,17 @@ function tick(now) {
       }
     }
   } else if (!state.reducedMotion) {
-    // Gently sweep daylight across the windowsill (~36-second cycle) and turn the Noun slowly
-    state.daylightPhase = (state.daylightPhase + dt / 36.0) % 1.0;
+    // Gently sweep daylight across the windowsill (~42-second cycle)
+    state.daylightPhase = (state.daylightPhase + dt / 42.0) % 1.0;
     updateDaylight(state.daylightPhase);
-    if (!userInteracting && !state.flippedBack) {
-      piecePivot.rotation.y += dt * 0.16;
+    // Gently settle into the slight 3/4 side angle so he stands still like a real piece with sides
+    if (!userInteracting && !userTurnedPiece) {
+      const diff = settleTargetY - piecePivot.rotation.y;
+      if (Math.abs(diff) > 0.001) {
+        piecePivot.rotation.y += diff * (1 - Math.exp(-dt * 2.6));
+      } else {
+        piecePivot.rotation.y = settleTargetY;
+      }
     }
   }
 
@@ -1203,7 +1224,7 @@ function bindEvents() {
   els.resetViewBtn.addEventListener('click', () => {
     if (state.printing) stopPrintPreview(false);
     state.flippedBack = false;
-    orientPieceForMode();
+    orientPieceForMode(true);
     setDefaultCamera(true);
     updateUI();
     bringStageIntoView();
@@ -1212,7 +1233,9 @@ function bindEvents() {
   els.flipBtn.addEventListener('click', () => {
     if (state.printing) stopPrintPreview(false);
     state.flippedBack = !state.flippedBack;
-    orientPieceForMode();
+    userTurnedPiece = false;
+    settleTargetY = state.flippedBack ? Math.PI - 0.30 : -0.36;
+    if (state.reducedMotion) piecePivot.rotation.y = settleTargetY;
     setDefaultCamera(true);
     updateUI();
   });
@@ -1244,15 +1267,19 @@ function bindEvents() {
     const step = 0.22;
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      userTurnedPiece = true;
       piecePivot.rotation.y -= step;
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
+      userTurnedPiece = true;
       piecePivot.rotation.y += step;
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      userTurnedPiece = true;
       piecePivot.rotation.x = Math.max(-0.9, piecePivot.rotation.x - step * 0.7);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
+      userTurnedPiece = true;
       piecePivot.rotation.x = Math.min(0.9, piecePivot.rotation.x + step * 0.7);
     } else if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
       e.preventDefault();
@@ -1312,6 +1339,7 @@ function boot() {
 
   bindEvents();
   selectDay(state.day);
+  orientPieceForMode(true);
   setDefaultCamera(false);
   startLoop();
 }

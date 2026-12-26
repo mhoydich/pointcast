@@ -779,21 +779,22 @@ function extractOuterBoundaryCCW(xCoords, yCoords, activeMask) {
 export const KIND_SPECS = {
   stand: {
     id: 'stand',
-    label: 'The stand-up',
+    label: 'Stand-up',
     shortLabel: 'Stand-up',
     suffix: 'stand',
-    summary: 'Cut to the Noun’s own outline, about 80 mm tall, with a foot. Prints flat on its back with no supports.',
-    dimsMm: [72.8, 80.0, 18.0],
+    summary: 'Cut to the Noun’s own outline, about 80 mm tall, with a weighted angled foot so it stands steady. Prints flat on its back with no supports.',
+    dimsMm: [72.8, 83.2, 22.0],
     pixelMm: 2.6,
-    footHeightMm: 4.6,
-    footDepthMm: 18.0,
+    footHeightMm: 7.8,
+    footDepthMm: 22.0,
+    leanDeg: 6.0,
     zLevels: [1.2, 2.4, 2.8, 3.4, 4.2], // thin back web, body, accessory, head, glasses
-    // Measured via PrusaSlicer 2.7.2 CLI across 60 silhouette-cut Nouns (29-41 min, 8-11 g)
-    slicerEstimate: { minutes: 34, grams: 10 },
+    // Measured via PrusaSlicer 2.7.2 CLI across 60 silhouette-cut Nouns (32-44 min, 9-12 g)
+    slicerEstimate: { minutes: 37, grams: 11 },
   },
   pocket: {
     id: 'pocket',
-    label: 'The pocket piece',
+    label: 'Pocket piece',
     shortLabel: 'Pocket piece',
     suffix: 'pocket',
     summary: 'A 38 mm disc with the Noun raised on the front and its day number carved into the back.',
@@ -807,8 +808,8 @@ export const KIND_SPECS = {
   },
   tag: {
     id: 'tag',
-    label: 'The tag',
-    shortLabel: 'Key tag',
+    label: 'Tag',
+    shortLabel: 'Tag',
     suffix: 'tag',
     summary: 'For keys, with a 4 mm hole and a thick ring around it so it won’t snap.',
     dimsMm: [42.0, 49.4, 4.0],
@@ -942,10 +943,22 @@ function buildStandSilhouetteMasks(noun) {
   return { nounMask, webMask };
 }
 
+function applyStandSoleLean(mesh, leanDeg) {
+  if (!leanDeg) return mesh;
+  const tanLean = Math.tan((leanDeg * Math.PI) / 180);
+  const v = mesh.vertices;
+  for (let i = 0; i < v.length; i += 3) {
+    if (Math.abs(v[i + 1]) < 1e-5) {
+      v[i + 1] = Number((v[i + 2] * tanLean).toFixed(4));
+    }
+  }
+  return mesh;
+}
+
 function buildStandUp(noun) {
   const spec = KIND_SPECS.stand;
   const px = spec.pixelMm;          // 2.60 mm square pixels
-  const footH = spec.footHeightMm;  // 4.60 mm tall small foot -> ~75-80 mm tall figurine!
+  const footH = spec.footHeightMm;  // 7.80 mm at back (z=0), tapering along 6° sole to 5.5 mm at front
   const [zWeb, zBody, zAcc, zHead, zGlass] = spec.zLevels;
   const zByLayer = [zWeb, zBody, zAcc, zHead, zGlass];
 
@@ -968,11 +981,11 @@ function buildStandUp(noun) {
   const yCoords = [0.0];
   for (let i = 0; i <= 32; i++) yCoords.push(Number((footH + i * px).toFixed(4)));
 
-  // 1) Unified single-color watertight STL mesh (strictly cut to Noun silhouette + back web + small foot)
+  // 1) Unified single-color watertight STL mesh (strictly cut to Noun silhouette + back web + angled foot)
   const zBotUnified = Array.from({ length: 33 }, () => new Array(32).fill(null));
   const zTopUnified = Array.from({ length: 33 }, () => new Array(32).fill(null));
 
-  // Small foot row (gy = 0)
+  // Weighted foot row (gy = 0)
   for (let gx = footMinC; gx <= footMaxC; gx++) {
     zBotUnified[0][gx] = 0;
     zTopUnified[0][gx] = spec.footDepthMm;
@@ -992,10 +1005,10 @@ function buildStandUp(noun) {
   }
   const mbUnified = new MeshBuilder();
   buildHeightfieldGrid(mbUnified, xCoords, yCoords, zBotUnified, zTopUnified);
-  const unifiedMesh = mbUnified.toMesh();
+  const unifiedMesh = applyStandSoleLean(mbUnified.toMesh(), spec.leanDeg);
 
   // 2) Multi-color parts:
-  // Part 0: Silhouette-cut 1.2 mm back plate + thin back web + small foot (in quiet neutral #d5d7e1)
+  // Part 0: Silhouette-cut 1.2 mm back plate + thin back web + angled foot (in quiet neutral #d5d7e1)
   const parts = [];
   const zTopBase = Array.from({ length: 33 }, () => new Array(32).fill(null));
   for (let gx = footMinC; gx <= footMaxC; gx++) zTopBase[0][gx] = spec.footDepthMm;
@@ -1007,7 +1020,8 @@ function buildStandUp(noun) {
   }
   const mbBase = new MeshBuilder();
   buildHeightfieldGrid(mbBase, xCoords, yCoords, zBotUnified, zTopBase);
-  parts.push({ name: 'Back & Foot', color: BG_HEX, mesh: mbBase.toMesh(), isBase: true });
+  const baseMesh = applyStandSoleLean(mbBase.toMesh(), spec.leanDeg);
+  parts.push({ name: 'Back & Foot', color: BG_HEX, mesh: baseMesh, isBase: true });
 
   // Part 1..K: Per-color pixel relief rising cleanly from Z = zWeb (1.2 mm) up to stepped layer height
   const tileYCoords = yCoords.slice(1);
@@ -1601,8 +1615,15 @@ function buildFlatShadedDisplayPart(mesh, kind, scale) {
   const pos = new Float32Array(triCount * 9);
   const norm = new Float32Array(triCount * 9);
   const layFlat = kind !== 'stand';
+  const leanRad = ((KIND_SPECS.stand.leanDeg || 0) * Math.PI) / 180;
+  const cL = Math.cos(leanRad);
+  const sL = Math.sin(leanRad);
 
-  const tx = (x, y, z) => (layFlat ? [x * scale, z * scale, -y * scale] : [x * scale, y * scale, z * scale]);
+  const tx = (x, y, z) => (
+    layFlat
+      ? [x * scale, z * scale, -y * scale]
+      : [x * scale, (y * cL - z * sL) * scale, (y * sL + z * cL) * scale]
+  );
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
@@ -1770,7 +1791,14 @@ export function exportUSDZ(model) {
   lines.push('    }');
 
   const layFlat = model.kind !== 'stand';
-  const tx = (x, y, z) => (layFlat ? [x * scale, z * scale, -y * scale] : [x * scale, y * scale, z * scale]);
+  const leanRad = ((KIND_SPECS.stand.leanDeg || 0) * Math.PI) / 180;
+  const cL = Math.cos(leanRad);
+  const sL = Math.sin(leanRad);
+  const tx = (x, y, z) => (
+    layFlat
+      ? [x * scale, z * scale, -y * scale]
+      : [x * scale, (y * cL - z * sL) * scale, (y * sL + z * cL) * scale]
+  );
 
   model.parts.forEach((p, idx) => {
     const { vertices, indices } = p.mesh;
