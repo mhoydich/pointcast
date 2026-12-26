@@ -68,13 +68,11 @@ y+=23
 }
 for(let [q,s,r] of rows){
 sum+=q;list.push(q+' × '+s+' · '+r)
-let l=L(s),i=18,b=q+' × '
-if(l.length>17){
-while(i>7&&l[i]!=' ')i--
-if(i==7)i=15
-text(b+l.splice(0,i).join(''),y,16,18,320,ink,'monospace','left')
-b='   '+l.join('').trim()
-}else b+=s
+let [l,m]=G.fold(s,17,2),b=q+' × '+l
+if(m){
+text(b,y,16,18,320,ink,'monospace','left')
+b='   '+m
+}
 y+=20;pair(b,r);y+=4
 }
 rule(y-10);y+=13
@@ -84,13 +82,9 @@ list.push(s+' · '+r);pair(s,r)
 rule(y-11)
 let focus=y+36
 text('T O T A L',y+11,17)
-let l=L(total),i=l.length
-if(i>20){
-i=round(i/2)+2;while(i>max(9,l.length-21)&&l[i]!=' ')i--
-if(l[i]!=" ")i=round(l.length/2)
-text(l.splice(0,i).join(''),y+46,'bold 29',180,328,red,'Georgia')
-}
-text(l.join('').trim(),y+(L(total).length>20?78:63),'bold 34',180,328,red,'Georgia')
+let [l,m]=G.fold(total,20,2)
+if(m)text(l,y+46,'bold 29',180,328,red,'Georgia')
+text(m||l,y+(m?78:63),'bold 34',180,328,red,'Georgia')
 let b='paid in: '+paid,d=date.replace('T','  '),z='no returns. no refunds. come again.'
 list.push('total · '+total,b,d,z)
 text(b,y+104,17)

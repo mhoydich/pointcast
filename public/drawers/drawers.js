@@ -185,12 +185,7 @@ y+=h
 })
 if(!live&&t>8.6){
 c.globalAlpha=E((t-8.6)*2)
-let s=G.letters(a[10].slice(1)),n=s.length>100?38:28,b=[]
-while(s.length){
-let i=s.length<=n?s.length:s.lastIndexOf(' ',n)
-if(i<8)i=n
-b.push(s.splice(0,i).join('').trim())
-}
+let s=a[10].slice(1),b=G.fold(s,G.letters(s).length>100?38:28)
 if(b.length>4){
 c.globalAlpha=E((t-9.1)*2)
 let h=21*b.length+28,y=-52-h/2

@@ -272,13 +272,11 @@ function build(w,h,s,flat,cy){
     if(i==12){
      c.strokeStyle='#b9905d';c.setLineDash([4,5]);c.strokeRect(-48,-87,96,96)
     }else if(a.trim()){
-     let chars=GIFT.letters(a)
-     if(chars.length>19){
-      let n=round(chars.length/2)
-      for(let j=1;j<5;j++)if(chars[n-j]==' '||chars[n+j]==' '){n+=chars[n-j]==' '?-j:j;break}
+     let [l,m]=GIFT.fold(a,19,2)
+     if(m){
       picture(c,icon(book,i),0,-66,68)
-      text(chars.slice(0,n).join('').trim(),0,-9,20,ink,275)
-      text(chars.slice(n).join('').trim(),0,14,20,ink,275)
+      text(l,0,-9,20,ink,275)
+      text(m,0,14,20,ink,275)
      }else{
       picture(c,icon(book,i),0,-60,83)
       text(a,0,5,24,ink,275)

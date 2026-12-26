@@ -73,12 +73,7 @@ let a=clip||data
 return [[0,'ring!',.86,1],[.89,hi(a[0]),1.5],[2.45,option(a,1),2.15],[4.65,'1',.16,1],[4.95,a[3],3.58],[8.7,a[1],3.25]]
 }
 function rows(s,n,h){
-let a=L(s),l=[]
-while(a.length){
-let j=a.lastIndexOf(' ',n)
-l.push(a.splice(0,a.length>n&&j>=max(1,a.length-1-n*(h-l.length-1))?j+1:n).join('').trim())
-}
-return l
+return G.fold(s,n,h)
 }
 function draw(c,t,w,h,live=false){
 let e=film().filter(a=>a[0]<=t).pop(),still=live&&calm.matches,z=min(w/360,h/(live?400:450)),

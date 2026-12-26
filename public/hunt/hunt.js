@@ -249,11 +249,8 @@ else c.clearRect(0,0,w,h)
 c.lineJoin=c.lineCap='round'
 at(w/2,h/2,0,min(w/360,h/(film?450:320)))
 if(film){
-let q=L((draft||v)[1][0]),y=175
-while(q.length){
-let i=30
-if(q.length>i){while(i>22&&q[i]!=' ')i--;if(i==22)i=30}
-let s=q.splice(0,i).join('').trim()
+let y=175
+for(let s of G.fold((draft||v)[1][0],30)){
 c.direction=G.way(s);c.font='italic 15px Georgia';c.textAlign='center';c.fillStyle=cream;c.fillText(s,0,y,340);y+=16
 }
 }

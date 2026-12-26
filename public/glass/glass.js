@@ -67,11 +67,7 @@ light(158,141,155);dot(milk,158,127,9,12);box(ink,149,113,18,8)
 if(b){
 at(158,200,-.034);c.scale(b,b);c.translate(-158,-200)
 box('#49163166',55,149,213,119);box(milk,51,145,213,118)
-let l=G.letters(msg.replace(/\s+/g,' ')),q=[]
-while(l.length){
-let i=l.lastIndexOf(' ',22)
-q.push(l.splice(0,l.length>22&&i>=max(8,l.length-1-22*(4-q.length))?i+1:22).join('').trim())
-}
+let q=G.fold(msg,22,5)
 q.forEach((s,i)=>txt(s,198+(i-(q.length-1)/2)*18,16,ink,201))
 txt(name,254,13,'#943038',185);pop()
 }

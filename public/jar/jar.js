@@ -199,11 +199,8 @@ c.globalAlpha=sun
 glow(194,47,139,'#fff1aeff')
 txt(num,96,75,317)
 c.shadowColor='#391028';c.shadowBlur=5*z
-let l=G.letters(m.replace(/\s+/g,' '))
-while(l.length){
-let i=34
-if(l.length>i){while(i>26&&l[i]!=' ')i--;if(i==26)i=34}
-txt(l.splice(0,i).join('').trim(),466,'italic 19',364,milk)
+for(let s of G.fold(m,34)){
+txt(s,466,'italic 19',364,milk)
 c.translate(0,20)
 }
 }

@@ -168,11 +168,7 @@ if(film){
 let y=528
 for(let [i,[,m]] of data.slice(1).entries()){
 c.globalAlpha=E(t-(i?7:3))
-let a=G.letters(m)
-while(a.length){
-let j=a.lastIndexOf(' ',30)
-text(a.splice(0,a.length>30&&j>=max(20,a.length-31)?j+1:30).join('').trim(),200,y,19,380);y+=24
-}
+for(let s of G.fold(m,30,2)){text(s,200,y,19,380);y+=24}
 }
 }
 c.restore()

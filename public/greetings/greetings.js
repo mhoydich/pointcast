@@ -47,7 +47,7 @@ for(let x of L(note.replace(/\r\n?/g,'\n').replace(/\n{3,}/g,'\n\n'))){
 if(x=='\n'){lines.push('');continue}
 let a=lines.at(-1)
 if(a&&c.measureText(a+x).width>264){
-let j=a.lastIndexOf(' ')<a.length*.6?a.length:a.lastIndexOf(' ')
+let j=a.lastIndexOf(' ')<1?a.length:a.lastIndexOf(' ')
 lines[lines.length-1]=a.slice(0,j);lines.push((a.slice(j)+x).trimStart())
 }else lines[lines.length-1]+=x
 }
@@ -163,9 +163,7 @@ pop()
 }
 let rows=name.normalize().toUpperCase().split('\n'),id=0
 if(rows.length==1&&L(rows[0]).length>10&&/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\d .’'-]+$/u.test(rows[0])){
-let a=L(rows[0]),i=Math.round(a.length/2)
-for(let j of [0,1,-1,2,-2,3,-3])if(a[i+j]==' '){i+=j;break}
-rows=[a.splice(0,i).join(''),a.join('').trim()]
+rows=G.fold(rows[0],10,2)
 }
 let side=sheet(),face=sheet(),mask=sheet(),pics=sheet()
 for(let [j,s] of rows.entries()){

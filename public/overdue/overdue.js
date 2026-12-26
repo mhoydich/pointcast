@@ -69,11 +69,8 @@ function text(s,y,b,x=200,f=ink,w=306,font='monospace'){
 c.direction=G.way(s);c.font=b+'px '+font;c.textAlign='center';c.fillStyle=f;c.fillText(s,x,y,w)
 }
 function lines(s,y,b,f,w){
-let q=L(s)
-while(q.length){
-let i=w
-if(q.length>i){while(i>max(w*.68,q.length-w*(Math.ceil(q.length/w)-1))&&q[i]!=' ')i--;if(q[i]!=' ')i=w}
-text(q.splice(0,i).join('').trim(),y,b,200,f)
+for(let q of G.fold(s,w,Math.ceil(L(s).length/w))){
+text(q,y,b,200,f)
 y+=b+3
 }
 }

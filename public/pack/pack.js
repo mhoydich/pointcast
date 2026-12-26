@@ -98,18 +98,14 @@ box('#33213555',31,y-17,238,1);txt(s,y,17,ink,238)
 if(stats.length<3)txt(h?'✦    1   OF   1    ✦':'✦    C O M M O N    ✦',383,15)
 }else{
 txt(name,41,21,'#93233f');txt('CAREER HIGHLIGHTS',65,17)
-let l=G.letters(bio),y=88
-while(l.length){
-let n=21
-if(l.length>n)for(let i=n;i>=16;i--)if(l[i]==' '){n=i+1;break}
-txt(l.splice(0,n).join('').trim(),y,18);y+=20
-}
+let y=88
+for(let s of G.fold(bio,21)){txt(s,y,18);y+=20}
 txt('1 of 1',340,18)
 c.save();c.translate(300,420);c.rotate(Math.PI)
 box(ink,17,17,266,46)
-let v=G.letters(q)
-if(v.length>24)txt(v.splice(0,24).join(''),36,16,milk,250)
-txt(v.join(''),G.letters(q).length>24?54:46,17,milk,250);c.restore()
+let [l1,l2]=G.fold(q,24,2)
+if(l2)txt(l1,36,16,milk,250)
+txt(l2||l1,l2?54:46,17,milk,250);c.restore()
 }
 c.translate(150,b?287:141);c.scale(b?.63:1.72,b?.63:1.72);c.translate(-50,-50)
 let [r,s,o]=art[m]

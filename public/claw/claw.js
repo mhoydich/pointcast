@@ -209,11 +209,7 @@ if(pull>.55&&(!live||l==4)){
 let e=E((pull-.55)*2.23)
 at(180,337-211*e,.08-.1*e,e)
 b('#43204188',-149,-91,304,198,6);b(cream,-152,-96,304,198,5)
-let a=G.letters(flip(s)),lines=[]
-while(a.length){
-let j=a.lastIndexOf(' ',24)
-lines.push(a.splice(0,a.length>24&&j>15?j+1:24).join(''))
-}
+let lines=G.fold(flip(s),24)
 lines.forEach((s,j)=>text(s,0,(j-(lines.length-1)/2)*23,20,ink,275))
 text('♥  '+from,0,84,17,red,268)
 pop()

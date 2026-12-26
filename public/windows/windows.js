@@ -420,13 +420,7 @@ c.scale(z,z);c.translate(-180,-151)
 art(c,t,360,240,d,i?solo?1:1-E((t-3.6)/1.8):0)
 c.fillStyle='#fff3d8';c.font='400 18px Jost,system-ui';c.textAlign='center'
 if(!i||!solo&&t>5){
-let l=G.letters(d[6])
-for(let j=0;l.length;j++){
-let n=28
-if(l.length>n){while(n>22&&l[n]!=' ')n--;if(n==22)n=28}
-let x=l.splice(0,n).join('').trim()
-c.direction=G.way(x);c.fillText(x,180,257+21*j,340)
-}
+G.fold(d[6],28,3).forEach((x,j)=>{c.direction=G.way(x);c.fillText(x,180,257+21*j,340)})
 }
 c.restore()
 })

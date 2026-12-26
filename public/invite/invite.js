@@ -123,11 +123,7 @@ pop()
 }
 c.globalAlpha=E((t-4)/1.3)
 function words(m,y,n,l,r){
-let q=L(m.replace(/\s+/g,' ')),a=[]
-while(q.length){
-let i=q.length>l?q.lastIndexOf(' ',l):-1
-a.push(q.splice(0,i>=max(l*.6,q.length-l*(r-a.length-1)-1)?i+1:l).join('').trim())
-}
+let a=G.fold(m,l,r)
 a.forEach((p,i)=>txt(p,y+(i-(a.length-1)/2)*n,n))
 }
 words(what,124,L(what).length>17?24:32,20,2)

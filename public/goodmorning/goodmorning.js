@@ -210,17 +210,7 @@ c.stroke()
 c.translate(130,71);c.scale(1,min(1,min(w/390,h/525)/b));c.rotate(-.055)
 c.textAlign='center';c.textBaseline='middle';c.direction=GIFT.way(M)
 c.font='500 30px Jost,"Bradley Hand",sans-serif'
-let a=GIFT.letters(M),s=[]
-while(a.length){
-let n=min(17,a.length)
-if(n<a.length)for(let i=n;i>7;i--)if(a[i]==' '){n=i+1;break}
-s.push(a.splice(0,n).join(''))
-}
-let j=s.length-1
-if(j&&GIFT.letters(s[j]).length<7){
-let a=s[j-1].trimEnd(),i=a.lastIndexOf(' '),b=a.slice(i+1)+' '+s[j]
-if(i>4&&GIFT.letters(b).length<=17){s[j-1]=a.slice(0,i);s[j]=b}
-}
+let s=GIFT.fold(M,17)
 s.forEach((l,i)=>{
 c.save();c.translate(0,(i-(s.length-1)/2)*32)
 c.transform(1,0,-.09,1,0,0)

@@ -84,13 +84,11 @@ W(note(a),357,'italic 18',296,b)
 if(g)W(x+'  '+g+'     /     '+y+'  '+grade(a),414,'bold 21')
 else W('Signed, '+x,416,'italic 21')
 }else{
-let line=(i+1)+'. '+r[0],parts=L(line)
-if(parts.length<28)W(line,208,'bold 21',300)
+let parts=G.fold((i+1)+'. '+r[0],27,2)
+if(!parts[1])W(parts[0],208,'bold 21',300)
 else{
-let k=parts.lastIndexOf(' ',floor(parts.length*.6))
-if(k<parts.length*.4)k=parts.length>>1
-W(parts.splice(0,k).join(''),195,'bold 17',300)
-W(parts.join('').trim(),215,'bold 17',300)
+W(parts[0],195,'bold 17',300)
+W(parts[1],215,'bold 17',300)
 }
 for(let k=0;k<3;k++){
 let y=251+46*k

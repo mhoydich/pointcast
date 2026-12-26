@@ -97,6 +97,18 @@ const joined = /(?:\r\n|\p{Regional_Indicator}{2}|.)[\p{M}\p{Emoji_Modifier}\u{e
 const letters = (s) => (cut ? Array.from(cut.segment(s), (p) => p.segment) : s.match(joined) || []);
 const way = (s) => (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(s.match(/\p{L}/u)?.[0] || '') ? 'rtl' : 'ltr');
 
+/* Lines break between words, never inside one, and come out about even, so there's no last line with one word on it. When there's only room for so many lines,
+ * each gets a little longer and the page draws it a little narrower. A word nobody could fit on a line is the only thing that's ever cut. */
+function fold(text, width, most = 99) {
+  const all = letters(text.trim().replace(/\s+/g, ' ')); let run = 0, long = 0;
+  for (const x of all) { run = x === ' ' ? 0 : run + 1; long = Math.max(long, run); }
+  if (long <= width * 1.5) width = Math.max(width, long);
+  const rows = (n) => { const left = [...all], out = []; while (left.length) { const gap = left.lastIndexOf(' ', n); out.push(left.splice(0, left.length <= n ? left.length : gap > 0 ? gap + 1 : n).join('').trim()); } return out; };
+  let lines = rows(width); while (lines.length > most) lines = rows(++width);
+  for (let n = width - 1, next; n >= Math.max(1, long) && (next = rows(n)).length === lines.length; n--) lines = next;
+  return lines;
+}
+
 /* Somebody who needs bigger letters taps the words and gets them as real text, in the size their phone is set to */
 let page, opened = 0; // the click that follows the tap that opened it can land on it too, so for a moment it doesn't listen
 function plain(d) { // iPhones before iOS 15.4 have no dialog, so it's a box that behaves like one
@@ -116,5 +128,5 @@ function bigger(text) {
 }
 const reading = () => Boolean(document.querySelector('dialog[open]'));
 
-return { seal, payload, write, read, send, gate, close, loud, nap, fit, letters, way, bigger, reading };
+return { seal, payload, write, read, send, gate, close, loud, nap, fit, letters, fold, way, bigger, reading };
 })();

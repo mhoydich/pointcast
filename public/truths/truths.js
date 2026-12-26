@@ -26,12 +26,7 @@ v=a
 const ink='#211c27',milk='#ffefc4',gold='#f8b85b',red='#b52924',inks=['#166080',red,'#49366c'],stamp=(a,g)=>g==lie(a)?'KNOWS ME':'GOT YOU',
 hash=s=>[...s].reduce((n,x)=>(n*31+x.codePointAt(0))%65521,1)
 function text(c,s,x,y,w,n,b=1,f=ink){
-let a=L(s),l=[]
-while(a.length){
-let j=a.lastIndexOf(' ',b)
-if(j<a.length-(2-l.length)*b)j=-1
-l.push(a.splice(0,a.length<=b||j<b*.65?b:j+1).join('').trim())
-}
+let l=G.fold(s,b,3)
 c.fillStyle=f;c.font='bold '+n+'px Georgia,serif';c.textAlign='center'
 l.forEach((s,i)=>{c.direction=G.way(s);c.fillText(s,x,y+(i-(l.length-1)/2)*n*1.13+n*.32,w)})
 }

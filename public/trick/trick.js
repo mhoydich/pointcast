@@ -113,11 +113,7 @@ box('#0004',-155,-97,320,211,18)
 box(iv,-160,-105,320,210,15)
 for(let i of [0,4]){c.strokeStyle=red;c.strokeRect(-149+i,-94+i,298-2*i,188-2*i)}
 for(let j of [-1,1]){o(red,0,j*92,21,10);star(0,j*92,.72)}
-let a=G.letters(clip||line),l=[]
-while(a.length){
-let i=a.lastIndexOf(' ',19)
-l.push(a.splice(0,a.length<=19||i<13?19:i+1).join('').trim())
-}
+let l=G.fold(clip||line,19,6)
 l.forEach((s,i)=>{at(0,6+26*(i-(l.length-1)/2),.022*sin(8*i+1))
 txt(s,0,l.length>5?21:25,blue,266,'italic #px "Bradley Hand",cursive');pop()})
 }

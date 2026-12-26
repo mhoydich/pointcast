@@ -379,11 +379,7 @@ c.save();c.translate(w/2,h*.92)
 c.scale(w/400,w/400);c.globalAlpha=E(t-4)
 c.fillStyle='#182f35e8';c.fillRect(-200,-35,400,85)
 c.font='400 14px Jost,Futura,system-ui';c.fillStyle='#fff3d9';c.textAlign='center'
-let a=G.letters(note().replace(/\s+/g,' '))
-for(let i=0;a.length;i++){
-let j=a.lastIndexOf(' ',36),s=a.splice(0,a.length>36&&j>0&&j>=a.length-(2-i)*36?j+1:36).join('').trim()
-c.direction=G.way(s);c.fillText(s,0,18*i-12,365)
-}
+G.fold(note(),36,3).forEach((s,i)=>{c.direction=G.way(s);c.fillText(s,0,18*i-12,365)})
 c.restore()
 }}
 const opts={width:1080,height:1350,fps:30}

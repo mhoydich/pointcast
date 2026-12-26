@@ -235,20 +235,11 @@ let v=E((u-.68)/.32)
 at(17*(1-v),0,.032+(.95/k-.032)*v)
 c.rotate(-.12+.09*v)
 b('#16111b55',-155,-97,320,218);b('#ffedcb',-160,-103,320,216)
-let y=[],i
+let y=[]
 for(let line of msg.trim().split(/\r?\n/)){
-let l=L(line.trim().replace(/\s+/g,' '))
-while(l.length){
-i=24
-if(l.length>i){while(i>18&&l[i]!=' ')i--;if(l[i]!=' ')i=24}
-y.push(l.splice(0,i).join('').trim())
+y.push(...G.fold(line,24))
 }
-}
-if(y.length>7){
-let l=L(msg.trim().replace(/\s+/g,' '))
-y=[]
-while(l.length)y.push(l.splice(0,24).join(''))
-}
+if(y.length>7)y=G.fold(msg,24,7)
 c.fillStyle='#442920';c.font='italic 22px Georgia';c.textAlign='center'
 y.forEach((s,i)=>{c.direction=G.way(s);c.fillText(s,0,(i-(y.length-1)/2)*min(26,146/y.length)-7,287)})
 c.font='17px Jost,system-ui';c.direction=G.way(name);c.fillText(name,0,88,268)

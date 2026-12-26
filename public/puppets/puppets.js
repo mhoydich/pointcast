@@ -154,15 +154,13 @@ actor(a[j],still?1:T+j,m,!still&&say[j])
 c.restore()
 }
 for(let j of q)if(say[j]){
-let [x,y]=points[j],both=say[1-j],w=both?158:242,r=G.letters(say[j]),n=both?15:22
-if(r.length>n)for(let k=n;k>=max(9,r.length-n);k--)if(r[k]==' '){n=k;break}
-let l=r.splice(0,n).join('')
+let [x,y]=points[j],both=say[1-j],w=both?158:242,[l,r]=G.fold(say[j],both?15:22,2)
 c.save();c.translate(both?((x<points[1-j][0]||x==points[1-j][0]&&!j)?117:283):max(154,min(246,x)),max(79,min(y,points[1-j][1])-99))
 b(B,-w/2+2,-22,w,50);b(A,-w/2,-25,w,50)
 let h=both?(x<points[1-j][0]||x==points[1-j][0]&&!j?-1:1)*83:K(x-154,92)-46
 p(A,(K(x-200-h+w/2-16,w-32)-w/2+8)+' 22h16l-8 12')
-text(l,0,r.length?-3:6,17,w-9)
-if(r.length)text(r.join('').trim(),0,17,17,w-9)
+text(l,0,r?-3:6,17,w-9)
+if(r)text(r,0,17,17,w-9)
 c.restore()
 }
 for(let j of q){

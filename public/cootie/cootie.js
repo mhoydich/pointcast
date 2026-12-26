@@ -128,11 +128,7 @@ c.shadowColor='#35152e88'
 face(grad(95,94,iv,'#f4dfbb'),-150,-88,149,-88,150,88,-148,88)
 c.shadowColor='transparent'
 txt(''+k,0,-57,19)
-let l=G.letters(fort[k-1]),rows=[]
-while(l.length){
-let j=l.lastIndexOf(' ',17)
-rows.push(l.splice(0,l.length<=17||j<11?17:j+1).join('').trim())
-}
+let rows=G.fold(fort[k-1],17,4)
 rows.forEach((s,i)=>txt(s,0,11+(i-(rows.length-1)/2)*26,rows.length==4?21:25,263))
 line('-41 69q37 -4 81 0',1)
 for(let h of [-1,1]){
