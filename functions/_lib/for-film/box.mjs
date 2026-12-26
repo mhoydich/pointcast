@@ -7,6 +7,7 @@ import { esc } from '../desks.mjs';
 import { CAST, COLORS, PARTS } from './cast.mjs';
 import { clipOf } from './clip-files.mjs';
 import { DECK, IDS, KINDS, SETS, front, isSet, said } from './deck.mjs';
+import { dayThere, questionOn } from './today.mjs';
 import { NAME_MAX, SITE, askPath, boxPath, filmPath, inkOn, isDuet, long, readBox, readFilm, slug, inScript, words } from './film.mjs';
 
 /** /cards/juniper?set=brother&from=alex, and its picture at /og/cards/juniper.png */
@@ -55,7 +56,7 @@ export function rackPage() {
 <form id="who" novalidate><p class="names"><label>for <input id="name" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="a name, or two"></label> <label>from <input id="from" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you"></label></p>
 <fieldset><legend>start with</legend>${sets.map(([key, s]) => `<label><input type="radio" name="set" value="${key}"><span>${esc(s.name)}</span></label>`).join('')}</fieldset></form></header>
 ${Object.entries(KINDS).map(([kind, name]) => `<section aria-labelledby="k-${kind}"><h2 id="k-${kind}">${esc(name)}</h2>${kind === 'ask' ? '<p class="note">short ones that ask. they tap an answer and one comes back to you. <a href="/icebreakers/">send just one</a></p>' : ''}<ul class="cards">${IDS.filter((id) => DECK[id].kind === kind).map((id) => { const c = DECK[id]; return `${card(id, c.ask ? askPath({ say: id }) : filmPath({ name: '', from: '', say: id }), 'in the box')}<p class="says">${c.ask ? `<small>${esc(under(c))}</small>` : `${esc(said(c))}<small>${esc(c.both ? 'both your names' : c.song || 'their own name, sung again')}</small>`}</p></li>`; }).join('')}</ul></section>`).join('\n')}
-<footer><p><a class="ghost" href="/sign/">one everybody signs</a> <a class="ghost" href="/clips/">some as videos</a> <a class="ghost" href="/pass/">pass a song around</a></p><p class="fine">tap a card to put it in the box. names stay in the link, and nobody keeps a list.</p><p class="fine">the rooms and the instrument are tone bloom, by antigravity. the little people are nouns, and nouns are cc0. the old tunes belong to everybody.</p></footer></main>
+<footer><p><a class="ghost" href="/sign/">one everybody signs</a> <a class="ghost" href="/clips/">as videos</a> <a class="ghost" href="/pass/">pass a song around</a></p><p class="fine">tap a card to put it in the box. names stay in the link, and nobody keeps a list.</p><p class="fine">the rooms and the instrument are tone bloom, by antigravity. the little people are nouns, and nouns are cc0. the old tunes belong to everybody.</p></footer></main>
 <div id="bar" hidden><p id="count" role="status"></p><a id="look" class="ghost" href="/cards/">look inside</a><button id="send" class="go" type="button">send it</button></div>
 <script type="application/json" id="sets">${inScript(Object.fromEntries(sets.map(([key, s]) => [key, s.cards])))}</script><script src="/weightless/cards.js"></script></body></html>`;
 }
@@ -71,11 +72,12 @@ export function boxSvg({ name, from, box, rack = { name: `${IDS.length} cards`, 
 }
 
 /* ---- the page of questions, pointcast.xyz/icebreakers/ : one big card at a time, and three ways to send it ---- */
-export function askPage({ to = '', from = '' }) {
-  const ids = IDS.filter((id) => DECK[id].ask), about = 'a question, as a fifteen-second film. text it to somebody. they tap an answer, and one comes back to you.', first = ids[0];
+export function askPage({ to = '', from = '' }, first = questionOn(dayThere())) {
+  const ids = IDS.filter((id) => DECK[id].ask), about = 'a question, as a fifteen-second film. text it to somebody. they tap an answer, and one comes back to you.';
   const field = (id, label, value, hint) => `<label>${label} <input id="${id}" value="${esc(value)}" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${hint}"></label>`;
   return `${head({ title: 'icebreakers', about, link: `${SITE}/icebreakers/`, picture: `${SITE}/og/icebreakers/all.png?n=${ids.length}`, alt: 'Six cards, each with a question and a little pixel character or two.', index: !to && !from })}
 <body class="ask"><main><header><h1>icebreakers</h1><p class="lead">${about}</p></header>
+<p id="today" class="fine" data-id="${first}">today’s question</p>
 <div id="big">${card(first, askPath({ say: first })).replace('<li>', '')}</div>
 <div class="row"><a id="text" class="go" href="sms:?&amp;body=${encodeURIComponent(SITE + askPath({ say: first }))}">text it</a><a id="post" class="go" target="_blank" rel="noopener" href="https://x.com/intent/post?url=${encodeURIComponent(SITE + askPath({ say: first }))}">post it</a><button id="next" class="ghost" type="button">another</button></div>
 <p class="names">${field('name', 'for', to, 'anybody')} ${field('from', 'from', from, 'you')}</p>
