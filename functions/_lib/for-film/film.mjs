@@ -8,6 +8,7 @@ import { WHO, noun } from '../office-day/core.js';
 import { answering } from './asks.mjs';
 import { CAST, COLORS, PARTS } from './cast.mjs';
 import { DECK, IDS, SETS, front, isCard, isSet, said } from './deck.mjs';
+import { playsInMessage } from './clip-files.mjs';
 
 export const SITE = 'https://pointcast.xyz';
 export const SAYS = IDS;
@@ -37,7 +38,7 @@ export const cleanName = (raw) => [...String(raw ?? '').normalize('NFKC').replac
 /** "mom & dad", "jo + sam", "mom and dad": two to four names each get a tune of their own. film.js splits them the same way. */
 export const castOf = (name) => { const each = name.split(/\s*[&+]\s*|\s+and\s+/).filter((s) => /[\p{L}\p{N}]/u.test(s)); return each.length > 1 && each.length < 5 ? each : [name]; };
 export const isDuet = (name) => castOf(name).length > 1;
-const nameOr = (raw, other) => { const n = cleanName(raw).trim(); return !/[\p{L}\p{N}]/u.test(n) ? '' : badWords(n) ? other : n; };
+export const nameOr = (raw, other) => { const n = cleanName(raw).trim(); return !/[\p{L}\p{N}]/u.test(n) ? '' : badWords(n) ? other : n; };
 const plain = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
 
 /** /for/mom_&_dad?say=christmas&from=alex, and the same for its picture at /og/for/mom_&_dad.png?from=alex. a is an answer, to a card that asks */
@@ -85,10 +86,10 @@ export function page(film) {
   const { name, from, say, a, box = null, solo = false } = film, view = viewOf(film), duet = isDuet(name), title = titleOf(film), whole = `${long(view)}, with sound.`;
   const about = view.ask ? `${whole} ${view.answers.length ? `then tap your answer${from ? `, and one goes back to ${from}` : ' and send it back'}.` : `then go tell ${from || 'somebody'}.`}` : view.both ? `${from ? `from ${from}. ` : ''}${whole} ${from && name ? 'the tune is both your names.' : ''}`.trim() : duet ? `${whole} each name is a tune, and they end up singing together.` : name ? `${whole} the letters of the name are the tune.` : 'type a name, or two. the letters become the tune of a one-minute film, and you text them the link.';
   const link = SITE + (solo ? askPath({ from, say, a }) : filmPath({ name, from, say, a })), picture = solo ? `${SITE}/og${askPath({ from, say, a }).replace(/(?=\?|$)/, '.png')}` : `${SITE}/og/for/${slug(name || 'someone')}.png${name ? `?${new URLSearchParams({ say, ...(a && { a }), ...(from && { from }) })}` : ''}`; // the card picks who floats beside him, so the picture needs it
-  const tag = (key, value) => `<meta ${key.startsWith('og:') ? 'property' : 'name'}="${key}" content="${esc(value)}">`, cards = Object.fromEntries((solo || (name && box) || view.kind === 'answer' ? [say] : [...new Set([say, ...QUICK])]).map((id) => [id, forFilm(id === say ? view : DECK[id])]));
+  const tag = (key, value) => `<meta ${key.startsWith('og:') ? 'property' : 'name'}="${key}" content="${esc(value)}">`, moves = solo && view.ask && !a && !from ? playsInMessage(say, SITE) : null, cards = Object.fromEntries((solo || (name && box) || view.kind === 'answer' ? [say] : [...new Set([say, ...QUICK])]).map((id) => [id, forFilm(id === say ? view : DECK[id])]));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title>${tag('description', about)}${tag('theme-color', '#141b2c')}${tag('referrer', 'no-referrer')}${name || (solo && (a || from)) ? tag('robots', 'noindex') : `<link rel="canonical" href="${SITE}${solo ? askPath({ say }) : '/for/'}">`}
-${tag('og:type', 'website')}${tag('og:site_name', 'PointCast')}${tag('og:title', title)}${tag('og:description', about)}${tag('og:url', link)}${tag('og:image', picture)}${tag('og:image:width', '1200')}${tag('og:image:height', '630')}${tag('og:image:alt', view.sides ? `${title} Two little Nouns side by side: ${view.who}.` : `${title}. A little Noun with a coffee mug for a head${name || solo ? `, beside ${view.who}` : ' floats in the night'}.`)}${tag('twitter:card', 'summary_large_image')}${tag('twitter:image', picture)}
+${tag('og:type', 'website')}${tag('og:site_name', 'PointCast')}${tag('og:title', title)}${tag('og:description', about)}${tag('og:url', link)}${moves ? moves.still + moves.video : `${tag('og:image', picture)}${tag('og:image:width', '1200')}${tag('og:image:height', '630')}`}${tag('og:image:alt', view.sides ? `${title} Two little Nouns side by side: ${view.who}.` : `${title}. A little Noun with a coffee mug for a head${name || solo ? `, beside ${view.who}` : ' floats in the night'}.`)}${tag('twitter:card', 'summary_large_image')}${tag('twitter:image', picture)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/weightless/jost.css"><link rel="stylesheet" href="/weightless/film.css"></head>
 <body data-mode="${name || solo ? 'open' : 'make'}" data-for="${esc(name)}" data-by="${esc(from)}" data-say="${say}"${name && box ? ` data-box="${esc(boxPath({ name, from, box }))}"` : ''}>
 ${body({ ...film, box: name && box }, view)}<script type="application/json" id="cards">${inScript(cards)}</script><script src="/weightless/film.js"></script></body></html>`;
@@ -117,5 +118,5 @@ export function lettering({ text, from, ink, x = 848, room = 580, high = 400 }) 
 /** the front of the card: its own paper, him and whoever turns up (public/weightless/cards), and the name. A question or an answer is lettered whole */
 export function cardSvg(film, still = '') {
   const { name = '', from = '', say = 'night', solo = false } = film, view = viewOf({ ...film, say }), paper = name || solo ? view.paper : '#22394c', back = still ? `<image href="${still}" width="1200" height="630"/>` : `<rect width="1200" height="630" fill="${paper}"/>${noun(WHO.indexOf('the mug'), 90, 130, 12)}`, ink = inkOn(paper);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">${back}${view.ask || view.both ? lettering({ text: titleOf({ ...film, say, name: name && drawable(name) ? name.normalize('NFC') : '' }), from, ink }) : words({ name, from, ink, ...(name ? { x: 848, room: 580 } : { x: 800, room: 640 }) })}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">${back}${view.ask || view.both || solo ? lettering({ text: view.ask || view.both ? titleOf({ ...film, say, name: name && drawable(name) ? name.normalize('NFC') : '' }) : `${said(view)}.`, from, ink }) : words({ name, from, ink, ...(name ? { x: 848, room: 580 } : { x: 800, room: 640 }) })}</svg>`;
 }

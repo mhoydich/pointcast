@@ -11,7 +11,7 @@ const pathOf = (key) => { const q = new URLSearchParams(who() ? { say: key } : {
 function show() {
   const url = SITE + pathOf(id), title = who() ? `${ASKS[id].title.replace(/[?.]$/, '')}, ${who()}${ASKS[id].title.at(-1)}` : ASKS[id].title;
   $('text').href = `sms:?&body=${encodeURIComponent(url)}`; $('post').href = `https://x.com/intent/post?${new URLSearchParams({ url })}`; $('post').setAttribute('aria-label', `post it: ${title}`); $('text').setAttribute('aria-label', `text it: ${title}`);
-  $('watch').href = pathOf(id); card.href = pathOf(id); card.querySelector('.when').textContent = title; $('clip').hidden = !ASKS[id].clip; $('clip').href = `/weightless/clips/${id}.mp4`; $('clip').download = `${ASKS[id].slug}.mp4`; $('clip').textContent = 'save the video'; clip = null; $('told').textContent = '';
+  $('watch').href = pathOf(id); card.href = pathOf(id); card.querySelector('.when').textContent = title; $('clip').hidden = !ASKS[id].clip; $('clip').href = `/weightless/clips/${ASKS[id].slug}.mp4`; $('clip').download = `${ASKS[id].slug}.mp4`; $('clip').textContent = 'save the video'; clip = null; $('told').textContent = '';
   for (const [key, a] of Object.entries(small)) a.href = pathOf(key);
 }
 /* the big card borrows its face from the small one */
