@@ -634,7 +634,7 @@ function load(){
  write.hidden=false;write.textContent='write a toast';read.textContent=''
  try{
   let [s,n,i]=GIFT.read()
-  if(typeof s=='string'&&s.startsWith('to ')&&s.length<=80&&typeof n=='string'&&n.length<=28&&Number.isInteger(i)&&drinks[i]){
+  if(typeof s=='string'&&/^(to|por) /.test(s)&&s.length<=80&&typeof n=='string'&&n.length<=28&&Number.isInteger(i)&&drinks[i]){
    left=i;toast=s;person=n;write.hidden=true
   }else throw 0
  }catch{

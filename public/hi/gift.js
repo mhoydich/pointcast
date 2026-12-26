@@ -5,6 +5,21 @@ const GIFT = (() => {
 'use strict';
 const $ = (s) => document.querySelector(s), now = () => performance.now() / 1000;
 
+/* A link opened behind another tab, or inside some apps, can start before it has a size, and every drawing here begins by measuring. Start over as soon as it gets one. */
+if (document.documentElement?.clientWidth === 0) addEventListener('resize', () => location.reload(), { once: true });
+
+/* The other language, for somebody whose phone speaks it, right under the way home: the page's head says where that one is. What's after the # comes along. */
+{
+  const other = document.querySelector('link[hreflang]'), spanish = other?.hreflang === 'en';
+  if (other && /^es\b/i.test(navigator.language) !== spanish) addEventListener('DOMContentLoaded', () => {
+    const home = $('#home'), at = home?.getBoundingClientRect(), a = document.createElement('a'); if (!at?.width) return;
+    a.id = 'other'; a.lang = other.hreflang; a.textContent = spanish ? 'in english' : 'en español'; a.href = new URL(other.href).pathname; a.onclick = () => { a.href = a.pathname + location.hash; };
+    const text = getComputedStyle(home), pad = parseFloat(text.paddingLeft) || 0;
+    a.style.cssText = `position:absolute;z-index:3;left:${at.left + scrollX + pad}px;top:${at.top + at.height / 2 + scrollY + 4}px;padding:7px 0 11px;font:13px/18px Jost,system-ui;color:${text.color};background:none;border:0;text-decoration:underline;text-underline-offset:3px;opacity:.85;white-space:nowrap`;
+    document.body.append(a);
+  });
+}
+
 /* Links. What somebody wrote goes after the #, in letters no messaging app trips over and with its end marked, so a link that lost a piece on the way can be told from a whole one.
  * A period or a bracket stuck on by the sentence around it is taken off again. Links sent before December 26 still open. */
 const STUCK = /[\s.,!?:;)\]}'"’”。，、…»›」』】）〉》،؛؟]+$/u;
