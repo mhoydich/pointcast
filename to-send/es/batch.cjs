@@ -1,0 +1,6 @@
+const fs=require('fs'),a=require('./all.json'),seen={};for(const [g,r] of Object.entries(a))for(const x of r)(seen[x.s]??=new Set).add(g)
+const common=Object.entries(seen).filter(([s,p])=>p.size>=2).map(([s,p])=>[s,p.size]).sort((x,y)=>y[1]-x[1]);const C=new Set(common.map(x=>x[0]))
+console.log('in two or more',common.length,common.map(x=>x[0].length).reduce((x,y)=>x+y,0));fs.writeFileSync('common.json',JSON.stringify(common.map(x=>x[0])))
+const B=[];let cur='';for(const [g,r] of Object.entries(a)){let t='## '+g+'\n';let s=new Set;for(const x of r){if(C.has(x.s)||s.has(x.s))continue;s.add(x.s);t+=x.i+'|'+x.c+'|'+x.s.replace(/\n/g,'⏎')+'\n'}if(s.size&&(cur+t).length>16500&&cur){B.push(cur);cur=''}if(s.size)cur+=t}B.push(cur)
+fs.mkdirSync('batches',{recursive:true});B.forEach((b,i)=>fs.writeFileSync('batches/'+String(i+1).padStart(2,'0')+'.txt',b));fs.writeFileSync('batches/00.txt',common.map((x,i)=>(i+1)+'|'+x[0].replace(/\n/g,'⏎')).join('\n'))
+console.log(B.length,B.map(b=>b.length+':'+(b.match(/^## \w+/gm)||[]).length).join(' '))
