@@ -96,6 +96,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/yc/', 'weekly', '0.8'],
   ['https://pointcast.xyz/tokens/', 'monthly', '0.7'],
   ['https://pointcast.xyz/office-band/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/use-ai/', 'weekly', '0.9'],
   ['https://pointcast.xyz/toys/', 'weekly', '0.85'],
   ['https://pointcast.xyz/toys/press/', 'weekly', '0.8'],
   ['https://pointcast.xyz/toys/press/sets/', 'weekly', '0.8'],
