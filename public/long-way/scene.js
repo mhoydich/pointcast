@@ -100,7 +100,7 @@ export class OfficeScene {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1287,7 +1287,7 @@ export class OfficeScene {
     const idleFade = clamp(1 - this.t / 0.6, 0, 1);
     this.marbleHalo.visible = idleFade > 0.01;
     if (this.marbleHalo.visible) {
-      const pulse = 0.92 + Math.sin(this.realTime * 2.6) * 0.1;
+      const pulse = this.reducedMotion ? 1.0 : 0.92 + Math.sin(this.realTime * 2.6) * 0.1;
       this.marbleHalo.scale.setScalar(pulse);
       this.marbleHalo.material.opacity = 0.52 * idleFade;
     }
@@ -1530,6 +1530,11 @@ export class OfficeScene {
     let extraPull = 1.0;
     if (aspect < 0.85) {
       const portraitAmt = clamp((0.85 - aspect) / 0.40, 0, 1);
+      const idleMarbleBlend = 1 - smoothstep(0.0, 3.2, t);
+      if (idleMarbleBlend > 0.001) {
+        baseLook.x -= 0.065 * idleMarbleBlend * portraitAmt;
+        basePos.x -= 0.045 * idleMarbleBlend * portraitAmt;
+      }
       const gongEndBlend = smoothstep(82.0, 84.2, t);
       if (gongEndBlend > 0.001) {
         // Center the gong cleanly in the middle of a 390x844 phone with JAN 1 2027 fully inside on the left!

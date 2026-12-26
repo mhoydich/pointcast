@@ -143,11 +143,40 @@ function hideFinale() {
   shareStatusEl.textContent = '';
 }
 
+let midnightGongTimer = 0;
+function clearMidnightGongTimer() {
+  if (midnightGongTimer) {
+    clearTimeout(midnightGongTimer);
+    midnightGongTimer = 0;
+  }
+}
+
+function schedulePrecisionMidnightGong(cs) {
+  if (state.source !== 'nye_live' || state.gongLandedAtMs !== null || midnightGongTimer) return;
+  if (cs.mode !== 'nye_live' || cs.secondsUntilMidnight <= 0 || cs.secondsUntilMidnight > 3.5) return;
+  const delayMs = Math.max(0, cs.secondsUntilMidnight * 1000);
+  midnightGongTimer = setTimeout(() => {
+    midnightGongTimer = 0;
+    if (state.source !== 'nye_live' || state.gongLandedAtMs !== null) return;
+    state.gongLandedAtMs = clock.nowMs();
+    if (!tabHidden && state.soundUnlocked && !state.soundMuted) {
+      audio.triggerGongNow(RUN_DATA.layout.gongPos);
+    }
+  }, delayMs);
+}
+
+function setIntroHidden(hidden) {
+  introEl.classList.toggle('hidden-fade', hidden);
+  introEl.inert = hidden;
+  startBtn.disabled = hidden;
+}
+
 function startManualRun({ fromGesture = true } = {}) {
   if (!scene) return;
   if (fromGesture && !state.soundUnlocked) {
     enableSoundFromGesture();
   }
+  clearMidnightGongTimer();
   hideFinale();
   state.phase = 'running';
   state.source = 'manual';
@@ -157,12 +186,13 @@ function startManualRun({ fromGesture = true } = {}) {
   state.gongLandedAtMs = null;
   state.lastMilestoneAnnounced = -1;
   audio.reset();
-  introEl.classList.add('hidden-fade');
+  setIntroHidden(true);
   updateSoundButton();
 }
 
 function enterLiveNYERun(initialRunTime) {
   if (!scene) return;
+  clearMidnightGongTimer();
   hideFinale();
   state.phase = initialRunTime >= TOTAL_DURATION ? 'done' : 'running';
   state.source = 'nye_live';
@@ -172,7 +202,7 @@ function enterLiveNYERun(initialRunTime) {
   state.gongLandedAtMs = null;
   state.lastMilestoneAnnounced = -1;
   audio.reset();
-  introEl.classList.add('hidden-fade');
+  setIntroHidden(true);
   scene.applyTime(state.runTime);
   if (state.runTime >= RUN_DURATION + 2.2) {
     showFinale();
@@ -181,13 +211,16 @@ function enterLiveNYERun(initialRunTime) {
 }
 
 function syncWithClockOnBoot() {
+  clearMidnightGongTimer();
   const cs = clock.getState();
   if (cs.mode === 'nye_live' || cs.mode === 'nye_afterglow') {
     enterLiveNYERun(cs.runTime);
+    schedulePrecisionMidnightGong(cs);
   } else {
     state.phase = 'idle';
     state.source = 'manual';
     state.runTime = 0;
+    setIntroHidden(false);
     if (scene) scene.applyTime(0);
     updateNYEUI(cs);
   }
@@ -340,12 +373,12 @@ document.addEventListener('visibilitychange', () => {
   audio.setPaused(tabHidden);
   if (!tabHidden && scene) {
     lastRafMs = performance.now();
-    // On NYE, immediately snap back to exact wall-clock midnight sync!
+    // On NYE, snap live runs back to exact wall-clock midnight sync without overriding a manual replay in afterglow
     const cs = clock.getState();
-    if (cs.mode === 'nye_live' || cs.mode === 'nye_afterglow') {
+    if (cs.mode === 'nye_live' || (cs.mode === 'nye_afterglow' && state.source === 'nye_live')) {
       enterLiveNYERun(cs.runTime);
+      schedulePrecisionMidnightGong(cs);
     } else if (state.phase === 'running') {
-      // Shift manual anchor so paused hidden time doesn't jump ahead unexpectedly
       state.manualStartPerfMs = performance.now() - state.runTime * 1000;
     }
     scheduleFrame();
@@ -383,6 +416,9 @@ function step(nowMs) {
   if (cs.mode === 'nye_live' && state.source !== 'nye_live') {
     enterLiveNYERun(cs.runTime);
   }
+  if (state.source === 'nye_live') {
+    schedulePrecisionMidnightGong(cs);
+  }
 
   state.prevRunTime = state.runTime;
 
@@ -402,8 +438,9 @@ function step(nowMs) {
     }
   }
 
-  // Record exact wall-clock ms when gong crosses 88.000s (for midnight accuracy telemetry!)
-  if (state.prevRunTime < RUN_DURATION && state.runTime >= RUN_DURATION) {
+  // Record exact wall-clock ms when gong crosses 88.000s (if precision timer hasn't already landed it)
+  const gongAlreadyFired = state.gongLandedAtMs !== null;
+  if (!gongAlreadyFired && state.prevRunTime < RUN_DURATION && state.runTime >= RUN_DURATION) {
     state.gongLandedAtMs = clock.nowMs();
   }
 
@@ -428,10 +465,14 @@ function step(nowMs) {
   scene.render();
 
   // Sync spatial Web Audio listener & trigger any contact sounds crossed in (prevRunTime, runTime]
+  // Skip re-triggering gong_strike if precision midnight timer already sounded it!
   if (state.phase === 'running' || (state.phase === 'done' && state.runTime < TOTAL_DURATION)) {
     const pose = scene.getListenerPose();
     audio.updateListener(pose.pos, pose.forward, pose.up);
-    audio.syncToTime(state.runTime, state.prevRunTime, true);
+    const audioPrev = gongAlreadyFired && state.prevRunTime < RUN_DURATION && state.runTime >= RUN_DURATION
+      ? RUN_DURATION + 0.001
+      : state.prevRunTime;
+    audio.syncToTime(state.runTime, audioPrev, true);
   }
 
   updateNYEUI(cs);

@@ -83,20 +83,37 @@ export class MidnightClock {
   }
 
   _parseLocalOrIso(str) {
-    // Support both full ISO with offset and naive local "YYYY-MM-DDTHH:MM:SS"
-    const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/.exec(str.trim());
+    if (typeof str !== 'string') return null;
+    const trimmed = str.trim();
+    if (!trimmed) return null;
+    // Support both naive local "YYYY-MM-DDTHH:MM:SS" and full ISO with offset
+    const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/.exec(trimmed);
     if (m) {
+      const yr = Number(m[1]), mo = Number(m[2]), dy = Number(m[3]);
+      const hr = Number(m[4]), mn = Number(m[5]), sc = Number(m[6] || 0);
       const ms = m[7] ? Number(m[7].padEnd(3, '0').slice(0, 3)) : 0;
-      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0), ms).getTime();
+      if (mo < 1 || mo > 12 || dy < 1 || dy > 31 || hr > 23 || mn > 59 || sc > 59) return null;
+      const d = new Date(yr, mo - 1, dy, hr, mn, sc, ms);
+      if (d.getFullYear() !== yr || d.getMonth() !== mo - 1 || d.getDate() !== dy) return null;
+      return d.getTime();
     }
-    const d = new Date(str);
+    const d = new Date(trimmed);
     return Number.isNaN(d.getTime()) ? null : d.getTime();
   }
 
   setVirtualNow(dateOrMs) {
-    const ms = dateOrMs instanceof Date ? dateOrMs.getTime() : Number(dateOrMs);
+    let ms = null;
+    if (dateOrMs instanceof Date) {
+      ms = dateOrMs.getTime();
+    } else if (typeof dateOrMs === 'string') {
+      ms = this._parseLocalOrIso(dateOrMs);
+    } else if (typeof dateOrMs === 'number') {
+      ms = dateOrMs;
+    }
+    if (ms === null || !Number.isFinite(ms)) return false;
     this._virtualAnchorMs = ms;
     this._perfAnchorMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return true;
   }
 
   clearVirtualNow() {
