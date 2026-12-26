@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Froggos × Nano Banana 3 Studio · Pins, 3D Layers, RGBA Cutouts & Layered SVG</title>
+  <meta name="description" content="Step-by-step pinpoint editing, 3D scene layer splitting, native transparent RGBA cutouts, and live editable layered SVGs powered by Gemini Nano Banana 3 for your 24 real Tezos Froggos and public-domain museum masterworks." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a href="/froggos/" class="brand-mark" title="Back to Froggos Pond">🍌</a>
+        <div>
+          <div class="brand-title">
+            Froggos × Nano Banana 3
+            <a href="/froggos/" class="nav-pill-link">← pond</a>
+            <a href="/froggos/museum/" class="nav-pill-link">museum →</a>
+          </div>
+          <div class="brand-sub">PINS · 3D LAYERS · RGBA CUTOUTS · LAYERED SVG</div>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Nano Banana 3 Modes">
+        <button class="mode-tab active" data-mode="pin_edit" role="tab">📍 Pin &amp; Mask Edit</button>
+        <button class="mode-tab" data-mode="layer_split" role="tab">🗂️ 3D Layer Split</button>
+        <button class="mode-tab" data-mode="isolate" role="tab">✂️ Isolate RGBA</button>
+        <button class="mode-tab" data-mode="svg_layering" role="tab">✦ Layered SVG</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="key-pill" id="keyDrawerBtn" title="Configure Gemini Nano Banana 3 API Key">
+          <span class="key-dot" id="keyDot"></span>
+          <span id="keyStatusText">Connect Key</span>
+        </button>
+        <button class="btn-dark" id="exportMainBtn">↓ Export PNG</button>
+      </div>
+    </div>
+
+    <!-- Collapsible API Key Drawer -->
+    <div id="keyDrawer" class="key-drawer hidden">
+      <div class="key-drawer-inner">
+        <div class="key-drawer-copy">
+          <strong>Gemini Nano Banana 3 (<code>gemini-nano-banana-3</code> · <code>v1beta</code>)</strong>
+          <span>Paid-tier Gemini API key unlocks live AI pin/mask editing, 3–6 layer PNG splitting, native RGBA object isolation, layered SVGs, and 2K/4K upscaling. Stored only in your browser's localStorage.</span>
+        </div>
+        <div class="key-drawer-form">
+          <input type="password" id="apiKeyInput" class="field" placeholder="Paste Gemini API key (AIza...)" autocomplete="off" />
+          <button class="btn-banana" id="saveKeyBtn">Save Key</button>
+          <button class="btn-outline" id="clearKeyBtn">Clear</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT / CENTER STAGE -->
+    <section class="stage-column">
+      <!-- Source Bar -->
+      <div class="source-bar">
+        <div class="source-tabs">
+          <button class="src-tab active" data-src="vinyl">🎵 Pond Conservatory Vinyl</button>
+          <button class="src-tab" data-src="museum" id="museumSrcTab">🏛️ Museum Plates (16)</button>
+          <button class="src-tab" data-src="froggo">🐸 24 Froggos</button>
+          <label class="src-tab upload-tab">
+            ⬆ Upload Image
+            <input type="file" id="uploadInput" accept="image/png,image/jpeg,image/webp" hidden />
+          </label>
+        </div>
+        <div class="source-meta" id="sourceMeta">Vinyl Sleeve Demo · Click anywhere on the artwork to drop an edit pin</div>
+      </div>
+
+      <!-- Optional Source Picker Strip (Museum or Froggos) -->
+      <div id="sourceTray" class="source-tray hidden"></div>
+
+      <!-- STAGE 1: PIN & MASK INTERACTIVE CANVAS -->
+      <div id="stagePinEdit" class="stage-card">
+        <div class="stage-toolbar">
+          <div class="tool-group">
+            <button class="tool-btn active" id="toolPinBtn">📍 Drop Pin</button>
+            <button class="tool-btn" id="toolMaskBtn">🖌️ Hard Mask Brush</button>
+            <label class="brush-ctl hidden" id="brushSizeWrap">
+              <span>Brush</span>
+              <input type="range" id="brushSize" min="16" max="120" value="48" />
+            </label>
+            <button class="tool-btn" id="clearPinsBtn">Clear Pins / Mask</button>
+          </div>
+          <div class="tool-group">
+            <span class="badge-mono" id="turnBadge">Step 0 · Base</span>
+            <button class="tool-btn" id="upscaleBtn" title="Direct 2K/4K upscale via Nano Banana 3">⬆ 2K Upscale</button>
+          </div>
+        </div>
+
+        <div class="canvas-viewport" id="pinViewport">
+          <div class="canvas-wrap" id="pinCanvasWrap">
+            <canvas id="baseCanvas" width="1200" height="900"></canvas>
+            <canvas id="maskOverlayCanvas" width="1200" height="900" class="mask-overlay hidden"></canvas>
+            <div id="pinsLayer" class="pins-layer"></div>
+          </div>
+        </div>
+
+        <!-- Step-by-Step Multi-Turn Timeline -->
+        <div class="timeline-bar">
+          <span class="kicker">EDIT TIMELINE</span>
+          <div id="stepTimeline" class="step-timeline"></div>
+        </div>
+      </div>
+
+      <!-- STAGE 2: 3D EXPLODED LAYER PEELER -->
+      <div id="stageLayerSplit" class="stage-card hidden">
+        <div class="stage-toolbar">
+          <div class="tool-group">
+            <label class="slider-inline">
+              <span>3D Spread</span>
+              <input type="range" id="layerSpread" min="0" max="100" value="58" />
+            </label>
+            <label class="slider-inline">
+              <span>Tilt</span>
+              <input type="range" id="layerTilt" min="-38" max="38" value="22" />
+            </label>
+            <button class="tool-btn" id="flatViewBtn">Flat 2D</button>
+            <button class="tool-btn active" id="explodedViewBtn">Exploded 3D</button>
+          </div>
+          <div class="tool-group">
+            <button class="tool-btn" id="exportCompositeBtn">↓ Composite PNG</button>
+          </div>
+        </div>
+
+        <div class="layer-3d-viewport" id="layer3dViewport">
+          <div class="layer-3d-stack" id="layer3dStack"></div>
+          <div class="layer-3d-hint">Drag horizontally to orbit 3D layers · Tuck any Froggo between Layer 0 &amp; foreground layers</div>
+        </div>
+
+        <div class="layer-strip-bar">
+          <span class="kicker">REGISTERED LAYERS (BACK → FRONT)</span>
+          <div id="layerChipsBar" class="layer-chips-bar"></div>
+        </div>
+      </div>
+
+      <!-- STAGE 3: NATIVE RGBA ISOLATION -->
+      <div id="stageIsolate" class="stage-card hidden">
+        <div class="stage-toolbar">
+          <div class="tool-group">
+            <span class="kicker" style="margin-right:4px">BACKDROP</span>
+            <button class="tool-btn active" data-bg="checker">Checkerboard</button>
+            <button class="tool-btn" data-bg="cobalt">#1D6D9A Cobalt</button>
+            <button class="tool-btn" data-bg="ink">#121212 Obsidian</button>
+            <button class="tool-btn" data-bg="banana">#F4C430 Banana</button>
+          </div>
+          <div class="tool-group">
+            <button class="tool-btn" id="sendCutoutTo3dBtn">🗂️ Send to 3D Layers</button>
+            <button class="tool-btn" id="downloadCutoutBtn">↓ Download RGBA PNG</button>
+          </div>
+        </div>
+
+        <div class="isolate-viewport bg-checker" id="isolateViewport">
+          <canvas id="isolateCanvas" width="900" height="900"></canvas>
+        </div>
+        <div class="timeline-bar">
+          <span class="kicker">ALPHA INSPECTION</span>
+          <span class="status-inline" id="isolateMeta">Native RGBA transparent canvas · Ready for instant Froggo cutout or Nano Banana 3 isolation</span>
+        </div>
+      </div>
+
+      <!-- STAGE 4: LIVE EDITABLE LAYERED SVG -->
+      <div id="stageSvg" class="stage-card hidden">
+        <div class="stage-toolbar">
+          <div class="tool-group">
+            <span class="badge-mono">image/svg+xml · Live Editable &lt;text&gt; &amp; &lt;g&gt;</span>
+          </div>
+          <div class="tool-group">
+            <button class="tool-btn" id="downloadSvgBtn">↓ Download .SVG</button>
+            <button class="tool-btn" id="downloadSvgPngBtn">↓ Export 2K PNG</button>
+          </div>
+        </div>
+
+        <div class="svg-viewport" id="svgViewport">
+          <div id="svgStageInner" class="svg-stage-inner"></div>
+        </div>
+
+        <div class="timeline-bar">
+          <span class="kicker">LIVE SVG PINS</span>
+          <div id="svgQuickPins" class="svg-quick-pins"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR PANEL -->
+    <aside class="inspector">
+      <!-- PANEL FOR PIN & MASK EDIT -->
+      <div id="panelPinEdit" class="panel-group">
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">1 · PINPOINT CALLOUTS (STEP-BY-STEP)</span>
+            <span class="badge-yellow" id="pinCountBadge">2 pins</span>
+          </div>
+          <p class="helper-txt">Click anywhere on the canvas to drop a floating edit pin—just like the <i>Electric Conservatory</i> demo—or paint a hard binary mask to pixel-lock untouched areas.</p>
+          <div id="pinsList" class="pins-list"></div>
+          <div class="quick-prompts">
+            <button class="chip-btn" data-quick-pin="Change font to Syne ExtraBold">+ Font → Syne</button>
+            <button class="chip-btn" data-quick-pin="Change colour to #BB800C">+ Colour → #BB800C</button>
+            <button class="chip-btn" data-quick-pin="Swap sleeve colour to #1E4D7B">+ Cobalt #1E4D7B</button>
+            <button class="chip-btn" data-quick-pin="Add gold leaf museum sheen">+ Gold Leaf</button>
+          </div>
+        </section>
+
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">2 · REFERENCE FROGGO (ATTACH AS IMAGE 2)</span>
+            <label class="toggle-inline">
+              <input type="checkbox" id="attachFroggoCheck" checked />
+              <span>Attach</span>
+            </label>
+          </div>
+          <div id="refFroggoStrip" class="mini-froggo-grid"></div>
+        </section>
+
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">3 · RUN EDIT</span>
+            <select id="editSizeSelect" class="mini-select">
+              <option value="1K">1K Fast</option>
+              <option value="2K" selected>2K Crisp</option>
+              <option value="4K">4K Print</option>
+            </select>
+          </div>
+          <textarea id="editPromptInput" class="field textarea" rows="3" placeholder="Optional overall instruction (your pins are automatically included with exact x/y positions)..."></textarea>
+          <div class="btn-stack">
+            <button class="btn-banana btn-full" id="runPinEditBtn">🍌 Run Step Edit with Nano Banana 3</button>
+            <button class="btn-outline btn-full" id="applyLocalPinDemoBtn">⚡ Preview Pin Changes Live (Zero Key)</button>
+          </div>
+          <div id="editStatusMsg" class="status-box hidden"></div>
+        </section>
+      </div>
+
+      <!-- PANEL FOR 3D LAYER SPLIT -->
+      <div id="panelLayerSplit" class="panel-group hidden">
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">1 · DECOMPOSE SCENE INTO LAYERS</span>
+            <select id="layerCountSelect" class="mini-select">
+              <option value="3">3 Layers</option>
+              <option value="4" selected>4 Layers</option>
+              <option value="5">5 Layers</option>
+            </select>
+          </div>
+          <p class="helper-txt">Nano Banana 3 splits one flat image into registered full-canvas PNG layers (Layer 0 opaque filled background + Layers 1..N transparent RGBA foregrounds).</p>
+          <textarea id="splitPromptInput" class="field textarea" rows="2" placeholder="Optional split guide (e.g. 'Layer 0 sky & mountain, Layer 1 boats, Layer 2 great wave crest')"></textarea>
+          <button class="btn-banana btn-full" id="runLayerSplitBtn">🍌 Split Scene into Layers (Nano Banana 3)</button>
+          <div id="splitStatusMsg" class="status-box hidden"></div>
+        </section>
+
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">2 · TUCK A REAL FROGGO BETWEEN LAYERS</span>
+          </div>
+          <p class="helper-txt">Slide your real Tezos Froggo behind foreground waves, cypress trees, or vinyl typography!</p>
+          <div class="depth-row">
+            <label class="slider-lbl">
+              <span>Froggo Depth Slot: <b id="froggoDepthLabel">Between Layer 1 &amp; 2</b></span>
+              <input type="range" id="froggoDepthSlider" min="0" max="3" step="1" value="1" />
+            </label>
+          </div>
+          <div class="depth-row two-col">
+            <label class="slider-lbl">
+              <span>X Pos</span>
+              <input type="range" id="froggoXSlider" min="10" max="90" value="52" />
+            </label>
+            <label class="slider-lbl">
+              <span>Y Pos</span>
+              <input type="range" id="froggoYSlider" min="15" max="90" value="58" />
+            </label>
+          </div>
+          <div class="depth-row">
+            <label class="slider-lbl">
+              <span>Scale</span>
+              <input type="range" id="froggoScaleSlider" min="18" max="68" value="38" />
+            </label>
+          </div>
+          <div id="layerFroggoStrip" class="mini-froggo-grid"></div>
+        </section>
+      </div>
+
+      <!-- PANEL FOR ISOLATE OBJECT (RGBA) -->
+      <div id="panelIsolate" class="panel-group hidden">
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">1 · ISOLATE OBJECT TO TRANSPARENT PNG</span>
+            <span class="badge-yellow">RGBA Alpha</span>
+          </div>
+          <p class="helper-txt">Uses <code>response_format.background = "transparent"</code> on <code>gemini-nano-banana-3</code> for razor-sharp alpha cutouts with zero checkerboard artifacts.</p>
+          <input type="text" id="isolateTargetInput" class="field" value="Isolate the main Froggo character with crisp edges and no drop shadow" placeholder="What should Nano Banana 3 isolate?" />
+          <div class="quick-prompts">
+            <button class="chip-btn" data-iso="Isolate the main Froggo character with crisp edges and no drop shadow">Froggo Cutout</button>
+            <button class="chip-btn" data-iso="Isolate only the vinyl record sleeve held by the hand with clean edges">Vinyl Sleeve</button>
+            <button class="chip-btn" data-iso="Isolate the crashing wave crest from the painting with crisp edges">Great Wave Crest</button>
+            <button class="chip-btn" data-iso="Generate a die-cut glossy enamel pin of a cheerful frog wearing museum headphones with crisp edges">New Enamel Pin</button>
+          </div>
+          <div class="btn-stack" style="margin-top:10px">
+            <button class="btn-banana btn-full" id="runIsolateBtn">🍌 Isolate with Nano Banana 3 (RGBA)</button>
+            <button class="btn-outline btn-full" id="runLocalCutoutBtn">⚡ Instant Local Froggo Cutout (Zero Key)</button>
+          </div>
+          <div id="isolateStatusMsg" class="status-box hidden"></div>
+        </section>
+
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">2 · PICK A FROGGO TO CUT OUT</span>
+          </div>
+          <div id="isolateFroggoStrip" class="mini-froggo-grid"></div>
+        </section>
+      </div>
+
+      <!-- PANEL FOR LAYERED SVG -->
+      <div id="panelSvg" class="panel-group hidden">
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">1 · GENERATE LAYERED VECTOR SVG</span>
+            <span class="badge-yellow">svg_layering</span>
+          </div>
+          <p class="helper-txt">Calls <code>generation_config.image_config.task = "svg_layering"</code> to create a self-contained SVG with live <code>&lt;text&gt;</code> and <code>&lt;g&gt;</code> groups.</p>
+          <textarea id="svgPromptInput" class="field textarea" rows="3">Mid-century record sleeve poster titled "POND CONSERVATORY" with a bold botanical flower, vibrant ochre #BB800C accent, clean modernist typography, and room for Froggo #1710.</textarea>
+          <button class="btn-banana btn-full" id="runSvgBtn">🍌 Generate Layered SVG (Nano Banana 3)</button>
+          <div id="svgStatusMsg" class="status-box hidden"></div>
+        </section>
+
+        <section class="ctrl-card">
+          <div class="sec-head">
+            <span class="kicker">2 · LIVE SVG TEXT &amp; COLOUR INSPECTOR</span>
+          </div>
+          <p class="helper-txt">Edit live <code>&lt;text&gt;</code> nodes, fonts, and palette swatches right inside the vector DOM:</p>
+          <div class="svg-controls">
+            <label class="field-lbl">
+              <span>Title Text</span>
+              <input type="text" id="svgTitleInput" class="field" value="Pond Conservatory" />
+            </label>
+            <label class="field-lbl">
+              <span>Typography</span>
+              <select id="svgFontSelect" class="field">
+                <option value="'Playfair Display', Georgia, serif" selected>Playfair Display (Editorial Serif)</option>
+                <option value="'Syne', sans-serif">Syne ExtraBold (Display Poster)</option>
+                <option value="'Space Grotesk', sans-serif">Space Grotesk (Swiss Neo)</option>
+                <option value="'JetBrains Mono', monospace">JetBrains Mono (Archive Spec)</option>
+              </select>
+            </label>
+            <label class="field-lbl">
+              <span>Sleeve / Accent Colour</span>
+              <div class="swatch-row" id="svgSwatches">
+                <button class="swatch active" data-sleeve="#F4F0E4" data-accent="#141413" data-wall="#1D6D9A" title="Original Cream + Cobalt" style="background:#F4F0E4"></button>
+                <button class="swatch" data-sleeve="#BB800C" data-accent="#141413" data-wall="#1A4B6E" title="#BB800C Ochre Gold (from tweet!)" style="background:#BB800C"></button>
+                <button class="swatch" data-sleeve="#F4C430" data-accent="#141413" data-wall="#16324F" title="Nano Banana Yellow" style="background:#F4C430"></button>
+                <button class="swatch" data-sleeve="#C84B31" data-accent="#FAF6ED" data-wall="#1E3A5F" title="Terracotta Vinyl" style="background:#C84B31"></button>
+                <button class="swatch" data-sleeve="#1A3A32" data-accent="#F4EBD0" data-wall="#C97D36" title="Botanical Moss" style="background:#1A3A32"></button>
+              </div>
+            </label>
+          </div>
+          <div id="svgLayersList" class="svg-layers-list"></div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

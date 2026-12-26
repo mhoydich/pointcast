@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Froggo Pond Pachinko · Musical Marble-Drop Synth</title>
+  <meta name="description" content="Drop 24 real minted Tezos Froggos through an interactive musical Pachinko board of kalimba pegs, lotus bumpers, bamboo spinners, and glowing harmonic chord buckets." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a href="/froggos/" class="brand-mark" title="Back to Froggos Pond">🐸</a>
+        <div>
+          <div class="brand-title">
+            Froggo Pond Pachinko
+            <a href="/froggos/" class="nav-pill">← pond</a>
+            <a href="/froggos/plop/" class="nav-pill">plop</a>
+            <a href="/froggos/banana/" class="nav-pill">🍌 banana 3</a>
+          </div>
+          <div class="brand-sub">TACTILE MUSICAL MARBLE-DROP SYNTH · 24 REAL TEZOS FROGGOS</div>
+        </div>
+      </div>
+
+      <div class="score-hud">
+        <div class="hud-stat">
+          <span class="hud-lbl">SCORE</span>
+          <strong id="scoreVal">0</strong>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-lbl">STREAK</span>
+          <strong id="streakVal">0×</strong>
+        </div>
+        <div class="hud-stat fever-stat">
+          <span class="hud-lbl">FEVER</span>
+          <div class="fever-bar"><div id="feverFill" class="fever-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-pill active" id="soundToggleBtn" title="Toggle Web Audio Synth">🔊 Sound On</button>
+        <button class="btn-pill" id="autoRainBtn" title="Auto-drop Froggos in musical rhythm">🔁 Auto-Rain</button>
+        <button class="btn-amber" id="stormBtn" title="Release 8 Froggos at once!">🌧️ Pond Storm</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- MAIN PACHINKO BOARD STAGE -->
+    <section class="board-col">
+      <div class="board-shell" id="boardShell">
+        <canvas id="pachinkoCanvas" width="760" height="940" aria-label="Interactive Froggo Pond Pachinko board"></canvas>
+        <div id="feverBanner" class="fever-banner hidden">✨ POND FEVER · 2× HARMONIC BONUS! ✨</div>
+      </div>
+      <div class="board-hint" id="boardHint">Tap or drag across the top pond rail to drop Froggos · Every peg plays a musical note!</div>
+    </section>
+
+    <!-- RIGHT CONTROL CONSOLE -->
+    <aside class="console">
+      <!-- 1. Board Presets -->
+      <section class="panel-card">
+        <div class="panel-head">
+          <span class="kicker">1 · PACHINKO BOARDS</span>
+          <button class="mini-btn" id="resetBoardBtn">↺ Reset</button>
+        </div>
+        <div class="seg-row" id="presetGroup">
+          <button class="seg active" data-preset="kyoto">🌸 Kyoto Cascade</button>
+          <button class="seg" data-preset="pinball">🪩 Lotus Pinball</button>
+          <button class="seg" data-preset="zen">🌌 Zen Rain Loom</button>
+        </div>
+      </section>
+
+      <!-- 2. Musical Scale & Synth Voice -->
+      <section class="panel-card">
+        <div class="panel-head">
+          <span class="kicker">2 · MUSICAL SCALE &amp; SYNTH</span>
+          <span class="badge-mono" id="scaleBadge">D Maj Pentatonic</span>
+        </div>
+        <div class="seg-row" id="scaleGroup">
+          <button class="seg active" data-scale="kyoto">Kyoto Kalimba</button>
+          <button class="seg" data-scale="rhodes">Lo-Fi Rhodes</button>
+          <button class="seg" data-scale="celesta">Midnight Celesta</button>
+          <button class="seg" data-scale="marimba">Sun Marimba</button>
+        </div>
+        <div class="slider-row">
+          <label class="slider-ctl">
+            <span>Gravity <b id="gravVal">1.0×</b></span>
+            <input type="range" id="gravitySlider" min="0.45" max="1.45" step="0.05" value="1.0" />
+          </label>
+          <label class="slider-ctl">
+            <span>Bounciness <b id="bounceVal">0.78</b></span>
+            <input type="range" id="bounceSlider" min="0.55" max="0.96" step="0.02" value="0.78" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 3. Build / Edit Instrument Pegs -->
+      <section class="panel-card">
+        <div class="panel-head">
+          <span class="kicker">3 · INTERACTION MODE</span>
+          <span class="badge-mono" id="pegCountBadge">0 pegs</span>
+        </div>
+        <div class="seg-row" id="toolGroup">
+          <button class="seg active" data-tool="drop">🐸 Drop Froggos</button>
+          <button class="seg" data-tool="peg">🎵 + Chime Peg</button>
+          <button class="seg" data-tool="bumper">🌸 + Lotus Bumper</button>
+          <button class="seg" data-tool="spinner">🌀 + Spinner</button>
+          <button class="seg" data-tool="erase">✕ Erase Peg</button>
+        </div>
+        <p class="panel-note" id="toolHelp">Click anywhere on the board to launch a Froggo marble right toward your cursor, or switch tools to build your own musical machine!</p>
+      </section>
+
+      <!-- 4. Active Froggo Crew (All 24 Real Tezos Froggos) -->
+      <section class="panel-card">
+        <div class="panel-head">
+          <span class="kicker">4 · FROGGO MARBLE CREW (24)</span>
+          <button class="mini-btn active" id="shuffleCrewBtn">🎲 Mix All 24</button>
+        </div>
+        <div id="froggoGrid" class="froggo-grid" aria-label="Choose Froggo marble"></div>
+      </section>
+
+      <!-- 5. Share & Export -->
+      <section class="panel-card">
+        <div class="panel-head">
+          <span class="kicker">5 · SHARE BOARD &amp; SNAPSHOT</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn-pill" id="shareBoardBtn">🔗 Copy Board Link</button>
+          <button class="btn-dark" id="exportCardBtn">📸 Save Board Card</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

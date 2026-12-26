@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Every Park — El Segundo 3x3 Field Bingo · PointCast / ElSegundo.xyz</title>
+<meta name="description" content="Pop nine El Segundo parks and landmarks in a 3x3 field-guide grid, hit 3-in-a-row Bingos, and deal the next nine from 18 local spots.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Every Park — El Segundo Field Bingo">
+<meta property="og:description" content="Pop nine El Segundo parks and landmarks in a 3x3 field-guide grid. Built on PointCast /toys/toy.js.">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/every-park.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Every Park — El Segundo Field Bingo">
+<meta name="twitter:description" content="Pop nine El Segundo parks and landmarks, hit 3-in-a-row Field Bingos, and deal the next nine.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/every-park.jpg">
+<meta name="theme-color" content="#f2f4ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<link rel="canonical" href="https://pointcast.xyz/toys/every-park/">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. Read the full guide at <a href="https://elsegundo.xyz/every-park/">elsegundo.xyz/every-park/</a>.</noscript></main>
+<script type="module">
+import { createToy, DEFAULT_LINKS } from '/toys/toy.js';
+
+const links = [...DEFAULT_LINKS, { id: 'every-park', label: 'Every Park', href: '/toys/every-park/' }];
+
+const DECK = [
+  { name: 'REC PARK',   tag: '01', color: '#c4f51a', note: 'Pickleball, tennis, basketball and lawn bowling.' },
+  { name: 'LIBRARY',    tag: '02', color: '#45c78f', note: 'Library Park, on the 600 block of Main Street.' },
+  { name: 'HILLTOP',    tag: '03', color: '#58b4ff', note: 'Grand and Maryland. A playground, and a pool in summer.' },
+  { name: 'GRAND AVE',  tag: '04', color: '#ff8a5b', note: 'The beach at the end of Grand Avenue.' },
+  { name: 'ACACIA',     tag: '05', color: '#ffd13b', note: '600 block of West Acacia. Grass, picnic tables, a playground.' },
+  { name: 'SYCAMORE',   tag: '06', color: '#73d478', note: 'The corner of Sycamore and California.' },
+  { name: 'CLUTTER’S',  tag: '07', color: '#7aa7ff', note: 'East Imperial at Sheldon, facing the south runways.' },
+  { name: 'K LINE',     tag: '08', color: '#ff7096', note: 'Mariposa, El Segundo and Douglas stations.' },
+  { name: 'SMOKEY H.',  tag: '09', color: '#f2a541', note: 'Smokey Hollow. Old workshops, new studios, coffee.' },
+  { name: 'PLUNGE',     tag: '10', color: '#39c5d8', note: 'Urho Saari Swim Stadium, 219 West Mariposa. Closed for renovation.' },
+  { name: 'MAIN ST',    tag: '11', color: '#ffb84d', note: 'Downtown, with a farmers market on Thursdays.' },
+  { name: 'CONSTIT.',   tag: '12', color: '#5cc984', note: 'Constitution Park. Washington Street, Sycamore to Maple.' },
+  { name: 'WASHINGTON', tag: '13', color: '#8fd968', note: 'Washington Street, Maple to Mariposa. Has a playground.' },
+  { name: 'BIKE PATH',  tag: '14', color: '#50b8ff', note: 'The Marvin Braude trail, along the beach.' },
+  { name: 'CANDY CANE', tag: '15', color: '#ff6e7f', note: '1200 block of East Acacia. Holiday lights every December.' },
+  { name: 'CAMPUS ES',  tag: '16', color: '#67d1a5', note: 'Athletic fields at 2201 East Mariposa.' },
+  { name: 'BLUE ZONE',  tag: '17', color: '#9c8cff', note: 'Dunes by Vista del Mar, home of the El Segundo blue butterfly.' },
+  { name: 'FIRE STN 1', tag: '18', color: '#ff8752', note: 'On Main Street, by City Hall.' }
+];
+
+const LINES = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+const toy = createToy({
+  id: 'every-park',
+  title: 'Every Park',
+  hint: 'Pop El Segundo parks to score 3-in-a-row Field Bingos. Clear all 9 for a fresh deal.',
+  links,
+  palette: {
+    day:   { bg: '#f1f4ec', bg2: '#dde5d3', ink: '#12261c', accent: '#0b6e4f' },
+    night: { bg: '#081a14', bg2: '#040e0b', ink: '#eef5ee', accent: '#c4f51a' }
+  }
+});
+
+let page = toy.store.get('page', 0) % 2;
+let bingos = toy.store.get('bingos', 0);
+let scoredLines = new Set();
+let cells = [];
+
+function drawParkFace(p) {
+  return (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.44;
+    ctx.fillStyle = p.color; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(18, 38, 28, 0.72)';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(r * 0.3)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(p.tag, cx, cy - r * 0.24);
+    ctx.fillStyle = '#07152f';
+    ctx.font = `900 ${Math.round(r * 0.28)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(p.name, cx, cy + r * 0.24);
+  };
+}
+
+function updateStatus() {
+  const down = cells.filter((c) => c.down).length;
+  toy.setPips(down, 9);
+  toy.setStatus(`Set ${page + 1}/2 · ${down}/9 visited · ${bingos} field bingo${bingos === 1 ? '' : 's'}`);
+}
+
+function deal(nextPage) {
+  page = nextPage % 2;
+  toy.store.set('page', page);
+  scoredLines = new Set();
+  toy.clear();
+  const slice = DECK.slice(page * 9, page * 9 + 9);
+  cells = slice.map((p, i) => toy.add({
+    label: `${p.name} — ${p.note}`,
+    x: (i % 3 - 1) * 1.62,
+    z: (Math.floor(i / 3) - 1) * 1.62,
+    r: 0.7,
+    h: 0.48,
+    color: p.color,
+    face: drawParkFace(p),
+    latch: true,
+    voice: 'pop',
+    note: i,
+    enter: true,
+    data: { spot: p, idx: i }
+  }));
+  toy.fit();
+  updateStatus();
+  toy.say(`Field card ${page + 1} of 2 · 9 El Segundo spots.`);
+}
+
+toy.on('press', (item) => {
+  const { spot } = item.data;
+  toy.say(`${spot.name} · ${spot.note}`);
+  updateStatus();
+
+  // Check new 3-in-a-row Field Bingos
+  let hitNew = false;
+  LINES.forEach((line, li) => {
+    if (scoredLines.has(li)) return;
+    if (line.every((i) => cells[i].down)) {
+      scoredLines.add(li);
+      hitNew = true;
+      bingos++;
+      toy.store.set('bingos', bingos);
+      line.forEach((i) => toy.burst(cells[i], 6));
+    }
+  });
+  if (hitNew) {
+    toy.sound.play('chime');
+    toy.say(`Field Bingo #${bingos}! (${spot.name})`);
+    updateStatus();
+  }
+});
+
+toy.on('alldown', () => {
+  toy.sound.play('chime');
+  toy.say('All 9 spots visited! Dealing the next 9…');
+  setTimeout(() => deal(page + 1), 1350);
+});
+
+toy.tool('Deal next 9 parks', '↻', () => deal(page + 1));
+toy.tool('Open Every Park field guide', '↗', () => {
+  window.open('https://elsegundo.xyz/every-park/', '_blank', 'noopener');
+});
+
+deal(page);
+toy.ready();
+</script>
+</body>
+</html>

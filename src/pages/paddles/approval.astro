@@ -1,0 +1,76 @@
+---
+import RefPage from '../../components/pickleball-reference/RefPage.astro';
+import { APPROVAL_FACTS, DOCS, REFERENCE_CHECKED, citations, docsFor, refCite, refUrl } from '../../lib/pickleball-reference';
+import { PADDLES, PADDLE_REGISTER_URL, legalUpaa, legalUsap } from '../../lib/paddle-register';
+
+const title = 'Is my pickleball paddle approved? USA Pickleball vs UPA-A, explained';
+const description = 'What USA Pickleball approval and UPA-A certification mean, which events require which, what happens if your paddle is not listed, and how to check a paddle on both official lists. Rules cited by section.';
+const usapFacts = APPROVAL_FACTS.filter((f) => f.topic.startsWith('USAP'));
+const upaaFacts = APPROVAL_FACTS.filter((f) => f.topic.startsWith('UPA-A'));
+const events = APPROVAL_FACTS.find((f) => f.topic === 'Which events use which list')!;
+const docs = [...docsFor(APPROVAL_FACTS), DOCS.usapList, DOCS.upaaList, DOCS.upaaDelisted];
+const count = (fn: (p: any) => string, v: string) => PADDLES.filter((p) => fn(p) === v).length;
+const onBoth = PADDLES.filter((p) => legalUsap(p) === 'on' && legalUpaa(p) === 'on').length;
+const usapOnly = PADDLES.filter((p) => legalUsap(p) === 'on' && legalUpaa(p) === 'off').length;
+const upaaOnly = PADDLES.filter((p) => legalUsap(p) === 'off' && legalUpaa(p) === 'on').length;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const checkedLabel = `${MON[Number(REFERENCE_CHECKED.slice(5, 7)) - 1]} ${Number(REFERENCE_CHECKED.slice(8, 10))}, ${REFERENCE_CHECKED.slice(0, 4)}`;
+const label = (f: { topic: string }) => f.topic.replace(/^(USAP|UPA-A): /, '');
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'TechArticle', headline: title, description,
+  url: `${PADDLE_REGISTER_URL}/approval`, dateModified: REFERENCE_CHECKED, inLanguage: 'en-US',
+  about: [{ '@type': 'Thing', name: 'Pickleball paddle certification' }, { '@type': 'Organization', name: 'USA Pickleball', url: 'https://usapickleball.org' }, { '@type': 'Organization', name: 'UPA-A', url: 'https://upaa.unitedpickleball.com' }],
+  citation: citations(docs), isPartOf: { '@type': 'Dataset', name: 'The Paddle Register', url: PADDLE_REGISTER_URL },
+  license: 'https://creativecommons.org/publicdomain/zero/1.0/',
+};
+---
+
+<RefPage
+  title={title} description={description} jsonLd={jsonLd} docs={docs} here="/paddles/approval"
+  h1="Is my pickleball paddle approved?"
+  kicker="THE PADDLE REGISTER · REFERENCE"
+  dek="There are two approval lists, run by two bodies, for different events. A paddle can be on one and not the other. Here is what each list means, which events use it, and how to check a paddle before you play."
+  crumbs={[{ href: '/', label: 'PointCast' }, { href: '/paddles', label: 'paddles' }, { label: 'approval' }]}
+>
+  <section class="ref__sec" aria-labelledby="which">
+    <h2 id="which">Which list applies to your event</h2>
+    <p><b>Pro divisions at PPA Tour and MLP events</b> need a paddle on the UPA-A list. That covers the PPA Challenger Series, PPA Pro Qualifiers, PPA Tour Asia and PPA and MLP events in Australia. <b>Amateur divisions at those events</b> accept a paddle on the current USA Pickleball list. <b>USA Pickleball sanctioned tournaments</b> go by the USA Pickleball list.</p>
+    <p class="ref__cite">Per <a href={refUrl(events)} rel="noopener">{refCite(events)}</a> and <a href={DOCS.esm.url} rel="noopener">USAP Equipment Standards Manual §2.F.3</a>. Check your event's own rules too: organizers can say more.</p>
+  </section>
+
+  <section class="ref__sec" aria-labelledby="usap">
+    <h2 id="usap">What USA Pickleball approval means</h2>
+    <ul class="ref__facts">
+      {usapFacts.map((f) => (<li><b>{label(f)}</b><span>{f.value}<small><a href={refUrl(f)} rel="noopener">{refCite(f)}</a></small></span></li>))}
+    </ul>
+  </section>
+
+  <section class="ref__sec" aria-labelledby="upaa">
+    <h2 id="upaa">What UPA-A certification means</h2>
+    <ul class="ref__facts">
+      {upaaFacts.map((f) => (<li><b>{label(f)}</b><span>{f.value}<small><a href={refUrl(f)} rel="noopener">{refCite(f)}</a></small></span></li>))}
+    </ul>
+    <p>The UPA-A list keeps a separate <a href={DOCS.upaaDelisted.url} rel="noopener">de-listed paddles page</a>. When the register read it on {checkedLabel}, it named one brand, Soxter.</p>
+  </section>
+
+  <section class="ref__sec" aria-labelledby="how">
+    <h2 id="how">How to check a paddle</h2>
+    <ol class="ref__steps">
+      <li>Find the brand and model name, and the model number if there is one, printed on the paddle itself. Thickness and shape matter: a 14 mm and a 16 mm version can have different approvals.</li>
+      <li>For USA Pickleball, search the <a href={DOCS.usapList.url} rel="noopener">Approved Paddle List</a> by brand or model. Open the entry and check that its status reads Pass and that the model, depth and finish match your paddle.</li>
+      <li>For a pro event, find your paddle's model number on the <a href={DOCS.upaaList.url} rel="noopener">UPA-A Certified Paddles List</a>. UPA-A names rows by model number, and a row can carry a different name from the one on the box.</li>
+      <li>A maker's or retailer's "approved" claim is not the list. The register has found claims with no matching row; when they disagree, go by the list.</li>
+    </ol>
+  </section>
+
+  <section class="ref__sec" aria-labelledby="register">
+    <h2 id="register">In the Paddle Register</h2>
+    <p>Of the {PADDLES.length} paddles the register tracks, as checked against the lists:</p>
+    <div class="ref__stat">
+      <a href="/paddles/legal#usap"><strong>{onBoth}</strong><span>on both lists</span></a>
+      <a href="/paddles/legal"><strong>{usapOnly}</strong><span>on USA Pickleball's list, not UPA-A's</span></a>
+      <a href="/paddles/legal"><strong>{upaaOnly}</strong><span>on UPA-A's list, not USA Pickleball's</span></a>
+    </div>
+    <p class="ref__fine">Each paddle page says which day its status was last compared with each list. {count(legalUsap, 'unknown')} paddles have no confirmed USA Pickleball status in the register yet.</p>
+  </section>
+</RefPage>

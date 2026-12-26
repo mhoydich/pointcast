@@ -16,6 +16,7 @@ test('every catalog game has a unique stable page, playable entry, controls, par
     for(const key of ['name','family','kicker','description','players','saveNote','networkNote'])assert.ok(typeof game[key]==='string'&&game[key].trim(),`${game.slug}: ${key}`);
     assert.match(game.accent,/^#[0-9a-f]{6}$/i);
     assert.ok(game.steps.length>=2,`${game.slug}: first steps`);
+    for(const key of ['controls','steps'])assert.ok(Array.isArray(game[key]),`${game.slug}: ${key} must be a list, or the game page fails the whole site build`);
     assert.ok(game.controls.length,`${game.slug}: actual controls`);
     assert.ok(game.participation.length,`${game.slug}: participation path`);
     assert.ok(['local','online','prepared'].includes(game.download.kind));

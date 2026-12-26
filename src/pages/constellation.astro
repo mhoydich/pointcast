@@ -1,15 +1,25 @@
 ---
 import BlockLayout from '../layouts/BlockLayout.astro';
 import register from '../data/constellation.json';
+import SameStreet from '../components/SameStreet.astro';
 
 const title = 'The Constellation';
 const description =
-  'The register of satellites — sibling sites in the same practice, each with its own address. PointCast is the broadcast; these are the towns it can see from the roof.';
+  'Every site in the practice on one page: El Segundo, the University, PointCast, Office Noun, Nouns Money, Tone Bloom, Thas Her, Industry Next, and the smaller ones down the side streets.';
 const alternates = [{ type: 'application/json', href: '/constellation.json', title: 'Constellation register JSON' }];
 
 const sats = register.satellites;
 const chainCount = sats.filter((s) => s.chain).length;
 const mainnetCount = sats.filter((s) => s.chain?.network === 'mainnet').length;
+// The same row as plain HTML, for a site that isn't built here.
+const snippet = [
+  '<link rel="stylesheet" href="/street/street.css">',
+  '<nav class="same-street" aria-label="Sites on the same street">',
+  `<p class="ss-top"><b>On the same street</b> <span>Eight places by Michael Hoydich and his AI crew.</span> <a href="${register.map}">Map of the network</a></p>`,
+  '<ul>',
+  ...register.street.map((s) => `<li><a href="${s.url}"><svg viewBox="0 0 44 40" aria-hidden="true"><use href="/street/street.svg#${s.id}"/></svg><b>${s.name}</b><i>${s.line}</i></a></li>`),
+  '</ul></nav>',
+].join('\n');
 ---
 
 <BlockLayout title={title} description={description} alternates={alternates}>
@@ -21,14 +31,33 @@ const mainnetCount = sats.filter((s) => s.chain?.network === 'mainnet').length;
     </nav>
 
     <header class="hero">
-      <p class="kicker">Constellation Register · {register.registeredAt}</p>
+      <p class="kicker">Constellation Register · every address checked {register.checkedAt}</p>
       <h1>One house, many addresses.</h1>
       <p>{register.description}</p>
       <p class="tally">
-        {sats.length} satellites · {chainCount} chain-backed · {mainnetCount} on mainnet ·
+        {register.street.length} on the street · {sats.length} down the side streets · {chainCount} chain-backed · {mainnetCount} on mainnet ·
         <a href="/constellation.json">machine register</a>
       </p>
     </header>
+
+    <section class="on-street" aria-label="The street">
+      <SameStreet band={false} />
+      <dl class="who">
+        {register.street.map((s) => (
+          <div data-place={s.id}>
+            <dt><a href={s.url}>{s.name}</a> <span>{s.url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')}</span></dt>
+            <dd>{s.about}{s.x && <> On X: <a href={`https://x.com/${s.x}`} rel="me noopener">@{s.x}</a>.</>}</dd>
+            <dd class="latest" data-latest hidden></dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <details class="kit">
+      <summary>Put the street on a site of your own</summary>
+      <p>Save <a href="/street/street.svg">street.svg</a> and <a href="/street/street.css">street.css</a> to a <code>/street/</code> folder on your site, then paste this above the footer. For the site you’re on, swap the link for <code>&lt;div class="ss-here"&gt;</code> and its lights come on. The drawings are CC0.</p>
+      <pre tabindex="0"><code>{snippet}</code></pre>
+    </details>
 
     <section class="model" aria-label="House and network model">
       <h2>{register.model.name}</h2>
@@ -37,7 +66,7 @@ const mainnetCount = sats.filter((s) => s.chain?.network === 'mainnet').length;
     </section>
 
     <section aria-label="Satellites">
-      <h2>The roll</h2>
+      <h2>Down the side streets</h2>
       <ul class="sats">
         {sats.map((s) => (
           <li class="sat">
@@ -69,6 +98,23 @@ const mainnetCount = sats.filter((s) => s.chain?.network === 'mainnet').length;
     </section>
   </main>
 </BlockLayout>
+
+<script is:inline>
+  // One fresh line for the places that publish one. A feed that doesn't answer leaves nothing behind.
+  (() => {
+    const put = (id, label, title, url) => {
+      const el = document.querySelector(`[data-place="${id}"] [data-latest]`);
+      if (!el || !title || !/^https:\/\//.test(url)) return;
+      const a = document.createElement('a'); a.href = url; a.textContent = title;
+      el.append(`${label} `, a); el.hidden = false;
+    };
+    const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+    get('https://elsegundo.xyz/today/feed.json').then((f) => f.items.find((i) => !/ (?:@|vs\.?) /i.test(i.title))).then((i) => put('elsegundo', 'Latest story:', i.title, i.url)).catch(() => {});
+    get('/now.json').then((n) => put('pointcast', 'Latest block:', n.latest[0].title, n.latest[0].url)).catch(() => {});
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+    put('officenoun', 'Today:', `Day ${Math.round((Date.parse(today) - Date.parse('2026-08-24')) / 864e5) + 1} at the office`, 'https://officenoun.xyz/today/');
+  })();
+</script>
 
 <style>
   .cnst {
@@ -114,6 +160,17 @@ const mainnetCount = sats.filter((s) => s.chain?.network === 'mainnet').length;
     padding-bottom: 0.35rem;
     margin: 2.25rem 0 0.9rem;
   }
+  .on-street { margin: 2.25rem 0 0; }
+  .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 0 2rem; margin: 1.75rem 0 0; }
+  .who > div { padding: 0.9rem 0; border-top: 1px solid #ddd; }
+  .who dt { font-weight: 700; font-size: 1.05rem; }
+  .who dt a { color: inherit; }
+  .who dt span { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.75rem; font-weight: 400; color: #555; margin-left: 0.4rem; }
+  .who dd { margin: 0.3rem 0 0; line-height: 1.5; }
+  .kit { margin: 1.5rem 0 0; border: 1px solid #ddd; padding: 0.8rem 1rem; }
+  .kit summary { cursor: pointer; font-weight: 600; }
+  .kit p { line-height: 1.55; max-width: 46rem; }
+  .kit pre { max-height: 16rem; overflow: auto; background: #f5f5f2; padding: 0.9rem; font-size: 0.75rem; line-height: 1.5; }
   .model p { max-width: 46rem; line-height: 1.55; }
   .model .status {
     font-family: 'JetBrains Mono Variable', monospace;

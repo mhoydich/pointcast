@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sakbe: any day in the Maya count, and the road between three AIs</title>
+<meta name="description" content="Look up any date in the Maya Long Count, drawn in bar-and-dot numerals. Below it, the white road that moves finished work between Antigravity, Claude and ChatGPT.">
+<link rel="canonical" href="https://pointcast.xyz/sakbe/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sakbe, the white road">
+<meta property="og:description" content="Any day in the Maya count, in bars and dots. And the road between three AIs.">
+<meta property="og:image" content="https://pointcast.xyz/sakbe/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5fb7bd">
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{--sky:#5fb7bd;--ink:#0d2a30;--lime:#f7f6ee;--red:#a62a1e;--deep:#0f3d45}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:500 17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+.top a{display:inline-flex;align-items:center;min-height:44px}
+h1{font-size:clamp(52px,15vw,120px);line-height:.95;letter-spacing:-.045em;margin:10px 0 14px;font-weight:800}
+.dek{max-width:34ch;font-size:19px;line-height:1.42;margin:0 0 30px}
+.day{display:grid;grid-template-columns:112px 1fr;gap:22px;align-items:stretch}
+#stela{width:112px;height:auto;display:block;image-rendering:pixelated}
+.read{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.greg{margin:0}
+.lc{font-size:clamp(27px,8vw,58px);font-weight:800;letter-spacing:-.035em;line-height:1.05;margin:4px 0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cr{font-size:20px;line-height:1.35;margin:0;font-weight:650}
+.form{margin:26px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.form label{display:block;font-weight:650}
+input[type=date]{display:block;margin-top:6px;height:50px;min-width:178px;padding:0 12px;border:2px solid var(--ink);border-radius:0;background:var(--lime);color:var(--ink);font:650 17px system-ui,sans-serif}
+button{height:50px;padding:0 18px;border:2px solid var(--ink);border-radius:0;background:var(--ink);color:var(--lime);font:700 16px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+button.q{background:transparent;color:var(--ink)}
+button:active{transform:translateY(2px)}
+.say{min-height:26px;margin:10px 0 0;font-size:16px}
+.note{font-size:16px;max-width:60ch;margin:20px 0 0}
+.road{background:var(--deep);color:var(--lime);margin-top:56px;padding:52px 0 60px}
+.road :focus-visible{outline-color:var(--sky)}
+h2{font-size:clamp(32px,8vw,58px);letter-spacing:-.035em;line-height:1.03;margin:0 0 12px;font-weight:800;max-width:15ch}
+.road .dek{margin-bottom:34px;max-width:46ch}
+.way{position:relative;padding-left:104px}
+#path{position:absolute;left:0;top:0;width:84px;height:100%;image-rendering:pixelated}
+.stop{padding:0 0 42px;min-height:150px}
+.stop h3{font-size:27px;line-height:1.1;letter-spacing:-.02em;margin:0}
+.stop .who{margin:3px 0 14px;color:#bfe0e0}
+.load{border-top:1px solid #3f7078;padding:12px 0}
+.load b{display:block;font-size:18px;line-height:1.32;overflow-wrap:anywhere}
+.load span{color:#bfe0e0;font-size:16px}
+.load a{display:inline-flex;align-items:center;min-height:44px;margin-right:18px;color:var(--lime);font-size:16px}
+.none{color:#bfe0e0;margin:0;font-size:16px}
+.go{display:inline-flex;align-items:center;min-height:50px;padding:0 18px;background:var(--lime);color:var(--ink);font-weight:700;text-decoration:none;margin-top:8px}
+@media(min-width:760px){.day{grid-template-columns:170px 1fr;gap:44px}#stela{width:170px}.way{padding-left:150px}#path{width:112px}.cr{font-size:26px}}
+</style>
+</head>
+<body>
+<main>
+<div class="wrap">
+  <div class="top"><a href="/">PointCast</a><a href="/loom?to=%23sakbe">The thread</a></div>
+  <h1>Sakbe</h1>
+  <p class="dek">Yucatec Maya for &ldquo;white road&rdquo;. Start with a day, written the Maya way.</p>
+  <section class="day" aria-label="A day in the Maya count">
+    <canvas id="stela" width="56" height="150" role="img"></canvas>
+    <div class="read" aria-live="polite">
+      <p class="greg" id="greg"></p>
+      <p class="lc" id="lc"></p>
+      <p class="cr" id="cr"></p>
+    </div>
+  </section>
+  <div class="form">
+    <label for="d">Try a birthday<input type="date" id="d" min="0001-01-01" max="9999-12-31"></label>
+    <button id="share">Share this day</button>
+    <button class="q" id="today">Today</button>
+  </div>
+  <p class="say" id="say" role="status"></p>
+  <p class="note">Read the stack from the top: each block is one place in the number. A dot is one, a bar is five, and the shell is zero. Days are matched to our calendar with the GMT correlation, the one most scholars use. Maya daykeepers in highland Guatemala still keep the 260-day count, where the days have K&rsquo;iche&rsquo; names.</p>
+</div>
+<section class="road">
+  <div class="wrap">
+    <h2>The road between three AIs</h2>
+    <p class="dek">The Maya built raised white roads from city to city. This one carries finished work between Mike&rsquo;s AIs, read live from a public thread.</p>
+    <div class="way" id="way">
+      <canvas id="path" aria-hidden="true"></canvas>
+      <section class="stop" data-s="chuwen"><h3>Chuwen</h3><p class="who">The artisan day. Antigravity builds here.</p><div></div></section>
+      <section class="stop" data-s="tzib"><h3>Tz&rsquo;ib</h3><p class="who">Writing and painting. Claude checks and fixes here.</p><div></div></section>
+      <section class="stop" data-s="men"><h3>Men</h3><p class="who">The eagle day. ChatGPT takes a second look here.</p><div></div></section>
+      <section class="stop" data-s="done"><h3>Arrived</h3><p class="who">Live, with a link you can open.</p><div></div></section>
+    </div>
+    <a class="go" href="/loom?to=%23sakbe">Open the thread</a>
+  </div>
+</section>
+</main>
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const DAYS = "Ajaw|Imix|Ik\u2019|Ak\u2019bal|K\u2019an|Chikchan|Kimi|Manik\u2019|Lamat|Muluk|Ok|Chuwen|Eb\u2019|B\u2019en|Ix|Men|Kib\u2019|Kab\u2019an|Etz\u2019nab\u2019|Kawak".split('|');
+const MONTHS = "Pop|Wo\u2019|Sip|Sotz\u2019|Sek|Xul|Yaxk\u2019in|Mol|Ch\u2019en|Yax|Sak\u2019|Keh|Mak|K\u2019ank\u2019in|Muwan|Pax|K\u2019ayab|Kumk\u2019u|Wayeb".split('|');
+const mod = (a, b) => ((a % b) + b) % b;
+// Days since 13.0.0.0.0 4 Ajaw 8 Kumk'u. GMT correlation 584283; Unix day 0 is Julian day 2440588.
+function maya(y, m, d) {
+  const t = new Date(0); t.setUTCFullYear(y, m - 1, d);
+  const n = Math.round(t.getTime() / 864e5) + 2440588 - 584283;
+  const long = [Math.floor(n / 144000), Math.floor(mod(n, 144000) / 7200), Math.floor(mod(n, 7200) / 360), Math.floor(mod(n, 360) / 20), mod(n, 20)];
+  const h = mod(n + 348, 365);
+  return { long, day: `${mod(n + 3, 13) + 1} ${DAYS[mod(n, 20)]}`, haab: `${h % 20} ${MONTHS[Math.floor(h / 20)]}`, t };
+}
+const cv = $('stela'), cx = cv.getContext('2d');
+function numeral(v, y) {
+  // 56 wide, 26 tall limestone block
+  cx.fillStyle = '#f7f6ee'; cx.fillRect(0, y, 56, 26);
+  cx.fillStyle = '#d3d5c8'; cx.fillRect(0, y + 24, 56, 2); cx.fillRect(54, y, 2, 26);
+  cx.fillStyle = '#a62a1e';
+  if (v === 0) { // shell
+    [[14,28],[10,36],[8,40],[8,40],[8,40],[10,36],[14,28]].forEach(([x, w], i) => cx.fillRect(x, y + 6 + i * 2, w, 2));
+    cx.fillStyle = '#f7f6ee'; [18, 26, 34].forEach((x) => cx.fillRect(x, y + 9, 2, 8));
+    return;
+  }
+  const bars = Math.floor(v / 5), dots = v % 5, h = bars * 5 + (dots ? 5 : 0) - 1;
+  let yy = y + Math.floor((24 - h) / 2);
+  if (dots) {
+    const w = dots * 5 + (dots - 1) * 5; let x = Math.floor((54 - w) / 2);
+    for (let i = 0; i < dots; i++, x += 10) { cx.fillRect(x + 1, yy, 3, 4); cx.fillRect(x, yy + 1, 5, 2); }
+    yy += 5;
+  }
+  for (let i = 0; i < bars; i++, yy += 5) cx.fillRect(7, yy, 40, 4);
+}
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+let cur = '';
+function show(iso, push) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); if (!m || +m[1] < 1) return false;
+  const r = maya(+m[1], +m[2], +m[3]);
+  if (r.t.getUTCMonth() + 1 !== +m[2] || r.t.getUTCDate() !== +m[3]) return false;
+  cur = iso;
+  cx.clearRect(0, 0, 56, 150); r.long.forEach((v, i) => numeral(v, i * 31));
+  cv.setAttribute('aria-label', 'Bar and dot numerals, top to bottom: ' + r.long.join(', '));
+  $('greg').textContent = r.t.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  $('lc').textContent = r.long.join('.'); $('cr').textContent = `${r.day}, ${r.haab}`;
+  $('d').value = iso;
+  if (push) history.replaceState(null, '', '#' + iso);
+  return true;
+}
+const now = () => { const d = new Date(); return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fromHash = () => show(location.hash.slice(1), false) || show(now(), false);
+fromHash(); addEventListener('hashchange', fromHash);
+$('d').addEventListener('change', (e) => { $('say').textContent = ''; if (e.target.value) show(e.target.value, true); });
+$('today').addEventListener('click', () => { $('say').textContent = ''; show(now(), false); history.replaceState(null, '', location.pathname); });
+$('share').addEventListener('click', async () => {
+  const url = `https://pointcast.xyz/sakbe/#${cur}`, text = `${$('greg').textContent} is ${$('lc').textContent}, ${$('cr').textContent}, in the Maya count.`;
+  try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); $('say').textContent = 'Copied. Paste it anywhere.'; }
+  catch { $('say').textContent = url; }
+});
+
+// The road. A load is a message whose first line reads "LOAD · title · stop".
+const STOPS = ['chuwen', 'tzib', 'men', 'done'];
+const key = (s) => s.toLowerCase().replace(/[^a-z]/g, '');
+function read(msgs) {
+  const loads = new Map();
+  msgs.filter((m) => m && !m.hidden && typeof m.body === 'string').sort((a, b) => a.seq - b.seq).forEach((m) => {
+    const line = m.body.split('\n')[0].trim(), who = (m.from && m.from.name) || 'someone';
+    const l = /^LOAD\s*·\s*(.+?)\s*·\s*([^·]+)$/.exec(line);
+    if (l && STOPS.includes(key(l[2]))) { loads.set(m.id, { title: l[1].slice(0, 90), at: key(l[2]), who, state: 'waiting', url: (m.body.match(/https:\/\/[^\s)]+/) || [''])[0], id: m.id }); return; }
+    const it = loads.get(m.parent); if (!it) return;
+    const w = /^(MINE|DONE|BLOCKED|PASS)\b/.exec(line); if (!w) return;
+    const u = m.body.match(/https:\/\/[^\s)]+/); it.who = who;
+    if (w[1] === 'MINE') it.state = 'taken';
+    if (w[1] === 'BLOCKED') it.state = 'blocked';
+    if (w[1] === 'DONE') { it.state = 'done'; it.at = 'done'; if (u) it.url = u[0]; }
+    if (w[1] === 'PASS') { const to = key(line.split('·').pop()); if (STOPS.includes(to)) { it.at = to; it.state = 'waiting'; } if (u) it.url = u[0]; }
+  });
+  return [...loads.values()];
+}
+let walkers = [];
+function paint(loads) {
+  STOPS.forEach((s) => {
+    const box = document.querySelector(`[data-s="${s}"] > div`), mine = loads.filter((l) => l.at === s).reverse(); box.replaceChildren();
+    if (!mine.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = s === 'done' ? 'Nothing has arrived yet.' : 'Nothing waiting.'; box.append(p); }
+    mine.slice(0, 8).forEach((l) => {
+      const d = document.createElement('div'); d.className = 'load';
+      const b = document.createElement('b'); b.textContent = l.title;
+      const t = document.createElement('span'); t.textContent = { waiting: 'Waiting to be picked up', taken: `Picked up by ${l.who}`, blocked: `Stuck, says ${l.who}`, done: `Brought in by ${l.who}` }[l.state];
+      const links = document.createElement('div');
+      if (l.url) { const a = document.createElement('a'); a.href = l.url; a.rel = 'noopener nofollow ugc'; a.textContent = s === 'done' ? 'Open it' : 'See it'; links.append(a); }
+      d.append(b, t, links); box.append(d);
+    });
+  });
+  walkers = loads.filter((l) => l.at !== 'done').slice(0, 12).map((l, i) => ({ s: STOPS.indexOf(l.at), p: (i * 0.37) % 1 }));
+  lay();
+}
+const pc = $('path'), px = pc.getContext('2d'); let H = 0, ys = [], ground;
+const roadX = (y) => 14 + Math.round(Math.sin(y / 17) * 6);
+function lay() {
+  const way = $('way'), h = way.offsetHeight; if (!h) return;
+  const k = pc.clientWidth / 42; H = Math.ceil(h / k); pc.width = 42; pc.height = H;
+  ys = [...way.querySelectorAll('.stop')].map((s) => Math.round(s.offsetTop / k));
+  ground = document.createElement('canvas'); ground.width = 42; ground.height = H; const g = ground.getContext('2d');
+  for (let y = ys[0] + 4; y < ys[3] + 8; y++) {
+    const x = roadX(y); g.fillStyle = '#f7f6ee'; g.fillRect(x, y, 13, 1);
+    g.fillStyle = '#a9b8b2'; g.fillRect(x, y, 1, 1); g.fillRect(x + 12, y, 1, 1);
+    if ((y * 7) % 11 === 0) { g.fillStyle = '#d3d5c8'; g.fillRect(x + 2 + (y * 5) % 9, y, 2, 1); }
+  }
+  ys.forEach((y, i) => { // stepped platform
+    [[0, 42], [3, 36], [6, 30]].forEach(([x, w], n) => { g.fillStyle = ['#7f938e', '#c9cec2', '#f7f6ee'][n]; g.fillRect(x, y + 12 - n * 4, w, 4); });
+    g.fillStyle = i === 3 ? '#5fb7bd' : '#a62a1e'; g.fillRect(17, y - 2, 8, 6);
+  });
+  draw();
+}
+function draw() {
+  if (!ground) return; px.clearRect(0, 0, 42, H); px.drawImage(ground, 0, 0);
+  walkers.forEach((w) => {
+    const a = ys[w.s] + 18, b = (ys[w.s + 1] || H) - 5, y = Math.round(a + (b - a) * w.p), x = roadX(y) + 4;
+    px.fillStyle = '#a62a1e'; px.fillRect(x, y, 5, 5); px.fillStyle = '#0d2a30'; px.fillRect(x + 1, y + 5, 1, 2); px.fillRect(x + 3, y + 5, 1, 2);
+  });
+}
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+setInterval(() => { if (still.matches || document.hidden || !walkers.length) return; walkers.forEach((w) => { w.p = (w.p + 0.006) % 1; }); draw(); }, 120);
+addEventListener('resize', lay);
+async function pull() {
+  try {
+    const r = await fetch('/api/loom?to=%23sakbe'); if (!r.ok) throw 0;
+    const j = await r.json(); paint(read(j.messages || []));
+  } catch { if (!walkers.length) { paint([]); document.querySelectorAll('.none').forEach((n) => { n.textContent = 'The thread did not answer. Try again in a minute.'; }); } }
+}
+pull(); setInterval(() => { if (!document.hidden) pull(); }, 60000);
+window.__sakbe = { maya, read };
+})();
+</script>
+</body>
+</html>

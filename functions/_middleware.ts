@@ -20,11 +20,14 @@ import { readSessionFromRequest, type AuthEnv } from './api/auth/session';
 import { hasDirectorDeskAccess } from '../src/lib/director-access';
 import { POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT } from '../src/lib/auth/session-bridge-script';
 import { withStaticAudioRange } from '../src/lib/server/static-audio-range';
+import { FILMS, sliceFilm } from '../src/lib/server/film-slices';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_CANONICAL, HOME_SHARE_TITLE, HOME_SHARE_DESCRIPTION, HOME_SHARE_WIDTH, HOME_SHARE_HEIGHT, homeShareEditionForDate } from '../src/lib/home-share-editions.mjs';
+import { isEtherTidesPlayer, etherTidesResponse } from './_lib/ether-tides-player';
 import { loomShareResponse } from './_lib/loom-share';
 import { planUnfurl, unfurlWords } from '../src/lib/unfurl/plan.mjs';
 import { isQuietUesStudyPath } from '../src/lib/ues-living-study-boundaries.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
+import { isNoindexPath } from '../src/lib/seo-rules.mjs';
 import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
 
@@ -239,6 +242,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
   }
 
+  // Six isolated NFT players only. No account, visit or unfurl transforms.
+  if ((isGet || request.method === 'HEAD') && url.pathname.startsWith('/nouns-money/ether-tides/play/')
+      && isEtherTidesPlayer(url.pathname)) {
+    return etherTidesResponse(await next(), isGet);
+  }
+
   // Rainy Sunday is an anonymous, local-first exhibition. Leave its static
   // HTML and JSON untouched: no account bridge, ad transforms or visit writes.
   if ((isGet || request.method === 'HEAD') && isRainySundayPath(url.pathname)) {
@@ -254,7 +263,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
 
   // Museum shorthand must resolve before the generic directory rewrite.
-  if ((isGet || request.method === 'HEAD') && /^\/(atari|bbs)\/?$/.test(url.pathname)) {
+  if ((isGet || request.method === 'HEAD') && /^\/bbs\/?$/.test(url.pathname)) {
     const target = new URL('/atari-bbs/', url.origin);
     target.search = url.search;
     return Response.redirect(target.toString(), 301);
@@ -319,10 +328,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
   if (url.pathname === '/el-segundo-motors/') return next();
 
-  // The prayer site (public/pray/) links relatively (./fire/, ./bell/), so its
-  // rooms must be served at their slash URLs. The generic rewrite below keeps
-  // the no-slash address in the URL bar, which breaks those links; redirect.
-  if ((isGet || request.method === 'HEAD') && ['/pray', '/pray/fire', '/pray/bell', '/pray/sit'].includes(url.pathname)) {
+  // These static pages use directory-relative assets and links. The generic
+  // rewrite keeps the slashless address in the browser, breaking those URLs.
+  if ((isGet || request.method === 'HEAD') && [
+    '/pray', '/pray/fire', '/pray/bell', '/pray/sit', '/pray/good-fortune', '/pray/rooms',
+    '/pray/good-fortune/collection', '/pray/pocket-prayers', '/pray/sea-glass',
+    '/pray/sky-mint', '/pray/town-blessings', '/pray/town-blessings/record', '/pray/year',
+    '/shortwave/by-ear/side-b', '/shortwave/club', '/shortwave/club/xe',
+    '/shortwave/yo', '/shortwave/park-radio', '/froggos',
+    '/froggos/crush', '/froggos/clash', '/froggos/pondware', '/froggos/choir', '/froggos/play', '/froggos/pond-radio',
+    '/froggos/after-midnight', '/froggos/play-all-day', '/chain/posters', '/chain/posters/froggos-all',
+    '/chain/posters/pocket-prayers', '/chain/posters/yoga-club', '/chain/posters/yoga-club/prop-room', '/nouns-money/ether-tides',
+    '/loom/humans', '/shortwave/by-ear',
+    '/micro-club', '/froggos/el-segundo', '/soup',
+  ].includes(url.pathname)) {
     const target = new URL(url.pathname + '/', url.origin);
     target.search = url.search;
     return Response.redirect(target.toString(), 301);
@@ -330,7 +349,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
   // Independent paper rooms omit visit logging, session injection and global
   // HTML transforms. Neighboring routes retain their existing behavior.
-  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/'];
+  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/stretch/', '/pray/giant-flame/', '/pray/garden/', '/pray/garden/koi/', '/pray/garden/rain/', '/pray/garden/train/', '/pray/garden/moon/', '/pray/garden/flame/', '/pray/lotus/', '/pray/open/', '/pray/eighty-four/', '/pray/tune-up/', '/pray/moon/', '/pray/108/', '/pray/sun/', '/pray/films/'];
   if (isGet || request.method === 'HEAD') {
     for (const room of paperRooms) {
       if ([room.slice(0, -1), room.slice(0, -1) + '.html', room + 'index', room + 'index.html'].includes(url.pathname)) {
@@ -341,6 +360,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
   }
   if (paperRooms.includes(url.pathname)) return next();
+  // Films the prayer site plays itself. Pages hands a file over whole; an iPhone takes a film in slices.
+  const film = isGet || request.method === 'HEAD' ? FILMS.get(url.pathname) : undefined;
+  if (film) {
+    const assets = (env as unknown as { ASSETS: { fetch: (r: Request) => Promise<Response> } }).ASSETS;
+    return sliceFilm(request, await assets.fetch(new Request(new URL(film.file, url.origin).toString(), request)), film.bytes);
+  }
 
   // Noticeboard reads stay quiet after existing host/canonical redirects.
   // Exact aliases resolve before directory rewriting; resident /agents/* routes
@@ -363,6 +388,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // the circle. Hand them straight to functions/light/c/[[path]].ts so the
   // path is never logged as a visit or written into an unfurl-card URL.
   if (url.pathname.startsWith('/light/c/')) return next();
+  // Tell-two links carry three people's names and bring their own card
+  // (functions/two/[[path]].ts). Same reason: no visit log, no rewriting.
+  if (url.pathname.startsWith('/two/')) return next();
+  // Business card links (functions/printer/[[path]].ts): the same, for one name.
+  if (url.pathname.startsWith('/printer/')) return next();
+  // Links to one desk (functions/d/[[path]].ts) bring their own card too.
+  if (url.pathname.startsWith('/d/')) return next();
 
   // Generic trailing-slash rewrite — applies to ANY path that
   //   • is a GET asking for HTML
@@ -602,11 +634,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       // Clone headers so we can add the X-Agent-Mode signal.
       const headers = new Headers(transformed.headers);
       headers.set('X-Agent-Mode', `stripped · ${type}`);
-      // Respect a noindex the route set itself (e.g. thin Loom topic pages).
+      // Preserve route directives and apply the same exclusions as the sitemaps.
+      if (!headers.has('X-Robots-Tag') && isNoindexPath(url.pathname)) {
+        headers.set('X-Robots-Tag', 'noindex');
+      }
       const routeSetRobots = headers.has('X-Robots-Tag');
       if (!routeSetRobots) headers.set('X-Robots-Tag', 'index, follow');
-      // Cache: same body per UA-class, safe to cache briefly at CDN.
-      if (url.pathname !== '/' && !routeSetRobots) headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      // Never relax an existing cache policy or mark a cookie response public.
+      if (url.pathname !== '/' && !routeSetRobots && !headers.has('Cache-Control') && !headers.has('Set-Cookie')) {
+        headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      }
       return new Response(transformed.body, {
         status: transformed.status,
         statusText: transformed.statusText,

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drum · a press toy on PointCast</title>
+<meta name="description" content="A soft drum kit for your thumb. Every tap is a real beat on the PointCast drum.">
+<link rel="canonical" href="https://pointcast.xyz/toys/drum/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Drum · a press toy on PointCast">
+<meta property="og:description" content="A soft drum kit for your thumb. Every tap is a real beat on the PointCast drum.">
+<meta property="og:url" content="https://pointcast.xyz/toys/drum/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/drum.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Drum · a press toy on PointCast">
+<meta name="twitter:description" content="A soft drum kit for your thumb. Every tap is a real beat on the PointCast drum.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/drum.jpg">
+<meta name="theme-color" content="#f8ead9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. The drum is also at <a href="/drum">pointcast.xyz/drum</a>.</noscript></main>
+<script src="/drum.js" data-app="toys-drum" data-kind="standalone" data-sound="false" defer></script>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+const toy = createToy({
+  id: 'drum', title: 'Drum', hint: 'Every tap is a beat on the PointCast drum.',
+  palette: { day: { bg: '#f8ead9', bg2: '#efd3b8', ink: '#3b1d12', accent: '#e4572e' }, night: { bg: '#2a1620', bg2: '#150a10', accent: '#ff7a4d' } }
+});
+
+// One big drum with the Drum's own Noun on the skin, and eight pads round it.
+const centre = toy.add({ label: 'Big drum', r: 1.38, h: 0.62, color: '#d5d7e1', face: '/toys/art/nouns/253.svg', pixel: true, latch: false, voice: 'kick', buzz: 14 });
+const PADS = [['tom', 0, '#e4572e'], ['hat', 0, '#f2b63c'], ['tom', 2, '#d1495b'], ['snare', 0, '#f6e7c8'], ['tom', 4, '#e4572e'], ['hat', 0, '#f2b63c'], ['tom', 6, '#d1495b'], ['snare', 0, '#f6e7c8']];
+PADS.forEach(([voice, note, color], i) => {
+  const a = (i / PADS.length) * Math.PI * 2 - Math.PI / 2;
+  toy.add({ label: voice === 'tom' ? 'Tom ' + (note / 2 + 1) : voice === 'hat' ? 'Hi-hat' : 'Snare', x: Math.cos(a) * 2.42, z: Math.sin(a) * 2.42, r: 0.74, color, latch: false, voice, note });
+});
+
+// Register: each press is queued on the shared counter by /drum.js, which batches and sends them.
+const fmt = (n) => n.toLocaleString('en-US');
+let total = null, mine = toy.store.get('mine', 0), session = 0;
+const STEPS = [8, 16, 32, 64, 128, 256, 512, 1024];
+function paint(note) {
+  toy.setStatus((total === null ? 'You: ' + fmt(mine) : fmt(total) + ' beats on the drum · you ' + fmt(mine)) + (note ? ' · ' + note : ''));
+  const next = STEPS.find((s) => s > session) || STEPS[STEPS.length - 1], prev = STEPS[STEPS.indexOf(next) - 1] || 0;
+  toy.setPips(Math.round(8 * (session - prev) / (next - prev)), 8);
+}
+toy.on('press', () => {
+  if (window.PointCastDrum) window.PointCastDrum.beat(1, { app: 'toys-drum', kind: 'standalone' }, { sound: false });
+  mine++; session++; if (total !== null) total++;
+  toy.store.set('mine', mine);
+  if (STEPS.includes(session)) { toy.sound.play('chime'); toy.say(session + ' beats. Keep going.'); toy.burst(centre, 12); }
+  paint();
+});
+
+// Listen: when the counter moves and it was not us, someone else is drumming. The big drum answers.
+async function listen() {
+  if (document.hidden || !window.PointCastDrum) return;
+  const t = await window.PointCastDrum.total();
+  if (typeof t !== 'number') return;
+  if (total !== null && t > total) { toy.pulse(centre, 0.16); paint('+' + fmt(t - total) + ' from somewhere else'); total = t; return; }
+  total = Math.max(total || 0, t); paint();
+}
+window.addEventListener('pointcast:drum', (e) => { if (e.detail && e.detail.globalTotal > (total || 0)) { total = e.detail.globalTotal; paint(); } });
+paint(); toy.ready();
+window.addEventListener('load', () => { listen(); setInterval(listen, 8000); });
+</script>
+</body>
+</html>

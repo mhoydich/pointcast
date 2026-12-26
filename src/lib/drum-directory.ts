@@ -341,6 +341,22 @@ export const DRUM_DIRECTORY_ENTRIES: readonly DrumDirectoryEntry[] = [
     tags: ["Nouns", "agents", "league"],
   },
   {
+    slug: "office-band",
+    name: "The Office Band",
+    path: "/office-band",
+    chapter: "together",
+    eyebrow: "EIGHT NOUNS / ONE CLOTH",
+    description:
+      "Eight whole Nouns play a trash can, a stapler, a paperclip, a pencil, a mug, a phone, a fax machine, and a vending machine from a sixteen-step time card.",
+    fieldNote:
+      "A beat is one line of text on the Loom, and the page weaves it into a band of cloth. Tempo dyes the thread. People and bots add to the same piece.",
+    players: "1–many",
+    duration: "One bar at a time",
+    controls: "Tap / drag / keys 1–8",
+    accent: "#ffc845",
+    tags: ["sequencer", "Loom", "bots"],
+  },
+  {
     slug: "drum-room-v2",
     name: "Drum Party V2",
     path: "/drum-room-v2",

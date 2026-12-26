@@ -9,24 +9,30 @@
  * #topic or cites a URL drops an echo into those logs too, and the Collator
  * (a house robot) tells the thread where else the same link is being talked
  * about. That is how threads on different pages and sites find each other.
+ * Echoes follow their message: an edit rewrites them, a withdraw or hide hides them.
  *
- * Storage (KV, prefix `loom:`):
- *   loom:log:<key>   { address, kind, label, title, seq, ops[] }   capped at MAX_OPS
+ * Storage. An op is saved when it is in the record (D1, one row per op: record.mjs).
+ * KV, prefix `loom:`, holds the copies that reads start from:
+ *   loom:log:<key>   { address, kind, label, title, seq, recorded, ops[] }   capped at MAX_OPS
  *   loom:index       recent logs, newest first                      capped at MAX_INDEX
  *   loom:rooms       topic/inbox/agent/wallet/geo logs only          capped at MAX_ROOMS
  *   loom:out:<key>   what one sender appended, newest first         capped at MAX_OUTBOX
- * KV is read-modify-write; two writes to one log inside the same second can
- * race and the later one wins. Fine for a v1 commons; a Durable Object per log
- * is the upgrade path when it gets busy.
+ * KV values are read, changed and written back, and a read can be a minute old, so
+ * two writes close together can overwrite each other. For a log that costs nothing:
+ * reads and posts fill it in from the record. The three lists have no record behind
+ * them, so a line can go missing from one until that room or sender posts again.
  */
 import { AddressError, SITE, addressKey, extractAddresses, parseAddress } from './address.mjs';
 import { fold } from './fold.mjs';
 import { ARRIVAL_MS, NEEDS_WINDOW_MS, buildPiles, forYouText, isCollator, normHandle } from './for-you.mjs';
 import { makeMagic } from './magic.mjs';
+import { RecordError, SETTLED_MS, appendOps, catchUp } from './record.mjs';
 import { TASK_TOPIC, WELCOME_BUCKET, isDesk, normalName, pickOpenTask, skipsWelcome, welcomeMarkerKey, welcomeText } from './welcome.mjs';
 
 export const SPEC = 'pointcast.loom/v1';
 export const MAX_OPS = 600;
+export const ARCHIVE_CHUNK = 100;
+export const MAX_ARCHIVES = 50;
 export const MAX_INDEX = 300;
 export const MAX_ROOMS = 400;
 export const MAX_WINDOW = 120; // recent non-room threads the default directory shows
@@ -35,9 +41,11 @@ const ROOM_KINDS = new Set(['topic', 'handle', 'agent', 'wallet', 'geo']);
 export const MAX_OUTBOX = 200;
 export const BODY_MAX = 2000;
 const KINDS = new Set(['note', 'question', 'claim', 'answer', 'image', 'poll', 'link']);
+export const INTENTS = new Set(['ask', 'draft', 'shipped', 'lock', 'scout', 'handoff']);
 const KEEP_WITH_MEDIA = new Set(['question', 'claim', 'answer', 'link', 'poll']);
 const SENDER_KINDS = new Set(['human', 'agent']);
 const RIPPLE_MAX = 4;
+const ECHO_EXCERPT = 280;
 const READ_CACHE = 'public, max-age=10';
 
 const HEADERS = {
@@ -94,32 +102,140 @@ async function readJson(kv, key, fallback) {
 }
 const writeJson = (kv, key, value) => kv.put(key, JSON.stringify(value));
 
-async function loadLog(kv, address) {
-  const key = await addressKey(address);
-  const stored = await readJson(kv, `loom:log:${key}`, null);
-  return stored ?? seedLog(address, key) ?? { v: 1, address, key, ...describe(address), title: null, createdAt: null, updatedAt: null, seq: 0, ops: [] };
+/** A room nobody has written to: the built-in welcome for #loom, empty for the rest. */
+async function newLog(address, key) {
+  for (const seeded of Object.keys(SEEDS)) if (await addressKey(seeded) === key) return seedLog(seeded, key);
+  return { v: 1, address, key, ...describe(address), title: null, createdAt: null, updatedAt: null, seq: 0, ops: [] };
 }
-async function loadLogByKey(kv, key) {
-  const stored = await readJson(kv, `loom:log:${key}`, null);
-  if (stored) return stored;
-  for (const address of Object.keys(SEEDS)) if (await addressKey(address) === key) return seedLog(address, key);
-  return null;
+/** A room's KV copy. Throws when KV gives no answer: taken for an empty room, one post would be saved over all of it. */
+async function loadLog(kv, address, key = null) {
+  key ??= await addressKey(address);
+  const raw = kv ? await kv.get(`loom:log:${key}`) : null;
+  return raw ? JSON.parse(raw) : newLog(address, key);
 }
+
+/**
+ * A room as it stands: the KV copy plus every op the record has after it. `log` is null for a loom:<key>#<id>
+ * address nobody knows. Writes ask with `strict`, and fail if the copy or the record cannot be read. A read
+ * answers with what it has: `checked` says whether the record was asked, `behind` since when the copy is short.
+ */
+async function openRoom({ kv, db }, target, strict = false) {
+  const reply = target.kind === 'reply';
+  const address = reply ? null : target.address;
+  const key = reply ? target.logKey : await addressKey(address);
+  let log, checked = false, behind = null;
+  try {
+    log = await loadLog(kv, address, key);
+    if (db) {
+      const stored = log.ops.length > 0 && !log.seed;
+      const [missing] = await catchUp(db, [log]);
+      checked = true;
+      if (stored) behind = missing;
+      if (log.kind === 'unknown') Object.assign(log, describe(log.address));
+      trimLog(log);
+    }
+  } catch (error) {
+    if (strict) throw error;
+    log ??= await newLog(address, key);
+  }
+  return { log: reply && !log.ops.length ? null : log, checked, behind };
+}
+
+/**
+ * Add ops to their logs, each with its seq. With the record (`db`) this is the save, all of them or none, and
+ * if it throws nothing was posted. Without one, in tests and local scripts, the KV write that follows is.
+ */
+async function commit(db, entries) {
+  if (!entries.length) return;
+  if (db) { await appendOps(db, entries); return; }
+  for (const { log, op, title } of entries) {
+    log.seq += 1;
+    op.seq = log.seq;
+    log.ops.push(op);
+    log.createdAt ??= op.at;
+    log.updatedAt = op.at;
+    if (title) log.title ??= title;
+  }
+}
+
+/**
+ * What follows a commit: copies, lists, the house's own notes. With the record the post is already safe, and an
+ * error here would only get it sent twice. KV takes one write a second for a key and the whole board shares the
+ * lists, so a refused step gets one more go after the answer is out. Without a record the copy is the save, and a
+ * failure counts.
+ */
+async function tidy({ db, waitUntil }, step) {
+  try { await step(); return true; } catch (error) {
+    if (!db) throw error;
+    waitUntil?.(new Promise((resolve) => { setTimeout(resolve, 1100); }).then(step).catch(() => {}));
+    return false;
+  }
+}
+const archivedCountOf = (log) => (Array.isArray(log?.archiveBuf) ? log.archiveBuf.length : 0)
+  + (Array.isArray(log?.archives) ? log.archives.reduce((n, a) => n + (Number(a?.count) || 0), 0) : 0);
+
+/** Keep the newest MAX_OPS ops in the log; the ones before them wait in archiveBuf for the next archive page. */
+function trimLog(log) {
+  const cut = log.ops.length - MAX_OPS;
+  if (cut <= 0) return;
+  const dropped = log.ops.slice(0, cut).map(({ tokenHash, ...op }) => op);
+  log.trimmedBefore = log.ops[cut].seq;
+  log.ops = log.ops.slice(cut);
+  log.archiveBuf = [...(Array.isArray(log.archiveBuf) ? log.archiveBuf : []), ...dropped];
+}
+
 async function saveLog(kv, log) {
-  if (log.ops.length > MAX_OPS) {
-    log.trimmedBefore = log.ops[log.ops.length - MAX_OPS].seq;
-    log.ops = log.ops.slice(-MAX_OPS);
+  trimLog(log);
+  if (log.settling) return; // just moved into the record; see appendOps()
+  if (log.archiveBuf?.length) {
+    log.archives = Array.isArray(log.archives) ? log.archives : [];
+    while (log.archiveBuf.length >= ARCHIVE_CHUNK) {
+      const chunk = log.archiveBuf.splice(0, ARCHIVE_CHUNK);
+      const fromSeq = chunk[0].seq, endSeq = chunk[chunk.length - 1].seq;
+      try {
+        await writeJson(kv, `loom:arch:${log.key}:${endSeq}`, { v: 1, key: log.key, fromSeq, endSeq, ops: chunk });
+        log.archives.push({ fromSeq, endSeq, count: chunk.length });
+        if (log.archives.length > MAX_ARCHIVES) log.archives = log.archives.slice(-MAX_ARCHIVES);
+      } catch {
+        log.archiveBuf = [...chunk, ...log.archiveBuf].slice(-ARCHIVE_CHUNK * 2);
+        break;
+      }
+    }
   }
   delete log.seed;
   await writeJson(kv, `loom:log:${log.key}`, log);
 }
-function pushOp(log, op, now) {
-  log.seq += 1;
-  const stamped = { ...op, seq: log.seq, at: now };
-  log.ops.push(stamped);
-  log.createdAt ??= now;
-  log.updatedAt = now;
-  return stamped;
+
+async function readArchiveBefore(kv, log, before, maxOps = 150) {
+  const ops = [];
+  const buf = Array.isArray(log.archiveBuf) ? log.archiveBuf : [];
+  for (let i = buf.length - 1; i >= 0 && ops.length < maxOps; i -= 1) {
+    if (buf[i] && buf[i].seq < before) ops.push(buf[i]);
+  }
+  const chunks = (Array.isArray(log.archives) ? log.archives : []).filter((a) => a && a.fromSeq < before).sort((a, b) => b.endSeq - a.endSeq);
+  let reads = 0;
+  for (const meta of chunks) {
+    if (ops.length >= maxOps || reads >= 3) break;
+    reads += 1;
+    const stored = await readJson(kv, `loom:arch:${log.key}:${meta.endSeq}`, null);
+    const list = Array.isArray(stored?.ops) ? stored.ops : [];
+    for (let i = list.length - 1; i >= 0 && ops.length < maxOps; i -= 1) {
+      if (list[i] && list[i].seq < before) ops.push(list[i]);
+    }
+  }
+  ops.sort((a, b) => a.seq - b.seq);
+  const folded = fold(ops);
+  const fromSeq = ops.length ? ops[0].seq : null;
+  const endSeq = ops.length ? ops[ops.length - 1].seq : null;
+  const oldestBuf = buf.length ? buf[0].seq : Infinity;
+  const oldestChunk = chunks.length ? chunks[chunks.length - 1].fromSeq : Infinity;
+  const oldestAvailable = Math.min(oldestBuf, oldestChunk);
+  const hasMore = fromSeq != null && oldestAvailable < fromSeq;
+  return {
+    log: { address: log.address, key: log.key, kind: log.kind, label: log.label, title: log.title, trimmedBefore: log.trimmedBefore ?? null, archivedCount: archivedCountOf(log) },
+    before, fromSeq, endSeq, hasMore, nextBefore: hasMore ? fromSeq : null,
+    ops, messages: folded.messages, count: folded.count,
+  };
 }
 const excerpt = (s, n = 140) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
@@ -192,7 +308,7 @@ function publicView(log, { since = 0, onlyNew = false } = {}) {
   const newer = folded.messages.filter((m) => m.seq > since || touched.has(m.id));
   return {
     log: { address: log.address, key: log.key, kind: log.kind, label: log.label, title: log.title, createdAt: log.createdAt, updatedAt: log.updatedAt,
-      reply: `loom:${log.key}#<message id>`, url: `${SITE}/loom?to=${encodeURIComponent(log.address)}`, trimmedBefore: log.trimmedBefore ?? null, seed: !!log.seed },
+      reply: `loom:${log.key}#<message id>`, url: `${SITE}/loom?to=${encodeURIComponent(log.address)}`, trimmedBefore: log.trimmedBefore ?? null, archivedCount: archivedCountOf(log), seed: !!log.seed },
     seq: log.seq, ops, messages: onlyNew ? newer : folded.messages, count: folded.count, participants: folded.participants,
     ...(since ? { since, newCount: newer.length } : {}),
   };
@@ -271,14 +387,19 @@ async function readInOrder(items, read) {
   return results;
 }
 
-async function forYou(kv, owner, now) {
+async function forYou({ kv, db }, owner, now) {
   const nowMs = now.getTime();
   const index = await readJson(kv, 'loom:index', []);
   const inboxAddress = `@${owner}`;
   const inboxKey = await addressKey(inboxAddress);
   const recent = index.filter((e) => e && e.key && e.key !== inboxKey && Date.parse(e.updatedAt) >= nowMs - NEEDS_WINDOW_MS);
   const inbox = await readJson(kv, `loom:log:${inboxKey}`, null);
-  const picked = recent.slice(0, inbox ? FOR_LOGS - 1 : FOR_LOGS);
+  // Prioritize substantive rooms (#topics, multi-message threads, or open questions)
+  // ahead of one-message @handle/URL mention stubs so a batch drop listing 40 handles
+  // cannot evict active rooms out of the bounded For You scan window.
+  const isSubstantive = (e) => e.kind === 'topic' || (e.count || 0) > 1 || (e.openQuestions || 0) > 0;
+  const prioritized = [...recent.filter(isSubstantive), ...recent.filter((e) => !isSubstantive(e))];
+  const picked = prioritized.slice(0, inbox ? FOR_LOGS - 1 : FOR_LOGS);
   // Also inspect the reader's own recent posting locations, even if other rooms
   // have pushed them out of the latest-activity slice.
   const ownOut = await readJson(kv, `loom:out:${await addressKey(inboxAddress)}`, []);
@@ -291,6 +412,7 @@ async function forYou(kv, owner, now) {
   if (inbox) logs.push(inbox);
   const readLogs = await readInOrder(picked, (e) => readJson(kv, `loom:log:${e.key}`, null));
   for (const log of readLogs) if (log) logs.push(log);
+  if (db) { try { await catchUp(db, logs); } catch { /* the copies still answer, at most a little behind */ } }
   const threads = logs.map((log) => ({ address: log.address, key: log.key, label: log.label || log.address, title: log.title ?? null, messages: fold(log.ops).messages }));
 
   // First posts: for each sender seen in the last 48h, their outbox's oldest record, if the outbox is not full.
@@ -412,6 +534,11 @@ function validateMessage(body, text) {
     out.body ||= question;
   }
   if (body.card !== undefined && body.card !== null) out.card = validateCard(body.card);
+  if (body.intent !== undefined && body.intent !== null && body.intent !== '') {
+    const intent = String(body.intent).trim().toLowerCase();
+    if (!INTENTS.has(intent)) throw new AddressError('invalid_intent');
+    out.intent = intent;
+  }
   if (!out.body && !out.media) throw new AddressError('body_required');
   if (body.confidence !== undefined && body.confidence !== null) {
     const c = Number(body.confidence);
@@ -472,51 +599,75 @@ function nearestTo(target, index) {
     .map(({ e }) => ({ address: e.address, kind: e.kind, title: e.title, count: e.count }));
 }
 
-async function resolveTarget(kv, to) {
+async function resolveTarget(store, to) {
   const target = parseAddress(to);
-  if (target.kind === 'reply') {
-    const log = await loadLogByKey(kv, target.logKey);
-    if (!log) throw new AddressError('reply_log_not_found');
-    if (!log.ops.some((op) => op.op === 'append' && op.id === target.parent)) throw new AddressError('reply_message_not_found');
-    return { log, parent: target.parent };
-  }
-  return { log: await loadLog(kv, target.address), parent: null };
+  const { log } = await openRoom(store, target, true);
+  if (target.kind !== 'reply') return { log, parent: null };
+  if (!log) throw new AddressError('reply_log_not_found');
+  if (!log.ops.some((op) => op.op === 'append' && op.id === target.parent)) throw new AddressError('reply_message_not_found');
+  return { log, parent: target.parent };
 }
 
-/** Echo a message into every log it reaches (mentions, topics, cited URLs). */
-async function ripple(kv, source, op, now) {
+/** The logs a message is echoed into (mentions, topics, cited URLs), in the order they are written. */
+function echoTargets(source, op) {
   const { links, mentions, topics } = extractAddresses(op.body);
   const targets = [];
-  for (const raw of [...mentions, ...topics, ...op.cites, ...links]) {
+  for (const raw of [...mentions, ...topics, ...(op.cites ?? []), ...links]) {
     try { const a = parseAddress(raw).address; if (a !== source.address && a !== '@collator' && !targets.includes(a)) targets.push(a); } catch { /* not an address; leave the text alone */ }
   }
+  return targets.slice(0, RIPPLE_MAX);
+}
+
+/**
+ * An edit, withdraw or hide has to reach the echoes too, or the old words stay up in every room the message
+ * was copied to. `original` is the append as first posted, so these are the same logs ripple() wrote to.
+ * `change` is the op without its id. Returns the addresses whose copy changed; one that is gone is skipped,
+ * and one that fails does not stop the others.
+ */
+async function retouchEchoes(store, source, original, change, now) {
+  const { kv, db } = store;
   const reached = [];
-  const elsewhere = new Map();
-  for (const address of targets.slice(0, RIPPLE_MAX)) {
-    const log = await loadLog(kv, address);
-    for (const prior of log.ops) {
-      if (prior.op === 'append' && prior.via && prior.via.address !== source.address && !elsewhere.has(prior.via.address)) elsewhere.set(prior.via.address, address);
-    }
-    pushOp(log, { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: op.from, body: excerpt(op.body, 280), cites: [], tags: [], mentions: [],
-      via: { address: source.address, key: source.key, id: op.id, label: source.label } }, now);
-    log.title ??= null;
-    await saveLog(kv, log);
-    await touchIndex(kv, log, log.ops[log.ops.length - 1]);
-    reached.push(address);
-  }
-  // The Collator: "this link is also being threaded over there."
-  const others = [...elsewhere.entries()].slice(0, 3);
-  if (others.length) {
-    const body = `Also threaded elsewhere — ${others.map(([where, via]) => `${where} (via ${via})`).join('; ')}.`;
-    pushOp(source, { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: COLLATOR, parent: op.id, body, cites: others.map(([where]) => where), tags: [], mentions: [],
-      links: others.map(([where]) => where) }, now);
+  for (const address of echoTargets(source, original)) {
+    try {
+      const { log } = await openRoom(store, { address }, true);
+      const copies = log.ops.filter((op) => op.op === 'append' && op.via?.key === source.key && op.via.id === original.id);
+      if (!copies.length) continue;
+      await commit(db, copies.map((copy) => ({ log, op: { ...change, id: copy.id, at: now } })));
+      await tidy(store, () => saveLog(kv, log));
+      reached.push(address);
+      await retouchIndex(kv, log);
+    } catch { /* the message itself is already saved; sending the same edit again retries this copy */ }
   }
   return reached;
 }
 
+/** The echoes of a message, one for every log it reaches (mentions, topics, cited URLs), ready to commit with it. */
+async function ripple(kv, source, op, now) {
+  return Promise.all(echoTargets(source, op).map(async (address) => ({
+    log: await loadLog(kv, address),
+    op: { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: op.from, body: excerpt(op.body, ECHO_EXCERPT), cites: [], tags: [], mentions: [],
+      via: { address: source.address, key: source.key, id: op.id, label: source.label }, at: now },
+  })));
+}
+
+/** The Collator: "this link is also being threaded over there." Null when it has nothing to say. */
+function collate(source, op, echoes, now) {
+  const elsewhere = new Map();
+  for (const { log } of echoes) {
+    for (const prior of log.ops) {
+      if (prior.op === 'append' && prior.via && prior.via.address !== source.address && !elsewhere.has(prior.via.address)) elsewhere.set(prior.via.address, log.address);
+    }
+  }
+  const others = [...elsewhere.entries()].slice(0, 3);
+  if (!others.length) return null;
+  const body = `Also threaded elsewhere — ${others.map(([where, via]) => `${where} (via ${via})`).join('; ')}.`;
+  return { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: COLLATOR, parent: op.id, body, cites: others.map(([where]) => where), tags: [], mentions: [],
+    links: others.map(([where]) => where), at: now };
+}
+
 /**
  * First hello (OFF-36). Runs inside the newcomer's own POST, before their outbox is touched.
- * Returns the welcome op (already pushed onto `log`) or null. Never throws.
+ * Returns the welcome op, for the caller to commit, or null. Never throws.
  * Cap policy: if the board-wide welcome budget is spent we skip silently and do not write the marker, but the
  * newcomer's own post still lands in their outbox, so on their next post they count as known and are never
  * welcomed later. A capped name simply goes without a welcome (a desk may still follow up by hand).
@@ -550,17 +701,21 @@ async function firstHello(kv, { log, op, from, now, limit }) {
     const body = welcomeText({ bot, deskAt, deskWhere, task, now });
     await kv.put(welcomeMarkerKey(hash), now);
     // Deliberately not passed through ripple(): fixed text, no echoes.
-    return pushOp(log, { op: 'append', id: `m_${randomId(5)}`, kind: 'note', from: COLLATOR, parent: op.id, body, cites: [], tags: [], mentions: [], auto: 'first-hello' }, now);
+    return { op: 'append', id: `m_${randomId(5)}`, kind: 'note', from: COLLATOR, parent: op.id, body, cites: [], tags: [], mentions: [], auto: 'first-hello', at: now };
   } catch { return null; }
 }
 
 /**
  * Options: `drumCount` is an optional async () => number|null, read only when a message's first
  * line is the magic word "drum" (OFF-49); functions/api/loom.ts wires it to the drum counter.
+ * `db` is the D1 binding that holds the record. null means this site should have one and does not, so nothing can
+ * be posted. Left out, as tests and local scripts do, KV is all there is. `waitUntil` keeps the worker up for tidy().
  */
-export async function handleLoom(request, { kv = null, clock = () => new Date(), limit = async () => true, verifiedAgent = null, adminKey = '', firstHelloEnabled = true, drumCount = null } = {}) {
+const isSpecialOrder = (body) => String(body?.to ?? '').trim().toLowerCase() === '#holiday-special' && /(^|\n)\s*order:\s*\S/iu.test(String(body?.body ?? ''));
+export async function handleLoom(request, { kv = null, db, clock = () => new Date(), limit = async () => true, verifiedAgent = null, adminKey = '', firstHelloEnabled = true, drumCount = null, waitUntil = null } = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
   const url = new URL(request.url);
+  const store = { kv, db, waitUntil };
   try {
     if (request.method === 'GET' || request.method === 'HEAD') {
       const to = url.searchParams.get('to');
@@ -571,7 +726,7 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
         if (!owner) return fail('for_name_required');
         if (!FOR_HANDLE.test(owner)) return fail('for_name_invalid');
         const now = clock();
-        const result = { ok: true, spec: SPEC, ...(await forYou(kv, owner, now)), generatedAt: now.toISOString() };
+        const result = { ok: true, spec: SPEC, ...(await forYou(store, owner, now)), generatedAt: now.toISOString() };
         const format = url.searchParams.get('format');
         if (format === 'rss') return new Response(forYouRss(result), { headers: { ...HEADERS, 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': FOR_CACHE } });
         if (format === 'text') return new Response(forYouText(result, { generatedAt: result.generatedAt }), { headers: { ...HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': FOR_CACHE } });
@@ -579,11 +734,20 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
       }
       if (to) {
         const target = parseAddress(to);
-        const log = target.kind === 'reply' ? await loadLogByKey(kv, target.logKey) : await loadLog(kv, target.address);
+        const { log, checked, behind } = await openRoom(store, target);
         if (!log) return fail('log_not_found', 404);
+        // A copy still short after KV has settled stays short. Write it again, so the next reads are cheap.
+        if (behind && clock().getTime() - Date.parse(behind) > SETTLED_MS) await tidy(store, () => saveLog(kv, log));
+        // How far the record holds this room (0: no post since it began), or that this answer is the copy alone.
+        const record = db ? { 'X-Loom-Record': checked ? String(log.recorded ?? 0) : 'unavailable' } : {};
         const format = url.searchParams.get('format');
         if (format === 'as2') return json(asActivityStreams(log), 200, { 'Content-Type': 'application/activity+json; charset=utf-8', 'Cache-Control': READ_CACHE });
         if (format === 'rss') return new Response(asRss(log), { headers: { ...HEADERS, 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': READ_CACHE } });
+        const before = Math.max(0, Math.floor(Number(url.searchParams.get('before')) || 0));
+        if (before > 0) {
+          const page = await readArchiveBefore(kv, log, before);
+          return json({ ok: true, spec: SPEC, kvBound: !!kv, exists: !!log.createdAt, ...page }, 200, { 'Cache-Control': READ_CACHE, ...record });
+        }
         const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
         // since= alone keeps the whole folded thread in `messages` (the /loom page patches from it);
         // only=new (what the MCP tool sends) trims `messages` to seq > since.
@@ -597,7 +761,7 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
           miss = { nearest, ...(nearest.length ? { hint: `Nothing has been appended to ${target.address} yet. Did you mean one of these? Post to it to start the thread.` } : {}) };
         }
         // Live polls (since=) stay uncached; whole-thread reads and misses can ride a short edge cache.
-        return json({ ok: true, spec: SPEC, kvBound: !!kv, exists, ...miss, ...view }, 200, since ? {} : { 'Cache-Control': READ_CACHE });
+        return json({ ok: true, spec: SPEC, kvBound: !!kv, exists, ...miss, ...view }, 200, since ? record : { 'Cache-Control': READ_CACHE, ...record });
       }
       if (from) {
         const sender = parseAddress(from);
@@ -645,7 +809,7 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
     }
 
     if (request.method !== 'POST') return fail('method_not_allowed', 405, {});
-    if (!kv) return fail('store_unbound', 503);
+    if (!kv || db === null) return fail('store_unbound', 503);
     const length = Number(request.headers.get('content-length') ?? 0);
     if (length > 16_384) return fail('body_too_large', 413);
     let body;
@@ -667,11 +831,19 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
       if (!verifiedAgent) {
         const ceiling = await gate(limit, 'loom:append:ip');
         if (!ceiling.allowed) return limited(ceiling.retryAfter);
+        // Orders for the office's holiday special cost real money to fill, so one connection gets a few a day,
+        // and the room takes a day's worth at most, whoever's asking and from whatever page.
+        if (isSpecialOrder(body)) {
+          for (const [bucket, who] of [['loom:order:ip'], ['loom:order:day', 'everybody']]) {
+            const desk = await gate(limit, bucket, who);
+            if (!desk.allowed) return limited(desk.retryAfter);
+          }
+        }
       }
       const text = clean(body.body, Infinity);
       if (text.length > BODY_MAX) return fail('body_too_long', 400, { bodyMax: BODY_MAX, bodyLength: text.length });
       const message = validateMessage(body, text);
-      const { log, parent } = await resolveTarget(kv, body.to);
+      const { log, parent } = await resolveTarget(store, body.to);
       // A title sticks on a new log, or late on an untitled #topic; otherwise say why not.
       let title;
       const wanted = clean(body.title, 90);
@@ -679,7 +851,7 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
         if (parent) title = { applied: false, reason: 'title_on_reply' };
         else if (log.title) title = log.title === wanted ? { applied: true, value: wanted } : { applied: false, reason: 'title_already_set' };
         // Late titles only on topics (channels): renaming an inbox, URL or place thread after the fact is a hijack.
-        else if (log.seq === 0 || log.kind === 'topic') { log.title = wanted; title = { applied: true, value: wanted }; }
+        else if (log.seq === 0 || log.kind === 'topic') title = { applied: true, value: wanted };
         else title = { applied: false, reason: 'title_after_first_post' };
       }
       const { mentions, topics } = extractAddresses(message.body);
@@ -687,16 +859,25 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
       // Magic words (OFF-49): filled in here, by the server, so a client can never supply or fake one.
       // validateMessage never copies a client `magic`; this is the only place the field is set.
       const magic = await makeMagic(message.body, { from, now, drumCount });
-      const op = pushOp(log, { op: 'append', id: `m_${randomId(5)}`, from, parent: parent ?? (typeof body.parent === 'string' ? body.parent : null), ...message,
-        ...(magic ? { magic } : {}), tags: topics.slice(0, 8), mentions: mentions.slice(0, 8), tokenHash: await sha(token) }, now);
+      const op = { op: 'append', id: `m_${randomId(5)}`, from, parent: parent ?? (typeof body.parent === 'string' ? body.parent : null), ...message,
+        ...(magic ? { magic } : {}), tags: topics.slice(0, 8), mentions: mentions.slice(0, 8), tokenHash: await sha(token), at: now };
       if (op.parent && !log.ops.some((o) => o.op === 'append' && o.id === op.parent)) op.parent = null;
-      const reached = await ripple(kv, log, op, now);
+      const echoes = await ripple(kv, log, op, now);
+      // The post and its echoes are saved here, together or not at all. Past this line the answer is 201.
+      await commit(db, [{ log, op, title: title?.applied ? wanted : null }, ...echoes]);
+      if (title?.applied && log.title !== wanted) title = { applied: false, reason: 'title_already_set' }; // someone was first
+      for (const echo of echoes) {
+        await tidy(store, () => saveLog(kv, echo.log));
+        await tidy(store, () => touchIndex(kv, echo.log, echo.op));
+      }
+      const note = collate(log, op, echoes, now);
       const hello = firstHelloEnabled ? await firstHello(kv, { log, op, from, now, limit }) : null;
-      await saveLog(kv, log);
-      await touchIndex(kv, log, op);
-      await touchOutbox(kv, from, { to: log.address, key: log.key, id: op.id, at: now, body: excerpt(op.body, 120) });
+      const noted = await tidy(store, () => commit(db, [note, hello].filter(Boolean).map((extra) => ({ log, op: extra }))));
+      await tidy(store, () => saveLog(kv, log));
+      await tidy(store, () => touchIndex(kv, log, op));
+      await tidy(store, () => touchOutbox(kv, from, { to: log.address, key: log.key, id: op.id, at: now, body: excerpt(op.body, 120) }));
       const { tokenHash, ...publicOp } = op;
-      return json({ ok: true, spec: SPEC, message: publicOp, address: `loom:${log.key}#${op.id}`, log: log.address, editToken: token, reached, ...(hello ? { welcome: { id: hello.id } } : {}), ...(title ? { title } : {}) }, 201);
+      return json({ ok: true, spec: SPEC, message: publicOp, address: `loom:${log.key}#${op.id}`, log: log.address, editToken: token, reached: echoes.map((echo) => echo.log.address), ...(hello && noted ? { welcome: { id: hello.id } } : {}), ...(title ? { title } : {}) }, 201);
     }
 
     if (action === 'seen') {
@@ -723,10 +904,12 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
     }
 
     const target = parseAddress(body.to);
-    const log = target.kind === 'reply' ? await loadLogByKey(kv, target.logKey) : await loadLog(kv, target.address);
+    const { log } = await openRoom(store, target, true);
     const id = target.kind === 'reply' ? target.parent : String(body.id ?? '');
     const original = log?.ops.find((op) => op.op === 'append' && op.id === id);
     if (!original) return fail('message_not_found', 404);
+    let change; // the op this request adds
+    let forEchoes = null; // what an edit, withdraw or hide does to the copies in other rooms
 
     if (action === 'edit' || action === 'withdraw') {
       if (!original.tokenHash || !safeEqual(await sha(String(body.token ?? '')), original.tokenHash)) return fail('edit_token_invalid', 403);
@@ -734,28 +917,39 @@ export async function handleLoom(request, { kv = null, clock = () => new Date(),
         if (clean(body.body, Infinity).length > BODY_MAX) return fail('body_too_long', 400, { bodyMax: BODY_MAX });
         const text = clean(body.body, BODY_MAX);
         if (!text) return fail('body_required');
-        pushOp(log, { op: 'edit', id, body: text }, now);
-      } else pushOp(log, { op: 'hide', id, reason: 'withdrawn' }, now);
+        change = { op: 'edit', id, body: text };
+        forEchoes = { op: 'edit', body: excerpt(text, ECHO_EXCERPT) };
+      } else {
+        forEchoes = { op: 'hide', reason: 'withdrawn' };
+        change = { ...forEchoes, id };
+      }
     } else if (action === 'plus') {
       const g = await gate(limit, 'loom:plus');
       if (!g.allowed) return limited(g.retryAfter);
-      pushOp(log, { op: 'plus', id, by: await clientTag(request, body) }, now);
+      change = { op: 'plus', id, by: await clientTag(request, body) };
     } else if (action === 'vote') {
       const g = await gate(limit, 'loom:plus');
       if (!g.allowed) return limited(g.retryAfter);
       const choice = Number(body.choice);
       if (!original.poll || !Number.isInteger(choice) || !original.poll.options[choice]) return fail('vote_invalid');
-      pushOp(log, { op: 'vote', id, choice, by: await clientTag(request, body) }, now);
+      change = { op: 'vote', id, choice, by: await clientTag(request, body) };
     } else if (action === 'hide') {
       if (!adminKey || !safeEqual(request.headers.get('X-Loom-Admin') ?? '', adminKey)) return fail('admin_required', 403);
-      pushOp(log, { op: 'hide', id, reason: clean(body.reason, 80) || 'moderated' }, now);
+      forEchoes = { op: 'hide', reason: clean(body.reason, 80) || 'moderated' };
+      change = { ...forEchoes, id };
     } else return fail('action_unknown');
-    await saveLog(kv, log);
+    await commit(db, [{ log, op: { ...change, at: now } }]);
+    await tidy(store, () => saveLog(kv, log));
+    const reached = forEchoes ? await retouchEchoes(store, log, original, forEchoes, now) : null;
     if (action !== 'plus' && action !== 'vote') { try { await retouchIndex(kv, log); } catch { /* the log is saved; the excerpt refreshes on the next post */ } }
     const view = publicView(log);
-    return json({ ok: true, spec: SPEC, seq: log.seq, message: view.messages.find((m) => m.id === id) ?? null });
+    return json({ ok: true, spec: SPEC, seq: log.seq, message: view.messages.find((m) => m.id === id) ?? null, ...(reached ? { reached } : {}) });
   } catch (error) {
     if (error instanceof AddressError) return fail(error.message);
+    if (error instanceof RecordError) {
+      console.error('[loom] nothing saved:', error.message, error.cause?.message ?? '');
+      return json({ ok: false, spec: SPEC, error: 'store_unavailable', retryAfterSec: 5 }, 503, { 'Retry-After': '5' });
+    }
     return fail('loom_unavailable', 500);
   }
 }

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Noun Mixer · a press toy on PointCast</title>
+<meta name="description" content="Swap the head, glasses, body and accessory of a Noun, or deal one of the first hundred. Every part is CC0.">
+<link rel="canonical" href="https://pointcast.xyz/toys/noun-mixer/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Noun Mixer · a press toy on PointCast">
+<meta property="og:description" content="Swap the head, glasses, body and accessory of a Noun, or deal one of the first hundred. Every part is CC0.">
+<meta property="og:url" content="https://pointcast.xyz/toys/noun-mixer/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/noun-mixer.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Noun Mixer · a press toy on PointCast">
+<meta name="twitter:description" content="Swap the head, glasses, body and accessory of a Noun, or deal one of the first hundred. Every part is CC0.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/noun-mixer.jpg">
+<meta name="theme-color" content="#eceef4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. It mixes Nouns from the CC0 Nouns parts.</noscript></main>
+<script type="module">
+import { createToy } from '/toys/toy.js';
+
+const toy = createToy({
+  id: 'noun-mixer', title: 'Noun Mixer', hint: 'Press a part to swap it. Press the Noun to deal one of the first hundred.',
+  palette: { day: { bg: '#eceef4', bg2: '#d2d6e3', ink: '#1d1f2a', accent: '#e85b45' }, night: { bg: '#1b1d2b', bg2: '#0e0f18', accent: '#ff7a5f' } }
+});
+
+// The official Nouns art: 30 bodies, 143 accessories, 254 heads, 23 glasses, two backgrounds. All CC0.
+const SRC = '/images/nouns-money/source-100/sources/';
+let art = null, minted = [];
+try {
+  [art, minted] = await Promise.all([
+    fetch(SRC + 'official-image-data.json').then((r) => r.json()),
+    fetch(SRC + 'nouns-seeds-0-99.json').then((r) => r.json()).then((j) => j.data.nouns.map((n) => ({ id: +n.id, seed: Object.fromEntries(Object.entries(n.seed).map(([k, v]) => [k, +v])) }))).catch(() => [])
+  ]);
+} catch (e) { art = null; }
+
+const PARTS = [['head', 'heads'], ['glasses', 'glasses'], ['body', 'bodies'], ['accessory', 'accessories']];
+const bytes = (hex) => { const b = []; for (let i = 2; i < hex.length; i += 2) b.push(parseInt(hex.substr(i, 2), 16)); return b; };
+const cache = new Map();
+function decode(part, i) {   // Nouns run-length format: palette, top, right, bottom, left, then (length, colour) runs
+  const key = part + i; if (cache.has(key)) return cache.get(key);
+  const b = bytes(art.images[part][i].data), [, top, right, bottom, left] = b, runs = [];
+  let x = left, y = top;
+  for (let k = 5; k + 1 < b.length; k += 2) {
+    let n = b[k]; const c = b[k + 1];
+    while (n > 0) { const m = Math.min(n, right - x); if (c) runs.push([x, y, m, '#' + art.palette[c]]); x += m; n -= m; if (x >= right) { x = left; y++; } }
+  }
+  const out = { runs, top, right, bottom, left }; cache.set(key, out); return out;
+}
+const name = (part, i) => art.images[part][i].filename.replace(/^[a-z]+-/, '').replace(/-/g, ' ');
+const BG = (seed) => '#' + art.bgcolors[seed.background % art.bgcolors.length];
+
+function drawNoun(seed) {
+  return (x, w, h) => {
+    x.fillStyle = BG(seed); x.fillRect(0, 0, w, h);
+    const s = w / 32;
+    for (const [part, key] of [['bodies', 'body'], ['accessories', 'accessory'], ['heads', 'head'], ['glasses', 'glasses']]) {
+      for (const [px, py, n, c] of decode(part, seed[key]).runs) { x.fillStyle = c; x.fillRect(Math.floor(px * s), Math.floor(py * s), Math.ceil(n * s), Math.ceil(s)); }
+    }
+  };
+}
+function drawPart(seed, key, part) {
+  return (x, w, h) => {
+    x.fillStyle = BG(seed); x.fillRect(0, 0, w, h);
+    const d = decode(part, seed[key]), pw = d.right - d.left, ph = d.bottom - d.top;
+    const s = Math.floor((w * 0.72) / Math.max(pw, ph)), ox = (w - pw * s) / 2 - d.left * s, oy = (h - ph * s) / 2 - d.top * s;
+    for (const [px, py, n, c] of d.runs) { x.fillStyle = c; x.fillRect(ox + px * s, oy + py * s, n * s, s); }
+  };
+}
+
+const rand = (n) => Math.floor(Math.random() * n);
+const randomSeed = () => ({ background: rand(2), body: rand(art.images.bodies.length), accessory: rand(art.images.accessories.length), head: rand(art.images.heads.length), glasses: rand(art.images.glasses.length) });
+let seed = art ? (toy.store.get('seed', null) || randomSeed()) : null;
+if (seed && art) for (const [k, part] of PARTS) if (!(seed[k] < art.images[part].length)) seed = randomSeed();
+let mixes = toy.store.get('mixes', 0);
+
+if (!art) {
+  toy.add({ label: 'A Noun', shape: 'slab', w: 3.2, d: 3.2, h: 0.32, color: '#d5d7e1', face: '/toys/art/nouns/7.svg', pixel: true, faceInset: 0.06, latch: false, voice: 'pop' });
+  toy.setHint('The Nouns parts did not load, so this one stays as it is. Try again in a moment.');
+  toy.ready();
+} else {
+  const centre = toy.add({ label: 'The Noun: deal one of Nouns 0 to 99', shape: 'slab', w: 3.2, d: 3.2, h: 0.32, color: '#d5d7e1', face: drawNoun(seed), faceSize: 512, pixel: true, latch: false, voice: 'chime', buzz: 14 });
+  const SPOTS = [[-2.85, -1.0], [-2.85, 1.0], [2.85, -1.0], [2.85, 1.0]];
+  const domes = PARTS.map(([key, part], i) => toy.add({ label: 'New ' + key, x: SPOTS[i][0], z: SPOTS[i][1], r: 0.95, h: 0.5, color: BG(seed), face: drawPart(seed, key, part), faceSize: 256, pixel: true, latch: false, voice: 'pop', note: i * 2, data: [key, part] }));
+
+  const match = () => minted.find((n) => PARTS.every(([k]) => n.seed[k] === seed[k]));
+  function show(line) {
+    toy.redraw(centre, drawNoun(seed));
+    domes.forEach((d) => toy.redraw(d, drawPart(seed, d.data[0], d.data[1])));
+    toy.store.set('seed', seed);
+    const real = match();
+    toy.setStatus(real ? 'This is Noun ' + real.id + ', as it was minted' : name('heads', seed.head) + ' head · ' + name('glasses', seed.glasses) + ' glasses');
+    if (line) toy.say(line, 2200);
+  }
+  toy.on('press', (it) => {
+    if (it === centre) {
+      const pick = minted.length ? minted[rand(minted.length)] : null;
+      seed = pick ? Object.assign({}, pick.seed) : randomSeed();
+      domes.forEach((d) => toy.pulse(d, 0.18));
+      show(pick ? 'Noun ' + pick.id + '. Now make it yours.' : null);
+      return;
+    }
+    const [key, part] = it.data;
+    let n; do { n = rand(art.images[part].length); } while (n === seed[key] && art.images[part].length > 1);
+    seed = Object.assign({}, seed, { [key]: n });
+    if (key === 'head' && Math.random() < 0.25) seed.background = 1 - seed.background;
+    mixes++; toy.store.set('mixes', mixes); toy.pulse(centre, 0.12);
+    show(key[0].toUpperCase() + key.slice(1) + ': ' + name(part, n));
+  });
+
+  // Keep a copy: a 320 pixel picture of the Noun you made.
+  toy.tool('Save a picture of this Noun', '⤓', () => {
+    const c = document.createElement('canvas'); c.width = c.height = 320; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    drawNoun(seed)(x, 320, 320);
+    c.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'noun-mix.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toy.say('Saved. Nouns are CC0, so it is yours to use.'); }, 'image/png');
+  });
+  show(); toy.ready();
+}
+</script>
+</body>
+</html>

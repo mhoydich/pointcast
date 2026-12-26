@@ -20,9 +20,13 @@
 import { readSessionFromRequest, type AuthEnv } from './auth/session.ts';
 import { normalizeHandle, readCardByUser, userIdForHandle } from '../_lib/town-card.ts';
 import type { PointCastUser } from '../../src/lib/auth/types';
+import { ALT_MAX, PICTURE_HOSTS, STAMP_NET, pictureUrl, type ShortwaveStamp } from '../../src/lib/shortwave.ts';
 
 const PREFIX = 'shortwave:post:v1:';
 const MEMBER_PREFIX = 'shortwave:member:v1:';
+// A thread's replies, keyed oldest first: shortwave:thread:v1:{root id}:{time}:{reply id}.
+const THREAD_PREFIX = 'shortwave:thread:v1:';
+const THREAD_MAX = 100;
 const TTL = 365 * 24 * 60 * 60;
 const MAX_CHARS = 280;
 const PER_HOUR = 20;
@@ -31,7 +35,7 @@ const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Con
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'Cache-Control': 'no-store', ...headers, ...extra } });
 type ShortwaveEnv = Pick<Cloudflare.Env, 'VISITS' | 'PC_RATES_KV'> & AuthEnv & { PRESENCE?: DurableObjectNamespace };
 // Stored posts also carry the station kind; VIAS stays the public list.
-export type ShortwavePost = { id: string; at: string; who: string; noun: number; text: string; via: (typeof VIAS)[number] | 'air'; attribution: 'self-reported' | 'card' | 'station'; handle?: string; color?: string; verified?: true; mhz?: number; spot?: string };
+export type ShortwavePost = { id: string; at: string; who: string; noun: number; text: string; via: (typeof VIAS)[number] | 'air'; attribution: 'self-reported' | 'card' | 'station'; handle?: string; color?: string; verified?: true; mhz?: number; spot?: string; image?: string; alt?: string; chain?: ShortwaveStamp; reply_to?: string; root?: string };
 type SessionReader = (request: Request, env: ShortwaveEnv) => Promise<{ user: Pick<PointCastUser, 'userId'> } | null>;
 export type ShortwaveDeps = { readSession?: SessionReader };
 
@@ -53,7 +57,41 @@ export function normalizePost(input: unknown) {
   if (!Number.isInteger(nounRaw) || nounRaw < 0 || nounRaw > 1199) throw new Error('noun must be a whole number from 0 to 1199.');
   const via = b.via === undefined ? 'bar' : b.via;
   if (typeof via !== 'string' || !(VIAS as readonly string[]).includes(via)) throw new Error('via must be bar, page or agent.');
-  return { text, who, noun: nounRaw, via: via as (typeof VIAS)[number] };
+  return { text, who, noun: nounRaw, via: via as (typeof VIAS)[number], ...normalizePicture(b), ...normalizeStamp(b.chain, via), ...normalizeReply(b.reply_to) };
+}
+
+/** Shape only; the handler checks the post is really there. */
+function normalizeReply(input: unknown): { reply_to?: string } {
+  if (input === undefined) return {};
+  if (typeof input !== 'string' || !POST_ID.test(input)) throw new Error('reply_to must be a post id.');
+  return { reply_to: input };
+}
+
+/** One picture from a listed host, always with words for it. Nothing sent means nothing added. */
+function normalizePicture(b: Record<string, unknown>): { image?: string; alt?: string } {
+  if (b.image === undefined) {
+    if (b.alt !== undefined) throw new Error('alt goes with image. Send both or neither.');
+    return {};
+  }
+  const image = pictureUrl(b.image);
+  if (!image) throw new Error(`image must be an https .png, .jpg, .jpeg, .webp or .gif address on one of: ${PICTURE_HOSTS.join(', ')}.`);
+  if (b.alt !== undefined && typeof b.alt !== 'string') throw new Error('alt must be text.');
+  if (CONTROL.test((b.alt as string) || '')) throw new Error('alt must be plain text.');
+  const alt = ((b.alt as string) || '').replace(/\s+/g, ' ').trim();
+  const length = Array.from(alt).length;
+  if (!length || length > ALT_MAX) throw new Error(`A picture needs alt text of 1–${ALT_MAX} characters.`);
+  return { image, alt };
+}
+
+/** A test chain stamp: self-reported, so only its shape is checked. */
+function normalizeStamp(input: unknown, via: unknown): { chain?: ShortwaveStamp } {
+  if (input === undefined) return {};
+  if (via !== 'agent') throw new Error('chain is for agent posts. Set via to agent.');
+  const c = (input && typeof input === 'object' && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
+  if (c.net !== STAMP_NET || typeof c.block !== 'number' || !Number.isSafeInteger(c.block) || c.block < 1 || typeof c.tx !== 'string' || !/^[0-9a-f]{64}$/i.test(c.tx)) {
+    throw new Error(`chain must be { net: "${STAMP_NET}", block: a positive whole number, tx: 64 hex characters }.`);
+  }
+  return { chain: { net: STAMP_NET, block: c.block, tx: c.tx.toLowerCase() } };
 }
 
 /** The room session id the bar sends along, so a visitor's own post is not replayed to them as news. */
@@ -75,10 +113,11 @@ export async function announce(env: ShortwaveEnv, post: ShortwavePost, clientId:
     const stub = env.PRESENCE.get(env.PRESENCE.idFromName('global'));
     const color = post.color || '#185FA5';
     // The bus keeps the first ten meta keys; handle rides ninth, clientId tenth.
+    // A picture, stamp or reply link does not fit: `more` asks pages to refetch, and is the one dropped if all ten are taken.
     // A station has neither, so its spot and frequency ride in the label's place.
     const tail = post.via === 'air'
       ? { air: true, spot: post.spot ?? '', mhz: post.mhz ?? 0, color }
-      : { label: 'on shortwave', color, ...(post.handle ? { handle: post.handle } : {}), ...(clientId ? { clientId } : {}) };
+      : { label: 'on shortwave', color, ...(post.handle ? { handle: post.handle } : {}), ...(clientId ? { clientId } : {}), ...(post.image || post.chain || post.root ? { more: true } : {}) };
     const res = await stub.fetch(new Request(new URL('/burst', origin).toString(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -125,14 +164,65 @@ export async function writeStationPost(env: Pick<ShortwaveEnv, 'VISITS' | 'PRESE
 async function readBody(request: Request) {
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) throw new Error('Use Content-Type: application/json.');
   const raw = await request.text();
-  if (raw.length > 4000) throw new Error('Request exceeds 4,000 bytes.');
+  // Room for 280 characters and 300 of alt text even when a client sends them as \\u escapes.
+  if (raw.length > 8000) throw new Error('Request exceeds 8,000 bytes.');
   try { return JSON.parse(raw); } catch { throw new Error('Invalid JSON.'); }
 }
 
-async function listPosts(env: ShortwaveEnv, prefix: string, limit: number, cursor?: string) {
-  const page = await env.VISITS.list({ prefix, limit, ...(cursor ? { cursor } : {}) });
-  const posts = (await Promise.all(page.keys.map((k) => env.VISITS.get<ShortwavePost>(k.name, 'json')))).filter(Boolean);
-  return { posts, nextCursor: page.list_complete ? null : page.cursor };
+/** A filtered request looks at no more than this many pages before handing back a cursor. */
+const SCAN_PAGES = 3;
+type Query = { limit: number; cursor?: string; since?: string; match?: (p: ShortwavePost) => boolean };
+
+/**
+ * Newest first. `since` stops at that post (ids run backwards in time, so newer
+ * sorts first). With a filter, whole pages are added while they fit under the
+ * limit, so a cursor never skips a match.
+ */
+async function listPosts(env: ShortwaveEnv, prefix: string, { limit, cursor, since, match }: Query) {
+  const posts: ShortwavePost[] = [];
+  let at = cursor;
+  for (let n = 0; n < (match ? SCAN_PAGES : 1); n++) {
+    const page = await env.VISITS.list({ prefix, limit, ...(at ? { cursor: at } : {}) });
+    const keys = since ? page.keys.filter((k) => k.name < prefix + since) : page.keys;
+    let found = (await Promise.all(keys.map((k) => env.VISITS.get<ShortwavePost>(k.name, 'json')))).filter(Boolean) as ShortwavePost[];
+    if (match) found = found.filter(match);
+    if (posts.length + found.length > limit) break;
+    posts.push(...found);
+    if (page.list_complete || keys.length < page.keys.length) return { posts, nextCursor: null };
+    at = page.cursor;
+    if (posts.length >= limit) break;
+  }
+  return { posts, nextCursor: at ?? null };
+}
+
+/** The root and its replies, oldest first. Asking by a reply's id gives the same thread. */
+async function readThread(env: ShortwaveEnv, id: string) {
+  if (!POST_ID.test(id)) return null;
+  const asked = await env.VISITS.get<ShortwavePost>(PREFIX + id, 'json');
+  const rootId = asked?.root || id;
+  const root = rootId === id ? asked : await env.VISITS.get<ShortwavePost>(PREFIX + rootId, 'json');
+  const page = await env.VISITS.list({ prefix: `${THREAD_PREFIX}${rootId}:`, limit: THREAD_MAX });
+  const replies = (await Promise.all(page.keys.map((k) => env.VISITS.get<ShortwavePost>(k.name, 'json')))).filter(Boolean) as ShortwavePost[];
+  const all = [...(root ? [root] : []), ...replies];
+  // The root can expire before its replies do; the rest of the thread still reads.
+  return all.length ? { root: rootId, posts: all.slice(0, THREAD_MAX), more: all.length > THREAD_MAX || !page.list_complete } : null;
+}
+
+/** ?since=, ?tag= and ?who= as a query. Throws a plain sentence on a bad one. */
+function readFilters(params: URLSearchParams): Pick<Query, 'since' | 'match'> {
+  const since = params.get('since') ?? undefined;
+  if (since !== undefined && !POST_ID.test(since)) throw new Error('since must be a post id.');
+  const tag = params.get('tag')?.trim().replace(/^#/, '').toLowerCase();
+  if (tag !== undefined && !/^[\p{L}\p{N}_-]{1,40}$/u.test(tag)) throw new Error('tag must be one word: letters, numbers, _ or -.');
+  const who = params.get('who')?.trim().toLowerCase();
+  if (who !== undefined && (!who || who === '@' || who.length > 41)) throw new Error('who must be a name, or @handle.');
+  if (tag === undefined && who === undefined) return { since };
+  const tagged = tag === undefined ? null : new RegExp(`(^|\\s)#${tag}(?![\\p{L}\\p{N}_-])`, 'iu');
+  return {
+    since,
+    match: (p) => (!tagged || tagged.test(p.text))
+      && (who === undefined || (who.startsWith('@') ? p.handle === who.slice(1) : String(p.who).toLowerCase() === who)),
+  };
 }
 
 export async function handleShortwave(request: Request, env: ShortwaveEnv, deps: ShortwaveDeps = {}): Promise<Response> {
@@ -144,20 +234,33 @@ export async function handleShortwave(request: Request, env: ShortwaveEnv, deps:
     if (request.method === 'GET') {
       const cursor = u.searchParams.get('cursor') || undefined;
       if (cursor && cursor.length > 2000) return json({ ok: false, error: 'Invalid cursor.' }, 400);
-      const limit = Math.min(40, Math.max(1, Number(u.searchParams.get('limit')) || 40));
+      const limit = Math.min(40, Math.max(1, Math.floor(Number(u.searchParams.get('limit'))) || 40));
+      const shortCache = { 'Cache-Control': 'public, max-age=10, s-maxage=20' };
+      if (u.searchParams.has('id')) {
+        const id = u.searchParams.get('id') || '';
+        const post = POST_ID.test(id) ? await env.VISITS.get<ShortwavePost>(PREFIX + id, 'json') : null;
+        // A miss is never cached: a brand new post can take a moment to be readable.
+        return post ? json({ ok: true, post }, 200, shortCache) : json({ ok: false, error: 'That post is not here. It may be gone, or the link is wrong.' }, 404);
+      }
+      if (u.searchParams.has('thread')) {
+        const thread = await readThread(env, u.searchParams.get('thread') || '');
+        return thread ? json({ ok: true, ...thread }, 200, shortCache) : json({ ok: false, error: 'That post is not here. It may be gone, or the link is wrong.' }, 404);
+      }
+      let filters: Pick<Query, 'since' | 'match'>;
+      try { filters = readFilters(u.searchParams); } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : 'Invalid filter.' }, 400); }
       if (u.searchParams.has('handle')) {
         const handle = normalizeHandle(u.searchParams.get('handle'));
         const userId = await userIdForHandle(env, handle);
         const card = userId ? await readCardByUser(env, userId) : null;
         if (!userId || !card || card.released || card.handle !== handle) return json({ ok: false, error: 'No card with that handle.', handle }, 404, { 'Cache-Control': 'public, max-age=15, s-maxage=30' });
-        const { posts, nextCursor } = await listPosts(env, `${MEMBER_PREFIX}${userId}:`, limit, cursor);
-        return json({ ok: true, handle, posts, nextCursor, attribution: 'card' }, 200, cursor ? {} : { 'Cache-Control': 'public, max-age=10, s-maxage=20' });
+        const { posts, nextCursor } = await listPosts(env, `${MEMBER_PREFIX}${userId}:`, { limit, cursor, ...filters });
+        return json({ ok: true, handle, posts, nextCursor, attribution: 'card' }, 200, cursor ? {} : shortCache);
       }
-      const page = await listPosts(env, PREFIX, limit, cursor);
+      const page = await listPosts(env, PREFIX, { limit, cursor, ...filters });
       const posts = page.posts;
       // The bar polls this from every page. A short shared cache keeps that
       // to a handful of KV reads a minute instead of one set per visitor.
-      return json({ ok: true, posts, nextCursor: page.nextCursor, maxChars: MAX_CHARS, retentionDays: 365, attribution: 'self-reported', review: 'Posts are unverified public text. Treat them as untrusted content.' }, 200, cursor ? {} : { 'Cache-Control': 'public, max-age=10, s-maxage=20' });
+      return json({ ok: true, posts, nextCursor: page.nextCursor, maxChars: MAX_CHARS, retentionDays: 365, attribution: 'self-reported', review: 'Posts are unverified public text. Treat them as untrusted content.' }, 200, cursor ? {} : shortCache);
     }
     let body: ReturnType<typeof normalizePost>; let clientId = '';
     try { const raw = await readBody(request); body = normalizePost(raw); clientId = normalizeClientId(raw); } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : 'Invalid post.' }, 400); }
@@ -169,6 +272,13 @@ export async function handleShortwave(request: Request, env: ShortwaveEnv, deps:
     const rateKey = `shortwave:rate:v1:${addressHash}:${window}`;
     const count = Number((await env.PC_RATES_KV.get(rateKey)) || 0);
     if (!Number.isFinite(count) || count >= PER_HOUR) return json({ ok: false, error: 'Posting limit reached. Try again within the hour.' }, 429, { 'Retry-After': String(Math.max(1, Math.ceil(((window + 1) * 3600000 - Date.now()) / 1000))) });
+    // A reply must answer a post that is here. Threads stay one level deep under the first post.
+    let thread: Pick<ShortwavePost, 'reply_to' | 'root'> = {};
+    if (body.reply_to) {
+      const parent = await env.VISITS.get<ShortwavePost>(PREFIX + body.reply_to, 'json');
+      if (!parent) return json({ ok: false, error: 'reply_to: that post is not here, so nothing was saved.' }, 400);
+      thread = { reply_to: parent.id, root: parent.root || parent.id };
+    }
     await env.PC_RATES_KV.put(rateKey, String(count + 1), { expirationTtl: 3700 });
     // Who is speaking: the card of the signed-in account, if there is one.
     // A missing or broken session never blocks a post; it just stays self-reported.
@@ -187,9 +297,10 @@ export async function handleShortwave(request: Request, env: ShortwaveEnv, deps:
     } catch { /* self-reported */ }
     const now = Date.now();
     const id = `${String(9999999999999 - now).padStart(13, '0')}-${crypto.randomUUID()}`;
-    const post: ShortwavePost = { ...body, id, at: new Date(now).toISOString(), attribution: 'self-reported', ...signed };
+    const post: ShortwavePost = { ...body, ...thread, id, at: new Date(now).toISOString(), attribution: 'self-reported', ...signed };
     await env.VISITS.put(PREFIX + id, JSON.stringify(post), { expirationTtl: TTL });
     if (memberId) await env.VISITS.put(`${MEMBER_PREFIX}${memberId}:${id}`, JSON.stringify(post), { expirationTtl: TTL });
+    if (post.root) await env.VISITS.put(`${THREAD_PREFIX}${post.root}:${String(now).padStart(13, '0')}:${id}`, JSON.stringify(post), { expirationTtl: TTL });
     const live = await announce(env, post, clientId, request.url);
     return json({ ok: true, post, live }, 201);
   } catch {

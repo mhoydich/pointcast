@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Retro Arcade · 14 Classic Cabinets · PointCast Games</title>
+  <meta name="description" content="Fourteen playable retro arcade cabinets in your browser: Yars' Revenge, Breakout, Arkanoid, Missile Command, Centipede, Asteroids, Tempest, Galaga, Defender, Lunar Lander, Battlezone, Joust, Qix, and Maze Gobbler." />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 16px 14px 48px; background: #08090e; color: #f3f4f8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      border-bottom: 2px solid #262c44; padding-bottom: 16px; margin-bottom: 20px;
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;
+    }
+    .kicker { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #fde047; }
+    h1 { margin: 0; font-size: clamp(24px, 5vw, 38px); letter-spacing: 0.06em; }
+    .sub { margin: 6px 0 0; font-size: 13px; color: #94a3b8; max-width: 620px; }
+    .back-link {
+      min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid #334155;
+      background: #161a2b; color: #f3f4f8; text-decoration: none; font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center;
+    }
+    .back-link:hover { background: #232942; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
+    }
+    .cab {
+      background: #121522; border: 1px solid #262c44; border-radius: 14px; padding: 16px;
+      text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 8px;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .cab:hover { transform: translateY(-2px); border-color: var(--accent, #38bdf8); }
+    .cab-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .year {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); color: var(--accent, #38bdf8); border: 1px solid var(--accent, #38bdf8);
+    }
+    .hi { font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .cab h2 { margin: 0; font-size: 18px; color: var(--accent, #f3f4f8); letter-spacing: 0.04em; }
+    .cab p { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.45; }
+    .play-pill {
+      margin-top: auto; padding-top: 8px; font-size: 12px; font-weight: 700; color: #f3f4f8;
+      display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed #262c44;
+    }
+    footer {
+      margin-top: 28px; padding-top: 16px; border-top: 1px solid #262c44;
+      font-size: 12px; color: #64748b; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <p class="kicker">PointCast Games · 14 Cabinets</p>
+        <h1>RETRO ARCADE</h1>
+        <p class="sub">Zero-dependency HTML5 arcade tributes with Web Audio synths, CRT scanlines, keyboard + phone touch controls, and local high-score saving.</p>
+      </div>
+      <a class="back-link" href="/games/">← ALL POINTCAST GAMES</a>
+    </header>
+
+    <main id="grid" class="grid"></main>
+
+    <footer>
+      <span>14 playable cabinets · Runs completely in your browser</span>
+      <span>High scores saved locally on this device</span>
+    </footer>
+  </div>
+
+  <script>
+  (() => {
+    const CABINETS = [
+      { slug: 'yars-revenge', name: "Yars' Revenge", year: '1982', accent: '#fcd83c', key: 'yars_revenge_high', desc: 'Neutral Zone static shimmer, nibble the Qotile shield, charge & fire the Zorlon Cannon, dodge the Swirl.' },
+      { slug: 'breakout', name: 'Breakout', year: '1976', accent: '#fb8c00', key: 'pc_breakout_high', desc: 'Eight rainbow brick rows, authentic speed escalation on orange and red hits, ceiling paddle shrink.' },
+      { slug: 'arkanoid', name: 'Arkanoid', year: '1986', accent: '#38bdf8', key: 'pc_arkanoid_high', desc: 'Advanced Breakout across 6 stages: silver & gold armor, 7 falling power-up capsules, roaming enemies.' },
+      { slug: 'missile-command', name: 'Missile Command', year: '1980', accent: '#ef4444', key: 'pc_missile_high', desc: 'Defend six cities with three ABM silos against splitting MIRVs, bombers, and smart bombs.' },
+      { slug: 'centipede', name: 'Centipede', year: '1981', accent: '#4ade80', key: 'pc_centipede_high', desc: 'Blast the splitting centipede through a 4-hit mushroom field while dodging spider, flea, and scorpion.' },
+      { slug: 'asteroids', name: 'Asteroids', year: '1979', accent: '#e2e8f0', key: 'pc_asteroids_high', desc: 'Glowing monochrome vectors, Newtonian thrust, Hyperspace jump, UFO saucers, accelerating bass pulse.' },
+      { slug: 'tempest', name: 'Tempest', year: '1981', accent: '#d946ef', key: 'pc_tempest_high', desc: 'Ride the neon 3D vector web rim, blast Flippers and splitting Tankers, fire the Superzapper.' },
+      { slug: 'galaga', name: 'Galaga', year: '1981', accent: '#f43f5e', key: 'pc_galaga_high', desc: 'Diving alien squadrons, 2-hit Boss Galagas, and wingman drops that unlock Dual-Fighter mode.' },
+      { slug: 'defender', name: 'Defender', year: '1981', accent: '#f97316', key: 'pc_defender_high', desc: 'Wrap-around planet scanner, Landers abducting humanoids, mid-air rescues, and Smart Bombs.' },
+      { slug: 'lunar-lander', name: 'Lunar Lander', year: '1979', accent: '#93c5fd', key: '', desc: 'Manage thruster fuel against lunar gravity and touch down softly on 2×, 3×, and 5× mountain pads.' },
+      { slug: 'battlezone', name: 'Battlezone', year: '1980', accent: '#4ade80', key: 'pc_battlezone_high', desc: 'First-person 3D wireframe vector tank combat with radar scope, obstacles, and enemy tanks.' },
+      { slug: 'joust', name: 'Joust', year: '1982', accent: '#f59e0b', key: 'pc_joust_high', desc: 'Flap against gravity on floating platforms, strike buzzard riders from above, and scoop eggs before they hatch.' },
+      { slug: 'qix', name: 'Qix', year: '1981', accent: '#22d3ee', key: '', desc: 'Carve lines into the void to claim 75% of the board while dodging the neon Qix ribbon and patrolling Sparx.' },
+      { slug: 'maze-gobbler', name: 'Maze Gobbler', year: '1980', accent: '#fde047', key: 'pc_gobbler_high', desc: 'Clear the neon maze, grab corner power orbs to turn ghosts blue, and chain 200–1,600 pt combos.' }
+    ];
+
+    const grid = document.getElementById('grid');
+    CABINETS.forEach((c) => {
+      let hi = 0;
+      if (c.key) {
+        try { hi = parseInt(localStorage.getItem(c.key) || '0', 10) || 0; } catch (_) {}
+      }
+      const a = document.createElement('a');
+      a.className = 'cab';
+      a.href = `/games/${c.slug}/`;
+      a.style.setProperty('--accent', c.accent);
+
+      const top = document.createElement('div');
+      top.className = 'cab-top';
+      const yr = document.createElement('span'); yr.className = 'year'; yr.textContent = c.year;
+      const hs = document.createElement('span'); hs.className = 'hi'; hs.textContent = hi > 0 ? `BEST ${hi}` : 'INSERT COIN';
+      top.append(yr, hs);
+
+      const h2 = document.createElement('h2'); h2.textContent = c.name;
+      const p = document.createElement('p'); p.textContent = c.desc;
+      const foot = document.createElement('div'); foot.className = 'play-pill';
+      const s1 = document.createElement('span'); s1.textContent = 'PLAY CABINET';
+      const s2 = document.createElement('span'); s2.textContent = '→';
+      foot.append(s1, s2);
+
+      a.append(top, h2, p, foot);
+      grid.appendChild(a);
+    });
+  })();
+  </script>
+</body>
+</html>

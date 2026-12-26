@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Candles · Pray</title>
+<meta name="description" content="Seven hours of the day, each with candles to light. A flame is passed from one to the one beside it. Nothing is sent.">
+<link rel="canonical" href="https://pointcast.xyz/pray/candles/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Candles · Pray">
+<meta property="og:description" content="Seven hours of the day, each with candles to light. A flame is passed from one to the one beside it. Nothing is sent.">
+<meta property="og:url" content="https://pointcast.xyz/pray/candles/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/candles.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Candles · Pray">
+<meta name="twitter:description" content="Seven hours of the day, each with candles to light. A flame is passed from one to the one beside it. Nothing is sent.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/candles.jpg">
+<meta name="theme-color" content="#1d1530">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/press/book.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<style>.toy{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.toy-title{font:italic 500 34px/1.05 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:-.01em}.toy-hint{font:italic 400 18px/1.35 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;opacity:.92;text-wrap:balance}.toy-status{font:500 11px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase}.toy-tool,.toy-nav{border-radius:6px}.toy-nav a{border-radius:4px}</style>
+</head>
+<body>
+<main id="toy"><noscript>This needs JavaScript. The other toys are at <a href="/toys/">pointcast.xyz/toys</a>.</noscript></main>
+<script src="../pray.js"></script>
+<script type="module">
+/* Candles: nothing is sent. Like the other rooms, the only thing kept is today's date, on this device. */
+import { createToy } from '/toys/toy.js';
+import { createBook } from '/toys/press/book.js';
+const P = window.Pray || window.P || null;
+
+const hour = (bg, bg2, ink, accent) => ({ day: { bg, bg2, ink, accent }, night: { bg, bg2, ink, accent } });   // each hour has its own light, whatever the switch says
+const ring = (n, R, a0 = -Math.PI / 2) => Array.from({ length: n }, (_, i) => ({ x: Math.cos(a0 + i / n * Math.PI * 2) * R, z: Math.sin(a0 + i / n * Math.PI * 2) * R }));
+const row = (n, gap = 1.5) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * gap, z: 0 }));
+const arc = (n, R) => Array.from({ length: n }, (_, i) => { const a = Math.PI * (1.15 + 0.7 * i / (n - 1)); return { x: Math.cos(a) * R, z: Math.sin(a) * R + R * 0.7 }; });
+const HOURS = [
+  ['Before light', 'Light one. Then pass the flame to the one beside it.', row(3), hour('#2a2140', '#120d20', '#f1e6d6', '#ffb469')],
+  ['Dawn', 'For the day that has not asked anything of you yet.', arc(5, 2.6), hour('#f3d9c8', '#e2b6a8', '#3a2030', '#e07a3f')],
+  ['Morning', 'For the work, and whoever you do it beside.', ring(7, 2.3), hour('#f5ecd6', '#e6d3a8', '#33290f', '#d9922b')],
+  ['Noon', 'For the middle of things, when nothing is finished.', [{ x: 0, z: 0 }, ...ring(8, 2.4)], hour('#f7f1dd', '#e9dcb0', '#2f2a12', '#cf9a1e')],
+  ['Afternoon', 'For someone you have not called.', [...row(5).map((p) => ({ x: p.x, z: -1.5 })), ...row(5).map((p) => ({ x: p.x, z: 0 })), ...row(5).map((p) => ({ x: p.x, z: 1.5 }))].filter((_, i) => i % 2 === 0 || (i > 4 && i < 10)), hour('#f1dcc0', '#dcb48c', '#3a2414', '#c9682c')],
+  ['Dusk', 'For what the day turned out to be.', [...ring(5, 1.4), ...ring(9, 2.9)], hour('#5a3f63', '#2a1c3c', '#f6e3d2', '#ff9a5a')],
+  ['Night', 'For everyone already asleep. Then let it rest.', [{ x: 0, z: 0 }, ...ring(6, 1.6), ...ring(11, 3.1)], hour('#1d1530', '#0a0714', '#f1e6d6', '#ffb469')]
+];
+const chapters = [{ name: 'Candles', rule: '', color: '#ffb469',
+  after: 'Seven hours, and a flame carried through each one. Nothing was sent anywhere. The only thing this page keeps is that you came today.',
+  levels: HOURS.map(([name, line, spots, pal]) => ({ name, line, spots, pal })) }];
+const LINKS = [{ id: 'candles', label: 'Candles', href: '/pray/candles/' }, { id: 'beads', label: 'Beads', href: '/pray/beads/' }, { id: 'pray', label: 'Pray', href: '/pray/' }];
+const toy = createToy({ id: 'candles', title: 'Candles', mist: 0.34, gloss: 0.3, tilt: 30, links: LINKS, back: { label: 'Pray', href: '../' }, palette: HOURS[0][3] });
+const STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const ring2 = (v) => { if (!toy.sound.on) return; if (P && P.strike) P.strike(v); else toy.sound.play('bell', 0); };
+
+function setup(L, ctx) {
+  const n = L.spots.length;
+  const candles = L.spots.map((p, i) => toy.add(Object.assign({ label: 'Candle ' + (i + 1) + ', unlit', r: 0.52, h: 0.62, color: '#e9dfc8', rough: 0.6, voice: null, burst: false, enter: true, data: { i } }, p)));
+  candles.forEach((c) => { c.latch = false; });                 // they do not press down; they light
+  /* who is beside whom: each candle's two nearest, and anything nearly as close */
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), beside = candles.map(() => new Set());
+  candles.forEach((c, i) => { const by = candles.map((o, j) => [dist(c, o), j]).filter(([, j]) => j !== i).sort((x, y) => x[0] - y[0]); by.forEach(([d, j], k) => { if (k < 2 || d <= by[0][0] * 1.2) { beside[i].add(j); beside[j].add(i); } }); });
+  const near = (a, b) => beside[a.data.i].has(b.data.i);
+  const lit = () => candles.filter((c) => c.lit);
+  const paint = () => { toy.setStatus(lit().length + ' of ' + n + ' lit'); toy.setPips(lit().length, n); };
+  paint();
+  const press = (it) => {
+    if (it.lit) { toy.pulse(it, 0.08); return; }
+    if (lit().length && !lit().some((c) => near(c, it))) { toy.say('Pass it from one that is lit, to the one beside it.', 2200); return; }
+    it.lit = true; it.mat.color.set('#ffd9a0'); toy.glow(it, '#ffb04a', 0.85); it.button.textContent = 'Candle ' + (it.data.i + 1) + ', lit';
+    ring2({ pitch: Math.pow(2, STEPS[lit().length % STEPS.length] / 12) * 1.5, vel: 0.28, decay: 0.3 }); toy.ripple(it.x, it.z, 0.1); paint();
+    if (lit().length === n) { if (P && P.markToday) P.markToday(); ring2({ vel: 0.6 }); ctx.win(); }
+  };
+  return { press, auto: () => { for (let g = 0; g < 80 && lit().length < n; g++) { const c = candles.find((x) => !x.lit && (!lit().length || lit().some((l) => near(l, x)))); if (!c) break; press(c); } } };
+}
+const endless = (k) => { const h = HOURS[k % 7]; return { name: h[0] + ', again', line: 'For whatever you are carrying now.', spots: [ring(6 + k % 6, 2.4), [{ x: 0, z: 0 }, ...ring(7, 2.2)], arc(6 + k % 4, 2.8), [...ring(5, 1.4), ...ring(9, 2.9)]][k % 4], pal: h[3] }; };
+createBook(toy, { chapters, setup, endless, title: 'Candles', endTitle: 'The day, kept.', links: LINKS }).start();
+</script>
+</body>
+</html>

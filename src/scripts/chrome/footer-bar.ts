@@ -379,24 +379,29 @@ export function mountFooterBar(root, scope) {
       swSeen[m.id] = 1;
       var own = (m.clientId && m.clientId === swSid()) || swOwnIds().indexOf(m.id) !== -1;
       if (own) return;
-      var post = { id: String(m.id), at: String(m.postedAt || new Date(b.at || Date.now()).toISOString()), who: String((b.by && b.by.handle) || 'visitor'), noun: Number(b.by && b.by.noun) || 0, text: String(m.t1 || '') + String(m.t2 || ''), via: String(m.via || 'bar'), handle: typeof m.handle === 'string' && /^[a-z0-9-]{3,24}$/.test(m.handle) ? m.handle : undefined, live: true };
+      var post = { id: String(m.id), at: String(m.postedAt || new Date(b.at || Date.now()).toISOString()), who: String((b.by && b.by.handle) || 'visitor'), noun: Number(b.by && b.by.noun) || 0, text: String(m.t1 || '') + String(m.t2 || ''), more: m.more === true, via: String(m.via || 'bar'), handle: typeof m.handle === 'string' && /^[a-z0-9-]{3,24}$/.test(m.handle) ? m.handle : undefined, live: true };
       // Field Reports station posts (via 'air') carry their spot and frequency, so the dial parks them at their spot's frequency on arrival.
       if (post.via === 'air') { post.spot = typeof m.spot === 'string' ? m.spot.slice(0, 32) : undefined; post.mhz = typeof m.mhz === 'number' && isFinite(m.mhz) ? m.mhz : undefined; }
       window.dispatchEvent(new CustomEvent('pc:shortwave:post', { detail: { post: post, own: false, live: true } }));
       swFlashFeed();
     });
-    function postShortwave(text, via) {
+    // The /shortwave box hands the words back to the writer when a reply is not saved.
+    function swReplyFailed(text, replyTo, error) { window.dispatchEvent(new CustomEvent('pc:shortwave:failed', { detail: { text: text, replyTo: replyTo, error: error } })); }
+    function postShortwave(text, via, replyTo) {
       var body = Array.from(String(text || '')).slice(0, AIR_MAX).join('');
       if (!body.trim()) return;
-      fetch('/api/shortwave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: body, who: swWho(), noun: swNoun(), via: via === 'page' ? 'page' : 'bar', clientId: swSid() }) })
+      fetch('/api/shortwave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: body, who: swWho(), noun: swNoun(), via: via === 'page' ? 'page' : 'bar', clientId: swSid(), reply_to: replyTo || undefined }) })
         .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { status: r.status, j: j }; }); })
         .then(function (res) {
           if (res.j && res.j.ok && res.j.post) {
             swSeen[res.j.post.id] = 1; swRememberOwn(res.j.post.id);
             window.dispatchEvent(new CustomEvent('pc:shortwave:post', { detail: { post: res.j.post, own: true } }));
             airToast(res.j.live ? 'said · live across town · on shortwave ◉' : 'said · on shortwave ◉', 3200); swFlashFeed();
-          } else if (res.status === 429) { airToast('shown in the room · shortwave limit reached for this hour', 5000); }
-        }).catch(function () { /* the room still heard it */ });
+          } else {
+            if (res.status === 429) airToast('shown in the room · shortwave limit reached for this hour', 5000);
+            if (replyTo) swReplyFailed(body, replyTo, res.j && res.j.error);
+          }
+        }).catch(function () { /* the room still heard it */ if (replyTo) swReplyFailed(body, replyTo); });
     }
     function swPoll(force) {
       if (force !== true && document.visibilityState !== 'visible') return;
@@ -611,14 +616,14 @@ export function mountFooterBar(root, scope) {
     // One path for anything said: the room hears it (bubble + ticker), and
     // Shortwave keeps it. The homepage panel uses the same path via
     // pc:shortwave:say so a single word can never be mistaken for a route.
-    function sayLine(raw, via) {
+    function sayLine(raw, via, replyTo) {
       raw = String(raw || '').trim();
       if (!raw) return;
       window.dispatchEvent(new CustomEvent('pc:room:chat', { detail: { msg: raw } }));
       try { showBubble(raw, 4000, true); } catch (e) {}
-      try { postShortwave(raw, via); } catch (e) {}
+      try { postShortwave(raw, via, replyTo); } catch (e) {}
     }
-    on(window, 'pc:shortwave:say', function (e) { var d = (e && e.detail) || {}; sayLine(d.text, d.via === 'page' ? 'page' : 'bar'); });
+    on(window, 'pc:shortwave:say', function (e) { var d = (e && e.detail) || {}; sayLine(d.text, d.via === 'page' ? 'page' : 'bar', d.replyTo); });
 
     // Enter always submits. Implicit form submission is not reliable across
     // mobile keyboards and automation, and the bar is now the town composer.

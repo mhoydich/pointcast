@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Whip Round · Pass the Hat (WR-A4)</title>
+<link rel="canonical" href="https://pointcast.xyz/whip-round/hat/">
+  <meta name="description" content="Watch a hat go down a line of whole CC0 Nouns as each drops a coin and the meter creeps up from 0.000001% by a hair. Tap to chip in your own coin. Pledges only, no real money moves.">
+  <meta name="theme-color" content="#114E33">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Whip Round · Pass the Hat">
+  <meta property="og:description" content="A hat goes down a line of whole CC0 Nouns. Each drops a coin. The meter creeps up from 0.000001% by a hair. Tap to chip in your own coin. Pledges only.">
+  <meta property="og:url" content="https://pointcast.xyz/whip-round/hat/">
+  <meta property="og:image" content="https://cdn.jsdelivr.net/gh/mhoydich/pointcast@b79468cb9645b9bb017ec0c5a4b9a505a713e03a/media/whip-round/hat/whip-round-hat-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Whip Round · Pass the Hat">
+  <meta name="twitter:description" content="Whole CC0 Nouns passing a hat down a line. The meter creeps from 0.000001% by a hair. Tap to chip in a coin. Pledges only.">
+  <meta name="twitter:image" content="https://cdn.jsdelivr.net/gh/mhoydich/pointcast@b79468cb9645b9bb017ec0c5a4b9a505a713e03a/media/whip-round/hat/whip-round-hat-og.png">
+  <style>
+    :root {
+      --paper: #F4EFE0;
+      --card: #FBF8EF;
+      --green: #114E33;
+      --red: #D8351E;
+      --gold: #E8A817;
+      --ink: #151514;
+      --muted: #55524B;
+      --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--paper); color: var(--ink);
+      font-family: var(--sans); overflow-x: clip;
+    }
+    .app {
+      max-width: 540px; margin: 0 auto; padding: 14px 14px 32px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border-bottom: 3px solid var(--ink); padding-bottom: 10px;
+    }
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .kicker {
+      font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.09em;
+      text-transform: uppercase; color: var(--green);
+    }
+    h1 {
+      margin: 0; font-size: 26px; line-height: 0.96; letter-spacing: -0.03em;
+      text-transform: uppercase; font-weight: 900;
+    }
+    .pill {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; background: var(--ink); color: var(--paper);
+      padding: 6px 10px; white-space: nowrap;
+    }
+    .meter-card {
+      border: 3px solid var(--ink); background: var(--card); padding: 14px;
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+    .meter-top {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--muted);
+    }
+    .pct-row {
+      margin-top: 6px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    }
+    .pct {
+      font-family: var(--mono); font-size: clamp(30px, 9.5vw, 44px); font-weight: 900;
+      letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--ink);
+      line-height: 1.05;
+    }
+    .pct.bump { color: var(--red); }
+    .hair-tag {
+      font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--green);
+      white-space: nowrap;
+    }
+    .track {
+      margin-top: 10px; height: 14px; border: 2.5px solid var(--ink); background: var(--paper);
+      position: relative; overflow: hidden;
+    }
+    .fill {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+      background: var(--red); transition: width 180ms ease-out;
+    }
+    .tally {
+      margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 11.5px; color: var(--muted); flex-wrap: wrap;
+    }
+    .stage-box {
+      border: 3px solid var(--ink); background: var(--green);
+      box-shadow: 6px 6px 0 var(--ink); position: relative; overflow: hidden;
+    }
+    canvas {
+      display: block; width: 100%; height: 292px; touch-action: manipulation; cursor: pointer;
+    }
+    .stage-note {
+      background: var(--ink); color: var(--paper); padding: 8px 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em;
+    }
+    .actions {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 10px;
+    }
+    .btn {
+      min-height: 48px; min-width: 48px; padding: 0 14px;
+      border: 3px solid var(--ink); font-family: var(--mono); font-size: 13px;
+      font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      box-shadow: 4px 4px 0 var(--ink); background: var(--card); color: var(--ink);
+    }
+    .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+    .btn:focus-visible, canvas:focus-visible, .posters-link:focus-visible {
+      outline: 3px solid var(--red); outline-offset: 2px;
+    }
+    .btn-primary { background: var(--red); color: var(--paper); }
+    .btn-primary:hover { background: var(--green); }
+    .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    .meta-foot {
+      border-top: 2px solid var(--ink); padding-top: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      font-family: var(--mono); font-size: 11.5px; line-height: 1.48; color: var(--muted);
+    }
+    .posters-link {
+      align-self: flex-start; min-height: 44px; padding: 0 14px;
+      display: inline-flex; align-items: center; border: 2.5px solid var(--ink);
+      background: var(--card); color: var(--ink); text-decoration: none; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .posters-link:hover { background: var(--ink); color: var(--paper); }
+  </style>
+</head>
+<body>
+<a href="/whip-round/" style="display:block;padding:14px 16px;font:800 15px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.04em;color:#151515;background:#f3eee0;border-bottom:3px solid #151515;text-decoration:none">← WHIP ROUND</a>
+  <main class="app">
+    <header class="bar">
+      <div class="brand">
+        <span class="kicker">Whip Round · Pass the Hat</span>
+        <h1>Everyone Chips In</h1>
+      </div>
+      <span class="pill">Pledges Only</span>
+    </header>
+
+    <section class="meter-card" aria-label="Whip Round meter">
+      <div class="meter-top">
+        <span>Round 05 · A Premier League Team</span>
+        <span id="loopLabel">20s loop</span>
+      </div>
+      <div class="pct-row">
+        <div class="pct" id="pctText" aria-live="polite">0.000001%</div>
+        <span class="hair-tag" id="hairTag">+a hair</span>
+      </div>
+      <div class="track" role="progressbar" aria-label="Whip Round progress toward top rung" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="fill" id="meterFill"></div>
+      </div>
+      <div class="tally">
+        <span id="coinCount">1 coin in the hat</span>
+        <span id="yourCount">Your coins: 0</span>
+      </div>
+    </section>
+
+    <section class="stage-box" aria-label="Whole Nouns passing the hat animation">
+      <canvas id="stage" tabindex="0" role="button" aria-label="Tap to drop your own coin into the Whip Round hat"></canvas>
+      <div class="stage-note">
+        <span id="caption">Hat is moving down the line.</span>
+        <span id="tapHint">Tap canvas to chip in</span>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="chipBtn">+ Chip In a Coin</button>
+      <button type="button" class="btn" id="pauseBtn" aria-pressed="false" title="Pause or resume loop">Pause</button>
+      <button type="button" class="btn" id="soundBtn" aria-pressed="false" title="Mute or unmute coin sound">Sound</button>
+    </div>
+
+    <footer class="meta-foot">
+      <div>Pledges only today — show of hands in tez, no real money moves, no wallet connects. Silent until your first tap. Respects reduced motion (zero animation frames when paused or reduced).</div>
+      <div>Whole Nouns from official CC0 <code>@nouns/assets</code>. Generic football only.</div>
+      <a class="posters-link" href="https://pointcast.xyz/whip-round/posters/">View All 6 Posters →</a>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const CAST_DATA = [{"name": "Gold Coin", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABeklEQVR42mNgGAUDDBjJ0fT/oMB/rIbZf2CkqQOQLb5zSBhFTsXuLVkOYSTXYmQLcYkT4xBGYi3HZTE6QFdHyBEsxITAnUPCBC1Gjwpi9TCRk9iokWCJDgGifW+aiGCfns+gYveWKL0sJLsczSKsbCxm4UoLLMT6/kuhDFR0N5IKGQae/idIcmjpof8JwVBgISU+ec5ehqRsRohnPhvpECVHdhqQWM/J8GW9DF4DcPmeWMBE0Nf9Txh4+p/glaepA9CLXFIB2bmA0f4D4/+DDP8ZkBzwxVgXZ/zik8NXGjISWwwTWxKSWksykawRVg6YJqJiHFFHqC4Y8MpowKtjogoi9hMGDAwMDAw/LS6g1Ha4UjtMPQPDAQaqOACfQ7DJkwJYyEnV5FhEdkFECOgpO6DQNHXAr/IDGInq0t0DDHrKDgyX7h4gywEslIbAz5fXGBheXmNgF9eifxT8fHkNkibItJwqaYASyylywE8Kgp0qDqCG5VSJAkoBAKebruk3Cg59AAAAAElFTkSuQmCC"}, {"name": "Crown", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABV0lEQVR42mNgGAWjAA94tVHiPyF5YtTgk2caaE8ykRsKyOLEqMEFGHFJqNa8/c/AwMCwjd2MgV/vK4OY/wtGZIO9fmegqN/GOgNDzcdL3Awq019ALHr2lZHkELh9dj2Gb5B9xRdswMAXbMBw6e4BnGouc/zDGwIsxFiOK0g/rb0AtxxfsONzBCMlKZhYgBw1RIcAFkNwORKvHMW5ABn8//+f4f///yTLkZUG8PmaVDWUlgN4g5KYYB7UJSELId+jZBlG3JkGnxzZDiA2qCmJBoLOzjNi+58bKIshPnn9YxQ+LjWTzv1iJNsB9CiIBjwREpVyjvpZkBUS1ptOMA76bDh8HGC1aBttywFYnMLSA7KFjAJCDP8ZGBj0bF0YLh3eQ/sQsFq0jeFYnBfC8g/vGBgYGEi2nCpR8Lm7huHL7D76pgGY72G+JsfnVAkBZIcgs0dmNiQXAAA+K6EpsnRYmgAAAABJRU5ErkJggg=="}, {"name": "Boot", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABQUlEQVR42mNgGAWjYKQDRkIK6oKc/2MTb1q3lxFdDbIYsYCJXJdHOdn/j3KyhztOS1aWLHPIdoCKAAvcIZREARMlmmGOGDAHIDvi2uPHZOkn2gsN/05iF2cyh8s1BPCgRAfThi+MVHMAAwMDA+P6zxCaEWLuvwAeouTIdsC/AJ7/DDh8TihkqJYGGpjMGRqYzPHKUwIoT8YkFGLYCioWQr5HBv8DeXHGLz45ZAehO4L4XECjaCApChrzz8LZ9RONqRJNJDmAWpaSVBuenZj7n1qWGedPZiTZAQwMDAw7qgXhjnB3+8+wcxd2behyHq3vGSkuB9DBzl2MDO5u/wlaTtPKCN0R5FpOUUGE7AhyLSc5BGBx6u72HyMEsEULTdsDyL6mWwigJzpsbLolQmLEaOYA9FSPK2vSvDqmJO4HTRQAAN/3dlgSgCQVAAAAAElFTkSuQmCC"}, {"name": "Pie", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB3ElEQVR42mNgGMrg0YkD/x+dOPB/QCzCZzlNHEasIwbUcro7YsAt3ykR83+nRMx/ShzBRIwiOQsHRpjByJYzMDAwGPAh2MhqYHoIAUZyQuTirJD/L+o4UMQkmn4w6KetIdk8RmItZGBgYHhRx8Eg0fQDLg5zBLoYjE+MgxiJsZhSgM8hjISCGeab1nUzsaqrDkrHKwczA5cjWPD5HDloGRgYGFZuF4K4mhFiVpjHW4JyMDMuzgr5j80RLLhC4MP58wxT758iGLy4fA8zg4GBgUHA0BDOJpgND2Yq/0dWnK1oxpCtaIbTEnxy6A45mKn8n6xygJaABZ+kQsgehq0MbQzeZ6sYGBgYGMI932HEPQxgk9tqjNBLkgO2GrcxPDl/iUEGyp/JFMGgELKHgYGBgWHFjDkMERkpDAwMDAxPzl9i2GrYxqBgvAei3lAPLg5jz2SKgLOxOQbDAfbT7zKWzWHAm/9XzJiD4Jw8hcG2MceeLuyn3yUuF3SlhDNGZVfjdARyCGDz9ZPzl7CaSXZlhAxw+Y5cQFRd8N+Kj6wimfHYJ4LmD+5sCANffsiRafwVhuERAl/t9CEVy4SljC8KoolPD+eGQAiMOoCoNMAtrYiVPXJC4KOkLFY2NQAAc7sQHR4AbNEAAAAASUVORK5CYII="}, {"name": "Tea Mug", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABe0lEQVR42mNgGAUDDBhJUfz+06//2MQF+dgYYfIwNlXB+0+//sMwIUchq8PlYJJCANlXyAYi+xSXONVDgFhfDf1E+P//f5r4kpGREcM+JlyK1508y/Ds2X2qWIzPHBZ0n1PLUmIBC3qwS0srMSJHwbNn9xmkpBQZ3sa4YDVAeMkevHJEOwBXHGEzEKbsTbQzUXJEOwAdsJelMjAwMDC8xaMGl++JBUyEUv/Prtl4g5KYYCbKAbDgf/r0HtWzoJSUIvFpAJYTgsyNGdYxdDJYYAlubPGLT46Y9IW1MFp74sz/p0/v/acGIDkRwkJj3cmzDBZYgvFlYQwKX7x/CUbhA9NDsu+JDYkXBdH/XxREY4gjq6VKgwQeErJCeBMVrBQlxedEOeDU+59k5QwzQXZGksqBgQAD7gAWSjSbRS1GjaplsbQNAeQ4NYtajGLhqWWxGA6iWRSgW06pI4jKBbCcAGd7zvkPY+MSo2kawOZbctIARYmQHAtHywF0AAB3MmtPbWpulwAAAABJRU5ErkJggg=="}, {"name": "Piggybank", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABpklEQVR42mNgGAUjHTCSq/F7l8R/GJuz7AXZ5rCQazmHmz+Cz7DxPzZH3HI6/Z+BgYFBbZ8pI8UO+JX/CO5jVhULFDkOFSa4PNtEOUaY5Qq64gwPLr+kLARgvoCBB5dfMhzd1IamypLBWvElg4KuOMOv/Ef/H1yGsClOAzBfUAIeXH6JNwqYcPn4V/4juOWsE2TJdoCCrjhGKOJ0wC2n0/+xufZ3wWOKQgGfI1gIJTgY+HnYC6vh7Lbb8Mot3bSPIdrPCWeuYMEVb9jinufsZUjCYYTo/2ykQ1AOZjnMPPRcgeIAtX2mjMhBhctnxIQMsQAjEaKnAXbbbQzstttwGoBPDj1UsZUJTPg0UBMo6IpjjVZGYssAchMhoTKBkZgSkBqFEa46gWBJSK0owFUaEqxGcTni6P2rDAn34hkYGBgYFigtZLBW1CbJYpLbA6SGBiGLSXLAz34DsqKCvfACI8nlAL3BgDuAhRqGsBk9QFRk5xRoFwK44pRUS6keBWxGD8h2BBM1LSfHESyUxjslwU92CCAnugHJhpQEOdXSADUsZ2BgYAAAjNe75YsFCCAAAAAASUVORK5CYII="}, {"name": "Bell", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABHUlEQVR42t1WsRKCMAxNOT8AJj/DzVFmwMXv4mNcoMw4OuFnOMkfxEWgIO0lbTnB3HHHJdC895qkBdiyYR0i1iG6rBH8moSwYW1cMG7FYgr0yU8va4DWAEbJb5GTSmwAnORcELwiJCbfVBcEvqS0/ffnCuzIAyNudSyNMb9zABEQkR1zGvfq09nUr4t5qYEmj6DJI2NcZ4+7gO0W4SDfoKIQ34wORzTGunV0h5S5C5TRa6poSrWTj2Pu4Hles/59fykp7Sy8AmAzngAIXC8ULsnJN6IsSXpVCikBAOCcpqNv5vxlVYnVtyFbAY5RFCAB+IxYkuyqX8wNB5ctoDBa5DieMrT1eynCQspeYor/f25EPmVnA1CqmtsF69+CNzyOqMYCWWfvAAAAAElFTkSuQmCC"}, {"name": "Calculator", "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABgUlEQVR42mNgGAWjYIABIyEF5w+t/k8NiwztQrHaxTTQIcBCjCJNaVYU/vWnv1HErj/9zdDe5oRTf2XVPsoccP3p78EXAuiOwudLih2ALQTQo4AQn+IQ+FI3GUXsC5R+nJ7BIDtzBpzPwMDAIAuVf5yeQb0QkGVgYBBesgeSdxkhOepNtDPEcXjkKAqBN9HO/xlmzsDrOPSQITXxEiwHHqdnMDw7fgynPE9TLt6oQ0/AZBVEfxcsIsuX2HILWUWxTV8Nw0NuGazy8l+f4JVjYGBgOFLUQnpRHOVk/z/KyR5eD4QtyWWQ//oEjmF8mEUwPjJtvr6T8jSADMzXd6IYSowFVHXAycByrI6iSXUMC/7ShhwGm74aiizBlwZwlgPL9h1khDrg/ylhHooc8IvSkvBXfMXAtYgYGBgY2mpkMVpFla6fGdp382KwkUFVy2OC5rOQ6/L23bwMla6f4Wy65AJifERTB6BHATY23RwwoCGAzcfkhsLQaJZjywEDngipBQA8B6hu/LzwKwAAAABJRU5ErkJggg=="}];
+      const LOOP_MS = 20000;
+      const COUNT = CAST_DATA.length; // 8 whole CC0 Nouns -> 2.5s per Noun = 20s loop
+      const STEP_MS = LOOP_MS / COUNT;
+
+      const COLORS = {
+        paper: '#F4EFE0',
+        green: '#114E33',
+        turf:  '#176342',
+        red:   '#D8351E',
+        gold:  '#E8A817',
+        ink:   '#151514',
+      };
+
+      const CAPTIONS = [
+        'Hat is moving down the line.',
+        'Another Noun chips in a coin.',
+        'Creeping up by a hair.',
+        'Still just a hat. Keep passing.',
+        'Show of hands in tez. No real money.',
+        'Everyone chips in along the terrace.',
+        'A tiny hair closer to the top rung.',
+        'Hat keeps going down the row.',
+      ];
+
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const pctText = document.getElementById('pctText');
+      const hairTag = document.getElementById('hairTag');
+      const meterFill = document.getElementById('meterFill');
+      const coinCountEl = document.getElementById('coinCount');
+      const yourCountEl = document.getElementById('yourCount');
+      const captionEl = document.getElementById('caption');
+      const loopLabel = document.getElementById('loopLabel');
+      const chipBtn = document.getElementById('chipBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const soundBtn = document.getElementById('soundBtn');
+
+      const sprites = CAST_DATA.map((item) => {
+        const img = new Image();
+        img.src = item.src;
+        img.onload = () => { if (!rafId) draw(); };
+        return img;
+      });
+
+      const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let reducedMotion = mqReduce.matches;
+      let userPaused = false;
+      let soundMuted = false;
+      let audioCtx = null;
+
+      let rafId = null;
+      let lastTs = null;
+      let simMs = 0;
+      let lastSlot = -1;
+      let totalCoins = 1; // Starts at 0.000001%
+      let userCoins = 0;
+      let hatSquish = 0;
+      let bumpTimer = null;
+      let activeCoins = []; // { sx, sy, ex, ey, t, dur, isUser }
+      let sparkles = [];    // { x, y, vx, vy, t, dur, color }
+
+      function formatPct(coins) {
+        // 1 coin = 0.000001% (creeps up by a hair each drop)
+        return (coins * 0.000001).toFixed(6) + '%';
+      }
+
+      function updateMeter(isUser) {
+        pctText.textContent = formatPct(totalCoins);
+        coinCountEl.textContent = totalCoins + (totalCoins === 1 ? ' coin in the hat' : ' coins in the hat');
+        yourCountEl.textContent = 'Your coins: ' + userCoins;
+        // Hair-width visual creep: starts at 2px and nudges microscopically by a hair
+        const px = Math.min(28, 2 + Math.floor(totalCoins / 3));
+        meterFill.style.width = px + 'px';
+        hairTag.textContent = isUser ? '+your coin!' : '+0.000001%';
+        pctText.classList.add('bump');
+        clearTimeout(bumpTimer);
+        bumpTimer = setTimeout(() => pctText.classList.remove('bump'), 220);
+      }
+
+      function playCoinSound(isUser) {
+        if (soundMuted) return;
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          // Crisp metallic clink + warm pentatonic chime
+          const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+          const base = notes[userCoins % notes.length];
+
+          const o1 = audioCtx.createOscillator();
+          const g1 = audioCtx.createGain();
+          o1.type = 'triangle';
+          o1.frequency.setValueAtTime(base * 2, now);
+          o1.frequency.exponentialRampToValueAtTime(base * 2.02, now + 0.09);
+          g1.gain.setValueAtTime(0.0001, now);
+          g1.gain.linearRampToValueAtTime(isUser ? 0.16 : 0.09, now + 0.008);
+          g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+          o1.connect(g1).connect(audioCtx.destination);
+          o1.start(now); o1.stop(now + 0.25);
+
+          const o2 = audioCtx.createOscillator();
+          const g2 = audioCtx.createGain();
+          o2.type = 'sine';
+          o2.frequency.setValueAtTime(base * 3.01, now + 0.012);
+          g2.gain.setValueAtTime(0.0001, now + 0.012);
+          g2.gain.linearRampToValueAtTime(0.08, now + 0.02);
+          g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+          o2.connect(g2).connect(audioCtx.destination);
+          o2.start(now + 0.012); o2.stop(now + 0.17);
+        } catch (_) {}
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, Math.round(canvas.clientWidth));
+        const h = 292;
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { w, h };
+      }
+
+      function drawHat(x, y, squish) {
+        ctx.save();
+        ctx.translate(x, y);
+        const sx = 1 + squish * 0.14;
+        const sy = 1 - squish * 0.14;
+        ctx.scale(sx, sy);
+
+        // Offset ink shadow
+        ctx.fillStyle = COLORS.ink;
+        ctx.beginPath();
+        ctx.moveTo(-27, 4); ctx.bezierCurveTo(-24, 34, 30, 34, 33, 4); ctx.closePath();
+        ctx.fill();
+
+        // Upturned hat crown
+        ctx.fillStyle = COLORS.red;
+        ctx.strokeStyle = COLORS.ink;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(-30, 0); ctx.bezierCurveTo(-27, 30, 27, 30, 30, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Cream hatband
+        ctx.fillStyle = COLORS.paper;
+        ctx.beginPath();
+        ctx.moveTo(-27, 10); ctx.quadraticCurveTo(0, 18, 27, 10);
+        ctx.lineTo(25, 18); ctx.quadraticCurveTo(0, 26, -25, 18); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Brim
+        ctx.fillStyle = COLORS.red;
+        ctx.beginPath();
+        ctx.roundRect(-42, -7, 84, 11, 5.5);
+        ctx.fill(); ctx.stroke();
+
+        // Dark mouth opening
+        ctx.fillStyle = COLORS.ink;
+        ctx.beginPath();
+        ctx.ellipse(0, -1, 28, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawCoin(x, y, r, isUser) {
+        ctx.save();
+        ctx.fillStyle = isUser ? COLORS.gold : COLORS.paper;
+        ctx.strokeStyle = COLORS.ink;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = COLORS.ink;
+        ctx.font = '900 ' + Math.round(r * 1.15) + 'px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ꜩ', x, y + 0.5);
+        ctx.restore();
+      }
+
+      function draw() {
+        const { w, h } = resizeCanvas();
+        const groundY = h - 42;
+        const nounSize = 84;
+        const spacing = 112;
+        const totalLineW = COUNT * spacing;
+
+        // Flat pitch backdrop
+        ctx.fillStyle = COLORS.green;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle flat-color pitch stripes
+        ctx.fillStyle = COLORS.turf;
+        for (let sx = 0; sx < w; sx += 72) {
+          ctx.fillRect(sx, 0, 36, groundY);
+        }
+
+        // Crisp generic halfway line & circle accent
+        ctx.strokeStyle = 'rgba(244, 239, 224, 0.22)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(w / 2, groundY, 108, Math.PI, 0);
+        ctx.stroke();
+
+        // Terrace baseline strip
+        ctx.fillStyle = COLORS.paper;
+        ctx.fillRect(0, groundY, w, h - groundY);
+        ctx.fillStyle = COLORS.ink;
+        ctx.fillRect(0, groundY - 3, w, 4);
+
+        // Progress through 20s loop: camera scrolls smoothly so the hat sits proudly center-stage
+        // while the line of 8 Whole Nouns passes beneath it!
+        const loopFrac = (simMs % LOOP_MS) / LOOP_MS;
+        const exactIdx = loopFrac * COUNT; // 0..8
+        const activeIdx = Math.floor(exactIdx) % COUNT;
+        const localT = exactIdx - Math.floor(exactIdx); // 0..1 within current Noun's 2.5s window
+
+        const hatX = w * 0.5;
+        const hatBob = Math.sin(loopFrac * Math.PI * 16) * 3.5;
+        const hatY = groundY - 22 + hatBob;
+
+        // Draw scrolling infinite line of Whole CC0 Nouns
+        ctx.imageSmoothingEnabled = false;
+        const baseScroll = exactIdx * spacing;
+
+        for (let k = -3; k <= 4; k++) {
+          const virtualIdx = Math.floor(exactIdx) + k;
+          const spriteIdx = ((virtualIdx % COUNT) + COUNT) % COUNT;
+          const xCenter = hatX + (virtualIdx * spacing - baseScroll);
+          if (xCenter < -nounSize || xCenter > w + nounSize) continue;
+
+          // Active Noun gives a joyful hop right as it drops its coin (localT 0.15..0.5)
+          let hop = 0;
+          if (virtualIdx === Math.floor(exactIdx) && localT > 0.12 && localT < 0.52) {
+            const u = (localT - 0.12) / 0.4;
+            hop = Math.sin(u * Math.PI) * 14;
+          }
+
+          // Ground shadow oval
+          ctx.fillStyle = 'rgba(21,21,20,0.28)';
+          ctx.beginPath();
+          ctx.ellipse(xCenter, groundY - 2, 28, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const sp = sprites[spriteIdx];
+          if (sp && sp.complete && sp.naturalWidth > 0) {
+            ctx.drawImage(sp, Math.round(xCenter - nounSize / 2), Math.round(groundY - nounSize - hop - 24), nounSize, nounSize);
+          }
+
+          // Small directional pass chevron between Nouns
+          ctx.fillStyle = 'rgba(244,239,224,0.45)';
+          ctx.font = '900 18px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('→', xCenter + spacing / 2, groundY - 62);
+        }
+
+        // Draw dashed pass-arc guide over the hat
+        ctx.save();
+        ctx.strokeStyle = 'rgba(244, 239, 224, 0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(hatX - 66, hatY - 40);
+        ctx.quadraticCurveTo(hatX, hatY - 94, hatX + 66, hatY - 40);
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw falling coins
+        for (const c of activeCoins) {
+          const u = Math.min(1, c.t / c.dur);
+          const cx = c.sx + (c.ex - c.sx) * u;
+          const arcH = c.isUser ? 78 : 54;
+          const cy = c.sy + (c.ey - c.sy) * u - Math.sin(u * Math.PI) * arcH;
+          drawCoin(cx, cy, c.isUser ? 13 : 10, c.isUser);
+        }
+
+        // Draw the Whip Round Hat in front
+        drawHat(hatX, hatY, hatSquish);
+
+        // Draw sparkles on coin impact
+        for (const s of sparkles) {
+          const u = 1 - s.t / s.dur;
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = Math.max(0, u);
+          ctx.fillRect(s.x - 3, s.y - 3, 6, 6);
+        }
+        ctx.globalAlpha = 1;
+
+        // Bottom caption strip inside canvas (current Noun name)
+        ctx.fillStyle = COLORS.ink;
+        ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('PASSING TO: ' + CAST_DATA[activeIdx].name.toUpperCase() + ' NOUN', 12, groundY + 25);
+        ctx.textAlign = 'right';
+        ctx.fillText('LOOP ' + Math.round(loopFrac * 20) + 's / 20s', w - 12, groundY + 25);
+      }
+
+      function spawnBurst(x, y, isUser) {
+        for (let i = 0; i < (isUser ? 10 : 6); i++) {
+          const a = (Math.PI * 2 * i) / (isUser ? 10 : 6) - Math.PI / 2;
+          const spd = 45 + Math.random() * 55;
+          sparkles.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd - 35,
+            t: 0, dur: 0.42,
+            color: i % 2 === 0 ? COLORS.gold : COLORS.paper,
+          });
+        }
+      }
+
+      function spawnNounDrop() {
+        const w = Math.max(300, Math.round(canvas.clientWidth));
+        const h = 292;
+        const hatX = w * 0.5;
+        const hatY = h - 64;
+        activeCoins.push({
+          sx: hatX - 18, sy: hatY - 56,
+          ex: hatX, ey: hatY - 2,
+          t: 0, dur: 0.48, isUser: false,
+        });
+      }
+
+      function chipInUserCoin() {
+        userCoins += 1;
+        playCoinSound(true);
+        if (reducedMotion || userPaused) {
+          // Reduced motion or paused: step cleanly with ZERO rAF calls!
+          simMs = (simMs + STEP_MS) % LOOP_MS;
+          totalCoins += 1;
+          hatSquish = 0;
+          updateMeter(true);
+          captionEl.textContent = 'You chipped in a coin! Hat stepped forward.';
+          draw();
+          return;
+        }
+        const w = Math.max(300, Math.round(canvas.clientWidth));
+        const h = 292;
+        const hatX = w * 0.5;
+        const hatY = h - 64;
+        activeCoins.push({
+          sx: hatX + (Math.random() * 90 - 45),
+          sy: 24,
+          ex: hatX,
+          ey: hatY - 2,
+          t: 0, dur: 0.46, isUser: true,
+        });
+        captionEl.textContent = 'You chipped in a coin!';
+      }
+
+      function shouldAnimate() {
+        return !reducedMotion && !userPaused && !document.hidden;
+      }
+
+      function stopLoop() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastTs = null;
+      }
+
+      function syncRunState() {
+        pauseBtn.setAttribute('aria-pressed', String(userPaused || reducedMotion));
+        pauseBtn.textContent = reducedMotion ? 'Still' : (userPaused ? 'Play' : 'Pause');
+        loopLabel.textContent = reducedMotion ? 'Reduced motion · tap to step' : (userPaused ? 'Paused' : '20s loop');
+        if (shouldAnimate()) {
+          if (rafId === null) {
+            lastTs = null;
+            rafId = requestAnimationFrame(tick);
+          }
+        } else {
+          stopLoop();
+          activeCoins = [];
+          sparkles = [];
+          hatSquish = 0;
+          draw();
+        }
+      }
+
+      function tick(ts) {
+        rafId = null;
+        if (!shouldAnimate()) return;
+        const dt = lastTs === null ? 0.016 : Math.min(0.08, (ts - lastTs) / 1000);
+        lastTs = ts;
+        simMs = (simMs + dt * 1000) % LOOP_MS;
+
+        const slot = Math.floor((simMs / LOOP_MS) * COUNT) % COUNT;
+        if (slot !== lastSlot) {
+          lastSlot = slot;
+          spawnNounDrop();
+          captionEl.textContent = CAPTIONS[slot % CAPTIONS.length];
+        }
+
+        // Update coins
+        const w = Math.max(300, Math.round(canvas.clientWidth));
+        const hatX = w * 0.5;
+        const hatY = 292 - 64;
+        const nextCoins = [];
+        for (const c of activeCoins) {
+          c.t += dt;
+          if (c.t >= c.dur) {
+            totalCoins += 1;
+            hatSquish = 1;
+            spawnBurst(hatX, hatY - 4, c.isUser);
+            updateMeter(c.isUser);
+          } else {
+            nextCoins.push(c);
+          }
+        }
+        activeCoins = nextCoins;
+
+        // Update sparkles & hat squish decay
+        hatSquish = Math.max(0, hatSquish - dt * 4.2);
+        sparkles = sparkles.filter((s) => {
+          s.t += dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += 190 * dt;
+          return s.t < s.dur;
+        });
+
+        draw();
+        if (shouldAnimate()) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      // Events
+      chipBtn.addEventListener('click', chipInUserCoin);
+      canvas.addEventListener('click', chipInUserCoin);
+      canvas.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); chipInUserCoin(); }
+      });
+      pauseBtn.addEventListener('click', () => {
+        if (reducedMotion) {
+          // Allow user to explicitly step once in reduced motion
+          chipInUserCoin();
+          return;
+        }
+        userPaused = !userPaused;
+        syncRunState();
+      });
+      soundBtn.addEventListener('click', () => {
+        soundMuted = !soundMuted;
+        soundBtn.setAttribute('aria-pressed', String(soundMuted));
+        soundBtn.textContent = soundMuted ? 'Muted' : 'Sound';
+      });
+      document.addEventListener('visibilitychange', syncRunState);
+      if (mqReduce.addEventListener) {
+        mqReduce.addEventListener('change', (e) => { reducedMotion = e.matches; syncRunState(); });
+      }
+      window.addEventListener('resize', () => { if (!rafId) draw(); });
+
+      // Boot cleanly
+      updateMeter(false);
+      syncRunState();
+    })();
+  </script>
+</body>
+</html>

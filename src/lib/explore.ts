@@ -202,7 +202,8 @@ function deriveTitleFromSlug(slug: string): string {
     .join(' ');
 }
 
-const SKIP = new Set(['404', 'index']);
+// carry is one token holder's own tool, unlisted on purpose (see src/pages/carry.astro).
+const SKIP = new Set(['404', 'index', 'carry']);
 
 export const FEATURES: Feature[] = Object.entries(RAW_PAGES)
   .map(([path, raw]) => {

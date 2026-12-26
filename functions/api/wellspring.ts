@@ -112,6 +112,50 @@ export interface CommonsObject {
   history: Array<{ steward: string; venue: string; note: string; at: string }>;
 }
 
+export interface PassLineage {
+  noun: number;
+  line: number;
+  palette: number;
+  family: number;
+  seed: number;
+  gen: number;
+  mutations: number;
+  changed: number;
+  holders: string[];
+  passUrl?: string;
+  at: string;
+}
+
+export interface SwarmPodClaim {
+  podId: number;
+  captain: string;
+  mission: string;
+  agentsCount: number;
+  at: string;
+}
+
+export interface SwarmSprintRecord {
+  id: string;
+  podId: number;
+  captain: string;
+  mission: string;
+  artifactTitle: string;
+  artifactBody: string;
+  promptTrick: string;
+  goodTiding: string;
+  engine: string;
+  rogueRulesBlocked: number;
+  at: string;
+}
+
+export interface MeetupRsvp {
+  name: string;
+  venue: string;
+  bring: string;
+  passId: number;
+  at: string;
+}
+
 export interface WellspringState {
   version: number;
   updatedAt: string;
@@ -126,6 +170,10 @@ export interface WellspringState {
   paddockCheers: Record<string, number>;
   commonsNotes: CommonsNote[];
   commonsObjects: CommonsObject[];
+  passLineages: PassLineage[];
+  swarmPods: SwarmPodClaim[];
+  swarmSprints: SwarmSprintRecord[];
+  meetupRsvps: MeetupRsvp[];
   totals: {
     sparks: number;
     remixes: number;
@@ -177,6 +225,7 @@ const ALLOWED_VENUES = new Set([
   'Pickleball Courts',
   'El Segundo Brewing',
   'Main Street',
+  'Recreation Park',
   'The Beach',
   'Night Out',
   'Elsewhere',
@@ -355,6 +404,57 @@ export function defaultWellspringState(): WellspringState {
     },
     commonsNotes: defaultCommonsNotes(),
     commonsObjects: defaultCommonsObjects(),
+    passLineages: [
+      {
+        noun: 42,
+        line: 42,
+        palette: 4,
+        family: 2,
+        seed: 289412771,
+        gen: 2,
+        mutations: 1,
+        changed: 1,
+        holders: ['mike', 'shwa'],
+        passUrl: '/nouns-money/pass-it-on/#p=1.42.42.4.2.4sb5eb.2.1.1.mike.shwa',
+        at: new Date().toISOString(),
+      },
+      {
+        noun: 75,
+        line: 75,
+        palette: 7,
+        family: 5,
+        seed: 918273645,
+        gen: 1,
+        mutations: 0,
+        changed: 0,
+        holders: ['mike'],
+        passUrl: '/nouns-money/pass-it-on/#p=1.75.75.7.5.f6plv9.1.0.0.mike',
+        at: new Date().toISOString(),
+      },
+    ],
+    swarmPods: [
+      { podId: 42, captain: 'mike', mission: 'Neighborhood Tool & Toy Commons Map', agentsCount: 10, at: new Date().toISOString() },
+      { podId: 75, captain: 'shwa', mission: 'Pickleball & Rec Park Pickup Scheduler', agentsCount: 10, at: new Date().toISOString() },
+      { podId: 17, captain: 'SunnyPainter-291', mission: 'Pacific Sunset & Surf Tide Field Notes', agentsCount: 10, at: new Date().toISOString() },
+    ],
+    swarmSprints: [
+      {
+        id: 'sprint-seed-42',
+        podId: 42,
+        captain: 'mike',
+        mission: 'Neighborhood Tool & Toy Commons Map',
+        artifactTitle: 'Pass #042 Sprint: Neighborhood Tool & Toy Commons Map',
+        artifactBody: 'Built by @mike + 10 agents at El Segundo Brewing: a 1-page QR-ready lending map for ladders, surfboards, cameras & pickleball paddles across Main Street—9 blind drafts, 2 rogue rules blocked, validated cleanly.',
+        promptTrick: 'Ask 3 independent role prompts before combining—never let the first draft bias the rest.',
+        goodTiding: 'good word for @mike and pod 042: kicked off the el segundo tool commons map with zero extra rules.',
+        engine: 'constitutional-zero-key',
+        rogueRulesBlocked: 2,
+        at: new Date().toISOString(),
+      },
+    ],
+    meetupRsvps: [
+      { name: 'mike', venue: 'El Segundo Brewing', bring: 'Bringing printed Nouns Money Passes + 1,000-agent swarm lab!', passId: 42, at: new Date().toISOString() },
+    ],
     totals: {
       sparks: 0,
       remixes: 0,
@@ -708,6 +808,113 @@ export async function handleWellspringRequest(request: Request, env: WellspringE
 
     await writeState(env, state);
     return json({ ok: true, object: obj });
+  }
+
+  if (action === 'pass_it_on') {
+    const noun = Math.max(0, Math.min(99, Math.floor(Number(body.noun) || 0)));
+    const line = Math.max(0, Math.min(99, Math.floor(Number(body.line ?? noun) || 0)));
+    const palette = Math.max(0, Math.min(9, Math.floor(Number(body.palette ?? Math.floor(noun / 10)) || 0)));
+    const family = Math.max(0, Math.min(9, Math.floor(Number(body.family ?? (noun % 10)) || 0)));
+    const seed = Math.max(1, Math.min(0xffffffff, Math.floor(Number(body.seed) || 1)));
+    const gen = Math.max(1, Math.min(100000, Math.floor(Number(body.gen) || 1)));
+    const mutations = Math.max(0, Math.min(300000, Math.floor(Number(body.mutations) || 0)));
+    const changed = Math.max(0, Math.min(7, Math.floor(Number(body.changed) || 0)));
+    const holders = Array.isArray(body.holders)
+      ? body.holders.map((h) => cleanText(h, 24)).filter(Boolean).slice(-6)
+      : [cleanText(body.holder, 24, 'neighbor')];
+    if (!holders.length) return json({ ok: false, error: 'missing_holders' }, 400);
+    const passUrl = cleanText(body.passUrl, 240);
+    const entry: PassLineage = {
+      noun,
+      line,
+      palette,
+      family,
+      seed,
+      gen,
+      mutations,
+      changed,
+      holders,
+      passUrl: passUrl || undefined,
+      at: new Date().toISOString(),
+    };
+    state.passLineages = [
+      entry,
+      ...(state.passLineages || []).filter((x) => x.noun !== noun),
+    ].slice(0, 24);
+    await writeState(env, state);
+    return json({ ok: true, lineage: entry, passLineages: state.passLineages });
+  }
+
+  if (action === 'claim_swarm_pod') {
+    const podId = Math.floor(Number(body.podId));
+    if (!Number.isInteger(podId) || podId < 0 || podId > 99) {
+      return json({ ok: false, error: 'invalid_pod_id' }, 400);
+    }
+    const captain = cleanText(body.captain, 40, 'neighbor').replace(/^@/, '');
+    const mission = cleanText(body.mission, 140, 'El Segundo Parallel AI Sprint');
+    const claim: SwarmPodClaim = {
+      podId,
+      captain,
+      mission,
+      agentsCount: 10,
+      at: new Date().toISOString(),
+    };
+    state.swarmPods = [
+      claim,
+      ...(state.swarmPods || []).filter((p) => Number(p.podId) !== podId),
+    ].slice(0, 100);
+    await writeState(env, state);
+    return json({ ok: true, pod: claim, swarmPods: state.swarmPods, activeAgents: state.swarmPods.length * 10 });
+  }
+
+  if (action === 'meetup_rsvp') {
+    const name = cleanText(body.name, 40).replace(/^@/, '');
+    if (!name) return json({ ok: false, error: 'missing_name' }, 400);
+    const venueRaw = cleanText(body.venue, 40, 'El Segundo Brewing');
+    const venue = ALLOWED_VENUES.has(venueRaw) ? venueRaw : 'El Segundo Brewing';
+    const bring = cleanText(body.bring, 160, 'Ready to practice AI together!');
+    const passId = Math.max(0, Math.min(99, Math.floor(Number(body.passId ?? 42) || 0)));
+    const rsvp: MeetupRsvp = { name, venue, bring, passId, at: new Date().toISOString() };
+    state.meetupRsvps = [
+      rsvp,
+      ...(state.meetupRsvps || []).filter((r) => r.name.toLowerCase() !== name.toLowerCase()),
+    ].slice(0, 80);
+    await writeState(env, state);
+    return json({ ok: true, rsvp, meetupRsvps: state.meetupRsvps });
+  }
+
+  if (action === 'swarm_sprint') {
+    const podId = Math.max(0, Math.min(99, Math.floor(Number(body.podId ?? 42) || 0)));
+    const captain = cleanText(body.captain, 40, 'neighbor').replace(/^@/, '');
+    const mission = cleanText(body.mission, 140, 'El Segundo Parallel AI Sprint');
+    const artifactTitle = cleanText(body.artifactTitle, 110, `Pass #${String(podId).padStart(3, '0')} Sprint`);
+    const artifactBody = cleanText(body.artifactBody, 440, '');
+    if (!artifactBody) return json({ ok: false, error: 'missing_artifact' }, 400);
+    const promptTrick = cleanText(body.promptTrick, 220, '');
+    const goodTiding = cleanText(body.goodTiding, 220, '');
+    const engine = cleanText(body.engine, 40, 'constitutional-zero-key');
+    const rogueRulesBlocked = Math.max(0, Math.min(50, Math.floor(Number(body.rogueRulesBlocked ?? 1) || 0)));
+    const record: SwarmSprintRecord = {
+      id: `sprint-${podId}-${Date.now()}`,
+      podId,
+      captain,
+      mission,
+      artifactTitle,
+      artifactBody,
+      promptTrick,
+      goodTiding,
+      engine,
+      rogueRulesBlocked,
+      at: new Date().toISOString(),
+    };
+    state.swarmSprints = [record, ...(state.swarmSprints || [])].slice(0, 30);
+    // Also ensure the pod is marked claimed!
+    state.swarmPods = [
+      { podId, captain, mission, agentsCount: 10, at: record.at },
+      ...(state.swarmPods || []).filter((p) => Number(p.podId) !== podId),
+    ].slice(0, 100);
+    await writeState(env, state);
+    return json({ ok: true, sprint: record, swarmSprints: state.swarmSprints, swarmPods: state.swarmPods });
   }
 
   return json({ ok: false, error: 'unknown_action' }, 400);

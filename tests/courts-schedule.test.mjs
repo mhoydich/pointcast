@@ -168,7 +168,11 @@ test('schedule lint: blocks read as days and times, and until >= from', () => {
     ['Advanced drop-in', [5], '09:00', '12:00', '$7', '2026-09-04', '2026-10-30'],
     ['3.0 drop-in', [0, 6], '09:00', '12:00', '$7', '2026-09-05', '2026-10-31'],
     ['3.5 drop-in', [0, 6], '15:00', '17:00', '$5', '2026-09-05', '2026-10-31'],
-  ], 'the rec.us sections as re-checked 2026-09-28; the 2026-10-18 re-read found the same four, none for November');
+    ['Advanced drop-in', [1], '17:00', '19:00', '$5', '2026-12-07', '2026-12-28'],
+    ['Advanced drop-in', [5], '09:00', '12:00', '$7', '2026-12-04', '2026-12-25'],
+    ['3.0 drop-in', [0, 6], '09:00', '12:00', '$7', '2026-12-06', '2026-12-27'],
+    ['3.5 drop-in', [0, 6], '15:00', '17:00', '$5', '2026-12-06', '2026-12-27'],
+  ], 'Rec publishes bounded seasons. No Nov sessions or Sat Dec 5 inferred.');
 });
 
 test('schedule lint: every air id resolves to a spot, and every court spot is listed', () => {
@@ -207,7 +211,7 @@ test('the honest bits: partial and conflicting facts stay tagged, "Mike said" st
   assert.equal(by['manhattan-heights'].hours.confidence, 'partial');
   assert.match(by['manhattan-heights'].hours.conflict.text, /8 AM–8 PM/);
   assert.equal(by.kelly.air, false);
-  assert.ok(schedule.confirm.some((q) => q.id === 'el-segundo' && q.asks.includes('the November schedule')));
+  assert.ok(schedule.confirm.some((q) => q.id === 'el-segundo' && q.asks.includes('the January schedule')));
   // Westdrift's hotel page is gone (404 on 2026-10-18): it stays listed, tagged "unconfirmed", never settled.
   const westdrift = schedule.private.find((x) => x.id === 'westdrift');
   for (const f of westdrift.facts) assert.equal(f.confidence, 'partial', 'westdrift: the cited page 404s, so it stays unconfirmed');
@@ -255,9 +259,9 @@ test('2026-10-18 refresh: the Perry grid is read off the city schedule; Alta Vis
   assert.deepEqual(asks('alta-vista'), ['hours']);
   assert.equal(schedule.confirm.some((q) => q.id === 'perry'), false, 'the Perry grid is no longer an open question');
   assert.ok(!asks('el-segundo').includes('parking'), 'El Segundo parking is sourced now');
-  assert.ok(asks('el-segundo').includes('the November schedule'), 'no November section was posted on 2026-10-18');
+  assert.ok(asks('el-segundo').includes('the January schedule'), 'no January section was posted on 2026-12-12');
   const es = schedule.confirm.find((q) => q.id === 'el-segundo');
-  assert.match(es.note, /No drop-in sessions after Oct 31 are posted on rec\.us \(checked Oct 18\)/);
+  assert.match(es.note, /22 December drop-ins through Dec 28 \(checked Dec 12\)/);
   assert.deepEqual(schedule.confirm.map((q) => q.id), ['courts', 'el-segundo', 'manhattan-heights', 'alta-vista', 'anderson', 'hawthorne', 'kelly', 'not-covered', 'parking']);
   assert.match(schedule.confirm.find((q) => q.id === 'kelly').note, /use policy is a download we have not read/);
 });
@@ -285,7 +289,7 @@ test('2026-10-18 refresh: the El Segundo, Manhattan Heights and Manhattan Middle
   const fact = (court, key) => court.facts.find((f) => f.key === key);
   const es = by['el-segundo'];
   assert.deepEqual(['resident-fee', 'parking', 'staffed'].map((k) => [k, fact(es, k).src, fact(es, k).confidence, fact(es, k).checked]), [
-    ['resident-fee', 'ES3', 'verified', '2026-10-18'], ['parking', 'ES4', 'verified', '2026-10-18'], ['staffed', 'ES4', 'verified', '2026-10-18'],
+    ['resident-fee', 'ES3', 'verified', '2026-10-18'], ['parking', 'ES4', 'verified', '2026-12-12'], ['staffed', 'ES4', 'verified', '2026-12-12'],
   ]);
   assert.equal(fact(es, 'resident-fee').text, 'Resident ID card holders pay $5 for the $7 drop-ins and $3 for the $5 drop-ins');
   assert.equal(fact(es, 'parking').text, 'Free parking in the lots on Pine and Sheldon, or Grand and Eucalyptus');

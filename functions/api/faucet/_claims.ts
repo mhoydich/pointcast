@@ -52,7 +52,13 @@ import {
   type RewardReceiptPayload,
 } from '../../../src/lib/rewards';
 
-const DEFAULT_RPC = 'https://cloudflare-eth.com';
+/**
+ * Public nodes, in the order we ask. If one doesn't pick up the next one gets the
+ * call, so a single quiet node can't make a full spigot look empty.
+ * FAUCET_ETH_RPC_URL can be one address, or several with commas between them.
+ */
+const DEFAULT_RPC = 'https://ethereum-rpc.publicnode.com,https://eth.drpc.org,https://cloudflare-eth.com';
+export const rpcList = (urls: string | undefined): string[] => (urls?.trim() || DEFAULT_RPC).split(',').map((url) => url.trim()).filter(Boolean);
 /** A public RPC that hangs must not hang the desk with it. */
 const RPC_TIMEOUT_MS = 3_000;
 const RPC_RETRY_COUNT = 1;
@@ -371,7 +377,7 @@ export async function getPublicFaucetClaims(
   const [counts, recent] = await Promise.all([
     db.prepare(`
       SELECT
-        SUM(CASE WHEN day = ? THEN 1 ELSE 0 END) AS claimed_today,
+        SUM(CASE WHEN day = ? AND (via IS NULL OR via <> 'door') THEN 1 ELSE 0 END) AS claimed_today,
         SUM(CASE WHEN status IN ('held', 'submitting') THEN amount ELSE 0 END) AS held_total,
         SUM(CASE WHEN status = 'delivered' THEN amount ELSE 0 END) AS delivered_total
       FROM faucet_claims
@@ -580,7 +586,7 @@ function claimInsert(db: D1Database, values: {
   return db.prepare(`
     INSERT INTO faucet_claims (id, user_id, faucet, day, amount, status, tx_hash, delivered_to, created_at, delivered_at, via, program, reward_run_id)
     SELECT ?, ?, ?, ?, ?, 'held', NULL, NULL, ?, NULL, ?, ?, ?
-    WHERE (SELECT COUNT(*) FROM faucet_claims WHERE faucet = ? AND day = ?) < ?
+    WHERE (SELECT COUNT(*) FROM faucet_claims WHERE faucet = ? AND day = ? AND (via IS NULL OR via <> 'door')) < ?
       AND NOT EXISTS (
         SELECT 1 FROM faucet_claims WHERE user_id = ? AND faucet = ? AND day = ?
       )
@@ -791,7 +797,7 @@ async function redeemRewardReceipt(options: {
 
 export async function createViemFaucetChain(secretKey: string, rpcUrl: string, faucet: FaucetToken): Promise<FaucetChain> {
   const [
-    { createPublicClient, http, erc20Abi, encodeFunctionData, keccak256, parseUnits, formatEther },
+    { createPublicClient, fallback, http, erc20Abi, encodeFunctionData, keccak256, parseUnits, formatEther },
     { privateKeyToAccount },
     { mainnet },
   ] = await Promise.all([
@@ -800,7 +806,8 @@ export async function createViemFaucetChain(secretKey: string, rpcUrl: string, f
     import('viem/chains'),
   ]);
   const account = privateKeyToAccount(secretKey as `0x${string}`);
-  const transport = http(rpcUrl, { timeout: RPC_TIMEOUT_MS, retryCount: RPC_RETRY_COUNT });
+  const nodes = rpcList(rpcUrl).map((url) => http(url, { timeout: RPC_TIMEOUT_MS, retryCount: 0 }));
+  const transport = fallback(nodes, { retryCount: RPC_RETRY_COUNT });
   const publicClient = createPublicClient({ chain: mainnet, transport });
   let decimalsCache: number | null = null;
 
@@ -859,9 +866,12 @@ export async function createViemFaucetChain(secretKey: string, rpcUrl: string, f
       return await publicClient.sendRawTransaction({ serializedTransaction: signedTx });
     },
     async probe(txHash, nonce) {
+      // Only "not found" means it isn't there. Any other error is a node having a bad
+      // moment, and it has to reach the caller, or a send that arrived is owed again.
+      const absent = (name: string) => (error: unknown) => { if ((error as { name?: string } | null)?.name === name) return null; throw error; };
       const [receipt, known, latestNonce] = await Promise.all([
-        publicClient.getTransactionReceipt({ hash: txHash }).catch(() => null),
-        publicClient.getTransaction({ hash: txHash }).then(() => true).catch(() => false),
+        publicClient.getTransactionReceipt({ hash: txHash }).catch(absent('TransactionReceiptNotFoundError')),
+        publicClient.getTransaction({ hash: txHash }).catch(absent('TransactionNotFoundError')).then(Boolean),
         publicClient.getTransactionCount({ address: account.address, blockTag: 'latest' }),
       ]);
       // A reverted transfer moved no tokens but did spend the nonce, so report
@@ -943,7 +953,7 @@ async function acquireSendLock(db: D1Database, faucet: FaucetToken): Promise<(()
  * to. Mixed case carries an EIP-55 checksum, so a single typo is detectable for
  * free; an all-one-case paste carries no checksum and is taken at its word.
  */
-async function checkedDestination(value: string, faucet: FaucetToken): Promise<`0x${string}` | null> {
+export async function checkedDestination(value: string, faucet: FaucetToken): Promise<`0x${string}` | null> {
   if (!isEvmAddress(value)) return null;
   const body = value.slice(2);
   // viem reads all-lowercase as unchecksummed already; all-uppercase it does not.

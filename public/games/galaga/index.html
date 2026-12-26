@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Galaga · PointCast Arcade</title>
+  <meta name="description" content="Classic 1981 arcade Galaga tribute: diving alien squadrons, 2-hit Boss Galagas, tractor beam capture and dual-fighter rescue." />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; background: #07080f; color: #f3f4f8; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; -webkit-font-smoothing: antialiased; }
+    .shell { max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .bar { background: #121524; border: 1px solid #262c47; border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .title-group h1 { margin: 0; font-size: 17px; letter-spacing: 0.1em; color: #ef4444; }
+    .title-group p { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, .nav-link { min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #334155; background: #1c2138; color: #f3f4f8; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+    button:hover, .nav-link:hover { background: #283050; }
+    .hud { background: #121524; border: 1px solid #262c47; border-radius: 12px; padding: 8px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 12px; }
+    .hud .lbl { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
+    .hud .val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stage-wrap { background: #121524; border: 1px solid #262c47; border-radius: 12px; padding: 8px; display: flex; justify-content: center; }
+    .screen { position: relative; width: 100%; max-width: 520px; aspect-ratio: 3 / 4; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid #262c47; }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+    .crt { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.26) 3px, rgba(0,0,0,0.26) 4px); }
+    .legend { background: #121524; border: 1px solid #262c47; border-radius: 12px; padding: 10px 14px; font-size: 12px; color: #94a3b8; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+    .legend strong { color: #f3f4f8; }
+    @media (max-width: 520px) { .hud { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <div class="title-group">
+        <h1>GALAGA</h1>
+        <p>1981 Arcade Tribute · Diving squadrons, 2-hit Boss Galagas &amp; Dual-Fighter mode</p>
+      </div>
+      <div class="btns">
+        <a class="nav-link" href="/games/retro-arcade/">← ARCADE</a>
+        <a class="nav-link" href="/games/defender/">DEFENDER</a>
+        <button id="crtBtn">CRT: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+        <button id="pauseBtn">PAUSE</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div><div class="lbl">Score</div><div id="hudScore" class="val">000000</div></div>
+      <div><div class="lbl">High</div><div id="hudHigh" class="val">000000</div></div>
+      <div><div class="lbl">Stage</div><div id="hudStage" class="val">1</div></div>
+      <div><div class="lbl">Ships</div><div id="hudLives" class="val">3</div></div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="screen">
+        <canvas id="c" width="270" height="360"></canvas>
+        <div id="crtLayer" class="crt"></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div><strong>Controls:</strong> <strong>← / →</strong> (A/D) + <strong>Space</strong> to fire · Or drag &amp; hold on screen (auto-fires) · <strong>P</strong> pause · <strong>M</strong> mute</div>
+      <div><strong>Tip:</strong> Destroy a diving Boss Galaga carrying a golden wingman capsule to unlock <strong>Dual-Fighter</strong> twin cannons!</div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const W = 270, H = 360;
+
+    const hudScore = document.getElementById('hudScore');
+    const hudHigh = document.getElementById('hudHigh');
+    const hudStage = document.getElementById('hudStage');
+    const hudLives = document.getElementById('hudLives');
+    const crtBtn = document.getElementById('crtBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const crtLayer = document.getElementById('crtLayer');
+
+    let audioCtx = null, sfxOn = true, crtOn = true;
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem('pc_galaga_high') || '0', 10) || 0; } catch (_) {}
+
+    function initAudio() {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function tone(f1, f2, dur, type = 'square', vol = 0.06) {
+      if (!sfxOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + dur);
+    }
+
+    const stars = Array.from({ length: 55 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      spd: 0.4 + Math.random() * 1.4,
+      c: ['#fff', '#93c5fd', '#fde047', '#f472b6'][Math.floor(Math.random() * 4)]
+    }));
+
+    const state = {
+      phase: 'title', score: 0, nextExtra: 20000, stage: 1, lives: 3, tick: 0,
+      deadTimer: 0, diveCd: 80,
+      player: { x: W / 2, y: H - 28, dual: false, fireCd: 0, invuln: 0 },
+      shots: [], enemyShots: [], enemies: [], particles: [], wingmanDrop: null
+    };
+    const keys = { left: false, right: false, fire: false };
+    let pointerDown = false;
+
+    function buildStage() {
+      state.enemies = [];
+      state.shots = []; state.enemyShots = []; state.wingmanDrop = null;
+      const rows = [
+        { type: 'boss', count: 4, y: 54, hp: 2, pts: 150, divePts: 400 },
+        { type: 'butterfly', count: 8, y: 78, hp: 1, pts: 80, divePts: 160 },
+        { type: 'butterfly', count: 8, y: 100, hp: 1, pts: 80, divePts: 160 },
+        { type: 'bee', count: 10, y: 122, hp: 1, pts: 50, divePts: 100 },
+        { type: 'bee', count: 10, y: 144, hp: 1, pts: 50, divePts: 100 }
+      ];
+      rows.forEach((r, ri) => {
+        const spacing = 22;
+        const startX = W / 2 - ((r.count - 1) * spacing) / 2;
+        for (let i = 0; i < r.count; i++) {
+          state.enemies.push({
+            type: r.type, hp: r.hp, maxHp: r.hp, pts: r.pts, divePts: r.divePts,
+            homeX: startX + i * spacing, homeY: r.y,
+            x: startX + i * spacing, y: r.y - 120 - ri * 20,
+            mode: 'enter', // enter | form | dive
+            t: 0, vx: 0, vy: 0, fireCd: 40
+          });
+        }
+      });
+      state.diveCd = Math.max(40, 100 - state.stage * 8);
+      updateHUD();
+    }
+
+    function startNewGame() {
+      initAudio();
+      state.score = 0; state.nextExtra = 20000; state.stage = 1; state.lives = 3;
+      state.player = { x: W / 2, y: H - 28, dual: false, fireCd: 0, invuln: 60 };
+      buildStage();
+      state.phase = 'playing';
+      tone(392, 523, 0.12); setTimeout(() => tone(523, 659, 0.14), 120);
+    }
+
+    function addScore(pts) {
+      state.score += pts;
+      if (state.score > highScore) {
+        highScore = state.score;
+        try { localStorage.setItem('pc_galaga_high', String(highScore)); } catch (_) {}
+      }
+      if (state.score >= state.nextExtra) {
+        state.lives = Math.min(6, state.lives + 1); state.nextExtra += 20000;
+        tone(523, 1046, 0.2);
+      }
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = String(state.score).padStart(6, '0');
+      hudHigh.textContent = String(highScore).padStart(6, '0');
+      hudStage.textContent = String(state.stage);
+      hudLives.textContent = String(Math.max(0, state.lives));
+    }
+
+    function burst(x, y, c, n = 10) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 2.4;
+        state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 16 + Math.random() * 14, c });
+      }
+    }
+
+    function hitPlayer() {
+      if (state.player.invuln > 0) return;
+      if (state.player.dual) {
+        state.player.dual = false;
+        state.player.invuln = 70;
+        burst(state.player.x + 8, state.player.y, '#ef4444', 16);
+        tone(260, 80, 0.25, 'sawtooth', 0.11);
+        return;
+      }
+      burst(state.player.x, state.player.y, '#fde047', 22);
+      tone(280, 55, 0.4, 'sawtooth', 0.13);
+      state.lives--;
+      state.phase = 'dead';
+      state.deadTimer = 75;
+      updateHUD();
+    }
+
+    function update() {
+      state.tick++;
+      for (const s of stars) { s.y += s.spd; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i]; p.x += p.vx; p.y += p.vy; p.life--;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') return;
+
+      if (state.phase === 'dead') {
+        state.deadTimer--;
+        if (state.deadTimer <= 0) {
+          if (state.lives <= 0) { state.phase = 'gameover'; return; }
+          state.player.x = W / 2; state.player.invuln = 90;
+          state.enemyShots = [];
+          state.phase = 'playing';
+        }
+        return;
+      }
+
+      const p = state.player;
+      if (p.invuln > 0) p.invuln--;
+      if (p.fireCd > 0) p.fireCd--;
+      const spd = 2.8;
+      if (keys.left) p.x -= spd;
+      if (keys.right) p.x += spd;
+      const halfW = p.dual ? 16 : 9;
+      p.x = Math.max(halfW + 4, Math.min(W - halfW - 4, p.x));
+
+      const maxShots = p.dual ? 4 : 2;
+      if ((keys.fire || pointerDown) && p.fireCd <= 0 && state.shots.length < maxShots) {
+        if (p.dual) {
+          state.shots.push({ x: p.x - 8, y: p.y - 8, vy: -6.5 });
+          state.shots.push({ x: p.x + 8, y: p.y - 8, vy: -6.5 });
+        } else {
+          state.shots.push({ x: p.x, y: p.y - 8, vy: -6.5 });
+        }
+        p.fireCd = 11;
+        tone(1100, 380, 0.055, 'square', 0.05);
+      }
+
+      for (let i = state.shots.length - 1; i >= 0; i--) {
+        state.shots[i].y += state.shots[i].vy;
+        if (state.shots[i].y < -8) state.shots.splice(i, 1);
+      }
+
+      // Wingman Dual-Fighter pickup
+      if (state.wingmanDrop) {
+        const wd = state.wingmanDrop;
+        wd.y += 1.4;
+        if (Math.hypot(wd.x - p.x, wd.y - p.y) < 16) {
+          p.dual = true;
+          addScore(1000);
+          tone(523, 1046, 0.25);
+          state.wingmanDrop = null;
+        } else if (wd.y > H + 12) state.wingmanDrop = null;
+      }
+
+      // Launch diving squadrons
+      state.diveCd--;
+      if (state.diveCd <= 0) {
+        const ready = state.enemies.filter(e => e.mode === 'form');
+        if (ready.length) {
+          const pick = ready[Math.floor(Math.random() * ready.length)];
+          pick.mode = 'dive'; pick.t = 0; pick.fireCd = 28;
+          tone(680, 260, 0.16, 'triangle', 0.05);
+        }
+        state.diveCd = Math.max(26, 85 - state.stage * 7);
+      }
+
+      const sway = Math.sin(state.tick * 0.03) * 16;
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        if (e.mode === 'enter') {
+          e.y += 3.2;
+          if (e.y >= e.homeY) { e.y = e.homeY; e.mode = 'form'; }
+        } else if (e.mode === 'form') {
+          e.x = e.homeX + sway;
+          e.y = e.homeY + Math.sin(state.tick * 0.06 + e.homeX) * 2;
+        } else if (e.mode === 'dive') {
+          e.t++;
+          const targetX = p.x + Math.sin(e.t * 0.12) * 34;
+          e.x += (targetX - e.x) * 0.035;
+          e.y += 2.1 + state.stage * 0.14;
+          e.fireCd--;
+          if (e.fireCd <= 0 && e.y < H - 80) {
+            const ang = Math.atan2(p.y - e.y, p.x - e.x);
+            state.enemyShots.push({ x: e.x, y: e.y + 6, vx: Math.cos(ang) * 2.8, vy: Math.sin(ang) * 2.8 });
+            e.fireCd = 55;
+          }
+          if (e.y > H + 14) { e.y = -12; e.mode = 'enter'; }
+        }
+
+        // Shot hit?
+        let hit = false;
+        for (let si = state.shots.length - 1; si >= 0; si--) {
+          if (Math.hypot(state.shots[si].x - e.x, state.shots[si].y - e.y) < 10) {
+            state.shots.splice(si, 1); hit = true; break;
+          }
+        }
+        if (hit) {
+          e.hp--;
+          if (e.hp <= 0) {
+            addScore(e.mode === 'dive' ? e.divePts : e.pts);
+            burst(e.x, e.y, e.type === 'boss' ? '#22c55e' : (e.type === 'butterfly' ? '#ef4444' : '#fde047'), 12);
+            tone(480, 120, 0.09, 'sawtooth', 0.07);
+            if (e.type === 'boss' && !p.dual && !state.wingmanDrop && Math.random() < 0.45) {
+              state.wingmanDrop = { x: e.x, y: e.y };
+            }
+            state.enemies.splice(i, 1);
+            continue;
+          } else {
+            tone(740, 960, 0.06, 'triangle', 0.07);
+          }
+        }
+
+        if (Math.hypot(e.x - p.x, e.y - p.y) < (p.dual ? 16 : 11)) {
+          state.enemies.splice(i, 1);
+          hitPlayer();
+          return;
+        }
+      }
+
+      for (let i = state.enemyShots.length - 1; i >= 0; i--) {
+        const es = state.enemyShots[i]; es.x += es.vx; es.y += es.vy;
+        if (Math.hypot(es.x - p.x, es.y - p.y) < (p.dual ? 15 : 9)) {
+          state.enemyShots.splice(i, 1); hitPlayer(); return;
+        }
+        if (es.y > H + 10 || es.x < -10 || es.x > W + 10) state.enemyShots.splice(i, 1);
+      }
+
+      if (state.enemies.length === 0) {
+        state.stage++;
+        tone(523, 1046, 0.25);
+        buildStage();
+      }
+    }
+
+    function drawFighter(x, y) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 1, y - 8, 2, 14);
+      ctx.fillRect(x - 6, y - 1, 12, 6);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x - 8, y + 2, 3, 5);
+      ctx.fillRect(x + 5, y + 2, 3, 5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x - 2, y - 4, 4, 4);
+    }
+
+    function draw() {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      for (const s of stars) { ctx.fillStyle = s.c; ctx.fillRect(s.x, s.y, 1.5, 1.5); }
+
+      for (const e of state.enemies) {
+        const x = Math.round(e.x), y = Math.round(e.y), flap = Math.floor(state.tick / 10) % 2;
+        if (e.type === 'boss') {
+          ctx.fillStyle = e.hp === 2 ? '#22c55e' : '#38bdf8';
+          ctx.fillRect(x - 7, y - 5, 14, 10);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(x - 4, y - 7, 8, 3);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(x - 3, y - 1, 2, 3); ctx.fillRect(x + 1, y - 1, 2, 3);
+        } else if (e.type === 'butterfly') {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(x - 6 - flap, y - 4, 12 + flap * 2, 8);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(x - 2, y - 5, 4, 10);
+        } else {
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(x - 5 - flap, y - 3, 10 + flap * 2, 6);
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(x - 3, y - 5, 6, 4);
+        }
+      }
+
+      if (state.wingmanDrop) {
+        const wd = state.wingmanDrop;
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(wd.x - 7, wd.y - 7, 14, 14);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('2X', wd.x, wd.y + 3);
+      }
+
+      if ((state.phase === 'playing' || state.phase === 'paused' || state.phase === 'title') &&
+          !(state.player.invuln > 0 && Math.floor(state.tick / 4) % 2 === 0)) {
+        if (state.player.dual) {
+          drawFighter(state.player.x - 8, state.player.y);
+          drawFighter(state.player.x + 8, state.player.y);
+        } else {
+          drawFighter(state.player.x, state.player.y);
+        }
+      }
+
+      ctx.fillStyle = '#38bdf8';
+      for (const s of state.shots) ctx.fillRect(s.x - 1, s.y - 4, 2, 8);
+      ctx.fillStyle = '#fb7185';
+      for (const es of state.enemyShots) ctx.fillRect(es.x - 1.5, es.y - 1.5, 3, 4);
+      for (const p of state.particles) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2, 2); }
+
+      if (state.phase === 'title' || state.phase === 'paused' || state.phase === 'gameover') {
+        ctx.fillStyle = 'rgba(0,0,0,0.84)'; ctx.fillRect(20, 128, W - 40, 104);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.strokeRect(20, 128, W - 40, 104);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ef4444'; ctx.font = 'bold 20px monospace';
+        ctx.fillText(state.phase === 'title' ? 'GALAGA' : (state.phase === 'paused' ? 'PAUSED' : 'GAME OVER'), W / 2, 162);
+        ctx.fillStyle = '#fff'; ctx.font = '10px monospace';
+        ctx.fillText(state.phase === 'gameover' ? `FINAL SCORE: ${state.score}` : 'ARROWS + SPACE OR DRAG TO PLAY', W / 2, 186);
+        if (Math.floor(state.tick / 24) % 2 === 0) {
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px monospace';
+          ctx.fillText(state.phase === 'paused' ? 'PRESS P TO RESUME' : 'TAP OR PRESS SPACE', W / 2, 212);
+        }
+      }
+    }
+
+    function setX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      state.player.x = ((clientX - rect.left) / rect.width) * W;
+    }
+    canvas.addEventListener('pointerdown', (e) => { initAudio(); pointerDown = true; setX(e.clientX); if (state.phase === 'title' || state.phase === 'gameover') startNewGame(); });
+    canvas.addEventListener('pointermove', (e) => { if (state.phase === 'playing') setX(e.clientX); });
+    window.addEventListener('pointerup', () => { pointerDown = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); keys.left = true; }
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); keys.right = true; }
+      else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyZ') {
+        e.preventDefault(); initAudio();
+        if (state.phase === 'title' || state.phase === 'gameover') startNewGame();
+        else keys.fire = true;
+      } else if (e.code === 'KeyP') togglePause();
+      else if (e.code === 'KeyM') toggleMute();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyZ') keys.fire = false;
+    });
+
+    function togglePause() {
+      if (state.phase === 'playing') { state.phase = 'paused'; pauseBtn.textContent = 'RESUME'; }
+      else if (state.phase === 'paused') { state.phase = 'playing'; pauseBtn.textContent = 'PAUSE'; }
+    }
+    function toggleMute() { sfxOn = !sfxOn; muteBtn.textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; }
+    crtBtn.addEventListener('click', () => { crtOn = !crtOn; crtBtn.textContent = crtOn ? 'CRT: ON' : 'CRT: OFF'; crtLayer.style.display = crtOn ? 'block' : 'none'; });
+    muteBtn.addEventListener('click', toggleMute);
+    pauseBtn.addEventListener('click', togglePause);
+
+    buildStage();
+    let last = 0, acc = 0, STEP = 1000 / 60;
+    function loop(ts) {
+      if (!last) last = ts;
+      acc += Math.min(ts - last, 100); last = ts;
+      while (acc >= STEP) { update(); acc -= STEP; }
+      draw(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

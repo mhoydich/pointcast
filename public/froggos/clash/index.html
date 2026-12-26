@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Clash of Ponds — Froggos Village &amp; Raids</title>
+<meta name="description" content="An iPhone-polished Clash of Clans-style Froggos village builder and real-time raid game on PointCast. Build your #1710 Pond Hall, train Froggo troops, and raid rival ponds for 3-star loot.">
+<link rel="canonical" href="https://pointcast.xyz/froggos/clash/">
+<meta name="theme-color" content="#0d2b33">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Clash of Ponds — Froggos Village & Raids">
+<meta property="og:description" content="Build your Froggos village, train Hoppers, Snipers, Bullfrog Tanks & EVA-01 King #1710, and raid rival ponds in real time.">
+<meta property="og:image" content="https://pointcast.xyz/chain/posters/froggos/social.jpg">
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{
+  --ink:#f8faf7;
+  --muted:rgba(235,244,238,.68);
+  --glass:rgba(12,28,22,.68);
+  --glass-hi:rgba(20,44,34,.84);
+  --border:rgba(255,255,255,.18);
+  --gold:#ffd147;
+  --dew:#56b4ff;
+  --mint:#6be07d;
+  --coral:#ff5a45;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Rounded","SF Pro Display",Inter,"Segoe UI",Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{
+  margin:0;padding:0;height:100%;width:100%;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 45%, #195b69 0%, #0e3742 58%, #071e26 100%);
+  color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+}
+
+/* FULL-SCREEN iPHONE GAME STAGE */
+.app{
+  position:relative;height:100dvh;width:100%;max-width:520px;margin:0 auto;
+  display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
+}
+
+/* LIVE RETINA MAP FILLS ENTIRE VIEWPORT */
+.map-stage{
+  position:absolute;inset:0;display:grid;place-items:center;
+  padding:calc(env(safe-area-inset-top, 0px) + 74px) 10px calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+.map-frame{
+  position:relative;width:min(100%, calc(100dvh - 184px));aspect-ratio:1/1;max-width:490px;
+  border-radius:26px;overflow:hidden;
+  border:1.5px solid rgba(255,255,255,.24);
+  box-shadow:0 24px 64px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.3);
+  touch-action:none;
+}
+canvas#world{width:100%;height:100%;display:block;cursor:pointer}
+
+/* FLOATING TOP HUD (CLASH iOS STYLE) */
+.hud-top{
+  position:relative;z-index:10;
+  padding:calc(env(safe-area-inset-top, 0px) + 10px) 12px 0;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
+  pointer-events:none;
+}
+.hud-top > *{pointer-events:auto}
+
+.left-stack{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.row{display:flex;align-items:center;gap:6px}
+
+.pill{
+  appearance:none;text-decoration:none;color:var(--ink);cursor:pointer;
+  height:36px;padding:0 11px;border-radius:999px;border:1px solid var(--border);
+  background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  font-family:var(--font);font-size:13px;font-weight:800;letter-spacing:-.01em;
+  box-shadow:0 6px 18px rgba(0,0,0,.28);
+  transition:transform .12s cubic-bezier(.2,1.4,.4,1);
+}
+.pill.sq{width:36px;padding:0;font-size:15px}
+.pill:active{transform:scale(.92)}
+
+/* SUPERCELL-STYLE RESOURCE BARS */
+.res-stack{display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+.res-bar{
+  position:relative;min-width:118px;height:28px;border-radius:999px;
+  background:rgba(8,20,16,.76);border:1px solid rgba(255,255,255,.22);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 8px;
+  box-shadow:0 4px 14px rgba(0,0,0,.3);
+}
+.res-fill{position:absolute;inset:0 auto 0 0;opacity:.34;transition:width .3s ease}
+.res-bar.gold .res-fill{background:linear-gradient(90deg,#f59e0b,#ffd147)}
+.res-bar.dew .res-fill{background:linear-gradient(90deg,#2563eb,#60a5fa)}
+.res-bar span{position:relative;z-index:1;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+
+.collect-pill{
+  appearance:none;cursor:pointer;border:1px solid rgba(255,224,102,.7);
+  background:linear-gradient(180deg,#ffd147 0%,#e59c14 100%);color:#1c1302;
+  border-radius:999px;padding:4px 11px;font-family:var(--font);font-size:11.5px;font-weight:900;
+  box-shadow:0 6px 16px rgba(240,180,41,.38);
+  animation:bob 1.6s ease-in-out infinite;
+}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+
+/* BATTLE TOP HUD */
+.battle-top{
+  display:none;width:100%;justify-content:space-between;align-items:flex-start;gap:8px;
+}
+.battle-top.show{display:flex}
+.b-card{
+  background:rgba(9,22,17,.80);border:1px solid rgba(255,255,255,.22);border-radius:16px;
+  padding:7px 12px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 8px 22px rgba(0,0,0,.36);
+}
+.b-name{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.b-stars{font-size:19px;letter-spacing:3px;color:rgba(255,255,255,.2);line-height:1.1}
+.b-stars span.lit{color:var(--gold);text-shadow:0 0 12px rgba(255,209,71,.75)}
+.b-pct{font-size:14px;font-weight:900;font-variant-numeric:tabular-nums}
+.b-time{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
+.b-loot{font-size:12px;font-weight:800;color:#ffe28a;text-align:right;font-variant-numeric:tabular-nums}
+
+/* FLOATING CONTEXT TOAST / SELECTED BUILDING BAR */
+.toast-bar{
+  position:relative;z-index:10;padding:0 12px;display:flex;justify-content:center;pointer-events:none;
+}
+.context-pill{
+  pointer-events:auto;display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
+  background:rgba(11,27,21,.88);border:1px solid rgba(255,255,255,.24);border-radius:18px;
+  padding:8px 12px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  box-shadow:0 12px 30px rgba(0,0,0,.44);font-size:13px;font-weight:700;max-width:100%;
+}
+.context-pill.show{display:flex}
+.mini-act{
+  appearance:none;cursor:pointer;border:0;border-radius:11px;padding:6px 11px;
+  font-family:var(--font);font-size:12px;font-weight:800;
+}
+.mini-act.up{background:linear-gradient(180deg,#7ee787,#3fb950);color:#06200e}
+.mini-act.rm{background:rgba(255,255,255,.14);color:var(--ink)}
+
+/* FLOATING BOTTOM DOCK */
+.hud-bot{
+  position:relative;z-index:10;
+  padding:0 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  display:flex;flex-direction:column;gap:8px;
+}
+
+/* VILLAGE BOTTOM BAR */
+.village-dock{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
+}
+.attack-btn{
+  appearance:none;cursor:pointer;height:56px;padding:0 22px;border-radius:20px;
+  border:1.5px solid rgba(255,204,153,.7);
+  background:linear-gradient(180deg,#ff7648 0%,#d93223 100%);color:#fff;
+  box-shadow:0 12px 28px rgba(217,50,35,.48), inset 0 1px 0 rgba(255,255,255,.4);
+  font-family:var(--font);font-size:16px;font-weight:900;letter-spacing:-.01em;
+  display:flex;align-items:center;gap:7px;transition:transform .12s;
+}
+.attack-btn:active{transform:scale(.94)}
+
+.dock-group{display:flex;gap:8px;align-items:center}
+.dock-tile{
+  appearance:none;cursor:pointer;height:52px;min-width:64px;padding:0 12px;border-radius:18px;
+  border:1px solid rgba(255,255,255,.22);background:var(--glass);color:var(--ink);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  box-shadow:0 10px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.2);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-family:var(--font);font-size:11px;font-weight:800;transition:transform .12s;
+}
+.dock-tile span{font-size:19px;line-height:1}
+.dock-tile:active{transform:scale(.93)}
+
+/* RAID TROOP DEPLOY DOCK (SUPERCELL STYLE) */
+.raid-dock{
+  display:none;gap:7px;overflow-x:auto;padding:4px 2px 2px;scrollbar-width:none;
+  align-items:stretch;
+}
+.raid-dock.show{display:flex}
+.raid-dock::-webkit-scrollbar{display:none}
+.troop-slot{
+  appearance:none;cursor:pointer;position:relative;flex:0 0 70px;height:78px;border-radius:16px;
+  border:1.5px solid rgba(255,255,255,.24);background:rgba(12,28,22,.82);color:var(--ink);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  padding:5px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  transition:transform .12s, border-color .12s, box-shadow .12s;
+}
+.troop-slot.selected{
+  transform:translateY(-5px) scale(1.04);border-color:var(--gold);
+  box-shadow:0 10px 22px rgba(255,209,71,.36), 0 0 0 1.5px var(--gold) inset;
+}
+.troop-slot.empty{opacity:.38}
+.troop-slot img{width:44px;height:44px;border-radius:11px;object-fit:cover;border:1.5px solid rgba(255,255,255,.35)}
+.troop-slot small{font-size:10px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.t-badge{
+  position:absolute;top:-5px;right:-4px;background:var(--gold);color:#1a1302;
+  font-size:11px;font-weight:900;padding:1px 6px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.4);
+}
+.rage-slot{
+  appearance:none;cursor:pointer;flex:0 0 72px;height:78px;border-radius:16px;
+  border:1.5px solid rgba(255,224,102,.8);
+  background:linear-gradient(180deg,#ffd147 0%,#e08e12 100%);color:#1b1202;
+  font-family:var(--font);font-size:11px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+}
+.rage-slot:disabled{opacity:.4;cursor:not-allowed}
+
+/* iOS BOTTOM SHEETS (SHOP, BARRACKS, RIVALS, VICTORY) */
+.sheet-bg{
+  position:fixed;inset:0;z-index:40;background:rgba(4,12,14,.62);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:0;pointer-events:none;transition:opacity .22s ease;
+  display:flex;align-items:flex-end;justify-content:center;
+}
+.sheet-bg.open{opacity:1;pointer-events:auto}
+.sheet{
+  width:100%;max-width:500px;max-height:78dvh;overflow-y:auto;
+  background:linear-gradient(180deg,#163529 0%,#0d2119 100%);
+  border-top:1px solid rgba(255,255,255,.22);border-radius:28px 28px 0 0;
+  padding:10px 18px calc(env(safe-area-inset-bottom, 0px) + 22px);
+  box-shadow:0 -18px 50px rgba(0,0,0,.55);
+  transform:translateY(100%);transition:transform .28s cubic-bezier(.22,1,.36,1);
+  display:flex;flex-direction:column;gap:12px;
+}
+.sheet-bg.open .sheet{transform:translateY(0)}
+.grabber{width:40px;height:4.5px;border-radius:999px;background:rgba(255,255,255,.26);margin:0 auto}
+.sh-head{display:flex;align-items:center;justify-content:space-between}
+.sh-head h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.close-x{appearance:none;cursor:pointer;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:var(--ink);font-size:16px;font-weight:700;display:grid;place-items:center}
+
+.card-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.shop-card{
+  appearance:none;cursor:pointer;text-align:left;padding:11px;border-radius:16px;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:var(--ink);
+  font-family:var(--font);display:flex;align-items:center;gap:10px;transition:transform .12s, background .12s;
+}
+.shop-card:active{transform:scale(.95);background:rgba(255,255,255,.14)}
+.shop-card img{width:42px;height:42px;border-radius:11px;object-fit:cover;border:1px solid rgba(255,255,255,.28)}
+.shop-icon{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:22px;flex-shrink:0}
+.shop-card strong{display:block;font-size:13.5px}
+.shop-card small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+
+.rival-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+}
+.rival-item strong{display:block;font-size:14.5px}
+.rival-item small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.ios-btn{
+  appearance:none;cursor:pointer;border:0;border-radius:15px;height:46px;padding:0 16px;
+  font-family:var(--font);font-size:15px;font-weight:800;transition:transform .12s;
+}
+.ios-btn:active{transform:scale(.96)}
+.ios-btn.primary{background:linear-gradient(180deg,#7ee787,#3fb950);color:#06200e}
+.ios-btn.coral{background:linear-gradient(180deg,#ff7648,#d93223);color:#fff}
+.ios-btn.secondary{background:rgba(255,255,255,.12);color:var(--ink);border:1px solid rgba(255,255,255,.16)}
+
+.res-center{text-align:center;display:flex;flex-direction:column;gap:6px;padding:4px 0}
+.res-stars{font-size:40px;letter-spacing:8px;color:rgba(255,255,255,.18)}
+.res-stars span.lit{color:var(--gold);text-shadow:0 0 20px rgba(255,209,71,.7)}
+.res-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.note{font-size:12px;color:var(--mint);text-align:center;min-height:16px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- FULL-SCREEN RETINA ISLAND -->
+  <div class="map-stage">
+    <div class="map-frame">
+      <canvas id="world" aria-label="Clash of Ponds island arena"></canvas>
+    </div>
+  </div>
+
+  <!-- FLOATING TOP HUD -->
+  <header class="hud-top">
+    <!-- VILLAGE HEADER -->
+    <div class="left-stack" id="village-top-left">
+      <div class="row">
+        <a class="pill sq" href="/froggos/" aria-label="Back to The Pond">←</a>
+        <div class="pill">🏛 Lv.<span id="res-th">1</span></div>
+        <div class="pill">🏆 <span id="res-trophies">100</span></div>
+        <a class="pill sq" href="/froggos/crush/" title="Switch to Pond Crush">🍬</a>
+      </div>
+    </div>
+
+    <div class="res-stack" id="village-top-right">
+      <div class="res-bar gold"><div class="res-fill" id="fill-flies" style="width:45%"></div><span>🪰</span><span id="res-flies">460</span></div>
+      <div class="res-bar dew"><div class="res-fill" id="fill-dew" style="width:45%"></div><span>💧</span><span id="res-dew">460</span></div>
+      <button type="button" class="collect-pill" id="btn-harvest" style="display:none">+40 🪰 +40 💧</button>
+    </div>
+
+    <!-- RAID HEADER -->
+    <div class="battle-top" id="battle-top">
+      <div class="b-card">
+        <div class="b-name" id="b-rival-name">TADPOLE OUTPOST</div>
+        <div class="b-stars" id="b-stars"><span>★</span><span>★</span><span>★</span></div>
+        <div class="b-pct" id="b-pct">0%</div>
+      </div>
+      <div class="b-card" style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+        <div class="b-time" id="b-timer">01:30</div>
+        <div class="b-loot" id="b-loot">+0 🪰 · +0 💧</div>
+        <button type="button" class="mini-act rm" id="btn-end-raid" style="padding:3px 9px;font-size:11px;margin-top:2px">End Raid</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- FLOATING BOTTOM CONTROLS -->
+  <footer class="hud-bot">
+    <div class="toast-bar">
+      <div class="context-pill" id="context-pill"></div>
+    </div>
+
+    <!-- VILLAGE DOCK -->
+    <div class="village-dock" id="village-dock">
+      <button type="button" class="attack-btn" id="btn-open-rivals">⚔️ Attack</button>
+      <div class="dock-group">
+        <button type="button" class="dock-tile" id="btn-open-army"><span>🪖</span><b id="army-short">14/24</b></button>
+        <button type="button" class="dock-tile" id="btn-open-shop"><span>🔨</span>Build</button>
+        <button type="button" class="dock-tile" id="btn-share-base" style="min-width:50px"><span>🔗</span>Share</button>
+      </div>
+    </div>
+
+    <!-- RAID TROOP DEPLOY DOCK -->
+    <div class="raid-dock" id="raid-dock"></div>
+  </footer>
+</div>
+
+<!-- SHEET 1: BUILD SHOP -->
+<div class="sheet-bg" id="shop-sheet">
+  <div class="sheet" role="dialog" aria-label="Build Shop">
+    <div class="grabber"></div>
+    <div class="sh-head"><h2>Build Village</h2><button class="close-x" data-close="shop-sheet" type="button">×</button></div>
+    <div class="card-grid" id="shop-grid"></div>
+  </div>
+</div>
+
+<!-- SHEET 2: FROG BARRACKS -->
+<div class="sheet-bg" id="army-sheet">
+  <div class="sheet" role="dialog" aria-label="Frog Barracks">
+    <div class="grabber"></div>
+    <div class="sh-head">
+      <h2>Frog Barracks (<span id="army-cap-txt">14/24</span>)</h2>
+      <button class="close-x" data-close="army-sheet" type="button">×</button>
+    </div>
+    <div class="card-grid" id="train-grid"></div>
+    <button type="button" class="ios-btn primary" id="btn-fill-army">⚡ Quick Fill Army</button>
+  </div>
+</div>
+
+<!-- SHEET 3: RIVAL PONDS -->
+<div class="sheet-bg" id="rivals-sheet">
+  <div class="sheet" role="dialog" aria-label="Rival Ponds">
+    <div class="grabber"></div>
+    <div class="sh-head"><h2>Choose a Pond to Raid</h2><button class="close-x" data-close="rivals-sheet" type="button">×</button></div>
+    <div style="display:flex;flex-direction:column;gap:8px" id="rival-list"></div>
+    <button type="button" class="ios-btn secondary" id="btn-rand-rival">🎲 Random Rival Pond</button>
+  </div>
+</div>
+
+<!-- SHEET 4: RAID RESULT -->
+<div class="sheet-bg" id="result-sheet">
+  <div class="sheet" role="dialog" aria-label="Raid Result">
+    <div class="grabber"></div>
+    <div class="res-center">
+      <div class="res-stars" id="res-stars"><span>★</span><span>★</span><span>★</span></div>
+      <h2 id="res-title" style="margin:0;font-size:26px;font-weight:900">Victory!</h2>
+      <div id="res-sub" style="font-size:14px;color:var(--muted)">100% · +320 🪰 · +320 💧</div>
+    </div>
+    <button type="button" class="ios-btn coral" id="res-next">Next Rival ⚔️</button>
+    <div class="res-row">
+      <button type="button" class="ios-btn secondary" id="res-home">Home Village</button>
+      <button type="button" class="ios-btn secondary" id="res-loom">Share #froggos</button>
+    </div>
+    <div class="note" id="res-note"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const GRID = 12;
+  const FROG_ORIGIN = 'https://froggos.mhoydich.workers.dev';
+  const canvas = document.getElementById('world');
+  const ctx = canvas.getContext('2d');
+  let SIZE = 440, CELL = SIZE / GRID, DPR = 1;
+
+  function resizeMap() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    DPR = Math.min(3, window.devicePixelRatio || 1);
+    const oldCell = CELL;
+    SIZE = rect.width;
+    CELL = SIZE / GRID;
+    canvas.width = Math.round(SIZE * DPR);
+    canvas.height = Math.round(SIZE * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (raid && oldCell > 0 && oldCell !== CELL) {
+      const k = CELL / oldCell;
+      raid.troops.forEach(t => { t.x *= k; t.y *= k; t.range *= k; t.speed *= k; t.splash *= k; });
+      raid.projectiles.forEach(p => { p.x *= k; p.y *= k; p.tx *= k; p.ty *= k; p.splash *= k; });
+    }
+  }
+
+  const TROOPS = {
+    hopper: { id: 'hopper', name: 'Hopper',  role: 'Melee',   frogId: 420,  cost: 20, space: 1, hp: 95,  dps: 22, range: 0.9,  speed: 1.55, pref: 'any',     color: '#4ade80' },
+    sniper: { id: 'sniper', name: 'Sniper',  role: 'Ranged',  frogId: 777,  cost: 30, space: 1, hp: 62,  dps: 24, range: 3.1,  speed: 1.45, pref: 'any',     color: '#60a5fa' },
+    tank:   { id: 'tank',   name: 'Tank',    role: 'Defenses',frogId: 1648, cost: 75, space: 3, hp: 340, dps: 28, range: 0.95, speed: 0.95, pref: 'defense', color: '#a78bfa' },
+    wizard: { id: 'wizard', name: 'Wizard',  role: 'Splash',  frogId: 2360, cost: 90, space: 2, hp: 95,  dps: 46, range: 2.8,  speed: 1.25, pref: 'any',     color: '#f472b6', splash: 1.1 },
+    king:   { id: 'king',   name: 'EVA King',role: 'Hero',    frogId: 1710, cost: 0,  space: 0, hp: 520, dps: 52, range: 1.1,  speed: 1.3,  pref: 'any',     color: '#ff7648', hero: true },
+  };
+
+  const BLDGS = {
+    th:     { id: 'th',     name: 'Pond Hall',   icon: '🏛', costF: 0,   costD: 0,   hp: 650, dps: 0,  range: 0,   rate: 0,   def: false, hi: '#ff8a5b', lo: '#c93c22', unique: true },
+    flies:  { id: 'flies',  name: 'Fly Trap',    icon: '🪰', costF: 60,  costD: 80,  hp: 210, dps: 0,  range: 0,   rate: 0,   def: false, hi: '#ffd147', lo: '#c98810' },
+    dew:    { id: 'dew',    name: 'Dew Well',    icon: '💧', costF: 80,  costD: 60,  hp: 210, dps: 0,  range: 0,   rate: 0,   def: false, hi: '#60a5fa', lo: '#2563eb' },
+    cannon: { id: 'cannon', name: 'Lily Cannon', icon: '💣', costF: 120, costD: 40,  hp: 280, dps: 24, range: 3.4, rate: 1.0, def: true,  hi: '#64748b', lo: '#334155' },
+    tower:  { id: 'tower',  name: 'Reed Tower',  icon: '🏹', costF: 150, costD: 60,  hp: 250, dps: 28, range: 4.3, rate: 0.7, def: true,  hi: '#2dd4bf', lo: '#0f766e' },
+    mortar: { id: 'mortar', name: 'Mortar',      icon: '🌋', costF: 240, costD: 120, hp: 310, dps: 36, range: 5.2, rate: 2.2, def: true,  hi: '#fb923c', lo: '#9a3412', splash: 1.25 },
+    wall:   { id: 'wall',   name: 'Stone Wall',  icon: '🧱', costF: 25,  costD: 0,   hp: 240, dps: 0,  range: 0,   rate: 0,   def: false, hi: '#a8a29e', lo: '#57534e', wall: true },
+  };
+
+  const frogImgs = {};
+  Object.values(TROOPS).forEach(t => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.src = `${FROG_ORIGIN}/img/${t.frogId}`;
+    frogImgs[t.frogId] = im;
+  });
+
+  // Haptics + Crisp Web Audio SFX
+  let ac = null;
+  const haptic = (ms = 10) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} };
+  function getAC() {
+    if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }
+    if (ac && ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  function sfx(kind) {
+    const c = getAC(); if (!c) return;
+    const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    if (kind === 'coin') { o.type = 'triangle'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(1320, t + 0.08); g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14); }
+    else if (kind === 'drop') { o.type = 'sine'; o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(560, t + 0.07); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08); }
+    else if (kind === 'boom') { o.type = 'sawtooth'; o.frequency.setValueAtTime(135, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); }
+    else if (kind === 'rage') { o.type = 'triangle'; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(920, t + 0.26); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); }
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.32);
+  }
+
+  const SAVE_KEY = 'pc_clash_of_ponds_v1';
+  function defaultState() {
+    return {
+      flies: 460, dew: 460, trophies: 100, pendingF: 40, pendingD: 40,
+      buildings: [
+        { id: 'b1', type: 'th', r: 5, c: 5, lv: 1 },
+        { id: 'b2', type: 'flies', r: 3, c: 4, lv: 1 }, { id: 'b3', type: 'dew', r: 3, c: 7, lv: 1 },
+        { id: 'b4', type: 'cannon', r: 5, c: 3, lv: 1 }, { id: 'b5', type: 'tower', r: 5, c: 7, lv: 1 }, { id: 'b6', type: 'cannon', r: 7, c: 5, lv: 1 },
+        { id: 'w1', type: 'wall', r: 4, c: 4, lv: 1 }, { id: 'w2', type: 'wall', r: 4, c: 5, lv: 1 }, { id: 'w3', type: 'wall', r: 4, c: 6, lv: 1 },
+        { id: 'w4', type: 'wall', r: 6, c: 4, lv: 1 }, { id: 'w5', type: 'wall', r: 6, c: 6, lv: 1 },
+      ],
+      army: { hopper: 7, sniper: 5, tank: 2, wizard: 2, king: 1 },
+      clearedRivals: {},
+    };
+  }
+
+  let state = defaultState();
+  try { const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (raw?.buildings) state = { ...defaultState(), ...raw }; } catch {}
+  const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} };
+
+  const getTH = () => state.buildings.find(b => b.type === 'th')?.lv || 1;
+  const armyCap = () => 18 + getTH() * 6;
+  const armyUsed = () => Object.entries(state.army).reduce((s, [k, q]) => s + (TROOPS[k]?.space || 0) * q, 0);
+
+  const RIVALS = [
+    { id: 'r1', name: 'Tadpole Outpost', lootF: 260, lootD: 260, trophies: 18, buildings: [
+      { type: 'th', r: 5, c: 5, lv: 1 }, { type: 'flies', r: 3, c: 5, lv: 1 }, { type: 'dew', r: 7, c: 5, lv: 1 },
+      { type: 'cannon', r: 5, c: 3, lv: 1 }, { type: 'tower', r: 5, c: 7, lv: 1 },
+      { type: 'wall', r: 4, c: 4, lv: 1 }, { type: 'wall', r: 4, c: 5, lv: 1 }, { type: 'wall', r: 4, c: 6, lv: 1 },
+    ]},
+    { id: 'r2', name: 'Mossy Keep', lootF: 420, lootD: 420, trophies: 24, buildings: [
+      { type: 'th', r: 5, c: 5, lv: 2 }, { type: 'flies', r: 3, c: 3, lv: 2 }, { type: 'dew', r: 3, c: 8, lv: 2 },
+      { type: 'flies', r: 8, c: 3, lv: 1 }, { type: 'cannon', r: 4, c: 5, lv: 2 }, { type: 'tower', r: 6, c: 4, lv: 1 }, { type: 'tower', r: 6, c: 6, lv: 1 },
+      { type: 'wall', r: 4, c: 4, lv: 1 }, { type: 'wall', r: 4, c: 6, lv: 1 }, { type: 'wall', r: 5, c: 4, lv: 1 }, { type: 'wall', r: 5, c: 6, lv: 1 },
+    ]},
+    { id: 'r3', name: 'Cypress Wall', lootF: 620, lootD: 620, trophies: 30, buildings: [
+      { type: 'th', r: 5, c: 5, lv: 2 }, { type: 'mortar', r: 5, c: 6, lv: 1 },
+      { type: 'cannon', r: 3, c: 5, lv: 2 }, { type: 'cannon', r: 7, c: 5, lv: 2 }, { type: 'tower', r: 5, c: 3, lv: 2 },
+      { type: 'flies', r: 3, c: 3, lv: 2 }, { type: 'dew', r: 7, c: 8, lv: 2 }, { type: 'dew', r: 3, c: 8, lv: 2 },
+      { type: 'wall', r: 4, c: 4, lv: 2 }, { type: 'wall', r: 4, c: 5, lv: 2 }, { type: 'wall', r: 4, c: 6, lv: 2 }, { type: 'wall', r: 4, c: 7, lv: 2 },
+      { type: 'wall', r: 6, c: 4, lv: 2 }, { type: 'wall', r: 6, c: 5, lv: 2 }, { type: 'wall', r: 6, c: 6, lv: 2 }, { type: 'wall', r: 6, c: 7, lv: 2 },
+    ]},
+    { id: 'r4', name: 'Bayou Fortress', lootF: 880, lootD: 880, trophies: 38, buildings: [
+      { type: 'th', r: 5, c: 5, lv: 3 }, { type: 'mortar', r: 4, c: 5, lv: 2 }, { type: 'mortar', r: 6, c: 6, lv: 1 },
+      { type: 'cannon', r: 5, c: 3, lv: 3 }, { type: 'cannon', r: 5, c: 8, lv: 2 }, { type: 'tower', r: 3, c: 6, lv: 2 }, { type: 'tower', r: 8, c: 4, lv: 2 },
+      { type: 'flies', r: 2, c: 4, lv: 2 }, { type: 'dew', r: 8, c: 7, lv: 2 },
+      { type: 'wall', r: 4, c: 4, lv: 2 }, { type: 'wall', r: 5, c: 4, lv: 2 }, { type: 'wall', r: 6, c: 4, lv: 2 },
+      { type: 'wall', r: 4, c: 7, lv: 2 }, { type: 'wall', r: 5, c: 7, lv: 2 }, { type: 'wall', r: 6, c: 7, lv: 2 },
+    ]},
+    { id: 'r5', name: 'Bullfrog Citadel', lootF: 1250, lootD: 1250, trophies: 50, buildings: [
+      { type: 'th', r: 5, c: 5, lv: 4 }, { type: 'mortar', r: 4, c: 5, lv: 3 }, { type: 'mortar', r: 6, c: 5, lv: 2 },
+      { type: 'tower', r: 5, c: 3, lv: 3 }, { type: 'tower', r: 5, c: 7, lv: 3 }, { type: 'cannon', r: 3, c: 3, lv: 3 }, { type: 'cannon', r: 7, c: 7, lv: 3 },
+      { type: 'flies', r: 2, c: 6, lv: 3 }, { type: 'dew', r: 8, c: 4, lv: 3 },
+      { type: 'wall', r: 3, c: 4, lv: 3 }, { type: 'wall', r: 3, c: 5, lv: 3 }, { type: 'wall', r: 3, c: 6, lv: 3 },
+      { type: 'wall', r: 7, c: 4, lv: 3 }, { type: 'wall', r: 7, c: 5, lv: 3 }, { type: 'wall', r: 7, c: 6, lv: 3 },
+    ]},
+  ];
+
+  let mode = 'village', placingType = null, selectedId = null, toastMsg = '', toastTimer = null;
+  let raid = null, holdDropTimer = null, holdPos = null;
+
+  const openSheet = id => document.getElementById(id).classList.add('open');
+  const closeSheet = id => document.getElementById(id).classList.remove('open');
+  const closeAllSheets = () => ['shop-sheet', 'army-sheet', 'rivals-sheet', 'result-sheet'].forEach(closeSheet);
+
+  function showToast(msg, ms = 2400) {
+    toastMsg = msg;
+    clearTimeout(toastTimer);
+    renderContextPill();
+    toastTimer = setTimeout(() => { toastMsg = ''; renderContextPill(); }, ms);
+  }
+
+  function setMode(next) {
+    mode = next;
+    closeAllSheets();
+    document.getElementById('village-top-left').style.display = mode === 'village' ? '' : 'none';
+    document.getElementById('village-top-right').style.display = mode === 'village' ? '' : 'none';
+    document.getElementById('village-dock').style.display = mode === 'village' ? 'flex' : 'none';
+    document.getElementById('battle-top').classList.toggle('show', mode === 'raid');
+    document.getElementById('raid-dock').classList.toggle('show', mode === 'raid');
+    renderAll();
+  }
+
+  function startRaid(rivalIdx, custom = null) {
+    const rival = custom || RIVALS[rivalIdx % RIVALS.length];
+    const bldgs = rival.buildings.map((b, i) => {
+      const def = BLDGS[b.type];
+      const maxHp = Math.round(def.hp * (1 + (b.lv - 1) * 0.38));
+      return { ...b, uid: 'eb_' + i, hp: maxHp, maxHp, cd: 0.4 + Math.random() * 0.4, hitFlash: 0 };
+    });
+    raid = {
+      rival, rivalIdx, buildings: bldgs, troops: [], projectiles: [], fx: [],
+      remaining: { ...state.army, king: 1 },
+      selTroop: state.army.tank > 0 ? 'tank' : (state.army.hopper > 0 ? 'hopper' : 'king'),
+      timeLeft: 90, started: false, ended: false, rageUsed: false,
+      totalNonWall: Math.max(1, bldgs.filter(b => !BLDGS[b.type].wall).length),
+      destroyedNonWall: 0, thDown: false, lootF: 0, lootD: 0, stars: 0, pct: 0,
+    };
+    document.getElementById('b-rival-name').textContent = rival.name;
+    document.getElementById('b-pct').textContent = '0%';
+    document.getElementById('b-timer').textContent = '01:30';
+    document.getElementById('b-loot').textContent = '+0 🪰 · +0 💧';
+    document.getElementById('b-stars').querySelectorAll('span').forEach(s => s.classList.remove('lit'));
+    setMode('raid');
+    showToast('Tap or hold the bright-green border to drop Froggos!', 3200);
+  }
+
+  function makeRandomRival() {
+    const lv = Math.min(4, Math.max(1, getTH() + (Math.random() < 0.4 ? 1 : 0)));
+    const used = new Set(['5,5']), bldgs = [{ type: 'th', r: 5, c: 5, lv }];
+    ['cannon', 'tower', 'mortar', 'cannon', 'tower', 'flies', 'dew', 'flies', 'wall', 'wall', 'wall', 'wall'].forEach(t => {
+      for (let i = 0; i < 20; i++) {
+        const r = 2 + Math.floor(Math.random() * 8), c = 2 + Math.floor(Math.random() * 8);
+        if (!used.has(r + ',' + c)) { used.add(r + ',' + c); bldgs.push({ type: t, r, c, lv: Math.max(1, lv - (Math.random() < 0.5 ? 0 : 1)) }); break; }
+      }
+    });
+    return { id: 'rand_' + Date.now(), name: `Wild Pond Lv.${lv}`, lootF: 280 * lv, lootD: 280 * lv, trophies: 20 + lv * 6, buildings: bldgs };
+  }
+
+  function finishRaid() {
+    if (!raid || raid.ended) return;
+    raid.ended = true;
+    clearInterval(holdDropTimer);
+    const won = raid.stars >= 1;
+    const tDelta = won ? Math.round(raid.rival.trophies * (raid.stars / 3)) : -6;
+    state.flies += raid.lootF; state.dew += raid.lootD;
+    state.trophies = Math.max(0, state.trophies + tDelta);
+    if (won && raid.rival.id) state.clearedRivals[raid.rival.id] = Math.max(state.clearedRivals[raid.rival.id] || 0, raid.stars);
+    state.army = { ...raid.remaining, king: 1 };
+    if (armyUsed() < 6) { state.army.hopper = Math.max(state.army.hopper, 5); state.army.sniper = Math.max(state.army.sniper, 3); }
+    persist();
+    sfx(won ? 'rage' : 'boom'); haptic(won ? 28 : 16);
+
+    document.getElementById('res-stars').querySelectorAll('span').forEach((s, i) => s.classList.toggle('lit', i < raid.stars));
+    document.getElementById('res-title').textContent = won ? (raid.stars === 3 ? '3-Star Wipe!' : 'Raid Victory') : 'Pond Held Firm';
+    document.getElementById('res-sub').textContent = `${raid.pct}% · +${raid.lootF} 🪰 · +${raid.lootD} 💧 · ${tDelta >= 0 ? '+' : ''}${tDelta} 🏆`;
+    document.getElementById('res-note').textContent = '';
+    openSheet('result-sheet');
+    renderAll();
+  }
+
+  function deployAt(x, y) {
+    if (!raid || raid.ended) return;
+    const c = x / CELL, r = y / CELL;
+    if (!(r < 1.75 || r > GRID - 1.75 || c < 1.75 || c > GRID - 1.75)) {
+      showToast('Drop Froggos on the bright-green outer shore!', 1600);
+      return;
+    }
+    const tid = raid.selTroop;
+    if (!tid || !raid.remaining[tid]) return;
+    const def = TROOPS[tid];
+    raid.remaining[tid]--;
+    raid.started = true;
+    const bonus = 1 + (getTH() - 1) * 0.14;
+    raid.troops.push({
+      type: tid, x, y,
+      hp: Math.round(def.hp * bonus), maxHp: Math.round(def.hp * bonus),
+      dps: Math.round(def.dps * bonus), range: def.range * CELL, speed: def.speed * CELL,
+      pref: def.pref, splash: (def.splash || 0) * CELL, cd: 0.15, rage: 0,
+    });
+    raid.fx.push({ x, y, r: 6, maxR: 28, color: def.color, life: 1 });
+    sfx('drop'); haptic(8);
+    if (!raid.remaining[tid]) {
+      const next = Object.keys(TROOPS).find(k => raid.remaining[k] > 0);
+      if (next) raid.selTroop = next;
+    }
+    renderRaidDock();
+  }
+
+  function triggerRage() {
+    if (!raid || raid.ended || raid.rageUsed) return;
+    const king = raid.troops.find(t => t.type === 'king' && t.hp > 0);
+    if (!king) { showToast('Drop EVA King (#1710) onto the map first!', 1800); return; }
+    raid.rageUsed = true;
+    king.hp = Math.min(king.maxHp, king.hp + 200);
+    king.rage = 6.5;
+    raid.fx.push({ x: king.x, y: king.y, r: 10, maxR: 84, color: '#ffd147', life: 1 });
+    const h = TROOPS.hopper;
+    for (let i = 0; i < 3; i++) {
+      const a = (Math.PI * 2 * i) / 3;
+      raid.troops.push({
+        type: 'hopper', x: king.x + Math.cos(a) * 22, y: king.y + Math.sin(a) * 22,
+        hp: h.hp, maxHp: h.hp, dps: h.dps * 1.25, range: h.range * CELL, speed: h.speed * CELL * 1.2,
+        pref: 'any', splash: 0, cd: 0.1, rage: 5,
+      });
+    }
+    sfx('rage'); haptic(25);
+    showToast('⚡ EVA-01 RIBBIT RAGE!', 1800);
+    renderRaidDock();
+  }
+
+  function dmgBldg(b, d) {
+    if (b.hp <= 0) return;
+    b.hp -= d; b.hitFlash = 1;
+    if (b.hp <= 0) {
+      b.hp = 0;
+      raid.fx.push({ x: (b.c + 0.5) * CELL, y: (b.r + 0.5) * CELL, r: 8, maxR: 42, color: '#ffd147', life: 1 });
+      sfx('boom'); haptic(14);
+      if (!BLDGS[b.type].wall) {
+        raid.destroyedNonWall++;
+        if (b.type === 'th') raid.thDown = true;
+        raid.pct = Math.min(100, Math.round((raid.destroyedNonWall / raid.totalNonWall) * 100));
+        raid.lootF = Math.round((raid.pct / 100) * raid.rival.lootF);
+        raid.lootD = Math.round((raid.pct / 100) * raid.rival.lootD);
+        let st = 0;
+        if (raid.pct >= 50) st++;
+        if (raid.thDown) st++;
+        if (raid.pct >= 100) st = 3;
+        raid.stars = st;
+      }
+    }
+  }
+
+  function stepRaid(dt) {
+    if (!raid || raid.ended || !raid.started) return;
+    raid.timeLeft = Math.max(0, raid.timeLeft - dt);
+    const alive = raid.buildings.filter(b => b.hp > 0);
+    if (!alive.some(b => !BLDGS[b.type].wall)) {
+      raid.pct = 100; raid.stars = 3; raid.lootF = raid.rival.lootF; raid.lootD = raid.rival.lootD;
+      finishRaid(); return;
+    }
+    const left = Object.values(raid.remaining).reduce((a, b) => a + b, 0);
+    if (raid.timeLeft <= 0 || (!raid.troops.length && !left)) { finishRaid(); return; }
+
+    for (const tr of raid.troops) {
+      if (tr.hp <= 0) continue;
+      if (tr.rage > 0) tr.rage -= dt;
+      tr.cd = Math.max(0, tr.cd - dt);
+
+      let cands = alive.filter(b => !BLDGS[b.type].wall);
+      if (tr.pref === 'defense') { const defs = cands.filter(b => BLDGS[b.type].def); if (defs.length) cands = defs; }
+      if (!cands.length) cands = alive;
+      let target = null, best = Infinity;
+      for (const b of cands) {
+        const d = Math.hypot((b.c + 0.5) * CELL - tr.x, (b.r + 0.5) * CELL - tr.y);
+        if (d < best) { best = d; target = b; }
+      }
+      if (!target) continue;
+      const tx = (target.c + 0.5) * CELL, ty = (target.r + 0.5) * CELL, dist = Math.hypot(tx - tr.x, ty - tr.y);
+      const sm = tr.rage > 0 ? 1.45 : 1, dm = tr.rage > 0 ? 1.55 : 1;
+
+      if (dist > tr.range) {
+        const nx = tr.x + ((tx - tr.x) / dist) * tr.speed * sm * dt;
+        const ny = tr.y + ((ty - tr.y) / dist) * tr.speed * sm * dt;
+        const gc = Math.floor(nx / CELL), gr = Math.floor(ny / CELL);
+        const wall = tr.range < CELL * 1.4 ? alive.find(b => b.r === gr && b.c === gc && BLDGS[b.type].wall) : null;
+        if (wall) {
+          if (tr.cd <= 0) { wall.hp -= tr.dps * dm * 0.6; wall.hitFlash = 1; tr.cd = 0.55; }
+        } else { tr.x = nx; tr.y = ny; }
+      } else if (tr.cd <= 0) {
+        tr.cd = 0.65;
+        if (tr.range > CELL * 1.5) {
+          raid.projectiles.push({ from: 'tr', x: tr.x, y: tr.y, tx, ty, target, dmg: tr.dps * dm * 0.65, splash: tr.splash, color: TROOPS[tr.type].color, speed: 280 });
+        } else dmgBldg(target, tr.dps * dm * 0.65);
+      }
+    }
+
+    for (const b of alive) {
+      if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 5);
+      const def = BLDGS[b.type];
+      if (!def.def) continue;
+      b.cd = Math.max(0, b.cd - dt);
+      if (b.cd > 0) continue;
+      const bx = (b.c + 0.5) * CELL, by = (b.r + 0.5) * CELL;
+      let target = null, best = Infinity;
+      for (const tr of raid.troops) {
+        if (tr.hp <= 0) continue;
+        const d = Math.hypot(tr.x - bx, tr.y - by);
+        if (d <= def.range * CELL && d < best) { best = d; target = tr; }
+      }
+      if (target) {
+        b.cd = def.rate;
+        raid.projectiles.push({
+          from: 'def', x: bx, y: by, tx: target.x, ty: target.y, target,
+          dmg: Math.round(def.dps * def.rate * (1 + (b.lv - 1) * 0.28)),
+          splash: (def.splash || 0) * CELL,
+          color: b.type === 'mortar' ? '#fb923c' : (b.type === 'tower' ? '#2dd4bf' : '#e2e8f0'),
+          speed: b.type === 'mortar' ? 165 : 300,
+        });
+      }
+    }
+
+    const nextP = [];
+    for (const p of raid.projectiles) {
+      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+      if (d <= p.speed * dt + 5) {
+        if (p.from === 'tr') {
+          if (p.splash > 0) {
+            raid.fx.push({ x: p.tx, y: p.ty, r: 6, maxR: p.splash, color: p.color, life: 1 });
+            raid.buildings.forEach(b => { if (b.hp > 0 && Math.hypot((b.c + 0.5) * CELL - p.tx, (b.r + 0.5) * CELL - p.ty) <= p.splash) dmgBldg(b, p.dmg); });
+          } else if (p.target?.hp > 0) dmgBldg(p.target, p.dmg);
+        } else {
+          if (p.splash > 0) {
+            raid.fx.push({ x: p.tx, y: p.ty, r: 6, maxR: p.splash, color: '#fb923c', life: 1 });
+            raid.troops.forEach(tr => { if (tr.hp > 0 && Math.hypot(tr.x - p.tx, tr.y - p.ty) <= p.splash) tr.hp -= p.dmg; });
+          } else if (p.target?.hp > 0) p.target.hp -= p.dmg;
+        }
+      } else { p.x += (dx / d) * p.speed * dt; p.y += (dy / d) * p.speed * dt; nextP.push(p); }
+    }
+    raid.projectiles = nextP;
+    raid.troops = raid.troops.filter(t => t.hp > 0);
+    raid.fx = raid.fx.filter(f => { f.life -= dt * 2.3; return f.life > 0; });
+
+    document.getElementById('b-timer').textContent = `${String(Math.floor(raid.timeLeft / 60)).padStart(2, '0')}:${String(Math.floor(raid.timeLeft % 60)).padStart(2, '0')}`;
+    document.getElementById('b-pct').textContent = `${raid.pct}%`;
+    document.getElementById('b-loot').textContent = `+${raid.lootF} 🪰 · +${raid.lootD} 💧`;
+    document.getElementById('b-stars').querySelectorAll('span').forEach((s, i) => s.classList.toggle('lit', i < raid.stars));
+  }
+
+  // Passive collectors
+  setInterval(() => {
+    let f = 0, d = 0;
+    state.buildings.forEach(b => { if (b.type === 'flies') f += 6 * b.lv; if (b.type === 'dew') d += 6 * b.lv; });
+    state.pendingF = Math.min(350, (state.pendingF || 0) + f);
+    state.pendingD = Math.min(350, (state.pendingD || 0) + d);
+    const btn = document.getElementById('btn-harvest');
+    if (state.pendingF >= 12 || state.pendingD >= 12) {
+      btn.style.display = '';
+      btn.textContent = `+${Math.round(state.pendingF)} 🪰  +${Math.round(state.pendingD)} 💧`;
+    }
+  }, 2000);
+
+  function harvestAll() {
+    const gf = Math.round(state.pendingF || 0), gd = Math.round(state.pendingD || 0);
+    if (!gf && !gd) return;
+    state.flies += gf; state.dew += gd; state.pendingF = 0; state.pendingD = 0;
+    document.getElementById('btn-harvest').style.display = 'none';
+    sfx('coin'); haptic(10); persist(); renderAll();
+  }
+
+  // Pointer interactions (Village place/select OR Raid tap-and-hold stream deploy!)
+  function mapPt(e) {
+    const rect = canvas.getBoundingClientRect();
+    return [(e.clientX - rect.left) * (SIZE / rect.width), (e.clientY - rect.top) * (SIZE / rect.height)];
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    getAC();
+    const [x, y] = mapPt(e);
+    if (mode === 'raid') {
+      deployAt(x, y);
+      holdPos = [x, y];
+      clearInterval(holdDropTimer);
+      holdDropTimer = setInterval(() => { if (holdPos) deployAt(holdPos[0], holdPos[1]); }, 190);
+      return;
+    }
+    const c = Math.floor(x / CELL), r = Math.floor(y / CELL);
+    if (r < 0 || r >= GRID || c < 0 || c >= GRID) return;
+    const hit = state.buildings.find(b => b.r === r && b.c === c);
+
+    if (placingType) {
+      if (hit) { showToast('Tile occupied — tap open grass', 1500); return; }
+      if (r === 0 || r === GRID - 1 || c === 0 || c === GRID - 1) { showToast('Keep outer water shore clear', 1500); return; }
+      const def = BLDGS[placingType];
+      if (state.flies < def.costF || state.dew < def.costD) { showToast(`Need ${def.costF}🪰 ${def.costD}💧`, 1800); placingType = null; renderContextPill(); return; }
+      state.flies -= def.costF; state.dew -= def.costD;
+      const nb = { id: 'b_' + Date.now(), type: placingType, r, c, lv: 1 };
+      state.buildings.push(nb);
+      selectedId = nb.id;
+      if (placingType !== 'wall') placingType = null;
+      sfx('coin'); haptic(12); persist(); renderAll();
+      return;
+    }
+    if (hit) {
+      selectedId = hit.id;
+      if (hit.type === 'flies' || hit.type === 'dew') harvestAll();
+      renderContextPill();
+    } else { selectedId = null; renderContextPill(); }
+  });
+  canvas.addEventListener('pointermove', (e) => { if (holdPos && mode === 'raid') holdPos = mapPt(e); });
+  window.addEventListener('pointerup', () => { holdPos = null; clearInterval(holdDropTimer); });
+  window.addEventListener('pointercancel', () => { holdPos = null; clearInterval(holdDropTimer); });
+
+  function renderContextPill() {
+    const el = document.getElementById('context-pill');
+    if (toastMsg) { el.innerHTML = `<span>${toastMsg}</span>`; el.classList.add('show'); return; }
+    if (mode === 'village' && placingType) {
+      el.innerHTML = `<span>Tap open grass to place <b>${BLDGS[placingType].icon} ${BLDGS[placingType].name}</b></span><button type="button" class="mini-act rm" id="ctx-cancel">Cancel</button>`;
+      el.classList.add('show');
+      document.getElementById('ctx-cancel').onclick = () => { placingType = null; renderContextPill(); };
+      return;
+    }
+    if (mode === 'village' && selectedId) {
+      const b = state.buildings.find(x => x.id === selectedId);
+      if (b) {
+        const def = BLDGS[b.type];
+        const upF = Math.round((def.costF || 200) * (b.lv + 0.5)), upD = Math.round((def.costD || 180) * (b.lv + 0.5));
+        const maxLv = b.type === 'th' ? 5 : getTH() + 1;
+        el.innerHTML = `
+          <span>${def.icon} <b>${def.name}</b> Lv.${b.lv}</span>
+          ${b.lv < maxLv ? `<button type="button" class="mini-act up" id="ctx-up">⬆ ${upF}🪰 ${upD}💧</button>` : '<span style="color:var(--mint);font-size:11px">MAX</span>'}
+          ${b.type !== 'th' ? '<button type="button" class="mini-act rm" id="ctx-rm">Remove</button>' : ''}
+        `;
+        el.classList.add('show');
+        const ub = document.getElementById('ctx-up');
+        if (ub) ub.onclick = () => {
+          if (state.flies < upF || state.dew < upD) { showToast(`Need ${upF}🪰 ${upD}💧 — go raid!`, 1800); return; }
+          state.flies -= upF; state.dew -= upD; b.lv++; sfx('rage'); haptic(16); persist(); renderAll();
+        };
+        const rb = document.getElementById('ctx-rm');
+        if (rb) rb.onclick = () => {
+          state.buildings = state.buildings.filter(x => x.id !== b.id);
+          state.flies += Math.round(def.costF * 0.5); selectedId = null; persist(); renderAll();
+        };
+        return;
+      }
+    }
+    el.classList.remove('show');
+  }
+
+  function renderRaidDock() {
+    const el = document.getElementById('raid-dock');
+    if (!raid) return;
+    el.innerHTML = Object.values(TROOPS).map(t => {
+      const q = raid.remaining[t.id] || 0;
+      return `
+        <button type="button" class="troop-slot ${raid.selTroop === t.id ? 'selected' : ''} ${q <= 0 ? 'empty' : ''}" data-tid="${t.id}">
+          <span class="t-badge">${q}</span>
+          <img src="${FROG_ORIGIN}/img/${t.frogId}" alt="${t.name}">
+          <small>${t.name}</small>
+        </button>
+      `;
+    }).join('') + `<button type="button" class="rage-slot" id="btn-rage" ${raid.rageUsed ? 'disabled' : ''}><span style="font-size:20px">⚡</span>${raid.rageUsed ? 'Used' : 'Rage'}</button>`;
+    el.querySelectorAll('[data-tid]').forEach(b => b.addEventListener('click', () => { raid.selTroop = b.dataset.tid; renderRaidDock(); }));
+    const rb = document.getElementById('btn-rage');
+    if (rb) rb.addEventListener('click', triggerRage);
+  }
+
+  function renderAll() {
+    document.getElementById('res-flies').textContent = Math.floor(state.flies).toLocaleString();
+    document.getElementById('res-dew').textContent = Math.floor(state.dew).toLocaleString();
+    document.getElementById('fill-flies').style.width = Math.min(100, (state.flies / 1500) * 100) + '%';
+    document.getElementById('fill-dew').style.width = Math.min(100, (state.dew / 1500) * 100) + '%';
+    document.getElementById('res-trophies').textContent = state.trophies;
+    document.getElementById('res-th').textContent = getTH();
+    document.getElementById('army-short').textContent = `${armyUsed()}/${armyCap()}`;
+    document.getElementById('army-cap-txt').textContent = `${armyUsed()}/${armyCap()}`;
+
+    // Build Shop sheet
+    const sg = document.getElementById('shop-grid');
+    sg.innerHTML = Object.values(BLDGS).filter(b => !b.unique).map(b => `
+      <button type="button" class="shop-card" data-place="${b.id}">
+        <div class="shop-icon">${b.icon}</div>
+        <div><strong>${b.name}</strong><small>${b.costF ? b.costF + '🪰 ' : ''}${b.costD ? b.costD + '💧' : ''}</small></div>
+      </button>
+    `).join('');
+    sg.querySelectorAll('[data-place]').forEach(btn => btn.addEventListener('click', () => {
+      placingType = btn.dataset.place; selectedId = null; closeSheet('shop-sheet'); renderContextPill();
+    }));
+
+    // Frog Barracks sheet
+    const tg = document.getElementById('train-grid');
+    tg.innerHTML = Object.values(TROOPS).filter(t => !t.hero).map(t => `
+      <button type="button" class="shop-card" data-train="${t.id}">
+        <img src="${FROG_ORIGIN}/img/${t.frogId}" alt="${t.name}">
+        <div><strong>${t.name} ×${state.army[t.id] || 0}</strong><small>${t.cost}💧 · ${t.role}</small></div>
+      </button>
+    `).join('');
+    tg.querySelectorAll('[data-train]').forEach(btn => btn.addEventListener('click', () => {
+      const t = TROOPS[btn.dataset.train];
+      if (armyUsed() + t.space > armyCap()) { showToast('Camp full — upgrade Pond Hall!', 1600); return; }
+      if (state.dew < t.cost) { showToast(`Need ${t.cost}💧 Dew`, 1500); return; }
+      state.dew -= t.cost; state.army[t.id] = (state.army[t.id] || 0) + 1;
+      sfx('drop'); haptic(8); persist(); renderAll();
+    }));
+
+    // Rivals sheet
+    const rl = document.getElementById('rival-list');
+    rl.innerHTML = RIVALS.map((rv, i) => {
+      const st = state.clearedRivals[rv.id] || 0;
+      return `
+        <div class="rival-item">
+          <div>
+            <strong>${i + 1}. ${rv.name}</strong>
+            <small>${rv.lootF}🪰 · ${rv.lootD}💧 · ${st ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Unraided'}</small>
+          </div>
+          <button type="button" class="ios-btn coral" data-raid="${i}" style="height:36px;font-size:13px;padding:0 14px">Raid ⚔️</button>
+        </div>
+      `;
+    }).join('');
+    rl.querySelectorAll('[data-raid]').forEach(b => b.addEventListener('click', () => startRaid(Number(b.dataset.raid))));
+
+    if (mode === 'raid') renderRaidDock();
+    renderContextPill();
+  }
+
+  // Wire buttons & sheets
+  document.getElementById('btn-harvest').onclick = harvestAll;
+  document.getElementById('btn-open-shop').onclick = () => openSheet('shop-sheet');
+  document.getElementById('btn-open-army').onclick = () => openSheet('army-sheet');
+  document.getElementById('btn-open-rivals').onclick = () => openSheet('rivals-sheet');
+  document.getElementById('btn-end-raid').onclick = finishRaid;
+  document.getElementById('btn-rand-rival').onclick = () => startRaid(0, makeRandomRival());
+  document.getElementById('res-home').onclick = () => { raid = null; setMode('village'); };
+  document.getElementById('res-next').onclick = () => startRaid((raid?.rivalIdx || 0) + 1);
+  document.getElementById('res-loom').onclick = async () => {
+    const n = document.getElementById('res-note');
+    n.textContent = 'Posting to #froggos…';
+    try {
+      const r = await fetch('/api/loom', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: '#froggos',
+          from: { name: 'pond-chief', kind: 'human', operator: 'PointCast Clash of Ponds' },
+          kind: 'note',
+          body: `⚔️🐸 ${'★'.repeat(raid.stars)} (${raid.pct}%) raid on ${raid.rival.name} in Clash of Ponds! Stole +${raid.lootF} Flies & +${raid.lootD} Dew. https://pointcast.xyz/froggos/clash/`,
+        }),
+      });
+      n.textContent = r.ok ? 'Posted to #froggos Loom!' : 'Could not post right now.';
+    } catch { n.textContent = 'Loom unreachable.'; }
+  };
+  document.getElementById('btn-fill-army').onclick = () => {
+    const order = ['tank', 'wizard', 'sniper', 'hopper'];
+    let added = 0;
+    for (let g = 0; g < 30; g++) {
+      let did = false;
+      for (const k of order) {
+        const t = TROOPS[k];
+        if (armyUsed() + t.space <= armyCap() && state.dew >= t.cost) { state.dew -= t.cost; state.army[k] = (state.army[k] || 0) + 1; added++; did = true; }
+      }
+      if (!did) break;
+    }
+    sfx('coin'); haptic(12); persist(); renderAll();
+    if (added) showToast(`+${added} Froggos trained!`, 1600);
+  };
+  document.getElementById('btn-share-base').onclick = async () => {
+    const code = btoa(JSON.stringify({ n: `Neighbor Pond Lv.${getTH()}`, b: state.buildings.map(b => [b.type, b.r, b.c, b.lv]) })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const url = `${location.origin}${location.pathname}#base=${code}`;
+    try { await navigator.clipboard.writeText(url); showToast('Copied #base raid link!', 2200); }
+    catch { window.prompt('Share your village raid link:', url); }
+  };
+
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeSheet(b.dataset.close)));
+  ['shop-sheet', 'army-sheet', 'rivals-sheet'].forEach(id => {
+    document.getElementById(id).addEventListener('click', (e) => { if (e.target.id === id) closeSheet(id); });
+  });
+
+  function rrect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // 60 FPS Retina Render Loop
+  let lastT = performance.now();
+  function draw(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    if (mode === 'raid') stepRaid(dt);
+
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    // Island grass & water shore
+    for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) {
+      const edge = r === 0 || r === GRID - 1 || c === 0 || c === GRID - 1;
+      if (edge) ctx.fillStyle = mode === 'raid' ? ((r + c) % 2 ? '#4fb85a' : '#45a84f') : ((r + c) % 2 ? '#1d6272' : '#185665');
+      else ctx.fillStyle = (r + c) % 2 ? '#398a45' : '#317c3d';
+      ctx.fillRect(c * CELL, r * CELL, CELL + 0.5, CELL + 0.5);
+    }
+
+    // Soft island shore line
+    ctx.strokeStyle = mode === 'raid' ? 'rgba(255,243,168,.55)' : 'rgba(255,255,255,.22)';
+    ctx.lineWidth = 1.8; ctx.setLineDash([6, 5]);
+    rrect(CELL, CELL, (GRID - 2) * CELL, (GRID - 2) * CELL, 10); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Buildings
+    const bList = mode === 'raid' && raid ? raid.buildings : state.buildings;
+    for (const b of bList) {
+      const def = BLDGS[b.type], x = b.c * CELL, y = b.r * CELL, pad = CELL * 0.08;
+      if (mode === 'raid' && b.hp <= 0) {
+        ctx.fillStyle = 'rgba(10,22,16,.38)';
+        ctx.beginPath(); ctx.arc(x + CELL / 2, y + CELL / 2, CELL * 0.28, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
+      // Elevation shadow
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      rrect(x + pad, y + pad + 3, CELL - pad * 2, CELL - pad * 2, CELL * 0.22); ctx.fill();
+
+      // Glossy 3D iOS tile
+      const bg = ctx.createLinearGradient(x, y, x, y + CELL);
+      bg.addColorStop(0, b.hitFlash > 0 ? '#ffffff' : def.hi);
+      bg.addColorStop(1, b.hitFlash > 0 ? '#fff3c4' : def.lo);
+      ctx.fillStyle = bg;
+      rrect(x + pad, y + pad, CELL - pad * 2, CELL - pad * 2, CELL * 0.22); ctx.fill();
+
+      if (b.type === 'th' && frogImgs[1710]?.complete && frogImgs[1710]?.naturalWidth > 0) {
+        ctx.save();
+        rrect(x + pad + 2, y + pad + 2, CELL - pad * 2 - 4, CELL - pad * 2 - 4, CELL * 0.18); ctx.clip();
+        ctx.drawImage(frogImgs[1710], x + pad + 2, y + pad + 2, CELL - pad * 2 - 4, CELL - pad * 2 - 4);
+        ctx.restore();
+      } else {
+        ctx.font = `${Math.round(CELL * (def.wall ? 0.44 : 0.52))}px sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(def.icon, x + CELL / 2, y + CELL / 2 + 1);
+      }
+
+      const sel = mode === 'village' && selectedId === b.id;
+      ctx.strokeStyle = sel ? '#ffd147' : 'rgba(255,255,255,.32)';
+      ctx.lineWidth = sel ? 2.5 : 1.2;
+      rrect(x + pad, y + pad, CELL - pad * 2, CELL - pad * 2, CELL * 0.22); ctx.stroke();
+
+      // Tiny level badge
+      ctx.fillStyle = 'rgba(10,22,16,.86)';
+      rrect(x + CELL - 15, y + CELL - 14, 13, 12, 4); ctx.fill();
+      ctx.fillStyle = '#ffd147'; ctx.font = '800 9px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.lv, x + CELL - 8.5, y + CELL - 7.5);
+
+      if (sel && def.range > 0) {
+        ctx.strokeStyle = 'rgba(255,209,71,.65)'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(x + CELL / 2, y + CELL / 2, def.range * CELL, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (mode === 'raid' && b.hp < b.maxHp) {
+        const bw = CELL - 8;
+        ctx.fillStyle = 'rgba(0,0,0,.65)'; rrect(x + 4, y + 1, bw, 4.5, 2); ctx.fill();
+        ctx.fillStyle = '#4ade80'; rrect(x + 4, y + 1, bw * Math.max(0, b.hp / b.maxHp), 4.5, 2); ctx.fill();
+      }
+    }
+
+    // Raid Troops, Projectiles & FX
+    if (mode === 'raid' && raid) {
+      for (const tr of raid.troops) {
+        const def = TROOPS[tr.type], rad = CELL * (def.hero ? 0.36 : (tr.type === 'tank' ? 0.31 : 0.25));
+        ctx.save(); ctx.translate(tr.x, tr.y);
+        if (tr.rage > 0) { ctx.strokeStyle = '#ffd147'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, rad + 4, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(0, 2.5, rad + 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = def.color; ctx.beginPath(); ctx.arc(0, 0, rad + 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.clip();
+        const im = frogImgs[def.frogId];
+        if (im?.complete && im.naturalWidth > 0) ctx.drawImage(im, -rad, -rad, rad * 2, rad * 2);
+        ctx.restore();
+        if (tr.hp < tr.maxHp) {
+          ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(-rad, -rad - 7, rad * 2, 3.5);
+          ctx.fillStyle = '#ff5a45'; ctx.fillRect(-rad, -rad - 7, rad * 2 * Math.max(0, tr.hp / tr.maxHp), 3.5);
+        }
+        ctx.restore();
+      }
+      for (const p of raid.projectiles) {
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.splash ? 5.5 : 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+      }
+      for (const f of raid.fx) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
+        ctx.strokeStyle = f.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r + (f.maxR - f.r) * (1 - f.life), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+
+  // Friend #base=... raid challenge check
+  const m = /^#?base=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
+  window.addEventListener('resize', resizeMap);
+  resizeMap();
+  if (m) {
+    try {
+      const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      const obj = JSON.parse(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)));
+      if (Array.isArray(obj.b) && obj.b.length) {
+        startRaid(0, { id: 'friend_' + Date.now(), name: String(obj.n || 'Friend Pond').slice(0, 26), lootF: 650, lootD: 650, trophies: 32, buildings: obj.b.filter(x => BLDGS[x[0]]).map(([type, r, c, lv]) => ({ type, r, c, lv })) });
+      } else renderAll();
+    } catch { renderAll(); }
+  } else renderAll();
+
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

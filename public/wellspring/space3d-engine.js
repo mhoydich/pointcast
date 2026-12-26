@@ -646,8 +646,11 @@ export class Wellspring3DSpace {
       tex.colorSpace = THREE.SRGBColorSpace;
 
       if (art.imageUrl) {
+        const candidates = [art.imageUrl, ...(Array.isArray(art.imageFallbacks) ? art.imageFallbacks : [])].filter(Boolean);
+        let cIdx = 0;
         const img = new Image();
         img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
         img.onload = () => {
           try {
             ctx.drawImage(img, 0, 0, 512, 320);
@@ -662,7 +665,13 @@ export class Wellspring3DSpace {
             tex.needsUpdate = true;
           } catch {}
         };
-        img.src = art.imageUrl;
+        img.onerror = () => {
+          cIdx += 1;
+          if (cIdx < candidates.length) {
+            img.src = candidates[cIdx];
+          }
+        };
+        img.src = candidates[0];
       }
 
       // Frame + glowing screen

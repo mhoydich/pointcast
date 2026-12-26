@@ -1,3 +1,4 @@
+import { isDeclaredAgent } from './for-you.mjs';
 import { FIRE_SIZES, isCollator, isPerson } from './hearth.mjs';
 
 export const HEARTH_DAY = 24 * 60 * 60 * 1000;
@@ -15,7 +16,7 @@ export function hearthActivity(messages, { now = Date.now(), trimmedSince = null
   for (const message of messages) {
     const at = Date.parse(message?.at);
     if (!(at > since && at <= now) || message.hidden || message.withdrawn || message.via || isCollator(message.from)) continue;
-    if (!isPerson(message.from) && message.from?.kind !== 'agent') continue;
+    if (!isPerson(message.from) && message.from?.kind !== 'agent' && !isDeclaredAgent(message.from)) continue;
     count++;
     if (newer(message, latest)) latest = message;
     if (isPerson(message.from) && newer(message, person)) person = message;

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pop Note · someone sent you something to pop</title>
+<meta name="description" content="A short note hidden under soft domes. Pop them to read it, then send one back.">
+<link rel="canonical" href="https://pointcast.xyz/toys/pop-note/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:title" content="Pop Note · there's something under here">
+<meta property="og:description" content="A short note hidden under soft domes. Pop them to read it, then send one back.">
+<meta property="og:url" content="https://pointcast.xyz/toys/pop-note/">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/pop-note.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nine soft colored keys, three of them popped to show the words pop, to and read.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Pop Note · there's something under here">
+<meta name="twitter:description" content="A short note hidden under soft domes. Pop them to read it, then send one back.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/pop-note.jpg">
+<meta name="theme-color" content="#f6efe2">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<style>
+.pn{width:min(440px,100%);margin:10px auto 4px;display:grid;gap:8px;pointer-events:auto}
+.pn[hidden]{display:none}
+.pn label{font-size:13px;font-weight:700;text-align:left;display:grid;gap:4px}
+.pn textarea,.pn input{font:600 16px/1.35 inherit;font-family:inherit;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:14px;border:2px solid rgba(32,36,43,.22);background:#fffdf8;color:#20242b;resize:none}
+.pn textarea:focus-visible,.pn input:focus-visible,.pn button:focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
+.pn-row{display:flex;gap:8px;align-items:end}.pn-row label{flex:1;min-width:0}
+.pn button{font:800 16px/1 inherit;font-family:inherit;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:#20242b;color:#fffdf8;cursor:pointer;white-space:nowrap}
+.pn button:disabled{opacity:.45;cursor:default}
+.pn-note{font-size:22px;font-weight:800;line-height:1.25;margin:0;overflow-wrap:anywhere}
+.pn-from{margin:0;font-weight:700;opacity:.8}
+.pn-small{margin:0;font-size:12px;opacity:.75}
+#pn-done{text-align:center;justify-items:center}
+</style>
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript.</noscript></main>
+<script type="module">
+import { createToy, DEFAULT_LINKS } from '/toys/toy.js';
+
+// The note lives after the # in the link. Browsers never send that part to a server, so nothing is stored here.
+const MAX = 90, FROM = 24;
+const COLORS = ['#ff7a59', '#ffc83d', '#4cc38a', '#4fb3ff', '#b28dff', '#ff9ac1', '#ffa53d', '#7fd6c2', '#8aa4ff'];
+const tidy = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const pack = (m, f) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([m, f])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function unpack(hash) {
+  const h = (hash.match(/^#n=([\w-]{1,900})$/) || [])[1]; if (!h) return null;
+  try {
+    const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
+    const m = tidy(a[0], MAX); return m ? { m, f: tidy(a[1], FROM) } : null;
+  } catch (e) { return null; }
+}
+// Split a note into at most nine pieces, in reading order, as even as the words allow.
+function pieces(text) {
+  const w = text.split(' ').filter(Boolean), n = Math.min(9, w.length), out = [];
+  for (let i = 0, at = 0; i < n; i++) { const take = Math.ceil((w.length - at) / (n - i)); out.push(w.slice(at, at + take).join(' ')); at += take; }
+  return out;
+}
+
+const toy = createToy({
+  id: 'pop-note', title: 'Pop Note', hint: '', links: DEFAULT_LINKS,
+  palette: { day: { bg: '#f9f3e6', bg2: '#ecdcc0', ink: '#20242b', accent: '#ff7a59' }, night: { bg: '#1b2233', bg2: '#0c111d', accent: '#ffc83d' } }
+});
+const paint = (color, text) => (x, w, h) => {
+  x.fillStyle = color; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(24,26,32,.9)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (!text) { x.globalAlpha = 0.22; x.beginPath(); x.arc(w / 2, h / 2, w * 0.07, 0, 7); x.fill(); x.globalAlpha = 1; return; }
+  const fam = 'Inter, system-ui, -apple-system, sans-serif', words = text.split(' '); let size = h * 0.3, lines = [text];
+  const wide = (l) => { x.font = '800 ' + size + 'px ' + fam; return Math.max(...l.map((t) => x.measureText(t).width)); };
+  for (; size > 14; size -= 2) {
+    lines = []; let cur = ''; wide(['x']);
+    for (const t of words) { const next = cur ? cur + ' ' + t : t; if (cur && x.measureText(next).width > w * 0.74) { lines.push(cur); cur = t; } else cur = next; }
+    lines.push(cur); if (wide(lines) <= w * 0.74 && lines.length * size * 1.1 <= h * 0.7) break;
+  }
+  lines.forEach((t, i) => x.fillText(t, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.1));
+};
+let parts = [];
+function lay(text, shown) {
+  toy.clear(); parts = pieces(text);
+  const rows = Math.ceil(parts.length / 3);
+  parts.forEach((t, i) => {
+    const r = Math.floor(i / 3), inRow = r === rows - 1 ? parts.length - r * 3 : 3;
+    toy.add({ label: shown ? t : 'Piece ' + (i + 1) + ' of ' + parts.length, shape: 'key', w: 1.96, d: 1.96, h: 0.7, x: (i % 3 - (inRow - 1) / 2) * 2.14, z: (r - (rows - 1) / 2) * 2.14,
+      color: COLORS[i % 9], face: paint(COLORS[i % 9], shown ? t : ''), latch: !shown, voice: 'pop', note: i, data: t });
+  });
+  toy.fit();
+}
+
+const foot = document.querySelector('.toy-foot'), hintEl = document.querySelector('.toy-hint');
+const make = (html) => { const d = document.createElement('div'); d.className = 'pn'; d.innerHTML = html; foot.insertBefore(d, hintEl.nextSibling); return d; };
+const form = make('<label>Your note<textarea id="pn-m" rows="2" maxlength="' + MAX + '" placeholder="pickleball at five? loser buys"></textarea></label><div class="pn-row"><label>From<input id="pn-f" maxlength="' + FROM + '" autocomplete="given-name" placeholder="your name"></label><button type="button" id="pn-send" disabled>Send it</button></div><p class="pn-small">The note travels inside the link. Nothing is saved here, so anyone with the link can read it.</p>');
+const done = make('<p class="pn-note"></p><p class="pn-from"></p><button type="button" id="pn-back">Send one back</button><p class="pn-small">Written by whoever sent you this link, not by PointCast.</p>'); done.id = 'pn-done';
+const M = form.querySelector('#pn-m'), F = form.querySelector('#pn-f'), S = form.querySelector('#pn-send');
+let note = null, timer = 0;
+
+function write() {
+  note = null; done.hidden = true; form.hidden = false; toy.setTitle('Pop Note'); toy.setStatus(''); toy.setPips(0, 0);
+  toy.setHint('Write a short note. They pop it open to read it.'); F.value = toy.store.get('from', ''); S.disabled = !tidy(M.value, MAX);
+  lay(tidy(M.value, MAX) || 'pop to read me', true);
+}
+function read(n) {
+  note = n; form.hidden = true; done.hidden = true; toy.setTitle(n.f ? n.f + ' sent you a note' : 'Someone sent you a note'); toy.setHint('Pop every one to read it.');
+  lay(n.m, false); toy.setStatus('0 of ' + parts.length); toy.setPips(0, parts.length);
+}
+M.addEventListener('input', () => { S.disabled = !tidy(M.value, MAX); clearTimeout(timer); timer = setTimeout(() => lay(tidy(M.value, MAX) || 'pop to read me', true), 220); });
+S.addEventListener('click', () => {
+  const m = tidy(M.value, MAX), f = tidy(F.value, FROM); if (!m) return; toy.store.set('from', f); toy.sound.play('chime');
+  toy.send({ title: 'Pop Note', text: f ? f + ' sent you something to pop.' : 'Something to pop.', url: location.origin + '/toys/pop-note/#n=' + pack(m, f) });
+});
+done.querySelector('#pn-back').addEventListener('click', () => { history.pushState(null, '', location.pathname); M.value = ''; write(); M.focus(); });
+toy.on('press', (it) => {
+  if (!note) return;
+  toy.setFace(it, paint(it.color, it.data)); it.button.textContent = it.data;
+  const n = toy.items.filter((i) => i.down).length; toy.setStatus(n + ' of ' + parts.length); toy.setPips(n, parts.length);
+});
+toy.on('alldown', () => {
+  if (!note) return; const n = note; toy.sound.play('chime');
+  setTimeout(() => { if (note !== n) return; toy.setHint(''); toy.setStatus(''); toy.setPips(0, 0); done.querySelector('.pn-note').textContent = n.m; done.querySelector('.pn-from').textContent = n.f ? 'from ' + n.f : ''; done.hidden = false; toy.releaseAll(); toy.fit(); }, toy.still ? 200 : 900);
+});
+const route = () => { const n = unpack(location.hash); if (n) read(n); else write(); };
+addEventListener('hashchange', route); addEventListener('popstate', route);
+if (toy.card) { done.hidden = form.hidden = true; note = { m: 'x', f: '' }; lay('pop to read what is under all of these', false); [0, 1, 2].forEach((i) => { const it = toy.items[i]; toy.setFace(it, paint(it.color, it.data)); }); } else route();
+toy.ready();
+</script>
+</body>
+</html>

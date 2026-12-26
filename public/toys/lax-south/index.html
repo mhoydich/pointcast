@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LAX South — Runway 25L Takeoff Keys · PointCast / ElSegundo.xyz</title>
+<meta name="description" content="Clear west-bound departures over Imperial Hill and Grand Ave Beach on twin Runway 25L / 25R light keys. Built on PointCast /toys/toy.js.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LAX South — Runway 25L Takeoff Keys">
+<meta property="og:description" content="Watch planes from Hilltop Park: press Runway 25L & 25R light keys to launch west-bound departures over the Pacific.">
+<meta property="og:image" content="https://pointcast.xyz/toys/og/lax-south.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LAX South — Runway 25L Takeoff Keys">
+<meta name="twitter:description" content="Press Runway 25L & 25R light keys to launch west-bound departures over El Segundo.">
+<meta name="twitter:image" content="https://pointcast.xyz/toys/og/lax-south.jpg">
+<meta name="theme-color" content="#0b1830">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.svg">
+<link rel="modulepreload" href="/toys/toy.js">
+<link rel="modulepreload" href="/toys/vendor/three.module.min.js">
+<link rel="stylesheet" href="/toys/toy.css">
+<link rel="canonical" href="https://pointcast.xyz/toys/lax-south/">
+</head>
+<body>
+<main id="toy"><noscript>This toy needs JavaScript. Plane-watching guide at <a href="https://elsegundo.xyz/here/">elsegundo.xyz/here/</a>.</noscript></main>
+<script type="module">
+import { createToy, DEFAULT_LINKS } from '/toys/toy.js';
+
+const links = [...DEFAULT_LINKS, { id: 'lax-south', label: 'LAX South', href: '/toys/lax-south/' }];
+
+const toy = createToy({
+  id: 'lax-south',
+  title: 'LAX South',
+  hint: 'Press any 25L or 25R runway light to launch a climb west over Dockweiler.',
+  links,
+  palette: {
+    day:   { bg: '#eef2f6', bg2: '#d5dfe9', ink: '#0b1830', accent: '#e85d22' },
+    night: { bg: '#081226', bg2: '#030812', ink: '#f2f6ff', accent: '#c4f51a' }
+  }
+});
+
+const PERCHES = [
+  'Cleared · climbing past Imperial Hill.',
+  'Cleared · lifting off past Clutter’s Park.',
+  'Heavy widebody · rolling past Grand Ave dunes.',
+  'Evening departure · wingtip strobes over Dockweiler.',
+  'Coastal climb · clear of Hilltop Park.',
+  'Ocean turn · heading out past Buoy 46221.'
+];
+
+let departures = toy.store.get('departures', 0);
+let rush = false;
+let rushTarget = null;
+let rushTimer = null;
+
+function drawLightFace(text, sub, color) {
+  return (ctx, w, h) => {
+    ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#07152f';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(h * 0.34)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(text, w * 0.5, h * 0.4);
+    ctx.font = `700 ${Math.round(h * 0.18)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = 'rgba(7,21,47,0.72)';
+    ctx.fillText(sub, w * 0.5, h * 0.74);
+  };
+}
+
+// Twin parallel runways: 25R (back row) and 25L (front row), running east->west (x: +2.1 -> -2.1)
+const rows = [
+  { name: '25R', z: -1.32, colors: ['#ffbe3b', '#ffd666', '#9ae6ff', '#c4f51a'], voice: 'pop' },
+  { name: '25L', z:  1.32, colors: ['#ff7a4d', '#ffb347', '#6ecbff', '#c4f51a'], voice: 'bell' }
+];
+const keys = [];
+rows.forEach((r, rIdx) => {
+  for (let c = 0; c < 4; c++) {
+    // c=0 is East (Imperial / Sepulveda), c=3 is West (Pacific shoreline)
+    const x = (1.5 - c) * 1.48;
+    const it = toy.add({
+      label: `Runway ${r.name} light ${c + 1}`,
+      x, z: r.z, w: 1.24, d: 1.02, h: 0.42,
+      shape: 'key',
+      color: r.colors[c],
+      face: drawLightFace(c === 0 ? r.name : (c === 3 ? 'WEST' : `L${c + 1}`), c === 0 ? 'HOLD' : (c === 3 ? 'OCEAN' : 'CLIMB'), r.colors[c]),
+      latch: false,
+      voice: r.voice,
+      note: c * 2 + rIdx,
+      data: { rIdx, c, runway: r.name }
+    });
+    keys.push(it);
+  }
+});
+
+// Control tower between the two runways
+const tower = toy.add({
+  label: 'Control Tower — toggle Evening Rush mode',
+  x: 0, z: 0, r: 0.68, h: 0.58,
+  color: '#f5f2eb',
+  face: (ctx, w, h) => {
+    ctx.fillStyle = '#f5f2eb'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#07152f';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(h * 0.24)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('LAX', w / 2, h * 0.42);
+    ctx.font = `800 ${Math.round(h * 0.16)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = '#e85d22';
+    ctx.fillText('TOWER', w / 2, h * 0.66);
+  },
+  latch: false,
+  voice: 'chime',
+  data: { isTower: true }
+});
+
+function updateStatus() {
+  toy.setStatus(`${rush ? 'Evening Rush' : 'Free Clearances'} · ${departures} departure${departures === 1 ? '' : 's'}`);
+  toy.setPips(departures % 8 || (departures > 0 ? 8 : 0), 8);
+}
+
+function launchRow(rIdx, startCol) {
+  const rowKeys = keys.filter((k) => k.data.rIdx === rIdx).sort((a, b) => a.data.c - b.data.c);
+  for (let c = startCol; c < rowKeys.length; c++) {
+    const k = rowKeys[c];
+    const delay = (c - startCol) * 95;
+    setTimeout(() => {
+      toy.pulse(k, 0.55);
+      toy.glow(k, '#ffffff', 0.85);
+      if (c > startCol) toy.sound.play(rIdx === 0 ? 'pop' : 'bell', c * 2 + rIdx);
+      if (c === rowKeys.length - 1) toy.burst(k, 10);
+      setTimeout(() => toy.glow(k, '#000000', 0), 220);
+    }, delay);
+  }
+}
+
+function scheduleNextRush() {
+  clearTimeout(rushTimer);
+  if (!rush) return;
+  if (rushTarget) toy.glow(rushTarget, '#000000', 0);
+  const eastKeys = keys.filter((k) => k.data.c === 0);
+  rushTarget = eastKeys[Math.floor(Math.random() * eastKeys.length)];
+  toy.glow(rushTarget, '#c4f51a', 0.95);
+  toy.pulse(rushTarget, 0.35);
+  toy.say(`Holding short on ${rushTarget.data.runway} — tap to clear!`);
+}
+
+function toggleRush() {
+  rush = !rush;
+  clearTimeout(rushTimer);
+  if (rushTarget) { toy.glow(rushTarget, '#000000', 0); rushTarget = null; }
+  if (rush) {
+    toy.setHint('Evening Rush · tap the flashing runway to clear departure.');
+    scheduleNextRush();
+  } else {
+    toy.setHint('Press any 25L or 25R runway light to launch a climb west over Dockweiler.');
+    toy.say('Manual tower clearances.');
+  }
+  updateStatus();
+}
+
+toy.on('press', (item) => {
+  if (item.data && item.data.isTower) {
+    toggleRush();
+    return;
+  }
+  const { rIdx, c } = item.data;
+  if (rush) {
+    if (item === rushTarget) {
+      toy.glow(item, '#000000', 0);
+      rushTarget = null;
+      departures++;
+      toy.store.set('departures', departures);
+      launchRow(rIdx, 0);
+      toy.say(PERCHES[departures % PERCHES.length]);
+      updateStatus();
+      rushTimer = setTimeout(scheduleNextRush, 950);
+    } else {
+      toy.sound.play('snare');
+      toy.say('Hold! Clear the flashing runway first.');
+    }
+    return;
+  }
+
+  departures++;
+  toy.store.set('departures', departures);
+  launchRow(rIdx, c);
+  toy.say(PERCHES[departures % PERCHES.length]);
+  if (departures % 8 === 0) { toy.sound.play('chime'); toy.burst(tower, 14); }
+  updateStatus();
+});
+
+toy.tool('Toggle Evening Rush', '✈', toggleRush);
+toy.tool('Watching Planes · Here Guide', '↗', () => {
+  window.open('https://elsegundo.xyz/here/', '_blank', 'noopener');
+});
+
+updateStatus();
+toy.ready();
+</script>
+</body>
+</html>

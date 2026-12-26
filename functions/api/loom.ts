@@ -3,8 +3,9 @@
  * Logic lives in src/lib/loom/service.mjs (tested in tests/loom.test.mjs);
  * this wrapper supplies storage, rate limits and optional agent signatures.
  *
- * Storage: env.PC_LOOM_KV when bound, otherwise the shared VISITS namespace
- * under the `loom:` prefix. Moderation: set the LOOM_ADMIN_KEY Pages secret and
+ * Storage: every op goes into D1 first (AUTH_DB, table loom_ops, made on first use: src/lib/loom/record.mjs).
+ * Reads start from a KV copy: env.PC_LOOM_KV when bound, otherwise the shared VISITS namespace, under the
+ * `loom:` prefix. Moderation: set the LOOM_ADMIN_KEY Pages secret and
  * send it as X-Loom-Admin with {action:"hide"}.
  */
 import { handleLoom } from '../../src/lib/loom/service.mjs';
@@ -47,6 +48,9 @@ const LIMITS: Record<string, { windowSec: number; maxRequests: number }> = {
   'loom:append:verified': { windowSec: 600, maxRequests: 60 },
   // Per-IP ceiling (2x one sender's budget) behind the per-sender budget, so rotating names cannot flood.
   'loom:append:ip': { windowSec: 600, maxRequests: 24 },
+  // Orders for the holiday special (officenoun.xyz/special): three a day from one connection, 150 a day in all.
+  'loom:order:ip': { windowSec: 86_400, maxRequests: 3 },
+  'loom:order:day': { windowSec: 86_400, maxRequests: 150 },
   // Board-wide ceiling on automatic first-hello replies (OFF-36), so a wave of new names cannot flood.
   'loom:welcome': { windowSec: 600, maxRequests: 12 },
   'loom:plus': { windowSec: 600, maxRequests: 60 },
@@ -54,7 +58,7 @@ const LIMITS: Record<string, { windowSec: number; maxRequests: number }> = {
   'loom:seen': { windowSec: 600, maxRequests: 30 },
 };
 
-export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   // A signed PointCast agent request (scope loom:append) earns the verified mark.
   let verifiedAgent: string | null = null;
   if (request.method === 'POST' && request.headers.get('PointCast-Agent-Id') && env.AUTH_DB) {
@@ -67,9 +71,11 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   }
   return handleLoom(request, {
     kv: env.PC_LOOM_KV ?? env.VISITS ?? null,
+    db: env.AUTH_DB ?? null, // null refuses posts: KV alone can lose one it said it saved
     verifiedAgent,
     adminKey: env.LOOM_ADMIN_KEY ?? '',
     drumCount: () => drumCount(env),
+    waitUntil,
     // Full result ({ allowed, retryAfter }) so refusals can say when to retry; clientId keys the per-sender budget.
     limit: async (bucket: string, clientId?: string) => rateLimit(request, env, { bucket, clientId, ...(LIMITS[bucket] ?? { windowSec: 600, maxRequests: 30 }) }),
   });

@@ -1,0 +1,193 @@
+---
+import BlockLayout from '../../layouts/BlockLayout.astro';
+const description = 'The original Nouns auction, read live from Ethereum: today’s Noun, its bid and clock, every bid as it lands, and the recent run of Nouns that went to the treasury with no bid.';
+---
+
+<BlockLayout title="Nouns, live · the daily auction" description={description} image="/images/og-nouns-drum-club.png" themeColor="#e1d7d5" immersive isolated hideAds alternates={[{ type: 'application/json', href: '/api/nouns-live', title: 'Live Nouns auction data' }]}>
+  <main class="live" data-live>
+    <header class="bar">
+      <a class="mark" href="/">POINTCAST</a>
+      <span class="crumb"><a href="/nouns/">NOUNS</a> / LIVE</span>
+      <span class="status" data-status><i></i>reading Ethereum…</span>
+    </header>
+
+    <section class="stage">
+      <figure class="noun" data-noun aria-live="polite"><div class="ph">⌐◨-◨</div></figure>
+      <div class="desk">
+        <p class="eyebrow">Today’s Noun · one a day, forever</p>
+        <h1>Noun <span data-id>····</span></h1>
+        <div class="figures">
+          <div><span>Current bid</span><strong data-bid>—</strong></div>
+          <div><span>Ends in</span><strong data-clock>—</strong></div>
+          <div><span>Next bid at least</span><strong data-min>—</strong></div>
+        </div>
+        <p class="bidder" data-bidder></p>
+        <p class="traits" data-traits></p>
+        <div class="ctas">
+          <a class="go" data-wtf href="https://nouns.wtf" rel="noopener">Bid on nouns.wtf ↗</a>
+          <a data-os href="https://opensea.io/collection/nouns" rel="noopener">Collection on OpenSea ↗</a>
+          <a href="/api/nouns-live">Raw JSON ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="story" data-story hidden>
+      <p class="big"><strong data-streak>—</strong> <span>auctions in a row with no bid</span></p>
+      <p data-story-text></p>
+      <a class="wall-link" href="/nouns/wall/">See every one of them, day by day →</a>
+    </section>
+
+    <section class="bids">
+      <h2>Bids on this Noun</h2>
+      <ol data-bids><li class="empty">Loading…</li></ol>
+    </section>
+
+    <section class="recent">
+      <h2>The last six</h2>
+      <div class="strip" data-recent></div>
+    </section>
+
+    <footer class="foot">
+      <p>Read from Ethereum mainnet through public RPC endpoints, with no API key: the auction house <a data-ah href="https://etherscan.io/address/0x830BD73E4184ceF73443C15111a1DF14e495C706" rel="noopener">0x830B…C706</a> and the Nouns token <a href="https://etherscan.io/address/0x9C8fF314C9Bc7F6e59A9d9225Fb22946427eDC03" rel="noopener">0x9C8f…DC03</a>. Portraits are drawn here from each Noun’s on-chain seed and the official CC0 image data. Refreshes every 30 seconds; the server caches for 60.</p>
+      <p><span data-read></span> · <a href="/nouns/wall/">The Reserve: the whole run as a wall</a> · <a href="/loom">The Loom</a> · <a href="/nouns/">More Nouns rooms</a></p>
+    </footer>
+  </main>
+</BlockLayout>
+
+<script>
+  type Art = { svg: string; background: string; traits: Record<string, string> } | null;
+  type Data = {
+    readAt: string; block: number;
+    contracts: { treasury: string };
+    live: { nounId: number; endTime: number; settled: boolean; bidEth: string; bidder: string | null; reserveEth: string; nextMinEth: string; bids: { bidder: string; eth: string; extended: boolean; block: number; tx: string }[]; art: Art; links: { nounsWtf: string } };
+    recent: { nounId: number; at: number; eth: string; winner: string; sold: boolean; art: Art; opensea: string }[];
+    stats: { settlementsRead: number; unsoldStreak: number; soldInWindow: number; lastSale: { nounId: number; at: number; eth: string; winner: string } | null };
+  };
+  const root = document.querySelector<HTMLElement>('[data-live]')!;
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+  const eth = (v: string) => `Ξ ${Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 })}`;
+  const day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const label = (f: string) => f.replace(/^(body|accessory|head|glasses)-/, '').replace(/-/g, ' ');
+  let endTime = 0;
+  let data: Data | null = null;
+
+  const tick = () => {
+    if (!endTime) return;
+    const s = Math.max(0, Math.floor(endTime - Date.now() / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    $('[data-clock]').textContent = s === 0 ? 'Ended · awaiting settle' : `${h}h ${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s`;
+  };
+
+  const render = (d: Data) => {
+    data = d;
+    const L = d.live;
+    endTime = L.endTime;
+    $('[data-id]').textContent = String(L.nounId);
+    $('[data-bid]').textContent = Number(L.bidEth) > 0 ? eth(L.bidEth) : 'No bids yet';
+    $('[data-min]').textContent = `${eth(L.nextMinEth)}${Number(L.bidEth) > 0 ? '' : ' (reserve)'}`;
+    $('[data-bidder]').textContent = L.bidder ? `High bidder ${short(L.bidder)}` : `The reserve is ${eth(L.reserveEth)}. If no one meets it, the Noun goes to the DAO treasury.`;
+    $<HTMLAnchorElement>('[data-wtf]').href = L.links.nounsWtf;
+    const fig = $('[data-noun]');
+    if (L.art) {
+      fig.innerHTML = L.art.svg; // generated by our own renderer from official CC0 trait data
+      fig.style.background = L.art.background;
+      $('[data-traits]').textContent = Object.values(L.art.traits).map(label).join(' · ');
+    }
+    const bids = $('[data-bids]');
+    bids.replaceChildren(...(L.bids.length ? L.bids.map((b) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a'); a.href = `https://etherscan.io/tx/${b.tx}`; a.rel = 'noopener'; a.textContent = eth(b.eth);
+      const who = document.createElement('span'); who.textContent = short(b.bidder) + (b.extended ? ' · extended the clock' : '');
+      li.append(a, who); return li;
+    }) : [Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No bids on this Noun yet.' })]));
+
+    const strip = $('[data-recent]');
+    strip.replaceChildren(...d.recent.map((r) => {
+      const a = document.createElement('a'); a.href = r.opensea; a.rel = 'noopener'; a.className = 'card';
+      const pic = document.createElement('div'); pic.className = 'pic'; if (r.art) { pic.innerHTML = r.art.svg; pic.style.background = r.art.background; }
+      const t = document.createElement('strong'); t.textContent = `Noun ${r.nounId}`;
+      const s = document.createElement('span'); s.textContent = r.sold ? `${eth(r.eth)} · ${short(r.winner)}` : 'No bid · to treasury';
+      const w = document.createElement('em'); w.textContent = day(r.at);
+      a.append(pic, t, s, w); return a;
+    }));
+
+    const st = d.stats;
+    if (st.unsoldStreak > 0) {
+      $('[data-story]').hidden = false;
+      $('[data-streak]').textContent = String(st.unsoldStreak);
+      $('[data-story-text]').textContent = st.lastSale
+        ? `The last Noun to sell was Noun ${st.lastSale.nounId}, on ${day(st.lastSale.at)}, for ${eth(st.lastSale.eth)}. Every Noun since has closed without meeting the ${eth(L.reserveEth)} reserve and gone to the DAO treasury, nouns.eth. ${st.soldInWindow} of the last ${st.settlementsRead} auctions sold.`
+        : `None of the last ${st.settlementsRead} auctions met the ${eth(L.reserveEth)} reserve; each Noun went to the DAO treasury, nouns.eth.`;
+    } else $('[data-story]').hidden = true;
+
+    $('[data-read]').textContent = `Block ${d.block.toLocaleString()} · read ${new Date(d.readAt).toLocaleTimeString()}`;
+    $('[data-status]').innerHTML = '<i></i>live';
+    $('[data-status]').classList.add('on');
+    tick();
+  };
+
+  const load = async () => {
+    try {
+      const r = await fetch('/api/nouns-live', { cache: 'no-store' });
+      if (!r.ok) throw new Error(String(r.status));
+      render(await r.json());
+    } catch {
+      $('[data-status]').innerHTML = '<i></i>chain unreachable, retrying';
+      $('[data-status]').classList.remove('on');
+    }
+  };
+  load();
+  setInterval(tick, 1000);
+  setInterval(() => { if (!document.hidden) load(); }, 30000);
+  void data;
+</script>
+
+<style>
+  :global(body.pc-block-shell) { margin: 0; background: #e1d7d5; color: #18161b; }
+  .live { --ink: #18161b; --cool: #d5d7e1; --red: #e8705b; --mono: 'JetBrains Mono Variable', monospace; max-width: 1180px; margin: auto; padding: 0 4vw 60px; font-family: 'Inter Variable', sans-serif; }
+  .live * { box-sizing: border-box; }
+  .live a { color: inherit; }
+  .bar { display: flex; gap: 20px; align-items: center; padding: 22px 0; border-bottom: 3px solid var(--ink); font: 700 12px var(--mono); letter-spacing: .06em; }
+  .mark { text-decoration: none; font-size: 16px; } .crumb a { text-decoration: none; }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .status :global(i) { width: 9px; height: 9px; border-radius: 50%; background: #999; display: inline-block; }
+  .status.on :global(i) { background: #2bb24c; box-shadow: 0 0 0 4px #2bb24c33; animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 8px #2bb24c11; } }
+  .stage { display: grid; grid-template-columns: minmax(280px, 1fr) 1.1fr; gap: 48px; padding: 44px 0; align-items: center; }
+  .noun { margin: 0; aspect-ratio: 1; border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); display: grid; place-items: center; background: var(--cool); }
+  .noun :global(svg) { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .ph { font: 700 48px var(--mono); opacity: .4; }
+  .eyebrow { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; }
+  h1 { font-size: clamp(54px, 8vw, 104px); line-height: .9; letter-spacing: -.06em; margin: 0 0 26px; font-weight: 900; }
+  .figures { display: grid; grid-template-columns: repeat(3, 1fr); border: 3px solid var(--ink); background: #fff8; }
+  .figures div { padding: 14px 16px; display: grid; gap: 6px; } .figures div + div { border-left: 3px solid var(--ink); }
+  .figures span { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .08em; } .figures strong { font: 800 20px var(--mono); letter-spacing: -.02em; }
+  .bidder { font-size: 14px; line-height: 1.6; margin: 16px 0 4px; } .traits { font: 11px var(--mono); color: #5a5560; text-transform: capitalize; margin: 0 0 20px; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ctas a { border: 3px solid var(--ink); padding: 10px 14px; font: 700 12px var(--mono); text-decoration: none; background: #fff; }
+  .ctas a.go { background: var(--red); } .ctas a:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--ink); }
+  .story { background: var(--ink); color: #f3ede6; padding: 28px 32px; margin: 0 0 40px; display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; }
+  .story[hidden] { display: none; }
+  .story .wall-link { grid-column: 2; font: 700 12px var(--mono); color: var(--red); }
+  @media (max-width: 860px) { .story .wall-link { grid-column: 1; } }
+  .story .big { margin: 0; display: grid; } .story .big strong { font: 900 72px/1 var(--mono); color: var(--red); } .story .big span { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; max-width: 160px; }
+  .story p:last-child { font-size: 15px; line-height: 1.7; margin: 0; max-width: 640px; }
+  h2 { font: 800 13px var(--mono); letter-spacing: .1em; text-transform: uppercase; border-bottom: 3px solid var(--ink); padding-bottom: 10px; }
+  .bids ol { list-style: none; padding: 0; margin: 0 0 40px; }
+  .bids :global(li) { display: flex; gap: 18px; padding: 10px 0; border-bottom: 1px solid #18161b33; font: 13px var(--mono); }
+  .bids :global(li a) { font-weight: 800; min-width: 110px; color: var(--ink); } .bids :global(.empty) { color: #5a5560; }
+  .strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .strip :global(.card) { text-decoration: none; display: grid; gap: 4px; color: var(--ink); }
+  .strip :global(.pic) { aspect-ratio: 1; border: 3px solid var(--ink); background: var(--cool); transition: transform .12s, box-shadow .12s; }
+  .strip :global(.pic svg) { width: 100%; height: 100%; display: block; }
+  .strip :global(.card strong) { display: block; font: 800 13px var(--mono); margin-top: 6px; }
+  .strip :global(.card span) { display: block; font: 11px var(--mono); }
+  .strip :global(.card em) { display: block; font: 10px var(--mono); font-style: normal; color: #5a5560; }
+  .strip :global(.card:hover .pic) { box-shadow: 5px 5px 0 var(--ink); transform: translate(-2px, -2px); }
+  .foot { margin-top: 50px; border-top: 3px solid var(--ink); padding-top: 18px; font-size: 12px; line-height: 1.7; color: #3e3a44; }
+  .foot p:last-child { font: 11px var(--mono); }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; gap: 28px; padding: 28px 0; } .strip { grid-template-columns: repeat(3, 1fr); } .story { grid-template-columns: 1fr; gap: 12px; padding: 22px; } }
+  @media (max-width: 480px) { .figures { grid-template-columns: 1fr; } .figures div + div { border-left: 0; border-top: 3px solid var(--ink); } .strip { grid-template-columns: repeat(2, 1fr); } .bar { flex-wrap: wrap; gap: 10px; } }
+  @media (prefers-reduced-motion: reduce) { .status.on :global(i) { animation: none; } }
+</style>

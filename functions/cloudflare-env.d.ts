@@ -7,6 +7,11 @@ declare namespace Cloudflare {
     GITHUB_CLIENT_SECRET?: string;
     X_CLIENT_ID?: string;
     X_CLIENT_SECRET?: string;
+    /** The @officenoun reply desk (docs/x-desk.md); separate from X sign-in above. */
+    X_DESK_TOKEN_KEY?: string;
+    X_DESK_OFF?: string;
+    /** A public key (base64 SPKI) for the inbox, if the one in the code is ever lost. Not a secret. */
+    X_DESK_INBOX_KEY?: string;
     PASSKEY_ALLOWED_ORIGINS?: string;
     SEND_EMAIL?: SendEmail;
     KENNEL_DAILY?: Fetcher;

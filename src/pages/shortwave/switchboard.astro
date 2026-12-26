@@ -1,0 +1,112 @@
+---
+import schedule from '../../data/courts-schedule.json';
+import { PARK_ID, PROGRAM_URL } from '../../lib/rec-park.mjs';
+import '../../styles/rec-park.css';
+
+const court = schedule.courts.find(c => c.id === PARK_ID)!;
+const blocks = court.blocks.filter(b => b.kind === 'dropin' && b.confidence === 'verified');
+const address = court.facts.find(f => f.key === 'address')!.text;
+const holes = Array.from({ length: 16 });
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f7f4e9" />
+    <title>Rec Park Switchboard · Shortwave · PointCast</title>
+    <meta name="description" content="Check the pickleball line at El Segundo Recreation Park, ask someone at the courts and find your next drop-in by level." />
+    <link rel="canonical" href="https://pointcast.xyz/shortwave/switchboard/" />
+    <link rel="alternate" type="application/json" href="/shortwave.json" title="Shortwave for agents" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="/shortwave"><span class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>shortwave</a>
+        <nav aria-label="PointCast"><a href="/pickleball">Court board</a><a href="/shortwave">Town square ↗</a></nav>
+      </header>
+      <main>
+        <section class="receiver" aria-labelledby="place">
+          <div class="art" aria-hidden="true">
+            <div class="court"><i></i><i></i></div>
+            <div class="echo"></div>
+            <div class="ball">{holes.map(() => <i></i>)}</div>
+            <div class="tuner"><span>7.6</span><span class="dial"></span></div>
+          </div>
+          <div class="copy">
+            <div class="eyebrow">Switchboard &nbsp;/&nbsp; El Segundo, CA</div>
+            <h1 id="place">Rec Park</h1>
+            <div class="reading" aria-live="polite" aria-atomic="true">
+              <h2><span class="lamp"></span><span id="reading">Checking the rack…</span></h2>
+              <p id="detail">Checking for a recent report from the courts.</p>
+            </div>
+            <div class="actions">
+              <a id="ask" href="/shortwave#ask-recpark" class="primary">Ask the square ↗</a>
+              <button id="listen" aria-pressed="false" disabled>Listen for 10 min</button>
+            </div>
+            <p class="hint" id="watch-note">You can review the question before posting.</p>
+          </div>
+        </section>
+        <aside id="town" hidden aria-live="polite">
+          <strong id="town-title"></strong><span id="town-message"></span>
+          <a href="/shortwave#reply-recpark">Reply in Shortwave ↗</a>
+        </aside>
+        <div class="station">
+          <span id="checked" role="status">Tuning in…</span>
+          <button id="refresh">Refresh ↻</button>
+          <a href="/r/el-segundo">At the courts? Report the line ↗</a>
+        </div>
+
+        <section aria-labelledby="sessions" class="schedule" data-blocks={JSON.stringify(blocks)}>
+          <div class="section-title">
+            <h2 id="sessions">Drop-in pickleball</h2>
+            <div class="levels" role="group" aria-label="Filter drop-ins by skill level">
+              {['All', '3.0', '3.5', 'Advanced'].map(level =>
+                <button aria-pressed={level === 'All' ? 'true' : 'false'} data-level={level}>{level}</button>
+              )}
+            </div>
+          </div>
+          <p id="schedule-status" class="muted" role="status">Checking the Rec schedule…</p>
+          <ol id="games"></ol>
+          <div class="more">
+            <button id="more" hidden>Show all sessions</button>
+            <a href={PROGRAM_URL} class="register">Check registration on Rec ↗</a>
+          </div>
+        </section>
+        <section class="notes" aria-label="Court information">
+          <div>
+            <h3>Walk-ons</h3>
+            <p>Unreserved courts are free, first come, first served. Programs and reservations take priority.</p>
+            <a href={schedule.sources.ES2.url}>Check court bookings ↗</a>
+          </div>
+          <div>
+            <h3>Drop-ins</h3>
+            <p>Calendar saves a reminder. Register on Rec and pick up a wristband at the Checkout Building. Four paddles rotate in at a time.</p>
+            <a href="tel:+13105242700">Call 310-524-2700</a>
+          </div>
+          <div>
+            <h3>Reporting</h3>
+            <p>Use the code at the courts for an on-site report. The rack reading lasts 45 minutes. Town replies appear separately.</p>
+            <a href="/shortwave#reply-recpark">Leave a #recpark note ↗</a>
+          </div>
+        </section>
+        <noscript>Live reports and session times need JavaScript. Use the Rec links above to check the program or book a court.</noscript>
+      </main>
+      <footer>
+        <a href="/">PointCast</a>
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=El+Segundo+Recreation+Park+401+Sheldon+Street+El+Segundo+CA">{address} ↗</a>
+        <a href="/shortwave.json">For agents</a>
+      </footer>
+      <template id="session-row">
+        <li>
+          <div><strong class="day"></strong><span class="times"></span></div>
+          <div class="level"></div>
+          <div class="registration"><span></span><meter min="0" max="1" value="0" aria-label="Registered players"></meter></div>
+          <div class="fee"></div>
+          <button class="save" aria-label="Save to calendar">+ Calendar</button>
+        </li>
+      </template>
+    </div>
+    <script src="../../scripts/rec-park.js"></script>
+  </body>
+</html>

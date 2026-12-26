@@ -24,6 +24,7 @@ const stripped=stripTypeScriptTypes(middlewareSource).replace(/^import .*;\n/gm,
   '../src/lib/signal-atlas-boundary.mjs',
   '../src/lib/rainy-sunday-boundary.mjs',
   '../src/lib/standalone-static-rooms.mjs',
+  '../src/lib/seo-rules.mjs',
  ].find(path => line.includes(`'${path}'`));
  return boundary
   ? line.replace(`'${boundary}'`, JSON.stringify(new URL(boundary, import.meta.url).href))
@@ -36,6 +37,7 @@ const recordVisit=async()=>{state.records++};const NOUN_ID_RANGE=1200;
 const readSessionFromRequest=async()=>{state.sessions++;return null};
 const hasDirectorDeskAccess=()=>false;const POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT='fixture';
 const withStaticAudioRange=async(_request,response)=>{state.audio++;return response};
+const FILMS=new Map(),sliceFilm=async(_request,response)=>response;
 const HOME_SHARE_EDITIONS=[],HOME_SHARE_CANONICAL='',HOME_SHARE_TITLE='',HOME_SHARE_DESCRIPTION='',HOME_SHARE_WIDTH=0,HOME_SHARE_HEIGHT=0;
 const homeShareEditionForDate=()=>({id:'fixture',imageUrl:'',alt:''});
 const planUnfurl=()=>({}),unfurlWords=()=>null,isQuietUesStudyPath=()=>false;

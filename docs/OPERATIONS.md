@@ -44,7 +44,8 @@ Every push to `main` runs the GitHub workflow "Deploy PointCast to Cloudflare
 Pages" (`.github/workflows/cloudflare-pages.yml`). It builds the full site
 (one retry on failure, for transient `api.tzkt.io` fetches), refuses to upload
 a dist missing `/`, `/court`, or `/blocks.json` or holding fewer than 3,000
-files, uploads with wrangler, then smoke-tests `/`, `/court/` and
+files, counts the files against Cloudflare's limit (see "The 20,000-file
+limit" below), uploads with wrangler, then smoke-tests `/`, `/court/` and
 `/blocks.json` on pointcast.xyz.
 
 - **Live means that run is green.** A merged PR whose run is still going, or
@@ -85,6 +86,63 @@ files, uploads with wrangler, then smoke-tests `/`, `/court/` and
   that depend on them.
 - Don't run `wrangler pages deploy` by hand. Every manual deploy from a
   worktree is how prod went backwards in September.
+
+### The 20,000-file limit
+
+Cloudflare Pages accepts at most 20,000 files in one deployment on the Free
+plan, which this account is on, and 100,000 on the Pro plan and above
+([Pages limits](https://developers.cloudflare.com/pages/platform/limits/#files)).
+It says so only at upload, after a green build. Every file in `public/` and
+every generated page counts. Deploys stopped on this on 17 and 18 December
+2026 (issue #2197).
+
+**Seeing it coming.**
+
+- The deploy has a step, "Check the file count"
+  (`scripts/pages-file-budget.mjs`). The run summary gives the count, the room
+  left and the largest folders. From 18,000 files every run carries a warning.
+  It counts what Cloudflare counts, which leaves out `_headers`, `_redirects`
+  and `_routes.json`, so it is three lower than the gate's "dist holds".
+- Over the limit that step shows red and the run carries on to the upload,
+  which Cloudflare refuses. The step never stops a deploy by itself.
+- A pull request that touches `public/` gets a "Pages file count" check that
+  says how many files it adds and how many of them are images, video or
+  audio. It warns at 100 or more. It never blocks the merge.
+- The two numbers are in `scripts/pages-file-budget.json`. If the plan
+  changes, change them there.
+
+**Making room.**
+
+- Every deploy packs the build before it uploads it: 3,400 small files go
+  into about 180, and stylesheets that one page uses move into that page.
+  To add a set, see `docs/PACKS.md`. Try that first: it keeps everything on
+  pointcast.xyz.
+- Images, video and audio that a page loads by address do not have to be in
+  the deployment. The practice since 18 December 2026 is one pull request
+  with two commits. The first moves the folder from `public/` to the same
+  path under `media/`. The second adds a line to `public/_redirects` that
+  sends the old address to jsDelivr at the first commit's full sha. Copy the
+  form of the lines already there under "moved off the Pages build". Both
+  commits go out in one deploy, so the old addresses never stop working.
+  Never merge the move without the redirect.
+- Leave in `public/`: files a Pages Function reads, images a page draws to a
+  canvas and then reads back, and anything on a page with a
+  Content-Security-Policy that names its image sources.
+- Do not delete another desk's files to make room.
+- Moving folders buys days. The roughly 900 files moved out on 18 December
+  2026 bought about six, at that week's pace of some 140 new files a day in
+  `public/`, most of them images. The limit is a plan limit: the lasting
+  answers are the paid plan, or new media going to `media/` from the start.
+
+**A risk to know about.** jsDelivr is a free public CDN. It states that it
+does not support GitHub packages over 150 MB or files over 20 MB, and this
+repo is about 3.7 GB. On 18 December 2026 it refused 24 of 1,021 requests for
+files in this repo ("Package size exceeded the configured limit of 50 MB");
+on 21 December it served 1,148 of 1,148. If it starts refusing for good,
+every moved file breaks at once. The fix then is a host this account
+controls, such as a second Pages project or an R2 bucket, holding the same
+`media/` files, with new targets in `public/_redirects`. No page or file has
+to move again.
 
 ## 4. After the deploy
 

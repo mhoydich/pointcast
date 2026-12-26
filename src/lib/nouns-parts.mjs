@@ -93,9 +93,12 @@ export function traitLabel(filename) {
  * Render an actual numbered Noun from its on-chain seed (trait indices into
  * the official image data, in the same order as the Nouns descriptor).
  */
-export function renderSeed(seed, { layers = ['body', 'accessory', 'head', 'glasses'] } = {}) {
+export function renderSeed(seed, { layers = ['body', 'accessory', 'head', 'glasses'], extra = null } = {}) {
+  // extra: parts newer than the bundled image data, read from the on-chain descriptor,
+  // e.g. { heads: { 255: { data: '0x…' } }, palette: ['000000', …] }.
+  const KEYS = { body: 'bodies', accessory: 'accessories', head: 'heads', glasses: 'glasses' };
   const pick = (list, index, kind) => {
-    const part = list[index];
+    const part = list[index] ?? extra?.[KEYS[kind]]?.[index];
     if (!part) throw new Error(`missing official Nouns ${kind} at index ${index}`);
     return part;
   };
@@ -106,7 +109,7 @@ export function renderSeed(seed, { layers = ['body', 'accessory', 'head', 'glass
   const bg = imageData.bgcolors[seed.background];
   if (!bg) throw new Error(`missing official Nouns background at index ${seed.background}`);
   return {
-    svg: buildSVG(layers.map((kind) => ({ body, accessory, head, glasses })[kind]), imageData.palette, bg),
+    svg: buildSVG(layers.map((kind) => ({ body, accessory, head, glasses })[kind]), extra?.palette ?? imageData.palette, bg),
     background: `#${bg}`,
     filenames: { body: body.filename, accessory: accessory.filename, head: head.filename, glasses: glasses.filename },
   };

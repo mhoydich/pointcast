@@ -61,14 +61,103 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: HEADERS });
 }
 
-export function resolveIpfsUrl(uri?: string): string {
+const IPFS_GATEWAYS = [
+  'https://ipfs.filebase.io/ipfs/',
+  'https://magic.decentralized-content.com/ipfs/',
+  'https://gateway.pinata.cloud/ipfs/',
+];
+
+const COFFEE_MUG_SLUGS: Record<string, string> = {
+  '0': 'ceramic',
+  '1': 'espresso',
+  '2': 'latte',
+  '3': 'paper',
+  '4': 'bistro',
+};
+
+function extractIpfsPath(uri?: string): string {
   if (!uri || typeof uri !== 'string') return '';
   const clean = uri.trim();
-  if (clean.startsWith('ipfs://ipfs/')) return `https://ipfs.io/ipfs/${clean.slice(12)}`;
-  if (clean.startsWith('ipfs://')) return `https://ipfs.io/ipfs/${clean.slice(7)}`;
+  if (clean.startsWith('ipfs://ipfs/')) return clean.slice(12);
+  if (clean.startsWith('ipfs://')) return clean.slice(7);
+  return '';
+}
+
+export function cleanTezosText(raw: unknown): string {
+  if (raw == null) return '';
+  return String(raw)
+    .replace(/^\u0005\u0001(?:\\u0000|\u0000){3}[\s\S]/, '')
+    .replace(/^[\u0000-\u001f]+/, '')
+    .trim();
+}
+
+export function resolveIpfsUrl(uri?: string): string {
+  if (!uri || typeof uri !== 'string') return '';
+  const clean = cleanTezosText(uri);
+  const ipfsPath = extractIpfsPath(clean);
+  if (ipfsPath) return `${IPFS_GATEWAYS[0]}${ipfsPath}`;
   if (clean.startsWith('ar://')) return `https://arweave.net/${clean.slice(5)}`;
   if (/^https?:\/\//i.test(clean)) return clean;
   return '';
+}
+
+export function resolveTezosMedia(
+  cAddr: string,
+  tokenId: string,
+  meta: Record<string, unknown>,
+): { imageUrl: string; imageFallbacks: string[] } {
+  const urls: string[] = [];
+  const add = (u?: string) => {
+    if (u && !urls.includes(u)) urls.push(u);
+  };
+
+  // Canonical first-party PointCast contracts with instant local / SVG art
+  if (cAddr === 'KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh' && /^\d+$/.test(tokenId)) {
+    add(`https://noun.pics/${Number(tokenId) % 1200}.svg`);
+    add(`/api/tezos-token-card/${tokenId}.svg`);
+  }
+  if (cAddr === 'KT1JQ3AjzFvMnjZ9mGqrM13aj8LQBx9JpoXt' && COFFEE_MUG_SLUGS[tokenId]) {
+    add(`/images/coffee-mugs/${COFFEE_MUG_SLUGS[tokenId]}.svg`);
+  }
+
+  const rawUris = [meta.displayUri, meta.thumbnailUri, meta.artifactUri, meta.image]
+    .map((u) => cleanTezosText(u))
+    .filter(Boolean);
+
+  const ipfsPaths: string[] = [];
+  const directUrls: string[] = [];
+  for (const raw of rawUris) {
+    const ipfsPath = extractIpfsPath(raw);
+    if (ipfsPath) {
+      if (!ipfsPaths.includes(ipfsPath)) ipfsPaths.push(ipfsPath);
+    } else {
+      const direct = resolveIpfsUrl(raw);
+      if (direct && !directUrls.includes(direct)) directUrls.push(direct);
+    }
+  }
+
+  // Prefer Objkt's CORS-enabled asset CDN for IPFS-backed FA2 tokens (ipfs.io/dweb.link rate-limit with 429)
+  const useObjktCdn = Boolean(cAddr && tokenId !== '' && (ipfsPaths.length > 0 || cAddr === 'KT1Qc77qoVQadgwCqrqscWsgQ75aa3Rt1MrP'));
+  if (useObjktCdn) {
+    add(`https://assets.objkt.media/file/assets-003/${cAddr}/${tokenId}/thumb400`);
+  }
+
+  for (const u of directUrls) add(u);
+
+  for (const ipfsPath of ipfsPaths.slice(0, 2)) {
+    for (const gw of IPFS_GATEWAYS) {
+      add(`${gw}${ipfsPath}`);
+    }
+  }
+
+  if (useObjktCdn) {
+    add(`https://assets.objkt.media/file/assets-003/${cAddr}/${tokenId}/thumb288`);
+  }
+
+  return {
+    imageUrl: urls[0] || '',
+    imageFallbacks: urls.slice(1),
+  };
 }
 
 function decodeHtmlEntities(str: string): string {
@@ -163,15 +252,9 @@ async function fetchTezosItems(communityParam: string) {
     const cObj = (tok.contract || {}) as Record<string, string>;
     const cAddr = cObj.address || contract || '';
     const tokenId = String(tok.tokenId ?? '0');
-    const name = String(meta.name || (cAddr === 'KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh' ? `Visit Noun #${tokenId}` : `Tezos FA2 #${tokenId}`));
-    const desc = String(meta.description || `On-chain Tezos FA2 token #${tokenId} on ${cAddr.slice(0, 10)}…`);
-    let imageUrl = resolveIpfsUrl(
-      String(meta.displayUri || meta.thumbnailUri || meta.artifactUri || meta.image || '')
-    );
-    // Visit Nouns tokens map directly to noun.pics SVG if metadata lacks displayUri
-    if (!imageUrl && cAddr === 'KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh' && /^\d+$/.test(tokenId)) {
-      imageUrl = `https://noun.pics/${Number(tokenId) % 1200}.svg`;
-    }
+    const name = cleanTezosText(meta.name) || (cAddr === 'KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh' ? `Visit Noun #${tokenId}` : `Tezos FA2 #${tokenId}`);
+    const desc = cleanTezosText(meta.description) || `On-chain Tezos FA2 token #${tokenId} on ${cAddr.slice(0, 10)}…`;
+    const { imageUrl, imageFallbacks } = resolveTezosMedia(cAddr, tokenId, meta);
     const creators = Array.isArray(meta.creators) ? meta.creators.map(String) : [];
     const minterObj = (tok.firstMinter || {}) as Record<string, string>;
     const artist = creators[0] || minterObj.alias || (minterObj.address ? `${minterObj.address.slice(0, 8)}…${minterObj.address.slice(-4)}` : 'Tezos Creator');
@@ -187,6 +270,7 @@ async function fetchTezosItems(communityParam: string) {
       text: `${name} — ${desc.slice(0, 220)}`,
       artist: String(artist).slice(0, 48),
       imageUrl,
+      imageFallbacks,
       holdersCount: Number(tok.holdersCount || 1),
       totalSupply: String(tok.totalSupply || '1'),
       objktUrl: `https://objkt.com/tokens/${cAddr}/${tokenId}`,

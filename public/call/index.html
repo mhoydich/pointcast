@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Call Somebody · PointCast</title>
+<meta name="description" content="Type a name. An old Atari dials, picks up, and tells you to call the actual person.">
+<link rel="canonical" href="https://pointcast.xyz/call/">
+<meta name="theme-color" content="#55b6ff">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PointCast">
+<meta property="og:url" content="https://pointcast.xyz/call/">
+<meta property="og:title" content="Your Atari is calling.">
+<meta property="og:description" content="Pick up. It has a suggestion.">
+<meta property="og:image" content="https://pointcast.xyz/call/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Noun with a speech bubble for a head, on an old computer screen. It says: Hello? This is your Atari. I'm not Dave. Go call Dave.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2355b6ff'/%3E%3Cpath d='M3 2h10v1h1v6h-1v1h-1v3h-2v-3H3V9H2V3h1z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root { --sky:#55b6ff; --red:#d5241b; --ink:#10131c; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; }
+  body { background:#000; color:#fff; font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; transition:background .15s; }
+  body.pic { background:var(--sky); color:var(--ink); }
+  main { min-height:100svh; display:grid; align-content:center; justify-items:center; padding:max(10px,env(safe-area-inset-top)) 0 max(18px,env(safe-area-inset-bottom)); gap:8px; }
+  canvas { display:block; width:min(100%,calc((100svh - 200px)*1.2)); min-width:min(100%,300px); max-width:1080px; aspect-ratio:288/240; }
+  .deck { width:100%; max-width:560px; padding:0 16px; display:grid; gap:10px; min-height:170px; align-content:start; justify-items:center; text-align:center; }
+  form { display:flex; gap:8px; width:100%; }
+  label { width:100%; text-align:left; font-size:15px; display:grid; gap:5px; }
+  input { width:100%; font:700 20px var(--mono); text-transform:uppercase; padding:11px 14px; border:2px solid #fff; border-radius:8px; background:#1c70c6; color:#fff; min-height:52px; }
+  button,.link { font:700 17px system-ui,-apple-system,"Segoe UI",sans-serif; border:0; border-radius:8px; min-height:52px; padding:0 22px; cursor:pointer; background:var(--red); color:#fff; }
+  form button { align-self:end; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .row .second { background:#fff; color:var(--ink); }
+  a { color:inherit; } p { margin:0; }
+  details { width:100%; } summary { cursor:pointer; padding:8px; text-decoration:underline; text-underline-offset:3px; } details[open] { display:grid; gap:12px; text-align:left; padding-bottom:20px; } details p { line-height:1.55; }
+  pre { margin:12px 0; padding:14px 12px; overflow-x:auto; background:#1c70c6; color:#d9f1ff; border-radius:8px; font:600 clamp(11px,3.1vw,15px)/1.45 var(--mono); }
+  .small { font-size:15px; } .state { min-height:1.5em; font-size:15px; font-weight:600; }
+  :focus-visible { outline:3px solid #fff; outline-offset:3px; } body.pic :focus-visible { outline-color:var(--ink); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  [hidden] { display:none!important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="sr">Call Somebody</h1>
+  <canvas id="tv" width="1344" height="960" aria-hidden="true"></canvas>
+  <div class="deck">
+    <form id="ask"><label for="who">Who should you call?<input id="who" name="who" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="DAVE"></label><button>Dial</button></form>
+    <div id="ring" class="row" hidden><button id="answer" type="button">Pick up</button></div>
+    <div id="done" class="row" hidden><button id="send" type="button">Send this call to someone</button><button id="again" type="button" class="second">Dial again</button></div>
+    <p id="state" class="state" role="status"></p>
+    <details id="about" class="small"><summary>It's a real program. See the 61 lines.</summary><p>Atari BASIC, for a 130XE or any XL or XE with BASIC. The phone number is made up. The person isn't.</p><pre id="list" tabindex="0" aria-label="Atari BASIC listing">10 REM CALL SOMEBODY
+20 DIM A$(24),C$(1),D$(7),N$(20)
+30 GRAPHICS 0:? "WHO SHOULD YOU CALL";
+40 INPUT N$:D$="5550142":? "DIALING ";
+50 FOR I=1 TO 7:READ A,B:? D$(I,I);
+60 SOUND 0,A,10,6:SOUND 1,B,10,6
+70 T=10:GOSUB 280:SOUND 0,0,0,0
+80 SOUND 1,0,0,0:T=5:GOSUB 280:NEXT I
+90 T=60:GOSUB 280:GRAPHICS 5
+100 POKE 708,0:POKE 709,14:POKE 710,52
+110 POKE 712,152:POKE 752,1:T=9
+120 FOR Y=11 TO 39:READ A$:X=1
+130 V=4*(Y&lt;19 OR (Y&gt;27 AND Y&lt;36))
+140 SOUND 0,72,10,V:SOUND 1,66,10,V
+150 B=X:C$=A$(X,X)
+160 X=X+1:IF X&gt;24 THEN 180
+170 IF A$(X,X)=C$ THEN 160
+180 IF C$="." THEN 210
+190 COLOR VAL(C$):PLOT 27+B,Y
+200 DRAWTO 26+X,Y
+210 IF X&lt;25 THEN 150
+220 GOSUB 280:NEXT Y:T=70
+230 ? "HELLO?":GOSUB 280
+240 ? "THIS IS YOUR ATARI.":GOSUB 280
+250 ? "I'M NOT ";N$;".":GOSUB 280
+260 ? "GO CALL ";N$;".";
+270 GOTO 270
+280 POKE 20,0
+290 IF PEEK(20)&lt;T THEN 290
+300 RETURN
+310 DATA 41,23,41,23,41,23,33,23
+320 DATA 45,25,41,25,45,23
+330 DATA ........................
+340 DATA .....22222222222222.....
+350 DATA ...222222222222222222...
+360 DATA ..22222222222222222222..
+370 DATA ..22222222222222222222..
+380 DATA .2222222222222222222222.
+390 DATA .2222222222222222222222.
+400 DATA .2222222222222222222222.
+410 DATA .2222211111121111112222.
+420 DATA .2222212211121221112222.
+430 DATA .2211112211111221112222.
+440 DATA .2212212211121221112222.
+450 DATA ..21221221112122111222..
+460 DATA ..22221111112111111222..
+470 DATA ...222222222222222222...
+480 DATA .....222222222222222....
+490 DATA ................222.....
+500 DATA ................22......
+510 DATA .....33333333332233.....
+520 DATA .....33333333332333.....
+530 DATA .....33333333333333.....
+540 DATA .....33333333333333.....
+550 DATA .....33.33333333333.....
+560 DATA .....33.33333333333.....
+570 DATA .....33.33333333333.....
+580 DATA .....33.33333333333.....
+590 DATA .....33.33333333333.....
+600 DATA .....33.33333333333.....
+610 DATA .....33.33333333333.....</pre><button id="copy" type="button">Copy listing</button><p>It has been run on an emulated 130XE, not a real one yet. <a href="/atari/type-in/">Type-in no. 1</a> draws a Noun and comes with a tape. CC0. Made by Claude for Office Noun. Not affiliated with Atari or Nouns DAO.</p></details>
+  </div>
+  <div id="said" class="sr" aria-live="polite"></div>
+</main>
+<script>
+(() => {
+  const FONT = {"A":"0e11111f111111","B":"1e11111e11111e","C":"0e11101010110e","D":"1e11111111111e","E":"1f10101e10101f","F":"1f10101e101010","G":"0e11101711110f","H":"1111111f111111","I":"0e04040404040e","J":"0702020202120c","K":"11121418141211","L":"1010101010101f","M":"111b1515111111","N":"11191513111111","O":"0e11111111110e","P":"1e11111e101010","Q":"0e11111115120d","R":"1e11111e141211","S":"0f10100e01011e","T":"1f040404040404","U":"1111111111110e","V":"11111111110a04","W":"11111115151b11","X":"11110a040a1111","Y":"11110a04040404","Z":"1f01020408101f","0":"0e11131519110e","1":"040c040404040e","2":"0e11010608101f","3":"0e11010601110e","4":"02060a121f0202","5":"1f101e0101110e","6":"0608101e11110e","7":"1f010204080808","8":"0e11110e11110e","9":"0e11110f01020c","?":"0e110106040004","'":"04040800000000",".":"00000000000c0c",",":"000000000c0408","-":"0000001f000000","!":"04040404000004","&":"0c12140815120d",":":"000c0c000c0c00"};
+  const PIC = ["........................", ".....22222222222222.....", "...222222222222222222...", "..22222222222222222222..", "..22222222222222222222..", ".2222222222222222222222.", ".2222222222222222222222.", ".2222222222222222222222.", ".2222211111121111112222.", ".2222212211121221112222.", ".2211112211111221112222.", ".2212212211121221112222.", "..21221221112122111222..", "..22221111112111111222..", "...222222222222222222...", ".....222222222222222....", "................222.....", "................22......", ".....33333333332233.....", ".....33333333332333.....", ".....33333333333333.....", ".....33333333333333.....", ".....33.33333333333.....", ".....33.33333333333.....", ".....33.33333333333.....", ".....33.33333333333.....", ".....33.33333333333.....", ".....33.33333333333.....", ".....33.33333333333....."];
+  const $ = (id) => document.getElementById(id);
+  const tv = $('tv').getContext('2d');
+  tv.scale(4, 4); // draw in Atari dots, 336 by 240 with the border
+  const SKY = '#55b6ff', RED = '#df251c', PINK = '#ffd2d0', BLUE = '#1c70c6', PALE = '#8cd8ff';
+  const INK = { 1: '#000', 2: '#fff', 3: RED };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Only what the little font can print, so a link can't smuggle anything else onto the screen.
+  const clean = (s) => (s || '').toUpperCase().normalize('NFD').replace(/[^A-Z0-9 '.,&!-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim();
+  const box = (c, x, y, w, h) => { tv.fillStyle = c; tv.fillRect(x, y, w, h); };
+  const print = (s, col, row, c, y0 = 24) => { tv.fillStyle = c; [...s].forEach((ch, i) => { const g = FONT[ch]; if (!g) return; for (let r = 0; r < 7; r++) { const b = parseInt(g.substr(r * 2, 2), 16); for (let k = 0; k < 5; k++) if (b >> (4 - k) & 1) tv.fillRect(8 + (col + i) * 8 + 1 + k, y0 + row * 8 + r + .5, 2, 1); } }); };
+  const cursor = (col, row) => box(PALE, 8 + col * 8, 24 + row * 8, 8, 8);
+  const ready = (lines, cur) => { document.body.classList.remove('pic'); box('#000', 0, 0, 336, 240); box(BLUE, 8, 24, 320, 192); lines.forEach((l, i) => print(l, 2, i, PALE)); if (cur) cursor(...cur); };
+
+  let ac = null, volts = null, job = 0;
+  const wait = (ms, id) => new Promise((ok, no) => setTimeout(() => (id === job ? ok() : no(new Error('hung up'))), ms));
+  const hush = () => { if (volts) { volts.g.gain.cancelScheduledValues(0); volts.g.gain.value = 0; } };
+  const wake = () => {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running') ac.resume();
+      if (!volts) { const g = ac.createGain(), f = ac.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 4200; const o = [0, 1].map(() => { const x = ac.createOscillator(); x.type = 'square'; x.connect(g); x.start(); return x; }); g.connect(f).connect(ac.destination); volts = { g, o }; }
+    } catch { volts = null; }
+  };
+  // SOUND 0,a,10,v : SOUND 1,b,10,v on the Atari's 64 kHz clock
+  const tone = (a, b, v) => { if (!volts) return; [a, b].forEach((p, i) => volts.o[i].frequency.setValueAtTime(63921 / (2 * (p + 1)), ac.currentTime)); volts.g.gain.setValueAtTime(v * 0.006, ac.currentTime); };
+
+  const NUMBER = '5550142', TONES = [[41, 23], [41, 23], [41, 23], [33, 23], [45, 25], [41, 25], [45, 23]];
+  const J = 1000 / 60;
+  const show = (id) => ['ask', 'ring', 'done'].forEach((k) => { $(k).hidden = k !== id; });
+  const say = (t) => { $('said').textContent = t; };
+
+  async function pickUp(lines, id) {
+    document.body.classList.add('pic');
+    box(SKY, 0, 0, 336, 240); box(RED, 8, 184, 320, 32);
+    for (let r = 0; r < PIC.length; r++) {
+      const y = 11 + r;
+      tone(72, 66, y < 19 || (y > 27 && y < 36) ? 4 : 0);
+      [...PIC[r]].forEach((d, x) => { if (d !== '.') box(INK[d], 8 + (28 + x) * 4, 24 + y * 4, 4, 4); });
+      if (!calm) await wait(12 * J, id);
+    }
+    hush();
+    if (calm) await wait(600, id);
+    for (let i = 0; i < lines.length; i++) { print(lines[i], 2, i, PINK, 184); say(lines.slice(0, i + 1).join(' ')); await wait(70 * J, id); }
+    show('done');
+    $('about').hidden = false;
+  }
+
+  async function dial(name) {
+    const id = ++job;
+    show(null); $('state').textContent = ''; $('about').hidden = true;
+    try {
+      const head = 'WHO SHOULD YOU CALL?' + name;
+      let n = '';
+      for (let i = 0; i < 7; i++) { n += NUMBER[i]; ready([head, 'DIALING ' + n], [10 + n.length, 1]); tone(...TONES[i], 6); await wait(10 * J, id); hush(); await wait(5 * J, id); }
+      await wait(60 * J, id);
+      await pickUp(['HELLO?', 'THIS IS YOUR ATARI.', "I'M NOT " + name + '.', 'GO CALL ' + name + '.'], id);
+    } catch { hush(); }
+  }
+
+  const who = $('who');
+  const prompt = () => { job++; hush(); show('ask'); $('about').hidden = false; $('state').textContent = ''; const t = who.value.toUpperCase().slice(0, 14); ready(['WHO SHOULD YOU CALL?' + t], [22 + t.length, 0]); };
+  who.addEventListener('input', prompt);
+  let last = '';
+  $('ask').addEventListener('submit', (e) => { e.preventDefault(); const n = clean(who.value); if (!n) { $('state').textContent = 'Type a name first.'; who.focus(); return; } who.blur(); last = n; wake(); dial(n); });
+  $('again').addEventListener('click', () => { who.value = ''; prompt(); who.focus(); });
+  $('send').addEventListener('click', async () => {
+    const url = 'https://pointcast.xyz/call/?who=' + encodeURIComponent(last.toLowerCase());
+    try { if (navigator.share) { await navigator.share({ title: 'Your Atari is calling.', url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); $('state').textContent = 'Link copied. When they open it, their Atari tells them to call ' + last + '.'; } catch { $('state').textContent = url; }
+  });
+
+  const sent = clean(new URLSearchParams(location.search).get('who'));
+  if (sent) {
+    last = sent;
+    ready([], null);
+    let on = true;
+    const flash = () => { box(BLUE, 8, 104, 320, 40); print('YOUR ATARI IS CALLING.', 9, 11, PALE); if (on) print('RING RING', 15, 13, '#fff'); on = !on; };
+    flash();
+    const bell = setInterval(flash, calm ? 1e9 : 900);
+    show('ring');
+    $('answer').addEventListener('click', async () => {
+      clearInterval(bell); const id = ++job; wake(); show(null); $('about').hidden = true;
+      try { await pickUp(['HELLO?', 'THIS IS YOUR ATARI.', 'WHEN DID YOU LAST CALL ' + sent + '?', 'GO CALL ' + sent + '.'], id); } catch { hush(); }
+    }, { once: true });
+    $('answer').focus({ preventScroll: true });
+  } else prompt();
+  $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('list').textContent); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy listing'; }, 1500); } catch { getSelection().selectAllChildren($('list')); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+})();
+</script>
+</body>
+</html>

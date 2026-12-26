@@ -16,6 +16,7 @@ import { versionedImageUrl } from '../lib/og-version.mjs';
 import { pageCardUrl } from '../lib/unfurl/urls.mjs';
 import '@fontsource-variable/jetbrains-mono';
 import FooterBar from '../components/FooterBar.astro';
+import SameStreet from '../components/SameStreet.astro';
 import LoomMargin from '../components/LoomMargin.astro';
 import SpellLayer from '../components/SpellLayer.astro';
 import CursorRoom from '../components/CursorRoom.astro';
@@ -132,6 +133,9 @@ const siteTitle = title === 'Home' || title === ''
     ? `${title} | PointCast`
     : `${title} — PointCast`;
 const identityJsonLd = buildIdentityJsonLd();
+
+// Every ordinary page ends on the street. The front door and the register place their own.
+const street = /^\/(?:constellation\/?)?$/.test(Astro.url.pathname) ? '' : Astro.url.pathname.startsWith('/ues') ? 'university' : 'pointcast';
 ---
 
 <!doctype html>
@@ -283,6 +287,7 @@ const identityJsonLd = buildIdentityJsonLd();
     </main>
     {!immersive && !isolated && (
       <>
+        {street && <SameStreet here={street} />}
         {!hideAds && <OpenAdRail />}
         <FooterBar />
         {!Astro.url.pathname.startsWith('/loom') && <LoomMargin />}

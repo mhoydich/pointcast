@@ -7,6 +7,25 @@ export const NOINDEX_PATHS = new Set([
   '/auth/project/',
   '/beach-commons/v6/thanks/',
   '/desk/',
+  '/me/',
+  '/messages/',
+  // Utility screens and review pages that already declare noindex in HTML.
+  '/art/v2/commerce/',
+  '/brick-choir/home-join/',
+  '/brick-choir/join/',
+  '/brick-choir/lanes-join/',
+  '/brick-choir/park-join/',
+  '/brick-choir/rally-join/',
+  // One token holder's own tool: it prepares a batch for their wallet.
+  '/carry/',
+  '/check-in/',
+  '/loom/classic/',
+  '/nouns/drum-club/bandmates/launch/',
+  '/nouns-money/newest-holders/',
+  '/office/',
+  '/rewards/start/',
+  '/station/party/',
+  '/ues/plugin-field-guide/',
   '/cartography/pilot/',
   '/cartography/sprint/',
   // Field Reports: /court is the courts spot under a short name (/r/courts is
@@ -32,11 +51,17 @@ export const REDIRECT_PATHS = new Set([
   '/minted/',
   '/profile/',
   '/sitemap.xml',
+  '/random/', // Static meta refresh to a selected block.
 ]);
 
 // Whole sections kept out of search and the sitemap. /pickleball/rankings/ is a preview
 // until Mike says, naming it, that it goes live.
-export const NOINDEX_PREFIXES = ['/pickleball/rankings/'];
+export const NOINDEX_PREFIXES = [
+  '/pickleball/rankings/',
+  '/admin/',
+  '/messages/',
+  '/nouns-money/note/',
+];
 
 export function isNoindexPath(pathname, now = new Date()) {
   const path = pathname.endsWith('/') ? pathname : `${pathname}/`;
