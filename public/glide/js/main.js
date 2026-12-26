@@ -723,7 +723,7 @@ async function boot() {
     if (!isFilmMode && !stillPreset) {
       // Nothing on screen until the opening place/time has cleanly faded, then at most one quiet line at a time
       const openingClear = openingDismissed && (elapsedSec - openingDismissedAt) > 0.85;
-      const cue = openingClear && !aboutOpen ? landmarks.getActiveCue(fState.pos, elapsedSec) : null;
+      const cue = openingClear && !aboutOpen ? landmarks.getActiveCue(fState.pos, elapsedSec, camera) : null;
       if (cue && cue.opacity > 0.02) {
         if (cueEl.textContent !== cue.text) cueEl.textContent = cue.text;
         cueEl.classList.add('visible');

@@ -109,12 +109,10 @@ class HeightTier {
     const hx0 = h00 + (h10 - h00) * tx;
     const hx1 = h01 + (h11 - h01) * tx;
     const raw = hx0 + (hx1 - hx0) * ty;
-    // Stretch land heights ~1.5x so Palos Verdes, bluffs, and dunes stand up the way they live in memory;
-    // keep underwater bathymetry 1:1 true meters so shallows and NOAA tide surf stay exact.
-    if (raw > 0.0) {
-      // Smooth blend over first 1.5m above water so shoreline stays gently sloped
-      const s = Math.min(1.0, raw / 1.5);
-      return raw * (1.0 + 0.52 * s);
+    // Keep the wet sand & dry beach apron (<= 4.5m) at a gentle 1:1 natural beach slope so it flows smoothly
+    // into the surf with zero cliff lip, then stretch bluffs, dunes, and Palos Verdes ~1.55x above 4.5m!
+    if (raw > 4.5) {
+      return raw + (raw - 4.5) * 0.56;
     }
     return raw;
   }
@@ -454,18 +452,18 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
 
         float slope = 1.0 - clamp(n.y, 0.0, 1.0);
 
-        // California coastal gouache pigments
-        vec3 wetSand    = vec3(0.56, 0.49, 0.41);
-        vec3 drySand    = vec3(0.84, 0.77, 0.64);
-        vec3 bluffOchre = vec3(0.75, 0.63, 0.48);
-        vec3 duneSage   = vec3(0.55, 0.60, 0.48);
-        vec3 eucOlive   = vec3(0.36, 0.45, 0.35);
-        vec3 chaparral  = vec3(0.64, 0.58, 0.41);
-        vec3 hillRock   = vec3(0.52, 0.47, 0.43);
+        // California coastal gouache pigments (warm, saturated even at high noon)
+        vec3 wetSand    = vec3(0.50, 0.43, 0.36);
+        vec3 drySand    = vec3(0.79, 0.71, 0.58);
+        vec3 bluffOchre = vec3(0.70, 0.58, 0.44);
+        vec3 duneSage   = vec3(0.50, 0.56, 0.44);
+        vec3 eucOlive   = vec3(0.34, 0.44, 0.33);
+        vec3 chaparral  = vec3(0.59, 0.54, 0.39);
+        vec3 hillRock   = vec3(0.49, 0.44, 0.39);
 
         // Start with sand -> bluff ochre -> hillside scrub progression
-        float sandMask = smoothstep(5.5, 0.6, aboveTide) * (1.0 - smoothstep(0.08, 0.25, urban));
-        float wetMask = smoothstep(1.9, -0.3, aboveTide);
+        float sandMask = smoothstep(6.2, 0.8, aboveTide) * (1.0 - smoothstep(0.08, 0.25, urban));
+        float wetMask = smoothstep(2.4, -0.15, aboveTide);
         vec3 beachCol = mix(drySand, wetSand, wetMask);
 
         // Natural coastal hillside & bluff pigment
@@ -483,8 +481,8 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
           vec2 warp = vec2(fbm2(vWorldPos.xz * 0.006), fbm2(vWorldPos.xz * 0.006 + vec2(9.2, 4.1))) * 35.0;
           float rPatch = vnoise((vWorldPos.xz + warp) * 0.017);
           float rPatch2 = vnoise((vWorldPos.xz - warp * 0.7) * 0.031 + vec2(17.4, 8.2));
-          vec3 roofWarm = mix(vec3(0.79, 0.65, 0.54), vec3(0.85, 0.80, 0.72), rPatch);
-          vec3 roofCool = mix(vec3(0.58, 0.61, 0.63), vec3(0.74, 0.59, 0.49), rPatch2);
+          vec3 roofWarm = mix(vec3(0.75, 0.61, 0.50), vec3(0.81, 0.76, 0.67), rPatch);
+          vec3 roofCool = mix(vec3(0.54, 0.58, 0.60), vec3(0.70, 0.56, 0.46), rPatch2);
           vec3 roofCol = mix(roofWarm, roofCool, smoothstep(0.32, 0.72, fineDab));
           vec3 townBlock = mix(roofCol, eucOlive * 1.12, clamp(veg * 0.64, 0.0, 0.58));
           baseCol = mix(baseCol, townBlock, townW * 0.80);
@@ -495,10 +493,9 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
           float laxW = smoothstep(0.84, 0.89, urban);
           float rwyEdge = smoothstep(0.895, 0.945, urban);
           float rwyCenter = smoothstep(0.952, 0.992, urban);
-          // Calm sun-bleached flat concrete apron contrasted softly against darker runway asphalt & pale ivory centerline
-          vec3 tarmac = mix(vec3(0.80, 0.77, 0.71), vec3(0.75, 0.72, 0.66), stroke * 0.65);
-          vec3 rwyAsphalt = vec3(0.58, 0.57, 0.55);
-          vec3 rwyStripe = vec3(0.94, 0.92, 0.88);
+          vec3 tarmac = mix(vec3(0.75, 0.72, 0.66), vec3(0.70, 0.67, 0.61), stroke * 0.65);
+          vec3 rwyAsphalt = vec3(0.54, 0.53, 0.51);
+          vec3 rwyStripe = vec3(0.91, 0.89, 0.84);
           vec3 laxCol = mix(tarmac, rwyAsphalt, rwyEdge * 0.88);
           laxCol = mix(laxCol, rwyStripe, rwyCenter * 0.85);
           baseCol = mix(baseCol, laxCol, laxW);
@@ -506,7 +503,7 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
 
         // Catalina extra warm chaparral/sandstone contrast
         if (uIsCatalina > 0.5) {
-          baseCol = mix(vec3(0.60, 0.54, 0.45), vec3(0.38, 0.44, 0.37), veg * 0.85);
+          baseCol = mix(vec3(0.58, 0.52, 0.43), vec3(0.36, 0.43, 0.35), veg * 0.85);
           baseCol *= (0.90 + 0.18 * stroke);
         }
 
@@ -516,16 +513,29 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
         float softStep = mix(wrapDiff, smoothstep(0.05, 0.95, wrapDiff), 0.35);
 
         float hemi = 0.5 + 0.5 * n.y;
-        vec3 ambient = mix(uAmbientGround, uAmbientSky, hemi);
+        vec3 ambient = mix(uAmbientGround, uAmbientSky, hemi) * 0.78;
         vec3 direct = uSunLightColor * (softStep * uSunIntensity);
         vec3 lit = baseCol * (ambient + direct);
 
+        // Shining wet sand glaze where receding waves leave a thin mirror of sky & sunset light!
+        float wetGlaze = sandMask * smoothstep(2.1, 0.05, aboveTide) * smoothstep(-0.35, 0.05, aboveTide);
+        if (wetGlaze > 0.01) {
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float wetFresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.4);
+          vec3 reflDir = reflect(-viewDir, n);
+          float wetSun = pow(max(dot(reflDir, uSunDir), 0.0), 14.0) * uSunVis;
+          vec3 skyMirror = mix(uAmbientSky * 0.95, uSunGlowColor * 1.05, 0.38 * uSunVis + wetSun * 0.65);
+          lit = mix(lit, skyMirror, wetGlaze * (0.28 + 0.52 * wetFresnel));
+          lit += uSunGlowColor * wetSun * wetGlaze * 0.42;
+        }
+
         // Subtle warm rim glow on west-facing bluff edges at golden hour
         float rim = pow(1.0 - max(n.y, 0.0), 1.8) * max(ndl, 0.0) * uSunVis;
-        lit += uSunGlowColor * rim * 0.10;
+        lit += uSunGlowColor * rim * 0.09;
 
-        // Apply subtle paper pigment modulation
+        // Apply subtle paper pigment modulation + soft gouache highlight shoulder (prevents noon whiteout!)
         lit *= (0.965 + 0.07 * stroke + paper);
+        lit = lit / (1.0 + max(lit - vec3(0.82), vec3(0.0)) * 0.95);
 
         // Night & twilight street lights: delicate sparkling coastal street grid + fine amber pinpoints (not blurry stripes!)
         if (uCityLights > 0.005 && lights > 0.06) {
@@ -890,13 +900,28 @@ function createOceanMesh(terrain, sharedUniforms, isLite) {
         return -120.0;
       }
 
+      float sampleSmoothSeafloor(vec2 xz) {
+        // 5-tap smooth coastal kernel eliminates any straight grid corners along the water's edge
+        float r = 24.0;
+        float c = sampleSeafloor(xz);
+        float n1 = sampleSeafloor(xz + vec2(r, 0.0));
+        float n2 = sampleSeafloor(xz - vec2(r, 0.0));
+        float n3 = sampleSeafloor(xz + vec2(0.0, r));
+        float n4 = sampleSeafloor(xz - vec2(0.0, r));
+        return c * 0.36 + (n1 + n2 + n3 + n4) * 0.16;
+      }
+
       void main() {
-        float seafloor = sampleSeafloor(vWorldPos.xz);
+        float seafloor = sampleSmoothSeafloor(vWorldPos.xz);
         float depth = uTideM - seafloor;
 
-        // Soft feather right at wet shoreline so water meets beach like watercolor wash
-        if (depth < -0.45) discard;
-        float shoreAlpha = smoothstep(-0.35, 0.45, depth);
+        // Gentle sweeping swash wave pulsing slowly up and down the wet sand
+        float swashPulse = sin(uTime * 0.85 + vWorldPos.z * 0.0055 + vnoise(vWorldPos.xz * 0.007) * 2.4) * 0.22;
+        float effDepth = depth + swashPulse;
+
+        // Soft curved watercolor feathering right onto the shining wet sand (zero hard corners or cliff edge)
+        if (effDepth < -0.55) discard;
+        float shoreAlpha = smoothstep(-0.48, 0.32, effDepth);
 
         vec3 toCam = cameraPosition - vWorldPos;
         float dist = length(toCam);
@@ -910,8 +935,8 @@ function createOceanMesh(terrain, sharedUniforms, isLite) {
         float ripple = (wave1 - 0.5) * 0.65 + (wave2 - 0.5) * 0.35;
 
         // Shallow turquoise/jade over real NOAA sandy shelf -> deep Pacific indigo over Santa Monica Bay
-        float shallowMask = exp(-max(depth, 0.0) / 14.5);
-        float midShelf = exp(-max(depth, 0.0) / 42.0);
+        float shallowMask = exp(-max(effDepth, 0.0) / 14.5);
+        float midShelf = exp(-max(effDepth, 0.0) / 42.0);
         vec3 waterCol = mix(uWaterDeep, uWaterShallow, shallowMask * 0.85 + midShelf * 0.22);
 
         // Subtle painted gouache brush streaks across swells
@@ -920,14 +945,14 @@ function createOceanMesh(terrain, sharedUniforms, isLite) {
         // Fresnel sky wash (matte-satin gouache reflection, never chrome)
         vec3 wn = normalize(vec3(ripple * 0.14, 1.0, (wave2 - 0.5) * 0.12));
         float fresnel = pow(1.0 - max(dot(wn, viewDir), 0.0), 3.4);
-        waterCol = mix(waterCol, uHorizonColor * 0.92, fresnel * 0.56);
+        waterCol = mix(waterCol, uHorizonColor * 0.92, fresnel * 0.52);
 
         // Broken painterly glitter path of the Sun (and Moon at night!)
         vec3 reflDir = reflect(-viewDir, wn);
         float sunSpec = pow(max(dot(reflDir, uSunDir), 0.0), 26.0);
         float sunBroad = pow(max(dot(reflDir, uSunDir), 0.0), 6.0);
         float sparkleMask = smoothstep(0.32, 0.78, wave2 * 0.65 + wave1 * 0.35);
-        vec3 sunPath = uSunGlowColor * (sunSpec * 0.95 * sparkleMask + sunBroad * 0.26) * uSunVis;
+        vec3 sunPath = uSunGlowColor * (sunSpec * 0.92 * sparkleMask + sunBroad * 0.24) * uSunVis;
         waterCol += sunPath;
 
         if (uMoonVis > 0.05) {
@@ -936,25 +961,43 @@ function createOceanMesh(terrain, sharedUniforms, isLite) {
           waterCol += moonPath;
         }
 
-        // Real bathymetric coastal surf bands! Rolling white-cream gouache foam in the shallows (< 7m)
-        if (depth > -0.25 && depth < 7.2) {
-          float surfZone = smoothstep(7.2, 0.30, depth);
-          float alongNoise = vnoise(vec2(vWorldPos.z * 0.0085, vWorldPos.x * 0.0085 + uTime * 0.08));
-          float breakerPhase = depth * 1.65 + uTime * 1.12 + alongNoise * 3.1;
-          float waveCrest = smoothstep(0.56, 0.92, sin(breakerPhase) * 0.5 + 0.5) * (0.45 + 0.55 * alongNoise);
-          float outerSet = smoothstep(0.68, 0.96, sin(depth * 0.95 + uTime * 0.78 - alongNoise * 2.2) * 0.5 + 0.5) * smoothstep(7.0, 2.2, depth);
-          float swash = smoothstep(1.15, -0.05, depth) * (0.76 + 0.24 * wave2);
-          float foamAmt = clamp(swash * 0.88 + waveCrest * surfZone * 0.74 + outerSet * 0.42, 0.0, 0.94);
-          foamAmt *= (0.74 + 0.26 * wave2);
-          // Warm cream foam tinted by sunset/twilight light
-          vec3 foamCol = mix(vec3(0.96, 0.94, 0.90), uSunGlowColor, 0.30 * uSunVis);
-          foamCol *= clamp(0.32 + uSunIntensity * 0.95, 0.32, 1.05);
+        // 3 to 4 crisp rolling white lines of California surf marching in one behind the other,
+        // breaking organically along the curved sandbar and thinning out onto the shining wet sand!
+        if (effDepth > -0.45 && effDepth < 11.5) {
+          float alongBreak = vnoise(vec2(vWorldPos.z * 0.0058, vWorldPos.x * 0.0058 + uTime * 0.05));
+          float fineLace = vnoise(vec2(vWorldPos.z * 0.028, vWorldPos.x * 0.028 + uTime * 0.14));
+          // Non-linear depth spacing creates 3-4 distinct parallel rollers getting tighter toward the beach
+          float surfCoord = sqrt(max(effDepth + 0.25, 0.0)) * 9.2 + uTime * 1.25 + alongBreak * 2.2;
+          float s = fract(surfCoord / 6.2831853);
+          // Crisp frothy breaking lip + delicate lacy wake trailing behind each roller
+          float leadingEdge = smoothstep(0.0, 0.09, s) * smoothstep(0.32, 0.09, s);
+          float lacyTrail = smoothstep(0.09, 0.22, s) * smoothstep(0.58, 0.22, s) * (0.28 + 0.72 * fineLace) * 0.34;
+          float waveTrain = leadingEdge + lacyTrail;
+
+          // Smooth envelope across 4 surf bands (0.25m .. 9.5m) with zero cutoff jump
+          float innerMidEnv = smoothstep(0.15, 0.95, effDepth) * smoothstep(8.2, 2.2, effDepth);
+          float outerBar = smoothstep(4.5, 6.4, effDepth) * smoothstep(10.8, 7.6, effDepth) * smoothstep(0.36, 0.76, alongBreak);
+          float rollers = waveTrain * (innerMidEnv * (0.65 + 0.35 * alongBreak) + outerBar * 0.52);
+
+          // Thinning translucent swash foam lip sliding onto the shining wet sand
+          float swashEdge = smoothstep(0.85, 0.04, effDepth) * smoothstep(-0.42, 0.02, effDepth);
+          float swashFoam = swashEdge * (0.62 + 0.38 * fineLace);
+
+          float foamAmt = clamp(rollers * 0.94 + swashFoam * 0.84, 0.0, 0.95);
+          vec3 foamCol = mix(vec3(0.97, 0.95, 0.91), uSunGlowColor, 0.24 * uSunVis);
+          foamCol *= clamp(0.36 + uSunIntensity * 0.92, 0.36, 1.02);
           waterCol = mix(waterCol, foamCol, foamAmt);
+
+          // Only thin water alpha right at the shallow swash edge (< 1.4m) so shining wet sand gleams underneath —
+          // smoothly blending to 1.0 by depth=1.4m for zero offshore boundary seam!
+          float swashThin = smoothstep(1.4, 0.15, effDepth);
+          shoreAlpha = mix(shoreAlpha, clamp(shoreAlpha * (0.58 + 0.42 * foamAmt) + foamAmt * 0.38, 0.0, 1.0), swashThin);
         }
 
-        // Subtle paper grain
+        // Subtle paper grain + gentle noon highlight rolloff
         float paper = vnoise(gl_FragCoord.xy * 0.35) * 0.03 - 0.015;
         waterCol += paper;
+        waterCol = waterCol / (1.0 + max(waterCol - vec3(0.88), vec3(0.0)) * 0.75);
 
         // Atmospheric marine mist + seamless blend into distant horizon
         vec3 finalCol = applyCoastalMist(
@@ -1252,7 +1295,7 @@ export function createCoastalWorld(scene, terrain, quality = 'full') {
   scene.add(starField.points);
 
   // 2. Near Terrain (high-resolution El Segundo / LAX / Dockweiler / Manhattan Beach)
-  const nearSeg = isLite ? 112 : 192;
+  const nearSeg = isLite ? 128 : 224;
   const nearGeo = buildTierGeometry(terrain, 'near', nearSeg, nearSeg, {
     useBlendedElevation: true,
   });

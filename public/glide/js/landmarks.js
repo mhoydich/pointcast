@@ -793,7 +793,8 @@ function createPelicanFlock(terrain) {
     const cosB = Math.cos(bank);
     const sinB = Math.sin(bank);
 
-    // Populate local coords (nose = -Z, tail = +Z, right = +X)
+    // Populate local coords (nose = -Z, tail = +Z, right = +X), scaled 2.2x for clear phone-screen legibility!
+    const S = 2.2;
     const pts = [
       [0,    -0.08, -1.25], // 0 bill tip
       [0,     0.12, -0.72], // 1 head
@@ -821,9 +822,9 @@ function createPelicanFlock(terrain) {
 
     const vBase = b * VERTS_PER_BIRD;
     for (let i = 0; i < VERTS_PER_BIRD; i++) {
-      const lx = pts[i][0];
-      const ly = pts[i][1];
-      const lz = pts[i][2];
+      const lx = pts[i][0] * S;
+      const ly = pts[i][1] * S;
+      const lz = pts[i][2] * S;
 
       // Bank around local Z
       const bx = lx * cosB + ly * sinB;
@@ -840,15 +841,24 @@ function createPelicanFlock(terrain) {
     }
   }
 
-  function update(dt, simTime, tideM, gullPos, gullHeading) {
-    // Smooth endless coastal loop between z = +2200 and z = -2200 (~185s full north-south circuit)
-    const circuitPeriod = 185;
-    const phase = ((simTime + 32) % circuitPeriod) / circuitPeriod; // 0..1
-    // Triangle-smoothed coastal sweep: 0..0.5 flies North (+2200 -> -2200), 0.5..1 turns out slightly & flies South
-    const legAngle = phase * TAU;
-    const leadZ = Math.cos(legAngle) * 2150;
-    const dzdt = -Math.sin(legAngle) * 2150 * (TAU / circuitPeriod);
-    const offshoreLoop = Math.sin(legAngle) > 0 ? -38 * Math.sin(legAngle) : 0; // southbound rides slightly further out
+  function update(dt, simTime, tideM, gullPos, gullHeading, filmTime = null) {
+    let leadZ;
+    let dzdt;
+    let offshoreLoop = 0;
+    if (filmTime !== null && Number.isFinite(filmTime)) {
+      // Deterministic film pass: 7 pelicans glide steadily NNW right ahead & below the gull over the 4 rolling surf lines at t=11.0..13.8s!
+      leadZ = 420 - (filmTime - 12.0) * 185;
+      dzdt = -185;
+      offshoreLoop = -28;
+    } else {
+      // Start right ahead of El Segundo launch (z ≈ +760 heading NNW!) on a smooth coastal patrol loop (+2200 .. -2200)
+      const circuitPeriod = 190;
+      const phase = ((simTime + 36.8) % circuitPeriod) / circuitPeriod; // 0..1
+      const legAngle = phase * TAU;
+      leadZ = Math.cos(legAngle) * 2150;
+      dzdt = -Math.sin(legAngle) * 2150 * (TAU / circuitPeriod);
+      offshoreLoop = -45 + (Math.sin(legAngle) > 0 ? -38 * Math.sin(legAngle) : 0);
+    }
     const leadX = sampleTroughX(leadZ) + offshoreLoop;
 
     const leadZNext = leadZ + Math.sign(dzdt || -1) * 40;
@@ -856,18 +866,19 @@ function createPelicanFlock(terrain) {
     const dzCoast = leadZNext - leadZ;
     let flockHeading = Math.atan2(dxCoast, -dzCoast);
 
-    centerPos.set(leadX, tideM + 5.4, leadZ);
+    // Fly low over the outer surf line (~12..18m) so they stand out cleanly against the turquoise shallows & white foam
+    const baseAlt = tideM + 13.5;
+    centerPos.set(leadX, baseAlt, leadZ);
 
-    // Welcoming echelon alignment when gull flies within 180m!
+    // Welcoming echelon alignment when gull flies within 210m!
     let wantJoin = 0;
     if (gullPos) {
       const dist = Math.hypot(gullPos.x - centerPos.x, gullPos.z - centerPos.z);
-      wantJoin = 1.0 - smoothstep(70, 185, dist);
+      wantJoin = 1.0 - smoothstep(80, 210, dist);
     }
     joinBlend = lerp(joinBlend, wantJoin, 1 - Math.exp(-dt * 2.2));
 
     if (joinBlend > 0.01 && Number.isFinite(gullHeading)) {
-      // Gently align echelon opening angle toward the gull so it's easy to fall in behind
       const diff = Math.atan2(Math.sin(gullHeading - flockHeading), Math.cos(gullHeading - flockHeading));
       flockHeading += clamp(diff, -0.45, 0.45) * joinBlend * 0.45;
     }
@@ -878,15 +889,14 @@ function createPelicanFlock(terrain) {
     const rz = Math.sin(flockHeading);
 
     for (let b = 0; b < COUNT; b++) {
-      // Classic staggered surfline echelon (widens warmly when the gull joins)
-      const backStep = b * (10.5 + joinBlend * 3.5);
-      const sideStep = (b * 6.8 + (b % 2 === 0 ? 0 : 1.4)) * (1.0 + joinBlend * 0.35);
+      // Crisp staggered line of 7 pelicans (generous spacing for 2.2x silhouette)
+      const backStep = b * (18.0 + joinBlend * 4.5);
+      const sideStep = (b * 10.5 + (b % 2 === 0 ? 0 : 1.8)) * (1.0 + joinBlend * 0.30);
       const bx = leadX - fx * backStep - rx * sideStep;
       const bz = leadZ - fz * backStep - rz * sideStep;
 
-      // Skim 4.2..7.0m above the swell trough with gentle undulation
-      const waveSkim = Math.sin(simTime * 1.15 - b * 0.55) * 0.85;
-      const by = tideM + 4.9 + (b % 3) * 0.55 + waveSkim;
+      const waveSkim = Math.sin(simTime * 1.15 - b * 0.55) * 1.1;
+      const by = baseAlt + (b % 3) * 0.8 + waveSkim;
 
       // Pelican rhythm: 3 slow deep flaps, then ~6.5s locked-wing glide!
       const cycle = (simTime * 0.95 - b * 0.42 + 20) % 9.5;
@@ -1060,13 +1070,14 @@ function createKite(terrain) {
     const rightY = -Math.sin(roll) * 0.45;
     const rightZ = crossZ * Math.cos(roll);
 
-    // Classic diamond silhouette (~3.6m tall × 2.8m wide for poetic coastal visibility)
-    const topX = kx + upX * 2.0, topY = ky + upY * 2.0, topZ = kz + upZ * 2.0;
-    const botX = kx - upX * 2.4, botY = ky - upY * 2.4, botZ = kz - upZ * 2.4;
-    const leftX = kx - rightX * 1.45, leftY = ky - rightY * 1.45, leftZ = kz - rightZ * 1.45;
-    const rgtX = kx + rightX * 1.45, rgtY = ky + rightY * 1.45, rgtZ = kz + rightZ * 1.45;
+    // Classic painted diamond kite (~8.6m tall × 6.2m wide for clear visibility on a phone!)
+    const K = 2.1;
+    const topX = kx + upX * (2.0 * K), topY = ky + upY * (2.0 * K), topZ = kz + upZ * (2.0 * K);
+    const botX = kx - upX * (2.4 * K), botY = ky - upY * (2.4 * K), botZ = kz - upZ * (2.4 * K);
+    const leftX = kx - rightX * (1.5 * K), leftY = ky - rightY * (1.5 * K), leftZ = kz - rightZ * (1.5 * K);
+    const rgtX = kx + rightX * (1.5 * K), rgtY = ky + rightY * (1.5 * K), rgtZ = kz + rightZ * (1.5 * K);
     // Slight dihedral forward belly at center
-    const cenX = kx - windToX * 0.25, cenY = ky, cenZ = kz - windToZ * 0.25;
+    const cenX = kx - windToX * 0.45, cenY = ky, cenZ = kz - windToZ * 0.45;
 
     const tris = [
       [topX, topY, topZ, cenX, cenY, cenZ, rgtX, rgtY, rgtZ],
@@ -1087,16 +1098,16 @@ function createKite(terrain) {
     // Fluttering bow-tail streaming downwind below the kite's bottom tip
     for (let b = 0; b < BOW_COUNT; b++) {
       const frac = (b + 1) / (BOW_COUNT + 0.5);
-      const dist = frac * 11.5;
-      const wave = Math.sin(simTime * (4.8 + breeze * 1.4) - frac * 5.2) * (0.45 + frac * 1.15);
-      const drop = frac * 3.4 + Math.cos(simTime * 3.1 - frac * 3.5) * 0.35;
+      const dist = frac * 17.0;
+      const wave = Math.sin(simTime * (4.8 + breeze * 1.4) - frac * 5.2) * (0.65 + frac * 1.65);
+      const drop = frac * 4.8 + Math.cos(simTime * 3.1 - frac * 3.5) * 0.45;
 
       const bx = botX + windToX * dist + crossX * wave;
       const by = botY - drop;
       const bz = botZ + windToZ * dist + crossZ * wave;
 
-      const bowW = 0.42;
-      const bowH = 0.28;
+      const bowW = 0.85;
+      const bowH = 0.55;
       // Two opposing triangles forming a crisp little ribbon bow!
       const base = 12 + b * 6;
       const setV = (idx, x, y, z) => {
@@ -1651,7 +1662,7 @@ export function createLandmarks(scene, terrain, quality = 'full') {
         id: 'pelicans',
         text: 'Pelicans, low over the water. You could join them.',
         pos: pelicans.getCenter(),
-        radius: 230,
+        radius: 320,
       },
       {
         id: 'whale',
@@ -1692,11 +1703,28 @@ export function createLandmarks(scene, terrain, quality = 'full') {
     ];
   }
 
-  function getActiveCue(gullPos, elapsed = 0) {
+  const visibleSince = new Map();
+  const projTmp = new THREE.Vector3();
+
+  function isVisibleInCamera(worldPt, camera) {
+    if (!camera || !worldPt) return true;
+    projTmp.copy(worldPt).project(camera);
+    // Must be in front of camera (ndc.z in [0, 1]) and comfortably inside the visible frame (not clipped at edge)
+    return (
+      projTmp.z > 0.0 &&
+      projTmp.z < 1.0 &&
+      Math.abs(projTmp.x) <= 0.68 &&
+      projTmp.y >= -0.64 &&
+      projTmp.y <= 0.64
+    );
+  }
+
+  function getActiveCue(gullPos, elapsed = 0, camera = null) {
     // Handle elapsed reset (e.g., film playback restart)
     if (activeCue && elapsed < activeCue.startedAt) {
       activeCue = null;
       lastCueTime.clear();
+      visibleSince.clear();
     }
 
     // If a cue is currently visible, maintain its smooth fade envelope
@@ -1718,31 +1746,57 @@ export function createLandmarks(scene, terrain, quality = 'full') {
 
     if (!gullPos) return null;
 
-    // Find closest eligible landmark within its discovery radius & off cooldown
+    // Never name anything until it is clearly in front of you inside the visible frame!
     const candidates = getCueCandidates();
     let best = null;
     let bestScore = Infinity;
 
     for (const c of candidates) {
       const prev = lastCueTime.get(c.id);
-      if (prev !== undefined && elapsed - prev < CUE_COOLDOWN) continue;
+      if (prev !== undefined && elapsed - prev < CUE_COOLDOWN) {
+        visibleSince.delete(c.id);
+        continue;
+      }
+
+      // For whale spout, only show the line when the spout is actually rising into view!
+      if (c.id === 'whale' && whaleSpoutStrength < 0.25) {
+        visibleSince.delete(c.id);
+        continue;
+      }
 
       let d = Infinity;
+      let targetPt = c.pos;
       if (c.id === 'planes') {
+        targetPt = null;
         for (const st of planes.states) {
+          if (camera && !isVisibleInCamera(st.pos, camera)) continue;
           const pd = Math.hypot(gullPos.x - st.pos.x, gullPos.y - st.pos.y, gullPos.z - st.pos.z);
-          if (pd < d) d = pd;
+          if (pd < d) {
+            d = pd;
+            targetPt = st.pos;
+          }
         }
       } else if (c.pos) {
         d = Math.hypot(gullPos.x - c.pos.x, (gullPos.y - c.pos.y) * 0.65, gullPos.z - c.pos.z);
       }
 
-      if (d <= c.radius) {
-        const normDist = d / c.radius;
-        if (normDist < bestScore) {
-          bestScore = normDist;
-          best = c;
-        }
+      const inFrame = targetPt && d <= c.radius && isVisibleInCamera(targetPt, camera);
+      if (!inFrame) {
+        visibleSince.delete(c.id);
+        continue;
+      }
+
+      // Require the landmark to remain clearly visible on screen for at least 0.35s before speaking
+      if (!visibleSince.has(c.id)) {
+        visibleSince.set(c.id, elapsed);
+        continue;
+      }
+      if (elapsed - visibleSince.get(c.id) < 0.35) continue;
+
+      const normDist = d / c.radius;
+      if (normDist < bestScore) {
+        bestScore = normDist;
+        best = c;
       }
     }
 
@@ -1754,6 +1808,7 @@ export function createLandmarks(scene, terrain, quality = 'full') {
         duration: CUE_DURATION,
       };
       lastCueTime.set(best.id, elapsed);
+      visibleSince.delete(best.id);
       return {
         id: activeCue.id,
         text: activeCue.text,
@@ -2063,7 +2118,7 @@ export function createLandmarks(scene, terrain, quality = 'full') {
     // ----------------------------------------------------------------
     // 8. Pelicans, Kite & El Segundo Blue Butterflies
     // ----------------------------------------------------------------
-    pelicans.update(dt, simTime, tideM, ctx.gullPos, ctx.gullHeading);
+    pelicans.update(dt, simTime, tideM, ctx.gullPos, ctx.gullHeading, ctx.filmTime ?? null);
     kite.update(simTime, windToX, windToZ, windSpeedMs);
     dunes.update(simTime);
 
