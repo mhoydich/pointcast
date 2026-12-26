@@ -362,6 +362,7 @@ export function makeGongTexture() {
 export function makeNightTownTexture() {
   const [c, ctx] = makeCanvas(1024, 512);
   const rand = mulberry32(123126);
+  const closingWindows = [];
 
   // Deep winter indigo sky gradient with soft warm horizon mist
   const sky = ctx.createLinearGradient(0, 0, 0, 512);
@@ -436,6 +437,8 @@ export function makeNightTownTexture() {
     }
 
     // Warm lit apartment windows (soft painterly bokeh squares)
+    // Windows in the gong-backdrop building zone (px 520..840) are returned as live 3D quads
+    // so they can switch off one at a time after midnight as if the building is going home!
     const cols = Math.max(2, Math.floor((bw - 14) / 14));
     const rows = Math.max(2, Math.floor((bh - 18) / 20));
     for (let r = 0; r < rows; r++) {
@@ -444,6 +447,16 @@ export function makeNightTownTexture() {
           const wx = x + 9 + col * 14;
           const wy = top + 12 + r * 20;
           const warm = rand() > 0.22;
+          if (wx >= 510 && wx <= 840) {
+            closingWindows.push({
+              // Map canvas (wx, wy) on 1024x512 -> world (x, y) on 11.2x5.2 plane centered at (0.2, 1.05)
+              worldX: 0.2 + ((wx + 3) / 1024 - 0.5) * 11.2,
+              worldY: 1.05 + (0.5 - (wy + 4) / 512) * 5.2,
+              warm,
+              orderKey: rand(),
+            });
+            continue;
+          }
           const wg = ctx.createRadialGradient(wx + 3, wy + 4, 1, wx + 3, wy + 4, 12);
           wg.addColorStop(0, warm ? 'rgba(255,214,138,0.88)' : 'rgba(182,216,245,0.62)');
           wg.addColorStop(0.45, warm ? 'rgba(244,174,82,0.22)' : 'rgba(120,165,210,0.14)');
@@ -466,6 +479,22 @@ export function makeNightTownTexture() {
   ctx.fillStyle = mist;
   ctx.fillRect(0, 340, 1024, 172);
 
+  // Order the closing windows organically so they click off one at a time after midnight!
+  closingWindows.sort((a, b) => a.orderKey - b.orderKey);
+  return { texture: toTexture(c), closingWindows };
+}
+
+/** Soft glowing bokeh apartment window quad texture for controllable building lights */
+export function makeWindowGlowTexture(warm = true) {
+  const [c, ctx] = makeCanvas(64, 64);
+  const wg = ctx.createRadialGradient(32, 32, 3, 32, 32, 30);
+  wg.addColorStop(0, warm ? 'rgba(255,216,144,0.92)' : 'rgba(186,218,246,0.72)');
+  wg.addColorStop(0.42, warm ? 'rgba(244,174,82,0.26)' : 'rgba(120,165,210,0.16)');
+  wg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = wg;
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = warm ? '#ffdc9b' : '#cde4f7';
+  ctx.fillRect(24, 21, 16, 22);
   return toTexture(c);
 }
 

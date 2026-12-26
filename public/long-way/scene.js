@@ -18,6 +18,7 @@ import {
   makeLedgerCoverTexture,
   makeDustSpriteTexture,
   makeLightConeTexture,
+  makeWindowGlowTexture,
 } from './textures.js';
 
 const L = RUN_DATA.layout;
@@ -243,12 +244,33 @@ export class OfficeScene {
       this.scene.add(hbar);
     }
 
-    // Soft painterly night-town backdrop outside the window
-    const townTex = makeNightTownTexture();
+    // Soft painterly night-town backdrop outside the window + individual building lights
+    // behind the gong that switch off one by one after midnight as if the building is going home!
+    const { texture: townTex, closingWindows } = makeNightTownTexture();
     const townMat = new THREE.MeshBasicMaterial({ map: townTex, fog: false });
     const townPlane = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 5.2), townMat);
     townPlane.position.set(0.2, 1.05, -3.55);
     this.scene.add(townPlane);
+
+    const warmWinTex = makeWindowGlowTexture(true);
+    const coolWinTex = makeWindowGlowTexture(false);
+    this.closingWindowMeshes = [];
+    const totalWin = Math.max(1, closingWindows.length);
+    closingWindows.forEach((w, idx) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: w.warm ? warmWinTex : coolWinTex,
+        transparent: true,
+        opacity: 1.0,
+        fog: false,
+        depthWrite: false,
+      });
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), mat);
+      quad.position.set(w.worldX, w.worldY, -3.52);
+      this.scene.add(quad);
+      // Stagger switch-off times cleanly between t = 88.6s and t = 91.6s (right as "happy new year" fades in!)
+      const offAt = 88.6 + (idx / totalWin) * 2.9;
+      this.closingWindowMeshes.push({ mesh: quad, mat, offAt });
+    });
 
     // Subtle mist veil drifting softly between window and town
     const mistMat = new THREE.MeshBasicMaterial({
@@ -1406,6 +1428,19 @@ export class OfficeScene {
     this.gongMat.emissiveIntensity = 0.08 + gn.vib * 0.54 + shimmer * 0.16;
     const vibScale = 1 + gn.vib * 0.008 * Math.sin(this.t * 68);
     this.gongDisc.scale.set(1, vibScale, vibScale);
+
+    // Switch off the building windows behind "happy new year" one at a time after midnight!
+    for (let i = 0; i < this.closingWindowMeshes.length; i++) {
+      const cw = this.closingWindowMeshes[i];
+      if (this.t < cw.offAt) {
+        cw.mat.opacity = 1.0;
+        cw.mesh.visible = true;
+      } else {
+        const fade = clamp(1 - (this.t - cw.offAt) / 0.14, 0, 1);
+        cw.mat.opacity = fade;
+        cw.mesh.visible = fade > 0.01;
+      }
+    }
 
     // Update camera dolly, warm bounce key light, roving accent light, and all 5 watching Office Noun cards!
     this._updateCameraAndNouns(this.t, m, gn.vib);
