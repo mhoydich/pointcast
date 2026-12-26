@@ -43,8 +43,14 @@
 (function () {
   var N = [0, 2, 4, 7, 9, 12, 14, 16], ctx, els = [], seen = {};
   var sky = document.getElementById('sky'), now = document.getElementById('now');
+  function unlock() {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== 'running') ctx.resume().catch(function () {});
+    } catch (e) {}
+  }
   function ring(i) {
-    try { ctx = ctx || new AudioContext(); var o = ctx.createOscillator(), g = ctx.createGain();
+    try { unlock(); var o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = 261.63 * Math.pow(2, N[i % 8] / 12);
       g.gain.setValueAtTime(.12, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + 2.2);
       o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 2.3); } catch (e) {}
@@ -64,6 +70,7 @@
     PrayRooms.post({ room: 'chimes', action: 'hang', x: x, note: note });
   };
   document.getElementById('wind').onclick = function () {
+    unlock();
     els.slice().sort(function () { return Math.random() - .5; }).forEach(function (e, i) { setTimeout(function () { hit(e); }, i * 160); });
   };
   PrayRooms.poll('chimes', {}, function (s) {
