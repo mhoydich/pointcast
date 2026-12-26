@@ -115,7 +115,7 @@ function build({ width, height, fps, video, avcC, audio, color }, timing) {
     offset += c.b.length
   }
   check(offset < 2 ** 32, 'MP4 exceeds 32-bit offsets')
-  return [ft, moov, u32(offset - ft.length - moov.length), str('mdat'), ...chunks.map(x => x.b)]
+  return [ft, moov, u32(offset - ft.length - moov.length), str('mdat'), ...chunks.map(x => x.b.blob ?? x.b)]
 }
 
 export function mux(options) { return join(build(options)) }
@@ -336,7 +336,9 @@ function encoder(j, Type, config) {
         }
         const out = zero(chunk.byteLength)
         chunk.copyTo(out)
-        data.push({data:out,key:chunk.type === 'key',time:chunk.timestamp})
+        // An encoded picture leaves the page's own memory as it arrives. The tables only need its length.
+        const payload = Type === G.VideoEncoder ? {length:out.length,blob:new Blob([out])} : out
+        data.push({data:payload,key:chunk.type === 'key',time:chunk.timestamp})
       } catch (e) { j.fail(e) }
     }
   })
@@ -373,7 +375,7 @@ async function picture(j) {
   let nextKey = 0
   for (let i=0;i<count;i++) {
     await j.visible()
-    await enc.ready(3)
+    await enc.ready(1)
     await draw(ctx,i/fps,i)
     await j.visible()
     const timestamp = us(i/fps), keyFrame = i >= Math.round(nextKey*fps)

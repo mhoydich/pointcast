@@ -84,6 +84,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/fortune/', 'daily', '0.8'],
   ['https://pointcast.xyz/fireworks/', 'monthly', '0.8'],
   ['https://pointcast.xyz/clink/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/twelve/', 'monthly', '0.9'],
   ['https://pointcast.xyz/newyear/', 'daily', '0.9'],
   ['https://pointcast.xyz/pass/', 'monthly', '0.7'],
   ['https://pointcast.xyz/sign/', 'monthly', '0.8'],
