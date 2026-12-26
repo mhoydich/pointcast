@@ -8,11 +8,11 @@
 // /traveling-trapper keeps editable drafts in the browser and has no account UI.
 // Block Organ is a read-only devnet instrument; it does not use accounts.
 // /for is a one-minute film people text to each other. It has no account UI, and says it keeps nothing.
-// /sparkler, /fortune, /clink, /fireworks, /twelve, /coupon, /scratch, /folded, /snap and /knit are things somebody sends. What they made travels after the # in its link, so it never reaches a server.
+// /sparkler, /fortune, /clink, /fireworks, /twelve, /coupon, /scratch, /folded, /snap, /knit, /notyet, /noodles and /clover are things somebody sends. What they made travels after the # in its link, so it never reaches a server.
 // /hi is one page of pictures that leads to all of them.
 // /newyear keeps who is on somebody's list on their own phone.
 // /sixscore is a game with no account UI. Your place in it stays in your browser.
-const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper', '/chain/block-organ', '/for', '/cards', '/icebreakers', '/clips', '/pass', '/sign', '/hi', '/sparkler', '/fortune', '/clink', '/fireworks', '/knit', '/snap', '/folded', '/scratch', '/coupon', '/twelve', '/newyear', '/sixscore'];
+const STANDALONE_PREFIXES = ['/make', '/home-next', '/pray', '/traveling-trapper', '/chain/block-organ', '/for', '/cards', '/icebreakers', '/clips', '/pass', '/sign', '/hi', '/sparkler', '/fortune', '/clink', '/fireworks', '/clover', '/noodles', '/notyet', '/knit', '/snap', '/folded', '/scratch', '/coupon', '/twelve', '/newyear', '/sixscore'];
 
 export function isStandaloneStaticRoom(pathname) {
   const path = String(pathname || '');
