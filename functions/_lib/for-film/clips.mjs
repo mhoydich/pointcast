@@ -36,7 +36,7 @@ export function clipsPage(now) {
 <nav class="jump" aria-label="jump to">${names.length ? '<a href="#k-name">with a name</a>' : ''}${shelves.map(([key, name]) => `<a href="#k-${key}">${esc(SHORT[key] || name)}</a>`).join('')}</nav></header>
 <p id="told" class="fine" role="status"></p>
 ${names.length ? `<section aria-labelledby="k-name"><h2 id="k-name">with a name on it</h2><p class="whose" role="group" aria-label="who it’s for">${names.map((name, i) => `<button type="button" data-name="${name}" aria-pressed="${!i}">${name}</button>`).join('')} <a href="/clips/for/">any other name</a></p><ul class="reel">${theirs.map((id) => tile(id, '')).join('')}</ul></section>\n` : ''}${shelves.map(([key, name, ids]) => `<section aria-labelledby="k-${key}"><h2 id="k-${key}">${esc(name)}</h2>${key === 'ask' ? '<p class="note">a video can’t take an answer. “with answers” is a link instead, and they tap one.</p>' : ''}<ul class="reel">${ids.map((id) => tile(id, name)).join('')}</ul></section>`).join('\n')}
-<footer><p class="fine">“with a name” makes a new one. type anybody’s name and your phone draws the video itself.</p><p><a class="ghost" href="/cards/">all the cards</a> <a class="ghost" href="/sign/">one everybody signs</a> <a class="ghost" href="/sparkler/">write it with a sparkler</a> <a class="ghost" href="/fortune/">a fortune cookie</a></p>${credit}</footer></main>
+<footer><p class="fine">“with a name” makes a new one. type anybody’s name and your phone draws the video itself.</p><p><a class="ghost" href="/cards/">all the cards</a> <a class="ghost" href="/sign/">one everybody signs</a> <a class="ghost" href="/hi/">everything else you can send</a></p>${credit}</footer></main>
 <script src="/weightless/clips.js"></script></body></html>`;
 }
 

@@ -1,0 +1,105 @@
+/* What each small gift here needs on a phone: pointcast.xyz/hi/
+ * Astra (GPT-6.3) went over the sparkler, the cookie and the toast line by line for iPhones on December 26, 2026, and this is that work in one file, so each of them gets every fix.
+ * It loads before the page's own script, and it talks to nobody. */
+const GIFT = (() => {
+'use strict';
+const $ = (s) => document.querySelector(s), now = () => performance.now() / 1000;
+
+/* Links. What somebody wrote goes after the #, in letters no messaging app trips over and with its end marked, so a link that lost a piece on the way can be told from a whole one.
+ * A period or a bracket stuck on by the sentence around it is taken off again. Links sent before December 26 still open. */
+const STUCK = /[\s.,!?:;)\]}'"’”。，、…]+$/u;
+const seal = (p) => `v2_${p}_end`;
+function payload(limit = 4096) {
+  const raw = location.hash.slice(1); if (raw.length > limit) throw 0;
+  const s = decodeURIComponent(raw).replace(STUCK, ''); if (!s.startsWith('v2_')) return s;
+  if (!/^v2_[\w-]+_end$/.test(s)) throw 0; return s.slice(3, -4);
+}
+const write = (value) => seal(btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''));
+function read() {
+  const raw = location.hash.slice(1); if (raw.length > 4096) throw 0;
+  if (!raw.startsWith('v2_')) { const s = decodeURIComponent(raw); try { return JSON.parse(s); } catch { return JSON.parse(s.replace(/(\])[\s.,!?:;)\]}'"’”。，、…]+$/u, '$1')); } }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(payload().replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))));
+}
+
+/* The share sheet, or the clipboard, or a box to copy it from by hand. Closing the sheet never copies anything by itself. It leaves a button that does. */
+async function send(url, { info, box, shown, done }) {
+  const button = (says, does) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = says; b.onclick = does; return b; };
+  const byHand = () => {
+    shown?.(); box.hidden = false; box.value = url; box.focus(); box.select(); box.setSelectionRange(0, url.length); info.textContent = 'press and hold to copy';
+    if (done) info.append(' ', button('done', () => { box.hidden = true; info.textContent = ''; done(); }));
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(url); info.textContent = 'link copied'; } catch { byHand(); } };
+  if (!navigator.share) return copy();
+  try { await navigator.share({ url }); } catch { info.replaceChildren(button('copy the link', copy)); }
+}
+
+/* One tap first. An iPhone won't start sound while a finger is still down, so the match gets struck, the cookie unwrapped, the glass picked up, and that tap is what wakes it. With a mouse there's no need. */
+function gate({ art, listen, muted, hush, enter }) {
+  const start = $('#startHere'), silent = $('#silentStart'), says = start.firstElementChild, caption = says.textContent, touch = matchMedia('(any-pointer:coarse)').matches; let ticket = 0;
+  const still = (v) => art.forEach((e) => { e.inert = v; });
+  function shut() { ticket++; start.hidden = silent.hidden = true; still(false); }
+  const go = () => { shut(); enter(); };
+  start.onclick = () => {
+    if (muted()) return go();
+    const id = ++ticket, ac = listen();
+    const look = () => {
+      if (ticket !== id) return; if (ac?.state === 'running') return go();
+      start.classList.add('retry'); start.setAttribute('aria-label', 'try the sound again'); says.textContent = 'try the sound again'; silent.hidden = false;
+    };
+    try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(); ac.resume().then(() => { if (ac.state === 'running') look(); }).catch(look); } catch { look(); }
+    setTimeout(look, 650);
+  };
+  silent.onclick = () => { if (!muted()) hush(); go(); };
+  for (const key of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(key, (e) => { // from then on any tap or key can wake it again
+    if (!start.hidden || !e.isTrusted || muted() || document.hidden || (e.target !== art[0] && e.target !== document.body) || (e.type === 'keydown' && !['Enter', ' ', 'ArrowLeft'].includes(e.key))) return; listen();
+  }, { capture: true, passive: true });
+  document.addEventListener('keydown', (e) => { if (!start.hidden && e.target === document.body && ['Enter', ' '].includes(e.key) && !e.repeat) { e.preventDefault(); start.click(); } });
+  return {
+    open(spoken) { if (!touch) { shut(); return false; } ticket++; start.classList.remove('retry'); says.textContent = caption; start.setAttribute('aria-label', spoken || caption); silent.hidden = true; start.hidden = false; still(true); return true; },
+    shut, get up() { return !start.hidden; },
+  };
+}
+
+/* Sound that was playing when a call came in, or when the phone went in a pocket, is let go. The next tap starts a new one. */
+function close(ac) { if (ac) { ac.onstatechange = null; if (ac.state !== 'closed') ac.close().catch(() => {}); } }
+let asked = false; /* only somebody who turns the sound on by hand hears it with the ringer off */
+function loud(yes) { try { const s = navigator.audioSession; if (s && (yes || (asked && s.type === 'playback'))) s.type = yes ? 'playback' : 'auto'; } catch { /* most browsers don't have it */ } asked = yes; }
+
+/* A tab that slept picks up where it was, instead of having finished without them */
+function nap(stop, wake) {
+  let away;
+  const sleep = () => { if (away === undefined) { away = now(); stop(); } };
+  const back = () => { if (document.hidden || away === undefined) return; const gap = now() - away; away = undefined; wake(gap); };
+  document.addEventListener('visibilitychange', () => (document.hidden ? sleep() : back())); addEventListener('pagehide', sleep); addEventListener('pageshow', back);
+}
+
+/* A box to write in stays above the keyboard */
+function fit(dialog) {
+  const place = () => {
+    const v = window.visualViewport; if (!dialog.open || !v || v.scale > 1.05) return;
+    dialog.style.setProperty('--vh', `${Math.max(96, v.height - 24)}px`); dialog.style.setProperty('--vt', `${v.offsetTop + Math.max(12, (v.height - dialog.offsetHeight) / 2)}px`);
+    const a = document.activeElement; if (!dialog.contains(a) || a === dialog) return;
+    const r = a.getBoundingClientRect(), b = dialog.getBoundingClientRect(); if (r.bottom > b.bottom) dialog.scrollTop += r.bottom - b.bottom + 8; else if (r.top < b.top) dialog.scrollTop -= b.top - r.top + 8;
+  };
+  for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, place);
+  dialog.addEventListener('focusin', () => requestAnimationFrame(place));
+}
+
+/* Letters as people see them, so a family of emoji doesn't come apart at the end of a line, and which way a message runs */
+const cut = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const letters = (s) => (cut ? Array.from(cut.segment(s), (p) => p.segment) : Array.from(s));
+const way = (s) => (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(s.match(/\p{L}/u)?.[0] || '') ? 'rtl' : 'ltr');
+
+/* Somebody who needs bigger letters taps the words and gets them as real text, in the size their phone is set to */
+let page;
+function bigger(text) {
+  if (!page) {
+    page = document.createElement('dialog'); page.id = 'bigger'; page.setAttribute('aria-label', 'in large letters'); page.innerHTML = '<p dir="auto"></p><button type="button">close</button>'; document.body.append(page);
+    page.querySelector('button').onclick = () => page.close(); page.onclick = (e) => { if (e.target === page) page.close(); };
+  }
+  page.querySelector('p').textContent = text; page.showModal();
+}
+const reading = () => Boolean(document.querySelector('dialog[open]'));
+
+return { seal, payload, write, read, send, gate, close, loud, nap, fit, letters, way, bigger, reading };
+})();
