@@ -100,7 +100,7 @@
   }
   setInterval(render, 250);
 
-  $("drum").addEventListener("pointerdown", async () => {
+  async function strike() {
     boom(1); if (navigator.vibrate) navigator.vibrate(25);
     const now = Date.now() - skew;
     const wasAlive = line && now - line.last < WINDOW;
@@ -112,7 +112,10 @@
     if (j && j.ok) { skew = Date.now() - j.now; line = j.line; record = j.record; lastSeenBeat = Math.max(lastSeenBeat, line.last); render(); }
     else if (j && j.reason === "rate-limited") { /* fine: the line is still alive */ }
     else $("msg").textContent = "Couldn't reach the others; the beat counted here.";
-  });
+  }
+  $("drum").addEventListener("pointerdown", strike);
+  // Native keyboard and assistive clicks have no preceding pointer strike.
+  $("drum").addEventListener("click", e => { if (e.detail === 0) strike(); });
 
   PrayRooms.poll("drumline", {}, st => {
     skew = Date.now() - st.now;

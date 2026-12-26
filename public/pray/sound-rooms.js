@@ -22,9 +22,9 @@
     async function tick() {
       if (stopped) return;
       if (document.visibilityState === 'visible') {
-        try { const r = await fetch(API + '?' + qs, { cache: 'no-store' }); const j = await r.json(); if (j && j.ok) cb(j); } catch (e) {}
+        try { const r = await fetch(API + '?' + qs, { cache: 'no-store' }); const j = await r.json(); if (!stopped && document.visibilityState === 'visible' && j && j.ok) cb(j); } catch (e) {}
       }
-      timer = setTimeout(tick, ms || 2500);
+      if (!stopped) timer = setTimeout(tick, ms || 2500);
     }
     tick();
     return () => { stopped = true; clearTimeout(timer); };
