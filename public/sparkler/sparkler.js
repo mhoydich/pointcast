@@ -12,6 +12,7 @@ function seed(n){
 }
 let textHeight, lines=[], label='', W,H, version=0, used=0
 function scene(w,h){
+ packed=null
  let k=400/min(w,h)
  W=round(w*k*4)/4; H=round(h*k*4)/4; lines=[]; used=0; label=''; version++
 }
@@ -110,7 +111,9 @@ function simplify(a){
  }
  return a.filter((_,i)=>keep.has(i))
 }
+let packed
 function pack(){
+ if(packed)return packed
  let bytes=[],prev=[0,0,0]
  function put(n){while(n>=128){bytes.push(128|n&127);n>>>=7}bytes.push(n)}
  put(1);put(round(W*4));put(round(H*4))
@@ -122,7 +125,7 @@ function pack(){
    put(i===2?d:d<0?-2*d-1:2*d);prev[i]=n
   })
  }
- return btoa(bytes.map(n=>String.fromCharCode(n)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ return packed=btoa(bytes.map(n=>String.fromCharCode(n)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
 function unpack(hash){
  if(!hash||hash.length>64000)throw 0
@@ -219,10 +222,16 @@ function view(w,h,framed){
  return [s,(w-W*s)/2,(h-H*s)*.43]
 }
 let live={},film={}
+const movieQuiet=calm.matches
 function render(out,t,width,height,cache,intro=false){
  let d=min(width,height)/400,w=width/d,h=height/d,[s,l,b]=view(w,h,cache===film),
  floor=h*.822, key=[width,height,version].join()
- if(cache.key!==key||cache.t>t){
+ if(cache.sky&&cache.sky.canvas.width===width&&cache.sky.canvas.height===height){ // the night stays up, only the writing is wiped
+  if(cache.key!==key||cache.t>t){
+   for(const g of [cache.ink,cache.core]){g.save();g.resetTransform();g.clearRect(0,0,width,height);g.restore()}
+   Object.assign(cache,{key,i:0,j:0})
+  }
+ }else{
   let layer=()=>{
    let el=document.createElement('canvas');el.width=width;el.height=height
    let c=el.getContext('2d');c.scale(d,d);c.lineCap='round';return c
@@ -298,7 +307,7 @@ function render(out,t,width,height,cache,intro=false){
   }
  }
  c.globalCompositeOperation='lighter'
- const quiet=calm.matches, rate=quiet?16:64
+ const quiet=cache===film?movieQuiet:calm.matches, rate=quiet?16:64
  function fleck(x,y,vx,vy,age,life,split){
   if(age>life)return
   let land=max(y+3,floor+r()*h*.066), hit=(Math.sqrt(vy*vy+1300*(land-y))-vy)/650,
@@ -377,19 +386,28 @@ function synth(){
 function listen(){
  if(muted)return
  try{
-  if(!audio){
+  if(!audio||audio.state==='closed'){
    audio=new (window.AudioContext||window.webkitAudioContext)()
    node=audio.createScriptProcessor(1024,0,2)
    let fill=synth()
    node.onaudioprocess=e=>fill(e.outputBuffer,time(),!muted&&(down||playing),!!down)
    node.connect(audio.destination)
   }
-  audio.resume()
+  audio.onstatechange=()=>{if(audio?.state==='interrupted')quiet()}
+  audio.resume().catch(()=>{})
  }catch{}
+ return audio
 }
+function quiet(){
+ const ac=audio;audio=null
+ node?.disconnect();node=null
+ GIFT.close(ac);GIFT.loud(false)
+}
+addEventListener('pagehide',quiet)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 mute.onclick=()=>{
  muted=!muted;mute.setAttribute('aria-pressed',muted)
- if(muted)audio?.suspend();else listen()
+ if(muted)quiet();else{GIFT.loud(true);listen()}
 }
 window.SPARKLER={
  get seconds(){return end()+3},
@@ -399,11 +417,13 @@ window.SPARKLER={
   synth()(a,0);return a
  }
 }
-let down=null,playing=false,received=false,clock=0,offset=0,stop=0,raf=0,expires=0
+let down=null,playing=false,received=false,clock=0,offset=0,stop=0,raf=0
 function time(){return down?min(now()-clock,offset+20-used):now()-clock}
 function resize(){
  let d=min(devicePixelRatio||1,2,Math.sqrt(2600000/(innerWidth*innerHeight)))
- canvas.width=round(innerWidth*d);canvas.height=round(innerHeight*d)
+ const w=round(innerWidth*d),h=round(innerHeight*d)
+ if(canvas.width!==w)canvas.width=w
+ if(canvas.height!==h)canvas.height=h
  if(!lines.length)scene(innerWidth,innerHeight)
  frame()
 }
@@ -418,6 +438,7 @@ function frame(){
  render(ctx,t,canvas.width,canvas.height,live,!prompt.hidden)
  if(playing&&t>end()+1.85){
   playing=false
+  if(!muted)audio?.suspend().catch(()=>{})
   if(received)reply.hidden=false
   else actions.hidden=false
  }
@@ -428,19 +449,25 @@ function record(e,t){
  start(last(lines),clamp((e.clientX-x)/s,0,W),clamp((e.clientY-y)/s,0,H),t)
 }
 canvas.onpointerdown=e=>{
- if(received){if(!prompt.hidden)play();return}
+ if(!e.isPrimary||received)return
  if(down||playing||used>=20||e.button||!form.hidden||!copy.hidden)return
  e.preventDefault();listen()
  down={id:e.pointerId}
  canvas.setPointerCapture(e.pointerId)
  offset=lines.length?end()+clamp(now()-stop,0,min(3,max(0,99+used-end()))):.1
- clock=now()-offset;lines.push([])
+ packed=null;clock=now()-offset;lines.push([])
  record(e,offset)
  type.hidden=actions.hidden=prompt.hidden=copy.hidden=true;note.textContent='';version++;fresh()
  frame()
 }
 canvas.onpointermove=e=>{
- if(down&&down.id===e.pointerId)record(e,time())
+ if(!down||down.id!==e.pointerId)return
+ const t=time(),a=last(lines)
+ for(const q of e.getCoalescedEvents?.()||[]){ // every point the finger went through, not only the last one before each picture
+  const u=t-(e.timeStamp-q.timeStamp)/1000
+  if(u>last(a)[2]&&u<t)record(q,u)
+ }
+ record(e,t)
 }
 function lift(e){
  if(!down||e&&e.pointerId!==down.id)return
@@ -449,7 +476,10 @@ function lift(e){
  else start(a,p[0],p[1],t)
  used=min(20,used+t-offset);if(used>19.999)used=20
  down=null;stop=now();clock=stop-t
+ setTimeout(()=>{if(!down&&!playing)audio?.suspend().catch(()=>{})},90)
  actions.hidden=false;frame()
+ const id=version
+ ;(window.requestIdleCallback||setTimeout)(()=>{if(id===version&&!down&&lines.length)pack()}) // so the share sheet opens right away
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=lift
 window.onblur=()=>lift()
@@ -457,37 +487,38 @@ function play(){
  listen();clock=now();playing=true;prompt.hidden=form.hidden=type.hidden=true
  $('#spoken').textContent=label;frame()
 }
-function reset(){
+function reset(keep){
  fresh()
  received=playing=false;down=null;scene(innerWidth,innerHeight)
  form.hidden=actions.hidden=reply.hidden=copy.hidden=true;type.hidden=prompt.hidden=false
  prompt.disabled=true;prompt.textContent='write something in the dark'
  word.value=note.textContent=$('#spoken').textContent=''
- if(location.hash)try{history.replaceState(null,'','/sparkler/')}catch{}
+ if(keep!==true&&location.hash)try{history.replaceState(null,'','/sparkler/')}catch{}
  frame()
 }
-$('#again').onclick=reply.onclick=reset
+$('#again').onclick=reset
+reply.onclick=()=>{ // back still leads to what they were sent
+ if(location.hash)try{history.pushState(null,'','/sparkler/')}catch{}
+ reset()
+}
 prompt.onclick=play
-type.onclick=()=>{type.hidden=prompt.hidden=true;form.hidden=false;word.focus();frame()}
+canvas.addEventListener('click',()=>{if(received&&!prompt.hidden)play()})
+type.onclick=()=>{gate.shut();listen();type.hidden=prompt.hidden=true;form.hidden=false;word.focus();frame()}
 $('#cancel').onclick=()=>{reset();type.focus()}
-word.oninput=()=>{word.value=clean(word.value)}
+word.oninput=()=>{note.textContent=''}
 word.onkeydown=e=>{if(e.key==='Escape')$('#cancel').click()}
 form.onsubmit=e=>{
  e.preventDefault()
- let s=clean(word.value).trim()
+ const raw=word.value.trim().toLowerCase().replace(/[‘’]/g,"'").replace(/[–—]/g,'-'),s=clean(raw)
+ if(s!==raw){note.textContent='some of those need your own handwriting. try drawing them.';word.focus();return}
  if(!s){note.textContent='try a letter or a number';word.focus();return}
  note.textContent='';word.blur();script(s);used=20;version++;play()
 }
-$('#send').onclick=async()=>{
- let url=location.origin+'/sparkler/you/#'+pack() // its own address, so the preview in a text says somebody wrote it
- if(navigator.share)try{await navigator.share({url});return}catch(e){if(e.name==='AbortError')return}
- try{
-  await navigator.clipboard.writeText(url);note.textContent='link copied'
-  clearTimeout(expires);expires=setTimeout(()=>note.textContent='',2500)
- }catch{
-  actions.hidden=true;copy.hidden=false;copy.value=url;copy.select()
-  note.textContent='copy this link'
- }
+$('#send').onclick=()=>{
+ const p=pack()
+ if(p.length>64000){note.textContent='too long for a link. try the video.';return}
+ // its own address, so the preview in a text says somebody wrote it
+ GIFT.send(location.origin+'/sparkler/you/#'+GIFT.seal(p),{info:note,box:copy,shown:()=>{actions.hidden=true},done:()=>{actions.hidden=false}})
 }
 // The same writing as a real video, made on this phone by movie.js. Nothing is uploaded.
 const reel=$('#film');let movie,file
@@ -512,22 +543,29 @@ async function give(){
  let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();note.textContent='saved'
 }
 function fresh(){file=null;reel.textContent='video';reel.className='';$('#send').className='gold';$('#send').textContent='send it'}
-copy.onblur=()=>{copy.hidden=true;actions.hidden=false;note.textContent=''}
+copy.onclick=()=>copy.select()
 function load(){
  try{
-  unpack(location.hash.slice(1))
+  unpack(GIFT.payload(70000))
   received=true;playing=false;down=null;clock=now()+1e6
   type.hidden=actions.hidden=reply.hidden=form.hidden=copy.hidden=true
   prompt.hidden=prompt.disabled=false;prompt.textContent='somebody wrote you something'
   note.textContent=$('#spoken').textContent=''
- }catch{reset()}
+ }catch{
+  const broken=!!location.hash
+  reset(broken)
+  if(broken)note.textContent='part of this link is missing. ask them for it again.'
+ }
  resize()
 }
 function keyboard(){
  let v=window.visualViewport
- if(v)$('footer').style.transform='translateY('+min(0,v.height+v.offsetTop-innerHeight)+'px)'
+ if(v&&v.scale<=1.05)for(const n of [$('footer'),note])n.style.transform='translateY('+min(0,v.height+v.offsetTop-innerHeight)+'px)'
 }
-window.visualViewport?.addEventListener('resize',keyboard)
-window.onresize=resize;window.onhashchange=load
-load()
+for(const e of ['resize','scroll'])window.visualViewport?.addEventListener(e,keyboard)
+GIFT.nap(()=>{lift();cancelAnimationFrame(raf)},gap=>{clock+=gap;stop+=gap;resize()})
+const gate=GIFT.gate({art:[canvas,prompt],listen,muted:()=>muted,hush:()=>mute.click(),enter:()=>{if(received)play();else frame()}})
+function begin(){load();gate.open(received?'somebody wrote you something. strike a light to see it.':'strike a light')}
+window.onresize=resize;window.onhashchange=begin
+begin()
 })()

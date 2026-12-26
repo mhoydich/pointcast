@@ -150,7 +150,7 @@ function fracture(){
   c.lineWidth=11
   for(let i=0;i<3300;i++){
    let x=r()*210-105,y=r()*160-80
-   if(c.isPointInStroke(cut,(150+x)*3,(y+100)*3))oval(c,x,y,r()*1.6,r()*1.2,r()<.5?'#79350996':'#fff4a9b8')
+   if(abs(x)<40&&c.isPointInStroke(cut,(150+x)*3,(y+100)*3))oval(c,x,y,r()*1.6,r()*1.2,r()<.5?'#79350996':'#fff4a9b8')
   }
   return el
  })
@@ -205,7 +205,7 @@ function wrap(c,s,w){
  let rows=[],line=''
  for(let a of s.split(/\s+/)){
   if(c.measureText(line+' '+a).width>w&&line){rows.push(line);line=''}
-  for(let ch of (line?' ':'')+a){
+  for(let ch of GIFT.letters((line?' ':'')+a)){
    if(c.measureText(line+ch).width>w){rows.push(line);line=''}
    line+=ch
   }
@@ -213,9 +213,13 @@ function wrap(c,s,w){
  if(line)rows.push(line)
  return rows
 }
+let laid
+document.fonts?.addEventListener('loadingdone',()=>{laid=null;draw()})
 function paper(c,f,scale,w){
  let width=min(w/scale-12,max(374,306/scale)),x=width/2
  c.save();c.translate(clamp(px*.22,-15,15)*(1-f),23+72*f);c.rotate(.055-.081*f)
+ const key=JSON.stringify([message,scale,x])
+ if(laid?.key!==key){ // the words are measured once, not in every picture
  let size=clamp(19/scale,15,23),rows
  do{
   c.font='400 '+size+'px Jost,Futura,"Century Gothic",system-ui,sans-serif'
@@ -230,6 +234,10 @@ function paper(c,f,scale,w){
    rows=fit
   }
  }
+ laid={key,size,rows,font:c.font}
+ }
+ const {size,rows}=laid
+ c.font=laid.font
  let line=size*1.32,b=41+f*(max(49,(rows.length*line+30)/2)-41)
  x=24+(x-24)*smooth(f)
  haze(c,0,9,x*1.29,b*1.5,'#170e23aa')
@@ -246,7 +254,7 @@ function paper(c,f,scale,w){
  path(c,'M-8 9L0 16L8 9M-8 15L0 22L8 15',null,'#9c3934',2)
  star(c,0,-9,6,'#9c3934')
  c.fillStyle='#2a2036';c.textAlign='center';c.textBaseline='middle'
- c.globalAlpha=smooth((f-.64)/.32)
+ c.direction=GIFT.way(message);c.globalAlpha=smooth((f-.64)/.32)
  rows.forEach((row,i)=>c.fillText(row,0,(i-(rows.length-1)/2)*line,2*x-39))
  c.restore()
 }
@@ -345,8 +353,8 @@ there will be a tiny drawing in the margin of a letter.
 you will see the moon before it gets dark.
 somebody will save you the bit of cheese that went crispy.
 a perfectly ordinary thursday will deserve a second cup.`.split('\n')
-const daily=fortunes[floor(Date.now()/86400000)%fortunes.length]
-let message=daily,person=''
+const today=()=>fortunes[floor(Date.now()/86400000)%fortunes.length]
+let message=today(),person=''
 const dialog=$('dialog'),word=$('textarea'),name=$('#name'),status=$('#status'),
  link=$('#link'),write=$('#write'),cue=$('#cue'),mute=$('#mute'),read=$('#read')
 function compose(){
@@ -355,6 +363,7 @@ function compose(){
 }
 write.onclick=compose
 $('#close').onclick=()=>dialog.close()
+GIFT.fit(dialog)
 word.oninput=()=>{
  $('#count').textContent=word.value.length+' / 90'
  word.setCustomValidity('');link.hidden=true;status.textContent='';fresh()
@@ -386,20 +395,30 @@ $('#pick').onclick=()=>{
  do{next=fortunes[floor(Math.random()*fortunes.length)]}while(next===word.value)
  word.value=next;word.oninput();word.focus()
 }
-$('form').onsubmit=async e=>{
+$('form').onsubmit=e=>{
  e.preventDefault()
  let text=word.value.trim()
  if(!text){word.setCustomValidity('a few words, please');word.reportValidity();return}
- let data=JSON.stringify([text,name.value.trim()])
- let url=location.origin+'/fortune/you/#'+encodeURIComponent(data)
- if(navigator.share)try{await navigator.share({url});return}catch(e){if(e.name==='AbortError')return}
- try{await navigator.clipboard.writeText(url);status.textContent='link copied'}
- catch{link.hidden=false;link.value=url;link.focus();link.select();status.textContent='copy this link'}
+ GIFT.send(location.origin+'/fortune/you/#'+GIFT.write([text,name.value.trim()]),{info:status,box:link})
 }
 
 // A little stick-slip friction, brittle transients and the ring of the plate.
 const seconds=11
 let audio,muted=false
+const fx={},effect=k=>fx[k]??=synth(48000,k) // the three sounds are made ahead of time, so the crack isn't late
+for(const k of ['bend','snap','paper'])(window.requestIdleCallback||setTimeout)(()=>effect(k))
+function wake(){
+ if(muted||document.hidden)return
+ try{
+  if(!audio||audio.state==='closed')audio=new (window.AudioContext||window.webkitAudioContext)()
+  audio.onstatechange=()=>{if(audio?.state==='interrupted')quiet()}
+  audio.resume().catch(()=>{})
+ }catch{}
+ return audio
+}
+function quiet(){const ac=audio;audio=null;GIFT.close(ac);GIFT.loud(false)}
+addEventListener('pagehide',quiet)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 function synth(rate,effect='film'){
  let film=effect==='film',a=new AudioBuffer({numberOfChannels:1,sampleRate:rate,
  length:Math.ceil(rate*(film?seconds:1.6))}),data=a.getChannelData(0),r=random(973)
@@ -428,16 +447,20 @@ function synth(rate,effect='film'){
 function sound(kind){
  if(muted)return
  try{
-  if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)()
-  audio.resume()
-  let source=audio.createBufferSource()
-  source.buffer=synth(audio.sampleRate,kind)
-  source.connect(audio.destination);source.start()
+  const ac=wake(),at=now()
+  if(!ac)return
+  const fire=()=>{
+   if(audio!==ac||muted||document.hidden||now()-at>.16)return // better not at all than late
+   if(ac.state!=='running'){setTimeout(fire,16);return}
+   const source=ac.createBufferSource()
+   source.buffer=effect(kind);source.connect(ac.destination);source.start()
+  }
+  fire()
  }catch{}
 }
 mute.onclick=()=>{
  muted=!muted;mute.setAttribute('aria-pressed',muted)
- if(muted)audio?.suspend();else audio?.resume()
+ if(muted)quiet();else{GIFT.loud(true);wake()}
 }
 window.FORTUNE={
  seconds,
@@ -479,6 +502,8 @@ function bend(x=-7,y=-38){
  px=clamp(x,-84,84);py=clamp(y,-66,-9+abs(px)*.48)
  halves=null;batch=floor(Math.random()*4294967296)
  cue.textContent='a little more';sound('bend');draw()
+ const id=batch // the two halves are cut while it's still bending
+ requestAnimationFrame(()=>setTimeout(()=>{if(!document.hidden&&stage===1&&id===batch&&!halves)fracture()}))
 }
 function breakIt(){
  stage=2;cracked=now();press=0
@@ -493,7 +518,10 @@ function pull(){
  if(!drag)sound('paper')
  draw()
 }
+let tapped=false
 canvas.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ tapped=stage===4
  if(held||stage>=3||e.button)return
  let [cx,cy,s]=layout(innerWidth,innerHeight),x=(e.clientX-cx)/s,y=(e.clientY-cy)/s
  if(abs(x)>173||abs(y)>125)return
@@ -511,7 +539,7 @@ canvas.onpointermove=e=>{
    distance=Math.hypot((e.clientX-x)/s-held.x,(e.clientY-y)/s-held.y)
   if(distance>3){
    if(!drag)sound('paper')
-   drag=clamp(distance/109);draw()
+   drag=clamp(distance/109);cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)
    if(drag>=1)pull()
   }
  }
@@ -523,36 +551,44 @@ canvas.onpointerup=e=>{
  if(stage===1){press=max(.48,press);draw()}
  else if(stage===2&&!looking)pull()
 }
-canvas.onpointercancel=canvas.onlostpointercapture=()=>{held=null}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(held?.id===e.pointerId)held=null}
 function step(){
  if(stage===0){bend();press=.5;draw()}
  else if(stage===1){breakIt();draw()}
  else if(stage===2)pull()
+ else if(stage===4)GIFT.bigger(message)
 }
-canvas.onclick=e=>{if(e.detail===0)step()}
+canvas.onclick=e=>{if(e.detail===0||tapped)step()}
 window.onkeydown=e=>{
- if(dialog.open||e.target.closest('button,input,textarea'))return
+ if(gate.up||GIFT.reading()||e.target.closest('button,input,textarea'))return
  if(e.code==='Space'||e.key==='Enter'){
   e.preventDefault()
   if(!e.repeat)step()
  }
 }
+let broken=false
 function load(){
+ broken=false
  fresh();dialog.close();document.activeElement?.blur()
  canvas.setAttribute('aria-label','press the cookie. space to press, space again to crack, enter to pull the paper.')
- stage=press=drag=0;held=halves=null;message=daily;person=''
+ stage=press=drag=0;held=halves=null;message=today();person=''
  try{
-  let [text,to]=JSON.parse(decodeURIComponent(location.hash.slice(1)))
+  let [text,to]=GIFT.read()
   if(typeof text==='string'&&text.trim()&&text.length<=90&&typeof to==='string'&&to.length<=28){
    message=text;person=to
-  }
- }catch{}
- $('#who').textContent=person?'for '+person:''
+  }else throw 0
+ }catch{
+  if(location.hash){broken=true;message='part of this link is missing. ask them for it again.'}
+ }
+ $('#who').textContent=person?'for '+person:broken?message:''
  cue.textContent='press and hold';read.textContent=''
  write.textContent='write a fortune'
  resize()
 }
-window.onresize=resize;window.onhashchange=load
-load()
+GIFT.nap(()=>{held=null;cancelAnimationFrame(raf)},gap=>{started+=gap;cracked+=gap;anim+=gap;resize()})
+const gate=GIFT.gate({art:[canvas],listen:wake,muted:()=>muted,hush:()=>mute.click(),enter:()=>{canvas.focus({preventScroll:true});draw()}})
+function begin(){load();gate.open((broken?'part of this link is missing. ':person?'for '+person+'. ':'')+'unwrap it')}
+window.onresize=resize;window.onhashchange=begin
+begin()
 document.fonts?.load('400 20px Jost').then(()=>draw(),()=>{})
 })()
