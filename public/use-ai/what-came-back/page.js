@@ -9,7 +9,7 @@
       note: 'The list of players is the best first screen of the lot. The instruments look like cartoons, though. Make them like the plates in an old instrument catalog, and half as big again.',
       a: 'A small Noun beside a cartoon French horn with thick outlines', b: 'A larger Noun above a finely painted brass French horn',
       mark: ['M430 420C500 350 720 350 758 470 792 590 740 760 600 768 460 774 396 690 398 570 400 480 452 412 520 392'] },
-    { k: 'desks', name: 'What was on the desk', url: '', what: 'Eight hundred desks in old photographs, 1900 to now.',
+    { k: 'desks', name: 'What was on the desk', url: 'https://officenoun.xyz/paper/desks/', what: 'Eight hundred desks in old photographs, 1900 to now.',
       note: 'The numbers are right. The snapshots aren’t, and they were our idea. Use one real photograph for each decade, with nobody sitting there, and line up the desks.',
       a: 'Tiny snapshots scattered on a brown rectangle', b: 'A photograph of a president’s desk in 1946 with an empty chair, and small labels pointing at the telephone, the ashtray and the water carafe',
       mark: ['M70 540C240 660 480 860 712 1030', 'M700 520C520 690 280 880 92 1040'] },

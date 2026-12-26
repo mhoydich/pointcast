@@ -239,7 +239,7 @@ One page to print, for the fridge, or for somebody who'd rather have it on paper
 
 5. The scores: Artificial Analysis on December 14, 2026, [as listed here](https://techjournal.org/claude-vs-chatgpt-vs-gemini-2026), and Arena's creative writing board on December 21, [as listed here](https://felloai.com/best-ai-models/).
 
-6. From the hand check of a hundred photographs in our own paper, What was on the desk.
+6. From the hand check of a hundred photographs in our own paper, [What was on the desk](https://officenoun.xyz/paper/desks/).
 
 7. New this month: [Nano Banana 3](https://blog.google/innovation-and-ai/models-and-research/gemini-models/nano-banana-3/), [GPT-6.3 Astra](https://honzasilar.ai/en/blog/gpt-6-3-astra-chatgpt/), [Lyria 4](https://siliconangle.com/2026/12/15/google-launches-lyria-4-an-ai-music-model-that-plans-a-song-before-producing-any-audio/), [Gemini Helium](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/), [Claude 5.6](https://bearly.ai/guides/claude-api-pricing), [Antigravity on phones](https://www.switchingtomac.com/google-releases-antigravity-app-android-iphone/).
 
