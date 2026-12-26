@@ -91,13 +91,17 @@
     return window.EIGHT_ENGINE || null;
   }
 
-  var FULL_VOLUME = 0.9;
+  var FULL_VOLUME = 0.88;
+
+  function hasWebAudio() {
+    return Boolean(window.AudioContext || window.webkitAudioContext);
+  }
 
   function engineStart(partId) {
     var eng = getEngine();
-    if (!eng) return Promise.resolve(false);
+    if (!eng || !hasWebAudio()) return Promise.resolve(false);
     try {
-      var opts = { practice: state.practice, volume: state.muted ? 0 : FULL_VOLUME };
+      var opts = { practice: state.practice, muted: state.muted, volume: FULL_VOLUME };
       var res = null;
       if (typeof eng.start === "function") {
         res = eng.start(partId, opts);
@@ -107,8 +111,8 @@
         res = eng.play(partId, opts);
       }
       if (typeof eng.setPractice === "function") eng.setPractice(state.practice);
-      if (typeof eng.setVolume === "function") eng.setVolume(state.muted ? 0 : FULL_VOLUME);
-      else if (typeof eng.setMuted === "function") eng.setMuted(state.muted);
+      if (typeof eng.setMuted === "function") eng.setMuted(state.muted);
+      else if (typeof eng.setVolume === "function") eng.setVolume(state.muted ? 0 : FULL_VOLUME);
       if (res && typeof res.then === "function") {
         return res.then(function () { return engineIsAudioRunning(); }, function () { return false; });
       }
@@ -120,10 +124,10 @@
 
   function engineSetPart(partId) {
     var eng = getEngine();
-    if (!eng) return;
+    if (!eng || !hasWebAudio()) return;
     try {
       if (typeof eng.setPart === "function") eng.setPart(partId);
-      else if (typeof eng.start === "function") eng.start(partId, { practice: state.practice, volume: state.muted ? 0 : FULL_VOLUME });
+      else if (typeof eng.start === "function") eng.start(partId, { practice: state.practice, muted: state.muted, volume: FULL_VOLUME });
     } catch (_) { /* ignore */ }
   }
 
@@ -139,8 +143,8 @@
     var eng = getEngine();
     if (!eng) return;
     try {
-      if (typeof eng.setVolume === "function") eng.setVolume(muted ? 0 : FULL_VOLUME);
-      else if (typeof eng.setMuted === "function") eng.setMuted(muted);
+      if (typeof eng.setMuted === "function") eng.setMuted(muted);
+      else if (typeof eng.setVolume === "function") eng.setVolume(muted ? 0 : FULL_VOLUME);
       else if (typeof eng.mute === "function") eng.mute(muted);
     } catch (_) { /* ignore */ }
   }
@@ -448,7 +452,9 @@
 
     if (stageStatusEl) {
       var parts = [];
-      if (!state.audioStarted) {
+      if (!hasWebAudio()) {
+        parts.push("Audio unavailable");
+      } else if (!state.audioStarted) {
         parts.push("Silent until tap");
       } else if (state.muted) {
         parts.push("Muted");
@@ -774,6 +780,7 @@
       renderLyricBar(lyric, isAuld);
 
       if (STAGE && stageCtx) {
+        var dockEl = stageViewEl ? stageViewEl.querySelector(".stage-dock") : null;
         STAGE.drawStage(stageCtx, state.stageW, state.stageH, state.stageDpr, player, {
           energy: liveEnergy,
           timeSec: nowRaf / 1000,
@@ -781,7 +788,10 @@
           lyric: lyric,
           beatFrac: pos.beatFrac,
           bar: pos.bar,
-          isAuld: isAuld
+          isAuld: isAuld,
+          syncOpen: state.syncOpen,
+          joinVisible: !state.audioStarted,
+          dockHeight: dockEl ? dockEl.offsetHeight : 0
         });
       }
 
@@ -911,6 +921,16 @@
         if (key === "Escape") {
           e.preventDefault();
           closeQrModal();
+        } else if (key === "Tab") {
+          var focusables = [btnCopyLink, btnCloseQr].filter(function (el) { return el && !el.disabled; });
+          if (focusables.length > 0) {
+            e.preventDefault();
+            var curIdx = focusables.indexOf(document.activeElement);
+            var nextIdx = e.shiftKey
+              ? (curIdx <= 0 ? focusables.length - 1 : curIdx - 1)
+              : (curIdx + 1) % focusables.length;
+            focusables[nextIdx].focus();
+          }
         }
         return;
       }

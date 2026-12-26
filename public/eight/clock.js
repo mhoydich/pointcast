@@ -51,8 +51,8 @@
   }
 
   function now() {
-    if (fixedMs !== null) return fixedMs + nudgeMs;
-    return rawPhoneNow() + serverCorrectionMs + nudgeMs;
+    if (fixedMs !== null) return fixedMs - nudgeMs;
+    return rawPhoneNow() + serverCorrectionMs - nudgeMs;
   }
 
   function setNudge(ms) {
@@ -73,9 +73,10 @@
   function formatCorrection(ms) {
     var abs = Math.abs(ms);
     var sign = ms >= 0 ? "+" : "-";
-    if (abs >= 60000) {
-      var mins = Math.floor(abs / 60000);
-      var secs = Math.round((abs % 60000) / 1000);
+    if (abs >= 59500) {
+      var totalSecs = Math.round(abs / 1000);
+      var mins = Math.floor(totalSecs / 60);
+      var secs = totalSecs % 60;
       return sign + mins + "m " + (secs < 10 ? "0" : "") + secs + "s";
     }
     if (abs >= 2000) {
@@ -158,7 +159,7 @@
       samples.push(p);
       if (prev && p.s === prev.s + 1000) {
         var gap = p.mid - prev.mid;
-        if (gap > 0 && gap < 300) {
+        if (gap > 0 && gap < 500) {
           var est = p.s - (prev.mid + p.mid) / 2;
           var width = gap + (prev.rtt + p.rtt) / 2;
           if (!bestEdge || width < bestEdge.width) {
@@ -168,12 +169,23 @@
       }
     };
 
+    var computeBounds = function () {
+      var lo = -Infinity;
+      var hi = Infinity;
+      for (var idx = 0; idx < samples.length; idx++) {
+        var sp = samples[idx];
+        lo = Math.max(lo, sp.s - sp.b);
+        hi = Math.min(hi, sp.s + 1000 - sp.a);
+      }
+      return { lo: lo, hi: hi };
+    };
+
     // Initial probe
     var first = await probe("c0");
     if (!first) return getStatus();
     record(first, null);
 
-    // Phase 1: sweep ~110ms steps until we cross a server second boundary (max 11 probes -> <= 1.2s)
+    // Phase 1: sweep ~100ms steps until we cross a server second boundary (max 11 probes -> <= 1.2s)
     var prev = first;
     var crossedAt = null;
     for (var i = 1; i <= 11; i++) {
@@ -189,11 +201,15 @@
       }
     }
 
-    // Phase 2: now we know within ~100ms when the next server second ticks!
+    // Phase 2: now we know when the next server second ticks!
     // Wait until ~140ms before the next predicted tick, then burst every 22ms across the edge.
-    if (crossedAt && bestEdge && bestEdge.width > 40) {
+    var p1Bounds = computeBounds();
+    var p1Width = p1Bounds.lo <= p1Bounds.hi ? (p1Bounds.hi - p1Bounds.lo) : (bestEdge ? bestEdge.width : 999);
+    var p1Est = bestEdge ? bestEdge.est : (p1Bounds.lo <= p1Bounds.hi ? (p1Bounds.lo + p1Bounds.hi) / 2 : null);
+
+    if (crossedAt && p1Est !== null && p1Width > 40) {
       var nextServerTickServerMs = crossedAt.s + 1000;
-      var predictedPhoneMs = nextServerTickServerMs - bestEdge.est;
+      var predictedPhoneMs = nextServerTickServerMs - p1Est;
       var sleepMs = predictedPhoneMs - rawPhoneNow() - 130;
       if (sleepMs > 20 && sleepMs < 980) {
         await wait(sleepMs);
@@ -219,13 +235,9 @@
     if (samples.length < 2) return getStatus();
 
     // Exact interval intersection: for every probe, s <= t_srv + offset < s + 1000, a <= t_srv <= b
-    var lo = -Infinity;
-    var hi = Infinity;
-    for (var k = 0; k < samples.length; k++) {
-      var sp = samples[k];
-      lo = Math.max(lo, sp.s - sp.b);
-      hi = Math.min(hi, sp.s + 1000 - sp.a);
-    }
+    var bounds = computeBounds();
+    var lo = bounds.lo;
+    var hi = bounds.hi;
 
     var offset = null;
     var uncertainty = null;
@@ -244,9 +256,12 @@
     syncState.offsetMs = Math.round(offset);
     syncState.synced = true;
 
-    // If the phone clock is off by more than ~75ms (or if we have a tight bracket and >35ms off),
-    // correct it. Otherwise leave NTP clock untouched (0 ms) so two NTP phones stay tightly locked.
-    if (Math.abs(offset) > 75 || (uncertainty !== null && uncertainty <= 20 && Math.abs(offset) > 35)) {
+    // Only shift the clock if 0 ms is clearly outside the uncertainty band!
+    // This prevents a noisy wide bracket from shifting a healthy NTP phone,
+    // while still snapping any genuinely skewed phone (e.g. 2 minutes off) down to ~5-15 ms.
+    var unc = uncertainty !== null ? uncertainty : 60;
+    var zeroOutsideBracket = (lo <= hi) ? (lo > 35 || hi < -35) : (Math.abs(offset) > unc + 40);
+    if (zeroOutsideBracket && (Math.abs(offset) > Math.max(75, unc + 35) || (unc <= 20 && Math.abs(offset) > 35))) {
       serverCorrectionMs = Math.round(offset);
       syncState.status = "clock shifted " + formatCorrection(serverCorrectionMs);
     } else {

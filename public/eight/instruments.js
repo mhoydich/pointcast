@@ -1226,30 +1226,44 @@
     }
 
     // 4. Compute safe, non-overlapping stage layout for Noun + Instrument
-    var topSafe = isAuld ? Math.max(150, height * 0.22) : Math.max(66, height * 0.10);
-    var botSafe = Math.max(108, height * 0.16);
-    var availW = Math.max(240, width - 36);
-    var availH = Math.max(220, height - topSafe - botSafe);
+    var syncOpen = Boolean(state && state.syncOpen);
+    var joinVisible = Boolean(state && state.joinVisible);
+    var dockHeight = state && typeof state.dockHeight === "number" ? state.dockHeight : 0;
+    var isShort = height < 460;
+    var topSafe = isAuld
+      ? (isShort ? Math.max(82, height * 0.22) : Math.max(150, height * 0.22))
+      : (isShort ? Math.max(44, height * 0.11) : Math.max(66, height * 0.10));
+    var botSafe = isShort
+      ? (joinVisible ? 124 : (syncOpen ? 168 : 74))
+      : (syncOpen ? Math.max(176, height * 0.26) : (joinVisible ? Math.max(172, height * 0.23) : Math.max(108, height * 0.16)));
+    if (dockHeight > 0) {
+      botSafe = Math.max(botSafe, dockHeight + 14);
+    }
+    var availW = Math.max(220, width - 36);
+    var availH = Math.max(120, height - topSafe - botSafe);
     var centerY = topSafe + availH * 0.52;
 
-    var sideBySide = width >= 330;
+    var sideBySide = width >= 330 || (width >= 290 && availH < 280);
     var nounScale, nounSize, nounX, nounY, instCx, instBaseY, instUnit, baselineY;
 
     if (sideBySide) {
       // Side-by-side stage portrait: crisp Noun on left, hand-crafted instrument on right,
       // sharing the exact same wooden stage floor baseline with clean separation.
       var maxNounW = Math.min(availW * 0.46, 288);
-      var maxNounH = Math.min(availH * 0.58, 288);
+      var maxNounH = Math.min(availH * (isShort ? 0.68 : 0.58), 288);
       nounScale = Math.max(2, Math.min(9, Math.floor(Math.min(maxNounW, maxNounH) / 32)));
       nounSize = nounScale * 32;
 
-      instUnit = Math.min(nounSize * 0.96, availH * 0.54, availW * 0.44);
+      instUnit = Math.min(nounSize * 0.96, availH * (isShort ? 0.62 : 0.54), availW * 0.44);
       var instHalfW = instUnit * 0.46;
       var gap = Math.max(14, Math.round(nounSize * 0.12));
       var totalW = nounSize + gap + instHalfW * 2;
       var startX = Math.round((width - totalW) * 0.5);
 
       baselineY = Math.round(centerY + nounSize * 0.46);
+      // Ensure tall instruments (Bass scroll -1.44u) stay below topSafe and baseline above botSafe
+      var maxBase = Math.round(height - botSafe - 10);
+      if (baselineY > maxBase) baselineY = maxBase;
       nounX = startX;
       nounY = baselineY - nounSize;
       instCx = Math.round(nounX + nounSize + gap + instHalfW);
@@ -1260,9 +1274,9 @@
       nounScale = Math.max(2, Math.min(4, Math.floor(Math.min(availW * 0.62, availH * 0.36) / 32)));
       nounSize = nounScale * 32;
       nounX = Math.round((width - nounSize) * 0.5);
-      nounY = Math.round(topSafe + availH * 0.04);
+      nounY = Math.round(topSafe + availH * 0.03);
       baselineY = nounY + nounSize;
-      var remH = Math.max(80, topSafe + availH - baselineY);
+      var remH = Math.max(72, topSafe + availH - baselineY);
       instUnit = Math.min(availW * 0.50, remH / 1.66);
       instCx = Math.round(width * 0.5);
       instBaseY = Math.round(baselineY + instUnit * 1.58);

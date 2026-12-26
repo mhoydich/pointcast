@@ -272,54 +272,63 @@
 
     var outGain = ctx.createGain();
     outGain.gain.setValueAtTime(0.0001, t);
-    outGain.gain.linearRampToValueAtTime(0.46 * vel, t + 0.010);
-    outGain.gain.exponentialRampToValueAtTime(0.28 * vel, t + Math.min(0.28, dur * 0.45));
-    outGain.gain.exponentialRampToValueAtTime(0.09 * vel, t + dur);
+    outGain.gain.linearRampToValueAtTime(0.27 * vel, t + 0.014);
+    outGain.gain.exponentialRampToValueAtTime(0.21 * vel, t + Math.min(0.28, dur * 0.45));
+    outGain.gain.exponentialRampToValueAtTime(0.075 * vel, t + dur);
     outGain.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.28);
 
-    // Dynamic lowpass + dual wood-body resonant filters (audible & warm even on phone speakers!)
+    // Gentle sub-rumble highpass + dynamic lowpass + dual spruce-body resonant filters
+    // Ensures strong 120-400Hz warmth so upright bass is clearly audible on phone speakers!
+    var hpf = ctx.createBiquadFilter();
+    hpf.type = "highpass";
+    hpf.frequency.value = 48;
+    hpf.Q.value = 0.7;
+
     var lpf = ctx.createBiquadFilter();
     lpf.type = "lowpass";
-    lpf.frequency.setValueAtTime(1450 + 500 * vel, t);
-    lpf.frequency.exponentialRampToValueAtTime(420 + 110 * vel, t + Math.min(0.42, dur * 0.7));
-    lpf.Q.value = 0.85;
+    lpf.frequency.setValueAtTime(1650 + 550 * vel, t);
+    lpf.frequency.exponentialRampToValueAtTime(540 + 150 * vel, t + Math.min(0.45, dur * 0.7));
+    lpf.Q.value = 0.8;
 
     var body1 = ctx.createBiquadFilter();
     body1.type = "peaking";
-    body1.frequency.value = 115;
-    body1.Q.value = 1.4;
-    body1.gain.value = 3.5;
+    body1.frequency.value = 155;
+    body1.Q.value = 1.25;
+    body1.gain.value = 3.2;
 
     var body2 = ctx.createBiquadFilter();
     body2.type = "peaking";
-    body2.frequency.value = 275;
-    body2.Q.value = 1.7;
-    body2.gain.value = 3.2;
+    body2.frequency.value = 285;
+    body2.Q.value = 1.45;
+    body2.gain.value = 3.8;
 
     var panner = createPanner(ctx, pan);
+    hpf.connect(lpf);
     lpf.connect(body1);
     body1.connect(body2);
     body2.connect(outGain);
     outGain.connect(panner);
 
     var dryG = ctx.createGain();
-    dryG.gain.value = 0.86;
+    dryG.gain.value = 0.85;
     panner.connect(dryG);
     dryG.connect(dest);
 
     if (wetDest) {
       var wetG = ctx.createGain();
-      wetG.gain.value = 0.14;
+      wetG.gain.value = 0.15;
       panner.connect(wetG);
       wetG.connect(wetDest);
     }
 
-    // 4-harmonic plucked string with +12c tension pluck drop over 42ms
+    // 5-harmonic plucked acoustic upright bass: rich 2nd & 3rd partials (like a real spruce body)
+    // with natural +12c pluck tension drop over 42ms
     var harmonics = [
-      { mult: 1, amp: 0.62, decay: dur + 0.26 },
-      { mult: 2, amp: 0.44, decay: Math.min(dur + 0.16, 1.35) },
-      { mult: 3, amp: 0.23, decay: Math.min(dur * 0.7, 0.68) },
-      { mult: 4, amp: 0.09, decay: Math.min(dur * 0.45, 0.34) }
+      { mult: 1, amp: 0.44, decay: dur + 0.26 },
+      { mult: 2, amp: 0.52, decay: Math.min(dur + 0.18, 1.45) },
+      { mult: 3, amp: 0.27, decay: Math.min(dur * 0.72, 0.72) },
+      { mult: 4, amp: 0.12, decay: Math.min(dur * 0.48, 0.36) },
+      { mult: 5, amp: 0.05, decay: Math.min(dur * 0.32, 0.20) }
     ];
     for (var i = 0; i < harmonics.length; i++) {
       var h = harmonics[i];
@@ -330,45 +339,45 @@
       osc.frequency.exponentialRampToValueAtTime(freq * h.mult, t + 0.042);
 
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(h.amp, t + 0.007);
+      g.gain.linearRampToValueAtTime(h.amp, t + 0.009);
       g.gain.exponentialRampToValueAtTime(0.0001, t + h.decay + 0.04);
 
       osc.connect(g);
-      g.connect(lpf);
+      g.connect(hpf);
       osc.start(t);
       osc.stop(t + h.decay + 0.06);
     }
 
-    // Finger-on-string pluck noise burst (bandpass 720 Hz, 18ms)
+    // Finger-on-string pluck noise burst (bandpass 680 Hz, 20ms)
     var pNoise = ctx.createBufferSource();
-    pNoise.buffer = res.pinkBuf;
+    pNoise.buffer = res.airBuf;
     pNoise.loop = true;
     var pBp = ctx.createBiquadFilter();
     pBp.type = "bandpass";
-    pBp.frequency.value = 720;
-    pBp.Q.value = 1.8;
+    pBp.frequency.value = 680;
+    pBp.Q.value = 1.6;
     var pGain = ctx.createGain();
     pGain.gain.setValueAtTime(0.0001, t);
-    pGain.gain.linearRampToValueAtTime(0.28 * vel, t + 0.004);
-    pGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+    pGain.gain.linearRampToValueAtTime(0.14 * vel, t + 0.004);
+    pGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
     pNoise.connect(pBp);
     pBp.connect(pGain);
     pGain.connect(body1);
-    pNoise.start(t, (ev.beat * 0.13) % 1.8, 0.04);
+    pNoise.start(t, (ev.beat * 0.13) % 1.2, 0.045);
 
-    // Fingerboard wood thump (125 -> 62 Hz sine, 28ms)
+    // Subtle fingerboard wood thump (140 -> 72 Hz sine, 26ms)
     var thump = ctx.createOscillator();
     var tGain = ctx.createGain();
     thump.type = "sine";
-    thump.frequency.setValueAtTime(125, t);
-    thump.frequency.exponentialRampToValueAtTime(62, t + 0.028);
+    thump.frequency.setValueAtTime(140, t);
+    thump.frequency.exponentialRampToValueAtTime(72, t + 0.026);
     tGain.gain.setValueAtTime(0.0001, t);
-    tGain.gain.linearRampToValueAtTime(0.18 * vel, t + 0.003);
-    tGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+    tGain.gain.linearRampToValueAtTime(0.09 * vel, t + 0.004);
+    tGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.030);
     thump.connect(tGain);
     tGain.connect(outGain);
     thump.start(t);
-    thump.stop(t + 0.04);
+    thump.stop(t + 0.038);
   }
 
   // --- 1: JAZZ BRUSHED DRUMS (Swirls, Taps, Felt Kick, Bronze Ride, Rim) ---
@@ -380,124 +389,137 @@
 
     var panner = createPanner(ctx, pan);
     var dryG = ctx.createGain();
-    dryG.gain.value = 0.80;
+    dryG.gain.value = 0.78;
     panner.connect(dryG);
     dryG.connect(dest);
     if (wetDest) {
       var wetG = ctx.createGain();
-      wetG.gain.value = 0.20;
+      wetG.gain.value = 0.22;
       panner.connect(wetG);
       wetG.connect(wetDest);
     }
 
-    var noiseOffset = ((ev.beat || 0) * 0.271) % 1.7;
+    var noiseOffset = ((ev.beat || 0) * 0.271) % 1.1;
 
     if (kind === "swirl") {
-      // Continuous figure-8 wire brush sweep across coated snare head
+      // Continuous figure-8 wire brush sweep across coated snare head (feathery 1.5-6kHz air, soft >7.5kHz)
       var src = ctx.createBufferSource();
-      src.buffer = res.pinkBuf;
+      src.buffer = res.airBuf;
       src.loop = true;
+
+      var bpBody = ctx.createBiquadFilter();
+      bpBody.type = "bandpass";
+      bpBody.frequency.value = 980;
+      bpBody.Q.value = 1.2;
 
       var bp1 = ctx.createBiquadFilter();
       bp1.type = "bandpass";
-      bp1.frequency.setValueAtTime(2200, t);
-      bp1.frequency.exponentialRampToValueAtTime(3400, t + dur * 0.55);
-      bp1.frequency.exponentialRampToValueAtTime(2350, t + dur);
-      bp1.Q.value = 1.5;
+      bp1.frequency.setValueAtTime(1950, t);
+      bp1.frequency.exponentialRampToValueAtTime(3100, t + dur * 0.55);
+      bp1.frequency.exponentialRampToValueAtTime(2100, t + dur);
+      bp1.Q.value = 1.25;
 
       var bp2 = ctx.createBiquadFilter();
       bp2.type = "bandpass";
-      bp2.frequency.setValueAtTime(4800, t);
-      bp2.frequency.exponentialRampToValueAtTime(6100, t + dur * 0.6);
-      bp2.frequency.exponentialRampToValueAtTime(4900, t + dur);
-      bp2.Q.value = 1.6;
+      bp2.frequency.setValueAtTime(4100, t);
+      bp2.frequency.exponentialRampToValueAtTime(5300, t + dur * 0.6);
+      bp2.frequency.exponentialRampToValueAtTime(4200, t + dur);
+      bp2.Q.value = 1.45;
 
-      var air = ctx.createBiquadFilter();
-      air.type = "highpass";
-      air.frequency.value = 7600;
+      var softTop = ctx.createBiquadFilter();
+      softTop.type = "lowpass";
+      softTop.frequency.value = 7200;
+      softTop.Q.value = 0.6;
 
+      var gBody = ctx.createGain();
+      gBody.gain.value = 0.28;
       var g1 = ctx.createGain();
-      g1.gain.value = 0.52;
+      g1.gain.value = 0.64;
       var g2 = ctx.createGain();
-      g2.gain.value = 0.34;
-      var gAir = ctx.createGain();
-      gAir.gain.value = 0.14;
+      g2.gain.value = 0.36;
 
       var env = ctx.createGain();
-      var peak = 0.24 * vel;
+      var peak = 0.42 * vel;
       env.gain.setValueAtTime(0.0001, t);
       env.gain.linearRampToValueAtTime(peak * 0.72, t + dur * 0.18);
       env.gain.linearRampToValueAtTime(peak, t + dur * 0.52);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
 
+      src.connect(bpBody);
       src.connect(bp1);
       src.connect(bp2);
-      src.connect(air);
-      bp1.connect(g1); g1.connect(env);
-      bp2.connect(g2); g2.connect(env);
-      air.connect(gAir); gAir.connect(env);
+      bpBody.connect(gBody); gBody.connect(softTop);
+      bp1.connect(g1); g1.connect(softTop);
+      bp2.connect(g2); g2.connect(softTop);
+      softTop.connect(env);
       env.connect(panner);
 
       src.start(t, noiseOffset, dur + 0.06);
     } else if (kind === "tap") {
       // Crisp swept jazz brush tap + coated snare head body warmth
       var nSrc = ctx.createBufferSource();
-      nSrc.buffer = res.pinkBuf;
+      nSrc.buffer = res.airBuf;
       nSrc.loop = true;
 
       var bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.setValueAtTime(3400, t);
-      bp.frequency.exponentialRampToValueAtTime(1800, t + 0.055);
-      bp.Q.value = 1.3;
+      bp.frequency.setValueAtTime(3200, t);
+      bp.frequency.exponentialRampToValueAtTime(1650, t + 0.06);
+      bp.Q.value = 1.15;
+
+      var tLp = ctx.createBiquadFilter();
+      tLp.type = "lowpass";
+      tLp.frequency.value = 6800;
+      tLp.Q.value = 0.6;
 
       var nEnv = ctx.createGain();
       nEnv.gain.setValueAtTime(0.0001, t);
-      nEnv.gain.linearRampToValueAtTime(0.32 * vel, t + 0.005);
-      nEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+      nEnv.gain.linearRampToValueAtTime(0.54 * vel, t + 0.006);
+      nEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
 
       nSrc.connect(bp);
-      bp.connect(nEnv);
+      bp.connect(tLp);
+      tLp.connect(nEnv);
       nEnv.connect(panner);
-      nSrc.start(t, noiseOffset, 0.11);
+      nSrc.start(t, noiseOffset, 0.12);
 
       // Coated snare head resonance
       var body = ctx.createOscillator();
       var bEnv = ctx.createGain();
       body.type = "sine";
-      body.frequency.setValueAtTime(192, t);
-      body.frequency.exponentialRampToValueAtTime(146, t + 0.055);
+      body.frequency.setValueAtTime(195, t);
+      body.frequency.exponentialRampToValueAtTime(148, t + 0.055);
       bEnv.gain.setValueAtTime(0.0001, t);
-      bEnv.gain.linearRampToValueAtTime(0.14 * vel, t + 0.003);
-      bEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+      bEnv.gain.linearRampToValueAtTime(0.22 * vel, t + 0.004);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.072);
       body.connect(bEnv);
       bEnv.connect(panner);
       body.start(t);
-      body.stop(t + 0.075);
+      body.stop(t + 0.082);
     } else if (kind === "kick") {
-      // Warm jazz felt beater kick (soft calfskin thump, never EDM boom!)
+      // Warm jazz felt beater kick (soft calfskin thump, balanced with brushes, audible on phones)
       var kOsc = ctx.createOscillator();
       var kEnv = ctx.createGain();
       kOsc.type = "sine";
-      kOsc.frequency.setValueAtTime(96, t);
-      kOsc.frequency.exponentialRampToValueAtTime(47, t + 0.075);
+      kOsc.frequency.setValueAtTime(98, t);
+      kOsc.frequency.exponentialRampToValueAtTime(49, t + 0.075);
       kEnv.gain.setValueAtTime(0.0001, t);
-      kEnv.gain.linearRampToValueAtTime(0.46 * vel, t + 0.006);
-      kEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.27);
+      kEnv.gain.linearRampToValueAtTime(0.46 * vel, t + 0.007);
+      kEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
       kOsc.connect(kEnv);
       kEnv.connect(panner);
       kOsc.start(t);
-      kOsc.stop(t + 0.29);
+      kOsc.stop(t + 0.28);
 
       // Warm upper head partial so kick is felt on phone speakers too
       var k2 = ctx.createOscillator();
       var k2Env = ctx.createGain();
       k2.type = "sine";
-      k2.frequency.setValueAtTime(148, t);
-      k2.frequency.exponentialRampToValueAtTime(92, t + 0.05);
+      k2.frequency.setValueAtTime(160, t);
+      k2.frequency.exponentialRampToValueAtTime(98, t + 0.055);
       k2Env.gain.setValueAtTime(0.0001, t);
-      k2Env.gain.linearRampToValueAtTime(0.14 * vel, t + 0.004);
-      k2Env.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      k2Env.gain.linearRampToValueAtTime(0.24 * vel, t + 0.005);
+      k2Env.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
       k2.connect(k2Env);
       k2Env.connect(panner);
       k2.start(t);
@@ -509,39 +531,45 @@
       fSrc.loop = true;
       var fLp = ctx.createBiquadFilter();
       fLp.type = "lowpass";
-      fLp.frequency.value = 340;
+      fLp.frequency.value = 380;
       var fEnv = ctx.createGain();
       fEnv.gain.setValueAtTime(0.0001, t);
-      fEnv.gain.linearRampToValueAtTime(0.24 * vel, t + 0.003);
-      fEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+      fEnv.gain.linearRampToValueAtTime(0.26 * vel, t + 0.003);
+      fEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
       fSrc.connect(fLp);
       fLp.connect(fEnv);
       fEnv.connect(panner);
-      fSrc.start(t, noiseOffset, 0.04);
+      fSrc.start(t, noiseOffset, 0.045);
     } else if (kind === "ride") {
-      // Soft hand-hammered bronze jazz ride shimmer
-      var f0 = 395;
+      // Soft hand-hammered dark bronze jazz ride shimmer
+      var f0 = 370;
       var ratios = [1.0, 1.48, 2.09, 2.86, 3.71, 4.92];
       var rBp = ctx.createBiquadFilter();
       rBp.type = "bandpass";
-      rBp.frequency.value = 6900;
+      rBp.frequency.value = 5200;
       rBp.Q.value = 0.85;
+
+      var rLp = ctx.createBiquadFilter();
+      rLp.type = "lowpass";
+      rLp.frequency.value = 7400;
+      rLp.Q.value = 0.6;
 
       var rEnv = ctx.createGain();
       var rDur = Math.max(0.28, Math.min(1.0, dur));
       rEnv.gain.setValueAtTime(0.0001, t);
-      rEnv.gain.linearRampToValueAtTime(0.085 * vel, t + 0.008);
+      rEnv.gain.linearRampToValueAtTime(0.22 * vel, t + 0.008);
       rEnv.gain.exponentialRampToValueAtTime(0.0001, t + rDur);
 
-      rBp.connect(rEnv);
+      rBp.connect(rLp);
+      rLp.connect(rEnv);
       rEnv.connect(panner);
 
       for (var r = 0; r < ratios.length; r++) {
         var rOsc = ctx.createOscillator();
         rOsc.type = "triangle";
-        rOsc.frequency.value = f0 * ratios[r] * 4.0;
+        rOsc.frequency.value = f0 * ratios[r] * 3.4;
         var rg = ctx.createGain();
-        rg.gain.value = 0.18;
+        rg.gain.value = 0.19;
         rOsc.connect(rg);
         rg.connect(rBp);
         rOsc.start(t);
@@ -554,20 +582,20 @@
       aSrc.loop = true;
       var aBp = ctx.createBiquadFilter();
       aBp.type = "bandpass";
-      aBp.frequency.value = 7400;
-      aBp.Q.value = 1.6;
+      aBp.frequency.value = 5100;
+      aBp.Q.value = 1.5;
       var aEnv = ctx.createGain();
       aEnv.gain.setValueAtTime(0.0001, t);
-      aEnv.gain.linearRampToValueAtTime(0.09 * vel, t + 0.004);
-      aEnv.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.28, rDur * 0.55));
+      aEnv.gain.linearRampToValueAtTime(0.24 * vel, t + 0.005);
+      aEnv.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.26, rDur * 0.52));
       aSrc.connect(aBp);
       aBp.connect(aEnv);
       aEnv.connect(panner);
-      aSrc.start(t, noiseOffset, 0.32);
+      aSrc.start(t, noiseOffset, 0.30);
     } else if (kind === "rim") {
       // Woody cross-stick rim knock (820 Hz & 1640 Hz)
       var freqs = [820, 1640];
-      var amps = [0.18, 0.10];
+      var amps = [0.22, 0.12];
       for (var k = 0; k < freqs.length; k++) {
         var o = ctx.createOscillator();
         var g = ctx.createGain();
@@ -575,22 +603,22 @@
         o.frequency.value = freqs[k];
         g.gain.setValueAtTime(0.0001, t);
         g.gain.linearRampToValueAtTime(amps[k] * vel, t + 0.002);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
         o.connect(g);
         g.connect(panner);
         o.start(t);
-        o.stop(t + 0.035);
+        o.stop(t + 0.036);
       }
       var wSrc = ctx.createBufferSource();
-      wSrc.buffer = res.pinkBuf;
+      wSrc.buffer = res.airBuf;
       wSrc.loop = true;
       var wBp = ctx.createBiquadFilter();
       wBp.type = "bandpass";
-      wBp.frequency.value = 1280;
-      wBp.Q.value = 3.0;
+      wBp.frequency.value = 1320;
+      wBp.Q.value = 2.8;
       var wEnv = ctx.createGain();
       wEnv.gain.setValueAtTime(0.0001, t);
-      wEnv.gain.linearRampToValueAtTime(0.22 * vel, t + 0.002);
+      wEnv.gain.linearRampToValueAtTime(0.15 * vel, t + 0.002);
       wEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
       wSrc.connect(wBp);
       wBp.connect(wEnv);
@@ -610,9 +638,9 @@
 
     var soundboard = ctx.createBiquadFilter();
     soundboard.type = "peaking";
-    soundboard.frequency.value = partId === 2 ? 300 : 620;
+    soundboard.frequency.value = partId === 2 ? 320 : 640;
     soundboard.Q.value = 1.2;
-    soundboard.gain.value = partId === 2 ? 2.4 : 1.9;
+    soundboard.gain.value = partId === 2 ? 2.6 : 1.9;
 
     var panner = createPanner(ctx, pan);
     soundboard.connect(panner);
@@ -629,7 +657,7 @@
     }
 
     var detunes = [-0.6, 0.0, 0.7];
-    var baseAmp = (partId === 2 ? 0.20 : 0.23) * vel * voiceScale;
+    var baseAmp = (partId === 2 ? 0.245 : 0.235) * vel * voiceScale;
 
     for (var n = 0; n < notes.length; n++) {
       var midi = notes[n];
@@ -637,13 +665,13 @@
       var t = Math.max(ctx.currentTime, when + n * spread);
       // Higher piano strings naturally decay a little faster than low strings
       var pitchDecayFactor = Math.max(0.55, Math.min(1.25, 64 / midi));
-      var singDur = dur + 0.50 * pitchDecayFactor;
+      var singDur = dur + 0.52 * pitchDecayFactor;
 
-      // Velocity-coupled dynamic lowpass (bright felt strike -> warm mellow singing tail)
+      // Velocity-coupled dynamic lowpass (warm felt strike -> mellow wooden singing tail)
       var lpf = ctx.createBiquadFilter();
       lpf.type = "lowpass";
-      var startCut = Math.min(5400, Math.max(950, freq * (3.0 + vel * 4.2)));
-      var endCut = Math.min(2400, Math.max(460, freq * 1.85));
+      var startCut = Math.min(5400, Math.max(1050, freq * (3.2 + vel * 4.2)));
+      var endCut = Math.min(2800, Math.max(540, freq * 2.25));
       lpf.frequency.setValueAtTime(startCut, t);
       lpf.frequency.exponentialRampToValueAtTime(endCut, t + 0.44);
       lpf.Q.value = 0.65;
@@ -651,9 +679,9 @@
       // Two-stage acoustic piano envelope: prompt strike -> warm singing aftersound -> damper release
       var env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(baseAmp, t + 0.007);
-      env.gain.exponentialRampToValueAtTime(baseAmp * 0.56, t + Math.min(0.28, dur * 0.45));
-      env.gain.exponentialRampToValueAtTime(baseAmp * 0.22, t + dur);
+      env.gain.linearRampToValueAtTime(baseAmp, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(baseAmp * 0.58, t + Math.min(0.28, dur * 0.45));
+      env.gain.exponentialRampToValueAtTime(baseAmp * 0.24, t + dur);
       env.gain.exponentialRampToValueAtTime(0.0001, t + singDur);
 
       lpf.connect(env);
@@ -678,7 +706,7 @@
       hSrc.loop = true;
       var hLp = ctx.createBiquadFilter();
       hLp.type = "lowpass";
-      hLp.frequency.value = 1050 + vel * 950;
+      hLp.frequency.value = 1150 + vel * 950;
       var hEnv = ctx.createGain();
       hEnv.gain.setValueAtTime(0.0001, t);
       hEnv.gain.linearRampToValueAtTime(0.11 * vel * voiceScale, t + 0.003);
@@ -694,7 +722,7 @@
         knock.type = "sine";
         knock.frequency.value = 460;
         kEnv.gain.setValueAtTime(0.0001, t);
-        kEnv.gain.linearRampToValueAtTime(0.045 * vel, t + 0.002);
+        kEnv.gain.linearRampToValueAtTime(0.042 * vel, t + 0.002);
         kEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.016);
         knock.connect(kEnv);
         kEnv.connect(soundboard);
@@ -712,10 +740,10 @@
     var t = Math.max(ctx.currentTime, when);
     var voiceScale = 1 / Math.pow(notes.length, 0.54);
 
-    // Warm wooden-body resonant formant chain
+    // Warm wooden-body resonant formant chain (zero sawtooth buzz >4kHz)
     var lpf = ctx.createBiquadFilter();
     lpf.type = "lowpass";
-    lpf.frequency.value = 2350 + 350 * vel;
+    lpf.frequency.value = 2300 + 350 * vel;
     lpf.Q.value = 0.65;
 
     var wood1 = ctx.createBiquadFilter();
@@ -728,7 +756,7 @@
     wood2.type = "peaking";
     wood2.frequency.value = 530;
     wood2.Q.value = 1.7;
-    wood2.gain.value = 2.1;
+    wood2.gain.value = 2.2;
 
     var bridge = ctx.createBiquadFilter();
     bridge.type = "peaking";
@@ -737,13 +765,13 @@
     bridge.gain.value = 1.4;
 
     var atk = Math.min(0.36, dur * 0.38);
-    var rel = 0.56;
+    var rel = 0.58;
     var env = ctx.createGain();
-    var peak = 0.21 * vel * voiceScale;
+    var peak = 0.255 * vel * voiceScale;
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(peak * 0.86, t + atk);
+    env.gain.linearRampToValueAtTime(peak * 0.85, t + atk);
     env.gain.linearRampToValueAtTime(peak, t + Math.min(dur * 0.65, atk + 0.55));
-    env.gain.linearRampToValueAtTime(peak * 0.82, t + dur);
+    env.gain.linearRampToValueAtTime(peak * 0.80, t + dur);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
 
     var panner = createPanner(ctx, pan);
@@ -754,12 +782,12 @@
     env.connect(panner);
 
     var dryG = ctx.createGain();
-    dryG.gain.value = 0.64;
+    dryG.gain.value = 0.62;
     panner.connect(dryG);
     dryG.connect(dest);
     if (wetDest) {
       var wetG = ctx.createGain();
-      wetG.gain.value = 0.36;
+      wetG.gain.value = 0.38;
       panner.connect(wetG);
       wetG.connect(wetDest);
     }
@@ -796,20 +824,20 @@
 
     // Subtle rosin bow-friction breath during bow onset
     var rSrc = ctx.createBufferSource();
-    rSrc.buffer = res.pinkBuf;
+    rSrc.buffer = res.airBuf;
     rSrc.loop = true;
     var rBp = ctx.createBiquadFilter();
     rBp.type = "bandpass";
-    rBp.frequency.value = 2700;
-    rBp.Q.value = 2.2;
+    rBp.frequency.value = 2350;
+    rBp.Q.value = 2.4;
     var rEnv = ctx.createGain();
     rEnv.gain.setValueAtTime(0.0001, t);
-    rEnv.gain.linearRampToValueAtTime(0.032 * vel, t + Math.min(0.09, atk * 0.6));
+    rEnv.gain.linearRampToValueAtTime(0.022 * vel, t + Math.min(0.09, atk * 0.6));
     rEnv.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.32, dur * 0.65));
     rSrc.connect(rBp);
     rBp.connect(rEnv);
     rEnv.connect(panner);
-    rSrc.start(t, ((ev.beat || 0) * 0.19) % 1.8, 0.36);
+    rSrc.start(t, ((ev.beat || 0) * 0.19) % 1.2, 0.36);
   }
 
   // --- 5: VELVETY FLUGELHORN / WARM FRENCH HORN ---
@@ -826,10 +854,10 @@
     // Breath-pressure-coupled dynamic lowpass filter (makes brass unmistakably warm & alive!)
     var lpf = ctx.createBiquadFilter();
     lpf.type = "lowpass";
-    var peakCut = Math.min(2450, 740 + 1380 * vel);
+    var peakCut = Math.min(2350, 740 + 1320 * vel);
     lpf.frequency.setValueAtTime(isLegato ? 560 : 360, t);
-    lpf.frequency.exponentialRampToValueAtTime(peakCut, t + atk + 0.05);
-    lpf.frequency.exponentialRampToValueAtTime(peakCut * 0.78, t + dur);
+    lpf.frequency.exponentialRampToValueAtTime(peakCut, t + atk + 0.06);
+    lpf.frequency.exponentialRampToValueAtTime(peakCut * 0.76, t + dur);
     lpf.frequency.exponentialRampToValueAtTime(480, t + dur + rel);
     lpf.Q.value = 0.85;
 
@@ -840,12 +868,13 @@
     bell.Q.value = 1.5;
     bell.gain.value = 2.8;
 
+    // Expressive lung-breath swell on sustained phrases
     var env = ctx.createGain();
-    var peak = 0.25 * vel;
+    var peak = 0.245 * vel;
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(peak, t + atk);
-    env.gain.linearRampToValueAtTime(peak * 0.90, t + dur * 0.85);
-    env.gain.linearRampToValueAtTime(peak * 0.72, t + dur);
+    env.gain.linearRampToValueAtTime(peak * 0.90, t + atk);
+    env.gain.linearRampToValueAtTime(peak * 1.04, t + Math.min(dur * 0.55, atk + 0.45));
+    env.gain.linearRampToValueAtTime(peak * 0.74, t + dur);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
 
     var panner = createPanner(ctx, pan);
@@ -899,23 +928,23 @@
       osc.stop(t + dur + rel + 0.05);
     }
 
-    // Gentle lip-air attack chuff (bandpass 1050 Hz, 32ms)
+    // Gentle lip-air attack chuff (bandpass 1100 Hz, 34ms)
     if (!isLegato) {
       var cSrc = ctx.createBufferSource();
-      cSrc.buffer = res.pinkBuf;
+      cSrc.buffer = res.airBuf;
       cSrc.loop = true;
       var cBp = ctx.createBiquadFilter();
       cBp.type = "bandpass";
-      cBp.frequency.value = 1050;
-      cBp.Q.value = 2.1;
+      cBp.frequency.value = 1100;
+      cBp.Q.value = 2.2;
       var cEnv = ctx.createGain();
       cEnv.gain.setValueAtTime(0.0001, t);
-      cEnv.gain.linearRampToValueAtTime(0.065 * vel, t + 0.008);
+      cEnv.gain.linearRampToValueAtTime(0.036 * vel, t + 0.008);
       cEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.036);
       cSrc.connect(cBp);
       cBp.connect(cEnv);
       cEnv.connect(panner);
-      cSrc.start(t, ((ev.beat || 0) * 0.23) % 1.8, 0.05);
+      cSrc.start(t, ((ev.beat || 0) * 0.23) % 1.2, 0.05);
     }
   }
 
@@ -927,7 +956,7 @@
 
     var lpf = ctx.createBiquadFilter();
     lpf.type = "lowpass";
-    lpf.frequency.value = 7800;
+    lpf.frequency.value = 7400;
     lpf.Q.value = 0.5;
 
     var panner = createPanner(ctx, pan);
@@ -946,7 +975,7 @@
 
     // 5 tuned bell partials with independent natural decay times
     var ratios = [1.0, 2.0, 2.756, 4.07, 5.404];
-    var amps = [0.56, 0.26, 0.11, 0.055, 0.025];
+    var amps = [0.56, 0.25, 0.10, 0.05, 0.022];
     var decays = [2.85, 1.45, 0.62, 0.34, 0.20];
 
     for (var n = 0; n < notes.length; n++) {
@@ -955,7 +984,7 @@
       var t = Math.max(ctx.currentTime, when + n * 0.014);
       // Gently shorten tail on very high notes so upper chimes sparkle without blurring
       var pitchScale = Math.max(0.65, Math.min(1.15, 84 / midi));
-      var noteAmp = 0.21 * vel * voiceScale;
+      var noteAmp = 0.30 * vel * voiceScale;
 
       for (var p = 0; p < ratios.length; p++) {
         var f = freq * ratios[p];
@@ -974,6 +1003,20 @@
         osc.stop(t + dec + 0.04);
       }
 
+      // Warm celesta wooden resonator box sub-octave bloom (keeps high chimes warm, never piercing)
+      var box = ctx.createOscillator();
+      var bG = ctx.createGain();
+      box.type = "sine";
+      box.frequency.value = freq * 0.5;
+      var bDec = 1.05 * pitchScale;
+      bG.gain.setValueAtTime(0.0001, t);
+      bG.gain.linearRampToValueAtTime(noteAmp * 0.11, t + 0.006);
+      bG.gain.exponentialRampToValueAtTime(0.0001, t + bDec);
+      box.connect(bG);
+      bG.connect(lpf);
+      box.start(t);
+      box.stop(t + bDec + 0.04);
+
       // Warm +1.1 Hz shimmer beating partial on fundamental (signature celesta/handbell bloom!)
       var shim = ctx.createOscillator();
       var sG = ctx.createGain();
@@ -988,18 +1031,18 @@
       shim.start(t);
       shim.stop(t + sDec + 0.04);
 
-      // Delicate felt mallet strike transient (4200 Hz BP, 9ms)
+      // Delicate felt mallet strike transient (4000 Hz BP, 10ms)
       var mSrc = ctx.createBufferSource();
       mSrc.buffer = res.airBuf;
       mSrc.loop = true;
       var mBp = ctx.createBiquadFilter();
       mBp.type = "bandpass";
-      mBp.frequency.value = 4200;
-      mBp.Q.value = 2.4;
+      mBp.frequency.value = 4000;
+      mBp.Q.value = 2.2;
       var mEnv = ctx.createGain();
       mEnv.gain.setValueAtTime(0.0001, t);
-      mEnv.gain.linearRampToValueAtTime(0.085 * vel * voiceScale, t + 0.0015);
-      mEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.011);
+      mEnv.gain.linearRampToValueAtTime(0.095 * vel * voiceScale, t + 0.0018);
+      mEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
       mSrc.connect(mBp);
       mBp.connect(mEnv);
       mEnv.connect(lpf);
@@ -1013,76 +1056,19 @@
     var dur = Math.max(0.45, ev.dur * beatSec);
     var vel = Math.max(0.1, Math.min(1, ev.vel || 0.72));
     var t = Math.max(ctx.currentTime, when);
-    var voiceScale = 1 / Math.pow(notes.length, 0.58);
+    var voiceScale = 1 / Math.pow(notes.length, 0.56);
 
-    var atk = Math.min(0.44, dur * 0.38);
-    var rel = 0.72;
+    var atk = Math.min(0.42, dur * 0.36);
+    var rel = 0.78;
 
-    // 3 parallel vocal-tract formant bandpass filters for lush choral "ooh" (/u/ -> warm /o/ at peaks!)
-    var f1 = ctx.createBiquadFilter();
-    f1.type = "bandpass";
-    f1.frequency.setValueAtTime(310, t);
-    f1.frequency.linearRampToValueAtTime(315 + vel * 50, t + Math.min(dur * 0.6, atk + 0.5));
-    f1.Q.value = 5.0;
-
-    var f2 = ctx.createBiquadFilter();
-    f2.type = "bandpass";
-    f2.frequency.setValueAtTime(670, t);
-    f2.frequency.linearRampToValueAtTime(710 + vel * 105, t + Math.min(dur * 0.6, atk + 0.5));
-    f2.frequency.linearRampToValueAtTime(670, t + dur + rel * 0.6);
-    f2.Q.value = 6.8;
-
-    var f3 = ctx.createBiquadFilter();
-    f3.type = "bandpass";
-    f3.frequency.value = 2520;
-    f3.Q.value = 9.0;
-
-    var g1 = ctx.createGain(); g1.gain.value = 1.05;
-    var g2 = ctx.createGain(); g2.gain.value = 0.62;
-    var g3 = ctx.createGain(); g3.gain.value = 0.16;
-
-    // Silky top rolloff so choral shimmer never sounds syrupy or harsh
-    var silk = ctx.createBiquadFilter();
-    silk.type = "lowpass";
-    silk.frequency.value = 3400;
-    silk.Q.value = 0.55;
-
-    var env = ctx.createGain();
-    var peak = 0.44 * vel * voiceScale;
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(peak * 0.84, t + atk);
-    // Expressive choral swell in the middle of the phrase
-    env.gain.linearRampToValueAtTime(peak, t + Math.min(dur * 0.66, atk + 0.65));
-    env.gain.linearRampToValueAtTime(peak * 0.80, t + dur);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
-
-    var panner = createPanner(ctx, pan);
-    f1.connect(g1); g1.connect(silk);
-    f2.connect(g2); g2.connect(silk);
-    f3.connect(g3); g3.connect(silk);
-    silk.connect(env);
-    env.connect(panner);
-
-    // Generous 48% hall reverb send for that spine-tingling room halo!
-    var dryG = ctx.createGain();
-    dryG.gain.value = 0.52;
-    panner.connect(dryG);
-    dryG.connect(dest);
-    if (wetDest) {
-      var wetG = ctx.createGain();
-      wetG.gain.value = 0.48;
-      panner.connect(wetG);
-      wetG.connect(wetDest);
-    }
-
-    // Two staggered organic vibrato LFOs so singers shimmer independently like real human voices
+    // Two staggered organic vibrato LFOs so left/right singers shimmer independently like real humans
     var vibA = ctx.createOscillator();
     var vibAG = ctx.createGain();
     vibA.type = "sine";
-    vibA.frequency.value = 4.9;
+    vibA.frequency.value = 4.85;
     vibAG.gain.setValueAtTime(0.0001, t);
-    vibAG.gain.setValueAtTime(0.0001, t + Math.min(0.28, dur * 0.3));
-    vibAG.gain.linearRampToValueAtTime(10.5, t + Math.min(0.85, dur * 0.72));
+    vibAG.gain.setValueAtTime(0.0001, t + Math.min(0.26, dur * 0.28));
+    vibAG.gain.linearRampToValueAtTime(10.5, t + Math.min(0.85, dur * 0.70));
     vibA.connect(vibAG);
     vibA.start(t);
     vibA.stop(t + dur + rel + 0.06);
@@ -1090,22 +1076,87 @@
     var vibB = ctx.createOscillator();
     var vibBG = ctx.createGain();
     vibB.type = "sine";
-    vibB.frequency.value = 5.55;
+    vibB.frequency.value = 5.45;
     vibBG.gain.setValueAtTime(0.0001, t);
-    vibBG.gain.setValueAtTime(0.0001, t + Math.min(0.36, dur * 0.35));
-    vibBG.gain.linearRampToValueAtTime(11.5, t + Math.min(0.95, dur * 0.78));
+    vibBG.gain.setValueAtTime(0.0001, t + Math.min(0.34, dur * 0.34));
+    vibBG.gain.linearRampToValueAtTime(11.5, t + Math.min(0.95, dur * 0.76));
     vibB.connect(vibBG);
     vibB.start(t);
     vibB.stop(t + dur + rel + 0.06);
 
-    // 4 slightly detuned singers per chord note using Rosenberg glottal-pulse wave
-    var choirBus = ctx.createGain();
-    choirBus.gain.value = 1.0;
-    choirBus.connect(f1);
-    choirBus.connect(f2);
-    choirBus.connect(f3);
+    // Helper: build a stereo-positioned vocal-tract formant bus (/u/ blooming toward warm /o/ + 2.5kHz choral shimmer)
+    function makeChoirBus(busPan, fShift) {
+      var busIn = ctx.createGain();
+      busIn.gain.value = 1.0;
 
-    var singerDetunes = [-7.5, -2.2, 2.5, 7.2];
+      var f1 = ctx.createBiquadFilter();
+      f1.type = "bandpass";
+      f1.frequency.setValueAtTime(340 + fShift, t);
+      f1.frequency.linearRampToValueAtTime(360 + fShift + vel * 55, t + Math.min(dur * 0.58, atk + 0.5));
+      f1.Q.value = 3.1;
+
+      var f2 = ctx.createBiquadFilter();
+      f2.type = "bandpass";
+      f2.frequency.setValueAtTime(730 + fShift * 1.5, t);
+      f2.frequency.linearRampToValueAtTime(775 + fShift * 1.5 + vel * 110, t + Math.min(dur * 0.58, atk + 0.5));
+      f2.frequency.linearRampToValueAtTime(715 + fShift * 1.5, t + dur + rel * 0.6);
+      f2.Q.value = 4.0;
+
+      // Singer's formant halo (~2550 Hz) gives unmistakable human air & presence above the band
+      var f3 = ctx.createBiquadFilter();
+      f3.type = "bandpass";
+      f3.frequency.value = 2560 + fShift * 2.5;
+      f3.Q.value = 3.6;
+
+      var g1 = ctx.createGain(); g1.gain.value = 1.12;
+      var g2 = ctx.createGain(); g2.gain.value = 0.78;
+      var g3 = ctx.createGain(); g3.gain.value = 1.05;
+
+      // Silky top rolloff so choral shimmer never gets syrupy or harsh
+      var silk = ctx.createBiquadFilter();
+      silk.type = "lowpass";
+      silk.frequency.value = 3500;
+      silk.Q.value = 0.55;
+
+      var env = ctx.createGain();
+      var peak = 0.195 * vel * voiceScale; // x2 stereo buses = proud, lush choral bloom without masking the band!
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(peak * 0.84, t + atk);
+      env.gain.linearRampToValueAtTime(peak, t + Math.min(dur * 0.65, atk + 0.65));
+      env.gain.linearRampToValueAtTime(peak * 0.82, t + dur);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
+
+      var panner = createPanner(ctx, busPan);
+      busIn.connect(f1);
+      busIn.connect(f2);
+      busIn.connect(f3);
+      f1.connect(g1); g1.connect(silk);
+      f2.connect(g2); g2.connect(silk);
+      f3.connect(g3); g3.connect(silk);
+      silk.connect(env);
+      env.connect(panner);
+
+      // Generous 48% hall reverb send for that spine-tingling room halo!
+      var dryG = ctx.createGain();
+      dryG.gain.value = 0.52;
+      panner.connect(dryG);
+      dryG.connect(dest);
+      if (wetDest) {
+        var wetG = ctx.createGain();
+        wetG.gain.value = 0.48;
+        panner.connect(wetG);
+        wetG.connect(wetDest);
+      }
+
+      return { busIn: busIn, f1: f1, f2: f2, f3: f3 };
+    }
+
+    // Two stereo-spread singer groups centered around player 8's stage position for wide, enveloping warmth
+    var choirL = makeChoirBus(Math.max(-0.9, Math.min(0.9, pan - 0.20)), -12);
+    var choirR = makeChoirBus(Math.max(-0.9, Math.min(0.9, pan + 0.18)), 14);
+
+    // 4 slightly detuned singers per chord note using Rosenberg glottal-pulse wave
+    var singerDetunes = [-7.8, -2.4, 2.6, 7.6];
     for (var n = 0; n < notes.length; n++) {
       var freq = midiToHz(notes[n]);
       for (var s = 0; s < singerDetunes.length; s++) {
@@ -1113,31 +1164,56 @@
         osc.setPeriodicWave(res.waves.vocalWave);
         osc.frequency.value = freq;
         osc.detune.value = singerDetunes[s];
-        if ((s + n) % 2 === 0) vibAG.connect(osc.detune);
+        var isLeft = (s + n) % 2 === 0;
+        if (isLeft) vibAG.connect(osc.detune);
         else vibBG.connect(osc.detune);
         var sg = ctx.createGain();
-        sg.gain.value = 0.25;
+        sg.gain.value = 0.50; // 2 singers per stereo bus
         osc.connect(sg);
-        sg.connect(choirBus);
+        sg.connect(isLeft ? choirL.busIn : choirR.busIn);
         osc.start(t);
         osc.stop(t + dur + rel + 0.06);
+      }
+    }
+
+    // Warm tenor/baritone chest octave undertone on 3-note climax blooms for goosebump depth
+    if (notes.length >= 3) {
+      var lowFreq = midiToHz(notes[0]) * 0.5;
+      var tenorDets = [-3.5, 3.8];
+      for (var tn = 0; tn < tenorDets.length; tn++) {
+        var tOsc = ctx.createOscillator();
+        tOsc.setPeriodicWave(res.waves.vocalWave);
+        tOsc.frequency.value = lowFreq;
+        tOsc.detune.value = tenorDets[tn];
+        if (tn === 0) vibAG.connect(tOsc.detune);
+        else vibBG.connect(tOsc.detune);
+        var tg = ctx.createGain();
+        tg.gain.value = 0.24;
+        tOsc.connect(tg);
+        tg.connect(tn === 0 ? choirL.busIn : choirR.busIn);
+        tOsc.start(t);
+        tOsc.stop(t + dur + rel + 0.06);
       }
     }
 
     // Aspirated human breath layer routed through the SAME vocal formants (swells softly at onset!)
     var bStart = Math.max(ctx.currentTime, t - 0.055);
     var bSrc = ctx.createBufferSource();
-    bSrc.buffer = res.pinkBuf;
+    bSrc.buffer = res.airBuf;
     bSrc.loop = true;
     var bEnv = ctx.createGain();
     bEnv.gain.setValueAtTime(0.0001, bStart);
-    bEnv.gain.linearRampToValueAtTime(0.11 * vel, t + 0.14);
-    bEnv.gain.exponentialRampToValueAtTime(0.032 * vel, t + Math.min(dur * 0.85, 1.2));
+    bEnv.gain.linearRampToValueAtTime(0.075 * vel, t + 0.14);
+    bEnv.gain.exponentialRampToValueAtTime(0.024 * vel, t + Math.min(dur * 0.85, 1.2));
     bEnv.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel * 0.5);
     bSrc.connect(bEnv);
-    bEnv.connect(f1);
-    bEnv.connect(f2);
-    bSrc.start(bStart, ((ev.beat || 0) * 0.31) % 1.8, (t - bStart) + dur + rel * 0.55);
+    bEnv.connect(choirL.f1);
+    bEnv.connect(choirL.f2);
+    bEnv.connect(choirL.f3);
+    bEnv.connect(choirR.f1);
+    bEnv.connect(choirR.f2);
+    bEnv.connect(choirR.f3);
+    bSrc.start(bStart, ((ev.beat || 0) * 0.31) % 1.2, (t - bStart) + dur + rel * 0.55);
   }
 
   // Stateless dispatcher callable on both live AudioContext and OfflineAudioContext
@@ -1176,7 +1252,7 @@
     var wetReturn = ctx.createGain();
     wetReturn.gain.value = 0.78;
 
-    // "Next door" practice bus (muffled gently through a warm wall!)
+    // "Next door" practice bus (muffled gently through a warm wall, ~-16 dB below active player!)
     var practiceIn = ctx.createGain();
     practiceIn.gain.value = 1.0;
 
@@ -1191,28 +1267,35 @@
     wallShelf.gain.value = -4.0;
 
     var practiceGain = ctx.createGain();
-    practiceGain.gain.value = practiceEnabled ? 0.16 : 0.0001;
+    practiceGain.gain.value = practiceEnabled ? 0.072 : 0.0001;
 
     var practiceWetSend = ctx.createGain();
     practiceWetSend.gain.value = 0.04;
 
-    // Master chain: dry + wet + practice -> subtle tape warmth -> protective compressor -> masterGain -> out
+    // Master chain: dry + wet + practice -> subtle tape warmth -> glue comp -> true-peak safety limiter -> masterGain
     var masterPre = ctx.createGain();
-    masterPre.gain.value = 0.94;
+    masterPre.gain.value = 0.88;
 
     var tape = ctx.createWaveShaper();
     tape.curve = res.tapeCurve;
     tape.oversample = "2x";
 
     var comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -10;
+    comp.threshold.value = -12;
     comp.knee.value = 12;
-    comp.ratio.value = 3.0;
-    comp.attack.value = 0.010;
+    comp.ratio.value = 2.6;
+    comp.attack.value = 0.012;
     comp.release.value = 0.18;
 
+    var limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3.5;
+    limiter.knee.value = 2.0;
+    limiter.ratio.value = 16.0;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.075;
+
     var masterGain = ctx.createGain();
-    masterGain.gain.value = (opts && typeof opts.volume === "number") ? opts.volume : 0.92;
+    masterGain.gain.value = (opts && typeof opts.volume === "number") ? opts.volume : 0.88;
 
     var analyser = null;
     var analyserBuf = null;
@@ -1238,7 +1321,8 @@
 
     masterPre.connect(tape);
     tape.connect(comp);
-    comp.connect(masterGain);
+    comp.connect(limiter);
+    limiter.connect(masterGain);
     masterGain.connect(ctx.destination);
 
     function setPractice(on) {
@@ -1246,7 +1330,7 @@
       var now = ctx.currentTime;
       practiceGain.gain.cancelScheduledValues(now);
       practiceGain.gain.setValueAtTime(Math.max(0.0001, practiceGain.gain.value), now);
-      practiceGain.gain.linearRampToValueAtTime(practiceEnabled ? 0.16 : 0.0001, now + 0.12);
+      practiceGain.gain.linearRampToValueAtTime(practiceEnabled ? 0.072 : 0.0001, now + 0.12);
     }
 
     function getEnergy() {
@@ -1294,7 +1378,7 @@
     if (!OfflineCtx) throw new Error("OfflineAudioContext is not supported in this environment");
 
     var octx = new OfflineCtx(2, Math.ceil(dur * sr), sr);
-    var synth = createSynth(octx, { practice: false, volume: 0.90 });
+    var synth = createSynth(octx, { practice: false, volume: 0.88 });
     var parts = partIds === "all" || !partIds ? [0, 1, 2, 3, 4, 5, 6, 7] : (Array.isArray(partIds) ? partIds : [partIds]);
     var players = root.EIGHT_PLAYERS || [];
 
@@ -1331,7 +1415,7 @@
   var activePartSet = {}; // map of partId -> true
   var activePartsSpec = null;
   var practiceMode = false;
-  var targetVolume = 0.92;
+  var targetVolume = 0.88;
   var ctxClockOffset = null; // seconds: audioCtxTime - wallClockSec
   var forceOffsetSnap = true;
   var scheduledKeys = new Set();
@@ -1622,9 +1706,17 @@
   }
 
   function resync() {
+    var prevOffset = ctxClockOffset;
     forceOffsetSnap = true;
     if (running && !hiddenSuspended) {
-      scheduleTick();
+      var nextOffset = updateClockOffset();
+      if (prevOffset !== null && nextOffset !== null && Math.abs(nextOffset - prevOffset) > 0.12) {
+        scheduledKeys.clear();
+        scheduleTick();
+        joinSustainedNotes();
+      } else {
+        scheduleTick();
+      }
     }
   }
 
