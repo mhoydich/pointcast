@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
-const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit'];
+const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover'];
 
 test('each has a preview, one page for whoever makes it and one for whoever gets it', async () => {
   for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'hi/']) {
@@ -59,4 +59,8 @@ test('sixty promises and forty pieces of news, all different, and each one fits'
 test('a hundred pairs for snap: two different pictures each, no pair twice, and links from today keep their numbers', async () => {
   const list = (await read('snap/snap.js')).match(/pairs=`([^`]+)`/)[1].split('\n'); assert.equal(list.length, 100); assert.equal(new Set(list).size, 100); assert.equal(list[0], '0dog/2cat'); assert.equal(list[99], '51warm glow/59fairy lights');
   for (const line of list) { const [a, b] = line.split('/').map((s) => s.match(/^(\d+)(.+)$/)); assert.ok(a && b && a[1] !== b[1] && +a[1] < 60 && +b[1] < 60 && a[2].length < 22 && b[2].length < 22, line); }
+});
+test('the letter that waits: it says the lock is a paper one, midnight is theirs and not the sender\'s, and nothing reads the words out early', async () => {
+  const js = await read('notyet/notyet.js'); assert.match(await read('notyet/index.html'), /it's a paper lock\. anyone determined can get in\./);
+  assert.match(js, /year\+'-01-01T00:00'/); assert.doesNotMatch(js, /01-01T00:00(:00)?(Z|[+-]\d\d)/); assert.match(js, /aria-label',mode===3\?data\.slice\(0,3\)/); assert.match(js, /the link waits\. the video doesn\\'t\./);
 });
