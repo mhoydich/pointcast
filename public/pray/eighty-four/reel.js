@@ -34,7 +34,7 @@ function Reel(cv){
   [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(function(q){gl.texParameteri(gl.TEXTURE_2D,q[0],q[1]);});
   v.muted=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.playsInline=true;v.preload='auto';
   function draw(){
-    if(!window.PrayQuiet.active||dead||v.readyState<2||!R.film)return;var f=R.film,H=f.h*2+gap;
+    if(dead||v.readyState<2||!R.film)return;var f=R.film,H=f.h*2+gap;
     if(cv.width!==f.w||cv.height!==f.h){cv.width=f.w;cv.height=f.h;}
     gl.viewport(0,0,f.w,f.h);gl.uniform2f(gl.getUniformLocation(pr,'k'),(f.h-1)/H,(f.h+gap)/H);
     try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,v);}catch(e){return;}
@@ -42,7 +42,7 @@ function Reel(cv){
   }
   function next(){if(!raf&&!dead)raf=v.requestVideoFrameCallback?v.requestVideoFrameCallback(frame):requestAnimationFrame(frame);}
   function frame(){
-    raf=0;if(dead||!window.PrayQuiet.active)return;draw();var t=v.currentTime;if(R.on)R.on(t);
+    raf=0;if(dead)return;draw();var t=v.currentTime;if(R.on)R.on(t);
     if(job&&t>=job.to-.035){var d=job.done;job=null;v.pause();if(d)d();}
     if(!v.paused)next();
   }
@@ -62,7 +62,6 @@ function Reel(cv){
   R.resume=function(){if(job||R.on){var p=v.play();if(p&&p.catch)p.catch(function(){});next();}};
   R.seek=function(t){job=null;v.pause();v.currentTime=t;};
   R.close=function(){dead=true;job=null;v.pause();v.removeAttribute('src');v.load();var x=gl.getExtension('WEBGL_lose_context');if(x)x.loseContext();};
-  document.addEventListener('pray:visibility',function(){if(window.PrayQuiet.active&&!dead&&!v.paused)next();});
   return R;
 }
 /* where a pose is in the films: the clip, when he starts for it, when he gets there */

@@ -224,7 +224,7 @@
     interrupted=true;audio('finish');clearTimeout(meter);body.classList.remove('sounding');
   }
   window.addEventListener('pagehide',silence);
-  document.addEventListener('pray:visibility',()=>{if(!window.PrayQuiet.active)silence();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();});
   $('sound').onclick=()=>{
     muted=!muted;audio('mute',muted);
     $('sound').setAttribute('aria-pressed',String(!muted));

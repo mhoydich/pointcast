@@ -226,13 +226,13 @@ $('#voice').addEventListener('click',hum);
 $('#again').addEventListener('click',function(){M.wake=0;M.day=6;if(M.mode==='hum')hum();else begin(M.mode||'hand');});
 $('#skip').addEventListener('click',function(){if(M.i>=0&&!M.locked){M.gap=0;aim();lock();}});
 $('#mute').addEventListener('click',function(){if(!A)return;A.on=!A.on;A.out.gain.setTargetAtTime(A.on&&V.phase!=='hear'?.9:0,A.c.currentTime,.15);this.setAttribute('aria-pressed',String(!A.on));this.textContent=A.on?'sound off':'sound on';});
-document.addEventListener('pray:visibility',function(){if(!A)return;if(V.st)V.st.getTracks().forEach(function(k){k.enabled=window.PrayQuiet.active;});if(!window.PrayQuiet.active)A.c.suspend();else if(M.mode)A.c.resume();prev=0;});
+document.addEventListener('visibilitychange',function(){if(!A)return;if(V.st)V.st.getTracks().forEach(function(k){k.enabled=!document.hidden;});if(document.hidden)A.c.suspend();else if(M.mode)A.c.resume();prev=0;});
 
 /* ---------- go ---------- */
 var prev=0,vis=true;
 if('IntersectionObserver' in window)new IntersectionObserver(function(e){vis=e[0].isIntersecting;}).observe(stage);
 function pic(u,k){return new Promise(function(ok){var i=new Image();i.onload=function(){if(gl)G[k]=tex(i);ok();};i.onerror=ok;i.src=u;});}
-function tick(n){requestAnimationFrame(tick);if(!window.PrayQuiet.active)return;if(!prev){prev=n;return;}var dt=(n-prev)/1000;if(dt<.030)return;prev=n;dt=Math.min(.12,dt);step(dt);if(gl&&vis&&G.frog){size();paint(M.t,look());}}
+function tick(n){requestAnimationFrame(tick);if(document.hidden)return;if(!prev){prev=n;return;}var dt=(n-prev)/1000;if(dt<.030)return;prev=n;dt=Math.min(.12,dt);step(dt);if(gl&&vis&&G.frog){size();paint(M.t,look());}}
 window.__tune={M:M,V:V,FL:FL,step:step,paint:function(t){size();paint(t,look());},begin:begin,audio:function(){return A;}};
 if(gl){try{setup();size();Promise.all([pic('./media/frog.webp','frog'),pic('./media/pad.webp','pad'),load(0)]).then(function(){requestAnimationFrame(tick);});}catch(e){gl=null;console.error(e);requestAnimationFrame(tick);}}else requestAnimationFrame(tick);
 })();

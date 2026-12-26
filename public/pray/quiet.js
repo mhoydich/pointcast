@@ -1,5 +1,6 @@
 /* Local room lifecycle. Loaded before room scripts; normal foreground callbacks
-   are unchanged. A hidden/restored document stays asleep until a real gesture.
+   are unchanged. A room that was making sound stays asleep until a real gesture;
+   one that was silent (or was opened in a background tab) wakes when it is seen.
    Timer exemptions below are reserved for a visitor's closing sitting bell. */
 (function () {
   'use strict';
@@ -17,6 +18,7 @@
   const quiet = window.PrayQuiet = {
     get active() { return active; },
     onSleep(fn) { listeners.add(fn); },
+    picksUp: false, // a sit: the clock should be right the moment you look back
     interval, timeout,
     closingBell(fn) { bell = true; try { fn(); } finally { bell = false; } }
   };
@@ -77,6 +79,15 @@
   }
   function wake(e) {
     if (active || document.hidden || !e.isTrusted) return;
+    rouse();
+  }
+  // Nothing audible was interrupted, so nothing audible can start by itself.
+  function seen() {
+    if (active || document.hidden) return;
+    if (!quiet.picksUp && (sounding.size || [...media].some(m => !m.muted))) return;
+    rouse();
+  }
+  function rouse() {
     active = true;
     document.documentElement.removeAttribute('data-pray-asleep');
     sounding.forEach(c => { c.closingBell = false; if (c.state !== 'closed') c.resume().catch(() => {}); }); sounding.clear();
@@ -86,7 +97,8 @@
     const pending = [...deferred.values()]; deferred.clear(); pending.forEach(fn => window.setTimeout(fn, 0));
     document.dispatchEvent(new Event('pray:visibility'));
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else seen(); });
+  window.addEventListener('pageshow', seen);
   window.addEventListener('pagehide', sleep);
   ['pointerdown', 'keydown', 'click', 'touchend'].forEach(type => document.addEventListener(type, wake, true));
   // Catch late media play promises/autoplay while dormant as well.

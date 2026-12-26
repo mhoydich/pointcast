@@ -18,46 +18,7 @@ function harness(){
  w.window=w;vm.runInNewContext(read('quiet.js'),w);
  return {w,document,animation,media,frames(){const fs=[...nativeFrames.values()];nativeFrames.clear();fs.forEach(f=>f(100))},timers(){for(const [k,t] of [...timers]){if(!t.repeat)timers.delete(k);t.fn()}},hide(){document.hidden=true;document.fire('visibilitychange')},show(){document.hidden=false;document.fire('visibilitychange');w.fire('pageshow',{persisted:true})},touch(){document.fire('pointerdown',{isTrusted:true})}};
 }
-const rooms=[
-  "108/index.html",
-  "beads/index.html",
-  "bell/index.html",
-  "breath/index.html",
-  "candles/index.html",
-  "chimes/index.html",
-  "drum-line/index.html",
-  "eighty-four/index.html",
-  "films/index.html",
-  "fire/index.html",
-  "flame/index.html",
-  "giant-flame/index.html",
-  "gong/index.html",
-  "good-fortune/collection/index.html",
-  "good-fortune/index.html",
-  "hum/index.html",
-  "index.html",
-  "lanterns/index.html",
-  "lobby/index.html",
-  "moon/index.html",
-  "open/index.html",
-  "places/index.html",
-  "pocket-prayers/index.html",
-  "sea-glass/index.html",
-  "seven/ask/index.html",
-  "seven/give/index.html",
-  "seven/let-go/index.html",
-  "seven/look/index.html",
-  "seven/mend/index.html",
-  "seven/wait/index.html",
-  "seven/write/index.html",
-  "sit/index.html",
-  "sky-mint/index.html",
-  "sun-chimes/index.html",
-  "sun/index.html",
-  "town-blessings/index.html",
-  "tune-up/index.html",
-  "vapors/index.html"
-];
+const rooms=["breath/index.html", "drum-line/index.html", "films/index.html", "gong/index.html", "hum/index.html", "lanterns/index.html", "sit/index.html"];
 for(const room of rooms)test(room+': early lifecycle guard silences sound, RAF, timers and animations until a trusted gesture',async()=>{
  const html=read(room);assert.ok(html.indexOf('quiet.js')>=0 && html.indexOf('quiet.js')<html.indexOf('<body'));
  assert.equal((html.match(/quiet\.js/g)||[]).length,1);
@@ -79,7 +40,7 @@ test('closing bell alone can resume while hidden; cancellation and normal timers
  h.show();assert.equal(normal.state,'suspended');h.touch();h.timers();assert.equal(rung,1);
 });
 export {harness};
-test('Eighty-Four detached reel media pauses and a late play cannot wake it',async()=>{
+test('detached media pauses and a late play cannot wake it',async()=>{
  const h=harness(),v=new h.w.HTMLMediaElement();await v.play();assert.equal(v.paused,false);
  h.hide();assert.equal(v.paused,true);await v.play();assert.equal(v.paused,true);
  h.show();assert.equal(v.paused,true);h.touch();assert.equal(v.paused,false);
@@ -88,4 +49,17 @@ test('a second hide during wake does not lose deferred callbacks or duplicate RA
  const h=harness();let called=0,drawn=0;h.w.setTimeout(()=>called++,1);h.w.requestAnimationFrame(()=>drawn++);
  h.hide();h.timers();h.show();h.touch();h.hide();h.timers();h.frames();assert.equal(called,0);assert.equal(drawn,0);
  h.show();h.touch();h.timers();h.frames();assert.equal(called,1);assert.equal(drawn,1);
+});
+
+test('a room opened in a background tab, or one that was silent, wakes when it is seen',()=>{
+ const h=harness();h.media.paused=true;let drawn=0;function draw(){drawn++;h.w.requestAnimationFrame(draw)}h.w.requestAnimationFrame(draw);
+ h.frames();assert.equal(drawn,1);h.hide();h.frames();assert.equal(drawn,1);
+ h.show();assert.equal(h.w.PrayQuiet.active,true);h.frames();assert.equal(drawn,2);
+});
+test('rooms without the guard still poll by visibility',()=>{
+ assert.match(read('sound-rooms.js'),/window\.PrayQuiet \? window\.PrayQuiet\.active : document\.visibilityState/);
+});
+test('a sit picks up by itself when you look back at it',()=>{
+ const h=harness();h.w.PrayQuiet.picksUp=true;new h.w.AudioContext();h.hide();assert.equal(h.w.PrayQuiet.active,false);h.show();assert.equal(h.w.PrayQuiet.active,true);
+ assert.match(read('sit/index.html'),/PrayQuiet\.picksUp=true/);
 });

@@ -183,7 +183,7 @@
   });
   function sleep(){finish(true);silence();}
   window.addEventListener('blur',()=>finish(true));
-  document.addEventListener('pray:visibility',()=>{if(!window.PrayQuiet.active)sleep();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)sleep();});
   window.addEventListener('pagehide',e=>{sleep();if(!e.persisted)score?.destroy();});
 
   // Compose a keepsake locally, preserving the original plate and matching

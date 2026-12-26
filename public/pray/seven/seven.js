@@ -55,7 +55,7 @@ export async function open(id, make, words) {
   const canvas = $('view'), line = $('line'), acts = $('acts'), body = document.body, qs = new URLSearchParams(location.search);
   const calmQ = matchMedia('(prefers-reduced-motion: reduce)');
   const still = qs.has('still'); if (still) body.classList.add('still'); // pictures and tests: nothing moves until seven.step() says so
-  let frameId = 0, scene = null, quality = 1, last = 0, running = false, frames = 0, lineTimer = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0;
+  let scene = null, quality = 1, last = 0, running = false, frames = 0, lineTimer = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0;
 
   const plain = (why) => { dead = true; body.classList.add('plain'); body.dataset.why = why; line.textContent = words.without || 'This one needs a newer browser. The idea still works without it.'; acts.replaceChildren(); $('about').hidden = false; };
   const gl = qs.has('plain') ? null : canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
@@ -95,7 +95,7 @@ export async function open(id, make, words) {
     buzz(ms = 12) { if (!S.calm) try { navigator.vibrate?.(ms); } catch { /* not this phone */ } },
     async awake(on) {
       wantAwake = on;
-      try { if (on && !lock && window.PrayQuiet.active) { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => { lock = null; }); } else if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; }
+      try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => { lock = null; }); } else if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; }
     },
     track(k, v) { canvas.dataset[k] = v; },
     // Hand somebody a link: the phone's own share sheet, or the clipboard. Resolves 'shared', 'copied', 'closed' or 'failed'.
@@ -129,7 +129,7 @@ export async function open(id, make, words) {
     if (audio && audio.state !== 'running') audio.resume().catch(() => {});
   }
   const label = () => { const off = kept() === 'off'; $('sound').textContent = off ? 'Sound is off' : 'Sound is on'; $('sound').setAttribute('aria-pressed', String(!off)); };
-  for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, () => { if (audio && audio.state !== 'running' && window.PrayQuiet.active) wake(); }, { capture: true, passive: true }); // whichever of these the phone counts as a real touch
+  for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, () => { if (audio && audio.state !== 'running' && !document.hidden) wake(); }, { capture: true, passive: true }); // whichever of these the phone counts as a real touch
   $('sound').addEventListener('click', () => { keep(kept() === 'off' ? 'on' : 'off'); wake(); label(); S.sound?.master.gain.setTargetAtTime(kept() === 'off' ? 0 : 1, S.sound.t, .08); });
   label();
 
@@ -164,12 +164,12 @@ export async function open(id, make, words) {
     if (quality <= .5) { fixed = true; return; } before = mean; quality = Math.max(.5, quality * .8); measure();
   }
   function frame(ms) {
-    if (!running) return; frameId = requestAnimationFrame(frame);
+    if (!running) return; requestAnimationFrame(frame);
     const real = (ms - last) / 1000; last = ms; if (real <= 0 || real > .5) return;
     const dt = Math.min(real, .05); clock += dt; frames++; scene.update(dt, clock); scene.draw(); pace(real);
   }
-  const go = () => { if (running || still || dead) return; running = true; last = performance.now(); frameId = requestAnimationFrame(frame); };
-  document.addEventListener('pray:visibility', () => { if (!window.PrayQuiet.active) { cancelAnimationFrame(frameId); running = false; audio?.suspend?.().catch(() => {}); scene?.away?.(true); } else { audio?.resume?.().catch(() => {}); scene?.away?.(false); if (wantAwake) S.awake(true); go(); } });
+  const go = () => { if (running || still || dead) return; running = true; last = performance.now(); requestAnimationFrame(frame); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { running = false; audio?.suspend?.().catch(() => {}); scene?.away?.(true); } else { audio?.resume?.().catch(() => {}); scene?.away?.(false); if (wantAwake) S.awake(true); go(); } });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); running = false; }); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   measure();

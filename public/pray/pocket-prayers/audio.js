@@ -147,7 +147,7 @@
     }, 48);
   }
   function resume() {
-    if (!ctx || !enabled || !window.PrayQuiet.active) return false;
+    if (!ctx || !enabled || document.hidden) return false;
     if (ctx.state !== 'running' && ctx.resume) ctx.resume().catch(()=>{});
     if (!bus) bus = mix();
     return true;
@@ -224,6 +224,6 @@
     }),
     paper: cue(t=>{breeze(t,-.28,.12,1.81,.047,.26);breeze(t+.068,.25,.095,1.5,.11,.29);key(74,t+.16,.11,.076,1.44);})
   });
-  document.addEventListener('pray:visibility',()=>{if(!window.PrayQuiet.active)rest();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)rest();});
   window.addEventListener('pagehide',rest);
 })();

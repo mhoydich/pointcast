@@ -91,7 +91,7 @@
     sky.fill();
   }
   function frame(t) {
-    if(!window.PrayQuiet.active || motion.matches) { raf=0;return; }
+    if(document.hidden || motion.matches) { raf=0;return; }
     raf=requestAnimationFrame(frame);
     if(t-last<(sparks.length?16:40))return;
     last=t;
@@ -112,11 +112,11 @@
   }
   function wake() {
     if (motion.matches) sky.clearRect(0,0,field.width,field.height);
-    else if (!raf && window.PrayQuiet.active) raf=requestAnimationFrame(frame);
+    else if (!raf && !document.hidden) raf=requestAnimationFrame(frame);
   }
   motion.addEventListener?.('change',wake);
-  document.addEventListener('pray:visibility',()=>{
-    if (!window.PrayQuiet.active) {interrupted = true;sound('finish');body.classList.remove('sounding');}
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) {interrupted = true;sound('finish');body.classList.remove('sounding');}
     else wake();
   });
   wake();
