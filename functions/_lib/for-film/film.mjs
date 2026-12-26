@@ -28,6 +28,8 @@ export const forFilm = (c) => {
   const { id, words, song, tune, way, sky, weather, ask, mark, both, sides, sings, slug } = c, pair = sides ? [`${id}-${c.answers[0][0]}`, `${id}-${c.answers[1][0]}`] : null;
   return { id, words, song, tune, way, sky, weather, noun: nounOf(pair ? pair[1] : c.cast || id), ...(pair && { host: nounOf(pair[0]), sides }), ...((ask || both) && { ask, mark, both, sings, slug, answers: c.kind === 'answer' ? c.answers.map((r) => [r, said(DECK[r])]) : c.answers }) };
 };
+/** a video goes through one room, whichever the letters land on, so two people don't get the same one */
+export const roomFor = (say, name) => { const way = DECK[say].way; return way[[...`${say}.${name}`].reduce((n, c) => n + c.codePointAt(0), 0) % way.length]; };
 /** about how long it runs */
 export const long = (c) => (c.way.length < 2 ? 'fifteen seconds' : c.way.length < 4 ? 'forty seconds' : 'one minute');
 /** JSON that is safe inside a script tag */
@@ -44,7 +46,7 @@ const plain = (s) => { try { return decodeURIComponent(s); } catch { return ''; 
 /** /for/mom_&_dad?say=christmas&from=alex, and the same for its picture at /og/for/mom_&_dad.png?from=alex. a is an answer, to a card that asks */
 export function readFilm(href) {
   const url = new URL(href), parts = url.pathname.replace(/^(\/og)?\/for(?=\/|$)/, '').replace(/\.png$/, '').split('/').filter(Boolean), q = url.searchParams, say = isCard(q.get('say')) ? q.get('say') : 'night', a = q.get('a');
-  return { name: nameOr(plain(parts[0] ?? '').replace(/_/g, ' '), 'someone'), from: nameOr(q.get('from'), ''), say, ...(a && answering(say, a) && { a }), box: readBox(q.get('box')), deep: parts.length > 1 };
+  return { name: nameOr(plain(parts[0] ?? '').replace(/_/g, ' '), 'someone'), from: nameOr(q.get('from'), ''), say, ...(a && answering(say, a) && { a }), box: readBox(q.get('box')), deep: parts.length > 1, ...(q.has('reel') && { reel: true }) };
 }
 /** /icebreakers/cake-or-pie, the same question for nobody in particular. ?a=pie&from=sam is somebody's answer to it. for= is who the page of questions is asking */
 const SLUGS = new Map(IDS.filter((id) => DECK[id].ask).map((id) => [DECK[id].slug, id]));
@@ -87,12 +89,13 @@ export function page(film) {
   const about = view.ask ? `${whole} ${view.answers.length ? `then tap your answer${from ? `, and one goes back to ${from}` : ' and send it back'}.` : `then go tell ${from || 'somebody'}.`}` : view.both ? `${from ? `from ${from}. ` : ''}${whole} ${from && name ? 'the tune is both your names.' : ''}`.trim() : duet ? `${whole} each name is a tune, and they end up singing together.` : name ? `${whole} the letters of the name are the tune.` : 'type a name, or two. the letters become the tune of a one-minute film, and you text them the link.';
   const link = SITE + (solo ? askPath({ from, say, a }) : filmPath({ name, from, say, a })), picture = solo ? `${SITE}/og${askPath({ from, say, a }).replace(/(?=\?|$)/, '.png')}` : `${SITE}/og/for/${slug(name || 'someone')}.png${name ? `?${new URLSearchParams({ say, ...(a && { a }), ...(from && { from }) })}` : ''}`; // the card picks who floats beside him, so the picture needs it
   const tag = (key, value) => `<meta ${key.startsWith('og:') ? 'property' : 'name'}="${key}" content="${esc(value)}">`, moves = solo && view.ask && !a && !from ? playsInMessage(say, SITE) : null, cards = Object.fromEntries((solo || (name && box) || view.kind === 'answer' ? [say] : [...new Set([say, ...QUICK])]).map((id) => [id, forFilm(id === say ? view : DECK[id])]));
+  if (film.reel) cards[say].way = [roomFor(say, name)];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title>${tag('description', about)}${tag('theme-color', '#141b2c')}${tag('referrer', 'no-referrer')}${name || (solo && (a || from)) ? tag('robots', 'noindex') : `<link rel="canonical" href="${SITE}${solo ? askPath({ say }) : '/for/'}">`}
 ${tag('og:type', 'website')}${tag('og:site_name', 'PointCast')}${tag('og:title', title)}${tag('og:description', about)}${tag('og:url', link)}${moves ? moves.still + moves.video : `${tag('og:image', picture)}${tag('og:image:width', '1200')}${tag('og:image:height', '630')}`}${tag('og:image:alt', view.sides ? `${title} Two little Nouns side by side: ${view.who}.` : `${title}. A little Noun with a coffee mug for a head${name || solo ? `, beside ${view.who}` : ' floats in the night'}.`)}${tag('twitter:card', 'summary_large_image')}${tag('twitter:image', picture)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/weightless/jost.css"><link rel="stylesheet" href="/weightless/film.css"></head>
 <body data-mode="${name || solo ? 'open' : 'make'}" data-for="${esc(name)}" data-by="${esc(from)}" data-say="${say}"${name && box ? ` data-box="${esc(boxPath({ name, from, box }))}"` : ''}>
-${body({ ...film, box: name && box }, view)}<script type="application/json" id="cards">${inScript(cards)}</script><script src="/weightless/film.js"></script></body></html>`;
+${body({ ...film, box: name && box }, view)}<script type="application/json" id="cards">${inScript(cards)}</script>${film.reel ? '<script src="/weightless/reel.js"></script>' : ''}<script src="/weightless/film.js"></script></body></html>`;
 }
 
 /* ---- the picture. Jost has Latin and Cyrillic letters; a name in any other alphabet is spelled right in the film, and the picture says "you" ---- */
