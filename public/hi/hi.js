@@ -99,7 +99,7 @@ let msg=list.slice(0,3).map(a=>a.querySelector('div[lang='+t+'] b').textContent)
 if(msg!==spoken.textContent)timer=setTimeout(()=>spoken.textContent=msg,700)
 }
 // these have no Spanish page of their own yet
-let same=/^(for|cards|clips|clips-for|painted|midnights|newyear|everybody|icebreakers|sign|pass|answers)$/
+let same=/^(for|cards|clips|clips-for|icebreakers|sign|pass)$/
 function set(){
 for(let a of all){let x=a.firstElementChild,p='/'+id(a).replace('-','/')+'/';if(!same.test(id(a)))x.setAttribute('href',(es?'/es':'')+p)}
 cards=new WeakMap

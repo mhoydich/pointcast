@@ -52,8 +52,11 @@ test('sixty toasts, all different, each to something small', async () => {
   const all = (await read('clink/clink.js')).match(/const toasts=`([^`]+)`/)[1].split('\n'); assert.equal(all.length, 60); assert.equal(new Set(all).size, 60); for (const t of all) assert.ok(`to ${t}`.length <= 80 && t === t.toLowerCase() && t.endsWith('.'), t);
 });
 test('midnight is right in every place on the list, worked out a second way', async () => {
-  const js = await read('newyear/midnight.js'), table = js.match(/for \(const line of `([^`]+)`/)[1].split('\n').map((l) => l.split('|')), midnight = new Function(`const cache = new Map(); ${js.match(/function midnight\(zone,year\) \{[\s\S]*?\n\}\n/)[0]} return midnight;`)(); assert.ok(table.reduce((n, [, ...p]) => n + p.length, 0) > 150);
+  const js = await read('newyear/midnight.js'), table = js.match(/for \(const line of `([^`]+)`/)[1].split('\n').map((l) => l.split('|')), known = js.match(/const lately=(\{.*\})\n/)[1], lately = JSON.parse(known.replaceAll("'", '"')), midnight = new Function(`const local = 'here', cache = new Map(), lately = ${known}; ${js.match(/function midnight\(zone,year\) \{[\s\S]*?\n\}\n/)[0]} return midnight;`)(); assert.ok(table.reduce((n, [, ...p]) => n + p.length, 0) > 270);
+  // places that changed their clocks in 2026, and a few before: whatever this computer or a phone still believes. tzdata 2026f
+  for (const [zone, hours] of [['America/Vancouver', -7], ['America/Edmonton', -6], ['America/Winnipeg', -5], ['America/Havana', -4], ['Africa/Casablanca', 0]]) assert.equal(midnight(zone, 2027), Date.UTC(2027, 0, 1, -hours), zone);
   for (const year of [2027, 2028]) for (const [zone] of table) {
+    if (year === 2027 && zone in lately) continue;
     const t = midnight(zone, year), offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }).formatToParts(t).find((p) => p.type === 'timeZoneName').value.match(/GMT(?:([+-])(\d\d):(\d\d))?/), minutes = offset[1] ? (offset[1] === '-' ? -1 : 1) * (offset[2] * 60 + +offset[3]) : 0; assert.equal(t, Date.UTC(year, 0, 1) - minutes * 60000, zone);
   }
   const la = (zone) => new Date(midnight(zone, 2027)).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, ' '); assert.deepEqual(['America/New_York', 'Pacific/Auckland', 'Pacific/Honolulu', 'Asia/Kathmandu'].map(la), ['Thu 9:00 PM', 'Thu 3:00 AM', 'Fri 2:00 AM', 'Thu 10:15 AM']);
@@ -100,15 +103,15 @@ test('the calendar has its twelve paintings, one size for a phone and one for pa
   for (let m = 1; m <= 12; m++) for (const [dir, least, most] of [['', 4e5, 9e5], ['s/', 1e5, 3e5]]) { const { length } = await readFile(new URL(`../public/calendar/${dir}${String(m).padStart(2, '0')}.jpg`, import.meta.url)); assert.ok(length > least && length < most, `${dir}${m} ${length}`); }
 });
 test('the Spanish ones: a page for every present, the same script underneath, and each language leads to the other', async (t) => {
-  const raw = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8'), words = JSON.parse(await raw('scripts/es-presents/words.json')), made = JSON.parse(await read('es/made-from.json')), all = [...GIFTS, 'ourstreet'], ids = (s) => [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), count = (s, c) => s.split(c).length;
+  const raw = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8'), words = JSON.parse(await raw('scripts/es-presents/words.json')), made = JSON.parse(await read('es/made-from.json')), ALONE = { painted: 'painted', midnights: 'midnights', newyear: 'midnight', everybody: 'everybody', answers: 'answers' }, all = [...GIFTS, 'ourstreet', ...Object.keys(ALONE)], ids = (s) => [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), count = (s, c) => s.split(c).length;
   assert.deepEqual(Object.keys(words.pages).sort(), all.toSorted()); assert.ok(isStandaloneStaticRoom('/es/noodles/you/'));
   for (const g of all) {
-    const [en, enYou, enJs, es, esYou, esJs] = await Promise.all([`${g}/index.html`, `${g}/you/index.html`, `${g}/${g}.js`, `es/${g}/index.html`, `es/${g}/you/index.html`, `es/${g}/${g}.js`].map(read));
+    const file = ALONE[g] || g, [en, enYou, enJs, es, esYou, esJs] = await Promise.all([`${g}/index.html`, `${g}/you/index.html`, `${g}/${file}.js`, `es/${g}/index.html`, `es/${g}/you/index.html`, `es/${g}/${file}.js`].map((f) => (ALONE[g] && f.includes('/you/') ? '' : read(f))));
     assert.ok(en.includes(`hreflang="es" href="https://pointcast.xyz/es/${g}/"`) && es.includes(`hreflang="en" href="https://pointcast.xyz/${g}/"`) && es.includes(`rel="canonical" href="https://pointcast.xyz/es/${g}/"`), g);
-    for (const [a, b] of [[en, es], [enYou, esYou]]) { assert.match(b, /<html lang="es"/); assert.deepEqual(ids(b), ids(a), g); assert.ok(b.includes('href="/hi/#es"') && b.includes(`href="/${g}/${g}.css"`), g); assert.ok(b.indexOf('/es/gift.js') > 0 && b.indexOf('/es/gift.js') < b.indexOf(`/es/${g}/${g}.js`), g); }
-    assert.match(esYou, /noindex/); assert.doesNotMatch(es, /noindex/);
+    for (const [a, b] of ALONE[g] ? [[en, es]] : [[en, es], [enYou, esYou]]) { assert.match(b, /<html lang="es"/); assert.deepEqual(ids(b), ids(a), g); assert.ok(b.includes('href="/hi/#es"') && b.includes(`href="/${g}/${file}.css"`), g); assert.ok(b.includes(`src="/es/${g}/${file}.js"`) && (g === 'newyear' || b.indexOf('/es/gift.js') > 0 && b.indexOf('/es/gift.js') < b.indexOf(`/es/${g}/${file}.js`)), g); }
+    if (!ALONE[g]) assert.match(esYou, /noindex/); assert.doesNotMatch(es, /noindex/);
     // only the words are different: as many lines and as many semicolons as the English one, a way back to its own address, and still nothing leaves
-    for (const c of ['\n', ';']) assert.equal(count(esJs, c), count(enJs, c), g); assert.ok(esJs.includes(`location.origin+'/es/${g}/`) || g === 'drawers', g); assert.doesNotMatch(esJs, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie/, g);
+    for (const c of ['\n', ';']) assert.equal(count(esJs, c), count(enJs, c), g); assert.ok(esJs.includes(`location.origin+'/es/${g}/`) || g === 'drawers' || ALONE[g], g); const sends = /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie/g; assert.deepEqual(esJs.match(sends), enJs.match(sends), g); if (!ALONE[g]) assert.doesNotMatch(esJs, sends, g);
     const now = createHash('sha256').update(en + enYou + enJs).digest('hex').slice(0, 16); if (now !== made[g]) t.diagnostic(`/${g}/ has changed since its Spanish copy was made. node scripts/es-presents/build.mjs ${g} makes it again.`);
   }
   // the shared file does the same in both
