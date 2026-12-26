@@ -21,3 +21,10 @@ Added Dec 25, for the questions, the videos and pass it on:
 - `strip.py` films the short ones as a strip. `passlook.py`, `passflow.py` and `passsizes.py` do the same for /pass/: with 1, 3 and 7 names, from one name to three, and on five screens.
 - `sing.py` takes a whole address now, like `/pass/alex/sam`, not only a card.
 - `tapname.py https://pointcast.xyz` puts a finger on "your name" and checks the box gets it. `keyb.py` shrinks the screen the way a phone's keyboard can. `passend.py` shows a finished song on four screens.
+
+Added in the evening, for the card everybody signs and the plans:
+
+- `signflow.py chrome` (or `safari`, and an address for the live site) has a whole signed card with real taps: start one, sign it, pass it, sign it, finish it, open it, say thank you.
+- `signsizes.py` and `signodd.py` do it on five screens, with a keyboard up, with 1 to 12 names, and with awkward names. `signdark.py` does the cards with a night sky.
+- `plans.py` plays the plans to their ends. `asksizes.py` and `asksizes2.py` check every question's buttons fit, down to 320 by 568.
+- `shelves.py`, `clipsnew.py` and `whose.py` look at the icebreakers page, the videos page and its finder.
