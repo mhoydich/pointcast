@@ -20,12 +20,13 @@ function makeSound(ctx) {
     get t() { return ctx.currentTime; },
     // The room you are in. seconds: how long it rings; dark 0..1: how fast the top dies; pre: distance to the walls.
     room({ seconds = 3, dark = .6, pre = .012, level = .7 } = {}) {
-      const rate = ctx.sampleRate, n = Math.floor(rate * (seconds + pre)), ir = ctx.createBuffer(2, n, rate), p0 = Math.floor(pre * rate);
+      const rate = ctx.sampleRate, n = Math.floor(rate * (seconds + pre)), ir = ctx.createBuffer(2, n, rate), p0 = Math.floor(pre * rate), both = new Float32Array(n), low = 1 - Math.exp(-2 * Math.PI * 320 / rate);
+      for (let i = p0; i < n; i++) both[i] = rnd(); // the low end is the same on both sides, or a long low note leans to one of them
       for (let c = 0; c < 2; c++) {
-        const b = ir.getChannelData(c); let lp = 0, e = 0;
+        const b = ir.getChannelData(c); let lp = 0, e = 0, m = 0, own = 0;
         for (let i = p0; i < n; i++) {
-          const x = (i - p0) / (n - p0), a = Math.exp(-6.9 * x), k = clamp(1 - dark * Math.min(1, .35 + x * 1.6), .02, 1);
-          lp += (rnd() - lp) * k; b[i] = lp * a * Math.min(1, (i - p0) / (rate * .008)); e += b[i] * b[i];
+          const x = (i - p0) / (n - p0), a = Math.exp(-6.9 * x), k = clamp(1 - dark * Math.min(1, .35 + x * 1.6), .02, 1), r = rnd(); m += (both[i] - m) * low; own += (r - own) * low;
+          lp += (r - own + m - lp) * k; b[i] = lp * a * Math.min(1, (i - p0) / (rate * .008)); e += b[i] * b[i];
         }
         const g = 1 / Math.sqrt(e || 1); for (let i = 0; i < n; i++) b[i] *= g;
       }
@@ -128,6 +129,7 @@ export async function open(id, make, words) {
     if (audio && audio.state !== 'running') audio.resume().catch(() => {});
   }
   const label = () => { const off = kept() === 'off'; $('sound').textContent = off ? 'Sound is off' : 'Sound is on'; $('sound').setAttribute('aria-pressed', String(!off)); };
+  for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, () => { if (audio && audio.state !== 'running' && !document.hidden) wake(); }, { capture: true, passive: true }); // whichever of these the phone counts as a real touch
   $('sound').addEventListener('click', () => { keep(kept() === 'off' ? 'on' : 'off'); wake(); label(); S.sound?.master.gain.setTargetAtTime(kept() === 'off' ? 0 : 1, S.sound.t, .08); });
   label();
 
