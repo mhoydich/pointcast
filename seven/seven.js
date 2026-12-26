@@ -97,6 +97,11 @@ export async function open(id, make, words) {
       try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => { lock = null; }); } else if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; }
     },
     track(k, v) { canvas.dataset[k] = v; },
+    // Hand somebody a link: the phone's own share sheet, or the clipboard. Resolves 'shared', 'copied', 'closed' or 'failed'.
+    async send({ title, text, url }) {
+      if (matchMedia('(pointer: coarse)').matches && navigator.share) try { await navigator.share({ title, text, url }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'closed'; }
+      try { await navigator.clipboard.writeText(text ? text + ' ' + url : url); return 'copied'; } catch { return 'failed'; }
+    },
     // A picture of what is on the screen, to keep or send.
     async keep(name = id) {
       scene.draw(); const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', .92)); if (!blob) return 'failed';
