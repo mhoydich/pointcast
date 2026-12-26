@@ -13,3 +13,5 @@ A 33 second vertical short about pointcast.xyz/for, made on Dec 25, 2026. It's i
 It films the live page's own film.js, a copy of which is in short/live/, with the clock stepped one frame at a time. Olivia, Noah, Mateo, then mom and dad.
 
 To rebuild: point the paths at the top of build.py and in render.py at your copy, then run sound.py, build.py, and render.py START END out.mp4. levels.json is how loud the finished sound is in each frame, which is what makes the picture move with it.
+
+`deck/` has the tools for the cards, the questions and pass it on, and `clips/` makes a card into a video file.

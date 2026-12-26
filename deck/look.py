@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 SRC=open('/home/claude/pointcast/public/weightless/film.js',encoding='utf-8').read()
 def hook():
     s=SRC.replace("const clock = () => audio.ctx && !wall ? audio.ctx.currentTime : performance.now() / 1000;","const clock = () => (audio.ctx && !wall ? audio.ctx.currentTime : performance.now() / 1000) + (window.__skip || 0);")
-    assert s!=SRC; i=s.rindex('})();'); return s[:i]+"window.__f={get CARD(){return CARD},get ACTS(){return ACTS},get R(){return R},t:()=>clock()-zero,compose,readTune,get card(){return card},audio};\n"+s[i:]
+    assert s!=SRC; i=s.rindex('})();'); return s[:i]+"window.__f={singing,get quick(){return quick},get S(){return SUN},get CARD(){return CARD},get ACTS(){return ACTS},get R(){return R},t:()=>clock()-zero,compose,readTune,get card(){return card},audio};\n"+s[i:]
 def browser(p,engine='chrome'):
     return p.webkit.launch() if engine=='safari' else p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required','--mute-audio'])
 def open_film(b,path,size,scale=1,errs=None):

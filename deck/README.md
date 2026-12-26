@@ -13,3 +13,10 @@ After changing a card:
 7. `python3 flow.py chrome` and `python3 flow.py safari` walk from the rack to a box to a film and back.
 
 Then `node --test tests/for-film.test.mjs` on main.
+
+Added Dec 25, for the questions, the videos and pass it on:
+
+- `askflow.py chrome` (or `safari`) has a whole conversation: a question, an answer, what you say to that, the next question.
+- `askpage.py`, `clipslook.py` use pointcast.xyz/icebreakers/ and /clips/ on a phone, a small phone and a laptop.
+- `strip.py` films the short ones as a strip. `passlook.py`, `passflow.py` and `passsizes.py` do the same for /pass/: with 1, 3 and 7 names, from one name to three, and on five screens.
+- `sing.py` takes a whole address now, like `/pass/alex/sam`, not only a card.
