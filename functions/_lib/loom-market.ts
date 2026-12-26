@@ -40,8 +40,9 @@ export async function agentWalletsByAddress(env: MarketEnv): Promise<Map<string,
 
 async function tokenMeta(fa2: string, tokenId: string | number): Promise<Record<string, string> | null> {
   try {
-    const rows = await tzkt<Array<{ metadata?: Record<string, string> }>>(`/tokens?contract=${fa2}&tokenId=${tokenId}&select=metadata&limit=1`, 2500);
-    return rows?.[0]?.metadata ?? null;
+    // With a single select field TzKT returns the values themselves: [{ name, ... }], not [{ metadata }].
+    const rows = await tzkt<Array<Record<string, string> | null>>(`/tokens?contract=${fa2}&tokenId=${tokenId}&select=metadata&limit=1`, 2500);
+    return rows?.[0] ?? null;
   } catch {
     return null;
   }
