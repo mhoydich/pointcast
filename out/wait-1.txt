@@ -1,0 +1,781 @@
+import { program, SCREEN, quad, target, screen, GLSL } from '../seven.js';
+
+// Metres. The origin is on the earth beneath the seated eye.
+// Positive z goes into the passage. The two cameras share the same stones.
+const head = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+`;
+
+const room = `
+uniform vec4 camera;
+uniform vec4 lens;
+uniform vec4 sun;
+uniform vec3 warmth;
+uniform float eye;
+
+const float door = 14.0;
+const float sill = 1.84;
+const float crown = 2.06;
+const vec2 bowl = vec2(0.125, 2.68);
+
+vec3 sight(vec2 st) {
+    return vec3((st - lens.xy) * lens.zw, 1.0);
+}
+
+vec3 positionAt(vec2 st, float z) {
+    return camera.xyz + sight(st) * z;
+}
+
+float unpackZ(vec4 g) {
+    return 20.0 * (g.z + g.w / 255.0);
+}
+
+vec3 unpackN(vec2 e) {
+    vec2 f = e * 2.0 - 1.0;
+    vec3 v = vec3(f, 1.0 - abs(f.x) - abs(f.y));
+    if (v.z < 0.0)
+        v.xy = (1.0 - abs(v.yx)) * mix(vec2(-1.0), vec2(1.0), step(vec2(0.0), v.xy));
+    return v * inversesqrt(max(dot(v,v), 1e-8));
+}
+
+// Integral of a circular solar disc across a straight edge.
+// The cubic is within a few thousandths of the circular segment.
+float disc(float x) {
+    float u = clamp(x, -1.0, 1.0);
+    return 0.5 + u * (0.637 + u*u * (-0.108 - 0.029*u*u));
+}
+
+float aperture(vec3 p, float footprint) {
+    float d = max(door - p.z, 0.0);
+    vec2 q = vec2(p.x - sun.y*d, p.y + sun.x*d - 1.95);
+    vec2 r = vec2(0.00455, 0.00455 * (1.0 + sun.x*sun.x)) * d;
+    r = sqrt(r*r + vec2(footprint*footprint + 0.00000036));
+    vec2 a = (vec2(0.55, 0.11) - abs(q)) / r;
+    vec2 b = (vec2(0.55, 0.11) + abs(q)) / r;
+    return disc(a.x) * disc(a.y) * disc(b.x) * disc(b.y) * sun.z;
+}
+
+float basinRadius(vec2 p) {
+    vec2 q = (p - bowl) / vec2(0.635, 0.505);
+    return length(q);
+}
+
+// The near lip interrupts grazing rays once the hollow begins to fill.
+float lipShade(vec3 p) {
+    vec2 q = p.xz - bowl;
+    float x = q.x / 0.635;
+    float farLip = 0.505 * sqrt(max(0.0, 1.0 - x*x));
+    float run = farLip - q.y;
+    float h = p.y + max(run, 0.0) * sun.x;
+    float mask = (1.0 - smoothstep(0.91, 1.04, abs(x)))
+               * smoothstep(-0.015, 0.035, run);
+    return 1.0 - mask * (1.0 - smoothstep(0.064, 0.155, h));
+}
+`;
+
+const stoneVertex = head + `
+layout(location=0) in vec3 point;
+layout(location=1) in vec3 normalIn;
+layout(location=2) in vec3 properties;
+uniform vec4 camera;
+uniform vec4 lens;
+out vec3 world;
+out vec3 outward;
+out vec3 kind;
+
+void main() {
+    world = point;
+    outward = normalIn;
+    kind = properties;
+    vec3 v = point - camera.xyz;
+    vec2 xy = 2.0 * (v.xy / lens.zw + (lens.xy - 0.5) * v.z);
+    gl_Position = vec4(xy, 1.004008 * v.z - 0.08016, v.z);
+}
+`;
+
+const stoneFragment = head + GLSL + `
+in vec3 world;
+in vec3 outward;
+in vec3 kind;
+uniform vec4 camera;
+layout(location=0) out vec4 geometry;
+layout(location=1) out vec4 substance;
+
+vec2 packN(vec3 n) {
+    n /= max(abs(n.x) + abs(n.y) + abs(n.z), 1e-7);
+    if (n.z < 0.0)
+        n.xy = (1.0 - abs(n.yx)) * mix(vec2(-1.0), vec2(1.0), step(vec2(0.0), n.xy));
+    return n.xy * 0.5 + 0.5;
+}
+
+void main() {
+    vec3 p = world;
+    vec3 n = outward * inversesqrt(max(dot(outward,outward), 1e-8));
+    if (dot(n, camera.xyz - p) < 0.0) n = -n;
+    float id = kind.x;
+    float earth = 1.0 - step(0.5, kind.y);
+    float worn = smoothstep(1.5, 2.5, kind.y);
+    float underside = step(3.5, kind.y);
+    worn *= 1.0 - underside;
+
+    // Bedding runs through the stone, including its broken returns.
+    vec3 a = abs(n);
+    vec2 q = a.y > max(a.x,a.z) ? p.xz : (a.x > a.z ? p.zy : p.xy);
+    q += vec2(17.19, 31.71) * id;
+    float angle = (h11(id + 3.1) - 0.5) * 1.55;
+    float c = cos(angle), s = sin(angle);
+    q = mat2(c,s,-s,c) * q;
+    float size = max(length(dFdx(q)), length(dFdy(q)));
+    float broad = n2(q * 1.72);
+    float fold = n2(q * vec2(4.1, 7.6) + 2.0*broad);
+    vec2 bed = q + vec2(0.043,0.071) * (fold - 0.5);
+    float split = n2(bed * vec2(7.5, 28.0));
+    float flake = n2(bed * vec2(26.0, 74.0));
+    float grit = n2(q * 157.0);
+    float grain = n2(q * 364.0);
+    float fine = 1.0 - smoothstep(0.0014, 0.006, size);
+    float middle = 1.0 - smoothstep(0.006, 0.025, size);
+
+    float line = abs(n2(bed * vec2(2.7, 5.3) + 8.1) - 0.49);
+    float quartz = (1.0 - smoothstep(0.003, 0.012 + 1.5*size, line))
+                 * smoothstep(0.49, 0.76, broad) * (1.0 - earth);
+    float cleavage = abs(split - 0.46);
+    float ridge = smoothstep(0.015, 0.095, cleavage);
+    float pit = smoothstep(0.68, 0.91, grit) * fine;
+    float height = 0.013*fold + 0.0058*split + 0.0018*ridge
+                 + middle * (0.0027*flake + 0.00065*grit)
+                 + fine * (0.00029*grain - 0.0006*pit);
+    height *= mix(1.0, 0.26, worn);
+    height = mix(height, 0.006*fold + 0.002*flake*middle
+                      + 0.0012*grit*middle + 0.0005*grain*fine, earth);
+
+    // A few parallel cuts survive inside the dressed lip.
+    vec2 b = p.xz - vec2(0.125,2.68);
+    vec2 cut = mat2(0.914,0.406,-0.406,0.914) * b;
+    float marks = 0.0;
+    for (int i=0; i<4; ++i) {
+        float j = float(i);
+        float dist = abs(cut.y + 0.195 - j*0.0267
+                       + cut.x*(0.037 + j*0.013) + 0.0011*(grit-0.5));
+        marks += (1.0 - smoothstep(0.0005, 0.0022 + size, dist))
+               * (1.0 - smoothstep(0.10, 0.16, abs(cut.x + 0.19 - j*0.017)));
+    }
+    marks *= worn;
+    height -= 0.0011*marks;
+
+    // Surface gradient in metres, independent of camera distance.
+    vec3 dx = dFdx(p), dy = dFdy(p);
+    vec3 r1 = cross(dy,n), r2 = cross(n,dx);
+    float det = dot(dx,r1);
+    vec3 grad = (dFdx(height)*r1 + dFdy(height)*r2)
+              * sign(det) / max(abs(det), 1e-10);
+    grad *= inversesqrt(1.0 + dot(grad,grad)*1.9);
+    n = normalize(n - grad);
+
+    float damp = (1.0 - smoothstep(0.025, 0.53, p.y + 0.16*(fold-0.5)))
+               * (1.0 - earth) * (1.0 - worn);
+    float value = 0.68 + 0.33*broad + 0.19*(fold-0.5)
+                + 0.21*(split-0.5) + 0.19*(flake-0.5)*middle
+                + 0.23*(grit-0.5)*fine + 0.13*(grain-0.5)*fine
+                - 0.15*pit + 0.38*quartz - 0.14*marks;
+    float brown = clamp(0.64*h11(id+0.72) + 0.5*fold - 0.09, 0.0, 1.0);
+    vec3 rock = mix(vec3(0.258,0.264,0.269), vec3(0.324,0.271,0.219), brown);
+    rock = mix(rock, vec3(0.256,0.199,0.142), earth);
+    rock = mix(rock, vec3(0.365,0.331,0.278), worn*0.77);
+    rock *= value * (1.0 - damp*0.36) * kind.z;
+    float z = clamp((p.z - camera.z) / 20.0, 0.0, 1.0);
+    float hi = floor(z*255.0) / 255.0;
+    geometry = vec4(packN(n), hi, (z-hi)*255.0);
+    substance = vec4(rock, 0.14 + 0.49*worn + 0.22*damp + 0.12*earth);
+}
+`;
+
+const airFragment = head + GLSL + room + `
+in vec2 uv;
+uniform sampler2D shape;
+uniform vec4 stir;
+uniform float time;
+out vec4 air;
+
+void main() {
+    vec3 ray = sight(uv);
+    float z = unpackZ(texture(shape, uv));
+    if (z < 0.01) z = door - camera.z;
+    float endZ = min(z, door - camera.z);
+    float depth = sqrt(clamp(endZ / 20.0, 0.0, 1.0));
+    if (sun.z < 0.0001) {
+        air = vec4(0.0,0.0,0.0,depth);
+        return;
+    }
+
+    // Intersect the sightline with a slightly enlarged sheet first.
+    // The samples are spent inside the penumbra, not in the dark.
+    float base = camera.y + sun.x*(door-camera.z) - 1.95;
+    float slope = ray.y - sun.x;
+    float inv = (slope < 0.0 ? -1.0 : 1.0) / max(abs(slope), 1e-5);
+    float a = (-0.215 - base)*inv;
+    float b = ( 0.215 - base)*inv;
+    float lo = max(0.0, min(a,b));
+    float hi = min(endZ, max(a,b));
+    float span = max(0.0, hi-lo);
+    if (span <= 0.0) {
+        air = vec4(0.0,0.0,0.0,depth);
+        return;
+    }
+
+    float offset = h21(gl_FragCoord.xy);
+    float sum = 0.0;
+    float age = stir.z;
+    float impulse = stir.w;
+    vec3 source = vec3(stir.x*1.16, 1.0 + stir.y*0.78, 2.18);
+    for (int i=0; i<18; ++i) {
+        float t = lo + (float(i) + offset) * span / 18.0;
+        vec3 p = camera.xyz + t*ray;
+        float v = aperture(p, 0.0018);
+        vec3 q = p;
+        q.x -= 0.009*time;
+        q.y += 0.003*time;
+        vec3 delta = p-source;
+        float dist = length(delta);
+        float wave = dist - 0.71*age;
+        float push = impulse * exp(-2.8*wave*wave - 0.21*dist);
+        q.xy += push * vec2(-delta.y,delta.x) * 0.49;
+        q.y += push*0.17;
+        float density = 0.68 + 0.57*n3(q*vec3(1.65,2.3,1.32))
+                      + 0.13*n3(q*6.2) + 0.16*push;
+        sum += v * density;
+    }
+    float path = sum * span * length(ray) / 18.0;
+    float forward = max(0.0, dot(normalize(ray), normalize(vec3(-sun.y,sun.x,1.0))));
+    float scattered = path * (0.0058 + 0.014*forward*forward*forward);
+    air = vec4(sqrt(clamp(scattered,0.0,1.0)), 0.0, 0.0, depth);
+}
+`;
+
+const finishFragment = head + GLSL + room + `
+in vec2 uv;
+uniform sampler2D shape;
+uniform sampler2D matter;
+uniform sampler2D mist;
+uniform vec2 airSize;
+out vec4 colour;
+
+float airAt(float z) {
+    vec2 cell = uv*airSize - 0.5;
+    vec2 f = fract(cell);
+    vec2 origin = floor(cell);
+    float total = 0.0, weight = 0.0;
+    for (int i=0; i<4; ++i) {
+        vec2 d = vec2(float(i%2),float(i/2));
+        vec4 m = texture(mist, (origin+d+0.5)/airSize);
+        vec2 w = mix(1.0-f,f,d);
+        float diff = abs(z - 20.0*m.a*m.a);
+        float k = w.x*w.y / (1.0 + 16.0*diff*diff);
+        total += m.r*m.r*k;
+        weight += k;
+    }
+    return total / max(weight, 1e-6);
+}
+
+// Irradiance from a finite patch of freshly lit ground. Its apparent
+// area contracts at grazing angles and stays finite at the stone.
+float transfer(vec3 p, vec3 n, vec3 centre, float area) {
+    vec3 d = centre - p;
+    float r2 = dot(d,d) + area*0.24;
+    vec3 l = d * inversesqrt(max(r2, 0.0001));
+    float receive = max(0.0, dot(n,l) + 0.16);
+    float emit = max(0.0, -l.y + 0.22);
+    return receive * emit * area / (3.14159*r2 + area*0.35);
+}
+
+void main() {
+    vec4 g = texture(shape,uv);
+    vec4 material = texture(matter,uv);
+    float z = unpackZ(g);
+    vec3 ray = sight(uv);
+    vec3 viewDir = -normalize(ray);
+    float farZ = door - camera.z;
+    bool opening = z < 0.01;
+    if (opening) z = farZ;
+    vec3 p = positionAt(uv,z);
+    vec3 n = unpackN(g.xy);
+    vec3 albedo = material.rgb;
+    float progress = sun.w;
+    float adapt = 0.74 + 0.26*eye;
+    float day = sun.z * (0.16 + 0.84*smoothstep(0.16,1.0,progress));
+    vec3 sky = mix(vec3(0.067,0.098,0.147), vec3(0.61,0.48,0.34), day);
+    vec3 radiance;
+
+    if (opening) {
+        vec2 atDoor = positionAt(uv,farZ).xy;
+        float slot = step(abs(atDoor.x),0.551) * step(abs(atDoor.y-1.95),0.111);
+        float lift = smoothstep(1.84,2.06,atDoor.y);
+        vec3 outside = sky * (0.88 + 0.22*lift);
+        outside += warmth * sun.z * (0.22 + 0.39*(1.0-lift));
+        radiance = mix(vec3(0.0038,0.0033,0.0029)*adapt, outside, slot);
+    } else {
+        vec3 toSlot = vec3(0.0,1.95,door) - p;
+        float ds = dot(toSlot,toSlot);
+        vec3 sl = toSlot * inversesqrt(max(ds,0.0001));
+        float skyFace = max(0.0,dot(n,sl));
+        float skyReach = (0.13 + skyFace) * (0.57 + 0.43*abs(sl.z))
+                       / (0.55 + ds*0.15);
+        float floorFace = max(0.0,n.y);
+        float roofFace = max(0.0,-n.y);
+        float depthTone = smoothstep(0.0,14.0,p.z);
+        float ground = smoothstep(0.0,0.25,p.y);
+        float occlusion = mix(0.63,1.0,ground + (1.0-ground)*floorFace);
+        vec3 night = vec3(0.032,0.029,0.025)
+                   * (0.77 + 0.42*depthTone + 0.17*floorFace - 0.12*roofFace);
+        night += vec3(0.038,0.050,0.066) * skyReach;
+        night += vec3(0.006,0.009,0.014)*floorFace*depthTone;
+
+        vec3 lightDir = normalize(vec3(-sun.y,sun.x,1.0));
+        float face = max(0.0,dot(n,lightDir));
+        float footprint = clamp(0.45*length(fwidth(p)),0.0004,0.016);
+        float visible = aperture(p,footprint) * lipShade(p);
+        float reach = 1.95 / max(sun.x,0.025);
+        float landing = door - reach;
+        float width = clamp(0.225 / max(sun.x,0.025),0.13,1.46);
+        float arrival = smoothstep(3.65,2.70 + 0.96,3.65);
+        arrival = 1.0 - smoothstep(0.12,1.18,abs(landing-bowl.y));
+        vec3 centre = vec3(sun.y*reach,0.055,landing);
+        vec3 nearPatch = centre - vec3(0.0,0.0,width*0.27);
+        vec3 farPatch = centre + vec3(0.0,0.0,width*0.27);
+        float area = width*0.63;
+        float bounce = transfer(p,n,nearPatch,area) + transfer(p,n,farPatch,area);
+        vec3 hollow = vec3(bowl.x,0.14,bowl.y);
+        bounce += arrival * transfer(p,n,hollow,0.92)*0.91;
+
+        float distanceAlong = abs(p.z - landing);
+        float secondary = (0.035 + 0.065*arrival)
+                        / (1.0 + 0.085*distanceAlong*distanceAlong);
+        secondary *= 0.61 + 0.26*roofFace + 0.19*ground;
+        float energy = sun.z * (0.61 + 1.58*sqrt(max(progress,0.0)));
+        vec3 reflected = warmth * vec3(1.0,0.79,0.59)
+                       * energy * (bounce*1.84 + secondary);
+        vec3 direct = warmth * visible * (0.72 + 0.28*progress)
+                    * (0.10 + 0.90*face) * 3.65;
+        radiance = albedo * ((night*adapt + reflected)*occlusion + direct);
+
+        // Broad, weak reflection from damp cleavage and the polished hollow.
+        vec3 hv = lightDir + viewDir;
+        hv *= inversesqrt(max(dot(hv,hv),1e-7));
+        float gloss = material.a;
+        float spec = pow(max(0.0,dot(n,hv)), 13.0 + 74.0*gloss);
+        float grazing = 1.0 - max(0.0,dot(n,viewDir));
+        radiance += warmth * visible * spec * gloss * (0.12 + 0.24*grazing);
+        vec3 reflectedEye = reflect(-viewDir,n);
+        float sheen = pow(max(0.0,dot(reflectedEye,sl)),18.0);
+        radiance += sky * sheen * gloss * (0.054 + 0.11*grazing)
+                  * (0.24 + 0.76*depthTone);
+    }
+
+    float haze = airAt(min(z,farZ));
+    radiance += warmth * haze * (0.38 + 0.62*progress);
+    colour = vec4(dither(film(max(radiance,vec3(0.0))), gl_FragCoord.xy),1.0);
+}
+`;
+
+const moteVertex = head + GLSL + room + `
+uniform sampler2D shape;
+uniform float time;
+uniform vec4 stir;
+uniform vec2 pixels;
+out vec3 dustColour;
+
+void main() {
+    float id = float(gl_VertexID) + 1.0;
+    float a = h11(id*7.17);
+    float b = h11(id*19.31);
+    float c = h11(id*41.73);
+    float z = 1.15 + 12.76*c;
+    float speed = 0.006 + 0.008*h11(id+7.7);
+    float x = -0.89 + 1.78*fract(a + time*speed/1.78);
+    float y = 2.29*fract(b - time*(0.0015 + 0.0025*a));
+    vec3 p = vec3(x,y,z);
+    vec3 source = vec3(stir.x*1.16,1.0 + stir.y*0.78,2.18);
+    vec3 d = p-source;
+    float r = length(d);
+    float wave = r - 0.71*stir.z;
+    float push = stir.w * exp(-2.8*wave*wave - 0.21*r);
+    p.xy -= push * (vec2(-d.y,d.x)*0.49 + vec2(0.0,0.17));
+    vec3 v = p-camera.xyz;
+    vec2 st = lens.xy + v.xy / (max(v.z,0.01)*lens.zw);
+    float depth = unpackZ(textureLod(shape,st,0.0));
+    float vis = aperture(p,0.0007);
+    if (depth > 0.01 && depth < v.z) vis = 0.0;
+    float scale = 0.52 + 0.78*h11(id*13.7);
+    float diameter = clamp(pixels.y*0.0029*scale / max(0.45,v.z*0.36),1.1,3.7);
+    gl_PointSize = diameter;
+    gl_Position = vec4(st*2.0-1.0,0.0,1.0);
+    float intensity = vis * (0.033 + 0.11*scale*scale) / (1.0 + 0.065*v.z);
+    dustColour = sqrt(max(warmth,vec3(0.0))) * intensity;
+}
+`;
+
+const moteFragment = head + `
+in vec3 dustColour;
+out vec4 colour;
+void main() {
+    vec2 q = gl_PointCoord*2.0 - 1.0;
+    float falloff = max(0.0,1.0-dot(q,q));
+    colour = vec4(dustColour*falloff*falloff,0.0);
+}
+`;
+
+// Each surface has its own grid. Shared edge positions keep the blocks
+// closed, while separate normals let a freshly split edge catch light.
+function masonry(gl) {
+    const vertices = [];
+    const indices = [];
+    let seed = 817263;
+    function random() {
+        seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+    }
+    function field(x,y,k) {
+        return Math.sin(x*2.37+y*1.73+k)*0.46
+             + Math.sin(x*5.19-y*3.31+k*2.13)*0.28
+             + Math.sin(x*9.73+y*8.39+k*0.71)*0.16
+             + Math.sin(x*19.1-y*14.3+k*1.91)*0.10;
+    }
+    function grid(nx,ny,id,type,fn) {
+        const start = vertices.length/9;
+        const stride = nx+1;
+        for (let j=0;j<=ny;j++) {
+            for (let i=0;i<=nx;i++) {
+                const p = fn(i/nx,j/ny);
+                vertices.push(p[0],p[1],p[2],0,0,0,id,type,p[3] ?? 1);
+                if (i<nx && j<ny) {
+                    const a = start+j*stride+i;
+                    indices.push(a,a+1,a+stride,a+1,a+stride+1,a+stride);
+                }
+            }
+        }
+        for (let j=0;j<=ny;j++) {
+            for (let i=0;i<=nx;i++) {
+                const v = (start+j*stride+i)*9;
+                const l = i ? v-9 : v, r = i<nx ? v+9 : v;
+                const b = j ? v-9*stride : v, t = j<ny ? v+9*stride : v;
+                const ax = vertices[r]-vertices[l];
+                const ay = vertices[r+1]-vertices[l+1];
+                const az = vertices[r+2]-vertices[l+2];
+                const bx = vertices[t]-vertices[b];
+                const by = vertices[t+1]-vertices[b+1];
+                const bz = vertices[t+2]-vertices[b+2];
+                const x = ay*bz-az*by, y = az*bx-ax*bz, z = ax*by-ay*bx;
+                const inv = 1/(Math.hypot(x,y,z) || 1);
+                vertices[v+3] = x*inv;
+                vertices[v+4] = y*inv;
+                vertices[v+5] = z*inv;
+            }
+        }
+    }
+
+    function width(z) {
+        return 1.115 + 1.04*Math.exp(-Math.max(0,z)*0.33)
+             + 0.055*Math.sin(1.18*z);
+    }
+    function ground(x,z) {
+        const r = Math.hypot((x-0.125)/0.72,(z-2.68)/0.58);
+        return -0.017 + (0.031*field(x,z,1.7) + 0.009*field(x*3.3,z*3.3,8))
+             * Math.min(1,Math.max(0,r-0.72));
+    }
+    grid(92,228,1,0,(u,v)=>{
+        const x = (u-0.5)*5.9, z = v*16.5-1.9;
+        const edge = Math.min(1,Math.max(0,(width(z)-Math.abs(x))*2.6));
+        return [x,ground(x,z),z,0.60+0.40*edge];
+    });
+
+    for (const side of [-1,1]) {
+        let z0 = -1.85;
+        let count = 0;
+        while (z0<14.0) {
+            const len = 1.18+random()*1.47;
+            const z1 = Math.min(14.35,z0+len);
+            const id = 4+count+(side>0?17:0);
+            const lean = 0.105+random()*0.205;
+            const setback = 0.13*(random()-0.5);
+            const tilt = 0.17*(random()-0.5);
+            const top = 2.43+random()*0.32;
+            const phase = random()*19;
+            function slab(u,v,w) {
+                const h = -0.17+v*(top+0.17);
+                const z = z0+(z1-z0)*u + tilt*v
+                        + 0.041*field(h,0.3,phase+u*4.1)
+                        + (u-0.5)*0.022;
+                const edge = Math.min(u,1-u)*(z1-z0);
+                const chip = Math.max(0,1-edge/0.115);
+                const split = field(z*0.89,h*0.77,phase);
+                const x = width(z) + setback - lean*v + 0.103*split
+                        + 0.029*field(z*2.5,h*2.4,id)
+                        + chip*chip*(0.055+0.044*field(h,z,phase))
+                        + 0.61*w;
+                return [side*x,h+0.046*v*field(z,0.2,phase),z,
+                    (0.74+0.26*Math.min(1,edge*7.6))*(1-0.28*w)];
+            }
+            const nz = Math.max(14,Math.ceil((z1-z0)*17));
+            grid(nz,42,id,1,(u,v)=>slab(u,v,0));
+            grid(5,42,id,1,(u,v)=>slab(0,v,u));
+            grid(5,42,id,1,(u,v)=>slab(1,v,u));
+            z0 = z1+0.022+random()*0.041;
+            count++;
+        }
+        // Recessed stone behind the joints prevents a second light source.
+        grid(50,4,43+side,1,(u,v)=>{
+            const z = -2+16.4*u;
+            return [side*(width(z)+0.38),-0.24+3.3*v,z,0.19];
+        });
+    }
+
+    let front = -1.9;
+    let roof = 0;
+    while (front<14.1) {
+        const back = front+1.15+random()*1.36;
+        const id = 47+roof++;
+        const low = 2.31 + 0.27*random();
+        const skew = (random()-0.5)*0.121;
+        function lintel(u,v,w) {
+            const x = (u-0.5)*5.4;
+            const z = front+(back-front)*v+skew*x+0.033*field(x,0,id);
+            const edge = Math.min(v,1-v)*(back-front);
+            const y = low + 0.059*field(x,z,id) + 0.026*field(x*2,z*2,id)
+                    + 0.059*Math.max(0,1-edge*10) + 0.45*w;
+            return [x,y,z,0.77+0.23*Math.min(1,edge*5)];
+        }
+        grid(54,24,id,4,(u,v)=>lintel(u,v,0));
+        grid(54,5,id,4,(u,v)=>lintel(u,0,v));
+        grid(54,5,id,4,(u,v)=>lintel(u,1,v));
+        front = back+0.027;
+    }
+    grid(2,2,61,4,(u,v)=>[(u-0.5)*6,2.96,-2+17*v,0.19]);
+
+    // One plug, two shoulders, and the massive stone over the slot.
+    function endStone(x0,x1,y0,y1,id) {
+        grid(38,30,id,1,(u,v)=>{
+            const x = x0+(x1-x0)*u, y = y0+(y1-y0)*v;
+            const edge = Math.min(u,1-u,v,1-v);
+            const z = 14.0 - Math.min(1,edge*14)
+                    * (0.071+0.064*field(x,y,id)+0.019*field(x*3,y*3,id));
+            return [x,y,z,0.82+0.18*Math.min(1,edge*10)];
+        });
+    }
+    endStone(-2,2,-0.3,1.84,63);
+    endStone(-2,-0.55,1.84,2.06,64);
+    endStone(0.55,2,1.84,2.06,65);
+    endStone(-2,2,2.06,3.2,66);
+
+    // Low, irregular flakes of pavement, mostly sinking into the earth.
+    function flag(x,z,rx,rz,h,id) {
+        const ang = random()*2.8;
+        const co = Math.cos(ang), si = Math.sin(ang);
+        const y = ground(x,z);
+        grid(44,9,id,1,(u,v)=>{
+            const t = u*2*Math.PI;
+            const r = (0.002+v*0.998)*(1+0.083*Math.sin(3*t+id)
+                    +0.057*Math.sin(5*t-id)+0.025*Math.sin(9*t+id));
+            const a = rx*r*Math.cos(t), b = rz*r*Math.sin(t);
+            const xx = x+co*a-si*b, zz = z+si*a+co*b;
+            return [xx,y+h+0.011*field(xx,zz,id)-0.026*a
+                      - (h+0.059)*Math.pow(v,12),zz,0.96-0.26*Math.pow(v,7)];
+        });
+    }
+    flag(-0.72,3.56,0.49,0.31,0.053,70);
+    flag(0.49,4.35,0.46,0.32,0.071,71);
+    flag(-0.31,5.23,0.52,0.30,0.046,72);
+    flag(-0.72,6.62,0.35,0.51,0.061,73);
+    flag(0.20,7.46,0.43,0.27,0.049,74);
+    flag(0.61,8.72,0.35,0.37,0.064,75);
+    flag(-0.31,10.18,0.51,0.29,0.053,76);
+    flag(0.15,11.44,0.37,0.42,0.047,77);
+    flag(-0.52,12.46,0.39,0.27,0.058,78);
+    flag(0.92,1.48,0.43,0.44,0.046,79);
+
+    // A shallow hollow pecked into a single broad, untrimmed stone.
+    grid(116,36,83,3,(u,v)=>{
+        const t = u*2*Math.PI;
+        const r = 0.0002+1.22*v;
+        const rough = 0.035*Math.sin(3*t+0.7)+0.021*Math.sin(7*t)
+                    + 0.012*Math.sin(13*t+1.1);
+        const rr = r*(1+rough*Math.min(1,r*r));
+        const x = 0.125+0.635*rr*Math.cos(t);
+        const z = 2.68+0.505*rr*Math.sin(t);
+        const inside = Math.min(1,r/0.88);
+        const lip = Math.max(0,(r-0.88)/0.34);
+        const y = 0.006+0.119*Math.pow(inside,2.65)
+                - 0.023*Math.min(1,lip*2)
+                - 0.176*Math.pow(lip,3.4)
+                + (0.0018+0.014*inside*inside)*field(x*2,z*2,9.4)
+                + rough*0.095*inside;
+        return [x,y,z,1-0.35*lip*lip];
+    });
+
+    const vao = gl.createVertexArray();
+    const vb = gl.createBuffer();
+    const ib = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,vb);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),gl.STATIC_DRAW);
+    for (let i=0;i<3;i++) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12);
+    }
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER,null);
+    return {vao,count:indices.length};
+}
+
+export default function picture(S) {
+    const gl = S.gl;
+    const bake = program(gl,stoneVertex,stoneFragment,'wait / greywacke');
+    const air = program(gl,SCREEN,airFragment,'wait / suspended earth');
+    const finish = program(gl,SCREEN,finishFragment,'wait / daylight');
+    const motes = program(gl,moteVertex,moteFragment,'wait / dust');
+    const mesh = masonry(gl);
+    const empty = gl.createVertexArray();
+    const attachments = [gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1];
+    const nearest = {type:'byte',filter:gl.NEAREST,wrap:gl.CLAMP_TO_EDGE,channels:4,depth:false};
+    const withDepth = {type:'byte',filter:gl.NEAREST,wrap:gl.CLAMP_TO_EDGE,channels:4,depth:true};
+    let shape, matter, mist, view;
+    let cx, cz, ox, oy, sx, sy, tall;
+    let slope, azimuth, risen, progress, red, green, blue, adaptation;
+    let time, touchX, touchY, age, impulse;
+
+    function bind(unit,tex) {
+        gl.activeTexture(gl.TEXTURE0+unit);
+        gl.bindTexture(gl.TEXTURE_2D,tex);
+    }
+
+    function projection(pass) {
+        gl.uniform4f(pass.u.camera,cx,1,cz,0);
+        gl.uniform4f(pass.u.lens,ox,oy,sx,sy);
+    }
+
+    function daylight(pass) {
+        projection(pass);
+        gl.uniform4f(pass.u.sun,slope,azimuth,risen,progress);
+        gl.uniform3f(pass.u.warmth,red,green,blue);
+    }
+
+    function breeze(pass) {
+        gl.uniform1f(pass.u.time,time);
+        gl.uniform4f(pass.u.stir,touchX,touchY,age,impulse);
+    }
+
+    function resize(v) {
+        view = v;
+        if (shape && shape.w===v.pw && shape.h===v.ph && tall===v.tall) return;
+        if (shape) {
+            shape.free();
+            matter.free();
+            mist.free();
+        }
+        tall = v.tall;
+        const aspect = v.pw/Math.max(1,v.ph);
+        cx = tall ? 0.012 : -0.245;
+        cz = tall ? 0 : -0.89;
+        ox = tall ? 0.492 : 0.543;
+        oy = tall ? 0.534 : 0.548;
+        sy = tall ? 1.075 : 0.884;
+        sx = sy*aspect;
+        shape = target(gl,v.pw,v.ph,withDepth);
+        matter = target(gl,v.pw,v.ph,nearest);
+        mist = target(gl,Math.max(1,Math.ceil(v.pw/3)),Math.max(1,Math.ceil(v.ph/3)),nearest);
+
+        shape.bind();
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,matter.tex,0);
+        gl.drawBuffers(attachments);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LESS);
+        gl.depthMask(true);
+        gl.clearDepth(1);
+        gl.clearColor(0,0,0,0);
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        bake.use();
+        projection(bake);
+        gl.bindVertexArray(mesh.vao);
+        gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0);
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        screen(gl,v);
+    }
+
+    function ease(a,b,x) {
+        const t = Math.max(0,Math.min(1,(x-a)/(b-a)));
+        return t*t*(3-2*t);
+    }
+
+    function draw(s) {
+        if (!shape) resize(S.view);
+        progress = Math.max(0,Math.min(1,s.p));
+        adaptation = Math.max(0,Math.min(1,s.eye));
+        const journey = Math.max(0,(progress-0.16)/0.84);
+        // Parameterise the transit by its footprint, so the final metre
+        // takes as much time to cross as the first.
+        const run = 0.94+10.38*journey;
+        slope = 1.95/run;
+        azimuth = 0.0112;
+        risen = ease(0.151,0.181,progress);
+        const amber = ease(0.16,0.54,progress);
+        const gold = ease(0.42,1,progress);
+        red = 0.86+0.36*amber+0.39*gold;
+        green = 0.143+0.211*amber+0.626*gold;
+        blue = 0.102-0.039*amber+0.387*gold;
+        time = S.calm ? 0 : s.t;
+        touchX = s.stir.x;
+        touchY = s.stir.y;
+        age = Math.max(0,Math.min(6,s.stir.age));
+        impulse = S.calm ? 0 : ease(0,0.34,age)*(1-ease(0.65,6,age));
+
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        gl.disable(gl.SCISSOR_TEST);
+        bind(0,shape.tex);
+        mist.bind();
+        air.use();
+        daylight(air);
+        breeze(air);
+        gl.uniform1i(air.u.shape,0);
+        quad(gl);
+
+        screen(gl,view);
+        bind(0,shape.tex);
+        bind(1,matter.tex);
+        bind(2,mist.tex);
+        finish.use();
+        daylight(finish);
+        gl.uniform1f(finish.u.eye,adaptation);
+        gl.uniform1i(finish.u.shape,0);
+        gl.uniform1i(finish.u.matter,1);
+        gl.uniform1i(finish.u.mist,2);
+        gl.uniform2f(finish.u.airSize,mist.w,mist.h);
+        quad(gl);
+
+        if (risen>0) {
+            motes.use();
+            daylight(motes);
+            breeze(motes);
+            gl.uniform1i(motes.u.shape,0);
+            gl.uniform2f(motes.u.pixels,view.pw,view.ph);
+            gl.enable(gl.BLEND);
+            gl.blendEquation(gl.FUNC_ADD);
+            gl.blendFunc(gl.ONE,gl.ONE);
+            gl.bindVertexArray(empty);
+            gl.drawArrays(gl.POINTS,0,2304);
+            gl.bindVertexArray(null);
+            gl.disable(gl.BLEND);
+        }
+        gl.activeTexture(gl.TEXTURE0);
+    }
+
+    return { resize, draw };
+}
