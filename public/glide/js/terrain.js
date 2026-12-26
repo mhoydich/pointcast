@@ -452,8 +452,8 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
 
         float slope = 1.0 - clamp(n.y, 0.0, 1.0);
 
-        // California coastal gouache pigments (warm, saturated even at high noon)
-        vec3 wetSand    = vec3(0.50, 0.43, 0.36);
+        // California coastal gouache pigments (warm, saturated even at high noon; pale, wide damp wet-sand band)
+        vec3 wetSand    = vec3(0.67, 0.60, 0.50);
         vec3 drySand    = vec3(0.79, 0.71, 0.58);
         vec3 bluffOchre = vec3(0.70, 0.58, 0.44);
         vec3 duneSage   = vec3(0.50, 0.56, 0.44);
@@ -461,9 +461,9 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
         vec3 chaparral  = vec3(0.59, 0.54, 0.39);
         vec3 hillRock   = vec3(0.49, 0.44, 0.39);
 
-        // Start with sand -> bluff ochre -> hillside scrub progression
-        float sandMask = smoothstep(6.2, 0.8, aboveTide) * (1.0 - smoothstep(0.08, 0.25, urban));
-        float wetMask = smoothstep(2.4, -0.15, aboveTide);
+        // Start with wide, soft pale wet-sand -> dry sand -> bluff ochre -> hillside scrub progression
+        float sandMask = smoothstep(7.2, 0.9, aboveTide) * (1.0 - smoothstep(0.08, 0.25, urban));
+        float wetMask = smoothstep(4.2, -0.4, aboveTide);
         vec3 beachCol = mix(drySand, wetSand, wetMask);
 
         // Natural coastal hillside & bluff pigment
@@ -517,16 +517,16 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
         vec3 direct = uSunLightColor * (softStep * uSunIntensity);
         vec3 lit = baseCol * (ambient + direct);
 
-        // Shining wet sand glaze where receding waves leave a thin mirror of sky & sunset light!
-        float wetGlaze = sandMask * smoothstep(2.1, 0.05, aboveTide) * smoothstep(-0.35, 0.05, aboveTide);
+        // Wide, pale shining wet-sand glaze where receding waves leave a thin mirror of sky & sunset light
+        float wetGlaze = sandMask * smoothstep(3.8, -0.1, aboveTide) * smoothstep(-0.75, 0.05, aboveTide);
         if (wetGlaze > 0.01) {
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
-          float wetFresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.4);
+          float wetFresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.3);
           vec3 reflDir = reflect(-viewDir, n);
           float wetSun = pow(max(dot(reflDir, uSunDir), 0.0), 14.0) * uSunVis;
-          vec3 skyMirror = mix(uAmbientSky * 0.95, uSunGlowColor * 1.05, 0.38 * uSunVis + wetSun * 0.65);
-          lit = mix(lit, skyMirror, wetGlaze * (0.28 + 0.52 * wetFresnel));
-          lit += uSunGlowColor * wetSun * wetGlaze * 0.42;
+          vec3 skyMirror = mix(uAmbientSky * 0.98, uSunGlowColor * 1.05, 0.36 * uSunVis + wetSun * 0.62);
+          lit = mix(lit, skyMirror, wetGlaze * (0.26 + 0.46 * wetFresnel));
+          lit += uSunGlowColor * wetSun * wetGlaze * 0.36;
         }
 
         // Subtle warm rim glow on west-facing bluff edges at golden hour
@@ -568,10 +568,10 @@ function createTerrainMaterial(maskTex, sharedUniforms, isLite, isCatalina = fal
           lit += lightTint * pattern * uCityLights * twinkle * 1.15;
         }
 
-        // Soft underwater absorption below tide line
-        if (aboveTide < 0.0) {
-          float sub = clamp(-aboveTide / 6.0, 0.0, 1.0);
-          lit = mix(lit, vec3(0.16, 0.38, 0.44) * (ambient + 0.4 * uSunLightColor * uSunIntensity), sub);
+        // Gentle underwater tint starting smoothly below -0.4m (zero dark step at water's edge)
+        if (aboveTide < -0.4) {
+          float sub = clamp((-aboveTide - 0.4) / 8.5, 0.0, 1.0);
+          lit = mix(lit, vec3(0.24, 0.48, 0.52) * (ambient + 0.45 * uSunLightColor * uSunIntensity), sub);
         }
 
         vec3 finalCol = applyCoastalMist(

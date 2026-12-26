@@ -66,7 +66,12 @@ function detectQuality(renderer) {
     // ignore
   }
   const lowGpu = /Mali-G5|Mali-T|Adreno \(TM\) 5|Adreno \(TM\) 61|PowerVR|Apple A1[0-3]/i.test(gpuName);
-  if (mem <= 4 || cores <= 4 || lowGpu || (isSmallScreen && (window.devicePixelRatio || 1) >= 3 && mem <= 6)) {
+  if (
+    mem <= 4 ||
+    cores <= 2 ||
+    lowGpu ||
+    (isSmallScreen && (cores <= 4 || ((window.devicePixelRatio || 1) >= 3 && mem <= 6)))
+  ) {
     return 'lite';
   }
   return 'full';
@@ -444,9 +449,7 @@ async function boot() {
     openingDismissedAt = elapsed;
     openingEl?.classList.add('faded');
   }
-  if (!isFilmMode && !stillPreset) {
-    setTimeout(dismissOpening, 4200);
-  } else {
+  if (isFilmMode || stillPreset) {
     openingDismissed = true;
     openingEl?.classList.add('faded');
   }
@@ -550,6 +553,10 @@ async function boot() {
       unlockAudioOnGesture();
       keyScrubDir = code === 'ArrowRight' ? 1 : -1;
       timeOffsetHours = Math.max(-12, Math.min(12, timeOffsetHours + keyScrubDir * 0.65));
+      return;
+    }
+
+    if (code === 'Space' && document.activeElement?.tagName === 'BUTTON') {
       return;
     }
 
@@ -721,6 +728,9 @@ async function boot() {
     });
 
     if (!isFilmMode && !stillPreset) {
+      // Ensure camera matrices are current for exact on-screen visibility gating
+      camera.updateMatrixWorld();
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
       // Nothing on screen until the opening place/time has cleanly faded, then at most one quiet line at a time
       const openingClear = openingDismissed && (elapsedSec - openingDismissedAt) > 0.85;
       const cue = openingClear && !aboutOpen ? landmarks.getActiveCue(fState.pos, elapsedSec, camera) : null;
@@ -865,6 +875,7 @@ async function boot() {
 
   updateScrubberUI(initialDate);
   stepScene(0.016, 0.016, initialDate, null);
+  setTimeout(dismissOpening, 4200);
   window.__GLIDE_READY__ = true;
   rafId = requestAnimationFrame(tick);
 }
