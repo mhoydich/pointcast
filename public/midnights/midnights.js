@@ -15,7 +15,7 @@ function ink(n,s){
  key=n+s
  m.clearRect(0,0,1080,510)
  m.textAlign='center'
- m.fillStyle='white'
+ m.fillStyle=n===6?'#493129':'white'
  const font=z=>m.font='300 '+z+'px Jost,Futura,"Century Gothic",system-ui,sans-serif'
  function line(a,y){
   m.direction=way(a)
@@ -61,12 +61,12 @@ function draw(c,t,w,h,n,s){
  const [g,veil]=[0,1].map(()=>m.createLinearGradient(rtl?1080:0,255-a*350,rtl?0:1080,255+a*350))
  for(let i=0;i<=40;i++){
   let x=i/40,p=edge-x
-  g.addColorStop(x,p<.12?(day?'#95512a':hue):pale)
+  g.addColorStop(x,p<.12?(day?'#95512a':hue):day?'#000':pale)
   veil.addColorStop(x,'#000000'+Math.round(255*ease((p+.13)/.28)).toString(16).padStart(2,'0'))
  }
  // Keep the shaped lettering intact while light moves through it.
  m.clearRect(0,0,1080,510);m.drawImage(mask,0,0)
- m.globalCompositeOperation='multiply'
+ m.globalCompositeOperation=day?'lighten':'multiply'
  m.fillStyle=g;m.fillRect(0,0,1080,510)
  m.globalCompositeOperation='destination-in'
  m.drawImage(mask,0,0);m.fillStyle=veil;m.fillRect(0,0,1080,510)
