@@ -1,8 +1,8 @@
 (()=>{
 'use strict'
 let $=s=>document.querySelector(s),q=$('#q'),w=$('#ways'),b=$('#picks'),n=$('#notice'),m=$('#mix'),l=$('#lang'),h=$('#shelf'),
-all=[...h.querySelectorAll('li')],es=/^es/.test(navigator.language),key='',bag=[],d=new Date,
-id=a=>a.firstElementChild.pathname.slice(1,-1).replace('/','-'),
+all=[...h.querySelectorAll('li')],es=location.hash=='#es'||/^es/.test(navigator.language),key='',bag=[],d=new Date,
+id=a=>a.firstElementChild.getAttribute('href').replace(/^(\/es)?\//,'').slice(0,-1).replace('/','-'),
 by=s=>all.find(a=>id(a)==s),
 one=by(d.getMonth()==11&&d.getDate()>25||!d.getMonth()&&d.getDate()<4?'fireworks':'plane')||all[0],
 clean=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\d]+/gu,' ').trim(),
@@ -98,7 +98,12 @@ if(!v||r){spoken.textContent='';return}
 let msg=list.slice(0,3).map(a=>a.querySelector('div[lang='+t+'] b').textContent).join('. ')
 if(msg!==spoken.textContent)timer=setTimeout(()=>spoken.textContent=msg,700)
 }
+// these have no Spanish page of their own yet
+let same=/^(for|cards|clips|clips-for|painted|midnights|newyear|everybody|icebreakers|sign|pass|answers)$/
 function set(){
+for(let a of all){let x=a.firstElementChild,p='/'+id(a).replace('-','/')+'/';if(!same.test(id(a)))x.setAttribute('href',(es?'/es':'')+p)}
+cards=new WeakMap
+$('#walk a')?.setAttribute('href',(es?'/es':'')+'/ourstreet/')
 document.documentElement.lang=$('main').className=es?'es':'en'
 l.lang=es?'en':'es';l.textContent=es?'english':'español'
 q.placeholder=es?'papá cumple 70 · o «gato»':'dad’s 70 · or try “cat”'

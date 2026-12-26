@@ -611,7 +611,7 @@ mode()
 $('preview').onclick=()=>{paused=!paused;mode();paint()}
 reduce.onchange=()=>{paused=reduce.matches;mode();paint()}
 function paint() {
-  if(!layer.width)return // not measured yet
+  if(!layer.width||!layer.height)return // not measured yet
   const t=now(), m=performance.now()
   live=t>=first
   if (!live && !paused) phase=(phase+Math.min(m-prev,200)/96000)%1
@@ -717,6 +717,8 @@ function tick(force=false){
   if(visible&&(force||painted==null||active!==live||active&&t<last+61000))paint()
 }
 window.addEventListener('resize',resize)
+// inside some apps a page opens before it has a size: measure again as soon as it gets one
+if (window.ResizeObserver) new ResizeObserver(()=>{if(map.clientWidth!==w||map.clientHeight!==h)resize()}).observe(map)
 // Safari can hand back a page that slept through midnight
 function refresh() {
   if (document.hidden) return

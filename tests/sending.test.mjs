@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
 const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles', 'drawers', 'squeeze', 'ovation', 'snowglobe', 'story', 'flowers', 'dial', 'wordsearch', 'bottle', 'cootie', 'maze', 'puppets', 'jigsaw', 'napkin', 'recipe', 'itemized', 'pact', 'invite', 'greetings', 'arrivals', 'pack', 'porchlight', 'sleeps', 'overdue', 'hunt', 'rps', 'dog', 'smallparty', 'truths', 'straws', 'extra', 'weatherman', 'lunchbox', 'fridge', 'windows', 'jar', 'slip', 'glass', 'jam', 'handshake', 'howareyou', 'pressone', 'crayon', 'doorframe', 'one', 'museum', 'snowman', 'putt', 'claw', 'crossword', 'exam', 'trick', 'awards', 'karaoke', 'fruit', 'lost', 'platform', 'stars', 'firstfoot', 'bingo', 'calendar', 'telegram', 'appraisal', 'caption', 'contraption', 'elevator', 'fort', 'seat', 'awake', 'auction'];
@@ -97,4 +98,19 @@ test('the sky is the real one: a thousand stars, where an almanac puts them, and
 });
 test('the calendar has its twelve paintings, one size for a phone and one for paper', async () => {
   for (let m = 1; m <= 12; m++) for (const [dir, least, most] of [['', 4e5, 9e5], ['s/', 1e5, 3e5]]) { const { length } = await readFile(new URL(`../public/calendar/${dir}${String(m).padStart(2, '0')}.jpg`, import.meta.url)); assert.ok(length > least && length < most, `${dir}${m} ${length}`); }
+});
+test('the Spanish ones: a page for every present, the same script underneath, and each language leads to the other', async (t) => {
+  const raw = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8'), words = JSON.parse(await raw('scripts/es-presents/words.json')), made = JSON.parse(await read('es/made-from.json')), all = [...GIFTS, 'ourstreet'], ids = (s) => [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), count = (s, c) => s.split(c).length;
+  assert.deepEqual(Object.keys(words.pages).sort(), all.toSorted()); assert.ok(isStandaloneStaticRoom('/es/noodles/you/'));
+  for (const g of all) {
+    const [en, enYou, enJs, es, esYou, esJs] = await Promise.all([`${g}/index.html`, `${g}/you/index.html`, `${g}/${g}.js`, `es/${g}/index.html`, `es/${g}/you/index.html`, `es/${g}/${g}.js`].map(read));
+    assert.ok(en.includes(`hreflang="es" href="https://pointcast.xyz/es/${g}/"`) && es.includes(`hreflang="en" href="https://pointcast.xyz/${g}/"`) && es.includes(`rel="canonical" href="https://pointcast.xyz/es/${g}/"`), g);
+    for (const [a, b] of [[en, es], [enYou, esYou]]) { assert.match(b, /<html lang="es"/); assert.deepEqual(ids(b), ids(a), g); assert.ok(b.includes('href="/hi/#es"') && b.includes(`href="/${g}/${g}.css"`), g); assert.ok(b.indexOf('/es/gift.js') > 0 && b.indexOf('/es/gift.js') < b.indexOf(`/es/${g}/${g}.js`), g); }
+    assert.match(esYou, /noindex/); assert.doesNotMatch(es, /noindex/);
+    // only the words are different: as many lines and as many semicolons as the English one, a way back to its own address, and still nothing leaves
+    for (const c of ['\n', ';']) assert.equal(count(esJs, c), count(enJs, c), g); assert.ok(esJs.includes(`location.origin+'/es/${g}/`) || g === 'drawers', g); assert.doesNotMatch(esJs, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie/, g);
+    const now = createHash('sha256').update(en + enYou + enJs).digest('hex').slice(0, 16); if (now !== made[g]) t.diagnostic(`/${g}/ has changed since its Spanish copy was made. node scripts/es-presents/build.mjs ${g} makes it again.`);
+  }
+  // the shared file does the same in both
+  const names = (s) => [...s.matchAll(/^\s*(?:window\.)?GIFT\.(\w+)\s*=|^\s{2}(\w+)[:(]/gm)].map((m) => m[1] || m[2]).filter((x) => x !== 'AT'); assert.deepEqual(names(await read('es/gift.js')), names(await read('hi/gift.js')));
 });
