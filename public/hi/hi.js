@@ -103,7 +103,7 @@ tel.textContent=sms.textContent='988';web.textContent='findahelpline.com'
 note.replaceChildren(a,tel,' '+b,sms,d,web,e)
 }
 function help(){
-let r=CARE(q.value),on=!!r?.lang
+let r=CARE(q.value),on=!!r?.lang&&!r.after
 for(let a of [mix,lang,ways,box,more,shelf,$('#intro'),$('footer'),$('#safe')])a.hidden=on
 if(on){clearTimeout(timer);lines(aid[r.lang],'aid',r.lang)}
 else if(helping){note.className='';note.lang='';find()}

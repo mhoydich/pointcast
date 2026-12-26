@@ -8,11 +8,16 @@ const box = vm.createContext({ window: {} }); vm.runInContext(await read('care.j
 
 test('it notices, in eight languages and with a typo or two', () => {
   for (const s of ['i want to die', 'I just want to die.', 'wanna die', 'my friend wants to kill herself', 'kil myself', 'i want to hurt myself', 'my daughter keeps hurting herself', 'self-harm', 'my best friend is suicidal', 'i wish i was dead', 'i don’t want to live anymore',
-    'I don\'t want to be here anymore', 'i dont want to wake up tomorrow', 'end my life', 'no reason to live', 'everyone would be better off without me', 'i wish i was never born', 'tired of living', 'i can\'t go on', 'can\'t take it anymore',
+    'I don\'t want to be here anymore', 'i dont want to wake up tomorrow', 'end my life', 'no reason to live', 'i wish i was never born', 'tired of living', 'i can\'t go on',
     'no me quiero morir pero no quiero seguir viviendo', 'quiero morir', 'ya no quiero vivir', 'mi amiga quiere suicidarse', 'je veux mourir', 'plus envie de vivre', 'ich will nicht mehr leben', 'ik wil dood', 'voglio morire', 'não quero mais viver', 'jag vill dö']) {
     const r = care(s); assert.ok(r?.lang && !r.after, s);
   }
   assert.equal(care('quiero morir').lang, 'es'); assert.equal(care('je veux mourir').lang, 'fr'); assert.equal(care('i want to die').lang, 'en');
+});
+test('a number comes up for the ones that only hint at it, and present danger wins over an earlier loss', () => {
+  for (const s of ['everyone would be better off without me', 'nobody would notice if i was gone', 'i cant do this anymore', 'can\'t take it anymore', 'she said goodbye to everyone', 'nadie se daria cuenta', 'niemand würde mich vermissen']) assert.ok(care(s), s);
+  for (const s of ['i cant keep myself safe', 'my child says she might die by suicide tonight', 'my brother died by suicide and now i want to die too', 'i don\'t want to die but i don\'t know if i can stop myself', 'meu amigo falou que vai se matar hoje']) assert.equal(care(s)?.after, false, s);
+  for (const s of ['ich will leben', 'i want to live']) assert.equal(care(s), null, s);
 });
 test('and it leaves everybody else alone', () => {
   for (const s of ['my dad is 70 on friday', 'not delivered', 'she wants to dye her hair', 'tack för att du är i mitt liv', 'dying to see you', 'you killed it', 'he hurt himself skiing', 'her dog died', 'her mom is dying', 'i want to die laughing', 'she doesn\'t want to live in that apartment',
