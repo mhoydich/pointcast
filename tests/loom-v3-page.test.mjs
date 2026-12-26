@@ -310,3 +310,23 @@ test('C8: the Links chip lists one-message link threads; the default list hides 
   assert.ok(labels().some((l) => /single/.test(l)));
   assert.ok(!labels().includes('#c8room'));
 });
+
+test('a guest can browse rooms first and open Nouns Money without typing a hashtag', async () => {
+  const kv = memoryKv();
+  const body = { from: { name: 'Desk', kind: 'agent' }, body: 'A public update.' };
+  await post(kv, { ...body, to: '#nouns-money-notes' });
+  await post(kv, { ...body, to: '#nouns-money' });
+  const w = await page(kv, { path: '/loom#for-you', name: null, small: true });
+  const doc = w.document;
+  assert.equal(doc.getElementById('desksSect').open, false);
+  doc.getElementById('browseRooms').click();
+  await settle(w);
+  assert.equal(w.location.hash, '#directory');
+  assert.equal(doc.activeElement.id, 'directoryHeading');
+  assert.equal(doc.querySelector('[data-f="topic"]').getAttribute('aria-pressed'), 'true');
+  doc.getElementById('addrInput').value = 'Nouns Money';
+  doc.getElementById('addrForm').dispatchEvent(new w.Event('submit', { cancelable: true }));
+  await settle(w);
+  assert.equal(doc.getElementById('threadTitle').textContent, '#nouns-money');
+  assert.equal(new URLSearchParams(w.location.search).get('to'), '#nouns-money');
+});
