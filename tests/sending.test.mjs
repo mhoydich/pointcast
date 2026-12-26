@@ -5,16 +5,16 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
-const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles', 'drawers', 'squeeze', 'ovation', 'snowglobe', 'story', 'flowers', 'dial', 'wordsearch', 'bottle', 'cootie'];
+const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit', 'notyet', 'noodles', 'clover', 'goodmorning', 'goodnight', 'tape', 'plane', 'candles', 'drawers', 'squeeze', 'ovation', 'snowglobe', 'story', 'flowers', 'dial', 'wordsearch', 'bottle', 'cootie', 'maze', 'puppets', 'jigsaw', 'napkin', 'recipe', 'itemized', 'pact', 'invite'];
 
 test('each has a preview, one page for whoever makes it and one for whoever gets it', async () => {
-  for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'hi/']) {
+  for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'everybody/', 'hi/']) {
     const html = await read(`${path}index.html`), of = (k) => html.match(new RegExp(`(?:property|name)="${k}" content="([^"]+)"`))?.[1]; assert.equal(of('og:url'), `https://pointcast.xyz/${path}`); assert.ok(of('og:title') && of('og:description') && of('og:image:alt'), path); assert.equal(html.includes('noindex'), path.endsWith('you/'), path); assert.doesNotMatch(html, /<script(?![^>]*src=)/, 'nothing inline'); assert.ok(isStandaloneStaticRoom(`/${path}`));
     const card = await readFile(new URL(`../public${new URL(of('og:image')).pathname}`, import.meta.url)); assert.ok(card.length > 2e4 && card.length < 2e5, path);
   }
 });
 test('what they write never leaves in a request', async () => {
-  for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz|findahelpline\.com'|www\.w3\.org\/2000\/svg')/, file);
+  for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'everybody/everybody.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz|findahelpline\.com'|www\.w3\.org\/2000\/svg')/, file);
   for (const g of GIFTS) assert.match(await read(`${g}/${g}.js`), new RegExp(`location\\.origin\\+'/${g}/(you/#)?'`));
 });
 test('eighty fortunes, all different, and every one fits on the paper', async () => {
@@ -28,7 +28,7 @@ test('the front door leads to all of them, and every picture is there', async ()
     for (const n of near.split(' ')) assert.ok(paths.some((p) => id(p) === n && p !== href), `${href} says ${n} is close to it`);
     const [big, tiny] = await Promise.all([`hi/${id(href)}.jpg`, small.slice(1)].map((p) => readFile(new URL(`../public/${p}`, import.meta.url)))); assert.ok(big.length > 1e4 && big.length < 1.2e5, href); assert.ok(tiny.length > 3e3 && tiny.length < 4e4, href);
   }
-  for (const path of [...GIFTS.map((g) => `/${g}/`), '/newyear/', '/clips/', '/clips/for/', '/for/', '/cards/', '/sign/', '/pass/', '/icebreakers/']) assert.ok(paths.includes(path), path);
+  for (const path of [...GIFTS.map((g) => `/${g}/`), '/newyear/', '/everybody/', '/clips/', '/clips/for/', '/for/', '/cards/', '/sign/', '/pass/', '/icebreakers/']) assert.ok(paths.includes(path), path);
 });
 test('what somebody wrote survives being texted: a period stuck on the end, a link that lost its end, and links sent before', async () => {
   const location = { hash: '' }, box = vm.createContext({ location, document: { querySelector() {}, addEventListener() {} }, addEventListener() {}, performance, TextEncoder, TextDecoder, btoa, atob, Intl }); vm.runInContext(`${await read('hi/gift.js')}; globalThis.GIFT = GIFT`, box); const { GIFT } = box, open = (hash) => { location.hash = `#${hash}`; return JSON.parse(JSON.stringify(GIFT.read())); };
