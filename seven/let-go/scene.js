@@ -7,7 +7,7 @@ export default function scene(S) {
   let stage = 'rest', clock = 0, n = 0, want = null, vx = 0, vy = 0, swing = null, left = 0, seen = {}, snd = null, keys = null, tight = false;
   const show = (t, secs = 0) => { S.say(t); left = secs; }, go = (name) => { stage = name; clock = 0; S.track('stage', name); }, once = (k) => (seen[k] ? false : (seen[k] = true));
   // The wire pulls harder the further out you go, and it never quite lets you past.
-  const reach = (p) => { const r = Math.hypot(p.x, p.y); if (r < 1e-6) return { x: 0, y: 0 }; const k = Math.min(REACH, .95 * Math.tanh(r / .82)) / r; return { x: p.x * k, y: p.y * k }; };
+  const reach = (p) => { const r = Math.hypot(p.x, p.y); if (r < 1e-6) return { x: 0, y: 0 }; const k = Math.min(REACH, 1.02 * Math.tanh(r / .8)) / r; return { x: p.x * k, y: p.y * k }; };
   // Two swings at right angles, a musical distance apart. The axes sit so that wherever you pulled from, both get a share.
   function let_go() {
     const [a, b] = RATIOS[n % RATIOS.length], th = Math.atan2(bob.y, bob.x) - Math.PI / 4 + (Math.random() - .5) * .3, c = Math.cos(th), q = Math.sin(th), r = Math.hypot(bob.x, bob.y), cap = Math.min(1, .8 / (Math.hypot(vx, vy) || 1));

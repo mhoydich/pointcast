@@ -2,8 +2,9 @@ import { program, SCREEN, quad, target, screen, GLSL } from '../seven.js';
 
 const N = 1024;
 const LIMIT = 32;
-const SN = 0.7880107536;
-const CS = 0.6156614753;
+const SN = 0.8987940463;
+const CS = 0.4383711468;
+const SCALE = 0.01875;
 
 const head = `#version 300 es
 precision highp float;
@@ -29,7 +30,6 @@ float heightAt(vec2 p) {
     return (dot(a, vec2(65280.0, 255.0)) / 65535.0 - 0.5) * 0.048;
 }
 
-// A long board swung from two different positions along the near edge.
 float dressing(vec2 p, float turn) {
     vec2 q = p - vec2(-0.94 + 0.39 * sin(turn), -2.68 - 0.26 * cos(turn));
     float r = length(q);
@@ -37,7 +37,7 @@ float dressing(vec2 p, float turn) {
     float a = r * 49.0 + 0.53 * drift;
     float b = r * 119.0 + 1.1 * n2(q * 3.7);
     float c = r * 267.0 + 0.85 * drift;
-    float z = 0.00031 * sin(a) + 0.000105 * sin(b) + 0.000035 * sin(c);
+    float z = 0.000405 * sin(a) + 0.000132 * sin(b) + 0.000038 * sin(c);
     z *= 0.57 + 0.54 * n2(q * 4.3);
     z += 0.00118 * (n2(p * 3.3 + turn) - 0.5);
     z += 0.00056 * (n2(p * 8.6 + 2.3) - 0.5);
@@ -68,8 +68,7 @@ void main() {
 }
 `;
 
-// A cut is an envelope of distances. Only the sides of the moving tool
-// deposit banks. Its circular end never deposits a transverse ridge.
+// The tool cuts a single envelope. Only its sides put sand back.
 const cutFS = head + heights + `
 in vec2 uv;
 out vec4 frag;
@@ -104,7 +103,6 @@ void main() {
             pressure = md.x;
         }
 
-        // Give adjacent strips a small overlap at their mitres.
         float join = 1.0 - smoothstep(0.0003, 0.0032, endDist);
         float side = abs(lateral);
         float bend = 1.0 - 0.32 * md.y * clamp(lateral / 0.009, -1.0, 1.0);
@@ -125,9 +123,6 @@ void main() {
         float depth = max(0.0, 0.009 - d) * (0.435 + 0.097 * pressure);
         float trench = base - depth;
         float edgeWeight = 1.0 - smoothstep(0.0086, 0.0094, nearest);
-
-        // Repeated visits take the lower envelope, never a sum of depths.
-        // A bank interrupted by an older trench falls into its two mouths.
         float loose = 0.91 + 0.18 * n2(p * 226.0);
         float raised = base + bank * loose;
         float oldDepth = max(0.0, base - old);
@@ -169,12 +164,13 @@ void main() {
 }
 `;
 
+// Calibrate the diffuse materials against the shared film response.
 const paletteFS = head + `
 out vec4 frag;
 void main() {
     int i = int(gl_FragCoord.x);
     vec3 c = vec3(250.0, 242.0, 224.0);
-    if (i == 1) c = vec3(183.0, 184.0, 184.0);
+    if (i == 1) c = vec3(188.0, 185.0, 179.0);
     if (i == 2) c = vec3(228.0, 207.0, 166.0);
     if (i == 3) c = vec3(173.0, 148.0, 111.0);
     c /= 255.0;
@@ -208,8 +204,8 @@ uniform vec3 pointPos;
 uniform float pixel;
 uniform sampler2D swatches;
 uniform sampler2D matter;
-const float sn = 0.7880107536;
-const float cs = 0.6156614753;
+const float sn = 0.8987940463;
+const float cs = 0.4383711468;
 const vec3 forwardV = vec3(0.0, cs, -sn);
 const vec3 riseV = vec3(0.0, sn, cs);
 const vec3 sun = vec3(-0.865759, 0.291585, 0.406737);
@@ -217,6 +213,7 @@ const float wallR = 2.31;
 const float floorZ = -0.108;
 const float lipR = 1.073;
 const float pi = 3.14159265359;
+const float station = 0.01875;
 
 vec3 unitV(vec3 v) {
     return v * inversesqrt(max(dot(v, v), 1e-18));
@@ -238,9 +235,9 @@ float cylinderT(vec3 o, vec3 d, float radius, float branch) {
 }
 
 float distanceToBeam(vec3 p) {
-    float t = (p.x + 2.12) / 0.865759;
-    float y = p.y + t * sun.y;
-    float z = p.z + t * sun.z;
+    float travel = (p.x + 2.12) / 0.865759;
+    float y = p.y + travel * sun.y;
+    float z = p.z + travel * sun.z;
     return min(min(y + 0.365, 1.878 - y), 1.92 - z);
 }
 
@@ -258,8 +255,8 @@ uniform sampler2D profile;
 uniform float boardX;
 
 float silhouette(float z) {
-    float x = clamp(z / 0.297, 0.0, 1.0);
-    return texture(profile, vec2((x * 255.0 + 0.5) / 256.0, 0.5)).r * 0.070;
+    float x = clamp(z / (station * 12.7), 0.0, 1.0);
+    return texture(profile, vec2((x * 255.0 + 0.5) / 256.0, 0.5)).r * 0.090;
 }
 
 float weightShade(vec3 p, vec3 axis) {
@@ -271,34 +268,34 @@ float weightShade(vec3 p, vec3 axis) {
     vec3 d = v + h * axis - dist * sun;
     float side = length(d);
     float w = max(0.52 * pixel, 0.00465 * max(0.0, dist));
-
     float wire = 0.0;
-    if (h > 0.285 && dist > 0.0) {
+
+    if (h > station * 12.1 && dist > 0.0) {
         float wireW = max(w, pixel * 0.68);
         wire = (1.0 - smoothstep(0.00072 - wireW, 0.00072 + wireW, side))
              * min(1.0, 0.00185 / wireW);
     }
 
-    if (h < -0.036 || h > 0.333 || side > 0.081 || dist < -0.04) return wire;
+    if (h < -0.065 || h > station * 12.7 + 0.035 ||
+        side > 0.098 || dist < -0.065) return wire;
 
-    // Project circular stations of the turned profile along the sun ray.
-    // At a given station the transverse section is an ellipse.
     float best = -1.0;
     float pen = w;
-    for (int i = 0; i < 11; ++i) {
-        float j = float(i) - 5.0;
-        float z = clamp(h + j * 0.0063, 0.0, 0.297);
+    float ratio = abs(k) / sqrt(m);
+    float reach = 0.089 * ratio;
+    for (int i = 0; i < 13; ++i) {
+        float j = (float(i) - 6.0) / 6.0;
+        float z = clamp(h + j * reach, 0.0, station * 12.7);
         float r = silhouette(z);
-        float across = (z - h) * sqrt(m) / max(0.035, abs(k));
+        float across = (z - h) / max(0.0001, ratio);
         float gap = r - length(vec2(side, across));
         float flight = dist + (z - h) / max(0.035, k);
         if (gap > best && flight > -0.002) {
             best = gap;
-            pen = max(0.52 * pixel, 0.00465 * max(0.0, flight));
+            pen = max(0.54 * pixel, 0.00465 * max(0.0, flight));
         }
     }
-    float body = smoothstep(-pen, pen, best);
-    return max(wire, body);
+    return max(wire, smoothstep(-pen, pen, best));
 }
 
 float horizonLight(vec2 p, float z) {
@@ -313,6 +310,21 @@ float horizonLight(vec2 p, float z) {
     return 1.0 - smoothstep(0.409, 0.476, slope);
 }
 
+// Opposed samples cancel the slope of an open plane. A trench loses
+// diffuse sky even when its two banks run parallel to the sun.
+float visibleSky(vec2 p, float z) {
+    vec2 a = vec2(0.0076, 0.0);
+    vec2 b = vec2(0.0069, 0.0069);
+    float h0 = heightAt(p + a) + heightAt(p - a) - 2.0 * z;
+    float h1 = heightAt(p + a.yx) + heightAt(p - a.yx) - 2.0 * z;
+    float h2 = heightAt(p + b) + heightAt(p - b) - 2.0 * z;
+    b.x = -b.x;
+    float h3 = heightAt(p + b) + heightAt(p - b) - 2.0 * z;
+    float hollow = max(0.0, h0) + max(0.0, h1) +
+                   max(0.0, h2) + max(0.0, h3);
+    return 1.0 - min(0.39, hollow * 19.5);
+}
+
 vec3 sandColour(vec3 p, vec3 rd, vec3 axis, float footprint) {
     vec2 q = p.xy;
     float z = heightAt(q);
@@ -320,7 +332,7 @@ vec3 sandColour(vec3 p, vec3 rd, vec3 axis, float footprint) {
     float l = heightAt(q - e), r = heightAt(q + e);
     float b = heightAt(q - e.yx), t = heightAt(q + e.yx);
     vec2 slope = vec2(r - l, t - b) / (2.0 * dx);
-    float cavity = clamp((l + r + b + t - 4.0 * z) * 155.0, -0.085, 0.27);
+    float cavity = clamp((l + r + b + t - 4.0 * z) * 107.0, -0.065, 0.18);
     vec3 n = unitV(vec3(-slope, 1.0));
     vec3 pos = vec3(q, z);
     float radius = length(q);
@@ -334,25 +346,24 @@ vec3 sandColour(vec3 p, vec3 rd, vec3 axis, float footprint) {
     float light = windowLight(pos) * horizonLight(q, z) * rimShadow;
     light *= 1.0 - weightShade(pos, axis);
 
-    // Coarser fragments of shell and fine quartz occupy different scales.
-    vec2 st = q * 0.414 + 0.37;
+    vec2 st = q * 0.346 + 0.37;
     vec4 coarse = texture(matter, st);
-    vec4 fine = texture(matter, vec2(-st.y, st.x) * 2.83 + 0.21);
-    float resolve = clamp(0.0024 / max(0.0001, footprint), 0.40, 1.0);
-    float cream = smoothstep(0.72, 0.96, coarse.z);
-    float iron = 1.0 - smoothstep(0.035, 0.245, coarse.z);
-    float grey = 1.0 - smoothstep(0.011, 0.089, coarse.w);
-    float grain = (coarse.x - 0.5) * 0.155 + (fine.x - 0.5) * 0.145;
+    vec4 fine = texture(matter, vec2(-st.y, st.x) * 2.67 + 0.21);
+    float resolve = clamp(0.0029 / max(0.0001, footprint), 0.52, 1.0);
+    float cream = smoothstep(0.695, 0.95, coarse.z);
+    float iron = 1.0 - smoothstep(0.04, 0.258, coarse.z);
+    float grey = 1.0 - smoothstep(0.018, 0.108, coarse.w);
+    float grain = (coarse.x - 0.5) * 0.212 + (fine.x - 0.5) * 0.181;
     vec3 tint = vec3(1.0) + resolve * (vec3(grain)
-              + cream * vec3(0.105, 0.132, 0.175)
-              - iron * vec3(0.062, 0.155, 0.245)
-              - grey * vec3(0.32, 0.285, 0.21));
-    tint *= 0.978 + 0.044 * n2(q * 19.0);
+              + cream * vec3(0.13, 0.167, 0.204)
+              - iron * vec3(0.072, 0.178, 0.272)
+              - grey * vec3(0.35, 0.307, 0.238));
+    tint *= 0.976 + 0.048 * n2(q * 19.0);
 
     float incidence = max(0.0, dot(n, sun)) / sun.z;
-    float grit = 1.0 + resolve * (0.19 * (fine.y - 0.5) + 0.125 * (coarse.y - 0.5));
+    float grit = 1.0 + resolve * (0.226 * (fine.y - 0.5) + 0.153 * (coarse.y - 0.5));
     float occlusion = 1.0 - 0.16 * exp(-max(0.0, inset) * 54.0);
-    occlusion *= 1.0 - cavity;
+    occlusion *= (1.0 - cavity) * visibleSky(q, z);
     occlusion *= 1.0 - 0.25 * exp(-length(q - pointPos.xy) * 53.0)
                            * exp(-max(0.0, pointPos.z) * 53.0);
     vec3 ambient = paint(3) * occlusion * (0.80 + 0.20 * n.z);
@@ -361,13 +372,37 @@ vec3 sandColour(vec3 p, vec3 rd, vec3 axis, float footprint) {
 
     vec3 facet = unitV(n + vec3(fine.xy - 0.5, 0.0) * 1.48);
     float spec = max(0.0, dot(facet, unitV(sun - rd)));
-    float mica = smoothstep(0.90, 0.985, fine.w) * smoothstep(0.992, 0.9998, spec);
-    colour += vec3(0.33, 0.29, 0.21) * mica * resolve * light;
+    float mica = smoothstep(0.91, 0.985, fine.w) * smoothstep(0.993, 0.9998, spec);
+    colour += vec3(0.31, 0.27, 0.19) * mica * resolve * light;
     return colour;
 }
 
 float lipNoise(vec2 q) {
     return 0.0023 * (n2(q * 5.7) - 0.5) + 0.0011 * (n2(q * 23.0) - 0.5);
+}
+
+// A single rounded annular section includes the crown, outer wall and
+// foot. The return at the foot extends below the floor.
+float rimDistance(vec3 p, vec2 edges, float crown) {
+    float r = length(p.xy);
+    float mid = (edges.x + edges.y) * 0.5;
+    float corner = r < mid ? 0.010 : 0.019;
+    float low = floorZ - 0.024;
+    vec2 d = abs(vec2(r - mid, p.z - 0.5 * (low + crown)))
+           - vec2(0.5 * (edges.y - edges.x), 0.5 * (crown - low))
+           + corner;
+    return min(0.0, max(d.x, d.y)) + length(max(d, vec2(0.0))) - corner;
+}
+
+vec3 rimNormal(vec3 p, vec2 edges, float crown) {
+    float r = length(p.xy);
+    float mid = (edges.x + edges.y) * 0.5;
+    float corner = r < mid ? 0.010 : 0.019;
+    float radial = r - clamp(r, edges.x + corner, edges.y - corner);
+    float vertical = max(0.0, p.z - crown + corner);
+    vec3 g = vec3(p.xy * (radial / max(0.001, r)), vertical);
+    if (dot(g, g) < 1e-12) return vec3(0.0, 0.0, 1.0);
+    return unitV(g);
 }
 
 vec3 plaster(vec3 p, vec3 n, vec3 axis, float kind) {
@@ -387,35 +422,38 @@ vec3 plaster(vec3 p, vec3 n, vec3 axis, float kind) {
                   * smoothstep(0.48, 0.73, skim);
     float light = windowLight(p);
     float bounce = 1.0;
-    float warmth = smoothstep(-0.89, 0.42, distanceToBeam(p));
+    float gapToLight = max(0.0, -distanceToBeam(vec3(p.xy, floorZ)));
+    float warmth = exp(-gapToLight * 1.57);
 
     if (kind < 0.5) {
         float gap = max(0.0, radius - lipR);
         bounce -= 0.25 * exp(-gap * 30.0) + 0.08 * exp(-gap * 5.1);
         bounce -= 0.085 * exp(-max(0.0, wallR - radius) * 5.6);
+        bounce += 0.055 * warmth;
         float hit = cylinderT(p, sun, lipR, -1.0);
         if (hit > 0.0 && hit < 4.0) {
             float z = p.z + hit * sun.z;
-            float w = 0.0025 + hit * 0.00465;
-            light *= smoothstep(0.004 - w, 0.004 + w, z);
+            float w = 0.0035 + hit * 0.00465;
+            light *= smoothstep(0.002 - w, 0.002 + w, z);
         }
     } else if (kind > 1.5) {
         float h = max(0.0, p.z - floorZ);
-        float reflected = exp(-h * 1.6);
-        bounce = 0.93 + 0.105 * smoothstep(0.0, 1.4, h);
-        bounce += 0.099 * reflected * warmth;
-        bounce -= 0.115 * exp(-h * 8.5);
-        warmth = 0.21 + 0.78 * warmth * reflected;
+        float reflected = exp(-h * 1.26);
+        bounce = 0.94 + 0.105 * smoothstep(0.0, 1.4, h);
+        bounce += 0.135 * reflected * warmth;
+        bounce -= 0.098 * exp(-h * 8.5);
+        warmth = 0.12 + 0.87 * warmth * reflected;
     } else {
-        bounce = 0.86 + 0.14 * max(n.z, 0.0);
+        bounce = 0.85 + 0.15 * max(n.z, 0.0);
         bounce -= 0.12 * exp(-abs(radius - 1.0) * 145.0);
+        warmth = 0.42 + 0.58 * warmth;
         ridges *= 1.25;
     }
 
     light *= 1.0 - weightShade(p, axis);
     float lambert = max(0.0, dot(n, sun) + ridges * 0.87) / sun.z;
-    vec3 cool = vec3(0.94, 0.981, 1.057);
-    vec3 warm = vec3(1.068, 1.017, 0.952);
+    vec3 cool = vec3(0.932, 0.972, 1.047);
+    vec3 warm = vec3(1.105, 1.033, 0.926);
     vec3 tint = mix(cool, warm, warmth);
     tint *= 1.0 + vec3(0.069, 0.055, 0.037) * (drift - 0.5);
     vec3 shade = paint(1) * bounce * tint;
@@ -445,7 +483,6 @@ void main() {
         kind = 2.0;
     }
 
-    // The floor returns into the wall on a plaster quarter-round.
     const float cove = 0.195;
     if (length(p.xy) > wallR - cove && p.z < floorZ + cove) {
         float t = sceneT;
@@ -465,46 +502,39 @@ void main() {
         kind = 2.0;
     }
 
-    float outer = lipR + lipNoise(plane.xy);
-    float sideT = cylinderT(eye, rd, outer, -1.0);
-    if (sideT > 0.0 && sideT < sceneT) {
-        vec3 sideP = eye + rd * sideT;
-        if (sideP.z < 0.009 && sideP.z >= floorZ) {
-            p = sideP;
-            sceneT = sideT;
-            n = unitV(vec3(p.xy, 0.0));
-            kind = 1.0;
+    bool onBed = radius < 1.0;
+    float rimCover = 0.0;
+    vec3 rimP = p;
+    vec3 rimN = n;
+    float rimT = sceneT;
+    if (radius > 0.965 && radius < 1.245) {
+        vec2 az = plane.xy / max(0.001, radius);
+        vec2 edges = vec2(1.0 + 0.57 * lipNoise(az * 1.43),
+                          lipR + lipNoise(az));
+        float crown = 0.0094 + lipNoise(az * 1.8);
+        onBed = radius < edges.x;
+        float stopT = onBed ? planeT : sceneT;
+        float travel = (eye.z - crown - 0.001) / down;
+        float closest = 1.0;
+        float bestT = travel;
+        float aa = max(0.00016, footprint * 0.57);
+        for (int i = 0; i < 14; ++i) {
+            vec3 v = eye + rd * travel;
+            float d = rimDistance(v, edges, crown);
+            if (d < closest) {
+                closest = d;
+                bestT = travel;
+            }
+            if (d < 0.000018 || travel >= stopT) break;
+            travel = min(stopT, travel + max(0.00002, d));
         }
-    }
-
-    float inner = 1.0 + 0.57 * lipNoise(plane.xy * 1.43);
-    bool onBed = radius < inner;
-    if (radius < outer + 0.025 && radius > inner - 0.012) {
-        // Intersect the crown of the rim, then correct for its relief.
-        float t = (eye.z - 0.009) / down;
-        vec3 v = eye + rd * t;
-        float r = length(v.xy);
-        float ro = lipR + lipNoise(v.xy);
-        float ri = 1.0 + 0.57 * lipNoise(v.xy * 1.43);
-        float roundR = 0.020;
-        float a = clamp((r - ro + roundR) / roundR, 0.0, 1.0);
-        float b = clamp((ri + 0.010 - r) / 0.010, 0.0, 1.0);
-        float h = 0.009 + lipNoise(v.xy * 1.8) -
-                  roundR * (1.0 - sqrt(max(0.0, 1.0 - a * a))) -
-                  0.009 * (1.0 - sqrt(max(0.0, 1.0 - b * b)));
-        t = (eye.z - h) / down;
-        v = eye + rd * t;
-        r = length(v.xy);
-        if (r >= ri && r <= ro && t <= sceneT + 0.022) {
-            sceneT = t;
-            p = v;
-            kind = 1.0;
-            onBed = false;
-            a = clamp((r - ro + roundR) / roundR, 0.0, 1.0);
-            b = clamp((ri + 0.010 - r) / 0.010, 0.0, 1.0);
-            float slope = a - b;
-            n = unitV(vec3(v.xy / max(r, 0.001) * slope,
-                           sqrt(max(0.001, 1.0 - slope * slope))));
+        if (closest < aa) {
+            rimT = bestT;
+            rimP = eye + rd * rimT;
+            rimN = rimNormal(rimP, edges, crown);
+            float incidence = max(0.0, -dot(rd, rimN));
+            rimCover = 1.0 - smoothstep(0.0, aa, max(0.0, closest));
+            if (closest < 0.00003 && incidence > 0.06) rimCover = 1.0;
         }
     }
 
@@ -531,11 +561,16 @@ void main() {
         colour = mix(colour, wood, blade);
     }
 
+    if (rimCover > 0.0) {
+        colour = mix(colour, plaster(rimP, rimN, axis, 1.0), rimCover);
+        sceneT = min(sceneT, rimT);
+    }
+
     vec3 o = eye - pointPos;
     float ad = dot(axis, rd);
     float wireT = (dot(o, axis) * ad - dot(o, rd)) / max(1e-7, 1.0 - ad * ad);
     float wireZ = dot(o + rd * wireT, axis);
-    if (wireZ > 0.282 && wireZ < 4.0 && wireT > 0.0 && wireT < sceneT) {
+    if (wireZ > station * 12.15 && wireZ < 4.0 && wireT > 0.0 && wireT < sceneT) {
         vec3 delta = o + rd * wireT - axis * wireZ;
         float dist = length(delta);
         float w = max(0.00001, pixel * wireT / max(0.1, length(eye)));
@@ -543,7 +578,6 @@ void main() {
         float cover = clamp((radiusW + 0.56 * w - dist) / w, 0.0, 1.0);
         cover *= min(1.0, 2.2 * radiusW / w);
         vec3 wireP = pointPos + wireZ * axis;
-        vec3 wireN = unitV(-rd + axis * ad);
         vec3 halfV = unitV(sun - rd);
         float streak = pow(max(0.0, 1.0 - abs(dot(axis, halfV))), 48.0);
         float side = dot(delta, unitV(cross(rd, axis))) / w;
@@ -571,8 +605,10 @@ out vec2 detail;
 out vec3 localP;
 
 void main() {
-    vec3 axis = normalize(vec3(0.0, 0.0, 4.0) - pointPos);
-    vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), axis));
+    vec3 v = vec3(0.0, 0.0, 4.0) - pointPos;
+    vec3 axis = v * inversesqrt(max(1e-12, dot(v, v)));
+    vec3 rightV = cross(vec3(0.0, 1.0, 0.0), axis);
+    vec3 x = rightV * inversesqrt(max(1e-12, dot(rightV, rightV)));
     vec3 y = cross(axis, x);
     mat3 basis = mat3(x, y, axis);
     worldP = pointPos + basis * position;
@@ -580,8 +616,8 @@ void main() {
     localP = position;
     detail = finish;
     vec3 d = worldP - eye;
-    float depth = dot(d, vec3(0.0, 0.6156614753, -0.7880107536));
-    vec2 q = vec2(d.x, dot(d, vec3(0.0, 0.7880107536, 0.6156614753)));
+    float depth = dot(d, vec3(0.0, 0.4383711468, -0.8987940463));
+    vec2 q = vec2(d.x, dot(d, vec3(0.0, 0.8987940463, 0.4383711468)));
     vec2 clip = (lens.xy * 2.0 - 1.0) * depth +
                 2.0 * lens.w * q / vec2(lens.z, 1.0);
     gl_Position = vec4(clip, 0.0, depth);
@@ -595,91 +631,126 @@ in vec3 localP;
 in vec2 detail;
 out vec4 frag;
 
+// The reflected ground is deliberately low-pass. The brass resolves the
+// drawing as compressed bands without reproducing individual sand grains.
+vec3 reflectedGround(vec3 p, vec3 r, float blur) {
+    float tf = max(0.0, -p.z / min(-0.0001, r.z));
+    vec2 q = p.xy + r.xy * tf;
+    float radius = length(q);
+    float light = windowLight(vec3(q, floorZ));
+    vec3 floorC = paint(1) * (0.33 + 0.66 * light);
+    if (radius < 1.10) {
+        float span = 0.006 + 0.022 * blur;
+        vec2 e = vec2(span, 0.0);
+        float x0 = heightAt(q - e), x1 = heightAt(q + e);
+        float y0 = heightAt(q - e.yx), y1 = heightAt(q + e.yx);
+        float z = heightAt(q);
+        vec3 n = unitV(vec3(x0 - x1, y0 - y1, 2.0 * span));
+        float illumination = clamp(dot(n, sun) / sun.z, 0.0, 1.65);
+        float trough = smoothstep(0.0003, 0.0037, -0.5 * z - 0.125 * (x0+x1+y0+y1));
+        vec3 sand = mix(paint(3) * 0.28, paint(2) * 0.53,
+                        clamp(illumination * light, 0.0, 1.0));
+        sand *= 1.0 - 0.33 * trough;
+        sand *= 0.62 + 0.38 * smoothstep(0.05, 0.54, radius);
+        floorC = mix(sand, floorC, smoothstep(0.968, 1.058, radius));
+    }
+    floorC *= 1.0 - 0.54 * exp(-sq((radius - 1.045) / (0.05 + blur)));
+    return floorC;
+}
+
 vec3 reflection(vec3 p, vec3 r, float blur) {
     float t = cylinderT(p, r, wallR, 1.0);
     vec3 w = p + r * min(t, 35.0);
     float floorMix = 1.0 - smoothstep(-blur, blur, w.z - floorZ);
-    float opening = smoothstep(-0.39 - blur, -0.39 + blur, w.y)
-                  * (1.0 - smoothstep(1.41 - blur, 1.41 + blur, w.y))
-                  * smoothstep(-0.09 - blur, -0.09 + blur, w.z)
-                  * (1.0 - smoothstep(2.34 - blur, 2.34 + blur, w.z))
+    float jamb = smoothstep(-0.42 - blur, -0.42 + blur, w.y)
+               * (1.0 - smoothstep(1.37 - blur, 1.37 + blur, w.y));
+    float opening = jamb * smoothstep(-0.095 - blur, -0.095 + blur, w.z)
+                  * (1.0 - smoothstep(2.52 - blur, 2.52 + blur, w.z))
                   * (1.0 - smoothstep(-1.9, -1.35, w.x));
-    vec3 wall = paint(1) * (0.51 + 0.65 * smoothstep(-0.1, 1.4, w.z));
-    wall *= 1.0 - 0.37 * exp(-abs(w.z + 0.035) * 6.4);
-    wall *= 0.81 + 0.19 * smoothstep(-1.9, 1.7, w.y);
-    wall += vec3(6.2, 5.8, 5.1) * opening;
-
-    float tf = max(0.0, -p.z / min(-0.0001, r.z));
-    vec2 ground = p.xy + r.xy * tf;
-    float radius = length(ground);
-    vec3 floorC = paint(1) * (0.61 + 0.43 * windowLight(vec3(ground, floorZ)));
-    if (radius < 1.12) {
-        vec2 e = vec2(0.0037 + 0.012 * blur, 0.0);
-        vec2 g = vec2(heightAt(ground + e) - heightAt(ground - e),
-                      heightAt(ground + e.yx) - heightAt(ground - e.yx));
-        vec3 n = unitV(vec3(-g, 2.0 * e.x));
-        float light = max(0.0, dot(n, sun)) / sun.z;
-        float z = heightAt(ground);
-        float dark = 1.0 - 0.32 * smoothstep(0.0004, 0.0043, -z);
-        vec3 sand = (paint(3) + (paint(2) - paint(3)) * light) * dark;
-        floorC = mix(sand * 0.86, floorC, smoothstep(0.95, 1.065, radius));
+    float high = smoothstep(0.0, 1.85, w.z);
+    vec3 wall = paint(1) * (0.28 + 0.69 * high);
+    wall *= 0.75 + 0.25 * smoothstep(-1.9, 1.7, w.y);
+    wall *= 1.0 - 0.51 * exp(-abs(w.z + 0.035) * 5.4);
+    wall *= 1.0 - 0.33 * smoothstep(2.7, 5.2, w.z);
+    wall += vec3(8.9, 8.2, 7.2) * opening;
+    if (floorMix > 0.0) {
+        wall = mix(wall, reflectedGround(p, r, blur), floorMix);
     }
-    floorC *= 1.0 - 0.44 * exp(-sq((radius - 1.055) / (0.045 + blur)));
-    return mix(wall, floorC, floorMix);
+    return wall;
 }
 
 void main() {
     vec3 rd = unitV(worldP - eye);
     vec3 axis = unitV(vec3(0.0, 0.0, 4.0) - pointPos);
     vec3 n = unitV(worldN);
-    float z = localP.z;
+    float z = localP.z / station;
     float a = atan(localP.y, localP.x);
     float steel = detail.x;
     float knurl = detail.y;
-    float wear = smoothstep(0.093, 0.157, z) * (1.0 - smoothstep(0.194, 0.224, z));
-    wear *= 0.27 + 0.73 * n2(vec2(a * 1.3 + 4.0, z * 29.0));
-    float line = sin(z * 2910.0 + 1.6 * sin(z * 328.0) + 0.16 * cos(a * 3.0));
-    float lathe = line * (1.0 - smoothstep(0.00052, 0.0025, pixel));
-    vec3 along = unitV(axis - n * dot(axis, n));
+    float wear = smoothstep(3.2, 5.6, z) * (1.0 - smoothstep(7.9, 9.1, z));
+    wear *= 0.46 + 0.54 * n2(vec2(a * 0.82 + 4.0, z * 0.39));
     vec3 around = unitV(cross(axis, n));
-    float teeth = sin(a * 28.0 + z * 415.0) * sin(a * 28.0 - z * 415.0);
-    n = unitV(n + along * (0.012 * lathe + 0.005 * sin(z * 651.0))
-                + around * (0.105 * teeth * knurl));
+    vec3 along = unitV(axis - n * dot(axis, n));
+
+    float toothWidth = max(0.0001, fwidth(a) * 24.0);
+    float teeth = sin(a * 24.0 + z * 8.5) * sin(a * 24.0 - z * 8.5);
+    float cutFinish = knurl * (1.0 - smoothstep(1.5, 4.8, toothWidth));
+    n = unitV(n + around * (0.071 * teeth * cutFinish));
+
+    // The two cuts in the waist have rounded shoulders.
+    float grooveW = max(0.027, 0.46 * fwidth(z));
+    float g0 = (z - 6.94) / grooveW;
+    float g1 = (z - 7.31) / grooveW;
+    float groove = exp(-g0*g0) + exp(-g1*g1);
+    float shoulder = g0 * exp(-g0*g0) + g1 * exp(-g1*g1);
+    n = unitV(n + along * shoulder * 0.17);
+
     vec3 r = reflect(rd, n);
     float facing = clamp(-dot(n, rd), 0.0, 1.0);
     float fresnel = pow(max(0.0, 1.0 - facing), 5.0);
-    vec3 brass = vec3(0.80, 0.429, 0.116);
-    vec3 f = mix(brass, vec3(0.49, 0.51, 0.53), steel);
+    vec3 brass = vec3(0.735, 0.393, 0.105);
+    vec3 f = mix(brass, vec3(0.49, 0.525, 0.55), steel);
     f = mix(f, vec3(0.985), fresnel);
-    float blur = 0.043 + 0.17 * wear + 0.038 * steel + 0.045 * knurl;
-    vec3 env = reflection(worldP, r, blur);
-    vec3 colour = env * f * (0.89 - 0.27 * wear);
-    colour += paint(3) * f * (0.065 + 0.32 * wear);
+    float blur = 0.061 + 0.15 * wear + 0.035 * steel + 0.043 * knurl;
+
+    // Turning stretches the room reflection along the circumference.
+    float stretch = 0.012 + 0.025 * wear + 0.015 * knurl;
+    vec3 env = reflection(worldP, r, blur) * 0.56;
+    env += reflection(worldP, unitV(r + around * stretch), blur) * 0.22;
+    env += reflection(worldP, unitV(r - around * stretch), blur) * 0.22;
+    vec3 colour = env * f * (0.91 - 0.17 * wear);
+    colour += vec3(0.021, 0.0102, 0.0035) * (0.65 + wear);
     float shine = max(0.0, dot(r, sun));
     float light = windowLight(worldP);
     colour += vec3(1.0, 0.958, 0.845) * light *
-              (7.2 * pow(shine, 435.0) + 0.72 * pow(shine, 48.0)) * (1.0 - wear * 0.64);
-    colour *= 1.0 + 0.017 * lathe + 0.068 * knurl * teeth;
+              (7.4 * pow(shine, 415.0) + 0.49 * pow(shine, 46.0)) * (1.0 - wear * 0.54);
+    colour *= 1.0 - 0.29 * groove + 0.041 * cutFinish * teeth;
     frag = vec4(dither(film(max(colour, vec3(0.0))), gl_FragCoord.xy), 1.0);
 }
 `;
 
-// Cubic Hermite stations. The fourth coordinate selects the metal finish.
+// Radius and derivative with respect to height. All dimensions in this
+// table share the same scale, including the eye and the steel insert.
 function makeWeight(gl) {
     const knots = [
-        [0, .00032, .174, 1], [.033, .0061, .176, 1],
-        [.044, .0083, .23, 1], [.046, .0091, .32, 0],
-        [.079, .0190, .31, 0], [.124, .0341, .377, 0],
-        [.157, .0486, .53, 0], [.175, .0581, .45, 0],
-        [.190, .0638, .22, 0], [.199, .0647, 0, 0],
-        [.207, .0638, -.25, 0], [.216, .0596, -.74, 0],
-        [.225, .0499, -1.48, 0], [.232, .0373, -1.95, 0],
-        [.238, .0255, -1.51, 0], [.244, .0195, -.44, 0],
-        [.249, .0185, 0, 0], [.253, .0185, 0, 0],
-        [.255, .0211, .30, 2], [.258, .0216, 0, 2],
-        [.269, .0216, 0, 2], [.272, .0204, -.90, 2],
-        [.275, .0145, -2.0, 0], [.277, .0065, -4.0, 0],
-        [.278, .0001, -5.0, 0]
+        [0, .008, .542, 1],
+        [1.0, .55, .59, 1],
+        [1.6, 1.0, .77, 0],
+        [2.8, 1.9, .764, 0],
+        [4.2, 3.0, .812, 0],
+        [5.8, 4.2, .58, 0],
+        [7.2, 4.6, 0, 0],
+        [8.6, 3.2, -1.78, 0],
+        [9.28, 1.64, -2.28, 0],
+        [9.62, .956, -1.40, 0],
+        [9.8, .8, 0, 0],
+        [10.02, .8, 0, 0],
+        [10.12, .973, 1.85, 0],
+        [10.2, 1.1, 0, 2],
+        [11.4, 1.1, 0, 2],
+        [11.51, 1.013, -1.58, 0],
+        [11.60, .70, -4.4, 0],
+        [11.66, .05, -8.0, 0]
     ];
 
     function evaluate(z) {
@@ -693,25 +764,25 @@ function makeWeight(gl) {
                 + (-2*t3 + 3*t2) * b[1] + (t3 - t2) * h * b[2];
         const slope = ((6*t2 - 6*t) * a[1] + (3*t2 - 4*t + 1) * h * a[2]
                     + (-6*t2 + 6*t) * b[1] + (3*t2 - 2*t) * h * b[2]) / h;
-        return [z, r, slope, a[3]];
+        return [z * SCALE, r * SCALE, slope, a[3]];
     }
 
     const stations = [];
     for (let i = 0; i < knots.length - 1; i++) {
         const a = knots[i][0], b = knots[i + 1][0];
-        const steps = Math.max(2, Math.ceil((b - a) / .0055));
+        const steps = Math.max(3, Math.ceil((b - a) / .145));
         for (let j = 0; j < steps; j++) stations.push(evaluate(a + (b - a) * j / steps));
     }
-    stations.push(evaluate(.278));
+    stations.push(evaluate(11.66));
 
     const profile = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, profile);
     const values = new Uint8Array(256);
     for (let i = 0; i < values.length; i++) {
-        const z = i * .297 / 255;
-        const r = z <= .278 ? evaluate(z)[1] :
-            .003 + .0082 * Math.sqrt(Math.max(0, 1 - ((z - .286) / .011) ** 2));
-        values[i] = Math.round(255 * r / .070);
+        const z = i * 12.7 / 255;
+        const r = z <= 11.66 ? evaluate(z)[1] :
+            SCALE * (.125 + .48 * Math.sqrt(Math.max(0, 1 - ((z - 12.10) / .60) ** 2)));
+        values[i] = Math.round(255 * r / .090);
     }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 1, 0, gl.RED, gl.UNSIGNED_BYTE, values);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -721,7 +792,7 @@ function makeWeight(gl) {
 
     const vertices = [];
     const indices = [];
-    const sides = 64;
+    const sides = 96;
     for (let i = 0; i < stations.length; i++) {
         const [z, r, slope, finish] = stations[i];
         const inv = 1 / Math.hypot(1, slope);
@@ -738,19 +809,18 @@ function makeWeight(gl) {
         }
     }
 
-    // The eye is a small upright ring turned slightly towards the opening.
     const start = vertices.length / 8;
-    const rings = 32, tubes = 10;
-    const ca = Math.cos(-.32), sa = Math.sin(-.32);
+    const rings = 40, tubes = 12;
+    const ca = Math.cos(-.35), sa = Math.sin(-.35);
     for (let i = 0; i < rings; i++) {
         const a = Math.PI * 2 * i / rings;
         const x = Math.cos(a), z = Math.sin(a);
         for (let j = 0; j < tubes; j++) {
             const b = Math.PI * 2 * j / tubes;
             const c = Math.cos(b), s = Math.sin(b);
-            const r = .0086 + .00225 * c;
-            const px = x * r, py = .00225 * s;
-            vertices.push(px*ca - py*sa, px*sa + py*ca, .286 + z*r,
+            const r = SCALE * (.475 + .125 * c);
+            const px = x * r, py = SCALE * .125 * s;
+            vertices.push(px*ca - py*sa, px*sa + py*ca, SCALE*12.10 + z*r,
                           x*c*ca - s*sa, x*c*sa + s*ca, z*c, 0, 0);
             const k = start + i * tubes + j;
             const l = start + i * tubes + (j + 1) % tubes;
@@ -854,14 +924,17 @@ export default function picture(S) {
         aspect = v.w / Math.max(1, v.h);
         if (v.tall) {
             focal = 0.5 / Math.tan(17 * Math.PI / 180);
-            distance = focal / Math.min(0.468 * aspect, 0.397);
+            const extent = Math.min(0.475 * aspect, 0.408);
+            distance = Math.hypot(focal / extent, CS);
             cx = 0.5;
-            cy = 0.600;
+            cy = 0.61 + focal * SN * CS / (distance * distance - CS * CS);
         } else {
             focal = 0.5 / Math.tan(14 * Math.PI / 180);
-            distance = focal / Math.min(0.525, 0.343 * aspect);
-            cx = 0.617;
-            cy = 0.487;
+            const extent = Math.min(0.42, 0.322 * aspect);
+            const k = focal * SN / extent;
+            distance = 0.5 * (k + Math.sqrt(k * k + 4 * CS * CS));
+            cx = 0.62;
+            cy = 0.50 + focal * SN * CS / (distance * distance - CS * CS);
         }
         pixel = distance / Math.max(1, focal * v.ph);
     }
@@ -953,7 +1026,6 @@ export default function picture(S) {
         gl.uniform4f(pass.u.lens, cx, cy, aspect, focal);
         gl.uniform3f(pass.u.eye, 0, -distance * CS, distance * SN);
         gl.uniform3f(pass.u.pointPos, bob.x, bob.y, bob.up);
-        gl.uniform1f(pass.u.pixel, pixel);
     }
 
     function draw(s) {
@@ -966,13 +1038,12 @@ export default function picture(S) {
         bindTex(3, weight.profile);
 
         camera(room, s.bob);
+        gl.uniform1f(room.u.pixel, pixel);
         gl.uniform1i(room.u.matter, 1);
         gl.uniform1i(room.u.profile, 3);
         gl.uniform1f(room.u.boardX, s.u < 0 || s.u >= 1 ? -2 : 2 * s.u - 1);
         quad(gl);
 
-        // The lathe is ordered from the point upwards. The camera always
-        // sees its upper stations in front of its lower ones.
         camera(metal, s.bob);
         gl.enable(gl.CULL_FACE);
         gl.cullFace(gl.BACK);

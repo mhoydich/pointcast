@@ -1,5 +1,5 @@
 // The inside of a stone passage: a little air, and a chord that arrives one partial at a time with the light.
-const PARTS = [[73.42, .30, .05], [110, .42, .036], [146.83, .53, .03], [185, .66, .019], [220, .78, .017], [329.63, .88, .009]]; // pitch, when it joins, how loud
+const PARTS = [[73.42, .30, .042], [110, .42, .031], [146.83, .53, .03], [185, .66, .019], [220, .78, .017], [329.63, .88, .009]]; // pitch, when it joins, how loud
 export default function voice(sound) {
   const { ctx, out, air, noise } = sound; sound.room({ seconds: 2.8, dark: .75, pre: .014, level: .85 });
   const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), bed = ctx.createGain(); src.buffer = noise; src.loop = true; low.type = 'lowpass'; low.frequency.value = 88; low.Q.value = .4; bed.gain.value = 0;

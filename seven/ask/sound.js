@@ -17,8 +17,8 @@ export default function voice(sound) {
     leave() { shaft(burst(sound.t, .16, 1500, .6, .012), .8, .3); },
     knock(z, h) { const at = sound.t + z / 343, k = 1 / (1 + z / 14); shaft(burst(at, .05, 1250, 3, .3 * k), .3, 1, .5); shaft(burst(at + .013, .2, 2600, 1, .05 * k), .2, .8); },
     splash(late, power, h) {
-      const at = sound.t + late, k = .8 + .2 * power, o = ctx.createOscillator(), v = ctx.createGain(); o.frequency.setValueAtTime(146, at); o.frequency.exponentialRampToValueAtTime(92, at + .3); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(.42 * k, at + .006); v.gain.setTargetAtTime(0, at + .03, .11); o.connect(v); shaft(v, .35, 1, .8); o.start(at); o.stop(at + 1.2);
-      shaft(burst(at, .5, 1500, .5, .13 * k), .22, 1, .6); shaft(burst(at + .05, .9, 3300, .7, .035 * k), .15, .9, .3);
+      const at = sound.t + late, k = .8 + .2 * power, o = ctx.createOscillator(), v = ctx.createGain(); o.frequency.setValueAtTime(146, at); o.frequency.exponentialRampToValueAtTime(92, at + .3); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(.3 * k, at + .006); v.gain.setTargetAtTime(0, at + .03, .11); o.connect(v); shaft(v, .35, 1, .8); o.start(at); o.stop(at + 1.2);
+      shaft(burst(at, .5, 1500, .5, .1 * k), .22, 1, .6); shaft(burst(at + .05, .9, 3300, .7, .035 * k), .15, .9, .3);
       for (const [f, a, d] of [[82.4, .05, 5], [110, .045, 5.5], [164.8, .026, 4.4], [220, .016, 3.6]]) sound.strike(f, { at: at + .06, gain: a, attack: .5, air: 1, modes: [[1, 1, d], [1.004, .7, d]] });
       for (let i = 0; i < 9; i++) plink(700 + Math.random() * 1500, .012 * Math.random(), at + .25 + Math.random() * 1.3);
       tune = Array.from({ length: 5 }, () => NOTES[Math.floor(Math.random() * NOTES.length)]); wait = late + 3.4;
