@@ -227,7 +227,9 @@ function read(b, audio) {
     return {data, times:times.map(x => (x-times[0])/scale), keys, avcC:b.subarray(av.p,av.end)}
   }
   const ver = v.getUint16(entry.p+8)
-  const es = one(entry,'esds',ver === 1 ? 44 : 28)
+  const skip = ver === 2 ? 64 : ver === 1 ? 44 : 28
+  const wave = one(entry,'wave',skip)
+  const es = one(entry,'esds',skip) || (wave && one(wave,'esds'))
   check(es, 'Missing AAC configuration')
   let p = es.p+4
   function descriptor(tag) {
@@ -267,6 +269,8 @@ function mime(kind, codecs) {
   const base = kind + '/mp4'
   const accepts = x => G.MediaRecorder?.isTypeSupported?.(x)
   for (const codec of codecs) {
+    const quoted = base + ';codecs="' + codec + '"'
+    if (accepts(quoted)) return quoted
     const type = base + ';codecs=' + codec
     if (accepts(type)) return type
   }
@@ -322,8 +326,10 @@ function encoder(j, Type, config) {
       try {
         const d = meta?.decoderConfig?.description
         color = meta?.decoderConfig?.colorSpace || color
-        if (d) {
-          const next = new Uint8Array(d)
+        if (d?.byteLength) {
+          const next = ArrayBuffer.isView(d)
+            ? new Uint8Array(d.buffer,d.byteOffset,d.byteLength).slice()
+            : new Uint8Array(d).slice()
           check(!description || (description.length === next.length &&
             description.every((x,i) => next[i] === x)), 'Encoder changed configuration')
           description = next
@@ -336,15 +342,25 @@ function encoder(j, Type, config) {
   })
   j.clean.push(() => { if (enc.state !== 'closed') enc.close() })
   enc.configure(config)
+  async function waitWhile(busy) {
+    for (let i=0;busy();i++) {
+      await j.visible()
+      if (!busy()) break
+      check(i<2000 && enc.state!=='closed','Encoder stopped responding. Retry with this tab open.')
+      await sleep(5)
+    }
+  }
   return {
-    async ready(limit) {
-      while (enc.encodeQueueSize >= limit) { await sleep(5); await j.visible() }
-    },
+    ready(limit) { return waitWhile(() => enc.encodeQueueSize >= limit) },
     push(frame,opts) {
       try { enc.encode(frame,opts) } finally { frame.close() }
     },
     async finish() {
-      await enc.flush()
+      await j.visible()
+      let pending=true, error
+      enc.flush().then(()=>{ pending=false },e=>{ error=e; pending=false })
+      await waitWhile(()=>pending)
+      if (error) throw error
       enc.close()
       return {data,description,color}
     }
@@ -384,27 +400,35 @@ function chirp(t) { return .15 * Math.sin(2*Math.PI*(900*t + 50000*t*t)) }
 function pcm(j) {
   const s = j.sound, rate = s.sampleRate, start = Math.round(rate*lead)
   const length = Math.round(rate*j.seconds)
+  const frames = start + length + Math.ceil(.3*rate)
+  const buffer = j.how === 'mixed' || j.how === 'live'
+    ? j.ac.createBuffer(s.numberOfChannels,frames,rate) : null
   const planes = []
   for (let i=0;i<s.numberOfChannels;i++) {
-    const x = new Float32Array(start + length + Math.ceil(.3*rate))
+    const x = buffer ? buffer.getChannelData(i) : new Float32Array(frames)
     for (let k=0;k<rate*.04;k++) x[Math.round(marker*rate)+k] = chirp(k/rate)
     x.set(s.getChannelData(i).subarray(0,length),start)
     planes.push(x)
   }
-  return planes
+  return buffer || planes
 }
 
 async function align(j,a) {
   const {sampleRate:r,channels:c,asc,data} = a
   let skip = Math.round(lead*r) + a.priming
-  if (j.ac) try {
+  try {
+    const decoder = j.how === 'fast' ? new OfflineAudioContext(c,1,r) : j.ac
     const packets = []
     for (const b of data.slice(0,Math.ceil(.5*r/1024))) {
       const n = b.length+7
       packets.push(bytes(255,241,64 | ((asc[0]&7)<<3) | (asc[1]>>5),
         c<<6 | n>>11,n>>3,n<<5 | 31,252),b)
     }
-    const buf = await j.ac.decodeAudioData(join(packets).buffer)
+    const buf = await Promise.race([
+      decoder.decodeAudioData(join(packets).buffer),
+      sleep(2500).then(() => null)
+    ])
+    if (!buf) throw new Error('AAC timing probe timed out')
     const x = buf.getChannelData(0), rate = buf.sampleRate
     let best = 0, pos = -1
     const ref = Float32Array.from({length:Math.floor(rate*.04)},(_,i) => chirp(i/rate))
@@ -478,9 +502,7 @@ async function record(j,live) {
   const stream = new MediaStream()
   j.clean.push(() => stream.getTracks().forEach(t => t.stop()))
   if (sound) {
-    const planes = pcm(j)
-    const buf = ac.createBuffer(planes.length,planes[0].length,sound.sampleRate)
-    planes.forEach((x,i) => buf.copyToChannel(x,i))
+    const buf = pcm(j)
     const dest = ac.createMediaStreamDestination()
     stream.addTrack(dest.stream.getAudioTracks()[0])
     source = ac.createBufferSource()
@@ -494,15 +516,26 @@ async function record(j,live) {
     track = canvas.captureStream(fps).getVideoTracks()[0]
     stream.addTrack(track)
   }
-  const rec = j.rec = new MediaRecorder(stream,{mimeType:j.type,
-    ...(live && {videoBitsPerSecond:j.bitrate}),audioBitsPerSecond:128000})
   const parts = []
-  let stopped = false
-  rec.onstop = () => { stopped = true }
-  rec.ondataavailable = e => { if (e.data.size) parts.push(e.data) }
-  rec.onerror = e => j.fail(e.error || new Error('MP4 recording failed'))
+  let stopped = false, rec, problem
+  for (const mimeType of new Set(live ? [j.type] : [j.type,'audio/mp4','video/mp4'])) {
+    if (mimeType !== j.type && !MediaRecorder.isTypeSupported(mimeType)) continue
+    try {
+      const r = new MediaRecorder(stream,{mimeType,audioBitsPerSecond:128000,
+        ...(live && {videoBitsPerSecond:j.bitrate})})
+      r.onstop = () => { stopped = true }
+      r.ondataavailable = e => { if (e.data.size) parts.push(e.data) }
+      r.onerror = e => j.fail(e.error || new Error('MP4 recording failed'))
+      r.start()
+      rec = j.rec = r
+      break
+    } catch (e) {
+      if (e.name !== 'NotSupportedError') throw e
+      problem = e
+    }
+  }
+  if (!rec) throw problem
   j.clean.push(() => { if (rec.state !== 'inactive') rec.stop() })
-  rec.start()
   const start = ac.currentTime
   source?.start(start)
   track?.requestFrame?.()
@@ -547,14 +580,17 @@ async function run(j) {
   const canvas = j.canvas = document.createElement('canvas')
   canvas.width = j.width
   canvas.height = j.height
+  const release = () => { canvas.width = canvas.height = 0 }
+  j.clean.push(release)
   j.ctx = canvas.getContext('2d',{alpha:false})
   check(j.ctx,'Unable to create the recording canvas')
-  j.clean.push(() => { canvas.width = canvas.height = 0 })
+  canvas.addEventListener('contextlost',()=>j.fail(new Error('Canvas lost. Retry at a smaller size.')),{once:true})
   j.progress(0)
   let result
   if (j.how === 'live') result = await record(j,true)
   else {
     result = await picture(j)
+    release()
     await j.visible()
     if (j.how === 'mixed') Object.assign(result,await record(j,false))
     else if (j.sound) result.audio = await soundtrack(j)
@@ -595,6 +631,10 @@ export async function film({width,height,fps,seconds,draw,sound=null,
   }
   j.ac = ac
   function visibility() {
+    if (j.how !== 'live' && j.how !== 'mixed') {
+      if (!G.document.hidden) wake?.()
+      return
+    }
     try {
       if (G.document.hidden) {
         if (j.rec?.state === 'recording') j.rec.pause()

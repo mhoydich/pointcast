@@ -5,6 +5,7 @@
 import { esc } from '../desks.mjs';
 import { PEOPLE, SHELVES, clipIds, clipOf, madeOut, playsInMessage, split } from './clip-files.mjs';
 import { DECK, said } from './deck.mjs';
+import { usual } from './season.mjs';
 import { SITE, askPath, inScript } from './film.mjs';
 
 const many = () => String(clipIds().length);
@@ -27,15 +28,15 @@ ${tag('og:type', 'website')}${tag('og:site_name', 'PointCast')}${tag('og:title',
 export const credit = '<p class="fine">the rooms and the instrument are tone bloom, by antigravity. the little people are nouns, and nouns are cc0.</p>';
 
 const SHORT = { ask: 'talking', plan: 'plans', how: 'checking in', back: 'answers' }; // what the links at the top call them
-export function clipsPage() {
+export function clipsPage(now) {
   const picture = `${SITE}/weightless/clips/card.jpg`, about = `${many()} short videos with sound, ready to text. happy birthday, mom. get well soon, grandpa. tacos? tap one to watch it, and send the video itself.`, theirs = madeOut.filter(clipOf), names = PEOPLE.filter((name) => theirs.some((id) => split(id).name === name)), shelves = Object.entries(SHELVES).map(([key, [name, ids]]) => [key, name, ids.filter(clipOf)]).filter(([, , ids]) => ids.length);
   return `${head({ title: 'videos to text somebody', about, path: '/clips/', still: `${tag('og:image', picture)}${tag('og:image:width', '1200')}${tag('og:image:height', '630')}`, wide: picture, alt: 'Five video stills in a row, each with a little pixel character or two and a line of words.' })}
-<body class="clips"><main><header><h1>videos</h1><p class="lead">${many()} to text somebody, about twenty seconds each, with sound. tap one to watch it. send it, and the video itself lands in the text.</p>
+<body class="clips"><main><header><h1>videos</h1><p class="lead">${many()} to text somebody, about twenty seconds each, with sound. tap one to watch it. send it, and the video itself lands in the text.</p>${usual(now) === 'newyear' ? '<p class="lead"><a class="ghost" href="/newyear/">new year’s: when is it midnight there?</a></p>' : ''}
 <form id="find" role="search" hidden><label for="q" class="sr">find one</label><input id="q" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="mom, dentist, parking"></form>
 <nav class="jump" aria-label="jump to">${names.length ? '<a href="#k-name">with a name</a>' : ''}${shelves.map(([key, name]) => `<a href="#k-${key}">${esc(SHORT[key] || name)}</a>`).join('')}</nav></header>
 <p id="told" class="fine" role="status"></p>
 ${names.length ? `<section aria-labelledby="k-name"><h2 id="k-name">with a name on it</h2><p class="whose" role="group" aria-label="who it’s for">${names.map((name, i) => `<button type="button" data-name="${name}" aria-pressed="${!i}">${name}</button>`).join('')} <a href="/clips/for/">any other name</a></p><ul class="reel">${theirs.map((id) => tile(id, '')).join('')}</ul></section>\n` : ''}${shelves.map(([key, name, ids]) => `<section aria-labelledby="k-${key}"><h2 id="k-${key}">${esc(name)}</h2>${key === 'ask' ? '<p class="note">a video can’t take an answer. “with answers” is a link instead, and they tap one.</p>' : ''}<ul class="reel">${ids.map((id) => tile(id, name)).join('')}</ul></section>`).join('\n')}
-<footer><p class="fine">“with a name” makes a new one. type anybody’s name and your phone draws the video itself.</p><p><a class="ghost" href="/cards/">all the cards</a> <a class="ghost" href="/sign/">one everybody signs</a></p>${credit}</footer></main>
+<footer><p class="fine">“with a name” makes a new one. type anybody’s name and your phone draws the video itself.</p><p><a class="ghost" href="/cards/">all the cards</a> <a class="ghost" href="/sign/">one everybody signs</a> <a class="ghost" href="/sparkler/">write it with a sparkler</a> <a class="ghost" href="/fortune/">a fortune cookie</a></p>${credit}</footer></main>
 <script src="/weightless/clips.js"></script></body></html>`;
 }
 

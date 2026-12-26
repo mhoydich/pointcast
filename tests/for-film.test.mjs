@@ -6,7 +6,8 @@ import { askPage, boxPage, boxSvg, drawNoun, rackPage, readCards } from '../func
 import { CAST, COLORS, PARTS } from '../functions/_lib/for-film/cast.mjs';
 import { BYTES, FOR_THEM, PEOPLE, SHELVES, clipIds, clipNamed, clipOf, madeOut, slugOf } from '../functions/_lib/for-film/clip-files.mjs';
 import { clipPage, clipsPage, line } from '../functions/_lib/for-film/clips.mjs';
-import { fileName, makerPage, makerPath, readMaker, usual } from '../functions/_lib/for-film/maker.mjs';
+import { fileName, makerPage, makerPath, readMaker } from '../functions/_lib/for-film/maker.mjs';
+import { usual } from '../functions/_lib/for-film/season.mjs';
 import { DECK, IDS, KINDS, SETS, front, said } from '../functions/_lib/for-film/deck.mjs';
 import { NAME_MAX, SAYS, askPath, boxPath, cardSvg, castOf, cleanName, filmPath, inkOn, isDuet, nounOf, page, readAsk, readBox, readFilm, slug, stillFor, titleOf, viewOf } from '../functions/_lib/for-film/film.mjs';
 import { FULL, POOL, passPage, passPath, passSvg, passTitle, readPass, seats } from '../functions/_lib/for-film/pass.mjs';
@@ -280,4 +281,7 @@ test('a video goes through one room, and the film only changes when one is being
   const reel = readFilm('https://pointcast.xyz/for/juniper?say=birthday&reel'), html = page(reel), cards = JSON.parse(html.match(/id="cards">(.*?)<\/script>/s)[1]); assert.equal(cards.birthday.way.length, 1); assert.ok(DECK.birthday.way.includes(cards.birthday.way[0])); assert.ok(html.indexOf('/weightless/reel.js') < html.indexOf('/weightless/film.js') && html.includes('/weightless/reel.js'));
   const plain = page(readFilm('https://pointcast.xyz/for/juniper?say=birthday')); assert.ok(!plain.includes('reel.js')); assert.deepEqual(JSON.parse(plain.match(/id="cards">(.*?)<\/script>/s)[1]).birthday.way, DECK.birthday.way);
   const js = await readFile(new URL('../public/weightless/film.js', import.meta.url), 'utf8'), maker = await readFile(new URL('../public/weightless/reel.js', import.meta.url), 'utf8'); assert.match(js, /reel\?\.ready\(/); for (const src of [maker, await readFile(new URL('../public/weightless/maker.js', import.meta.url), 'utf8'), await readFile(new URL('../public/weightless/movie.js', import.meta.url), 'utf8'), await readFile(new URL('../public/sparkler/sparkler.js', import.meta.url), 'utf8')]) assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage/);
+});
+test('new year is a week in the season, and the pages point at the clock only then', () => {
+  const link = 'href="/newyear/"'; assert.ok(clipsPage(new Date('2026-12-31T20:00:00Z')).includes(link)); assert.ok(!clipsPage(new Date('2027-03-01T20:00:00Z')).includes(link)); const maker = (say) => makerPage(readMaker(`https://pointcast.xyz/clips/for/sam?say=${say}`)); assert.ok(maker('newyear').includes(link)); assert.ok(!maker('birthday').includes(link));
 });
