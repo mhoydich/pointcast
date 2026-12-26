@@ -115,7 +115,7 @@ export async function open(id, make, words) {
   function measure() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), cap = Math.min(devicePixelRatio || 1, 2) * quality, v = S.view, edge = Math.max(22, 0);
     v.w = w; v.h = h; v.pw = Math.max(2, Math.round(w * cap)); v.ph = Math.max(2, Math.round(h * cap)); v.dpr = v.pw / w; v.tall = h > w;
-    const lh = clamp(w * .031 + 15, 27, 50) * 1.16; v.line = { x: edge, y: h - 26 - 52 - lh * (w < 700 ? 2 : 1), w: Math.min(w - edge * 2, 900), h: 52 + lh * (w < 700 ? 2 : 1) };
+    const lh = clamp(w * .031 + 17, 28, 52) * 1.15; v.line = { x: edge, y: h - 26 - 52 - lh * (w < 700 ? 2 : 1), w: Math.min(w - edge * 2, 900), h: 52 + lh * (w < 700 ? 2 : 1) };
     if (canvas.width !== v.pw || canvas.height !== v.ph) { canvas.width = v.pw; canvas.height = v.ph; }
     scene?.resize?.(v);
   }
@@ -136,6 +136,9 @@ export async function open(id, make, words) {
   const show = (on) => { about.hidden = !on; more.setAttribute('aria-expanded', String(on)); (on ? about.querySelector('.shut') : more).focus({ preventScroll: true }); };
   more.addEventListener('click', () => show(about.hidden)); about.querySelector('.shut').addEventListener('click', () => show(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !about.hidden) show(false); });
+
+  /* a ring round the picture only for people who got there with the keyboard */
+  addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
 
   /* touches: one finger at a time, in CSS pixels; nx, ny run 0..1 */
   let held = null;
