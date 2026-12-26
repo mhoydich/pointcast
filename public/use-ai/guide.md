@@ -169,7 +169,7 @@ Write down five real jobs of yours. When a new model comes out, give it those fi
 
 ### What it's really like
 
-On December 26 we handed one of these ten projects at once. A film, a coastline in 3D, a paper about old photographs of desks. It worked on all of them side by side, and inside an hour nearly every one had something to show. It also used up five hours of allowance in about ninety minutes, and then it had to sit and wait until five in the morning.
+On December 26 we handed one of these ten projects at once. A film, a coastline in 3D, a paper about old photographs of desks. It worked on all of them side by side, and inside an hour nearly every one had something to show. It also used up five hours of allowance in about ninety minutes, and then it had to sit and wait until five in the morning. [See what came back](https://pointcast.xyz/use-ai/what-came-back/), and the notes we gave it.
 
 ## Who's in the water
 
