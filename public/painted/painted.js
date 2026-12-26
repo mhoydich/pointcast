@@ -1,4 +1,4 @@
-/* Twelve painted places for any day of the year, by Antigravity: a birthday cake in the dark, a robin at a bedroom window, a running track when the lights come on, a back porch with tomatoes, a train a long way off in the rain, a swimming pool at six in the morning, a theater with flowers on the stage, a bench with an umbrella over a paper bag, a house with its windows lit, two chairs on a jetty, a cat on the rooftops, and a row of very small socks. Type a name and it comes to light in the painting, and the phone makes the video itself: pointcast.xyz/painted/
+/* Eighteen painted places for any day of the year, by Antigravity: a birthday cake in the dark, a robin at a bedroom window, a running track when the lights come on, a back porch with tomatoes, a train a long way off in the rain, a swimming pool at six in the morning, a theater with flowers on the stage, a bench with an umbrella over a paper bag, a house with its windows lit, two chairs on a jetty, a cat on the rooftops, a row of very small socks, a heart on a foggy window, a courtyard with one candle, a packed car before sunrise, a long table under paper lanterns, a wet lane with red lanterns, and a rooftop just after sunset. Type a name and it comes to light in the painting, and the phone makes the video itself: pointcast.xyz/painted/
  * The page is by Astra (GPT-6.3) and the paintings and their sounds are by Antigravity, December 26, 2026. The name is never sent: the video is made on the phone or computer that is showing it. */
 (()=>{
 'use strict'
@@ -6,7 +6,7 @@ const $=s=>document.querySelector(s),{letters,way}=GIFT
 const v=$('video'),el=$('canvas'),c=el.getContext('2d'),box=$('input'),go=$('#make'),hear=$('#hear'),info=$('#status')
 const {min,max,sin,exp,PI}=Math,cl=x=>min(1,max(0,x)),ease=x=>cl(x)**2*(3-2*cl(x))
 const cut=s=>letters(s.normalize()).slice(0,24).join(''),who=()=>cut(box.value).trim()||'everybody'
-const wish=n=>['','happy birthday,','get well soon,','well done,','thank you,','thinking of you,','good luck,','congratulations,','i’m sorry,','welcome home,','i miss you,','good night,','hello,'][n],pale=n=>[2,6,10,12].includes(n)
+const wish=n=>['','happy birthday,','get well soon,','well done,','thank you,','thinking of you,','good luck,','congratulations,','i’m sorry,','welcome home,','i miss you,','good night,','hello,','i love you,','happy anniversary,','safe travels,','come over,','happy lunar new year,','eid mubarak,'][n],pale=n=>[2,6,10,12,13,15].includes(n)
 const layer=document.createElement('canvas'),m=layer.getContext('2d',{willReadFrequently:true})
 layer.width=1080;layer.height=510
 const mask=layer.cloneNode(),k=mask.getContext('2d')
@@ -15,7 +15,7 @@ function ink(n,s){
  key=n+s
  m.clearRect(0,0,1080,510)
  m.textAlign='center'
- m.fillStyle={2:'#3b3a45',6:'#2f3a45',10:'#3a4653',12:'#3c4742'}[n]||'white'
+ m.fillStyle={2:'#3b3a45',6:'#2f3a45',10:'#3a4653',12:'#3c4742',13:'#45454f',15:'#34424e'}[n]||'white'
  const font=z=>m.font='300 '+z+'px Jost,Futura,"Century Gothic",system-ui,sans-serif'
  function line(a,y){
   m.direction=way(a)
@@ -54,14 +54,14 @@ function draw(c,t,w,h,n,s){
  s=cut(s||'').trim()||'everybody'
  if(key!==n+s)ink(n,s)
  const day=pale(n),u=(t-7)/1.5,f=ease((11.95-t)/.33)*ease(u*4)
- const hue=['','#ffb84d','#fff3cf','#dff0ff','#ffc266','#ffc77a','#fff0c0','#ffbd70','#ffcb72','#ffc25e','#fff0dc','#dce7ff','#fff3dc'][n]
+ const hue=['','#ffb84d','#fff3cf','#dff0ff','#ffc266','#ffc77a','#fff0c0','#ffbd70','#ffcb72','#ffc25e','#fff0dc','#dce7ff','#fff3dc','#fff1ee','#ffcf80','#fff1d6','#ffcf78','#ff9a72','#ffd08a'][n]
  const light=n===3||n===11?'#f4faff':'#fff6d8'
- const a=[0,-1,.6,.3,-.4,0,-.8,-1,-.5,-.8,0,-.3,0][n]
+ const a=[0,-1,.6,.3,-.4,0,-.8,-1,-.5,-.8,0,-.3,0,0,-.5,.5,-.3,-.6,.6][n]
  const edge=cl(u)*1.58-.16,rtl=way(s)==='rtl'
  const [g,veil]=[0,1].map(()=>m.createLinearGradient(rtl?1080:0,255-a*350,rtl?0:1080,255+a*350))
  for(let i=0;i<=40;i++){
   let x=i/40,p=edge-x
-  g.addColorStop(x,p<.12?(day?{2:'#a8672c',6:'#b06a24',10:'#a8633a',12:'#b5613c'}[n]:hue):day?'#000':light)
+  g.addColorStop(x,p<.12?(day?{2:'#a8672c',6:'#b06a24',10:'#a8633a',12:'#b5613c',13:'#a9565c',15:'#a06a3c'}[n]:hue):day?'#000':light)
   veil.addColorStop(x,'#000000'+Math.round(255*ease((p+.13)/.28)).toString(16).padStart(2,'0'))
  }
  // Keep the shaped lettering intact while light moves through it.
@@ -72,8 +72,8 @@ function draw(c,t,w,h,n,s){
  m.drawImage(mask,0,0);m.fillStyle=veil;m.fillRect(0,0,1080,510)
  m.globalCompositeOperation='source-over'
  c.save()
- const k=n===2?.66:n===7?.86:1
- c.translate(w*(n===2?.665:.5),h*(n===2?.23:n===7?.445:.245))
+ const k=n===2?.66:n===7?.86:n===13?.7:1
+ c.translate(w*(n===2?.665:.5),h*(n===2?.23:n===7?.445:n===15||n===17?.215:.245))
  c.scale(k*w/1080,k*w/1080)
  c.translate(-540,-255)
  c.globalAlpha=f
@@ -89,7 +89,7 @@ function draw(c,t,w,h,n,s){
   c.globalAlpha=f*sin(PI*b)**2
   c.fillStyle=i%2?hue:'#fffce5'
   c.beginPath()
-  c.ellipse(x+(n===1||n===4?13*sin(b*5):0),y+b*[0,-83,0,0,-40,70,0,-83,60,-40,0,0][n],r,n===5?r*2.4:r,0,0,2*PI)
+  c.ellipse(x+(n===1||n===4?13*sin(b*5):0),y+b*[0,-83,0,0,-40,70,0,-83,60,-40,0,0,0,55,-30,0,-35,-25,-20][n],r,n===5?r*2.4:r,0,0,2*PI)
   c.fill()
  }
  c.restore()
@@ -215,9 +215,9 @@ const support=Promise.all([import('/weightless/movie.js'),import('/weightless/fr
  ;[movie,reader]=a
  ok=(await movie.canFilm({...size,sound:true})).ok
 }).catch(()=>{})
-const asked=()=>/^#([1-9]|1[0-2])$/.test(location.hash)?+location.hash.slice(1):0,route=()=>pick(asked())
+const asked=()=>/^#([1-9]|1[0-8])$/.test(location.hash)?+location.hash.slice(1):0,route=()=>pick(asked())
 window.onhashchange=route
-Promise.all(['happy birthday','get well soon','well done','thank you','thinking of you','good luck','congratulations','i’m sorry','welcome home','i miss you','good night','hello, for somebody new'].map((label,i)=>{
+Promise.all(['happy birthday','get well soon','well done','thank you','thinking of you','good luck','congratulations','i’m sorry','welcome home','i miss you','good night','hello, for somebody new','i love you','happy anniversary','safe travels','come over','happy lunar new year','eid mubarak'].map((label,i)=>{
  const b=buttons[i+1]=document.createElement('button'),im=new Image()
  b.setAttribute('aria-label',label)
  b.onclick=()=>{history.replaceState(null,'','#'+(i+1));pick(i+1)}
