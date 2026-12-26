@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
 const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
-const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve'];
+const GIFTS = ['sparkler', 'fortune', 'clink', 'fireworks', 'twelve', 'coupon', 'scratch', 'folded', 'snap', 'knit'];
 
 test('each has a preview, one page for whoever makes it and one for whoever gets it', async () => {
   for (const path of [...GIFTS.flatMap((g) => [`${g}/`, `${g}/you/`]), 'newyear/', 'hi/']) {
@@ -15,7 +15,7 @@ test('each has a preview, one page for whoever makes it and one for whoever gets
 });
 test('what they write never leaves in a request', async () => {
   for (const file of [...GIFTS.map((g) => `${g}/${g}.js`), 'newyear/midnight.js', 'hi/hi.js', 'hi/gift.js', 'hi/pictures.js']) assert.doesNotMatch(await read(file), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie|https?:\/\/(?!pointcast\.xyz)/, file);
-  for (const g of GIFTS) assert.match(await read(`${g}/${g}.js`), new RegExp(`location\\.origin\\+'/${g}/you/#'\\+`));
+  for (const g of GIFTS) assert.match(await read(`${g}/${g}.js`), new RegExp(`location\\.origin\\+'/${g}/(you/#)?'`));
 });
 test('eighty fortunes, all different, and every one fits on the paper', async () => {
   const all = (await read('fortune/fortune.js')).match(/const fortunes=`([^`]+)`/)[1].split('\n'); assert.equal(all.length, 80); assert.equal(new Set(all).size, 80); for (const f of all) assert.ok(f.length <= 90 && f === f.toLowerCase() && f.endsWith('.'), f);
@@ -51,4 +51,12 @@ test('sixty small pictures, and every month that comes filled in has its own', a
   const box = vm.createContext({ Path2D: class { constructor(d) { this.d = d; } } }); vm.runInContext(`${await read('hi/pictures.js')}; globalThis.PICTURES = PICTURES`, box); const all = box.PICTURES; assert.equal(all.length, 60); assert.equal(new Set(all.map((p) => p[0])).size, 60);
   for (const [name, words, red, ink] of all) { assert.ok(words.test(name), name); for (const part of [red, ink]) assert.match(part.d, /^M[-\d. MLHVCSQTAZ]+$/, name); }
   const year = (await read('twelve/twelve.js')).match(/sample=(\[[^\]]+\])/)[1].replaceAll("'", '"'), sample = JSON.parse(year); assert.equal(sample.length, 12); for (const line of sample) assert.ok(line.length <= 28 && all.some((p) => p[1].test(line)), line);
+});
+test('sixty promises and forty pieces of news, all different, and each one fits', async () => {
+  for (const [file, count] of [['coupon/coupon.js', 60], ['scratch/scratch.js', 40]]) { const all = (await read(file)).match(/\nideas=`([^`]+)`/)[1].split('\n'); assert.equal(all.length, count, file); assert.equal(new Set(all).size, count, file); for (const line of all) assert.ok(line.length <= 60 && line === line.toLowerCase(), line); }
+  const used = await read('coupon/used/index.html'); assert.ok(used.includes('noindex') && used.includes('/coupon/coupon.js') && isStandaloneStaticRoom('/coupon/used/'));
+});
+test('a hundred pairs for snap: two different pictures each, no pair twice, and links from today keep their numbers', async () => {
+  const list = (await read('snap/snap.js')).match(/pairs=`([^`]+)`/)[1].split('\n'); assert.equal(list.length, 100); assert.equal(new Set(list).size, 100); assert.equal(list[0], '0dog/2cat'); assert.equal(list[99], '51warm glow/59fairy lights');
+  for (const line of list) { const [a, b] = line.split('/').map((s) => s.match(/^(\d+)(.+)$/)); assert.ok(a && b && a[1] !== b[1] && +a[1] < 60 && +b[1] < 60 && a[2].length < 22 && b[2].length < 22, line); }
 });
