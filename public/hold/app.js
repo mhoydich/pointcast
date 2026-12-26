@@ -10,7 +10,6 @@ import {
   exportSTL,
   exportUSDZ,
   fileNameFor,
-  getLayeredNoun,
   officeDayToDate,
   todayOfficeDay,
 } from './noun-geometry.js';
@@ -31,8 +30,9 @@ const state = {
   soundEnabled: false,
   soundUserToggled: false,
   printing: false,
-  printProgress: 0, // 0..1
+  printProgress: 0,
   printDurationSec: 9.5,
+  daylightPhase: 0.16, // starts in crisp warm morning sun, gently sweeps to golden hour & back
   reducedMotion: reducedMotionQuery.matches,
   webglOk: false,
   model: null,
@@ -43,11 +43,13 @@ const els = {
   stageWrap: document.getElementById('stageWrap'),
   canvas: document.getElementById('stageCanvas'),
   fallback: document.getElementById('stageFallback'),
+  heroStopBtn: document.getElementById('heroStopBtn'),
+  heroPrintBtn: document.getElementById('heroPrintBtn'),
+  heroNounLine: document.getElementById('heroNounLine'),
   flipBtn: document.getElementById('flipBtn'),
   finishBtn: document.getElementById('finishBtn'),
   soundBtn: document.getElementById('soundBtn'),
   layerReadout: document.getElementById('layerReadout'),
-  stageHint: document.getElementById('stageHint'),
   swatch: document.getElementById('nounSwatch'),
   nounTitle: document.getElementById('nounTitle'),
   nounDesc: document.getElementById('nounDesc'),
@@ -92,7 +94,6 @@ class PrinterAudio {
       this.master.gain.value = 0.0;
       this.master.connect(this.ctx.destination);
 
-      // Gentle 30mm cooling fan hum (bandpass-filtered noise)
       const len = this.ctx.sampleRate * 2;
       const noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const ch = noiseBuf.getChannelData(0);
@@ -116,7 +117,6 @@ class PrinterAudio {
       noiseSrc.connect(fanFilter).connect(this.fanGain).connect(this.master);
       noiseSrc.start();
 
-      // Quiet Trinamic-style X & Y stepper oscillators
       const stepFilter = this.ctx.createBiquadFilter();
       stepFilter.type = 'lowpass';
       stepFilter.frequency.value = 1050;
@@ -173,7 +173,6 @@ class PrinterAudio {
     this.gainY.gain.setTargetAtTime(0.02 + Math.min(1, Math.abs(vy)) * 0.035, t, 0.03);
 
     if (layerChanged) {
-      // Soft Z-hop stepper tick
       const tick = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       tick.type = 'sine';
@@ -222,12 +221,12 @@ class PrinterAudio {
 const printerAudio = new PrinterAudio();
 
 // ---------------------------------------------------------------------------
-// 3. Three.js Matte Daylight Stage + FDM Layer-Line Material
+// 3. Three.js Full-Screen Sunlit Windowsill + Matte FDM Layer-Line Shader
 // ---------------------------------------------------------------------------
 
 let renderer, scene, camera, controls;
-let piecePivot, pieceGroup, bedGroup, nozzleGroup, shadowPlane;
-let clipPlane;
+let piecePivot, pieceGroup, sillEnvGroup, bedGroup, nozzleGroup;
+let sunLight, hemiLight, fillLight;
 let rafId = null;
 let lastFrameTime = 0;
 let lastLayerIndex = -1;
@@ -237,12 +236,18 @@ let targetControlsTarget = null;
 let finishHoldTimer = 0;
 
 const sharedPrintZ = { value: 1000.0 };
+const cMorning = new THREE.Color(0xfff5e4);
+const cNoon = new THREE.Color(0xfffaf0);
+const cGolden = new THREE.Color(0xffbe76);
+const bgMorning = new THREE.Color(0xf2ece0);
+const bgNoon = new THREE.Color(0xf5f0e6);
+const bgGolden = new THREE.Color(0xe6d9c7);
+const bgPrint = new THREE.Color(0x23201d);
 
-// Injects realistic 0.20 mm horizontal FDM layer lines, fine top raster grain, and solid uPrintZ layer growth
 function makeMattePlaMaterial(hexColor, isBase = false) {
   const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(hexColor),
-    roughness: 0.89,
+    roughness: 0.90,
     metalness: 0.0,
     flatShading: true,
     polygonOffset: isBase,
@@ -278,14 +283,12 @@ function makeMattePlaMaterial(hexColor, isBase = false) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         // Print Z axis is vPrintMm.z (in exact millimeters).
-         // 0.20 mm FDM layer lines subtly shade side walls & steps; fine 0.42 mm raster hatch shades flat top/bottoms.
-         float layerPhase = sin(vPrintMm.z * 31.4159265); // 2*PI / 0.20 mm
+         float layerPhase = sin(vPrintMm.z * 31.4159265);
          float isSide = 1.0 - smoothstep(0.55, 0.85, abs(vLocalNorm.z));
-         float layerShade = 1.0 + isSide * layerPhase * 0.048;
-         float hatch = sin((vPrintMm.x + vPrintMm.y) * 14.96) * 0.014; // ~0.42 mm extrusion pass
-         float microGrain = (fract(sin(dot(floor(vPrintMm.xy * 12.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.015;
-         diffuseColor.rgb *= clamp(layerShade + (1.0 - isSide) * hatch + microGrain, 0.88, 1.08);`
+         float layerShade = 1.0 + isSide * layerPhase * 0.05;
+         float hatch = sin((vPrintMm.x + vPrintMm.y) * 14.96) * 0.014;
+         float microGrain = (fract(sin(dot(floor(vPrintMm.xy * 12.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.014;
+         diffuseColor.rgb *= clamp(layerShade + (1.0 - isSide) * hatch + microGrain, 0.87, 1.08);`
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -294,12 +297,181 @@ function makeMattePlaMaterial(hexColor, isBase = false) {
          roughnessFactor = clamp(roughnessFactor + rLayer, 0.78, 0.96);`
       );
   };
-  mat.customProgramCacheKey = () => 'matte-pla-fdm-v3';
+  mat.customProgramCacheKey = () => 'matte-pla-fdm-v4';
   return mat;
 }
 
+let sharedDepthMat = null;
+function getSharedDepthMat() {
+  if (sharedDepthMat) return sharedDepthMat;
+  const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  dm.onBeforeCompile = (shader) => {
+    shader.uniforms.uPrintZ = sharedPrintZ;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uPrintZ;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z = min(position.z, uPrintZ);`);
+  };
+  dm.customProgramCacheKey = () => 'hold-depth-printz-v1';
+  sharedDepthMat = dm;
+  return dm;
+}
+
+function makePlasterTexture(baseHex, grainAmt = 10) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 512, 512);
+  const img = ctx.getImageData(0, 0, 512, 512);
+  let seed = 1337;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (rnd() - 0.5) * grainAmt;
+    img.data[i] = Math.min(255, Math.max(0, img.data[i] + n));
+    img.data[i + 1] = Math.min(255, Math.max(0, img.data[i + 1] + n));
+    img.data[i + 2] = Math.min(255, Math.max(0, img.data[i + 2] + n));
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeWoodSillTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e8dfd0';
+  ctx.fillRect(0, 0, 512, 512);
+  let seed = 4201;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let y = 0; y < 512; y++) {
+    const v = Math.sin(y * 0.14) * 3 + (rnd() - 0.5) * 4;
+    ctx.fillStyle = `rgba(${130 + v}, ${115 + v}, ${96 + v}, 0.055)`;
+    ctx.fillRect(0, y, 512, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildWindowsillEnv() {
+  const grp = new THREE.Group();
+
+  // Warm painted-wood windowsill shelf resting cleanly at Y = 0
+  const sillMat = new THREE.MeshStandardMaterial({
+    map: makeWoodSillTexture(),
+    color: 0xf4eee2,
+    roughness: 0.90,
+    metalness: 0.0,
+  });
+  const sillTop = new THREE.Mesh(new THREE.BoxGeometry(560, 14, 165), sillMat);
+  sillTop.position.set(0, -7, 14);
+  sillTop.receiveShadow = true;
+  grp.add(sillTop);
+
+  // Subtle rear window-frame sash lip
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xeae3d6, roughness: 0.94 });
+  const rearLedge = new THREE.Mesh(new THREE.BoxGeometry(560, 18, 14), frameMat);
+  rearLedge.position.set(0, 9, -68);
+  rearLedge.receiveShadow = true;
+  rearLedge.castShadow = true;
+  grp.add(rearLedge);
+
+  // Warm limewash plaster wall behind the sill
+  const plasterWall = new THREE.Mesh(
+    new THREE.PlaneGeometry(780, 560),
+    new THREE.MeshStandardMaterial({ map: makePlasterTexture('#efe9dc', 10), roughness: 0.97, metalness: 0.0 })
+  );
+  plasterWall.position.set(0, 195, -76);
+  plasterWall.receiveShadow = true;
+  grp.add(plasterWall);
+
+  // Off-camera window mullion bars casting moving daylight bars across wall & sill
+  const barMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  const vBar = new THREE.Mesh(new THREE.BoxGeometry(12, 360, 12), barMat);
+  vBar.position.set(-88, 130, 108);
+  vBar.castShadow = true;
+  const hBar = new THREE.Mesh(new THREE.BoxGeometry(380, 10, 12), barMat);
+  hBar.position.set(0, 138, 108);
+  hBar.castShadow = true;
+  grp.add(vBar, hBar);
+
+  return grp;
+}
+
+function buildPrintBed() {
+  const grp = new THREE.Group();
+  const plateGeo = new THREE.BoxGeometry(124, 3.0, 124);
+  const plateMat = new THREE.MeshStandardMaterial({
+    map: makePlasterTexture('#383430', 14),
+    roughness: 0.92,
+    metalness: 0.06,
+  });
+  const plate = new THREE.Mesh(plateGeo, plateMat);
+  plate.position.y = -1.55;
+  plate.receiveShadow = true;
+  grp.add(plate);
+
+  const grid = new THREE.GridHelper(116, 12, 0x6f675d, 0x4f4942);
+  grid.position.y = 0.04;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.45;
+  grp.add(grid);
+
+  grp.visible = false;
+  return grp;
+}
+
+function buildNozzle() {
+  const grp = new THREE.Group();
+  const tip = new THREE.Mesh(
+    new THREE.ConeGeometry(2.3, 5.2, 18).rotateX(Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xc99c42, roughness: 0.36, metalness: 0.78 })
+  );
+  tip.position.y = 2.6;
+  tip.castShadow = true;
+  grp.add(tip);
+
+  const block = new THREE.Mesh(
+    new THREE.BoxGeometry(10.5, 6.8, 10.5),
+    new THREE.MeshStandardMaterial({ color: 0x9b958e, roughness: 0.48, metalness: 0.62 })
+  );
+  block.position.y = 8.6;
+  block.castShadow = true;
+  grp.add(block);
+
+  const shroud = new THREE.Mesh(
+    new THREE.BoxGeometry(17, 20, 15),
+    new THREE.MeshStandardMaterial({ color: 0x2c2926, roughness: 0.85, metalness: 0.1 })
+  );
+  shroud.position.set(0, 22, -1);
+  shroud.castShadow = true;
+  grp.add(shroud);
+
+  const bead = new THREE.Mesh(
+    new THREE.SphereGeometry(0.95, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff9d4d })
+  );
+  bead.position.y = 0.15;
+  grp.add(bead);
+
+  grp.visible = false;
+  return grp;
+}
+
 function buildThreeBufferGeometry(rawMesh) {
-  // Expand to non-indexed so flat normals are razor sharp at every pixel corner
   const { vertices, indices } = rawMesh;
   const triCount = indices.length / 3;
   const pos = new Float32Array(triCount * 9);
@@ -337,80 +509,42 @@ function buildThreeBufferGeometry(rawMesh) {
   return geo;
 }
 
-function buildPrintBed() {
-  const grp = new THREE.Group();
-  // Textured warm-slate PEI print bed (120 x 120 mm)
-  const plateGeo = new THREE.BoxGeometry(116, 2.2, 116);
-  const plateMat = new THREE.MeshStandardMaterial({
-    color: 0x3b3834,
-    roughness: 0.92,
-    metalness: 0.05,
-  });
-  const plate = new THREE.Mesh(plateGeo, plateMat);
-  plate.position.y = -1.15;
-  plate.receiveShadow = true;
-  grp.add(plate);
+function updateDaylight(phase) {
+  if (!sunLight || !hemiLight || !scene) return;
+  if (state.printing) {
+    scene.background = bgPrint;
+    sunLight.position.set(-75, 135, 90);
+    sunLight.color.setHex(0xfff1d8);
+    sunLight.intensity = 2.05;
+    hemiLight.color.setHex(0xfff5e4);
+    hemiLight.groundColor.setHex(0x3b3530);
+    hemiLight.intensity = 0.95;
+    return;
+  }
 
-  // Subtle 10 mm calibration grid lines on bed
-  const grid = new THREE.GridHelper(110, 11, 0x6c655c, 0x524d47);
-  grid.position.y = 0.04;
-  grid.material.transparent = true;
-  grid.material.opacity = 0.45;
-  grp.add(grid);
+  // Smooth ping-pong sweep from morning gold -> noon -> warm late-afternoon amber
+  const sNorm = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+  const sunAngle = -1.0 + sNorm * 1.95;
+  const sunElev = 72 + Math.sin(sNorm * Math.PI) * 90;
+  sunLight.position.set(
+    Math.sin(sunAngle) * 185,
+    sunElev,
+    Math.cos(sunAngle * 0.65) * 135 + 42
+  );
 
-  grp.visible = false;
-  return grp;
-}
+  const sunCol = sNorm < 0.45
+    ? cMorning.clone().lerp(cNoon, sNorm / 0.45)
+    : cNoon.clone().lerp(cGolden, (sNorm - 0.45) / 0.55);
+  sunLight.color.copy(sunCol);
+  sunLight.intensity = 2.05 + Math.sin(sNorm * Math.PI) * 0.42;
 
-function buildNozzle() {
-  const grp = new THREE.Group();
-  // Brass cone nozzle tip pointing down at (0, 0, 0)
-  const tipGeo = new THREE.ConeGeometry(2.4, 5.2, 16);
-  tipGeo.rotateX(Math.PI);
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xc59a45,
-    roughness: 0.42,
-    metalness: 0.72,
-  });
-  const tip = new THREE.Mesh(tipGeo, brassMat);
-  tip.position.y = 2.6;
-  grp.add(tip);
-
-  // Heater block
-  const blockGeo = new THREE.BoxGeometry(10, 6.5, 10);
-  const aluMat = new THREE.MeshStandardMaterial({
-    color: 0x8b8680,
-    roughness: 0.55,
-    metalness: 0.55,
-  });
-  const block = new THREE.Mesh(blockGeo, aluMat);
-  block.position.y = 8.4;
-  grp.add(block);
-
-  // Subtle warm extruded filament glow right beneath nozzle
-  const beadGeo = new THREE.SphereGeometry(0.9, 10, 10);
-  const beadMat = new THREE.MeshBasicMaterial({ color: 0xe87b35 });
-  const bead = new THREE.Mesh(beadGeo, beadMat);
-  bead.position.y = 0.1;
-  grp.add(bead);
-
-  grp.visible = false;
-  return grp;
-}
-
-let sharedDepthMat = null;
-function getSharedDepthMat() {
-  if (sharedDepthMat) return sharedDepthMat;
-  const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  dm.onBeforeCompile = (shader) => {
-    shader.uniforms.uPrintZ = sharedPrintZ;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uPrintZ;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z = min(position.z, uPrintZ);`);
-  };
-  dm.customProgramCacheKey = () => 'hold-depth-printz-v1';
-  sharedDepthMat = dm;
-  return dm;
+  const bgCol = sNorm < 0.45
+    ? bgMorning.clone().lerp(bgNoon, sNorm / 0.45)
+    : bgNoon.clone().lerp(bgGolden, (sNorm - 0.45) / 0.55);
+  scene.background = bgCol;
+  hemiLight.color.setHex(sNorm > 0.62 ? 0xcad9ef : 0xf3f7fc);
+  hemiLight.groundColor.setHex(0xd8c8b0);
+  hemiLight.intensity = 0.96 - sNorm * 0.22;
 }
 
 function probeWebGL() {
@@ -429,7 +563,7 @@ function initWebGL() {
     renderer = new THREE.WebGLRenderer({
       canvas: els.canvas,
       antialias: true,
-      alpha: true,
+      alpha: false,
       powerPreference: 'default',
     });
   } catch {
@@ -440,25 +574,24 @@ function initWebGL() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.localClippingEnabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   scene = new THREE.Scene();
+  scene.background = bgMorning.clone();
 
-  camera = new THREE.PerspectiveCamera(32, 1, 1, 1000);
-  camera.position.set(52, 62, 182);
+  camera = new THREE.PerspectiveCamera(28, 1, 1, 1200);
+  camera.position.set(42, 64, 210);
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.enableZoom = false; // Keep mouse-wheel page scrolling natural
-  controls.minDistance = 55;
-  controls.maxDistance = 300;
-  controls.maxPolarAngle = Math.PI * 0.54;
-  controls.target.set(0, 41, 0);
+  controls.enableZoom = false; // Never hijack page scroll on wheel
+  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.minPolarAngle = 0.25;
+  controls.target.set(0, 38, 0);
 
   controls.addEventListener('start', () => {
     userInteracting = true;
@@ -469,46 +602,31 @@ function initWebGL() {
     userInteracting = false;
   });
 
-  // Soft morning windowsill daylight
-  const hemi = new THREE.HemisphereLight(0xf6f8fc, 0xd8cbb6, 1.05);
-  scene.add(hemi);
+  hemiLight = new THREE.HemisphereLight(0xf3f7fc, 0xd8c8b0, 0.95);
+  scene.add(hemiLight);
 
-  const sun = new THREE.DirectionalLight(0xfff4e0, 1.95);
-  sun.position.set(-85, 145, 105);
-  sun.castShadow = true;
-  sun.shadow.mapSize.width = 1024;
-  sun.shadow.mapSize.height = 1024;
-  sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 400;
-  const d = 80;
-  sun.shadow.camera.left = -d;
-  sun.shadow.camera.right = d;
-  sun.shadow.camera.top = d;
-  sun.shadow.camera.bottom = -d;
-  sun.shadow.bias = -0.0012;
-  sun.shadow.normalBias = 0.08;
-  sun.shadow.radius = 4;
-  scene.add(sun);
+  sunLight = new THREE.DirectionalLight(0xfff4e0, 2.2);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 1024;
+  sunLight.shadow.mapSize.height = 1024;
+  sunLight.shadow.camera.near = 20;
+  sunLight.shadow.camera.far = 480;
+  const d = 135;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = 155;
+  sunLight.shadow.camera.bottom = -115;
+  sunLight.shadow.bias = -0.0012;
+  sunLight.shadow.normalBias = 0.08;
+  sunLight.shadow.radius = 4;
+  scene.add(sunLight);
 
-  const rim = new THREE.DirectionalLight(0xe4edf8, 0.55);
-  rim.position.set(110, 65, -90);
-  scene.add(rim);
+  fillLight = new THREE.DirectionalLight(0xd8e6f6, 0.48);
+  fillLight.position.set(70, 85, 130);
+  scene.add(fillLight);
 
-  // Subtle shadow catcher on windowsill surface (Y = 0)
-  const floorGeo = new THREE.PlaneGeometry(360, 360);
-  floorGeo.rotateX(-Math.PI / 2);
-  const floorMat = new THREE.ShadowMaterial({ opacity: 0.14 });
-  shadowPlane = new THREE.Mesh(floorGeo, floorMat);
-  shadowPlane.receiveShadow = true;
-  shadowPlane.position.y = -0.05;
-  scene.add(shadowPlane);
-
-  clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
-
-  piecePivot = new THREE.Group();
-  pieceGroup = new THREE.Group();
-  piecePivot.add(pieceGroup);
-  scene.add(piecePivot);
+  sillEnvGroup = buildWindowsillEnv();
+  scene.add(sillEnvGroup);
 
   bedGroup = buildPrintBed();
   scene.add(bedGroup);
@@ -516,8 +634,17 @@ function initWebGL() {
   nozzleGroup = buildNozzle();
   scene.add(nozzleGroup);
 
+  piecePivot = new THREE.Group();
+  pieceGroup = new THREE.Group();
+  piecePivot.add(pieceGroup);
+  scene.add(piecePivot);
+
+  updateDaylight(state.daylightPhase);
   resizeStage();
-  window.addEventListener('resize', resizeStage);
+  window.addEventListener('resize', () => {
+    resizeStage();
+    setDefaultCamera(false);
+  });
   return true;
 }
 
@@ -545,7 +672,6 @@ function orientPieceForMode() {
   const kind = state.kind;
 
   if (state.printing) {
-    // Lying flat on the print bed (print Z -> world +Y, print Z=0 sits at world Y=0!)
     pieceGroup.rotation.set(-Math.PI / 2, 0, 0);
     if (kind === 'stand') {
       pieceGroup.position.set(0, 0, 40);
@@ -561,49 +687,51 @@ function orientPieceForMode() {
       pieceGroup.position.set(0, 0, -4);
     } else if (kind === 'pocket') {
       pieceGroup.rotation.set(-0.18, 0, 0);
-      pieceGroup.position.set(0, 19.5, 0);
+      pieceGroup.position.set(0, 19.2, 0);
     } else {
       pieceGroup.rotation.set(-0.14, 0, 0);
-      pieceGroup.position.set(0, 21.5, 0);
+      pieceGroup.position.set(0, 21.2, 0);
     }
-    // Rotate piece itself to Math.PI when flippedBack so the debossed back catches warm raking morning sunlight!
-    piecePivot.rotation.set(0, state.flippedBack ? Math.PI : 0, 0);
+    piecePivot.rotation.set(0, state.flippedBack ? Math.PI : -0.18, 0);
   }
 }
 
 function setDefaultCamera(animate = true) {
   if (!camera || !controls) return;
+  const aspect = camera.aspect || 1;
+  // Pull back smoothly on narrow portrait phone screens so the whole Noun fits cleanly on the sill
+  const narrowScale = aspect < 0.92 ? Math.min(1.85, 0.92 / Math.max(0.42, aspect)) : 1.0;
+
   let pos, tgt;
   if (state.printing) {
     if (state.kind === 'stand') {
-      pos = new THREE.Vector3(88, 98, 128);
-      tgt = new THREE.Vector3(0, 6, 4);
+      pos = new THREE.Vector3(82 * narrowScale, 102 * narrowScale, 128 * narrowScale);
+      tgt = new THREE.Vector3(0, 4, 4);
     } else {
-      pos = new THREE.Vector3(58, 66, 78);
+      pos = new THREE.Vector3(56 * narrowScale, 68 * narrowScale, 78 * narrowScale);
       tgt = new THREE.Vector3(0, 2, 0);
     }
   } else if (state.flippedBack) {
-    // Camera stays on sunlit side while piecePivot rotates 180 deg, angled slightly for crisp grazing shadow on debossed digits!
     if (state.kind === 'stand') {
-      pos = new THREE.Vector3(50, 60, 178);
-      tgt = new THREE.Vector3(0, 41, 0);
+      pos = new THREE.Vector3(44 * narrowScale, 58, 196 * narrowScale);
+      tgt = new THREE.Vector3(0, 38, -2);
     } else if (state.kind === 'pocket') {
-      pos = new THREE.Vector3(32, 24, 96);
-      tgt = new THREE.Vector3(0, 20, 0);
+      pos = new THREE.Vector3(30 * narrowScale, 26, 98 * narrowScale);
+      tgt = new THREE.Vector3(0, 19.5, 0);
     } else {
-      pos = new THREE.Vector3(30, 32, 122);
-      tgt = new THREE.Vector3(0, 24.5, 0);
+      pos = new THREE.Vector3(30 * narrowScale, 32, 124 * narrowScale);
+      tgt = new THREE.Vector3(0, 24, 0);
     }
   } else {
     if (state.kind === 'stand') {
-      pos = new THREE.Vector3(52, 62, 182);
-      tgt = new THREE.Vector3(0, 41, 0);
+      pos = new THREE.Vector3(46 * narrowScale, 60, 202 * narrowScale);
+      tgt = new THREE.Vector3(0, 38, -4);
     } else if (state.kind === 'pocket') {
-      pos = new THREE.Vector3(28, 30, 100);
-      tgt = new THREE.Vector3(0, 20, 0);
+      pos = new THREE.Vector3(28 * narrowScale, 30, 104 * narrowScale);
+      tgt = new THREE.Vector3(0, 19.5, 0);
     } else {
-      pos = new THREE.Vector3(32, 36, 122);
-      tgt = new THREE.Vector3(0, 24.5, 0);
+      pos = new THREE.Vector3(32 * narrowScale, 36, 128 * narrowScale);
+      tgt = new THREE.Vector3(0, 24, 0);
     }
   }
 
@@ -691,7 +819,6 @@ function formatReadableDate(iso) {
 
 function formatMonthDay(iso) {
   const [, m, d] = iso.split('-').map(Number);
-  // Use leap year 2024 so February 29 formats accurately as "February 29"
   const dt = new Date(Date.UTC(2024, m - 1, d));
   return new Intl.DateTimeFormat('en-US', {
     month: 'long', day: 'numeric', timeZone: 'UTC',
@@ -709,6 +836,10 @@ function updateUI() {
   const desc = noun.description.charAt(0).toUpperCase() + noun.description.slice(1) + '.';
   els.nounDesc.textContent = desc;
 
+  els.heroNounLine.textContent = state.printing
+    ? `Day ${noun.day} · ${spec.shortLabel} on the bed`
+    : `Day ${noun.day} · ${spec.shortLabel} · Drag to turn`;
+
   const iso = officeDayToDate(noun.day);
   if (state.dateMode === 'birthday' && state.dateInputValue) {
     els.nounDateNote.textContent = `Birthday match for ${formatMonthDay(state.dateInputValue)} · ${formatReadableDate(iso)}`;
@@ -724,7 +855,7 @@ function updateUI() {
 
   els.kindSummary.textContent = spec.summary;
   const est = spec.slicerEstimate;
-  els.slicerLine.textContent = `About ${est.minutes} minutes, ${est.grams} grams of PLA · 0.20 mm layers · ${spec.dimsMm[0]} × ${spec.dimsMm[1]} × ${spec.dimsMm[2]} mm`;
+  els.slicerLine.textContent = `About ${est.minutes} minutes, ${est.grams} grams of PLA · 0.20 mm layers`;
 
   els.flipBtn.setAttribute('aria-pressed', state.flippedBack ? 'true' : 'false');
   els.flipBtn.textContent = state.flippedBack ? 'Front' : 'Back';
@@ -735,11 +866,14 @@ function updateUI() {
   els.soundBtn.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
   els.soundBtn.textContent = state.soundEnabled ? 'Sound on' : 'Sound off';
 
-  els.printBtn.textContent = state.printing ? 'Stop print preview' : 'Watch it print';
+  const printLabel = state.printing ? 'Stop printing' : 'Watch it print';
+  els.printBtn.textContent = printLabel;
+  els.heroPrintBtn.textContent = printLabel;
+  els.stageWrap.classList.toggle('is-printing', state.printing);
+
   els.prevDayBtn.disabled = noun.day <= 1;
   els.nextDayBtn.disabled = noun.day >= 99999;
 
-  // Keep USDZ href ready for instant tap on iOS Safari
   els.usdzLink.setAttribute('download', fileNameFor(noun.day, state.kind, 'usdz'));
 }
 
@@ -780,6 +914,13 @@ function syncUrl() {
   } catch { /* ignore file:// restrictions */ }
 }
 
+function bringStageIntoView() {
+  els.stageWrap.scrollIntoView({
+    behavior: state.reducedMotion ? 'auto' : 'smooth',
+    block: 'start',
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 5. "Watch it print" Layer-by-Layer Animation
 // ---------------------------------------------------------------------------
@@ -791,17 +932,19 @@ function getMaxPrintZ() {
 
 function describeLayerStage(zMm) {
   const levels = state.model.spec.zLevels;
-  if (zMm <= levels[0] + 0.05) return state.kind === 'pocket' ? 'Disc & back number' : 'Background plate';
+  if (zMm <= levels[0] + 0.05) return state.kind === 'pocket' ? 'Disc and back number' : 'Back and web';
   if (zMm <= levels[1] + 0.05) return 'Body';
   if (zMm <= levels[2] + 0.05) return 'Accessory';
   if (zMm <= levels[3] + 0.05) return 'Head';
   if (zMm <= levels[4] + 0.05) return 'Glasses';
-  return 'Stand foot';
+  return 'Foot';
 }
 
-function startPrintPreview() {
+function startPrintPreview({ scrollIntoView = true } = {}) {
+  if (scrollIntoView) bringStageIntoView();
+
   if (!state.webglOk) {
-    els.dlStatus.textContent = '3D print animation needs WebGL, which is off in this browser.';
+    els.dlStatus.textContent = 'The print animation needs WebGL, which is off here.';
     return;
   }
   state.printing = true;
@@ -810,7 +953,6 @@ function startPrintPreview() {
   finishHoldTimer = 0;
   lastLayerIndex = -1;
 
-  // Gently enable printer sound on first Watch it print click unless user explicitly turned sound off
   if (!state.soundUserToggled) {
     state.soundEnabled = true;
   }
@@ -818,12 +960,12 @@ function startPrintPreview() {
   orientPieceForMode();
   setPrintHeight(0.2);
 
+  sillEnvGroup.visible = false;
   bedGroup.visible = true;
   nozzleGroup.visible = true;
-  shadowPlane.visible = false;
+  updateDaylight(state.daylightPhase);
 
   els.layerReadout.classList.add('is-active');
-  els.stageHint.textContent = 'Printing at 0.20 mm layers';
   setDefaultCamera(true);
   printerAudio.setPrinting(true, state.soundEnabled);
   updateUI();
@@ -836,15 +978,15 @@ function stopPrintPreview(animateBack = true) {
 
   if (state.webglOk) {
     setPrintHeight(1000.0);
+    sillEnvGroup.visible = true;
     bedGroup.visible = false;
     nozzleGroup.visible = false;
-    shadowPlane.visible = true;
+    updateDaylight(state.daylightPhase);
     orientPieceForMode();
     setDefaultCamera(animateBack);
   }
   els.layerReadout.classList.remove('is-active');
   els.layerReadout.textContent = '';
-  els.stageHint.textContent = state.reducedMotion ? 'Drag to turn' : 'Drag to turn';
   updateUI();
 }
 
@@ -867,7 +1009,7 @@ function triggerDownload(bytes, filename, mime) {
 function handleExport(format, event) {
   if (!state.model) return;
   const filename = fileNameFor(state.day, state.kind, format);
-  els.dlStatus.textContent = `Building ${filename}…`;
+  els.dlStatus.textContent = `Making ${filename}…`;
 
   const t0 = performance.now();
   try {
@@ -884,7 +1026,6 @@ function handleExport(format, event) {
     } else if (format === 'usdz') {
       bytes = exportUSDZ(state.model);
       mime = 'model/vnd.usdz+zip';
-      // On iOS Safari with rel="ar", populate href with a fresh Blob URL so Quick Look opens cleanly
       if (state.usdzBlobUrl) URL.revokeObjectURL(state.usdzBlobUrl);
       const blob = new Blob([bytes], { type: mime });
       state.usdzBlobUrl = URL.createObjectURL(blob);
@@ -894,7 +1035,7 @@ function handleExport(format, event) {
         els.usdzLink.href = state.usdzBlobUrl;
         els.usdzLink.download = filename;
         const kb = Math.round(bytes.byteLength / 1024);
-        els.dlStatus.textContent = `Ready for AR Quick Look: ${filename} (${kb} KB).`;
+        els.dlStatus.textContent = `Ready for iPhone desk view: ${filename} (${kb} KB).`;
         return;
       }
       if (event) event.preventDefault();
@@ -907,12 +1048,12 @@ function handleExport(format, event) {
     const kb = Math.round(bytes.byteLength / 1024);
     els.dlStatus.textContent = `Saved ${filename} (${kb} KB · ${ms}\u00a0ms).`;
   } catch (err) {
-    els.dlStatus.textContent = `Could not build ${filename}: ${err.message}`;
+    els.dlStatus.textContent = `Could not make ${filename}: ${err.message}`;
   }
 }
 
 // ---------------------------------------------------------------------------
-// 7. Animation Loop (60fps, pauses cleanly when tab is hidden)
+// 7. Animation Loop (60fps, pauses when tab is hidden, honors reduced motion)
 // ---------------------------------------------------------------------------
 
 function tick(now) {
@@ -925,7 +1066,6 @@ function tick(now) {
   const dt = Math.min(0.05, lastFrameTime ? (now - lastFrameTime) / 1000 : 0.016);
   lastFrameTime = now;
 
-  // Smooth camera transition when switching kinds or flipping
   if (targetCameraPos && targetControlsTarget) {
     const alpha = 1 - Math.exp(-dt * 7.5);
     camera.position.lerp(targetCameraPos, alpha);
@@ -941,7 +1081,6 @@ function tick(now) {
   if (state.printing && state.model) {
     const zMax = getMaxPrintZ();
     const totalLayers = Math.max(1, Math.round(zMax / 0.2));
-    // Give the Noun relief layers (0..zLevels[4]) most of the visual time so you see body -> head -> glasses build up clearly!
     const reliefMax = state.model.spec.zLevels[4];
     const hasTallFoot = zMax > reliefMax + 1;
 
@@ -951,7 +1090,6 @@ function tick(now) {
 
       let zCurrent;
       if (hasTallFoot) {
-        // First 72% of animation covers the Noun face (0..4.2mm), remaining 28% builds the foot (4.2..18mm)
         if (state.printProgress < 0.72) {
           zCurrent = (state.printProgress / 0.72) * reliefMax;
         } else {
@@ -969,12 +1107,11 @@ function tick(now) {
       const layerChanged = layerIdx !== lastLayerIndex;
       lastLayerIndex = layerIdx;
 
-      // Move brass nozzle along realistic back-and-forth raster path inside active region
       const t = now * 0.001;
       let nx, ny;
       if (hasTallFoot && snappedZ > reliefMax + 0.05) {
-        // Printing the bottom foot ledge (centered around world Z = +38, X in [-36..+36])
-        nx = Math.sin(t * 15.0) * 35;
+        // Printing the small foot along the bottom edge (width ~42 mm -> X in [-20..+20])
+        nx = Math.sin(t * 15.0) * 19;
         ny = 38 + Math.cos(t * 28.0) * 1.4;
       } else if (state.kind === 'pocket') {
         const rad = 16.5 * (0.45 + 0.55 * Math.abs(Math.sin(t * 3.1)));
@@ -984,8 +1121,8 @@ function tick(now) {
         nx = Math.sin(t * 15.5) * 18;
         ny = Math.sin(t * 5.2) * 18;
       } else {
-        nx = Math.sin(t * 14.0) * 32;
-        ny = Math.sin(t * 4.3) * 32;
+        nx = Math.sin(t * 14.0) * 26;
+        ny = Math.sin(t * 4.3) * 28;
       }
       nozzleGroup.position.set(nx, snappedZ, ny);
 
@@ -995,7 +1132,6 @@ function tick(now) {
 
       els.layerReadout.textContent = `Layer ${layerIdx} / ${totalLayers} · ${snappedZ.toFixed(1)} mm · ${describeLayerStage(snappedZ)}`;
     } else {
-      // Finished printing: brief pause to admire on bed, then stand back up in daylight
       if (finishHoldTimer === 0) {
         setPrintHeight(1000.0);
         nozzleGroup.visible = false;
@@ -1008,9 +1144,13 @@ function tick(now) {
         stopPrintPreview(true);
       }
     }
-  } else if (!state.reducedMotion && !userInteracting && !state.flippedBack) {
-    // Gentle sunlit turntable turn
-    piecePivot.rotation.y += dt * 0.22;
+  } else if (!state.reducedMotion) {
+    // Gently sweep daylight across the windowsill (~36-second cycle) and turn the Noun slowly
+    state.daylightPhase = (state.daylightPhase + dt / 36.0) % 1.0;
+    updateDaylight(state.daylightPhase);
+    if (!userInteracting && !state.flippedBack) {
+      piecePivot.rotation.y += dt * 0.16;
+    }
   }
 
   controls.update();
@@ -1051,17 +1191,22 @@ function bindEvents() {
     selectDay(todayOfficeDay());
   });
 
-  els.printBtn.addEventListener('click', () => {
+  const togglePrint = () => {
     if (state.printing) stopPrintPreview(true);
-    else startPrintPreview();
-  });
+    else startPrintPreview({ scrollIntoView: true });
+  };
+
+  els.printBtn.addEventListener('click', togglePrint);
+  els.heroPrintBtn.addEventListener('click', togglePrint);
+  els.heroStopBtn.addEventListener('click', () => stopPrintPreview(true));
 
   els.resetViewBtn.addEventListener('click', () => {
     if (state.printing) stopPrintPreview(false);
     state.flippedBack = false;
-    if (piecePivot) piecePivot.rotation.set(0, 0, 0);
+    orientPieceForMode();
     setDefaultCamera(true);
     updateUI();
+    bringStageIntoView();
   });
 
   els.flipBtn.addEventListener('click', () => {
@@ -1094,7 +1239,6 @@ function bindEvents() {
     btn.addEventListener('click', (e) => handleExport(btn.dataset.format, e));
   });
 
-  // Keyboard controls when canvas is focused
   els.canvas.addEventListener('keydown', (e) => {
     if (!state.webglOk) return;
     const step = 0.22;
@@ -1113,8 +1257,7 @@ function bindEvents() {
     } else if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
-      if (state.printing) stopPrintPreview(true);
-      else startPrintPreview();
+      togglePrint();
     } else if (e.key === 'f' || e.key === 'F') {
       e.preventDefault();
       els.flipBtn.click();
@@ -1143,7 +1286,6 @@ function bindEvents() {
 }
 
 function boot() {
-  // Parse optional ?day= & ?kind= params safely
   try {
     const params = new URLSearchParams(window.location.search);
     const rawDay = params.get('day');
@@ -1165,7 +1307,7 @@ function boot() {
     els.flipBtn.style.display = 'none';
     els.finishBtn.style.display = 'none';
     els.soundBtn.style.display = 'none';
-    els.stageHint.style.display = 'none';
+    els.heroPrintBtn.style.display = 'none';
   }
 
   bindEvents();

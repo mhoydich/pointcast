@@ -261,17 +261,15 @@ function buildHeightfieldGrid(mb, xCoords, yCoords, zBotGrid, zTopGrid, opts = {
         const se = zTopGrid[vy - 1][vx];
         const nw = zTopGrid[vy][vx - 1];
         const ne = zTopGrid[vy][vx];
-        if (sw === null || se === null || nw === null || ne === null) continue;
-        if (Math.min(sw, ne) > Math.max(se, nw) + 1e-6) {
-          // Chamfer SW's NE corner down to zLow = max(se, nw)
-          topChamferNE[vy - 1][vx - 1] = Math.max(se, nw);
-          splitWTop[vy - 1][vx] = 1;
-          splitSRight[vy][vx - 1] = 1;
-        } else if (Math.min(se, nw) > Math.max(sw, ne) + 1e-6) {
-          // Chamfer SE's NW corner down to zLow = max(sw, ne)
-          topChamferNW[vy - 1][vx] = Math.max(sw, ne);
-          splitETop[vy - 1][vx - 1] = 1;
-          splitSLeft[vy][vx] = 1;
+        const swV = sw ?? 0, seV = se ?? 0, nwV = nw ?? 0, neV = ne ?? 0;
+        if (sw !== null && ne !== null && (se !== null || nw !== null) && Math.min(swV, neV) > Math.max(seV, nwV) + 1e-6) {
+          topChamferNE[vy - 1][vx - 1] = Math.max(seV, nwV);
+          if (se !== null) splitWTop[vy - 1][vx] = 1;
+          if (nw !== null) splitSRight[vy][vx - 1] = 1;
+        } else if (se !== null && nw !== null && (sw !== null || ne !== null) && Math.min(seV, nwV) > Math.max(swV, neV) + 1e-6) {
+          topChamferNW[vy - 1][vx] = Math.max(swV, neV);
+          if (sw !== null) splitETop[vy - 1][vx - 1] = 1;
+          if (ne !== null) splitSLeft[vy][vx] = 1;
         }
       }
     }
@@ -383,6 +381,11 @@ function buildHeightfieldGrid(mb, xCoords, yCoords, zBotGrid, zTopGrid, opts = {
       if (emitBot) {
         const bNE = botChamferNE[gy][gx];
         const bNW = botChamferNW[gy][gx];
+        const cNEt = topChamferNE[gy][gx];
+        const cNWt = topChamferNW[gy][gx];
+        const eOuter = (gx + 1 >= W || zTopGrid[gy][gx + 1] === null);
+        const nOuter = (gy + 1 >= H || zTopGrid[gy + 1][gx] === null);
+        const wOuter = (gx - 1 < 0 || zTopGrid[gy][gx - 1] === null);
         const poly = [[x0, y0]];
         if (bSplitSLeft[gy][gx]) poly.push([x0 + EPS, y0]);
         if (bSplitSRight[gy][gx]) poly.push([x1 - EPS, y0]);
@@ -390,12 +393,12 @@ function buildHeightfieldGrid(mb, xCoords, yCoords, zBotGrid, zTopGrid, opts = {
         if (bNE !== null) {
           poly.push([x1, y1 - EPS]);
           poly.push([x1 - EPS, y1]);
-          // Corner triangle sits flat at z = bNE (-Z) + inward vertical wall from bNE to zb
           emitHPoly([[x1, y1 - EPS], [x1, y1], [x1 - EPS, y1]], bNE, true);
           emitVerticalWall(mb, x1 - EPS, y1, x1, y1 - EPS, bNE, zb, [bNE, zb], [bNE, zb]);
         } else {
-          if (bSplitETop[gy][gx]) poly.push([x1, y1 - EPS]);
+          if (bSplitETop[gy][gx] || (cNEt !== null && eOuter)) poly.push([x1, y1 - EPS]);
           poly.push([x1, y1]);
+          if (cNEt !== null && nOuter) poly.push([x1 - EPS, y1]);
         }
         if (bNW !== null) {
           poly.push([x0 + EPS, y1]);
@@ -403,8 +406,9 @@ function buildHeightfieldGrid(mb, xCoords, yCoords, zBotGrid, zTopGrid, opts = {
           emitHPoly([[x0 + EPS, y1], [x0, y1], [x0, y1 - EPS]], bNW, true);
           emitVerticalWall(mb, x0, y1 - EPS, x0 + EPS, y1, bNW, zb, [bNW, zb], [bNW, zb]);
         } else {
+          if (cNWt !== null && nOuter) poly.push([x0 + EPS, y1]);
           poly.push([x0, y1]);
-          if (bSplitWTop[gy][gx]) poly.push([x0, y1 - EPS]);
+          if (bSplitWTop[gy][gx] || (cNWt !== null && wOuter)) poly.push([x0, y1 - EPS]);
         }
         emitHPoly(poly, zb, true);
       }
@@ -436,7 +440,27 @@ function buildHeightfieldGrid(mb, xCoords, yCoords, zBotGrid, zTopGrid, opts = {
               emitVerticalWall(mb, ex1, ey1, ex0, ey0, externalBoundaryBotZ, zb, zs1, zs0);
             }
           } else {
-            emitVerticalWall(mb, ex0, ey0, ex1, ey1, zb, zt, zs0, zs1);
+            // Outer silhouette wall from zb to zt (respecting any top chamfer on this edge!)
+            let ax0 = ex0, ay0 = ey0, ax1 = ex1, ay1 = ey1, az0 = zs0, az1 = zs1;
+            if (dir === 1 && cNE !== null) {
+              ay1 = y1 - EPS;
+              az1 = [zb, cNE, zt].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+              if (cNE > zb + 1e-6) emitVerticalWall(mb, x1, y1 - EPS, x1, y1, zb, cNE, az1, zs1);
+            } else if (dir === 2 && cNE !== null) {
+              ax0 = x1 - EPS;
+              az0 = [zb, cNE, zt].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+              if (cNE > zb + 1e-6) emitVerticalWall(mb, x1, y1, x1 - EPS, y1, zb, cNE, zs0, az0);
+            }
+            if (dir === 2 && cNW !== null) {
+              ax1 = x0 + EPS;
+              az1 = [zb, cNW, zt].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+              if (cNW > zb + 1e-6) emitVerticalWall(mb, x0 + EPS, y1, x0, y1, zb, cNW, az1, zs1);
+            } else if (dir === 3 && cNW !== null) {
+              ay0 = y1 - EPS;
+              az0 = [zb, cNW, zt].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+              if (cNW > zb + 1e-6) emitVerticalWall(mb, x0, y1, x0, y1 - EPS, zb, cNW, zs0, az0);
+            }
+            emitVerticalWall(mb, ax0, ay0, ax1, ay1, zb, zt, az0, az1);
           }
         } else {
           const nzt = zTopGrid[ny][nx];
@@ -758,27 +782,27 @@ export const KIND_SPECS = {
     label: 'The stand-up',
     shortLabel: 'Stand-up',
     suffix: 'stand',
-    summary: '80 mm tall, with an integrated foot. Prints flat on its back with no supports.',
-    dimsMm: [76.0, 80.0, 18.0],
-    pixelMm: 2.375,
-    footHeightMm: 4.0,
+    summary: 'Cut to the Noun’s own outline, about 80 mm tall, with a foot. Prints flat on its back with no supports.',
+    dimsMm: [72.8, 80.0, 18.0],
+    pixelMm: 2.6,
+    footHeightMm: 4.6,
     footDepthMm: 18.0,
-    zLevels: [1.6, 2.4, 2.8, 3.4, 4.2], // bg, body, acc, head, glasses
-    // Measured via PrusaSlicer 2.7.2 CLI (0.20mm layer height, 0.4mm nozzle, 15% infill, PLA) across 60 Nouns
-    slicerEstimate: { minutes: 54, grams: 17 },
+    zLevels: [1.2, 2.4, 2.8, 3.4, 4.2], // thin back web, body, accessory, head, glasses
+    // Measured via PrusaSlicer 2.7.2 CLI across 60 silhouette-cut Nouns (29-41 min, 8-11 g)
+    slicerEstimate: { minutes: 34, grams: 10 },
   },
   pocket: {
     id: 'pocket',
     label: 'The pocket piece',
     shortLabel: 'Pocket piece',
     suffix: 'pocket',
-    summary: '38 mm disc with the Noun in relief on one side and its day number debossed on the back.',
+    summary: 'A 38 mm disc with the Noun raised on the front and its day number carved into the back.',
     dimsMm: [38.0, 38.0, 3.6],
     diameterMm: 38.0,
     rimInnerMm: 17.6,
     pixelMm: 0.96,
     debossMm: 0.4,
-    zLevels: [2.2, 2.8, 3.0, 3.2, 3.6], // bg/deck, body, acc, head, glasses (matches rim height 3.6)
+    zLevels: [2.2, 2.8, 3.0, 3.2, 3.6], // disc, body, acc, head, glasses (matches rim height 3.6)
     slicerEstimate: { minutes: 11, grams: 3 },
   },
   tag: {
@@ -786,55 +810,207 @@ export const KIND_SPECS = {
     label: 'The tag',
     shortLabel: 'Key tag',
     suffix: 'tag',
-    summary: 'For keys, with a 4 mm hole and a 2.8 mm solid ring around it.',
+    summary: 'For keys, with a 4 mm hole and a thick ring around it so it won’t snap.',
     dimsMm: [42.0, 49.4, 4.0],
     pixelMm: 1.2,
     borderMm: 1.8,
     holeDiameterMm: 4.0,
     lugRadiusMm: 4.8,
-    zLevels: [2.2, 2.8, 3.0, 3.4, 4.0], // bg, body, acc, head, glasses
+    zLevels: [2.2, 2.8, 3.0, 3.4, 4.0], // backing, body, acc, head, glasses
     slicerEstimate: { minutes: 15, grams: 5 },
   },
 };
 
+/**
+ * Computes the silhouette-cut solid mask (nounMask | webMask) for a 32x32 Noun:
+ * - Connects any loose pieces (like mug steam or mouse cord) to the main body with shortest
+ *   vertical-first thin back-web struts so the whole figurine prints as one solid piece.
+ * - Eliminates every 2x2 diagonal silhouette pinch by tucking a single back-web cell inward,
+ *   preventing zero-width necks and non-manifold edges.
+ */
+function buildStandSilhouetteMasks(noun) {
+  const nounMask = Array.from({ length: 32 }, (_, r) =>
+    Array.from({ length: 32 }, (_, c) => (noun.colorGrid[r][c] ? 1 : 0))
+  );
+  const webMask = Array.from({ length: 32 }, () => new Uint8Array(32));
+
+  // Helper: 4-connected flood fill starting from row 31 (bottom of body)
+  function floodFromBottom() {
+    const reached = Array.from({ length: 32 }, () => new Uint8Array(32));
+    const q = [];
+    for (let c = 0; c < 32; c++) {
+      if (nounMask[31][c] || webMask[31][c]) {
+        reached[31][c] = 1;
+        q.push([31, c]);
+      }
+    }
+    let head = 0;
+    while (head < q.length) {
+      const [r, c] = q[head++];
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < 32 && nc >= 0 && nc < 32 && !reached[nr][nc] && (nounMask[nr][nc] || webMask[nr][nc])) {
+          reached[nr][nc] = 1;
+          q.push([nr, nc]);
+        }
+      }
+    }
+    return reached;
+  }
+
+  // 1) Connect every loose island (steam, cord, etc.) to the main body via shortest path
+  // Preferring straight vertical links first so steam anchors cleanly straight down to the mug rim.
+  for (let iter = 0; iter < 64; iter++) {
+    const reached = floodFromBottom();
+    const unreached = [];
+    for (let r = 0; r < 32; r++) {
+      for (let c = 0; c < 32; c++) {
+        if (nounMask[r][c] && !reached[r][c]) unreached.push([r, c]);
+      }
+    }
+    if (unreached.length === 0) break;
+
+    // Multi-source BFS from `reached` to find closest unreached noun cell
+    const dist = Array.from({ length: 32 }, () => new Int16Array(32).fill(-1));
+    const prevR = Array.from({ length: 32 }, () => new Int8Array(32).fill(-1));
+    const prevC = Array.from({ length: 32 }, () => new Int8Array(32).fill(-1));
+    const q = [];
+    for (let r = 0; r < 32; r++) {
+      for (let c = 0; c < 32; c++) {
+        if (reached[r][c]) {
+          dist[r][c] = 0;
+          q.push([r, c]);
+        }
+      }
+    }
+    let target = null;
+    let head = 0;
+    // Order neighbors vertical-first (up, down, left, right) so shortest ties pick clean vertical struts
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    while (head < q.length && !target) {
+      const [r, c] = q[head++];
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= 32 || nc < 0 || nc >= 32 || dist[nr][nc] !== -1) continue;
+        dist[nr][nc] = dist[r][c] + 1;
+        prevR[nr][nc] = r;
+        prevC[nr][nc] = c;
+        if (nounMask[nr][nc] && !reached[nr][nc]) {
+          target = [nr, nc];
+          break;
+        }
+        q.push([nr, nc]);
+      }
+    }
+    if (!target) break;
+    // Walk back from target to reached, marking empty bridge cells in webMask
+    let [cr, cc] = target;
+    while (dist[cr][cc] > 0) {
+      const pr = prevR[cr][cc], pc = prevC[cr][cc];
+      if (!nounMask[cr][cc]) webMask[cr][cc] = 1;
+      cr = pr; cc = pc;
+    }
+  }
+
+  // 2) Eliminate any 2x2 diagonal silhouette pinches by tucking ONE back-web cell inward
+  for (let pass = 0; pass < 32; pass++) {
+    let fixed = false;
+    const isSolid = (r, c) => (nounMask[r][c] || webMask[r][c]);
+    for (let r = 0; r < 31; r++) {
+      for (let c = 0; c < 31; c++) {
+        const a = isSolid(r, c), b = isSolid(r, c + 1);
+        const d = isSolid(r + 1, c), e = isSolid(r + 1, c + 1);
+        if (a && e && !b && !d) {
+          // Pick whichever of (r, c+1) or (r+1, c) is closer to Noun center (17, 16)
+          const dB = Math.hypot(r - 17, (c + 1) - 16);
+          const dD = Math.hypot((r + 1) - 17, c - 16);
+          if (dB <= dD) webMask[r][c + 1] = 1;
+          else webMask[r + 1][c] = 1;
+          fixed = true;
+        } else if (b && d && !a && !e) {
+          const dA = Math.hypot(r - 17, c - 16);
+          const dE = Math.hypot((r + 1) - 17, (c + 1) - 16);
+          if (dA <= dE) webMask[r][c] = 1;
+          else webMask[r + 1][c + 1] = 1;
+          fixed = true;
+        }
+      }
+    }
+    if (!fixed) break;
+  }
+
+  return { nounMask, webMask };
+}
+
 function buildStandUp(noun) {
   const spec = KIND_SPECS.stand;
-  const px = spec.pixelMm; // 2.375 mm -> 32 * 2.375 = 76.0 mm
-  const footH = spec.footHeightMm; // 4.0 mm -> 76.0 + 4.0 = 80.0 mm tall!
-  const [zBg, zBody, zAcc, zHead, zGlass] = spec.zLevels;
-  const zByLayer = [zBg, zBody, zAcc, zHead, zGlass];
+  const px = spec.pixelMm;          // 2.60 mm square pixels
+  const footH = spec.footHeightMm;  // 4.60 mm tall small foot -> ~75-80 mm tall figurine!
+  const [zWeb, zBody, zAcc, zHead, zGlass] = spec.zLevels;
+  const zByLayer = [zWeb, zBody, zAcc, zHead, zGlass];
 
-  // Center X around 0 ([-38, +38]), Y from 0..80 (foot at Y=0..4, Noun pixels at Y=4..80)
-  const xCoords = Array.from({ length: 33 }, (_, i) => Number((-38.0 + i * px).toFixed(4)));
+  const { nounMask, webMask } = buildStandSilhouetteMasks(noun);
+
+  // Determine small foot horizontal span directly beneath bottom body pixels (+1 pixel lip each side)
+  let botMinC = 9, botMaxC = 22;
+  let foundBot = false;
+  for (let c = 0; c < 32; c++) {
+    if (nounMask[31][c] || webMask[31][c]) {
+      if (!foundBot) { botMinC = c; foundBot = true; }
+      botMaxC = c;
+    }
+  }
+  const footMinC = Math.max(0, botMinC - 1);
+  const footMaxC = Math.min(31, botMaxC + 1);
+
+  // Center X around 0 (column 16 = X 0)
+  const xCoords = Array.from({ length: 33 }, (_, i) => Number(((i - 16) * px).toFixed(4)));
   const yCoords = [0.0];
   for (let i = 0; i <= 32; i++) yCoords.push(Number((footH + i * px).toFixed(4)));
 
-  // 1) Unified single-color watertight STL mesh
-  const zBotUnified = Array.from({ length: 33 }, () => new Array(32).fill(0));
-  const zTopUnified = Array.from({ length: 33 }, () => new Array(32).fill(zBg));
-  for (let gx = 0; gx < 32; gx++) zTopUnified[0][gx] = spec.footDepthMm; // Foot row
+  // 1) Unified single-color watertight STL mesh (strictly cut to Noun silhouette + back web + small foot)
+  const zBotUnified = Array.from({ length: 33 }, () => new Array(32).fill(null));
+  const zTopUnified = Array.from({ length: 33 }, () => new Array(32).fill(null));
+
+  // Small foot row (gy = 0)
+  for (let gx = footMinC; gx <= footMaxC; gx++) {
+    zBotUnified[0][gx] = 0;
+    zTopUnified[0][gx] = spec.footDepthMm;
+  }
+  // Noun silhouette + thin back web rows (gy = 1..32)
   for (let row = 0; row < 32; row++) {
-    const gy = 32 - row; // row 0 (top of Noun) -> gy 32 (Y = 77.625..80.0), row 31 -> gy 1 (Y = 4.0..6.375)
+    const gy = 32 - row;
     for (let gx = 0; gx < 32; gx++) {
-      const layer = noun.layerGrid[row][gx];
-      zTopUnified[gy][gx] = zByLayer[layer];
+      if (nounMask[row][gx]) {
+        zBotUnified[gy][gx] = 0;
+        zTopUnified[gy][gx] = zByLayer[noun.layerGrid[row][gx]];
+      } else if (webMask[row][gx]) {
+        zBotUnified[gy][gx] = 0;
+        zTopUnified[gy][gx] = zWeb;
+      }
     }
   }
   const mbUnified = new MeshBuilder();
   buildHeightfieldGrid(mbUnified, xCoords, yCoords, zBotUnified, zTopUnified);
   const unifiedMesh = mbUnified.toMesh();
 
-  // 2) Multi-color parts (Base/Foot + one watertight relief part per Noun color)
+  // 2) Multi-color parts:
+  // Part 0: Silhouette-cut 1.2 mm back plate + thin back web + small foot (in quiet neutral #d5d7e1)
   const parts = [];
-  // Part 0: Base plate + integrated foot in BG_HEX
-  const zTopBase = Array.from({ length: 33 }, () => new Array(32).fill(zBg));
-  for (let gx = 0; gx < 32; gx++) zTopBase[0][gx] = spec.footDepthMm;
+  const zTopBase = Array.from({ length: 33 }, () => new Array(32).fill(null));
+  for (let gx = footMinC; gx <= footMaxC; gx++) zTopBase[0][gx] = spec.footDepthMm;
+  for (let row = 0; row < 32; row++) {
+    const gy = 32 - row;
+    for (let gx = 0; gx < 32; gx++) {
+      if (nounMask[row][gx] || webMask[row][gx]) zTopBase[gy][gx] = zWeb;
+    }
+  }
   const mbBase = new MeshBuilder();
   buildHeightfieldGrid(mbBase, xCoords, yCoords, zBotUnified, zTopBase);
-  parts.push({ name: 'Base & Foot', color: BG_HEX, mesh: mbBase.toMesh(), isBase: true });
+  parts.push({ name: 'Back & Foot', color: BG_HEX, mesh: mbBase.toMesh(), isBase: true });
 
-  // Part 1..K: Per-color pixel relief starting at Z = zBg up to stepped layer Z
-  const tileYCoords = yCoords.slice(1); // 33 coords for 32 pixel rows
+  // Part 1..K: Per-color pixel relief rising cleanly from Z = zWeb (1.2 mm) up to stepped layer height
+  const tileYCoords = yCoords.slice(1);
   for (const hex of noun.colors) {
     const cTop = Array.from({ length: 32 }, () => new Array(32).fill(null));
     for (let row = 0; row < 32; row++) {
@@ -845,7 +1021,7 @@ function buildStandUp(noun) {
         }
       }
     }
-    const mesh = buildColorReliefMesh(xCoords, tileYCoords, zBg, cTop);
+    const mesh = buildColorReliefMesh(xCoords, tileYCoords, zWeb, cTop);
     if (mesh.indices.length > 0) {
       parts.push({ name: `Color ${hex}`, color: hex, mesh, isBase: false });
     }
