@@ -1,0 +1,613 @@
+/* One point — warm ink, rag paper, late-afternoon beachside court */
+
+@font-face {
+  font-family: "Libre Caslon Text";
+  src: url("./fonts/libre-caslon-text-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libre Caslon Text";
+  src: url("./fonts/libre-caslon-text-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libre Caslon Text";
+  src: url("./fonts/libre-caslon-text-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Ysabeau";
+  src: url("./fonts/ysabeau.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f3ece0;
+  --paper-deep: #eae0cf;
+  --ink: #1f1b16;
+  --ink-muted: #5a5248;
+  --ink-faint: rgba(31, 27, 22, 0.15);
+  --vermilion: #c23e24;
+  --slate: #395863;
+  --serif: "Libre Caslon Text", "Iowan Old Style", Georgia, serif;
+  --sans: "Ysabeau", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100vh;
+  background: var(--paper);
+}
+
+/* Header: title, one line, and quiet view words */
+.masthead {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 20px;
+  padding: 11px 18px 8px;
+  border-bottom: 1px solid var(--ink-faint);
+  background: var(--paper);
+  z-index: 10;
+}
+
+.title-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 12px;
+  min-width: 0;
+}
+
+.title-block h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.title-block .subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.controls-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.view-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ink-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  font-weight: 500;
+  padding: 7px 10px;
+  min-height: 36px;
+  cursor: pointer;
+  border-radius: 3px;
+  position: relative;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.ink-btn:hover {
+  color: var(--ink);
+  background: rgba(31, 27, 22, 0.05);
+}
+
+.ink-btn[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ink-btn[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 3px;
+  height: 2px;
+  background: var(--vermilion);
+}
+
+.ink-btn:focus-visible,
+.tick-btn:focus-visible,
+.play-btn:focus-visible,
+.step-btn:focus-visible,
+.details-toggle:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: var(--ink-faint);
+  margin: 0 4px;
+}
+
+.sound-btn {
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.sound-btn[aria-pressed="true"] {
+  color: var(--vermilion);
+}
+
+/* Main court canvas stage */
+.stage-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.stage {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+/* Quiet unobtrusive hint tucked cleanly at top-left sky, never over player cards */
+.stage-hint {
+  position: absolute;
+  left: 18px;
+  top: 10px;
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(31, 27, 22, 0.58);
+  pointer-events: none;
+  transition: opacity 400ms ease;
+}
+
+.stage-hint.is-hidden {
+  opacity: 0;
+}
+
+/* Quiet italic slow-mo whisper on the first pass through shots 13-14 */
+.slowmo-note {
+  position: absolute;
+  right: 18px;
+  top: 10px;
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.86rem;
+  color: var(--vermilion);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.slowmo-note.is-visible {
+  opacity: 1;
+}
+
+.fallback-badge {
+  position: absolute;
+  right: 16px;
+  top: 10px;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  background: rgba(243, 236, 224, 0.9);
+  padding: 3px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--ink-faint);
+  pointer-events: none;
+}
+
+/* Bottom scrubber & clean plain sentence dock */
+.dock {
+  flex: 0 0 auto;
+  padding: 10px 18px 10px;
+  border-top: 1px solid var(--ink-faint);
+  background: var(--paper);
+  z-index: 10;
+}
+
+.story-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin-bottom: 6px;
+}
+
+.shot-note {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  line-height: 1.38;
+  color: var(--ink);
+  flex: 1 1 280px;
+}
+
+.details-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding: 4px 6px;
+  min-height: 32px;
+  cursor: pointer;
+  border-radius: 3px;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgba(31, 27, 22, 0.25);
+  text-underline-offset: 3px;
+  transition: color 140ms ease;
+}
+
+.details-toggle:hover {
+  color: var(--ink);
+  text-decoration-color: var(--vermilion);
+}
+
+.details-toggle[aria-expanded="true"] {
+  color: var(--vermilion);
+  text-decoration-color: var(--vermilion);
+}
+
+/* Small print tucked cleanly behind the tap */
+.shot-details {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  background: var(--paper-deep);
+  border-left: 2px solid var(--vermilion);
+  border-radius: 0 3px 3px 0;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  color: var(--ink-muted);
+}
+
+.shot-details[hidden] {
+  display: none;
+}
+
+.shot-details .detail-lead {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.shot-details .conf-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin: 0 5px 0 2px;
+  vertical-align: 1px;
+}
+
+.shot-details .conf-high { background: #3b6b57; }
+.shot-details .conf-medium { background: #a8762c; }
+.shot-details .conf-low { background: #c23e24; }
+
+/* Scrubber row */
+.scrub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.transport {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.play-btn,
+.step-btn {
+  appearance: none;
+  border: 1px solid rgba(31, 27, 22, 0.24);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 500;
+  min-height: 38px;
+  min-width: 38px;
+  padding: 0 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.play-btn:hover,
+.step-btn:hover {
+  background: rgba(31, 27, 22, 0.06);
+  border-color: rgba(31, 27, 22, 0.42);
+}
+
+.play-btn {
+  min-width: 68px;
+}
+
+/* Custom ink timeline with 14 shot ticks */
+.timeline {
+  position: relative;
+  flex: 1 1 auto;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.timeline-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: rgba(31, 27, 22, 0.2);
+}
+
+.timeline-fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 2px;
+  width: 0%;
+  transform: translateY(-50%);
+  background: var(--vermilion);
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--vermilion);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1px var(--vermilion);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.timeline-ticks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.tick-btn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  transform: translateX(-50%);
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.tick-mark {
+  width: 2px;
+  height: 13px;
+  background: rgba(31, 27, 22, 0.45);
+  border-radius: 1px;
+  transition: height 120ms ease, background-color 120ms ease;
+}
+
+.tick-btn.is-turn .tick-mark {
+  height: 19px;
+  width: 2.5px;
+  background: var(--vermilion);
+}
+
+.tick-btn.is-active .tick-mark {
+  height: 22px;
+  width: 3px;
+  background: var(--vermilion);
+}
+
+.tick-btn:hover .tick-mark {
+  background: var(--ink);
+  height: 18px;
+}
+
+.time-readout {
+  flex: 0 0 auto;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 78px;
+  text-align: right;
+}
+
+/* Quiet bottom credit colophon */
+.colophon {
+  margin: 7px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(31, 27, 22, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.colophon a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgba(31, 27, 22, 0.35);
+  text-underline-offset: 2px;
+}
+
+.colophon a:hover {
+  color: var(--vermilion);
+  text-decoration-color: var(--vermilion);
+}
+
+/* Film capture mode (?film=1) hides UI chrome for pure 1080x1920 frame rendering */
+body.film-mode .masthead,
+body.film-mode .dock,
+body.film-mode .stage-hint,
+body.film-mode .slowmo-note,
+body.film-mode .fallback-badge {
+  display: none !important;
+}
+
+body.film-mode .app,
+body.film-mode .stage-wrap,
+body.film-mode .stage {
+  width: 100vw;
+  height: 100vh;
+}
+
+/* Phone-first refinements (390x844 one-thumb ergonomics) */
+@media (max-width: 640px) {
+  .masthead {
+    padding: 9px 14px 5px;
+    gap: 3px 10px;
+  }
+
+  .title-block h1 {
+    font-size: 1.16rem;
+  }
+
+  .title-block .subtitle {
+    font-size: 0.84rem;
+    width: 100%;
+  }
+
+  .controls-top {
+    width: 100%;
+    justify-content: space-between;
+    margin-top: 1px;
+  }
+
+  .ink-btn {
+    padding: 6px 8px;
+    font-size: 0.88rem;
+    min-height: 36px;
+  }
+
+  .stage-hint {
+    left: 14px;
+    top: 8px;
+    font-size: 0.76rem;
+  }
+
+  .dock {
+    padding: 8px 14px 9px;
+  }
+
+  .shot-note {
+    font-size: 0.94rem;
+    line-height: 1.34;
+    flex: 1 1 210px;
+  }
+
+  .details-toggle {
+    font-size: 0.8rem;
+  }
+
+  .shot-details {
+    font-size: 0.78rem;
+    padding: 6px 9px;
+  }
+
+  .scrub-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+
+  .timeline {
+    order: 1;
+    width: 100%;
+    flex: 1 0 100%;
+    height: 44px;
+  }
+
+  .transport {
+    order: 2;
+  }
+
+  .time-readout {
+    order: 3;
+    margin-left: auto;
+  }
+
+  .colophon {
+    font-size: 0.72rem;
+    margin-top: 5px;
+    padding-top: 5px;
+  }
+}
