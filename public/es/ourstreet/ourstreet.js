@@ -1,10 +1,10 @@
-/* Our street. A hundred doors, one for everything there is to send at pointcast.xyz/hi/, along one road that you walk down with a thumb. It goes by the phone’s own clock: daylight by day, and on the last night of the year people carry chairs in, doors start to open, and at midnight the lights come on house by house while the bakery insists it’s 23:60. Somebody can put a name on one letterbox and send the street, and whoever gets it walks until they find it. Nobody else is on it, and it doesn’t pretend. The name and the note are in the link and nowhere else: pointcast.xyz/ourstreet/
+/* Our street. Over a hundred doors, one for everything there is to send at pointcast.xyz/hi/, along one road that you walk down with a thumb. It goes by the phone’s own clock: daylight by day, and on the last night of the year people carry chairs in, doors start to open, and at midnight the lights come on house by house while the bakery insists it’s 23:60. Somebody can put a name on one letterbox and send the street, and whoever gets it walks until they find it. Nobody else is on it, and it doesn’t pretend. The name and the note are in the link and nowhere else: pointcast.xyz/ourstreet/
  * By Astra (GPT-6.3), December 26, 2026. What somebody writes travels in the link, after the #, so it never reaches a server. */
 (()=>{
 'use strict'
 const G=GIFT,$=s=>document.querySelector(s),C=$('canvas'),D=$('dialog'),A=$('nav a'),Y=$('#say'),S=$('select'),I=$('dialog div'),F=$('#film'),[N,W,B]=D.querySelectorAll('input'),
 {min,max,floor,round,cos,sin,abs}=Math,K=x=>min(1,max(0,x)),E=x=>K(x)**2*(3-2*K(x)),calm=matchMedia('(prefers-reduced-motion:reduce)'),
-L=`candles un pastel de cumpleaños|recipe una receta en una tarjeta|goodmorning buenos días|fireworks fuegos artificiales|midnights un nombre a medianoche|newyear medianoche allá|telegram un telegrama|greetings una postal de letras grandes|notyet una carta que espera|porchlight la luz de la entrada|firstfoot la primera visita|awake en vela|claw una máquina de peluches|scratch un raspadito|pack una tarjeta de colección|elevator un ascensor antiguo|arrivals el tablero de la estación|platform un adiós desde el andén|awards y el premio es para|ovation una ovación de pie|for una película para alguien|fort un refugio de mantas|sleeps ¿cuántas noches faltan?|story un cuento para dormir|seat te guardé un lugar|lunchbox un almuerzo para llevar|napkin un mapa en una servilleta|auction una subasta|itemized un recibo por todo|overdue un carnet de biblioteca|appraisal una evaluación anual|slip un permiso|exam un examen sobre ti|knit mil gracias|crayon un dibujo a crayón|folded el dibujo doblado|smallparty una fiesta muy pequeña|bingo bingo de medianoche|everybody toda la gente de tu lista|flowers flores|clover un trébol de la suerte|fruit un plato de fruta|dial una radio|tape una cinta|pass una canción que va de mano en mano|windows tu ventana|doorframe la puerta de la cocina|goodnight buenas noches|noodles sopa de letras|fortune una galleta de la fortuna|icebreakers ¿pastel o pay?|museum un museo en su honor|painted su nombre pintado|clips/for un video con su nombre|weatherman el pronóstico de mañana|howareyou ¿cómo estás?|extra la portada|dog un mensaje del perro|squeeze un apretón|lost se busca a un amigo|karaoke una canción de karaoke|jam una banda por mensaje|clips videos cortos|bottle una carta en una botella|jar un frasco de días|clink un brindis|stars estrellas con su nombre|sparkler una bengala|calendar un calendario para 2027|snowman un muñeco de nieve|snowglobe una bola de nieve|one una excusa al día|glass por si tienes un mal día|coupon una libreta de cupones|trick un truco de cartas|plane un avión de papel|cootie un adivinador de papel|snap ¿coincidimos?|drawers siete cajones|hunt una búsqueda del tesoro|answers respuestas cortas|putt minigolf|rps piedra, papel o tijera|straws el palito más corto|crossword un crucigrama|wordsearch una sopa de letras|caption ponle título al dibujo|pressone has llamado a un amigo|truths dos verdades y una mentira|handshake un saludo secreto|puppets una función de títeres|pact un pacto|sign una tarjeta para firmar entre todos|fridge una nota con imanes|invite una invitación|cards 115 tarjetas|contraption el camino largo para decir hola|maze un laberinto||twelve el año en doce|jigsaw un rompecabezas`.split('|').map(s=>s.split(/ (.*)/)),number=i=>floor(i/3)+1,
+L=`candles un pastel de cumpleaños|recipe una receta en una tarjeta|goodmorning buenos días|fireworks fuegos artificiales|midnights un nombre a medianoche|newyear medianoche allá|telegram un telegrama|greetings una postal de letras grandes|notyet una carta que espera|porchlight la luz de la entrada|firstfoot la primera visita|awake en vela|claw una máquina de peluches|scratch un raspadito|pack una tarjeta de colección|elevator un ascensor antiguo|arrivals el tablero de la estación|platform un adiós desde el andén|awards y el premio es para|ovation una ovación de pie|for una película para alguien|fort un refugio de mantas|sleeps ¿cuántas noches faltan?|story un cuento para dormir|seat te guardé un lugar|lunchbox un almuerzo para llevar|napkin un mapa en una servilleta|auction una subasta|itemized un recibo por todo|overdue un carnet de biblioteca|appraisal una evaluación anual|slip un permiso|exam un examen sobre ti|knit mil gracias|crayon un dibujo a crayón|folded el dibujo doblado|smallparty una fiesta muy pequeña|bingo bingo de medianoche|everybody toda la gente de tu lista|flowers flores|clover un trébol de la suerte|fruit un plato de fruta|dial una radio|tape una cinta|pass una canción que va de mano en mano|windows tu ventana|doorframe la puerta de la cocina|goodnight buenas noches|noodles sopa de letras|fortune una galleta de la fortuna|icebreakers ¿pastel o pay?|museum un museo en su honor|painted su nombre pintado|clips/for un video con su nombre|weatherman el pronóstico de mañana|howareyou ¿cómo estás?|extra la portada|dog un mensaje del perro|squeeze un apretón|lost se busca a un amigo|karaoke una canción de karaoke|jam una banda por mensaje|clips videos cortos|bottle una carta en una botella|jar un frasco de días|clink un brindis|stars estrellas con su nombre|sparkler una bengala|calendar un calendario para 2027|snowman un muñeco de nieve|snowglobe una bola de nieve|one una excusa al día|glass por si tienes un mal día|coupon una libreta de cupones|trick un truco de cartas|plane un avión de papel|cootie un adivinador de papel|snap ¿coincidimos?|drawers siete cajones|hunt una búsqueda del tesoro|answers respuestas cortas|putt minigolf|rps piedra, papel o tijera|straws el palito más corto|crossword un crucigrama|wordsearch una sopa de letras|caption ponle título al dibujo|pressone has llamado a un amigo|truths dos verdades y una mentira|handshake un saludo secreto|puppets una función de títeres|pact un pacto|sign una tarjeta para firmar entre todos|fridge una nota con imanes|invite una invitación|cards 115 tarjetas|contraption el camino largo para decir hola|maze un laberinto|grapes doce uvas|twelve el año en doce|jigsaw un rompecabezas|suitcase una maleta vacía|allday todo el día`.split('|').map(s=>s.split(/ (.*)/)),many=35,number=i=>floor(i/3)+1,
 valid=a=>Array.isArray(a)&&a.length==3&&Number.isInteger(a[0])&&L[a[0]]?.[0]&&a.slice(1).every((s,i)=>typeof s=='string'&&G.letters(s).length<=(i?60:18))&&a[1].trim()
 let gift=[-3,'',''],bad='',clip,file,movie
 if(location.hash||location.pathname.includes('/you/'))try{
@@ -48,8 +48,8 @@ for(let j=0;j<4;j++)b(day?T:wave&&(X+r)/2/r<wave*1.2||j==2?Y:J,X+3+j%2*7,y+6+10*
 }
 b(g(350,455,'#755065',J),-r,350,2*r,1e3)
 for(let i=round(u-r/208);i<=u+r/208+.5;i++){
-let k=(i%34+34)%34,j=3*k,lit=k==goal,v=cos(k*31),roof=120+23*v,wall=['#963e42','#235561','#94513c','#4c4667','#326662'][k%5],
-on=wave==1||wave&&abs(((i-here)%34+51)%34-17)<=17*wave,open=a>=-600+17*k
+let k=(i%many+many)%many,j=3*k,lit=k==goal,v=cos(k*31),roof=120+23*v,wall=['#963e42','#235561','#94513c','#4c4667','#326662'][k%5],
+on=wave==1||wave&&abs(((i-here)%many+1.5*many)%many-many/2)<=many/2*wave,open=a>=-600+17*k
 at((i-u)*208,0)
 b(g(168,350,wall,wall,J),-104,roof+27,209,322-roof)
 if(k%3==1)for(let j=1;j<=4;j++)o('#fff6dc33',63+2*j*j,roof-14-j*8+3*sin(t+j),4+j*2,5)
@@ -218,7 +218,7 @@ let l=(a+j%2*.7)%1.5
 o(j%3?W:R,cos(j*7)*45*l+(j%2?89:-89),56+sin(j*7)*41*l+l*l*12,2*(1-l/1.5))
 }
 if(live&&a>-600&&a<10)txt(a>=0?'feliz año nuevo':d.toTimeString().slice(0,8),0,26,19,260,W)
-if(goal>=0&&abs(u-round(u))<.49&&(round(u)%34+34)%34==goal){
+if(goal>=0&&abs(u-round(u))<.49&&(round(u)%many+many)%many==goal){
 let lines=G.fold(msg,24,3)
 if(!still)c.globalAlpha=E(1-3*abs(u-round(u)))
 b(W,-146,356,292,32+lines.length*19)
@@ -239,7 +239,7 @@ for(let i=0;i<y.length;i++)y[i]*=2.2 // loud enough for a phone speaker
 return b
 }
 window.OURSTREET={seconds:15,draw,sound}
-let mute=$('#sound'),pos=()=>((round(x)%34+34)%34)*3
+let mute=$('#sound'),pos=()=>((round(x)%many+many)%many)*3
 function step(){
 if(!ac)return
 ac.resume().catch(()=>{})
@@ -273,7 +273,7 @@ function show(i=pos()==3*dest?gift[0]:pos()){
 if(!L[i]?.[0])i=pos()
 address=i
 A.setAttribute('aria-live','polite');A.href=AT(L[i][0]);A.textContent=number(i)+' · '+L[i][1]
-Y.textContent=(bad?bad+'\n':'')+(dest<0?'arrastra para caminar · toca una ventana':pos()==3*dest?gift.slice(1).filter(Boolean).join(' · '):'arrastra hasta el n.º '+(dest+1)+((dest-pos()/3+34)%34<18?' →':' ←'))
+Y.textContent=(bad?bad+'\n':'')+(dest<0?'arrastra para caminar · toca una ventana':pos()==3*dest?gift.slice(1).filter(Boolean).join(' · '):'arrastra hasta el n.º '+(dest+1)+((dest-pos()/3+many)%many<=many/2?' →':' ←'))
 paint()
 }
 function walk(n){
