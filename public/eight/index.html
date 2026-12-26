@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>It takes eight · PointCast</title>
+  <meta name="description" content="A song in eight parts. Each phone in the room plays one of them. Pick the part nobody has and put your phone down near the others.">
+  <meta name="theme-color" content="#f4efe4">
+  <meta property="og:title" content="It takes eight · PointCast">
+  <meta property="og:description" content="A song in eight parts. Each phone in the room plays one of them. Pick the part nobody has and put your phone down near the others.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://pointcast.xyz/eight/">
+  <meta property="og:image" content="https://pointcast.xyz/eight/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="It takes eight · PointCast">
+  <meta name="twitter:description" content="A song in eight parts. Each phone in the room plays one of them. Pick the part nobody has and put your phone down near the others.">
+  <meta name="twitter:image" content="https://pointcast.xyz/eight/og.jpg">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23213b31'/%3E%3Cg fill='%23f3ead8'%3E%3Crect x='4' y='13' width='2' height='12'/%3E%3Crect x='7' y='10' width='2' height='15'/%3E%3Crect x='10' y='12' width='2' height='13'/%3E%3Crect x='13' y='7' width='2' height='18' fill='%23e7b96b'/%3E%3Crect x='16' y='9' width='2' height='16'/%3E%3Crect x='19' y='11' width='2' height='14'/%3E%3Crect x='22' y='8' width='2' height='17'/%3E%3Crect x='25' y='12' width='2' height='13'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="eight.css">
+</head>
+<body>
+  <noscript>
+    <div class="noscript-poster">
+      <img src="og.jpg" alt="Eight Office Nouns standing side-by-side on matte colored stages, each with its instrument.">
+      <h1>It takes eight</h1>
+      <p>A song in eight parts. Each phone in the room plays one of them. Pick the part nobody has and put your phone down near the others.</p>
+      <p>It takes eight needs JavaScript turned on for its clock and instruments. Nothing is tracked or sent anywhere.</p>
+    </div>
+  </noscript>
+
+  <main id="picker">
+    <header class="masthead">
+      <div class="masthead-row">
+        <h1>It takes eight</h1>
+        <button id="btn-picker-qr" class="text-action" type="button" aria-haspopup="dialog" aria-controls="qr-modal">Share QR</button>
+      </div>
+      <p class="lead">One song in eight parts. Pick the one nobody has and put your phone down near the others.</p>
+      <p id="ny-notice" class="ny-notice" hidden>New Year’s edition — Auld Lang Syne, words across the room.</p>
+    </header>
+
+    <div id="band-list" class="band-list" role="list" aria-label="Choose one of the eight parts"></div>
+
+    <footer class="colophon">
+      <p>No pairing, no accounts, no cookies. Every phone finds its place in the 96-second song from the clock. From noon on December 31 through January 1, it plays Auld Lang Syne instead.</p>
+      <p>Nouns from Office Noun (CC0). Original music, drawings, and code (CC0). Part of <a href="/">PointCast</a>.</p>
+    </footer>
+  </main>
+
+  <section id="stage-view" hidden aria-label="Player stage">
+    <canvas id="stage-canvas" aria-hidden="true"></canvas>
+
+    <div id="stage-top" class="stage-top">
+      <div id="stage-label" class="stage-label"></div>
+      <div id="stage-status" class="stage-status" aria-live="polite"></div>
+    </div>
+
+    <div id="lyric-bar" class="lyric-bar" hidden aria-live="off"></div>
+
+    <div id="join-overlay" class="join-overlay" hidden>
+      <button id="btn-join" class="join-btn" type="button">Tap to join in</button>
+      <p class="join-note">Sound starts as soon as you touch the screen.</p>
+    </div>
+
+    <div class="stage-dock">
+      <div id="sync-tray" class="sync-tray" hidden role="region" aria-label="Line up timing with another phone">
+        <div class="sync-meta">
+          <div id="beat-dots" class="beat-dots" aria-hidden="true">
+            <span class="beat-dot"></span>
+            <span class="beat-dot"></span>
+            <span class="beat-dot"></span>
+            <span class="beat-dot"></span>
+          </div>
+          <span id="clock-status">phone clock</span>
+        </div>
+        <div class="sync-controls">
+          <button id="nudge-earlier" class="ctrl-btn ctrl-btn--compact" type="button">Earlier 10 ms</button>
+          <span id="nudge-val" class="nudge-val" aria-live="polite">0 ms</span>
+          <button id="nudge-later" class="ctrl-btn ctrl-btn--compact" type="button">Later 10 ms</button>
+          <button id="nudge-reset" class="ctrl-btn ctrl-btn--compact" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div id="controls" class="controls" role="toolbar" aria-label="Player controls">
+        <button id="btn-mute" class="ctrl-btn" type="button" aria-pressed="false">Sound on</button>
+        <button id="btn-practice" class="ctrl-btn" type="button" aria-pressed="false" title="Hear the other seven quietly, as if next door">Practice</button>
+        <button id="btn-sync" class="ctrl-btn" type="button" aria-expanded="false" aria-controls="sync-tray">Line us up</button>
+        <button id="btn-qr" class="ctrl-btn" type="button" aria-haspopup="dialog" aria-controls="qr-modal">QR</button>
+        <button id="btn-switch" class="ctrl-btn" type="button">Switch</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="qr-modal" class="modal-scrim" hidden role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <div class="qr-sheet">
+      <h2 id="qr-title">Bring another phone in</h2>
+      <p>Scan this to open It takes eight, then pick a part nobody has.</p>
+      <canvas id="qr-canvas" class="qr-canvas" width="216" height="216" aria-label="QR code for It takes eight"></canvas>
+      <div id="qr-url" class="qr-url">https://pointcast.xyz/eight/</div>
+      <div class="qr-actions">
+        <button id="btn-copy-link" class="sheet-btn sheet-btn--primary" type="button">Copy link</button>
+        <button id="btn-close-qr" class="sheet-btn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="office-traits.js"></script>
+  <script src="office-noun.js"></script>
+  <script src="qr.js"></script>
+  <script src="players.js"></script>
+  <script src="clock.js"></script>
+  <script src="score.js"></script>
+  <script src="engine.js"></script>
+  <script src="instruments.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
