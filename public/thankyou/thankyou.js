@@ -550,7 +550,7 @@ F.onclick=async()=>{
  onProgress(0)
  try{
   let m=await import('/weightless/movie.js'),spec={width:864,height:1080,fps:30},audio=null
-  if(!muted)try{
+  try{
    let b=sound(48000,seconds,[[0,0],[.19,0],[.41,0],[.76,0],[.95,0],[1.16,0],[2.55,0],[2.78,0],[2.99,0],[4.1,640],[5.17,220],[6.6,0],[7.1,175],[7.6,523],[7.78,659],[8,784]])
    if((await m.canFilm({...spec,sound:b})).ok)audio=b
   }catch{}

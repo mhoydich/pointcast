@@ -170,7 +170,7 @@ function fit(s){
 }
 function propose(s){
  let a=clean(s),replace=es?{POR:'X',PARA:'PA',QUE:'Q',PORQUE:'XQ',TAMBIÉN:'TB',TELÉFONO:'TEL',BESOS:'BSS',DOS:'2',UNO:'1',MÁS:'+',SIEMPRE:'100PRE'}:
- {YOU:'U',YOUR:'UR',ARE:'R',FOR:'4',TO:'2',TOO:'2',FOREVER:'4 EVR',EVER:'EVR',TONIGHT:'2NITE',PLEASE:'PLS',BEFORE:'B4',BE:'B',SEE:'C',WITH:'W',LOVE:'LUV',GREAT:'GR8',LATER:'L8R',AND:'&',ONE:'1'}
+ {YOU:'U',YOUR:'UR',ARE:'R',FOR:'4',TO:'2',TOO:'2',FOREVER:'4 EVR',EVER:'EVR',TONIGHT:'2NITE',TOMORROW:'2MORO',TODAY:'2DAY',THANKS:'THX',BECAUSE:'BC',WEEKEND:'WKND',BIRTHDAY:'BDAY',PLEASE:'PLS',BEFORE:'B4',BE:'B',SEE:'C',WITH:'W',LOVE:'LUV',GREAT:'GR8',LATER:'L8R',AND:'&',ONE:'1'}
  if(es)a=a.replace(/\bTE QUIERO MUCHO\b/g,'TQM').replace(/\bTE QUIERO\b/g,'TQ').replace(/\bDE VERDAD\b/g,'DE VDD')
  let b=a.split(' ').map(t=>Object.hasOwnProperty.call(replace,t)?replace[t]:t).join(' ')
  let r=fit(a)||(b==='U R 4 EVR'?['U R','4 EVR']:fit(b))

@@ -571,7 +571,7 @@ V.onclick=async()=>{
  try{
   if(!movie)throw 0
   let sound=null
-  try{if(!muted&&withSound)sound=music(m)}catch{}
+  try{if(withSound)sound=music(m)}catch{}
   let out=await movie.film({...opt,seconds,sound,signal:work.signal,bitrate:4200000,
    draw:(g,t)=>movieFrame(g,t,m),onProgress:x=>V.textContent='parar · '+Math.round(100*x)+'%'})
   if(!work.signal.aborted){

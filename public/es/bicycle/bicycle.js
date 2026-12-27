@@ -1100,7 +1100,7 @@ F.onclick=async()=>{
    signal.addEventListener('abort',()=>G.close(recorder),{once:true})
   }catch{}
   let m=await support
-  if(!muted)try{track=louder(soundtrack(x),3.2);if((await m.canFilm({...spec,sound:track})).ok)sound=track}catch{}
+  try{track=louder(soundtrack(x),3.2);if((await m.canFilm({...spec,sound:track})).ok)sound=track}catch{}
   await document.fonts?.ready
   if(signal.aborted)return
   if(!sound&&track&&recorder?.state==='running'&&window.MediaRecorder?.isTypeSupported?.('video/webm;codecs=vp8,opus')){

@@ -941,7 +941,7 @@ F.onclick=async()=>{
    rec.resume().catch(()=>{});signal.addEventListener('abort',()=>G.close(rec),{once:true})
   }catch{}
   let m=await support,sound=null,blob,can=false,spec={width:864,height:1080,fps:30,bitrate:4200000}
-  if(!muted)try{sound=louder(track(row),1.8);can=m&&(await m.canFilm({...spec,sound})).ok}catch{}
+  try{sound=louder(track(row),1.8);can=m&&(await m.canFilm({...spec,sound})).ok}catch{}
   await document.fonts?.ready
   if(signal.aborted)return
   if(!can&&sound&&rec&&window.MediaRecorder){
