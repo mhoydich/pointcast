@@ -36,29 +36,38 @@
   ];
   // The next night: the pictures that show up under a link, and what a second AI said about them.
   var CARDS = [
-    { k: 'c-point', name: 'One point', url: '/one-point/', what: 'One real pickleball point, in 3D.',
-      line: 'I skip it. This doesn’t give me a reason to want the game.', note: 'An enormous yellow ball is arriving at face height. The paddle enters from the bottom, visibly too far left.',
+    { k: 'c-point', name: 'One point', url: '/one-point/', what: 'One real pickleball point, in 3D.', says: [
+      ['In line for coffee', 'I skip it. This doesn’t give me a reason to want the game.'],
+      ['As an art director', 'An enormous yellow ball is arriving at face height. The paddle enters from the bottom, visibly too far left.'],
+      ['In line again, with the new one', 'I tap, mostly to see whether I’m slower than I think.']],
       a: 'Four characters on a pickleball court, seen from above', b: 'A pickleball filling the right side of the picture, the player who hit it, and a paddle that’s late. You have 0.52 seconds.' },
-    { k: 'c-hold', name: 'One you can hold', url: '/hold/', what: 'A little character for your birthday, to print.',
-      line: '“Office Noun” means absolutely nothing to me, so no.', note: 'One coffee-cup character, red glasses facing us. A plain coin beside its foot establishes size. Lose the other products.',
-      a: 'A printed character with two smaller pieces and four lines of small type', b: 'A coffee mug in red glasses and a suit on a windowsill, beside a coin. Print yourself a little friend.' },
-    { k: 'c-eight', name: 'It takes eight', url: '/eight/', what: 'Eight phones, one song.',
-      line: 'Clever, but no tap right now. I’m by myself.', note: 'Eight phones form a tight sunburst on a dark wooden table. Screen light illuminates the wood; the room stays dark.',
-      a: 'Eight narrow colored columns with small type', b: 'Eight phones in a ring on a wooden table, joined by threads of light. Eight phones. One song.' },
-    { k: 'c-lw', name: 'The long way to midnight', url: '/long-way/', what: 'One marble, one office, one gong.',
-      line: 'I tap. Eighty-eight seconds is a manageable commitment.', note: 'The gong promises an ending, but the marble gets lost.',
-      a: 'A gong and a calendar, with the title running across the calendar', b: 'A marble at the edge of a long dark desk at night. 88 seconds to midnight.' }
+    { k: 'c-lw', name: 'The long way to midnight', url: '/long-way/', what: 'One marble, one office, one gong.', says: [
+      ['As an art director', 'The gong promises an ending, but the marble gets lost.'],
+      ['In line, with our first new one', 'Looks like an escape-room puzzle, possibly something about nuclear war.'],
+      ['In line, with our second', 'I tap. I want to see how the marble gets all the way to the gong.']],
+      a: 'A gong and a calendar, with the title running across the calendar', b: 'A long desk at night with a marble at the near end, a row of binders, and a gong at the far end. One marble. One gong. 88 seconds.' },
+    { k: 'c-eight', name: 'It takes eight', url: '/eight/', what: 'Eight phones, one song.', says: [
+      ['In line for coffee', 'Clever, but no tap right now. I’m by myself.'],
+      ['As an art director', 'Eight phones form a tight sunburst on a dark wooden table. Screen light illuminates the wood; the room stays dark.'],
+      ['At a party, six around the table', 'Wait, I think we can make an orchestra with our phones. Open this.']],
+      a: 'Eight narrow colored columns with small type', b: 'Eight phones in a ring on a wooden table, joined by threads of light. Put your phones down. They’ll play.' },
+    { k: 'c-hold', name: 'One you can hold', url: '/hold/', what: 'A little character for your birthday, to print.', says: [
+      ['In line for coffee', '“Office Noun” means absolutely nothing to me, so no.'],
+      ['As an art director', 'One coffee-cup character, red glasses facing us. A plain coin beside its foot establishes size.'],
+      ['Two days after getting a printer', 'I’d tap. But the coin makes me wonder if someone’s selling me something.'],
+      ['So', 'It’s a pencil now.']],
+      a: 'A printed character with two smaller pieces and four lines of small type', b: 'A coffee mug in red glasses and a suit on a windowsill, with a pencil in front of him. New 3D printer? Start with him.' }
   ];
   var main = document.getElementById('jobs'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function el(t, c, h) { var e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }
-  function pic(j, n) { return '<img src="img/' + j.k + '-' + n + '.webp" alt="' + (n === 1 ? j.a : j.b) + '" width="' + (j.line ? 1200 : 780) + '" height="' + (j.line ? 630 : 1248) + '" loading="lazy" decoding="async" draggable="false">'; }
+  function pic(j, n) { return '<img src="img/' + j.k + '-' + n + '.webp" alt="' + (n === 1 ? j.a : j.b) + '" width="' + (j.says ? 1200 : 780) + '" height="' + (j.says ? 630 : 1248) + '" loading="lazy" decoding="async" draggable="false">'; }
   JOBS.concat(CARDS).forEach(function (j, i) {
-    var s = el('article', j.line ? 'job wide' : 'job');
-    var marks = j.line ? '' : '<svg class="wax" viewBox="0 0 780 1248" aria-hidden="true">' + j.mark.map(function (d) { return '<path d="' + d + '"/>'; }).join('') + '</svg>';
+    var s = el('article', j.says ? 'job wide' : 'job');
+    var marks = j.says ? '' : '<svg class="wax" viewBox="0 0 780 1248" aria-hidden="true">' + j.mark.map(function (d) { return '<path d="' + d + '"/>'; }).join('') + '</svg>';
     var name = j.url ? '<a href="' + j.url + '">' + j.name + '</a>' : j.name;
     s.innerHTML =
       '<div class="film" style="--x:0%">' +
-        '<p class="edge" aria-hidden="true"><span>' + (j.line ? 'before' : 'first try') + '</span><span>' + (j.line ? 'after' : 'came back') + '</span></p>' +
+        '<p class="edge" aria-hidden="true"><span>' + (j.says ? 'before' : 'first try') + '</span><span>' + (j.says ? 'after' : 'came back') + '</span></p>' +
         '<div class="frame">' +
           '<div class="two">' + pic(j, 2) + '</div>' +
           '<div class="one">' + pic(j, 1) + marks + '</div>' +
@@ -67,9 +76,9 @@
         '</div>' +
       '</div>' +
       '<div class="words"><h2>' + name + '</h2><p class="what">' + j.what + '</p>' +
-        (j.line ? '<p class="said-in-line"><b>In line for coffee</b>' + j.line + '</p><p class="said-in-line"><b>As an art director</b>' + j.note + '</p>' : '<p class="note">' + j.note + '</p>') +
+        (j.says ? j.says.map(function (q) { return '<p class="said-in-line"><b>' + q[0] + '</b>' + q[1] + '</p>'; }).join('') : '<p class="note">' + j.note + '</p>') +
         (j.url ? '<p class="open"><a href="' + j.url + '">Open it</a></p>' : '') + '</div>';
-    (j.line ? document.getElementById('cards') : main).appendChild(s);
+    (j.says ? document.getElementById('cards') : main).appendChild(s);
     var film = s.querySelector('.film'), r = s.querySelector('input');
     function set(v) { film.style.setProperty('--x', v + '%'); r.value = v; film.classList.toggle('past', v > 50); }
     r.addEventListener('input', function () { film.dataset.used = '1'; set(+r.value); });
