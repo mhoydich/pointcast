@@ -100,20 +100,29 @@ const MILESTONE_CALLOUTS = [
   [88.0, 'Midnight. The brass gong rings.'],
 ];
 
+function soundIsOn() {
+  return state.soundUnlocked && !state.soundMuted && audio.ctx?.state === 'running';
+}
+
+var soundCheck = 0;
 function updateSoundButton() {
-  const on = state.soundUnlocked && !state.soundMuted;
+  clearTimeout(soundCheck);
+  // Asked for sound and it isn't there: it's either starting or a phone call has it. Give it a moment before saying so.
+  if (state.soundUnlocked && !state.soundMuted && !soundIsOn()) soundCheck = setTimeout(paintSound, 800);
+  else paintSound();
+}
+
+function paintSound() {
+  const on = soundIsOn();
   soundBtn.textContent = on ? 'Sound on' : 'Sound off';
   soundBtn.setAttribute('aria-pressed', String(on));
-  if (state.source === 'nye_live' && state.phase === 'running' && !on && !state.finaleShown) {
-    liveSoundPromptEl.hidden = false;
-  } else {
-    liveSoundPromptEl.hidden = true;
-  }
+  liveSoundPromptEl.hidden = !(state.source === 'nye_live' && state.phase === 'running' && !on && !state.finaleShown);
 }
 
 function enableSoundFromGesture() {
   void keepScreenAwake();
-  audio.unlock();
+  audio.unlock().then(updateSoundButton, updateSoundButton);
+  if (audio.ctx) audio.ctx.onstatechange = updateSoundButton;
   state.soundUnlocked = true;
   state.soundMuted = false;
   audio.setMuted(false);
@@ -122,7 +131,7 @@ function enableSoundFromGesture() {
 
 function toggleSound() {
   // A phone call can stop the sound underneath us. Then this button starts it again.
-  if (!state.soundUnlocked || (audio.ctx && audio.ctx.state !== 'running')) {
+  if (!state.soundUnlocked || (!state.soundMuted && (audio.ctx?.state !== 'running' || performance.now() - revivedMs < 700))) {
     enableSoundFromGesture();
   } else {
     state.soundMuted = !state.soundMuted;
@@ -204,7 +213,7 @@ function enterLiveNYERun(initialRunTime) {
   state.prevRunTime = state.runTime - 0.001;
   state.gongLandedAtMs = null;
   state.lastMilestoneAnnounced = -1;
-  audio.reset();
+  audio.joinIn();
   setIntroHidden(true);
   scene.applyTime(state.runTime);
   if (state.runTime >= RUN_DURATION + 2.2) {
@@ -235,8 +244,8 @@ function updateNYEUI(cs) {
     clockReadoutEl.textContent = `${cs.clockLabel} · starts in ${formatCountdown(cs.secondsUntilStart)}`;
     nyeHintEl.hidden = false;
     // In the evening, the one thing you have to do is turn the sound on. No phone will do that by itself.
-    const evening = cs.secondsUntilStart < 5 * 3600;
-    const soundOn = state.soundUnlocked && !state.soundMuted && audio.ctx?.state === 'running';
+    const evening = cs.secondsUntilStart < EVENING;
+    const soundOn = soundIsOn();
     const wait = `Starts by itself at 11:58:32 pm (${formatCountdown(cs.secondsUntilStart)}).`;
     const words = !evening ? wait
       : !soundOn ? `${wait} Plug your phone in, turn the sound on, and leave this open.`
@@ -244,7 +253,6 @@ function updateNYEUI(cs) {
           : `${wait} You’re all set. Leave this open.`;
     if (nyeHintEl.textContent !== words) nyeHintEl.textContent = words;
     startBtn.textContent = evening && !soundOn ? 'Turn sound on' : 'Preview now';
-    if (evening) void keepScreenAwake();
   } else if (cs.mode === 'nye_live') {
     const rem = Math.max(0, cs.secondsUntilMidnight);
     clockReadoutEl.textContent = rem > 0.05
@@ -405,12 +413,26 @@ async function keepScreenAwake() {
   setTimeout(() => { wakeAsked = false; }, 20000);
 }
 
+function letScreenSleep() {
+  const lock = wakeLock;
+  wakeLock = null;
+  lock?.release().catch(() => {});
+}
+
+// From about five in the afternoon on the 31st
+var EVENING = 7 * 3600;
+
 // Nobody touches it for hours on the night. Don't cook the phone while it waits.
 var lastTouchMs = performance.now();
-for (const type of ['pointerdown', 'keydown']) {
+var revivedMs = -9999;
+for (const type of ['pointerdown', 'pointerup', 'keydown']) {
   window.addEventListener(type, () => {
     lastTouchMs = performance.now();
-    if (state.soundUnlocked && !state.soundMuted && audio.ctx && audio.ctx.state !== 'running') audio.unlock();
+    // With a finger, sound can only start when the finger comes up.
+    if (type !== 'pointerdown' && state.soundUnlocked && !state.soundMuted && audio.ctx && audio.ctx.state !== 'running') {
+      revivedMs = performance.now();
+      audio.unlock().then(updateSoundButton, updateSoundButton);
+    }
     if (clock.getState().isNYE) {
       wakeAsked = false;
       void keepScreenAwake();
@@ -457,6 +479,7 @@ window.addEventListener('resize', () => {
 // =============================================================================
 let rafId = 0;
 let lastRafMs = performance.now();
+let doneMs = performance.now();
 
 function step(nowMs) {
   rafId = 0;
@@ -531,9 +554,16 @@ function step(nowMs) {
   }
 
   updateNYEUI(cs);
+  if (cs.mode === 'nye_live' || (cs.mode === 'nye_countdown' && cs.secondsUntilStart < EVENING)) void keepScreenAwake();
+
   // Waiting for the night to come round: four pictures a second is plenty, until it's nearly time.
-  const waiting = state.phase !== 'running' && cs.mode === 'nye_countdown' && cs.secondsUntilStart > 8 && nowMs - lastTouchMs > 15000;
-  if (waiting) setTimeout(scheduleFrame, 250);
+  if (state.phase !== 'done') doneMs = nowMs;
+  const untouchedFor = nowMs - lastTouchMs;
+  const waiting = state.phase !== 'running' && cs.mode === 'nye_countdown' && cs.secondsUntilStart > 8 && untouchedFor > 15000;
+  // And a minute after it's over, let the phone go to sleep. You should, too.
+  const over = nowMs - doneMs > 60000 && untouchedFor > 60000;
+  if (over && wakeLock && !cs.isNYE) letScreenSleep();
+  if (waiting || over) setTimeout(scheduleFrame, 250);
   else scheduleFrame();
 }
 

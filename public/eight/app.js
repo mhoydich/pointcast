@@ -100,6 +100,22 @@
     return Boolean(window.AudioContext || window.webkitAudioContext);
   }
 
+  // Say the sound's on only when it is. A phone can refuse to start it, or a call can take it away.
+  function checkSound() {
+    if (document.hidden || state.view !== "stage" || state.partId === null) return;
+    var on = engineIsAudioRunning();
+    if (on === state.audioStarted) return;
+    state.audioStarted = on;
+    updateControlButtons();
+    scheduleQuietHud();
+  }
+
+  function startFromTap(partId) {
+    state.audioStarted = true;
+    engineStart(partId).then(checkSound, checkSound);
+    setTimeout(checkSound, 900);
+  }
+
   function engineStart(partId) {
     var eng = getEngine();
     if (!eng || !hasWebAudio()) return Promise.resolve(false);
@@ -117,10 +133,7 @@
       var ctx = typeof eng.getContext === "function" ? eng.getContext() : null;
       if (ctx) {
         ctx.onstatechange = function () {
-          if (document.hidden || state.view !== "stage") return;
-          state.audioStarted = ctx.state === "running";
-          updateControlButtons();
-          scheduleQuietHud();
+          checkSound();
         };
       }
       if (typeof eng.setPractice === "function") eng.setPractice(state.practice);
@@ -295,14 +308,21 @@
   // Screen Wake Lock
   // ---------------------------------------------------------------------------
   function requestWakeLock() {
-    if (!navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+    if (!navigator.wakeLock || typeof navigator.wakeLock.request !== "function") {
+      state.mayDoze = true;
+      return;
+    }
     if (document.hidden || state.view !== "stage" || state.wakeLock) return;
     navigator.wakeLock.request("screen").then(function (lock) {
       state.wakeLock = lock;
+      state.mayDoze = false;
       lock.addEventListener("release", function () {
         if (state.wakeLock === lock) state.wakeLock = null;
       });
-    }).catch(function () { /* ignore unsupported or battery-saver refusal */ });
+    }).catch(function () {
+      state.mayDoze = true;
+      updateControlButtons();
+    });
   }
 
   function releaseWakeLock() {
@@ -476,6 +496,7 @@
       } else if (CLOCK && CLOCK.getStatus().synced) {
         parts.push("Synced");
       }
+      if (state.mayDoze && state.audioStarted) parts.push("Turn off auto-lock");
       stageStatusEl.textContent = parts.join(" · ");
     }
   }
@@ -581,8 +602,7 @@
         engineSetPart(idx);
         engineSetMuted(false);
       } else {
-        engineStart(idx);
-        state.audioStarted = true;
+        startFromTap(idx);
       }
     } else if (options.tryAutoplay) {
       state.audioStarted = false;
@@ -607,8 +627,7 @@
   function joinFromOverlay() {
     if (state.partId === null) return;
     state.muted = false;
-    engineStart(state.partId);
-    state.audioStarted = true;
+    startFromTap(state.partId);
     updateControlButtons();
     scheduleQuietHud();
   }
@@ -905,16 +924,17 @@
     if (stageViewEl) {
       stageViewEl.addEventListener("pointermove", scheduleQuietHud, { passive: true });
       stageViewEl.addEventListener("pointerdown", function (e) {
-        if (!state.audioStarted && e.target === stageCanvas) {
-          joinFromOverlay();
-          return;
-        }
+        if (!state.audioStarted && e.target === stageCanvas) return; // the click below does it: with a finger, sound can only start when the finger comes up
         if (e.target === stageCanvas && (state.moreOpen || state.syncOpen)) {
           state.moreOpen = false;
           state.syncOpen = false;
           updateControlButtons();
         }
         scheduleQuietHud();
+      });
+      stageViewEl.addEventListener("click", function (e) {
+        requestWakeLock();
+        if (!state.audioStarted && e.target === stageCanvas) joinFromOverlay();
       });
       stageViewEl.addEventListener("focusin", scheduleQuietHud);
     }
@@ -941,12 +961,7 @@
           resizeStageCanvas();
           requestWakeLock();
           // Some phones won't start the sound again without a touch. Then ask for one.
-          setTimeout(function () {
-            if (document.hidden || state.view !== "stage" || !state.audioStarted || engineIsAudioRunning()) return;
-            state.audioStarted = false;
-            updateControlButtons();
-            scheduleQuietHud();
-          }, 800);
+          setTimeout(checkSound, 800);
         }
         if (state.hiddenAt && Date.now() - state.hiddenAt > 60000 && CLOCK) {
           CLOCK.syncClock();
@@ -1052,12 +1067,13 @@
         engineNotifyTiming();
       });
       updateClockReadout();
-      // Start non-blocking server Date-header clock sync immediately, and keep trying: on bad wifi the first one can fail
+      // Start non-blocking server Date-header clock sync immediately. On bad wifi the first one can fail, so keep an eye on it.
       var tries = 0;
-      (function syncUntilReady() {
-        CLOCK.syncClock().then(function (info) {
+      (function keepTime() {
+        var asked = CLOCK.getStatus().synced ? Promise.resolve() : CLOCK.syncClock();
+        asked.then(function () {
           tries += 1;
-          if (!info.synced) setTimeout(syncUntilReady, tries < 12 ? 5000 : 30000);
+          setTimeout(keepTime, !CLOCK.getStatus().synced && tries < 12 ? 5000 : 30000);
         });
       })();
     }
