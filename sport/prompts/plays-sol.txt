@@ -1,0 +1,174 @@
+You're building one small web page, by yourself, in one go. Somebody has already done the planning, and it's below. Answer with the finished page and nothing else: one complete HTML file, from <!DOCTYPE html> to </html>, no notes before or after, no code fences.
+
+THE HOUSE
+- One file. All CSS and JavaScript inline. No build step, no libraries, no network calls of any kind, apart from the files named here, which are already on the site:
+  /in-or-out/fonts/caprasimo-latin-400-normal.woff2 (headlines), /in-or-out/fonts/figtree-latin-400-normal.woff2 and /in-or-out/fonts/figtree-latin-600-normal.woff2 (everything else)
+  /one-point/vendor/office-traits.js then /one-point/vendor/office-noun.js (two plain scripts that draw the players)
+- The players are whole Office Nouns. After those two scripts load, OfficeNoun.forDay(n) gives you one, and OfficeNoun.src(OfficeNoun.forDay(n)) gives you a picture address for an <img>, a square SVG, 32 by 32 pixels in blocks, on a flat #d5d7e1 background. To put one on a court with no background, take OfficeNoun.svg(noun), remove the first <rect width="100%" ...>, and use what's left. Show them with image-rendering: pixelated and at whole multiples when you can. Use days 11 to 20 only: 11 Calendar, 12 Calculator, 13 Stapler, 14 Coffee, 15 Phone, 16 Mailbox, 17 Mouse, 18 Mug, 19 Pencil, 20 Laptop. Always the whole character. If the scripts don't load, plain colored circles with initials, and everything still works.
+- Colors: court #1f5f86, court dark #0f2438, surround #b9664f, fence #1d5442, lines and paper #fdf6e6, ink #10233a, ball yellow #dcee3a for the one button that matters. Late sun, not neon. Everything readable outdoors in full sun: strong contrast, big type, nothing thin or gray.
+- A phone held in one hand comes first: 375 by 553 and 393 by 760 must both fit without scrolling during play. Then sideways, then a laptop. Buttons at least 56 pixels tall. No hover-only anything. Safe areas. dvh with a vh fallback.
+- Works with a keyboard and with VoiceOver: real buttons, labels, a polite live region for what changed, focus that's easy to see, prefers-reduced-motion respected.
+- Sound is optional and off until a tap. Speech uses speechSynthesis, inside a tap the first time, and the page never waits for it. If there's no voice, nothing breaks.
+- Keeps its place through a reload, a locked phone and no signal: localStorage inside try/catch. Ask for a screen wake lock while a game is going, ask again when the page comes back, and carry on quietly if the phone says no.
+- iPhone Safari: no 300 ms delays, no double-tap zoom, no text selection on buttons, sound only from pointerup or click.
+- Plain words, sentence case, short sentences, a bit dry. No exclamation marks except on a call out loud. No emoji. No "Oops". No price, sign-up, cookie or tracking anything.
+- Put the logic in one pure part that touches no page elements, and hang it on window.__T__ so it can be tested from outside. Say in a comment at its top what each function takes and gives. Turn the plan's checks into a function window.__T__.check() that returns a list of { name, ok, got, want }.
+- <title>, a meta description, theme-color #0f2438, lang="en", viewport-fit=cover. Leave out og: tags.
+- Write it properly, the way you'd want to find it in a year. No placeholder text, no TODO.
+
+THE PLAN
+
+EVERYBODY PLAYS
+
+## The first thirty seconds
+
+| Seconds | What happens, one beat per second |
+|---|---|
+| 0–4 | Everybody plays. A big names field. Eight faint example names. Two courts selected. The keyboard opens. |
+| 5–9 | Pat. Jo. Kim. Ray. Each name becomes a large removable chip as it’s entered. |
+| 10–14 | Lin. Sam. Mo. Val. The counter reads eight. |
+| 15–19 | Tap Deal. Court 1 appears. Two names above a painted net. Two below. Court 2 underneath. |
+| 20–24 | Someone holds the phone overhead. Jo finds Kim. Pat points out Court 2. Everybody moves. The phone goes in a bag. |
+| 25–29 | A ninth person arrives. Tap Players. Add Lee. Tap Next round only. The current draw stays exactly where it was. |
+
+Give the organizer one job per round. When play finishes, tap **Next round**.
+
+## The screens
+
+**Who's playing?** A cream sheet over the blue court. One growing text field accepts names separated by returns, commas or pasted lines. Chips can be edited in place. The count updates immediately. Six large court choices, with two selected initially. A yellow Deal button sits above the keyboard.
+
+Names are the important artwork here. Give each player a permanent identity even if a name changes. For duplicate names, ask for an initial. Use a small whole Office Noun beside each name during setup, cycling the ten characters in roster order. Never rely on the character to distinguish players.
+
+**Round 1.** The phone becomes a sign. Caprasimo round number. Court numbers on the terracotta edge. Each blue court is a short, wide rectangle with the partners together on a single line, a white net, then their opponents. Use bold Figtree, ideally 32–40 CSS pixels. Break long pairs onto separate lines before shrinking below 26.
+
+Two ordinary courts should fit above the bottom controls. With more courts, scroll vertically. Tapping a court fills the display with that court. Tap again to return. Sitting players appear together on a yellow strip above the courts, visible before anyone walks away.
+
+Sticky bottom controls. Players, a yellow Next round button, Share. A small Undo beside the round number.
+
+**Players** opens the original roster as a sheet. Removing a player means they’re away. Their name remains available under **Away**. Tapping it brings them back.
+
+Leave out scores, rankings, a timer, skill levels and a season calendar. This is for getting people onto courts. It should never require knowing who won.
+
+## What fair means
+
+Use as many courts as can be filled. With \(n\) present and \(c\) requested, use the smaller of \(c\) and \(\lfloor n/4\rfloor\). Call that number \(k\). There are \(4k\) playing places and \(s=n-4k\) rests.
+
+For an unchanged group, after any \(r\) completed rounds, each person has sat either \(\lfloor rs/n\rfloor\) or \(\lceil rs/n\rceil\) times. The difference is never greater than one. With 20 people and one court, consecutive rests are unavoidable. Equal access is the promise.
+
+Keep three histories by permanent identity:
+
+- A rest count for scheduling, plus actual rounds played and sat.
+- How often each pair has partnered.
+- How often each pair has opposed each other.
+
+Only completed rounds enter those histories.
+
+### An unchanged group
+
+Build a deck of partnerships once. Shuffle the player identities with a saved session seed. Deal \(2k\) consecutive partnerships per round. Every possible partnership appears once before the deck repeats, even when a round crosses the boundary between decks.
+
+The following construction avoids a search.
+
+**Even group, \(n=2h\).** Give one player a fixed place called infinity. Number the others from 0 through \(2h-2\). For each successive center \(j\), list infinity with \(j\), then \(j-1\) with \(j+1\), \(j-2\) with \(j+2\), continuing through distance \(h-1\). Wrap numbers modulo \(2h-1\). Keep the order shown. Advance the center by one and repeat.
+
+Each block uses everybody once. Across a block boundary, the closest two appearances of one person are at least \(h-1\) partnerships apart. A smaller court allocation can therefore cut across blocks safely. A full allocation ends exactly at the boundary.
+
+**Odd group, \(n=2h+1\), with one person resting.** Number everybody modulo \(n\). In round \(j\), rest \(j\) and pair \(j-1\) with \(j+1\) through distance \(h\).
+
+**Other odd groups.** Use infinity and numbers modulo \(2h\). Write this circular order:
+
+\[
+\infty,\ j,\ j-1,\ j+1,\ j-2,\ j+2,\ \ldots,\ j-h
+\]
+
+Write the order twice, consecutively, and pair adjacent entries from the beginning. That gives \(n\) partnerships. Advance \(j\) by one and continue without resetting it. Every \(h\) such blocks covers all partnerships once. Each run of \(n\) seats uses everyone once. The closest repeat across blocks is at least \(h-1\) partnerships apart, enough for these court allocations.
+
+### Who faces whom
+
+For a proposed game, charge each of its four opposing pairs \(2m+1\), where \(m\) is their previous number of meetings. This is the increase in the sum of squared meeting counts. A fourth meeting is expensive. A first is cheap.
+
+Find the cheapest way to pair the teams into games. Take the first unused team, try each possible opponent and remember the cheapest result for each remaining set of teams. At most twelve teams means just 4,096 possible sets.
+
+For rounds that fit entirely within one block of distinct players, pool those complete rounds and choose opponents across the pool before filling the courts. The rest and partnership guarantees survive. This particularly helps when there’s only one court.
+
+For the common eight-player session, use this exact better arrangement. Fix player 8. Number the others 0–6. Begin with **8 + 0 against 1 + 3**, and **2 + 6 against 4 + 5**. Add one modulo seven to every numbered player each round. After seven rounds everybody has partnered everybody once and opposed everybody twice. On one court, play the two games consecutively.
+
+### When somebody arrives or leaves
+
+Discard only the undealt future. Keep every completed partnership, opposition and rest.
+
+A newcomer starts at the lowest scheduling rest count among the continuing players. A returning player resumes their previous count, raised to that floor if necessary. Nobody earns rests for being absent. Keep the actual attendance record separate.
+
+From this point, deal each round using a minimum-weight perfect matching algorithm for general graphs, commonly called weighted blossom. Use an established local implementation.
+
+Make one vertex per available person and one extra vertex per rest. Rest vertices can only pair with people. Determine the rest cutoff by sorting scheduling counts and taking the \(s\)th lowest. People below it must rest. Those above it must play. Those exactly on it can do either. Remove any edges that violate these conditions.
+
+Among legal matches, minimize in this order:
+
+1. The number of partnerships that have occurred before.
+2. The sum of previous uses of the selected partnerships.
+3. Consecutive rests, then resting a newcomer on their first round.
+
+Use successively larger integer weights so one higher-priority improvement outweighs every lower-priority cost combined. Break remaining ties with the session seed and round number.
+
+This finds the fewest repeated partnerships possible **across every fair choice of people sitting out**. Then choose opponents as above. The largest graph has 44 vertices. There’s no need to try every possible draw or contact a server.
+
+After attendance changes, perfect opponent equality may be impossible. Keep minimizing the same cost against the complete history. Never erase a familiar partner just because somebody else went home.
+
+## The 9:20 problem
+
+The displayed draw is provisional until Next round is tapped.
+
+**Next round only** queues attendance changes, leaving today’s current game intact. Next round commits the displayed games, applies the changes and deals again.
+
+**Change this round** replaces an unplayed draw immediately. It adds nothing to history. This is what to use when somebody leaves before their game starts.
+
+Undo restores the previous draw, roster and queued changes. If fewer than four remain, save the session and wait.
+
+Share creates a compact, versioned link containing the roster, attendance changes, completed draws, current draw, pending changes and seed. Put the data after the URL’s `#`, using compact numeric identities and compressed text. Import into a local copy. A shared link is a snapshot. Label it accordingly. Offer a downloadable session file if the link exceeds a practical sharing limit.
+
+Cache the entire application and scheduler. Save every change locally. A previously opened phone can import a snapshot offline.
+
+## Checks
+
+| People / courts | Exact result |
+|---|---|
+| 4 / 6 | One court. Three rounds. Every partnership once, every opponent twice. |
+| 5 / 1 | Five rounds. Everyone rests once and partners each other once. |
+| 6 / 1 | Two rests per round. After three rounds everyone has rested once. |
+| 7 / 1 | Three rests. First two benches have no overlap. After seven rounds everyone has rested three times. |
+| 8 / 2 | Seven rounds, 28 different partnerships, every opposing pair exactly twice. |
+| 9 / 2 | One rest each round. Nine rounds cover all 36 partnerships. |
+| 10 / 2 | After five rounds everybody has rested once. First eleven rounds contain 44 distinct partnerships. |
+| 12 / 2 | Four rest each round. Everybody plays twice in the first three rounds. |
+| 24 / 1 | Everybody plays once in the first six rounds. |
+| 24 / 6 | Twenty-three rounds cover 276 partnerships without repetition. |
+
+With A, B, C, D and E, play AB against CD while E sits. D leaves and F arrives. E must play next. F should play too. AB cannot partner again while a fresh matching is available. Bring D back and verify that their partnership with C still counts.
+
+Reload after round six. The next draw must match the uninterrupted session exactly. Import its link on another phone and verify the same result.
+
+## The words
+
+- **Everybody plays** · **Who's playing?** · **Add names** · **One per line, or use commas.** · **8 players** · **Courts** · **Deal**
+- **Add an initial so we can tell them apart.** · **Add 2 more players.** · **24 players maximum.** · **We can fill 1 court.**
+- **Round 1** · **Court 1** · **Sitting this round** · **Everyone plays.** · **Players** · **Next round** · **Undo** · **Share**
+- **Here** · **Away** · **Add player** · **Next round only** · **Change this round** · **Changes next round** · **Back**
+- **Waiting for 1 more player.** · **Copy link** · **Link copied.** · **This is a copy of the session so far.** · **Save session** · **Open session** · **This link couldn’t be read.**
+
+Use ordinary singular and plural forms throughout.
+
+## Three disappointments to prevent
+
+1. **The organizer always benches the same person.** Make equal rest counts a condition of the draw.
+2. **Somebody arrives and all the old partnerships come back.** Keep permanent identities and the entire played history.
+3. **Nobody can read the draw over somebody’s shoulder.** Spend the screen on names. Give any court a full-screen view with one tap.
+
+NOTES FROM THE DESK, which win where they disagree with the plan
+- It will live at /everybody-plays/.
+- There'll be a file called sw.js beside the page that keeps it for offline. Register it with navigator.serviceWorker, inside try/catch, and say nothing if it fails.
+- Leave out the downloadable session file. If a link would run past 1,800 characters, drop the oldest rounds' court lists but keep everybody's counts, so it still deals fairly.
+- Put the whole session after the # in the address, as plain compact text in base64url. No compression library.
+- Write the weighted matching yourself, inline, for general graphs, and comment what it's doing. It will be checked against another implementation on thousands of random cases, so take care with it. The cost of a rest must never be traded against a partnership: rests come first, always.
+- __T__ needs at least: newSession({ names, courts, seed }), deal(session) returning the next round without changing the session, commit(session) which plays the displayed round and deals the next, change(session, { add: [names], remove: [ids], courts, when: 'now' or 'next' }), toLink(session), fromLink(text), counts(session) returning rests, plays, partners and opponents by id, and match(n, edges) which is the matching on its own: edges are [i, j, cost], it returns the pairs of a perfect matching with the lowest total cost, or null. Pure functions, new objects out.
+- Every row of the plan's check table goes into check(), and so do the late arrival and the reload.

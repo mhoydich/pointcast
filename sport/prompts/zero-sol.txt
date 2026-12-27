@@ -1,0 +1,168 @@
+You're building one small web page, by yourself, in one go. Somebody has already done the planning, and it's below. Answer with the finished page and nothing else: one complete HTML file, from <!DOCTYPE html> to </html>, no notes before or after, no code fences.
+
+THE HOUSE
+- One file. All CSS and JavaScript inline. No build step, no libraries, no network calls of any kind, apart from the files named here, which are already on the site:
+  /in-or-out/fonts/caprasimo-latin-400-normal.woff2 (headlines), /in-or-out/fonts/figtree-latin-400-normal.woff2 and /in-or-out/fonts/figtree-latin-600-normal.woff2 (everything else)
+  /one-point/vendor/office-traits.js then /one-point/vendor/office-noun.js (two plain scripts that draw the players)
+- The players are whole Office Nouns. After those two scripts load, OfficeNoun.forDay(n) gives you one, and OfficeNoun.src(OfficeNoun.forDay(n)) gives you a picture address for an <img>, a square SVG, 32 by 32 pixels in blocks, on a flat #d5d7e1 background. To put one on a court with no background, take OfficeNoun.svg(noun), remove the first <rect width="100%" ...>, and use what's left. Show them with image-rendering: pixelated and at whole multiples when you can. Use days 11 to 20 only: 11 Calendar, 12 Calculator, 13 Stapler, 14 Coffee, 15 Phone, 16 Mailbox, 17 Mouse, 18 Mug, 19 Pencil, 20 Laptop. Always the whole character. If the scripts don't load, plain colored circles with initials, and everything still works.
+- Colors: court #1f5f86, court dark #0f2438, surround #b9664f, fence #1d5442, lines and paper #fdf6e6, ink #10233a, ball yellow #dcee3a for the one button that matters. Late sun, not neon. Everything readable outdoors in full sun: strong contrast, big type, nothing thin or gray.
+- A phone held in one hand comes first: 375 by 553 and 393 by 760 must both fit without scrolling during play. Then sideways, then a laptop. Buttons at least 56 pixels tall. No hover-only anything. Safe areas. dvh with a vh fallback.
+- Works with a keyboard and with VoiceOver: real buttons, labels, a polite live region for what changed, focus that's easy to see, prefers-reduced-motion respected.
+- Sound is optional and off until a tap. Speech uses speechSynthesis, inside a tap the first time, and the page never waits for it. If there's no voice, nothing breaks.
+- Keeps its place through a reload, a locked phone and no signal: localStorage inside try/catch. Ask for a screen wake lock while a game is going, ask again when the page comes back, and carry on quietly if the phone says no.
+- iPhone Safari: no 300 ms delays, no double-tap zoom, no text selection on buttons, sound only from pointerup or click.
+- Plain words, sentence case, short sentences, a bit dry. No exclamation marks except on a call out loud. No emoji. No "Oops". No price, sign-up, cookie or tracking anything.
+- Put the logic in one pure part that touches no page elements, and hang it on window.__T__ so it can be tested from outside. Say in a comment at its top what each function takes and gives. Turn the plan's checks into a function window.__T__.check() that returns a list of { name, ok, got, want }.
+- <title>, a meta description, theme-color #0f2438, lang="en", viewport-fit=cover. Leave out og: tags.
+- Write it properly, the way you'd want to find it in a year. No placeholder text, no TODO.
+
+THE PLAN
+
+ZERO ZERO TWO
+
+## The first thirty seconds
+
+The page opens on a game ready to play. Assume the people holding the phone are serving first.
+
+| Seconds | What happens, one beat per second |
+|---|---|
+| 0–4 | Blue court. Four players. Big zero, zero, two. Coffee has the ball. A dotted line points to Pencil. |
+| 5–9 | Somebody taps Coffee. Types Pat. Taps Mug. Types Jo. Closes the names. |
+| 10–14 | Taps the yellow speaker. Hears “Zero, zero, two.” Checks which side Pat’s on. Puts the phone down. Serves. |
+| 15–19 | Rally. Return. Volley. Ball in the net. Pat picks up the phone. |
+| 20–24 | Taps Us. Hears “One, zero, two.” Pat and Jo trade places. The ball stays with Pat. The dotted line turns. |
+| 25–29 | Somebody disputes the point. Pat taps Undo. Everybody moves back. Taps Them. Pencil has the ball. “Zero, zero, one.” |
+
+That last five seconds is the demonstration. Nobody needs a lesson in the scoring system.
+
+## The screen
+
+Portrait, one screen, no scrolling during play.
+
+Across the top, a small **Game** button, the name in Caprasimo and a sound switch. Below, the score occupies practically the width of the phone. Three equally bold numbers, separated by commas. Small labels immediately above them identify the teams in call order and the server number.
+
+The court fills the middle. Blue, white lines, terracotta outside, a sliver of green fence. Late shadows fall in one direction. No perspective. The left service box must actually look left.
+
+Four whole Office Nouns stand behind their respective baselines or at the kitchen, as appropriate for the serve. Names sit on opaque plates. The server holds a conspicuous yellow ball. A dotted diagonal ends at the receiver’s feet. Beneath the court, **Pat serves to Kim**.
+
+Both serving players start back. The receiving partner starts up at the kitchen. These are suggested starting depths. The page settles which half belongs to whom, without pretending to enforce where a partner must stand.
+
+At the bottom, two enormous equal buttons, **Us** and **Them**, under **Who won the rally?** Leave a thumb-width gutter. Keep those buttons fixed even when the teams change ends. Below them, Undo, a yellow speaker button and History. Minimum button height 64 CSS pixels. No consequential action lives in a swipe.
+
+Use dark navy type on cream, white on navy, and a dark outline around yellow. No translucent text over sunlit court artwork.
+
+Leave out serve statistics, elapsed time, match formats, a tutorial and a scoreboard for previous games. Someone is waiting to serve.
+
+## The game underneath
+
+Keep the starting arrangement and a chronological list of rally winners. Everything visible can be reconstructed from those.
+
+The starting arrangement contains the format, target, four permanent player identities and names, the player starting on each team’s right, the first serving team and which team starts nearest the phone.
+
+During play retain both scores, the serving team, the serving player’s identity, server number, whether ends have changed and whether the game is over.
+
+Start doubles at 0–0. The first team’s right-hand player serves as **server two**. There is no special first-rally rule beyond that initial number.
+
+After each tap:
+
+1. **Serving team won.** Add one to its score. Keep the same human serving and the same server number. Both partners exchange halves.
+2. **Receiving team won against server one.** No point. The serving partner takes the ball, from the half they already occupy, as server two.
+3. **Receiving team won against server two.** No point. Give service to the other team’s current right-hand player as server one.
+4. **A point brought a team to 6, 8 or 11**, for targets 11, 15 or 21 respectively. If ends haven’t changed, change them once. Rotate the entire arrangement through 180 degrees. Preserve service, number and each player’s own right or left. Show **Change ends** until the next rally.
+5. **A team has at least the target and leads by two.** Finish. At 10-all, 11–10 continues and 12–10 finishes. Hide the live service indication. Announce “Game. Twelve, ten.”
+
+Derive positions afresh after every operation. A team’s original right-hand player is on its right at even scores, left at odd scores. Its partner occupies the remaining half. For the far team, its right is screen left. This catches most implementation mistakes.
+
+The receiver is always diagonally opposite the server.
+
+In singles, remove the partners and the third number. A serving win adds a point. A receiving win transfers service immediately. Serve from the right at even scores and left at odd scores. Position the receiver diagonally opposite regardless of their own score. The same end-change and finish rules apply.
+
+**Undo** reverses the most recent action, including a game-winning point, an end change or a correction. Save the previous rally list before a correction.
+
+**History** shows the most recent rally first, its winner and resulting call. Tap a row, change its winner, then replay the entire list from the starting arrangement. Preserve all subsequent rally winners. Preview the corrected present call before saving. If the correction would have ended the game earlier, identify the later rallies that will be removed and require confirmation. Undo restores those too.
+
+Save locally after every committed action. Restore silently on wake. Cache the complete page, fonts, characters and recorded number words for offline use. Speak the serving score first, with small natural gaps. A new call interrupts an old one. Never let a late voice queue announce the wrong score.
+
+## Checks
+
+For these fixtures, A and B are Us, C and D are Them. A and C start on their teams’ right. Us starts near. Each court entry reads **far screen left, far screen right / near screen left, near screen right**. The star holds the ball.
+
+**1. The opening service and two side outs**
+
+| Tap | Call | Court |
+|---|---|---|
+| Start | 0, 0, 2 | C D / B A* |
+| Them | 0, 0, 1 | C* D / B A |
+| Them | 1, 0, 1 | D C* / B A |
+| Us | 1, 0, 2 | D* C / B A |
+| Us | 0, 1, 1 | D C / B A* |
+| Us | 1, 1, 1 | D C / A* B |
+
+**2. Change ends, undo it and change again**
+
+| Tap | Call | Court |
+|---|---|---|
+| Start | 5, 4, 1 | C D / A* B |
+| Us | 6, 4, 1 | A* B / D C |
+| Undo | 5, 4, 1 | C D / A* B |
+| Us | 6, 4, 1 | A* B / D C |
+| Them | 6, 4, 2 | A B* / D C |
+| Them | 4, 6, 1 | A B / D C* |
+
+**3. Ten-all, with both teams losing service**
+
+| Tap | Call | Court |
+|---|---|---|
+| Start | 10, 10, 1 | A* B / D C |
+| Us | 11, 10, 1 | B A* / D C |
+| Them | 11, 10, 2 | B* A / D C |
+| Them | 10, 11, 1 | B A / D C* |
+| Them | 11, 11, 1 | B A / C* D |
+| Us | 11, 11, 2 | B A / C D* |
+| Us | 11, 11, 1 | B* A / C D |
+| Us | 12, 11, 1 | A B* / C D |
+| Us | Game. 13, 11. | B A / C D |
+| Undo | 12, 11, 1 | A B* / C D |
+
+**4. The wrong team three rallies ago**
+
+| Tap | Call | Court |
+|---|---|---|
+| Start | 0, 0, 2 | C D / B A* |
+| Us | 1, 0, 2 | C D / A* B |
+| Them | 0, 1, 1 | C* D / A B |
+| Them | 1, 1, 1 | D C* / A B |
+| Us | 1, 1, 2 | D* C / A B |
+| Change rally 1 to Them | 2, 0, 2 | C D* / B A |
+| Undo | 1, 1, 2 | D* C / A B |
+
+Also check singles from zero. Us, Us, Them gives **2, 0** with A serving right, then **0, 2** with C serving right after the transfer. Check 7–7 to 8–7 in a game to 15, and 10–10 to 11–10 in a game to 21. Both change ends once.
+
+## The words
+
+All fixed copy, with names, scores and rally numbers inserted where shown.
+
+- **Zero zero two** · **Game** · **Sound on** · **Sound off**
+- **Us** · **Them** · **Server** · **Pat serves to Kim** · **Change ends**
+- **Who won the rally?** · **Undo** · **Call score** · **History**
+- **New game** · **Doubles** · **Singles** · **Play to** · **11** · **15** · **21**
+- **Who serves first?** · **Who starts near you?** · **On the right to start** · **On the left to start** · **Name** · **Start game** · **Save** · **Back**
+- **Rally 12** · **Us won** · **Them won** · **Change winner** · **New score** · **Save change** · **No rallies yet.**
+- **The game ended at rally 18. Remove the next 3 rallies?** · **Remove rallies** · **Cancel**
+- **Game.** · **Us win** · **They win** · **Play again**
+- **Start a new game?** · **This clears the current game.**
+
+## Three disappointments to prevent
+
+1. **“That’s the wrong right.”** Fix the phone’s viewpoint, rotate both teams at the change and keep the scoring buttons still.
+2. **“We’ve been playing the wrong score for five minutes.”** Keep every rally and make corrections reversible.
+3. **“It stopped talking when the phone went to sleep.”** Keep the score independent of audio. Restore instantly, with one yellow tap to hear it again.
+
+NOTES FROM THE DESK, which win where they disagree with the plan
+- It will live at /zero-zero-two/.
+- The voice is speechSynthesis, not recordings. Pick a natural English voice if there's one. Say "zero, zero, two", not "nil" or "oh".
+- The players start as Coffee and Mug (us), Pencil and Calendar (them), and people can type their own names. Coffee is A, Mug is B, Pencil is C, Calendar is D.
+- There'll be a file called sw.js beside the page that keeps it for offline. Register it with navigator.serviceWorker, inside try/catch, and say nothing if it fails.
+- When a game ends, one plain line somebody could text: "Coffee and Mug beat Pencil and Calendar, 13-11." with a Send button that uses navigator.share, or copies it.
+- __T__ needs at least: newGame(options), tap(game, 'us' or 'them'), undo(game), change(game, rallyIndex, winner), view(game) returning { call: [numbers], says: the exact words spoken, far: [screenLeft, screenRight], near: [screenLeft, screenRight], server, receiver, ended, over }. Pure functions, new objects out, nothing changed in place. To start a check part way through a game, build the rallies that get there.
+- Every table in the plan goes into check(), row by row.

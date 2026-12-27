@@ -1,0 +1,155 @@
+THIRD SHOT
+
+## The first thirty seconds
+
+| Seconds | What happens, one beat per second |
+|---|---|
+| 0–4 | A ball in the foreground. Two whole Office Nouns at the opposite kitchen line. Low sun. Ten empty circles. A yellow thumb mark. |
+| 5–9 | A faint hand demonstration pulls back once and disappears. The player touches the mark. Pulls down. The paddle draws back. The ball stays still. |
+| 10–14 | Release. A crisp little contact. The ball climbs. Its shadow runs ahead on the court. It catches the tape. |
+| 15–19 | The ball falls back. **Net.** A small **A little more.** The second ball rolls into place. The thumb mark returns. |
+| 20–24 | A slightly longer pull. Release. The ball rises above the net. Calendar steps forward. The ball starts to fall. |
+| 25–29 | It clears the tape. Calendar lowers the paddle. One soft bounce in the blue. The first circle fills yellow. **That’ll do.** |
+
+The first successful drop gets half a second of uninterrupted court. Let the player see why it worked.
+
+## The screen
+
+A real three-dimensional court, looking forward from just behind the hitter. The near baseline is barely visible. The net sits a little above the middle of the display. Both far kitchen corners are visible.
+
+Keep the camera still during flight. Depth comes from the court lines, a convincing moving contact shadow, the changing apparent size of the ball and the opponents’ feet. Avoid the following-camera effect that makes every shot look like a good one.
+
+Blue playing surface, terracotta surround, green fence, long warm shadows. The kitchen gets a slightly lighter blue. Coffee and Calendar begin across the net, facing the player. Change the pair each day. Give them simple knees, a paddle arm and a weight shift. Keep the whole character visible.
+
+At the top, **Third shot**, ten small result circles and **Ball 1 of 10**. Make successful circles solid with a small check. Misses have a short horizontal line. Sound control at the other corner.
+
+The bottom 30 percent is the hitting area. The paddle and a yellow grip sit slightly below center, leaving room to pull downward. The first touch anywhere within the hitting area becomes the grip’s origin. A left-handed player gets exactly the same shot.
+
+While pulling, a short pale arc indicates direction. Three little marks show how far the paddle has drawn back. No projected landing spot. Discovering the length is the game.
+
+There’s one other screen, the day’s result. Keep the court behind it. Show the ten marks, the number that dropped and a yellow Share button.
+
+Leave out coins, a shop, a practice mode, a leaderboard and a ball-speed readout. Ten attempts should feel like ten balls someone put in your hand.
+
+## The thumb
+
+Measure the gesture in CSS pixels, independent of screen resolution. On a short display, scale all distances together to fit the available hitting area.
+
+- The deepest downward pull sets power. A full draw is 120 pixels. Divide the deepest draw by 120 and limit the result to 0–1. Call that fraction \(d\).
+- Less than 12 pixels of draw cancels the shot. A cancelled touch, interrupted gesture or screen lock costs nothing.
+- Horizontal displacement at release sets aim. Pull right to send the ball left. Each pixel gives 0.4 degrees, capped at 28 degrees either way.
+- Horizontal launch speed is 9 m/s through the first 80 percent of the draw. Above that, add \(25(d-0.8)^2\) m/s. This gives a little extra reach at full extension.
+- Upward launch speed is \(2+5d\) m/s. The elevation angle is the arctangent of upward speed divided by horizontal speed. A 72-pixel draw gives 9 m/s forward, 5 m/s upward, about 29 degrees and 10.3 m/s total.
+- Releasing straight from the deepest draw gives light backspin, −20 radians per second. Each pixel eased forward before releasing adds 2.5 radians per second, capped at +40. Eight pixels of ease produces a flat ball. Twenty-four gives topspin.
+
+Peak draw controls distance even when the thumb rolls forward. No velocity estimate from the final touch event. That estimate is especially unreliable with wet fingers and cheap phones.
+
+The first ball should be easy to feather. A pull around 70 pixels is a sensible opening shot. Never steer the flight after the player lets go.
+
+## The flight
+
+Use meters, seconds and kilograms. Put the net at \(x=0\), positive \(x\) toward the opponents, positive \(y\) to the hitter’s left, and \(z\) upward.
+
+The ball weighs 0.026082 kg. Its diameter is 0.074168 m, its radius 0.037084 m and its frontal area approximately 0.004320 m².
+
+Use gravity of 9.81 m/s², air density of 1.20 kg/m³ and a drag coefficient of 0.55. These are modeling choices for a perforated outdoor ball in still air. The spin coefficient below is a gameplay calibration. Outdoor balls vary considerably.
+
+For velocity \(\mathbf v\) and angular velocity \(\boldsymbol\omega\), use
+
+\[
+\mathbf a =
+(0,0,-9.81)
+-0.055\,|\mathbf v|\mathbf v
++0.0022\,(\boldsymbol\omega\times\mathbf v).
+\]
+
+The drag acts against the entire velocity, including the vertical component. The spin axis is horizontal and perpendicular to the launch direction, pointing toward the left for positive spin. Topspin bends the flight downward. Backspin keeps it up. Hold spin constant during this short flight.
+
+Integrate using fourth-order Runge–Kutta at a fixed 1/240 second. Render independently. Interpolate contact events within each step. A phone rendering 24 frames per second must produce exactly the same result as one rendering 120.
+
+### Deciding the shot
+
+The court is 6.096 m wide. Each baseline is 6.096 m from the net. The far kitchen runs from the net to \(x=2.1336\).
+
+Resolve events in flight order.
+
+**Short.** The ball touches the near court before reaching the net.
+
+**Net.** At the net plane the bottom of the ball is at or below the tape. Tape height in meters is
+
+\[
+0.8636+0.0508(y/3.048)^2.
+\]
+
+A tape touch counts as net. Give it a small shudder and let it drop.
+
+**Wide.** The ball passes outside the court width at the net, or first lands beyond either sideline. There are no around-the-post shots in this exercise.
+
+**Put away.** The opponents start with their feet just behind the kitchen line. They read the flight and move sideways. At \(x=1.25\), an airborne ball whose center is at least 0.95 m high and no higher than 2.50 m is attackable. The nearer opponent punches it down. Their combined sideways coverage spans the court. A center ball goes to the player on the hitter’s left.
+
+That reach gives the opponent roughly 90 cm over the kitchen while keeping their feet out. It is an explicit game rule for judging a dangerous float.
+
+**Good drop.** The ball escapes the volley and its first ground contact, when the center reaches one radius above the surface, is inside the far kitchen. Include the kitchen line and sidelines. Judge the center of contact.
+
+**Long.** An untouched ball lands beyond the far kitchen line.
+
+A successful ball bounces low, loses speed and rolls away. For the first bounce use 0.56 vertical restitution and retain 78 percent of horizontal speed. The decision is already made.
+
+## The daily ten
+
+Use the UTC calendar date. Store it when the session starts. Finish an interrupted set under its original date.
+
+These are contact positions. Distance is behind the net, offset is from center and height is the ball center above the court.
+
+| Ball | Distance | Offset | Height |
+|---|---:|---:|---:|
+| 1 | 6.00 m | 0 | 0.75 m |
+| 2 | 6.00 | 0.85 | 0.75 |
+| 3 | 6.10 | 1.50 | 0.75 |
+| 4 | 6.20 | 2.10 | 0.75 |
+| 5 | 6.35 | 2.70 | 0.75 |
+| 6 | 6.50 | 3.05 | 0.72 |
+| 7 | 6.65 | 3.25 | 0.70 |
+| 8 | 6.75 | 3.45 | 0.65 |
+| 9 | 6.90 | 3.65 | 0.60 |
+| 10 | 7.05 | 3.90 | 0.55 |
+
+Use the UTC day number since 1 January 1970 multiplied by 37. Read its lowest nine binary digits in order to choose left or right for balls 2–10. A zero means left. The first ball is always central.
+
+Later returns push the hitter back, wide and low. By ball ten the player must aim infield and supply enough lift. No shrinking target, hidden wind or faster clock.
+
+Commit the gesture and its computed result locally before playing the flight. On wake, replay an interrupted flight and then reveal its saved result once. Ten balls per local day’s set, with no account or remote record. Cache the court, characters, sounds and fonts.
+
+## Checks
+
+For the first five fixtures start at \((-6,0,0.75)\), aim straight ahead and use the specified launch components. These are numerical reference estimates for the model. Allow 3 cm while bringing up the integrator, then tighten against a high-precision reference run.
+
+| Forward / upward speed | Spin | Expected result |
+|---|---:|---|
+| 9 / 4 m/s | 0 | Net. Center approximately 0.64 m high at the net. |
+| 9 / 5 | 0 | Good drop. Net height 1.29 m. Bounce 1.73 m beyond the net. |
+| 9 / 6 | 0 | Put away. Center approximately 1.23 m high at the attack plane. |
+| 10 / 4.8 | 0 | Long. Bounce approximately 2.22 m beyond the net. |
+| 9 / 5 | +40 rad/s | Good drop. Net height 1.11 m. Bounce approximately 1.42 m beyond the net. |
+
+A 72-pixel pull eased forward eight pixels must reproduce the second fixture. Ease it forward 24 pixels to reproduce the fifth.
+
+Also test the decision boundaries directly. At center court, a ball center exactly 0.900684 m high at the net hits the tape. An attack-plane height of 0.950 m gets put away. A bounce at 2.1336 m is good. At 2.1337 m it is long. A sideways bounce at exactly 3.048 m is in.
+
+Mirror a shot and its starting position. The landing offset must reverse sign, with identical depth and result. Lock during ball seven. Resume with six completed marks and one saved flight, then advance to eight.
+
+## The words
+
+- **Third shot** · **Ball 1 of 10** · **Sound on** · **Sound off**
+- **Pull back. Let go.** · **Aim a little left.** · **Aim a little right.**
+- **Net.** · **A little more.** · **Short.** · **Long.** · **Wide.** · **Put away.** · **A little less.**
+- **That’ll do.** · **In the kitchen.**
+- **6 of 10** · **6 good drops** · **Today's ten** · **Share** · **Copied.** · **Ten more tomorrow.**
+
+The shared result contains **Third shot**, the date, the score and ten filled or empty circles. No names.
+
+## Three disappointments to prevent
+
+1. **“I made the same stroke twice and got two different balls.”** Measure displacement, use fixed physics steps and keep the ten starting positions deterministic.
+2. **“That was going in.”** Show the opponent actually reaching over the kitchen and punching the ball away. Leave the contact visible long enough to understand the miss.
+3. **“I finally got one and the game rushed straight past it.”** Let the paddle go quiet, the opposing players concede the ball and the shadow meet it on the blue. Give that first bounce the best sound in the game.
