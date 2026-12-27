@@ -12,12 +12,46 @@ if (document.documentElement?.clientWidth === 0) addEventListener('resize', () =
 {
   const other = document.querySelector('link[hreflang]'), spanish = other?.hreflang === 'en';
   if (other && /^es\b/i.test(navigator.language) !== spanish) addEventListener('DOMContentLoaded', () => {
-    const home = $('#home'), at = home?.getBoundingClientRect(), a = document.createElement('a'); if (!at?.width) return;
-    a.id = 'other'; a.lang = other.hreflang; a.textContent = spanish ? 'in english' : 'en español'; a.href = new URL(other.href).pathname; a.onclick = () => { a.href = a.pathname + location.hash; };
+    const home = $('#home'), at = home?.getBoundingClientRect(), a = document.createElement('a'); if (!at?.width || $('#lang')?.getClientRects().length) return; // some have a switch of their own
+    a.id = $('#other') ? 'otherLanguage' : 'other'; a.lang = other.hreflang; a.textContent = spanish ? 'in english' : 'en español'; a.href = new URL(other.href).pathname; a.onclick = () => { a.href = a.pathname + location.hash; };
     const text = getComputedStyle(home), pad = parseFloat(text.paddingLeft) || 0;
     a.style.cssText = `position:absolute;z-index:3;left:${at.left + scrollX + pad}px;top:${at.top + at.height / 2 + scrollY + 4}px;padding:7px 0 11px;font:13px/18px Jost,system-ui;color:${text.color};background:none;border:0;text-decoration:underline;text-underline-offset:3px;opacity:.85;white-space:nowrap`;
     document.body.append(a);
   });
+}
+
+/* Somebody may write on one of these pages that they aren't safe, or that somebody they love isn't. The front door listens for that on the phone itself, and the first time anybody types a sentence here the same two
+ * listeners come along: nothing typed is sent or kept. If they hear something, one quiet line comes up under the box with somebody to call, unless the page has one up already, and it stays when the box goes.
+ * It opens beside the page, so what they were writing is still there. They'll still miss things. */
+{
+  let ears, box, line;
+  const timers = new Map(), far = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff]/, seen = (e) => Boolean(e?.getClientRects().length);
+  const bring = () => (ears ??= ['care', 'hear'].reduce((p, f) => p.then(() => new Promise((ok) => { const s = document.createElement('script'); s.src = `/hi/${f}.js`; s.onload = s.onerror = ok; document.head.append(s); })), Promise.resolve()));
+  const sure = (s) => { if (window.CARE?.(s)) return true; const h = window.HEAR?.(s); return Boolean(h && !h.after && (s.split(/\s+/).length > 3 || far.test(s) || /[\uac00-\ud7af]|scared|afraid|miedo/i.test(s))); };
+  const put = () => {
+    if (!box) return;
+    if ([...document.querySelectorAll('a[href*="/awake/"]')].some((a) => a.parentNode !== line && seen(a)) || (seen(box) && !box.value.trim())) { line?.remove(); return; }
+    if (!line) {
+      const a = document.createElement('a'); line = document.createElement('p'); line.id = 'awakeLine'; line.setAttribute('role', 'status'); a.href = '/awake/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'not safe, or having a hard time? there’s someone awake, at any hour.';
+      line.style.cssText = 'position:static;inset:auto;transform:none;float:none;grid-column:1/-1;flex:1 1 100%;width:auto;height:auto;min-height:0;max-width:100%;margin:4px 0 8px;padding:0;font:16px/1.35 Jost,system-ui;letter-spacing:0;text-transform:none;white-space:normal;background:none;border:0;box-shadow:none;opacity:1';
+      a.style.cssText = 'position:static;inset:auto;transform:none;float:none;display:inline-block;width:auto;height:auto;min-width:0;max-width:100%;margin:0;padding:10px 0;color:inherit;background:none;border:0;box-shadow:none;font:inherit;text-decoration:underline;text-underline-offset:3px'; line.append(a);
+    }
+    let by = box.closest('label') || box; const only = (e) => [...e.parentElement.children].every((x) => x === line || x.tagName === e.tagName); // a row of boxes belongs to the page, which may count them: the line goes under the row
+    while (!/^(FORM|DIALOG|MAIN|BODY)$/.test(by.parentElement?.tagName || 'BODY') && only(by)) by = by.parentElement;
+    const home = seen(box) ? by.parentElement : document.querySelector('dialog[open]') || document.querySelector('main') || document.body;
+    if (seen(box) ? by.nextSibling === line : seen(line)) return;
+    line.style.color = getComputedStyle(home).color; if (seen(box)) by.after(line); else home.append(line);
+  };
+  const hear = async (b) => {
+    clearTimeout(timers.get(b)); const s = b.value.trim(); let yes = false;
+    if (/\s/.test(s) ? s.length > 7 : s.length > 5 && far.test(s)) { await bring(); try { yes = sure(s); } catch { /* the page goes on without them */ } }
+    if (yes) { box = b; put(); } else if (box === b && seen(b)) { line?.remove(); box = null; }
+  };
+  const ours = (b) => b.matches?.('textarea,input[type=text],input:not([type])') && !b.readOnly && !document.querySelector('meta[http-equiv="Content-Security-Policy"]'); // the kettle lets nothing in, and listens for itself
+  document.addEventListener?.('input', (e) => { const b = e.target; if (ours(b)) { clearTimeout(timers.get(b)); timers.set(b, setTimeout(hear, 700, b)); } }, true);
+  document.addEventListener?.('focusout', (e) => { if (ours(e.target) && timers.has(e.target)) hear(e.target); }, true);
+  const aside = (e) => { if (box) { if (e.type === 'submit' || e.target.closest?.('button')) line?.remove(); setTimeout(put, 500); } }; // out of the way while the page does what it was asked
+  document.addEventListener?.('click', aside, true); document.addEventListener?.('submit', aside, true);
 }
 
 /* Links. What somebody wrote goes after the #, in letters no messaging app trips over and with its end marked, so a link that lost a piece on the way can be told from a whole one.
