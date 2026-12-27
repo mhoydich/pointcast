@@ -163,6 +163,12 @@ A web page or an email can have instructions hidden inside, meant for your AI an
 
 Have an expensive model work out the plan and check the result. Have cheap ones do the middle.
 
+### Ask it twice
+
+Ask once as the last person to check the work before it goes out. Then ask as the person it's for: in line for coffee, on bad wifi, with four minutes. The first one finds what's broken. The second one finds what's dull.
+
+Fix what's real, and hand back just the part you changed. We did that with three pages for New Year's Eve. The first look found ten things. The second found fifteen, and we'd put the worst of them there ourselves, half an hour before. [Here's what it did for our pictures.](https://pointcast.xyz/use-ai/what-came-back/#eyes)
+
 ### Keep your own test
 
 Write down five real jobs of yours. When a new model comes out, give it those five and ignore the charts.
