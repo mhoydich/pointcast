@@ -111,7 +111,7 @@ hit=hit.filter(x=>x[1]>=Math.min(4.9,hit[0][1]))
 }
 hit=hit.map(x=>x[0])
 let pain=r||/cancer|chemo|diagnos|intensive care|icu\b|(not|isn t|isnt) getting better|terminally|rehab|divorce|moved out|quimio/.test(v)
-if(pain||/\b(death|dying of|died|dead\b(?! (?:tired|batter|phone|line|end|funny|serious|jealous|good|easy|cute|heat|pan|excited|proud|on time|chuffed|posh))|funeral|miscar|griev|stillbirth|bereav|grief|mourning|without (?:(?:my|her|his|our|their) (?:mom|mum|mother|dad|father|parents|husband|wife|partner|brother|sister|son|daughter|baby|friend|grandma|grandpa|grandmother|grandfather|dog|cat)|dad|mom|mum|him|her|them)\b|lost (?:her|him|them)$|lost (my|her|his|their|our|the|a) (?!(?:first |front |baby )?(?:tooth|teeth|bet|game|match|race|keys?|phone|wallet|glasses|job|way)\b)|passed (away|on)|memorial|loss of|stillborn|murio|falleci|(?:perdi|perdio|perdimos|perder) (?:a|al)\b|perdi(?:o|mos)? (?:mi|su) (?:madre|padre|mama|papa|herman|hij|abuel)|muert[oa]\b|muerte|duelo)/.test(v)||SAD.test(v))list=[by('porchlight'),by('say'),by('squeeze'),by('drawers')]
+if(pain||/\b(death|dying of|died|dead\b(?! (?:tired|batter|phone|line|end|funny|serious|jealous|good|easy|cute|heat|pan|excited|proud|on time|chuffed|posh))|funeral|miscar|griev|stillbirth|bereav|grief|mourning|without (?:(?:my|her|his|our|their) (?:mom|mum|mother|dad|father|parents|husband|wife|partner|brother|sister|son|daughter|baby|friend|grandma|grandpa|grandmother|grandfather|dog|cat)|dad|mom|mum|him|her|them)\b|lost (?:her|him|them)$|lost (my|her|his|their|our|the|a) (?!(?:first |front |baby )?(?:tooth|teeth|bet|game|match|race|keys?|phone|wallet|glasses|job|way)\b)|passed (away|on)|memorial|loss of|stillborn|murio|falleci|(?:perdi|perdio|perdimos|perder) (?:a|al)\b|perdi(?:o|mos)? (?:mi|su) (?:madre|padre|mama|papa|herman|hij|abuel)|muert[oa]\b|muerte|duelo)/.test(v)||SAD.test(v))list=[by('porchlight'),by('say'),by('hug'),by('iremember'),by('squeeze'),by('drawers')]
 else{
 if(!hit.length)$('#hint').textContent=es?'¿una carta? en una carta cabe todo.':'maybe a letter. there’s room for anything in a letter.'
 let a=hit[0]||by('notyet')||one
@@ -127,8 +127,8 @@ if(v&&cards.has(a))x=cards.get(a)
 else{
 let pic=new Image()
 pic.alt='';pic.loading='eager';pic.fetchPriority='high';pic.decoding='async'
-pic.src=v?i.src:'/hi/'+id(a)+'.jpg'
-pic.onerror=()=>{pic.onerror=null;pic.src=i.src}
+pic.src='/hi/'+(v?'s/':'pic/')+id(a)+'.jpg'
+pic.onerror=()=>{pic.onerror=null;pic.src='/hi/s/'+id(a)+'.jpg'}
 x.append(pic)
 x.append(...copy.map(e=>e.cloneNode(true)))
 if(v)cards.set(a,x)

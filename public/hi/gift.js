@@ -17,6 +17,8 @@ if (document.documentElement?.clientWidth === 0) addEventListener('resize', () =
     const text = getComputedStyle(home), pad = parseFloat(text.paddingLeft) || 0;
     a.style.cssText = `position:absolute;z-index:3;left:${at.left + scrollX + pad}px;top:${at.top + at.height / 2 + scrollY + 4}px;padding:7px 0 11px;font:13px/18px Jost,system-ui;color:${text.color};background:none;border:0;text-decoration:underline;text-underline-offset:3px;opacity:.85;white-space:nowrap`;
     document.body.append(a);
+    // when a page puts its header away for a while, this goes with it
+    if (window.ResizeObserver) new ResizeObserver(() => { a.style.display = home.getClientRects().length ? '' : 'none'; }).observe(home.parentElement);
   });
 }
 

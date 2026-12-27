@@ -32,9 +32,9 @@ const list = (lines) => `<ul class="lines">\n${lines.map((l) => `<li><p>${words(
 
 const door = read('public/hi/index.html'), notice = (door.match(/<template id="(?:calls|aid|gone|danger)">[\s\S]*?<\/template>/g) ?? []).join('\n');
 const gift = (id, lang) => {
-  const m = door.match(new RegExp(`<a href="/${id}/"><img src="(/hi/s/${id}\\.jpg)"[^>]*><div lang="en"><b>(.*?)</b><span>(.*?)</span></div><div lang="es"><b>(.*?)</b><span>(.*?)</span></div></a>`));
+  const m = door.match(new RegExp(`<a href="/${id}/"><i class="t"><img[^>]*></i><div lang="en"><b>(.*?)</b><span>(.*?)</span></div><div lang="es"><b>(.*?)</b><span>(.*?)</span></div></a>`));
   if (!m) throw new Error(`the front door has no ${id}`);
-  return `<li><a href="${lang === 'es' && existsSync(new URL(`public/es/${id}/`, root)) ? '/es' : ''}/${id}/"><img src="${m[1]}" width="330" height="330" alt="" loading="lazy" decoding="async"><b>${lang === 'es' ? m[4] : m[2]}</b><span>${lang === 'es' ? m[5] : m[3]}</span></a></li>`;
+  return `<li><a href="${lang === 'es' && existsSync(new URL(`public/es/${id}/`, root)) ? '/es' : ''}/${id}/"><img src="/hi/s/${id}.jpg" width="330" height="330" alt="" loading="lazy" decoding="async"><b>${lang === 'es' ? m[3] : m[1]}</b><span>${lang === 'es' ? m[4] : m[2]}</span></a></li>`;
 };
 
 const base = (lang) => (lang === 'es' ? '/es/say/' : '/say/');

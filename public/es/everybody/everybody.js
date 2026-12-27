@@ -71,7 +71,7 @@ let v=make(n)
 if($('#sample').textContent!=v.txt)$('#sample').textContent=v.txt
 if(v.err)peek.removeAttribute('href')
 else peek.href=v.url
-let img=$('img'),src='/hi/'+paths[d.g]+'.jpg'
+let img=$('img'),src='/hi/pic/'+paths[d.g]+'.jpg'
 if(img.getAttribute('src')!=src){img.hidden=false;img.onerror=()=>img.hidden=true;img.src=src}
 from.hidden=![0,2,3,7].includes(d.g)
 let first=v.warn&&a.length?n+' · '+v.warn:'',count=0

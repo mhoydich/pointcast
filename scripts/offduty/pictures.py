@@ -10,5 +10,5 @@ def keep(im, path, most):
 for name, top in P:
     im = Image.open(f'{R}/public/offduty/pic/{name}.jpg').convert('RGB'); w = im.width; h = round(w * 630 / 1200)
     c = im.crop((0, top, w, top + h)).resize((1200, 630), Image.LANCZOS); print(name, keep(c, f'{R}/public/offduty/{name}/card.jpg', 185000), end=' ')
-    if name == 'everybody': keep(c, f'{R}/public/offduty/card.jpg', 185000); keep(c.resize((800, 420), Image.LANCZOS), f'{R}/public/hi/offduty.jpg', 82000)
+    if name == 'everybody': keep(c, f'{R}/public/offduty/card.jpg', 185000); keep(c.resize((800, 420), Image.LANCZOS), f'{R}/public/hi/pic/offduty.jpg', 82000)
 print()
