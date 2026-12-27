@@ -36,7 +36,11 @@
     { k: 'breath', name: 'One breath, eight ways', url: '/one-breath/', what: 'A frog takes one slow breath, and what he’s made of keeps changing.',
       note: 'He’s small in a big sheet of paper, and he jumps every time he turns into something else. Come closer. Then keep his eyes on the same spot the whole way through, so it’s one frog changing and not eight taking turns.',
       a: 'A small frog with his arms up, drawn in ink in the middle of a big sheet of paper', b: 'The same frog, much closer, made of wool felt on rough linen, with his hands together',
-      mark: ['M212 556C292 466 500 458 566 544 624 646 610 828 528 882 430 934 270 928 208 856 150 768 150 638 246 526'] }
+      mark: ['M212 556C292 466 500 458 566 544 624 646 610 828 528 882 430 934 270 928 208 856 150 768 150 638 246 526'] },
+    { k: 'blue', name: 'The blue', url: '/the-blue/', what: 'A butterfly the size of your thumbnail, and the one plant it needs. They live on the dunes by our airport.',
+      note: 'The butterfly’s right. The flower is a ball with a picture of flowers wrapped round it. Make it out of real little flowers, six petals each, with the pink tips on threads. Then put the bushes down on the sand, because they’re floating.',
+      a: 'A blue butterfly on a smooth pink ball with flowers printed on it', b: 'The same butterfly with its wings open, on a flower made of a hundred small pale petals with pink tips, over real leaves',
+      mark: ['M30 770C120 640 470 634 566 762 650 900 610 1130 470 1202 330 1256 96 1236 24 1130 -34 1010 -24 860 70 734'] }
   ];
   // The next night: the pictures that show up under a link, and what a second AI said about them.
   var CARDS = [
