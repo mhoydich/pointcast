@@ -9,5 +9,8 @@ t=sys.stdin.read()
 try:
     d=json.loads(t[t.index("["):])
     for x in d[:6]: print({k:v for k,v in x.items() if k not in ("Build",)})
-except Exception as e: print("could not read:", "\n".join(l for l in t.splitlines() if "token" not in l.lower() and "account" not in l.lower())[-600:])'
+except Exception as e:
+    import re
+    print("could not read:", re.sub(r"[A-Za-z0-9_\-]{20,}","[hidden]",t)[-900:])'
+for d in "$HOME/.wrangler/config" "$HOME/Library/Preferences/.wrangler/config" "$HOME/.config/.wrangler/config"; do [ -d "$d" ] && for f in "$d"/*; do stat -f "%N %Sm" "$f"; done; done
 echo "list finished"
