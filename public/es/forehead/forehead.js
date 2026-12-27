@@ -8,7 +8,7 @@ const G=GIFT,$=s=>document.querySelector(s),{sin,cos,PI,min,max,round,random}=Ma
  say=s=>info.textContent=s,now=()=>performance.now(),gold='#ffca67',milk='#ffedc9',ink='#151831',red='#da4542',green='#208780'
 const sample=[
  'el tío ronca a las once','la ropa interior roja','un globo en el pelo','la vuelta con la maleta',
- 'doce uvas en la boca','el billete en el zapato','running for the bus','el anillo en la copa',
+ 'doce uvas en la boca','el billete en el zapato','barrer la mala suerte','el anillo en la copa',
  'lentejas en el bolsillo','a gatas bajo la mesa','la tía reparte besos','la abuela baila salsa',
  'el perro roba el pavo','el gato en el pesebre','cantar con la cuchara','la gelatina que tiembla',
  'foto con ojos cerrados','hielo por la espalda','soplarle al ponche','la tapa que no sale',

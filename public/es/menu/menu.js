@@ -573,7 +573,7 @@ function draw(c,v,t,u,m,b,intro,live){
    }
    box('#80532a',-3,-81,6,82)
    box(red,-108,-87,216,63)
-   txt(!full(v)?'en el menú':pick(v)?'tonight:':'',0,-67,14,159,paper)
+   txt(!full(v)?'en el menú':pick(v)?'esta noche:':'',0,-67,14,159,paper)
    let a=wrap(full(v)?pick(v)||words(v):'te toca')
    a.forEach((q,i)=>txt(q,0,a.length>1?-49+i*19:pick(v)?-39:-49,20,200,white,'Georgia,serif'))
   }
