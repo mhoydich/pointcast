@@ -65,3 +65,15 @@ export function share(xs) {
   const top = k => 1 - curve[n - k][1]; let half = 1; while (half < n && top(half) < .5 - 1e-12) half++;
   return { n, total, top, half, curve };
 }
+
+/** Usual range for a run of numbers in time order: average plus or minus three times the usual jump between neighbours over 1.128. */
+export function weeks(xs) {
+  const n = xs.length, mean = xs.reduce((a, b) => a + b, 0) / n;
+  const jump = xs.slice(1).reduce((a, x, i) => a + Math.abs(x - xs[i]), 0) / (n - 1), w = 3 * jump / 1.128;
+  const hi = mean + w, lo = xs.every(x => x >= 0) ? Math.max(0, mean - w) : mean - w, out = [];
+  xs.forEach((x, i) => { if (x > hi || x < lo) out.push(i); });
+  let run = { len: 0, end: -1, side: 0 }, len = 0, side = 0; // longest stretch on one side of the middle value, which one freak number can't drag
+  const o = [...xs].sort((a, b) => a - b), mid = (o[(n - 1) >> 1] + o[n >> 1]) / 2;
+  xs.forEach((x, i) => { const s = Math.sign(x - mid); len = s && s === side ? len + 1 : s ? 1 : 0; side = s; if (len > run.len) run = { len, end: i, side: s }; });
+  return { n, mean, jump, lo, hi, out, run };
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { order, orderCost, counter, sample, t95, numbers, share } from '../public/old-papers/math.mjs';
+import { order, orderCost, counter, sample, t95, numbers, share, weeks } from '../public/old-papers/math.mjs';
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} is not near ${b}`);
 test('order size is the lowest point, and half of it costs 25% more', () => {
   const r = order(2400, 45, 6, .25); near(r.q, 379.473, .001);
@@ -20,4 +20,14 @@ test('commas inside big numbers', () => {
 test('customer shares', () => {
   const r = share([10, 60, 30]); near(r.top(1), .6, 1e-9); near(r.top(2), .9, 1e-9); assert.equal(r.half, 1); near(r.curve[1][1], .1, 1e-9);
   const e = share([5, 5, 5, 5]); e.curve.forEach(([a, b]) => near(a, b, 1e-9)); assert.equal(e.half, 2);
+});
+test('usual range matches the NIST handbook example', () => {
+  const r = weeks([49.6, 47.6, 49.9, 51.3, 47.8, 51.2, 52.6, 52.4, 53.6, 52.1]);
+  near(r.mean, 50.81, 1e-9); near(r.jump, 1.8778, .0001); near(r.hi, 55.8041, .001); near(r.lo, 45.8159, .001); assert.deepEqual(r.out, []);
+});
+test('usual range finds odd weeks and shifts, and never goes below zero for counts', () => {
+  assert.deepEqual(weeks([10, 11, 10, 11, 10, 11, 10, 11, 10, 30, 10, 11]).out, [9]);
+  assert.ok(weeks([10, 11, 10, 11, 10, 11, 10, 11, 10, 30, 10, 11]).run.len < 8); assert.ok(weeks([100, 101, 99, 102, 100, 98, 101, 100, 99, 101, 100, 60]).run.len < 8);
+  const s = weeks([1, 2, 1, 2, 1, 2, 1, 2, 5, 6, 5, 6, 5, 6, 5, 6]); assert.equal(s.run.len, 8);
+  assert.equal(weeks([0, 9, 0, 9, 0, 9]).lo, 0);
 });
