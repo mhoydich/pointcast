@@ -91,10 +91,35 @@ test('every ball gets a sentence a person would say', () => {
 test('the page has what it needs, and loads nothing from anywhere else', () => {
   const page = readFileSync(at('index.html'), 'utf8');
   const css = readFileSync(at('style.css'), 'utf8');
-  for (const f of ['game.js', 'court.js', 'sound.js', 'og.jpg', ...[...css.matchAll(/url\((fonts\/[^)]+)\)/g)].map((m) => m[1])]) assert.ok(existsSync(at(f)), f);
+  for (const f of ['game.js', 'court.js', 'sound.js', 'ear.js', 'og.jpg', ...[...css.matchAll(/url\((fonts\/[^)]+)\)/g)].map((m) => m[1])]) assert.ok(existsSync(at(f)), f);
   assert.ok(statSync(at('og.jpg')).size < 300e3);
   assert.doesNotMatch(page, /<(script|link|img)[^>]+(src|href)="https?:\/\/(?!pointcast\.xyz)/);
   assert.doesNotMatch(css, /url\(["']?https?:/);
   assert.match(page, /property="og:image" content="https:\/\/pointcast\.xyz\/in-or-out\/og\.jpg"/);
   for (const f of ['three.module.min.js', 'three.core.min.js', 'office-noun.js', 'office-traits.js']) assert.ok(existsSync(new URL(`../public/one-point/vendor/${f}`, import.meta.url)), `borrowed from One point: ${f}`);
+});
+
+test('the microphone is only ever a loudness meter', () => {
+  const ear = readFileSync(at('ear.js'), 'utf8');
+  assert.doesNotMatch(ear, /MediaRecorder|fetch\(|sendBeacon|WebSocket|SpeechRecognition/);
+  const game = readFileSync(at('game.js'), 'utf8');
+  assert.doesNotMatch(game, /MediaRecorder|SpeechRecognition/);
+  assert.match(game, /Nothing’s recorded or sent/);
+});
+
+test('One point plays on the same court, and standing in uses the real shots', () => {
+  const one = (f) => new URL(`../public/one-point/${f}`, import.meta.url);
+  const point = JSON.parse(readFileSync(one('point.json'), 'utf8'));
+  const scene = readFileSync(one('scene.js'), 'utf8');
+  const stand = readFileSync(one('standin.js'), 'utf8');
+  assert.match(scene, /from '\.\.\/in-or-out\/court\.js'/);
+  assert.match(stand, /const DINK = 6;\nconst BACK = 7;\nconst SPEED = 12;/);
+  assert.deepEqual([6, 7, 12].map((i) => [point.shots[i].type, point.shots[i].hitter]), [['dink', 'near_right'], ['dink', 'far_left'], ['speed-up', 'near_right']]);
+  assert.equal(point.players.find((p) => p.id === 'far_left').name, 'Calendar');
+  assert.equal(point.players.find((p) => p.id === 'near_right').name, 'Coffee');
+  assert.ok(Math.abs(point.shots[12].t_end - point.shots[12].t_hit - 0.52) < 0.005);
+  const page = readFileSync(one('index.html'), 'utf8');
+  for (const id of ['standin-open', 'standin', 'standin-big', 'standin-small', 'standin-go', 'standin-send', 'standin-back']) assert.match(page, new RegExp(`id="${id}"`));
+  assert.match(page, /Victor Jehovskiy/);
+  assert.match(page, /CC BY 3\.0/);
 });

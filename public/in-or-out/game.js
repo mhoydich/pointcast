@@ -4,6 +4,7 @@ import { Court } from './court.js';
 import { makeSet, localDay, eyesFor, hashSeed, rng } from './balls.js';
 import * as W from './words.js';
 import { Park } from './sound.js';
+import { Ear } from './ear.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -51,6 +52,7 @@ function castFor(text) {
 const cast = castFor(seed);
 const names = { them: cast.them.map(W.nameOf), partner: W.nameOf(cast.partner) };
 const park = new Park();
+const ear = new Ear();
 let balls = makeSet(seed, isCode ? { hardFrom: 0.4 } : {});
 let calls = [];
 let i = 0;
@@ -161,6 +163,7 @@ function nextBall() {
   $('note').textContent = ball.kind === 'serve'
     ? 'This one’s a serve. On a serve, the kitchen line is out.'
     : i === 0 ? `${names.them[0]} and ${names.them[1]} are across the net.` : '';
+  $('hint').textContent = ear.on ? 'Shout it, or press it. Say nothing and it’s in.' : 'Say nothing and it’s in.';
   $('hint').style.visibility = i < 3 ? 'visible' : 'hidden';
   $('live').classList.remove('over');
   $('out').classList.remove('down');
@@ -282,7 +285,7 @@ function finish() {
 
 async function send() {
   const url = `https://pointcast.xyz/in-or-out/?ten=${seed}&got=${endResult.right}`;
-  const text = `${W.shareText(endResult, balls, calls, eyesFor(endResult.right), daily() && seed === today)}\n${url}`;
+  const text = `${W.shareText(endResult, balls, calls, eyesFor(endResult.right), daily() && seed === today, ear.on)}\n${url}`;
   count('send');
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try {
@@ -371,7 +374,7 @@ const panOf = (p) => Math.max(-0.8, Math.min(0.8, ((p[0] - (ball?.eye?.[0] || 0)
 
 function step(dt) {
   clock += dt;
-  park.around(court.u > 0.7 ? (court.u - 0.7) / 0.3 : 0);
+  if (!(ear.on && mode === 'live')) park.around(court.u > 0.7 ? (court.u - 0.7) / 0.3 : 0);
   if (mode === 'start') {
     court.hold(demo, 0.1 + (still ? 0 : 0.014 * Math.sin(clock * 1.7)), clock * 0.05);
   } else if (mode === 'drop') {
@@ -408,11 +411,13 @@ function step(dt) {
       t = tb; // every screen gets one frame of the exact moment it touched
       park.bounce({ pan: panOf(ball.contact), gain: ball.kind === 'serve' ? 0.7 : 1 });
     }
-    if (crossed(was, t, ball.path.tDead)) park.bounce({ pan: 0, gain: 0.45 });
+    if (crossed(was, t, ball.path.tDead) && !ear.on) park.bounce({ pan: 0, gain: 0.45 });
+    if (ear.heard(mode === 'live' && t > tb + 0.1)) callOut();
+    if (ear.on) $('out').style.setProperty('--loud', Math.min(1, ear.level * 7).toFixed(2));
     court.eyes(ball, t);
     if (mode === 'after') {
       if (clock > 0.45) toReplay();
-    } else if (t > Math.max(ball.path.tDead, tb + 1.2)) {
+    } else if (t > Math.max(ball.path.tDead, tb + (ear.on ? 1.75 : 1.2))) {
       $('note').textContent = 'You said nothing.';
       $('live').classList.add('over');
       calls[i] = false;
@@ -470,6 +475,22 @@ function mainPress() {
 }
 
 function wire() {
+  const canHear = Boolean(navigator.mediaDevices?.getUserMedia);
+  $('loud').hidden = !canHear;
+  $('loud').addEventListener('click', async () => {
+    if (mode !== 'start') return;
+    park.start();
+    $('under').textContent = 'It only listens for how loud you are. Nothing’s recorded or sent.';
+    try {
+      await ear.open(park.ctx);
+      park.listening = true;
+    } catch {
+      $('under').textContent = 'No microphone, so it’s the button.';
+      $('loud').hidden = true;
+      return;
+    }
+    $('play').click();
+  });
   $('play').addEventListener('click', () => {
     if (mode !== 'start') return;
     park.start();
@@ -522,6 +543,7 @@ function wire() {
     rz = setTimeout(size, 60);
   });
   document.addEventListener('visibilitychange', () => park.pause(document.hidden));
+  addEventListener('pagehide', () => ear.close());
 }
 
 async function main() {
@@ -550,7 +572,7 @@ async function main() {
   document.body.dataset.drawn = '1';
   requestAnimationFrame(frame);
   window.__IO__ = {
-    court, park, get balls() { return balls; }, get mode() { return mode; }, get t() { return t; }, get i() { return i; }, get calls() { return calls; },
+    court, park, ear, get balls() { return balls; }, get mode() { return mode; }, get t() { return t; }, get i() { return i; }, get calls() { return calls; },
     step, begin, callOut, onward, finishWith(c) { calls = c.slice(); i = balls.length; finish(); },
   };
 }
