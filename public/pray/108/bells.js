@@ -38,6 +38,8 @@ function now(){return Date.now()+OFF;}
 function secs(){return(now()-M.t0)/1000;}
 function midnight(){                                                           // the one we're waiting for, if it's close
   var d=new Date(now()),y=d.getFullYear();if(d.getMonth()===11&&d.getDate()===31&&d.getHours()===23)return+new Date(y+1,0,1);if(d.getMonth()===0&&d.getDate()===1&&d.getHours()===0&&d.getMinutes()<2)return+new Date(y,0,1);return 0;}
+function evening(){                                                            // earlier the same evening. one tap, and it waits for you
+  var d=new Date(now());return d.getMonth()===11&&d.getDate()===31&&d.getHours()>=17&&d.getHours()<23?+new Date(d.getFullYear()+1,0,1):0;}
 function season(){var d=new Date(now()),m=d.getMonth(),a=d.getDate();return(m===11&&a>20)||(m===0&&a<16);}
 
 /* ---------- sound ---------- */
@@ -223,7 +225,7 @@ function sprite(H,a,x,y,w,h,am,o){                                              
   o=o||{};var u=use(G.spr,[x-w/2,y-h,w,h]);gl.uniform1i(u.T,H.u);gl.uniform4f(u.at,a.x/H.W,a.y/H.H,a.w/H.W,a.h/H.H);gl.uniform2f(u.ts,H.W,H.H);gl.uniform3fv(u.am,am);gl.uniform3fv(u.em,o.em||[0,0,0]);gl.uniform1f(u.rw,o.rw===undefined?6:o.rw);gl.uniform1f(u.bend,o.bend||0);gl.uniform1f(u.sd,o.sd||0);gl.uniform3fv(u.sh,o.sh||[0,0,0]);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
 function pile(am,w){var u=use(G.leaf);gl.uniform1i(u.T,4);gl.uniform3fv(u.am,am);leaves(w);}
 function paint(){
-  if(!gl||!G.pond)return;size();var k=L.k,t=M.t,full=[0,0,S[0],S[1]],u,i,gone=0;gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);bind(0,G.mist);bind(2,G.temple);bind(3,G.pond);bind(4,G.leaves);
+  if(!gl||!G.ready)return;size();var k=L.k,t=M.t,full=[0,0,S[0],S[1]],u,i,gone=0;gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);bind(0,G.mist);bind(2,G.temple);bind(3,G.pond);bind(4,G.leaves);
   for(i=0;i<N;i++)if(M.up[i]!==undefined)gone+=ss(0,3,t-M.up[i]);gone/=N;
   var bob=1.5*Math.sin(t*.55),br=.5-.5*Math.cos(6.28319*t/8);M.bob=bob;M.cx=L.fx+4*Math.sin(t*.31);
   var tw=L.temple[1],th=tw*TM.h/TM.w,tx=L.temple[0],ty=L.hz+5-th*TM.by/TM.h,v=t-M.bk;L.rc=[tx+tw*TM.bell[0],L.hz+2];
@@ -279,7 +281,7 @@ function drop(x,y,k){M.drops.push({x:x,y:y,k:k,t:M.t});if(M.drops.length>9)M.dro
 function once(k){if(M.did[k])return false;M.did[k]=1;return true;}
 function count(force){
   var i=Math.max(0,M.ib),a='',b='';if(M.mode==='short')a='';else if(M.T<0){a='';b=M.mode==='live'?'it starts at 11:40':'';}else{a=Math.min(N,i)+' of 108';var s=EV.last-M.T,m=Math.ceil(s/60);b=s<=0?'':(m>1?m+' minutes':s>60?'2 minutes':'a minute')+(M.mode==='live'?' to midnight':' to go');}
-  if(M.mode==='live'&&M.T<0){var w=Math.ceil(-M.T/60);b=w>1?'it starts in '+w+' minutes. you’re early.':'any second now.';}
+  if(M.mode==='live'&&M.T<0){var w=Math.ceil(-M.T/60);b=w>75?'starts at 11:40. leave it open.':w>1?'it starts in '+w+' minutes. you’re early.':'any second now.';}
   if(M.ph==='over')a=b='';if(LAST.a!==a||force){LAST.a=a;if(a||force)$('#nth').textContent=a;}if(LAST.b!==b||force){LAST.b=b;if(b||force)$('#left').textContent=b;}
   $('#nth').classList.toggle('off',!a||!M.num);$('#left').classList.toggle('off',!b||!M.clock);}
 function over(u){
@@ -306,13 +308,15 @@ var lock=null;function awake(on){try{if(!on){if(lock)lock.release();lock=null;}e
    On the night it knows what time it is. The rest of the year you can start when you like. */
 var doorT=0,SAYS=['#h','#sub','#long','#short','#small'].map(function(q){return[$(q),$(q).innerHTML];});
 function door(){
-  var m=midnight();if(M.mode)return;
-  if(m){var T=(now()-m)/1000+(N-1)*GAP,s=Math.ceil(-T/60),n=Math.floor(T/GAP)+1;$('#h').textContent=T<0?'you’re early':n>N?'happy new year':'come in';
+  var m=midnight(),e=m?0:evening();if(M.mode)return;
+  if(e){$('#h').textContent='it’s tonight';$('#sub').textContent='the first bell is at 11:40, and the last one lands at midnight. tap once now, leave this open, and they’ll start by themselves.';
+    $('#long').textContent='wait for midnight';$('#short').hidden=false;$('#small').textContent='Plug your phone in. It keeps time by your clock, and keeps the screen on while it waits.';}
+  else if(m){var T=(now()-m)/1000+(N-1)*GAP,s=Math.ceil(-T/60),n=Math.floor(T/GAP)+1;$('#h').textContent=T<0?'you’re early':n>N?'happy new year':'come in';
     $('#sub').textContent=T<0?(s>1?'the bells start in '+s+' minutes, and the last one lands at midnight.':'the bells are about to start. the last one lands at midnight.'):n>N?'that was the last bell. you can have some of your own, though.':n+(n===1?' bell':' bells')+' so far, '+(N-n)+' to go. the last one lands at midnight.';
     $('#long').textContent=n>N?'twenty minutes':'sit down';$('#short').hidden=n<=N;$('#small').textContent=n>N?'The whole list is further down.':'It keeps time by your clock. Sitting down turns the sound on.';}
   else if(doorT){SAYS.forEach(function(q){q[0].innerHTML=q[1];q[0].hidden=false;});}
-  doorT=m;}
-$('#long').addEventListener('click',function(){var m=midnight();if(m&&now()<m)sit('live',m-(N-1)*GAP*1000);else sit('long',now()+5000);});
+  doorT=m||e;}
+$('#long').addEventListener('click',function(){var m=midnight()||evening();if(m&&now()<m)sit('live',m-(N-1)*GAP*1000);else sit('long',now()+5000);});
 $('#short').addEventListener('click',function(){sit('short',now()+2600);});
 $('#again').addEventListener('click',function(){sit(M.mode==='short'?'short':'long',now()+3000);});
 $('#tune').addEventListener('click',function(){sit('short',now()+2600);});
@@ -328,6 +332,7 @@ function ring(e){                                                               
 cv.addEventListener('pointerdown',function(e){if(e.button||e.pointerType==='touch'&&!A)return;audio();ring(e);});
 cv.addEventListener('click',function(e){if(!A&&audio()){loud(1,.1);ring(e);}});
 cv.addEventListener('contextmenu',function(e){e.preventDefault();});
+['pointerup','keydown'].forEach(function(n){document.addEventListener(n,function(){if(A&&A.c.state!=='running')A.c.resume().then(rewind);},true);}); // after a phone call it needs a touch
 document.addEventListener('visibilitychange',function(){prev=0;if(document.hidden)return;if(A&&A.c.state!=='running')A.c.resume().then(rewind);if(M.mode&&M.ph==='sit'){lock=null;awake(true);}});
 window.addEventListener('resize',function(){if(M.ph){fit(LI);fit(AN);}});
 
@@ -336,7 +341,7 @@ var prev=0,vis=true,slow=0;
 if('IntersectionObserver' in window)new IntersectionObserver(function(e){vis=e[0].isIntersecting;}).observe(stage);
 function pic(u,k,rep){return new Promise(function(ok,no){var i=new Image();i.onload=function(){G[k]=tex(i,rep);ok();};i.onerror=no;i.src=u;});}
 function flat(){gl=null;stage.classList.add('flat');}
-function tick(n){requestAnimationFrame(tick);if(document.hidden)return;if(!prev){prev=n;return;}var dt=(n-prev)/1000;if(dt<.030)return;prev=n;slow=mix(slow,dt,.05);if(slow>.062&&Q>.5&&M.t>3){Q*=.8;slow=.03;L.w=0;}step(Math.min(.12,dt));if(vis)paint();}
+function tick(n){requestAnimationFrame(tick);if(document.hidden)return;if(!prev){prev=n;return;}var dt=(n-prev)/1000;if(dt<(M.mode==='live'&&M.T<-90&&M.t-M.touch>10?.24:.030))return;prev=n;slow=mix(slow,Math.min(dt,M.T<-90?.03:9),.05);if(slow>.062&&Q>.5&&M.t>3){Q*=.8;slow=.03;L.w=0;}step(Math.min(.12,dt));if(vis)paint();}
 setInterval(function(){feed();if(!M.mode)door();},1000);door();
 setTimeout(function(){if(!WAVE)WAVE=bellwave(44100);},900);
 window.__bells={M:M,L:L,step:step,paint:paint,sit:sit,build:build,lay:lay,audio:audio,rewind:rewind,TUNE:TUNE,THINGS:THINGS,ev:function(){return EV;},set:function(e){EV=e;},A:function(){return A;},S:function(){return S;},off:function(x){OFF=x;},life:function(a){LIFE=a;SP=a/9;}};
@@ -344,6 +349,7 @@ try{gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-p
 if(gl){try{
   G.qb=gl.createBuffer();G.lb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,G.qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);attr();
   G.scene=prog(VS,SCENE);G.spr=prog(VS,SPR);G.fog=prog(VS,MIST);G.leaf=prog(VL,LEAF);G.dot=prog(VP,DOT);cv.addEventListener('webglcontextlost',function(e){e.preventDefault();flat();});
-  Promise.all([pic('../moon/media/mist.webp','mist',true),pic('./media/temple.webp','temple'),pic('./media/leaves.webp','leaves'),pic('../moon/media/pond.webp','pond')]).then(function(){requestAnimationFrame(tick);},function(){flat();requestAnimationFrame(tick);});
-}catch(e){console.error(e);flat();requestAnimationFrame(tick);}}else{flat();requestAnimationFrame(tick);}
+  Promise.all([pic('../moon/media/mist.webp','mist',true),pic('./media/temple.webp','temple'),pic('./media/leaves.webp','leaves'),pic('../moon/media/pond.webp','pond')]).then(function(){G.ready=1;stage.classList.add('lit');},flat);
+}catch(e){console.error(e);flat();}}else flat();
+requestAnimationFrame(tick);                                                    // the bells don't wait for the pictures
 })();

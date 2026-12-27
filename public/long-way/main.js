@@ -104,7 +104,7 @@ function updateSoundButton() {
   const on = state.soundUnlocked && !state.soundMuted;
   soundBtn.textContent = on ? 'Sound on' : 'Sound off';
   soundBtn.setAttribute('aria-pressed', String(on));
-  if (state.source === 'nye_live' && state.phase === 'running' && !on) {
+  if (state.source === 'nye_live' && state.phase === 'running' && !on && !state.finaleShown) {
     liveSoundPromptEl.hidden = false;
   } else {
     liveSoundPromptEl.hidden = true;
@@ -112,6 +112,7 @@ function updateSoundButton() {
 }
 
 function enableSoundFromGesture() {
+  void keepScreenAwake();
   audio.unlock();
   state.soundUnlocked = true;
   state.soundMuted = false;
@@ -120,7 +121,8 @@ function enableSoundFromGesture() {
 }
 
 function toggleSound() {
-  if (!state.soundUnlocked) {
+  // A phone call can stop the sound underneath us. Then this button starts it again.
+  if (!state.soundUnlocked || (audio.ctx && audio.ctx.state !== 'running')) {
     enableSoundFromGesture();
   } else {
     state.soundMuted = !state.soundMuted;
@@ -133,6 +135,7 @@ function showFinale() {
   if (state.finaleShown || isFilmMode) return;
   state.finaleShown = true;
   finaleEl.hidden = false;
+  updateSoundButton();
   requestAnimationFrame(() => finaleEl.classList.add('visible'));
 }
 
@@ -231,8 +234,17 @@ function updateNYEUI(cs) {
   if (cs.mode === 'nye_countdown') {
     clockReadoutEl.textContent = `${cs.clockLabel} · starts in ${formatCountdown(cs.secondsUntilStart)}`;
     nyeHintEl.hidden = false;
-    nyeHintEl.textContent = `Starts by itself at 11:58:32 pm (${formatCountdown(cs.secondsUntilStart)}).`;
-    startBtn.textContent = 'Preview now';
+    // In the evening, the one thing you have to do is turn the sound on. No phone will do that by itself.
+    const evening = cs.secondsUntilStart < 5 * 3600;
+    const soundOn = state.soundUnlocked && !state.soundMuted && audio.ctx?.state === 'running';
+    const wait = `Starts by itself at 11:58:32 pm (${formatCountdown(cs.secondsUntilStart)}).`;
+    const words = !evening ? wait
+      : !soundOn ? `${wait} Plug your phone in, turn the sound on, and leave this open.`
+        : wakeRefused ? `${wait} Leave this open, and turn off auto-lock so your phone stays awake.`
+          : `${wait} You’re all set. Leave this open.`;
+    if (nyeHintEl.textContent !== words) nyeHintEl.textContent = words;
+    startBtn.textContent = evening && !soundOn ? 'Turn sound on' : 'Preview now';
+    if (evening) void keepScreenAwake();
   } else if (cs.mode === 'nye_live') {
     const rem = Math.max(0, cs.secondsUntilMidnight);
     clockReadoutEl.textContent = rem > 0.05
@@ -305,7 +317,13 @@ function endPointer(e) {
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 
-startBtn.addEventListener('click', () => startManualRun({ fromGesture: true }));
+startBtn.addEventListener('click', () => {
+  if (startBtn.textContent === 'Turn sound on') {
+    enableSoundFromGesture();
+    return;
+  }
+  startManualRun({ fromGesture: true });
+});
 soundBtn.addEventListener('click', toggleSound);
 liveSoundBtn.addEventListener('click', enableSoundFromGesture);
 againBtn.addEventListener('click', () => startManualRun({ fromGesture: true }));
@@ -367,7 +385,39 @@ window.addEventListener('keydown', (e) => {
 // =============================================================================
 // VISIBILITY & REDUCED MOTION & RESIZE
 // =============================================================================
-let tabHidden = document.hidden;
+var tabHidden = document.hidden;
+
+// Leaving this open only works if the phone doesn't go to sleep first.
+var wakeLock = null;
+var wakeAsked = false;
+var wakeRefused = false;
+async function keepScreenAwake() {
+  if (document.hidden || wakeLock || wakeAsked) return;
+  wakeAsked = true;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeRefused = false;
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch {
+    wakeRefused = true;
+  }
+  // Ask again in a while, or straight away on the next touch.
+  setTimeout(() => { wakeAsked = false; }, 20000);
+}
+
+// Nobody touches it for hours on the night. Don't cook the phone while it waits.
+var lastTouchMs = performance.now();
+for (const type of ['pointerdown', 'keydown']) {
+  window.addEventListener(type, () => {
+    lastTouchMs = performance.now();
+    if (state.soundUnlocked && !state.soundMuted && audio.ctx && audio.ctx.state !== 'running') audio.unlock();
+    if (clock.getState().isNYE) {
+      wakeAsked = false;
+      void keepScreenAwake();
+    }
+  }, { capture: true, passive: true });
+}
+
 document.addEventListener('visibilitychange', () => {
   tabHidden = document.hidden;
   audio.setPaused(tabHidden);
@@ -375,7 +425,12 @@ document.addEventListener('visibilitychange', () => {
     lastRafMs = performance.now();
     // On NYE, snap live runs back to exact wall-clock midnight sync without overriding a manual replay in afterglow
     const cs = clock.getState();
-    if (cs.mode === 'nye_live' || (cs.mode === 'nye_afterglow' && state.source === 'nye_live')) {
+    if (cs.isNYE) {
+      wakeAsked = false;
+      void keepScreenAwake();
+    }
+    // Picked up the phone a few seconds after midnight? You still get the end of it.
+    if (cs.mode === 'nye_live' || (cs.mode === 'nye_afterglow' && (state.source === 'nye_live' || state.phase !== 'running'))) {
       enterLiveNYERun(cs.runTime);
       schedulePrecisionMidnightGong(cs);
     } else if (state.phase === 'running') {
@@ -413,7 +468,7 @@ function step(nowMs) {
   const cs = clock.getState();
 
   // Auto-trigger at 23:58:32.000 on Dec 31!
-  if (cs.mode === 'nye_live' && state.source !== 'nye_live') {
+  if (state.source !== 'nye_live' && (cs.mode === 'nye_live' || (cs.mode === 'nye_afterglow' && state.phase === 'idle'))) {
     enterLiveNYERun(cs.runTime);
   }
   if (state.source === 'nye_live') {
@@ -476,7 +531,10 @@ function step(nowMs) {
   }
 
   updateNYEUI(cs);
-  scheduleFrame();
+  // Waiting for the night to come round: four pictures a second is plenty, until it's nearly time.
+  const waiting = state.phase !== 'running' && cs.mode === 'nye_countdown' && cs.secondsUntilStart > 8 && nowMs - lastTouchMs > 15000;
+  if (waiting) setTimeout(scheduleFrame, 250);
+  else scheduleFrame();
 }
 
 function scheduleFrame() {

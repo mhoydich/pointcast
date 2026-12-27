@@ -112,7 +112,7 @@ export class SpatialFoleyEngine {
       this._applyPose(true);
     }
     this._unlocked = this._needsCatchup = true;
-    if (!this._paused && this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch {} }
+    if (!this._paused && this.ctx.state !== 'running') { try { await this.ctx.resume(); } catch {} } // an iPhone says 'interrupted' after a call
     this._ramp(this._master.gain, this._muted ? 0 : 1, .04);
     return this.ctx.state === 'running';
   }
@@ -138,7 +138,7 @@ export class SpatialFoleyEngine {
     this._paused = Boolean(p);
     if (!this.ctx || !this._unlocked) return;
     if (this._paused && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
-    else if (!this._paused && !this._pausedByPlay && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    else if (!this._paused && !this._pausedByPlay && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   updateListener(pos, fwd, up) {

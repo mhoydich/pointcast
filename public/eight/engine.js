@@ -1776,7 +1776,7 @@
     if (synth) synth.setSoloPart(getSingleActivePart(activePartSet));
     hiddenSuspended = false;
 
-    if (audioCtx.state === "suspended") {
+    if (audioCtx.state !== "running" && audioCtx.state !== "closed") {
       try { await audioCtx.resume(); } catch (_) { /* ignore */ }
     }
 
@@ -1902,12 +1902,20 @@
 
   async function resumeFromVisible() {
     if (!running || !hiddenSuspended || !audioCtx || !synth) return;
+    // Whatever was ringing when the phone went dark is minutes old. Let it go, and join the song where it is now.
+    try { synth.masterGain.disconnect(); } catch (_) { /* ignore */ }
+    synth = createSynth(audioCtx, {
+      practice: practiceMode,
+      volume: 0,
+      soloPart: getSingleActivePart(activePartSet)
+    });
     hiddenSuspended = false;
     try {
-      if (audioCtx.state === "suspended") {
+      if (audioCtx.state !== "running" && audioCtx.state !== "closed") {
         await audioCtx.resume();
       }
     } catch (_) { /* ignore */ }
+    if (!running || hiddenSuspended || timerId) return; // stopped, hidden again, or already started by a tap
     scheduledKeys.clear();
     forceOffsetSnap = true;
     var now = audioCtx.currentTime;
