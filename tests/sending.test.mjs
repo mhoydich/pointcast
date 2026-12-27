@@ -82,6 +82,19 @@ test('more than a hundred things, and our street has a door for every one of the
   const html = await read('hi/index.html'), front = [...html.matchAll(/<li data-for=[^>]+><a href="([^"]+)"/g)].map((m) => m[1]), js = await read('ourstreet/ourstreet.js'); assert.ok(front.length > 100); assert.equal(new Set(front).size, front.length); assert.match(html, /href="\/ourstreet\/"/); assert.ok(front.length <= 3 * Number(js.match(/many=(\d+)/)[1]), 'the street needs another house');
   const doors = js.match(/`([^`]*answers little answers[^`]*)`/)[1].split('|').map((l) => `/${l.trim().split(' ')[0]}/`).filter((l) => l.length > 2); assert.deepEqual([...new Set(doors)].sort(), [...front].sort());
 });
+test('the wall of little painted films: each is there in every language it says, small enough to text, and starts before all of it has arrived', async () => {
+  const ids = {}; assert.ok(isStandaloneStaticRoom('/films/') && isStandaloneStaticRoom('/es/films/'));
+  for (const [lang, page] of [['en', 'films/'], ['es', 'es/films/']]) {
+    const html = await read(`${page}index.html`), wall = [...html.matchAll(/<a [^>]*href="\/films\/([a-z-]+)\.mp4" data-id="([a-z-]+)"(?: data-langs="([a-z -]+)")? aria-label="([^"]+)"><img src="([^"]+)"/g)]; assert.ok(wall.length >= 21); assert.equal(wall.length, html.match(/<li[ >]/g).length); ids[lang] = wall.map((w) => w[2]);
+    const names = JSON.parse(html.match(/data-names="([^"]+)"/)[1].replaceAll('&quot;', '"')); assert.ok(html.includes(`<html lang="${lang}">`) && html.includes(`hreflang="${lang === 'en' ? 'es' : 'en'}"`)); JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+    for (const [, file, id, langs, says, still] of wall) {
+      assert.equal(file, `${id}-${lang}`); assert.match(says, /^.+?[.] .+[.]$/); assert.equal(says, says.toLowerCase()); const all = langs?.split(' ') || [lang]; assert.equal(all[0], lang, id); for (const l of all) assert.ok(names[l], l);
+      for (const l of all) { const film = await readFile(new URL(`../public/films/${id}-${l}.mp4`, import.meta.url)); assert.ok(film.length > 2e5 && film.length < 2 ** 21, `${id}-${l}`); assert.equal(film.toString('latin1', 4, 8), 'ftyp'); assert.ok(film.indexOf('moov') < film.indexOf('mdat'), `${id}-${l}`); }
+      assert.ok((await readFile(new URL(`../public${still}`, import.meta.url))).length < 1.2e5, still);
+    }
+  }
+  assert.deepEqual(ids.en, ids.es); const at = [...(await read('hi/index.html')).match(/data-at="([^"]+)"><a href="\/films\/">/)[1].matchAll(/(?:^|;)([a-z-]+):/g)].map((m) => m[1]); assert.ok(at.length >= 20); assert.equal(new Set(at).size, at.length); for (const id of at) assert.ok(ids.en.includes(id), id);
+});
 test('nothing funny for anybody who has lost somebody, in eight languages, and nobody is taken for sad who only sounds it', async () => {
   const sad = new RegExp((await read('hi/hi.js')).match(/let SAD=\/(.+)\/\n/)[1]), clean = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]+/gu, ' ').trim();
   for (const s of ['just had to put our old dog to sleep', 'our ivf didnt work again', 'she should have been due tomorrow', 'ayer tuvimos que dormir a la perrita', 'pour papa on a enterré son ami hier', 'wir mussten heute seinen hund einschläfern lassen', 'mia sorella sta divorziando', 'a vó dela faleceu', 'mormor dog igår', 'papà è morto ieri', 'opa is overleden', 'die oma ist tot']) assert.match(clean(s), sad, s);
