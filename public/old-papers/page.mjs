@@ -1,4 +1,4 @@
-import { order, orderCost, counter, sample, numbers, share } from './math.mjs';
+import { order, orderCost, counter, sample, numbers, share, weeks } from './math.mjs';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const num = (v, d = 0) => v.toLocaleString('en-US', { maximumFractionDigits: d });
 const usd = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: v < 100 ? 2 : 0 });
@@ -104,5 +104,40 @@ function doFew() {
     dot.setAttribute('visibility', 'visible'); dot.setAttribute('cx', P[i][0]); dot.setAttribute('cy', P[i][1]); $('fr').textContent = i === r.n ? 'All your customers: 100% of sales' : `Your ${num(i)} smallest ${i === 1 ? 'customer brings' : 'customers bring'} in ${pc(r.curve[i][1])} of sales`.replace('Your 1 smallest', 'Your smallest'); };
   S.onpointerleave = () => { dot.setAttribute('visibility', 'hidden'); $('fr').textContent = ''; };
 }
-for (const [f, go] of [['fo', doOrder], ['fc', doCounter], ['fs', doSample], ['ff', doFew]]) { $(f).addEventListener('input', go); $(f).addEventListener('submit', e => e.preventDefault()); go(); }
-let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; doOrder(); doSample(); doFew(); } });
+function doWeeks() {
+  const { good: xs, bad } = numbers($('fk').elements.x.value), S = $('kc'), note = skipped(bad);
+  S.replaceChildren(); S.setAttribute('aria-label', ''); S.onpointermove = S.onpointerleave = null; $('kr').textContent = '';
+  if (xs.length < 6) { $('ka').textContent = 'Put in at least six numbers.'; $('ks').textContent = note.trim(); return; }
+  const r = weeks(xs), last = xs[r.n - 1], big = Math.max(...xs.map(Math.abs)), dp = big >= 100 ? 0 : big >= 10 ? 1 : 2, g = v => num(Math.abs(v) < 10 ** -dp / 2 ? 0 : v, dp).replace('-', '−');
+  if (!r.jump) { $('ka').textContent = `They’re all ${g(last)}.`; $('ks').textContent = 'Nothing has moved, so there’s nothing to explain.' + note; return; }
+  const odd = r.out.includes(r.n - 1), rest = r.out.filter(i => i !== r.n - 1).map(i => i + 1), range = `${g(r.lo)} to ${g(r.hi)}`;
+  $('ka').textContent = odd ? 'Your last week was out of the ordinary.' : 'Your last week was just a week.';
+  let s = odd ? `At ${g(last)} it’s ${last > r.hi ? 'above' : 'below'} your usual range, ${range}. Something probably caused it, so it’s worth finding out what.`
+    : `At ${g(last)} it’s inside your usual range, ${range}. On its own, it’s no reason to change anything.`;
+  if (rest.length) s += rest.length === 1 ? ` Week ${rest[0]} was out of the ordinary${odd ? ' too' : ''}.` : ` ${rest.length} ${odd ? 'other' : 'earlier'} weeks were out of the ordinary, marked in red.`;
+  if (r.run.len >= 8) s += ` Weeks ${r.run.end - r.run.len + 2} to ${r.run.end + 1} were all ${r.run.side > 0 ? 'above' : 'below'} your middle week, so something has probably shifted.`;
+  $('ks').textContent = s + (r.n < 12 ? ` With only ${r.n} numbers, treat this as rough.` : '') + note;
+  const W = fit(S, 270), L = 10, R = W - 10, T = 30, B = 236, pad = (Math.max(r.hi, ...xs) - Math.min(r.lo, ...xs)) * .04, top = Math.max(r.hi, ...xs) + pad, bot = Math.min(r.lo, ...xs) - pad;
+  const x = i => L + i / (r.n - 1) * (R - L), y = v => B - (v - bot) / (top - bot) * (B - T);
+  S.setAttribute('aria-label', `${num(r.n)} weeks in order. Usual range ${range}, average ${g(r.mean)}. ${r.out.length} outside it.`);
+  el(S, 'rect', { x: L, y: y(r.hi), width: R - L, height: y(r.lo) - y(r.hi), fill: '#e9f0e4' });
+  el(S, 'line', { x1: L, x2: R, y1: y(r.mean), y2: y(r.mean), stroke: '#7c8d7e', 'stroke-dasharray': '4 5' });
+  el(S, 'text', { x: L, y: y(r.hi) - 7 }, `Usual high: ${g(r.hi)}`); el(S, 'text', { x: L, y: y(r.lo) + 19 }, `Usual low: ${g(r.lo)}`);
+  const P = xs.map((v, i) => [x(i), y(v)]);
+  el(S, 'path', { d: P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(''), fill: 'none', stroke: '#16241b', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  const small = (R - L) / r.n < 13; P.forEach((p, i) => { const o = r.out.includes(i); if (o || !small || i === r.n - 1) el(S, 'circle', { cx: p[0], cy: p[1], r: o ? 7 : 4.5, fill: o ? '#b8321c' : '#16241b', stroke: '#fbfcf7', 'stroke-width': 2 }); });
+  const dot = el(S, 'circle', { r: 7, fill: 'none', stroke: '#1f55e0', 'stroke-width': 3, visibility: 'hidden' });
+  S.onpointermove = e => { const b = S.getBoundingClientRect(), i = Math.max(0, Math.min(r.n - 1, Math.round(((e.clientX - b.left) / b.width * W - L) / (R - L) * (r.n - 1))));
+    dot.setAttribute('visibility', 'visible'); dot.setAttribute('cx', P[i][0]); dot.setAttribute('cy', P[i][1]); $('kr').textContent = `Week ${i + 1}: ${g(xs[i])}`; };
+  S.onpointerleave = () => { dot.setAttribute('visibility', 'hidden'); $('kr').textContent = ''; };
+}
+for (const [f, go] of [['fo', doOrder], ['fc', doCounter], ['fs', doSample], ['ff', doFew], ['fk', doWeeks]]) { $(f).addEventListener('input', go); $(f).addEventListener('submit', e => e.preventDefault()); go(); }
+let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; doOrder(); doSample(); doFew(); doWeeks(); } });
+for (const box of document.querySelectorAll('main section')) {
+  const b = document.createElement('button'), live = box.querySelector('[aria-live]'); b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy this answer'; live.after(b);
+  b.addEventListener('click', async () => {
+    const text = [box.querySelector('h2').textContent, ...[...live.children].map(p => p.textContent.trim()), `https://pointcast.xyz/old-papers/#${box.id}`].filter(Boolean).join('\n');
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Couldn’t copy. Select the text instead.'; }
+    setTimeout(() => { b.textContent = 'Copy this answer'; }, 2500);
+  });
+}
