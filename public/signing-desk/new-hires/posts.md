@@ -22,8 +22,8 @@ everything on our walls: https://objkt.com/curations/objkt/on-the-office-walls-c
 ## Thank-yous, one a day, each with its own piece
 
 - @iktxyz, for froggo 2204. he came in a top hat and has not explained it.
-- @peakz_tez, for tez dozen 444. he fits right in.
-- @Mr_Dmitry_, for the skeleton with the pig. we have so many questions and we are not going to ask them.
+- @peakz_tez, for tez dozen 444. a schnauzer in a good suit, with a beard made of lawn. he was management by lunch.
+- @Mr_Dmitry_, for the skeleton in the beret, holding a bucket of chicken and one peach. he says that is a balanced lunch. (Made by John Karel. Credit him as well as the seller.)
 
 ## New on the wall, one a day, the artist sold it to us
 
