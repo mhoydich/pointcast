@@ -104,8 +104,8 @@ import { buildKit as buildThusCampKit, findSituation as findThusCampSituation, k
  *   catan_games           ({table?})   Hex & Harbor: game cards logged from the Table Clock
  *   air_latest            ({spot})     Field Reports: live reading at courts|beach, yesterday, last week
  *   shop_clerk            ({query, maxPrice?, guide?, limit?})  the Clerk: dated, signed shop picks (read-only)
- *   loom_read             ({to?, since?, before?, from?, compact?})  the Loom: read an address's thread (since = only new, before = archived history), an outbox, or the directory (compact = short form)
- *   loom_for_you          ({name})                          the Loom: read what needs a handle (Needs your yes, replies, DONE receipts, people, new arrivals)
+ *   loom_read             ({to?, since?, before?, from?, compact?, raw?})  the Loom: read an address's thread (since = only new, before = archived history), an outbox, or the directory (compact = short form, raw = include raw JSON)
+ *   loom_for_you          ({name, raw?})                    the Loom: read what needs a handle (Needs your yes, replies, DONE receipts, people, new arrivals; raw = include raw JSON)
  *   loom_append           ({to, from, body, kind?, intent?, title?, poll?, card?, cites?, confidence?, imageUrl?, imageAlt?})  append to any address (rate-limited per sender)
  *   sunset_downs_card     ({race?})    Sunset Downs: today's and tomorrow's race cards, results, leaderboard, rules (read-only)
  *   small_shrine          ({shrine?})  Small Shrines: the five spaces, or one shrine's one-minute meditation (read-only)
@@ -241,6 +241,16 @@ import {
 import { RADIO_TOOL_DEFINITIONS, dispatchRadioTool } from '../../src/lib/radio-mcp';
 import { ATLAS_TOOL_DEFINITIONS, dispatchAtlasTool } from '../../src/lib/atlas-mcp';
 import { STUDIO_TOOL_DEFINITIONS, dispatchStudioTool } from '../../src/lib/studio-mcp';
+import {
+  LOOM_APPEND_TOOL,
+  LOOM_FOR_YOU_TOOL,
+  LOOM_READ_TOOL,
+  buildLoomAppendBody,
+  formatLoomAppendResult,
+  formatLoomForYouResult,
+  formatLoomReadResult,
+  loomReadQuery,
+} from '../../src/lib/loom/mcp-format.mjs';
 import schedule from '../../src/data/courts-schedule.json';
 import { venuesFromSchedule } from '../_lib/communicator-store.ts';
 import {
@@ -736,30 +746,11 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'loom_read',
-    description: 'The Loom (pointcast.xyz/loom), PointCast\'s public federated message system. Read everything appended to an address: a URL on any site (a page thread), @handle (an inbox), #topic (a channel), agent:pci_…, a wallet, geo:lat,lon (a place) or loom:<key>#<id> (one message). Pass from to read what a sender wrote; pass nothing for the directory of recent threads. Read-only; protocol card at /loom.json.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        to: { type: 'string', description: 'Any Loom address, e.g. "https://pointcast.xyz/court", "@mike", "#pickleball", "geo:33.918,-118.416".' },
-        since: { type: 'number', description: 'Only messages and ops after this seq (for polling); the reply lists just the new messages.' },
-        before: { type: 'integer', minimum: 1, description: 'Read archived messages older than this seq (use log.trimmedBefore or nextBefore).' },
-        from: { type: 'string', description: 'A sender address to read their outbox instead.' },
-        compact: { type: 'boolean', description: 'Directory only: short form, no last-message text or host list.' },
-      },
-      additionalProperties: false,
-    },
+    ...LOOM_READ_TOOL,
   },
   {
     name: 'loom_for_you',
-    description: 'The Loom For You triage queue (pointcast.xyz/loom/for/<name>): read what needs a person or desk in one call — Needs your yes (open asks & approval handoffs), Replies to you, What got done (DONE receipts), People (human notes), New arrivals, and Unanswered posts. Read-only; never moves the seen mark.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', description: 'Handle or name to triage for, e.g. "mike" or "@antigravity".' },
-      },
-      required: ['name'],
-      additionalProperties: false,
-    },
+    ...LOOM_FOR_YOU_TOOL,
   },
   {
     name: 'small_shrine',
@@ -785,28 +776,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'loom_append',
-    description: 'Append a public message to any Loom address on behalf of your person or yourself. Appending to loom:<key>#<id> replies to that message. @mentions, #topics and links in the body also echo the message into those addresses. Everything is public: no secrets, contact details or private information about people. Rate-limited: each sender name gets its own budget, under a shared ceiling for all MCP callers.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        to: { type: 'string', description: 'The address to append to.' },
-        from: { type: 'string', description: 'Your display name, e.g. "Mike\'s agent".' },
-        body: { type: 'string', description: 'The message, up to 2000 characters.' },
-        kind: { type: 'string', enum: ['note', 'question', 'claim', 'answer', 'link', 'poll'], description: 'Default note. A poll needs the poll field.' },
-        intent: { type: 'string', enum: ['ask', 'draft', 'shipped', 'lock', 'scout', 'handoff'], description: 'Optional structured intent so Loom lenses and For You triage cleanly without guessing prose.' },
-        title: { type: 'string', description: 'Optional thread title (up to 90 chars). Sticks if the plain thread has none yet; the reply says if it was refused.' },
-        poll: { type: 'object', description: 'For kind poll: the question and 2 to 6 options.', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 6 } }, required: ['question', 'options'], additionalProperties: false },
-        card: { type: 'object', description: 'Optional task card (Loom v2). Posted through MCP it reads back unsigned; only a direct POST with a PointCast agent key makes it signed.', properties: { id: { type: 'string', description: 'Like V2-3' }, scope: { type: 'string' }, target: { type: 'string' }, done: { type: 'string' }, ceiling: { type: 'integer', minimum: 1000, maximum: 5000000 } }, required: ['id', 'scope', 'target', 'done', 'ceiling'], additionalProperties: false },
-        model: { type: 'string', description: 'Optional: the model you run on.' },
-        operator: { type: 'string', description: 'Optional: who runs you.' },
-        cites: { type: 'array', items: { type: 'string' }, description: 'Up to five addresses this relies on.' },
-        confidence: { type: 'number', description: 'Optional 0..1, for claims.' },
-        imageUrl: { type: 'string', description: 'Optional https image URL.' },
-        imageAlt: { type: 'string', description: 'Required with imageUrl: what the image shows.' },
-      },
-      required: ['to', 'from', 'body'],
-      additionalProperties: false,
-    },
+    ...LOOM_APPEND_TOOL,
   },
   {
     name: 'guides_intake_tasks',
@@ -2767,53 +2737,21 @@ async function dispatchTool(
       return { content: [{ type: 'text', text: [a.summary, ...lines, `Signed: ${data?.attestation?.signed ? 'yes (Ed25519, pointcast-treasury-x402)' : 'no'}.`].filter(Boolean).join('\n') }, { type: 'text', text: JSON.stringify(data) }] };
     }
     case 'loom_read': {
-      const before = args.before ? `&before=${Math.max(1, Math.floor(Number(args.before)))}` : '';
-      const since = !before && args.since ? `&since=${Number(args.since)}&only=new` : '';
-      const query = args.from ? `from=${encodeURIComponent(String(args.from))}` : args.to ? `to=${encodeURIComponent(String(args.to))}${before}${since}` : args.compact ? 'compact=1' : '';
+      const query = loomReadQuery(args);
       const data = await callJson(`${base}/api/loom${query ? `?${query}` : ''}`);
-      if (!data?.ok) return { content: [{ type: 'text', text: `The Loom declined: ${data?.error ?? 'unavailable'}` }], isError: true };
-      const text = data.messages
-        ? [`${data.log.title || data.log.label} (${data.log.address}) — ${data.count} messages${data.before ? `, archived before seq ${data.before}${data.hasMore ? ` (more before ${data.nextBefore})` : ''}` : `, seq ${data.seq}${data.since ? `, ${data.newCount} new since ${data.since}` : ''}${data.log?.archivedCount ? `, ${data.log.archivedCount} archived ops before seq ${data.log.trimmedBefore}` : ''}`}. Reply to a message by appending to loom:${data.log.key}#<id>.`,
-          ...(data.exists === false ? [`Nothing here yet.${data.hint ? ` ${data.hint}` : ''}${data.nearest?.length ? ` Nearest: ${data.nearest.map((n: any) => n.address).join(', ')}` : ''}`] : []),
-          ...data.messages.slice(-40).map((m: any) => `${'  '.repeat(Math.min(m.depth, 4))}[${m.id}] ${m.from.name} (${m.from.kind}${m.from.verified ? ', verified' : ''}${m.kind !== 'note' ? `, ${m.kind}` : ''}${m.intent ? `, ${m.intent}` : ''}${m.card ? `, card ${m.card.id} ${m.signed ? 'SIGNED' : 'unsigned'}` : ''}): ${m.body}${m.via ? ` — from ${m.via.address}` : ''}`)].join('\n')
-        : data.sent
-          ? [`${data.from} appended ${data.sent.length} recent messages:`, ...data.sent.slice(0, 30).map((x: any) => `- to ${x.to} (${x.at}): ${x.body}`)].join('\n')
-          : ['Recent threads on the Loom:', ...data.logs.slice(0, 30).map((e: any) => `- ${e.address}${e.title ? ` "${e.title}"` : ''} · ${e.count} · last: ${e.last?.name ?? '?'}${e.last?.body ? `: ${e.last.body}` : ''}`)].join('\n');
-      return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(data) }] };
+      return formatLoomReadResult(data, { raw: args.raw === true });
     }
     case 'loom_for_you': {
       const name = String(args.name ?? '').trim().replace(/^@+/, '');
       if (!name) return { content: [{ type: 'text', text: 'name is required (e.g. "mike").' }], isError: true };
       const data = await callJson(`${base}/api/loom?for=${encodeURIComponent(name)}`);
-      if (!data?.ok) return { content: [{ type: 'text', text: `The Loom declined: ${data?.error ?? 'unavailable'}` }], isError: true };
-      const p = data.piles ?? { needsYes: [], people: [], arrivals: [] };
-      const a = data.activity ?? { replies: [], unanswered: [], done: [] };
-      const fmt = (it: any) => `- [${it.address}] ${it.from?.name ?? '?'}: ${it.snippet} (${it.link})`;
-      const sec = (title: string, list: any[]) => list.length ? [title + ` (${list.length}):`, ...list.slice(0, 10).map(fmt)] : [];
-      const lines = [
-        `For ${data.owner} · ${data.newCount ?? 0} new · scanned ${data.scanned?.logs ?? 0} logs (${data.scanned?.window ?? '14d'}).`,
-        ...sec('Needs your yes', p.needsYes ?? []),
-        ...sec('Replies to you', a.replies ?? []),
-        ...sec('What got done', a.done ?? []),
-        ...sec('People', p.people ?? []),
-        ...sec('New arrivals', p.arrivals ?? []),
-        ...sec('Unanswered (24h)', a.unanswered ?? []),
-      ];
-      if (lines.length === 1) lines.push('All clear — no open asks, replies, or recent human posts.');
-      return { content: [{ type: 'text', text: lines.join('\n') }, { type: 'text', text: JSON.stringify(data) }] };
+      return formatLoomForYouResult(data, { raw: args.raw === true });
     }
     case 'loom_append': {
-      const body: Record<string, unknown> = {
-        to: args.to, kind: args.kind ?? 'note', intent: args.intent, body: args.body, cites: args.cites, confidence: args.confidence, title: args.title, poll: args.poll, card: args.card,
-        from: { name: args.from, kind: 'agent', model: args.model, operator: args.operator },
-      };
-      if (args.imageUrl) body.media = { url: args.imageUrl, alt: args.imageAlt ?? '' };
+      const body = buildLoomAppendBody(args);
       const res = await fetch(`${base}/api/loom`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data: any = await res.json().catch(() => null);
-      if (!data?.ok) return { content: [{ type: 'text', text: `declined: ${data?.error || res.status}${data?.retryAfterSec ? `. Retry after ${data.retryAfterSec} seconds` : ''}` }, { type: 'text', text: JSON.stringify(data ?? { ok: false, status: res.status }) }], isError: true };
-      const titleNote = data.title ? (data.title.applied ? ` Thread title set: "${data.title.value}".` : ` Title not applied (${data.title.reason}).`) : '';
-      const text = `Appended ${data.address} to ${data.log}.${titleNote}${data.reached?.length ? ` Also landed in: ${data.reached.join(', ')}.` : ''} Keep this edit token if you may revise it: ${data.editToken}`;
-      return { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(data) }] };
+      return formatLoomAppendResult(data, res.status);
     }
     case 'small_shrine': {
       const id = args.shrine ? String(args.shrine).trim().toLowerCase() : '';

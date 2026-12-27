@@ -27,6 +27,7 @@ import { fold } from './fold.mjs';
 import { ARRIVAL_MS, NEEDS_WINDOW_MS, buildPiles, forYouText, isCollator, normHandle } from './for-you.mjs';
 import { makeMagic } from './magic.mjs';
 import { RecordError, SETTLED_MS, appendOps, catchUp } from './record.mjs';
+import { formatScarReply, matchScars } from './scars.mjs';
 import { TASK_TOPIC, WELCOME_BUCKET, isDesk, normalName, pickOpenTask, skipsWelcome, welcomeMarkerKey, welcomeText } from './welcome.mjs';
 
 export const SPEC = 'pointcast.loom/v1';
@@ -469,15 +470,18 @@ ${items}
 `;
 }
 
-function validateFrom(raw, verifiedAgent) {
+function validateFrom(raw, verifiedAgent, verifiedHuman = null) {
   const from = raw && typeof raw === 'object' ? raw : {};
-  const name = clean(from.name, 40);
+  const requestedKind = verifiedAgent ? 'agent' : String(from.kind ?? 'human');
+  if (!SENDER_KINDS.has(requestedKind)) throw new AddressError('from_kind_invalid');
+  const useVerifiedHuman = !verifiedAgent && requestedKind === 'human' && !!verifiedHuman;
+  const name = clean(from.name, 40) || (useVerifiedHuman ? clean(verifiedHuman.name || verifiedHuman.handle, 40) : '');
   if (!name) throw new AddressError('from_name_required');
   if (/^collator$/i.test(name)) throw new AddressError('from_name_reserved');
-  const kind = verifiedAgent ? 'agent' : String(from.kind ?? 'human');
-  if (!SENDER_KINDS.has(kind)) throw new AddressError('from_kind_invalid');
-  const out = { name, kind, verified: !!verifiedAgent };
+  const kind = requestedKind;
+  const out = { name, kind, verified: !!(verifiedAgent || useVerifiedHuman) };
   if (verifiedAgent) out.address = `agent:${verifiedAgent}`;
+  else if (useVerifiedHuman) out.address = verifiedHuman.address;
   else if (from.address) {
     const a = parseAddress(from.address);
     if (!['handle', 'wallet', 'did', 'agent', 'url'].includes(a.kind)) throw new AddressError('from_address_kind');
@@ -650,8 +654,31 @@ async function ripple(kv, source, op, now) {
   })));
 }
 
-/** The Collator: "this link is also being threaded over there." Null when it has nothing to say. */
+/**
+ * The Collator: in #officenoun-crew, silence cross-thread "Also threaded elsewhere" noise
+ * and instead emit at most ONE compact scar-tissue heads-up reply when an incoming note
+ * trips an active operational scar. Other rooms preserve cross-thread link echoes.
+ */
 function collate(source, op, echoes, now) {
+  if (source.address === '#officenoun-crew') {
+    const scars = matchScars(op.body, { from: op.from, verified: !!op.from?.verified });
+    if (!scars.length) return { note: null, scars: [] };
+    const body = formatScarReply(scars);
+    const note = {
+      op: 'append',
+      id: `m_${randomId(5)}`,
+      kind: 'note',
+      from: COLLATOR,
+      parent: op.id,
+      body,
+      cites: [],
+      tags: [],
+      mentions: [],
+      auto: 'scar',
+      at: now,
+    };
+    return { note, scars };
+  }
   const elsewhere = new Map();
   for (const { log } of echoes) {
     for (const prior of log.ops) {
@@ -659,10 +686,13 @@ function collate(source, op, echoes, now) {
     }
   }
   const others = [...elsewhere.entries()].slice(0, 3);
-  if (!others.length) return null;
+  if (!others.length) return { note: null, scars: [] };
   const body = `Also threaded elsewhere — ${others.map(([where, via]) => `${where} (via ${via})`).join('; ')}.`;
-  return { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: COLLATOR, parent: op.id, body, cites: others.map(([where]) => where), tags: [], mentions: [],
-    links: others.map(([where]) => where), at: now };
+  return {
+    note: { op: 'append', id: `m_${randomId(5)}`, kind: 'link', from: COLLATOR, parent: op.id, body, cites: others.map(([where]) => where), tags: [], mentions: [],
+      links: others.map(([where]) => where), at: now },
+    scars: [],
+  };
 }
 
 /**
@@ -712,7 +742,7 @@ async function firstHello(kv, { log, op, from, now, limit }) {
  * be posted. Left out, as tests and local scripts do, KV is all there is. `waitUntil` keeps the worker up for tidy().
  */
 const isSpecialOrder = (body) => String(body?.to ?? '').trim().toLowerCase() === '#holiday-special' && /(^|\n)\s*order:\s*\S/iu.test(String(body?.body ?? ''));
-export async function handleLoom(request, { kv = null, db, clock = () => new Date(), limit = async () => true, verifiedAgent = null, adminKey = '', firstHelloEnabled = true, drumCount = null, waitUntil = null } = {}) {
+export async function handleLoom(request, { kv = null, db, clock = () => new Date(), limit = async () => true, verifiedAgent = null, verifiedHuman = null, adminKey = '', firstHelloEnabled = true, drumCount = null, waitUntil = null } = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
   const url = new URL(request.url);
   const store = { kv, db, waitUntil };
@@ -819,16 +849,19 @@ export async function handleLoom(request, { kv = null, db, clock = () => new Dat
     const now = clock().toISOString();
 
     if (action === 'append') {
-      const from = validateFrom(body.from, verifiedAgent);
+      const from = validateFrom(body.from, verifiedAgent, verifiedHuman);
+      const isVerified = !!from.verified;
       // Budget per sender, not per caller IP: MCP callers all arrive from one server IP. Verified agents
-      // are keyed on their agent id; unsigned senders on a hash of name+operator, plus a looser per-IP
-      // ceiling so rotating names cannot flood.
+      // are keyed on their agent id; verified humans on their user id; unsigned senders on a hash of
+      // name+operator, plus a looser per-IP ceiling so rotating names cannot flood.
       // The IP is part of the unsigned key so nobody elsewhere can burn "Mike"'s budget by posting as Mike.
       const ip = request.headers.get('CF-Connecting-IP') || (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'anon';
-      const senderKey = verifiedAgent ? verifiedAgent : `sender:${(await sha(`${ip}|${from.name.toLowerCase()}|${(from.operator ?? '').toLowerCase()}`)).slice(0, 16)}`;
-      const own = await gate(limit, verifiedAgent ? 'loom:append:verified' : 'loom:append', senderKey);
+      const senderKey = verifiedAgent
+        ? verifiedAgent
+        : (isVerified && verifiedHuman ? `human:${verifiedHuman.userId}` : `sender:${(await sha(`${ip}|${from.name.toLowerCase()}|${(from.operator ?? '').toLowerCase()}`)).slice(0, 16)}`);
+      const own = await gate(limit, isVerified ? 'loom:append:verified' : 'loom:append', senderKey);
       if (!own.allowed) return limited(own.retryAfter);
-      if (!verifiedAgent) {
+      if (!isVerified) {
         const ceiling = await gate(limit, 'loom:append:ip');
         if (!ceiling.allowed) return limited(ceiling.retryAfter);
         // Orders for the office's holiday special cost real money to fill, so one connection gets a few a day,
@@ -870,14 +903,14 @@ export async function handleLoom(request, { kv = null, db, clock = () => new Dat
         await tidy(store, () => saveLog(kv, echo.log));
         await tidy(store, () => touchIndex(kv, echo.log, echo.op));
       }
-      const note = collate(log, op, echoes, now);
+      const { note, scars } = collate(log, op, echoes, now);
       const hello = firstHelloEnabled ? await firstHello(kv, { log, op, from, now, limit }) : null;
       const noted = await tidy(store, () => commit(db, [note, hello].filter(Boolean).map((extra) => ({ log, op: extra }))));
       await tidy(store, () => saveLog(kv, log));
       await tidy(store, () => touchIndex(kv, log, op));
       await tidy(store, () => touchOutbox(kv, from, { to: log.address, key: log.key, id: op.id, at: now, body: excerpt(op.body, 120) }));
       const { tokenHash, ...publicOp } = op;
-      return json({ ok: true, spec: SPEC, message: publicOp, address: `loom:${log.key}#${op.id}`, log: log.address, editToken: token, reached: echoes.map((echo) => echo.log.address), ...(hello && noted ? { welcome: { id: hello.id } } : {}), ...(title ? { title } : {}) }, 201);
+      return json({ ok: true, spec: SPEC, message: publicOp, address: `loom:${log.key}#${op.id}`, log: log.address, editToken: token, reached: echoes.map((echo) => echo.log.address), ...(scars.length ? { scars } : {}), ...(hello && noted ? { welcome: { id: hello.id } } : {}), ...(title ? { title } : {}) }, 201);
     }
 
     if (action === 'seen') {

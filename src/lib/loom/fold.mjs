@@ -27,16 +27,18 @@ export function fold(ops, { until = Infinity } = {}) {
     if (!op || op.seq > until) continue;
     if (op.op === 'append') {
       if (byId.has(op.id)) continue;
+      const verifiedAgent = op.from?.verified === true && op.from?.kind === 'agent' && String(op.from?.address ?? '').startsWith('agent:');
+      const verifiedHuman = op.from?.verified === true && op.from?.kind === 'human';
       const message = {
         id: op.id, seq: op.seq, at: op.at, from: op.from, kind: op.kind, intent: op.intent ?? null, body: op.body,
         media: op.media ?? null, cites: op.cites ?? [], parent: op.parent ?? null,
         confidence: op.confidence ?? null, via: op.via ?? null, links: op.links ?? null,
         poll: op.poll ? { question: op.poll.question, options: op.poll.options.map((label) => ({ label, votes: 0 })) } : null,
         tags: op.tags ?? [], mentions: op.mentions ?? [], magic: op.magic ?? null,
-        // V2-1/V2-2: signed is the server's word, never the client's: a card counts only when the append
-        // carried a verified PointCast agent key. Every message carries the flag so a runner checks one field.
+        // V2-1/V2-2: signed is the server's word, never the client's. Cards require a verified
+        // PointCast agent key; plain notes also read signed when verified (agent key or human session).
         card: op.card ? { ...op.card } : null,
-        signed: !!(op.card && op.from?.verified === true && op.from?.kind === 'agent' && String(op.from?.address ?? '').startsWith('agent:')),
+        signed: Boolean(op.card ? verifiedAgent : (verifiedAgent || verifiedHuman)),
         edits: 0, editedAt: null, plus: 0, plusBy: [], hidden: false, depth: 0, replies: 0,
       };
       if (message.parent && byId.has(message.parent)) {
