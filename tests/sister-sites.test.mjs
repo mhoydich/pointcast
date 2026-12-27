@@ -136,4 +136,5 @@ test('the key is only in the steps that need it, never where a site is built', (
   assert.ok(live.indexOf('sister-sites.mjs still') < live.indexOf('--branch=main') && live.indexOf('sister-sites.mjs still') > live.indexOf('--branch=test'), 'a last look at main, right before it goes live');
   const other = readFileSync(new URL('../.github/workflows/cloudflare-pages.yml', import.meta.url), 'utf8');
   assert.ok(flow.includes(WRANGLER) && other.includes(WRANGLER), 'one version of wrangler everywhere');
+  assert.match(other, /paths-ignore:\n\s+- 'sister-sites\/\*\*'/, 'a sister site never restarts PointCast\'s own deploy');
 });
