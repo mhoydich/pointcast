@@ -1,0 +1,3 @@
+import fs from 'node:fs'; import {PALETTE,PARTS,STAFF} from '/home/claude/pointcast/functions/_lib/office-day/staff.js';
+export const cast=(i)=>{const [name,ids]=STAFF[i],parts=ids.map(k=>'0x'+PARTS[k]),used=new Set; for(const p of parts){const b=p.slice(2).match(/../g).map(h=>parseInt(h,16)); for(let k=5;k<b.length;k+=2) if(b[k+1]) used.add(b[k+1]);} return {name,palette:Object.fromEntries([...used].sort((a,b)=>a-b).map(k=>[k,'#'+PALETTE[k]])),parts}};
+if(process.argv[2]==='all') fs.writeFileSync('friends.json',JSON.stringify([14,19,56,8,25,35,34,26,58,40].map(cast))); fs.writeFileSync('friend.json',JSON.stringify(cast(+(process.argv[3]||14))));

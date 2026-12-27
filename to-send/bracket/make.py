@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('bracket','For an argument a family or an office can have without anybody getting hurt. Eight things go in, potatoes to begin with, and one comes out, seven taps later. Everybody in the chat does their own before they see anybody else’s, signs it, and sends the link back. Links that cross are put together, up to twelve of them. Then the page says who agreed with whom, and which match split the table. A badger in a sash presides. He never says that a winner is good, only that it won, and he keeps it to himself when only one person voted for something. The answers are in the link and on that phone and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'")])

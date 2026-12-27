@@ -1,0 +1,476 @@
+January 31 reached the lease on February 28, then repeated its first line through March 2. Count from the actual anniversary, still by the reader’s local calendar.
+<<<<
+function period(x,date){
+ if(urgent(x))return 0
+ let [y,m,d]=x[4].split('-').map(Number),n=age(x,date)
+ let month=Date.UTC(y,m,min(d,new Date(Date.UTC(y,m+1,0)).getUTCDate()))/86400000
+ return serial(date)>=month?5:n>=14?4:n>=7?3:n>=3?2:n>=1?1:0
+====
+function anniversary(x,months){
+ let [y,m,d]=x[4].split('-').map(Number)
+ let target=m-1+months,last=new Date(Date.UTC(y,target+1,0)).getUTCDate()
+ return Date.UTC(y,target,min(d,last))/86400000-serial(x[4])
+}
+function period(x,date){
+ if(urgent(x))return 0
+ let n=age(x,date)
+ return n>=anniversary(x,1)?5:n>=14?4:n>=7?3:n>=3?2:n>=1?1:0
+>>>>
+With three mug lines, every third day buried the same one. Let all three through, and give the first birthday its own line, including February 29.
+<<<<
+ if(s===3&&n%3===1)return mugLines[k]
+ let a=sayings[s]
+ return a[(k+max(0,n-[0,1,3,7,14,30][s]))%a.length]
+====
+ if(s===3&&(n-7)%4===0)return mugLines[k]
+ if(s===5&&n===anniversary(x,12))return 'a year today. we put a candle in the toast.'
+ let a=sayings[s],start=s===5?anniversary(x,1):[0,1,3,7,14][s]
+ return a[(k+max(0,n-start))%a.length]
+>>>>
+A phone in Auckland can legitimately send tomorrow’s date to Los Angeles. Allow even the 26-hour date-line difference, but don’t accept a lost item from 2199.
+<<<<
+function valid(x){
+====
+const plausible=s=>dateOK(s)&&serial(s)<=serial(today())+2
+function valid(x){
+>>>>
+A pickup reply saying “tonight” needs the date it was written. Validate that date and the plain-note choice, and keep seven-field links working.
+<<<<
+ return Array.isArray(x)&&x.length===7&&x[0]===1&&Number.isInteger(x[1])&&x[1]>=0&&x[1]<=36&&
+ (x[1]===36?word(x[2],36):x[2]==='')&&optional(x[3],24)&&dateOK(x[4])&&
+====
+ return Array.isArray(x)&&x[0]===1&&Number.isInteger(x[1])&&x[1]>=0&&x[1]<=36&&
+ (x.length===7||((x[7]===0||x[7]===1)&&(x.length===8||x.length===9&&x[5]===1&&plausible(x[8])&&serial(x[8])+2>=serial(x[4]))))&&
+ (x[1]===36?word(x[2],36):x[2]==='')&&optional(x[3],24)&&plausible(x[4])&&
+>>>>
+A coat, a charger or a child’s bear might be needed tonight. Let the sender decide that without having to know the word list.
+<<<<
+<div id="picks" class="shelf"></div>
+====
+<div id="picks" class="shelf"></div>
+<label id="tone"><input type="checkbox" id="plain">just a note, no story</label>
+>>>>
+The general input rule makes a checkbox as wide as the phone. Give the whole label a thumb-sized target.
+<<<<
+.find button{margin-top:4px;padding:6px 9px}
+====
+.find button{margin-top:4px;padding:6px 9px}
+#tone{display:flex;align-items:center;gap:9px;min-height:46px;cursor:pointer}
+#plain{width:22px;height:22px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--green)}
+>>>>
+“약”, “دواء” and “nebulizer” all got the comic story. Default unfamiliar tags to a plain note. Keep recognized essentials plain even on an old link.
+<<<<
+ critical=k=>k===13||k>=28&&k<=34,
+ urgent=x=>critical(x[1])||x[1]===36&&important.test(norm(x[2]).replace(/\b(lentes|gafas|anteojos) de sol\b/g,'')),
+====
+ critical=k=>k===13||k>=28&&k<=34,
+ essential=x=>critical(x[1])||x[1]===36&&(/약|دواء|nebuliz|nebulis/u.test(x[2].toLowerCase())||important.test(norm(x[2]).replace(/\b(lentes|gafas|anteojos) de sol\b/g,''))),
+ urgent=x=>essential(x)||x[7]===1||x[1]===36&&x[7]!==0,
+>>>>
+“Insulin” became “medicine”, “gloves” became one glove and “pan” became a casserole dish. Use aliases for suggestions. Only an actual shelf label should select itself.
+<<<<
+function entry(){
+ let s=clean(W.value),i=selected??(bag?36:exact.get(norm(s))??36)
+ return [1,i,i===36?s:'',clean(N.value),Y.value,0,'']
+====
+const plainBox=$('#plain')
+let preference=null,follow=true
+plainBox.onchange=()=>{preference=plainBox.checked;update()}
+function entry(){
+ let s=clean(W.value),i=selected??(bag?36:items.indexOf(s.toLowerCase()))
+ if(i<0)i=36
+ let x=[1,i,i===36?s:'',clean(N.value),Y.value,0,'']
+ x.push(+(essential(x)||(preference??(i===36))))
+ return x
+>>>>
+A cleared search sent an umbrella. Keep the sample visible on arrival, but require a real choice to send, save or film.
+<<<<
+ if(x[1]===36&&!word(x[2],36))return [W,'write up to 36 letters on the tag.']
+====
+ if(!clean(W.value))return [W,'choose an item or write its name.']
+ if(x[1]===36&&!word(x[2],36))return [W,'write up to 36 letters on the tag.']
+>>>>
+Clearing the field should also clear the selected thumbnail. Start a new custom tag quietly even if the previous one had a story.
+<<<<
+ if(!W.value){selected=0;bag=false}
+ else selected=null
+====
+ if(!W.value)bag=false
+ selected=null
+ if(preference===false)preference=null
+>>>>
+When somebody chooses the paper bag, keep the words they just typed. An empty tag can take focus without an error.
+<<<<
+  if(i===36&&!tagged){W.value='';W.placeholder=items[36];bag=true;selected=null;W.focus()}
+  else if(tagged){selected=null;bag=true}
+  else{selected=i;W.value=items[i];bag=false}
+  update();picks();if(i===36&&!tagged)set('#error','')
+====
+  if(preference===false&&!tagged)preference=null
+  if(i===36){
+   if(!tagged&&selected!==null)W.value=''
+   W.placeholder=items[36];bag=true;selected=null
+   if(!tagged)W.focus()
+  }else{selected=i;W.value=items[i];bag=false}
+  update();picks()
+>>>>
+The empty-field warning belongs on an attempted send. Associate each warning with the field that needs attention.
+<<<<
+ forget();set('#error',err?err[1]:'')
+ if(err){
+  if(check)err[0].focus()
+====
+ forget()
+ for(let field of [W,N,Y]){
+  field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby')
+ }
+ let report=err&&(check||err[0]!==W||clean(W.value))
+ set('#error',report?err[1]:'')
+ if(report){
+  err[0].setAttribute('aria-invalid','true')
+  err[0].setAttribute('aria-describedby','error')
+ }
+ if(err){
+  if(check)err[0].focus()
+>>>>
+A passport should never offer a comic version, a permanent home or a trip through the mail. Show the link disclosure before somebody sends a pickup time, too.
+<<<<
+ hide('#hint',!!source||plain);hide('#note',!!source)
+ hide('aside',plain);hide('#sound',plain)
+====
+ plainBox.checked=plain;hide('#tone',essential(x))
+ hide('#hint',!!source||plain);hide('#note',!!source?.[5])
+ hide('#keep',plain);hide('#post',essential(x))
+ hide('aside',plain);hide('#sound',plain)
+>>>>
+Keep the reply date separate from the date the item was found. Carry the sender’s tone through every reply.
+<<<<
+ let x=[...source.slice(0,5),r,when]
+====
+ let x=[...source.slice(0,5),r,when,+urgent(source)]
+ if(r===1)x.push(today())
+>>>>
+The pickup time must still make sense in a saved picture a month later. Give the date the space the suitcase joke occupied, and keep older “keep it” replies intelligible.
+<<<<
+ if(r)return [replies[r],x[6]?iso(x[6]):'',urgent(x)?'':endings[r]].filter(Boolean).join('\n')
+====
+ if(r){
+  let reply=r===3&&urgent(x)?'keep it':replies[r]
+  let written=x[8]?fill('written on {date}',{date:stamp(x[8])}):''
+  return [reply,written,x[6]?iso(x[6]):'',urgent(x)||written?'':endings[r]].filter(Boolean).join('\n')
+ }
+>>>>
+Format both dates as calendar dates. Neither should move when the reader crosses the date line.
+<<<<
+function display(x){
+====
+const stamp=s=>new Date(s+'T12:00Z').toLocaleDateString(es?'es-MX':'en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
+function display(x){
+>>>>
+The sender might have the wrong person. Ask before assuming ownership, especially when one of the answers is “that isn’t mine”.
+<<<<
+ set('#left',source?fill('left here on {date}',{date:new Date(x[4]+'T12:00Z').toLocaleDateString(es?'es-MX':'en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})}):'')
+ set('h1',r?'a reply':title)
+====
+ set('#left',source?fill('left here on {date}',{date:stamp(x[4])}):'')
+ set('h1',r?'a reply':source||plain?'is this yours?':title)
+>>>>
+The old line told the owner what “they” might need today, even a year later. Offer to arrange the return.
+<<<<
+ urgentLine='this one looks like they’d want it today.',
+====
+ urgentLine='let’s work out how to get it back to you.',
+>>>>
+Keep the same question on a saved card. A picture can travel quite a way from the conversation it started in.
+<<<<
+ card(g,x,period(x,date),age(x,date),2.2,x[5]?'a reply':title)
+====
+ card(g,x,period(x,date),age(x,date),2.2,x[5]?'a reply':'is this yours?')
+>>>>
+A serious video should ask the same question and stay still. A frozen phone shouldn’t be a sight gag.
+<<<<
+ if(urgent(x))return card(g,x,0,0,t,title)
+====
+ if(urgent(x))return card(g,x,0,0,0,'is this yours?')
+>>>>
+The medicine still grew legs, blinked and swung its feet. Give a plain note a plain drawing in the same room.
+<<<<
+function door(k,str,t,r){
+====
+function door(k,str,t,r,plain){
+>>>>
+Leave the item on the seat. Use the ordinary phone drawing when the tag already explains the freezer.
+<<<<
+ bird(430,345,.94,t,r===4?E(t/1.2):0,.35)
+ guest(k,188,188,1.13,t,0,str)
+====
+ bird(430,345,.94,plain?0:t,!plain&&r===4?E(t/1.2):0,.35)
+ if(plain){
+  if(k===13)k=34
+  at(188,255-fit[k][1]*1.1,0,1.1);object(k,str);pop()
+ }else guest(k,188,188,1.13,t,0,str)
+>>>>
+Pass the sender’s choice through to the drawing, including on replies and pictures.
+<<<<
+ if(urgent(x)||r===4||!r&&!s)door(k,str,t,r)
+====
+ if(urgent(x)||r===4||!r&&!s)door(k,str,t,r,urgent(x))
+>>>>
+A plain card is still. Stop after its first paint instead of redrawing the same 1.4 million pixels for five seconds.
+<<<<
+ if(elapsed<5.4&&!calm.matches)raf=requestAnimationFrame(tick)
+====
+ if(elapsed<5.4&&!calm.matches&&!urgent(data))raf=requestAnimationFrame(tick)
+>>>>
+The accessible text repeats the packing joke and omits the suitcase. Describe the picture once and let the caption do the talking.
+<<<<
+ C.setAttribute('aria-label',[name(x),plain||!r?stages[s]:endings[r],r===4?'':keeper].join(' '))
+====
+ let view=plain?'on a chair beside a magpie.':!r?stages[s]:['','beside a little suitcase.','beside a parcel tied with a bow.','on the sofa under three hearts.',stages[0]][r]
+ C.setAttribute('aria-label',[iso(name(x)),view,plain?'':keeper].filter(Boolean).join(' '))
+>>>>
+Every letter of a name rewrites an atomic live region. Announce changes only on the receiving end.
+<<<<
+ set('#tag',tag(x));set('#caption',caption(x,s,n))
+====
+ $('#story').setAttribute('aria-live',source?'polite':'off')
+ set('#tag',tag(x));set('#caption',caption(x,s,n))
+>>>>
+An open large-print copy stayed on the chair after the room had moved to breakfast. Keep one reading order, without repeating the item.
+<<<<
+$('#big').onclick=()=>G.bigger([tag(data),$('#left').textContent,C.getAttribute('aria-label'),$('#caption').textContent].join('\n\n'))
+====
+function reading(){
+ return [tag(data),$('#left').textContent,$('#caption').textContent].filter(Boolean).join('\n\n')
+}
+$('#big').onclick=()=>{rollover();G.bigger(reading())}
+>>>>
+Update an open large-print copy in place, without moving the reader’s focus.
+<<<<
+ if(ac)hush()
+ restart()
+====
+ if($('#bigger[open]'))set('#giftWords',reading())
+ if(ac)hush()
+ restart()
+>>>>
+Midnight invalidates today’s picture. It needn’t take away a copy button, a prepared movie or a pickup reply.
+<<<<
+function forget(){
+ I.replaceChildren();B.hidden=true;B.value='';file=photo=null
+ F.textContent=video;set('#save',picture)
+ if(url)URL.revokeObjectURL(url)
+====
+function forget(){
+ I.replaceChildren();B.hidden=true;B.value='';file=null
+ F.textContent=video;clearPicture()
+}
+function clearPicture(){
+ photo=null;set('#save',picture)
+ if(url)URL.revokeObjectURL(url)
+>>>>
+A fresh maker left open overnight still offered yesterday. Advance the untouched default, preserve an intentional date and redraw received links by the reader’s clock.
+<<<<
+ if(day!==date&&!job){
+  if(!source){Y.max=day;update()}
+  else{let x=data;forget();display(x)}
+ }
+====
+ if(!source)Y.max=day
+ if(day!==date&&!job){
+  clearPicture()
+  if(!source&&follow){
+   Y.value=day
+   if(selected===0&&!clean(W.value))display([1,0,'','',day,0,''])
+   else update()
+  }else display(data)
+ }
+>>>>
+Pin a date once somebody picks it, including a deliberate choice of today.
+<<<<
+Y.oninput=()=>update()
+Y.onchange=()=>update()
+====
+Y.oninput=Y.onchange=()=>{follow=false;update()}
+>>>>
+Pin the date when the first item or name is entered. A draft made before midnight must still refer to that evening.
+<<<<
+ if(source||job)return false
+ let x=entry(),err=issue(x)
+====
+ if(source||job)return false
+ if(follow){
+  Y.max=Y.value=today()
+  if(clean(W.value)||clean(N.value))follow=false
+ }
+ let x=entry(),err=issue(x)
+>>>>
+Reset the date and tone preferences on a new visit. Avoid carrying a previous card’s choices into another history entry.
+<<<<
+  W.value=N.value='';Y.max=Y.value=today();selected=0;bag=false
+====
+  preference=null;follow=true
+  W.value=N.value='';Y.max=Y.value=today();selected=0;bag=false
+>>>>
+If midnight comes during PNG encoding, the data array can still be the very same object. Check the date too.
+<<<<
+  if(x!==data||job)return
+====
+  if(x!==data||d!==date||d!==today()||job)return
+>>>>
+At 390 with text doubled, “paraguas” broke in two. Choose columns by available letter space, including on the narrow side of landscape.
+<<<<
+#picks{grid-template-columns:repeat(4,minmax(0,1fr))}
+====
+#picks{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.4rem),1fr))}
+>>>>
+At 320 the narrow-screen rule still forced two large-text labels into half a row. Let the same sizing rule work there.
+<<<<
+@media(max-width:359px){#picks{grid-template-columns:repeat(2,minmax(0,1fr))}.find
+====
+@media(max-width:359px){.find
+>>>>
+Four equal-height buttons let the longest reply dictate the height of every row. Give long replies a full line at large text sizes.
+<<<<
+#answers{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px}
+====
+#answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.4rem),1fr));gap:8px}
+>>>>
+The keyboard can leave less room than a sticky title and one input. Let the pickup heading scroll away and keep focused cupboard choices clear of it.
+<<<<
+#store{scroll-padding-top:5rem}
+====
+#pickup .row{position:static}
+#store{scroll-padding-top:5rem}
+@media(max-height:460px),(max-width:359px){
+ #store .row{position:static}
+ #store{scroll-padding-top:12px}
+}
+>>>>
+Associate the pickup error with its field. A long note should be easy to correct above the keyboard.
+<<<<
+<label>when? · 40 letters<input id="date" dir="auto" placeholder="thursday after lunch" autocomplete="off"></label>
+====
+<label>when? · 40 letters<input id="date" dir="auto" placeholder="thursday after lunch" autocomplete="off" aria-describedby="oops"></label>
+>>>>
+Clear a stale warning when typing resumes. Refit the pickup box when reopening it after a rotation.
+<<<<
+$('#coming').onclick=()=>{set('#oops','');P.showModal();$('#date').focus()}
+====
+$('#date').oninput=()=>set('#oops','')
+$('#coming').onclick=()=>{
+ set('#oops','');P.style.removeProperty('--vh');P.style.removeProperty('--vt')
+ P.showModal();P.scrollTop=0;$('#date').focus()
+}
+>>>>
+The first sound check ends at 850 ms. A call after that can strand “stop sound” indefinitely. Offer a fresh tap on interruption.
+<<<<
+  a.resume().catch(fail)
+====
+  a.onstatechange=()=>{if(a.state==='interrupted'||a.state==='closed')fail()}
+  a.resume().catch(fail)
+>>>>
+In touch Chromium, cancel left the form disabled while the video helper was stalled. Let a tap or a phone lock interrupt preparation too.
+<<<<
+  let m=await support
+  if(!urgent(x))try{score=track(x);if((await m.canFilm({...spec,sound:score})).ok)sound=score}catch{}
+  await document.fonts?.ready
+====
+  let cancelled=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
+  let wait=p=>Promise.race([p,cancelled])
+  let m=await wait(support)
+  if(signal.aborted)return
+  if(!urgent(x))try{
+   score=track(x)
+   if((await wait(m.canFilm({...spec,sound:score})))?.ok)sound=score
+  }catch{}
+  await wait(document.fonts?.ready)
+>>>>
+The silent encoder probe can stall in exactly the same way, including on a plain card.
+<<<<
+  if(!sound&&!(await m.canFilm({...spec,sound:false})).ok)throw 0
+====
+  if(!sound&&!(await wait(m.canFilm({...spec,sound:false})))?.ok)throw 0
+>>>>
+Give Spanish readers the same choice of tone, the pickup date and the picture descriptions. Keep “hoy” for the anniversary that really is today.
+<<<<
+this one looks like they’d want it today.|esto seguro les hace falta hoy.
+====
+just a note, no story|solo el aviso, sin cuento
+choose an item or write its name.|elige algo o escribe qué es.
+is this yours?|¿esto es tuyo?
+let’s work out how to get it back to you.|nos ponemos de acuerdo para devolvértelo.
+written on {date}|mensaje del {date}
+keep it|te lo puedes quedar
+on a chair beside a magpie.|en una silla junto a una urraca.
+beside a little suitcase.|junto a una maletita.
+beside a parcel tied with a bow.|junto a un paquete con un moño.
+on the sofa under three hearts.|en el sofá, bajo tres corazones.
+a year today. we put a candle in the toast.|hoy cumple un año. le pusimos una velita al pan tostado.
+>>>>
+The Spanish magpie knows how everyone takes their tea. “Hasta el mío” loses the person who’s speaking.
+<<<<
+it knows how everybody takes their tea. even me.|ya sabe cómo tomamos el té. hasta el mío.
+====
+it knows how everybody takes their tea. even me.|ya sabe cómo nos gusta el té. hasta a mí.
+>>>>
+“Post it” means by mail. “Mándalo” could equally mean sending another picture in the chat.
+<<<<
+post it|mándalo
+====
+post it|por correo
+>>>>
+“Write the day” excludes someone coming in ten minutes. Leave room for an immediate pickup.
+<<<<
+ if(!word(s,40)){set('#oops','write the day in up to 40 letters.');$('#date').focus();return}
+====
+ if(!word(s,40)){set('#oops','say when in up to 40 letters.');$('#date').focus();return}
+>>>>
+Match the Spanish pickup prompt to the English one.
+<<<<
+write the day in up to 40 letters.|escribe el día en 40 letras o menos.
+====
+say when in up to 40 letters.|dime cuándo en 40 letras o menos.
+>>>>
+The shared preview can arrive before anyone opens the link. Don’t tell a stranger it’s theirs or announce that their passport has joined the family.
+<<<<
+something of yours is here|aquí hay algo tuyo
+it’s been taken in. the magpie will explain.|ya es de la casa. que te lo explique la urraca.
+====
+is this yours?|¿esto es tuyo?
+take a look and let me know.|échale un vistazo y me dices.
+>>>>
+Even the sign in the chat preview should leave room for “that isn’t mine”.
+<<<<
+ write('you left',1,-33,73,247,wine,true,700)
+ write('this here.',0,48,79,328,wine,true,700);pop()
+====
+ write('is this',1,-33,73,247,wine,true,700)
+ write('yours?',0,48,79,328,wine,true,700);pop()
+>>>>
+Break the Spanish question where it fits the two painted lines.
+<<<<
+you left|dejaste
+this here.|esto aquí.
+====
+is this|¿esto
+yours?|es tuyo?
+>>>>
+Read the same sign aloud in both languages.
+<<<<
+a red umbrella with little feet sits beside a magpie and a sign that reads “you left this here.”|un paraguas rojo con piecitos junto a una urraca y un letrero que dice «dejaste esto aquí».
+====
+a red umbrella with little feet sits beside a magpie and a sign that reads “is this yours?”|un paraguas rojo con piecitos junto a una urraca y un letrero que dice «¿esto es tuyo?».
+>>>>
+Let the magpie be the one mildly inconvenienced. Nobody has to feel bad for leaving something behind.
+<<<<
+  "it’s fine. it asked about you once.",
+====
+  "it’s fine. it got the chair. i’m standing.",
+>>>>
+Keep the same joke in Spanish.
+<<<<
+it’s fine. it asked about you once.|está bien. preguntó por ti una vez.
+====
+it’s fine. it got the chair. i’m standing.|está bien. le tocó la silla. yo sigo de pie.
+>>>>

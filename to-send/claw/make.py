@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('claw','a claw machine, by text','A claw machine in a laundromat at eleven at night, by text message. Somebody fills it with five soft toys and ties a note to one of them with a ribbon. They slide the claw over it, let go, and try again if it slips, because every try’s free and a fair catch is never dropped. The toy goes on a shelf that travels with the link, up to eight, and they send the machine back filled for somebody else. The words are in the link and nowhere else',
+ 'A claw machine at night. The claw has a small brown bear with a red ribbon, and a rabbit, a cross potato, a fish in a sweater and a small yellow moon look on.',
+ {'':('a claw machine, by text','five soft toys. one of them’s got a note tied to it.'),'you/':('there’s something in the claw machine for you','it’s the one with the ribbon. every try’s free.')})

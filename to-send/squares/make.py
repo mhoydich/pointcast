@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('squares','A hundred squares for a big game, for a family or an office, refereed by a guinea pig in a striped shirt who doesn’t follow the game. Everybody taps squares and puts a name on them; replies that crossed are combined, and nobody is thrown away to make room. When the names are in, the numbers 0 to 9 are shuffled once across and once down on the starter’s phone, and after each quarter somebody enters the score and the square lights up. The prizes are whatever the starter writes, a wing, the good chair, control of the remote. There’s no league, no team and no money anywhere in it. The board is in the link and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),
+  ('sound:withAudio?soundtrack():null','sound:withAudio?louder(soundtrack(),2.2):null'),
+  ('function soundtrack(){','const louder=(b,k)=>{for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\nfunction soundtrack(){')])

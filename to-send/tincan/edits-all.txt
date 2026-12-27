@@ -1,0 +1,1023 @@
+body · A screen reader can navigate to the help link beside the tape. Keep the live region mounted even when it has no text.
+<<<<
+<a id="awake" hidden="" href="/awake/"></a>
+====
+<div role="status" aria-atomic="true"><a id="awake" hidden="" href="/awake/"></a></div>
+>>>>
+
+body · Keep the can’s touch area tied to the illustration when the tape wraps underneath it.
+<<<<
+<canvas id="art" width="1000" height="850" role="img" aria-label="two tin cans and a string."></canvas>
+<button id="tin" type="button"></button>
+====
+<div id="picture">
+<canvas id="art" width="1000" height="850" role="img" aria-label="two tin cans and a string."></canvas>
+<button id="tin" type="button"></button>
+</div>
+>>>>
+
+body · Keep validation and the optional line for listening without sound associated with the tape field.
+<<<<
+<textarea id="tape" rows="2" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off">
+====
+<textarea id="tape" rows="2" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" aria-describedby="note">
+>>>>
+
+CSS · At double text size the tape grew to 229 pixels at 320 wide, moving the invisible button down off the can. Anchor it to the picture alone.
+<<<<
+#tin{position:absolute;inset:24% 0 30% 52%;
+====
+#picture{position:relative}
+#tin{position:absolute;inset:24% 0 30% 52%;
+>>>>
+
+CSS · Leave a clear touch area for holding the can. A swipe starting on the rest of the picture can still scroll the page.
+<<<<
+.solo #tin{inset:20% 16% 28%;cursor:pointer}
+====
+.solo #tin{inset:20% 16% 28%;cursor:pointer;touch-action:none}
+>>>>
+
+CSS · Keep the tape readable on both sides of the large-type threshold, even when a single grapheme is taller than the usual line.
+<<<<
+#yard.long #strip{position:relative;display:block;left:auto;bottom:auto;margin:-10% auto 0}
+====
+#yard.long #strip{position:relative;display:block;left:auto;bottom:auto;margin:-6% auto 0}
+#giftWords{overflow-wrap:anywhere}
+#bigger[open]{overflow:auto}
+#bigger[open] button{background:#fff8e8;color:var(--green)}
+#awake,#note,#tap,#cancel{scroll-margin-block:12px}
+>>>>
+
+script · At both 44.1 and 48 kHz, testing lag 12 kept all 84 synthetic frames at 640–690 Hz per rate from dropping an octave. They reach the existing 611 Hz ceiling. The 100–630 Hz sweep encoded identically and every frame still takes six characters.
+<<<<
+  for(let j=12;j<=152;j++)q[j]=.68*corr(x,at,j)+.32*corr(z,at,j)
+  for(let j=13;j<152;j++)if(q[j]>.22&&q[j]>q[j-1]&&q[j]>=q[j+1]){
+====
+  for(let j=11;j<=152;j++)q[j]=.68*corr(x,at,j)+.32*corr(z,at,j)
+  for(let j=12;j<152;j++)if(q[j]>.22&&q[j]>q[j-1]&&q[j]>=q[j+1]){
+>>>>
+
+script · A nonfinite input poisons the recursive filters for the rest of a take. Replace only invalid samples before the first filter.
+<<<<
+for(let k=max(0,h-i);k<min(a.length,x.length-i+h);k++)y[j]+=a[k]*x[i+k-h]
+====
+for(let k=max(0,h-i);k<min(a.length,x.length-i+h);k++){
+   const sample=x[i+k-h]
+   if(Number.isFinite(sample))y[j]+=a[k]*sample
+  }
+>>>>
+
+script · Wipe the worker’s raw and resampled buffers on both paths, including an encoder exception.
+<<<<
+  const y=down(x,rate)
+  self.postMessage([encode(y),y.length])
+  self.close()
+====
+  let y
+  try{
+   y=down(x,rate)
+   self.postMessage([encode(y),y.length])
+  }finally{x.fill(0);y?.fill(0);self.close()}
+>>>>
+
+script · A valid-looking substitution can change a vowel or the tape without touching the end marker. Check the whole new packet before synthesis. Existing versions remain readable but cannot prove the original content.
+<<<<
+function parse(v){
+ if(!Array.isArray(v)||v.length!==8)throw 0
+ let [ver,l,k,len,tape,prev,q,data]=v
+====
+// CRC-32 detects accidental edits. The link is still public to its holders.
+function checksum(v){
+ const fields=v.slice();fields[2]=0
+ let c=-1
+ for(const b of new TextEncoder().encode(JSON.stringify(fields))){
+  c^=b
+  for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)
+ }
+ return (c^-1)>>>0
+}
+function expand(v){
+ if(v.length!==5||![3,4].includes(v[0]))throw 0
+ const [version,n,crc,s,data]=v
+ if(!Number.isInteger(n)||n<0||n>=40001*16||!Number.isInteger(crc)||crc<0||crc>4294967295)throw 0
+ return [version-2,(n>>1)&1,(n>>2)&3,n>>4,s,'',!!(n&1),data]
+}
+function parse(v){
+ if(!Array.isArray(v))throw 0
+ if(v.length===5){
+  const a=expand(v)
+  if(v[2]!==checksum(v))throw 0
+  v=a
+ }
+ if(v.length!==8)throw 0
+ let [ver,l,k,len,tape,prev,q,data]=v
+>>>>
+
+script · Pack the length, kind, language and quiet bit together. This leaves room for a checksum and 60 separate four-byte emoji with five seconds of voice under the 2,000-character limit.
+<<<<
+function url(x){
+ let prev=x.prev
+ let packed
+ const link=(v,a,b)=>location.origin+'/tincan/you/#'+G.write([v,x.l,x.k,x.len,a,b,x.q,x.data])
+ for(;;){
+  let s=link(1,x.tape,prev)
+  if(s.length>=2000){
+   packed??=foldTape(x.tape)
+   s=link(2,packed,foldTape(prev))
+  }
+  if(s.length<2000){x.prev=prev;return s}
+  if(G.letters(prev).length<2)throw 0
+  prev=cut(prev,G.letters(prev).length-1)
+ }
+}
+====
+function url(x){
+ const flags=x.len*16+x.k*4+x.l*2+Number(x.q)
+ for(const ver of [3,4]){
+  const v=[ver,flags,0,ver===3?x.tape:foldTape(x.tape),x.data]
+  v[2]=checksum(v)
+  const s=location.origin+'/tincan/you/#'+G.write(v)
+  if(s.length<2000)return s
+ }
+ throw 0
+}
+>>>>
+
+script · Losing just one letter of the end marker discarded an intact voice. Check complete payloads even when the marker is cut. For a genuine prefix, require the entire header and keep only complete frames or events. A prefix cannot verify the missing tail.
+<<<<
+ let b=h.slice(3).replace(/-/g,'+').replace(/_/g,'/')
+ if(b.length%4===1)b=b.slice(0,-1)
+ const s=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)))
+ const start=s.match(/^\[[12],[01],[0-3],\d+,"(?:[^"\\]|\\.)*","(?:[^"\\]|\\.)*",(?:true|false),/)
+ if(!start)throw 0
+ const v=JSON.parse(start[0]+'""]'),tail=s.slice(start[0].length)
+ if(v[2]===3)return parse(v)
+ if(v[3]<1||v[3]>40000)throw 0
+ if(v[2]!==0){
+  const complete=tail.match(/^\[(?:\[\d+,\d+,\d+\],)*\[\d+,\d+,\d+\]/)
+  if(!complete)throw 0
+  v[7]=JSON.parse(complete[0]+']')
+  v[3]=min(v[3],8*max(...v[7].map(([ms,d])=>ms+d)))
+  return parse(v)
+ }
+ if(tail[0]!=='"')throw 0
+ const data=tail.slice(1).split('"')[0]
+ const n=min(Math.ceil(v[3]/200),floor(data.length/6))
+ if(!n)throw 0
+ v[3]=min(v[3],200*n);v[7]=data.slice(0,6*n)
+ return parse(v)
+}
+====
+ function decode(body){
+  let b=body.replace(/-/g,'+').replace(/_/g,'/')
+  if(b.length%4===1)b=b.slice(0,-1)
+  return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)))
+ }
+ const body=h.slice(3)
+ const shorter=body.replace(/_(?:e|en)?$/,'')
+ if(shorter!==body){
+  let full
+  try{full=JSON.parse(decode(shorter))}catch{}
+  if(full)return parse(full)
+ }
+ const s=decode(body)
+ let full
+ try{full=JSON.parse(s)}catch{}
+ if(full)return parse(full)
+ const start=s.match(/^\[[34],\d{1,6},\d{1,10},"(?:[^"\\]|\\.)*",/)||
+  s.match(/^\[[12],[01],[0-3],\d{1,5},"(?:[^"\\]|\\.)*","(?:[^"\\]|\\.)*",(?:true|false),/)
+ if(!start)throw 0
+ const header=JSON.parse(start[0]+'""]'),tail=s.slice(start[0].length)
+ const v=header.length===5?expand(header):header.slice()
+ if(v[2]===3)return parse(header)
+ if(v[3]<1||v[3]>40000)throw 0
+ if(v[2]!==0){
+  const complete=tail.match(/^\[(?:\[\d+,\d+,\d+\],)*\[\d+,\d+,\d+\]/)
+  if(!complete)throw 0
+  v[7]=JSON.parse(complete[0]+']')
+  if(tail===complete[0]+']'){
+   header[header.length-1]=v[7]
+   return parse(header)
+  }
+  if(!/^,?(?:\[(?:\d+(?:,\d*(?:,\d*)?)?)?)?$/.test(tail.slice(complete[0].length)))throw 0
+  const end=8*max(...v[7].map(([ms,d])=>ms+d))
+  if(end>v[3])throw 0
+  v[3]=end
+  return parse(v)
+ }
+ if(tail[0]!=='"')throw 0
+ const data=tail.slice(1).replace(/"$/,'')
+ const expected=6*Math.ceil(v[3]/200)
+ if(data.length>expected||data.includes('"')||tail.endsWith('"')&&data.length!==expected)throw 0
+ if(data.length===expected){
+  header[header.length-1]=data
+  return parse(header)
+ }
+ const n=floor(data.length/6)
+ if(!n)throw 0
+ v[3]=200*n;v[7]=data.slice(0,6*n)
+ return parse(v)
+}
+>>>>
+
+script · A twelve-letter excerpt can cut a name or turn a sentence into a different message. Keep the incoming words on this screen only.
+<<<<
+ const prev=example?'':cut(inbox.tape,12)
+====
+ const prev=''
+>>>>
+
+script · An incoming message can be useful while replying. Show it whole and isolate its direction locally. Older links still display their existing excerpt.
+<<<<
+ const tape=active?.tape||'',prev=active?.prev||''
+====
+ const tape=active?.tape||'',prev=page==='make'&&!example?inbox.tape:active?.prev||''
+>>>>
+
+script · A language switch can change the length of a nearly full link. Keep the take editable if it no longer fits.
+<<<<
+ G.send(url(draft),{info:I,box:B})
+====
+ let link
+ try{link=url(draft)}catch{set('#status',L('short'));return}
+ G.send(link,{info:I,box:B})
+>>>>
+
+script · Labels can contain invisible characters only. Treat those as blank, while leaving real joined emoji, Arabic and Korean intact.
+<<<<
+const cut=(s,n)=>G.letters(s).slice(0,n).join('').trim()
+// 0 voice, 1 knocks, 2 hummed notes, 3 tape. A reply copies at most a dozen letters.
+====
+const legible=s=>/[^\p{C}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s)
+const tapeText=()=>{
+ const s=clean(T.value.slice(0,3001))
+ return legible(s)?s:''
+}
+// 0 voice, 1 knocks, 2 hummed notes, 3 tape. Older links may have an echo.
+>>>>
+
+script · A blank tape is fine with a sound. A tape-only link should have something to read.
+<<<<
+  if(!tape||len||data!=='')throw 0
+====
+  if(!legible(tape)||len||data!=='')throw 0
+>>>>
+
+script · Bound a pasted recipe before expensive segmentation. Preserve the take so the sender can shorten the tape.
+<<<<
+ const tape=clean(T.value)
+ if(G.letters(tape).length>60||tape.length>1300)return formError('long',k,len,data)
+====
+ const tape=tapeText()
+ if(T.value.length>3000||tape.length>1300||G.letters(tape).length>60)return formError('long',k,len,data)
+>>>>
+
+script · A scan is enough to put the knocks away in either language. Preserve “I’ll” before stripping apostrophes so “I’ll call” does not become “ill”.
+<<<<
+ const t=plain(s).replace(/\b(?:dying to see
+====
+ const t=plain(s.replace(/\bi[’']ll\b/gi,'i will')).replace(/\b(?:dying to see
+>>>>
+
+script · Cover results as people write them on a tape, including a scan, a biopsy and a hospital test.
+<<<<
+return unsafe(s)||/\b(?:bad news|its bad
+====
+return unsafe(s)||/\b(?:scan|scans|mri|biops\w*|test results|results came back|analisis|resonancia|tomografia|tac|ecografia|ultrasonido|escaner|estudios|resultados|bad news|its bad
+>>>>
+
+script · “Ya no puedo más” left the knock button up. Handle common contractions, danger at home and a blocked exit. Keep the rest of an uncertain sentence available for the safety check.
+<<<<
+ const t=plain(s).replace(/\bno estoy segur[oa] (?:de|si|que)\b/g,' ')
+====
+ const t=plain(s.replace(/\p{Cf}/gu,'')).replace(/\bno estoy segur[oa] (?:de|si|que)\b/g,' ')
+ if(/\b(?:ya no (?:puedo|aguanto|doy|soporto)|no (?:puedo|aguanto|doy|soporto) (?:ya )?(?:mas|con esto|seguir asi)|no (?:me )?(?:quiero|kiero|qro|puedo) (?:volver|regresar|ir a casa|estar aqui|seguir viviendo)|no me (?:deja\w*|permite\w*) (?:salir|ir|irme|volver|escapar)|me (?:encerro|tiene encerrad[oa]|pego|golpe\w*|lastim\w*|amenazo|volvio a pegar|va a matar|quiero morir)|hacerme dano|quitarme la vida|no se si estoy a salvo)\b/.test(t))return true
+ if(/\b(?:(?:won ?t|wouldn ?t|doesn ?t|don ?t|will not|does not|will never) let me (?:go|out|leave|escape)|(?:can ?t|cannot) (?:do this|go on|keep doing this|take (?:it|this) any ?more|leave|stay safe|go back)|(?:don ?t|do not) (?:feel safe|want to (?:be here|go back|go home|live))|i need help|im scared of|afraid to go back|nobody would (?:even )?notice|hitting me|he hurt me|she hurt me)\b/.test(t))return true
+>>>>
+
+script · A sender can choose quiet without explaining it on the tape. Carry that choice into the immediate reply, even if the incoming tape is blank.
+<<<<
+const hard=()=>$('#quiet').checked||gentle(T.value)||gentle(inbox?.tape||'')&&!example
+====
+const hard=()=>$('#quiet').checked||gentle(tapeText())||!example&&!!inbox?.q
+>>>>
+
+script · Keep help reachable on the writer’s side and leave the recording controls stable while permission is pending.
+<<<<
+ const v=page==='make'?T.value:active?.tape||''
+====
+ const v=page==='make'?tapeText():active?.tape||''
+>>>>
+
+script · When an edited tape goes quiet, retire the knock or tune explicitly. Otherwise “keep this take” silently changes it into a tape-only message.
+<<<<
+ if(page==='make'){
+  visible('#knock',!q);visible('#hum',!q)
+  visible('#silent',!!clean(T.value))
+ }
+====
+ if(page==='make'&&!session&&!work){
+  visible('#knock',!q);visible('#hum',!q)
+  visible('#silent',!!v)
+  if($('#use'))visible('#use',draft.k===0||(!q&&draft.k!==3))
+ }
+>>>>
+
+script · A screen reader should hear a newly available help link without having the tape read back in a live region.
+<<<<
+ visible('#awake',unsafe(v)||unsafe(active?.prev||'')||page==='make'&&!example&&unsafe(inbox?.tape||''))
+====
+ const care=unsafe(v)||unsafe(active?.prev||'')||page==='make'&&!example&&unsafe(inbox?.tape||'')
+ visible('#awake',care)
+ set('#awake',care?L('safe'):'')
+>>>>
+
+script · Set the link text only after the help region is visible.
+<<<<
+set('#plain span',L('plain'));set('#awake',L('safe'))
+====
+set('#plain span',L('plain'))
+>>>>
+
+script · Recheck the tape when only text size or the typeface changes. A viewport resize need not fire.
+<<<<
+function paint(){
+====
+if(window.ResizeObserver){
+ const sizes=new ResizeObserver(strip)
+ sizes.observe(C);sizes.observe($('#strip'))
+}
+function paint(){
+>>>>
+
+script · Make the recording buffers disposable on every exit. Stop the hardware first, even if a disconnect throws, then release the pointer and restore the controls.
+<<<<
+ clearTimeout(s.timer)
+ for(const track of s.stream?.getTracks()||[]){track.onended=null;track.stop()}
+ if(s.node?.port){s.node.port.onmessage=null;s.node.port.close()}
+ if(s.node){s.node.onaudioprocess=null;s.node.disconnect()}
+ s.source?.disconnect();G.close(s.ac)
+====
+ clearTimeout(s.timer)
+ for(const track of s.stream?.getTracks()||[]){
+  track.onended=track.onmute=null
+  try{track.stop()}catch{}
+ }
+ try{if(s.node?.port){s.node.port.onmessage=null;s.node.port.close()}}catch{}
+ if(s.node){
+  s.node.onaudioprocess=s.node.onprocessorerror=null
+  try{s.node.disconnect()}catch{}
+ }
+ try{s.source?.disconnect()}catch{}
+ G.close(s.ac);s.x?.fill(0)
+>>>>
+
+script · A worker blocked by an in-app browser can time out or fail to start. Wipe the input on fallback, cancellation and failure too.
+<<<<
+ const ticket=work={}
+====
+ const ticket=work={wipe:()=>x.fill(0)}
+>>>>
+
+script · Clear the raw buffer on exceptions as well as success.
+<<<<
+ clearTimeout(ticket.timeout);ticket.worker?.terminate();work=null;busy(false);D.disabled=false
+====
+ clearTimeout(ticket.timeout);ticket.worker?.terminate();ticket.wipe();work=null;busy(false);D.disabled=false
+>>>>
+
+script · After a lock or navigation no pending worker should retain the microphone samples.
+<<<<
+if(work){work.worker?.terminate();clearTimeout(work.timeout);work=null;busy(false);D.disabled=false}
+====
+if(work){work.worker?.terminate();clearTimeout(work.timeout);work.wipe();work=null;busy(false);D.disabled=false}
+>>>>
+
+script · Take the used portion before cleanup erases it. Do not offer a zero-frame take, but keep any actual recording of silence.
+<<<<
+ cancelSession()
+ if(!s.start)return resetMake('wait')
+ if(!s.used)return resetMake('none')
+ const x=s.x.slice(0,s.used);s.x.fill(0)
+====
+ const x=s.used?s.x.slice(0,s.used):null
+ cancelSession()
+ if(s.start==null)return resetMake('wait')
+ if(!x||round(x.length*8000/s.rate)<1)return resetMake('none')
+>>>>
+
+script · Make a permission question that never returns cancellable, and keep the stop control visible on a short screen.
+<<<<
+ if(!hold)stop.focus({preventScroll:true})
+ const denied=()=>{if(session===s)resetMake('nomike')}
+====
+ if(!hold){stop.focus({preventScroll:true});stop.scrollIntoView({block:'nearest'})}
+ const denied=()=>{if(session===s)resetMake('nomike')}
+ s.timer=setTimeout(denied,30000)
+>>>>
+
+script · A failed or indefinitely pending worklet load must not hold an open microphone. Fall back to the existing processor when available.
+<<<<
+ const ready=a.audioWorklet?a.audioWorklet.addModule('/tincan/tincan.js').then(()=>true,()=>false):Promise.resolve(false)
+====
+ const ready=Promise.race([
+  Promise.resolve().then(()=>a.audioWorklet?.addModule('/tincan/tincan.js')).then(()=>!!a.audioWorklet,()=>false),
+  new Promise(resolve=>setTimeout(()=>resolve(false),1200))
+ ])
+>>>>
+
+script · A call or headset change can mute a live track without ending it. Stop at that point. Recheck the track and the audio clock after both awaits.
+<<<<
+  if(!track||track.readyState!=='live')throw 0
+  track.onended=()=>{if(session===s)stopMic()}
+  s.timer=setTimeout(denied,4000)
+  await a.resume()
+  const processor=await ready
+  if(s!==session)return
+====
+  if(!track||track.readyState!=='live'||document.hidden)throw 0
+  track.onended=track.onmute=()=>{if(session===s)stopMic()}
+  clearTimeout(s.timer);s.timer=setTimeout(denied,4000)
+  await a.resume()
+  const processor=await ready
+  if(s!==session)return
+  if(track.readyState!=='live'||track.muted||document.hidden||a.state!=='running')throw 0
+>>>>
+
+script · A running context may deliver no input callbacks. Do not say “recording” while the microphone is still silent at the API level. A block of zero-valued samples is valid input.
+<<<<
+   const count=min(data.length,s.x.length-s.used)
+====
+   if(!data.length)return
+   if(s.start==null){
+    clearTimeout(s.timer);s.start=now()
+    s.timer=setTimeout(()=>{if(session===s)stopMic()},5000)
+    stop.textContent=L('stop');D.setAttribute('aria-label',L('stop'))
+    set('#hint',L(s.hold?'live':'liveTap'));update()
+   }
+   const count=min(data.length,s.x.length-s.used)
+>>>>
+
+script · Give a stalled first buffer a short exit and leave the five-second deadline to the first real buffer.
+<<<<
+  clearTimeout(s.timer);s.start=now()
+  s.timer=setTimeout(()=>{if(session===s)stopMic()},5000)
+  a.onstatechange=()=>{if(a.state!=='running'&&s===session)stopMic()}
+  stop.textContent=L('stop');D.setAttribute('aria-label',L('stop'))
+  set('#hint',L(s.hold?'live':'liveTap'))
+  update()
+====
+  clearTimeout(s.timer);s.timer=setTimeout(denied,1500)
+  a.onstatechange=()=>{if(a.state!=='running'&&s===session)stopMic()}
+>>>>
+
+script · Chromium still had a live track after a finger slid off the can at all three sizes. Pointer capture needs a real boundary check.
+<<<<
+ if(d.stopping||solo()||!d.moved)return
+====
+ if(session?.mic&&session.hold){
+  const r=D.getBoundingClientRect()
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){
+   if(session.used)stopMic()
+   else resetMake('wait')
+  }
+  return
+ }
+ if(d.stopping||solo()||!d.moved)return
+>>>>
+
+script · The short-press branch kept recording after release in all three touch tests. A lift ends a hold, even during the permission prompt. The separate record button still toggles.
+<<<<
+  if(now()-d.at>.29)stopMic()
+  else{session.hold=false;if(session.start){set('#hint',L('liveTap'))}}
+====
+  stopMic()
+>>>>
+
+script · Losing capture to a permission prompt used to put the writer back at the start with no instruction. Point to the tap option.
+<<<<
+ if(session?.mic&&session.hold)resetMake()
+====
+ if(session?.mic&&session.hold)resetMake(session.start==null?'wait':'none')
+>>>>
+
+script · A second thumb must cancel a hold without triggering a new one. Also release a hold on focus loss when the phone never delivers pointerup.
+<<<<
+document.addEventListener('pointerdown',e=>{if(drag&&drag.id!==e.pointerId)cancelGesture()},true)
+====
+document.addEventListener('pointerdown',e=>{
+ if(drag&&drag.id!==e.pointerId){
+  cancelGesture()
+  if(e.target===D)e.stopPropagation()
+ }
+},true)
+addEventListener('blur',()=>{
+ if(drag)cancelGesture()
+ else if(session?.mic&&session.start!=null)stopMic()
+})
+>>>>
+
+script · Give a short full pull a chance to play. On touch Safari the release itself may be the first usable audio gesture. Keep a longer pull under the finger’s control.
+<<<<
+ if(u>=.98){d.played=true;pull()}
+====
+ if(u>=.98){d.played=true;d.tightAt=now();pull(true)}
+>>>>
+
+script · A quick full pull previously stopped playback on the very event that started it. Let it latch like a tap. A partial pull stays silent.
+<<<<
+ else if(!d.moved)toggle()
+ else{const ran=!!playback;relax();set('#note',ran?L('end'):'')}
+====
+ else if(!d.moved)toggle()
+ else if(d.played&&playback&&(now()-d.tightAt<.24||!playback.src)){
+  set('#note',L('latched'))
+  playback.resume?.()
+ }else{const ran=!!playback;relax();set('#note',ran?L('end'):'')}
+>>>>
+
+script · Separate a held pull from a button press. “Let go” makes no sense once the finger is already up.
+<<<<
+function pull(){
+====
+function pull(holding=false){
+>>>>
+
+script · Use the right instruction for button, keyboard and touch playback.
+<<<<
+tension=1;playLabel(true);update();set('#note',L('play'))
+====
+tension=1;playLabel(true);update();set('#note',L(holding?'play':'latched'))
+>>>>
+
+script · A phone can report running with a stationary clock or lose audio after the original one-off check. Bound the start, stalls and missing end event to this playback only.
+<<<<
+  a.resume().then(go,fail);go()
+  setTimeout(()=>{if(playback===token&&(!token.src||a.currentTime<=before))fail()},1250)
+====
+  token.resume=()=>{
+   try{a.resume().then(go,fail);go()}catch{fail()}
+  }
+  token.resume()
+  let last=before
+  function checkClock(){
+   if(playback!==token)return
+   if(!token.src||a.currentTime<=last)return fail()
+   if(a.currentTime-token.start>token.src.buffer.duration+.35){
+    relax();set('#note',L('end'));return
+   }
+   last=a.currentTime;token.timer=setTimeout(checkClock,750)
+  }
+  if(playback===token)token.timer=setTimeout(checkClock,1250)
+>>>>
+
+script · The last playback check and source can otherwise hold the previous voice after the string is released.
+<<<<
+ if(old?.src){old.src.onended=null;try{old.src.stop()}catch{}}
+====
+ clearTimeout(old?.timer)
+ if(old?.src){old.src.onended=null;try{old.src.stop();old.src.disconnect()}catch{}}
+>>>>
+
+script · Opening the tape during a pull must also let go of the captured pointer. Otherwise a move behind the dialog can restart the voice.
+<<<<
+ if(job||!active)return
+ relax()
+====
+ if(job||!active)return
+ release();relax()
+>>>>
+
+script · With reduced motion, the recording ring and dragging cans still moved. Use just slack and taut in that mode and leave the recording indicator still.
+<<<<
+ scene(c,pictures,tension,heard(),calm.matches?0:t,solo(),u)
+ if(u>=0||playback?.src&&!calm.matches)raf=requestAnimationFrame(paint)
+====
+ const still=calm.matches
+ scene(c,pictures,still?Number(!!playback):tension,heard(),still?0:t,solo(),still?-1:u)
+ if(!still&&(u>=0||playback?.src))raf=requestAnimationFrame(paint)
+>>>>
+
+script · The center of a hanging cord is round. The old curve lost length as the cans moved apart. Use the actual distance between the knots to keep the length steady as the cans separate.
+<<<<
+ const slack=1-p,points=144
+====
+ const points=144,span=b-x,rise=d-y
+ // A catenary has length squared = rise² + (2a sinh(span/2a))².
+ const length=Math.hypot(672-.96*336*cos(.075)+24,50-.96*336*sin(.075))
+ let bend=0
+ if(span>0&&Math.hypot(span,rise)<length-.01){
+  const ratio=sqrt(length*length-rise*rise)/span
+  let lo=0,hi=6
+  for(let j=0;j<16;j++){
+   const m=(lo+hi)/2
+   if(Math.sinh(m)/m<ratio)lo=m;else hi=m
+  }
+  bend=(lo+hi)/2
+ }
+ const a=bend?span/(2*bend):0
+ const shift=bend?Math.atanh(rise/length):0,coshEnd=Math.cosh(bend+shift)
+>>>>
+
+script · Pin the traveling and reflected voice waves to the two ends. Draw the hanging curve only when the string has slack.
+<<<<
+  const h=1-(Math.cosh((u-.5)*4.2)-1)/(Math.cosh(2.1)-1)
+  c.lineTo(mix(x,b,u),mix(y,d,u)+slack*214*h+q)
+====
+  const base=bend?y+a*(coshEnd-Math.cosh((2*u-1)*bend-shift)):mix(y,d,u)
+  c.lineTo(mix(x,b,u),base+q)
+>>>>
+
+script · Do not let the tab’s back-forward cache bring back an unsent take, a prepared movie or a copy box.
+<<<<
+load()
+const preview=sample(home)
+====
+addEventListener('pagehide',()=>{
+ stopAll()
+ if(draft?.pcm)draft.pcm.fill(0)
+ draft=file=null;T.value='';$('#quiet').checked=false
+ $('#bigger[open]')?.close()
+ if($('#giftWords'))set('#giftWords','')
+ show('read',false)
+})
+load()
+const preview=sample(home)
+>>>>
+
+script · The fallback cans have no visible dent. Give the direction and tell a thumb to hold the string tight.
+<<<<
+hint|pull the dented can to the right, or tap below.|tira de la lata abollada a la derecha o toca el botón.
+====
+hint|slide the can to the right and hold, or tap below.|desliza la lata a la derecha y no la sueltes, o toca el botón.
+>>>>
+
+script · Explain the hold and the separate button before anyone opens the microphone.
+<<<<
+record|hold the can and talk. you have five seconds.|mantén pulsada la lata y habla. tienes cinco segundos.
+====
+record|hold the can to talk, or tap “record”. up to five seconds.|mantén el dedo en la lata para hablar o toca «grabar». hasta cinco segundos.
+>>>>
+
+script · A quick touch on the can should never leave a microphone open. Give assistive technology a genuine start and stop action.
+<<<<
+hold|hold to talk, or tap to start and stop|mantén pulsada la lata o toca para empezar y parar
+====
+hold|hold to talk, or activate to start and stop recording|mantén el dedo para hablar o activa la lata para grabar y parar
+>>>>
+
+script · The shorter label fits beside the other options on a narrow phone and names the control in the permission instructions.
+<<<<
+tap|tap to record|toca y habla
+====
+tap|record|grabar
+>>>>
+
+script · “Terminar” could mean finishing the entire message. Say what stops.
+<<<<
+stop|stop recording|terminar
+====
+stop|stop recording|parar grabación
+>>>>
+
+script · This button cancels a pending request or an unfinished tune. “Volver” does not say that.
+<<<<
+cancel|cancel|volver
+====
+cancel|cancel|cancelar
+>>>>
+
+script · If the first press goes to the permission prompt, explain exactly how to start again without holding a finger down.
+<<<<
+wait|use the record button. wait for “recording.”|toca «toca y habla». espera a que diga «grabando».
+====
+wait|tap “record”. wait for “recording” before you speak.|toca «grabar». espera a que salga «grabando» para hablar.
+>>>>
+
+script · Name both ways through a refusal, including a browser inside a messaging app.
+<<<<
+nomike|the microphone didn’t open. try your browser, or use the tape.|no se abrió el micrófono. prueba en tu navegador o escribe en la cinta.
+====
+nomike|no microphone this time. check microphone access in your browser, or just write on the tape.|no se abrió el micrófono. revisa el permiso en tu navegador o escribe en la cinta.
+>>>>
+
+script · A knock is a small sound. In Spanish “toques” can just mean tapping the screen.
+<<<<
+knock|send some knocks|da unos toques
+====
+knock|send some knocks|dar golpecitos
+>>>>
+
+script · The tune is made by touch. “Hum a tune” sounds like a request for the microphone.
+<<<<
+hum|hum a tune|tararea
+====
+hum|play a tune|tocar una melodía
+>>>>
+
+script · Put the pitch gesture in the instruction. It also works without holding.
+<<<<
+humming|hold the can for a hum. tap higher or lower to change the note.|mantén pulsada la lata. toca más arriba o más abajo para cambiar la nota.
+====
+humming|tap high or low on the can. hold for a longer note.|toca la lata arriba o abajo. deja el dedo para alargar la nota.
+>>>>
+
+script · The button also applies tape edits. Say what happens to the sound.
+<<<<
+use|keep this take|usar esta toma
+====
+use|use this sound|usar este audio
+>>>>
+
+script · A sender has to write the tape themselves. Invite the line a listener without sound would want.
+<<<<
+write|on the tape, for reading without sound · 60 letters|en la cinta, para leer sin sonido · 60 letras
+====
+write|for reading without sound · up to 60 letters on the tape|para leer sin sonido · hasta 60 letras en la cinta
+>>>>
+
+script · Duration alone looks like a caption. Make the absence of a written line explicit.
+<<<<
+spoken|recording · {time} s|grabación · {time} s
+====
+spoken|voice only · {time} s|solo voz · {time} s
+>>>>
+
+script · A held pull and a tap need different ways to stop. Give both instructions in the listener’s language.
+<<<<
+play|the string is tight. let go to stop.|el hilo está tenso. suéltalo para parar.
+====
+play|the string is tight. let go to stop.|el hilo está tenso. suelta para parar.
+latched|tap “stop” to let go.|toca «parar» para soltar el hilo.
+>>>>
+
+script · A key press or short pull can leave playback running hands-free. Give the stop action a literal label.
+<<<<
+drop|let go|suelta
+====
+drop|stop|parar
+>>>>
+
+script · After an audio failure, retry is the actual next action. Avoid quoting a long label.
+<<<<
+sound|tap “pull the string” to try the sound again.|toca «tira del hilo» para volver a probar el sonido.
+====
+sound|no sound? pull the string again.|¿no se oye? vuelve a tirar del hilo.
+>>>>
+
+script · A damaged message may be serious. Identify the sample explicitly so nobody mistakes it for the sender’s voice.
+<<<<
+lost|part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes un ejemplo.
+====
+lost|this link is damaged. what you’ll hear is an example.|el enlace está dañado. lo que vas a oír es un ejemplo.
+>>>>
+
+script · A prefix can be recovered but cannot be checked against the original whole recording. Say so before playback.
+<<<<
+cut|the end of the link is missing. here’s the part that made it.|al enlace le falta el final. aquí tienes lo que llegó.
+====
+cut|the end is missing. here’s what arrived. it may sound different.|falta el final. esto es lo que llegó. puede sonar distinto.
+>>>>
+
+script · Keep the warning once, above Send. “Real voice” could promise fidelity the tin cannot deliver.
+<<<<
+privacy|this is your real voice. anyone with the link can hear it and read the tape.|es tu voz. quien tenga el enlace puede oírla y leer la cinta.
+====
+privacy|your voice is in the link. anyone with it can hear you and read the tape.|tu voz va en el enlace. quien lo tenga puede oírte y leer la cinta.
+>>>>
+
+script · The words are coming from the other can. Let the Spanish sound like something coming down a line.
+<<<<
+before|the other end · {tape}|del otro lado · {tape}
+====
+before|the other end · {tape}|al otro lado · {tape}
+>>>>
+
+script · The recording button can lose focus when the browser removes it after a refusal. Put keyboard users back on the retry control.
+<<<<
+ cancelSession();show('make',false)
+ if(msg)set('#note',L(msg))
+====
+ const retry=$('#actions').contains(document.activeElement)
+ cancelSession();show('make',false)
+ if(msg)set('#note',L(msg))
+ if(retry&&!away)$('#tap').focus()
+>>>>
+
+script · Put the tape-only action by the writing. At 320 pixels the old action appeared below the fold, past the quiet option and the recording controls.
+<<<<
+  button('silent',()=>commit(3,0,''),false,true)
+====
+  $('#silent')?.remove()
+  $('#maker').append(button('silent',()=>commit(3,0,'')))
+>>>>
+
+script · The writing form now contains a button. Lock it along with the other choices while the microphone or worker owns the take.
+<<<<
+document.querySelectorAll('#more button,#actions button')
+====
+document.querySelectorAll('#more button,#actions button,#maker button')
+>>>>
+
+script · On a phone the keyboard can cover a validation error below the tape. Keep the error and retry field together.
+<<<<
+ show('make',false);set('#note',L(key));T.focus()
+====
+ show('make',false);set('#note',L(key));T.focus()
+ requestAnimationFrame(()=>{if(page==='make')$('#note').scrollIntoView({block:'nearest'})})
+>>>>
+
+script · Do not let two simultaneous actions keep a captured can gesture alive under the share sheet or during a film.
+<<<<
+ if(away||job||page!=='review')return
+ relax();clearShare()
+====
+ if(away||job||page!=='review')return
+ release();relax();clearShare()
+>>>>
+
+script · A second finger can also reach the film button. End the gesture before freezing the frame.
+<<<<
+ relax();clearShare()
+ if(file)return share(file)
+====
+ release();relax();clearShare()
+ if(file)return share(file)
+>>>>
+
+script · Keep the reply quiet here without passing a permanent quiet setting down the string. The new tape and its own checkbox decide what travels.
+<<<<
+ const x=parse([1,lang,k,len,tape,prev,hard(),data])
+====
+ const x=parse([1,lang,k,len,tape,prev,$('#quiet').checked,data])
+>>>>
+
+script · When replying to hard news, leave the playful title out of the outgoing movie too.
+<<<<
+x={...draft,images:{...pictures}}
+====
+x={...draft,q:draft.q||hard(),images:{...pictures}}
+>>>>
+
+Spanish · The fallback cans have no visible dent. Give the direction and tell a thumb to hold the string tight.
+<<<<
+pull the dented can to the right, or tap below.|tira de la lata abollada a la derecha o toca el botón.
+====
+slide the can to the right and hold, or tap below.|desliza la lata a la derecha y no la sueltes, o toca el botón.
+>>>>
+
+Spanish · Explain the hold and the separate button before anyone opens the microphone.
+<<<<
+hold the can and talk. you have five seconds.|mantén pulsada la lata y habla. tienes cinco segundos.
+====
+hold the can to talk, or tap “record”. up to five seconds.|mantén el dedo en la lata para hablar o toca «grabar». hasta cinco segundos.
+>>>>
+
+Spanish · A quick touch on the can should never leave a microphone open. Give assistive technology a genuine start and stop action.
+<<<<
+hold to talk, or tap to start and stop|mantén pulsada la lata o toca para empezar y parar
+====
+hold to talk, or activate to start and stop recording|mantén el dedo para hablar o activa la lata para grabar y parar
+>>>>
+
+Spanish · The shorter label fits beside the other options on a narrow phone and names the control in the permission instructions.
+<<<<
+tap to record|toca y habla
+====
+record|grabar
+>>>>
+
+Spanish · “Terminar” could mean finishing the entire message. Say what stops.
+<<<<
+stop recording|terminar
+====
+stop recording|parar grabación
+>>>>
+
+Spanish · This button cancels a pending request or an unfinished tune. “Volver” does not say that.
+<<<<
+cancel|volver
+====
+cancel|cancelar
+>>>>
+
+Spanish · If the first press goes to the permission prompt, explain exactly how to start again without holding a finger down.
+<<<<
+use the record button. wait for “recording.”|toca «toca y habla». espera a que diga «grabando».
+====
+tap “record”. wait for “recording” before you speak.|toca «grabar». espera a que salga «grabando» para hablar.
+>>>>
+
+Spanish · Name both ways through a refusal, including a browser inside a messaging app.
+<<<<
+the microphone didn’t open. try your browser, or use the tape.|no se abrió el micrófono. prueba en tu navegador o escribe en la cinta.
+====
+no microphone this time. check microphone access in your browser, or just write on the tape.|no se abrió el micrófono. revisa el permiso en tu navegador o escribe en la cinta.
+>>>>
+
+Spanish · A knock is a small sound. In Spanish “toques” can just mean tapping the screen.
+<<<<
+send some knocks|da unos toques
+====
+send some knocks|dar golpecitos
+>>>>
+
+Spanish · The tune is made by touch. “Hum a tune” sounds like a request for the microphone.
+<<<<
+hum a tune|tararea
+====
+play a tune|tocar una melodía
+>>>>
+
+Spanish · Put the pitch gesture in the instruction. It also works without holding.
+<<<<
+hold the can for a hum. tap higher or lower to change the note.|mantén pulsada la lata. toca más arriba o más abajo para cambiar la nota.
+====
+tap high or low on the can. hold for a longer note.|toca la lata arriba o abajo. deja el dedo para alargar la nota.
+>>>>
+
+Spanish · The button also applies tape edits. Say what happens to the sound.
+<<<<
+keep this take|usar esta toma
+====
+use this sound|usar este audio
+>>>>
+
+Spanish · A sender has to write the tape themselves. Invite the line a listener without sound would want.
+<<<<
+on the tape, for reading without sound · 60 letters|en la cinta, para leer sin sonido · 60 letras
+====
+for reading without sound · up to 60 letters on the tape|para leer sin sonido · hasta 60 letras en la cinta
+>>>>
+
+Spanish · Duration alone looks like a caption. Make the absence of a written line explicit.
+<<<<
+recording · {time} s|grabación · {time} s
+====
+voice only · {time} s|solo voz · {time} s
+>>>>
+
+Spanish · A held pull and a tap need different ways to stop. Give both instructions in the listener’s language.
+<<<<
+the string is tight. let go to stop.|el hilo está tenso. suéltalo para parar.
+====
+the string is tight. let go to stop.|el hilo está tenso. suelta para parar.
+tap “stop” to let go.|toca «parar» para soltar el hilo.
+>>>>
+
+Spanish · A key press or short pull can leave playback running hands-free. Give the stop action a literal label.
+<<<<
+let go|suelta
+====
+stop|parar
+>>>>
+
+Spanish · After an audio failure, retry is the actual next action. Avoid quoting a long label.
+<<<<
+tap “pull the string” to try the sound again.|toca «tira del hilo» para volver a probar el sonido.
+====
+no sound? pull the string again.|¿no se oye? vuelve a tirar del hilo.
+>>>>
+
+Spanish · A damaged message may be serious. Identify the sample explicitly so nobody mistakes it for the sender’s voice.
+<<<<
+part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes un ejemplo.
+====
+this link is damaged. what you’ll hear is an example.|el enlace está dañado. lo que vas a oír es un ejemplo.
+>>>>
+
+Spanish · A prefix can be recovered but cannot be checked against the original whole recording. Say so before playback.
+<<<<
+the end of the link is missing. here’s the part that made it.|al enlace le falta el final. aquí tienes lo que llegó.
+====
+the end is missing. here’s what arrived. it may sound different.|falta el final. esto es lo que llegó. puede sonar distinto.
+>>>>
+
+Spanish · Keep the warning once, above Send. “Real voice” could promise fidelity the tin cannot deliver.
+<<<<
+this is your real voice. anyone with the link can hear it and read the tape.|es tu voz. quien tenga el enlace puede oírla y leer la cinta.
+====
+your voice is in the link. anyone with it can hear you and read the tape.|tu voz va en el enlace. quien lo tenga puede oírte y leer la cinta.
+>>>>
+
+Spanish · The words are coming from the other can. Let the Spanish sound like something coming down a line.
+<<<<
+the other end · {tape}|del otro lado · {tape}
+====
+the other end · {tape}|al otro lado · {tape}
+>>>>
+
+small print · A tape can travel on its own. Give that recipient a way into the message without promising sound.
+<<<<
+Pull the string to listen. You can answer from your end.|Tira del hilo para escuchar. Puedes contestar desde tu lado.
+====
+Listen or read the tape. You can answer from your end.|Escucha o lee la cinta. Puedes contestar desde tu lado.
+>>>>
+
+small print · The sender supplies the writing. The page does not transcribe a recording.
+<<<<
+a talking card with captions
+====
+voice message with a written note
+>>>>

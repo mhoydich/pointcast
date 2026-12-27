@@ -1,0 +1,196 @@
+Put the night sounds above the thumb, where a child can read them, and keep the same live region for screen readers.
+<<<<
+<canvas id="hall" width="1080" height="1350" role="img" aria-label="a shoe by the door"></canvas>
+<section>
+<div id="bad" role="status"></div>
+<div id="say" role="status" dir="auto"></div>
+<div id="heard" role="status"></div>
+====
+<div id="picture">
+<canvas id="hall" width="1080" height="1350" role="img" aria-label="a shoe by the door"></canvas>
+<div id="heard" role="status"></div>
+</div>
+<section>
+<div id="bad" role="status"></div>
+<div id="say" role="status" dir="auto"></div>
+>>>>
+At 320 with the letters doubled, the picture took nearly the whole screen and left very little room to scroll from. Let it give up some space to the words.
+<<<<
+#hall{width:min(100%,max(210px,80vh - 140px));width:min(100%,max(210px,80dvh - 140px));cursor:pointer;touch-action:pinch-zoom}
+====
+#picture{position:relative;margin:8px auto;width:min(100%,max(210px,80vh - 8.75rem));width:min(100%,max(210px,80dvh - 8.75rem))}
+#hall{width:100%;margin:0;cursor:pointer;touch-action:pinch-zoom}
+>>>>
+At 844 by 390 the words need to stay with the picture on the left. Let them grow and wrap without catching the finger.
+<<<<
+#hall{position:fixed;left:max(2%,env(safe-area-inset-left));top:2%;width:min(42%,75vh);width:min(42%,75dvh);margin:0}
+section{padding-top:9vh}
+}
+#heard{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+====
+#picture{position:fixed;left:max(2%,env(safe-area-inset-left));top:2%;width:min(42%,75vh);width:min(42%,75dvh);margin:0}
+section{padding-top:9vh}
+}
+#heard{position:absolute;top:12%;left:6%;right:6%;line-height:1.2;pointer-events:none;-webkit-user-select:none;user-select:none}
+>>>>
+At 390 I held a simulated thumb down for twenty seconds in Chromium and got twenty seconds of black. An iPhone can report running audio with its ringer off. Let everybody see the clues.
+<<<<
+    let [start,s]=cues[i],left=(cues[i+1]?.[0]??26)-elapsed()
+    describe(s);say('hold the picture to keep your eyes shut. lift to peek.')
+    opt={dark:true,caption:muted||audio?.state!='running'?s:'',fade:calm.matches?1:K(min(elapsed()-start,left)*6)}
+====
+    describe(cues[i][1])
+    say('hold the picture to sleep. lift your finger to peek.')
+    opt={dark:true}
+>>>>
+One early peek can leave the camel staring in complete silence for nearly forty seconds. Five seconds is plenty to get caught. Then let the night carry on by itself.
+<<<<
+  if(t>=deadline||!peek&&elapsed()>=26){
+====
+  if(peek&&t-opened>=5&&t<deadline)return shut()
+  if(t>=deadline||!peek&&elapsed()>=26){
+>>>>
+The muted film goes black for four seconds almost immediately, then again after the camel. I checked all 420 revised frames in Chromium, though its MP4 encoder was unavailable.
+<<<<
+ draw(ctx,a,t<.65?{light:true}:t<4.75?{dark:true}:t<7.25?{k:0}:t<8.9?{dark:true}:{day:true,tilt:K((t-9.55)/.96),caught:0})
+====
+ const caption=t<2.6?'bells getting closer.':t<3.65?'a big breath in.':t<4.13?'click.':'crunch.'
+ draw(ctx,a,t<.65?{light:true}:t<4.75?{dark:true,caption}:t<7.25?{k:0}:t<8.9?{dark:true,caption:'crunch. crunch.'}:{day:true,tilt:K((t-9.55)/.96),caught:0})
+>>>>
+The shared CSS already guards against selection and the iOS callout. Block the long-press menu on the picture too. I could test touch in Chromium but couldn't test the native iPhone or WhatsApp menus.
+<<<<
+C.onpointerdown=e=>{
+====
+C.oncontextmenu=C.onselectstart=e=>e.preventDefault()
+C.onpointerdown=e=>{
+>>>>
+Moving the thumb right off the picture worked. A call taking focus without sending a lift is different. Release the unfinished gesture so the next thumb works and the interruption doesn't count as a peek.
+<<<<
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=e=>{
+ if(e.pointerId!=drag?.p)return
+ const d=drag;drag=null
+ if(e.type!='pointerup'){
+  if(d.id<3)parts[d.id]=d.base
+  if(phase=='day')tip=0
+  return render()
+ }
+====
+function letGo(){
+ if(!drag)return
+ const d=drag;drag=null
+ if(C.hasPointerCapture?.(d.p))C.releasePointerCapture(d.p)
+ if(d.id<3)parts[d.id]=d.base
+ if(phase=='day')tip=0
+ render()
+}
+addEventListener('blur',letGo)
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=e=>{
+ if(e.pointerId!=drag?.p)return
+ if(e.type!='pointerup')return letGo()
+ const d=drag;drag=null
+>>>>
+Putting the page away halfway through tipping the shoe can leave the present hanging in midair on return. Use the same cleanup for a lock or a trip through the back button.
+<<<<
+ if(drag?.id<3)parts[drag.id]=drag.base
+ drag=null
+====
+ letGo()
+>>>>
+With less movement requested, holding the bowl still animated the whole pour and touching the shoe made it jump to the finger.
+<<<<
+  if(drag?.id==2){parts[2]=min(.98,drag.base+(t-drag.time)*.9);run=true}
+  opt={s:E(parts[0]),h:parts[1],w:parts[2],light:true,drag}
+====
+  if(!calm.matches&&drag?.id==2){parts[2]=min(.98,drag.base+(t-drag.time)*.9);run=true}
+  opt={s:E(parts[0]),h:parts[1],w:parts[2],light:true,drag:calm.matches?null:drag}
+>>>>
+The hay still flies across the mat under a moving thumb with less movement on. Let it settle in one go on release, as it does with the button.
+<<<<
+ if(e.pointerId!=drag?.p||phase=='night'||phase=='done')return
+====
+ if(e.pointerId!=drag?.p||calm.matches||phase=='night'||phase=='done')return
+>>>>
+When the first tap has to wake suspended audio, that tap loses its own sound. Queue it on the suspended clock and give the browser its full chance to start before declaring a failure.
+<<<<
+  a.onstatechange=()=>{if(a===audio){if(a.state=='running')play();else fail()}}
+  if(a.state=='running')return play()
+  const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,a.sampleRate);s.connect(bus);s.start()
+  a.resume().then(()=>{if(a===audio)play()},fail)
+  setTimeout(()=>{if(a.state!='running')fail()},900)
+ }catch{hush(true)}
+}
+function fx(id){
+ if(!audio||audio.state!='running')return
+====
+  let started=a.state=='running'
+  a.onstatechange=()=>{
+   if(a!==audio)return
+   if(a.state=='running'){started=true;play()}
+   else if(started||a.state=='closed'||a.state=='interrupted')fail()
+  }
+  if(started)return play()
+  const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,a.sampleRate);s.connect(bus);s.start()
+  a.resume().then(()=>{if(a===audio)play()},fail)
+  setTimeout(()=>{if(a.state!='running')fail()},900)
+ }catch{hush(true)}
+}
+function fx(id){
+ if(!audio||!['running','suspended'].includes(audio.state))return
+>>>>
+A seven-year-old may have to ask what “strew” means. And the moment before the light goes out is the perfect time to let them in on the pretending.
+<<<<
+   say('all ready. the lamp is yours.')
+   add('put out the lamp',lights)
+  }else{
+   say('shoe on the mat. hay and water for the camels. any order.')
+   ;['move shoe','strew hay','pour water'].forEach((s,i)=>{if(parts[i]<1)add(s,()=>job(i))})
+====
+   say('all ready. time to pretend you’re asleep.')
+   add('turn off the lamp',lights)
+  }else{
+   say('shoe on the mat. hay and water for the camels. any order.')
+   ;['move shoe','spread hay','pour water'].forEach((s,i)=>{if(parts[i]<1)add(s,()=>job(i))})
+>>>>
+The sleeve is purple. The cuff is gold. And there are four rings a child can count.
+<<<<
+a gold sleeve. a hand full of rings stops above the shoe.
+====
+a purple sleeve. four rings. a hand stops over your shoe.
+>>>>
+Somebody listening to the page should hear what fell out of the shoe. Give reading the first button and the first focus. The old gold button promises more hay and opens a form.
+<<<<
+  say('tap the paper to read it.')
+  add('put hay out for them',edit,true);add('read it',read);add('again',reset)
+====
+  say('in your shoe, {gift}. tap the paper to read it.'.replace('{gift}',things[gift[1]]))
+  add('read it',read,true);add('make one',edit);add('again',reset)
+>>>>
+Keep an Arabic signature in its own direction in large print and in the accessible description, just as on the paper.
+<<<<
+gift[4]&&'from {name}'.replace('{name}',()=>gift[4])
+====
+gift[4]&&'from {name}'.replace('{name}',()=>'\u2068'+gift[4]+'\u2069')
+>>>>
+Large print ran the Korean note, the Arabic signature and the camel’s reply together into one paragraph. Keep the line breaks.
+<<<<
+#say,#bad,#status{white-space:pre-line;unicode-bidi:plaintext}
+====
+#say,#bad,#status,#bigger p{white-space:pre-line;unicode-bidi:plaintext}
+>>>>
+At 320 with 200% text even “one enormous boot” lost its last letters in the selector. Show the complete choice under the drawing whenever it won't fit.
+<<<<
+function pair(){
+ c=$('#pair').getContext('2d');c.clearRect(0,0,600,196);c.lineCap=c.lineJoin='round'
+====
+const preview=$('#pair'),detail=document.createElement('div')
+detail.setAttribute('aria-hidden','true')
+preview.after(detail)
+if(window.ResizeObserver)new ResizeObserver(pair).observe(S)
+function pair(){
+ c=preview.getContext('2d');c.clearRect(0,0,600,196);c.lineCap=c.lineJoin='round'
+ detail.textContent=[S,O].map(el=>{
+  const style=getComputedStyle(el),label=el.options[el.selectedIndex].text
+  c.font=style.fontSize+' '+style.fontFamily
+  return c.measureText(label).width>el.clientWidth-40?label:''
+ }).filter(Boolean).join(' · ')
+>>>>

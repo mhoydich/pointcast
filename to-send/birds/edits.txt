@@ -1,0 +1,1238 @@
+<<<<
+// Endpoints first, then the furthest bend on any stroke. The preview uses this too.
+function fit(paths,budget){
+ let out=[],heap=[]
+ function gap(i,s,e){
+  let p=paths[i],[x,y]=p[s],[u,v]=p[e],dx=u-x,dy=v-y,best=-1,k
+  for(let j=s+1;j<e;j++){
+   let a=p[j][0]-x,b=p[j][1]-y,t=K((dx*a+dy*b)/(dx*dx+dy*dy||1))
+   let d=(a-t*dx)**2+(b-t*dy)**2
+   if(d>best){k=j;best=d}
+  }
+  if(k)heap.push({i,s,e,k,best})
+ }
+ paths.forEach((p,i)=>{
+  let n=p.length-1
+  out.push(n?[p[0],p[n]]:[p[0]]);gap(i,0,n)
+ })
+ while(heap.length){
+  heap.sort((a,b)=>a.best-b.best)
+  let {i,s,e,k}=heap.pop(),p=paths[i],line=out[i],j=line.indexOf(p[s])+1
+  line.splice(j,0,p[k])
+  if(inkBytes(out).length>budget)line.splice(j,1)
+  else{gap(i,s,k);gap(i,k,e)}
+ }
+ return out
+}
+====
+const sideN=22,bytesN=61
+function sheet(){
+ let a=new Uint8Array(bytesN)
+ for(let layer of ink)for(let i=0;i<bytesN;i++)a[i]|=layer[i]
+ return a
+}
+function dots(a){
+ let p=[]
+ for(let i=0;i<sideN*sideN;i++)if(a[i>>3]&(1<<(i&7)))p.push([i%sideN,floor(i/sideN)])
+ return p
+}
+function compact(a){
+ let flags=Array(8).fill(0),values=[]
+ a.forEach((v,i)=>{if(v){flags[i>>3]|=1<<(i&7);values.push(v)}})
+ return values.length+8<bytesN?[...flags,...values]:Array.from(a)
+}
+function expand(data){
+ let a=new Uint8Array(bytesN)
+ if(data.length===bytesN)a.set(data)
+ else{
+  let j=8
+  for(let i=0;i<bytesN;i++)if(data[i>>3]&(1<<(i&7)))a[i]=data[j++]
+  check(j===data.length)
+ }
+ check(a.some(Boolean)&&a[60]<16)
+ return a
+}
+>>>>
+<<<<
+function body(b){
+ let name=utf(b.name)
+ return [b.type*16+name.length,...name,...(b.type===0?inkBytes(b.paths):b.type===7?utf(b.word):[])]
+}
+====
+function body(b){
+ let name=utf(b.name),type=b.mask?9:b.type
+ let data=b.mask?compact(b.mask):type===0?inkBytes(b.paths):type===7?utf(b.word):[]
+ return [type,name.length,...name,...data]
+}
+>>>>
+<<<<
+function encode(f){
+ let bytes=[43,f.l,...unpack(f.id)]
+ for(let b of f.birds){
+  let a=body(b),v=b.row*64+b.x
+  bytes.push(9+a.length,...unpack(b.id),b.rev,v>>1,(v&1)*128+a[0],...a.slice(1))
+ }
+ return pack([...bytes,255])
+}
+function decode(s){
+ check(typeof s==='string'&&/^[\w-]{28,1488}$/.test(s))
+ let a=unpack(s),i=0,take=n=>{check(n>=0&&i+n<=a.length);return a.slice(i,i+=n)},byte=()=>take(1)[0]
+ function str(n,len){
+  let v=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(new Uint8Array(take(n)))
+  check(good(v,len));return v
+ }
+ check(byte()===43)
+ let l=byte(),id=pack(take(9)),birds=[],last=''
+ check(l<2)
+ while(i<a.length-1){
+  let n=byte(),id=pack(take(6)),rev=byte(),c=byte(),d=byte(),v=c*2+(d>>7),row=floor(v/64),
+   x=v%64,type=(d>>4)&7,m=d&15,h=n-10-m
+  check(id>last&&birds.length<24&&n<=46&&m<=12&&h>=0&&row<5)
+  let b={id,rev,row,x,type,name:str(m,10)}
+  if(!type)b.paths=strokes(take(h))
+  else if(type===7){check(h>0);b.word=str(h,12)}
+  else check(!h)
+  birds.push(b);last=id
+ }
+ let f={l,id,birds}
+ check(birds.length&&byte()===255&&i===a.length&&encode(f)===s)
+ return f
+}
+====
+const alphabet=Array.from({length:94},(_,i)=>String.fromCharCode(33+i)).filter(c=>!['"','\\',String.fromCharCode(96)].includes(c)).join('')
+function dense(bytes){
+ let value=0,n=0,s='.'
+ for(let byte of bytes){
+  value=value*256+byte;n+=8
+  if(n>=13){
+   n-=13
+   let q=value>>n
+   s+=alphabet[floor(q/91)]+alphabet[q%91]
+   value&=(1<<n)-1
+  }
+ }
+ if(n){
+  let q=value<<(13-n)
+  s+=alphabet[floor(q/91)]+alphabet[q%91]
+ }
+ return s
+}
+function binary(s){
+ check(s.length%2===1&&s.length<=3061)
+ let a=[],value=0,n=0
+ for(let i=1;i<s.length;i+=2){
+  let h=alphabet.indexOf(s[i]),l=alphabet.indexOf(s[i+1]),v=h*91+l
+  check(h>=0&&l>=0&&v<8192)
+  value=value*8192+v;n+=13
+  while(n>=8){n-=8;a.push(value>>n);value&=(1<<n)-1}
+ }
+ if(a[a.length-1]===0)a.pop()
+ return a
+}
+function encode(f,legacy=false){
+ let bytes=[legacy?43:44,f.l,...unpack(f.id)]
+ for(let b of f.birds){
+  let [type,m,...data]=body(b),v=b.row*64+b.x
+  if(legacy)bytes.push(10+data.length,...unpack(b.id),b.rev,v>>1,(v&1)*128+type*16+m,...data)
+  else bytes.push(12+data.length,...unpack(b.id),b.rev>>8,b.rev&255,type*2+(v>>8),v&255,m,...data)
+ }
+ bytes.push(255)
+ return legacy?pack(bytes):dense(bytes)
+}
+function decode(s){
+ check(typeof s==='string'&&s.length<=3061)
+ let legacy=s[0]!=='.'
+ if(legacy)check(/^[\w-]{28,1488}$/.test(s))
+ let a=legacy?unpack(s):binary(s),i=0,take=n=>{check(n>=0&&i+n<=a.length);return a.slice(i,i+=n)},byte=()=>take(1)[0]
+ function str(n,len){
+  let v=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(new Uint8Array(take(n)))
+  check(good(v,len));return v
+ }
+ check(byte()===(legacy?43:44))
+ let l=byte(),id=pack(take(9)),birds=[],last=''
+ check(l<2)
+ while(i<a.length-1){
+  let n=byte(),id=pack(take(6)),rev=legacy?byte():byte()*256+byte()
+  let c=byte(),d=byte(),tag=legacy?d:byte(),v=legacy?c*2+(d>>7):(c&1)*256+d
+  let type=legacy?(d>>4)&7:c>>1,m=legacy?d&15:tag,h=n-(legacy?10:12)-m
+  check(id>last&&birds.length<24&&n<=(legacy?46:103)&&m<=(legacy?12:30)&&h>=0&&h<=61&&v<320)
+  check(type<=7||type===9)
+  let b={id,rev,row:floor(v/64),x:v%64,type:type===9?0:type,name:str(m,10)}
+  if(type===9)b.mask=expand(take(h))
+  else if(!type){check(h+m<=36&&m<=12);b.paths=strokes(take(h))}
+  else if(type===7){check(h>0);b.word=str(h,12)}
+  else check(!h)
+  birds.push(b);last=id
+ }
+ let f={l,id,birds}
+ check(birds.length&&byte()===255&&i===a.length&&encode(f,legacy)===s)
+ return f
+}
+>>>>
+<<<<
+return location.origin+'/birds/you/#'+G.write(s)
+====
+let fragment=G.write(s);check(fragment.length<=4096)
+ return location.origin+'/birds/you/#'+fragment
+>>>>
+<<<<
+ let u=new URL(value.trim()),old=location.href
+ check(u.origin===location.origin&&/^\/(?:es\/)?birds\/you\/?$/.test(u.pathname)&&u.hash&&u.hash.length<=4097)
+ try{history.replaceState(history.state,'',u.hash);check(location.hash===u.hash);return decode(G.read())}
+ finally{history.replaceState(history.state,'',old)}
+}
+====
+ let u=new URL(value.trim())
+ check(u.origin===location.origin&&!u.username&&!u.password&&/^\/(?:es\/)?birds\/you(?:\/index\.html|\/)?$/.test(u.pathname)&&u.hash.length<=4097)
+ let s=u.hash.slice(1)
+ for(let i=0;i<2&&s.includes('%');i++)s=decodeURIComponent(s)
+ let m=/^(v2_([\w-]+)_end)(?:[?&](?:utm_\w+|fbclid|gclid|igsh|igshid|twclid)=[\w.%+&=-]*)?[\s.,!?:;)\]}'"’”。，、…»›」』】）〉》،؛؟]*$/.exec(s)
+ check(m)
+ let v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(unpack(m[2]))))
+ check(G.write(v)===m[1])
+ return decode(v)
+}
+>>>>
+<<<<
+  let name=clean(who.value)
+  if(!good(name,10)||size(name)>12){who.focus();err.textContent=L('short');return}
+  draft.name=name;delete draft.paths
+  if(pad){
+   if(!ink.length){err.textContent=L('empty');return}
+   draft.paths=fit(ink,36-size(name))
+  }else if(word){
+   let w=clean(word.value)
+   if(!w||!good(w,12)||size(w)+size(name)>36){word.focus();err.textContent=L(w?'short':'wordLabel');return}
+   draft.word=w
+  }
+====
+  let name=clean(who.value)
+  if(!good(name,10)||size(name)>30){who.focus();err.textContent=L('short');return}
+  draft.name=name;delete draft.paths;delete draft.mask
+  if(pad){
+   let mask=sheet()
+   if(!mask.some(Boolean)){err.textContent=L('empty');return}
+   draft.mask=mask
+  }else if(word){
+   let w=clean(word.value)
+   if(!w||!good(w,12)||size(w)>61){word.focus();err.textContent=L(w?'short':'wordLabel');return}
+   draft.word=w
+  }
+>>>>
+<<<<
+base('draw');draft.type=type
+====
+base('draw');draft.type=type
+ if(type!==7){if(draft.word)draft.savedWord=draft.word;delete draft.word}
+>>>>
+<<<<
+word=input(left,'wordLabel','wordText',draft.word)
+====
+word=input(left,'wordLabel','wordText',draft.word??draft.savedWord??'')
+>>>>
+<<<<
+if(!old||rank(e)>rank(old))m.set(e.id,e)
+====
+if(!old||rank(e)>rank(old)){
+   let {id,rev,x,row,type,name}=e,b={id,rev,x,row,type,name}
+   if(type===7)b.word=e.word
+   else if(!type){if(e.mask)b.mask=e.mask;else b.paths=e.paths}
+   m.set(id,b)
+  }
+>>>>
+<<<<
+ function paintInk(raw=false){
+  err.textContent=''
+  let g=pad.getContext('2d')
+  g.save();style(g);g.clearRect(0,0,620,620)
+  g.translate(16,16);g.scale(19,19)
+  let paths=raw?ink:fit(ink,36-min(12,size(clean(who.value))))
+  for(let path of paths){
+   if(path.length===1)oval(g,...path[0],.74)
+   else line(g,path.flat(),1.2)
+  }
+  g.restore()
+ }
+ if(!pad)return
+ paintInk()
+ function mark(e){
+  let path=ink[ink.length-1],p=point(e,pad).map(v=>round(31*K((620*v-16)/589)))
+  let last=path[path.length-1]
+  if(path.length<2048&&(!last||last[0]!==p[0]||last[1]!==p[1]))path.push(p)
+ }
+ pad.onpointerdown=e=>{
+  if(!touch(e))return
+  if(ink.length>=8){err.textContent=L('full');return}
+  try{pad.setPointerCapture(e.pointerId)}catch{return}
+  pointer={id:e.pointerId,pad};ink.push([]);mark(e);paintInk(true)
+ }
+ pad.onpointermove=e=>{
+  if(pointer?.id!==e.pointerId)return
+  for(let p of e.getCoalescedEvents?.()||[])mark(p)
+  mark(e);paintInk(true)
+ }
+ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+  if(pointer?.id!==e.pointerId)return
+  if(e.type==='pointerup')mark(e)
+  pointer=null;paintInk()
+ }
+}
+====
+ function paintInk(){
+  err.textContent=''
+  let g=pad.getContext('2d')
+  g.save();style(g);g.clearRect(0,0,620,620)
+  let z=620/(sideN+1)
+  g.scale(z,z);g.translate(1,1)
+  g.fill(marks(dots(sheet())))
+  g.restore()
+ }
+ if(!pad)return
+ paintInk()
+ function mark(e,r){
+  let u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
+  if(u<0||u>1||v<0||v>1){pointer.last=null;return}
+  let a=ink[ink.length-1],pos=n=>round(K((n*(sideN+1)-1)/(sideN-1))*(sideN-1))
+  let x=pos(u),y=pos(v),[l,t]=pointer.last||[x,y],n=max(1,abs(x-l),abs(y-t))
+  for(let i=1;i<=n;i++){
+   let k=round(mix(l,x,i/n))+sideN*round(mix(t,y,i/n))
+   a[k>>3]|=1<<(k&7)
+  }
+  pointer.last=[x,y]
+ }
+ pad.onpointerdown=e=>{
+  if(!touch(e))return
+  try{pad.setPointerCapture(e.pointerId)}catch{return}
+  pointer={id:e.pointerId,pad}
+  ink.push(new Uint8Array(bytesN))
+  mark(e,pad.getBoundingClientRect());paintInk()
+ }
+ pad.onpointermove=e=>{
+  if(pointer?.id!==e.pointerId)return
+  let r=pad.getBoundingClientRect()
+  for(let p of e.getCoalescedEvents?.()||[])mark(p,r)
+  mark(e,r);paintInk()
+ }
+ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+  if(pointer?.id!==e.pointerId)return
+  if(e.type==='pointerup')mark(e,pad.getBoundingClientRect())
+  pointer=null;paintInk()
+ }
+}
+>>>>
+<<<<
+  pointer=null;paintInk()
+====
+  pointer=null
+  let layer=ink.pop(),old=sheet()
+  if(layer.some((v,i)=>v&~old[i]))ink.push(layer)
+  paintInk()
+>>>>
+<<<<
+if(!job&&!away&&b.isConnected)fn(b)
+====
+if(!job&&!away&&b.isConnected&&(!pointer||mode!=='draw'&&mode!=='place'))fn(b)
+>>>>
+<<<<
+who.oninput=()=>{draft.name=who.value;if(pad)paintInk()}
+====
+who.oninput=()=>{draft.name=who.value;err.textContent=''}
+ if(word)word.addEventListener('input',()=>{err.textContent=''})
+>>>>
+<<<<
+draw here, up to eight strokes. a dot counts.|dibuja aquí con ocho trazos o menos. un punto cuenta.
+====
+draw here. even a dot gets feet.|dibuja aquí. hasta un punto tiene patas.
+>>>>
+<<<<
+all eight strokes are here. undo to try another.|ya hay ocho trazos. deshaz uno para hacer otro.
+====
+you can also pick a bird or give a word feet.|también puedes elegir un pájaro o ponerle patas a una palabra.
+>>>>
+<<<<
+pad.setAttribute('aria-label',L('pad'))
+====
+pad.setAttribute('role','img');pad.setAttribute('aria-label',L('pad')+' '+L('full'))
+>>>>
+<<<<
+function anatomy(b){
+====
+function marks(points){
+ let path=new Path2D()
+ let seen=new Set(points.map(([x,y])=>y*32+x))
+ let r=.58
+ for(let [x,y] of points){
+  path.moveTo(x+r,y);path.arc(x,y,r,0,T)
+  for(let [u,v] of [[1,0],[0,1],[1,1],[-1,1]]){
+   if(!seen.has((y+v)*32+x+u))continue
+   if(u&&v&&(seen.has(y*32+x+u)||seen.has((y+v)*32+x)))continue
+   let k=r/Math.hypot(u,v),dx=v*k,dy=-u*k
+   path.moveTo(x+dx,y+dy);path.lineTo(x+u+dx,y+v+dy)
+   path.lineTo(x+u-dx,y+v-dy);path.lineTo(x-dx,y-dy);path.closePath()
+  }
+ }
+ return path
+}
+const imprints=new WeakMap()
+function imprint(mask){
+ if(imprints.has(mask))return imprints.get(mask)
+ let pts=dots(mask),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1])
+ let l=min(...xs),r=max(...xs),a=min(...ys),d=max(...ys),w=r-l,h=d-a
+ let seed=mask.reduce((s,v)=>(s*37+v)%997,0)
+ let left=pts.filter(([x,y])=>x<=l+1&&y<a+h*.55).length
+ let right=pts.filter(([x,y])=>x>=r-1&&y<a+h*.55).length
+ let side=left&&(!right||left<right)?-1:1
+ let p={stamp:marks(pts),c:(l+r)/2,d,w,h,m:max(w,h,1),dot:!w&&!h,
+  tip:[side===1?r:l,a+h*.4],side,seed,roundness:(h+3)/(w+h+6)}
+ imprints.set(mask,p)
+ return p
+}
+function anatomy(b){
+ if(b.mask)return imprint(b.mask)
+>>>>
+<<<<
+let paths=b.paths||sketches[b.type-1]||[],points=
+====
+let paths=b.paths||(b.type>=1&&b.type<=6?sketches[b.type-1]:[]),points=
+>>>>
+<<<<
+ let side=tip[0]<c?-1:1,seed=
+====
+ if(b.type>=1&&b.type<=6)tip=[[31,11],[1,12],[31,9],[0,11],[31,14],[30,16]][b.type-1]
+ if(!b.type)tip=[tip[0]<c?l:r,top]
+ let side=tip[0]<c?-1:1,seed=
+>>>>
+<<<<
+ }else if(b.word||dot){
+====
+ }else if(!b.type&&!dot){
+  let s=min(75/(m+1.52),9)
+  g.save();g.scale(s,s);g.translate(-c,-d)
+  if(p.stamp)g.fill(p.stamp)
+  else for(let path of p.paths){
+   if(path.length===1)oval(g,...path[0],.74)
+   else line(g,path.flat(),1.2)
+  }
+  g.restore()
+  if(mouth>.03){
+   let a=(p.w/2+.8)*s+2,j=(ty-d)*s
+   for(let k of [-1,1])line(g,[side*a,j,side*(a+7),j+k*(1+6*mouth)],2.6)
+  }
+ }else if(b.word||dot){
+>>>>
+<<<<
+let a=(dot?16:min(38,g.measureText(b.word).width/2))*side
+====
+let a=(dot?17:41)*side
+>>>>
+<<<<
+a little shorter to fit the link, please.|un poco más corto para que quepa en el enlace.
+====
+try a shorter line. some emoji take more room.|prueba con algo más corto. algunos emojis ocupan más espacio.
+>>>>
+<<<<
+conductor on top of the pole|en la punta del poste
+====
+conductor on top of the pole|en la punta del poste
+trust anyone with the link can move a bird. we trust each other to move just our own.|con el enlace puedes mover cualquier pájaro. confiamos en que cada quien mueva solo el suyo.
+tie if two people move the same bird, the copy with more moves sets its spot. if tied, it sits lower, then farther right.|si mueven el mismo pájaro, se usa la copia con más cambios. si hay empate, se posa más abajo y luego más a la derecha.
+moveHint if two links come back, open one and join the other here.|si te llegan dos enlaces, abre uno y une aquí el otro.
+pitch0 the highest note|la nota más aguda
+pitch1 a high note|una nota aguda
+pitch2 the middle note|la nota de en medio
+pitch3 a low note|una nota grave
+pitch4 the lowest note|la nota más grave
+sings {bird} sings {note}.|{bird} canta {note}.
+moved this bird has reached the move limit.|este pájaro ya llegó al límite de cambios.
+video the video has sound, even with sound off here.|el video lleva sonido aunque aquí esté apagado.
+unsaved the address didn’t change. use “send it” for the new link.|la dirección no cambió. usa «enviar» para pasar el enlace nuevo.
+>>>>
+<<<<
+ if(b.type!==8&&b.rev<255)btn(row(W),'move',()=>{draft={...b,rev:b.rev+1};place(true)})
+====
+ if(b.type!==8){
+  if(b.rev<65535){
+   hint(W,'trust')
+   btn(row(W),'move',()=>{draft={...b,rev:b.rev+1};place(true)})
+  }else hint(W,'moved')
+ }
+>>>>
+<<<<
+ main(r,'put',()=>save(union(current,{...current,birds:[draft]}),draft.id))
+====
+ main(r,'put',()=>{
+  if(pointer)return
+  if(moving&&current.birds.some(b=>b.id===draft.id&&b.row===draft.row&&b.x===draft.x))return book()
+  save(union(current,{...current,birds:[draft]}),draft.id)
+ })
+>>>>
+<<<<
+ hint(z,'privacy')
+====
+ if(n)hint(z,'moveHint')
+ hint(z,'privacy')
+ $('#videoNote')?.remove()
+ if(n)hint($('#tools'),'video').id='videoNote'
+>>>>
+<<<<
+ base('merge');refresh()
+====
+ base('merge');refresh()
+ hint(W,'tie')
+>>>>
+<<<<
+ history.replaceState(null,'',url);here=location.href
+ current=f;prepared=file=null;F.textContent=L('film');set('#bad','')
+====
+ if(location.href!==url){
+  try{history.pushState(null,'',url)}
+  catch{try{location.hash=new URL(url).hash}catch{}}
+ }
+ here=location.href
+ current=f;prepared=file=null;F.textContent=L('film')
+ set('#bad',location.hash===new URL(url).hash?'':L('unsaved'))
+>>>>
+<<<<
+ if(location.hash||/\/you\/?$/.test(location.pathname)){
+====
+ if(here.includes('#')||/\/you(?:\/index\.html|\/)?$/.test(location.pathname)){
+>>>>
+<<<<
+addEventListener('popstate',navigate);addEventListener('hashchange',navigate)
+====
+addEventListener('popstate',navigate);addEventListener('hashchange',navigate);addEventListener('pageshow',navigate)
+>>>>
+<<<<
+part of this link is missing. here's one anyway.|falta parte del enlace. aquí va uno de todos modos.
+====
+part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes un pajarito.
+>>>>
+<<<<
+the two flocks are here.|ya están las dos bandadas.
+====
+everyone’s on the same wires now.|ya están en los mismos cables.
+>>>>
+<<<<
+that’s another wire. both are safe.|ese es otro cable. los dos siguen ahí.
+====
+those are different wires. keep both links.|son cables distintos. guarda los dos enlaces.
+>>>>
+<<<<
+it all stays in the link. anyone with it can see the birds and their names.|todo queda en el enlace. quien lo tenga puede ver los pájaros y sus nombres.
+====
+anyone with the link can see it all. this page keeps no other copy.|quien tenga el enlace puede verlo todo. la página no guarda otra copia.
+>>>>
+<<<<
+draw a bird|dibújalo
+====
+draw a bird|dibuja uno
+>>>>
+<<<<
+six birds|seis aves
+====
+six birds|seis pájaros
+>>>>
+<<<<
+a bird drawn by hand|un pájaro a mano
+====
+a bird drawn by hand|un pájaro dibujado a mano
+>>>>
+<<<<
+sound on|sonido
+====
+sound on|con audio
+>>>>
+<<<<
+retry sound|reintentar
+====
+retry sound|probar audio
+>>>>
+<<<<
+the microphone listens for one clap for ten seconds. nothing is saved or sent.|el micrófono espera un aplauso diez segundos. no se guarda ni se envía nada.
+====
+the microphone listens for a sharp sound for ten seconds. nothing is saved or sent.|el micrófono detecta un sonido fuerte durante diez segundos. no se guarda ni se envía nada.
+>>>>
+<<<<
+stop listening|dejar de oír
+====
+stop listening|apagar el micro
+>>>>
+<<<<
+rather clap?|¿un aplauso?
+====
+rather clap?|¿una palmada?
+>>>>
+<<<<
+clap once.|aplaude una vez.
+====
+clap once.|una palmada.
+>>>>
+<<<<
+listen for a clap|oír un aplauso
+====
+listen for a clap|activar el micro
+>>>>
+<<<<
+let gap=min(92,778/max(1,a.length-1)),last=840-gap*(a.length-1),groups=[]
+====
+if(a.length>8){
+   let gap=610/(a.length-1)
+   a.forEach((b,i)=>{b.X=62+i*gap+168*b.x/63;b.z=min(1,gap/97)})
+   continue
+  }
+  let gap=min(92,778/max(1,a.length-1)),last=840-gap*(a.length-1),groups=[]
+>>>>
+<<<<
+function tune(a,start,span){
+ let list=singers(a)
+ return list.map((b,i)=>({b,t:start+span*(.67*(b.X-62)/778+.33*i/max(1,list.length-1))}))
+}
+====
+function tune(a,start,span){
+ let list=singers(a),offsets=[0]
+ for(let i=1;i<list.length;i++){
+  let dx=max(0,(list[i].X-list[i-1].X)/778)
+  offsets.push(offsets[i-1]+.19+.92*pow(dx,.7))
+ }
+ let scale=min(1,span/(offsets[list.length-1]||1))
+ let notes=list.map((b,i)=>({b,t:start+offsets[i]*scale+.26*(b.X-62)/778}))
+ for(let i=0;i<notes.length;i++){
+  let note=notes[i],next=notes[i+1]
+  note.duration=durationOf(note.b)
+  if(next)note.duration=min(note.duration,(next.t-note.t)*(next.b.row===note.b.row?.83:1.18))
+ }
+ return notes
+}
+function passages(a){
+ let first=tune(a,4.7,7.84),last=first[first.length-1].t
+ let groups=[first]
+ if(last<8.25)groups.push(first.map(e=>({...e,t:e.t+4.5})))
+ return groups
+}
+>>>>
+<<<<
+movieCache.set(f,{a,events:tune(a,4.7,8.1),other:shuffled(a)})
+====
+movieCache.set(f,{a,groups:passages(a)})
+>>>>
+<<<<
+  let {a,events,other}=movieCache.get(f)
+  scene(g,1250,other,t,{from:a,flight:step(13.65,16.7,t),at:t,events,night:evening(f),
+   land:(b,i)=>i?t-1.55-2.55*(i-1)/max(1,a.length-2):10})
+ }
+====
+  let {a,groups}=movieCache.get(f)
+  let events=groups.length>1&&t>=groups[1][0].t-.65?groups[1]:groups[0]
+  scene(g,1250,a,t,{flight:step(13.65,15.7,t),at:t,events,night:evening(f),
+   land:(b,i)=>i?t-1.55-2.55*(i-1)/max(1,a.length-2):10})
+ }
+>>>>
+<<<<
+function score(f){return track(tune(layout(f),4.7,8.1),16,true)}
+====
+function score(f){return track(passages(layout(f)).flat(),seconds,true)}
+>>>>
+<<<<
+if(b.word)for(let n of utf(b.word))seed=(seed*47+n)%997
+====
+if(b.word)for(let n of utf(b.word))seed=(seed*47+n)%997
+ if(b.type===8)seed=72
+>>>>
+<<<<
+let {seed:n,roundness:r}=b.p,base=pitches[b.row],parts=1+n%3,duration=.49+.2*r+.043*(n%4)
+====
+let n=voiceOf(b),r=b.p.roundness,base=pitches[b.row]
+  let parts=duration<.31?1:duration<.48?1+n%2:1+n%3
+>>>>
+<<<<
+a[i]=a[i]/(1+.58*abs(a[i]))
+====
+a[i]=.89*Math.tanh(a[i]/.89)
+>>>>
+<<<<
+ let out=ac?ac.createBuffer(1,round(rate*length),rate):new AudioBuffer({length:round(rate*length),sampleRate:rate,numberOfChannels:1})
+====
+ let frames=round(rate*length),out
+ if(ac)out=ac.createBuffer(1,frames,rate)
+ else try{out=new AudioBuffer({length:frames,sampleRate:rate,numberOfChannels:1})}
+ catch{
+  let offline=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,rate)
+  out=offline.createBuffer(1,frames,rate)
+ }
+>>>>
+<<<<
+function silence(){if(source)try{source.stop()}catch{}source=null}
+====
+function silence(){
+ let s=source;source=null
+ if(!s)return
+ try{
+  let t=s.context.currentTime
+  s.volume.gain.cancelScheduledValues(t)
+  s.volume.gain.setValueAtTime(1,t)
+  s.volume.gain.linearRampToValueAtTime(0,t+.015)
+  s.stop(t+.016)
+ }catch{try{s.stop()}catch{}}
+}
+>>>>
+<<<<
+function hush(){silence();G.close(ac);ac=null;G.loud(false);label()}
+function listen(){
+ try{
+  if(!ac){
+   G.loud(true);ac=new(window.AudioContext||window.webkitAudioContext)()
+  }
+  let a=ac
+  function fail(){if(a===ac){retry=true;on=false;hush()}}
+  a.onstatechange=()=>{if(['interrupted','closed'].includes(a.state))fail()}
+  let t=a.currentTime
+  if(a.state!=='running')a.resume().catch(fail)
+  setTimeout(()=>{if(a.state!=='running'||a.currentTime<=t)fail()},1000)
+  return a
+ }catch{on=false;retry=true;hush()}
+}
+====
+let audioWatch
+function hush(fade=false){
+ clearTimeout(audioWatch)
+ let a=ac
+ if(timeline?.audio&&timeline.audio===a){
+  timeline.start=now()-max(0,a.currentTime-timeline.zero)
+  timeline.audio=null
+ }
+ silence();ac=null
+ if(a&&fade&&a.state==='running'){a.onstatechange=null;setTimeout(()=>G.close(a),25)}
+ else G.close(a)
+ G.loud(false);label()
+}
+function listen(){
+ try{
+  if(!ac){
+   G.loud(true);ac=new(window.AudioContext||window.webkitAudioContext)()
+  }
+  let a=ac
+  function fail(){if(a===ac){retry=true;on=false;hush();refresh()}}
+  a.onstatechange=()=>{if(['interrupted','closed'].includes(a.state))fail()}
+  if(a.state!=='running')a.resume().catch(fail)
+  let t=a.currentTime
+  function watch(){
+   if(a!==ac)return
+   if(a.state!=='running'||a.currentTime<=t)return fail()
+   t=a.currentTime
+   if(source)audioWatch=setTimeout(watch,1000)
+  }
+  clearTimeout(audioWatch);audioWatch=setTimeout(watch,1400)
+  return a
+ }catch{on=false;retry=true;hush()}
+}
+>>>>
+<<<<
+ let a=flight?shuffled(cast):cast,n=singers(a).length,begin=flight?2.1:landing?1.7:.72
+ let song=n>=3||one,events=one?[{b:one,t:.09}]:song?tune(a,begin,8.1):[],
+  length=one?1:song?begin+9.45:flight?3.3:2.5
+ if(on&&song&&listen()){
+  try{
+   source=ac.createBufferSource();source.buffer=track(events,length,false,!!one)
+   source.connect(ac.destination);source.start()
+  }catch{retry=true;on=false;hush()}
+ }
+ timeline={a,flight,events,length,start:now(),landing}
+====
+ let a=flight?shuffled(cast):cast,begin=flight?2.1:landing?1.7:.72
+ let events=one?[{b:one,t:.09}]:tune(a,begin,7.84)
+ let length=events[events.length-1].t+(one?1:1.15)
+ let audio=null,zero=0
+ if(on&&listen()){
+  try{
+   let s=source=ac.createBufferSource()
+   s.buffer=track(events,length,false,!!one)
+   s.volume=ac.createGain()
+   s.connect(s.volume);s.volume.connect(ac.destination)
+   zero=ac.currentTime+.035;s.start(zero);audio=ac
+   s.onended=()=>{if(source===s)source=null}
+  }catch{retry=true;on=false;hush()}
+ }
+ timeline={a,flight,events,length,start:now(),landing,audio,zero}
+>>>>
+<<<<
+else if(!one&&song)set('#air',L('song'))
+====
+else if(one)set('#air',L('sings',{bird:L(one.p.dot?'dot':'shape'+one.type,{w:iso(one.word||'')}),note:L('pitch'+one.row)}))
+ else set('#air',L('song'))
+>>>>
+<<<<
+s=m?t-m.start:0,opts=
+====
+s=m?.audio?max(0,m.audio.currentTime-m.zero):m?t-m.start:0,opts=
+>>>>
+<<<<
+function sound(){
+ on=!on;retry=false
+ if(!on)hush()
+ else if(listen()){
+  if(mode==='read')run(false,cast[chosen])
+  else if(mode==='book')run(false,singers(cast).length<3?cast[0]:null)
+ }
+ label()
+}
+====
+function sound(){
+ if(away||job||!['read','book'].includes(mode))return
+ on=!on;retry=false
+ if(!on)hush(true)
+ else run(false,mode==='read'?cast[chosen]:null)
+ label()
+}
+>>>>
+<<<<
+ document.body.classList.toggle('drawing',m==='draw')
+====
+ S.hidden=m!=='read'&&m!=='book'
+ document.body.classList.toggle('drawing',m==='draw')
+ if(m==='draw'){
+  W.setAttribute('role','group');W.setAttribute('aria-label',L('start'))
+ }else{W.removeAttribute('role');W.removeAttribute('aria-label')}
+>>>>
+<<<<
+if(n>=2)btn(r,'wind'
+====
+btn(r,'wind'
+>>>>
+<<<<
+if(id||initial&&n>=2)
+====
+if(id||initial&&n)
+>>>>
+<<<<
+stop();let key=tokenMic
+====
+stop();refresh();let key=tokenMic
+>>>>
+<<<<
+  let input=await navigator.mediaDevices.getUserMedia({audio:true})
+====
+  deadline=setTimeout(end,30000)
+  let input=await navigator.mediaDevices.getUserMedia({audio:true})
+>>>>
+<<<<
+  mic=input
+====
+  clearTimeout(deadline);mic=input
+>>>>
+<<<<
+  data.getByteTimeDomainData(arr)
+====
+  if(now()-begin>=10)return end()
+   data.getByteTimeDomainData(arr)
+>>>>
+<<<<
+function track(events,length,film=false,solo=false){
+====
+function voiceOf(b){
+ return (b.p.seed+Array.from(b.id).reduce((a,c)=>(a*31+c.charCodeAt(0))%997,0))%997
+}
+function durationOf(b){return .49+.2*b.p.roundness+.043*(voiceOf(b)%4)}
+function track(events,length,film=false,solo=false){
+ const rate=film?48000:24000
+>>>>
+<<<<
+ for(let {b,t} of events){
+====
+ for(let {b,t,duration=durationOf(b)} of events){
+>>>>
+<<<<
+let playing=events.filter(e=>at>=e.t&&at<e.t+.73)
+====
+let playing=events.filter(e=>at>=e.t&&at<e.t+(e.duration||durationOf(e.b)))
+>>>>
+<<<<
+  let voice=v?sin(PI*(at-v.t)/.73):0
+  if(focus===b.id||voice){
+   oval(g,x,y-38,55,55,focus===b.id?'#fff8d680':'#fff9de50')
+   g.beginPath();g.arc(x,y-38,56+voice*19,0,T);stroke(g,3,focus===b.id?'#953923':'#fffce3')
+  }
+====
+  let voice=v?(still?1:sin(PI*(at-v.t)/(v.duration||durationOf(b)))):0
+  if(focus===b.id||voice){
+   let cy=y-32*b.z,r=52*b.z
+   oval(g,x,cy,r,r,voice?'#fff8d6bf':'#fff8d680')
+   g.beginPath();g.arc(x,cy,r+(still?0:voice*12*b.z),0,T)
+   stroke(g,focus===b.id?4:3,focus===b.id?'#953923':'#fffce3')
+  }
+>>>>
+<<<<
+const skies=['mint','moon'].map(name=>{
+ let pic=new Image(),ready=new Promise(resolve=>{pic.onload=pic.onerror=()=>resolve()})
+ pic.src='/birds/'+name+'.webp';return {pic,ready}
+}),art=()=>Promise.all(skies.map(e=>e.ready))
+====
+let skyline
+function twilight(h,night){
+ if(skyline?.h===h&&skyline.night===night)return skyline.pic
+ let pic=el('canvas');pic.width=1200;pic.height=round(h*1.2)
+ let g=pic.getContext('2d')
+ g.scale(1.2,pic.height/h)
+ let wash=g.createLinearGradient(0,0,0,h)
+ wash.addColorStop(0,night?'#7786ac':'#68b6af')
+ wash.addColorStop(.45,night?'#b2abc9':'#eddda6')
+ wash.addColorStop(.8,night?'#f6aa93':'#ffa279')
+ wash.addColorStop(1,night?'#c4697d':'#cb7874')
+ g.fillStyle=wash;g.fillRect(0,0,1000,h)
+ if(night)oval(g,758,h*.074,19,19,cream)
+ for(let i=0;i<23;i++)oval(g,23+i*43,h*(.025+(i*17%9)*.01),i%3?.9:1.65,1.25,'#fffae9aa')
+ for(let i=0;i<9;i++){
+  let x=(i*317)%1050,y=h*(.71+.046*sin(i*4))
+  oval(g,x,y,87+i*6,3+i%4,'#ffe9c751')
+  oval(g,x+35,y-9,51,2,'#fff6d44a')
+ }
+ for(let j of [0,1]){
+  for(let i=-1;i<11;i++){
+   let w=j?134:104,x=i*w+(j?24:-18),y=h*((j?.935:.883)+.018*sin(i*9+j))
+   g.fillStyle=j?'#37334a':'#845263'
+   g.fillRect(x,y,w+2,h-y);g.fillRect(x+14,y-30,11,32)
+   g.beginPath();g.moveTo(x-4,y+1);g.lineTo(x+w*.55,y-(j?33:19));g.lineTo(x+w+4,y+1);g.fill()
+   if(j&&i===2){
+    let a=x+49,b=y+9
+    let glow=g.createRadialGradient(a+10,b+8,3,a+10,b+8,36)
+    glow.addColorStop(0,'#ffaa59b3');glow.addColorStop(1,'#ffaa5900')
+    g.fillStyle=glow;g.fillRect(a-27,b-29,74,74)
+    g.fillStyle='#ffe4a0';g.fillRect(a,b,9,15);g.fillRect(a+11,b,9,15)
+   }
+  }
+ }
+ skyline={h,night,pic}
+ return pic
+}
+>>>>
+<<<<
+function sky(g,h,l){
+ let p=skies[l].pic
+ if(p.naturalWidth)g.drawImage(p,0,0,1000,h)
+ else{
+  let a=g.createLinearGradient(0,0,0,h)
+  a.addColorStop(0,'#65bbac');a.addColorStop(.65,'#ffdc98');a.addColorStop(1,'#ef867d')
+  g.fillStyle=a;g.fillRect(0,0,1000,h)
+ }
+}
+====
+function sky(g,h,l){g.drawImage(twilight(h,l),0,0,1000,h)}
+>>>>
+<<<<
+  ;[sound]=await Promise.all([score(x),fonts,art(x)])
+====
+  await Promise.race([fonts,new Promise(r=>setTimeout(r,2500))])
+   if(signal.aborted)return
+   sound=score(x)
+>>>>
+<<<<
+const ready=Promise.all([fonts,art()]).then(
+====
+const ready=fonts.then(
+>>>>
+<<<<
+function refresh(){
+====
+function resizeStage(){
+ if(mode==='draw'||!C.clientWidth)return
+ let w=min(1500,round(C.clientWidth*min(2,window.devicePixelRatio||1)))
+ if(C.width!==w){C.width=w;C.height=round(w*.82)}
+}
+function refresh(){
+>>>>
+<<<<
+ window.scrollTo(0,0)
+}
+====
+ window.scrollTo(0,0);resizeStage()
+}
+>>>>
+<<<<
+  let group=birds.filter(b=>b.row===r&&!b.pole)
+  return x=>{
+   let v=sag(x)+(still?0:1.6*sin(t*2+r+x*.008))
+   for(let b of group){
+    let dx=(b.X-x)/97,l=max(0,b.l)
+    if(abs(dx)<2.5)v+=b.weight*(4+(still?0:16*sin(l*17)*exp(-4*l)))*exp(-dx*dx)
+   }
+   return v
+  }
+ })
+====
+  let group=[]
+  for(let i=0;i<birds.length;i++){
+   let b=birds[i]
+   if(b.pole||(flight<.5?from[i]:b).row!==r)continue
+   let l=max(0,b.l)
+   let load=b.weight*(4+(still||l>2?0:16*sin(l*17)*exp(-4*l)))
+   if(load)group.push([b.X,load])
+  }
+  return x=>{
+   let v=sag(x)+(still?0:1.6*sin(t*2+r+x*.008))
+   for(let i=0;i<group.length;i++){
+    let dx=(group[i][0]-x)/97
+    if(abs(dx)<2.5)v+=group[i][1]*exp(-dx*dx)
+   }
+   return v
+  }
+ })
+>>>>
+<<<<
+bird(g,b,x,y,b.z*(poster?1.1:1)*(1-.25*air),still?0:t,still?0:voice,still?0:max(air,1-u),still?10:l)
+====
+let z=mix(from[birds.indexOf(b)].z,b.z,flight)
+  bird(g,b,x,y,z*(poster?1.1:1)*(b.pole?1:1-.25*air),still?0:t,still?0:voice,still||b.pole?0:max(air,1-u),still||b.pole?10:l)
+>>>>
+<<<<
+row:(b.row+1+i%4)%5,z:min(1,9/n+.3)
+====
+row:(b.row+1+i%4)%5,z:min(1,770/max(1,n-1)/98)
+>>>>
+<<<<
+  last=t
+  function tick(){
+   if(now()-last>1/(quiet?9:timeline?30:cast.length>17?14:19))refresh()
+   else frame=requestAnimationFrame(tick)
+  }
+  frame=requestAnimationFrame(tick)
+ }
+}
+====
+  last=t
+  let hz=quiet?10:timeline?30:cast.length>17?10:18
+  frame=requestAnimationFrame(function tick(){
+   if(now()-last>=1/hz-.002)refresh()
+   else frame=requestAnimationFrame(tick)
+  })
+ }
+}
+>>>>
+<<<<
+function stop(){
+====
+function letGo(restore=true){
+ let d=pointer;pointer=null
+ if(!d)return
+ try{(d.pad||C).releasePointerCapture(d.id)}catch{}
+ if(d.pad){
+  let layer=ink.pop(),old=sheet()
+  if(layer?.some((v,i)=>v&~old[i]))ink.push(layer)
+ }else if(restore&&d.before&&mode==='place'){
+  Object.assign(draft,d.before);position();$('#spot')?.removeAttribute('aria-busy')
+ }
+}
+function stop(){
+>>>>
+<<<<
+timeline=null;pointer=null
+====
+timeline=null;letGo(false)
+>>>>
+<<<<
+pointer={id:e.pointerId,x:e.clientX,y:e.clientY}
+====
+pointer={id:e.pointerId,x:e.clientX,y:e.clientY,before:mode==='place'?{x:draft.x,row:draft.row}:null}
+>>>>
+<<<<
+C.onpointermove=e=>{
+ if(pointer?.id===e.pointerId&&mode==='place')drop(e)
+}
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=e=>{
+ if(pointer?.id!==e.pointerId)return
+ let d=pointer;pointer=null
+ if(e.type!=='pointerup')return
+ if(mode==='place')return drop(e)
+ if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>12)return
+====
+function outside(e){
+ let r=C.getBoundingClientRect()
+ return e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom
+}
+C.onpointermove=e=>{
+ if(pointer?.id!==e.pointerId||pointer.pad)return
+ if(outside(e))return letGo()
+ if(mode==='place')drop(e)
+ else if(Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>12)letGo()
+}
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=e=>{
+ if(pointer?.id!==e.pointerId||pointer.pad)return
+ if(e.type!=='pointerup'||outside(e))return letGo()
+ let d=pointer;pointer=null
+ if(mode==='place')return drop(e)
+ if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>12)return
+>>>>
+<<<<
+addEventListener('keydown',e=>{
+====
+addEventListener('pointerdown',e=>{
+ if(pointer&&!pointer.pad&&!e.isPrimary)letGo()
+},true)
+addEventListener('blur',()=>letGo())
+addEventListener('resize',()=>{letGo();resizeStage();refresh()})
+if(window.ResizeObserver)new ResizeObserver(()=>{resizeStage();refresh()}).observe(C)
+addEventListener('keydown',e=>{
+>>>>
+<<<<
+ pointer=null;on=retry=false;hush()
+====
+ letGo();on=retry=false;hush()
+>>>>
+<<<<
+F.textContent=L(file?'save':prepared?'tap':'film');refresh();if(on&&!away)listen()
+====
+F.textContent=L(file?'save':prepared?'tap':'film');refresh()
+>>>>
+<<<<
+  audio=encoder(AudioEncoder,a,2);video=encoder(VideoEncoder,v,1)
+====
+  signal.addEventListener('abort',close,{once:true})
+  audio=encoder(AudioEncoder,a,2);video=encoder(VideoEncoder,v,1)
+>>>>
+<<<<
+ }finally{
+  for(let q of [audio,video])if(q&&q.state!=='closed')q.close()
+  canvas.width=canvas.height=0
+ }
+}
+====
+ }finally{
+  signal.removeEventListener('abort',close);close()
+  canvas.width=canvas.height=0
+ }
+ function close(){for(let q of [audio,video])if(q&&q.state!=='closed')q.close()}
+}
+>>>>
+<<<<
+'video/webm;codecs=vp8,opus','video/mp4'].find
+====
+'video/webm;codecs=vp8,opus','video/mp4','video/webm'].find
+>>>>
+<<<<
+  if(!blob?.size&&rec?.state==='running'&&mime)blob=await live(x,rec,sound,mime,signal,progress)
+====
+  if(!blob?.size&&rec&&mime&&C.captureStream){
+   if(rec.state!=='running')await Promise.race([rec.resume(),new Promise(r=>setTimeout(r,1500))])
+   if(signal.aborted)return
+   if(rec.state==='running')blob=await live(x,rec,sound,mime,signal,progress)
+  }
+>>>>
+<<<<
+  return b
+ },
+ main=
+====
+  if(mode==='draw'||mode==='place')afterPen(b)
+  return b
+ },
+ main=
+>>>>
+<<<<
+ afterPen($('#where'))
+ btn(buttons,'back',()=>book(),'plain')
+====
+ btn(buttons,'back',()=>book(),'plain')
+>>>>
+<<<<
+ afterPen($('#put'))
+ if(!moving)btn(r,'edit',()=>edit(draft.type))
+====
+ if(!moving)btn(r,'edit',()=>edit(draft.type))
+>>>>
+<<<<
+ b.ontouchstart=e=>{first=e.touches.length===1?e.touches[0]:null}
+ b.ontouchcancel=()=>{first=null}
+====
+ b.ontouchstart=e=>{first=!pointer&&e.touches.length===1?e.touches[0]:null}
+ b.ontouchmove=e=>{
+  let p=e.touches[0]
+  if(first&&(e.touches.length!==1||Math.hypot(first.clientX-p.clientX,first.clientY-p.clientY)>10))first=null
+ }
+ b.ontouchcancel=()=>{first=null}
+>>>>
+<<<<
+[hidden],p:empty,#status:empty{display:none!important}
+====
+[hidden]{display:none!important}
+p:empty,#status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+@supports(font:-apple-system-body){html{font:-apple-system-body}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none!important}}
+>>>>
+<<<<
+#stage{background:#fac492}
+====
+#stage{background:#fac492}
+input{scroll-margin-block:4rem}
+#work>div{min-width:0}
+#options{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(orientation:landscape) and (min-width:720px) and (max-height:520px){
+ #stage{width:min(100%,max(180px,(100vh - 74px - 3.5rem)*1.22));width:min(100%,max(180px,(100svh - 74px - 3.5rem)*1.22))}
+}
+>>>>
+<<<<
+#stage.place,#pad{touch-action:none;cursor:crosshair}
+====
+#stage.place,#pad{touch-action:none;touch-action:pinch-zoom;cursor:crosshair}
+>>>>
+<<<<
+body.drawing #work{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:14px}
+====
+body.drawing #work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:14px}
+>>>>
+<<<<
+calm.onchange=()=>{quiet=calm.matches;if($('#motion'))set('#motion',L(quiet?'play':'still'));refresh()}
+====
+function motion(){
+ quiet=calm.matches
+ if($('#motion'))set('#motion',L(quiet?'play':'still'))
+ refresh()
+}
+if(calm.addEventListener)calm.addEventListener('change',motion)
+else calm.addListener?.(motion)
+>>>>
+<<<<
+set('#spot',spot(draft));C.setAttribute('aria-label',L('place')+' '+spot(draft));refresh()
+====
+let b=cast.find(q=>q.id===draft.id)
+ let shape=L(b.p.dot?'dot':'shape'+b.type,{w:iso(b.word||'')})
+ set('#spot',spot(draft))
+ C.setAttribute('aria-label',L('describe',{bird:shape,spot:spot(draft)}))
+ refresh()
+>>>>
+<<<<
+  e.setAttribute('aria-label',e.textContent);e.textContent=a
+====
+  e.setAttribute('aria-label',e.textContent);e.setAttribute('aria-describedby','spot');e.textContent=a
+>>>>
+<<<<
+ if(mode==='place')drop(e)
+}
+====
+ if(mode==='place'){$('#spot').setAttribute('aria-busy','true');drop(e)}
+}
+>>>>
+<<<<
+ if(mode==='place')return drop(e)
+====
+ if(mode==='place'){drop(e);$('#spot').removeAttribute('aria-busy');return}
+>>>>
+<<<<
+function readBird(i){
+ let keep=mode==='read'?document.activeElement?.id:''
+====
+function readBird(i,keep=''){
+>>>>
+<<<<
+()=>readBird(order[(index+order.length-1)%order.length])
+====
+()=>readBird(order[(index+order.length-1)%order.length],'before')
+>>>>
+<<<<
+()=>readBird(order[(index+1)%order.length])
+====
+()=>readBird(order[(index+1)%order.length],'next')
+>>>>
+<<<<
+ clearShare();G.send(link(current),{info:I,box:B})
+====
+ if(ear){stopMic();set('#air','')}
+ clearShare();G.send(link(current),{info:I,box:B})
+>>>>

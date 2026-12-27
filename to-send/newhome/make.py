@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('newhome','For somebody who has just moved. The room is empty, and the first thing in it is an echo: knock before anything is unpacked, then again after each thing comes out of the box, and hear the room fill up. The echo is worked out from what is actually in there, so a rug takes more of it than a clock does. Up to five things from whoever sent it, one of them in brown paper, and a note by the light switch. They can put things where they like and send the room back. No microphone is used. The names, the things and the note are in the link and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'")])

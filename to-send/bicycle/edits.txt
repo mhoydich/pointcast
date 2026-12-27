@@ -1,0 +1,420 @@
+<<<<
+<p id="hello">i’m nobody in particular. i’ll ride it.</p>
+====
+<p id="hello">i’m the mechanic. whatever you draw, i’ll take it to the corner.</p>
+>>>>
+<<<<
+@media(max-height:590px) and (orientation:portrait){.pencil h1{display:none}}
+====
+@media(max-height:600px){
+ .pencil h1{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;margin:0}
+ .pencil #scene{position:static}
+ .pencil #street{max-width:max(160px,calc((100svh - 5rem)*1.333));margin-inline:auto}
+}
+>>>>
+<<<<
+[hidden],p:empty,#status:empty{display:none!important}
+====
+[hidden]{display:none!important}
+p:empty,#status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+>>>>
+<<<<
+select,input{display:block;width:100%;background:#fffaeb;color:var(--ink);border:1px solid #a0855e;border-radius:7px;padding:8px;margin-top:3px;font-size:max(1rem,16px)}
+====
+dialog[open]{max-width:94vw}
+#list label{display:grid;grid-template-columns:minmax(0,1fr)}
+#list .choice,#list select{grid-area:2/1}
+#list select{width:100%;min-width:0;opacity:0;align-self:stretch}
+@media(forced-colors:active){#list select{opacity:1}#list .choice{visibility:hidden}}
+#list label:focus-within .choice{outline:3px solid var(--coral);outline-offset:2px}
+.choice,input{display:block;width:100%;background:#fffaeb;color:var(--ink);border:1px solid #a0855e;border-radius:7px;padding:8px;margin-top:3px;font-size:max(1rem,16px)}
+>>>>
+<<<<
+ s.selectedIndex=i===0?2:0;l.append(s);$('#list').append(l)
+====
+ s.selectedIndex=i===0?2:0
+ let face=document.createElement('span')
+ face.className='choice';face.setAttribute('aria-hidden','true')
+ l.append(face,s);$('#list').append(l)
+ function show(){
+  face.textContent=s.options[s.selectedIndex].text+' ▾'
+  face.style.opacity=s.disabled?'.6':'1'
+ }
+ show();D.addEventListener('change',show)
+>>>>
+<<<<
+ let r=C.getBoundingClientRect(),l=pen.line
+====
+ if(!pen)return
+ let r=C.getBoundingClientRect(),l=pen.line
+ let u=(e.clientX-r.left)*480/r.width,v=(e.clientY-r.top)*360/r.height
+ if(l.length&&(u<0||u>480||v<0||v>360)){
+  let [x,y]=l[l.length-1]
+  let t=min(u<0?x/(x-u):u>480?(480-x)/(u-x):1,v<0?y/(y-v):v>360?(360-y)/(v-y):1)
+  if(dist([x,y],[u,v])*t>=1.5)l.push([round(x+(u-x)*t),round(y+(v-y)*t)])
+  return release()
+ }
+>>>>
+<<<<
+ C.setPointerCapture(e.pointerId)
+====
+ try{C.setPointerCapture(e.pointerId)}catch{return}
+>>>>
+<<<<
+C.onpointermove=e=>{
+ if(pen?.id!==e.pointerId)return
+ for(let p of e.getCoalescedEvents?.()||[])point(p)
+ point(e);render()
+}
+====
+let paintDue=false
+C.onpointermove=e=>{
+ if(pen?.id!==e.pointerId)return
+ for(let p of e.getCoalescedEvents?.()||[])point(p)
+ point(e)
+ if(!paintDue){
+  paintDue=true
+  requestAnimationFrame(()=>{paintDue=false;if(mode==='work')render()})
+ }
+}
+>>>>
+<<<<
+C.onpointerup=e=>{if(pen?.id===e.pointerId){point(e);release();render()}}
+====
+C.onpointerup=e=>{
+ if(pen?.id!==e.pointerId)return
+ if(ac?.state!=='running')wake()
+ point(e);release();render()
+}
+>>>>
+<<<<
+ release();lines.pop();put('#note','');$('#undo').disabled=$('#done').disabled=!lines.length;render()
+====
+ release();lines.pop();put('#note','');$('#undo').disabled=$('#done').disabled=!lines.length
+ if(!lines.length){cancelAnimationFrame(raf);started=null;lastSecond=-1;tick()}
+ else render()
+>>>>
+<<<<
+    if(close>d*.36)continue
+====
+    if(close>d*.36&&(i||j!==a.length-1||close>d*.55||min(w,h)<.72*d||len<2.25*d))continue
+>>>>
+<<<<
+ let wheels=[],candidates=rings.filter(r=>r.d>span*.145&&r.d>=12)
+====
+ let wheels=[],candidates=rings.filter(r=>r.d>span*.145&&r.d>=12&&r.b>=all.b-.16*span)
+ if(candidates.length===1){
+  let face=candidates[0]
+  let inside=rings.filter(q=>q!==face&&q.d<face.d*.35&&q.x>face.x&&q.r<face.r&&q.y>face.y&&q.b<face.b)
+  if(inside.some(q=>inside.some(p=>p.c[0]-q.c[0]>face.w*.2&&abs(p.c[1]-q.c[1])<face.h*.12)))candidates=[]
+ }
+>>>>
+<<<<
+function inspect(b){
+====
+function inspect(b,oriented=false){
+>>>>
+<<<<
+ // Follow the connected pieces from the back wheel, including crossed lines.
+====
+ if(!cfg&&!oriented&&n===2){
+  let grip=flats.filter(r=>r.w<span*.31&&r.y<base-span*.19)
+   .sort((a,b)=>abs(b.c[0]-mid)-abs(a.c[0]-mid))[0]
+  if(grip&&grip.c[0]<mid-.2*span){
+   let model=inspect({lines:lines.map(l=>l.map(([x,y])=>[all.x+all.r-x,y]))},true)
+   model.leftward=true
+   return b.model=model
+  }
+ }
+ // Follow the connected pieces from the back wheel, including crossed lines.
+>>>>
+<<<<
+function road(a,t){
+ let single=a.length===1,m=inspect(a[0]),s=m.good?.24:.055
+====
+function road(a,t,turned=false){
+ let single=a.length===1,m=inspect(a[0]),s=m.good?.24:.055
+ if(single&&m.leftward&&!turned){
+  at(480,0,0,-1,1);road(a,t,true);pop();return
+ }
+>>>>
+<<<<
+   rider(inspect(b),u,x,rows===2?159+j*180:318,z,i)
+====
+   let model=inspect(b)
+   at(x,0,0,model.leftward?-1:1,1)
+   rider(model,u,0,rows===2?159+j*180:318,z,i,model.leftward?-1:1)
+   pop()
+>>>>
+<<<<
+function rider(m,t,x,y,size=1,coat=0){
+====
+function rider(m,t,x,y,size=1,coat=0,spin=1){
+>>>>
+<<<<
+a=d/max(r,8),pts=w.path.map
+====
+a=spin*d/max(r,8),pts=w.path.map
+>>>>
+<<<<
+ free=!!(n&&frameLines.length&&(frameLines.some(l=>!joined.has(l))||wheels.some(w=>![...joined].some(l=>touches(w,l)))))
+====
+ free=n>=2&&frameLines.length>0&&!joined.size&&wheels.every(w=>rest.every(l=>!touches(w,l)))
+>>>>
+<<<<
+ let shaft=crank&&rest.find(l=>{
+  let a=box(l)
+====
+ let shaft=crank&&rest.find(l=>{
+  if(cfg)return l.length===5&&dist(l[2],crank)<1
+  let a=box(l)
+  if(dist(l[0],l[l.length-1])<max(a.w,a.h)*.7)return false
+>>>>
+<<<<
+  let axis=crank?pt(crank):null,pedal=m.drive&&slip<.05?axis:null,ph=d/46
+  let toe=m.shaft?.slice().sort((a,b)=>b[1]-a[1])[0]
+  let dx=toe?(toe[0]-crank[0])*z:20,dy=toe?(toe[1]-crank[1])*z:0
+  function foot(j){
+   let a=ph+(j>0?0:PI)
+   if(pedal)return [pedal[0]+dx*cos(a)-dy*sin(a)-hx,pedal[1]+dx*sin(a)+dy*cos(a)-hy]
+====
+  let axis=crank?pt(crank):null,pedal=m.shaft&&slip<.05?axis:null,ph=spin*d/46
+  function foot(j){
+   if(pedal){
+    let [u,v]=m.shaft[j>0?0:m.shaft.length-1],dx=(u-crank[0])*z,dy=(v-crank[1])*z,a=ph*(1-slip)
+    return [pedal[0]-125*slip+dx*cos(a)-dy*sin(a)-hx,pedal[1]+dx*sin(a)+dy*cos(a)-hy]
+   }
+>>>>
+<<<<
+  let [x,z]=[rear,front,s][chain]
+====
+  let [x,z]=[rear,front,seat===1?[front[0],141]:seat===0?[188,s[1]-13]:s][chain]
+>>>>
+<<<<
+  free=!!(n&&f);chain=[1,2,3,0][k];bell=!r
+====
+  free=!!(n&&f);chain=k===2&&s===2?0:[1,2,3,0][k];bell=!r
+>>>>
+<<<<
+const [quantity,shape]=D.querySelectorAll('select')
+quantity.onchange=()=>{
+ shape.disabled=+quantity.value===0
+ shape.options[2].disabled=+quantity.value<2
+ if(+quantity.value<2&&shape.selectedIndex===2)shape.selectedIndex=0
+}
+====
+const [quantity,shape,,saddle,,pedals,chain]=D.querySelectorAll('select')
+quantity.onchange=saddle.onchange=()=>{
+ let none=quantity.value==='0'
+ function block(menu,i,off,fallback){
+  menu.options[i].disabled=off
+  if(off&&menu.selectedIndex===i)menu.selectedIndex=fallback
+ }
+ shape.disabled=none
+ block(shape,2,+quantity.value<2,0)
+ block(saddle,1,none,0)
+ block(pedals,1,none,0)
+ block(chain,0,none,3)
+ block(chain,1,none,3)
+ block(chain,2,saddle.value==='2',3)
+}
+>>>>
+<<<<
+"please leave the pencil here."
+====
+"next service: when the pencil gets short."
+>>>>
+<<<<
+"chain: we’ll need to talk about the chain."
+====
+"chain: asked to sit up front."
+>>>>
+<<<<
+ let first=good?'somebody here has a bicycle.':pick(!n?'carry':n===1?'solo':n===3?'trike':egg?'egg':uneven?'uneven':'pair')
+====
+ let verdict='professional opinion: i want one.'
+ if(!a){
+  let ride=!n?book.carry[2]:good?verdict:free?pick('free'):egg?book.egg[2]:
+   n===2?uneven?pick('uneven'):pick('pair'):'road test: my hat stayed on.'
+  let detail=bell?pick('ring'):n&&m.shaft?pick('pedal'):
+   ['pencil: still warm.','wind: both antennae agree.','tools used: two hands.'][seed%3]
+  return [ride,detail,pick('end')]
+ }
+ let first=good?verdict:pick(!n?'carry':n===1?'solo':n===3?'trike':egg?'egg':uneven?'uneven':'pair')
+>>>>
+<<<<
+ if(m.good)a.unshift('a long look. somebody here has a bicycle.')
+====
+ if(!m.cfg&&m.n)a[0]=m.shaft?'he pedals the drawing down the street.':'he pushes the drawing along with his boots.'
+ if(m.good)a.unshift('he takes a good long look.')
+>>>>
+<<<<
+ if(m.n&&!m.bar)a.push('he steers with his antennae.')
+ if(m.n&&!m.seat)a.push('he rides standing up.')
+ if(m.n&&!m.drive)a.push('he pushes with his boots.')
+ if(m.chain===1&&m.n)a.push('the chain goes to the back wheel.')
+ if(m.chain===2&&m.n)a.push('the chain goes to the front wheel.')
+====
+ if(m.cfg&&m.n){
+  if(!m.bar)a.push('he steers with his antennae.')
+  if(!m.seat)a.push('he rides standing up.')
+  if(!m.shaft)a.push('he pushes with his boots.')
+  if(m.chain===1)a.push('the chain goes to the back wheel.')
+  if(m.chain===2)a.push('the chain goes to the front wheel.')
+ }
+>>>>
+<<<<
+function ticket(m){
+====
+function intake(b,t){
+ let turn=E((t-.45)/.65),face=cos(PI*turn)
+ stock()
+ at(240,180,0,max(.01,abs(face)),1);at(-240,-180)
+ if(face>0){
+  rect('#f6da9e',8,6,464,348)
+  for(let l of b.lines)stroke(l)
+ }else ticket(inspect(b),bound((t-1.1)/2.1)*3)
+ pop();pop()
+ if(t<1.1||t>=3.2){at(58,343,0,.65);hopper(t,.1,.25);arm([61,-18],1);pop()}
+}
+function ticket(m,progress=3){
+>>>>
+<<<<
+  rows.forEach((s,j)=>type(s,0,-48+62*i+(j-(rows.length-1)/2)*25,23,367))
+  rect('#97724e77',-180,-19+62*i,360,1)
+====
+  let u=bound(progress-i),y=-48+62*i
+  at();c.beginPath();c.rect(-185,y-30,370*u,60);c.clip()
+  rows.forEach((s,j)=>type(s,0,y+(j-(rows.length-1)/2)*25,23,367))
+  pop()
+  rect('#97724e77',-180,y+29,360,1)
+  if(u>0&&u<1){
+   let x=-185+370*u,v=y+8+3*sin(60*u)
+   pencil(x,v)
+   at(x+45,v+23,0,-.46,.46);hopper(progress,.08,.2);arm([74,-80],1);pop()
+  }
+>>>>
+<<<<
+  if(mode==='watch')road(cast,bound((now()-rideStart)/length))
+====
+  if(mode==='watch'){
+   let elapsed=now()-rideStart
+   if(elapsed<0)intake(cast[0],elapsed+4)
+   else road(cast,bound(elapsed/length))
+  }
+>>>>
+<<<<
+rideStart=now();rang=false
+====
+rideStart=now()+(a.length===1?4:0);rang=false
+>>>>
+<<<<
+  if(cast.length===1){
+   let s=!m.n?'very light.':
+====
+  if(cast.length===1&&u>=0){
+   let s=!m.n?'very light.':
+>>>>
+<<<<
+  if(!ac||ac.state==='closed')ac=new(window.AudioContext||window.webkitAudioContext)()
+  let a=ac
+  ac.resume().catch(()=>{})
+====
+  if(ac?.state==='interrupted'){G.close(ac);ac=null}
+  if(!ac||ac.state==='closed')ac=new(window.AudioContext||window.webkitAudioContext)()
+  let a=ac
+  if(a.state==='running')return
+  let src=a.createBufferSource()
+  src.buffer=a.createBuffer(1,1,a.sampleRate);src.connect(a.destination);src.start()
+  a.resume().catch(()=>{if(ac===a)retry()})
+>>>>
+<<<<
+function chime(bell=false){
+ if(muted)return
+ if(ac?.state!=='running')return retry()
+====
+function chime(bell=false){
+ if(muted||away)return
+ if(ac?.state!=='running')return retry()
+ try{playChime(bell)}catch{retry()}
+}
+function playChime(bell){
+>>>>
+<<<<
+$('#sound').onclick=()=>{
+ muted=!muted
+====
+$('#sound').onclick=()=>{
+ if(file)fresh()
+ muted=!muted
+>>>>
+<<<<
+function results(){
+ change('results');render()
+====
+function results(){
+ let returnFocus=document.activeElement===$('#skip')
+ if(selected!==demo&&windowBikes.length<8&&cache().some(b=>!windowBikes.some(t=>t.key===b.key)))collect()
+ change('results');render()
+>>>>
+<<<<
+ put('#note',multi?'everybody made it.':story(m))
+====
+ put('#note',multi?'everybody made it.':story(m))
+ if(returnFocus){$('#note').tabIndex=-1;$('#note').focus({preventScroll:true})}
+>>>>
+<<<<
+$('#skip').onclick=()=>{results();focus()}
+====
+$('#skip').onclick=()=>{results();window.scrollTo(0,0)}
+>>>>
+<<<<
+ collect();fresh();results()
+====
+ collect();I.replaceChildren();B.hidden=true;B.value='';results()
+>>>>
+<<<<
+job=null;F.textContent=file?'send or save':'as a video';render()
+====
+job=null;F.textContent=file?'send or save':'as a video';render();crossed()
+>>>>
+<<<<
+$('#more').onclick=()=>{incoming=[];put('#bad','');opening();focus()}
+====
+$('#more').onclick=()=>{
+ incoming=[];put('#bad','');opening()
+ hide('#peek',false);put('#peek','go back');focus()
+}
+>>>>
+<<<<
+$('#peek').onclick=()=>{collect();ride([incoming[0]])}
+====
+$('#peek').onclick=()=>{
+ if(incoming.length){collect();ride([incoming[0]])}
+ else{results();focus()}
+}
+>>>>
+<<<<
+function opening(){
+====
+function opening(){
+ put('#peek','just show me')
+>>>>
+<<<<
+$('#cancelJoin').onclick=()=>J.close()
+====
+$('#cancelJoin').onclick=()=>J.close()
+$('#other').onkeydown=e=>{
+ if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#combine').click()}
+}
+>>>>
+<<<<
+  for(let e of [1,1.5,2,3,4,5.5]){
+====
+  for(let e of [0,1,1.5,2,3,4,5.5]){
+>>>>
+<<<<
+ return b.key+(b.code?'p'+b.code:'d'+pack(b.lines.map(l=>simplify(l,e))))
+====
+ return b.key+(b.code?'p'+b.code:'d'+pack(e?b.lines.map(l=>simplify(l,e)):b.lines))
+>>>>

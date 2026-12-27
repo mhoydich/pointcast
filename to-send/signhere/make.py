@@ -1,0 +1,7 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('signhere','Sign my cast. A flamingo has broken a leg, the one she was standing on, and she’s in the good armchair in the biggest plaster cast anybody has seen. It goes round the group chat and everybody signs: draw with a finger, type a line, press on a stamp, while the cast turns. Two people can sign at the same moment and the copies go back together. Later there’s a stork with a very small saw, and the cast goes up on the shelf. For something much worse than a leg there’s a plain white pillowcase and a pen, with no flamingo and no jokes. It never asks how it happened or how long it will take, and never says who hasn’t signed',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),
+  ("location.origin+(x.l?'/es':'')+'/signhere/you/#'+sealed(x)","(x.l?location.origin+'/es/signhere/you/#':location.origin+'/signhere/you/#')+sealed(x)"),
+  ("data[i]=max(-1,min(1,data[i]))*min(1,(data.length-i)/960)","data[i]=Math.tanh(data[i]*1.7)*min(1,(data.length-i)/960)")])
+from twocards import twocards
+twocards('signhere',('A hand-drawn heart and flower flank “a place for your name.” on a white card.','Un corazón y una flor dibujados a mano enmarcan «a place for your name.» en una tarjeta blanca.'),('A pink flamingo raises one eyebrow over a huge white cast covered in names and doodles beside a sign that reads “sign my cast.”','Un flamenco rosa levanta una ceja por encima de un enorme yeso blanco lleno de firmas y dibujos junto a un letrero que dice «sign my cast.»'))

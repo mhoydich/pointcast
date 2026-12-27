@@ -1,0 +1,8 @@
+"""what the front door suggests, for a lot of things somebody might type. python3 newdoor/asks.py [words to look for]"""
+import sys; sys.path.insert(0,'/home/claude/work/house'); from tools import *
+ASKS="""first day of school|job interview tomorrow|surgery tomorrow|my roommate left the dishes|who's paying|secret santa|we've been together ten years|90 days sober|long distance girlfriend|he finally learned to ride a bike|she lost a tooth|new coworkers|a game for two|how are you|just checking in|thinking of you|i'm running late|new house|graduation|they got engaged|wedding|breakup|retirement|thank my teacher|she works nights|grandma is 90|new baby|new job|thank you|something funny|bored|i'm proud of you|good morning|valentine|mother's day|get well soon|he's in the hospital|my grandpa died|i haven't talked to her in years|i owe her an apology|welcome home|bon voyage|group chat|kids stuck inside|coffee|a joke|nothing in particular|my boss|my neighbor|for a nurse|marathon|driving test|he quit smoking|i love you|i can't sleep|happy friday|bad day|tired|she's nervous|cheer up|congratulations|new year's eve alone|happy birthday|feliz cumpleaños|suerte en el examen|te quiero|buenos días|primer día de trabajo|bon anniversaire|merci|alles gute|danke|tanti auguri|obrigado""".split('|')
+with sync_playwright() as p:
+    k=Kit(p,'chrome',390,844); g=k.new(__import__('os').environ.get('DOOR','/hi/'),wait=900)
+    for a in (sys.argv[1:] or ASKS):
+        g.locator('#q').fill(a); g.wait_for_timeout(300); print(f'{a:34}',' · '.join(x.get_attribute('href').strip('/') for x in g.locator('#picks a').all() if x.is_visible()),'' if g.locator('#notice').inner_text()[:5]!='maybe' else '  (no idea)')
+    k.b.close()

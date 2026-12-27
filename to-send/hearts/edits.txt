@@ -1,0 +1,338 @@
+<<<<
+ let {p,d,start,top,moved}=drag,[x,y]=point(e);drag=null
+====
+ let {p,d,start,top,moved}=drag,[x,y]=point(e);drag=null
+ if(x<0||x>400||y<0||y>440||away||G.reading()){draw();return}
+ moved=moved||hypot(x-start,y-top)*C.getBoundingClientRect().width/400>9
+>>>>
+<<<<
+ if(hypot(drag.start-x,drag.top-y)>6)drag.moved=true
+====
+ if(hypot(drag.start-x,drag.top-y)*C.getBoundingClientRect().width/400>9)drag.moved=true
+>>>>
+<<<<
+ if(y<59&&abs(x-200)<77)return awayWith(p)
+====
+ if(y<59&&abs(x-200)<45)return awayWith(p)
+>>>>
+<<<<
+ if(job||drag||!e.isPrimary||e.button!==0||mode==='shop'||mode==='pour')return
+====
+ if(job||away||G.reading()||drag||!e.isPrimary||e.button!==0||mode==='shop'||mode==='pour'||mode==='play'&&!pieces.length)return
+>>>>
+<<<<
+ drag={id:e.pointerId,p,start:x,top:y,x,y,d:x<p?.x?-1:1};C.setPointerCapture(e.pointerId)
+====
+ drag={id:e.pointerId,p,start:x,top:y,x,y,d:x<p?.x?-1:1}
+ try{C.setPointerCapture(e.pointerId)}catch{drag=null}
+>>>>
+<<<<
+ if(!moved){if(p.broken){pick=p;refresh();return}return select(p)}
+====
+ if(!moved)return select(p)
+>>>>
+<<<<
+ if(crack<0)crack=0
+ pieces=data[2].map((h,i)=>Object.assign(piece(h),{
+  broken:i===crack,down:i!==crack&&(data[2].length<5?i===(crack?0:1):i%3===1&&i<data[2].length-1),
+====
+ if(crack<0)crack=data[2].findIndex(h=>h.length>1)
+ if(data[2].length===1)crack=-1
+ pieces=data[2].map((h,i)=>Object.assign(piece(h),{
+  broken:i===crack,down:data[2].length>1&&i!==crack&&(data[2].length<5?i===(crack?0:1):i%3===1&&i<data[2].length-1),
+>>>>
+<<<<
+ if(pieces.length-1+tokens.length>9)return set('change',L('that makes more than nine. put one away first.'))
+ let parts=tokens.map(s=>Object.assign(piece([p.h[0],s]),{parent:p}))
+ pieces.splice(pieces.indexOf(p),1,...parts);pick=parts[0];settle();play(2);refresh('words')
+====
+ let parts=tokens.map(s=>Object.assign(piece([p.h[0],s]),{parent:p}))
+ let rest=parts.splice(10-pieces.length)
+ stored.push(...rest)
+ pieces.splice(pieces.indexOf(p),1,...parts);pick=parts[0];settle();play(2);refresh('words')
+ if(rest.length)set('change',L('the table’s full. the other words are in the box.'))
+>>>>
+<<<<
+blank|vacío
+broken|roto
+face down|al revés
+====
+blank|en blanco
+broken|en dos mitades
+face down|boca abajo
+the table’s full. the other words are in the box.|la mesa está llena. las demás palabras están en la caja.
+>>>>
+<<<<
+ if(!D.open)return ready()?[data[1],data[0],pieces.map(p=>p.h),1]:null
+====
+ if(!D.open){
+  if(!ready())return null
+  let hearts=pieces.map(p=>p.h)
+  return trial?[data[0],data[1],hearts,0]:[data[1],data[0],hearts,1]
+ }
+>>>>
+<<<<
+  post.hidden=!ready();set('send',L('send it back'))
+====
+  post.hidden=!ready();set('send',L(trial?'send it':'send it back'))
+>>>>
+<<<<
+ $('#make').hidden=m==='pour'||shop;set('make',L(trial?'edit box':'make your box'))
+====
+ $('#make').hidden=m==='pour'||shop;set('make',L(trial&&data!==sample?'edit box':'make your box'))
+>>>>
+<<<<
+ set('say',L(line)+(p?'\n'+L(ready()&&pieces.some(q=>!q.writable&&/\s/.test(print(q.h)))?'tap a heart to split its words or put it away.':'tap a heart or its words. drag to put them in order.'):''))
+====
+ if(ready()&&trial&&!pieces.some(q=>q.h.length===1))line='send just the hearts on the table.'
+ set('say',L(line)+(p?'\n'+L(ready()&&!p.writable&&!p.parent&&/\s/.test(print(p.h))?'tap a heart to split its words or put it away.':'tap a heart or its words. drag to put them in order.'):''))
+>>>>
+<<<<
+tap a heart or its words. drag to put them in order.|toca un corazón o su texto. arrástralos para cambiar el orden.
+one’s blank. it’s yours to write.|hay uno en blanco. ese lo escribes tú.
+tap a heart to split its words or put it away.|toca un corazón para separar las palabras o guardarlo.
+====
+tap a heart or its words. drag to put them in order.|toca un corazón o su texto. arrastra los corazones en la mesa para ordenarlos.
+one’s blank. it’s yours to write.|hay uno en blanco. puedes escribir en él.
+tap a heart to split its words or put it away.|puedes separar las palabras de este corazón o guardarlo.
+send just the hearts on the table.|envía solo los corazones que dejes en la mesa.
+>>>>
+<<<<
+'tap a heart or its words. drag to put them in order.'
+====
+'tap a heart or its words. drag the hearts on the table to put them in order.'
+>>>>
+<<<<
+tap a heart or its words. drag to put them in order.|toca un corazón o su texto. arrastra los corazones en la mesa para ordenarlos.
+====
+tap a heart or its words. drag the hearts on the table to put them in order.|toca un corazón o su texto. arrastra los corazones en la mesa para ordenarlos.
+>>>>
+<<<<
+  let b=btn(list,say(h),()=>{edit(j);T.focus();T.select()})
+====
+  let b=btn(list,say(h),()=>{
+   if(T.value!==(index<0?'':print(batch[index])))return warn(T,L('save or clear what you’re writing first.'))
+   edit(j);T.focus();T.select()
+  })
+>>>>
+<<<<
+add a heart first.|primero pon un corazón.
+====
+add a heart first.|primero pon un corazón.
+save or clear what you’re writing first.|primero guarda o borra lo que estás escribiendo.
+>>>>
+<<<<
+ if(!writing)pending=T.value
+ $('section').append(post);post.hidden=true;clear();writing=null
+ if(mode==='play')refresh();else draw()
+====
+ if(D.open)return
+ let wrote=!!writing
+ if(!writing)pending=T.value
+ $('section').append(post);post.hidden=true;clear();writing=null
+ if(mode==='play')refresh(wrote?'return':'');else draw()
+>>>>
+<<<<
+  target?.focus({preventScroll:true})
+====
+  if(target){
+   target.focus({preventScroll:true})
+   if(focus!=='words')target.scrollIntoView({block:'nearest'})
+  }
+>>>>
+<<<<
+function refresh(focus=''){
+ clear()
+====
+function refresh(focus='',changed=true){
+ if(changed)clear()
+>>>>
+<<<<
+ pick=p;refresh('words')
+}
+function move(p,i,focus){
+====
+ pick=p;refresh('words',false)
+}
+function move(p,i,focus){
+ if(i===pieces.indexOf(p)){pick=p;refresh('words',false);return}
+>>>>
+<<<<
+#bigger button{background:var(--paper);color:var(--ink)}
+====
+#bigger[open]{display:flex;flex-direction:column;align-items:center}
+#bigger #giftWords{width:100%;min-height:0;overflow:auto;margin-bottom:12px}
+#bigger button{flex:none;background:var(--paper);color:var(--ink)}
+>>>>
+<<<<
+ words=()=>pieces.map(p=>desc(p)).join('\n\n'),
+====
+ words=()=>pieces.map((p,i)=>L('heart {n} · {words}',{n:i+1,words:iso(desc(p))})).join('\n\n'),
+>>>>
+<<<<
+  act('move left',()=>move(p,i-1,'move left'),!i)
+  act('move right',()=>move(p,i+1,'move right'),i===pieces.length-1)
+====
+  act('move earlier',()=>move(p,i-1,'move earlier'),!i)
+  act('move later',()=>move(p,i+1,'move later'),i===pieces.length-1)
+>>>>
+<<<<
+move left|izquierda
+move right|derecha
+====
+move earlier|antes
+move later|después
+>>>>
+<<<<
+   batch.push([batch.length%6]);edit();play(2)
+====
+   batch.push([batch.length%6]);edit();listen();play(2)
+>>>>
+<<<<
+let movie
+import('/weightless/movie.js').then(async m=>{
+ movie=(await m.canFilm({...spec,sound:{sampleRate:48000,numberOfChannels:1}})).ok?m:false
+====
+let movie,withSound
+import('/weightless/movie.js').then(async m=>{
+ withSound=(await m.canFilm({...spec,sound:{sampleRate:48000,numberOfChannels:1}})).ok
+ let silent=(await m.canFilm({...spec,sound:false})).ok
+ await document.fonts?.ready
+ movie=withSound||silent?m:false
+>>>>
+<<<<
+ if(file)return share(file)
+ let value=checked();if(!value)return
+====
+ let value=checked();if(!value)return
+ let key=G.write(value)+'/'+muted
+ if(file&&file.key===key)return share(file.data)
+>>>>
+<<<<
+  let out=await movie.film({...spec,sound:track(value),signal:token.signal,seconds,onProgress,draw:(g,t)=>film(g,t,value)})
+  if(!token.signal.aborted)file=new File([out.blob],'candy-hearts.mp4',{type:'video/mp4'})
+====
+  let sound=null
+  if(withSound&&!muted)try{sound=track(value)}catch{}
+  let out=await movie.film({...spec,sound,signal:token.signal,seconds,onProgress,draw:(g,t)=>film(g,t,value)})
+  if(!token.signal.aborted){
+   file={key,data:new File([out.blob],'candy-hearts.mp4',{type:'video/mp4'})}
+   if(!sound)info.textContent=L('silent video')
+  }
+>>>>
+<<<<
+send or save|compartir
+====
+send or save|envía/guarda
+silent video|video sin sonido
+>>>>
+<<<<
+  alt=L('one mole reads the order down a tube. the other works the press.')+' '+say(sample[2][0])
+====
+  alt=L('one mole reads the order down a tube. the other works the press.')+' '+sample[2].slice(0,4).map(h=>iso(say(h))).join(' · ')
+>>>>
+<<<<
+add a blank|en blanco
+save changes|guardar
+remove|quitar
+cancel|volver
+====
+add a blank|+ en blanco
+save changes|guardar
+remove|quitar
+cancel|cancelar
+>>>>
+<<<<
+copy link|copiar
+go back|volver
+two lines · six letters each|dos líneas · seis letras en cada una
+borrow some words|ideas para copiar
+====
+copy link|copiar enlace
+go back|volver
+two lines · six letters each|dos líneas · seis letras por línea
+borrow some words|frases prestadas
+>>>>
+<<<<
+U PICK|TÚ DI
+CALL UR/MOM|MAMÁ/LLAMÓ
+STILL U|AÚN TÚ
+NICE/HAT|QUÉ/VOZ
+NO U/HANG UP|CUELGA/TÚ
+====
+U PICK|TÚ/ELIGES
+A BIRD/SAID HI|PÍO/PÍO
+POCKET/HUG|ABRAZO/MINI
+HIGH/FIVE|¡ESOS/CINCO!
+A TINY/WAVE|UN MINI/SALUDO
+>>>>
+<<<<
+ONE/MORE?|¿OTRA?
+TEXT ME/A DOT|MANDA/UN HOLA
+U WERE/RIGHT|SÍ ERA/AHÍ
+AGE 9/AGAIN|A LOS/9
+====
+MORE/TEA?|¿MÁS/TÉ?
+I SAW/A UFO|VI UN/OVNI
+U WERE/RIGHT|TENÍAS/RAZÓN
+MOON/AT NOON|LUNA/DE DÍA
+>>>>
+<<<<
+GRAN/SAYS HI|ABUE/TQM
+====
+PSST/HI|PSST/HOLA
+>>>>
+<<<<
+TEA/AT 4?|¿UN/TÉ?
+NEXT TO/ME|JUNTO/A MÍ
+I’D GO/TWICE|¿OTRA/VEZ?
+KEEP/IT|PARA/TI
+UR HALF/IS HERE|TU/MITAD
+====
+TEA/AT 4?|¿TÉ/A LAS 4?
+NICE/2 C U|QUÉ/GUSTO
+ENCORE/PLEASE|¡OTRA!/¡OTRA!
+4 U/TO KEEP|PARA/TI
+HALF/4 U|MITAD/PARA TI
+>>>>
+<<<<
+NO NEED/2 KNOCK|ESTÁS/EN CASA
+I MISS/UR DOG|¿Y TU/PERRO?
+====
+CAKE/INSIDE|HAY/PASTEL
+PAW/PRINT|HUELLA/DE OSO
+>>>>
+<<<<
+U MAKE/ME LATE|X TI/LO HAGO
+====
+U MADE/MY DAY|POR TI/SONREÍ
+>>>>
+<<<<
+HOME/BY 10|A LAS/10
+====
+A TINY/CLAP|CLAP/CLAP
+>>>>
+<<<<
+HEARD/U SING|TE OÍ/CANTAR
+I’D/SHARE|A/MEDIAS
+WALK/U HOME|¿TE/LLEVO?
+====
+DUET?|¿DÚO?
+I’D/SHARE|¿MITAD/MITAD?
+A WALK?|¿UN/PASEO?
+>>>>
+<<<<
+ROOM 4/2|CABEN/2
+STAY 5/MORE|5 MIN/MÁS
+I LIKE/YOU|ME/GUSTAS
+KEPT/UR NOTE|AÚN/LA LEO
+I DO/AGAIN|DIRÍA/SÍ
+30 YRS/TODAY|30 AÑOS/HOY
+====
+TWO/CUPS|DOS/TAZAS
+YES TO/CAKE|SÍ AL/PASTEL
+U R A/GEM|ERES/UN SOL
+KEPT/UR NOTE|GUARDÉ/TU NOTA
+SUGAR/MAIL|CORREO/DULCE
+P.S./1 FRY|P. D./1 PAPA
+>>>>

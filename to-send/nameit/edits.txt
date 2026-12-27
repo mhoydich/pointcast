@@ -1,0 +1,1369 @@
+<<<<
+function keep(next){
+  if(!demo)history.replaceState(null,'',link(next));
+  book=next;
+}
+====
+function fits(d){
+  if(d[1][7])return link(pub(d));
+  const final=d[3].length?d[3]:[namesBySpelling(d).reduce((a,b)=>
+    bytes(JSON.stringify(a)).length>=bytes(JSON.stringify(b)).length?a:b,''),'x'.repeat(86)];
+  link([1,d[1],d[2],final,['x'.repeat(43),'0'.repeat(24)]]);
+  return link(pub(d));
+}
+function keep(next){
+  if(!demo){
+    const url=fits(next);
+    history.replaceState(null,'',url);
+    lastURL=location.href;
+  }
+  book=next;
+}
+>>>>
+<<<<
+const route=()=>location.origin+'/nameit/you/#';
+function link(d){
+  const raw=JSON.stringify(d);
+  if(bytes(raw).length<2900)return route()+G.write(d);
+  const pieces=raw.match(/[\s\S]{1,420}/gu),tag=d[1][0];
+  return route()+pieces.map((s,i)=>G.write(['parts',tag,i,pieces.length,s])).join('~');
+}
+function readFragment(hash){
+  const old=location.href,st=history.state,parts=hash.replace(/^#/,'').split('~');
+  if(hash.length>400000||parts.length>100)fail(broken);
+  if(parts.length===1&&hash===location.hash)return G.read();
+  try{
+    const decoded=parts.map(p=>{history.replaceState(st,'',location.pathname+location.search+'#'+p);return G.read();});
+    if(decoded.length===1&&decoded[0]?.[0]!=='parts')return decoded[0];
+    const tag=decoded[0]?.[1];if(!keyPart(tag))fail(broken);
+    const raw=decoded.map((p,i)=>{if(!Array.isArray(p)||p.length!==5||p[0]!=='parts'||p[1]!==tag||p[2]!==i||p[3]!==parts.length||typeof p[4]!=='string')fail(broken);return p[4];}).join('');
+    const v=JSON.parse(raw);if(v?.[1]?.[0]!==tag)fail(broken);return v;
+  }finally{history.replaceState(st,'',old);}
+}
+function imported(s){
+  let u;try{u=new URL(s.trim(),location.href);}catch{fail(broken);}
+  if(u.origin!==location.origin||u.pathname!=='/nameit/you/'||!u.hash)fail(broken);
+  return check(readFragment(u.hash));
+}
+====
+const route=()=>location.origin+'/nameit/you/'+(es?'?lang=es':'')+'#';
+const longLink='this name needs a shorter link.';
+function link(d){
+  const raw=JSON.stringify(d);
+  if(bytes(raw).length<2900)return route()+G.write(d);
+  const parts=raw.match(/[\s\S]{1,420}/gu);
+  if(!parts||parts.length>100)fail(longLink);
+  const encoded=parts.map((s,i)=>G.write(['parts',d[1][0],i,parts.length,s]));
+  if(encoded.some(s=>s.length>4096)||encoded.join('~').length>399999)fail(longLink);
+  return route()+encoded.join('~');
+}
+function readFragment(hash){
+  if(hash.length>400000)fail(broken);
+  if(hash===location.hash&&!hash.includes('~')&&hash.length<=4097)return G.read();
+  const parts=hash.replace(/^#/,'').split('~');
+  if(parts.length>100)fail(broken);
+  const decoded=parts.map(p=>{
+    if(p.length>4096)fail(broken);
+    for(let i=0;i<2&&p.includes('%');i++)p=decodeURIComponent(p);
+    const m=p.match(/^v2_([\w-]+)_end(?:[?&](?:utm_\w+|fbclid|gclid|igsh|igshid|twclid)=[\w.%+&=-]*)?[\s.,!?:;)\]}'"’”。，、…»›」』】）〉》،؛؟]*$/u);
+    if(!m)fail(broken);
+    const buf=from64(m[1]);
+    if(to64(buf)!==m[1])fail(broken);
+    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf));
+  });
+  if(decoded.length===1)return decoded[0];
+  const tag=decoded[0]?.[1];if(!keyPart(tag))fail(broken);
+  const raw=decoded.map((p,i)=>{
+    if(!Array.isArray(p)||p.length!==5||p[0]!=='parts'||p[1]!==tag||p[2]!==i||p[3]!==parts.length||typeof p[4]!=='string')fail(broken);
+    return p[4];
+  }).join('');
+  const v=JSON.parse(raw);if(v?.[1]?.[0]!==tag)fail(broken);return v;
+}
+function imported(s){
+  let u;try{u=new URL(s.trim());}catch{fail(broken);}
+  if(u.origin!==location.origin||!/^\/(?:es\/)?nameit\/you\/(?:index\.html)?$/.test(u.pathname)||!u.hash)fail(broken);
+  return check(readFragment(u.hash));
+}
+>>>>
+<<<<
+async function start(){
+  const token=++epoch;scratch=null;halt();if(D.open)D.close();locked=true;
+  let data,notice='';if(location.hash||location.pathname.includes('/you'))try{data=await check(readFragment(location.hash));}
+  catch{notice="part of this link is missing. here's one anyway.";}
+  if(token!==epoch)return;demo=!data;book=data||sample();locked=false;
+  $('#notice').textContent=T(notice);startView();
+}
+====
+let lastURL='';
+async function start(){
+  const token=++epoch;lastURL=location.href;
+  locked=true;formVersion++;scratch=null;down=null;
+  cancelFilm();halt();muted=true;soundLabel();
+  if(D.open)D.close();
+  $('#bigger[open]')?.close();
+  $('#tools').open=false;
+  let data,notice='';
+  try{
+    if(location.hash||location.pathname.includes('/you')){
+      const raw=readFragment(location.hash);
+      if(raw?.[4]?.[0]||raw?.[4]?.[1]){
+        history.replaceState(null,'',location.pathname+location.search);
+        lastURL=location.href;
+      }
+      const checked=await check(raw);
+      if(token!==epoch)return;
+      data=checked;
+      if(raw[4][0]||raw[4][1]){
+        history.replaceState(null,'',link(pub(data)));lastURL=location.href;
+        if(raw[4][0]&&!data[1][7]&&!data[3].length)notice='private copy open. paste the latest book here before choosing.';
+      }
+    }
+  }catch(e){
+    notice=e.message===longLink?longLink:"part of this link is missing. here's one anyway.";
+  }
+  if(token!==epoch)return;
+  demo=!data;book=data||sample();locked=false;
+  $('#tools').open=Boolean(data?.[4][0]&&!data[1][7]);
+  $('#notice').textContent=T(notice);startView();
+}
+>>>>
+<<<<
+    if(before&&before.slice(0,Math.min(before.length,row.length)).some((v,i)=>v!==row[i]))fail(conflict);
+    if(!before||before.length<row.length)set.set(row[0],row);
+  }
+  if(set.size>12)fail('both copies are intact. this would be more than twelve sets of slips.');
+  if(a[3].length&&b[3].length&&a[3][0]!==b[3][0])fail(conflict);
+  return [1,a[1],[...set.values()].sort((a,b)=>a[0]<b[0]?-1:1),a[3].length?a[3]:b[3],
+    [a[4][0]||b[4][0],a[4][1]||b[4][1]]];
+====
+    if(before&&before.slice(0,Math.min(before.length,row.length)).some((v,i)=>v!==row[i]))fail(conflict);
+    if(!before||before.length<row.length)set.set(row[0],row);
+  }
+  if(set.size>12)fail('both copies are intact. this would be more than twelve sets of slips.');
+  const x=a[3],y=b[3];
+  if(x.length&&y.length&&canonical(x[0])!==canonical(y[0]))
+    fail('two names were chosen. keep both links and ask which certificate to pass on.');
+  const final=x.length&&y.length?(x[0]<=y[0]?x:y):x.length?x:y;
+  return [1,a[1],[...set.values()].sort((a,b)=>a[0]<b[0]?-1:1),final,
+    [a[4][0]||b[4][0],a[4][1]||b[4][1]]];
+>>>>
+<<<<
+function names(d){
+  const seen=new Map();
+  for(const row of d[2])for(const n of row.slice(1)){const k=canonical(n);if(!seen.has(k))seen.set(k,n);}
+  return [...seen.values()];
+}
+====
+function namesBySpelling(d){
+  return [...new Set(d[2].flatMap(row=>row.slice(1)))];
+}
+function names(d){
+  const seen=new Map();
+  for(const n of namesBySpelling(d)){
+    const key=canonical(n);
+    if(!seen.has(key))seen.set(key,n);
+  }
+  return [...seen.values()];
+}
+const iso=s=>'\u2068'+s+'\u2069';
+>>>>
+<<<<
+  <p id="help"></p>
+  <button id="try" type="button">try these names</button>
+====
+  <p id="help"></p>
+  <div id="private" hidden="hidden">
+    <label>private kitchen link<input id="ticket" readonly="readonly" dir="ltr" autocomplete="off"></label>
+    <button type="button" id="copyTicket">copy private link</button>
+    <button type="button" id="saved">i’ve saved it</button>
+  </div>
+  <p id="care" role="status"></p>
+  <button id="try" type="button">try these names</button>
+>>>>
+<<<<
+<header><a id="home" href="/hi/">pointcast</a><button type="button" id="sound" aria-pressed="false">sound is off</button><button type="button" id="make">start a book</button></header>
+<main>
+  <canvas width="768" height="960" role="img" aria-label="a small dog with one ear."></canvas>
+  <section aria-labelledby="title"><h1 id="title">what shall we call him?</h1>
+    <p id="by" dir="auto"></p>
+====
+<header><a id="home" href="/hi/">pointcast</a><button type="button" id="sound" aria-pressed="false">sound is off</button><button type="button" id="make">start a book</button></header>
+<main>
+  <canvas width="768" height="960" role="img" aria-label="the name book"></canvas>
+  <section aria-labelledby="title"><h1 id="title" tabindex="-1"></h1>
+    <button type="button" id="quiet">a name to remember</button>
+    <p id="by" dir="auto"></p>
+>>>>
+<<<<
+  <div id="about">
+    <label>who’s asking?<input id="ask" dir="auto" autocomplete="given-name"></label>
+    <label>who is it?<select id="kind"></select></label>
+    <label>a description, if you like<input id="desc" dir="auto"></label>
+    <label>how shall we say it?<select id="pron"></select></label>
+    <label>surname for the waiting room, if you like<input id="family" dir="auto"></label>
+    <label class="check"><input type="checkbox" id="memory"><span>a name to remember</span></label>
+  </div>
+  <div id="slips"><label><span id="firstlabel">one name</span><input id="first" dir="auto" spellcheck="false" autocomplete="off"></label>
+    <label id="secondlabel">and one more, if you like<input id="second" dir="auto" spellcheck="false" autocomplete="off"></label>
+    <small>up to 14 letters each</small></div>
+====
+  <label class="check" id="quietChoice"><input type="checkbox" id="memory"><span>a name to remember</span></label>
+  <div id="about">
+    <label>who’s asking?<input id="ask" dir="auto" autocomplete="off" autocorrect="off"></label>
+    <label>who is it?<select id="kind"></select></label>
+    <label>a description, if you like<input id="desc" dir="auto" autocomplete="off"></label>
+    <label>how shall we say it?<select id="pron"></select></label>
+    <label>surname for the waiting room, if you like<input id="family" dir="auto" autocomplete="off" autocorrect="off"></label>
+  </div>
+  <div id="slips"><label><span id="firstlabel">one name</span><input id="first" dir="auto" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+    <label id="secondlabel">and one more, if you like<input id="second" dir="auto" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+    <small>up to 14 letters each</small></div>
+>>>>
+<<<<
+const gentle=b=>b[2]===kinds[7]||/(?:^|[^\p{L}])(?:bab(?:y|ies)|newborn|infant|beb[eé]s?|reci[eé]n nacid[oa]|our (?:son|daughter)|my baby|nuestro beb[eé])(?:$|[^\p{L}])/iu.test(b[6]);
+====
+const gentle=b=>b[2]==='baby'||b[2]===kinds[7]||
+  /(?:^|[^\p{L}])(?:bab(?:y|ies)|new[ -]?borns?|infants?|expecting|pregnant|on the way|(?:my|our) (?:little )?(?:son|daughter|child|boy|girl|twins?)|beb[eé]s?|beb[ií]t[oa]s?|nen[ea]s?|reci[eé]n[ -]nacid[oa]s?|hij[oa]s?|niñ[oa]s?|criatura|en camino|embarazad[ao]|👶)(?=$|[^\p{L}])/iu.test(b[6].normalize('NFC'));
+>>>>
+<<<<
+const kinds=['dog','cat','bird','fish','car','boat','plant','it’s complicated'];
+====
+const kinds=['dog','cat','bird','fish','car','boat','plant','it’s complicated','baby'];
+>>>>
+<<<<
+  const book=[...b];book[3]=text(b[3],32);book[4]=text(b[4],32,true);book[6]=text(b[6],60,true);book[7]=b[7]===''?'':name(b[7]);
+====
+  const book=[...b];book[3]=text(b[3],32,b[7]!=='');book[4]=text(b[4],32,true);book[6]=text(b[6],60,true);book[7]=b[7]===''?'':name(b[7]);
+>>>>
+<<<<
+function text(s,n,opt=false){
+  if(typeof s!=='string'||s.length>1024)fail(broken);
+  const v=s.trim();if((!v&&!opt)||G.letters(v).length>n)fail(broken);return v;
+}
+function name(s){
+  if(typeof s!=='string'||s.length>1024)fail('this name needs a shorter link.');
+  const v=s.trim(),letters=G.letters(v),charged=letters.filter(c=>!/^([\s\p{Pd}])$/u.test(c));
+  if(!v||(charged.length||letters.length)>14)fail('up to 14 letters in a name. spaces and hyphens are free.');
+  return v;
+}
+====
+function readable(v){
+  return !/[\p{Cc}\ud800-\udfff]/u.test(v)&&/[^\p{Z}\p{C}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(v);
+}
+function text(s,n,opt=false){
+  if(typeof s!=='string'||s.length>1024||s!==s.trim()||(!s?!opt:!readable(s))||G.letters(s).length>n)fail(broken);
+  return s;
+}
+function name(s){
+  if(typeof s!=='string'||s.length>1024)fail('this name needs a shorter link.');
+  if(s!==s.trim()||!readable(s))fail('a name for the book, please.');
+  const letters=G.letters(s),charged=letters.filter(c=>!/^([\s\p{Pd}])$/u.test(c));
+  if((charged.length||letters.length)>14)fail('up to 14 letters in a name. spaces and hyphens are free.');
+  return s;
+}
+>>>>
+<<<<
+  D.showModal();
+  if(which==='keeper'){box.hidden=false;box.value=link(book);box.focus();box.select();}
+  else if(make)ask.focus();else if(add)first.focus();else if(which==='merge')$('#incoming').focus();
+}
+====
+  $('#quietChoice').hidden=!make;
+  $('#private').hidden=true;
+  $('#ticket').value='';
+  $('#care').replaceChildren();
+  if(make){$('#memory').checked=quiet;makerFields();}
+  if(add){
+    $('#help').textContent=own()?T('send this copy to the group. old links stay as they were.'):T('send this copy back to {person}.',{person:iso(book[1][3])});
+    $('#send').textContent=T('send my names');
+  }
+  if(which==='merge')$('#help').textContent=T('paste a returned book. a finished copy keeps its name. later names go in the middle.');
+  if(which==='pass')$('#help').textContent=T('send this copy to the group. old links stay as they were.');
+  if(which==='keeper')privatePanel(book,false);
+  $('#help').after($('#privacy'));
+  D.showModal();
+  D.scrollTop=0;
+  if(which==='keeper')$('#copyTicket').focus();
+  else if(make)($('#memory').checked?first:ask).focus();
+  else if(add)(first.readOnly?second:first).focus();
+  else if(which==='merge')$('#incoming').focus();
+}
+function makerFields(){
+  const quiet=$('#memory').checked;
+  $('#try').disabled=!quiet&&!seedBook;
+  F.disabled=!seedBook;
+  $('#about').hidden=$('#secondlabel').hidden=quiet;
+  $('#heading').textContent=T(quiet?'a name to remember':'start a book');
+  $('#help').textContent=T(quiet?'just the name, on its own.':'start with a name, or leave the slips blank.');
+  $('#try').textContent=T(quiet?'see the name':'try these names');
+  $('#send').textContent=T(quiet?'send it':'save my kitchen link');
+  $('#family').parentElement.hidden=gentle([0,0,$('#kind').value,0,0,0,$('#desc').value]);
+  $('#pron').parentElement.hidden=$('#family').parentElement.hidden;
+}
+let pendingKitchen=null;
+function privatePanel(d,initial){
+  const value=link(d);
+  pendingKitchen=initial?d:null;
+  mode='keeper';
+  for(const k of ['about','slips','quietChoice','try','send','film'])$('#'+k).hidden=true;
+  $('#heading').textContent=T('private kitchen link');
+  $('#private').hidden=false;
+  $('#ticket').value=value;
+  $('#saved').hidden=!initial;
+  $('#help').textContent=T('save this in a private note. anyone with it can choose. on another phone, open it and join the latest book. the chat can’t replace it.');
+  D.scrollTop=0;
+  if(D.open)$('#copyTicket').focus();
+}
+$('#ticket').onclick=e=>e.target.select();
+$('#copyTicket').onclick=async()=>{
+  const ticket=$('#ticket'),v=ticket.value,ver=formVersion;
+  const here=()=>ver===formVersion&&D.open&&mode==='keeper'&&v===ticket.value;
+  try{
+    await navigator.clipboard.writeText(v);
+    if(here())info.textContent=T('copied. paste it in your notes, away from the chat.');
+  }catch{
+    if(!here())return;
+    ticket.focus();ticket.select();ticket.setSelectionRange(0,v.length);
+    info.textContent=T('press and hold to copy. save in a private note.');
+  }
+};
+$('#saved').onclick=()=>{
+  if(!pendingKitchen||mode!=='keeper'||locked)return;
+  try{remember(pendingKitchen);}catch{info.textContent=T('keep the saved link and open it in your browser.');return;}
+  pendingKitchen=null;$('#ticket').value='';$('#private').hidden=true;
+  passPanel();
+  $('#help').textContent=T('use the button below for the chat. the last thing you copied may be private.');
+  $('#send').focus();
+};
+function passPanel(){
+  clearStatus();mode='pass';
+  for(const k of ['try','about','quietChoice','slips'])$('#'+k).hidden=true;
+  $('#send').hidden=false;F.hidden=!memory()&&!names(book).length;
+  $('#heading').textContent=T('pass the book');
+  $('#send').textContent=T('send to the chat');
+  $('#help').textContent=T('send this copy to the group. old links stay as they were.');
+  D.scrollTop=0;
+}
+>>>>
+<<<<
+  const a=first.value.trim()?name(first.value):'',b=!mem&&second.value.trim()?name(second.value):'';
+  let base=book;
+  if(making){
+    if(!seedBook||seedError)fail('this browser couldn’t open the kitchen book.');
+    if(!ask.value.trim())fail('who’s asking, please?');
+    if(G.letters(ask.value.trim()).length>32||G.letters($('#family').value.trim()).length>32)fail('up to 32 letters in each of those lines.');
+    if(G.letters($('#desc').value.trim()).length>60)fail('up to 60 letters for the description.');
+    if(mem&&!a)fail('a name for the book, please.');
+    base=[1,[...seedBook[1].slice(0,2),$('#kind').value,text(ask.value,32),text($('#family').value,32,true),$('#pron').value,text($('#desc').value,60,true),mem?a:''],[],[],[...seedBook[4]]];
+  }else if(!a&&!b)fail('a name for the book, please.');
+====
+  const a=first.value.trim()?name(first.value.trim()):'',b=!mem&&second.value.trim()?name(second.value.trim()):'';
+  let base=book;
+  if(making){
+    if(!seedBook||seedError)fail('this browser couldn’t open the kitchen book.');
+    if(mem){
+      if(!a)fail('a name for the book, please.');
+      return [1,[...seedBook[1].slice(0,2),'it’s complicated','','','','',a],[],[],emptyRole()];
+    }
+    const quiet=gentle([0,0,$('#kind').value,0,0,0,$('#desc').value]);
+    const family=quiet?'':$('#family').value.trim();
+    if(!ask.value.trim())fail('who’s asking, please?');
+    if(G.letters(ask.value.trim()).length>32||G.letters(family).length>32)fail('up to 32 letters in each of those lines.');
+    if(G.letters($('#desc').value.trim()).length>60)fail('up to 60 letters for the description.');
+    base=[1,[...seedBook[1].slice(0,2),$('#kind').value,text(ask.value.trim(),32),text(family,32,true),quiet?'':$('#pron').value,text($('#desc').value.trim(),60,true),''],[],[],[...seedBook[4]]];
+  }else if(!a&&!b)fail('a name for the book, please.');
+>>>>
+<<<<
+$('#try').onclick=()=>{
+  const next=getDraft();if(!next)return;
+====
+$('#try').onclick=()=>{
+  if(mode==='make'&&$('#memory').checked){
+    try{large(name(first.value.trim()));}catch(e){info.textContent=T(e.message);}
+    return;
+  }
+  const next=getDraft();if(!next)return;
+>>>>
+<<<<
+  const proposed=first.value.trim()||second.value.trim();
+  if(proposed){current=names(next).find(s=>canonical(s)===canonical(proposed))||current;ui();}
+====
+  const proposed=first.readOnly&&second.value.trim()?second.value.trim():first.value.trim()||second.value.trim();
+  if(proposed){current=proposed;ui();}
+>>>>
+<<<<
+$('#make').onclick=()=>dialog('make');
+D.addEventListener('input',()=>{if(job)return;clearStatus();if(mode==='make')$('#secondlabel').hidden=$('#memory').checked;});
+$('#back').onclick=()=>{if(job){job.abort();}D.close();};
+D.addEventListener('cancel',()=>job?.abort());
+D.addEventListener('close',()=>{formVersion++;pendingID=id();wake();if(!muted)listen();});
+====
+$('#make').onclick=()=>dialog('make');
+$('#quiet').onclick=()=>dialog('make',true);
+D.addEventListener('input',e=>{
+  if(job||e.target===box||e.target.id==='ticket')return;
+  clearStatus();
+  if(mode==='make')makerFields();
+  care($('#care'),mode==='make'&&$('#memory').checked?[first.value]:
+    mode==='make'?[ask.value,$('#desc').value,$('#family').parentElement.hidden?'':$('#family').value,first.value,second.value]:
+    mode==='add'?[first.value,second.value]:[]);
+});
+$('#back').onclick=()=>{
+  if(mode==='keeper'&&pendingKitchen){
+    mode='make';pendingKitchen=null;$('#ticket').value='';$('#private').hidden=true;
+    for(const k of ['slips','quietChoice','try','send','film'])$('#'+k).hidden=false;
+    clearStatus();makerFields();ask.focus();return;
+  }
+  cancelFilm();D.close();
+};
+D.addEventListener('cancel',cancelFilm);
+D.addEventListener('close',()=>{
+  if(D.open)return;
+  $('#tools').after($('#privacy'));
+  formVersion++;pendingID=id();pendingKitchen=null;$('#ticket').value='';
+  if(!scratch){prepared=file=seedBook=null;for(const b of D.querySelectorAll('input:not([type=checkbox]),textarea'))b.value='';}
+  wake();if(!muted)listen();
+});
+>>>>
+<<<<
+const box=$('#link'),ask=$('#ask'),first=$('#first'),second=$('#second');
+====
+const box=$('#link'),ask=$('#ask'),first=$('#first'),second=$('#second');
+function care(el,words){
+  const risk=words.some(s=>{
+    const t=s.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{Cf}'’]/gu,'').replace(/[^\p{L}]+/gu,' ').trim();
+    return /\b(?:unsafe|not safe|isnt safe|dont feel safe|do not feel safe|not safe at home|cant go home|in danger|afraid (?:of|to go home)|scared (?:of|to go home)|being abused|being hurt|domestic violence|need help|help me|(?:hits?|hurts?|threatens?|beats?|is hurting|will kill|is following) (?:me|us)|hurt myself|kill myself|suicid\w*|want to die|dont want to live|en peligro|en riesgo|violencia en casa|abusan? de mi|no (?:estoy|es|estamos|me siento) (?:a salvo|segur[oa]s?(?! (?:de|si)\b))|me siento insegur[oa]|no puedo volver a casa|tengo miedo|me da miedo (?:volver|ir a casa)|auxilio|ayudame|(?:me|nos) (?:pegan?|pego|golpe\w*|amenaz\w*|lastim\w*|maltrat\w*|hacen? dano|siguen?|estan siguiendo|quiere matar|va a matar)|quiero morir\w*|me quiero morir|no quiero vivir|quitarme la vida|hacerme dano)\b/.test(t);
+  });
+  el.replaceChildren();
+  if(risk){
+    const a=document.createElement('a');a.href='/awake/';a.textContent=T('find help');
+    el.append(T('if you’re not safe, '),a);
+  }
+}
+>>>>
+<<<<
+$('#send').onclick=async()=>{
+  if(job||locked)return;
+  if(mode==='merge'){
+    const snapshot=book,version=formVersion;locked=true;
+    try{const other=await imported($('#incoming').value);
+      if(snapshot!==book||version!==formVersion||!D.open)return;
+      keep(merge(book,pub(other)));D.close();startView();$('#notice').textContent=T('the copies are together.');
+    }catch(e){info.textContent=T(lex.has(e.message)?e.message:broken);}
+    finally{locked=false;wake();}return;
+  }
+  const next=getDraft();if(!next)return;
+  if(mode!=='pass'){
+    remember(next);mode='pass';$('#try').hidden=true;$('#about').hidden=$('#slips').hidden=true;
+    $('#heading').textContent=T('pass the book');$('#help').textContent=T(next[4][0]?'save the kitchen link. paste returned copies there.':'send this copy back to {person}.',{person:next[1][3]});
+  }
+  G.send(link(pub(next)),{info,box});
+};
+====
+$('#send').onclick=async()=>{
+  if(job||locked||sleeping||mode==='keeper')return;
+  if(mode==='merge'){
+    const snapshot=book,version=formVersion,token=epoch;locked=true;
+    const valid=()=>token===epoch&&version===formVersion&&D.open&&book===snapshot;
+    const pasted=$('#incoming').value;
+    try{
+      const other=await imported(pasted);
+      if(!valid()||pasted!==$('#incoming').value)return;
+      if(other[4][0])fail('open the private link first. paste the group book there.');
+      const joined=merge(book,pub(other));
+      fits(joined);keep(joined);D.close();startView();
+      $('#notice').textContent=T(joined[3].length?'the chosen name stays. the new ones are middle names.':'the copies are together.');
+    }catch(e){if(valid())info.textContent=T(lex.has(e.message)?e.message:broken);}
+    finally{if(token===epoch){locked=false;wake();}}
+    return;
+  }
+  const next=getDraft();if(!next)return;
+  let url;
+  try{
+    url=fits(next);
+    if(mode==='make'&&!next[1][7]){clearStatus();privatePanel(next,true);return;}
+    if(mode!=='pass'){
+      const reply=mode==='add'&&!own();
+      remember(next);passPanel();
+      if(reply)$('#help').textContent=T('send this copy back to {person}.',{person:iso(next[1][3])});
+    }
+  }catch(e){info.textContent=T(e.message===longLink?longLink:broken);return;}
+  G.send(url,{info,box});
+};
+>>>>
+<<<<
+  $('#make').hidden=Boolean(scratch);$('#tools').hidden=Boolean(scratch);
+====
+  $('#make').hidden=Boolean(scratch);$('#tools').hidden=Boolean(scratch)||demo;
+  $('#quiet').hidden=Boolean(scratch)||m||!demo;
+  document.title=T(m?'a name to remember':gentle(b)||!b[5]?'what name fits?':b[5]==='he'?'what shall we call him?':'what shall we call her?');
+  const mine=book[2].find(row=>row[0]===book[4][1]);
+  const canAdd=!m&&!hasFinal&&!demo&&!scratch&&(mine?mine.length<3:book[2].length<12);
+  care($('#safety'),[b[3],b[4],b[6],b[7],...namesBySpelling(book)]);
+>>>>
+<<<<
+  setText($('#title'),T(title));setText($('#by'),[b[6],T('asked by {person}',{person:'⁨'+b[3]+'⁩'})].filter(Boolean).join(' · '));
+====
+  setText($('#title'),T(title));
+  setText($('#by'),m?'':[b[6]&&iso(b[6]),T('asked by {person}',{person:iso(b[3])})].filter(Boolean).join(' · '));
+  setText($('#copyAge'),!demo&&!scratch&&!m&&!hasFinal?T('use the latest copy in the chat. older links don’t update.'):'');
+>>>>
+<<<<
+    <p id="notice" role="status"></p>
+====
+    <p id="notice" role="status"></p>
+    <p id="copyAge"></p>
+    <p id="safety" role="status"></p>
+>>>>
+<<<<
+  select($('#names'),a);if(!a.includes(current))current=a[0]||'';$('#names').value=current;
+  $('#names').onchange=()=>{current=$('#names').value;pick=current;resetTime();ui();};
+====
+  const spellings=namesBySpelling(book);
+  select($('#names'),spellings);
+  if(!spellings.includes(current))current=a[0]||'';
+  $('#names').value=current;
+  $('#names').onchange=()=>{current=$('#names').value;pick=current;resetTime();ui();};
+  if(canAdd&&view==='try')button(nav,mine?'add another name':'add your names',()=>dialog('add'),'addNames');
+>>>>
+<<<<
+      button(nav,'next scene',()=>chooseScene(1));button(nav,'previous scene',()=>chooseScene(-1));
+      if(!scratch&&own())button(nav,'on the kitchen floor',placeSlips);
+    }
+    if(!scratch&&!demo&&!hasFinal&&(book[4][1]||book[2].length<12))button(nav,'add your names',()=>dialog('add'));
+====
+      button(nav,'next scene',()=>chooseScene(1),'next');button(nav,'previous scene',()=>chooseScene(-1),'prev');
+      button(nav,'read the name',()=>large(caption(visual())));
+      if(!scratch&&own()&&!hasFinal)button(nav,'on the kitchen floor',placeSlips);
+    }
+    if(!a.length&&own()&&!scratch&&!demo)button(nav,'pass the book',()=>dialog('pass'));
+>>>>
+<<<<
+    C.setAttribute('aria-label',T('one slip for each name.'));
+    if(!gentle(b))button(nav,b[5]==='she'?'let her choose':b[5]==='he'?'let him choose':'let this one choose',lottery);
+    button(nav,'use this name',()=>takeSlip(current));button(nav,'go back',()=>jump('try'));
+  }else if(view==='walk'){
+    C.setAttribute('aria-label',T('the kitchen'));
+    button(nav,b[2]==='dog'?'call the name':'use this name',finish,'call').disabled=visual().step<3;
+====
+    C.setAttribute('aria-label',T('one slip for each name.')+' '+a.map(iso).join(', '));
+    if(!gentle(b))button(nav,b[2]!=='dog'?'turn over a slip':b[5]==='she'?'let her choose':b[5]==='he'?'let him choose':'let this one choose',lottery);
+    button(nav,'use this name',()=>takeSlip(current));button(nav,'go back',()=>jump('try'));
+    button(nav,'read the names',()=>large(a.join('\n')));
+  }else if(view==='walk'){
+    C.setAttribute('aria-label',T('the kitchen'));
+    button(nav,b[2]==='dog'?'call the name':'use this name',finish,'call').disabled=visual().step<3;
+>>>>
+<<<<
+    C.setAttribute('aria-label',T('the name certificate'));
+    button(nav,'read the certificate',()=>large([book[3][0],...a.filter(n=>canonical(n)!==canonical(book[3][0]))].join('\n')));
+  }
+  if(!demo&&!scratch&&view==='cert')button(nav,'send to the chat',()=>dialog('pass'));
+  if(scratch)button(nav,'back to the slips',resumeDraft);
+  if(!demo){
+    button(links,'pass the book',()=>dialog('pass'));
+    if(!m)button(links,'bring copies together',()=>dialog('merge'));
+    if(book[4][0]&&!m)button(links,'your kitchen link',()=>dialog('keeper'));
+  }else button(links,'make a new book',()=>dialog('make'));
+====
+    const middle=a.filter(n=>canonical(n)!==canonical(book[3][0]));
+    const words=[T('the name certificate'),book[3][0],...(middle.length?[T('middle names'),...middle]:[])].join('\n');
+    C.setAttribute('aria-label',words);
+    button(nav,'read the certificate',()=>large(words));
+    button(nav,'try a name',()=>{current=book[3][0];scene=quietScenes(b)[0];jump('try');});
+  }
+  if(hasFinal&&view==='try')button(nav,'read the certificate',()=>jump('cert'));
+  if(!demo&&!scratch&&(view==='cert'||m))button(nav,'send to the chat',()=>dialog('pass'));
+  if(scratch)button(nav,'back to the slips',resumeDraft);
+  if(!demo&&!scratch){
+    button(links,'pass the book',()=>dialog('pass'));
+    if(!m)button(links,'bring copies together',()=>dialog('merge'));
+    if(own()&&!m)button(links,'private kitchen link',()=>dialog('keeper'));
+    if(!m){
+      const hint=document.createElement('p');
+      hint.textContent=T(own()?'keep the latest book with your private link. join them again on another phone.':'to choose, open the private link you saved. if it’s lost or went to the chat, start a new book.');
+      links.append(hint);
+    }
+  }
+>>>>
+<<<<
+function dialog(which){
+  if(locked||job)return;
+====
+function dialog(which,quiet=false){
+  if(locked||job||D.open)return;
+  F.disabled=false;
+  $('#try').textContent=T('try these names');
+>>>>
+<<<<
+    newBook([]).then(d=>{if(ver===formVersion){seedBook=d;$('#try').disabled=$('#send').disabled=false;}}).catch(()=>{if(ver===formVersion){seedError=true;info.textContent=T('this browser couldn’t open the kitchen book.');}});
+====
+    newBook([]).then(d=>{
+      if(ver!==formVersion)return;
+      seedBook=d;$('#send').disabled=false;makerFields();
+    }).catch(()=>{
+      if(ver!==formVersion)return;
+      seedError=true;makerFields();
+      info.textContent=T('this browser couldn’t open the kitchen book.');
+    });
+>>>>
+<<<<
+function write(c,s,x,y,w,size,color=ink,style='italic',face='Georgia,serif',stitch=false){
+  if(!s)return;
+  c.save();c.translate(x,y);c.textAlign='center';c.textBaseline='middle';
+  c.direction=G.way(s);c.font=style+' '+size+'px '+face;
+  const width=c.measureText(s).width;c.scale(Math.min(1,w/Math.max(1,width)),1);
+  c.fillStyle=color;c.fillText(s,0,0);
+====
+function write(c,s,x,y,w,size,color=ink,style='italic',face='Georgia,serif',stitch=false,height=size*1.09){
+  if(!s)return;
+  c.save();c.translate(x,y);c.textAlign='center';c.textBaseline='middle';
+  c.direction=G.way(s);c.font=style+' '+size+'px '+face;
+  const m=c.measureText(s),l=m.actualBoundingBoxLeft??m.width/2,r=m.actualBoundingBoxRight??m.width/2;
+  const a=m.actualBoundingBoxAscent??size/2,b=m.actualBoundingBoxDescent??size/2;
+  const sx=Math.min(1,(w-2)/Math.max(1,l+r)),sy=Math.min(1,(height-2)/Math.max(1,a+b));
+  c.scale(sx,Math.min(sy,Math.max(.66,Math.sqrt(sx))));
+  c.translate((l-r)/2,(a-b)/2);
+  c.fillStyle=color;c.fillText(s,0,0);
+>>>>
+<<<<
+      write(nib,n,300,70,554,95,'#324e62','italic bold');mugName=n;
+====
+      write(nib,n,300,70,554,95,'#324e62','italic bold','Georgia,serif',false,130);mugName=n;
+>>>>
+<<<<
+      im.onload=()=>{clearTimeout(timer);item.image=im;resolve(true);wake();};
+====
+      im.onload=()=>{clearTimeout(timer);item.image=im;resolve(true);lastFrame=0;wake();};
+>>>>
+<<<<
+function bitmap(c,k,x,y,w,h=w){const im=picture(k).image;if(im)c.drawImage(im,x,y,w,h);}
+====
+let filmArt=null;
+function bitmap(c,k,x,y,w,h=w){
+  const im=filmArt?filmArt.get(k):picture(k).image;
+  if(!im)return false;
+  c.drawImage(im,x,y,w,h);
+  return true;
+}
+>>>>
+<<<<
+  bitmap(c,plates[s],-50,0,500);
+====
+  if(!bitmap(c,plates[s],-50,0,500)||!n){
+    paper(c,200,250,354,318);
+    write(c,T(scenes[s]),200,143,304,23);
+    const rows=n&&[2,3,4].includes(s)?[n]:G.fold(sentence,20,6);
+    rows.forEach((v,i)=>write(c,v,200,262+(i-(rows.length-1)/2)*39,312,rows.length===1?55:30));
+    return;
+  }
+>>>>
+<<<<
+  const cx=step===0?306:step===3?x+(382-x)*leave:step===4?382-177*returning:x;
+  const feet=step>=3?476+stride*(step===3?1-leave:1-returning):y+6;
+  companion(c,d[1],pose,cx,feet,size,t);
+  if(step===3){
+    if(d[1][2]==='dog')write(c,n,cx+size*.086,feet-size*.459,size*.39,size*.068);
+    else{paper(c,166,450,145,39,-.025);write(c,n,166,450,126,23);}
+====
+  const limit=400-size*(.086+.39/2)-2;
+  const cx=step===0?306:step===3?Math.min(limit,x+(382-x)*leave):step===4?382-177*returning:x;
+  const feet=step>=3?476+stride*(step===3?1-leave:1-returning):y+6;
+  const present=companion(c,d[1],pose,cx,feet,size,t);
+  if(step===3){
+    if(present&&d[1][2]==='dog')write(c,n,cx+size*.086,feet-size*.459,size*.39,size*.068);
+    else{paper(c,200,200,310,82);write(c,n,200,200,280,38);}
+>>>>
+<<<<
+  const breath=['dog','cat','fish','bird'].includes(b[2])?.006*Math.sin(t*2.1):0;
+  bitmap(c,k,x-w/2,y-w*(1+breath),w,w*(1+breath));
+====
+  const breath=!calm.matches&&['dog','cat','fish','bird'].includes(b[2])?.006*Math.sin(t*2.1):0;
+  return bitmap(c,k,x-w/2,y-w*(1+breath),w,w*(1+breath));
+>>>>
+<<<<
+  if(s===0)return T(['{name}!','{name}! over here!','{name}! this way, please!'][beat],{name:n});
+  if(s===1)return T('{full}, we can see you now.',{full:[n,b[4]].filter(Boolean).join(' ')});
+  if(s===5)return T('psst. {name}.',{name:n});
+  if(s===6)return T(['{name}, no.','{name}. NO.','{name}?'][beat],{name:n});
+  if(s===7)return T('{name} is a pleasure to have in the class and has eaten the class.',{name:n});
+====
+  const who=iso(n);
+  if(s===0)return T(['{name}!','{name}! over here!','{name}! come on!'][beat],{name:who});
+  if(s===1)return T('{full}, we can see you now.',{full:[n,b[4]].filter(Boolean).map(iso).join(' ')});
+  if(s===5)return T('psst. {name}.',{name:who});
+  if(s===6)return T(['{name}, no.','{name}. NO.','{name}?'][beat],{name:who});
+  if(s===7)return T('{name} knows the answer. we’re working on waiting for the question.',{name:who});
+>>>>
+<<<<
+  return T(key,{name:n});
+====
+  return T(key,{name:iso(n)});
+>>>>
+<<<<
+function filmState(d,t){
+  const a=names(d),n=d[3][0]||a[0]||'',gent=gentle(d[1]);
+  if(d[1][7])return {mode:'memory'};
+  if(t<7.2){
+    const i=Math.floor(t/2.4),s=(gent?[2,3,4]:[0,2,3])[Math.min(i,2)];
+    return {mode:'try',s,n:a[i%a.length]||'',t:(t%2.4)*1.7};
+  }
+  if(t<12.35)return {mode:'floor',n,t:Math.max(0,t-(t>=11.65?11.65:10.1)),step:gent?0:t<7.9?0:t<9?1:t<10.1?2:t<11.65?3:4};
+  return {mode:'cert',n,trial:!d[3].length};
+}
+====
+function filmState(d,t,featured=[]){
+  if(d[1][7])return {mode:'memory'};
+  const final=d[3][0],gent=gentle(d[1]);
+  const a=[...new Set([...(final?[final]:featured),...namesBySpelling(d)])];
+  if(!final){
+    if(t>=12)return {mode:'floor',n:'',step:0,t:0};
+    const i=Math.floor(t/3),s=(gent?[2,3,4,5]:[0,2,3,4])[i];
+    return {mode:'try',n:a[i%(featured.length||a.length)]||a[0]||'',s,t:(t%3)*1.25};
+  }
+  if(t<7.2){
+    const i=Math.floor(t/2.4),s=(gent?[2,3,4]:[0,2,3])[Math.min(i,2)];
+    return {mode:'try',s,n:final,t:(t%2.4)*1.7};
+  }
+  if(t<12.35)return {mode:'floor',n:final,t:Math.max(0,t-(t>=11.65?11.65:10.1)),step:gent?0:t<7.9?0:t<9?1:t<10.1?2:t<11.65?3:4};
+  return {mode:'cert',n:final,trial:false};
+}
+>>>>
+<<<<
+  bitmap(c,'carry',-54,0,394);
+====
+  if(!bitmap(c,'carry',-54,0,394))paper(c,147,159,217,96,-.13);
+>>>>
+<<<<
+function movieRenderer(d){
+  return async(c,time)=>{
+    if(c.canvas.width>c.canvas.height){if(!await picture('carry').ready)fail('the film needs its paintings.');poster(c);return;}
+    const z=filmState(d,range(Number(time)||0,0,16));
+    if(!(await Promise.all(assets(d,z).map(k=>picture(k).ready))).every(Boolean))fail('the film needs its paintings.');
+    render(c,d,z);
+  };
+}
+====
+async function prepareArt(d,featured){
+  const all=new Set();
+  for(let i=0;i<=160;i++)for(const k of assets(d,filmState(d,i/10,featured)))all.add(k);
+  await Promise.all([...all].map(k=>picture(k).ready));
+  return new Map([...all].map(k=>[k,picture(k).image]));
+}
+function movieRenderer(d,featured=[],art=null){
+  return (c,time)=>{
+    const previous=filmArt;filmArt=art;
+    try{
+      if(c.canvas.width>c.canvas.height){poster(c);return;}
+      render(c,d,filmState(d,range(Number(time)||0,0,16),featured));
+    }finally{filmArt=previous;}
+  };
+}
+>>>>
+<<<<
+  const calls=soft?[]:movie?[.16,.95,1.68,...(dog?[11.65]:[])]:kind==='park'?[.08]:[];
+  const steps=dog?(movie?[7.8,7.91,8.3,8.46,9.5,10.15,10.27,10.68,11.82,11.97]:kind==='claws'?[.03,.13,.39,.50]:[]):[];
+====
+  const chosen=dog&&d[3].length;
+  const calls=soft?[]:movie?(chosen?[.16,.95,1.68,11.65]:d[3].length?[.16,.95,1.68]:[.12,1.2,2.4]):kind==='park'?[.08]:[];
+  const steps=movie?(chosen?[7.8,7.91,8.3,8.46,9.5,10.15,10.27,10.68,11.82,11.97]:[]):dog&&kind==='claws'?[.03,.13,.39,.50]:[];
+>>>>
+<<<<
+  if(view==='try')return {mode:view,n:current,s:scene,t};
+  const step=view==='papers'?0:view==='walk'?(dog?(t<1.45?1:t<2.95?2:3):0):4;
+  return {mode:'floor',n:pick||current,t:step===3?t-2.95:t,step};
+====
+  if(view==='try')return {mode:view,n:current,s:scene,t:calm.matches?0:t};
+  const step=view==='papers'?0:view==='walk'?(calm.matches?3:dog?(t<1.45?1:t<2.95?2:3):0):4;
+  return {mode:'floor',n:pick||current,t:calm.matches?(step===4 ? .85 : 0):step===3?t-2.95:t,step};
+>>>>
+<<<<
+  if(z.step&&book[1][2]!=='dog')return T('this slip turned over.');
+  return z.step===4?ending(book[1],z.n):T(['the papers are on the floor.','one good sniff.','a very firm opinion.','one slip, carried very carefully.'][z.step]);
+====
+  if(z.step===4)return ending(book[1],z.n);
+  if(z.step===3)return T(book[1][2]==='dog'?'one slip, carried very carefully.':'this slip turned over.')+' '+iso(z.n);
+  return T(['the papers are on the floor.','one good sniff.','a very firm opinion.'][z.step]);
+>>>>
+<<<<
+    lastFrame=ms;const z=visual();render(ctx,book,calm.matches?{...z,t:z.mode==='try'?z.t:0}:z);
+====
+    lastFrame=ms;const z=visual();render(ctx,book,z);
+>>>>
+<<<<
+  if(!memory()&&view!=='cert'&&(!calm.matches||(view==='try'&&[0,6].includes(scene)&&elapsed()<3.3)||view==='walk'&&elapsed()<3.2))wake();
+}
+====
+  const b=book[1],moves=!gentle(b)&&['dog','cat','bird','fish'].includes(b[2]);
+  if(!memory()&&!calm.matches&&view!=='cert'&&(moves&&elapsed()<4.9||view==='walk'&&elapsed()<5||
+    view==='try'&&[0,6].includes(scene)&&elapsed()<3.3))wake();
+}
+function changeMotion(){lastFrame=0;wake();}
+if(calm.addEventListener)calm.addEventListener('change',changeMotion);
+else calm.addListener?.(changeMotion);
+>>>>
+<<<<
+let down=null;
+C.onpointerdown=e=>{if(e.isPrimary)down=[e.clientX,e.clientY];};
+C.onpointercancel=()=>{down=null;};
+C.onpointerup=e=>{
+  if(!e.isPrimary||!down)return;const dx=e.clientX-down[0],dy=e.clientY-down[1];down=null;
+  if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))chooseScene(dx<0?1:-1);
+};
+====
+let down=null;
+function resetSwipe(){down=null;}
+C.onpointerdown=e=>{
+  if(!e.isPrimary||e.button||down||locked||view!=='try'||memory()||!current)return resetSwipe();
+  try{C.setPointerCapture(e.pointerId);}catch{return;}
+  down={id:e.pointerId,x:e.clientX,y:e.clientY};
+};
+C.onpointermove=e=>{
+  if(e.pointerId!==down?.id)return;
+  if(Math.abs(e.clientY-down.y)>Math.max(12,Math.abs(e.clientX-down.x)))resetSwipe();
+};
+C.onpointercancel=C.onlostpointercapture=e=>{if(e.pointerId===down?.id)resetSwipe();};
+document.addEventListener('pointerdown',e=>{if(!e.isPrimary)resetSwipe();},true);
+addEventListener('resize',resetSwipe);
+C.onpointerup=e=>{
+  if(e.pointerId!==down?.id)return;
+  const dx=e.clientX-down.x,dy=e.clientY-down.y;resetSwipe();
+  if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))chooseScene(dx<0?1:-1);
+};
+>>>>
+<<<<
+  if(view!=='try'||memory())return;
+  const list=quietScenes(book[1]);scene=list[(list.indexOf(scene)+delta+list.length)%list.length];
+  resetTime();ui();
+====
+  if(locked||view!=='try'||memory()||G.reading())return;
+  const active=document.activeElement?.id;
+  const list=quietScenes(book[1]);scene=list[(list.indexOf(scene)+delta+list.length)%list.length];
+  resetTime();ui();
+  if(active==='prev'||active==='next')$('#'+active).focus({preventScroll:true});
+>>>>
+<<<<
+  }catch{$('#notice').textContent=T('this browser couldn’t open the kitchen book.');}
+  finally{locked=false;resetTime();ui();}
+====
+  }catch(e){if(token===epoch)$('#notice').textContent=T(e.message===longLink?longLink:'this browser couldn’t open the kitchen book.');}
+  finally{if(token===epoch){locked=false;resetTime();ui();}}
+>>>>
+<<<<
+  halt();G.bigger(s);const dlg=$('#bigger');
+  if(es){dlg.setAttribute('aria-label',T('in large letters'));dlg.querySelector('button').textContent=T('close');}
+  dlg.addEventListener('close',()=>{wake();listen();},{once:true});
+====
+  halt();const firstOpen=!$('#bigger');
+  G.bigger(s);const dlg=$('#bigger');
+  if(firstOpen)G.fit(dlg);
+  dlg.setAttribute('aria-label',T('in large letters'));
+  dlg.querySelector('button').textContent=T('close');
+  dlg.querySelector('p').focus({preventScroll:true});dlg.scrollTop=0;
+  dlg.addEventListener('close',()=>{if(!D.open){wake();listen();}},{once:true});
+>>>>
+<<<<
+function silence(){G.close(ac);ac=null;}
+function soundCue(k){
+  if(ac?.state!=='running'||memory()||D.open)return;
+  const src=ac.createBufferSource();src.buffer=track(24000,k,book);src.connect(ac.destination);src.start();
+}
+async function listen(){
+  if(muted||sleeping||D.open||memory()||document.hidden)return;
+  try{const here=ac||(ac=new (window.AudioContext||window.webkitAudioContext)());await here.resume();wake();}
+  catch{muted=true;silence();G.loud(false);soundLabel();$('#notice').textContent=T('sound couldn’t start.');}
+}
+====
+function silence(){const old=ac;ac=null;G.close(old);G.loud(false);}
+function audioFailed(a){
+  if(ac!==a||muted)return;
+  muted=true;silence();soundLabel();
+  $('#notice').textContent=T('sound couldn’t start.');
+}
+function soundCue(k){
+  if(ac?.state!=='running'||memory()||G.reading()||sleeping)return;
+  try{
+    const src=ac.createBufferSource();src.buffer=track(24000,k,book);
+    src.connect(ac.destination);src.start();
+  }catch{audioFailed(ac);}
+}
+function listen(){
+  if(muted||sleeping||locked||G.reading()||memory()||document.hidden||job)return;
+  if(ac?.state==='running'){lastFrame=0;wake();return;}
+  silence();let a=null,started=false;
+  try{
+    G.loud(true);a=ac=new(window.AudioContext||window.webkitAudioContext)();
+    const mark=a.currentTime,fail=()=>audioFailed(a);
+    function state(){
+      if(a!==ac)return;
+      if(a.state==='running'){
+        started=true;lastFrame=0;wake();
+        if($('#notice').textContent===T('sound couldn’t start.'))$('#notice').textContent='';
+      }else if(started||a.state==='interrupted'||a.state==='closed')fail();
+    }
+    const ping=a.createBufferSource();
+    ping.buffer=a.createBuffer(1,1,a.sampleRate);ping.connect(a.destination);ping.start();
+    a.onstatechange=state;a.resume().then(state,fail);state();
+    setTimeout(()=>{if(a===ac&&(!started||a.currentTime<=mark))fail();},1500);
+  }catch{audioFailed(a);}
+}
+>>>>
+<<<<
+$('#sound').onclick=()=>{muted=!muted;G.loud(!muted);soundLabel();if(muted)silence();else{lastTone='';listen();}};
+====
+$('#sound').onclick=()=>{
+  if(locked||sleeping||memory()||job)return;
+  muted=!muted;soundLabel();
+  if(muted)silence();else{lastTone='';listen();}
+};
+>>>>
+<<<<
+function clearStatus(){info.replaceChildren();box.hidden=true;box.value='';file=null;F.textContent=T('as a video');}
+====
+let prepared=null,how='';
+function clearStatus(){info.replaceChildren();box.hidden=true;box.value='';file=prepared=null;F.textContent=T('as a video');}
+>>>>
+<<<<
+const support=import('/weightless/movie.js').then(async m=>{if((await m.canFilm({...options,sound:{sampleRate:48000,numberOfChannels:1}})).ok)filmFn=m.film;}).catch(()=>{});
+====
+const support=import('/weightless/movie.js').then(async m=>{
+  const plan=await m.canFilm({...options,sound:{sampleRate:48000,numberOfChannels:1}});
+  if(plan.ok){how=plan.how;filmFn=m.film;}
+}).catch(()=>{});
+>>>>
+<<<<
+F.onclick=async()=>{
+  if(file)return deliver(file);if(job)return;
+  const d=getDraft();if(!d)return;
+  if(!d[1][7]&&!names(d).length){info.textContent=T('a name for the film, please.');return;}
+  const task=job=new AbortController();halt();
+  for(const [key,v] of cache)if(!v.image)cache.delete(key);
+  const fields=[...D.querySelectorAll('input,select,textarea,#try,#send,#film')];
+  const before=fields.map(e=>e.disabled);fields.forEach(e=>e.disabled=true);box.hidden=true;info.textContent='';
+  try{
+    await support;if(!filmFn){info.textContent=T('video needs another browser. the link works here.');return;}
+    await document.fonts?.ready;
+    const out=await filmFn({...options,seconds:16,signal:task.signal,draw:movieRenderer(d),sound:track(48000,'film',d),
+      onProgress:p=>F.textContent=T('{percent}%',{percent:Math.round(p*100)})});
+    if(!task.signal.aborted)file=new File([out.blob],'nameit.mp4',{type:'video/mp4'});
+  }catch(e){if(!task.signal.aborted)info.textContent=T(e.message==='the film needs its paintings.'?e.message:'the video couldn’t finish. the link works.');}
+  finally{job=null;fields.forEach((e,i)=>e.disabled=before[i]);F.textContent=T(file?'send the video':'as a video');wake();}
+};
+====
+function cancelFilm(){job?.abort();}
+F.onclick=async()=>{
+  if(job||locked||sleeping||!D.open)return;
+  const d=getDraft();if(!d)return;
+  if(!d[1][7]&&!names(d).length){info.textContent=T('a name for the film, please.');return;}
+  const featured=d[2].find(row=>row[0]===d[4][1])?.slice(1)||[];
+  if(mode==='add'&&first.readOnly&&featured.length===2)featured.reverse();
+  const key=JSON.stringify(d);
+  if(prepared?.key!==key)clearStatus();
+  if(file)return deliver(file);
+  const task=job=new AbortController(),ver=formVersion;
+  halt();
+  const controls=[...D.querySelectorAll('input,select,textarea,button')].filter(e=>!e.disabled&&e.id!=='back');
+  controls.forEach(e=>e.disabled=true);box.hidden=true;info.textContent='';
+  let timer;
+  const here=()=>job===task&&ver===formVersion&&D.open&&!task.signal.aborted;
+  function done(){
+    if(job!==task)return;
+    clearTimeout(timer);job=null;
+    controls.forEach(e=>e.disabled=false);
+    F.textContent=T(file?'send the video':prepared?'tap to record':'as a video');
+    wake();
+  }
+  task.signal.addEventListener('abort',done,{once:true});
+  const failed='the video couldn’t finish. the link works.';
+  const progress=p=>{
+    if(!here())return;
+    clearTimeout(timer);
+    timer=setTimeout(()=>{if(here()){info.textContent=T(failed);cancelFilm();}},45000);
+    F.textContent=T('{percent}%',{percent:Math.round(range(p)*100)});
+  };
+  progress(0);
+  try{
+    if(!prepared){
+      const [art]=await Promise.all([prepareArt(d,featured),support,document.fonts?.ready]);
+      if(!here())return;
+      if(!filmFn){info.textContent=T('video needs another browser. the link works here.');return;}
+      prepared={key,draw:movieRenderer(d,featured,art),sound:track(48000,'film',d)};
+      if(how!=='fast')return;
+    }
+    const out=await filmFn({...options,seconds:16,signal:task.signal,draw:prepared.draw,
+      sound:prepared.sound,onProgress:progress});
+    if(!here())return;
+    if(!out.blob?.size)throw Error();
+    file=new File([out.blob],'nameit.mp4',{type:'video/mp4'});
+  }catch{if(here()){prepared=null;info.textContent=T(failed);}}
+  finally{done();}
+};
+>>>>
+<<<<
+G.nap(()=>{sleeping=true;halt();},()=>{sleeping=false;wake();listen();});
+window.addEventListener('hashchange',start);
+====
+function navigate(){if(location.href!==lastURL)start();}
+G.nap(()=>{sleeping=true;resetSwipe();cancelFilm();halt();},()=>{
+  sleeping=false;navigate();lastFrame=0;wake();listen();
+});
+for(const event of ['hashchange','popstate','pageshow'])addEventListener(event,navigate);
+>>>>
+<<<<
+window.NAMEIT={seconds:16,draw:(ctx,t)=>preview(ctx,t)};
+====
+window.NAMEIT={seconds:16,
+  get ready(){return Promise.all([picture('carry').ready,prepareArt(sample(),[]),document.fonts?.ready]);},
+  async draw(ctx,t){
+    preview(ctx,t);
+    const z=filmState(sample(),range(Number(t)||0,0,16));
+    const keys=ctx.canvas.width>ctx.canvas.height?['carry']:assets(sample(),z);
+    await Promise.all(keys.map(k=>picture(k).ready));
+    preview(ctx,t);
+  }
+};
+>>>>
+<<<<
+#bigger p{font-family:Georgia,serif;font-style:italic}#bigger button{color:#fff9e7;background:#29574f}
+====
+#bigger p{font-family:Georgia,serif;font-style:italic}#bigger button{color:#fff9e7;background:#29574f}
+header,#picker{flex-wrap:wrap}
+:root{font-size:106.25%}
+header>*,main>*,button,a,summary,select,label,.pair button{min-width:0;max-width:100%;overflow-wrap:anywhere}
+h1,h2{overflow-wrap:anywhere}
+canvas{touch-action:pan-y pinch-zoom}
+#names{min-height:44px;max-width:100%;font-size:max(16px,1rem)}
+#quiet{padding-left:0;text-decoration:underline;text-underline-offset:4px}
+#private button,#addNames{border:1px solid #29574f;border-radius:5px;margin:4px 0}
+#copyAge{font-size:.9rem;color:#5d6256}
+#care a,#safety a{padding-inline:0}
+.maker[open],#bigger[open]{position:fixed;inset:var(--vt,12px) 0 auto;margin:0 auto;transform:none;max-height:var(--vh,calc(100vh - 24px));overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+@supports(height:100dvh){.maker[open],#bigger[open]{max-height:var(--vh,calc(100dvh - 24px))}}
+#bigger[open]{max-width:92vw}
+#bigger p{white-space:pre-wrap;unicode-bidi:plaintext;overflow-wrap:anywhere}
+.maker input:not([type=checkbox]),.maker select,.maker textarea{min-height:44px;font-size:max(16px,1rem)}
+.maker .pair button{flex:1 1 7em}
+.maker:has(#memory:checked):has(#quietChoice:not([hidden]))::backdrop{background:#f4efdf}
+@media(max-width:680px) and (orientation:portrait){main:has(#quiet:not([hidden])) canvas{max-width:42svh}}
+>>>>
+<<<<
+  let title={make:'start a book',add:'add your names',merge:'bring copies together',pass:'pass the book',keeper:'your kitchen link'}[which];
+  $('#heading').textContent=T(title);$('#send').textContent=T(which==='merge'?'join the copies':'send it');
+  $('#help').textContent=T(make?'start with a name, or leave the slips blank.':add?'these two slots hold your suggestions.':which==='keeper'?'the kitchen link is yours. use “pass the book” for the chat.':'');
+====
+  let title={make:'start a book',add:'add your names',merge:'bring copies together',pass:'pass the book',keeper:'private kitchen link'}[which];
+  $('#heading').textContent=T(title);$('#send').textContent=T(which==='merge'?'join the copies':'send it');
+  $('#help').textContent='';
+>>>>
+<<<<
+localize(document.body);
+====
+document.documentElement.lang=es?'es':'en';
+localize(document.body);
+>>>>
+<<<<
+    <p id="privacy">the names live in the link. anyone with the link can read it.</p>
+====
+    <p id="privacy">everything you put in the book lives in the link. anyone with it can read it.</p>
+>>>>
+<<<<
+  D.showModal();first.focus();
+====
+  $('#help').after($('#privacy'));
+  D.showModal();(first.readOnly?second:first).focus();
+>>>>
+<<<<
+  if(!m)setText($('#say'),caption(visual()));else $('#say').textContent='';
+====
+  if(view==='papers'&&a.length>1)setText($('#say'),T('the other names will be middle names.'));
+  else setText($('#say'),m?'':caption(visual()));
+>>>>
+<<<<
+    setText($('#say'),memory()?'':caption(z));
+====
+    if(view!=='papers'||names(book).length<2)setText($('#say'),memory()?'':caption(z));
+>>>>
+<<<<
+  if(locked)return;view=next;resetTime();ui();
+====
+  if(locked||job||sleeping)return;
+  view=next;resetTime();ui();
+  $('#title').focus({preventScroll:true});
+>>>>
+<<<<
+const es=/^es\b/i.test(document.documentElement.lang),lex=new Map(`
+pointcast|pointcast
+sound is off|sin sonido
+sound is on|con sonido
+start a book|abrir libro
+a small dog with one ear.|un perrito con una sola oreja.
+what shall we call him?|¿cómo le ponemos?
+what shall we call her?|¿cómo le ponemos?
+what name fits?|¿cómo le ponemos?
+try a name|prueba un nombre
+the name book|el libro de nombres
+the links|enlaces
+the names live in the link. anyone with the link can read it.|los nombres van en el enlace. quien lo tenga puede leerlos.
+who’s asking?|¿quién pregunta?
+who is it?|¿a quién le ponemos nombre?
+a description, if you like|una descripción, si quieres
+how shall we say it?|¿cómo lo decimos?
+surname for the waiting room, if you like|apellido para la sala de espera, si quieres
+a name to remember|un nombre para recordar
+one name|un nombre
+and one more, if you like|y otro, si quieres
+up to 14 letters each|hasta 14 letras por nombre
+paste a link from this book|pega un enlace de este libro
+send it|enviar
+as a video|en video
+copy link|copiar enlace
+go back|volver
+dog|perro
+cat|gato
+bird|ave
+fish|pez
+car|auto
+boat|barco
+plant|planta
+it’s complicated|es complicado
+leave it open|sin especificar
+he|él
+she|ella
+asked by {person}|pregunta {person}
+Biscuit|Galleta
+Pip|Pipa
+Moss|Musgo
+Jo|Jo
+the park|el parque
+the waiting room|la sala de espera
+the enamel mug|la taza de peltre
+the cushion|el cojín
+the boat|el barco
+a whisper|en voz baja
+the kitchen|la cocina
+the report card|el boletín
+{name}!|¡{name}!
+{name}! over here!|¡{name}, ven!
+{name}! this way, please!|¡{name}! ¡por aquí, por favor!
+{full}, we can see you now.|cuando quieras, {full}. puedes pasar.
+psst. {name}.|al oído: {name}.
+{name}, no.|{name}, eso no.
+{name}. NO.|{name}. NO.
+{name}?|¿{name}?
+{name} is a pleasure to have in the class and has eaten the class.|Da gusto tener a {name} en clase. También se comió la clase.
+next scene|otra más
+previous scene|anterior
+add your names|pon nombres
+pass the book|pásalo
+bring copies together|juntar copias
+join the copies|juntarlas
+your kitchen link|tu enlace
+save the kitchen link. paste returned copies there.|guarda el enlace de la cocina. pega ahí las copias que te manden.
+send this copy back to {person}.|envíale esta copia a {person}.
+on the kitchen floor|al suelo
+let him choose|que elija
+let her choose|que elija
+let this one choose|que elija
+use this name|elígelo
+call the name|llama
+the papers are on the floor.|los papelitos están en el suelo.
+one good sniff.|primero, el olfato.
+a very firm opinion.|se sentó. ya opinó.
+one slip, carried very carefully.|un papelito, con mucho cuidado.
+this slip turned over.|este papelito se dio la vuelta.
+he turned round at {name}.|al oír {name}, se dio la vuelta.
+she turned round at {name}.|al oír {name}, se dio la vuelta.
+one ear turned at {name}.|al oír {name}, se movió una oreja.
+the name is {name}.|el nombre es {name}.
+the name certificate|constancia de nombre
+middle names|otros nombres
+just trying it on.|a ver qué tal le queda.
+read the certificate|leer en grande
+write a name on a slip.|escribe un nombre en un papelito.
+a name for the book, please.|escribe un nombre para el libro.
+who’s asking, please?|¿quién hace la pregunta?
+up to 32 letters in each of those lines.|hasta 32 letras en cada una de esas líneas.
+up to 60 letters for the description.|hasta 60 letras para la descripción.
+up to 14 letters in a name. spaces and hyphens are free.|hasta 14 letras por nombre. los espacios y guiones no cuentan.
+this name needs a shorter link.|este nombre necesita un enlace más corto.
+both copies are intact. this would be more than twelve sets of slips.|las dos copias están intactas. juntas pasan de doce pares de papelitos.
+these slips tell two different stories. both copies are intact.|los papelitos cuentan dos historias distintas. las dos copias están intactas.
+that link belongs to another book.|ese enlace es de otro libro.
+the copies are together.|las copias ya están juntas.
+part of this link is missing. here's one anyway.|falta un trocito del enlace. aquí tienes uno.
+this link is incomplete. your book is intact.|el enlace está incompleto. tu libro está intacto.
+a name for the film, please.|pon un nombre para el video.
+this browser couldn’t open the kitchen book.|este navegador no pudo abrir el libro de la cocina.
+the film needs its paintings.|faltan ilustraciones para el video.
+the video couldn’t finish. the link works.|el video no salió. el enlace funciona.
+video needs another browser. the link works here.|el video necesita otro navegador. aquí funciona el enlace.
+send the video|enviar video
+{percent}%|{percent}%
+sound couldn’t start.|no se pudo activar el sonido.
+copy the link|copiar enlace
+show the link|ver enlace
+link copied |enlace copiado 
+use copy or press and hold|pulsa copiar o mantén pulsado
+the link. use copy, or press and hold|el enlace. pulsa copiar o mantén pulsado
+in large letters|en letra grande
+close|salir
+one slip for each name.|un papelito por nombre.
+these two slots hold your suggestions.|estos dos espacios son para tus nombres.
+the kitchen link is yours. use “pass the book” for the chat.|el enlace de la cocina es tuyo. usa «pásalo» para el chat.
+make a new book|otro libro
+start with a name, or leave the slips blank.|empieza con un nombre o deja los papeles en blanco.
+read the name|ver nombre
+try these names|pruébalos
+back to the slips|mis papelitos
+send to the chat|enviar al chat
+`.trim().split('\n').map(row=>row.split('|')));
+====
+const es=/^es\b/i.test(document.documentElement.lang)||new URLSearchParams(location.search).get('lang')==='es',lex=new Map(`
+pointcast|pointcast
+sound is off|sin sonido
+sound is on|con sonido
+start a book|crear libro
+what shall we call him?|¿cómo le ponemos?
+what shall we call her?|¿cómo le ponemos?
+what name fits?|¿cómo le ponemos?
+try a name|probar
+the name book|el libro de nombres
+the links|los enlaces
+everything you put in the book lives in the link. anyone with it can read it.|todo lo que anotes va en el enlace. quien lo tenga puede leerlo.
+who’s asking?|¿quién pregunta?
+who is it?|¿a quién le ponemos nombre?
+a description, if you like|una descripción, si quieres
+how shall we say it?|¿qué pronombre usamos?
+surname for the waiting room, if you like|apellido para la sala de espera, si quieres
+a name to remember|un nombre para recordar
+one name|un nombre
+and one more, if you like|y otro, si quieres
+up to 14 letters each|hasta 14 letras por nombre
+paste a link from this book|pega un enlace de este libro
+send it|enviar
+as a video|en video
+copy link|copiar
+go back|volver
+dog|perro o perra
+cat|gato o gata
+bird|ave
+fish|pez
+car|auto
+boat|barco
+plant|planta
+it’s complicated|es complicado
+leave it open|sin especificar
+he|él
+she|ella
+asked by {person}|pregunta {person}
+Biscuit|Galleta
+Pip|Pipa
+Moss|Musgo
+Jo|Jo
+the park|el parque
+the waiting room|la sala de espera
+the enamel mug|la taza de peltre
+the cushion|el cojín
+the boat|el barco
+a whisper|en voz baja
+the kitchen|la cocina
+the report card|la boleta
+{name}!|¡{name}!
+{name}! over here!|¡{name}! ¡Ven acá!
+{name}! come on!|¡{name}! ¡Ven, ven!
+{full}, we can see you now.|{full}, ya puedes pasar.
+psst. {name}.|pss… {name}.
+{name}, no.|{name}, eso no.
+{name}. NO.|{name}. NO.
+{name}?|¿{name}?
+{name} knows the answer. we’re working on waiting for the question.|{name} ya sabe la respuesta. ahora practicamos esperar a que acabe la pregunta.
+next scene|otra más
+previous scene|anterior
+add your names|anota nombres
+pass the book|pásalo
+bring copies together|juntar copias
+join the copies|juntarlas
+send this copy back to {person}.|envíale esta copia a {person}.
+on the kitchen floor|al piso de la cocina
+let him choose|que elija
+let her choose|que elija
+let this one choose|que elija
+use this name|usar este
+call the name|di el nombre
+the papers are on the floor.|los papelitos ya están en el piso.
+one good sniff.|una buena olfateada.
+a very firm opinion.|se sentó. ya opinó.
+one slip, carried very carefully.|un papelito, con mucho cuidado.
+this slip turned over.|este papelito se dio la vuelta.
+he turned round at {name}.|al oír {name}, se dio la vuelta.
+she turned round at {name}.|al oír {name}, se dio la vuelta.
+one ear turned at {name}.|al oír {name}, se movió una oreja.
+the name is {name}.|el nombre es {name}.
+the name certificate|constancia de nombre
+middle names|los demás nombres
+just trying it on.|a ver qué tal le queda.
+read the certificate|leer en grande
+write a name on a slip.|escribe un nombre en un papelito.
+a name for the book, please.|escribe un nombre para el libro.
+who’s asking, please?|¿quién hace la pregunta?
+up to 32 letters in each of those lines.|hasta 32 letras en cada una de esas líneas.
+up to 60 letters for the description.|hasta 60 letras para la descripción.
+up to 14 letters in a name. spaces and hyphens are free.|hasta 14 letras por nombre. los espacios y guiones no cuentan.
+this name needs a shorter link.|el enlace es demasiado largo. las copias siguen intactas.
+both copies are intact. this would be more than twelve sets of slips.|las dos copias están intactas. juntas pasan de doce pares de papelitos.
+these slips tell two different stories. both copies are intact.|hay dos versiones del mismo papelito. las dos copias siguen intactas.
+that link belongs to another book.|ese enlace es de otro libro.
+the copies are together.|las copias ya están juntas.
+part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes un ejemplo.
+this link is incomplete. your book is intact.|el enlace está incompleto. tu libro está intacto.
+a name for the film, please.|pon un nombre para el video.
+this browser couldn’t open the kitchen book.|este navegador no pudo abrir el libro de la cocina.
+the video couldn’t finish. the link works.|el video no salió. el enlace funciona.
+video needs another browser. the link works here.|el video necesita otro navegador. aquí funciona el enlace.
+send the video|enviar video
+{percent}%|{percent}%
+sound couldn’t start.|no se pudo activar el sonido.
+copy the link|copiar enlace
+show the link|ver enlace
+link copied |enlace copiado 
+use copy or press and hold|toca copiar o mantén el dedo encima
+the link. use copy, or press and hold|el enlace. toca copiar o mantén el dedo encima
+in large letters|en letra grande
+close|salir
+one slip for each name.|un papelito por nombre.
+start with a name, or leave the slips blank.|anota un nombre o deja los papelitos en blanco.
+read the name|ver en grande
+try these names|probar nombres
+back to the slips|mis papelitos
+send to the chat|enviar al chat
+baby|bebé
+the other names will be middle names.|los demás nombres se quedan. van después del primero.
+private kitchen link|enlace privado
+copy private link|copiar enlace
+i’ve saved it|ya lo guardé
+private copy open. paste the latest book here before choosing.|abriste la copia privada. antes de elegir, pega aquí el último libro del chat.
+two names were chosen. keep both links and ask which certificate to pass on.|se eligieron dos nombres. guarda ambos enlaces y pregunta qué constancia compartir.
+send my names|enviar nombres
+paste a returned book. a finished copy keeps its name. later names go in the middle.|pega el enlace que te mandaron. si ya hay un nombre, se conserva. los nuevos van después.
+send this copy to the group. old links stay as they were.|pasa esta copia al grupo. los enlaces anteriores se quedan como estaban.
+just the name, on its own.|solo el nombre.
+see the name|ver nombre
+save my kitchen link|guardar mi enlace
+save this in a private note. anyone with it can choose. on another phone, open it and join the latest book. the chat can’t replace it.|guárdalo en una nota privada. quien lo tenga podrá elegir. si cambias de teléfono, ábrelo y junta la última copia del chat. si lo pierdes, no se recupera.
+copied. paste it in your notes, away from the chat.|ya se copió. pégalo en tus notas, fuera del chat.
+press and hold to copy. save in a private note.|mantén el dedo encima para copiar. guárdalo en una nota privada.
+keep the saved link and open it in your browser.|conserva el enlace y ábrelo en tu navegador.
+use the button below for the chat. the last thing you copied may be private.|puede que aún tengas copiado el enlace privado. para el chat, usa este botón.
+find help|busca apoyo
+if you’re not safe, |si no estás a salvo, 
+open the private link first. paste the group book there.|abre primero tu enlace privado. ahí pega el libro del grupo.
+the chosen name stays. the new ones are middle names.|se conserva el nombre. los nuevos van después.
+use the latest copy in the chat. older links don’t update.|usa la última copia del chat. los enlaces anteriores no se actualizan.
+add another name|anota otro
+turn over a slip|voltea uno
+read the names|ver nombres
+keep the latest book with your private link. join them again on another phone.|guarda la última copia junto con tu enlace privado. si cambias de teléfono, vuelve a juntarlos.
+to choose, open the private link you saved. if it’s lost or went to the chat, start a new book.|para elegir hace falta el enlace privado de quien pregunta. si se pierde o se comparte por error, hay que crear otro libro.
+tap to record|grabar
+`.trim().split('\n').map(row=>row.split('|')));
+>>>>

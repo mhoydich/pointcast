@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('myname','For everybody whose name gets tripped over. They write it the way it is written, cut it into the bits they say, write how each bit sounds, mark the strong one and the long one, and nudge the tune up or down. Whoever gets the link reads the sounds, hears a parrot hum the rhythm and the tune, taps it out three times, and can send back that they have been practicing. There is a line to copy for a signature and a picture big enough to read from a lectern. It never calls a name hard, unusual or foreign, and it never apologizes for one. The name is in the link and nowhere else',
+ mine=[("location.origin+(location.pathname.startsWith('/es/')?'/es':'')+'/myname/you/#'","location.origin+'/myname/you/#'"),
+  ('sound=hum(null,q.seconds,[...q.one.bars,...q.two.bars])','sound=louder(hum(null,q.seconds,[...q.one.bars,...q.two.bars]),.55)'),
+  ("(()=>{\n'use strict'\n","(()=>{\n'use strict'\nconst louder=(b,k)=>{for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\n")])

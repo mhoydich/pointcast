@@ -1,0 +1,6 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('guestroom','Somebody’s staying the night. A card on the pillow with the wi-fi on it (a square they can point a camera at, and the password spelled out so an l can’t be mistaken for a 1), a few things about the house, and what that noise is, so nobody lies awake wondering. A moth keeps the late shift. Anyone with the link can read the password and it says so once. It asks for no alarm code and no key. The square is worked out on the phone',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),
+  (' return b\n}\n\nlet data,lit=false',' return louder(b,3.4)\n}\nconst louder=(b,k)=>{for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\n\nlet data,lit=false'),
+  ('if(!muted&&audio)try{sound=soundtrack(v)}catch{}','if(audio)try{sound=soundtrack(v)}catch{}'),
+  (" put(7,4);put(26,8);put(4,4);put(payload.length,v<10?8:16)\n for(let x of payload)put(x,8)\n", " let ascii=payload.every(b=>b<128) // plain letters go without the extra header: some older cameras can't read it\n if(!ascii){put(7,4);put(26,8)}\n put(4,4);put(payload.length,v<10?8:16)\n for(let x of payload)put(x,8)\n if(ascii)put(0,4) // the end mark, which also brings it back to whole bytes\n")])

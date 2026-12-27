@@ -1,0 +1,10 @@
+// what the second readers changed goes into fix.json: page -> English -> Spanish. node apply.cjs esfix1 esfix2...
+const fs=require('fs'),A=JSON.parse(fs.readFileSync('all.json','utf8')),CE=fs.readFileSync('batches/00.txt','utf8').split('\n'),common={};
+let bat='';for(const l of fs.readFileSync('all-es.txt','utf8').split('\n')){if(l.startsWith('@@')){bat=l.slice(2);continue}const m=l.match(/^(\d+)\|(.*)$/s);if(m&&bat=='00'){const e=CE[+m[1]-1];if(e)common[e.slice(e.indexOf('|')+1).replace(/⏎/g,'\n').trim()]=1}}
+const back={};{let pg=null,b='';for(const l of fs.readFileSync('all-es.txt','utf8').split('\n')){if(l.startsWith('@@')){b=l.slice(2);pg=null;continue}if(l.startsWith('## ')){pg=l.slice(3).trim();back[pg]??={};continue}const m=l.match(/^(\d+)\|(.*)$/s);if(m&&b!='00'&&pg)back[pg][m[1]]=m[2]}}
+// a stamp stays a stamp: capitals where the English and the first Spanish had them
+const up=s=>s.replace(/(^|[.!?]\s+)([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase()),caps=(e,s,old)=>/[A-Z]{2}/.test(e)&&e==e.toUpperCase()?s.toUpperCase():old&&/^[A-ZÀ-Ý]/.test(old)&&/^[A-Z]/.test(e)&&/^[a-zà-ÿ]/.test(s)?up(s):s
+const C=Object.keys(common).filter(e=>e.length>2),SKIP=new Set(['story 93','cootie 45','itemized 40','exam 47','exam 48','jam 24','pressone 1']),fix={};let n=0;
+for(const f of process.argv.slice(2))for(const l of fs.readFileSync('../'+f+'/edits.txt','utf8').split('\n')){const m=l.match(/^(\w+)\|(\d+)\|(.*)$/s);if(!m)continue;const [,g,i,s]=m;if(SKIP.has(g+' '+i))continue;const e=g=='common'?C[+i-1]:A[g]?.find(x=>x.i==+i)?.s.trim();if(!e){console.log('?',l.slice(0,80));continue}
+ const parts=t=>t.replace(/⏎/g,'\n').split(/[|\n]/).length;if(/[|\n]/.test(e)&&parts(e)!=parts(s))console.log('parts',g,i,parts(e),parts(s));const z=caps(e,s,back[g]?.[i]);(fix[g=='common'?'*':g]??={})[e]=(g=='telegram'&&+i<30&&z.includes(',')?back[g][i]:z).replace(/⏎/g,'\n');n++}
+const by=JSON.parse(fs.existsSync('mine.json')?fs.readFileSync('mine.json','utf8'):'{}');for(const g in by)Object.assign(fix[g]??={},by[g]);fs.writeFileSync('fix.json',JSON.stringify(fix,null,1));console.log(n,'changes in',Object.keys(fix).length,'pages')

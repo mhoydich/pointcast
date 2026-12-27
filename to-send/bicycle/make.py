@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('bicycle','Hardly anybody can draw a bicycle from memory, and everybody is sure they can. Forty seconds, one finger, no looking at one. A grasshopper who mends them turns the drawing over, writes a repair ticket, and rides it exactly as it was drawn, so whatever was left out stays left out. Then it goes round the chat, and everybody’s bicycles end up in the same street. The ticket is about the bicycle and never about the person. The drawings are in the link and nowhere else',
+ mine=[("const route=location.origin+(location.pathname.startsWith('/es/')?'/es':'')+'/bicycle/you/#'","const route=location.origin+'/bicycle/you/#'"),
+  ('if(!muted)try{track=soundtrack(x)','try{track=louder(soundtrack(x),3.2)'),
+  ('function soundtrack(b){','const louder=(b,k)=>{for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\nfunction soundtrack(b){')])

@@ -1,0 +1,1069 @@
+<<<<
+groupTip send a different slip to each person. open the replies in this browser. only this copy of the desk can put them together.|manda un papelito distinto a cada persona. abre las respuestas en este navegador. solo aquí se pueden juntar.
+====
+groupTip send one slip per friend. the link shows your name and questions. anyone with it can answer. replies are encrypted. open them here. clearing this browser’s site data can erase the key.|manda un papelito por persona. quien tenga el enlace verá tu nombre y las preguntas y podrá responder. las respuestas van cifradas. ábrelas aquí. si borras los datos del sitio, puedes perder la clave.
+>>>>
+<<<<
+ready the story stays folded. they get the questions first.|el cuento va doblado. primero van las preguntas.
+====
+ready i’ll ask first and show the story later. the link includes your name and story. keep private details out.|primero pregunto y luego enseño el cuento. el enlace lleva tu nombre y el cuento. no pongas datos privados.
+>>>>
+<<<<
+invited {name} left you slip {n}. two words, just for me.|{name} te dejó el papelito {n}. dos palabras, solo para mí.
+====
+invited {name} sent slip {n}. i’ll encrypt your two words and cover name for their browser. anyone using that desk can read them and share the issue.|{name} te mandó el papelito {n}. voy a cifrar tus dos palabras y tu nombre de portada para su navegador. quien use esa mesa puede leerlos y compartir la revista.
+>>>>
+<<<<
+by your name on the cover · 12 letters|tu nombre en la portada · 12 letras
+====
+by name or pen name · 12 letters|nombre o apodo · 12 letras
+>>>>
+<<<<
+movieNote a little film of one of your words. the link carries the whole issue.|un corto con una de tus palabras. el enlace lleva la revista entera.
+personal anyone with the finished link can read the words and names.|quien reciba el enlace final podrá leer las palabras y los nombres.
+====
+movieNote the film shows the first blank filled in and all the cover names.|el video muestra la primera respuesta del cuento y todos los nombres de portada.
+personal the finished link isn’t encrypted. anyone with it can read the story, questions, answers and names.|el enlace final no va cifrado. quien lo tenga puede leer el cuento, las preguntas, las respuestas y los nombres.
+>>>>
+<<<<
+waiting your words are folded up. send them back to the person who asked.|ya doblé tus palabras. mándaselas a quien te las pidió.
+stored i’ve filed that slip. i’ll keep the fold in it.|ya guardé el papelito. no lo voy a desdoblar.
+sealed two words inside. only the desk that asked can open this.|hay dos palabras dentro. solo se abre donde se pidieron.
+====
+waiting your name and words are encrypted. send this link back to the person who asked.|tu nombre y tus palabras van cifrados. devuelve el enlace a quien te preguntó.
+stored i opened the slip to check it and filed the encrypted copy.|abrí el papelito para revisarlo y guardé la copia cifrada.
+sealed i can’t find the key here.|aquí no encuentro la clave.
+recover copy the reply link. paste it into the original group on the same device and browser. if you started in your browser, leave the chat app first. if the key is gone, start a new group and send new slips.|copia el enlace de respuesta. pégalo en el grupo original, en el mismo dispositivo y navegador. si empezaste fuera del chat, vuelve ahí. si se perdió la clave, crea otro grupo y manda papelitos nuevos.
+pass copy or send this slip|pasar el papelito
+openFail i couldn’t open this slip. ask for the original reply link again.|no pude abrir el papelito. pide otra vez el enlace de respuesta original.
+storeFail i can’t reach the saved desk. keep the reply link and try again here.|no pude acceder al grupo guardado. conserva el enlace de respuesta y vuelve a intentarlo aquí.
+>>>>
+<<<<
+missing this belongs to a different desk.|es de otra mesa.
+reset clear all replies from this desk? keep the invitation links to ask again.|¿borrar las respuestas? guarda los enlaces de invitación para volver a pedirlas.
+trim clear slips for shorter replies|pedir palabras más cortas
+====
+missing that slip is for another group. open its group first.|ese papelito es de otro grupo. abre ese grupo primero.
+long too long for a link. you can still read or print this issue.|no cabe en un enlace. sí puedes leer o imprimir la revista.
+refresh check for replies|actualizar
+>>>>
+<<<<
+local the desk lives in this browser. keep it until the issue is out.|la mesa se guarda en este navegador. consérvala hasta que salga la revista.
+volatile this browser can’t keep the desk. leave this tab open and paste replies here.|este navegador no puede guardar la mesa. deja esta pestaña abierta y pega aquí las respuestas.
+====
+local the key stays in this browser profile. keep its site data until you’re done.|la clave se queda en este perfil del navegador. conserva los datos del sitio hasta terminar.
+volatile this group is only in this tab. paste replies here. if the tab closes or reloads, you’ll need a new group.|este grupo solo existe en esta pestaña. pega aquí las respuestas. si se cierra o se recarga, tendrás que crear otro grupo.
+>>>>
+<<<<
+// Even the editor's shelf stores sealed replies. Open them only for the reading.
+====
+// Check each reply on arrival. Store its ciphertext and open it again for the reading.
+>>>>
+<<<<
+let db,volatile=false
+async function transact(fn,write=false){
+ if(volatile)throw 0
+====
+const temporary=new Map()
+let db,unavailable=false
+async function transact(fn,write=false){
+>>>>
+<<<<
+  t.onsuccess=()=>resolve(t.result);t.onerror=t.onblocked=reject
+ })
+ let d=await db
+====
+  let blocked=false
+  t.onblocked=()=>{blocked=true;reject()}
+  t.onerror=reject
+  t.onsuccess=()=>{
+   let d=t.result
+   if(blocked)return d.close()
+   d.onversionchange=()=>d.close()
+   resolve(d)
+  }
+ })
+ let pending=db,d
+ try{d=await pending}catch(e){if(db===pending)db=null;throw e}
+>>>>
+<<<<
+  let tx=d.transaction('desk',write?'readwrite':'readonly'),store=tx.objectStore('desk'),result
+  tx.oncomplete=()=>yes(result);tx.onerror=tx.onabort=no
+  fn(store,v=>{result=v})
+====
+  let tx,result
+  try{tx=d.transaction('desk',write?'readwrite':'readonly')}
+  catch(e){if(db===pending)db=null;throw e}
+  tx.oncomplete=()=>yes(result);tx.onabort=no
+  try{fn(tx.objectStore('desk'),v=>{result=v})}catch(e){tx.abort();no(e)}
+>>>>
+<<<<
+  cache.clear();for(let g of a)if(good(g))cache.set(g.id,g)
+ }catch{volatile=true}
+ return [...cache.values()].reverse()
+====
+  unavailable=false
+  cache.clear();for(let g of a)if(good(g))cache.set(g.id,g)
+ }catch{unavailable=true;cache.clear()}
+ return [...temporary.values(),...cache.values()]
+>>>>
+<<<<
+ try{await transact(s=>s.add(g),true)}catch{volatile=true}
+ cache.set(id,g);if(mark===epoch)desk(g)
+====
+ try{await transact(s=>s.add(g),true)}catch{temporary.set(id,g)}
+ if(mark===epoch)desk(g)
+>>>>
+<<<<
+ if(!g)return paste?sayError('missing'):page('sealed',L('sealed'))
+ let i=y[3]
+ try{
+  await unwrap(g,y)
+  if(mark!==epoch)return
+====
+ function problem(k){
+  if(mark!==epoch)return
+  if(paste)return sayError(k,$('#reply'))
+  page('sealed',L(k)+' · '+y[2].slice(-5))
+  note('recover')
+  btn(W,'pass',()=>send(y),'pass','gold')
+  btn(W,'shelf',shelf)
+ }
+ if(!g)return problem(unavailable?'storeFail':'sealed')
+ let i=y[3]
+ try{await unwrap(g,y)}catch{return problem('openFail')}
+ if(mark!==epoch)return
+ try{
+>>>>
+<<<<
+  if(!volatile){
+   let latest=await transact
+====
+  if(!temporary.has(g.id)){
+   let latest=await transact
+>>>>
+<<<<
+   if(!latest)throw 0
+   g=latest
+====
+   if(!latest)return problem('sealed')
+   cache.set(g.id,g=latest)
+>>>>
+<<<<
+  cache.set(g.id,g)
+  if(mark===epoch)desk(g,JSON.stringify(g.slips[i])===JSON.stringify(y)?'stored':'duplicate')
+ }catch{if(mark===epoch){if(paste)sayError('bad');else broken()}}
+}
+====
+  if(mark!==epoch)return
+  if(!paste)try{
+   history.replaceState(null,'',lobby());here=location.href
+  }catch{}
+  desk(g,JSON.stringify(g.slips[i])===JSON.stringify(y)?'stored':'duplicate')
+ }catch{problem('storeFail')}
+}
+>>>>
+<<<<
+ note(volatile?'volatile':'local')
+ if(!all.length)note('none')
+====
+ note(unavailable?'storeFail':'local')
+ if(temporary.size)note('volatile')
+ if(!all.length&&!unavailable)note('none')
+>>>>
+<<<<
+ note(volatile?'volatile':'groupTip')
+ if(msg)note(msg).setAttribute('role','status')
+====
+ note(temporary.has(g.id)?'volatile':'groupTip')
+ if(msg)requestAnimationFrame(()=>{if(mode==='group')I.textContent=L(msg)})
+>>>>
+<<<<
+  input.type='url'
+  btn(W,'add',()=>{
+====
+  input.type='url';input.spellcheck=false;input.autocapitalize='off'
+  btn(W,'refresh',async()=>{
+   let mark=epoch,latest=(await books()).find(a=>a.id===g.id)
+   if(mark!==epoch)return
+   if(!latest)return sayError(unavailable?'storeFail':'sealed',input)
+   desk(latest)
+   if($('#reply'))$('#reply').value=input.value
+  })
+  btn(W,'add',()=>{
+>>>>
+<<<<
+   receive(y,true)
+====
+   if(y[2]!==g.id)return sayError('missing',input)
+   receive(y,true)
+>>>>
+<<<<
+  if(!volatile)try{await transact(s=>s.delete(g.id),true)}catch{return sayError('unable')}
+  cache.delete(g.id);shelf()
+====
+  let mark=epoch
+  if(!temporary.delete(g.id))try{await transact(s=>s.delete(g.id),true)}
+  catch{if(mark===epoch)sayError('storeFail');return}
+  cache.delete(g.id);if(mark===epoch)shelf()
+>>>>
+<<<<
+function valid(x){
+====
+function valid(x,localReading=false){
+>>>>
+<<<<
+arr(b,num(s))&&b.every(q=>word(q,24))&&fit(x)
+====
+arr(b,num(s))&&b.every(q=>word(q,24))&&(localReading||fit(x))
+>>>>
+<<<<
+    if(!valid(x)){
+     b.disabled=false
+     if(!$('#trim'))btn(W,'trim',async()=>{
+      if(!confirm(L('reset')))return
+      let z={...g,slips:g.slips.map(()=>null)}
+      if(!volatile)try{await transact(s=>s.put(z),true)}catch{return sayError('unable')}
+      cache.set(g.id,z);desk(z)
+     })
+     return sayError('full')
+    }
+    reveal(x)
+   }catch{if(mark===epoch){b.disabled=false;sayError('bad')}}
+ 
+====
+    if(!valid(x,true))throw 0
+    reveal(x)
+   }catch{if(mark===epoch){b.disabled=false;sayError('openFail')}}
+>>>>
+<<<<
+if(valid(x))reveal(x);else sayError('full')
+====
+if(valid(x,true))reveal(x);else sayError('full')
+>>>>
+<<<<
+$('#homeDesk').onclick=()=>{
+ if(job)return
+ if(location.hash||/\/you\/?$/.test(location.pathname))try{
+  history.pushState(null,'',lang?'/es/blanks/':'/blanks/');here=location.href
+ }catch{}
+ homePage()
+}
+====
+function lobby(){return lang?'/es/blanks/':'/blanks/'}
+$('#homeDesk').onclick=()=>{
+ if(job)return
+ if(location.hash||/\/you(?:\/index\.html|\/)?$/.test(location.pathname))try{
+  history.pushState(null,'',lobby());here=location.href
+ }catch{location.assign(lobby());return}
+ homePage()
+}
+>>>>
+<<<<
+intro quick. my magazine comes out on thursday. i’ve got the ending. it’s the words in between.|rápido. la revista sale el jueves. tengo el final. me faltan las palabras de en medio.
+====
+intro quick. the issue goes to press on thursday. i’ve got the ending. i’m short a few words in the middle.|me urge. el jueves llevo la revista a la imprenta. ya escribí el final y con la cola borré lo de en medio.
+>>>>
+<<<<
+pick pick a story|elige texto
+own write your own|escribe algo
+====
+pick pick a story|elige cuento
+own write your own|inventa uno
+>>>>
+<<<<
+desk new story|otra obra
+====
+desk new story|otro cuento
+>>>>
+<<<<
+team {n} friends · two each|{n} personas · dos por persona
+====
+team {n} friends · 2 words each|{n} personas · 2 por persona
+>>>>
+<<<<
+field anything at all · 24 letters|lo que quieras · 24 letras
+====
+field make it up · 24 letters|invéntalo · 24 letras
+safe skip real people, brands, body parts and secrets. i’ve got spare words if you need one.|sin gente real, marcas, partes del cuerpo ni secretos. si te atoras, me sobran palabras.
+>>>>
+<<<<
+laugh pff. sorry.|je. perdón.
+throat ahem. my glasses.|ejem. mis lentes.
+====
+laugh i typed “thrusday.”|escribí «juebes».
+throat ahem. who moved the keys?|ejem. ¿quién movió las teclas?
+>>>>
+<<<<
+q2 a very specific number of ducks. just the number.|¿cuántos patos, exactamente? solo el número.
+====
+q2 how many ducks are in the parade? just the number.|¿cuántos patos van en el desfile? solo el número.
+>>>>
+<<<<
+q4 something your grandmother might call the remote|¿cómo le diría tu abuela al control de la tele?
+====
+q4 a nickname for a missing TV remote|un apodo para el control de la tele cuando se pierde
+>>>>
+<<<<
+q6 what’s in your left pocket? include “a” if it needs one.|¿qué hay en tu bolsillo izquierdo? con artículo si hace falta.
+====
+q6 what’s in your left pocket? say it like “some sand.”|¿qué traes en el bolsillo izquierdo? por ejemplo, «pura arena».
+>>>>
+<<<<
+q10 an oddly precise time of day, in digits|una hora muy precisa, en números
+====
+q10 an oddly precise time of day|una hora sospechosamente exacta
+>>>>
+<<<<
+q14 a made-up name for a boat|un nombre inventado para un barco
+====
+q14 a name for a boat in a cartoon you just made up|¿cómo se llama el barco de una caricatura que acabas de inventar?
+>>>>
+<<<<
+q15 something you’d bring to a picnic, with “a” if needed|algo para un día de campo, con artículo si hace falta
+====
+q15 what’s in the picnic basket? say it like “a pear.”|¿qué llevas al día de campo? por ejemplo, «una pera».
+>>>>
+<<<<
+q20 something a raccoon can do. start with “to.”|algo que sabe hacer un mapache, en infinitivo
+====
+q20 something a raccoon can do, like “to wash a grape”|algo que sabe hacer un mapache, como «lavar una uva»
+>>>>
+<<<<
+q21 a gift for a very tall friend, with “a” or “an”|un regalo para quien vive en las nubes, con «un» o «una»
+====
+q21 a present for a giraffe, with “a” or “an”|un regalo para una jirafa, con «un» o «una»
+>>>>
+<<<<
+q24 a password for a treehouse. invent one.|inventa una contraseña para una casa en un árbol
+====
+q24 a silly word that opens a treehouse in a fairy tale|una palabra mágica que abra una casita en un árbol
+>>>>
+<<<<
+q26 a job title for a cat. no “the.”|un cargo para un gato, sin artículo
+====
+q26 a job title for a cat, like “head of naps”|un cargo para un gato, como «gerente de siestas»
+>>>>
+<<<<
+q28 a dish you’d take a train for|algo que cruzarías la ciudad para comer, sin artículo
+====
+q28 a dish you’d take a train for, like “lemon pie”|¿por qué platillo cruzarías la ciudad? algo como «pay de limón».
+>>>>
+<<<<
+q31 a reason to put on your best shoes. start with “to.”|un motivo para estrenar zapatos, en infinitivo
+====
+q31 why wear your best shoes? start with “to.”|¿para qué estrenarías zapatos? algo como «ir por pan».
+>>>>
+<<<<
+q35 a thing you’ve looked everywhere for, with “a” or “an”|algo que has buscado por todas partes, con «un» o «una»
+====
+q35 a small object missing from a sewing box, with “a” or “an”|algo que falta en el costurero, con «un» o «una»
+>>>>
+<<<<
+a35_0 a blue sock|un calcetín azul
+a35_1 a luggage tag|una etiqueta
+a35_2 a round lid|una tapa redonda
+====
+a35_0 a blue button|un botón azul
+a35_1 a crooked pin|un alfiler chueco
+a35_2 a tiny zipper|un cierre diminuto
+>>>>
+<<<<
+q39 something in the freezer, with “a” if needed|algo del congelador, con artículo si hace falta
+====
+q39 what would a penguin keep in the freezer?|¿qué guardaría un pingüino en el congelador?
+>>>>
+<<<<
+b0 Here, on the shaded side of the garden shed, we have been filming {0}.~For {1} mornings the camera has stood perfectly still. Today, for the first time, it pays off.~There is movement {2}. Out into the light comes {3}. Listen. That soft “{4}” is a territorial call.~In answer, from the next garden comes {5}. A courtship of extraordinary delicacy is about to begin.~The smaller of the pair attempts {6}. The larger retreats. And now, a sound our microphones have never recorded in the wild.~“{7}.”~Very slowly the camera turns. We are being filmed by {0}.|Para ver llegar a {0} hemos tenido que disfrazar la cámara de maceta. Llevamos así {1} días.~La primera señal de que hay nido se descubre {2}. Es {3}. Suena el reclamo, «{4}», y en seguida llega la pareja con {5}.~En esta época es frecuente ver a los dos ejemplares turnarse para {6}. Lo extraordinario es lo que ocurre cuando la cámara se queda sola.~Alguien golpea el barro de la maceta. Desde dentro se oye «{7}».~Retrocedemos la grabación. En el vivero, el día de la compra, ya venía con la maceta {0}.
+====
+b0 Behind the shed we’re filming {0}. Morning number {1}.~Movement {2}. A nest made with {3}. A soft “{4}.”~We offer {5}. Our photographer tries {6}.~A voice behind us says “{7}.”~Very slowly the camera turns. We are being filmed by {0}.|Día {1}. Buscamos {0}. Disfrazamos la cámara de maceta.~Hay un nido {2}. Dentro, {3}. Se oye «{4}».~Dejamos {5} y nos turnamos para {6}.~Desde la maceta alguien dice «{7}».~Revisamos el video del vivero. La maceta ya traía cámara. Y detrás de la cámara, {0}.
+>>>>
+<<<<
+b1 Welcome aboard {0}. To save time, the captain will give the safety demonstration from the garden while we taxi past.~Please stow {1} securely {2}. In the unlikely event of a change in cabin pressure, {3} will descend from the shelf.~We have {4} emergency exits. The nearest may be the one you came in through. Our advice in all cases is “{5}.”~Should we land on water, your seat cushion can be exchanged for {6}. Please retain the receipt.~You may now hear “{7}.”~That is our other pilot requesting permission to board {0}.|Gracias por elegir la línea aérea «{0}». Les habla la torre de control desde la ventana de la cocina.~Antes de despegar, guarden {1} donde no estorbe. La salida más cercana se encuentra {2}. Para abrirla hace falta {3}.~El vuelo consta de {4} curvas, todas a la izquierda. Les recordamos la recomendación de la tripulación para estos casos. «{5}».~Al pasar frente a la sala, recibirán por la ventanilla {6}. No hace falta levantarse.~Si oyen «{7}», ya pueden soltar el cinturón.~Vamos a pie. Acabamos de rebasar al único avión de «{0}».
+====
+b1 Welcome aboard. Your ticket should say “{0}.” The captain will give the safety demonstration from the garden as we taxi past.~Please stow {1} securely {2}. If the bell rings, the shelf will deliver {3}.~We have two exits. We’ve just taxied past both. The gate number is {4}. Its sign says “{5}.”~You may exchange your seat cushion for {6}. Please retain the receipt.~You may now hear “{7}.”~That’s our other pilot. Could somebody stop and let him on at the sign marked “{0}”?|Si su boleto dice «{0}», van bien. Les habla la torre de control desde la ventana de la cocina.~Guarden {1} donde no estorbe. La salida más cercana se encuentra {2}. Para abrirla usen {3}.~En la curva número {4}, a la izquierda, verán un letrero. «{5}».~Al pasar frente a la sala, recibirán por la ventanilla {6}.~Si oyen «{7}», miren hacia abajo.~Vamos a pie. Acabamos de rebasar al avión que dice «{0}».
+>>>>
+<<<<
+b2 Members of the jury, you have seen the bowl. You have seen {0}. I ask you to keep those two exhibits quite separate.~We heard from {1} witnesses. At {2} the soup tasted distinctly of {3}. On this point even my learned friend agrees.~Then came the sound described in the record as “{4}.” The kitchen door opened. In walked {5}.~The cook recalls saying “{6}.” No one recalls stirring.~I submit that the whole case turns on the little sign above the stove. You have it there in your notes. “{7}.”~Who, then, put a handle on {0}?|Señoras y señores del jurado, a la sopa le falta {0}. De eso no cabe duda. La cuestión es si alguna vez se le puso.~Han desfilado por aquí {1} testigos. Consta en actas la hora de la comida, {2}, y el sabor del caldo, {3}.~El mesero oyó «{4}». Vio pasar por la cocina {5}. Mi cliente pidió otra ración con estas palabras exactas. «{6}».~Hasta ahí los hechos. Ahora les pido que lean la letra pequeña del menú. «{7}».~Y díganme en qué parte, por favor, dice que la sopa incluye {0}.
+====
+b2 Members of the jury, you have seen the bowl. You have seen {0}. Please keep the two exhibits separate.~Witness number {1} tasted the soup at {2}. The flavor was unmistakable. A hint of {3}.~The kitchen door went “{4}.” In walked {5}.~The cook remembers saying “{6}.” No one remembers stirring.~Consider the sign above the stove. “{7}.”~If, as the cook insists, the ladle is really {0}, why is the handle on the bowl?|Señoras y señores del jurado, en la cuenta de la sopa aparece un renglón que dice «{0}».~Declara el testigo número {1}. Hora de la comida, {2}. Sabor del caldo, {3}.~El mesero oyó «{4}». Por la puerta de la cocina vio pasar {5}. Mi cliente pidió otra ración con estas palabras exactas. «{6}».~Ahora lean la letra pequeña del menú. «{7}».~Y díganme, por favor, ¿desde cuándo se cobra dos veces por «{0}»?
+>>>>
+<<<<
+b3 Track seven. In the case ahead of you is {0}. Please resist the very natural wish to straighten it.~The base, carved from {1}, took {2} winters to finish. An early inventory lists the piece simply as “{3}.”~Notice the smaller version reflected in the glass. That one is kept {4}. On days of {5} both examples are taken indoors.~To your right is {6}, a gift from the artist’s landlord.~Press the green button to hear the sound of the original packaging. “{7}.”~Now check your coat ticket. Some of you will be going home with {0}.|Pista siete. Deténgase frente al rectángulo más claro de la pared. Aquí hubo {0}.~El marco era de {1}. Sabemos que se necesitaron {2} intentos para colgar la obra, conocida en el barrio como «{3}».~La copia que se conserva {4} solo se exhibe cuando el pronóstico anuncia «{5}».~Gire un poco a la izquierda. Allí verá {6}. Es lo único que nos quedó del taller.~Cuando escuche «{7}», podrá avanzar a la sala siguiente. Por favor, deje libre el paso.~En este preciso momento, por la puerta por la que usted acaba de entrar, vuelve {0}.
+====
+b3 Track seven. In the case ahead of you is {0}. Please resist the urge to straighten the case.~The base, carved from {1}, was finished on attempt number {2}. The first catalog lists it as “{3}.”~The smaller version reflected in the glass is kept {4}. We bring it in whenever the forecast says “{5}.”~To your right is {6}, a gift from the artist’s landlord.~Press the green button to hear the original packaging. “{7}.”~Now check your coat ticket. If it says “{0},” please put the case back.|Pista siete. Deténgase frente al rectángulo más claro de la pared. Aquí hubo {0}.~El marco se hizo con {1}. Al intento número {2} logramos colgar la obra, conocida en el barrio como «{3}».~La copia que se conserva {4} solo se exhibe cuando el pronóstico anuncia «{5}».~Gire un poco a la izquierda. Allí verá {6}. Es lo único que nos quedó del taller.~Cuando escuche «{7}», deje libre el paso.~Ya vienen por el pasillo. Alguien por fin leyó la nota. «Favor de devolver {0}».
+>>>>
+<<<<
+b4 My dear space, I passed you again at {0}. You had just had your lines repainted. How well you wear {1}.~I went around the block to bring you {2}. When I returned, there was a small green car where I had hoped to be.~I waited {3}. I practiced what I would say. “{4}.” Too formal, perhaps. I had brought {5} as well.~I know you owe me nothing. I make you just one promise. {6}.~If tonight you hear a quiet “{7},” that will be me, going around once more.~Yours until {0}.|Querido espacio junto a la banqueta, guardo el boleto de aquella tarde. La tinta se borró casi toda. Solo queda la hora, {0}.~Te reconocería hasta con las líneas de otro color. Hasta de color «{1}».~Ayer te llevé {2}. Había una camioneta entre los dos. Dejé el regalo {3} con una nota que decía «{4}».~Hoy llevo {5}. Y esta vez te lo digo de frente. {6}.~Si sientes lo mismo, dame una señal. Un simple «{7}».~No me iré de aquí sin saberlo. Bueno, me iré un momento. El boleto vence cuando el reloj vuelva a marcar {0}.
+====
+b4 My dear space, I passed you again at {0}. Fresh paint. How well you wear {1}.~I brought you {2}. A small green car was already there.~I waited {3}, rehearsing. “{4}.” Too formal, perhaps. I had brought {5} as well.~One promise. {6}.~If you hear a quiet “{7},” that’s me, driving on.~Yours until {0}. The meter won’t let me say forever.|Querido espacio junto a la banqueta, guardo el boleto de aquella tarde. Apenas se lee la hora, {0}.~Te reconocería hasta con las rayas de color «{1}».~Ayer te llevé {2}. Había una camioneta entre los dos. Dejé el regalo {3} con una nota. «{4}».~Hoy llevo {5}. Y una promesa. {6}.~Si oyes «{7}», ya me voy.~Iba a escribir «para siempre». El parquímetro imprimió «{0}».
+>>>>
+<<<<
+b5 We’re back live in the kitchen. One pan to go, and out of nowhere comes {0}.~There are {1} seconds left. The bottom rack slides out. Oh, that’s beautiful. That’s {2}, exactly as we saw it in training.~A late substitution now. On comes {3}. There’s a gap {4}. Can they see it? They can.~The dish that held tonight’s {5} goes in at an angle. A flag goes up. The captain appeals. “{6}.”~The door shuts. “{7}.” We’ll have to go upstairs for a decision.~And the replay shows it clearly. The spray arm is hitting {0}.|¡Atención a la repetición! Fíjense en el instante exacto en que entra al lavavajillas {0}. Ahí, congelen la imagen.~Faltan {1} segundos. Parece imposible cerrar la puerta. Entonces la pareja local ensaya {2}. Se mueve una taza y queda al descubierto {3}.~Desde la tribuna señalan un hueco {4}. Allá va la fuente que traía la ración de {5}. Entra limpia. Limpia en el sentido deportivo, por supuesto.~El técnico pide la hora. «{6}». La puerta cierra. «{7}».~¡Un momento! Nos llega una toma desde el fregadero. Queda por lavar {0}.
+====
+b5 We’re live in the kitchen. One pan to go. The crowd has unfurled a banner. “{0}.”~The clock reads {1}. Out slides the bottom rack. Oh, beautiful. That’s {2}, just as we saw it in training.~A late substitution. The coach sends in {3}. There’s a gap {4}. Can they see it? They can.~In goes the dish from tonight’s special, {5}. A flag goes up. The captain appeals. “{6}.”~The door shuts. “{7}.”~And the replay shows it clearly. That banner saying “{0}” is on the outside. We’re on the inside.|¡Atención a la repetición! En la tribuna se lee «{0}». Ahí, congelen la imagen.~El reloj marca {1}. Parece imposible cerrar la puerta. La pareja local ensaya {2}. Se mueve una taza y descubrimos {3}.~Desde la tribuna señalan un hueco {4}. Allá va la fuente. En el menú de hoy, {5}. Entra limpia. Limpia en el sentido deportivo, por supuesto.~El técnico pide la hora. «{6}». Se cierra la puerta. «{7}».~¡Un momento! El letrero que dice «{0}» se ve al revés. ¡Estamos transmitiendo desde adentro!
+>>>>
+<<<<
+b6 Dusk. Sighted a vessel bearing the name {0}. Sea calm. Forecast, {1}. Cleaned the lens and put the kettle on.~Eight bells. Counted {2} lights to the west. Found the same number {3}. Drew the curtains. Second set disappeared.~Midnight. Received {4} by basket from the rocks below. Acknowledged by sounding the horn once. Horn replied “{5}.” Have made a note to oil it.~At {6} a signal lamp began to spell out a message. Copied it twice to be certain. “{7}.”~Dawn. Went down to check the lettering on the basket.~It said {0}.|Anochecer. A la vista el buque «{0}». Parte del tiempo, «{1}». Se enciende la luz del faro. Se apaga la de la cocina por si acaso.~Medianoche. Pasan {2} luces en fila. La última se detiene {3}. Bajo a investigar. Recojo {4} y vuelvo a subir.~La bocina de niebla da una señal breve. «{5}». Anoto la hora exacta en el margen. {6}.~Al amanecer recibo por radio el siguiente mensaje. «{7}». Pongo agua a hervir.~Sin novedad en el mar. En la tetera, haciendo círculos desde anoche, el buque «{0}».
+====
+b6 Dusk. Sighted the vessel “{0}.” Forecast, {1}. Put the kettle on.~Eight bells. Lights to the west, {2}. Same number {3}. Drew curtains. Second set disappeared.~Midnight. A shopping list arrived by basket. One item. “{4}.” Sounded the horn. Horn replied “{5}.” Must oil it.~At {6} a signal lamp spelled out “{7}.”~Dawn. Found the source of the signal. A little ship circling in the kettle.~Name on the stern, “{0}.”|Anochecer. A la vista el buque «{0}». Pronóstico, «{1}». Enciendo la luz del faro. Apago la de la cocina por si acaso.~Medianoche. Cuento las luces en el mar. Anoto el total, {2}. Una se detiene {3}. Bajo a investigar. Hay un recado. «{4}».~La sirena de niebla contesta «{5}». Anoto la hora en el margen. {6}.~Al amanecer recibo por radio el siguiente mensaje. «{7}». Pongo agua a hervir.~Sin novedad en el mar. En la tetera, haciendo círculos desde anoche, el buque «{0}».
+>>>>
+<<<<
+b7 For {0}, do as we did that Sunday, only half. Use the blue bowl. The blue one.~Measure with {1}. Leave it alone for {2}, or until the mail comes, whichever is the right one where you live.~Fold in {3}. It should be the color of {4} by now. If it isn’t, tell it “{5}” and put the lid back on.~Test with {6}. You’ll know. The good plates are {7}.~I’ve written it all down so you won’t have to ring.~Oh, and before you start, save me a little of yesterday’s {0}.|Para hacer {0} mide la harina con {1}. Hasta la rayita que ya no se ve.~Deja reposar {2}. Mientras tanto, saca del congelador {3}. Que tome color de {4}. Si se pega, dile «{5}». A mí me funciona.~Haz la prueba con {6}. Si sale bien, lo pasas al plato que guardo {7}. Si sale mal, al otro y le pones encima lo de siempre.~Alcanza para seis si no vienen tus primos.~En la vuelta de esta hoja te dejé la receta de la salsa. No se te ocurra servirla con {0}.
+====
+b7 For {0}, do as we did that Sunday, only half. Use the blue bowl. The blue one.~Measure with {1}. Wait {2}, or until the mail comes, whichever is right where you live.~On the freezer door there’s a note marked “{3}.” Ignore it. The mixture should be the color of {4}. If it isn’t, tell it “{5}.”~You’ll need {6} to open the drawer. The good plates are {7}.~Oh, and before you start on {0}, call me.~I want to hear which bowl you’re using.|Para hacer {0}, mide la harina con {1}. Hasta la rayita que ya no se ve.~Deja reposar la masa {2}. En el congelador hay una etiqueta que dice «{3}». Ni le hagas caso. Cuando la masa tome el color que en la tienda llaman «{4}», dile «{5}». A mí me funciona.~Para abrir el cajón vas a necesitar {6}. El plato bueno lo guardo {7}.~Rinde seis porciones. Si llegan más, haz los cortes en diagonal.~Al reverso te dejé la receta de la salsa. No se te ocurra servirla con {0}.
+>>>>
+<<<<
+b8 The password was {0}. I had chosen it myself, at {1}, in a room with no telephone.~By the time I reached the station someone had slipped {2} into my bag. I left it {3} and took the stairs down to the platform.~A figure in a tidy coat held up a card. It read “{4}.” We boarded separately. I counted {5} lit windows before the tunnel.~In the dark there was a soft “{6}.” A note slid under my cup. “{7}.”~I turned it over. On the other side, in my own handwriting, was tomorrow’s password.~{0}.|La clave era «{0}». La escribí a máquina en una sola hoja. Miré el reloj. {1}.~Al levantar el papel encontré {2}. Cerré el despacho y escondí la llave {3}. Abajo me esperaba un coche con un letrero en el parabrisas. «{4}».~Dimos {5} vueltas a la manzana. Al pasar frente a mi ventana por última vez se oyó «{6}». La radio dio un consejo para quienes viajábamos en coche «{7}».~Pedí que pararan. En el cristal empañado, por la parte de afuera, alguien acababa de escribir una palabra.~La borré. Volvió a aparecer, letra por letra. «{0}».
+====
+b8 The code word was “{0}.” At {1} I sealed it in an envelope in a room with no telephone.~By the time I reached the station I had found {2} in my bag. I hid the envelope {3} and took the stairs.~A figure in a tidy coat held up a card. “{4}.” We boarded separately. I counted the lit windows. My pencil stopped at {5}.~In the tunnel there was a soft “{6}.” A second envelope slid under my cup. On the front, “{7}.”~Inside, in my own handwriting, was tomorrow’s code word.~“{0}.”|La clave era «{0}». La escribí a máquina en una sola hoja. Miré el reloj. {1}.~Al levantar el papel encontré {2}. Cerré el despacho y escondí la llave {3}. Abajo me esperaba un coche con un letrero en el parabrisas. «{4}».~En la vuelta número {5} a la manzana se oyó «{6}». La radio nos dio un consejo. «{7}».~Pedí que pararan. Alguien había escrito algo en el cristal empañado, por fuera.~Pasé la mano por dentro. Se borró.~Volvió a aparecer, letra por letra. «{0}».
+>>>>
+<<<<
+b9 Set well back from its own echo, this delightful cottage offers {0} and a generous view of next door’s pear tree.~Original floors of {1}. The hall carpet features {2}. At {3} each morning the kitchen table sets itself, laying an extra place for the viewer.~Previous visitors have found {4} neatly wrapped {5}. On colder evenings the mirror offers the following written assurance. “{6}.”~The upstairs landing is ideal for anyone who has ever misplaced {7}. Simply ask aloud.~Early viewing is recommended. Since we took the photographs, the house has added {0}.|Casa con buena luz, patio interior y {0}. La escalera de {1} conserva su crujido original, salvo cuando alguien duerme.~Papel tapiz con motivos de {2}. El desayuno se sirve en cuanto el reloj marca {3}. El servicio incluye {4}.~La primera noche encontrará las pantuflas {5} y un mensaje en el vapor del espejo. «{6}».~Si durante la mudanza se extravía algo, basta pedirlo. En la última visita apareció hasta {7}.~La casa se entrega vacía. La escritura, por petición expresa de quien sirve el desayuno, reserva para su uso exclusivo {0}.
+====
+b9 Set well back from its own echo, this delightful cottage offers {0} and a generous view of next door’s pear tree.~Original floors of {1}. The hall carpet features {2}. At {3} the kitchen table sets itself, laying an extra place for the viewer.~The breakfast menu includes {4}. The slippers wait {5}. On colder evenings the mirror offers a written assurance. “{6}.”~One hook upstairs bears the label “{7}.” At dusk the ghost hangs its shadow there.~Early viewing is recommended. Since we took the photographs, the house has added {0}.|Casa con buena luz, patio interior y {0}. La escalera, hecha con {1}, conserva su crujido original, salvo cuando alguien duerme.~El papel tapiz repite un solo motivo. «{2}». El desayuno se sirve en cuanto el reloj marca {3}. El servicio incluye {4}.~La primera noche encontrará las pantuflas {5} y un mensaje en el vapor del espejo. «{6}».~En el recibidor hay un gancho con una etiqueta. «{7}». Por las noches el fantasma cuelga ahí su sombra.~La casa se entrega vacía. Quien sirve el desayuno solo pide que le dejen {0}.
+>>>>
+<<<<
+b10 Good evening. Yesterday, standing in front of this very map, I said, quite distinctly, “{0}.”~Since then we have received {1} photographs of {2}. Several appear to have been taken {3}. I have seen them all.~The band of {4} crossing the screen behind me is the edge of my umbrella. What you can hear in the studio is {5}.~It would be easy to say “{6}.” That would be unfair to the map.~I apologize. We are sending each of you {7}.~And now, with considerable care, I turn to the forecast for the inside of this umbrella.~{0}.|Debo una disculpa a quienes ayer salieron de casa después de oírme decir «{0}».~Tenemos ya {1} informes de lo que realmente cayó del cielo. Según el observatorio, cayó {2}. Hay quien todavía guarda una muestra {3}.~El aviso sí se emitió. Lo pinté en el mapa de color «{4}». Luego me paré delante del mapa. Para hacerme a un lado necesitaba {5}.~Desde la cabina me dijeron «{6}». Creí que ya no estábamos al aire.~Hoy traigo {7} para señalar desde lejos. ¿Ven ese puntito?~Perdón. Estoy tapando otra vez la zona de «{0}».
+====
+b10 Good evening. Yesterday, standing in front of this very map, I said, quite distinctly, “{0}.”~Since then we’ve received drawings of the weather. Drawing number {1} features {2}. I’ve hung it {3}.~The band of {4} behind me is the edge of my umbrella. What you can hear in the studio is {5}.~It would be easy to say “{6}.” That would be unfair to the map.~I apologize. Our new weather vane is modeled on {7}.~And now, with considerable care, the forecast for the inside of this umbrella.~“{0}.”|Debo una disculpa a quienes ayer salieron de casa después de oírme decir «{0}».~En el mapa número {1} dibujé {2}. Todavía guardo una copia {3}.~El aviso sí se emitió. Lo pinté de color «{4}». Luego me paré delante. El ruido que oyeron lo hice con {5}.~Desde la cabina me dijeron «{6}». Creí que ya no estábamos al aire.~Hoy traigo {7} para señalar desde lejos. ¿Ven ese puntito?~Perdón. Estoy tapando otra vez la zona de «{0}».
+>>>>
+<<<<
+b11 If I could have your attention. I wrote this on the back of the instructions for {0}. I appear to have brought the front.~There were {1} things I meant to say. The first was about the day you met {2}. The second involved {3} and is probably better without the diagrams.~I remember the exact words you said to each other. “{4}.” My own small piece of advice is “{5}.”~In a moment the band will play “{6}.” Until then, a promise. {7}.~Oh, here’s the last line. May you always know, when the other asks, where you put {0}.|Según este papel, lo primero es buscar eso que en casa llamamos «{0}». Lo segundo es comprar {1} limones.~Un momento. El brindis se quedó {2}. Esto es la lista del mercado. Voy a seguir porque aquí dice algo muy bonito sobre {3}.~Cuando ustedes se conocieron, me llamaron por separado. Y me dijeron exactamente lo mismo. «{4}». Si me permiten un consejo, {5}.~Ya afina la orquesta para tocar «{6}». Antes de que empiece, una promesa. {7}.~Y que nunca les falte lo único que aparece en esta lista con dos signos de admiración.~¡{0}!
+====
+b11 If I could have your attention. I wrote my toast on the back of the instructions for {0}. I appear to have brought the front.~Step {1}. Stand {2}. Have {3} ready.~The next bit is lovely. “{4}.” The manufacturer adds, “{5}.”~While the band plays “{6},” one promise from me. “{7}.”~Oh, here’s the last line. May you always know, when the other asks, where you put {0}.|Según este papel, lo primero es buscar eso que en casa llamamos «{0}». Lo segundo es comprar limones. Cantidad, {1}.~Un momento. El brindis se quedó {2}. Esto es la lista del mercado. Voy a seguir porque aquí dice algo muy bonito sobre {3}.~«{4}». Y al margen, con letra de la frutería, «{5}».~Ya afina la orquesta para tocar «{6}». Antes de que empiece, una promesa. «{7}».~Y que nunca les falte lo único que aparece en esta lista entre signos de admiración.~¡{0}!
+>>>>
+<<<<
+b12 Before starting, locate {0}. You will need it only once. Lay the panel of {1} on a level surface with the complicated side away from you.~Insert {2} into slot B. Repeat {3} times, retaining all spare letters for future use.~With a friend, perform {4}. When the two arrows meet, say “{5}” firmly and release the smaller arrow.~Apply the sticker marked “{6}” to the side that is now the top. For outdoor use add {7}.~Your unit is ready. To find out what it does, open the drawer.~Inside you will find {0}.|Antes de comenzar, consiga {0}. Extienda la pieza de {1} sobre el piso, con la cara que dice «piso» hacia usted.~Introduzca {2} en la ranura B. Repita la operación {3} veces o hasta que la figura se parezca a la caja.~Con ayuda de otra persona, ensaye {4}. Al coincidir las flechas diga en voz baja «{5}». Ya puede soltar el dibujo.~Pegue la etiqueta «{6}» en la única superficie que sigue a la vista. Para uso en exteriores añada {7}.~Ha terminado. Si le sobra una pieza, consulte el primer paso.~Acaba de fabricar {0}.
+====
+b12 Before starting, locate {0}. Lay the panel of {1} on a level surface with the complicated side away from you.~Write “{2}” in box B. Turn to page {3}, retaining all spare letters for future use.~With a friend, perform {4}. When the two arrows meet, say “{5}” firmly and release the smaller arrow.~Apply the sticker marked “{6}” to the side that is now the top. For outdoor use add {7}.~Your unit is ready. To find out what it does, open the drawer.~Inside you will find {0}.|Antes de comenzar, consiga {0}. Extienda la pieza que se hizo con {1} sobre el piso, con la cara que dice «piso» hacia usted.~En el recuadro B escriba «{2}». Pase a la página {3} o a la primera donde la figura se parezca a la caja.~Con ayuda de otra persona, ensaye {4}. Al coincidir las flechas diga en voz baja «{5}». Ya puede soltar el dibujo.~Pegue la etiqueta «{6}» en la única superficie que sigue a la vista. Para uso en exteriores añada {7}.~Ha terminado. Si le sobra una pieza, consulte el primer paso.~Acaba de fabricar {0}.
+>>>>
+<<<<
+b13 Colleagues, for as long as this building has stood, the first word of every working day has been “{0}.”~In {1} years of service, this door has opened early, stayed late and once, at {2}, held the whole office together in a crosswind.~We have clubbed together to buy {3}. We left it {4}. The card has been signed by everyone, including {5}.~Your successor has made a solemn promise. “{6}.” Your little brass plate, the one that reads “{7},” will stay exactly where it is.~I believe you wanted to say a few words yourself.~“{0}.”|Esta mañana oímos «{0}» y supimos que había llegado el día. La puerta del pasillo se jubila.~Durante {1} años recibió el correo sin una sola queja. Incluso aquel domingo en que el reloj marcaba {2} y el paquete contenía {3}.~Guardamos las fotos de esa tarde {4}. Se ve a toda la oficina y, si se fijan en el reflejo del vidrio, también sale {5}.~La puerta nueva ya hizo su juramento. «{6}». En la placa de bronce mandamos grabar «{7}».~Terminó el acto. Nos íbamos cuando, con toda suavidad, la homenajeada pidió la palabra.~«{0}».
+====
+b13 Colleagues, the first word of every working day in this building has been “{0}.”~On day number {1}, at {2}, this door held the whole office together in a crosswind.~We chipped in for {3}. We left the gift {4}. Everybody signed the card. Somebody even drew {5}.~Your successor has made a solemn promise. “{6}.” Your little brass plate, the one that reads “{7},” will stay exactly where it is.~I believe you wanted to say a few words yourself.~“{0}.”|Esta mañana oímos «{0}» y supimos que había llegado el día. La puerta del pasillo se jubila.~Recibió el correo sin una sola queja. Incluso el paquete número {1}, aquel domingo cuando el reloj marcaba {2}. Según la etiqueta contenía {3}.~Guardamos la tarjeta {4}. La firmó toda la oficina. Alguien hasta dibujó {5}.~La puerta nueva ya hizo su juramento. «{6}». En la placa de bronce mandamos grabar «{7}».~Terminó el acto. Nos íbamos cuando, con toda suavidad, la homenajeada pidió la palabra.~«{0}».
+>>>>
+<<<<
+function tokenize(s){return s.match(/[\p{L}\p{M}\p{N}]+(?:[’'-][\p{L}\p{M}\p{N}]+)*|\s+|[^\s\p{L}\p{M}\p{N}]+/gu)||[]}
+====
+function tokenize(s){
+ return (s.match(/[\p{L}\p{M}\p{N}]+(?:[’'-][\p{L}\p{M}\p{N}]+)*|\s+|[^\s\p{L}\p{N}]+/gu)||[])
+  .flatMap(t=>/^\p{L}|^\p{N}/u.test(t)?[t]:G.letters(t))
+}
+>>>>
+<<<<
+   let match=[
+    [2,/number|numero|cuantos|cuantas/],[0,/animal|bicho/],[3,/noise|sound|ruido|sonido/],
+====
+   hint=hint.replace(/[^\p{L}]+/gu,' ')
+   if(/\bing\b/.test(hint))return ['ing0','ing1','ing2'].map(k=>L(k))
+   if(/\b(noun|sustantivo)\b/.test(hint))return ['noun0','noun1','noun2'].map(k=>L(k))
+   let match=[
+    [2,/number|numero|cuantos|cuantas/],[0,/animal|bicho/],[3,/noise|sound|ruido|sonido/],
+>>>>
+<<<<
+].find(([,r])=>r.test(hint))
+====
+].find(([,r])=>hint.split(' ').some(t=>t.match(r)?.[0]===t&&t))
+>>>>
+<<<<
+third a spoonful of fog|una cucharada de niebla
+====
+third a spoonful of fog|una cucharada de niebla
+ing0 tiptoeing|caminando de puntitas
+ing1 whistling|silbando
+ing2 sneezing|estornudando
+noun0 umbrella|paraguas
+noun1 shoe|zapato
+noun2 button|botón
+>>>>
+<<<<
+ b.addEventListener('input',e=>{if(!e.isComposing&&concern(b.value))interrupted()})
+ b.oncompositionend=()=>{if(concern(b.value))interrupted()}
+====
+ let composing=false
+ b.oncompositionstart=()=>{composing=true}
+ b.oncompositionend=()=>{composing=false}
+>>>>
+<<<<
+  let a=clean(b.value)
+  if(concern(a))return interrupted()
+====
+  if(composing||away||!form.isConnected)return
+  let a=clean(b.value)
+  if(concern(a))return interrupted()
+>>>>
+<<<<
+if(place)btn(links,'prev',()=>{answers[place]=clean(b.value).slice(0,900);place--;askOne()},'prev','plain')
+====
+if(place)btn(links,'prev',()=>{
+  let t=clean(b.value)
+  if(concern(t))return interrupted()
+  answers[place]=t.length<=900?t:G.letters(t).slice(0,24).filter(q=>q.length<=900).join('')
+  place--;askOne()
+ },'prev','plain')
+>>>>
+<<<<
+function concern(s){
+====
+function sensitive(x){
+ if(x[0]===2)return [x[4],...x[5]].some(q=>typeof q==='string'&&concern(q))
+ let s=x[3]
+ return concern(x[2])||typeof s!=='number'&&[s[0].join(' '),...s[1]].some(concern)
+}
+function concern(s){
+>>>>
+<<<<
+ return /(?:^| )(?:i (?:am |m )?
+====
+ if(/^(?:help me|please help)(?:$| (?!find |name |pick |choose |open ))/.test(t))return true
+ if(/(?:^| )(?:im sad|i am sad|i miss (?:her|him|them|mom|dad)|my dead|my (?:\p{L}+ ){1,3}(?:died|passed away|is dead)|se murio|murio mi|fallecio|mi (?:mama|papa|perro|gato) (?:murio|muerto|muerta)|me siento triste|la extrano|lo extrano)(?: |$)/u.test(t)&&!/(help|suicid|morir|matar|peligro|ayuda|danger|hurt|kill|want to die|abuse|lastiman|pegan|unsafe)/.test(t))return 'personal'
+ return /(?:^| )(?:i (?:am |m )?
+>>>>
+<<<<
+|help me|please help|im hurt|
+====
+|im hurt|
+>>>>
+<<<<
+  let x=[1,lang,n,s]
+  if(!valid(x))
+====
+  let x=[1,lang,n,s]
+  if(sensitive(x))return quiet(()=>maker(custom))
+  if(!valid(x))
+>>>>
+<<<<
+function start(x,back=null){
+ goBack=back
+====
+function start(x,back=null){
+ if(sensitive(x))return quiet()
+ goBack=back
+>>>>
+<<<<
+if(x[5].some(concern)||x[4].some(concern))return quiet()
+====
+if(sensitive(x)||x[5].some(concern)||x[4].some(concern))return quiet()
+>>>>
+<<<<
+btn(W,'leave',()=>{answers=[];writerName='';ticket=null;homePage()})
+====
+btn(W,'leave',()=>{
+  answers=[];turns=[];writerName='';ticket=published=goBack=null
+  draft={n:'',s:0,body:'',holes:new Map(),count:1}
+  try{history.replaceState(null,'',lobby());here=location.href}
+  catch{location.replace(lobby());return}
+  homePage()
+ })
+>>>>
+<<<<
+ add(W,'small',L('q',{n:place+1,total:answers.length}))
+====
+ if(place===0)note('safe')
+ add(W,'small',L('q',{n:place+1,total:answers.length}))
+>>>>
+<<<<
+ f.autocomplete='off'
+ let r=row(f)
+====
+ f.autocomplete='off'
+ let notice=note('personal',f);notice.id='nameNote'
+ b.setAttribute('aria-describedby','nameNote')
+ let r=row(f)
+>>>>
+<<<<
+ btn(r,'suggest',()=>{
+  let a=$('#helpers')
+  if(a.childNodes.length){a.replaceChildren();return}
+  for(let t of choices(q))button(a,t,()=>{b.value=t;focus(b)})
+ },'suggest','plain')
+====
+ let suggest=btn(r,'suggest',()=>{
+  let open=!helpers.childNodes.length
+  suggest.setAttribute('aria-expanded',String(open))
+  helpers.replaceChildren()
+  if(open)for(let t of choices(q))button(helpers,t,()=>{
+   b.value=t;b.dispatchEvent(new Event('input'));focus(b)
+  })
+ },'suggest','plain')
+ suggest.setAttribute('aria-controls','helpers')
+ suggest.setAttribute('aria-expanded','false')
+>>>>
+<<<<
+ sayError=(k,i)=>{let b=$('#error');b.textContent=L(k);if(i)i.focus();b.scrollIntoView({block:'nearest'})},
+====
+ sayError=(k,i)=>{
+  let b=$('#error')
+  if(i){
+   let previous=(i.getAttribute('aria-describedby')||'').split(' ').filter(t=>t!=='error').join(' ')
+   ;(i.closest('label')||i).after(b)
+   i.setAttribute('aria-invalid','true')
+   i.setAttribute('aria-describedby',(previous+' error').trim())
+   i.addEventListener('input',()=>{
+    i.removeAttribute('aria-invalid');i.setAttribute('aria-describedby',previous)
+    b.textContent=''
+   },{once:true})
+  }
+  b.textContent=L(k)
+  if(i)i.focus()
+  b.scrollIntoView({block:'nearest'})
+ },
+>>>>
+<<<<
+function clearShare(){I.replaceChildren();B.hidden=true;B.value=''}
+====
+function clearShare(){I.replaceChildren();B.hidden=true;B.value=''}
+window.visualViewport?.addEventListener('resize',()=>{
+ let a=document.activeElement
+ if(!a?.matches('input,textarea,select'))return
+ requestAnimationFrame(()=>{
+  if(a!==document.activeElement)return
+  let v=window.visualViewport,r=a.getBoundingClientRect()
+  if(r.bottom>v.offsetTop+v.height-10||r.top<v.offsetTop+10)a.scrollIntoView({block:'center'})
+ })
+})
+>>>>
+<<<<
+mode=m;clearShare();file=null
+====
+mode=m;clearShare();file=null
+ $('#desk').append($('#share'))
+>>>>
+<<<<
+ let bar=row(O)
+ btn(bar,'go',()=>send(x),'send','gold')
+ let f=btn(bar,'film',()=>{},'film');f.onclick=encode
+ btn(bar,'print',printIssue,'print')
+ note('movieNote',O);note('personal',O)
+}
+====
+ let share=$('#share')
+ O.hidden=true
+ if(fit(x))note('personal',O)
+ else note('long',O)
+ note('movieNote',O)
+ let bar=row(O)
+ if(fit(x))btn(bar,'go',()=>send(x),'send','gold')
+ let f=btn(bar,'film',()=>{},'film');f.onclick=encode
+ btn(bar,'print',printIssue,'print')
+ O.append(share)
+}
+>>>>
+<<<<
+$('#ad').hidden=i>=0&&i<turns.length-1
+====
+O.hidden=$('#ad').hidden=i>=0&&i<turns.length-1
+>>>>
+<<<<
+@media(max-height:440px){#reading{position:static}}
+====
+#reading{top:env(safe-area-inset-top,0px)}
+#reading.inline{position:static;color:var(--slip)}
+#out[hidden]{display:none}
+#out>p,#out>#share{flex-basis:100%}
+#copy p{scroll-margin-top:var(--bar,0px)}
+@media print{#reading{display:none!important}}
+>>>>
+<<<<
+function read(i){
+====
+function positionReader(){
+ let bar=$('#reading'),p=turns[shown]?.p
+ if(!bar||bar.hidden||!p)return
+ R.before(bar);bar.classList.remove('inline')
+ let height=bar.offsetHeight+12
+ if(height>innerHeight*.34&&!speaking){
+  p.after(bar);bar.classList.add('inline');height=0
+ }
+ R.style.setProperty('--bar',height+'px')
+}
+function follow(p){
+ positionReader()
+ p.scrollIntoView({block:'start',behavior:'instant'})
+}
+addEventListener('resize',positionReader)
+function read(i){
+>>>>
+<<<<
+ if(i<0){focus(R);return}
+====
+ if(i<0){R.before(box);R.focus({preventScroll:true});R.scrollIntoView({block:'start'});return}
+>>>>
+<<<<
+ box.style.position=box.offsetHeight>innerHeight*.28?'static':''
+ next.focus({preventScroll:true})
+ label('#announce',turns[i].line)
+ turns[i].p.scrollIntoView({block:'center'})
+}
+====
+ follow(turns[i].p)
+ next.focus({preventScroll:true})
+ $('#announce').replaceChildren(turns[i].line)
+}
+>>>>
+<<<<
+#cut button{padding:6px 4px;border-radius:4px;text-decoration:underline;text-underline-offset:4px}
+====
+#cut button{padding:6px 4px;border-radius:4px;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+input,select,textarea{scroll-margin-block:16px}
+#helpers button,#choices button{white-space:normal;overflow-wrap:anywhere}
+>>>>
+<<<<
+off sound off|sin audio
+on sound on|sonido
+====
+off effects off|sin efectos
+on effects on|con efectos
+>>>>
+<<<<
+  a.onstatechange=state
+  a.resume().then(state,fail)
+====
+  let clock=a.currentTime,ping=a.createBufferSource()
+  ping.buffer=a.createBuffer(1,1,a.sampleRate);ping.connect(a.destination);ping.start()
+  function attempt(){try{state()}catch{fail()}}
+  a.onstatechange=attempt
+  a.resume().then(attempt,fail)
+>>>>
+<<<<
+  if(mode!=='intro'||introTime>=.95)s.onended=()=>{if(ac===a)hush()}
+  state();setTimeout(()=>{if(ac===a&&!started)fail()},1100)
+====
+  attempt();setTimeout(()=>{if(ac===a&&(!started||a.currentTime<=clock))fail()},1100)
+>>>>
+<<<<
+   let t=mode==='intro'?introTime:0
+====
+   let t=mode==='intro'?introTime:0
+   if(mode!=='intro'||t>=.95)s.onended=()=>{if(ac===a)hush()}
+>>>>
+<<<<
+ if(mode==='intro'){startTime=now()-introTime;tick()}
+====
+ if(mode==='intro'){
+  cancelAnimationFrame(raf);draw()
+  if(calm.matches)tick()
+  else if(!muted&&!$('#resume')){
+   btn(W,'resume',b=>{
+    b.remove();startTime=now()-introTime;listen();tick()
+   })
+  }else if(muted){startTime=now()-introTime;tick()}
+ }
+>>>>
+<<<<
+retry retry sound|reintentar
+====
+retry retry sound|reintentar
+resume resume|seguir
+>>>>
+<<<<
+ btn(r,'speak',()=>speak(0))
+ note('voiceNote')
+====
+ let warning=note('voiceNote')
+ warning.id='voiceNote';r.before(warning)
+ btn(r,'speak',()=>speak(0)).setAttribute('aria-describedby','voiceNote')
+>>>>
+<<<<
+btn(r,'speak',()=>speak(i),'readVoice')
+====
+btn(r,'speak',()=>speak(i),'readVoice').setAttribute('aria-describedby','voiceNote')
+>>>>
+<<<<
+ let bar=$('#reading');bar.replaceChildren();bar.hidden=false;bar.style.position=''
+ let r=row(bar)
+ btn(r,'stop',()=>read(i))
+ btn(r,'all',()=>read(-1))
+====
+ let bar=$('#reading');bar.replaceChildren();bar.hidden=false
+ let r=row(bar)
+ let stop=btn(r,'stop',()=>read(i))
+ btn(r,'all',()=>read(-1),'voiceAll')
+>>>>
+<<<<
+  if(i===turns.length){stopVoice();sheet(-1);bar.hidden=true;return}
+  sheet(i,true)
+  let part=turns[i],u=new SpeechSynthesisUtterance(part.line),scope=++id
+  u.lang=lang?'es-MX':'en-US';u.rate=.91
+  part.p.scrollIntoView({block:'center'})
+  function current(){return mark===speechId&&scope===id}
+  function light(where){
+   if(current())for(let m of part.marks)m.b.classList.toggle('lit',m.at<=where&&m.end>where)
+  }
+  // Some system voices never report word boundaries.
+  let fallback=[],exact=false
+  function cancel(){fallback.forEach(clearTimeout);clearTimeout(timer)}
+  u.onboundary=e=>{
+   if(!current()||e.name==='sentence')return
+   exact=true;fallback.forEach(clearTimeout);light(e.charIndex)
+  }
+  u.onstart=()=>{
+   if(!current())return
+   clearTimeout(timer);timer=setTimeout(()=>{if(current())fail()},65000)
+   if(!exact)for(let m of part.marks)fallback.push(setTimeout(()=>light(m.at),m.at*75))
+  }
+  u.onerror=()=>{if(current()){cancel();fail()}}
+  u.onend=()=>{if(current()){cancel();i++;line()}}
+  timer=setTimeout(()=>{if(current())fail()},5000)
+====
+  if(i===turns.length){
+   stopVoice();sheet(-1);bar.hidden=true;R.focus({preventScroll:true});return
+  }
+  sheet(i)
+  let part=turns[i],scope=++id,u
+  try{u=new SpeechSynthesisUtterance(part.line);u.lang=lang?'es-MX':'en-US';u.rate=.91}
+  catch{return fail()}
+  follow(part.p);stop.focus({preventScroll:true})
+  const current=()=>mark===speechId&&scope===id
+  u.onboundary=e=>{
+   if(current()&&e.name==='word')for(let m of part.marks)
+    m.b.classList.toggle('lit',m.at<=e.charIndex&&m.end>e.charIndex)
+  }
+  u.onstart=()=>{
+   if(!current())return
+   clearTimeout(timer);timer=setTimeout(()=>{if(current())fail()},65000)
+  }
+  u.onerror=()=>{if(current())fail()}
+  u.onend=()=>{if(current()){clearTimeout(timer);i++;line()}}
+  timer=setTimeout(()=>{if(current())fail()},5000)
+>>>>
+<<<<
+function fail(){if(mark===speechId){read(i);label('#heard',L('unheard'));$('#heard').scrollIntoView({block:'nearest'})}}
+====
+function fail(){
+  if(mark!==speechId)return
+  read(i);label('#heard',L('unheard'))
+  let hint=add($('#reading'),'small',L('unheard'))
+  hint.id='voiceError';$('#forward').setAttribute('aria-describedby',hint.id)
+  positionReader()
+ }
+>>>>
+<<<<
+ #cover canvas{width:30mm}
+====
+ #issue:not([hidden]) #copy,#issue:not([hidden]) #copy p{display:block!important}
+ #issue:not([hidden]) #ad{display:flex!important}
+ #cover canvas{width:30mm}
+>>>>
+<<<<
+function printIssue(){
+ stopVoice();sheet(-1);hide('#reading')
+====
+function printIssue(){preparePrint();window.print()}
+addEventListener('beforeprint',preparePrint)
+function preparePrint(){
+ if(mode!=='issue')return
+ stopVoice();sheet(-1);R.before($('#reading'));hide('#reading')
+>>>>
+<<<<
+for(;size>6;size-=.25){
+====
+for(;size>10;size-=.25){
+>>>>
+<<<<
+ proof.remove();R.style.setProperty('--size',size+'pt')
+ window.print()
+====
+ proof.remove();R.style.setProperty('--size',size+'pt')
+>>>>
+<<<<
+let delay=round(new DataView(head).getUint16(10,true)*1e9/48000)
+====
+let view=ArrayBuffer.isView(head)?new DataView(head.buffer,head.byteOffset,head.byteLength):new DataView(head)
+ let delay=round(view.getUint16(10,true)*1e9/48000)
+>>>>
+<<<<
+film as a video|en video
+====
+film as a video|en video
+record tap to record|grabar
+>>>>
+<<<<
+const support=import('/weightless/movie.js').catch(()=>null)
+====
+const support=import('/weightless/movie.js').catch(()=>null)
+let plan=null
+>>>>
+<<<<
+++epoch;stopVoice();hush();cancelAnimationFrame(raf)
+====
+++epoch;plan=null;stopVoice();hush();cancelAnimationFrame(raf)
+>>>>
+<<<<
+  let lib=await support,spec={width:864,height:1080,fps:30,bitrate:4200000},pcm,withAudio=false
+  if(signal.aborted)return
+  try{pcm=track();withAudio=(await lib.canFilm({...spec,sound:pcm})).ok}catch{}
+  await document.fonts?.ready
+  if(signal.aborted)return
+  if(!withAudio&&pcm&&window.VideoEncoder&&window.AudioEncoder)try{
+   let blob=await fixedWebm(x,pcm,signal,onProgress)
+   if(!signal.aborted)file=new File([blob],L('webm'),{type:blob.type})
+   return
+  }catch{if(signal.aborted)return}
+  if(!withAudio&&!(await lib.canFilm({...spec,sound:false})).ok)throw 0
+  if(signal.aborted)return
+  let {blob}=await lib.film({...spec,sound:withAudio?pcm:null,signal,seconds,onProgress,draw:(g,t)=>film(g,t,x)})
+====
+  let spec={width:864,height:1080,fps:30,bitrate:4200000}
+  if(!plan){
+   let lib=await support,pcm,test
+   if(signal.aborted)return
+   try{pcm=track();test=await lib?.canFilm({...spec,sound:pcm})}catch{}
+   await document.fonts?.ready
+   if(signal.aborted)return
+   if(!test?.ok&&pcm&&window.VideoEncoder&&window.AudioEncoder)try{
+    let blob=await fixedWebm(x,pcm,signal,onProgress)
+    if(!signal.aborted)file=new File([blob],L('webm'),{type:blob.type})
+    return
+   }catch{if(signal.aborted)return}
+   if(!test?.ok){pcm=null;test=await lib.canFilm({...spec,sound:false})}
+   if(signal.aborted)return
+   if(!test.ok)throw 0
+   plan={lib,pcm}
+   if(test.how!=='fast')return
+  }
+  let {lib,pcm}=plan,withAudio=!!pcm
+  let {blob}=await lib.film({...spec,sound:pcm,signal,seconds,onProgress,draw:(g,t)=>film(g,t,x)})
+>>>>
+<<<<
+F.textContent=L(file?'download':'film')
+====
+F.textContent=L(file?'download':plan?'record':'film')
+>>>>
+<<<<
+   cut.replaceChildren();questions.replaceChildren()
+====
+   let alert=$('#error')
+   if(questions.contains(alert)||cut.contains(alert))W.prepend(alert)
+   alert.textContent=''
+   cut.replaceChildren();questions.replaceChildren()
+>>>>
+<<<<
+if(!valid(y)){sign();return sayError('full')}
+====
+if(!valid(y)){place=answers.length-1;askOne();return sayError('full',$('#word'))}
+>>>>
+<<<<
+   ready.disabled=true
+   try{await wrap(ticket,name,answers)}catch{if(ready.isConnected){ready.disabled=false;sayError('unable')}}
+====
+   if(ready.disabled)return
+   ready.disabled=true;b.readOnly=true
+   try{await wrap(ticket,name,answers.slice())}catch{
+    if(ready.isConnected){ready.disabled=b.readOnly=false;sayError('unable')}
+   }
+>>>>
+<<<<
+   b.className='answer';b.style.setProperty('--color',names.length===1?colors[piece%4]:colors[floor(order(s).indexOf(piece)/2)])
+====
+   let who=names.length===1?0:floor(order(s).indexOf(piece)/2)
+   b.className='answer';b.style.setProperty('--color',colors[who]&&who<names.length?colors[who]:'#725014')
+   b.title=names[who]||L('writer')
+   if(names.length>1){
+    let credit=add(p,'span',' ('+iso(b.title)+')')
+    credit.className='source'
+   }
+>>>>
+<<<<
+#announce{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+====
+#announce,.source{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+@media print{.source{display:none}}
+>>>>
+<<<<
+credits by {names}|por {names}
+====
+credits by {names}|por {names}
+writer the possum|el tlacuache
+>>>>
+<<<<
+function filmData(x){return [x[1],x[5][0], [x[2],...x[4]].join(' · ')]}
+====
+function filmData(x){return [x[1],x[5][0],[x[2],...x[4]].map(iso)]}
+>>>>
+<<<<
+  text(n,0,222,23,369,ink)
+====
+  let cast=Array.isArray(n)?n:[n],last=floor((cast.length-1)/2)
+  for(let i=0;i<=last;i++){
+   box(cream,-188,200-(last-i)*29,376,30)
+   text(cast.slice(i*2,i*2+2).join(' · '),0,216-(last-i)*29,22,369,ink,false,'ltr')
+  }
+>>>>
+<<<<
+  button(row(W),iso(n)+' · '+tr(l,typeof s==='number'?'t'+s:'original')+' · '+g.slips.filter(Boolean).length+'/'+g.slips.length,()=>desk(g))
+====
+  button(row(W),iso(n)+' · '+tr(l,typeof s==='number'?'t'+s:'original')+' · '+g.id.slice(-5)+' · '+g.slips.filter(Boolean).length+'/'+g.slips.length,()=>desk(g))
+>>>>
+<<<<
+page('group',title(s))
+====
+page('group',title(s)+' · '+g.id.slice(-5))
+>>>>
+<<<<
+ add(W,'p',group?L('invited',{name:iso(author),n:s+1}):L('sent',{name:iso(n)}))
+====
+ if(!place)add(W,'p',group?L('invited',{name:iso(author),n:s+1})+' · '+n.slice(-5):L('sent',{name:iso(n)}))
+>>>>
+<<<<
+}catch{if(!signal.aborted)I.textContent=(L('fail'))}
+====
+}catch{if(!signal.aborted)I.textContent=L(fit(published)?'fail':'printInstead')}
+>>>>
+<<<<
+fail no video this time. try the link.|no salió el video. prueba el enlace.
+====
+fail no video this time. try the link.|no salió el video. prueba el enlace.
+printInstead no video this time. you can still print the issue.|no salió el video. aún puedes imprimir la revista.
+>>>>
+<<<<
+sure remove this group and its replies from this browser? you’ll need the finished link to read it again.|¿borrar este grupo y sus respuestas de este navegador? para releerlo necesitarás el enlace final.
+====
+sure delete this group, its key and its replies here? save a finished link or print first. old slips will no longer open here.|¿borrar aquí el grupo, su clave y las respuestas? antes guarda el enlace final o imprime la revista. ya no podrás abrir esos papelitos aquí.
+>>>>
+<<<<
+  let rows=[[]]
+  s[0].forEach((t,i)=>{
+   if(i&&i%2===0&&i<num(s)){
+    let split=t.search(/\s/u)
+    if(split>=0){rows[rows.length-1].push(t.slice(0,split));rows.push([]);t=t.slice(split+1)}
+   }
+   rows[rows.length-1].push(t)
+   if(i<num(s))rows[rows.length-1].push(i)
+  })
+  return rows
+ }
+====
+  return [s[0].flatMap((text,i)=>i?[i-1,text]:[text])]
+ }
+>>>>
+<<<<
+ function interrupted(){answers[place]='';b.value='';quiet(()=>askOne())}
+====
+ function interrupted(personal=false){
+  answers[place]='';b.value='';quiet(()=>askOne(),personal===true)
+ }
+>>>>
+<<<<
+if(concern(a))return interrupted()
+====
+if(concern(a))return interrupted(concern(a)==='personal')
+>>>>
+<<<<
+function quiet(back){
+====
+function quiet(back,personal=false){
+>>>>
+<<<<
+ add(W,'p',L('listen'))
+====
+ add(W,'p',L(personal?'personalPause':'listen'))
+ if(personal)btn(W,'later',()=>quiet(back))
+>>>>
+<<<<
+help i’ve put the paper away.|ya guardé la hoja.
+====
+help i’ve put the paper away.|ya guardé la hoja.
+personalPause that sounds personal. i left it out. we can pick another word or stop here.|eso suena personal. lo dejé fuera. podemos elegir otra palabra o dejarlo aquí.
+>>>>

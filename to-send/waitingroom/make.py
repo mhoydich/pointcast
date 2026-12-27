@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('waitingroom','For somebody who is waiting, from somebody who can’t be there. A coat on the next chair, a goldfish, an alpaca at the desk, and eight old magazines made for one person. The clock has stopped. It never asks what they are waiting for, never guesses, and never says how long, or that it will be fine. When they choose the door, everything else goes. Nobody has to write back, and once it is open it needs no signal. What was written is in the link and nowhere else',
+ mine=[('try{pcm=track();if(', 'try{pcm=louder(track(),3.2);if('),
+  ('window.WAITINGROOM={', 'const louder=(b,k)=>{if(!b)return b;for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\nwindow.WAITINGROOM={')])

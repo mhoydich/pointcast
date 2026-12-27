@@ -1,0 +1,6 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('exam','an exam about one person','An exam about one person. Somebody writes three to seven questions about themselves, each with three answers, and ticks the right one. Whoever gets it sits it, in a hall with a big clock, and then a red pen comes down the page and marks it: ticks, a cross that turns into a kiss, half a mark for a wrong answer that’s better than the truth, and a remark in the margin. The marked paper goes back, and then it’s the other one’s turn. It prints blank on one sheet for a table of people. The answers are lightly scrambled in the link and it runs on trust',
+ 'An exam paper on a wooden desk, The Sam Exam. Question one: what do i drive at dawn? A hand with a pencil is starting on it.',
+ {'':('the exam about you','how well do they know you? time allowed: as long as they like.'),'you/':('there’s an exam for you','no talking. (talking is fine.) it’s about somebody you know.')},
+ # said the way people say it here
+ mine=[('mum agrees.','mom agrees.'),('take a biscuit.','take a cookie.'),('an excellent rumour.','an excellent rumor.'),('worth a punt.','worth a shot.'),('top of the form.','top of the class.'),('the film version.','the movie version.')])

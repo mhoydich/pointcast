@@ -1,0 +1,418 @@
+<<<<
+ if(a)G.send(location.origin+'/moon/you/#'+G.write(a),{info,box})
+====
+ if(a){
+  let root=location.pathname.replace(/(?:\/you)?\/?$/,'')
+  G.send(location.origin+root+'/you/#'+G.write(a),{info,box})
+ }
+>>>>
+<<<<
+ return {d,i:round(d/45)%8,light:(1+cos(angle))/2,side:d<180?1:-1}
+}
+====
+ function eq(lon,lat=0){
+  let e=(23.4393-.013*t)*deg,x=cos(lat)*cos(lon),
+   y=cos(lat)*sin(lon)*cos(e)-sin(lat)*sin(e),
+   z=cos(lat)*sin(lon)*sin(e)+sin(lat)*cos(e)
+  return [atan2(y,x),atan2(z,hypot(x,y))]
+ }
+ let [ra,dec]=eq((sun+d)*deg,lat)
+ function bearing([r,b]){
+  return atan2(cos(b)*sin(r-ra),sin(b)*cos(dec)-cos(b)*sin(dec)*cos(r-ra))
+ }
+ // Mean lunar pole. The painted surface omits libration.
+ let pole=bearing(eq((215.045-1934.136*t)*deg,88.4576*deg))
+ let limb=pole-PI/2-bearing(eq(sun*deg))
+ return {ms,d,light:(1+cos(angle))/2,ra,dec,pole,limb}
+}
+function skyAt(p,lat,lon){
+ let phi=lat*deg,H=wrap(280.46062+360.98564737*(p.ms/86400000-10957.5)+lon)*deg-p.ra
+ let east=cos(phi)*sin(H),north=sin(phi)*cos(p.dec)-cos(phi)*sin(p.dec)*cos(H)
+ let up=sin(phi)*sin(p.dec)+cos(phi)*cos(p.dec)*cos(H)
+ // Approximate horizontal parallax. No prediction of refraction or local terrain.
+ return {turn:wrap((atan2(east,north)-p.pole)/deg),alt:atan2(up-.0166,hypot(east,north))/deg}
+}
+>>>>
+<<<<
+ let id=round(p.light*50000)*p.side
+====
+ let direction=p.limb??0,id=round(p.light*50000)+'/'+round(direction*1000)
+>>>>
+<<<<
+ Z=p.light*2-1,X=p.side*sqrt(max(0,1-Z*Z))
+====
+ Z=p.light*2-1,R=sqrt(max(0,1-Z*Z)),X=R*cos(direction),Y=R*sin(direction)
+>>>>
+<<<<
+  let z=sqrt(h),v=stone[i],sun=x*X+z*Z,
+====
+  let z=sqrt(h),v=stone[i],sun=x*X+y*Y+z*Z,
+>>>>
+<<<<
+<button id="turn" type="button">turn the moon</button>
+====
+<select id="place" aria-label="view from"></select>
+<button id="turn" type="button">turn the moon</button>
+>>>>
+<<<<
+header{gap:3px;min-height:50px}
+====
+header{gap:3px;min-height:50px}
+#place{font:inherit;font-size:max(1rem,16px);color:var(--cream);background:#253953;border:0;border-radius:12px;padding:6px;min-height:44px;max-width:100%}
+>>>>
+<<<<
+const copy=`
+====
+const copy=`
+view from|vista desde
+sky over…|cielo de…
+north (approx.)|norte (aprox.)
+south (approx.)|sur (aprox.)
+close to the sun in the sky. usually lost in its glare.|está muy cerca del sol en el cielo. su luz suele ocultarla.
+below the horizon in {city}.|bajo el horizonte en {city}.
+near the horizon in {city}.|cerca del horizonte en {city}.
+above the horizon in {city}. clouds can still hide it.|sobre el horizonte en {city}. las nubes pueden taparla.
+try the evening sky.|prueba al anochecer.
+try later tonight or before dawn.|prueba más tarde o antes del amanecer.
+still there.|ahí sigue.
+your window is in the picture. send the link back.|tu ventana ya está en la imagen. devuelve el enlace.
+make video|crear video
+use visible letters, up to {n}.|usa hasta {n} caracteres visibles.
+>>>>
+<<<<
+function guidance(p,hour){
+ let d=p.d
+ if(p.light<.009)return L('there’s little or nothing to see.')
+ if(d<34)return L('look low in the west soon after sunset.')
+ if(d<70)return L(hour<16&&hour>5?'try again after sunset.':'look west after sunset. it sets early.')
+ if(d<111)return L('try this evening. it usually sets around midnight.')
+ if(d<162)return L('usually up by sunset. try the evening sky.')
+ if(d<199)return L('it usually rises around sunset.')
+ if(d<249)return L(hour>=16&&hour<20?'try again late tonight.':'it comes up later in the evening.')
+ if(d<291)return L('it usually rises around midnight.')
+ return L(hour<8?'try the east before sunrise.':'a better chance before dawn.')
+}
+====
+const place=$('#place'),cities=[
+ ['los angeles',34.05,-118.24],[es?'ciudad de méxico':'mexico city',19.43,-99.13],
+ ['quito',-.18,-78.47],['buenos aires',-34.6,-58.38],
+ [es?'londres':'london',51.5,-.13],['madrid',40.42,-3.7],
+ ['nairobi',-1.29,36.82],[es?'el cairo':'cairo',30.04,31.24],
+ [es?'seúl':'seoul',37.57,126.98],[es?'sídney':'sydney',-33.87,151.21]
+]
+place.setAttribute('aria-label',L('view from'))
+for(let s of [L('sky over…'),L('north (approx.)'),L('south (approx.)'),...cities.map(c=>c[0])])place.add(new Option(s))
+const city=()=>cities[place.selectedIndex-3]
+function tilt(p){
+ let a=city()
+ if(a)return skyAt(p,a[1],a[2]).turn
+ return [angle,0,180][place.selectedIndex]??angle
+}
+function guidance(p){
+ let a=city()
+ if(p.light<.009)return L('close to the sun in the sky. usually lost in its glare.')
+ if(a){
+  let h=skyAt(p,a[1],a[2]).alt
+  return L(h< -1?'below the horizon in {city}.':h<1?'near the horizon in {city}.':
+   'above the horizon in {city}. clouds can still hide it.',{city:a[0]})
+ }
+ if(p.d<55)return L('look low in the west soon after sunset.')
+ if(p.d<174)return L('try the evening sky.')
+ if(p.d<186)return L('it usually rises around sunset.')
+ if(p.d<264)return L('try later tonight or before dawn.')
+ if(p.d<276)return L('it usually rises around midnight.')
+ return L('a better chance before dawn.')
+}
+>>>>
+<<<<
+ picture(C.getContext('2d'),p,a,angle,split(),watch,open)
+====
+ picture(C.getContext('2d'),p,a,drag?angle:tilt(p),split(),watch,open)
+>>>>
+<<<<
+$('#turn').onclick=()=>{angle=wrap(angle+45);clear();draw()}
+====
+place.onchange=()=>{stop();clear();ui()}
+$('#turn').onclick=()=>{
+ stop();angle=wrap(tilt(phase(moment()))+45);place.selectedIndex=0;clear();ui()
+}
+>>>>
+<<<<
+ angle=data[2];remark=floor(moment()/86400000)%3;watch=phase(moment()).light<.009||mine()?.[1]===7
+====
+ place.selectedIndex=0;angle=data[2];remark=floor(moment()/86400000)%3
+ watch=phase(moment()).light<.009||!!mine()&&[5,7].includes(motif(mine()))
+>>>>
+<<<<
+ moment=()=>archive()?data[1]*60000:Date.now(),
+====
+ moment=()=>blank()?minute()*60000:data[1]*60000,
+>>>>
+<<<<
+ old=()=>!example&&night(data[1]*60000)!==night(Date.now()),
+====
+ old=()=>!example&&abs(minute()-data[1])>=1440,
+>>>>
+<<<<
+ night=ms=>{let d=new Date(ms);if(d.getHours()<6)d.setDate(d.getDate()-1);return d.toDateString()},
+ fmt=ms=>new Date(ms).toLocaleDateString(es?'es-MX':'en-US',{day:'numeric',month:'long',year:'numeric'}).toLowerCase()
+====
+ fmt=ms=>new Date(ms).toLocaleString(es?'es-MX':'en-US',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).toLowerCase()
+>>>>
+<<<<
+ set('date',past?L('sent {date}',{date:fmt(data[1]*60000)}):'')
+====
+ set('date',b?'':L('sent {date}',{date:fmt(data[1]*60000)}))
+>>>>
+<<<<
+let started=-1000,anim,lastDark
+====
+let started=-1000,anim,lastDark,wasOld
+>>>>
+<<<<
+ lastDark=p.light<.009
+====
+ lastDark=p.light<.009;wasOld=old()
+ $('#turn').disabled=lastDark
+ C.style.touchAction=lastDark?'auto':'pinch-zoom'
+>>>>
+<<<<
+let lastNight=night(Date.now())
+setInterval(()=>{
+ if(away||job||G.reading()||drag)return
+ let n=night(Date.now())
+ if(n!==lastNight){lastNight=n;live=false;clear();refresh();return}
+====
+setInterval(()=>{
+ if(away||job||drag)return
+ if(D.open){preview();return}
+ if(G.reading())return
+ if(old()!==wasOld){live=false;clear();refresh();return}
+>>>>
+<<<<
+  L('{phase}. {hint}',{phase:phaseName(p),hint:guidance(p,new Date().getHours())}))
+====
+  L('{phase}. {hint}',{phase:phaseName(p),hint:guidance(p)}))
+>>>>
+<<<<
+ set('tip',L('{phase}. {hint}',{phase:phaseName(p),hint:guidance(p,new Date().getHours())}))
+====
+ set('tip',L('{phase}. {hint}',{phase:phaseName(p),hint:guidance(p)}))
+>>>>
+<<<<
+ paint(g.getContext('2d'),400,225,()=>street([a],400,225,phase(Date.now()),angle))
+====
+ let p=phase(making&&!base[3].length?minute()*60000:base[1]*60000)
+ paint(g.getContext('2d'),400,225,()=>street([a],400,225,p,tilt(p)))
+>>>>
+<<<<
+ a[2]=round(angle)%360
+ if(making&&!a[3].length)a[1]=minute()
+====
+ if(making&&!a[3].length)a[1]=minute()
+ a[2]=round(tilt(phase(a[1]*60000)))%360
+>>>>
+<<<<
+ let a=[...data];a[2]=round(angle)%360
+====
+ let a=[...data];a[2]=round(tilt(phase(data[1]*60000)))%360
+>>>>
+<<<<
+ else film(ctx,t,[data[0],floor(moment()/60000),angle,scene(),0])
+====
+ else film(ctx,t,[data[0],floor(moment()/60000),tilt(phase(moment())),scene(),0])
+>>>>
+<<<<
+ let p=phase(moment()),n=remark<0?L('on an eclipse night i take my break in the shade.'):notes[3*p.i+remark]
+====
+ let p=phase(moment()),shift=p.light<.009?0:phases.indexOf(phaseName(p))
+ let n=remark<0?L('on an eclipse night i take my break in the shade.'):notes[3*shift+remark]
+>>>>
+<<<<
+function disk(p,x,y,r,turn){
+====
+function disk(p,x,y,r,turn){
+ if(p.light<.009)return
+>>>>
+<<<<
+ if(!e.isPrimary||e.button||drag||job||G.reading())return
+====
+ if(!e.isPrimary||e.button||drag||job||G.reading()||lastDark)return
+>>>>
+<<<<
+ let phrase=group?'same one.':p.light<.009?'between shifts.':b||past?'look up':'go and look.'
+====
+ let cloudy=!b&&rows().some(r=>[5,7].includes(motif(r)))
+ let a=city(),down=a&&skyAt(p,a[1],a[2]).alt<1
+ let phrase=p.light<.009?'between shifts.':group?'same one.':down||cloudy?'still there.':b||past?'look up':'go and look.'
+>>>>
+<<<<
+ if(k===7)watch=true
+====
+ if(k===5||k===7)watch=true
+>>>>
+<<<<
+ selected=r?motif(r):0;from.value=r?r[2]:''
+====
+ selected=r?motif(r):phase(fresh?Date.now():moment()).light<.009?7:0;from.value=r?r[2]:''
+>>>>
+<<<<
+ Array.from(choices.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(k===i)))
+====
+ choices.children[6].hidden=p.light<.009
+ if(k===6&&p.light<.009){selected=7;return preview()}
+ Array.from(choices.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(k===i)))
+>>>>
+<<<<
+   text(L('go and look.'),200,468,40,361,milk,true)
+====
+   let end=p.light<.009?'between shifts.':r.some(a=>[5,7].includes(motif(a)))?'still there.':'same one.'
+   text(L(end),200,468,40,361,milk,true)
+>>>>
+<<<<
+  else if(!past&&(m||group))tips.push(L('one link for the chat. open each reply here to put the windows together.'))
+====
+  else if(!past&&(m||group))tips.push(L('one link for the chat. open each reply here to put the windows together.'))
+  if(!past&&m&&m!==rows()[0]&&!waiting&&!data[4])tips.splice(0,tips.length,L('your window is in the picture. send the link back.'))
+>>>>
+<<<<
+ let next=combine(data,b)
+ if(!valid(next)){waiting=true;return}
+====
+ let next=combine(data,b)
+ if(next!==data&&new Set([...rows(),...b[3]].map(r=>r[0])).size>6){
+  data[4]=1;waiting=false;return
+ }
+ if(!valid(next)){waiting=true;return}
+>>>>
+<<<<
+ let b=combine(base,get('moon.'+base[0]+'.'+base[1]))
+====
+ let saved=get('moon.'+base[0]+'.'+base[1]),b=combine(base,saved)
+ if(b!==base&&new Set([...base[3],...saved[3]].map(r=>r[0])).size>6)b=base
+>>>>
+<<<<
+ /[^\p{C}\p{M}\p{Z}]/u.test(s)&&!/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s),
+====
+ /[^\p{C}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s)&&
+ !/[\p{Cc}\p{Cs}\p{Bidi_Control}\u200b\u00ad]/u.test(s),
+>>>>
+<<<<
+  let msg=L('up to {n} letters, please.',{n})
+====
+  let msg=L('use visible letters, up to {n}.',{n})
+>>>>
+<<<<
+dialog::backdrop{background:#030718ce}
+====
+dialog::backdrop{background:#030718ce}
+dialog[open]{position:fixed;left:0;right:0;overflow:auto;overscroll-behavior:contain;max-height:calc(100% - 24px);max-height:calc(100dvh - 24px)}
+#maker[open]{top:var(--vt,12px);bottom:auto;margin:0 auto;max-height:var(--vh,calc(100% - 24px))}
+#bigger[open]{display:flex!important;flex-direction:column;top:0;bottom:0;margin:auto;height:fit-content;font-size:1.3rem}
+#bigger p{overflow:auto;white-space:pre-wrap;text-align:start}
+#bigger button{flex:none;background:#253953}
+>>>>
+<<<<
+ G.bigger([title.textContent,$('#date').textContent,C.getAttribute('aria-label'),$('#tip').textContent,watch&&$('#line').textContent].filter(Boolean).join('\n\n'))
+====
+ G.bigger([title.textContent,$('#date').textContent,C.getAttribute('aria-label'),!archive()&&guidance(phase(moment())),watch&&$('#line').textContent].filter(Boolean).join('\n\n'))
+>>>>
+<<<<
+ $('#bigger').onclose=refresh
+====
+ $('#bigger p').scrollTop=0
+ $('#bigger').onclose=refresh
+>>>>
+<<<<
+ if(open<1){anim=requestAnimationFrame(draw);return}
+====
+ if(open<1)anim=requestAnimationFrame(draw)
+>>>>
+<<<<
+ drag={id:e.pointerId,prev:direction(e),start:angle}
+====
+ let prior=angle
+ angle=tilt(phase(moment()))
+ drag={id:e.pointerId,prev:direction(e),start:angle,prior}
+>>>>
+<<<<
+ if(!e||e.type!=='pointerup')angle=drag.start
+ else if(abs(angle-drag.start)>1)clear()
+ drag=null;draw();sync()
+====
+ let moved=e?.type==='pointerup'&&abs(angle-drag.start)>.01
+ if(!moved)angle=drag.prior
+ drag=null
+ if(moved){place.selectedIndex=0;clear();ui()}else draw()
+ sync()
+>>>>
+<<<<
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=stop
+====
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=stop
+C.onpointerleave=e=>{if(!C.hasPointerCapture?.(e.pointerId))stop(e)}
+addEventListener('blur',()=>stop())
+>>>>
+<<<<
+import('/weightless/movie.js').then(async m=>{
+ movie=(await m.canFilm({...spec,sound:false})).ok?m:false
+}).catch(()=>{movie=false})
+====
+async function prepare(signal){
+ let m=await import('/weightless/movie.js')
+ let plan=await m.canFilm({...spec,sound:false})
+ if(!plan.ok)throw 0
+ await document.fonts?.ready
+ if(signal.aborted)return false
+ movie=m
+ return plan.how==='fast'
+}
+>>>>
+<<<<
+ if(movie===undefined){info.textContent=L('one moment, then try again.');return}
+ if(!archive()||D.open)a[1]=minute()
+ clear()
+====
+ if(drag)return
+ clear()
+>>>>
+<<<<
+ let buttons=Array.from(document.querySelectorAll('button,input')).filter(b=>!b.disabled&&b!==F&&b!==$('#back'))
+====
+ let buttons=Array.from(document.querySelectorAll('button,input,select')).filter(b=>!b.disabled&&b!==F&&b!==$('#back'))
+>>>>
+<<<<
+ progress(0)
+ try{
+  if(!movie)throw 0
+====
+ function done(){
+  if(job!==token)return
+  buttons.forEach(b=>b.disabled=false);job=null
+  F.textContent=L(file?'send or save':movie?'make video':'as a video')
+  refresh()
+ }
+ token.signal.addEventListener('abort',done,{once:true})
+ progress(0)
+ try{
+  if(!movie&&!await prepare(token.signal))return
+>>>>
+<<<<
+ finally{
+  buttons.forEach(b=>b.disabled=false);job=null
+  F.textContent=L(file?'send or save':'as a video')
+  refresh()
+ }
+====
+ finally{done()}
+>>>>
+<<<<
+ set('error','');F.textContent=L('as a video')
+====
+ set('error','');F.textContent=L(movie?'make video':'as a video')
+>>>>
+<<<<
+G.nap(()=>{away=true;stop()},()=>{away=false;refresh()})
+====
+G.nap(()=>{away=true;stop();job?.abort()},()=>{away=false;refresh()})
+>>>>

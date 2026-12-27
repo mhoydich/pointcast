@@ -1,0 +1,441 @@
+<<<<
+keep packing|continuar
+====
+keep packing|continuar
+i wrote|escribí
+your name.|tu nombre.
+something sweet|algo dulce
+she measures the space with a pencil. then she moves the pencil.|mide el espacio con un lápiz. luego quita el lápiz.
+pick one|elige
+there’s room.|sí cabe.
+she found room for a gold star.|le hizo un hueco a una estrella dorada.
+she found room for one more cookie.|le hizo un hueco a otra galleta.
+she saved you a seat.|te guardó un lugar.
+for three, or now|a las tres o ahora
+for 3 pm · 60 letters|para las 3 p. m. · 60 letras
+the film shows the napkin. they can open all three notes whenever they like.|en el video se ve la servilleta. puede abrir las tres notas cuando quiera.
+only your reply goes back in the tin. tap a line to share it.|en la lonchera solo vuelve tu respuesta. toca una frase para compartirla.
+a gold star for the cook.|una estrella para la cocinera.
+start a new box|otra lonchera
+tin no. {id} · day {day} of 7|lonchera núm. {id} · día {day} de 7
+a gold star|una estrella dorada
+swipe down or diagonally to cut.|corta hacia abajo o en diagonal.
+>>>>
+<<<<
+a leaf|hoja
+a good stone|una piedrita
+a toy car|un auto
+a paper boat|un barquito
+jam star|estrella
+====
+a leaf|una hoja
+a good stone|una piedrita
+a toy car|un auto de juguete
+a paper boat|un barco de papel
+jam star|estrella de mermelada
+>>>>
+<<<<
+ at(365,359,.58,.4);biscuit(2);pop()
+====
+ at(365,359,.58,.4);decal(0,0,0,4);pop()
+>>>>
+<<<<
+ text(L('i packed'),0,-36,54,268,plum,true)
+ text(L('you a lunch.'),0,25,56,270,red,true)
+====
+ text(L('i wrote'),0,-36,54,268,plum,true)
+ text(L('your name.'),0,25,56,270,red,true)
+>>>>
+<<<<
+  title=objects?finds[3]:L('something she doesn’t have to know about')
+====
+  title=objects?finds[3]:L('something sweet')
+>>>>
+<<<<
+   msg=L('she’s very interested in the ceiling.')
+   options('slip it in',extras,chosen?d[6]:-1,i=>{chosen=true;d[6]=i;play(4);page('last',false)})
+====
+   msg=L('she measures the space with a pencil. then she moves the pencil.')
+   options('pick one',extras,chosen?d[6]:-1,i=>{chosen=true;d[6]=i;play(4);page('last',false)})
+>>>>
+<<<<
+  msg=L(objects?'a gold star slides across the counter. she’s still looking the other way.':'an extra cookie slides across the counter. she’s still looking the other way.')
+====
+  msg=L(objects?'she found room for a gold star.':'she found room for one more cookie.')
+>>>>
+<<<<
+L('you didn’t see that.')
+====
+L('there’s room.')
+>>>>
+<<<<
+let v=sample,d,mode='shut',mask=0,bites,lifted,early,unsealed,part=0,letter=0,
+====
+let v=sample,original,d,mode='shut',mask=0,bites,lifted,part=0,letter=0,
+>>>>
+<<<<
+const hour=()=>new Date().getHours(),ready=()=>unsealed||hour()>=15,
+====
+const menus=[eats.slice(0,3).concat(L('something sweet')),finds].map(a=>a.join(' · ')),
+>>>>
+<<<<
+  options('what goes in?',list('a lunch',2),objects,i=>{if(h[6]!==i){h[6]=i;d[5]='';level=turn=polish=rolled=fold=0;cut=chosen=false}})
+====
+  options('what goes in?',menus,objects,i=>{
+   if(h[6]===i)return
+   h[6]=i;d[2]=d[3]=d[4]=d[6]=0;d[5]=''
+   level=turn=polish=rolled=fold=0;cut=chosen=false
+  })
+>>>>
+<<<<
+  let r=row()
+  for(let j of [0,1]){
+====
+  if(!home&&!original[1][6])options('what goes in?',menus,objects,i=>{
+   v=i?[1,original[1].map((n,k)=>k===6?1:n),0,0,0,'',0,original[7]]:original
+   set('h1',L(i?'i packed you a box.':'i packed you a lunch.'))
+  })
+  let r=row()
+  for(let j of [0,1]){
+>>>>
+<<<<
+function answer(k,b){send([2,v[1],k,b])}
+====
+function answer(k,b){send([2,original[1],k,b])}
+>>>>
+<<<<
+  $('#controls button:not(:disabled)').focus({preventScroll:true})
+====
+  $('#controls .go:enabled').focus()
+>>>>
+<<<<
+  early=hour()<11
+  page(v[0]===2?'home':'open')
+  if(early&&v[0]===1)animate(1.46)
+====
+  page(v[0]===2?'home':'open')
+>>>>
+<<<<
+  msg=early?L(objects?'she looks at the clock. then at you. the car rolls over.':'she looks at the clock. then at you. she passes you the orange.'):L('there’s a note on the napkin.')
+  if(early)go(objects?'take the little car':'take the orange',()=>item(2))
+  go('read the napkin',()=>read(0))
+====
+  msg=L('she saved you a seat.')
+  let notes=row()
+  button(notes,L('read the napkin'),()=>read(0),'go')
+  button(notes,L('the hidden note'),lift,'go')
+  button(notes,L('for three, or now'),()=>read(2),'go').id='later'
+>>>>
+<<<<
+  if(lifted)go('the hidden note',()=>read(1))
+  let later=go('not till three',()=>read(2));later.id='later'
+  later.textContent=L(ready()?'the afternoon note':'not till three')
+====
+  if(objects)button(r,L('a gold star'),()=>item(4))
+>>>>
+<<<<
+    tray(x,bites,lifted,early?-E((.65-t)*4):0)
+    alt=L('the wombat in her hairnet, a clock and a folded note.')+' '+(objects?finds:eats).join(', ')
+====
+    tray(x,bites,lifted,0)
+    let items=objects?[...finds,L('a gold star')]:[eats[0],drinks[x[4]],eats[2],extras[x[6]],L('the extra cookie')]
+    if(lifted)items[0]=L('the hidden note')
+    alt=L('the wombat in her hairnet, a clock and a folded note.')+' '+items.join(', ')
+>>>>
+<<<<
+ C.setAttribute('aria-label',alt)
+====
+ if(C.getAttribute('aria-label')!==alt)C.setAttribute('aria-label',alt)
+>>>>
+<<<<
+    if(!v[1][6]&&Math.hypot(x-339,y-349)<26)item(4)
+====
+    if(Math.hypot(x-339,y-349)<32)item(4)
+>>>>
+<<<<
+    }else if(objects){
+     if(part===2){at(-30+60*sin(PI*t),0,1,tau*t*.04);car(x[4],t*tau);pop()}
+====
+    }else if(objects&&part===4)decal(0,0,0,6)
+    else if(objects){
+     if(part===2){at(-30+60*sin(PI*t),0,1,tau*t*.04);car(x[4],t*tau);pop()}
+>>>>
+<<<<
+    pop();alt=part===4?L('the extra cookie'):!objects&&part===3?extras[x[6]]:(objects?finds:eats)[part]
+====
+    pop();alt=!part&&lifted?L('the hidden note'):part===4?L(objects?'a gold star':'the extra cookie'):!objects&&part===3?extras[x[6]]:(objects?finds:eats)[part]
+>>>>
+<<<<
+  title=part===4?L('the extra cookie'):!objects&&part===3?extras[x[6]]:(objects?finds:eats)[part]
+====
+  title=part===4?L(objects?'a gold star':'the extra cookie'):!objects&&part===3?extras[x[6]]:(objects?finds:eats)[part]
+>>>>
+<<<<
+  else if(objects){
+   msg=[L('the stem is still a little green.'),L('cool on one side. warm on the other.'),L('it pulls a little to the left.'),L('the kitchen sink has its own navy.')][part]
+====
+  else if(objects&&part===4)msg=L('she found room for a gold star.')
+  else if(objects){
+   msg=[L('the stem is still a little green.'),L('cool on one side. warm on the other.'),L('it pulls a little to the left.'),L('the kitchen sink has its own navy.')][part]
+>>>>
+<<<<
+  }else if(mode==='item'){
+   if(!part)lift()
+   else interact()
+====
+  }else if(mode==='item'){
+   if(!part)lift()
+   else if(v[1][6]&&part<4)interact()
+>>>>
+<<<<
+  }else if(bites[part]<4)go(part===1?'take a sip':'take a bite',interact)
+  else msg=L(part===1?'the lid goes back on.':'a few crumbs in the corners.')
+  more('back to the box',()=>page('open'))
+====
+  }else{
+   let r=row()
+   button(r,L('back to the box'),()=>page('open'))
+   if(bites[part]<4)button(r,L(part===1?'take a sip':'take a bite'),interact)
+  }
+  if(objects||!part&&lifted)more('back to the box',()=>page('open'))
+>>>>
+<<<<
+  say(L(part===1?'the lid goes back on.':'a few crumbs in the corners.'))
+  ;($('#controls button:last-child')||$('#more button')).focus({preventScroll:true})
+====
+  if(bites[part]===4)area.lastElementChild.firstElementChild.focus({preventScroll:true})
+>>>>
+<<<<
+  msg=L('keep these or write your own. the film shows the napkin.')
+  let f=['on the napkin · 60 letters',objects?'under the leaf · 40 letters':'under the sandwich · 40 letters','not till three · 60 letters'].map((s,i)=>
+====
+  msg=L('the film shows the napkin. they can open all three notes whenever they like.')
+  let f=['on the napkin · 60 letters',objects?'under the leaf · 40 letters':'under the sandwich · 40 letters','for 3 pm · 60 letters'].map((s,i)=>
+>>>>
+<<<<
+    if(mode==='read'&&letter===2&&!ready()){envelope();alt=L('not till three')}
+    else if(mode==='home'&&x[2]===1){
+====
+    if(mode==='home'&&x[2]===1){
+>>>>
+<<<<
+  if(letter===2&&!ready()){
+   msg=L('three in the afternoon, by your clock.')
+   go('she says go on',()=>{unsealed=true;read(2)})
+  }else{if(letter===2)unsealed=true;paper(v[7][letter])}
+====
+  paper(v[7][letter])
+>>>>
+<<<<
+ set('#title',title);say(msg);draw()
+====
+ set('#title',title);say(msg);draw();timeCheck()
+>>>>
+<<<<
+function timeCheck(){
+ if(away)return
+ if(mode==='read'&&letter===2&&!unsealed&&ready())page('read',false)
+ if(mode==='open'&&$('#later')){
+  let s=L(ready()?'the afternoon note':'not till three')
+  if($('#later').textContent!==s)set('#later',s)
+  if(!animation)draw()
+ }
+}
+setInterval(timeCheck,10000)
+====
+let minuteTimer
+function timeCheck(){
+ clearTimeout(minuteTimer)
+ if(away||mode!=='open')return
+ set('#later',L(new Date().getHours()>=15?'the afternoon note':'for three, or now'))
+ minuteTimer=setTimeout(()=>{if(mode==='open'&&!away)draw();timeCheck()},60020-Date.now()%60000)
+}
+>>>>
+<<<<
+ away=true;hush();job?.abort();cancel();cancelAnimationFrame(raf)
+====
+ away=true;clearTimeout(minuteTimer);hush();job?.abort();cancel();cancelAnimationFrame(raf)
+>>>>
+<<<<
+  msg=L('choose a reply to send it straight back, or tuck something in.')
+  for(let s of quick)button(row(),s,()=>answer(0,s),'go')
+  let r=row()
+  if(!objects)button(r,L('the crusts'),()=>answer(2,''))
+====
+  msg=L('only your reply goes back in the tin. tap a line to share it.')
+  for(let s of quick.slice(0,h[5]===7?2:3))button(row(),s,()=>answer(0,s),'go')
+  let r=row()
+  button(r,L('a gold star for the cook.'),()=>answer(0,L('a gold star for the cook.')))
+>>>>
+<<<<
+ if(!Array.isArray(v)||!Array.isArray(v[1])||v[1].length!==7)return false
+ let [kind,h,a,b,d,f,s,n]=v
+====
+ if(!Array.isArray(v)||!Array.isArray(v[1])||![7,8].includes(v[1].length))return false
+ let [kind,h,a,b,d,f,s,n]=v
+ if(h.length===8&&(!int(h[7],999999)||h[5]===0))return false
+>>>>
+<<<<
+ let h=tomorrow?v[1].slice():['',0,0,0,floor(Math.random()*3),0,0]
+ if(tomorrow)h[5]=min(7,h[5]+1)
+====
+ let h=tomorrow&&v[1][5]<7?v[1].slice():['',0,0,0,floor(Math.random()*3),0,0]
+ h[5]++
+ h[7]??=floor(Math.random()*1000000)
+>>>>
+<<<<
+ let home=v[0]===2
+ set('#make',L(pack?'go back':d?'keep packing':home?'pack tomorrow’s':'pack a box'))
+====
+ let home=v[0]===2,nextBox=d?'keep packing':!home?'pack a box':h[5]===7?'start a new box':'pack tomorrow’s'
+ set('#make',L(pack?'go back':nextBox))
+>>>>
+<<<<
+  go(d?'keep packing':'pack tomorrow’s',packMore)
+====
+  go(nextBox,packMore)
+>>>>
+<<<<
+ set('#dent',dents[h[4]])
+====
+ set('#dent',dents[h[4]]+(h.length===8?'\n'+L('tin no. {id} · day {day} of 7',{id:h[7],day:h[5]}):''))
+>>>>
+<<<<
+function load(){
+ here=location.href;job?.abort();stop();cancel();hush()
+ if($('#bigger')?.open)$('#bigger').close()
+ v=sample;d=null;mask=0;lifted=unsealed=false;bites=[0,0,0,0,0];reply=sketch=''
+====
+const trips=new Map()
+function load(){
+ job?.abort();stop();cancel();hush()
+ if($('#bigger')?.open)$('#bigger').close()
+ if(here&&!$('#bad').textContent){
+  let saved=[v,original,d,mode,mask,bites,lifted,part,letter,level,turn,cut,polish,rolled,fold,chosen,sketch,reply,lastPage,draftPage]
+  trips.set(here,()=>{
+   ;[v,original,d,mode,mask,bites,lifted,part,letter,level,turn,cut,polish,rolled,fold,chosen,sketch,reply,lastPage,draftPage]=saved
+  })
+  if(trips.size>14)trips.delete(trips.keys().next().value)
+ }
+ here=location.href
+ v=sample;d=null;mask=0;lifted=false;bites=[0,0,0,0,0];reply=sketch=''
+>>>>
+<<<<
+ page('shut',false)
+}
+function navigate(){if(here!==location.href)load()}
+====
+ original=v
+ let restore=trips.get(here)
+ if(restore){trips.delete(here);restore();page(mode,false)}
+ else page('shut',false)
+}
+function navigate(){if(here!==location.href)load()}
+>>>>
+<<<<
+list('two triangles',2)
+====
+[L('two triangles'),L('two rectangles')]
+>>>>
+<<<<
+level===2?'swipe across or diagonally to cut.'
+====
+level===2?'swipe down or diagonally to cut.'
+>>>>
+<<<<
+  else if(level===2&&abs(dx)>60)slice(abs(dy)>abs(dx)*.42?0:1)
+====
+  else if(level===2&&abs(dy)>60)slice(abs(dx)>abs(dy)*.42?0:1)
+>>>>
+<<<<
+ if(f.writing)return trace(f,x,y)
+====
+ if(f.writing)return trace(f,x,y)
+ if(x<0||x>400||y<0||y>400){cancel();draw();return false}
+>>>>
+<<<<
+ move(e)
+ let [x,y]=point(e),f=pointer,dx=x-f.x,dy=y-f.y,tap=Math.hypot(dx,dy)<22
+====
+ if(move(e)===false)return
+ let [x,y]=point(e),f=pointer,dx=x-f.x,dy=y-f.y,tap=Math.hypot(dx,dy)<22
+>>>>
+<<<<
+  $('#title').focus({preventScroll:true});window.scrollTo(0,0)
+====
+  $('#title').focus({preventScroll:true});window.scrollTo(0,0)
+  let first=$('#controls button,#controls input,#controls textarea,#out:not([hidden]) button')
+  if(first&&first.getBoundingClientRect().bottom>innerHeight)$('#title').scrollIntoView({block:'start'})
+>>>>
+<<<<
+ e.oninput=()=>{clear();fn(e.value);draw()}
+====
+ e.oninput=event=>{clear();fn(e.value);if(!event.isComposing)draw()}
+ e.oncompositionend=()=>{fn(e.value);draw()}
+>>>>
+<<<<
+ set('#error',L(s));e.focus();e.scrollIntoView({block:'center'})
+}
+function big(s){
+====
+ set('#error',L(s));e.focus();e.scrollIntoView({block:'center'})
+ requestAnimationFrame(fitError)
+}
+function fitError(){
+ let e=document.activeElement,p=$('#error'),a=window.visualViewport
+ if(!a||a.scale>1.05||!e?.matches('[aria-invalid]')||!p.textContent)return
+ let top=e.getBoundingClientRect().top-a.offsetTop
+ let spill=p.getBoundingClientRect().bottom-a.offsetTop-a.height+8
+ if(spill>0&&top>8)window.scrollBy(0,min(spill,top-8))
+}
+window.visualViewport?.addEventListener('resize',fitError)
+function big(s){
+>>>>
+<<<<
+ if(muted||away||job)return
+====
+ if(muted||retry||away||job)return
+>>>>
+<<<<
+function hush(){clearTimeout(watch);G.close(ac);ac=null;G.loud(false)}
+====
+let playing=0
+function hush(){playing=0;clearTimeout(watch);G.close(ac);ac=null;G.loud(false)}
+>>>>
+<<<<
+  let s=a.createBufferSource()
+  s.buffer=score([[0,k]],k===6?4:.81,a);s.connect(a.destination);s.start()
+====
+  let s=a.createBufferSource()
+  playing++
+  s.onended=()=>{if(ac===a&&!--playing)hush()}
+  s.buffer=score([[0,k]],k===6?4:.81,a);s.connect(a.destination);s.start()
+>>>>
+<<<<
+  title=L('the notes')
+====
+  prepareFilm()
+  title=L('the notes')
+>>>>
+<<<<
+import('/weightless/movie.js').then(async lib=>{
+ async function can(sound){try{return (await lib.canFilm({...spec,sound})).ok}catch{return false}}
+ let sound=await can({sampleRate:48000,numberOfChannels:1}),silent=await can(false)
+ encoder={lib,sound,silent}
+}).catch(()=>{encoder=null})
+====
+let preparing
+function prepareFilm(){
+ return preparing??=import('/weightless/movie.js').then(async lib=>{
+  async function can(sound){try{return (await lib.canFilm({...spec,sound})).ok}catch{return false}}
+  let sound=await can({sampleRate:48000,numberOfChannels:1}),silent=await can(false)
+  encoder={lib,sound,silent}
+ }).catch(()=>{encoder=null})
+}
+>>>>
+<<<<
+ let a=el('a');a.href=URL.createObjectURL(f);a.download=f.name
+====
+ if(f!==file||away)return
+ let a=el('a');a.href=URL.createObjectURL(f);a.download=f.name
+>>>>

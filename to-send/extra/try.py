@@ -1,0 +1,18 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from tools import *
+eng=sys.argv[1]; w=int(sys.argv[2]); h=int(sys.argv[3]); film='film' in sys.argv
+st=lambda g:(g.locator('#say').inner_text(),[b.inner_text() for b in g.locator('footer button').all() if b.is_visible()],[(b.get_attribute('aria-label') or '')[:150] for b in g.locator('main button').all() if b.is_visible()])
+with sync_playwright() as p:
+    k=Kit(p,eng,w,h); g=k.new('/extra/',film=True,wait=300); k.shot(g); g.wait_for_timeout(900); k.shot(g); print('wide',g.evaluate('document.documentElement.scrollWidth'),st(g)); g.locator('#go').tap(); g.wait_for_timeout(900); k.shot(g); g.wait_for_timeout(1300); k.shot(g); print('front:',st(g))
+    g.locator('main button').first.tap(); g.wait_for_timeout(300); k.shot(g); g.keyboard.press('Escape'); g.wait_for_timeout(200); g.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())"); g.locator('#go').tap(); g.wait_for_timeout(300); k.shot(g); print('back page:',st(g)); g.locator('#cut').tap(); g.wait_for_timeout(1100); k.shot(g); g.wait_for_timeout(2600); k.shot(g); print('cut out:',st(g))
+    with g.expect_download() as d: g.locator('#go').tap()
+    d.value.save_as(f'/home/claude/work/extra/keep-{eng}.png'); print('kept',Image.open(f'/home/claude/work/extra/keep-{eng}.png').size)
+    g.locator('#make').tap(); g.wait_for_timeout(300); k.shot(g); D=g.locator('body>dialog').first; I=D.locator('input:not(#link)'); print('stories',D.locator('select').first.locator('option').count(),'pictures',D.locator('select').nth(1).locator('option').count()); I.nth(0).fill('juniper parks the car'); D.locator('textarea').fill('It took four tries and one round of applause from the bus stop.'); I.nth(1).fill('juniper'); D.locator('select').nth(1).select_option(label='parking'); I.nth(2).fill('sam')
+    if film: g.locator('#film').scroll_into_view_if_needed(); k.film(g,'#film',f'/home/claude/work/extra/v-{eng}.mp4','#info')
+    s=D.locator('form button').filter(has_text='send it').first; s.scroll_into_view_if_needed(); s.tap(); g.wait_for_timeout(300); l=k.copied(g); print(g.locator('#info').inner_text(),len(l)); k.shot(g); g.close()
+    q=k.new(l,wait=1200); r=q.locator('main canvas').bounding_box(); k.drag(q,[(r['x']+r['width']*.5,r['y']+r['height']*.66),(r['x']+r['width']*.55,r['y']+r['height']*.72),(r['x']+r['width']*.6,r['y']+r['height']*.8)]); q.wait_for_timeout(2300); k.shot(q); print('there:',st(q)); q.locator('#go').tap(); q.wait_for_timeout(300); k.shot(q); print(st(q))
+    if eng=='chrome':
+        for i,f in enumerate(('Letter','A4')): q.pdf(path=f'/home/claude/work/extra/print-{f}.pdf',format=f,print_background=True); print(f,subprocess.run(['pdfinfo',f'/home/claude/work/extra/print-{f}.pdf'],capture_output=True,text=True).stdout.split('Pages:')[1].split()[0],'page')
+    q.close(); q=k.new('/extra/',wait=300); u=[q.evaluate("v=>location.origin+'/extra/you/#'+GIFT.write(v)",v) for v in (['أمل تعلمت السباحة','الطرف العميق صار مجرد الطرف الآخر.','أمل',3,'سام',7],['지우가 자전거를 탔다','아무도 뒤를 잡아주지 않았다. 아무도 몰랐다.','지우',8,'엄마',99],['W'*50,'W'*90,'W'*24,9,'W'*24,5],['yes','she did','jo',0,'me',1234567])]; q.close()
+    for x in u: q=k.new(x,wait=1100); q.locator('#go').tap(); q.wait_for_timeout(2300); k.shot(q); q.locator('#go').tap(); q.wait_for_timeout(300); k.shot(q); print(st(q)[2][:1]); q.close()
+    for name,x in (('cut short',l[:-9]),('nothing','/extra/you/')): q=k.new(x,wait=1200); print(name,q.locator('#say').inner_text()); q.close()
+    print('errors',k.er); k.sheet(f'/home/claude/work/extra/try-{eng}-{w}.jpg',600,8); k.b.close()

@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('crayon','a drawing in crayon','A drawing in crayon that draws itself again: somebody, usually small, draws with a finger, and whoever gets it watches every line go down in the order and at the pace it was made, pauses and all. There’s a note on the back in ballpoint. They put it up on their own fridge with a magnet and a gold star, and send that back. The crayons wear down as they’re used, which is how the whole drawing fits in the link. Nothing is uploaded or kept',
+ 'A drawing in crayon, not finished yet: a house, a sun, and a person with very long arms holding up a present. The red crayon is still going.',
+ {'':('a drawing, in crayon','they watch it being drawn. then it goes on the fridge.'),'you/':('a drawing for you','somebody made you something in crayon. watch them draw it.')})

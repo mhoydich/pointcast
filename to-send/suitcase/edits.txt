@@ -1,0 +1,343 @@
+The maker extended 20 pixels below the visible area on all three screens. Its padding and border have to fit inside the height GIFT.fit gives it.
+<<<<
+dialog{width:min(94%,430px);background:#10213d;color:inherit;border:1px solid #ffffff20;padding:12px 15px 18px;border-radius:22px}
+====
+dialog{box-sizing:border-box;width:min(94%,430px);background:#10213d;color:inherit;border:1px solid #ffffff20;padding:12px 15px 18px;border-radius:22px}
+>>>>
+
+At 200% on the 320 screen, half of “make one” disappeared behind the street. Let the header grow and the maker controls find another line.
+<<<<
+header{height:62px}
+====
+header{min-height:62px;flex-wrap:wrap}
+.bar,.pair{flex-wrap:wrap}
+.bar span{margin:auto}
+.pair label{flex:1 1 7em}
+header button,nav button,footer button{overflow-wrap:anywhere}
+>>>>
+
+The short-screen rule needs to let the header grow too.
+<<<<
+header{height:50px}
+====
+header{min-height:50px}
+>>>>
+
+Somebody trying to enlarge the street with two fingers should be able to. A single finger can still pull the suitcase.
+<<<<
+touch-action:none;cursor:grab
+====
+touch-action:pinch-zoom;cursor:grab
+>>>>
+
+With less movement requested, the picture takes taps. Let a vertical swipe scroll the page, particularly with large type.
+<<<<
+#night.finished{touch-action:pan-y;cursor:pointer}
+====
+#night.finished{touch-action:pan-y pinch-zoom;cursor:pointer}
+@media(prefers-reduced-motion:reduce){#night{touch-action:pan-y pinch-zoom;cursor:pointer}}
+>>>>
+
+The large-print ticket came out as one continuous paragraph. The Korean name ran into the Arabic name and the seat reservation ran into the message.
+<<<<
+#wish{margin:8px auto;color:#c4cede}
+====
+#wish{margin:8px auto;color:#c4cede}
+#bigger p{white-space:pre-line}
+>>>>
+
+Both names have a limit of 20. People ought to know before they get all the way to send.
+<<<<
+<label>for · optional<input id="to" dir="auto"></label>
+<label>from · optional<input id="from" dir="auto"></label>
+====
+<label>for · optional · 20 letters<input id="to" dir="auto"></label>
+<label>from · optional · 20 letters<input id="from" dir="auto"></label>
+>>>>
+
+After focusing the offending field, scrolling to the message at the bottom can put that very field behind the keyboard again. Put the error on the field.
+<<<<
+ if(j>=0)fields[j].focus()
+ info.scrollIntoView({block:'nearest'})
+====
+ if(j<0){info.scrollIntoView({block:'nearest'});return}
+ let field=fields[j]
+ field.setCustomValidity(info.textContent)
+ field.focus()
+ field.reportValidity()
+ field.setCustomValidity('')
+>>>>
+
+The ticket printer has run out of blue. Starting at −155 and adding 12 means i%4 is never zero.
+<<<<
+  boxy(i%4?g:blue,i,-96,7,3)
+  boxy(i%4?g:blue,i,93,7,3)
+====
+  let stripe=(i+155)%24?blue:g
+  boxy(stripe,i,-96,7,3)
+  boxy(stripe,i,93,7,3)
+>>>>
+
+A reader who cannot see the ticket needs to know which name belongs to whom and who wrote the reply. Keep each name in its own writing direction.
+<<<<
+function words(){
+ G.bigger([...details(),v[2],replies[v[5]-1]].filter(Boolean).join('\n'))
+}
+====
+function ticketWords(full=true){
+ let [start,place,when,guest,sender,where]=details()
+ let rows=[start,place,when,where,'for \u2068'+guest+'\u2069','from \u2068'+sender+'\u2069']
+ if(full)rows.push(v[2])
+ if(full&&v[5])rows.push('reply from \u2068'+guest+'\u2069',replies[v[5]-1])
+ return rows
+}
+function words(){G.bigger(ticketWords().join('\n'))}
+>>>>
+
+After four corners the destination deserves its own moment. Say it aloud when it appears. In the still version there's nothing to pull.
+<<<<
+  message('pull the ticket up.')
+  C.setAttribute('aria-label',details().join('. '))
+====
+  message(v[1],still?'tap the ticket.':'pull the ticket up.')
+  C.setAttribute('aria-label',ticketWords(false).join('. '))
+>>>>
+
+Give the finished ticket the same readable names and attribution.
+<<<<
+  C.setAttribute('aria-label',[...details(),v[2],replies[v[5]-1]].filter(Boolean).join('. '))
+====
+  C.setAttribute('aria-label',ticketWords().join('. '))
+>>>>
+
+You should be able to read the front in large letters before tearing it off, without giving away the back.
+<<<<
+ }else if(stage==='paper')button('tear it off',detach)
+====
+ }else if(stage==='paper'){
+  button('tear it off',detach)
+  button('read it',()=>G.bigger(ticketWords(false).join('\n')))
+ }
+>>>>
+
+On a ticket that had come back with “i’m in”, pressing “again” gave me exactly the same ticket. Let me take the walk with the answer still inside.
+<<<<
+  button('again',()=>{reset(v,preview);C.scrollIntoView({block:'nearest'})})
+====
+  button('again',()=>{reset(v,preview,true);C.scrollIntoView({block:'nearest'})})
+>>>>
+
+Distinguish a deliberate replay from opening a reply for the first time.
+<<<<
+function reset(a,trial=false){
+====
+function reset(a,trial=false,replay=false){
+>>>>
+
+Keep the lovely immediate reveal on opening a reply. Only the replay goes back to the street.
+<<<<
+ stage=v[5]?'done':'walk';front=false
+ if(v[5]){turn=tear=1;age=3}
+====
+ stage=v[5]&&!replay?'done':'walk';front=false
+ if(stage==='done'){turn=tear=1;age=3}
+>>>>
+
+Every press of “next corner” destroyed the button with keyboard focus. Remember where the person was before rebuilding the controls.
+<<<<
+function ui(){
+ bar.replaceChildren();stamp='';update()
+====
+function ui(){
+ let focus=bar.contains(document.activeElement)?document.activeElement:null
+ bar.replaceChildren();stamp='';update()
+>>>>
+
+Return focus to the same action, or to the next available action when the scene changes. Do the same when opening the three replies.
+<<<<
+ }
+}
+function answer(){
+ bar.replaceChildren();message('send back')
+ replies.forEach((s,i)=>button(s,()=>send([...v.slice(0,5),i+1])))
+ button('back',()=>{fresh();ui()})
+}
+====
+ }
+ if(focus){
+  let same=Array.from(bar.children).find(b=>b.textContent===focus.textContent)
+  ;(same||bar.firstElementChild||C).focus({preventScroll:true})
+ }
+}
+function answer(){
+ let focus=bar.contains(document.activeElement)
+ bar.replaceChildren();message('send back')
+ replies.forEach((s,i)=>button(s,()=>send([...v.slice(0,5),i+1])))
+ button('back',()=>{fresh();ui()})
+ if(focus)bar.firstElementChild.focus()
+}
+>>>>
+
+I put keyboard focus on the speaker and pressed Down. It tore the ticket off. Let the picture own its arrow keys only while it has focus.
+<<<<
+ if(G.reading()||e.target===box||e.metaKey||e.altKey||e.ctrlKey)return
+====
+ if(G.reading()||e.target!==C||e.metaKey||e.altKey||e.ctrlKey)return
+>>>>
+
+On a simulated page return the walker carried on alone with a closed sound context. Stop at the same spot and let “walk for me” start both again. Also put a half-pulled ticket back properly.
+<<<<
+function interrupt(){hand=null;key=0;cancelAnimationFrame(raf);quiet();if(stage==='paper')tear=0}
+====
+function drop(){
+ hand=null;key=0
+ if(stage==='paper'&&tear){tear=0;draw()}
+}
+function interrupt(){
+ drop();cancelAnimationFrame(raf);quiet()
+ if(auto){auto=false;ui()}
+}
+>>>>
+
+Losing focus during a pull can leave the ticket suspended halfway out, with no finger attached.
+<<<<
+addEventListener('blur',()=>{key=0;hand=null})
+====
+addEventListener('blur',drop)
+>>>>
+
+Keep the original horizontal position too, so we can tell a tap from a sideways swipe.
+<<<<
+ hand={d,id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientY,w:400/C.getBoundingClientRect().width}
+====
+ hand={d,id:e.pointerId,x:e.clientX,y:e.clientY,left:e.clientX,start:e.clientY,w:400/C.getBoundingClientRect().width}
+>>>>
+
+Remember a swipe even if the thumb comes back to its starting point, including in the still version.
+<<<<
+ if(hand?.id!==e.pointerId||still)return
+====
+ if(hand?.id!==e.pointerId)return
+ if(hypot(e.clientX-hand.left,e.clientY-hand.start)>=12)hand.moved=true
+ if(still)return
+>>>>
+
+A downward swipe tore the ticket off in Chromium with touch emulation at 390×844, 320×568 and 844×390. Keep the easy tap, accept a real upward pull and let people change their minds.
+<<<<
+ C.onpointermove(e);hand=null
+ if(stage==='walk'){listen();if(still)step(1)}
+ else if(stage==='paper')detach()
+ else flip()
+====
+ let dx=e.clientX-hand.left,up=hand.start-e.clientY,tap=!hand.moved&&hypot(dx,up)<12
+ C.onpointermove(e);hand=null
+ if(stage==='walk'){listen();if(still&&tap)step(1)}
+ else if(stage==='paper'){
+  if(tap||up>=12&&up>abs(dx))detach()
+  else drop()
+ }else if(tap)flip()
+>>>>
+
+Use the same release when the browser takes the finger away for a system gesture or a pinch.
+<<<<
+ if(hand?.id===e.pointerId){hand=null;if(stage==='paper'){tear=0;draw()}}
+====
+ if(hand?.id===e.pointerId)drop()
+>>>>
+
+Turning on reduced motion at palm avenue sent me back to the beginning. Keep the last completed corner, stop the wheels and finish an opening or a tear without further animation. Leave the draft alone.
+<<<<
+calm.onchange=()=>{if(stage==='walk')reset(v,preview)}
+====
+calm.onchange=()=>{
+ still=calm.matches
+ drop()
+ if(still){
+  auto=false;lead=lag=pace=velocity=0
+  if(hum)hum.setTargetAtTime(0,ac.currentTime,.02)
+  if(stage==='walk')d=old=d<400?0:corner(floor((d-400)/800))
+  if(stage==='open'){age=2;stage='paper'}
+  if(stage==='tear'){age=3;turn=tear=1;stage='done'}
+ }
+ ui();restart()
+}
+>>>>
+
+An AudioContext can exist without ever having made a sound. Keep the first-tap instruction until it is actually running.
+<<<<
+ let needTap=touch.matches&&!muted&&!ac&&!d
+====
+ let needTap=touch.matches&&!muted&&ac?.state!=='running'&&!d
+>>>>
+
+The iPhone and WhatsApp checks here are from reading the code. WebKit also has an interrupted audio state. Give the end of a genuine touch on the picture a chance to wake it.
+<<<<
+document.addEventListener('touchend',()=>{if(ac?.state==='suspended'&&!G.reading())listen()},{passive:true})
+====
+C.addEventListener('touchend',()=>{
+ if(!G.reading()&&stage!=='done'&&ac?.state!=='running')listen()
+},{passive:true})
+>>>>
+
+A resume promise can sit there forever. I forced that failure in Chromium and checked that the speaker could start a fresh context on the next tap.
+<<<<
+ if(ac.state!=='running')ac.resume().catch(()=>{})
+====
+ if(ac.state!=='running'){
+  let pending=ac
+  ac.resume().catch(()=>{})
+  setTimeout(()=>{
+   if(ac!==pending||ac.state==='running')return
+   soundFailed()
+  },900)
+ }
+>>>>
+
+When sound fails, the speaker currently still says it's playing. Give the person one honest way to try again without losing the walk or covering a sharing message.
+<<<<
+ }catch{quiet()}
+}
+function quiet(){G.close(ac);ac=hum=wheel=null;stoneAt=0}
+====
+ }catch{soundFailed()}
+}
+const retrySound='no sound yet. tap the speaker to try again.'
+function soundFailed(){
+ quiet();muted=true;G.loud(false)
+ volume.dataset.on='false';volume.setAttribute('aria-label','sound on')
+ if(!info.textContent)info.textContent=retrySound
+ if(stage==='walk')update()
+}
+function quiet(){G.close(ac);ac=hum=wheel=null;stoneAt=0}
+>>>>
+
+Clear that particular warning when the speaker is tapped again.
+<<<<
+ G.loud(!muted);if(muted)quiet();else listen()
+====
+ G.loud(!muted)
+ if(muted)quiet()
+ else{if(info.textContent===retrySound)info.textContent='';listen()}
+>>>>
+
+Check recording support ahead of the tap, using the actual bitrate and mono audio. The recorder deliberately opens its AudioContext while the tap is still valid.
+<<<<
+const size={width:1080,height:1350,fps:30},movie=import('/weightless/movie.js').catch(()=>null)
+====
+const size={width:1080,height:1350,fps:30}
+let recorder
+film.disabled=true
+import('/weightless/movie.js').then(async m=>{
+ if((await m.canFilm({...size,bitrate:5000000,sound:{sampleRate:48000,numberOfChannels:1}})).ok)recorder=m
+}).catch(()=>{}).finally(()=>{film.disabled=false})
+>>>>
+
+Call film directly from the button. Two earlier awaits could cost the iPhone its permission to start audio. I checked the unsupported fallback and a 13-second export with a test AAC encoder in Chromium.
+<<<<
+  let m=await movie
+  if(!m||!(await m.canFilm({...size,sound:true})).ok)throw 0
+  let r=await m.film({...size,seconds:13,bitrate:5000000,sound:track(48000,a[0]),
+====
+  if(!recorder)throw 0
+  let r=await recorder.film({...size,seconds:13,bitrate:5000000,sound:track(48000,a[0]),
+>>>>

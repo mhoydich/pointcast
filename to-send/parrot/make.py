@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('parrot','He’s learned one sentence. You teach a parrot a line, on the back of a kitchen chair; he gets it wrong, he gets it nearly right, and out of the window he goes, to say it to a friend from their kitchen tap. He won’t leave until he’s been taught an answer. He borrows a voice only if it lives on the phone (localService), because nothing anybody types here may leave it; otherwise he does it in his own, made in code, a squawk for each syllable. He never gets it wrong by changing letters or by joining two people’s sentences, and for bad news he puts his head under his wing',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),
+  ("location.origin+(lang?'/es':'')+'/parrot/you/#'+wire(list)","(lang?location.origin+'/es/parrot/you/#':location.origin+'/parrot/you/#')+wire(list)")])

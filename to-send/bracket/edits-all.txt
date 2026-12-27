@@ -1,0 +1,578 @@
+Show more
+Two tabs, two unfinished brackets. Signing in one opened everybody’s answers in the other, halfway through the second quarterfinal. Keep a ballot in progress separate from a signature arriving through storage.
+<<<<
+let current,value,scene,bits,n,grid,mine,away=false,remember=true,job,file,raf,started,
+====
+let localOnly=false,blocked=0,requested=false
+let current,value,scene,bits,n,grid,mine,away=false,remember=true,job,file,raf,started,
+>>>>
+Reloading after three picks put me back at the first pair. Reloading a new pasta tournament gave me potatoes. Keep unfinished picks in this history entry, out of the link.
+<<<<
+function collect(){
+ let old=get(store()),own=get(store()+'.me')
+ if(kindMatch(old))value=join(value,old)
+ if(!mine&&kindMatch(own)&&own[2].length===1)mine=own[2][0]
+ if(mine){
+  let row=value[2].find(r=>r[0]===mine[0])
+  if(row){
+====
+function draft(){
+ if(mine)return
+ try{history.replaceState({draft:[value,n,bits],at:location.href},'')}catch{}
+}
+function collect(restore=false){
+ let old=get(store()),own=get(store()+'.me')
+ if(kindMatch(old))value=join(value,old)
+ let signed=kindMatch(own)&&own[2].length===1
+ if(restore&&signed)mine=own[2][0]
+ if(!mine)localOnly=full()||!!signed
+ if(mine){
+  let row=value[2].find(r=>r[0]===mine[0])
+  if(row&&!localOnly){
+>>>>
+A comparison that stays on this phone must survive a reload without replacing somebody else’s signature or quietly joining the next link.
+<<<<
+  if(location.href!==url())try{history.replaceState(history.state,'',url());current=location.href}catch{}
+====
+  let next=url()
+  if(location.href!==next||history.state?.draft)try{
+   history.replaceState(localOnly?{local:[value[0],bits]}:null,'',next)
+   current=location.href
+  }catch{}
+>>>>
+Tell people what signing makes visible before they type their name. Give a thirteenth player a comparison without asking for a signature that won’t go anywhere.
+<<<<
+seal my picks|firmar
+====
+seal my picks|firmar
+compare here|comparar
+you|tú
+one signature|una firma
+anyone with the link can see your name and picks after playing.|quien tenga el enlace podrá ver tu nombre y tus elecciones después de jugar.
+this browser already signed. compare here without changing that ballot.|ya hay una firma en este navegador. puedes comparar sin cambiar esa respuesta.
+>>>>
+The warning about twelve signatures takes a surprisingly long time to explain the sorting algorithm. The two things worth knowing are how many fit and which links to keep.
+<<<<
+more than twelve signed. the same twelve stay when the same links meet. keep both links.|hay más de doce firmas. al unir los mismos enlaces quedan las mismas doce. guarda ambos enlaces.
+====
+more than twelve signed. only twelve fit in this link. keep both links.|hay más de doce firmas. solo caben doce en el enlace. conserva ambos enlaces.
+>>>>
+Explain why a ballot is local even when the reason is a signature from another tab.
+<<<<
+ if(value[3])a.push(tr('more than twelve signed. the same twelve stay when the same links meet. keep both links.'))
+ if(mine&&!value[2].includes(mine))a.push(tr('your comparison is local. your picks aren’t in the link.'))
+ else if(!mine&&full())a.push(tr('twelve people have signed. play along and compare. your picks stay here.'))
+====
+ if(value[3])a.push(tr('more than twelve signed. only twelve fit in this link. keep both links.'))
+ if(mine&&!value[2].includes(mine))a.push(tr('your comparison is local. your picks aren’t in the link.'))
+ else if(!mine&&localOnly)a.push(tr(full()?'twelve people have signed. play along and compare. your picks stay here.':'this browser already signed. compare here without changing that ballot.'))
+>>>>
+A reply can fill the last place while somebody is still choosing. Update the form as well as the notice, keeping their seven decisions intact.
+<<<<
+ let old=JSON.stringify(value),was=mine
+ collect()
+ if(JSON.stringify(was)!==JSON.stringify(mine)||old!==JSON.stringify(value)){
+  if(mine){clear();update();set('#notice',[$('#notice').textContent,tr('another reply came in. the link has changed.')].filter(Boolean).join('\n'))}
+  else notice()
+ }
+====
+ let old=JSON.stringify(value),was=mine,local=localOnly
+ collect()
+ if(JSON.stringify(was)!==JSON.stringify(mine)||old!==JSON.stringify(value)||local!==localOnly){
+  if(mine){clear();update();set('#notice',[$('#notice').textContent,tr('another reply came in. the link has changed.')].filter(Boolean).join('\n'))}
+  else{draft();update()}
+ }
+>>>>
+Make the last button describe what it will actually do.
+<<<<
+ set('#round',done?tr('your champion'):label(n))
+====
+ N.parentElement.hidden=N.disabled=localOnly
+ set('#seal',tr(localOnly?'compare here':'seal my picks'))
+ set('#round',done?tr('your champion'):label(n))
+>>>>
+Put the disclosure where it can be read before signing, including with a screen reader.
+<<<<
+<form id="sign" hidden="">
+<label><span id="who">your name · 14 letters</span><input id="name" autocomplete="off" dir="auto"></label>
+<button class="red" id="seal">seal my picks</button>
+</form>
+<p id="hint"></p>
+====
+<p id="hint"></p>
+<form id="sign" hidden="">
+<label><span id="who">your name · 14 letters</span><input id="name" autocomplete="off" dir="auto" aria-describedby="hint"></label>
+<button class="red" id="seal" aria-describedby="hint">seal my picks</button>
+</form>
+>>>>
+At twelve signatures the original still says you can change your mind until you sign. There’s no signing to do.
+<<<<
+ set('#hint',tr(done?'you can change your mind until you sign.':n?'seven picks. sign yours before you see theirs.':'eight choices. seven taps. pick one.'))
+====
+ set('#hint',done?
+  localOnly?tr('your comparison is local. your picks aren’t in the link.'):
+  tr('you can change your mind until you sign.')+' '+tr('anyone with the link can see your name and picks after playing.'):
+  tr(n?'seven picks. sign yours before you see theirs.':'eight choices. seven taps. pick one.'))
+>>>>
+I combined thirteen signatures and got both “send the combined link” and “your picks aren’t in the link.” Let the warning have the floor.
+<<<<
+  set('#prompt',tr(value[2].length===1?'your picks are sealed. send the link to the chat.':'open each reply here. send the combined link back to the chat.'))
+====
+  set('#prompt',!value[3]&&value[2].includes(mine)?tr(value[2].length===1?'your picks are sealed. send the link to the chat.':'open each reply here. send the combined link back to the chat.'):'')
+>>>>
+Two quick taps on the same spot could take me from the first quarterfinal to the third. Give the next pair a moment to arrive, including with reduced motion, and remember each decision.
+<<<<
+ if(n>=7||mine||D.open||away||job)return
+ bits|=side<<n;n++
+====
+ if(n>=7||mine||D.open||away||job||now()<blocked)return
+ blocked=now()+.26
+ bits|=side<<n;n++;draft()
+>>>>
+A canvas click only knows where the finger finished. Require the same contestant at both ends of the tap and let a slide, a canceled touch or a finger off the edge go. Keep the actual click for iPhone sound.
+<<<<
+C.onclick=e=>{
+ let r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
+ if(y>.49&&y<.91&&abs(x-.5)>.13)pick(+(x>.5))
+}
+====
+P.addEventListener('keydown',e=>{if(e.repeat&&e.key==='Enter')e.preventDefault()})
+let touch
+function sideAt(e){
+ let r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
+ return x>=0&&x<=1&&y>.49&&y<.91&&abs(x-.5)>.13?+(x>.5):-1
+}
+C.onpointerdown=e=>{
+ touch=e.isPrimary&&!e.button&&now()>=blocked&&{id:e.pointerId,n,side:sideAt(e)}
+}
+C.onpointermove=e=>{
+ if(touch?.id===e.pointerId&&sideAt(e)!==touch.side)touch=null
+}
+C.onpointercancel=C.onpointerleave=()=>{if(!touch?.up)touch=null}
+C.onpointerup=e=>{
+ if(touch?.id===e.pointerId)touch.up=sideAt(e)===touch.side
+}
+C.onclick=e=>{
+ let side=sideAt(e),p=touch;touch=null
+ if(side>=0&&(!window.PointerEvent||p?.up&&p.n===n&&p.side===side))pick(side)
+}
+>>>>
+Undo has to undo the saved decision too. A deliberate correction shouldn’t have to wait for the double-tap guard.
+<<<<
+ n--;bits&=(1<<n)-1;stop();set('#bad','');update()
+====
+ n--;bits&=(1<<n)-1;blocked=0;draft();stop();set('#bad','');update()
+>>>>
+Check for another signature before accepting the form. If its job changed under somebody’s thumb, show the new button and let them choose. Never save a private comparison as the browser’s signature.
+<<<<
+ let s=clean(N.value)
+ function wrong(message){
+  set('#bad',message);N.setCustomValidity(message);N.focus();N.reportValidity();N.setCustomValidity('')
+ }
+ if(!good(s,14))return wrong(tr('use up to {n} letters here.',{n:14}))
+ collect()
+ if(!mine){
+  let id
+  do{id=random()}while(value[2].some(r=>r[0]===id))
+  let own=[value[0],value[1],[[id,1,s,bits]],0]
+  if(!valid(own))return wrong(tr('a little shorter for the link, please.'))
+  mine=own[2][0]
+  if(!full())value=join(value,own)
+  save(store()+'.me',own);collect()
+ }
+====
+ let previous=localOnly
+ collect()
+ if(previous!==localOnly){update();return}
+ let s=localOnly?tr('you'):clean(N.value)
+ function wrong(message){
+  set('#bad',message);N.setCustomValidity(message);N.focus();N.reportValidity();N.setCustomValidity('')
+ }
+ if(!good(s,14))return wrong(tr('use up to {n} letters here.',{n:14}))
+ let id
+ do{id=random()}while(value[2].some(r=>r[0]===id))
+ let own=[value[0],value[1],[[id,1,s,bits]],0]
+ if(!valid(own))return wrong(tr('a little shorter for the link, please.'))
+ mine=own[2][0]
+ if(!localOnly){value=join(value,own);save(store()+'.me',own)}
+ collect()
+>>>>
+The person pasting the thirteenth reply is at the bottom of the page. The warning at the top can be several screens away.
+<<<<
+ set('#merged',tr(old===JSON.stringify(value)?'already here.':'combined. send the new link.'))
+====
+ set('#merged',tr(value[3]?'more than twelve signed. only twelve fit in this link. keep both links.':old===JSON.stringify(value)?'already here.':'combined. send the new link.'))
+>>>>
+Restore only a draft belonging to this exact history entry, with a valid draw and no bits set for decisions still to come.
+<<<<
+function reset(v,broken=false){
+====
+function reset(v,broken=false,resume=null){
+>>>>
+The back button, a discarded tab and a fresh invitation need three different welcomes. Only the fresh invitation should look for an existing signature.
+<<<<
+ collect();clear();update(true)
+}
+function load(){
+ let v,broken=false
+====
+ localOnly=false;blocked=0;touch=null
+ let local=history.state?.local
+ if(!broken&&v[2].length&&local?.[0]===v[0]&&int(local[1],127)){
+  localOnly=true;mine=[random(),1,tr('you'),local[1]]
+ }
+ collect(!resume&&!mine)
+ if(resume){n=resume[1];bits=resume[2]}
+ if(!broken)draft()
+ clear();update(true)
+}
+function load(){
+ let v,broken=false,r=history.state?.draft
+ if(r&&history.state.at===location.href&&valid(r[0])&&int(r[1],7)&&int(r[2],(1<<r[1])-1))
+  return reset(r[0],false,r)
+>>>>
+Give every new draw its own address and back-button entry, even when the previous bracket hadn't been signed. Keep the oversized-link error beside the submit button.
+<<<<
+ if(!valid(v)){set('#error',tr('a little shorter for the link, please.'));return}
+ try{if(location.hash)history.pushState(null,'','/bracket/')}catch{}
+====
+ if(!valid(v)){
+  $('#draw').before($('#error'));set('#error',tr('a little shorter for the link, please.'))
+  $('#error').scrollIntoView({block:'nearest'});return
+ }
+ try{history.pushState(null,'','/bracket/#'+G.write(v))}catch{}
+>>>>
+The commissioner can count the votes without pointing out the one person whose choice everybody else rejected. With three signatures it’s very easy to tell who that was.
+<<<<
+ let only=0
+ for(let i=0;i<count;i++){
+  let win=trees[i][6]
+  votes[win]++
+  if(trees.slice(0,count).every((g,k)=>i===k||!g.slice(0,4).includes(win)))only++
+ }
+====
+ for(let i=0;i<count;i++)votes[trees[i][6]]++
+>>>>
+I chose something different from all twelve signatures and was told “everyone picked the same champion.” Say exactly whose votes were counted.
+<<<<
+one person crowned a choice nobody else let out of the first round.|alguien le dio la copa a una opción que nadie más dejó pasar de la primera ronda.
+{n} people crowned a choice nobody else let out of the first round.|{n} personas le dieron la copa a una opción que nadie más dejó pasar de la primera ronda.
+everyone picked the same champion.|todo el chat eligió lo mismo en la final.
+====
+all {n} ballots picked the same champion.|las {n} respuestas coinciden en la final.
+>>>>
+Keep unanimity when it’s true and leave the solitary vote alone.
+<<<<
+ if(most===count)add(d,'p',tr('everyone picked the same champion.'))
+ if(only&&count>2)add(d,'p',tr(only===1?'one person crowned a choice nobody else let out of the first round.':'{n} people crowned a choice nobody else let out of the first round.',{n:only}))
+====
+ if(count>1&&most===count)add(d,'p',tr('all {n} ballots picked the same champion.',{n:count}))
+>>>>
+The first disagreement changed its name when I reversed the two people. It always blamed the choice on the left. The match is the same whichever way round you stand.
+<<<<
+it fell apart at {a}.|el desacuerdo empezó con {a}.
+====
+first difference · {a}.|primera diferencia · {a}.
+>>>>
+Remember the match, not one person’s answer.
+<<<<
+   else if(split==null)split=a[i]
+====
+   else if(split==null)split=i
+>>>>
+Now this works for somebody’s own eight as well, without the badger commenting on a single word they wrote.
+<<<<
+  else if(scene.kind>=0)s+=' '+tr('it fell apart at {a}.',{a:iso(nameOf(split))})
+====
+  else s+=' '+tr('first difference · {a}.',{a:label(split)})
+>>>>
+When another reply arrives, remember which two people somebody was comparing and whether they had opened the whole ledger. One signed ballot and one private comparison are enough for a comparison.
+<<<<
+ let d=$('#group'),list=value[2],count=list.length
+ d.replaceChildren()
+ if(count===1){add(d,'p',tr('just you so far. the commissioner has no vote.'));return}
+====
+ let d=$('#group'),list=value[2],count=list.length
+ let prior=[...d.querySelectorAll('select')],focus=prior.indexOf(document.activeElement)
+ let open=d.querySelector('details')?.open
+ d.replaceChildren()
+ if(count===1&&list.includes(mine)){add(d,'p',tr('just you so far. the commissioner has no vote.'));return}
+>>>>
+“Just the two of you” only makes sense if the person reading is one of the two.
+<<<<
+ add(d,'p',count===2?tr('just the two of you. a full house, says the commissioner.'):tr('{n} signatures',{n:count}))
+====
+ add(d,'p',count===1?tr('one signature'):count===2&&list.includes(mine)?tr('just the two of you. a full house, says the commissioner.'):tr('{n} signatures',{n:count}))
+>>>>
+A private ballot needs only “you.” Otherwise the name comes out as “you · you.”
+<<<<
+ let tag=i=>i===me?tr('you · {name}',{name:names[i]}):names[i]
+====
+ let tag=i=>i!==me?names[i]:localOnly?tr('you'):tr('you · {name}',{name:names[i]})
+>>>>
+Keep the ledger open when a link arrives.
+<<<<
+ let gallery=add(d,'details')
+====
+ let gallery=add(d,'details');gallery.open=!!open
+>>>>
+A new signature can move every name down one place. Remember the person by number, not by position.
+<<<<
+ let pair=add(d,'div');pair.className='duo'
+ let selects=['first name to compare','second name to compare'].map((s,k)=>{
+  let sel=add(pair,'select');sel.setAttribute('aria-label',tr(s))
+  names.forEach((_,i)=>sel.add(new Option(tag(i),i)))
+  sel.selectedIndex=k?(me===0?1:0):me
+====
+ let pair=add(d,'div');pair.className='duo selectors'
+ let selects=['first name to compare','second name to compare'].map((s,k)=>{
+  let sel=add(pair,'select');sel.setAttribute('aria-label',tr(s))
+  names.forEach((_,i)=>sel.add(new Option(tag(i),all[i][0])))
+  let chosen=all.findIndex(r=>String(r[0])===prior[k]?.value)
+  sel.selectedIndex=chosen<0?(k?(me===0?1:0):me):chosen
+>>>>
+If somebody was using a comparison menu when the reply arrived, give them their place back.
+<<<<
+ show(0)
+}
+====
+ show(0);selects[focus]?.focus({preventScroll:true})
+}
+>>>>
+At 320 with text at 200%, “you · 하늘 · 2” lost the very bit distinguishing the two people named 하늘. Give the menus a whole line when they need it.
+<<<<
+.list,.duo{gap:0}
+====
+.list,.duo{gap:0}
+.selectors{grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+>>>>
+Reading down seven pairs of unlabelled answers, you have to remember who was on which side. Put the owner of each choice in the accessibility tree.
+<<<<
+   for(let g of [a,b])add(rows,'bdi',nameOf(g[i])).className=same?'same':''
+====
+   for(let g of [a,b]){
+    let cell=add(rows,'bdi',nameOf(g[i]))
+    if(same)cell.className='same'
+    let owner=el('span');owner.className='sr'
+    owner.textContent=tag(g===a?x:y)+' · ';cell.prepend(owner)
+   }
+>>>>
+On the small screen the error for choice one is down by choice eight. Put it just above the field, where it can survive a browser that doesn't show its own validation bubble.
+<<<<
+   set('#error',s);let x=fields[i];x.setCustomValidity(s);x.focus();x.reportValidity();x.setCustomValidity('');return
+====
+   let x=fields[i],error=$('#error')
+   x.parentElement.before(error);error.textContent=s;x.focus()
+   error.scrollIntoView({block:'nearest'});return
+>>>>
+Take the error away as soon as they start correcting it.
+<<<<
+G.fit(D);D.onclose=sync
+====
+G.fit(D);D.onclose=sync
+$('#custom').oninput=()=>set('#error','')
+>>>>
+The toast gets its crust joke every time it advances, even instead of being announced as the winner. Let it have the cup too.
+<<<<
+ if(n===7&&scene.kind>=0&&!(scene.kind===1&&id===0))return tr('a drum roll. the cup goes to {a}.',{a:iso(nameOf(id))})
+====
+ if(n===7&&scene.kind>=0)return tr('a drum roll. the cup goes to {a}.',{a:iso(nameOf(id))})
+>>>>
+The Spanish sound button changes vocabulary halfway through, and “reintentar” leaves you wondering whether you're retrying the tournament.
+<<<<
+sound on|sonido
+sound off|sin audio
+retry sound|reintentar
+====
+sound on|con sonido
+sound off|sin sonido
+retry sound|probar sonido
+>>>>
+“Escribe tus ocho” sounds unfinished in Spanish.
+<<<<
+write your own eight|escribe tus ocho
+====
+write your own eight|crea tus 8 opciones
+>>>>
+“Sortear” on its own sounds as though the button chooses the winner at random. It draws the pairs.
+<<<<
+make the draw|sortear
+====
+make the draw|armar parejas
+>>>>
+The Spanish loses the promise that there are only seven decisions.
+<<<<
+seven picks. sign yours before you see theirs.|firma al final para ver las otras respuestas.
+====
+seven picks. sign yours before you see theirs.|elige siete veces. firma para ver las demás respuestas.
+>>>>
+“Redoble de tambores” is the announcement the commissioner has been practicing.
+<<<<
+a drum roll. the cup goes to {a}.|redoble. la copa es para {a}.
+====
+a drum roll. the cup goes to {a}.|redoble de tambores. la copa es para {a}.
+>>>>
+Two people playing in different languages ought to be voting for the same potato. A papa rellena can be a completely different dish.
+<<<<
+roast potatoes|papas al horno
+hash browns|tortitas de papa
+a baked potato|papa rellena
+====
+roast potatoes|papas doradas al horno
+hash browns|tortitas de papa
+a baked potato|una papa al horno
+>>>>
+Toast matters here. In Mexico “qué ponerle al pan” opens up a much larger breakfast.
+<<<<
+what goes on toast|qué ponerle al pan
+====
+what goes on toast|qué le pones al pan tostado
+>>>>
+This is a small pleasure, not a label in the linen cupboard.
+<<<<
+a pillow’s cool side|la almohada, lado frío
+====
+a pillow’s cool side|lado frío de la almohada
+>>>>
+“Un descorche” can also be the restaurant charge. Here it’s the noise.
+<<<<
+a cork popping|un descorche
+====
+a cork popping|el pop del corcho
+>>>>
+The drawing is the little shell-shaped pasta sold as conchitas in Mexico.
+<<<<
+shells|caracoles
+====
+shells|conchitas
+>>>>
+Give the copy field its object when it’s read on its own.
+<<<<
+copy link|copiar
+====
+copy link|copiar enlace
+>>>>
+Once the manual copy field appears, the button “copiar enlace” has actually gone away. Don’t tell somebody to hunt for a button that isn’t there.
+<<<<
+the link. use copy, or press and hold|el enlace. toca «copiar» o mantén presionado
+use copy or press and hold|toca «copiar» o mantén presionado
+====
+the link. use copy, or press and hold|el enlace. usa la opción de copiar o mantén el dedo sobre el enlace
+use copy or press and hold|usa la opción de copiar o mantén el dedo sobre el enlace
+>>>>
+Turning sound on by hand asks an iPhone to play through the silent switch. Give that audio session back when the page sleeps, and remember the person’s choice for the next tap.
+<<<<
+function hush(){stop();G.close(ac);ac=null}
+====
+function hush(){stop();G.close(ac);ac=null;G.loud(false)}
+>>>>
+Restore that permission only for somebody who actually asked for sound.
+<<<<
+  if(!ac||['interrupted','closed'].includes(ac.state)){hush();ac=new (window.AudioContext||window.webkitAudioContext)()}
+====
+  if(!ac||['interrupted','closed'].includes(ac.state)){
+   hush();if(requested)G.loud(true)
+   ac=new (window.AudioContext||window.webkitAudioContext)()
+  }
+>>>>
+Remember the hand on the sound button separately from the initial default.
+<<<<
+ muted=!muted;G.loud(!muted)
+====
+ muted=!muted;requested=!muted
+>>>>
+A lock halfway through filming can leave the controls disabled in an embedded browser. Cancel the job on sleep and discard any unfinished gesture.
+<<<<
+G.nap(()=>{away=true;cancelAnimationFrame(raf);hush()},()=>{away=false;navigate();sync();drawStage()})
+====
+G.nap(()=>{away=true;touch=null;job?.abort();cancelAnimationFrame(raf);hush()},()=>{away=false;navigate();sync();drawStage()})
+>>>>
+The biggest giveaway is the film. It shows all seven of my answers to the chat before anybody has played. Give the eight contestants their four entrances, then let the badger stand beside a cup that’s still anybody’s.
+<<<<
+function filmFrame(g,t,s,answer){
+ frameOn(g,()=>{
+  let i=min(7,floor(max(0,t)/beat)),u=t-beat*i,side=(answer>>i)&1,grid=tree(s.order,answer,i)
+  let win=i===7,selected=u>=.43,show=win||selected
+  b('#fff1cf',0,0,480,600)
+  at(240,42);lettering(s.title,448,72,32,ink);pop()
+  at(0,84);c.beginPath();c.rect(0,0,480,416);c.clip()
+  sceneFrame(s,grid,u,selected&&!win?side:-1);pop()
+  if(win){
+   txt(t<10?tr('your champion'):tr('what’s yours?'),240,588,t<10?24:41,wine,435,700)
+   at(240,526);lettering(s.names[grid[14]],448,51,34);pop()
+  }else{
+   txt(label(i),240,529,22,wine,430,600)
+   for(let j of [0,1]){
+    let x=122+j*236
+    if(show&&side===j)b(sun,x-115,539,230,58,8)
+    at(x,568);lettering(s.names[grid[2*i+j]],222,54,24);pop()
+   }
+  }
+  paper(480,600)
+ },480,600)
+}
+====
+function filmFrame(g,t,s){
+ frameOn(g,()=>{
+  let span=7*beat/4,i=min(4,floor(max(0,t)/span)),u=t-span*i
+  b('#fff1cf',0,0,480,600)
+  at(240,42);lettering(s.title,448,72,32,ink);pop()
+  at(0,84);c.beginPath();c.rect(0,0,480,416);c.clip()
+  if(i<4)sceneFrame(s,s.order.concat(Array(i).fill(null)),u)
+  else{
+   room();board(s,s.order.concat(Array(7).fill(null)));bunting(480)
+   at(180,355,.96);badger(u,1);pop()
+   at(325,351,.93+.24*E(u/.5));trophy();pop()
+  }
+  pop()
+  if(i<4){
+   txt(label(i),240,529,22,wine,430,600)
+   for(let j of [0,1]){
+    at(122+j*236,568);lettering(s.names[s.order[2*i+j]],222,54,24);pop()
+   }
+  }else txt(tr('what’s yours?'),240,565,41,wine,435,700)
+  paper(480,600)
+ },480,600)
+}
+>>>>
+The preview drawing should keep the same secret. It was also substituting potatoes for a custom tournament in progress.
+<<<<
+ else if(n===7)filmFrame(ctx,t,scene,bits)
+ else filmFrame(ctx,t,setup([0,0]),82)
+====
+ else filmFrame(ctx,t,scene)
+>>>>
+Chromium here could make the picture but couldn’t encode the soundtrack. The original refused the whole film. Keep track of those two capabilities separately.
+<<<<
+let movie,probing=false
+====
+let movie,probing=false,withAudio=false
+>>>>
+Try a silent film before giving up.
+<<<<
+  movie=(await m.canFilm({...codec,sound:{sampleRate:48000,numberOfChannels:1}})).ok?m:false
+====
+  withAudio=(await m.canFilm({...codec,sound:{sampleRate:48000,numberOfChannels:1}})).ok
+  movie=withAudio||(await m.canFilm({...codec,sound:false})).ok?m:false
+>>>>
+“Compartir” also downloads the file on phones without file sharing. Say so, and tell people when the soundtrack won’t be there.
+<<<<
+send or save|compartir
+====
+send or save|enviar o guardar
+this video has no sound.|este video no tiene sonido.
+>>>>
+There’s no reason for the recorder to have a copy of the answers anymore.
+<<<<
+ let s=scene,answer=bits,token=job=new AbortController(),controls=[M,$('#combine'),$('#send')]
+====
+ let s=scene,token=job=new AbortController(),controls=[M,$('#combine'),$('#send')]
+>>>>
+The silent fallback produced a complete 864 × 1080 MP4, 360 frames in twelve seconds. I checked the four pairs and the empty cup. The touch runs were in Chromium at 390 × 844, 320 × 568 and 844 × 390, including reduced motion and doubled text. Real iPhone audio, WhatsApp’s keyboard and VoiceOver remain device checks.
+<<<<
+  let out=await movie.film({...codec,sound:score(),seconds:12,signal:token.signal,onProgress,draw:(g,t)=>filmFrame(g,t,s,answer)})
+====
+  if(!withAudio)I.textContent=tr('this video has no sound.')
+  let out=await movie.film({...codec,sound:withAudio?score():null,seconds:12,signal:token.signal,onProgress,draw:(g,t)=>filmFrame(g,t,s)})
+>>>>

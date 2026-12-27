@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('vase','Every family has one. Name it, add something to it, and find it another member of the family: an armadillo who has been carrying it since 1974 takes it round. It keeps everything that anybody has ever added, and it cannot be thrown away. It isn’t a chain letter: it goes to one person at a time, nothing bad happens if it stops, and anybody can say no thank you. The vase is in the link and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),
+  ('if(!muted&&plan.audio)try{sound=score([[1.3,0],[2.2,2],[3.88,1],[10.95,1],[12.65,x[8]?3:2]],seconds)}catch{}','if(plan.audio)try{sound=louder(score([[1.3,0],[2.2,2],[3.88,1],[10.95,1],[12.65,x[8]?3:2]],seconds),2.2)}catch{}'),
+  ('window.VASE={','const louder=(b,k)=>{if(!b)return b;for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\nwindow.VASE={')])

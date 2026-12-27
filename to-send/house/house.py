@@ -18,6 +18,8 @@ def apply(s,pairs,where=''):
     for i,(a,b) in enumerate(pairs):
         n=s.count(a); assert n==1,(where,i,n,a[:120]); s=s.replace(a,b)
     return s
+def folds(name):
+    f=W+name+'/fold.txt'; return parse(open(f,encoding='utf-8').read()) if os.path.exists(f) else []  # words stay whole: the page's own wrapping gives way to GIFT.fold
 def quote(body): return re.sub(r'<[a-zA-Z](?:[^>"]|"[^"]*")*>',lambda m:re.sub(r'(\s[\w:-]+)=([^\s"\'>]+)(?=[\s>])',r'\1="\2"',m.group(0)),body)
 def fonts(s):
     for a in ('Futura,Jost,','Jost,Futura,'): s=s.replace(a,'\x01')
@@ -36,6 +38,7 @@ def page(name,path,title,desc,alt,body,home,cardv=''):
 <meta name="theme-color" content="#141b2c">
 <meta name="referrer" content="no-referrer">
 {f'<link rel="canonical" href="https://pointcast.xyz/{name}/">' if home else '<meta name="robots" content="noindex">'}
+<link rel="alternate" hreflang="es" href="https://pointcast.xyz/es/{path}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PointCast">
 <meta property="og:title" content="{e(title)}">
@@ -59,7 +62,7 @@ def page(name,path,title,desc,alt,body,home,cardv=''):
 def build(name,about,note,alt,pages,mine=(),raw=None):
     src=open(W+name+'/astra.html',encoding='utf-8').read()
     if os.path.exists(W+name+'/edits.txt'): t=open(W+name+'/edits.txt',encoding='utf-8').read(); print('edits',len(t.rstrip('\n')),S(t.rstrip('\n'))); src=apply(src,parse(t),'astra')
-    src=apply(src,list(mine),'mine'); css,js,body=split(src); css=fonts(css); js=fonts(js); os.makedirs(P+name,exist_ok=True)
+    src=apply(src,list(mine)+folds(name),'mine'); css,js,body=split(src); css=fonts(css); js=fonts(js); os.makedirs(P+name,exist_ok=True)
     js=re.sub(r'^/\*.*?\*/\n','',js,count=1,flags=re.S) if js.startswith('/*') else js
     open(P+f'{name}/{name}.css','w',encoding='utf-8').write(f'/* {about}, pointcast.xyz/{name}/ */\n{css}\n')
     open(P+f'{name}/{name}.js','w',encoding='utf-8').write(f"/* {note}: pointcast.xyz/{name}/\n * By Astra (GPT-6.3), December 26, 2026. What somebody writes travels in the link, after the #, so it never reaches a server. */\n(()=>{{\n'use strict'\n{js}\n}})()\n")
@@ -75,8 +78,8 @@ def build3(name,about,note,alt,pages,mine=(),extra=(),cardv='',head='By Astra (G
     f=W+name+'/edits.txt'
     if os.path.exists(f):
         t=open(f,encoding='utf-8').read(); t='\n'.join(re.findall(r'^<<<<\n.*?^>>>>$',t,flags=re.S|re.M)); pairs=parse(t); print('edits',len(pairs)); go(pairs,'astra')
-    go(mine,'mine'); css,js,body=T['css'],T['js'],T['body']
-    body=re.sub(r'</?body>\n?|<script src="[^"]*"></script>\n?','',body).strip(); body=re.sub(r'(\s(?:hidden|readonly|disabled|muted|playsinline|loop|required))="[^"]*"',r'\1',body)
+    go(list(mine)+folds(name),'mine'); css,js,body=T['css'],T['js'],T['body']
+    body=re.sub(r'</?(?:body|html)>\n?|<script src="[^"]*"></script>\n?','',body).strip(); body=re.sub(r'(\s(?:hidden|readonly|disabled|muted|playsinline|loop|required))="[^"]*"',r'\1',body)
     js=re.sub(r'^(?:/\*.*?\*/|//[^\n]*)\n','',js,count=1,flags=re.S); js=js[1:] if js.startswith(';') else js; assert js.startswith('(()=>{'),js[:60]
     os.makedirs(P+name,exist_ok=True); css=fonts(css); js=fonts(js)
     open(P+f'{name}/{name}.css','w',encoding='utf-8').write(f'/* {about}, pointcast.xyz/{name}/ */\n{css}\n'); open(P+f'{name}/{name}.js','w',encoding='utf-8').write(f"/* {note}: pointcast.xyz/{name}/\n * {head} */\n{js}\n")
@@ -85,3 +88,6 @@ def build3(name,about,note,alt,pages,mine=(),extra=(),cardv='',head='By Astra (G
         for x in extra: h=h.replace('<script src="/hi/gift.js"></script>\n',f'<script src="/hi/gift.js"></script>\n<script src="{x}"></script>\n')
         open(P+f'{name}/{path}index.html','w',encoding='utf-8').write(h)
     print(name,'css',len(css),'js',len(js),'body',len(body))
+def small(name): return [l.split('|') for l in open(W+name+'/small.txt',encoding='utf-8').read().split('\n') if '|' in l]
+def std(name,note,mine=[],by='GPT-6.3',day='December 26, 2026'):
+    s=small(name); build3(name,s[0][0],note,s[4][0],{'':(s[0][0],s[1][0]),'you/':(s[2][0],s[3][0])},mine=mine,head=f'By Astra ({by}), {day}. What somebody writes travels in the link, after the #, so it never reaches a server.')

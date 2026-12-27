@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3,small
+s=small('thekey')
+build3('thekey',s[0][0],'Everybody on the street is home, and one little house has nobody in it. Somebody puts a friend’s name on the gate. Whoever opens it walks along till they find it, looks under the flowerpot, lets themselves in, and there is a card on the table. The paintings are by ChatGPT’s picture engine from descriptions by Claude',s[4][0],{'':(s[0][0],s[1][0]),'you/':(s[2][0],s[3][0])},head='By Claude, December 27, 2026. What somebody writes travels in the link, after the #, so it never reaches a server.')

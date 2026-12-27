@@ -1,0 +1,357 @@
+At 390×844, 320×568 and 844×390 in touch Chromium, the recipient sees an exact time and a working snooze button before seeing the warning. Put the warning above the time, permanently, and give the spoken performance its own live region outside the button.
+<<<<
+<button id="words" aria-label="read in large letters"><small id="when"></small><span id="say" dir="auto" role="status"></span></button>
+<nav><button id="go">wind it up</button><button id="reply" hidden="">reply</button></nav>
+<small id="warning" hidden="">it won't wake anybody. set a real alarm too.</small>
+====
+<small id="warning">this isn't an alarm. set a real one.</small>
+<button id="words" aria-label="read in large letters" aria-describedby="when say"><small id="when"></small><span id="say" dir="auto"></span></button>
+<div id="spoken" role="status" aria-atomic="true"></div>
+<nav><button id="go" aria-describedby="warning">wind it up</button><button id="reply" hidden="">reply</button></nav>
+>>>>
+
+The warning and the button now fit together on the first screen at 320. Keep the spoken description available to assistive technology without printing it twice.
+<<<<
+#warning{margin-top:12px}
+====
+#warning{margin:4px auto 0}
+#spoken{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+>>>>
+
+At 200% text size the minimum width of the button exceeds the available 300 pixels at 320.
+<<<<
+min-width:9em
+====
+min-width:min(9em,100%)
+>>>>
+
+The sender needs to know what the clock says before their first line, particularly if they change the answer about the feet.
+<<<<
+<p>up to five lines · 36 letters each</p>
+====
+<p>it starts with “both feet on the floor.”</p>
+<p>then up to five lines · 36 letters each</p>
+>>>>
+
+The five defaults make a nice letter but miss all five opportunities for the clock to be funny. Give it a diminishing sense of authority, keep the original lines to borrow, and let the last question set up the bed.
+<<<<
+ lines=["you've done harder mondays.","there's soup in the freezer.","wear the good socks.","i'll call you at lunch.","the dog sends a very wet kiss.",
+====
+ lines=["yours, i mean.","ahem. either foot.","that was a robin.","just a small cup.","is that pillow taken?",
+ "you've done harder mondays.","there's soup in the freezer.","wear the good socks.","i'll call you at lunch.","the dog sends a very wet kiss.",
+>>>>
+
+The first ring currently repeats the greeting already on screen. Give it an opening demand, keep keyboard focus on the button during the climb, and remove the instruction that hides the warning.
+<<<<
+ go.textContent=paused?'carry on':action;go.hidden=i===6&&!end||!!v[10]
+ $('#when').textContent=[stamp(v[2]+5*max(0,i)),from(v)].filter(Boolean).join(' · ')
+ $('#say').textContent=ready?line(v,0):end?last(v):i===6?'shh…':rest?'five more minutes.':line(v,i)
+ $('#reply').hidden=!end||trial||!!v[10]
+ $('#warning').hidden=!end
+====
+ go.textContent=paused?'carry on':i===6&&!end?'tucking in…':action
+ go.hidden=!!v[10]
+ $('#when').textContent=[stamp(v[2]+5*max(0,i)),from(v)].filter(Boolean).join(' · ')
+ $('#say').textContent=ready?line(v,0):end?last(v):i===6?'shh…':rest?'five more minutes.':i===0?'both feet on the floor.':line(v,i)
+ $('#reply').hidden=!end||trial||!!v[10]
+>>>>
+
+Changing the accessible name of an unfocused picture doesn't reliably announce the joke. Give each ring one announcement with the time, the action and the sender's words. Don't interrupt it with the short silence between rings.
+<<<<
+ C.setAttribute('aria-label',ready?'a little red alarm clock on the bedside table.':end?'the clock is asleep under the blanket.':i===6?'it takes off its bells and climbs into bed.':rest?'quiet.':acts[i])
+====
+ let scene=ready?'a little red alarm clock on the bedside table.':end?'the clock is asleep. the bells are on your pillow.':i===6?'it takes off its bells and climbs into bed.':rest?'quiet.':acts[i]
+ C.setAttribute('aria-label',scene)
+ if(!rest&&!paused&&!ready){
+  let words=[$('#when').textContent,scene,$('#say').textContent].join(' ')
+  if($('#spoken').textContent!==words)$('#spoken').textContent=words
+ }
+>>>>
+
+Someone who needs large letters currently gets the entire ending before the first ring. Enlarge the current words, then let them read the whole thing once the clock is asleep.
+<<<<
+ let a=[v[10]?v[0]:line(v,0),from(v)]
+ if(!v[10])for(let j=1;j<=5;j++)a.push(line(v,j))
+ a.push(last(v));G.bigger(a.filter(Boolean).join('\n\n'))
+====
+ let a=[$('#when').textContent,$('#say').textContent]
+ if(done()){
+  a=[v[0],from(v)]
+  if(!v[10])a.push('both feet on the floor.',...[1,2,3,4,5].map(j=>line(v,j)))
+  a.push(last(v))
+ }
+ G.bigger(a.filter(Boolean).join('\n\n'))
+>>>>
+
+Keep the punctuation, time and sender in their own reading direction when an Arabic name contains digits or Latin letters.
+<<<<
+ line=(a,i)=>i?a[3+i]||spare[i]:a[0]?'good morning, {name}.'.replace('{name}',()=>a[0]):'good morning.',
+ last=a=>replies[a[10]-1]||a[9],from=a=>a[1]?'from {name}'.replace('{name}',()=>a[1]):'',
+====
+ isolate=s=>'\u2068'+s+'\u2069',
+ line=(a,i)=>i?a[3+i]||spare[i]:a[0]?'good morning, {name}.'.replace('{name}',()=>isolate(a[0])):'good morning.',
+ last=a=>replies[a[10]-1]||a[9],from=a=>a[1]?'from {name}'.replace('{name}',()=>isolate(a[1])):'',
+>>>>
+
+A 48-character Korean note produced three squeezed rows of fifteen and a last row of three. Balance unspaced writing by whole visible characters. This also keeps family emoji together.
+<<<<
+function note(a,f){
+====
+function rowsFor(s,width,limit){
+ if(/\s/u.test(s))return G.fold(s,width,limit)
+ let units=G.letters(s),n=max(1,Math.ceil(units.length/width))
+ let row=Math.ceil(units.length/min(limit,n)),rows=[]
+ for(let j=0;j<units.length;j+=row)rows.push(units.slice(j,j+row).join(''))
+ return rows
+}
+function note(a,f){
+>>>>
+
+The same Korean note now fits in four equal rows of twelve on the paper.
+<<<<
+G.fold(last(a),15,4)
+====
+rowsFor(last(a),12,4)
+>>>>
+
+Six compulsory waits of 1.24 seconds add nearly seven and a half seconds of dead air. Half a second and a little is enough for the hands to move and the sun to come up a bit.
+<<<<
+ let d=K((max(i,0)+(snoozing?ease(0,.95):0))/6)
+ let n=a[2]+5*(max(i,0)+(snoozing?ease(0,.95):0))
+====
+ let step=max(i,0)+(snoozing?ease(0,.58):0)
+ let d=K(step/6),n=a[2]+5*step
+>>>>
+
+Let the glass finish creeping away even when somebody silences the clock immediately.
+<<<<
+ let walk=i<0?0:i===6?6:i+(still?1:E((snoozing?held+t:t)/1.2))
+====
+ let walk=i<0?0:finish?6:i+(still?1:E(snoozing?held/1.2+t/.58:t/1.2))
+>>>>
+
+Reduced motion still runs the yawn, the mouth and the timed stages of getting into bed. Give it one deliberate still for each ring and the finished bed on the last press.
+<<<<
+ t+=delta
+ if(rest&&t>=1.24){
+  i++;rest=false;t=0;ui();ring()
+ }else if(!end&&done())ui()
+ drawPage()
+ if(rest||i===6&&t<4.3||i>=0&&i<6&&t<2.45)raf=requestAnimationFrame(frame)
+====
+ let quiet=calm.matches
+ t+=delta
+ if(rest&&(quiet||t>=.62)){
+  i++;rest=false;t=0;ui();ring()
+ }
+ if(quiet)t=i===6?4.3:i===5?1:.5
+ if(!end&&done())ui()
+ drawPage()
+ if(!quiet&&(rest||i===6&&t<4.3||i>=0&&i<6&&t<2.45))raf=requestAnimationFrame(frame)
+>>>>
+
+After the yawn, go straight to taking the bells off. The clock already spends three quarters of a second looking at them. Use the actual tap to wake interrupted audio before the next ring.
+<<<<
+ else if(i<6){hush();held=t;rest=true;t=0;ui();wake()}
+====
+ else if(i<6){
+  hush();held=t;t=0
+  if(i<5&&!muted&&ac?.state!=='running')try{listen()}catch{}
+  if(i===5||calm.matches){i++;if(i===6&&calm.matches)t=4.3;ui();ring()}
+  else{rest=true;ui()}
+  wake()
+ }
+>>>>
+
+The opening promises two very busy feet but they currently move together. Give them a little independent panic, and let the clock look away just as it gets the third note wrong.
+<<<<
+ let look=finish?t<.43?0:t<2.05?-1:1:0
+ clock(n,max(i,0),t,r,still,finish,look,sleep,lift*(1-put)-tuck*.18,still?0:sin(climb*PI*5)*10)
+====
+ let look=finish?t<.43?0:t<2.05?-1:1:ring&&i===3&&(still||t>.63)?-1:0
+ let feet=still?0:ring&&i===0?12*r*sin(t*19):sin(climb*PI*5)*10
+ clock(n,max(i,0),t,r,still,finish,look,sleep,lift*(1-put)-tuck*.18,feet)
+>>>>
+
+The clock is unmistakably asleep, but the bells look discarded on the furniture. Two pillows make the last joke visible without words. The clock gets one. You get the bells.
+<<<<
+ if(put>.45){at(208-100*put,177-48*lift+209*put,.09*put,1-.23*put);bells(0);back()}
+ if(climb>.42)quilt(0)
+ let x=208+84*climb,y=247-24*hop-(i===4?31:0)+93*climb-63*sin(climb*PI)
+====
+ if(finish){
+  for(let side of [-1,1]){
+   let f=side<0?put:climb
+   at(200+side*96,337+165*(1-f),side*.07)
+   b('#39263f66',-96,-66,192,154,35)
+   b(grad(-76,64,'#ffefcd','#f2c099'),-94,-73,188,147,31)
+   p('#cf8969','-84 -46Q-83 -63 -63 -63H63Q84 -63 84 -42V43',2)
+   p('#fffae0','-82 -50Q-79 -61 -59 -60H61',3)
+   o('#9e4b4944',0,5,75,30);back()
+  }
+ }
+ let x=208+84*climb,y=247-24*hop-(i===4?31:0)+86*climb-63*sin(climb*PI)
+>>>>
+
+The bells change coordinate systems halfway through being put down, so they jump out of its hands. Remove the first of the two competing drawings.
+<<<<
+ if(finish&&put<=.45){at(-100*put,-70-48*lift+209*put,.09*put,1-.23*put);bells(0);back()}
+ if(i===4)coffee(still?0:t)
+====
+ if(i===4)coffee(still?0:t)
+>>>>
+
+Carry the bells in one continuous movement from the clock's head to the empty pillow. Keep the quilt in front throughout the climb so there is only one edge to the bed.
+<<<<
+ if(climb<=.42||tuck)quilt(tuck)
+====
+ if(finish){
+  at(208-104*put,178-48*lift+218*put,-.09*put,1-.17*put)
+  bells(0);back()
+ }
+ quilt(tuck)
+>>>>
+
+Lift the note clear of the pillows. At 320 the original bottom edge almost touches the bells.
+<<<<
+ at(125,211+25*(1-f),-.08,.94+.06*f);c.globalAlpha=f
+====
+ at(125,161+25*(1-f),-.08,.94+.06*f);c.globalAlpha=f
+>>>>
+
+The first ring is the one that goes on too long. Eleven strikes still sound thoroughly unreasonable, and leave room for the second ring in the film.
+<<<<
+j<17;j++)hit
+====
+j<11;j++)hit
+>>>>
+
+The half-second fade is applied afresh to every live ring. It nearly eats the first polite note and the beginning of the throat-clearing. Keep the gentle entrance for the opening alarm and the film.
+<<<<
+ for(let j=0;j<x.length;j++)x[j]=.2*Math.tanh(x[j]/.2)*E(j/hz/.56)
+====
+ for(let j=0;j<x.length;j++)x[j]=.2*Math.tanh(x[j]/.2)*E(j/hz/(movie||part===0 ? .56 : .08))
+>>>>
+
+On the original page a thumb beginning a scroll on the clock advances the story even if Chromium cancels the gesture. Silence it on contact, commit the snooze on release, and let a cancelled gesture leave the words in place.
+<<<<
+ finger=e.pointerId;C.setPointerCapture?.(finger);press()
+}
+C.onpointercancel=()=>{finger=null}
+====
+ finger=e.pointerId
+ hush()
+ try{C.setPointerCapture(finger)}catch{finger=null}
+}
+C.onpointerup=e=>{
+ if(e.pointerId!==finger)return
+ press()
+}
+C.onpointercancel=e=>{if(e.pointerId===finger)finger=null}
+>>>>
+
+A release outside the canvas needn't produce a click. Clear the previous finger before testing the next touch so its missing click cannot swallow somebody else's tap.
+<<<<
+ if(!e.isPrimary||e.button||i<0||i===6||rest||paused)return
+====
+ if(!e.isPrimary||e.button)return
+ finger=null
+ if(i<0||i===6||rest||paused)return
+>>>>
+
+An iPhone can require the AudioContext to resume inside a user gesture. Give the speaker and the snooze button the same way to do that. This is a code review for iPhone and WhatsApp, which I couldn't run on a physical phone.
+<<<<
+function ring(){
+====
+const linkWarning=$('#bad').textContent
+function listen(){
+ if(!ac||ac.state==='closed')ac=new (window.AudioContext||window.webkitAudioContext)()
+ ac.resume().catch(()=>{})
+ return ac
+}
+function ring(){
+>>>>
+
+Use the context the tap already woke.
+<<<<
+  if(!ac||ac.state==='closed')ac=new (window.AudioContext||window.webkitAudioContext)()
+  let a=ac,s=a.createBufferSource(),g=a.createGain()
+  a.resume().catch(()=>{})
+====
+  let a=listen(),s=a.createBufferSource(),g=a.createGain()
+>>>>
+
+A delayed sound check belonging to an earlier ring can mute a later one. Only let the outstanding voice report its own failure.
+<<<<
+  setTimeout(()=>{if(ac===a&&!muted&&a.state!=='running')failed()},900)
+====
+  setTimeout(()=>{if(ac===a&&voice?.[0]===s&&!muted&&a.state!=='running')failed()},900)
+>>>>
+
+A failed sound attempt currently erases the explanation that the link was broken.
+<<<<
+  $('#bad').textContent='no sound yet. tap the speaker to try again.'
+====
+  $('#bad').textContent=[broken&&linkWarning,'no sound yet. tap the speaker to try again.'].filter(Boolean).join(' ')
+>>>>
+
+Turning sound on during a snooze currently returns without starting audio, leaving the next animation frame to ask for permission. It also leaves the sound error on screen after a successful retry on a broken link.
+<<<<
+ if(!muted&&!paused){if(!broken)$('#bad').textContent='';ring()}
+====
+ if(!muted){
+  $('#bad').textContent=broken?linkWarning:''
+  if(rest||paused||i<0||i===6){try{listen()}catch{}}
+  else ring()
+ }
+>>>>
+
+Five identically named borrow buttons give a screen reader no way to tell which line is about to be replaced.
+<<<<
+ b.textContent='↻';b.setAttribute('aria-label','borrow a line')
+====
+ b.textContent='↻';b.setAttribute('aria-label','borrow a line for line '+(j+1))
+>>>>
+
+The film currently omits two of five written lines, the throat-clearing and the yawn. Give all six performances a place in the existing fourteen seconds.
+<<<<
+const cuts=[0,2.65,5.15],parts=[0,3,4]
+====
+const cuts=[0,1.45,2.85,4.25,5.8,7.2],parts=[0,1,2,3,4,5]
+>>>>
+
+Filtering empty lines moves people's words onto the wrong actions. Read each original slot, including its fallback, and leave just over two seconds to read the finished note.
+<<<<
+ let j=t<cuts[1]?0:t<cuts[2]?1:2
+ if(t>=7.65)return draw(g,a,6,t-7.65,false,true)
+ let words=a.slice(4,9).filter(Boolean)
+ let caption=words[words.length>3?round(j*(words.length-1)/2):j]||spare[parts[j]||1]
+ draw(g,a,parts[j],t-cuts[j],false,true,caption)
+====
+ if(t>=9)return draw(g,a,6,min(4.25,(t-9)*1.55),false,true)
+ let j=5
+ while(j&&t<cuts[j])j--
+ draw(g,a,j,t-cuts[j],false,true,j?line(a,j):'both feet on the floor.')
+>>>>
+
+Let the person receiving the film see their name before the last two seconds.
+<<<<
+  text([stamp(n),from(a)].filter(Boolean).join(' · '),200,420,15,gold,360)
+====
+  text([i?stamp(n):line(a,0),from(a)].filter(Boolean).join(' · '),200,420,15,gold,360)
+>>>>
+
+Use the same balanced rows for the film. A long unspaced caption has two lines available.
+<<<<
+G.fold(caption,24,2)
+====
+rowsFor(caption,18,2)
+>>>>
+
+Closing the maker aborts filming, but an encoder already finishing can still resolve and put the previous person's film behind the next send button.
+<<<<
+  file=new File([out.blob],'five-more-minutes.mp4',{type:'video/mp4'});F.textContent='send the video'
+====
+  if(job.signal.aborted||!D.open)return
+  file=new File([out.blob],'five-more-minutes.mp4',{type:'video/mp4'});F.textContent='send the video'
+>>>>

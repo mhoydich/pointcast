@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('guesswhat','For good news that’s too good to type straight out. A shrew who can’t keep a secret has it behind a curtain. They guess, and he does his best. The matching is done on the phone and is generous, but it never says somebody is right when they aren’t, and anybody who would rather not guess can just be told. If the news is sad or frightening he stops being funny and points to /say/. He never says who’s next. The news is in the link and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),('try{if(sound)audio=track()}catch{}','try{audio=track()}catch{}')])

@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('blanks','A possum with a typewriter, a deadline on Thursday and a word missing. Somebody gives him a noun, a noise, something that’s in the kitchen drawer, without being told what it’s for, and he reads it back to them. One person can do it, or a whole table, a slip each: those come back locked, and only the phone that started it can open them. The stories are his own. They are never about bodies, the dead, real people or brands, and if something’s really the matter he takes his glasses off and stops',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'")])

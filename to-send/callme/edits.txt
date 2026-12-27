@@ -1,0 +1,608 @@
+<<<<
+<p id="note"></p>
+====
+<p id="note"></p>
+<p id="device"></p>
+>>>>
+<<<<
+<div id="days"></div>
+<button id="jump" type="button" hidden="">see our time</button>
+====
+<button id="jump" type="button" hidden="">see our time</button>
+<div id="days"></div>
+>>>>
+<<<<
+#jump{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));background:var(--ink);color:white;margin:6px auto;box-shadow:0 3px 12px #12214746}
+====
+#jump{background:var(--ink);color:white;margin:6px auto}
+>>>>
+<<<<
+#times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+====
+#times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:5px}
+>>>>
+<<<<
+#inside .pair,#inside .row{margin:12px auto}
+====
+#inside .pair,#inside .row{margin:12px auto}
+#inside .pair label{flex-basis:100%}
+#device{font-size:.97rem;color:#465570}
+>>>>
+<<<<
+[hidden],p:empty,#status:empty,#times:empty{display:none!important}
+====
+[hidden],p:empty:not([role]),#times:empty{display:none!important}
+p[role]:empty,#status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+>>>>
+<<<<
+const copy=`
+pointcast|pointcast
+ring once|un timbre
+try sound|reintenta
+start over|otra vez
+====
+const copy=`
+pointcast|pointcast
+ring once|que suene
+try sound|reintenta
+start over|reiniciar
+your phone now · {time} · {zone}|tu teléfono ahora · {time} · {zone}
+looks wrong? check your phone’s time zone.|¿no coincide? revisa la zona horaria de tu teléfono.
+midnight|medianoche
+noon|mediodía
+first|primera vez
+second|segunda vez
+the clock goes from {a} to {b}.|cambio de hora · {a} → {b}
+choose a time|elige una hora
+these are the closest starts, both on your clock.|estas son las dos opciones más cercanas, en tu horario.
+i can do your time|me va bien tu hora
+does mine work?|¿y a mi hora?
+try next week?|¿otra semana?
+the light’s off|la luz está apagada
+our clocks disagree. check the date and time.|los relojes no coinciden. revisa la fecha y la hora.
+we still have time.|todavía hay tiempo.
+both birds are awake.|el gallo y la lechuza están despiertos.
+anyone with the link can read the names, hours and time differences. no location or phone number.|quien tenga el enlace puede ver los nombres, los horarios y las diferencias de hora. no se comparte tu ubicación ni tu número.
+the next seven days|siete días
+shortcuts mark every day.|los botones de arriba marcan todos los días.
+edit hours|editar horario
+>>>>
+<<<<
+ dateFmt=new Intl.DateTimeFormat(lang,{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'}),
+ date=(t,z)=>dateFmt.format(day(t,z)*86400000).toLowerCase(),
+====
+ dateFmt=new Intl.DateTimeFormat(lang,{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'}),
+ date=(t,z)=>dateFmt.format(day(t,z)*86400000).toLowerCase(),
+ spokenDate=new Intl.DateTimeFormat(lang,{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'}),
+ sayDate=(t,z)=>spokenDate.format(day(t,z)*86400000).toLowerCase(),
+>>>>
+<<<<
+function clock(t,z,detail=false){
+ let n=wall(floor(t),z),h=floor(n/60)
+ return (twelve?(h%12||12):pad(h))+':'+pad(n%60)+(twelve?(' '+L(h<12?'am':'pm')):'')+
+  (detail&&z.length>2?' '+zone(off(z,t)):'')
+}
+====
+function occurrence(t,z){
+ for(let i=2;i<z.length;i+=2){
+  let back=z[i-1]-z[i+1],u=t-z[i]
+  if(back>0&&u>=-back&&u<back)return L(u<0?'first':'second')
+ }
+ return ''
+}
+function clock(t,z,detail=false){
+ let n=wall(floor(t),z),h=floor(n/60)
+ let s=(twelve?(h%12||12):pad(h))+':'+pad(n%60)+(twelve?' '+L(h<12?'am':'pm'):'')
+ if(!detail)return s
+ if(n===0||n===720)s=L(n?'noon':'midnight')
+ let which=occurrence(t,z)
+ return which?s+' · '+which:s
+}
+function spoken(t,z){
+ return sayDate(t,z)+' · '+clock(t,z,true)
+}
+function device(){
+ let p=$('#device'),t=floor(now()),z=[t,local(t)]
+ let city=(new Intl.DateTimeFormat().resolvedOptions().timeZone||zone(z[1])).replace(/_/g,' ')
+ let s=page==='no'||page==='again'?'':L('your phone now · {time} · {zone}',{time:stamp(t,z),zone:city})+'\n'+L('looks wrong? check your phone’s time zone.')
+ if(p.textContent!==s)p.textContent=s
+}
+>>>>
+<<<<
+ isOn=v=>v[1]==='lamp'&&Date.now()<v[5]
+====
+ isOn=v=>v[1]==='lamp'&&Date.now()>=v[4]&&Date.now()<v[5]
+>>>>
+<<<<
+ grid=groups(a,b,me.z).filter(g=>g.end>firstLive()||them?.bits.slice(g.i,g.end).some(Boolean))
+====
+ choice.dataset.starts=''
+ grid=groups(a,b,me.z).filter(g=>g.end>firstLive())
+>>>>
+<<<<
+ for(let i=l;i<r;){
+====
+ for(let i=max(l,firstLive());i<r;){
+>>>>
+<<<<
+  a.push(clock(x,me.z,true)+' – '+(day(x,me.z)!==day(y,me.z)?date(y,me.z)+' ':'')+clock(y,me.z,true))
+====
+  let end=(day(x,me.z)!==day(y,me.z)?date(y,me.z)+' ':'')+clock(y,me.z,true)
+  let actual=off(me.z,x)===off(me.z,y)?' ('+L('{n} minutes',{n:y-x})+')':''
+  if(off(me.z,x)===off(me.z,y))actual=''
+  else actual=' ('+L('{n} minutes',{n:y-x})+')'
+  a.push(clock(x,me.z,true)+' – '+end+actual)
+>>>>
+<<<<
+ return s
+}
+function dayBox(g){
+====
+ for(let i=2;i<me.z.length;i+=2){
+  let t=me.z[i]
+  if(t>=moment(g.i)&&t<moment(g.end)){
+   let note=L('the clock goes from {a} to {b}.',{a:clock(t-1,me.z),b:clock(t,me.z)})
+   s=[note,s].filter(Boolean).join('\n')
+  }
+ }
+ return s
+}
+function dayBox(g){
+>>>>
+<<<<
+  for(let i=+x.value+1;i<=g.end;i++)y.add(new Option((i===g.end?date(moment(i),me.z)+' ':'')+clock(moment(i),me.z,true),i))
+  y.value=min(g.end,+x.value+6)
+====
+  for(let i=+x.value+1;i<=g.end;i++){
+   let t=moment(i)
+   y.add(new Option((day(t,me.z)===g.day?'':date(t,me.z)+' ')+clock(t,me.z,true),i))
+  }
+  y.value=min(g.end,+x.value+span(d))
+>>>>
+<<<<
+ x.onchange=ends;ends()
+====
+ let range=el('p');range.setAttribute('role','status');inside.append(range)
+ let marked=me.bits.findIndex((on,i)=>on&&i>=start&&i<g.end)
+ if(marked>=0)x.value=marked
+ function preview(){
+  range.textContent=x.selectedOptions[0].text+' – '+y.selectedOptions[0].text
+ }
+ x.onchange=()=>{ends();preview()};y.onchange=preview
+ ends();preview()
+>>>>
+<<<<
+  me.bits.fill(state,+x.value,+y.value);P.close();update()
+====
+  let moved=String(offsets(a,b))!==String(me.z)
+  if(moved||+x.value<firstLive()){
+   P.close();refresh(true)
+   return complaint(moved?'your clock changed. check the hours before sending.':'that moment has passed. take another look.')
+  }
+  me.bits.fill(state,+x.value,+y.value);P.close();update()
+>>>>
+<<<<
+ pause();inside.replaceChildren();set('#title',title);P.showModal();P.scrollTop=0
+====
+ cancel();pause();inside.replaceChildren();set('#title',title)
+ P.style.removeProperty('--vt');P.style.removeProperty('--vh')
+ P.showModal();P.scrollTop=0
+>>>>
+<<<<
+  let title=el('strong');title.textContent=date(moment(start),z)
+  summary.replaceChildren(title,'  +')
+  let s=details(g)
+  if(s)summary.append('\n'+s)
+====
+  let title=el('strong');title.textContent=sayDate(moment(start),z)
+  summary.replaceChildren(title,'  +')
+  let s=details(g)
+  if(s)summary.append('\n'+s)
+  summary.setAttribute('aria-label',[title.textContent,L('edit hours'),s].filter(Boolean).join('. '))
+>>>>
+<<<<
+ G.bigger(grid.map(g=>date(moment(g.i),me.z)+'\n'+(details(g)||L('no hours here.'))).join('\n\n'))
+====
+ G.bigger(grid.map(g=>sayDate(moment(g.i),me.z)+'\n'+(details(g)||L('no hours here.'))).join('\n\n'))
+>>>>
+<<<<
+ let {g,r,x,old}=drag
+====
+ let {g,r,x,old}=drag
+ if(e.clientY<r.top-12||e.clientY>r.bottom+12)return cancel()
+>>>>
+<<<<
+   slide(e);drag=null;update()
+====
+   slide(e);if(!drag)return;drag=null;update()
+>>>>
+<<<<
+addEventListener('blur',cancel)
+====
+addEventListener('blur',cancel)
+addEventListener('resize',cancel)
+addEventListener('pointerdown',e=>{if(drag&&e.pointerId!==drag.id)cancel()},true)
+>>>>
+<<<<
+  pic.oncontextmenu=e=>e.preventDefault()
+====
+  pic.oncontextmenu=e=>e.preventDefault()
+  pic.ontouchstart=()=>{g.tap=true}
+  pic.ontouchmove=()=>{g.tap=false}
+  pic.addEventListener('touchend',e=>{
+   if(e.cancelable&&!e.touches.length&&g.tap)e.preventDefault()
+  },{passive:false})
+>>>>
+<<<<
+field.oninput=()=>{
+ clear();me.name=G.letters(clean(field.value.slice(0,96))).slice(0,14).join('')
+ if(page==='pick')match()
+}
+====
+function nameChanged(e){
+ clear()
+ if(e.isComposing)return
+ me.name=clean(field.value)
+ if(page==='pick')match()
+}
+field.oninput=field.oncompositionend=nameChanged
+>>>>
+<<<<
+  let h=el('strong');h.textContent=clock(t,z)
+  p.append(iso(s)+'\n'+date(t,z),h)
+  if(z.length>2)p.append(zone(off(z,t)))
+====
+  let h=el('strong');h.textContent=clock(t,z,true)
+  p.append(iso(s)+'\n'+sayDate(t,z),h)
+>>>>
+<<<<
+ clocks([[n[0],t,them.z],[n[1],t,me.z]])
+====
+ if(off(them.z,t)===off(me.z,t))clocks([[iso(n[0])+' · '+iso(n[1]),t,me.z]])
+ else clocks([[n[0],t,them.z],[n[1],t,me.z]])
+>>>>
+<<<<
+ if(!common.includes(chosen))chosen=common[0]??null
+ let ok=chosen!==null,near=!ok&&!!closePair
+ $('#options').hidden=common.length<2
+====
+ if(chosen!=null&&chosen<first)review=true
+ if(!common.length)review=false
+ if(!common.includes(chosen))chosen=review?null:common[0]??null
+ let ok=chosen!==null,near=!common.length&&!!closePair
+ $('#options').hidden=!review&&common.length<2
+>>>>
+<<<<
+ if(ok){
+  if(choice.dataset.starts!==common.join()){
+   choice.replaceChildren()
+   for(let i of common)choice.add(new Option(stamp(moment(i),me.z),i))
+   choice.dataset.starts=common.join()
+  }
+  choice.value=chosen
+  set('#news',L('both awake.'))
+  both(moment(chosen))
+====
+ if(ok||review){
+  let key=review+':'+common.join()
+  if(choice.dataset.starts!==key){
+   choice.replaceChildren()
+   if(review){
+    let blank=new Option(L('choose a time'),'')
+    blank.disabled=true;choice.add(blank)
+   }
+   for(let i of common)choice.add(new Option(stamp(moment(i),me.z),i))
+   choice.dataset.starts=key
+  }
+  choice.value=chosen??''
+  if(review){
+   set('#news',L('that moment has passed. take another look.'))
+   $('#times').replaceChildren()
+  }else{
+   let s=L('both awake.')+'\n'+L('your clock · {time}',{time:spoken(moment(chosen),me.z)})
+   if($('#news').textContent!==s)set('#news',s)
+   both(moment(chosen))
+  }
+>>>>
+<<<<
+   !y.length?'a little more room for the call?':'we’re close. these two starts are nearest, both on your clock.'))
+  if(near)pairTimes();else $('#times').replaceChildren()
+====
+   !y.length?'a little more room for the call?':'these are the closest starts, both on your clock.'))
+  if(near){
+   set('#stretch',L('i can do your time'));set('#counter',L('does mine work?'))
+   pairTimes()
+  }else $('#times').replaceChildren()
+>>>>
+<<<<
+ $('#ask').hidden=!!x.length
+}
+choice.onchange=()=>{chosen=+choice.value;update()}
+====
+ $('#ask').hidden=true
+ $('#planning').hidden=!x.length
+ set('#pass',L(x.length?'not this week':'try next week?'))
+}
+let review=false
+choice.onchange=()=>{review=false;chosen=+choice.value;update()}
+>>>>
+<<<<
+ first=firstLive()
+ if(isEditing()){
+====
+ first=firstLive();device()
+ if(isEditing()){
+  if(grid.length&&grid[0].end<=first)makeDays()
+>>>>
+<<<<
+  let action=page==='ask'?choices(me.bits,d,first).length?'go to send':'':chosen!=null?'see our time':closePair?'see the two times':''
+====
+  let action=page==='ask'?choices(me.bits,d,first).length?'go to send':'':chosen!=null||review?'see our time':closePair?'see the two times':''
+>>>>
+<<<<
+<div id="answer">
+====
+<div id="answer" role="group" aria-labelledby="news" aria-describedby="times">
+>>>>
+<<<<
+ let people=kind==='ask'?[pack(me)]:kind==='near'?[pack(me),pack(them)]:[pack(them),pack(me)]
+====
+ let only=(p,i)=>pack({...p,bits:p.bits.map((_,j)=>j>=i&&j<i+span(d))})
+ let people=kind==='ask'?[pack(me)]:kind==='near'?
+  [only(me,closePair[1]),only(them,closePair[0])]:[only(them,chosen),only(me,chosen)]
+>>>>
+<<<<
+ try{history.pushState(null,'',url(v))}catch{location.href=url(v);return}
+====
+ try{history.pushState({reply:G.write(v)},'',url(v))}catch{location.href=url(v);return}
+>>>>
+<<<<
+function load(outgoing=false){
+ pause();cancel();job?.abort()
+====
+function load(outgoing=history.state?.reply===location.hash.slice(1)){
+ review=false;pause();cancel();job?.abort()
+>>>>
+<<<<
+$('#agree').onclick=()=>{
+ if(!getName())return
+====
+function sameClock(){
+ if(String(offsets(a,b))===String(me.z))return true
+ refresh(true);complaint('your clock changed. check the hours before sending.')
+ return false
+}
+$('#agree').onclick=()=>{
+ if(!getName()||!sameClock())return
+>>>>
+<<<<
+ if(!closePair||closePair[0]<firstLive())return update()
+====
+ if(!sameClock()||!closePair||min(...closePair)<firstLive())return update(false)
+>>>>
+<<<<
+$('#counter').onclick=()=>{
+ if(!getName())return
+====
+$('#counter').onclick=()=>{
+ if(!getName()||!sameClock())return
+>>>>
+<<<<
+ $('#ask').hidden=on||edit;$('#post').hidden=!on
+ set('#news',L(on?'the light’s on until':'the light’s off. another time would be lovely.'))
+====
+ let early=Date.now()<v[4]
+ set('h1',L(on?'now’s good':'the light’s off'))
+ $('#ask').hidden=on||edit||early;$('#post').hidden=!on
+ set('#news',L(early?'our clocks disagree. check the date and time.':on?'the light’s on until':'the light’s off. another time would be lovely.'))
+>>>>
+<<<<
+ let s=diff<=-1?L('that was our time.'):diff<=0?L('it’s time.'):
+====
+ let s=diff<=-(d||10)?L('that was our time.'):diff<=-1?L('we still have time.'):diff<=0?L('it’s time.'):
+>>>>
+<<<<
+ let extra=local(t)!==off(me.z,t)&&local(t)!==off(them.z,t)
+ set('#note',duration(d)+(extra?'\n'+L('your clock · {time}',{time:stamp(t,z)}):''))
+====
+ let here=offsets(t-180,t+180)
+ set('#note',duration(d)+'\n'+L('your clock · {time}',{time:spoken(t,here)}))
+>>>>
+<<<<
+ set('#light',L('now’s good'))
+ $('#week').setAttribute('aria-pressed',String(!light));$('#light').setAttribute('aria-pressed',String(light))
+====
+ set('#light',L('now’s good'))
+ $('#week').setAttribute('aria-pressed',String(!light));$('#light').setAttribute('aria-pressed',String(light))
+ set('#week',L('the next seven days'))
+ set('#privacy',L('anyone with the link can read the names, hours and time differences. no location or phone number.'))
+ set('#help',L('shortcuts mark every day.')+' '+L('tap half an hour or slide across a sky. tap again to erase. use the date for five-minute steps.'))
+>>>>
+<<<<
+ else if(page==='near'){
+  set('#news',L('could we meet at one of these times?'))
+  let q=nearest(choices(me.bits,d,firstLive()),choices(them.bits,d,firstLive()))
+  if(q)clocks([[L('your start'),moment(q[0]),me.z],[L('their start'),moment(q[1]),me.z]])
+  else set('#news',L('those hours have passed.'))
+ }
+ update()
+}
+====
+ update()
+}
+function offer(){
+ let q=nearest(choices(me.bits,d,first),choices(them.bits,d,first))
+ $('#post').hidden=!q
+ if(!q){
+  clear();$('#times').replaceChildren();set('#news',L('those hours have passed.'))
+  return false
+ }
+ let z=offsets(a,b)
+ set('#news',L('could we meet at one of these times?'))
+ clocks([[L('your start'),moment(q[0]),z],[L('their start'),moment(q[1]),z]])
+ return true
+}
+>>>>
+<<<<
+ else if(page==='lit'||page==='lamp')lamp()
+====
+ else if(page==='lit'||page==='lamp')lamp()
+ else if(page==='near')offer()
+>>>>
+<<<<
+ if(force||previousMinute!==floor(now())){
+  if(page==='pick'&&chosen!=null&&chosen<firstLive()){
+   clear();set('#error',L('that moment has passed. take another look.'))
+  }
+  previousMinute=floor(now())
+  if(isEditing()){
+   let z=offsets(a,b)
+   if(page==='ask'&&firstLive()>=me.bits.length){
+    ;[a,b]=week();z=offsets(a,b);me.bits=slots(a,b).fill(false)
+    me.z=z;makeDays();clear()
+   }
+   if(String(z)!==String(me.z)){
+    me.z=z;makeDays();clear()
+    set('#error',L('your clock changed. check the hours before sending.'))
+   }
+  }
+====
+ if(force||previousMinute!==floor(now())||((isEditing()||page==='near')&&first!==firstLive())){
+  previousMinute=floor(now())
+  if(isEditing()){
+   let moved=String(offsets(a,b))!==String(me.z)
+   let [lo,hi]=week()
+   if(page==='ask'&&(a!==lo||b!==hi)){
+    let old=a,bits=me.bits
+    a=lo;b=hi;me.bits=slots(a,b).map(t=>!!bits[(t-old)/5])
+    me.z=offsets(a,b);makeDays();clear()
+   }else if(moved){
+    me.z=offsets(a,b);makeDays();clear()
+   }
+   if(moved)set('#error',L('your clock changed. check the hours before sending.'))
+  }
+>>>>
+<<<<
+ if((page==='lit'||page==='lamp')&&!isOn(latest)){
+  if(!$('#post').hidden||info.childNodes.length||file||plan){clear();lamp();draw()}
+ }
+====
+ if((page==='lit'||page==='lamp')&&($('#post').hidden===isOn(latest)||!isOn(latest)&&(info.childNodes.length||file||plan))){
+  clear();lamp();draw()
+ }
+>>>>
+<<<<
+function current(){
+ if((page==='ask'||page==='lamp')&&!getName())return
+====
+function current(){
+ if((page==='ask'||page==='lamp')&&!getName())return
+ if(page==='near'){first=firstLive();if(!offer())return}
+ if(page==='ask'){
+  if(!sameClock())return
+  if(week()[0]!==a){refresh(true);return complaint('take another look at the hours.')}
+ }
+>>>>
+<<<<
+ ...(d?['DTEND:'+dt(start+d)]:[]),'SUMMARY:'+safe(L('a good time to call')),
+====
+ 'DTEND:'+dt(start+(d||10)),'SUMMARY:'+safe(L('a good time to call')),
+>>>>
+<<<<
+ let label=L(n?'stop the timer':'ten quiet minutes')
+====
+ $('#sand').setAttribute('aria-label',L('ten quiet minutes'))
+ let label=L(n?'stop the timer':'ten quiet minutes')
+>>>>
+<<<<
+   label(stamp(v[5]/minute,v[6]),501,34)
+====
+   let t=v[5]/minute,z=v[6]
+   label(stamp(t,z)+' · '+zone(off(z,t)),501,31)
+>>>>
+<<<<
+   label(L(kind==='near'?'can you stretch?':'one time i can talk'),439,35,gold)
+   label(stamp(v[3]+5*j,z),495,37)
+====
+   label(L('one time i can talk'),439,35,gold)
+   let t=v[3]+5*j
+   label(stamp(t,z)+' · '+zone(off(z,t)),495,31)
+>>>>
+<<<<
+  }else if(kind==='ask'||kind==='near'){
+====
+  }else if(kind==='near'){
+   let [mine,theirs]=v[6],n=(v[4]-v[3])/5
+   let starts=p=>choices(decode(p[2],n),v[5])
+   let pair=nearest(starts(mine),starts(theirs))
+   label(from(mine[0])||duration(v[5]),389)
+   label(L('could we meet at one of these times?'),435,29,gold)
+   pair.forEach((j,i)=>label(stamp(v[3]+5*j,mine[1]),486+43*i,29))
+   label(L('my clock. the link shows yours.'),585,24)
+  }else if(kind==='ask'){
+>>>>
+<<<<
+ if(lit||chosen!=null)s+='. '+L('both awake.')
+====
+ if(lit||chosen!=null)s+='. '+L('both birds are awake.')
+>>>>
+<<<<
+F.onclick=async()=>{
+ if(job)return job.abort()
+ if(file)return share(file)
+ let v=current();if(!v)return
+====
+let filmed
+F.onclick=async()=>{
+ if(job)return job.abort()
+ let v=current();if(!v)return
+ if(file){
+  if(filmed===G.write(v))return share(file)
+  clear();return complaint('take another look at the hours.')
+ }
+>>>>
+<<<<
+   file=new File([out.blob],'call.mp4',{type:'video/mp4'})
+====
+   filmed=G.write(v)
+   file=new File([out.blob],'call.mp4',{type:'video/mp4'})
+>>>>
+<<<<
+   let movie=await import('/weightless/movie.js'),audio=null
+   if(signal.aborted)return
+   try{audio=track()}catch{}
+   let test=await movie.canFilm({...opt,sound:audio||false})
+   if(!test.ok&&audio){audio=null;test=await movie.canFilm({...opt,sound:false})}
+   if(!test.ok)throw 0
+   await document.fonts.ready
+====
+   let aborted=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
+   let wait=p=>Promise.race([p,aborted])
+   let movie=await wait(import('/weightless/movie.js')),audio=null
+   if(signal.aborted)return
+   try{audio=track()}catch{}
+   let test=await wait(movie.canFilm({...opt,sound:audio||false}))
+   if(!test?.ok&&audio&&!signal.aborted){audio=null;test=await wait(movie.canFilm({...opt,sound:false}))}
+   if(!test?.ok)throw 0
+   await wait(document.fonts?.ready)
+>>>>
+<<<<
+  ctx.resume().catch(fail);s.buffer=track(true);s.connect(ctx.destination);s.start()
+====
+  ctx.onstatechange=()=>{if(ctx.state==='interrupted')fail()}
+  ctx.resume().catch(fail);s.buffer=track(true);s.connect(ctx.destination);s.start()
+>>>>
+<<<<
+  let v=latest
+  if(page==='pick'&&chosen!=null)v=model('yes')
+  if(page==='ask'&&choices(me.bits,d,firstLive()).length)v=model('ask')
+  if(!v){
+   let t=Date.UTC(2027,0,10,8)/minute
+   v=[1,'yes','',0,0,10,[['mo',[0,0]],['juniper',[0,-540]]],t]
+  }
+  film(ctx,max(0,min(seconds,t)),v)
+====
+  let start=Date.UTC(2027,0,10,8)/minute
+  let v=[1,'yes','',0,0,10,[['mo',[0,0]],['juniper',[0,-540]]],start]
+  film(ctx,max(0,min(seconds,t)),v)
+>>>>

@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('truths','two truths and a lie','Two truths and a lie, on an old lie detector with three pens and a roll of paper. The machine reads out three things somebody wrote about themselves, all three look a bit guilty, they press the one they think is the lie, and it goes over them again. Then it is their turn, and the link keeps score between the two of them. The lines are drawn from the words and give nothing away. The answer is only lightly scrambled in the link, so it runs on trust',
+ 'An old green lie detector under a desk lamp. Three pens have gone mad and scribbled blue, red and purple loops all over the paper.',
+ {'':('two truths and a lie','an old lie detector, and three things about you.'),'you/':('one of these isn’t true','there’s a lie detector, and it’s your guess.')})

@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('trick','a card trick','The twenty-one card trick, done by text message. A pair of white gloves deals seven rows of three, asks which column three times, and then a rabbit gets it wrong, and then it gets it right. The card’s on the page the whole time and it still works, because it’s only arithmetic: “how?” tells them the secret so they can do it to somebody with a real deck. On the back of their card is a line from whoever sent it. The line is in the link and nowhere else',
+ 'A white rabbit in a red bow tie, with one eyebrow up, trying to think what your card was.',
+ {'':('a card trick','twenty-one cards, two white gloves, and a rabbit who takes all the credit.'),'you/':('pick a card. don’t say which','there’s a rabbit who’d like to guess.')})

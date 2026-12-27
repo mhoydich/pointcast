@@ -1,0 +1,1009 @@
+<<<<
+<label class="sr" for="voice">
+====
+<label for="voice">
+>>>>
+<<<<
+<h1 id="title">
+====
+<h1 id="title" tabindex="-1">
+>>>>
+<<<<
+<div id="reading" role="status" aria-atomic="true"><span id="season"></span><span id="object"></span><button id="line" type="button" dir="auto" hidden="hidden"></button><span id="answer"></span></div>
+====
+<div id="reading"><span id="season"></span><span id="object"></span><button id="line" type="button" dir="auto" hidden="hidden"></button><span id="answer"></span></div>
+<p class="sr" id="spoken" role="status" aria-atomic="true"></p>
+>>>>
+<<<<
+min="0" max="1000" step="1" value="0"
+====
+min="0" max="4" step="1" value="0" aria-describedby="spoken"
+>>>>
+<<<<
+<label for="other">the other link</label><input id="other" type="url" dir="ltr" autocomplete="off">
+====
+<label for="other">links from this tree · one per line</label><textarea id="other" rows="3" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+>>>>
+<<<<
+<legend>on this copy</legend>
+====
+<legend>on this copy</legend><p id="scope">unchecked memories stay off this copy when links meet. earlier links keep their words.</p>
+>>>>
+<<<<
+<div id="status" role="status"></div><input id="link" readonly="readonly" hidden="hidden" aria-label="copy link">
+====
+<div id="shortcuts" hidden="hidden"></div>
+<div id="status" role="status"></div><input id="link" readonly="readonly" hidden="hidden" dir="ltr" autocomplete="off" aria-label="copy link">
+>>>>
+<<<<
+#receiptLine{font:italic 18px Georgia,serif;border:0}
+====
+#receiptLine{font:italic 1.125rem Georgia,serif;border:0;max-width:100%;overflow-wrap:anywhere}
+body{font-size:1rem;overflow-wrap:anywhere}
+h1,h2{font-size:clamp(1.5625rem,5vw,2.125rem)}
+#dedication{font-size:1.125rem}
+#line{font-size:1.1875rem}
+blockquote{font-size:1.25rem}
+canvas{touch-action:pan-y pinch-zoom}
+#year{min-height:44px}
+header,.foot{flex-wrap:wrap}
+header>*,.foot>*,button,#story,fieldset{min-width:0;max-width:100%}
+button{overflow-wrap:anywhere}
+input,textarea,select{font-size:max(1rem,16px)}
+#care,#draftCare{padding-block:12px;min-height:44px}
+#notice:empty{display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#shortcuts button{display:block;margin:7px auto}
+#scope{font-size:.94rem}
+.pair{flex-wrap:wrap}.pair label{flex:1 1 9rem}.pair label:nth-child(2){flex-basis:12rem}
+@media(orientation:landscape) and (max-height:550px){#painting{position:static}main{grid-template-columns:minmax(0,47fr) minmax(0,53fr)}}
+@media(orientation:landscape) and (max-width:600px){main{display:block}}
+>>>>
+<<<<
+dialog label{display:block}
+====
+dialog label{display:block}
+dialog.maker[open],#bigger[open]{inset:var(--vt,5vh) 0 auto;margin:0 auto;max-height:var(--vh,90vh);overflow:auto;overscroll-behavior:contain}
+dialog.maker fieldset{min-inline-size:0;margin-inline:0}
+dialog.maker :is(input,select,textarea,button){scroll-margin-block:12px}
+#filmChoice select{max-width:100%}
+#checks .row{min-height:44px;cursor:pointer}
+#checks input{width:1.2rem;height:1.2rem}
+>>>>
+<<<<
+ const s=raw.replace(/\s+/gu,' ').trim();if(!s)fail(empty);if(G.letters(s).length>max)fail(error);return s;
+====
+ const s=raw.replace(/\s+/gu,' ').trim();
+ if(!s||!/[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s))fail(empty);
+ if(/[\p{Cc}\ud800-\udfff\u202a-\u202e\u2066-\u206f]/u.test(s)||G.letters(s).length>max)fail(error);
+ return s;
+>>>>
+<<<<
+ if(!Array.isArray(a)||a.length!==6||a[0]!==1||!id(a[1])||![0,1].includes(a[3])||
+====
+ if(!Array.isArray(a)||![6,7].includes(a.length)||a[0]!==1||!id(a[1])||![0,1].includes(a[3])||
+>>>>
+<<<<
+ return [1,a[1],person,a[3],sortRows(rows),a[5]];
+====
+ const off=a.length===7?a[6]:[];
+ if(!Array.isArray(off)||off.length>256||off.some(k=>!id(k)||seen.has(k))||new Set(off).size!==off.length)fail(broken);
+ const clean=[1,a[1],person,a[3],sortRows(rows),a[5]];
+ if(off.length)clean.push(off.slice().sort());
+ return clean;
+>>>>
+<<<<
+function urlFor(tree){
+ const raw=JSON.stringify(validate(tree)),whole=G.write(tree);if(whole.length<=3900)return route()+whole;
+ // Keep each GIFT envelope below its reader's bound, including non-Latin scripts.
+ const parts=raw.match(/[\s\S]{1,480}/gu);if(parts.length>96)fail(limit);
+ return route()+parts.map((s,i)=>G.write(['leaf',tree[1],i,parts.length,s])).join('~');
+}
+====
+const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function pack(s){
+ const chars=Array.from(s),last=new Map(),out=[];
+ for(let i=0;i<chars.length;){
+  const key=chars.slice(i,i+4).join(''),at=last.get(key),d=i-at;
+  last.set(key,i);
+  let n=0;
+  if(d>0&&d<4096)while(n<67&&i+n<chars.length&&chars[i+n]===chars[at+n])n++;
+  if(n>=4){out.push('~',alphabet[d>>6],alphabet[d&63],alphabet[n-4]);i+=n;}
+  else{const x=chars[i++];out.push(x==='~'?'~~':x);}
+ }
+ return out.join('');
+}
+function unpack(s){
+ if(typeof s!=='string'||s.length>4096)fail(broken);
+ const a=Array.from(s),out=[];
+ for(let i=0;i<a.length;i++){
+  if(a[i]!=='~')out.push(a[i]);
+  else if(a[i+1]==='~'){out.push('~');i++;}
+  else{
+   if(i+3>=a.length)fail(broken);
+   const h=alphabet.indexOf(a[++i]),l=alphabet.indexOf(a[++i]),n=alphabet.indexOf(a[++i]),d=h*64+l;
+   if(Math.min(h,l,n)<0||!d||d>out.length)fail(broken);
+   for(let j=0;j<n+4;j++)out.push(out[out.length-d]);
+  }
+  if(out.length>60000)fail(broken);
+ }
+ return JSON.parse(out.join(''));
+}
+function urlFor(tree){
+ const data=validate(tree),raw=JSON.stringify(data);
+ let whole=raw.length<=4096?G.write(data):'';
+ if(!whole||whole.length+route().length>1900){
+  const short=pack(raw);
+  if(short.length<=4096){
+   const code=G.write(['oak',short]);
+   if(!whole||code.length<whole.length)whole=code;
+  }
+ }
+ if(whole&&whole.length<=3900)return route()+whole;
+ const parts=raw.match(/[\s\S]{1,480}/gu);
+ if(!parts||parts.length>96)fail(limit);
+ return route()+parts.map((s,i)=>G.write(['leaf',data[1],i,parts.length,s])).join('~');
+}
+>>>>
+<<<<
+function readFragment(hash){
+ if(!hash||hash.length>300000)fail(broken);
+ const parts=hash.slice(1).split('~');
+ if(parts.length>96||parts.some(x=>!x||x.length>4096))fail(broken);
+ if(parts.length===1&&hash===location.hash)return validate(G.read());
+ const before=location.href,st=history.state;
+ try{
+  const values=parts.map(part=>{history.replaceState(st,'',location.pathname+location.search+'#'+part);return G.read();});
+  if(values.length===1)return validate(values[0]);
+  const treeID=values[0]?.[1];
+  const json=values.map((v,i)=>{
+   if(!Array.isArray(v)||v.length!==5||v[0]!=='leaf'||!id(treeID)||v[1]!==treeID||v[2]!==i||
+    v[3]!==values.length||typeof v[4]!=='string'||v[4].length>960)fail(broken);return v[4];
+  }).join('');
+  const tree=validate(JSON.parse(json));if(tree[1]!==treeID)fail(broken);return tree;
+ }finally{history.replaceState(st,'',before);}
+}
+====
+function envelope(s){
+ if(!s||s.length>4096)fail(broken);
+ if(s.startsWith('['))return JSON.parse(s);
+ if(!/^v2_[\w-]+_end$/.test(s))fail(broken);
+ const b=s.slice(3,-4).replace(/-/g,'+').replace(/_/g,'/');
+ const bytes=atob(b);
+ if(btoa(bytes).replace(/=+$/,'')!==b)fail(broken);
+ return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bytes,c=>c.charCodeAt(0))));
+}
+function readFragment(hash){
+ if(!hash||hash.length>300000||hash[0]!=='#')fail(broken);
+ let decoded=hash.slice(1);
+ for(let i=0;i<2&&decoded.includes('%')&&!decoded.startsWith('[');i++)decoded=decodeURIComponent(decoded);
+ const s=decoded.replace(/(_end|\])[?&](?:utm_\w+|fbclid|gclid|igsh|igshid|twclid)=[\w.%+&=-]*[)\].,!?]*$/,'$1').replace(/(_end|\])[\s.,!?:;)\]}'"’”…»。،؛؟]+$/u,'$1');
+ const parts=s.startsWith('[')?[s]:s.split('~');
+ if(parts.length>96||parts.some(x=>!x||x.length>4096))fail(broken);
+ if(parts.length===1){
+  const v=hash===location.hash?G.read():envelope(parts[0]);
+  return validate(Array.isArray(v)&&v.length===2&&v[0]==='oak'?unpack(v[1]):v);
+ }
+ const values=parts.map(envelope),key=values[0]?.[1];
+ const raw=values.map((v,i)=>{
+  if(!Array.isArray(v)||v.length!==5||v[0]!=='leaf'||!id(key)||v[1]!==key||v[2]!==i||
+     v[3]!==values.length||typeof v[4]!=='string'||v[4].length>960)fail(broken);
+  return v[4];
+ }).join('');
+ const data=validate(JSON.parse(raw));if(data[1]!==key)fail(broken);return data;
+}
+>>>>
+<<<<
+ const t=s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘]/g,"'");
+ return /\b(?:suicid\w*|unsafe|in danger|not safe|(?:don't|do not) (?:feel safe|want to live|want to be here)|(?:hurt|kill|harm) myself|(?:want|wish) to die|end my life|can't keep myself safe|(?:hurting|hitting|threatening) me|scared to go home|(?:hits|hurts|threatens) me|being abused|no estoy a salvo|no me siento a salvo|en peligro|quiero morir\w*|me quiero morir|matarme|no quiero (?:vivir|seguir|estar aqui)|me (?:pega|golpea|amenaza|hace dano)|me esta haciendo dano|quitarme la vida)\b/u.test(t);
+====
+ const normal=s.toLowerCase().normalize('NFD').replace(/[\p{M}\p{Cf}’‘']/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const t=normal.replace(/\b(?:me quiero morir|quiero morirme) de (?:la )?risa\b/g,' ');
+ if(/\b(?:want to|wanna|wish i could|need to|want to just) (?:go|be) (?:to )?(?:where (?:she|he|they) (?:is|are|went)|wherever (?:she|he|they) (?:is|are))\b/.test(t))return true;
+ if(/\b(?:me (?:quiero|quisiera) ir|(?:quiero|quisiera|deseo) (?:irme|ir|estar|reunirme)) (?:ya )?(?:a ?|para )?(?:donde (?:esta|este|estan|esten|se fue)|donde (?:ella|el|ellos|ellas) (?:esta|este|estan|esten|se fue)|con (?:ella|el|ellos|ellas|mi mama|mi papa|mi abuela|mi abuelo)(?=$| (?:ya|tambien|otra vez|para siempre|por favor|porfa)\b))\b/.test(t))return true;
+ return /\b(?:suicid\w*|unsafe|in danger|not safe|(?:dont|do not) (?:feel safe|want to live|want to be here|want to wake up)|(?:hurt|kill|harm) myself|(?:want|wish) to die|end my life|cant keep myself safe|(?:hurting|hitting|threatening) me|scared to go home|(?:hits|hurts|threatens) me|being abused|no (?:estoy|me siento) (?:a salvo|segur[ao](?: aqui| en casa|$))|en peligro|quiero morir\w*|me quiero morir|matarme|no quiero (?:vivir|seguir viviendo|estar aqui)|me (?:pega|golpea|amenaza|hace dano)|me esta haciendo dano|quitarme la vida|hacerme dano|no puedo mas|socorro)\b/u.test(t)||/🆘|لست بأمان|죽고 싶/u.test(s);
+>>>>
+<<<<
+<a id="care" href="/awake/" hidden="hidden">there's a light on.</a>
+====
+<a id="care" href="/awake/" hidden="hidden">there's help here.</a>
+>>>>
+<<<<
+<a id="draftCare" href="/awake/" hidden="hidden">there's a light on.</a>
+====
+<a id="draftCare" href="/awake/" hidden="hidden">there's help here.</a>
+>>>>
+<<<<
+ const finish=ok=>{if(entry.done)return;clearTimeout(entry.timer);entry.done=true;entry.ok=ok;entry.end(ok);onArt();};
+ entry.timer=setTimeout(()=>finish(false),12000);el.onload=()=>finish(true);el.onerror=()=>finish(false);el.src='/iremember/'+key+'.webp';
+ return entry;
+}
+====
+ function finish(ok){
+  if(cache.get(key)!==entry)return;
+  clearTimeout(entry.timer);entry.done=true;entry.ok=ok;
+  entry.end(ok);entry.ready=Promise.resolve(ok);onArt();
+ }
+ entry.timer=setTimeout(()=>finish(false),12000);
+ el.decoding='async';el.onload=()=>finish(el.naturalWidth>0&&el.naturalHeight>0);
+ el.onerror=()=>finish(false);el.src='/iremember/'+key+'.webp';
+ return entry;
+}
+function discard(cache,key){
+ const e=cache.get(key);if(!e)return;
+ cache.delete(key);clearTimeout(e.timer);e.el.onload=e.el.onerror=null;
+ e.el.removeAttribute('src');e.el=null;e.done=true;e.ok=false;e.end(false);
+}
+function retryArt(){
+ for(const cache of [imageCache,objects])for(const [key,e] of cache)if(e.done&&!e.ok)discard(cache,key);
+ wake();
+}
+addEventListener('online',retryArt);
+>>>>
+<<<<
+ for(const [key,item] of imageCache)if(!keys.includes(key)){
+  clearTimeout(item.timer);item.el.onload=item.el.onerror=null;item.el.removeAttribute('src');item.done=true;item.end(false);imageCache.delete(key);
+ }
+====
+ for(const key of imageCache.keys())if(!keys.includes(key))discard(imageCache,key);
+>>>>
+<<<<
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+====
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.save();c.scale(w/400,h/500);
+  c.fillStyle=season===4?'#152934':'#536f7966';c.fillRect(0,344,400,156);
+  c.strokeStyle=season===4?'#132328':'#493d32';c.lineCap='round';
+  for(const [x,y] of anchors){
+   const u=x*400,v=y*500;
+   c.beginPath();c.moveTo(194,340);c.quadraticCurveTo(204,248,u,v);
+   c.lineWidth=3;c.stroke();
+   if(season!==0){
+    c.fillStyle=['','#86a261','#345b41','#a24c27','#192e35'][season];
+    c.beginPath();c.ellipse(u,v-13,season===1?22:54,season===1?15:36,0,0,Math.PI*2);c.fill();
+   }
+  }
+  c.lineWidth=18;c.beginPath();c.moveTo(182,389);c.quadraticCurveTo(205,324,194,249);c.stroke();
+  c.restore();
+>>>>
+<<<<
+  paper(c,0,12,31,20);letter(c,row[3],0,12.5,26,16,4.2,'#464337');
+====
+  paper(c,0,12,31,20);
+  c.fillStyle='#bb9769';c.beginPath();c.moveTo(8,2);c.lineTo(15,9);c.lineTo(8,9);c.fill();
+>>>>
+<<<<
+ }else{paper(c,0,10,19,16);}
+====
+ }else{
+  paper(c,0,11,34,21);letter(c,T(names[row[2]]),0,11,31,18,6,'#363e33');
+ }
+>>>>
+<<<<
+ for(const r of visibleRows(book,f)){
+====
+ const visible=visibleRows(book,f).slice();
+ if(f.row)visible.sort((a,b)=>Number(a===f.row)-Number(b===f.row));
+ for(const r of visible){
+>>>>
+<<<<
+   const len=film?(season===4?4.4:2.6)+(row?5.2:0):(row?Math.max(5.2,2.4+G.letters(row[3]).length*.087):season===4?4:3.1);
+====
+   const len=film?(season===4?4.4:2.6)+(row?5.2:0):(row?Math.max(7,3.4+G.letters(row[3]).length*.105):season===4?4:3.1);
+>>>>
+<<<<
+  b.onclick=()=>{const target=book.cues.find(c=>c.row?.[0]===row[0]);$('#branches').open=false;seek(target.at+2.1);$('#line').focus({preventScroll:true});};list.append(b);
+====
+  b.onclick=()=>{
+   const target=book.cues.find(c=>c.row===row);nightFocus='';$('#branches').open=false;
+   seek(target.at);$('#line').focus({preventScroll:true});$('#line').scrollIntoView({block:'nearest'});
+  };
+>>>>
+<<<<
+ $('#branches').hidden=!tree[4].length;$('#add').hidden=tree[4].length>=12;
+ const receipt=tree[5]&&tree[4].find(r=>r[0]===tree[5]);
+ $('#receipt').hidden=!receipt;
+====
+ const sample=tree[1]===demo()[1];
+ $('#branches').hidden=!tree[4].length;$('#add').hidden=sample||tree[4].length>=12;
+ $('#pass').hidden=$('#merge').hidden=sample;
+ const receipt=tree[5]&&tree[4].find(r=>r[0]===tree[5]);
+ $('#receipt').hidden=!receipt;
+ $('#receiptLine').textContent='';$('#receiptLine').onclick=null;
+ if(receipt){time=book.cues.find(c=>c.row===receipt).at;playing=false;}
+>>>>
+<<<<
+  $('#receiptLine').textContent=receipt[3];$('#receiptLine').onclick=()=>G.bigger(receipt[3]);
+====
+  $('#receiptLine').textContent=receipt[3];$('#receiptLine').onclick=()=>large(receipt[3]);
+>>>>
+<<<<
+ const f=frameAt(book,time,nightFocus,calm.matches),key=[f.index,f.row?.[0]].join('/');
+ $('#year').value=String(Math.round(time/book.duration*1000));$('#year').setAttribute('aria-valuetext',T(seasons[f.season])+(f.row?' · '+T(names[f.row[2]]):''));
+ setText($('#play'),T(playing?'pause here':'let it turn'));$('#prev').disabled=time<.001;$('#next').disabled=f.index===book.cues.length-1;
+====
+ const f=frameAt(book,time,nightFocus,calm.matches||!playing),key=[f.index,f.row?.[0]].join('/');
+ const range=$('#year'),month=T(seasons[f.row?f.row[1]:f.season]);
+ if(+range.max!==book.cues.length-1)range.max=String(book.cues.length-1);
+ if(+range.value!==f.index)range.value=String(f.index);
+ const page=[month,f.row?T(names[f.row[2]]):'',f.row?'\u2068'+f.row[3]+'\u2069':''].filter(Boolean).join(' · ');
+ if(range.getAttribute('aria-valuetext')!==page)range.setAttribute('aria-valuetext',page);
+ setText($('#play'),T(playing?'pause here':f.season===4?'from the beginning':'let it turn'));
+ $('#prev').disabled=f.index===0;$('#next').disabled=f.index===book.cues.length-1;
+>>>>
+<<<<
+  $('#nightHint').hidden=f.season!==4||!!f.row||!tree[4].length;setText($('#season'),T(seasons[f.season]));setText($('#object'),f.row?T(names[f.row[2]]):'');
+  $('#line').hidden=!f.row;setText($('#line'),f.row?.[3]||'');$('#echo').hidden=!f.row;
+  setText($('#answer'),f.row?.[4]?T('so do i.'):'');$('#care').hidden=!concern((f.row?.[3]||'')+' '+(tree[4].find(r=>r[0]===tree[5])?.[3]||''));
+====
+  $('#nightHint').hidden=f.season!==4||!!f.row||!tree[4].length;
+  setText($('#season'),month);setText($('#object'),f.row?T(names[f.row[2]]):'');
+  $('#line').hidden=!f.row;setText($('#line'),f.row?.[3]||'');
+  $('#echo').hidden=!f.row||tree[1]===demo()[1]||!!tree[5];
+  const answer=f.row?.[4]?T('so do i.'):'';
+  setText($('#answer'),answer);
+  setText($('#spoken'),[page,answer].filter(Boolean).join(' · '));
+  $('#care').hidden=!tree[4].some(r=>concern(r[3]));
+>>>>
+<<<<
+function freeze(){cancelAnimationFrame(frameHandle);frameHandle=0;previous=0;}
+====
+function freeze(){clearTimeout(pageTimer);cancelAnimationFrame(frameHandle);frameHandle=0;previous=0;}
+>>>>
+<<<<
+ frameHandle=0;if(hidden||external||encoding||D.open)return;
+ const delta=previous?Math.min(.20,(ms-previous)/1000):0;previous=ms;
+ const before=frameAt(book,time,nightFocus,calm.matches),pair=backgrounds(before.season);
+ if(playing&&pair[0].done&&(!before.blend||pair[1].done)){time=Math.min(book.duration,time+delta);if(time>=book.duration)playing=false;}
+ const f=ui();f.settled=!playing;const [current]=backgrounds(f.season);
+====
+ frameHandle=0;if(hidden||external||encoding||G.reading())return;
+ const delta=previous?Math.min(.20,(ms-previous)/1000):0;previous=ms;
+ const prior=frameAt(book,time).index;
+ if(playing){time=Math.min(book.duration,time+delta);if(time>=book.duration)playing=false;}
+ const f=ui();if(heldCue!==f.index)heldCue=-1;f.settled=!playing||heldCue===f.index;backgrounds(f.season);
+>>>>
+<<<<
+ if(current.done&&(ms-lastPaint>=(tree[3]?83:49)||!playing||!lastPaint)){
+====
+ if(!lastPaint||!playing||prior!==f.index||(!calm.matches&&ms-lastPaint>=(tree[3]?83:49))){
+>>>>
+<<<<
+ if(playing)frameHandle=requestAnimationFrame(tick);
+}
+function wake(){if(!frameHandle&&!hidden&&!external&&!encoding&&!D.open){lastPaint=0;frameHandle=requestAnimationFrame(tick);}}
+onArt=wake;
+====
+ if(playing){
+  if(calm.matches){
+   const next=book.cues[f.index+1]?.at??book.duration,t=time;
+   pageTimer=setTimeout(()=>{
+    if(!playing||hidden||G.reading()||time!==t)return;
+    time=next;playing=time<book.duration;previous=0;wake();
+   },Math.max(1,(next-time)*1000));
+  }else frameHandle=requestAnimationFrame(tick);
+ }
+}
+let pageTimer;
+function wake(){
+ clearTimeout(pageTimer);lastPaint=0;
+ if(!frameHandle&&!hidden&&!external&&!encoding&&!G.reading())frameHandle=requestAnimationFrame(tick);
+}
+onArt=wake;
+>>>>
+<<<<
+$('#play').onclick=()=>{if(time>=book.duration-.001){time=0;nightFocus='';}playing=!playing;previous=0;ui();wake();};
+$('#year').oninput=e=>{nightFocus='';seek(book.duration*Number(e.target.value)/1000);};
+$('#line').onclick=()=>{const r=frameAt(book,time,nightFocus).row;if(r){seek(time);G.bigger(r[3]);}};
+====
+$('#play').onclick=()=>{
+ const f=frameAt(book,time);
+ if(!playing&&f.season===4){time=0;nightFocus='';heldCue=-1;}
+ else if(f.row)heldCue=f.index;
+ playing=!playing;previous=0;ui();wake();
+};
+$('#year').oninput=e=>{nightFocus='';seek(book.cues[Number(e.target.value)].at);};
+function large(s){
+ seek(time);freeze();hush();
+ const fresh=!$('#bigger');G.bigger(s);
+ const d=$('#bigger');if(fresh)G.fit(d);
+ d.setAttribute('aria-label',T('in large letters'));setText(d.querySelector('button'),T('close'));
+ $('#giftWords').focus({preventScroll:true});
+ d.onclose=()=>{setText($('#giftWords'),'');wake();};
+}
+$('#line').onclick=()=>{const r=frameAt(book,time,nightFocus).row;if(r)large(r[3]);};
+>>>>
+<<<<
+C.onpointerdown=e=>{if(!e.isPrimary)return;drag={id:e.pointerId,x:e.clientX,t:time,moved:false};seek(time);try{C.setPointerCapture(e.pointerId);}catch{}};
+C.onpointermove=e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ const dx=e.clientX-drag.x;if(Math.abs(dx)>4)drag.moved=true;
+ if(drag.moved){nightFocus='';seek(drag.t+dx/C.getBoundingClientRect().width*book.duration);}
+};
+C.onpointerup=e=>{if(drag?.id!==e.pointerId)return;const tap=!drag.moved;drag=null;if(tap)hitThread(e);};
+C.onpointercancel=C.onlostpointercapture=()=>{drag=null;};
+====
+function release(){
+ const d=drag;drag=null;if(!d)return;
+ try{C.releasePointerCapture(d.id);}catch{}
+}
+C.onpointerdown=e=>{
+ if(drag){release();return;}
+ if(!e.isPrimary||e.button||hidden||encoding||G.reading())return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:time,w:C.getBoundingClientRect().width,moved:false};
+ try{C.setPointerCapture(e.pointerId);}catch{}
+};
+function scrub(e){
+ const d=drag;if(!d||e.pointerId!==d.id)return;
+ const dx=e.clientX-d.x,dy=e.clientY-d.y;
+ if(!d.moved){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+  if(Math.abs(dx)<1.2*Math.abs(dy)){release();return;}
+  d.moved=true;
+ }
+ nightFocus='';seek(d.t+dx/d.w*book.duration);
+}
+C.onpointermove=scrub;
+C.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return;
+ scrub(e);const tap=drag&&!drag.moved;release();if(tap)hitThread(e);
+};
+C.onpointercancel=C.onlostpointercapture=e=>{if(drag?.id===e.pointerId)release();};
+addEventListener('resize',release);
+addEventListener('pointerdown',e=>{if(drag&&drag.id!==e.pointerId)release();},true);
+>>>>
+<<<<
+function hush(){G.close(ac);ac=null;gains=[];}
+function listen(){
+ if(!windOn||ac||D.open||encoding||hidden)return;
+ try{
+  ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});
+====
+function hush(){
+ const old=ac;ac=null;gains=[];G.close(old);G.loud(false);
+ $('#sound').setAttribute('aria-pressed','false');
+}
+function listen(){
+ if(!windOn||ac||G.reading()||encoding||hidden)return;
+ let a;
+ function failed(){
+  if(a&&ac!==a)return;
+  windOn=false;hush();setText($('#sound'),T('try wind again'));
+ }
+ try{
+  G.loud(true);a=ac=new (window.AudioContext||window.webkitAudioContext)();
+  const at=a.currentTime;
+  a.onstatechange=()=>{if(a.state==='closed'||a.state==='interrupted'||a.state==='suspended'&&a.currentTime>at)failed();};
+  a.resume().catch(failed);
+  setTimeout(()=>{if(ac===a&&(a.state!=='running'||a.currentTime<=at))failed();},1500);
+  setText($('#sound'),T('wind sound'));$('#sound').setAttribute('aria-pressed','true');
+>>>>
+<<<<
+  }setWind(frameAt(book,time));
+ }catch{hush();windOn=false;$('#sound').setAttribute('aria-pressed','false');G.loud(false);}
+====
+  }setWind(frameAt(book,time,nightFocus,calm.matches||!playing));
+ }catch{failed();}
+>>>>
+<<<<
+$('#sound').onclick=()=>{windOn=!windOn;$('#sound').setAttribute('aria-pressed',String(windOn));G.loud(windOn);if(windOn)listen();else hush();};
+document.addEventListener('click',()=>{if(windOn&&!ac)listen();},{capture:true});
+====
+$('#sound').onclick=()=>{if(ac){windOn=false;hush();}else{windOn=true;listen();}};
+document.addEventListener('click',e=>{
+ if(windOn&&!ac&&e.target!==$('#sound')&&!e.target.closest('dialog'))listen();
+},{capture:true});
+>>>>
+<<<<
+  const turn=selected?((f.staticPage||f.settled)?1:ease((f.age-.45)/1.55)):null;
+====
+  const turn=selected&&!f.staticPage&&!f.settled?ease((f.age-.45)/1.55):null;
+  if(selected){
+   const p=point(book.slots.get(r[0])),y=p.y+p.thread+13;
+   const glow=c.createRadialGradient(p.x,y,5,p.x,y,29);
+   glow.addColorStop(0,'#fff8d2ee');glow.addColorStop(1,'#fff0ad00');
+   c.save();c.fillStyle=glow;c.fillRect(p.x-30,y-30,60,60);
+   c.strokeStyle='#ffefd3';c.lineWidth=1.4;c.beginPath();c.arc(p.x,y,22,0,Math.PI*2);c.stroke();c.restore();
+  }
+>>>>
+<<<<
+function seek(t){
+ playing=false;time=clamp(t,0,book.duration);previous=0;ui();wake();
+}
+====
+let heldCue=-1;
+function seek(t){
+ playing=false;time=clamp(t,0,book.duration);previous=0;heldCue=ui().index;wake();
+}
+>>>>
+<<<<
+ previous=0;lastCue='';$('#branches').open=false;
+====
+ heldCue=-1;previous=0;lastCue='';$('#branches').open=false;
+>>>>
+<<<<
+const C=$('canvas'),screen=C.getContext('2d'),D=$('dialog'),F=$('#film'),info=$('#status'),box=$('#link');
+====
+const C=$('canvas'),screen=C.getContext('2d'),D=$('dialog'),F=$('#film');
+let info=$('#status'),box=$('#link'),watch;
+function clearShare(){
+ watch?.disconnect();
+ const i=info.cloneNode(false),b=box.cloneNode(false);
+ info.replaceWith(i);box.replaceWith(b);info=i;box=b;
+ box.hidden=true;box.value='';box.setAttribute('aria-label',T('copy link'));
+ if(es){
+  watch=new MutationObserver(()=>{translate(info);translate(box);});
+  watch.observe(info,{childList:true,subtree:true});
+  watch.observe(box,{attributes:true,attributeFilter:['aria-label']});
+ }
+}
+function sendLink(link){clearShare();G.send(link,{info,box});}
+>>>>
+<<<<
+ el.replaceChildren(...eligible.map(r=>option(r[0],T(seasons[r[1]])+' · '+T(names[r[2]])+' · '+r[3])));
+====
+ el.replaceChildren(...eligible.map(r=>option(r[0],T(seasons[r[1]])+' · '+T(names[r[2]])+' · \u2068'+r[3]+'\u2069')));
+ let preview=$('#chosenLine');
+ if(!preview){preview=document.createElement('p');preview.id='chosenLine';preview.dir='auto';el.after(preview);}
+ el.onchange=()=>{setText(preview,eligible.find(r=>r[0]===el.value)?.[3]||'');prepared=file=null;F.textContent=T('as a video');};
+>>>>
+<<<<
+ $('#filmChoice').hidden=!['pass','join'].includes(modalMode)||eligible.length<2;
+====
+ el.onchange();$('#filmChoice').hidden=!['pass','join'].includes(modalMode)||eligible.length<2;
+>>>>
+<<<<
+function invalidate(){lastDraft=null;file=null;F.textContent=T('as a video');box.hidden=true;box.value='';info.replaceChildren();}
+====
+let excluded=new Set(),address='',closing=false;
+function invalidate(){
+ lastDraft=null;prepared=file=null;F.textContent=T('as a video');clearShare();
+ $('#shortcuts').replaceChildren();$('#shortcuts').hidden=true;
+}
+function caution(){
+ const text=modalMode==='reply'?rows[0]?.[3]||'':$('#note').value;
+ const needed=concern(text)||(['join','pass'].includes(modalMode)&&readChecks().some(r=>concern(r[3])));
+ const link=$('#draftCare');
+ if(modalMode==='new'||modalMode==='add')$('#memory').append(link);
+ else $('#privacy').before(link);
+ link.hidden=!needed;
+}
+>>>>
+<<<<
+  b.onchange=()=>{if(b.checked)chosen.add(row[0]);else chosen.delete(row[0]);filmChoices();};l.append(b,...captions(row));parent.append(l);
+====
+  b.onchange=()=>{if(b.checked)chosen.add(row[0]);else chosen.delete(row[0]);invalidate();filmChoices();caution();};l.append(b,...captions(row));parent.append(l);
+>>>>
+<<<<
+function openMaker(mode,row=null){
+ if(encoding)return;
+====
+function openMaker(mode,row=null){
+ if(encoding||D.open||closing)return;
+ release();excluded=new Set(mode==='new'||mode==='reply'?[]:tree[6]||[]);
+>>>>
+<<<<
+ $('#keep').hidden=!['pass','join'].includes(mode);$('#replyTo').hidden=mode!=='reply';
+====
+ $('#keep').hidden=mode==='reply';$('#replyTo').hidden=mode!=='reply';
+>>>>
+<<<<
+ checkboxes();freeze();hush();D.showModal();
+ (mode==='new'?$('#name'):mode==='add'?$('#note'):mode==='join'?$('#other'):$('#send')).focus();
+====
+ checkboxes();caution();freeze();hush();D.showModal();
+ const target=mode==='new'?$('#name'):mode==='add'?$('#note'):mode==='join'?$('#other'):mode==='pass'?$('#checks input'):null;
+ (target||$('#send')).focus({preventScroll:true});D.scrollTop=0;
+>>>>
+<<<<
+$('#combine').onclick=()=>{
+ try{
+  invalidate();rows=joined(basis,otherTree($('#other').value));chosen=new Set(rows.map(r=>r[0]));joinedOK=true;
+  checkboxes();info.textContent=T(rows.length>12?tooMany:'these copies are together.');
+ }catch(e){info.textContent=T(e.message);}
+};
+====
+$('#combine').onclick=()=>{
+ invalidate();joinedOK=false;
+ try{
+  const input=$('#other').value.trim();
+  if(!input||input.length>600000)fail(broken);
+  const links=input.split(/\s+/u);
+  if(links.length>48)fail(limit);
+  let all=basis[4],off=new Set(basis[6]||[]);
+  for(const link of links){
+   const other=otherTree(link);
+   all=joined([...basis.slice(0,4),all,''],other);
+   for(const key of other[6]||[])off.add(key);
+   if(all.length+off.size>600)fail(limit);
+  }
+  rows=all;excluded=off;chosen=new Set(rows.filter(r=>!off.has(r[0])).map(r=>r[0]));
+  joinedOK=true;checkboxes();caution();
+  info.textContent=T(chosen.size>12?tooMany:'these copies are together.');
+  $('#included').scrollIntoView({block:'nearest'});
+ }catch(e){info.textContent=T(words.has(e.message)?e.message:broken);}
+};
+>>>>
+<<<<
+ if(e.target===$('#other')){joinedOK=false;rows=basis[4].slice();chosen=new Set(rows.map(r=>r[0]));checkboxes();}
+====
+ if(e.target===$('#other')){joinedOK=false;excluded=new Set(basis[6]||[]);rows=basis[4].slice();chosen=new Set(rows.map(r=>r[0]));checkboxes();caution();}
+>>>>
+<<<<
+ if(e.target===$('#note'))$('#draftCare').hidden=!concern(e.target.value);
+====
+ if(e.target===$('#note'))caution();
+>>>>
+<<<<
+ if(records.length>12)fail(tooMany);
+ lastDraft=validate([1,draftTreeId,name,mode,records,reply]);return lastDraft;
+====
+ if(!records.length||records.length>12)fail(tooMany);
+ const off=new Set(excluded);
+ if(modalMode==='pass'||modalMode==='join'){
+  for(const r of rows){if(chosen.has(r[0]))off.delete(r[0]);else off.add(r[0]);}
+ }
+ if(off.size>256)fail(limit);
+ const data=[1,draftTreeId,name,mode,records,reply];
+ if(off.size)data.push([...off]);
+ lastDraft=validate(data);return lastDraft;
+>>>>
+<<<<
+function commit(send){
+ try{
+  const data=draft(),url=urlFor(data);
+  if(modalMode!=='reply'&&!(modalMode==='pass'&&send)){
+   history.replaceState(null,'',url);issued=data;
+   D.querySelectorAll('input:not(#link),select:not(#filmRow),textarea,#combine').forEach(el=>el.disabled=true);
+  }
+  if(send)G.send(url,{info,box});else D.close();
+ }catch(e){info.textContent=T(e.message);}
+}
+====
+function offerLinks(data,whole){
+ if(whole.length<=1900){sendLink(whole);return;}
+ const tray=$('#shortcuts');tray.replaceChildren();tray.hidden=false;
+ const parts=[];
+ function part(group){
+  const v=data.slice();v[4]=group;return urlFor(v);
+ }
+ let group=[];
+ for(const row of data[4]){
+  if(group.length&&part([...group,row]).length>1900){parts.push(group);group=[];}
+  group.push(row);
+ }
+ if(group.length)parts.push(group);
+ function add(text,url){
+  const b=document.createElement('button');b.type='button';b.textContent=text;
+  b.onclick=()=>sendLink(url);tray.append(b);
+ }
+ const compact=parts.length>1&&parts.every(a=>part(a).length<=1900);
+ const help=document.createElement('p');help.textContent=T(compact?'some chats cut long links. each branch has a link. the links can be joined under “bring copies together”.':'some chats cut long links. this copy needs the whole link.');tray.append(help);
+ if(compact)for(const a of parts){
+  const r=a[0];add(T('starts with {line}',{line:'\u2068'+r[3]+'\u2069'}),part(a));
+ }
+ add(T('the whole link'),whole);
+ tray.scrollIntoView({block:'nearest'});
+}
+function commit(send){
+ if(encoding||!D.open)return;
+ try{
+  const data=draft(),url=urlFor(data);
+  if(!issued&&modalMode!=='reply'&&(!send||modalMode==='new'||modalMode==='add')){
+   if(location.href!==url)history.pushState(null,'',url);
+   address=location.href;issued=data;
+   D.querySelectorAll('input:not(#link),select:not(#filmRow),textarea,#combine').forEach(el=>el.disabled=true);
+  }
+  if(send)offerLinks(data,url);else closeMaker();
+ }catch(e){info.textContent=T(words.has(e.message)?e.message:limit);}
+}
+>>>>
+<<<<
+$('#echo').onclick=()=>{const row=frameAt(book,time,nightFocus).row;if(row){openMaker('reply',row);commit(true);}};
+$('#back').onclick=()=>{job?.abort();D.close();};
+D.addEventListener('cancel',()=>job?.abort());
+====
+$('#echo').onclick=()=>{
+ const row=frameAt(book,time,nightFocus).row;
+ if(row){seek(time);openMaker('reply',row);}
+};
+function closeMaker(){if(D.open){closing=true;job?.abort();D.close();}}
+$('#back').onclick=closeMaker;
+D.addEventListener('cancel',()=>{closing=true;job?.abort();});
+>>>>
+<<<<
+ if(issued){const data=issued;issued=null;mount(data);}else wake();
+ if(focusOnReturn?.isConnected&&!focusOnReturn.closest('[hidden]'))focusOnReturn.focus({preventScroll:true});
+ else $('#play').focus({preventScroll:true});
+====
+ closing=false;
+ const data=issued;issued=null;
+ $('#other').value=$('#note').value=$('#name').value='';
+ $('#checks').replaceChildren();$('#replyTo blockquote').textContent='';$('#filmRow').replaceChildren();
+ $('#chosenLine')?.remove();$('#filmRow').onchange=null;rows=[];basis=null;chosen=null;excluded.clear();invalidate();
+ if(data&&address===location.href){
+  mount(data);
+  const cue=book.cues.find(c=>c.row?.[0]===draftId);
+  if(cue)seek(cue.at);
+  const target=cue?$('#line'):$('#title');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+ }else{
+  wake();
+  const target=focusOnReturn;
+  if(target?.isConnected&&!target.closest('[hidden]')&&!target.disabled)target.focus({preventScroll:true});
+  else $('#play').focus({preventScroll:true});
+ }
+ focusOnReturn=null;
+>>>>
+<<<<
+G.fit(D);
+if(es)new MutationObserver(()=>{
+ translate(info);translate(box);const b=$('#bigger');if(!b)return;
+ if(b.getAttribute('aria-label')==='in large letters')b.setAttribute('aria-label',T('in large letters'));
+ const close=b.querySelector('button');if(close?.textContent==='close')close.textContent=T('close');
+}).observe(document.body,{childList:true,subtree:true});
+====
+G.fit(D);
+$('#peep').onerror=()=>{$('#peep').hidden=true;};
+$('#peep').onload=()=>{$('#peep').hidden=false;};
+>>>>
+<<<<
+const movieReady=import('/weightless/movie.js').then(async m=>(await m.canFilm({...options,sound:{sampleRate:48000,numberOfChannels:1}})).ok?m.film:null).catch(()=>null);
+====
+let prepared=null;
+const movieReady=import('/weightless/movie.js').then(async m=>{
+ const plan=await m.canFilm({...options,sound:{sampleRate:48000,numberOfChannels:1}});
+ return plan.ok?{encode:m.film,how:plan.how}:null;
+}).catch(()=>null);
+>>>>
+<<<<
+    const [october]=backgrounds(3,3);await ready([october,keepsake(0)]);poster(c);
+====
+   const [october]=backgrounds(3,3);
+   if(!await ready([october,keepsake(0)]))fail(noArt);
+   poster(c);
+>>>>
+<<<<
+ if(!await ready(necessary,signal))fail(noArt);
+ drawScene(c,b,f);
+====
+ if(!await ready(necessary,signal)||signal?.aborted||necessary.some(e=>!e.ok||!e.el))fail(noArt);
+ drawScene(c,b,f);
+>>>>
+<<<<
+ const token=job=new AbortController();encoding=true;freeze();hush();info.replaceChildren();box.hidden=true;
+ const controls=Array.from(D.querySelectorAll('input:not(#link),textarea,select,button:not(#back)')).filter(el=>!el.disabled);
+ controls.forEach(el=>el.disabled=true);
+ const progress=p=>F.textContent=T('{percent}%',{percent:Math.round(p*100)});progress(0);
+ try{
+  const encode=await movieReady;if(!encode){info.textContent=T('this browser can send the link.');return;}
+  for(const cache of [imageCache,objects])for(const [k,e] of cache)if(e.done&&!e.ok)cache.delete(k);
+  await document.fonts?.ready;if(token.signal.aborted)return;
+  const asset=keepsake(b.tree[4][0][2]);if(!await ready([backgrounds(0)[0],asset],token.signal))fail(noArt);
+  const result=await encode({...options,seconds:20,signal:token.signal,sound:soundtrack(b),
+   draw:(c,t)=>serialDraw(()=>movieFrame(c,t,b,token.signal)),onProgress:progress});
+  if(!token.signal.aborted)file=new File([result.blob],'iremember.mp4',{type:'video/mp4'});
+ }catch(e){if(!token.signal.aborted)info.textContent=T(e.message===noArt?noArt:"the film couldn't finish. the link works.");}
+ finally{controls.forEach(el=>el.disabled=false);encoding=false;job=null;F.textContent=T(file?'send the video':'as a video');wake();}
+====
+ const token=job=new AbortController();encoding=true;freeze();hush();clearShare();
+ const controls=Array.from(D.querySelectorAll('input:not(#link),textarea,select,button:not(#back)')).filter(el=>!el.disabled);
+ let timeout,prior=-1;
+ function end(){
+  if(job!==token)return;
+  clearTimeout(timeout);controls.forEach(el=>el.disabled=false);
+  job=null;encoding=false;F.textContent=T(file?'send the video':prepared?'tap to record':'as a video');wake();
+ }
+ token.signal.addEventListener('abort',end,{once:true});
+ const progress=p=>{
+  if(job!==token||p===prior)return;
+  prior=p;clearTimeout(timeout);
+  timeout=setTimeout(()=>{if(job===token){token.abort();info.textContent=T("the film couldn't finish. the link works.");}},45000);
+  setText(F,T('{percent}%',{percent:Math.round(clamp(p)*100)}));
+ };
+ controls.forEach(el=>el.disabled=true);progress(0);
+ try{
+  const key=JSON.stringify(b.tree);
+  let plan=prepared?.key===key?prepared:null;
+  prepared=null;
+  if(!plan){
+   plan=await movieReady;if(job!==token)return;
+   if(!plan){info.textContent=T('this browser can send the link.');return;}
+   retryArt();await document.fonts?.ready;if(job!==token)return;
+   await serialDraw(()=>{if(job===token)return ready([backgrounds(0)[0],keepsake(b.tree[4][0][2])],token.signal).then(ok=>{if(!ok)fail(noArt);});});
+   if(job!==token)return;
+   if(plan.how!=='fast'){prepared={...plan,key,sound:soundtrack(b)};return;}
+  }
+  const result=await plan.encode({...options,seconds:20,signal:token.signal,sound:plan.sound||soundtrack(b),
+   draw:(c,t)=>serialDraw(()=>{if(job!==token)fail(noArt);return movieFrame(c,t,b,token.signal);}),onProgress:progress});
+  if(!result.blob?.size)throw Error();
+  if(job===token)file=new File([result.blob],'iremember.mp4',{type:'video/mp4'});
+ }catch(e){if(job===token)info.textContent=T(e?.message===noArt?noArt:"the film couldn't finish. the link works.");}
+ finally{end();}
+>>>>
+<<<<
+G.nap(()=>{hidden=true;drag=null;freeze();hush();},()=>{hidden=false;previous=0;wake();});
+addEventListener('hashchange',()=>{job?.abort();if(D.open)D.close();issued=null;openURL();});
+const onMotion=()=>{if(calm.matches)playing=false;previous=0;ui();wake();};
+====
+function navigate(){
+ if(address===location.href)return;
+ address=location.href;issued=null;focusOnReturn=null;
+ release();freeze();job?.abort();windOn=false;hush();
+ $('#bigger[open]')?.close();closeMaker();openURL();
+}
+G.nap(()=>{hidden=true;release();freeze();hush();job?.abort();},()=>{
+ hidden=false;previous=0;navigate();wake();
+});
+addEventListener('hashchange',navigate);addEventListener('popstate',navigate);
+const onMotion=()=>{release();if(calm.matches)playing=false;previous=0;ui();wake();};
+>>>>
+<<<<
+document.fonts?.load('400 17px Jost').then(wake).catch(()=>{});
+openURL();
+====
+document.fonts?.load('400 17px Jost').then(wake).catch(()=>{});
+address=location.href;openURL();
+>>>>
+<<<<
+const copy=`pointcast|pointcast
+i remember.|me acuerdo.
+start a tree|plantar
+for {name}|para {name}
+about {name}|sobre {name}
+there's a light on.|hay una luz encendida.
+turn the year|recorrer el año
+back a page|retroceder
+let it turn|ver el año
+pause here|pausa
+next page|avanzar
+hang a memory|poner uno
+so do i.|yo igual
+pass it on|compartir
+keep this copy|guardar copia
+the branches|las ramas
+touch a keepsake, or open the branches.|toca un recuerdo o abre las ramas.
+bring copies together|juntar copias
+wind sound|oír viento
+a name for the tree|un nombre para el árbol
+the dedication|la dedicatoria
+it's for them|es para esa persona
+it's about them|es sobre esa persona
+one thing i remember · up to 90 letters|algo que recuerdo · hasta 90 letras
+time of year|época del año
+on the thread|en el hilo
+the other link|el otro enlace
+bring these together|juntar las copias
+on this copy|en esta copia
+send this to the person who hung it.|para quien colgó este recuerdo.
+in the film|en el video
+whoever has the link can read it.|quien tenga el enlace podrá leerlo.
+send it|enviar
+as a video|en video
+copy link|copiar
+go back|volver
+January|enero
+April|abril
+July|julio
+October|octubre
+October night|noche de octubre
+a whistle|un silbato
+a brass key|una llave de latón
+a little shoe|un zapatito
+a teacup|una taza
+a bell|una campana
+a fishing float|un flotador de pesca
+a bus ticket|un boleto de autobús
+a blue button|un botón azul
+a shell|una concha de mar
+the green car. the rain. the singing.|el coche verde. la lluvia. aquella canción.
+a name for the tree, please.|un nombre para el árbol, por favor.
+a shorter name for the tree, please.|un nombre más corto para el árbol, por favor.
+something to hang on the tree, please.|algo para colgar del árbol, por favor.
+up to 90 letters in a memory.|hasta 90 letras por recuerdo.
+part of this link is missing. here's one anyway.|falta un trozo del enlace. aquí hay un árbol.
+that link belongs to another tree.|ese enlace es de otro árbol.
+these copies disagree. both links are intact.|las copias no coinciden. los dos enlaces siguen enteros.
+choose the keepsakes for this copy.|elige los recuerdos para esta copia.
+bring the other link in first.|primero añade el otro enlace.
+these copies are together.|las copias ya están juntas.
+a shorter link is needed for this copy.|esta copia necesita un enlace más corto.
+one keepsake for the film, please.|elige un recuerdo para el video.
+send the video|enviar video
+this browser can send the link.|desde aquí se puede enviar el enlace.
+the paintings couldn't load. the link works.|faltan las pinturas. el enlace funciona.
+the film couldn't finish. the link works.|el video quedó a medias. el enlace funciona.
+{percent}%|{percent}%
+copy the link|copiar enlace
+show the link|ver enlace
+the link. use copy, or press and hold|el enlace. usa copiar o mantén pulsado
+use copy or press and hold|usa copiar o mantén pulsado
+link copied |enlace copiado 
+in large letters|en letra grande
+close|salir
+done|bien`;
+====
+const copy=`pointcast|pointcast
+i remember.|me acuerdo.
+start a tree|plantar un árbol
+for {name}|para {name}
+about {name}|recuerdos de {name}
+there's help here.|aquí hay ayuda.
+turn the year|recorrer el año
+back a page|página anterior
+let it turn|ver pasar el año
+pause here|pausa
+next page|página siguiente
+hang a memory|colgar un recuerdo
+so do i.|yo también.
+pass it on|compartir
+keep this copy|guardar esta copia
+the branches|las ramas
+touch a keepsake, or open the branches.|tocar un recuerdo o abrir las ramas.
+bring copies together|juntar copias
+wind sound|oír el viento
+a name for the tree|un nombre para el árbol
+the dedication|dedicatoria
+it's for them|es para esa persona
+it's about them|es sobre esa persona
+one thing i remember · up to 90 letters|me acuerdo de… · hasta 90 letras
+time of year|época del año
+on the thread|qué colgar
+the other link|el otro enlace
+bring these together|juntar las copias
+on this copy|en esta copia
+send this to the person who hung it.|enviar a quien colgó este recuerdo.
+in the film|en el video
+whoever has the link can read it.|quien tenga el enlace puede leerlo.
+send it|enviar
+as a video|en video
+copy link|copiar
+go back|volver
+January|enero
+April|abril
+July|julio
+October|octubre
+October night|noche de octubre
+a whistle|un silbato
+a brass key|una llave de latón
+a little shoe|un zapatito
+a teacup|una taza
+a bell|una campana
+a fishing float|una boya de pesca
+a bus ticket|un boleto de autobús
+a blue button|un botón azul
+a shell|una concha de mar
+the green car. the rain. the singing.|el coche verde. la lluvia. esa voz cantando.
+a name for the tree, please.|un nombre para el árbol, por favor.
+a shorter name for the tree, please.|un nombre más corto para el árbol, por favor.
+something to hang on the tree, please.|algo para colgar del árbol, por favor.
+up to 90 letters in a memory.|hasta 90 letras por recuerdo.
+part of this link is missing. here's one anyway.|falta un pedacito del enlace. aquí va otro árbol.
+that link belongs to another tree.|ese enlace es de otro árbol.
+these copies disagree. both links are intact.|las copias no coinciden. cada enlace conserva su árbol.
+choose the keepsakes for this copy.|hace falta elegir qué recuerdos incluir.
+bring the other link in first.|falta juntar las copias.
+these copies are together.|ya están juntas.
+a shorter link is needed for this copy.|esta copia no cabe en un enlace.
+one keepsake for the film, please.|falta elegir un recuerdo para el video.
+send the video|enviar video
+this browser can send the link.|este navegador solo permite enviar el enlace.
+the paintings couldn't load. the link works.|no se cargaron las ilustraciones. el enlace funciona.
+the film couldn't finish. the link works.|no se pudo terminar el video. el enlace funciona.
+{percent}%|{percent}%
+copy the link|copiar enlace
+show the link|ver enlace
+the link. use copy, or press and hold|el enlace. copiar o mantener pulsado
+use copy or press and hold|copiar o mantener pulsado
+link copied |enlace copiado 
+in large letters|en letra grande
+close|salir
+done|listo
+tap to record|grabar
+links from this tree · one per line|enlaces de este árbol · uno por línea
+unchecked memories stay off this copy when links meet. earlier links keep their words.|al juntar las copias, los recuerdos sin marcar quedan fuera. los enlaces anteriores conservan sus palabras.
+from the beginning|desde el principio
+try wind again|volver a probar
+starts with {line}|empieza con {line}
+the whole link|enlace completo
+some chats cut long links. each branch has a link. the links can be joined under “bring copies together”.|algunos chats cortan los enlaces largos. hay un enlace por rama. para reunirlas, «juntar copias».
+some chats cut long links. this copy needs the whole link.|algunos chats cortan los enlaces largos. esta copia necesita el enlace completo.`;
+>>>>

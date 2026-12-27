@@ -1,0 +1,688 @@
+The hen’s filter becomes unstable at the live sample rate. I measured 65,294 non-finite samples in one loop. This change kept all twelve parts finite at both 24 and 48 kHz.
+<<<<
+band(5200,.9,r)
+====
+band(3500,.9,r)
+>>>>
+
+The moles have a real tune in F. Keep it. Let the elephant land with them on the last F instead of sitting a semitone above their E.
+<<<<
+[12,72,.8],[13,77,1.6]
+====
+[12,72,.8],[14,77,1.6]
+>>>>
+
+The film cuts the band off partway through a note. Give the closing chord an exact place in the music.
+<<<<
+loops=player.map((_,n)=>bake(n,r)),N=loops[0].length
+====
+endBeat=FROM+22*BEAT
+>>>>
+
+Mix one part at a time, saving about 15 MiB of simultaneous sample buffers, and give the band twenty milliseconds to put their instruments down.
+<<<<
+ for(let n=0;n<12;n++){let from=round(max(FROM,opens[n])*r),zero=round(FROM*r),end=round((seconds-.9)*r);for(let i=from;i<end;i++)a[i]+=loops[n][(i-zero)%N]*min(1,(i-from)/(r*.02))}
+====
+ for(let n=0;n<12;n++){
+  let loop=bake(n,r),from=round(opens[n]*r),zero=round(FROM*r),end=round(endBeat*r)
+  for(let i=from;i<end;i++)a[i]+=loop[(i-zero)%loop.length]*min(1,(i-from)/(r*.02),(end-i)/(r*.02))
+ }
+>>>>
+
+Bring the closing chord in on that same beat.
+<<<<
+note(a,r,seconds-.88
+====
+note(a,r,endBeat
+>>>>
+
+At 4× CPU slowdown in Chromium the whistles took 244 ms to bake and the cheer took 429 ms. That’s nearly a whole beat without a drawing or a tap. Let the same script do that work in a worker, receiving only instrument numbers.
+<<<<
+const G=GIFT,$=s=>document.querySelector(s),el=s=>document.createElement(s),{max,min,round,floor,sin,cos,PI,exp,abs}=Math,TAU=PI*2
+====
+const {max,min,round,floor,sin,cos,PI,exp,abs}=Math,TAU=PI*2
+const BPM=126,BEAT=60/BPM,LOOP=16*BEAT,player=scoreParts()
+function samples(n){
+ if(n<12)return bake(n,24000)
+ let a=new Float32Array(48000);hooray(a,24000);return a
+}
+if(typeof document==='undefined'){
+ self.onmessage=({data:n})=>{let a=samples(n);self.postMessage([n,a],[a.buffer])}
+ return
+}
+const G=GIFT,$=s=>document.querySelector(s),el=s=>document.createElement(s),workerURL=document.currentScript?.src
+>>>>
+
+Bake each part once, even across interruptions. If the browser blocks the worker, fall back to one part per turn. The CPU slowdown is a proxy for an older phone, not a measurement on one.
+<<<<
+const BPM=126,BEAT=60/BPM,LOOP=16*BEAT
+let ac=null
+====
+const stock=[],waiting=new Map()
+let worker,deadline
+function fallback(){
+ worker?.terminate();worker=null;clearTimeout(deadline)
+ function next(){
+  if(!waiting.size)return
+  let [n,resolve]=waiting.entries().next().value
+  waiting.delete(n);resolve(samples(n));setTimeout(next,20)
+ }
+ setTimeout(next,0)
+}
+function soundPart(n){
+ return stock[n]??=new Promise(resolve=>{
+  waiting.set(n,resolve)
+  if(worker===null){if(waiting.size===1)fallback();return}
+  try{
+   if(!worker){
+    if(!workerURL)throw 0
+    worker=new Worker(workerURL)
+    worker.onerror=fallback
+    worker.onmessage=({data:[i,a]})=>{
+     waiting.get(i)?.(a);waiting.delete(i)
+     if(!waiting.size){clearTimeout(deadline);worker.terminate();worker=undefined}
+    }
+   }
+   worker.postMessage(n)
+   clearTimeout(deadline);deadline=setTimeout(fallback,6000)
+  }catch{fallback()}
+ })
+}
+let ac=null
+>>>>
+
+The worker needs pitch conversion before the page initializes.
+<<<<
+const hz=m=>440*2**((m-69)/12)
+====
+function hz(m){return 440*2**((m-69)/12)}
+>>>>
+
+Keep the melody and its harmony together in a function both renderers can call.
+<<<<
+const tune=[[0,81,1]
+====
+function scoreParts(){
+const tune=[[0,81,1]
+>>>>
+
+Return the same twelve players to the street and the film.
+<<<<
+const player=[
+====
+return [
+>>>>
+
+Close the score function before bake, and copy the finished samples into whichever audio context is current.
+<<<<
+function bake(n,r){let a=new Float32Array(round(LOOP*r));player[n](a,r);return a}
+function sheetOf(ctx,n){let r=24000,a=bake(n,r),b=ctx.createBuffer(1,a.length,r);b.getChannelData(0).set(a);return b}
+====
+}
+function bake(n,r){let a=new Float32Array(round(LOOP*r));player[n](a,r);return a}
+function sheetOf(ctx,a){let b=ctx.createBuffer(1,a.length,24000);b.getChannelData(0).set(a);return b}
+>>>>
+
+With “all of them,” the instruments start behind closed blinds. Schedule each against its own window and one shared clock. Also stop the cheer on restart and let the music finish when the dancing does.
+<<<<
+function leave(){since=0;wanted.clear();if(ac)for(let p of Object.values(parts))try{p.stop()}catch{}parts={};began=0}
+let baking=0
+function join(n){
+ since||=now();wanted.add(n);if(muted||!ac)return
+ if(!began)began=ac.currentTime+.06
+ clearTimeout(baking);baking=setTimeout(fill,10)
+}
+function fill(){                                                            // one part at a time, so an old phone doesn't stop to think
+ if(muted||!ac||!since)return
+ let n=[...wanted].find(n=>!parts[n]);if(n==null)return
+ try{
+  let s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime,u=max(t+.03,began);s.buffer=sheetOf(ac,n);t=ac.currentTime;u=max(t+.03,began);s.loop=true;g.gain.setValueAtTime(0,u);g.gain.linearRampToValueAtTime(1,u+.05)
+  s.connect(g).connect(bus);s.start(u,(u-began)%LOOP);parts[n]=s
+ }catch{return}
+ baking=setTimeout(fill,20)
+}
+function cheer(t,only){
+ if(muted||!ac)return
+ try{let r=24000,a=new Float32Array(r*2);hooray(a,r);let b=ac.createBuffer(1,a.length,r),s=ac.createBufferSource();b.getChannelData(0).set(a);s.buffer=b;s.connect(bus);s.start(ac.currentTime+max(.02,t-now()));if(only)honk(ac.currentTime+.75)}catch{}
+}
+====
+function leave(){
+ for(let s of Object.values(parts))try{s.stop()}catch{}
+ since=0;wanted.clear();parts={};began=0
+ if(bus){bus.disconnect();bus=output(ac)}
+}
+async function join(n){
+ if(since&&now()-since>=149.9){
+  let group=[...wanted];leave();since=now()
+  for(let i of group)if(i!==n)join(i)
+ }
+ since||=now();wanted.add(n)
+ let a=ac,out=bus
+ if(muted||!a||a.state!=='running'||parts[n])return
+ if(!began)began=a.currentTime+.06-(now()-since)
+ try{
+  let pcm=await soundPart(n)
+  if(out!==bus||parts[n])return
+  let s=a.createBufferSource(),g=a.createGain()
+  s.buffer=sheetOf(a,pcm);s.loop=true
+  let t=a.currentTime,u=max(t+.03,began+up[n]-since),end=began+150
+  if(u+.1>=end)return
+  g.gain.setValueAtTime(0,u);g.gain.linearRampToValueAtTime(1,u+.05)
+  g.gain.setValueAtTime(1,max(u+.05,end-.5));g.gain.linearRampToValueAtTime(0,end)
+  s.connect(g).connect(out);s.start(u,(u-began)%s.buffer.duration);s.stop(end);parts[n]=s
+ }catch{if(out===bus)failed()}
+}
+async function cheer(t,only){
+ let a=ac,out=bus
+ if(muted||!a)return
+ try{
+  let pcm=await soundPart(12)
+  if(out!==bus)return
+  let s=a.createBufferSource()
+  s.buffer=sheetOf(a,pcm);s.connect(out)
+  let u=a.currentTime+max(only?.19:.02,t-now())
+  if(only)honk(u-.15)
+  s.start(u)
+ }catch{if(out===bus)failed()}
+}
+>>>>
+
+Suspending Chromium left “sound on” over silence. Catch suspension, interruption, rejected resume and a stalled clock. After retry, all twelve start offsets agreed within 1 ms in my tests. An actual iPhone call and WhatsApp’s browser remain untested.
+<<<<
+S.onclick=()=>{
+ if(!muted){muted=true;hush();label();return}
+ try{
+  G.loud(true);hush();G.loud(true);ac=new(window.AudioContext||window.webkitAudioContext)();bus=output(ac);muted=false;label()
+  let s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,ac.sampleRate);s.connect(bus);s.start();let me=ac
+  ac.resume().then(()=>{if(ac===me&&!muted&&since){began=0;for(let n of wanted)join(n)}}).catch(()=>{})
+  setTimeout(()=>{if(ac===me&&!muted&&me.state!=='running'){muted=true;hush();S.textContent='try the sound again';S.setAttribute('aria-pressed','false')}},1200)
+  ac.onstatechange=()=>{if(ac===me&&me.state==='interrupted'){muted=true;hush();S.textContent='try the sound again';S.setAttribute('aria-pressed','false')}}
+ }catch{muted=true;hush();label()}
+}
+====
+function failed(){muted=true;hush();label();S.textContent='try the sound again'}
+S.onclick=()=>{
+ if(!muted){muted=true;hush();label();return}
+ try{
+  G.loud(true)
+  let a=ac=new(window.AudioContext||window.webkitAudioContext)(),running=false
+  bus=output(a);muted=false;label()
+  let s=a.createBufferSource();s.buffer=a.createBuffer(1,1,a.sampleRate);s.connect(bus);s.start()
+  let fail=()=>{if(ac===a)failed()}
+  function check(){
+   if(ac!==a)return
+   if(a.state!=='running'){
+    if(running||a.state!=='suspended')fail()
+   }else if(!running){
+    running=true
+    for(let n of wanted)join(n)
+   }
+  }
+  a.onstatechange=check;a.resume().then(check,fail);check()
+  setTimeout(()=>{if(a.state!=='running'||a.currentTime<.02)fail()},1200)
+  soundPart(12)
+ }catch{failed()}
+}
+>>>>
+
+Opening the maker closed the audio context but left “sound on” through the entire preview. I reproduced this at all three sizes.
+<<<<
+clearTimeout(cue);hush();mark();Q.showModal()
+====
+clearTimeout(cue);muted=true;hush();label();mark();Q.showModal()
+>>>>
+
+Native showModal focuses the first input even when the coarse-pointer test says otherwise. Let someone see the form before the keyboard comes up.
+<<<<
+<h2 id="ask">
+====
+<h2 id="ask" tabindex="-1" autofocus>
+>>>>
+
+I ran English and Spanish in touch-enabled Chromium at 390×844, 320×568 and 844×390. At 320, tapping the middle of the bear took me home and tapping the snail changed the sound. Give the header its own space.
+<<<<
+header{position:absolute;z-index:3;inset:0 0 auto;
+====
+header{position:relative;z-index:3;
+>>>>
+
+In landscape the header can sit over the desk, leaving the entire painting available to the thumb. None of the measured coordinates need to move.
+<<<<
+main{display:grid;grid-template-columns:minmax(0,54fr)
+====
+header{position:absolute;inset:0 0 auto 54%;background:#1d1b25}
+ main{display:grid;grid-template-columns:minmax(0,54fr)
+>>>>
+
+At 200% the heading grew but the inherited 17-pixel text stayed small. Let the body follow the reader’s setting.
+<<<<
+font:400 17px/1.4 Jost
+====
+font:400 1.0625rem/1.4 Jost
+>>>>
+
+An alert that appears at the same instant as its text can go unheard. Keep the empty regions in the accessibility tree. I couldn’t test VoiceOver itself.
+<<<<
+#status:empty,#said:empty,#picture:empty,#bad:empty,#error:empty{display:none}
+====
+#status:empty,#said:empty,#picture:empty,#bad:empty,#error:empty{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;margin:0}
+>>>>
+
+If the first name is missing, scrolling to an error at the very bottom of the form takes the name out of sight again. Put the error beside the field and associate the two.
+<<<<
+function wrong(q,s){q.setAttribute('aria-invalid','true');$('#error').textContent=s;q.focus();$('#error').scrollIntoView({block:'nearest'})}
+====
+function wrong(q,s){
+ let error=$('#error')
+ q.closest('label').after(error);error.textContent=s
+ q.setAttribute('aria-invalid','true');q.setAttribute('aria-describedby','error')
+ q.focus();Q.dispatchEvent(new Event('focusin'))
+}
+>>>>
+
+A corrected field must stop referring to the next field’s error.
+<<<<
+q.removeAttribute('aria-invalid')
+====
+{q.removeAttribute('aria-invalid');q.removeAttribute('aria-describedby')}
+>>>>
+
+A simulated lock after the fourth tap canceled the rest of the street. Keep the pending action and its deadline.
+<<<<
+let cue=0
+function reset(){clearTimeout(cue);
+====
+let cue=0,due=0,pending
+function after(fn,ms){
+ clearTimeout(cue);pending=fn;due=now()+ms/1000
+ cue=setTimeout(()=>{pending=null;fn()},ms)
+}
+function reset(){clearTimeout(cue);pending=null;
+>>>>
+
+The moles have seventy-odd letters and just 2.3 seconds if they’re fourth. Give longer lines time, and let someone who asked for less movement start the crowd themselves.
+<<<<
+clearTimeout(cue);cue=setTimeout(everybody,still.matches?4200:2300)
+====
+if(!still.matches)after(everybody,max(3000,G.letters(line).length*70))
+>>>>
+
+Keep the bedsheet on that clock too.
+<<<<
+cue=setTimeout(()=>{
+  enter('sheet')
+====
+after(()=>{
+  enter('sheet')
+>>>>
+
+Rebuilding the parade on return drops the sheet before the remaining blinds have opened. Resume the original timeline instead. I tested interruptions both after the fourth tap and halfway through the automatic opening.
+<<<<
+if(stage==='all'){stage='look';everybody()}wake()
+====
+clock0+=gap;pour.at+=gap;if(nightAt)nightAt+=gap
+ if(pending)after(pending,max(0,(due+gap-now())*1000))
+ wake()
+>>>>
+
+With the actual paintings unavailable I could test the missing-picture path. It overlooks the soup, sheet and flask, and checks morning pictures during the evening transition.
+<<<<
+let need=stage==='answer'||stage==='heard'?['dusk']:['asleep','awake'],n=need.some
+====
+let need=['tell','answer','heard'].includes(stage)?['dusk']:['asleep','awake']
+ if(need[0]==='asleep'){
+  if(up[9])need.push('flask')
+  if(allUp)need.push('sheet')
+  if(stage==='lid')need.push('soup')
+ }
+ let n=need.some
+>>>>
+
+Keep the loading message until all the pictures needed for this scene have arrived.
+<<<<
+has(need[0])?'':'the picture’s on its way.'
+====
+need.every(has)?'':'the picture’s on its way.'
+>>>>
+
+The maker can produce a link its own reader refuses. “show them, ” plus a fourteen-letter name makes 25. The Spanish preset reaches 27. I checked both through the maker and back through the link.
+<<<<
+line:s(a[3],24,1)
+====
+line:s(a[3],27,1)
+>>>>
+
+Normalize before counting so decomposed Korean syllables still count as syllables on older browsers without Intl.Segmenter.
+<<<<
+String(s??'').replace(badLetters
+====
+String(s??'').normalize('NFC').replace(badLetters
+>>>>
+
+Keep earlier links containing decomposed text readable while retaining the control-character checks.
+<<<<
+compact(x)!==x||!fits(x,n)||need&&!x)throw 0;return x
+====
+compact(x)!==x.normalize('NFC')||!fits(compact(x),n)||need&&!x)throw 0;return compact(x)
+>>>>
+
+A gift made on /es/bigday/ came out with an English address. Preserve the current route for the gift and the reply. I used the supplied translation pairs in a local build, including Arabic and Korean input.
+<<<<
+const pack=q=>['b',q.to,q.day,q.line,q.lid,q.from],link=()=>location.origin+'/bigday/you/#'+G.write(pack(card))
+====
+const route=location.origin+home+'you/#'
+const pack=q=>['b',q.to,q.day,q.line,q.lid,q.from],link=()=>route+G.write(pack(card))
+>>>>
+
+Sixty letters can still exceed the link decoder’s limit with joined emoji or combining marks. The morning checks this. The evening must too.
+<<<<
+ G.send(location.origin+'/bigday/you/#'+G.write(['h',card.to,card.from,own?'w':String(told),own]),{info,box:$('#link2')})
+====
+ let hash=G.write(['h',card.to,card.from,own?'w':String(told),own])
+ if(hash.length>4000){info.textContent='a little shorter, please, so it fits in a link.';return $('#note').focus()}
+ G.send(route+hash,{info,box:$('#link2')})
+>>>>
+
+The regular expression accepts an array containing w by converting it to a string. The evening then crashes when somebody asks to hear the answer.
+<<<<
+a.length===5&&/^[0-4w]$/.test(a[3])
+====
+a.length===5&&typeof a[3]==='string'&&/^[0-4w]$/.test(a[3])&&(a[3]==='w'||a[4]==='')
+>>>>
+
+“come back to this link after” currently means doing the entire morning again, including the soup. Give someone coming home a way straight to the evening.
+<<<<
+button('look up',look,1));T.focus
+====
+button('look up',look,1),origin==='sent'&&button('i’m back',tell));T.focus
+>>>>
+
+Show the whole street when the evening starts directly from the doorstep.
+<<<<
+enter('tell');get('dusk');leave()
+====
+enter('tell');get('dusk');leave();move('all',0)
+>>>>
+
+“not now” from the doorstep should return to the doorstep, without implying that somebody has already woken the neighbors.
+<<<<
+button('not now',off)
+====
+button('not now',allUp?off:arrive)
+>>>>
+
+On Back at 844×390 the desk was still scrolled well down the previous screen. Clear the old reply and its copy controls when changing scenes too.
+<<<<
+stage=s;V.setAttribute('aria-label',
+====
+stage=s;$('#desk').scrollTop=0
+ $('#said').replaceChildren();$('#link2').hidden=true;$('#link2').value='';$('#note').value=''
+ V.setAttribute('aria-label',
+>>>>
+
+Preview has no direct way back to Send. And the live region announces the neighbor’s line without saying who spoke, or nothing at all for an unsigned bedsheet.
+<<<<
+B.replaceChildren(...all.filter(Boolean));$('#ways').hidden=true
+====
+if(origin==='made'&&stage!=='made')all.push(button('back to my link',made))
+ if(['look','all','sheet','flask','lid','off','heard'].includes(stage)){
+  let h=el('span');h.className='off';h.textContent=title+' ';P.prepend(h)
+ }
+ B.replaceChildren(...all.filter(Boolean));$('#ways').hidden=true
+>>>>
+
+After each tap the image still describes every blind as down. Give someone who can’t see the painting the growing company at the windows.
+<<<<
+let k=count(),line=said[n]
+====
+let k=count(),line=said[n]
+ V.setAttribute('aria-label',who.filter((_,i)=>up[i]).join(' · '))
+>>>>
+
+Read the whole announcement when the speaker changes.
+<<<<
+<div id="words" role="status">
+====
+<div id="words" role="status" aria-atomic="true">
+>>>>
+
+“they won’t ask” is a promise. The answer was freely given. The other person gets to listen.
+<<<<
+put('ask {name}',
+====
+put('listen to {name}',
+>>>>
+
+Give the Spanish the same courtesy, and include both new ways back.
+<<<<
+ask {name}|preguntarle a {name}
+====
+listen to {name}|escuchar a {name}
+i’m back|ya volví
+back to my link|volver a mi enlace
+>>>>
+
+Clear a prepared recording whenever a new card replaces this one.
+<<<<
+file=null;F.textContent='as a video'
+====
+file=prepared=null;F.textContent='as a video'
+>>>>
+
+Keep the finished score for a second tap on phones that record in real time.
+<<<<
+const everything=[['asleep']
+====
+let prepared
+const everything=[['asleep']
+>>>>
+
+Tell the maker when the recorder needs a fresh gesture.
+<<<<
+file?'send it or save it':'as a video'
+====
+file?'send it or save it':prepared?'tap to record':'as a video'
+>>>>
+
+Importing, waiting for pictures and baking can use up Safari’s user activation. Start a live or mixed recorder directly in the next tap. I verified the handoff with stand-in pictures and a mock recorder, and all 672,000 soundtrack samples were finite. Native recording remains untested.
+<<<<
+  let m=await import('/weightless/movie.js'),spec={width:864,height:1080,fps:30,bitrate:5200000},sound=null;if(signal.aborted)return
+  if(!(await Promise.all(everything.map(([n,e])=>get(n,e).ready))).every(Boolean))throw 0
+  if(document.fonts)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,3000))]);if(signal.aborted)return;on(.04)
+  try{await new Promise(r=>setTimeout(r,30));sound=track();if(!(await m.canFilm({...spec,sound})).ok)sound=null}catch{sound=null}
+  if(signal.aborted)return;if(!sound&&!(await m.canFilm({...spec,sound:false})).ok)throw 0;on(.12)
+====
+  let spec={width:864,height:1080,fps:30,bitrate:5200000},m,sound
+  if(prepared){
+   ;({m,sound}=prepared);prepared=null
+  }else{
+   m=await import('/weightless/movie.js')
+   if(signal.aborted)return
+   if(!(await Promise.all(everything.map(([n,e])=>get(n,e).ready))).every(Boolean))throw 0
+   if(document.fonts)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,3000))])
+   if(signal.aborted)return
+   on(.04)
+   let plan
+   try{sound=track();plan=await m.canFilm({...spec,sound})}catch{}
+   if(!plan?.ok){sound=null;plan=await m.canFilm({...spec,sound:false})}
+   if(signal.aborted)return
+   if(!plan.ok)throw 0
+   if(plan.how!=='fast'){prepared={m,sound};return}
+  }
+  on(.12)
+>>>>
+
+Keep the recording prompt short in Spanish.
+<<<<
+video without sound|video sin sonido
+====
+tap to record|toca para grabar
+video without sound|video sin sonido
+>>>>
+
+The Spanish currently promises that only the intended person can read the note. Anyone with the link can.
+<<<<
+<legend>and a bit of paper under the flask’s lid, just for them, if you like</legend>
+====
+<legend>a note under the lid, if you like. anyone with the link can read it.</legend>
+>>>>
+
+Keep the little piece of paper in Spanish, along with the honest warning.
+<<<<
+and a bit of paper under the flask’s lid, just for them, if you like|y un papelito bajo la tapa del termo, que solo va a leer esa persona, si quieres
+====
+a note under the lid, if you like. anyone with the link can read it.|si quieres, deja un papelito bajo la tapa. quien tenga el enlace podrá leerlo.
+>>>>
+
+The walrus deserves to take requests.
+<<<<
+'he only knows the one tune. he’s going to play it.',
+====
+'he knows one tune. any requests?',
+>>>>
+
+In Spanish, have him ask the whole street.
+<<<<
+he only knows the one tune. he’s going to play it.|solo se sabe una canción. y la va a tocar.
+====
+he knows one tune. any requests?|solo se sabe una canción. ¿cuál quieren?
+>>>>
+
+Let the sloth be the first one who thought of them.
+<<<<
+'his arm’s on its way up. give him a minute.',
+====
+'he started waving last night.',
+>>>>
+
+In Spanish you can see the arm still on its way up.
+<<<<
+his arm’s on its way up. give him a minute.|ya va subiendo el brazo. dale un minuto.
+====
+he started waving last night.|empezó a levantar la mano anoche.
+>>>>
+
+The street can vouch for getting up. It can’t know how ready somebody feels.
+<<<<
+'you’re ready','we got up for this','you’ve done the work'
+====
+'we’re right here','we got up for you','we brought a tuba'
+>>>>
+
+“ya te lo sabes” makes an especially big assumption about an exam. Let the neighbors be responsible for the tuba instead.
+<<<<
+you’re ready|tú puedes
+we got up for this|madrugamos por ti
+you’ve done the work|ya te lo sabes
+====
+we’re right here|aquí estamos
+we got up for you|madrugamos por ti
+we brought a tuba|trajimos una tuba
+>>>>
+
+The hardest part might still be ahead. Put something dependable under the lid.
+<<<<
+const lids=['you’ve already done the hard part.',
+====
+const lids=['i’ll be here afterward, too.',
+>>>>
+
+Use the actual preset in the example so the two stay together.
+<<<<
+lid:'you’ve already done the hard part.',from:'sam'
+====
+lid:lids[0],from:'sam'
+>>>>
+
+Let the Spanish note promise company without asking for news.
+<<<<
+you’ve already done the hard part.|lo difícil ya lo hiciste.
+====
+i’ll be here afterward, too.|después también voy a estar aquí.
+>>>>
+
+“pues… fue” sounds translated. This is the same shrug, and the bear’s reply still works.
+<<<<
+it went.|pues… fue.
+====
+it went.|pues… ahí quedó.
+>>>>
+
+“¿de quién es el día?” sounds like a literal translation. Ask who the street is getting up for.
+<<<<
+whose day is it?|¿de quién es el día?
+====
+whose day is it?|¿por quién madrugamos?
+>>>>
+
+Avoid the repeated verb on a small button.
+<<<<
+see what they’ll see|ver lo que va a ver
+====
+see what they’ll see|vista previa
+>>>>
+
+“levantarlos por alguien” loses the street in Spanish.
+<<<<
+get them up for somebody|levantarlos por alguien
+====
+get them up for somebody|despierta a la calle
+>>>>
+
+The evening button starts another gift for somebody else.
+<<<<
+get them up for somebody else|levantarlos por alguien más
+====
+get them up for somebody else|haz otro para alguien más
+>>>>
+
+Once everybody’s up, the page repaints all twelve windows at the display refresh rate for two and a half minutes. Cap the live painting at 30 fps and leave the music on its own clock.
+<<<<
+if(!still.matches&&!lively&&t-lastDraw<.09)
+====
+if(!still.matches&&t-lastDraw<(lively?1/30:.09))
+>>>>
+
+Honor a change to reduced motion halfway through the opening, including on older Safari, and cancel the pending automatic rush of windows.
+<<<<
+still.addEventListener?.('change',()=>{if(go){cam=go.b;go=null}cancelAnimationFrame(raf);raf=0;wake()})
+====
+function motionChanged(){
+ if(go){cam=go.b;go=null}
+ if(still.matches&&stage==='look'){clearTimeout(cue);pending=null}
+ cancelAnimationFrame(raf);raf=0;wake()
+}
+if(still.addEventListener)still.addEventListener('change',motionChanged)
+else still.addListener?.(motionChanged)
+>>>>
+
+“All of them” loses every neighbor’s line. Even someone who taps four windows misses eight of the jokes. Keep a little untimed program under the sheet for anyone who wants to meet them all.
+<<<<
+},still.matches?300:(allUp-t)*1000+1500);wake()
+====
+  let list=el('details'),head=el('summary')
+  head.textContent='who’s at each window?';list.append(head)
+  who.forEach((name,i)=>{
+   let p=el('p');p.textContent=name+' · '+said[i];list.append(p)
+  })
+  B.append(list)
+ },still.matches?300:(allUp-t)*1000+1500);wake()
+>>>>
+
+Give the program a thumb-sized disclosure and room for large type.
+<<<<
+.pane:disabled{opacity:1}
+====
+.pane:disabled{opacity:1}
+#buttons details{width:100%;text-align:start;overflow-wrap:anywhere}
+#buttons summary{cursor:pointer;min-height:48px;padding:12px;text-align:center;color:#ffcf7a}
+>>>>
+
+Include the program in Spanish and put the string back in the flask clue. The badger has gone to some trouble with that string.
+<<<<
+there’s something on a string|viene bajando algo
+====
+there’s something on a string|hay algo colgado de un hilo
+who’s at each window?|¿quién está en cada ventana?
+>>>>
+

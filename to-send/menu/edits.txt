@@ -1,0 +1,454 @@
+At 200% the title disappeared behind the pelican at 320px. Let the header grow, give the buttons room to wrap, and keep the paragraphs in large print.
+<<<<
+#home,#sound{width:84px}
+====
+body>header{height:auto;min-height:54px;flex-wrap:wrap}
+#home,#sound{min-width:44px;width:auto}
+#sound{margin-left:auto}h1{margin-left:auto}
+#share>div:first-child{flex-wrap:wrap}
+#bigger p{white-space:pre-line}
+>>>>
+
+In touch Chromium at 390×844, 320×568 and 844×390, the last choice disappeared under the simulated keyboard. This fixed all three. I couldn’t test a physical iPhone or WhatsApp.
+<<<<
+#maker[open]{margin:auto;bottom:0}
+====
+#maker[open]{margin:0 auto;bottom:auto}
+>>>>
+
+With six choices at 320px, part of the form is below the fold and the menu traps the thumb trying to reach it.
+<<<<
+touch-action:none;cursor:crosshair
+====
+touch-action:pan-y pinch-zoom;cursor:crosshair
+>>>>
+
+Keep the whole menu in sight in landscape when the browser toolbar comes back.
+<<<<
+36000/H+'vh'
+====
+36000/H+(CSS.supports('height','1dvh')?'dvh':'vh')
+>>>>
+
+The pencil targets are already in their final positions while the paper is still arriving. An eager diner can cross out the wrong dinner. Let the waiter make his entrance with the menu already on the table.
+<<<<
+out=E((intro-.38)/.72)
+====
+out=live?1:E((intro-.38)/.72)
+>>>>
+
+Ignore a second finger and let the first completed stroke wake the sound. An iPhone can refuse the request while the finger is still down.
+<<<<
+ if(e.target!==M||stroke)return
+ let p=point(e);M.setPointerCapture(e.pointerId)
+ stroke={id:e.pointerId,i:floor((p[1]-230)/50),a:[p]}
+ listen()
+====
+ if(e.target!==M||stroke||!e.isPrimary||e.button)return
+ let p=point(e)
+ try{M.setPointerCapture(e.pointerId)}catch{return}
+ stroke={id:e.pointerId,i:floor((p[1]-230)/50),a:[p]}
+>>>>
+
+A vertical swipe used to count as a favourite. A fast horizontal stroke could do the same, and losing capture could put the pencil out of action until reload. I tested cancellation and dragging off the picture.
+<<<<
+M.onpointercancel=()=>{stroke=null;paint()}
+M.onpointerup=e=>{
+ if(stroke?.id!==e.pointerId)return
+ let {a,i}=stroke;stroke=null
+ let xs=a.map(p=>p[0]),ys=a.map(p=>p[1]),w=max(...xs)-min(...xs),h=max(...ys)-min(...ys)
+ let end=point(e),dist=Math.hypot(end[0]-xs[0],end[1]-ys[0])
+ if(i>=0&&i<d[2].length)mark(i,w<9||h>18&&dist<max(w,h)*.6)
+}
+====
+function drop(){if(stroke){stroke=null;paint()}}
+M.onlostpointercapture=M.onpointercancel=e=>{if(stroke?.id===e.pointerId)drop()}
+addEventListener('blur',drop)
+M.onpointerup=e=>{
+ if(stroke?.id!==e.pointerId)return
+ let {a,i}=stroke,end=point(e)
+ drop()
+ if(i<0||i>=d[2].length||end[0]<0||end[0]>360||abs(end[1]-255-50*i)>32)return
+ a.push(end)
+ let xs=a.map(p=>p[0]),ys=a.map(p=>p[1]),w=max(...xs)-min(...xs),h=max(...ys)-min(...ys)
+ let dist=Math.hypot(end[0]-xs[0],end[1]-ys[0])
+ if(max(w,h)<10||w>15&&h>18&&dist<max(w,h)*.6)mark(i,true)
+ else if(w>=14&&w>h*1.5)mark(i,false)
+}
+>>>>
+
+Reject invisible names, broken Unicode and hidden line breaks. Treat extra spaces and zero-width padding as the same name, while keeping the spelling people actually typed.
+<<<<
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),ok=(s,n)=>typeof s=='string'&&s.length<=512&&s.trim()===s&&!!s&&!/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(s)&&G.letters(s).length<=n
+const list=(x,n,m)=>Array.isArray(x)&&x.length>=n&&x.length<=m
+const key=s=>s.normalize().toLowerCase(),unique=a=>new Set(a.map(key)).size===a.length
+====
+const key=s=>s.normalize('NFKC').toLowerCase().replace(/[\u200b\u2060\ufeff]/g,'').replace(/\s+/g,' ').trim()
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),ok=(s,n)=>typeof s==='string'&&s.length<=512&&s.trim()===s&&/[^\s\p{Cf}\p{M}]/u.test(s)&&!/[\x00-\x1f\x7f\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s)&&G.letters(s).length<=n
+const list=(x,n,m)=>Array.isArray(x)&&x.length>=n&&x.length<=m
+const unique=a=>new Set(a.map(key)).size===a.length
+>>>>
+
+Somebody really might be unable to eat anything on the menu. Allow that vote to travel in the link.
+<<<<
+v[1]<(1<<items.length)-1&&
+====
+v[1]<(1<<items.length)&&
+>>>>
+
+The waiter rubbed out the last cross, which meant that choice could win. Keep every veto until its owner deliberately takes it off. Tell people when somebody else has already ruled out their favourite.
+<<<<
+ if(circle){fav=fav===i?-1:i;mask&=~(1<<i)}
+ else if((mask^(1<<i))===(1<<d[2].length)-1){
+  erase=i;message('the waiter quietly rubs that one out.');beat=clock;paint();return
+ }else{mask^=1<<i;if(fav===i)fav=-1}
+ mind=0;update();announce();paint()
+}
+====
+ if(circle){
+  if(d[3].some(v=>v[1]>>i&1))return message('someone’s crossed that one out. it can’t win.')
+  if(mask>>i&1)return message('tap your cross to take it off first.')
+  fav=fav===i?-1:i
+ }else{mask^=1<<i;if(fav===i)fav=-1}
+ mind=0;update();announce();paint()
+ if(mask===(1<<d[2].length)-1)message('all crossed out. we’ll need another menu.')
+}
+>>>>
+
+On all three screens the fourth “i don't mind” erased a perfectly good veto. Let the first tap count and keep the bread and the chair for people who enjoy winding him up.
+<<<<
+K.onclick=()=>{
+ erase=-1;listen();mind=min(4,mind+1);beat=clock;sound(1)
+ if(mind===4){mask=0;fav=-1;update()}
+ announce();paint()
+}
+====
+K.onclick=()=>{
+ if(fav>=0)return message('tap your circle to take it off first.')
+ listen();mind=min(3,mind+1);beat=clock;sound(1)
+ announce();paint()
+}
+>>>>
+
+Give him a proper waiter’s answer on the very first tap. Explain the one rule that matters before anybody votes.
+<<<<
+ message(mind?['','written down. “i don’t mind.” correct?','bread, while you think.','the waiter has taken a chair.','very good. whatever the others want.'][mind]:'cross out any you can’t face. circle one you’d love.')
+====
+ message(mind?['','“i don’t mind.” how would you like that cooked?','bread, while you think.','the waiter has taken a chair.'][mind]+(mask?' your crosses still count.':''):'× rules it out for everyone. ○ picks your favourite.')
+>>>>
+
+A hungry person used to have to press through the whole joke. Also, “add an initial” was advice to vote twice. A link can recognise a repeated name, but it can’t recognise somebody using a different one.
+<<<<
+ let n=N.value.trim()
+ if(!ok(n,10))return fail(N,'your name · 1–10 letters')
+ if(d[3].some(a=>key(a[0])===key(n)))return fail(N,'that name’s here already. add an initial?')
+ if(mind>0&&mind<4||!mask&&fav<0&&!mind){K.click();K.focus();return}
+====
+ if(mode!=='vote')return
+ let n=N.value.trim()
+ if(!ok(n,10))return fail(N,'your name · 1–10 letters')
+ if(d[3].some(a=>key(a[0])===key(n)))return fail(N,'already voted? pass on the latest link. same name as someone else? add an initial.')
+ if(!mask&&fav<0&&!mind){K.click();A.focus();return}
+>>>>
+
+I checked 781,926 four-person voting cases. The count respects every recorded veto and the same completed link gave all four phones the same dish. Keep that count. Change the fallback, which served toast even when toast itself had been crossed out.
+<<<<
+"it’s toast, then."
+====
+'no winner. just the lid.'
+>>>>
+
+Take the toast out of the picture and the film too. The empty plate is the better joke.
+<<<<
+   if(full(v)&&!pick(v)){
+    at(0,-7,.05)
+    box('#9d461c',-46,-10,92,24)
+    box('#eb9b40',-42,-7,84,16)
+    box(gold,-10,-6,20,10);pop()
+   }
+====
+   // With every choice crossed out, serve an empty plate.
+>>>>
+
+An empty plate shouldn't come with an appointment.
+<<<<
+  if(full(v))box(white,-100,15,200,72)
+  if(full(v))txt('see you there',0,54,16,168)
+  txt(time,0,78,21,170,red,'Georgia,serif')
+====
+  if(full(v)&&pick(v)){
+   box(white,-100,15,200,72)
+   txt('see you there',0,54,16,168)
+   txt(time,0,78,21,170,red,'Georgia,serif')
+  }
+>>>>
+
+A new link can inherit an old name error or an irrelevant meeting time from the previous menu.
+<<<<
+ T.value=d[4]
+====
+ T.value=full(d)&&pick(d)?d[4]:''
+ T.setCustomValidity('');N.setCustomValidity('')
+>>>>
+
+“Lift the lid” returned the finish function without calling it. I could reproduce this at all three sizes. Let the second tap skip dinner theatre, with a separate way back after the phone locks.
+<<<<
+$('#skip').onclick=()=>mode==='ready'?serve():finish
+====
+$('#skip').onclick=()=>{
+ if(mode==='ready')serve()
+ else if(mode==='held'){listen();mode='show';message('one moment, please.')}
+ else finish()
+}
+>>>>
+
+The maker needs to know who counts towards four, where to send the first link and whether people can vote on the video.
+<<<<
+<label>table for <select id="people"></select></label>
+====
+<label>table for <select id="people"></select></label>
+<p>count yourself if you’re voting. send the link to one person at a time. the video is just a preview.</p>
+>>>>
+
+“Next person here” could mean the next person in the chat.
+<<<<
+next person here
+====
+pass this phone
+>>>>
+
+“Your turn · 2 of 4 · jo” sounds as though it might be Jo’s turn. The fixed accessible name also hid the count and names from a screen reader.
+<<<<
+ D.textContent=(mode==='vote'?'your turn · '+(a.length+1)+' of '+d[1]:'table for '+d[1])+(a.length?' · '+a.join(', '):'')
+====
+ D.textContent=(mode==='vote'?'vote '+(a.length+1)+' of '+d[1]:'table for '+d[1])+(a.length?' · voted: '+a.join(', '):'')
+ D.setAttribute('aria-label',D.textContent+'. read the menu and marks in large letters')
+>>>>
+
+Large print showed everybody’s marks except the ones I was making. Let somebody check their own pencil before committing the vote.
+<<<<
+ let lines=d[2].slice()
+ for(let [n,m,f] of d[3]){
+====
+ let lines=[D.textContent,...d[2]],votes=d[3].slice()
+ if(mode==='vote'&&(mask||fav>=0||mind))votes.push(['your marks',mask,fav])
+ for(let [n,m,f] of votes){
+>>>>
+
+The person opening the third link may never have seen the maker’s instructions.
+<<<<
+update();sync();announce();paint()
+====
+update();sync();announce();paint()
+ if(d[3].length)message('vote once, on the latest link. '+Y.textContent)
+>>>>
+
+Separate saving a vote from choosing whom to send it to. The old share sheet opened before anyone could read the handoff.
+<<<<
+ A.textContent=d[3].length+1===d[1]?'order':'pass it on'
+====
+ A.textContent=d[3].length+1===d[1]?'order':'add my vote'
+>>>>
+
+Put the next link ahead of the other buttons. A half-finished video is very easy to send by mistake. Once dinner is decided, everyone gets the result.
+<<<<
+ S.hidden=!['pass','end'].includes(mode);signatures()
+====
+ if(!F.open){
+  $(mode==='pass'?'#next':'#make').before(S)
+  S.hidden=!['pass','end'].includes(mode)
+  R.hidden=mode==='pass'
+  $('#send').textContent=mode==='pass'?'send next link':'send result to everyone'
+ }
+ $('#end label').hidden=!pick(d)
+ signatures()
+>>>>
+
+The maker borrows those same buttons. Restore its video and say who gets the untouched menu.
+<<<<
+F.append(S);S.hidden=false;F.showModal()
+====
+F.append(S);S.hidden=R.hidden=false;$('#send').textContent='send to first voter';F.showModal()
+>>>>
+
+In my four-person test the very same unfinished link produced three voters on one phone and two on another. Offer the extra votes by name, ask before adding them, and flag incompatible copies. Leave completed links untouched.
+<<<<
+   if(old&&!eq(old,b)||!old&&a.length===v[1])return v
+   if(!old)a.push(b)
+  }
+  if(a.length>v[3].length){
+   let joined=check([...v.slice(0,3),a,other[4]])
+   $('#bad').textContent='two menus, one table. the pencils are together.'
+   return joined
+  }
+====
+   if(old&&!eq(old,b)||!old&&a.length===v[1]){
+    $('#bad').textContent='votes differ. agree on one link in the chat. if your name is missing, vote there.'
+    return v
+   }
+   if(!old)a.push(b)
+  }
+  if(a.length>v[3].length){
+   let joined=check([...v.slice(0,3),a,other[4]])
+   let note=$('#bad'),add=document.createElement('button')
+   note.textContent='also on this phone: '+a.slice(v[3].length).map(x=>'\u2068'+x[0]+'\u2069').join(', ')+'. '
+   add.textContent='include these votes'
+   add.className='gold'
+   add.onclick=()=>{
+    if(d!==v)return
+    if((mask||mind||fav>=0||N.value.trim())&&!confirm('set aside this unfinished vote and include the saved votes?'))return
+    saveTurn(joined)
+   }
+   note.append(add)
+  }
+>>>>
+
+Opening an older copy could immediately overwrite the votes needed to repair it. Also recognise a reload of the handoff page on this phone.
+<<<<
+let v=combine(check(G.read()));remember(v);open(v);return
+====
+let v=combine(check(G.read()))
+  if(!$('#bad').textContent)remember(v)
+  open(v)
+  if(!full(v)&&history.state?.menu===G.write(v)&&!$('#bad').textContent)saveTurn(v)
+  return
+>>>>
+
+Keep the accepted vote through a reload or a trip out of the browser. Give the chat a way to recover when two people answer independently, including when storage is unavailable. I tested the handoff with Arabic and Korean names.
+<<<<
+ d=v;remember(d);fresh()
+ if(full(d)){T.value='';return serve()}
+ mode='pass';sync();message('next pencil · '+(d[3].length+1)+' of '+d[1]);paint();send(d)
+}
+$('#next').onclick=()=>{fresh();turn()}
+====
+ saveTurn(v)
+}
+function saveTurn(v){
+ d=v;remember(d);fresh();stroke=null;mind=mask=0;fav=-1
+ $('#bad').textContent=''
+ try{let menu=G.write(d);history.replaceState({...history.state,menu},'','#'+menu)}catch{}
+ if(full(d)){T.value=pick(d)?d[4]:'';serve();return}
+ mode='pass';sync()
+ message('send this link to one person who hasn’t voted. two links? agree on one. if your name is missing, vote there.')
+ paint();$('#send').focus()
+}
+$('#next').onclick=()=>{fresh();turn();M.firstChild.focus()}
+>>>>
+
+Once somebody sends a meeting time, refreshing their own page should show the same time they sent.
+<<<<
+if(v){if(full(v))d=v;remember(v);send(v)}
+====
+if(v){
+  if(!F.open&&full(v)){
+   d=v
+   try{history.replaceState(history.state,'','#'+G.write(v))}catch{}
+  }
+  remember(v);send(v)
+ }
+>>>>
+
+A failed audio buffer could stop the vote or the reveal. A suspended context could leave the speaker looking alive indefinitely. I forced startup to fail in Chromium and verified that the vote survived and the retry worked.
+<<<<
+function sound(k){
+ if(!ac||muted)return
+ let s=ac.createBufferSource()
+ s.buffer=audio(k,durations[k]);s.loop=!k
+ s.connect(ac.destination);s.start()
+}
+function hush(){G.close(ac);ac=null}
+function listen(){
+ if(muted||away||filming)return
+ try{
+  if(!ac){ac=new AudioContext();sound(0)}
+  ac.resume().catch(()=>{})
+ }catch{}
+}
+====
+function sound(k){
+ if(!ac||muted||away||k&&ac.state!=='running')return
+ try{
+  let s=ac.createBufferSource()
+  s.buffer=audio(k,durations[k]);s.loop=!k
+  s.connect(ac.destination);s.start()
+ }catch{retry(ac)}
+}
+function hush(){G.close(ac);ac=null}
+function retry(a){
+ if(a!==ac||muted||away)return
+ hush();muted=true;G.loud(false)
+ $('#sound').setAttribute('aria-pressed','false')
+ $('#sound').setAttribute('aria-label','try sound again')
+ $('#sound svg').style.display='none'
+ $('#sound').append('try sound')
+}
+function listen(){
+ if(muted||away||filming)return
+ try{
+  if(ac?.state==='closed')hush()
+  let first=!ac,a=ac||new (window.AudioContext||window.webkitAudioContext)()
+  ac=a
+  if(a.state!=='running'){
+   a.resume().catch(()=>retry(a))
+   setTimeout(()=>{if(a.state!=='running')retry(a)},900)
+  }
+  if(first)sound(0)
+ }catch{retry(ac)}
+}
+>>>>
+
+Restore the speaker and its accessible name when somebody tries again.
+<<<<
+ muted=!muted;G.loud(!muted)
+====
+ let icon=$('#sound svg')
+ icon.style.display=''
+ $('#sound').replaceChildren(icon)
+ $('#sound').setAttribute('aria-label','sound')
+ muted=!muted;G.loud(!muted)
+>>>>
+
+Keep the waiter and the dish exactly where they were when the phone locked.
+<<<<
+mode==='show'?clock-start:-1
+====
+mode==='show'||mode==='held'?clock-start:-1
+>>>>
+
+Keep the bell on the same beat as the picture during that pause.
+<<<<
+if(!away&&!filming&&!G.reading()&&!calm.matches){
+====
+if(!away&&!filming&&!G.reading()&&!calm.matches&&mode!=='held'){
+>>>>
+
+Coming back halfway through used to finish the reveal in silence. I simulated leaving and returning, then resumed with a tap. Somebody who switches on reduced motion during the pause gets the result immediately.
+<<<<
+calm.onchange=()=>{if(mode==='show')finish();else paint()}
+G.nap(()=>{away=true;stroke=null;hush()},()=>{away=false;last=now();paint()})
+====
+calm.onchange=()=>{if(mode==='show'||mode==='held')finish();else paint()}
+G.nap(()=>{away=true;stroke=null;hush()},()=>{
+ away=false;last=now()
+ if(mode==='show'&&!muted){
+  mode='held';message('back at the table. lift the lid to carry on.')
+ }
+ paint()
+})
+>>>>
+
+If the recorder fails to load in an in-app browser, “one moment” currently lasts forever.
+<<<<
+import('/weightless/movie.js').then(m=>movie=m,()=>{})
+====
+import('/weightless/movie.js').then(m=>movie=m,()=>movie=false)
+>>>>
+
+Give somebody the working alternative as soon as that failure is known.
+<<<<
+if(!movie||filming){
+====
+if(movie===false)return I.textContent='no video this time. try the link instead.'
+ if(!movie||filming){
+>>>>

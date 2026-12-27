@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('friday','An old cinema sign kept by nine ants, who put up what day it is by the reader’s own clock. It is meant to be sent every week. On Friday the F goes up last; in Spanish they work the other end of the word. Somebody can add a line for the bottom of the sign, and whoever has another day off can move the celebration, though never the day. There are enough small incidents for a year of Fridays. The names and the line are in the link and nowhere else',
+ mine=[('min(1,t*700)*.12*','min(1,t*700)*.38*'),('try{if(!muted&&withSound)sound=music(m)}catch{}','try{if(withSound)sound=music(m)}catch{}')])

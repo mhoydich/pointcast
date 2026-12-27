@@ -1,0 +1,621 @@
+The seven-year-old’s million is a perfectly good guess. Let it travel in the link, too.
+<<<<
+int(g[2],0,999999)
+====
+int(g[2],0,1000000)
+>>>>
+
+Accept a million with thousands separators, including the ones on an Arabic keyboard.
+<<<<
+ if(/^\d{1,3}[,٬ ]\d{3}$/.test(s))s=s.replace(/[,٬ ]/,'')
+====
+ if(/^\d{1,3}([,٬ .])\d{3}(?:\1\d{3})?$/.test(s))s=s.replace(/[,٬ .]/g,'')
+>>>>
+
+Keep the upper limit the same on the slip and in the link.
+<<<<
+ if(!/^[0-9]{1,6}$/.test(s))return error('#error','a whole number from 0 to 999999.',$('#number'))
+====
+ if(!/^[0-9]{1,7}$/.test(s)||+s>1000000)return error('#error','a whole number from 0 to 1,000,000.',$('#number'))
+>>>>
+
+Give the million its commas in both languages.
+<<<<
+a whole number from 0 to 999999.|un número entero del 0 al 999999.
+====
+a whole number from 0 to 1,000,000.|un número entero del 0 al 1,000,000.
+>>>>
+
+Two full boxes can cross in the chat. Allow their contents to coexist on the phone, while keeping the existing limits on anything received by link.
+<<<<
+function valid(v){
+====
+const portable=x=>x[6].length<=30&&fits(x)
+function valid(v,local=false){
+>>>>
+
+Reserve room locally for two full incoming boxes.
+<<<<
+Array.isArray(a)&&a.length<=30&&
+====
+Array.isArray(a)&&a.length<=(local?60:30)&&
+>>>>
+
+Thirty entirely legitimate names can exceed the link limit. I reproduced this with family emoji.
+<<<<
+new Set(a.map(g=>g[0])).size===a.length&&fits(v)
+====
+new Set(a.map(g=>g[0])).size===a.length&&(local||fits(v))
+>>>>
+
+Recognize the complete box again when the same phone opens another reply.
+<<<<
+function match(x,y){return valid(y)&&json(x.slice(0,6))===json(y.slice(0,6))}
+====
+function match(x,y){return valid(y,true)&&json(x.slice(0,6))===json(y.slice(0,6))}
+>>>>
+
+If two different slips ever have the same identifier, alphabetical order mustn't decide whose guess survives.
+<<<<
+  if(!old||json(old)<json(p))m.set(p[0],p)
+====
+  if(old&&json(old)!==json(p))return null
+  m.set(p[0],p)
+>>>>
+
+Combine the slips before deciding whether there's room to send them.
+<<<<
+ return valid(u)?u:null
+====
+ return valid(u,true)?u:null
+>>>>
+
+Keep the complete local box. An oversized fragment in the address bar would come back as a broken link on reload.
+<<<<
+ if(!full&&json(get(key()))!==json(v))put(key(),v)
+ let h='#'+G.write(v)
+====
+ if(full)return
+ if(json(get(key()))!==json(v))put(key(),v)
+ if(!portable(v))return
+ let h='#'+G.write(v)
+>>>>
+
+I opened one incoming slip over thirty stored ones and was offered a count of just that one slip. Never carry the opened flag across a failed combination.
+<<<<
+  if(!u){full=true;v[7]=max(old[7],v[7])}
+====
+  if(!u)full=true
+>>>>
+
+When the combination genuinely cannot be made, say that the count is incomplete and keep the answer shut.
+<<<<
+ if(full)s.push('the slips won’t fit in one link. keep both links and check the chat.')
+====
+ if(full)s.push('i can’t put these slips together. keep both links. the count is incomplete.')
+>>>>
+
+A fifth-second check mustn't tell somebody to send a link that leaves people out.
+<<<<
+  if(!v[7])set('#notice','the box has changed. send the newest link.')
+====
+  if(!full&&portable(v)&&!v[7])set('#notice','the box has changed. send the newest link.')
+>>>>
+
+Close guessing at thirty, even when two replies have carried the local total past thirty. Keep a failed combination out of the reveal.
+<<<<
+ hide('#sample',!demo||signed||done);hide('#guess',signed||done||full||v[6].length===30)
+ hide('#finish',!host||done||full);hide('#open',!done||view!==0)
+====
+ hide('#sample',!demo||signed||done)
+ hide('#guess',signed||done||full||v[6].length>=30||!portable(v))
+ hide('#finish',!host||done||full);hide('#open',full||!done||view!==0)
+>>>>
+
+A complete count that's too big for a link can still go back to the chat as a film.
+<<<<
+ hide('#share',demo||playing);hide('#film',view!==2);hide('#picture',playing)
+====
+ hide('#share',demo||playing||full||!portable(v)&&view!==2)
+ hide('#send',full||!portable(v));hide('#film',view!==2);hide('#picture',playing)
+>>>>
+
+Tell the person holding the complete box where it lives, before they close the tab.
+<<<<
+ set('#notice',demo?'':done?'send the opened jar back to the chat.':
+====
+ set('#notice',demo||full?'':!portable(v)?'all these slips count here. they won’t fit in one link. keep this tab open.':done?'send the opened jar back to the chat.':
+>>>>
+
+An Enter key or a form submission already in flight must respect the same limit.
+<<<<
+ if(job||v[7]||full||ticket()||v[6].length===30)return
+====
+ if(job||v[7]||full||ticket()||v[6].length>=30||!portable(v))return
+>>>>
+
+A new guess still needs to fit in a reply the person can actually send.
+<<<<
+ if(!x)return error('#error','no room on this link. try a shorter name.',$('#name'))
+====
+ if(!x||!portable(x))return error('#error','no room on this link. try a shorter name.',$('#name'))
+>>>>
+
+Keep the language of the page when making a new jar or sending the present one.
+<<<<
+const memory=new Map(),key=()=>'beans.'+v[0],ticket=()=>v[6].find(r=>r[0]===mine),
+====
+const base=location.pathname.startsWith('/es/')?'/es/beans/':'/beans/'
+const memory=new Map(),key=()=>'beans.'+v[0],ticket=()=>v[6].find(r=>r[0]===mine),
+>>>>
+
+A second jar made on the Spanish page currently puts the English address in the history.
+<<<<
+ if(location.hash)try{history.pushState(null,'','/beans/')}catch{}
+====
+ if(location.hash)try{history.pushState(null,'',base)}catch{}
+>>>>
+
+Check the box again after synchronization, and send the link in the right language.
+<<<<
+$('#send').onclick=()=>{sync();if(!demo&&!job)G.send(location.origin+'/beans/you/#'+G.write(v),{info:I,box:B})}
+====
+$('#send').onclick=()=>{
+ sync()
+ if(!demo&&!job&&!full&&portable(v))G.send(location.origin+base+'you/#'+G.write(v),{info:I,box:B})
+}
+>>>>
+
+An English-speaking uncle and a Spanish-speaking niece should be able to put their slips in the same box.
+<<<<
+!/^\/beans(?:\/you)?\/?$/.test(u.pathname)
+====
+!/^\/(?:es\/)?beans(?:\/you)?\/?$/.test(u.pathname)
+>>>>
+
+A failed paste can also mean two conflicting versions of a slip. Don't tell the host that shortening the link will cure it.
+<<<<
+ if(!u)return set('#merged','the slips won’t fit in one link. keep both links and check the chat.')
+====
+ if(!u)return set('#merged','i can’t put these slips together. keep both links. the count is incomplete.')
+>>>>
+
+Tell the host when the combination succeeded locally but won't travel.
+<<<<
+ set('#merged','combined. send the new link.')
+====
+ set('#merged',full?$('#bad').textContent:portable(v)?'combined. send the new link.':$('#notice').textContent)
+>>>>
+
+The last check belongs in the count itself, too.
+<<<<
+ if(job||!v[7])return
+====
+ if(job||full||!v[7])return
+>>>>
+
+Distinguish an incomplete count from a complete one that won't fit in a message.
+<<<<
+the slips won’t fit in one link. keep both links and check the chat.|no caben todos los papelitos en un enlace. guarda los dos enlaces y revisa el chat.
+====
+i can’t put these slips together. keep both links. the count is incomplete.|no pude juntar estos papelitos. guarda los dos enlaces. faltan votos por contar.
+all these slips count here. they won’t fit in one link. keep this tab open.|aquí cuentan todos los papelitos. no caben en un solo enlace. deja abierta esta pestaña.
+>>>>
+
+Somebody who has folded a slip should be able to check their own number without seeing anyone else's.
+<<<<
+  if(signed&&!done)s+='\n'+v[6].map(g=>iso(g[1])).join(' · ')
+====
+  if(signed&&!done&&!full)s+='\n'+v[6].map(g=>iso(g[1])+(g[0]===mine?' ('+number(g[2])+')':'')).join(' · ')
+>>>>
+
+“Every slip in?” needs the names. The host who hasn't guessed currently gets only a number to check against the chat.
+<<<<
+ set('#check',slipCount());Q.showModal()
+====
+ set('#check',[slipCount(),...v[6].map(g=>iso(g[1]))].join('\n'));Q.showModal()
+>>>>
+
+A date opens each copy separately. Somebody who opens an old message at midnight needs to know that the other replies haven't arrived by magic.
+<<<<
+<p>open each reply here or paste it below. send the newest link back to the chat.</p>
+====
+<p>only the slips together here get counted. open each reply here or paste its link below. send the combined link back to the chat.</p>
+>>>>
+
+Make that distinction just as plain in Spanish.
+<<<<
+open each reply here or paste it below. send the newest link back to the chat.|abre aquí cada respuesta o pega el enlace abajo. manda al chat el enlace más reciente.
+====
+only the slips together here get counted. open each reply here or paste its link below. send the combined link back to the chat.|solo cuentan los papelitos que juntes aquí. abre cada respuesta o pega su enlace abajo. manda al chat el enlace con todos.
+>>>>
+
+At 320 and 200% text I got “button” on one line and its “s” on the next. Let the choices give up a column.
+<<<<
+#things,#jars{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+====
+#things,#jars{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(6rem,31%)),1fr))}
+>>>>
+
+At 844 by 390 the bottom halves of the turning and shaking buttons were below the screen. Leave them room under the jar.
+<<<<
+#glass{width:min(100%,77vh);width:min(100%,77dvh);margin:auto}
+====
+#glass{width:min(100%,max(220px,calc((100vh - 181px)*1.25)));width:min(100%,max(220px,calc((100dvh - 181px)*1.25)));margin:auto}
+>>>>
+
+The first fraction of a pinch jumps the jar 91 drawing units sideways. Ease it into the middle as the fingers spread.
+<<<<
+  if(z>1){c.translate(230,184);c.scale(z,z);c.translate(-139,-178-pan)}
+====
+  if(z>1){
+   let f=E((z-1)/.8)
+   c.translate(139+91*f,178+6*f);c.scale(z,z);c.translate(-139,-178-pan)
+  }
+>>>>
+
+The left arrow currently moves a bean at the front to the right. Make the arrows agree with the finger.
+<<<<
+$('#left').onclick=()=>{turn-=1/12;paint()}
+$('#right').onclick=()=>{turn+=1/12;paint()}
+====
+$('#left').onclick=()=>{turn+=1/12;paint()}
+$('#right').onclick=()=>{turn-=1/12;paint()}
+>>>>
+
+The paper label moves against the beans and hides the bottom rows through a whole revolution. Let the uncle turn it round to the back.
+<<<<
+ if(a.label&&!tip){
+  let x=sin(turn*T)*w*.27
+  at(x,h-21,-.04);rect('#49253099',-w*.72+2,-12,1.44*w,33,4);rect(cream,-w*.72,-14,w*1.44,33,4)
+  text(a.label,0,3,19,w*1.36,wine);pop()
+ }
+====
+ if(a.label&&!tip&&cos(turn*T)>.02){
+  let angle=-turn*T
+  at();c.beginPath();c.rect(-w,0,2*w,h);c.clip()
+  at(w*sin(angle),h-21,-.04,cos(angle),1)
+  rect('#49253099',-w*.72+2,-12,1.44*w,33,4);rect(cream,-w*.72,-14,w*1.44,33,4)
+  text(a.label,0,3,19,w*1.36,wine);pop();pop()
+ }
+>>>>
+
+Opening a second reply currently makes hundreds of pieces and several large canvases all over again. Reuse the same jar and release the old backing stores when the jar really changes.
+<<<<
+ a=pile(v);clear();render()
+====
+ if(a?.id===v[0]&&a.kind===v[1]&&a.jar===v[2])a.label=v[3]
+ else{
+  if(a)for(let b of a.bands)b.canvas.width=b.canvas.height=1
+  a=pile(v);a.id=v[0]
+ }
+ clear();render()
+>>>>
+
+Once the bottom faces us it covers the whole pile. An old phone can stop drawing up to 192 strips underneath it on every frame.
+<<<<
+ if(!empty){
+  at();c.beginPath();c.roundRect?c.roundRect(-w,0,2*w,h+4,11):c.rect(-w,0,2*w,h);c.clip()
+====
+ if(!empty&&tip<1){
+  at();c.beginPath();c.roundRect?c.roundRect(-w,0,2*w,h+4,11):c.rect(-w,0,2*w,h);c.clip()
+>>>>
+
+Keep track of the last frame actually painted during the count.
+<<<<
+ let last=now(),next=6.45,read=false
+====
+ let last=now(),next=6.45,read=false,painted=-1
+>>>>
+
+Thirty frames a second are plenty for the toad. Between unfolded slips the picture is completely still.
+<<<<
+  paint();raf=requestAnimationFrame(tick)
+====
+  if(sceneAt-painted>=1/30&&(painted<5.3||painted<lastFrame+.22)){
+   paint();painted=sceneAt
+  }
+  raf=requestAnimationFrame(tick)
+>>>>
+
+A second tab can currently shake the same jar again. Pick up the first tab's shake along with its slips.
+<<<<
+ if(demo||job||away||D.open||Q.open||G.reading())return
+====
+ if(demo||job||away||D.open||Q.open||G.reading())return
+ if(!shaken&&get(key()+'.shake')===true){shaken=true;tools()}
+>>>>
+
+Check at the tap, too, in case the other tab has just shaken it.
+<<<<
+ if(shaken||view||job)return
+====
+ if(!demo&&get(key()+'.shake')===true){shaken=true;tools();return}
+ if(shaken||view||job)return
+>>>>
+
+The error at the bottom of a long maker can be under the keyboard while the offending field is at the top. Give the field the message as well.
+<<<<
+function error(s,msg,x){set(s,msg);if(x)x.focus();else $(s).scrollIntoView({block:'nearest'})}
+====
+function error(s,msg,x){
+ set(s,msg)
+ if(!x)return $(s).scrollIntoView({block:'nearest'})
+ x.setCustomValidity(msg)
+ x.focus();x.reportValidity()
+ x.setCustomValidity('')
+}
+>>>>
+
+Give someone estimating by ear the same useful distinction as someone looking through the glass. The straight distance across the middle and the curved front row are quite different.
+<<<<
+ desc=()=>[label(v),jars[v[2]],fill('about as tall as a hand. roughly {w} across the middle, {h} up the glass. round all the way back.',{w:a.across,h:a.up}),'i put them in one at a time. somebody asked me the time. i leaned on the lid.'].join('\n'),
+====
+ desc=()=>[label(v),jars[v[2]],fill('round, filled to the shoulders. about {w} straight across the middle, {f} around the front half and {h} from bottom to top.',{w:round(2*a.R/96),f:round(a.bands[0].width/192),h:a.up}),'i put them in one at a time. somebody asked me the time. i leaned on the lid.'].join('\n'),
+>>>>
+
+Give the three estimates their own unmistakable directions in Spanish.
+<<<<
+about as tall as a hand. roughly {w} across the middle, {h} up the glass. round all the way back.|mide más o menos una mano de alto. a ojo, {w} de lado a lado en el centro y {h} de abajo arriba. el frasco es redondo.
+====
+round, filled to the shoulders. about {w} straight across the middle, {f} around the front half and {h} from bottom to top.|es redondo y está lleno hasta donde se angosta. a ojo, caben {w} en línea recta por el centro, {f} siguiendo la curva del frente y {h} de abajo arriba.
+>>>>
+
+Once the jar is upside down, its accessible description should give the answer now visible on the glass.
+<<<<
+ set('#answer',fill('the second count · {n}',{n:number(a.total)}))
+ $('#slips').replaceChildren();for(let p of report.rows)slip(p,report,false)
+====
+ set('#answer',fill('the second count · {n}',{n:number(a.total)}))
+ C.setAttribute('aria-label',$('#answer').textContent)
+ $('#slips').replaceChildren();for(let p of report.rows)slip(p,report,false)
+>>>>
+
+“Watch again” appears while the first count is still going. A thumb can restart it halfway through.
+<<<<
+ hide('#tools',view!==0);hide('#skip',!playing);hide('#result',view!==2)
+====
+ hide('#tools',view!==0);hide('#skip',!playing);hide('#result',view!==2)
+ hide('#again',playing)
+>>>>
+
+The arithmetic gets ties and the average right. The final picture still leaves one arbitrarily chosen person's slip in the toad's hand.
+<<<<
+  if(shown>0)receipt(report.rows[shown-1],report,E((t-lastFrame)/.22))
+====
+  if(shown>0&&(view===1||!report.group&&report.winners.length===1))receipt(report.rows[shown-1],report,E((t-lastFrame)/.22))
+>>>>
+
+The film currently omits everyone except the nearest, and a tie of thirty gets less than a fifth of a second per name. Give each slip time.
+<<<<
+const seconds=15
+let model
+====
+const seconds=15
+function lengthOf(r){
+ return max(seconds,9.55+.8*r.rows.length+(r.group?3:1.2*r.winners.length+1))
+}
+let model
+>>>>
+
+Unfold the actual slips in the same order as the page. When the average beats everybody, leave the toad with the average and no individual slip.
+<<<<
+ if(show){
+  let i=n-1
+  if(r.winners.length>1)i=n-r.winners.length+floor(clip(u/5.45,0,.9999)*r.winners.length)
+  at(0,58);receipt(r.rows[i],r,E(u/.37));pop()
+  let note=r.group?r.mean:r.winners.length>1?'a tie.':fill('the nearest gets {prize}.',{prize:prize(x)})
+  lines(note,230,501,27,414,cream,3)
+  if(r.group)text('nobody gets the prize.',230,542,25,416,gold)
+====
+ if(show){
+  let first=r.group?n:n-r.winners.length,lead=.8*first
+  if(u<lead){
+   let i=min(first-1,floor(u/.8))
+   at(0,58);receipt(r.rows[i],r,E((u-.8*i)/.16));pop()
+   text(fill('the second count · {n}',{n:number(m.total)}),230,507,33,414,gold)
+  }else if(r.group){
+   text(r.mean,230,481,30,414,cream)
+   text('nobody gets the prize.',230,529,25,416,gold)
+  }else{
+   let span=(lengthOf(r)-9.55-lead)/r.winners.length
+   let i=min(r.winners.length-1,floor((u-lead)/span))
+   at(0,58);receipt(r.winners[i],r,E((u-lead-i*span)/.16));pop()
+   lines(r.winners.length>1?'a tie.':fill('the nearest gets {prize}.',{prize:prize(x)}),230,501,27,414,cream,3)
+  }
+>>>>
+
+Give the encoder the new running time. The public sample still lasts fifteen seconds.
+<<<<
+let out=await lib.film({...spec,signal,seconds,bitrate:4400000,onProgress:progress,draw:(g,t)=>filmFrame(g,t,x,m,r)})
+====
+let out=await lib.film({...spec,signal,seconds:lengthOf(r),bitrate:4400000,onProgress:progress,draw:(g,t)=>filmFrame(g,t,x,m,r)})
+>>>>
+
+I forced the sound to fail. “Tap again to retry” turned it off instead, and the error took the place of the instructions for sending the slip.
+<<<<
+ if(muted||away||job)return
+ hush()
+ try{
+  G.loud(true)
+  let a=ac=new (window.AudioContext||window.webkitAudioContext)()
+  let fail=()=>{if(ac===a){hush();set('#notice','no sound this time. tap again to retry.')}}
+====
+ if(muted||away||job)return
+ hush()
+ function failed(){
+  hush();muted=true
+  press($('#sound'),false);set('#sound','retry sound')
+ }
+ try{
+  G.loud(true)
+  let a=ac=new (window.AudioContext||window.webkitAudioContext)()
+  let fail=()=>{if(ac===a)failed()}
+>>>>
+
+An audio clock that never advances needs the same retry as a rejected resume.
+<<<<
+  setTimeout(()=>{if(a.state!=='running')fail()},650);setTimeout(()=>{if(ac===a)hush()},1300)
+ }catch{hush();set('#notice','no sound this time. tap again to retry.')}
+====
+  setTimeout(()=>{if(a.state!=='running'||!a.currentTime)fail()},650);setTimeout(()=>{if(ac===a)hush()},1300)
+ }catch{failed()}
+>>>>
+
+Put the retry where the finger needs to go.
+<<<<
+no sound this time. tap again to retry.|esta vez no se oyó. toca otra vez para reintentar.
+====
+retry sound|reintentar
+>>>>
+
+On an iPhone the original tap can expire while the PNG is being made. Put the real picture on the page first, then give the share sheet a fresh tap. A browser inside a chat can keep the long-press route.
+<<<<
+  let blob=await new Promise(resolve=>b.toBlob(resolve))
+  if(x[0]!==v[0])return
+  if(!blob)throw 0
+  await save(new File([blob],'beans.png',{type:'image/png'}),questions[x[1]]+' '+desc())
+====
+  let blob=await new Promise(resolve=>b.toBlob(resolve))
+  b.width=b.height=1
+  if(m!==a||!match(x,v))return
+  if(!blob)throw 0
+  let f=new File([blob],'beans.png',{type:'image/png'}),alt=questions[x[1]]+' '+desc()
+  if(photo)URL.revokeObjectURL(photo)
+  let img=$('#photo')
+  img.alt=alt;img.src=photo=URL.createObjectURL(f);img.hidden=false
+  I.textContent='you can also press and hold the picture.'
+  if(navigator.canShare?.({files:[f]})){
+   let share=add(I,'button','send it or save it')
+   share.type='button';share.onclick=()=>save(f,alt)
+   share.focus({preventScroll:true});share.scrollIntoView({block:'nearest'})
+  }else if(matchMedia('(pointer:coarse)').matches)img.scrollIntoView({block:'nearest'})
+  else await save(f,alt)
+>>>>
+
+If a different jar arrived while the fonts were loading, its predecessor's canvases may already have been released.
+<<<<
+  await document.fonts?.ready
+  start(b.getContext('2d'),460,525)
+====
+  await document.fonts?.ready
+  if(m!==a||!match(x,v))return
+  start(b.getContext('2d'),460,525)
+>>>>
+
+The smallest guess currently gets a character reference. The million deserves a line of its own. Let the toad do all the work in both jokes.
+<<<<
+ g<10?['an optimist about everything else, i’m told.','you’ve left plenty of room for the label.']:
+ g>=10000?['you’ve seen the inside of my head.','i’ll need the big jar. and a ladder.']:
+ g>2*n?['saving me a second trip to the store.','you’ve counted the reflections too. thorough.']:
+ g<n*.5?['a very good count of the front.','i should have turned it round for you.']:
+ d< -50?['there’s a little crowd at the back.','a few more came in while i was out.']:
+====
+ g<10?['i could learn all their names.','i could give each one a chair.']:
+ g===1000000?['a million. i’d better tell my wife i’ll be late.','a million. i’ll start after lunch.']:
+ g>=10000?['i’ll need another pencil.','i’ll need the big jar. and a ladder.']:
+ g>2*n?['i may have to take the shelves out.','the reflections would like to be included.']:
+ g<n*.5?['there’s a whole meeting going on at the back.','the ones at the back have sent a note.']:
+ d< -50?['there’s a little crowd at the back.','the back row is standing on chairs.']:
+>>>>
+
+Keep the jokes on the toad's side of the counter in Mexican Spanish, too.
+<<<<
+an optimist about everything else, i’m told.|me dicen que para todo lo demás tienes mucha fe.
+you’ve left plenty of room for the label.|dejaste mucho espacio para la etiqueta.
+you’ve seen the inside of my head.|tú has visto lo que traigo en la cabeza.
+i’ll need the big jar. and a ladder.|voy a necesitar el frasco grande. y una escalera.
+saving me a second trip to the store.|así me ahorro otra vuelta a la tienda.
+you’ve counted the reflections too. thorough.|hasta contaste los reflejos. qué atención al detalle.
+a very good count of the front.|por delante, la cuenta te salió muy bien.
+i should have turned it round for you.|debí girar el frasco un poquito más.
+there’s a little crowd at the back.|al fondo se juntó bastante gente.
+a few more came in while i was out.|en lo que salí, llegó más gente.
+====
+i could learn all their names.|hasta me aprendería sus nombres.
+i could give each one a chair.|me alcanzan las sillas para todos.
+a million. i’d better tell my wife i’ll be late.|un millón. voy a avisar en casa que llego tarde.
+a million. i’ll start after lunch.|un millón. empiezo después de comer.
+i’ll need another pencil.|voy a necesitar otro lápiz.
+i’ll need the big jar. and a ladder.|voy a necesitar el frasco grande. y una escalera.
+i may have to take the shelves out.|a lo mejor tengo que quitar los estantes.
+the reflections would like to be included.|los reflejos también quieren entrar en la cuenta.
+there’s a whole meeting going on at the back.|allá atrás hay toda una junta.
+the ones at the back have sent a note.|los de atrás me mandaron un recado.
+there’s a little crowd at the back.|al fondo se juntó un montón.
+the back row is standing on chairs.|los de la última fila se subieron a las sillas.
+>>>>
+
+A toad has a particularly good way to count to five.
+<<<<
+ abs(d)<=5?['within a pawful.','i put my glasses on again.']:
+====
+ abs(d)<=5?['i can count the difference on one foot.','i put my glasses on again.']:
+>>>>
+
+Give him the same foot in Spanish.
+<<<<
+within a pawful.|por un puñadito.
+====
+i can count the difference on one foot.|la diferencia la cuento con los dedos de un pie.
+>>>>
+
+“Qué generosidad” can be a very sharp thing to say to a child who guessed high. Give the spare ones somewhere to go.
+<<<<
+ ['almost. you can put the lid back.','a generous count. i’ve made a note.']
+====
+ ['almost. you can put the lid back.','i’ll set a few places for guests.']
+>>>>
+
+Keep the little dinner party in Spanish.
+<<<<
+a generous count. i’ve made a note.|qué generosidad. tomo nota.
+====
+i’ll set a few places for guests.|voy a poner unos platos de más.
+>>>>
+
+“Me fío de ti” is understandable in Mexico. “Confío en ti” is what I'd put in this toad's mouth.
+<<<<
+the count and the slips are in the link. you’re on your honor.|el total y los papelitos van en el enlace. me fío de ti.
+====
+the count and the slips are in the link. you’re on your honor.|el total y los papelitos van en el enlace. confío en ti.
+>>>>
+
+Make the three jars read like three answers to the same question.
+<<<<
+the counter jar|de mostrador
+the tall jar|el alto
+the wide jar|el ancho
+====
+the counter jar|el del mostrador
+the tall jar|el alto
+the wide jar|el ancho
+>>>>
+
+“Debajo del frasco” sends me looking underneath the counter. The number is written on the glass.
+<<<<
+the second count is on the bottom.|el segundo resultado está debajo del frasco.
+====
+the second count is on the bottom.|anoté la segunda cuenta en la base.
+>>>>
+
+Let him read his own handwriting.
+<<<<
+that’s what it says on the bottom.|eso dice debajo del frasco.
+====
+that’s what it says on the bottom.|eso dice aquí, en la base.
+>>>>
+
+Keep the toad's satisfaction when the average wins. The English has the delicious sound of a clerk closing his ledger.
+<<<<
+the average came closest. nobody gets the prize. most satisfactory.|ganó el promedio. nadie se lleva el premio. qué gusto.
+====
+the average came closest. nobody gets the prize. most satisfactory.|ganó el promedio. nadie se lleva el premio. todo en orden.
+>>>>
+
+The Spanish picture description can give the sapo his bow tie instead of an unfamiliar “bata de tienda”.
+<<<<
+a toad in a shop coat stands under the words “how many beans?” beside a glass jar full of jelly beans.|un sapo con bata de tienda está bajo el letrero «¿cuántas gomitas?», junto a un frasco de vidrio lleno de gomitas.
+====
+a toad in a shop coat stands under the words “how many beans?” beside a glass jar full of jelly beans.|un sapo con bata y moño rojo está bajo el letrero «¿cuántas gomitas?», junto a un frasco de vidrio lleno de gomitas.
+>>>>

@@ -1,0 +1,530 @@
+<<<<
+two of them? i shall need another back.|¿dos? voy a necesitar otra espalda.
+====
+no, thank you|no, gracias
+leave it with me. no reply needed.|yo me encargo. no hace falta responder.
+look again|volver
+this link stops here. newer links won’t change it.|este enlace llega hasta aquí. los nuevos no lo cambian.
+the oldest notes stay in the previous link. all the changes come along.|las notas más antiguas se quedan en el enlace anterior. el jarrón conserva todos los cambios.
+another tab changed this visit. your choices here will last until you reload.|la visita cambió en otra pestaña. lo que elijas aquí durará hasta que recargues la página.
+>>>>
+<<<<
+ if(preview&&next==='write')say=L('give it a name first. this one belongs to the sample.')
+ if(preview&&next==='write')show('#forward',false)
+====
+ if(!preview&&!busy&&!end&&next!=='rest'){
+  button(lid?'#controls':'#after',L('no, thank you'),()=>{
+   hush();batch=null;lift=sit=0;$('#forward').reset();resetErrors();ui('rest')
+  })
+ }
+ if(next==='rest'){
+  tag='';say=L('leave it with me. no reply needed.')
+  after('look again',()=>ui('lid'))
+ }
+ if(!preview&&r&&(lid||next==='decide'))tag+='\n'+L('this link stops here. newer links won’t change it.')
+ if(pack&&x[5]>v[5])say+='\n'+L('the oldest notes stay in the previous link. all the changes come along.')
+ if(preview&&next==='write')say=L('give it a name first. this one belongs to the sample.')
+ if(preview&&next==='write')show('#forward',false)
+>>>>
+<<<<
+  if(stage==='lid'||stage==='opening'||place<0)delivery(v[1],alterations(v),lift)
+====
+  if(stage==='lid'||stage==='rest'||stage==='opening'||place<0)delivery(v[1],alterations(v),lift)
+>>>>
+<<<<
+ if(ending())desc+=' '+L('the armadillo sits down at last.')
+ C.setAttribute('aria-label',stage==='lid'?L('an armadillo in a back brace brings a crate to the door.'):desc)
+====
+ if(stage==='kept')desc+=' '+L('the armadillo sits down at last.')
+ C.setAttribute('aria-label',['lid','rest','opening'].includes(stage)?L('an armadillo in a back brace brings a crate to the door.'):desc)
+>>>>
+<<<<
+ show('#history',list.children.length>0&&!['opening','sitting'].includes(stage))
+ show('#picture',!preview)
+====
+ show('#history',list.children.length>0&&!['opening','sitting','rest'].includes(stage))
+ show('#picture',!preview&&(stage==='lid'||stage==='packed'||stage==='kept'))
+>>>>
+<<<<
+you’re keeping it, aren’t you.|te lo vas a quedar, ¿verdad?
+====
+i measured the door twice.|medí la puerta dos veces.
+>>>>
+<<<<
+   caption=L('you’re keeping it, aren’t you.')
+====
+   caption=L('i measured the door twice.')
+>>>>
+<<<<
+you’re keeping it, aren’t you. you look like somebody who’d keep it.|te lo vas a quedar, ¿verdad? tienes cara de que te lo vas a quedar.
+====
+it looked smaller outside.|afuera se veía más chico.
+>>>>
+<<<<
+  say=choosing?L('you’re keeping it, aren’t you. you look like somebody who’d keep it.'):L('do one thing to it. it stays.')
+====
+  say=choosing?L('it looked smaller outside.'):L('do one thing to it. it stays.')
+>>>>
+<<<<
+<p>anyone with the link can read the card. this phone remembers when a delivery arrived and your choices. nothing goes to us.</p>
+<p>pass the same vase twice and there are two of them. please don’t tell him.</p>
+====
+<p>anyone with the link can read the card. this browser tries to remember when you opened it and what you chose.</p>
+<p>if two people open the same link, each can take the vase home. the cards go their separate ways.</p>
+>>>>
+<<<<
+anyone with the link can read the card. this phone remembers when a delivery arrived and your choices. nothing goes to us.|quien tenga el enlace puede leer la tarjeta. este teléfono recuerda cuándo llegó el jarrón y qué elegiste. a nosotros no nos llega nada.
+pass the same vase twice and there are two of them. please don’t tell him.|si pasas el mismo jarrón dos veces, ya hay dos. por favor, no se lo digas.
+====
+anyone with the link can read the card. this browser tries to remember when you opened it and what you chose.|quien tenga el enlace puede leer la tarjeta. este navegador intenta recordar cuándo la abriste y qué elegiste.
+if two people open the same link, each can take the vase home. the cards go their separate ways.|si dos personas abren el mismo enlace, cada una puede llevarse el jarrón a casa. cada tarjeta sigue su camino.
+>>>>
+<<<<
+ let url=route+G.write(batch)
+ if(!ending()){sent=true;remember()}
+ G.send(url,{info:I,box:B})
+====
+ G.send(route+G.write(batch),{info:I,box:B})
+>>>>
+<<<<
+  say=L('one name. i can manage one.')
+  if(sent)say=L('two of them? i shall need another back.')
+  after('go back',()=>ui('decide'))
+ }else if(pack){
+  say=sent?L('two of them? i shall need another back.'):L('i’ll leave my coat on.')
+====
+  say=L('one name. i can manage one.')
+  after('go back',()=>ui('decide'))
+ }else if(pack){
+  say=L('i’ll leave my coat on.')
+>>>>
+<<<<
+ kept=null,sent=false,here,trial,lift=0,sit=0,drag,anim,raf,localOnly=false
+const elapsed=()=>max(0,min(4294967295,stamp()-began)),
+ key=()=> 'vase.1.'+v[1]+'.'+v[3],
+ current=()=>batch||v,ending=()=>!!current()[8],
+ feature=s=>features[design(s).f]
+function remember(){
+ if(!incoming||v[8])return
+ try{localStorage.setItem(key(),JSON.stringify([began,place,thing,kept,sent]))}
+ catch{localOnly=true}
+}
+function restore(){
+ began=stamp();place=thing=-1;kept=null;sent=false;localOnly=false
+ if(v[8])return
+ if(!incoming)return
+ try{
+  let raw=localStorage.getItem(key())
+  if(raw&&raw.length<=120){
+   let [t,p,k,d,m]=JSON.parse(raw)
+   if(int(t,stamp())&&t>0&&Number.isInteger(p)&&Number.isInteger(k)&&int(p+1,6)&&int(k+1,8)&&typeof m==='boolean'&&(d===null||int(d,4294967295)&&p>=0&&k>=0)){
+    began=t;place=p;thing=k;kept=d;sent=m
+   }
+  }
+ }catch{localOnly=true}
+ remember()
+}
+====
+ kept=null,saved,here,trial,lift=0,sit=0,drag,anim,raf,localOnly=false
+const elapsed=()=>max(0,min(4294967295,stamp()-began)),
+ key=()=> 'vase.1.'+v[1]+'.'+v[3],
+ current=()=>batch||v,ending=()=>!!current()[8],
+ feature=s=>features[design(s).f]
+function temporary(other=false){
+ localOnly=true
+ set('#bad',L(other?'another tab changed this visit. your choices here will last until you reload.':'this browser can only remember this visit in this tab.'))
+}
+function remember(){
+ if(!incoming||v[8]||localOnly)return
+ try{
+  if(localStorage.getItem(key())!==saved)return temporary(true)
+  let next=JSON.stringify([began,place,thing,kept,false])
+  localStorage.setItem(key(),next);saved=next
+ }catch{temporary()}
+}
+function restore(){
+ began=stamp();place=thing=-1;kept=null;localOnly=false;saved=null
+ if(v[8]||!incoming)return
+ try{
+  saved=localStorage.getItem(key())
+  if(saved&&saved.length<=120){
+   let row=JSON.parse(saved)
+   if(Array.isArray(row)&&row.length===5){
+    let [t,p,k,d,m]=row
+    if(int(t,stamp())&&t>0&&int(p,5)&&Number.isInteger(k)&&int(k+1,8)&&typeof m==='boolean'&&
+       (d===null||int(d,4294967295)&&k>=0)){
+     began=t;place=p;thing=k;kept=d;return
+    }
+    if(int(t,stamp())&&t>0&&p===-1&&k===-1&&d===null){began=t;return}
+   }
+  }
+ }catch{if(saved===null)return temporary()}
+ remember()
+}
+>>>>
+<<<<
+ v=x;preview=example;incoming=delivery;restore();batch=null;lift=sit=0
+ $('#forward').reset();resetErrors();set('#bad','')
+ if(localOnly)set('#bad',L('this browser can only remember this visit in this tab.'))
+====
+ $('#forward').reset();resetErrors();set('#bad','')
+ v=x;preview=example;incoming=delivery;restore();batch=null;lift=sit=0
+>>>>
+<<<<
+ present(x,false,false)
+====
+ present(x,false,true)
+>>>>
+<<<<
+   return present(x,false,/\/you\/?$/.test(location.pathname))
+====
+   return present(x,false,true)
+>>>>
+<<<<
+ Array.isArray(rows)&&rows.length<=12&&(!n||rows.length===12)&&rows.every(r=>Array.isArray(r)&&r.length===5&&
+ word(r[0],12)&&choice(r[1],r[2],r[3])&&word(r[4],60))&&
+ (end===null||Array.isArray(end)&&end.length===3&&choice(...end))
+}
+// Reserve room for short future visits, longer durations and the final label.
+function fits(x){
+ let rows=x[7].map(([who,p,k,t,why])=>[who,p,k,4294967295,why])
+ while(rows.length<12)rows.push(['x',0,0,4294967295,'x'])
+ return G.write([...x.slice(0,7),rows,[5,7,4294967295]]).length<=4080
+}
+====
+ Array.isArray(rows)&&rows.length<=12&&(!n||rows.length>0)&&rows.every(r=>Array.isArray(r)&&r.length===5&&
+ word(r[0],12)&&choice(r[1],r[2],r[3])&&word(r[4],60))&&
+ (end===null||Array.isArray(end)&&end.length===3&&choice(...end))
+}
+function fits(x){
+ return G.write(x).length<=4056&&G.write([...x.slice(0,8),[5,7,4294967295]]).length<=4096
+}
+>>>>
+<<<<
+ if(rows.length>12){n++;a[rows.shift()[2]]++}
+ let x=[1,v[1],v[2],id(),to,n,a,rows,null]
+ if(!valid(x)||!fits(x))return warn('#reason','#error','the card is nearly full. try a shorter reason or a nickname.')
+====
+ let x=[1,v[1],v[2],id(),to,n,a,rows,null]
+ while(rows.length>1&&(rows.length>12||!fits(x))){
+  a[rows.shift()[2]]++;x[5]++
+ }
+ if(!valid(x)||!fits(x))return warn('#reason','#error','the card is nearly full. try a shorter reason or a nickname.')
+>>>>
+<<<<
+and one other, who is doing well.|y una persona más, que está bien.
+and {n} others, who are doing well.|y {n} más, que están bien.
+====
+one earlier visit. the change is still here.|una visita anterior. el cambio sigue aquí.
+{n} earlier visits. the changes are still here.|{n} visitas anteriores. los cambios siguen aquí.
+>>>>
+<<<<
+ return x[5]?L(x[5]===1?'and one other, who is doing well.':'and {n} others, who are doing well.',{n:spoken(x[5])}):''
+====
+ return x[5]?L(x[5]===1?'one earlier visit. the change is still here.':'{n} earlier visits. the changes are still here.',{n:spoken(x[5])}):''
+>>>>
+<<<<
+ list.replaceChildren();set('#older',earlier(x))
+====
+ list.start=x[5]+1;list.replaceChildren();set('#older',earlier(x))
+>>>>
+<<<<
+li::marker{color:var(--wine)}
+====
+#card[start]{list-style-position:inside;padding-inline-start:0}
+li::marker{color:var(--wine)}
+>>>>
+<<<<
+<p id="say" role="status" aria-atomic="true"></p>
+<div id="controls"></div>
+====
+<p id="say" role="status" aria-atomic="true" tabindex="-1"></p>
+<div id="controls" role="group" aria-labelledby="tag"></div>
+>>>>
+<<<<
+ if(top){$('h1').focus({preventScroll:true});window.scrollTo(0,0)}
+ if(next==='write'&&!preview)$('#to').focus()
+====
+ if(next==='write'&&!preview){$('#to').focus();return}
+ if(top){
+  let target=lid||busy?$('h1'):pack?$('#send'):$('#say')
+  target.focus({preventScroll:true})
+  window.scrollTo(0,0)
+  if(!lid&&!busy){
+   let action=pack||end?$('#send'):$('#controls button')||$('#after button')||target
+   action.scrollIntoView({block:'nearest'})
+  }
+ }
+>>>>
+<<<<
+ if(x<161||y<92||y>351)return
+====
+ if(x<191||x>523||y<123||y>385)return
+>>>>
+<<<<
+ if(x>=0&&x<=540&&y>=0&&y<=432&&(d.y-y>=31||Math.hypot(x-d.x,y-d.y)<14))openLid()
+ else{lift=0;draw()}
+}
+C.onpointercancel=C.onlostpointercapture=e=>{
+ if(e.pointerId===drag?.id){release();lift=0;draw()}
+}
+====
+ let up=d.y-y,side=abs(x-d.x)
+ if(x>=0&&x<=540&&y<=432&&((up>=31&&up>=side)||(y>=0&&Math.hypot(side,up)<14)))openLid()
+ else{lift=0;draw()}
+}
+function cancelLift(){
+ if(!drag)return
+ release();lift=0;draw()
+}
+C.onpointercancel=C.onlostpointercapture=e=>{
+ if(e.pointerId===drag?.id)cancelLift()
+}
+addEventListener('blur',cancelLift)
+>>>>
+<<<<
+calm.onchange=()=>{cancelAnimationFrame(raf);if(anim)tick();else draw()}
+====
+ calm.onchange=()=>{cancelLift();cancelAnimationFrame(raf);if(anim)tick();else draw()}
+>>>>
+<<<<
+ #art.lid{width:min(100%,42svh)}
+====
+ #art.lid,#art.opening{width:min(100%,42svh)}
+>>>>
+<<<<
+ C.classList.toggle('lid',lid)
+====
+ C.classList.toggle('lid',lid);C.classList.toggle('opening',next==='opening')
+>>>>
+<<<<
+ requestAnimationFrame(()=>a.scrollIntoView({block:'center'}))
+====
+ requestAnimationFrame(()=>{
+  if(document.activeElement!==a)return
+  if(!D.contains(a)){a.scrollIntoView({block:'center'});return}
+  let field=a.getBoundingClientRect(),box=D.getBoundingClientRect()
+  let bottom=p.getBoundingClientRect().bottom
+  if(bottom-field.top<=box.height-16&&bottom>box.bottom-8)
+   D.scrollTop+=bottom-box.bottom+8
+ })
+>>>>
+<<<<
+<button type="button" id="roll">try another</button>
+====
+<button type="button" id="roll">try another</button>
+<p id="motif" role="status" aria-atomic="true"></p>
+>>>>
+<<<<
+$('#roll').onclick=()=>{trial=seed();shop()}
+$('#start').onclick=$('#new').onclick=()=>{
+ if(anim||away||job)return
+ hush();trial=seed();$('#make').reset();resetErrors();shop()
+====
+$('#roll').onclick=()=>{
+ let old=feature(trial)
+ do{trial=seed()}while(feature(trial)===old)
+ shop();set('#motif',$('#shop').getAttribute('aria-label'))
+}
+$('#start').onclick=$('#new').onclick=()=>{
+ if(anim||away||job||D.open)return
+ cancelLift()
+ set('#motif',''); hush();trial=seed();$('#make').reset();resetErrors();shop()
+>>>>
+<<<<
+a name, up to 12 letters.|un nombre de hasta 12 letras.
+====
+a name or nickname, up to 12 letters.|un nombre o apodo de hasta 12 letras.
+>>>>
+<<<<
+ let s=clean($('#name').value),a=clean($('#first').value)
+ if(!word(s,24))return warn('#name','#mistake','a name for the vase, up to 24 letters.')
+ if(!word(a,12))return warn('#first','#mistake','a name, up to 12 letters.')
+====
+ let s=clean($('#name').value.normalize()),a=clean($('#first').value.normalize())
+ if(!word(s,24))return warn('#name','#mistake','a name for the vase, up to 24 letters.')
+ if(!word(a,12))return warn('#first','#mistake','a name or nickname, up to 12 letters.')
+>>>>
+<<<<
+ let to=clean($('#to').value),why=clean($('#reason').value)
+ if(!word(to,12))return warn('#to','#error','a name, up to 12 letters.')
+====
+ let to=clean($('#to').value.normalize()),why=clean($('#reason').value.normalize())
+ if(!word(to,12))return warn('#to','#error','a name or nickname, up to 12 letters.')
+>>>>
+<<<<
+ c.direction=G.way(s);c.textAlign='center';c.textBaseline='middle';c.fillStyle=f
+ c.font=serif?'italic '+n+'px Georgia,serif':'600 '+n+'px Jost,system-ui,sans-serif'
+ c.fillText(s,x,y,w)
+}
+function block(s,x,y,n,w,cols,count,f=paper){
+ let a=G.fold(s,cols,count)
+====
+ c.direction=s.includes('\u2068')?'ltr':G.way(s);c.textAlign='center';c.textBaseline='middle';c.fillStyle=f
+ c.font=serif?'italic '+n+'px Georgia,serif':'600 '+n+'px Jost,system-ui,sans-serif'
+ c.fillText(s,x,y,w)
+}
+function folded(s,width,count){
+ let inside=false
+ return G.fold(s,width,count).map(row=>{
+  let start=inside?'\u2068':''
+  for(let ch of row){
+   if(ch==='\u2068')inside=true
+   if(ch==='\u2069')inside=false
+  }
+  return start+row+(inside?'\u2069':'')
+ })
+}
+function block(s,x,y,n,w,cols,count,f=paper){
+ let a=folded(s,cols,count)
+>>>>
+<<<<
+  for(let r of G.fold(s,floor((serif?42:37)/zoom),7)){
+====
+  for(let r of folded(s,floor((serif?42:37)/zoom),7)){
+>>>>
+<<<<
+  txt(title,0,1,31,269,ink,true);pop()
+====
+  c.font='italic 31px Georgia,serif'
+  if(c.measureText(title).width<=295)txt(title,0,1,31,269,ink,true)
+  else{
+   let chars=G.letters(title),mid=Math.ceil(chars.length/2),cut=mid
+   for(let j=0;j<=floor(mid/3);j++){
+    if(chars[mid-j]===' '){cut=mid-j;break}
+    if(chars[mid+j]===' '){cut=mid+j;break}
+   }
+   txt(chars.slice(0,cut).join(''),0,-12,22,269,ink,true)
+   txt(chars.slice(cut).join('').trim(),0,14,22,269,ink,true)
+  }
+  pop()
+>>>>
+<<<<
+  path('#ed6171','-13 0H12V27Q14 40 -23 40Q-45 34 -31 22L-14 18Z',ink,3)
+====
+  path(['#ed6171','#5281d9','#e99b28'][j],'-13 0H12V27Q14 40 -23 40Q-45 34 -31 22L-14 18Z',ink,3)
+>>>>
+<<<<
+ glow(x,141,232,'#ffed9e5a')
+====
+ glow(x,141,232,'#ffed9e5a')
+ if(end){
+  rect('#3a1c30aa',0,0,540,432)
+  glow(x,y,190,'#ffba5c51')
+ }
+>>>>
+<<<<
+ if(end){
+  rect('#3a1c30aa',0,0,540,432)
+  glow(x,y,190,'#ffba5c51')
+  pot(s,a,x,y,z,k===5)
+  if(k===4){let belt=(x+158)+' 74L'+(x-128)+' 352';line(ink,belt,30);line('#65707c',belt,17)}
+  porter(122,394,1.03,seat)
+====
+ if(end){
+  porter(122,394,1.03,seat)
+>>>>
+<<<<
+    pot(a[1],t<10.95?before:after,270,257,1.26)
+====
+    pot(a[1],t<10.95?before:after,270,257,after[4]>=3?1.14:1.26)
+>>>>
+<<<<
+  a.resume().catch(fail)
+====
+  a.onstatechange=()=>{
+   if(ac===a&&(a.state==='interrupted'||a.state==='closed'))fail()
+  }
+  a.resume().catch(fail)
+>>>>
+<<<<
+<div class="row"><button id="send" class="primary">send it</button><button id="film">as a video</button></div>
+====
+<div class="row"><button id="send" class="primary" aria-describedby="tag say">send it</button><button id="film">as a video</button></div>
+<p id="filmNote" role="status"></p>
+>>>>
+<<<<
+ printFile=clipFile=null;I.replaceChildren();B.hidden=true;B.value=''
+====
+ set('#filmNote',''); printFile=clipFile=null;I.replaceChildren();B.hidden=true;B.value=''
+>>>>
+<<<<
+ if(file.type==='video/mp4')I.textContent=L('nothing saved? open this page in your browser.')
+====
+ if(file.type==='video/mp4')set('#filmNote',L('nothing saved? open this page in your browser.'))
+>>>>
+<<<<
+ if(video&&plan===undefined){I.textContent=L('one moment, then try again.');return}
+====
+ if(video&&plan===undefined){set('#filmNote',L('one moment, then try again.'));return}
+>>>>
+<<<<
+ let x=current(),b=video?F:P,busy=job=new AbortController(),signal=busy.signal,
+====
+ cancelLift()
+ let x=current(),b=video?F:P,busy=job=new AbortController(),signal=busy.signal,
+>>>>
+<<<<
+   if(!plan)throw 0
+====
+  set('#filmNote','')
+  if(!plan)throw 0
+  await fonts
+  if(signal.aborted)return
+>>>>
+<<<<
+   I.textContent=sound?'':L('silent video')
+====
+  set('#filmNote',sound?'':L('silent video'))
+>>>>
+<<<<
+ }catch{if(!signal.aborted)set(video?'#status':'#notice',L(video?'no video this time. try the link.':'no picture this time. try the link.'))}
+====
+ }catch{if(!signal.aborted)set(video?'#filmNote':'#notice',L(video?'no video this time. try the link.':'no picture this time. try the link.'))}
+>>>>
+<<<<
+ if(clipFile){clipFile=null;F.textContent=L('as a video')}
+====
+ if(clipFile){clipFile=null;set('#filmNote','');F.textContent=L('as a video')}
+>>>>
+<<<<
+   img.alt=feature(x[1])+' · '+cardText(x);img.src=photo=URL.createObjectURL(blob);img.hidden=false
+====
+  img.alt=L('a three-footed vase with {feature}.',{feature:feature(x[1])});img.src=photo=URL.createObjectURL(blob);img.hidden=false
+>>>>
+<<<<
+who gets it? · 12 letters|para quién · 12 letras
+why? · 60 letters|por qué · 60 letras
+====
+who gets it? · 12 letters|¿para quién? · 12 letras
+why? · 60 letters|¿por qué? · 60 letras
+>>>>
+<<<<
+museum print|imprimir
+====
+museum print|lámina
+>>>>
+<<<<
+send or save|enviar
+====
+send or save|compartir
+>>>>
+<<<<
+i’ve dusted around it.|ya le quité el polvo a la repisa. alrededor.
+i can still see the feet.|todavía se le ven las patas.
+it hums along.|ya aprendió a zumbar.
+====
+i’ve dusted around it.|ya quité el polvo. debajo no.
+i can still see the feet.|todavía se le ven las patas.
+it hums along.|hace dúo con el refri.
+>>>>
+<<<<
+yours now.|ya es tuyo.
+====
+just visiting.|de visita.
+>>>>
+<<<<
+ txt(L('yours now.'),0,3,81,380,wine,true);pop()
+====
+ txt(L('just visiting.'),0,3,81,380,wine,true);pop()
+>>>>

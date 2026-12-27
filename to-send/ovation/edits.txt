@@ -1,0 +1,162 @@
+1. The crowd takes 43 MB before the curtain moves. Save 13 MB and keep the front rows sharp.
+<<<<
+h=Math.ceil(30+d*3),a=tile(480,h*6,1.5)
+====
+h=2*Math.ceil(15+d*1.5),a=tile(480,h*6,d<12?1:1.5)
+>>>>
+<<<<
+c.drawImage(p,0,h*m*1.5,720,h*1.5,
+====
+c.drawImage(p,0,p.height*m/6,p.width,p.height/6,
+>>>>
+
+2. Peeking between the curtains shows a blank wall. Let them catch the audience sitting down.
+<<<<
+if(u){
+====
+if(u||live&&peek){
+>>>>
+<<<<
+if(!u){
+====
+if(!u&&!(live&&peek)){
+>>>>
+
+3. VoiceOver gets the bow instruction and misses what everybody's cheering for.
+<<<<
+<div id="hint" role="status"></div>
+====
+<div id="hint" role="status"></div>
+<div id="words" role="status"></div>
+>>>>
+<<<<
+#hint{top:15%;background:#241020}
+====
+#hint{top:15%;background:#241020}
+#words{position:fixed;inset:0 auto auto 0;clip-path:inset(100%);pointer-events:none}
+>>>>
+<<<<
+Y.textContent='pull down to bow'
+====
+Y.textContent='pull down to bow'
+$('#words').textContent=[v[1],v[0],v[2]].filter(Boolean).join('. ')
+>>>>
+<<<<
+Y.textContent=''
+try{
+v=G.read()
+====
+$('#words').textContent=Y.textContent=''
+try{
+v=G.read()
+>>>>
+
+4. An upward swipe earns a bow, and a sideways swipe opens the sign.
+<<<<
+let y=e.clientY-drag.clientY
+drag=null
+if(e.type!='pointerup'){peek=0;return show()}
+if(start&&!B.hidden&&(near||abs(y)<22))read()
+else act()
+====
+let y=e.clientY-drag.clientY,x=e.clientX-drag.clientX
+drag=null
+if(e.type!='pointerup'){peek=0;return show()}
+if(!start)return act()
+if(B.hidden)return show()
+if(Math.hypot(y,x)<22)read()
+else if(y>21&&y>abs(x))act()
+else show()
+>>>>
+
+5. A few quick bows can push the applause past full volume.
+<<<<
+gain.gain.value=1+min(5,bows)*.14
+====
+gain.gain.value=.8+min(5,bows)*.06
+>>>>
+<<<<
+if(near)return read()
+====
+if(bows&&now()-start-when<.35)return show()
+if(near)read()
+>>>>
+
+6. The slow claps land between beats. Bring the hands and the sound together, including after unmuting.
+<<<<
+(a+(n?.42:0)+.06*r)%.6
+====
+((live?a+(n?.45:.3):t)-.06*r)%.6
+>>>>
+<<<<
+if(mute)hush();else if(start)play(3)
+====
+if(mute)hush();else if(start)resume()
+}
+function resume(){
+let t=now()-start-(bows?when-2.85:0)
+play(t<12?t:9+t%3)
+>>>>
+
+7. If they just watch, the words stay tiny. Let the person in the balcony bring the sign right up to them once.
+<<<<
+function show(){
+====
+let seen
+function show(){
+>>>>
+<<<<
+if((t>6||near)&&Y.textContent)
+====
+if(start&&!seen&&!drag&&(still||t>max(8,when+2.5)))return read()
+if((t>6||near)&&Y.textContent)
+>>>>
+<<<<
+near=!near;B.textContent
+====
+seen=true;near=!near;B.textContent
+>>>>
+<<<<
+near=tilting=false
+====
+seen=near=tilting=false
+>>>>
+
+8. Start writing during the reveal and the show finishes behind the form.
+<<<<
+M.onclick=()=>{hush();fresh();
+====
+let paused
+M.onclick=()=>{paused=start?now()-start:0;hush();fresh();
+>>>>
+<<<<
+$('#back').onclick=()=>D.close()
+D.onclose=()=>{if(start)play(min(9,now()-start));show()}
+====
+$('#back').onclick=()=>{D.close();back()}
+D.onclose=back
+function back(){
+if(start&&paused!=null){start=now()-paused;paused=null;resume()}
+last=now();show()
+}
+>>>>
+
+9. A few very long emoji sequences can make a link the other phone refuses.
+<<<<
+G.send(location.origin+'/ovation/you/#'+G.write(value()),{info,box})
+====
+let a=value()
+if(a.join('').length>3060)return info.textContent='a little shorter, please'
+let s=G.write(a)
+if(s.length>4095)return info.textContent='a little shorter, please'
+G.send(location.origin+'/ovation/you/#'+s,{info,box})
+>>>>
+
+10. If sharing the movie fails, offer the download. Cancel still means cancel.
+<<<<
+try{await navigator.share({files:[file]})}catch{}
+return
+====
+try{return await navigator.share({files:[file]})}
+catch(e){if(e.name=='AbortError')return}
+>>>>

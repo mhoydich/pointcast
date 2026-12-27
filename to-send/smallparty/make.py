@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('smallparty','smallparty','A very small party for somebody who is staying in: working the night shift on New Year\'s Eve, or ill, or happy at home. They pull a cord, the lamp goes out, a mirror ball the size of an orange comes down, a banner opens with what was written, and three guests and a cat make the music. On the last night of the year it counts down to their real midnight; any other night they can make it midnight themselves. Nothing flashes, the lights glide',
+ 'A very small party in a dark living room: a mirror ball, a cat at a record player, and a plant, a kettle and a lamp in paper hats. The banner says happy new year, night shift, and the clock is counting down from two.',
+ {'':('a very small party','for somebody who’s staying in. there’s a mirror ball, and the cat’s the dj.'),'you/':('there’s a party at your place','a very small one. pull the cord.')})

@@ -1,0 +1,368 @@
+<<<<
+function period(x,date){
+ if(urgent(x))return 0
+ let [y,m,d]=x[4].split('-').map(Number),n=age(x,date)
+ let month=Date.UTC(y,m,min(d,new Date(Date.UTC(y,m+1,0)).getUTCDate()))/86400000
+ return serial(date)>=month?5:n>=14?4:n>=7?3:n>=3?2:n>=1?1:0
+====
+function anniversary(x,months){
+ let [y,m,d]=x[4].split('-').map(Number)
+ let target=m-1+months,last=new Date(Date.UTC(y,target+1,0)).getUTCDate()
+ return Date.UTC(y,target,min(d,last))/86400000-serial(x[4])
+}
+function period(x,date){
+ if(urgent(x))return 0
+ let n=age(x,date)
+ return n>=anniversary(x,1)?5:n>=14?4:n>=7?3:n>=3?2:n>=1?1:0
+>>>>
+<<<<
+ if(s===3&&n%3===1)return mugLines[k]
+ let a=sayings[s]
+ return a[(k+max(0,n-[0,1,3,7,14,30][s]))%a.length]
+====
+ if(s===3&&(n-7)%4===0)return mugLines[k]
+ if(s===5&&n===anniversary(x,12))return 'a year today. we put a candle in the toast.'
+ let a=sayings[s],start=s===5?anniversary(x,1):[0,1,3,7,14][s]
+ return a[(k+max(0,n-start))%a.length]
+>>>>
+<<<<
+function valid(x){
+====
+const plausible=s=>dateOK(s)&&serial(s)<=serial(today())+2
+function valid(x){
+>>>>
+<<<<
+ return Array.isArray(x)&&x.length===7&&x[0]===1&&Number.isInteger(x[1])&&x[1]>=0&&x[1]<=36&&
+ (x[1]===36?word(x[2],36):x[2]==='')&&optional(x[3],24)&&dateOK(x[4])&&
+====
+ return Array.isArray(x)&&x[0]===1&&Number.isInteger(x[1])&&x[1]>=0&&x[1]<=36&&
+ (x.length===7||((x[7]===0||x[7]===1)&&(x.length===8||x.length===9&&x[5]===1&&plausible(x[8])&&serial(x[8])+2>=serial(x[4]))))&&
+ (x[1]===36?word(x[2],36):x[2]==='')&&optional(x[3],24)&&plausible(x[4])&&
+>>>>
+<<<<
+<div id="picks" class="shelf"></div>
+====
+<div id="picks" class="shelf"></div>
+<label id="tone"><input type="checkbox" id="plain">just a note, no story</label>
+>>>>
+<<<<
+.find button{margin-top:4px;padding:6px 9px}
+====
+.find button{margin-top:4px;padding:6px 9px}
+#tone{display:flex;align-items:center;gap:9px;min-height:46px;cursor:pointer}
+#plain{width:22px;height:22px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--green)}
+>>>>
+<<<<
+ critical=k=>k===13||k>=28&&k<=34,
+ urgent=x=>critical(x[1])||x[1]===36&&important.test(norm(x[2]).replace(/\b(lentes|gafas|anteojos) de sol\b/g,'')),
+====
+ critical=k=>k===13||k>=28&&k<=34,
+ essential=x=>critical(x[1])||x[1]===36&&(/약|دواء|nebuliz|nebulis/u.test(x[2].toLowerCase())||important.test(norm(x[2]).replace(/\b(lentes|gafas|anteojos) de sol\b/g,''))),
+ urgent=x=>essential(x)||x[7]===1||x[1]===36&&x[7]!==0,
+>>>>
+<<<<
+function entry(){
+ let s=clean(W.value),i=selected??(bag?36:exact.get(norm(s))??36)
+ return [1,i,i===36?s:'',clean(N.value),Y.value,0,'']
+====
+const plainBox=$('#plain')
+let preference=null,follow=true
+plainBox.onchange=()=>{preference=plainBox.checked;update()}
+function entry(){
+ let s=clean(W.value),i=selected??(bag?36:items.indexOf(s.toLowerCase()))
+ if(i<0)i=36
+ let x=[1,i,i===36?s:'',clean(N.value),Y.value,0,'']
+ x.push(+(essential(x)||(preference??(i===36))))
+ return x
+>>>>
+<<<<
+ if(x[1]===36&&!word(x[2],36))return [W,'write up to 36 letters on the tag.']
+====
+ if(!clean(W.value))return [W,'choose an item or write its name.']
+ if(x[1]===36&&!word(x[2],36))return [W,'write up to 36 letters on the tag.']
+>>>>
+<<<<
+ if(!W.value){selected=0;bag=false}
+ else selected=null
+====
+ if(!W.value)bag=false
+ selected=null
+ if(preference===false)preference=null
+>>>>
+<<<<
+  if(i===36&&!tagged){W.value='';W.placeholder=items[36];bag=true;selected=null;W.focus()}
+  else if(tagged){selected=null;bag=true}
+  else{selected=i;W.value=items[i];bag=false}
+  update();picks();if(i===36&&!tagged)set('#error','')
+====
+  if(preference===false&&!tagged)preference=null
+  if(i===36){
+   if(!tagged&&selected!==null)W.value=''
+   W.placeholder=items[36];bag=true;selected=null
+   if(!tagged)W.focus()
+  }else{selected=i;W.value=items[i];bag=false}
+  update();picks()
+>>>>
+<<<<
+ forget();set('#error',err?err[1]:'')
+ if(err){
+  if(check)err[0].focus()
+====
+ forget()
+ for(let field of [W,N,Y]){
+  field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby')
+ }
+ let report=err&&(check||err[0]!==W||clean(W.value))
+ set('#error',report?err[1]:'')
+ if(report){
+  err[0].setAttribute('aria-invalid','true')
+  err[0].setAttribute('aria-describedby','error')
+ }
+ if(err){
+  if(check)err[0].focus()
+>>>>
+<<<<
+ hide('#hint',!!source||plain);hide('#note',!!source)
+ hide('aside',plain);hide('#sound',plain)
+====
+ plainBox.checked=plain;hide('#tone',essential(x))
+ hide('#hint',!!source||plain);hide('#note',!!source?.[5])
+ hide('#keep',plain);hide('#post',essential(x))
+ hide('aside',plain);hide('#sound',plain)
+>>>>
+<<<<
+ let x=[...source.slice(0,5),r,when]
+====
+ let x=[...source.slice(0,5),r,when,+urgent(source)]
+ if(r===1)x.push(today())
+>>>>
+<<<<
+ if(r)return [replies[r],x[6]?iso(x[6]):'',urgent(x)?'':endings[r]].filter(Boolean).join('\n')
+====
+ if(r){
+  let reply=r===3&&urgent(x)?'keep it':replies[r]
+  let written=x[8]?fill('written on {date}',{date:stamp(x[8])}):''
+  return [reply,written,x[6]?iso(x[6]):'',urgent(x)||written?'':endings[r]].filter(Boolean).join('\n')
+ }
+>>>>
+<<<<
+function display(x){
+====
+const stamp=s=>new Date(s+'T12:00Z').toLocaleDateString(es?'es-MX':'en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
+function display(x){
+>>>>
+<<<<
+ set('#left',source?fill('left here on {date}',{date:new Date(x[4]+'T12:00Z').toLocaleDateString(es?'es-MX':'en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})}):'')
+ set('h1',r?'a reply':title)
+====
+ set('#left',source?fill('left here on {date}',{date:stamp(x[4])}):'')
+ set('h1',r?'a reply':source||plain?'is this yours?':title)
+>>>>
+<<<<
+ urgentLine='this one looks like they’d want it today.',
+====
+ urgentLine='let’s work out how to get it back to you.',
+>>>>
+<<<<
+ card(g,x,period(x,date),age(x,date),2.2,x[5]?'a reply':title)
+====
+ card(g,x,period(x,date),age(x,date),2.2,x[5]?'a reply':'is this yours?')
+>>>>
+<<<<
+ if(urgent(x))return card(g,x,0,0,t,title)
+====
+ if(urgent(x))return card(g,x,0,0,0,'is this yours?')
+>>>>
+<<<<
+function door(k,str,t,r){
+====
+function door(k,str,t,r,plain){
+>>>>
+<<<<
+ bird(430,345,.94,t,r===4?E(t/1.2):0,.35)
+ guest(k,188,188,1.13,t,0,str)
+====
+ bird(430,345,.94,plain?0:t,!plain&&r===4?E(t/1.2):0,.35)
+ if(plain){
+  if(k===13)k=34
+  at(188,255-fit[k][1]*1.1,0,1.1);object(k,str);pop()
+ }else guest(k,188,188,1.13,t,0,str)
+>>>>
+<<<<
+ if(urgent(x)||r===4||!r&&!s)door(k,str,t,r)
+====
+ if(urgent(x)||r===4||!r&&!s)door(k,str,t,r,urgent(x))
+>>>>
+<<<<
+ if(elapsed<5.4&&!calm.matches)raf=requestAnimationFrame(tick)
+====
+ if(elapsed<5.4&&!calm.matches&&!urgent(data))raf=requestAnimationFrame(tick)
+>>>>
+<<<<
+ C.setAttribute('aria-label',[name(x),plain||!r?stages[s]:endings[r],r===4?'':keeper].join(' '))
+====
+ let view=plain?'on a chair beside a magpie.':!r?stages[s]:['','beside a little suitcase.','beside a parcel tied with a bow.','on the sofa under three hearts.',stages[0]][r]
+ C.setAttribute('aria-label',[iso(name(x)),view,plain?'':keeper].filter(Boolean).join(' '))
+>>>>
+<<<<
+ set('#tag',tag(x));set('#caption',caption(x,s,n))
+====
+ $('#story').setAttribute('aria-live',source?'polite':'off')
+ set('#tag',tag(x));set('#caption',caption(x,s,n))
+>>>>
+<<<<
+$('#big').onclick=()=>G.bigger([tag(data),$('#left').textContent,C.getAttribute('aria-label'),$('#caption').textContent].join('\n\n'))
+====
+function reading(){
+ return [tag(data),$('#left').textContent,$('#caption').textContent].filter(Boolean).join('\n\n')
+}
+$('#big').onclick=()=>{rollover();G.bigger(reading())}
+>>>>
+<<<<
+ if(ac)hush()
+ restart()
+====
+ if($('#bigger[open]'))set('#giftWords',reading())
+ if(ac)hush()
+ restart()
+>>>>
+<<<<
+function forget(){
+ I.replaceChildren();B.hidden=true;B.value='';file=photo=null
+ F.textContent=video;set('#save',picture)
+ if(url)URL.revokeObjectURL(url)
+====
+function forget(){
+ I.replaceChildren();B.hidden=true;B.value='';file=null
+ F.textContent=video;clearPicture()
+}
+function clearPicture(){
+ photo=null;set('#save',picture)
+ if(url)URL.revokeObjectURL(url)
+>>>>
+<<<<
+ if(day!==date&&!job){
+  if(!source){Y.max=day;update()}
+  else{let x=data;forget();display(x)}
+ }
+====
+ if(!source)Y.max=day
+ if(day!==date&&!job){
+  clearPicture()
+  if(!source&&follow){
+   Y.value=day
+   if(selected===0&&!clean(W.value))display([1,0,'','',day,0,''])
+   else update()
+  }else display(data)
+ }
+>>>>
+<<<<
+Y.oninput=()=>update()
+Y.onchange=()=>update()
+====
+Y.oninput=Y.onchange=()=>{follow=false;update()}
+>>>>
+<<<<
+ if(source||job)return false
+ let x=entry(),err=issue(x)
+====
+ if(source||job)return false
+ if(follow){
+  Y.max=Y.value=today()
+  if(clean(W.value)||clean(N.value))follow=false
+ }
+ let x=entry(),err=issue(x)
+>>>>
+<<<<
+  W.value=N.value='';Y.max=Y.value=today();selected=0;bag=false
+====
+  preference=null;follow=true
+  W.value=N.value='';Y.max=Y.value=today();selected=0;bag=false
+>>>>
+<<<<
+  if(x!==data||job)return
+====
+  if(x!==data||d!==date||d!==today()||job)return
+>>>>
+<<<<
+#picks{grid-template-columns:repeat(4,minmax(0,1fr))}
+====
+#picks{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.4rem),1fr))}
+>>>>
+<<<<
+@media(max-width:359px){#picks{grid-template-columns:repeat(2,minmax(0,1fr))}.find
+====
+@media(max-width:359px){.find
+>>>>
+<<<<
+#answers{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px}
+====
+#answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.4rem),1fr));gap:8px}
+>>>>
+<<<<
+#store{scroll-padding-top:5rem}
+====
+#pickup .row{position:static}
+#store{scroll-padding-top:5rem}
+@media(max-height:460px),(max-width:359px){
+ #store .row{position:static}
+ #store{scroll-padding-top:12px}
+}
+>>>>
+<<<<
+<label>when? · 40 letters<input id="date" dir="auto" placeholder="thursday after lunch" autocomplete="off"></label>
+====
+<label>when? · 40 letters<input id="date" dir="auto" placeholder="thursday after lunch" autocomplete="off" aria-describedby="oops"></label>
+>>>>
+<<<<
+$('#coming').onclick=()=>{set('#oops','');P.showModal();$('#date').focus()}
+====
+$('#date').oninput=()=>set('#oops','')
+$('#coming').onclick=()=>{
+ set('#oops','');P.style.removeProperty('--vh');P.style.removeProperty('--vt')
+ P.showModal();P.scrollTop=0;$('#date').focus()
+}
+>>>>
+<<<<
+  a.resume().catch(fail)
+====
+  a.onstatechange=()=>{if(a.state==='interrupted'||a.state==='closed')fail()}
+  a.resume().catch(fail)
+>>>>
+<<<<
+  let m=await support
+  if(!urgent(x))try{score=track(x);if((await m.canFilm({...spec,sound:score})).ok)sound=score}catch{}
+  await document.fonts?.ready
+====
+  let cancelled=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
+  let wait=p=>Promise.race([p,cancelled])
+  let m=await wait(support)
+  if(signal.aborted)return
+  if(!urgent(x))try{
+   score=track(x)
+   if((await wait(m.canFilm({...spec,sound:score})))?.ok)sound=score
+  }catch{}
+  await wait(document.fonts?.ready)
+>>>>
+<<<<
+  if(!sound&&!(await m.canFilm({...spec,sound:false})).ok)throw 0
+====
+  if(!sound&&!(await wait(m.canFilm({...spec,sound:false})))?.ok)throw 0
+>>>>
+<<<<
+ if(!word(s,40)){set('#oops','write the day in up to 40 letters.');$('#date').focus();return}
+====
+ if(!word(s,40)){set('#oops','say when in up to 40 letters.');$('#date').focus();return}
+>>>>
+<<<<
+ write('you left',1,-33,73,247,wine,true,700)
+ write('this here.',0,48,79,328,wine,true,700);pop()
+====
+ write('is this',1,-33,73,247,wine,true,700)
+ write('yours?',0,48,79,328,wine,true,700);pop()
+>>>>
+<<<<
+  "it’s fine. it asked about you once.",
+====
+  "it’s fine. it got the chair. i’m standing.",
+>>>>

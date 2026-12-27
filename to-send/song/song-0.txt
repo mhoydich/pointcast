@@ -1,0 +1,312 @@
+// Room for a Wish · Astra for PointCast
+;(()=>{
+'use strict'
+const {sin,cos,exp,min,max,round,tanh,PI}=Math,P=PI*2,
+cuts=Array.from({length:16},(_,i)=>2*i),
+cap=x=>max(0,min(1,x)),ease=x=>cap(x)**2*(3-2*cap(x))
+function song(rate=48000){
+const R=48000,N=34*R,L=new Float32Array(N),H=new Float32Array(N),
+hz=n=>293.664768*2**(n/12)
+let seed=20261231
+function rand(){return (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296}
+function put(t,d,g,p,fn){
+let a=round(t*R),b=min((t<28?28*R:N)-a,round(d*R)),l=g*(1-p),r=g*(1+p)
+for(let i=0;i<b;i++){
+let v=fn(i/R)*min(1,i/22,(b-i)/190)
+L[a+i]+=l*v;H[a+i]+=r*v
+}
+}
+function ring(t,f,g,d,p=0,b=0){
+let h=exp(-5/(d*R)),w=P*f/R
+if(b)return put(t,d,g,p,x=>exp(-5*x/d)*sin(P*f*x+b*(1-exp(-90*x))))
+let a=2*h*cos(w),y=-sin(w)/h,z=0
+put(t,d,g,p,()=>{let q=a*z-h*h*y;y=z;z=q;return y})
+}
+function dust(t,d,g,p=0,k=.5,h=.07,a=.001){
+let l=0,r=0,s=1,f=exp(-4/(R*d))
+put(t,d,g,p,x=>{
+l+=k*(rand()*2-1-l);r+=h*(l-r)
+return (l-r)*(x<a?x/a:s*=f)
+})
+}
+function chime(t,f,g,d,p){
+ring(t,f,g,d,p)
+ring(t,f*2.012,g*.37,d*.64,-p)
+ring(t,f*3.93,g*.16,d*.28,p)
+}
+const notes={}
+function note(t,n,d,g,p=0){
+let w=P*hz(n),id=n+":"+d,s=notes[id]
+if(!s){
+s=notes[id]=new Float32Array(round((d+.19)*R))
+for(let i=0;i<s.length;i++){
+let x=i/R
+let a=w*x+.035*sin(32*x)+.13*(1-exp(-110*x))
+s[i]=cap(x*225)*exp(-1.45*x-28*max(0,x-d))*
+(sin(a)+.37*sin(2*a+.42)*exp(-4*x)+.23*sin(3*a)*exp(-8*x)+.16*sin(a*5.02)*exp(-24*x))
+}}
+let i=0
+put(t,d+.19,g,p,()=>s[i++])
+}
+function gift(j,t,f,i){
+let g=i?.62:1,p=i%2?.32:-.32
+switch(j){
+case 0:
+for(let x of [0,.008,.026]){
+dust(t+x,.028,.41*g,p,.9,.18)
+ring(t+x,f*(1.6+rand()*3),.1*g,.047,p)
+}
+break
+case 1:
+dust(t,i?.14:.48,.26*g,p,.72,.26,i?.006:.062)
+if(!i)for(let k=0;k<114;k++)
+dust(t+rand()*1.91,.006+rand()*.028,.12+rand()*.17,rand()-.5,.94,.29)
+break
+case 2:
+chime(t,f*3,.142*g,1.32,p)
+ring(t+.009,f*3.019,.107*g,1.08,-p)
+ring(t,f*6.8,.058*g,.32,p)
+break
+case 3:
+for(let k=0;k<4;k++){
+let u=t+k*.043,z=t%2*.54-.5+k*.04
+ring(u,f*(4+k%2),.111*g,.148,z)
+dust(u,.07,.206*g,z,.51,.19)
+}
+break
+case 4:
+ring(t,f*2,.146*g,.64,p)
+ring(t,f*4.85,.048*g,.35,-p)
+dust(t,.28,.26*g,p,.26,.13,.049)
+if(!i)for(let k=0;k<3;k++){
+let a=t+.12+k*.5
+dust(a,.355,.26,k%2?.5:-.5,.21,.083,.114)
+ring(a+.24,f*3,.069,.34,.4)
+}
+break
+case 5:
+for(let x of [0,.036,.08])dust(t+x,.187,.28*g,p+x,.8,.36,.019)
+break
+case 6:
+ring(t,f/2,.34*g,.14,p,3)
+dust(t,.08,.39*g,p)
+dust(t+.054,.039,.51*g,-p,.85)
+ring(t+.054,f*1.5,.1*g,.1,-p)
+break
+case 7:
+for(let x of [0,.038]){
+ring(t+x,f*3,.215*g,.126,x?p:-p)
+ring(t+x,f*6.32,.077*g,.062,p);dust(t+x,.026,.22*g,p,.67,.22)
+}
+break
+case 8:
+dust(t,.128,.59*g,p,.71,.05)
+ring(t,f*.5,.33*g,.128,0,5)
+dust(t+.014,.056,.24*g,-p)
+break
+case 9:
+for(let k=0;k<16;k++){
+let u=t+k*.009
+dust(u,.023,.282*g,p,.86,.4)
+ring(u,f*4*(1+.05*sin(k*.5)),.037*g,.027,p)
+}
+break
+case 10:
+for(let k=0;k<13;k++){
+let u=t+k*k*.00096
+dust(u,.024,.36*g,p,.79,.1)
+ring(u,f*(1+rand()*4),.092*g,.026,rand()-.5)
+}
+break
+case 11:
+chime(t,f*2,.146*g,1.25,p)
+ring(t,f*7.13,.044,.19,-p)
+break
+case 12:
+if(!i)for(let [x,m] of [[0,1],[.38,.52],[.76,.25]]){
+let u=t+x
+dust(u,1.16,2.31*m,x-.34,.021,.003,.025)
+ring(u,73.42,.32*m,.91,0,6)
+dust(u,.27,.53*m,x-.34,.31,.06)
+for(let k=0;k<21;k++)dust(u+.11+rand()*.43,.043,.178*m,rand()-.5,.42,.11)
+}
+}
+}
+const A=[4,7,9,7,12,7],B=[5,9,7,4,2],
+tune=[A,B,[4,7,9,7,12,14],[12,9,7,4,0],
+[9,12,14,12,16,14],[11,14,12,9,7],[9,12,14,12,16,19],[17,16,14,12,11,7]],
+chords=[[0,4,7,9],[-5,2,5,9],[-3,0,4,7],[-5,0,4,7],
+[-5,0,4,9],[-5,-1,4,7],[-3,0,4,7],[-7,-1,2,5]],
+bass=[0,-7,-3,-7,5,-5,-3,-5]
+function low(t,n,d,g){
+put(t,d,g,0,x=>{
+let a=P*hz(n)*x+.22*(1-exp(-80*x))
+return cap(x*170)*cap((d-x)*14)*exp(-1.7*x)*(sin(a)+.55*sin(2*a)+.29*sin(3*a)+.15*sin(4*a))
+})
+}
+function air(t,n,d,g,p){
+let w=hz(n)*P
+put(t,d,g,p,x=>cap(x*7)*cap((d-x)*3)*(sin(w*x+.15*sin(29*x))+.51*sin(w*1.003*x)+.22*sin(w*2*x)))
+}
+function foot(t,g){
+put(t,.32,g,0,x=>exp(-15*x)*sin(P*55*x+11*(1-exp(-72*x))))
+}
+for(let j=0;j<14;j++){
+let t=cuts[j],m=j>=8&&j<12?j-4:j%4,
+a=j==13?[5,9,7,4,2,-1]:j==7?[12,9,7,4,2]:tune[m],
+ch=j==13||j==7?chords[7]:chords[m],root=(j==13||j==7?-5:bass[m])-12
+if(root>-10)root-=12
+a.forEach((n,i)=>{
+let u=t+[0,.375,.5,.875,1,1.75][i],d=[.28,.085,.26,.09,a.length==6?.61:.82,.17][i],
+g=[.38,.269,.335,.274,.41,.29][i]
+note(u,n,d,g)
+gift(j,u,hz(n),i)
+if(j>=6)note(u+.008,n-12,d,g*.235,.3)
+if(j>=8&&j!=11&&j!=12)chime(u,hz(n)*2,.063,.74,-.32)
+})
+if(j==3)for(let k=0;k<7;k++){
+let u=t+1.46+.063*k,p=.14+k*.08
+ring(u,hz([19,21,24][k%3]),.096,.17,p)
+dust(u,.058,.24,p,.45,.14)
+}
+if(j==5)dust(t+1.45,.48,.38,.34,.64,.29,.147)
+if(j==7)for(let k=0;k<3;k++)gift(7,t+1.5+.162*k,hz([7,9,12][k]),0)
+if(j==9)for(let x of [1.38,1.69])gift(9,t+x,440,0)
+if(j==11)for(let k=0;k<4;k++)
+chime(t+1.25+k*.125,hz([14,16,19,23][k]),.131,.68,.44)
+if(j==13)for(let k=0;k<60;k++){
+let u=t+k/30+.005*sin(k*2.2),p=.48*sin(k*.42),f=hz(ch[k%4])
+ring(u,f*(k%2?6:4),k%5?.068:.135,.035,p,2)
+dust(u,.031,.225,p,.95,.14)
+ring(u+.009,f*2,.075,.029,-p)
+}
+if(j>=1){
+low(t,root,.78,.27)
+low(t+1,root+7,.39,.205)
+if(j>=4)low(t+1.5,root+12,.21,.195)
+if(j>=8&&j<13)low(t+.785,root+12,.135,.164)
+}
+if(j>=2)for(let x of [.265,.765,1.265,1.765]){
+ch.forEach((n,i)=>note(t+x+i*.005,n-12,.096,j<5?.057:.081,i%2?.56:-.56))
+}
+if(j>=4){
+for(let x of j<8?[0,1]:[0,.5,1,1.5])foot(t+x,.29)
+for(let x of [.5,1.5]){
+dust(t+x,.147,.26,.13,.66)
+ring(t+x,196,.151,.115,0,5)
+}
+}
+if(j>=6)for(let i=0;i<8;i++)dust(t+i*.25,.076,i%2?.14:.06,-.39,.9,.47)
+if(j>=7)ch.forEach((n,i)=>air(t,n-12,2,.062,i%2?.54:-.54))
+if(j>=9)for(let i=0;i<8;i++)ring(t+i*.25,hz(ch[i%4]+12),.055,.284,i%2?.6:-.6)
+}
+for(let p of [-.5,.5]){
+dust(28,2,.009,p,.058,.003,.31)
+dust(29,.94,.104,p,.194,.073,.196)
+dust(29.21,.62,.082,p,.121,.046,.128)
+}
+foot(30,.4)
+for(let [i,n] of [-24,-12,-5,0,4,7,9,14,16,19,24].entries()){
+let p=i<2?0:i%2?.46:-.46,t=30+i*.004
+ring(t,hz(n),i<2?.291:.108,3.84,p)
+air(t,n,3.76,i<2?.061:.036,-p)
+if(i>2)chime(t,hz(n)*2,.049,2.56,p)
+}
+note(30,12,1.85,.49)
+chime(30,1174.659,.194,3.99,-.14)
+for(let i=0;i<1000;i++){
+let t=30+rand()**1.35*.37,p=rand()*1.58-.79,d=.22+rand()*.26
+for(let j=0;j<7;j++){
+let u=t+j*d+rand()*.051
+dust(u,.056,.072*(1-j*.094),p,.44,.153)
+}
+}
+for(let i=0;i<18;i++){
+let p=rand()*1.35-.675,b=30+rand()*.27,d=.29+rand()*.11
+for(let j=0;j<8;j++){
+let u=b+j*d+rand()*.046,g=(i<4?.49:.225)*(1-j*.108)
+dust(u,.034,g,p,.83,.18)
+dust(u+.007,.097,g*.96,p,.52,.166)
+dust(u+.028,.168,g*.37,-p,.33,.09)
+ring(u+.002,780+rand()*430,g*.55,.024,p)
+ring(u+.009,1220+rand()*760,g*.32,.027,p)
+}
+}
+for(let k=0;k<6;k++)for(let i=0;i<24;i++){
+let u=30+.5*k+.042*rand(),p=rand()-.5,g=.116*(1-.118*k)
+dust(u,.117,g,p,.61,.16)
+ring(u,936+rand()*380,g,.032,p)
+}
+for(let [d,g] of [[.019,.108],[.033,.095],[.053,.099],[.087,.124],[.136,.092],[.241,.082]]){
+let b=round(R*d)
+for(let i=b;i<N;i++){
+if(i>=28*R&&i<30*R+b)continue
+L[i]+=H[i-b]*g;H[i]+=L[i-b]*g
+}
+}
+for(let i=0;i<N;i++){
+let t=i/R,g=.782*(t<28?cap((28-t)*62):t<30?cap((30-t)*8):(.74+.26*ease((t-30)/1.4))*cap((34-t)*1.4))
+L[i]=.819*tanh(L[i]*g)
+H[i]=.819*tanh(H[i]*g)
+}
+if(rate<R){
+let f=rate/R,w=Math.ceil(6/f),h=[],sum=0
+for(let i=-w;i<=w;i++){
+let x=i*PI,k=(i?sin(x*f)/x:f)*(.5+.5*cos(x/w))
+h.push(k);sum+=k
+}
+for(let a of [L,H]){
+let b=a.slice()
+for(let n=0;n<N;n++){
+let s=0
+for(let j=max(0,w-n);j<min(h.length,N+w-n);j++)s+=h[j]*b[n+j-w]
+a[n]=s/sum
+}
+}
+}
+let out=new AudioBuffer({numberOfChannels:2,length:34*rate,sampleRate:rate})
+for(let j=0;j<2;j++){
+let a=j?H:L,b=out.getChannelData(j)
+if(rate==R)b.set(a)
+else for(let i=0;i<b.length;i++){
+let x=i*R/rate,k=x|0
+b[i]=a[k]+((a[k+1]||0)-a[k])*(x-k)
+}
+}
+return out
+}
+function endcard(c,t,w,h){
+c.save()
+c.setTransform(1,0,0,1,0,0)
+c.globalCompositeOperation='source-over';c.shadowColor='transparent';c.filter='none'
+c.globalAlpha=.83+.15*ease(t/.48)
+c.fillStyle='#141b2c';c.fillRect(0,0,w,h)
+let s=min(w/1080,h/870),a=ease(t/.32)
+c.translate(w/2,h*.48);c.scale(s,s)
+c.direction='ltr';c.textAlign='center';c.textBaseline='middle'
+c.fillStyle='#fff8e8';c.globalAlpha=.4+.6*a
+c.font='300 155px Jost,sans-serif'
+c.fillText("who's it for?",0,22*(1-a),914)
+c.font='300 69px Jost,sans-serif'
+c.globalAlpha=ease((t-.16)/.36)
+c.fillText('pointcast.xyz/hi',0,160,910)
+let u=ease(t/.86)
+c.strokeStyle='#ffda92'
+c.lineWidth=2.8
+c.globalAlpha=sin(u*PI)*.72
+c.beginPath()
+for(let x=max(0,u-.51);x<=u;x+=.005)c.lineTo(-370*(1-x),-202-103*sin(x*PI))
+c.stroke()
+c.globalAlpha=1
+c.translate(-370*(1-u),-202-103*sin(u*PI))
+c.rotate((u-1)*PI+.08*sin(t*5))
+c.fillStyle='#ffda92'
+let r=47+7*sin(t*6)
+c.beginPath()
+for(let i=0;i<4;i++){
+c.lineTo(0,-r);c.quadraticCurveTo(2,-3,r,0);c.rotate(PI/2)
+}
+c.fill();c.restore()
+}
+window.SONG={song,endcard,cuts}
+})()

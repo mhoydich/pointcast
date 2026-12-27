@@ -1,0 +1,437 @@
+I dragged a heart off the top of the table in touch Chromium at 390 × 844, 320 × 568 and 844 × 390. All three times it went into the box and disappeared from the reply. Letting go outside the picture should cancel the move.
+<<<<
+ let {p,d,start,top,moved}=drag,[x,y]=point(e);drag=null
+====
+ let {p,d,start,top,moved}=drag,[x,y]=point(e);drag=null
+ if(x<0||x>400||y<0||y>440||away||G.reading()){draw();return}
+ moved=moved||hypot(x-start,y-top)*C.getBoundingClientRect().width/400>9
+>>>>
+
+On the little phone four pixels of thumb wobble count as a drag. Measure that allowance in screen pixels, independently of the size of the drawing.
+<<<<
+ if(hypot(drag.start-x,drag.top-y)>6)drag.moved=true
+====
+ if(hypot(drag.start-x,drag.top-y)*C.getBoundingClientRect().width/400>9)drag.moved=true
+>>>>
+
+The box catches hearts dropped well to either side of it. When the table is crowded that costs you the heart you were trying to put at the top.
+<<<<
+ if(y<59&&abs(x-200)<77)return awayWith(p)
+====
+ if(y<59&&abs(x-200)<45)return awayWith(p)
+>>>>
+
+I put everything away and tapped the empty table. Chromium threw “Reduce of empty array with no initial value”. There’s nothing to pick up there.
+<<<<
+ if(job||drag||!e.isPrimary||e.button!==0||mode==='shop'||mode==='pour')return
+====
+ if(job||away||G.reading()||drag||!e.isPrimary||e.button!==0||mode==='shop'||mode==='pour'||mode==='play'&&!pieces.length)return
+>>>>
+
+A webview that refuses pointer capture leaves drag set forever. The next finger can’t get in.
+<<<<
+ drag={id:e.pointerId,p,start:x,top:y,x,y,d:x<p?.x?-1:1};C.setPointerCapture(e.pointerId)
+====
+ drag={id:e.pointerId,p,start:x,top:y,x,y,d:x<p?.x?-1:1}
+ try{C.setPointerCapture(e.pointerId)}catch{drag=null}
+>>>>
+
+Tapping the words joins a broken heart. Tapping the actual heart does nothing visible, because it’s already selected. Let either tap do the same job. Keep the lovely business of pushing the halves together.
+<<<<
+ if(!moved){if(p.broken){pick=p;refresh();return}return select(p)}
+====
+ if(!moved)return select(p)
+>>>>
+
+The person who sends just one heart currently sends somebody a broken heart. That’s quite a message to receive before you’ve seen the words. Let a single one land whole, and keep the blank out of the accident.
+<<<<
+ if(crack<0)crack=0
+ pieces=data[2].map((h,i)=>Object.assign(piece(h),{
+  broken:i===crack,down:i!==crack&&(data[2].length<5?i===(crack?0:1):i%3===1&&i<data[2].length-1),
+====
+ if(crack<0)crack=data[2].findIndex(h=>h.length>1)
+ if(data[2].length===1)crack=-1
+ pieces=data[2].map((h,i)=>Object.assign(piece(h),{
+  broken:i===crack,down:data[2].length>1&&i!==crack&&(data[2].length<5?i===(crack?0:1):i%3===1&&i<data[2].length-1),
+>>>>
+
+The real limit is nine hearts on the table. I made a perfectly legal twelve-word heart and was told to put one away before splitting it, even though it was the only one. Let the spare words fall into the box. I tested splitting twelve and putting all twelve back together.
+<<<<
+ if(pieces.length-1+tokens.length>9)return set('change',L('that makes more than nine. put one away first.'))
+ let parts=tokens.map(s=>Object.assign(piece([p.h[0],s]),{parent:p}))
+ pieces.splice(pieces.indexOf(p),1,...parts);pick=parts[0];settle();play(2);refresh('words')
+====
+ let parts=tokens.map(s=>Object.assign(piece([p.h[0],s]),{parent:p}))
+ let rest=parts.splice(10-pieces.length)
+ stored.push(...rest)
+ pieces.splice(pieces.indexOf(p),1,...parts);pick=parts[0];settle();play(2);refresh('words')
+ if(rest.length)set('change',L('the table’s full. the other words are in the box.'))
+>>>>
+
+Tell people where those words went. “Boca abajo” distinguishes the back of a sweet from upside-down writing. “En blanco” is the same expression they’ve already learned at the press.
+<<<<
+blank|vacío
+broken|roto
+face down|al revés
+====
+blank|en blanco
+broken|en dos mitades
+face down|boca abajo
+the table’s full. the other words are in the box.|la mesa está llena. las demás palabras están en la caja.
+>>>>
+
+I tried a box I’d just made, unpacked it and sent it. The link had the names reversed and announced that a box had come back. The sender ought to be able to try the arrangement and send exactly that arrangement to the original recipient.
+<<<<
+ if(!D.open)return ready()?[data[1],data[0],pieces.map(p=>p.h),1]:null
+====
+ if(!D.open){
+  if(!ready())return null
+  let hearts=pieces.map(p=>p.h)
+  return trial?[data[0],data[1],hearts,0]:[data[1],data[0],hearts,1]
+ }
+>>>>
+
+Give the sender the right button in that preview.
+<<<<
+  post.hidden=!ready();set('send',L('send it back'))
+====
+  post.hidden=!ready();set('send',L(trial?'send it':'send it back'))
+>>>>
+
+“Edit box” on the sample opens a completely empty press. That’s a new box.
+<<<<
+ $('#make').hidden=m==='pour'||shop;set('make',L(trial?'edit box':'make your box'))
+====
+ $('#make').hidden=m==='pour'||shop;set('make',L(trial&&data!==sample?'edit box':'make your box'))
+>>>>
+
+The instructions currently offer to split the selected blank because another heart has two words. They also tell somebody trying their own box to send it back. Describe the job actually available.
+<<<<
+ set('say',L(line)+(p?'\n'+L(ready()&&pieces.some(q=>!q.writable&&/\s/.test(print(q.h)))?'tap a heart to split its words or put it away.':'tap a heart or its words. drag to put them in order.'):''))
+====
+ if(ready()&&trial&&!pieces.some(q=>q.h.length===1))line='send just the hearts on the table.'
+ set('say',L(line)+(p?'\n'+L(ready()&&!p.writable&&!p.parent&&/\s/.test(print(p.h))?'tap a heart to split its words or put it away.':'tap a heart or its words. drag to put them in order.'):''))
+>>>>
+
+The words below the table are buttons, but they can’t be dragged. Say where to drag. Give the Spanish blank to the reader without making writing on it an obligation.
+<<<<
+tap a heart or its words. drag to put them in order.|toca un corazón o su texto. arrástralos para cambiar el orden.
+one’s blank. it’s yours to write.|hay uno en blanco. ese lo escribes tú.
+tap a heart to split its words or put it away.|toca un corazón para separar las palabras o guardarlo.
+====
+tap a heart or its words. drag to put them in order.|toca un corazón o su texto. arrastra los corazones en la mesa para ordenarlos.
+one’s blank. it’s yours to write.|hay uno en blanco. puedes escribir en él.
+tap a heart to split its words or put it away.|puedes separar las palabras de este corazón o guardarlo.
+send just the hearts on the table.|envía solo los corazones que dejes en la mesa.
+>>>>
+
+In English too, distinguish tapping the words from dragging the sweets. Change the lookup and its dictionary key together.
+<<<<
+'tap a heart or its words. drag to put them in order.'
+====
+'tap a heart or its words. drag the hearts on the table to put them in order.'
+>>>>
+
+Keep that English key in step with the Spanish.
+<<<<
+tap a heart or its words. drag to put them in order.|toca un corazón o su texto. arrastra los corazones en la mesa para ordenarlos.
+====
+tap a heart or its words. drag the hearts on the table to put them in order.|toca un corazón o su texto. arrastra los corazones en la mesa para ordenarlos.
+>>>>
+
+I wrote ONE, packed it, wrote TWO, then tapped ONE to check it. TWO was gone. Protect an unfinished inscription when somebody goes back through the box.
+<<<<
+  let b=btn(list,say(h),()=>{edit(j);T.focus();T.select()})
+====
+  let b=btn(list,say(h),()=>{
+   if(T.value!==(index<0?'':print(batch[index])))return warn(T,L('save or clear what you’re writing first.'))
+   edit(j);T.focus();T.select()
+  })
+>>>>
+
+The warning needs to tell somebody how to get out of that situation.
+<<<<
+add a heart first.|primero pon un corazón.
+====
+add a heart first.|primero pon un corazón.
+save or clear what you’re writing first.|primero guarda o borra lo que estás escribiendo.
+>>>>
+
+When the blank is saved, the browser restores focus to a button that refresh immediately destroys. Focus ended up on BODY at all three sizes in both languages. Return it to the newly inscribed heart.
+<<<<
+ if(!writing)pending=T.value
+ $('section').append(post);post.hidden=true;clear();writing=null
+ if(mode==='play')refresh();else draw()
+====
+ if(D.open)return
+ let wrote=!!writing
+ if(!writing)pending=T.value
+ $('section').append(post);post.hidden=true;clear();writing=null
+ if(mode==='play')refresh(wrote?'return':'');else draw()
+>>>>
+
+Bring the returned focus into view, especially after the keyboard has closed. Keep ordinary canvas taps from pulling the page down to the list.
+<<<<
+  target?.focus({preventScroll:true})
+====
+  if(target){
+   target.focus({preventScroll:true})
+   if(focus!=='words')target.scrollIntoView({block:'nearest'})
+  }
+>>>>
+
+I cancelled the share sheet, showed the link for copying, and tapped another heart just to read it. The link disappeared. Selecting something doesn’t change the answer and shouldn’t throw away a finished film either.
+<<<<
+function refresh(focus=''){
+ clear()
+====
+function refresh(focus='',changed=true){
+ if(changed)clear()
+>>>>
+
+Keep the link and film for a selection or a drag that finishes in its original place.
+<<<<
+ pick=p;refresh('words')
+}
+function move(p,i,focus){
+====
+ pick=p;refresh('words',false)
+}
+function move(p,i,focus){
+ if(i===pieces.indexOf(p)){pick=p;refresh('words',false);return}
+>>>>
+
+At 200% the large-print close button sits over the words. I want to be able to read the whole answer without moving a button out of the way.
+<<<<
+#bigger button{background:var(--paper);color:var(--ink)}
+====
+#bigger[open]{display:flex;flex-direction:column;align-items:center}
+#bigger #giftWords{width:100%;min-height:0;overflow:auto;margin-bottom:12px}
+#bigger button{flex:none;background:var(--paper);color:var(--ink)}
+>>>>
+
+A screen reader currently gets the words without the boundaries between hearts in large print. A two-line heart and two adjacent one-line hearts can sound identical.
+<<<<
+ words=()=>pieces.map(p=>desc(p)).join('\n\n'),
+====
+ words=()=>pieces.map((p,i)=>L('heart {n} · {words}',{n:i+1,words:iso(desc(p))})).join('\n\n'),
+>>>>
+
+At the end of a row, moving right can put a heart all the way over on the left of the next row. The buttons change reading order. Name that operation, including in Spanish.
+<<<<
+  act('move left',()=>move(p,i-1,'move left'),!i)
+  act('move right',()=>move(p,i+1,'move right'),i===pieces.length-1)
+====
+  act('move earlier',()=>move(p,i-1,'move earlier'),!i)
+  act('move later',()=>move(p,i+1,'move later'),i===pieces.length-1)
+>>>>
+
+These also work for somebody arranging an answer in Arabic.
+<<<<
+move left|izquierda
+move right|derecha
+====
+move earlier|antes
+move later|después
+>>>>
+
+The blank can be the first tap after the phone wakes. Its sound currently assumes there’s still a running audio context. I tested a simulated lock during the pour and touch audio in Chromium. I couldn’t test a physical iPhone, WhatsApp’s browser or VoiceOver.
+<<<<
+   batch.push([batch.length%6]);edit();play(2)
+====
+   batch.push([batch.length%6]);edit();listen();play(2)
+>>>>
+
+The original refused to make a film on this Chromium because it couldn’t record AAC. It could make a perfectly good silent MP4. I tested that fallback through to “send or save”. Finish loading the lettering before offering it, too.
+<<<<
+let movie
+import('/weightless/movie.js').then(async m=>{
+ movie=(await m.canFilm({...spec,sound:{sampleRate:48000,numberOfChannels:1}})).ok?m:false
+====
+let movie,withSound
+import('/weightless/movie.js').then(async m=>{
+ withSound=(await m.canFilm({...spec,sound:{sampleRate:48000,numberOfChannels:1}})).ok
+ let silent=(await m.canFilm({...spec,sound:false})).ok
+ await document.fonts?.ready
+ movie=withSound||silent?m:false
+>>>>
+
+Check the actual contents and the sound setting before handing over an existing file. A mute tap between filming and sharing currently sends the noisy version.
+<<<<
+ if(file)return share(file)
+ let value=checked();if(!value)return
+====
+ let value=checked();if(!value)return
+ let key=G.write(value)+'/'+muted
+ if(file&&file.key===key)return share(file.data)
+>>>>
+
+Respect the mute button in the film and say when the film is silent. Keep the recording call inside the tap that starts it.
+<<<<
+  let out=await movie.film({...spec,sound:track(value),signal:token.signal,seconds,onProgress,draw:(g,t)=>film(g,t,value)})
+  if(!token.signal.aborted)file=new File([out.blob],'candy-hearts.mp4',{type:'video/mp4'})
+====
+  let sound=null
+  if(withSound&&!muted)try{sound=track(value)}catch{}
+  let out=await movie.film({...spec,sound,signal:token.signal,seconds,onProgress,draw:(g,t)=>film(g,t,value)})
+  if(!token.signal.aborted){
+   file={key,data:new File([out.blob],'candy-hearts.mp4',{type:'video/mp4'})}
+   if(!sound)info.textContent=L('silent video')
+  }
+>>>>
+
+The second tap can save a file as well as share one.
+<<<<
+send or save|compartir
+====
+send or save|envía/guarda
+silent video|video sin sonido
+>>>>
+
+The English sample’s three little hearts under the press are missing from the spoken picture. Read the same three in Spanish too.
+<<<<
+  alt=L('one mole reads the order down a tube. the other works the press.')+' '+say(sample[2][0])
+====
+  alt=L('one mole reads the order down a tube. the other works the press.')+' '+sample[2].slice(0,4).map(h=>iso(say(h))).join(' · ')
+>>>>
+
+“En blanco” by itself sounds like a description of the current candy. This button adds another one. “Volver” and “cancel” also do different things when an inscription is being edited.
+<<<<
+add a blank|en blanco
+save changes|guardar
+remove|quitar
+cancel|volver
+====
+add a blank|+ en blanco
+save changes|guardar
+remove|quitar
+cancel|cancelar
+>>>>
+
+The short Spanish version loses the nice conceit that the moles will lend you the words. And the copy field needs to identify what’s being copied.
+<<<<
+copy link|copiar
+go back|volver
+two lines · six letters each|dos líneas · seis letras en cada una
+borrow some words|ideas para copiar
+====
+copy link|copiar enlace
+go back|volver
+two lines · six letters each|dos líneas · seis letras por línea
+borrow some words|frases prestadas
+>>>>
+
+A call from somebody’s mother can be urgent, impossible or very painful. “MAMÁ LLAMÓ” actually reports a call. “STILL U” and “CUELGA TÚ” assume quite a history. These are also the ones people see in the sample before they’ve chosen anything. Keep the saved french fry.
+<<<<
+U PICK|TÚ DI
+CALL UR/MOM|MAMÁ/LLAMÓ
+STILL U|AÚN TÚ
+NICE/HAT|QUÉ/VOZ
+NO U/HANG UP|CUELGA/TÚ
+====
+U PICK|TÚ/ELIGES
+A BIRD/SAID HI|PÍO/PÍO
+POCKET/HUG|ABRAZO/MINI
+HIGH/FIVE|¡ESOS/CINCO!
+A TINY/WAVE|UN MINI/SALUDO
+>>>>
+
+“One more?” can be a difficult invitation. A demand for a proof-of-life text is a lot to find in a sweet. “A LOS 9” is an unfinished sentence, and conceding that somebody was right is much better than telling them where something was.
+<<<<
+ONE/MORE?|¿OTRA?
+TEXT ME/A DOT|MANDA/UN HOLA
+U WERE/RIGHT|SÍ ERA/AHÍ
+AGE 9/AGAIN|A LOS/9
+====
+MORE/TEA?|¿MÁS/TÉ?
+I SAW/A UFO|VI UN/OVNI
+U WERE/RIGHT|TENÍAS/RAZÓN
+MOON/AT NOON|LUNA/DE DÍA
+>>>>
+
+Let a grandmother send the greeting herself. Don’t make the press claim to have heard from one.
+<<<<
+GRAN/SAYS HI|ABUE/TQM
+====
+PSST/HI|PSST/HOLA
+>>>>
+
+The tea invitation can keep its time in Spanish. Give the other person a welcome without assigning them a seat beside you. “KEEP IT” can sound like a refusal, and “TU MITAD” can be quite a declaration.
+<<<<
+TEA/AT 4?|¿UN/TÉ?
+NEXT TO/ME|JUNTO/A MÍ
+I’D GO/TWICE|¿OTRA/VEZ?
+KEEP/IT|PARA/TI
+UR HALF/IS HERE|TU/MITAD
+====
+TEA/AT 4?|¿TÉ/A LAS 4?
+NICE/2 C U|QUÉ/GUSTO
+ENCORE/PLEASE|¡OTRA!/¡OTRA!
+4 U/TO KEEP|PARA/TI
+HALF/4 U|MITAD/PARA TI
+>>>>
+
+An unannounced invitation to let yourself in is risky in a forwarded message. Asking after somebody’s dog can land terribly on the wrong day.
+<<<<
+NO NEED/2 KNOCK|ESTÁS/EN CASA
+I MISS/UR DOG|¿Y TU/PERRO?
+====
+CAKE/INSIDE|HAY/PASTEL
+PAW/PRINT|HUELLA/DE OSO
+>>>>
+
+Without the smile or the explanation, this is blame in English and a sacrifice in Spanish.
+<<<<
+U MAKE/ME LATE|X TI/LO HAGO
+====
+U MADE/MY DAY|POR TI/SONREÍ
+>>>>
+
+A sweet shouldn’t set a curfew or give somebody an unexplained appointment.
+<<<<
+HOME/BY 10|A LAS/10
+====
+A TINY/CLAP|CLAP/CLAP
+>>>>
+
+“I heard you sing” can make somebody wonder who was listening. A duet leaves them a question they can answer. “A medias” can mean doing a poor job, and “¿te llevo?” asks quite a different question from walking.
+<<<<
+HEARD/U SING|TE OÍ/CANTAR
+I’D/SHARE|A/MEDIAS
+WALK/U HOME|¿TE/LLEVO?
+====
+DUET?|¿DÚO?
+I’D/SHARE|¿MITAD/MITAD?
+A WALK?|¿UN/PASEO?
+>>>>
+
+The last six lean heavily on sharing a room, staying longer, attraction, vows and an anniversary that may not exist. Keep the saved note. Let the last heart answer the very first one. I checked all forty revised pairs against the press’s six-letter rule in both languages.
+<<<<
+ROOM 4/2|CABEN/2
+STAY 5/MORE|5 MIN/MÁS
+I LIKE/YOU|ME/GUSTAS
+KEPT/UR NOTE|AÚN/LA LEO
+I DO/AGAIN|DIRÍA/SÍ
+30 YRS/TODAY|30 AÑOS/HOY
+====
+TWO/CUPS|DOS/TAZAS
+YES TO/CAKE|SÍ AL/PASTEL
+U R A/GEM|ERES/UN SOL
+KEPT/UR NOTE|GUARDÉ/TU NOTA
+SUGAR/MAIL|CORREO/DULCE
+P.S./1 FRY|P. D./1 PAPA
+>>>>
+
+The Spanish invitation deserves the press, too. “Estampa” tells you something happens here that you can’t do in an ordinary text.
+<<<<
+stamp a box of candy hearts. leave one blank for an answer.|haz una caja de corazones. deja uno en blanco para la respuesta.
+====
+stamp a box of candy hearts. leave one blank for an answer.|estampa corazones de azúcar. deja uno en blanco para la respuesta.
+>>>>
+
+The picture has the two moles on either side of the enormous pink heart. Neither is holding it. The little sugar explosion is worth describing.
+<<<<
+two moles at a candy press hold up a pink heart stamped “saved u a fry.”|dos topos junto a una prensa muestran un corazón rosa que dice «te dejé papas».
+====
+a pink heart stamped “saved u a fry” between two moles in work caps. sugar flies everywhere.|un corazón rosa que dice «te dejé papas» entre dos topos con gorra. vuela el azúcar.
+>>>>

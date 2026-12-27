@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('pressone','a phone menu for one person','A phone menu for one person: hello, you’ve reached sam. For a compliment, press 1. A big old office telephone, a voice that mumbles, real key tones, and hold music with nobody else in the queue. Press zero and wait, and they get the thing that was meant all along. They can leave a rating, and that goes back. It never dials anybody. The phone’s own voice reads it out if they ask for it, and only a voice that lives on the phone',
+ 'A big beige office telephone, off the hook. The display says: for a compliment, press 1.',
+ {'':('you’ve reached a friend','for a compliment, press 1. a phone menu for one person.'),'you/':('incoming call','somebody has a phone menu, and it’s only for you. pick up.')})

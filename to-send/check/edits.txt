@@ -1,0 +1,350 @@
+<<<<
+function apportion(amount,weights){
+====
+function apportion(amount,weights,tie=()=>0n){
+>>>>
+<<<<
+Number(remainders[j]-remainders[i])||i-j
+====
+Number(remainders[j]-remainders[i])||Number(tie(j)-tie(i))||i-j
+>>>>
+<<<<
+ let tax=apportion(v.tax,weight),tip=apportion(tipOf(v),weight),off=apportion(v.off,base)
+ let due=ids.map(i=>base[i]+tax[i]+tip[i]-off[i]),gift=ids.map(()=>0)
+ if(v.guest>=0){
+  gift=apportion(due[v.guest],ids.map(i=>+(i!==v.guest)))
+====
+ let due=base.slice(),gift=ids.map(()=>0),scale=BigInt(subtotal(v))*27720n
+ function balance(){
+  let total=BigInt(sum(due))
+  return i=>weight[i]*total-BigInt(due[i])*scale
+ }
+ let first=balance(),off=apportion(v.off,base,i=>-first(i))
+ due=due.map((x,i)=>x-off[i])
+ let tax=apportion(v.tax,weight,balance())
+ due=due.map((x,i)=>x+tax[i])
+ let tip=apportion(tipOf(v),weight,balance())
+ due=due.map((x,i)=>x+tip[i])
+ if(v.guest>=0){
+  gift=apportion(due[v.guest],ids.map(i=>+(i!==v.guest)),balance())
+>>>>
+<<<<
+const digits=s=>s.normalize('NFKC').trim().replace(/[٠-٩۰-۹]/g,x=>String(x.charCodeAt(0)&15)).replace(/[,٫]/g,'.')
+====
+const digits=s=>s.trim().replace(/[０-９٠-٩۰-۹]/g,x=>String(x.charCodeAt(0)&15)).replace(/[,٫，．]/g,'.')
+>>>>
+<<<<
+||!v.rows.length||editing>=0;next.disabled=false}
+====
+||!v.rows.length||editing>=0;next.disabled=!v.rows.length&&!name.value.trim()&&!unit.value.trim()}
+>>>>
+<<<<
+  r.mask=sum(map.map((j,i)=>j<0||!(r.mask&(1<<i))?0:1<<j))
+====
+  let missing=map.some((j,i)=>j<0&&(r.mask&(1<<i)))
+  r.mask=missing?0:sum(map.map((j,i)=>r.mask&(1<<i)?1<<j:0))
+>>>>
+<<<<
+if(!subtotal(a)&&(a.tax||tipOf(a)))
+====
+if(!subtotal(a)&&(a.tax||a.tip))
+>>>>
+<<<<
+(!subtotal(v)&&(tax||tipOf(v)))
+====
+(!subtotal(v)&&(tax||tip))
+>>>>
+<<<<
+ small(work,L('percent of the subtotal after discount, before tax.'))
+====
+ let basis=small(work,L('percent of the subtotal after discount, before tax.'))
+>>>>
+<<<<
+  caption.data=L(m.value==='pct'?'percent':'amount')
+====
+  tips.hidden=basis.hidden=m.value!=='pct'
+  caption.data=L(m.value==='pct'?'percent':'amount')
+>>>>
+<<<<
+money=x=>amount(x,v.d)
+====
+money=x=>x===null?'':amount(x,v.d)
+>>>>
+<<<<
+ a.push([L(v.tip===null?'tip or service included':'tip or service'),all?tipOf(v):calc.tip[person]])
+====
+ let tip=all?tipOf(v):calc.tip[person]
+ if(v.tip===null)a.push([L('tip or service included'),null])
+ else if(tip)a.push([L('tip or service'),tip])
+>>>>
+<<<<
+ }else if(!demo){
+  let a=div(work,'slip')
+  for(let i in v.names)entry(a,iso(v.names[i]),money(calc.due[i]))
+  entry(a,L('total'),whole(calc.total)).classList.add('total')
+  if(v.guest>=0)small(a,treated())
+ }
+====
+ }
+>>>>
+<<<<
+   show(i,false);focus(work.querySelector('.amount'));ring()
+====
+   if(i===j){show(-1,false);focus(work.querySelectorAll('.choices button')[i]);return}
+   show(i,false);focus(work.querySelector('.amount'))
+>>>>
+<<<<
+  num.tabIndex=-1
+====
+  num.tabIndex=-1
+  num.setAttribute('role','group')
+  num.setAttribute('aria-label',iso(v.names[j])+' · '+whole(calc.due[j]))
+>>>>
+<<<<
+ small(after,L('everyone with the link can see the whole check.'))
+====
+ small(work,L('everyone with the link can see the whole check.'))
+>>>>
+<<<<
+ let controls=row(work),go=btn(controls,L('send changes'),suggest,'go')
+====
+ small(work,L('everyone with the link can see the whole check.'))
+ let controls=row(work),go=btn(controls,L('send changes'),suggest,'go')
+>>>>
+<<<<
+let b=entry(list,(i+1)+' · '+label(r),'',()=>
+====
+let b=entry(list,(i+1)+' · '+label(r)+' · '+whole(price(r)),'',()=>
+>>>>
+<<<<
+function remember(){
+ save(key(),wire(v))
+====
+function remember(write=true){
+ if(write)save(key(),wire(v))
+>>>>
+<<<<
+ if(old&&old.rev>v.rev)v=old
+ if(x.rev>v.rev)v=x
+ else if(x.rev===v.rev&&str(wire(x))!==str(wire(v)))conflict=true
+====
+ if(old&&old.rev>=v.rev)v=old
+ if(who<0&&x.rev>v.rev)v=x
+ else if(x.rev>=v.rev&&str(wire(x))!==str(wire(v)))conflict=true
+>>>>
+<<<<
+ remember()
+}
+function sync(){
+====
+ remember(!old||v.rev>old.rev)
+}
+function sync(){
+>>>>
+<<<<
+ if(x&&x.rev===v.rev&&str(wire(x))!==str(wire(v))){conflict=true;v=x}
+ if(x&&x.rev>v.rev||updates||conflict&&!work.querySelector('.conflict')){
+  if(x&&x.rev>v.rev)v=x
+  updates=false;selected.clear();remember();show(person,false)
+  notice(L('the check changed. take another look.'))
+====
+ if(x&&x.rev===v.rev&&str(wire(x))!==str(wire(v))){conflict=updates=true;v=x}
+ if(x&&x.rev>v.rev||updates||conflict&&!work.querySelector('.conflict')){
+  if(x&&x.rev>v.rev)v=x
+  updates=false;selected.clear();remember(false);show(person,false)
+  notice(L('the check changed. take another look.'))
+  return true
+>>>>
+<<<<
+function decide(request,yes){
+====
+function decide(request,yes){
+ let id=v.id
+ function run(){
+  if(v.id===id&&!edit&&!away&&!job&&!G.reading())commitReply(request,yes)
+ }
+ try{if(navigator.locks)return navigator.locks.request(key(),run).catch(()=>notice(L('the check changed. take another look.')))}catch{}
+ run()
+}
+function commitReply(request,yes){
+>>>>
+<<<<
+  if(last)small(p,L(v.names.length===1?'that leaves nobody. edit a copy to change the line.':'that leaves nobody. share it among the others?'))
+  if(!same&&(!last||v.names.length>1))btn(p,L(last?'share with the others':'accept'),()=>decide(req,true),'go')
+====
+  if(last)small(p,L('that leaves nobody. edit a copy to change the line.'))
+  if(!same&&!last)btn(p,L('accept'),()=>decide(req,true),'go')
+>>>>
+<<<<
+  r.mask=want?r.mask|bit:(r.mask&~bit)||(full(v)^bit)
+====
+  if(!want&&r.mask===bit){show(-1,false);return}
+  r.mask=want?r.mask|bit:r.mask&~bit
+>>>>
+<<<<
+     if(!u.hash||u.hash.length>4097)throw 0
+     let saved=location.href,state=history.state
+     try{
+      history.replaceState(state,'',location.pathname+location.search+u.hash)
+      if(location.hash!==u.hash)throw 0
+      let a=decode(G.read())
+      if(signature(a.v)!==signature(v)||a.who<0)throw 0
+      all.push(a)
+     }finally{history.replaceState(state,'',saved)}
+====
+     if(u.origin!==location.origin||!/^\/check\/you\/?$/.test(u.pathname)||u.hash.length>4097)throw 0
+     let hash=decodeURIComponent(u.hash.slice(1)).replace(/_end[.,!?…)]*$/,'_end')
+     if(!/^v2_[\w-]+_end$/.test(hash))throw 0
+     let raw=atob(hash.slice(3,-4).replace(/-/g,'+').replace(/_/g,'/'))
+     let bytes=Uint8Array.from(raw,c=>c.charCodeAt(0))
+     let value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+     let a=decode(value)
+     if(G.write(value)!==hash||signature(a.v)!==signature(v)||a.who<0)throw 0
+     all.push(a)
+>>>>
+<<<<
+ function suggest(){
+  let u=url(v,person,
+====
+ function suggest(){
+  let latest=current()
+  if(latest&&str(wire(latest))!==str(wire(v))){
+   edit=false;updates=true;sync();focus($('#notice'));return
+  }
+  let u=url(v,person,
+>>>>
+<<<<
+dialog.onclose=()=>sync()
+====
+$('#notice').tabIndex=-1
+dialog.onclose=()=>sync()
+>>>>
+<<<<
+$('#bigger').setAttribute('aria-label',L('in large letters'));$('#bigger button').textContent=L('close')
+====
+$('#bigger').setAttribute('aria-label',L('in large letters'));$('#bigger button').textContent=L('close')
+   $('#bigger').onclose=()=>sync()
+>>>>
+<<<<
+if(!edit&&!demo){sync();deliver(url(v))}
+====
+if(!edit&&!demo&&!sync())deliver(url(v))
+>>>>
+<<<<
+$('#picture').onclick=()=>{
+ sync()
+====
+$('#picture').onclick=()=>{
+ if(sync())return
+>>>>
+<<<<
+ sync()
+ if(file)return share(file)
+====
+ if(sync())return
+ if(file)return share(file)
+>>>>
+<<<<
+sound.onclick=()=>{muted=!muted;stop();toggle();ring()}
+====
+sound.onclick=()=>{if(file||prepared)clear();muted=!muted;stop();toggle();ring()}
+>>>>
+<<<<
+.entry b{font-weight:500;flex-shrink:0;max-width:58%;text-align:right}
+====
+.entry{flex-wrap:wrap}
+.entry b{font-weight:500;max-width:100%;text-align:right;margin-left:auto}
+>>>>
+<<<<
+  let num=add(a,'strong',whole(calc.due[j]),'amount')
+====
+  let num=add(a,'strong',whole(calc.due[j]),'amount')
+  if(money(calc.due[j]).length>7){
+   num.style.fontSize='1.25rem'
+   if(v.code)num.textContent=v.code+'\n'+money(calc.due[j])
+   num.style.whiteSpace='pre-line'
+  }
+>>>>
+<<<<
+notice=s=>$('#notice').textContent=s,
+====
+notice=s=>{
+  let old=work.querySelector('[aria-describedby="notice"]')
+  old?.removeAttribute('aria-invalid');old?.removeAttribute('aria-describedby')
+  $('#notice').textContent=s
+ },
+>>>>
+<<<<
+ e.addEventListener('input',()=>{e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby');notice('')},{once:true})
+====
+ e.addEventListener('input',()=>{if(e.hasAttribute('aria-invalid'))notice('')},{once:true})
+>>>>
+<<<<
+  x.parentNode.hidden=!['cash','pct'].includes(m.value)
+====
+  x.parentNode.hidden=!['cash','pct'].includes(m.value)
+  if(x.hasAttribute('aria-invalid')&&(x.parentNode.hidden||!x.value||get(false)))notice('')
+>>>>
+<<<<
+  say.textContent=r.mask?owners(r.mask):L('{item}. nobody. interesting.',{item:iso(r.s)})
+====
+  say.textContent=r.mask?owners(r.mask):L('{item} · tap a name or choose “everybody”.',{item:iso(r.s)})
+>>>>
+<<<<
+{item}. nobody. interesting.|{item}. de nadie. qué curioso.
+====
+{item} · tap a name or choose “everybody”.|{item} · toca un nombre o elige «la mesa».
+>>>>
+<<<<
+new check|otra mesa
+====
+new check|otra cuenta
+>>>>
+<<<<
+edit a copy|editar otra
+====
+edit a copy|editar copia
+>>>>
+<<<<
+clear|nadie
+====
+clear|borrar selección
+>>>>
+<<<<
+tax and tip|extras
+====
+tax and tip|impuesto y propina
+>>>>
+<<<<
+   text(L('the fries'),159,y+27,16,92,red,'left')
+   if(!end)line(ink,251,y+32,345,y+32)
+   else text(L('everybody'),345,y+27,17,94,tea,'right')
+====
+   text(L('total'),159,y+27,16,62,red,'left')
+   if(!end)line(ink,231,y+32,358,y+32)
+   else text(total,358,y+27,17,126,tea,'right')
+>>>>
+<<<<
+somebody had the fries.|las papas eran de alguien.
+the fries. nobody. interesting.|las papas. de nadie. qué curioso.
+the fries: everybody.|las papas: para la mesa.
+====
+the check adds up.|la cuenta cuadra.
+the fries don’t.|las papas no.
+one’s behind his ear.|el erizo trae una detrás de la oreja.
+>>>>
+<<<<
+  text(t<8.4?L('somebody had the fries.'):t<11.8?L('the fries. nobody. interesting.'):L('the fries: everybody.'),200,471,23,374,cream,'center',true)
+====
+  text(t<8.4?L('the check adds up.'):t<11.8?L('the fries don’t.'):L('one’s behind his ear.'),200,471,23,374,cream,'center',true)
+>>>>
+<<<<
+ at(1,-4-9*look,1,.065-.14*look)
+====
+ at(1,-4-9*look,1,.065-.14*look)
+ if(t>11.65){
+  at(79,-21,1,.23,ease((t-11.65)/.45))
+  rect(coffee,-9,-92,18,90,3);rect(sun,-7,-90,14,86,2)
+  rect('#ffe788',-6,-89,5,84);rect(cream,-7,-90,14,5,2);pop()
+ }
+>>>>

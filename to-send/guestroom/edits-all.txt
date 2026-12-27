@@ -1,0 +1,489 @@
+Start here. With the namespace exactly as it arrived in part 3, Chromium displayed Bee- instead of Bee-0Ol1I. All five specially drawn characters had zero width. If the brackets were added by the chat and the source already has the plain URL, this one is already fixed.
+<<<<
+'[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'
+====
+'http://www.w3.org/2000/svg'
+>>>>
+
+Keep the actual character underneath each drawing. Otherwise somebody selecting the password with a finger copies a different password from somebody using the copy button.
+<<<<
+  path.setAttribute('d',glyph[x]);svg.append(path);node.append(svg)
+====
+  path.setAttribute('d',glyph[x]);svg.append(path)
+  let ch=el('span');ch.append(x,svg);node.append(ch)
+>>>>
+
+Draw over the real letters, leave enough room between the narrow ones and restore ordinary text in forced colors. I checked selection and copying with Arabic, Korean, spaces, punctuation and the five lookalikes together.
+<<<<
+.big svg{height:1em;width:.7em;vertical-align:-.14em;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round}
+====
+.big{user-select:text;-webkit-user-select:text;font-variant-ligatures:none}
+.big span{position:relative;color:transparent;padding-inline:.15em}
+.big svg{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);height:1em;width:.7em;fill:none;stroke:var(--warm);stroke-width:2.8;stroke-linecap:round;pointer-events:none}
+@media(forced-colors:active){.big span{color:CanvasText}.big svg{display:none}}
+>>>>
+
+A hidden network called 🧑🏽‍🚀 is quite a thing to ask somebody to type. Give the name its own copy button, and explain the little marks that stand for spaces.
+<<<<
+<div class="big" id="network" dir="auto"></div>
+<div id="secured">
+====
+<div class="big" id="network" dir="auto"></div>
+<button id="copyName">copy network name</button>
+<p id="join"></p>
+<p id="spaces" class="fine" hidden="">a little open box marks one space.</p>
+<div id="secured">
+>>>>
+
+The manual copy box and its announcement have to work on an open network too. Say before the QR button is tapped that the square is for another phone.
+<<<<
+<input id="manual" readonly="" hidden="" aria-label="password">
+<p id="copied" role="status"></p>
+<details><summary>letter by letter</summary><p id="spell"></p></details>
+</div>
+<button id="scan">show QR code</button>
+====
+<details><summary>letter by letter</summary><p id="spell"></p></details>
+</div>
+<input id="manual" readonly="" hidden="" aria-label="password" dir="auto">
+<p id="copied" role="status"></p>
+<button id="scan">show QR code for another phone</button>
+>>>>
+
+“Scan” assumes the very thing somebody might never have done. Tell them which camera, how much of the square to include, what to wait for and that they needn't take a photograph.
+<<<<
+<p>scan with another phone’s camera.</p>
+====
+<p>on the phone you want to connect, open the camera. point it at the whole square. no need to take a photo. tap the wi-fi message if it appears, then join.</p>
+>>>>
+
+The guest who opened the link on the only phone they have needs a complete way in. An open network needs an explicit “no password needed,” and a hidden one needs different directions.
+<<<<
+  large($('#network'),data[1]);$('#secured').hidden=!data[2]
+====
+  large($('#network'),data[1]);$('#secured').hidden=!data[2]
+  let steps=data[3]?L('in wi-fi settings, add a hidden network. paste the name exactly.')+' '+L(data[2]?'come back here to copy the password.':'no password needed.'):
+   data[2]?L('copy the password. open wi-fi settings, choose this network and paste it.'):
+   L('choose this network in wi-fi settings. no password needed.')
+  set('#join',data===sample?L('an example. the wi-fi is make-believe.'):steps)
+  $('#spaces').hidden=!data[1].includes(' ')&&!data[2].includes(' ')
+>>>>
+
+Copy the original string in either case. A late clipboard answer mustn't put the previous credential back on screen. Both manual fallbacks worked with clipboard access deliberately refused.
+<<<<
+$('#copy').onclick=async()=>{
+ let s=data[2],id=data
+ try{
+  await navigator.clipboard.writeText(s)
+  if(data===id)set('#copied',L('copied.'))
+ }catch{
+  if(data!==id||mode!=='net'||!D.open)return
+  let x=$('#manual');x.hidden=false;x.value=s;x.focus();x.select();x.setSelectionRange(0,s.length)
+  set('#copied',L('press and hold to copy.'))
+ }
+}
+====
+let copyTurn=0
+async function copyPart(i){
+ let s=data[i],id=++copyTurn,x=$('#manual')
+ let here=()=>copyTurn===id&&D.open&&mode==='net'&&!away
+ x.hidden=true;x.value='';set('#copied','')
+ try{
+  await navigator.clipboard.writeText(s)
+  if(!here())return
+  set('#copied',L(i===1?'network name copied.':'password copied.'))
+ }catch{
+  if(!here())return
+  x.setAttribute('aria-label',L(i===1?'wi-fi network':'password'))
+  x.hidden=false;x.value=s;x.focus();x.select();x.setSelectionRange(0,s.length)
+  set('#copied',L('press and hold to copy.'))
+ }
+ $('#copied').scrollIntoView({block:'nearest'})
+}
+$('#copy').onclick=()=>copyPart(2)
+$('#copyName').onclick=()=>copyPart(1)
+>>>>
+
+I went from the card to wi-fi to the square, tapped “go back” and lost the whole card. Let the upper button retrace those steps too.
+<<<<
+$('#back').onclick=()=>{job?.abort();D.close()}
+====
+let fromCard=false
+$('#back').onclick=()=>{
+ if(mode==='code')return desk('net')
+ if(mode==='net'&&fromCard)return desk('house')
+ job?.abort();D.close()
+}
+>>>>
+
+Remember where the guest came from, retire any unfinished copy request, and mark the page that needs room for the square.
+<<<<
+ hush();clear();mode=m
+====
+ if(m==='net'&&(!D.open||mode!=='code'))fromCard=D.open&&mode==='house'
+ copyTurn++;$('#manual').value=''
+ hush();clear();mode=m
+ D.classList.toggle('scanning',m==='code')
+>>>>
+
+At 844 by 390 the bottom button was cut off and the camera instructions disappeared below the fold at 200%. Put the instructions beside the square. I ran touch Chromium at 390 by 844, 320 by 568 and 844 by 390, including doubled text.
+<<<<
+#scan,#share,.fine{margin-top:13px}
+====
+#scan,#share,.fine{margin-top:13px}
+@media(orientation:landscape) and (min-width:660px){
+ #desk.scanning{width:min(92vw,820px)}
+ #code{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:8px 16px;align-items:center}
+ #qr{grid-row:1/3;align-self:start;margin:0 auto;width:min(100%,60vh);width:min(100%,60dvh)}
+ #again{justify-self:center}
+}
+>>>>
+
+Spanish, both copies — give somebody using a camera for the first time the same directions, including the way in without a camera.
+<<<<
+show QR code|ver QR
+wi-fi QR code|código QR del wifi
+scan with another phone’s camera.|usa la cámara de otro teléfono.
+====
+show QR code for another phone|ver QR para otro celular
+wi-fi QR code|código QR del wifi
+on the phone you want to connect, open the camera. point it at the whole square. no need to take a photo. tap the wi-fi message if it appears, then join.|abre la cámara del celular que quieres conectar. apunta al cuadrado completo. no hace falta tomar una foto. si aparece un aviso de wifi, tócalo y acepta la conexión.
+copy network name|copiar nombre
+a little open box marks one space.|cada cajita abierta indica un espacio.
+in wi-fi settings, add a hidden network. paste the name exactly.|en los ajustes de wifi, agrega una red oculta. pega el nombre tal cual.
+come back here to copy the password.|vuelve aquí para copiar la contraseña.
+no password needed.|no necesitas contraseña.
+copy the password. open wi-fi settings, choose this network and paste it.|copia la contraseña. abre los ajustes de wifi, elige esta red y pega la contraseña.
+choose this network in wi-fi settings. no password needed.|elige esta red en los ajustes de wifi. no necesitas contraseña.
+>>>>
+
+Spanish, both copies — when there are two copy buttons, say which thing is on the clipboard.
+<<<<
+copied.|ya se copió.
+====
+network name copied.|nombre de la red copiado.
+password copied.|contraseña copiada.
+>>>>
+
+A broken link currently offers a very convincing imaginary network and password. Somebody arriving late could spend quite a while looking for PorchLight.
+<<<<
+<p id="bad" role="alert"></p>
+====
+<p id="bad" role="alert"></p>
+<p id="sample" class="fine" hidden="">an example. the wi-fi is make-believe.</p>
+>>>>
+
+Show that warning on the example and on the broken-link fallback. Take it away as soon as the host tries their own room.
+<<<<
+ hush();data=v;preview=trying;lit=!!v[0];t=7
+====
+ hush();data=v;preview=trying;lit=!!v[0];t=7
+ $('#sample').hidden=v!==sample
+>>>>
+
+Tell the host that wi-fi is optional. Put “no password” before the password field, where somebody with an open network will actually find it.
+<<<<
+<label>wi-fi network<input id="ssid" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+<label>password<input id="pass" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+====
+<label>wi-fi network · optional<input id="ssid" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+<div class="row checks">
+<label><input type="checkbox" id="open">no password</label>
+<label><input type="checkbox" id="hidden">hidden network</label>
+</div>
+<label>password<input id="pass" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+>>>>
+
+Remove the old pair of checkboxes now that they're alongside the network name.
+<<<<
+<div class="row checks">
+<label><input type="checkbox" id="open">open network</label>
+<label><input type="checkbox" id="hidden">hidden network</label>
+</div>
+<fieldset>
+====
+<fieldset>
+>>>>
+
+An open network shouldn't leave the previously typed password sitting there in plain sight. Keep it available if the host changes their mind. I checked that the open link carries an empty password even after one was typed.
+<<<<
+O.onchange=()=>{P.disabled=O.checked;clear()}
+====
+function openChanged(){
+ P.disabled=O.checked;P.closest('label').hidden=O.checked
+}
+O.onchange=()=>{openChanged();clear()}
+>>>>
+
+Restore the password field as well as its enabled state when another link opens in the same tab.
+<<<<
+ P.disabled=false;facts.replaceChildren();number();picks=[];checkNoises()
+====
+ openChanged();facts.replaceChildren();number();picks=[];checkNoises()
+>>>>
+
+Eight lemons fit exactly, nine don't. The host needs a reason why nine visible letters can exceed the limit. A missing name is a different mistake.
+<<<<
+  if(!plain(a)||bytes(a).length>32||!a&&(p||O.checked||H.checked))return warn(A,L('a network name, up to 32 bytes.'))
+  if(a&&!O.checked&&!p)return warn(P,L('add the password or choose open network.'))
+====
+  if(!a&&(p||O.checked||H.checked))return warn(A,L('enter the network name first.'))
+  if(!plain(a)||bytes(a).length>32)return warn(A,L('check the network name. the limit is 32 bytes. emoji can take several.'))
+  if(a&&!O.checked&&!p)return warn(P,L('add the password or choose “no password.”'))
+>>>>
+
+Spanish, both copies — “sin contraseña” answers the question the host is looking at. Keep the byte limit distinct from the limits on ordinary writing.
+<<<<
+a network name, up to 32 bytes.|nombre de la red, hasta 32 bytes.
+add the password or choose open network.|escribe la contraseña o elige red abierta.
+====
+an example. the wi-fi is make-believe.|es un ejemplo. esta red wifi es inventada.
+wi-fi network · optional|red wifi · opcional
+no password|sin contraseña
+enter the network name first.|primero escribe el nombre de la red.
+check the network name. the limit is 32 bytes. emoji can take several.|revisa el nombre de la red. el límite es de 32 bytes. un emoji puede ocupar varios.
+add the password or choose “no password.”|escribe la contraseña o marca «sin contraseña».
+>>>>
+
+The fridge copy needs to say when the network is hidden. I independently decoded all 449 supported QR payload lengths and ten wi-fi cases from the displayed square, its canvas and the fridge PNG. Semicolons, commas, colons, quotes, backslashes, trailing spaces, emoji and open networks survived exactly. I'd leave wifi() and matrix() alone.
+<<<<
+  txt(L('wi-fi network'),570,244,46,970,berry);credential(a,570,295,968,152)
+====
+  txt(L(v[3]?'hidden network':'wi-fi network'),570,244,46,970,berry);credential(a,570,295,968,152)
+>>>>
+
+I tapped “edit the card” after trying the room and the heading told me I was making a new one. Particularly alarming after typing a long password.
+<<<<
+host:'make a card',net:'wi-fi'
+====
+host:preview?'edit the card':'make a card',net:'wi-fi'
+>>>>
+
+“The picture includes the wi-fi” is too discreet about the password. The film also needs to allow for muted phones and silent exports. Chromium produced a valid 15-second, 864 by 1080 silent MP4 here.
+<<<<
+<p class="fine">the picture includes the wi-fi. the film takes the first note and the first sound you pick.</p>
+====
+<p class="fine">the picture includes the network and its password. the film leaves those out. it shows your first house note and, if sound is available and on, plays the first noise you pick.</p>
+>>>>
+
+The best privacy decision in the script is invisible to the guest. I opened the guest-book reply and verified that the only content was the message. Tell them that before they send it.
+<<<<
+<div id="book"><label>in the guest book · 60 letters<textarea id="message" rows="3" dir="auto"></textarea></label></div>
+====
+<div id="book">
+<label>in the guest book · 60 letters<textarea id="message" rows="3" dir="auto"></textarea></label>
+<p class="fine">send your note back to your host. only your note goes in the link.</p>
+</div>
+>>>>
+
+Spanish, both copies — be equally explicit about which things leave the room.
+<<<<
+the picture includes the wi-fi. the film takes the first note and the first sound you pick.|la imagen incluye el wifi. el video lleva la primera nota y el primer sonido que elijas.
+====
+the picture includes the network and its password. the film leaves those out. it shows your first house note and, if sound is available and on, plays the first noise you pick.|la imagen incluye la red y su contraseña. el video omite esos datos. muestra tu primera nota de la casa y, si hay sonido y está activado, reproduce el primer ruido que elijas.
+send your note back to your host. only your note goes in the link.|manda tu nota a quien te invitó. en el enlace solo va tu nota.
+>>>>
+
+Six buttons called “remove” are indistinguishable in a screen reader's button list. Number each one with its note and renumber after a deletion.
+<<<<
+ Array.from(facts.children).forEach((d,i)=>d.firstChild.setAttribute('aria-label',L('thing {n}',{n:i+1})))
+====
+ Array.from(facts.children).forEach((d,i)=>{
+  let label=L('thing {n}',{n:i+1})
+  d.firstChild.setAttribute('aria-label',label)
+  d.lastChild.setAttribute('aria-label',L('remove')+' · '+label)
+ })
+>>>>
+
+On a short screen with the keyboard up, scrolling the error into view can push the field somebody needs to fix out of view again. Give the field priority when both won't fit.
+<<<<
+ target.after(p);e.focus()
+ requestAnimationFrame(()=>p.scrollIntoView({block:'nearest'}))
+====
+ target.after(p);e.focus()
+ requestAnimationFrame(()=>{
+  if(!D.open||!p.textContent)return
+  if(p.getBoundingClientRect().bottom-e.getBoundingClientRect().top<=D.clientHeight-12)
+   p.scrollIntoView({block:'nearest'})
+  else e.scrollIntoView({block:'nearest'})
+ })
+>>>>
+
+An invisible Braille blank still makes a perfectly empty guest-book entry. Reject invisible-only writing without trimming or rewriting anybody's actual wi-fi credentials.
+<<<<
+(!s||/[^\p{M}\p{C}\p{Z}]/u.test(s))
+====
+(!s||/[^\p{M}\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s))
+>>>>
+
+“No voice on this phone” is more than the browser knows. It may have voices in another language, or only voices that would send the password away. Keep the local-only safeguard and bring the spelling into view when speech fails.
+<<<<
+  hush();set('#copied',L('no voice on this phone. here it is letter by letter.'))
+  $('#secured details').open=true
+====
+  hush();set('#copied',L('i can’t read it aloud here. here it is letter by letter.'))
+  $('#secured details').open=true
+  $('#secured summary').scrollIntoView({block:'start'})
+>>>>
+
+Match the language part of the voice's language tag exactly. A language code merely beginning with es or en needn't be Spanish or English.
+<<<<
+  let lang=es?'es':'en',a=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().startsWith(lang))
+====
+  let lang=es?'es':'en',a=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===lang)
+>>>>
+
+Some browsers return an empty voice list the first time they are asked. Ask for the list early, with no text and no password, so the first deliberate tap has a better chance.
+<<<<
+R.onclick=spell
+====
+R.onclick=spell
+try{window.speechSynthesis?.getVoices()}catch{}
+>>>>
+
+Spanish, both copies — don't diagnose the guest's phone when the moth simply couldn't read aloud.
+<<<<
+no voice on this phone. here it is letter by letter.|no hay voz disponible en este teléfono. aquí va letra por letra.
+====
+i can’t read it aloud here. here it is letter by letter.|aquí no puedo leerla en voz alta. te la dejo letra por letra.
+>>>>
+
+Spanish, both copies — when spelling a password aloud, distinguish a double quote from a single one.
+<<<<
+double quote|comillas
+====
+double quote|comillas dobles
+>>>>
+
+Remember which sound the guest was trying to identify. At two in the morning the difference between the owl and the pipes matters.
+<<<<
+function hear(k,b){
+ let playing=b.getAttribute('aria-pressed')==='true'
+====
+let lastNoise=-1
+function hear(k,b){
+ lastNoise=k
+ let playing=b.getAttribute('aria-pressed')==='true'
+>>>>
+
+After a failed start the sound button announced itself as off while the program still considered sound enabled. Bring the retry button into reach, particularly after the caption has scrolled the header away.
+<<<<
+ function fail(){if(token===id){hush();soundLabel(true)}}
+====
+ function fail(){
+  if(token!==id)return
+  hush();muted=true;asked=false;soundLabel(true)
+  M.scrollIntoView({block:'nearest'})
+ }
+>>>>
+
+Retry the sound they actually tapped. I forced audio startup to fail on the third sound and checked that retry selected the third sound again.
+<<<<
+ if(asked)$('#sounds button')?.click()
+====
+ if(asked){
+  let buttons=$('#sounds').children
+  buttons[max(0,data[7].indexOf(lastNoise))]?.click()
+ }
+>>>>
+
+With reduced motion the moth never circles the lamp. The guest-book picture also opens with her already settled. Describe what is actually there.
+<<<<
+  (lit?' '+L('a moth circles the lamp once and settles on the shade.'):''))
+}
+====
+  (lit?' '+L(calm.matches||t>=6.25?'a moth rests on the lampshade.':'a moth circles the lamp once and settles on the shade.'):''))
+}
+>>>>
+
+Update that description when the motion preference changes while the room is open.
+<<<<
+calm.onchange=wake
+====
+calm.onchange=()=>{lighting();wake()}
+>>>>
+
+Spanish, both copies — the still moth needs her own description.
+<<<<
+a moth circles the lamp once and settles on the shade.|una polilla da una vuelta y se posa en la pantalla de la lámpara.
+====
+a moth circles the lamp once and settles on the shade.|una polilla da una vuelta y se posa en la pantalla de la lámpara.
+a moth rests on the lampshade.|una polilla descansa en la pantalla de la lámpara.
+>>>>
+
+Spanish, both copies — “dar luz” sounds peculiar on a bedside switch. “Prender” is the everyday Mexican counterpart to “apagar.”
+<<<<
+lamp on|dar luz
+lamp off|apagar
+====
+lamp on|prender
+lamp off|apagar
+>>>>
+
+Spanish, both copies — “deja una nota” could just as easily mean adding another house instruction. Let the guest know there's a book to sign.
+<<<<
+sign the guest book|deja una nota
+====
+sign the guest book|firma el libro
+>>>>
+
+A browser inside a chat can silently ignore the download attribute. Give the guestroom picture a press-and-hold fallback inside the open dialog. Check that the file still belongs to the current card before exposing a picture containing a password.
+<<<<
+ let a=el('a')
+ a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+====
+ if(!D.open||mode!=='host'||f!==image&&f!==file)return
+ let a=el('a')
+ a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove()
+ if(f===image){
+  let img=el('img')
+  img.src=a.href;img.alt=L('fridge copy');img.style.width='100%'
+  I.replaceChildren(L('you can also press and hold the picture to save it.'),img)
+ }else I.textContent=L('nothing saved? open this page in your browser.')
+ I.scrollIntoView({block:'nearest'})
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+>>>>
+
+Spanish, both copies — “para pegar” suggests the clipboard, which is particularly confusing on a page with a copy-password button. Name the file they're about to make.
+<<<<
+fridge copy|para pegar
+====
+fridge copy|imagen
+you can also press and hold the picture to save it.|también puedes mantener el dedo sobre la imagen para guardarla.
+nothing saved? open this page in your browser.|¿no se guardó? abre esta página en tu navegador.
+>>>>
+
+Cancel needs a way out while a font is still loading. Otherwise the phone can come back from sleep with every useful control disabled.
+<<<<
+ controls.forEach(e=>e.disabled=true);onProgress(0)
+ try{
+  await fonts
+====
+ let stopped=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
+ controls.forEach(e=>e.disabled=true);onProgress(0)
+ try{
+  await Promise.race([fonts,stopped])
+>>>>
+
+The same applies to the picture encoder. I deliberately withheld its callback and verified that cancel and a simulated lock and wake both returned the controls with the unfinished card intact.
+<<<<
+  let blob=await new Promise(resolve=>a.toBlob(resolve,'image/png'))
+====
+  let blob=await Promise.race([new Promise(resolve=>a.toBlob(resolve,'image/png')),stopped])
+>>>>
+
+The codec check is done before the filming tap for a good reason. Waiting for a still-loading font after that tap can lose the iPhone's permission to start the live recorder just as easily.
+<<<<
+ if(video&&movie===undefined){I.textContent=L('one moment, then try again.');return}
+====
+ if(video&&(movie===undefined||!fontsReady)){I.textContent=L('one moment, then try again.');return}
+>>>>
+
+Remember when the fonts have settled so the recorder can start on the next actual tap. I could test Chromium touch, a finger leaving the lamp, browser Back, simulated sleep, reduced motion and failed audio. A physical iPhone, VoiceOver, WhatsApp's browser, its keyboard and joining a real router from the camera remain unverified.
+<<<<
+load();fonts.then(paint)
+====
+let fontsReady=false
+load();fonts.then(()=>{fontsReady=true;paint()})
+>>>>

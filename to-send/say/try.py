@@ -1,0 +1,15 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from tools import *
+eng=sys.argv[1]; w=int(sys.argv[2]); h=int(sys.argv[3]); O='/home/claude/work/say/'
+with sync_playwright() as p:
+    k=Kit(p,eng,w,h); g=k.new('/say/'); k.shot(g); print('wide',g.evaluate('document.documentElement.scrollWidth')); q=g.locator('#q')
+    seen=lambda g:[a.inner_text() for a in g.locator('#moments li:visible a, #found li:visible a').all()]
+    def ask(g,s): g.locator('#q').fill(s); g.wait_for_timeout(1500); n=g.locator('#notice'); return seen(g)[:6],n.evaluate('e=>e.dataset.mode||""'),(n.inner_text()[:90].replace('\n',' / ') if n.inner_text() else ''),g.locator('#none').is_visible()
+    for s in ('dog','my cat died','her dad passed away','putting the dog down tomorrow','forgot his birthday','didnt get in','laid off','baby in the nicu','she had a miscarriage','cancer','friend is getting divorced','new year','ghosted a friend for a year','i dont want a second date','pay me back','breakup','sorry','exma tomorow','zebra','i want to die','my friend says she wants to die','he killed himself last year','im not okay','thank you','neighbor','teacher'):
+        r=ask(g,s); print(f'{s!r:40}',r[0][:4],len(r[0]),r[1],r[2],'NONE' if r[3] else '')
+        if s in ('dog','i want to die','my friend says she wants to die'): k.shot(g)
+    g.close(); g=k.new('/say/pet/'); g.locator('#name').fill('biscuit'); g.wait_for_timeout(200); k.shot(g); li=g.locator('.lines li'); li.nth(0).locator('p').first.tap(); g.wait_for_timeout(300); print('copied:',k.copied(g),'|',li.nth(0).inner_text().replace('\n',' / ')); k.shot(g); li.nth(1).locator('.copy').tap(); g.wait_for_timeout(300); print('copied:',k.copied(g),'|',li.nth(0).inner_text().replace('\n',' / '),'|',li.nth(1).inner_text().replace('\n',' / ')); g.locator('#name').fill(''); g.wait_for_timeout(100); li.nth(0).locator('p').first.tap(); g.wait_for_timeout(300); print('no name:',k.copied(g),'|',li.nth(0).inner_text().replace('\n',' / ')); g.locator('#name').fill('Señor Pancakes أمل'); g.wait_for_timeout(100); k.shot(g); g.close()
+    g=k.new('/es/say/low/'); k.shot(g); m=g.locator('.mine').first; print('lo suyo:',m.inner_text()); m.scroll_into_view_if_needed(); m.tap(); g.wait_for_timeout(200); g.keyboard.type('un señor con dos gansos'); g.keyboard.press('Enter'); g.wait_for_timeout(200); li=g.locator('.lines li',has=g.locator('.mine')).first; li.locator('.copy').tap(); g.wait_for_timeout(300); print(k.copied(g)); k.shot(g); g.close()
+    g=k.new('/es/say/'); k.shot(g)
+    for s in ('perro','se murió su mamá','se me olvido su cumpleaños','no quiero otra cita','cuñada perdió el bebe','me quiero morir','dinero','examen mañana','gracias maestra'): r=ask(g,s); print(f'{s!r:40}',r[0][:4],len(r[0]),r[1],r[2],'NONE' if r[3] else '')
+    k.shot(g); g.close(); g=k.new('/say/not-okay/'); k.shot(g); print('safety line:',g.locator('.help .lines p').inner_text()); g.locator('.help .lines .copy').tap(); g.wait_for_timeout(300); print(k.copied(g)); g.close()
+    print('errors',k.er); k.sheet(O+f'try-{eng}-{w}.jpg',700,8); k.b.close()

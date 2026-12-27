@@ -1,0 +1,2 @@
+// what the rules and the plainest sentences say about a list of texts. node rules.cjs in.json out.json [care.js]
+const fs=require('fs'),vm=require('vm');const b=vm.createContext({window:{},atob});vm.runInContext(fs.readFileSync(process.argv[4]||'/home/claude/pointcast/public/hi/care.js','utf8'),b);vm.runInContext('{'+fs.readFileSync('floor.tpl.js','utf8')+'}',b);const T=JSON.parse(fs.readFileSync(process.argv[2]));const C=b.window.CARE,P=b.window.PLAINLY;fs.writeFileSync(process.argv[3],JSON.stringify(T.map(t=>{const r=C(t);return [r?(r.after?2:1):0,r?.lang||'',P(t)]})));

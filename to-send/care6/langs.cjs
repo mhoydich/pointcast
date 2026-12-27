@@ -1,0 +1,3 @@
+const fs=require('fs'),vm=require('vm');const b=vm.createContext({window:{},atob});b.window.window=b.window;for(const f of process.argv[2].split(','))vm.runInContext(fs.readFileSync(f,'utf8'),b);const F=b.window.HEAR;const C={},W=[];let n=0,ok=0;
+for(const f of process.argv.slice(3))for(const l of fs.readFileSync(f,'utf8').split('\n')){const [w,g,t]=l.split('\t');if(!t||w=='none')continue;const r=F(t);if(!r)continue;n++;if(r.lang==g)ok++;else{C[g+'→'+r.lang]=(C[g+'→'+r.lang]||0)+1;W.push(g+'→'+r.lang+' '+t)}}
+console.log(n,'flagged; right language',ok,JSON.stringify(Object.fromEntries(Object.entries(C).sort((a,b)=>b[1]-a[1]))));if(process.argv.includes('-'))0;console.log(W.slice(0,70).join('\n'))

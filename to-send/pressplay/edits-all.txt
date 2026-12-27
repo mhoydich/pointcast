@@ -1,0 +1,865 @@
+The rehearsal and the front page both hide the footer. Put the limit above the controls, where someone waiting for a movie will see it.
+<<<<
+<section id="desk">
+====
+<section id="desk">
+<p id="manual" class="hint">she counts you in. you press play. no player or movie links here.</p>
+>>>>
+
+The two sofas agree on a time, but a locked phone gets no pause notification. Explain the handoff before anyone needs it.
+<<<<
+<p>these tickets only keep time. nothing is looked up or played. anyone with the link can read what’s inside.</p>
+<p>send each change and open the new link together. this browser remembers your seat, the times and the words you exchange.</p>
+====
+<p>changes travel by link. send each new ticket to everyone. open it on the same phone in the same browser.</p>
+<p>anyone with the link can read the ticket and its notes. this browser saves them with your seat.</p>
+>>>>
+
+The video has its own PLAY at twelve seconds, regardless of the agreed time. Give the invitation and the souvenir different names.
+<<<<
+<div id="out" class="row" hidden=""><button class="main" id="send">send it</button><button id="film">as a video</button>
+====
+<div id="out" class="row" hidden=""><button class="main" id="send">send ticket</button><button id="film">rehearsal video</button>
+>>>>
+
+Keep the rehearsal label when a change invalidates an export.
+<<<<
+clear();file=null;set('#film',L('as a video'))
+====
+clear();file=null;set('#film',L('rehearsal video'))
+>>>>
+
+Restore the same label after canceling a recording.
+<<<<
+set('#film',L(file?'send or save':'as a video'))
+====
+set('#film',L(file?'send or save':'rehearsal video'))
+>>>>
+
+Keep “rehearsal” on the recording through PLAY. The title stays on the marquee, separate from what the usher says.
+<<<<
+   txt(t<9?L('hands on the button'):p[2],300,696,34,550,cream)
+   txt(t<9?L('three, two, one…'):L('together.'),300,36,34,550,gold,true)
+====
+   txt(t<9?L('hands on the button'):L('together.'),300,696,34,550,cream)
+   txt(L('rehearsal'),300,36,34,550,gold,true)
+>>>>
+
+The Spanish pause link opened an English ticket. Keep the /es/ prefix through sharing, history changes and pauses.
+<<<<
+route=location.origin+'/pressplay/you/#'
+====
+route=location.origin+(es?'/es':'')+'/pressplay/you/#'
+>>>>
+
+The Spanish clock showed “Tue, Jan 5” on a phone set to English. Use the page language and keep the phone’s time zone.
+<<<<
+d.toLocaleString(undefined,opt)
+====
+d.toLocaleString(es?'es-MX':'en-US',opt)
+>>>>
+
+The sample’s image label stays in English on first load, then keeps the last group’s names on Back. Restore it every time the sample appears.
+<<<<
+ if(mode==='home'){paint();return}
+====
+ if(mode==='home'){
+  if(C.getAttribute('aria-label')!==homeLabel)C.setAttribute('aria-label',homeLabel)
+  paint();return
+ }
+>>>>
+
+Set the reading language even when only the route identifies Spanish, and keep the way home in Spanish.
+<<<<
+if(es){
+ for(let e of document.querySelectorAll('a,button,h1,h2,p,label,legend')){
+====
+const homeLabel=L('a firefly shows you to two red seats')
+if(es){
+ if(!/^es\b/i.test(document.documentElement.lang))document.documentElement.lang='es'
+ $('#home').setAttribute('href','/es/hi/')
+ for(let e of document.querySelectorAll('a,button,h1,h2,p,label,legend')){
+>>>>
+
+After correcting a fast phone by six seconds, its next five-minute ticket started at 4:54. Keep the correction used to calculate the start on that phone alone.
+<<<<
+ reset();mode='live';p=a;seat=0;save();arrive()
+====
+ let correction=offset
+ reset();mode='live';p=a;seat=0;offset=correction;save();arrive()
+>>>>
+
+At the repeated hour, submitting too early rebuilt both choices and focused the date field. Keep the two UTC offsets in view and focus the first choice.
+<<<<
+  if(!t||kind===2&&!times(field.value,utc).includes(t)){refresh();warn('choose a time on this clock.',field);return}
+====
+  if(kind===2){
+   let options=times(field.value,utc)
+   if(!options.includes(t)){
+    refresh()
+    if(options.length>1){
+     let first=check.querySelector('button')
+     first.focus();first.scrollIntoView({block:'nearest'})
+    }else warn(options.length?'choose a time on this clock.':'that time is missing on this clock. choose another.',field)
+    return
+   }
+  }
+>>>>
+
+Switching from a missing local hour to a valid UTC hour left the date marked invalid.
+<<<<
+group(custom,[L('phone time'),'UTC'],0,i=>{utc=!!i;refresh()})
+====
+group(custom,[L('phone time'),'UTC'],0,i=>{utc=!!i;resetError();refresh()})
+>>>>
+
+If the phone clock moves backward during a pause, a restart before the pause would otherwise produce a misleading link-length error.
+<<<<
+  if(t<=now()){warn('that moment has passed. choose a new one.',field);return}
+====
+  if(t<=max(now(),resume?paused[0]:0)){
+   warn('that moment has passed. choose a new one.',kind===2?field:undefined);return
+  }
+>>>>
+
+When two calls have the same timestamp, use the later restart first so the person asking for five minutes gets them. Break a complete tie identically in either opening order.
+<<<<
+ newer=(a,b)=>a&&(!b||a[0]>b[0]||a[0]===b[0]&&a[1]>b[1]),
+====
+ newer=(a,b)=>{
+  if(!a||!b)return !!a
+  if(a[0]!==b[0])return a[0]>b[0]
+  if(a.length===5&&b.length===5&&a[3]!==b[3])return a[3]>b[3]
+  return a[1]!==b[1]?a[1]>b[1]:JSON.stringify(a)>JSON.stringify(b)
+ },
+>>>>
+
+A new pause 45 seconds after resuming produced a false warning. Only overlapping pauses can cross. Show the winning position and restart, even after a lock.
+<<<<
+ if(a[7]&&other[7]&&!same(a[7],other[7]))conflict=L('two pauses crossed. we’ll use the later one.')
+====
+ let h=a[7],k=other[7]
+ if(h&&k&&!same(h,k)){
+  conflict=h[0]<k[3]&&k[0]<h[3]?decision(winner[7]):''
+ }
+>>>>
+
+The kettle was volunteered as everyone’s excuse. Default to “just a minute” and tell people exactly what to pause and what going back does.
+<<<<
+ para(panel,L('pause at {t}.',{t:timer(f.pos)}))
+ let reason=0
+ group(panel,reasons,0,i=>{reason=i})
+====
+ para(panel,L(p[3]<2?'pause your player at {t}.':'pause at {t}.',{t:timer(f.pos)}))
+ para(panel,L('only this ticket has stopped. go back to keep the old time.'))
+ let reason=5
+ group(panel,reasons,reason,i=>{reason=i})
+>>>>
+
+Give both sofas the same instruction if the links cross, including the person opening them after the restart.
+<<<<
+function hold(){
+====
+function decision(h){
+ return L('two pauses crossed. agreed restart · {t} at {time}',{t:timer(h[2]),time:instant(h[3])})
+}
+function hold(){
+>>>>
+
+Compare the complete pause before sharing it. If the other one won, bring that link back to the sender instead of silently closing the box.
+<<<<
+  let r=restore(p)
+  if(r&&newer(r[0][7],paused)){
+   conflict=L('two pauses crossed. we’ll use the later one.')
+   p=join(p,r);close();remember();previous='';refresh();return
+  }
+  let next=p.slice();next[7]=paused.concat(when,reason);next[10]=seat
+  if(!valid(next))return warn('a shorter name or note will fit in the link.')
+  p=next;conflict='';discard();remember();close();previous='';refresh();topPage();send(p)
+====
+  let r=restore(p),next=p.slice()
+  next[7]=paused.concat(when,reason);next[10]=sender()
+  if(!valid(next))return warn('a shorter name or note will fit in the link.')
+  conflict=''
+  if(r)next=join(next,r)
+  p=next;discard();remember();previous='';slow=0;close();topPage();send(p)
+>>>>
+
+If storage is blocked or full, opening the losing link second in the same tab can undo the winning pause. Keep the current visit in memory as a fallback.
+<<<<
+function restore(a){
+ try{
+  let s=localStorage.getItem(key(a))
+  if(!s||s.length>9000)return
+  let r=JSON.parse(s)
+  if(tuple(r,5)&&valid(r[0])&&sameShow(a,r[0])&&int(r[1],a[4].length-1)&&int(r[2]+10,20)&&
+    typeof r[2]==='number'&&typeof r[3]==='boolean'&&typeof r[4]==='boolean')return r
+ }catch{stored=false}
+}
+function save(){
+ if(!real())return
+ try{localStorage.setItem(key(p),JSON.stringify([p,seat,offset,signed,ended]))}catch{stored=false}
+====
+const visits=new Map()
+function restore(a){
+ let k=key(a),local=visits.get(k)
+ if(local&&!sameShow(a,local[0]))local=null
+ try{
+  let s=localStorage.getItem(k)
+  if(!s||s.length>9000)return local
+  let r=JSON.parse(s)
+  if(tuple(r,5)&&valid(r[0])&&sameShow(a,r[0])&&(int(r[1],a[4].length-1)||r[1]===-1&&a[4].length>2)&&typeof r[2]==='number'&&
+    int(r[2]+10,20)&&typeof r[3]==='boolean'&&typeof r[4]==='boolean'){
+   if(!local)return r
+   let merged=join(local[0],r)
+   return [merged,local[1],local[2],local[3]&&!!merged[9][local[1]],local[4]&&same(local[0][7],merged[7])]
+  }
+ }catch{stored=false}
+ return local
+}
+function save(){
+ if(!real())return
+ let k=key(p),v=[p,seat,offset,signed,ended]
+ visits.delete(k);visits.set(k,v)
+ if(visits.size>12)visits.delete(visits.keys().next().value)
+ try{localStorage.setItem(k,JSON.stringify(v))}catch{stored=false}
+>>>>
+
+Leave a group seat unclaimed until the guest chooses it. Put the merged ticket in the address bar so copying it carries the winning pause.
+<<<<
+ }else{p=a;seat=(p[10]+1)%p[4].length}
+ save()
+====
+ }else{p=a;seat=p[4].length>2?-1:1-p[10]}
+ if(same(a,p))save();else remember()
+>>>>
+
+A sleeping tab can miss a restart, and a second tab can change the clock while a pause is being drafted. Keep the draft frozen and check it on Send. Retire stale finish and clock dialogs.
+<<<<
+ if(!real()||filmJob)return
+ let r=restore(p)
+ if(!r)return
+ let changed=newer(r[0][7],p[7]),old=p
+ p=join(p,r)
+ if(changed){
+  unschedule();ended=false;slow=0
+  if(which==='hold'&&newer(p[7],paused)){conflict=L('two pauses crossed. we’ll use the later one.');close()}
+ }
+ if(!same(old,p)){discard();previous='';if(which==='review'&&signed)notes()}
+====
+ if(!real()||away||filmJob||paused)return
+ let r=restore(p)
+ if(!r)return
+ let old=p
+ p=join(p,r)
+ if(!same(old,p)){
+  discard();previous='';slow=0
+  signed=signed&&!!p[9][seat]
+  if(!same(old[7],p[7])){
+   unschedule();ended=false
+   if(['finish','clocks'].includes(which))close()
+  }
+  remember()
+  if(which==='review'&&signed)notes()
+ }
+>>>>
+
+Canceling a draft must pick up a restart that arrived while the pause dialog was open.
+<<<<
+ which='';paused=null;putBack();refresh()
+====
+ let held=!!paused
+ which='';paused=null;putBack()
+ if(held)checkLocal()
+ refresh()
+>>>>
+
+A note confirmed after switching tabs could roll back the clock, erase another seat’s note or restore an old snack choice. Commit only this seat’s text.
+<<<<
+   p=proposed;signed=true;remember();clear();previous='';refresh();notes()
+====
+   let next=p.slice()
+   next[9]=p[9].slice();next[9][seat]=proposed[9][seat];next[10]=seat
+   if(!valid(next))return warn('these notes won’t all fit. keep both links.')
+   p=next;signed=true;remember();clear();previous='';refresh();notes()
+>>>>
+
+After the credits, the sending seat still belonged to whoever last changed the ticket. Use the person actually sending it.
+<<<<
+  add(other,'send this ticket',()=>send(p))
+====
+  add(other,'send this ticket',()=>send([...p.slice(0,10),sender()]))
+>>>>
+
+Use one clock sample at the boundary so the cue, timer and painted fingers change together. End the rehearsal after its PLAY instead of leaving a stopwatch running.
+<<<<
+  let end=ended||!paused&&ending()
+====
+  let end=ended||!paused&&(mode==='demo'?ms>=1400:!!p[6]&&pos>=p[6])
+>>>>
+
+Four minutes in, the same moving time appeared three times. Give the stable timer a name and let people find their place without a running tally of minutes missed.
+<<<<
+function position(pos){return L('she’s at {t}. go to {t}.',{t:timer(pos)})}
+====
+function runningCue(){
+ if(p[3]>1)return L('time together')
+ return L(p[6]?'elapsed time':'elapsed time · no end time set')
+}
+>>>>
+
+Give the two people a shared starting point even if their opening logos differ. Drop the elapsed-minutes announcement, which reached 960 minutes the following morning.
+<<<<
+function late(n){
+ let m=floor(n/60)
+ if(m===0)return L('it just started.')
+ if(m===1)return L('it started a minute ago.')
+ return L('it started {n} minutes ago.',{n:m})
+}
+const guide=[
+ 'the logos can be different. get to the first picture, press pause, and wait for her.',
+ 'go to the first track. wait for her.',
+====
+const guide=[
+ 'agree on the same first frame. pause there. press play when she signals.',
+ 'pause at the start of the first track. press play when she signals.',
+>>>>
+
+A title can be a real name or a tragedy. Keep the usher’s invitation optional, and give a run, a loaf and a rehearsal their own quiet finish.
+<<<<
+  add(tools,'tell her the ending',tell)
+====
+  if(p[3]===0)add(tools,'tell her the ending',tell)
+>>>>
+
+After PLAY, the seat name disappeared. Keep it visible and distinguish two people called Jo by number.
+<<<<
+ if(real()&&ms<0)hint+=(hint?'\n':'')+L('your seat · {name}',{name:iso(p[4][seat])})
+====
+ if(real())hint+=(hint?'\n':'')+(seat<0?L('which seat is yours?'):L('your seat · {name}',{name:seatName(seat)}))
+>>>>
+
+Make the seat picker usable with duplicate names and mixed writing directions. Put the number outside the name’s directional isolate.
+<<<<
+function seats(){
+ open('seats','which seat is yours?')
+ para(panel,L('just pick your name. nobody’s checking tickets.'))
+ group(panel,p[4],seat,i=>{
+====
+function seatName(i){return (i+1)+' · '+iso(p[4][i])}
+function seats(after){
+ open('seats','which seat is yours?')
+ para(panel,L('just pick your name. nobody’s checking tickets.'))
+ group(panel,p[4].map((_,i)=>seatName(i)),seat,i=>{
+>>>>
+
+Carry the same number into the note signature so two identical names cannot be mistaken for one another.
+<<<<
+ para(panel,iso(p[4][seat]))
+====
+ para(panel,seatName(seat))
+>>>>
+
+Keep the numbers beside the replies and allow for more than two people writing back.
+<<<<
+ p[9].forEach((s,i)=>{if(s)para(panel,iso(p[4][i])+'\n'+iso(s),'review')})
+ if(p[9].filter(Boolean).length<2)para(panel,L('open the other note when it gets here.'))
+====
+ p[9].forEach((s,i)=>{if(s)para(panel,seatName(i)+'\n'+iso(s),'review')})
+ if(p[9].includes(null))para(panel,L('open each new note when it arrives.'))
+>>>>
+
+A resumed timer used to tell someone baking bread to seek to a timestamp. Give a position only for a movie or album. Keep the starting instructions through the countdown.
+<<<<
+ set('#resume',ms<0&&p[7]?reasons[p[7][4]]+'\n'+L('go to {t} and pause there.',{t:timer(atSecond(p))}):'')
+ let cue=end?L('i had to go and stand by the door. how did it end?'):
+ beat===0?L('PLAY'):rest<=3&&rest>0?String(rest):
+ ms>=0?(p[3]===0||p[3]===1?(!p[7]&&pos>=60?late(pos)+' ':'')+position(pos):L('time together')):
+ rest<=10?L('hands on the button'):L('until we start')
+ set('#time',end?'':ms<0?until(rest):timer(pos))
+ if(ms>=0&&!end&&ms>=1400&&p[3]<2){
+  set('#cue','')
+  set('#guide',cue)
+ }else{
+  set('#cue',cue)
+  set('#guide',!end&&ms< -10000&&!p[7]?L(guide[p[3]]):'')
+ }
+ let label=beat===0?L('PLAY'):beat>0?String(beat):L('the usher’s light, red seats for {names}, {one} and {two}.',
+====
+ let waiting=!end&&ms<0,media=p[3]<2
+ set('#resume',waiting&&p[7]?reasons[p[7][4]]+'\n'+L(media?'go to {t} and pause there.':'wait for the signal.',{t:timer(atSecond(p))}):'')
+ let cue=end?L(real()?'the lights are up.':'end of rehearsal.'):
+  beat===0?L('PLAY'):beat>0?String(beat):
+  !waiting?runningCue():rest<=10?L('hands on the button'):L('until we start')
+ set('#time',end?'':waiting?until(rest):timer(pos))
+ set('#cue',cue)
+ set('#guide',waiting&&!p[7]?L(guide[p[3]]):
+  !end&&!waiting&&media&&beat<0?L(p[6]?'joining in? match this time on your player.':'if you’ve finished, bring up the lights.'):'' )
+ let label=L('the usher’s light, red seats for {names}, {one} and {two}.',
+>>>>
+
+Remember whether the page actually displayed a countdown before telling anyone to press play.
+<<<<
+ let {ms,rest,pos,end,beat}=phase(),state=end?'end':ms>=0?'going':'waiting'
+====
+ let frame=phase(),{ms,rest,pos,end,beat}=frame,state=end?'end':ms>=0?'going':'waiting'
+ if(ms<0&&!paused&&!end)didPlay=true
+>>>>
+
+Drawing read the clock again after updating the text. Pass the same sample to the usher so her fingers agree with the number.
+<<<<
+ if(!paused)arm()
+ paint()
+}
+function paint(){
+ if(away||filmJob||mode==='make')return
+ let t=performance.now(),home=mode==='home',f=phase(),still=calm.matches
+====
+ if(!paused)arm()
+ paint(frame)
+}
+function paint(f=phase()){
+ if(away||filmJob||mode==='make')return
+ let t=performance.now(),home=mode==='home',still=calm.matches
+>>>>
+
+The lights stayed dim after PLAY, even on an open-ended ticket the next morning. Bring the names back into view and keep reduced motion still.
+<<<<
+ let dim=home?0:f.end?.85-.72*up:E((f.ms+60000)/60000)*.85
+ if(still)dim=home?0:f.end?.14:f.rest>10?.1:.81
+====
+ let dim=home?0:f.end?.45-.32*up:E((f.ms+60000)/60000)*(.85-.67*E((f.ms-1400)/1000))
+ if(still)dim=home?0:f.end?.14:f.beat>=0?.81:.12
+>>>>
+
+Returning from a lock inside the clock or seat picker can hide the entire start. Keep the count inside the dialog and leave a readable position when it passes, without announcing every tick.
+<<<<
+ let signal=$('#signal'),near=!paused&&!end&&ms>=-10000&&ms<1400
+ if(near){
+  let host=box.open?box:document.body
+  if(signal.parentNode!==host)host.append(signal)
+  let r=C.getBoundingClientRect()
+  near=box.open||r.top+r.height*.25<0||r.top+r.height*.75>innerHeight
+  if(near){
+   signal.setAttribute('aria-hidden',String(!box.open))
+   signal.setAttribute('role','status')
+   set('#signal',beat<0?L('hands on the button'):cue)
+   signal.classList.toggle('beat',beat>=0)
+  }
+ }
+ if(signal.hidden===near)signal.hidden=!near
+====
+ let signal=$('#signal'),near=!paused&&!end&&ms>=-10000&&(ms<0||beat===0)
+ if(near&&!box.open){
+  let r=C.getBoundingClientRect(),v=window.visualViewport,top=v?.offsetTop||0
+  near=r.top+r.height*.25<top||r.top+r.height*.75>top+(v?.height||innerHeight)
+ }
+ if(near){
+  if(box.open&&signal.parentNode!==box)box.prepend(signal)
+  if(!box.open&&signal.parentNode!==document.body)document.body.append(signal)
+  signal.setAttribute('aria-hidden',String(!box.open))
+  signal.setAttribute('role','status')
+  signal.classList.toggle('beat',beat>=0)
+  set('#signal',cue)
+ }
+ if(signal.hidden===near)signal.hidden=!near
+ let inBox=box.open&&['clocks','seats','arm'].includes(which)&&!paused
+ set('#since',inBox&&ms>=0&&beat<0&&!end?timer(pos):'')
+ set('#inside',inBox&&(end||ms>=0&&beat<0)?cue:'')
+>>>>
+
+Give assistive technology a persistent place for the dialog’s start and finish. Keep the changing digits in a separate timer.
+<<<<
+<div id="panel"></div>
+====
+<p id="inside" role="status"></p>
+<p id="since" role="timer"></p>
+<div id="panel"></div>
+>>>>
+
+At 200% in landscape the giant fixed PLAY can cover the dialog controls. Keep its smaller copy in the scrolling dialog and preserve the heading rule when the banner moves.
+<<<<
+dialog>.row:first-child{margin:0 auto 8px;justify-content:space-between;border-bottom:1px solid #a9785566}
+====
+#box>.row:not(#buttons){margin:0 auto 8px;justify-content:space-between;border-bottom:1px solid #a9785566}
+#box #signal{position:sticky;inset:0 auto auto;font-size:1rem}
+#box #signal.beat{font-size:clamp(1.4rem,10svh,2.5rem)}
+#since{font-variant-numeric:tabular-nums;color:var(--gold)}
+>>>>
+
+A dialog that grows after opening can extend below the keyboard. Let the shared fitting code remeasure it after a repeated-hour choice, a warning or a share fallback.
+<<<<
+G.fit(box)
+====
+G.fit(box)
+if(window.ResizeObserver)new ResizeObserver(()=>{
+ if(box.open)box.dispatchEvent(new Event('focusin'))
+}).observe(box)
+>>>>
+
+The review and private ending replaced the focused button, leaving keyboard and screen reader users at the bottom of the dialog.
+<<<<
+function notes(){
+====
+function readPanel(){
+ box.scrollTop=0
+ $('#heading').tabIndex=-1
+ $('#heading').focus({preventScroll:true})
+}
+function notes(){
+>>>>
+
+Read the new heading when the notes appear, including after the share sheet closes.
+<<<<
+ set('#heading',L('what we thought'))
+====
+ set('#heading',L('what we thought'));readPanel()
+>>>>
+
+Return to the usher’s reply after a long ending entered above a phone keyboard.
+<<<<
+  set('#heading',L('she sits down.'))
+====
+  set('#heading',L('she sits down.'));readPanel()
+>>>>
+
+The sound check uses the same beep as the count. Unlock silently near the start and offer retry if the audio clock stalls or becomes suspended.
+<<<<
+  a.onstatechange=()=>{if(a===ac&&['interrupted','closed'].includes(a.state))fail(a)}
+  let s=a.createBufferSource()
+  s.buffer=score([[0,2]],.2,a);s.connect(a.destination);s.start()
+  a.resume().then(()=>{if(ac===a)arm()},()=>fail(a))
+  watch=setTimeout(()=>{if(a.state!=='running')fail(a)},900)
+====
+  let running=false,mark=a.currentTime
+  a.onstatechange=()=>{
+   if(a!==ac)return
+   if(a.state==='running'){running=true;arm()}
+   else if(running||a.state==='interrupted'||a.state==='closed')fail(a)
+  }
+  let s=a.createBufferSource()
+  let counting=(real()||mode==='demo')&&abs(startOf(p)-now())<=10500
+  s.buffer=counting?a.createBuffer(1,1,a.sampleRate):score([[0,2]],.2,a)
+  s.connect(a.destination);s.start()
+  a.resume().then(()=>{if(ac===a){running=a.state==='running';arm()}},()=>fail(a))
+  watch=setTimeout(()=>{if(a===ac&&(a.state!=='running'||a.currentTime<=mark))fail(a)},900)
+>>>>
+
+The bundled WebM writer works independently of the MP4 helper. Let it run even if the module fails to load in an in-app browser.
+<<<<
+}).catch(()=>{encoder=null})
+====
+}).catch(()=>{encoder={sound:false,silent:false}})
+>>>>
+
+A new start arriving in another tab during encoding used to be ignored until the next wake. Stop the rehearsal for a clock change and check for other edits on completion.
+<<<<
+addEventListener('storage',e=>{if(e.key===key(p))checkLocal()})
+====
+addEventListener('storage',e=>{
+ if(away||!real()||e.key!==key(p))return
+ if(filmJob&&newer(restore(p)?.[0][7],p[7]))filmJob.abort()
+ checkLocal()
+})
+>>>>
+
+Recheck the ticket after filming so a note or armrest change received during recording survives the next save.
+<<<<
+ finally{finishFilm()}
+====
+ finally{finishFilm();checkLocal()}
+>>>>
+
+In Mexico, “boleto” is what you send and “butaca” is where you sit. Apply each bilingual edit once in the script and once in the separate Spanish list.
+<<<<
+send it|enviar
+as a video|en video
+copy link|copiar
+these tickets only keep time. nothing is looked up or played. anyone with the link can read what’s inside.|aquí solo hay pases. nada se busca ni se reproduce. quien tenga el enlace puede leer lo que contiene.
+send each change and open the new link together. this browser remembers your seat, the times and the words you exchange.|manda cada cambio y abran el nuevo enlace. este navegador recuerda tu butaca, las horas y lo que se escriben.
+keep this tab open. this browser can’t remember your ticket.|deja abierta esta pestaña. este navegador no puede guardar tu pase.
+====
+send ticket|enviar
+rehearsal video|video de ensayo
+rehearsal|ensayo
+copy link|copiar
+she counts you in. you press play. no player or movie links here.|ella da la señal. tú le das play. aquí no hay reproductor ni enlaces a la película.
+changes travel by link. send each new ticket to everyone. open it on the same phone in the same browser.|cada cambio llega por enlace. manda el nuevo boleto al grupo. ábrelo en el mismo teléfono y navegador.
+anyone with the link can read the ticket and its notes. this browser saves them with your seat.|quien tenga el enlace puede leer el boleto y las notas. este navegador los guarda junto con tu butaca.
+keep this tab open. this browser can’t remember your ticket.|deja abierta esta pestaña. este navegador no puede guardar tu boleto.
+>>>>
+
+Name the first frame or track in both languages. “Espera a la luciérnaga” alone leaves someone waiting for her to start the movie.
+<<<<
+the logos can be different. get to the first picture, press pause, and wait for her.|los logos pueden variar. llega a la primera imagen, pon pausa y espera a la luciérnaga.
+go to the first track. wait for her.|pon la primera canción en pausa. espera a la luciérnaga.
+====
+agree on the same first frame. pause there. press play when she signals.|elijan la misma imagen para empezar. pon pausa ahí. cuando ella dé la señal, dale play.
+pause at the start of the first track. press play when she signals.|pon pausa al inicio de la primera canción. cuando ella dé la señal, dale play.
+>>>>
+
+Give someone opening the ticket tomorrow the same welcome as someone already seated. The ticket knows the time, never whether either person is still watching.
+<<<<
+she’s at {t}. go to {t}.|ella va en {t}. ve a {t}.
+it just started.|acaba de empezar.
+it started a minute ago.|empezó hace un minuto.
+it started {n} minutes ago.|empezó hace {n} minutos.
+====
+elapsed time|tiempo transcurrido
+elapsed time · no end time set|tiempo transcurrido · sin hora de fin
+joining in? match this time on your player.|¿te sumas? busca este punto en tu reproductor.
+if you’ve finished, bring up the lights.|si ya terminaste, enciende las luces.
+end of rehearsal.|fin del ensayo.
+>>>>
+
+If both people correct six seconds in opposite directions, the gap is still six seconds. Pick one reference and spell out which person moves.
+<<<<
+compare the seconds out loud. if your clock is ahead, move this ticket back. only this phone changes.|comparen los segundos en voz alta. si tu reloj va adelantado, atrasa tu pase. solo cambia en este teléfono.
+this ticket · {n} s|este pase · {n} s
+====
+one person reads the UTC time aloud. everyone else adjusts here to match. ahead? subtract seconds. this only changes the count on this phone.|una persona lee en voz alta la hora UTC. las demás ajustan la cuenta aquí. si tu reloj va adelantado, resta segundos. solo cambia la cuenta en este teléfono.
+this ticket · {n} s|ajuste · {n} s
+>>>>
+
+Use the same clock instructions in the dialog and the list so Spanish phones get the correction in Spanish.
+<<<<
+ para(panel,L('compare the seconds out loud. if your clock is ahead, move this ticket back. only this phone changes.'))
+====
+ para(panel,L('one person reads the UTC time aloud. everyone else adjusts here to match. ahead? subtract seconds. this only changes the count on this phone.'))
+>>>>
+
+A pause has two steps. Tell the person with the remote which one has happened.
+<<<<
+pause at {t}.|pausa en {t}.
+====
+pause at {t}.|pausa en {t}.
+pause your player at {t}.|en tu reproductor, pon pausa en {t}.
+only this ticket has stopped. go back to keep the old time.|solo se detuvo este boleto. si vuelves atrás, sigue la cuenta anterior.
+wait for the signal.|espera la señal.
+>>>>
+
+“Vale la última” could mean the last link opened. Identify the later call, the tie rule and the actual restart instead.
+<<<<
+send this to everyone. if pauses cross, open both links. the later pause wins.|mándaselo a todo el grupo. si se cruzan dos pausas, abre ambos enlaces. vale la última.
+send the new start|enviar nueva hora
+go to {t} and pause there.|ve a {t} y pon pausa.
+two pauses crossed. we’ll use the later one.|se cruzaron dos pausas. nos quedamos con la última.
+====
+send the link to everyone. if two pauses cross, open both in the same browser. the later call wins. a tie gets the longer break.|manda el enlace al grupo. si se cruzan dos pausas, abre los dos enlaces en el mismo navegador. cuenta la que se pidió después. si empatan, se toma la más larga.
+send the new start|enviar nueva hora
+go to {t} and pause there.|ve a {t} y pon pausa.
+two pauses crossed. agreed restart · {t} at {time}|se cruzaron dos pausas. reinicio · {t} · {time}
+>>>>
+
+Put the link instructions beside the pause action, including what to do if the two requests cross.
+<<<<
+ para(panel,L('send this to everyone. if pauses cross, open both links. the later pause wins.'))
+====
+ para(panel,L('send the link to everyone. if two pauses cross, open both in the same browser. the later call wins. a tie gets the longer break.'))
+>>>>
+
+Let the lights come up without asking for a retelling. The invitation is there if they want it.
+<<<<
+i had to go and stand by the door. how did it end?|me tocó quedarme en la puerta. ¿cómo terminó?
+====
+the lights are up.|se encendieron las luces.
+>>>>
+
+A six-seat group can receive five other notes.
+<<<<
+open the other note when it gets here.|cuando llegue la otra nota, abre el enlace.
+====
+open each new note when it arrives.|abre el enlace de cada nota que te llegue.
+>>>>
+
+Keep the new-ticket button consistent with the maker.
+<<<<
+new tickets|otra sesión
+====
+new tickets|más boletos
+>>>>
+
+Use the same word for the ticket in the maker.
+<<<<
+make tickets|crear pases
+====
+make tickets|crear boletos
+>>>>
+
+“Probar la cuenta” can sound like testing an account. The countdown is a rehearsal.
+<<<<
+try the countdown|probar la cuenta
+====
+try the countdown|ensayar
+>>>>
+
+“En medio” loses the armrest where the dog and the lasagna have to fit.
+<<<<
+on the armrest|en medio
+====
+on the armrest|apoyabrazos
+>>>>
+
+Keep the usher’s ticket joke and use the same noun as the invitation.
+<<<<
+just pick your name. nobody’s checking tickets.|elige tu nombre. aquí nadie pide el pase.
+====
+just pick your name. nobody’s checking tickets.|elige tu nombre. aquí nadie revisa los boletos.
+>>>>
+
+Keep the same ticket name after the lights come up.
+<<<<
+send this ticket|enviar el pase
+====
+send this ticket|enviar boleto
+>>>>
+
+“Tocan” can mean the musicians are playing. Say where the knock came from.
+<<<<
+the door|tocan
+====
+the door|la puerta
+>>>>
+
+“Tenemos que hablar” makes the hat sound ominous. Let one person interrupt the movie for it.
+<<<<
+i need to say something about that hat|tenemos que hablar de ese sombrero
+====
+i need to say something about that hat|un momento. ¿viste ese sombrero?
+>>>>
+
+The second tap may save the recording. “Enviar” alone makes it look like the ticket button.
+<<<<
+send or save|enviar
+====
+send or save|envía/guarda
+>>>>
+
+Use “cuenta regresiva” in the Mexican listing and keep the two sofas and the firefly within 70 characters.
+<<<<
+Two sofas, one countdown. A firefly saves you the best seats.|Dos sofás, una cuenta atrás. La luciérnaga te guarda sitio.
+====
+Two sofas, one countdown. A firefly saves you the best seats.|Dos sofás, una cuenta regresiva. La luciérnaga te guarda lugar.
+>>>>
+
+The invitation preview should explain that the phone shows local time and the viewer starts playback.
+<<<<
+Open your ticket. The start time is already on your clock.|Abre tu pase. Verás la hora de inicio en tu reloj.
+====
+Your ticket shows local time. You press play at the signal.|Tu boleto marca la hora local. Cuando veas la señal, dale play.
+>>>>
+
+The calendar icon was white on cream in the repeated-hour test. Let the native date control draw its dark icons on the light field.
+<<<<
+input[type="datetime-local"]{appearance:none;box-sizing:border-box;text-align:start}
+====
+input[type="datetime-local"]{color-scheme:light;appearance:none;box-sizing:border-box;text-align:start}
+>>>>
+
+A viewer who wakes a second after zero should see the current position immediately. Reserve the 1.4-second PLAY for a countdown already in view.
+<<<<
+  return {ms,rest,pos:p[6]?min(p[6],pos):pos,end,beat:end||paused||ms< -3000||ms>=1400?-1:max(0,rest)}
+====
+  let beat=end||paused||ms< -3000||ms>=1400||ms>=0&&!didPlay?-1:max(0,rest)
+  return {ms,rest,pos:p[6]?min(p[6],pos):pos,end,beat}
+>>>>
+
+Forget the previous countdown on navigation and on sleep, including a return from the back-forward cache.
+<<<<
+ arrival=performance.now();lights=0;screen();topPage()
+====
+ didPlay=false;arrival=performance.now();lights=0;screen();topPage()
+>>>>
+
+Clear the flag on sleep so waking just after zero skips the expired signal.
+<<<<
+ away=true;interrupt();filmJob?.abort();clearTimeout(timerId);cancelAnimationFrame(raf)
+====
+ away=true;didPlay=false;interrupt();filmJob?.abort();clearTimeout(timerId);cancelAnimationFrame(raf)
+>>>>
+
+A shared group link always suggested the same name to every recipient. Make the picker prominent until the guest chooses a name.
+<<<<
+ add(p[4].length>2?extra:other,'choose my seat',seats)
+====
+ add(seat<0?tools:p[4].length>2?extra:other,'choose my seat',seats,seat<0?'main':'')
+>>>>
+
+Let a guest forward the ticket before choosing a seat, without encoding a negative number.
+<<<<
+$('#send').onclick=()=>{if(real()&&!filmJob)send([...p.slice(0,10),seat])}
+====
+function sender(){return seat<0?p[10]:seat}
+$('#send').onclick=()=>{if(real()&&!filmJob)send([...p.slice(0,10),sender()])}
+>>>>
+
+An unseated guest can put something on the armrest without corrupting the next link.
+<<<<
+  p=next;p[10]=seat;discard();remember();close();send(p)
+====
+  p=next;p[10]=sender();discard();remember();close();send(p)
+>>>>
+
+Before signing a group note, ask whose name goes on it. Return directly to the note after the choice.
+<<<<
+function review(){
+ open('review','what did you think?')
+====
+function review(){
+ if(seat<0)return seats(review)
+ open('review','what did you think?')
+>>>>
+
+Keep the note text if the writer notices the wrong seat just before sending.
+<<<<
+ button(panel,L('change seat'),seats)
+====
+ button(panel,L('change seat'),()=>{
+  let draft=field.value
+  seats(()=>{review();let a=panel.querySelector('input');if(a){a.value=draft;a.focus()}})
+ })
+>>>>
+
+Return to the draft when the picker was opened from a note. A tap on the ordinary seat button still closes the dialog.
+<<<<
+   signed=false;seat=i;discard();save();previous=''
+  }
+  close()
+====
+   signed=false;seat=i;discard();save();previous=''
+  }
+  if(typeof after==='function'){readPanel();after()}
+  else close()
+>>>>
+
+A loaf, a run and a quiet minute have no player. Let those tickets give their own instructions.
+<<<<
+ show('#sample',home);show('#maker',making);show('#live',!making&&!home)
+====
+ show('#sample',home);show('#maker',making);show('#live',!making&&!home)
+ show('#manual',home||making||p[3]<2)
+>>>>
+
+The 45 ms throttle can skip the first available frame of each number. Check every frame around zero and read the absolute time each time.
+<<<<
+ if(t>=nextPaint){
+  nextPaint=t+(fast?30:real()||mode==='demo'?45:100)
+====
+ let gap=(real()||mode==='demo')&&!paused&&!ended?startOf(p)-now():Infinity
+ if(t>=nextPaint||gap<3200&&gap> -1500){
+  nextPaint=t+(fast?30:real()||mode==='demo'?45:100)
+>>>>
+
+An ending can be hard to put into words once. Let her close the door and thank the viewer without asking them to repeat it.
+<<<<
+ para(panel,L('she lets the door swing shut. “could you tell me that last bit again?”'))
+====
+ para(panel,L('she lets the door swing shut. “thank you for staying.”'))
+>>>>
+
+In Spanish, let the usher thank the person who stayed with her.
+<<<<
+she lets the door swing shut. “could you tell me that last bit again?”|deja que la puerta se cierre sola. «¿me cuentas otra vez esa última parte?»
+====
+she lets the door swing shut. “thank you for staying.”|deja que la puerta se cierre sola. «gracias por quedarte».
+>>>>

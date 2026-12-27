@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('outofoffice','An automatic reply somebody could really paste into their mail, in four lengths, from one line to one fit for a client. Four members of staff can write it: the plant, the chair, the stapler or the mug. The link opens the desk itself, for whoever is wondering where somebody is: it answers four questions, and after the day they are due back it hands over. No mail is sent from here and no mailbox is read. The names and the dates are in the link and nowhere else',
+ mine=[('x[i+j]+=min(1,t*500)*','x[i+j]+=2.4*min(1,t*500)*')])

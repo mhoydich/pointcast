@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('portrait','A peacock who has painted royalty will do somebody’s animal in oils, as an admiral, an opera star or a very serious librarian. Pick who they are, what they wear and what’s in their paw, write the plaque, and send it under a dust sheet. No camera and no photograph anywhere. For an animal who has died there is a quiet choice, in memory: a plain plaque, a lit lamp, no jokes, on the page, in the film, in print and in the reply. It prints for a frame. What was chosen is in the link and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),("location.origin+(es?'/es':'')+'/portrait/you/#'","location.origin+'/portrait/you/#'")])

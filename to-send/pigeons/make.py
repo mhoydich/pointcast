@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('pigeons','The pigeons like you. Somebody tells two pigeons on a windowsill something good about a friend, and when the friend opens the window the two of them are already talking about it, and haven’t noticed. Only good things: anything else they don’t pass on',
+ day='December 27, 2026', mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),('enabled=ring','enabled=true'),("note the video tells the first one. choose sound above.|el video cuenta la primera. el sonido se elige arriba.","note the video tells the first one.|el video cuenta la primera."),("sing(e,b.getChannelData(0),rate,e.t)\n return b","sing(e,b.getChannelData(0),rate,e.t)\n for(let a=b.getChannelData(0),i=0;i<a.length;i++)a[i]=Math.tanh(a[i]*2.5)\n return b"),
+ # said about them, as well as by them
+ ("dont want to (?:live|wake up)","(?:dont|doesnt) want to (?:live|be alive|wake up|be here any ?more)|wants to (?:die(?! laughing)|kill (?:himself|herself|themselves))|no quiere (?:vivir|seguir viviendo|despertar)|quiere (?:morir|morirse|matarse)(?! de )")])

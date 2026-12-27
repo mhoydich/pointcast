@@ -1,0 +1,285 @@
+<<<<
+  if(/^[aeiou]/i.test(s.normalize('NFD'))){
+====
+  if(/^[aeiou]/i.test(s.normalize('NFD'))){
+   if(i>=2&&/^uye\u0302/iu.test((a[i-2]+a[i-1]+s).normalize('NFD'))){vowel=i;return}
+>>>>
+<<<<
+ return cuts
+}
+====
+ let from=0
+ for(let i of cuts){
+  if(!/\p{L}/u.test(a.slice(from,i).join(''))||!/\p{L}/u.test(a.slice(i).join('')))cuts.delete(i)
+  else from=i
+ }
+ return cuts
+}
+>>>>
+<<<<
+ let old=alphabet,breaks=cuts
+ keepMusic();draftName=s;alphabet=nameOK(s)?units(s):[];cuts=guess(alphabet)
+====
+ let key=t=>t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+ let next=nameOK(s)?units(s):[]
+ if(next.length&&next.length===alphabet.length&&next.every((u,i)=>key(u)===key(alphabet[i]))){
+  keepMusic();alphabet=next;draftName=s
+  let spans=chunks()
+  draft=draft.map((p,i)=>[spans[i],...p.slice(1)])
+  editor();return
+ }
+ let old=alphabet,breaks=cuts
+ keepMusic();draftName=s;alphabet=next;cuts=guess(alphabet)
+>>>>
+<<<<
+<p>write each sound your way. use capitals for the loud bit.</p>
+====
+<p>write each part the way it sounds. tap “stress” on any part you say more strongly.</p>
+>>>>
+<<<<
+ written=p=>p[2]?p[1].toUpperCase():p[1],
+ guide=x=>x[0].map((p,i)=>i?(x[0][i-1][0].endsWith(' ')?' ':'-')+written(p):written(p)).join(''),
+====
+ capitals=s=>{
+  let upper=s.toUpperCase()
+  return upper!==s&&upper.toLowerCase()===s&&!/[\u0250-\u02af]/u.test(s)?upper:s
+ },
+ written=p=>p[2]?capitals(p[1]):p[1],
+ marked=p=>p[2]&&written(p)===p[1]?'•'+p[1]:written(p),
+ guide=x=>x[0].map((p,i)=>i?(x[0][i-1][0].endsWith(' ')?' ':'-')+marked(p):marked(p)).join(''),
+>>>>
+<<<<
+   p[1]=s.toLowerCase()
+   p[2]=+(force||s!==p[1]&&s===s.toUpperCase())
+   mark()
+  }
+  input.oninput=store;input.onchange=store
+====
+   let lower=s.toLowerCase(),caps=s!==lower&&s===lower.toUpperCase()&&capitals(lower)===s
+   p[1]=caps?lower:s
+   p[2]=+(force||caps)
+   mark()
+  }
+  input.oninput=e=>{if(!e.isComposing)store()}
+  input.oncompositionend=input.onchange=store
+>>>>
+<<<<
+ let d=$('#bits');d.replaceChildren();d.dir=G.way(full(x))
+====
+ let d=$('#bits');d.replaceChildren();d.dir=G.way(guide(x))
+>>>>
+<<<<
+  let pos=i=>220+(i-(a.length-1)/2)*w*(G.way(full(x))==='rtl'?-1:1)
+====
+  let pos=i=>220+(i-(a.length-1)/2)*w*(G.way(guide(x))==='rtl'?-1:1)
+>>>>
+<<<<
+  set('#key',[x[0].some(p=>p[2])?'bold means louder.':'',x[0].some(p=>p[3])?'hold the underlined bit.':''].filter(Boolean).join(' '))
+  $('#reading').setAttribute('aria-label',fill('{name}. pronounced {how}.',{name:iso(full(x)),how:x[0].map(p=>iso(p[1])).join(', ')}))
+====
+  set('#key',[x[0].some(p=>p[2])?'bold means louder.':'',x[0].some(p=>p[3])?'hold the underlined bit.':'',x[0].some(p=>marked(p)!==written(p))?'a dot before a part marks stress in the copy.':''].filter(Boolean).join(' '))
+  $('#reading').setAttribute('aria-label',fill('{name}. pronounced {how}.',{name:iso(full(x)),how:x[0].map(p=>[iso(p[1]),p[2]?'loud':'',p[3]?'long':'',p[4]?pitch(p[4]):'',p[5]?tones[p[5]]:''].filter(Boolean).join(' · ')).join(', ')}))
+>>>>
+<<<<
+$('#large').onclick=()=>G.bigger([iso(full(v)),iso(guide(v)),...v[0].map((p,i)=>detail(i,p)),...v.slice(1,4).filter(Boolean)].join('\n\n'))
+====
+$('#large').onclick=()=>G.bigger([iso(full(v)),iso(guide(v)),...v[0].map((p,i)=>detail(i,p)),...v.slice(1,4).map((s,i)=>s&&labels[i]+'\n'+iso(s)).filter(Boolean)].join('\n\n'))
+>>>>
+<<<<
+ fitText(full(x),400,155,736,202,150,ink,700)
+ fitText(guide(x),400,340,736,238,98,forest,500,true)
+====
+ let hints=x[0].map((p,i)=>{
+  let cues=[p[3]?'long':'',p[4]?pitch(p[4]):'',p[5]?tones[p[5]]:''].filter(Boolean)
+  return cues.length?fill('bit {n} · {part}',{n:i+1,part:cues.join(' · ')}):''
+ }).filter(Boolean).join('   /   ')
+ fitText(full(x),400,hints?120:155,736,202,150,ink,700)
+ fitText(guide(x),400,hints?304:340,736,hints?152:238,98,forest,500,true)
+ if(hints)fitText(hints,400,434,736,96,31,ink,500,true)
+>>>>
+<<<<
+G.fit(D)
+function fieldsOK(){
+ split()
+ if(!nameOK(draftName)){N.focus();set('#nameError','use a name of 1 to 24 letters.');return false}
+ let i=draft.findIndex(p=>!soundOK(p[1])||!/\p{L}/u.test(p[0]))
+ if(i>=0){
+  let input=$('#sounds').querySelectorAll('input')[i],message='write the sound for this bit, up to 24 letters. leave out the joining hyphen.'
+  input.setCustomValidity(message);input.focus();input.reportValidity();input.setCustomValidity('')
+  set('#error',message)
+  return false
+ }
+ set('#error','');return true
+}
+====
+G.fit(D)
+function unflag(){
+ let b=D.querySelector('[aria-invalid]')
+ if(b){b.removeAttribute('aria-invalid');b.removeAttribute('aria-describedby')}
+ set('#error','');$('#done').before($('#error'))
+}
+function flag(b,s){
+ unflag()
+ let p=$('#error')
+ b.closest('label').before(p);p.textContent=s
+ b.setAttribute('aria-invalid','true');b.setAttribute('aria-describedby','error')
+ b.focus();b.scrollIntoView({block:'center'})
+ return false
+}
+D.addEventListener('input',unflag)
+function fieldsOK(){
+ split();unflag()
+ if(!nameOK(draftName)){set('#nameError','');return flag(N,'use a name of 1 to 24 letters.')}
+ let i=draft.findIndex(p=>!/\p{L}/u.test(p[0]))
+ if(i>=0)return flag(N,'each bit needs a letter.')
+ i=draft.findIndex(p=>!soundOK(p[1]))
+ if(i>=0){
+  let s=draft[i][1]
+  return flag($('#sounds').querySelectorAll('input')[i],/^\p{Pd}|\p{Pd}$/u.test(s)?'leave off the joining hyphen.':'write this sound in 1 to 24 letters.')
+ }
+ return true
+}
+>>>>
+<<<<
+ rubrics();set('#nameError','');set('#error','');set('#feedback','')
+====
+ unflag();rubrics();set('#nameError','');set('#feedback','')
+>>>>
+<<<<
+ if(i>=0){let e=notes[i],msg='up to 60 letters here, or leave it blank.';e.setCustomValidity(msg);e.focus();e.reportValidity();e.setCustomValidity('');return set('#error',msg)}
+====
+ if(i>=0)return flag(notes[i],'up to 60 letters here, or leave it blank.')
+>>>>
+<<<<
+<button type="button" id="listen">try the tune</button>
+====
+<button type="button" id="listen">try the tune</button>
+<button type="button" id="unmute" hidden="">turn sound on</button>
+>>>>
+<<<<
+let lastHit=-1,blocked=false
+====
+let lastHit=-1,blocked=false,heardDraft=false
+>>>>
+<<<<
+ editor();D.showModal();D.scrollTop=0;N.focus()
+====
+ heardDraft=false;hide('#unmute',!quiet);editor();D.showModal();D.scrollTop=0;N.focus()
+>>>>
+<<<<
+  function tryPart(){if(!quiet&&!blocked)preview([p])}
+====
+  function tryPart(){if(heardDraft&&!quiet&&!blocked)preview([p])}
+>>>>
+<<<<
+function preview(a){
+ if(quiet||blocked){quiet=false;blocked=false;soundLabel()}
+ set('#feedback','');run(score(a,1.48),'draft')
+}
+====
+$('#unmute').onclick=()=>{
+ quiet=blocked=false;soundLabel();hide('#unmute',true)
+ $('#listen').focus();$('#listen').click()
+}
+function preview(a){
+ if(quiet){set('#feedback','sound is off.');$('#unmute').focus();return}
+ if(blocked){blocked=false;soundLabel()}
+ heardDraft=true;set('#feedback','');run(score(a,1.48),'draft')
+}
+>>>>
+<<<<
+ let cue=!ready?'tap the first bit to hear the tune.':done?
+====
+ let cue=!ready?'read the sounds. tap the first bit to hear the parrot hum.':done?
+>>>>
+<<<<
+  fill('your turn · {n} of 3 · one tap per bit',{n:practiced+1})
+====
+  fill('round {n} of 3 · tap {i} of {total} · {sound}',{n:practiced+1,i:turn+1,total:v[0].length,sound:iso(written(v[0][turn]))})
+>>>>
+<<<<
+#bits .on{background:var(--gold)}
+====
+#bits .on{background:var(--gold)}
+#bits .next{box-shadow:0 0 0 4px var(--gold)}
+>>>>
+<<<<
+ let a=buttons[chosen],p=v[0][chosen],b=buttons[chosen+1],ball=$('#ball')
+====
+ buttons.forEach((b,j)=>b.classList.toggle('next',!on&&ready&&practiced<3&&j===chosen))
+ let a=buttons[chosen],p=v[0][chosen],b=buttons[chosen+1],ball=$('#ball')
+>>>>
+<<<<
+ let i=turn
+ run(score([v[0][i]],slow?1.55:1),'tap',i)
+ if(++turn===v[0].length){
+  turn=0;practiced++
+  instructions()
+  if(practiced===3)$('#play').focus({preventScroll:true})
+ }else set('#play','hear it again')
+====
+ let i=turn,b=score(v[0],slow?1.75:1).bars[i]
+ run({bars:[{...b,i:0,time:0}],end:b.len},'tap',i)
+ if(++turn===v[0].length){
+  turn=0;practiced++
+  instructions()
+  if(practiced===3)$(mode==='sent'?'#reply':'#play').focus({preventScroll:true})
+ }else instructions()
+>>>>
+<<<<
+function send(x){G.send(location.origin+'/myname/you/#'+G.write(x),{info:I,box:B})}
+====
+function send(x){G.send(location.origin+(location.pathname.startsWith('/es/')?'/es':'')+'/myname/you/#'+G.write(x),{info:I,box:B})}
+>>>>
+<<<<
+ try{if(navigator.canShare?.({files})){await navigator.share({files});return}}catch(e){if(e.name==='AbortError')return}
+ if(snapshot!==v)return
+ download(f)
+ if(photo){
+  let img=$('#image')
+  if(img.src)URL.revokeObjectURL(img.src)
+  img.alt=signature(v);img.src=URL.createObjectURL(f);img.hidden=false
+  set('#notice','you can also press and hold the picture.')
+ }else I.textContent='nothing saved? open this page in your browser.'
+====
+ if(photo){
+  let img=$('#image')
+  if(img.src)URL.revokeObjectURL(img.src)
+  img.alt=$('#reading').getAttribute('aria-label');img.src=URL.createObjectURL(f);img.hidden=false
+  set('#notice','you can also press and hold the picture.')
+ }
+ try{if(navigator.canShare?.({files})){await navigator.share({files});return}}catch(e){if(e.name==='AbortError')return}
+ if(snapshot!==v)return
+ download(f)
+ if(!photo)I.textContent='nothing saved? open this page in your browser.'
+>>>>
+<<<<
+  ac=new (window.AudioContext||window.webkitAudioContext)()
+  ac.resume().catch(()=>{});signal.addEventListener('abort',()=>G.close(ac))
+====
+  try{
+   ac=new (window.AudioContext||window.webkitAudioContext)()
+   ac.resume().catch(()=>{});signal.addEventListener('abort',()=>G.close(ac))
+  }catch{}
+>>>>
+<<<<
+  let mimeType=['video/webm;codecs=vp8,opus','video/mp4'].find(s=>MediaRecorder.isTypeSupported(s))
+  if(!mimeType||ac.state!=='running')throw 0
+====
+  let mimeType=['video/mp4','video/webm;codecs=vp8,opus'].find(s=>MediaRecorder.isTypeSupported(s))
+  if(!mimeType||ac?.state!=='running'||signal.aborted)throw 0
+>>>>
+<<<<
+   let out=await m.film({...spec,seconds:q.seconds,signal,onProgress,bitrate:4200000,draw:(g,t)=>film(g,t,x,q)})
+   blob=out.blob
+  }else blob=await liveFilm(x,sound,q,ac,signal,onProgress)
+====
+   try{
+    let out=await m.film({...spec,seconds:q.seconds,signal,onProgress,bitrate:4200000,draw:(g,t)=>film(g,t,x,q)})
+    blob=out.blob
+   }catch{if(signal.aborted)return}
+  }
+  if(!blob?.size&&!signal.aborted){
+   onProgress(0);blob=await liveFilm(x,sound,q,ac,signal,onProgress)
+  }
+>>>>

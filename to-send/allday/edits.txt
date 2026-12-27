@@ -1,0 +1,323 @@
+At 200% text size the title ran into the home link. Tested with Chromium touch input at 390×844, 320×568 and 844×390.
+<<<<
+header{max-width:610px;margin:auto;justify-content:space-between;height:64px}
+====
+header{max-width:610px;margin:auto;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(46px,1fr);min-height:64px;padding-block:5px}
+header #home{width:auto;white-space:nowrap}
+header #sound{width:46px;justify-self:end}
+>>>>
+
+At larger text sizes the house takes up most of the screen. A thumb starting there needs to be able to scroll down to the buttons or pinch to zoom.
+<<<<
+touch-action:none;cursor:grab
+====
+touch-action:pan-y pinch-zoom;cursor:grab
+>>>>
+
+Let the maker's paired fields and buttons stack when the letters grow. Keep the paragraph breaks in the large-print story, which currently runs together.
+<<<<
+.row{justify-content:space-between}
+====
+.row{justify-content:space-between;flex-wrap:wrap}
+.row>label,.row>button{flex:1 1 6.5em}
+#bigger p{white-space:pre-line}
+>>>>
+
+Both names have a limit that nobody finds out about until they try to send.
+<<<<
+<div class="row"><label>for<input dir="auto" id="to" placeholder="optional"></label><label>from<input dir="auto" id="from" placeholder="optional"></label></div>
+====
+<div class="row"><label>for · 16 letters<input dir="auto" id="to" placeholder="optional"></label><label>from · 16 letters<input dir="auto" id="from" placeholder="optional"></label></div>
+>>>>
+
+With the keyboard simulated on the small phone, the offending name was in view and the explanation was over 200 pixels below the visible area. Put the explanation on the field too.
+<<<<
+   I.textContent=s?'a little shorter, please':'a few words first';b.focus();return
+====
+   I.textContent=s?'a little shorter, please':'a few words first'
+   b.setCustomValidity(I.textContent)
+   b.focus();b.reportValidity();b.setCustomValidity('')
+   return
+>>>>
+
+An entirely valid Korean message can run out of link before it runs out of letters. Offer the video when the browser can make one.
+<<<<
+ if(h.length>560)return I.textContent='a little shorter for the link, please.'
+====
+ if(h.length>560){
+  I.textContent=movie?'too long for a link. try fewer words or send the video.':'too long for a link. try fewer words.'
+  I.scrollIntoView({block:'nearest'});return
+ }
+>>>>
+
+A long name in a wide script gets squeezed into the same little strip as the whole greeting. Give it a second line when it needs one, including in the film.
+<<<<
+  let a=thanks(v),rows=a.flatMap((s,j)=>G.fold(s,21,j===1?4:1))
+  rows.forEach((s,j)=>txt(s,0,(j-(rows.length-1)/2)*23+2,20,j?milk:gold,216))
+====
+  let [hello,note,from]=thanks(v)
+  c.font='500 20px Jost,system-ui'
+  let greeting=c.measureText(hello).width>260?G.fold(hello,16,2):[hello]
+  let rows=[...greeting,...G.fold(note,21,4)]
+  if(from)rows.push(from)
+  let gap=min(23,138/rows.length)
+  rows.forEach((s,j)=>txt(s,0,(j-(rows.length-1)/2)*gap+2,min(20,gap-2),j<greeting.length?gold:milk,216))
+>>>>
+
+The film starts a little way into the morning and jumps backwards at 11.25 seconds, just as the window opens. Let the clock go forward all the way.
+<<<<
+ return i===7?6.96+.04*K((t-11.25)/.75):i+E(1-(beats[i+1]-t)/(i===0?.65:i===6?.85:.48))
+====
+ if(i===7)return 6.96+.04*K((t-11.25)/.75)
+ return i+(i===6?.96:1)*E(1-(beats[i+1]-t)/(i===0?.55:i===6?.85:.48))
+>>>>
+
+Give a failed sound start the same visible switch as a deliberate mute. One tap should be enough to try again.
+<<<<
+$('#sound').onclick=()=>{
+ muted=!muted;G.loud(!muted)
+====
+const soundHint='no sound yet. tap the speaker to try again.'
+$('#sound').onclick=()=>setMute(!muted)
+function setMute(value){
+ if($('#bad').textContent===soundHint)$('#bad').textContent=''
+ muted=value;G.loud(!muted)
+>>>>
+
+An audio context can stay suspended indefinitely while the speaker icon promises sound. I reproduced that failure and the one-tap recovery in Chromium. The iPhone and WhatsApp checks were by code review.
+<<<<
+function unlock(){
+ if(muted)return
+ try{ac??=new AudioContext();ac.resume().catch(()=>{})}catch{}
+}
+====
+function unlock(){
+ if(muted||document.hidden)return
+ function failed(){
+  hush();G.close(ac);ac=null
+  setMute(true)
+  if(!$('#bad').textContent)$('#bad').textContent=soundHint
+ }
+ try{
+  if(!ac||ac.state==='closed')ac=new (window.AudioContext||window.webkitAudioContext)()
+  if(ac.state==='running')return
+  let pending=ac
+  ac.resume().catch(()=>{})
+  setTimeout(()=>{
+   if(!muted&&ac===pending&&ac.state!=='running')failed()
+  },900)
+ }catch{failed()}
+}
+>>>>
+
+After a lock or a trip away from the page, leave the story waiting where it was. The tap on “carry on” can wake the sound too. A page returning from the back button cannot reliably do that itself.
+<<<<
+G.nap(()=>{asleep=true;drag=null;cancelAnimationFrame(raf);raf=0;hush();G.close(ac);ac=null},()=>{asleep=false;prev=0;if(run)unlock();paint();tick()})
+====
+G.nap(()=>{
+ asleep=true;run=false;drag=null;cancelAnimationFrame(raf);raf=0
+ hush();G.close(ac);ac=null
+},()=>{asleep=false;prev=0;paint()})
+>>>>
+
+When somebody taps the thank-you in the window to read it in large letters, put it first. At present they have to scroll through the whole day to find it again.
+<<<<
+ G.bigger([gifts[data[0]],...days[data[0]][0].slice(1,7).map((_,j)=>sentence(data,j+1)),...thanks(data)].join('\n\n'))
+====
+ let story=[gifts[data[0]],...days[data[0]][0].slice(1,7).map((_,j)=>sentence(data,j+1))]
+ let note=thanks(data).join('\n')
+ G.bigger((ended()?[note,...story]:[...story,note]).join('\n\n'))
+>>>>
+
+Tell somebody using a keyboard how to find every picture, including the ones only a minute apart.
+<<<<
+<p id="help" class="sr">drag the sun. arrow keys move an hour.</p>
+====
+<p id="help" class="sr">drag the sun. arrows change pictures. shift and an arrow move an hour.</p>
+>>>>
+
+The slider's numerical time goes stale during playback. Keep it current and give each picture a stable spoken description without rewriting it every frame.
+<<<<
+ if(!run||Number.isInteger(q)){
+  C.setAttribute('aria-valuenow',round(t))
+  C.setAttribute('aria-valuetext',done?thanks(data).join(' '):i&&q===i?sentence(data,i):clock(t))
+ }
+====
+ let minute=String(round(t))
+ let spoken=done?thanks(data).join(' '):i&&(run||q===i)?sentence(data,i):run?gifts[data[0]]:clock(t)
+ if(C.getAttribute('aria-valuenow')!==minute)C.setAttribute('aria-valuenow',minute)
+ if(C.getAttribute('aria-valuetext')!==spoken)C.setAttribute('aria-valuetext',spoken)
+>>>>
+
+With less movement requested, let somebody go back to the wrapped present.
+<<<<
+ $('#prev').hidden=!calm.matches||q<=1
+====
+ $('#prev').hidden=!calm.matches||q===0
+>>>>
+
+“Again” should bring back the unopened present too.
+<<<<
+ if(calm.matches)return move(ended()?1:q+1)
+====
+ if(calm.matches)return move(ended()?0:q+1)
+>>>>
+
+The socks are opened at 8:02 and on at 8:03. Hourly arrows skipped the opening altogether in testing. Make ordinary arrows visit each scene and keep the hour jump on Shift.
+<<<<
+ e.preventDefault();unlock();run=false;wait=0
+ let a=days[data[0]][0],m=time(data,q)+60*s,i=max(0,min(6,a.filter(x=>x<=m).length-1))
+ move(!s?e.key==='End'?7:calm.matches?1:0:calm.matches?max(1,q+s):i+(m-a[i])/(a[i+1]-a[i]))
+}
+====
+ e.preventDefault();unlock();run=false;wait=0;hush()
+ if(!s)return move(e.key==='End'?7:0)
+ if(calm.matches||!e.shiftKey)return move(s>0?floor(q)+1:Math.ceil(q)-1)
+ let a=days[data[0]][0],m=time(data,q)+60*s,i=max(0,min(6,a.filter(x=>x<=m).length-1))
+ move(i+(m-a[i])/(a[i+1]-a[i]))
+}
+>>>>
+
+The reduced-motion version skips dawn, and changing that preference sends somebody all the way back to the beginning. Keep their place and identify the actual present for a screen reader.
+<<<<
+function reset(){
+ run=false;drag=null;wait=0;hush();q=calm.matches?1:0
+ $('#help').textContent=calm.matches?'next picture':'drag the sun. arrow keys move an hour.'
+ Y.textContent=q?sentence(data,1):'';paint()
+}
+calm.addEventListener?.('change',reset)
+====
+const help=$('#help'),dragHelp=help.textContent,slider=C.getAttribute('aria-label')
+function reset(keep=false){
+ run=false;drag=null;wait=0;hush()
+ q=keep?floor(q):0
+ help.textContent=calm.matches?'tap for the next picture or use the arrows.':dragHelp
+ C.setAttribute('aria-label',slider+' · '+gifts[data[0]])
+ Y.textContent=ended()?thanks(data).join(' '):q?sentence(data,q):gifts[data[0]]
+ paint()
+}
+if(calm.addEventListener)calm.addEventListener('change',()=>reset(true))
+else calm.addListener(()=>reset(true))
+>>>>
+
+At all three sizes, tapping the finished window with reduced motion on restarted the day. Let it open the letter. Wait for a sideways drag before moving the sun, release a lost finger cleanly, and give touch audio another chance on click.
+<<<<
+C.onpointerdown=e=>{
+ if(!e.isPrimary||e.button||calm.matches||drag)return
+ if(ended()&&(e.clientY-C.getBoundingClientRect().top)/C.clientHeight>.34)return
+ C.setPointerCapture(e.pointerId);drag=e.pointerId;run=false;hush()
+ if(e.pointerType==='mouse')unlock()
+ seek(e)
+}
+C.onpointermove=e=>{if(e.pointerId===drag)seek(e)}
+C.onpointerup=e=>{
+ if(e.pointerId!==drag)return
+ unlock();seek(e);drag=null;wait=0
+ if(ended())return
+ if(q&&Number.isInteger(q)){if(e.pointerType!=='mouse'){hush();cue(q)}wait=1.8}else if(q<1)cue(0)
+ start()
+}
+C.onlostpointercapture=C.onpointercancel=e=>{if(e.pointerId===drag){drag=null;paint()}}
+C.onclick=e=>{
+ if(calm.matches||!e.detail)P.click()
+ else if(ended()&&(e.clientY-C.getBoundingClientRect().top)/C.clientHeight>.34)W.click()
+}
+====
+let originX=0,originY=0,moved=false
+C.onpointerdown=e=>{
+ if(!e.isPrimary||e.button||drag!==null)return
+ moved=false
+ if(calm.matches||ended()&&(e.clientY-C.getBoundingClientRect().top)/C.clientHeight>.34)return
+ C.setPointerCapture?.(e.pointerId)
+ originX=e.clientX;originY=e.clientY;drag=e.pointerId
+}
+C.onpointermove=e=>{
+ if(e.pointerId!==drag)return
+ if(!moved&&abs(e.clientX-originX)<max(6,abs(e.clientY-originY)))return
+ if(!moved){
+  moved=true;run=false;hush();wait=0
+  if(e.pointerType==='mouse')unlock()
+ }
+ seek(e)
+}
+C.onpointerup=e=>{
+ if(e.pointerId!==drag)return
+ drag=null;run=false;wait=0;hush()
+ unlock();seek(e)
+ if(ended())return
+ if(q&&Number.isInteger(q)){hush();cue(q);wait=1.8}else if(q<1)cue(0)
+ start()
+}
+function release(){
+ if(drag===null)return
+ drag=null;paint();tick()
+}
+C.onlostpointercapture=C.onpointercancel=e=>{if(e.pointerId===drag)release()}
+addEventListener('blur',release)
+C.onclick=e=>{
+ if(e.detail&&moved)return
+ if(ended()&&(!e.detail||(e.clientY-C.getBoundingClientRect().top)/C.clientHeight>.34))W.click()
+ else if(calm.matches||!e.detail)P.click()
+ else if(!muted&&ac?.state!=='running')unlock()
+}
+>>>>
+
+Check the recording formats ahead of time. The recorder takes care to start its audio context inside the original tap, and the extra await before calling it can cost an iPhone that permission.
+<<<<
+import('/weightless/movie.js').then(m=>movie=m,()=>movie=false)
+D.oncancel=e=>{if(busy)e.preventDefault()}
+====
+const size={width:1080,height:1350,fps:30,bitrate:5e6}
+let recording
+import('/weightless/movie.js').then(async m=>{
+ movie=(await m.canFilm({...size,sound:true})).ok?m:false
+}).catch(()=>{movie=false})
+D.addEventListener('close',()=>recording?.abort())
+>>>>
+
+An export that stalls currently locks somebody inside the maker. Leave the close button working.
+<<<<
+ let size={width:1080,height:1350,fps:30}
+ let controls=D.querySelectorAll('input,textarea,button,select')
+====
+ recording=new AbortController()
+ let controls=D.querySelectorAll('input,textarea,button:not(#close),select')
+>>>>
+
+Pass the cancellation through to the recorder. I verified cancellation at 2% and a complete 13-second MP4 with the custom message, using a test AAC encoder because this Chromium lacks one.
+<<<<
+  if(!(await movie.canFilm({...size,sound:true})).ok)throw 0
+  let out=await movie.film({...size,seconds:13,sound:sound(v[0]),bitrate:5e6,draw:(ctx,t)=>draw(ctx,t,v),onProgress:p=>F.textContent=round(p*100)+'%'})
+====
+  let out=await movie.film({...size,seconds:13,sound:sound(v[0]),signal:recording.signal,draw:(ctx,t)=>draw(ctx,t,v),onProgress:p=>F.textContent=round(p*100)+'%'})
+>>>>
+
+An interrupted recording is worth another try. Closing it deliberately should leave the draft intact, with no error and no attempt to focus a hidden button.
+<<<<
+ }catch{F.textContent='as a video';I.textContent='no video from this browser. the link works everywhere.'}
+ finally{controls.forEach(b=>b.disabled=false);busy=false;paint();F.focus()}
+====
+ }catch{
+  F.textContent='as a video'
+  if(!recording.signal.aborted)I.textContent='no video this time. try again or send the link.'
+ }finally{
+  recording=null;controls.forEach(b=>b.disabled=false);busy=false;paint()
+  if(D.open)F.focus()
+ }
+>>>>
+
+An iPad with a trackpad can have a fine pointer and a perfectly good share sheet.
+<<<<
+  try{if(navigator.canShare?.({files})&&matchMedia('(pointer:coarse)').matches){await navigator.share({files});return}}
+====
+  try{if(navigator.canShare?.({files})){await navigator.share({files});return}}
+>>>>
+
+An in-app browser can ignore a download click entirely. The page has no way to know that the file was saved.
+<<<<
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);I.textContent='saved';return
+====
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  I.textContent='if the download didn’t start, try another browser.'
+  return
+>>>>

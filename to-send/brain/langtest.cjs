@@ -1,0 +1,5 @@
+const fs=require('fs');const speaks=new Function(fs.readFileSync('lang.built.js','utf8')+';return speaks')();
+const ord='en es fr de it pt nl sv da nb fi pl cs hu ro el tr ru uk he ar fa ur hi bn pa ta ko ja zh-Hans zh-Hant yue vi th id tl sw am so ht'.split(' ');const L=fs.readFileSync('../gen4c/edits.txt','utf8').split('\n').filter(Boolean);
+for(const [nm,ph] of [['nothing known about the phone',()=>[]],['a phone in that language',w=>[w]]]){let a=0,b2={},b1=0,n1=0;L.forEach((x,i)=>{const w=ord[Math.floor(i/20)],g=speaks(x.split('\t')[0],ph(w)[0]||'en',ph(w));if(g===w||w==='yue'&&/^zh/.test(g))a++;else (b2[w]??=[]).push(g)});
+let n=0,ok=0;for(const l of (fs.readFileSync('../notfix1/edits.txt','utf8')+fs.readFileSync('../notfix2/edits.txt','utf8')).split('\n').filter(Boolean)){const [k,lang,,,t]=l.split('|');for(const s of t.split('¦')[0].split(/[.。।।؟?!]\s*/).filter(x=>x.trim().length>12)){n++;ok+=speaks(s,ph(lang)[0]||'en',ph(lang))===lang}}
+console.log(nm,'| short ones',a,'of',L.length,'| sentences',ok,'of',n);if(nm[0]=='n')console.log(JSON.stringify(Object.fromEntries(Object.entries(b2).map(([k,v])=>[k,v.length+' '+[...new Set(v)].join(',')]))))}

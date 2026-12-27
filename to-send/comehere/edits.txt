@@ -1,0 +1,703 @@
+<<<<
+ screen('got',L('tag. you’re it.'),L('love, {name}.',{name:iso(final(x)[0])}))
+ if(incoming)small(L('for {name}',{name:iso(x[1])}))
+====
+ screen('got',incoming?L('tag. {name}, you’re it.',{name:iso(x[1])}):L('tag. you’re it.'),L('love, {name}.',{name:iso(final(x)[0])}))
+>>>>
+<<<<
+ button(incoming?'your turn':'tag one person',()=>make(),true)
+====
+ if(incoming){
+  button(L('i’m {name}',{name:iso(x[1])}),()=>make(),true)
+  button('start a new game',()=>make(false,true)).id='fresh'
+  small('this link always opens this turn.')
+ }else button('tag one person',()=>make(),true)
+>>>>
+<<<<
+ let b=el('button');b.type='button';b.textContent=L(label)
+====
+ let b=el('button');b.type='button';b.textContent=dict.has(label)?L(label):label
+>>>>
+<<<<
+your turn|tu turno
+====
+tag. {name}, you’re it.|¡te toqué, {name}! te toca.
+i’m {name}|soy {name}
+start a new game|otro juego
+this link always opens this turn.|este enlace siempre abre este turno.
+>>>>
+<<<<
+function make(edit=false){
+ screen('make',L('who’s it going to be?'),L('a nickname for each of you will do.'))
+ if(!edit){
+  selection=[1,0,0];from.value=incoming?.[1]||'';to.value=''
+ }
+====
+let chain
+function make(edit=false,fresh=false){
+ if(!edit){
+  chain=fresh?null:incoming
+  selection=[1,0,0];from.value=chain?.[1]||'';from.readOnly=!!chain;to.value=''
+ }
+ screen('make',L('who’s it going to be?'),chain?
+  L('no tagging {name} straight back, even under a sheet.',{name:iso(final(chain)[0])}):
+  L('a nickname for each of you will do.'))
+>>>>
+<<<<
+no tag-backs. tying your shoe doesn’t count as base, either.|no se vale devolver el toque. atarte los zapatos tampoco cuenta como base.
+====
+no tagging {name} straight back, even under a sheet.|{name} te acaba de tocar. no se vale devolverle el toque, ni bajo la sábana.
+no tag-backs. same name, different person?|no se vale devolver el toque. ¿es otra persona con el mismo nombre?
+someone else with that name|otra persona con ese nombre
+tag the referee|toca a la profe
+>>>>
+<<<<
+</div>
+<fieldset><legend>how?</legend><div id="how"></div></fieldset>
+====
+</div>
+<p id="rule" role="alert"></p>
+<div id="twins" class="row" hidden="">
+<button id="different" type="button">someone else with that name</button>
+<button id="instead" type="button">tag the referee</button>
+</div>
+<fieldset><legend>how?</legend><div id="how"></div></fieldset>
+>>>>
+<<<<
+<p id="rule" role="alert"></p>
+<button class="hot" type="submit">practice the tap</button>
+====
+<button class="hot" type="submit">practice the tap</button>
+>>>>
+<<<<
+ set('#rule','');foul=0
+====
+ set('#rule','');show('#twins',false);$('#different').onclick=null;foul=0
+>>>>
+<<<<
+ e.closest('label').after($('#rule'));set('#rule',L(s));e.focus();e.scrollIntoView({block:'center'})
+}
+form.onsubmit=e=>{
+ e.preventDefault();resetError()
+ let a=clean(from.value),b=clean(to.value),[k,l,w]=selection
+====
+ set('#rule',L(s));e.focus({preventScroll:true})
+ requestAnimationFrame(()=>{if(document.activeElement===e)e.scrollIntoView({block:'center'})})
+}
+$('#instead').onclick=()=>restHere('joy')
+form.onsubmit=e=>{e.preventDefault();pack()}
+function pack(confirmed){
+ resetError()
+ let read=e=>e.value.length>512?'':clean(e.value)
+ let a=chain?chain[1]:read(from),b=read(to),[k,l,w]=selection
+>>>>
+<<<<
+ if(incoming&&same(b,final(incoming)[0])){
+  foul=calm.matches?.53:1;playSound(sample,0,'rule');wake()
+  return error(to,'no tag-backs. tying your shoe doesn’t count as base, either.')
+ }
+ let x=[1,b,[...(incoming?incoming[2].slice(-7):[]),[a,k,l,26,w]]]
+====
+ if(chain&&same(b,final(chain)[0])&&confirmed!==b){
+  let q=$('#rule')
+  q.tabIndex=-1;q.textContent=L('no tag-backs. same name, different person?')
+  show('#twins');$('#different').onclick=()=>pack(b)
+  q.focus({preventScroll:true});q.scrollIntoView({block:'center'})
+  return
+ }
+ let x=[1,b,[...(chain?chain[2].slice(-7):[]),[a,k,l,26,w]]]
+ while(x[2].length>1&&url(x).length>4050)x[2].shift()
+>>>>
+<<<<
+<div class="row"><button id="send" class="hot">send it</button><button id="film">as a video</button></div>
+====
+<p id="disclosure">the link and video can show up to eight turns, names and all.</p>
+<div class="row"><button id="send" class="hot">send it</button><button id="film">as a video</button></div>
+>>>>
+<<<<
+<p id="privacy">anyone with the link can see the last eight turns, names and all.</p>
+====
+<label id="privacy"><input type="checkbox" id="track">sound in the video</label>
+>>>>
+<<<<
+anyone with the link can see the last eight turns, names and all.|quien tenga el enlace puede ver los últimos ocho turnos, con nombres y todo.
+====
+the link and video can show up to eight turns, names and all.|el enlace y el video pueden mostrar hasta ocho turnos, con nombres y todo.
+sound in the video|sonido en el video
+>>>>
+<<<<
+ same=(a,b)=>a.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{P}]/gu,'')===b.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{P}]/gu,'')
+====
+ nameKey=s=>{
+  let t=s.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{Default_Ignorable_Code_Point}]/gu,'')
+  return t.replace(/\p{P}/gu,'')||t
+ },
+ same=(a,b)=>nameKey(a)===nameKey(b)
+>>>>
+<<<<
+ for(let a of s.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{P}]/gu,''))n=(Math.imul(31,n)+a.codePointAt(0))>>>0
+====
+ for(let a of nameKey(s))n=(Math.imul(31,n)+a.codePointAt(0))>>>0
+>>>>
+<<<<
+ let [s,k,,,way]=r,n=animal(s),f=[red,teal,blue,'#a63d5e'][(n>>3)%4],u=t*13
+====
+ let [s,k,,,way]=r,n=animal(s),f=[red,teal,blue,'#a63d5e'][(n>>>3)%4],u=t*13
+>>>>
+<<<<
+   let [k,l,w]=selection,s=clean(from.value)
+====
+   let [k,l,w]=selection,s=from.value.length>512?'':clean(from.value)
+>>>>
+<<<<
+  at(0,-125,1.05);runner(sample[2][0],343,435,1.05,1,.6,false,false,true)
+  laundry(1,0,true);up()
+====
+  at(0,-125,1.05);laundry(1,0,true);up()
+>>>>
+<<<<
+  up()
+  at(-92,-350,1.25);referee(1);up()
+  paw(169,314,1.02,-.25)
+  star(192,281,1.75);star(221,315,.95,yellow)
+ })
+====
+  up()
+ })
+>>>>
+<<<<
+come here|ven un
+a second.|segundo.
+====
+come here|ven
+a second.|un segundo.
+>>>>
+<<<<
+<h1 tabindex="-1">tag. you’re it.</h1>
+====
+<h1 tabindex="-1">come here a second.</h1>
+>>>>
+<<<<
+<button id="base">i’m on base</button>
+====
+<button id="base">stop here</button>
+>>>>
+<<<<
+<button id="ref" aria-label="hold to tag the referee, or press enter"></button>
+====
+<button id="ref" hidden="" aria-label="hold or activate to tag the referee"></button>
+>>>>
+<<<<
+i’m on base|¡base!
+====
+i’m on base|¡base!
+stop here|parar
+i’m on base. stop here.|¡base! parar aquí.
+>>>>
+<<<<
+function screen(name,head,sub='',top=true){
+====
+function header(){
+ let secret=mode==='door'||mode==='play'&&!revealed
+ let base=$('#base')
+ base.hidden=overlay==='base'
+ S.hidden=base.hidden||mode==='door'
+ base.textContent=L(secret?'stop here':'i’m on base')
+ base.setAttribute('aria-label',L(secret?'stop here':'i’m on base. stop here.'))
+ R.hidden=!!overlay||secret||active()
+}
+let revealed=false
+function screen(name,head,sub='',top=true){
+>>>>
+<<<<
+ main.hidden=false;rest.hidden=true;overlay=''
+====
+ main.hidden=false;rest.hidden=true;overlay='';revealed=false;header()
+>>>>
+<<<<
+ referee(t,0,dt>2.68*slow&&dt<3.52*slow?sin(PI*(dt-2.68*slow)/(.84*slow)):0)
+====
+ at()
+ if(!practice)c.globalAlpha*=E(dt/.85)
+ referee(t,0,dt>2.68*slow&&dt<3.52*slow?sin(PI*(dt-2.68*slow)/(.84*slow)):0)
+ up()
+>>>>
+<<<<
+ let march=n===1?(film?2.95:0):3.65+(n-1)*.89
+====
+ let march=n===1?0:3.65+(n-1)*.89
+>>>>
+<<<<
+ let a=x[2].length===1?[[L('pip'),2,0,26,0]]:x[2]
+====
+ let a=x[2]
+>>>>
+<<<<
+  runner(r,X,Y,.96,t+i,1,turn,a.length>1,false,again>=0&&u>.15&&u<.63)
+====
+  runner(r,X,Y,.96,t+i,1,turn,i<a.length-1,false,again>=0&&u>.15&&u<.63)
+>>>>
+<<<<
+  let {hit,end}=timing(playing)
+====
+  let {hit,end}=timing(playing)
+  if(mode==='play'&&!revealed&&elapsed>=hit){
+   revealed=true;header()
+   line(incoming?L('tag. {name}, you’re it.',{name:iso(playing[1])}):L('tag. you’re it.'))
+  }
+>>>>
+<<<<
+header>*,.link,#status button{font-size:1rem;color:var(--aqua);border:0;padding:8px 6px;text-decoration:underline;text-underline-offset:4px}
+====
+header>*,.link,#status button{font-size:1rem;color:var(--aqua);border:0;padding:8px 6px;text-decoration:underline;text-underline-offset:4px}
+#base{min-width:min(100%,7.5em)}
+>>>>
+<<<<
+  if(mode==='ready')return scene(draft,timing(draft).hit+.077)
+  if(active())return scene(playing,elapsed)
+  if(mode==='got')return scene(playing,timing(playing).hit+.087)
+====
+  if(mode==='ready'||mode==='got'){
+   let x=mode==='ready'?draft:playing
+   return scene(x,timing(x).hit+1.03)
+  }
+  if(active())return scene(playing,elapsed)
+>>>>
+<<<<
+ paw(-40+378*a,369-55*a+6*sin(PI*a),1.49,-.075)
+ let b=K(dt/.66)
+ if(b>0&&b<1){
+  at(351,293);c.globalAlpha=1-b
+  for(let i=0;i<2;i++){
+   c.beginPath();c.arc(0,0,16+83*b+i*14,0,tau);c.strokeStyle=i?white:yellow;c.lineWidth=5;c.stroke()
+  }
+  for(let i=0;i<8;i++){c.rotate(PI/4);star(0,61+b*84,1.3*sin(PI*b),i%2?yellow:white)}
+  up()
+====
+ paw(-40+378*a,369-65*a+6*sin(PI*a),.94,-.075)
+ let b=K(dt/.81)
+ if(b>0&&b<1){
+  at(351,293);c.globalAlpha*=.76*sin(PI*b)
+  c.beginPath();c.arc(0,0,14+48*E(b),0,tau);c.strokeStyle=cream;c.lineWidth=4;c.stroke()
+  up()
+>>>>
+<<<<
+ function glass(t){
+  for(let [f,v] of [[403,.26],[986,.19],[2253,.084],[3187,.035]])sound(t,.22,f,-8,v,.12,10)
+  sound(t,.078,235,-162,.39,.5,6,0,.8)
+ }
+ if(cue){if(cue==='rule')whistle(.018,1);else glass(.02);return b}
+====
+ function touch(t){
+  sound(t,.21,347,-72,.078*soft,.33)
+  sound(t+.028,.23,493,-49,.041*soft,.39)
+ }
+ if(cue){touch(.02);return b}
+>>>>
+<<<<
+ glass(hit)
+====
+ touch(hit)
+>>>>
+<<<<
+   sound(t+i,.19,1535,-102,.073*v,.12,0,88)
+   sound(t+i,.18,1590,-104,.052*v,.09,0,83)
+====
+   sound(t+i,.19,790,-65,.032*v,.25,0,23)
+   sound(t+i,.18,1185,-90,.009*v,.35,0,34)
+>>>>
+<<<<
+ for(let i=0;i<12;i++)step(hit+(.21+i*.225)*slow,(1-.068*i)*soft)
+====
+ for(let i=0;i<12;i++)step(hit+(.21+i*.225)*slow,(.46-.031*i)*soft)
+>>>>
+<<<<
+  for(let i=1;i<=5;i++)sound(hit+t,.196,i*f,-76*i,.103*v*soft*[0,1,.69,.16,.23,.08][i],.11,0,31*i)
+====
+  for(let i=1;i<=5;i++)sound(hit+t,.196,i*f,-76*i,.047*v*soft*[0,1,.69,.16,.23,.08][i],.11,0,31*i)
+>>>>
+<<<<
+function score(x,film=false,cue=''){
+ let rate=48000,{hit,lead,march,end}=timing(x,film),l=final(x)[2],soft=l===2?.31:1,slow=l===5?1.64:1
+ let b=new AudioBuffer({sampleRate:rate,length:rate*(cue?1:ceil(end)),numberOfChannels:1})
+====
+function score(x,film=false,cue='',ctx=null){
+ let rate=48000,{hit,lead,march,end}=timing(x,film),l=final(x)[2],soft=l===2?.31:1,slow=l===5?1.64:1
+ let n=rate*(cue?1:ceil(end))
+ let b=ctx?ctx.createBuffer(1,n,rate):new AudioBuffer({sampleRate:rate,length:n,numberOfChannels:1})
+>>>>
+<<<<
+  a.resume().catch(fail)
+  a.onstatechange=()=>{if(a.state==='interrupted'||a.state==='closed')fail()}
+  s.buffer=score(x,false,cue);s.connect(a.destination)
+  s.onended=()=>{if(ac===a)hush()}
+  s.start(0,min(offset,s.buffer.duration-.01))
+  setTimeout(()=>{if(a.state!=='running'||a.currentTime<.02)fail()},940)
+====
+  let running=false
+  a.onstatechange=()=>{
+   if(a.state==='interrupted'||a.state==='closed'||running&&a.state==='suspended')fail()
+  }
+  let opening=a.resume()
+  opening.catch(fail)
+  s.buffer=score(x,false,cue,a);s.connect(a.destination)
+  s.onended=()=>{if(ac===a)hush()}
+  opening.then(()=>{
+   if(ac!==a||away||overlay||job||muted)return
+   if(a.state!=='running')return fail()
+   let start=cue?0:max(offset,elapsed)
+   if(start>=s.buffer.duration)return hush()
+   running=true
+   let at=a.currentTime
+   s.start(at,start)
+   setTimeout(()=>{if(a.currentTime<=at+.01)fail()},650)
+  }).catch(fail)
+  setTimeout(()=>{if(!running)fail()},1200)
+>>>>
+<<<<
+ if(!muted){
+====
+ if(!muted&&!overlay&&!paused){
+>>>>
+<<<<
+ if(calm.matches)return finish(true)
+====
+ if(calm.matches){finish();if(!muted)playSound(x,0,'tap');return}
+>>>>
+<<<<
+<section id="rest" hidden=""><h2 tabindex="-1"></h2><p></p><button class="hot">back to the game</button></section>
+====
+<section id="rest" hidden=""><h2 tabindex="-1"></h2><p></p><button class="link">go back</button></section>
+>>>>
+<<<<
+back to the game|volver al juego
+====
+go back|volver
+>>>>
+<<<<
+ paused=true;show('#continue');line(L('the little hand is waiting.'))
+====
+ paused=true;show('#continue');line(L('paused here.'))
+>>>>
+<<<<
+the little hand is waiting.|la manita espera.
+====
+paused here.|en pausa.
+>>>>
+<<<<
+ overlay=kind;restTime=0
+====
+ overlay=kind;restTime=0;header()
+ if(kind==='base'){I.replaceChildren();B.hidden=true;B.value=''}
+>>>>
+<<<<
+ overlay='';main.hidden=false;rest.hidden=true;alt(rest.dataset.alt)
+====
+ overlay='';main.hidden=false;rest.hidden=true;alt(rest.dataset.alt);header()
+>>>>
+<<<<
+function lore(){
+ small('she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.')
+====
+let tagged=false
+function lore(){
+ if(tagged){small('she’s written her own name down. twice.');return}
+ small('she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.')
+>>>>
+<<<<
+ let tree=kind==='base'
+====
+ let tree=kind==='base'
+ if(!tree&&!tagged){
+  tagged=true
+  if(mode==='home'||mode==='got'){
+   for(let a of $('#foot').querySelectorAll('[data-story]'))a.remove()
+   lore()
+  }
+ }
+>>>>
+<<<<
+ small('hold a finger on the referee. you didn’t hear it from me.')
+}
+====
+ small('hold a finger on the referee. you didn’t hear it from me.')
+ for(let a of Array.from($('#foot').children).slice(-2))a.dataset.story=''
+}
+>>>>
+<<<<
+she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.|es profe de educación física. es la más rápida de la región. en treinta años nadie le ha dado un toque.
+hold a finger on the referee. you didn’t hear it from me.|deja el dedo sobre la árbitra. yo no te dije nada.
+====
+she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.|es la profe de educación física. nadie corre más. en treinta años, nadie la ha tocado.
+hold a finger on the referee. you didn’t hear it from me.|deja el dedo sobre la profe. yo no te dije nada.
+she’s written her own name down. twice.|anotó su propio nombre. dos veces.
+>>>>
+<<<<
+you got her.|¡le diste!
+she’s it. she’s never been it. she’s asked for a minute to decide what to do with her arms.|le toca. nunca le había tocado. pidió un minuto para ver qué hacer con los brazos.
+the ostrich puts down her clipboard, opens both wings and hugs herself.|la avestruz deja la tabla, abre las alas y se abraza.
+====
+you got her.|¡la tocaste!
+she’s it. she’s never been it. she’s asked for a minute to decide what to do with her arms.|le toca. nunca le había tocado. pidió un minuto para ver qué hace con las alas.
+the ostrich puts down her clipboard, opens both wings and hugs herself.|la profe deja la tabla, abre las alas y se abraza.
+>>>>
+<<<<
+the referee is an ostrich in a red visor with a whistle and a clipboard.|la árbitra es una avestruz con visera roja, silbato y tabla de apuntes.
+====
+the referee is an ostrich in a red visor with a whistle and a clipboard.|la profe es un avestruz con visera roja, silbato y una tabla para anotar.
+>>>>
+<<<<
+hold to tag the referee, or press enter|mantén el dedo sobre la árbitra o pulsa intro para tocarla
+====
+hold or activate to tag the referee|mantén pulsado o activa para tocar a la profe
+>>>>
+<<<<
+touch-action:none;outline-offset:-4px
+====
+touch-action:manipulation;outline-offset:-4px
+>>>>
+<<<<
+addEventListener('blur',release)
+====
+addEventListener('blur',release)
+addEventListener('resize',release)
+addEventListener('scroll',release,{passive:true})
+>>>>
+<<<<
+   b.onclick=()=>{d.close();restHere('base')};d.append(b)
+====
+   let row=el('div');row.className='row'
+   b.onclick=()=>{d.close();restHere('base')}
+   row.append(d.querySelector('button'),b);d.append(row)
+>>>>
+<<<<
+  }
+ },false,true)
+====
+  }
+  let words=d.querySelector('p')
+  words.scrollTop=0;words.focus({preventScroll:true})
+ },false,true)
+>>>>
+<<<<
+#bigger .tree{margin-left:7px}
+====
+#bigger[open]{display:flex;flex-direction:column;max-height:92vh;max-height:92dvh;max-width:96vw;width:min(96vw,560px);padding:12px;overflow:auto}
+#bigger[open] p{overflow:auto;max-width:100%;min-height:2.7em;font-size:1.28em;margin:0 0 10px}
+#bigger[open] .row{flex:none;gap:6px}
+#bigger[open] button{position:static;padding:6px 10px;font-size:1rem}
+>>>>
+<<<<
+#foot p,#privacy,#status,#bad,#rule{font-size:1rem;flex-basis:100%;margin:9px auto;color:var(--aqua)}
+====
+#foot p,#privacy,#disclosure,#status,#bad,#rule{font-size:1rem;flex-basis:100%;margin:9px auto;color:var(--aqua)}
+#privacy{display:flex;gap:9px;align-items:center;justify-content:center;min-height:46px;cursor:pointer}
+#track{margin:0;padding:0;min-height:24px;width:24px;height:24px;accent-color:var(--gold)}
+#twins{margin-block:12px}
+#rule:focus{outline-offset:2px}
+>>>>
+<<<<
+ focusTop=e=>{e.focus({preventScroll:true});window.scrollTo(0,0)}
+====
+ focusTop=e=>{e.focus({preventScroll:true});window.scrollTo(0,0)}
+const bar=$('header')
+function measure(){document.documentElement.style.setProperty('--bar',Math.ceil(bar.getBoundingClientRect().height)+'px')}
+if(window.ResizeObserver)new ResizeObserver(measure).observe(bar)
+else addEventListener('resize',measure)
+measure()
+>>>>
+<<<<
+ #picture{position:sticky;top:max(62px,calc(49px + env(safe-area-inset-top)));width:min(100%,90vh);width:min(100%,(100svh - 74px)*1.16);margin:auto auto 0;margin-top:0}
+====
+ #picture{position:sticky;top:var(--bar,62px);width:min(100%,90vh);width:min(100%,(100svh - var(--bar,62px) - 8px)*1.16);margin:0 auto auto}
+>>>>
+<<<<
+button{scroll-margin-top:6rem}
+====
+html{scroll-padding-top:var(--bar,62px)}
+button,input,#rule{scroll-margin-block:8px}
+@media(max-height:440px) and (max-width:699px){header{position:static}html{scroll-padding-top:0}}
+>>>>
+<<<<
+function navigate(){if(here!==location.href)load()}
+====
+function navigate(){
+ if(here!==location.href){load();focusTop($('h1'))}
+}
+>>>>
+<<<<
+ set('#bad','');incoming=draft=playing=null
+====
+ set('#bad','');incoming=draft=playing=null
+ chain=null;form.reset();from.readOnly=false;resetError();$('#track').checked=false
+>>>>
+<<<<
+     if(t>=seconds){full=true;r.stop();return}
+====
+    if(t>=seconds){
+     movie(g,seconds,x);stream.getVideoTracks()[0].requestFrame?.();progress(1)
+     full=true;id=requestAnimationFrame(()=>{if(!done)r.stop()});return
+    }
+>>>>
+<<<<
+F.onclick=async()=>{
+====
+$('#track').onchange=()=>{
+ file=prepared=null;F.textContent=L('as a video')
+ I.replaceChildren();B.value='';B.hidden=true
+}
+F.onclick=async()=>{
+>>>>
+<<<<
+  if(mime&&(!plan||plan.how==='fast'))try{
+   rec=new(window.AudioContext||window.webkitAudioContext)();rec.resume().catch(()=>{})
+  }catch{}
+====
+  let opening
+  if(mime&&(!plan||plan.how==='fast'||ready))try{
+   rec=new(window.AudioContext||window.webkitAudioContext)()
+   opening=rec.resume().catch(()=>{})
+  }catch{}
+>>>>
+<<<<
+   ;[sound]=await Promise.all([score(x,true),fonts])
+====
+   if($('#track').checked)sound=score(x,true,'',rec)
+   else sound=rec?rec.createBuffer(1,48000*seconds,48000):new AudioBuffer({length:48000*seconds,sampleRate:48000,numberOfChannels:1})
+   await fonts
+>>>>
+<<<<
+  if(!blob&&rec?.state==='running'&&mime)blob=await live(x,rec,sound,mime,signal,progress)
+====
+  if(!blob?.size&&rec&&mime){
+   if(rec.state!=='running')await Promise.race([opening,new Promise(r=>setTimeout(r,1200))])
+   if(signal.aborted)return
+   if(rec.state==='running')blob=await live(x,rec,sound,mime,signal,progress)
+  }
+>>>>
+<<<<
+ if(film&&sheet&&t<lead+1.48){
+  let u=E((t-.5)/.85)-E((t-lead-.62)/.8)
+  for(let j of [-1,1])shoe(334+j*26,416+58*u+j*5*sin(t*8),j*.14,red,.88)
+ }
+====
+ if(film&&k===1&&!active&&t<lead){
+  let peek=E((t-.10)/.38)-E((t-lead+1.29)/.38)
+  runner(r,341,389+85*peek,.93,t,.24,false,false,true)
+ }
+>>>>
+<<<<
+ if(r[3]<13&&(r[2]===0||r[1]===1))a.push(L('the sheet moved first. you saw the shoes.'))
+====
+ if(r[1]===1&&r[4]===0)a.push(L('the sheet moved first. you saw the shoes.'))
+>>>>
+<<<<
+  if(l===0&&u>.58){
+====
+  if(l===0&&u>.48){
+>>>>
+<<<<
+  let w=min(148,max(82,18+G.letters(s).length*17))
+  round(white,-w/2,-19,w,38,5,2.7)
+  text(s,0,-1,27,w-10)
+====
+  let letters=G.letters(s),w=min(158,max(82,18+letters.length*19))
+  let rows=[s]
+  c.font='700 27px Jost,system-ui,sans-serif'
+  if(c.measureText(s).width>w-10){
+   if(s.includes(' ')){
+    let best=Infinity
+    letters.forEach((v,i)=>{
+     if(v!==' ')return
+     let pair=[letters.slice(0,i).join(''),letters.slice(i+1).join('')]
+     let widest=max(...pair.map(t=>c.measureText(t).width))
+     if(widest<best){rows=pair;best=widest}
+    })
+   }else if(/^[\p{Script=Hangul}\p{Script=Han}\p{Extended_Pictographic}]/u.test(s)&&!/\p{Script=Arabic}/u.test(s)){
+    let m=ceil(letters.length/2)
+    rows=[letters.slice(0,m).join(''),letters.slice(m).join('')]
+   }
+  }
+  let two=rows.length===2
+  round(white,-w/2,two?-28:-19,w,two?56:38,5,2.7)
+  rows.forEach((v,i)=>text(v,0,two?i*25-13:-1,two?23:27,w-10))
+>>>>
+<<<<
+ alt(L('a little hand taps your shoulder. somebody tries very hard not to laugh and gets away.'))
+====
+ alt(L('{who} taps {name} on the shoulder.',{who:iso(final(x)[0]),name:iso(x[1])}))
+>>>>
+<<<<
+ a.push(L('a little hand taps your shoulder. somebody tries very hard not to laugh and gets away.'),L('{who} taps {name} on the shoulder.',{who:iso(r[0]),name:iso(x[1])}))
+====
+ a.push(L('{who} taps {name} on the shoulder.',{who:iso(r[0]),name:iso(x[1])}),L('somebody tries very hard not to laugh and gets away.'))
+>>>>
+<<<<
+a little hand taps your shoulder. somebody tries very hard not to laugh and gets away.|una manita te toca el hombro. alguien se aguanta la risa y sale a toda velocidad.
+====
+somebody tries very hard not to laugh and gets away.|alguien se aguanta la risa y se escapa.
+>>>>
+<<<<
+a row of little animals goes by, names on their backs.|pasan en fila unos animalitos con los nombres en la espalda.
+====
+a row of little animals goes by, the last one with no name showing.|pasan en fila unos animalitos y el último va sin nombre.
+>>>>
+<<<<
+ if(x[2].length>1)a.push(L('a row of little animals goes by, names on their backs.'))
+====
+ if(x[2].length>1)a.push(L('a row of little animals goes by, the last one with no name showing.'))
+>>>>
+<<<<
+   let b=el('button');b.type='button';b.className='tree';b.textContent=L('i’m on base')
+====
+   let b=el('button');b.type='button';b.className='tree';b.textContent=L('i’m on base')
+   b.setAttribute('aria-label',L('i’m on base. stop here.'))
+>>>>
+<<<<
+piggyback|a cuestas
+====
+piggyback|a caballito
+>>>>
+<<<<
+as if to ask the time|¿tienes hora?
+under the sheet|bajo la sábana
+behind the paper|tras el diario
+in the wheelbarrow|en la carretilla
+a very convincing lamp|una lámpara, claro
+====
+do you have the time?|¿tienes hora?
+under the sheet|bajo la sábana
+behind the paper|tras el diario
+in the wheelbarrow|en la carretilla
+a very convincing lamp|una lámpara. sin duda.
+>>>>
+<<<<
+<fieldset><legend>how you get there</legend><div id="way"></div></fieldset>
+====
+<fieldset><legend>how you get away</legend><div id="way"></div></fieldset>
+>>>>
+<<<<
+how you get there|cómo llegas
+====
+how you get away|cómo te escapas
+>>>>
+<<<<
+tag one person|dar un toque
+====
+tag one person|toca a alguien
+>>>>
+<<<<
+play with sound|con sonido
+====
+with sound|con sonido
+>>>>
+<<<<
+ button('play with sound',()=>{mute(false);start(incoming)},true)
+====
+ button('with sound',()=>{mute(false);start(incoming)},true)
+>>>>
+<<<<
+ }else if(mode==='practice')elapsed+=min(.13,dt)
+====
+ }else if(mode==='practice')elapsed=min(3.2,elapsed+min(.13,dt))
+>>>>

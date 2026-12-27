@@ -1,0 +1,394 @@
+<<<<
+  path.setAttribute('d',glyph[x]);svg.append(path);node.append(svg)
+====
+  path.setAttribute('d',glyph[x]);svg.append(path)
+  let ch=el('span');ch.append(x,svg);node.append(ch)
+>>>>
+<<<<
+.big svg{height:1em;width:.7em;vertical-align:-.14em;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round}
+====
+.big{user-select:text;-webkit-user-select:text;font-variant-ligatures:none}
+.big span{position:relative;color:transparent;padding-inline:.15em}
+.big svg{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);height:1em;width:.7em;fill:none;stroke:var(--warm);stroke-width:2.8;stroke-linecap:round;pointer-events:none}
+@media(forced-colors:active){.big span{color:CanvasText}.big svg{display:none}}
+>>>>
+<<<<
+<div class="big" id="network" dir="auto"></div>
+<div id="secured">
+====
+<div class="big" id="network" dir="auto"></div>
+<button id="copyName">copy network name</button>
+<p id="join"></p>
+<p id="spaces" class="fine" hidden="">a little open box marks one space.</p>
+<div id="secured">
+>>>>
+<<<<
+<input id="manual" readonly="" hidden="" aria-label="password">
+<p id="copied" role="status"></p>
+<details><summary>letter by letter</summary><p id="spell"></p></details>
+</div>
+<button id="scan">show QR code</button>
+====
+<details><summary>letter by letter</summary><p id="spell"></p></details>
+</div>
+<input id="manual" readonly="" hidden="" aria-label="password" dir="auto">
+<p id="copied" role="status"></p>
+<button id="scan">show QR code for another phone</button>
+>>>>
+<<<<
+<p>scan with another phone’s camera.</p>
+====
+<p>on the phone you want to connect, open the camera. point it at the whole square. no need to take a photo. tap the wi-fi message if it appears, then join.</p>
+>>>>
+<<<<
+  large($('#network'),data[1]);$('#secured').hidden=!data[2]
+====
+  large($('#network'),data[1]);$('#secured').hidden=!data[2]
+  let steps=data[3]?L('in wi-fi settings, add a hidden network. paste the name exactly.')+' '+L(data[2]?'come back here to copy the password.':'no password needed.'):
+   data[2]?L('copy the password. open wi-fi settings, choose this network and paste it.'):
+   L('choose this network in wi-fi settings. no password needed.')
+  set('#join',data===sample?L('an example. the wi-fi is make-believe.'):steps)
+  $('#spaces').hidden=!data[1].includes(' ')&&!data[2].includes(' ')
+>>>>
+<<<<
+$('#copy').onclick=async()=>{
+ let s=data[2],id=data
+ try{
+  await navigator.clipboard.writeText(s)
+  if(data===id)set('#copied',L('copied.'))
+ }catch{
+  if(data!==id||mode!=='net'||!D.open)return
+  let x=$('#manual');x.hidden=false;x.value=s;x.focus();x.select();x.setSelectionRange(0,s.length)
+  set('#copied',L('press and hold to copy.'))
+ }
+}
+====
+let copyTurn=0
+async function copyPart(i){
+ let s=data[i],id=++copyTurn,x=$('#manual')
+ let here=()=>copyTurn===id&&D.open&&mode==='net'&&!away
+ x.hidden=true;x.value='';set('#copied','')
+ try{
+  await navigator.clipboard.writeText(s)
+  if(!here())return
+  set('#copied',L(i===1?'network name copied.':'password copied.'))
+ }catch{
+  if(!here())return
+  x.setAttribute('aria-label',L(i===1?'wi-fi network':'password'))
+  x.hidden=false;x.value=s;x.focus();x.select();x.setSelectionRange(0,s.length)
+  set('#copied',L('press and hold to copy.'))
+ }
+ $('#copied').scrollIntoView({block:'nearest'})
+}
+$('#copy').onclick=()=>copyPart(2)
+$('#copyName').onclick=()=>copyPart(1)
+>>>>
+<<<<
+$('#back').onclick=()=>{job?.abort();D.close()}
+====
+let fromCard=false
+$('#back').onclick=()=>{
+ if(mode==='code')return desk('net')
+ if(mode==='net'&&fromCard)return desk('house')
+ job?.abort();D.close()
+}
+>>>>
+<<<<
+ hush();clear();mode=m
+====
+ if(m==='net'&&(!D.open||mode!=='code'))fromCard=D.open&&mode==='house'
+ copyTurn++;$('#manual').value=''
+ hush();clear();mode=m
+ D.classList.toggle('scanning',m==='code')
+>>>>
+<<<<
+#scan,#share,.fine{margin-top:13px}
+====
+#scan,#share,.fine{margin-top:13px}
+@media(orientation:landscape) and (min-width:660px){
+ #desk.scanning{width:min(92vw,820px)}
+ #code{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:8px 16px;align-items:center}
+ #qr{grid-row:1/3;align-self:start;margin:0 auto;width:min(100%,60vh);width:min(100%,60dvh)}
+ #again{justify-self:center}
+}
+>>>>
+<<<<
+show QR code|ver QR
+wi-fi QR code|código QR del wifi
+scan with another phone’s camera.|usa la cámara de otro teléfono.
+====
+show QR code for another phone|ver QR para otro celular
+wi-fi QR code|código QR del wifi
+on the phone you want to connect, open the camera. point it at the whole square. no need to take a photo. tap the wi-fi message if it appears, then join.|abre la cámara del celular que quieres conectar. apunta al cuadrado completo. no hace falta tomar una foto. si aparece un aviso de wifi, tócalo y acepta la conexión.
+copy network name|copiar nombre
+a little open box marks one space.|cada cajita abierta indica un espacio.
+in wi-fi settings, add a hidden network. paste the name exactly.|en los ajustes de wifi, agrega una red oculta. pega el nombre tal cual.
+come back here to copy the password.|vuelve aquí para copiar la contraseña.
+no password needed.|no necesitas contraseña.
+copy the password. open wi-fi settings, choose this network and paste it.|copia la contraseña. abre los ajustes de wifi, elige esta red y pega la contraseña.
+choose this network in wi-fi settings. no password needed.|elige esta red en los ajustes de wifi. no necesitas contraseña.
+>>>>
+<<<<
+copied.|ya se copió.
+====
+network name copied.|nombre de la red copiado.
+password copied.|contraseña copiada.
+>>>>
+<<<<
+<p id="bad" role="alert"></p>
+====
+<p id="bad" role="alert"></p>
+<p id="sample" class="fine" hidden="">an example. the wi-fi is make-believe.</p>
+>>>>
+<<<<
+ hush();data=v;preview=trying;lit=!!v[0];t=7
+====
+ hush();data=v;preview=trying;lit=!!v[0];t=7
+ $('#sample').hidden=v!==sample
+>>>>
+<<<<
+<label>wi-fi network<input id="ssid" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+<label>password<input id="pass" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+====
+<label>wi-fi network · optional<input id="ssid" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+<div class="row checks">
+<label><input type="checkbox" id="open">no password</label>
+<label><input type="checkbox" id="hidden">hidden network</label>
+</div>
+<label>password<input id="pass" dir="auto" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none"></label>
+>>>>
+<<<<
+<div class="row checks">
+<label><input type="checkbox" id="open">open network</label>
+<label><input type="checkbox" id="hidden">hidden network</label>
+</div>
+<fieldset>
+====
+<fieldset>
+>>>>
+<<<<
+O.onchange=()=>{P.disabled=O.checked;clear()}
+====
+function openChanged(){
+ P.disabled=O.checked;P.closest('label').hidden=O.checked
+}
+O.onchange=()=>{openChanged();clear()}
+>>>>
+<<<<
+ P.disabled=false;facts.replaceChildren();number();picks=[];checkNoises()
+====
+ openChanged();facts.replaceChildren();number();picks=[];checkNoises()
+>>>>
+<<<<
+  if(!plain(a)||bytes(a).length>32||!a&&(p||O.checked||H.checked))return warn(A,L('a network name, up to 32 bytes.'))
+  if(a&&!O.checked&&!p)return warn(P,L('add the password or choose open network.'))
+====
+  if(!a&&(p||O.checked||H.checked))return warn(A,L('enter the network name first.'))
+  if(!plain(a)||bytes(a).length>32)return warn(A,L('check the network name. the limit is 32 bytes. emoji can take several.'))
+  if(a&&!O.checked&&!p)return warn(P,L('add the password or choose “no password.”'))
+>>>>
+<<<<
+a network name, up to 32 bytes.|nombre de la red, hasta 32 bytes.
+add the password or choose open network.|escribe la contraseña o elige red abierta.
+====
+an example. the wi-fi is make-believe.|es un ejemplo. esta red wifi es inventada.
+wi-fi network · optional|red wifi · opcional
+no password|sin contraseña
+enter the network name first.|primero escribe el nombre de la red.
+check the network name. the limit is 32 bytes. emoji can take several.|revisa el nombre de la red. el límite es de 32 bytes. un emoji puede ocupar varios.
+add the password or choose “no password.”|escribe la contraseña o marca «sin contraseña».
+>>>>
+<<<<
+  txt(L('wi-fi network'),570,244,46,970,berry);credential(a,570,295,968,152)
+====
+  txt(L(v[3]?'hidden network':'wi-fi network'),570,244,46,970,berry);credential(a,570,295,968,152)
+>>>>
+<<<<
+host:'make a card',net:'wi-fi'
+====
+host:preview?'edit the card':'make a card',net:'wi-fi'
+>>>>
+<<<<
+<p class="fine">the picture includes the wi-fi. the film takes the first note and the first sound you pick.</p>
+====
+<p class="fine">the picture includes the network and its password. the film leaves those out. it shows your first house note and, if sound is available and on, plays the first noise you pick.</p>
+>>>>
+<<<<
+<div id="book"><label>in the guest book · 60 letters<textarea id="message" rows="3" dir="auto"></textarea></label></div>
+====
+<div id="book">
+<label>in the guest book · 60 letters<textarea id="message" rows="3" dir="auto"></textarea></label>
+<p class="fine">send your note back to your host. only your note goes in the link.</p>
+</div>
+>>>>
+<<<<
+the picture includes the wi-fi. the film takes the first note and the first sound you pick.|la imagen incluye el wifi. el video lleva la primera nota y el primer sonido que elijas.
+====
+the picture includes the network and its password. the film leaves those out. it shows your first house note and, if sound is available and on, plays the first noise you pick.|la imagen incluye la red y su contraseña. el video omite esos datos. muestra tu primera nota de la casa y, si hay sonido y está activado, reproduce el primer ruido que elijas.
+send your note back to your host. only your note goes in the link.|manda tu nota a quien te invitó. en el enlace solo va tu nota.
+>>>>
+<<<<
+ Array.from(facts.children).forEach((d,i)=>d.firstChild.setAttribute('aria-label',L('thing {n}',{n:i+1})))
+====
+ Array.from(facts.children).forEach((d,i)=>{
+  let label=L('thing {n}',{n:i+1})
+  d.firstChild.setAttribute('aria-label',label)
+  d.lastChild.setAttribute('aria-label',L('remove')+' · '+label)
+ })
+>>>>
+<<<<
+ target.after(p);e.focus()
+ requestAnimationFrame(()=>p.scrollIntoView({block:'nearest'}))
+====
+ target.after(p);e.focus()
+ requestAnimationFrame(()=>{
+  if(!D.open||!p.textContent)return
+  if(p.getBoundingClientRect().bottom-e.getBoundingClientRect().top<=D.clientHeight-12)
+   p.scrollIntoView({block:'nearest'})
+  else e.scrollIntoView({block:'nearest'})
+ })
+>>>>
+<<<<
+(!s||/[^\p{M}\p{C}\p{Z}]/u.test(s))
+====
+(!s||/[^\p{M}\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s))
+>>>>
+<<<<
+  hush();set('#copied',L('no voice on this phone. here it is letter by letter.'))
+  $('#secured details').open=true
+====
+  hush();set('#copied',L('i can’t read it aloud here. here it is letter by letter.'))
+  $('#secured details').open=true
+  $('#secured summary').scrollIntoView({block:'start'})
+>>>>
+<<<<
+  let lang=es?'es':'en',a=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().startsWith(lang))
+====
+  let lang=es?'es':'en',a=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===lang)
+>>>>
+<<<<
+R.onclick=spell
+====
+R.onclick=spell
+try{window.speechSynthesis?.getVoices()}catch{}
+>>>>
+<<<<
+no voice on this phone. here it is letter by letter.|no hay voz disponible en este teléfono. aquí va letra por letra.
+====
+i can’t read it aloud here. here it is letter by letter.|aquí no puedo leerla en voz alta. te la dejo letra por letra.
+>>>>
+<<<<
+double quote|comillas
+====
+double quote|comillas dobles
+>>>>
+<<<<
+function hear(k,b){
+ let playing=b.getAttribute('aria-pressed')==='true'
+====
+let lastNoise=-1
+function hear(k,b){
+ lastNoise=k
+ let playing=b.getAttribute('aria-pressed')==='true'
+>>>>
+<<<<
+ function fail(){if(token===id){hush();soundLabel(true)}}
+====
+ function fail(){
+  if(token!==id)return
+  hush();muted=true;asked=false;soundLabel(true)
+  M.scrollIntoView({block:'nearest'})
+ }
+>>>>
+<<<<
+ if(asked)$('#sounds button')?.click()
+====
+ if(asked){
+  let buttons=$('#sounds').children
+  buttons[max(0,data[7].indexOf(lastNoise))]?.click()
+ }
+>>>>
+<<<<
+  (lit?' '+L('a moth circles the lamp once and settles on the shade.'):''))
+}
+====
+  (lit?' '+L(calm.matches||t>=6.25?'a moth rests on the lampshade.':'a moth circles the lamp once and settles on the shade.'):''))
+}
+>>>>
+<<<<
+calm.onchange=wake
+====
+calm.onchange=()=>{lighting();wake()}
+>>>>
+<<<<
+a moth circles the lamp once and settles on the shade.|una polilla da una vuelta y se posa en la pantalla de la lámpara.
+====
+a moth circles the lamp once and settles on the shade.|una polilla da una vuelta y se posa en la pantalla de la lámpara.
+a moth rests on the lampshade.|una polilla descansa en la pantalla de la lámpara.
+>>>>
+<<<<
+lamp on|dar luz
+lamp off|apagar
+====
+lamp on|prender
+lamp off|apagar
+>>>>
+<<<<
+sign the guest book|deja una nota
+====
+sign the guest book|firma el libro
+>>>>
+<<<<
+ let a=el('a')
+ a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+====
+ if(!D.open||mode!=='host'||f!==image&&f!==file)return
+ let a=el('a')
+ a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove()
+ if(f===image){
+  let img=el('img')
+  img.src=a.href;img.alt=L('fridge copy');img.style.width='100%'
+  I.replaceChildren(L('you can also press and hold the picture to save it.'),img)
+ }else I.textContent=L('nothing saved? open this page in your browser.')
+ I.scrollIntoView({block:'nearest'})
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+>>>>
+<<<<
+fridge copy|para pegar
+====
+fridge copy|imagen
+you can also press and hold the picture to save it.|también puedes mantener el dedo sobre la imagen para guardarla.
+nothing saved? open this page in your browser.|¿no se guardó? abre esta página en tu navegador.
+>>>>
+<<<<
+ controls.forEach(e=>e.disabled=true);onProgress(0)
+ try{
+  await fonts
+====
+ let stopped=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
+ controls.forEach(e=>e.disabled=true);onProgress(0)
+ try{
+  await Promise.race([fonts,stopped])
+>>>>
+<<<<
+  let blob=await new Promise(resolve=>a.toBlob(resolve,'image/png'))
+====
+  let blob=await Promise.race([new Promise(resolve=>a.toBlob(resolve,'image/png')),stopped])
+>>>>
+<<<<
+ if(video&&movie===undefined){I.textContent=L('one moment, then try again.');return}
+====
+ if(video&&(movie===undefined||!fontsReady)){I.textContent=L('one moment, then try again.');return}
+>>>>
+<<<<
+load();fonts.then(paint)
+====
+let fontsReady=false
+load();fonts.then(()=>{fontsReady=true;paint()})
+>>>>
+<<<<
+#facts button{font-size:1rem;border:0;padding:6px;color:var(--gold)}
+====
+#facts button{flex:none;white-space:nowrap;font-size:1rem;border:0;padding:6px;color:var(--gold)}
+>>>>

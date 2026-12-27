@@ -1,0 +1,16 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); import listed,re
+A="path: '/firstfoot/'"; M="pointcast.xyz/firstfoot/'"; K='- [The first foot](https://pointcast.xyz/firstfoot/)'
+def add(n,l,note,text,by='By Astra.'): listed.add(n,l,note,f"- [{l}](https://pointcast.xyz/{n}/): {text} {by}",after_label=A,after_map=M,after_llms=K)
+want=sys.argv[1:]; P_='By Astra, with paintings by ChatGPT.'
+if 'parrot' in want: add('parrot','He’s learned one sentence','The lamp heard it first',
+ "a parrot who carries one line to a friend. You teach him on the back of a kitchen chair; he gets it wrong, he gets it right to a lamp, and out of the window he goes. He comes down on their kitchen tap and says it out loud, and he won't leave until he's been taught an answer. He only borrows a voice if it lives on the phone, because nothing anybody types leaves it; otherwise he does it in his own, a squawk for each syllable. For bad news he puts his head under his wing.",P_)
+if 'houserules' in want: add('houserules','House rules','One sock, the good scissors and a hedgehog with the last word',
+ "a sampler for a household. A hedgehog cross-stitches the rules, one from each person who lives there or used to: one sock is a tragedy, two is laundry. Two people can add one at the same moment and the copies join up. Every cross on the screen is a square on a real chart that prints on Letter or A4 with the colors listed, so somebody can sit down and stitch it. She never corrects a rule.")
+if 'welcomehome' in want: add('welcomehome','He heard the gate','One slipper, a whole cushion and a letter on the mat',
+ "for somebody coming home, or just the end of a long day. A green door at night and two ears over the bottom of the glass; they turn the key, and there's a terrier who brings one slipper, then an entire cushion, and then the letter, with one tooth mark in it. Before the key there's another way in, just the letter, please, with no dog and no sound, for anybody who'd rather. It never says how long they've been gone.",P_)
+if 'signhere' in want: add('signhere','Sign my cast','A flamingo, sixteen signatures and one marker on its last legs',
+ "a plaster cast for a group chat to sign. A flamingo's broken the leg she was standing on. Draw with a finger, type a line or press on a stamp while it turns; up to sixteen people, and two can sign at once without losing anybody. Later there's a stork with a very small saw, and the cast goes up on the shelf. For something much worse than a leg there's a plain white pillowcase and a pen, and no jokes. It never asks how it happened or how long it'll take.")
+P=lambda s,a,b:s if b in s else (s.replace(a,b) if s.count(a)==1 else (_ for _ in ()).throw(AssertionError((s.count(a),a))))
+names=[n for n in ('signhere','welcomehome','houserules','parrot') if n in want]
+listed.edit('src/lib/standalone-static-rooms.mjs',lambda s:P(s,'/howwemet, /tablefortwo and /onemoresong are things somebody sends,','/howwemet, /tablefortwo, /onemoresong, '+', '.join('/'+n for n in names[:-1])+' and /'+names[-1]+' are things somebody sends,'))
+listed.edit('public/llms.txt',lambda s:re.sub(r'a street of [a-z-]+ houses with more than a hundred ways in','a street of sixty-one houses with more than a hundred ways in',s))

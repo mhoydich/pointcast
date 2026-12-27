@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('shadows','Look at the wall. A lamp, a wall and two hands. Somebody makes an animal out of a shadow, gives it something to say and sends it, and what comes back is another one, till there are two of them up there being ridiculous. Nothing frightening, nobody’s animal is wrong, and bad news gets two open hands',
+ day='December 27, 2026', mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),('enabled=on','enabled=true'),
+ # a thumb piano somewhere in the house, very quietly, while there's an animal on the wall
+ ("  noise(a,2.94,2);noise(a,3.65,1);noise(a,14.58,1)\n }\n return b","  noise(a,2.94,2);noise(a,3.65,1);noise(a,14.58,1)\n  ;[[1.5,392],[2.4,523.3],[4.2,659.3],[5.1,587.3],[6.9,440],[7.8,523.3],[9.6,392],[10.5,659.3],[11.4,587.3],[13.2,523.3]].forEach(([at,f])=>{for(let i=0,j=round(at*48000);i<86000&&j+i<a.length;i++){const t=i/48000;a[j+i]+=.034*min(1,t*400)*exp(-2.9*t)*(sin(2*PI*f*t)+.3*exp(-9*t)*sin(2*PI*2.76*f*t))}})\n }\n for(let i=0;i<a.length;i++)a[i]=Math.tanh(a[i]*4.5)\n return b")])

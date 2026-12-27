@@ -1,0 +1,898 @@
+The fourth person opening Jo’s oldest link gets told they’re it and offered Sol’s name. Put the intended player in the heading, even on a replay.
+<<<<
+ screen('got',L('tag. you’re it.'),L('love, {name}.',{name:iso(final(x)[0])}))
+ if(incoming)small(L('for {name}',{name:iso(x[1])}))
+====
+ screen('got',incoming?L('tag. {name}, you’re it.',{name:iso(x[1])}):L('tag. you’re it.'),L('love, {name}.',{name:iso(final(x)[0])}))
+>>>>
+
+Let Sol continue this turn and give a different reader a clean game without borrowing Sol’s history.
+<<<<
+ button(incoming?'your turn':'tag one person',()=>make(),true)
+====
+ if(incoming){
+  button(L('i’m {name}',{name:iso(x[1])}),()=>make(),true)
+  button('start a new game',()=>make(false,true)).id='fresh'
+  small('this link always opens this turn.')
+ }else button('tag one person',()=>make(),true)
+>>>>
+
+A name like {sol} must survive the button’s second trip through the formatter.
+<<<<
+ let b=el('button');b.type='button';b.textContent=L(label)
+====
+ let b=el('button');b.type='button';b.textContent=dict.has(label)?L(label):label
+>>>>
+
+Name the turn in both languages. The Spanish handoff works whether the game at home is las traes, la mancha or el pilla pilla. (Once in tag.js and once in the Part 5 list.)
+<<<<
+your turn|tu turno
+====
+tag. {name}, you’re it.|¡te toqué, {name}! te toca.
+i’m {name}|soy {name}
+start a new game|otro juego
+this link always opens this turn.|este enlace siempre abre este turno.
+>>>>
+
+Keep the addressee attached to their turn through practice and edits. Tell them the rule before they’ve picked the wheelbarrow.
+<<<<
+function make(edit=false){
+ screen('make',L('who’s it going to be?'),L('a nickname for each of you will do.'))
+ if(!edit){
+  selection=[1,0,0];from.value=incoming?.[1]||'';to.value=''
+ }
+====
+let chain
+function make(edit=false,fresh=false){
+ if(!edit){
+  chain=fresh?null:incoming
+  selection=[1,0,0];from.value=chain?.[1]||'';from.readOnly=!!chain;to.value=''
+ }
+ screen('make',L('who’s it going to be?'),chain?
+  L('no tagging {name} straight back, even under a sheet.',{name:iso(final(chain)[0])}):
+  L('a nickname for each of you will do.'))
+>>>>
+
+Jo can use a nickname, so this is a rule the players keep on trust. Spell it out without regional shorthand or a dig about tying shoes. (Once in tag.js and once in the Part 5 list.)
+<<<<
+no tag-backs. tying your shoe doesn’t count as base, either.|no se vale devolver el toque. atarte los zapatos tampoco cuenta como base.
+====
+no tagging {name} straight back, even under a sheet.|{name} te acaba de tocar. no se vale devolverle el toque, ni bajo la sábana.
+no tag-backs. same name, different person?|no se vale devolver el toque. ¿es otra persona con el mismo nombre?
+someone else with that name|otra persona con ese nombre
+tag the referee|toca a la profe
+>>>>
+
+Put the choice next to the names, outside the two-column grid. Two people playing alone can give the referee her first turn.
+<<<<
+</div>
+<fieldset><legend>how?</legend><div id="how"></div></fieldset>
+====
+</div>
+<p id="rule" role="alert"></p>
+<div id="twins" class="row" hidden="">
+<button id="different" type="button">someone else with that name</button>
+<button id="instead" type="button">tag the referee</button>
+</div>
+<fieldset><legend>how?</legend><div id="how"></div></fieldset>
+>>>>
+
+Keep one alert. The old position left the question below the whole form.
+<<<<
+<p id="rule" role="alert"></p>
+<button class="hot" type="submit">practice the tap</button>
+====
+<button class="hot" type="submit">practice the tap</button>
+>>>>
+
+Changing either name cancels the previous answer.
+<<<<
+ set('#rule','');foul=0
+====
+ set('#rule','');show('#twins',false);$('#different').onclick=null;foul=0
+>>>>
+
+Keep ordinary errors with the field in view. A matching name needs a decision, so leave the keyboard down and focus the question.
+<<<<
+ e.closest('label').after($('#rule'));set('#rule',L(s));e.focus();e.scrollIntoView({block:'center'})
+}
+form.onsubmit=e=>{
+ e.preventDefault();resetError()
+ let a=clean(from.value),b=clean(to.value),[k,l,w]=selection
+====
+ set('#rule',L(s));e.focus({preventScroll:true})
+ requestAnimationFrame(()=>{if(document.activeElement===e)e.scrollIntoView({block:'center'})})
+}
+$('#instead').onclick=()=>restHere('joy')
+form.onsubmit=e=>{e.preventDefault();pack()}
+function pack(confirmed){
+ resetError()
+ let read=e=>e.value.length>512?'':clean(e.value)
+ let a=chain?chain[1]:read(from),b=read(to),[k,l,w]=selection
+>>>>
+
+Cami can’t send straight back to Sol by pressing Return twice. A second Sol can play after an explicit choice, without a whistle or a foul.
+<<<<
+ if(incoming&&same(b,final(incoming)[0])){
+  foul=calm.matches?.53:1;playSound(sample,0,'rule');wake()
+  return error(to,'no tag-backs. tying your shoe doesn’t count as base, either.')
+ }
+ let x=[1,b,[...(incoming?incoming[2].slice(-7):[]),[a,k,l,26,w]]]
+====
+ if(chain&&same(b,final(chain)[0])&&confirmed!==b){
+  let q=$('#rule')
+  q.tabIndex=-1;q.textContent=L('no tag-backs. same name, different person?')
+  show('#twins');$('#different').onclick=()=>pack(b)
+  q.focus({preventScroll:true});q.scrollIntoView({block:'center'})
+  return
+ }
+ let x=[1,b,[...(chain?chain[2].slice(-7):[]),[a,k,l,26,w]]]
+ while(x[2].length>1&&url(x).length>4050)x[2].shift()
+>>>>
+
+A history of family emoji can fill the link by itself. Describe the eight-turn ceiling and the names in the video before either share button.
+<<<<
+<div class="row"><button id="send" class="hot">send it</button><button id="film">as a video</button></div>
+====
+<p id="disclosure">the link and video can show up to eight turns, names and all.</p>
+<div class="row"><button id="send" class="hot">send it</button><button id="film">as a video</button></div>
+>>>>
+
+Replace the duplicate warning with a separate choice for the soundtrack. Leave it off until requested.
+<<<<
+<p id="privacy">anyone with the link can see the last eight turns, names and all.</p>
+====
+<label id="privacy"><input type="checkbox" id="track">sound in the video</label>
+>>>>
+
+Both ways of sending can carry other people’s names. Make the limit and the sound choice equally clear in Spanish. (Once in tag.js and once in the Part 5 list.)
+<<<<
+anyone with the link can see the last eight turns, names and all.|quien tenga el enlace puede ver los últimos ocho turnos, con nombres y todo.
+====
+the link and video can show up to eight turns, names and all.|el enlace y el video pueden mostrar hasta ocho turnos, con nombres y todo.
+sound in the video|sonido en el video
+>>>>
+
+Ignore invisible spelling changes in the referee’s comparison, but don’t turn two different punctuation-only nicknames into the same empty name.
+<<<<
+ same=(a,b)=>a.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{P}]/gu,'')===b.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{P}]/gu,'')
+====
+ nameKey=s=>{
+  let t=s.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{Default_Ignorable_Code_Point}]/gu,'')
+  return t.replace(/\p{P}/gu,'')||t
+ },
+ same=(a,b)=>nameKey(a)===nameKey(b)
+>>>>
+
+The faces that recognize one another need the same spelling rule as the referee.
+<<<<
+ for(let a of s.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s\p{P}]/gu,''))n=(Math.imul(31,n)+a.codePointAt(0))>>>0
+====
+ for(let a of nameKey(s))n=(Math.imul(31,n)+a.codePointAt(0))>>>0
+>>>>
+
+Some long names produce a negative shirt index and inherit whatever fill the brush last used.
+<<<<
+ let [s,k,,,way]=r,n=animal(s),f=[red,teal,blue,'#a63d5e'][(n>>3)%4],u=t*13
+====
+ let [s,k,,,way]=r,n=animal(s),f=[red,teal,blue,'#a63d5e'][(n>>>3)%4],u=t*13
+>>>>
+
+Bound the live name preview before normalization, including pastes and composition.
+<<<<
+   let [k,l,w]=selection,s=clean(from.value)
+====
+   let [k,l,w]=selection,s=from.value.length>512?'':clean(from.value)
+>>>>
+
+In both 1200 × 630 cards the shoes give away the hiding place. Leave the washing out by itself.
+<<<<
+  at(0,-125,1.05);runner(sample[2][0],343,435,1.05,1,.6,false,false,true)
+  laundry(1,0,true);up()
+====
+  at(0,-125,1.05);laundry(1,0,true);up()
+>>>>
+
+The pointing hand, sparks and official make an ordinary sheet look like a setup.
+<<<<
+  up()
+  at(-92,-350,1.25);referee(1);up()
+  paw(169,314,1.02,-.25)
+  star(192,281,1.75);star(221,315,.95,yellow)
+ })
+====
+  up()
+ })
+>>>>
+
+Keep «un segundo» together on the sheet so the first line is a whole invitation. (Once in tag.js and once in the Part 5 list.)
+<<<<
+come here|ven un
+a second.|segundo.
+====
+come here|ven
+a second.|un segundo.
+>>>>
+
+Give the preview the same discretion in its alt text. An app that prints the raw /tag/ URL can still give the game away.
+<<<<
+A little hand points to two red shoes under a sheet that says “come here a second.” while an ostrich referee watches.|Una manita señala dos zapatos rojos bajo una sábana que dice «ven un segundo.» mientras una avestruz con silbato vigila.
+====
+A sheet on a garden clothesline says “come here a second.”|En una sábana tendida en el jardín se lee «ven un segundo».
+>>>>
+
+A slow script or a preview reader can see the shared heading before door() runs. Start with the invitation.
+<<<<
+<h1 tabindex="-1">tag. you’re it.</h1>
+====
+<h1 tabindex="-1">come here a second.</h1>
+>>>>
+
+Offer a plain way out before the tap, even to someone who’s never heard of base.
+<<<<
+<button id="base">i’m on base</button>
+====
+<button id="base">stop here</button>
+>>>>
+
+A screen reader can otherwise discover “tag the referee” before the invitation, and a thumb can start that game by accident.
+<<<<
+<button id="ref" aria-label="hold to tag the referee, or press enter"></button>
+====
+<button id="ref" hidden="" aria-label="hold or activate to tag the referee"></button>
+>>>>
+
+Keep the playground cry after the reveal and give it a plain-language equivalent for anyone unfamiliar with it. (Once in tag.js and once in the Part 5 list.)
+<<<<
+i’m on base|¡base!
+====
+i’m on base|¡base!
+stop here|parar
+i’m on base. stop here.|¡base! parar aquí.
+>>>>
+
+Keep the stop button in the same place and the referee out of the tab order through the surprise. On base, only an explicit return can restart play.
+<<<<
+function screen(name,head,sub='',top=true){
+====
+function header(){
+ let secret=mode==='door'||mode==='play'&&!revealed
+ let base=$('#base')
+ base.hidden=overlay==='base'
+ S.hidden=base.hidden||mode==='door'
+ base.textContent=L(secret?'stop here':'i’m on base')
+ base.setAttribute('aria-label',L(secret?'stop here':'i’m on base. stop here.'))
+ R.hidden=!!overlay||secret||active()
+}
+let revealed=false
+function screen(name,head,sub='',top=true){
+>>>>
+
+Reset the invitation on replay and when Back opens an older link.
+<<<<
+ main.hidden=false;rest.hidden=true;overlay=''
+====
+ main.hidden=false;rest.hidden=true;overlay='';revealed=false;header()
+>>>>
+
+Fade the referee in after contact. The first frame of the invitation now shows an ordinary place.
+<<<<
+ referee(t,0,dt>2.68*slow&&dt<3.52*slow?sin(PI*(dt-2.68*slow)/(.84*slow)):0)
+====
+ at()
+ if(!practice)c.globalAlpha*=E(dt/.85)
+ referee(t,0,dt>2.68*slow&&dt<3.52*slow?sin(PI*(dt-2.68*slow)/(.84*slow)):0)
+ up()
+>>>>
+
+A one-turn film invents a player called Pip and makes the recipient wait for a different game. Keep the parade for real chains.
+<<<<
+ let march=n===1?(film?2.95:0):3.65+(n-1)*.89
+====
+ let march=n===1?0:3.65+(n-1)*.89
+>>>>
+
+Use only the names that came in this link.
+<<<<
+ let a=x[2].length===1?[[L('pip'),2,0,26,0]]:x[2]
+====
+ let a=x[2]
+>>>>
+
+Save the sender’s bib for the getaway, instead of announcing the answer on the last runner before the tap.
+<<<<
+  runner(r,X,Y,.96,t+i,1,turn,a.length>1,false,again>=0&&u>.15&&u<.63)
+====
+  runner(r,X,Y,.96,t+i,1,turn,i<a.length-1,false,again>=0&&u>.15&&u<.63)
+>>>>
+
+The caption used to arrive four to six seconds after the touch. Give the silent version and live region the same cue as the film.
+<<<<
+  let {hit,end}=timing(playing)
+====
+  let {hit,end}=timing(playing)
+  if(mode==='play'&&!revealed&&elapsed>=hit){
+   revealed=true;header()
+   line(incoming?L('tag. {name}, you’re it.',{name:iso(playing[1])}):L('tag. you’re it.'))
+  }
+>>>>
+
+Moving the stop button or widening it at the tap can put a different control under a thumb. Keep its right edge fixed.
+<<<<
+header>*,.link,#status button{font-size:1rem;color:var(--aqua);border:0;padding:8px 6px;text-decoration:underline;text-underline-offset:4px}
+====
+header>*,.link,#status button{font-size:1rem;color:var(--aqua);border:0;padding:8px 6px;text-decoration:underline;text-underline-offset:4px}
+#base{min-width:min(100%,7.5em)}
+>>>>
+
+The old ending cut straight from an empty path back to a huge hand. Hold on the named runner instead, including under reduced motion.
+<<<<
+  if(mode==='ready')return scene(draft,timing(draft).hit+.077)
+  if(active())return scene(playing,elapsed)
+  if(mode==='got')return scene(playing,timing(playing).hit+.087)
+====
+  if(mode==='ready'||mode==='got'){
+   let x=mode==='ready'?draft:playing
+   return scene(x,timing(x).hit+1.03)
+  }
+  if(active())return scene(playing,elapsed)
+>>>>
+
+Bring a smaller hand to the same spot. Ease one circle in and out rather than flashing two rings and eight stars.
+<<<<
+ paw(-40+378*a,369-55*a+6*sin(PI*a),1.49,-.075)
+ let b=K(dt/.66)
+ if(b>0&&b<1){
+  at(351,293);c.globalAlpha=1-b
+  for(let i=0;i<2;i++){
+   c.beginPath();c.arc(0,0,16+83*b+i*14,0,tau);c.strokeStyle=i?white:yellow;c.lineWidth=5;c.stroke()
+  }
+  for(let i=0;i<8;i++){c.rotate(PI/4);star(0,61+b*84,1.3*sin(PI*b),i%2?yellow:white)}
+  up()
+====
+ paw(-40+378*a,369-65*a+6*sin(PI*a),.94,-.075)
+ let b=K(dt/.81)
+ if(b>0&&b<1){
+  at(351,293);c.globalAlpha*=.76*sin(PI*b)
+  c.beginPath();c.arc(0,0,14+48*E(b),0,tau);c.strokeStyle=cream;c.lineWidth=4;c.stroke()
+  up()
+>>>>
+
+In the library the original tap peaked at 0.52 against 0.56 in the garden. Give it a soft onset and let it whisper too.
+<<<<
+ function glass(t){
+  for(let [f,v] of [[403,.26],[986,.19],[2253,.084],[3187,.035]])sound(t,.22,f,-8,v,.12,10)
+  sound(t,.078,235,-162,.39,.5,6,0,.8)
+ }
+ if(cue){if(cue==='rule')whistle(.018,1);else glass(.02);return b}
+====
+ function touch(t){
+  sound(t,.21,347,-72,.078*soft,.33)
+  sound(t+.028,.23,493,-49,.041*soft,.39)
+ }
+ if(cue){touch(.02);return b}
+>>>>
+
+Use that same touch in rehearsal, playback and the exported film.
+<<<<
+ glass(hit)
+====
+ touch(hit)
+>>>>
+
+Keep the referee’s two notes without the shrill pair of near-unison pitches.
+<<<<
+   sound(t+i,.19,1535,-102,.073*v,.12,0,88)
+   sound(t+i,.18,1590,-104,.052*v,.09,0,83)
+====
+   sound(t+i,.19,790,-65,.032*v,.25,0,23)
+   sound(t+i,.18,1185,-90,.009*v,.35,0,34)
+>>>>
+
+The first running step lands immediately after the tap. Let the footsteps recede from the soft touch.
+<<<<
+ for(let i=0;i<12;i++)step(hit+(.21+i*.225)*slow,(1-.068*i)*soft)
+====
+ for(let i=0;i<12;i++)step(hit+(.21+i*.225)*slow,(.46-.031*i)*soft)
+>>>>
+
+Keep the laugh small enough that the quiet tap isn’t followed by a shout.
+<<<<
+  for(let i=1;i<=5;i++)sound(hit+t,.196,i*f,-76*i,.103*v*soft*[0,1,.69,.16,.23,.08][i],.11,0,31*i)
+====
+  for(let i=1;i<=5;i++)sound(hit+t,.196,i*f,-76*i,.047*v*soft*[0,1,.69,.16,.23,.08][i],.11,0,31*i)
+>>>>
+
+Give older Web Audio implementations a way to build the sound even when the standalone AudioBuffer constructor is unavailable.
+<<<<
+function score(x,film=false,cue=''){
+ let rate=48000,{hit,lead,march,end}=timing(x,film),l=final(x)[2],soft=l===2?.31:1,slow=l===5?1.64:1
+ let b=new AudioBuffer({sampleRate:rate,length:rate*(cue?1:ceil(end)),numberOfChannels:1})
+====
+function score(x,film=false,cue='',ctx=null){
+ let rate=48000,{hit,lead,march,end}=timing(x,film),l=final(x)[2],soft=l===2?.31:1,slow=l===5?1.64:1
+ let n=rate*(cue?1:ceil(end))
+ let b=ctx?ctx.createBuffer(1,n,rate):new AudioBuffer({sampleRate:rate,length:n,numberOfChannels:1})
+>>>>
+
+Resume on the tap. If iOS takes a moment to unlock audio, skip to the moving picture and never start a stale sound after base, sleep or a failed resume.
+<<<<
+  a.resume().catch(fail)
+  a.onstatechange=()=>{if(a.state==='interrupted'||a.state==='closed')fail()}
+  s.buffer=score(x,false,cue);s.connect(a.destination)
+  s.onended=()=>{if(ac===a)hush()}
+  s.start(0,min(offset,s.buffer.duration-.01))
+  setTimeout(()=>{if(a.state!=='running'||a.currentTime<.02)fail()},940)
+====
+  let running=false
+  a.onstatechange=()=>{
+   if(a.state==='interrupted'||a.state==='closed'||running&&a.state==='suspended')fail()
+  }
+  let opening=a.resume()
+  opening.catch(fail)
+  s.buffer=score(x,false,cue,a);s.connect(a.destination)
+  s.onended=()=>{if(ac===a)hush()}
+  opening.then(()=>{
+   if(ac!==a||away||overlay||job||muted)return
+   if(a.state!=='running')return fail()
+   let start=cue?0:max(offset,elapsed)
+   if(start>=s.buffer.duration)return hush()
+   running=true
+   let at=a.currentTime
+   s.start(at,start)
+   setTimeout(()=>{if(a.currentTime<=at+.01)fail()},650)
+  }).catch(fail)
+  setTimeout(()=>{if(!running)fail()},1200)
+>>>>
+
+Don’t play a sample sound while someone is resting or has deliberately paused.
+<<<<
+ if(!muted){
+====
+ if(!muted&&!overlay&&!paused){
+>>>>
+
+A request for less movement shouldn’t turn the entire approach into a surprise sound on the first tap. Leave a short, soft cue.
+<<<<
+ if(calm.matches)return finish(true)
+====
+ if(calm.matches){finish();if(!muted)playSound(x,0,'tap');return}
+>>>>
+
+Base should feel finished. Let the tree and the ladybug have the last word, with a quiet way back.
+<<<<
+<section id="rest" hidden=""><h2 tabindex="-1"></h2><p></p><button class="hot">back to the game</button></section>
+====
+<section id="rest" hidden=""><h2 tabindex="-1"></h2><p></p><button class="link">go back</button></section>
+>>>>
+
+A way back also makes sense from the still-unopened invitation. (Once in tag.js and once in the Part 5 list.)
+<<<<
+back to the game|volver al juego
+====
+go back|volver
+>>>>
+
+The old pause message implied somebody was waiting for you, even after you chose to stop.
+<<<<
+ paused=true;show('#continue');line(L('the little hand is waiting.'))
+====
+ paused=true;show('#continue');line(L('paused here.'))
+>>>>
+
+Make it clear nothing has been counting while the phone was locked. (Once in tag.js and once in the Part 5 list.)
+<<<<
+the little hand is waiting.|la manita espera.
+====
+paused here.|en pausa.
+>>>>
+
+On base the invisible button over the ostrich used to stay live. Remove that target and stop any pending share feedback from following the player out.
+<<<<
+ overlay=kind;restTime=0
+====
+ overlay=kind;restTime=0;header()
+ if(kind==='base'){I.replaceChildren();B.hidden=true;B.value=''}
+>>>>
+
+Restore the right controls when leaving the tree, including the neutral invitation before the tap.
+<<<<
+ overlay='';main.hidden=false;rest.hidden=true;alt(rest.dataset.alt)
+====
+ overlay='';main.hidden=false;rest.hidden=true;alt(rest.dataset.alt);header()
+>>>>
+
+The first time she gets tagged is lovely. Afterward, don’t put up a sign saying it never happened.
+<<<<
+function lore(){
+ small('she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.')
+====
+let tagged=false
+function lore(){
+ if(tagged){small('she’s written her own name down. twice.');return}
+ small('she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.')
+>>>>
+
+Remember her turn for this visit and update the story that’s already on the page.
+<<<<
+ let tree=kind==='base'
+====
+ let tree=kind==='base'
+ if(!tree&&!tagged){
+  tagged=true
+  if(mode==='home'||mode==='got'){
+   for(let a of $('#foot').querySelectorAll('[data-story]'))a.remove()
+   lore()
+  }
+ }
+>>>>
+
+Mark just the two lines that expire when she gets her turn. Leave names, notes and the option to stop alone.
+<<<<
+ small('hold a finger on the referee. you didn’t hear it from me.')
+}
+====
+ small('hold a finger on the referee. you didn’t hear it from me.')
+ for(let a of Array.from($('#foot').children).slice(-2))a.dataset.story=''
+}
+>>>>
+
+Keep the same clipboard joke after the first hug. In Spanish she’s the gym teacher the children know. (Once in tag.js and once in the Part 5 list.)
+<<<<
+she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.|es profe de educación física. es la más rápida de la región. en treinta años nadie le ha dado un toque.
+hold a finger on the referee. you didn’t hear it from me.|deja el dedo sobre la árbitra. yo no te dije nada.
+====
+she teaches PE. fastest in the county. thirty years and nobody’s ever tagged her.|es la profe de educación física. nadie corre más. en treinta años, nadie la ha tocado.
+hold a finger on the referee. you didn’t hear it from me.|deja el dedo sobre la profe. yo no te dije nada.
+she’s written her own name down. twice.|anotó su propio nombre. dos veces.
+>>>>
+
+«Le diste» can sound like a hit. Echo the game’s light touch, and give her wings to wonder about. (Once in tag.js and once in the Part 5 list.)
+<<<<
+you got her.|¡le diste!
+she’s it. she’s never been it. she’s asked for a minute to decide what to do with her arms.|le toca. nunca le había tocado. pidió un minuto para ver qué hacer con los brazos.
+the ostrich puts down her clipboard, opens both wings and hugs herself.|la avestruz deja la tabla, abre las alas y se abraza.
+====
+you got her.|¡la tocaste!
+she’s it. she’s never been it. she’s asked for a minute to decide what to do with her arms.|le toca. nunca le había tocado. pidió un minuto para ver qué hace con las alas.
+the ostrich puts down her clipboard, opens both wings and hugs herself.|la profe deja la tabla, abre las alas y se abraza.
+>>>>
+
+Introduce the referee and her equipment in Spanish without making the child guess what «tabla de apuntes» means. (Once in tag.js and once in the Part 5 list.)
+<<<<
+the referee is an ostrich in a red visor with a whistle and a clipboard.|la árbitra es una avestruz con visera roja, silbato y tabla de apuntes.
+====
+the referee is an ostrich in a red visor with a whistle and a clipboard.|la profe es un avestruz con visera roja, silbato y una tabla para anotar.
+>>>>
+
+Switch users can activate the referee directly. The old instruction assumed a keyboard or a finger. (Once in tag.js and once in the Part 5 list.)
+<<<<
+hold to tag the referee, or press enter|mantén el dedo sobre la árbitra o pulsa intro para tocarla
+====
+hold or activate to tag the referee|mantén pulsado o activa para tocar a la profe
+>>>>
+
+A long press shouldn’t trap a swipe or a pinch over a quarter of the picture. Pointer cancellation already releases the hold.
+<<<<
+touch-action:none;outline-offset:-4px
+====
+touch-action:manipulation;outline-offset:-4px
+>>>>
+
+Release a hold on rotation and when the page scrolls out from under a still finger.
+<<<<
+addEventListener('blur',release)
+====
+addEventListener('blur',release)
+addEventListener('resize',release)
+addEventListener('scroll',release,{passive:true})
+>>>>
+
+At 320 pixels and 200% text, Close and Base sit on top of one another. Put both outside the scrolling story, including on the eighth turn.
+<<<<
+   b.onclick=()=>{d.close();restHere('base')};d.append(b)
+====
+   let row=el('div');row.className='row'
+   b.onclick=()=>{d.close();restHere('base')}
+   row.append(d.querySelector('button'),b);d.append(row)
+>>>>
+
+Start every reading at the first line. The inner text now owns the scroll position, including after a second opening.
+<<<<
+  }
+ },false,true)
+====
+  }
+  let words=d.querySelector('p')
+  words.scrollTop=0;words.focus({preventScroll:true})
+ },false,true)
+>>>>
+
+Reserve room for both actions and let enlarged notes scroll by touch or keyboard. Fall back to viewport height on older phones.
+<<<<
+#bigger .tree{margin-left:7px}
+====
+#bigger[open]{display:flex;flex-direction:column;max-height:92vh;max-height:92dvh;max-width:96vw;width:min(96vw,560px);padding:12px;overflow:auto}
+#bigger[open] p{overflow:auto;max-width:100%;min-height:2.7em;font-size:1.28em;margin:0 0 10px}
+#bigger[open] .row{flex:none;gap:6px}
+#bigger[open] button{position:static;padding:6px 10px;font-size:1rem}
+>>>>
+
+Keep both labels tappable and give the disclosure the same contrast as the other small print.
+<<<<
+#foot p,#privacy,#status,#bad,#rule{font-size:1rem;flex-basis:100%;margin:9px auto;color:var(--aqua)}
+====
+#foot p,#privacy,#disclosure,#status,#bad,#rule{font-size:1rem;flex-basis:100%;margin:9px auto;color:var(--aqua)}
+#privacy{display:flex;gap:9px;align-items:center;justify-content:center;min-height:46px;cursor:pointer}
+#track{margin:0;padding:0;min-height:24px;width:24px;height:24px;accent-color:var(--gold)}
+#twins{margin-block:12px}
+#rule:focus{outline-offset:2px}
+>>>>
+
+At 844 × 390 the enlarged header can cover the top of the sticky canvas. Measure the header again after wrapping, rotation or a change of language.
+<<<<
+ focusTop=e=>{e.focus({preventScroll:true});window.scrollTo(0,0)}
+====
+ focusTop=e=>{e.focus({preventScroll:true});window.scrollTo(0,0)}
+const bar=$('header')
+function measure(){document.documentElement.style.setProperty('--bar',Math.ceil(bar.getBoundingClientRect().height)+'px')}
+if(window.ResizeObserver)new ResizeObserver(measure).observe(bar)
+else addEventListener('resize',measure)
+measure()
+>>>>
+
+Fit the landscape picture below the measured header, including its safe area.
+<<<<
+ #picture{position:sticky;top:max(62px,calc(49px + env(safe-area-inset-top)));width:min(100%,90vh);width:min(100%,(100svh - 74px)*1.16);margin:auto auto 0;margin-top:0}
+====
+ #picture{position:sticky;top:var(--bar,62px);width:min(100%,90vh);width:min(100%,(100svh - var(--bar,62px) - 8px)*1.16);margin:0 auto auto}
+>>>>
+
+A fixed six-rem inset misses wrapped headers. Keep the names and errors clear of the bar without reserving most of a short keyboard viewport.
+<<<<
+button{scroll-margin-top:6rem}
+====
+html{scroll-padding-top:var(--bar,62px)}
+button,input,#rule{scroll-margin-block:8px}
+@media(max-height:440px) and (max-width:699px){header{position:static}html{scroll-padding-top:0}}
+>>>>
+
+Restore the opening screen when Back changes the fragment halfway down a form.
+<<<<
+function navigate(){if(here!==location.href)load()}
+====
+function navigate(){
+ if(here!==location.href){load();focusTop($('h1'))}
+}
+>>>>
+
+Clear the previous player’s details even if the next link is broken.
+<<<<
+ set('#bad','');incoming=draft=playing=null
+====
+ set('#bad','');incoming=draft=playing=null
+ chain=null;form.reset();from.readOnly=false;resetError();$('#track').checked=false
+>>>>
+
+Frame the last real picture before stopping the recorder. A throttled last callback can otherwise leave the moon runner in midair.
+<<<<
+     if(t>=seconds){full=true;r.stop();return}
+====
+    if(t>=seconds){
+     movie(g,seconds,x);stream.getVideoTracks()[0].requestFrame?.();progress(1)
+     full=true;id=requestAnimationFrame(()=>{if(!done)r.stop()});return
+    }
+>>>>
+
+Drop a prepared or finished video when its sound choice changes. The next tap should never share the old soundtrack.
+<<<<
+F.onclick=async()=>{
+====
+$('#track').onchange=()=>{
+ file=prepared=null;F.textContent=L('as a video')
+ I.replaceChildren();B.value='';B.hidden=true
+}
+F.onclick=async()=>{
+>>>>
+
+Create the fallback recorder on the actual recording tap even if the library needed a second gesture. Wait briefly for iOS to start its clock.
+<<<<
+  if(mime&&(!plan||plan.how==='fast'))try{
+   rec=new(window.AudioContext||window.webkitAudioContext)();rec.resume().catch(()=>{})
+  }catch{}
+====
+  let opening
+  if(mime&&(!plan||plan.how==='fast'||ready))try{
+   rec=new(window.AudioContext||window.webkitAudioContext)()
+   opening=rec.resume().catch(()=>{})
+  }catch{}
+>>>>
+
+Honor a quiet video in both encoders. A zeroed buffer keeps the real-time fallback’s clock and duration intact.
+<<<<
+   ;[sound]=await Promise.all([score(x,true),fonts])
+====
+   if($('#track').checked)sound=score(x,true,'',rec)
+   else sound=rec?rec.createBuffer(1,48000*seconds,48000):new AudioBuffer({length:48000*seconds,sampleRate:48000,numberOfChannels:1})
+   await fonts
+>>>>
+
+A suspended recorder at the first state check can still start. Never start one after base or a lock.
+<<<<
+  if(!blob&&rec?.state==='running'&&mime)blob=await live(x,rec,sound,mime,signal,progress)
+====
+  if(!blob?.size&&rec&&mime){
+   if(rec.state!=='running')await Promise.race([opening,new Promise(r=>setTimeout(r,1200))])
+   if(signal.aborted)return
+   if(rec.state==='running')blob=await live(x,rec,sound,mime,signal,progress)
+  }
+>>>>
+
+In the exported garden film a spare pair of shoes floated below the sheet, even for a wheelchair. Let the actual player supply the feet or wheels.
+<<<<
+ if(film&&sheet&&t<lead+1.48){
+  let u=E((t-.5)/.85)-E((t-lead-.62)/.8)
+  for(let j of [-1,1])shoe(334+j*26,416+58*u+j*5*sin(t*8),j*.14,red,.88)
+ }
+====
+ if(film&&k===1&&!active&&t<lead){
+  let peek=E((t-.10)/.38)-E((t-lead+1.29)/.38)
+  runner(r,341,389+85*peek,.93,t,.24,false,false,true)
+ }
+>>>>
+
+The library, bus and beach don’t have a sheet unless someone chose one. Only promise the peeking shoes for that disguise.
+<<<<
+ if(r[3]<13&&(r[2]===0||r[1]===1))a.push(L('the sheet moved first. you saw the shoes.'))
+====
+ if(r[1]===1&&r[4]===0)a.push(L('the sheet moved first. you saw the shoes.'))
+>>>>
+
+The fence suddenly cuts off the runner’s legs as they land. Put the runner behind it at the top of the jump while both feet are clear.
+<<<<
+  if(l===0&&u>.58){
+====
+  if(l===0&&u>.48){
+>>>>
+
+Twelve Korean syllables were squeezed into a bib built for six. Break wide names on spaces or between whole syllables and keep joined Arabic words intact.
+<<<<
+  let w=min(148,max(82,18+G.letters(s).length*17))
+  round(white,-w/2,-19,w,38,5,2.7)
+  text(s,0,-1,27,w-10)
+====
+  let letters=G.letters(s),w=min(158,max(82,18+letters.length*19))
+  let rows=[s]
+  c.font='700 27px Jost,system-ui,sans-serif'
+  if(c.measureText(s).width>w-10){
+   if(s.includes(' ')){
+    let best=Infinity
+    letters.forEach((v,i)=>{
+     if(v!==' ')return
+     let pair=[letters.slice(0,i).join(''),letters.slice(i+1).join('')]
+     let widest=max(...pair.map(t=>c.measureText(t).width))
+     if(widest<best){rows=pair;best=widest}
+    })
+   }else if(/^[\p{Script=Hangul}\p{Script=Han}\p{Extended_Pictographic}]/u.test(s)&&!/\p{Script=Arabic}/u.test(s)){
+    let m=ceil(letters.length/2)
+    rows=[letters.slice(0,m).join(''),letters.slice(m).join('')]
+   }
+  }
+  let two=rows.length===2
+  round(white,-w/2,two?-28:-19,w,two?56:38,5,2.7)
+  rows.forEach((v,i)=>text(v,0,two?i*25-13:-1,two?23:27,w-10))
+>>>>
+
+A fourth reader hears the named players in the picture description too, even if they skip the animation.
+<<<<
+ alt(L('a little hand taps your shoulder. somebody tries very hard not to laugh and gets away.'))
+====
+ alt(L('{who} taps {name} on the shoulder.',{who:iso(final(x)[0]),name:iso(x[1])}))
+>>>>
+
+Tell the action once in the referee’s notes. A rehearsal can be read by the sender and an old link by anybody.
+<<<<
+ a.push(L('a little hand taps your shoulder. somebody tries very hard not to laugh and gets away.'),L('{who} taps {name} on the shoulder.',{who:iso(r[0]),name:iso(x[1])}))
+====
+ a.push(L('{who} taps {name} on the shoulder.',{who:iso(r[0]),name:iso(x[1])}),L('somebody tries very hard not to laugh and gets away.'))
+>>>>
+
+Keep the suppressed giggle without addressing the wrong shoulder. (Once in tag.js and once in the Part 5 list.)
+<<<<
+a little hand taps your shoulder. somebody tries very hard not to laugh and gets away.|una manita te toca el hombro. alguien se aguanta la risa y sale a toda velocidad.
+====
+somebody tries very hard not to laugh and gets away.|alguien se aguanta la risa y se escapa.
+>>>>
+
+The names are on the fronts of the shirts. Give a listener the same procession, including the mystery runner. (Once in tag.js and once in the Part 5 list.)
+<<<<
+a row of little animals goes by, names on their backs.|pasan en fila unos animalitos con los nombres en la espalda.
+====
+a row of little animals goes by, the last one with no name showing.|pasan en fila unos animalitos y el último va sin nombre.
+>>>>
+
+Use the new description of the last runner when opening the notes.
+<<<<
+ if(x[2].length>1)a.push(L('a row of little animals goes by, names on their backs.'))
+====
+ if(x[2].length>1)a.push(L('a row of little animals goes by, the last one with no name showing.'))
+>>>>
+
+Base inside the notes should explain itself as clearly as the button in the header.
+<<<<
+   let b=el('button');b.type='button';b.className='tree';b.textContent=L('i’m on base')
+====
+   let b=el('button');b.type='button';b.className='tree';b.textContent=L('i’m on base')
+   b.setAttribute('aria-label',L('i’m on base. stop here.'))
+>>>>
+
+«A cuestas» can put the player underneath. «A caballito» gets them on the right back. (Once in tag.js and once in the Part 5 list.)
+<<<<
+piggyback|a cuestas
+====
+piggyback|a caballito
+>>>>
+
+Give the player an actual line to use, then let the lamp insist on its credentials. (Once in tag.js and once in the Part 5 list.)
+<<<<
+as if to ask the time|¿tienes hora?
+under the sheet|bajo la sábana
+behind the paper|tras el diario
+in the wheelbarrow|en la carretilla
+a very convincing lamp|una lámpara, claro
+====
+do you have the time?|¿tienes hora?
+under the sheet|bajo la sábana
+behind the paper|tras el diario
+in the wheelbarrow|en la carretilla
+a very convincing lamp|una lámpara. sin duda.
+>>>>
+
+In the English form the way out is the funniest choice. Name it for what the runner does after the tap.
+<<<<
+<fieldset><legend>how you get there</legend><div id="way"></div></fieldset>
+====
+<fieldset><legend>how you get away</legend><div id="way"></div></fieldset>
+>>>>
+
+The piggyback ride is the getaway in Spanish too. (Once in tag.js and once in the Part 5 list.)
+<<<<
+how you get there|cómo llegas
+====
+how you get away|cómo te escapas
+>>>>
+
+In Spain «dar un toque» can mean a missed call. Give the button the same verb as the playground rule. (Once in tag.js and once in the Part 5 list.)
+<<<<
+tag one person|dar un toque
+====
+tag one person|toca a alguien
+>>>>
+
+Keep the neutral sound choices on the unopened invitation. “Play” is an early hint in English. (Once in tag.js and once in the Part 5 list.)
+<<<<
+play with sound|con sonido
+====
+with sound|con sonido
+>>>>
+
+Wire the invitation to the quieter wording in both languages.
+<<<<
+ button('play with sound',()=>{mute(false);start(incoming)},true)
+====
+ button('with sound',()=>{mute(false);start(incoming)},true)
+>>>>
+
+The list says she has nobody to play with, which can make stopping feel unkind. Give her a perfectly good reason to stay.
+<<<<
+tag · the referee has a whistle, a clipboard and nobody to play with.|te toca · la árbitra tiene silbato y una tabla de apuntes. solo le falta con quién jugar.
+====
+tag · thirty years on the job. one blank line on her clipboard.|te toca · lleva treinta años de árbitra. dejó un renglón para ella.
+>>>>
+
+Practice stops at 3.2 seconds. Returning from base or loading a font mustn’t inch it past the rehearsed position.
+<<<<
+ }else if(mode==='practice')elapsed+=min(.13,dt)
+====
+ }else if(mode==='practice')elapsed=min(3.2,elapsed+min(.13,dt))
+>>>>

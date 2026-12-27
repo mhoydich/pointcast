@@ -7,7 +7,7 @@ with sync_playwright() as p:
     if eng=='chrome':
         k.touch(g,'Start',x,y); [ (k.touch(g,'Move',x-i*2,y+i*6),g.wait_for_timeout(16)) for i in range(1,22) ]; g.wait_for_timeout(200); k.shot(g); k.touch(g,'End')
     else: k.drag(g,[(x-i*2,y+i*6) for i in range(20)])
-    g.wait_for_timeout(5200); print('let go:',st(g)); g.locator('canvas').first.tap(position={'x':w/2,'y':h*.4}); g.wait_for_timeout(300); print('bigger',g.evaluate("()=>!!document.querySelector('#bigger[open]')")); g.locator('#bigger button').tap() if g.evaluate("()=>!!document.querySelector('#bigger[open]')") else None
+    g.wait_for_timeout(5200); print('let go:',st(g)); g.locator('canvas').first.tap(position={'x':w/2,'y':h*.4}); g.wait_for_timeout(300); print('bigger',g.evaluate("()=>!!document.querySelector('#bigger[open]')")); (g.wait_for_timeout(450),g.locator('#bigger button').tap()) if g.evaluate("()=>!!document.querySelector('#bigger[open]')") else None
     g.locator('#make').tap(); g.wait_for_timeout(300); f=g.locator('form input[dir]'); f.nth(0).fill('good luck'); f.nth(1).fill('on the big test'); f.nth(2).fill('أمل'); g.wait_for_timeout(600); print('picture',g.evaluate("()=>document.getElementById('pic').value")); g.locator('#wool').select_option(index=2); g.wait_for_timeout(600); k.shot(g)
     if film: k.film(g,'#film',f'/home/claude/work/knit/v-{eng}.mp4','#status')
     g.locator('form button:not([id])').tap(); g.wait_for_timeout(400); l=k.copied(g); print('status',g.locator('#status').inner_text(),len(l)); g.close()

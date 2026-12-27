@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('weatherman','weather for one','The evening news does the weather for one person, the night before their day: an exam, a first day, an operation, a birthday. Up to five magnets on a wooden television, each with a place, an hour and a line, and the weather in each one comes out of the screen. The next day it goes back with what really happened. It says "not a real forecast" on the set, and it is not one',
+ "A wooden television with a bear on it in glasses and a brown suit, doing the weather. It's pointing at a magnet that says bus, and underneath it says nervous, clearing by ten.",
+ {'':('tomorrow’s weather, for one','fog until coffee. nervous, clearing by ten.'),'you/':('tomorrow’s weather, for you','a small television, and a man with a pointer.')})

@@ -1,0 +1,570 @@
+No, opening your own car link from WhatsApp currently loses “i’m outside”. The sender flag belongs to the history entry. Keep the closed glove box untappable, and let someone reopening the link explicitly identify themselves as the parked sender. An anonymous link cannot verify either fact.
+<<<<
+  }else if(mode==='sent'||mode==='quiet'){
+   $('#place').textContent='only when parked'
+   button(stops[13],postOutside)
+  }else $('#place').textContent='the booth goes quiet.'
+====
+  }else if(mode==='quiet'){
+   $('#place').textContent='once you’ve parked outside, reopen your link or reload this page.'
+  }else{
+   $('#place').textContent='the booth goes quiet.'
+   button('i sent this · i’m parked outside',postOutside)
+  }
+>>>>
+Keep the arrival action unavailable in the driving and sharing states, even if an old button receives a second click.
+<<<<
+function postOutside(){i=13;post()}
+====
+function postOutside(){
+ if(i!==12||!['sent','received'].includes(mode))return
+ i=13;post()
+}
+>>>>
+Closing the glove box should also take focus away from the discarded sharing controls.
+<<<<
+   button('put phone away',()=>{mode='quiet';drawPage()},true)
+====
+   button('put phone away',()=>open([k,m,trip,reply],'quiet'),true)
+>>>>
+At stop eleven, “i’ve moved” currently puts somebody outside without asking. They could still be looking for the phone.
+<<<<
+ i=trip.length===11?13:p;P.selectedIndex=i
+====
+ i=p;P.selectedIndex=i
+>>>>
+Keep the stop selector available on the eleventh visit, including the option to put the phone away.
+<<<<
+ $('#editor').hidden=!editMode;P.disabled=trip.length===11
+====
+ $('#editor').hidden=!editMode
+>>>>
+Allow a twelfth ordinary stop. Keep the rules that outside is final and the only possible stop after driving is outside.
+<<<<
+ (j<11||p[0]===13)&&(p[0]!==13||j===a.length-1)&&(p[0]!==12||j===a.length-1||a[j+1]?.[0]===13))&&
+====
+ (p[0]!==13||j===a.length-1)&&(p[0]!==12||j===a.length-1||a[j+1]?.[0]===13))&&
+>>>>
+On New Year’s Eve, 11:58 PM and 12:01 AM belong to different dates. Accept old links as well as new stops carrying the sender’s calendar day.
+<<<<
+ a.every((p,j)=>Array.isArray(p)&&p.length===2&&int(p[0],14)&&int(p[1],1440)&&
+====
+ a.every((p,j)=>Array.isArray(p)&&(p.length===2||p.length===3&&int(p[2],2932897))&&int(p[0],14)&&int(p[1],1440)&&
+>>>>
+Read the date and minute from one clock reading, without asking for location or sending a time zone.
+<<<<
+function minute(){let d=new Date;return d.getHours()*60+d.getMinutes()}
+====
+function stopNow(){
+ let d=new Date
+ return [i,d.getHours()*60+d.getMinutes(),Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000]
+}
+>>>>
+Keep the most recent twelve stops so a long evening can still end at the doorbell.
+<<<<
+ let v=[k,msg,[...trip,[i,minute()]],-1]
+====
+ let v=[k,msg,[...trip.slice(-11),stopNow()],-1]
+>>>>
+Tell the sender before an older stop drops off. Show the writing limit to sighted people too, and stop suggesting room taps on the outside screen.
+<<<<
+ H.textContent=i===12?'send while parked. then put your phone away.':trip.length===11?'last stop saved for the doorbell.':'tap a room or choose a stop.'
+====
+ H.textContent=i===12?'send while parked. then put your phone away.':i===13?'':U.hidden?'tap a room or choose a stop.':'your words · 24 letters'
+ if(trip.length===12)H.append(' ','only the last 12 stops travel with the link.')
+>>>>
+Show the original date without converting it to the recipient’s date. Leave undated old stops undated, and give a screen reader a space between the time and the place.
+<<<<
+ for(let [p,n] of trip){
+  let li=document.createElement('li'),time=document.createElement('time')
+  time.textContent=fmt.format(new Date(n*60000));li.append(time,stops[p]);$('ol').append(li)
+====
+ let day=new Intl.DateTimeFormat(document.documentElement.lang||'en-US',{month:'short',day:'numeric',timeZone:'UTC'})
+ for(let [p,n,d] of trip){
+  let li=document.createElement('li'),time=document.createElement('time')
+  time.textContent=(d==null?'':day.format(d*86400000)+' · ')+fmt.format(n*60000)
+  li.append(time,' '+stops[p]);$('ol').append(li)
+>>>>
+Somebody reading the report in another time zone needs to know whose clock it is.
+<<<<
+ $('summary').textContent='the report · {n}/12'.replace('{n}',trip.length)
+====
+ $('summary').textContent='sender’s clock · {n}/12'.replace('{n}',trip.length)
+>>>>
+The two numerical promises are supplied by the page. Leave those to somebody who actually wants to type them.
+<<<<
+texts=['on my way','leaving now','five minutes','almost there','two seconds','my own words'],
+====
+texts=['on my way','leaving now','save me a seat','almost there','here i come','my own words'],
+>>>>
+An old link saying “five minutes” must never turn into “save me a seat”. The original two-field stops identify those links.
+<<<<
+ ;[k,m,trip,reply]=v;i=trip[trip.length-1][0]
+====
+ ;[k,m,trip,reply]=v;i=trip[trip.length-1][0]
+ if(trip[trip.length-1].length===2){
+  if(m===2)m='five minutes'
+  if(m===4)m='two seconds'
+ }
+>>>>
+The shower can sing for itself. The commentators have no idea whether the person does.
+<<<<
+['is that the coat in the shower?','i’ve checked. it’s the coat.','that’s the end of the singing.','no. key change.'],
+====
+['is that the coat in the shower?','i’ve checked. it’s the coat.','the pipes have gone quiet.','no. key change.'],
+>>>>
+The fridge is a stadium. Give the newt the best seats in it, without deciding why somebody opened the door.
+<<<<
+['a little something for the road.','the road begins at the cheese.','and the light comes on.','i love this stadium.'],
+====
+['a full house tonight.','even the door has seats.','and the light comes on.','i love this stadium.'],
+>>>>
+The picture currently puts a piece of cheese in their hand. Let the fridge light catch their eye instead.
+<<<<
+ if(i===3)path(gold,'-3 11L10 11L5 22Z')
+====
+ if(i===3)path(milk,'22 -43v8m-4 -4h8',1.6)
+>>>>
+The public film needs its own opening sequence. A real sender in bed must remain distinguishable from that default.
+<<<<
+function frame(g,t,k=0,s=texts[0],start=0){
+====
+function frame(g,t,k=0,s=texts[0],start=null){
+>>>>
+The current personal video takes someone on the bus through a shower, into a car and all the way to “i’m outside”. Give their actual stop the whole film, with the two commentators taking turns. Keep the public example and wide picture independent.
+<<<<
+  let i=t<1.9?0:t<3.2?1:t<5.5?4:t<6.7&&![0,1,4].includes(start)?start:t<8?9:t<9.95?12:13
+====
+  if(start!==null){
+   at(0,68);c.beginPath();c.rect(0,0,400,400);c.clip()
+   art(start,k,t+1,0);pop()
+   bubble(s,200,34,343,21)
+   let j=t<3?-1:t<7?0:1
+   txt(j<0?stops[start]:calls[start][j],200,490,19,374,j<0?milk:j?peach:teal)
+   pop();return
+  }
+  let i=t<1.9?0:t<3.2?1:t<5.5?4:t<8?9:t<9.95?12:13
+>>>>
+A doorbell in the soundtrack is an arrival announcement too. Save it for the door.
+<<<<
+  try{audio=sound(48000,seconds,[[.3,550],[.52,733],[4,170],[5.8,145],[9.57,93],[10.25,784],[10.63,622]])}catch{}
+====
+  try{audio=sound(48000,seconds,[[.3,550],[.52,733],[3,170],[7,145]])}catch{}
+>>>>
+The reply currently arrives under the original sender’s message and is attributed to the newt. Put the actual answer in the speech bubble, with the original words underneath, isolated for Arabic and mixed scripts.
+<<<<
+ $('h1').textContent=i>=12?stops[i]:said(m)
+ $('#place').textContent=i>=12?'':stops[i]
+====
+ $('h1').textContent=reply>=0?answers[reply]:i>=12?stops[i]:said(m)
+ $('#place').textContent=reply>=0?'reply to “{text}”'.replace('{text}',()=>'\u2068'+said(m)+'\u2069'):i>=12?'':stops[i]
+>>>>
+Let the walrus react to the reply. The old session key also gave unrelated people different commentary just because both were putting on a shoe. Visits and “more” already provide the variation.
+<<<<
+  if(mode==='received'&&reply<0)try{
+   let id='onmyway:'+i,sig=String(visits)
+   if(sessionStorage.getItem(id)===sig){alt=1-alt;sessionStorage.removeItem(id)}
+   else sessionStorage.setItem(id,sig)
+  }catch{}
+  function talk(){
+   lines=reply<0?calls[i].slice(2*alt,2*alt+2):[reads[reply],answers[reply]]
+====
+  function talk(){
+   lines=reply<0?calls[i].slice(2*alt,2*alt+2):[reads[reply]]
+>>>>
+Clear the newt’s previous line before showing a one-line reaction, including in the live region.
+<<<<
+function showLines(){
+ lines.forEach((s,j)=>{
+====
+function showLines(){
+ Y.lastElementChild.replaceChildren()
+ lines.forEach((s,j)=>{
+>>>>
+The person waiting currently gets “i’ve moved” beside “answer back”. Make it clear which action belongs to someone reopening their own link.
+<<<<
+  if(!last&&reply<0&&mode!=='sent')button('i’ve moved',()=>edit(i))
+====
+  if(!last&&reply<0&&mode!=='sent')button('i sent this · update',()=>edit(i))
+>>>>
+When the answer choices replace the focused button, take keyboard and screen-reader focus with them, including on the way back.
+<<<<
+   button('go back',drawPage)
+====
+   button('go back',()=>{drawPage();A.firstElementChild.focus()})
+   A.firstElementChild.focus()
+>>>>
+Give the new message a focus destination without adding a stop to the tab order.
+<<<<
+<h1 dir="auto"></h1>
+====
+<h1 dir="auto" tabindex="-1"></h1>
+>>>>
+After an update or a reply, the original button disappears. Start reading the new page at the words somebody sent.
+<<<<
+ mode=state;drawPage()
+====
+ mode=state;drawPage()
+ $('h1').focus({preventScroll:true});scrollTo(0,0)
+>>>>
+After “i’ve moved”, put the thumb and the screen reader at the stop selector. Leave the first opening alone.
+<<<<
+ mode='edit';drawPage()
+====
+ mode='edit';drawPage()
+ if(trip.length)P.focus()
+>>>>
+The car sentence gets cut off in the native selector at 320. Keep the full sentence in the bubble and use a short, unambiguous option.
+<<<<
+stops.forEach(s=>P.add(new Option(s)))
+====
+stops.forEach((s,j)=>P.add(new Option(j===12?'car on':s)))
+>>>>
+A room-to-room swipe can finish as a click on the same canvas. Cancel a moving press, but keep ordinary touch taps. Chromium fires pointerleave before the click on a successful tap.
+<<<<
+C.onclick=e=>{
+====
+let press
+C.onpointerdown=e=>{press=e.isPrimary?[e.clientX,e.clientY]:null}
+C.onpointermove=e=>{
+ if(press&&e.buttons&&Math.hypot(e.clientX-press[0],e.clientY-press[1])>14)press=null
+}
+C.onpointercancel=()=>{press=null}
+C.onclick=e=>{
+ if(e.detail&&window.PointerEvent&&(!press||Math.hypot(e.clientX-press[0],e.clientY-press[1])>14))return
+>>>>
+There was no touch target for checking the door. A tap on the walrus’s headset could select the car, and the top of the bus selected the fridge.
+<<<<
+ if(y<66||y>273)return
+ let n=y<210?[[0,1,2],[6,i===4?5:4,3]][+(y>=140)][x<150?0:x<250?1:2]:x<150?8:x>=260?10:x<226?9:11
+====
+ if(y<66||y>265||x<28||x>374)return
+ if(y<210&&(x<50||x>350)&&!(x>=259&&y>=197))return
+ let n
+ if(x>=259&&y>=197)n=10
+ else if(y<210)n=[[0,1,2],[6,i===4?5:4,3]][+(y>=140)][x<150?0:x<250?1:2]
+ else if(x<150)n=8
+ else if(x<217)n=9
+ else if(x<259&&y<245)n=7
+ else n=11
+>>>>
+A line made entirely of combining marks can pass validation and leave what looks like an empty bubble. Reject control characters across the full Unicode range too.
+<<<<
+line=s=>typeof s==='string'&&s.length<=800&&s.trim()===s&&/[^\s\p{Cf}]/u.test(s)&&
+ !/[\x00-\x1f\x7f\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s)&&G.letters(s).length<=24
+====
+line=s=>typeof s==='string'&&s.length<=800&&s.trim()===s&&/[^\s\p{Cf}\p{M}]/u.test(s)&&
+ !/[\p{Cc}\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s)&&G.letters(s).length<=24
+>>>>
+Typing can add a line to the bubble above the keyboard and push the field out of sight. Bring it back only when necessary, without disturbing composition or the caret.
+<<<<
+U.oninput=choose
+====
+U.oninput=()=>{
+ choose()
+ requestAnimationFrame(()=>{
+  if(document.activeElement===U)U.scrollIntoView({block:'nearest'})
+ })
+}
+>>>>
+At 200% in the narrow Spanish layout, “pointcast” broke in half beside the new-message button. Let the header wrap.
+<<<<
+header{justify-content:space-between;min-height:48px;font-size:1rem}
+====
+header{justify-content:space-between;min-height:48px;font-size:1rem;flex-wrap:wrap}
+>>>>
+In Chromium with touch at 390×844, 320×568 and 844×390, the small portrait screen was the one that cut through the first send button. Give it a little more room and let enlarged labels take their own line.
+<<<<
+select{width:78%}
+====
+select{flex:1 1 64%}
+label{flex-wrap:wrap}
+@media(max-width:360px) and (orientation:portrait){
+ #view{width:min(100%,max(188px,100svh - 380px))}
+}
+@media(max-width:18em){label select{flex-basis:100%}}
+>>>>
+The two little dots run into the first letters at 200%. Scale their clearance with the text.
+<<<<
+#box p{padding-left:20px;position:relative}
+====
+#box p{padding-left:1em;position:relative}
+>>>>
+Somebody who cannot distinguish the two colors deserves to know who is whispering. The names are already there.
+<<<<
+#box span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+====
+#box span{font:500 .9em Jost,system-ui,sans-serif;color:#88dbce}
+#box p+p span{color:#ffa875}
+>>>>
+Safari can lose list semantics when the list markers are removed. Keep the report identifiable as a list.
+<<<<
+<details><summary></summary><ol></ol></details>
+====
+<details><summary></summary><ol role="list"></ol></details>
+>>>>
+At 200%, an unshrinkable date and time can leave almost no width for the stop. Let the stop continue underneath.
+<<<<
+li{display:flex;gap:1em;text-align:left;padding:6px;border-top:1px solid #ffffff21}
+time{flex:none;font-variant-numeric:tabular-nums}
+====
+li{text-align:left;padding:6px;border-top:1px solid #ffffff21}
+time{display:inline-block;margin-right:.6em;font-variant-numeric:tabular-nums}
+>>>>
+An empty first voice list needn’t mean the phone has no voice. Ask early, prefer the page’s dialect, keep speech local, and give a retry if speech never begins. Ignore callbacks belonging to an earlier reading.
+<<<<
+function hush(){
+ if(reading)speechSynthesis.cancel()
+ reading=false;G.close(ac);ac=null;G.loud(false)
+}
+function read(){
+ hush();$('#bad').textContent=''
+ try{
+  let lang=document.documentElement.lang||'en-US',voices=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.split('-')[0]===lang.split('-')[0])
+  if(!voices.length)throw 0
+  reading=true
+  lines.forEach((s,j)=>{
+   let u=new SpeechSynthesisUtterance(s)
+   u.voice=voices[j]||voices[0];u.lang=u.voice.lang
+   u.onerror=e=>{if(reading&&!['interrupted','canceled'].includes(e.error))$('#bad').textContent='no voice on this phone.'}
+   u.rate=j?.97:.85;u.volume=.48;u.pitch=j?1.24:.82
+   speechSynthesis.speak(u)
+  })
+ }catch{$('#bad').textContent='no voice on this phone.'}
+}
+====
+let voiceTimer,voiceRun=0
+function hush(){
+ voiceRun++;clearTimeout(voiceTimer)
+ if(reading)speechSynthesis.cancel()
+ reading=false;G.close(ac);ac=null;G.loud(false)
+}
+try{speechSynthesis.getVoices()}catch{}
+function read(){
+ hush();$('#bad').textContent=''
+ let run=voiceRun
+ function fail(){
+  if(run!==voiceRun)return
+  hush();$('#bad').textContent='no voice yet. tap listen to try again.'
+ }
+ try{
+  let lang=(document.documentElement.lang||'en-US').toLowerCase()
+  let voices=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===lang.split('-')[0])
+  voices.sort((a,b)=>Number(b.lang.toLowerCase()===lang)-Number(a.lang.toLowerCase()===lang))
+  if(!voices.length)return fail()
+  reading=true
+  lines.forEach((s,j)=>{
+   let u=new SpeechSynthesisUtterance(s)
+   u.voice=voices[j]||voices[0];u.lang=u.voice.lang
+   u.onstart=()=>{if(run===voiceRun)clearTimeout(voiceTimer)}
+   u.onerror=fail
+   if(j===lines.length-1)u.onend=()=>{if(run===voiceRun){clearTimeout(voiceTimer);reading=false}}
+   u.rate=j?.97:.85;u.volume=.48;u.pitch=j?1.24:.82
+   speechSynthesis.speak(u)
+  })
+  voiceTimer=setTimeout(fail,3000)
+ }catch{fail()}
+}
+>>>>
+A failed doorbell currently leaves the listener wondering whether the bell was supposed to make a sound. Keep the visual ending and offer another try.
+<<<<
+ hush();rang=true;lines=['they’re here.','put that in the book.'];showLines()
+ try{
+  ac=new (window.AudioContext||window.webkitAudioContext)()
+  let a=ac,b=a.createBufferSource()
+  G.loud(true);a.resume().catch(()=>{});b.buffer=sound(24000,2,[[0,784],[.38,622]])
+  b.connect(a.destination);b.start();b.onended=()=>{if(ac===a)hush()}
+  setTimeout(()=>{if(ac===a)hush()},3000)
+ }catch{hush()}
+====
+ hush();$('#bad').textContent='';rang=true;lines=['they’re here.','put that in the book.'];showLines()
+ try{
+  ac=new (window.AudioContext||window.webkitAudioContext)()
+  let a=ac,b=a.createBufferSource()
+  function failed(){
+   if(ac===a){hush();$('#bad').textContent='silent bell. try ringing again.'}
+  }
+  G.loud(true);a.resume().catch(failed);b.buffer=sound(24000,2,[[0,784],[.38,622]])
+  b.connect(a.destination);b.start();b.onended=()=>{if(ac===a)hush()}
+  setTimeout(()=>{if(a.state!=='running')failed()},1100)
+  setTimeout(()=>{if(ac===a)hush()},3500)
+ }catch{hush();$('#bad').textContent='silent bell. try ringing again.'}
+>>>>
+An embedded browser can refuse a history change. Give “new message” a normal navigation fallback.
+<<<<
+$('#fresh').onclick=()=>{
+ history.pushState(null,'','/onmyway/');load()
+}
+====
+$('#fresh').onclick=()=>{
+ try{history.pushState(null,'','/onmyway/')}catch{location.assign('/onmyway/');return}
+ load();P.focus()
+}
+>>>>
+If the phone locks while the encoder or fonts are getting ready, honor cancellation before starting the expensive part.
+<<<<
+  await document.fonts?.ready
+  let out=await M.film({...size,seconds,bitrate:4500000,sound:audio,signal:work.signal,
+====
+  await document.fonts?.ready
+  if(work.signal.aborted)return
+  let out=await M.film({...size,seconds,bitrate:4500000,sound:audio,signal:work.signal,
+>>>>
+Chromium successfully made the silent MP4. An in-app browser can silently ignore the download click, so give somebody a way out without claiming the file was saved.
+<<<<
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return
+====
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  I.textContent='no download? open the page in your browser and try again.'
+  return
+>>>>
+“otro texto” sounds like changing the wording. This button starts a whole new journey.
+<<<<
+new message|otro texto
+====
+new message|nuevo mensaje
+>>>>
+“nadie lo comprueba” sounds like an invitation to get away with something. Say exactly what the page does.
+<<<<
+you say where you are. nothing checks.|tú dices dónde estás. nadie lo comprueba.
+====
+you say where you are. nothing checks.|tú dices dónde estás. la página no pide tu ubicación.
+>>>>
+The fridge is a place. The Spanish currently invents an errand.
+<<<<
+at the fridge|buscando algo para el camino
+====
+at the fridge|frente al refrigerador
+>>>>
+Give the selector its short car label in Spanish too.
+<<<<
+the car’s on. putting this away now.|ya encendí el auto. guardo el teléfono.
+====
+car on|auto encendido
+the car’s on. putting this away now.|ya encendí el auto. guardo el teléfono.
+>>>>
+“ya llegué” could mean anywhere inside the building. The distinction matters to the person opening the door.
+<<<<
+i’m outside|ya llegué
+====
+i’m outside|estoy afuera
+>>>>
+Keep the original translation for links already in circulation and add the new choice.
+<<<<
+five minutes|cinco minutos
+====
+five minutes|cinco minutos
+save me a seat|guárdame un lugar
+>>>>
+Give the second new choice the rhythm of an actual text.
+<<<<
+two seconds|dos segundos
+====
+two seconds|dos segundos
+here i come|ahí voy
+>>>>
+The other four replies have their final punctuation.
+<<<<
+bring ice.|trae hielo
+====
+bring ice.|trae hielo.
+>>>>
+This is the person waiting admitting something of their own. Give it the little pause before the confession.
+<<<<
+same. i’m in a towel.|igual. en toalla.
+====
+same. i’m in a towel.|yo igual. sigo en toalla.
+>>>>
+Let the pipes supply the key change in Spanish.
+<<<<
+that’s the end of the singing.|hasta aquí la canción.
+====
+the pipes have gone quiet.|ya no se oyen las tuberías.
+>>>>
+The Walrus is calling a sold-out stadium. The newt is counting the seats in the refrigerator door.
+<<<<
+a little something for the road.|algo para el camino.
+the road begins at the cheese.|el camino empieza en el queso.
+====
+a full house tonight.|lleno total esta noche.
+even the door has seats.|hasta en la puerta hay asientos.
+>>>>
+Keep the pencil joke and lose the awkward agreement around “última”.
+<<<<
+i’ll leave a little room after “last”.|«última» lo pongo a lápiz.
+====
+i’ll leave a little room after “last”.|«última» va a lápiz.
+>>>>
+The newt has a very particular piece of bread in mind. Keep tú.
+<<<<
+save us a heel.|que nos guarden un pedacito.
+====
+save us a heel.|guárdanos la punta del pan.
+>>>>
+Both sound failures have a way back, using the actual label of the Spanish listen button.
+<<<<
+no voice on this phone.|no hay una voz disponible en este teléfono.
+====
+no voice yet. tap listen to try again.|aún no hay voz. vuelve a tocar «oír».
+silent bell. try ringing again.|no sonó el timbre. vuelve a tocarlo.
+>>>>
+Identify the clock and give the original message its proper place under the reply.
+<<<<
+the report · {n}/12|el recorrido · {n}/12
+====
+sender’s clock · {n}/12|hora de quien envía · {n}/12
+reply to “{text}”|en respuesta a «{text}»
+>>>>
+“antes de salir” can mean before leaving the house. Make the parked condition explicit without guessing anybody’s gender.
+<<<<
+send while parked. then put your phone away.|envíalo antes de salir. luego guarda el teléfono.
+====
+send while parked. then put your phone away.|envíalo con el auto estacionado. luego guarda el teléfono.
+>>>>
+Replace the obsolete forced-arrival hint with the two new sender instructions.
+<<<<
+last stop saved for the doorbell.|guardamos la última parada para el timbre.
+====
+i sent this · update|lo envié yo · actualizar
+only the last 12 stops travel with the link.|el enlace solo lleva las últimas 12 paradas.
+>>>>
+Tell the thumb that individual rooms work.
+<<<<
+tap a room or choose a stop.|toca la casa o elige una parada.
+====
+tap a room or choose a stop.|toca un cuarto o elige una parada.
+>>>>
+“sin arrancar” contradicts the message immediately above it, which says the engine is running.
+<<<<
+send before driving|enviar sin arrancar
+====
+send before driving|enviar antes de manejar
+>>>>
+The engine can already be running here too. “guardar” alone also sounds like saving a file.
+<<<<
+finish sharing before you set off.|termina de enviarlo antes de arrancar.
+put phone away|guardar
+====
+finish sharing before you set off.|termina de enviarlo antes de salir.
+put phone away|guardar el teléfono
+>>>>
+Keep the parked sender’s route back explicit. I verified a fresh browser opening, canceled sharing, Back and a simulated lock and wake. WhatsApp’s native handoff, a physical iPhone keyboard, VoiceOver and actual speaker output still need a device check.
+<<<<
+only when parked|solo después de estacionar
+====
+once you’ve parked outside, reopen your link or reload this page.|cuando estaciones afuera, abre de nuevo tu enlace o recarga esta página.
+i sent this · i’m parked outside|lo envié yo · ya estacioné afuera
+>>>>
+Use words a screen reader can say naturally, and include the download fallback.
+<<<<
+send or save|envía/guarda
+====
+send or save|enviar o guardar
+no download? open the page in your browser and try again.|¿no se descargó? abre la página en tu navegador e inténtalo de nuevo.
+>>>>
+The chat preview currently assures the person waiting that somebody has left. Even the walrus hasn’t established that yet.
+<<<<
+someone’s on their way|alguien ya viene en camino
+====
+the walrus has an update|la morsa trae noticias
+>>>>

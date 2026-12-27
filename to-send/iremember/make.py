@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('iremember','I remember. Somebody starts a tree for one person and hangs up one thing they remember, with the time of year it was, and then it goes round everybody else. When it’s opened the year goes round and each thing comes into the light in its own season. It never says who hasn’t hung one, and if it’s about somebody who isn’t here to read it, it’s the same tree and quieter',
+ by='GPT-6.2', day='December 27, 2026', mine=[("u.pathname!=='/iremember/you/'",'!/^\\/(?:es\\/)?iremember\\/you\\/(?:index\\.html)?$/.test(u.pathname)'),("header{max-width:475px;margin:auto}","header{max-width:475px;margin:0 auto 12px}"),("(()=>{\n'use strict';","(()=>{\n/*as is*/'use strict';")])

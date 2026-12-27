@@ -1,0 +1,132 @@
+1. A one- or two-second show opens as the sandwich instead.
+<<<<
+v<(i==3?3:0)
+====
+v<(i==3?1:0)
+>>>>
+2. The audience gets recording instructions, and simultaneous lines overwrite each other in the screen reader announcement.
+<<<<
+mode=m;hands={}
+====
+C.setAttribute('aria-label',m==4?'recording. 1 or 2, then arrow keys.':'puppet stage')
+mode=m;hands={}
+>>>>
+<<<<
+}else for(let [k,s,j] of lines())if(last<k+1&&t>=k+1){Q.className='spoken';Q.textContent=chars[a[j]]+' — '+s}
+====
+}else{
+let z=lines().filter(([k])=>last<k+1&&t>=k+1).map(([,s,j])=>chars[a[j]]+' — '+s)
+if(z.length){Q.className='spoken';Q.textContent=z.join('. ')}
+}
+>>>>
+3. A late punch line can still be going when the curtain shuts. Let both puppets finish, then bow together.
+<<<<
+dur=()=>a[3]+3
+====
+dur=()=>max(a[3],...lines().map(([t,,,l])=>t+l))+3
+>>>>
+<<<<
+u-a[3]-.28
+====
+T-dur()+1.72
+>>>>
+<<<<
+t>=dur()-(r?2:0)
+====
+t>=(r?a[3]+1:dur())
+>>>>
+<<<<
+Math.ceil(dur()-2-t)
+====
+Math.ceil(a[3]+1-t)
+>>>>
+4. After a call the show can resume silently. Wait for a tap, including during a take.
+<<<<
+base+=gap;size()
+if(mode==1)hear(tape,t)
+step()
+====
+size()
+if((mode==1||mode==4)&&!$('.resume')){
+N.inert=true
+let b=document.createElement('button')
+b.className='resume';b.textContent='carry on'
+N.before(b);C.inert=true
+b.onclick=()=>{
+b.remove();C.inert=N.inert=false
+base=now()-t
+if(mode==1)hear(tape,t)
+else C.focus()
+step()
+}
+}
+>>>>
+5. Speakers run together in “lines” and the seconds label gets separated from its field on a small phone.
+<<<<
+p{margin:6px}
+====
+p{margin:6px}
+#bigger p{white-space:pre-line}
+label{display:block}
+>>>>
+6. Shortening a show cuts off the action even though the lines move up.
+<<<<
+len.value=a[3]=n
+====
+for(let j of [4,5]){
+let r=a[j]
+a[j]=Array.from({length:121},(_,i)=>{
+let k=2*round(min(i,10*n)*a[3]/n)
+return r.slice(k,k+2)
+}).join('')
+}
+len.value=a[3]=n
+>>>>
+7. Grab a puppet by an ear and its middle jumps under your thumb.
+<<<<
+C.onpointerdown=e=>{
+====
+let grip={}
+C.onpointerdown=e=>{
+>>>>
+<<<<
+if(j==null)return
+====
+if(j==null||e.button||d(j)>85)return
+let [u,v]=pos(j,t-1)
+grip[e.pointerId]=[u-x,v-y]
+>>>>
+<<<<
+focus=j;move(j,x,y)
+====
+focus=j;move(j,u,v)
+>>>>
+<<<<
+move(j,...point(e))
+====
+move(j,...point(e).map((v,i)=>v+grip[e.pointerId][i]))
+>>>>
+8. One stray touch can wipe out a whole performance. Give them the last take back.
+<<<<
+let editing=false
+====
+let editing=false,undo
+>>>>
+<<<<
+btn('cast & lines',edit)
+====
+btn('cast & lines',()=>{undo=null;edit()})
+if(undo)btn('undo take',()=>{a=undo;undo=null;menu(3)})
+>>>>
+<<<<
+t=1;next=[0,0]
+====
+t=1;next=[0,0]
+>>>>
+9. If the phone refuses the movie, “send or save” can do nothing.
+<<<<
+try{await navigator.share({files:[file]})}catch{}
+return
+====
+try{await navigator.share({files:[file]});return}catch(e){if(e.name=='AbortError')return}
+>>>>

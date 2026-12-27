@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('hearts','The small chalky hearts with two words on them. Two moles run the press: one takes the order down a tube, the other can’t see well and pulls the lever. Up to nine hearts, two lines of six letters each, and one can be left blank on purpose. Whoever gets the box tips it out, turns some over, pushes a broken one together, and then arranges them into an answer made out of the other person’s words. It never says who it is for or what it means. The words are in the link and nowhere else',
+ mine=[("TONIGHT:'2NITE',","TONIGHT:'2NITE',TOMORROW:'2MORO',TODAY:'2DAY',THANKS:'THX',BECAUSE:'BC',WEEKEND:'WKND',BIRTHDAY:'BDAY',"),("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'")])

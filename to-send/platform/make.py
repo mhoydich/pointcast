@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('platform','a wave from the platform','A wave from the platform. Whoever gets it has the window seat, and whoever sent it is outside on the platform waving. The train starts, they walk along with it, then they run, and they go on for much longer than anybody should: past the bench, past the clock, off the end, over a fence, on somebody’s bicycle, through a line of washing, holding up signs the whole way. A thumb across the glass waves back, and the more they wave the longer the other one keeps up. The names and the signs are in the link and nowhere else',
+ 'Through a train window, somebody in a yellow hat and a red coat waves from the platform, holding up a sign that says YOU LEFT.',
+ {'':('a wave from the platform','a train, a borrowed bicycle, and somebody who keeps running.'),'you/':('you’ve got the window seat','somebody’s running along beside the train. wave back.')})

@@ -1,0 +1,1066 @@
+Let the sender invent a place without asking where they are.
+<<<<
+custom|where shall we put you?|¿qué lugar ponemos?
+====
+custom|what goes in the big letters?|¿qué pintamos en grande?
+>>>>
+
+THE BACK OF THE LINE has sixteen letters and four spaces. Tell people which ones cost them a letter.
+<<<<
+place|place · 16 letters|lugar · 16 letras
+====
+place|place · 16 letters, spaces are free|lugar · 16 letras, sin contar espacios
+>>>>
+
+Count the same way on the form and on incoming links. Keep the original limit for names and notes, and reject a row made entirely of invisible marks.
+<<<<
+s===clean(s)&&size(s)<=n&&
+====
+s===clean(s)&&
+ (n===16?size(s)<=31&&size(s.replace(/ /g,''))<=16&&s.split(' ').every(t=>/[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(t)):size(s)<=n)&&
+>>>>
+
+At 320 pixels sixteen W’s look like a fence. Break long unspaced runs at a grapheme boundary only in scripts that can take it. Leave joined words whole.
+<<<<
+ if(a.length<2)return [s]
+====
+ if(a.length<2){
+  let letters=G.letters(s)
+  if(letters.length<=9||!letters.every(c=>/^[\p{Script=Latin}\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Nd}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(c)))return [s]
+  let mid=round(letters.length/2)
+  return [letters.slice(0,mid).join(''),letters.slice(mid).join('')]
+ }
+>>>>
+
+Sixteen ß’s would become thirty-two S’s. Keep the spelling if capitals would overflow the design, and use the same spelling on the postmark.
+<<<<
+function front(p,i,width=1500){
+ let a=splitPlace(p.toUpperCase()),single=a.length===1
+====
+function capitals(s){
+ let upper=s.toUpperCase()
+ return size(upper.replace(/ /g,''))<=16?upper:s
+}
+function front(p,i,width=1500){
+ let a=splitPlace(capitals(p)),single=a.length===1
+>>>>
+
+A long Arabic name for a place was being cut through a join at the ninth letter in the cancellation.
+<<<<
+ let a=G.fold(q.place.toUpperCase(),9,2)
+====
+ let a=splitPlace(capitals(q.place))
+>>>>
+
+ǘ lost its acute and became ü. Give the whole run to the type shaper if a letter needs two marks.
+<<<<
+if((!alphabet[v]&&v!==' ')||marks.some
+====
+if(marks.length>1||(!alphabet[v]&&v!==' ')||marks.some
+>>>>
+
+Keep a sliver of daylight between the extrusion of one block and the outline of the next, especially in THE COUCH.
+<<<<
+  x+=w+(v===' '?0:10)
+ }
+ return {w:x-10,row}
+====
+  x+=w+(v===' '?0:16)
+ }
+ return {w:x-16,row}
+>>>>
+
+Keep the right-hand shadow inside that gap even for wide letters.
+<<<<
+let t=max(.86,sy/sx),d=4*min(1.6,t)
+====
+let t=max(.86,sy/sx),d=3*min(1.35,t)
+>>>>
+
+The two descenders in Greetings from were coming to rest on the top of THE and GATE.
+<<<<
+  brush(737,183,1.56)
+====
+  brush(737,166,1.32)
+>>>>
+
+Give the dots of Ü and Ÿ and the tilde of Ñ room in proportion to the letter, on either row. Leave a gutter for the shadow above them.
+<<<<
+   let q=latin(s),h=single?min(534,197+1450/size(s)):row?288:261
+   let y=single?570-h/2:row?566:236
+   if(q?.row.some(a=>!['.','’','-'].includes(a.v))){
+    if(q.row.some(a=>a.mark)){y+=row?28:34;h-=row?30:36}
+   }
+====
+   let q=latin(s),h=single?min(536,215+1450/size(s)):row?266:240
+   let y=single?564-h/2:row?584:257
+   if(q?.row.some(a=>a.mark)){y+=h*.18;h*=.82}
+>>>>
+
+The clock showed through the Mexican flag, one emoji darkened every adjacent letter, and heavy rings closed the small spaces in Hangul and Hindi. Paint through one shaped line with a pattern, let the font draw its own color glyphs and size the outline in type units.
+<<<<
+function nativeLine(s,y,h,i,j){
+ let dir=G.way(s),a=G.letters(s),n=a.length
+ let font='900 220px Jost,system-ui,"Noto Sans Arabic","Noto Sans CJK KR","Apple Color Emoji","Noto Color Emoji",sans-serif'
+ g.font=font;g.textAlign='left';g.direction=dir;g.textBaseline='alphabetic'
+ let m=g.measureText(s),uw=max(1,m.actualBoundingBoxLeft+m.actualBoundingBoxRight||m.width),hh=max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent||215)
+ let w=round(min(1284,max(h*.55,h*uw/hh))),z=min(h,1.45*w/max(1,n)*1.45),left=(1500-w)/2
+ if(n>5)z=h
+ let band=sheet(w+80,h+80)
+ let emoji=/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(s)
+ use(band,()=>{
+  at(40,40+(h-z)/2,w/uw,0,z/hh)
+  g.font=font;g.direction=dir;g.textAlign='left';g.textBaseline='alphabetic'
+  let x=m.actualBoundingBoxLeft||0,b=m.actualBoundingBoxAscent||0
+  g.fillStyle=navy;g.strokeStyle=navy;g.lineWidth=emoji?0.4:/\p{Script=Hangul}/u.test(s)?6:10
+  g.strokeText(s,x,b);g.fillText(s,x,b);up()
+ })
+ at(left-40,y-40)
+ let coat=sheet(band.width,band.height)
+ function paint(f){
+  use(coat,()=>{g.drawImage(band,0,0);g.globalCompositeOperation='source-in';R(f,0,0,coat.width,coat.height)})
+ }
+ for(let [f,dx,dy,r] of [[navy,17,26,15],[red,13,18,12],[navy,0,0,14],[ivory,0,0,9],[navy,0,0,3]]){
+  paint(f);for(let k=0;k<14;k++)g.drawImage(coat,dx+r*cos(k*T/14),dy+r*sin(k*T/14))
+ }
+ use(coat,()=>{
+  g.clearRect(0,0,coat.width,coat.height)
+  for(let k=0;k<n;k++){
+   let x=40+k*w/n
+   at(x,40,w/n/100,0,h/120);clip(-.4,-25,101,170);vista(i,j+(dir==='rtl'?n-1-k:k),100);up()
+  }
+  g.globalCompositeOperation='destination-in';g.drawImage(band,0,0)
+ })
+ g.drawImage(coat,0,0)
+ if(emoji){g.globalAlpha=.68;g.drawImage(band,0,0)}
+ up();coat.width=band.width=1;return w
+}
+====
+function nativeLine(s,y,h,i,j){
+ let dir=G.way(s),n=G.letters(s).length
+ let font='700 220px Jost,system-ui,"Noto Sans Arabic","Noto Sans Devanagari","Noto Sans CJK KR","Apple Color Emoji","Noto Color Emoji",sans-serif'
+ at()
+ g.font=font;g.textAlign='left';g.direction=dir;g.textBaseline='alphabetic'
+ let m=g.measureText(s),x=m.actualBoundingBoxLeft||0,b=m.actualBoundingBoxAscent??175
+ let uw=max(1,x+m.actualBoundingBoxRight||m.width),hh=max(1,b+(m.actualBoundingBoxDescent??45))
+ let limit=/^\p{P}+$/u.test(s)?min(h,160):h
+ let w=min(1260,limit*uw/hh),z=min(limit,w*hh/uw*1.42)
+ let sx=w/uw,sy=z/hh
+ let tile=sheet(Math.ceil(uw)+4,Math.ceil(hh)+4)
+ use(tile,()=>{
+  g.scale(1/sx,1/sy)
+  let count=max(1,round(w/z*1.2)),cell=w/count
+  for(let k=0;k<count;k++){
+   at(k*cell,0,cell/100,0,z/120)
+   clip(-1,0,102,121)
+   vista(i,j+(dir==='rtl'?count-1-k:k),100)
+   up()
+  }
+  R('#12314b82',0,0,w+4,z+4)
+ })
+ g.translate((1500-w)/2,y+(h-z)/2)
+ g.scale(sx,sy)
+ if(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(s)){
+  // Color fonts may ignore strokeText. Outline the alpha of the complete shaped line.
+  let mask=use(sheet(Math.ceil(w)+16,Math.ceil(z)+16),()=>{
+   at(8,8,sx,0,sy);g.font=font;g.direction=dir;g.textAlign='left';g.textBaseline='alphabetic'
+   g.fillText(s,x,b);up()
+  })
+  for(let [color,r] of [[navy,8],[ivory,5]]){
+   use(mask,()=>{g.globalCompositeOperation='source-in';R(color,0,0,mask.width,mask.height)})
+   for(let k=0;k<12;k++)g.drawImage(mask,(-8+r*cos(k*T/12))/sx,(-8+r*sin(k*T/12))/sy,mask.width/sx,mask.height/sy)
+  }
+  mask.width=mask.height=1
+ }
+ let edge=min(1.65,16/max(sx,sy))
+ for(let [f,dx,dy,r] of [[navy,3,7,9],[red,2,5,6],[navy,0,0,11],[ivory,0,0,7],[navy,0,0,3]]){
+  g.strokeStyle=f;g.lineWidth=edge*r
+  g.strokeText(s,x+dx*edge,b+dy*edge)
+ }
+ g.fillStyle=g.createPattern(tile,'repeat')||navy
+ g.fillText(s,x,b)
+ up();tile.width=tile.height=1
+ return w
+}
+>>>>
+
+The counters in the long rows were almost lost against the red sides. Keep the ivory keyline visible at postcard size.
+<<<<
+  L(navy,alphabet[a.v],1.65);accent(a.mark,a.w);up()
+====
+  L(ivory,alphabet[a.v],3.2)
+  L(navy,alphabet[a.v],1.2);accent(a.mark,a.w);up()
+>>>>
+
+A second object on the open side of a G was getting clipped. Only add a second vignette where there is a second upright.
+<<<<
+if(/[OUDMQBGA8H04]/.test(letter)){
+====
+if(/[OUDQB0]/.test(letter)){
+>>>>
+
+“Paint shop” lost the jokes to pain, while NICU, funeraria and the wake were getting “weather: indoors.” Narrow the prefixes and catch those rooms in both languages.
+<<<<
+const hard=/(?:^|[^a-z])(?:hosp\w*|wards?|waiting(?: room)?|urgent\w*|emergency|icu|er|care home|doctor\w*|hospice|clinic\w*|chemo\w*|cancer|medical|surgery|ambulance|nursing home|funeral\w*|morgue|cemeter\w*|grave\w*|memorial|grief|grieving|died|death|dead|dying|loss|prison\w*|cell|court|jail|rehab|refuge|detention|shelter|custody|nowhere|nowhere land|bad (?:day|night)|terrible day|rough time|having a cry|not great|can.t go home|bereavement|mourning|abuso|velatorio|tanatorio|pesimo dia|dia de mierda|dia pesado|bad day|hard day|not home|worst day|gloomy|bad place|struggling|awful|in tears|broken heart|llanto|sin hogar|mal dia|mal rato|😞|😢|rough (?:day|night)|hard (?:day|night)|alone|lonely|depress\w*|hurt\w*|pain\w*|sad|crying|panic|divorce|lost|homeless|unemployed|fired|breakup|war|miss you|miss (?:my|him|her|them)|sick\w*|enferm\w*|urgencia\w*|uci|uti|hospital\w*|sala de espera|espera|consulta|medic\w*|quimio\w*|operacion|cirugia|ambulancia|duelo|muerte|murio|muert\w*|fallec\w*|velorio|entierro|panteon|cementerio|carcel|prision|penal|reclus\w*|juzgado|albergue|refugio|ningun (?:lado|lugar)|ninguna parte|la nada|no se donde|mal|dia (?:malo|dificil|horrible)|mala noche|triste\w*|depres\w*|soledad|a solas|llor\w*|dolor\w*|duele|despid\w*|sin (?:casa|trabajo)|divorci\w*|guerra|te extrano|te echo de menos)(?:[^a-z]|$)|مستشفى|انتظار|السجن|جنازة|وحيد|حزين|병원|장례|대기실|감옥|교도소|외로|슬퍼|💔|🪦|🏥|⚰|😭/u
+====
+const hard=/(?:^|[^a-z])(?:hosp(?:ital(?!ity)\w*|ice|icio)?|wards?|nicu|picu|ccu|a&e|e\.? ?r\.?|i\. ?c\. ?u\.?|maternity ward|stillbirth|miscarriage|intensive care|cuidados intensivos|terapia intensiva|neonatos|ucin|perdida|perdi a|se nos fue|funeraria|funeral home|burial|crematorio|sepelio|pesame|luto|desahucio|no tengo casa|sin techo|sin rumbo|nowhere to go|lockup|jailhouse|behind bars|covid|oncolog\w*|sala de partos?|parto|dialysis|dialisis|reclusorio|calabozo|comisaria|waiting(?: room)?|urgent\w*|emergency|icu|care home|doctor\w*|hospice|clinic\w*|chemo\w*|cancer|medical|surgery|ambulance|nursing home|funeral\w*|morgue|cemeter\w*|grave(?:s|side|yard)?|memorial|grief|grieving|died|death|dead|dying|loss|prison\w*|cell|court|jail|rehab|refuge|detention|shelter|custody|nowhere|nowhere land|bad (?:day|night)|terrible day|rough time|having a cry|not great|can.t go home|bereavement|mourning|abuso|velatorio|tanatorio|pesimo dia|dia de mierda|dia pesado|bad day|hard day|not home|worst day|gloomy|bad place|struggling|awful|in tears|broken heart|llanto|sin hogar|mal dia|mal rato|😞|😢|rough (?:day|night)|hard (?:day|night)|alone|lonely|depress\w*|hurt\w*|pain(?:s|ful(?:ly)?|killers?)?|sad|crying|panic|divorce|lost|homeless|unemployed|fired|breakup|war|miss you|miss (?:my|him|her|them)|sick\w*|enferm\w*|urgencia\w*|uci|uti|hospital\w*|sala de espera|espera|consulta|medic(?:[oa]s?|ina|inas|amento|amentos)?|quimio\w*|operacion|cirugia|ambulancia|duelo|muerte|murio|muert\w*|fallec\w*|velorio|entierro|panteon|cementerio|carcel|prision|penal|reclus\w*|juzgado|albergue|refugio|ningun (?:lado|lugar)|ninguna parte|la nada|no se donde|mal|dia (?:malo|dificil|horrible)|mala noche|triste\w*|depres\w*|soledad|a solas|llor\w*|dolor\w*|duele|despid\w*|sin (?:casa|trabajo)|divorci\w*|guerra|te extrano|te echo de menos)(?:[^a-z]|$)|مستشفى|انتظار|السجن|جنازة|وحيد|حزين|병원|장례|대기실|감옥|교도소|외로|슬퍼|💔|🪦|🏥|⚰|😭/u
+>>>>
+
+Hindi vowel signs disappear in simple(), and Arabic خائف changes spelling. Read the original as well. Keep serious words effective even with a zero-width space or a missing apostrophe.
+<<<<
+function cabinet(p,m=''){
+ let a=simple(p).trim(),b=a+' '+simple(m),n=cues.findIndex(r=>r.test(a))
+ return hard.test(b)||trouble.test(b.replace(/['’]/g,' '))||/^(home|casa|mi casa|en casa) (alone|solo|sola|bad.*|bad day|hard day|not home|worst day|gloomy|bad place|struggling|awful|in tears|broken heart|llanto|sin hogar|mal dia|mal rato|😞|😢)$/.test(a)?9:n<0?8:n
+}
+====
+function cabinet(p,m=''){
+ let original=(p+' '+m).normalize('NFC').replace(/\p{Cf}/gu,'')
+ let a=simple(p).trim(),b=simple(original).replace(/\s+/gu,' ')
+ if(/(?:^| )wake[.!?]*$/.test(a)||/\b(?:the|a|his|her|their|['’]s) wake\b/.test(b.trim())||hard.test(b)||trouble.test(b.replace(/['’]/g,' '))||trouble.test(original)||
+    /(?:病院|医院|醫院|急诊|急診|手術|葬儀|葬礼|葬禮|刑務所|监狱|監獄|候诊室|候診室|待合室|अस्पताल|हॉस्पिटल|शवगृह|जेल|शोक|अंतिम संस्कार|इंतज़ार|मदद|डर लग|कब्रिस्तान|خايف|مستشفي|سجن|عزاء|장례식장|응급실|구치소|빈소|힘들|도와줘)/u.test(b+' '+original)||
+    /\b(?:cant (?:go on|cope|do this|go home)|dont want to live|in trouble|no estoy a salvo|me hacen dano|me quiero morir|no quiero seguir|no tengo donde ir|estoy (?:solo|sola)|sin nadie)\b/.test(b)||
+    /^(?:home|casa|mi casa|en casa) (?:solo|sola)$/.test(a))return 9
+ if(/^(?:(?:the )?(?:back|end) of (?:the )?(?:line|queue)|(?:in |the )?(?:line|queue)|(?:al final de |en )?(?:la )?(?:fila|cola))$/.test(a))return 10
+ if(/^(?:🛋|सोफ़ा|सोफा|الكنبة|الاريكه|소파에서)/u.test(p))return 0
+ if(/^(?:✈|🛫|🛬|हवाई अड्डा|공항에서|في المطار)/u.test(p))return 1
+ if(/^(?:🛏|बिस्तर|침대에서)/u.test(p))return 6
+ let n=cues.findIndex(r=>r.test(a.replace(/[.!?]+$/,'')))
+ return n<0?8:n
+}
+>>>>
+
+A queue deserves a numbered ticket. An unknown place, including somebody’s home, should not automatically get an elbow and two exit signs.
+<<<<
+ 'chair clock window rain elbow plant arrow exit',
+ 'window quilt coat door tea moon lamp plant'
+====
+ 'window plant tea book lamp rain moon chair',
+ 'window quilt coat door tea moon lamp plant',
+ 'called clock coat chair number watch arrow book'
+>>>>
+
+Give the queue its own ink tray so it can be painted in the viewer, the print and the film.
+<<<<
+['#415b79',sky,ivory,sand,'#d5805c','#447878',navy]]
+====
+['#415b79',sky,ivory,sand,'#d5805c','#447878',navy],
+ [teal,sky,milk,yellow,orange,purple,navy]]
+>>>>
+
+Make the number on the ticket absurdly far from the number being served. The second ticket is the one in your hand.
+<<<<
+ case 'book':case 'paper':case 'chart':case 'ticket':
+====
+ case 'number':case 'called':
+  at(0,0,1,-.16)
+  R(ivory,-53,-37,106,74,7,ink,5)
+  L(rust,'-43 -26H43M-43 26H43',4)
+  text(k==='called'?'02':'98',0,0,46,81,ink)
+  up();break
+ case 'book':case 'paper':case 'chart':case 'ticket':
+>>>>
+
+Match the fallback and the queue descriptions to the new pictures.
+<<<<
+a8|a clock, a window and a plant doing its best.|un reloj, una ventana y una planta que le echa ganas.
+====
+a8|a window and a plant leaning toward the light.|una ventana y una planta que busca el sol.
+a10|two tickets. now serving 02. you have 98.|dos turnos. van en el 02. te tocó el 98.
+>>>>
+
+“C/Mayor 7” and “C. Luna 2” slipped through, including on the back. Keep the protected street signal separate from the coordinates and the house number.
+<<<<
+ let a=simple(s).replace(/[.,،]/g,' ').replace(/\s+/g,' ').trim()
+====
+ let raw=simple(s).replace(/\p{Cf}/gu,'').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15))
+ if(/(?:^|\s)(?:c\s*\/|c\.\s+|avda\.?\s+|cll\.?\s+|carrera\s+|kra\.?\s+|p\.\s*o\.\s*box\s*)[^;\n]{0,42}\d|[-+]?\d{1,3}\.\d{3,}\s*[,; ]\s*[-+]?\d{1,3}\.\d{3,}/u.test(raw))return true
+ let a=raw.replace(/[.,،]/g,' ').replace(/\s+/g,' ').trim()
+>>>>
+
+Testing two copies joined with a space can manufacture an address across the seam. Test the normalized line once and include rue addresses with the number first.
+<<<<
+ if(/\b(?:p ?o box|apartado postal|codigo postal|zip code)\s*\d|\b\d{1,6}[a-z]?[ -]+(?:[\p{L}\d'-]+ ){1,5}(?:st|street|road|rd|ave|av|avenue|blvd|boulevard|way|drive|dr|lane|ln|ct|court|pl|place|pkwy|circle|crescent|terrace|highway|hwy|calle)\b|\b(?:calle|callejon|avenida|av|carrera|cra|paseo|plaza|camino|privada|blvd|rua|via|street|rue)\b.{0,47}\d|\b[\p{L}]+\s+(?:road|rd|ave|street|st|lane|dr)\s+#?\d|شارع.{0,22}[0-9٠-٩]|[로길]\s?\d+|[-+]?\d{1,3}\.\d{3,}\s*,\s*[-+]?\d{1,3}\.\d{3,}/u.test(a+' '+s))return true
+====
+ if(/\b(?:p ?o box|apartado postal|codigo postal|zip code)\s*\d|\b\d{1,6}[a-z]?[ -]+(?:[\p{L}\d'-]+ ){1,5}(?:st|street|road|rd|ave|av|avenue|blvd|boulevard|way|drive|dr|lane|ln|ct|court|pl|place|pkwy|circle|crescent|terrace|highway|hwy|calle)\b|\b(?:calle|callejon|avenida|av|carrera|cra|paseo|plaza|camino|privada|blvd|rua|via|street|rue|avda|cll|kra)\b.{0,47}\d|\b[\p{L}]+\s+(?:road|rd|ave|street|st|lane|dr)\s+#?\d|شارع.{0,22}[0-9٠-٩]|[로길]\s?\d+|\b\d+[a-z]? (?:rue|avenue|calle|avda|paseo) /u.test(a))return true
+>>>>
+
+Reforma 12 passed while Room 302 was refused. Keep common seat, room and turn numbers available and catch short street names with house numbers.
+<<<<
+ if(!place||cues.some(r=>r.test(a)))return false
+====
+ if(cues.some(r=>r.test(a))||/^(?:room|habitacion|cuarto|sala|turno|fila|row|mesa|table|and[eé]n|platform|track|piso|ward|gate|asiento|seat|vuelo|flight) #?\d{1,5}[a-z]?$/.test(a))return false
+ if(/^(?:reforma|insurgentes|juarez|hidalgo|gran via|libertad|corrientes|santa fe|mayor) \d+[a-z]?$/.test(a))return true
+ if(!place)return false
+ if(/^[\p{L}]+ n[oº°]\s*\d{1,6}[a-z]?$/u.test(a))return true
+>>>>
+
+A changed canvas label alone does not tell a screen reader that a postcard turned. Give the newly exposed side its own announcement, separate from clipboard messages.
+<<<<
+<div id="result" hidden="">
+====
+<div id="sideRead" role="status" aria-atomic="true"></div>
+<div id="result" hidden="">
+>>>>
+
+Keep that announcement available without moving the buttons, and let the large-print dialog follow the visible viewport on an iPhone.
+<<<<
+#bigger[open]{font-family:Jost,system-ui,sans-serif}
+====
+#sideRead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#bigger[open]{font-family:Jost,system-ui,sans-serif}
+#bigger[open][style*="--vt"]{inset:var(--vt) 0 auto;margin:0 auto;max-height:var(--vh);overflow:auto}
+#bigger[open] p{padding-bottom:1em}
+>>>>
+
+Fit the dialog once when it is created and on each opening. The shared helper normally first runs on a viewport or focus change.
+<<<<
+ G.bigger(description(packet.card,face))
+====
+ let first=!$('#bigger')
+ G.bigger(description(packet.card,face))
+ let dialog=$('#bigger')
+ if(first)G.fit(dialog)
+ let words=dialog.querySelector('p')
+ words.focus({preventScroll:true})
+ dialog.scrollTop=0
+>>>>
+
+When the large-print dialog closes, give a keyboard user a way back to the same control even in the shared fallback.
+<<<<
+ $('#bigger').setAttribute('aria-label',say('big'));set('#bigger button',say('close'))
+====
+ dialog.setAttribute('aria-label',say('big'));set('#bigger button',say('close'))
+ dialog.onclose=()=>{if(!$('#result').hidden)$('#large').focus({preventScroll:true})}
+>>>>
+
+At all three sizes the first turn erased 57 pixels of scroll. Keep the thumb and keyboard on the controls for a finished card. Only change sections when writing.
+<<<<
+ face=1-face;move('turn',flip,face,.72);screen()
+====
+ face=1-face
+ move('turn',flip,face,max(.16,.72*abs(face-flip)))
+ if(mode==='compose')screen()
+ else{
+  announce()
+  set('#sideRead',description(packet.card,face))
+ }
+>>>>
+
+Tell someone on the turn button which side it will show next. Clear the live text when another card is opened.
+<<<<
+ C.setAttribute('aria-label',alt)
+====
+ C.setAttribute('aria-label',alt)
+ if(mode==='ready'||mode==='receive'){
+  $('#turn').setAttribute('aria-label',say('turn')+' · '+say(face?'front':'back'))
+ }else set('#sideRead','')
+>>>>
+
+A touch that doubles back used to count as a tap, even after crossing a third of the card. Track the farthest point, abandon vertical scrolls and pinches, and settle a canceled gesture on its original face.
+<<<<
+C.onpointerdown=e=>{
+ if(drag||e.button||!e.isPrimary||job||asleep)return
+ try{C.setPointerCapture(e.pointerId)}catch{return}
+ if(motion?.k==='spin')pos+=round((index-pos)/9)*9
+ motion=null;drag={id:e.pointerId,x:e.clientX,y:e.clientY,w:C.getBoundingClientRect().width,start:pos,dx:0}
+}
+C.onpointermove=e=>{
+ if(e.pointerId!==drag?.id)return
+ let d=drag,x=e.clientX-d.x
+ d.dx=x/d.w
+ if(abs(x)<6||calm.matches)return
+ if(mode==='rack')pos=d.start-K(d.dx*1.85,-2,2)
+ else flip=face+(face?-1:1)*K(abs(d.dx)*1.8)
+ repaint()
+}
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=e=>{
+ if(e.pointerId!==drag?.id)return
+ let d=drag,x=(e.clientX-d.x)/d.w;drag=null
+ if(e.type!=='pointerup'||abs(e.clientY-d.y)>max(25,abs(x*d.w))){stop();repaint();return}
+ if(abs(x)*d.w<8&&abs(d.dx)*d.w<8){
+  if(mode!=='rack')turn()
+  else if(e.clientX-C.getBoundingClientRect().left<d.w*.11)spin(-1)
+  else if(e.clientX-C.getBoundingClientRect().left>d.w*.89)spin(1)
+  else compose(index)
+ }else if(mode==='rack')spin(abs(x)<.075?0:-Math.sign(x)*max(1,round(abs(x)*1.85)))
+ else if(abs(x)>.14)turn()
+ else move('turn',flip,face,.25)
+}
+====
+function cancelDrag(){
+ if(!drag)return
+ let id=drag.id
+ stop()
+ try{C.releasePointerCapture(id)}catch{}
+ repaint()
+}
+C.onpointerdown=e=>{
+ if(!e.isPrimary){cancelDrag();return}
+ if(drag||e.button||job||asleep)return
+ try{C.setPointerCapture(e.pointerId)}catch{return}
+ let r=C.getBoundingClientRect()
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,w:r.width,left:r.left,far:0,active:false}
+}
+C.onpointermove=e=>{
+ if(e.pointerId!==drag?.id)return
+ let d=drag,x=e.clientX-d.x,y=e.clientY-d.y
+ d.far=max(d.far,abs(x),abs(y))
+ if(!d.active){
+  if(d.far<8)return
+  if(abs(y)>=abs(x))return cancelDrag()
+  if(motion?.k==='spin')pos+=round((index-pos)/9)*9
+  if(motion?.k==='stamp')hush()
+  d.start=pos;d.active=true;motion=null
+ }
+ if(calm.matches)return
+ if(mode==='rack')pos=d.start-K(x/d.w*1.85,-2,2)
+ else{
+  hand=(x<0?1:-1)*(face?-1:1)
+  flip=face+(face?-1:1)*K(abs(x/d.w)*1.8)
+ }
+ repaint()
+}
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=e=>{
+ if(e.pointerId!==drag?.id)return
+ let d=drag,dx=e.clientX-d.x,dy=e.clientY-d.y,x=dx/d.w
+ if(e.type!=='pointerup'||abs(dy)>=max(8,abs(dx)))return cancelDrag()
+ drag=null
+ if(max(abs(dx),abs(dy),d.far)<8){
+  if(mode!=='rack')turn()
+  else if(e.clientX-d.left<d.w*.11)spin(-1)
+  else if(e.clientX-d.left>d.w*.89)spin(1)
+  else compose(index)
+ }else if(mode==='rack')spin(abs(x)<.075?0:-Math.sign(x)*min(2,max(1,round(abs(x)*1.85))))
+ else if(abs(x)>.14)turn()
+ else move('turn',flip,face,.25)
+}
+>>>>
+
+A rightward pull used to lift the same edge as a leftward pull. Give the sheet a direction without mirroring the writing or changing the film.
+<<<<
+function bend(p,x,y,w,u,angle=0){
+====
+let hand=1
+function bend(p,x,y,w,u,angle=0,direction=1){
+>>>>
+
+Tip the leading corner toward the moving thumb.
+<<<<
+at(x,y,w/900,angle-.073*s)
+====
+at(x,y,w/900,angle-.073*s*direction)
+>>>>
+
+Mirror the curvature and depth of the bowed paper together so the near edge switches sides.
+<<<<
+  let edge=t=>{let v=t*2-1,d=s*(v*.13+.18*(1-v*v)),z=1+d
+   return [450*b*v*z+57*s*(1-v*v),z*300]}
+====
+  let edge=t=>{let v=t*2-1,d=s*(direction*v*.13+.18*(1-v*v)),z=1+d
+   return [450*b*v*z+direction*57*s*(1-v*v),z*300]}
+>>>>
+
+Feed the thumb direction to the interactive sheet alone.
+<<<<
+where==='shelf'?.024:0)
+====
+where==='shelf'?.024:0,hand)
+>>>>
+
+If Reduce Motion changes mid-drag, settle the card on a readable side. Older Safari uses addListener.
+<<<<
+calm.onchange=repaint
+====
+function motionPreference(){
+ if(calm.matches)stop()
+ repaint()
+}
+if(calm.addEventListener)calm.addEventListener('change',motionPreference)
+else calm.addListener?.(motionPreference)
+>>>>
+
+“Send one back” left the first person’s message in the address bar. Give the rack a clean URL and let Back recover the received card.
+<<<<
+$('#rack').onclick=$('#reply').onclick=()=>rack()
+====
+$('#rack').onclick=()=>rack()
+$('#reply').onclick=()=>{
+ let url=root+'/greetingsfrom/'
+ try{history.pushState(null,'',url)}catch{location.assign(url);return}
+ here=location.href
+ rack()
+}
+>>>>
+
+A missing fragment at the explicit index file and a bare trailing # both need the lost-link message.
+<<<<
+ if(location.hash||/\/you\/?$/.test(location.pathname)){
+====
+ if(location.href.includes('#')||/\/you(?:\/index\.html|\/)?$/.test(location.pathname)){
+>>>>
+
+After the sender starts a fresh postcard, stop saying the new one is missing part of its link.
+<<<<
+function compose(i,card){
+====
+function compose(i,card){
+ set('#bad','')
+>>>>
+
+A caption the gull does not know, in any alphabet, always got the same pictures. Let the sender choose the pictures without giving the shop any more information about their location.
+<<<<
+<label><span data-t="place"></span><input id="place" dir="auto" autocomplete="off"></label>
+====
+<label><span data-t="place"></span><input id="place" dir="auto" autocomplete="off" aria-describedby="privacy"></label>
+<label id="sceneLabel"><span data-t="scene"></span><select id="scene"></select></label>
+>>>>
+
+Connect the privacy hint to the field that needs it, including before the first keystroke.
+<<<<
+<p class="fine" data-t="placeHint"></p>
+====
+<p class="fine" id="privacy" data-t="placeHint"></p>
+>>>>
+
+Use the pictures themselves as the menu labels, so a sender knows what the choice changes.
+<<<<
+soft|keep it gentle|sin bromas
+====
+soft|keep it gentle|sin bromas
+scene|inside the letters|dentro de las letras
+auto|let the gull choose|que elija la gaviota
+softLine|his hat’s off. choose a gentle line or write your own.|ya se quitó el sombrero. elige una frase sin bromas o escribe la tuya.
+>>>>
+
+Offer the same painted cabinets in both languages. Keep an explicit selection through editing and leave the automatic choice first.
+<<<<
+box.setAttribute('aria-label',say('copy'))
+====
+box.setAttribute('aria-label',say('copy'))
+const scene=$('#scene'),kinds=[0,1,2,3,4,5,6,7,8,10]
+scene.add(new Option(say('auto'),''))
+for(let i of kinds)scene.add(new Option(say('a'+i),String(i)))
+>>>>
+
+Preserve the seven-field links already sent. Add a field only for a specific choice of pictures.
+<<<<
+ return G.write([1,q.place,q.to,q.note,q.cross,q.time,q.kind===9])
+====
+ let a=[1,q.place,q.to,q.note,q.cross,q.time,q.kind===9]
+ if(q.kind!==9&&kinds.includes(q.scene)){a[0]=2;a.push(q.scene)}
+ return G.write(a)
+>>>>
+
+Reject stray fields, unknown cabinets and attempts to combine a forced scene with the quiet flag before painting.
+<<<<
+ if(!Array.isArray(a)||a.length!==7)throw 0
+ let [v,place,to,note,cross,time,soft]=a
+ if(v!==1||typeof cross!=='boolean'||typeof soft!=='boolean'||!valid(place,16)||!valid(to,24)||!valid(note,120)||
+====
+ if(!Array.isArray(a))throw 0
+ let [v,place,to,note,cross,time,soft,choice]=a
+ if(!(v===1&&a.length===7||v===2&&a.length===8&&!soft&&kinds.includes(choice)))throw 0
+ if(typeof cross!=='boolean'||typeof soft!=='boolean'||!valid(place,16)||!valid(to,24)||!valid(note,120)||
+>>>>
+
+A hard place or message always takes precedence over a choice of cheerful pictures, including on an incoming link.
+<<<<
+ let kind=soft?9:cabinet(place,note)
+ if(kind===9&&table.some(([k,a,b])=>/^line\d/.test(k)&&(a===note||b===note)))note=say('kind0')
+ return {place,to,note,cross:kind!==9&&cross,time,kind}
+====
+ let kind=soft?9:cabinet(place,note)
+ if(kind!==9&&choice!==undefined)kind=choice
+ if(kind===9&&gullLine(note))note=say('kind0')
+ return {place,to,note,cross:kind!==9&&cross,time,kind,scene:choice}
+>>>>
+
+Recognize the earlier stock jokes on links already in circulation, even if the gull has since learned a better line.
+<<<<
+function values(){
+====
+function gullLine(s){
+ return table.some(([k,a,b])=>/^line\d/.test(k)&&(s===a||s===b))||
+  ['back when the battery goes.','vuelvo cuando se acabe la pila.','didn’t see much of the coast.','el mar se ve mejor en el mapa.'].includes(s)
+}
+function entered(e){return e.value.length>2048?'':clean(e.value)}
+function values(){
+>>>>
+
+Keep a long paste out of the live classifier and hide the picture override when the hat comes off.
+<<<<
+ let p=clean(field.value),m=clean(note.value),to=clean(who.value),kind=soft.checked?9:cabinet(p,m)
+====
+ let p=entered(field),m=entered(note),to=entered(who),kind=soft.checked?9:cabinet(p,m)
+ let choice=scene.value===''?undefined:Number(scene.value)
+ if(kind!==9&&kinds.includes(choice))kind=choice
+ show('#sceneLabel',kind!==9)
+>>>>
+
+Remember the difference between an automatic match and a deliberate picture choice. Never carry the crossed-out wish into a quiet card.
+<<<<
+ return {place:p,note:m,to,kind,cross:cross.checked,time:clockTime()}
+====
+ return {place:p,note:m,to,kind,scene:choice,cross:kind!==9&&cross.checked,time:clockTime()}
+>>>>
+
+Editing a postcard should start with the pictures the sender picked.
+<<<<
+ field.value=card?.place??(i===8?'':say('p'+i))
+====
+ scene.value=String(card?.scene??'')
+ field.value=card?.place??(i===8?'':say('p'+i))
+>>>>
+
+Do not preview a stock joke on a quiet card when opening the link would silently replace it.
+<<<<
+ if(!valid(q.note,120)||address(q.note))q.note=''
+====
+ if(!valid(q.note,120)||address(q.note)||q.kind===9&&gullLine(q.note))q.note=''
+>>>>
+
+An autofilled or restored front can differ from the one that passed the first check. Validate the actual packet, return to the side with the error, and let the sender choose the replacement line.
+<<<<
+ if(!check(who,24,'badName')||(!lines.value&&!check(note,120,'badNote')))return
+====
+ if(!valid(q.place,16)||address(q.place,true)){
+  face=0;stop();preview();screen();check(field,16,'badPlace');return
+ }
+ if(!check(who,24,'badName'))return
+ if(q.kind===9&&gullLine(q.note))return warn('softLine',note)
+ if(!valid(q.note,120)||address(q.note))return warn(address(q.note)?'avoid':'badNote',note)
+>>>>
+
+Keep the address warning and preview on the same bounded input. Do not interrupt Korean or Hindi composition with a warning about a partial word.
+<<<<
+ if(e.target===field&&clean(field.value)&&address(clean(field.value),true))set('#error',say('street'))
+====
+ if(e.isComposing){clearTimeout(wait);return}
+ if(e.target===field&&address(entered(field),true)){
+  field.closest('label').insertAdjacentElement('afterend',$('#error'))
+  set('#error',say('street'))
+ }
+>>>>
+
+Apply the paste limit before normalizing a field at submit time too.
+<<<<
+ let s=clean(e.value)
+====
+ let s=entered(e)
+>>>>
+
+A second warning should not permanently disconnect the privacy hint from the place field.
+<<<<
+e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby')
+====
+e.removeAttribute('aria-invalid');if(e===field)e.setAttribute('aria-describedby','privacy');else e.removeAttribute('aria-describedby')
+>>>>
+
+On a quiet card the gull can press the stamp into place without sticking out his tongue or squeezing his eye shut.
+<<<<
+lick=sin(PI*K((t-.42)/.46))
+====
+lick=q.kind===9?0:sin(PI*K((t-.42)/.46))
+>>>>
+
+Give him a reason to have spent his retirement looking for this particular postcard.
+<<<<
+story|he’s seen the sea. he’s quite happy selling pictures of other things.|ya conoce el mar. ahora prefiere vender postales de tierra adentro.
+====
+story|in every port he found a postcard of the sea. he wanted one of his couch.|en cada puerto había postales del mar. buscaba una de su sofá.
+>>>>
+
+“Back when the battery goes” leaves the reader guessing. Let the postmark supply the setup.
+<<<<
+line3|back when the battery goes.|vuelvo cuando se acabe la pila.
+====
+line3|the stamp cost more than the trip.|me salió más caro el sello que el viaje.
+>>>>
+
+Give the gull the last word about the sea, with the punch line on the card itself.
+<<<<
+line5|didn’t see much of the coast.|el mar se ve mejor en el mapa.
+====
+line5|the sea is just off the postcard. about three hundred miles off.|el mar quedó fuera de la postal. por unos quinientos kilómetros.
+>>>>
+
+“Address side” invites the very thing the gull asks people to leave out.
+<<<<
+back|address side|reverso
+====
+back|message side|reverso
+>>>>
+
+The postmark includes the local calendar date too, even on a saved picture.
+<<<<
+time|the postmark gets your clock time when you send. no location is requested.|al enviar, el sello lleva la hora de tu reloj. no se pide tu ubicación.
+====
+time|the stamp shows your clock’s date and time. the gull never checks where you are.|el sello lleva la fecha y la hora de tu reloj. no se consulta tu ubicación.
+>>>>
+
+Show the privacy reminder beside the writing and include the back, where a street address can be just as revealing.
+<<<<
+safe|use a nickname. anyone with the link can read both sides.|usa un apodo. quien tenga el enlace puede leer los dos lados.
+====
+safe|a nickname is enough. no addresses. anyone with the link can read both sides.|con un apodo basta. sin direcciones. quien tenga el enlace puede leer los dos lados.
+>>>>
+
+Keep the fridge label short in Mexico and understandable wherever a fridge is a heladera or a nevera.
+<<<<
+fridge|on the fridge|en el refri
+====
+fridge|on the fridge|con imanes
+>>>>
+
+The Spanish button should tell you where the card goes, just as the picture does.
+<<<<
+shelf|prop it up|de pie
+====
+shelf|prop it up|al estante
+>>>>
+
+The film showed a canceled stamp as soon as the back appeared, erased it and then applied it again. Keep the paper bare until the gull arrives.
+<<<<
+   }else bend(p,500,404+a-177*sin(a*PI),732+168*a,b,-.13*sin(a*PI))
+====
+   }else bend(stamp<0?{front:p.front,back:p.plain}:p,500,404+a-177*sin(a*PI),732+168*a,b,-.13*sin(a*PI))
+>>>>
+
+The live thump came 760 ms before the rubber met the postcard. Give the live buffer room for exactly the same lead-in the film uses.
+<<<<
+ let b=k?ac.createBuffer(1,69600,48000):new AudioBuffer({length:48000*seconds,numberOfChannels:1,sampleRate:48000}),a=b.getChannelData(0)
+ if(k)sounds(a,0,k)
+====
+ let delay=k==='stamp'&&!calm.matches ? .76:0
+ let b=k?ac.createBuffer(1,round(48000*(k==='stamp'?1.35+delay:.5)),48000):new AudioBuffer({length:48000*seconds,numberOfChannels:1,sampleRate:48000}),a=b.getChannelData(0)
+ if(k)sounds(a,delay,k)
+>>>>
+
+Release the playback audio session when the last sound finishes, so a short spin does not leave another app’s music ducked. Ignore late callbacks from an earlier sound.
+<<<<
+function chirp(k){
+ if(!on||asleep||job)return
+ let a=ac
+ function fail(){if(ac===a){on=false;retry=true;hush()}}
+ try{
+  if(!a){
+   G.loud(true);a=ac=new(window.AudioContext||window.webkitAudioContext)()
+   a.onstatechange=()=>{if(a.state==='closed'||a.state==='interrupted')fail()}
+  }
+  let b=a.createBufferSource();b.buffer=track(k);b.connect(a.destination);b.start()
+  if(a.state!=='running')a.resume().catch(fail)
+  let t=a.currentTime
+  setTimeout(()=>{if(a.state!=='running'||a.currentTime<=t)fail()},1000)
+ }catch{fail()}
+}
+====
+let lastSound
+function chirp(k){
+ if(!on||asleep||job)return
+ let a=ac,b
+ function fail(){
+  if(ac===a&&(!b||lastSound===b)){on=false;retry=true;hush()}
+ }
+ try{
+  if(!a){
+   G.loud(true);a=ac=new(window.AudioContext||window.webkitAudioContext)()
+  }
+  b=lastSound=a.createBufferSource()
+  a.onstatechange=()=>{if(a.state==='closed'||a.state==='interrupted')fail()}
+  b.buffer=track(k);b.connect(a.destination)
+  b.onended=()=>{if(a===ac&&lastSound===b)hush()}
+  let t=a.currentTime
+  b.start()
+  if(a.state!=='running')a.resume().catch(fail)
+  setTimeout(()=>{if(a.state!=='running'||a.currentTime<=t)fail()},1000)
+ }catch{fail()}
+}
+>>>>
+
+A share sheet, a call or a lock should release the sound without silently changing the listener’s preference. A fresh tap can unlock it again.
+<<<<
+ asleep=true;job?.abort();on=false;retry=false;hush();cancelAnimationFrame(raf);raf=0
+====
+ asleep=true;job?.abort();hush();cancelAnimationFrame(raf);raf=0
+>>>>
+
+Changing cards or editing during the stamp used to leave its sound playing on the next screen.
+<<<<
+ revision++;resetShare();file=prepared=photo=null
+====
+ hush();revision++;resetShare();file=prepared=photo=null
+>>>>
+
+A turn can interrupt the stamp before it lands. Cancel the pending thump with the animation.
+<<<<
+ motion={k,a,b,len,start:now()}
+====
+ if(motion?.k==='stamp')hush()
+ motion={k,a,b,len,start:now()}
+>>>>
+
+A late font load left the old draft front in the cache and the old type on the print sheets. Rebuild both, even when the caption has not changed.
+<<<<
+fonts.then(()=>{pockets.clear();example=null;if(packet)packet=pairOf(packet.card);if(mode==='compose')preview();else repaint()})
+====
+fonts.then(()=>{
+ pockets.clear();example=null
+ $('#paper').replaceChildren()
+ if(packet)packet=pairOf(packet.card)
+ if(mode==='compose'){draft=null;preview()}else repaint()
+})
+>>>>
+
+On small iPhones a turn should not redraw 175 threads of the mat every frame. Keep one background at a time, isolated from the moving sheet’s transforms.
+<<<<
+function surroundings(where){
+====
+let room,roomKey
+function surroundings(where){
+ if(roomKey!==where||!room){
+  if(room)room.width=room.height=1
+  room=use(sheet(1400,1148),()=>{g.scale(1.4,1.4);paintRoom(where)})
+  roomKey=where
+ }
+ g.drawImage(room,0,0,1000,820)
+}
+function paintRoom(where){
+>>>>
+
+Cancel an unfinished PNG request when Send takes over the status area. Its callback could otherwise erase the copy buttons in an in-app browser.
+<<<<
+ stampNow(true);mailed=true
+====
+ ++revision;stampNow(true);mailed=true
+>>>>
+
+When the minute rolls over, refreshing the postmark used to close the very panel containing the new download button.
+<<<<
+ let id=++revision
+ resetShare();show('#download',false);info.textContent=say('making')
+====
+ let id=++revision
+ show('#photos',true);$('#save').setAttribute('aria-expanded','true')
+ resetShare();show('#download',false);info.textContent=say('making')
+>>>>
+
+Release the two large print canvases after printing or canceling, especially before starting a movie on a phone.
+<<<<
+addEventListener('beforeprint',()=>{if(!$('#paper').children.length)sheets()})
+====
+addEventListener('beforeprint',()=>{if(!$('#paper').children.length)sheets()})
+addEventListener('afterprint',()=>{
+ for(let c of document.querySelectorAll('#paper canvas'))c.width=c.height=1
+ $('#paper').replaceChildren()
+})
+>>>>
+
+A long name was squeezed onto one of two ruled lines. Use both for Korean names and break at spaces in Arabic. Keep an unbroken Arabic name joined.
+<<<<
+  text(q.to,1152,666,68,484,navy,undefined,'500')
+====
+  g.font='500 68px Jost,system-ui,sans-serif'
+  let names=g.measureText(q.to).width>484?splitPlace(q.to):[q.to]
+  names.forEach((name,index)=>text(name,1152,666+110*index,68,484,navy,undefined,'500',G.way(q.to)))
+>>>>
+
+Continuation lines beginning with numbers or punctuation should inherit the paragraph’s base direction.
+<<<<
+function text(s,x,y,size,w,col=ink,font='Jost,system-ui,sans-serif',weight='700'){
+ g.font=weight+' '+size+'px '+font;g.textAlign='center';g.textBaseline='middle';g.direction=G.way(s)
+====
+function text(s,x,y,size,w,col=ink,font='Jost,system-ui,sans-serif',weight='700',dir=G.way(s)){
+ g.font=weight+' '+size+'px '+font;g.textAlign='center';g.textBaseline='middle';g.direction=dir
+>>>>
+
+Keep Arabic and Hebrew messages in reading order through the last ruled line, including a final line consisting only of a date.
+<<<<
+   text(s,0,y,n,679,'#22395b',undefined,'500')
+====
+   text(s,0,y,n,679,'#22395b',undefined,'500',G.way(q.note))
+>>>>
+
+A short caption is not an empty card. BED includes a pillow and moon, and even one letter gets two pictures in the margins. Describe the theme without promising every prop.
+<<<<
+ if(!side)return say('face',{g:say('greet'),p:iso(q.place)})+(size(q.place)<4?'':' '+say('a'+q.kind))
+====
+ if(!side){
+  let title=say('face',{g:say('greet'),p:iso(q.place)})
+  return title+' '+say('motif',{pictures:say('a'+q.kind)})
+ }
+>>>>
+
+An emoji is not a block letter. Make it clear that the description names the source of the pictures.
+<<<<
+face|{g} {p}. painted block letters on a linen postcard.|{g} {p}. letras grandes pintadas en una postal de lino.
+====
+face|{g} {p}. a painted linen postcard.|{g} {p}. una postal de lino pintada a mano.
+motif|from a set of drawings including {pictures}|de una serie de dibujos que incluye {pictures}
+>>>>
+
+Let a blind sender check the pictures before committing to a place, without announcing every letter as they type.
+<<<<
+ }else if(mode==='compose')alt=say(face?'back':'front')+' · '+draft.card.place
+====
+ }else if(mode==='compose'){
+  let q=draft.card
+  alt=face?say('back')+' · '+iso(q.place):q.place?description(q,0):say('vacant')
+ }
+>>>>
+
+On 320 at 200% text, Back could restore the bottom two pixels of the card. Reveal the picture after history restores the old scroll position, without changing scroll on a normal turn.
+<<<<
+function navigate(){if(here!==location.href)load()}
+====
+function navigate(){
+ if(here===location.href)return
+ load()
+ if(mode==='receive')requestAnimationFrame(()=>{
+  if(mode==='receive'&&C.getBoundingClientRect().top<0)C.scrollIntoView({block:'start'})
+ })
+}
+>>>>
+
+A phone can finish loading the movie module after the tap that unlocked audio. Remember when the shared recorder needs a fresh gesture.
+<<<<
+ let test=async sound=>{try{return (await lib.canFilm({...spec,sound})).ok}catch{return false}}
+ let audio=await test({sampleRate:48000,numberOfChannels:1})
+ return engine={audio,lib}
+====
+ let plan=await lib.canFilm({...spec,sound:{sampleRate:48000,numberOfChannels:1}})
+ return engine={audio:plan.ok,gesture:plan.how==='live'||plan.how==='mixed',lib}
+>>>>
+
+Use the fresh tap for the shared recorder as well as the fallback. If fonts arrived during preparation, film the rebuilt pair instead of the earlier copy.
+<<<<
+  if(prepared){
+   rec=new(window.AudioContext||window.webkitAudioContext)()
+   await rec.resume()
+   if(stop.aborted)return
+   blob=await record(rec,q,stop,progress)
+  }else{
+   await Promise.all([fonts,movieLib])
+   if(stop.aborted)return
+   q.sound=track()
+   if(engine?.audio)try{
+====
+  if(prepared?.mime){
+   rec=new(window.AudioContext||window.webkitAudioContext)()
+   await rec.resume()
+   if(stop.aborted)return
+   blob=await record(rec,q,stop,progress)
+  }else{
+   if(!prepared){
+    let ready=engine&&document.fonts?.status==='loaded'
+    if(!ready)await Promise.all([fonts,movieLib])
+    if(stop.aborted)return
+    q={...packet,sound:track()}
+    if(!ready&&engine?.gesture){prepared=q;return}
+   }
+   if(engine?.audio)try{
+>>>>
+
+A failed encoder attempt at 90% should not make the fallback display 90% while it starts from zero or inherit the first attempt’s timeout.
+<<<<
+    try{blob=await fixed(q,q.sound,stop,progress)}catch{if(stop.aborted)return}
+====
+    lastProgress=-1;progress(0)
+    try{blob=await fixed(q,q.sound,stop,progress)}catch{if(stop.aborted)return}
+>>>>
+
+Freeze the completed card for the recording. A quick tap during the stamp used to strand the gull halfway through the counter until export finished.
+<<<<
+ motion=null;drag=null;flip=face;cancelAnimationFrame(raf);hush();resetShare();controls.forEach(b=>b.disabled=true)
+====
+ motion=null;drag=null;flip=face;cancelAnimationFrame(raf);hush();resetShare()
+ use(C,()=>{
+  g.scale(C.width/1000,C.height/820)
+  surroundings(where);bend(packet,500,405,900,face,-.046)
+ })
+ controls.forEach(b=>b.disabled=true)
+>>>>
+
+The old English can put the stamp on the gull. Let both lines point to the gull on the stamp, even with the hat off.
+<<<<
+Turn it over. The gull put the stamp on himself.|Dale la vuelta. La gaviota le puso el sello en persona.
+====
+Turn it over. The gull on the stamp runs the shop.|Dale la vuelta. La gaviota del sello atiende el puesto.
+>>>>
+
+The Spanish listing promises a card from the reader’s actual location. Give the choice back to the reader.
+<<<<
+greetings from the couch. · a retired gull, a rack of postcards and one for wherever you are.|saludos desde el sofá. · una gaviota jubilada y un puesto de postales. hay una de donde estás.
+====
+greetings from the couch. · a retired gull and a postcard from any place you can fit in sixteen letters.|saludos desde el sofá. · una gaviota jubilada y una postal de donde quieras. tienes dieciséis letras.
+>>>>
+
+Chromium’s generic MP4 recorder put VP9 and Opus in an .mp4 file. Prefer an explicit codec pair to the ambiguous container, keeping MP4 as a fallback for Safari.
+<<<<
+q.mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm']
+====
+q.mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/webm;codecs=vp8,opus','video/mp4','video/webm']
+>>>>
+
+Use the recorder’s actual container when it supplies one so the second tap shares a file with the matching extension.
+<<<<
+new Blob(chunks,{type:q.mime.split(';')[0]})
+====
+new Blob(chunks,{type:(chunks[0].type||rec.mimeType||q.mime).split(';')[0]})
+>>>>
+
+A sound that never starts in a web view should offer a retry while the tap is still fresh, instead of sitting at zero for forty seconds.
+<<<<
+   await rec.resume()
+====
+   let alarm
+   try{
+    await Promise.race([rec.resume(),new Promise((_,fail)=>{alarm=setTimeout(fail,2200)})])
+   }finally{clearTimeout(alarm)}
+>>>>
+
+At 200% a sticky illustration can be taller than the landscape viewport. Allow the full title and the bottom of the card to scroll into reach.
+<<<<
+@page{size:portrait;margin:0}
+====
+@media(orientation:landscape) and (max-height:26em){
+ #shop{position:static}
+}
+@page{size:portrait;margin:0}
+>>>>
+
+When a keyboard covers the bottom of the form, scrolling to the error at the very end can hide the offending input. Keep focus and the warning together.
+<<<<
+ e.focus();$('#error').scrollIntoView({block:'nearest'})
+====
+ e.closest('label').insertAdjacentElement('afterend',$('#error'))
+ e.focus()
+ requestAnimationFrame(()=>{if(document.activeElement===e)e.scrollIntoView({block:'center'})})
+>>>>
+
+On its own, I looked like a painting of a window in a rectangular frame. Give it a cap and foot that survive the smallest thumbnail.
+<<<<
+ I:'0 0H62V120H0Z',
+====
+ I:'0 0H62V22H49V98H62V120H0V98H13V22H0Z',
+>>>>
+
+Center the miniature on the new stem so the sides of the picture remain inside the I.
+<<<<
+I:[31,60,.55]
+====
+I:[31,60,.31]
+>>>>
+
+The prop in the middle of W fell in the notch between the two lower strokes. Move it onto the left foot.
+<<<<
+W:[44,87,.28]
+====
+W:[33,92,.25]
+>>>>
+
+The top of 7 is nearly empty while the scene is cut in half at the sloping edge. Put the miniature in the crossbar.
+<<<<
+7:[61,57,.35]
+====
+7:[44,15,.23]
+>>>>

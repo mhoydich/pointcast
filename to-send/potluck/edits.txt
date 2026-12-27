@@ -1,0 +1,308 @@
+<<<<
+<label>what’s in it · optional · 28 letters<input id="inside" dir="auto" autocorrect="off" autocapitalize="none" spellcheck="false"></label>
+<p>tap one to take it</p><div id="pick"></div>
+<label>or write your own · 28 letters<input id="own" dir="auto"></label>
+<p role="alert"></p><button id="save" class="gold">put it down</button><button id="me">just me</button>
+====
+<small>anyone with the link can read your reply.</small>
+<button id="me">just me</button>
+<p>pick one or write your own</p><div id="pick"></div>
+<label>i’ll bring · 28 letters<input id="own" dir="auto"></label>
+<label>what’s in it · optional · 28 letters<input id="inside" dir="auto" autocorrect="off" autocapitalize="none" spellcheck="false"></label>
+<small id="cleared" role="status"></small>
+<p role="alert"></p><button id="save" class="gold">save my answer</button>
+>>>>
+<<<<
+ N.value=base?.[2]||'';O.value=choice||base?.[3]||'';changed=false
+ O.oninput=()=>{if(!changed)U.value=base&&val('#own')===base[3]?base[4]:''}
+ U.oninput=()=>changed=true;O.oninput()
+ let pick=$('#pick');pick.replaceChildren()
+ for(let s of missing(v))el(pick,'button',s).onclick=()=>answer(s)
+====
+ N.value=base?.[2]||'';O.value=choice||base?.[3]||''
+ U.value=O.value===base?.[3]?base[4]:''
+ let pick=$('#pick');pick.replaceChildren()
+ set('#cleared','');U.oninput=()=>set('#cleared','')
+ let previous=O.value
+ O.oninput=()=>{
+  if(previous!==O.value&&U.value){
+   U.value='';set('#cleared','new item. i cleared the ingredient note.')
+  }
+  previous=O.value
+  for(let b of pick.children)b.setAttribute('aria-pressed',String(b.textContent===O.value))
+ }
+ for(let s of missing(v)){
+  let b=el(pick,'button',s);b.dir='auto'
+  b.onclick=()=>{O.value=s;O.oninput();O.scrollIntoView({block:'nearest'})}
+ }
+ O.oninput()
+>>>>
+<<<<
+ let n=val('#name'),w=s&&(changed||s===base?.[3])?U.value:''
+====
+ let n=val('#name'),w=s?U.value:''
+>>>>
+<<<<
+let v,demo,mine,base,changed,morning,items,storageOK=true,conflict=false,job,file,paused=false
+====
+let v,demo,mine,base,morning,items,storageOK=true,conflict=false,job,file,paused=false
+>>>>
+<<<<
+#quick [aria-pressed="true"]{background:#245350;color:white}
+====
+#quick [aria-pressed="true"],#pick [aria-pressed="true"]{background:#245350;color:white;box-shadow:inset 0 0 0 3px #ffce7c;text-decoration:underline}
+dialog :focus-visible,#list :focus-visible{outline-color:#85331f}
+dialog button,#needs button{max-width:calc(100% - 6px);overflow-wrap:anywhere}
+>>>>
+<<<<
+<p id="double"></p><div id="list"></div>
+<small id="cook">ask the cook</small>
+====
+<p id="double"></p>
+<small id="cook">allergies? ask whoever made it. these notes can leave things out.</small>
+<div id="list"></div>
+>>>>
+<<<<
+ hide('#cook',!items.length)
+====
+ hide('#cook',morning||!items.some(p=>p[1]))
+>>>>
+<<<<
+  if(n){el(b,'small','what’s in it');el(b,'span',n).dir='auto'}
+====
+  if(n&&!morning){el(b,'small','what’s in it');el(b,'span',n).dir='auto'}
+>>>>
+<<<<
+// The raccoon gets the first two columns. Nobody reads the third aloud.
+function talk(){
+ let a=items.map(x=>kind(x[1])),n=items.filter(p=>/^(salads?|ensaladas?)$/.test(norm(p[1]))).length
+ if(morning)return 'i did the washing up. both sleeves are wet.'
+ let w=missing(v)
+ if(w.length===1&&kind(w[0])===0)return 'somebody, please. ice.'
+ if(items.some(x=>!x[1]))return 'just you? good. i saved you the best napkin.'
+ if(n===3)return 'that’s three salads. a brave table.'
+ if(!a.includes(0)&&!w.some(s=>kind(s)===0))return 'i’ve put ice on my list. twice.'
+ return 'i’ve been to forty of these. invited once.'
+}
+====
+function talk(){
+ if(morning)return 'i washed the dishes. and both sleeves.'
+ return ['i saved you the best napkin.',
+  'i’m in charge of the list. the pencil is on a string.',
+  'i’ve been to forty of these. invited once.'][parseInt(v[0].slice(-2),36)%3]
+}
+>>>>
+<<<<
+same=(a,b)=>a.normalize().toLowerCase()===b.normalize().toLowerCase()||
+ norm(a)===norm(b)&&kind(a)>=0||
+ kind(a)>=0&&kind(a)===kind(b)&&[0,1,2,5,6,8,12,29].includes(kind(a)),
+====
+pairs=[
+ ...types.filter((_,i)=>![3,4,5,6,9,19,26].includes(i)),
+ ['bread','pan'],['baguette'],['pasta'],['espagueti','spaghetti'],['totopos'],
+ ['salad','salads','ensalada','ensaladas'],['something green','algo verde'],
+ ['dessert','postre'],['cake','pastel'],['tarta'],['big spoon','cuchara grande','cucharon'],
+ ['knife','cuchillo'],['knife that cuts','cuchillo que corte','cuchillo con filo'],
+ ['someone to open the wine','alguien que abra el vino','quien abra el vino'],['chips'],['papas fritas']
+],
+same=(a,b)=>a.normalize().toLowerCase()===b.normalize().toLowerCase()||
+ pairs.some(l=>l.includes(norm(a))&&l.includes(norm(b))),
+>>>>
+<<<<
+ if(!morning)w.forEach(s=>el(needs,'button',s).onclick=()=>guest(s))
+ hide('#join',morning);set('#join',demo?'try an answer':mineRow(v)?'change my answer':'i’ll bring…')
+ hide('#share',demo);hide('#cross',demo);hide('#reel',morning)
+ set('#hint',demo?'a sample. set a table of your own.':morning?'tap again to undo. only on this phone.':
+====
+ let full=!mineRow(v)&&r.length>=16
+ if(!morning)for(let s of w){
+  let b=el(needs,'button',s);b.dir='auto';b.disabled=full||conflict;b.onclick=()=>guest(s)
+ }
+ if(!morning&&full)el(needs,'p','sixteen replies. add yours in the chat.')
+ hide('#join',morning||full||conflict);set('#join',demo?'try an answer':mineRow(v)?'change my answer':'i’ll bring…')
+ hide('#share',demo||conflict);hide('#cross',demo);hide('#reel',morning)
+ set('#hint',conflict?'':demo?'a sample. set a table of your own.':morning?'tap again to undo. only on this phone.':
+>>>>
+<<<<
+ if(!base&&v[8].length===16)return set('#bad','sixteen replies. add yours in the chat.')
+====
+ if(!base&&v[8].length===16)return
+>>>>
+<<<<
+function error(q,s,b){q.querySelector('p[role="alert"]').textContent=s;b?.focus()}
+====
+function error(q,s,b){
+ let p=q.querySelector('p[role="alert"]')
+ p.id=q.id+'Error'
+ q.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid')
+ q.querySelector('[aria-describedby="'+p.id+'"]')?.removeAttribute('aria-describedby')
+ let target=b?.closest('label')||q.querySelector('.gold')
+ target.before(p);p.textContent=s
+ if(b){b.setAttribute('aria-invalid','true');b.setAttribute('aria-describedby',p.id);b.focus()}
+ if(s)p.scrollIntoView({block:'nearest'})
+}
+>>>>
+<<<<
+ if(f.length>6||w.length>8||[...f,...w].some(s=>!ok(s,28)))return error(D,'six covered, eight missing. up to 28 letters each.')
+====
+ if(f.length>6||f.some(s=>!ok(s,28)))return error(D,'up to six things, 28 letters each.',$('#have'))
+ if(w.length>8||w.some(s=>!ok(s,28)))return error(D,'up to eight things, 28 letters each.',W)
+>>>>
+<<<<
+ let u=merge(x,get('potluck:'+x[0]))
+ if(!u){conflict=true;return false}
+ v=u;put(key(),v)
+====
+ let u=merge(x,get('potluck:'+x[0]))
+ if(!u){conflict=true;return false}
+ conflict=false;v=u;put(key(),v)
+>>>>
+<<<<
+ if(!u){conflict=true;if(late()!==morning)render();warning();return}
+ if(related(v,old)&&json(u)!==json(old))put(key(),u)
+ if(json(u)!==json(v)||who!==mine||late()!==morning){
+====
+ if(!u){
+  let redraw=!conflict||late()!==morning
+  conflict=true
+  if(redraw)render()
+  warning();return
+ }
+ if(related(v,old)&&json(u)!==json(old))put(key(),u)
+ if(conflict||json(u)!==json(v)||who!==mine||late()!==morning){
+>>>>
+<<<<
+ let before=location.href,x
+====
+ refresh();clear();set('#result','')
+ let before=location.href,x
+>>>>
+<<<<
+ if(!u||!remember(u))return set('#result','too much for one link. keep both and compare names.')
+====
+ if(!u||!remember(u)){
+  if(conflict){render();warning()}
+  return set('#result','too much for one link. keep both and compare names.')
+ }
+>>>>
+<<<<
+ set('#result','combined. send this link on.')
+====
+ set('#result','combined. send this link on.')
+ $('#send').focus({preventScroll:true})
+ $('#send').scrollIntoView({block:'center'})
+>>>>
+<<<<
+  let x=el(hits,'button',''),[l,y]=position(i,items.length)
+  Object.assign(x.style,{left:(l-65)/4.4+'%',top:(y-54)*100/height+'%',width:'29.5%',height:10800/height+'%'})
+  x.tabIndex=-1;x.setAttribute('aria-label',iso(u)+' · '+iso(s))
+  function update(){for(let t of [x,b])t.setAttribute('aria-pressed',String(returned(p)))}
+====
+  let x=el(hits,'div',''),[l,y]=position(i,items.length)
+  Object.assign(x.style,{left:(l-65)/4.4+'%',top:(y-54)*100/height+'%',width:'29.5%',height:10800/height+'%'})
+  x.setAttribute('aria-hidden','true')
+  function update(){b.setAttribute('aria-pressed',String(returned(p)))}
+>>>>
+<<<<
+#hits button{position:absolute;margin:0;background:none;border-radius:12px;outline-offset:-3px}
+====
+#hits div{position:absolute;cursor:pointer;touch-action:manipulation}
+>>>>
+<<<<
+<main>
+<div>
+<h1 id="title" tabindex="-1"></h1>
+====
+<main>
+<div>
+<p id="sound" role="status"></p>
+<h1 id="title" tabindex="-1"></h1>
+>>>>
+<<<<
+<p id="sound" role="status"></p><p id="bad" role="alert"></p>
+====
+<p id="bad" role="alert"></p>
+>>>>
+<<<<
+  a.resume().then(()=>{
+   if(ac!==a)return
+   let t=a.currentTime
+====
+  let z=a.createBufferSource()
+  z.buffer=a.createBuffer(1,1,a.sampleRate);z.connect(a.destination);z.start()
+  a.onstatechange=()=>{if(a.state==='interrupted'||a.state==='closed')fail()}
+  a.resume().then(()=>{
+   if(ac!==a||a.state!=='running')return
+   let t=a.currentTime
+>>>>
+<<<<
+ if(demo||morning)return
+ if(file)return save(file)
+ let x=v,work=job=new AbortController(),signal=work.signal,spec={width:864,height:1080,fps:30}
+ let buttons=[...document.querySelectorAll('button')].filter(b=>b!==F)
+ buttons.forEach(b=>b.disabled=true)
+ stop();clear()
+ let progress=p=>{if(!signal.aborted)F.textContent='cancel · '+Math.round(p*100)+'%'}
+====
+ if(demo||morning||conflict)return
+ if(file)return save(file)
+ stop();still()
+ let x=v,work=job=new AbortController(),signal=work.signal,spec={width:864,height:1080,fps:30}
+ let buttons=[...document.querySelectorAll('button')].filter(b=>b!==F&&!b.disabled)
+ buttons.forEach(b=>b.disabled=true)
+ clear()
+ function finish(){
+  if(job!==work)return
+  buttons.forEach(b=>b.disabled=false);job=null;F.textContent=file?'send it or save it':'as a video'
+  refresh();still()
+ }
+ signal.addEventListener('abort',finish,{once:true})
+ let progress=p=>{if(!signal.aborted)F.textContent='cancel · '+Math.round(p*100)+'%'}
+>>>>
+<<<<
+  if(Audio&&(await m.canFilm({...spec,sound:true})).ok){
+   let a=new Audio(2,576000,48000)
+   shots(x).forEach((p,i)=>land(a,p,beats[i],i))
+   sound=await a.startRendering()
+  }else if((await m.canFilm({...spec,sound:false})).ok)I.textContent='this video will be silent.'
+  else throw 0
+====
+  if(signal.aborted)return
+  if(Audio&&(await m.canFilm({...spec,sound:true})).ok){
+   if(signal.aborted)return
+   let a=new Audio(2,576000,48000)
+   shots(x).forEach((p,i)=>land(a,p,beats[i],i))
+   sound=await a.startRendering()
+  }else if((await m.canFilm({...spec,sound:false})).ok){
+   if(signal.aborted)return
+   I.textContent='this video will be silent.'
+  }else throw 0
+>>>>
+<<<<
+ finally{
+  buttons.forEach(b=>b.disabled=false);job=null;F.textContent=file?'send it or save it':'as a video'
+  refresh();still()
+ }
+====
+ finally{finish()}
+>>>>
+<<<<
+ while(l.length<4)l.push(['?',l.length===3?'a surprise':'?',null])
+====
+ while(l.length<4)l.push(['?',''])
+>>>>
+<<<<
+  dish(p,false,i===3&&!!p[1],p[2]===null?[3,9,14,-1][i]:null);end()
+====
+  dish(p,false);end()
+>>>>
+<<<<
+  text(entries(x).some(p=>kind(p[1])===0)?'ice!':'ice?',0,16,56,208,red,true);end()
+====
+  text('my seat?',0,16,52,208,red,true);end()
+>>>>
+<<<<
+morning?'tap again to undo. only on this phone.':
+====
+morning?'tap again to undo. only in this browser.':
+>>>>

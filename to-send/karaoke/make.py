@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('karaoke','a karaoke song about somebody','A karaoke song about somebody. Three to six short lines go into the machine in the back room of a bar, and out comes the song: the words across the bottom filling with color, a little ball hopping from syllable to syllable, and behind them one swan, a horse, or a couple who’ve fallen out on a pier. Three tunes, six films, and four songs to borrow for whoever can’t write one. Nothing listens, so they can sing it out loud. There’s a score at the end and it’s always kind. The words are in the link and nowhere else',
+ 'A white swan on a violet lake at sunset, a little pink ball, and the words jo, you found the drip.',
+ {'':('a song about you','with the ball bouncing. and one swan, for no reason.'),'you/':('there’s a song about you','it’s on the machine in the back room. it can’t hear you. sing anyway.')},
+ mine=[('the bouncer learnt the words.','the bouncer learned the words.')])

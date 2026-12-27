@@ -1,0 +1,1172 @@
+Tell the sender exactly which words leave the phone in each format.
+<<<<
+info anyone with the book link can read every line. the film turns past up to three.|cualquiera con el enlace puede leer todo el libro. en el video se ven hasta tres líneas.
+====
+info anyone with the link can read the whole book. the video shows the cover and up to three lines, starting with the first.|con el enlace se puede leer todo el libro. el video muestra la portada y hasta tres líneas, desde la primera.
+>>>>
+
+The folding shot exposes all sixteen replies and the final turn lands on a fourth. Give every encoder the same three-line book, including the thumbnails.
+<<<<
+let ready=prepared,x=book;if(!valid(x))return
+====
+let ready=prepared,x=ready?.x||copy(book,BOOK,book[6].slice(0,3));if(!valid(x))return
+>>>>
+
+Even the short sample can turn to a fourth answer. Give the last answer the remaining two seconds instead.
+<<<<
+let n=max(1,min(3,x[6].length)),span=6.04/n,i=min(n,floor((t-8.1)/span))
+====
+let n=max(1,min(3,x[6].length)),span=(seconds-8.1)/n,i=min(n-1,floor((t-8.1)/span))
+>>>>
+
+Keep the page rustles on the turns that are still in the film.
+<<<<
+for(let i=0;i<=n;i++)paperSound(8.1+i*6.04/n,.51,.16)
+====
+for(let i=0;i<n;i++)paperSound(8.1+i*(seconds-8.1)/n,.51,.16)
+>>>>
+
+A warning about sending the words to a voice service breaks the promise made to the family. Say which voices qualify and give a way to read without one.
+<<<<
+service your device may send the text to its voice service.|tu dispositivo podría enviar el texto a su servicio de voz.
+noVoice no voice this time. the words are here to read.|no se pudo leer en voz alta. aquí está el texto.
+====
+service we only use voices installed on this device.|solo usamos voces instaladas en este dispositivo.
+noVoice no local voice available. try “in large letters.”|no hay una voz disponible aquí. prueba «letra grande».
+>>>>
+
+An unspecified voice can be remote. Select an installed voice in the book’s language before handing over any words. A second tap can retry if the voice list was still loading.
+<<<<
+   let u=utter=new SpeechSynthesisUtterance(pageWords(book,shown))
+   u.lang=lang?'es-MX':'en-US';u.rate=.94
+====
+   let locale=lang?'es-MX':'en-US',code=locale.slice(0,2)
+   let voices=speechSynthesis.getVoices().filter(v=>v.localService===true&&v.lang.toLowerCase().split(/[-_]/)[0]===code)
+   let voice=voices.find(v=>v.lang===locale)||voices[0]
+   if(!voice)return fail()
+   let u=utter=new SpeechSynthesisUtterance(pageWords(book,shown))
+   u.voice=voice;u.lang=voice.lang;u.rate=.94
+>>>>
+
+Ask for the voice list when the reader opens. Chromium sometimes returns an empty list on the first call.
+<<<<
+hint(W,L('service'));let status=
+====
+try{window.speechSynthesis?.getVoices()}catch{}
+ hint(W,L('service'));let status=
+>>>>
+
+A large-print page must stay on the page being read. Otherwise the voice turns pages behind the dialog.
+<<<<
+G.bigger(pageWords(book,shown))
+====
+stopVoice();G.bigger(pageWords(book,shown))
+>>>>
+
+After a failed reading, dismiss the error when the reader moves on.
+<<<<
+stopVoice();shown+=step;display()
+====
+stopVoice();set('#heard','');shown+=step;display()
+>>>>
+
+“Not today” deserves no reply. Reserve the error message for an actual problem opening the shelf.
+<<<<
+rest the book can wait. no word goes out.|el libro puede esperar. nadie recibe un aviso.
+====
+noShelf this browser can’t show saved books right now.|este navegador no puede mostrar los libros guardados ahora.
+>>>>
+
+A blocked shelf currently tells someone that their books are gone and suggests keeping a nonexistent link.
+<<<<
+ }catch{error('blocked')}
+ if(!a.length)hint(W,L('empty'))
+====
+ }catch{error('noShelf');btn(row(W),'back',back);return}
+ if(!a.length)hint(W,L('empty'))
+>>>>
+
+Leave just the small home link. Remove the invitation from the current history entry so reloading it doesn’t ask the question again.
+<<<<
+ page('rest',L('rest'),'flat')
+ book=demo
+====
+ page('rest','','flat')
+ book=demo;working=null
+ C.width=C.width;C.removeAttribute('aria-label');tracking=false
+ try{history.replaceState(null,'',home?'/es/gothere/':'/gothere/');here=location.href}catch{}
+ $('#home').focus({preventScroll:true})
+>>>>
+
+Release the old send handler, enlarged text and page images when leaving a book. Keep the empty heading out of the quiet exit.
+<<<<
+ mode=m;file=prepared=null;scene=null
+====
+ mode=m;file=prepared=proof=filmCache=null;scene=null;finger=null
+ $('#send').onclick=null
+ if($('#giftWords'))set('#giftWords','')
+ $('h1').hidden=m==='rest'
+>>>>
+
+The first tap after a lock or rotation must belong to a new gesture, even if no pointer cancellation arrived.
+<<<<
+C.onpointercancel=C.onlostpointercapture=()=>finger=null
+C.onpointerup=e=>{
+====
+function cancelFinger(e){if(finger?.[0]===e.pointerId)finger=null}
+C.onlostpointercapture=cancelFinger
+addEventListener('pointercancel',cancelFinger)
+addEventListener('resize',()=>{finger=null})
+addEventListener('blur',()=>{finger=null})
+function liftFinger(e){
+>>>>
+
+Handle a release beyond the paper if pointer capture fails. A dialog opened with a second finger owns the screen.
+<<<<
+ if(abs(dx)>40&&abs(dx)>1.35*abs(dy))move(dx<0?1:-1)
+}
+====
+ if(!G.reading()&&abs(dx)>40&&abs(dx)>1.35*abs(dy))move(dx<0?1:-1)
+}
+addEventListener('pointerup',liftFinger)
+>>>>
+
+An interrupted fold resumes silently after a lock. Offer the remaining sound on the next deliberate tap and clear any unfinished swipe.
+<<<<
+ away=true;cancelAnimationFrame(raf);hush();stopVoice();job?.abort()
+====
+ away=true;finger=null;cancelAnimationFrame(raf)
+ if(ac&&!muted){muted=retry=true;soundLabel()}
+ hush();stopVoice();job?.abort()
+>>>>
+
+Turning a page currently synthesizes sixteen seconds of audio on the main thread for half a second of paper. Keep one reusable buffer. Only the number of turns changes the score.
+<<<<
+let ac,muted=true,retry=false
+====
+let ac,muted=true,retry=false,effects
+>>>>
+
+Reuse the sound across AudioContexts and keep the onended check tied to the context that started it.
+<<<<
+s.buffer=score(book,q);s.connect(q.destination);
+====
+let turns=max(1,min(3,book[6].length))
+  if(effects?.turns!==turns)effects={turns,buffer:score(book,q)}
+  s.buffer=effects.buffer;s.connect(q.destination);
+>>>>
+
+An in-app browser can suspend a context after the initial watchdog has passed. Distinguish that from the initial wait for a tap to take effect.
+<<<<
+q.onstatechange=()=>{if(['interrupted','closed'].includes(q.state))fail()}
+====
+let started=q.state==='running'
+  q.onstatechange=()=>{
+   if(q.state==='running')started=true
+   else if(started||q.state!=='suspended')fail()
+  }
+>>>>
+
+Opening two replies in two different in-app browsers creates two separate books. Give the family a route that also works with storage blocked.
+<<<<
+collect open each reply here or paste its link. the same line only goes in once. up to sixteen lines.|abre aquí cada respuesta o pega su enlace. cada línea entra una sola vez. caben dieciséis.
+====
+collect in this tab, paste each reply link in turn. you can add a book link too. each line goes in once. sixteen fit.|pega aquí los enlaces de respuesta, uno por uno. también puedes añadir el de otro ejemplar del libro. cada línea cuenta una vez. caben dieciséis.
+>>>>
+
+An open tab cannot collect anything by itself. Tell the maker where to bring the links.
+<<<<
+startTemp keep the cover here to collect replies in this browser, or leave this tab open.|guarda la portada aquí para juntar las respuestas en este navegador o deja la pestaña abierta.
+====
+startTemp to collect replies, save the cover here or keep this tab open and paste each link under “put links together.”|guarda la portada aquí o deja abierta esta pestaña y pega cada respuesta en «unir enlaces».
+>>>>
+
+An unsaved copy may already need several links. Be explicit about reloading and give the exact way to take a copy.
+<<<<
+temp this copy is in this tab. keep the book link before you leave.|esta copia está en esta pestaña. guarda el enlace del libro antes de salir.
+====
+temp this copy is only in this tab. before reloading or leaving, use “send it” and keep every part.|esta copia solo está en esta pestaña. antes de recargar o salir, toca «enviar» y guarda todas las partes.
+>>>>
+
+A relative with the second link may have the first somewhere else. Spell out the order of operations.
+<<<<
+notFound open this link where you kept the book, or start with this line and paste the other links here.|abre el enlace donde guardaste el libro o empieza con esta línea y pega aquí los demás enlaces.
+====
+notFound if your book is open elsewhere, paste this link there under “put links together.” or start here and paste the other replies.|si tienes el libro abierto en otra parte, pega este enlace allí, en «unir enlaces». también puedes empezar aquí y pegar las demás respuestas.
+>>>>
+
+Name the scope of consent. Saving a cover also saves the replies that are added to it later.
+<<<<
+kept saved in this browser. keep a book link too, in case the browser forgets.|se guardó en este navegador. guarda también un enlace por si se borran los datos.
+====
+kept saved in this browser. lines you add here will be saved too. keep a link to the book as a backup.|guardado en este navegador. también se guardarán las líneas que añadas aquí. guarda el enlace del libro por si acaso.
+>>>>
+
+Ask before the first persistent write, including when the cover has no lines yet.
+<<<<
+keep keep in this browser|guardar aquí
+====
+keep save here with future replies|guardar aquí con respuestas
+combineSaved combine with saved copy|unir con la copia local
+count {n} of 16 lines|{n} de 16 líneas
+>>>>
+
+Keep a reference to the last assembled book in this tab. Opening a reply must never itself count as accepting it.
+<<<<
+function saved(x){
+====
+let working,tracking=false
+function saved(x){
+>>>>
+
+When a second reply changes the fragment in the same tab, look for the first accepted line in memory before starting over.
+<<<<
+ let old=saved(x)
+ book=old||copy(x,BOOK,[])
+====
+ let old=working&&same(working,x)?working:saved(x)
+ book=old||copy(x,BOOK,[])
+>>>>
+
+Two tabs can read the same cover and overwrite each other. Serialize the read, union and write per book, reread inside the lock, and ignore a request whose screen has gone away.
+<<<<
+function merge(y,save=false){
+ let old=saved(book),x=old?union(book,old):book
+ if(typeof x!=='string')x=union(x,y)
+ if(typeof x==='string')return error(x)
+ let msg=x[6].length===book[6].length?'same':'added'
+ book=x
+ if(old||save)msg=keep(x)?(save?'kept':msg):'blocked'
+ desk(msg);return true
+}
+====
+function merge(y,save=false){
+ let id=turn
+ function commit(){
+  if(turn!==id)return
+  let old=saved(book)
+  let x=old?union(old,book):book
+  if(typeof x!=='string')x=union(x,y)
+  if(typeof x==='string')return error(x)
+  let msg=x[6].length===book[6].length?'same':'added'
+  book=x
+  if(old||save)msg=(sameRows(old,x)||keep(x))?(save?'kept':msg):'blocked'
+  desk(msg)
+ }
+ if(!navigator.locks?.request)return commit()
+ return navigator.locks.request(prefix+book[2],commit).catch(()=>{
+  if(turn===id)error('blocked')
+ })
+}
+function sameRows(a,b){
+ return !!a&&Array.isArray(b)&&same(a,b)&&JSON.stringify(a[6])===JSON.stringify(b[6])
+}
+function reconcile(){
+ if(away||job||mode!=='desk'||!tracking)return
+ let x=saved(book)
+ if(!x){tracking=false;desk();return}
+ if(sameRows(x,book))return
+ let joined=union(x,book)
+ if(typeof joined==='string')return error(joined)
+ if(!sameRows(x,joined))return merge(book)
+ book=x;desk('added')
+}
+addEventListener('storage',e=>{
+ if(e.key===null||e.key===prefix+book[2])reconcile()
+})
+>>>>
+
+Refresh an already saved copy after reading or answering. Never silently add the contents of a different book link just because it was opened.
+<<<<
+ let x=book,used=x[6].length,stored=saved(x)
+ page('desk',L('for',{name:iso(x[3])}),'entry')
+====
+ let stored=saved(book)
+ if(tracking&&working===book&&stored&&sameRows(stored,union(stored,book)))book=stored
+ let x=working=book,used=x[6].length
+ tracking=sameRows(stored,x)
+ page('desk',L('for',{name:iso(x[3])}),'entry')
+ hint(W,L('count',{n:used}))
+>>>>
+
+A book link can contain fewer lines than the copy on this phone. Label the operation that brings them together and preserve both if sixteen would be exceeded.
+<<<<
+ let sameRows=stored&&JSON.stringify(stored[6])===JSON.stringify(x[6])
+ hint(D,L(sameRows?'kept':used?'temp':'startTemp'))
+ let r2=row(D)
+ if(!sameRows)btn(r2,'keep',()=>merge(x,true))
+====
+ if(msg!=='blocked'&&msg!=='kept')hint(D,L(tracking?'kept':used?'temp':'startTemp'))
+ let r2=row(D)
+ if(!tracking)btn(r2,stored?'combineSaved':'keep',()=>merge(x,true),'keep')
+>>>>
+
+Forget and add must take the same lock. This keeps a pending save from undoing a later request to forget the book.
+<<<<
+ if(confirm(L('sure')))try{localStorage.removeItem(prefix+x[2]);desk()}catch{error('blocked')}
+====
+ if(!confirm(L('sure')))return
+  let id=turn
+  function remove(){
+   if(id!==turn)return
+   try{localStorage.removeItem(prefix+x[2]);tracking=false;desk()}catch{error('blocked')}
+  }
+  if(navigator.locks?.request)navigator.locks.request(prefix+x[2],remove).catch(()=>{if(id===turn)error('blocked')})
+  else remove()
+>>>>
+
+On a restored page the URL can be unchanged while another tab has saved a reply. Check the shelf before offering the old send button.
+<<<<
+ away=false;navigate()
+====
+ away=false;navigate();reconcile()
+>>>>
+
+A reply that arrived while filming should retire the stale film once encoding stops.
+<<<<
+F.textContent=L(file?'save':prepared?'tap':'film');refresh()
+====
+F.textContent=L(file?'save':prepared?'tap':'film');reconcile();refresh()
+>>>>
+
+A trip to the shelf currently strands an unsaved draft. Return to its desk if that is where the reader came from.
+<<<<
+function shelf(){
+ page('shelf',L('shelf'))
+====
+function shelf(){
+ let back=mode==='desk'?()=>desk():homePage
+ page('shelf',L('shelf'))
+>>>>
+
+Use that return route on an empty shelf too.
+<<<<
+btn(row(W),'back',homePage)
+}
+function desk
+====
+btn(row(W),'back',back)
+}
+function desk
+>>>>
+
+Clear the temporary working copy when someone deliberately starts over.
+<<<<
+lang=home;book=demo;page('home',L('title'),'front')
+====
+working=null;tracking=false;lang=home;book=demo;page('home',L('title'),'front')
+>>>>
+
+The Letter and A4 sheets both pair 1 with 2, 3 with 4, 5 with 6 and 7 with 8. Keep the reversed, rotated top row and use one order for print and the diagrams.
+<<<<
+for(let [i,n] of [5,4,3,2,6,7,8,1].entries()){
+====
+for(let [i,n] of order.entries()){
+>>>>
+
+A Letter panel is slightly narrower than the drawn page and an A4 panel is wider. Center the artwork at its own aspect ratio while leaving the folds and slit at exact fractions of the sheet.
+<<<<
+#sheet canvas{display:block;position:absolute;width:25%;height:50%}
+====
+#sheet canvas{display:block;position:absolute;width:25%;height:50%;object-fit:contain}
+>>>>
+
+A mixed Arabic and Korean name touched the leaves on the cover. Move the stems toward the frame and fit the name in the clear space between them.
+<<<<
+sprig(152,858,1.18,.23)
+====
+sprig(198,858,.86,.12)
+>>>>
+
+A long name squeezed into one line loses its letter shapes. Allow two lines under the bookbinder, with room above the date.
+<<<<
+text(x[3],360,814,68,394,red,1);text(date(x),360,899,33,430,ink)
+====
+fitText(x[3],360,812,332,119,68,1,red);text(date(x),360,908,33,430,ink)
+>>>>
+
+A decimal font size such as 36.08 can step past 20 and trigger the cramped fallback before ever trying 20. Measure the actual writing direction during wrapping too.
+<<<<
+let low=min(n,20);for(;n>=low;n--){
+====
+c.direction=dir;n=floor(n)
+ let low=min(n,20);for(;n>=low;n--){
+>>>>
+
+Eight 1080 × 1620 canvases take about 53 MiB before the browser builds the print job. These panels still exceed 275 pixels per inch at 810 × 1215 on both sheets.
+<<<<
+let a=make(1080,1620,()=>{
+   c.scale(1.5,1.5)
+====
+let a=make(810,1215,()=>{
+   c.scale(1.125,1.125)
+>>>>
+
+Waiting for a stalled font can lose the print gesture. Build the sheet synchronously, support the browser’s Print command from the reader and prevent two taps from allocating two sheets.
+<<<<
+async function printNow(){
+ let x=book,id=turn
+ hush();await fonts
+ if(id!==turn||job||away)return
+ sheet(x);window.print()
+}
+====
+function preparePrint(){
+ if(!job&&!away&&(mode==='reader'||mode==='desk'&&book[6].length)&&!$('#sheet').childElementCount){
+  stopVoice();hush();sheet(book)
+ }
+}
+addEventListener('beforeprint',preparePrint)
+function printNow(){
+ if(job||away||$('#sheet').childElementCount)return
+ try{preparePrint();window.print()}catch{unprint();error('printFailed')}
+}
+>>>>
+
+A browser inside a messaging app may have no print function. Leave the book usable and name a way to print it.
+<<<<
+paper print one sheet|imprimir
+====
+paper print one sheet|imprimir
+printFailed open the book in your browser to print it.|abre el libro en tu navegador para imprimirlo.
+>>>>
+
+The drawings show the printed face throughout. Anchor the sheet by its cover, name the folded edge to cut, and give the person holding the cross a way to check the last fold.
+<<<<
+f1 lay it wide, print down. bring the long edges together. crease and open.|pon la hoja a lo ancho, con el texto abajo. junta los lados largos. marca y abre.
+f2 bring the short edges together. crease and open.|junta los lados cortos. marca y abre.
+f3 fold both short edges to the center crease. press and open. you have eight panels.|lleva los dos lados cortos al doblez central. marca y abre. quedan ocho partes.
+f4 fold the short edges together again, print out. cut from the folded edge along the dots to the first crease. unfold.|vuelve a juntar los lados cortos con el texto afuera. corta desde el doblez por los puntos hasta la primera marca. abre.
+f5 fold the long edges together, print out. hold the ends and push toward the middle. the slit opens into a diamond, then a cross.|junta los lados largos con el texto afuera. acerca los extremos. el corte se abre en rombo y luego en cruz.
+f6 find the cover. wrap the other leaves inside it and the blank back page. press the spine flat.|busca la portada. encierra las demás hojas entre la portada y la última página en blanco. aplana el lomo.
+====
+f1 put the printed side up, with the cover at bottom right. fold the top half behind the bottom half. crease and open.|pon la hoja con lo impreso hacia arriba y la portada abajo a la derecha. dobla la mitad de arriba hacia atrás. marca el doblez y abre.
+f2 fold the left half behind the right. crease and open.|dobla la mitad izquierda por detrás de la derecha. marca y abre.
+f3 fold each short edge back to the middle crease. press and open. count eight panels.|dobla hacia atrás los lados cortos hasta el doblez del centro. marca y abre. cuenta ocho rectángulos.
+f4 fold the left half behind the right. keep it folded. from the folded edge, cut both layers along the dots. stop at the first crease. open the sheet.|dobla la mitad izquierda por detrás de la derecha. sin abrir la hoja, desde el borde doblado, corta las dos capas por los puntos hasta el primer doblez. abre la hoja.
+f5 fold the top half behind the bottom. stand the strip up, fold on top, cover on your right. push the ends together. the slit opens into a diamond, then a cross.|dobla la mitad de arriba hacia atrás. pon la tira de pie, con el doblez arriba y la portada a tu derecha. junta los extremos. el corte forma un rombo y luego una cruz.
+f6 hold the cover still. fold pages 3 and 4 behind it, then 5 and 6, then 7 and 8. press the spine. open the cover. pages 2 and 3 face each other.|sujeta la portada. dobla detrás la hoja del 3 y el 4, luego la del 5 y el 6 y al final la del 7 y el 8. aplana el lomo. al abrir, el 2 y el 3 quedan frente a frente.
+>>>>
+
+The sheet snaps shut when the stand-up step begins before the long fold is finished. Finish each motion before starting the next.
+<<<<
+let stand=ease(5.13,.68),push=ease(5.58,1.01)
+====
+let stand=ease(5.32,.49),push=ease(5.81,.84)
+>>>>
+
+Just before the diamond opens, the four-panel strip grows to 528 units on a 480-unit canvas. Let the zoom follow the shortening strip.
+<<<<
+let s=1+.32*stand+.55*wrap
+====
+let s=1+.32*push+.55*wrap
+>>>>
+
+The sixth diagram catches several leaves in midair. Show where the cover ends up, with the spine on the left.
+<<<<
+paperModel([.05,1.24,2.35,3.87,6.12,7.61][j],null)
+====
+paperModel([.05,1.24,2.35,3.87,6.23,7.94][j],null)
+>>>>
+
+The person who receives the finished book can print it but has no folding directions beside Print.
+<<<<
+  btn(b,'paper',printNow)
+  if(back!==desk)
+====
+  btn(b,'paper',printNow);btn(b,'fold',guide,'how')
+  if(back!==desk)
+>>>>
+
+A second request for the guide should put keyboard focus back at its heading.
+<<<<
+if($('#fold'))return $('#fold').scrollIntoView()
+====
+if($('#fold'))return $('#fold h2').focus()
+>>>>
+
+The instructions are far too long to announce once a second. Offer a way to stop and follow six still pictures at the reader’s pace.
+<<<<
+let b=add(W,'p',L('f1'),'caption');b.setAttribute('role','status')
+====
+add(W,'p',L('f1'),'caption')
+ btn(row(W),'fold',()=>{read(1,book===demo?homePage:desk);guide()},'directions')
+>>>>
+
+Changing the motion setting midway through the sample currently opens the real binder’s table for a dummy book. Preserve the return path and show the still directions.
+<<<<
+calm.onchange=()=>{if(mode==='binding'&&calm.matches)read(1,desk);else refresh()}
+====
+calm.onchange=()=>{
+ if(mode==='binding'&&calm.matches){read(1,book===demo?homePage:desk);guide()}
+ else refresh()
+}
+>>>>
+
+A new stepchild might already be reading the cover. Leave room for someone who likes being read to as well.
+<<<<
+intro one line from each of us. one sheet of paper. a little book for you to read someday.|una línea de cada quien. una hoja de papel. un librito para cuando aprendas a leer.
+====
+intro one line from each of us. one sheet of paper. a little book to read together.|una línea de cada quien. una hoja de papel. un librito para leer tú y yo.
+>>>>
+
+A family can have several beginnings. Let them pick the day this particular book is about.
+<<<<
+date the day you got here|el día que llegaste
+====
+date a day to put on the cover|una fecha para la portada
+>>>>
+
+Leave the circle of contributors up to the maker. A friend far away can answer too.
+<<<<
+invite invite the family|invitar
+inviteNote share this with your family. it carries just the name and day. ask them to send their lines back to you.|compártelo en familia. solo lleva el nombre y la fecha. pide que te devuelvan sus líneas.
+====
+invite invite someone|invitar
+inviteNote this link shows the name and date. send it to someone you’d like a line from, even if they were far away. ask them to send their link back to you.|este enlace muestra el nombre y la fecha. mándaselo a quien quieras invitar, aunque estuviera lejos. pídele que te mande el enlace con su respuesta.
+>>>>
+
+Give a shy contributor an example short enough to believe, with no demand for an account of the day.
+<<<<
+prompt one small thing you remember, or one thing for later. pick whichever feels right.|un recuerdo chiquito o algo para después. elige lo que te nazca contar.
+====
+prompt “a yellow sock” is a whole answer. you can pick something for later, too.|«un calcetín amarillo» ya es una respuesta. también puedes elegir algo para después.
+>>>>
+
+A signature needn’t predict a relationship or what a child will eventually call somebody. Mention who can read it before they type.
+<<<<
+sign what they’ll call you · 16 letters|cómo te dirá · 16 letras
+signNote a first name or a nickname is plenty. your words and signature will go in the book.|basta un nombre o un apodo. tu línea y tu firma irán en el libro.
+====
+sign how you’d like to sign · 16 letters|tu firma · 16 letras
+signNote a first name or nickname is enough. anyone with your reply link or the book can read your line and signature.|basta tu nombre o apodo. quien tenga el enlace de tu respuesta o el libro podrá leer tu línea y tu firma.
+>>>>
+
+The next screen is a chance to change a line. “Ver mi hoja” suggests a whole page of one’s own.
+<<<<
+set set my line|ver mi hoja
+====
+set preview my line|ver mi línea
+>>>>
+
+The sample baker is still up at dawn, yet the Spanish question specifies afternoon. Breakfast can come after the news, and the first person told might be across the table.
+<<<<
+q0 What did you have for breakfast that day?|¿Qué desayunaste antes de saberlo?
+q1 What was the sky doing?|¿De qué color se puso el cielo esa tarde?
+q2 Where were you standing when you heard?|¿En qué parte de la casa o de la calle te llegó la noticia?
+q3 What did you say out loud?|¿Qué fue lo primero que te salió decir?
+q4 Who did you tell first?|¿A quién le marcaste antes que a nadie?
+====
+q0 What did you have for breakfast that day?|¿Qué desayunaste ese día?
+q1 What was the sky doing?|¿Qué hacía el cielo?
+q2 Where were you when you heard?|¿Dónde estabas cuando te enteraste?
+q3 What did you say out loud?|¿Qué te salió decir en voz alta?
+q4 Who did you tell first?|¿A quién se lo contaste primero?
+>>>>
+
+Keep the mismatched shoes in the Spanish sample without requiring a moment of big news.
+<<<<
+q7 What shoes were you wearing?|¿Con qué zapatos te agarró la noticia?
+====
+q7 What shoes were you wearing?|¿Qué zapatos llevabas puestos?
+>>>>
+
+The grass whistle is wonderful even when someone else knows the trick.
+<<<<
+q11 What can you teach me that only you know how to do?|¿Qué truco de los tuyos me vas a enseñar?
+====
+q11 What’s a little trick you could teach me?|¿Qué truco de los tuyos podrías enseñarme?
+>>>>
+
+A child might get shown a constellation or how to fold a napkin. The Spanish needn’t limit the answer to the neighborhood.
+<<<<
+q13 What do you want to show me first?|¿Qué rincón de tu barrio quieres enseñarme?
+====
+q13 What would you like to show me first?|¿Qué te gustaría enseñarme primero?
+>>>>
+
+A view from a seat leaves no place for somebody who walked.
+<<<<
+q18 How did you get where you were going?|¿Qué se veía desde tu asiento en el camino?
+====
+q18 How did you get where you were going?|¿Cómo llegaste a donde ibas?
+>>>>
+
+Keep the unfinished crossword or the single painted nail. The reason it was left that way can stay private.
+<<<<
+q23 What did you leave half done?|¿Qué dejaste a medias por ir a contar la noticia?
+====
+q23 What did you leave half done?|¿Qué dejaste a medias?
+>>>>
+
+An umbrella is a possibility. Rain needn’t be a fact.
+<<<<
+q27 Did you need a coat that day?|¿Saliste con paraguas o te agarró la lluvia?
+====
+q27 Did you need a coat that day?|¿Hizo falta llevar abrigo o paraguas?
+>>>>
+
+An invitation to name a story is easier than a promise to be there to tell it.
+<<<<
+q28 What story would you like to read to me?|¿Cuál es el primer cuento que me vas a contar?
+====
+q28 What story would you like to read to me?|¿Qué cuento te gustaría leerme?
+>>>>
+
+Someone whose best dish comes from the back of the box has a perfectly good answer.
+<<<<
+q35 What’s the first thing we’ll cook together?|¿Qué me vas a enseñar a preparar sin receta?
+====
+q35 What would you like us to cook together?|¿Qué te gustaría cocinar conmigo?
+>>>>
+
+Give the quieter questions their own numbers. An older answer about a long wait, tears or a private message must still sit under the question its author chose.
+<<<<
+q39 What would you like us to make together?|¿Qué vamos a hacer con las manos tú y yo?
+====
+q39 What would you like us to make together?|¿Qué te gustaría que hiciéramos tú y yo con las manos?
+q40 What would you name a dog with one white sock?|¿Qué nombre le pondrías a un perro con un solo calcetín blanco?
+q41 What would you tie a red ribbon around?|¿A qué le pondrías un moño rojo?
+q42 What smells good when you lift the lid?|¿Qué huele rico en cuanto destapas la olla?
+q43 What’s the best thing to do with a puddle?|¿Qué se puede hacer con un buen charco?
+q44 What do you like to do before the rest of the house wakes up?|¿Qué te gusta hacer cuando la casa aún duerme?
+q45 What song could you hum for me?|¿Qué canción me podrías tararear?
+q46 What would you tuck inside this book for me?|¿Qué me dejarías entre las páginas de este libro?
+q47 What would you pack for a picnic for two?|¿Qué llevarías a un día de campo para dos?
+q48 What shape was your favorite bread?|¿Qué forma tenía tu pan favorito?
+q49 What’s one sound you remember from that day?|¿Qué sonido recuerdas de ese día?
+>>>>
+
+Reuse the little printing blocks for the replacement questions. Keep the old blocks available for existing replies.
+<<<<
+function valid(x){
+====
+const renew=new Map([6,9,14,15,22,26,32,37,8,33].map((q,i)=>[q,40+i]))
+motifs.push('dog','knot','pot','drop','clock','radio','envelope','bag','loaf','bell')
+const later=new Set([11,12,13,28,35,39,40,41,42,43,44,45,46,47])
+function valid(x){
+>>>>
+
+Validate the new question numbers against the actual list. Reject any index with no illustration.
+<<<<
+int(t[0],40)&&word(t[1],16)
+====
+int(t[0],motifs.length)&&word(t[1],16)
+>>>>
+
+A fixed invitation could deal three questions about a day somebody missed. Deal thirteen different trios with one question for later in each, then use the fortieth card before any repeats.
+<<<<
+ return a
+}
+function trio(x,n){
+ let d=deck(x)
+ // Use all forty before repeating any. Then take one from each of eight different trios.
+ return d.concat([0,3,6,9,12,15,18,21].map(i=>d[i])).slice(n*3-3,n*3)
+====
+ return a.map(i=>renew.get(i)??i)
+}
+function trio(x,n){
+ let all=deck(x),future=all.filter(i=>later.has(i)),past=all.filter(i=>!later.has(i))
+ let d=[]
+ for(let j=0;j<13;j++)d.push(past[2*j],past[2*j+1],future[j])
+ d.push(future[13],past[0],past[2],past[4],past[6],future[4],past[10],past[12],future[7])
+ return d.slice(n*3-3,n*3)
+>>>>
+
+Use the same promise for the common link and for “three different questions.” Avoid the last three and favor questions that haven’t been answered in this copy.
+<<<<
+function questions(x,mine=false,hand=null,entry={}){
+====
+function drawThree(x,avoid=[]){
+ let pool=deck(x).filter(i=>!avoid.includes(i))
+ function take(test){
+  let a=pool.filter(test),fresh=a.filter(i=>!x[6].some(t=>(renew.get(t[0])??t[0])===i))
+  if(fresh.length)a=fresh
+  let j=a[rng(a.length)]
+  pool.splice(pool.indexOf(j),1)
+  return j
+ }
+ return [take(i=>!later.has(i)),take(()=>true),take(i=>later.has(i))]
+}
+function questions(x,mine=false,hand=null,entry={}){
+>>>>
+
+Preserve the exact hand when going back to edit, including a hand requested with the common link.
+<<<<
+ let cards=deck(x),a=hand||(x[5]>0&&x[5]<=16?trio(x,x[5]):[])
+ if(!a.length){
+  let unused=cards.filter(i=>!x[6].some(t=>t[0]===i))
+  while(a.length<3)a.push(unused.splice(rng(unused.length),1)[0])
+ }
+====
+ let a=hand||(x[5]>0&&x[5]<=16?trio(x,x[5]):drawThree(x))
+>>>>
+
+Keep the typed draft while exchanging the three questions.
+<<<<
+  let rest=deck(x).filter(j=>!a.includes(j)),next=[]
+  while(next.length<3)next.push(rest.splice(rng(rest.length),1)[0])
+  questions(x,mine,next,entry)
+====
+  questions(x,mine,drawThree(x,a),entry)
+>>>>
+
+The link preview is also used for a reply and a finished book. Let the sky do the inviting without saying anyone is waiting for a contribution.
+<<<<
+What was the sky doing? A little book is waiting for your line.|¿De qué color era el cielo? Hay un librito que espera tu línea.
+====
+What was the sky doing? One line each, a little book together.|¿Qué hacía el cielo? Una línea de cada quien y un librito entre todos.
+>>>>
+
+Chromium can run the next animation frame before delivering the reduced-motion change event. Take the same route to the diagrams whichever arrives first.
+<<<<
+if(done||calm.matches)return read(1,book===demo?homePage:desk)
+====
+if(calm.matches){read(1,book===demo?homePage:desk);guide();return}
+   if(done)return read(1,book===demo?homePage:desk)
+>>>>
+
+The reader currently hides the actual paragraphs from assistive technology and puts the whole page into one image name. Keep the individual questions, answers and signatures navigable.
+<<<<
+let tx=add(D,'div','','reading');tx.setAttribute('aria-hidden','true')
+====
+let tx=add(D,'div','','reading');tx.setAttribute('role','region')
+>>>>
+
+Restore the illustration description after leaving the reader and hide the repeating illustration on the answer form.
+<<<<
+$('#tools').hidden=true;$('#spread').className=shape
+====
+$('#tools').hidden=true;$('#spread').className=shape
+ C.setAttribute('aria-hidden',String(m==='answer'||m==='reader'))
+>>>>
+
+A screen reader needs the name, date and blank pages in the same place as the answers. Keep the visual cover unduplicated.
+<<<<
+if(shown>1&&shown<8)for(let t of groups(book)[shown-2])quote(w,t)
+====
+w.setAttribute('aria-label',L('page',{n:shown}))
+ let entries=shown>1&&shown<8?groups(book)[shown-2]:null
+ if(entries?.length){for(let t of entries)quote(w,t)}
+ else{let b=add(w,'p',pageWords(book,shown));b.dir='auto';b.className='sr'}
+>>>>
+
+After a page turn, isolate the signature from the preceding Arabic or Hebrew reply in the live region. Keep speech synthesis free of formatting characters.
+<<<<
+set('#voice',L('page',{n:shown})+'. '+pageWords(book,shown))
+====
+set('#voice',L('page',{n:shown})+'. '+pageWords(book,shown).split('\n').map(iso).join('\n'))
+>>>>
+
+The sample, shared books and enlarged copy can contain several writing directions. Give each paragraph its own base direction and keep the close button reachable when text doubles.
+<<<<
+#reading{margin:14px auto 0;max-width:35ch}
+====
+#reading{margin:14px auto 0;max-width:35ch}
+#reading p,#giftWords{unicode-bidi:plaintext}
+#bigger[open] button{font-size:1rem;position:sticky;bottom:0}
+#questions span{min-width:0}
+@media(max-width:360px){
+ #questions button{flex-wrap:wrap}
+ #questions span{flex:1 1 10rem}
+}
+>>>>
+
+Clear a validation message when its own field changes. Editing a signature should leave an unanswered question marked.
+<<<<
+ b.oninput=()=>{b.removeAttribute('aria-invalid');set('#error','');clearShare()}
+====
+ b.oninput=()=>{
+  if(b.hasAttribute('aria-invalid')){
+   b.removeAttribute('aria-invalid');b.removeAttribute('aria-describedby');set('#error','')
+  }
+  clearShare()
+ }
+>>>>
+
+Move the alert to its current owner before focusing the field. Otherwise two fields can point to the same message.
+<<<<
+let out=$('#error');out.textContent=L(k)
+====
+for(let field of W.querySelectorAll('[aria-describedby="error"]')){
+  field.removeAttribute('aria-describedby');field.removeAttribute('aria-invalid')
+ }
+ let out=$('#error');out.textContent=L(k)
+>>>>
+
+A long form can have its active field taller than the area above a landscape keyboard. Repeated centering fights the caret when typing. Leave an already visible part in place.
+<<<<
+if(r.top<v.offsetTop+10||r.bottom>v.offsetTop+v.height-10)b.scrollIntoView({block:'center'})
+====
+if(v.scale>1.05)return
+  if(r.height>=v.height-20&&r.top<v.offsetTop+v.height&&r.bottom>v.offsetTop)return
+  if(r.top<v.offsetTop+10||r.bottom>v.offsetTop+v.height-10)b.scrollIntoView({block:'center'})
+>>>>
+
+A stalled video module leaves “one moment” on every tap even when the browser has a working recorder. Let the independent encoders try after a bounded wait.
+<<<<
+let plan
+import('/weightless/movie.js')
+====
+let plan
+setTimeout(()=>{if(plan===undefined)plan=null},5000)
+import('/weightless/movie.js')
+>>>>
+
+The progress button can sit at zero forever on a slow font. Bound that wait for export and keep the normal late redraw for the page.
+<<<<
+;[sound]=await Promise.all([score(x),fonts])
+====
+;[sound]=await Promise.all([score(x),Promise.race([fonts,new Promise(r=>setTimeout(r,2200))])])
+>>>>
+
+Canceling a WebM export while flush is pending should release both hardware encoders immediately.
+<<<<
+  audio=encoder(AudioEncoder,a,2);video=encoder(VideoEncoder,v,1)
+  let pcm=sound.getChannelData(0)
+====
+  audio=encoder(AudioEncoder,a,2);video=encoder(VideoEncoder,v,1)
+  signal.addEventListener('abort',closeEncoders,{once:true})
+  let pcm=sound.getChannelData(0)
+>>>>
+
+Use the same cleanup on cancellation and completion, including a failure while configuring the second encoder.
+<<<<
+ }finally{
+  for(let q of [audio,video])if(q&&q.state!=='closed')q.close()
+  canvas.width=canvas.height=0
+ }
+====
+ }finally{
+  signal.removeEventListener('abort',closeEncoders);closeEncoders()
+  canvas.width=canvas.height=0
+ }
+ function closeEncoders(){
+  for(let q of [audio,video])if(q&&q.state!=='closed')q.close()
+ }
+>>>>
+
+A browser may omit encoder metadata after the first audio packet. A missing optional object should never strand the cancel button.
+<<<<
+head??=m.decoderConfig?.description
+====
+head??=m?.decoderConfig?.description
+>>>>
+
+A WebM header has a size even with no video frames. Count actual picture packets before reporting success.
+<<<<
+let canvas=el('canvas'),frames=[],err,video,audio,head,first
+====
+let canvas=el('canvas'),frames=[],err,video,audio,head,first,pictures=0
+>>>>
+
+Only count pictures inside the sixteen-second time window.
+<<<<
+if(t>=seconds*1000)return
+   let data=
+====
+if(t>=seconds*1000)return
+   if(i===1)pictures++
+   let data=
+>>>>
+
+If the encoder omitted a picture or never delivered audio, try the recorder while it still has a running context.
+<<<<
+await video.flush();check()
+  let ebml=
+====
+await video.flush();check()
+  if(pictures!==seconds*30||first===undefined)throw 0
+  let ebml=
+>>>>
+
+A browser that refuses storage will never collect replies by itself. Tell the maker how to keep going with the open tab.
+<<<<
+blocked this browser couldn’t save the book. keep the link and leave this tab open for replies.|este navegador no pudo guardar el libro. guarda el enlace y deja la pestaña abierta para recibir respuestas.
+====
+blocked this browser couldn’t save the book. leave this tab open and paste replies here. keep a copy of every link.|este navegador no pudo guardar el libro. deja abierta esta pestaña y pega aquí las respuestas. guarda cada enlace.
+>>>>
+
+Give the Spanish breakfast the same small lapse of attention. It tells the child more than the menu does.
+<<<<
+s6 two pieces of toast. i buttered the same one twice.|pan dulce. guardé la parte de en medio para el final.
+====
+s6 two pieces of toast. i buttered the same one twice.|dos rebanadas de pan. le puse mantequilla dos veces a la misma.
+>>>>
+
+The stork is visible at his bench, but the folding sheet moves by itself. Name the thing the reader is about to see.
+<<<<
+bind watch him fold it|ver cómo dobla
+====
+bind watch the sheet fold|ver los dobleces
+>>>>
+
+Keep the separate Spanish introduction open to a child of any age.
+<<<<
+a stork in half-glasses sets a line of type. a thimble on one feather, a bone folder in the other wing.|una cigüeña con lentes de media luna arma una línea de texto. lleva un dedal en una pluma y una plegadera en la otra ala.
+one line from each of us. one sheet of paper. a little book for you to read someday.|una línea de cada quien. una hoja de papel. un librito para cuando aprendas a leer.
+start a book|crear libro
+====
+a stork in half-glasses sets a line of type. a thimble on one feather, a bone folder in the other wing.|una cigüeña con lentes de media luna arma una línea de texto. lleva un dedal en una pluma y una plegadera en la otra ala.
+one line from each of us. one sheet of paper. a little book to read together.|una línea de cada quien. una hoja de papel. un librito para leer tú y yo.
+start a book|crear libro
+>>>>
+
+Keep the cover date label consistent in the translation file.
+<<<<
+no last names or addresses, please. anyone with a link can read what’s in it.|sin apellidos ni direcciones. cualquiera con el enlace puede leer lo que lleva.
+the day you got here|el día que llegaste
+make the cover|hacer portada
+====
+no last names or addresses, please. anyone with a link can read what’s in it.|sin apellidos ni direcciones. cualquiera con el enlace puede leer lo que lleva.
+a day to put on the cover|una fecha para la portada
+make the cover|hacer portada
+>>>>
+
+Use the same invitations for friends and family in the standalone copy.
+<<<<
+{name} · {date}|{name} · {date}
+invite the family|invitar
+share this with your family. it carries just the name and day. ask them to send their lines back to you.|compártelo en familia. solo lleva el nombre y la fecha. pide que te devuelvan sus líneas.
+another hand of three|otro trío
+====
+{name} · {date}|{name} · {date}
+invite someone|invitar
+this link shows the name and date. send it to someone you’d like a line from, even if they were far away. ask them to send their link back to you.|este enlace muestra el nombre y la fecha. mándaselo a quien quieras invitar, aunque estuviera lejos. pídele que te mande el enlace con su respuesta.
+another hand of three|otro trío
+>>>>
+
+Carry the one-tab instructions into the separate Spanish copy.
+<<<<
+put links together|unir enlaces
+open each reply here or paste its link. the same line only goes in once. up to sixteen lines.|abre aquí cada respuesta o pega su enlace. cada línea entra una sola vez. caben dieciséis.
+paste a reply or book link|pega un enlace de respuesta o de libro
+====
+put links together|unir enlaces
+in this tab, paste each reply link in turn. you can add a book link too. each line goes in once. sixteen fit.|pega aquí los enlaces de respuesta, uno por uno. también puedes añadir el de otro ejemplar del libro. cada línea cuenta una vez. caben dieciséis.
+paste a reply or book link|pega un enlace de respuesta o de libro
+>>>>
+
+Keep the consent and recovery notes together in both lists.
+<<<<
+that would make more than sixteen. the book is unchanged.|pasarían de dieciséis. el libro sigue igual.
+keep in this browser|guardar aquí
+saved in this browser. keep a book link too, in case the browser forgets.|se guardó en este navegador. guarda también un enlace por si se borran los datos.
+keep the cover here to collect replies in this browser, or leave this tab open.|guarda la portada aquí para juntar las respuestas en este navegador o deja la pestaña abierta.
+this copy is in this tab. keep the book link before you leave.|esta copia está en esta pestaña. guarda el enlace del libro antes de salir.
+this browser couldn’t save the book. keep the link and leave this tab open for replies.|este navegador no pudo guardar el libro. guarda el enlace y deja la pestaña abierta para recibir respuestas.
+no books saved here yet.|aún no hay libros guardados aquí.
+====
+that would make more than sixteen. the book is unchanged.|pasarían de dieciséis. el libro sigue igual.
+save here with future replies|guardar aquí con respuestas
+combine with saved copy|unir con la copia local
+{n} of 16 lines|{n} de 16 líneas
+saved in this browser. lines you add here will be saved too. keep a link to the book as a backup.|guardado en este navegador. también se guardarán las líneas que añadas aquí. guarda el enlace del libro por si acaso.
+to collect replies, save the cover here or keep this tab open and paste each link under “put links together.”|guarda la portada aquí o deja abierta esta pestaña y pega cada respuesta en «unir enlaces».
+this copy is only in this tab. before reloading or leaving, use “send it” and keep every part.|esta copia solo está en esta pestaña. antes de recargar o salir, toca «enviar» y guarda todas las partes.
+this browser couldn’t save the book. leave this tab open and paste replies here. keep a copy of every link.|este navegador no pudo guardar el libro. deja abierta esta pestaña y pega aquí las respuestas. guarda cada enlace.
+no books saved here yet.|aún no hay libros guardados aquí.
+>>>>
+
+Keep the short example, signature and quiet exit in sync in the translation file.
+<<<<
+pick one for {name}.|elige una para {name}.
+one small thing you remember, or one thing for later. pick whichever feels right.|un recuerdo chiquito o algo para después. elige lo que te nazca contar.
+not today|hoy no
+the book can wait. no word goes out.|el libro puede esperar. nadie recibe un aviso.
+three different questions|otras tres
+your line · 90 letters|tu línea · 90 letras
+what they’ll call you · 16 letters|cómo te dirá · 16 letras
+a first name or a nickname is plenty. your words and signature will go in the book.|basta un nombre o un apodo. tu línea y tu firma irán en el libro.
+write a line in 1 to 90 letters.|escribe de 1 a 90 letras.
+====
+pick one for {name}.|elige una para {name}.
+“a yellow sock” is a whole answer. you can pick something for later, too.|«un calcetín amarillo» ya es una respuesta. también puedes elegir algo para después.
+not today|hoy no
+this browser can’t show saved books right now.|este navegador no puede mostrar los libros guardados ahora.
+three different questions|otras tres
+your line · 90 letters|tu línea · 90 letras
+how you’d like to sign · 16 letters|tu firma · 16 letras
+a first name or nickname is enough. anyone with your reply link or the book can read your line and signature.|basta tu nombre o apodo. quien tenga el enlace de tu respuesta o el libro podrá leer tu línea y tu firma.
+write a line in 1 to 90 letters.|escribe de 1 a 90 letras.
+>>>>
+
+Give the standalone Spanish preview the same label as the button above the proof.
+<<<<
+sign in 1 to 16 letters.|firma con 1 a 16 letras.
+set my line|ver mi hoja
+edit line|editar
+====
+sign in 1 to 16 letters.|firma con 1 a 16 letras.
+preview my line|ver mi línea
+edit line|editar
+>>>>
+
+Keep the alternate instructions for a reply opened in a different browser in the Spanish list too.
+<<<<
+there’s a copy of this book here. add this line to it?|aquí hay una copia del libro. ¿añades esta línea?
+open this link where you kept the book, or start with this line and paste the other links here.|abre el enlace donde guardaste el libro o empieza con esta línea y pega aquí los demás enlaces.
+start with this line|empezar aquí
+watch him fold it|ver cómo dobla
+one sheet becomes a book in six steps.|en seis pasos la hoja se vuelve libro.
+====
+there’s a copy of this book here. add this line to it?|aquí hay una copia del libro. ¿añades esta línea?
+if your book is open elsewhere, paste this link there under “put links together.” or start here and paste the other replies.|si tienes el libro abierto en otra parte, pega este enlace allí, en «unir enlaces». también puedes empezar aquí y pegar las demás respuestas.
+start with this line|empezar aquí
+watch the sheet fold|ver los dobleces
+one sheet becomes a book in six steps.|en seis pasos la hoja se vuelve libro.
+>>>>
+
+Give the Spanish reader the same local voice and print guidance.
+<<<<
+stop reading|parar
+your device may send the text to its voice service.|tu dispositivo podría enviar el texto a su servicio de voz.
+no voice this time. the words are here to read.|no se pudo leer en voz alta. aquí está el texto.
+print one sheet|imprimir
+how to fold it|cómo doblar
+print one side, landscape, on Letter or A4. use actual size, with headers and footers off. only the dotted line gets cut.|imprime por un lado en horizontal, en carta o A4. usa tamaño real, sin encabezado ni pie de página. corta solo por los puntos.
+lay it wide, print down. bring the long edges together. crease and open.|pon la hoja a lo ancho, con el texto abajo. junta los lados largos. marca y abre.
+bring the short edges together. crease and open.|junta los lados cortos. marca y abre.
+fold both short edges to the center crease. press and open. you have eight panels.|lleva los dos lados cortos al doblez central. marca y abre. quedan ocho partes.
+fold the short edges together again, print out. cut from the folded edge along the dots to the first crease. unfold.|vuelve a juntar los lados cortos con el texto afuera. corta desde el doblez por los puntos hasta la primera marca. abre.
+fold the long edges together, print out. hold the ends and push toward the middle. the slit opens into a diamond, then a cross.|junta los lados largos con el texto afuera. acerca los extremos. el corte se abre en rombo y luego en cruz.
+find the cover. wrap the other leaves inside it and the blank back page. press the spine flat.|busca la portada. encierra las demás hojas entre la portada y la última página en blanco. aplana el lomo.
+send it|enviar
+as a video|en video
+anyone with the book link can read every line. the film turns past up to three.|cualquiera con el enlace puede leer todo el libro. en el video se ven hasta tres líneas.
+this book needs more than one link. send all the parts. open the first and add the others under “put links together.”|se necesita más de un enlace. envía todas las partes. abre la primera y añade las demás en «unir enlaces».
+====
+stop reading|parar
+we only use voices installed on this device.|solo usamos voces instaladas en este dispositivo.
+no local voice available. try “in large letters.”|no hay una voz disponible aquí. prueba «letra grande».
+print one sheet|imprimir
+open the book in your browser to print it.|abre el libro en tu navegador para imprimirlo.
+how to fold it|cómo doblar
+print one side, landscape, on Letter or A4. use actual size, with headers and footers off. only the dotted line gets cut.|imprime por un lado en horizontal, en carta o A4. usa tamaño real, sin encabezado ni pie de página. corta solo por los puntos.
+put the printed side up, with the cover at bottom right. fold the top half behind the bottom half. crease and open.|pon la hoja con lo impreso hacia arriba y la portada abajo a la derecha. dobla la mitad de arriba hacia atrás. marca el doblez y abre.
+fold the left half behind the right. crease and open.|dobla la mitad izquierda por detrás de la derecha. marca y abre.
+fold each short edge back to the middle crease. press and open. count eight panels.|dobla hacia atrás los lados cortos hasta el doblez del centro. marca y abre. cuenta ocho rectángulos.
+fold the left half behind the right. keep it folded. from the folded edge, cut both layers along the dots. stop at the first crease. open the sheet.|dobla la mitad izquierda por detrás de la derecha. sin abrir la hoja, desde el borde doblado, corta las dos capas por los puntos hasta el primer doblez. abre la hoja.
+fold the top half behind the bottom. stand the strip up, fold on top, cover on your right. push the ends together. the slit opens into a diamond, then a cross.|dobla la mitad de arriba hacia atrás. pon la tira de pie, con el doblez arriba y la portada a tu derecha. junta los extremos. el corte forma un rombo y luego una cruz.
+hold the cover still. fold pages 3 and 4 behind it, then 5 and 6, then 7 and 8. press the spine. open the cover. pages 2 and 3 face each other.|sujeta la portada. dobla detrás la hoja del 3 y el 4, luego la del 5 y el 6 y al final la del 7 y el 8. aplana el lomo. al abrir, el 2 y el 3 quedan frente a frente.
+send it|enviar
+as a video|en video
+anyone with the link can read the whole book. the video shows the cover and up to three lines, starting with the first.|con el enlace se puede leer todo el libro. el video muestra la portada y hasta tres líneas, desde la primera.
+this book needs more than one link. send all the parts. open the first and add the others under “put links together.”|se necesita más de un enlace. envía todas las partes. abre la primera y añade las demás en «unir enlaces».
+>>>>
+
+Keep the butter on the same slice in the separate Spanish sample.
+<<<<
+Mina|Mina
+two pieces of toast. i buttered the same one twice.|pan dulce. guardé la parte de en medio para el final.
+Ren|Ren
+====
+Mina|Mina
+two pieces of toast. i buttered the same one twice.|dos rebanadas de pan. le puse mantequilla dos veces a la misma.
+Ren|Ren
+>>>>
+
+Keep the independent question list in step with the questions printed on the pages.
+<<<<
+Paz|Paz
+What did you have for breakfast that day?|¿Qué desayunaste antes de saberlo?
+What was the sky doing?|¿De qué color se puso el cielo esa tarde?
+Where were you standing when you heard?|¿En qué parte de la casa o de la calle te llegó la noticia?
+What did you say out loud?|¿Qué fue lo primero que te salió decir?
+Who did you tell first?|¿A quién le marcaste antes que a nadie?
+What tune got stuck in your head?|¿Qué canción traías pegada ese día?
+What did the dog do?|¿Qué hizo el perro con tanto movimiento?
+What shoes were you wearing?|¿Con qué zapatos te agarró la noticia?
+What did a loaf of bread cost?|¿Cuánto costaba un kilo de tortillas?
+====
+Paz|Paz
+What did you have for breakfast that day?|¿Qué desayunaste ese día?
+What was the sky doing?|¿Qué hacía el cielo?
+Where were you when you heard?|¿Dónde estabas cuando te enteraste?
+What did you say out loud?|¿Qué te salió decir en voz alta?
+Who did you tell first?|¿A quién se lo contaste primero?
+What tune got stuck in your head?|¿Qué canción traías pegada ese día?
+What did the dog do?|¿Qué hizo el perro con tanto movimiento?
+What shoes were you wearing?|¿Qué zapatos llevabas puestos?
+What did a loaf of bread cost?|¿Cuánto costaba un kilo de tortillas?
+>>>>
+
+Leave room for an ordinary trick and for something a child can be shown from far away.
+<<<<
+What could you see from your window?|¿Qué se veía del otro lado de tu ventana?
+What can you teach me that only you know how to do?|¿Qué truco de los tuyos me vas a enseñar?
+What do you do when you can’t sleep?|¿Qué haces cuando se te va el sueño?
+What do you want to show me first?|¿Qué rincón de tu barrio quieres enseñarme?
+What did you wrap up to keep it warm?|¿Qué llevaste en una toalla para que no se enfriara?
+====
+What could you see from your window?|¿Qué se veía del otro lado de tu ventana?
+What’s a little trick you could teach me?|¿Qué truco de los tuyos podrías enseñarme?
+What do you do when you can’t sleep?|¿Qué haces cuando se te va el sueño?
+What would you like to show me first?|¿Qué te gustaría enseñarme primero?
+What did you wrap up to keep it warm?|¿Qué llevaste en una toalla para que no se enfriara?
+>>>>
+
+Keep walking among the possible answers in the separate Spanish list.
+<<<<
+What could you hear outside?|¿Qué se oía en la calle a esa hora?
+How did you get where you were going?|¿Qué se veía desde tu asiento en el camino?
+What was in your pocket?|¿Qué traías suelto en el bolsillo?
+====
+What could you hear outside?|¿Qué se oía en la calle a esa hora?
+How did you get where you were going?|¿Cómo llegaste a donde ibas?
+What was in your pocket?|¿Qué traías suelto en el bolsillo?
+>>>>
+
+Let the Spanish contributor name the unfinished thing without explaining why.
+<<<<
+Which part of the day seemed to last forever?|¿En qué momento miraste más el reloj?
+What did you leave half done?|¿Qué dejaste a medias por ir a contar la noticia?
+Who was still up when you went to bed?|¿En qué ventana seguía prendida la luz?
+====
+Which part of the day seemed to last forever?|¿En qué momento miraste más el reloj?
+What did you leave half done?|¿Qué dejaste a medias?
+Who was still up when you went to bed?|¿En qué ventana seguía prendida la luz?
+>>>>
+
+Keep a dry day possible and a story optional in the independent copy.
+<<<<
+What was playing on the radio?|¿Qué alcanzaste a oír en el radio?
+Did you need a coat that day?|¿Saliste con paraguas o te agarró la lluvia?
+What story would you like to read to me?|¿Cuál es el primer cuento que me vas a contar?
+What did the air smell like?|¿A qué olía la cocina?
+====
+What was playing on the radio?|¿Qué alcanzaste a oír en el radio?
+Did you need a coat that day?|¿Hizo falta llevar abrigo o paraguas?
+What story would you like to read to me?|¿Qué cuento te gustaría leerme?
+What did the air smell like?|¿A qué olía la cocina?
+>>>>
+
+A child can name a dish without anyone having to teach it from memory.
+<<<<
+Where did you sit down for a minute?|¿En qué silla descansaste un ratito?
+What’s the first thing we’ll cook together?|¿Qué me vas a enseñar a preparar sin receta?
+What was blowing about in the wind?|¿Qué se llevó el aire ese día?
+====
+Where did you sit down for a minute?|¿En qué silla descansaste un ratito?
+What would you like us to cook together?|¿Qué te gustaría cocinar conmigo?
+What was blowing about in the wind?|¿Qué se llevó el aire ese día?
+>>>>
+
+Preserve the legacy questions in the separate list and append the new ones in the same order.
+<<<<
+Where did you first write my name?|¿Dónde escribiste mi nombre por primera vez?
+What would you like us to make together?|¿Qué vamos a hacer con las manos tú y yo?
+====
+Where did you first write my name?|¿Dónde escribiste mi nombre por primera vez?
+What would you like us to make together?|¿Qué te gustaría que hiciéramos tú y yo con las manos?
+What would you name a dog with one white sock?|¿Qué nombre le pondrías a un perro con un solo calcetín blanco?
+What would you tie a red ribbon around?|¿A qué le pondrías un moño rojo?
+What smells good when you lift the lid?|¿Qué huele rico en cuanto destapas la olla?
+What’s the best thing to do with a puddle?|¿Qué se puede hacer con un buen charco?
+What do you like to do before the rest of the house wakes up?|¿Qué te gusta hacer cuando la casa aún duerme?
+What song could you hum for me?|¿Qué canción me podrías tararear?
+What would you tuck inside this book for me?|¿Qué me dejarías entre las páginas de este libro?
+What would you pack for a picnic for two?|¿Qué llevarías a un día de campo para dos?
+What shape was your favorite bread?|¿Qué forma tenía tu pan favorito?
+What’s one sound you remember from that day?|¿Qué sonido recuerdas de ese día?
+>>>>

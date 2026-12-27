@@ -1,0 +1,493 @@
+Worked for 17m 10s
+ChatGPT said:
+Plain text
+Make the pencil description optional and say who it helps. Apply each bilingual replacement once in the script’s table and once in the separate Spanish list.
+<<<<
+describe your picture · 40 letters|describe tu dibujo · 40 letras
+====
+for someone listening · optional · 40 letters|para quien escucha · opcional · 40 letras
+a drawing. nobody’s put it into words.|hay un dibujo. nadie lo ha descrito.
+you can pass or ask in the chat.|puedes pasar o preguntar en el chat.
+>>>>
+
+Retire the verdict altogether. A pass needs a line of its own when the fence unrolls.
+<<<<
+let’s say what’s on the paper. every picture belongs here.|cuéntame qué hay en el papel. aquí caben todos los dibujos.
+====
+pass. the message goes on unchanged.|paso. el recado sigue igual.
+>>>>
+
+Remove the entire judge. Supply missing descriptions only when reading, so the explanation can never travel down the fence as somebody’s guess.
+<<<<
+function judgment(s){
+ let q=s.toLowerCase().normalize('NFKD').replace(/[\p{M}\p{Cf}’']/gu,'').replace(/[^\p{L}]+/gu,' ')
+ if(/\b(?:(?:you|i|we|they) (?:really |just )?(?:suck|stink) at (?:art|drawing)|(?:picture|drawing|sketch|doodle|art|this|that|it) (?:is |looks |was )?(?:(?:really|very|so|quite|pretty|a|absolutely) )*(?:awful|mess|disaster|terrible|trash|garbage|bad|ugly|lousy|horrible|poor|pathetic|hideous)|(?:poor|lousy|hideous|horrid|atrocious) (?:art|drawing|picture|sketch|doodle)|(?:que|un) (?:horror|desastre|asco|basura) de dibujo|(?:dibujas|dibuja|dibuje|dibujo|dibujaste|dibujo es|dibujo esta|quedo) (?:muy |tan |super |bien |un )*(?:mal|malo|desastre|feo|pesimo|fatal|horrible|horroroso)|(?:malisimo|terrible) dibujo)\b/.test(q))return true
+ return /\b(?:(?:bad|awful|terrible|ugly|horrible|stupid|rubbish|crappy|worst) (?:\w+ )?(?:drawing|picture|sketch|art)|(?:drawing|picture|sketch|art|this|it|that) (?:is |looks |is so |is really )?(?:bad|awful|terrible|ugly|horrible|stupid|rubbish|crap|the worst|sucks)|(?:cant|cannot) draw|draws? (?:badly|terribly)|(?:pesimo|mal|feo|horrible|peor) dibujo|(?:dibujo|esto|eso|te quedo|quedo|dibujas|dibuja|dibuje) (?:es |esta |es muy |muy |tan |que )?(?:feo|malo|horrible|fatal|pesimo|mal|terrible|una basura)|que (?:feo|mal) dibuj\w*|no (?:se|sabes) dibujar)\b/.test(q)
+}
+====
+const readTurn=(r,l)=>r.length===1?tr(l,'pass. the message goes on unchanged.'):
+ r[1]||tr(l,'a drawing. nobody’s put it into words.')
+const latest=(a,n)=>a.slice().reverse().find(r=>n?r.length===n:r.length>1)
+>>>>
+
+Document the distinction between a pass, a pencil drawing without a description and a drawing made entirely of words.
+<<<<
+// Each row is [caller, line] or [caller, description, strokes]. A blank spool is a drawing in words.
+====
+// [caller] passes. [caller, line] speaks. [caller, description, strokes] draws.
+// With strokes the description is optional. Without strokes the words are the drawing.
+>>>>
+
+Accept undescribed drawings when opening a link. Keep rejecting empty written turns and erased sheets. Count passes without changing the next task. Existing valid links still open.
+<<<<
+ for(let i=0;i<a.length;i++){
+  let r=a[i]
+  if(!Array.isArray(r)||r.length!==2+i%2||!optional(r[0])||!good(r[1],40)||judgment(r[0]+' '+r[1]))throw 0
+  if(i%2){
+   let paths=unpack(r[2])
+   if(paths.length&&!visible(paths))throw 0
+  }
+ }
+ if(judgment(x[3])||!fits(x)||!x[2]&&link([1,x[1],0,'',a]).length>3490-260*max(0,4-a.length))throw 0
+====
+ let drawing=false
+ for(let [i,r] of a.entries()){
+  if(!Array.isArray(r)||!optional(r[0]))throw 0
+  if(i&&r.length===1)continue
+  if(r.length!==(drawing?3:2))throw 0
+  let paths=drawing?unpack(r[2]):[]
+  if(paths.length&&!visible(paths))throw 0
+  if(!(paths.length&&r[1]==='')&&!good(r[1],40))throw 0
+  drawing=!drawing
+ }
+ if(!fits(x)||!x[2]&&link([1,x[1],0,'',a]).length>3490-260*max(0,4-a.length))throw 0
+>>>>
+
+The filter was judging the caller’s name and the next person’s name too. Length and valid characters are enough.
+<<<<
+ return !judgment(s)||problem(b,'let’s say what’s on the paper. every picture belongs here.')
+====
+ return true
+>>>>
+
+Only a real pencil drawing earns an optional text field. Remove the third verdict, which joined the caller’s name to their message before judging it.
+<<<<
+  if(s===false||!validate(line,40)||!validate(name,12,true))return
+  let item=[trim(name.value),trim(line.value)]
+  if(judgment(item.join(' ')))return problem(line,'let’s say what’s on the paper. every picture belongs here.')
+  if(drawing)item.push(s)
+====
+  if(s===false||!validate(line,40,!!s)||!validate(name,12,true))return
+  let item=[trim(name.value),trim(line.value)]
+  if(drawing)item.push(s)
+  commit(item)
+ },'go','submit')
+ function commit(item,passing=false){
+>>>>
+
+A pass currently vanishes. Give it a place on the fence, its caller’s optional name and the same four-to-eight-turn rules, without sending their unfinished draft.
+<<<<
+  postTurn(next,back)
+ },'go','submit')
+ if(n){
+  button(row(right),'pass',()=>postTurn(a,back,true),'plain','pass')
+====
+  postTurn(next,back,passing)
+ }
+ if(n){
+  button(row(right),'pass',()=>{if(validate(name,12,true))commit([trim(name.value)],true)},'plain','pass')
+>>>>
+
+Tell the caller that their pass counted.
+<<<<
+someone else can take this turn. the message stays just as it was.|otra persona puede tomar el turno. el recado sigue igual.
+====
+you passed. the message goes on unchanged.|pasaste. el recado sigue igual.
+>>>>
+
+Use that confirmation on the way back to the chat.
+<<<<
+passing?'someone else can take this turn. the message stays just as it was.'
+====
+passing?'you passed. the message goes on unchanged.'
+>>>>
+
+Two people can pass in succession. The third still needs to see exactly what the first was offered.
+<<<<
+let n=a.length,drawing=n%2===1,prior=a[n-1]
+====
+let n=a.length,prior=latest(a),drawing=prior?.length===2
+>>>>
+
+A particularly easy spoiler on a phone. Type an answer in “draw in words”, change your mind, draw it instead, and the answer goes out underneath the drawing. Keep the two drafts separate.
+<<<<
+finish();draft.words=!draft.words;sync();if(draft.words)desc.focus()
+====
+finish();[desc.value,draft.other]=[draft.other||'',desc.value];draft.words=!draft.words;sync();if(draft.words)desc.focus()
+>>>>
+
+A hidden instruction can still be read through aria-describedby. Restore it only when the words themselves are the drawing.
+<<<<
+ if($('#description'))$('#description').setAttribute('aria-describedby','descriptionHelp')
+====
+ let d=$('#description')
+ if(d){
+  if($('#descriptionHelp').hidden)d.removeAttribute('aria-describedby')
+  else d.setAttribute('aria-describedby','descriptionHelp')
+ }
+>>>>
+
+Take the extra assignment away from the pencil. Keep the existing instructions for drawing in words.
+<<<<
+  clearError();notice('');box.hidden=draft.words
+====
+  help.hidden=!draft.words;box.hidden=draft.words;clearError();notice('')
+>>>>
+
+One quiet row for the optional description. Two for the person drawing in words.
+<<<<
+  title.textContent=L(draft.words?'put the picture into words · 40 letters':'describe your picture · 40 letters')
+====
+  desc.rows=draft.words?2:1
+  title.textContent=L(draft.words?'put the picture into words · 40 letters':'for someone listening · optional · 40 letters')
+>>>>
+
+An empty accessible name leaves somebody listening with no idea what arrived. Say exactly what happened.
+<<<<
+d.setAttribute('aria-label',r[1])
+====
+d.setAttribute('aria-label',readTurn(r,lang))
+>>>>
+
+An empty “in words” disclosure is a particularly disappointing thing to open. Offer the two things somebody can actually do.
+<<<<
+   put(details(left,'in words'),'p',prior[1]).dir='auto'
+====
+   if(prior[1])put(details(left,'in words'),'p',prior[1]).dir='auto'
+   else say('you can pass or ask in the chat.',left)
+>>>>
+
+The goose gets the last spoken line. Neither an accessibility description nor a pass qualifies, whatever the number of turns.
+<<<<
+const lastWord=a=>a[a.length-1-(a.length%2===0?1:0)]
+====
+const lastWord=a=>latest(a,2)
+>>>>
+
+If the last caller passed on a picture, keep that picture on the card and in the last shot of the film.
+<<<<
+  let last=a[a.length-1],even=a.length%2===0
+====
+  let last=latest(a),even=last.length===3
+>>>>
+
+Give the person who passed a proper moment in the film. A pencil picture still gets to speak for itself.
+<<<<
+}else wrap(r[1],0,-28,636,239,63)
+====
+}else wrap(readTurn(r,l),0,-28,636,239,63)
+>>>>
+
+Large print must account for every turn, including a drawing nobody described.
+<<<<
+caption(r,i)+'\n'+iso(r[1])
+====
+caption(r,i)+'\n'+iso(readTurn(r,lang))
+>>>>
+
+Make the card’s spoken description agree with the card the goose is holding.
+<<<<
+ let first=rows[0],end=lastWord(rows),last=rows[rows.length-1]
+ C.setAttribute('aria-label',[L('the first and last words, side by side'),iso(first[1]),iso(end[1]),rows.length%2?'':L('last picture')+' '+iso(last[1])].join('\n'))
+====
+ let first=rows[0],end=lastWord(rows),last=latest(rows)
+ C.setAttribute('aria-label',[L('the first and last words, side by side'),iso(first[1]),iso(end[1]),last.length===3?L('last picture')+' '+iso(readTurn(last,lang)):''].filter(Boolean).join('\n'))
+>>>>
+
+Print the description or the honest fallback. Let a screen reader read it once instead of announcing the canvas and then repeating the same sentence underneath.
+<<<<
+  if(r[2])imageOf(li,r)
+  put(li,'p',r[1],r[2]?'small':'').dir='auto'
+====
+  if(r[2]){imageOf(li,r);li.lastElementChild.setAttribute('aria-hidden','true')}
+  put(li,'p',readTurn(r,lang),r[2]?'small':'').dir='auto'
+>>>>
+
+Use the same words during automatic playback and one-can-at-a-time playback. I followed eight-turn links through both languages with Chromium touch emulation at 390 × 844, 320 × 568 and 844 × 390.
+<<<<
+set('#caption',goose?lastWord(rows)[1]:r[1])
+====
+set('#caption',goose?lastWord(rows)[1]:readTurn(r,lang))
+>>>>
+
+The Spanish WebM actually turned English after its first frame. The recording loop dropped the language argument. I exported it again and checked the Spanish all the way through the goose and the card.
+<<<<
+film(g,min(t,seconds),r);progress(clamp(t/seconds))
+====
+film(g,min(t,seconds),r,l);progress(clamp(t/seconds))
+>>>>
+
+Four to eight turns. Two friends on a train ought to be able to play this too.
+<<<<
+one writes. the next draws. the next says what they see. four to eight of you, one link at a time.|alguien escribe. tú dibujas. alguien más dice qué ve. de cuatro a ocho, un enlace a la vez.
+====
+one writes. the next draws. the next says what they see. four to eight turns, one link at a time.|alguien escribe. quien sigue dibuja. alguien más dice qué ve. de cuatro a ocho turnos, un enlace a la vez.
+>>>>
+
+Keep the opening sentence and its translation key together.
+<<<<
+ say('one writes. the next draws. the next says what they see. four to eight of you, one link at a time.',W,'')
+====
+ say('one writes. the next draws. the next says what they see. four to eight turns, one link at a time.',W,'')
+>>>>
+
+“Someone very determined” understates how easy it is to read the link. And the question almost invites the children to try.
+<<<<
+each caller sees just the last turn. the whole fence is in the link. someone very determined could look. who’s that determined? leave private things out.|solo ves el último turno. el enlace lleva toda la cerca. si te empeñas, puedes verla. ¿quién se va a empeñar tanto? deja fuera lo privado.
+====
+you see the last message. anyone with the link can read the whole line, names and all. leave private things out.|ves el último recado. quien tenga el enlace puede ver toda la cadena, con nombres y todo. no incluyas nada privado.
+>>>>
+
+Use the plain explanation in the rules.
+<<<<
+ say('each caller sees just the last turn. the whole fence is in the link. someone very determined could look. who’s that determined? leave private things out.',d)
+====
+ say('you see the last message. anyone with the link can read the whole line, names and all. leave private things out.',d)
+>>>>
+
+The warning belongs before somebody commits a name or a drawing. The eighth caller never even visits the ordinary sending page.
+<<<<
+ let name=field(right,'your name · optional · 12 letters','name',draft.name)
+====
+ let name=field(right,'your name · optional · 12 letters','name',draft.name)
+ say('the whole line travels in this link. leave private things out.',right)
+>>>>
+
+The Spanish baker is winding up the cloud like a clock. Teaching it to sit is much funnier, and fits in forty letters.
+<<<<
+the baker is teaching a cloud to sit.|la panadera le da cuerda a una nube.
+====
+the baker is teaching a cloud to sit.|la panadera enseña a sentarse a su nube.
+>>>>
+
+The little cards show what was said at the beginning and at the end. Give the two Spanish labels the same grammatical shape.
+<<<<
+first|antes
+last|fin
+====
+first|al principio
+last|al final
+>>>>
+
+Let the tortoise take the proceedings very seriously. She doesn't have to prefer one person's work to another's.
+<<<<
+the tortoise likes this version better.|la tortuga prefiere esta versión.
+====
+the tortoise is taking minutes.|la tortuga levanta acta.
+>>>>
+
+Give her the new line in the replay. A caller who passed gets the string pulling tight, without an invented opinion about the message.
+<<<<
+[i===0?'the string pulls tight.':i===2?'the tortoise likes this version better.'
+====
+r.length===1?['the string pulls tight.']:[i===0?'the string pulls tight.':i===2?'the tortoise is taking minutes.'
+>>>>
+
+A drawing can fill the link even with absolutely nothing in the description. Tell the caller how to get a little string back.
+<<<<
+a little shorter, caller. i’m running out of string.|un poco más corto, por favor. se me acaba el hilo.
+====
+a little shorter, caller. i’m running out of string.|un poco más corto, por favor. se me acaba el hilo.
+no more string. undo a stroke or draw in words.|se acabó el hilo. deshaz un trazo o dibuja con palabras.
+>>>>
+
+Don't focus an empty optional description and ask somebody to shorten it. Point to the drawing controls or, on a pass, the name.
+<<<<
+  if(used>3490-260*max(0,4-count))return problem(line,'a little shorter, caller. i’m running out of string.')
+====
+  if(used>3490-260*max(0,4-count)){
+   if(item[2])return problem($('#inWords'),'no more string. undo a stroke or draw in words.')
+   return problem(passing?name:line,'a little shorter, caller. i’m running out of string.')
+  }
+>>>>
+
+I lost “change my turn” by ending the line myself at four. Ending at eight keeps it. Let both endings carry the same way back.
+<<<<
+function endOption(a,p){
+====
+function endOption(a,p,back){
+>>>>
+
+Carry the draft through the confirmation.
+<<<<
+button(r,'end the line',()=>endLine(a),
+====
+button(r,'end the line',()=>endLine(a,'',back),
+>>>>
+
+Only the person who just played gets to edit that turn. Somebody opening a received link can't.
+<<<<
+ endOption(a,M)
+====
+ endOption(a,M,back)
+>>>>
+
+A browser can revoke pointer capture during a gesture. A lost pointer should still leave the last good stroke on the paper.
+<<<<
+  if(pad.hasPointerCapture?.(old))pad.releasePointerCapture(old)
+====
+  try{if(pad.hasPointerCapture?.(old))pad.releasePointerCapture(old)}catch{}
+>>>>
+
+A call or another window can take focus without hiding the document. Finish the stroke then too, so the next finger isn't locked out.
+<<<<
+addEventListener('hashchange',navigate);addEventListener('popstate',navigate)
+====
+addEventListener('hashchange',navigate);addEventListener('popstate',navigate)
+addEventListener('blur',()=>release?.())
+>>>>
+
+An iPhone keyboard can pan the visual viewport without another resize. This is a code-review finding for Safari and WhatsApp, which I couldn't run on a physical phone.
+<<<<
+window.visualViewport?.addEventListener('resize',keepVisible)
+====
+for(let k of ['resize','scroll'])window.visualViewport?.addEventListener(k,keepVisible)
+>>>>
+
+At 320 with text doubled, the sticky close button sits over the words. Let the words scroll in their own space, with the button always below them.
+<<<<
+#bigger p{white-space:pre-line}
+====
+#bigger[open]{display:flex;flex-direction:column;gap:12px;padding:16px}
+#bigger[open] p{white-space:pre-line;min-height:0;overflow:auto;margin:0;padding:5px}
+#bigger[open] button{position:static;align-self:center;flex:none}
+>>>>
+
+Open large print at the first caller every time, with keyboard focus in the part that scrolls.
+<<<<
+ $('#bigger').setAttribute('aria-label',L('in large letters'));set('#bigger button',L('close'))
+====
+ $('#bigger').setAttribute('aria-label',L('in large letters'));set('#bigger button',L('close'))
+ let p=$('#bigger p');p.tabIndex=0;p.scrollTop=0;p.focus({preventScroll:true})
+>>>>
+
+Keep the spelling and casing of the names people chose when the fence unrolls.
+<<<<
+#strip p{margin:4px auto}
+====
+#strip p{margin:4px auto}
+#strip .tag{text-transform:none}
+>>>>
+
+The eight-turn strip fitted on one Letter page in Chromium. Let a cell grow if a different printer or fallback font needs another line.
+<<<<
+padding:2mm;height:54mm;break-inside:avoid
+====
+padding:2mm;min-height:54mm;break-inside:avoid
+>>>>
+
+I suspended the audio context in Chromium after the music started. The fence carried on under a button that still said “sound on”. Keep the place and offer a retry.
+<<<<
+  if(q!==ac)return
+  hush();retry=true;soundLabel()
+====
+  if(q!==ac)return
+  if(mode==='show'&&playing)pause()
+  else hush()
+  retry=true;soundLabel()
+>>>>
+
+Catch suspension after a successful start as well as interruption. Give WebKit a one-frame sound during the tap, before doing the work of synthesizing the score.
+<<<<
+  q.onstatechange=()=>{if(['closed','interrupted'].includes(q.state))fail()}
+  q.resume().catch(fail)
+====
+  let running=q.state==='running'
+  q.onstatechange=()=>{
+   if(q.state==='running')running=true
+   else if(running||q.state==='closed'||q.state==='interrupted')fail()
+  }
+  let tap=q.createBufferSource()
+  tap.buffer=q.createBuffer(1,1,q.sampleRate);tap.connect(q.destination);tap.start()
+  q.resume().then(()=>{if(q.state==='running')running=true},fail)
+>>>>
+
+The goose shouldn't suddenly speak when the button is still offering to retry sound.
+<<<<
+if(!sound||away||job)return
+ let synth
+====
+if(!sound||retry||away||job)return
+ let synth
+>>>>
+
+A Korean or Arabic last line deserves a matching local voice even when the buttons are in Spanish. I checked voice selection and the exact utterance with simulated device voices.
+<<<<
+  let voices=synth.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===(lang?'es':'en'))
+  if(!voices.length)return unavailable()
+  if(speech){speech=null;synth.cancel()}
+  v=speech=new SpeechSynthesisUtterance(lastWord(rows)[1])
+  v.voice=voices.find(q=>q.lang===(lang?'es-MX':'en-US'))||voices[0]
+====
+  let text=lastWord(rows)[1],letter=text.match(/\p{L}/u)?.[0]||''
+  let code=/\p{Script=Hangul}/u.test(letter)?'ko':/\p{Script=Arabic}/u.test(letter)?'ar':lang?'es':'en'
+  let voices=synth.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===code)
+  if(!voices.length)return unavailable()
+  if(speech){speech=null;synth.cancel()}
+  v=speech=new SpeechSynthesisUtterance(text)
+  v.voice=voices.find(q=>q.lang===(lang?'es-MX':'en-US'))||voices[0]
+>>>>
+
+Some browsers accept a speech request and never start it or report an error. Give the listener the existing explanation and release the audio session.
+<<<<
+  G.loud(true);synth.speak(v)
+====
+  let started=false
+  v.onstart=()=>{started=true}
+  notice('');G.loud(true);synth.speak(v)
+  setTimeout(()=>{
+   if(speech!==v||started)return
+   speech=null;synth.cancel()
+   if(!ac)G.loud(false)
+   unavailable()
+  },3500)
+>>>>
+
+Pausing cancels the utterance. Resuming on the goose needs to give him his sentence back, including after a simulated phone lock.
+<<<<
+ playing=true;set('#pause',L('pause'));listen();last=now();raf=requestAnimationFrame(tick)
+====
+ playing=true;set('#pause',L('pause'));listen()
+ if(!playing)return
+ if(index===rows.length)aloud()
+ last=now();raf=requestAnimationFrame(tick)
+>>>>
+
+A slow voice can still be speaking when the card arrives and cancels it. Allow time for the sentence to finish, with a safety limit for a missing end event.
+<<<<
+  if(speech&&pos<end+5){raf=requestAnimationFrame(tick);return}
+====
+  if(speech&&pos<end+15){raf=requestAnimationFrame(tick);return}
+>>>>
+
+If the phone locks while the goose is finishing his sentence, come back to the goose. Otherwise the picture can already be on the card while the controls say resume.
+<<<<
+function pause(){
+ stop();set('#pause',L('resume'))
+====
+function pause(){
+ if(index===rows.length)pos=min(pos,clock(rows).end+2.15)
+ stop();set('#pause',L('resume'))
+>>>>
+
+A failed attempt to prepare the film currently poisons every subsequent attempt on that page. Let the next tap try again.
+<<<<
+ moviePlan={room:r,ready:readyPlan}
+ return readyPlan
+====
+ moviePlan={room:r,ready:readyPlan}
+ readyPlan.catch(()=>{if(moviePlan?.ready===readyPlan)moviePlan=null})
+ return readyPlan
+>>>>
+1:10 AM
+ 

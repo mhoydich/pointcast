@@ -1,0 +1,298 @@
+1. Bug · Enter on pointcast fires a rocket. VoiceOver gets no launch count.
+<<<<
+e.target instanceof HTMLButtonElement
+====
+e.target.closest?.('a,button,input')
+>>>>
+<<<<
+id="count"
+====
+id="count" role="status" aria-atomic="true"
+>>>>
+
+2. Bug · At 40 a ring can stick, and the first tap on send after a sweep can vanish.
+<<<<
+if(state!=='make'||e.clientY
+====
+if(state!=='make'||shells.length===40||e.clientY
+>>>>
+<<<<
+shells.length+' / 40'
+====
+shells.length===40?'40 · full':shells.length+' / 40'
+>>>>
+<<<<
+function launch(){
+====
+function launch(){
+ if(shells.length===40)return
+>>>>
+<<<<
+$('send').onclick=()=>{fields();box.showModal()}
+====
+$('send').onpointerup=e=>{
+ if(e.isPrimary&&e.pointerType==='touch'&&document.elementFromPoint(e.clientX,e.clientY)===$('send'))
+  $('send').timer=setTimeout(()=>{if(!box.open&&state==='make'&&shells.length)$('send').click()},180)
+}
+$('send').onclick=()=>{
+ clearTimeout($('send').timer)
+ if(!box.open){fields();box.showModal()}
+}
+>>>>
+
+3. Bug · A busy sky repaints at full speed and the sea runs on after the last launch.
+<<<<
+let pending=0
+====
+let pending=0,painted=-1
+>>>>
+<<<<
+pending=0;frame()
+====
+pending=0
+  let t=clock()
+  if(shells.length>5&&!hold&&t-painted<.029)return redraw()
+  painted=t;frame()
+>>>>
+<<<<
+clock()-hold.t<1))redraw()
+====
+clock()-hold.t<1))redraw()
+ else if(state==='make'&&source)hush()
+>>>>
+
+4. Bug · If audio stays suspended, keep watching can go round in circles.
+<<<<
+sleep();state='resume';ui()
+  }
+  draw(ctx,t,w,h)
+====
+sleep();music=null;run()
+  }
+  draw(ctx,t,w,h)
+>>>>
+<<<<
+if(state==='playing'&&!frozen&&music)
+====
+if(state==='playing'&&!frozen&&music&&clock()-started>.8)
+>>>>
+
+5. Bug · Your reply preview can play the other person’s bangs.
+<<<<
+silence();build();announced=false
+====
+hush();build();announced=false
+>>>>
+<<<<
+viewer=false;state='make'
+====
+made=null;viewer=false;state='make'
+>>>>
+<<<<
+box.close();silence();hold=null
+====
+box.close();hush();made=null;hold=null
+>>>>
+<<<<
+if(viewer)prepare()
+}
+====
+if(viewer)prepare();else warm()
+}
+>>>>
+
+6. Bug · A family emoji can split at the line break. Arabic gets the wrong punctuation direction.
+<<<<
+maxlength="40"
+====
+dir="auto"
+>>>>
+<<<<
+maxlength="48"
+====
+dir="auto"
+>>>>
+<<<<
+id="title"
+====
+id="title" dir="auto"
+>>>>
+<<<<
+a=[...words]
+====
+a=GIFT.letters?.(words)||[...words]
+>>>>
+<<<<
+lines.forEach((v,i)=>c.fillText(v,150,57+(k?i-.5:0)*size*1.23,289))
+====
+lines.forEach((v,i)=>{
+  c.direction=GIFT.way?.(v)||'ltr'
+  c.fillText(v,150,57+(k?i-.5:0)*size*1.23,289)
+ })
+>>>>
+<<<<
+for(let [el,n] of [[who,20],[line,24]])el.value=[...el.value].slice(0,n).join('')
+ $('note').textContent='';$('link').hidden=true;fresh()
+====
+let long=/[\x00-\x1f\uD800-\uDFFF]/u.test(who.value+line.value)||[...who.value.trim()].length>20||[...line.value.trim()].length>24
+ $('note').textContent=long?'name 20 · sky 24. check tabs and long emoji.':''
+ $('link').hidden=true;fresh()
+ reel.disabled=$('share').disabled=$('preview').disabled=long
+ if(long)return
+>>>>
+
+7. Bug · Editing during export freezes the preview and can start a second film.
+<<<<
+reel.disabled=true;reel.textContent='0%'
+====
+box.oncancel=e=>e.preventDefault();box.inert=reel.disabled=true;reel.textContent='0%'
+>>>>
+<<<<
+finally{filming=false
+====
+finally{box.inert=false;box.oncancel=null;filming=false
+>>>>
+<<<<
+a.click();$('note').textContent='saved'
+====
+a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$('note').textContent='saved'
+>>>>
+<<<<
+try{await navigator.share({files:[file]})}catch{}return
+====
+try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+>>>>
+
+8. Beauty · Across the bay somebody starts early. It never uses one of your 40.
+<<<<
+let first=0,started=0
+====
+let first=0,started=0,early=clock()
+>>>>
+<<<<
+draw(ctx,clock()-first,w,h,state==='make'?shells:[],false)
+====
+if(hold||motion.matches||state!=='ready'&&!(state==='make'&&!shells.length))early=null
+  if(early!=null&&clock()-early<4){
+   draw(ctx,clock()-early,w,h,[{x:34,y:51,p:0,t:.5}],false)
+   redraw()
+  }else draw(ctx,clock()-first,w,h,state==='make'?shells:[],false)
+>>>>
+<<<<
+started=clock();frozen=false
+====
+early=null;started=clock();frozen=false
+>>>>
+
+9. Beauty · A spark lifts off your thumb and falls back to meet the rising rocket.
+<<<<
+let cold,warmed=false
+====
+let cold,tip=new WeakMap,warmed=false
+>>>>
+<<<<
+shells.push(o)
+====
+shells.push(o)
+ if(!batch)tip.set(o,[x/innerWidth,y/innerHeight])
+>>>>
+<<<<
+let px=x+(w*.5-x)*.19*v+sin(u*6)*m*.009*(1-u)
+====
+let px=x+sin(u*6)*m*.009*(1-u)
+>>>>
+<<<<
+rocket(x,y,u,d,random(index+1))
+====
+if(!final&&!still&&u<d&&tip.has(o)){
+   let f=u/d,[tx,ty]=tip.get(o)
+   spark(x+(w*tx-x)*(1-f),y+(h*ty-y)*(1-f)-m*.042*sin(PI*f),9*scale,7)
+  }
+  rocket(x,y,u,d,random(index+1))
+>>>>
+
+10. Beauty · The mint-green spokes go a little sideways on the way up.
+<<<<
+x+sin(u*6)*m*.009*(1-u)
+====
+x+m*(k===4?.073*sin(PI*u)*sin(5*u):.009*sin(u*6)*(1-u))
+>>>>
+<<<<
+rocket(x,y,a,d,r){
+====
+rocket(x,y,a,d,r,k){
+>>>>
+<<<<
+rocket(x,y,u,d,random(index+1))
+====
+rocket(x,y,u,d,random(index+1),k)
+>>>>
+
+11. Beauty · A burst skims the top plank and picks out the posts.
+<<<<
+let D=h*.26
+====
+c.globalAlpha=clamp(a*.52/(1+9*(x/w-.9)**2))
+  c.fillStyle=colors[i]
+  c.fillRect(w*.78,h*.79,w*.22,scale*1.6)
+  for(let j=0;j<8;j++)c.fillRect(w*(.79+.027*j),h*.79,scale,m*.031)
+  let D=h*.26
+>>>>
+
+12. Beauty · When the sparks settle, you can see the faces in the emoji.
+<<<<
+let bg,txt,points
+====
+let bg,txt,points,ink
+>>>>
+<<<<
+points=[];txt=words
+====
+points=[];txt=words;ink=c.canvas
+>>>>
+<<<<
+spark(px,py,s*3.5,r>.52?3:7,a*(.61+.32*r)*(1-b*.47))
+   }
+====
+spark(px,py,s*3.5,r>.52?3:7,a*(.61+.32*r)*(1-b*.47))
+   }
+   c.globalCompositeOperation='source-over'
+   c.globalAlpha=.82*fade((dt-1)*3)*fade((3.56-dt)*4)
+   c.drawImage(ink,x-150*s,y-59*s,300*s,118*s)
+>>>>
+<<<<
+let size=48
+====
+c.fillStyle='#fff4cf'
+ let size=48
+>>>>
+
+13. Beauty · The words leave a wisp drifting out to sea.
+<<<<
+const a=fade(dt/.55)
+====
+let drift=still?0:dt
+   for(let i=-2;i<=2;i++)spark(x+s*(39*i+wind*630*drift),y+s*(9*sin(i*4)-9*drift),s*(43+7*drift),8,.1*fade(dt-2)*fade((5-dt)*2))
+   const a=fade(dt/.55)
+>>>>
+
+14. Beauty · One dog across the water. A few distant claps.
+<<<<
+if(limit)for(let a
+====
+if(limit){
+  let n=random(91),b=0
+  for(let j=0;j<5;j++){
+   let k=round((seconds-[1.31,.91,.71,.47,.34][j])*rate)
+   for(let i=0;i<rate*.27;i++){
+    let t=i/rate,p=1250*t+62*(1-exp(-10*t))
+    b+=.38*(n()-.5-b)
+    let v=j?.084*b*(exp(-67*t)+.42*exp(-95*abs(t-.016))):
+     .009*(sin(p)+sin(2*p)+.45*sin(3*p)+4*b)*exp(-16*t)
+    v*=fade(t*(j?900:130))*fade((.27-t)*20)
+    l[k+i]+=v;r[k+i]+=v*(j?.48:1.4)
+   }
+  }
+ }
+ if(limit)for(let a
+>>>>

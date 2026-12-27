@@ -1,0 +1,355 @@
+Foil and smaller pieces still leave a choking hazard. Keep the surprise outside the food.
+<<<<
+<small>baking a real one? wrap the coin in foil and tell everybody it's in there. cut it up for anybody small.</small>
+====
+<small>baking a real one? hide the surprise under a plate. leave it out of the cake.</small>
+>>>>
+The biggest spoiler. The message in the family chat, the share sheet and the copy box all named the winner before anybody could choose to look.
+<<<<
+let text=found(),url=link([...data.slice(0,6),1])
+====
+let text=['the coin turned up.','the figure turned up.','the bean turned up.'][data[0]]+' have your slice before you look.',url=link([...data.slice(0,6),1])
+>>>>
+Two independent Chromium sessions got the same winner. The link contains the draw in recoverable form, though, so “even you won’t know” promises too much. Explain what the phones share.
+<<<<
+$('#fair').textContent=['your phone hides the coin.','your phone hides the figure.','your phone hides the bean.'][T.selectedIndex]+' even you won’t know where. the house gets a slice too.'
+====
+$('#fair').textContent=['one coin.','one figure.','one bean.'][T.selectedIndex]+' the house gets a slice too. send everyone the same link. it carries the names and the draw. each browser only knows which slices were finished there.'
+>>>>
+An unopened result link offered “look now” immediately. Give somebody arriving for the first time their four bites before offering the answer.
+<<<<
+say="they've found it. have yours before you look?"
+if(left)action('have mine',back)
+action('look now',reveal)
+====
+say=mask?'somebody found it. want to see who?':'somebody found it. your slice is waiting.'
+if(left)action(mask?'back to the table':'have mine',back)
+if(mask)action('look now',reveal)
+>>>>
+“Have mine” still offered the answer on the very next screen. Also explain the crumbs to the people receiving the link, and make sure somebody remembers the house.
+<<<<
+if(guest&&left&&!mask)say=invite[k]+' '+say
+if(data[6]||eaten(data[4]))action('see who',reveal)
+====
+if(guest&&left&&!mask)say=invite[k]+' '+say
+if(guest)say+='\ncrumbs only show what was eaten here.'+(!eaten(0)?' someone take the house’s slice too.':'')
+if(mask&&(data[6]||eaten(data[4])))action('see who',reveal)
+>>>>
+Two identical names passed the maker, as did a second “the house”. Invisible names and direction overrides can also make two different flags look the same.
+<<<<
+const fits=(s,n)=>typeof s=='string'&&s.trim()===s&&s.length>0&&!/[\x00-\x1f\x7f\u2028\u2029]/.test(s)&&G.letters(s).length<=n
+====
+const fits=(s,n)=>typeof s=='string'&&s.trim()===s&&/[^\s\p{C}\p{M}]/u.test(s)&&!/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s)&&G.letters(s).length<=n
+const distinct=n=>new Set([house,...n].map(s=>s.normalize('NFKC').toLowerCase().replace(/\p{Cf}/gu,'').replace(/\s+/gu,' ').trim())).size==n.length+1
+>>>>
+Check incoming names too, before drawing any flags.
+<<<<
+!(fits(p,40)||[0,1,2].includes(p))||!Number.isInteger(id)||id<0||id>=2**32||
+====
+!distinct(n)||!(fits(p,40)||[0,1,2].includes(p))||!Number.isInteger(id)||id<0||id>=2**32||
+>>>>
+Put the error at the offending field, where somebody with the keyboard up can see it. Give two people called jo a way to keep both places.
+<<<<
+if(n.length<2||n.length>10||!n.every(s=>fits(s,16)))I.textContent='2 to 10 names, one per line. up to 16 letters each.'
+else if(typeof p=='string'&&!fits(p,40))I.textContent='a few words, up to 40 letters.'
+====
+function fail(x,s){
+I.textContent=s;x.focus();x.setCustomValidity(s);x.reportValidity()
+}
+if(n.length<2||n.length>10||!n.every(s=>fits(s,16)))return fail(N,'2 to 10 names, one per line. up to 16 letters each.')
+if(!distinct(n))return fail(N,'two flags with the same name. add an initial. the house already has a slice.')
+if(typeof p=='string'&&!fits(p,40))return fail(O,'a few words, up to 40 letters.')
+>>>>
+Editing a name and undoing the edit could give the next person in the chat an entirely different winner. Keep the last draw until the actual table changes.
+<<<<
+draft=file=null;I.textContent='';box.hidden=true;box.value='';F.textContent='as a video'
+====
+N.setCustomValidity('');O.setCustomValidity('')
+file=null;I.textContent='';box.hidden=true;box.value='';F.textContent='as a video'
+>>>>
+Compare the actual three fields on sending. This also catches a browser restoring form values without firing an input event.
+<<<<
+try{draft??=bake(v)}catch{I.textContent='couldn’t draw a slice. try again.';return}
+====
+try{if(!draft||JSON.stringify(draft.slice(0,3))!==JSON.stringify(v))draft=bake(v)}catch{I.textContent='couldn’t draw a slice. try again.';return}
+>>>>
+Zero is a possible draw id. A real table with that id would inherit the sample’s crumbs and possibly its “see who” button.
+<<<<
+key='slice.'+data[3]+'.'+data[0];mask=0;remember()
+====
+key='slice.'+(guest?data[3]:'sample')+'.'+data[0];mask=0;remember()
+>>>>
+A browser with storage blocked loses its crumbs on reload too. Don't overwrite the missing-link warning with the storage warning.
+<<<<
+if(mask)localStorage.setItem(key,mask)}catch{$('#bad').textContent='this tab can remember your slices until you close it.'}
+====
+if(mask&&mask!=n)localStorage.setItem(key,mask)}catch{
+if(!$('#bad').textContent)$('#bad').textContent='this page can only remember your slices until you reload or leave.'
+}
+>>>>
+At 390 × 844, 320 × 568 and 844 × 390, ten guests gave the house overlapping touch targets. At the two smaller table sizes another pair overlapped below. These positions cleared all three touch tests.
+<<<<
+let a=i*turn/n,u=sin(a),x=133*u,y=-178*cos(a),w=min(100,389-abs(x)*2,n>8&&abs(u)<.75?264*sin(PI/n):100)
+====
+let a=i*turn/n,u=sin(a),x=133*u,y=-178*cos(a),w=n>=8&&abs(u)<.75?133*sin(turn/n)-5:100
+if(n==11&&(i==4||i==7))y-=19
+>>>>
+A long Arabic name was cut in the middle of a joined word. Keep a single name together and use spaces when there are two.
+<<<<
+let a=G.letters(s),rows=a.length>(w>120?16:10)?[a.slice(0,Math.ceil(a.length/2)).join(''),a.slice(Math.ceil(a.length/2)).join('')]:[s]
+====
+let rows=G.letters(s).length>10&&s.includes(' ')?G.fold(s,9,2):[s]
+>>>>
+At 200% the names painted on the cake stayed tiny. Offer the same choices in real text. The existing large-letter reader also needs a keyboard-accessible way in.
+<<<<
+<div id="say" role="status" tabindex="-1"></div>
+<div id="actions"></div>
+====
+<div role="status"><button id="say" type="button"></button></div>
+<div id="actions"></div>
+<details id="list" hidden=""><summary>large names</summary><div></div></details>
+>>>>
+Keep both choices within reach at 320. Let the type follow the phone’s settings, the long names wrap, and the focused field stay visible in the shortened dialog. Checked with a simulated 228px visual viewport and 200% text.
+<<<<
+#say{cursor:zoom-in}
+====
+#say{display:block;width:100%;padding:3px;background:none;cursor:zoom-in;unicode-bidi:plaintext}
+body{font-size:1rem}
+header,small{font-size:.875rem}
+#cakes{font-size:.9375rem}
+button,select,input,textarea{max-width:100%;min-width:0;overflow-wrap:anywhere}
+button{white-space:normal}
+#list:not([open]){display:inline-block}
+@media(orientation:portrait) and (max-height:610px){#table{max-width:275px}}
+summary{cursor:pointer;padding:12px 8px}
+#list button{margin:3px;min-width:44px}
+dialog[open]{overflow:auto;scroll-padding-block:12px;overflow-wrap:anywhere}
+dialog input,dialog select,dialog textarea{font-size:max(16px,1rem)}
+#report textarea{direction:ltr;unicode-bidi:plaintext}
+>>>>
+The new list sits between the actions and “set the table”. Keep the latter secondary when there is already an action.
+<<<<
+#actions:not(:empty)+#make{background:transparent;color:#fff4dd}
+====
+#actions:not(:empty)~#make{background:transparent;color:#fff4dd}
+>>>>
+Close the list when a slice is chosen. Allow scrolling over the cake whenever it isn't listening for a pull or a bite, especially in an in-app browser with very little height.
+<<<<
+let focus=document.activeElement?.closest('#actions,#flags,#cakes')||document.activeElement===Y
+====
+let focus=document.activeElement?.closest('#actions,#flags,#cakes,#list')||document.activeElement===Y
+let list=$('#list')
+list.hidden=m!='table'||!left;list.open=false
+$('#list div').replaceChildren()
+C.style.touchAction=m=='pull'||m=='bite'?'pinch-zoom':'auto'
+>>>>
+Give each large name the very same slice as its flag, with its own writing direction.
+<<<<
+b.setAttribute('aria-label',s)
+====
+b.setAttribute('aria-label',s)
+btn($('#list div'),s,()=>choose(i)).dir='auto'
+>>>>
+One misplaced first tap committed somebody to another person’s slice. Let them put it back before eating it.
+<<<<
+if(m=='pull')action('pull',pull)
+====
+if(m=='pull'){action('pull',pull);action('back',()=>{drag=0;back()})}
+>>>>
+After the cuts, somebody who cannot see the flag should still be able to check whose slice they have.
+<<<<
+say='pull your slice out'
+====
+say='pull your slice out'
+C.setAttribute('aria-label','a slice for '+person(s))
+>>>>
+Destroying the bite button on every bite risks losing VoiceOver’s position. Keep the same button through all four.
+<<<<
+A.replaceChildren();area.replaceChildren();h.textContent=cakes[k]
+====
+const sameBite=m=='bite'&&bites>0&&A.firstChild
+if(!sameBite)A.replaceChildren()
+area.replaceChildren();h.textContent=cakes[k]
+>>>>
+Keep the name available during the bites. The almond and the winner keep exactly the same accessible description until the fourth.
+<<<<
+action('take a bite',bite)
+====
+C.setAttribute('aria-label','a slice for '+person(s))
+if(!sameBite)action('take a bite',bite)
+>>>>
+Changing cakes with the keyboard threw focus onto the house. The fourth bite put focus straight on “tell them”. Let people hear the result first, and bring the next control into view.
+<<<<
+if(focus)(A.querySelector('button')||area.querySelector('button')||Y).focus({preventScroll:true})
+====
+if(focus&&!sameBite){
+let next=focus===h&&h.querySelector('select')
+if(!next)next=m=='win'||m=='miss'?Y:A.querySelector('button')||area.querySelector('button')||Y
+next.focus()
+}
+>>>>
+The pull accelerated differently on different phones because every frame reused the previous frame’s distance. Remember where the thumb let go.
+<<<<
+let m=mode;start=time();resume=tick
+====
+let m=mode,from=drag;start=time();resume=tick
+>>>>
+Finish the pull in the same time at any refresh rate, including a single reduced-motion frame.
+<<<<
+if(m=='move')drag=1-(1-drag)*exp(-phase*3)
+====
+if(m=='move')drag=from+(1-from)*E(phase/t)
+>>>>
+Reduced motion skipped the two seconds of cutting, but the two knife sounds still came along during the bites.
+<<<<
+sound([[.38,'knife'],[1.38,'knife']],2)
+====
+if(calm.matches)sound([[0,'knife']])
+else sound([[.38,'knife'],[1.38,'knife']],2)
+>>>>
+A cancelled rub ate a bite in Chromium at all three sizes. Commit on release, even if the thumb has left the canvas. That release is also a better chance to wake iPhone audio.
+<<<<
+if(mode=='pull'){drag=K(d/65);paint()}
+else if(d>21){hand=null;listen();bite()}
+====
+if(mode=='pull'&&!calm.matches){drag=K(d/65);paint()}
+>>>>
+A second finger losing capture mustn't cancel the first thumb’s pull.
+<<<<
+C.onpointercancel=C.onlostpointercapture=()=>{if(hand){drag=0;hand=null;paint()}}
+====
+C.onpointercancel=C.onlostpointercapture=e=>{if(hand?.id===e.pointerId){drag=0;hand=null;paint()}}
+>>>>
+With audio deliberately blocked, the button kept saying “sound on”. Give a stalled context a way out, retry on a real gesture and release playback mode on interruption. The blocked case was tested in Chromium. The iPhone interruption and WhatsApp paths are code-reviewed.
+<<<<
+let ac,out,mute=false
+function hush(){G.close(ac);ac=out=null}
+function listen(){
+if(mute||document.hidden)return
+try{
+if(!ac||ac.state=='closed'){
+ac=new AudioContext()
+out=ac.createWaveShaper()
+out.curve=Float32Array.from({length:2049},(_,i)=>.46*Math.tanh((i-1024)/480))
+out.connect(ac.destination)
+ac.onstatechange=()=>{if(ac?.state=='interrupted')hush()}
+}
+ac.resume().catch(()=>{})
+}catch{}
+}
+ear.onclick=()=>{
+mute=!mute;G.loud(!mute);if(mute)hush();else listen()
+ear.textContent=mute?'sound off':'sound on';ear.setAttribute('aria-pressed',!mute)
+}
+====
+let ac,out,mute=false,retry=false,loud=false
+function audioLabel(){
+ear.textContent=mute?'sound off':retry?'retry sound':'sound on'
+ear.setAttribute('aria-pressed',String(!mute&&!retry))
+}
+function hush(failed=false){
+G.close(ac);ac=out=null;G.loud(false)
+retry=failed;audioLabel()
+}
+function listen(){
+if(mute||document.hidden||ac?.state=='running')return
+try{
+if(!ac){
+if(loud)G.loud(true)
+const a=ac=new (window.AudioContext||window.webkitAudioContext)()
+out=a.createWaveShaper()
+out.curve=Float32Array.from({length:2049},(_,i)=>.46*Math.tanh((i-1024)/480))
+out.connect(a.destination)
+a.onstatechange=()=>{
+if(a!==ac)return
+if(a.state=='running'){retry=false;audioLabel()}
+else if(a.state=='interrupted'||a.state=='closed')hush(true)
+}
+}
+const a=ac
+if(a.state=='running'){retry=false;audioLabel();return}
+const s=a.createBufferSource()
+s.buffer=a.createBuffer(1,1,a.sampleRate);s.connect(out);s.start()
+const check=()=>{if(a===ac&&a.state!='running')hush(true)}
+a.resume().catch(check);setTimeout(check,900)
+}catch{hush(true)}
+}
+ear.onclick=()=>{
+mute=!mute&&!retry;loud=!mute;hush()
+if(!mute)listen()
+}
+>>>>
+A buffer or playback failure was swallowed as well. Give it the same recovery button.
+<<<<
+s.connect(out);s.start()
+}catch{}
+====
+s.connect(out);s.start()
+}catch{hush(true)}
+>>>>
+A stalled recorder made even “back” inert. Keep the escape routes working and freeze only the fields being filmed.
+<<<<
+$('#back').onclick=()=>{if(!busy)D.close()}
+D.oncancel=e=>{if(busy)e.preventDefault()}
+====
+let recording
+function stopFilm(){
+if(!recording)return
+recording.abort();recording=null;busy=false
+for(let el of [T,N,P,O,$('#send')])el.disabled=false
+F.textContent=file?'send or save':'as a video'
+paint()
+}
+$('#back').onclick=()=>{stopFilm();D.close()}
+D.oncancel=stopFilm
+>>>>
+The 12-second invitation kept the draw and private prize out, including with Arabic and Korean names. Keep that separation, make progress cancellable and explain that the family needs the link to play. Export and cancellation were tested with FFmpeg supplying Chromium’s missing AAC encoder.
+<<<<
+I.textContent='';box.hidden=true;busy=D.inert=true;F.textContent='0%'
+try{
+let pub=v.slice(0,2)
+let r=await movie({...opt,seconds:12,sound:track(48000,pub[1].length+1),draw:(ctx,t)=>draw(ctx,t,1080,1350,pub),onProgress:x=>F.textContent=Math.round(x*100)+'%'})
+file=new File([r.blob],'slice.mp4',{type:'video/mp4'});F.textContent='send or save'
+}catch{F.textContent='as a video';I.textContent='try the link instead'}
+finally{busy=D.inert=false;paint()}
+====
+const job=recording=new AbortController(),signal=job.signal
+I.textContent='';box.hidden=true;busy=true
+for(let el of [T,N,P,O,$('#send')])el.disabled=true
+const progress=x=>{if(!signal.aborted)F.textContent='cancel · '+Math.round(x*100)+'%'}
+progress(0)
+try{
+let pub=v.slice(0,2)
+let r=await movie({...opt,signal,seconds:12,sound:track(48000,pub[1].length+1),draw:(ctx,t)=>draw(ctx,t,1080,1350,pub),onProgress:progress})
+if(!signal.aborted){
+file=new File([r.blob],'slice.mp4',{type:'video/mp4'})
+I.textContent='send the link too, so everyone can have a slice.'
+}
+}catch{if(!signal.aborted)I.textContent='try the link instead'}
+finally{if(recording===job)stopFilm()}
+>>>>
+Catch the cancellation tap before reading the disabled fields.
+<<<<
+F.onclick=async()=>{
+if(file){
+====
+F.onclick=async()=>{
+if(recording)return stopFilm()
+if(file){
+>>>>
+A simulated lock during cutting resumed correctly. On return, also reread this browser’s crumbs in case another tab ate a slice, and discard an interrupted recording rather than handing over a damaged invitation.
+<<<<
+G.nap(()=>{hush();hand=null;if(mode=='pull')drag=0;cancelAnimationFrame(frame)},gap=>{
+start+=gap
+if(resume)resume();else paint()
+})
+====
+G.nap(()=>{
+hush();hand=null;if(mode=='pull')drag=0;cancelAnimationFrame(frame)
+if(recording){stopFilm();I.textContent='video interrupted. try again.'}
+},gap=>{
+start+=gap
+if(mode=='table'||mode=='ask'){remember();show(mode)}
+else if(resume)resume();else paint()
+})
+>>>>

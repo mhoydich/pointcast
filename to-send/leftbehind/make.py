@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('leftbehind','Somebody came round and went home without their umbrella. It has a cupboard here, kept by a magpie, and it’s having a lovely time: a small story for every day it stays. Pick a day to come for it, or let it live here. It never says careless and never asks for an address. Medicine, keys, passports, wallets and phones get a plain line instead of a joke and wait by the door. What was left and whose it is are in the link and nowhere else',
+ mine=[("location.origin+(es?'/es':'')+'/leftbehind/you/#'","location.origin+'/leftbehind/you/#'"),('score=track(x)', 'score=louder(track(x),2.7)'),
+  ('window.LEFTBEHIND={', 'const louder=(b,k)=>{if(!b)return b;for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\nwindow.LEFTBEHIND={')])

@@ -1,0 +1,18 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from tools import *
+eng=sys.argv[1]; w=int(sys.argv[2]); h=int(sys.argv[3]); film='film' in sys.argv
+st=lambda g:(g.locator('#say').inner_text(),[b.inner_text() for b in g.locator('body>button,footer button').all() if b.is_visible()])
+def pen(k,q):
+    r=q.locator('body>canvas').bounding_box(); s=min(r['width']/400,r['height']/500); ox=r['x']+r['width']/2-200*s; oy=r['y']+r['height']/2-250*s; X=lambda u,v:(ox+(34+u)*s,oy+(25+v)*s); return [X(30+i*3.2,392+14*math.sin(i*.55)*(1-i/70)) for i in range(46)]
+with sync_playwright() as p:
+    k=Kit(p,eng,w,h); g=k.new('/slip/',film=True,wait=800); k.shot(g); print('wide',g.evaluate('document.documentElement.scrollWidth'),st(g)); g.locator('#go').tap(); g.wait_for_timeout(300); k.shot(g); g.wait_for_timeout(500); g.locator('#go').tap(); g.wait_for_timeout(900); k.shot(g); print('open:',st(g)); k.drag(g,pen(k,g),hold=30,step=12); g.wait_for_timeout(500); k.shot(g); g.wait_for_timeout(2300); k.shot(g); print('signed:',st(g)); g.locator('#flip').tap(); g.wait_for_timeout(200); k.shot(g); print('back:',g.locator('body>canvas').get_attribute('aria-label')); g.locator('#go').tap(); g.wait_for_timeout(200); g.locator('#undo').tap(); g.wait_for_timeout(200); print('again:',st(g)); g.locator('#go').tap(); g.wait_for_timeout(2900); k.shot(g); print('signed for me:',st(g)); g.locator('#go').tap(); g.wait_for_timeout(900); k.shot(g); print('torn:',st(g)); g.locator('#go').tap(); g.wait_for_timeout(300); print('sends it back:',g.locator('#status').inner_text(),len(k.copied(g) or ''))
+    g.locator('#make').tap(); g.wait_for_timeout(300); k.shot(g); D=g.locator('body>dialog').first; I=D.locator('input:not([readonly])'); print('permissions',D.locator('select').first.locator('option').count()); I.nth(0).fill('juniper'); D.locator('textarea').fill('to miss one practice and lie on the floor.'); D.locator('select').nth(1).select_option(index=3); I.nth(1).fill('sam')
+    if film: g.locator('#film').scroll_into_view_if_needed(); k.film(g,'#film',f'/home/claude/work/slip/v-{eng}.mp4','form div[role]')
+    s=D.locator('form button').filter(has_text='send it').first; s.scroll_into_view_if_needed(); s.tap(); g.wait_for_timeout(300); l=k.copied(g); print(g.locator('form div[role]').inner_text(),len(l)); g.close()
+    q=k.new(l,wait=700); k.shot(q); q.locator('#go').tap(); q.wait_for_timeout(800); q.locator('#go').tap(); q.wait_for_timeout(900); k.drag(q,pen(k,q),hold=30,step=12); q.wait_for_timeout(2700); print('there:',st(q)); 
+    if eng=='chrome':
+        for f in ('Letter','A4'): q.pdf(path=f'/home/claude/work/slip/print-{f}.pdf',format=f,print_background=True); print(f,subprocess.run(['pdfinfo',f'/home/claude/work/slip/print-{f}.pdf'],capture_output=True,text=True).stdout.split('Pages:')[1].split()[0],'page')
+    q.locator('#go').tap(); q.wait_for_timeout(900); q.locator('#go').tap(); q.wait_for_timeout(300); m=k.copied(q); q.close(); q=k.new(m,wait=900); k.shot(q); print('home again, signed:',st(q),len(m)); q.close()
+    q=k.new('/slip/',wait=300); u=[q.evaluate("v=>location.origin+'/slip/you/#'+GIFT.write(v)",v) for v in (['أمل','أن ترتاحي اليوم ولا تشرحي لأحد.',1,'سام',''],['지우','월요일까지 답장 안 해도 됨.',2,'민준',''],['W'*24,'W'*60,3,'W'*24,''])]; q.close()
+    for x in u: q=k.new(x,wait=600); q.locator('#go').tap(); q.wait_for_timeout(800); q.locator('#go').tap(); q.wait_for_timeout(900); q.locator('#go').tap(); q.wait_for_timeout(2900); k.shot(q); print(st(q)[1][:1]); q.close()
+    for name,x in (('cut short',l[:-9]),('nothing','/slip/you/')): q=k.new(x,wait=600); print(name,q.locator('#say').inner_text()); q.close()
+    print('errors',k.er); k.sheet(f'/home/claude/work/slip/try-{eng}-{w}.jpg',600,8); k.b.close()

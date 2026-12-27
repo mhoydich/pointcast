@@ -1,0 +1,16 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from tools import *
+eng=sys.argv[1]; w=int(sys.argv[2]); h=int(sys.argv[3]); film='film' in sys.argv
+st=lambda g:(g.locator('#day').inner_text(),g.locator('#say').inner_text(),[b.get_attribute('aria-label') for b in g.locator('main button').all() if b.is_visible()])
+with sync_playwright() as p:
+    k=Kit(p,eng,w,h); g=k.new('/weatherman/',film=True,wait=700); k.shot(g); print('wide',g.evaluate('document.documentElement.scrollWidth'),st(g)); g.locator('#go').tap(); g.wait_for_timeout(1000); k.shot(g); g.wait_for_timeout(5200); k.shot(g); g.wait_for_timeout(7000); k.shot(g); print('all up:',st(g))
+    for i in (1,2,4): g.locator('main button').nth(i).tap(); g.wait_for_timeout(1700); k.shot(g); print(st(g)[1])
+    g.locator('#read').tap(); g.wait_for_timeout(250); k.shot(g); g.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())"); g.locator('#make').tap(); g.wait_for_timeout(300); k.shot(g); D=g.locator('body>dialog').first; P=D.locator('select').first; print([o.inner_text() for o in P.locator('option').all()])
+    P.select_option(label='operation'); g.wait_for_timeout(150); k.shot(g); R=D.locator('section div'); A=R.nth(0).locator('input,select'); A.nth(0).fill('the car'); A.nth(1).fill('06:15'); A.nth(2).select_option(label='rainbow'); A.nth(3).fill('nobody talks. it’s nice.'); R.nth(4).locator('input').first.fill('')
+    if film: g.locator('#film').scroll_into_view_if_needed(); k.film(g,'#film',f'/home/claude/work/weatherman/v-{eng}.mp4','form div[role]')
+    s=D.locator('form button').filter(has_text='send it').first; s.scroll_into_view_if_needed(); s.tap(); g.wait_for_timeout(300); l=k.copied(g); print(g.locator('form div[role]').inner_text(),len(l)); g.locator('#look').scroll_into_view_if_needed(); g.locator('#look').tap(); g.wait_for_timeout(500); k.shot(g); [b.tap() or g.wait_for_timeout(500) for b in g.locator('main button').all() if b.is_visible()]; g.wait_for_timeout(1200); k.shot(g); print('mine:',st(g)); g.close()
+    q=k.new(l,wait=600); k.shot(q); q.locator('#go').tap(); q.wait_for_timeout(9500); k.shot(q); print('there:',st(q)); q.close()
+    y=lambda q,n:q.evaluate("n=>{let d=new Date;return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())+n*864e5).toISOString().slice(0,10)}",n)
+    q=k.new('/weatherman/',wait=300); a=y(q,0); b=y(q,-1); u=[q.evaluate("v=>location.origin+'/weatherman/you/#'+GIFT.write(v)",v) for v in ([a,0,'outlook: fine.',['00:01','bed',7,'you slept.'],['23:59','sofa',11,'soup.']],[b,0,'outlook: you’ll be fine.',['07:00','bedroom',4,'fog until coffee.'],['09:00','bus',3,'nervous.']],[b,1,'sunny. two showers.',['08:00','الحافلة',0,'شمس وحدي على المقعد'],['12:00','교실',10,'박수 소리가 들렸다'],['15:00','W'*24,2,'W'*48]])]; q.close()
+    for x in u: q=k.new(x,wait=500); q.locator('#go').tap(); q.wait_for_timeout(8200); k.shot(q); print(st(q),q.locator('#make').inner_text()); (x==u[1] and (q.locator('#make').tap(),q.wait_for_timeout(300),k.shot(q),print('the day after:',q.locator('form>input[aria-label=crawl]').input_value()))); q.close()
+    for name,x in (('cut short',l[:-9]),('nothing','/weatherman/you/')): q=k.new(x,wait=600); print(name,q.locator('#say').inner_text()); q.close()
+    print('errors',k.er); k.sheet(f'/home/claude/work/weatherman/try-{eng}-{w}.jpg',600,8); k.b.close()

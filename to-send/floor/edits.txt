@@ -1,0 +1,173 @@
+1. A zero line limit or tiny width can freeze the page.
+<<<<
+function fold(text, width, most = 99) {
+====
+const recent=new Map()
+function fold(text,width,most=99){
+  const size=x=>Math.max(1,Math.floor(x)||1),key=[width,most,text].join('|')
+  if(!recent.has(key)){
+    if(recent.size>=8)recent.delete(recent.keys().next().value)
+    recent.set(key,layout(text,size(width),size(most)))
+  }
+  return recent.get(key).slice()
+}
+function layout(text,width,most){
+>>>>
+2. Long notes stall and even a word that fits can split.
+<<<<
+  if (long <= width * 1.5) width = Math.max(width, long);
+  const rows = (n) => { const left = [...all], out = []; while (left.length) { const gap = left.lastIndexOf(' ', n); out.push(left.splice(0, left.length <= n ? left.length : gap > 0 ? gap + 1 : n).join('').trim()); } return out; };
+  let lines = rows(width); while (lines.length > most) lines = rows(++width);
+  for (let n = width - 1, next; n >= Math.max(1, long) && (next = rows(n)).length === lines.length; n--) lines = next;
+  return lines;
+====
+  const rows=n=>{
+    let a=[],i=0
+    while(i<all.length){
+      let j=Math.min(i+n,all.length),k=j
+      if(j<all.length)while(k>i&&all[k]!=' ')k--
+      if(k>i)j=k
+      a.push(all.slice(i,j).join(''))
+      i=j+(all[j]==' '?1:0)
+    }
+    return a
+  }
+  let lo=long<=width*1.5?long:width,hi=all.length
+  width=Math.max(lo,width)
+  most=Math.min(most,rows(width).length)
+  while(lo<hi){
+    let n=Math.floor((lo+hi)/2)
+    if(rows(n).length>most)lo=n+1
+    else hi=n
+  }
+  let a=rows(long<=1.5*lo?Math.max(long,lo):lo)
+  if(long<=1.5*lo)for(let i=a.length-1;i>0;i--){
+    let s=a[i-1],k=s.lastIndexOf(' ')
+    if(k>0&&letters(s.slice(0,k)).length>letters(a[i]).length){
+      a[i]=s.slice(k+1)+' '+a[i];a[i-1]=s.slice(0,k)
+    }
+  }
+  return a
+>>>>
+3. Send can leave a blank space where the copy buttons were.
+<<<<
+  const copy = async () => { try { await navigator.clipboard.writeText(url); if (here()) info.replaceChildren('link copied ', show); } catch { if (here()) byHand(); } };
+  box.hidden = true; info.replaceChildren(button('copy the link', copy), ' ', show);
+  if (!navigator.share) return copy();
+  try { await navigator.share({ url }); if (here()) info.replaceChildren(); } catch { /* they closed it, and the two buttons are still there */ }
+====
+  const put=(...a)=>{info.textContent='';info.append(...a);info.scrollIntoView?.({block:'nearest'})}
+  const copy=async()=>{
+    try{await navigator.clipboard.writeText(url);if(here())put('link copied ',show)}
+    catch{if(here())byHand()}
+  }
+  box.hidden=true;put(button('copy the link',copy),' ',show)
+  try { if(!navigator.share)return copy(); await navigator.share({url}) } catch {}
+>>>>
+4. If audio fails to start, the silent button can stay hidden.
+<<<<
+art, listen, muted, hush, enter }) {
+====
+art, listen:audio, muted, hush, enter }) {
+  const listen=()=>{try{return audio()}catch{}}
+>>>>
+5. Older Android can fail to make or read links.
+<<<<
+.replaceAll('+', '-').replaceAll('/', '_')
+====
+.replace(/\+/g,'-').replace(/\//g,'_')
+>>>>
+6. An extra round of escaping or a tracking tail hides an intact gift.
+<<<<
+function payload(limit = 4096) {
+  const raw = location.hash.slice(1); if (raw.length > limit) throw 0;
+  const s = decodeURIComponent(raw).replace(STUCK, ''); if (!s.startsWith('v2_')) return s;
+====
+function unwrap(limit){
+  let s=location.hash.slice(1)
+  if(s.length>limit)throw 0
+  for(let i=0;i<2;i++){
+    if(i&&!/^(?:%5b|%7b|%22|%76|v%|v2[%_])/i.test(s))break
+    try{s=decodeURIComponent(s)}catch(e){if(!/^\s*\[/.test(s))throw e;break}
+  }
+  if(/^v2_/i.test(s)&&!s.startsWith('v2_'))throw 0
+  return s.replace(/(_end|\])[?&](?:utm_\w+|fbclid|gclid|igsh|igshid|twclid)=[\w.%+&=-]*[)\].,!?]*$/,'$1')
+}
+function payload(limit=4096){
+  const s=unwrap(limit).replace(STUCK,'')
+  if(!s.startsWith('v2_'))return s
+>>>>
+7. A stray bracket hides older gifts. A changed last letter can slip through.
+<<<<
+  const raw = location.hash.slice(1); if (raw.length > 4096) throw 0;
+  if (!decodeURIComponent(raw).startsWith('v2_')) {
+    let s = decodeURIComponent(raw); try { return JSON.parse(s); } catch { s = s.replace(/(\])[\s.,!?:;)}'"’”。，、…»›」』】）〉》،؛؟]+$/u, '$1'); }
+    try { return JSON.parse(s); } catch { return JSON.parse(s.replace(/(\])[\s.,!?:;)\]}'"’”。，、…]+$/u, '$1')); }
+  }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(payload().replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))));
+====
+  const s=unwrap(4096)
+  if(!s.startsWith('v2_')){
+    try{return JSON.parse(s)}catch(e){
+      const m=s.match(STUCK)
+      if(m&&/^\s*\[/.test(s))for(let i=m.index;i<s.length;i++)
+        if(s[i]==']')try{return JSON.parse(s.slice(0,i+1))}catch{}
+      throw e
+    }
+  }
+  const p=payload().replace(/-/g,'+').replace(/_/g,'/'),b=atob(p)
+  if(btoa(b).replace(/=+$/,'')!==p)throw 0
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(b,c=>c.charCodeAt(0))))
+>>>>
+8. Long messages can open on the last line.
+<<<<
+page.showModal(); opened = now();
+====
+page.querySelector('p').tabIndex=-1; if(!page.open)page.showModal(); page.scrollTop=0; opened=now();
+>>>>
+9. A tall field jumps with every scroll.
+<<<<
+if (r.bottom > b.bottom)
+====
+if(r.height>b.height-16&&r.top<b.bottom&&r.bottom>b.top)return; if (r.bottom > b.bottom)
+>>>>
+10. After a call, only the first canvas wakes the sound.
+<<<<
+e.target !== art[0]
+====
+!Array.from(art).includes(e.target)
+>>>>
+11. Closing audio can break replay.
+<<<<
+ac.close().catch(() => {});
+====
+try{ac.close()?.catch(()=>{})}catch{}
+>>>>
+12. A background tab can miss its first wake.
+<<<<
+addEventListener('pageshow', back);
+====
+addEventListener('pageshow', back);
+  if(document.hidden)queueMicrotask(()=>{if(document.hidden)sleep()})
+>>>>
+13. Padding pushes the last field under the keyboard.
+<<<<
+dialog[open]{position:fixed;
+====
+@supports not (height:1dvh){dialog[open]{--vh:94vh}}
+dialog[open]{position:fixed;box-sizing:border-box;
+>>>>
+14. Line breaks vanish and Close scrolls away.
+<<<<
+#bigger p{
+====
+#bigger[open] button{position:sticky;bottom:0;font-size:1em}
+#bigger p{white-space:pre-line;
+>>>>
+15. Older Android puts Start too far right.
+<<<<
+#startHere,#silentStart{position:fixed;
+====
+@supports not (translate:-50% -50%){#startHere,#silentStart{transform:translate(-50%,-50%)}}
+#startHere,#silentStart{position:fixed;
+>>>>

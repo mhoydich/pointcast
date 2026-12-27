@@ -1,0 +1,466 @@
+a reply set up on december 31 may be read on january 2. give it a start and a return date that stay true on both days, even in one line. the opening also keeps an arabic name in a left-to-right paragraph.
+<<<<
+ let x=fill(brief?'{name} is away. Back {date}.':'{name} is out of the office from {start}.\nBack on {date}.',v)
+ if(G.way(name)==='rtl')x=fill(brief?'Out of office reply from {name}. Back {date}.':'Automatic reply from {name}.\nAway from {start}.\nBack on {date}.',v)
+====
+ let x=fill('Automatic reply from {name}.\nAway starting {start}.\nBack on {date}.',v)
+ if(brief)x=x.replace(/\n/g,' ')
+>>>>
+
+the same dates in spanish, without making the absence sound as though it has already begun.
+<<<<
+{name} is away. Back {date}.|{name} está fuera. Vuelve el {date}.
+{name} is out of the office from {start}.\nBack on {date}.|{name} está fuera de la oficina desde el {start}.\nVuelve el {date}.
+Out of office reply from {name}. Back {date}.|Respuesta de ausencia de {name}. Vuelve el {date}.
+Automatic reply from {name}.\nAway from {start}.\nBack on {date}.|Respuesta automática de {name}.\nFuera de la oficina desde el {start}.\nDe regreso el {date}.
+====
+Automatic reply from {name}.\nAway starting {start}.\nBack on {date}.|Respuesta automática de {name}.\nFuera de la oficina a partir del {start}.\nDe regreso el {date}.
+>>>>
+
+let the mail program wrap the paragraphs. the hard breaks at 66 letters make little orphan lines on a phone and can split the contact's name.
+<<<<
+function wrap(s){
+ return s.split('\n').map(x=>G.fold(x,66).join('\n')).join('\n')
+}
+function mail(v){
+ let [,,,,k,l]=v
+ if(!l)return facts(v,true)+' '+short[k]
+ let body=l===1?[normal[k]]:l===2?stories[k]:['Thank you for your message and for your patience.',clients[k]]
+ return [facts(v),...body.map(s=>s.replaceAll('. ','.\n'))].map(wrap).join('\n\n')
+}
+====
+function mail(v){
+ let [,,,,k,l]=v
+ if(!l)return facts(v,true)+' '+short[k]
+ let body=l===1?[normal[k]]:l===2?stories[k]:['Thank you for your message and for your patience.',clients[k]]
+ return [facts(v),...body].join('\n\n')
+}
+>>>>
+
+i got a blank urgent contact through with a hangul filler, a braille blank, a variation selector and a combining mark. require something visible in both fields and keep the joining characters real names need.
+<<<<
+ (!s||/[^\s\p{Cf}]/u.test(s))&&!/[\x00-\x1f\x7f\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s),
+====
+ (!s||/[^\s\p{M}\p{C}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s))&&
+ !/[\p{Cc}\p{Cs}\p{Bidi_Control}\u2028\u2029\u200b\u00ad]/u.test(s),
+>>>>
+
+the desk can still hand over after the return date. copying an expired automatic reply or making a new film of it needs a different answer.
+<<<<
+function draft(required=true){
+====
+function draft(required=true,focus=required,handoverOK=false){
+>>>>
+
+the old error told somebody who had entered one invisible letter to use fewer than thirty.
+<<<<
+ if(!valid(who,30))return fail(U,'up to 30 letters for the contact.')
+====
+ if(!handoverOK&&b<=today())return fail(B,'choose a return date after today.')
+ if(!valid(who,30))return fail(U,'enter a visible name of up to 30 letters or leave it blank.')
+>>>>
+
+give both errors a way out in spanish.
+<<<<
+up to 30 letters for the contact.|hasta 30 letras para el contacto.
+====
+choose a return date after today.|elige una fecha de regreso posterior a hoy.
+enter a visible name of up to 30 letters or leave it blank.|escribe un nombre visible de hasta 30 letras o deja el campo en blanco.
+>>>>
+
+keep the handover available to send as a link.
+<<<<
+$('#send').onclick=()=>{
+ let d=draft();if(!d)return
+====
+$('#send').onclick=()=>{
+ let d=draft(true,true,true);if(!d)return
+>>>>
+
+at 320 with the text doubled, tapping ask the desk with a bad date left the error 1,320 pixels down the page. take the thumb to the field and still allow the preview of the handover.
+<<<<
+ if(!received){let d=draft(false);if(!d)return;v=d}
+====
+ if(!received){let d=draft(false,true,true);if(!d)return;v=d}
+>>>>
+
+let the error live inside the label of the field that needs attention.
+<<<<
+<p id="error" role="alert"></p>
+====
+<span id="error" role="alert"></span>
+>>>>
+
+keep that error legible beside the field, including when the keyboard is up.
+<<<<
+#bad,#error,#status{color:#ffc5a6}
+====
+#bad,#error,#status{color:#ffc5a6}
+#error{display:block;text-align:left}
+input[aria-invalid="true"]{border-color:#ffc5a6}
+>>>>
+
+give the screen reader the error when focus arrives and put the ordinary hint back when the mistake is fixed.
+<<<<
+ function fail(el,s){$('#error').textContent=s;if(required)el.focus()}
+ $('#error').textContent=''
+====
+ let error=$('#error')
+ let old=M.querySelector('[aria-invalid]')
+ if(old){
+  old.removeAttribute('aria-invalid')
+  if(old===U)old.setAttribute('aria-describedby','cope')
+  else old.removeAttribute('aria-describedby')
+ }
+ error.textContent=''
+ function fail(el,s){
+  el.parentElement.append(error)
+  el.setAttribute('aria-invalid','true')
+  el.setAttribute('aria-describedby','error')
+  error.textContent=s
+  if(focus)el.focus()
+ }
+>>>>
+
+when the in-app browser won't copy, put the instructions back beside the selected reply.
+<<<<
+  P.focus();P.select();P.setSelectionRange(0,P.value.length)
+====
+  P.before($('#error'))
+  P.focus();P.select();P.setSelectionRange(0,P.value.length)
+>>>>
+
+in chromium at 320 with doubled text, copying the whole story moved the button from 250 pixels down the screen to 1,064. don't collapse and remeasure a reply that hasn't changed.
+<<<<
+ let id=revision,s=mail(d);P.value=s;fit()
+====
+ let id=revision,s=mail(d)
+ if(P.value!==s){P.value=s;fit()}
+>>>>
+
+the spoken label lost both the urgency and the word optional. give everyone the same label and the same limit.
+<<<<
+<label>if it can’t wait, ask · optional<input id="ask" dir="auto" autocomplete="off" aria-label="who to ask, up to 30 letters" aria-describedby="cope"></label>
+<small id="cope">leave it blank and the desk will cope.</small>
+====
+<label>if it can’t wait, ask · optional<input id="ask" dir="auto" autocomplete="off" aria-describedby="cope"></label>
+<small id="cope">up to 30 letters. leave it blank and the desk will cope.</small>
+>>>>
+
+contactar also works when the person is reached by message. llamar suggests we're about to ask for a phone number.
+<<<<
+if it can’t wait, ask · optional|si urge, ¿a quién llamar? · opcional
+who to ask, up to 30 letters|a quién contactar, hasta 30 letras
+leave it blank and the desk will cope.|si lo dejas en blanco, el escritorio se las arregla.
+====
+if it can’t wait, ask · optional|si urge, ¿a quién contactar? · opcional
+up to 30 letters. leave it blank and the desk will cope.|hasta 30 letras. si lo dejas en blanco, el escritorio se las arregla.
+>>>>
+
+the urgent contact is in the link even after the desk hands over, and the name and dates are also in the film. say what the person is about to share.
+<<<<
+<p class="small">nothing gets emailed from here. paste the reply yourself. names and dates stay on this phone and in the link.</p>
+====
+<p class="small">nothing gets emailed from here. paste the reply yourself. anyone with the link can see the dates and both names. the video leaves out the urgent contact.</p>
+>>>>
+
+make that distinction before somebody shares the link in spanish, too.
+<<<<
+nothing gets emailed from here. paste the reply yourself. names and dates stay on this phone and in the link.|aquí no se envían correos. tú pegas la respuesta. los nombres y las fechas se quedan en este teléfono y en el enlace.
+====
+nothing gets emailed from here. paste the reply yourself. anyone with the link can see the dates and both names. the video leaves out the urgent contact.|aquí no se envían correos. pega la respuesta en tu correo. quien tenga el enlace puede ver las fechas y los dos nombres. el contacto para urgencias no aparece en el video.
+>>>>
+
+at 320 with doubled text the last t of pointcast was alone on a line.
+<<<<
+#home{font-size:.88rem;letter-spacing:.045em;padding-inline:3px}
+====
+#home{font-size:.88rem;letter-spacing:.045em;padding-inline:3px;flex:none}
+@media(max-width:22em){
+ header{flex-wrap:wrap}
+}
+>>>>
+
+let the questions, lengths and sharing buttons go to one column when the reader needs it. keep the two pairs together in landscape.
+<<<<
+#share button{flex:1}
+====
+#share{flex-wrap:wrap}
+#share button{flex:1 1 8rem}
+#sizes,#questions{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(40%,8.6rem)),1fr))}
+>>>>
+
+the large-letter reader was actually smaller than the speech bubble. at 320 with doubled text its close button was 1,668 pixels down the screen. let the letter scroll inside a dark-room reader with the button always in reach.
+<<<<
+#facts{font-size:1.12rem}
+====
+#facts{font-size:1.12rem}
+#bigger[open]{display:flex!important;flex-direction:column;position:fixed;inset:0;margin:auto;width:min(32rem,92%);max-width:92%;height:fit-content;max-height:90%;max-height:90dvh;background:#fff5da;color:#1f3337;border:0;border-radius:10px;padding:12px;font-size:1.2rem;text-align:left}
+#bigger p{overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;margin:0;padding:6px}
+#bigger button{flex:none;background:#213e50;color:#fff5e0;margin-top:8px}
+#bigger::backdrop{background:#081421b3}
+>>>>
+
+open the letter at the beginning every time. check for midnight here too, so there's no thirty-second window to read yesterday's reply.
+<<<<
+R.onclick=()=>G.bigger(mail(v))
+====
+R.onclick=()=>{
+ if(phase()!==period){desk();if(R.hidden)return}
+ G.bigger(mail(v))
+ $('#bigger p').scrollTop=0
+}
+>>>>
+
+at 844 by 390 with doubled text the entire contact had scrolled offscreen when i tapped urgent. put the name in the answer itself and bring the answer into view.
+<<<<
+ H.textContent=fill(s,{date:date(v[2])})
+====
+ H.textContent=fill(s,{date:date(v[2]),who:v[3]})
+ H.scrollIntoView({block:'nearest'})
+>>>>
+
+keep the plant's best excuse and give the reader the name first.
+<<<<
+'ask the contact above. don’t wait for me.','the name above. i work in seasons.',
+====
+'ask {who}. don’t wait for me.','ask {who}. i work in seasons.',
+>>>>
+
+the plant can do that in spanish too.
+<<<<
+ask the contact above. don’t wait for me.|pregunta a quien aparece arriba. no me esperes.
+the name above. i work in seasons.|el nombre de arriba. yo trabajo por temporadas.
+====
+ask {who}. don’t wait for me.|habla con {who}. no me esperes.
+ask {who}. i work in seasons.|habla con {who}. yo trabajo por temporadas.
+>>>>
+
+the chair can save a place without promising that somebody else has taken the job.
+<<<<
+'ask the contact above. i’ll keep your place.','the contact above can take it from here.',
+====
+'ask {who}. i’ll keep your place.','please contact {who}.',
+>>>>
+
+give the chair the same two answers in spanish.
+<<<<
+ask the contact above. i’ll keep your place.|habla con quien aparece arriba. te guardo el lugar.
+the contact above can take it from here.|puedes hablar con quien aparece arriba.
+====
+ask {who}. i’ll keep your place.|habla con {who}. te guardo el lugar.
+please contact {who}.|por favor, habla con {who}.
+>>>>
+
+the stapler can dispense with the paperwork and the search up the page.
+<<<<
+'please use the contact above. no form required.','straight to the contact above. skip the paperwork.',
+====
+'ask {who}. no form required.','go straight to {who}. skip the paperwork.',
+>>>>
+
+the spanish stapler gets straight to the name.
+<<<<
+please use the contact above. no form required.|contacta a quien figura arriba. sin formulario.
+straight to the contact above. skip the paperwork.|directo al contacto de arriba. sin trámites.
+====
+ask {who}. no form required.|habla con {who}. sin formulario.
+go straight to {who}. skip the paperwork.|habla con {who}. sin trámites.
+>>>>
+
+the mug should be just as useful on the second tap.
+<<<<
+'try the contact above. right away.','the name above. no need to wait.',
+====
+'try {who}. right away.','ask {who}. no need to wait.',
+>>>>
+
+keep both of the mug's answers short in spanish.
+<<<<
+try the contact above. right away.|habla con quien aparece arriba. de inmediato.
+the name above. no need to wait.|el nombre de arriba. no hace falta esperar.
+====
+try {who}. right away.|habla con {who}. de inmediato.
+ask {who}. no need to wait.|habla con {who}. no hace falta esperar.
+>>>>
+
+a client could take retained the original copy quite literally. this is also a better stapler joke.
+<<<<
+"The stapler has retained the original copy.",
+====
+"The stapler is holding things together.",
+>>>>
+
+use usted for clients. the spanish chair was promising follow-up, which is a rather expensive translation of armrests.
+<<<<
+Thank you for your message and for your patience.|Gracias por tu mensaje y por tu paciencia.
+The office plant has been briefed accordingly.|La planta ya recibió las instrucciones correspondientes.
+Your message is in very good armrests.|La silla se encargará de darle seguimiento.
+The stapler has retained the original copy.|La engrapadora se quedó con el original.
+Please excuse the ring around my signature.|Disculpa el círculo que rodea mi firma.
+====
+Thank you for your message and for your patience.|Gracias por su mensaje y por su paciencia.
+The office plant has been briefed accordingly.|La planta ya recibió las instrucciones correspondientes.
+Your message is in very good armrests.|Su mensaje está en muy buenos reposabrazos.
+The stapler is holding things together.|La engrapadora mantiene todo en orden.
+Please excuse the ring around my signature.|Disculpe el círculo de café alrededor de mi firma.
+>>>>
+
+the urgent instruction belongs to the client reply too.
+<<<<
+For urgent matters, please contact {who}.|Si es urgente, por favor contacta a {who}.
+====
+For urgent matters, please contact {who}.|En caso de urgencia, comuníquese con {who}.
+>>>>
+
+the film needs room for two dates including the years. keep the utc calendar arithmetic and let the film ask for a shorter month.
+<<<<
+date=(n,weekday=true)=>new Intl.DateTimeFormat(lang,{timeZone:'UTC',weekday:weekday?'long':undefined,month:'long',day:'numeric',year:'numeric'}).format(n*day),
+====
+date=(n,weekday=true,month='long')=>new Intl.DateTimeFormat(lang,{timeZone:'UTC',weekday:weekday?'long':undefined,month,day:'numeric',year:'numeric'}).format(n*day),
+>>>>
+
+the exported film said somebody leaving tomorrow was already away. give the name its own line, then type both dates, then let the member of staff introduce itself.
+<<<<
+function script(v){
+ return fill('{name} is away until {date}.',{name:v[0],date:date(v[2])})+'\n'+identity[v[4]]
+}
+function beats(v){
+ let [first,last]=script(v).split('\n'),list=[]
+ for(let [s,start,end] of [[first,3.1,6.9],[last,7.6,10.4]]){
+  G.letters(s).forEach((ch,j,a)=>list.push([start+(end-start)*j/a.length,ch,s===last]))
+ }
+ return list
+}
+====
+function beats([name,a,b,,k]){
+ let list=[]
+ let rows=[name,fill('Away from {start}',{start:date(a,false,'short')}),
+  fill('Back on {date}',{date:date(b,false,'short')}),identity[k]]
+ let times=[3.1,4.1,5.6,7.6,10.4]
+ rows.forEach((s,j)=>G.letters(s).forEach((ch,i,letters)=>{
+  list.push([times[j]+(times[j+1]-times[j])*i/letters.length,ch,j])
+ }))
+ return list
+}
+>>>>
+
+hasta el leaves a little doubt about whether that day is included. de regreso el settles it.
+<<<<
+{name} is away until {date}.|{name} está fuera hasta el {date}.
+====
+Away from {start}|Fuera desde el {start}
+Back on {date}|De regreso el {date}
+>>>>
+
+give each of the four lines its own string so a name never has to share a line with a date.
+<<<<
+  let typed=['',''],press=0
+====
+  let typed=['','','',''],press=0
+>>>>
+
+the four lines fit the existing film. i checked the exported spanish mp4 with a korean name across new year's day.
+<<<<
+  let left=G.letters(typed[0]).length
+  G.fold(script(v).split('\n')[0],27,2).forEach((s,j)=>{
+   let letters=G.letters(s)
+   text(letters.slice(0,max(0,left)).join(''),200,401+27*j,22,366,paper)
+   left-=letters.length+1
+  })
+  text(typed[1],200,473,31,362,gold,true)
+====
+  for(let j=0;j<3;j++)text(typed[j],200,396+26*j,22,366,paper)
+  text(typed[3],200,484,29,362,gold,true)
+>>>>
+
+an old phone needn't format the dates and count every letter 360 times for the same film.
+<<<<
+function frame(g,t,v=sample()){
+====
+function frame(g,t,v=sample(),keys){
+>>>>
+
+keep the public drawing function working when there isn't a prepared film.
+<<<<
+  for(let [time,ch,j] of beats(v))if(t>=time){
+====
+  for(let [time,ch,j] of keys||beats(v))if(t>=time){
+>>>>
+
+prepare the typing once when recording starts.
+<<<<
+  let out=await movie.film({...opt,seconds,signal:work.signal,sound:music,bitrate:4200000,
+   draw:(g,t)=>frame(g,t,d),onProgress:x=>F.textContent='cancel · '+Math.round(x*100)+'%'})
+====
+  let keys=beats(d)
+  let out=await movie.film({...opt,seconds,signal:work.signal,sound:music,bitrate:4200000,
+   draw:(g,t)=>frame(g,t,d,keys),onProgress:x=>F.textContent='cancel · '+Math.round(x*100)+'%'})
+>>>>
+
+every visit was downloading movie.js, including visits just to read the desk's answer. the revised page made zero movie requests before a tap in chromium at 390, 320 and 844 by 390.
+<<<<
+const movieReady=import('/weightless/movie.js').catch(()=>null)
+====
+let movie,withSound
+>>>>
+
+the site's recorder starts its audio clock inside film(). on the live and mixed recording paths, give it a fresh tap after loading and probing. this is the iphone and whatsapp code review fix. chromium here exported a silent film, so i couldn't verify those devices' audio.
+<<<<
+  let movie=await movieReady||await import('/weightless/movie.js'),music=null
+  try{music=track(d)}catch{}
+  if(music&&!(await movie.canFilm({...opt,sound:music})).ok)music=null
+  if(!music&&!(await movie.canFilm({...opt,sound:false})).ok)throw 0
+  await document.fonts?.ready
+  if(work.signal.aborted)throw 0
+====
+  if(!movie){
+   let m=await import('/weightless/movie.js')
+   let plan=await m.canFilm({...opt,sound:{sampleRate:48000,numberOfChannels:1}})
+   let audio=plan.ok
+   if(!audio)plan=await m.canFilm({...opt,sound:false})
+   if(!plan.ok)throw 0
+   await document.fonts?.ready
+   if(work.signal.aborted)return
+   movie=m;withSound=audio
+   if(plan.how!=='fast')return
+  }
+  let music=null
+  if(withSound)try{music=track(d)}catch{}
+>>>>
+
+cancel and a sleeping phone should give the form back immediately, even if the import is still waiting for the network. an older job must never unlock a newer one.
+<<<<
+ controls.forEach(x=>x.disabled=true)
+====
+ controls.forEach(x=>x.disabled=true)
+ function finish(){
+  if(job!==work)return
+  job=null;controls.forEach(x=>x.disabled=false)
+  F.textContent=file?'send or save':movie?'make video':'as a video'
+  refresh()
+ }
+ work.signal.addEventListener('abort',finish,{once:true})
+>>>>
+
+use the same cleanup after success or failure, including a fresh check of the date.
+<<<<
+ finally{job=null;controls.forEach(x=>x.disabled=false);F.textContent=file?'send or save':'as a video';wake()}
+====
+ finally{finish()}
+>>>>
+
+once the recorder is ready, keep the next tap's meaning clear even if somebody corrects a name.
+<<<<
+ revision++;resetCopy();file=null;F.textContent='as a video'
+====
+ revision++;resetCopy();file=null;F.textContent=movie?'make video':'as a video'
+>>>>
+
+give the two different taps two different names in spanish, in the same infinitive as copiar and enviar.
+<<<<
+send or save|envía/guarda
+====
+make video|crear video
+send or save|enviar o guardar
+>>>>

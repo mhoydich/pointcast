@@ -1,0 +1,810 @@
+“Dad in hosptial” and “mi mamá en urgensias” both played. Catch shortened words, swapped letters and a missing or doubled letter in high-risk terms.
+<<<<
+function heavy(s){
+====
+const sensitiveWords='hospital urgencias enfermo enferma quimio ambulancia cancer funeral fallecio muerte suicide suicidal suicidio matarme depressed depression depresion despidieron despedido despido desahucio eviction miscarriage murdered divorcio divorce'.split(' ')
+function nearWord(s,t){
+ if(abs(s.length-t.length)>1)return false
+ if(s.length>t.length)return nearWord(t,s)
+ let i=0
+ while(i<s.length&&s[i]===t[i])i++
+ if(i===s.length)return true
+ if(s.length<t.length)return s.slice(i)===t.slice(i+1)
+ return s.slice(i+1)===t.slice(i+1)||
+  s[i]===t[i+1]&&s[i+1]===t[i]&&s.slice(i+2)===t.slice(i+2)
+}
+function heavy(s){
+>>>>
+
+“Got sacked”, “sin un duro” and “the vet said it’s time” slipped through. Check fragments in both languages, knowing that word matching can still miss context.
+<<<<
+ let plain=b.replace(/([a-z])\1{2,}/g,'$1')
+====
+ let plain=b.replace(/([a-z])\1{2,}/g,'$1')
+ let short=b.replace(/([a-z])\1+/g,'$1')
+ let unrelated=/^(?:fuerte|suerte|cancel|dancer)$/
+ if(b.split(' ').some(w=>w.length>=5&&!unrelated.test(w)&&sensitiveWords.some(t=>nearWord(w,t))))return true
+ if(/[$€£¥]\s*\d|\d\s*[$€£¥]/u.test(s))return true
+ if(/\b(hospi?|hospit\w*|ospital\w*|urgenc\w*|a and e|nicu|intensive care|intensivos|er again|dide|die+d|ded|mur[iy]o|fayec\w*|se nos fue|se me fue|ya descansa|q e p d|rest in peace|past away|won ?t make it|isn ?t eating|not eating|didn ?t come (?:home|back)|never came home|say bye|arco ?iris|not gonna make it)\b/.test(b))return true
+ if(/\b(vets?|veterinar\w*|durmi[eo]\w* a|dormirl[oa]s?|eutan\w*|put .{1,19} (?:to sleep|down)|had to put|last walk|crossed the bridge|over the rainbow|said bye|saying goodbye|no more walks|durmieron|dormir a|sacrific\w*|se nos durmio|se quedo dormid[oa]|no aparece|no ha vuelto|no ha regresado|sigue sin comer)\b/.test(b))return true
+ if(/\b(sacked|axed|pink slip|let me go|laid ?off?|la[iy]d? .{1,12} off|downsizing|hours? (?:got )?cut|furlough\w*|last shift|cut (?:my|our) hours|got the sack|contract|despido|desvincul\w*|de baja|chamba|laburo|curro|contrato|recorte|liquidaron|cesante|me (?:acaban de )?correr|me echaron|me fui al paro)\b/.test(b))return true
+ if(/\b(last (?:dollar|cent|penny)|dollars?|quid|card (?:was |got )?declined|need groceries|nothing to eat|ni para (?:el |la )?(?:bus|camion|comer|pan|gas)|can t afford|until payday|till payday|overdraft|can t cover|past due|no cash|zero balance|sin (?:un |una )?(?:duro|centavo|cinco|varos?|cobre|peso|guita|lucas?)|en numeros rojos|no (?:me |nos )?da para|no (?:me |nos )?queda|cortaron la luz)\b/.test(b))return true
+ if(/\b(packed (?:her|his|their|my) bags|wants? (?:some )?space|needs? (?:some )?space|called it quits|we (?:re|are) (?:done|through|over)|ended things|asked for a break|isn ?t coming back|we ended|took the kids|not together|just friends|moving out|no longer together|nos dimos un tiempo|pidio (?:un )?tiempo|quiere espacio|somos amigos|solo amigos|lo dejamos|lo nuestro|se fue de casa|me fue infiel)\b/.test(b))return true
+ if(/\b(can ?t(?:$| (?:do|go|keep|take|handle|cope|bear|see|stand|face|live|deal|carry|pay|make|sleep|eat|aford|any|more))|canot|can not|couldn ?t cope|duno if|don ?t know if|don ?t wana|do not wana|don ?t want|cant take|im not ok|can i go on|keep going|go on living|out of options|end things|end it|end this|what ?s the point|i ?m so done|a way out|no way out|rather be dead|bad thoughts|no (?:m |me )?da para|no (?:kiero|qiero|kero|puedo|puedo mas|pudo mas|pued|pu[eod]|puo|pued[oa] seguir)|no se si puedo|me quede sin (?:casa|nada|lana)|no se si seguir|no sigo|no mas|no doy|me rindo|pa que seguir)\b/.test(short))return true
+ if(/hospital|hosptial|urgencias|laidmeoff|laidoff|firedme|puttosleep|dogdown|catdown|gotdumped|wedone|cantdo|canttake|cannotdo|cantcope|nomedapara|nokiero|noquier|nopued|nomeda[mp]|noseguir|mehequedadosin|sintrabajo|me(?:han)?despid|me(?:ha)?dejado|sefuemiperro|sefuemigat|murio|muerte/.test(d))return true
+>>>>
+
+“My phone died”, “killed my plant”, “lost my keys”, “dead battery” and “I’m dying of boredom” all failed. Admit only complete small mishaps, including the Spanish versions and exact menu lines.
+<<<<
+function blocked(x){
+====
+function phrase(s){
+ return s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'')
+  .replace(/[’']/g,'').replace(/[.,!?¡¿…"]/g,' ').trim().replace(/\s+/g,' ')
+}
+const familiar=new Set([...events,...lines,...replies].flatMap(s=>[phrase(s),phrase(dict.get(s))]))
+function small(s){
+ let p=phrase(s).replace(/^(?:lol|jaja(?:ja)*) /,'').replace(/ (?:again|otra vez|lol|jaja(?:ja)*)$/,'')
+ if(familiar.has(p))return true
+ return [
+  /^(?:(?:my|the) )?(?:(?:phone|cell|cellphone|mobile|laptop|battery|printer|charger|plant|houseplant) (?:just )?(?:died|is dead|broke|is broken)|dead battery)$/,
+  /^(?:im |i am )?dying of boredom$/,
+  /^(?:rip (?:my |the )?(?:phone|battery|charger)|(?:i )?broke a nail)$/,
+  /^(?:i )?(?:killed (?:my|the) (?:house ?plant|plant|cactus)|lost (?:my|the) (?:(?:left|right) )?(?:keys|sock|earbuds?|headphones))$/,
+  /^(?:(?:my|the) )?(?:(?:coffee|tea) (?:went|got|is) cold|cold (?:tea|coffee)|toast (?:is burnt|fell butter side down)|(?:smallest )?violin)$/,
+  /^(?:se (?:me )?murio (?:el|mi|la) (?:cel(?:ular)?|movil|telefono|bateria|pila|planta|plantita)|(?:mi|el|la) (?:cel(?:ular)?|movil|telefono|bateria|planta) (?:se )?murio|(?:pila|bateria) muerta)$/,
+  /^(?:me muero (?:de|del) aburrimiento|mate (?:a )?(?:mi|la) (?:planta|plantita)|perdi (?:mis|las) llaves|se me perdieron (?:mis|las) llaves|se acabo el cafe|se me cayo la tostada|se me rompio una una)$/
+ ].some(re=>re.test(p))
+}
+function blocked(x){
+>>>>
+
+Bill and Dolores work alone, but “Bill Smith”, “Lana” and “Sol” can still lose their concert. Keep name exceptions out of the trouble and the reply.
+<<<<
+ let who=/^(?:rob|robb?ie|robyn|robin|robert[oa]?|bill|mat[eé]o|matteo|violet[a]?|viola|beatriz|beatrice|dolores)$/iu.test(x[1])?'':x[1]
+ let a=[who,x[2],x[4]].filter(s=>typeof s==='string')
+ return a.some(heavy)||heavy(a.join(' '))
+====
+ let name=phrase(x[1]),known=/^(?:rob|robb?ie|robyn|robin|robert[oa]?|bill|mateo|matteo|violet[a]?|viola|beatriz|beatrice|dolores|sol|lana|matea|mateus|owen|courtney|lawrence|paz|lola|soledad|esperanza)$/
+ let free=[x[2],x[4]].filter(v=>typeof v==='string'&&!small(v))
+ if(free.some(v=>/^(?:(?:lol|jaja) )?(?:my|our|mi|nuestro|nuestra) (?:dad|mom|mum|dog|puppy|cat|kitten|pet|papa|mama|perr(?:it)?[oa]|gat(?:it)?[oa]|mascota)$/.test(phrase(v))))return true
+ if(free.some(heavy))return true
+ let who=known.test(name)?'':x[1]
+ if(who&&heavy(who)){
+  let [first,...tail]=name.split(' ')
+  if(!known.test(first)||!tail.length||heavy(tail.join(' ')))return true
+  who=tail.join(' ')
+ }
+ let parts=[who,...free].filter(Boolean)
+ return parts.length>1&&heavy(parts.join(' '))
+>>>>
+
+A long paste could reach every expression twice before the length check. Let the field report its limit first.
+<<<<
+ if(blocked(x)){
+  D.close();present(x);return
+ }
+====
+ if(x.every(v=>typeof v!=='string'||v.length<=1024)&&blocked(x)){
+  D.close();present(x,true);return
+ }
+>>>>
+
+A refused draft used to strand the writer. Reopen the same fields, including an unfinished reply, without offering to edit somebody else’s incoming link.
+<<<<
+  show('#help',true);show('#sound',false);show('#make',false)
+====
+  show('#help',true);show('#sound',false);show('#make',false);show('#edit',trial)
+>>>>
+
+Keep the original menu choices and typed text on the way back, even if the writer hadn’t chosen a closing line yet.
+<<<<
+$('#edit').onclick=()=>open(false,true)
+====
+$('#edit').onclick=()=>open(mode==='kind'&&gift[0]===2,true)
+>>>>
+
+Rebuilding an incomplete dedication from the link format turns empty choices into blank custom fields.
+<<<<
+ if(!reply&&edit&&preview){
+====
+ if(!reply&&edit&&preview&&mode!=='kind'){
+>>>>
+
+Let him speak for himself without judging the situation. Apply the bilingual rows once in each copy of the table.
+<<<<
+this one’s too big for a very small violin.|esto es demasiado para un violín tan pequeño.
+====
+i’ll put the violin away.|voy a guardar el violín.
+>>>>
+
+Offer words without suggesting a diagnosis or asking the reader to agree that it’s serious.
+<<<<
+for something serious, here are two places to start.|si es algo serio, puedes empezar por aquí.
+====
+if you’d like a few words instead, try here.|si buscas qué decir, aquí tienes algunas ideas.
+>>>>
+
+Use the same first-person line whether the writer taps try, send or video, or the reader opens a link.
+<<<<
+blockedLine='this one’s too big for a very small violin.'
+====
+blockedLine='i’ll put the violin away.'
+>>>>
+
+Connect the quiet screen to the new invitation so the old judgment doesn’t survive in English.
+<<<<
+caption('for something serious, here are two places to start.')
+====
+caption('if you’d like a few words instead, try here.')
+>>>>
+
+The cricket still wore his glasses in the refusal. Let him take them off and set down the bow.
+<<<<
+cricket(280,367,1.25,4,{put:1,still:true});bow(162,392,1.52,.9)
+====
+cricket(280,367,1.25,4,{put:1,off:1,still:true});bow(162,392,1.52,.9)
+>>>>
+
+The glasses hung below his hand and slipped out of frame in the close-up. Keep the near lens in his hand.
+<<<<
+glasses(-67,-106+61*E((off-.58)/.42),-.69,.73)
+====
+glasses(-67,-106+31*E((off-.58)/.42),-.69,.73)
+>>>>
+
+Give a listener the same small gesture, without repeating the heading.
+<<<<
+the cricket has put down his bow.|el grillo dejó el arco.
+====
+the cricket puts down his bow and takes off his glasses.|el grillo deja el arco y se quita los lentes.
+>>>>
+
+The quiet canvas needs the new translation key or a Spanish screen reader will get English.
+<<<<
+describe(L('the cricket has put down his bow.'))
+====
+describe(L('the cricket puts down his bow and takes off his glasses.'))
+>>>>
+
+Touch drags kept sounding below the stage at 390 × 844, 320 × 568 and 844 × 390 in Chromium. Release at the edge and retry interrupted audio on finger-up.
+<<<<
+function point(e){
+ let r=C.getBoundingClientRect()
+ return [K((e.clientX-r.left)/r.width),K((e.clientY-r.top)/r.height)]
+}
+C.onpointerdown=e=>{
+ if(mode!=='play'||suspended||away||job||drag||e.button||!e.isPrimary)return
+ try{C.setPointerCapture(e.pointerId)}catch{return}
+ let [x,y]=point(e)
+ drag={id:e.pointerId,x,time:now(),speed:0,n:round((1-y)*(scale.length-1))}
+ if(!muted&&ac?.state!=='running')unlock()
+}
+C.onpointermove=e=>{
+ if(!drag||e.pointerId!==drag.id)return
+ let [x,y]=point(e),d=drag,n=now(),dx=abs(x-d.x),dt=max(.008,n-d.time)
+ if(dx<.0012)return
+====
+function point(e){
+ let r=C.getBoundingClientRect()
+ if(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom)return
+ return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]
+}
+C.onpointerdown=e=>{
+ if(mode!=='play'||suspended||away||job||drag||e.button||!e.isPrimary)return
+ let pos=point(e);if(!pos)return
+ try{C.setPointerCapture(e.pointerId)}catch{}
+ let [x,y]=pos
+ lastChange=0
+ drag={id:e.pointerId,x,time:now(),speed:0,n:round((1-y)*(scale.length-1))}
+ if(!muted&&ac&&ac.state!=='running')ac.resume().catch(()=>{})
+}
+C.addEventListener('pointerup',()=>{
+ if(mode==='play'&&!muted&&!suspended&&!G.reading()&&ac?.state!=='running')unlock()
+})
+C.onpointermove=e=>{
+ if(!drag||e.pointerId!==drag.id)return
+ let pos=point(e)
+ if(!pos){release();paint();return}
+ let [x,y]=pos,d=drag,n=now(),dx=abs(x-d.x),dt=max(.008,n-d.time)
+ if(dx<.0012)return
+>>>>
+
+A touch interrupted by a window losing focus or a failed capture can leave the next thumb locked out.
+<<<<
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=e=>{
+ if(e.pointerId!==drag?.id)return
+ release();paint()
+}
+====
+function lift(e){
+ if(e.pointerId!==drag?.id)return
+ release();paint()
+}
+C.onpointerleave=C.onlostpointercapture=lift
+addEventListener('pointerup',lift,true)
+addEventListener('pointercancel',lift,true)
+addEventListener('blur',()=>{if(drag||level){release();paint()}})
+>>>>
+
+A paused thumb still counted its old speed on the first millimeter back. Let the next stroke start quietly.
+<<<<
+ d.speed=.66*d.speed+.34*min(2,dx/dt);d.time=n;d.x=x
+====
+ let retain=exp(-dt/.065)
+ d.speed=retain*d.speed+(1-retain)*min(2,dx/dt);d.time=n;d.x=x
+>>>>
+
+At 320 × 568 the last controls ended one pixel above the edge. Leave more room below and a wider strip to scroll from at 200% text.
+<<<<
+ #stage{width:min(100%,max(220px,50svh));margin:auto}
+====
+ #stage{width:min(100%,max(210px,44svh));margin:auto}
+ #keys{margin-top:6px}
+>>>>
+
+On older touch browsers an unsupported pinch-only value falls back to scrolling mid-stroke. Keep pinch zoom wherever the browser supports it.
+<<<<
+#art.live{touch-action:pinch-zoom;cursor:ew-resize}
+====
+#art.live{touch-action:none;touch-action:pinch-zoom;cursor:ew-resize}
+>>>>
+
+Announce the dedication and the piece together before the timed cues. The program otherwise disappears after nine seconds.
+<<<<
+ head(L('tonight’s program'));program()
+====
+ program()
+ $('h1').setAttribute('aria-describedby','dedication piece tempo')
+ head(L('tonight’s program'))
+>>>>
+
+Clear the program description before focusing the next heading so a later refusal or reply can’t read a previous dedication.
+<<<<
+ C.className='';caption('');set('#cue','');set('#plain','')
+====
+ $('h1').removeAttribute('aria-describedby')
+ C.className='';caption('');set('#cue','');set('#plain','')
+>>>>
+
+The program vanishes after nine seconds. Include it in large print for readers who need longer, with the personal line first.
+<<<<
+ hush();G.bigger($('#plain').textContent)
+====
+ hush()
+ let page=[$('#plain').textContent]
+ if(mode==='done')page.push(forYou(gift),title(gift),L(tempi[gift[3]]))
+ G.bigger(page.join('\n\n'))
+>>>>
+
+Describe the pitch buttons as an alternative to dragging. “Higher is higher” gives no direction to a first-time player.
+<<<<
+caption('slide across the stage. faster is louder. higher is higher.')
+====
+caption('slide sideways. faster is louder, up is higher. or use the buttons.')
+>>>>
+
+Keep the directions short enough to scan while holding the phone.
+<<<<
+slide across the stage. faster is louder. higher is higher.|desliza el dedo de lado a lado. más rápido, más fuerte. más arriba, más agudo.
+====
+slide sideways. faster is louder, up is higher. or use the buttons.|desliza de lado a lado. más rápido, más fuerte. más arriba, más agudo. o usa los botones.
+>>>>
+
+With reduced motion and sound off, the pitch controls gave no feedback at all. Show the note in the middle button and announce button changes once.
+<<<<
+<button id="note">play a note</button>
+====
+<button id="note" aria-live="polite" aria-atomic="true">play a note</button>
+>>>>
+
+Name each pitch in the local notation and reset the label when the cricket hands over the bow.
+<<<<
+function keyPlay(){
+====
+function pitchLabel(){
+ let names=es?['do','do♯','re','mi♭','mi','fa','fa♯','sol','la♭','la','si♭','si']:
+  ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']
+ let n=scale[keyIndex]
+ set('#note',L('play {pitch}',{pitch:names[n%12]+(floor(n/12)-1)}))
+}
+function keyPlay(){
+>>>>
+
+Let the center key tell the reader what another tap will play.
+<<<<
+play a note|una nota
+====
+play a note|una nota
+play {pitch}|toca {pitch}
+>>>>
+
+Give the first note a visible name before the first tap.
+<<<<
+ C.className='live'
+====
+ C.className='live';pitchLabel()
+>>>>
+
+Update the key after each step, even at the top or bottom of the scale.
+<<<<
+ touchSound(scale[keyIndex],.74,1.26);paint()
+====
+ pitchLabel();touchSound(scale[keyIndex],.74,1.26);paint()
+>>>>
+
+The repeat key should name the last pitch the thumb reached. Avoid an announcement for every move.
+<<<<
+  let d=drag;drag=null
+====
+  let d=drag;drag=null;pitchLabel()
+>>>>
+
+Reduced motion left him waiting through the tear and holding his violin after the case closed. Pick a still at each corresponding cue.
+<<<<
+   let s=t<18?9:t<20?18.8:t<24?22.55:29
+====
+   let s=t<17.85?9:t<19.84?18.8:t<21.65?20:t<22.9?22.55:29
+>>>>
+
+The active button still jumps when motion is turned down.
+<<<<
+button:active{transform:translateY(1px)}
+====
+@media(prefers-reduced-motion:no-preference){button:active{transform:translateY(1px)}}
+>>>>
+
+Automatic speech can read a private line to the whole bus or talk over a screen reader. Let “read aloud” be the only invitation to speak.
+<<<<
+ if(!muted)speak(false)
+}
+function speak(explicit){
+====
+}
+function speak(){
+>>>>
+
+Turning the music back on should never recite a message or play a stray tuning note while paused.
+<<<<
+  if(active&&!suspended){t=K(now()-stamp,0,until);music()}
+  else if(mode==='play'){unlock();keyPlay()}
+  else if(mode==='done'){show('#voice',true);speak(true)}
+  else unlock()?.schedule(gift[3],6.24,7.24)
+====
+  if(suspended)return
+  if(active){t=K(now()-stamp,0,until);music()}
+  else if(mode==='play')keyPlay()
+  else if(mode==='done')show('#voice',!!window.speechSynthesis)
+  else if(mode==='seat')try{unlock()?.schedule(gift[3],6.24,7.28)}catch{mute(true,true)}
+>>>>
+
+A canceled utterance can report an error after a new message opens. Ignore stale callbacks, and offer large print if a local voice never starts.
+<<<<
+  s.onend=end;s.onerror=()=>{end();show('#voice',false)}
+  set('#voice',L('stop reading'));speechSynthesis.speak(s)
+  setTimeout(()=>{if(speech===s&&!speechSynthesis.speaking){end();show('#voice',false)}},1750)
+ }catch{speech=null;show('#voice',false);if(explicit)set('#cue',L('no voice on this phone. here it is in large print.'))
+  if(explicit)$('#big').click()
+ }
+}
+$('#voice').onclick=()=>speak(true)
+====
+  let started=false
+  s.onstart=()=>{started=true}
+  s.onend=end
+  s.onerror=()=>{if(speech===s)voiceFallback()}
+  set('#voice',L('stop reading'));speechSynthesis.speak(s)
+  setTimeout(()=>{if(speech===s&&!started)voiceFallback()},3500)
+ }catch{voiceFallback()}
+ function voiceFallback(){
+  hush()
+  if(away||G.reading()||$('#words').hidden)return
+  set('#cue',L('i couldn’t read that aloud. here it is in large print.'))
+  $('#big').click()
+ }
+}
+$('#voice').onclick=speak
+>>>>
+
+A browser can be slow or have no matching local voice. Don’t tell someone their phone has none.
+<<<<
+no voice on this phone. here it is in large print.|no hay voz en este teléfono. aquí está en letra grande.
+====
+i couldn’t read that aloud. here it is in large print.|no pude leerlo en voz alta. aquí está en letra grande.
+>>>>
+
+The opera high F put 52% of its energy at 2–4 kHz in a half-second sample. This brought it down to 29% in Chromium. Speaker volume still depends on the phone.
+<<<<
+    peak(2650,720)*.94+peak(3800,750)*.28)*abs(sin(.122*PI*i))/(i**1.17)
+====
+    peak(2650,720)*.43+peak(3800,750)*.14)*abs(sin(.122*PI*i))/(i**1.24)
+>>>>
+
+The opera score peaked at .72. Leave some room for the live bow and overlapping releases.
+<<<<
+ out.gain.value=.78;out.connect(a.destination);input.connect(out)
+====
+ out.gain.value=.54;out.connect(a.destination);input.connect(out)
+>>>>
+
+All three exports were boosted to the same .84 peak. Preserve the dynamics of the three performances and only turn down an overshoot.
+<<<<
+ for(let i=0;i<y.length;i++)y[i]*=.84/peak
+====
+ if(peak>.6)for(let i=0;i<y.length;i++)y[i]*=.6/peak
+>>>>
+
+Let the bow fade on the audio clock even when the browser stalls before the finger-up handler. Keep a fast swipe below the opera solo.
+<<<<
+  voice.g.setTargetAtTime(.225*v,t,.049)
+  voice.f.setTargetAtTime(2150+3000*v,t,.06)
+====
+  voice.g.cancelScheduledValues(t)
+  voice.g.setTargetAtTime(.18*v,t,.049)
+  voice.g.setTargetAtTime(0,t+len,.054)
+  voice.f.setTargetAtTime(2050+2100*v,t,.06)
+>>>>
+
+Muting mid-note cleared the timer that would have lifted his bow. Release the touch and redraw him at rest.
+<<<<
+ muted=b;if(b)hush()
+====
+ muted=b;if(b){release();hush();paint()}
+>>>>
+
+“End the piece” started another two seconds of violin even after a silent turn with the bow. Go straight to the case.
+<<<<
+$('#end').onclick=()=>run(17.87,25)
+====
+$('#end').onclick=()=>run(21.75,25)
+>>>>
+
+The audio error replaced the bow instructions, or disappeared under the next timed caption. Keep it in its own live region.
+<<<<
+<p id="cue" role="status" aria-atomic="true"></p>
+====
+<p id="cue" role="status" aria-atomic="true"></p>
+<p id="audioIssue" role="status"></p>
+>>>>
+
+A successful retry should clear the warning immediately without overwriting the program.
+<<<<
+ if(fail)set('#cue',L('sound didn’t start. try again or carry on quietly.'))
+====
+ set('#audioIssue',fail?L(soundLine):'')
+>>>>
+
+An incoming refusal or text reply has no sound control to retry. Clear the old warning on navigation.
+<<<<
+ stop();reset();gift=x;preview=trial;sample=isSample
+====
+ stop();reset();set('#audioIssue','');gift=x;preview=trial;sample=isSample
+>>>>
+
+A call can interrupt audio after startup. Pause for a tap to resume. I reviewed iPhone and WhatsApp behavior in code and simulated interruptions in Chromium.
+<<<<
+  a.resume().catch(fail)
+  let at=a.currentTime
+====
+  a.onstatechange=()=>{
+   if(ac!==a||away||document.hidden||a.state==='running')return
+   if(active&&!suspended){
+    cancelAnimationFrame(raf);suspended=true;hush()
+    set('#start',L('resume'));show('#start',true);show('#skip',false)
+   }else if(mode==='play'&&!suspended){
+    release();hush();pauseBow();paint()
+   }
+  }
+  a.resume().catch(fail)
+  let at=a.currentTime
+>>>>
+
+Give a skipped entrance a short fade so a tuning note can finish quietly without closing the iPhone’s unlocked context.
+<<<<
+ return {string,schedule}
+====
+ return {string,schedule,fade(){
+  out.gain.setTargetAtTime(0,a.currentTime,.008)
+  hiss.stop(a.currentTime+.06)
+ }}
+>>>>
+
+Use the first tap’s audio session for the bow. A second context can fail while the first is closing.
+<<<<
+ if(until===9){cancelAnimationFrame(raf);hush();unlock();performer()}
+====
+ if(until===9){
+  cancelAnimationFrame(raf)
+  performer()
+  if(band&&ac?.state==='running'){
+   try{band.fade();band=hallAudio(ac)}catch{mute(true,true)}
+  }else unlock()
+ }
+>>>>
+
+The link-length error can be left inside a hidden custom field after an earlier validation failure. Return it to the actions when clearing.
+<<<<
+ set('#error','')
+ for(let a of D.querySelectorAll('[aria-invalid]'))
+====
+ set('#error','');$('#actions').before($('#error'))
+ for(let a of D.querySelectorAll('[aria-invalid]'))
+>>>>
+
+Arrowing past “in my own words” in the native menu stole keyboard focus. The writing field is already the next tab stop.
+<<<<
+  if(D.open){clear();if(own)$('#'+i).focus()}
+====
+  if(D.open)clear()
+>>>>
+
+A full-height field plus a validation message can push the caret back under the keyboard. Keep the active control in view after scrolling the message.
+<<<<
+ requestAnimationFrame(()=>p.scrollIntoView({block:'nearest'}))
+====
+ requestAnimationFrame(()=>{
+  if(!D.open||!p.textContent)return
+  p.scrollIntoView({block:'nearest'})
+  D.dispatchEvent(new Event('focusin'))
+ })
+>>>>
+
+Redraw restored selections from the actual controls on return. A browser can restore form values without firing change, leaving a different line visible over the select.
+<<<<
+ away=false;navigate();paint()
+====
+ away=false;navigate()
+ if(D.open)for(let [id] of selections){
+  let a=$('#'+id)
+  if(a.previousElementSibling.textContent!==a.selectedOptions[0]?.text)a.onchange()
+ }
+ paint()
+>>>>
+
+Recheck the current fields before sharing or recording. Restored or autofilled text can otherwise bypass the refusal or send the previous film.
+<<<<
+ if(file)return share(file)
+ let ready=prepared,x=ready?.x||draft();if(!x)return
+====
+ let ready=prepared,previous=file
+ let x=draft();if(!x)return
+ let key=G.write(x)
+ if(previous&&key===filmKey){
+  file=previous;F.textContent=L('send or save');return share(file)
+ }
+ if(ready&&key!==G.write(ready.x))ready=null
+ filmKey=key
+>>>>
+
+Remember which dedication the cached video belongs to, including its sadness setting.
+<<<<
+let prepared
+function clear(){
+====
+let prepared,filmKey
+function clear(){
+>>>>
+
+A stalled codec probe can otherwise leave “one moment” on every tap. Let the existing recorder take over after a bounded wait.
+<<<<
+let plan
+import('/weightless/movie.js').then(async lib=>{
+====
+let plan
+setTimeout(()=>{if(plan===undefined)plan=null},4500)
+import('/weightless/movie.js').then(async lib=>{
+>>>>
+
+When a fast MP4 export fails, there is no unlocked recorder to fall back to. Prepare a fresh tap and remember to use it for recording.
+<<<<
+  if(plan)try{
+   blob=(await plan.lib.film({...spec,seconds,sound,signal,onProgress:progress,draw:(g,t)=>movie(g,t,x)})).blob
+  }catch{if(signal.aborted)return}
+  if(!blob&&rec?.state==='running'&&mime)blob=await live(x,rec,sound,mime,signal,progress)
+  if(!blob?.size)throw 0
+====
+  if(plan&&!ready?.live)try{
+   blob=(await plan.lib.film({...spec,seconds,sound,signal,onProgress:progress,draw:(g,t)=>movie(g,t,x)})).blob
+  }catch{if(signal.aborted)return}
+  if(!blob?.size&&mime&&!rec&&!ready){
+   prepared={x,sound,live:true};return
+  }
+  if(!blob?.size&&rec&&mime){
+   if(rec.state!=='running')await Promise.race([rec.resume(),new Promise(r=>setTimeout(r,1200))])
+   if(signal.aborted)return
+   if(rec.state==='running')blob=await live(x,rec,sound,mime,signal,progress)
+  }
+  if(!blob?.size)throw 0
+>>>>
+
+If the first tap has no running recorder, save the rendered score for a fresh tap.
+<<<<
+   if(plan&&plan.how!=='fast'){prepared={x,sound};return}
+====
+   if(plan&&plan.how!=='fast'||!plan&&mime&&rec?.state!=='running'){prepared={x,sound};return}
+>>>>
+
+At 200% the final send button can sit below a whole screen of fields. Bring the completed film or its error back within reach.
+<<<<
+  F.textContent=L(file?'send or save':prepared?'tap to record':'as a video');paint()
+====
+  F.textContent=L(file?'send or save':prepared?'tap to record':'as a video');paint()
+  if(D.open&&!signal.aborted)(I.textContent?I:F).scrollIntoView({block:'nearest'})
+>>>>
+
+Give the fifth message its setup. The sample currently mentions only the printer.
+<<<<
+ demo=[1,L('jo'),0,1,5],seconds=30
+====
+ demo=[1,L('jo'),49,1,5],seconds=30
+>>>>
+
+“De los dos lados” sounds like two sides in a dispute. Make the test whether both friends would laugh.
+<<<<
+for little things you’d both laugh about.|para esas cositas que dan risa de los dos lados.
+====
+for little things you’d both laugh about.|para cosas que les den risa a los dos.
+>>>>
+
+The words appear on screen, and the video has no spoken voice. Don’t promise one.
+<<<<
+that’s the part he says for you. no music.|eso lo dice de tu parte. sin música.
+====
+your words appear here, without music.|aquí aparecen tus palabras, sin música.
+>>>>
+
+Keep the new closing instruction in the form and in the translation lookup.
+<<<<
+<p>that’s the part he says for you. no music.</p>
+====
+<p>your words appear here, without music.</p>
+>>>>
+
+“Now I’m listening” tells a friend the first four messages went unheard. Offer time for the long version.
+<<<<
+tell me the whole thing again, i’m listening now.|cuéntamelo todo otra vez. ahora sí te escucho.
+====
+tell me the long version. i’ve got time.|cuéntame la versión larga. tengo tiempo.
+>>>>
+
+“Anyway” shrugs the friend off just as the music stops. Give the soup a small job.
+<<<<
+anyway. i’m coming over with soup.|en fin. voy para allá con sopa.
+====
+i’m bringing soup. you pick the bowls.|llevo sopa. tú eliges los platos.
+>>>>
+
+Keep all seven endings in the right slots for links already sent.
+<<<<
+lines=group('anyway. i’m coming over with soup.',7)
+====
+lines=group('i’m bringing soup. you pick the bowls.',7)
+>>>>
+
+A friend can agree about an annoyance without deciding how angry the other person is.
+<<<<
+that really is annoying, though.|aunque sí da mucho coraje.
+====
+that really is annoying, though.|eso sí molesta.
+>>>>
+
+The Spanish toast loses the butter that makes the landing inevitable.
+<<<<
+the toast landed that way.|el pan cayó de ese lado.
+====
+the toast landed that way.|el pan cayó del lado de la mantequilla.
+>>>>
+
+“The fitted sheet” is funny because the listener already knows the impossible task. Name the elastic in Spanish.
+<<<<
+the fitted sheet.|doblar la sábana de abajo.
+====
+the fitted sheet.|la sábana con elástico.
+>>>>
+
+“Test paper” sounds like an exam. The pen only has to fail at the signature.
+<<<<
+the pen worked on the test paper.|en el papel de prueba sí escribía.
+====
+the pen worked until i had to sign.|la pluma servía hasta que fui a firmar.
+>>>>
+
+Each menu item has to work on its own. Give the second minute a dishwasher.
+<<<<
+it’s been saying one minute.|lleva un rato diciendo «un minuto».
+====
+the dishwasher’s longest minute.|el minuto más largo del lavavajillas.
+>>>>
+
+The good parking spot is a sight gag. Let the second sentence reveal the car.
+<<<<
+the good parking spot was a tiny car.|el lugar libre era un coche chiquito.
+====
+a parking spot! oh. a tiny car.|¡un lugar libre! ah. un coche chiquito.
+>>>>
+
+The empty box sets up the offstage sound. “Palco” puts it in a theater.
+<<<<
+the house lights go down. the balcony is empty.|se apagan las luces. el balcón está vacío.
+====
+the house lights go down. the balcony is empty.|se apagan las luces. el palco está vacío.
+>>>>
+
+Keep his second bow aimed at the same empty box.
+<<<<
+a bow for you. one for the balcony.|una reverencia para ti. otra para el balcón.
+====
+a bow for you. one for the balcony.|una reverencia para ti. otra para el palco.
+>>>>
+
+Save the surprise that someone’s there for the second half of the Spanish line.
+<<<<
+someone in the empty balcony blows their nose.|alguien se suena la nariz en el balcón vacío.
+====
+someone in the empty balcony blows their nose.|en el palco vacío, alguien se suena la nariz.
+>>>>
+
+The Spanish listing gives the customer the mustard they asked for. Restore the mistake.
+<<<<
+toca igual para la realeza que para quien pidió otra mostaza.
+====
+toca igual para la realeza que para quien recibió la mostaza equivocada.
+>>>>
+
+Keep the invitation about a small, shared joke. A bad day at work could be the day somebody lost a job.
+<<<<
+a funny reply to a bad day at work
+====
+a funny reply to a jammed printer
+>>>>
+
+Give the Spanish search the same small stakes.
+<<<<
+una broma cariñosa para un mal día
+====
+una broma para cuando se acaba el café
+>>>>
+
+In Chromium the generic MP4 option recorded VP9 and Opus inside an MP4, a poor bet for iPhone playback. Prefer explicit H.264 and AAC, then an explicit WebM pair.
+<<<<
+  let mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus'].find(s=>window.MediaRecorder?.isTypeSupported?.(s))
+====
+  let mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/webm;codecs=vp8,opus','video/mp4'].find(s=>window.MediaRecorder?.isTypeSupported?.(s))
+>>>>
+
+The live fallback stretched 30 seconds to 34 under load and still took 32.4 on retest. Use the audio clock and skip redundant redraws.
+<<<<
+  let zero=a.currentTime+.08
+====
+  let zero=a.currentTime+.08,lastFrame=-1
+>>>>
+
+A fast phone can redraw the entire theater four times for one recorded frame. Draw once per frame number.
+<<<<
+    movie(g,t,x);progress(t/seconds);id=requestAnimationFrame(frame)
+====
+    let n=floor(t*spec.fps)
+    if(n!==lastFrame){lastFrame=n;movie(g,t,x);progress(t/seconds)}
+    id=requestAnimationFrame(frame)
+>>>>
+
+“My chocolate melted” matched the Spanish crash rule. Keep checking the rest of the sentence and every other kind of collision.
+<<<<
+fractur\w*|choc\w*|diabet\w*
+====
+fractur\w*|choc(?!olates?\b)\w*|diabet\w*
+>>>>
+
+The violin refused its own name in both languages. Exclude just the instrument from the violence match.
+<<<<
+rape\w*|viol\w*|kidnap\w*
+====
+rape\w*|viol(?!in(?:es|s)?\b)\w*|kidnap\w*
+>>>>
+
+A robot vacuum trips the robbery filter. A second clause about a robbery must still stop the music.
+<<<<
+stolen|rob\w*|scam\w*
+====
+stolen|rob(?!ots?\b)\w*|scam\w*
+>>>>

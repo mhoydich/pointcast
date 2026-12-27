@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('backseat','You’re on my side. The back seat of an old car, one summer, and a seam down the middle. An elbow goes over it. Sixty miles later it’s dark, one of them has fallen asleep on the other one’s shoulder, and nobody moves. Belts on, nobody told on, no favorites, and it never says who they are to each other. The six lines from the front seat were read out by Kokoro, an open voice, before the page was made; nothing anybody writes is sent to a voice',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'")])

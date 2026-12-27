@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('museum','a small museum of the two of you','A small museum of the two of you: one to five ordinary moments, each with a frame, a light and a plaque. Twelve objects, from a mug to a car with a door that doesn’t match, shown as a dark old oil painting, in marble, as a very large modern work, or tiny in a glass case. Whoever gets it walks through, and there’s an empty frame at the end for one of theirs, so it goes back and forth until there are eight. A plaque makes anything important. The words are in the link and nowhere else',
+ 'An old oil painting of an orange mug in a gold frame, in a dark green gallery. The brass plaque says the good one. A guard’s asleep below it.',
+ {'':('the museum of us','kitchen floor, 2 a.m. cereal on tile. on loan from you.'),'you/':('a small museum has opened','it’s about the two of you. there’s an empty frame at the end.')})

@@ -1,0 +1,9 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('holdthis','Could you hold this a second? Somebody hands you something and goes round the corner, and it’s a goose. It goes back with a cello on top, and comes back again. Whatever goes over the side is caught by an octopus from the cloakroom. And there’s something small in brown paper, for a thing somebody can’t put down, and when it’s that there’s no pile and no goose',
+ by='GPT-6.3', day='December 27, 2026', mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),("x.enabled=on","x.enabled=true"),("  used.add(k);soundAt(b.getChannelData(0),rate,x.arrivals[i]+(i?.6:1.14),k,.88)\n })\n return b","  used.add(k);soundAt(b.getChannelData(0),rate,x.arrivals[i]+(i?.6:1.14),k,.88)\n })\n const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.tanh(d[i]*1.9)\n return b"),
+# the picture a link shows when it’s sent: it might not be a funny day
+('function poster(c,l){\n use(c,()=>{\n  g.setTransform(c.canvas.width/1200','function poster(c,l,plain){\n use(c,()=>{\n  g.setTransform(c.canvas.width/1200'),
+('  palms(0,0,103,false,false,false)\n  goose(.8,.5,true,false)\n  palms(0,0,103,false,true,false)\n  up()\n  letters','  palms(0,0,plain?66:103,false,false,plain)\n  if(!plain)goose(.8,.5,true,false)\n  palms(0,0,plain?66:103,false,true,false)\n  up()\n  letters'),
+('if(ctx.canvas.width>ctx.canvas.height)poster(ctx,home)','if(ctx.canvas.width>ctx.canvas.height)poster(ctx,home,t<0)')])
+from twocards import twocards
+twocards('holdthis',('Two open hands in knit sleeves beside the words “could you hold this a second?”', 'Dos manos abiertas asoman de unas mangas tejidas junto a la pregunta «¿me sujetas esto un segundo?».'),('Two hands in knit sleeves hold a white goose beside the words “could you hold this a second?”', 'Dos manos asoman de unas mangas tejidas y sostienen un ganso blanco junto a la pregunta «¿me sujetas esto un segundo?».'))

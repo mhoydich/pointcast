@@ -1,0 +1,146 @@
+1. With motion reduced, the unread light stays on after you’ve listened.
+<<<<
+playing||still||t<end&&round
+====
+playing||t<end&&(still||round
+>>>>
+<<<<
+now())*2)%2==0)
+====
+now())*2)%2==0))
+>>>>
+2. A slow sound start can make the captions run ahead, then jump back to the first bark.
+<<<<
+buf=o.buf??=audio(o,24000)
+====
+let track=o
+buf=track.buf
+if(!buf)setTimeout(()=>{
+if(mine==id&&start==null)try{buf=track.buf??=audio(track,24000)}catch{}
+},40)
+>>>>
+<<<<
+function go(){
+if(mine!=id||start!=null)return
+====
+let until
+function go(){
+if(mine!=id||start!=null)return
+if(ac&&!muted){
+try{buf=o.buf??=audio(o,24000)}catch{}
+until??=now()+.65
+if(ac.state!='running'){
+if(now()<until)return setTimeout(go,40)
+hush();buf=null
+}
+}
+>>>>
+<<<<
+if(buf)try{
+let s=speechSynthesis
+====
+if(ac&&!muted)try{
+let s=speechSynthesis
+>>>>
+3. Muting the introduction starts the wait over, and unmuting loses the call-interruption handler.
+<<<<
+let u=t
+hush()
+start=now()-u
+if(!muted)try{
+ac=new AudioContext();ac.resume().catch(()=>{})
+src=ac.createBufferSource();src.buffer=o.buf??=audio(o,24000)
+src.connect(ac.destination);src.at=ac.currentTime-u;src.start(0,u)
+}catch{}
+}else if(run){stop();play()}
+====
+let u=max(0,t)
+hush()
+start=now()-u
+if(!muted)try{
+let a=ac=new AudioContext()
+a.onstatechange=()=>{if(ac==a&&a.state=='interrupted')stop()}
+a.resume().then(()=>{
+if(ac!=a||!run||a.state!='running')return
+let buf=o.buf??=audio(o,24000),v=now()-start
+if(v>=o.end+.28)return
+src=a.createBufferSource();src.buffer=buf
+src.connect(a.destination);src.at=a.currentTime-v;src.start(0,v)
+}).catch(()=>{})
+}catch{}
+}else if(run&&muted){hush();start=now();draw()}
+>>>>
+4. A question mark with a space before it can vanish, along with the questioning bark.
+<<<<
+msg.trim().replace(
+====
+msg.trim().replace(/\s+([?!؟！.,،。…])/gu,'$1').replace(
+>>>>
+5. The beep wipes away the punch line. Leave the last words there and let the little red 1 go dark.
+<<<<
+let lines=t>end+.28?['end of message']:ev?ev.lines
+====
+let lines=ev?ev.lines
+>>>>
+<<<<
+h-5v-23l-6 5','#ff5438'
+====
+h-5v-23l-6 5',light||on?'#ff5438':'#693735'
+>>>>
+6. Sideways, a wide name can spill out of the column and the controls sit against the notch.
+<<<<
+small{display:block;color:#ffcf97;margin:3px}
+====
+small{display:block;color:#ffcf97;margin:3px;overflow-wrap:anywhere}
+header,footer{padding-right:env(safe-area-inset-right)}
+>>>>
+7. Typing past the limit quietly eats letters. Show how much room is left.
+<<<<
+<button id="idea">
+====
+<small id="room"></small><button id="idea">
+>>>>
+<<<<
+D.oninput=fresh
+====
+const roomLeft=()=>$('#room').textContent=letters(N.value).length+'/16 · '+letters(L.value).length+'/140'
+D.addEventListener('input',roomLeft)
+D.oninput=fresh
+>>>>
+<<<<
+if(!v.isComposing&&letters(e.value).length>n)e.value=cut(e.value,n)
+====
+if(!v.isComposing){e.value=cut(e.value,n);fresh();roomLeft()}
+>>>>
+<<<<
+L.value=ideas[++i%20];fresh()
+====
+L.value=ideas[++i%20];fresh();roomLeft()
+>>>>
+<<<<
+S.checked=true
+====
+S.checked=true;roomLeft()
+>>>>
+8. Dismissing the editor with Escape can leave your draft in place of the message you received.
+<<<<
+D.oncancel=e=>{if(busy)e.preventDefault()}
+====
+D.oncancel=e=>{e.preventDefault();if(!busy)$('#back').click()}
+>>>>
+9. After listening to a draft, the DOG video preview still shows the original caller.
+<<<<
+preview=true;o=score(a)
+====
+preview=true;film=score(a,true);o=score(a)
+>>>>
+<<<<
+preview=false;o=score(data)
+====
+preview=false;film=score(data,true);o=score(data)
+>>>>
+<<<<
+busy=D.inert=false;film=score(data,true)
+====
+busy=D.inert=false;film=score(o.a,true)
+>>>>

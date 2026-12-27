@@ -1,0 +1,20 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from tools import *
+eng=sys.argv[1]; w=int(sys.argv[2]); h=int(sys.argv[3]); film='film' in sys.argv
+st=lambda g:(g.locator('#say').inner_text(),[b.inner_text() for b in g.locator('nav button').all()])
+def b(g,t): g.locator('nav button').filter(has_text=t).first.tap()
+with sync_playwright() as p:
+    k=Kit(p,eng,w,h); g=k.new('/lunchbox/',film=True,wait=900); k.shot(g); print('wide',g.evaluate('document.documentElement.scrollWidth'),st(g)); b(g,'left clasp'); g.wait_for_timeout(500); k.shot(g); b(g,'right clasp'); g.wait_for_timeout(1000); k.shot(g); g.wait_for_timeout(900); k.shot(g); print('open:',st(g))
+    b(g,'orange'); g.wait_for_timeout(2600); k.shot(g); print(st(g)); g.locator('#make').tap(); g.wait_for_timeout(400); k.shot(g); D=g.locator('dialog')
+    for t in ('sandwich','orange','foil','thermos'): D.locator('section button').filter(has_text=t).first.tap()
+    for t in ('dumplings','soup','cherries','jam roll','rice ball'): D.locator('section button').filter(has_text=t).first.tap()
+    D.locator('section button').filter(has_text='pizza').first.tap(); print('six:',g.locator('#status').inner_text()); D.locator('select').select_option(label='night swan'); D.locator('input').nth(0).fill('juniper'); D.locator('textarea').fill('first day. everybody is nervous, even the building.'); D.locator('input').nth(1).fill('the big pocket has a map in it.'); g.wait_for_timeout(400); D.evaluate('d=>d.scrollTop=0'); k.shot(g)
+    if film: g.locator('#film').scroll_into_view_if_needed(); k.film(g,'#film',f'/home/claude/work/lunchbox/v-{eng}.mp4','#status')
+    g.locator('#send').scroll_into_view_if_needed(); g.locator('#send').tap(); g.wait_for_timeout(300); l=k.copied(g); print(g.locator('#status').inner_text(),len(l)); k.shot(g); g.close()
+    q=k.new(l,wait=900); k.shot(q); r=q.locator('body>canvas').bounding_box(); q.touchscreen.tap(r['x']+r['width']*.25,r['y']+r['height']*.8); q.wait_for_timeout(250); q.touchscreen.tap(r['x']+r['width']*.75,r['y']+r['height']*.8); q.wait_for_timeout(2000); k.shot(q); print('there:',st(q))
+    for t in ('dumplings','soup','cherries','jam roll','rice ball','napkin'): b(q,t); q.wait_for_timeout(1400); print(t,'|',st(q)); (t in ('soup','napkin') and k.shot(q)); b(q,'take out'); q.wait_for_timeout(300)
+    q.wait_for_timeout(400); k.shot(q); print('empty:',st(q)); b(q,'send the box back'); q.wait_for_timeout(400); k.shot(q); D=q.locator('dialog'); D.locator('section button').filter(has_text='shell').first.tap(); D.locator('textarea').fill('i found the map.'); q.locator('#send').scroll_into_view_if_needed(); q.locator('#send').tap(); q.wait_for_timeout(300); m=k.copied(q); print('back',len(m)); q.close()
+    q=k.new(m,wait=800); print(st(q)); b(q,'left clasp'); b(q,'right clasp'); q.wait_for_timeout(2000); k.shot(q); print(st(q)); b(q,'shell'); q.wait_for_timeout(900); b(q,'take out'); b(q,'napkin'); q.wait_for_timeout(1400); k.shot(q); b(q,'take out'); q.wait_for_timeout(300); print('end:',st(q)); q.close()
+    q=k.new('/lunchbox/',wait=300); u=[q.evaluate("v=>location.origin+'/lunchbox/you/#'+GIFT.write(v)",v) for v in (['أمل',3,[4,5,7],'كلي أولا. أنت تعرفين كل هذا بالفعل.','القطة ساعدتني.'],['지우',4,[13],'밥 먼저 먹어. 다 아는 거야.','왼쪽 주머니 봐.'],['W'*20,6,[8,9,10,14,15],'W'*100,'W'*40])]; q.close()
+    for x in u: q=k.new(x,wait=700); b(q,'left clasp'); b(q,'right clasp'); q.wait_for_timeout(2000); k.shot(q); b(q,'napkin'); q.wait_for_timeout(1500); k.shot(q); print(st(q)[0][:60]); q.close()
+    for name,x in (('cut short',l[:-9]),('nothing','/lunchbox/you/')): q=k.new(x,wait=600); print(name,q.locator('#say').inner_text()); q.close()
+    print('errors',k.er); k.sheet(f'/home/claude/work/lunchbox/try-{eng}-{w}.jpg',600,8); k.b.close()

@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('overhere','A crowd, a station, a big dark field at midnight: one of you holds the phone up, and it’s the sign. The same word, colour and little picture is on everybody’s phone, so you look for that instead of shouting. Nothing ever flashes. It never asks where anybody is, and once it’s open it needs no signal at all, because on the thirty-first there won’t be any',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),
+  ('sound=score(48000,seconds,[[.4,330],[.69,494],[3.23,392],[3.6,494],[6.25,587],[6.57,740],[9.2,494],[9.6,659],[12,494],[12.35,659],[12.72,740],[13.1,988]])','sound=louder(score(48000,seconds,[[.4,330],[.69,494],[3.23,392],[3.6,494],[6.25,587],[6.57,740],[9.2,494],[9.6,659],[12,494],[12.35,659],[12.72,740],[13.1,988]]),1.9)'),
+  ('async function build(video){','const louder=(b,k)=>{if(!b)return b;for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\nasync function build(video){')])

@@ -1,0 +1,7 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('envelope','A red envelope for the lunar new year, brought by a sheep and a goat who each insist the other goes first. Somebody picks one of six envelopes, a wish, a greeting in one of eleven ways and one small true thing; whoever gets it takes it with both hands, which on a phone is both thumbs, or one at a time, or one tap. There is never any money in it, the greetings say whose words they are, and the guides that nobody here could check are left out. What is written is in the link and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),
+  ("i===6?'in one breath, bok sounds like bong before mani.'","i===6?'in one breath, bok sounds like bong before mani. seollal is february 7 in 2027.'"),
+  ("in one breath, bok sounds like bong before mani.|al decirlo de corrido, bok suena como bong antes de mani.","in one breath, bok sounds like bong before mani. seollal is february 7 in 2027.|al decirlo de corrido, bok suena como bong antes de mani. en 2027, seollal es el 7 de febrero."),
+  ('audio=score(48000,seconds,events)','audio=louder(score(48000,seconds,events),1.9)'),
+  ('let ac,muted=false,asked=false,sleep=false','const louder=(b,k)=>{for(let c=0;c<b.numberOfChannels;c++){let x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=Math.max(-.95,Math.min(.95,x[i]*k))}return b}\nlet ac,muted=false,asked=false,sleep=false')])

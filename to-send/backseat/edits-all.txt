@@ -1,0 +1,882 @@
+The Spanish puts the head on the shoulder twice. Let the second passenger say it all with two looks.
+<<<<
+doze {animal}. eyes closing. the head dips, lifts a little, then comes to rest across the line on the other shoulder.|{animal}. se le cierran los ojos. la cabeza baja, se levanta un poquito y descansa en el hombro del otro lado.
+still {animal}. one look down at the sleeping head. one look toward the front. sixty miles without moving.|{animal}. una mirada a la cabeza que descansa en su hombro. otra hacia adelante. sesenta millas sin moverse.
+====
+doze {animal}. eyes closing. the head dips. up a little. then across the seam, onto the other shoulder.|{animal}. se le cierran los ojos. la cabeza baja. sube un poquito. cruza la costura y se apoya en el otro hombro.
+still {animal}. one look down. then straight ahead.|{animal}. una mirada hacia abajo. otra al frente.
+sixty sixty miles without moving.|sesenta millas sin moverse.
+>>>>
+
+Keep the three beats separate in the Spanish sheet so the last one can wait for the car to go quiet.
+<<<<
+{animal}. eyes closing. the head dips, lifts a little, then comes to rest across the line on the other shoulder.|{animal}. se le cierran los ojos. la cabeza baja, se levanta un poquito y descansa en el hombro del otro lado.
+{animal}. one look down at the sleeping head. one look toward the front. sixty miles without moving.|{animal}. una mirada a la cabeza que descansa en su hombro. otra hacia adelante. sesenta millas sin moverse.
+====
+{animal}. eyes closing. the head dips. up a little. then across the seam, onto the other shoulder.|{animal}. se le cierran los ojos. la cabeza baja. sube un poquito. cruza la costura y se apoya en el otro hombro.
+{animal}. one look down. then straight ahead.|{animal}. una mirada hacia abajo. otra al frente.
+sixty miles without moving.|sesenta millas sin moverse.
+>>>>
+
+“Poner el suéter” sounds like dressing somebody. It only comes up to the chin.
+<<<<
+cover pull up the sweater|poner el suéter
+leave leave it be|déjalo así
+====
+cover pull up the sweater|subir el suéter
+leave leave it be|dejarlo así
+>>>>
+
+Match the two quiet choices in the Spanish sheet.
+<<<<
+pull up the sweater|poner el suéter
+leave it be|déjalo así
+====
+pull up the sweater|subir el suéter
+leave it be|dejarlo así
+>>>>
+
+I left turn one open and got to mile 110 in broad daylight. Start the extra sixty only after the eyes come back up.
+<<<<
++round(60*step(16.05,28,clock))
+====
++x[8]*round(60*step(21.5,29.5,clock))
+>>>>
+
+A sweater sent in the link used to come up during the glance. Give it the same pause as a sweater pulled up here.
+<<<<
+blanket:x[9]?step(1.21,1.44,rest):0
+====
+blanket:x[9]?step(film?14.48:21.5,film?15.48:23.22,time):0
+>>>>
+
+Let the last mile of daylight lead straight into night from either seat, even on turn eight. A deliberate request for night should work from pause.
+<<<<
+ let skip=mode==='got'&&clock>=4&&!x[8]
+ watching=own;begin('dark',a)
+ button(row(M),'story',transcript,'plain')
+ replay(skip?5.5:0)
+====
+ let from=mode==='got'||mode==='make'?min(5.4,clock):0
+ paused=false;watching=own;begin('dark',a)
+ button(row(M),'story',transcript,'plain')
+ replay(from)
+>>>>
+
+The sweater buttons landed on the shoulder at the very instant the head did. Wait through both looks. In reduced motion let the passenger simply go on, with no sweater decision required.
+<<<<
+function endControls(){
+ W.replaceChildren()
+ if(phase===3&&!decided){
+  let r=row(W)
+  button(r,'cover',()=>decide(true))
+  button(r,'leave',()=>decide(false),'plain')
+ }else if(calm.matches&&phase<4){
+  button(row(W),phase===3?'porchStep':'more',()=>{
+   if(phase===3){clock=32;tick(true)}
+   else{clock=phase===1?10:19;road=clock;tick(true)}
+   W.querySelector('button')?.focus({preventScroll:true})
+  },'main','step')
+ }
+}
+====
+function endControls(){
+ W.replaceChildren()
+ if(phase===5&&!decided){
+  let r=row(W)
+  button(r,'cover',()=>decide(true),'plain')
+  if(!calm.matches)button(r,'leave',()=>decide(false),'plain')
+ }
+ if(calm.matches&&phase<8){
+  button(row(W),phase===5||phase===6?'porchStep':'more',()=>{
+   let next=[7.2,10.65,11.48,16.05,17.25,19.5,21.5,31.9,32].find(t=>t>clock)
+   clock=road=next
+   tick(true)
+   if(mode==='dark'){
+    $('#step')?.focus({preventScroll:true})
+    $('#step')?.scrollIntoView({block:'nearest'})
+   }else focusTop()
+  },'main','step')
+ }
+}
+>>>>
+
+In the transcript keep the sixty miles with the passenger who stays still, even when the two animals are identical.
+<<<<
+ napLine=()=>L('doze',{animal:L('a'+turn[actor(turn)+2])}),
+ steady=()=>L('still',{animal:L('a'+turn[3-actor(turn)])})
+====
+ passenger=side=>{
+  let animal=L('a'+turn[2+side])
+  return turn[2]===turn[3]?L('seat',{animal,side:L(side?'right':'left')}):animal
+ },
+ napLine=()=>L('doze',{animal:passenger(actor(turn))}),
+ steady=()=>L('still',{animal:passenger(1-actor(turn))}),
+ settled=()=>[napLine(),steady(),turn[9]?L('wool'):'',L('sixty')].filter(Boolean).join(' ')
+>>>>
+
+Putting the sweater on shouldn’t erase the sixty miles from the picture’s description.
+<<<<
+C.setAttribute('aria-label',pair()+' '+napLine()+' '+steady()+' '+L('wool'))
+====
+C.setAttribute('aria-label',pair()+' '+settled())
+>>>>
+
+The last picture lost the sleeping passenger in its accessible name. Leave the shoulder in the picture and give the last words their own silence.
+<<<<
+ describe(L('porch')+' '+L('last'))
+====
+ C.setAttribute('aria-label',[pair(),settled(),L('porch')].join(' '))
+ set('#live',L('last'))
+>>>>
+
+Read only as far as the car has got. Isolate a handwritten Arabic line from the words on either side.
+<<<<
+ let a=[L('title'),pair(),L('outside'),detail(),turn[6],spoken()]
+ if(mode==='done'||mode==='dark'&&phase>=2)a.push(L('evening'))
+ if(mode==='done'||mode==='dark'&&phase>=3)a.push(napLine(),steady(),turn[9]?L('wool'):'')
+ if(mode==='done')a.push(L('porch'),L('last'))
+====
+ let a=[L('title'),pair(),L('outside'),detail(),turn[6]?iso(turn[6]):'',spoken()]
+ if(mode==='done'||mode==='dark'){
+  if(phase>=2)a.push(L('evening'))
+  if(phase>=3)a.push(napLine())
+  if(phase>=4)a.push(steady())
+  if(phase>=5)a.push(turn[9]?L('wool'):'',L('sixty'))
+  if(phase>=7)a.push(L('porch'))
+  if(mode==='done')a.push(L('last'))
+ }
+>>>>
+
+The live region read the whole ending at mile 400. Give the nod, the two looks, the wait and the light their own cues. Keep the original 32 seconds on the page.
+<<<<
+function cue(){
+ let n=mode!=='dark'?+(clock>=2.75):clock>=32?4:clock>=16.05?3:clock>=7?2:+(clock>=2.75)
+ if(n===phase)return
+ phase=n;captions()
+ if(n===4)return finish()
+ let text=[detail(),spoken(),L('evening'),napLine()+' '+steady()+(turn[9]?' '+L('wool'):'')][n]
+ if(n<2){
+  C.setAttribute('aria-label',[pair(),detail(),turn[6]?iso(turn[6]):'',n?spoken():''].filter(Boolean).join(' '))
+  let caption=mode!=='make'&&turn[6]?iso(turn[6]):''
+  set('#live',[!n||calm.matches?detail():'',!n||calm.matches?caption:'',n?spoken():''].filter(Boolean).join(' '))
+ }else describe(text)
+ if(mode==='dark'){
+  if(n>=2)document.body.classList.add('blue')
+  if(n===3||calm.matches)endControls()
+ }
+}
+====
+function cue(){
+ let n=mode==='dark'?[2.75,7,10,16.05,21.5,27,30.5,32].filter(t=>clock>=t).length:+(clock>=2.75)
+ if(n===phase)return
+ phase=n
+ if(n<=2)captions()
+ if(n===8)return finish()
+ if(n<2){
+  let caption=mode!=='make'&&turn[6]?iso(turn[6]):''
+  C.setAttribute('aria-label',[pair(),detail(),caption,n?spoken():''].filter(Boolean).join(' '))
+  set('#live',[!n||calm.matches?detail():'',!n||calm.matches?caption:'',n?spoken():''].filter(Boolean).join(' '))
+ }else{
+  document.body.classList.add('blue')
+  if(n===2)describe(L('evening'))
+  if(n===3)describe(napLine())
+  if(n===4){
+   set('#live',steady())
+   C.setAttribute('aria-label',[pair(),napLine(),steady()].join(' '))
+  }
+  if(n===5||n===6){
+   if(n===5)set('#live',[turn[9]?L('wool'):'',L('sixty')].filter(Boolean).join(' '))
+   C.setAttribute('aria-label',pair()+' '+settled())
+  }
+  if(n===7){
+   set('#live',L('porch'))
+   C.setAttribute('aria-label',[pair(),settled(),L('porch')].join(' '))
+  }
+ }
+ if(mode==='dark')endControls()
+}
+>>>>
+
+An empty turn finished with a warning about a line nobody wrote. Keep that note only when there’s something to read.
+<<<<
+ button(r,'story',transcript,'plain')
+ hint(M,'privacy')
+====
+ button(r,'story',transcript,'plain')
+ if(turn[6])hint(M,'privacy')
+>>>>
+
+The film needs a beat after the eyes come back up and another after the porch comes into view. Give it two more seconds.
+<<<<
+calm=matchMedia('(prefers-reduced-motion: reduce)'),seconds=16,
+====
+calm=matchMedia('(prefers-reduced-motion: reduce)'),seconds=18,
+>>>>
+
+Let the frame exporter use the same running time so it keeps the ending.
+<<<<
+window.BACKSEAT={seconds:16,draw:
+====
+window.BACKSEAT={seconds,draw:
+>>>>
+
+The front glance ends at 14.45 seconds. Let the car run on a little before the house arrives.
+<<<<
+let end=night?step(film?13.9:27,film?15.68:31.9,time):0
+ let stop=film?14:27,
+====
+let end=night?step(film?14.85:27,film?16.35:31.9,time):0
+ let stop=film?14.85:27,
+>>>>
+
+Slow the engine with the picture and let it die away under the last line.
+<<<<
+let stop=film?step(13,16,t):night?step(27,32,t):0
+====
+let stop=film?step(14.85,seconds,t):night?step(27,32,t):0
+>>>>
+
+At 14.05 the words arrived before the light. Leave the light on by itself first.
+<<<<
+if(t>14.05){at();g.globalAlpha=step(14.05,14.64,t);
+====
+if(t>16.65){at();g.globalAlpha=step(16.65,17.18,t);
+>>>>
+
+A cold drink turned into a cracker while the caption still said “un refresco frío”. Even an empty bag supplied one. Give the film just the turn they chose.
+<<<<
+ if(film){
+  // The first reach, the personal turn, then half a cracker.
+  if(k===0&&time<5.89)u=step(.12,2.39,time)*(1-step(5.11,5.89,time))
+  else if(k===5&&time<8.72) {
+   if(time<4){k=0;u=step(.12,2.39,time)*(1-step(3.48,4,time))}
+   else u=step(4,6.76,time)*(1-step(7.75,8.72,time))
+  }
+  else if(time<2.97){k=0;u=step(.12,1.84,time)*(1-step(2.58,2.97,time))}
+  else if(time<5.89){u=step(2.97,4.33,time)*(k===14?1:1-step(5.38,5.89,time))}
+  else{k=5;u=step(5.89,7.22,time)*(1-step(7.75,8.72,time))}
+ }else if(d){
+  if(k===14&&time>=5.69){k=0;u=0}
+  else if(k!==14)u*=1-step(5.69,7.39,time)
+ }
+====
+ if(night){
+  if(k===14&&time>=6.9){k=0;u=0}
+  else if(k!==14)u*=1-step(5.69,7.39,time)
+ }
+>>>>
+
+On turn eight “ya se nos fue el sol” played over the bright afternoon in the film. Start at the same hour as the turn in the link.
+<<<<
+let light=film?mix(.17,1,sunset):mix((n-1)*.074,1,sunset)
+====
+let light=mix((n-1)*.074,1,sunset)
+>>>>
+
+“Look, a horse” showed a potato in the film and a gas station on turn seven. Put the horse in the window when the voice points it out.
+<<<<
+let land=film?{id:0,x:1420-196*time}:{id,x:1490-352*(pos%6)}
+====
+let horse=voice(x)===0
+ let land=film?{id:horse?3:0,x:1420-(horse?406:196)*time}:{id:horse&&road<5?3:id,x:1490-352*(pos%6)}
+>>>>
+
+The lamp is at the porch post, well left of the glow. Put a small warm center back after the night wash and let it travel with the house.
+<<<<
+if(homeward){at();g.globalAlpha=homeward;glow(710,258,214,'#ffc45557');up()}
+====
+if(homeward){
+   let x=1230-643*homeward+53*.83,y=390-61-80*.83
+   at();g.globalAlpha=step(.72,.97,homeward)
+   glow(x,y,116,'#ffac4385');glow(x,y,34,'#ffcf60dd')
+   R('#fff1b4',x-5,y-9,10,18,3);up()
+  }
+>>>>
+
+Keep the last pole from sliding across the house while the car comes to rest.
+<<<<
+if(pole<1180){at(pole,425,.89,.05);
+====
+if(pole<1180){at(pole,425,.89,.05);g.globalAlpha=1-step(0,.65,homeward);
+>>>>
+
+The striped toe gave its owner a third foot. Lift the inside leg out of its resting place as the sock comes up.
+<<<<
+function body(i,side,lean){
+====
+function body(i,side,lean,lift){
+>>>>
+
+Keep the hip and denim in place while the loose foot is up.
+<<<<
+  O('#24364c',0,63,49,31,0,ink,5)
+====
+  if(lift&&s===1){up();continue}
+  O('#24364c',0,63,49,31,0,ink,5)
+>>>>
+
+Take the foot off the seat only on the frames that draw its replacement, on either side.
+<<<<
+body(x[2+a],a,a===side?lean:0)
+====
+body(x[2+a],a,a===side?lean:0,a===side&&k===1&&u>0)
+>>>>
+
+The elbow was retreating before the finger got there. Hold it at the seam until contact, then move both together.
+<<<<
+  at(1000,0,-1,0,1);elbow(j,1-u);up()
+  let h=404+52*step(0,.33,u)+55*step(.33,1,u)
+  arm(i,404,581,401,664,h-41,646);paw(i,h-41,646,.8,-.04,true)
+====
+  let push=step(.33,1,u)
+  at(1000,0,-1,0,1);elbow(j,1-push);up()
+  let h=400+60*step(0,.33,u)+68*push,y=640+17*push
+  arm(i,404,581,401,664,h-60,y);paw(i,h-60,y,.8,-.04,true)
+>>>>
+
+One missing recording silenced the road and stopped export. Bound the wait, accept either decoder API and let a later tap retry just that recording.
+<<<<
+function speaking(x){
+ let l=x[1],j=voice(x),key=l*6+j
+ if(!decoded.has(key))decoded.set(key,(async()=>{
+  let a=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,rate)
+  let bytes=Uint8Array.from(atob(voices[l][j]),v=>v.charCodeAt(0))
+  return new Promise((resolve,reject)=>a.decodeAudioData(bytes.buffer,resolve,reject))
+ })().catch(e=>{decoded.delete(key);throw e}))
+ return decoded.get(key)
+}
+====
+function speaking(x){
+ let l=x[1],j=voice(x),key=l*6+j
+ if(!decoded.has(key)){
+  let read=new Promise((resolve,reject)=>{
+   let a=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,rate)
+   let bytes=Uint8Array.from(atob(voices[l][j]),v=>v.charCodeAt(0))
+   a.decodeAudioData(bytes.buffer,resolve,reject)?.then(resolve,reject)
+  })
+  let timer,limit=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2500)})
+  decoded.set(key,Promise.race([read,limit]).catch(()=>null).then(b=>{
+   clearTimeout(timer)
+   if(!b?.length){decoded.delete(key);return null}
+   return b
+  }))
+ }
+ return decoded.get(key)
+}
+>>>>
+
+Keep the caption, radio and tires in the film even when the voice track is absent.
+<<<<
+let speech=await speaking(x),b=roadAudio(seconds,true,true),a=b.getChannelData(0),v=speech.getChannelData(0)
+====
+let speech=await speaking(x),b=roadAudio(seconds,true,true)
+ if(!speech)return b
+ let a=b.getChannelData(0),v=speech.getChannelData(0)
+>>>>
+
+The long Spanish answer had just 2.83 seconds before the caption changed. Give the front and back seats separate space so neither cuts the other off.
+<<<<
+  let line=t<1.13?'':t<3.96?tr(l,'front',{line:tr(l,'v'+voice(x))}):t<7.78?x[6]||tr(l,'m'+x[5]):''
+  if(line)rows(line,500,1134,line.length>48?47:56,908,milk)
+====
+  if(t>=1.13&&t<5.65)rows(tr(l,'front',{line:tr(l,'v'+voice(x))}),500,1089,43,922,milk)
+  if(t>=3.96&&t<7.78)rows(x[6]||tr(l,'m'+x[5]),500,1189,45,914,cream)
+>>>>
+
+The first tap has to mix up to 33 seconds of road. Start the audio clock on the tap and rebase the picture after the mix.
+<<<<
+  a.resume().then(state,fail)
+  let r=a.createBufferSource()
+====
+  let ping=a.createBufferSource()
+  ping.buffer=a.createBuffer(1,1,a.sampleRate);ping.connect(a.destination);ping.start()
+  a.resume().then(state,fail)
+  let r=a.createBufferSource()
+>>>>
+
+Pause, lock and the large-text dialog all restarted the joke from the first word. Resume at the right syllable and ignore late decodes once night has fallen.
+<<<<
+  r.start(0,ending?min(31,begin):begin%12)
+  if(begin<5||fresh&&(!ending||begin<7))speaking(x).then(b=>{
+   if(a!==ac)return
+   let v=a.createBufferSource(),vol=a.createGain()
+   v.buffer=b;vol.gain.value=.77;v.connect(vol);vol.connect(a.destination)
+   v.start(a.currentTime+max(.04,2.75-clock))
+  }).catch(fail)
+====
+  last=now()
+  r.start(0,ending?min(32,begin):begin%12)
+  let start=a.currentTime,full=fresh||calm.matches
+  if((!ending||begin<7)&&(full||begin<7))speaking(x).then(b=>{
+   if(!b||a!==ac||ending&&clock>=7)return
+   let cue=start+(full?max(0,2.75-begin):2.75-begin)
+   let when=max(a.currentTime+.01,cue),offset=full?0:when-cue
+   if(offset>=b.duration)return
+   let v=a.createBufferSource(),vol=a.createGain()
+   v.buffer=b;vol.gain.value=.77;v.connect(vol);vol.connect(a.destination)
+   v.start(when,offset)
+  }).catch(()=>{})
+>>>>
+
+Changing the volume shouldn’t take the car out of pause.
+<<<<
+if(on){if(paused)pause(false);else listen(true)}else hush()
+====
+if(on)listen(true);else hush()
+>>>>
+
+A blocked recorder can still be resuming when the code tests its state. Start it on a fresh tap only when the other paths cannot make a file.
+<<<<
+  if(mime)try{
+   rec=new(window.AudioContext||window.webkitAudioContext)();rec.resume().catch(()=>{})
+  }catch{}
+  let sound=ready?.sound,blob
+====
+  let sound=ready?.sound,blob
+  if(ready?.live){
+   rec=new(window.AudioContext||window.webkitAudioContext)()
+   await rec.resume()
+   if(signal.aborted)return
+  }
+>>>>
+
+The library opens its own audio context. A recorder retry should go straight to recording instead of trying both encoders again.
+<<<<
+  if(plan)try{
+   blob=(await plan.lib.film
+====
+  if(ready?.live)blob=await live(x,rec,sound,mime,signal,progress)
+  else if(plan)try{
+   blob=(await plan.lib.film
+>>>>
+
+Preserve the prepared score for the recorder tap, including when the library is missing inside an app.
+<<<<
+if(!blob?.size&&rec?.state==='running'&&mime)blob=await live(x,rec,sound,mime,signal,progress)
+====
+if(!blob?.size&&!ready?.live&&mime&&C.captureStream){prepared={x,sound,live:true};return}
+>>>>
+
+Once the recorder has a 30 fps stream, drawing all the extra frames on a 60 or 120 Hz display just heats the phone.
+<<<<
+  let zero=a.currentTime+.08
+====
+  let zero=a.currentTime+.08,lastFrame=-1
+>>>>
+
+Use the audio clock to skip duplicate frames without slowing down the drive.
+<<<<
+    movie(g,t,x);progress(t/seconds);id=requestAnimationFrame(frame)
+====
+    let index=floor(t*spec.fps)
+    if(index!==lastFrame){lastFrame=index;movie(g,t,x);progress(t/seconds)}
+    id=requestAnimationFrame(frame)
+>>>>
+
+When the caption appeared it replaced the button under the reader’s finger and dropped keyboard focus. Keep that button alive.
+<<<<
+ let p=$('#speech');p.replaceChildren()
+ p.classList.toggle('long',spoken().length>39)
+ if(phase<=1){
+  if(mode!=='make'&&turn[6]){
+====
+ let p=$('#speech')
+ if(phase!==1)p.replaceChildren()
+ else p.querySelector('.from')?.remove()
+ p.classList.toggle('long',spoken().length>39)
+ if(phase<=1){
+  if(mode!=='make'&&turn[6]&&!$('#captionText')){
+>>>>
+
+Changing the motion preference while reading restarted the car behind the dialog. Rebuild the appropriate controls without overriding the reader’s pause.
+<<<<
+ show('#pause',!calm.matches);paused=false;set('#pause',L('pause'))
+ stop()
+ if(calm.matches){clock=max(4.2,clock);phase=-1;hush()}
+ if(mode==='dark'&&!calm.matches)endControls()
+ refresh()
+====
+ show('#pause',!calm.matches)
+ stop();hush();phase=-1
+ if(calm.matches&&clock<4.2)road=clock=4.2
+ refresh()
+ if(!calm.matches&&!paused)listen()
+>>>>
+
+On a lock or a switch to another app during a drag, release the captured pointer as well as the animation frame.
+<<<<
+function stop(){cancelAnimationFrame(raf);raf=0;drag=null}
+====
+function release(){
+ let d=drag;drag=null
+ if(d)try{C.releasePointerCapture(d.id)}catch{}
+}
+function stop(){cancelAnimationFrame(raf);raf=0;release()}
+>>>>
+
+Before the arm moved, tapping the empty seam could already answer. Wait for the elbow itself.
+<<<<
+if(abs(x-500-sign*(68*u-59))>84||abs(y-633)>89)return
+====
+if(!u||abs(x-500-sign*(68*u-59))>84||abs(y-633)>89)return
+>>>>
+
+The voice kept going while a thumb held the picture still. Pause it with the picture and restore it on cancellation.
+<<<<
+ stop();drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:u,u,sign,scale:1000/r.width,far:0}
+}
+function cancelPush(){if(drag){drag=null;refresh()}}
+====
+ stop();hush();drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:u,u,sign,scale:1000/r.width,far:0}
+}
+function outside(e){
+ let r=C.getBoundingClientRect()
+ return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom
+}
+function cancelPush(){if(drag){release();refresh();listen()}}
+>>>>
+
+I could drag out of the frame and still make a reply. Cancel as soon as the thumb leaves, even if it comes back.
+<<<<
+if(abs(dy)>max(10,abs(dx)))return cancelPush()
+====
+if(outside(e)||abs(dy)>max(10,abs(dx)))return cancelPush()
+>>>>
+
+A quick flick can end outside without a final move event. Check the release too, and restore sound after a wrong-way push.
+<<<<
+ drag=null
+ if(max(d.far,abs(dx),dy)<9||dx>=10&&dy<dx)reply(14)
+ else refresh()
+====
+ if(outside(e))return cancelPush()
+ if(max(d.far,abs(dx),dy)<9||dx>=10&&dy<dx){release();reply(14)}
+ else cancelPush()
+>>>>
+
+At 844 by 390 the line from the front began below the screen. Put it above the reply buttons so the joke lands with the sound off.
+<<<<
+<div id="speech"></div>
+<div id="live" role="status" aria-atomic="true"></div>
+</div>
+<section id="desk">
+<div id="work"></div>
+====
+<div id="live" role="status" aria-atomic="true"></div>
+</div>
+<section id="desk">
+<div id="speech"></div>
+<div id="work"></div>
+>>>>
+
+Reserve room for the incoming voice beneath a personal line. Otherwise the reply moves just as the thumb comes down.
+<<<<
+body:not(.blue) #speech{min-height:1.56rem}
+body:not(.blue) #speech.long{min-height:2.85rem}
+====
+body:not(.blue) #speech{padding-bottom:1.57rem}
+body:not(.blue) #speech.long{padding-bottom:2.9rem}
+#speech .from{margin-bottom:-1.57rem;min-height:1.57rem}
+#speech.long .from{margin-bottom:-2.9rem;min-height:2.9rem}
+>>>>
+
+At double text size the sticky close button covered the words. Give the text its own scroll area and keep close in a separate row.
+<<<<
+#bigger[open]{font-family:Jost,system-ui,sans-serif}
+====
+#bigger[open]{font-family:Jost,system-ui,sans-serif;display:flex;flex-direction:column;padding:12px}
+#bigger[open] #giftWords{overflow:auto;min-height:0;margin:0 0 8px;padding:5px}
+#bigger[open] button{position:static;flex:none;align-self:center}
+>>>>
+
+Reopening the large text should start at the beginning after somebody has scrolled to the porch.
+<<<<
+d.querySelector('p').focus({preventScroll:true});d.scrollTop=0
+====
+let words=d.querySelector('p');words.focus({preventScroll:true});words.scrollTop=d.scrollTop=0
+>>>>
+
+Keep the first headline out of the accessibility tree while it’s dark. It’s still the wrong preposition in Spanish.
+<<<<
+body.blue:not(.arrived) h1{opacity:0}
+====
+body.blue:not(.arrived) h1{opacity:0;visibility:hidden}
+>>>>
+
+At 320 pixels the arrows left just 190 pixels for the choice, including its own dropdown arrow. Give the selector the full row, including on browsers without container queries.
+<<<<
+@container (max-width:18rem){
+====
+@media(max-width:359px){
+ .choice{grid-template-columns:1fr 1fr}
+ .choice label{grid-column:1/-1;grid-row:1}
+}
+@container (min-width:18.01rem) and (max-width:22rem){
+ .choice{grid-template-columns:1fr 1fr}
+ .choice label{grid-column:1/-1;grid-row:1}
+}
+@container (max-width:18rem){
+>>>>
+
+Older in-app browsers ignore a width containing svh. Keep the back seat within the short side of the screen there too.
+<<<<
+#photo{width:min(100%,54svh);
+====
+#photo{width:min(100%,54vh);width:min(100%,54svh);
+>>>>
+
+Use the same height fallback in the two-column view.
+<<<<
+#photo{width:min(100%,max(235px,(100svh - 190px)*1.11))}
+====
+#photo{width:min(100%,max(235px,(100vh - 190px)*1.11));width:min(100%,max(235px,(100svh - 190px)*1.11))}
+>>>>
+
+Keep the road and replay control in reach on short landscape screens too.
+<<<<
+#photo{width:min(100%,max(212px,(100svh - 140px)*1.11))}
+====
+#photo{width:min(100%,max(212px,(100vh - 140px)*1.11));width:min(100%,max(212px,(100svh - 140px)*1.11))}
+>>>>
+
+When a keyboard or an app toolbar changes height, check the actual visible area before moving the line being written.
+<<<<
+addEventListener('resize',cancelPush)
+====
+addEventListener('resize',cancelPush)
+window.visualViewport?.addEventListener('resize',()=>requestAnimationFrame(()=>{
+ let input=$('#line'),v=window.visualViewport
+ if(!input||input!==document.activeElement||v.scale>1.05)return
+ let r=input.getBoundingClientRect()
+ if(r.top<v.offsetTop+8||r.bottom>v.offsetTop+v.height-8)input.scrollIntoView({block:'center'})
+}))
+>>>>
+
+“I’ll tell on you” and “te pego” went through. “Stupid seat belt” and “voy a pegar una calcomanía” didn’t. Listen for who the line is aimed at.
+<<<<
+ return /^(?:(?:you(?:re| are)?|eres|eres un|eres una|hey|oye|shut up|callate) )?(?:an? )?(?:idiot|loser|moron|stupid|dummy|jerk|idiota|imbecil|tont[oa]|estupid[oa])(?: |$)|\b(?:ill|i will|im going to|gonna) (?:hit|punch|hurt|kick|kill) you\b|\b(?:te voy a|voy a) (?:golpear|pegar|matar)(?:te)?\b|^(?:im telling on you|youre in trouble|te voy a acusar|te voy a delatar)\b/u.test(a)
+}
+====
+ let insult=/(?:^| )(?:you(?:re| are)?|eres|sos|hey|oye|callate|shut up) (?:(?:such|really|so|a|an|un|una|muy|tan|que|little) )*(?:idiot|loser|moron|stupid|dummy|jerk|dumb|brat|idiota|imbecil|tont[oa]|estupid[oa]|mens[oa]|bob[oa]|inutil)\b/
+ if(insult.test(a)||/^(?:idiot|loser|moron|stupid|dummy|jerk|brat|idiota|imbecil|tont[oa]|estupid[oa]|mens[oa]|bob[oa]|inutil)(?: you| tu)?$/.test(a))return true
+ if(/\b(?:shut up|callate|you(?:re| are) in trouble|(?:im telling|ill tell|i will tell|gonna tell|im gonna tell|i told) on you|estas en (?:problemas|lios)|te (?:voy a )?(?:acusar|delatar|acuso|delato)|voy a (?:acusarte|delatarte))\b/.test(a))return true
+ if(/\b(?:ill|i will|im going to|gonna|i|im|i am) (?:hit|punch|hurt|kick|kill|slap|smack|hitting|punching|kicking|slapping) you\b/.test(a))return true
+ if(/\b(?:te (?:pego|golpeo|mato|pateo|doy (?:un golpe|una patada))|te voy a (?:golpear|matar|patear|dar (?:un golpe|una patada))|voy a (?:golpearte|matarte|patearte|darte (?:un golpe|una patada)))\b/.test(a))return true
+ return /\b(?:te voy a pegar|voy a pegarte)\b(?! (?:un |una |el |la )?(?:pegatina|calcomania|estampa|etiqueta|sticker)\b)/.test(a)
+}
+>>>>
+
+An invalid line briefly looked fine again after changing the animal. Keep its error next to the input and tell the screen reader which field needs attention.
+<<<<
+ line.setAttribute('aria-describedby','error privacy')
+ line.oninput=e=>{
+  changed()
+  if(!e.isComposing&&!ok(false))set('#error',L(turn[6]===clean(line.value)?'full':line.value.length<=2048&&harsh(line.value)?'kind':'long'))
+ }
+====
+ let alert=$('#error')
+ line.closest('label').after(alert)
+ line.setAttribute('aria-describedby','error privacy')
+ line.oninput=e=>{
+  changed()
+  if(!e.isComposing)ok(false)
+ }
+>>>>
+
+Return the shared alert to the desk before removing the form so the next passenger still has an error region.
+<<<<
+ W.replaceChildren();M.replaceChildren();$('#speech').replaceChildren()
+====
+ $('#more').before($('#error'))
+ W.replaceChildren();M.replaceChildren();$('#speech').replaceChildren()
+>>>>
+
+The value survives a change of gesture, so its validation must survive too.
+<<<<
+file=prepared=null;clearShare();F.textContent=L('film');set('#error','')
+====
+file=prepared=null;clearShare();F.textContent=L('film')
+ if(!$('#line'))set('#error','')
+>>>>
+
+Validate once and discard the old film if the browser restores different text without an input event.
+<<<<
+function ok(report=true){
+ let s=$('#line')
+ if(s){
+  let text=s.value.length>2048?null:clean(s.value)
+  if(!good(text)){
+   if(report){set('#error',L('long'));s.focus()}
+   return false
+  }
+  if(harsh(text)){
+   if(report){set('#error',L('kind'));s.focus()}
+   return false
+  }
+  turn[6]=text
+ }
+ if(!valid(turn)){
+  if(report){set('#error',L('full'));s?.focus()}
+  return false
+ }
+ return true
+}
+====
+function ok(report=true){
+ let s=$('#line')
+ function problem(k){
+  set('#error',L(k))
+  if(s){
+   s.setAttribute('aria-invalid','true')
+   if(report)s.focus()
+  }
+  return false
+ }
+ if(s){
+  if(s.value.length>2048)return problem('long')
+  let text=clean(s.value)
+  if(!good(text))return problem('long')
+  if(harsh(text))return problem('kind')
+  if(turn[6]!==text){changed();turn[6]=text}
+ }
+ if(!valid(turn))return problem('full')
+ s?.removeAttribute('aria-invalid');set('#error','')
+ return true
+}
+>>>>
+
+The screen calls it a turno. Name it once more so “después de esta” can’t refer to the last cracker.
+<<<<
+empty just crumbs in the bag.|quedan migas en la bolsa.
+endNote it’ll get dark after this one.|después de esta, anochece.
+====
+empty just crumbs in the bag.|quedan migas en la bolsa.
+endNote it’ll get dark after this turn.|después de este turno anochece.
+>>>>
+
+Keep the last-turn notice identical in the Spanish sheet.
+<<<<
+just crumbs in the bag.|quedan migas en la bolsa.
+it’ll get dark after this one.|después de esta, anochece.
+====
+just crumbs in the bag.|quedan migas en la bolsa.
+it’ll get dark after this turn.|después de este turno anochece.
+>>>>
+
+The link carries the animals and the cracker count too. The promise people need is about their earlier words.
+<<<<
+privacy anyone with the link can read this turn. only this turn goes along.|quien tenga el enlace podrá leer este turno. solo viaja este.
+send send it|enviar
+====
+privacy anyone with the link can read this line. earlier lines stay behind.|quien tenga el enlace puede leer esta frase. las anteriores se quedan aquí.
+send send it|enviar
+>>>>
+
+Give the Spanish sheet the same precise promise about what travels.
+<<<<
+anyone with the link can read this turn. only this turn goes along.|quien tenga el enlace podrá leer este turno. solo viaja este.
+send it|enviar
+====
+anyone with the link can read this line. earlier lines stay behind.|quien tenga el enlace puede leer esta frase. las anteriores se quedan aquí.
+send it|enviar
+>>>>
+
+“From the left, fox” reads like a stage direction. Put the passenger first, especially when both picked the same animal.
+<<<<
+act from the {side}, {animal}. {what}|desde la {side}, {animal}. {what}
+left left|izquierda
+====
+act {animal}, on the {side}. {what}|{animal}, a la {side}. {what}
+seat {animal}, on the {side}|{animal}, a la {side}
+left left|izquierda
+>>>>
+
+Keep the passenger and seat in the same order in the Spanish sheet.
+<<<<
+from the {side}, {animal}. {what}|desde la {side}, {animal}. {what}
+left|izquierda
+====
+{animal}, on the {side}. {what}|{animal}, a la {side}. {what}
+{animal}, on the {side}|{animal}, a la {side}
+left|izquierda
+>>>>
+
+A shoelace is a cordón in more of the places this will travel. Keep it swinging in both versions.
+<<<<
+m8 the end of a shoelace|la punta de la agujeta
+m9 the shadow of a hand|la sombra de una mano
+====
+m8 the end of a shoelace|la punta del cordón
+m9 the shadow of a hand|la sombra de una mano
+>>>>
+
+Carry the shorter choice into the Spanish sheet.
+<<<<
+the end of a shoelace|la punta de la agujeta
+the shadow of a hand|la sombra de una mano
+====
+the end of a shoelace|la punta del cordón
+the shadow of a hand|la sombra de una mano
+>>>>
+
+Say which cord it is in the description, where there’s room for the pendulum.
+<<<<
+d8 the end of a shoelace swings over like a little pendulum.|la punta de una agujeta se columpia del otro lado.
+d9 two long shadow ears creep across the seat.|dos orejas de sombra se asoman del otro lado.
+====
+d8 the end of a shoelace swings over like a little pendulum.|la punta del cordón de un zapato cruza la raya y se balancea como un péndulo.
+d9 two long shadow ears creep across the seat.|dos orejas de sombra se asoman del otro lado.
+>>>>
+
+Keep the swinging shoelace in the Spanish transcript too.
+<<<<
+the end of a shoelace swings over like a little pendulum.|la punta de una agujeta se columpia del otro lado.
+two long shadow ears creep across the seat.|dos orejas de sombra se asoman del otro lado.
+====
+the end of a shoelace swings over like a little pendulum.|la punta del cordón de un zapato cruza la raya y se balancea como un péndulo.
+two long shadow ears creep across the seat.|dos orejas de sombra se asoman del otro lado.
+>>>>
+
+The finger stops at the near cheek, well short of the nose. Let the speaker claim the last little gap.
+<<<<
+d2 a finger stops an inch short of a nose. “i’m not touching you.”|un dedo se queda a dos centímetros de una nariz. «ni te estoy tocando».
+d3 a red crayon rolls over the seam, point first.|un crayón rojo cruza la costura rodando, con la punta por delante.
+====
+d2 a finger stops just short of a cheek. “i’m not touching you.”|un dedo se queda a nada de una mejilla. «ni te estoy tocando».
+d3 a red crayon rolls over the seam, point first.|un crayón rojo cruza la costura rodando, con la punta por delante.
+>>>>
+
+Keep the same tiny gap in the Spanish sheet.
+<<<<
+a finger stops an inch short of a nose. “i’m not touching you.”|un dedo se queda a dos centímetros de una nariz. «ni te estoy tocando».
+a red crayon rolls over the seam, point first.|un crayón rojo cruza la costura rodando, con la punta por delante.
+====
+a finger stops just short of a cheek. “i’m not touching you.”|un dedo se queda a nada de una mejilla. «ni te estoy tocando».
+a red crayon rolls over the seam, point first.|un crayón rojo cruza la costura rodando, con la punta por delante.
+>>>>
+
+The Spanish gave the elbow a finger of its own. Let the finger do the returning, very slowly.
+<<<<
+d13 a white seed lets go of the dandelion and sails across.|una semillita de diente de león vuela al otro lado.
+d14 one finger eases the elbow back across the seam.|con un dedo, el codo vuelve despacito a su lado.
+====
+d13 a white seed lets go of the dandelion and sails across.|una semillita de diente de león vuela al otro lado.
+d14 one finger eases the elbow back across the seam.|un dedo devuelve el codo al otro lado de la raya, despacito.
+>>>>
+
+Put the same finger in charge in the Spanish sheet.
+<<<<
+a white seed lets go of the dandelion and sails across.|una semillita de diente de león vuela al otro lado.
+one finger eases the elbow back across the seam.|con un dedo, el codo vuelve despacito a su lado.
+====
+a white seed lets go of the dandelion and sails across.|una semillita de diente de león vuela al otro lado.
+one finger eases the elbow back across the seam.|un dedo devuelve el codo al otro lado de la raya, despacito.
+>>>>
+
+In the preview, “qué hacer” loses the invitation to answer. Keep the fifty miles to think it over.
+<<<<
+An elbow over the seam. Fifty miles to think of a reply.|Un codo cruza la raya. Cincuenta millas para pensar qué hacer.
+====
+An elbow over the seam. Fifty miles to think of a reply.|Un codo cruza la raya. Cincuenta millas para pensar qué contestar.
+>>>>

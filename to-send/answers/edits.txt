@@ -1,0 +1,132 @@
+1. I opened “hug” and four other answers played while mine sat still. Give the one I was sent the stage.
+<<<<
+let live=list.filter(a=>a==manual||!quiet&&!a.blocked&&a.ratio>.25).slice(0,limit)
+====
+let gift=list.find(a=>'#'+a.id==location.hash&&a.ratio>.25)
+let live=manual?[manual]:quiet?[]:(gift?[gift]:list).filter(a=>!a.blocked&&a.ratio>.25).slice(0,limit)
+>>>>
+<<<<
+if(!document.hidden)get(choice,format(),true)
+====
+manual=null
+if(!document.hidden)get(choice,format(),true)
+sync()
+>>>>
+
+2. The automatic loops have no pause button, and tapping the picture tries to send it.
+<<<<
+control(a,quiet||!a.live||a==manual)
+====
+control(a,true)
+>>>>
+<<<<
+if(!live.includes(a))stop(a)
+====
+if(!live.includes(a)){
+if(!pause&&a.inView&&a.url&&a.blocked){a.live=false;a.v.pause()}
+else stop(a)
+}
+>>>>
+<<<<
+if(a.load!=task||a.url)return
+====
+if(a.load!=task)return
+>>>>
+<<<<
+if(a.url!=url)return
+====
+if(a.url!=url||!a.live)return
+>>>>
+
+3. When Play can’t load a loop, I get a blank or no response. Keep the painting and tell me.
+<<<<
+v.src=a.url=URL.createObjectURL(file)
+v.hidden=false
+====
+if(!a.url){
+v.poster=a.img.src
+v.src=a.url=URL.createObjectURL(file)
+}
+v.hidden=false
+>>>>
+<<<<
+if(!file){a.live=false;return control(a,true)}
+====
+if(!file){a.live=false;if(manual==a)say('couldn’t load the loop. tap play to retry.');return control(a,true)}
+>>>>
+
+4. With data saving on, scrolling still fetches a whole screen of GIFs. Fetch the chosen one first.
+<<<<
+get(a,format())
+if(live.includes(a))start(a)
+====
+if(!navigator.connection?.saveData||a==choice)get(a,format())
+if(live.includes(a))start(a)
+>>>>
+
+5. On a slow connection there’s no spoken feedback for my first tap.
+<<<<
+waiting=a;a.el.className='wait'
+====
+waiting=a;a.el.className='wait';say(a.name+' · getting ready…')
+>>>>
+
+6. A server error dressed up as a GIF made it all the way to Share. Check the opening bytes.
+<<<<
+if(!b.size||ctrl.signal.aborted||b.type.includes('html'))throw 0
+====
+let head=await (f==video?b.slice(4,8):b.slice(0,6)).text()
+if(ctrl.signal.aborted||b.size<13||!(f==video?head=='ftyp':/^GIF8[79]a$/.test(head)))throw 0
+>>>>
+
+7. If Share returns NotAllowedError, a download starts without asking. Offer to save it.
+<<<<
+if(e.name=='InvalidStateError')return out('finish sharing, then retry')
+====
+if(e.name=='InvalidStateError')return out('finish sharing, then retry')
+if(e.name=='NotAllowedError'){
+out('sharing blocked. ')
+let b=make(out==say?Y:I,'button')
+b.textContent='save file'
+b.onclick=()=>download(file,out)
+if(out==say){clearTimeout(timer);let x=make(Y,'button');x.textContent='close';x.onclick=()=>say('')}
+return
+}
+>>>>
+<<<<
+dialog{border:0
+====
+#say button,#info button{text-decoration:underline;pointer-events:auto;padding:0 8px}
+dialog{border:0
+>>>>
+
+8. A space at either end of a pasted line costs me a letter even though it won’t appear.
+<<<<
+let n=G.letters(W.value).length
+====
+let n=G.letters(W.value.trim()).length
+>>>>
+
+9. I can still copy the wordless link after I’ve changed the words, and a late poster can clear the confirmation.
+<<<<
+W.oninput=()=>{choice.draft=W.value;preview()}
+====
+W.oninput=()=>{$('#copy').hidden=true;choice.draft=W.value;preview()}
+>>>>
+<<<<
+if(D.open&&!job&&a==choice&&!result)preview()
+====
+if(D.open&&!job&&a==choice&&!result)paint(C.getContext('2d'),720,720,a.img,G.letters(words).slice(0,24).join(''))
+>>>>
+
+10. If I close a film mid-render and pick another answer, the old job can write its progress on the new button.
+<<<<
+let signal=job.signal
+====
+let signal=job.signal,line=words
+>>>>
+<<<<
+draw:(c,t)=>draw(c,t,720,720),onProgress:p=>B.textContent=Math.round(p*100)+'%'
+====
+draw:(c,t)=>{if(signal.aborted)throw 0;return frame(c,t,720,720,v,line)},onProgress:p=>{if(!signal.aborted)B.textContent=Math.round(p*100)+'%'}
+>>>>

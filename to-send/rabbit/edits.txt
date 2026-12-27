@@ -1,0 +1,343 @@
+<<<<
+ if(!validText(a,14)||!validText(b,14)||!validText(s,60)||!validStamp(p)||!(q===null||validStamp(q)))return false
+====
+ if(!validText(a,14)||!validText(b,14)||!validText(s,60)||!validStamp(p))return false
+ if(q!==null&&!validStamp(q)&&!(Array.isArray(q)&&q.length===2&&validStamp(q[0])&&(q[1]===null||validStamp(q[1]))))return false
+>>>>
+<<<<
+function race(){
+ if(!data)return said?fill('you said it at {time}.',{time:clock(said)}):''
+ let [,name,,,p,q]=data
+ let date=new Intl.DateTimeFormat(lang,{month:'short',day:'numeric',timeZone:'UTC'})
+ let same=r=>local(r).getUTCDate()===1&&local(r).getUTCFullYear()*12+local(r).getUTCMonth()===month(new Date)
+ let s=fill(name?(same(p)?'{name} said it at {time}.':'{name} sent this at {time}.'):'sent at {time}.',{name:isolate(name),time:clock(p)})
+ if(!same(p))s=date.format(local(p)).toLowerCase()+' · '+s
+ let mine=q||said
+ if(mine){
+  s+='\n'+fill('you said it at {time}.',{time:clock(mine)})
+  if(same(mine)&&same(p))s+='\n'+(mine[0]===p[0]?'same minute. two very neat check marks.':mine[0]<p[0]?'you’re first in the book.':name?fill('first in the book · {name}',{name:isolate(name)}):'the other rabbit got here first.')
+ }
+ return s
+}
+====
+function pair(v){
+ let q=v[5]
+ return validStamp(q)?v[4]:q?.[0]
+}
+function race(){
+ let own=p=>fill('you said it at {time}.',{time:clock(p)})
+ if(!data)return said?own(said):''
+ let [,name,,,p,q]=data,other=pair(data)
+ let date=new Intl.DateTimeFormat(lang,{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'})
+ let same=r=>r&&local(r).getUTCDate()===1&&local(r).getUTCFullYear()*12+local(r).getUTCMonth()===month(new Date)
+ let s=date.format(local(p)).toLowerCase()+' · '+fill(name?'{name} sent this at {time}.':'sent at {time}.',{name:isolate(name),time:clock(p)})
+ let mine=said||(!validStamp(q)&&same(q?.[1])?q[1]:null)
+ if(same(other))s+='\n'+fill(name?'{name} said it at {time}.':'second paw · {time}',{name:isolate(name),time:clock(other)})
+ if(mine){
+  s+='\n'+own(mine)
+  if(same(mine)&&same(other))s+='\n'+(mine[0]===other[0]?'same minute. two very neat check marks.':mine[0]<other[0]?'you’re first in the book.':name?fill('first in the book · {name}',{name:isolate(name)}):'the other rabbit got here first.')
+ }
+ return s
+}
+>>>>
+<<<<
+   if(data)button('say it back',()=>{if(!checkDay())share([data[1],data[0],'',month(new Date),said,data[4]])},true)
+====
+   if(data)button('say it back',()=>{
+    if(checkDay())return
+    let d=new Date
+    share([data[1],data[0],'',month(d),stamp(d),[said,pair(data)??null]])
+   },true)
+>>>>
+<<<<
+ return [...v,target(d),stamp(d),null]
+====
+ return [...v,target(d),stamp(d),said&&mode==='first'&&day===d.toDateString()?[said,null]:null]
+>>>>
+<<<<
+ return new Intl.DateTimeFormat(lang,{hour:'numeric',minute:'2-digit',timeZone:'UTC'}).format(local(p)).toLowerCase()
+====
+ let s=new Intl.DateTimeFormat(lang,{hour:'numeric',minute:'2-digit',timeZone:'UTC'}).format(local(p)).toLowerCase()
+ if(new Date(p[0]*60000).getTimezoneOffset()===p[1])return s
+ let z=abs(p[1])
+ return s+' UTC'+(p[1]>0?'−':'+')+pad(floor(z/60))+':'+pad(z%60)
+>>>>
+<<<<
+ mode=d.getDate()===1?'first':late?'late':'early'
+ m=(month(d)+(mode==='early'))%12
+====
+ let future=data&&data[3]>month(d)
+ mode=future?'early':d.getDate()===1?'first':late?'late':'early'
+ m=(mode==='early'?future?data[3]:month(d)+1:month(d))%12
+>>>>
+<<<<
+  let sleeps=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-n+1
+====
+  let due=data&&data[3]>month(d)?data[3]:month(d)+1
+  let sleeps=(Date.UTC(floor(due/12),due%12,1)-Date.UTC(d.getFullYear(),d.getMonth(),n))/86400000
+>>>>
+<<<<
+  button('missed this month?',()=>{late=true;reset()})
+====
+  if(!data||data[3]<=month(d))button('the bedtime version',()=>{late=true;reset()})
+>>>>
+<<<<
+  $('h1').textContent=fill('it’s only the {day}.',{day:num})
+====
+  $('h1').textContent=fill('today is the {day}.',{day:num})
+>>>>
+<<<<
+<p>forgot? say it backward, last thing at night. “tibbar tibbar”.</p>
+====
+<p>at bedtime there’s another way. say it backward, just before sleep. “tibbar tibbar”.</p>
+>>>>
+<<<<
+  Y.textContent=won?a[1]:bits?'now the other one.':back?'say it backward. tap both rabbits.':a[0]+'\n'+'tap one rabbit, then the other.'
+====
+  Y.textContent=won?a[1]:bits?'now the other one.':back?'say it backward. tap both rabbits.':a[0]+'\n'+'tap one rabbit, then the other.'
+  if(won){
+   let words=document.createElement('span')
+   words.className='sr';words.lang='en';words.textContent=s+' '+s+'. '
+   $('h1').prepend(words)
+  }
+>>>>
+<<<<
+  $('h1').textContent=won?lucky(m):bits?s:back?'last thing tonight.':'shh. don’t say anything yet.'
+====
+  $('h1').textContent=won?lucky(m):bits?s:back?'last thing tonight.':'shh. don’t say anything yet.'
+  if(bits&&!won)$('h1').lang='en'
+>>>>
+<<<<
+ let a=lines[m],s=back?reverse:word
+====
+ let a=lines[m],s=back?reverse:word
+ $('h1').removeAttribute('lang')
+>>>>
+<<<<
+ paws.forEach((b,j)=>{b.hidden=early;b.disabled=!!(bits>>j&1)})
+====
+ paws.forEach((b,j)=>{b.hidden=early;b.disabled=!!(bits>>j&1)})
+ if(won)C.setAttribute('aria-label',back?'two little tails and two words backward.':'both rabbits have put their paws down.')
+>>>>
+<<<<
+ if(bits!==3)paws[1-j].focus({preventScroll:true})
+====
+ if(bits!==3)paws[1-j].focus({preventScroll:true})
+ else A.querySelector('button')?.focus({preventScroll:true})
+>>>>
+<<<<
+#step button:focus-visible{outline-offset:-5px;outline-color:#fff}
+====
+#step button:focus-visible{outline-offset:-5px;outline-color:#fff;box-shadow:inset 0 0 0 7px #15253b}
+.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+>>>>
+<<<<
+#step button{position:absolute;top:15%;left:0;width:50%;height:79%;border-radius:46%;padding:0}
+====
+#step button{position:absolute;top:11%;left:0;width:50%;height:83%;border-radius:24%;padding:0}
+>>>>
+<<<<
+L.onclick=()=>G.bigger(address(data).join('\n\n'))
+====
+L.onclick=()=>G.bigger(address(data).join('\n\n'))
+document.addEventListener('close',e=>{if(e.target.id==='bigger')wake()},true)
+>>>>
+<<<<
+p,#letter,#status{white-space:pre-line;unicode-bidi:plaintext;margin:6px auto}
+====
+p,#letter,#status{white-space:pre-line;unicode-bidi:plaintext;margin:6px auto}
+@media(max-height:640px) and (orientation:portrait){
+ #step{width:min(100%,max(190px,100svh - 365px))}
+ h1{margin-top:6px}
+}
+>>>>
+<<<<
+<p id="times"></p>
+<div id="actions"></div>
+====
+<div id="actions"></div>
+<p id="audioNote" role="status"></p>
+<p id="times"></p>
+>>>>
+<<<<
+D.onclose=()=>{job?.abort();$('section').append(foot);clear();wake()}
+====
+D.onclose=()=>{job?.abort();if(D.open)return;$('#times').after(foot);clear();wake()}
+>>>>
+<<<<
+fieldset{padding:0;display:contents}
+====
+fieldset{padding:0;margin:0;border:0;min-width:0}
+legend{margin:auto}
+#desk[open]{overflow-y:auto;overscroll-behavior:contain}
+#desk :is(input,textarea){scroll-margin-block:10px}
+#desk #film{margin-top:8px}
+>>>>
+<<<<
+ !/[\x00-\x1f\x7f\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s)&&G.letters(s).length<=n,
+====
+ (!s||/[^\s\p{Cf}\p{M}]/u.test(s))&&
+ !/[\p{Cc}\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s)&&G.letters(s).length<=n,
+>>>>
+<<<<
+   if(v[1])a.push(fill('from {name}',{name:v[1]}))
+====
+   if(v[1])a.push(fill('from {name}',{name:isolate(v[1])}))
+>>>>
+<<<<
+  }else a=G.fold(a[0],31,2)
+====
+  }else if(!(t>=2.6&&t<5&&v[0]))a=G.fold(a[0],31,2)
+>>>>
+<<<<
+ if(!j&&a){
+====
+ if(!j&&a&&!back){
+>>>>
+<<<<
+['a very small orchestra.','the bell rang. the one on the right missed the rehearsal.'],
+====
+['a very small orchestra.','one bell. both insist on conducting.'],
+>>>>
+<<<<
+['a pencil, freshly sharpened.','they’ve put a little star next to your name.'],
+====
+['a pencil, freshly sharpened.','a little star for you. in permanent pencil.'],
+>>>>
+<<<<
+function change(){
+ file=null;F.textContent='as a video';clear()
+ $('#when').textContent=fill('for {date}.',{date:first(target(new Date))})
+}
+====
+let draftMonth
+function change(){
+ file=null;F.textContent='as a video';clear()
+ draftMonth=target(new Date)
+ $('#when').textContent=fill('for {date}.',{date:first(draftMonth)})
+}
+>>>>
+<<<<
+ reset();if(D.open)change()
+====
+ reset()
+ if(D.open){
+  if(draftMonth===target(d))return false
+  job?.abort();change()
+ }
+>>>>
+<<<<
+$('#send').onclick=()=>{let v=draft();if(v)share(v)}
+====
+$('#send').onclick=()=>{if(checkDay())return;let v=draft();if(v)share(v)}
+>>>>
+<<<<
+ if(job)return job.abort()
+ if(file){
+====
+ if(checkDay())return
+ if(job)return job.abort()
+ if(file){
+>>>>
+<<<<
+  if(!w.signal.aborted){
+   file=new File([out.blob],'rabbit.mp4',{type:'video/mp4'})
+====
+  if(!w.signal.aborted&&!checkDay()){
+   file=new File([out.blob],'rabbit.mp4',{type:'video/mp4'})
+>>>>
+<<<<
+ 'URL:'+location.origin+'/rabbit/','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0S',
+====
+ 'URL:'+location.origin+'/rabbit/','DESCRIPTION:'+location.origin+'/rabbit/',
+ 'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0S',
+>>>>
+<<<<
+ save(new File([ics],'rabbit.ics',{type:'text/calendar;charset=utf-8'}))
+ I.textContent='open the calendar file to add the first of every month at 7 a.m.'
+====
+ clear()
+ let file=new File([ics],'rabbit.ics',{type:'text/calendar;charset=utf-8'})
+ I.textContent='open rabbit.ics to add the reminder. if it won’t open, set a monthly reminder for the first at 7 a.m.'
+ let files=[file]
+ try{
+  if(navigator.canShare?.({files})){
+   let b=document.createElement('button')
+   b.textContent='download rabbit.ics';b.onclick=()=>save(file)
+   I.append(' ',b)
+   navigator.share({files}).catch(e=>{if(e.name!=='AbortError'&&b.isConnected)save(file)})
+   return
+  }
+ }catch{}
+ save(file)
+>>>>
+<<<<
+  return save(file)
+====
+  save(file);I.textContent='no download? open this page in your browser and try again.';return
+>>>>
+<<<<
+function stop(){
+ try{window.speechSynthesis?.cancel()}catch{}
+ G.close(ac);ac=null;G.loud(false)
+}
+====
+let voiceRun=0,explicit=false
+const quietNote=()=>$('#audioNote').textContent='no sound? switch it off and on to try again.'
+function stop(){
+ voiceRun++
+ try{window.speechSynthesis?.cancel()}catch{}
+ G.close(ac);ac=null;G.loud(false)
+ $('#audioNote').textContent=''
+}
+>>>>
+<<<<
+function speak(){
+ if(muted||away)return
+ let s=mode==='late'?reverse:word
+ try{
+  let u=new SpeechSynthesisUtterance(s)
+  u.lang='en-US';u.volume=.62;u.rate=.83;u.pitch=bits===3?1.17:.94
+  speechSynthesis.speak(u)
+ }catch{}
+ if(bits===3)try{
+  ac??=new (window.AudioContext||window.webkitAudioContext)()
+  ac.resume().catch(()=>{})
+  let a=ac.createBufferSource()
+  a.buffer=score(24000,2,[[.59,660],[.77,880],[.96,990]])
+  a.connect(ac.destination);a.start()
+ }catch{}
+}
+S.onclick=()=>{
+ muted=!muted
+ if(muted)stop();else G.loud(true)
+====
+function speak(replay=false){
+ if(muted||away)return
+ let run=voiceRun,spoken=false
+ if(explicit)G.loud(true)
+ function failed(){if(run===voiceRun&&!muted&&!away)quietNote()}
+ try{
+  let s=mode==='late'?reverse:word
+  let u=new SpeechSynthesisUtterance(replay&&bits===3?s+' '+s:s)
+  u.lang='en-US';u.volume=.62;u.rate=.83;u.pitch=bits===3?1.17:.94
+  u.onstart=u.onend=()=>{spoken=true}
+  u.onerror=failed
+  speechSynthesis.speak(u)
+  setTimeout(()=>{if(!spoken)failed()},2600)
+ }catch{failed()}
+ if(bits!==3)return
+ try{
+  if(ac&&['closed','interrupted'].includes(ac.state)){G.close(ac);ac=null}
+  ac??=new (window.AudioContext||window.webkitAudioContext)()
+  let ctx=ac,a=ctx.createBufferSource()
+  ctx.resume().catch(()=>{if(ac===ctx)failed()})
+  a.buffer=score(24000,2,[[.59,660],[.77,880],[.96,990]])
+  a.connect(ctx.destination);a.start()
+  setTimeout(()=>{if(ac===ctx&&ctx.state!=='running')failed()},1000)
+ }catch{failed()}
+}
+S.onclick=()=>{
+ muted=!muted;explicit=!muted
+ if(muted)stop();else{G.loud(true);if(bits)speak(true)}
+>>>>

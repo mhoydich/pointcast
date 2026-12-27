@@ -1,0 +1,1075 @@
+The original covered “for the wake” and “for your mum. no words.” but made “death by chocolate” solemn. Keep food idioms narrow enough that the rest of a sentence can still ask for the white dish.
+<<<<
+ let a=norm(s).replace(/\b(?:pan de muerto[s]?|dia de muertos|dead battery|my phone died|sick of|to die for|de muerte|esta de miedo|we lost the (?:keys|game)|perdimos el (?:bus|partido))\b/g,' ')
+====
+ let a=norm(s)
+ if(/\b(?:death threats?|amenazas? de muerte|pena de muerte|danger of death|riesgo de muerte|herid[oa] de muerte)\b/.test(a))return true
+ a=a.replace(/\b(?:death by chocolate|chocolate to die for|pan de muertos?|dia de (?:los )?muertos|dead battery|(?:my |your |the )?(?:phone|battery|laptop) died|hospitality|a sick joke|sick of|sick beats|de muerte lenta|to die for|(?:pastel|pan|tarta|bizcocho|torta|postre|chocolate|sopa|lasana|galletas?|flan|brownies?|comida|receta|esta|estan|quedo|quedaron) de muerte|esta de miedo|we lost the (?:keys|game)|perdimos el (?:bus|partido)|lost in translation|una (?:llave|receta) perdida|una llamada perdida|memorial day|chicken soup for the soul)\b/g,' ')
+ if(/\b(?:when words fail|i ?m (?:so |very )?sorry(?:$| about)|sorry for (?:what happened|everything)|no need to (?:reply|answer|give (?:it|the dish) back)|don ?t worry about the dish|you can keep the dish|after (?:the |your )?(?:scan|appointment|test results|burial)|we lost (?:a |our )?(?:baby|child|someone)|we said goodbye|had to say goodbye|your (?:mom|mum|dad|father|mother|sister|brother) s (?:gone|death)|sorry to learn|condolence|cemetery|burial|shiva|heartbroken|(?:hard|rough|bad|difficult) (?:couple of |past )?weeks?|been through a lot|your (?:first |last )?round of chemo|hospital stay|healing|on the mend|rest up|the tests came back|after the news|wake(?! (?:up|me|you|him|her|us|them|the baby)\b)|no words|(?:can ?t|cannot) find the words|thinking of you|in memory of|rest in peace|(?:lost|missing) (?:you|someone)|(?:your|our|my) (?:mum|mom|dad|baby|sister|brother|friend|dog|cat) (?:has )?(?:passed|is gone)|after the service|stillbirth|pregnancy loss|layoff|laid off|very bad|what a week|one of those weeks|hell of a week|hard time|rough patch|i ?m here for you|not doing well|treatment|dialysis|radiation|infusion|injured|hurt your|emergency room|in the er|icu|after (?:the )?op|post op|discharged|palliative|not feeling (?:good|great)|under the weather|feel better|on bed rest|bedridden|broken heart)\b/.test(a))return true
+ if(/\b(?:cenizas de|semana de esas|lo siento$|no hace falta (?:que )?(?:lo |me lo )?(?:devuelvas|devolver|contestar|respondas)|quedate con el plato|no te preocupes por el plato|no hay que devolverlo|siento tu|para despues (?:de la consulta|del alta)|despues de lo que paso|en estos momentos|despedimos a|se ha ido|cementerio|otra semana asi|(?:vaya|que) semana|(?:unas? )?semanas (?:muy )?(?:duras|terribles|dificiles)|(?:vaya|que) racha|andas mal|dias dificiles|esta mal de salud|en cama|esta en el hospital|te dieron de alta|en el medico|velatorio|velacion|velada funebre|tanatorio|sepelio|novena|responso|difunt[oa]s?|descanse en paz|en memoria de|sin palabras|no (?:hay|tengo|encuentro) palabras|no se que decir(?:te)?|te acompano en el sentimiento|ya no esta con nosotros|se fue para siempre|perdiste a|abort[oa]|mal(?:a|isima)? racha|semana (?:de locos|de perros|de terror|de los mil demonios|de pesadilla|complicada)|(?:que|vaya) semanita|semana (?:ha sido )?muy complicada|tratamiento|internacion|hospitalizacion|alta medica|al salir del hospital|radioterapia|dialisis|terapia intensiva|uci|cancer|tumor|convalec\w*|fractura|operad[oa]|intervencion|catarro|gripa|mal de salud|no te sientes bien|mejorate|pronta mejoria|que te alivies)\b/.test(a))return true
+>>>>
+
+A year’s tape, the name and the old dish ID were still readable inside the white link. Give that delivery a separate four-field format. Read old links too, discarding their history in memory. Already shared URLs cannot be erased.
+<<<<
+// A copy never changes on opening. Only the current note and ten fillings travel.
+// [version, language, dish id, glaze stage, tape name, fillings, note, quiet]
+function read(a){
+ if(!Array.isArray(a)||a.length!==8)throw 0
+ let [v,l,id,n,name,list,note,q]=a
+ if(v!==1||![0,1].includes(l)||typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id)||
+ !Number.isInteger(n)||n<1||n>8||!good(name,14,true)||!Array.isArray(list)||list.length<1||list.length>10||
+ min(8,list.length)!==n||!list.every(s=>good(s,40))||!good(note,56,true)||typeof q!=='boolean'||G.write(a).length>4000)throw 0
+ if([...list,name,note].some(unsafe))throw 'unsafe'
+ let food=list[list.length-1]
+ return {l,id,n,name,list,note,food,q:q||[food,note,name].some(tender)}
+}
+const wire=x=>[1,x.l,x.id,x.n,x.name,x.list,x.note,x.q],
+====
+// A quiet delivery is [2, language, food, note]. No history, identity or return path.
+function plain(l,food,note){
+ return {l,food,note,q:true}
+}
+function read(a){
+ if(!Array.isArray(a)||![0,1].includes(a[1])||![4,8,9].includes(a.length))throw 0
+ if(a.length===4){
+  const [v,l,food,note]=a
+  if(v!==2||!good(food,40)||!good(note,56,true)||G.write(a).length>4000)throw 0
+  if([food,note].some(unsafe))throw 'unsafe'
+  return plain(l,food,note)
+ }
+ const [v,l,id,n,name,list,note,q,to='']=a
+ if((v===1?a.length!==8:v!==2||a.length!==9)||typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id)||
+ !Number.isInteger(n)||!good(name,40,true)||!good(to,40,true)||!Array.isArray(list)||list.length<1||list.length>10||
+ min(8,list.length)!==n||!list.every(s=>good(s,40))||!good(note,56,true)||typeof q!=='boolean'||G.write(a).length>4000)throw 0
+ const food=list[list.length-1],words=[food,note,name,to]
+ if(words.some(unsafe))throw 'unsafe'
+ if(q||words.some(tender))return plain(l,food,note)
+ if(list.some(unsafe))throw 'unsafe'
+ return {l,id,n,name,list,note,food,to,q:false}
+}
+const wire=x=>x.q?[2,x.l,x.food,x.note]:
+ (x.to||G.letters(x.name).length>14?[2,x.l,x.id,x.n,x.name,x.list,x.note,false,x.to||'']:
+ [1,x.l,x.id,x.n,x.name,x.list,x.note,false]),
+>>>>
+
+Cut the connection to the old dish before taking a slice of its tape. Editing back to an ordinary delivery starts again from the original, so previewing never adds a second entry.
+<<<<
+function candidate(d){
+ let list=[...(original?.list||[]),d.food].slice(-10)
+ return {l:lang,id:d.id,n:min(8,list.length),name:d.name,food:d.food,note:d.line,list,
+  q:d.hard||[d.name,d.food,d.line].some(tender)}
+}
+====
+function candidate(d){
+ if(d.hard||[d.food,d.line,d.name,d.to||''].some(tender))return plain(lang,d.food,d.line)
+ const list=[...(original?.list||[]),d.food].slice(-10)
+ return {l:lang,id:d.id,n:min(8,list.length),name:d.name,food:d.food,note:d.line,list,to:d.to||'',q:false}
+}
+>>>>
+
+“No estoy segura de la receta” must survive typing the first three words. Cover direct disclosures in both languages, while leaving uncertainty about a recipe and food temperatures alone.
+<<<<
+function unsafe(s){
+ let a=norm(s)
+====
+function unsafe(s){
+ let a=norm(s)
+  .replace(/\bno (?:estoy|estamos) segur[ao]s? (?:de|del|si|que|cual|cuanto|como|con la receta|con el tiempo)\b/g,' ')
+  .replace(/\b(?:not safe|isn ?t safe|unsafe) (?:to eat|for (?:cats|dogs)|in the (?:oven|microwave))\b/g,' ')
+ if(/\b(?:unsafe|i need to get out|i can ?t do this (?:anymore|any more)|(?:he|she|they|someone) (?:hit|hurt|will hurt|is hurting|threatened|is threatening) (?:me|us|my (?:mom|mum|kids|child))|i (?:am|m) afraid|i ?m scared|in an abusive|don ?t want to be here anymore|afraid to go back|can ?t stay here|i might hurt myself|no puedo mas|quiero desaparecer|no quiero seguir asi|tengo que salir de aqui|me da miedo (?:el|ella|mi)|me esta (?:pegando|golpeando|amenazando)|me hizo dano|me maltrata|me han amenazado|quiere hacerme dano|no quiero estar aqui|nos hace dano|amenazas? de muerte|death threats?|i (?:do not|don ?t) feel safe|not feeling safe|not safe anymore|scared of (?:him|her|them|my)|afraid (?:of|to go home)|can ?t get out|(?:hit|hurt|hurts|beat|beats|threatens|is following|abuses) (?:me|us)|domestic violence|being followed|in trouble at home|self harm|harm myself|can ?t go on|don ?t want to wake up|never wake up|want to disappear|want to end it all|rather be dead|en peligro|en riesgo|no (?:me|nos) senti(?:mos)? (?:a salvo|segur[oa]s?)|no nos sentimos (?:a salvo|segur[oa]s?)|no estoy segur[oa] (?:en|aqui|con|a su lado)|no es seguro (?:aqui|volver|en casa)|no puedo (?:salir|regresar a casa)|(?:me|nos) (?:pegan?|pego|golpean?|golpeo|amenazan?|amenazo|maltratan?|lastiman?|hacen dano|siguen?|quiere matar|va a matar)|abusan? de mi|violencia (?:en casa|domestica)|me da miedo (?:volver|ir a casa)|auxilio|necesito ayuda (?:ya|ahora)|me quiero (?:morir|matar)|quitarme la vida|no quiero despertar|no quiero seguir viviendo)\b/.test(a))return true
+>>>>
+
+An unsafe draft used to disappear mid-keystroke. Offer the single help line immediately, keep the fields editable and never wrap a disclosure. The phrase checks are local and cannot infer every context.
+<<<<
+  d.hard=hard.checked
+  if([d.name,d.food,d.line].some(unsafe)){help();return}
+  current=candidate(d)
+  let q=current.q
+====
+  d.hard=hard.checked
+  const risk=[d.name,d.food,d.line,d.to||''].some(unsafe)
+  if(risk&&!support.firstChild)add(support,'a',L('safe')).href='/awake/'
+  if(!risk)support.replaceChildren()
+  current=risk?plain(lang,'',''):candidate(d)
+  let q=current.q
+>>>>
+
+Keep the help line in the form’s reading order and announce it without moving the keyboard.
+<<<<
+ let error=add(f,'p','','error');error.setAttribute('role','alert')
+====
+ let error=add(f,'p','','error');error.setAttribute('role','alert')
+ let support=add(f,'div','','support');support.setAttribute('role','status')
+>>>>
+
+On submit, take the reader to the existing help line. A quiet empty dish needs a plain prompt, with no leaf joke.
+<<<<
+  if(!d.food)return err('needed',fields[0].a)
+====
+  if(support.firstChild){support.firstChild.focus();return}
+  if(fields[0].a.value.length>2048)return err('short',fields[0].a)
+  if(!d.food)return err(current.q?'quietNeeded':'needed',fields[0].a)
+>>>>
+
+A Spanish disclosure in a received link used the phone’s English default because the reader threw before setting the language.
+<<<<
+  try{original=read(G.read());lang=original.l}
+  catch(e){if(e==='unsafe')return help();broken=true}
+====
+  try{
+   const data=G.read()
+   if(Array.isArray(data)&&[0,1].includes(data[1]))lang=data[1]
+   original=read(data)
+  }catch(e){if(e==='unsafe')return help();lang=home;broken=true}
+>>>>
+
+A group link identifies a copy, never its reader. Add an optional addressee for this doorstep only. A forty-letter name fits the tape too. Keep both names off the white dish.
+<<<<
+ if(!original)fields.push(field('name',14))
+====
+ fields.push(field('to',40))
+ if(!original)fields.push(field('name',40))
+>>>>
+
+Start each trip with a blank address. Copying the previous destination would send the dish straight back to the same step.
+<<<<
+ if(!d)d={name:original?.name||'',food:'',line:'',hard:false,id:original?.id||newId(),back:mode}
+====
+ if(!d)d={name:original?.name||'',to:'',food:'',line:'',hard:false,id:original?.id||newId(),back:mode}
+>>>>
+
+Let the person asking for the white dish choose it before the food suggestions. Leave an automatically detected phrase editable. Explain the smaller link and keep the names out of it.
+<<<<
+  document.body.classList.toggle('quiet',q);S.hidden=ideas.hidden=q
+  heading(L(q?'quiet':'next'));document.title=L(q?'quiet':'title')
+====
+  document.body.classList.toggle('quiet',q);S.hidden=ideas.hidden=q
+  for(const {a,k} of fields)if(k==='to'||k==='name')a.parentElement.hidden=q&&!unsafe(d[k])&&!tender(d[k])
+  $('#privacy').textContent=L(q?'quietPrivacy':'privacy')
+  heading(risk?'':L(q?'quiet':'next'));document.title=L(risk?'home':q?'quiet':'title')
+>>>>
+
+Put the checkbox ahead of the first field, where a small phone can show it before the jokes.
+<<<<
+ hard.type='checkbox';hard.checked=d.hard;hard.onchange=update;care.append(L('hard'))
+====
+ hard.type='checkbox';hard.checked=d.hard;hard.onchange=update;care.append(L('hard'))
+ f.prepend(care)
+>>>>
+
+Keep quiet links honest on every screen. There’s no tape to read and no reason to mention one.
+<<<<
+ $('#privacy').textContent=L('privacy')
+====
+ $('#privacy').textContent=L(x.q?'quietPrivacy':'privacy')
+>>>>
+
+One delivery has one address. Show it on arrival, including when somebody else opens the group chat. An old or unaddressed copy cannot identify the reader.
+<<<<
+ base('door',x,L(original?'arrival':'title'),L('corner'),{u:0},focus)
+ paragraph(W,L('socks'))
+====
+ base('door',x,L(original?'arrival':'title'),L('corner'),{u:0},focus)
+ if(x.to)paragraph(W,L('address',{who:iso(x.to)}),'note')
+ paragraph(W,L('socks'))
+ if(original)paragraph(M,L('copyNote'),'fine')
+>>>>
+
+The original announced delivery before the share sheet even opened. Show the destination before sending. A repeated send shares the same copy, and simultaneous replies branch without overwriting one another.
+<<<<
+  paragraph(W,x.food,'note')
+====
+  if(x.to)paragraph(W,L('address',{who:iso(x.to)}))
+  paragraph(W,x.food,'note')
+  paragraph(M,L('copyNote'),'fine')
+>>>>
+
+The name on the base belongs to the dish. Keep it separate from this trip’s addressee and show the name in real text even when a long one shrinks on the tape.
+<<<<
+ if(x.name)paragraph(W,x.name,'note')
+====
+ if(x.name)paragraph(W,L('tapeName',{who:iso(x.name)}),'note')
+>>>>
+
+After twelve trips the first visible line is the third delivery. Emphasize the newest one and mark it in words as well, with a separate direction for every filling.
+<<<<
+ let ol=add(W,'ol','','paper')
+ x.list.forEach(s=>add(ol,'li',s).dir='auto')
+====
+ let ol=add(W,'ol','','paper')
+ ol.setAttribute('aria-label',L('history'))
+ x.list.forEach((s,i)=>{
+  const li=add(ol,'li')
+  if(i===x.list.length-1)add(li,'span',L('latest')+' ')
+  add(li,'bdi',s).dir='auto'
+ })
+>>>>
+
+The oldest visible entry needn’t look like the current one. Give mixed scripts their own direction in large text too.
+<<<<
+#paper li:first-child{color:var(--blue);font-weight:600}
+====
+#paper li:last-child{color:var(--blue);font-weight:600}
+#bigger p{unicode-bidi:plaintext;white-space:pre-wrap;overflow-wrap:anywhere}
+>>>>
+
+A recipe too long to fit was silently sliced when the writer switched languages. Keep the raw input until validation, count whole graphemes, and separate an overlong link from a letter limit.
+<<<<
+   d[k]=clean(a.value.slice(0,2049))
+   let m=G.letters(d[k]).length
+   count.textContent=m+' / '+n;count.hidden=m<n-8;count.classList.toggle('long',m>n)
+====
+   d.raw??={}
+   d.raw[k]=a.value
+   d[k]=a.value.length>2048?'':clean(a.value)
+   const tooLong=a.value.length>2048,m=tooLong?0:G.letters(d[k]).length
+   count.textContent=tooLong?L('short'):m+' / '+n
+   count.hidden=!tooLong&&m<n-8;count.classList.toggle('long',tooLong||m>n)
+   a.removeAttribute('aria-invalid')
+>>>>
+
+Restore the exact unfinished text, including line breaks, after Edit or a language change.
+<<<<
+  if(k==='line')a.rows=2
+  a.value=d[k]
+====
+  if(k==='line')a.rows=2
+  a.value=d.raw?.[k]??d[k]??''
+>>>>
+
+Explain who can read the fields before a screen reader user reaches Send.
+<<<<
+  a.dir='auto';a.autocomplete='off';a.autocapitalize='off';a.spellcheck=false;a.setAttribute('autocorrect','off')
+  a.setAttribute('aria-describedby','error')
+====
+  a.dir='auto';a.autocomplete='off';a.autocapitalize='off';a.spellcheck=false;a.setAttribute('autocorrect','off')
+  a.setAttribute('aria-describedby',k==='food'?'error privacy':'error')
+>>>>
+
+The old error could scroll the field back under the keyboard. Focus the invalid field and keep the explanation attached.
+<<<<
+   error.textContent=L(k,{n});a.focus();error.scrollIntoView({block:'nearest'})
+====
+   error.textContent=L(k,{n});a.setAttribute('aria-invalid','true')
+   a.focus();a.scrollIntoView({block:'center'})
+>>>>
+
+A whole recipe needs an honest length error. Recheck raw length even after editing, before treating the field as empty.
+<<<<
+  for(let {a,k,n} of fields)if(a.value.length>2048||!good(d[k],n,k!=='food'))return err('length',a,n)
+====
+  for(let {a,k,n} of fields){
+   if(a.parentElement.hidden)continue
+   if(a.value.length>2048)return err('short',a)
+   if(!good(d[k],n,k!=='food'))return err('length',a,n)
+  }
+>>>>
+
+A finger could still edit the note during the covering animation, leaving an older note in the actual link. Freeze only this form until the covered dish replaces it.
+<<<<
+  if(next.q)return book(next)
+  sound('lid')
+  move(.82,f=>({room:'table',u:1-f*f}),()=>book(next,true))
+====
+  if(next.q)return book(next)
+  for(const control of f.elements)control.disabled=true
+  sound('lid')
+  move(.82,f=>({room:'table',u:1-f*f}),()=>book(next,true))
+>>>>
+
+A phone keyboard changes the visible viewport without changing the layout viewport. Keep the active line in sight and leave zoom alone.
+<<<<
+language.onclick=()=>{
+ if(job||motion||away)return
+====
+window.visualViewport?.addEventListener('resize',()=>{
+ const a=document.activeElement
+ if(!a?.matches('#work input,#work textarea,#link'))return
+ requestAnimationFrame(()=>{
+  if(!a.isConnected||document.activeElement!==a||visualViewport.scale>1.05)return
+  const r=a.getBoundingClientRect(),v=visualViewport
+  if(r.bottom>v.offsetTop+v.height-8||r.top<v.offsetTop+8)a.scrollIntoView({block:'center'})
+ })
+})
+language.onclick=()=>{
+ if(job||motion||away||G.reading())return
+>>>>
+
+The first matching word made a lemon tart a lemon, “mi papá” potatoes and hot chocolate a chocolate bar. Resolve dishes before ingredients, keep accents where they change the meaning, and use the tag for genuine ambiguity.
+<<<<
+const foods=Object.entries(pantry).map(([k,s])=>[k,s.split(' ').map(norm).filter(Boolean),s.match(/\p{Extended_Pictographic}/gu)||[]])
+function kind(s){
+ let a=norm(s)
+ if(/चावल/.test(s))return 'rice'
+ if(/रोटी/.test(s))return 'bread'
+ if(/^(?:nothing|empty|nada|vaci[oa]|sorry nothing|perdon nada)\b/.test(a))return 'leaf'
+ if(/\b(?:sea shells|conchas de mar|conchas marinas)\b/.test(a))return 'shells'
+ if(/\b(?:chicken noodle|sopa de fideos)\b/.test(a))return 'broth'
+ if(/\b(?:soup|sopa|sopita|crema)\b/.test(a))return 'soup'
+ if(/\b(?:banana bread|pan de platano|pan de banana)\b/.test(a))return 'bread'
+ if(/\b(?:arroz con|fried rice)\b/.test(a))return 'rice'
+ if(/\b(?:lemon cake|pastel de limon|tarta de limon)\b/.test(a))return 'cake'
+ if(/\b(?:lemon pie|apple pie|pay de limon)\b/.test(a))return 'pie'
+ let words=new Set(a.split(' '))
+ for(let [k,v] of foods)if(v.some(w=>words.has(w)||/[\u3040-\u9fff]/.test(w)&&a.includes(w)))return k
+ return foods.find(([,v,icons])=>icons.some(i=>s.includes(i)))?.[0]||'parcel'
+}
+const liquid=['soup','broth','stew','beans']
+function hot(s){
+ return !/\b(cold|cool|frio|fria|gazpacho|helad[oa])\b/.test(norm(s))&&
+ ([...liquid,'dumplings','rice','tamales','pasta','lasagna','pancakes','samosas'].includes(kind(s))||/\b(hot|steaming|caliente|calientito|calientita)\b/.test(norm(s)))
+}
+====
+const liquid=['soup','broth','stew','beans']
+const sets={walnut:'walnuts',key:'keys',lemon:'lemons',fig:'figs',cookie:'biscuits',tomato:'tomatoes',egg:'eggs'}
+const singles=Object.fromEntries(Object.entries(sets).map(([one,many])=>[many,one]))
+const amounts=new Map()
+;['zero cero','one un una uno','two dos','three tres','four cuatro','five cinco','six seis','seven siete','eight ocho','nine nueve','ten diez','eleven once','twelve doce'].forEach((row,i)=>{
+ for(const word of row.split(' '))amounts.set(word,i)
+})
+const lexicon=new Map(),icons=new Map()
+const extra={
+ soup:'sinigang borscht borsch pozole minestrone soups sopas çorba ciorbă суп شوربا スープ 국물',
+ broth:'caldos caldo phở udon',stew:'guisos estofados fabada lentejas sancocho ragú 찌개',
+ pancakes:'pancake hotcake panqueque tortita',peppers:'pepper chilis chilies chiles guindillas pimientos',
+ bananas:'plátano banano plátanos guineos',socks:'calcetín calceta',
+ scissors:'tijeras tijeritas ciseaux tesoura 가위',cat:'cats kittens gatos gatas michis 고양이 猫',
+ dumplings:'dumplings wonton wontons ravioli',bread:'panes hogaza hogazas bolillo panecillos brioche хлеб',
+ mushrooms:'champiñón seta hongo champignons',cake:'pastelitos pasteles bizcochos queque gâteau',
+ sandwich:'bocadillos emparedados',beans:'frijol fríjoles feijões',rice:'рис 쌀',
+ lemon:'limón limone',lemons:'limones citrons',walnuts:'nueces noix noci',eggs:'œufs uova',egg:'œuf uovo',
+ fig:'figue',figs:'figues fichi',cucumbers:'pepino pepinos',strawberries:'fresa frutilla fraise',
+ flowers:'flor tulipán',grapes:'uva',potatoes:'potatoes patatas',tomato:'pomodoro',letter:'sobrecito'
+}
+for(const [k,words] of Object.entries(pantry)){
+ for(const w of (words+' '+(extra[k]||'')).split(' ')){
+  const v=norm(w)
+  if(v&&!lexicon.has(v))lexicon.set(v,k)
+  for(const i of w.match(/\p{Extended_Pictographic}/gu)||[])if(!icons.has(i))icons.set(i,k)
+ }
+}
+for(const w of ['nope','rien','sobre','present','chat','pain','pay','pie','papa','crema','medias'])lexicon.delete(w)
+function identify(s,a){
+ if(/^(?:nothing|empty|nada|vaci[oa]|sorry nothing|perdon nada|rien|nope)\b/.test(a))return 'leaf'
+ if(/\b(?:leftovers?|sobras?|recalentado|recipe|receta|not a|no more|sin nada|hot chocolate|chocolate caliente|cat food|dog food|comida para|ice cream|helado|apple watch|apple pie recipe|cold feet|a key to|book of|libro de|rice pudding|arroz con leche|de papel|soup spoons?|soup bowl|soup can|key to|llave de mi corazon|pet food|cat toys?|stuffed cat|peluche|dibujos? de|photos? of|fotos? de|a can of|apple juice|orange juice|jugo de|zumo de|cuchara de sopa|soap|peanut butter|lemonade|limonada)\b/.test(a))return 'parcel'
+ if(/\bropa vieja\b/.test(a))return /\b(?:lavar|tender|coser|guardar|doblar|de la abuela|lavada|lavanderia|camisas?|pantalones|trapos|armario|donar|doblada|ropa usada|de bebe|de mi|del closet)\b/.test(a)?'parcel':'stew'
+ if(/\b(?:sea ?shells?|conchas? (?:de mar|marinas?))\b/.test(a))return 'shells'
+ if(/\b(?:chicken noodle|sopa de fideos|consome|sopa de pollo)\b/.test(a))return 'broth'
+ if(/\b(?:soup|sopa|sopita|crema de|sinigang)\b/.test(a)&&!/\b(?:soap|spoon|spoons|soup bowl|soup can)\b/.test(a))return 'soup'
+ if(/\b(?:banana bread|pan de (?:platano|banana)|garlic bread|pan de ajo)\b/.test(a))return 'bread'
+ if(/\b(?:arroz con|fried rice|arroz frito)\b/.test(a))return 'rice'
+ if(/\b(?:pie|pay de|tarta de manzana)\b/.test(a)&&!/\b(?:a pie|mi pie|el pie|pie de foto)\b/.test(a))return 'pie'
+ if(/\b(?:cake|pastel|bizcocho|tarta|gateau|pastelito|cheesecake)\b/.test(a))return 'cake'
+ if(/\b(?:cookies|galletas|biscuits|galletitas)\b/.test(a))return 'biscuits'
+ if(/\b(?:cookie|galleta|biscuit)\b/.test(a))return 'cookie'
+ const meal=a.match(/\b(?:tacos?|tamal(?:es)?|empanadas?|sandwich(?:es)?|bocadillos?)\b/)
+ if(meal)return lexicon.get(meal[0])||'parcel'
+ if(/\b(?:cat|gato|gatita|gata|kitten)\b/.test(a)&&/\b(?:toy|juguete|foto|picture|photo)\b/.test(a))return 'parcel'
+ if(/चावल/.test(s))return 'rice'
+ if(/रोटी/.test(s))return 'bread'
+ if(/餃子|饺子|만두/.test(s))return 'dumplings'
+ if(/汤面|ラーメン|라면/.test(s))return 'broth'
+ if(/スープ|味噌汁|みそ汁|汤|湯|미역국|된장국|شوربة|حساء/.test(s))return 'soup'
+ if(/米饭|米飯|ご飯|おにぎり/.test(s))return 'rice'
+ if(/寿司|초밥/.test(s))return 'sushi'
+ if(/(?:^|\s)papa(?:$|[.,!?\s])/iu.test(s.normalize())&&!/\b(?:mi|tu|su|el|para) papa\b/.test(a))return 'potatoes'
+ if(/^(?:pain|du pain|pain frais|pain maison|pain de campagne)$/.test(a))return 'bread'
+ if(/^(?:chat|un chat|le chat|mon chat)$/.test(a))return 'cat'
+ if(/^(?:crema|pay|medias|un sobre|a present)$/.test(a))return ({crema:'soup',pay:'pie',medias:'socks','un sobre':'letter','a present':'gift'})[a]
+ const found=new Set()
+ for(const w of a.split(' '))if(lexicon.has(w))found.add(lexicon.get(w))
+ if(found.size===1)return [...found][0]
+ if(!found.size){
+  for(const i of s.match(/\p{Extended_Pictographic}/gu)||[])if(icons.has(i))found.add(icons.get(i))
+  if(found.size===1)return [...found][0]
+ }
+ return 'parcel'
+}
+let lastFood,match
+function fillingInfo(s){
+ if(s===lastFood)return match
+ const a=norm(s)
+ let k=identify(s,a),unit=singles[k]||(sets[k]?k:null),count=0
+ if(unit){
+  const words=a.split(' '),index=words.findIndex(w=>[unit,sets[unit]].includes(lexicon.get(w)))
+  let mark=words[index-1]
+  if(!amounts.has(mark)&&!/^\d+$/.test(mark))mark=words[0]
+  count=amounts.get(mark)??(/^\d+$/.test(mark)?Number(mark):0)
+  const symbols=s.match(/\p{Extended_Pictographic}/gu)||[]
+  if(!count&&symbols.length>1&&symbols.every(i=>icons.get(i)===unit))count=symbols.length
+  if(count>12||/^(?:zero|cero|0|no|half|media|medio|dozens? of|hundreds? of)\b/.test(a))k='parcel'
+  else if(count)k=count===1?unit:sets[unit]
+ }
+ const warm=['soup','broth','stew','beans','dumplings','rice','tamales','pasta','lasagna','pancakes','samosas'].includes(k)&&
+ !/\b(?:cold|cool|chilled|icy|frozen|frio|fria|frios|frias|gazpacho|helad[oa]s?|congelad[oa]s?|not hot|sin calentar|no esta caliente|vichyssoise)\b/.test(a)
+ lastFood=s
+ return match={k,unit,count,warm}
+}
+const kind=s=>fillingInfo(s).k,hot=s=>fillingInfo(s).warm
+>>>>
+
+A generic pile can’t promise three figs. Use the individual cutouts for exact counts up to twelve, keep the measured eleven-walnut arrangement and use the tag if a required single is missing.
+<<<<
+ if(k==='walnuts'&&/\b(?:11|eleven|once)\b/.test(norm(s))&&stock.walnut?.naturalWidth&&stock.walnut.complete){
+====
+ const {unit,count}=fillingInfo(s)
+ if(k!=='parcel'&&unit&&count>1&&!stock[unit]?.naturalWidth)parcel(s,t,q)
+ else if(k==='walnuts'&&count===11&&stock.walnut?.naturalWidth&&stock.walnut.complete){
+>>>>
+
+Center each short row, keep the last one behind the lip and preserve each cutout’s proportions.
+<<<<
+ }else if(liquid.includes(k)){
+  dot(null,500,469,337,122);g.clip()
+====
+ }else if(k!=='parcel'&&unit&&count>1){
+  const im=stock[unit],cols=Math.ceil(sqrt(count*1.25)),rows=Math.ceil(count/cols)
+  const dx=min(245,538/cols),dy=min(181,277/rows)
+  const z=min(dx*.93/im.naturalWidth,dy*1.05/im.naturalHeight)
+  const w=im.naturalWidth*z,h=im.naturalHeight*z
+  for(let i=0;i<count;i++){
+   const r=floor(i/cols),across=min(cols,count-r*cols)
+   at(500+dx*(i%cols-(across-1)/2),383+dy*(r-(rows-1)/2),1,.09*sin(5*i))
+   g.shadowColor='#4c271655';g.shadowBlur=8;g.shadowOffsetY=6
+   photo(unit,-w/2,-h/2,w,h);up()
+  }
+ }else if(liquid.includes(k)){
+  dot(null,500,469,337,122);g.clip()
+>>>>
+
+The tag’s last line could sit on the edge. Fit the ink, including overhang and tall marks, while shaping Arabic and Korean as complete lines.
+<<<<
+ g.textAlign='center';g.textBaseline='middle';g.direction=dir;g.fillStyle=c;g.fillText(s,x,y,w)
+====
+ g.textAlign='center';g.textBaseline='middle';g.direction=dir;g.fillStyle=c
+ const m=g.measureText(s),l=m.actualBoundingBoxLeft??m.width/2,r=m.actualBoundingBoxRight??m.width/2
+ const a=m.actualBoundingBoxAscent??n/2,b=m.actualBoundingBoxDescent??n/2
+ at(x,y,min(1,(w-2)/max(1,l+r)),0,min(1,n/max(1,a+b)))
+ g.fillText(s,(l-r)/2,(a-b)/2);up()
+>>>>
+
+Give a one-word parcel the whole tag. Balance two or three lines inside the string hole and leave a little paper above and below.
+<<<<
+ lines(s,5,-9,40,355,3,brown,true);up()
+====
+ const rows=G.fold(s,14,3),n=rows.length===1?55:rows.length===2?47:36
+ rows.forEach((v,i)=>text(v,5,-10+(i-(rows.length-1)/2)*n*1.13,n,351,brown,true,G.way(s)))
+ up()
+>>>>
+
+Attach the tag to the bundle when it shifts. The old knot moved while the string stayed nailed to the screen.
+<<<<
+ up();tag(s)
+====
+ up();at(489,384-11*hop,1,.033*hop);g.translate(-489,-384);tag(s);up()
+>>>>
+
+When the paintings fail, a cat or a lemon is actually a tagged parcel. Describe the visible object, including the late arrival of a real cutout.
+<<<<
+function describe(x){
+ if(x.q)return L('white')
+ let k=kind(x.food)
+ return [L('open',{item:iso(x.food)}),k==='parcel'?L('bundle'):k==='leaf'?L('leaf'):hot(x.food)&&!calm.matches?L('steam'):''].join(' ').trim()
+}
+====
+function bundled(s,art=pictures){
+ const {k,count,unit}=fillingInfo(s)
+ if(k==='parcel')return true
+ if(k==='leaf'||liquid.includes(k))return false
+ return !art[count>1&&unit?unit:k]?.naturalWidth
+}
+function describe(x){
+ if(x.q)return L('white')
+ const k=kind(x.food)
+ return [L('open',{item:iso(x.food)}),bundled(x.food)?L('bundle'):k==='leaf'&&emptyGift(x.food)?L('leaf'):hot(x.food)&&mode!=='write'&&!calm.matches?L('steam'):''].filter(Boolean).join(' ')
+}
+>>>>
+
+Give just the loose corner its own touch area. Keep the picture and the ordinary lift button available to people who don’t drag.
+<<<<
+<canvas id="dish" role="img" width="1400" height="1176"></canvas>
+====
+<canvas id="dish" role="img" width="1400" height="1176"></canvas>
+<span id="hem" aria-hidden="true"></span>
+>>>>
+
+At 320 × 568 the original page was 635 px tall and the whole picture claimed vertical swipes. Let the rest of the picture scroll and zoom, including at doubled type.
+<<<<
+.door canvas{touch-action:pan-x pinch-zoom;cursor:grab}
+.door canvas:active{cursor:grabbing}
+====
+.door canvas{touch-action:manipulation;cursor:pointer}
+#hem{display:none}
+.door #hem{display:block;position:absolute;right:2%;bottom:17%;width:35%;height:32%;min-width:44px;min-height:44px;touch-action:pan-x pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.door #hem:active{cursor:grabbing}
+>>>>
+
+The cloth used to jump on a sideways swipe. Let a slow pull take up slack first and a quick upward flick finish the lift. Use the release position even if the phone missed a frame. Cancel on a second thumb, rotation or lost capture.
+<<<<
+C.onpointerdown=e=>{
+ if(mode!=='door'||motion||away||job||drag||e.button||!e.isPrimary)return
+ try{C.setPointerCapture(e.pointerId)}catch{return}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,h:C.getBoundingClientRect().height,moved:false}
+}
+C.onpointermove=e=>{
+ if(e.pointerId!==drag?.id)return
+ let d=drag,dx=d.x-e.clientX,dy=d.y-e.clientY
+ if(abs(dx)+abs(dy)>9)d.moved=true
+ d.u=K((dy+.32*dx)/(.62*d.h))
+ if(!calm.matches){view.u=d.u;redraw()}
+}
+function drop(e){
+ if(e.pointerId!==drag?.id)return
+ let d=drag,f=view.u
+ release()
+ if(e.type==='pointerup'&&(!d.moved||d.u>.45))return lift(f)
+ move(.35,t=>({u:f*(1-t*t)}),()=>{view.u=0;refresh()})
+}
+C.onpointerup=C.onpointercancel=C.onlostpointercapture=drop
+====
+const pad=$('#scene'),hem=$('#hem')
+function cancelPull(){
+ if(!drag)return
+ release();view.u=0;redraw()
+}
+document.addEventListener('pointerdown',e=>{
+ if(drag&&drag.id!==e.pointerId)cancelPull()
+},true)
+addEventListener('resize',cancelPull)
+pad.onpointerdown=e=>{
+ if(mode!=='door'||motion||away||job||drag||e.button||!e.isPrimary)return
+ const corner=e.target===hem
+ try{pad.setPointerCapture(e.pointerId)}catch{return}
+ drag={art:snapshot(),id:e.pointerId,x:e.clientX,y:e.clientY,h:max(1,C.getBoundingClientRect().height),
+  corner,moved:false,u:0,at:e.timeStamp,dy:0,speed:0}
+}
+function pull(e){
+ const d=drag,dx=d.x-e.clientX,dy=d.y-e.clientY
+ if(abs(dx)+abs(dy)>9)d.moved=true
+ if(!d.moved)return
+ if(!d.corner||dy< -10||abs(dx)>max(16,1.35*abs(dy)))return cancelPull()
+ const dt=e.timeStamp-d.at
+ if(dt>0&&(d.dy!==dy||dt>75)){
+  d.speed=(dy-d.dy)/dt;d.at=e.timeStamp;d.dy=dy
+ }
+ const u=K((dy+.15*dx-7)/(.61*d.h))
+ d.u=u*(.46+.54*u)
+ if(!calm.matches){view.u=d.u;redraw()}
+}
+pad.onpointermove=e=>{if(e.pointerId===drag?.id)pull(e)}
+pad.onpointerup=e=>{
+ if(e.pointerId!==drag?.id)return
+ pull(e)
+ if(!drag)return
+ const d=drag,f=view.u
+ release()
+ if(!d.moved||d.u>=.35||d.dy>max(25,d.h*.15)&&d.speed>.5)return lift(f)
+ if(!f)return
+ move(.26+.22*f,t=>({u:f*(1-t*t)}),()=>{view.u=0;refresh()})
+}
+pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===drag?.id)cancelPull()}
+>>>>
+
+The button should finish a lift from the current fold instead of snapping the cloth shut under a second hand.
+<<<<
+ main(r,'lift',()=>lift(0))
+====
+ main(r,'lift',()=>lift(view.u))
+>>>>
+
+A submitted or interrupted touch cannot follow a page into a different scene. Release capture from the element that actually owns it.
+<<<<
+ if(d)try{C.releasePointerCapture(d.id)}catch{}
+====
+ if(d)try{pad.releasePointerCapture(d.id)}catch{}
+>>>>
+
+An old phone needn’t redraw a motionless parcel for almost six seconds to make it hop. Limit the steam to one short drift and keep the rest of the page still until the next action.
+<<<<
+ let alive=moves&&['open','preview','write'].includes(mode)&&current.food
+ if(alive)clock+=dt
+ frame(C.getContext('2d'),1000,840,()=>scene(current,{...view,t:alive?clock:0}))
+ if(motion||alive&&(hot(current.food)||kind(current.food)==='parcel'))redraw()
+====
+ const alive=moves&&!motion&&['open','preview'].includes(mode)&&current.food&&clock<4.5
+ if(alive)clock+=dt
+ const bundle=current.food&&bundled(current.food)
+ const drifting=alive&&!bundle&&hot(current.food)
+ const time=drifting?clock:alive&&bundle?5.7+clock:0
+ frame(C.getContext('2d'),1000,840,()=>scene(current,{...view,t:time}),stillArt||motion?.art||drag?.art||pictures)
+ if(motion||drifting||alive&&bundle&&clock<.54)redraw()
+>>>>
+
+Steam should fade away instead of vanishing at the last frame. Don’t put steam over a paper parcel when its food painting failed.
+<<<<
+   if(!x.q&&u>.8&&hot(x.food)&&t>0)steam(t)
+====
+   if(!x.q&&u>.8&&hot(x.food)&&t>0&&!bundled(x.food,stock))steam(t)
+>>>>
+
+Fade only the live preview. Keep the film’s steam visible during its own reveal.
+<<<<
+ for(let i=0;i<4;i++){
+  let u=(.25*i+t*.32)%1
+  g.globalAlpha=.64*sin(u*PI)
+====
+ for(let i=0;i<4;i++){
+  let u=(.25*i+t*.32)%1
+  g.globalAlpha=.64*sin(u*PI)*(stock===pictures&&g.canvas===C?1-step(3.5,4.5,t):1)
+>>>>
+
+Don’t call a paper bundle warm or add the leaf joke when the writer actually sent a leaf.
+<<<<
+  if(kind(x.food)==='leaf')paragraph(W,L('leaf'))
+  else if(hot(x.food))paragraph(W,L('still'))
+====
+  if(emptyGift(x.food))paragraph(W,L('leaf'))
+  else if(!bundled(x.food)&&hot(x.food))paragraph(W,L('still'))
+>>>>
+
+Seventy arriving pictures needn’t each redraw the door. Refresh the relevant description when its painting arrives and hold the art steady for a quiet delivery or a moving cloth. Keep the same requests for every filling.
+<<<<
+ a.onload=()=>{resolve(true);redraw()}
+ a.onerror=()=>resolve(false)
+====
+ a.onload=()=>{
+  resolve(true)
+  if(!mode||mode==='safe'||current.q||motion||drag)return
+  const {k:food,unit}=fillingInfo(current.food||'')
+  if(![view.room||'step',view.back?'base':'bowl',food,unit].includes(k))return
+  if(['open','preview','write'].includes(mode)&&current.food)alt(describe(current))
+  redraw()
+ }
+ a.onerror=()=>resolve(false)
+>>>>
+
+Freeze the white place setting from the first frame. A late download mustn’t replace the folded cloth, shift the filling or change the bowl on a phone waking up.
+<<<<
+let g,stock=pictures
+====
+let g,stock=pictures,stillArt=null
+function snapshot(){
+ return Object.fromEntries(names.filter(k=>pictures[k].complete&&pictures[k].naturalWidth).map(k=>[k,pictures[k]]))
+}
+>>>>
+
+Use the same still artwork from editing through the white delivery, then release it on leaving that dish.
+<<<<
+ stop();release();motion=null;clock=0;mode=m;current=x;view=v
+====
+ stop();release();motion=null;clock=0;mode=m;current=x;view=v
+ stillArt=x.q?(stillArt||snapshot()):null
+>>>>
+
+Keep the white setting still when the checkbox or the wording changes the preview without a page change.
+<<<<
+  if(q&&(on||retry)){on=retry=false;hush();soundLabel()}
+====
+  stillArt=q?(stillArt||snapshot()):null
+  if(q&&(on||retry)){on=retry=false;hush();soundLabel()}
+>>>>
+
+A new link needs its own snapshot. The previous draft’s white setting must not follow it through Back.
+<<<<
+ lang=home;broken=false;original=draft=null;tableTop=false
+====
+ lang=home;broken=false;original=draft=null;tableTop=false;stillArt=null
+>>>>
+
+The movie’s error path called a nonexistent set function. Report a failed export in the existing live region and leave sharing available.
+<<<<
+ }catch{if(!signal.aborted)set('#status',L('fail'))}
+====
+ }catch{if(!signal.aborted)I.textContent=L('fail')}
+>>>>
+
+Give the still white film the same art as the open card. A six-second race started at page load can expire long before the writer taps record.
+<<<<
+   await bounded(ready)
+   x.art=Object.fromEntries(names.filter(k=>pictures[k].complete&&pictures[k].naturalWidth).map(k=>[k,pictures[k]]))
+   if(signal.aborted)return
+====
+   if(!x.q)await bounded(Promise.all([loaded,fonts]))
+   x.art=x.q&&stillArt?stillArt:snapshot()
+   if(signal.aborted)return
+>>>>
+
+When white.webp is absent the bare dish was ocher. Give the plain version a white glaze even offline, keeping every measured painting coordinate.
+<<<<
+ path('118 422Q155 748 500 735Q853 748 882 422Z',gradient(138,410,825,675,'#e3cb98','#fff7d9','#ceae8b'))
+ if(!white)for(let i=-3;i<=3;i++){
+  at(500+i*88,654-i*i*7,.8,-.14*i)
+  for(let j=0;j<6;j++){g.rotate(PI/3);dot(navy,0,25,9,17)}up()
+ }
+ dot(cream,500,424,384,171);pen(white?'#e7d7c3':navy,9)
+ dot(gradient(228,278,677,569,'#c99463','#ffe4b5','#fff8e5'),500,424,363,154)
+====
+ path('118 422Q155 748 500 735Q853 748 882 422Z',white?gradient(138,410,825,675,'#d0ccc4','#fff','#dad6cf'):gradient(138,410,825,675,'#e3cb98','#fff7d9','#ceae8b'))
+ if(!white)for(let i=-3;i<=3;i++){
+  at(500+i*88,654-i*i*7,.8,-.14*i)
+  for(let j=0;j<6;j++){g.rotate(PI/3);dot(navy,0,25,9,17)}up()
+ }
+ dot(white?'#fff':cream,500,424,384,171);pen(white?'#e7d7c3':navy,9)
+ dot(white?gradient(228,278,677,569,'#ddd9d1','#f8f8f6','#fff'):gradient(228,278,677,569,'#c99463','#ffe4b5','#fff8e5'),500,424,363,154)
+>>>>
+
+If the phone suspends audio after it first started, the old switch can say sound is on forever. Prime it on the tap, watch the clock and discard interrupted contexts. Physical iPhone speakers and WhatsApp still need a device check.
+<<<<
+  if(!ac){G.loud(true);ac=new(window.AudioContext||window.webkitAudioContext)()}
+  let a=ac,t=a.currentTime
+  function fail(){if(ac===a)audioFailed()}
+  a.onstatechange=()=>{if(['closed','interrupted'].includes(a.state))fail()}
+  a.resume().catch(fail)
+  setTimeout(()=>{if(a.state!=='running'||a.currentTime<=t)fail()},1500)
+====
+  if(ac?.state==='running')return
+  hush();G.loud(true)
+  let a=ac=new(window.AudioContext||window.webkitAudioContext)(),t=a.currentTime,ran=false
+  function fail(){if(ac===a)audioFailed()}
+  function state(){
+   if(ac!==a)return
+   if(a.state==='running')ran=true
+   else if(ran||a.state==='closed'||a.state==='interrupted')fail()
+  }
+  let ping=a.createBufferSource()
+  ping.buffer=a.createBuffer(1,1,a.sampleRate);ping.connect(a.destination);ping.start()
+  a.onstatechange=state;a.resume().then(state,fail);state()
+  setTimeout(()=>{if(ac===a&&(!ran||a.currentTime<=t))fail()},1500)
+>>>>
+
+Finishing an export isn’t a user gesture on an iPhone. Let the next tap restart audio instead of opening a silent context in the background.
+<<<<
+  F.textContent=L(file?'save':prepared?'tap':'film');refresh();if(on&&!away)listen()
+====
+  F.textContent=L(file?'save':prepared?'tap':'film');refresh()
+>>>>
+
+The large-text dialog can reopen scrolled to the end of the last tape. Start at the first line and let each paragraph choose its own direction.
+<<<<
+ $('#giftWords').focus({preventScroll:true})
+====
+ $('#giftWords').focus({preventScroll:true});d.scrollTop=0
+>>>>
+
+The pull failed at 844 × 390 because position:static anchored the corner to the window. Keep it relative to the picture, with a viewport fallback and room for the help link and zoomed dialog.
+<<<<
+@media(orientation:landscape) and (max-height:520px){#scene,.write #scene,.tape #scene{position:static}}
+====
+@media(orientation:landscape) and (max-height:520px){#scene,.write #scene,.tape #scene{position:relative}}
+#support a{display:inline-flex;align-items:center;color:var(--blue)}
+#support:empty{display:none}
+#work input,#work textarea{scroll-margin-block:14px}
+#bigger[open]{overflow:auto;overscroll-behavior:contain}
+@supports not (height:1svh){
+ #scene{width:min(100%,62vh)}
+ .write #scene,.tape #scene{width:min(80%,35vh)}
+}
+>>>>
+
+A quiet gift of “nothing” must not acquire a comic leaf. Keep an actual leaf if the sender named one.
+<<<<
+function filling(s,t,q){
+ let k=kind(s),a=stock[k]
+====
+const emptyGift=s=>/^(?:nothing|empty|nada|vaci[oa]|sorry nothing|perdon nada|rien|nope)\b/.test(norm(s))
+function filling(s,t,q){
+ if(q&&emptyGift(s))return
+ let k=kind(s),a=stock[k]
+>>>>
+
+A late cutout could still appear between two frames of a lift or a wash. Use one set of pictures throughout the movement.
+<<<<
+ motion={len,path,done,t:0}
+====
+ motion={len,path,done,t:0,art:snapshot()}
+>>>>
+
+A direction mark copied with an Arabic name could trigger a length error even for two letters. Trim boundary marks without splitting joined letters or emoji.
+<<<<
+const clean=s=>s.normalize().trim().replace(/\s+/gu,' '),
+====
+const clean=s=>s.normalize().replace(/^[\s\u061c\u200e\u200f]+|[\s\u061c\u200e\u200f]+$/gu,'').replace(/\s+/gu,' '),
+>>>>
+
+A broken incoming link kept warning the sender even after they had written a new, valid dish. Leave that warning with the sample.
+<<<<
+ draft=d
+====
+ broken=false
+ draft=d
+>>>>
+
+“Calientito” sits awkwardly beneath “sopa” or “lasagna”. Let the dish hold the warmth.
+<<<<
+still it’s still warm.|aún está calientito.
+====
+still it’s still warm.|todavía guarda el calor.
+>>>>
+
+“Llenar uno” lost its noun the moment the heading changed. Give the button a dish.
+<<<<
+start fill a dish|llenar uno
+====
+start fill a dish|llenar un plato
+>>>>
+
+Use the same familiar verb on the button and in the spoken instruction.
+<<<<
+lift lift the corner|alza la punta
+====
+lift lift the corner|levanta la punta
+>>>>
+
+“Dale la vuelta” works on both sides of the Atlantic.
+<<<<
+under turn it over|dale vuelta
+====
+under turn it over|dale la vuelta
+>>>>
+
+The sender still has the dish. Save the doorstep announcement for the person who opens it.
+<<<<
+placed on the doorstep.|en la entrada.
+====
+placed ready to leave on the step.|listo para dejarlo en la puerta.
+>>>>
+
+State the actual tape limit in both languages.
+<<<<
+name a name for the tape, if you like · 14 letters|un nombre para la cinta, si quieres · 14 letras
+====
+name a name for the tape, if you like · 40 letters|un nombre para la cinta, si quieres · 40 letras
+>>>>
+
+Only the current note travels, and there can now be two names.
+<<<<
+privacy only the link keeps it. anyone with it can read the name, the note and the last ten things it carried.|solo se guarda en el enlace. quien lo tenga puede leer el nombre, la nota y las últimas diez cosas que llevó el plato.
+====
+privacy only the link keeps it. anyone with it can read the names, this note and the last ten fillings.|todo queda en el enlace. quien lo tenga puede leer los nombres, esta nota y las últimas diez cosas que llevó el plato.
+>>>>
+
+A broken link should sound like an offer in Spanish. “De todos modos” sounds like a shrug.
+<<<<
+missing part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes uno de todos modos.
+====
+missing part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes un ejemplo.
+>>>>
+
+“En peligro” asks someone to decide how serious it is before following the link. Keep the invitation as quiet as the English.
+<<<<
+safe if you’re not safe, there’s help here.|si estás en peligro, aquí hay ayuda.
+====
+safe if you’re not safe, there’s help here.|si no estás a salvo, aquí hay ayuda.
+>>>>
+
+Say what is handwritten. “Una etiqueta a mano” can mean there’s a label handy.
+<<<<
+bundle a little bundle with a handwritten tag.|un bultito con una etiqueta a mano.
+====
+bundle a little bundle with a handwritten tag.|un paquetito con una etiqueta escrita a mano.
+>>>>
+
+Give the sound switch two unmistakable states.
+<<<<
+on sound on|sonido
+====
+on sound on|con sonido
+>>>>
+
+Match the off state to the on state.
+<<<<
+off sound off|silencio
+====
+off sound off|sin sonido
+>>>>
+
+Supply both languages for the addressee, the independent copies, the tape and the quiet form. Keep “el plato nunca vuelve vacío” and “no hace falta que devuelvas el plato” exactly as they are.
+<<<<
+retry retry sound|reintentar
+====
+retry retry sound|reintentar
+to who’s it for? · optional · 40 letters|¿para quién? · opcional · 40 letras
+address for {who}.|para {who}.
+copyNote each link is a copy. replies travel separately.|cada enlace es una copia. las respuestas van por separado.
+quietPrivacy only the link keeps it. anyone with it can read what’s here and your note. no tape goes with it.|solo se guarda en el enlace. quien lo tenga puede leer lo que lleva el plato y tu nota. va sin cinta.
+quietNeeded what would you like to leave here?|¿qué quieres dejar aquí?
+tapeName on the tape · {who}|en la cinta · {who}
+history what this dish has carried, oldest first|lo que ha llevado el plato, desde lo más antiguo
+latest this time|esta vez
+>>>>
+
+Keep the separate Spanish list in Part 5 identical to the words the page displays, including the spaces after the clipboard confirmation.
+<<<<
+pointcast|pointcast
+español|English
+it never goes back empty.|el plato nunca vuelve vacío.
+a dish on your step.|un plato en tu puerta.
+a blue and white dish on the doorstep, covered with a striped cloth.|un plato blanco y azul en la entrada, tapado con un paño de rayas.
+you came out in your socks.|saliste en calcetines.
+lift the corner|alza la punta
+fill a dish|llenar uno
+cover it|tápalo
+a blue and white dish under a striped cloth on a sunny doorstep. lift the corner or use the button.|un plato blanco y azul al sol, en la entrada. levanta la punta del paño de rayas o usa el botón.
+three figs.|tres higos.
+the one on the left grew on the neighbor’s side.|el de la izquierda creció del lado de la vecina.
+Lola|Lola
+a blue and white dish with a chip on the rim, holding {item}|un plato blanco y azul, desportillado en la orilla, con {item}
+a little steam rises.|sale un poco de vapor.
+it’s still warm.|aún está calientito.
+there was a leaf in it.|venía una hojita.
+a little bundle with a handwritten tag.|un bultito con una etiqueta a mano.
+read in large letters|ver en letra grande
+close|salir
+wash the dish|lava el plato
+water runs over the rim.|el agua corre por el borde.
+on the draining board.|en el escurridor.
+the chip’s still there.|sigue desportillado.
+set it down again|ponlo en la mesa
+the dish is clean.|el plato está limpio.
+put something in|ponle algo
+turn it over|dale vuelta
+the tape underneath|la cinta de abajo
+the underside of the dish with a strip of masking tape.|la base del plato con una tira de cinta adhesiva.
+a blue and white dish on a kitchen table.|un plato blanco y azul en la mesa de la cocina.
+a strip of tape, no name on it.|una tira de cinta sin nombre.
+a little something|un detallito
+what’s in it? · 40 letters|¿qué lleva? · 40 letras
+a note, if you like · 56 letters|si quieres, una nota · 56 letras
+a name for the tape, if you like · 14 letters|un nombre para la cinta, si quieres · 14 letras
+soup. it’s only soup.|sopita. nada más.
+three lemons.|tres limones.
+your good scissors, finally.|tus tijeras buenas. por fin.
+for a loss, an illness or a hard week|por una pérdida, una enfermedad o una semana difícil
+no need to give the dish back.|no hace falta que devuelvas el plato.
+a plain white dish. the cloth is folded beside it.|un plato blanco liso. el paño está doblado a un lado.
+leave it here|déjalo aquí
+on the doorstep.|en la entrada.
+change it|editar
+go back|volver
+look under the cloth|mira qué lleva
+close it|cerrar
+if you’re not safe, there’s help here.|si estás en peligro, aquí hay ayuda.
+only the link keeps it. anyone with it can read the name, the note and the last ten things it carried.|solo se guarda en el enlace. quien lo tenga puede leer el nombre, la nota y las últimas diez cosas que llevó el plato.
+part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes uno de todos modos.
+put something in the dish. even a leaf.|ponle algo al plato. aunque sea una hojita.
+up to {n} letters here, please.|aquí caben hasta {n} letras.
+this won’t fit in the link. try a shorter line.|no cabe en el enlace. prueba con algo más corto.
+a single blue brushstroke.|una pincelada azul.
+a few blue brushstrokes in the glaze.|unas pinceladas azules bajo el esmalte.
+a little blue boat. one person rows and the other bails.|una barquita azul. una persona rema y la otra saca el agua.
+send it|enviar
+as a video|en video
+send or save|compartir
+tap to record|grabar
+cancel · {n}%|parar · {n}%
+no video this time. the link still works.|no salió el video. el enlace sí funciona.
+nothing saved? open this page in your browser.|¿no se guardó? abre la página en tu navegador.
+the-dish.mp4|el-plato.mp4
+the-dish.webm|el-plato.webm
+the film is getting ready. tap again in a moment.|el video se está preparando. toca de nuevo en un momento.
+show the link|ver enlace
+copy the link|copiar enlace
+use copy or press and hold|toca copiar o mantén presionado
+link copied |enlace copiado 
+copy link|copiar
+the link. use copy, or press and hold|el enlace. toca copiar o mantén el dedo encima
+sound on|sonido
+sound off|silencio
+retry sound|reintentar
+====
+pointcast|pointcast
+español|English
+it never goes back empty.|el plato nunca vuelve vacío.
+a dish on your step.|un plato en tu puerta.
+a blue and white dish on the doorstep, covered with a striped cloth.|un plato blanco y azul en la entrada, tapado con un paño de rayas.
+you came out in your socks.|saliste en calcetines.
+lift the corner|levanta la punta
+fill a dish|llenar un plato
+cover it|tápalo
+a blue and white dish under a striped cloth on a sunny doorstep. lift the corner or use the button.|un plato blanco y azul al sol, en la entrada. levanta la punta del paño de rayas o usa el botón.
+three figs.|tres higos.
+the one on the left grew on the neighbor’s side.|el de la izquierda creció del lado de la vecina.
+Lola|Lola
+a blue and white dish with a chip on the rim, holding {item}|un plato blanco y azul, desportillado en la orilla, con {item}
+a little steam rises.|sale un poco de vapor.
+it’s still warm.|todavía guarda el calor.
+there was a leaf in it.|venía una hojita.
+a little bundle with a handwritten tag.|un paquetito con una etiqueta escrita a mano.
+read in large letters|ver en letra grande
+close|salir
+wash the dish|lava el plato
+water runs over the rim.|el agua corre por el borde.
+on the draining board.|en el escurridor.
+the chip’s still there.|sigue desportillado.
+set it down again|ponlo en la mesa
+the dish is clean.|el plato está limpio.
+put something in|ponle algo
+turn it over|dale la vuelta
+the tape underneath|la cinta de abajo
+the underside of the dish with a strip of masking tape.|la base del plato con una tira de cinta adhesiva.
+a blue and white dish on a kitchen table.|un plato blanco y azul en la mesa de la cocina.
+a strip of tape, no name on it.|una tira de cinta sin nombre.
+a little something|un detallito
+what’s in it? · 40 letters|¿qué lleva? · 40 letras
+a note, if you like · 56 letters|si quieres, una nota · 56 letras
+a name for the tape, if you like · 40 letters|un nombre para la cinta, si quieres · 40 letras
+soup. it’s only soup.|sopita. nada más.
+three lemons.|tres limones.
+your good scissors, finally.|tus tijeras buenas. por fin.
+for a loss, an illness or a hard week|por una pérdida, una enfermedad o una semana difícil
+no need to give the dish back.|no hace falta que devuelvas el plato.
+a plain white dish. the cloth is folded beside it.|un plato blanco liso. el paño está doblado a un lado.
+leave it here|déjalo aquí
+ready to leave on the step.|listo para dejarlo en la puerta.
+change it|editar
+go back|volver
+look under the cloth|mira qué lleva
+close it|cerrar
+if you’re not safe, there’s help here.|si no estás a salvo, aquí hay ayuda.
+only the link keeps it. anyone with it can read the names, this note and the last ten fillings.|todo queda en el enlace. quien lo tenga puede leer los nombres, esta nota y las últimas diez cosas que llevó el plato.
+part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes un ejemplo.
+put something in the dish. even a leaf.|ponle algo al plato. aunque sea una hojita.
+up to {n} letters here, please.|aquí caben hasta {n} letras.
+this won’t fit in the link. try a shorter line.|no cabe en el enlace. prueba con algo más corto.
+a single blue brushstroke.|una pincelada azul.
+a few blue brushstrokes in the glaze.|unas pinceladas azules bajo el esmalte.
+a little blue boat. one person rows and the other bails.|una barquita azul. una persona rema y la otra saca el agua.
+send it|enviar
+as a video|en video
+send or save|compartir
+tap to record|grabar
+cancel · {n}%|parar · {n}%
+no video this time. the link still works.|no salió el video. el enlace sí funciona.
+nothing saved? open this page in your browser.|¿no se guardó? abre la página en tu navegador.
+the-dish.mp4|el-plato.mp4
+the-dish.webm|el-plato.webm
+the film is getting ready. tap again in a moment.|el video se está preparando. toca de nuevo en un momento.
+show the link|ver enlace
+copy the link|copiar enlace
+use copy or press and hold|toca copiar o mantén presionado
+link copied |enlace copiado 
+copy link|copiar
+the link. use copy, or press and hold|el enlace. toca copiar o mantén el dedo encima
+sound on|con sonido
+sound off|sin sonido
+retry sound|reintentar
+who’s it for? · optional · 40 letters|¿para quién? · opcional · 40 letras
+for {who}.|para {who}.
+each link is a copy. replies travel separately.|cada enlace es una copia. las respuestas van por separado.
+only the link keeps it. anyone with it can read what’s here and your note. no tape goes with it.|solo se guarda en el enlace. quien lo tenga puede leer lo que lleva el plato y tu nota. va sin cinta.
+what would you like to leave here?|¿qué quieres dejar aquí?
+on the tape · {who}|en la cinta · {who}
+what this dish has carried, oldest first|lo que ha llevado el plato, desde lo más antiguo
+this time|esta vez
+>>>>
+
+A chat preview can’t see the fragment. Don’t promise a return or ask a grieving reader to lift a cloth that’s already folded.
+<<<<
+Leave a covered dish on a friend’s step. See what comes back.|Deja un plato tapado en su puerta. A ver con qué vuelve.
+a dish on your step.|un plato en tu puerta.
+Someone left you a dish. Lift the corner of the cloth.|Te dejaron un plato. Levanta la punta del paño.
+====
+Leave a dish on a friend’s step, with a note if you like.|Deja un plato en su puerta y, si quieres, una nota.
+a dish on your step.|un plato en tu puerta.
+Someone left you a dish.|Te dejaron un plato.
+>>>>

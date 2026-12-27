@@ -1,0 +1,139 @@
+1. The switch changes its label, but a first-time listener gets no clue where to drag. Keep the controls off the radio in landscape, too.
+<<<<
+found?'your station':broken
+====
+found?'your station':broken||'slide the needle or turn the knob'
+>>>>
+<<<<
+#on,#home{top:0}footer{bottom:0}
+====
+#on,#home{top:env(safe-area-inset-top)}footer{bottom:env(safe-area-inset-bottom)}#say{font-size:14px;background:#10172cac}
+>>>>
+
+2. The room alone takes 20 MB before filming. Keep the detail on the radio and lose the invisible edges.
+<<<<
+room.width=2400;room.height=2100
+c=room.getContext('2d');c.setTransform(2,0,0,2,1200,1050)
+====
+room.width=1600;room.height=1400
+c=room.getContext('2d');c.setTransform(4/3,0,0,4/3,800,700)
+>>>>
+
+3. The answer can appear while the phone lies untouched. Start the search with the first interaction.
+<<<<
+last=now;time+=dt
+====
+last=now
+if(!started)return
+time+=dt
+>>>>
+<<<<
+function wake(){
+====
+let started=false
+function begin(){if(!started){started=true;last=performance.now();tick()}}
+function wake(){
+begin()
+>>>>
+<<<<
+function tune(n){
+====
+function tune(n){
+begin()
+>>>>
+
+4. Crossing the station and landing far away can pull the needle right back. Give it a small catch only nearby.
+<<<<
+time>12&&time-near<.48
+====
+time>12&&time-near<.48&&abs(aim-goal)<13
+>>>>
+
+5. A second finger can bring up the big lettering while the other is tuning.
+<<<<
+let y=pos(e)[1]
+====
+if(hand||busy||e.isPrimary===false&&e.pointerId>0)return
+let y=pos(e)[1]
+>>>>
+
+6. One slip loses the dedication. Keep it to read again, with the names on separate lines.
+<<<<
+if(found)call.hidden=false
+====
+if(found){call.hidden=false;letter=z}
+>>>>
+<<<<
+$('#read').hidden=!found
+====
+$('#read').hidden=!letter
+>>>>
+<<<<
+$('#read').onclick=()=>GIFT.bigger(spoken)
+====
+$('#read').onclick=()=>GIFT.bigger(letter)
+>>>>
+<<<<
+let free=true
+====
+let letter='',free=true
+>>>>
+<<<<
+::placeholder
+====
+#bigger p{white-space:pre-line}
+::placeholder
+>>>>
+
+7. A long dedication breaks midword even when there is room for a clean three-line reading.
+<<<<
+for(let i=25;i>=max(16,b.length-26*(3-l.length));i--)
+====
+for(let i=27;i>=max(12,b.length-27*(4-l.length));i--)
+>>>>
+
+8. A blank reply can go out by mistake. Leave a dedication to start from and catch an empty one on both buttons.
+<<<<
+fields[2].value=reply?'':lines[0]
+====
+fields[2].value=lines[0]
+>>>>
+<<<<
+let s=GIFT.write(draft)
+====
+if(!draft[2])return fields[2].focus()
+let s=GIFT.write(draft)
+>>>>
+<<<<
+if(!film)return
+====
+if(!draft[2])return fields[2].focus()
+if(!film)return
+>>>>
+
+9. A failed preview can say “stop” in silence. Give the listener a retry and release the loud setting on exit.
+<<<<
+GIFT.close(ac);ac=null;nodes=[]
+====
+GIFT.close(ac);ac=null;nodes=[];GIFT.loud(false)
+>>>>
+<<<<
+ac.resume().catch(off)
+====
+let a=ac
+a.resume().catch(()=>{if(a===ac)off()})
+setTimeout(()=>{if(a===ac&&a.state!='running')off()},900)
+>>>>
+<<<<
+else{listen(true);P.textContent='stop'}
+====
+else{P.textContent='stop';GIFT.loud(true);listen(true)}
+>>>>
+
+10. A share failure other than cancel can leave the finished film with nowhere to go.
+<<<<
+try{await navigator.share({files:[file]})}catch{}
+return
+====
+try{return await navigator.share({files:[file]})}catch(e){if(e.name=='AbortError')return}
+>>>>

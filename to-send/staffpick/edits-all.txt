@@ -1,0 +1,583 @@
+I tested a local reconstruction with Chromium touch at 390×844, 320×568 and 844×390, including 200% text. The artwork and audio were simplified. The iPhone, WhatsApp and film findings are from code review. At the door, tell me what the two buttons do, particularly which one makes a noise.
+<<<<
+<button class="hot" id="enter">come in</button>
+<button id="quiet">come in quietly</button>
+====
+<button class="hot" id="enter">open with sound</button>
+<button id="quiet">read now · no sound</button>
+>>>>
+Someone who chooses to read now should get the card immediately. The sloth can take his time on the other button.
+<<<<
+$('#quiet').onclick=()=>{mute(true);arrival()}
+====
+$('#quiet').onclick=()=>{mute(true);stage='still';render();focus($('#name'))}
+>>>>
+A name they recognize is the best reason to open something a friend has sent them.
+<<<<
+set('#headline',mail?L('a note back.'):door?L('a pick for you.'):theme(x))
+====
+set('#headline',mail?L('a note back.'):door?[L('a pick for you.'),author(x)].filter(Boolean).join(' '):theme(x))
+>>>>
+At the end of the entrance, bring the title into view for enlarged text and keyboard users. Leave focus alone if they’ve moved elsewhere.
+<<<<
+stage='still';render();$('#name').focus({preventScroll:true})
+====
+let waiting=[$('#headline'),$('#skip'),document.body].includes(document.activeElement)
+  stage='still';render()
+  if(waiting)focus($('#name'))
+>>>>
+The trust line belongs beside the sender’s envelope. On the receiving end it gives away the surprise before the sloth has even looked up.
+<<<<
+<div id="foot"><p id="trust">the envelope is in the link. the seal works on trust.</p><div id="post"><div id="status" role="status"></div><input id="link" readonly="" hidden="" aria-label="copy link"></div></div>
+====
+<div id="foot"><div id="post"><div id="status" role="status"></div><input id="link" readonly="" hidden="" aria-label="copy link"></div></div>
+>>>>
+Say exactly what trust means, while the sender can still decide what to write.
+<<<<
+<label>for afterward · sealed · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off"></textarea></label>
+====
+<label>for afterward · sealed · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off" aria-describedby="trust"></textarea></label>
+<p id="trust">anyone with the link can read the note. the seal works on trust.</p>
+>>>>
+Keep that explanation with its field, including when somebody edits a preview or writes a reply.
+<<<<
+$('#base').append($('#trust'));hide('#trust',reply)
+====
+hide('#trust',reply)
+>>>>
+Only the sharing controls need to come home when the editor closes.
+<<<<
+release();reset();$('#foot').append($('#trust'),$('#post'))
+ hide('#trust',mode==='library'?!choosing:mode==='reply'||!current[6])
+====
+release();reset();$('#foot').append($('#post'))
+>>>>
+Restore the shelf button when leaving the library, without bringing the trust warning into the shop.
+<<<<
+hide('#trust',mail||!x[6]);hide('#answer',!onShelf()||!position)
+====
+hide('#shelf',false);hide('#answer',!onShelf()||!position)
+>>>>
+A six-pick delivery had two buttons for going to my own shelf, plus an invitation to add homework. Give the six picks first billing. While choosing, keep the whole-shelf print button out of the way.
+<<<<
+hide('#trust',!choosing);set('#choose',L(choosing?'cancel':'pick up to six'))
+====
+hide('#shelf',true);hide('#kitchen',subset||choosing);hide('#print',choosing)
+ set('#choose',L(choosing?'cancel':'share up to six'))
+>>>>
+“Pick up to six” sounds like deciding what to watch. This button starts sharing.
+<<<<
+<div id="tools" class="row"><button id="choose">pick up to six</button><button id="print">print shelf</button></div>
+====
+<div id="tools" class="row"><button id="choose">share up to six</button><button id="print">print shelf</button></div>
+>>>>
+When six arrive together, make it explicit that they’re already put away and there’s nothing to get through.
+<<<<
+set('#guide',L(!list.length?'heard something good in the kitchen? put it here.':choosing?'choose up to six. tap again to put one back.':'tap a spine to take it down.'))
+====
+set('#guide',L(!list.length?'heard something good in the kitchen? put it here.':choosing?'choose up to six. tap again to put one back.':subset?'they’re on your shelf. open whichever one you like.':'tap a spine to take it down.'))
+>>>>
+Give each spine a stable address so the reader can return to the one they were holding.
+<<<<
+b.className='spine';b.style.setProperty('--cloth',hues[seed(x[2])%6])
+====
+b.dataset.id=x[0];b.className='spine';b.style.setProperty('--cloth',hues[seed(x[2])%6])
+>>>>
+I opened the fifth of six and came back to the top of all 66. Keep the little shelf together and return to that exact spine.
+<<<<
+$('#shelf').onclick=()=>library()
+====
+$('#shelf').onclick=()=>{
+ let k=onShelf()?current[0]:''
+ library(activeGroup.includes(k)?activeGroup:[])
+ let b=$('#rack [data-id="'+k+'"]')
+ if(b)focus(b)
+}
+>>>>
+A reader at the bottom of a long card shouldn’t have to climb back past the sloth to get to the other five.
+<<<<
+<div id="nav" class="row"><button id="replay" class="plain">see it again</button><button id="new" class="plain">make a staff pick</button></div>
+====
+<div id="nav" class="row"><button id="return" class="plain" hidden="">back to the picks</button><button id="replay" class="plain">see it again</button><button id="new" class="plain">make a staff pick</button></div>
+>>>>
+Offer that way back only on a shelved card.
+<<<<
+hide('#replay',calm.matches);hide('#new',home);hide('#ready',!trial)
+====
+hide('#return',!onShelf());hide('#replay',calm.matches);hide('#new',home);hide('#ready',!trial)
+>>>>
+Use the same route back from either end of the card.
+<<<<
+$('#leave').onclick=()=>activeGroup.length?library():display(...(previous||[sample,'sample']))
+====
+$('#return').onclick=()=>$('#shelf').click()
+$('#leave').onclick=()=>activeGroup.length?library():display(...(previous||[sample,'sample']))
+>>>>
+On a 60-item shelf at 320 pixels and 200% text, the send button was more than 16,000 pixels down the page. Give the selection a small, reachable handle.
+<<<<
+<div id="rack"></div>
+<div id="bundle" hidden=""><p>the cards and envelopes go with them. what you’ve tried stays here.</p><div id="parts" class="row"></div></div>
+====
+<div id="rack"></div>
+<button id="review" hidden=""></button>
+<div id="bundle" tabindex="-1" hidden=""><p>the cards and envelopes go with them. what you’ve tried stays here.</p><ol id="chosen"></ol><div id="parts" class="row"></div></div>
+>>>>
+The existing sticky panel covered 230 pixels at enlarged text before it even needed multiple links. Pin just the handle, including in landscape.
+<<<<
+@media(min-height:38em){#bundle{position:sticky;bottom:0}}
+====
+#review{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));background:var(--blue);z-index:1;box-shadow:0 3px 12px #120e20}
+.spine{scroll-margin-bottom:calc(4rem + env(safe-area-inset-bottom))}
+#chosen{text-align:start;margin:12px auto;padding-inline-start:1.8em;max-width:32ch}
+#chosen li{margin:6px 0}
+>>>>
+I chose the fourth card and then the first. They went out first and fourth. Preserve the sender’s order and let them check the titles and envelopes before sending.
+<<<<
+let d=$('#parts');d.replaceChildren()
+ if(!choosing||!selected.size)return
+ let items=[...rows.values()].map(r=>r[0]).filter(x=>selected.has(x[0]))
+====
+let d=$('#parts'),list=$('#chosen');d.replaceChildren();list.replaceChildren()
+ let items=[...selected].map(k=>rows.get(k)?.[0]).filter(Boolean)
+ hide('#review',!choosing||!items.length)
+ hide('#bundle',!choosing||!items.length)
+ if(!choosing||!items.length)return
+ set('#review',L('review ({n})',{n:items.length}))
+ for(let x of items){
+  let li=el('li'),title=el('bdi')
+  title.textContent=x[2];li.append(title)
+  if(x[6])li.append(' · '+L('sealed note'))
+  list.append(li)
+ }
+>>>>
+A tap takes you to the actual selection, with the privacy explanation before the send buttons.
+<<<<
+$('#choose').onclick=()=>{choosing=!choosing;selected.clear();clear();rack()}
+====
+$('#choose').onclick=()=>{choosing=!choosing;selected.clear();clear();rack()}
+$('#review').onclick=()=>{
+ let d=$('#bundle')
+ d.focus({preventScroll:true});d.scrollIntoView({block:'start'})
+}
+>>>>
+The seventh tap currently puts the explanation at the far end of the shelf, where the person who needs it can’t see it.
+<<<<
+else{info.textContent=L('six fit on the shelf. tap one to put it back.');return}
+====
+else{
+    set('#review',L('six chosen. tap one to put it back.'))
+    return
+   }
+>>>>
+Announce that limit without moving somebody’s focus off the spine.
+<<<<
+<button id="review" hidden=""></button>
+====
+<button id="review" aria-live="polite" aria-atomic="true" hidden=""></button>
+>>>>
+Two tabs reproduced a lost handwritten note. The older tab received the new ink in storage, then “started” put the old empty ink back. Change only the private position.
+<<<<
+read();rows.set(current[0],[current,position]);store()
+====
+read()
+  let row=rows.get(current[0])
+  if(row){current=row[0];row[1]=position;store()}
+>>>>
+Bring newer ink into the open card too. A change in another tab mustn’t open the door for somebody who hasn’t come in yet.
+<<<<
+if(onShelf()&&rows.has(current[0])&&position!==rows.get(current[0])[1]){
+  position=rows.get(current[0])[1];stop();stage='still';back=position===2;render()
+ }
+====
+let row=onShelf()&&rows.get(current[0])
+ if(row&&(position!==row[1]||current[7]!==row[0][7])){
+  current=row[0]
+  if(position!==row[1]&&stage==='still'){
+   stop();back=!!current[6]&&row[1]===2
+  }
+  position=row[1];render()
+ }
+>>>>
+After somebody clears the browser’s storage, the next visit to the shelf mustn’t silently put the entire old collection back.
+<<<<
+if(raw===null)return
+====
+if(raw===null){if(!lost)rows.clear();return}
+>>>>
+Clearing storage sends a storage event with a null key.
+<<<<
+addEventListener('storage',e=>{if(e.key===key)sync()})
+====
+addEventListener('storage',e=>{if(e.key===key||e.key===null)sync()})
+>>>>
+Coming back from the lock screen or closing the editor rebuilds the entire rack and discards keyboard focus, even when nothing changed.
+<<<<
+if(mode==='library'){if(!choosing)rack();return}
+====
+if(mode==='library'){
+  if(!choosing){
+   let k=document.activeElement?.dataset.id
+   rack()
+   if(k)$('#rack [data-id="'+k+'"]')?.focus({preventScroll:true})
+  }
+  return
+ }
+>>>>
+When storage is full, the warning was below every book on the shelf. Put it where the person saving the card will see it.
+<<<<
+<p id="bad" role="alert"></p>
+<div id="counter">
+====
+<p id="bad" role="alert"></p>
+<p id="storage" role="status"></p>
+<div id="counter">
+>>>>
+Remove the old copy of the warning so the status region has only one address.
+<<<<
+<p id="storage" role="status"></p>
+<div id="foot">
+====
+<div id="foot">
+>>>>
+A title and answer of 40 family emoji each passed the letter checks and produced a 4,430-character URL. The shared reader rejects it. Check the actual reply before handing it to WhatsApp.
+<<<<
+return send([2,current[2],w])
+====
+let reply=[2,current[2],w]
+  if(!fits(reply))return fail($('#words'),L('a little shorter for the link, please.'))
+  return send(reply)
+>>>>
+A long typed card can exceed the link limit without a drop of ink. Don’t open a drawing pad and focus a destructive button as the remedy.
+<<<<
+$('#hand').open=true;fail($('#erase'),L('too much for one link. shorten the note or clear the ink.'))
+====
+if(!strokes.length){
+  let longest=fields.reduce((a,b)=>new TextEncoder().encode(a.value).length>=new TextEncoder().encode(b.value).length?a:b)
+  return fail(longest,L('a little shorter for the link, please.'))
+ }
+ $('#hand').open=true
+ $('#hand').append($('#error'))
+ set('#error',L('too much for one link. shorten the note or clear the ink.'))
+ focus($('#error'))
+>>>>
+I dragged a thumb below the writing pad and back in. Clamping drew a straight line along the bottom and joined it to the next letter. Stop inking at the edge and retain capture until the finger lifts.
+<<<<
+let r=pad.getBoundingClientRect(),x=round(239.5*clip((e.clientX-r.left)/r.width)*2),y=round(127*clip((e.clientY-r.top)/r.height))
+====
+let r=pad.getBoundingClientRect()
+ if(pen.out||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){
+  pen.out=true;return
+ }
+ let x=round(479*clip((e.clientX-r.left)/r.width)),y=round(127*clip((e.clientY-r.top)/r.height))
+>>>>
+Changing your mind about a validation error should clear the red border on the ink controls too.
+<<<<
+for(let a of [...fields,$('#words')]){a.removeAttribute('aria-invalid');a.removeAttribute('aria-describedby')}
+====
+for(let a of D.querySelectorAll('[aria-invalid]')){
+  a.removeAttribute('aria-invalid')
+  if(a.getAttribute('aria-describedby')==='error')a.removeAttribute('aria-describedby')
+ }
+ $('#secret').setAttribute('aria-describedby','trust')
+>>>>
+On the cream dialog the copying instructions, video errors and silent-video notice inherit pale gold. They're almost invisible. Give the focus ring a dark color there too.
+<<<<
+dialog .plain,dialog #status button,#error{color:var(--red)}
+====
+dialog .plain,dialog #status,dialog #status button,#error{color:var(--red)}
+#editor :focus-visible{outline-color:var(--blue)}
+>>>>
+Keep the shared keyboard fitting, but use the visible viewport for the initial dialog height while the browser is still reporting the keyboard.
+<<<<
+#editor[open]{max-height:var(--vh,90vh)}
+====
+#editor[open]{max-height:var(--vh,90vh);max-height:var(--vh,90dvh)}
+>>>>
+At 200% the three progress choices need permission to wrap onto another row instead of breaking their words into narrow columns.
+<<<<
+#steps button{flex:1;padding:9px 6px;font-size:1rem}
+====
+#steps button{flex:1 1 5.5em;padding:9px 6px;font-size:1rem}
+>>>>
+Give the longer envelope-opening choice its own sensible minimum.
+<<<<
+#steps button:nth-child(2){flex:1.55}
+====
+#steps button:nth-child(2){flex:1.55 1 8em}
+>>>>
+Forty uninterrupted wide letters came out at about six screen pixels on the little cover. Let the cover use four lines, leaving the full-size HTML title intact.
+<<<<
+block(s,w/2,h*.765,w-19,h*.34,32,3,e)
+====
+block(s,w/2,h*.765,w-19,h*.34,32,4,e)
+>>>>
+Large print needs the same boundary between the recommendation and the opened note as the ordinary card.
+<<<<
+G.bigger([x[2],author(x),x[4],x[5]?L('when it gets good')+'\n'+x[5]:'',position===2?x[6]:''].filter(Boolean).join('\n\n'))
+====
+G.bigger([x[2],author(x),x[4],x[5]?L('when it gets good')+'\n'+x[5]:'',position===2&&x[6]?L('for afterward')+'\n'+x[6]:''].filter(Boolean).join('\n\n'))
+>>>>
+When I’ve already turned it over and then finish, the current animation turns the envelope away throughout both nods and snaps it back at the end.
+<<<<
+frame(animEnd,was?1-v:v*Number(back),0,dip,back?E((time-delay)/.8):0)
+====
+frame(animEnd,Number(was)+(Number(back)-Number(was))*v,0,dip,back?E((time-delay)/.8):0)
+>>>>
+The film ends with his paw guarding an empty back whenever the sender hasn’t written a sealed note. Leave the lovely cover facing us then.
+<<<<
+let turn=E((t-11.45)/1.44),hand=E((t-12.9)/1.38)
+====
+let turn=p[6]?E((t-11.45)/1.44):0,hand=p[6]?E((t-12.9)/1.38):0
+>>>>
+With reduced motion the arrival is instantaneous, but the soundtrack still spends six seconds walking across the carpet. Keep the two brass notes.
+<<<<
+s.start(0,offset,stage==='walk'?max(.1,animEnd-offset):1.85)
+====
+s.start(0,offset,stage==='walk'&&!calm.matches?max(.1,animEnd-offset):1.85)
+>>>>
+An interrupted phone audio session can report “running” while its clock is stuck. Offer the same retry as a rejected resume.
+<<<<
+setTimeout(()=>{if(a.state!=='running')fail()},880)
+====
+let started=a.currentTime
+  setTimeout(()=>{if(ac===a&&(a.state!=='running'||a.currentTime<=started))fail()},880)
+>>>>
+The fallback recorder asks for H.264 level 3.1, whose frame limit is 3,600 macroblocks. An 864×1080 frame needs 3,672. Also allow Safari’s container-only MP4 support.
+<<<<
+let mime=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/webm;codecs=vp8,opus'].find(t=>window.MediaRecorder?.isTypeSupported?.(t))
+====
+let mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus'].find(t=>window.MediaRecorder?.isTypeSupported?.(t))
+>>>>
+A recorder that never delivers its final stop event leaves every field disabled. The existing deadline stops being checked as soon as recording ends.
+<<<<
+let stream=canvas.captureStream(30),r,chunks=[],frame,done=false,full=false
+====
+let stream=canvas.captureStream(30),r,chunks=[],frame,done=false,full=false
+  let watchdog=setTimeout(()=>stop(false),(seconds+9)*1000)
+>>>>
+Clean up the watchdog and abort listener on every exit, including a lock halfway through a film.
+<<<<
+done=true;cancelAnimationFrame(frame)
+   try{if(r&&r.state!=='inactive')r.stop()}catch{}
+====
+done=true;clearTimeout(watchdog);cancelAnimationFrame(frame)
+   signal.removeEventListener('abort',cancel)
+   try{if(r&&r.state!=='inactive')r.stop()}catch{}
+>>>>
+Give that abort listener a name and catch a cancellation that happened while the recorder was being prepared.
+<<<<
+signal.addEventListener('abort',()=>stop(false),{once:true})
+====
+signal.addEventListener('abort',cancel,{once:true})
+   if(signal.aborted)return cancel()
+>>>>
+Keep the cancellation function in scope for both registration and cleanup.
+<<<<
+function stop(ok){
+   if(done)return
+====
+function cancel(){stop(false)}
+  function stop(ok){
+   if(done)return
+>>>>
+“Episode three. please trust me.” is wonderful for a series and a strange suggestion for a recipe or a place. Keep the joke where it belongs.
+<<<<
+for(let s of starts)button($('#suggest'),L(s),()=>{reset();$('#time').value=L(s)})
+====
+function suggestions(){
+ let k=$('#kind').selectedIndex,d=$('#suggest')
+ d.replaceChildren()
+ let list=k===0?starts:k===3?['straight away','when the garlic goes in.']:k===4?['straight away','just around the corner.']:starts.slice(0,2)
+ for(let s of list)button(d,L(s),()=>{reset();$('#time').value=L(s)})
+}
+$('#kind').onchange=suggestions
+>>>>
+An edited recipe should get its own suggestions on opening too.
+<<<<
+$('#kind').selectedIndex=edit?current[1]:0
+====
+$('#kind').selectedIndex=edit?current[1]:0
+  suggestions()
+>>>>
+The sender might know why you’d love a book without knowing when it gets good. The reader, film and link already support an empty answer.
+<<<<
+if(!good(s,n,i===4||manual&&i>0&&(i!==2||!strokes.length)))return fail(e,L('use 1 to {n} letters here.',{n}))
+====
+if(!good(s,n,i>=3||manual&&i>0&&(i!==2||!strokes.length)))return fail(e,L('use 1 to {n} letters here.',{n}))
+>>>>
+Tell the person filling it in which of those last two lines they can leave blank.
+<<<<
+<label>when it gets good · 40 letters<input id="time" dir="auto" autocomplete="off"></label>
+====
+<label>when it gets good · optional · 40 letters<input id="time" dir="auto" autocomplete="off"></label>
+>>>>
+An optional letter needs to look optional before somebody gets to the send button.
+<<<<
+<label>for afterward · sealed · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off" aria-describedby="trust"></textarea></label>
+====
+<label>for afterward · optional · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off" aria-describedby="trust"></textarea></label>
+>>>>
+Give a screen reader the sloth’s little performance, including the spectacles, the bell and the unhurried look up.
+<<<<
+let alt=L('a sloth at a shop counter, under shelves full of stories.')
+====
+let alt=L(stage==='walk'?'the bell swings. a sloth in round glasses slowly looks up.':'a sloth at a shop counter, under shelves full of stories.')
+>>>>
+The recipient should hear that something has arrived without having to find the canvas again.
+<<<<
+<p id="arrive" hidden="">he’s looking up. it takes a moment.</p>
+====
+<p id="arrive" role="status" aria-atomic="true" hidden="">he’s looking up. it takes a moment.</p>
+>>>>
+“Me gustó que pensaras en mí” is the whole point of the kindest reply. Let it be that, rather than a polite thank-you.
+<<<<
+ ["i liked being thought of.", "pensaste en mí. gracias."],
+====
+ ["i liked being thought of.", "me gustó que pensaras en mí."],
+>>>>
+The Spanish question needs the delighted indignation of finding out that everybody else knew.
+<<<<
+ ["why did nobody tell me.", "¿y nadie me dijo?"],
+====
+ ["why did nobody tell me.", "¿por qué nadie me lo dijo antes?"],
+>>>>
+“Darle la vuelta” is the natural invitation here.
+<<<<
+ ["turn it over", "darle vuelta"],
+====
+ ["turn it over", "darle la vuelta"],
+>>>>
+The two ways in should be just as clear in Spanish, including the immediate, quiet one.
+<<<<
+ ["come in", "pasa"],
+ ["come in quietly", "sin sonido"],
+====
+ ["open with sound", "abrir con audio"],
+ ["read now · no sound", "leer sin sonido"],
+>>>>
+Keep the sender’s explanation equally plain in Spanish.
+<<<<
+ ["the envelope is in the link. the seal works on trust.", "el sobre va en el enlace. lo sella la confianza."],
+====
+ ["anyone with the link can read the note. the seal works on trust.", "quien tenga el enlace puede leer la nota. el sello es de confianza."],
+>>>>
+Use the same shelf actions and limits in the running Spanish page, including the selection review and the way back.
+<<<<
+ ["pick up to six", "elige hasta 6"],
+====
+ ["share up to six", "compartir hasta 6"],
+ ["back to the picks", "volver a la lista"],
+ ["review ({n})", "revisar ({n})"],
+ ["sealed note", "nota en sobre"],
+ ["six chosen. tap one to put it back.", "ya hay seis. toca una para quitarla."],
+ ["they’re on your shelf. open whichever one you like.", "ya están en tu lista. abre la que se te antoje."],
+>>>>
+Give the Spanish editor the optional fields, the two new suggestions and the shorter-link message.
+<<<<
+ ["when it gets good · 40 letters", "cuándo se pone bueno · 40 letras"],
+ ["for afterward · sealed · 60 letters", "para después · en sobre · 60 letras"],
+====
+ ["when it gets good · optional · 40 letters", "cuándo se pone bueno · opcional · 40 letras"],
+ ["for afterward · optional · 60 letters", "para después · opcional · 60 letras"],
+ ["when the garlic goes in.", "cuando le pones el ajo."],
+ ["just around the corner.", "a la vuelta de la esquina."],
+ ["a little shorter for the link, please.", "un poco más corto para que quepa en el enlace."],
+>>>>
+Let the Spanish screen reader meet the same slow shopkeeper.
+<<<<
+ ["he’s looking up. it takes a moment.", "está levantando la vista. tarda un poco."],
+====
+ ["he’s looking up. it takes a moment.", "está levantando la vista. tarda un poco."],
+ ["the bell swings. a sloth in round glasses slowly looks up.", "se mueve la campanita. un perezoso con lentes redondos levanta la vista muy despacio."],
+>>>>
+The Spanish save button should read like a button rather than two commands squeezed together.
+<<<<
+ ["send or save", "envía/guarda"],
+====
+ ["send or save", "enviar o guardar"],
+>>>>
+Keep the separate Spanish handoff in step with the two new ways in.
+<<<<
+come in|pasa
+come in quietly|sin sonido
+====
+open with sound|abrir con audio
+read now · no sound|leer sin sonido
+>>>>
+Keep the separate Spanish handoff in step with the shelf changes.
+<<<<
+pick up to six|elige hasta 6
+====
+share up to six|compartir hasta 6
+back to the picks|volver a la lista
+review ({n})|revisar ({n})
+sealed note|nota en sobre
+six chosen. tap one to put it back.|ya hay seis. toca una para quitarla.
+they’re on your shelf. open whichever one you like.|ya están en tu lista. abre la que se te antoje.
+>>>>
+Keep the separate Spanish handoff in step with the envelope warning.
+<<<<
+the envelope is in the link. the seal works on trust.|el sobre va en el enlace. lo sella la confianza.
+====
+anyone with the link can read the note. the seal works on trust.|quien tenga el enlace puede leer la nota. el sello es de confianza.
+>>>>
+Keep the separate Spanish handoff in step with the editor.
+<<<<
+when it gets good · 40 letters|cuándo se pone bueno · 40 letras
+for afterward · sealed · 60 letters|para después · en sobre · 60 letras
+====
+when it gets good · optional · 40 letters|cuándo se pone bueno · opcional · 40 letras
+for afterward · optional · 60 letters|para después · opcional · 60 letras
+when the garlic goes in.|cuando le pones el ajo.
+just around the corner.|a la vuelta de la esquina.
+a little shorter for the link, please.|un poco más corto para que quepa en el enlace.
+>>>>
+Include the new description in the separate Spanish handoff.
+<<<<
+he’s looking up. it takes a moment.|está levantando la vista. tarda un poco.
+====
+he’s looking up. it takes a moment.|está levantando la vista. tarda un poco.
+the bell swings. a sloth in round glasses slowly looks up.|se mueve la campanita. un perezoso con lentes redondos levanta la vista muy despacio.
+>>>>
+Keep the Spanish invitation to turn it over consistent.
+<<<<
+turn it over|darle vuelta
+====
+turn it over|darle la vuelta
+>>>>
+Keep the two revised replies in the Spanish handoff.
+<<<<
+why did nobody tell me.|¿y nadie me dijo?
+you were right.|tenías razón.
+can we talk about it now?|¿ya podemos hablar?
+i respect you but no.|con todo respeto, no.
+asleep by the titles, both of us.|nos dormimos al salir el título.
+i liked being thought of.|pensaste en mí. gracias.
+====
+why did nobody tell me.|¿por qué nadie me lo dijo antes?
+you were right.|tenías razón.
+can we talk about it now?|¿ya podemos hablar?
+i respect you but no.|con todo respeto, no.
+asleep by the titles, both of us.|nos dormimos al salir el título.
+i liked being thought of.|me gustó que pensaras en mí.
+>>>>
+Keep the Spanish save label consistent.
+<<<<
+send or save|envía/guarda
+====
+send or save|enviar o guardar
+>>>>
+“Sellar el final” makes it sound as though every recommendation contains the ending. The note might just be a question about the dog.
+<<<<
+a sloth keeps your friends’ picks and seals the bits for afterward.|un perezoso guarda lo que te recomiendan y sella el final.
+====
+a sloth keeps your friends’ picks and seals the bits for afterward.|un perezoso guarda tus recomendaciones y las notas para después.
+>>>>
+The link preview also goes out with replies, whole shelves and cards with no envelope. Let the sloth make a promise he can actually keep.
+<<<<
+a staff pick for you|una recomendación para ti
+there’s an envelope on the back. he’s keeping it for afterward.|hay un sobre atrás. te lo guarda para después.
+====
+something for you at the counter|algo para ti en el mostrador
+the sloth has it ready. well, almost.|el perezoso ya lo tiene listo. bueno, casi.
+>>>>

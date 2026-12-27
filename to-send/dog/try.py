@@ -1,0 +1,14 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from tools import *
+eng=sys.argv[1]; w=int(sys.argv[2]); h=int(sys.argv[3]); film='film' in sys.argv
+st=lambda g:(g.locator('footer small').inner_text()[:60],[b.inner_text() for b in g.locator('header button,footer button').all() if b.is_visible()])
+with sync_playwright() as p:
+    k=Kit(p,eng,w,h); g=k.new('/dog/',film=True,wait=900); k.shot(g); print('wide',g.evaluate('document.documentElement.scrollWidth'),st(g),'voices',g.evaluate('window.speechSynthesis?speechSynthesis.getVoices().length:-1')); g.locator('#play').tap(); g.wait_for_timeout(700); k.shot(g); g.wait_for_timeout(2300); k.shot(g); print('playing:',st(g)); g.wait_for_timeout(3500); k.shot(g); g.wait_for_function("document.querySelector('#play').textContent!='stop'",timeout=40000); g.wait_for_timeout(200); k.shot(g); print('after:',st(g)); g.locator('#read').tap(); g.wait_for_timeout(300); k.shot(g); g.keyboard.press('Escape'); g.wait_for_timeout(200)
+    g.locator('#make').tap(); g.wait_for_timeout(400); k.shot(g); s=g.locator('dialog select'); print([o.inner_text() for o in s.nth(0).locator('option').all()],[o.inner_text() for o in s.nth(1).locator('option').all()]); s.nth(0).select_option('cat'); s.nth(1).select_option('charcoal'); c=g.locator('dialog input[type=checkbox]'); c.nth(0).uncheck(); c.nth(1).check(); g.locator('[aria-label="name"]').fill('juniper'); print('line',g.locator('textarea').input_value()); g.locator('#idea').tap(); print('next',g.locator('textarea').input_value()); g.locator('textarea').fill('you left your nice black sweater out... i put some white on it! are we still having dinner?')
+    if film: k.film(g,'#film',f'/home/claude/work/dog/v-{eng}.mp4','#status')
+    g.locator('#send').tap(); g.wait_for_timeout(300); l=k.copied(g); print(g.locator('#status').inner_text(),len(l)); g.locator('#try').tap(); g.wait_for_timeout(3600); k.shot(g); print('listen:',st(g)); g.locator('#play').tap(); g.wait_for_timeout(200); print('stopped:',st(g)); g.close()
+    q=k.new(l+'.',wait=900); k.shot(q); print('they open it:',st(q)); q.locator('canvas').tap(); q.wait_for_timeout(3000); k.shot(q); q.locator('#mute').tap(); q.wait_for_timeout(400); print('muted:',st(q)); q.close()
+    q=k.new('/dog/',wait=300); u=[q.evaluate("v=>location.origin+'/dog/you/#'+GIFT.write(v)",v) for v in ([3,4,1,1,'أمل','هل بقيت جبنة؟ أنا هنا.'],[4,1,0,0,'nugget','i ran all night. same view.'],[5,5,0,0,'sol','did you mean to leave the whole sofa to me?'],[1,2,1,1,'pepper','w'*140])]; q.close()
+    for x in u: q=k.new(x,wait=700); q.locator('#play').tap(); q.wait_for_timeout(2600); k.shot(q); print(st(q)); q.close()
+    print('lengths',[round(x,1) for x in []])
+    for name,u in (('cut short',l[:-9]),('nothing','/dog/you/')): q=k.new(u,wait=700); print(name,st(q)[0]); q.close()
+    print('errors',k.er); k.sheet(f'/home/claude/work/dog/try-{eng}-{w}.jpg',600,9); k.b.close()

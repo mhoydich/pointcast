@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('windows','windows','The view from two windows, for two people who live far apart. One picks what is outside: the window, what is far off, what is near, the weather, the light and what is on the sill. The other pulls the blind up on theirs and sends both back. A window can be opened to hear the place. Nothing asks where anybody is; it is only what they picked',
+ 'Two windows side by side in the evening. One looks out on green hills and a washing line, with a red mug on the sill. The other has its blind down, and on the blind it says yours, with a question mark.',
+ {'':('what’s outside your window?','pick the view, and send it. theirs comes back beside it.'),'you/':('two windows','one of them’s yours. pull up the blind.')})

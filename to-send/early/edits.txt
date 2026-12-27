@@ -1,0 +1,387 @@
+the first screen needs to tell a parent when midnight is, what happens without a tap and what the gold button does. give somebody who can’t hold the clock a way to hurry it along too.
+<<<<
+<div id="say" aria-live="off"></div>
+<div id="voice" role="status"></div>
+<nav>
+<button id="go">we’re all here</button>
+<button id="try">practice</button>
+====
+<small id="when"></small>
+<div id="say" aria-live="off"></div>
+<div id="voice" role="status" aria-atomic="true"></div>
+<small id="hint"></small>
+<nav>
+<button id="go">turn on bells</button>
+<button id="try">practice · 10s</button>
+<button id="soon" hidden="">sooner?</button>
+>>>>
+six long names get squeezed into the dial. leave them below the clock afterwards as real text that can wrap and grow.
+<<<<
+</nav>
+<small id="warn" role="status"></small>
+====
+</nav>
+<div id="names" dir="auto"></div>
+<small id="warn" role="status"></small>
+>>>>
+at 320 the time left was just 22px. this nearly doubles it, leaves room for the instructions and lets somebody at 200% scroll with a thumb starting on the picture.
+<<<<
+canvas{display:block;margin:auto;width:min(100%,84vh);height:max(235px,min(100vh - 165px,124vw));height:max(235px,min(100dvh - 165px,124vw));touch-action:pinch-zoom;border-radius:18px}
+#say{font-size:clamp(1.35rem,min(4vh,7vw),3.4rem);font-variant-numeric:tabular-nums;margin:5px auto}
+====
+canvas{display:block;margin:auto;width:min(100%,84vh);height:max(190px,min(100vh - 265px,124vw));height:max(190px,min(100dvh - 265px,124vw));touch-action:pan-y pinch-zoom;border-radius:18px}
+#say{font-size:clamp(1.35rem,min(4vh,7vw),3.4rem);font-variant-numeric:tabular-nums;margin:5px auto}
+#say.time{font-size:clamp(2rem,min(13vw,8vh),6rem);font-weight:600;line-height:1.08}
+#names{white-space:pre-line;unicode-bidi:plaintext;font-size:1.6rem}
+#hint{max-width:32em}
+>>>>
+at 844 by 390 there’s room beside the clock for a much bigger time and all the buttons. give the town its full width back for the last ten seconds.
+<<<<
+@media(orientation:landscape){
+canvas{width:min(100%,200vh);height:max(190px,100vh - 146px);height:max(190px,100dvh - 146px)}
+}
+====
+@media(orientation:landscape){
+html:not(.show) main{display:grid;grid-template-columns:45% 55%;align-items:center}
+html:not(.show) canvas{grid-area:1/1/10/2;width:100%;height:max(190px,100vh - 64px);height:max(190px,100dvh - 64px)}
+html:not(.show) main>:not(canvas){grid-column:2}
+#say.time{font-size:clamp(2rem,7vw,6rem)}
+}
+>>>>
+at 320 with 200% type the last digit of the year disappeared behind chromium’s calendar button. this gives it enough room without shrinking the type.
+<<<<
+input[type="radio"]{accent-color:#ffd676;min-height:0}
+====
+input[type="radio"]{accent-color:#ffd676;min-height:0}
+#day,#hour{padding-inline:3px;min-width:0;box-sizing:border-box}
+@media(max-width:22em){#maker{max-width:98vw;width:98vw;padding:8px}}
+>>>>
+on 10 december the maker offered me 10 december. keep the 31st throughout december, even when rounding up would take us into january.
+<<<<
+let d=new Date()
+d.setHours(19,30,0,0)
+if(+d<=Date.now())d=new Date(ceil((Date.now()+600000)/900000)*900000)
+====
+let d=new Date()
+if(d.getMonth()==11)d.setDate(31)
+d.setHours(19,30,0,0)
+if(+d<=Date.now()){
+let next=new Date(ceil((Date.now()+600000)/900000)*900000)
+if(d.getMonth()==11&&local(next)!=local(d))d.setHours(23,59)
+else d=next
+}
+>>>>
+changing the evening silently changed the city, and a third city sharing a midnight vanished altogether. keep the city by name and make the same timetable available when offering another evening.
+<<<<
+function places(){
+Z.replaceChildren()
+let slots=new Map(),t=Date.parse(J.value+'T17:00'),last=Date.parse(J.value+'T22:00')
+if(t)for(let z of zones)try{
+let f=fmt(z)
+for(let u=t;u<=last;u+=9e5)if(f.format(u)=='00:00'){
+if(!slots.has(u))slots.set(u,[])
+slots.get(u).push(z)
+}
+}catch{}
+for(let u of [...slots.keys()].sort((a,b)=>a-b)){
+for(let z of slots.get(u).slice(0,2))Z.add(new Option(fmt().format(u)+' · '+city(z),u/1000+' '+z))
+}
+}
+function draft(){
+====
+function slots(day){
+let list=[],t=Date.parse(day+'T17:00'),last=Date.parse(day+'T22:00')
+if(Number.isFinite(t))for(let z of zones)try{
+let f=fmt(z)
+for(let u=t;u<=last;u+=9e5)if(f.format(u)=='00:00')list.push([u,z])
+}catch{}
+return list.sort((a,b)=>a[0]-b[0])
+}
+function places(){
+let prior=Z.value.split(' ')[1],clock=fmt()
+Z.replaceChildren()
+for(let [u,z] of slots(J.value))Z.add(new Option(clock.format(u)+' · '+city(z),u/1000+' '+z,false,z==prior))
+if(prior&&!Z.value.endsWith(' '+prior))Z.selectedIndex=-1
+}
+function draft(){
+>>>>
+i could send yesterday’s midnight. offer the next occurrence of the chosen time or city, leave the names alone and let the parent see the new date before sending.
+<<<<
+return a
+}
+const ink='#111334',plum='#39254d',gold='#ffbf58',milk='#fff0bc',red='#d84045'
+====
+if(+t<=now()){
+fresh()
+I.textContent='that midnight has passed. '
+let d=new Date(),clock=fmt(),next
+d.setHours(12,0,0,0)
+for(let i=0;i<3&&!next;i++,d.setDate(d.getDate()+1)){
+let day=local(d)
+if(z)next=slots(day).find(([u,c])=>u>Date.now()&&c==z)
+else{
+let u=Date.parse(day+'T'+H.value)
+if(u>Date.now()&&clock.format(u)==H.value)next=[u,'']
+}
+}
+if(!next){I.append('choose another time or city.');return}
+let [u,c]=next,day=local(new Date(u)),b=document.createElement('button')
+b.textContent='try '+date(day)+' · '+clock.format(u)+(c?' · '+city(c):'')
+b.onclick=()=>{
+J.value=day
+if(c){places();Z.value=u/1000+' '+c}
+fresh();U.focus()
+}
+I.append(b);b.focus()
+return
+}
+return a
+}
+const ink='#111334',plum='#39254d',gold='#ffbf58',milk='#fff0bc',red='#d84045'
+>>>>
+at 844 by 390 with less movement requested, six names stayed at about 21px for the entire celebration. give each child four seconds of their own, with a straight change of lettering and no movement.
+<<<<
+let focus=!still&&names.length&&u>=4&&u<22
+let a=focus?G.fold(names[floor((u-4)*names.length/18)],13,3):names.length?names:['happy midnight']
+let n=a.length,l=min(62,210/n)
+====
+let focus=names.length&&u>=2&&u<26
+let a=focus?G.fold(names[floor((u-2)*names.length/24)],12,4):names.length?names:['happy midnight']
+let n=a.length,l=min(82,216/n)
+>>>>
+opening the link one second after midnight gave me the sleeping bat and missed the entire celebration. let late arrivals join whatever second everybody else is seeing.
+<<<<
+target=gift[0],late=target<=now(),trial=false,watching=false,changed=false,timer,held,pid,job,file,png
+====
+target=gift[0],late=target+30<=now(),trial=false,watching=false,changed=false,timer,held,pid,job,file,png
+let painted,whenKey,whenText
+>>>>
+a lost screen lock left a warning even after the phone had successfully acquired another one. clear it on success and give a tap a chance to recover a lost lock.
+<<<<
+lock=l;l.onrelease=()=>{if(lock===l){lock=null;if(armed&&!sleep)W.textContent='the screen may go to sleep. keep an eye on it.'}}
+}catch{W.textContent='the screen may go to sleep. keep an eye on it.'}
+}
+====
+lock=l;W.textContent=''
+l.onrelease=()=>{if(lock===l){lock=null;if(armed&&!sleep)W.textContent='the screen may sleep. tap to try again.'}}
+}catch{if(armed&&!sleep&&!lock)W.textContent='this phone may sleep. tap the screen now and then.'}
+}
+document.addEventListener('click',()=>{if(W.textContent)awake()})
+>>>>
+some older browsers have a working audio context without a usable AudioBuffer constructor. use the context itself for the live bells.
+<<<<
+let r=film?48000:24000,b=new AudioBuffer({sampleRate:r,length:r*(film?14:22)}),x=b.getChannelData(0)
+====
+let r=film?48000:24000,b=film?new AudioBuffer({sampleRate:r,length:r*14}):ac.createBuffer(1,r*22,r),x=b.getChannelData(0)
+>>>>
+a cold start has to make the whole recording before it can play the first bell. there are only four different notes. make each once and mix the repeats.
+<<<<
+function ring(s,f,g){
+for(let [h,v,l] of [[.5,.38,2],[1,1,2.5],[1.006,.3,2],[1.19,.33,4],[2.01,.47,4],[2.68,.27,6],[4.2,.23,9],[6.35,.13,17]]){
+let k=Math.round(s*r)
+for(let i=0;i<r*2.7&&k+i<x.length;i++){
+let t=i/r
+x[k+i]+=v*g*sin(T*f*h*t)*exp(-t*l)*K(400*t)*K((2.7-t)*4)
+}
+}
+}
+====
+let tones=new Map()
+function ring(s,f,g){
+let k=Math.round(s*r),tone=tones.get(f)
+if(!tone){
+tone=new Float32Array(r*2.7)
+for(let [h,v,l] of [[.5,.38,2],[1,1,2.5],[1.006,.3,2],[1.19,.33,4],[2.01,.47,4],[2.68,.27,6],[4.2,.23,9],[6.35,.13,17]]){
+for(let i=0;i<tone.length;i++){
+let t=i/r
+tone[i]+=v*sin(T*f*h*t)*exp(-t*l)*K(400*t)*K((2.7-t)*4)
+}
+}
+tones.set(f,tone)
+}
+for(let i=0;i<tone.length&&k+i<x.length;i++)x[k+i]+=g*tone[i]
+}
+>>>>
+an audio context can report suspended while it’s still starting. give it the existing 900ms to wake up. a simulated refusal and retry worked in chromium. physical iphone and whatsapp audio still need an ear.
+<<<<
+function check(){
+if(a!==ac)return
+if(a.state!='running')return retry()
+V.textContent='mute'
+try{sync()}catch{retry()}
+}
+a.onstatechange=check
+====
+let started=false
+function check(){
+if(a!==ac)return
+if(a.state!='running')return retry()
+started=true
+V.textContent='mute'
+try{sync()}catch{retry()}
+}
+a.onstatechange=()=>{if(started||a.state=='running')check()}
+>>>>
+a silent visit at noon shouldn’t have to make a recording of the bells. let somebody who arrives in the last ten seconds turn them on with one tap.
+<<<<
+setTimeout(()=>{try{song??=bells()}catch{}},0)
+function start(){
+armed=true;V.hidden=false;awake();listen();show()
+}
+V.onclick=()=>{
+====
+function start(){
+armed=true;V.hidden=false;awake();listen();show()
+}
+V.onclick=()=>{
+if(!armed){muted=false;start();return}
+>>>>
+after muting a practice, the next invitation to turn on the bells could leave them silent. clear the old screen warning too.
+<<<<
+armed=false;release();close();V.hidden=true
+====
+armed=false;release();close();V.hidden=true;W.textContent='';muted=false
+>>>>
+the untouched clock already counts down, but it never asks to keep the screen awake. explain that bargain, show the local date and time, give the silent audience the big countdown too, and don’t tell a child at 7.31 that it’s tomorrow.
+<<<<
+if(!done&&u>=-11){
+if(Q.open)Q.close()
+if(armed&&D.open)D.close()
+}
+let big=armed&&!done&&u>=-10&&!trial
+root.classList.toggle('show',big)
+let label=trial?'practice':place()
+say(Y,late?'it’s already tomorrow':done?'and so to bed.':ten?label:party?u>=24?'one last biscuit.':label:label+' · '+left(-u))
+A.hidden=armed&&!done
+say(A,done?'again!':'we’re all here')
+====
+if(Q.open){
+if(u>=-11)Q.close()
+else $('#minute').hidden=u>=-60
+}
+if(!done&&u>=-11&&armed&&D.open)D.close()
+let big=!done&&u>=-10&&!trial,waiting=!done&&u< -10
+root.classList.toggle('show',big)
+let label=trial?'practice':place()
+if(waiting&&whenKey!=target){
+whenKey=target
+let d=new Date(target*1000)
+whenText=date(local(d))+' · '+fmt().format(d)+' here'
+}
+say($('#when'),waiting?label+' · '+whenText:'')
+say($('#hint'),!waiting?'':!armed?'leave this open. it counts down on its own. tap for bells and to help keep the screen awake.':muted?'leave this open. the bells are off.':V.textContent=='retry sound'?'tap retry sound for the bells.':'leave this open. bells for the last ten seconds.')
+Y.classList.toggle('time',waiting)
+say(Y,late?'that midnight has passed.':done?'and so to bed.':ten?label:party?u>=24?'one last biscuit.':label:left(-u))
+say($('#names'),done?gift[3].join('\n'):'')
+A.hidden=armed&&!done||big
+V.hidden=!armed&&(!big||u>=12)
+if(!armed&&big)say(V,'turn on bells')
+$('#soon').hidden=!waiting||!armed||u>=-11
+say(A,done?'again!':'turn on bells')
+>>>>
+a parent deciding whether there’s time for a practice should know how long it takes.
+<<<<
+say(B,trial?'back to the clock':'practice')
+====
+say(B,trial?'back to the clock':'practice · 10s')
+>>>>
+the original drew the scene 7,332 times in a simulated hour. this and the timer change brought it down to 119, including the last minute. actual heat and battery use need a real phone.
+<<<<
+resize()
+scene(C.getContext('2d'),gift,done?30:u)
+====
+resize()
+let minute=!done&&u< -60?floor(u/60):null
+let key=minute==null?null:[minute,C.width,C.height,calm.matches].join('/')
+if(!key||key!=painted){
+painted=key
+scene(C.getContext('2d'),gift,done?30:minute==null?u:minute*60)
+}
+>>>>
+give the screen reader the time when the clock is set and one proper happy midnight. the biscuit and bedtime messages were each announcing all six names again.
+<<<<
+say($('#voice'),ten?a:party||done?Y.textContent+' · '+a:'')
+====
+say($('#voice'),ten?(trial?'practice · ':'')+a:done?Y.textContent:party?trial?'practice over.':'happy midnight. '+a:armed?'clock set. '+whenText:'')
+>>>>
+wake on the next whole second, calculated afresh from the clock. only the moving celebration needs frequent frames.
+<<<<
+timer=setTimeout(show,party&&!calm.matches?40:min(u< -12||calm.matches?500:80,next))
+====
+timer=setTimeout(show,party&&!calm.matches?min(40,next):next)
+>>>>
+a cached clock drawn before jost arrived would otherwise keep the fallback digits for a minute.
+<<<<
+for(let w of [500,600])document.fonts?.load(w+' 28px Jost').then(show,show)
+====
+for(let w of [500,600])document.fonts?.load(w+' 28px Jost').then(()=>{painted=null;show()},show)
+>>>>
+dragging a thumb right off the clock still opened the shortcut in touch chromium at 390×844, 320×568 and 844×390. cancel on movement, interruption or a second finger. a stationary hold still works.
+<<<<
+function hold(id){
+if(late||trial||target-now()<=10||pid!=null)return
+pid=id
+held=setTimeout(()=>{
+cancel()
+if(target-now()<=10)return
+$('#minute').hidden=target-now()<=60
+Q.showModal()
+},2000)
+}
+C.oncontextmenu=e=>e.preventDefault()
+C.onpointerdown=e=>{if(e.isPrimary&&!e.button){C.setPointerCapture(e.pointerId);hold(e.pointerId)}}
+====
+function sooner(){
+cancel()
+if(sleep||job||trial||late||G.reading()||target-now()<=11)return
+$('#minute').hidden=target-now()<=60
+Q.showModal()
+}
+$('#soon').onclick=sooner
+function hold(id){
+if(job||late||trial||target-now()<=11||pid!=null)return
+pid=id;held=setTimeout(sooner,2000)
+}
+let sx,sy
+C.oncontextmenu=e=>e.preventDefault()
+C.onpointerdown=e=>{
+if(!e.isPrimary||e.button)return cancel()
+sx=e.clientX;sy=e.clientY
+C.setPointerCapture(e.pointerId);hold(e.pointerId)
+}
+C.onpointermove=e=>{
+if(pid==e.pointerId&&Math.hypot(e.clientX-sx,e.clientY-sy)>14)cancel()
+}
+addEventListener('blur',cancel)
+>>>>
+sending a revised time while armed left the parent’s phone counting down to the old midnight. keep it in step with the link and preserve their sound choice.
+<<<<
+if(a){if(!armed)adopt(a);G.send(location.origin+'/early/you/#'+G.write(a),{info:I,box:L})}
+====
+if(a){
+if(!armed)adopt(a)
+else{gift=a;target=a[0];changed=late=false;file=null;stop();show()}
+G.send(location.origin+'/early/you/#'+G.write(a),{info:I,box:L})
+}
+>>>>
+making a video stops the live clock drawing. the silent audience needs the same last-minute protection as the audience with bells.
+<<<<
+if(armed&&target-now()<60){msg.textContent='let’s hear the bells first.';return}
+====
+let live=!late&&now()<target+30
+if(live&&target-now()<60){msg.textContent='let’s count down first.';return}
+>>>>
+a slow export could take the silent clock right through midnight. a simulated long export now gives the clock back in time.
+<<<<
+if(armed)deadline=setInterval(()=>{if(now()>=target-20){abort();msg.textContent='time for the bells.'}},500)
+====
+if(live)deadline=setInterval(()=>{if(now()>=target-20){abort();msg.textContent='time to count down.'}},500)
+>>>>
+on returning from the back button or a locked phone, redraw once even if the canvas dimensions haven’t changed, and check the local time again. simulated returns during the count and the bells both rejoined at the right second.
+<<<<
+sleep=false;show()
+if(armed){awake();listen()}
+====
+sleep=false;painted=whenKey=null;show()
+if(armed){awake();listen()}
+>>>>

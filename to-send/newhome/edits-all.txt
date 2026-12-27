@@ -1,0 +1,406 @@
+In touch Chromium at 390×844, 320×568 and 844×390, the room and the return link worked in both languages. At 200% text the nine places became two columns, putting “back, on the right” on the left. Keep the map or give me a list.
+<<<<
+#options.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(30%,5.2rem)),1fr))}
+====
+#places{container-type:inline-size}
+#options.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@container (max-width:16rem){#options.grid{grid-template-columns:1fr}}
+>>>>
+
+I put the good mug under the window and the armchair in the very next row. The mug disappeared completely. Give the new piece a little room within the chosen spot, leaving the rug free to go underneath everything.
+<<<<
+function place(i,point){
+====
+function settle(i,point){
+ let k=v[3][i],j=spot(point)
+ if(k===5)return point
+ let best=point,low=Infinity
+ function tryAt(p){
+  let [x,y]=p,cost=hypot(x-point[0],y-point[1])
+  if(spot(p)!==j)return
+  places.forEach(([u,z],r)=>{
+   let h=v[3][r]
+   if(r===i||h===5)return
+   let dx=min(x+widths[k],u+widths[h])-max(x-widths[k],u-widths[h])
+   let dy=min(y,z)-max(y-heights[k],z-heights[h])
+   if(dx>0&&dy>0)cost+=500*(dx*dy/(2*min(widths[k]*heights[k],widths[h]*heights[h])))**2
+  })
+  if(cost<low){low=cost;best=p}
+ }
+ tryAt(point)
+ if(low>0)for(let x of [point[0],0,134,135,264,265,400])
+  for(let y of [point[1],291,337,338,391,392,444])tryAt(bound(k,x,y))
+ return best
+}
+function place(i,point){
+>>>>
+
+Use the same resting place in the drawing, the spoken description and the link that goes home.
+<<<<
+ clear();places[i]=point;drag=null
+====
+ clear();places[i]=settle(i,point);drag=null
+>>>>
+
+At 320 a six-pixel wobble of my thumb turned a tap on the box into a failed drag. Measure the allowance in screen pixels.
+<<<<
+ if(!d.moved&&hypot(x-d.x,y-d.y)<8)return
+====
+ if(!d.moved&&hypot(x-d.x,y-d.y)*C.getBoundingClientRect().width/400<9)return
+>>>>
+
+A finger that slips off the right edge of the door can turn the key all the way. Give it back its starting angle.
+<<<<
+ track(e)
+ let d=drag;drag=null
+====
+ let [rx,ry]=roomPoint(e)
+ if(drag.key&&(rx<0||rx>400||ry<0||ry>460))return cancel(e)
+ track(e)
+ let d=drag;drag=null
+>>>>
+
+If a webview refuses pointer capture, the release outside the canvas can leave the next finger locked out. Keep listening at the window and let go on loss of focus.
+<<<<
+ elem.onpointerdown=touch;elem.onpointermove=track;elem.onpointerup=release
+ elem.onpointercancel=elem.onlostpointercapture=cancel
+}
+====
+ elem.onpointerdown=touch
+ elem.onlostpointercapture=cancel
+}
+addEventListener('pointermove',track)
+addEventListener('pointerup',release)
+addEventListener('pointercancel',cancel)
+addEventListener('blur',()=>{clearTimeout(pending);cancel()})
+>>>>
+
+The little yellow note is the first thing I wanted to touch when the light came on. At present it knocks.
+<<<<
+ }else if(!d.moved)knock(d.x,d.y)
+====
+ }else if(!d.moved){
+  if(lit()&&v[5]&&d.x>=194&&d.x<=356&&d.y>=110&&d.y<=200)$('#note').click()
+  else knock(d.x,d.y)
+ }
+>>>>
+
+I simulated an audio context that never starts. Retry worked, but it also made the first knock, opened the box and spent the room’s first line. Test the sound with the key instead. I couldn’t run a physical iPhone or WhatsApp’s own browser.
+<<<<
+ if(muted)hush();else if(mode==='inside')knock();else audio(clickWave(true))
+====
+ if(muted)hush();else audio(clickWave(true))
+>>>>
+
+A silent phone needn’t spend time calculating nearly three million samples of reflected sound for each knock.
+<<<<
+ audio(knockWave(s,x,y))
+====
+ if(!muted)audio(knockWave(s,x,y))
+>>>>
+
+The sample went from 2.76 seconds to a quarter of a second. Several of those lovely changes get exactly the same screen-reader line. Give the listener the length of each echo, and don’t let a delayed announcement overwrite the thing just unpacked. I checked Chromium’s accessibility tree, without a live VoiceOver session.
+<<<<
+ set('#echo','');requestAnimationFrame(()=>{if(mode==='inside')set('#echo',msg)})
+====
+ let count=places.length,room=v
+ try{
+  msg+=' '+tail(s).toLocaleString(es?'es-MX':'en-US',{style:'unit',unit:'second',unitDisplay:'long',maximumFractionDigits:2})+'.'
+ }catch{}
+ set('#echo','');requestAnimationFrame(()=>{
+  if(mode==='inside'&&v===room&&places.length===count)set('#echo',msg)
+ })
+>>>>
+
+The room has a better second joke available to it than a fact about the plumbing. Also let the last knock retire the invitation to knock.
+<<<<
+ if(!done())spoken=knocks===1?'there. there. there.':knocks===2?'hot’s on the right. i know.':knocks===3?'i get the sun all the way over here.':knocks===4?'one of my boards knows a song.':quiet()>.57?'i’m down to one echo. echo.':'there. there. there.'
+====
+ if(done())spoken=''
+ else spoken=knocks===1?'there. there. there.':knocks===2?'i keep a spare knock.':knocks===3?'i get the sun all the way over here.':knocks===4?'one of my boards knows a song.':quiet()>.57?'i’m down to one echo. echo.':'there. there. there.'
+>>>>
+
+The Spanish room keeps a spare toc in the same drawer as the spare key.
+<<<<
+hot’s on the right. i know.|el agua caliente sale por la derecha. ya sé.
+====
+i keep a spare knock.|guardo un toc de repuesto.
+>>>>
+
+The one-thing box loses the invitation to hear the difference on the only occasion it matters. Keep it under the last line until the recipient knocks.
+<<<<
+  if(!tray.hidden){
+   let thing=item(v,n)
+====
+  if(end&&!returned&&spoken)hint=L(spoken)
+  if(!tray.hidden){
+   let thing=item(v,n)
+>>>>
+
+Moving the chair across the room changes no absorption. The house shouldn’t claim it does.
+<<<<
+ spoken='knock again. hear the difference?'
+====
+ if(fresh)spoken='knock again. hear the difference?'
+>>>>
+
+Moving something after the finish takes focus away from “move things”. Only the last new arrival should hand the listener the knock button.
+<<<<
+ if(done())$('#knock').focus({preventScroll:true})
+====
+ if(done()&&fresh)$('#knock').focus()
+>>>>
+
+At large text sizes the next control can be below the screen, especially when the furnished room comes back with a long note.
+<<<<
+ ui();draw();$('#knock').focus({preventScroll:true})
+====
+ ui();draw();$('#knock').focus()
+>>>>
+
+The live region keeps having its unchanged instructions taken out and put back. Leave them alone so the room can get a word in.
+<<<<
+ set=(s,t)=>$(s).textContent=t,iso=s=>'\u2068'+s+'\u2069',
+====
+ set=(s,t)=>{let e=$(s);if(e.textContent!==t)e.textContent=t},iso=s=>'\u2068'+s+'\u2069',
+>>>>
+
+Changing to reduced motion while the echo was traveling left the rings painted on the room indefinitely in my test.
+<<<<
+calm.addEventListener?.('change',draw)
+====
+calm.onchange=()=>{flare=[];draw()}
+>>>>
+
+A lock halfway through the turning of the key currently skips the rest of the opening. Pause the door, the landing and the light, and let a sound that has stopped take its rings with it.
+<<<<
+G.nap(()=>{away=true;clearTimeout(pending);cancel();hush();cancelAnimationFrame(raf)},()=>{
+ away=false;navigate();draw()
+})
+====
+G.nap(()=>{away=true;clearTimeout(pending);cancel();hush();cancelAnimationFrame(raf)},gap=>{
+ if(mode==='opening')startTime+=gap
+ if(knocks)previous+=gap
+ lastPlace+=gap;flare=[]
+ away=false;navigate();draw()
+})
+>>>>
+
+A fourteen-letter Arabic name with no spaces broke in the middle of the name on the brass plate. The same thing can happen to a Korean name. Let an uninterrupted name have the whole line.
+<<<<
+ wordsOn(v[0],0,-1,165,52,29,2);pop()
+====
+ wordsOn(v[0],0,-1,165,52,29,v[0].includes(' ')?2:1);pop()
+>>>>
+
+At 200% text I got sent to an empty name field with its explanation nearly 4,000 pixels below it. Keep the error beside the offending control, including when the keyboard is up.
+<<<<
+  set('#error',s);x.focus();x.scrollIntoView({block:'nearest'})
+  if(x.setCustomValidity){x.setCustomValidity(s);x.reportValidity();x.setCustomValidity('')}
+====
+  let err=$('#error'),target=x.closest('#things')||x
+  target.before(err)
+  x.setAttribute('aria-describedby','error')
+  x.setAttribute('aria-invalid','true')
+  err.textContent=s
+  x.focus();x.scrollIntoView({block:'center'})
+>>>>
+
+Clear the old field’s error association when the writer starts correcting it, and give whole-box errors their place back beside Send.
+<<<<
+ F.textContent=L('as a video');set('#error','')
+====
+ F.textContent=L('as a video');set('#error','')
+ for(let x of D.querySelectorAll('[aria-describedby="error"]')){
+  x.removeAttribute('aria-describedby');x.removeAttribute('aria-invalid')
+ }
+ if($('#error').nextElementSibling!==$('#try'))$('#try').before($('#error'))
+>>>>
+
+“Up to 14 letters” sounds as if leaving the name blank is allowed. Say what’s missing, including the parcel somebody picked but hasn’t named.
+<<<<
+  if(!good(data[i],n))return bad(fields[i],L('up to {n} letters here, please.',{n}))
+====
+  if(!data[i])return bad(fields[i],L(i===2?'what’s in the paper?':'a name, please.'))
+  if(!good(data[i],n))return bad(fields[i],L('up to {n} letters here, please.',{n}))
+>>>>
+
+Give those two errors their Spanish.
+<<<<
+up to {n} letters here, please.|aquí caben hasta {n} letras.
+====
+up to {n} letters here, please.|aquí caben hasta {n} letras.
+a name, please.|escribe un nombre.
+what’s in the paper?|¿qué envuelves?
+>>>>
+
+I sent a valid 4,067-character payload and couldn’t send the furnished room back. The recipient was asked to shorten words they couldn’t edit. Reserve the coordinate space when packing.
+<<<<
+ if(valid(value))return value
+====
+ if(valid(value)&&G.write([...value.slice(0,6),picked.map(()=>[200,377])]).length<=4096)return value
+>>>>
+
+“Try the key” replaced the room I was halfway through unpacking. Give the preview a way back without losing either box.
+<<<<
+<button id="sample" hidden="">pack your box</button>
+====
+<button id="restore" hidden="">back to my room</button>
+<button id="sample" hidden="">pack your box</button>
+>>>>
+
+Give the way back its Spanish, outside the consecutive door and object rows the script counts.
+<<<<
+edit box|editar
+====
+edit box|editar
+back to my room|volver al cuarto
+>>>>
+
+Only a preview needs that way back.
+<<<<
+ $('#sample').hidden=!end||!example||trial
+====
+ $('#sample').hidden=!end||!example||trial
+ $('#restore').hidden=!trial
+>>>>
+
+A different link, including one reached with the browser’s Back button, must never inherit the previous recipient’s room.
+<<<<
+let current
+function load(){
+====
+let current,original
+function load(){
+ original=null
+>>>>
+
+Keep the first room through repeated previews, down to the angle of a partly turned key and which things have already come out.
+<<<<
+$('#try').onclick=()=>{
+ let value=draft();if(!value)return
+ D.close();reset(value,true,false);window.scrollTo(0,0);$('#key').focus({preventScroll:true})
+}
+====
+$('#try').onclick=()=>{
+ let value=draft();if(!value)return
+ if(!trial)original={v,places,example,angle,mode,knocks,spoken,broken:!!$('#bad').textContent}
+ D.close();reset(value,true,false);window.scrollTo(0,0);$('#key').focus({preventScroll:true})
+}
+$('#restore').onclick=()=>{
+ if(!original)return
+ let old=original;original=null
+ reset(old.v,false,old.example,old.broken)
+ ;({places,angle,mode,knocks,spoken}=old)
+ previous=-10
+ if(mode==='opening')enter()
+ else{ui();draw()}
+ $('h1').focus()
+}
+>>>>
+
+“Come and see” made me expect another view of the room. This button actually opens sharing with the names, note and arrangement in the link.
+<<<<
+<button id="visit" class="hot" hidden="">come and see</button>
+====
+<button id="visit" class="hot" hidden="">send the room back</button>
+>>>>
+
+In Spanish, say what the person is sending.
+<<<<
+come and see|ven a ver
+====
+send the room back|envía cómo quedó
+>>>>
+
+The film has the recipient’s name twice and the sender’s nowhere. Put the dedication on the opening shot. I checked the rendered frames and the unsupported-video fallback. This Chromium had no H.264/AAC recorder, so I couldn’t verify the finished MP4.
+<<<<
+  txt(t<10.8?L('a house-warming'):L('{to}’s place',{to:iso(v[0])}),200,489,25,ink,368,600)
+====
+  let caption=t<2.12?L('for {to} · from {from}',{to:iso(v[0]),from:iso(v[1])}):t<10.8?L('a house-warming'):L('{to}’s place',{to:iso(v[0])})
+  txt(caption,200,489,25,ink,368,600)
+>>>>
+
+The good mug is the one you reach for. “La taza fina” makes it the expensive one. Give the plant its little pardon back too.
+<<<<
+a plant that forgives you|una planta que perdona
+a reading lamp|lámpara
+a woven rug|alfombra
+a stack of books|libros
+the good mug|la taza fina
+====
+a plant that forgives you|una planta que te perdona
+a reading lamp|lámpara de lectura
+a woven rug|alfombra tejida
+a stack of books|una pila de libros
+the good mug|la taza favorita
+>>>>
+
+The drawer is funny because it already has a lifetime’s supply of takeout menus.
+<<<<
+a drawer for takeout menus|un cajón para los menús
+====
+a drawer for takeout menus|un cajón para menús a domicilio
+>>>>
+
+Someone listening to the room deserves the bowl and the toolbox too.
+<<<<
+a bowl of lemons|unos limones
+a clock|reloj
+a box full of tools|herramientas
+====
+a bowl of lemons|un tazón de limones
+a clock|reloj
+a box full of tools|una caja de herramientas
+>>>>
+
+“Arrastra lo que sale de la caja” takes a long way around a very simple gesture.
+<<<<
+drag from the box or tap it to pick a spot.|arrastra lo que sale de la caja o toca la caja para elegir un lugar.
+====
+drag from the box or tap it to pick a spot.|arrastra el objeto o toca la caja para elegir dónde ponerlo.
+>>>>
+
+“Al fondo” and “al frente” each describe three possible places. Give the two middle positions their full names, especially for someone using the spoken list.
+<<<<
+back center|al fondo
+back, on the right|al fondo, derecha
+middle, on the left|centro, izquierda
+center|centro
+middle, on the right|centro, derecha
+front, on the left|delante, izquierda
+front center|al frente
+front, on the right|delante, derecha
+====
+back center|al fondo, en el centro
+back, on the right|al fondo, a la derecha
+middle, on the left|en medio, a la izquierda
+center|centro
+middle, on the right|en medio, a la derecha
+front, on the left|delante, a la izquierda
+front center|delante, en el centro
+front, on the right|delante, a la derecha
+>>>>
+
+“Reintentar” on its own leaves somebody wondering whether it was the sound or the sending that failed.
+<<<<
+sound off|sin audio
+retry sound|reintentar
+====
+sound off|sin sonido
+retry sound|probar audio
+>>>>
+
+The Spanish button should offer saving the film too, particularly on the phones where that’s the only thing it can do.
+<<<<
+send or save|compartir
+====
+send or save|envía o guarda
+>>>>
+
+The Spanish description has room for the house’s first little joke.
+<<<<
+pack a box for a new home. the first thing inside is an echo.|arma una caja para estrenar casa. lo primero que hay es un eco.
+====
+pack a box for a new home. the first thing inside is an echo.|arma una caja para estrenar casa. la casa ya trae el eco.
+>>>>

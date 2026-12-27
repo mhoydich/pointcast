@@ -1,0 +1,207 @@
+1. Missing sky stops the pasted clock. Live HTML has it.
+<<<<
+  const sky=$('sky')
+====
+  if(!$('sky'))document.body.insertAdjacentHTML('afterbegin','<canvas id="sky" aria-hidden="true"></canvas>')
+  const sky=$('sky')
+>>>>
+2. Names added over “you” move with you and can’t be removed.
+<<<<
+who.oninput=()=>{message();update(false)}
+====
+who.oninput=()=>{
+  if(selected===me){
+    selected=places.find(p=>p.zone===local&&p.name===where.value)
+    if(!selected)where.value=''
+  }
+  message();update(false)
+}
+>>>>
+3. A stale tab can overwrite a newer list.
+<<<<
+try {
+  for (const [name,city] of JSON.parse(localStorage.getItem(key)||'[]')) {
+====
+let snapshot
+function reloadList(){
+  if (!$('storage').hidden) return
+  try {
+    const raw=localStorage.getItem(key)||'[]'
+    if(raw===snapshot)return
+    snapshot=raw
+    saved=[]
+    for (const [name,city] of JSON.parse(raw)) {
+>>>>
+<<<<
+function store() {
+  try { localStorage.setItem(key,JSON.stringify
+====
+}
+reloadList()
+function sync(){
+  const old=saved
+  reloadList()
+  if(old!==saved) render()
+}
+addEventListener('storage',sync)
+addEventListener('pageshow',sync)
+function store() {
+  try { localStorage.setItem(key,snapshot=JSON.stringify
+>>>>
+4. “LA” then Return puts somebody in New Orleans.
+<<<<
+    if (q.length>2 && n.startsWith
+====
+    if (q==='la' && n==='los angeles') return 0
+    if (q.length>2 && n.startsWith
+>>>>
+5. At 23:55 the alarm is already due. Retire it, keep seconds, greet by name.
+<<<<
+  $('until').textContent=past?'happy new year, '+p.name+'.':'in '+parts.slice(0,3).join(', ')+'.'
+====
+  $('remind').hidden=left<=300
+  const line=past?'happy new year, '+(who.value.trim()||p.name)+'.':'in '+parts.join(', ')+'.'
+  if($('until').textContent!==line)$('until').textContent=line
+>>>>
+6. LA jumps to 2028 at 04:01 Jan 1. Hold through Jan 2 worldwide.
+<<<<
+  const y=new Date(t).getUTCFullYear()
+  year=y+Number(t>=midnight('Etc/GMT+12',y)+60000)
+====
+  year=new Date(t-60*3600000).getUTCFullYear()+1
+  $('tonight').textContent='new year · '+year
+  $('status').textContent=''
+>>>>
+7. After the last stop, leave the whole map gold.
+<<<<
+  live=t>=first && t<=last+60000
+====
+  live=t>=first
+>>>>
+8. Zone changes lag up to 30s. Wake can announce hundreds of names.
+<<<<
+let zoneCheck=0
+function tick(force=false) {
+  if (document.hidden) return
+  const t=now()
+  let changed=false
+  if (force || t>=zoneCheck) {
+    changed=phoneZone()!==local
+    zoneCheck=t+30000
+  }
+  if (changed || t>=last+60000) {
+    painted=null
+    season(t)
+    if (selected===me) where.value=me.name
+    passed=undefined
+    render()
+  }
+  answer(t)
+  const hits=[]
+  list.forEach(({name,p},i)=>{
+    const row=$('rows').children[i]
+    if (p.at<=t && !row.classList.contains('lit')) {
+      row.classList.add('lit')
+      hits.push(name)
+    }
+  })
+  if (hits.length) $('status').textContent='happy new year, '+hits.join(', ')+'.'
+  const active=t>=first && t<last+60000
+  $('preview').hidden=active
+  $('live').hidden=!active
+  map.setAttribute('aria-label',(active?'live':'preview')+' world map. gold places have reached '+year+'. blue places are waiting.')
+  if (paused || reduce.matches || live!==active) paint()
+}
+let frame=0
+function animate(m) {
+  if (m-frame>50 && (live ? !reduce.matches : !paused)) {
+    paint()
+    frame=m
+  }
+  requestAnimationFrame(animate)
+}
+====
+let visible=true,timer
+function tick(force=false){
+  if(document.hidden)return
+  const t=now()
+  if(phoneZone()!==local||t>=Date.UTC(year,0,3,12)){
+    painted=null
+    season(t)
+    if(selected===me)where.value=me.name
+    passed=undefined
+    render()
+  }
+  answer(t)
+  const hits=[]
+  while(next<list.length&&list[next].p.at<=t){
+    const {p,name}=list[next]
+    const row=$('rows').children[next++]
+    if(t-p.at<60000&&!row.classList.contains('lit'))hits.push(name)
+    row.classList.add('lit')
+  }
+  if(hits.length)$('status').textContent='happy new year, '+(hits.length>4?'everyone':hits.join(', '))+'.'
+  const active=t>=first,done=t>=last+60000
+  $('preview').hidden=active
+  $('live').hidden=!active
+  $('live').textContent=done?'arrived':'live'
+  map.setAttribute('aria-label',done?'everywhere is in '+year:(active?'live':'preview')+' map. gold means '+year+'.')
+  if(visible&&(force||painted==null||active!==live||active&&t<last+61000))paint()
+}
+>>>>
+9. Midnight runs late. The map runs offscreen.
+<<<<
+setInterval(()=>tick(),1000)
+requestAnimationFrame(animate)
+====
+new IntersectionObserver(([e])=>{
+  visible=e.isIntersecting
+  if(visible)paint()
+}).observe(map)
+let second
+function pulse(){
+  clearTimeout(timer)
+  if(document.hidden)return
+  const t=now(),s=Math.floor(t/1000)
+  const fresh=s!==second
+  if(fresh){second=s;tick()}
+  const move=visible&&(live?!reduce.matches&&t<last+60000&&t%900000<60000:!paused)
+  if(move&&!fresh)paint()
+  timer=setTimeout(pulse,Math.min(move?100:1000,(s+1)*1000-now()))
+}
+document.addEventListener('visibilitychange',pulse)
+window.addEventListener('pageshow',pulse)
+pulse()
+>>>>
+10. Long lists slow the map. Cache pins.
+<<<<
+let list=[]
+function render() {
+====
+let list=[],pins,next
+function render() {
+  pins=new Set([me,...saved.map(s=>s.p)])
+  next=0
+>>>>
+<<<<
+!list.some(s=>s.p===p)
+====
+!pins.has(p)
+>>>>
+<<<<
+new Set([...list.map(s=>s.p),selected].filter(Boolean))
+====
+selected&&!pins.has(selected)?[...pins,selected]:pins
+>>>>
+11. Give zero a visible spark.
+<<<<
+((t-p.at)/2400)%1
+====
+(.12+(t-p.at)/2400)%1
+>>>>
+12. The video address includes their name.
+<<<<
+who’s on your list stays on this phone.
+====
+your list stays on this phone. opening a video puts that name in its address.
+>>>>

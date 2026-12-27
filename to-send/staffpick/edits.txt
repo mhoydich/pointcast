@@ -1,0 +1,433 @@
+<<<<
+<button class="hot" id="enter">come in</button>
+<button id="quiet">come in quietly</button>
+====
+<button class="hot" id="enter">open with sound</button>
+<button id="quiet">read now · no sound</button>
+>>>>
+<<<<
+$('#quiet').onclick=()=>{mute(true);arrival()}
+====
+$('#quiet').onclick=()=>{mute(true);stage='still';render();focus($('#name'))}
+>>>>
+<<<<
+set('#headline',mail?L('a note back.'):door?L('a pick for you.'):theme(x))
+====
+set('#headline',mail?L('a note back.'):door?[L('a pick for you.'),author(x)].filter(Boolean).join(' '):theme(x))
+>>>>
+<<<<
+stage='still';render();$('#name').focus({preventScroll:true})
+====
+let waiting=[$('#headline'),$('#skip'),document.body].includes(document.activeElement)
+  stage='still';render()
+  if(waiting)focus($('#name'))
+>>>>
+<<<<
+<div id="foot"><p id="trust">the envelope is in the link. the seal works on trust.</p><div id="post"><div id="status" role="status"></div><input id="link" readonly="" hidden="" aria-label="copy link"></div></div>
+====
+<div id="foot"><div id="post"><div id="status" role="status"></div><input id="link" readonly="" hidden="" aria-label="copy link"></div></div>
+>>>>
+<<<<
+<label>for afterward · sealed · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off"></textarea></label>
+====
+<label>for afterward · sealed · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off" aria-describedby="trust"></textarea></label>
+<p id="trust">anyone with the link can read the note. the seal works on trust.</p>
+>>>>
+<<<<
+$('#base').append($('#trust'));hide('#trust',reply)
+====
+hide('#trust',reply)
+>>>>
+<<<<
+release();reset();$('#foot').append($('#trust'),$('#post'))
+ hide('#trust',mode==='library'?!choosing:mode==='reply'||!current[6])
+====
+release();reset();$('#foot').append($('#post'))
+>>>>
+<<<<
+hide('#trust',mail||!x[6]);hide('#answer',!onShelf()||!position)
+====
+hide('#shelf',false);hide('#answer',!onShelf()||!position)
+>>>>
+<<<<
+hide('#trust',!choosing);set('#choose',L(choosing?'cancel':'pick up to six'))
+====
+hide('#shelf',true);hide('#kitchen',subset||choosing);hide('#print',choosing)
+ set('#choose',L(choosing?'cancel':'share up to six'))
+>>>>
+<<<<
+<div id="tools" class="row"><button id="choose">pick up to six</button><button id="print">print shelf</button></div>
+====
+<div id="tools" class="row"><button id="choose">share up to six</button><button id="print">print shelf</button></div>
+>>>>
+<<<<
+set('#guide',L(!list.length?'heard something good in the kitchen? put it here.':choosing?'choose up to six. tap again to put one back.':'tap a spine to take it down.'))
+====
+set('#guide',L(!list.length?'heard something good in the kitchen? put it here.':choosing?'choose up to six. tap again to put one back.':subset?'they’re on your shelf. open whichever one you like.':'tap a spine to take it down.'))
+>>>>
+<<<<
+b.className='spine';b.style.setProperty('--cloth',hues[seed(x[2])%6])
+====
+b.dataset.id=x[0];b.className='spine';b.style.setProperty('--cloth',hues[seed(x[2])%6])
+>>>>
+<<<<
+$('#shelf').onclick=()=>library()
+====
+$('#shelf').onclick=()=>{
+ let k=onShelf()?current[0]:''
+ library(activeGroup.includes(k)?activeGroup:[])
+ let b=$('#rack [data-id="'+k+'"]')
+ if(b)focus(b)
+}
+>>>>
+<<<<
+<div id="nav" class="row"><button id="replay" class="plain">see it again</button><button id="new" class="plain">make a staff pick</button></div>
+====
+<div id="nav" class="row"><button id="return" class="plain" hidden="">back to the picks</button><button id="replay" class="plain">see it again</button><button id="new" class="plain">make a staff pick</button></div>
+>>>>
+<<<<
+hide('#replay',calm.matches);hide('#new',home);hide('#ready',!trial)
+====
+hide('#return',!onShelf());hide('#replay',calm.matches);hide('#new',home);hide('#ready',!trial)
+>>>>
+<<<<
+$('#leave').onclick=()=>activeGroup.length?library():display(...(previous||[sample,'sample']))
+====
+$('#return').onclick=()=>$('#shelf').click()
+$('#leave').onclick=()=>activeGroup.length?library():display(...(previous||[sample,'sample']))
+>>>>
+<<<<
+<div id="rack"></div>
+<div id="bundle" hidden=""><p>the cards and envelopes go with them. what you’ve tried stays here.</p><div id="parts" class="row"></div></div>
+====
+<div id="rack"></div>
+<button id="review" hidden=""></button>
+<div id="bundle" tabindex="-1" hidden=""><p>the cards and envelopes go with them. what you’ve tried stays here.</p><ol id="chosen"></ol><div id="parts" class="row"></div></div>
+>>>>
+<<<<
+@media(min-height:38em){#bundle{position:sticky;bottom:0}}
+====
+#review{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));background:var(--blue);z-index:1;box-shadow:0 3px 12px #120e20}
+.spine{scroll-margin-bottom:calc(4rem + env(safe-area-inset-bottom))}
+#chosen{text-align:start;margin:12px auto;padding-inline-start:1.8em;max-width:32ch}
+#chosen li{margin:6px 0}
+>>>>
+<<<<
+let d=$('#parts');d.replaceChildren()
+ if(!choosing||!selected.size)return
+ let items=[...rows.values()].map(r=>r[0]).filter(x=>selected.has(x[0]))
+====
+let d=$('#parts'),list=$('#chosen');d.replaceChildren();list.replaceChildren()
+ let items=[...selected].map(k=>rows.get(k)?.[0]).filter(Boolean)
+ hide('#review',!choosing||!items.length)
+ hide('#bundle',!choosing||!items.length)
+ if(!choosing||!items.length)return
+ set('#review',L('review ({n})',{n:items.length}))
+ for(let x of items){
+  let li=el('li'),title=el('bdi')
+  title.textContent=x[2];li.append(title)
+  if(x[6])li.append(' · '+L('sealed note'))
+  list.append(li)
+ }
+>>>>
+<<<<
+$('#choose').onclick=()=>{choosing=!choosing;selected.clear();clear();rack()}
+====
+$('#choose').onclick=()=>{choosing=!choosing;selected.clear();clear();rack()}
+$('#review').onclick=()=>{
+ let d=$('#bundle')
+ d.focus({preventScroll:true});d.scrollIntoView({block:'start'})
+}
+>>>>
+<<<<
+else{info.textContent=L('six fit on the shelf. tap one to put it back.');return}
+====
+else{
+    set('#review',L('six chosen. tap one to put it back.'))
+    return
+   }
+>>>>
+<<<<
+<button id="review" hidden=""></button>
+====
+<button id="review" aria-live="polite" aria-atomic="true" hidden=""></button>
+>>>>
+<<<<
+read();rows.set(current[0],[current,position]);store()
+====
+read()
+  let row=rows.get(current[0])
+  if(row){current=row[0];row[1]=position;store()}
+>>>>
+<<<<
+if(onShelf()&&rows.has(current[0])&&position!==rows.get(current[0])[1]){
+  position=rows.get(current[0])[1];stop();stage='still';back=position===2;render()
+ }
+====
+let row=onShelf()&&rows.get(current[0])
+ if(row&&(position!==row[1]||current[7]!==row[0][7])){
+  current=row[0]
+  if(position!==row[1]&&stage==='still'){
+   stop();back=!!current[6]&&row[1]===2
+  }
+  position=row[1];render()
+ }
+>>>>
+<<<<
+if(raw===null)return
+====
+if(raw===null){if(!lost)rows.clear();return}
+>>>>
+<<<<
+addEventListener('storage',e=>{if(e.key===key)sync()})
+====
+addEventListener('storage',e=>{if(e.key===key||e.key===null)sync()})
+>>>>
+<<<<
+if(mode==='library'){if(!choosing)rack();return}
+====
+if(mode==='library'){
+  if(!choosing){
+   let k=document.activeElement?.dataset.id
+   rack()
+   if(k)$('#rack [data-id="'+k+'"]')?.focus({preventScroll:true})
+  }
+  return
+ }
+>>>>
+<<<<
+<p id="bad" role="alert"></p>
+<div id="counter">
+====
+<p id="bad" role="alert"></p>
+<p id="storage" role="status"></p>
+<div id="counter">
+>>>>
+<<<<
+<p id="storage" role="status"></p>
+<div id="foot">
+====
+<div id="foot">
+>>>>
+<<<<
+return send([2,current[2],w])
+====
+let reply=[2,current[2],w]
+  if(!fits(reply))return fail($('#words'),L('a little shorter for the link, please.'))
+  return send(reply)
+>>>>
+<<<<
+$('#hand').open=true;fail($('#erase'),L('too much for one link. shorten the note or clear the ink.'))
+====
+if(!strokes.length){
+  let longest=fields.reduce((a,b)=>new TextEncoder().encode(a.value).length>=new TextEncoder().encode(b.value).length?a:b)
+  return fail(longest,L('a little shorter for the link, please.'))
+ }
+ $('#hand').open=true
+ $('#hand').append($('#error'))
+ set('#error',L('too much for one link. shorten the note or clear the ink.'))
+ focus($('#error'))
+>>>>
+<<<<
+let r=pad.getBoundingClientRect(),x=round(239.5*clip((e.clientX-r.left)/r.width)*2),y=round(127*clip((e.clientY-r.top)/r.height))
+====
+let r=pad.getBoundingClientRect()
+ if(pen.out||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){
+  pen.out=true;return
+ }
+ let x=round(479*clip((e.clientX-r.left)/r.width)),y=round(127*clip((e.clientY-r.top)/r.height))
+>>>>
+<<<<
+for(let a of [...fields,$('#words')]){a.removeAttribute('aria-invalid');a.removeAttribute('aria-describedby')}
+====
+for(let a of D.querySelectorAll('[aria-invalid]')){
+  a.removeAttribute('aria-invalid')
+  if(a.getAttribute('aria-describedby')==='error')a.removeAttribute('aria-describedby')
+ }
+ $('#secret').setAttribute('aria-describedby','trust')
+>>>>
+<<<<
+dialog .plain,dialog #status button,#error{color:var(--red)}
+====
+dialog .plain,dialog #status,dialog #status button,#error{color:var(--red)}
+#editor :focus-visible{outline-color:var(--blue)}
+>>>>
+<<<<
+#editor[open]{max-height:var(--vh,90vh)}
+====
+#editor[open]{max-height:var(--vh,90vh);max-height:var(--vh,90dvh)}
+>>>>
+<<<<
+#steps button{flex:1;padding:9px 6px;font-size:1rem}
+====
+#steps button{flex:1 1 5.5em;padding:9px 6px;font-size:1rem}
+>>>>
+<<<<
+#steps button:nth-child(2){flex:1.55}
+====
+#steps button:nth-child(2){flex:1.55 1 8em}
+>>>>
+<<<<
+block(s,w/2,h*.765,w-19,h*.34,32,3,e)
+====
+block(s,w/2,h*.765,w-19,h*.34,32,4,e)
+>>>>
+<<<<
+G.bigger([x[2],author(x),x[4],x[5]?L('when it gets good')+'\n'+x[5]:'',position===2?x[6]:''].filter(Boolean).join('\n\n'))
+====
+G.bigger([x[2],author(x),x[4],x[5]?L('when it gets good')+'\n'+x[5]:'',position===2&&x[6]?L('for afterward')+'\n'+x[6]:''].filter(Boolean).join('\n\n'))
+>>>>
+<<<<
+frame(animEnd,was?1-v:v*Number(back),0,dip,back?E((time-delay)/.8):0)
+====
+frame(animEnd,Number(was)+(Number(back)-Number(was))*v,0,dip,back?E((time-delay)/.8):0)
+>>>>
+<<<<
+let turn=E((t-11.45)/1.44),hand=E((t-12.9)/1.38)
+====
+let turn=p[6]?E((t-11.45)/1.44):0,hand=p[6]?E((t-12.9)/1.38):0
+>>>>
+<<<<
+s.start(0,offset,stage==='walk'?max(.1,animEnd-offset):1.85)
+====
+s.start(0,offset,stage==='walk'&&!calm.matches?max(.1,animEnd-offset):1.85)
+>>>>
+<<<<
+setTimeout(()=>{if(a.state!=='running')fail()},880)
+====
+let started=a.currentTime
+  setTimeout(()=>{if(ac===a&&(a.state!=='running'||a.currentTime<=started))fail()},880)
+>>>>
+<<<<
+let mime=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/webm;codecs=vp8,opus'].find(t=>window.MediaRecorder?.isTypeSupported?.(t))
+====
+let mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus'].find(t=>window.MediaRecorder?.isTypeSupported?.(t))
+>>>>
+<<<<
+let stream=canvas.captureStream(30),r,chunks=[],frame,done=false,full=false
+====
+let stream=canvas.captureStream(30),r,chunks=[],frame,done=false,full=false
+  let watchdog=setTimeout(()=>stop(false),(seconds+9)*1000)
+>>>>
+<<<<
+done=true;cancelAnimationFrame(frame)
+   try{if(r&&r.state!=='inactive')r.stop()}catch{}
+====
+done=true;clearTimeout(watchdog);cancelAnimationFrame(frame)
+   signal.removeEventListener('abort',cancel)
+   try{if(r&&r.state!=='inactive')r.stop()}catch{}
+>>>>
+<<<<
+signal.addEventListener('abort',()=>stop(false),{once:true})
+====
+signal.addEventListener('abort',cancel,{once:true})
+   if(signal.aborted)return cancel()
+>>>>
+<<<<
+function stop(ok){
+   if(done)return
+====
+function cancel(){stop(false)}
+  function stop(ok){
+   if(done)return
+>>>>
+<<<<
+for(let s of starts)button($('#suggest'),L(s),()=>{reset();$('#time').value=L(s)})
+====
+function suggestions(){
+ let k=$('#kind').selectedIndex,d=$('#suggest')
+ d.replaceChildren()
+ let list=k===0?starts:k===3?['straight away','when the garlic goes in.']:k===4?['straight away','just around the corner.']:starts.slice(0,2)
+ for(let s of list)button(d,L(s),()=>{reset();$('#time').value=L(s)})
+}
+$('#kind').onchange=suggestions
+>>>>
+<<<<
+$('#kind').selectedIndex=edit?current[1]:0
+====
+$('#kind').selectedIndex=edit?current[1]:0
+  suggestions()
+>>>>
+<<<<
+if(!good(s,n,i===4||manual&&i>0&&(i!==2||!strokes.length)))return fail(e,L('use 1 to {n} letters here.',{n}))
+====
+if(!good(s,n,i>=3||manual&&i>0&&(i!==2||!strokes.length)))return fail(e,L('use 1 to {n} letters here.',{n}))
+>>>>
+<<<<
+<label>when it gets good · 40 letters<input id="time" dir="auto" autocomplete="off"></label>
+====
+<label>when it gets good · optional · 40 letters<input id="time" dir="auto" autocomplete="off"></label>
+>>>>
+<<<<
+<label>for afterward · sealed · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off" aria-describedby="trust"></textarea></label>
+====
+<label>for afterward · optional · 60 letters<textarea id="secret" rows="2" dir="auto" autocomplete="off" aria-describedby="trust"></textarea></label>
+>>>>
+<<<<
+let alt=L('a sloth at a shop counter, under shelves full of stories.')
+====
+let alt=L(stage==='walk'?'the bell swings. a sloth in round glasses slowly looks up.':'a sloth at a shop counter, under shelves full of stories.')
+>>>>
+<<<<
+<p id="arrive" hidden="">he’s looking up. it takes a moment.</p>
+====
+<p id="arrive" role="status" aria-atomic="true" hidden="">he’s looking up. it takes a moment.</p>
+>>>>
+<<<<
+ ["i liked being thought of.", "pensaste en mí. gracias."],
+====
+ ["i liked being thought of.", "me gustó que pensaras en mí."],
+>>>>
+<<<<
+ ["why did nobody tell me.", "¿y nadie me dijo?"],
+====
+ ["why did nobody tell me.", "¿por qué nadie me lo dijo antes?"],
+>>>>
+<<<<
+ ["turn it over", "darle vuelta"],
+====
+ ["turn it over", "darle la vuelta"],
+>>>>
+<<<<
+ ["come in", "pasa"],
+ ["come in quietly", "sin sonido"],
+====
+ ["open with sound", "abrir con audio"],
+ ["read now · no sound", "leer sin sonido"],
+>>>>
+<<<<
+ ["the envelope is in the link. the seal works on trust.", "el sobre va en el enlace. lo sella la confianza."],
+====
+ ["anyone with the link can read the note. the seal works on trust.", "quien tenga el enlace puede leer la nota. el sello es de confianza."],
+>>>>
+<<<<
+ ["pick up to six", "elige hasta 6"],
+====
+ ["share up to six", "compartir hasta 6"],
+ ["back to the picks", "volver a la lista"],
+ ["review ({n})", "revisar ({n})"],
+ ["sealed note", "nota en sobre"],
+ ["six chosen. tap one to put it back.", "ya hay seis. toca una para quitarla."],
+ ["they’re on your shelf. open whichever one you like.", "ya están en tu lista. abre la que se te antoje."],
+>>>>
+<<<<
+ ["when it gets good · 40 letters", "cuándo se pone bueno · 40 letras"],
+ ["for afterward · sealed · 60 letters", "para después · en sobre · 60 letras"],
+====
+ ["when it gets good · optional · 40 letters", "cuándo se pone bueno · opcional · 40 letras"],
+ ["for afterward · optional · 60 letters", "para después · opcional · 60 letras"],
+ ["when the garlic goes in.", "cuando le pones el ajo."],
+ ["just around the corner.", "a la vuelta de la esquina."],
+ ["a little shorter for the link, please.", "un poco más corto para que quepa en el enlace."],
+>>>>
+<<<<
+ ["he’s looking up. it takes a moment.", "está levantando la vista. tarda un poco."],
+====
+ ["he’s looking up. it takes a moment.", "está levantando la vista. tarda un poco."],
+ ["the bell swings. a sloth in round glasses slowly looks up.", "se mueve la campanita. un perezoso con lentes redondos levanta la vista muy despacio."],
+>>>>
+<<<<
+ ["send or save", "envía/guarda"],
+====
+ ["send or save", "enviar o guardar"],
+>>>>

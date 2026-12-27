@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('awake','a town for whoever can’t sleep','A small dark town for somebody who can’t sleep. The windows that are lit belong to whoever is up at that hour, the baker, the nurse, the bus driver, the fox, and one more has a heart and a cord. Pull it and there’s a line from the person who sent it. They can put their own window in and send the town on, eight at the most. The people in the other windows are made up, nobody is watching the page, and the numbers to call stay on the screen for a night that’s too much. The lines are in the link and nowhere else',
+ 'A crescent moon over a row of dark houses with a few warm windows lit. In one of them somebody’s playing an accordion.',
+ {'':('awake','a little town at three in the morning, and a light you can turn on for somebody.'),'you/':('somebody left a light on','it’s the window with the cord. the baker’s up too.')})

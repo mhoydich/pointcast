@@ -1,0 +1,553 @@
+The invitation I made in Spanish opened in English. Keep the language through invitations, replies and keys.
+<<<<
+ url=v=>location.origin+'/helpmemove/you/#'+G.write(v),
+====
+ root=es?'/es':'',
+ url=v=>location.origin+root+'/helpmemove/you/#'+G.write(v),
+>>>>
+
+The organizer’s list lost its Spanish on reload, too.
+<<<<
+location.origin+'/helpmemove/#'
+====
+location.origin+root+'/helpmemove/#'
+>>>>
+
+Let someone keeping the list in Spanish accept a reply made in English, and vice versa.
+<<<<
+!/^\/helpmemove\/you\/?$/.test(u.pathname)
+====
+!/^\/(?:es\/)?helpmemove\/you\/?$/.test(u.pathname)
+>>>>
+
+Starting another move should keep the language.
+<<<<
+ try{history.pushState(null,'','/helpmemove/')}catch{location.href='/helpmemove/';return}
+====
+ let path=root+'/helpmemove/'
+ try{history.pushState(null,'',path)}catch{location.href=path;return}
+>>>>
+
+“code: 2468”, “depto. 4” and “C/ Sol 8” all get through the private-details check.
+<<<<
+ if(/\b(?:code|puerta|depto|apto|apt|suite|unit)\.?\s*#?\s*\d{2,}\b|^\p{Nd}{4,}$/u.test(x))return true
+====
+ if(/\b(?:code|door|puerta|depto|apto|apt|suite|unit|flat|dpto)\b[\s.:#-]*\p{Nd}|\bc\/\s*.{0,35}\p{Nd}|^\p{Nd}{4,}$/u.test(x))return true
+>>>>
+
+In both word lists, say which details to leave out before anyone starts typing. No expression can recognize every address.
+<<<<
+send the address separately, only to people you know. anyone with a link can read it.|manda la dirección por separado y solo a gente que conozcas. cualquiera con el enlace puede leerlo.
+====
+send the address separately, only to people you know. anyone with a link can read it.|manda la dirección por separado y solo a gente que conozcas. cualquiera con el enlace puede leerlo.
+no addresses, door codes or phone numbers here. anyone with the link can read it.|aquí no pongas direcciones, códigos de entrada ni teléfonos. cualquiera con el enlace puede leerlo.
+>>>>
+
+Make that the reminder above the fields.
+<<<<
+ privacy='send the address separately, only to people you know. anyone with a link can read it.',
+====
+ privacy='no addresses, door codes or phone numbers here. anyone with the link can read it.',
+>>>>
+
+Two Jos on separate phones taking opposite ends of Gladys sent byte-for-byte identical links. Give new replies a random tag and a revision number. Keep the old links readable.
+<<<<
+ return type==='r'&&v.length===6&&good(name,18)&&indexes(p,list.length)&&indexes(j,jobs.length)&&fits(v)
+====
+ return type==='r'&&(v.length===6||v.length===7&&ticket(v[6]))&&good(name,18)&&indexes(p,list.length)&&indexes(j,jobs.length)&&fits(v)
+}
+function ticket(t){
+ return Array.isArray(t)&&t.length===2&&typeof t[0]==='string'&&/^[a-f0-9]{24}$/.test(t[0])&&int(t[1],1,1e12)
+>>>>
+
+Keep the tag and counter locally for this move and name. A later change of mind can then arrive before the original offer. A different browser will still need a human decision.
+<<<<
+  let v=[1,'r',m,s,[...loads],[...help]]
+====
+  let v=[1,'r',m,s,combine([],loads),combine([],help)]
+  if(!demo){
+   let k='move.reply.'+m[1]+'.'+keyName(s),t=stored(k)
+   let next=ticket(t)&&t[1]<1e12?[t[0],t[1]+1]:[uid(),1]
+   v.push(next)
+   if(valid(v))store(k,next)
+  }
+>>>>
+
+Remember where the move started, even before the first friend answers. A reply to an older move must leave “my last list” alone.
+<<<<
+  visit([1,'d',v]);send(invitation())
+====
+  store('move.home.'+v[1],v);store('move.last',v)
+  visit([1,'d',v]);send(invitation())
+>>>>
+
+On the wrong phone I could add myself to a perfectly convincing second list. Offer to forward the original reply instead. This also catches a reply opened in WhatsApp when the list lives in Safari.
+<<<<
+ else{m=v[2];board(v[1]==='r'?v:null)}
+====
+ else{
+  m=v[2]
+  if(str(stored('move.home.'+m[1]))!==str(m)&&str(stored('move.last'))!==str(m)&&!readList().length){
+   screen('away',L('the moving list'))
+   details()
+   if(v[1]==='r'){
+    add(W,'p',iso(v[3])+' · '+summary(v),'card')
+    shareRow(()=>send(v),L('send reply'))
+   }
+   small(W,L('open the list in the browser where you made it. paste replies there.'))
+   animate({act:'home'})
+   return
+  }
+  board(v[1]==='r'?v:null)
+ }
+>>>>
+
+With storage full, opening another reply could restore the promise that the browser had saved the list. Keep the warning for as long as any of this move lives only in memory.
+<<<<
+  if(!pending)store('move.last',m)
+====
+  if([...memory.keys()].some(k=>k.startsWith(group())||k==='move.home.'+m[1]||k==='move.last'))local=false
+>>>>
+
+I named the second Jo “Jo S”. When Jo S backed out, the first Jo came off the door sheet. Follow the tag to the local label, recognize a combined offer and put an older reply aside.
+<<<<
+  let v=pending,p=div(W,'card'),old=members.find(a=>same(a,v))
+  add(p,'strong',iso(v[3]));add(p,'p',summary(v))
+  if(str(old)===str(v))small(p,L('already on the list.'))
+  else{
+====
+  let v=pending,p=div(W,'card'),t=v[6]
+  let match=t&&members.find(a=>a[6]?.[0]===t[0])
+  let old=match||members.find(a=>same(a,v))
+  if(match){v=v.slice();v[3]=match[3]}
+  add(p,'strong',iso(v[3]));add(p,'p',summary(v))
+  let included=match&&t[1]===match[6][1]&&coming(old)===coming(v)&&
+   [4,5].every(k=>v[k].every(i=>old[k].includes(i)))
+  if(match&&t[1]<match[6][1])small(p,L('a newer reply is already here.'))
+  else if(str(old)===str(v)||included)small(p,L('already on the list.'))
+  else{
+>>>>
+
+“I’ll bring coffee” might mean “instead of the refrigerator”. Keeping both commitments shouldn’t be the big red default.
+<<<<
+    small(p,L('same name. already here · {offer}',{offer:summary(old)}))
+    if(coming(v)&&coming(old))btn(p,L('combine offers'),()=>save(v),'go')
+    btn(p,L('replace that reply'),()=>save(v,true))
+====
+    small(p,L('same name. already here · {offer}',{offer:summary(old)}))
+    if(!match||match[6][1]===t[1])small(p,L('check who sent this and which reply they meant to keep.'))
+    btn(p,L('replace that reply'),()=>save(v,true))
+    if(coming(v)&&coming(old))btn(p,L('combine offers'),()=>save(v))
+>>>>
+
+A recognized duplicate or superseded reply could otherwise be added again under an initial.
+<<<<
+  if(old){
+    btn(p,L('different person'),()=>panel(L('different person'),()=>{
+====
+  if(old&&!match){
+    btn(p,L('different person'),()=>panel(L('different person'),()=>{
+>>>>
+
+Keep the tag when adding an initial. If Jo S writes from another phone, let the organizer find the existing Jo S and compare the two offers.
+<<<<
+      if(members.some(a=>keyName(a[3])===keyName(name)))return alertAt(e,L('choose a different name.'))
+      D.close();save([1,'r',m,name,v[4],v[5]])
+====
+      D.close()
+      let renamed=[...pending];renamed[3]=name
+      if(members.some(a=>same(a,renamed)))return board(renamed)
+      save(renamed)
+>>>>
+
+Keep the revision when combining offers. Check the finished record too, since a longer label or a combined offer can make it fail the next read.
+<<<<
+ if(old&&!replace&&coming(old)&&coming(v))v=[1,'r',m,old[3],combine(old[4],v[4]),combine(old[5],v[5])]
+====
+ if(old&&!replace&&coming(old)&&coming(v))v=[1,'r',m,old[3],combine(old[4],v[4]),combine(old[5],v[5]),...v.slice(6)]
+ if(!valid(v))return note(L('too much for one link. try shorter words.'))
+>>>>
+
+Below an unaccepted reply there was another “send it” that sent the group invitation. Give this screen one decision.
+<<<<
+  btn(p,L('back to list'),()=>sample?board():visit([1,'d',m],true),'plain')
+ }
+====
+  btn(p,L('back to list'),()=>sample?board():visit([1,'d',m],true),'plain')
+  door(P);return animateBoard(false,!coming(pending))
+ }
+>>>>
+
+In both word lists, give the dog and a later visit their own places without changing the numbers of the eight existing jobs.
+<<<<
+i’ll make the pizza run.|yo voy por la pizza.
+====
+i’ll make the pizza run.|yo voy por la pizza.
+i’ll mind the dog.|cuido al perro.
+i’ll come by another day.|paso otro día.
+>>>>
+
+Show those two choices and accept them in replies.
+<<<<
+jobs=series('i’ve got a truck.',8)
+====
+jobs=series('i’ve got a truck.',10)
+>>>>
+
+In both word lists, let “I can’t” be a complete answer. Let the key actually say thank you. Give the new decisions the same care in Spanish.
+<<<<
+i can’t, but i’ll visit when there’s a chair.|no puedo. iré de visita cuando haya silla.
+you can come in whenever you like.|puedes entrar cuando quieras.
+====
+i can’t this time.|esta vez no puedo.
+thank you. the bear cut you a key from the last box.|gracias. el oso te hizo una llave con la última caja.
+open the list in the browser where you made it. paste replies there.|abre la lista en el navegador donde la hiciste. pega ahí las respuestas.
+a newer reply is already here.|ya hay una respuesta más reciente.
+check who sent this and which reply they meant to keep.|confirma quién respondió y cuál es su respuesta final.
+the bear packed the tape. he needs it to close the box.|el oso guardó la cinta. la necesita para cerrar la caja.
+check first · {item}|por confirmar · {item}
+you can help without lifting. this list shows what was covered when the link was sent.|puedes ayudar sin cargar nada. la lista muestra lo que ya estaba cubierto al enviar el enlace.
+reply privately to the person moving. anyone with the link can read it.|responde en privado a quien se muda. cualquiera con el enlace puede leer tu respuesta.
+choose how to help or say you can’t. either is fine.|elige cómo ayudar o di que no puedes. las dos opciones están bien.
+>>>>
+
+Use the same answer on both phones and the same thank-you in large print.
+<<<<
+ regret='i can’t, but i’ll visit when there’s a chair.',
+ welcome='you can come in whenever you like.',
+====
+ regret='i can’t this time.',
+ welcome='thank you. the bear cut you a key from the last box.',
+>>>>
+
+On the third reading, give the bear a new problem.
+<<<<
+ screen('desk',L('the moving list'),L(story),top)
+====
+ screen('desk',L('the moving list'),L('the bear packed the tape. he needs it to close the box.'),top)
+>>>>
+
+In both word lists, “otra vez” sounds like replay. This button starts another move.
+<<<<
+new move|otra vez
+====
+new move|otra mudanza
+>>>>
+
+In both word lists, tell the person who copied a reply out of WhatsApp where to paste it.
+<<<<
+open a reply|abrir enlace
+====
+open a reply|pegar respuesta
+>>>>
+
+The group link shows what was covered when it was made. Two friends looking at it together cannot see each other choosing.
+<<<<
+ small(W,L('choose one or more. you can help without carrying anything.'))
+====
+ small(W,L('you can help without lifting. this list shows what was covered when the link was sent.'))
+>>>>
+
+Put the private-reply instruction before the first chance to send. The invitation went to the group. The answer needn’t.
+<<<<
+ if(!demo)small(A,L('send your link back to the person moving. anyone with it can read your name and offer.'))
+====
+ if(!demo){
+  let tip=small(W,L('reply privately to the person moving. anyone with the link can read it.'))
+  name.closest('label').before(tip)
+ }
+>>>>
+
+With only three items, “I can’t” was already 1,561 pixels down at 390. Put it immediately after the name.
+<<<<
+ },'wide')
+ function update(j=-1,start=false){
+====
+ },'wide')
+ mini.before(decline)
+ function update(j=-1,start=false){
+>>>>
+
+Let the nearby button send the answer in one tap, including the answer that asks for nothing.
+<<<<
+ btn(links,L('go to reply'),()=>go(H),'plain')
+====
+ btn(links,L(demo?'see my reply':'send reply'),()=>H.click(),'plain')
+>>>>
+
+Missing a choice sent me to “I’ve got a truck” marked invalid, with the error taking up a square in the grid. Put the message beside the first choice.
+<<<<
+  if(!no&&!loads.size&&!help.size)return alertAt(roles[0],L('choose an offer or the chair. both are welcome.'))
+====
+  if(!no&&!loads.size&&!help.size)return alertAt(decline,L('choose how to help or say you can’t. either is fine.'))
+>>>>
+
+After I chose a job, the truck was still marked invalid for a screen reader. Buttons never fire the input event that clears the error.
+<<<<
+ I.replaceChildren();B.value='';B.hidden=true;set('#error','')
+====
+ I.replaceChildren();B.value='';B.hidden=true;set('#error','')
+ for(let b of W.querySelectorAll('[aria-describedby="error"]')){
+  b.removeAttribute('aria-invalid');b.removeAttribute('aria-describedby')
+ }
+>>>>
+
+At 320 with text at 200%, the pinned miniature occupied 218 pixels of a 568-pixel screen. Give the reader the full width and let it scroll away.
+<<<<
+.mini canvas{width:55%;border-radius:9px}
+====
+.mini canvas{width:55%;border-radius:9px}
+@supports(container-type:inline-size){
+ #work{container-type:inline-size}
+ @container (max-width:17rem){
+  .mini canvas{display:none}
+  #work .mini{position:static}
+ }
+}
+>>>>
+
+When someone takes the first end, Gladys still has one end on the sidewalk.
+<<<<
+   if(!n||on)loaded.push(all[i])
+====
+   if(!n||on&&n===1)loaded.push(all[i])
+>>>>
+
+Only announce a trip into the truck when the item actually moved.
+<<<<
+  animate({act:start?'arrive':j>=0?'load':'pack',all,loaded,fly:all[j],name:validName&&loads.size?person:''})
+====
+  let lift=j>=0&&loaded.includes(all[j])
+  animate({act:start?'arrive':lift?'load':'pack',all,loaded,fly:lift?all[j]:undefined,name:lift&&validName?person:''})
+>>>>
+
+A later visit belongs on the organizer’s list without a moving-day checkbox or a preselected key.
+<<<<
+const coming=v=>v[4].length+v[5].length>0,
+====
+const coming=v=>v[4].length+v[5].length>0,
+ onDay=v=>v[4].length>0||v[5].some(j=>j!==9),
+>>>>
+
+Print only the people doing something that day, and give their entries a common container so the heading and remaining items can stay full width.
+<<<<
+ for(let v of members.filter(coming)){
+  let e=div(p,'entry');add(e,'strong',iso(v[3]))
+====
+ let crew=div(p,'crew')
+ for(let v of members.filter(onDay)){
+  let e=div(crew,'entry');add(e,'strong',iso(v[3]))
+>>>>
+
+With fourteen names, I got two checkboxes for one box on page one and the warning on page two. Put the warning and both names together. Leave a missing partner unchecked, too.
+<<<<
+   add(e,'p',line)
+  }
+  for(let j of v[5])add(e,'p',jobs[j])
+ }
+ let crossed=m[3].filter((x,i)=>holders(i).length>need(x))
+ if(crossed.length){add(p,'h2',L('offers crossed. check together who’ll take it.'));add(p,'p',crossed.map(x=>iso(title(x))).join(' · '))}
+====
+   if(names.length<need(item))add(e,'div',line)
+   else if(names.length>need(item))add(e,'div',L('check first · {item}',{item:line})+' · '+names.map(iso).join(' · '))
+   else add(e,'p',line)
+  }
+  for(let j of v[5])if(j!==9)add(e,'p',jobs[j])
+ }
+>>>>
+
+The two-person and fourteen-person test lists each fit on one A4 sheet this way, with the names still at 19 points.
+<<<<
+#paper .entry{clear:both;break-inside:avoid;border-bottom:0;border-top:1pt dashed #765c49;padding:9pt 0}
+====
+#paper .entry{clear:both;break-inside:avoid;border-bottom:0;border-top:1pt dashed #765c49;padding:7pt 0}
+#paper .crew{clear:both;columns:2;column-gap:18pt}
+#paper .entry strong{display:block;break-after:avoid}
+#paper .entry div{font-size:14pt}
+#paper .entry p,#paper .entry div{break-inside:avoid}
+>>>>
+
+Include the same cautions in the large-print reading of the door sheet.
+<<<<
+P.querySelectorAll('h1,h2,p,strong')
+====
+P.querySelectorAll('h1,h2,p,strong,.entry>div')
+>>>>
+
+Changes from another tab are skipped while large print is open. Catch up on closing it and take a fresh copy before printing.
+<<<<
+D.onclose=sync
+====
+D.onclose=sync
+document.addEventListener('close',e=>{if(e.target.id==='bigger')sync()},true)
+addEventListener('beforeprint',()=>{
+ if(mode==='desk'){
+  let prior=members
+  members=readList();P.replaceChildren();door(P);members=prior
+ }
+})
+>>>>
+
+Don’t announce that everything fits while two people still think they have the same box. Open the names when there’s something to settle.
+<<<<
+ add(W,'h2',L(left.length?'still on the sidewalk':'everything fits. eventually.'))
+ if(left.length)add(W,'p',left.join('\n'))
+ let has=members.filter(coming)
+ if(has.length){
+  let d=add(W,'details');add(d,'summary',L('names on the tags'))
+====
+ let crossed=m[3].some((x,i)=>holders(i).length>need(x))
+ if(crossed)add(W,'h2',L('offers crossed. check together who’ll take it.'))
+ if(left.length||!crossed)add(W,'h2',L(left.length?'still on the sidewalk':'everything fits. eventually.'))
+ if(left.length)add(W,'p',left.join('\n'))
+ if(members.some(v=>v[4].length)){
+  let d=add(W,'details');d.open=crossed;add(d,'summary',L('names on the tags'))
+>>>>
+
+Start the thank-you list with the same people as the door sheet. Someone who came another day can still be added.
+<<<<
+let names=members.filter(coming).map
+====
+let names=members.filter(onDay).map
+>>>>
+
+In both word lists, make it a paper key before and after the recipient taps their name. The last box is doing one more job.
+<<<<
+a brass key on a string · {name}|una llave de latón en un cordel · {name}
+====
+a paper key on a string · {name}|una llave de papel en un cordel · {name}
+a paper key on a string|una llave de papel en un cordel
+just this key|solo esta
+>>>>
+
+Give a blind recipient the same key.
+<<<<
+  obj.act==='key'?(obj.name?'a brass key on a string · {name}':'a brass key on a string'):obj.act==='hat'?'the walrus takes off his hat.':
+====
+  obj.act==='key'?(obj.name?'a paper key on a string · {name}':'a paper key on a string'):obj.act==='hat'?'the walrus takes off his hat.':
+>>>>
+
+With fourteen people, thanking one friend privately took thirteen deselections. Give each person a one-name link without disturbing the group selection.
+<<<<
+  names.forEach(name=>{
+   let b=btn(grid,name,()=>{
+    chosen.has(name)?chosen.delete(name):chosen.add(name)
+    pressed(b,chosen.has(name));clear();update()
+   })
+   b.dir='auto';pressed(b,chosen.has(name))
+  })
+====
+  names.forEach(name=>{
+   let cell=div(grid)
+   let b=btn(cell,name,()=>{
+    chosen.has(name)?chosen.delete(name):chosen.add(name)
+    pressed(b,chosen.has(name));clear();update()
+   })
+   b.dir='auto';pressed(b,chosen.has(name))
+   let single=btn(cell,L('just this key'),()=>{
+    clear();send([1,'k',[name]])
+   },'plain')
+   single.setAttribute('aria-label',L('just this key')+' · '+iso(name))
+  })
+>>>>
+
+Keep the private send button directly under its name and give both a full thumb target.
+<<<<
+.roles button{padding:12px 21px}
+====
+.roles button{padding:12px 21px}
+.roles>div button{width:100%}
+>>>>
+
+In both word lists, the Spanish for the kettle lost the reason to put it by the door.
+<<<<
+first in, first out.|entra y sale antes.
+====
+first in, first out.|entra primero. sale primero.
+>>>>
+
+In both word lists, let the second miscellaneous box finish the first box’s joke.
+<<<<
+the label is accurate.|dice la verdad.
+also accurate.|también.
+====
+the label is accurate.|la etiqueta dice la verdad.
+also accurate.|esta tampoco miente.
+>>>>
+
+In both word lists, “face inward” is about protecting the picture.
+<<<<
+face inward.|hacia atrás.
+====
+face inward.|la imagen hacia dentro.
+>>>>
+
+In both word lists, packing the boxes is a different offer from assembling them.
+<<<<
+i’ll pack the boxes.|armo las cajas.
+====
+i’ll pack the boxes.|yo empaco las cosas.
+>>>>
+
+In both word lists, the Spanish for “try saturday’s move” sounds like the name of a test. Make it an invitation to play.
+<<<<
+try saturday’s move|prueba del sábado
+====
+try saturday’s move|ensaya conmigo
+>>>>
+
+Refit the paste dialog when an error makes it taller with the keyboard still open. The visual viewport itself needn’t have changed.
+<<<<
+G.fit(D);$('#close').onclick=()=>D.close()
+====
+G.fit(D);$('#close').onclick=()=>D.close()
+if(window.ResizeObserver)new ResizeObserver(()=>{
+ if(D.open)D.dispatchEvent(new Event('focusin'))
+}).observe(D)
+>>>>
+
+The one-second check catches a band that never starts. A later suspension can still leave “stop sound” on a silent page.
+<<<<
+  ctx.onstatechange=()=>{if(['interrupted','closed'].includes(ctx.state))fail()}
+====
+  let running=ctx.state==='running'
+  ctx.onstatechange=()=>{
+   if(ctx.state==='running')running=true
+   else if(running||ctx.state==='interrupted'||ctx.state==='closed')fail()
+  }
+>>>>
+
+Keep the two stops in order when the first is Arabic. Folding the whole route in the film can separate a directional isolate from its closing mark.
+<<<<
+   lines(iso(from)+' → '+iso(to),320,714,546,92,34)
+====
+   lines(from,172,714,252,92,34)
+   text('→',320,714,31,36)
+   lines(to,468,714,252,92,34)
+>>>>
+
+Large print needs the same fixed direction for the route.
+<<<<
+when,from+' → '+to,food
+====
+when,iso(from)+' → '+iso(to),food
+>>>>
+
+Changing the motion preference should stop a thumbnail already turning, too.
+<<<<
+calm.onchange=()=>{model.finished=true;wake()}
+====
+calm.onchange=()=>{
+ if(calm.matches)for(let a of W.getAnimations?.({subtree:true})||[])a.cancel()
+ if(model)model.finished=true
+ wake()
+}
+>>>>
+
+A broken link promises an example. Open the practice move so the reader can actually try it.
+<<<<
+ if(!v)home(!first)
+====
+ if(!v&&$('#bad').textContent)guest(example,example[3].map(()=>0),true)
+ else if(!v)home(!first)
+>>>>

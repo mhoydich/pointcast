@@ -1,0 +1,707 @@
+Sending from the Spanish page dropped /es/ and landed my next spectator in English.
+<<<<
+ link=x=>location.origin+'/snailrace/you/#'+G.write(x),
+====
+ racePath=(es?'/es':'')+'/snailrace/',
+ link=x=>location.origin+racePath+'you/#'+G.write(x),
+>>>>
+
+“New race” also drops the language. If the in-app browser refuses pushState, reloading the old hash just reopens the old race.
+<<<<
+ try{history.pushState(null,'','/snailrace/'+location.search)}catch{}
+====
+ try{history.pushState(null,'',racePath+location.search)}
+ catch{location.assign(racePath+location.search);return}
+>>>>
+
+I got three different skies for the same race at the same instant. Give the garden one clock and leave the appointment times on each spectator’s phone.
+<<<<
+ light=t=>{let d=new Date(t);return d.getHours()+d.getMinutes()/60},
+====
+ light=t=>{let d=new Date(t);return d.getHours()+d.getMinutes()/60},
+ gardenHour=(r,s)=>(r.base+s.j)%1440/60,
+>>>>
+
+Use that clock for the lineup, the live path, the close-up and the podium, including the instant the phone wakes.
+<<<<
+ let g=C.getContext('2d'),time=Date.now(),hour=light(time),alt=L('six snails on a garden path'),caption=''
+====
+ let g=C.getContext('2d'),time=Date.now(),hour=r?gardenHour(r,state(r,time-r.start)):light(time),
+ alt=L('six snails on a garden path'),caption=''
+>>>>
+
+A saved picture should show the light the spectator just saw.
+<<<<
+  track(v,r,s,light(time),0,false)
+====
+  track(v,r,s,gardenHour(r,s),0,false)
+>>>>
+
+The film always opens at six, so Compass can turn around in broad daylight and the night shift can start at noon.
+<<<<
+ let r=filmCourse,u=K(t/9.3),s=instant(r,round(u*last)),h=(6+72*u)%24
+====
+ let r=filmCourse,u=K(t/9.3),s=instant(r,round(u*last)),h=gardenHour(r,s)
+>>>>
+
+The last cut jumps to nine in the morning even when the lettuce was awarded at night.
+<<<<
+   else{celebration(r,s,9);caption=L('all six at the garden bar.')}
+====
+   else{celebration(r,s,h);caption=L('all six at the garden bar.')}
+>>>>
+
+For races starting at 10:01 p.m. or 12:01 p.m., Compass recovers the entire 1.8 cm detour in one garden minute. Measure the next two targets from the actual turning point.
+<<<<
+   goals[2]=(480-turn)*36;goals[3]=(1080-turn)*36
+====
+   goals[2]=-1800+(480-turn)*36;goals[3]=-1800+(1080-turn)*36
+>>>>
+
+Turning flips Compass across the line by a whole body length. Keep the body in its lane behind the start, facing the wrong way.
+<<<<
+  let center=x-(s.act[i]===6?-82:82)*z
+====
+  let center=x-82*z
+>>>>
+
+Keep the name beside Compass instead of leaving a snail-sized hole after the turn fix.
+<<<<
+  let right=x<(film?420:380),tag=right?x+(s.act[i]===6?177:90):x-169
+====
+  let right=x<(film?420:380),tag=right?x+90:x-169
+>>>>
+
+Reclaim the space reserved for Compass’s tail in the film so the names stay beside the shell.
+<<<<
+   let a=lists[i],off=s.act[i]===6?111:0,room=right?693-x-off:x-130
+   let gap=min(191,(room-10)/2),anchor=right?x+off+gap+6:x-112-gap
+====
+   let a=lists[i],room=right?693-x:x-130
+   let gap=min(191,(room-10)/2),anchor=right?x+gap+6:x-112-gap
+>>>>
+
+The first backward centimeter reads as zero. Count complete millimeters behind the line so Compass can be caught in the act.
+<<<<
+const distance=n=>L('{n} cm',{n:Math.trunc(n/1000)}),
+====
+const distance=n=>n<=-100?L('{n} mm',{n:Math.trunc(n/100)}):L('{n} cm',{n:Math.trunc(n/1000)}),
+>>>>
+
+An old finish marked only “Tuesday” looks like the next one. Include the calendar date in both languages.
+<<<<
+ dateTime=t=>new Date(t).toLocaleDateString(locale,{weekday:'long'})+', '+faceTime(t),
+====
+ dateTime=t=>new Date(t).toLocaleString(locale,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}),
+>>>>
+
+“Day 3 · one hour” looks like a broken clock. Label garden time, the wait before the start and the paused replay in both languages.
+<<<<
+ ["day {n}", "día {n}"],
+====
+ ["garden day {n}", "día {n} del jardín"],
+ ["resume", "seguir"],
+ ["the snails are still on their way to the start.", "los caracoles van camino a la salida."],
+>>>>
+
+Keep the translation sheet consistent with the script for “day {n}”.
+<<<<
+day {n}|día {n}
+====
+garden day {n}|día {n} del jardín
+resume|seguir
+the snails are still on their way to the start.|los caracoles van camino a la salida.
+>>>>
+
+Label the garden days consistently. In the one-hour race, an hour of rain can go by in 50 seconds.
+<<<<
+ dayLabel=s=>L('day {n}',{n:min(3,1+floor(s.j/1440))})
+====
+ dayLabel=s=>L('garden day {n}',{n:min(3,1+floor(s.j/1440))})
+>>>>
+
+A phone a little behind the starter’s clock says “they’re off!” directly below a future start time.
+<<<<
+    report(r,s,serial).forEach((line,i)=>set('#call'+i,line))
+    standings(s);alt=L('a mole and a crow in a flowerpot above six snails.')+' '+$('#call1').textContent
+====
+    let calls=time<r.start?[L('the snails are still on their way to the start.'),L('level at the front.'),L(watch[0])]:report(r,s,serial)
+    calls.forEach((line,i)=>set('#call'+i,line))
+    standings(s);alt=L('a mole and a crow in a flowerpot above six snails.')+' '+$('#call1').textContent
+>>>>
+
+A second visit during a big moment replaces the actual news with a random aside. Let the crow vary the color commentary instead.
+<<<<
+ if(n%2)first=aside
+ let can=s.x.findIndex(d=>d>=137000&&d<=148000)
+====
+ let can=s.x.findIndex(d=>d>=137000&&d<=148000)
+>>>>
+
+A spectator reopening the link in the first two minutes deserves the starting call too.
+<<<<
+ let aside=first
+ if(j<2&&n===0)first=L('they’re off! i can still see all six!')
+====
+ if(j<2)first=L('they’re off! i can still see all six!')
+>>>>
+
+At 320 pixels and 200% text, Gladys becomes “Glad / ys” and Siesta loses the last letter to its own line. Let whole names determine the column count.
+<<<<
+.rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+====
+.rack{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(4.95em,31%)),1fr));gap:6px}
+>>>>
+
+In landscape at 200%, the pinned left column was 467 pixels tall on a 390-pixel screen. Let the clock scroll into view.
+<<<<
+ #stage{position:sticky;top:4px}
+====
+ @media(min-height:32em){#stage{position:sticky;top:max(4px,env(safe-area-inset-top))}}
+>>>>
+
+The error scrolls separately from the field. Keep both together above a short keyboard, including after it opens.
+<<<<
+   who.focus();requestAnimationFrame(()=>error.scrollIntoView({block:'nearest'}));return
+====
+   let field=who
+   function reveal(){
+    if(field.isConnected&&document.activeElement===field)field.scrollIntoView({block:'center'})
+   }
+   field.focus();requestAnimationFrame(reveal)
+   let viewport=window.visualViewport
+   viewport?.addEventListener('resize',reveal,{once:true})
+   field.addEventListener('blur',()=>viewport?.removeEventListener('resize',reveal),{once:true})
+   return
+>>>>
+
+A thumb lifted just below the canvas can still select the bottom row. Reject releases outside the picture instead of clamping them to a snail.
+<<<<
+  if(y>210)pick(min(2,max(0,floor(x/240)))+(y>463?3:0))
+====
+  if(x>=0&&x<720&&y>210&&y<700)pick(floor(x/240)+(y>463?3:0))
+>>>>
+
+Use the same left and right edges when opening a lane. A sideways slip should leave the path alone.
+<<<<
+  if(y>=250&&y<682){inspect=floor((y-250)/72);page('close')}
+====
+  if(e.clientX>=b.left&&e.clientX<b.right&&y>=250&&y<682){inspect=floor((y-250)/72);page('close')}
+>>>>
+
+When storage allowed reads but refused a write, reopening the first link erased my new pick. Merge the saved rows with the ones still in this tab and keep the local ticket.
+<<<<
+   if(valid([...v.slice(0,3),rows])&&int(n,1e9))book=[rows,int(id,13*4294967296)?id:null,n]
+====
+   if(valid([...v.slice(0,3),rows])&&int(n,1e9)){
+    let saved=rows.some(a=>a[0]===id)?id:null
+    let ticket=volatile?(book?.[1]??saved):(saved??book?.[1])
+    book=book?[merge(book[0],rows),ticket,max(book[2],n)]:[rows,saved,n]
+   }
+>>>>
+
+A full browser can also have an overfull race. Keep both warnings, and tell somebody explicitly if their own ticket fell outside the twelve.
+<<<<
+ if(volatile)msg='this browser may forget your pick. keep the newest link.'
+ if(msg)set('#notice',L(msg))
+====
+ let notices=[]
+ if(overflow&&me!=null&&!yours())notices.push(L('your pick is still in the other link. this list has room for twelve.'))
+ else if(msg)notices.push(L(msg))
+ if(volatile)notices.push(L('this browser may forget your pick. keep the newest link.'))
+ if(notices.length)set('#notice',notices.join(' '))
+>>>>
+
+Ticket order settles a tie between two full lists. Explain where the other pick went without blaming the person who opened both links.
+<<<<
+ ["twelve places. a crossed link had more. check the names.", "caben doce. al juntar los enlaces sobraron nombres. revisa la lista."],
+====
+ ["twelve places. a crossed link had more. check the names.", "al juntar las listas pasamos de doce. revisa qué nombres quedaron."],
+ ["your pick is still in the other link. this list has room for twelve.", "tu caracol sigue en el otro enlace. aquí ya hay doce nombres."],
+>>>>
+
+Keep the translation sheet consistent with the script for “twelve places. a crossed link had more. check the names”.
+<<<<
+twelve places. a crossed link had more. check the names.|caben doce. al juntar los enlaces sobraron nombres. revisa la lista.
+====
+twelve places. a crossed link had more. check the names.|al juntar las listas pasamos de doce. revisa qué nombres quedaron.
+your pick is still in the other link. this list has room for twelve.|tu caracol sigue en el otro enlace. aquí ya hay doce nombres.
+>>>>
+
+A joined list can change under an open share sheet. Remember the previous ticket before checking the shared list.
+<<<<
+ let [rows,me,n]=readBook(),old=v[3],both=merge(rows,old)
+====
+ let previous=own,[rows,me,n]=readBook(),old=v[3],both=merge(rows,old)
+>>>>
+
+Refresh the pick and the join button when another tab has claimed a ticket already on the list.
+<<<<
+ return JSON.stringify(old)!==JSON.stringify(both)
+====
+ return previous!==own||JSON.stringify(old)!==JSON.stringify(both)
+>>>>
+
+Keep the cheering list open when another name arrives or the phone wakes. Return focus if the reader was on its summary.
+<<<<
+ group.replaceChildren()
+ if(!ended()&&!yours()&&v[3].length<12){
+====
+ let open=group.querySelector('details')?.open,focused=group.querySelector('summary')===document.activeElement
+ group.replaceChildren()
+ if(!ended()&&!yours()&&v[3].length<12){
+>>>>
+
+Restore the disclosure after rebuilding the list, including when the last place has just gone.
+<<<<
+ add(d,'summary',L('cheering · {n} of 12',{n:v[3].length}))
+====
+ d.open=!!open
+ let summary=add(d,'summary',L('cheering · {n} of 12',{n:v[3].length}))
+ if(focused)summary.focus({preventScroll:true})
+>>>>
+
+Put the invitation to send the new link outside the collapsed list. Otherwise the next person can pick a snail and wait forever for the group to see it.
+<<<<
+ add(d,'p',L('open both links here, then pass this one on.'),'aside')
+====
+ if(!ended()&&yours())add(group,'p',L('send the new link so everyone can see your pick.'),'aside')
+ add(d,'p',L('if two links crossed, open both in this browser. then tap “send it”.'),'aside')
+>>>>
+
+Tell people how to carry their picks back to the chat and how to reunite two branches.
+<<<<
+ ["open both links here, then pass this one on.", "abre aquí los dos enlaces y luego comparte este."],
+====
+ ["send the new link so everyone can see your pick.", "envía el nuevo enlace para que vean tu elección."],
+ ["if two links crossed, open both in this browser. then tap “send it”.", "si se cruzaron dos enlaces, abre los dos en este navegador y toca «enviar»."],
+>>>>
+
+Keep the translation sheet consistent with the script for “open both links here, then pass this one on”.
+<<<<
+open both links here, then pass this one on.|abre aquí los dos enlaces y luego comparte este.
+====
+send the new link so everyone can see your pick.|envía el nuevo enlace para que vean tu elección.
+if two links crossed, open both in this browser. then tap “send it”.|si se cruzaron dos enlaces, abre los dos en este navegador y toca «enviar».
+>>>>
+
+Turning sound off discarded the ready PNG and the copy controls but left “picture ready” on screen. Invalidate only the movie. Turning sound on during the replay should rejoin the music.
+<<<<
+ if(muted)hush();else chime()
+ clear()
+====
+ if(muted)hush()
+ else if(mode==='replay'){
+  if(!$('#resume'))chime(max(.001,playTime))
+ }else chime()
+ file=prepared=null;F.textContent=L('as a video')
+ if(I.textContent===L('silent video'))I.replaceChildren()
+>>>>
+
+Sound can stop after the first second, once the startup check has passed. Offer the same retry after a call as after a failed start.
+<<<<
+  a.onstatechange=()=>{if(a.state==='interrupted'||a.state==='closed')fail()}
+====
+  a.onstatechange=()=>{if(a.state==='interrupted'||a.state==='closed'||a.state==='suspended'&&a.currentTime>0)fail()}
+>>>>
+
+After a simulated lock the replay continued in silence with “sound on”. Save the last displayed frame and restart the score from it on a fresh tap.
+<<<<
+G.nap(()=>{away=true;stop();job?.abort()},gap=>{
+====
+G.nap(()=>{
+ away=true;stop();job?.abort()
+ if(mode==='replay'&&!$('#resume')){
+  let controls=W.querySelector('.row')
+  let resume=button(controls,'resume',b=>{
+   b.remove();mark=now()
+   chime(max(.001,playTime));draw()
+   $('#title').focus({preventScroll:true});C.scrollIntoView({block:'nearest'})
+  },'go')
+  resume.id='resume';controls.prepend(resume)
+ }
+},gap=>{
+>>>>
+
+Keep the pause through font loads and motion changes. For reduced motion use five deliberate stills, including the photo and the ceremony. Match the caption to ties and the final picture.
+<<<<
+   playTime+=max(0,now()-mark);mark=now()
+   if(playTime>=seconds)return page('podium',false)
+   film(g,playTime,v)
+   let frame=instant(r,round(last*K(playTime/9.3)))
+   alt=frame.done?result(frame):dayLabel(frame)+' · '+L('{name} in front',{name:names[frame.lead]})
+   caption=alt
+   if(calm.matches)timer=setTimeout(draw,playTime>=9?800:1500)
+   else raf=requestAnimationFrame(draw)
+====
+   let paused=!!$('#resume'),tick=now()
+   if(!paused)playTime+=max(0,tick-mark)
+   mark=tick
+   if(playTime>=seconds)return page('podium',false)
+   let cuts=[0,3,6,9.3,10.85,seconds],next=cuts.findIndex(t=>t>playTime)
+   let t=calm.matches?cuts[next-1]:playTime
+   film(g,t,v)
+   let frame=instant(r,round(last*K(t/9.3)))
+   caption=t>=10.85?L('all six at the garden bar.'):t>=9.3?result(frame):
+    dayLabel(frame)+' · '+(frame.gap?L('{name} in front',{name:names[frame.lead]}):L('level at the front.'))
+   alt=caption
+   if(!paused){
+    if(calm.matches)timer=setTimeout(draw,max(16,ceil((cuts[next]-playTime)*1000)))
+    else raf=requestAnimationFrame(draw)
+   }
+>>>>
+
+Focus the heading that changed. At 200% text the bottom of the replay was off screen, so bring the picture into view when it starts.
+<<<<
+ if(focus){$('h1').focus({preventScroll:true});window.scrollTo(0,0)}
+ draw()
+====
+ draw()
+ if(focus){
+  $('#title').focus({preventScroll:true});window.scrollTo(0,0)
+  if(next==='replay')C.scrollIntoView({block:'nearest'})
+ }
+>>>>
+
+A screen reader needs the winner and margin when the line is crossed, even if the phone slept through it. Give the result a quiet place of its own, separate from the moving clock.
+<<<<
+<p id="notice" role="status" aria-atomic="true"></p>
+====
+<p id="notice" role="status" aria-atomic="true"></p>
+<p id="arrival" role="status" aria-atomic="true"></p>
+>>>>
+
+The result is already visible in the booth. Keep its announcement available to assistive technology without printing it twice.
+<<<<
+p[role]:empty,#status:empty{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;margin:0!important}
+====
+p[role]:empty,#status:empty,#arrival{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;margin:0!important}
+>>>>
+
+Announce a finish once. When the replay replaces its own buttons, move focus to the ceremony only if the reader was still in the replay.
+<<<<
+ set('#title',L(title))
+====
+ set('#title',L(title))
+ if(next==='finish')set('#arrival',result(current()))
+ else if(!over())set('#arrival','')
+ if(next==='podium'&&!focus&&document.activeElement===document.body)$('#title').focus({preventScroll:true})
+>>>>
+
+The magnifier is a switch. Expose its position whether the spectator taps the glass or uses the button.
+<<<<
+   C.onclick=()=>{zoom=!zoom;draw()}
+   button(a,'magnifying glass',C.onclick)
+====
+   let glass=button(a,'magnifying glass',()=>C.onclick())
+   glass.setAttribute('aria-pressed',String(zoom))
+   C.onclick=()=>{if(job||away)return;zoom=!zoom;glass.setAttribute('aria-pressed',String(zoom));draw()}
+>>>>
+
+A blind spectator gets the margin but never learns who came second. Name both snails in the same order as the photo.
+<<<<
+   alt=L(mode==='finish'?'two snails at the line under a magnifying glass.':'a lettuce on the podium. all six at the bar.')+' '+result(s)
+====
+   let second=all.slice().sort((a,b)=>s.x[b]-s.x[a])[1]
+   alt=mode==='finish'?L('{first} just ahead of {second} under the magnifying glass.',{first:names[s.lead],second:names[second]}):L('a lettuce on the podium. all six at the bar.')
+   alt+=' '+result(s)
+>>>>
+
+Give the photo the same two named finishers in Spanish.
+<<<<
+ ["two snails at the line under a magnifying glass.", "dos caracoles en la meta bajo una lupa."],
+====
+ ["{first} just ahead of {second} under the magnifying glass.", "bajo la lupa, {first} apenas por delante de {second}."],
+>>>>
+
+Keep the translation sheet consistent with the script for “two snails at the line under a magnifying glass”.
+<<<<
+two snails at the line under a magnifying glass.|dos caracoles en la meta bajo una lupa.
+====
+{first} just ahead of {second} under the magnifying glass.|bajo la lupa, {first} apenas por delante de {second}.
+>>>>
+
+An update to the cheering list used to throw away a finished picture. Only a change of view should retire it and its message.
+<<<<
+ file=prepared=picture=null;if($("#snap"))set("#snap",L("garden picture"));I.replaceChildren();B.value='';B.hidden=true;F.textContent=L('as a video')
+====
+ file=prepared=null;I.replaceChildren();B.value='';B.hidden=true;F.textContent=L('as a video')
+>>>>
+
+Keep picture feedback beside its button. It now disappears with that view and cannot overwrite a storage warning.
+<<<<
+ more('garden picture',snapshot).id="snap"
+====
+ more('garden picture',snapshot).id="snap"
+ let feedback=add($('#extra'),'p');feedback.id='photoStatus';feedback.setAttribute('role','status')
+>>>>
+
+Release the old file when leaving the path so a new “garden picture” tap really takes a new picture.
+<<<<
+ stop();clear();mode=next;C.onclick=null
+====
+ stop();clear();picture=null;mode=next;C.onclick=null
+>>>>
+
+Recover the button if the in-app browser cannot make a PNG or File, and release the large canvas even if the spectator has moved on.
+<<<<
+function snapshot(b){
+ if(picture){
+  let f=picture;picture=null;b.textContent=L('garden picture');set('#notice','')
+  return save(f,true)
+ }
+ if(ended())return draw()
+ let time=Date.now(),a=still(v,r,state(r,time-r.start),time)
+ b.disabled=true
+ a.toBlob(blob=>{
+  if(!b.isConnected)return
+  b.disabled=false
+  if(!blob)return set('#notice',L('no picture this time. try the link.'))
+  picture=new File([blob],L('garden.png'),{type:'image/png'})
+  b.textContent=L('save picture')
+  set('#notice',L('picture ready · {time}',{time:faceTime(time)}))
+ },'image/png')
+}
+====
+async function snapshot(b){
+ if(picture){
+  let f=picture;picture=null;b.textContent=L('garden picture');set('#photoStatus','')
+  return save(f,true)
+ }
+ if(ended())return draw()
+ let time=Date.now(),a
+ b.disabled=true
+ try{
+  a=still(v,r,state(r,time-r.start),time)
+  let blob=await new Promise(resolve=>a.toBlob(resolve,'image/png'))
+  if(!b.isConnected)return
+  if(!blob)throw 0
+  picture=new File([blob],L('garden.png'),{type:'image/png'})
+  b.textContent=L('save picture')
+  set('#photoStatus',L('picture ready · {time}',{time:faceTime(time)}))
+ }catch{if(b.isConnected)set('#photoStatus',L('no picture this time. try the link.'))}
+ finally{if(a)a.width=a.height=1;b.disabled=false}
+}
+>>>>
+
+On wake, collect() creates a new array even for the same race. Check the race and the current view so a failed share can still download the image.
+<<<<
+ if((photo?origin!==v:f!==file)||away)return
+====
+ if((photo?!v||key(origin)!==key(v)||mode!=='live':f!==file)||away)return
+>>>>
+
+Duvet can sleep through 161 of the 180 minutes of the night shift, then cover 1.339 cm in a minute. Keep the naps outside that short leg and keep the full hour at 190 cm.
+<<<<
+   if(i===4&&(j%690>528||j>=3480&&j<3540))state=2
+====
+   if(i===4&&j%690>528&&(j<a||j>=b))state=2
+>>>>
+
+Show the time now and date the finish. Repeating today’s full date twice left “meta” stranded on a line of its own.
+<<<<
+   caption=dateTime(time)+' · '+L('finish {time}',{time:dateTime(end)})
+====
+   caption=faceTime(time)+' · '+L('finish {time}',{time:dateTime(end)})
+>>>>
+
+The short races need one line of explanation before the start. Otherwise Gladys can finish her “first hour” while the kettle is still on.
+<<<<
+   hint.textContent=L(i?'an indecent pace. i’ve only just sat down.':'2 meters 40. damp in places.')
+====
+   hint.textContent=L(i?'three garden days by the fast clock. same 2 meters 40.':'2 meters 40. damp in places.')
+>>>>
+
+Keep the joke for the crow. “Apenas” and “me acabo de” were doing the same work.
+<<<<
+ ["an indecent pace. i’ve only just sat down.", "qué manera de correr. apenas me acabo de sentar."],
+====
+ ["an indecent pace. i’ve only just sat down.", "¡qué prisa! apenas me senté."],
+ ["three garden days by the fast clock. same 2 meters 40.", "aceleramos el reloj del jardín. tres días, los mismos 2 metros 40."],
+>>>>
+
+Keep the translation sheet consistent with the script for “an indecent pace. i’ve only just sat down”.
+<<<<
+an indecent pace. i’ve only just sat down.|qué manera de correr. apenas me acabo de sentar.
+====
+an indecent pace. i’ve only just sat down.|¡qué prisa! apenas me senté.
+three garden days by the fast clock. same 2 meters 40.|aceleramos el reloj del jardín. tres días, los mismos 2 metros 40.
+>>>>
+
+“Otra más” sounds like another try in the current race. This button leaves it and starts a new one.
+<<<<
+ ["new race", "otra más"],
+====
+ ["new race", "otra carrera"],
+>>>>
+
+Keep the translation sheet consistent with the script for “new race”.
+<<<<
+new race|otra más
+====
+new race|otra carrera
+>>>>
+
+“Porras” can count cheers or mean a bet. The number here counts people in the stands.
+<<<<
+ ["cheering · {n} of 12", "porras · {n} de 12"],
+====
+ ["cheering · {n} of 12", "público · {n} de 12"],
+>>>>
+
+Keep the translation sheet consistent with the script for “cheering · {n} of 12”.
+<<<<
+cheering · {n} of 12|porras · {n} de 12
+====
+cheering · {n} of 12|público · {n} de 12
+>>>>
+
+A reader navigating by button names needs to know what “elige uno” refers to.
+<<<<
+ ["pick a snail", "elige uno"],
+====
+ ["pick a snail", "elige un caracol"],
+>>>>
+
+Keep the translation sheet consistent with the script for “pick a snail”.
+<<<<
+pick a snail|elige uno
+====
+pick a snail|elige un caracol
+>>>>
+
+The quietest spectator in the garden lost the punch line. Let the Spanish mole discover it too.
+<<<<
+ ["a small stone turned out to be a very quiet spectator!", "¡una piedrita resultó ser parte del público!"],
+====
+ ["a small stone turned out to be a very quiet spectator!", "¡la piedrita era del público! no dijo ni pío."],
+>>>>
+
+Keep the translation sheet consistent with the script for “a small stone turned out to be a very quiet spectator”.
+<<<<
+a small stone turned out to be a very quiet spectator!|¡una piedrita resultó ser parte del público!
+====
+a small stone turned out to be a very quiet spectator!|¡la piedrita era del público! no dijo ni pío.
+>>>>
+
+“Regadera” can also mean a shower in Mexico. Mentioning the handle first puts us in the garden.
+<<<<
+ ["the watering can has a good view. try the handle.", "desde la regadera se ve bien. prueba desde el asa."],
+====
+ ["the watering can has a good view. try the handle.", "desde el asa de la regadera se ve toda la carrera."],
+>>>>
+
+Keep the translation sheet consistent with the script for “the watering can has a good view. try the handle”.
+<<<<
+the watering can has a good view. try the handle.|desde la regadera se ve bien. prueba desde el asa.
+====
+the watering can has a good view. try the handle.|desde el asa de la regadera se ve toda la carrera.
+>>>>
+
+The interview should be over before the microphone arrives. In Spanish, let the guest get away.
+<<<<
+ ["our first interview was over before i got the microphone out.", "la primera entrevista duró lo que tardé en sacar el micrófono."],
+====
+ ["our first interview was over before i got the microphone out.", "cuando saqué el micrófono, ya había terminado la entrevista."],
+>>>>
+
+Keep the translation sheet consistent with the script for “our first interview was over before i got the microphone out”.
+<<<<
+our first interview was over before i got the microphone out.|la primera entrevista duró lo que tardé en sacar el micrófono.
+====
+our first interview was over before i got the microphone out.|cuando saqué el micrófono, ya había terminado la entrevista.
+>>>>
+
+Anyone can open the names, including people outside the chat. Make that clear before a spectator signs up.
+<<<<
+ ["names travel in the link. this browser remembers the group and your pick.", "los nombres van en el enlace. este navegador recuerda al grupo y tu elección."],
+====
+ ["anyone with the link can see the names. a nickname is fine. this browser remembers the group and your pick.", "quien tenga el enlace puede ver los nombres. basta con un apodo. este navegador recuerda al grupo y tu elección."],
+>>>>
+
+Keep the translation sheet consistent with the script for “names travel in the link. this browser remembers the group and your pick”.
+<<<<
+names travel in the link. this browser remembers the group and your pick.|los nombres van en el enlace. este navegador recuerda al grupo y tu elección.
+====
+anyone with the link can see the names. a nickname is fine. this browser remembers the group and your pick.|quien tenga el enlace puede ver los nombres. basta con un apodo. este navegador recuerda al grupo y tu elección.
+>>>>
+
+Show the privacy note while there is still time to choose a nickname.
+<<<<
+ add(form,'p',L('names travel in the link. this browser remembers the group and your pick.'),'aside').id='privacy'
+====
+ add(form,'p',L('anyone with the link can see the names. a nickname is fine. this browser remembers the group and your pick.'),'aside').id='privacy'
+>>>>
+
+There is no flag to find on the path. The best exchange between the two commentators was hidden in a code comment.
+<<<<
+ "watch the little flag. it knows before we do.",
+====
+ "we share the headphones. i let the mole wear both.",
+>>>>
+
+Make it clear in both languages who gets both earpieces.
+<<<<
+ ["watch the little flag. it knows before we do.", "mira la banderita. se entera antes que nosotros."],
+====
+ ["we share the headphones. i let the mole wear both.", "compartimos los audífonos. al topo le dejo los dos."],
+>>>>
+
+Keep the translation sheet consistent with the script for “watch the little flag. it knows before we do”.
+<<<<
+watch the little flag. it knows before we do.|mira la banderita. se entera antes que nosotros.
+====
+we share the headphones. i let the mole wear both.|compartimos los audífonos. al topo le dejo los dos.
+>>>>
+
+A photo can put any of six snails in front. Let the mole reconsider the unit of measurement without guessing a pronoun.
+<<<<
+  txt(s.gap?L('she hasn’t got a nose.'):L('the mole has gone for a ruler.'),360,853,34,640,iv,'italic')
+====
+  txt(close?L('we’re still looking for the nose.'):L('the mole has gone for a ruler.'),360,853,34,640,iv,'italic')
+>>>>
+
+The photograph needs the same second beat after “una nariz de ventaja” in Spanish.
+<<<<
+ ["she hasn’t got a nose.", "y eso que no tiene nariz."],
+====
+ ["we’re still looking for the nose.", "seguimos buscando la nariz."],
+>>>>
+
+Keep the translation sheet consistent with the script for “she hasn’t got a nose”.
+<<<<
+she hasn’t got a nose.|y eso que no tiene nariz.
+====
+we’re still looking for the nose.|seguimos buscando la nariz.
+>>>>
+
+Use the nose joke for a close call. A six-centimeter lead deserves its own line.
+<<<<
+  txt(s.gap?L('{name} leads by a nose.',{name:names[s.lead]}):L('level at the front.'),360,799,46,655,iv,'italic bold')
+====
+  let close=s.gap>0&&s.gap<1000
+  txt(s.gap?L(close?'{name} leads by a nose.':'{name} in front',{name:names[s.lead]}):L('level at the front.'),360,799,46,655,iv,'italic bold')
+>>>>
+
+The invitation can arrive after the finish, or just before a one-hour race ends. Give it a line that still works tomorrow.
+<<<<
+pick a snail. come back tomorrow. bring a magnifying glass.|elige un caracol. vuelve mañana. trae una lupa.
+====
+six snails. one lettuce. bring a magnifying glass.|seis caracoles. una lechuga. trae una lupa.
+>>>>
+
+Wake at Compass’s millimeter marks too. The other five lanes still change their labels once a centimeter.
+<<<<
+ let lo=0,hi=finish,values=s.x.map(x=>Math.trunc(x/1000))
+ function changed(ms){
+  let q=state(r,dt+ms)
+  return s.lead!==q.lead||!!s.gap!==!!q.gap||q.x.some((x,i)=>Math.trunc(x/1000)!==values[i])
+ }
+====
+ let unit=x=>x<0?Math.trunc(x/100):Math.trunc(x/1000)
+ let lo=0,hi=finish,values=s.x.map(unit)
+ function changed(ms){
+  let q=state(r,dt+ms)
+  return s.lead!==q.lead||!!s.gap!==!!q.gap||q.x.some((x,i)=>unit(x)!==values[i])
+ }
+>>>>

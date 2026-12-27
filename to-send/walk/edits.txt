@@ -1,0 +1,1166 @@
+<<<<
+ten minutes. you there, me here.|diez minutos. tú allá, yo aquí.
+====
+you there, me here.|tú allá, yo aquí.
+>>>>
+<<<<
+we’ll look for the same six things. our maps meet at a bench.|buscamos las mismas seis cosas. los mapas se juntan en un banco.
+====
+let’s look for the same six things. sounds and lookalikes count. our maps meet at a bench.|busquemos las mismas seis cosas. también valen los sonidos y los parecidos. nuestros mapas se juntan en un banco.
+>>>>
+<<<<
+phone in your pocket, eyes up. stop to tap.|teléfono al bolsillo, mirada al frente. detente para tocar.
+====
+phone in your pocket, eyes up. look from where you are. stop before you tap.|teléfono al bolsillo y vista al frente. mira desde donde estés. haz una pausa para tocar la pantalla.
+>>>>
+<<<<
+stop anywhere. half a walk makes a whole map.|puedes parar cuando quieras. un paseo corto también da un mapa entero.
+====
+stop anywhere. it’s a whole map.|para cuando quieras. el mapa sale entero.
+>>>>
+<<<<
+found it|lo vi
+====
+found it|¡sí!
+>>>>
+<<<<
+didn’t see one.|no lo vi.
+====
+not this time|esta vez no
+>>>>
+<<<<
+this tab saves your place on this phone. tap send on your map to clear it. the map stays in the link.|esta pestaña guarda tu lugar en este teléfono. al tocar enviar en el mapa, se borra tu lugar. el mapa queda en el enlace.
+====
+this browser keeps one walk, including the words, until you start another or clear it. send doesn’t erase it.|este navegador guarda un paseo con sus palabras hasta que empieces otro o lo borres. enviar no lo borra.
+>>>>
+<<<<
+keep this tab open. this browser can’t save your place.|deja abierta esta pestaña. este navegador no guarda tu lugar.
+====
+keep this tab open. another tab may lose your place.|deja abierta esta pestaña. en otra podrías perder el hilo.
+>>>>
+<<<<
+send your map back. the same link lets a friend take the walk first.|devuelve tu mapa. con ese enlace también se puede hacer el paseo antes de verlo.
+====
+send this link back. if you each have a map, join the two links and send the new one.|devuelve este enlace. si ya tienen un mapa cada uno, junten los dos enlaces y compartan el nuevo.
+>>>>
+<<<<
+each made a map? paste the other link to put both on one sheet.|¿hicieron un mapa por separado? pega el otro enlace para unirlos.
+====
+in a group chat, check who sent the map before you join it to yours.|si están en un grupo, fíjate en quién mandó el mapa antes de unirlo al tuyo.
+>>>>
+<<<<
+part of this link is missing. here's one anyway.|falta parte del enlace. aquí tienes un ejemplo.
+====
+this link is cut short. try the whole link.|falta parte del enlace. prueba con el enlace completo.
+>>>>
+<<<<
+color for what you found. pencil for the rest.|en color lo que viste. a lápiz lo demás.
+====
+● found   ○ not this time|● sí   ○ esta vez no
+>>>>
+<<<<
+the rust path|camino rojizo
+====
+left · rust|izquierda · rojizo
+>>>>
+<<<<
+the blue path|camino azul
+====
+right · blue|derecha · azul
+>>>>
+<<<<
+benchEnd a bench under a tree.|un banco bajo un árbol.
+====
+benchEnd a bench under a tree.|un banco bajo un árbol.
+third a sheet has room for two paths. keep both links.|en una hoja caben dos caminos. guarda los dos enlaces.
+saved open my saved map|abrir mi mapa guardado
+together join this map with mine|unir este mapa con el mío
+differentCopy this map differs from the saved one. both links still work.|este mapa y el guardado son distintos. los dos enlaces siguen funcionando.
+clear clear this browser’s copy|borrar la copia de este navegador
+erase clear this copy? shared links still work.|¿borrar esta copia? los enlaces compartidos seguirán funcionando.
+stale this walk changed in another tab. reopen it to pick up there.|el paseo cambió en otra pestaña. vuelve a abrirlo para seguir.
+resume pick up my walk|retomar mi paseo
+solo make a separate map|hacer un mapa aparte
+joinFirst walk first, then join this map|hacer el paseo y luego unir los mapas
+alone a dotted path|un camino de puntos
+labels show clues|ver las pistas
+hide hide the clues|ocultar las pistas
+say hear this again|volver a escuchar
+localFail this browser couldn’t save the change. keep this tab open and copy the link when you can.|este navegador no pudo guardar el cambio. deja abierta esta pestaña y copia el enlace cuando puedas.
+offline you can reopen the shared link offline in this browser.|puedes volver a abrir el enlace compartido sin conexión en este navegador.
+>>>>
+<<<<
+if(entries.size>2)throw 'different'
+====
+if(entries.size>2)throw 'third'
+>>>>
+<<<<
+function postLink(){
+ post.hidden=false
+ $('#send').onclick=()=>{
+  if(job||away||G.reading())return
+  if(mode==='map'&&history.state?.pencil)replace(null)
+  G.send(link(walk),{info:I,box:B})
+ }
+}
+====
+function postLink(){
+ post.hidden=false
+ F.hidden=mode!=='map'
+ $('#send').onclick=()=>{
+  if(job||away||G.reading())return
+  G.send(link(walk),{info:I,box:B})
+ }
+}
+>>>>
+<<<<
+(()=>{
+'use strict'
+const G=GIFT,$=s=>document.querySelector(s),el=t=>document.createElement(t),
+====
+(()=>{
+'use strict'
+if(typeof document==='undefined'){
+ const cacheName='pointcast-walk-shell-1'
+ const paths=['/walk/','/walk/you/','/hi/gift.js','/walk/walk.js']
+ const allowed=p=>paths.includes(p)||/^\/(?:walk|hi|weightless)\/[\w.-]+\.css$/.test(p)
+ self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(paths.map(p=>new Request(new URL(p,self.location),{cache:'reload',credentials:'omit'}))))))
+ self.addEventListener('message',e=>{
+  const css=e.data?.walkStyles
+  if(!Array.isArray(css))return
+  e.waitUntil((async()=>{
+   const c=await caches.open(cacheName)
+   try{
+    const a=css.filter(p=>typeof p==='string'&&allowed(p)&&p.endsWith('.css'))
+    await Promise.all(a.map(async p=>{
+     try{await c.add(new Request(new URL(p,self.location),{credentials:'omit'}))}
+     catch{if(!await c.match(p))throw Error()}
+    }))
+    e.ports[0]?.postMessage(a.length===css.length&&
+     (await Promise.all(paths.map(p=>c.match(p)))).every(Boolean))
+   }catch{e.ports[0]?.postMessage(false)}
+  })())
+ })
+ self.addEventListener('fetch',e=>{
+  const u=new URL(e.request.url)
+  if(e.request.method!=='GET'||u.origin!==self.location.origin||u.search)return
+  const path=u.pathname.replace(/^\/walk(?:\/you)?(?:\/index\.html|\/)?$/,p=>p.includes('/you')?'/walk/you/':'/walk/')
+  if(!allowed(path))return
+  e.respondWith(fetch(e.request).catch(async()=>{
+   const saved=await (await caches.open(cacheName)).match(path)
+   return saved||Response.error()
+  }))
+ })
+ return
+}
+const G=GIFT,$=s=>document.querySelector(s),el=t=>document.createElement(t),
+>>>>
+<<<<
+let preview
+load()
+====
+let preview,offlineReady=false
+async function prepareShell(){
+ const sw=navigator.serviceWorker
+ if(!sw||location.search)return
+ const scope=location.origin+'/walk/',url=scope+'walk.js'
+ const prior=await sw.getRegistration(scope)
+ if(prior&&(prior.scope!==scope||[prior.active,prior.waiting,prior.installing].some(w=>w&&w.scriptURL!==url)))return
+ const reg=await sw.register(url,{scope})
+ const worker=reg.active||reg.installing||reg.waiting
+ if(!worker)return
+ function checkReady(){
+  if(worker.state!=='activated')return
+  worker.removeEventListener('statechange',checkReady)
+  const ch=new MessageChannel()
+  ch.port1.onmessage=e=>{
+   ch.port1.close()
+   offlineReady=e.data===true
+   if(offlineReady&&$('#savePlace')&&!saveError)$('#savePlace').textContent=L('keep')+' '+L('offline')
+  }
+  const walkStyles=Array.from(document.querySelectorAll('link[rel~="stylesheet"][href]'),a=>{
+   const u=new URL(a.href)
+   return u.origin===location.origin&&!u.search?u.pathname:''
+  })
+  worker.postMessage({walkStyles},[ch.port2])
+ }
+ worker.addEventListener('statechange',checkReady);checkReady()
+}
+load()
+prepareShell().catch(()=>{})
+>>>>
+<<<<
+// The tab's current history entry is the only checkpoint. It has no words.
+function replace(x,state=null){
+ try{history.replaceState(state,'',x?'#'+G.write(x):location.href);here=location.href;return true}
+ catch{return false}
+}
+function checkpoint(){
+ if(!replace(null,{walk:[walk[2],handId,answers]}))notice('place')
+}
+====
+const slot='pointcast.walk.v1'
+let snapshot,saveError='',saved=null
+function replace(x,state=null){
+ try{history.replaceState(state,'',x?'#'+G.write(x):location.href);here=location.href;return true}
+ catch{return false}
+}
+function readCopy(){
+ saved=null;saveError=''
+ try{snapshot=localStorage.getItem(slot)}
+ catch{snapshot=undefined;saveError='place';return}
+ if(!snapshot)return
+ try{
+  const q=JSON.parse(snapshot),x=check(q.x)
+  if(!key(q.id))return
+  const own=x[4].some(a=>a[0]===q.id)
+  if(q.done===true?own:q.done===false&&!own&&x[4].length<2&&marks(q.a)&&q.a.length<6&&
+    arr(q.m,2)&&valid(q.m[0],16)&&valid(q.m[1],60))saved=q
+ }catch{}
+}
+function matchesCopy(){
+ return saved&&same(saved.x.slice(0,4),walk.slice(0,4))
+}
+function currentCopy(){
+ try{return snapshot===undefined||localStorage.getItem(slot)===snapshot}
+ catch{return true}
+}
+function storeCopy(q){
+ if(!currentCopy()){saveError='stale';return false}
+ try{
+  const text=q?JSON.stringify(q):null
+  if(q)localStorage.setItem(slot,text)
+  else localStorage.removeItem(slot)
+  snapshot=text;saved=q;saveError=''
+  return true
+ }catch{saveError='place';return false}
+}
+function checkpoint(){
+ const ok=storeCopy({x:walk,id:handId,a:answers,m:margin,done:false})
+ const state=ok?null:{walk:[walk[2],handId,answers,margin]}
+ if(!replace(walk,state)&&!ok)saveError='localFail'
+ if(saveError)notice(saveError)
+}
+function restoreCopy(){
+ if(!currentCopy())return load()
+ const q=saved
+ walk=q.x;lang=walk[1];demo=owner=false;handId=q.id
+ if(q.done){
+  mine=q.id;replace(walk);return mapPage()
+ }
+ mine='';original=walk;margin=q.m;answers=q.a;keys=choose(walk[2]);block=0
+ finding(true)
+}
+function clearButton(p){
+ button(p,'clear',()=>openForm('erase',[],'clear',()=>{
+  if(!storeCopy(null))throw saveError==='stale'?'stale':'localFail'
+  const url=lang?'/es/walk/':'/walk/'
+  try{history.replaceState(null,'',url);load()}catch{location.replace(url)}
+  return true
+ }),'plain','forget')
+}
+function savedChoice(p){
+ button(p,saved.done?'saved':'resume',restoreCopy,'','resumeWalk')
+}
+function incoming(p){
+ const my=saved.x[4].find(a=>a[0]===saved.id)
+ if(walk[4].some(a=>a[0]===my[0])){
+  if(!walk[4].some(a=>same(a,my)))para(p,'differentCopy')
+  savedChoice(p);return
+ }
+ if(saved.x[4].length===2){para(p,'third');savedChoice(p);return}
+ para(p,'explain')
+ button(row(p),'together',()=>{
+  if(!currentCopy())return load()
+  try{walk=join(saved.x,walk)}catch(k){notice(k);return}
+  mine=saved.id;rememberMap();mapPage()
+ },'go','useBoth')
+ savedChoice(p)
+}
+>>>>
+<<<<
+ if(demo){
+  button(row(W),'make',compose,'go')
+  const r=row(M)
+  button(r,'try',()=>{walk=[1,lang,uid(),'',[]];replace(walk);demo=false;introWalk()},'plain')
+  button(r,'sample',()=>{walk=sample(lang);mapPage()},'plain')
+ }else{
+  if(owner)postLink()
+  button(row(M),'start',introWalk,owner?'':'go','start')
+  if(owner)button(M,'edit',compose,'plain')
+  else if(walk[4].length){
+   let d=more(M,'other')
+   button(d,'join',combine);button(d,'open',()=>mapPage(),'plain')
+  }
+  if(!owner)privacy(M)
+ }
+====
+ if(demo){
+  if(saved)savedChoice(W)
+  button(row(W),'make',compose,'go')
+  const r=row(M)
+  button(r,'try',()=>{walk=[1,lang,uid(),'',[]];replace(walk);demo=false;introWalk()},'plain')
+  button(r,'sample',()=>{walk=sample(lang);mapPage()},'plain')
+  if(saved)clearButton(M)
+ }else{
+  const n=walk[4].length
+  if(owner)postLink()
+  if(matchesCopy()){
+   if(saved.done&&n===1)incoming(W)
+   else savedChoice(W)
+  }
+  if(n<2&&!(n&&matchesCopy()&&saved.done)){
+   button(row(M),n?'joinFirst':'start',introWalk,owner||matchesCopy()?'':'go','start')
+   if(n)button(row(M),'solo',()=>introWalk(true),'plain')
+  }
+  if(owner)button(M,'edit',compose,'plain')
+  else if(n&&!(matchesCopy()&&!saved.done)){
+   const d=more(M,'other')
+   if(n===1)button(d,'join',combine)
+   button(d,'open',()=>mapPage(),'plain')
+  }
+  if(!owner)privacy(M)
+ }
+>>>>
+<<<<
+ button(row(W),'begin',()=>{handId=uid();original=walk;margin=['',''];answers='';keys=choose(walk[2]);block=0;finding(true);play(false)},'go','begin')
+ para(M,'keep');privacy(M);button(M,'back',()=>entry(),'plain')
+====
+ button(row(W),'begin',()=>{
+  if(!currentCopy())return load()
+  if(separate===true)walk=[...walk.slice(0,4),[]]
+  mine='';handId=uid();original=walk;margin=['',''];answers='';keys=choose(walk[2]);block=0
+  finding(true);play(false)
+ },'go','begin')
+ const info=para(M,saveError?'place':'keep');info.id='savePlace'
+ if(!saveError&&offlineReady)info.textContent+=' '+L('offline')
+ privacy(M);button(M,'back',()=>entry(),'plain')
+>>>>
+<<<<
+function rememberMap(){
+ const mark=mine?{pencil:[walk[2],mine]}:null
+ if(!replace(walk,mark)){replace(null);notice('place')}
+}
+====
+function rememberMap(){
+ let mark=null
+ if(mine){
+  const ok=storeCopy({x:walk,id:mine,done:true})
+  if(!ok)mark={pencil:[walk[2],mine]}
+ }
+ if(!replace(walk,mark))saveError='localFail'
+}
+>>>>
+<<<<
+ const pair=walk[4].length===2
+ page('map',L(demo?'demo':pair?'both':mine?'mine':'theirs'))
+====
+ const pair=walk[4].length===2
+ page('map',L(demo?'demo':pair?'both':mine?'mine':'theirs'))
+ if(mine){
+  original=[...walk.slice(0,4),walk[4].filter(a=>a[0]!==mine)]
+  if(saveError)notice(saveError==='place'?'localFail':saveError)
+ }
+>>>>
+<<<<
+ if(!demo)postLink()
+ const p=row(M)
+====
+ if(!demo){privacy(W);postLink()}
+ const p=row(M)
+>>>>
+<<<<
+  button(row(M),'new',()=>restart(),'plain')
+====
+  button(row(M),'new',()=>restart(),'plain')
+  if(mine&&matchesCopy())clearButton(row(M))
+>>>>
+<<<<
+ const pencil=history.state?.pencil
+ if(arr(pencil,2)&&pencil[0]===walk[2]&&walk[4].some(a=>a[0]===pencil[1])){
+  mine=pencil[1];return mapPage(false)
+ }
+ if(walk[4].length===2)return mapPage(false)
+ const resume=history.state?.walk
+ if(arr(resume,3)&&resume[0]===walk[2]&&key(resume[1])&&marks(resume[2])&&resume[2].length<6&&!walk[4].some(a=>a[0]===resume[1])){
+  original=walk;handId=resume[1];answers=resume[2];keys=choose(walk[2]);return finding(true)
+ }
+====
+ const pencil=history.state?.pencil
+ if(matchesCopy()){
+  if(!saved.done){
+   if(!walk[4].length||same(walk,saved.x))return restoreCopy()
+   return entry(false)
+  }
+  const a=saved.x[4].find(a=>a[0]===saved.id)
+  if(!walk[4].length||same(walk,saved.x))return restoreCopy()
+  if(walk[4].length===2&&walk[4].some(b=>same(a,b)))mine=saved.id
+ }
+ if(arr(pencil,2)&&pencil[0]===walk[2]&&walk[4].some(a=>a[0]===pencil[1])){
+  mine=pencil[1];return mapPage(false)
+ }
+ if(walk[4].length===2)return mapPage(false)
+ const resume=history.state?.walk
+ if((arr(resume,3)||arr(resume,4))&&resume[0]===walk[2]&&key(resume[1])&&marks(resume[2])&&resume[2].length<6&&!walk[4].some(a=>a[0]===resume[1])){
+  if(arr(resume[3],2)&&valid(resume[3][0],16)&&valid(resume[3][1],60))margin=resume[3]
+  original=walk;handId=resume[1];answers=resume[2];keys=choose(walk[2]);return finding(true)
+ }
+>>>>
+<<<<
+ job?.abort();quiet();here=location.href
+====
+ job?.abort();quiet();here=location.href;readCopy()
+>>>>
+<<<<
+ if(e.detail&&performance.now()<block)return
+====
+ if(!currentCopy())return load()
+ if(e.detail&&performance.now()<block)return
+>>>>
+<<<<
+  e.preventDefault();if(job||away||!D.open)return
+====
+  e.preventDefault();if(job||away||!D.open)return
+  if(!currentCopy()&&title!=='invitation')return error(-1,'stale')
+>>>>
+<<<<
+ away=false;block=0
+ if(here!==location.href)load()
+ else paintPage()
+====
+ away=false;block=performance.now()+350
+ if(here!==location.href||!D.open&&!currentCopy())load()
+ else{paintPage();if(mode==='find')settle()}
+>>>>
+<<<<
+function atlas(x){
+====
+let labelled=false
+function atlas(x,labels=false){
+>>>>
+<<<<
+ book||=atlas(walk)
+====
+ book||=atlas(walk,labelled)
+>>>>
+<<<<
+ button(p,'print',()=>window.print(),'plain','print')
+====
+ if(walk[4].some(a=>a[1])){
+  button(p,labelled?'hide':'labels',b=>{
+   labelled=!labelled;b.textContent=L(labelled?'hide':'labels')
+   book=file=prepared=null;F.textContent=L('film');paintPage()
+  },'plain','labels')
+ }
+ if(typeof window.print==='function')button(p,'print',()=>window.print(),'plain','print')
+>>>>
+<<<<
+ at(480,159,1,-.012,()=>rows(line,0,0,830,93,33))
+====
+ at(480,149,1,0,()=>rows(line,0,0,836,77,30))
+>>>>
+<<<<
+   at(x,1054,1,i?.018:-.027,()=>{
+    if(a[2]){text(a[2],0,0,36,w,i?blue:terra,700);pen('-54 24Q19 20 57 24',i?blue:terra,1.6)}
+    rows(a[3],0,a[2]?70:47,w,a[2]?88:120,29)
+====
+   at(x,1039,1,0,()=>{
+    if(a[2]){
+     g.font='700 36px Jost,system-ui,sans-serif'
+     const size=min(36,36*w/max(1,g.measureText(a[2]).width))
+     text(a[2],0,0,size,w,i?blue:terra,700);pen('-54 24Q19 20 57 24',i?blue:terra,1.6)
+    }
+    rows(a[3],0,a[2]?73:52,w,a[2]?94:128,29)
+>>>>
+<<<<
+  let points=[[i?962:-2,992]],items=[],flip=x=>i?960-x:x
+  const inner=solo?840:426,lo=solo?245:146,hi=solo?691:329,outerEdge=solo?91:49
+  const total=Math.ceil(n/2),ys=total===3?[911,703,498]:total===2?[875,567]:[698]
+  for(let j=0;j<n;j++){
+   let row=floor(j/2),outer=(j+row)%2===0
+   let x=flip((j===n-1&&n%2?(lo+hi)/2:outer?lo:hi)+jitter(30)),y=ys[row]+jitter(25)
+   let py=y+(solo?87:74)+jitter(9)
+   if(j%2===0&&j){
+    let edge=flip(row%2?inner:outerEdge)
+    points.push([edge,ys[row-1]+48],[edge+jitter(19),py+31])
+   }
+   points.push([x,py])
+====
+  let points=[[i?962:-2,984]],items=[],flip=x=>i?960-x:x
+  const inner=solo?859:448,lo=solo?235:146,hi=solo?695:338,outerEdge=solo?82:44
+  const total=Math.ceil(n/2),ys=labels?(total===3?[861,665,469]:total===2?[825,532]:[663]):
+   total===3?[901,698,495]:total===2?[864,566]:[690]
+  if(labels&&n){
+   if(total<3)points.push([flip(110),952],[flip(92),ys[0]+(total===1?160:100)])
+   points.push([flip(39),ys[0]+82],[flip(46),ys[0]+61],[flip(70),ys[0]+58])
+  }
+  for(let j=0;j<n;j++){
+   let row=floor(j/2),outer=(j+row)%2===0
+   let x=flip((j===n-1&&n%2?(lo+hi)/2:outer?lo:hi)+jitter(labels?7:22)),y=ys[row]+jitter(labels?6:14)
+   let py=y+(labels?58:solo?86:74)
+   if(j%2===0&&j){
+    let edge=flip(row%2?inner:outerEdge)
+    points.push([edge,ys[row-1]+(labels?32:48)],[edge+jitter(10),py+9])
+   }
+   points.push([x,py])
+>>>>
+<<<<
+    items.push({image,x,y,yes:yes&&!invite,j:points.length-1,size:solo?212:171})
+====
+    items.push({image,x,y,py,yes:yes&&!invite,clue:labels?tr(l,k):'',j:points.length-1,size:labels?130:solo?195:165})
+>>>>
+<<<<
+   points.push([flip(edge),y+33],[flip(edge+jitter(20)),y-57])
+   if(total%2===0)points.push([flip(168),y-106],[flip(302),451])
+   else if(y>540)points.push([flip(inner-75),y-154],[flip(solo?607:265),469])
+====
+   points.push([flip(edge),y+30],[flip(edge+jitter(9)),y-44])
+   if(total%2===0)points.push([flip(168),y-96],[flip(302),434])
+   else if(y>540)points.push([flip(inner-75),y-147],[flip(solo?607:265),452])
+>>>>
+<<<<
+    place(a.image,a.x,a.y,a.size,f)
+====
+    place(a.image,a.x,a.y,a.size,f)
+    if(f){
+     g.save();g.globalAlpha=f
+     dot(cream,a.x,a.py,13);dot(ink,a.x,a.py,10)
+     if(!a.yes)dot(cream,a.x,a.py,6.5)
+     if(a.clue)rows(a.clue,a.x,a.py+46,book.solo?320:178,58,18)
+     g.restore()
+    }
+>>>>
+<<<<
+ C.setAttribute('aria-label',describe())
+ para(W,'code')
+====
+ C.setAttribute('aria-label',L(pair?'double':'single')+' '+L('words'))
+ if(walk[4].some(a=>a[1]))para(W,'code')
+>>>>
+<<<<
+ const a=[walk[3],L(walk[4].length===2?'double':'single')],k=choose(walk[2])
+ for(let [i,[,marks,name,note]] of walk[4].entries()){
+  a.push(L(i?'second':'side')+(name?' · '+iso(name):''))
+====
+ const a=[walk[3]&&iso(walk[3])],k=choose(walk[2])
+ for(let [i,[,marks,name,note]] of walk[4].entries()){
+  a.push(L(walk[4].length===1?'alone':i?'second':'side')+(name?' · '+iso(name):''))
+>>>>
+<<<<
+ p.focus({preventScroll:true});p.scrollTop=0
+====
+ d.removeAttribute('aria-describedby')
+ p.dir='ltr'
+ p.replaceChildren()
+ for(const line of t.split('\n\n')){
+  const item=put(p,'span',line)
+  item.style.display='block';item.style.marginBottom='.85em'
+ }
+ p.focus({preventScroll:true});p.scrollTop=0
+>>>>
+<<<<
+ .find #picture{max-width:14vh}
+ #miss{min-height:50px}
+====
+ .find #picture{max-width:12vh}
+ #miss{min-height:60px}
+>>>>
+<<<<
+.find #heading{scroll-margin-top:8px}
+====
+.find #heading{scroll-margin-top:8px}
+.find #more{flex-wrap:wrap;align-items:center}
+.find #work{min-width:0;gap:12px}
+.find #miss{min-height:64px}
+.find.compact #picture{display:none}
+.find.compact #yes{min-height:7rem;font-size:1.65rem}
+.find.compact #heading{font-size:1.45rem}
+@media(orientation:landscape) and (min-width:560px),(min-width:740px){
+ .find #more{grid-row:1}
+ .find #picture{grid-row:2}
+ .find #heading{grid-row:3;align-self:center}
+ .find.compact #heading{grid-row:2/4}
+ .find.compact #yes{min-height:3.5rem}
+}
+@media(forced-colors:active){
+ #yes{border:3px solid ButtonText}
+}
+>>>>
+<<<<
+function settle(){
+ if(mode!=='find'||away||G.reading())return
+ const yes=$('#yes').getBoundingClientRect(),height=window.visualViewport?.height||innerHeight
+ if(yes.top>height-120&&H.getBoundingClientRect().top>12){
+  H.scrollIntoView({block:'start'})
+ }
+}
+====
+function settle(){
+ if(mode!=='find'||away||G.reading())return
+ const body=document.body,v=window.visualViewport
+ if(v&&v.scale>1.05)return
+ const h=v?.height||innerHeight,yes=$('#yes')
+ body.classList.remove('compact')
+ if(yes.getBoundingClientRect().top+scrollY>h-110||H.getBoundingClientRect().bottom+scrollY>h-12)
+  body.classList.add('compact')
+ if(yes.getBoundingClientRect().top>h-110&&H.getBoundingClientRect().top>12)H.scrollIntoView({block:'start'})
+}
+if(window.ResizeObserver)new ResizeObserver(()=>{
+ if(mode==='find'&&scrollY<2)requestAnimationFrame(settle)
+}).observe(document.querySelector('header'))
+>>>>
+<<<<
+  button(W,'miss',e=>respond(false,e),'','miss')
+  button(W,'found',e=>respond(true,e),'','yes')
+====
+  let touch=null
+  function answer(k,yes,id){
+   const b=button(W,k,e=>{
+    if(e.detail&&touch&&(touch.button!==b||!touch.ok||!touch.up))return
+    touch=null;respond(yes,e)
+   },'',id)
+   function check(e){
+    if(touch?.id!==e.pointerId)return
+    if(!b.contains(document.elementFromPoint(e.clientX,e.clientY)))touch.ok=false
+    if(e.type==='pointerup')touch.up=true
+   }
+   b.onpointerdown=e=>{
+    if(!e.isPrimary){if(touch)touch.ok=false;return}
+    touch={id:e.pointerId,button:b,ok:true,up:false}
+   }
+   b.onpointermove=b.onpointerup=check
+   b.onpointercancel=()=>{touch=null}
+   b.onkeydown=e=>{if(e.repeat&&['Enter',' '].includes(e.key))e.preventDefault()}
+  }
+  answer('miss',false,'miss')
+  answer('found',true,'yes')
+>>>>
+<<<<
+  button(M,'end',()=>openForm('stop',[],'finish',()=>{finish();return true},'again'),'plain','end')
+====
+  button(M,'end',()=>openForm('stop',[],'finish',()=>{finish();return true},'again'),'plain','end')
+  button(M,'say',speak,'plain','say').hidden=!speaking
+>>>>
+<<<<
+ S.setAttribute('aria-pressed',String(ring));V.setAttribute('aria-pressed',String(speaking))
+====
+ S.setAttribute('aria-pressed',String(ring));V.setAttribute('aria-pressed',String(speaking))
+ if($('#say'))$('#say').hidden=!speaking
+>>>>
+<<<<
+function cancelVoice(){
+ clearTimeout(voiceTimer)
+====
+let pendingVoice
+function cancelVoice(){
+ clearTimeout(voiceTimer)
+ if(pendingVoice){
+  try{speechSynthesis.removeEventListener('voiceschanged',pendingVoice)}catch{}
+  pendingVoice=null
+ }
+>>>>
+<<<<
+function speak(){
+ cancelVoice()
+====
+function speak(again=false){
+ again=again===true
+ cancelVoice()
+>>>>
+<<<<
+ if(!voice)return fail()
+  const u=speech=new SpeechSynthesisUtterance(mode==='find'?$('#heading').textContent:L('title'))
+====
+ if(!voice&&!again){
+   pendingVoice=()=>speak(true)
+   speechSynthesis.addEventListener('voiceschanged',pendingVoice,{once:true})
+   voiceTimer=setTimeout(pendingVoice,1600)
+   return
+  }
+  if(!voice)return fail()
+  const u=speech=new SpeechSynthesisUtterance(mode==='find'?$('#heading').textContent:L('title'))
+>>>>
+<<<<
+   watch=setTimeout(()=>{if(a===ac&&(!ran&&a.state!=='running'||a.currentTime<=start))failedSound()},1400)
+  }else a=ac
+====
+  }else{
+   a=ac
+   if(a.state!=='running')a.resume().catch(()=>{if(ac===a)failedSound()})
+  }
+  const then=a.currentTime
+  clearTimeout(watch)
+  watch=setTimeout(()=>{if(a===ac&&(a.state!=='running'||a.currentTime<=then))failedSound()},1400)
+>>>>
+<<<<
+function ready(){book=null;paintPage();settle()}
+====
+function ready(){book=null;paintPage();settle()}
+function motionChanged(){
+ job?.abort();file=prepared=null;F.textContent=L('film')
+}
+if(reduced.addEventListener)reduced.addEventListener('change',motionChanged)
+else reduced.addListener?.(motionChanged)
+>>>>
+<<<<
+ frame(ctx,preview,Number.isFinite(t)?max(0,min(seconds,t)):0)
+====
+ frame(ctx,preview,Number.isFinite(t)?max(0,min(seconds,t)):0,reduced.matches)
+>>>>
+<<<<
+#editor[open]{max-height:var(--vh,90dvh);inset:var(--vt,4vh) 0 auto;overflow:auto;margin:0 auto}
+====
+#editor[open]{max-height:var(--vh,90vh);inset:var(--vt,4vh) 0 auto;overflow:auto;overscroll-behavior:contain;margin:0 auto}
+@supports(height:1dvh){#editor[open]{max-height:var(--vh,90dvh)}}
+#editor textarea{max-height:10em;max-height:min(10em,45dvh)}
+>>>>
+<<<<
+G.fit(D)
+$('#cancel').onclick=()=>D.close()
+====
+G.fit(D)
+function fitZoom(){
+ const v=window.visualViewport
+ if(!D.open||!v||v.scale<=1.05)return
+ D.style.setProperty('--vh',Math.max(80,v.height-16)+'px')
+ D.style.setProperty('--vt',v.offsetTop+8+'px')
+ const b=document.activeElement
+ if(!b||!D.contains(b)||b===D)return
+ const r=b.getBoundingClientRect(),d=D.getBoundingClientRect()
+ if(r.height>=d.height&&r.top<d.bottom&&r.bottom>d.top)return
+ if(r.bottom>d.bottom)D.scrollTop+=r.bottom-d.bottom+6
+ else if(r.top<d.top)D.scrollTop-=d.top-r.top+6
+}
+for(const event of ['scroll','resize'])window.visualViewport?.addEventListener(event,fitZoom)
+D.addEventListener('focusin',()=>requestAnimationFrame(fitZoom))
+$('#cancel').onclick=()=>D.close()
+>>>>
+<<<<
+  a.oncompositionend=()=>a.oninput({})
+====
+  a.oncompositionstart=()=>{a.composing=true}
+  a.oncompositionend=()=>{a.composing=false;a.oninput({})}
+  if(k==='paste'){a.autocapitalize='none';a.setAttribute('autocorrect','off')}
+>>>>
+<<<<
+  const values=[]
+  for(let [i,a] of inputs.entries()){
+====
+  if(inputs.some(a=>a.composing))return
+  const values=[]
+  for(let [i,a] of inputs.entries()){
+>>>>
+<<<<
+ const t=s.toLowerCase().normalize('NFKD').replace(/[\p{M}\p{Cf}'’]/gu,'').replace(/[^\p{L}]+/gu,' ').trim()
+====
+ const t=s.toLowerCase().normalize('NFKD').replace(/[\p{M}\p{Cf}'’]/gu,'').replace(/[^\p{L}]+/gu,' ').trim()
+  .replace(/\b(?:emergency (?:exit|stairs|sign|room|department)|(?:salida|puerta|escalera|luz) de emergencia|(?:my|the) dog is following me|me sigue mi perro)\b/g,' ')
+ if(/\b(?:i (?:need help|am scared|am trapped|feel unsafe|cannot go home)|im afraid|help me$|someone is after me|being threatened|threatening me|he hit me|i want to disappear|i may hurt myself|ayudame|necesito ayuda|socorro|no puedo volver a casa|no me deja(?:n)? (?:salir|ir)|me (?:quiere matar|hizo dano|esta haciendo dano|da miedo volver)|estoy en riesgo|quiero matarme|no aguanto mas|estoy atrapad[ao])\b/u.test(t))return true
+>>>>
+<<<<
+a very small red thing.|un puntito rojo.
+====
+a dot that could be a cherry.|un punto que podría ser una cereza.
+>>>>
+<<<<
+two greens, side by side.|dos verdes juntos.
+====
+two shades of one color, side by side.|dos tonos del mismo color, juntos.
+>>>>
+<<<<
+a light somebody left on.|una luz encendida.
+====
+a little light escaping.|una luz que se escapa.
+>>>>
+<<<<
+a piece of sky in something.|un pedacito de cielo prestado.
+====
+a bit of sky, real or borrowed.|un pedacito de cielo, de verdad o prestado.
+>>>>
+<<<<
+a stripe of light.|una raya de luz.
+====
+a thin line of light or shade.|una raya de luz o de sombra.
+>>>>
+<<<<
+a shadow with long ears.|una sombra con orejas.
+====
+a shadow. where would the ears go?|una sombra. ¿dónde le pondrías las orejas?
+>>>>
+<<<<
+something shining through glass.|un brillo detrás de un vidrio.
+====
+a glint that comes and goes.|un brillo que aparece y desaparece.
+>>>>
+<<<<
+the color of an orange peel.|color de cáscara de naranja.
+====
+the color or curl of orange peel.|el color o la curva de una cáscara de naranja.
+>>>>
+<<<<
+a bright spot in the dark.|un puntito que alumbra.
+====
+the brightest little spot.|el puntito que más brilla.
+>>>>
+<<<<
+the pink inside a shell.|rosa de caracol.
+====
+something as pale as the inside of a shell.|algo tan claro como el interior de una concha.
+>>>>
+<<<<
+two lights that make eyes.|dos luces que parecen ojos.
+====
+two dots keeping an eye on us.|dos puntitos que nos vigilan.
+>>>>
+<<<<
+a little bit of purple.|una pizca de morado.
+====
+the nearest thing to purple.|lo que más se acerque al morado.
+>>>>
+<<<<
+a door you’d knock on.|una puerta que tocarías.
+====
+a door just wide enough for a mouse.|una puerta por donde apenas quepa un ratón.
+>>>>
+<<<<
+a handle polished by hands.|una manija gastada de tanto abrir.
+====
+a shine left by hands.|un brillo que dejaron las manos.
+>>>>
+<<<<
+a keyhole.|el ojo de una cerradura.
+====
+a keyhole, or one in disguise.|algo que parezca el ojo de una cerradura.
+>>>>
+<<<<
+something that swings open.|algo que gira sobre bisagras.
+====
+something that opens like a book.|algo que se abre como un libro.
+>>>>
+<<<<
+a very small lock.|un candado chiquito.
+====
+something that’s staying shut.|algo que no piensa abrirse.
+>>>>
+<<<<
+a curtain with a secret.|una cortina con un secreto.
+====
+a fold with a shadow tucked inside.|un pliegue con una sombra dentro.
+>>>>
+<<<<
+somewhere to wipe your shoes.|dónde limpiarse los zapatos.
+====
+a welcome mat for a beetle.|un tapete de bienvenida para un escarabajo.
+>>>>
+<<<<
+a window within a window.|una ventana dentro de otra.
+====
+a frame inside a frame.|un marco dentro de otro.
+>>>>
+<<<<
+something you could ring.|algo que suena al tocarlo.
+====
+something that might go ding.|algo que podría hacer «tin».
+>>>>
+<<<<
+a gap just wide enough.|un hueco a la medida.
+====
+a gap just wide enough for a letter.|una rendija por donde cabría una carta.
+>>>>
+<<<<
+a tile with a story.|un azulejo con historia.
+====
+a pattern that would make a good tile.|un dibujo que quedaría bien en un azulejo.
+>>>>
+<<<<
+a patch of wall showing through.|un pedacito de pared al descubierto.
+====
+a patch of a different color.|un parche de otro color.
+>>>>
+<<<<
+a good roof for rain.|un buen techo para la lluvia.
+====
+a good roof for a snail.|un buen techo para un caracol.
+>>>>
+<<<<
+something growing where it shouldn’t.|algo que creció sin permiso.
+====
+something poking out without permission.|algo que asoma sin permiso.
+>>>>
+<<<<
+a leaf with a bite missing.|una hoja con un mordisco.
+====
+an edge with a bite missing.|un borde al que le falta un mordisco.
+>>>>
+<<<<
+a tree shaped like an umbrella.|un árbol con forma de paraguas.
+====
+something shaped like an open umbrella.|algo con forma de paraguas abierto.
+>>>>
+<<<<
+a flower on anything at all.|una flor, hasta en la ropa.
+====
+a flower, even a made-up one.|una flor, aunque sea inventada.
+>>>>
+<<<<
+a plant making a getaway.|flores que se saltaron el muro.
+====
+something spilling over the edge.|algo que se escapa por el borde.
+>>>>
+<<<<
+something growing in a pot.|algo que crece en una maceta.
+====
+a spot for a very ambitious plant.|un sitio para una planta con grandes planes.
+>>>>
+<<<<
+a little fork in a branch.|una ramita que se divide.
+====
+one line that turns into two.|una línea que se convierte en dos.
+>>>>
+<<<<
+a tuft sticking straight up.|un mechón de punta.
+====
+something sticking straight up.|algo que apunta hacia arriba.
+>>>>
+<<<<
+something smaller than a pea.|algo del tamaño de una semilla.
+====
+something the size of a seed.|algo del tamaño de una semilla.
+>>>>
+<<<<
+a drop hanging on.|una gota que no se suelta.
+====
+something shaped like a drop.|algo en forma de gota.
+>>>>
+<<<<
+a sun somebody drew.|un sol hecho a mano.
+====
+a little sun that never sets.|un sol que nunca se pone.
+>>>>
+<<<<
+a crack that branches.|una grieta con ramas.
+====
+a line putting down roots.|una línea que echa raíces.
+>>>>
+<<<<
+a dog who’s in charge.|un perro que manda.
+====
+where would a dog be in charge?|¿dónde mandaría un perro?
+>>>>
+<<<<
+a broom, possibly in use.|alguien barriendo la acera.
+====
+a corner the broom forgot.|un rincón que se le olvidó a la escoba.
+>>>>
+<<<<
+somebody carrying something too big.|alguien con un paquete enorme.
+====
+something holding up more than its share.|algo que carga con más de lo que le toca.
+>>>>
+<<<<
+something on little wheels.|algo con rueditas.
+====
+something that could use little wheels.|algo a lo que le vendrían bien unas ruedas.
+>>>>
+<<<<
+a bag with a full belly.|una bolsa con la panza llena.
+====
+a shape like a bag full of air.|algo con forma de bolsa llena de aire.
+>>>>
+<<<<
+something keeping the rain off.|algo que tapa la lluvia.
+====
+what would keep an ant dry?|¿qué le serviría de paraguas a una hormiga?
+>>>>
+<<<<
+a hat, even on a bottle.|un sombrero, hasta de botella.
+====
+something wearing a hat. a lid counts.|algo con sombrero. una tapa también vale.
+>>>>
+<<<<
+a coat without a person.|un abrigo sin nadie dentro.
+====
+something wrapped up warm.|algo bien abrigado.
+>>>>
+<<<<
+something with laces.|algo con cordones.
+====
+lines laced up like a shoe.|líneas cruzadas como los cordones de un zapato.
+>>>>
+<<<<
+somewhere to sit together.|dónde sentarnos a charlar.
+====
+a spot for you and me.|un sitio para ti y para mí.
+>>>>
+<<<<
+a wheel going nowhere.|una rueda que no gira.
+====
+a circle that could be a wheel.|un círculo que podría ser una rueda.
+>>>>
+<<<<
+a cup with a good handle.|una taza con buen agarre.
+====
+a curve like the handle of a cup.|una curva como el asa de una taza.
+>>>>
+<<<<
+a dog up high.|un perro en una azotea.
+====
+a good lookout for a very short dog.|un buen mirador para un perro bajito.
+>>>>
+<<<<
+something with a beak.|algo con pico.
+====
+something that looks like a beak.|algo que parece un pico.
+>>>>
+<<<<
+a little parcel of some kind.|un paquete de lo que sea.
+====
+something small enough to post to me.|algo que me mandarías en un sobre.
+>>>>
+<<<<
+stripes going the wrong way.|rayas a contramano.
+====
+a stripe going its own way.|una raya que va por su cuenta.
+>>>>
+<<<<
+an arrow pointing somewhere odd.|una flecha que apunta raro.
+====
+something pointing the wrong way.|algo que apunta al revés.
+>>>>
+<<<<
+your first initial.|la inicial de tu nombre.
+====
+a shape like a letter in your name.|algo con forma de letra de tu nombre.
+>>>>
+<<<<
+a curl, like a snail’s.|una espiral de caracol.
+====
+the beginning of a spiral.|el principio de una espiral.
+>>>>
+<<<<
+a square inside a square.|un cuadrado dentro de otro.
+====
+one box inside another.|un recuadro dentro de otro.
+>>>>
+<<<<
+something with three corners.|algo con tres esquinas.
+====
+three dots that could make a triangle.|tres puntos que formarían un triángulo.
+>>>>
+<<<<
+something tied in a knot.|algo con un nudo.
+====
+a line getting itself in a knot.|una línea que se hace un nudo.
+>>>>
+<<<<
+a bow somebody tied.|un lazo hecho a mano.
+====
+two loops that nearly touch.|dos curvas que casi se tocan.
+>>>>
+<<<<
+a star, even indoors.|una estrella, hasta bajo techo.
+====
+a good stand-in for a star.|algo que podría pasar por una estrella.
+>>>>
+<<<<
+a button doing its job.|un botón en su sitio.
+====
+something the size of a button.|algo del tamaño de un botón.
+>>>>
+<<<<
+little squares all in order.|cuadritos bien formados.
+====
+little things all in a row.|cositas en fila.
+>>>>
+<<<<
+the oldest thing in sight.|lo más antiguo que veas.
+====
+the oldest thing around you.|lo más antiguo que tengas cerca.
+>>>>
+<<<<
+something somebody mended.|algo que alguien arregló.
+====
+where two pieces meet.|donde se juntan dos piezas.
+>>>>
+<<<<
+a bit of tape holding on.|un trozo de cinta que aguanta.
+====
+something small holding it all together.|algo pequeño que lo mantiene todo unido.
+>>>>
+<<<<
+something somebody dropped.|algo que alguien dejó caer.
+====
+where would a lost key hide?|¿dónde se escondería una llave perdida?
+>>>>
+<<<<
+something that looks soft.|algo que parece suave.
+====
+something soft. a sound counts.|algo suave. también vale un sonido.
+>>>>
+<<<<
+a sign of something warm.|una pista de algo calentito.
+====
+something that might still be warm.|algo que quizá siga caliente.
+>>>>
+<<<<
+a scratch with a story.|un rayón con historia.
+====
+a mark with a story.|una marca con historia.
+>>>>
+<<<<
+something written by hand.|algo escrito a mano.
+====
+a line that looks handwritten.|una línea que parece escrita a mano.
+>>>>
+<<<<
+something you’d like to show me.|algo que me enseñarías.
+====
+something you’d like to share with me.|algo que te gustaría compartir conmigo.
+>>>>
+<<<<
+  button(M,'undo',()=>{if(answers){answers=answers.slice(0,-1);finding(true)}else{replace(null);introWalk()}},'plain','undo')
+====
+  button(M,'undo',()=>{
+   if(!currentCopy())return load()
+   if(answers){answers=answers.slice(0,-1);finding(true)}
+   else{replace(null);introWalk()}
+  },'plain','undo')
+>>>>
+<<<<
+   button(row(M),'undoMap',()=>{
+    const a=walk[4].find(a=>a[0]===mine)
+====
+   button(row(M),'undoMap',()=>{
+    if(!currentCopy())return load()
+    const a=walk[4].find(a=>a[0]===mine)
+>>>>
+<<<<
+  walk=x;rememberMap();mapPage();return true
+====
+  if(!mine&&matchesCopy()&&saved.done){
+   const own=saved.x[4].find(a=>a[0]===saved.id)
+   if(x[4].some(a=>same(a,own)))mine=saved.id
+  }
+  walk=x;rememberMap();mapPage();return true
+>>>>
+<<<<
+function introWalk(){
+====
+function introWalk(separate=false){
+>>>>
+<<<<
+  for(let [x,y] of [[115,345],[864,355],[491,605],[471,819]])tuft(x,y,.95)
+====
+  for(let [x,y] of [[115,345],[864,355]])tuft(x,y,.95)
+  if(!solo)for(let y of [605,819])tuft(480,y,.62)
+>>>>
+<<<<
+   const art=book||atlas(x),sound=soundtrack(art,enabled)
+====
+   const art=book||atlas(x,labelled),sound=soundtrack(art,enabled)
+>>>>
+<<<<
+send or save|guardar
+====
+send or save|compartir o guardar
+>>>>

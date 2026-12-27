@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('goodbit','What was the good bit? Everybody in the chat puts one good thing from today in a paper lantern and hangs it on the wire, and each one lights up a little more of a dark garden, till there’s a cat, and a pond, and whoever left the hose out. It never says who hasn’t hung one, and nobody’s is small. “There wasn’t one today.” is a real lantern, a blue one, and nobody asks why',
+ day='December 27, 2026', mine=[("location.origin+'/goodbit/you/'+(es?'?lang=es':'')+'#'","location.origin+'/goodbit/you/#'"),("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),("a[i]=a[i]/(1+.56*abs(a[i]))","a[i]=2*a[i]/(1+.56*abs(a[i]))")])

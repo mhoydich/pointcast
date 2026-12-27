@@ -1,0 +1,543 @@
+At 320 pixels the first name error appeared below the screen. At 844 × 390 it was below the keyboard’s likely position. Put it beside the field that needs attention and give the field an accessible description.
+<<<<
+function invalid(e,s){set('#error',L(s));e.focus();e.scrollIntoView({block:'center'})}
+====
+function invalid(e,s){
+ clearError()
+ let error=$('#error')
+ e.closest('label').after(error)
+ e.setAttribute('aria-invalid','true')
+ e.setAttribute('aria-describedby',e===note?'error count':'error')
+ error.textContent=L(s)
+ e.focus()
+ requestAnimationFrame(()=>e.scrollIntoView({block:'center'}))
+}
+>>>>
+
+Clear the error relationship when they correct something, keeping the dedication’s letter count.
+<<<<
+form.oninput=()=>{set('#error','');count()}
+====
+function clearError(){
+ set('#error','')
+ for(let field of [to,from,note]){
+  field.removeAttribute('aria-invalid')
+  if(field===note)field.setAttribute('aria-describedby','count')
+  else field.removeAttribute('aria-describedby')
+ }
+}
+form.oninput=()=>{clearError();count()}
+>>>>
+
+Keep the two names alongside each other when the error moves into their grid.
+<<<<
+#count{text-align:end;margin-top:1px}
+====
+#count{text-align:end;margin-top:1px}
+@media(min-width:361px){.names #error{grid-column:1/-1;grid-row:2}}
+>>>>
+
+I changed the dedication, went back without saving and opened the editor again. My discarded words were still there. And “take the baton” promises another performance when this button just saves the program.
+<<<<
+ screen('form',title(selected))
+====
+ screen('form',title(selected))
+ clearError()
+ if(edit)[to.value,from.value,note.value]=own.x.slice(2,5)
+ set('#maker button[type="submit"]',L(edit?'save changes':'take the baton'))
+>>>>
+
+A broken link’s warning follows you all the way through your own new concert. Let it go once you’ve chosen what to do.
+<<<<
+ show('#buttons');set('#story',L(s));set('#error','')
+====
+ if(focus)set('#bad','')
+ show('#buttons');set('#story',L(s));set('#error','')
+>>>>
+
+In all six Chromium touch runs, taking my finger below the stage left the orchestra holding a whisper. Pointer capture keeps delivering coordinates outside the canvas. Treat crossing the edge as lifting the baton, and discard a canceled tap.
+<<<<
+C.onpointermove=e=>{if(gesture===e.pointerId)down=pos(e)}
+function end(e){if(gesture===e.pointerId){gesture=undefined;down=0}}
+====
+C.onpointermove=e=>{
+ if(gesture!==e.pointerId)return
+ let b=C.getBoundingClientRect()
+ if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)return end(e)
+ down=pos(e)
+}
+function end(e){
+ if(gesture!==e.pointerId)return
+ gesture=undefined;down=0
+ if(e.type!=='pointerup')tap=0
+ try{C.releasePointerCapture(e.pointerId)}catch{}
+}
+>>>>
+
+The following changes affect how a recorded gesture sounds. Give new performances a second version so a concert that’s already in somebody’s messages will still play as conducted.
+<<<<
+x.length===7&&x[0]===1
+====
+x.length===7&&(x[0]===1||x[0]===2)
+>>>>
+
+Mark new recordings with that version.
+<<<<
+let x=[1,selected,
+====
+let x=[2,selected,
+>>>>
+
+Mark the demonstration with the version that actually made it, too.
+<<<<
+return {m,x:[1,0,
+====
+return {m,x:[2,0,
+>>>>
+
+Keep the original interpretation of the baton for old links, including their exact ending frame.
+<<<<
+ let m=session(x[1])
+====
+ let m=session(x[1])
+ m.legacy=x[0]===1
+>>>>
+
+Putting a finger straight down on the elephant was enough to turn the orchestra up to maximum. The journey from the baton’s resting place to my first touch was being counted as a very wide beat.
+<<<<
+  let dx=x-m.fx,dy=y-m.fy,d=hypot(dx,dy)
+====
+  let dx=x-m.fx,dy=y-m.fy,d=newTap&&!m.legacy?0:hypot(dx,dy)
+>>>>
+
+A stationary point should bring out the instrument at the volume I chose. Wait for an actual stroke before changing that volume.
+<<<<
+else if(!newTap&&i-m.lastMove<6)
+====
+else if(!newTap&&(m.legacy||m.peak>6)&&i-m.lastMove<6)
+>>>>
+
+One press of “slower” near the beginning of the chair piece already loses more than a beat at the end. A long hold can lose several whole bars. Keep the 32-second recording limit, but leave enough time to play every remaining note.
+<<<<
+  if(!m.held)b+=m.bpm*m.speed/60/hz
+====
+  if(!m.legacy){
+   let ticks=(m.end-b)*60*hz/m.bpm
+   if(ticks>1.51*(710-i))m.held=false
+   if(!m.held)m.speed=max(m.speed,min(1.51,ticks/(711-i)))
+  }
+  if(!m.held)b+=m.bpm*m.speed/60/hz
+>>>>
+
+The gold circle springs wide open again on the very beat it asks you to point. On the birthday piece that happens at frame 402. Keep it closed for the rest of his entrance.
+<<<<
+ let left=m.first<0?min(m.solo-b,(608-i)/14):min(m.end-b,(710-i)*m.bpm*m.speed/(60*hz))
+====
+ let left=first?0:m.first<0?min(m.solo-b,(608-i)*m.bpm*m.speed/(60*hz)):min(m.end-b,(710-i)*m.bpm*m.speed/(60*hz))
+>>>>
+
+Pointing at the snail too early makes him wait for a beat that your stationary finger has stopped. He’s the one player you should be able to point at and wait for.
+<<<<
+   if(!m.hit&&(m.first<0?(m.beat>=m.solo-4||i>=553):(m.beat>=m.end-4||i>=660))){
+====
+   if(!m.legacy||!m.hit&&(m.first<0?(m.beat>=m.solo-4||i>=553):(m.beat>=m.end-4||i>=660))){
+>>>>
+
+Give the button a useful advantage over pointing. A screen reader can easily take longer to say the cue than the entrance lasts. Let the button tell him in advance, once, and keep the timing game on the stage.
+<<<<
+ if(cmd===5&&m.piece!==1)m.lastCue=i
+====
+ if(cmd===5&&m.piece!==1){
+  m.lastCue=i
+  if(!m.legacy&&!m.hit)m.armed=true
+ }
+>>>>
+
+Honor that advance cue on his next entrance, including on replay.
+<<<<
+(i-m.lastCue<=15||m.piece===1)
+====
+(m.armed||i-m.lastCue<=15||m.piece===1)
+>>>>
+
+Remember the cue in the frame being shown. The music is calculated several frames ahead, so consulting the session directly would give the ending away.
+<<<<
+cue:soon||!m.hit&&(first||last),flash,
+====
+cue:soon||!m.hit&&(first||last),armed:!!m.armed&&!m.hit,flash:flash&&!m.armed,
+>>>>
+
+Space currently records an invisible instruction in the hard-day piece. Repeated cues can also fill the queue ahead of real conducting. Ignore instructions that can no longer do anything.
+<<<<
+function command(n){
+ if(!conducting())return
+ if(n===5)queue.unshift(n)
+ else if(queue.length<5)queue.push(n)
+}
+====
+function command(n){
+ if(!conducting()||n===6&&take.m.final>=0)return
+ if(n===5){
+  let m=take.m
+  if(m.piece!==1&&!m.hit&&!m.armed&&(m.final<0||m.frames.length-m.final<=14)&&!queue.includes(5))queue.unshift(5)
+ }else if(queue.length<5)queue.push(n)
+}
+>>>>
+
+Now that a cue can be given early, use an ordinary button activation. This also means a thumb can slide off to cancel, and an assistive click works regardless of its detail value.
+<<<<
+// The cue is the downbeat, even if the finger takes a while to lift.
+cue.onpointerdown=e=>{if(e.isPrimary&&!e.button)command(5)}
+cue.onclick=e=>{if(!e.detail||!window.PointerEvent)command(5)}
+====
+cue.onclick=()=>command(5)
+>>>>
+
+“Dale la señal” never says who gets the signal. Let the button call the snail by name, acknowledge the cue, and leave his one note on it afterwards. Give the dog one consistent toggle label so “pressed” always means he sings.
+<<<<
+ cue.classList.toggle('now',f.flash)
+ update('#cue',L(f.flash?'point now':'cue the snail'))
+ if(dog.getAttribute('aria-pressed')!==String(!f.dog))dog.setAttribute('aria-pressed',String(!f.dog))
+ update('#dog',L(m.piece===1?(f.dog?'without voice':'with voice'):f.dog?'hush the dog':'let him sing'))
+====
+ cue.classList.toggle('now',f.flash)
+ cue.setAttribute('aria-disabled',String(f.armed||!!f.hit||f.final>10))
+ update('#cue',L(f.hit?'ting!':f.armed?'cue given':f.flash?'point now':'your cue, snail'))
+ dog.setAttribute('aria-disabled',String(f.final>=0))
+ if(dog.getAttribute('aria-pressed')!==String(f.dog))dog.setAttribute('aria-pressed',String(f.dog))
+ update('#dog',L('dog on vocals'))
+>>>>
+
+Reset the two buttons before focus lands on them. Otherwise the next take can briefly introduce itself to VoiceOver with the previous take’s result.
+<<<<
+ show('#cue',r.m.piece!==1)
+====
+ show('#cue',r.m.piece!==1)
+ if(r.live&&!r.m.frames.length){
+  update('#cue',L('your cue, snail'));cue.classList.remove('now');cue.removeAttribute('aria-disabled')
+  update('#dog',L('dog on vocals'));dog.setAttribute('aria-pressed','true');dog.removeAttribute('aria-disabled')
+ }
+>>>>
+
+After an advance cue, reassure the conductor. And give the snail a payoff for counting since Monday. The Spanish gets to keep the joke without relying on “concha,” which has quite another reading in Argentina.
+<<<<
+ if(f.ting>=0&&f.ting<38)return L(soft?'the triangle rings.':f.hit===1?'ting. he’s quite overcome.':'the last chord is his, too.')
+ if(f.flash)return L(live?'point now':f.miss?'the snail waits for the last chord.':'the triangle is next.')
+====
+ if(f.ting>=0&&f.ting<38)return L(soft?'the triangle rings.':f.hit===1?'ting. he forgets what comes after one.':'the last chord is his, too.')
+ if(f.armed&&live&&f.cue)return L('the snail is ready.')
+ if(f.flash)return L(live?'point now':f.miss?'the snail waits for the last chord.':'the triangle is next.')
+>>>>
+
+At the stand, “he” could be any of eleven musicians to somebody who can’t see the picture. Introduce the soloist before the counting joke.
+<<<<
+ let a=el('p');a.textContent=L(selected===1?'the snail’s part is taken care of.':'he’s been counting since Monday. he has one note.')
+====
+ let a=el('p');a.textContent=L(selected===1?'the snail’s part is taken care of.':'the snail’s been counting since Monday. he has one note.')
+>>>>
+
+The instructions promise every gesture has a button. Choosing a player and holding a note have no equivalent at present. A native picker and one toggle will do both without twelve more buttons.
+<<<<
+<button id="pause">pause</button></div>
+====
+<button id="pause">pause</button></div>
+<div class="row">
+<select id="players" aria-label="player"></select>
+<button id="hold" aria-pressed="false">hold note</button>
+</div>
+>>>>
+
+Use the actual seats for the picker. That way a keyboard conductor gets the same instrument, dynamics, drawing, recording and replay as a finger conductor.
+<<<<
+function pos(e){
+====
+let spot=0
+const hold=$('#hold'),playerList=$('#players')
+for(let name of ['elephant','badger','walrus','sloth','hen','goose','hedgehog','dog','cricket','left mole','right mole']){
+ playerList.add(new Option(L(name)))
+}
+function sustain(on){
+ let [x,y]=seats[playerList.selectedIndex]||seats[0]
+ spot=on?xy(x,y-79):0
+ hold.setAttribute('aria-pressed',String(on))
+}
+hold.onclick=()=>sustain(!spot)
+playerList.onchange=()=>{if(spot)sustain(true)}
+function pos(e){
+>>>>
+
+Let the picker keep its own arrow keys and space bar.
+<<<<
+ if(!conducting()||e.altKey||e.metaKey||e.ctrlKey)return
+====
+ if(!conducting()||e.altKey||e.metaKey||e.ctrlKey||e.target===playerList)return
+>>>>
+
+Feed the held note through the existing gesture recorder.
+<<<<
+ let a=down||tap;tap=0;return a
+====
+ let a=down||tap||spot;tap=0;return a
+>>>>
+
+Lifting the virtual baton matters on pause, phone lock and a change of screen, too.
+<<<<
+ let id=gesture;gesture=undefined;down=tap=0;queue=[]
+====
+ sustain(false)
+ let id=gesture;gesture=undefined;down=tap=0;queue=[]
+>>>>
+
+Putting a real finger on the stage takes the baton back from the picker.
+<<<<
+ gesture=e.pointerId;down=tap=pos(e)
+====
+ sustain(false)
+ gesture=e.pointerId;down=tap=pos(e)
+>>>>
+
+Explain the two ways of conducting, including how to release the held note and how to give the snail advance notice.
+<<<<
+<p>or tap in time. ↑ faster, ↓ slower, → louder, ← softer. space cues the snail. you can use the buttons for everything.</p>
+<p>watch for the gold circle. point at the snail as it closes, or tap his button. there’s another chance on the last chord.</p>
+====
+<p>tap in time, or use ↑ faster, ↓ slower, → louder, ← softer. choose a player and press hold note. press again to let go.</p>
+<p>point at the snail as the gold circle closes. missed it? try the last chord. his button lets you cue him early, too.</p>
+>>>>
+
+Keep the new picker legible at phone sizes and give the held note a visible pressed state.
+<<<<
+#dog[aria-pressed="true"]{background:#f8dca6}
+====
+#players{min-width:0;min-height:45px;font:inherit;color:inherit;background:var(--cream)}
+#hands>.row+.row{margin-top:8px}
+#dog[aria-pressed="true"],#hold[aria-pressed="true"]{background:#f8dca6}
+>>>>
+
+At 200% text in landscape the English pause button wrapped below the screen. Keep a place for it alongside the dog. Allow two-finger magnification on the stage while retaining one-finger conducting.
+<<<<
+#art.baton{touch-action:none}
+#story,#caption{overflow-anchor:none}
+====
+#art.baton{touch-action:pinch-zoom}
+#story,#caption{overflow-anchor:none}
+#hands>.row{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+#hands>.row button{padding-inline:5px}
+@media(max-width:360px){#cue{padding-inline:5px}}
+>>>>
+
+At 200% the changing captions move the snail button under a waiting thumb. Reserve space using one of the longest actual captions, translated along with the others and silent to screen readers.
+<<<<
+<div id="ticker" hidden="">
+====
+<div id="ticker" hidden="">
+<p id="reserve" aria-hidden="true">strings. too loud. the badger’s enjoying himself.</p>
+>>>>
+
+Put the measuring line and the spoken line in the same space.
+<<<<
+#caption{font-weight:500;
+====
+#ticker{display:grid;grid-template-columns:minmax(0,1fr)}
+#reserve{visibility:hidden}
+#track{width:100%}
+#caption,#reserve{grid-area:1/1;font-weight:500;
+>>>>
+
+Measure with the same type size on the smallest phone.
+<<<<
+ .playing #caption{font-size:1rem;margin:10px auto 0}
+====
+ .playing #caption,.playing #reserve{font-size:1rem;margin:10px auto 0}
+>>>>
+
+After resume, focus fell back to the page body in all six runs. Put it back on a usable control, including when resuming after a phone lock.
+<<<<
+ pump();if(take)timer=setInterval(pump,18)
+====
+ let target=r.live?(r.m.piece===1?$('#fast'):cue):$('#buttons button')
+ target.focus({preventScroll:true})
+ target.scrollIntoView({block:'nearest'})
+ pump();if(take)timer=setInterval(pump,18)
+>>>>
+
+Make start and resume use that same focus rule.
+<<<<
+ $('#track i').style.width='0%';startClock()
+ if(live)(m.piece===1?$('#fast'):cue).focus({preventScroll:true})
+ else $('#buttons button').focus({preventScroll:true})
+====
+ $('#track i').style.width='0%';startClock()
+>>>>
+
+A phone with the ringer off can go silent after pause even when somebody explicitly switched sound on. Remember that choice for this page’s lifetime.
+<<<<
+function hush(){G.close(ac);ac=null;G.loud(false)}
+====
+let requested=false
+function hush(){G.close(ac);ac=null;G.loud(false)}
+>>>>
+
+Restore the requested audio session whenever a new context is needed.
+<<<<
+  if(manual)G.loud(true)
+====
+  if(manual)requested=true
+  if(requested)G.loud(true)
+>>>>
+
+Keep a reading of the audio clock. Some embedded browsers report a running context whose clock has stopped.
+<<<<
+ r.context=a
+====
+ r.context=a;r.checked=now();r.at=a?.currentTime
+>>>>
+
+The picture currently keeps conducting when the sound starts late or stalls. Follow the audio clock while it’s available, then fall back to silent playback and the existing retry button if it stops moving.
+<<<<
+ let {m,synth}=r,n=min(limit,floor((now()-r.time+.155)*hz)+1)
+====
+ let {m,synth}=r,wall=now()
+ if(ac&&ac===r.context){
+  let at=ac.currentTime
+  if(at!==r.at){r.at=at;r.checked=wall}
+  r.time=wall+r.zero-at
+  if(wall-r.checked>.85)sound(false,true)
+ }
+ let n=min(limit,floor((wall-r.time+.155)*hz)+1)
+>>>>
+
+When a late audio buffer has to be rescheduled, move the picture’s clock with it. Otherwise the ending closes the audio context before the last chord has finished.
+<<<<
+ let i=floor((now()-r.time)*hz)
+====
+ let elapsed=ac&&ac===r.context?ac.currentTime-r.zero:now()-r.time
+ let i=max(r.i,floor(elapsed*hz))
+>>>>
+
+Give a retried context its own startup allowance. I forced a stationary audio clock in Chromium and verified that retry brought playback back.
+<<<<
+  if(take&&!take.paused&&a){take.context=a;take.sent=take.i;take.zero=a.currentTime+.055-take.i/hz}
+====
+  if(take&&!take.paused&&a){
+   take.context=a;take.sent=take.i;take.zero=a.currentTime+.055-take.i/hz
+   take.checked=now();take.at=a.currentTime
+  }
+>>>>
+
+With reduced motion the heads stop swaying, but all the bows, the piano hands, the harp and the trombone still move.
+<<<<
+b=pulse*17*f.level
+====
+b=calmly?0:pulse*17*f.level
+>>>>
+
+The recipient’s baton still sweeps across the whole orchestra with reduced motion selected. Keep the musical cues and the changes of expression, but show the baton at rest and the triangle in discrete poses.
+<<<<
+ let quiet=m.piece===1
+ scenery()
+====
+ let quiet=m.piece===1
+ if(still){
+  f={...f,left:0,lower:17,ting:f.ting<0?-1:32}
+  if(audienceView)Object.assign(f,{px:557,py:558,down:false,focus:-1})
+ }
+ scenery()
+>>>>
+
+If the phone locks while the flower is in the air, it hangs there forever. Let it reach the snail when the page wakes.
+<<<<
+},()=>{away=false;navigate();drawHouse()})
+====
+},()=>{away=false;navigate();if(reply)age=1.6;drawHouse()})
+>>>>
+
+The large-print close button covered the Arabic end of my dedication. Give the words their own scrolling area with the button below it.
+<<<<
+#bigger[open],#bigger button{font-family:Jost,system-ui,sans-serif}
+====
+#bigger[open],#bigger button{font-family:Jost,system-ui,sans-serif}
+#bigger[open]{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px}
+#bigger[open] p{overflow:auto;margin:0}
+#bigger[open] button{position:static;justify-self:center}
+>>>>
+
+Open the program at the beginning every time and let a keyboard reader scroll the words directly.
+<<<<
+  $('#bigger').setAttribute('aria-label',L('the street orchestra'));set('#bigger button',L('close'))
+====
+  $('#bigger').setAttribute('aria-label',L('the street orchestra'));set('#bigger button',L('close'))
+  $('#bigger p').scrollTop=0
+  $('#bigger p').focus({preventScroll:true})
+>>>>
+
+“Ver un concierto” misses the invitation here, particularly for somebody listening without seeing the stage.
+<<<<
+ button('hear a little concert',()=>{pack=demo;run(demo,false)})
+====
+ button('listen to a concert',()=>{pack=demo;run(demo,false)})
+>>>>
+
+These are the new spoken and visible lines for the script’s dictionary. The snail’s “¡va, caracol!” is also something you might actually call out from the audience.
+<<<<
+the triangle is next.|sigue el triángulo.
+ `.trim().split('\n').map(s=>s.split('|')),dict=new Map(entries),
+====
+the triangle is next.|sigue el triángulo.
+ting!|¡tin!
+your cue, snail|¡va, caracol!
+cue given|señal dada
+save changes|guardar
+player|músico
+hold note|alargar
+elephant|elefante
+badger|tejón
+walrus|morsa
+sloth|perezoso
+hen|gallina
+goose|ganso
+hedgehog|erizo
+dog|perro
+cricket|grillo
+left mole|topo de la izquierda
+right mole|topo de la derecha
+dog on vocals|canta el perro
+listen to a concert|oír un concierto
+the snail’s been counting since Monday. he has one note.|el caracol lleva contando desde el lunes. tiene una sola nota.
+ting. he forgets what comes after one.|¡tin! se le olvidó qué viene después del uno.
+tap in time, or use ↑ faster, ↓ slower, → louder, ← softer. choose a player and press hold note. press again to let go.|marca el ritmo con toques, o usa ↑ más rápido, ↓ más lento, → más fuerte, ← más suave. elige quién toca y pulsa «alargar». pulsa otra vez para soltar la nota.
+point at the snail as the gold circle closes. missed it? try the last chord. his button lets you cue him early, too.|señala al caracol cuando se cierre el círculo dorado. si se te pasa, prueba en el último acorde. con el botón puedes avisarle antes.
+ `.trim().split('\n').map(s=>s.split('|')),dict=new Map(entries),
+>>>>
+
+Keep the separate Spanish list in part 6 in step with the script. The closing fence distinguishes this occurrence from the one inside the script.
+<<<<
+the triangle is next.|sigue el triángulo.
+```
+====
+the triangle is next.|sigue el triángulo.
+ting!|¡tin!
+your cue, snail|¡va, caracol!
+cue given|señal dada
+save changes|guardar
+player|músico
+hold note|alargar
+elephant|elefante
+badger|tejón
+walrus|morsa
+sloth|perezoso
+hen|gallina
+goose|ganso
+hedgehog|erizo
+dog|perro
+cricket|grillo
+left mole|topo de la izquierda
+right mole|topo de la derecha
+dog on vocals|canta el perro
+listen to a concert|oír un concierto
+the snail’s been counting since Monday. he has one note.|el caracol lleva contando desde el lunes. tiene una sola nota.
+ting. he forgets what comes after one.|¡tin! se le olvidó qué viene después del uno.
+tap in time, or use ↑ faster, ↓ slower, → louder, ← softer. choose a player and press hold note. press again to let go.|marca el ritmo con toques, o usa ↑ más rápido, ↓ más lento, → más fuerte, ← más suave. elige quién toca y pulsa «alargar». pulsa otra vez para soltar la nota.
+point at the snail as the gold circle closes. missed it? try the last chord. his button lets you cue him early, too.|señala al caracol cuando se cierre el círculo dorado. si se te pasa, prueba en el último acorde. con el botón puedes avisarle antes.
+```
+>>>>

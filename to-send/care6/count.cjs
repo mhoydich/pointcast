@@ -1,0 +1,3 @@
+const fs=require('fs'),vm=require('vm');const b=vm.createContext({window:{},atob});b.window.window=b.window;for(const f of process.argv[2].split(','))vm.runInContext(fs.readFileSync(f,'utf8'),b);const F=b.window.HEAR||b.window.CARE;const cls=r=>!r?'none':r.now?'911':r.after?'quiet':'now';
+for(const f of process.argv.slice(3)){const M={},L={};for(const l of fs.readFileSync(__dirname+'/'+f,'utf8').split('\n')){const [w,g,t]=l.split('\t');if(!t)continue;const k=cls(F(t));(M[w]??={})[k]=(M[w][k]||0)+1}
+console.log(f.padEnd(10),['911','now','quiet','none'].map(w=>w+': '+Object.entries(M[w]||{}).sort((a,b)=>b[1]-a[1]).map(([a,b])=>a+' '+b).join(' ')).join(' | '))}

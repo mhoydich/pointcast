@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('caption','a drawing with no words under it yet','One drawing and nobody’s said anything yet: a heron and a man with a cake in an elevator, the moon at the dentist, a very small horse behind a very large desk. Whoever sends it can seal a line of their own inside, and it only turns over once the other one’s written theirs. Up to six people can add one, everybody gets one vote, and it can’t be for themselves. Sixteen drawings. The lines and the names are in the link, turned back to front so nobody reads ahead by accident, and nowhere else. It runs on trust',
+ 'A heron and a man carrying a birthday cake stand in an elevator, the heron’s beak almost touching his nose.',
+ {'':('you write the words','one drawing. you both write the line before either of you sees the other’s.'),'you/':('nobody’s said anything yet','there’s a drawing, and an empty line under it. it’s your turn.')},
+ mine=[('a heron and a man with a cake in a lift|','a heron and a man with a cake in an elevator|')])

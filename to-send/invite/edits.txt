@@ -1,0 +1,85 @@
+1. You can answer a sealed envelope. An early tap should show the invitation first.
+<<<<
+start=min(start,now()-6)
+====
+if(!calm.matches&&now()-start<5.3){start=now()-6;return paint()}
+start=min(start,now()-6)
+>>>>
+2. At 320 pixels the calendar falls below the screen. Give it room and allow pinch zoom.
+<<<<
+height:max(405px,100dvh - 177px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:auto;touch-action:none
+====
+height:max(335px,100dvh - 203px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:auto;touch-action:pinch-zoom
+>>>>
+3. A long address and note run together and the last line touches the plate.
+<<<<
+words(where,238,18,22,3)
+words(line,296,15,26,4)
+====
+words(where,229,16,22,3)
+words(line,289,14,26,4)
+>>>>
+4. Touching just beside the plate can decline. Its bottom edge can accept. Follow the painted shapes.
+<<<<
+if(y<326||y>475||Math.abs(x)>70||answer||past)return G.bigger(C.getAttribute('aria-label'))
+e.preventDefault()
+hand=[e.pointerId,e.clientY,y>405,s]
+====
+let plate=Math.hypot(x,y-367)<=45,chair=Math.hypot(x/65,(y-429)/34)<=1
+if(!(plate||chair)||answer||past)return G.bigger(C.getAttribute('aria-label'))
+e.preventDefault()
+hand=[e.pointerId,e.clientY,!plate,s]
+>>>>
+5. The reply box covers the name just as the chair slides out. Let it settle for a beat.
+<<<<
+if(x==1){anim=null;edit(yes)}
+====
+if(x==1&&(calm.matches||now()-time>=.88)){anim=null;edit(yes)}
+>>>>
+6. Change a no to a yes and the explanation for the no is still in the box.
+<<<<
+S.hidden=!reply
+====
+S.hidden=!reply
+if(reply&&current!==yes)S.value=''
+>>>>
+7. After a reload Jo can be both coming and absent. Reuse the reply number per name in this tab.
+<<<<
+let x=reply?[...v,val(R),current,val(S),from]:[...event,val(R)]
+====
+if(reply&&L(val(R)).length<=24){
+let key='reply.'+v[0]+'.'+val(R).normalize().toLowerCase()
+try{
+from=sessionStorage.getItem(key)||id()
+sessionStorage.setItem(key,from)
+}catch{}
+}
+let x=reply?[...v,val(R),current,val(S),from]:[...event,val(R)]
+>>>>
+8. An invitation for next year looks like this year’s.
+<<<<
+{weekday:'short',month:'short',day:'numeric'}
+====
+{weekday:'short',month:'short',day:'numeric',year:'numeric'}
+>>>>
+9. Watching the film later or abroad, “tomorrow at seven” can be the wrong dinner.
+<<<<
+times.forEach((p,i)=>txt(p,173+i*20,19,f))
+====
+let date=o=>new Date(v[2]).toLocaleString('en-US',{timeZone:v[3],...o}).toLowerCase()
+let labels=live?times:[date({weekday:'short',month:'short',day:'numeric',year:'numeric'}),date({hour:'numeric',minute:'2-digit',timeZoneName:'short'})]
+labels.forEach((p,i)=>txt(p,173+i*20,19,f))
+>>>>
+10. A bad place or time gets one vague error below the keyboard. Take me to the field.
+<<<<
+if(!reply&&(!w||!val(A)||!(t>Date.now())||local(t)!=T.value))return fail('check the occasion, place and time. it needs a future date.')
+====
+if(!reply){
+let b=!w?W:!(t>Date.now())||local(t)!=T.value?T:!val(A)?A:null
+if(b){
+b.focus()
+b.setCustomValidity(b==T?'pick a time still to come':b==W?'what’s the occasion?':'where shall we meet?')
+b.reportValidity();b.setCustomValidity('');return
+}
+}
+>>>>

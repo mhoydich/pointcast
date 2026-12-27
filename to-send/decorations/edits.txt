@@ -1,0 +1,396 @@
+“send it” failed at all three sizes. info is undefined, so the share sheet never even gets asked.
+<<<<
+$('#send').onclick=()=>{clear();G.send(url(v),{info:I,box:B})}
+====
+$('#send').onclick=()=>{clear();offer();G.send(url(v),{info:I,box:B})}
+>>>>
+
+say where the note lives once, before the buttons, and give the link the first turn. the film doesn't contain the note.
+<<<<
+<button id="calendar" class="gold" type="button">put it in your calendar</button>
+<p>the note lives only in the link. lose the link and it’s gone.</p>
+<div class="row"><button id="send" type="button">send it</button><button id="film" type="button">as a video</button></div>
+<p id="self">send the link to yourself, too. choose your own chat.</p>
+</div>
+<div id="status" role="status"></div>
+<input id="link" readonly="" hidden="" aria-label="copy link">
+====
+<p id="self">the link is the only copy of your note. save it in your calendar or send it to yourself.</p>
+<button id="calendar" class="gold" type="button">put it in your calendar</button>
+<div class="row"><button id="send" type="button">send the link</button><button id="film" type="button" hidden="">as a video</button></div>
+</div>
+<div id="status" role="status"></div>
+<input id="link" readonly="" hidden="" aria-label="copy link">
+<button id="kept" type="button" hidden="">i’ve saved the link</button>
+>>>>
+
+at 320 the two ways to save touch each other. leave a little room for a thumb.
+<<<<
+#self{font-size:1rem}
+====
+#self{font-size:1rem}
+#keep .row,#kept{margin-top:10px}
+>>>>
+
+a canceled share looks much like a successful one to the page. let the writer confirm the link is somewhere safe before filming, packing another box or opening a same-day box.
+<<<<
+function match(){
+ if(!job&&state==='saved'&&today()>=v[1]&&!A.children.length)button('open the box',()=>stage('open'))
+====
+const kept=$('#kept')
+function offer(){
+ if(state==='saved'&&F.hidden)kept.hidden=false
+}
+kept.onclick=()=>{
+ kept.hidden=$('#self').hidden=true
+ F.hidden=M.hidden=false
+ clear();match()
+ try{history.replaceState({packed:true,kept:true},'')}catch{}
+ $('#send').focus()
+}
+function openDue(){if(today()>=v[1])stage('open');else match()}
+function match(){
+ if(state==='saved'&&!job){
+  if(today()<v[1])A.replaceChildren()
+  else if(!F.hidden&&!A.children.length)button('open the box',openDue,true)
+ }
+>>>>
+
+packing a second box replaces the first one's address in the browser history. keep the first one reachable with back, and remember the writer's confirmation through a reload.
+<<<<
+ if(s==='seal'||s==='saved')try{history.replaceState({packed:true},'','/decorations/#'+G.write(v))}catch{}
+====
+ kept.hidden=true
+ if(s==='seal'||s==='saved'){
+  let hash='#'+G.write(v),same=location.hash===hash&&location.pathname==='/decorations/'
+  let saved=same&&history.state?.kept===true
+  if(s==='saved')M.hidden=F.hidden=!saved
+  $('#self').hidden=saved
+  try{
+   let how=location.hash&&!same?'pushState':'replaceState'
+   history[how]({packed:true,kept:saved},'','/decorations/'+hash)
+   current=location.href
+  }catch{}
+ }
+>>>>
+
+back from a newly packed box to a received one restored the old address but left the new box on screen. the path changes too, so listen for both events and load once.
+<<<<
+addEventListener('hashchange',load)
+====
+let current=location.href
+function revisit(){
+ if(current===location.href)return
+ current=location.href;load()
+}
+addEventListener('popstate',revisit)
+addEventListener('hashchange',revisit)
+>>>>
+
+check the local day again when the finger actually opens the box, in case the clock changed or the phone crossed a time zone.
+<<<<
+  button('open the box',()=>stage('open'),true)
+====
+  button('open the box',openDue,true)
+>>>>
+
+a blocked download left a completely blank status. put the actual link and the date within reach before trying the file, including when the browser silently ignores the download.
+<<<<
+ download(new File([text],'decorations.ics',{type:'text/calendar;charset=utf-8'}))
+ I.textContent='open decorations.ics and save the event. if it won’t open here, paste this link into your calendar.'
+ let copy=document.createElement('button')
+ copy.type='button';copy.textContent='show the link'
+ copy.onclick=()=>{B.value=link;B.hidden=false;B.focus();B.select();B.setSelectionRange(0,link.length)}
+ I.append(copy)
+====
+ offer()
+ let help=document.createElement('p'),copy=document.createElement('button')
+ let fallback='make a reminder for '+date(v[1])+' and paste the link into the notes.'
+ B.value=link;B.hidden=false
+ B.onclick=()=>{B.select();B.setSelectionRange(0,link.length)}
+ copy.type='button';copy.textContent='copy the link'
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(link);copy.textContent='link copied'}
+  catch{B.focus();B.click();copy.textContent='press and hold the link'}
+ }
+ help.textContent='open decorations.ics and save the event. if it won’t open, '+fallback
+ I.append(help,copy);I.scrollIntoView({block:'nearest'})
+ try{download(new File([text],'decorations.ics',{type:'text/calendar;charset=utf-8'}))}
+ catch{help.textContent=fallback}
+>>>>
+
+eleven months from now two calendar entries called “open the decorations box” will be hard to tell apart. use the writing on the box, keeping the letter out of the alert.
+<<<<
+ 'SUMMARY:open the decorations box','URL:'+link,'DESCRIPTION:'+link,
+====
+ 'SUMMARY:open the box · '+v[4].replace(/[\\;,]/g,'\\$&'),'URL:'+link,'DESCRIPTION:'+link,
+>>>>
+
+the calendar now has real writing in it. a Korean letter takes three bytes, and calendar lines get 75 bytes, including the continuation space.
+<<<<
+ let text=event.map(s=>s.match(/.{1,74}/g)?.join('\r\n ')||'').join('\r\n')
+====
+ let enc=new TextEncoder()
+ let text=event.map(s=>{
+  let line='',n=0
+  for(let ch of s){
+   let size=enc.encode(ch).length
+   if(n+size>75){line+='\r\n ';n=1}
+   line+=ch;n+=size
+  }
+  return line
+ }).join('\r\n')
+>>>>
+
+a thumb resting on the middle of the roll laid down tape without moving. measure travel from where it took hold, keep what stuck when it goes backwards, and let the sound follow the speed. a sleeve brushing down the box should leave it alone.
+<<<<
+function point(e){
+ let r=C.getBoundingClientRect()
+ return [(400*(e.clientX-r.left)/r.width-53)/294,450*(e.clientY-r.top)/r.height]
+}
+let rip=0
+C.onpointerdown=e=>{
+ if(state!=='tape'||auto||!e.isPrimary||e.button)return
+ let [x,y]=point(e)
+ if(abs(x-q)>.22||y<62||y>216)return
+ finger=e.pointerId;C.setPointerCapture?.(finger);listen()
+}
+function pull(e){
+ if(finger!==e.pointerId||state!=='tape')return
+ let x=point(e)[0],n=now(),d=x-q
+ if(d<=0)return
+ q=K(x)
+ if(n-rip>.06){play('rip',.095,min(1.55,.73+d*4));rip=n}
+ paint()
+ if(q>=.99)stage('seal')
+}
+C.onpointermove=pull
+C.onpointerup=e=>{pull(e);if(e.pointerId===finger)finger=null}
+C.onpointercancel=C.onlostpointercapture=e=>{if(e.pointerId===finger)finger=null}
+====
+C.onpointerdown=e=>{
+ if(state!=='tape'||auto||finger||!e.isPrimary||e.button)return
+ let r=C.getBoundingClientRect(),k=r.width/400
+ let x=e.clientX-r.left,y=e.clientY-r.top,edge=(53+294*q)*k
+ if(min(Math.hypot(x-edge-20*k,y-93*k),Math.hypot(x-edge,y-149*k))>max(25,42*k))return
+ finger={id:e.pointerId,x:e.clientX,y:e.clientY,start:q,span:294*k,right:r.left+347*k,last:now(),at:q}
+ try{C.setPointerCapture(e.pointerId)}catch{}
+ listen()
+}
+function pull(e){
+ let f=finger
+ if(!f||f.id!==e.pointerId||state!=='tape')return
+ let dx=e.clientX-f.x
+ if(q===f.start){
+  if(abs(e.clientY-f.y)>max(10,abs(dx))){finger=null;return}
+  if(dx<5)return
+ }
+ let next=K(f.start+dx/f.span)
+ if(next<=q)return
+ q=next
+ let n=now(),dt=n-f.last
+ let done=q>=.99||q>=.8&&e.clientX>=f.right
+ if(dt>.065||done){
+  play('rip',.095,min(1.55,.73+.42*(q-f.at)/max(.016,dt)))
+  f.last=n;f.at=q
+ }
+ if(done)stage('seal')
+ else paint()
+}
+function lift(e){if(finger?.id===e.pointerId)finger=null}
+addEventListener('pointermove',pull)
+addEventListener('pointerup',e=>{pull(e);lift(e)})
+addEventListener('pointercancel',lift)
+C.onlostpointercapture=lift
+C.oncontextmenu=e=>{if(state==='tape')e.preventDefault()}
+addEventListener('blur',()=>{finger=null})
+>>>>
+
+the automatic pull leaves both “edit” and “tape it shut” available while the tape is already going on. somebody using a screen reader also needs to hear that it has started.
+<<<<
+ auto=true;finger=null;wake()
+====
+ auto=true;finger=null;M.hidden=true
+ A.replaceChildren();text('taping the box shut.');wake()
+>>>>
+
+a box packed on february 2nd opens this year. give the writer a default that works on either side of new year.
+<<<<
+value="me, next year"
+====
+value="me, when this comes down"
+>>>>
+
+on october 31st the halloween box offered december 1st. suggest the next halloween, and leave any date the writer has chosen alone.
+<<<<
+label.onchange=()=>$('#custom').parentElement.hidden=label.selectedIndex!==5
+function bounds(){
+ let d=today();day.min=d;day.max=yearOn(d)
+ if(!day.value||day.value<d)day.value=dec(d)
+}
+====
+let picked=false
+day.oninput=()=>{picked=true}
+label.onchange=()=>{
+ $('#custom').parentElement.hidden=label.selectedIndex!==5
+ bounds()
+}
+function bounds(){
+ let d=today(),y=parts(d)[0]
+ day.min=d;day.max=yearOn(d)
+ if(!picked){
+  if(d>=iso(y,10,31))y++
+  day.value=label.selectedIndex===4?iso(y,10,31):dec(d)
+ }
+}
+>>>>
+
+tell the family whose ticks these are before anybody puts the first one in.
+<<<<
+<fieldset hidden=""><legend>don’t forget</legend></fieldset>
+====
+<fieldset hidden=""><legend>don’t forget</legend><p id="ticks" role="status"></p></fieldset>
+>>>>
+
+some in-app browsers won't let the page keep anything. say so when it happens, and read the latest ticks before changing one.
+<<<<
+ try{bits=Number(localStorage.getItem(key))||0}catch{}
+====
+ let status=$('#ticks'),local=true
+ status.textContent='ticks stay in this browser on this phone.'
+ function read(){
+  if(local)try{bits=Number(localStorage.getItem(key))||0}catch{temporary()}
+ }
+ function temporary(){local=false;status.textContent='ticks last only while this page is open.'}
+ read()
+>>>>
+
+two copies open on the same phone could undo each other's ticks. keep the tick visible even if storage can be read but can't be written.
+<<<<
+   bits=x.checked?bits|1<<i:bits&~(1<<i)
+   try{localStorage.setItem(key,bits)}catch{}
+====
+   read()
+   bits=x.checked?bits|1<<i:bits&~(1<<i)
+   if(local)try{localStorage.setItem(key,bits)}catch{temporary()}
+   list.querySelectorAll('input').forEach((box,j)=>box.checked=!!(bits&1<<j))
+>>>>
+
+an indoor moth can be on duty in august in either hemisphere. the spider can count sand even at the beach.
+<<<<
+ 'the tent came back with sand in it. we are inland.',
+ 'the wasp and i are not speaking.',
+ 'i have put the summer things behind the summer things.',
+====
+ 'there is sand in the tent. i have counted some of it.',
+ 'the moth and i are not speaking.',
+ 'i have put the spare bulbs behind the spare bulbs.',
+>>>>
+
+give the moth folded wings and a place to sit by the bulb.
+<<<<
+  at(302,110+3*sin(4*t));o('#ffe2aa',-5,-8,9,4,.6);o(gold,0,0,12,6)
+  for(let i=-6;i<=6;i+=6)b(ink,i,-5,3,10)
+  o(ink,11,-1,5);o(paper,14,-2,1);end()
+====
+  at(321,115,1,.24)
+  for(let j of [-1,1]){
+   o('#dbc099',j*6,2,5,10,-j*.55);o(wood,j*8,5,1.7)
+   p(ink,'0 -5l'+j*5+' -6',1)
+  }
+  o(ink,0,0,2,7);end()
+>>>>
+
+alternate warm and cool skies instead of making every december cold and every august hot.
+<<<<
+ let f=['#9dbccc','#b6c7d1','#a0c5b0','#9ecebb','#88bd9a','#efcc66','#f4b646','#f69e45','#f6b455','#f59444','#c8b5a0','#acc6d6'][m]
+====
+ let f=['#edb681','#a6c7d4','#c8b5bb','#a0c5b0','#f2bc70','#b9c2d4'][m%6]
+>>>>
+
+on december 27th she already says she's left a gap for your hand, before she's made a single ring. save that line for the last month of her watch. let somebody who can't see the web follow it growing, too.
+<<<<
+ else if(state==='wait')text(reports[parts(today())[1]-1]+'\n'+packed()+'\nopens '+date(v[1])+'.')
+====
+ else if(state==='wait'){
+  let d=today(),m=parts(d)[1]-1,weeks=max(0,floor((ordinal(d)-ordinal(v[0]))/7))
+  let last=new Date((ordinal(v[1])-1)*86400000).toISOString().slice(0,7)===d.slice(0,7)
+  let line=last&&v[0].slice(0,7)!==d.slice(0,7)?reports[11]:m===11?'i have taken the first watch. and the second.':reports[m]
+  text(line+'\n'+packed()+'\nopens '+date(v[1])+'.')
+  C.setAttribute('aria-label',isolate(v[4])+'. a spider guards the box. '+(weeks?'rings in the web · '+weeks:'the first threads of a web.'))
+ }
+>>>>
+
+let the ornaments come out to the sound of tissue paper. the three high notes make a little fanfare just before a letter that might be hard to read.
+<<<<
+  for(let i=0;i<3;i++)hit(5.15+i*1.12,[783,587,659][i],.08,.83)
+====
+  for(let i=0;i<3;i++)noise(5.15+i*1.12,.56,0,.13)
+>>>>
+
+when the letter arrives, the first thing above it shouldn't be an invitation to pack another box. put that after the last line.
+<<<<
+ M.textContent=s==='tape'?'edit':'pack a box'
+====
+ M.textContent=s==='tape'?'edit':'pack a box'
+ $(s==='note'?'article':'header').append(M)
+>>>>
+
+a call can interrupt iPhone audio without hiding the page. let go of the interrupted track so it can't start up again over the letter.
+<<<<
+  ctx.resume().catch(fail)
+====
+  ctx.onstatechange=()=>{if(ctx.state==='interrupted'||ctx.state==='closed')fail()}
+  ctx.resume().catch(fail)
+>>>>
+
+turning sound back on during the opening currently plays the sound of putting the note in. pick up the action that's actually happening.
+<<<<
+ if(muted)hush();else{listen();play('in',2)}
+====
+ if(muted)return hush()
+ listen()
+ if(state==='open')play('open',10,1,t)
+ else if(state==='seal')play('seal',4.6,1,t)
+ else if(state==='in')play('in',2,1,t)
+ else if(auto)play('rip',max(.08,1.8*(1-q)))
+ else play('rip',.11)
+>>>>
+
+start the sound at the visible frame, and offer a retry if making the buffer itself fails.
+<<<<
+function play(kind,len,rate=1){
+ if(muted||!ac||away)return
+ try{
+  let z=ac.createBufferSource();z.buffer=score(kind,len);z.playbackRate.value=rate
+  z.connect(ac.destination);z.start();z.onended=()=>z.disconnect()
+ }catch{}
+}
+====
+function play(kind,len,rate=1,offset=0){
+ if(muted||!ac||away||offset>=len)return
+ try{
+  let z=ac.createBufferSource();z.buffer=score(kind,len);z.playbackRate.value=rate
+  z.connect(ac.destination);z.start(0,offset);z.onended=()=>z.disconnect()
+ }catch{hush();muted=true;speaker('retry sound')}
+}
+>>>>
+
+after a lock halfway up the ladder the picture resumes in silence while the button still says “sound on”. give the next tap a way to bring it back, and release an unfinished film when the phone sleeps.
+<<<<
+G.nap(()=>{away=true;finger=null;cancelAnimationFrame(raf);hush()},
+ ()=>{away=false;match();wake()})
+====
+G.nap(()=>{
+ away=true;finger=null;cancelAnimationFrame(raf);job?.abort()
+ if(!muted&&(auto||['in','seal','open'].includes(state))){muted=true;speaker('retry sound')}
+ hush()
+},()=>{away=false;match();wake()})
+>>>>
+
+the marker on the box and the year on the bauble use two more weights. redraw when those arrive, especially on a still attic with reduced motion.
+<<<<
+document.fonts?.load('500 20px Jost').then(paint,()=>{})
+====
+for(let w of [500,600,700])document.fonts?.load(w+' 20px Jost').then(paint,()=>{})
+>>>>

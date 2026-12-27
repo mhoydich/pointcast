@@ -1,0 +1,1477 @@
+1. In the script and Spanish list, give the writer all 48 letters.
+<<<<
+one rule · up to 44 letters|una regla · hasta 44 letras
+====
+one rule · up to 48 letters|una regla · hasta 48 letras
+>>>>
+
+2. Keep both copies of the validation message in step with the field.
+<<<<
+a rule in 1 to 44 letters, please.|escribe una regla de 1 a 44 letras.
+====
+a rule in 1 to 48 letters, please.|escribe una regla de 1 a 48 letras.
+>>>>
+
+3. Count line breaks as one letter in a rule. Keep the name and initials on one line.
+<<<<
+n===44?s.replace(/\n/g,' '):s
+====
+n===48?s.replace(/\n/g,' '):s
+>>>>
+
+4. A rule of 45 to 48 letters must open on the next phone.
+<<<<
+word(r[1],44)
+====
+word(r[1],48)
+>>>>
+
+5. Twelve rules can use 612 different graphemes with initials. Reject dictionary entries that expand to whole strings.
+<<<<
+list.length>564||!list.every(s=>typeof s==='string'&&s.length<=880)
+====
+list.length>612||!list.every(s=>typeof s==='string'&&s.length<=960&&G.letters(s).length===1)
+>>>>
+
+6. Read the last four letters out of compressed links too.
+<<<<
+read(r[1],44)
+====
+read(r[1],48)
+>>>>
+
+7. The submit button enforced the old limit even on a short link.
+<<<<
+if(!word(s.value,44))
+====
+if(!word(s.value,48))
+>>>>
+
+8. Keep the privacy line in both languages and remove the repeated sharing instructions. The sharing instruction already lives by the button.
+<<<<
+anyone with the link can read it. this page keeps no other copy. use the latest link for the next rule.|quien tenga el enlace puede leerlo. la página no guarda otra copia. usa el último enlace para añadir una regla.
+====
+anyone with the link can read it. this page keeps no other copy.|quien tenga el enlace puede leerlo. la página no guarda otra copia.
+>>>>
+
+9. In both copies, explain what happens to shared rules. The join also accepts earlier pieces of the same linen.
+<<<<
+if two people used the same link, paste both replies here. what they started with will appear just once.|si dos personas usaron el mismo enlace, pega aquí las dos respuestas. lo que ya estaba saldrá una sola vez.
+====
+paste the links, one per line. a rule that traveled in both comes back just once.|pega los enlaces, uno por línea. si una regla venía en los dos, se borda una sola vez.
+>>>>
+
+10. In both copies, give someone with a third reply a way to keep the overflow together.
+<<<<
+this needs more linen. keep all the links below. the extra rules are on a new piece.|hace falta más tela. guarda todos los enlaces de abajo. las reglas que no cabían van en otra tela.
+====
+keep all these links. to add another reply, join it with all the pieces.|guarda todos los enlaces. si llega otra respuesta, únela con todas las partes.
+>>>>
+
+11. In both copies, tell people how to paste a whole set and leave their entries in place on error.
+<<<<
+i can’t join those. paste two whole house rules links.|no pude unirlos. pega dos enlaces completos de reglas de casa.
+====
+check the links. use one complete house rules link per line.|revisa los enlaces. pega un enlace completo de reglas de casa por línea.
+>>>>
+
+12. A link copied from the address bar can end in punctuation or contain escaped underscores. Verify the whole marked payload before joining it.
+<<<<
+ if(s.length>5000)throw 0
+ let u=new URL(s.trim())
+ if(u.origin!==location.origin||u.pathname!=='/houserules/you/'||u.hash.length>4097)throw 0
+ let m=/^#v2_([\w-]+)_end[.,!?;:)\]’”]*$/.exec(u.hash)
+ if(!m)throw 0
+====
+ if(s.length>5000)throw 0
+ let u=new URL(s.trim())
+ if(u.origin!==location.origin||u.username||u.password||!/^\/houserules\/you(?:\/index\.html|\/)?$/.test(u.pathname)||u.hash.length>4097)throw 0
+ let hash=decodeURIComponent(u.hash)
+ if(hash.includes('%'))hash=decodeURIComponent(hash)
+ let m=/^#v2_([\w-]+)_end(?:[?&](?:utm_\w+|fbclid|gclid|igsh|igshid|twclid)=[\w.%+&=-]*)?[\s.,!?:;)\]}'"’”。，、…»›」』】）〉》،؛؟]*$/.exec(hash)
+ if(!m)throw 0
+>>>>
+
+13. The same two full replies gave different second links in opposite orders. Keep the family key, deduplicate by contribution ID, sort once and check every outgoing piece, including one-rule pieces. Two people may deliberately write the same words.
+<<<<
+function merge(a,b){
+ if(a[2]!==b[2]||a[1]!==b[1]||a[3]!==b[3])throw 'different'
+ let map=new Map()
+ for(let r of [...a[4],...b[4]]){
+  if(map.has(r[0])&&JSON.stringify(map.get(r[0]))!==JSON.stringify(r))throw 'badJoin'
+  map.set(r[0],r)
+ }
+ let rows=[...map.values()].sort((a,b)=>a[0]<b[0]?-1:1)
+ let parts=[],piece
+ for(let r of rows){
+  let next=piece&&[...piece[4],r]
+  if(!piece||next.length>12||!fits([1,a[1],a[2],a[3],next,1])){
+   piece=[1,a[1],parts.length?uid():a[2],a[3],[r],max(a[5],b[5])];parts.push(piece)
+  }else piece[4]=next
+ }
+ if(parts.length>2){
+  // Group repeated characters together again if interleaving exhausted the link budget.
+  let ids=new Set(a[4].map(r=>r[0])),rows=b[4].filter(r=>!ids.has(r[0]))
+  let other=[1,a[1],uid(),a[3],rows,max(a[5],b[5])]
+  if(valid(other)&&fits(other))return [[...a.slice(0,5),other[5]],other]
+ }
+ return parts
+}
+====
+function merge(a,b,...rest){
+ let map=new Map(),finished=0
+ for(let x of [a,b,...rest]){
+  if(x[2]!==a[2]||x[1]!==a[1]||x[3]!==a[3])throw 'different'
+  finished=max(finished,x[5])
+  for(let r of x[4]){
+   let old=map.get(r[0])
+   if(old&&JSON.stringify(old)!==JSON.stringify(r))throw 'badJoin'
+   map.set(r[0],r)
+  }
+ }
+ let rows=[...map.values()].sort((a,b)=>a[0]<b[0]?-1:1)
+ let make=rs=>[1,a[1],a[2],a[3],rs,finished],parts=[]
+ while(rows.length){
+  let n=min(12,rows.length)
+  while(n&&!fits(make(rows.slice(0,n))))n--
+  if(!n)throw 'tooLong'
+  parts.push(make(rows.splice(0,n)))
+ }
+ return parts
+}
+>>>>
+
+14. A third branch can share rules with both pieces of a split. Join the whole set at once. In a Spanish link opened from the English home page, label the pieces in the language of the current dialog.
+<<<<
+  try{parts=merge(pasted(a.value),pasted(b.value))}
+  catch(e){error(e==='different'?e:'badJoin');return}
+  if(parts.length>1){
+   menu('joinQ');hint(panel,'split')
+   parts.forEach((x,i)=>{
+    let k=i?'extra':'piece',f=field(panel,k,link(x),true)
+    f.id='piece'+i;f.readOnly=true;f.onfocus=()=>f.select()
+    let info=add(panel,'div');info.setAttribute('role','status')
+    localize(info,f)
+    button(panel,'send',()=>G.send(link(x),{info,box:f}),'','send'+i)
+   })
+   return
+  }
+====
+  try{
+   let read=f=>f.value.trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+   let links=[...read(a),...read(b)]
+   if(links.length<2)throw 'badJoin'
+   parts=merge(...links.map(pasted))
+  }catch(e){error(e==='different'||e==='tooLong'?e:'badJoin');return}
+  if(parts.length>1){
+   menu('joinQ');hint(panel,'split')
+   parts.forEach((x,i)=>{
+    let k=i?'extra':'piece',url=link(x),f=field(panel,k,url,true)
+    f.id='piece'+i;f.readOnly=true;f.onfocus=()=>f.select()
+    f.parentNode.firstChild.textContent=L(k)+' · '+(i+1)
+    let info=add(panel,'div');info.setAttribute('role','status')
+    let manual=add(panel,'input');manual.readOnly=true;manual.hidden=true
+    manual.setAttribute('aria-label',L('manual'));localize(info,manual)
+    let b=button(panel,'send',()=>G.send(url,{info,box:manual}),'','send'+i)
+    b.setAttribute('aria-label',L('send')+' · '+(i+1))
+    let view=add(panel,'a',L(k)+' · '+(i+1));view.href=url;view.target='_blank';view.rel='noopener'
+   })
+   return
+  }
+>>>>
+
+15. An addition to an overflow piece belongs after its last rule. Start from its highest position even when the piece has only one rule.
+<<<<
+n.toString(12)+uid()
+====
+nextId(x[4])
+>>>>
+
+16. “No running” and “we don’t shout” need no alarm. A ban on having friends over does. Recognize isolation, direct danger and threats in both languages without treating ordinary games or “no puedo salir sin zapatos” as danger.
+<<<<
+ let t=plain(s).replace(/\b(?:its|it is|thats|that is) (?:unsafe|not safe) to (?:leave the (?:oven|stove)|run|play|climb)\b/g,' ')
+====
+ let t=plain(s).replace(/\b(?:its|it is|thats|that is) (?:unsafe|not safe) to (?:leave the (?:oven|stove)|run|play|climb)\b/g,' ')
+ if(/\b(?:(?:not allowed|forbidden) to|(?:cant|cannot|may not)|(?:wont|dont|doesnt|will not|do not) let (?:me|us)|(?:ban|stop|keep) (?:me|us) from) (?:have|bring|invite|see|call|visit|talk to|text|meet|contact|speak to|seeing|having|inviting) (?:any |my |our |a )?(?:friends?|anyone|anybody|family|people|visitors?|guests?|someone|mum|mom|dad|sisters?|brothers?)\b/.test(t))return true
+ if(/\b(?:no (?:me |nos )?(?:dejan?|permiten?|puedo|podemos|tengo permitido|tengo permiso de|tengo permiso para)|(?:me|nos) prohiben?|tengo prohibido) (?:que )?(?:traer|traiga|traigamos|vengan|venga|invitar|invite|invitemos|tener|tenga|recibir|ver|vea|hablar con|llamar|salir con|quedar con|juntarme con) (?:a )?(?:(?:mis|mi|los|las|un|una|ningun|ninguna|nuestros|nuestras) )?(?:amig[oa]s?|amistades|gente|nadie|visitas?|familia|mama|papa)\b/.test(t))return true
+ if(/\b(?:im in danger|i am in danger|im scared at home|i feel trapped|help me now|dont want to be here|want to die|cant tell anyone|no one can know what happens|wont let (?:me|us) (?:out|leave)|dont let (?:me|us) leave|estoy en peligro|no puedo traer a nadie|no (?:pueden venir|puede venir|se permite que vengan) (?:mis amigos|mis amigas|nadie)|no quiero estar aqui|quiero morir\w*|me quiero morir|no puedo contarle a nadie|me tienen encerrad[oa]|no me deja salir)\b/.test(t))return true
+ t=t.replace(/\b(?:hide from (?:the sun|the rain)|hide and seek|(?:beat|beats) me (?:at|in) (?:chess|cards|a game)|(?:no puedo|no me dejan|no nos dejan) salir sin (?:zapatos|abrigo|llaves|paraguas)|no es seguro (?:correr|jugar|saltar)|no quiero despertar (?:a |al )\w+|(?:tengo|me da) miedo (?:a |de )(?:las aranas|la oscuridad|los truenos))\b/g,' ')
+>>>>
+
+17. A general “don’t hit anyone” rule is different from “don’t hit me”. Keep the alert for a person being hurt.
+<<<<
+dont (?:hit|beat|hurt|kick) (?:anyone|anybody|each other)|(?:no|stop) hitting
+====
+dont (?:hit|beat|hurt|kick) (?:me|us)|(?:no|stop) hitting
+>>>>
+
+18. “Forced to” on its own also catches “nobody is forced to sing”. Look for an actual disclosure.
+<<<<
+cant leave (?:the house|home)|forced to|suicid
+====
+cant leave (?:the house|home)|(?:im|i am|were|we are) forced to|suicid
+>>>>
+
+19. Dad’s chair got “there’s always one more chair”. Leave the family’s own words last on a memorial, a boundary about shouting or an unsafe rule. Only the last case gets the help link.
+<<<<
+function ending(x){
+====
+function quiet(x){
+ return [x[3],...x[4].map(r=>r[1])].some(s=>{
+  let t=plain(s)
+  return concern(s)||/\b(?:still (?:my |our )?\w+s (?:chair|place|room|seat)|(?:chair|place|room|seat) is still|(?:silla|sillon|lugar|cuarto|sitio) .*sigue siendo|sigue siendo de (?:mi )?(?:papa|mama|abuelo|abuela)|sigue siendo (?:la |el )?(?:silla|sillon|lugar|cuarto|sitio)|miss (?:you|him|her|them|dad|mom|mum)|in memory|passed away|died|funeral|grief|en memoria|murio|fallecio|duelo|(?:te|lo|la) (?:extrano|extranamos|echo de menos|echamos de menos)|(?:no|dont|never|do not) (?:shout\w*|yell\w*|scream\w*)|no (?:se )?grit\w*|sin gritos)\b/.test(t)
+ })
+}
+function ending(x){
+>>>>
+
+20. “Wipe your feet. or don’t” contradicts “shoes off.” Let the hedgehog leave a little room by the door instead. Change both copies.
+<<<<
+wipe your feet. or don’t. come in.|límpiate los pies. o no. pasa.
+====
+there’s room for yours by mine.|junto a los míos caben los tuyos.
+>>>>
+
+21. Keep the border, omit the extra line, its motif and the divider on a quiet piece.
+<<<<
+ if(x[5]){
+  for(let j=26;
+====
+ if(x[5]&&!quiet(x)){
+  for(let j=26;
+>>>>
+
+22. Without the divider all border stitches belong in the perimeter pass.
+<<<<
+let divide=x[5]?55:0
+====
+let divide=hers?55:0
+>>>>
+
+23. Use the whole closing movement to finish the edge when there is no postscript. At exactly 2.4 seconds the old needle jumped back to the previous group.
+<<<<
+ let n=mix(b.start,b.stop,step(0,1.75,t))
+ if(t>2.4)n=mix(h.start,h.stop,step(2.4,4.19,t))
+ laid(p,n)
+ if(t<2.4){
+====
+ if(!h)t*=2.39/4.46
+ let n=mix(b.start,b.stop,step(0,1.75,t))
+ if(h&&t>=2.4)n=mix(h.start,h.stop,step(2.4,4.19,t))
+ laid(p,n)
+ if(t<2.4){
+>>>>
+
+24. End a quiet film on the name of the house.
+<<<<
+t<12.8?p.x[3]:p.hers.s
+====
+t<12.8||!p.hers?p.x[3]:p.hers.s
+>>>>
+
+25. Read the finish flag directly. A sampler without her extra line is finished too.
+<<<<
+page(current.hers?'hung':'open')
+====
+page(current.x[5]?'hung':'open')
+>>>>
+
+26. Keep the written list and its screen reader version free of a missing final row.
+<<<<
+done?[current.hers]:[]
+====
+done&&current.hers?[current.hers]:[]
+>>>>
+
+27. The needle joke otherwise arrives two seconds into somebody’s loss, even when the last line has been suppressed.
+<<<<
+if(mode==='sewing'&&age>2.1
+====
+if(mode==='sewing'&&age>2.1&&!current.quiet
+>>>>
+
+28. Only announce words that she actually stitched.
+<<<<
+if(mode==='closing'&&age>2.5
+====
+if(mode==='closing'&&current.hers&&age>2.5
+>>>>
+
+29. The help link was below all the sharing and printing controls. Put it within reach, right under the words.
+<<<<
+note($('#care'),x)
+====
+intro.after($('#care'));note($('#care'),x)
+>>>>
+
+30. Let the name and the rule both update the safety line, including when a long paste replaces the previous text.
+<<<<
+if(value.length<=880)note(gentle,[1,lang,'',name?.value.slice(0,400)||'',[[0,value]]])
+====
+note(gentle,[1,lang,'',name?.value.slice(0,400)??(first?'':current.x[3]),[[0,value.slice(0,960)]]])
+>>>>
+
+31. In the script and the list, tell a phone user how to keep a chart together and leave room to finish it.
+<<<<
+print on Letter or A4, portrait. use the same device for the chart and the picture. lettering can vary with the fonts on a device.|imprime en carta o A4, en vertical. usa el mismo dispositivo para el patrón y la imagen. las letras pueden variar según las fuentes.
+====
+print the whole chart together on Letter or A4, portrait. leave extra cloth on every side.|imprime todo el patrón en carta o A4, en vertical. deja tela de sobra en los cuatro lados.
+>>>>
+
+32. Shorten the directions in both copies to fit the printed width. The top stitch on screen runs from upper left to lower right.
+<<<<
+one square, one full cross. leave empty squares bare. lay the same diagonal on top throughout. the heavy lines are ten squares apart.|un cuadro, una cruz entera. deja sin bordar los cuadros vacíos. mantén arriba la misma diagonal. hay diez cuadros entre líneas gruesas.
+====
+one cross per symbol. leave blanks bare. top stitch from upper left to lower right.|una cruz por símbolo. deja los cuadros vacíos sin bordar. la puntada de encima baja de izquierda a derecha.
+>>>>
+
+33. In both copies, say which squares repeat and how to avoid sewing them twice.
+<<<<
+match the row and column numbers at the edges. the sheets don’t overlap.|guíate por los números de filas y columnas. las hojas no se superponen.
+====
+heavy lines every 10. shaded edges repeat 6 squares. stitch them once.|línea gruesa cada 10. los bordes sombreados repiten 6 cuadros. bórdalos una sola vez.
+>>>>
+
+34. In both copies, name the units. The figures are stitch totals across all sheets.
+<<<<
+threads · crosses in the whole sampler|hilos · cruces en todo el bordado
+====
+threads · total crosses per color|hilos · total de cruces por color
+>>>>
+
+35. The old dimensions counted blank outer rows. Measure the first occupied square through the last, including both. Give the full grid separately for cutting cloth.
+<<<<
+const report=p=>L('count',{w:p.width,h:p.height,n:p.cells.length})
+====
+const report=p=>L('count',{w:p.width,h:p.height,n:p.cells.length})
+function sizeOf(p){
+ let l=p.width,r=0,t=p.height,b=0
+ for(let q of p.cells){l=min(l,q.x);r=max(r,q.x);t=min(t,q.y);b=max(b,q.y)}
+ const size=n=>(n*2.54/14).toFixed(1)
+ return L('cloth',{w:size(r-l+1),h:size(b-t+1),a:size(p.width),b:size(p.height)})
+}
+>>>>
+
+36. Show the stitched and full-grid sizes before anyone opens the print sheet.
+<<<<
+add(panel,'p',report(current))
+====
+add(panel,'p',report(current));add(panel,'p',sizeOf(current))
+>>>>
+
+37. Keep the original 2 mm pitch. Two 83-column panels cover all 160 columns, with 78–83 on both. Step down 84 rows only if the preceding 90 did not finish the design.
+<<<<
+ let leaves=[],H=90,W=80,total=2*ceil(p.height/H)
+ for(let y=0;y<p.height;y+=H)for(let x=0;x<p.width;x+=W){
+====
+ const H=90,W=83,overlap=6,dx=W-overlap,dy=H-overlap
+ let leaves=[],across=ceil((p.width-overlap)/dx),down=max(1,ceil((p.height-overlap)/dy)),total=across*down
+ let bands=Array.from({length:down},()=>[])
+ for(let q of p.cells){
+  let j=min(down-1,floor(q.y/dy))
+  bands[j].push(q)
+  if(j&&q.y-j*dy<overlap)bands[j-1].push(q)
+ }
+ for(let y=0;y<down*dy;y+=dy)for(let x=0;x<across*dx;x+=dx){
+>>>>
+
+38. Shade repeated squares on subsequent sheets, never on the first copy. Number from the whole linen. After the overlap the right sheet starts at 78, so its first heavy line must follow 80.
+<<<<
+  let thin='',bold=''
+  for(let i=0;i<=W;i++){
+   let d='M'+(60+i*10)+' 96v'+(10*rows)
+   if(i%10)thin+=d;else bold+=d
+   if(i===0||i%10===9)for(let v of [86,114+10*rows])text(String(x+i+1),65+10*i,v,13,'middle')
+  }
+  for(let j=0;j<=rows;j++){
+   let d='M60 '+(96+j*10)+'h800'
+   if(j%10)thin+=d;else bold+=d
+   if(j<rows&&(j===0||j%10===9||j===rows-1&&j%10!==0))
+    for(let u of [37,883])text(String(y+j+1),u,106+10*j,13,'middle')
+  }
+  put('path',{d:thin,stroke:'#999','stroke-width':.5})
+  put('path',{d:bold,stroke:'#333','stroke-width':1.12})
+  let marks=put('g',{'data-x':x,'data-y':y})
+  for(let q of p.cells)if(q.x>=x&&q.x<x+W&&q.y>=y&&q.y<y+rows)symbol(q.c,65+10*(q.x-x),101+10*(q.y-y),marks)
+====
+  const X=45,Y=96
+  const shade=(w,h)=>put('rect',{x:X,y:Y,width:w,height:h,fill:'#e3e3e3'})
+  if(x)shade(10*overlap,10*rows)
+  if(y)shade(10*W,10*overlap)
+  let thin='',bold=''
+  for(let i=0;i<=W;i++){
+   let d='M'+(X+i*10)+' '+Y+'v'+(10*rows)
+   if((x+i)%10)thin+=d;else bold+=d
+   if(i<W&&(x+i+1)%10===0)
+    for(let v of [86,114+10*rows])text(String(x+i+1),X+5+10*i,v,13,'middle')
+  }
+  for(let j=0;j<=rows;j++){
+   let d='M'+X+' '+(Y+j*10)+'h'+(W*10)
+   if((y+j)%10)thin+=d;else bold+=d
+   if(j<rows&&(y+j+1)%10===0)
+    for(let u of [22,898])text(String(y+j+1),u,105+10*j,13,'middle')
+  }
+  put('path',{d:thin,stroke:'#999','stroke-width':.5,fill:'none'})
+  put('path',{d:bold,stroke:'#333','stroke-width':1.12,fill:'none'})
+  let marks=put('g',{'data-x':x,'data-y':y})
+  for(let q of bands[y/dy])if(q.x>=x&&q.x<x+W)
+   symbol(q.c,X+5+10*(q.x-x),Y+5+10*(q.y-y),marks)
+>>>>
+
+39. Print the size on each sheet. Keep the Spanish instructions inside the page even with a wider fallback font.
+<<<<
+  text(L('chartNote'),60,1187,14)
+  text(L('joinPaper'),60,1213,14)
+====
+  for(let [s,v] of [[sizeOf(p),1168],[L('chartNote'),1193],[L('joinPaper'),1218]]){
+   dc.font='16px Jost,system-ui,sans-serif'
+   text(s,460,v,min(16,16*840/max(1,dc.measureText(s).width)),'middle')
+  }
+>>>>
+
+40. On a phone, screen text enlargement must not move the key off the paper. Keep the sheet at its intended width.
+<<<<
+ #sheets svg{width:184mm;height:247mm}
+====
+ #sheets{width:184mm;margin:0 auto;text-size-adjust:none;-webkit-text-size-adjust:none}
+ #sheets svg{width:184mm;height:247mm;max-width:none}
+ #sheets svg text{letter-spacing:normal;word-spacing:normal}
+>>>>
+
+41. Open the print sheet while the browser still recognizes the tap. Print synchronously. Keep a browser fallback for a webview that silently ignores print.
+<<<<
+function print(chart){
+ if(!window.print){set('#status',L('unavailable'));return}
+ let p=current
+ fonts.then(()=>{
+  if(current!==p||away||job)return
+  cleanPaper();hush()
+  try{
+   let d=$('#sheets')
+   if(chart)d.append(...pages(p));else d.append(fridge(p))
+   document.body.classList.add('printing')
+   window.print()
+  }catch{cleanPaper();set('#status',L('unavailable'))}
+ })
+}
+====
+function print(chart){
+ if(!window.print){set('#status',L('unavailable'));return}
+ if(!current||away||job)return
+ cleanPaper();hush()
+ try{
+  let d=$('#sheets')
+  if(chart)d.append(...pages(current));else d.append(fridge(current))
+  document.body.classList.add('printing')
+  set('#status',L('printHelp'))
+  window.print()
+ }catch{cleanPaper();set('#status',L('unavailable'))}
+}
+>>>>
+
+42. Skip unused colors in the thread list before printing. Keep the complete symbol key on every sheet.
+<<<<
+for(let i=0;i<8;i++){
+  let a=add(table,'div')
+====
+for(let i=0;i<8;i++){
+  if(!current.counts[i])continue
+  let a=add(table,'div')
+>>>>
+
+43. Add stitch shapes for common punctuation. Otherwise one quotation mark switches a whole rule to the phone’s font.
+<<<<
+alphabet['¡']=[4,0,4,4,4,4,4]
+====
+alphabet['¡']=[4,0,4,4,4,4,4]
+alphabet['“']=alphabet['”']=alphabet['"']=[10,10]
+alphabet['—']=alphabet['–']=[0,0,0,31]
+alphabet['…']=[0,0,0,0,0,0,21]
+alphabet['=']=[0,0,31,0,31]
+alphabet['#']=[10,10,31,10,31,10,10]
+alphabet['@']=[14,17,23,21,23,16,14]
+alphabet['_']=[0,0,0,0,0,0,31]
+>>>>
+
+44. Give modern Hangul blocks and ordinary Arabic their own fixed stitch shapes. Keep the font license with the Arabic masks. A different system font must not move every row below a name.
+<<<<
+// Shape complete runs, including Arabic joins and bidirectional punctuation, before sampling.
+function scriptLine(s){
+====
+/* Arabic stitch masks derived from Noto Sans Arabic, copyright 2010, 2012–2020 Google Inc., 2015–2020 Google LLC.
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+PREAMBLE
+
+ The goals of the Open Font License (OFL) are to stimulate
+ worldwide development of collaborative font projects,
+ to support the font creation efforts
+ of academic and linguistic communities,
+ and to provide a free and open framework
+ in which fonts may be shared and improved
+ in partnership with others.
+
+ The OFL allows the licensed fonts to be used, studied,
+ modified and redistributed freely
+ as long as they are not sold by themselves.
+ The fonts, including any derivative works,
+ can be bundled, embedded,
+ redistributed and/or sold with any software
+ provided that any reserved names are not used
+ by derivative works.
+ The fonts and derivatives, however,
+ cannot be released under any other type of license.
+ The requirement for fonts to remain under this license
+ does not apply to any document
+ created using the fonts or their derivatives.
+
+ DEFINITIONS
+
+ "Font Software" refers to the set of files
+ released by the Copyright Holder(s) under this license
+ and clearly marked as such.
+ This may include source files, build scripts and documentation.
+
+ "Reserved Font Name" refers to any names specified as such
+ after the copyright statement(s).
+
+ "Original Version" refers to the collection
+ of Font Software components
+ as distributed by the Copyright Holder(s).
+
+ "Modified Version" refers to any derivative
+ made by adding to, deleting, or substituting --
+ in part or in whole --
+ any of the components of the Original Version,
+ by changing formats
+ or by porting the Font Software to a new environment.
+
+ "Author" refers to any designer, engineer, programmer,
+ technical writer or other person
+ who contributed to the Font Software.
+
+ PERMISSION & CONDITIONS
+
+ Permission is hereby granted, free of charge,
+ to any person obtaining a copy of the Font Software,
+ to use, study, copy, merge, embed, modify, redistribute,
+ and sell modified and unmodified copies of the Font Software,
+ subject to the following conditions:
+
+ 1) Neither the Font Software nor any of its individual components,
+ in Original or Modified Versions,
+ may be sold by itself.
+
+ 2) Original or Modified Versions of the Font Software
+ may be bundled, redistributed and/or sold with any software,
+ provided that each copy contains the above copyright notice
+ and this license.
+ These can be included either as stand-alone text files,
+ human-readable headers or in the appropriate
+ machine-readable metadata fields within text or binary files
+ as long as those fields can be easily viewed by the user.
+
+ 3) No Modified Version of the Font Software may use
+ the Reserved Font Name(s)
+ unless explicit written permission is granted
+ by the corresponding Copyright Holder.
+ This restriction only applies to the primary font name
+ as presented to the users.
+
+ 4) The name(s) of the Copyright Holder(s)
+ or the Author(s) of the Font Software
+ shall not be used to promote,
+ endorse or advertise any Modified Version,
+ except to acknowledge the contribution(s)
+ of the Copyright Holder(s) and the Author(s)
+ or with their explicit written permission.
+
+ 5) The Font Software,
+ modified or unmodified, in part or in whole,
+ must be distributed entirely under this license,
+ and must not be distributed under any other license.
+ The requirement for fonts to remain under this license
+ does not apply to any document
+ created using the Font Software.
+
+ TERMINATION
+
+ This license becomes null and void
+ if any of the above conditions are not met.
+
+ DISCLAIMER
+
+ THE FONT SOFTWARE IS PROVIDED "AS IS",
+ WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+ INCLUDING BUT NOT LIMITED TO
+ ANY WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+ OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT.
+ IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE
+ FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ INCLUDING ANY GENERAL, SPECIAL, INDIRECT,
+ INCIDENTAL, OR CONSEQUENTIAL DAMAGES,
+ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ ARISING FROM, OUT OF THE USE OR INABILITY TO USE
+ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+*/
+const forms={
+ "ء": [
+  "7,0,-6,1s.u.6.6.3e.3s.f"
+ ],
+ "آ": [
+  "4,-1,-15,f.1v.0.c.c.c.c.c.c.c.c.c.c.c.c",
+  "5,-1,-15,1v.0.0.c.c.c.c.c.c.c.c.c.8.3o.3g"
+ ],
+ "أ": [
+  "4,0,-17,7.3.3.7.0.6.6.6.6.6.6.6.6.6.6.6.6",
+  "5,0,-17,6.3.3.f.0.0.6.6.6.6.6.6.6.6.4.1s.1o"
+ ],
+ "ؤ": [
+  "8,1,-13,c.e.6.s.4.0.0.u.1u.1j.1j.1v.1u.1g.o.f.7",
+  "9,1,-13,c.e.6.s.4.0.0.u.1u.1j.1j.7v.7u.1g.o.f.7"
+ ],
+ "إ": [
+  "4,1,-13,3.3.3.3.3.3.3.3.3.3.3.3.3.0.7.3.1.7.1",
+  "5,1,-13,3.3.3.3.3.3.3.3.3.3.2.u.s.0.7.3.1.f.1"
+ ],
+ "ئ": [
+  "14,0,-9,s.c.7g4.7ps.c4.c0.c2.3o2.703.603.306.1oe.vs",
+  "13,0,-9,s.c.4.1s.4.0.g6.fg2.f03.603.706.3ou.vs",
+  "5,0,-14,6.7.3.e.2.0.0.4.c.c.c.c.f.7",
+  "6,0,-12,e.6.2.e.2.0.0.8.c.c.3v.3n"
+ ],
+ "ا": [
+  "4,1,-13,3.3.3.3.3.3.3.3.3.3.3.3.3",
+  "5,1,-13,3.3.3.3.3.3.3.3.3.3.2.u.s"
+ ],
+ "ب": [
+  "18,0,-8,1000.3002.3002.3003.3003.3006.1vvu.fvo.0.0.o0",
+  "20,0,-6,2.2.7003.7o06.uvvu.1s7vo.0.0.c0",
+  "5,0,-7,4.c.c.c.c.f.7.0.0.6",
+  "6,0,-5,8.c.c.3v.3n.0.0.c"
+ ],
+ "ة": [
+  "7,0,-12,1k.0.0.0.s.s.1m.36.32.33.1u.1s",
+  "9,0,-13,3c.0.0.10.30.3o.3s.36.33.36.3u.e0.u0"
+ ],
+ "ت": [
+  "18,0,-9,1k0.1000.3002.3002.3003.3003.3006.1vvu.fvo",
+  "20,0,-9,1s0.0.0.2.2.7003.7o06.uvvu.1s7vo",
+  "5,0,-11,q.0.0.0.c.c.8.8.8.f.7",
+  "7,0,-9,1m.0.0.8.o.8.c.3v.7n"
+ ],
+ "ث": [
+  "18,0,-11,o0.0.1s0.1000.3002.3002.3003.3003.3006.1vvu.fvo",
+  "20,0,-11,o0.0.1s0.0.0.2.2.7003.7o06.uvvu.1s7vo",
+  "5,0,-13,c.4.q.0.0.0.c.c.8.8.8.f.7",
+  "7,0,-10,8.1m.0.0.8.o.8.c.3v.7n"
+ ],
+ "ج": [
+  "12,0,-8,1u.7u.u0.vg.1o.c.6.2.33.23.3.7.1gu.1vs",
+  "12,0,-8,7u.v0.v0.fo.cs.c6.3o6.7g3.33.3.3.6.1ou.1vs",
+  "11,0,-6,1u.7s.u0.f0.3v.f.0.0.1g",
+  "11,0,-6,1u.7s.u0.v0.3pv.3gf.0.0.1g"
+ ],
+ "ح": [
+  "12,0,-7,7u.v0.v0.1o.c.6.6.3.3.3.3.6.1ou.1vs",
+  "12,0,-7,7u.v0.v0.do.cs.3o6.7g6.3.3.3.3.6.1ou.1vs",
+  "11,0,-6,1u.7s.u0.f0.3v.f",
+  "11,0,-6,1u.7s.u0.v0.3pv.3gf"
+ ],
+ "خ": [
+  "12,0,-11,30.0.0.0.7u.v0.v0.1o.c.6.6.3.3.3.3.6.1ou.1vs",
+  "12,0,-11,30.0.0.0.7u.v0.v0.do.cs.3o6.7g6.3.3.3.3.6.1ou.1vs",
+  "11,0,-10,c.0.0.0.1u.7s.u0.f0.3v.f",
+  "11,0,-10,c.0.0.0.1u.7s.u0.v0.3pv.3gf"
+ ],
+ "د": [
+  "9,1,-8,o.1g.1g.30.30.30.3v.1v",
+  "10,1,-8,o.1g.1g.30.30.30.fv.cv"
+ ],
+ "ذ": [
+  "9,1,-12,c.0.0.0.o.1g.1g.30.30.30.3v.1v",
+  "10,1,-12,c.0.0.0.o.1g.1g.30.30.30.fv.cv"
+ ],
+ "ر": [
+  "7,0,-6,o.o.g.1g.1g.g.o.c.7.3",
+  "7,0,-6,o.o.g.1g.7g.7g.o.c.7.3"
+ ],
+ "ز": [
+  "7,0,-10,c.0.0.0.o.o.g.1g.1g.g.o.c.7.3",
+  "7,0,-10,c.0.0.0.o.o.g.1g.7g.7g.o.c.7.3"
+ ],
+ "س": [
+  "22,0,-7,o000.1g000.1h1g0.1h1g0.1hj06.1vv02.uv03.103.1g6.se.fs",
+  "23,0,-6,1g000.1h1g0.1h1g0.1hh06.7vv02.euv03.103.1g6.se.fs",
+  "14,0,-7,600.600.6cc.4cc.4cc.7vv.3rr",
+  "15,0,-6,400.4c8.4cc.ccc.1vvv.1rrr"
+ ],
+ "ش": [
+  "22,0,-12,1g00.0.3o00.0.0.o000.1g000.1h1g0.1h1g0.1hj06.1vv02.uv03.103.1g6.se.fs",
+  "23,0,-12,1g00.0.3o00.0.0.0.1g000.1h1g0.1h1g0.1hh06.7vv02.euv03.103.1g6.se.fs",
+  "14,0,-12,c0.0.q0.0.0.600.600.6cc.4cc.4cc.7vv.3rr",
+  "15,0,-12,c0.0.q0.0.0.0.400.4c8.4cc.ccc.1vvv.1rrr"
+ ],
+ "ص": [
+  "24,0,-7,3s000.3u000.63hg0.61hg0.30r06.3vv02.vv03.103.1g6.se.fs",
+  "24,0,-7,3s000.3u000.631g0.61hg0.70r06.vvv02.vvv03.103.1g6.se.fs",
+  "16,0,-7,f00.vo0.1gsc.1gec.o6c.fvv.7vj",
+  "17,0,-7,f00.vo0.1gsc.1gec.o6c.3vvv.7nvj"
+ ],
+ "ض": [
+  "24,0,-10,o000.0.0.3s000.3u000.63hg0.61hg0.30r06.3vv02.vv03.103.1g6.se.fs",
+  "24,0,-10,o000.0.0.3s000.3u000.631g0.61hg0.70r06.vvv02.vvv03.103.1g6.se.fs",
+  "16,0,-10,600.0.0.f00.vo0.1gsc.1gec.o6c.fvv.7vj",
+  "17,0,-10,600.0.0.f00.vo0.1gsc.1gec.o6c.3vvv.7nvj"
+ ],
+ "ط": [
+  "14,0,-13,o.o.o.o.o.o.3og.7ug.47g.41g.60o.3vv.1vv",
+  "15,0,-13,o.o.o.o.o.o.3og.7ug.47g.41g.60o.vvv.1tvv",
+  "12,0,-13,6.6.6.6.6.6.u6.1vm.11u.10u.1ge.vv.7v",
+  "13,0,-13,6.6.6.6.6.6.u6.1vm.11u.10u.1ge.7vv.ffv"
+ ],
+ "ظ": [
+  "14,0,-13,o.o.o.oo.o.o.3og.7ug.47g.41g.60o.3vv.1vv",
+  "15,0,-13,o.o.o.oo.o.o.3og.7ug.47g.41g.60o.vvv.1tvv",
+  "12,0,-13,6.6.6.66.6.6.u6.1vm.11u.10u.1ge.vv.7v",
+  "13,0,-13,6.6.6.66.6.6.u6.1vm.11u.10u.1ge.7vv.ffv"
+ ],
+ "ع": [
+  "9,0,-9,1s.1u.2.2.26.7u.1s.e.6.3.3.3.3.7.ou.vs",
+  "10,0,-7,3s.7u.66.6c.3o.vo.uc.6.3.3.3.3.se.fs",
+  "9,0,-8,3o.1s.6.6.6.4s.7v.1v",
+  "9,0,-7,3s.7u.66.6c.3o.vv.u7"
+ ],
+ "غ": [
+  "9,0,-13,o.0.0.0.1s.1u.2.2.26.7u.1s.e.6.3.3.3.3.7.ou.vs",
+  "10,0,-11,1g.0.0.0.3s.7u.66.6c.3o.vo.uc.6.3.3.3.3.se.fs",
+  "9,0,-12,1g.0.0.0.3o.1s.6.6.6.4s.7v.1v",
+  "9,0,-11,1g.0.0.0.3s.7u.66.6c.3o.vv.u7"
+ ],
+ "ف": [
+  "18,0,-13,o00.0.0.0.1s00.1s00.3600.3602.3602.3u03.3006.1vvu.1vvo",
+  "20,0,-11,1g00.0.0.3g00.7o02.6c02.cc03.4c03.6o06.vvvu.1uvvo",
+  "8,0,-13,o.0.0.0.1o.3s.36.26.36.3s.30.1v.v",
+  "9,0,-11,g.0.0.0.3o.3s.66.66.3c.fv.vv"
+ ],
+ "ق": [
+  "14,0,-11,3o0.0.0.0.3o0.7o0.6c0.6c6.7o2.603.603.306.3ou.vs",
+  "15,0,-10,2o0.0.0.0.3g0.7o0.6c0.6c6.vs6.vo3.603.706.3oe.1vs",
+  "8,0,-13,1s.0.0.0.1o.3s.36.26.36.3s.30.1v.v",
+  "9,0,-11,3c.0.0.0.3o.3s.66.66.3c.fv.vv"
+ ],
+ "ك": [
+  "16,0,-13,o00.o00.o00.o80.oc0.oc0.o80.os2.oe3.o03.o06.fvu.3vo",
+  "17,0,-13,o00.o00.o00.o80.oc0.o40.oc0.oo2.oe2.o03.o06.3vvu.37vo",
+  "7,0,-13,20.3g.1s.e.3.6.c.o.1g.10.10.1v.v",
+  "9,0,-13,20.3g.1s.e.3.6.c.o.1g.1g.30.vv.sv"
+ ],
+ "ل": [
+  "13,0,-13,1g0.1g0.1g0.100.100.100.100.100.100.100.106.102.103.1g3.1g6.se.fs",
+  "13,0,-13,1g0.1g0.1g0.100.100.100.100.100.100.300.306.f02.f03.1g3.1g6.se.fs",
+  "5,0,-13,4.4.4.c.c.c.c.c.c.c.c.7.7",
+  "5,0,-13,4.4.c.c.c.c.c.c.c.c.c.1v.1n"
+ ],
+ "م": [
+  "9,0,-6,3o.7s.66.60.7s.7u.3.3.3.3.2.6.6",
+  "10,0,-6,3g.7s.4c.ce.1vr.1vj.3.3.3.3.2.6.6",
+  "9,0,-6,3g.7o.4c.4c.7v.7r",
+  "10,0,-7,3g.7o.6c.cc.ce.1vv.1nj"
+ ],
+ "ن": [
+  "12,0,-9,30.0.0.0.1g0.1g0.102.302.303.103.1g6.se.fs",
+  "13,0,-9,30.0.0.0.1g0.1g0.306.f02.f03.103.1g6.se.fs",
+  "5,0,-11,6.0.0.0.4.c.c.c.c.f.7",
+  "6,0,-9,c.0.0.0.8.c.c.3v.3n"
+ ],
+ "ه": [
+  "7,0,-8,s.s.1m.36.32.33.1u.1s",
+  "9,0,-10,10.30.3o.3s.36.33.36.3u.e0.u0",
+  "10,0,-9,8.1o.3s.74.f6.f6.ps.vv.fn",
+  "9,0,-7,3g.3o.6c.2c.36.vv.vv.44.6s.7o"
+ ],
+ "و": [
+  "8,1,-6,u.1u.1j.1j.1v.1u.1g.o.f.7",
+  "9,1,-6,u.1u.1j.1j.7v.7u.1g.o.f.7"
+ ],
+ "ى": [
+  "14,0,-7,7g0.7o0.c0.c0.c2.3o2.703.603.306.1oe.vs",
+  "13,0,-3,g6.fg2.f03.603.706.3ou.vs"
+ ],
+ "ي": [
+  "14,0,-7,7g0.7o0.c0.c0.c2.3o2.703.603.306.1oe.vs.0.0.dg",
+  "13,0,-3,g6.fg2.f03.603.706.3ou.vs.0.0.7g",
+  "5,0,-7,c.c.8.8.8.f.7.0.0.f",
+  "7,0,-5,o.8.c.3v.7n.0.0.m"
+ ],
+ "لآ": [
+  "12,-1,-14,1e.9v.o0.o0.oc.oo.bg.f0.e0.u0.v0.jg.vo.fo",
+  "12,1,-14,7.dv.c0.c0.c6.cc.co.dg.f0.f0.e0.e0.3rs.3hu"
+ ],
+ "لأ": [
+  "10,0,-16,6.3.3.4f.c3.c0.c6.cc.5o.7g.70.f0.fg.9o.fs.7s",
+  "11,1,-16,7.3.1.27.61.60.63.67.66.6c.6o.7g.70.7g.vv.1sv"
+ ],
+ "لإ": [
+  "10,1,-13,20.60.60.63.66.2s.3o.3g.7g.7o.4s.7u.3u.0.6.7.2.e.2",
+  "11,1,-13,20.60.60.63.67.66.6c.6o.7g.70.7g.vv.1sv.0.6.7.2.e.2"
+ ],
+ "لا": [
+  "10,1,-13,20.60.60.63.66.2s.3o.3g.7g.7o.4s.7u.3u",
+  "11,1,-13,20.60.60.63.67.66.6c.6o.7g.70.7g.vv.1sv"
+ ],
+ "؟": [
+  "8,0,-13,3s.3u.3.3.3.6.c.o.g.g.0.o.o"
+ ],
+ "،": [
+  "6,2,-4,3.3.3.3"
+ ],
+ "؛": [
+  "6,1,-9,4.6.6.7.0.0.0.7.3"
+ ],
+ "٠": [
+  "5,1,-7,2.7.6"
+ ],
+ "١": [
+  "5,1,-12,3.3.3.3.2.6.6.6.6.6.6.6"
+ ],
+ "٢": [
+  "9,1,-12,23.33.1v.6.2.6.6.6.6.6.6.6"
+ ],
+ "٣": [
+  "11,1,-12,dj.dj.dn.fv.6.6.6.6.6.6.6.6"
+ ],
+ "٤": [
+  "9,1,-12,s.e.3.3.7.u.e.7.3.3.3v.3u"
+ ],
+ "٥": [
+  "10,1,-9,1s.3u.33.23.63.63.23.3u.1s"
+ ],
+ "٦": [
+  "9,0,-13,2.3v.30.30.30.30.20.20.60.60.60.60.40"
+ ],
+ "٧": [
+  "10,0,-12,o3.o6.c6.c4.4c.6c.6o.2o.3o.3g.1g.1g"
+ ],
+ "٨": [
+  "10,0,-12,1g.3g.3g.3o.2o.68.6c.4c.c4.c6.o6.o3"
+ ],
+ "٩": [
+  "9,0,-12,1s.1u.32.33.36.3u.30.30.20.20.60.60"
+ ],
+ "ـ": [
+  "5,0,-2,v.1v"
+ ]
+}
+// A Hangul block has an initial, a vowel and optionally a final.
+const initialsKR='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+const finalsKR=['',...'ㄱㄲ','ㄱㅅ','ㄴ','ㄴㅈ','ㄴㅎ','ㄷ','ㄹ','ㄹㄱ','ㄹㅁ','ㄹㅂ','ㄹㅅ','ㄹㅌ','ㄹㅍ','ㄹㅎ','ㅁ','ㅂ','ㅂㅅ',...'ㅅㅆㅇㅈㅊㅋㅌㅍㅎ']
+function hangul(ch){
+ let code=ch.codePointAt(0)-44032
+ if(code<0||code>=11172||ch.length!==1)return null
+ let p=[],v=floor(code/28)%21,tail=finalsKR[code%28],h=tail?11:16
+ function bar(x,y,w=1,h=1){
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++)p.push([x+i,y+j-8])
+ }
+ function consonant(k,x,y,w,h){
+  let pair={'ㄲ':'ㄱ','ㄸ':'ㄷ','ㅃ':'ㅂ','ㅆ':'ㅅ','ㅉ':'ㅈ'}[k]
+  if(pair){
+   let n=floor((w-1)/2)
+   consonant(pair,x,y,n,h);consonant(pair,x+w-n,y,n,h);return
+  }
+  let l=x,r=x+w-1,t=y,b=y+h-1,m=x+floor(w/2),c=y+floor(h/2)
+  if(k==='ㅇ'||k==='ㅎ'){
+   if(k==='ㅎ'){
+    bar(m,t);bar(l,t+1,w);t+=h>5?3:2
+   }
+   bar(l+1,t,w-2);bar(l+1,b,w-2)
+   bar(l,t+1,1,b-t-1);bar(r,t+1,1,b-t-1)
+   return
+  }
+  if('ㅅㅈㅊ'.includes(k)){
+   if(k==='ㅊ')bar(m,t++)
+   if(k!=='ㅅ')bar(l,t++,w)
+   let start=t+floor((b-t)/3)
+   bar(m,t,1,start-t+1)
+   for(let d of [-1,1]){
+    let n=max(b-start,m-l)
+    for(let j=1;j<=n;j++)bar(m+d*round(j*(m-l)/n),start+round(j*(b-start)/n))
+   }
+   return
+  }
+  if('ㄱㄷㄹㅁㅋㅌㅍ'.includes(k))bar(l,t,w)
+  if('ㄴㄷㄹㅁㅂㅌㅍ'.includes(k))bar(l,b,w)
+  if('ㄹㅂㅋㅌ'.includes(k))bar(l,c,w)
+  if('ㄴㄷㅁㅂㅌ'.includes(k))bar(l,t,1,h)
+  if('ㄱㅁㅂㅋ'.includes(k))bar(r,t,1,h)
+  if(k==='ㄹ'){bar(r,t,1,c-t);bar(l,c,1,b-c)}
+  if(k==='ㅍ'){bar(l+1,t,1,h);bar(r-1,t,1,h)}
+ }
+ let horizontal=v>=8&&v!==20,side=![8,12,13,17,18].includes(v)
+ let wide=[1,3,5,7,10,15].includes(v)
+ let w=side?wide?7:9:13
+ let y=horizontal?h-6:h-2
+ consonant(initialsKR[floor(code/588)],1,1,w,max(5,y))
+ if(horizontal){
+  let top=v<=12,line=top?h-1:v>=18?h-2:h-4
+  bar(0,line,side?w+2:16)
+  if(v<18)for(let x of [12,17].includes(v)?[5,10]:[ceil(w/2)])bar(x,top?line-3:line+1,1,3)
+ }
+ if(side){
+  let left=[4,5,6,7,14,15].includes(v),x=wide?12:left?15:12
+  bar(x,0,1,h)
+  if(wide)bar(15,0,1,h)
+  if(![11,16,19,20].includes(v)){
+   for(let offset of [2,3,6,7].includes(v)?[-2,1]:[0])bar(left?x-3:x+1,floor(h/2)+offset,wide&&!left?1:3)
+  }
+ }
+ if(tail.length===2){consonant(tail[0],0,13,7,5);consonant(tail[1],9,13,7,5)}
+ else if(tail)consonant(tail,1,13,13,5)
+ return {w:16,p}
+}
+function arabic(a,i){
+ let ch=a[i],base=forms[ch]?ch:ch[0],set=forms[base]
+ if(!set||!forms[ch]&&!/^[\u0621-\u064a\u0660-\u0669،؛؟][\u064b-\u0652]*$/u.test(ch))return null
+ let prev=forms[a[i-1]]||forms[a[i-1]?.[0]],next=forms[a[i+1]?.[0]]
+ let right=prev?.length===4&&set.length>=2,left=set.length===4&&next?.length>=2
+ let [w,x,y,body]=set[(right?1:0)+(left?2:0)].split(','),p=[]
+ body.split('.').forEach((r,j)=>{
+  for(let n=parseInt(r,32),u=0;n;n>>>=1,u++)if(n&1)p.push([u+Number(x),j+Number(y)+7])
+ })
+ let above=Number(y)+5,below=max(...p.map(q=>q[1]))+2
+ for(let m of ch.slice(base.length)){
+  let k=m.charCodeAt(0)-0x64b
+  let rows=['3670','2570','3670','36','257','36','557','252'][k]
+  let low=k===2||k===5,dy=low?below:above-rows.length+1
+  for(let j=0;j<rows.length;j++)for(let u=0;u<3;u++)if(+rows[j]&(4>>u))p.push([floor(w/2)+u-1,dy+j])
+  if(low)below+=rows.length+1
+  else above-=rows.length+1
+ }
+ return {p,w:+w,join:right}
+}
+// Resolve visual order on equal-sized positions. Fonts never decide the squares.
+function fixedLine(s,dir){
+ let a=G.letters(s.normalize())
+ for(let i=a.length-2;i>=0;i--)if(a[i]==='ل'&&/^[أإآا]$/.test(a[i+1]))a.splice(i,2,a[i]+a[i+1])
+ let bits=a.map((ch,i)=>pixelLetter(ch)||hangul(ch)||arabic(a,i))
+ if(!bits.every(Boolean))return null
+ function read(){
+  let order=a.map((_,i)=>i)
+  if(a.some(c=>forms[c[0]])){
+   let line=el('div')
+   line.dir=dir
+   line.style.cssText='position:fixed;top:0;left:0;width:max-content;white-space:pre;visibility:hidden;font:16px monospace;letter-spacing:1px'
+   let text=a.map(ch=>/^[\u0621-\u064a]/u.test(ch)?'د':ch).join('')
+   line.textContent=text;document.body.append(line)
+   try{
+    let range=document.createRange(),x=a.map((_,i)=>{
+     range.setStart(line.firstChild,i);range.setEnd(line.firstChild,i+1);return range.getBoundingClientRect().left
+    })
+    order.sort((i,j)=>x[i]-x[j])
+   }finally{line.remove()}
+  }
+  let p=[],x=0,prev
+  for(let i of order){
+   let q=bits[i]
+   if(prev!=null&&!(prev===i+1&&q.join))x++
+   if(dir==='rtl'&&'()'.includes(a[i]))q=pixelLetter(a[i]==='('?')':'(')
+   for(let [u,v] of q.p)p.push([x+u,v])
+   x+=q.w;prev=i
+  }
+  return p
+ }
+ return {w:bits.reduce((w,q)=>w+q.w+(q.join?0:1),2),read}
+}
+
+function scriptLine(s,base=G.way(s)){
+ let fixed=fixedLine(s,base)
+ if(fixed)return fixed
+>>>>
+
+45. A wrapped line beginning with a number or a name keeps the direction of its original paragraph.
+<<<<
+let font='600 60px Jost,system-ui,sans-serif',dir=G.way(s)
+====
+let font='600 60px Jost,system-ui,sans-serif',dir=base
+>>>>
+
+46. Remove directional overrides before isolating user text. A combining mark and its base count as one when timing the last word.
+<<<<
+iso=s=>'\u2068'+s+'\u2069'
+====
+iso=s=>'\u2068'+safeDisplay(s)+'\u2069'
+>>>>
+
+47. Keep emoji in the original link and readable text. Show the writer exactly what stays off the cloth. Flags, keycaps and joined families each stay together.
+<<<<
+function lettering(s,width,scale=1,fine=false){
+====
+const pictogram=/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20e3]/u
+function threadText(s){
+ return G.letters(safeDisplay(s).normalize()).map(ch=>pictogram.test(ch)?' ':ch).join('')
+}
+function warning(ss){
+ if(ss.some(s=>pictogram.test(s)))return 'emoji'
+ if(ss.some(s=>!fixedLine(threadText(s).replace(/\n/g,' '),'ltr')))return 'local'
+ return ''
+}
+function messageFor(x){
+ return warning([x[3],...x[4].flatMap(r=>[r[1],r[4]])])
+}
+function lettering(s,width,scale=1,fine=false){
+>>>>
+
+48. Normalize decomposed ñ and Korean before wrapping. Apply the emoji policy to the name, rules and initials alike.
+<<<<
+ s=safeDisplay(s)
+ let letters=G.letters(s)
+====
+ s=threadText(s)
+ let direction=G.way(s),letters=G.letters(s)
+>>>>
+
+49. Use the original reading direction on every line and count graphemes before the last space instead of UTF-16 units.
+<<<<
+  let part=letters.slice(i,j).join(''),p=[],rtl=G.way(part)==='rtl',cut=part.trimEnd().lastIndexOf(' ')+1
+====
+  let part=letters.slice(i,j).join(''),p=[],rtl=direction==='rtl',cut=part.trimEnd().lastIndexOf(' ')+1
+  let lastStart=G.letters(part.slice(0,cut)).length
+>>>>
+
+50. A decomposed accent before the last word must not move the slowdown into that word.
+<<<<
+k-i>=cut
+====
+k-i>=lastStart
+>>>>
+
+51. Apply that paragraph direction while drawing, including the last line of a long right-to-left rule.
+<<<<
+let line=scriptLine(part),threshold=cut?scriptLine(part.slice(0,cut)).w:0
+====
+let line=scriptLine(part,direction),threshold=cut?scriptLine(part.slice(0,cut),direction).w:0
+>>>>
+
+52. Keep Arabic initials clear of the end of a right-to-left line. Align its shorter lines on the same right edge.
+<<<<
+let separate=as.length&&(!bottom
+====
+let separate=as.length&&(G.way(s)==='rtl'||!bottom
+>>>>
+
+53. The first word of a wrapped Arabic rule starts on the right, on every row.
+<<<<
+own?36+floor((110-l.w)/2):31,dy,c
+====
+own?36+floor((110-l.w)/2):G.way(s)==='rtl'?146-l.w:31,dy,c
+>>>>
+
+54. If the rule is entirely pictorial, animate its chosen motif. Otherwise the needle uses a cell from the preceding rule.
+<<<<
+  y+=h;b.bottom=y;y+=5
+====
+  if(!b.end)b.end=b.cells.length
+  y+=h;b.bottom=y;y+=5
+>>>>
+
+55. Show a live warning next to the field before stitching, even if the only emoji is in the initials. Tell the writer when a rarer script will depend on the device.
+<<<<
+ let n=first?0:current.rules.length,preview=
+====
+ let guide=add(f,'p','','guide');guide.setAttribute('role','status')
+ let n=first?0:current.rules.length,preview=
+>>>>
+
+56. A 48-letter rule needs the same preview as a shorter one. Put warnings above the color picker.
+<<<<
+  preview.hidden=!word(value,44)
+====
+  let warn=warning([name?.value.slice(0,400)||'',value.slice(0,960),initials.value.slice(0,60)])
+  guide.textContent=warn?L(warn):''
+  preview.hidden=!word(value,48)
+>>>>
+
+57. Keep one privacy notice in the form. Reading it at the start of all three fields obscures the feedback that changes.
+<<<<
+  b.setAttribute('aria-describedby','privacy')
+  b.oninput=e=>{b.removeAttribute('aria-invalid');b.setAttribute('aria-describedby','privacy');err.textContent='';if(!e.isComposing)update()}
+====
+  b.setAttribute('aria-describedby','guide')
+  b.oninput=e=>{b.removeAttribute('aria-invalid');b.setAttribute('aria-describedby','guide');err.textContent='';if(!e.isComposing)update()}
+>>>>
+
+58. Warn the person about to print as well, even if the link was made before the warning existed.
+<<<<
+ menu('chart')
+====
+ menu('chart')
+ let warn=messageFor(current.x);if(warn)hint(panel,warn)
+>>>>
+
+59. A bidi override pasted into a rule can reverse the visible text while the chart reads forward. Strip it for display in both places.
+<<<<
+p.append(a);add(p,'bdi',b.s)
+====
+p.append(a);add(p,'bdi',safeDisplay(b.s))
+>>>>
+
+60. Read out the difference between the text and the chart to someone using large print.
+<<<<
+let a=[iso(current.x[3])]
+====
+let a=[iso(current.x[3])],warn=messageFor(current.x);if(warn)a.push(L(warn))
+>>>>
+
+61. Match the printed heading to the stitched title. The complete title remains in the transcript.
+<<<<
+text(safeDisplay(p.x[3]),60,28,22)
+====
+text(threadText(p.x[3]),60,28,22)
+>>>>
+
+62. Give the cloth measurement, print fallback and lettering warnings their own translations in the script.
+<<<<
+count {w} × {h} squares · {n} crosses|{w} × {h} cuadros · {n} cruces
+====
+count {w} × {h} squares · {n} crosses|{w} × {h} cuadros · {n} cruces
+cloth 14-count Aida · stitches {w} × {h} cm · grid {a} × {b} cm|aída de 14 puntos por pulgada · bordado {w} × {h} cm · cuadrícula {a} × {b} cm
+printHelp no print sheet? open this link in your browser.|¿no se abrió la impresión? abre el enlace en tu navegador.
+emoji emoji stay in the text. they can’t be stitched. the motif will go on the linen.|los emojis quedan en el texto. no se pueden bordar. el motivo sí se borda.
+local some letters use this device’s fonts. check the lettering and print all sheets here.|algunas letras usan las fuentes de este dispositivo. revísalas e imprime aquí todas las hojas.
+>>>>
+
+63. Keep the separate Spanish list in step with the four new messages.
+<<<<
+{w} × {h} squares · {n} crosses|{w} × {h} cuadros · {n} cruces
+sheet {i} of {n}|hoja {i} de {n}
+====
+{w} × {h} squares · {n} crosses|{w} × {h} cuadros · {n} cruces
+14-count Aida · stitches {w} × {h} cm · grid {a} × {b} cm|aída de 14 puntos por pulgada · bordado {w} × {h} cm · cuadrícula {a} × {b} cm
+no print sheet? open this link in your browser.|¿no se abrió la impresión? abre el enlace en tu navegador.
+emoji stay in the text. they can’t be stitched. the motif will go on the linen.|los emojis quedan en el texto. no se pueden bordar. el motivo sí se borda.
+some letters use this device’s fonts. check the lettering and print all sheets here.|algunas letras usan las fuentes de este dispositivo. revísalas e imprime aquí todas las hojas.
+sheet {i} of {n}|hoja {i} de {n}
+>>>>
+
+64. Leave each thread and motif at least 44 pixels at the eight-column cutoff. Respect enlarged text without letting a long initial squeeze the rule into a column of letters.
+<<<<
+@media(max-width:453px){.picks{grid-template-columns:repeat(4,minmax(0,1fr))}}
+====
+@media(max-width:463px){.picks{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@supports(font:-apple-system-body){html{font:-apple-system-body}}
+#details p{flex-wrap:wrap}
+#details bdi{flex:1 1 9em}
+#details small{min-width:0}
+#link,#first,#other,#panel textarea[readonly]{direction:ltr}
+#panel textarea[readonly]{overflow-wrap:anywhere}
+#patterns{max-height:min(53svh,calc(var(--vh,94svh)*.64))}
+#lid{position:static}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+>>>>
+
+65. “Audio sí” reads like a setting on a machine. Give both copies of the switch a natural pair.
+<<<<
+sound on|audio sí
+====
+sound on|con audio
+>>>>
+
+66. “Una por detrás” loses the stitch in Spanish. Give the hedgehog her private joke in both copies.
+<<<<
+one for the back. nobody looks there.|una por detrás. nadie mira ahí.
+====
+one for the back. nobody looks there.|una puntada por detrás. nadie mira ahí.
+>>>>
+
+67. In both copies, let her laugh at a knot without suggesting the chart needs a corner stitched twice.
+<<<<
+i’ll just do that corner twice.|esa esquina la voy a hacer dos veces.
+====
+that knot wasn’t in the pattern.|ese nudo no venía en el patrón.
+>>>>
+
+68. The same preview goes to a full house and a new one. Don’t promise room for another rule.
+<<<<
+there’s room on the linen.|queda tela.
+Someone’s started the house rules. A hedgehog has the needle.|Ya empezaron las reglas de casa. Una eriza tiene la aguja.
+====
+our house rules.|las reglas de casa.
+The house rules, in cross-stitch. A hedgehog has the needle.|Las reglas de casa en punto de cruz. La aguja la lleva una eriza.
+>>>>
+
+69. A 200% heading can fill the dialog before the first field. Let the writer see it first and bring up the keyboard on their own tap.
+<<<<
+ ;(name||s).focus()
+====
+ box.scrollTop=0
+>>>>
+
+70. The first join field can already contain a complete link. Keep the instructions in view and don’t summon the keyboard over them.
+<<<<
+ ;(a.value?b:a).focus()
+====
+ box.scrollTop=0
+>>>>
+
+71. Restore a half-dragged frame before opening the menu so it cannot be left at an accidental angle.
+<<<<
+ capture(false);hush();cancelAnimationFrame(raf)
+====
+ capture();hush();cancelAnimationFrame(raf)
+>>>>
+
+72. A reader who asks for less motion used to get a paused needle halfway through a stitch and no play button. Take them to the completed state immediately.
+<<<<
+function page(m,focus=true){
+====
+function page(m,focus=true){
+ if(calm.matches&&(m==='closing'||m==='sewing'))m=current.x[5]?'hung':'open'
+>>>>
+
+73. Don’t offer a replay that can’t move.
+<<<<
+  button(r,'again',()=>page(done?'closing':'sewing'),'plain')
+====
+  button(r,'again',()=>page(done?'closing':'sewing'),'plain').hidden=calm.matches
+>>>>
+
+74. Respect a live preference change as well. Keep the wall picture where the reader put it and stop a drag cleanly.
+<<<<
+function preference(){
+ if(!running())return refresh()
+ stop();hush();paused=true
+ if(calm.matches)$('#pause')?.remove()
+ else if(!$('#pause'))button($('#playback'),'resume',toggle,'','pause')
+ refresh()
+}
+====
+function preference(){
+ capture()
+ if(calm.matches&&running())return settle()
+ if($('#again'))$('#again').hidden=calm.matches
+ if(calm.matches&&mode==='hung'&&looked)tilt=0
+ refresh()
+}
+>>>>
+
+75. The little “straight” button and canvas must agree after a horizontal swipe is interrupted, including when large print opens mid-drag.
+<<<<
+reader=true;hush();cancelAnimationFrame(raf);capture(false)
+====
+capture();reader=true;hush();cancelAnimationFrame(raf)
+>>>>
+
+76. A call can take focus before pointerup. Restore the original tilt and let the existing touch-action rule handle scroll and pinch zoom.
+<<<<
+// Only the horizontal part of a one-finger drag belongs to the picture.
+let finger
+C.addEventListener('touchstart',e=>{
+ finger=mode==='hung'&&e.touches.length===1?e.touches[0]:null
+},{passive:true})
+C.addEventListener('touchmove',e=>{
+ if(!finger||!e.cancelable||e.touches.length!==1)return
+ let p=e.touches[0],dx=abs(p.clientX-finger.clientX)
+ if(dx>8&&dx>abs(p.clientY-finger.clientY))e.preventDefault()
+},{passive:false})
+====
+// touch-action on the frame leaves vertical scrolling and pinch zoom to the browser.
+C.onpointerleave=e=>{if(e.pointerId===drag?.id&&!C.hasPointerCapture?.(e.pointerId))capture()}
+addEventListener('blur',()=>capture())
+>>>>
+
+77. Don’t straighten on a vertical release that had no intervening move event.
+<<<<
+ let {r}=drag
+ if(e.clientX<r.left
+====
+ let {r,x,y}=drag
+ if(abs(e.clientY-y)>max(12,abs(e.clientX-x)))return capture()
+ if(e.clientX<r.left
+>>>>
+
+78. A second finger on the page should cancel a one-finger adjustment before zooming.
+<<<<
+addEventListener('resize',()=>capture())
+====
+addEventListener('resize',()=>capture())
+addEventListener('pointerdown',e=>{if(drag&&e.pointerId!==drag.id)capture()},true)
+>>>>
+
+79. Opening the chart or the large text shouldn’t undo an adjustment immediately, particularly with reduced motion.
+<<<<
+ if(mode==='hung'&&looked)crooked()
+ refresh()
+====
+ refresh()
+>>>>
+
+80. If a reader opens large print during playback, pause at that exact stitch. A user tap on resume can start sound reliably on iOS.
+<<<<
+ d.onclose=()=>{reader=false;if(mode==='hung'&&looked)crooked();refresh();if(!paused)listen()}
+====
+ if(running()&&!paused){paused=true;set('#pause',L('resume'))}
+ d.onclose=()=>{if(!d.open){reader=false;refresh()}}
+>>>>
+
+81. On a phone that locks, release any captured finger, preserve the frame and pause the animation. Never assume the pause button exists.
+<<<<
+ away=true;stop();hush();job?.abort()
+ if(running()&&!paused){paused=true;set('#pause',L('resume'))}
+},()=>{
+ away=false;navigate()
+ if(mode==='hung')crooked()
+ refresh()
+})
+====
+ away=true;capture();stop();hush();job?.abort()
+ if(running()&&!paused){paused=true;if($('#pause'))set('#pause',L('resume'))}
+},gap=>{
+ away=false;navigate()
+ if(mode==='hung'&&looked){levelAt+=gap;resetAt+=gap}
+ refresh()
+})
+>>>>
+
+82. A stalled audio context on return from a call can stay “running” with a frozen clock. Offer retry, and stop the checks as soon as the context is released.
+<<<<
+  state();setTimeout(()=>{if(q===ac&&(!started||q.currentTime<=time))fail()},1700)
+====
+  function check(){
+   if(q!==ac)return
+   if(!started||q.state!=='running'||q.currentTime<=time)return fail()
+   time=q.currentTime;setTimeout(check,1000)
+  }
+  state();setTimeout(check,1700)
+>>>>
+
+83. Some in-app browsers can create a mono buffer only through a context. Preserve the soundtrack in the film as well.
+<<<<
+ let b=new AudioBuffer({length:seconds*rate,sampleRate:rate,numberOfChannels:1}),a=b.getChannelData(0),r=rand(72)
+====
+ let b
+ try{b=new AudioBuffer({length:seconds*rate,sampleRate:rate,numberOfChannels:1})}
+ catch{
+  let ctx=ac||new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,rate)
+  b=ctx.createBuffer(1,seconds*rate,rate)
+ }
+ let a=b.getChannelData(0),r=rand(72)
+>>>>
+
+84. Opening a different link should also clear the previous family’s enlarged words. Don’t leave them in a closed dialog.
+<<<<
+ on=retry=reader=false
+====
+ if($('#giftWords'))set('#giftWords','')
+ on=retry=reader=false
+>>>>
+
+85. Browsers can restore a page from Back without another hashchange. Check its address even if the page was never marked asleep.
+<<<<
+addEventListener('popstate',navigate);addEventListener('hashchange',navigate)
+====
+addEventListener('popstate',navigate);addEventListener('hashchange',navigate);addEventListener('pageshow',navigate)
+>>>>
+
+86. If pushState fails, the address bar can show the previous linen. Keep the new rules in the fragment on the same page instead of silently losing them on reload.
+<<<<
+try{history.pushState(null,'',link(x));here=location.href}catch{}
+====
+try{history.pushState(null,'',link(x))}
+  catch{location.hash=G.write(pack(x))}
+  here=location.href
+>>>>
+
+87. The leading digit runs out at b. Keep the original twelve positions and allow higher ones when a reply grows on an overflow piece. A position sorts before its successors even after another split.
+<<<<
+function valid(x){
+====
+function nextId(rows){
+ let n=0
+ for(let [k] of rows)n=max(n,35*(k.length-13)+parseInt(k[k.length-13],36)+1)
+ return 'z'.repeat(floor(n/35))+(n%35).toString(36)+uid()
+}
+function valid(x){
+>>>>
+
+88. Read those extended positions on the next phone, with exactly twelve random characters after each position.
+<<<<
+/^[0-9ab][a-z0-9]{12}$/
+====
+/^z*[0-9a-y][a-z0-9]{12}$/
+>>>>
+
+89. Cache the quiet decision so the sewing animation doesn’t scan every rule on every frame.
+<<<<
+return {x,width,height,cells,counts,groups,rules,border,hers}
+====
+return {x,width,height,cells,counts,groups,rules,border,hers,quiet:quiet(x)}
+>>>>
+
+90. Straightening a memorial should last. Leave the small crooked-frame joke for other houses.
+<<<<
+if(time>=resetAt)tilt=
+====
+if(!current.quiet&&time>=resetAt)tilt=
+>>>>
+
+91. Stop requesting frames when that quiet adjustment has finished.
+<<<<
+  if(time>=resetAt+1.1)crooked()
+====
+  if(current.quiet&&time>=levelAt+.36)looked=false
+  else if(time>=resetAt+1.1)crooked()
+>>>>
+
+92. On a full sampler the next writer needs a way to start the next piece without losing its family key. Keep the first link and the new one together in the same join dialog.
+<<<<
+   else if(x[4].length<12)button(row(actions),'add',()=>maker(false),'main')
+====
+   else button(row(actions),'add',()=>maker(false),'main')
+>>>>
+
+93. At twelve rules, or earlier if the fragment fills, let the writer keep the entire new line. Check the new piece on its own before offering both links.
+<<<<
+  if(!valid(x)||!fits(x))return error('tooLong',s)
+  commit.disabled=true
+====
+  if(!valid(x)||!fits(x)){
+   if(first)return error('tooLong',s)
+   let piece=[1,lang,x[2],x[3],[x[4][x[4].length-1]],0]
+   if(!valid(piece)||!fits(piece))return error('tooLong',s)
+   let previous=current.x
+   shut();adopt(piece,'sewing');join([previous,piece]);return
+  }
+  commit.disabled=true
+>>>>
+
+94. Reuse the same split view for a direct addition. A second piece must be easy to open, stitch and send even in a browser without a share sheet.
+<<<<
+function join(){
+ menu('joinQ');hint(panel,'joinHint')
+====
+function join(pieces){
+ menu('joinQ');hint(panel,'joinHint')
+>>>>
+
+95. Expose the existing join action to the full form without simulating a click.
+<<<<
+ button(panel,'together',()=>{
+  let parts
+====
+ function combine(){
+  let parts
+>>>>
+
+96. Show both links immediately. Closing the dialog reveals the new piece, and Back keeps the original within reach.
+<<<<
+  shut();adopt(x)
+ },'main')
+====
+  shut();adopt(x)
+ }
+ if(pieces){
+  a.value=link(pieces[0]);b.value=link(pieces[1])
+  return combine()
+ }
+ button(panel,'together',combine,'main')
+>>>>

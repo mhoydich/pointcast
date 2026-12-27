@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('jam','a band by text message','A band by text message: a garage at night, five places on the rug, and everybody in the chat adds one part. Drums, bass, piano, glockenspiel and one other thing, two bars each, by tapping along or in a small grid. Nobody can play a wrong note. The first time a part comes in, the whole band looks round and nods. Five parts and five names are a few hundred characters in the link',
+ 'Five small animals playing in a garage at night. One’s on the drums, one’s on the bass, and three are on the rug in front, under a string of lights and a moon.',
+ {'':('a band, by text message','you’re on drums. send it on, and the next one adds something.'),'you/':('there’s a place for you in the band','the lamp’s on, and they’ve already started.')})

@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('ovation','a standing ovation','A theatre with a thousand people in it, on their feet for one person and one thing they did. They can bow as often as they like',
+ 'A small red theatre seen from the stage: gold balconies, lamps, and a full house on its feet.',
+ {'':('a standing ovation for somebody','say what they did. a thousand people get up for it.'),'you/':('they’re waiting for you','go on. the curtain’s about to go up.')},
+ mine=[("let a=G.letters(msg),l=[]\nwhile(a.length){\nlet i=min(a.length,20)\nif(i<a.length)for(let j=i;j>=max(7,a.length-20*(3-l.length)-1);j--)if(a[j]==' '){i=j+1;break}\nl.push(a.splice(0,i).join('').trim())\n}\n", "let fold=m=>{\nlet a=G.letters(msg),l=[]\nwhile(a.length){\nlet i=min(a.length,m)\nif(i<a.length)for(let j=i;j>=max(m<20?1:7,a.length-20*(3-l.length)-1);j--)if(a[j]==' '){i=j+1;break}\nl.push(a.splice(0,i).join('').trim())\n}\nreturn l\n},l=fold(20)\nfor(let m=19;m>4&&l.length>1;m--){let q=fold(m);if(q.length>l.length||q.join(' ')!=l.join(' '))break;l=q}\n")])

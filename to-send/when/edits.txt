@@ -1,0 +1,546 @@
+In touch Chromium at 390 × 844, 320 × 568 and 844 × 390 the name came first. Move it below the dates so marking never opens the keyboard.
+<<<<
+<label>your name · 16 letters<input id="name" dir="auto" autocomplete="off"></label>
+<div class="row" id="tools">
+====
+<div class="row" id="tools">
+>>>>
+Keep a way to inspect replies before answering, and let the keyboard’s done key finish the entry.
+<<<<
+<div id="dates"></div>
+====
+<div id="dates"></div>
+<label id="signature" hidden="">your name · 16 letters<input id="name" dir="auto" autocomplete="off" enterkeyhint="done"></label>
+<button id="look" hidden="">see who can come</button>
+>>>>
+Two apps can keep separate copies even when both allow storage. Make pasting a link available in either one.
+<<<<
+<div id="rescue" hidden="">
+====
+<div id="rescue" hidden="">
+<details><summary>replies in different places?</summary>
+>>>>
+Keep the result of a pasted link inside the disclosure.
+<<<<
+<p id="notice" role="status"></p>
+====
+<p id="notice" role="status"></p></details>
+>>>>
+At 200% the red circles overlap. Let whole columns drop away and give the seven-column picker its own scroll area.
+<<<<
+#grid{gap:1px}
+====
+#grid{gap:1px;grid-template-columns:repeat(7,minmax(1.45rem,1fr));overflow:auto}
+#dates{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(4rem,25%)),1fr))}
+#dates button{grid-template-columns:minmax(0,1fr)}
+#dates b{justify-self:center}
+#time small{display:block;margin:4px auto}
+#clock{white-space:pre-line}
+#name{scroll-margin-block:3rem 6rem}
+summary{cursor:pointer;padding:12px 0}
+#dates button:disabled{opacity:.75}
+>>>>
+The January 1 “any time” download actually started December 31. Keep civil dates out of the minute arithmetic and expire timed options at their actual instant.
+<<<<
+const instant=(v,i)=>v[3][i]*ms+(v[2]-v[4][i])*60000,
+====
+const instant=(v,i)=>v[3][i]*ms+(v[2]<0?0:(v[2]-v[4][i])*60000),
+past=i=>v[2]<0?v[3][i]<today():instant(v,i)<=Date.now(),
+localDay=i=>v[2]<0?v[3][i]:civil(new Date(instant(v,i))),
+zone=z=>'UTC'+(z<0?'−':'+')+new Date(Math.abs(z)*60000).toISOString().slice(11,16),
+>>>>
+“3:00 AM +1 day here” is too easy to skim. Say which day, and identify the occurrence of a repeated hour by its offset.
+<<<<
+ if(!delta)return s
+ return short?s+(delta>0?' +':' −')+num(Math.abs(delta))+(Math.abs(delta)===1?' day':' days'):dateText(d)+' · '+s
+}
+====
+ if(!delta)return s
+ if(short&&Math.abs(delta)===1)return s+(delta>0?' the next day':' the day before')
+ return long(day(d))+' · '+s
+}
+function bookTime(a,i){
+ return time(a)+(a[2]<0?'':' · '+zone(a[4][i]))
+}
+function both(i){
+ let h=here(v,i)
+ return h?'in the book · '+bookTime(v,i)+'\nhere · '+h:bookTime(v,i)
+}
+>>>>
+An eleventh reply can evict someone by random ID. Keep the larger list intact, prefer the saved one on ties and flag the incomplete count.
+<<<<
+ u[5]=[...m.values()].sort((x,y)=>x[0]-y[0]).slice(0,10)
+ u[7]=+(m.size>10||a[7]||b[7])
+====
+ u[5]=[...m.values()].sort((x,y)=>x[0]-y[0])
+ u[7]=+(a[7]||b[7])
+ if(!valid(u)){
+  let keep=b[5].length>=a[5].length?b:a
+  return [...keep.slice(0,7),1]
+ }
+>>>>
+When two links won’t fit, somebody needs to keep both. The warning must travel with the book, including the final page.
+<<<<
+ v[7]?'there was room for ten. please check the names.':''].filter(Boolean).join(' ')
+====
+ v[7]?'these links didn’t all fit. keep both. check the names and any missing answers in the chat.':''].filter(Boolean).join(' ')
+>>>>
+Pasting the same link twice currently announces two successful combinations. Say when nothing was added.
+<<<<
+ field.value='';v=merge(v,a);remember();view();topPage()
+ if(!v[6])warn.textContent+=' replies combined. send this link on.'
+====
+ let next=merge(a,v)
+ if(json(next)===json(v))return write('#notice',v[7]?'check the names. keep both links.':'nothing new in that link.')
+ field.value='';v=next;remember();view();topPage()
+ if(!v[6]&&!v[7])warn.textContent+=' replies combined. send this link on.'
+>>>>
+A change in another tab can be a capacity warning too.
+<<<<
+else warn.textContent+=' replies combined. send this link on.'
+====
+else if(!v[7])warn.textContent+=' replies combined. send this link on.'
+>>>>
+Opening a conflicting link mustn’t claim all replies made it into the book.
+<<<<
+if(json(v)!==json(a)&&!v[6])
+====
+if(json(v)!==json(a)&&!v[6]&&!v[7])
+>>>>
+Two Sams can answer independently before the links meet. Number them consistently even when one is coming and the other can’t.
+<<<<
+names=a=>a.map(x=>isolate(x[2])).join(', '),
+works=()=>v[5].length>=2&&stats().some(x=>!x.no.length)
+====
+same=s=>s.normalize('NFKC').replace(/\p{Cf}/gu,'').toLowerCase(),
+person=x=>{
+ let group=v[5].filter(p=>same(p[2])===same(x[2])).sort((a,b)=>a[0]-b[0])
+ return isolate(x[2])+(group.length>1?' ('+num(group.indexOf(x)+1)+')':'')
+},
+names=a=>a.map(person).join(', '),
+works=()=>!v[7]&&v[5].length>=2&&stats().some(x=>!past(x.i)&&!x.no.length)
+let looking=false,stamp
+const quick=()=>!sample&&!owner&&!my()&&v[5].length<10&&!looking,
+changes=()=>json([today(),v[3].map((_,i)=>[past(i),here(v,i)])])
+>>>>
+A book opened three weeks later still recommended its first date. Rank only dates still available, keeping every reply aligned with its original column.
+<<<<
+ let [,s,,days,,r,p]=v,l=r.length,a=stats(),good=a.filter(x=>!x.no.length),best=a.slice().sort(rank)[0],
+====
+ $('#invite small')?.remove();looking=false;stamp=changes()
+ hide('#signature',1);write('#read','')
+ let [,s,,days,,r,p]=v,l=r.length,a=stats(),open=a.filter(x=>!past(x.i)),
+ good=open.filter(x=>!x.no.length),best=open.slice().sort(rank)[0],
+>>>>
+Label both clocks. On the torn page show the reader’s actual local date alongside the local time.
+<<<<
+ if(common)el($('#time'),'small',common+' here')
+====
+ if(common){
+  $('#time').firstChild.textContent='in the book · '+(fixed?bookTime(v,idx):time(v))
+  el($('#time'),'small','here · '+common)
+ }else if(!fixed&&local.some(Boolean))$('#time').prepend('in the book · ')
+ else if(fixed)write('#time',bookTime(v,idx))
+>>>>
+An expired book needs a fresh page even if nobody answered. Stop inviting replies and offering a film of expired dates.
+<<<<
+ hide('#share',sample);hide('#pencil',fixed||full)
+ hide('#rescue',!failed||sample||fixed);write('#notice','')
+ hide('#again',fixed||!l||good.length)
+====
+ hide('#share',sample||!fixed&&!best);hide('#pencil',fixed||full||!best)
+ hide('#look',fixed||!best||!quick());write('#look','see who can come')
+ hide('#rescue',sample||fixed);write('#notice','')
+ hide('#again',sample||fixed||good.length)
+ write('#again','try two new weeks')
+>>>>
+Say how links travel and where the organizer can choose. Give a calendar app time to finish reading its file before revoking the URL.
+<<<<
+ 'open each reply link in this browser to put the answers together. send the newest link on.')
+ if(url)URL.revokeObjectURL(url)
+====
+ 'open each reply here, then send the combined link. the browser that opened the book chooses the day.')
+ if(url){let old=url;url=null;setTimeout(()=>URL.revokeObjectURL(old),60000)}
+>>>>
+The final page listed Lee twice, first among the guests and then among the people who couldn’t come.
+<<<<
+  if(l)el(slip,'p',names(r))
+====
+  let yes=r.filter(x=>x[3][idx]!=='1')
+  if(yes.length)el(slip,'p','can come · '+names(yes))
+>>>>
+“Today” belongs to the reader’s calendar. A Friday evening in Los Angeles can be Saturday lunchtime in Seoul.
+<<<<
+  Y.textContent=p===today()?'it’s today.':p<today()?'a page for the scrapbook.':'it’s in ink.'
+====
+  dayCheck()
+>>>>
+Give the stork a pencil, a clear verdict and a way forward. The person who crossed out the most days needn’t be singled out.
+<<<<
+ let lost=a.find(x=>!x.n),line=!l?'when would suit you? my pencil is ready.':
+ !good.length?!best.n?'every day is crossed out. a fresh page?':dateText(best.d)+' comes closest.':
+ l===1?'one reply. i’ll keep the book open.':
+ good.length===1?'one day is standing. '+dateText(best.d)+'.':
+ good.length===days.length?'any day at all. in writing, for once.':
+ lost?dateText(lost.d)+' is out. the circled days work.':
+ num(good.length)+' days work so far. i’ve circled them.'
+ Y.textContent=line
+ write('#hint',!good.length?'we’d miss '+names(best.no)+'.':
+ sample?'cross out the days you can’t do. no reasons needed.':full?'ten replies. the book is full.':
+ owner?'tap a day to see names and choose it.':'tap a day to see names.')
+ let crosses=p=>p[3].split('1').length-1
+ if(my()&&crosses(my())&&crosses(my())===max(...r.map(crosses)))$('#help').prepend('a chair and a cup of tea for you. ')
+ if(owner&&!good.length)$('#hint').append(' tap a day to choose it.')
+====
+ Y.textContent=!best?'those dates have gone by. the pencil still works.':
+ v[7]?'i can’t fit every reply. do check the list.':
+ !l?'i’ve sharpened both ends. when suits you?':
+ !good.length?'no day suits everyone. i keep a spare fortnight.':
+ l===1?'one reply. i’ll leave the book open.':
+ good.length===1?dateText(best.d)+' works for everyone so far. one neat circle.':
+ good.length===open.length?'every day works so far. i sharpened it for nothing.':
+ num(good.length)+' days work so far. i’ve circled them.'
+ write('#hint',!best?'start a new book with fresh dates.':
+ sample?'tap a day to see who can come.':
+ full?'ten replies. check any extra answers in the chat.':
+ owner?'tap a day to see names and choose it.':
+ my()?'tap a day to see names.':'leave days you can do blank. add your name at the end.')
+ if(best&&!good.length)$('#hint').prepend(best.n?dateText(best.d)+' comes closest. we’d miss '+names(best.no)+'. ':'try another fortnight. ')
+ if(quick()&&best)el($('#invite'),'small','tap a day to cross it out.')
+>>>>
+Show each Sam which entry is theirs on the device they used.
+<<<<
++' · '+names(r))
+ cells()
+====
++' · '+names(r)+(my()?' · you: '+person(my()):''))
+ cells()
+>>>>
+Let a new guest cross out the first day directly. Keep ordinary button clicks for keyboards and assistive technology.
+<<<<
+  if(!common&&here(v,x.i))el(b,'small',here(v,x.i,true)+' here')
+  b.onclick=e=>{
+   if(!editing){if(!busy)inspect(x);return}
+   if(!e.detail||!window.PointerEvent)mark(x.i)
+  }
+====
+  if(!common&&here(v,x.i))el(b,'small','here · '+here(v,x.i,true))
+  b.onclick=()=>{
+   if(busy||past(x.i))return dayCheck()
+   if(!editing){
+    if(!quick())return inspect(x)
+    edit(x.i)
+   }
+   mark(x.i)
+  }
+>>>>
+Give each date its two clocks, availability and action in the accessible name. Remove circles that promise unanimity on an incomplete list. Native VoiceOver was unavailable to test.
+<<<<
+ b.setAttribute('aria-label',[long(day(d)),here(v,i),s].filter(Boolean).join('. '))
+====
+ b.disabled=past(i)
+ if(!editing&&v[7]&&b.className==='all')b.className=''
+ if(b.disabled){b.className='';s=b.querySelector('em').textContent='past'}
+ b.setAttribute('aria-label',[long(day(d)),both(i),s,!editing&&!b.disabled&&quick()?'cross out':''].filter(Boolean).join('. '))
+>>>>
+Somebody may want to see who’s coming before answering. Give them that choice without making everybody else go through it.
+<<<<
+function inspect(x){
+ selected=x.i
+ write('#date',long(day(x.d)));write('#clock',[time(v),here(v,x.i)&&here(v,x.i)+' here'].filter(Boolean).join(' · '))
+====
+$('#look').onclick=()=>{
+ $('#invite small')?.remove();looking=true;hide('#look',1);write('#pencil','mark my days')
+ write('#hint','tap a day to see names.');cells()
+ T.querySelector('button:enabled')?.focus()
+}
+function inspect(x){
+ selected=x.i
+ write('#date',long(day(x.d)));write('#clock',both(x.i))
+>>>>
+If the original browser is gone, offer a separate final copy with the group’s agreement. The existing link format cannot authenticate the original organizer.
+<<<<
+ Q.showModal()
+====
+ if(!owner&&!sample){
+  let more=el(out,'details','')
+  el(more,'summary','lost the original browser?')
+  el(more,'p','first try opening the latest link where you started. if that’s gone, agree in the chat, check the names, then send a new final page. the old book stays separate.')
+  el(more,'button','choose this day on a new copy').onclick=()=>pin(true)
+ }
+ Q.showModal();Q.scrollTop=0
+>>>>
+Keep “that’s the day” on the original browser. Make the recovery route explicitly separate.
+<<<<
+$('#pin').onclick=()=>{
+====
+$('#pin').onclick=()=>pin(false)
+function pin(copy){
+>>>>
+Recheck the time after the dialog has been open, including after a phone lock. Give a replacement its own book ID and calendar UID.
+<<<<
+ if(!owner||v[6])return
+====
+ if(sample||v[6]||!owner&&!copy)return
+ if(past(selected)){view();warn.textContent='that time has passed. choose another day.';return}
+ if(copy){
+  let n
+  do{n=rand()}while(n===v[0]||get('when:'+n))
+  v=[n,...v.slice(1)];owner=true;put(host(),true)
+ }
+>>>>
+The book is still open for replies. Slamming the cover over live buttons suggests the group has already decided.
+<<<<
+ B.classList.add('shut');sound('bang')
+====
+ sound('bell')
+>>>>
+Keep the first tap and the focused day together even when the tools push the grid down.
+<<<<
+function edit(){
+====
+function edit(first){
+ let y=first==null?0:T.children[first].getBoundingClientRect().top
+>>>>
+A new entry mustn’t inherit an old validation error or extra favorites from an earlier version.
+<<<<
+ N.value=base?.[2]||'';choose(1)
+ for(let k of ['#share','#again','#key','#new','#rescue'])hide(k,1)
+====
+ N.setCustomValidity('');N.value=base?.[2]||'';choose(1)
+ marks=marks.map((m,i)=>m===2&&(past(i)||i!==marks.findIndex((x,j)=>x===2&&!past(j)))?0:m)
+ $('#invite small')?.remove();hide('#signature',0)
+ for(let k of ['#share','#again','#key','#new','#rescue','#look'])hide(k,1)
+>>>>
+The name scrolled out of sight when I simulated the keyboard by shrinking the viewport. Keep it visible, and let a second circle move the favorite.
+<<<<
+ Y.textContent='i’ll take your word for it.'
+ cells()
+ N.focus({preventScroll:true});$('#reply').scrollIntoView({block:'start'})
+}
+function mark(i,set=marks[i]===tool?0:tool){
+ marks[i]=set;decorate(T.children[i],stats()[i],v[5].length)
+====
+ Y.textContent='blank means yes. i have an eraser.'
+ cells()
+ if(first==null){
+  $('#cross').focus({preventScroll:true});$('#reply').scrollIntoView({block:'start'})
+ }else{
+  let b=T.children[first]
+  b.focus({preventScroll:true});scrollBy(0,b.getBoundingClientRect().top-y)
+ }
+}
+function fitName(){
+ if(document.activeElement!==N||window.visualViewport?.scale>1.05)return
+ let vp=window.visualViewport,r=N.getBoundingClientRect(),y=vp?.offsetTop||0,h=vp?.height||innerHeight
+ if(r.top<y+8||r.bottom>y+h-8)scrollBy(0,r.top-y-(h-r.height)/2)
+}
+window.visualViewport?.addEventListener('resize',fitName)
+addEventListener('resize',fitName)
+N.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();A.click()}}
+function mark(i,set=marks[i]===tool?0:tool){
+ if(past(i))return
+ let old=marks.indexOf(2)
+ if(set===2&&old>=0){marks[old]=0;decorate(T.children[old],stats()[old],v[5].length)}
+ marks[i]=set;decorate(T.children[i],stats()[i],v[5].length)
+>>>>
+Count only dates still available. A vertical scroll should neither mark a day nor start a pencil sound.
+<<<<
+ let n=marks.filter(x=>x===1).length
+ write('#hint',n===marks.length?'none of these? that’s a perfectly good answer.':n>marks.length/2?'you’ve got a lot on. i’ll keep looking.':'')
+ sound('pencil')
+====
+ let rest=marks.filter((_,j)=>!past(j))
+ write('#hint',rest.every(x=>x===1)?'none of these? that’s a perfectly good answer.':'')
+ if(!drag)sound('pencil')
+>>>>
+Wait for a deliberate sideways stroke before capturing the grid. A tap still gets its native click.
+<<<<
+ if(!b)return
+ let i=+b.dataset.i
+ drag={id:e.pointerId,old:marks.slice(),seen:new Set([i]),value:marks[i]===tool?0:tool,x:e.clientX,y:e.clientY}
+ T.setPointerCapture(e.pointerId);mark(i,drag.value)
+====
+ if(!b||b.disabled||tool!==1)return
+ drag={id:e.pointerId,i:+b.dataset.i,x:e.clientX,y:e.clientY}
+>>>>
+Capture only after the thumb has moved far enough to distinguish a stroke from a tap.
+<<<<
+ let dx=e.clientX-s.x,dy=e.clientY-s.y,n=Math.ceil(Math.hypot(dx,dy)/12)
+====
+ let dx=e.clientX-s.x,dy=e.clientY-s.y,n=Math.ceil(Math.hypot(dx,dy)/12)
+ if(!s.old){
+  if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(dy))return
+  try{T.setPointerCapture(e.pointerId)}catch{drag=null;return}
+  s.old=marks.slice();s.seen=new Set([s.i]);s.value=marks[s.i]===1?0:1
+  mark(s.i,s.value)
+ }
+>>>>
+A cancelled tap has nothing to undo. Ignore loss of the child’s implicit capture when the grid takes over. Both cancellation and a completed four-day swipe passed in touch Chromium.
+<<<<
+ marks=drag.old;drag=null;cells();write('#hint','');write('#read','last stroke undone.')
+}
+T.onpointerup=T.onpointercancel=T.onlostpointercapture=e=>{
+ if(e.pointerId!==drag?.id)return
+ if(e.type==='pointerup')drag=null
+ else cancelDrag()
+====
+ let old=drag.old;drag=null
+ if(old){marks=old;cells();write('#hint','');write('#read','last stroke undone.')}
+}
+T.onpointerup=T.onpointercancel=T.onlostpointercapture=e=>{
+ if(e.pointerId!==drag?.id||e.type==='lostpointercapture'&&e.target!==T)return
+ if(e.type!=='pointerup')return cancelDrag()
+ let stroke=drag.old;drag=null
+ if(stroke)sound('pencil')
+>>>>
+Catch a second Sam while an initial can still help. Don’t overwrite a newer answer from another tab.
+<<<<
+ if(!id(mine))do{mine=rand()}while(a[5].some(x=>x[0]===mine))
+ let rev=a[5].find(x=>x[0]===mine)?.[1]||0
+====
+ if(v[3].every((_,i)=>past(i))){view();topPage();return}
+ let latest=a[5].find(x=>x[0]===mine)
+ if(json(latest)!==json(base)||id(get(me()))&&get(me())!==mine){
+  v=a;mine=get(me());remember();view();warn.textContent='your answer changed in another tab. check it before editing.';topPage();return
+ }
+ if(a[5].some(x=>x[0]!==mine&&same(x[2])===same(name)))return invalid(N,'#hint','that name’s in the book. add an initial?')
+ if(!id(mine))do{mine=rand()}while(a[5].some(x=>x[0]===mine))
+ let rev=latest?.[1]||0
+>>>>
+Validate the whole outgoing link before committing the name. Tell the guest that putting their answer in this copy hasn’t sent it to the chat.
+<<<<
+ b[5]=[p]
+ if(!valid(b))return write('#hint','a shorter name, please.')
+ v=merge(a,b);put(me(),mine);remember();view();topPage()
+====
+ b[5]=a[5].filter(x=>x[0]!==mine).concat([p])
+ if(!valid(b))return write('#hint','a shorter name, please.')
+ v=b;put(me(),mine);remember();view();topPage()
+ if(my())$('#hint').prepend('your days are in this copy. send the link back. ')
+>>>>
+A new fortnight needs fresh answers. Don’t silently reinterpret the old organizer’s hour on another continent.
+<<<<
+ H.value=next&&v[2]<0?'':next?new Date(v[2]*60000).toISOString().slice(11,16):'19:00'
+====
+ H.value=next?(v[2]<0||here(v,v[3].length-1)?'':new Date(v[2]*60000).toISOString().slice(11,16)):'19:00'
+ W.setCustomValidity('')
+>>>>
+Don’t offer tonight at seven if it’s already eight. Keep the spring clock gap visible for the existing error message.
+<<<<
+ if(!m)return seq(t,7-(wd(t)-start+7)%7)
+====
+ let first=t
+ if(H.value){
+  let [h,m]=H.value.split(':').map(Number),u=h*60+m,z=offset(t,u)
+  if(z!==null&&t*ms+(u-z)*60000<=Date.now())t++
+ }
+ if(!m)return seq(t,7-(wd(first)-start+7)%7-(t-first))
+>>>>
+Update the offered dates when the hour changes and explain an empty last evening of the week.
+<<<<
+ write('#chosen',a.length?num(a.length)+(a.length===1?' day · ':' days · ')+dateText(a[0])+(a.length>1?' – '+dateText(a[a.length-1]):''):'tap the days to offer.')
+}
+====
+ write('#chosen',a.length?num(a.length)+(a.length===1?' day · ':' days · ')+dateText(a[0])+(a.length>1?' – '+dateText(a[a.length-1]):''):R.selectedIndex===0?'no time left this week. try the next two weeks.':'tap the days to offer.')
+}
+H.oninput=count
+>>>>
+Check custom dates too. The existing clock-gap check correctly rejected 2:30 AM in Los Angeles on March 14, 2027, and 3:30 AM exported as 10:30 UTC.
+<<<<
+ if(H.validity.badInput)return write('#chosen','check the time or leave it blank.')
+====
+ if(!H.validity.valid)return write('#chosen','check the time or leave it blank.')
+ if(t>=0&&d[0]*ms+(t-z[0])*60000<=Date.now())return write('#chosen','that time has passed. choose a later time or remove today.')
+>>>>
+The downloaded files passed the comma, semicolon, Korean, Arabic and 75-byte folding checks. Keep those functions, exclude absent guests and stop inventing an hour’s duration.
+<<<<
+ 'DTEND'+dt(t+(all?ms:3600000)),'SUMMARY:'+escape(v[1]),'DESCRIPTION:'+escape(v[5].map(x=>x[2]).join(', ')),
+====
+ ...(all?['DTEND'+dt(t+ms)]:[]),'SUMMARY:'+escape(v[1]),'DESCRIPTION:'+escape(names(v[5].filter(x=>x[3][i]!=='1'))),
+>>>>
+A browser can ignore a download silently. Show a fallback immediately and offer file sharing where supported. Native iOS Safari, WhatsApp and Instagram were unavailable to test.
+<<<<
+ url=URL.createObjectURL(new Blob([rows.map(fold).join('\r\n')],{type:'text/calendar;charset=utf-8'}))
+ $('#ics').href=url
+====
+ let link=$('#ics'),help=()=>write('#hint','if nothing opens, check downloads. or open this page in safari or chrome and try again.')
+ let blob=new Blob([rows.map(fold).join('\r\n')],{type:'text/calendar;charset=utf-8'})
+ link.onclick=help;link.removeAttribute('href')
+ try{url=URL.createObjectURL(blob);link.href=url}
+ catch{link.hidden=true;help()}
+ try{
+  let files=[new File([blob],'when.ics',{type:'text/calendar'})]
+  if(navigator.canShare?.({files})){
+   let b=el(slip,'button','share calendar file');b.className='gold'
+   b.onclick=async()=>{help();try{await navigator.share({files})}catch{}}
+  }
+ }catch{}
+>>>>
+On touch, unlock audio on the click or lift. Play the first pencil stroke after resume and discard stale sounds on return.
+<<<<
+  if(ac.state!=='running'){
+   ac.resume().catch(()=>{})
+   if(k==='pencil')return
+  }
+  noise(ac,k,ac.currentTime+(k==='bang'&&!calm.matches?.24:0))
+====
+  let ctx=ac,when=performance.now()
+  let play=()=>{
+   if(ctx===ac&&!nap&&ctx.state==='running'&&performance.now()-when<500)noise(ctx,k,ctx.currentTime)
+  }
+  if(ctx.state==='running')play()
+  else ctx.resume().then(play).catch(()=>{})
+>>>>
+The film travels without the viewer’s time conversion. Put the UTC offset on the final card.
+<<<<
+  text(a[6]?'it’s a date.':'how about…',0,-51,21,300,red,true)
+  text(time(a),0,112,22,270);c.globalAlpha=1
+====
+  text(d?'it’s a date.':'the book is open.',0,-51,21,300,red,true)
+  text(d?bookTime(a,a[3].indexOf(d)):'mark your days in the link.',0,112,20,302);c.globalAlpha=1
+>>>>
+Keep the filmed date unambiguous when it’s replayed next year.
+<<<<
+ if(left)text(d?dateText(d)+(a[6]?'.':'?'):'which day?',0,y+3*left,18+left*11,263,ink,true)
+====
+ if(left)text(d?long(day(d)):'which day?',0,y+3*left,18+left*8,263,ink,true)
+>>>>
+An empty poll circled the first date and crossed out six real alternatives. Use practice lines until the organizer chooses. I checked both sets of frames and the audio buffer, but this Chromium lacks H.264/AAC recording.
+<<<<
+ let j=busy=new AbortController(),signal=j.signal,a=v,best=stats().sort(rank)[0],d=a[6]||(a[5].length&&!best.n?0:best.d)
+ let days=a[3].filter(x=>x!==d).slice(0,6)
+ while(days.length<6)days.unshift(0)
+ days.push(d)
+====
+ let j=busy=new AbortController(),signal=j.signal,a=v,d=a[6]
+ let days=[0,0,0,0,0,0,d]
+>>>>
+Recheck on wake and as the evening passes. Keep a half-written reply and avoid repeatedly announcing an unchanged status. The simulated return three weeks later preserved the name.
+<<<<
+ if(v[6])Y.textContent=v[6]===today()?'it’s today.':v[6]<today()?'a page for the scrapbook.':'it’s in ink.'
+====
+ if(nap||busy||!v)return
+ if(v[6]){
+  let d=localDay(v[3].indexOf(v[6])),s=d===today()?'it’s today.':d<today()?'a page for the scrapbook.':'it’s in ink.'
+  if(Y.textContent!==s)Y.textContent=s
+ }
+ if(D.open||Q.open||changes()===stamp)return
+ if(editing){cancelDrag();stamp=changes();cells();if(v[3].every((_,i)=>past(i)))write('#hint','these dates have passed. go back for a fresh page.')}
+ else view()
+>>>>
+When returning to another tab, pick up the same browser’s reply ID before offering to add another person.
+<<<<
+ if(sample||nap||busy||D.open||Q.open||editing)return
+ let a=merge(v,get(key()))
+====
+ if(sample||nap||busy||D.open||Q.open||editing)return
+ let who=get(me()),a=merge(v,get(key()))
+ if(id(who)&&who!==mine){mine=who;v=a;remember();view();return}
+>>>>
+A year range above the grid doesn’t say which January a cell belongs to. Show the year on each date whenever the book crosses New Year.
+<<<<
+v[3][v[3].length-1]-v[3][0]>=330?
+====
+yearShown?
+>>>>

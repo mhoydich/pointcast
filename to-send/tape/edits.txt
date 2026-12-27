@@ -1,0 +1,137 @@
+1. A hairline sticks out of the top right of the cassette.
+<<<<
+rect(5+i*6,3,151,1,'#ffffff09')
+====
+rect(5+i*6,3,2,5,'#ffffff24')
+>>>>
+2. Put it in and the song starts as the door clicks shut. No second tap or turning it over midair.
+<<<<
+if(!calm.matches)P.disabled=true
+ setTimeout(()=>{if(ac)hit(7);P.disabled=false},calm.matches?0:770)
+====
+let at=put
+ P.disabled=W.disabled=B.disabled=A.disabled=F.disabled=true
+ setTimeout(()=>{
+ if(at!==put)return
+ P.disabled=W.disabled=B.disabled=A.disabled=F.disabled=false
+ if(!busy&&ac?.state=='running'&&!document.hidden){hit(7);roll();ui()}
+ },calm.matches?0:770)
+>>>>
+<<<<
+P.disabled=false;sync();ui(msg)
+====
+P.disabled=W.disabled=B.disabled=A.disabled=F.disabled=false;sync();ui(msg)
+>>>>
+3. A late note leaks into the silence before the first beat on a received tape.
+<<<<
+d[film?s+j:(s+j)%d.length]+=b[j*rate/r|0]
+====
+if(film||own()||s+j<d.length)d[film?s+j:(s+j)%d.length]+=b[j*rate/r|0]
+>>>>
+4. Reduced motion freezes the counter at zero even as the song plays.
+<<<<
+still?0:r,!!run&&!still
+====
+r,!!run&&!still
+>>>>
+<<<<
++p*(j?4:3.7)
+====
++(live&&calm.matches?0:p)*(j?4:3.7)
+>>>>
+5. Tapping rewind at the start jumps to the end. Holding it at zero whirs forever.
+<<<<
+wake();stop();pos||=8;back=now()
+====
+stop();if(!pos)return
+ wake();back=now()
+>>>>
+<<<<
+if(wind)r=pos=max(0,pos-(t-back)*4),back=t
+====
+if(wind){
+ r=pos=max(0,pos-(t-back)*4);back=t
+ if(!r)return release()
+ }
+>>>>
+<<<<
+W.onpointerdown=e=>{W.setPointerCapture(e.pointerId);rewind()}
+====
+let finger,down
+ W.onpointerdown=e=>{
+ if(!e.isPrimary||e.button||finger!=null)return
+ finger=e.pointerId;down=now();W.setPointerCapture(finger)
+ if(ac?.state=='running')rewind()
+ }
+>>>>
+<<<<
+W.onblur=W.onpointercancel=W.onpointerup=W.onlostpointercapture=release
+====
+W.onblur=()=>{finger=null;release()}
+ W.onpointercancel=W.onpointerup=W.onlostpointercapture=e=>{
+ if(e.pointerId!==finger)return
+ finger=null
+ if(e.type=='pointerup'&&(!wind||now()-down<.25)){wake();stop();pos=0;hit(7);ui()}
+ else release()
+ }
+>>>>
+<<<<
+rewind();setTimeout(release,500)
+====
+wake();stop();pos=0;hit(7);ui()
+>>>>
+6. At the end there's a little mechanical stop and a reason to turn it over.
+<<<<
+stop();pos=8;ui();return
+====
+stop();pos=8;hit(7);ui(owner===1?'side b is yours':'end of side '+(side?'b':'a'));return
+>>>>
+7. On the blank side it's easy to think record wants the microphone.
+<<<<
+'eight seconds. all yours.'
+====
+'tap the six keys. record eight seconds.'
+>>>>
+8. While adding a layer the keys can shift under your thumb as the buttons disappear.
+<<<<
+begin=ac.currentTime;rec=[];ui()
+====
+$('footer').style.minHeight=$('footer').offsetHeight+'px'
+ begin=ac.currentTime;rec=[];ui()
+>>>>
+<<<<
+let a=own(),out=!put
+====
+if(!rec)$('footer').style.minHeight=''
+ let a=own(),out=!put
+>>>>
+9. A call in the middle of a take restarts the loop just as the phone interrupts it.
+<<<<
+function finish(){
+====
+function finish(pause=false){
+>>>>
+<<<<
+if(hits.length)roll((begin-zero)%8)
+====
+if(hits.length&&!pause)roll((begin-zero)%8)
+>>>>
+<<<<
+if(rec)finish();stop()
+====
+if(rec)finish(true);stop()
+>>>>
+<<<<
+if(rec)finish()
+ stop();G.close(ac)
+====
+if(rec)finish(true)
+ stop();G.close(ac)
+>>>>
+10. When both sides are full, send it always opens on B even while you're looking at A. Say which goes where.
+<<<<
+A.hidden=F.hidden=
+====
+A.textContent=owner<0?'send both':'send it'
+ A.hidden=F.hidden=
+>>>>

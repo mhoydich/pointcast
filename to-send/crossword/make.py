@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('crossword','a crossword only one person can finish','A crossword only one person can finish. Somebody writes four to nine answers and a clue for each, the way they’d say it to that person, and the page fits them into a grid. The circled letters make a last line. Whoever gets it fills it in with a pencil, asks for a letter in pen when they’re stuck, and sends it back with how long it took. It works in any alphabet, how far they’ve got stays on their phone, and it prints on one sheet. The words are in the link and nowhere else',
+ 'A crossword half filled in with pencil on a café table, with some letters ringed in red and a coffee ring in the corner.',
+ {'':('a crossword for one person','every answer’s something only they would know.'),'you/':('there’s a crossword for you','you’re the only person who can finish it.')})

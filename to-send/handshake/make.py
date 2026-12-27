@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('handshake','a secret handshake','A secret handshake made up by two people who are not in the same room: high slap, fist bump, elbow, pinky hook, spin. One taps three moves in time. The other holds out a hand, learns them on the beat, adds one and sends it back, up to twelve. If somebody misses they were just fixing their hair. It works in person. The names, the hands and the moves are in the link and nowhere else',
+ 'Two hands meeting in a high slap. One sleeve is red with spots and has a watch, the other is blue with stripes.',
+ {'':('a secret handshake','three moves to start with. they learn it, add one, and send it back.'),'you/':('there’s a secret handshake','somebody started one with you. learn it, then add a move.')})

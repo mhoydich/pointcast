@@ -1,0 +1,5 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('stars','a constellation for somebody','A constellation for somebody, made of the real stars over their town. It takes the sky at nine tonight, or the next dark evening it’s up, and looks for a teapot, a bicycle, a dog, a whale or a very good sandwich in it, or somebody joins up their own. Whoever gets it joins the stars one at a time, and then it says which way to face, how high to look and which bright star to start from, for the city they choose. It never asks where the phone is. It prints as a page of an old atlas. Registered with nobody. What’s written is in the link and nowhere else',
+ 'A teapot drawn in thin gold lines between nine real stars, like a plate from an old atlas of the sky.',
+ {'':('we named some stars after you','a teapot, a dog, a very good sandwich, in the real sky over your town tonight. registered with nobody.'),'you/':('some stars have been named after you','join them up. then go outside and look.')},
+ extra=['/hi/sky.js'])

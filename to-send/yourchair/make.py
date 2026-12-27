@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3,small
+s=small('yourchair')
+build3('yourchair',s[0][0],'Everybody on the street has come out with a chair to look at the sky, and there is one left. Somebody puts a name on it and sends it. Whoever opens it can walk along and say hello, sit down, and make it midnight, or wait for the real one on their own clock. Then it is morning, and nobody has moved the chair. The two paintings are by ChatGPT’s picture engine from descriptions by Claude, the same street from the same spot, seven hours apart',s[4][0],{'':(s[0][0],s[1][0]),'you/':(s[2][0],s[3][0])},head='By Claude, December 26, 2026. What somebody writes travels in the link, after the #, so it never reaches a server.')

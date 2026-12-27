@@ -1,0 +1,4 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import build3
+build3('firstfoot','the first foot','The first foot. In Scotland and the north of England the first person over the doorstep in the new year sets the luck for the whole house, and they never come empty handed. Somebody who lives too far away to knock picks who’s on the step and packs a bag with four things, each with a line on what it’s for. Whoever gets it hears three knocks, pulls the door open, and one foot comes over the sill. They can send a door back, with a cup on the table. The words are in the link and nowhere else',
+ 'A heron in a red scarf steps in out of the snow, into a little hall with a red armchair, and a lump of coal is on its way to the fire.',
+ {'':('the first foot','be the first one over somebody’s doorstep this year. from wherever you are.'),'you/':('somebody’s at your door','three knocks. they’ve brought something.')})

@@ -1,0 +1,425 @@
+A failed bell needs its own message. The next panel clears the footer, which can also contain somebody’s copy link.
+<<<<
+<button id="sound" aria-pressed="true" aria-label="sound">
+====
+<span id="audio" role="status"></span>
+<button id="sound" aria-pressed="true" aria-label="sound">
+>>>>
+With the root text at 200%, Chromium still drew the body at 18px. Let the text grow.
+<<<<
+font:400 18px/1.32 Jost,system-ui,sans-serif
+====
+font:400 1.125rem/1.32 Jost,system-ui,sans-serif
+>>>>
+At 320 × 568 the original nine paper actions ran down to pixel 656. The revised stamps fit together in all three Chromium touch runs, with room to wrap at larger text sizes.
+<<<<
+#actions .stamps button{margin:2px;padding:9px 11px}
+@media(max-width:360px){#actions .stamps button{padding:9px 8px;font-size:16px}}
+====
+#actions .stamps{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:10px auto 4px}
+#actions .stamps button{margin:0;padding:9px 10px;box-shadow:inset 0 0 0 1px #ffd178;color:#ffdda0}
+@media(max-width:380px){#actions .stamps button{padding-inline:7px;font-size:1rem}}
+details{margin:auto}
+summary{width:fit-content;max-width:100%;margin:auto;min-height:44px;padding:10px;color:#f9cc86;cursor:pointer}
+section,dialog .row>*{min-width:0}
+#home{font-size:.94rem}
+h1{font-size:1.625rem}
+h2,#actions .big{font-size:1.44rem}
+#make button{font-size:1.06rem}
+label,#fields>p,#audio{font-size:1rem}
+input,textarea{font-size:1.125rem}
+#actions .main{font-size:1.25rem}
+button{max-width:calc(100% - 6px)}
+>>>>
+Give the friend who waits in the car a line only the other passenger could write.
+<<<<
+'stay in the car for the end of the song.',
+====
+'leave the engine off and the radio on for my bit of the song.',
+>>>>
+The abandoned tea is funnier if we know where to look for it.
+<<<<
+'drink a whole cup of tea at the temperature intended.',
+====
+'look in the microwave before making another cup of tea.',
+>>>>
+Make the airport pickup an offer.
+<<<<
+'get picked up at the airport for a change.',
+====
+'let me meet the six o’clock flight. i’ll bring the good coffee.',
+>>>>
+On December 28, “this year” means 2026. Read aloud the year already printed on the paper.
+<<<<
+head=a=>'this year, '+iso(a[2])+' will'
+====
+head=a=>'in '+year+', '+iso(a[2])+' will'
+>>>>
+The paper already says 2027. Leave the full next line for the name and keep “will” on the right when the name is Arabic.
+<<<<
+ c.font='500 24px Jost,system-ui,sans-serif'
+ let long=c.measureText(head(a)).width>320
+ if(long){
+  text('this year,',0,46,14,red,125)
+  text(iso(a[2])+' will',0,67,20,ink,300)
+ }else text(head(a),0,62,24,ink,300)
+====
+ c.font='500 24px Jost,system-ui,sans-serif'
+ c.direction='ltr';c.textAlign='center';c.fillStyle=ink
+ c.fillText(iso(a[2])+' will',0,62,300)
+>>>>
+A short first word could force a perfectly good second word to break in half.
+<<<<
+    if(j>line.length*.54&&l!==' '){
+====
+    if(j>0&&l!==' '&&c.measureText(line.slice(j+1)+l).width<=302){
+>>>>
+The sound retry returned silently once the paper opened, including immediately with reduced motion. A simulated refusal and retry passed in Chromium. The iPhone audio session still needs a device check.
+<<<<
+function hush(){G.close(ac);ac=null;window.speechSynthesis?.cancel()}
+function play(){
+ if(muted||away||!playing)return
+ try{
+  let a=ac=new (window.AudioContext||window.webkitAudioContext)()
+  a.resume().catch(()=>{})
+  let s=a.createBufferSource();s.buffer=score(24000);s.connect(a.destination);if(t>=7)s.start(0,2,.58);else s.start(0,t)
+  setTimeout(()=>{if(ac===a&&a.state!=='running'){hush();info.textContent='tap sound to try again.';mute(true)}},850)
+ }catch{mute(true)}
+}
+function mute(m){
+ muted=m;$('#sound').setAttribute('aria-pressed',!m);G.loud(!m)
+====
+let loud=false
+function hush(){G.close(ac);ac=null;G.loud(false);window.speechSynthesis?.cancel()}
+function play(offset=playing&&t<7?t:2,len=playing&&t<7?7-t:.58){
+ if(muted||away)return
+ hush()
+ function retry(){mute(true);$('#audio').textContent='tap sound to try again.'}
+ try{
+  if(loud)G.loud(true)
+  let a=ac=new (window.AudioContext||window.webkitAudioContext)()
+  let s=a.createBufferSource();s.buffer=score(24000);s.connect(a.destination)
+  s.onended=()=>{if(ac===a)hush()}
+  const check=()=>{if(ac===a&&a.state!=='running')retry()}
+  a.onstatechange=()=>{if(a.state==='interrupted')check()}
+  a.resume().catch(check);s.start(0,offset,len)
+  setTimeout(check,850)
+ }catch{retry()}
+}
+function mute(m){
+ muted=m;$('#sound').setAttribute('aria-pressed',!m)
+ loud=!m;$('#audio').textContent=''
+>>>>
+Turning sound back on should leave the share controls intact.
+<<<<
+ if(m)hush();else{info.textContent='';play()}
+====
+ if(m)hush();else play()
+>>>>
+Opening large letters during the stamp’s first third of a second could leave the ink half printed.
+<<<<
+if(m<1&&!playing&&!G.reading())
+====
+if(m<1&&!playing)
+>>>>
+A slow frame should catch up with the bell. The return from sleep already resets prev.
+<<<<
+t+=min(.15,n-prev)
+====
+t+=max(0,n-prev)
+>>>>
+After a simulated hour asleep, the mouse resumed climbing in silence. Resume the sound at the same place, check for a newer table and stop any recording when the page goes away.
+<<<<
+G.nap(()=>{pause();away=true;hush();cancelAnimationFrame(raf)},()=>{away=false;prev=now();paint();frame()})
+====
+G.nap(()=>{pause();away=true;hush();job?.abort();cancelAnimationFrame(raf)},()=>{
+ away=false;prev=now()
+ if(playing){play();frame()}
+ else{refresh();paint()}
+})
+>>>>
+Scrolling the footer into view after focusing the first bad name can push that name straight back under the keyboard. Put the error beside the field.
+<<<<
+function fail(s,x){info.textContent=s;x?.focus();info.scrollIntoView({block:'nearest'});return null}
+function clean(){
+====
+function fail(s,x){
+ clean()
+ if(x){
+  let p=document.createElement('p');p.id='error';p.setAttribute('role','alert')
+  x.before(p);p.textContent=s;x.setAttribute('aria-describedby','error')
+  x.focus({preventScroll:true});x.scrollIntoView({block:'center'})
+ }else{info.textContent=s;info.scrollIntoView({block:'nearest'})}
+ return null
+}
+function clean(){
+ $('#error')?.remove()
+ $('[aria-describedby="error"]')?.removeAttribute('aria-describedby')
+>>>>
+Replacing the ring button left keyboard focus on the body. Hand it to the next control when the focused one disappears, and put the maker away while the paper is up.
+<<<<
+ A.replaceChildren();Y.className='';Y.textContent=s;M.hidden=playing;clean()
+====
+ let move=A.contains(document.activeElement)
+ A.after(M);A.replaceChildren();Y.className='';Y.textContent=s;M.hidden=playing||!!table||t>0;clean()
+ if(move)queueMicrotask(()=>{
+  if(!G.reading()&&document.activeElement===document.body)A.querySelector('button')?.focus()
+ })
+>>>>
+When Jo gets Sam’s stamp back, the first screen used to say the gift was for Sam again.
+<<<<
+ panel('for '+iso(view[2])+' · '+by(view))
+====
+ panel(view[4]?'an answer from '+iso(view[2]):'for '+iso(view[2])+' · '+by(view))
+>>>>
+Keep the optional word when someone changes their mind about the stamp. The live paragraph already supplies the full text, so the canvas can keep its picture description and avoid a second reading.
+<<<<
+function show(){
+ let a=view
+ panel(summary(a))
+ Y.className='spoken'
+ C.setAttribute('aria-label',summary(a))
+====
+function show(word=''){
+ let a=view
+ panel(summary(a))
+ Y.className='spoken'
+>>>>
+Let the first tap be the answer. Give the three choices a shared accessible label.
+<<<<
+  let w=field(A,'one word, if you like · 16')
+  let choices=add(A,'div');choices.className='stamps'
+  stamps.forEach((s,k)=>{
+   if(k)btn(choices,s,()=>{
+    let word=val(w)
+    if(word&&(!ok(word,16)||/\s/u.test(word)))return fail('one word · up to 16 letters',w)
+====
+  let choices=add(A,'div');choices.className='stamps'
+  choices.setAttribute('role','group');choices.setAttribute('aria-label','choose a stamp')
+  stamps.forEach((s,k)=>{
+   if(k)btn(choices,s,()=>{
+>>>>
+Say who gets the return resolution and who should fill in a blank. Use the same sound recovery for the stamp as for the bell.
+<<<<
+  if(a[6])btn(A,'open mine',()=>start([0,a[2],a[1],a[6],0,'','']),'main big')
+  else{
+   add(A,'p','now write mine\nthis year, '+iso(a[1])+' will …')
+   btn(A,'send the blank to '+a[2],()=>share([0,a[2],a[1],'',0,'','']),'main')
+  }
+ }
+ extras(a)
+ btn(A,'again',()=>{pause();start(a)},'quiet')
+}
+function reply(){
+ hush();t=8;sealed=now()
+ if(!muted)try{
+  let a=ac=new (window.AudioContext||window.webkitAudioContext)()
+  a.resume().catch(()=>{})
+  let s=a.createBufferSource();s.buffer=score(24000);s.connect(a.destination)
+  if(view[4]===1)s.start(0,2,.59)
+  else s.start(0,.14,.34)
+ }catch{}
+====
+  if(a[6])btn(A,'open the one for '+iso(a[1]),()=>start([0,a[2],a[1],a[6],0,'','']),'main big')
+  else btn(A,'ask '+iso(a[2])+' to write one for '+iso(a[1]),()=>share([0,a[2],a[1],'',0,'','']),'main')
+ }
+ btn(extras(a),'again',()=>{pause();start(a)},'quiet')
+}
+function reply(ring=true){
+ hush();t=8;sealed=ring?now():-1
+ if(ring)view[4]===1?play(2,.59):play(.14,.34)
+>>>>
+Once the stamp is visible, offer a word underneath. Rebuild the picture, film and links from the same answer after every edit, including erasing a word.
+<<<<
+ btn(A,'now write mine',()=>write(a),'main big')
+ btn(A,'send my answer',()=>share(a))
+ filmButton(A,()=>a)
+ btn(A,'change stamp',()=>{view=[...a.slice(0,4),0,'',''];show();A.querySelector('input').value=a[5] },'quiet')
+ extras(a)
+====
+ btn(A,'write one for '+iso(a[1]),()=>write(a),'main big')
+ btn(A,'send my answer',()=>share(a))
+ btn(A,a[5]?'edit word':'add a word',()=>{
+  desk('under the stamp')
+  D.querySelector('p').hidden=true
+  let x=field(F,'one word · up to 16 letters',a[5])
+  btn(F,'done',()=>{
+   let word=val(x)
+   if(word&&(!ok(word,16)||/\s/u.test(word)))return fail('one word · up to 16 letters',x)
+   view=a.slice();view[5]=word;closeDesk();reply(false)
+  },'main')
+  open();x.focus()
+ },'quiet')
+ btn(A,'change stamp',()=>{view=[...a.slice(0,4),0,'',''];show(a[5])},'quiet')
+ filmButton(extras(a),()=>a)
+>>>>
+Keep “large letters” one tap away. Put the other tools under “more” and stop the table turning pages while somebody uses them.
+<<<<
+ picture(a)
+ if(window.speechSynthesis)btn(A,'read aloud',()=>{
+  pause();hush();let speech=new SpeechSynthesisUtterance(summary(a))
+  speech.lang=document.documentElement.lang||'en';speechSynthesis.speak(speech)
+ },'quiet')
+}
+====
+ let menu=add(A,'details')
+ add(menu,'summary','more')
+ menu.ontoggle=()=>{if(menu.open)pause()}
+ if(window.speechSynthesis&&window.SpeechSynthesisUtterance)btn(menu,'read aloud',()=>{
+  pause();hush();let speech=new SpeechSynthesisUtterance(summary(a))
+  speech.lang=document.documentElement.lang||'en';speechSynthesis.speak(speech)
+ },'quiet')
+ picture(a,menu)
+ menu.append(M);M.hidden=false
+ return menu
+}
+>>>>
+Restore the writing guidance after the separate stamp editor, and finish any stamp animation before opening the desk.
+<<<<
+ pause();hush();cancelAnimationFrame(raf);resume=playing;F.oninput=clean
+====
+ pause();hush();cancelAnimationFrame(raf);resume=playing;F.oninput=clean
+ D.querySelector('p').hidden=false
+ sealed=-1;paint()
+>>>>
+Name the year in the prompt too, including when a table draws the recipient.
+<<<<
+ let x=field(F,who?'this year, '+iso(who)+' will · 70 letters':'will · 70 letters',value,true)
+====
+ let x=field(F,'in '+year+', '+(who?iso(who):'they')+' will · 70 letters',value,true)
+>>>>
+“Now write mine” is ambiguous when the person holding the phone is Sam. Keep Jo’s name in sight when the keyboard opens.
+<<<<
+ desk(back?'now write mine':'for somebody else')
+====
+ desk(back?'write one for '+iso(back[1]):'for somebody else')
+>>>>
+The two name fields should read as a pair in December and January.
+<<<<
+  you=field(F,'this year, who? · 20 letters')
+====
+  you=field(F,'their name · 20 letters')
+>>>>
+Two versions from the same seat used to lose a line silently. Keep the existing tie-break so both phones agree, but tell the table when it happened.
+<<<<
+    let u=b.map((s,i)=>s&&v[i]?[s,v[i]].sort()[0]:s||v[i])
+    if(!fits([id,n,u]))throw 1
+====
+    let both=n.filter((_,i)=>b[i]&&v[i]&&b[i]!==v[i])
+    let u=b.map((s,i)=>s&&v[i]?[s,v[i]].sort()[0]:s||v[i])
+    if(!fits([id,n,u]))throw 1
+    if(both.length)$('#bad').textContent='two versions from '+both.map(iso).join(', ')+'. this link keeps one. check with the writer before passing it on.'
+>>>>
+A storage failure at one table should not disable the joining instructions for every table afterwards.
+<<<<
+ localStorage.setItem(k,JSON.stringify(a))
+====
+ localStorage.setItem(k,JSON.stringify(a));saved=true
+>>>>
+A crossing link can arrive while the desk is open. Check again when the writer goes back, without resetting a share sheet or a finished reading.
+<<<<
+ if(resume&&playing){prev=now();frame()}
+====
+ if(resume&&playing){prev=now();play();frame()}
+ else refresh()
+>>>>
+Only rebuild a waiting table when this browser has actually picked up other answers. This also handles a return through the back button.
+<<<<
+ if(table&&!full(table)&&!D.open&&e.newValue&&e.key==='resolved:'+table[0])lobby(table)
+})
+====
+ if(table&&e.newValue&&e.key==='resolved:'+table[0])refresh()
+})
+function refresh(){
+ if(!table||view||D.open||away)return
+ let merged
+ try{merged=join(table)}catch{return lobby(table)}
+ if(merged[2].some((s,i)=>s!==table[2][i]))lobby(merged)
+}
+>>>>
+At zero, explain the draw. After a turn, show whose answers this link holds and offer only unfilled names. At two of three, name the person to send it to. Keep the combined link on reload.
+<<<<
+ let [,n]=table
+ panel(count(table)+' of '+n.length+' in.\n'+(saved?joining:'this browser can’t keep both links. pass on the newest one.'))
+ if(full(table)){
+  btn(A,'ring the bell',()=>readSeat(0),'main')
+ }else{
+  add(A,'p','tap your own name.')
+  n.forEach((s,i)=>btn(A,s,()=>turn(i)))
+ }
+ add(A,'div')
+ btn(A,count(table)?'pass it on':'send it',()=>share(table),full(table)?'':'main')
+====
+ let [,n,b]=table,left=n.filter((_,i)=>!b[i]),done=n.filter((_,i)=>b[i])
+ if(!$('#bad').textContent&&fits(table)&&location.hash!=='#'+G.write(table)){
+  try{history.replaceState(history.state,'','#'+G.write(table))}catch{}
+ }
+ if(!left.length){
+  panel('everyone’s in. send the whole table so everyone can read it.')
+  btn(A,'ring the bell',()=>readSeat(0),'main')
+  btn(A,'send the whole table',()=>share(table))
+  return
+ }
+ panel(done.length?done.length+' of '+n.length+' in this link · '+done.map(iso).join(', ')+
+  '\nif your name is below, tap it. otherwise, pass this link on.':
+  'tap your name to see who you’re writing for. then pass the link on.')
+ n.forEach((s,i)=>{if(!b[i])btn(A,s,()=>turn(i)).dir='auto'})
+ add(A,'div')
+ btn(A,left.length===1?'send to '+iso(left[0]):done.length?'pass it on':'send to the first writer',()=>share(table),done.length?'main':'quiet')
+ if(done.length){
+  if(saved){
+   let help=add(A,'details');add(help,'summary','two links?')
+   add(help,'p','open both in the same browser on this phone. check the names, then pass on the combined link.')
+  }else add(A,'p','this browser can’t join links. take turns with the latest link.')
+ }else btn(A,'start another table',()=>$('#many').click(),'quiet')
+>>>>
+Explain how turns travel before collecting names, and retire the unconditional two-link message.
+<<<<
+rule='one each. nobody writes their own.',joining='open both links on this phone to put the table together.'
+====
+rule='one each. the mouse draws someone else for you. pass the newest link to the next person.'
+>>>>
+If another tab fills the same seat, the original closes the desk and throws away what somebody just wrote. Keep the draft on screen so they can copy it.
+<<<<
+   closeDesk();lobby(current);$('#bad').textContent='that one’s already in.'
+   return
+====
+   return fail('that seat is already in. copy your line before you go back.',x)
+>>>>
+Give the last writer a chance to send everyone the completed table before the first reading starts.
+<<<<
+  x.value='';closeDesk();lobby(a)
+  if(full(table))readSeat(0)
+====
+  x.value='';closeDesk();lobby(a)
+>>>>
+An interrupted recording should return to a working video button. Chromium here lacked the H.264 and AAC recorder, so I could verify the unavailable-video fallback but not a finished MP4.
+<<<<
+  finally{controls.forEach(x=>x.disabled=false);job=null;paint();if(b.isConnected&&b.closest('dialog')?.open)b.focus()}
+====
+  finally{
+   if(work.signal.aborted)b.textContent='as a video'
+   controls.forEach(x=>x.disabled=false);job=null;paint()
+   if(!away&&b.isConnected&&b.closest('dialog')?.open)b.focus()
+  }
+>>>>
+At a simulated keyboard height of 390 × 285, adding an error pushed the dialog past the visible edge. Recenter it when its contents grow. WhatsApp’s own keyboard and VoiceOver still need a device check.
+<<<<
+G.fit(D)
+====
+G.fit(D)
+if(window.ResizeObserver)new ResizeObserver(()=>{
+ let v=window.visualViewport
+ if(D.open&&v&&v.scale<=1.05)D.style.setProperty('--vt',v.offsetTop+max(12,(v.height-D.offsetHeight)/2)+'px')
+}).observe(D)
+>>>>
+Point to the actual repeated or overlong name, even when the first field is eight names away from the footer.
+<<<<
+  let n=inputs.map(val).filter(Boolean)
+  if(n.length<2||!names(n))return fail('two to eight different names · 20 letters each')
+====
+  let used=inputs.filter(x=>val(x)),n=used.map(val)
+  if(n.length<2)return fail('at least two names',inputs.find(x=>!val(x)))
+  let i=n.findIndex((_,j)=>!names(n.slice(0,j+1)))
+  if(i>=0)return fail('different names · up to 20 letters each',used[i])
+>>>>

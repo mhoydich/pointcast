@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('dots','A very slow garden. Dots and boxes, with hedges: one side each time somebody’s got a minute, back and forth in a chat for as long as it takes, and whoever closes a bed plants it. It never says who’s ahead or whose turn it’s been since Tuesday, and at the end nobody’s won anything, there’s a garden',
+ day='December 27, 2026', mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'"),("soundtrack('film',x,!on)","soundtrack('film',x)"),('.length;i++)a[i]=max(-.85,min(.85,a[i]))\n return buffer\n}\n','.length;i++)a[i]=max(-.85,min(.85,a[i]))\n for(let i=0;i<a.length;i++)a[i]=Math.tanh(a[i]*3.6)\n return buffer\n}')])

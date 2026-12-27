@@ -1,0 +1,320 @@
+<<<<
+#options.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(30%,5.2rem)),1fr))}
+====
+#places{container-type:inline-size}
+#options.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@container (max-width:16rem){#options.grid{grid-template-columns:1fr}}
+>>>>
+<<<<
+function place(i,point){
+====
+function settle(i,point){
+ let k=v[3][i],j=spot(point)
+ if(k===5)return point
+ let best=point,low=Infinity
+ function tryAt(p){
+  let [x,y]=p,cost=hypot(x-point[0],y-point[1])
+  if(spot(p)!==j)return
+  places.forEach(([u,z],r)=>{
+   let h=v[3][r]
+   if(r===i||h===5)return
+   let dx=min(x+widths[k],u+widths[h])-max(x-widths[k],u-widths[h])
+   let dy=min(y,z)-max(y-heights[k],z-heights[h])
+   if(dx>0&&dy>0)cost+=500*(dx*dy/(2*min(widths[k]*heights[k],widths[h]*heights[h])))**2
+  })
+  if(cost<low){low=cost;best=p}
+ }
+ tryAt(point)
+ if(low>0)for(let x of [point[0],0,134,135,264,265,400])
+  for(let y of [point[1],291,337,338,391,392,444])tryAt(bound(k,x,y))
+ return best
+}
+function place(i,point){
+>>>>
+<<<<
+ clear();places[i]=point;drag=null
+====
+ clear();places[i]=settle(i,point);drag=null
+>>>>
+<<<<
+ if(!d.moved&&hypot(x-d.x,y-d.y)<8)return
+====
+ if(!d.moved&&hypot(x-d.x,y-d.y)*C.getBoundingClientRect().width/400<9)return
+>>>>
+<<<<
+ track(e)
+ let d=drag;drag=null
+====
+ let [rx,ry]=roomPoint(e)
+ if(drag.key&&(rx<0||rx>400||ry<0||ry>460))return cancel(e)
+ track(e)
+ let d=drag;drag=null
+>>>>
+<<<<
+ elem.onpointerdown=touch;elem.onpointermove=track;elem.onpointerup=release
+ elem.onpointercancel=elem.onlostpointercapture=cancel
+}
+====
+ elem.onpointerdown=touch
+ elem.onlostpointercapture=cancel
+}
+addEventListener('pointermove',track)
+addEventListener('pointerup',release)
+addEventListener('pointercancel',cancel)
+addEventListener('blur',()=>{clearTimeout(pending);cancel()})
+>>>>
+<<<<
+ }else if(!d.moved)knock(d.x,d.y)
+====
+ }else if(!d.moved){
+  if(lit()&&v[5]&&d.x>=194&&d.x<=356&&d.y>=110&&d.y<=200)$('#note').click()
+  else knock(d.x,d.y)
+ }
+>>>>
+<<<<
+ if(muted)hush();else if(mode==='inside')knock();else audio(clickWave(true))
+====
+ if(muted)hush();else audio(clickWave(true))
+>>>>
+<<<<
+ audio(knockWave(s,x,y))
+====
+ if(!muted)audio(knockWave(s,x,y))
+>>>>
+<<<<
+ set('#echo','');requestAnimationFrame(()=>{if(mode==='inside')set('#echo',msg)})
+====
+ let count=places.length,room=v
+ try{
+  msg+=' '+tail(s).toLocaleString(es?'es-MX':'en-US',{style:'unit',unit:'second',unitDisplay:'long',maximumFractionDigits:2})+'.'
+ }catch{}
+ set('#echo','');requestAnimationFrame(()=>{
+  if(mode==='inside'&&v===room&&places.length===count)set('#echo',msg)
+ })
+>>>>
+<<<<
+ if(!done())spoken=knocks===1?'there. there. there.':knocks===2?'hot’s on the right. i know.':knocks===3?'i get the sun all the way over here.':knocks===4?'one of my boards knows a song.':quiet()>.57?'i’m down to one echo. echo.':'there. there. there.'
+====
+ if(done())spoken=''
+ else spoken=knocks===1?'there. there. there.':knocks===2?'i keep a spare knock.':knocks===3?'i get the sun all the way over here.':knocks===4?'one of my boards knows a song.':quiet()>.57?'i’m down to one echo. echo.':'there. there. there.'
+>>>>
+<<<<
+hot’s on the right. i know.|el agua caliente sale por la derecha. ya sé.
+====
+i keep a spare knock.|guardo un toc de repuesto.
+>>>>
+<<<<
+  if(!tray.hidden){
+   let thing=item(v,n)
+====
+  if(end&&!returned&&spoken)hint=L(spoken)
+  if(!tray.hidden){
+   let thing=item(v,n)
+>>>>
+<<<<
+ spoken='knock again. hear the difference?'
+====
+ if(fresh)spoken='knock again. hear the difference?'
+>>>>
+<<<<
+ if(done())$('#knock').focus({preventScroll:true})
+====
+ if(done()&&fresh)$('#knock').focus()
+>>>>
+<<<<
+ ui();draw();$('#knock').focus({preventScroll:true})
+====
+ ui();draw();$('#knock').focus()
+>>>>
+<<<<
+ set=(s,t)=>$(s).textContent=t,iso=s=>'\u2068'+s+'\u2069',
+====
+ set=(s,t)=>{let e=$(s);if(e.textContent!==t)e.textContent=t},iso=s=>'\u2068'+s+'\u2069',
+>>>>
+<<<<
+calm.addEventListener?.('change',draw)
+====
+calm.onchange=()=>{flare=[];draw()}
+>>>>
+<<<<
+G.nap(()=>{away=true;clearTimeout(pending);cancel();hush();cancelAnimationFrame(raf)},()=>{
+ away=false;navigate();draw()
+})
+====
+G.nap(()=>{away=true;clearTimeout(pending);cancel();hush();cancelAnimationFrame(raf)},gap=>{
+ if(mode==='opening')startTime+=gap
+ if(knocks)previous+=gap
+ lastPlace+=gap;flare=[]
+ away=false;navigate();draw()
+})
+>>>>
+<<<<
+ wordsOn(v[0],0,-1,165,52,29,2);pop()
+====
+ wordsOn(v[0],0,-1,165,52,29,v[0].includes(' ')?2:1);pop()
+>>>>
+<<<<
+  set('#error',s);x.focus();x.scrollIntoView({block:'nearest'})
+  if(x.setCustomValidity){x.setCustomValidity(s);x.reportValidity();x.setCustomValidity('')}
+====
+  let err=$('#error'),target=x.closest('#things')||x
+  target.before(err)
+  x.setAttribute('aria-describedby','error')
+  x.setAttribute('aria-invalid','true')
+  err.textContent=s
+  x.focus();x.scrollIntoView({block:'center'})
+>>>>
+<<<<
+ F.textContent=L('as a video');set('#error','')
+====
+ F.textContent=L('as a video');set('#error','')
+ for(let x of D.querySelectorAll('[aria-describedby="error"]')){
+  x.removeAttribute('aria-describedby');x.removeAttribute('aria-invalid')
+ }
+ if($('#error').nextElementSibling!==$('#try'))$('#try').before($('#error'))
+>>>>
+<<<<
+  if(!good(data[i],n))return bad(fields[i],L('up to {n} letters here, please.',{n}))
+====
+  if(!data[i])return bad(fields[i],L(i===2?'what’s in the paper?':'a name, please.'))
+  if(!good(data[i],n))return bad(fields[i],L('up to {n} letters here, please.',{n}))
+>>>>
+<<<<
+up to {n} letters here, please.|aquí caben hasta {n} letras.
+====
+up to {n} letters here, please.|aquí caben hasta {n} letras.
+a name, please.|escribe un nombre.
+what’s in the paper?|¿qué envuelves?
+>>>>
+<<<<
+ if(valid(value))return value
+====
+ if(valid(value)&&G.write([...value.slice(0,6),picked.map(()=>[200,377])]).length<=4096)return value
+>>>>
+<<<<
+<button id="sample" hidden="">pack your box</button>
+====
+<button id="restore" hidden="">back to my room</button>
+<button id="sample" hidden="">pack your box</button>
+>>>>
+<<<<
+edit box|editar
+====
+edit box|editar
+back to my room|volver al cuarto
+>>>>
+<<<<
+ $('#sample').hidden=!end||!example||trial
+====
+ $('#sample').hidden=!end||!example||trial
+ $('#restore').hidden=!trial
+>>>>
+<<<<
+let current
+function load(){
+====
+let current,original
+function load(){
+ original=null
+>>>>
+<<<<
+$('#try').onclick=()=>{
+ let value=draft();if(!value)return
+ D.close();reset(value,true,false);window.scrollTo(0,0);$('#key').focus({preventScroll:true})
+}
+====
+$('#try').onclick=()=>{
+ let value=draft();if(!value)return
+ if(!trial)original={v,places,example,angle,mode,knocks,spoken,broken:!!$('#bad').textContent}
+ D.close();reset(value,true,false);window.scrollTo(0,0);$('#key').focus({preventScroll:true})
+}
+$('#restore').onclick=()=>{
+ if(!original)return
+ let old=original;original=null
+ reset(old.v,false,old.example,old.broken)
+ ;({places,angle,mode,knocks,spoken}=old)
+ previous=-10
+ if(mode==='opening')enter()
+ else{ui();draw()}
+ $('h1').focus()
+}
+>>>>
+<<<<
+<button id="visit" class="hot" hidden="">come and see</button>
+====
+<button id="visit" class="hot" hidden="">send the room back</button>
+>>>>
+<<<<
+come and see|ven a ver
+====
+send the room back|envía cómo quedó
+>>>>
+<<<<
+  txt(t<10.8?L('a house-warming'):L('{to}’s place',{to:iso(v[0])}),200,489,25,ink,368,600)
+====
+  let caption=t<2.12?L('for {to} · from {from}',{to:iso(v[0]),from:iso(v[1])}):t<10.8?L('a house-warming'):L('{to}’s place',{to:iso(v[0])})
+  txt(caption,200,489,25,ink,368,600)
+>>>>
+<<<<
+a plant that forgives you|una planta que perdona
+a reading lamp|lámpara
+a woven rug|alfombra
+a stack of books|libros
+the good mug|la taza fina
+====
+a plant that forgives you|una planta que te perdona
+a reading lamp|lámpara de lectura
+a woven rug|alfombra tejida
+a stack of books|una pila de libros
+the good mug|la taza favorita
+>>>>
+<<<<
+a drawer for takeout menus|un cajón para los menús
+====
+a drawer for takeout menus|un cajón para menús a domicilio
+>>>>
+<<<<
+a bowl of lemons|unos limones
+a clock|reloj
+a box full of tools|herramientas
+====
+a bowl of lemons|un tazón de limones
+a clock|reloj
+a box full of tools|una caja de herramientas
+>>>>
+<<<<
+drag from the box or tap it to pick a spot.|arrastra lo que sale de la caja o toca la caja para elegir un lugar.
+====
+drag from the box or tap it to pick a spot.|arrastra el objeto o toca la caja para elegir dónde ponerlo.
+>>>>
+<<<<
+back center|al fondo
+back, on the right|al fondo, derecha
+middle, on the left|centro, izquierda
+center|centro
+middle, on the right|centro, derecha
+front, on the left|delante, izquierda
+front center|al frente
+front, on the right|delante, derecha
+====
+back center|al fondo, en el centro
+back, on the right|al fondo, a la derecha
+middle, on the left|en medio, a la izquierda
+center|centro
+middle, on the right|en medio, a la derecha
+front, on the left|delante, a la izquierda
+front center|delante, en el centro
+front, on the right|delante, a la derecha
+>>>>
+<<<<
+sound off|sin audio
+retry sound|reintentar
+====
+sound off|sin sonido
+retry sound|probar audio
+>>>>
+<<<<
+send or save|compartir
+====
+send or save|envía o guarda
+>>>>

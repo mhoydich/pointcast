@@ -1,0 +1,547 @@
+The nephew needs one honest choice when the sweater didn’t fit. All five answers currently require him to say something happened to the present.
+<<<<
+ states=['in use already','in pride of place','saved for a special day','hasn’t left my side','everybody wants a turn'],
+====
+ states=['in use already','in pride of place','saved for a special day','hasn’t left my side','everybody wants a turn','just a thank-you'],
+>>>>
+
+The present can be wonderfully odd without suggesting that the person who opened it couldn’t tell what it was.
+<<<<
+'a toy','a picture','it’s hard to describe'
+====
+'a toy','a picture','something else'
+>>>>
+
+The third pair of socks deserves the joke the Spanish already found.
+<<<<
+ ['left: i got the pen first.','right: i said we should write.','left: we wrote this together.'],
+====
+ ['left: i got the pen first.','right: i said we should write.','left: two feet. one pen.'],
+>>>>
+
+The book already thanks the giver for choosing it at the bottom of the card. Give it a margin to write in.
+<<<<
+ ['a new chapter; i like it here.','you chose me; i’d choose you.','i’ll be brief; i have pages to spare.'],
+====
+ ['a new chapter. i like it here.','i saved you a spot in the margin.','i’ll be brief. i have pages to spare.'],
+>>>>
+
+The candle has three greetings from a greeting card. Let it know something about candles. An abrazo tibio can sound distinctly unenthusiastic.
+<<<<
+ ['a warm hello.','warm wishes.','love, in wax.'],
+====
+ ['i can do birthdays. i know the song.','i’ve always wanted to seal a letter.','that dot on the i is wax.'],
+>>>>
+
+The clothes send essentially the same hug three times. The second version could only have been written by something you wear.
+<<<<
+ ['a hug you can put on.','i’m sending a hug in the mail.','a little love to wear.'],
+====
+ ['a hug you can put on.','i signed along the seam.','a little love to wear.'],
+>>>>
+
+The unidentified present has a lovely last line. The first two risk sounding like the family making fun of what Aunt Jo bought.
+<<<<
+ ['still hard to describe. very proud of it.','i’m a fine example of whatever i am.','i know just what i am. a present.']
+====
+ ['i saved a bit of the ribbon.','i liked being a secret.','i know just what i am. a present.']
+>>>>
+
+The person answering shouldn’t have to invent a fight, ask to be called, or hint that the present isn’t being looked after. Give the aunt a chance to be delighted that somebody wrote.
+<<<<
+replies=['are they feeding you?','i had to fight a man for you.','call when you can.','i knew you’d get along.','give them a hug for me.'],
+duet=['are they feeding you both?','i had to fight a man for you two.','call when you two can.','i knew you’d all get along.','give them a hug from each of you.'],
+====
+replies=['i’m saving this card.','you can keep the pen.','i smiled when i saw my name.','i knew you’d get along.','give them a hug for me.'],
+duet=['this one goes on the fridge.','i know who wrote which bit.','two socks and a letter. lucky me.','i knew you’d all get along.','give them a hug from each of you.'],
+>>>>
+
+The sample made me read “i wore them to the dentist” in the left sock’s voice. Give Jo the pen visibly. The sixth choice can talk about the stamp, which we can actually see, and make no claim about the present’s reception. This also lets the postcard, large print, spoken text and film share the same edited words.
+<<<<
+function letter([to,from,k,h,n,j,r]){
+ if(r>=0)return [dear[k],(k===1?duet:replies)[r],'with love,',to]
+ let a=voices[k][j],b=fill((k===1?pair:news)[h],{from}),d=(k===1?both:close)[j]
+ if(k===1){b=(j===1?'left: ':'right: ')+b;d=(j===1?'right: ':'left: ')+d}
+ return [fill('dear {to},',{to}),a,b,d,n,fill('thank you. {from}.',{from})].filter(Boolean)
+}
+====
+function letter([to,from,k,h,n,j,r,edits=[]]){
+ if(r>=0)return [dear[k],r===5?n:(k===1?duet:replies)[r],'with love,',to]
+ let a=voices[k][j]
+ let b=h===5?'i picked the stamp.':fill((k===1?pair:news)[h],{from})
+ let d=(k===1?both:close)[h===5?0:j]
+ if(k===1){b=(j===1?'left: ':'right: ')+b;d=(j===1?'right: ':'left: ')+d}
+ let lines=[fill('dear {to},',{to}),a,b,d,n?'thank you.':fill('thank you. {from}.',{from})]
+ lines=lines.map((s,i)=>edits[i]??s)
+ if(n)lines.splice(4,0,iso(from)+':',n)
+ return lines
+}
+>>>>
+
+Keep the seven-field links working. Check the optional five replacement lines and the new reply independently, including the encoded length. A reply no longer needs to carry the original writer’s name.
+<<<<
+function check(x){
+ if(!Array.isArray(x)||x.length!==7||!good(x[0],14)||!good(x[1],14)||!int(x[2],11)||!int(x[3],4)||
+ !(x[4]===''||good(x[4],60))||!int(x[5],2)||!(x[6]===-1||int(x[6],4))||G.write(x).length>4000)throw 0
+ return x
+}
+====
+function check(x){
+ if(!Array.isArray(x)||![7,8].includes(x.length)||
+ !good(x[0],14)||!int(x[2],11)||!int(x[3],5)||!int(x[5],2)||
+ !(x[6]===-1||int(x[6],5))||
+ !(good(x[1],14)||x[6]>=0&&x[1]==='')||
+ !(x[4]===''||good(x[4],60))||
+ (x[6]===5&&!x[4])||
+ (x.length===8&&(x[6]!==-1||!Array.isArray(x[7])||x[7].length!==5||
+ !x[7].every((s,i)=>s===null||good(s,i===0||i===4?24:60))))||
+ G.write(x).length>4000)throw 0
+ return x
+}
+>>>>
+
+“Edit card” currently lets me change the two names, the choice and my own detail. I can’t change a single sentence the present wrote. Put those sentences in the editor on the second visit, keeping the first visit short. The example should work for a book or a candle too.
+<<<<
+<label>one true thing · optional · 60 letters<textarea id="detail" dir="auto" rows="2" placeholder="i wore it to the dentist."></textarea></label>
+====
+<label>one true thing · optional · 60 letters<textarea id="detail" dir="auto" rows="2" placeholder="i thought of you this morning."></textarea></label>
+<div id="lines" hidden="">
+<p>change any line. clear it to use the original.</p>
+</div>
+>>>>
+
+Changing the spelling of somebody’s name should leave the version they liked alone.
+<<<<
+ if(mode==='own'&&v[2]===k&&v[3]===h&&A.value.trim()===v[0]&&N.value.trim()===v[1])return v[5]
+====
+ if(!$('#lines').hidden)return v[5]
+>>>>
+
+At 320 with 200% text, the selected kitchen present ended at “something for the”. Give the complete selection somewhere to appear when it doesn’t fit.
+<<<<
+<label>the present<select id="gift"></select></label>
+====
+<label>the present<select id="gift"></select></label>
+<div id="choice" aria-hidden="true"></div>
+>>>>
+
+Keep automatically written lines in step with the names and choices, preserve the ones somebody has changed, and keep the direction marks out of the editable text. At 320 the original validation error was at y=774 in a dialog ending at y=556. Its new position was y=81. Clear the association when the error goes away.
+<<<<
+G.fit(D)
+function maker(edit){
+ if(job)return
+ $('form').reset()
+ if(edit){
+  A.value=v[0];N.value=v[1];S.value=String(v[2]);$('form').elements.how.value=String(v[3]);L.value=v[4]
+ }
+ $('#error').textContent='';D.showModal();D.scrollTop=0;A.focus()
+}
+====
+const fields=['greeting','first line','second line','third line','signature'].map((label,i)=>{
+ let l=document.createElement('label'),e=document.createElement('textarea')
+ e.dir='auto';e.rows=2
+ l.append(label,i===0||i===4?' · 24 letters':' · 60 letters',e)
+ $('#lines').append(l);return e
+})
+function refresh(reset=false){
+ if($('#lines').hidden)return
+ let k=+S.value,h=+$('form').elements.how.value
+ let lines=letter([A.value.trim(),N.value.trim(),k,h,L.value.trim(),variant(k,h),-1])
+ fields.forEach((e,i)=>{
+  let s=lines[i===4?lines.length-1:i].replace(/[\u2068\u2069]/gu,'')
+  if(reset)e.value=v[7]?.[i]??s
+  else if(e.value===e.dataset.auto)e.value=s
+  e.dataset.auto=s;e.placeholder=s
+ })
+}
+function resetError(){
+ let b=D.querySelector('[aria-invalid]')
+ if(b){b.removeAttribute('aria-invalid');b.removeAttribute('aria-describedby')}
+ $('#error').textContent=''
+}
+$('form').oninput=e=>{resetError();if(!fields.includes(e.target))refresh()}
+function choice(){
+ let s=S.options[S.selectedIndex]?.text||''
+ let g=C.getContext('2d'),style=getComputedStyle(S)
+ g.save();g.font=style.fontSize+' '+style.fontFamily
+ $('#choice').textContent=g.measureText(s).width>S.clientWidth-42?s:''
+ g.restore()
+}
+S.onchange=choice
+if(window.ResizeObserver)new ResizeObserver(choice).observe(S)
+G.fit(D)
+function maker(edit){
+ if(job)return
+ resetError();$('form').reset();$('#lines').hidden=!edit
+ if(edit){
+  A.value=v[0];N.value=v[1];S.value=String(v[2]);$('form').elements.how.value=String(v[3]);L.value=v[4]
+  refresh(true)
+ }
+ D.showModal();choice();D.scrollTop=0;A.focus()
+}
+>>>>
+
+Put the correction with the field that needs it, including when the keyboard has left only a few lines of the dialog visible.
+<<<<
+ e.preventDefault()
+ function err(b,s){$('#error').textContent=s;b.focus()}
+====
+ e.preventDefault();resetError()
+ function err(b,s){
+  let p=$('#error'),group=b.closest('fieldset')||b.closest('label')
+  group.before(p);p.textContent=s
+  b.setAttribute('aria-invalid','true')
+  b.setAttribute('aria-describedby','error')
+  b.focus();b.scrollIntoView({block:'center'})
+ }
+>>>>
+
+Only put actual changes in the link. Give the greeting and signature shorter limits because they each have one line on the printed card.
+<<<<
+ let x=[a,n,k,+h,l,variant(k,+h),-1]
+ try{check(x)}catch{return err(L,'a little shorter for the link, please.')}
+====
+ let x=[a,n,k,+h,l,variant(k,+h),-1]
+ if(!$('#lines').hidden){
+  refresh()
+  let edits=fields.map(e=>e.value.trim().replace(/\s+/gu,' ')||null)
+  for(let i=0;i<5;i++){
+   if(edits[i]===fields[i].dataset.auto)edits[i]=null
+   let limit=i===0||i===4?24:60
+   if(edits[i]&&!good(edits[i],limit))return err(fields[i],limit===24?'up to 24 letters, or leave it blank.':'up to 60 letters, or leave it blank.')
+  }
+  if(edits.some(Boolean))x.push(edits)
+ }
+ try{check(x)}catch{
+  let longest=[A,N,L,...($('#lines').hidden?[]:fields)].sort((a,b)=>b.value.length-a.value.length)[0]
+  return err(longest,'a little shorter for the link, please.')
+ }
+>>>>
+
+Once somebody has written their own lines, “another version” can leave the left sock answering itself, or appear to do nothing. Let them keep editing their version.
+<<<<
+ $('#editor').hidden=mode!=='own'
+====
+ $('#editor').hidden=mode!=='own'
+ $('#again').hidden=!!v[7]
+>>>>
+
+The aunt is offered five buttons and nowhere to write. Leave her a little real room, too.
+<<<<
+<div id="options"></div>
+====
+<div id="options"></div>
+<label>or write your own · 60 letters<textarea id="answer" dir="auto" rows="2"></textarea></label>
+<button id="respond" class="gold">send my reply</button>
+>>>>
+
+I opened the reply link and decoded it. The original private note was still inside, although you couldn’t see a word of it. Send only what the reply needs. The Spanish maker also sent me to the English postcard.
+<<<<
+function send(x){
+ G.send(location.origin+'/thankyou/you/#'+G.write(x),{info:I,box:B})
+}
+$('#send').onclick=()=>send(v)
+replies.forEach((s,i)=>{
+ let b=document.createElement('button')
+ b.textContent=s;b.onclick=()=>send([...v.slice(0,6),i]);$('#options').append(b)
+})
+====
+function send(x){
+ let path=location.pathname.startsWith('/es/')?'/es':''
+ G.send(location.origin+path+'/thankyou/you/#'+G.write(x),{info:I,box:B})
+}
+$('#send').onclick=()=>send(v)
+replies.forEach((s,i)=>{
+ let b=document.createElement('button')
+ b.textContent=s;b.onclick=()=>send([v[0],'',v[2],0,'',0,i])
+ $('#options').append(b)
+})
+const answer=$('#answer')
+answer.oninput=clear
+$('#respond').onclick=()=>{
+ let s=answer.value.trim().replace(/\s+/gu,' ')
+ if(!good(s,60)){I.textContent='use 1 to 60 letters.';answer.focus();return}
+ let x=[v[0],'',v[2],0,s,0,5]
+ try{check(x)}catch{I.textContent='a little shorter for the link, please.';answer.focus();return}
+ send(x)
+}
+>>>>
+
+A draft meant for one person mustn’t appear under somebody else’s postcard when the hash changes or the browser restores an earlier link.
+<<<<
+ clear();v=sample;mode='sample';$('#bad').textContent=''
+====
+ answer.value='';clear();v=sample;mode='sample';$('#bad').textContent=''
+>>>>
+
+Large print collapsed all the line breaks, so the right sock’s sentence ran straight into the left sock’s. The reply buttons also need room for their margins at 200%. Keep the shared keyboard positioning, with a height fallback for older browsers.
+<<<<
+#options button{margin:3px}
+====
+#options{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px}
+#options button{margin:3px 0}
+#respond{margin-top:10px}
+#bigger #giftWords{white-space:pre-line}
+#maker[open]{max-height:var(--vh,88vh)}
+#maker textarea{max-height:min(8em,calc(var(--vh,90vh) * .55))}
+#maker [aria-invalid="true"]{outline:3px solid var(--wine)}
+#choice{font-size:1rem;overflow-wrap:anywhere}
+>>>>
+
+The Chromium accessibility tree contained the entire letter twice, once as an image and immediately again as a status. Give it one reading, with the existing real turn button available to keyboards and assistive technology.
+<<<<
+<div id="card"><canvas width="1320" height="1056" role="img"></canvas></div>
+====
+<div id="card"><canvas width="1320" height="1056" aria-hidden="true"></canvas></div>
+>>>>
+
+The caption is already ordinary readable text. It needn’t compete with the card’s live announcement.
+<<<<
+<p id="caption" role="status" aria-atomic="true"></p>
+====
+<p id="caption"></p>
+>>>>
+
+Keep the picture description and the reply’s addressee in that single reading.
+<<<<
+ C.setAttribute('aria-label',back?s:views[v[2]]+'. '+(reply?dear[v[2]]+' ':'')+$('#caption').textContent)
+ $('#spoken').textContent=back?s:views[v[2]]
+====
+ $('#spoken').textContent=back?s:views[v[2]]+'. '+(reply?dear[v[2]]:'')
+>>>>
+
+On the fullest cards the pen can draw letters substantially taller than the distance between the ruled lines. The Spanish socks need the extra room particularly often. Keep the Arabic or Korean name together, including the new handoff to the writer, and scale the handwriting to the space it actually has.
+<<<<
+  for(let l of hand&&s.includes(iso(d[1]))?[s]:G.fold(s,hand?34:26,hand?2:3))rows.push([l,hand,i])
+ })
+ let step=min(41,194/rows.length)
+ rows.forEach(([s,hand,i],j)=>{
+  let y=190+(j-(rows.length-1)/2)*step+5
+  box('#62878b45',29,y+6,382,1)
+  if(hand)pen(s,34,y,369,k,k===4?'#195f43':k===1&&(i+d[5]%2)%2?jam:blue)
+  else text(s,220,y,20,374,ink)
+ })
+ text(a.at(-1),229,316,24,330,jam,true);heart(42,309,.81)
+====
+  let lines=s.includes(iso(d[1]))?[s]:G.fold(s,hand?34:26,hand?2:3)
+  for(let l of lines)rows.push([l,hand,i])
+ })
+ let step=min(41,194/rows.length)
+ rows.forEach(([s,hand,i],j)=>{
+  let y=190+(j-(rows.length-1)/2)*step+5
+  box('#62878b45',29,y+6,382,1)
+  if(hand){
+   at(0,y,0,1,min(1,(step-2)/36))
+   pen(s,34,0,369,k,k===4?'#195f43':k===1&&(i+d[5])%2?jam:blue)
+   pop()
+  }else text(s,220,y,min(20,step*.79),374,ink)
+ })
+ text(a[a.length-1],229,316,24,330,jam,true);heart(42,309,.81)
+>>>>
+
+In the exported film the left sock wrote all three lines in blue. The two different inks on the finished postcard are one of the best things here. Let us see where they came from.
+<<<<
+    for(let j=0;j<n;j++)o(blue,-109+j*4,-28+i*29+sin(j*8)*3,3,1.4,-.52)
+====
+    for(let j=0;j<n;j++)o(k===1&&(i+d[5])%2?jam:blue,-109+j*4,-28+i*29+sin(j*8)*3,3,1.4,-.52)
+>>>>
+
+Give the other sock the pen on its own lines, including the version in which it starts.
+<<<<
+   if(lift<.9)p(ink,(x-arm)+' '+(y+40)+'Q52 235 '+(X+47*sin(angle))+' '+(Y-47*cos(angle)),5)
+====
+   let right=k===1&&(i+d[5])%2
+   if(lift<.9)p(ink,(right?x+arm:x-arm)+' '+(y+40)+(right?'Q388 235 ':'Q52 235 ')+(X+47*sin(angle))+' '+(Y-47*cos(angle)),5)
+>>>>
+
+On an iPhone with the ringer off, the explicit sound choice lasts for just one rustle. The next rustle resets the audio session and forgets that the person asked to hear it. Remember that choice while still releasing the session between sounds.
+<<<<
+function hush(){G.close(ac);ac=null;G.loud(false)}
+====
+let requested=false
+function hush(){G.close(ac);ac=null;G.loud(false)}
+>>>>
+
+Apply the remembered choice to the new context, including after a call or a screen lock.
+<<<<
+  if(explicit)G.loud(true)
+====
+  if(explicit)requested=true
+  if(requested)G.loud(true)
+>>>>
+
+A movie made with sound is still offered after the sender turns sound off. I reproduced the stale “send or save” state after export. Invalidate the file when the choice changes.
+<<<<
+ if(muted)hush();else rustle(true)
+====
+ if(file){file=null;F.textContent='as a video';I.textContent=''}
+ if(muted){requested=false;hush()}else rustle(true)
+>>>>
+
+An audio capability check can succeed and the actual audio encoder can still fail. Give the finished drawing one silent attempt before losing the movie. I tested touch at 390×844, 320×568 and 844×390, reduced motion, keyboard activation, 200% text, Arabic and Korean, broken links, history, simulated page hiding during export and all 216 revised combinations in each language. Chromium produced a silent 864×1080 MP4 with 660 frames. Real iPhone audio, VoiceOver, the physical keyboard viewport, WhatsApp’s share sheet and a physical lock remain unverified.
+<<<<
+  let out=await m.film({...spec,seconds,signal,sound:audio,bitrate:4200000,onProgress,draw:(g,t)=>film(g,t,d)})
+====
+  const record=()=>m.film({...spec,seconds,signal,sound:audio,bitrate:4200000,onProgress,draw:(g,t)=>film(g,t,d)})
+  let out
+  try{out=await record()}catch(e){
+   if(signal.aborted||!audio)throw e
+   audio=null
+   if(!(await m.canFilm({...spec,sound:false})).ok||signal.aborted)throw e
+   onProgress(0);out=await record()
+  }
+>>>>
+
+In Mexico I’d ask for a postal here, and give the ordinary instruction for turning one over.
+<<<<
+write a card|haz una nota
+a thank-you from the present|el regalo te da las gracias
+turn it over|dale vuelta
+====
+write a card|haz tu postal
+a thank-you from the present|el regalo te da las gracias
+turn it over|dale la vuelta
+>>>>
+
+The detail is Jo’s one line in the card. It needn’t be a report of what happened to the present.
+<<<<
+one true thing · optional · 60 letters|algo que pasó de verdad · opcional · 60 letras
+i wore it to the dentist.|me lo puse para ir al dentista.
+====
+one true thing · optional · 60 letters|algo tuyo · opcional · 60 letras
+i thought of you this morning.|hoy en la mañana me acordé de ti.
+>>>>
+
+Give the Spanish maker the same ordinary way to choose an unlisted present and the same way to thank someone without claiming it was used.
+<<<<
+it’s hard to describe|es difícil de describir
+in use already|ya se usa
+in pride of place|en lugar de honor
+saved for a special day|para un día especial
+hasn’t left my side|siempre a mi lado
+everybody wants a turn|todo el mundo pide turno
+====
+something else|otro regalo
+in use already|ya lo estrené
+in pride of place|en un lugar de honor
+saved for a special day|para un día especial
+hasn’t left my side|siempre a mi lado
+everybody wants a turn|todo el mundo pide turno
+just a thank-you|solo dar las gracias
+i picked the stamp.|yo escogí la estampilla.
+thank you.|gracias.
+>>>>
+
+The pen is the point of the left sock’s first line. Keep it in Spanish. The book’s margin is big enough for somebody on both sides of the border.
+<<<<
+left: i got the pen first.|izquierdo: empiezo yo.
+right: i said we should write.|derecho: escribirte fue idea mía.
+left: we wrote this together.|izquierdo: escribimos a cuatro manos. bueno, a dos pies.
+a new chapter; i like it here.|nuevo capítulo; me gusta este lugar.
+you chose me; i’d choose you.|me elegiste; yo te elegiría a ti.
+i’ll be brief; i have pages to spare.|seré breve; y eso que me sobran páginas.
+====
+left: i got the pen first.|izquierdo: yo tengo la pluma.
+right: i said we should write.|derecho: escribirte fue idea mía.
+left: two feet. one pen.|izquierdo: dos pies. una pluma.
+a new chapter. i like it here.|nuevo capítulo. me gusta aquí.
+i saved you a spot in the margin.|te guardé un lugar en el margen.
+i’ll be brief. i have pages to spare.|seré breve. y eso que me sobran páginas.
+>>>>
+
+The plant’s attachment is funnier if it sounds like something it would actually say about one particular leaf. Give the candle its three new lines too.
+<<<<
+i’d send a leaf, but i’m attached to them.|te mandaría una hoja, pero les tengo apego.
+a warm hello.|un saludo cálido.
+warm wishes.|un abrazo tibio.
+love, in wax.|cariño en cera.
+====
+i’d send a leaf, but i’m attached to them.|te iba a mandar una hoja. ya le tomé cariño.
+i can do birthdays. i know the song.|para cumpleaños, ya me sé la canción.
+i’ve always wanted to seal a letter.|siempre quise sellar una carta.
+that dot on the i is wax.|el puntito de la i es de cera.
+>>>>
+
+The seam is a better place for the clothes to sign.
+<<<<
+i’m sending a hug in the mail.|te mando un abrazo por correo.
+====
+i signed along the seam.|firmé en la costura.
+>>>>
+
+Keep the mystery present’s dignity in Spanish too.
+<<<<
+still hard to describe. very proud of it.|sigo sin descripción. qué orgullo.
+i’m a fine example of whatever i am.|de lo que sea que soy, soy un gran ejemplar.
+====
+i saved a bit of the ribbon.|guardé un pedacito de listón.
+i liked being a secret.|me gustó ser un secreto.
+>>>>
+
+“Qué bonita casa me encontraste” suggests somebody has been house hunting. The present means it feels at home.
+<<<<
+you found me a lovely home.|qué bonita casa me encontraste.
+you knew just where to send me.|sabías justo adónde mandarme.
+we’re glad you picked us.|qué gusto que nos elegiste.
+you found us a lovely home.|qué bonita casa nos encontraste.
+====
+you found me a lovely home.|aquí ya me siento en casa.
+you knew just where to send me.|sabías justo adónde mandarme.
+we’re glad you picked us.|qué gusto que nos elegiste.
+you found us a lovely home.|aquí ya nos sentimos en casa.
+>>>>
+
+“Encajarían” can come remarkably close to a joke about whether the clothes fit. The new replies give the aunt something affectionate to say even when they didn’t.
+<<<<
+are they feeding you?|¿te dan de comer?
+i had to fight a man for you.|me peleé con un tipo por ti.
+call when you can.|llama si puedes.
+i knew you’d get along.|sabía que encajarían.
+give them a hug for me.|un abrazo de mi parte.
+are they feeding you both?|¿les dan de comer?
+i had to fight a man for you two.|me peleé con uno por los dos.
+call when you two can.|llamen cuando puedan.
+i knew you’d all get along.|sabía que encajarían.
+give them a hug from each of you.|denle un abrazo cada uno.
+====
+i’m saving this card.|voy a guardar esta postal.
+you can keep the pen.|quédate con la pluma.
+i smiled when i saw my name.|sonreí al ver mi nombre.
+i knew you’d get along.|sabía que se iban a llevar bien.
+give them a hug for me.|dale un abrazo de mi parte.
+this one goes on the fridge.|esta va en el refri.
+i know who wrote which bit.|ya sé quién escribió qué.
+two socks and a letter. lucky me.|dos calcetines y una carta. qué suerte.
+i knew you’d all get along.|sabía que se iban a llevar bien.
+give them a hug from each of you.|denle un abrazo cada uno.
+>>>>
+
+Give the Spanish aunt the same space to write and the nephew the same five editable lines, including their limits.
+<<<<
+tap a reply to share it|toca una respuesta para compartirla
+copy link|copiar
+====
+tap a reply to share it|toca una respuesta para compartirla
+or write your own · 60 letters|o escribe la tuya · 60 letras
+send my reply|enviar la mía
+use 1 to 60 letters.|usa de 1 a 60 letras.
+change any line. clear it to use the original.|cambia lo que quieras. borra el texto para volver al original.
+greeting|saludo
+first line|primera línea
+second line|segunda línea
+third line|tercera línea
+signature|firma
+ · 24 letters| · 24 letras
+ · 60 letters| · 60 letras
+up to 24 letters, or leave it blank.|hasta 24 letras o déjalo en blanco.
+copy link|copiar
+>>>>
+
+The Spanish link picture description loses the heart on the stamp, and the invitation can now promise a little space to answer in both languages.
+<<<<
+turn it over. there’s a little room to write back.|dale vuelta. hay lugar para contestar.
+by a window, two socks pose with a postcard addressed to nana and a heart on the stamp.|dos calcetines junto a la ventana posan con una postal que dice «hola, abuela:».
+====
+turn it over. there’s a little room to write back.|dale la vuelta. queda un espacio para contestar.
+by a window, two socks pose with a postcard addressed to nana and a heart on the stamp.|junto a la ventana, dos calcetines posan con una postal para la abuela. la estampilla lleva un corazón.
+>>>>

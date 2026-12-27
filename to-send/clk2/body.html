@@ -1,0 +1,65 @@
+Across the date line, give the host’s actual date instead of two different “todays”.
+<<<<
+n=day(t)-day(Date.now())
+====
+n=z==zone()?day(t)-day(Date.now()):7
+>>>>
+Distinguish the two occurrences of 1:30 on the invitation.
+<<<<
+fmt(t,{hour:'numeric',minute:'2-digit'}).replace(':00','')
+====
+fmt(t,{hour:'numeric',minute:'2-digit',timeZoneName:'short'}).replace(':00','')
+>>>>
+Let the maker choose which occurrence they mean, and explain a missing spring hour.
+<<<<
+function pack(){
+let t=new Date(T.value),w=W.hidden?P.value:val(W)
+====
+let occurrence
+T.oninput=()=>{occurrence?.remove();occurrence=null}
+function pack(){
+let t=new Date(T.value),w=W.hidden?P.value:val(W)
+if(reply&&Date.now()>=v[2]+2*hour)return fail('just crumbs now. the table’s cleared.')
+if(!reply&&Number.isFinite(+t)){
+if(local(t)!=T.value)return fail('the clocks skip that time. pick another.')
+let gap=(new Date(+t+24*hour).getTimezoneOffset()-t.getTimezoneOffset())*60000
+let later=new Date(+t+gap)
+if(gap>0&&local(later)==T.value){
+if(!occurrence){
+occurrence=document.createElement('select')
+occurrence.setAttribute('aria-label','which time?')
+for(let s of ['that hour happens twice…','the first time','the second time'])occurrence.add(new Option(s))
+T.after(occurrence)
+}
+if(!occurrence.selectedIndex){occurrence.focus();return fail('which of the two?')}
+if(occurrence.selectedIndex==2)t=later
+}
+}
+>>>>
+Clear that choice when another invitation loads.
+<<<<
+T.value=local(d);N.value=lines[0]
+====
+T.oninput();T.value=local(d);N.value=lines[0]
+>>>>
+Clear the table at the calendar event’s actual end.
+<<<<
+past=Date.now()>t+2*hour
+====
+past=Date.now()>=t+2*hour
+if(past)hand=anim=null
+>>>>
+Change the wording on the minute, even with the reply open.
+<<<<
+setInterval(()=>{if(!document.hidden&&!D.open&&!hand&&!anim){let a=times+past;clock();if(a!=times+past)refresh()}},30000)
+====
+function watch(){
+if(!document.hidden&&!busy){
+let a=times+past
+clock()
+if(a!=times+past)refresh()
+}
+setTimeout(watch,60000-Date.now()%60000)
+}
+watch()
+>>>>

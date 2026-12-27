@@ -1,0 +1,467 @@
+Two seconds of clock drift put the phones on opposite faces for 40 seconds a minute. This brings it down to 12, keeps a shared color visible throughout, and replaces the fast sweep of bright letters with a gentle three-second transition.
+<<<<
+// Three seconds a face, including half a second on the way in.
+function signal(v,x,y,w,h,t,still=false,pad=[0,0,0,0]){
+ let [s,k]=v,[bg,f]=palettes[k],picture=floor(t/3)%2===0,
+ u=still?1:E((t%3)/.5),[l,top,r,b]=pad
+ at(x,y);clip(0,0,w,h);box(bg,0,0,w,h)
+ let cx=(w+l-r)/2,cy=(h+top-b)/2,W=w-l-r,H=h-top-b
+ function face(pic,offset){
+  if(pic)icon(k,cx+offset,cy,min(W,H)*.98)
+  else type(s,cx+offset,cy,W*.945,H*.91,f)
+ }
+ if(still)face(false,0)
+ else{
+  if(u<1)face(!picture,-w*u)
+  face(picture,w*(1-u))
+ }
+ pop()
+}
+====
+// Six changes per minute. Keep the ground still, even on the way across.
+const beat=10,slide=3
+function signal(v,x,y,w,h,t,still=false,pad=[0,0,0,0]){
+ let [s,k]=v,[bg,f]=palettes[k],[l,top,r,b]=pad
+ let W=w-l-r,H=h-top-b,cx=l+W/2,cy=top+H/2
+ if(W<=0||H<=0)return
+ let u=E(t%beat/slide),pic=still?0:floor(t/beat)%2?1-u:u
+ at(x,y);clip(0,0,w,h);box(bg,0,0,w,h)
+ let a=W*.945,d=H*.91,short=min(W,H)
+ let stripe=short*.022
+ box(palettes[k][2],l,top,W,stripe)
+ box(palettes[k][2],l,top+H-stripe,W,stripe)
+ let layout=fit(s,a,d),gap=H-layout.height*layout.z
+ if(pic>0){
+  c.globalAlpha=pic
+  icon(k,cx,cy+(1-pic)*short*.025,short*.98)
+ }
+ if(pic<1){
+  c.globalAlpha=1-pic
+  let badge=gap>short*.42?min(short*.32,gap*.58):0
+  let side=!badge&&W-max(...layout.rows.map(m=>m.w))*layout.z>short*.42
+  if(side){
+   icon(k,l+short*.16,cy,short*.26)
+   cx+=short*.15
+  }else{
+   if(still&&!badge){badge=short*.22;d-=badge*1.15}
+   if(badge)icon(k,cx,top+stripe+badge*.58,badge)
+   cy+=badge*.49
+  }
+  type(s,cx,cy-pic*short*.015,a,d,f)
+ }
+ pop()
+}
+>>>>
+
+Give the film its picture first and its words while both phones are still in view under the new timing.
+<<<<
+signal(v,-60,-103,120,202,t)
+====
+signal(v,-60,-103,120,202,t+5)
+>>>>
+
+At 844 by 390 the giraffe walked straight across the middle of 여기야. Give her the picture’s seven quiet seconds, keep her feet above the inset, and let the phone rest between changes.
+<<<<
+ if(!calm.matches&&t>=24&&t<33){
+  let z=min(w,h)/1200,u=(t-24)/9
+  guide(-160*z+u*(w+320*z),h-62*z,z,t,0,true)
+ }
+ pop()
+ if(calm.matches)return
+ if(t%3<.5||t>=24&&t<33)stroll=requestAnimationFrame(live)
+ else timer=setTimeout(live,1000*(3-t%3))
+}
+====
+ let walk=t>=23&&t<30
+ if(!calm.matches&&walk){
+  let [l,top,r,bottom]=size,z=min(w-l-r,h-top-bottom)/1200
+  if(z>0)guide(-160*z+(t-23)/7*(w+320*z),h-bottom-62*z,z,t,0,true)
+ }
+ pop()
+ if(calm.matches)return
+ let wait=walk||t%beat<slide?40:1000*(beat-t%beat)
+ timer=setTimeout(()=>{stroll=requestAnimationFrame(live)},wait)
+}
+>>>>
+
+Use the visible height when fullscreen is unavailable. Avoid clearing and reallocating a large canvas every time the browser moves its bars. I ran the touch layouts at 390 by 844, 320 by 568 and 844 by 390 in Chromium, including doubled text.
+<<<<
+function resize(){
+ if(!up)return
+ let b=S.firstElementChild,r=b.getBoundingClientRect(),d=min(3,devicePixelRatio||1,2600/max(1,r.width,r.height))
+ let st=getComputedStyle(S)
+ size=[st.paddingLeft,st.paddingTop,st.paddingRight,st.paddingBottom].map(x=>ceil(parseFloat(x)*d)||0)
+ b.width=max(1,ceil(r.width*d));b.height=max(1,ceil(r.height*d));live()
+}
+====
+function resize(){
+ if(!up||away)return
+ let view=window.visualViewport
+ S.style.height=!full()&&view&&view.scale===1?view.height+'px':''
+ let b=S.firstElementChild,r=b.getBoundingClientRect()
+ if(!r.width||!r.height)return
+ let d=min(2,devicePixelRatio||1,2200/max(r.width,r.height)),st=getComputedStyle(S)
+ size=[st.paddingLeft,st.paddingTop,st.paddingRight,st.paddingBottom].map(x=>ceil(parseFloat(x)*d)||0)
+ let w=ceil(r.width*d),h=ceil(r.height*d)
+ if(b.width!==w)b.width=w
+ if(b.height!==h)b.height=h
+ live()
+}
+>>>>
+
+The whole screen is a button. The shared tap highlight can briefly light up that whole button when a thumb brushes it.
+<<<<
+overflow:hidden;outline:0;user-select:none;-webkit-touch-callout:none}
+====
+overflow:hidden;outline:0;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+>>>>
+
+A tap six pixels from the edge put the sign away. Ignore the grip around the edges and the second half of a hurried double tap. Keyboard activation still works immediately.
+<<<<
+S.onclick=down
+====
+S.onclick=e=>{
+ if(e.detail){
+  let r=S.getBoundingClientRect(),edge=min(40,r.width*.12,r.height*.12)
+  if(now()-raised<.5||min(e.clientX-r.left,r.right-e.clientX,e.clientY-r.top,r.bottom-e.clientY)<edge)return
+ }
+ down()
+}
+>>>>
+
+Tell somebody who cannot see the raised sign which picture they are holding up, as well as its words and how to put it down. Isolate an Arabic name from the instruction.
+<<<<
+H.onclick=()=>{
+ if(up||job)return
+ up=true;hush();S.hidden=false
+ S.setAttribute('aria-label',data[0]+'. '+L('tap to come back'))
+====
+let raised=0
+H.onclick=()=>{
+ if(up||job)return
+ up=true;raised=now();hush();S.hidden=false
+ S.setAttribute('aria-label',[iso(data[0]),pictures[data[1]],L('tap the middle to come back')].join('. '))
+>>>>
+
+Give the button the same instruction in the body.
+<<<<
+aria-label="tap to come back"
+====
+aria-label="tap the middle to come back"
+>>>>
+
+Spanish, both copies — say where to tap.
+<<<<
+tap to come back|toca para volver
+====
+tap the middle to come back|toca el centro para volver
+>>>>
+
+At 9% battery, brightness is a choice. Someone holding the phone away from their face also needs to know that the screen might go to sleep.
+<<<<
+<p id="tip">turn your brightness up a little if you can. tap to come back.</p>
+====
+<p id="tip">tap the middle to come back. turn up the brightness if you need to. the screen may still go to sleep.</p>
+>>>>
+
+The old measurement spends some of the available width on empty space beside the letters. Use the actual ink, including accents and letters whose ink sits entirely above the baseline.
+<<<<
+   memo.set(id,{v,w:max(1,m.width,m.actualBoundingBoxLeft+m.actualBoundingBoxRight||0),
+    dx:((m.actualBoundingBoxLeft-m.actualBoundingBoxRight)||0)/2,
+    a:max(1,m.actualBoundingBoxAscent||70),b:max(0,m.actualBoundingBoxDescent??18)})
+====
+   let left=m.actualBoundingBoxLeft,right=m.actualBoundingBoxRight
+   let ink=left+right>0&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>0
+   memo.set(id,{v,w:ink?left+right:max(1,m.width),
+    dx:ink?(left-right)/2:0,
+    a:ink?m.actualBoundingBoxAscent:70,b:ink?m.actualBoundingBoxDescent:18})
+>>>>
+
+Keeping only the narrowest arrangement can throw away a taller type size that fits. Search for the largest size that fits both ways. Keep short Korean names together, allow a six-letter word to grow when it really needs splitting, and never let one Korean character grant permission to break an Arabic word.
+<<<<
+ let free=/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(s)
+ for(let cut of [false,true]){
+  let prev=[{rows:[],width:0}]
+  for(let r=1;r<=min(n,8);r++){
+   let next=[]
+   for(let i=0;i<n;i++)if(prev[i]){
+    for(let j=i+1;j<=n;j++){
+     if(a[j-1]===' '||(!cut&&!free&&j<n&&a[j]!==' '))continue
+     let end=j+(a[j]===' '?1:0),m=measure(i,j),width=max(prev[i].width,m.w)
+     if(!next[end]||width<next[end].width)next[end]={width,rows:prev[i].rows.concat(m)}
+    }
+   }
+   if(next[n]){
+    let {rows,width}=next[n],height=rows.reduce((v,m)=>v+m.a+m.b,0)+(r-1)*16
+    let z=min(w/width,h/height),value=z*(cut?.63:1)
+    if(value>best){best=value;result={rows,z,height}}
+   }
+   prev=next
+  }
+  if(free||/\p{Script=Arabic}/u.test(s)||s.split(' ').every(t=>G.letters(t).length<=6))break
+ }
+====
+ let loose=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+ let breaks=new Set(),start=0
+ for(let i=0;i<=n;i++)if(i===n||a[i]===' '){
+  if(i-start>=6)for(let j=start+1;j<i;j++)breaks.add(j)
+  start=i+1
+ }
+ let edges=Array.from({length:n},()=>[])
+ for(let i=0;i<n;i++)for(let j=i+1;j<=n;j++){
+  if(a[i]===' '||a[j-1]===' ')continue
+  let end=j+(a[j]===' '?1:0),cut=j<n&&a[j]!==' '&&!loose.test(a[j-1]+a[j])
+  if(cut&&(!breaks.has(j)||![a[j-1],a[j]].every(ch=>/^[\p{Script=Latin}\p{Script=Hangul}\p{Script=Cyrillic}\p{N}]/u.test(ch))))continue
+  edges[i].push({end,cut,m:measure(i,j)})
+ }
+ for(let split of breaks.size?[false,true]:[false]){
+  let lo=0,hi=max(w,h),plan
+  for(let pass=0;pass<19;pass++){
+   let z=(lo+hi)/2,dp=[{height:0,rows:[]}]
+   for(let i=0;i<n;i++)if(dp[i])for(let {end,cut,m} of edges[i]){
+    if(cut&&!split||m.w*z>w)continue
+    let height=dp[i].height+(i?14:0)+m.a+m.b
+    if(height*z>h||dp[end]&&dp[end].height<=height)continue
+    dp[end]={height,rows:dp[i].rows.concat(m)}
+   }
+   if(dp[n]){lo=z;plan=dp[n]}else hi=z
+  }
+  let value=lo*(split?.63:1)
+  if(plan&&value>best){best=value;result={...plan,z:lo}}
+ }
+ if(!result){
+  let m=measure(0,n),height=m.a+m.b
+  result={rows:[m],height,z:min(w/m.w,h/height)}
+ }
+>>>>
+
+The brush must use exactly the same line spacing as the measurement.
+<<<<
+v+=m.b+16
+====
+v+=m.b+14
+>>>>
+
+A sign consisting entirely of the blank Braille character passed validation and showed an empty screen. Reject invisible-only signs and directional overrides while keeping joined emoji and ordinary Arabic intact.
+<<<<
+(!s||/[^\p{M}\p{C}\p{Z}]/u.test(s))&&!/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s)
+====
+(!s||/[^\p{M}\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s))&&!/[\p{Cc}\p{Cs}\p{Bidi_Control}\u200b\u00ad]/u.test(s)
+>>>>
+
+I made a sign, opened a reply and went back. My sign had become OVER HERE again. Put the deliberately used or sent sign in the current history entry so Back can recover it.
+<<<<
+function send(){
+ clear();let v=draft()
+ if(!v)return
+ if(D.open&&editing){set('#bad','');page(v,true)}
+====
+function use(v){
+ try{
+  history.replaceState(history.state,'','#'+G.write(v))
+  current=location.href
+ }catch{}
+ set('#bad','');page(v,true)
+}
+function send(){
+ clear();let v=draft()
+ if(!v)return
+ if(D.open&&editing)use(v)
+>>>>
+
+Use the same history fix for “use this sign,” and bring the next button into reach. Scrolling to the very top can leave it below the screen at 200%.
+<<<<
+D.close();set('#bad','');page(v,true);window.scrollTo(0,0);H.focus({preventScroll:true})
+====
+D.close();use(v);H.focus({preventScroll:true});H.scrollIntoView({block:'nearest'})
+>>>>
+
+The saved picture of a reply kept the meeting place and time but lost “i can see you.” Give the reply its own strip on the picture.
+<<<<
+ box(bg,0,0,w,h);tile(v,0,0,w,m?h*.79:h)
+ if(m)type(m,w*.5,h*.88,w*.92,h*.17,f)
+====
+ let reply=v[4],a=h-(m?h*.21:0)-(reply?h*.26:0)
+ box(bg,0,0,w,h);tile(v,0,0,w,a)
+ if(reply){
+  box(gold,0,a,w,h*.26)
+  type(reply,w*.5,a+h*.13,w*.92,h*.21,ink)
+ }
+ if(m)type(m,w*.5,h*.89,w*.92,h*.17,f)
+>>>>
+
+When several people are answering several signs, “a reply” is a poor heading. Keep the actual sign in large, selectable text too.
+<<<<
+set('h1',v[4]?L('a reply'):edit?v[0]:L('we’re over here'))
+ $('#answer').hidden=!v[4];set('#answer',v[4])
+====
+set('h1',edit?v[0]:L('we’re over here'))
+ $('#answer').hidden=!v[4];set('#answer',v[4])
+ if(v[4])$('h1').append(' · '+L('a reply'))
+>>>>
+
+With reduced motion, the second line immediately erased the first. Let the giraffe finish her sentence, even when she stands still.
+<<<<
+let msg=L('“it’s nothing. a little rain under my glasses.”')
+====
+let msg=(calm.matches?L('“oh. there you are.”')+'\n':'')+L('“it’s nothing. a little rain under my glasses.”')
+>>>>
+
+Some browsers leave fullscreen when the phone locks. A fullscreen change while hidden mustn't be mistaken for somebody deliberately putting the sign down.
+<<<<
+function changed(){if(full()===S)resize();else if(up)down()}
+====
+function changed(){
+ if(away||document.hidden)return
+ if(full()===S)resize()
+ else if(up&&!full())down()
+}
+>>>>
+
+The sign worked offline in both test tabs, with identical frames at ten matching clock readings. A stalled video download can nevertheless prevent this reassurance from appearing at all.
+<<<<
+Promise.all([movie,fonts]).then(()=>set('#offline',L('the sign works without a signal while this page stays open.')))
+====
+set('#offline',L('the sign works without a signal while this page stays open.'))
+>>>>
+
+Cancel needs a way out while the phone is waiting for fonts. Otherwise all the useful buttons, including “hold it up,” can stay disabled after the signal goes.
+<<<<
+controls.forEach(x=>x.disabled=true);onProgress(0)
+ try{
+  await fonts
+====
+let stopped=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
+ controls.forEach(x=>x.disabled=true);onProgress(0)
+ try{
+  await Promise.race([fonts,stopped])
+>>>>
+
+The same problem occurs while the movie module is loading. I held that request open and verified that both cancel and simulated sleep now give the controls back.
+<<<<
+let M=await movie
+====
+let M=await Promise.race([movie,stopped])
+>>>>
+
+Let cancel interrupt either codec check as well, including the second attempt without sound.
+<<<<
+   if(sound&&!(await M.canFilm({...opt,sound})).ok)sound=null
+   if(!sound&&!(await M.canFilm({...opt,sound:false})).ok)throw 0
+   if(signal.aborted)return
+====
+   let can=async s=>!signal.aborted&&(await Promise.race([M.canFilm({...opt,sound:s}),stopped]))?.ok
+   if(sound&&!await can(sound))sound=null
+   if(!sound&&!await can(false))throw 0
+   if(signal.aborted)return
+>>>>
+
+A browser inside a chat can ignore a download without saying so. Leave a real picture to press and hold, and a way out for the film. I could exercise the download fallback in Chromium, but couldn't test WhatsApp's own save sheet.
+<<<<
+let a=el('a');a.href=URL.createObjectURL(file);a.download=file.name
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+====
+if(file!==png&&file!==mp4)return
+ let a=el('a');a.href=URL.createObjectURL(file);a.download=file.name
+ document.body.append(a);a.click();a.remove()
+ if(file===png){
+  let img=el('img')
+  img.src=a.href;img.alt=describe(draft()||data);img.style.width='100%'
+  I.replaceChildren(L('you can also press and hold the picture.'),img)
+  img.scrollIntoView({block:'nearest'})
+ }else I.textContent=L('nothing saved? open this page in your browser.')
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+>>>>
+
+Spanish, both copies — give the person whose download disappeared the same way out.
+<<<<
+save picture|guardar
+====
+save picture|guardar
+you can also press and hold the picture.|también puedes mantener el dedo sobre la imagen.
+nothing saved? open this page in your browser.|¿no se guardó? abre la página en tu navegador.
+>>>>
+
+Spanish, both copies — “en alto” doesn't quite tell me what the button does, and “¡ya están!” sounds like an announcement that somebody has arrived. “¡ya te vi!” is what I'd say across the square. Include the new screen and reply instructions here too.
+<<<<
+hold it up|en alto
+found them|¡ya están!
+turn your brightness up a little if you can. tap to come back.|si puedes, sube un poco el brillo. toca para volver.
+answer back|responder
+====
+hold it up|mostrar
+found them|¡ya te vi!
+tap the middle to come back. turn up the brightness if you need to. the screen may still go to sleep.|toca el centro para volver. si hace falta, sube el brillo. la pantalla puede apagarse sola.
+answer back|responder
+your reply includes the sign and any meeting details. anyone with the link can read them.|tu respuesta incluye el letrero y los datos del encuentro. quien tenga el enlace puede leer todo.
+>>>>
+
+I tapped “edit sign” and arrived at “make a sign.” Reassure me that I've still got the one I opened.
+<<<<
+set('#title',L(edit?'make a sign':'answer back'))
+====
+set('#title',L(!edit?'answer back':data===sample?'make a sign':'edit sign'))
+>>>>
+
+“Where” can sound like a request for my whereabouts. Ask for the place we've agreed to meet. The code itself makes no location request.
+<<<<
+<label>where · optional · 40 letters<input id="where" dir="auto" autocomplete="off"></label>
+====
+<label>meeting spot · optional · 40 letters<input id="where" dir="auto" autocomplete="off"></label>
+>>>>
+
+Spanish, both copies — the meeting point is what belongs on the sign.
+<<<<
+where · optional · 40 letters|dónde · opcional · 40 letras
+====
+meeting spot · optional · 40 letters|punto de encuentro · opcional · 40 letras
+>>>>
+
+A preset answer opens the share sheet immediately. Say before the tap that the meeting details go back with it, especially for someone forwarding a reply to a different chat.
+<<<<
+<div id="responses" hidden="">
+<div id="choices"></div>
+====
+<div id="responses" hidden="">
+<p id="forward">your reply includes the sign and any meeting details. anyone with the link can read them.</p>
+<div id="choices"></div>
+>>>>
+
+Include that warning in the Spanish pass through the body.
+<<<<
+details p,#tip,legend,label
+====
+details p,#tip,#forward,legend,label
+>>>>
+
+When I made AudioContext fail, the button said to retry and announced itself as off, but the film could still be made with sound. Keep those three decisions together. This was a simulated failure in touch Chromium. A physical iPhone, VoiceOver, an actual lock, hardware brightness changes and the native video encoder still need a device pass.
+<<<<
+U.textContent=L(muted?'sound off':retry?'retry sound':'sound on')
+}
+function play(){
+ if(muted||away||job)return
+ try{
+  hush();if(asked)G.loud(true)
+  let a=ac=new (window.AudioContext||window.webkitAudioContext)(),s=a.createBufferSource()
+  function fail(){if(ac===a){hush();sound(true)}}
+  a.resume().then(()=>{if(ac===a)sound()},fail)
+  s.buffer=score(24000,2,[[0,494],[.2,659],[.54,740],[.71,988]])
+  s.connect(a.destination);s.start();s.onended=()=>{if(ac===a)hush()}
+  setTimeout(()=>{if(ac===a&&a.state!=='running')fail()},950)
+ }catch{hush();sound(true)}
+====
+U.textContent=L(retry?'retry sound':muted?'sound off':'sound on')
+}
+function failedSound(){hush();muted=true;asked=false;sound(true)}
+function play(){
+ if(muted||away||job)return
+ try{
+  hush();if(asked)G.loud(true)
+  let a=ac=new (window.AudioContext||window.webkitAudioContext)(),s=a.createBufferSource()
+  function fail(){if(ac===a)failedSound()}
+  a.resume().then(()=>{if(ac===a)sound()},fail)
+  s.buffer=score(24000,2,[[0,494],[.2,659],[.54,740],[.71,988]])
+  s.connect(a.destination);s.start();s.onended=()=>{if(ac===a)hush()}
+  setTimeout(()=>{if(ac===a&&a.state!=='running')fail()},950)
+ }catch{failedSound()}
+>>>>

@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,'/home/claude/work/house'); from house import std
+std('callme','For two people who live in different hours. One paints when they’re awake and free on a strip of their own sky, the other lays theirs underneath, and where both lamps are lit it’s a good time to call. It uses the clock already on each phone, says every time in both places, and gets the week the clocks change right. It never asks for a phone number or a place, and never says anybody is busy or avoiding anybody. The hours are in the link and nowhere else',
+ mine=[("(()=>{\n'use strict'","(()=>{\n/*as is*/'use strict'")])
