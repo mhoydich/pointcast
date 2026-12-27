@@ -34,6 +34,9 @@ Put the old `commit` back and merge. Each run's summary names the commit that wa
 - `project`, `address`: the Cloudflare Pages project and where people find the site.
 - `atLeast`, `pages`, `script`: what the finished site has to have. A site that isn't right doesn't go up. `never` under
   `script` is how tez-cast and stampz can't go live reading a test network.
+- `leaveOut`: folders that are merged in the site's repository but not okayed for the real address, each with the reason.
+  Merging there and going live here are two different yeses. Before you change `commit`, look at what else has been merged
+  since the last one, and at what its pull requests say about going live.
 - `wrangler`: the Cloudflare settings of a site with a server side, storage included. They have to match the site's own
   `wrangler.jsonc`. The upload uses the copy here, so a site can't reach another site's storage by changing its own file.
 - `answers`: what the server side has to answer, asked at the test address and again at the real one. Only questions that
