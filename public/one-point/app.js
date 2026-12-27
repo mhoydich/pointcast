@@ -445,6 +445,7 @@ async function main() {
   }
 
   let standIn = null;
+  let lost = false; // the phone took the picture away
   if (!usingFallback) {
     standIn = new StandIn({
       point,
@@ -471,14 +472,20 @@ async function main() {
         renderer.update(state.t, { paused: !state.playing, snapCamera: true });
       },
       fit,
+      canSee: () => !lost,
     });
     // A phone can take the picture away to save memory. Don't keep the clock running on a blank court.
     const canvas = renderer.renderer.domElement;
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      lost = true;
+      audio.setAmbientPlaying(false);
       standIn.interrupt('The picture went away for a moment, so that one doesn’t count.');
     });
     canvas.addEventListener('webglcontextrestored', () => {
+      lost = false;
+      state.lastFrameMs = 0;
+      audio.setAmbientPlaying(state.playing && state.soundOn);
       fit();
       if (standIn.open) standIn.redraw();
       else renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
@@ -496,7 +503,7 @@ async function main() {
 
   function tick(now) {
     state.rafId = requestAnimationFrame(tick);
-    if (document.hidden || filmMode || window.__HOLD__) return;
+    if (document.hidden || lost || filmMode || window.__HOLD__) return;
     if (standIn?.open) {
       standIn.frame(now);
       return;

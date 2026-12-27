@@ -536,7 +536,7 @@ function wire() {
   });
   $('play').addEventListener('click', () => {
     if (mode !== 'start') return;
-    park.start();
+    park.start(undefined, window.__AC__ || null);
     const again = !isCode && Boolean(saved.days[seed]) && !(isDay && seed !== today);
     if (again) {
       begin(true);

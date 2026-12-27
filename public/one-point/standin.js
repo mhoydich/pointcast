@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const fmt = (s) => s.toFixed(2);
 
 export class StandIn {
-  constructor({ point, scene, audio, soundOn, onOpen, onClose, fit }) {
+  constructor({ point, scene, audio, soundOn, onOpen, onClose, fit, canSee }) {
     this.point = point;
     this.scene = scene;
     this.audio = audio;
@@ -22,6 +22,7 @@ export class StandIn {
     this.onOpen = onOpen;
     this.onClose = onClose;
     this.fit = fit;
+    this.canSee = canSee;
     this.shots = point.shots;
     this.had = this.shots[SPEED].t_end - this.shots[SPEED].t_hit;
     this.open = false;
@@ -111,6 +112,7 @@ export class StandIn {
   }
 
   start() {
+    if (!this.canSee()) return;
     this.state = 'live';
     this.last = null;
     this.audio.unlock(this.soundOn());
