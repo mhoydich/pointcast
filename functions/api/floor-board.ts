@@ -1,6 +1,8 @@
 // /api/floor-board: what the big board at officenoun.xyz/market/floor looked like a day ago and a week ago.
-// Each coin is [on paper, money in it, traded in a day, traded without bots], in dollars, or null where Jupiter didn't say.
-// GET ?hours=<up to 960> adds every hour's totals over all the coins: [time, coins, on paper, money in, traded, without bots].
+// Each is {at, sol, pump, pools, coins}: when, the price of SOL and of PUMP then, which list of pool accounts was counted, and for
+// each coin [SOL in its pools, dollars, PUMP, on paper, traded in a day, traded without bots]. The last three are in dollars, or
+// null where Jupiter didn't say.
+// GET ?hours=<up to 960> adds every hour's totals: [time, coins, on paper, money in, traded, without bots, which list].
 import { ago, take, totals } from '../_lib/floor-board.mjs';
 
 type Env = { AUTH_DB?: D1Database };
