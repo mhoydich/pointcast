@@ -172,6 +172,9 @@ export class SpatialFoleyEngine {
     const p = (prevT !== undefined && prevT !== null) ? prevT : this._lastTime;
     this._lastTime = t;
     if (!this.ctx || !this._unlocked || this._paused) return;
+    // Stopped by a phone call? Don't pile sounds up on a clock that isn't moving. Pick up from wherever the run is when it's back.
+    this._stoppedFor = this.ctx.state === 'running' ? 0 : (this._stoppedFor || 0) + max(0, t - (p ?? t));
+    if (this._stoppedFor > .4) { this._needsCatchup = true; return; }
 
     if (p === null || p === undefined || t < p || (t - p) > .75) {
       this._needsCatchup = false;
@@ -197,12 +200,15 @@ export class SpatialFoleyEngine {
     }
   }
 
+  // Coming in part way through: whatever's still ringing should be heard ringing.
+  joinIn() { this.reset(); this._needsCatchup = true; }
+
   reset() { for (const v of this._active.values()) v.stop(); this._active.clear(); this._lastTime = null; this._needsCatchup = false; }
 
   triggerGongNow(pos = RUN_DATA.layout?.gongPos || [2.62, .04, .14]) {
     if (!this.ctx) this.unlock();
     if (!this.ctx) return;
-    if (this.ctx.state === 'suspended' && !this._paused) this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running' && !this._paused) this.ctx.resume().catch(() => {});
     this._dispatch({ type: 'gong_strike', pos, intensity: 1, pitch: 1, duration: 9.5 }, -1, 0);
   }
 
