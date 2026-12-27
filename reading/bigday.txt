@@ -1,0 +1,726 @@
+<body>
+<header><a id="home" href="/hi/">pointcast</a><button id="sound" type="button" aria-pressed="false">sound off</button></header>
+<main>
+<div id="street">
+<canvas id="view" role="img" aria-label="the same street with every window open and somebody at each one, making a noise. there’s a bedsheet strung across the middle, and the mouse is looking up."></canvas>
+<div id="windows" role="group" aria-label="the windows" hidden></div>
+</div>
+<section id="desk">
+<p id="bad" role="alert"></p>
+<h1 id="title" tabindex="-1">the whole street’s up</h1>
+<div id="words" role="status"></div>
+<div id="ways" hidden>
+<fieldset><legend class="off">how did it go?</legend><div id="answers"></div></fieldset>
+<label><span>or in your own words · 60 letters</span><input id="note" dir="auto" autocomplete="off"></label>
+</div>
+<div id="buttons" class="row"></div>
+<p id="said" role="status"></p>
+<input id="link2" readonly hidden aria-label="the link">
+<div id="out" hidden>
+<div class="row"><button id="send" class="gold" type="button">send it</button><button id="film" type="button">as a video</button><button id="try" type="button">see what they’ll see</button><button id="change" type="button">change it</button></div>
+<p id="status" role="status"></p>
+<input id="link" readonly hidden aria-label="the link">
+</div>
+<p id="picture" role="status"></p>
+</section>
+</main>
+<dialog id="maker" aria-labelledby="ask">
+<form id="form" method="dialog" novalidate>
+<h2 id="ask">whose day is it?</h2>
+<label><span>their name · 14 letters</span><input id="to" dir="auto" autocomplete="off"></label>
+<fieldset><legend>what’s the day?</legend><div id="days" class="picks"></div></fieldset>
+<label><span>or say it yourself · 24 letters</span><input id="day" dir="auto" autocomplete="off"></label>
+<fieldset><legend>on the bedsheet</legend><div id="sheets" class="picks"></div></fieldset>
+<label><span>or paint your own · 22 letters</span><input id="line" dir="auto" autocomplete="off"></label>
+<fieldset><legend>and a bit of paper under the flask’s lid, just for them, if you like</legend><div id="lids" class="picks"></div></fieldset>
+<label><span>60 letters</span><input id="lid" dir="auto" autocomplete="off"></label>
+<label><span>from · 14 letters</span><input id="from" dir="auto" autocomplete="off"></label>
+<p class="fine">twelve animals and a tuba is a lot, some mornings. for a hospital, or a day somebody’s frightened of, <a href="/waitingroom/">there’s a quieter one</a>.</p>
+<p id="error" role="alert"></p>
+<div class="row"><button class="gold" type="submit">get them up</button><button id="back" type="button">go back</button></div>
+</form>
+</dialog>
+</body>
+@@@@FILE@@@@
+/* The whole street's up · pointcast.xyz/bigday/ */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#1d1b25}
+body{margin:0;min-height:100vh;color:#fff3e0;background:#1d1b25;font:400 17px/1.4 Jost,Futura,"Century Gothic",system-ui,sans-serif}
+@supports(font:-apple-system-body){html{font:-apple-system-body}body{font-size:1rem;font-family:Jost,Futura,system-ui,sans-serif}}
+@supports(height:100dvh){body{min-height:100dvh}}
+header{position:absolute;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;padding:calc(6px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));pointer-events:none}
+header a,header button{pointer-events:auto;color:#fff3e0;background:none;border:0;padding:12px 4px;font:inherit;font-size:15px;text-decoration:none;text-shadow:0 0 3px #14121c,0 1px 8px #14121c}
+header button{cursor:pointer}
+#street{position:relative;width:100%;height:min(143vw,62vh);overflow:hidden;background:#2b2933}
+@supports(height:60svh){#street{height:min(143vw,63svh)}}
+#view{display:block;width:100%;height:100%}
+#street:after{content:"";position:absolute;inset:auto 0 0;height:22px;background:linear-gradient(#1d1b2500,#1d1b25);pointer-events:none}
+#windows{position:absolute;inset:0}
+.pane{position:absolute;margin:0;padding:0;border:0;background:none;border-radius:3px;cursor:pointer}
+.pane:not(:disabled):hover{background:#ffd88d1f}
+.pane:disabled{cursor:default}
+#desk{padding:10px calc(20px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));text-align:center}
+#desk>*{max-width:33rem;margin-left:auto;margin-right:auto}
+h1{font-weight:400;font-size:clamp(1.5rem,6.6vw,2.2rem);line-height:1.14;margin:0 auto .5rem;text-wrap:balance;overflow-wrap:anywhere;unicode-bidi:plaintext}
+h1:focus{outline:none}
+#words{min-height:1.5em}
+#words p{margin:0 auto .6rem;text-wrap:balance;overflow-wrap:anywhere;unicode-bidi:plaintext;color:#eadcc6}
+#words .lid{display:inline-block;margin:.1rem auto .8rem;padding:12px 18px;background:#fff8ea;color:#2a2433;font-size:1.15rem;line-height:1.35;box-shadow:0 3px 14px #0007;transform:rotate(-1deg)}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:0 auto .7rem}
+#desk button,dialog button{font:inherit;min-width:0;max-width:100%;overflow-wrap:anywhere;color:#fff3e0;background:#ffffff14;border:1px solid #fff3e059;border-radius:40px;min-height:48px;padding:8px 20px;cursor:pointer}
+#desk .gold,dialog .gold{background:#ffcf7a;color:#2a2433;border-color:#ffcf7a}
+#desk #status button,#desk #said button{min-height:44px;padding:4px 14px}
+button:disabled{opacity:.5;cursor:default}
+.pane:disabled{opacity:1}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffd88d;outline-offset:3px;border-radius:6px}
+.pane:focus-visible{outline-offset:-2px;border-radius:3px}
+input{font:inherit;font-size:max(16px,1rem);width:100%;min-width:0;min-height:48px;padding:8px 14px;border-radius:12px;border:1px solid #c0ab8a;background:#fffaf0;color:#2a2433}
+#status,#said,#picture{margin:0 auto .5rem;color:#eadcc6;font-size:.95rem}
+#status:empty,#said:empty,#picture:empty,#bad:empty,#error:empty{display:none}
+#bad{color:#ffd0b5;margin:0 auto .6rem}
+fieldset{border:0;margin:0 0 12px;padding:0;min-inline-size:0}
+.off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#answers{display:grid;gap:8px;margin:0 auto 12px}
+#desk #answers button{border-radius:14px;min-height:46px;padding:9px 14px;line-height:1.25}
+#desk #answers button[aria-pressed=true]{background:#fff3e0;color:#2a2433;border-color:#fff3e0}
+#ways label{display:block;text-align:left;margin:0 auto 12px}
+#ways label span{display:block;font-size:.92rem;color:#eadcc6;margin:0 0 5px}
+dialog{border:0;border-radius:22px;padding:22px 20px calc(20px + env(safe-area-inset-bottom));width:min(94vw,480px);background:#f7ecd8;color:#2a2433}
+dialog::backdrop{background:#0f0d16c4}
+dialog h2{font-weight:400;font-size:1.45rem;line-height:1.2;margin:0 0 12px;text-wrap:balance}
+dialog label{display:block;margin:0 0 16px}
+dialog label span,dialog legend{display:block;font-size:.92rem;line-height:1.3;color:#5d4d46;margin:0 0 6px;padding:0}
+.picks{display:flex;flex-wrap:wrap;gap:7px}
+dialog .picks button{min-height:44px;border-radius:12px;padding:7px 13px;line-height:1.25;text-align:start;background:#fffaf0;color:#2a2433;border-color:#d5c3a2}
+dialog .picks button[aria-pressed=true]{background:#33486b;color:#fff;border-color:#33486b}
+dialog .row button:not(.gold){background:none;color:#2a2433;border-color:#8c7860}
+dialog :focus-visible{outline-color:#24608a}
+.fine{font-size:.92rem;line-height:1.4;color:#5d4d46;margin:0 0 14px}
+.fine a{color:#24507c}
+#error{margin:0 0 10px;color:#9a2c14}
+@media(orientation:landscape) and (min-width:560px){
+ main{display:grid;grid-template-columns:minmax(0,54fr) minmax(0,46fr);height:100vh}
+ #street{height:100%}
+ #street:after{display:none}
+ #desk{overflow:auto;padding-top:calc(54px + env(safe-area-inset-top));overscroll-behavior:contain}
+ @supports(height:100dvh){main{height:100dvh}}
+}
+@media(orientation:landscape) and (min-width:900px) and (min-height:560px){#desk{align-self:center;max-height:100%;padding-top:24px}}
+@@@@FILE@@@@
+/* The whole street's up · pointcast.xyz/bigday/ */
+(()=>{
+'use strict'
+const G=GIFT,$=s=>document.querySelector(s),el=s=>document.createElement(s),{max,min,round,floor,sin,cos,PI,exp,abs}=Math,TAU=PI*2
+const K=(x,a=0,b=1)=>max(a,min(b,x)),ease=x=>{x=K(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,now=()=>performance.now()/1000
+const still=matchMedia('(prefers-reduced-motion:reduce)')
+const V=$('#view'),c=V.getContext('2d',{alpha:false}),T=$('#title'),P=$('#words'),B=$('#buttons'),L=$('#windows'),I=$('#status'),F=$('#film'),S=$('#sound'),Q=$('#maker'),bad=$('#bad')
+const home=location.pathname.replace(/you\/?$/,''),src='/bigday/',type='Jost,Futura,"Century Gothic",sans-serif'
+
+/* ---- the same street painted twice, to the pixel, and once more in the evening. so a window can be opened by copying it from the other one ---- */
+const WIDE=1122,HIGH=1402
+// what changes when a window opens, and the blind inside it
+const panes=[[94,162,208,159],[455,161,213,159],[818,163,211,158],[93,344,209,164],[456,346,210,161],[818,345,211,162],[93,634,210,166],[455,634,283,166],[818,635,212,165],[92,829,211,161],[455,829,214,161],[818,830,213,160]]
+const blinds=[[120,178,159,120],[482,177,161,120],[841,179,161,119],[120,362,159,123],[482,362,162,124],[842,363,161,122],[119,652,161,128],[481,652,162,128],[842,653,161,127],[119,847,161,122],[481,847,162,122],[841,847,162,122]]
+const SHEET=[46,510,1026,123],CLOTH=[119,556,882,55],FLASK=[120,1030,48,96],MOUSE=[423,1083,191,218],TRUNK=[651,656]
+const who=['the bear','the moles','the snail','the heron','the walrus','the hen','the goose','the elephant','the hedgehog','the badger','the sloth','the owl']
+const said=[
+'a saucepan. it was the nearest thing.',
+'one pair of binoculars. “she’s looking at her shoes.” “let me see. let me see.”',
+'he got up at four to be in time.',
+'he’s applauding. correctly.',
+'he only knows the one tune. he’s going to play it.',
+'still in her curlers. she said she’d only be a minute.',
+'no instrument. he’s never needed one.',
+'she’s been saving that confetti since june.',
+'two flags. he made them last night, under the covers.',
+'he’s sending something down. mind your head.',
+'his arm’s on its way up. give him a minute.',
+'he should have been in bed an hour ago. wouldn’t hear of it.']
+const days=['the exam','the interview','the first day','the driving test','the big match','the audition']
+const sheets=['go on, {name}','you’re ready','we got up for this','you’ve done the work','soup after','show them, {name}']
+const lids=['you’ve already done the hard part.','text me after. or don’t.','i put the good cookies in too.']
+// how it went, and what the street did about it
+const news=[
+['it went well.','nobody said anything for about a second. then the goose.'],
+['it’s done.','the walrus put the tuba down, very gently, and nodded.'],
+['it went.','the bear said that’s the most anybody can say about anything.'],
+['not yet. it moved.','the snail said that’s all right. he’d only just got there.'],
+['i don’t want to talk about it. is there soup?','nobody asked. the badger pulled up the flask and sent it down again, full.']]
+const heard='the whole street heard. the moles wrote it down.'
+
+const pic={}
+function get(n,ext='.jpg'){
+ if(pic[n])return pic[n]
+ let i=pic[n]=new Image(),tries=0;i.decoding='async'
+ i.ready=new Promise(done=>{
+  let clock,start=()=>{clearTimeout(clock);clock=setTimeout(fail,15000);i.src=src+n+ext+(tries?'?again':'')}
+  function fail(){clearTimeout(clock);if(i.ok)return;if(tries++<1)return clock=setTimeout(start,800);i.done=true;done(false);wake()}
+  i.onerror=fail;i.onload=async()=>{clearTimeout(clock);try{await i.decode?.()}catch{}if(i.naturalWidth){i.ok=i.done=true;done(true);wake()}else fail()}
+  start()
+ })
+ return i
+}
+const has=n=>!!pic[n]?.ok
+function loadStreet(){get('asleep');get('awake');get('sheet','.webp');get('flask','.webp')}
+
+const badLetters=/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g
+const compact=s=>String(s??'').replace(badLetters,' ').replace(/\s+/gu,' ').trim()
+const fits=(s,n)=>!s||s.length<=2048&&G.letters(s).length<=n&&/[^\p{C}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(s)&&!/[\ud800-\udfff]/u.test(s)
+const iso=s=>'\u2068'+s+'\u2069',put=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]??m)
+
+/* ---- where things are up to ---- */
+let card={to:'',day:'',line:'',lid:'',from:''},answer='',stage='home',up=Array(12).fill(0),looked=0,allUp=0,file=null,job=null,asleep=false
+let cam={x:WIDE/2,y:HIGH/2,s:.3},go=null,W=0,H=0,D=1,raf=0,lastDraw=0,clock0=now()
+const spot={
+ all(w=W,h=H){let s=min(w/985,h/1262),v=h/s;return{x:WIDE/2,y:v>=HIGH?HIGH/2:(HIGH-v)*.45+v/2,s}},   // every window, both lamps, and the road if there's room
+ door(w=W,h=H){let s=max(min(w/470,h/588),spot.all(w,h).s);return{x:548,y:HIGH-h/2/s,s}},
+ flask(w=W,h=H){let s=max(min(w/330,h/412),spot.all(w,h).s);return{x:max(w/2/s,190),y:1010,s}}}
+
+/* ---- the picture ---- */
+function rnd(seed){let a=seed*2654435761>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const bits=(()=>{let r=rnd(26);return Array.from({length:170},(_,i)=>{let a=-PI*(.06+.88*r()),v=320+r()*1080;return{x:TRUNK[0]+(r()-.5)*16,y:TRUNK[1],vx:cos(a)*v,vy:sin(a)*v*1.02,at:r()*.55,k:1.5+r()*.9,fall:80+r()*85,sway:14+r()*24,spin:2+r()*5,turn:r()*TAU,w:7+r()*7,h:4+r()*5,ink:['#e8b23a','#d9563f','#5f9fc4','#efe3cd','#7fa86a','#c98bb0'][floor(r()*6)]}})})()
+const back={}
+function soft(n){                                                          // the same picture, very small, for the edges of a wide screen
+ if(back[n])return back[n];let k=el('canvas');k.width=16;k.height=20;let q=k.getContext('2d');if(!q)return pic[n];q.imageSmoothingQuality='high';q.drawImage(pic[n],0,0,16,20);return back[n]=k
+}
+let ink={text:'',size:0,face:null}
+function lettering(s){                                                     // painted on the sheet with whatever was in the shed. drawn once, then bent with the cloth
+ let k=min(2,max(1,round(V.width/700)));if(ink.text===s&&ink.size===k)return ink.face
+ let [,,w,h]=CLOTH,a=el('canvas');a.width=w*k;a.height=(h+26)*k;let g=a.getContext('2d');if(!g)return null
+ let size=58;g.scale(k,k);g.textAlign='center';g.textBaseline='middle';g.direction=G.way(s);g.font=`600 ${size}px ${type}`
+ let wide=g.measureText(s).width;if(wide>w-20){size*=(w-20)/wide;g.font=`600 ${size}px ${type}`}
+ g.fillStyle='#1f3a68';let mid=(h+26)/2
+ if(/[^\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]/u.test(s)){g.globalAlpha=.9;g.fillText(s,w/2,mid)}
+ else{                                                                       // by hand, in a hurry, up a ladder
+  let q=rnd(s.length+11),all=G.letters(s),x=w/2-g.measureText(s).width/2,done='';g.textAlign='left'
+  for(let a of all){let u=x+g.measureText(done).width,v=g.measureText(a).width;done+=a;g.save();g.translate(u+v/2,mid+(q()-.5)*3.4);g.rotate((q()-.5)*.075);let z=.97+q()*.07;g.scale(z,z*(.97+q()*.06));g.globalAlpha=.82+q()*.12;g.fillText(a,-v/2,0);g.globalAlpha=.3;g.fillText(a,-v/2+1.2,1.3);g.restore()}
+ }
+ let b=el('canvas');b.width=a.width;b.height=a.height+16*k;let q=b.getContext('2d');if(!q)return null
+ for(let x=0;x<b.width;x+=2){let u=2*x/b.width-1;q.drawImage(a,x,0,2,a.height,x,round((8-11*u*u+2.2*sin(u*9))*k)+3*k,2,a.height)}
+ let r=rnd(7);q.globalCompositeOperation='destination-out';for(let i=0;i<260;i++){q.globalAlpha=.16+.3*r();q.fillRect(r()*b.width,r()*b.height,(6+r()*22)*k,.8*k)}   // the brush was nearly dry
+ ink={text:s,size:k,face:b};return b
+}
+function street(g,w,h,o){
+ let {x,y,s,t}=o,X=a=>(a-x)*s+w/2,Y=b=>(b-y)*s+h/2,quiet=still.matches,open=o.up.reduce((a,b)=>a+b,0)/12,day=has('asleep')
+ let part=(i,a,b,p,q,e=a,f=b,m=p,n=q)=>{let k=i.naturalWidth/WIDE;g.drawImage(i,a*k,b*k,p*k,q*k,X(e),Y(f),m*s,n*s)}
+ g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingQuality='high';if(!(o.dusk>0&&o.dusk<1)){g.fillStyle='#2b2933';g.fillRect(0,0,w,h)}
+ if(o.dusk>0&&o.dusk<1){street(g,w,h,{...o,dusk:0});g.globalAlpha=ease(o.dusk)}       // and by the evening
+ let base=o.dusk?'dusk':'asleep',deep=g.globalAlpha;if(!has(base)){g.globalAlpha=1;return}
+ if(deep===1&&(X(0)>1||Y(0)>1)){let k=max(w/16,h/20)*1.12;g.globalAlpha=.6;g.drawImage(soft(base),w/2-8*k,h/2-10*k,16*k,20*k);g.globalAlpha=1}
+ part(pic[base],0,0,WIDE,HIGH);g.globalAlpha=1
+ if(o.dusk){
+  if(!quiet){g.save();g.globalCompositeOperation='lighter';for(let [i,b] of blinds.entries())lamp(g,X(b[0]+b[2]/2),Y(b[1]+b[3]*.4),150*s,.035+.03*sin(t*.7+i*1.9));g.restore()}
+  if(o.party)party(g,w,h,o,X,Y,s)
+  edges(g,w,h,X,Y);return
+ }
+ let a=pic.asleep,b=has('awake')?pic.awake:null
+ if(b){
+  if(open){g.globalAlpha=open;part(b,0,0,WIDE,110);g.globalAlpha=1}         // the sun gets to the chimneys
+  for(let n=0;n<12;n++){
+   let u=o.up[n];if(!u)continue
+   let [px,py,pw,ph]=panes[n],[ix,iy,iw,ih]=blinds[n]
+   part(b,ix,iy,iw,ih)
+   g.globalAlpha=ease((u-.25)/.6);part(b,px,py,pw,ph);g.globalAlpha=1
+   if(u<1){let v=ease(u);part(a,ix,iy+ih*v,iw,ih*(1-v),ix,iy,iw,ih*(1-v))}    // the bottom of the blind goes up past them
+   else if(o.beat!=null&&!quiet&&n!==9){                                     // making as much noise as they can
+    let hop=[2.4,1.3,1.1,1.5,2,2.2,2.6,2.3,2.2,0,.9,1.4][n]*abs(sin((o.beat+[0,.5,.25,.5,0,.25,.75,0,.5,0,.1,.5][n])*PI))
+    g.save();g.beginPath();g.rect(X(ix+2),Y(iy+3),(iw-4)*s,(ih-5)*s);g.clip();part(b,ix,iy,iw,ih,ix-1.5,iy-hop-.5,iw+3,ih+4);g.restore()
+   }
+  }
+  if(o.up[9]){                                                              // the flask comes down on its string, a hand at a time
+   let v=o.flask??1,[fx,fy,fw,fh]=FLASK,drop=mix(150,0,ease(v)),sway=quiet?0:sin(t*1.6)*1.7*(1-.5*v)
+   if(has('flask')){
+    g.strokeStyle='#d8c49a';g.lineWidth=max(1,1.7*s);g.globalAlpha=ease(o.up[9]*2-1);g.beginPath();g.moveTo(X(146),Y(927));g.quadraticCurveTo(X(145+sway*.3),Y((927+1034-drop)/2),X(144+sway),Y(1036-drop));g.stroke()
+    if(v>.02){let i=pic.flask;g.save();g.beginPath();g.rect(X(100),Y(958),90*s,(HIGH-958)*s);g.clip();g.drawImage(i,X(fx+sway),Y(fy-drop),fw*s,fh*s);g.restore()}
+    g.globalAlpha=1
+   }
+  }
+  if(o.mouse){let [mx,my,mw,mh]=MOUSE;g.globalAlpha=ease(o.mouse);part(b,mx,my,mw,mh);g.globalAlpha=1}
+  if(o.sheet&&has('sheet')){
+   let v=o.sheet,z=v<1?1.06*ease(v/.8)-.06*ease((v-.7)/.3)*1:1,[p,q,m,n]=SHEET;g.drawImage(pic.sheet,X(p),Y(q),m*s,n*s*max(.03,z))
+   let f=o.words&&v>.5?lettering(o.words):null
+   if(f){let [e,k,m,n]=CLOTH;g.save();g.globalCompositeOperation='multiply';g.globalAlpha=ease((v-.5)/.5);g.drawImage(f,X(e),Y(q+(k-q)*z-17*z),m*s,(n+42)*s*z);g.restore()}
+  }
+ }
+ if(!quiet){g.save();g.globalCompositeOperation='lighter';for(let [i,e] of [46,1080].entries())lamp(g,X(e),Y(962),190*s,(.05+.035*sin(t*1.3+i*2))*(1-.7*open));g.restore()}
+ if(o.party)party(g,w,h,o,X,Y,s)
+ edges(g,w,h,X,Y)
+}
+const hand='Noteworthy,"Bradley Hand","Segoe Print",cursive'
+function soup(g,w,h,t,al,s){
+ let i=pic.soup,z=max(min(w/560,h/830),w/WIDE,h/HIGH),x=K(520,w/2/z,WIDE-w/2/z),y=K(640,h/2/z,HIGH-h/2/z),f=i.naturalWidth/WIDE
+ g.save();g.globalAlpha=al;g.drawImage(i,(x-w/2/z)*f,(y-h/2/z)*f,w/z*f,h/z*f,0,0,w,h);g.translate(w/2,h/2);g.scale(z,z);g.translate(-x,-y)
+ if(!still.matches)for(let k=0;k<10;k++){                                    // it's hot
+  let [a,b,m]=k%2?[665,560,.7]:[427,232,1],u=(t*.16+k*.2)%1,q=26+70*u*m,X=a+sin(u*5+k)*16*u,Y=b-210*u*m;let e=g.createRadialGradient(X,Y,0,X,Y,q);e.addColorStop(0,'#fff3e0');e.addColorStop(1,'#fff3e000');g.globalAlpha=al*.085*sin(PI*u);g.fillStyle=e;g.fillRect(X-q,Y-q,q*2,q*2)
+ }
+ let n=G.letters(s).length,rows=G.fold(s,K(Math.ceil(Math.sqrt(n*3.6)),13,20),5),size=64
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2c3a5c';g.font=`500 ${size}px ${hand}`
+ let wide=max(...rows.map(a=>g.measureText(a).width));size=min(size,size*292/wide,196/rows.length/.98,46);g.font=`500 ${size}px ${hand}`;g.globalAlpha=al*.9
+ rows.forEach((a,k)=>{let v=(k+.5)/rows.length,Y=895+(v-.5)*rows.length*size*.98,p=mix(.9,1.1,(Y-790)/210);g.save();g.translate(514+(k%2?3:-3),Y);g.rotate(-.018);g.scale(p,p*.92);g.direction=G.way(a);g.fillText(a,0,0);g.restore()})
+ g.restore()
+}
+function lamp(g,x,y,r,al){if(al<=0)return;let e=g.createRadialGradient(x,y,0,x,y,r);e.addColorStop(0,'#ffb65c');e.addColorStop(1,'#ffb65c00');g.globalAlpha=al;g.fillStyle=e;g.fillRect(x-r,y-r,r*2,r*2);g.globalAlpha=1}
+function edges(g,w,h,X,Y){
+ for(let [x,d] of [[X(0),1],[X(WIDE),-1]])if(d>0?x>1:x<w-1){let e=g.createLinearGradient(x-26*d,0,x+18*d,0);e.addColorStop(0,'#1d1b2500');e.addColorStop(.6,'#1d1b2566');e.addColorStop(1,'#1d1b2500');g.fillStyle=e;g.fillRect(x-26,0,52,h)}
+}
+function party(g,w,h,o,X,Y,s){                                               // she's been saving it since june
+ let q=still.matches?2.1:o.party
+ for(let p of bits){
+  let t=q-p.at;if(t<=0)continue
+  let e=(1-exp(-p.k*t))/p.k,x=p.x+p.vx*e+sin(t*1.7+p.turn)*p.sway*min(1,t),y=p.y+p.vy*e+p.fall*(t-e)+42*t
+  if(y>1318){if(t>14)continue;y=1318+(p.turn*9)%50}
+  if(x<-20||x>WIDE+20)continue
+  g.save();g.translate(X(x),Y(y));g.rotate(p.turn+(y>=1318?0:t*p.spin));g.scale(1,y>=1318?.5:.35+.65*abs(cos(t*p.spin*1.3+p.turn)));g.globalAlpha=K(min(1,t*8))*(y>=1318?.75:1);g.fillStyle=p.ink;g.fillRect(-p.w/2*s,-p.h/2*s,p.w*s,p.h*s);g.restore()
+ }
+ g.globalAlpha=1
+}
+const opened=(n,t)=>up[n]?K((t-up[n])/.34):0
+function show(t){
+ let late=stage==='answer'||stage==='heard'||stage==='tell',q=late&&has('dusk')?still.matches||stage!=='tell'?1:K((t-(nightAt||=t))/2.2):0;if(!late)nightAt=0
+ return{...cam,t:t-clock0,up:up.map((_,n)=>still.matches?+!!up[n]:opened(n,t)),mouse:looked?still.matches?1:K((t-looked)/.3):0,sheet:allUp?still.matches?1:K((t-allUp-.5)/.75):0,words:card.line,
+  flask:up[9]?still.matches?1:K((t-up[9]-.5)/1.7):0,party:late?answer==='0'&&stage==='heard'?t-looked:0:allUp&&t>allUp+.35?t-allUp-.35:0,beat:playing(t)?beatAt(t):null,dusk:q}
+}
+function size(){
+ let r=V.getBoundingClientRect();if(!r.width||!r.height)return
+ let d=min(window.devicePixelRatio||1,2.5);while(r.width*d*r.height*d>2.6e6)d*=.9
+ if(W!==r.width||H!==r.height||D!==d){W=r.width;H=r.height;D=d;V.width=round(W*D);V.height=round(H*D);if(go)go=null;cam=spot[at]()}
+}
+let at='all',nightAt=0
+function move(to,time=1.6){at=to;let b=spot[to]();if(still.matches||!time){cam=b;go=null}else go={a:{...cam},b,at:now(),time};wake()}
+function frame(){
+ raf=0;if(asleep||job)return
+ let t=now(),lively=go||t-pour.at<1||nightAt&&t-nightAt<2.6||up.some((_,n)=>up[n]&&t-up[n]<2.4)||allUp&&t-allUp<16||playing(t)||looked&&t-looked<9
+ if(!still.matches&&!lively&&t-lastDraw<.09){raf=requestAnimationFrame(frame);return}
+ lastDraw=t
+ if(go){let u=(t-go.at)/go.time,e=ease(u),{a,b}=go;cam={x:mix(a.x,b.x,e),y:mix(a.y,b.y,e),s:a.s*(b.s/a.s)**e};if(u>=1){cam=b;go=null}}
+ c.setTransform(1,0,0,1,0,0);street(c,V.width,V.height,(o=>({...o,s:o.s*D}))(show(t)));let cup=has('soup')?poured(t):0;if(cup>0)soup(c,V.width,V.height,t-clock0,cup,scrap());places()
+ let need=stage==='answer'||stage==='heard'?['dusk']:['asleep','awake'],n=need.some(n=>pic[n]?.done&&!pic[n].ok),q=n?'one picture didn’t arrive. you can still read everything.':has(need[0])?'':'the picture’s on its way.';if($('#picture').textContent!==q)$('#picture').textContent=q
+ if(!still.matches)raf=requestAnimationFrame(frame)
+}
+function wake(){if(!raf&&!asleep&&!job)raf=requestAnimationFrame(frame)}
+
+/* ---- twelve real buttons, one over each window ---- */
+const row=['the top row','the third row','the second row','the first row'],col=['on the left','in the middle','on the right']
+const knobs=who.map((_,n)=>{let b=el('button');b.type='button';b.className='pane';b.onclick=()=>open(n);L.append(b);return b})
+let placed=''
+function places(){
+ let on=stage==='look'&&!go&&at==='all',key=[on,W,H,up.map(x=>+!!x).join('')].join()
+ if(key===placed)return;placed=key;L.hidden=!on;if(!on)return
+ let {x,y,s}=cam
+ knobs.forEach((b,n)=>{let [a,q,w,h]=panes[n];if(n===7)w=212;b.style.left=(a-x)*s+W/2+'px';b.style.top=(q-y)*s+H/2+'px';b.style.width=w*s+'px';b.style.height=h*s+'px';b.disabled=!!up[n]
+  b.setAttribute('aria-label',up[n]?who[n]:put('{row}, {side}. the blind’s down.',{row:row[floor(n/3)],side:col[n%3]}))})
+}
+
+/* ---- the words under it ---- */
+function button(s,f,main){let b=el('button');b.type='button';b.textContent=s;if(main)b.className='gold';b.onclick=f;return b}
+function words(title,text,...all){
+ let focused=B.contains(document.activeElement);T.textContent=title;T.dir=G.way(title);P.replaceChildren(...[].concat(text).filter(Boolean).map(s=>{let p=el('p');p.textContent=s;p.dir='auto';return p}));B.replaceChildren(...all.filter(Boolean));$('#ways').hidden=true
+ if(focused)B.querySelector('button')?.focus({preventScroll:true})
+}
+const sights=['Three tall houses on a wet street, very early, with every blind down. A mouse in a blue coat stands on the middle step looking at her shoes.','the same street with every window open and somebody at each one, making a noise. there’s a bedsheet strung across the middle, and the mouse is looking up.','the same street in the evening. the lamps are lit and everybody’s at their windows, keeping quiet. the mouse is home, waving, with the flask under her arm.','the flask on the step with its cup beside it, steaming, and a bit of paper tucked under the cup.']
+function enter(s){if(stage==='lid'&&s!=='lid')fade(0);stage=s;V.setAttribute('aria-label',sights[s==='door'||s==='look'?0:['tell','answer','heard'].includes(s)?2:s==='lid'?3:1]);$('#out').hidden=s!=='made';document.body.dataset.stage=s;placed='';wake()}
+let cue=0
+function reset(){clearTimeout(cue);pour={a:0,b:0,at:0};up=Array(12).fill(0);looked=allUp=0;leave();file=null;F.textContent='as a video'}
+const sample=()=>({to:'mo',day:'',line:'go on, mo',lid:'you’ve already done the hard part.',from:'sam'})
+const awake=()=>{let t=now()-60;up=up.map(()=>t);looked=t;allUp=t+40}
+function front(){
+ enter('home');reset();card=sample();awake();at='all';cam=spot.all();go=null
+ words('the whole street’s up',['somebody’s got a big day. have the whole street at their windows for it, first thing, with whatever makes a noise.'],button('get them up',make,1),button('see how it goes',()=>{card=sample();arrive()}))
+}
+function arrive(){
+ enter('door');reset();loadStreet();at='door';cam=spot.door();go=null
+ words(put('{name}. it’s the day.',{name:iso(card.to)}),[card.day?card.day:'','it’s very early. there’s nobody about.'],button('look up',look,1));T.focus({preventScroll:true})
+}
+function look(){
+ enter('look');move('all',2.1)
+ words('every blind’s down.','tap a window.',button('wake one of them',()=>open(up.findIndex(x=>!x)),1),button('all of them',everybody))
+}
+const count=()=>up.filter(Boolean).length
+function open(n,quietly){
+ if(stage!=='look'&&!quietly||n<0||up[n])return
+ let t=now();up[n]=t;looked||=t+.15;join(n);placed='';wake()
+ if(quietly)return
+ let k=count(),line=said[n]
+ if(k>=4){words(who[n],line,button('that’s done it',everybody,1));clearTimeout(cue);cue=setTimeout(everybody,still.matches?4200:2300);return}
+ words(who[n],line,button('wake another',()=>open(up.findIndex(x=>!x)),1),button('all of them',everybody))
+}
+function everybody(){
+ if(stage!=='look')return
+ clearTimeout(cue);enter('all');let left=up.map((x,n)=>x?-1:n).filter(n=>n>=0),t=now();looked||=t+.15
+ let order=[9,3,8,1,5,10,0,6,11,4,2,7].filter(n=>left.includes(n));order.forEach((n,i)=>{up[n]=t+(still.matches?0:.16*i);join(n)})
+ allUp=t+(still.matches?0:.16*order.length+.15);cheer(allUp);move('all',.6)
+ words('that’s everybody.','')
+ cue=setTimeout(()=>{
+  enter('sheet');words(card.line,[card.from?'— '+iso(card.from):''],up[9]&&button('there’s something on a string',flask,1),button('from the beginning',arrive),origin==='sent'?null:button('get them up for somebody',make))
+ },still.matches?300:(allUp-t)*1000+1500);wake()
+}
+let pour={a:0,b:0,at:0}
+const poured=t=>still.matches?pour.b:mix(pour.a,pour.b,ease((t-pour.at)/.8)),fade=b=>{pour={a:poured(now()),b,at:now()};wake()}
+function flask(){
+ enter('flask');move('flask',1.5);get('soup')
+ words('it’s the badger’s flask.','it’s warm.',button('unscrew the lid',lid,1),button('back to the street',homeward))
+}
+function homeward(){enter('sheet');move('all',1.3);words(card.line,[card.from?'— '+iso(card.from):''],button('off you go',off,1))}
+const scrap=()=>card.lid||'bring the flask back whenever. or don’t.'
+function lid(){
+ enter('lid');get('soup');fade(1)
+ words('soup. it’s still hot.',[scrap(),card.lid?card.from&&'— '+iso(card.from):'— '+who[9]],button('off you go',off,1),button('back to the street',homeward))
+}
+function off(){
+ enter('off');move('all',1.4)
+ words(put('go on, then, {name}.',{name:iso(card.to)}),['they’ll leave the windows open.',origin==='sent'?'come back to this link after, if you feel like it. they’d like to hear. they won’t ask.':''],origin==='sent'?button('tell them how it went',tell,1):button('get them up for somebody',make,1),button('from the beginning',arrive),origin==='sent'?button('get them up for somebody',make):null)
+}
+
+/* ---- and in the evening ---- */
+let told=-1
+function tell(){
+ enter('tell');get('dusk');leave()
+ words('how did it go?',['only if you want to.'],button('send it',reply,1),button('not now',off))
+ $('#ways').hidden=false;$('#note').value='';told=-1;press()
+}
+const choices=$('#answers'),picks=news.map(([s],i)=>{let b=button(s,()=>{told=told===i?-1:i;$('#note').value='';press()});choices.append(b);return b})
+function press(){picks.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===told)));$('#said').replaceChildren();$('#link2').hidden=true}
+$('#note').oninput=()=>{told=-1;press()}
+function reply(){
+ let own=compact($('#note').value),info=$('#said')
+ if(!own&&told<0){info.textContent='choose one, or write your own.';return}
+ if(!fits(own,60)){info.textContent=put('up to {n} letters, please.',{n:60});return $('#note').focus()}
+ G.send(location.origin+'/bigday/you/#'+G.write(['h',card.to,card.from,own?'w':String(told),own]),{info,box:$('#link2')})
+}
+function evening(){                                                         // she's home, and it's what she says
+ enter('answer');reset();get('dusk');at='all';cam=spot.all();go=null
+ words(put('{name}’s home.',{name:iso(card.to)}),'nobody on the street’s making a sound.',button(put('ask {name}',{name:iso(card.to)}),hear,1));T.focus({preventScroll:true})
+}
+function hear(){
+ enter('heard');looked=now();let i=+answer,own=answer==='w'
+ words(own?card.line:news[i][0],[own?heard:news[i][1]],button('get them up for somebody else',make,1));if(answer==='0')cheer(now()+.9,1);wake()
+}
+
+/* ---- getting them up ---- */
+let origin='home',day=-1,sheetPick=0
+const chips=(box,all,pick)=>all.map((s,i)=>{let b=button(s,()=>pick(i));box.append(b);return b})
+const D1=chips($('#days'),days,i=>{day=day===i?-1:i;$('#day').value='';mark()}),S1=chips($('#sheets'),sheets,i=>{sheetPick=i;$('#line').value='';mark()}),L1=chips($('#lids'),lids,i=>{$('#lid').value=lids[i];clearErrors()})
+const named=s=>put(s,{name:compact($('#to').value)||'mo'})
+function mark(){D1.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===day)));S1.forEach((b,i)=>{b.textContent=named(sheets[i]);b.setAttribute('aria-pressed',String(i===sheetPick&&!compact($('#line').value)))});clearErrors()}
+function clearErrors(){$('#error').textContent='';for(let q of Q.querySelectorAll('input'))q.removeAttribute('aria-invalid')}
+$('#to').oninput=mark;$('#day').oninput=()=>{day=-1;mark()};$('#line').oninput=mark;$('#lid').oninput=$('#from').oninput=clearErrors
+function wrong(q,s){q.setAttribute('aria-invalid','true');$('#error').textContent=s;q.focus();$('#error').scrollIntoView({block:'nearest'})}
+G.fit(Q);if(window.ResizeObserver)new ResizeObserver(()=>{if(Q.open)Q.dispatchEvent(new Event('focusin'))}).observe(Q)
+function make(){if(Q.open||job)return;clearTimeout(cue);hush();mark();Q.showModal();Q.scrollTop=0;if(!matchMedia('(any-pointer:coarse)').matches)$('#to').focus()}
+$('#back').onclick=()=>Q.close()
+$('#form').onsubmit=e=>{
+ e.preventDefault();clearErrors();let to=compact($('#to').value)
+ if(!to)return wrong($('#to'),'who’s it for?')
+ for(let [q,n] of [['#to',14],['#day',24],['#line',22],['#lid',60],['#from',14]])if(!fits(compact($(q).value),n))return wrong($(q),put('up to {n} letters, please.',{n}))
+ let line=compact($('#line').value)||named(sheets[sheetPick])
+ let next={to,day:compact($('#day').value)||(day<0?'':days[day]),line,lid:compact($('#lid').value),from:compact($('#from').value)}
+ if(G.write(pack(next)).length>4000)return wrong($('#lid'),'a little shorter, please, so it fits in a link.')
+ card=next;origin='made';Q.close();made()
+}
+const pack=q=>['b',q.to,q.day,q.line,q.lid,q.from],link=()=>location.origin+'/bigday/you/#'+G.write(pack(card))
+function made(){
+ reset();loadStreet();awake();enter('made');at='all';cam=spot.all();go=null
+ words(put('they’ll be up for {name}.',{name:iso(card.to)}),['the blinds are down till the link’s opened. send it the night before, or first thing.']);I.replaceChildren();$('#link').hidden=true
+ try{if(location.hash||location.pathname!==home)history.pushState(null,'',home);address=location.href}catch{}
+ T.focus({preventScroll:true})
+}
+$('#send').onclick=()=>G.send(link(),{info:I,box:$('#link')})
+$('#try').onclick=()=>{job?.abort();arrive()}
+$('#change').onclick=()=>{$('#to').value=card.to;$('#from').value=card.from;$('#lid').value=card.lid;day=days.indexOf(card.day);$('#day').value=day<0?card.day:'';sheetPick=sheets.findIndex(s=>put(s,{name:card.to})===card.line);$('#line').value=sheetPick<0?card.line:'';if(sheetPick<0)sheetPick=0;make()}
+
+/* ---- the noise. twelve parts in four bars, and each window you open joins in where they've got to ---- */
+const BPM=126,BEAT=60/BPM,LOOP=16*BEAT
+let ac=null,bus=null,muted=true,began=0,parts={},wanted=new Set(),since=0
+const playing=t=>since&&t>=since&&count()>0&&['look','all','sheet','flask','lid','off'].includes(stage)&&t-since<150
+const beatAt=t=>ac&&!muted&&began?((ac.currentTime-began)/BEAT)%16:((t-since)/BEAT)%16
+function note(a,r,t,d,fn){let i0=max(0,round(t*r)),n=min(a.length-i0,round(d*r));for(let i=0;i<n;i++)a[i0+i]+=fn(i/r,i/n)*min(1,i/(r*.004))*min(1,(n-i)/(r*.012))}
+const hz=m=>440*2**((m-69)/12)
+function noise(seed){let r=rnd(seed);return()=>r()*2-1}
+function band(f,q,r){let l=0,b=0,k=2*sin(PI*min(.24,f/r)),d=1/q;return(x,ff)=>{if(ff)k=2*sin(PI*min(.24,ff/r));l+=k*b;let h=x-l-d*b;b+=k*h;return b}}
+const tune=[[0,81,1],[1,84,.5],[1.5,81,.5],[2,77,1],[3,81,.9],[4,79,1],[5,82,.5],[5.5,79,.5],[6,76,1],[7,72,.9],[8,81,1],[9,84,.5],[9.5,81,.5],[10,77,.5],[10.5,79,.5],[11,81,.9],[12,82,.5],[12.5,79,.5],[13,76,.5],[13.5,79,.5],[14,77,1.7]],under={81:77,84:81,77:74,79:76,82:79,76:72,72:69}
+const player=[
+ (a,r)=>{for(let b of [1,3,5,7,9,11,13,14.5,15])note(a,r,b*BEAT,.34,(s)=>{let q=exp(-s*17);return .30*q*(sin(TAU*618*s)+.8*sin(TAU*1127*s+1)*exp(-s*8)+.6*sin(TAU*1840*s)*exp(-s*16)+.4*sin(TAU*2610*s)*exp(-s*24))})},   // a saucepan
+ (a,r)=>{for(let [b,m,d] of tune)for(let [p,v] of [[m,.21],[under[m],.13]]){let f=hz(p),ph=0,n=noise(p+b);note(a,r,b*BEAT,d*BEAT*.96,(s,u)=>{ph+=TAU*f*(1+.006*sin(s*34)*min(1,s*6))/r;return v*min(1,s*22)*(sin(ph)+.12*sin(2*ph)+.05*n())*(1-.25*u)})}},   // the moles, whistling, in thirds
+ (a,r)=>{for(let b of [3.75,7.75,11.75,15.75])for(let j of [0,.045])note(a,r,b*BEAT+j,.05,s=>.30*exp(-s*95)*sin(TAU*(1900-300*j*20)*s))},   // a very small clapper, only just in time
+ (a,r)=>{let n=noise(4);for(let b=1;b<16;b+=2)for(let j of [0,.011,.023]){let f=band(1250,1.6,r);note(a,r,b*BEAT+j,.12,s=>.36*exp(-s*52)*f(n()))}},   // applause, correctly
+ (a,r)=>{for(let [i,m] of [41,48,48,43,41,48,48,41].entries()){let f=hz(m),l=0,ph=0,b=i*2;note(a,r,b*BEAT,i===7?BEAT*1.5:BEAT*.92,(s,u)=>{ph+=f*(1-.05*exp(-s*40))/r;let x=2*(ph%1)-1,k=.04+.13*exp(-s*5);l+=(x-l)*k;return .46*l*min(1,s*32)*(1-u*.35)+.09*sin(TAU*2*ph)*(1-u)})}},   // the one tune he knows
+ (a,r)=>{let n=noise(6);for(let i=0;i<32;i++){let f=band(5200,.9,r),v=i%4===2?.17:.075;note(a,r,i*BEAT/2+(i%2?.018:0),.10,(s,u)=>v*sin(PI*u)*f(n()))}},   // a feather duster
+ (a,r)=>{for(let [b,m] of [[6.93,1],[7.43,.9],[14.88,1.05]]){let ph=0,f1=band(980,5,r),f2=band(1900,6,r);note(a,r,b*BEAT,.24,(s,u)=>{ph+=m*(u<.18?250:352-70*u)/r;let x=2*(ph%1)-1;return .5*(f1(x)*.30+f2(x)*.16)*min(1,s*50)*(1-u*u)})}},   // the goose, early
+ (a,r)=>{for(let [b,m,d] of [[0,65,1.6],[8,65,1.6],[12,72,.8],[13,77,1.6]]){let ph=0,l=0;note(a,r,b*BEAT,d*BEAT,(s,u)=>{ph+=hz(m)*(1-.16*exp(-s*13)+.012*sin(s*41))/r;let x=2*(ph%1)-1;l+=(x-l)*(.10+.26*sin(PI*min(1,u*1.2)));return .27*l*min(1,s*18)*(1-.3*u)*(1+.18*sin(s*TAU*27))})}},   // a trunk
+ (a,r)=>{let n=noise(9);for(let b of [0,.75,1.5,2.5,4,4.75,5.5,6.5,8,8.75,9.5,10.5,12,12.75,13.5,14]){let f=band(700,1.1,r);note(a,r,b*BEAT,.13,(s,u)=>.34*exp(-s*16)*f(n(),2400-1700*u))}},   // two flags
+ (a,r)=>{for(let b of [0,4,8,12])note(a,r,b*BEAT,1.5,s=>.10*exp(-s*3.1)*(sin(TAU*2637*s)+.55*sin(TAU*4186*s+.4)*exp(-s*3)+.3*sin(TAU*6890*s)*exp(-s*7)))},   // a spoon on a flask
+ (a,r)=>{let ph=0,f1=band(520,6,r),f2=band(1150,7,r);note(a,r,15.2*BEAT,.62,(s,u)=>{ph+=(118-16*u)/r;let x=2*(ph%1)-1;return .52*(f1(x)*.34+f2(x)*.13)*sin(PI*min(1,u*1.15+.02))})},   // hey, says the sloth
+ (a,r)=>{for(let [b,d] of [[5,.5],[5.75,1],[13,.5],[13.75,1]]){let ph=0,n=noise(b*4);note(a,r,b*BEAT,d*BEAT,(s,u)=>{ph+=TAU*(392-26*u)/r;return .20*sin(PI*min(1,u*1.05))**.6*(sin(ph)+.10*sin(2*ph)+.03*n())})}}]
+function bake(n,r){let a=new Float32Array(round(LOOP*r));player[n](a,r);return a}
+function sheetOf(ctx,n){let r=24000,a=bake(n,r),b=ctx.createBuffer(1,a.length,r);b.getChannelData(0).set(a);return b}
+function hooray(a,r){                                                       // twelve of them, and whoever was passing
+ let q=rnd(31);for(let i=0;i<16;i++){let ph=q(),f=150+q()*330,t0=q()*.12,F1=band(680+q()*160,4,r),F2=band(1180+q()*260,5,r),v=.05+q()*.03,b=1+q()*.5;note(a,r,t0,1.7,(s,u)=>{ph+=f*(1+.22*min(1,s*3.2)*b-.20*u+.012*sin(s*37+i))/r;let x=2*(ph%1)-1;return v*(F1(x)*.9+F2(x)*.55)*min(1,s*9)*(1-u)**1.4})}
+}
+function output(ctx){let g=ctx.createGain(),k=ctx.createDynamicsCompressor();k.threshold.value=-13;k.ratio.value=5;k.attack.value=.004;k.release.value=.16;g.gain.value=.95;g.connect(k).connect(ctx.destination);return g}
+function label(){S.textContent=muted?'sound off':'sound on';S.setAttribute('aria-pressed',String(!muted))}
+function hush(){if(ac){G.close(ac);ac=bus=null}parts={};began=0;G.loud(false)}
+function leave(){since=0;wanted.clear();if(ac)for(let p of Object.values(parts))try{p.stop()}catch{}parts={};began=0}
+let baking=0
+function join(n){
+ since||=now();wanted.add(n);if(muted||!ac)return
+ if(!began)began=ac.currentTime+.06
+ clearTimeout(baking);baking=setTimeout(fill,10)
+}
+function fill(){                                                            // one part at a time, so an old phone doesn't stop to think
+ if(muted||!ac||!since)return
+ let n=[...wanted].find(n=>!parts[n]);if(n==null)return
+ try{
+  let s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime,u=max(t+.03,began);s.buffer=sheetOf(ac,n);t=ac.currentTime;u=max(t+.03,began);s.loop=true;g.gain.setValueAtTime(0,u);g.gain.linearRampToValueAtTime(1,u+.05)
+  s.connect(g).connect(bus);s.start(u,(u-began)%LOOP);parts[n]=s
+ }catch{return}
+ baking=setTimeout(fill,20)
+}
+function cheer(t,only){
+ if(muted||!ac)return
+ try{let r=24000,a=new Float32Array(r*2);hooray(a,r);let b=ac.createBuffer(1,a.length,r),s=ac.createBufferSource();b.getChannelData(0).set(a);s.buffer=b;s.connect(bus);s.start(ac.currentTime+max(.02,t-now()));if(only)honk(ac.currentTime+.75)}catch{}
+}
+function honk(t){let r=24000,a=new Float32Array(r),ph=0,f1=band(980,5,r);note(a,r,0,.26,(s,u)=>{ph+=(u<.18?250:352-70*u)/r;return .3*f1(2*(ph%1)-1)*min(1,s*50)*(1-u*u)});let b=ac.createBuffer(1,r,r),s=ac.createBufferSource();b.getChannelData(0).set(a);s.buffer=b;s.connect(bus);s.start(t)}
+S.onclick=()=>{
+ if(!muted){muted=true;hush();label();return}
+ try{
+  G.loud(true);hush();G.loud(true);ac=new(window.AudioContext||window.webkitAudioContext)();bus=output(ac);muted=false;label()
+  let s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,ac.sampleRate);s.connect(bus);s.start();let me=ac
+  ac.resume().then(()=>{if(ac===me&&!muted&&since){began=0;for(let n of wanted)join(n)}}).catch(()=>{})
+  setTimeout(()=>{if(ac===me&&!muted&&me.state!=='running'){muted=true;hush();S.textContent='try the sound again';S.setAttribute('aria-pressed','false')}},1200)
+  ac.onstatechange=()=>{if(ac===me&&me.state==='interrupted'){muted=true;hush();S.textContent='try the sound again';S.setAttribute('aria-pressed','false')}}
+ }catch{muted=true;hush();label()}
+}
+
+/* ---- the whole morning in fourteen seconds ---- */
+const seconds=14,FROM=2.6,wakeUp=[9,0,4,3,8,1,5,10,6,11,7,2],opens=Object.fromEntries(wakeUp.map((n,i)=>[n,FROM+i*BEAT*(i<4?1:.5)+(i<4?0:BEAT*2)])),DROP=FROM+BEAT*8.5
+function movie(g,t,q){
+ let w=864,h=1080,A={x:WIDE/2,y:HIGH/2,s:max(w/WIDE,h/HIGH)},N={x:548,y:0,s:w/430};N.y=HIGH-h/2/N.s
+ let R={x:561,y:0,s:A.s*1.1};R.y=HIGH-h/2/R.s
+ let u=ease((t-1.5)/2.2),v=ease((t-DROP-1.2)/4.4)
+ let o=t<4?{x:mix(N.x,A.x,u),y:mix(N.y,A.y,u),s:N.s*(A.s/N.s)**u}:{x:mix(A.x,R.x,v),y:mix(A.y,R.y,v),s:A.s*(R.s/A.s)**v}
+ street(g,w,h,{...o,t:t+3,up:who.map((_,n)=>K((t-opens[n])/.3)),mouse:K((t-opens[9]-.1)/.3),sheet:K((t-DROP)/.7),words:q.line,flask:K((t-opens[9]-.5)/2),party:t>opens[7]+.15?t-opens[7]-.15:0,beat:t>FROM?((t-FROM)/BEAT)%16:null})
+ let one=(1-ease((t-2.5)/.5))*ease(t/.4),two=q.from?ease((t-DROP-3.4)/.8):0,dark=max(one,two*.8),deep=mix(150,300,one)
+ if(dark>0){let e=g.createLinearGradient(0,h-deep,0,h);e.addColorStop(0,'#16131d00');e.addColorStop(1,'#16131de6');g.globalAlpha=dark;g.fillStyle=e;g.fillRect(0,h-deep,w,deep);g.globalAlpha=1}
+ let text=(s,y,z,al)=>{if(!s||al<=0)return;g.save();g.globalAlpha=al;g.fillStyle='#fff3e0';g.shadowColor='#000b';g.shadowBlur=12;g.textAlign='center';g.textBaseline='alphabetic';g.direction=G.way(s);g.font=`500 ${z}px ${type}`;let m=g.measureText(s).width;if(m>w-90)g.font=`500 ${z*(w-90)/m}px ${type}`;g.fillText(s,w/2,y);g.restore()}
+ text(put('{name}. it’s the day.',{name:iso(q.to)}),h-70,60,one);text(q.from?'— '+iso(q.from):'',h-26,40,two)
+}
+function track(){
+ let r=48000,a=new Float32Array(r*seconds),loops=player.map((_,n)=>bake(n,r)),N=loops[0].length,bird=noise(3)
+ for(let [t,m] of [[.35,96],[.52,99],[.70,96],[1.35,101],[1.5,98]]){let ph=0;note(a,r,t,.11,(s,u)=>{ph+=TAU*hz(m)*(1+.05*sin(u*PI))/r;return .055*sin(PI*u)*sin(ph)})}
+ let air=0;for(let i=0;i<r*3;i++){air+=(bird()-air)*.02;a[i]+=air*.10*min(1,i/r)*(1-ease(i/r-1.6))}
+ for(let n=0;n<12;n++){let from=round(max(FROM,opens[n])*r),zero=round(FROM*r),end=round((seconds-.9)*r);for(let i=from;i<end;i++)a[i]+=loops[n][(i-zero)%N]*min(1,(i-from)/(r*.02))}
+ let b=new Float32Array(r*2);hooray(b,r);for(let [t,v] of [[DROP+.05,1],[seconds-1.75,.8]]){let k=round(t*r);for(let i=0;i<b.length&&k+i<a.length;i++)a[k+i]+=b[i]*v}
+                                                                          // and all of them stop on the same beat, nearly
+ note(a,r,seconds-.88,.8,(s,u)=>{let q=0;for(let m of [41,53,65,69,72,77])q+=sin(TAU*hz(m)*s)*(m<60?.10:.05);return q*exp(-s*3.4)})
+ for(let i=0;i<a.length;i++){let x=a[i]*(i>a.length-r*.25?(a.length-i)/(r*.25):1);a[i]=Math.tanh(x*.92)*.72}
+ let k;try{k=new AudioBuffer({length:a.length,sampleRate:r,numberOfChannels:1})}catch{k=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,a.length,r).createBuffer(1,a.length,r)}
+ k.getChannelData(0).set(a);return k
+}
+async function save(f){
+ let files=[f];try{if(navigator.canShare?.({files})){await navigator.share({files});return}}catch(e){if(e.name==='AbortError')return}
+ if(file!==f)return;let a=el('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);I.textContent='nothing saved? open this page in your browser.'
+}
+const everything=[['asleep'],['awake'],['sheet','.webp'],['flask','.webp']]
+F.onclick=async()=>{
+ if(job)return job.abort();if(file)return save(file);if(asleep||stage!=='made')return
+ let me=job=new AbortController(),signal=me.signal,q={...card},rest=[...$('#out').querySelectorAll('button')].filter(b=>b!==F),timer
+ let on=x=>{if(signal.aborted)return;clearTimeout(timer);timer=setTimeout(()=>{if(job===me){me.abort();I.textContent='no video this time. try the link.'}},45000);F.textContent=put('cancel · {n}%',{n:round(K(x)*100)})}
+ let done=()=>{if(job!==me)return;clearTimeout(timer);job=null;rest.forEach(b=>b.disabled=false);F.textContent=file?'send it or save it':'as a video';ink.text='';wake()}
+ signal.addEventListener('abort',done,{once:true});I.replaceChildren();$('#link').hidden=true;rest.forEach(b=>b.disabled=true);cancelAnimationFrame(raf);raf=0;on(0)
+ try{
+  let m=await import('/weightless/movie.js'),spec={width:864,height:1080,fps:30,bitrate:5200000},sound=null;if(signal.aborted)return
+  if(!(await Promise.all(everything.map(([n,e])=>get(n,e).ready))).every(Boolean))throw 0
+  if(document.fonts)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,3000))]);if(signal.aborted)return;on(.04)
+  try{await new Promise(r=>setTimeout(r,30));sound=track();if(!(await m.canFilm({...spec,sound})).ok)sound=null}catch{sound=null}
+  if(signal.aborted)return;if(!sound&&!(await m.canFilm({...spec,sound:false})).ok)throw 0;on(.12)
+  let out=await m.film({...spec,seconds,signal,sound,onProgress:x=>on(.12+.88*x),draw:(g,t)=>{if(!signal.aborted)movie(g,t,q)}});if(signal.aborted)return;if(!out.blob?.size)throw 0
+  file=new File([out.blob],out.blob.type.startsWith('video/webm')?'big-day.webm':'big-day.mp4',{type:out.blob.type});if(!sound)I.textContent='video without sound'
+ }catch{if(!signal.aborted)I.textContent='no video this time. try the link.'}finally{done()}
+}
+
+/* ---- opening the link ---- */
+let address
+function load(){
+ address=location.href;job?.abort();Q.open&&Q.close();bad.textContent='';muted=true;hush();label();answer='';origin='home'
+ if(location.hash.length>1||/\/you\/?$/.test(location.pathname)){
+  try{
+   let a=G.read(),s=(x,n,need)=>{if(typeof x!=='string'||compact(x)!==x||!fits(x,n)||need&&!x)throw 0;return x}
+   if(!Array.isArray(a))throw 0
+   if(a[0]==='b'&&a.length===6){card={to:s(a[1],14,1),day:s(a[2],24),line:s(a[3],24,1),lid:s(a[4],60),from:s(a[5],14)};origin='sent';loadStreet();return arrive()}
+   if(a[0]==='h'&&a.length===5&&/^[0-4w]$/.test(a[3])){card={to:s(a[1],14,1),day:'',from:s(a[2],14),lid:'',line:s(a[4],60,a[3]==='w')};answer=a[3];origin='returned';return evening()}
+   throw 0
+  }catch{bad.textContent='part of this link is missing. you can still look at the street.'}
+ }
+ loadStreet();front()
+}
+G.nap(()=>{asleep=true;cancelAnimationFrame(raf);raf=0;clearTimeout(cue);job?.abort();if(!muted){muted=true;hush();S.textContent='try the sound again';S.setAttribute('aria-pressed','false')}},gap=>{
+ asleep=false;up=up.map(x=>x&&x+gap);if(looked)looked+=gap;if(allUp)allUp+=gap;if(since)since+=gap;if(go)go.at+=gap
+ if(address!==location.href)return load()
+ if(stage==='all'){stage='look';everybody()}wake()
+})
+const moved=()=>{if(address!==location.href)load()}
+addEventListener('hashchange',moved);addEventListener('popstate',moved);addEventListener('pageshow',()=>{moved();wake()})
+if(window.ResizeObserver)new ResizeObserver(()=>{size();placed='';wake()}).observe(V);addEventListener('resize',()=>{size();placed='';wake()})
+still.addEventListener?.('change',()=>{if(go){cam=go.b;go=null}cancelAnimationFrame(raf);raf=0;wake()})
+document.fonts?.load?.('600 40px Jost').then(()=>{ink.text='';wake()}).catch(()=>{})
+window.BIGDAY={seconds,movie:(g,t,q)=>movie(g,t,q||sample()),draw:(g,w,h,o)=>street(g,w,h,{t:20,up:Array(12).fill(1),mouse:1,sheet:1,flask:1,party:2.4,beat:null,...o}),ready:()=>Promise.all([...everything,['dusk'],['soup']].map(([n,e])=>get(n,e).ready)),track,get state(){return{stage,at,cam,count:count(),parts:Object.keys(parts).length,sound:ac?.state}}}
+label();size();load()
+})()
+@@@@FILE@@@@
+pointcast|pointcast
+the windows|las ventanas
+the whole street’s up|se levantó toda la calle
+how did it go?|¿cómo te fue?
+or in your own words · 60 letters|o con tus palabras · 60 letras
+send it|mandar
+as a video|en video
+see what they’ll see|ver lo que va a ver
+change it|cambiar
+the link|el enlace
+whose day is it?|¿de quién es el día?
+their name · 14 letters|su nombre · 14 letras
+what’s the day?|¿qué tiene ese día?
+or say it yourself · 24 letters|o dilo tú · 24 letras
+on the bedsheet|en la sábana
+or paint your own · 22 letters|o pinta la tuya · 22 letras
+and a bit of paper under the flask’s lid, just for them, if you like|y un papelito bajo la tapa del termo, que solo va a leer esa persona, si quieres
+60 letters|60 letras
+from · 14 letters|de parte de · 14 letras
+twelve animals and a tuba is a lot, some mornings. for a hospital, or a day somebody’s frightened of,|doce animales y una tuba son demasiado algunas mañanas. para un hospital, o para un día que da miedo,
+there’s a quieter one|hay uno más tranquilo
+get them up|que se levanten
+go back|volver
+the bear|el oso
+the moles|los topos
+the snail|el caracol
+the heron|la garza
+the walrus|la morsa
+the hen|la gallina
+the goose|el ganso
+the elephant|la elefanta
+the hedgehog|el erizo
+the badger|el tejón
+the sloth|el perezoso
+the owl|el búho
+a saucepan. it was the nearest thing.|una cacerola. era lo que tenía más a mano.
+one pair of binoculars. “she’s looking at her shoes.” “let me see. let me see.”|unos binoculares para los dos. «se está mirando los zapatos». «a ver. a ver».
+he got up at four to be in time.|se levantó a las cuatro para llegar a tiempo.
+he’s applauding. correctly.|está aplaudiendo. como debe ser.
+he only knows the one tune. he’s going to play it.|solo se sabe una canción. y la va a tocar.
+still in her curlers. she said she’d only be a minute.|todavía con los rulos puestos. dijo que era un minutito.
+no instrument. he’s never needed one.|sin instrumento. nunca le ha hecho falta.
+she’s been saving that confetti since june.|lleva desde junio guardando ese confeti.
+two flags. he made them last night, under the covers.|dos banderas. las hizo anoche, debajo de las cobijas.
+he’s sending something down. mind your head.|está bajando algo. cuidado con la cabeza.
+his arm’s on its way up. give him a minute.|ya va subiendo el brazo. dale un minuto.
+he should have been in bed an hour ago. wouldn’t hear of it.|se tenía que haber dormido hace una hora. ni hablar.
+the exam|el examen
+the interview|la entrevista
+the first day|el primer día
+the driving test|el examen de manejo
+the big match|el partido
+the audition|la audición
+go on, {name}|¡vamos, {name}!
+you’re ready|tú puedes
+we got up for this|madrugamos por ti
+you’ve done the work|ya te lo sabes
+soup after|y luego, sopa
+show them, {name}|que te vean, {name}
+you’ve already done the hard part.|lo difícil ya lo hiciste.
+text me after. or don’t.|escríbeme después. o no.
+i put the good cookies in too.|también te puse las galletas buenas.
+it went well.|me fue bien.
+nobody said anything for about a second. then the goose.|nadie dijo nada como por un segundo. después, el ganso.
+it’s done.|ya pasó.
+the walrus put the tuba down, very gently, and nodded.|la morsa dejó la tuba con mucho cuidado y dijo que sí con la cabeza.
+it went.|pues… fue.
+the bear said that’s the most anybody can say about anything.|el oso dijo que eso es lo más que se puede decir de cualquier cosa.
+not yet. it moved.|todavía no. lo cambiaron de día.
+the snail said that’s all right. he’d only just got there.|el caracol dijo que no hay problema. él apenas iba llegando.
+i don’t want to talk about it. is there soup?|no quiero hablar de eso. ¿hay sopa?
+nobody asked. the badger pulled up the flask and sent it down again, full.|nadie preguntó. el tejón subió el termo y lo volvió a bajar, lleno.
+the whole street heard. the moles wrote it down.|lo oyó toda la calle. los topos lo apuntaron.
+the top row|la fila de arriba
+the third row|la tercera fila
+the second row|la segunda fila
+the first row|la primera fila
+on the left|a la izquierda
+in the middle|en medio
+on the right|a la derecha
+{row}, {side}. the blind’s down.|{row}, {side}. la persiana está abajo.
+{name}. it’s the day.|{name}. hoy es el día.
+it’s very early. there’s nobody about.|es muy temprano. no hay nadie.
+look up|mira arriba
+every blind’s down.|todas las persianas están abajo.
+tap a window.|toca una ventana.
+wake one of them|despertar a alguien
+all of them|a toda la calle
+that’s done it|ya se armó
+wake another|despertar a alguien más
+that’s everybody.|ya no falta nadie.
+there’s something on a string|viene bajando algo
+from the beginning|desde el principio
+get them up for somebody|levantarlos por alguien
+soup. it’s still hot.|sopa. sigue calientita.
+off you go|andando
+back to the street|volver a la calle
+go on, then, {name}.|que te vaya bien, {name}.
+they’ll leave the windows open.|van a dejar las ventanas abiertas.
+come back to this link after, if you feel like it. they’d like to hear. they won’t ask.|vuelve a este enlace después, si tienes ganas. les gustaría saber. no van a preguntar.
+tell them how it went|contarles cómo me fue
+only if you want to.|solo si quieres.
+not now|ahora no
+choose one, or write your own.|elige una o escribe la tuya.
+up to {n} letters, please.|hasta {n} letras, por favor.
+{name}’s home.|ya llegó {name}.
+nobody on the street’s making a sound.|en la calle nadie hace ruido.
+ask {name}|preguntarle a {name}
+get them up for somebody else|levantarlos por alguien más
+who’s it for?|¿para quién es?
+a little shorter, please, so it fits in a link.|un poco más corto, por favor, para que quepa en el enlace.
+they’ll be up for {name}.|van a madrugar por {name}.
+the blinds are down till the link’s opened. send it the night before, or first thing.|las persianas siguen abajo hasta que se abra el enlace. mándalo la noche antes, o tempranito.
+sound off|sin sonido
+sound on|con sonido
+try the sound again|probar el sonido
+video without sound|video sin sonido
+send it or save it|mandar o guardar
+cancel · {n}%|cancelar · {n} %
+no video this time. try the link.|esta vez no salió el video. prueba con el enlace.
+nothing saved? open this page in your browser.|¿no se guardó? abre esta página en tu navegador.
+one picture didn’t arrive. you can still read everything.|faltó una imagen. igual puedes leer todo.
+the picture’s on its way.|ya viene la imagen.
+part of this link is missing. you can still look at the street.|falta parte del enlace. igual puedes ver la calle.
+see how it goes|ver cómo es
+somebody’s got a big day. have the whole street at their windows for it, first thing, with whatever makes a noise.|alguien tiene un día importante. que toda la calle se asome tempranito, con lo que haga ruido.
+go on, mo|¡vamos, mo!
+Three tall houses on a wet street, very early, with every blind down. A mouse in a blue coat stands on the middle step looking at her shoes.|Tres casas altas en una calle mojada, muy temprano, con todas las persianas abajo. Una ratona de abrigo azul está en el escalón de en medio, mirándose los zapatos.
+Somebody’s got a big day. Have the whole street at their windows for it, first thing, with whatever makes a noise.|Alguien tiene un día importante. Que toda la calle se asome tempranito, con lo que haga ruido.
+it’s the day.|hoy es el día.
+It’s very early, and there’s nobody about. Look up.|Es muy temprano y no hay nadie. Mira para arriba.
+Twelve animals at the windows of three tall houses at dawn with saucepans, a tuba and confetti, a mouse on the step looking up, and a bedsheet that reads “the whole street’s up.”|Doce animales en las ventanas de tres casas altas al amanecer, con cacerolas, una tuba y confeti; una ratona mira desde el escalón y una sábana dice «se levantó toda la calle».
+the same street with every window open and somebody at each one, making a noise. there’s a bedsheet strung across the middle, and the mouse is looking up.|la misma calle con todas las ventanas abiertas y alguien en cada una, haciendo ruido. hay una sábana tendida de lado a lado, y la ratona mira hacia arriba.
+the same street in the evening. the lamps are lit and everybody’s at their windows, keeping quiet. the mouse is home, waving, with the flask under her arm.|la misma calle al anochecer. los faroles están encendidos y todos están en sus ventanas, sin hacer ruido. la ratona ya llegó y saluda, con el termo bajo el brazo.
+it’s the badger’s flask.|es el termo del tejón.
+it’s warm.|está calientito.
+unscrew the lid|abrir el termo
+bring the flask back whenever. or don’t.|me devuelves el termo cuando quieras. o nunca.
+the flask on the step with its cup beside it, steaming, and a bit of paper tucked under the cup.|el termo en el escalón con la tapa al lado, echando humito, y un papelito debajo de la tapa.
+@@@@FILE@@@@
+the whole street’s up|se levantó toda la calle
+Somebody’s got a big day. Have the whole street at their windows for it, first thing, with whatever makes a noise.|Alguien tiene un día importante. Que toda la calle se asome tempranito, con lo que haga ruido.
+it’s the day.|hoy es el día.
+It’s very early, and there’s nobody about. Look up.|Es muy temprano y no hay nadie. Mira para arriba.
+Twelve animals at the windows of three tall houses at dawn with saucepans, a tuba and confetti, a mouse on the step looking up, and a bedsheet that reads “the whole street’s up.”|Doce animales en las ventanas de tres casas altas al amanecer, con cacerolas, una tuba y confeti; una ratona mira desde el escalón y una sábana dice «se levantó toda la calle».
+the whole street’s up · for an exam, an interview, a first day. the walrus only knows one tune.|se levantó toda la calle · para un examen, una entrevista, un primer día. la morsa solo se sabe una canción.
+good luck for the exam message with animals
+send somebody good luck for a job interview
+first day at a new job good luck video
+driving test good luck card to text
+everybody’s cheering for you
+suerte en el examen para mandar por whatsapp
+ánimo para una entrevista de trabajo
+suerte en tu primer día de trabajo
+mucha suerte en el examen de manejo
+que te vaya bien hoy
