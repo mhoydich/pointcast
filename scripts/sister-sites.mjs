@@ -100,16 +100,25 @@ export function mainScript(html) {
   return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]).find((src) => src.startsWith('/') || src.startsWith('./'))?.replace(/^\.?\//, '');
 }
 
-/** Takes out the pages that are merged but not okayed for the real address, and their lines in the sitemap. */
+/**
+ * Takes out the pages that are merged but not okayed for the real address, and their lines in the sitemap. If one was up
+ * before, Cloudflare can go on serving its files from some places for a week. A redirect to the folder above comes before
+ * those old copies, everywhere at once.
+ */
 export function leaveOut(site, folder) {
-  for (const path of Object.keys(site.leaveOut || {})) {
+  const paths = Object.keys(site.leaveOut || {});
+  if (!paths.length) return;
+  for (const path of paths) {
     const at = join(folder, path);
     if (!existsSync(at)) throw new Error(`leaveOut names ${path}, but the site has no such folder. Take it off the list.`);
     rmSync(at, { recursive: true });
   }
+  const rules = join(folder, '_redirects');
+  const lines = paths.flatMap((path) => { const above = path.replace(/[^/]+\/$/, ''); return [`${path.slice(0, -1)} ${above} 302`, `${path}* ${above} 302`]; });
+  writeFileSync(rules, `${lines.join('\n')}\n${existsSync(rules) ? readFileSync(rules, 'utf8') : ''}`);
   const map = join(folder, 'sitemap.xml');
-  if (site.leaveOut && existsSync(map)) {
-    const gone = Object.keys(site.leaveOut).map((path) => `<loc>${site.address}${path}`);
+  if (existsSync(map)) {
+    const gone = paths.map((path) => `<loc>${site.address}${path}`);
     writeFileSync(map, readFileSync(map, 'utf8').replace(/\s*<url>[\s\S]*?<\/url>/g, (one) => (gone.some((loc) => one.includes(loc)) ? '' : one)));
   }
 }
@@ -255,7 +264,7 @@ export async function check(site, folder, address = site.address, { get = fetch,
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let one = queue.shift(); one; one = queue.shift()) {
         try {
-          const reply = await get(`${address}${one.path}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(30000) });
+          const reply = await get(`${address}${one.path}`, { headers: { 'cache-control': 'no-cache' }, redirect: 'manual', signal: AbortSignal.timeout(30000) });
           one.words = one.judge(reply, Buffer.from(await reply.arrayBuffer()));
         } catch (error) { one.words = `gave no answer (${error.cause?.code || error.name})`; }
         if (one.words) wrong.push(one);

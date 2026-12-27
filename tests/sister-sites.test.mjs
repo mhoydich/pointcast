@@ -68,7 +68,8 @@ test('a page that is merged but not okayed stays off the site and off its sitema
   assert.deepEqual(mistakes(one), []);
   assert.match(lookOver(one, at).join(), /\/c\/new\/ should have been left out/);
   leaveOut(one, at);
-  assert.deepEqual(filesIn(at), ['b/index.html', 'c/index.html', 'index.html', 'sitemap.xml']);
+  assert.deepEqual(filesIn(at), ['_redirects', 'b/index.html', 'c/index.html', 'index.html', 'sitemap.xml']);
+  assert.equal(readFileSync(join(at, '_redirects'), 'utf8'), '/c/new /c/ 302\n/c/new/* /c/ 302\n', 'old copies can\'t be reached either');
   assert.equal(readFileSync(join(at, 'sitemap.xml'), 'utf8'), `<urlset>\n${loc('/')}\n${loc('/c/')}\n</urlset>`);
   assert.deepEqual(lookOver(one, at), []);
   assert.throws(() => leaveOut(one, at), /no such folder/, 'a stale line has to go');
