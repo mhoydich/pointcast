@@ -1301,39 +1301,73 @@ function buildSoftScrubWashTexture() {
 function buildSandShadowPuddleTexture() {
   const W = 256, H = 256;
   const { canvas, ctx } = makeCanvas(W, H);
-  const rng = createRng('sand-shadow-puddle-v1');
+  const rng = createRng('sand-shadow-puddle-v2');
   const cx = 128, cy = 128;
 
-  // Soft primary watercolor shade pool in warm coastal sand-shadow taupe
-  const coreG = ctx.createRadialGradient(cx, cy, 8, cx, cy, 114);
-  coreG.addColorStop(0.0, 'rgba(116, 97, 74, 0.42)');
-  coreG.addColorStop(0.36, 'rgba(124, 105, 82, 0.29)');
-  coreG.addColorStop(0.68, 'rgba(136, 118, 94, 0.12)');
-  coreG.addColorStop(1.0, 'rgba(148, 130, 106, 0.0)');
+  // Deep dark umber-charcoal contact shadow right where the sprawling shrub meets the sand
+  // Darker than dune sand under ALL lighting (morning, noon, rain, and sunset!)
+  const coreG = ctx.createRadialGradient(cx, cy, 6, cx, cy, 108);
+  coreG.addColorStop(0.0, 'rgba(20, 14, 9, 0.78)');
+  coreG.addColorStop(0.32, 'rgba(24, 17, 11, 0.62)');
+  coreG.addColorStop(0.58, 'rgba(30, 21, 14, 0.32)');
+  coreG.addColorStop(0.80, 'rgba(34, 24, 16, 0.10)');
+  coreG.addColorStop(1.0, 'rgba(34, 24, 16, 0.0)');
   ctx.fillStyle = coreG;
   ctx.beginPath();
-  ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
   ctx.fill();
 
-  // Organic dappled outer foliage shadow lobes
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + (rng() - 0.5) * 0.35;
-    const dist = 34 + rng() * 24;
-    const rx = 44 + rng() * 22;
+  // Organic irregular shadow lobes under sprawling lower branches (never a sharp circle)
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + (rng() - 0.5) * 0.42;
+    const dist = 26 + rng() * 30;
+    const rx = 30 + rng() * 22;
     const lx = cx + Math.cos(a) * dist;
     const ly = cy + Math.sin(a) * dist;
-    const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, rx);
-    lg.addColorStop(0.0, 'rgba(118, 99, 76, 0.18)');
-    lg.addColorStop(0.6, 'rgba(132, 113, 90, 0.08)');
-    lg.addColorStop(1.0, 'rgba(142, 124, 100, 0.0)');
+    const lg = ctx.createRadialGradient(lx, ly, 3, lx, ly, rx);
+    lg.addColorStop(0.0, 'rgba(22, 15, 10, 0.34)');
+    lg.addColorStop(0.55, 'rgba(28, 20, 13, 0.14)');
+    lg.addColorStop(1.0, 'rgba(28, 20, 13, 0.0)');
     ctx.fillStyle = lg;
     ctx.beginPath();
     ctx.arc(lx, ly, rx, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Subtle watercolor grain tooth
-  applyPaperTooth(ctx, W, H, rng, 220, 0.05);
+  // Fine fallen litter & organic soil stipple tucked under the sprawling shrub skirt
+  const deadCols = ['#4d311f', '#5d3c26', '#3f2718', '#68452c'];
+  for (let i = 0; i < 64; i++) {
+    const a = rng() * Math.PI * 2;
+    const rad = 16 + Math.pow(rng(), 0.78) * 72;
+    const lx = cx + Math.cos(a) * rad;
+    const ly = cy + Math.sin(a) * rad;
+    const len = 1.4 + rng() * 1.9;
+    const wid = 0.8 + rng() * 1.1;
+    const rot = rng() * Math.PI * 2;
+    const fade = 1 - smoothstep(56, 88, rad);
+    if (fade <= 0.05) continue;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rot);
+    ctx.globalAlpha = (0.34 + rng() * 0.28) * fade;
+    ctx.fillStyle = deadCols[i % deadCols.length];
+    ctx.beginPath();
+    ctx.ellipse(0, 0, len, wid, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Strict smooth radial alpha mask so quad boundary is guaranteed 100% invisible
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  const maskG = ctx.createRadialGradient(cx, cy, 48, cx, cy, 118);
+  maskG.addColorStop(0.0, 'rgba(255,255,255,1)');
+  maskG.addColorStop(0.75, 'rgba(255,255,255,0.92)');
+  maskG.addColorStop(1.0, 'rgba(255,255,255,0)');
+  ctx.fillStyle = maskG;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
   return finalizeTexture(canvas, ctx, { bleed: false });
 }
 
@@ -2238,37 +2272,107 @@ export function createBuckwheatPlant({
   position = null,
   textures = null,
   detail = null,
+  getSandHeight = null,
 } = {}) {
   const isParv = species !== 'fasciculatum';
   const tex = textures || createPlantTextures();
   const geos = getSharedGeometries();
   const rng = createRng(`${species}-${seed}`);
-  const posZ = position ? (Array.isArray(position) ? (position[2] || 0) : (position.z || 0)) : 0;
-  const isNearDetail = detail ? detail === 'near' : posZ > -0.85;
+  const basePosX = position ? (Array.isArray(position) ? (position[0] || 0) : (position.x || 0)) : 0;
+  const basePosY = position ? (Array.isArray(position) ? (position[1] || 0) : (position.y || 0)) : 0;
+  const basePosZ = position ? (Array.isArray(position) ? (position[2] || 0) : (position.z || 0)) : 0;
+  const isNearDetail = detail ? detail === 'near' : basePosZ > -1.10;
+
+  function sampleRelSandY(dx, dz) {
+    if (typeof getSandHeight !== 'function') return 0;
+    return getSandHeight(basePosX + dx, basePosZ + dz) - basePosY;
+  }
 
   const group = new THREE.Group();
   group.name = isParv ? 'EriogonumParvifolium' : 'EriogonumFasciculatum';
   applyPosition(group, position);
 
-  // Soft radial watercolor sand-shadow puddle disc right at y = 0.006 on the dune sand
-  // Mounted directly on `group` (not `plantRoot`) so wind sway never tilts it into/off the sand!
+  // Terrain-conforming dark contact shadow + fallen leaf litter mesh hugging every dune slope/ripple!
+  // Zero flat-plane terrain intersection edges and always darker than sand even at sunset.
   const shadowMat = new THREE.MeshBasicMaterial({
     map: tex.sandShadowPuddle || createPlantTextures().sandShadowPuddle,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.88,
+    fog: true,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
-  const shadowMesh = new THREE.Mesh(geos.shadowDisc, shadowMat);
-  const shadowBaseSize = isParv ? (1.06 + rng() * 0.18) : (0.86 + rng() * 0.16);
-  // Subtle directional offset away from low morning sun at (5.5, 4.2, -3.5)
-  shadowMesh.position.set(-0.07, 0.006, 0.05);
-  shadowMesh.rotation.y = rng() * Math.PI * 2;
-  shadowMesh.scale.set(shadowBaseSize, 1, shadowBaseSize * (0.9 + rng() * 0.2));
+  const shadowGeo = new THREE.PlaneGeometry(1.56, 1.56, 14, 14);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadowBaseXZ = [];
+  {
+    const sp = shadowGeo.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      shadowBaseXZ.push(sp.getX(i), sp.getZ(i));
+    }
+  }
+  const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+  const shadowBaseSize = isParv ? (1.18 + rng() * 0.16) : (0.94 + rng() * 0.14);
+  const shadowRotY = rng() * Math.PI * 2;
+  const cosSh = Math.cos(shadowRotY);
+  const sinSh = Math.sin(shadowRotY);
   shadowMesh.renderOrder = -1;
   group.add(shadowMesh);
+
+  let lastConformedScale = -1;
+  function conformShadowToSand(scale) {
+    if (Math.abs(scale - lastConformedScale) < 0.025) return;
+    lastConformedScale = scale;
+    const sp = shadowGeo.attributes.position;
+    const sx = scale;
+    const sz = scale * 0.94;
+    for (let i = 0; i < sp.count; i++) {
+      const bx = shadowBaseXZ[i * 2] * sx;
+      const bz = shadowBaseXZ[i * 2 + 1] * sz;
+      const rx = bx * cosSh - bz * sinSh;
+      const rz = bx * sinSh + bz * cosSh;
+      const ly = sampleRelSandY(rx, rz) + 0.005;
+      sp.setXYZ(i, rx, ly, rz);
+    }
+    sp.needsUpdate = true;
+  }
+  conformShadowToSand(shadowBaseSize);
+
+  // Real 3D curled fallen dead brown leaves scattered on the sand beneath & around the shrub skirt
+  const litterMat = new THREE.MeshLambertMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    emissive: 0x1a1009,
+    emissiveIntensity: 0.18,
+  });
+  const litterPieces = [];
+  const deadLeafPalette = [0x6e472d, 0x593923, 0x805537, 0x4b301d, 0x8c6240];
+  const litterCount = isParv ? 26 : 14;
+  for (let i = 0; i < litterCount; i++) {
+    const a = (i / litterCount) * Math.PI * 2 + (rng() - 0.5) * 0.52;
+    const r = (isParv ? 0.16 : 0.14) + Math.pow(rng(), 0.72) * (isParv ? 0.44 : 0.30);
+    const lx = Math.cos(a) * r;
+    const lz = Math.sin(a) * r;
+    const ly = sampleRelSandY(lx, lz);
+    const lw = 0.022 + rng() * 0.016;
+    const lh = 0.014 + rng() * 0.010;
+    const chip = buildCuppedCardGeometry(lw, lh, 0.007, 0.006, false);
+    // Gentle organic upward curl so leaves read cleanly as dried leaves (never razor-flat edge-on)
+    chip.rotateX(-Math.PI / 2 + (rng() > 0.5 ? 1 : -1) * (0.16 + rng() * 0.24));
+    chip.rotateZ((rng() - 0.5) * 0.34);
+    chip.rotateY(rng() * Math.PI * 2);
+    // Sit right on the sand (a few edges half-buried)
+    chip.translate(lx, ly + 0.004 + rng() * 0.005, lz);
+    setGeometryVertexColor(chip, deadLeafPalette[i % deadLeafPalette.length], 0.08, rng);
+    litterPieces.push(chip);
+  }
+  const mergedLitter = mergeGeometries(litterPieces);
+  for (let i = 0; i < litterPieces.length; i++) litterPieces[i].dispose();
+  const litterMesh = new THREE.Mesh(mergedLitter, litterMat);
+  group.add(litterMesh);
 
   const plantRoot = new THREE.Group();
   group.add(plantRoot);
@@ -2398,10 +2502,10 @@ export function createBuckwheatPlant({
   plantRoot.add(sproutGroup);
 
   // -------------------------------------------------------------------------
-  // 2. Grounded Woody Root Crown (sunk 0.05m cleanly into dune sand!) + Inner Cushion
+  // 2. Grounded Woody Root Crown + Flattened Basal Foliage Skirt Sitting Flush on Sand
   // -------------------------------------------------------------------------
   {
-    // Fine weathered root crown extending from y = -0.055 up to y = +0.025
+    // Fine weathered root crown buried firmly into dune sand
     const baseStem = new THREE.CylinderGeometry(
       isParv ? 0.0085 : 0.009,
       isParv ? 0.015 : 0.016,
@@ -2409,21 +2513,27 @@ export function createBuckwheatPlant({
       5,
       1
     );
-    baseStem.translate(0, -0.015, 0);
-    setGeometryGradientVertexColor(baseStem, 0x56463c, stemBaseHex, stemMidHex, -0.055, 0.025);
+    baseStem.translate(0, -0.022, 0);
+    setGeometryGradientVertexColor(baseStem, 0x56463c, stemBaseHex, stemMidHex, -0.062, 0.018);
     plantRoot.add(new THREE.Mesh(baseStem, stemMat));
 
-    // 3 low inner leaf cards tucked close to the sand so the mound feels lush & grounded
+    // Flattened ground-hugging basal skirt cards sitting flush along the dune slope (zero basket gap!)
     const innerLeaves = [];
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 + rng() * 0.6;
-      const w = isParv ? 0.34 : 0.30;
-      const h = isParv ? 0.30 : 0.34;
-      const c = buildCuppedCardGeometry(w, h, 0.05, 0.035, true);
-      c.rotateX(isParv ? 0.78 : 0.50);
+    const skirtCount = isParv ? 6 : 4;
+    for (let i = 0; i < skirtCount; i++) {
+      const a = (i / skirtCount) * Math.PI * 2 + (rng() - 0.5) * 0.38;
+      const dist = isParv ? (0.10 + rng() * 0.16) : (0.07 + rng() * 0.10);
+      const wx = Math.sin(a) * dist;
+      const wz = Math.cos(a) * dist;
+      const sy = sampleRelSandY(wx, wz);
+      const w = isParv ? (0.34 + rng() * 0.08) : 0.30;
+      const h = isParv ? (0.28 + rng() * 0.08) : 0.32;
+      const c = buildCuppedCardGeometry(w, h, 0.032, 0.022, true);
+      // Nearly flat sprawling tilt so underside hugs the sand instead of curving upward like a bowl
+      c.rotateX(isParv ? (1.16 + rng() * 0.24) : (0.68 + rng() * 0.22));
       c.rotateY(a);
-      c.translate(Math.sin(a) * 0.04, -0.03, Math.cos(a) * 0.04);
-      setGeometryVertexColor(c, 0xd4d7c9, 0.06, rng);
+      c.translate(wx, sy - 0.016, wz);
+      setGeometryVertexColor(c, i % 2 === 0 ? 0xc2c6b6 : 0xb4b8a6, 0.06, rng);
       innerLeaves.push(c);
     }
     const mergedInner = mergeGeometries(innerLeaves);
@@ -2432,38 +2542,58 @@ export function createBuckwheatPlant({
   }
 
   // -------------------------------------------------------------------------
-  // 3. Fine Tapered Arching Branches, Painted Leaf Mound, & 3D Floret Clusters
+  // 3. Sprawling Ground-Runner Branches + Low-Domed Flowering Boughs & 3D Florets
   // -------------------------------------------------------------------------
-  const branchCount = isParv ? 6 : 5;
+  const branchCount = isParv ? 8 : 5;
   const branches = [];
   const flowerHeads = [];
 
   for (let b = 0; b < branchCount; b++) {
-    const yaw = (b / branchCount) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+    const isGroundRunner = isParv && b % 2 === 1;
+    const yaw = (b / branchCount) * Math.PI * 2 + (rng() - 0.5) * 0.36;
+    const sinY = Math.sin(yaw);
+    const cosY = Math.cos(yaw);
     const branchPivot = new THREE.Group();
-    // Anchor slightly beneath sand surface so root emerges smoothly from dune sand
-    branchPivot.position.set(0, -0.012, 0);
+    // Anchor deep into sand so low sprawling branches emerge directly out of dune surface
+    branchPivot.position.set(0, -0.016, 0);
     branchPivot.rotation.y = yaw;
     plantRoot.add(branchPivot);
 
     const reach = isParv
-      ? 0.40 + rng() * 0.16
+      ? (isGroundRunner ? 0.50 + rng() * 0.22 : 0.36 + rng() * 0.14)
       : 0.34 + rng() * 0.16;
-    const archPeak = isParv
-      ? 0.23 + rng() * 0.12
-      : 0.44 + rng() * 0.18;
-    const tipDrop = isParv
-      ? 0.16 + rng() * 0.11
-      : 0.42 + rng() * 0.16;
-    const swayLat = (rng() - 0.5) * 0.13;
+    const swayLat = (rng() - 0.5) * 0.12;
 
-    // Curve originates at y = -0.042 (total -0.054m below sand!) so zero cut-off stems ever show
-    const mainCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, -0.042, 0),
-      new THREE.Vector3(swayLat * 0.32, archPeak * 0.58, reach * 0.34),
-      new THREE.Vector3(swayLat * 0.78, archPeak, reach * 0.72),
-      new THREE.Vector3(swayLat, tipDrop, reach),
-    ]);
+    // Sample actual sloped dune sand along this branch's azimuth so sprawling runners hug the ground
+    // and several lowest tips literally lie half-buried in sand!
+    const sandAtMid1 = sampleRelSandY(sinY * reach * 0.34, cosY * reach * 0.34) + 0.016;
+    const sandAtMid2 = sampleRelSandY(sinY * reach * 0.72, cosY * reach * 0.72) + 0.016;
+    const sandAtTip = sampleRelSandY(sinY * reach, cosY * reach) + 0.016;
+
+    let mainCurve;
+    if (isGroundRunner) {
+      // Sprawling coastal buckwheat ground-runner: lies flat along the sand, outer tip grazing or half-buried!
+      const buryTip = (b === 1 || b === 5) ? -0.018 : 0.014;
+      mainCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.036, 0),
+        new THREE.Vector3(swayLat * 0.32, sandAtMid1 + 0.048 + rng() * 0.025, reach * 0.34),
+        new THREE.Vector3(swayLat * 0.76, sandAtMid2 + 0.032 + rng() * 0.028, reach * 0.72),
+        new THREE.Vector3(swayLat, sandAtTip + buryTip + rng() * 0.016, reach),
+      ]);
+    } else {
+      const archPeak = isParv
+        ? 0.17 + rng() * 0.09
+        : 0.42 + rng() * 0.17;
+      const tipDrop = isParv
+        ? 0.06 + rng() * 0.07
+        : 0.38 + rng() * 0.16;
+      mainCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.038, 0),
+        new THREE.Vector3(swayLat * 0.32, Math.max(sandAtMid1 + 0.04, archPeak * 0.56), reach * 0.34),
+        new THREE.Vector3(swayLat * 0.78, Math.max(sandAtMid2 + 0.05, archPeak), reach * 0.72),
+        new THREE.Vector3(swayLat, Math.max(sandAtTip + 0.02, tipDrop), reach),
+      ]);
+    }
 
     const stemPieces = [];
     // Much finer & naturally tapered (~0.42x previous thickness: 0.0052 tapering to 0.0020!)
@@ -2478,47 +2608,58 @@ export function createBuckwheatPlant({
     );
     stemPieces.push(mainBranch);
 
-    const leafCardsForBranch = 3;
+    const leafCardsForBranch = isGroundRunner ? 4 : 3;
     const leafPieces = [];
 
     for (let l = 0; l < leafCardsForBranch; l++) {
-      const t = lerp(0.16, 0.94, l / (leafCardsForBranch - 1));
+      const t = lerp(0.14, 0.96, l / (leafCardsForBranch - 1));
       const pt = mainCurve.getPoint(t);
-      const cardW = isParv ? (0.31 + rng() * 0.11) : (0.30 + rng() * 0.10);
-      const cardH = isParv ? (0.29 + rng() * 0.10) : (0.35 + rng() * 0.11);
-      const card = buildCuppedCardGeometry(cardW, cardH, 0.045, 0.035, true);
+      const cardW = isGroundRunner ? (0.30 + rng() * 0.10) : (isParv ? (0.31 + rng() * 0.10) : (0.30 + rng() * 0.10));
+      const cardH = isGroundRunner ? (0.25 + rng() * 0.08) : (isParv ? (0.27 + rng() * 0.09) : (0.35 + rng() * 0.11));
+      const card = buildCuppedCardGeometry(cardW, cardH, isGroundRunner ? 0.028 : 0.042, isGroundRunner ? 0.018 : 0.032, true);
 
-      const pitch = isParv
-        ? lerp(0.48, 1.06, t) + (rng() - 0.5) * 0.24
-        : lerp(0.26, 0.72, t) + (rng() - 0.5) * 0.20;
-      const sideTwist = (l % 2 === 0 ? 1 : -1) * (0.42 + rng() * 0.46);
-      const roll = (rng() - 0.5) * 0.42;
+      const pitch = isGroundRunner
+        ? lerp(1.06, 1.38, t) + (rng() - 0.5) * 0.16
+        : isParv
+          ? lerp(0.58, 1.12, t) + (rng() - 0.5) * 0.22
+          : lerp(0.28, 0.72, t) + (rng() - 0.5) * 0.20;
+      const sideTwist = (l % 2 === 0 ? 1 : -1) * (0.42 + rng() * 0.44);
+      const roll = (rng() - 0.5) * 0.34;
 
       card.rotateZ(roll);
       card.rotateX(pitch);
       card.rotateY(sideTwist);
-      card.translate(pt.x, pt.y - 0.036, pt.z);
+      card.translate(pt.x, pt.y - (isGroundRunner ? 0.018 : 0.032), pt.z);
 
-      const tintHex = t > 0.65 ? 0xfaf7ef : t > 0.4 ? 0xeeede3 : 0xdcdfd4;
+      const tintHex = isGroundRunner
+        ? (t > 0.65 ? 0xe8e5d8 : 0xcfcfc2)
+        : (t > 0.65 ? 0xfaf7ef : t > 0.4 ? 0xeeede3 : 0xdcdfd4);
       setGeometryVertexColor(card, tintHex, 0.06, rng);
       leafPieces.push(card);
     }
 
     // Flowering peduncles & seam-free 3D floret cluster heads
-    const headsOnBranch = isParv ? (b % 3 === 0 ? 3 : 2) : 2;
+    // Upper boughs carry 2-3 lush heads; sprawling ground-runners send up 1-2 lower coastal heads
+    const headsOnBranch = isParv
+      ? (isGroundRunner ? (b === 1 || b === 5 ? 2 : 1) : (b === 0 || b === 4 ? 3 : 2))
+      : 2;
 
     for (let h = 0; h < headsOnBranch; h++) {
-      const anchorT = headsOnBranch === 3
-        ? [0.46, 0.74, 0.96][h]
-        : [0.54, 0.94][h];
+      const anchorT = isGroundRunner
+        ? (headsOnBranch === 2 ? [0.36, 0.66][h] : 0.54)
+        : headsOnBranch === 3
+          ? [0.44, 0.72, 0.95][h]
+          : headsOnBranch === 2
+            ? [0.48, 0.88][h]
+            : 0.68;
       const basePt = mainCurve.getPoint(anchorT);
 
-      const latSpread = (h % 2 === 0 ? 1 : -1) * (0.06 + rng() * 0.09);
+      const latSpread = (h % 2 === 0 ? 1 : -1) * (0.05 + rng() * 0.08);
       const pedHeight = isParv
-        ? (0.14 + rng() * 0.13) * (1.12 - anchorT * 0.25)
+        ? (isGroundRunner ? 0.12 + rng() * 0.09 : (0.14 + rng() * 0.12) * (1.12 - anchorT * 0.22))
         : (0.18 + rng() * 0.15);
       const pedOut = isParv
-        ? 0.08 + rng() * 0.10
+        ? 0.06 + rng() * 0.09
         : 0.05 + rng() * 0.08;
 
       const midPt = new THREE.Vector3(
@@ -2627,8 +2768,9 @@ export function createBuckwheatPlant({
       pivot: branchPivot,
       baseYaw: yaw,
       phase: rng() * Math.PI * 2,
-      flexibility: 0.75 + rng() * 0.5,
-      baseArch: isParv ? 0.07 + rng() * 0.07 : -0.04 + rng() * 0.06,
+      flexibility: isGroundRunner ? (0.24 + rng() * 0.16) : (0.72 + rng() * 0.45),
+      baseArch: isGroundRunner ? (0.015 + rng() * 0.02) : (isParv ? 0.05 + rng() * 0.06 : -0.04 + rng() * 0.06),
+      isGroundRunner,
     });
   }
 
@@ -2666,11 +2808,13 @@ export function createBuckwheatPlant({
     if (growth <= 0.005) {
       plantRoot.visible = false;
       shadowMesh.visible = false;
+      litterMesh.visible = false;
       for (let i = 0; i < flowerHeads.length; i++) flowerHeads[i].isBlooming = false;
       return;
     }
     plantRoot.visible = true;
     shadowMesh.visible = true;
+    litterMesh.visible = growth > 0.24;
 
     const sproutFactor = growth < 0.36 ? smoothstep(0.01, 0.14, growth) * (1 - smoothstep(0.22, 0.36, growth)) : 0;
     sproutGroup.visible = sproutFactor > 0.01;
@@ -2681,14 +2825,14 @@ export function createBuckwheatPlant({
 
     const shrubGrowth = smoothstep(0.08, 1.0, growth);
     const mainScale = lerp(0.14, 1.0, Math.pow(shrubGrowth, 0.78)) * maturity;
-    const spreadXZ = isParv ? mainScale * lerp(0.76, 1.05, shrubGrowth) : mainScale;
-    const heightY = mainScale * lerp(0.84, 1.0, moisture * 0.6 + 0.4);
+    const spreadXZ = isParv ? mainScale * lerp(0.76, 1.08, shrubGrowth) : mainScale;
+    const heightY = mainScale * lerp(0.84, 0.96, moisture * 0.6 + 0.4);
     plantRoot.scale.set(spreadXZ, heightY, spreadXZ);
 
-    // Grounded watercolor sand-shadow puddle scales cleanly with shrub canopy spread
-    const shadowScale = Math.max(0.22, spreadXZ) * shadowBaseSize;
-    shadowMesh.scale.set(shadowScale, 1, shadowScale * 0.94);
-    shadowMat.opacity = lerp(0.26, 0.76, smoothstep(0.05, 0.75, growth));
+    // Terrain-conforming dark contact shadow hugs dune slopes with zero clipping edge!
+    const shadowScale = Math.max(0.24, spreadXZ) * shadowBaseSize;
+    conformShadowToSand(shadowScale);
+    shadowMat.opacity = lerp(0.32, 0.90, smoothstep(0.05, 0.75, growth));
 
     workColor.copy(dryLeafColor).lerp(wetLeafColor, smoothstep(0.0, 0.85, moisture));
     const ageWarmth = smoothstep(10, 36, ageMonths) * 0.16 + rust * 0.16;
@@ -2704,11 +2848,12 @@ export function createBuckwheatPlant({
       eggMat.opacity = smoothstep(0.05, 0.45, eggs) * (0.85 + 0.15 * Math.sin(time * 2.2));
     }
 
-    const baseSway = Math.sin(time * 1.1 + (position?.x || 0) * 0.5) * 0.022 * effectiveWind;
-    plantRoot.rotation.z = -Math.sin(windAngle) * (0.028 * effectiveWind + baseSway);
-    plantRoot.rotation.x = Math.cos(windAngle) * (0.028 * effectiveWind + baseSway);
+    // Keep base crown firmly anchored on sand while upper branches and flower heads sway freely
+    const baseSway = Math.sin(time * 1.1 + basePosX * 0.5) * 0.008 * effectiveWind;
+    plantRoot.rotation.z = -Math.sin(windAngle) * (0.010 * effectiveWind + baseSway);
+    plantRoot.rotation.x = Math.cos(windAngle) * (0.010 * effectiveWind + baseSway);
 
-    const dryDroop = (1 - moisture) * (isParv ? 0.07 : 0.055);
+    const dryDroop = (1 - moisture) * (isParv ? 0.045 : 0.050);
     for (let i = 0; i < branches.length; i++) {
       const br = branches[i];
       const relWind = br.baseYaw - windAngle;

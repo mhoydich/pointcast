@@ -158,55 +158,49 @@ function createSkyBackdropTexture() {
   const ctx = canvas.getContext('2d');
   const rng = makeSeededRng(41109);
 
-  // Early-morning coastal El Segundo marine layer: pale silver-periwinkle zenith to warm apricot-cream horizon
+  // Full-dome equirectangular early-morning coastal sky (y=0 zenith +90°, y=0.50*h 0°; dune crest sits at +7.3° ≈ 0.459, phone top at +20.8° ≈ 0.384)
+  // Carries cool pale periwinkle-silver sky seamlessly all the way past the top pixel of portrait phones!
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0.0, '#c6d2dd');
-  grad.addColorStop(0.32, '#dbe1e3');
-  grad.addColorStop(0.58, '#ede6d8');
-  grad.addColorStop(0.76, '#f4e6cf');
-  grad.addColorStop(0.92, '#e8dcc7');
-  grad.addColorStop(1.0, '#dccdb5');
+  grad.addColorStop(0.00, '#b5c5d5');
+  grad.addColorStop(0.33, '#c2d0dc');
+  grad.addColorStop(0.385, '#cfd8e0');
+  grad.addColorStop(0.425, '#dfe3e0');
+  grad.addColorStop(0.458, '#efe6d6');
+  grad.addColorStop(0.492, '#f2e4cc');
+  grad.addColorStop(0.55, '#e5d8c2');
+  grad.addColorStop(1.00, '#d8c9b0');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Soft low morning sun glow off to the right-rear (early light across dunes)
-  const sunX = w * 0.68;
-  const sunY = h * 0.56;
-  const sunGrad = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, h * 0.48);
-  sunGrad.addColorStop(0, 'rgba(255, 246, 224, 0.72)');
-  sunGrad.addColorStop(0.38, 'rgba(252, 232, 200, 0.36)');
-  sunGrad.addColorStop(1, 'rgba(252, 232, 200, 0)');
+  // Soft low morning sun glow peeking over the right-forward dune crest (u ≈ 0.66 maps to +X, -Z)
+  const sunX = w * 0.66;
+  const sunY = h * 0.452;
+  const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, h * 0.16);
+  sunGrad.addColorStop(0, 'rgba(255, 247, 226, 0.72)');
+  sunGrad.addColorStop(0.42, 'rgba(252, 234, 202, 0.34)');
+  sunGrad.addColorStop(1, 'rgba(252, 234, 202, 0)');
   ctx.fillStyle = sunGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Hand-painted watercolor marine cloud washes
-  for (let i = 0; i < 26; i++) {
+  // Hand-painted watercolor marine cloud washes across the +6°..+28° coastal sky dome band
+  for (let i = 0; i < 34; i++) {
     const cx = rng() * w;
-    const cy = h * (0.14 + rng() * 0.42);
-    const rx = 80 + rng() * 190;
-    const ry = 18 + rng() * 44;
+    const cy = h * (0.33 + rng() * 0.13);
+    const rx = 56 + rng() * 140;
+    const ry = 8 + rng() * 18;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(1, ry / rx);
     const g = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
-    const tint = rng() > 0.5 ? 'rgba(250, 245, 235, 0.26)' : 'rgba(189, 202, 214, 0.18)';
+    const tint = rng() > 0.48 ? 'rgba(248, 243, 233, 0.24)' : 'rgba(182, 197, 212, 0.18)';
     g.addColorStop(0, tint);
-    g.addColorStop(1, 'rgba(250, 245, 235, 0)');
+    g.addColorStop(1, 'rgba(248, 243, 233, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
-
-  // Faint distant Pacific horizon ribbon (very soft, painterly)
-  const seaY = h * 0.74;
-  const seaGrad = ctx.createLinearGradient(0, seaY - 12, 0, seaY + 26);
-  seaGrad.addColorStop(0, 'rgba(176, 194, 206, 0)');
-  seaGrad.addColorStop(0.45, 'rgba(164, 184, 198, 0.28)');
-  seaGrad.addColorStop(1, 'rgba(226, 214, 194, 0)');
-  ctx.fillStyle = seaGrad;
-  ctx.fillRect(0, seaY - 12, w, 38);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -222,42 +216,45 @@ function createSunsetSkyTexture() {
   const ctx = canvas.getContext('2d');
   const rng = makeSeededRng(71925);
 
-  // Hand-painted watercolor Pacific sunset over El Segundo: slate-blue zenith -> dusty rose-apricot -> warm amber-gold horizon
+  // Full-dome equirectangular Pacific sunset over El Segundo (dune crest at +7.3° ≈ 0.459, desktop top at +16.3° ≈ 0.409, phone top at +20.8° ≈ 0.384)
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0.0, '#62758d');
-  grad.addColorStop(0.24, '#9e95a0');
-  grad.addColorStop(0.42, '#d89d86');
-  grad.addColorStop(0.58, '#f0b174');
-  grad.addColorStop(0.74, '#f4c286');
-  grad.addColorStop(1.0, '#d8ac82');
+  grad.addColorStop(0.00, '#4c5f78');
+  grad.addColorStop(0.33, '#5d708a');
+  grad.addColorStop(0.385, '#788095');
+  grad.addColorStop(0.415, '#a99296');
+  grad.addColorStop(0.440, '#db9b82');
+  grad.addColorStop(0.464, '#f3b474');
+  grad.addColorStop(0.495, '#eab782');
+  grad.addColorStop(0.55, '#dca97e');
+  grad.addColorStop(1.00, '#c89c78');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Low warm Pacific sun glow softly left-of-center above the dune crest
-  const sunX = w * 0.59;
-  const sunY = h * 0.56;
-  const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, h * 0.54);
-  sunGlow.addColorStop(0, 'rgba(255, 246, 214, 0.94)');
-  sunGlow.addColorStop(0.22, 'rgba(255, 202, 132, 0.72)');
-  sunGlow.addColorStop(0.54, 'rgba(238, 146, 98, 0.36)');
+  // Low warm Pacific sun glow softly left-forward right above the dune crest (u ≈ 0.82 maps to -X, -Z)
+  const sunX = w * 0.82;
+  const sunY = h * 0.458;
+  const sunGlow = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, h * 0.16);
+  sunGlow.addColorStop(0, 'rgba(255, 246, 214, 0.92)');
+  sunGlow.addColorStop(0.24, 'rgba(255, 202, 132, 0.68)');
+  sunGlow.addColorStop(0.58, 'rgba(238, 146, 98, 0.34)');
   sunGlow.addColorStop(1, 'rgba(222, 138, 96, 0)');
   ctx.fillStyle = sunGlow;
   ctx.fillRect(0, 0, w, h);
 
   // Soft watercolor evening marine cloud banks catching amber undersides
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 36; i++) {
     const cx = rng() * w;
-    const cy = h * (0.16 + rng() * 0.44);
-    const rx = 86 + rng() * 195;
-    const ry = 16 + rng() * 38;
+    const cy = h * (0.34 + rng() * 0.12);
+    const rx = 58 + rng() * 145;
+    const ry = 7 + rng() * 17;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(1, ry / rx);
     const g = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-    const warmCloud = cy > h * 0.36;
+    const warmCloud = cy > h * 0.41;
     const tint = warmCloud
-      ? 'rgba(252, 204, 150, 0.34)'
-      : 'rgba(138, 138, 152, 0.22)';
+      ? 'rgba(252, 200, 144, 0.34)'
+      : 'rgba(130, 128, 146, 0.22)';
     g.addColorStop(0, tint);
     g.addColorStop(1, 'rgba(232, 178, 132, 0)');
     ctx.fillStyle = g;
@@ -266,21 +263,6 @@ function createSunsetSkyTexture() {
     ctx.fill();
     ctx.restore();
   }
-
-  // Distant Pacific dusk horizon ribbon with soft golden sheen
-  const seaY = h * 0.74;
-  const seaGrad = ctx.createLinearGradient(0, seaY - 12, 0, seaY + 26);
-  seaGrad.addColorStop(0, 'rgba(134, 126, 134, 0)');
-  seaGrad.addColorStop(0.45, 'rgba(128, 120, 130, 0.34)');
-  seaGrad.addColorStop(1, 'rgba(214, 166, 124, 0)');
-  ctx.fillStyle = seaGrad;
-  ctx.fillRect(0, seaY - 12, w, 38);
-
-  const shimmer = ctx.createRadialGradient(sunX, seaY + 6, 4, sunX, seaY + 6, 140);
-  shimmer.addColorStop(0, 'rgba(255, 224, 164, 0.44)');
-  shimmer.addColorStop(1, 'rgba(255, 210, 144, 0)');
-  ctx.fillStyle = shimmer;
-  ctx.fillRect(sunX - 150, seaY - 8, 300, 30);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -808,8 +790,8 @@ function initDuneScene() {
   rimLight.position.set(-4.0, 2.5, 3.5);
   scene.add(rimLight);
 
-  // Watercolor sky backdrop curved softly behind the dunes
-  const skyGeom = new THREE.CylinderGeometry(24, 24, 14, 32, 1, true, Math.PI * 0.45, Math.PI * 1.1);
+  // Full closed watercolor sky dome wrapping 360° smoothly up to zenith (never stops with a top rim on phones!)
+  const skyGeom = new THREE.SphereGeometry(28, 36, 24);
   const skyTex = createSkyBackdropTexture();
   const skyMat = new THREE.MeshBasicMaterial({
     map: skyTex,
@@ -818,10 +800,10 @@ function initDuneScene() {
     depthWrite: false,
   });
   const skyBackdrop = new THREE.Mesh(skyGeom, skyMat);
-  skyBackdrop.position.set(0, 3.4, -2.0);
+  skyBackdrop.position.set(0, 0, 0);
   scene.add(skyBackdrop);
 
-  const sunsetSkyGeom = new THREE.CylinderGeometry(23.6, 23.6, 14, 32, 1, true, Math.PI * 0.45, Math.PI * 1.1);
+  const sunsetSkyGeom = new THREE.SphereGeometry(27.5, 36, 24);
   const sunsetSkyTex = createSunsetSkyTexture();
   const sunsetSkyMat = new THREE.MeshBasicMaterial({
     map: sunsetSkyTex,
@@ -832,7 +814,7 @@ function initDuneScene() {
     depthWrite: false,
   });
   const sunsetSkyBackdrop = new THREE.Mesh(sunsetSkyGeom, sunsetSkyMat);
-  sunsetSkyBackdrop.position.set(0, 3.4, -2.0);
+  sunsetSkyBackdrop.position.set(0, 0, 0);
   scene.add(sunsetSkyBackdrop);
 
   // Sculpted eye-level coastal sand dune mesh
@@ -1241,6 +1223,7 @@ function initDuneScene() {
           seed: p.seed,
           position: new THREE.Vector3(p.x, y, p.z),
           textures: plantTextures,
+          getSandHeight,
         });
         scene.add(vis.group);
         plantVisuals.set(p.id, vis);
