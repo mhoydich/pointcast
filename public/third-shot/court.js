@@ -14,6 +14,7 @@ import {
   NET_POST_HALF_W,
   ATTACK_X,
   tapeHeight,
+  camYawDegFor,
   ballAt,
   clamp,
 } from './flight.js';
@@ -47,11 +48,11 @@ function rng(seed) {
   };
 }
 
-/** Late afternoon sun palette — crisp, warm, sun-readable across all ten balls. */
+/** Clear late afternoon at the beach: bright pale warm sky, crisp sun, long warm shadows. */
 const AFTERNOON = [
-  { u: 0.0, elev: 28, az: 300, sun: '#fff1d4', sunI: 3.15, top: '#4f8fbe', mid: '#9ec4d8', low: '#ebe4cb', hemiS: '#c9e0ee', hemiG: '#bb8f7a', hemiI: 1.24, exp: 1.0 },
-  { u: 0.5, elev: 21, az: 294, sun: '#ffe3b2', sunI: 3.2, top: '#4c84b5', mid: '#abc2ce', low: '#f5dbb1', hemiS: '#c1d5e6', hemiG: '#bc8d74', hemiI: 1.18, exp: 1.04 },
-  { u: 1.0, elev: 14, az: 289, sun: '#ffc788', sunI: 3.15, top: '#4c75ab', mid: '#c2b3ba', low: '#f9ca92', hemiS: '#b6c1dc', hemiG: '#b4816f', hemiI: 1.14, exp: 1.1 },
+  { u: 0.0, elev: 22, az: 298, sun: '#fff3d4', sunI: 3.35, top: '#5aa5e5', mid: '#a6d6f0', low: '#fcedd4', hemiS: '#d6ebf8', hemiG: '#cda082', hemiI: 1.32, exp: 1.08 },
+  { u: 0.5, elev: 16, az: 293, sun: '#ffe0a8', sunI: 3.40, top: '#5196d8', mid: '#b9d6e8', low: '#fde2b4', hemiS: '#cde1f2', hemiG: '#ca997b', hemiI: 1.28, exp: 1.12 },
+  { u: 1.0, elev: 11.5, az: 288, sun: '#ffc985', sunI: 3.35, top: '#4a86ca', mid: '#c8d1e0', low: '#fdd39a', hemiS: '#c1d4ec', hemiG: '#c28d72', hemiI: 1.24, exp: 1.15 },
 ];
 
 function sunAt(u) {
@@ -151,15 +152,15 @@ const GROUND_COLOR = /* glsl */ `
   vec4 nA = texture2D(uNoise, cp / 41.0);
   vec4 nB = texture2D(uNoise, cp / 7.3 + 0.37);
   vec4 nC = texture2D(uNoise, cp / 1.7 + 0.11);
-  vec3 inCourt = vec3(0.046, 0.205, 0.345);
-  vec3 kitchen = vec3(0.088, 0.312, 0.455);
-  vec3 apron = vec3(0.640, 0.262, 0.198);
-  vec3 path = vec3(0.560, 0.452, 0.335);
+  vec3 inCourt = vec3(0.052, 0.228, 0.380);
+  vec3 kitchen = vec3(0.098, 0.345, 0.502);
+  vec3 apron = vec3(0.680, 0.285, 0.205);
+  vec3 path = vec3(0.620, 0.505, 0.375);
   vec2 ap = abs(cp);
   float aaC = max(fwidth(cp.x), fwidth(cp.y)) + 0.0005;
   float court = 1.0 - smoothstep(-aaC, aaC, max(ap.x - ${HALF_W_FT.toFixed(4)}, ap.y - ${BASE_FT.toFixed(4)}));
   float kit = 1.0 - smoothstep(-aaC, aaC, max(ap.x - ${HALF_W_FT.toFixed(4)}, ap.y - ${KIT_FT.toFixed(4)}));
-  float slab = 1.0 - smoothstep(-0.1, 0.1, max(ap.x - 23.0, ap.y - 34.0));
+  float slab = 1.0 - smoothstep(-0.1, 0.1, max(ap.x - 26.0, ap.y - 38.0));
   vec3 paint = mix(apron, inCourt, court);
   paint = mix(paint, kitchen, kit);
   paint *= 0.87 + 0.26 * nA.r;
@@ -271,17 +272,17 @@ varying vec3 vD;
 void main() {
   vec3 d = normalize(vD);
   float h = clamp(d.y, -0.05, 1.0);
-  vec3 col = mix(uLow, uMid, smoothstep(0.0, 0.17, h));
-  col = mix(col, uTop, smoothstep(0.10, 0.62, h));
+  vec3 col = mix(uLow, uMid, smoothstep(0.0, 0.16, h));
+  col = mix(col, uTop, smoothstep(0.14, 0.68, h));
   vec2 cuv = d.xz / (0.16 + max(0.0, d.y)) * 0.055;
   float c1 = texture2D(uNoise, cuv * vec2(0.55, 1.5) + 0.2).r;
   float c2 = texture2D(uNoise, cuv * vec2(1.7, 4.6)).g;
-  float cloud = smoothstep(0.50, 0.78, c1 * 0.72 + c2 * 0.34) * smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.50, 0.9, h));
+  float cloud = smoothstep(0.58, 0.84, c1 * 0.72 + c2 * 0.34) * smoothstep(0.04, 0.16, h) * (1.0 - smoothstep(0.45, 0.85, h));
   float s = max(0.0, dot(d, uSunDir));
-  vec3 lit = mix(uMid * 1.12, uLow * 1.24, 0.35 + 0.65 * pow(s, 3.0));
-  col = mix(col, lit, cloud * 0.52);
-  col += uSunCol * (0.16 * pow(s, 24.0) + 0.06 * pow(s, 5.0));
-  col += uSunCol * 2.1 * smoothstep(0.99955, 0.99985, s);
+  vec3 lit = mix(uMid * 1.15, uLow * 1.18, 0.4 + 0.6 * pow(s, 2.5));
+  col = mix(col, lit, cloud * 0.28);
+  col += uSunCol * (0.16 * pow(s, 22.0) + 0.07 * pow(s, 4.5));
+  col += uSunCol * 2.0 * smoothstep(0.99955, 0.99985, s);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -699,10 +700,10 @@ export class Court {
       wire.rotation.y = ang;
       f.add(wire);
     };
-    rail(-23, -34, 23, -34);
-    rail(23, -34, 23, 34);
-    rail(23, 34, -23, 34);
-    rail(-23, 34, -23, -34);
+    rail(-26, -38, 26, -38);
+    rail(26, -38, 26, 38);
+    rail(26, 38, -26, 38);
+    rail(-26, 38, -26, -38);
 
     const spots = small
       ? [[-31, -43, 27], [-10, -51, 31], [13, -46, 25], [33, -40, 29], [-36, 5, 28], [35, 9, 26]]
@@ -918,39 +919,53 @@ export class Court {
     this.renderer.setSize(this.w, this.h, false);
     this.portrait = this.h > this.w * 1.05;
     this.landscapeShort = !this.portrait && this.h <= 520;
-    this._applyCamera();
+    if (this.lastStart) this.frameBall(this.lastStart);
+    else this._applyCamera();
   }
 
-  /** Choose the fixed camera spot behind the contact point for this ball. Never moves during flight. */
+  /**
+   * Place the static camera 2.8 m behind the contact point along the line from the
+   * far kitchen middle (x = 1.0668, y = 0) through the ball, looking straight along
+   * that line so the ball sits centered and both far kitchen corners fit with margin.
+   */
   frameBall(start) {
-    const startXFt = -start.y * M_TO_FT; // +X right, -X left
-    const startZFt = -start.x * M_TO_FT; // +Z behind net
+    this.lastStart = start;
+    const kx = KITCHEN_X * 0.5;
+    const ky = 0;
+    const dx = kx - start.x;
+    const dy = ky - start.y;
+    const len = Math.max(1e-6, Math.hypot(dx, dy));
+    const fx = dx / len;
+    const fy = dy / len;
+    const camBackM = 2.8;
+    const camYM = this.portrait ? 2.4 : 2.15;
     const aspect = this.w / this.h;
 
-    if (this.portrait) {
-      // Narrow portrait phones: guarantee both far kitchen corners (±10 ft at Z = -7 ft) fit with margin.
-      const camZ = Math.max(29.8, startZFt + 9.2);
-      const distKit = camZ + KIT_FT;
-      const needHalf = 11.4;
-      const needTan = needHalf / (distKit * aspect);
-      const vfov = clamp((Math.atan(needTan) * 2 * 180) / Math.PI, 58, 76);
-      this.camPos.set(startXFt * 0.24, 8.4, camZ);
-      this.camTarget.set(startXFt * 0.08, tapeHeight(0) * M_TO_FT, 0);
-      this.camFov = vfov;
-      this.camAt = 0.44; // net tape slightly above the middle of the display
-    } else if (this.landscapeShort) {
-      const camZ = Math.max(30.8, startZFt + 11.2);
-      this.camPos.set(startXFt * 0.25, 8.2, camZ);
-      this.camTarget.set(startXFt * 0.08, tapeHeight(0) * M_TO_FT, 0);
-      this.camFov = 50;
-      this.camAt = 0.43;
-    } else {
-      const camZ = Math.max(31.5, startZFt + 11.8);
-      this.camPos.set(startXFt * 0.26, 8.6, camZ);
-      this.camTarget.set(startXFt * 0.08, tapeHeight(0) * M_TO_FT, 0);
-      this.camFov = 48;
-      this.camAt = 0.43;
+    this.camYawDeg = camYawDegFor(start);
+    this.camYawRad = (this.camYawDeg * Math.PI) / 180;
+    this.camFwdH = new THREE.Vector3(-Math.sin(this.camYawRad), 0, -Math.cos(this.camYawRad)).normalize();
+    this.camRightH = new THREE.Vector3(Math.cos(this.camYawRad), 0, -Math.sin(this.camYawRad)).normalize();
+
+    mToV(start.x - camBackM * fx, start.y - camBackM * fy, camYM, this.camPos);
+    mToV(kx, ky, tapeHeight(0), this.camTarget);
+
+    // Compute horizontal FOV needed so both far kitchen corners clear the viewport edges with >= 36 px margin.
+    const fwd = this.camTarget.clone().sub(this.camPos).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const cL = mToV(KITCHEN_X, COURT_HALF_W, 0);
+    const cR = mToV(KITCHEN_X, -COURT_HALF_W, 0);
+    let reqTanH = 0;
+    for (const corner of [cL, cR]) {
+      const rel = corner.clone().sub(this.camPos);
+      const cz = Math.max(0.1, rel.dot(fwd));
+      reqTanH = Math.max(reqTanH, Math.abs(rel.dot(right)) / cz);
     }
+    const edgeMargin = Math.min(38, this.w * 0.12);
+    const usableHalf = Math.max(0.5, (this.w * 0.5 - edgeMargin) / (this.w * 0.5));
+    const needTanV = (reqTanH / usableHalf) / aspect;
+    const minVfov = this.portrait ? 58 : 56;
+    this.camFov = clamp((Math.atan(needTanV) * 2 * 180) / Math.PI, minVfov, 78);
+    this.camAt = this.portrait ? 0.41 : 0.35;
     this._applyCamera();
   }
 
@@ -967,9 +982,18 @@ export class Court {
     c.updateMatrixWorld();
   }
 
+  projectWorld(v) {
+    const p = v.clone().project(this.camera);
+    return [(p.x * 0.5 + 0.5) * this.w, (-p.y * 0.5 + 0.5) * this.h];
+  }
+
+  paddleFaceWorld() {
+    this.playerPaddle.updateMatrixWorld(true);
+    return this.playerPaddle.localToWorld(new THREE.Vector3(0, 0.53, 0.03));
+  }
+
   project(xMeters, yMeters, zMeters = 0) {
-    const v = mToV(xMeters, yMeters, zMeters).project(this.camera);
-    return [(v.x * 0.5 + 0.5) * this.w, (-v.y * 0.5 + 0.5) * this.h];
+    return this.projectWorld(mToV(xMeters, yMeters, zMeters));
   }
 
   _poseOpponent(noun, { x, z, crouch = 0, lean = 0, sway = 0, armPitch = -0.35, armYaw = 0, armRoll = 0, reachZ = 0, squash = 0, armLen = 1 }) {
@@ -1144,17 +1168,29 @@ export class Court {
     this.groundU.uBall.value.copy(this.ball.position);
     this.groundU.uBallOn.value = 1;
 
-    // Hold paddle slightly off to the side and below the ball so the yellow ball stays clearly visible.
+    // Hold paddle in the camera's local right/back frame so ball and paddle stay centered and visible on every ball 1-10.
     const pV = mToV(start.x, start.y, start.z);
-    const aimRad = (aimDeg * Math.PI) / 180;
-    const drawZ = pullFrac * 2.15 - swing * 2.2;
-    const drawY = -0.68 - pullFrac * 0.82 + swing * 0.35;
-    const drawX = lerp(0.86, 0.18, pullFrac) + Math.sin(aimRad) * 0.72 * pullFrac;
+    const fwdH = this.camFwdH || new THREE.Vector3(0, 0, -1);
+    const rightH = this.camRightH || new THREE.Vector3(1, 0, 0);
+    const yawRad = this.camYawRad || 0;
+    const relAimRad = (aimDeg * Math.PI) / 180;
+    const sideOff = lerp(0.65, 0.14, pullFrac) + Math.sin(relAimRad) * 0.58 * pullFrac;
+    const backOff = 0.45 + pullFrac * 1.45 - swing * 1.65;
+    const faceYOff = -0.35 - pullFrac * 0.52 + swing * 0.28;
     const tiltSpin = clamp((spin + 20) / 60, 0, 1);
 
     this.playerPaddle.visible = true;
-    this.playerPaddle.position.set(pV.x + drawX, pV.y + drawY, pV.z + 0.92 + drawZ);
-    this.playerPaddle.rotation.set(-0.34 - pullFrac * 0.52 + swing * 1.15 - tiltSpin * 0.22, -aimRad * 0.65 - 0.18 * (1 - pullFrac), -0.14);
+    this.playerPaddle.position
+      .copy(pV)
+      .addScaledVector(rightH, sideOff)
+      .addScaledVector(fwdH, -backOff);
+    this.playerPaddle.position.y += faceYOff - 0.53;
+    this.playerPaddle.rotation.order = 'YXZ';
+    this.playerPaddle.rotation.set(
+      -0.30 - pullFrac * 0.48 + swing * 1.1 - tiltSpin * 0.20,
+      yawRad + relAimRad * 0.65 - 0.16 * (1 - pullFrac),
+      -0.12
+    );
 
     this.resetOpponents(start, idleTime);
     this.frameNo += 1;
@@ -1211,14 +1247,23 @@ export class Court {
       this.smear.visible = false;
     }
 
-    // Player paddle follow-through then settle out of the way.
+    // Player paddle follow-through along the camera's sightline, then settle out of view.
     if (showPaddle && t < 0.34) {
       const pV = mToV(flight.start.x, flight.start.y, flight.start.z);
+      const fwdH = this.camFwdH || new THREE.Vector3(0, 0, -1);
+      const rightH = this.camRightH || new THREE.Vector3(1, 0, 0);
+      const yawRad = this.camYawRad || 0;
+      const relAimRad = ((flight.aimDeg - (this.camYawDeg || 0)) * Math.PI) / 180;
       const sw = smooth(0, 0.09, t);
       const drop = smooth(0.14, 0.34, t);
       this.playerPaddle.visible = true;
-      this.playerPaddle.position.set(pV.x + 0.35, pV.y - 0.32 - drop * 1.35, pV.z + 0.35 - sw * 1.15);
-      this.playerPaddle.rotation.set(0.32 + sw * 0.45, -(flight.aimDeg * Math.PI) / 180 * 0.5, -0.08);
+      this.playerPaddle.position
+        .copy(pV)
+        .addScaledVector(rightH, 0.32)
+        .addScaledVector(fwdH, sw * 1.15 - 0.32);
+      this.playerPaddle.position.y += -0.82 - drop * 1.25;
+      this.playerPaddle.rotation.order = 'YXZ';
+      this.playerPaddle.rotation.set(0.30 + sw * 0.44, yawRad + relAimRad * 0.5, -0.08);
     } else {
       this.playerPaddle.visible = false;
     }

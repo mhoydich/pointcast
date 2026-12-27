@@ -207,6 +207,11 @@ function findCrossing(s0, dt, wx, wy, fn) {
   return { f, state: rk4Step(s0, f * dt, wx, wy) };
 }
 
+/** Camera horizontal heading (degrees) from contact point toward far kitchen center (x=1.0668, y=0). */
+export function camYawDegFor(start) {
+  return (Math.atan2(-start.y, KITCHEN_X * 0.5 - start.x) * 180) / Math.PI;
+}
+
 /**
  * Pure decision rule for boundary tests and flight resolution.
  * Given key event points, returns the outcome in flight order.
@@ -216,6 +221,10 @@ export function decideFromEvents({ nearBounce = null, netCross = null, earlyBoun
     return { result: 'short', reason: 'short', contact: nearBounce, attacker: null };
   }
   if (netCross) {
+    // The net ends at the posts (±3.3528 m); balls crossing beyond a post are wide, not net.
+    if (Math.abs(netCross.y) > NET_POST_HALF_W + EPS) {
+      return { result: 'wide', reason: 'wide_net', contact: netCross, attacker: null };
+    }
     const tape = tapeHeight(netCross.y);
     if (netCross.z - BALL_R <= tape + EPS) {
       return { result: 'net', reason: 'tape', contact: netCross, attacker: null, tapeHeight: tape };
@@ -717,6 +726,20 @@ export function check() {
   assert(bSideOut.result === 'wide', `bounce y=3.0481 -> ${bSideOut.result}`);
   const bWideNet = decideFromEvents({ netCross: { x: 0, y: 3.0481, z: 1.2 } });
   assert(bWideNet.result === 'wide', `net cross y=3.0481 -> ${bWideNet.result}`);
+  const bLowAtPost = decideFromEvents({ netCross: { x: 0, y: 3.3528, z: 0.5 } });
+  assert(bLowAtPost.result === 'net', `low ball at post y=3.3528 -> ${bLowAtPost.result}`);
+  const bLowPastPost = decideFromEvents({ netCross: { x: 0, y: 3.3529, z: 0.5 } });
+  assert(bLowPastPost.result === 'wide', `low ball past post y=3.3529 -> ${bLowPastPost.result}`);
+  const bLowPastPostR = decideFromEvents({ netCross: { x: 0, y: -3.3529, z: 0.5 } });
+  assert(bLowPastPostR.result === 'wide', `low ball past right post y=-3.3529 -> ${bLowPastPostR.result}`);
+  const bLowBetween = decideFromEvents({ netCross: { x: 0, y: 3.2, z: 0.5 } });
+  assert(bLowBetween.result === 'net', `low ball between sideline and post y=3.2 -> ${bLowBetween.result}`);
+
+  // Camera turn check: straight pull from ball 10 points at far kitchen center (1.0668, 0).
+  const yaw10L = camYawDegFor({ x: -7.05, y: 3.90, z: 0.55 });
+  const yaw10R = camYawDegFor({ x: -7.05, y: -3.90, z: 0.55 });
+  assert(Math.abs(yaw10L + yaw10R) < 1e-12 && yaw10L < 0 && camYawDegFor({ x: -6, y: 0, z: 0.75 }) === 0,
+    `camYawDegFor: ball1=0.00deg, ball10L=${yaw10L.toFixed(2)}deg, ball10R=${yaw10R.toFixed(2)}deg`);
 
   // Mirror symmetry check.
   const shotL = { start: { x: -6.65, y: 3.25, z: 0.70 }, vh: 9.0, vz: 5.83, aimDeg: -12, spin: 12 };

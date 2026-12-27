@@ -5,6 +5,7 @@ import {
   utcDayNumber,
   dailyTen,
   dailyPair,
+  camYawDegFor,
   gestureToLaunch,
   simulateShot,
   FULL_DRAW_PX,
@@ -18,6 +19,8 @@ const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = 'third-shot/v1';
 const EPOCH_DAY = utcDayNumber('2026-12-27'); // Day 0 = Coffee and Calendar
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const NUM_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 function loadState() {
   const today = utcDateString();
@@ -81,21 +84,69 @@ function verdictWords(flight, ballSpec) {
     case 'putaway':
       return { word: 'Put away.', sub: 'A little less.', good: false };
     case 'wide': {
-      // Guide the player back infield based on which sideline the ball missed past.
-      const missY = flight.contact ? flight.contact.y : ballSpec.y;
-      return { word: 'Wide.', sub: missY >= 0 ? 'Aim a little right.' : 'Aim a little left.', good: false };
+      // Determine which side of the screen the ball missed past so "left/right" always matches the display.
+      const yawRad = (camYawDegFor(ballSpec) * Math.PI) / 180;
+      const pt = flight.contact || {
+        x: ballSpec.x + Math.cos((flight.aimDeg * Math.PI) / 180),
+        y: ballSpec.y + Math.sin((flight.aimDeg * Math.PI) / 180),
+      };
+      const screenLeft = -(pt.x - ballSpec.x) * Math.sin(yawRad) + (pt.y - ballSpec.y) * Math.cos(yawRad);
+      return { word: 'Wide.', sub: screenLeft >= 0 ? 'Aim a little right.' : 'Aim a little left.', good: false };
     }
     default:
       return { word: 'Short.', sub: 'A little more.', good: false };
   }
 }
 
-function promptForBall(ball, index) {
-  if (index === 0) return 'Pull back. Let go.';
-  if (ball.offset >= 3.05) {
-    return ball.side > 0 ? 'Aim a little right.' : 'Aim a little left.';
+function promptForBall(_ball, index) {
+  return index === 0 ? 'Pull back. Let go.' : '';
+}
+
+/** One plain-English line about how the ten went, never repeating the score number. */
+function summaryLine(results, ballSpecs) {
+  const n = results.length;
+  const good = results.filter((r) => r.good).length;
+  const net = results.filter((r) => r.result === 'net').length;
+  const short = results.filter((r) => r.result === 'short').length;
+  const long = results.filter((r) => r.result === 'long').length;
+  const putaway = results.filter((r) => r.result === 'putaway').length;
+  const wide = results.filter((r) => r.result === 'wide').length;
+
+  if (good === n && n > 0) return 'Ten for ten. Every one died in the blue.';
+  if (good === 0) {
+    if (net + short >= Math.max(long, putaway, wide)) return 'Nothing got over cleanly. A little more.';
+    if (putaway >= Math.max(long, wide)) return 'They jumped on everything. Keep it lower.';
+    if (long >= wide) return 'Everything floated past the line. A little less.';
+    return 'Too many wandered wide today.';
   }
-  return '';
+
+  // Highlight a clear miss pattern first.
+  const lowMiss = net + short;
+  if (long >= 2 && long >= Math.max(lowMiss, putaway, wide)) {
+    return `${NUM_WORDS[long]} went long. A little less.`;
+  }
+  if (putaway >= 2 && putaway >= Math.max(lowMiss, long, wide)) {
+    return `${NUM_WORDS[putaway]} got put away. Keep it lower.`;
+  }
+  if (lowMiss >= 2 && lowMiss >= Math.max(long, putaway, wide)) {
+    return net >= short
+      ? `${NUM_WORDS[net]} in the net. A little more.`
+      : `${NUM_WORDS[lowMiss]} came up short. A little more.`;
+  }
+  if (wide >= 2 && wide >= Math.max(lowMiss, long, putaway)) {
+    return `${NUM_WORDS[wide]} went wide.`;
+  }
+
+  // Compare middle (balls 1-5) vs wide corner (balls 6-10).
+  const mid = results.filter((r) => (ballSpecs[r.ballIndex]?.offset ?? 0) < 3.0);
+  const corner = results.filter((r) => (ballSpecs[r.ballIndex]?.offset ?? 0) >= 3.0);
+  const midRate = mid.length ? mid.filter((r) => r.good).length / mid.length : 0;
+  const cornerRate = corner.length ? corner.filter((r) => r.good).length / corner.length : 0;
+  if (corner.length >= 3 && cornerRate - midRate >= 0.2) return 'You were better from the corner.';
+  if (mid.length >= 3 && midRate - cornerRate >= 0.35) return 'You were steadier from the middle.';
+  if (net === 0 && short === 0) return 'Nothing in the net today.';
+  if (putaway === 0) return 'They never got a clean look.';
+  return 'Good feel on the soft ones.';
 }
 
 function gestureScale() {
@@ -128,8 +179,14 @@ let firedNet = false;
 let firedAttack = false;
 let firedBounce = false;
 let firedSecond = false;
+let replayMode = false;
+let replayCompleted = [];
 let currentBallIndex = state.pending ? state.pending.ballIndex : state.completed.length;
 let activeShot = null;
+
+function activeResults() {
+  return replayMode ? replayCompleted : state.completed;
+}
 
 // Thumb gesture tracking
 const drag = {
@@ -161,11 +218,11 @@ function syncSoundButton() {
   $('sound-label').textContent = park.on ? 'Sound on' : 'Sound off';
 }
 
-function renderPips(el, activeIndex = currentBallIndex) {
+function renderPips(el, activeIndex = currentBallIndex, list = activeResults()) {
   el.innerHTML = '';
   for (let i = 0; i < 10; i += 1) {
     const li = document.createElement('li');
-    const done = state.completed[i];
+    const done = list[i];
     if (done) {
       li.className = done.good ? 'good' : 'miss';
       li.setAttribute('aria-label', `Ball ${i + 1}: ${done.good ? 'Good drop' : done.result}`);
@@ -318,7 +375,7 @@ function launchFlight(shotSpec, { commit = true } = {}) {
   activeShot = shotSpec;
   flight = simulateShot(shotSpec);
 
-  if (commit) {
+  if (commit && !replayMode) {
     // Commit gesture + computed result locally BEFORE playing the flight.
     state.pending = {
       ballIndex: currentBallIndex,
@@ -359,10 +416,11 @@ function launchFlight(shotSpec, { commit = true } = {}) {
 function finishFlightToVerdict() {
   const ball = currentBall();
   const words = verdictWords(flight, ball);
+  const results = activeResults();
 
-  // Save completed ball once (never double-count on wake/replay).
-  if (state.completed.length === currentBallIndex) {
-    state.completed.push({
+  // Save completed ball once (never double-count on wake/replay, never mutate today's saved set during Same ten again).
+  if (results.length === currentBallIndex) {
+    results.push({
       ballIndex: currentBallIndex,
       result: flight.result,
       reason: flight.reason,
@@ -370,8 +428,10 @@ function finishFlightToVerdict() {
       shot: activeShot,
     });
   }
-  state.pending = null;
-  saveState(state);
+  if (!replayMode) {
+    state.pending = null;
+    saveState(state);
+  }
 
   const v = $('verdict');
   v.classList.toggle('good', words.good);
@@ -387,7 +447,7 @@ function finishFlightToVerdict() {
 }
 
 function advanceAfterVerdict() {
-  currentBallIndex = state.completed.length;
+  currentBallIndex = activeResults().length;
   park.quiet(false);
   if (currentBallIndex >= 10) {
     showEnd();
@@ -397,17 +457,27 @@ function advanceAfterVerdict() {
   setupReadyBall({ roll: true });
 }
 
+function startSameTenAgain() {
+  park.start();
+  park.quiet(false);
+  replayMode = true;
+  replayCompleted = [];
+  currentBallIndex = 0;
+  setupReadyBall({ roll: false });
+}
+
 function showEnd() {
   mode = 'end';
   document.body.dataset.state = 'end';
   $('prompt').textContent = '';
   hideGhost();
   clearGuide();
-  const goodCount = state.completed.filter((r) => r.good).length;
+  const results = activeResults();
+  const goodCount = results.filter((r) => r.good).length;
   $('end-score').textContent = `${goodCount} of 10`;
-  $('end-drops').textContent = `${goodCount} ${goodCount === 1 ? 'good drop' : 'good drops'}`;
+  $('end-drops').textContent = summaryLine(results, balls);
   $('copied').textContent = '';
-  renderPips($('pips-end'), -1);
+  renderPips($('pips-end'), -1, results);
   setMode('end');
   court.setLight(1);
   court.frameBall(balls[0]);
@@ -415,6 +485,7 @@ function showEnd() {
 }
 
 function shareText() {
+  // Share always reports today's official saved result, never a fun replay.
   const goodCount = state.completed.filter((r) => r.good).length;
   const marks = state.completed.map((r) => (r.good ? '🟡' : '⚪')).join('');
   return `Third shot\n${state.date}\n${goodCount} of 10\n${marks}`;
@@ -508,12 +579,14 @@ function onPointerUp(e) {
 
   if (cancelled) return;
 
+  // Add camera's horizontal turn so pulling straight back follows what's on screen.
   const ball = currentBall();
+  const trueAimDeg = camYawDegFor(ball) + launch.aimDeg;
   launchFlight({
     start: { x: ball.x, y: ball.y, z: ball.z },
     vh: launch.vh,
     vz: launch.vz,
-    aimDeg: launch.aimDeg,
+    aimDeg: trueAimDeg,
     spin: launch.spin,
   });
   e.preventDefault();
@@ -695,6 +768,7 @@ function wireEvents() {
   });
 
   $('share').addEventListener('click', onShare);
+  $('same-again').addEventListener('click', startSameTenAgain);
 
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 80));
@@ -780,7 +854,10 @@ async function main() {
   window.__TS__ = {
     get state() { return state; },
     get mode() { return mode; },
+    get replayMode() { return replayMode; },
+    get replayCompleted() { return replayCompleted; },
     get ballIndex() { return currentBallIndex; },
+    get balls() { return balls; },
     get ball() { return currentBall(); },
     get flight() { return flight; },
     get flightT() { return flightT; },
@@ -789,6 +866,8 @@ async function main() {
     step,
     cancelDrag,
     shareText,
+    summaryLine,
+    verdictWords,
   };
 }
 

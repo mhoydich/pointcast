@@ -1,5 +1,5 @@
 // Third shot — cache court, characters, audio, and fonts for instant repeat play.
-const CACHE = 'third-shot-v1';
+const CACHE = 'third-shot-v2';
 const ASSETS = [
   './',
   './index.html',
