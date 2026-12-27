@@ -1,0 +1,21 @@
+// /api/floor-board: what the big board at officenoun.xyz/market/floor looked like a day ago and a week ago.
+// Each coin is [on paper, money in it, traded in a day, traded without bots], in dollars, or null where Jupiter didn't say.
+// GET ?hours=<up to 960> adds every hour's totals over all the coins: [time, coins, on paper, money in, traded, without bots].
+import { ago, take, totals } from '../_lib/floor-board.mjs';
+
+type Env = { AUTH_DB?: D1Database };
+const HEAD = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
+const json = (body: unknown, status = 200, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { ...HEAD, 'Cache-Control': cache } });
+
+export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
+  const db = env.AUTH_DB; if (!db) return json({ ok: false, why: 'slow' }, 503);
+  const asked = Number(new URL(request.url).searchParams.get('hours') ?? 0), hours = Number.isInteger(asked) && asked > 0 ? Math.min(asked, 960) : 0, now = Date.now();
+  const shelf = (globalThis as { caches?: { default?: Cache } }).caches?.default, key = new Request('https://pointcast.xyz/api/floor-board' + (hours ? '?hours=' + hours : ''));
+  try {
+    const kept = await shelf?.match(key); if (kept) return kept;
+    const [day, week, line] = await Promise.all([ago(db, now, 24), ago(db, now, 168), hours ? totals(db, now, hours) : undefined]);
+    const reply = json({ ok: true, day, week, ...(line ? { hours: line } : {}) }, 200, 'public, max-age=120');
+    waitUntil(Promise.all([shelf?.put(key, reply.clone()), take(db, now)]).catch(() => {}));
+    return reply;
+  } catch { return json({ ok: false, why: 'slow' }, 503); }
+};
