@@ -46,7 +46,7 @@ if __name__=='__main__':
                 W=D['words'][lang]; hey='hola. esta mañana se murió bizcocho.' if lang=='es' else 'hey. biscuit died this morning.'
                 im=shot(f'<body class="i" style="--s:{104 if lang=="es" else 132}px"><p class="a">{hey}</p><p class="d"><u></u><u></u><u></u></p><h1>{html.escape(W["title"])}</h1>'); big=max(big,save(im,out+'card.jpg',90000)); n+=1
                 if lang=='en':
-                    save(im.resize((800,420),Image.LANCZOS),R+'public/hi/say.jpg',60000)
+                    save(im.resize((800,420),Image.LANCZOS),R+'public/hi/pic/say.jpg',60000)
             for group,_,slugs in D['groups']:
                 for s in slugs:
                     if only and s not in only: continue

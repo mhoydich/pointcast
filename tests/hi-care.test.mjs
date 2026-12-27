@@ -61,6 +61,6 @@ test('the second listener comes when somebody taps the box. it knows more ways t
 });
 test('the search knows the presents on the door', async () => {
   const b = vm.createContext({ window: {}, atob, console }); b.window.window = b.window; vm.runInContext(`${await read('find.js')}\n;this.FIND=window.FIND;`, b); vm.runInContext(await read('find-more.js'), b); const html = await read('index.html'), FIND = b.window.FIND;
-  const on = new Set([...html.matchAll(/<a href="\/([^"]+)\/"><img/g)].map((m) => m[1].replace('/', '-'))), r = FIND('my grandma turns 80'); assert.ok(on.size > 100); for (const id of Object.keys(r)) if (id !== 'known') assert.ok(on.has(id), id);
+  const on = new Set([...html.matchAll(/<a href="\/([^"]+)\/"><i class="t"><img/g)].map((m) => m[1].replace('/', '-'))), r = FIND('my grandma turns 80'); assert.ok(on.size > 100); for (const id of Object.keys(r)) if (id !== 'known') assert.ok(on.has(id), id);
   const best = (s) => { const x = FIND(s); return Object.keys(x).filter((k) => k !== 'known').sort((a, c) => x[c] - x[a]); }; for (const [q, id] of [['birthday cake for my brother', 'candles'], ['cant sleep', 'awake'], ['buenas noches', 'goodnight'], ['thank you for everything', 'knit']]) assert.ok(best(q).slice(0, 3).includes(id), q); assert.equal(FIND('zzxq'), null);
 });

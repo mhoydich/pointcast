@@ -21,6 +21,8 @@ export const PACKS = {
   'security-almanac': { from: '/currency-builder/security/almanac/', shards: 16 },
   'security-barter': { from: '/currency-builder/security/barter/', shards: 32 },
   'security-commons': { from: '/currency-builder/security/commons/', shards: 12 },
+  'front-door-wide': { from: '/hi/pic/', shards: 14 },
+  'front-door-small': { from: '/hi/s/', shards: 14 },
   'offduty-paintings': { from: '/offduty/pic/', shards: 14 },
   'swaps-stickers': { from: '/swaps/s/', shards: 5 },
   'knockknock-visitors': { from: '/knockknock/v/', shards: 2 },
