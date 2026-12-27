@@ -328,7 +328,7 @@ const THINGS = [
   [2.6, 'a tennis ball'],
   [2.92, 'a pickleball'],
   [3.5, 'a business card, the long way'],
-  [4.1, 'a softball, just about'],
+  [4.1, 'a softball'],
   [4.72, 'a CD'],
   [6.14, 'a dollar bill'],
 ];
@@ -349,7 +349,7 @@ export function aboutAs(inches) {
 
 export function inchText(inches) {
   const v = Math.abs(inches);
-  return `${v < 1 ? v.toFixed(2).replace(/^0/, '0') : v.toFixed(1)} in`;
+  return `${v < 1 ? v.toFixed(2) : v.toFixed(1)}\u00a0in`;
 }
 
 /** How your eyes did, on the scale pickleball players already argue about. */

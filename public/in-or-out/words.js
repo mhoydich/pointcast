@@ -81,7 +81,8 @@ export function tally(balls, calls) {
   return { right, robbed, gave, along, across, closest, total: balls.length };
 }
 
-const count = (n, one, many) => `${n === 1 ? 'one' : n === 2 ? 'two' : n === 3 ? 'three' : n === 4 ? 'four' : n === 5 ? 'five' : n} ${n === 1 ? one : many}`;
+const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const count = (n, one, many) => `${NUMBERS[n] ?? n} ${n === 1 ? one : many}`;
 
 const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${count(n, '', '').trim()} times`);
 
