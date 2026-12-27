@@ -1,0 +1,1471 @@
+You made the page below in one go and it's good. The logic has been checked against a second version of the rules thousands of times and there were no differences, so don't touch the logic unless a point below says to.
+
+Two people have looked at it since. One is an art director who also walked through it as the people on the court. The other is the last engineer before launch. Their notes are below. I've read both and agree with them, apart from what I say under "Mine".
+
+Make the second version. Do every point on both lists, in a way that holds together as one design made by one hand. Where the two lists touch the same thing, find the one answer that serves both. If a point turns out to be wrong once you're in the code, leave it and say why in the comment at the top.
+
+Hand back the complete page, one HTML file, nothing before it and nothing after it, starting with <!doctype html>. At the very top put an HTML comment, twelve lines at most: what you didn't do and why, and what needs a real phone to be sure. Keep window.__T__ and check(), and add checks for whatever you add.
+
+THE HOUSE
+You're building one small web page, by yourself, in one go. Somebody has already done the planning, and it's below. Answer with the finished page and nothing else: one complete HTML file, from <!DOCTYPE html> to </html>, no notes before or after, no code fences.
+
+THE HOUSE
+- One file. All CSS and JavaScript inline. No build step, no libraries, no network calls of any kind, apart from the files named here, which are already on the site:
+  /in-or-out/fonts/caprasimo-latin-400-normal.woff2 (headlines), /in-or-out/fonts/figtree-latin-400-normal.woff2 and /in-or-out/fonts/figtree-latin-600-normal.woff2 (everything else)
+  /one-point/vendor/office-traits.js then /one-point/vendor/office-noun.js (two plain scripts that draw the players)
+- The players are whole Office Nouns. After those two scripts load, OfficeNoun.forDay(n) gives you one, and OfficeNoun.src(OfficeNoun.forDay(n)) gives you a picture address for an <img>, a square SVG, 32 by 32 pixels in blocks, on a flat #d5d7e1 background. To put one on a court with no background, take OfficeNoun.svg(noun), remove the first <rect width="100%" ...>, and use what's left. Show them with image-rendering: pixelated and at whole multiples when you can. Use days 11 to 20 only: 11 Calendar, 12 Calculator, 13 Stapler, 14 Coffee, 15 Phone, 16 Mailbox, 17 Mouse, 18 Mug, 19 Pencil, 20 Laptop. Always the whole character. If the scripts don't load, plain colored circles with initials, and everything still works.
+- Colors: court #1f5f86, court dark #0f2438, surround #b9664f, fence #1d5442, lines and paper #fdf6e6, ink #10233a, ball yellow #dcee3a for the one button that matters. Late sun, not neon. Everything readable outdoors in full sun: strong contrast, big type, nothing thin or gray.
+- A phone held in one hand comes first: 375 by 553 and 393 by 760 must both fit without scrolling during play. Then sideways, then a laptop. Buttons at least 56 pixels tall. No hover-only anything. Safe areas. dvh with a vh fallback.
+- Works with a keyboard and with VoiceOver: real buttons, labels, a polite live region for what changed, focus that's easy to see, prefers-reduced-motion respected.
+- Sound is optional and off until a tap. Speech uses speechSynthesis, inside a tap the first time, and the page never waits for it. If there's no voice, nothing breaks.
+- Keeps its place through a reload, a locked phone and no signal: localStorage inside try/catch. Ask for a screen wake lock while a game is going, ask again when the page comes back, and carry on quietly if the phone says no.
+- iPhone Safari: no 300 ms delays, no double-tap zoom, no text selection on buttons, sound only from pointerup or click.
+- Plain words, sentence case, short sentences, a bit dry. No exclamation marks except on a call out loud. No emoji. No "Oops". No price, sign-up, cookie or tracking anything.
+- Put the logic in one pure part that touches no page elements, and hang it on window.__T__ so it can be tested from outside. Say in a comment at its top what each function takes and gives. Turn the plan's checks into a function window.__T__.check() that returns a list of { name, ok, got, want }.
+- <title>, a meta description, theme-color #0f2438, lang="en", viewport-fit=cover. Leave out og: tags.
+- Write it properly, the way you'd want to find it in a year. No placeholder text, no TODO.
+
+THE PLAN
+
+
+THE ART DIRECTOR
+## Four friends, one game
+
+**Keep the whole Office Nouns, the long shadows, the diagonal serve line and the two big rally buttons. I can find myself on court and score with my thumb.**
+
+We start without reading anything. Coffee serves. We get two points. They win a rally. The board now says 0, 2, 1. Someone says, “You've given them our two.” We lean in to read the little headings.
+
+At 2–1 we lose a rally. Our friend insists it's their serve. History says “Them won” and “2, 1, 2.” We're back to explaining pickleball to each other. This was the app's chance to settle it.
+
+At six we walk around the net. I look down again. Where am I?
+
+At eleven somebody taps Send out of curiosity. I don't think anyone asks for it yet. I'd want the little picture of the four of us at sunset, with the score that our friend will be hearing about all week.
+
+## The art director's pass
+
+| Screen | Weakest thing |
+|---|---|
+| 1. Opening | Game and Sound off have as much visual authority as the court. |
+| 2. Midgame | “Zero zero two” is still calling the opening score above the real one. |
+| 3. Change ends | The most important instruction looks like a small button. |
+| 4. History | Eleven heavy frames. Nothing distinguishes a point from a change of serve. |
+| 5. Finish | The winners are standing at the back of an empty court. |
+| 6. Setup | The charcoal player menus are almost illegible. |
+| 7. Laptop | An enormous cream rectangle drains the warmth out of half the picture. |
+
+## Builder's list, in order
+
+1. **Make the call legible across the bench.** Serving team first. Use 20px bold Figtree headings, “Us serving”, “Them”, “Server”, over 56px Caprasimo figures. Lose the commas. Give the serving heading a 4px green underline. Nobody has to guess whose two.
+
+2. **Give the server the eye.** Put the yellow ball immediately beside their name inside a yellow nameplate. All names 18px bold navy. Make “Mug serves to Pencil” 21px bold. I can find Mug in sunlight.
+
+3. **Let us follow the crossing.** Hold the new score still. Replace the serve sentence with “Change ends” at 26px. After 350ms, move all four upright players clockwise halfway around the court in 900ms. Keep names attached and the ball with Mug. Fade the dotted line out before movement and back afterward. Leave the instruction above the serve sentence until the next rally. Skip movement for reduced motion.
+
+4. **Settle arguments.** History gets fine horizontal rules, newest first, 18px type. Write “7 · They won” and underneath “Second server. Mug serves.” Put the resulting call at right, serving team identified. Give Close a fixed place at the top.
+
+5. **Make the finish worth sending.** Bring the winning pair together at centre court, opponents together behind them. Lengthen the shadows. Set “Coffee and Mug win” above a big 11–1. With sound on, one clean paddle knock, a half-second pause, then “Game. Eleven to one.” Send shares this picture without controls.
+
+6. **Quiet the header.** Lose both outlines. Keep 48px tap areas. After the opening rally, retire the title and give its space to the court.
+
+7. **Make both rally buttons cream**, 68px high, 28px bold. Neither should look preselected. Remove Undo's dashed border.
+
+8. **Fix setup outdoors.** Cream menus, navy text and arrows, 18px throughout. Shorten the labels to “Starts right” and “Starts left”. Keep Start visible at the bottom.
+
+9. **Give the park the laptop.** Court 65% wide. Cap the score panel at 180px high and centre the controls beside the net.
+
+10. **Unify the paint.** Navy #102538, cream #FFF6E4, clay #BC684D, court #205F7C. Reserve yellow #E1EF38 for the server and Call score. One page, same two fonts, no libraries.
+
+THE ENGINEER
+1. **A double tap can erase the entire game.** Lines 961–964, 1337–1347. Two quick taps on Us record two rallies. Worse, if the first wins the game, the second can hit Play again in the same spot. The entire history disappears, including Undo. Give both rally buttons and Play again a shared 400 ms tap guard using `performance.now()`. Test the winning tap on both phones.
+
+2. **Weak reception can leave the scoreboard completely unresponsive.** Lines 406–407, 783, 1356–1360. The buttons appear, but neither scoring nor restoring the saved game starts until both decorative scripts finish loading or fail. Run the initialization immediately at the bottom of the page, using the existing initials fallback. Upgrade the pictures when the scripts arrive. Offline reload also needs an airplane-mode test against the actual service worker, which isn't shown here.
+
+3. **Returning to an old tab can overwrite a newer game.** Lines 787, 802, 828–830, 1349–1354. Someone opens the link again from Messages, plays in the new tab, then returns to the original tab. Its next tap silently replaces the newer score in storage. Store a revision with each save. Check it on `pageshow`, visibility restoration and before writing. If it changed elsewhere, offer to resume the newer game.
+
+4. **A game can disappear after the phone locks.** Lines 810–830. If storage is blocked or full, every save fails silently. If the browser discards the tab while the phone is locked, reopening can bring back zeroes or an older score. Make `save()` report failure and display a persistent “Changes aren't saving. Keep this tab open” warning. Private sessions can also lose successfully saved games when closed.
+
+5. **A week-old score looks like today's game.** Lines 810–825, 1356–1357. Opening the link restores the previous game indefinitely, complete with old names and serving positions. There's no indication that it's an earlier session. Save a timestamp and offer Resume or New game when restoring an old session. Keep ordinary mid-game reloads automatic.
+
+6. **Sound can say “on” while producing silence.** Lines 973–993, 1322–1331. Voice selection favors premium-sounding names over locally installed voices. An unavailable network voice, missing speech support or synthesis error produces no feedback. Prefer English voices with `localService === true`. Keep `speak()` directly inside the tap handler, and show a visible failure message for genuine speech errors. **Real-phone test required**, including airplane mode and the first call after unlocking.
+
+7. **The screen can go dark between rallies.** Lines 1009–1024. A wake lock released by the operating system merely clears `wake`. If the page remains visible, there's no attempt to recover until another interaction. Denials are also invisible. Retry once after an unexpected release while visible and playing, and show “Screen may lock” if protection is unavailable. **Test on both phones with battery saving enabled.**
+
+8. **Turning sideways can squeeze the score into the controls.** Lines 85–94, 138–142, 390–400. On a short landscape viewport, the score row can shrink to zero while its large numbers continue drawing. Enlarged text makes this worse. Portrait has the same problem with the absolutely positioned players. Use `minmax(min-content, 1fr)` for the landscape score row and give the portrait court row a minimum based on sprite height. Allow vertical scrolling when necessary.
+
+9. **The keyboard can hide Start game or Save.** Lines 303–317, 1070–1091, 1144–1148. Mobile keyboards can reduce the visible viewport without reducing `100dvh` accordingly. Someone editing the last player may have to dismiss the keyboard to find the action buttons. Size the open dialog against `visualViewport.height`, account for its offset, and keep its actions sticky within a scrollable dialog. **Check on actual Safari and Chrome**, especially sideways.
+
+10. **VoiceOver can compete with the score caller.** Lines 995–997, 1027–1033, 1328–1333. Call score triggers both synthesized speech and a live-region announcement. It also permanently switches automatic sound on for subsequent rallies, even if the person had deliberately turned it off. Make Call score a one-shot action that preserves the sound setting. Avoid announcing the same score through both channels, retaining service and change-of-ends information for screen-reader users. **Verify with VoiceOver enabled.**
+
+MINE
+- Your own answer key has two wrong rows. Playing to 15 with a change of ends at 8: the right answer after that point is call "8, 7, 1" with A serving from the right, positions A* B over C D. Playing to 21, change at 11: call "11, 10, 1", positions B A* over D C. Work each one through from the rules before you write the row, and fix the key, not the scoring.
+- The share picture is a canvas drawn in the page: the four whole Nouns at sunset, the winners together in the middle, "Coffee and Mug win", 11-1, and the address pointcast.xyz/zero-zero-two small at the bottom. 1080 by 1350. Use navigator.share with a file where the phone allows it, and a saved picture where it doesn't.
+- There is a small sw.js next to the page, which I'm writing. It keeps the page, the fonts and the two Noun scripts for when there's no signal. Register it quietly after load.
+- The first thing somebody sees should be the court with four people standing on it and the server lit up, not a form.
+- Link quietly to /in-or-out/ and /everybody-plays/ from the Game sheet: "Practice your line calls" and "Who plays with who?".
+
+
+===== THE PAGE AS IT IS NOW
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2438">
+  <meta name="description" content="Call the score, see who serves and keep track of every rally in a game of pickleball.">
+  <title>Zero zero two</title>
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face {
+      font-family: Caprasimo;
+      src: url("/in-or-out/fonts/caprasimo-latin-400-normal.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Figtree;
+      src: url("/in-or-out/fonts/figtree-latin-400-normal.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Figtree;
+      src: url("/in-or-out/fonts/figtree-latin-600-normal.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: dark;
+      --navy: #0f2438;
+      --ink: #10233a;
+      --paper: #fdf6e6;
+      --court: #1f5f86;
+      --surround: #b9664f;
+      --fence: #1d5442;
+      --yellow: #dcee3a;
+      --sprite: 32px;
+      font: 400 16px/1.25 Figtree, system-ui, sans-serif;
+      background: var(--navy);
+      color: var(--paper);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; touch-action: manipulation; }
+    button, input, select { font: inherit; }
+    button {
+      min-height: 56px;
+      padding: 4px 9px;
+      border: 2px solid currentColor;
+      border-radius: 9px;
+      background: var(--navy);
+      color: var(--paper);
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    button:active:not(:disabled):not([aria-disabled="true"]) { box-shadow: inset 0 0 0 2px currentColor; }
+    button:disabled, button[aria-disabled="true"] {
+      border-style: dashed;
+      cursor: default;
+    }
+    :focus-visible {
+      outline: 3px solid var(--paper);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 7px var(--ink);
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-family: Caprasimo, Georgia, serif; font-weight: 400; }
+    #app {
+      width: 100%;
+      max-width: 1120px;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 480px;
+      margin-inline: auto;
+      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+        max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      display: grid;
+      grid-template: "top" auto "score" auto "court" minmax(0, 1fr)
+        "status" auto "rally" auto "tools" auto / minmax(0, 1fr);
+      gap: 7px;
+    }
+    .top {
+      grid-area: top;
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr) 84px;
+      align-items: center;
+      gap: 6px;
+    }
+    .top h1 {
+      text-align: center;
+      font-size: clamp(1rem, 5vw, 1.55rem);
+      line-height: 1.05;
+    }
+    #game-button { justify-self: start; min-width: 66px; }
+    #sound-button { padding-inline: 4px; }
+    .score {
+      grid-area: score;
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      align-content: center;
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 4px 12px 5px;
+      text-align: center;
+    }
+    .score-cell { position: relative; min-width: 0; }
+    .score-label { display: block; font-weight: 600; line-height: 1.1; }
+    .score-number {
+      display: block;
+      font: 400 clamp(46px, 14.25vw, 82px)/.94 Caprasimo, Georgia, serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .score[data-compact="true"] .score-number { font-size: clamp(28px, 9vw, 55px); }
+    .score-cell:not(:last-child) .score-number::after {
+      content: ",";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      transform: translateX(50%);
+      font-size: .72em;
+    }
+    .court {
+      grid-area: court;
+      position: relative;
+      isolation: isolate;
+      min-height: 0;
+      background: var(--surround);
+      border: 2px solid var(--paper);
+      border-radius: 9px;
+    }
+    .fence {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 9px;
+      border-radius: 6px 6px 0 0;
+      border-bottom: 2px solid var(--ink);
+      background: repeating-linear-gradient(100deg, var(--fence) 0 10px, #174535 10px 12px);
+    }
+    .court-lines { position: absolute; inset: 0; }
+    .court-lines svg { width: 100%; height: 100%; display: block; }
+    .court-line { stroke: var(--paper); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+    .court-net { stroke: var(--ink); stroke-width: 4px; vector-effect: non-scaling-stroke; }
+    #serve-path {
+      fill: none;
+      stroke: var(--paper);
+      stroke-width: 3px;
+      stroke-linecap: round;
+      stroke-dasharray: 1 7;
+      vector-effect: non-scaling-stroke;
+    }
+    .player {
+      position: absolute;
+      top: var(--y);
+      left: var(--x);
+      transform: translateX(-50%);
+      margin-top: calc(-1 * var(--sprite) - 3px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      width: min(40%, 180px);
+      padding: 3px 0 0;
+      border: 0;
+      background: transparent;
+      z-index: 1;
+    }
+    .player:focus-visible { z-index: 3; }
+    .figure {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: var(--sprite);
+      height: var(--sprite);
+      isolation: isolate;
+    }
+    .figure::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      bottom: 1px;
+      left: 34%;
+      width: 94%;
+      height: 24%;
+      transform: skewX(-40deg);
+      background: #0f243875;
+      border-radius: 2px;
+    }
+    .figure img {
+      display: block;
+      width: var(--sprite);
+      height: var(--sprite);
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+    .initials {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      background: var(--avatar);
+      color: var(--ink);
+    }
+    .ball {
+      position: absolute;
+      right: -8px;
+      bottom: 4px;
+      width: 15px;
+      height: 15px;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      background: var(--yellow);
+    }
+    .plate {
+      max-width: 100%;
+      margin-top: 2px;
+      padding: 1px 7px 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border: 1px solid var(--ink);
+      border-radius: 4px;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.1;
+    }
+    .status {
+      grid-area: status;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      min-height: 23px;
+      text-align: center;
+      line-height: 1.12;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    #end-change {
+      padding: 3px 7px;
+      border-radius: 4px;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    .rally {
+      grid-area: rally;
+      display: grid;
+      gap: 4px;
+      text-align: center;
+    }
+    #rally-prompt { font-weight: 600; }
+    .rally-buttons, .result-buttons, .tools, .dialog-actions {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+    .rally-buttons, .result-buttons { gap: 20px; }
+    .rally-buttons button, .result-buttons button, .tools button { min-height: 64px; }
+    .rally-buttons button { font-size: 1.55rem; }
+    .paper-button {
+      border-color: var(--paper);
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .rally-buttons .paper-button, .rally-buttons button:not(.paper-button) {
+      box-shadow: inset 0 -4px 0 #1f5f8666;
+    }
+    .rally-buttons button:active:not(:disabled) { box-shadow: inset 0 0 0 3px var(--court); }
+    #result-panel { display: grid; gap: 5px; }
+    #result-text { line-height: 1.15; overflow-wrap: anywhere; }
+    .tools { grid-area: tools; gap: 7px; }
+    #call-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding-inline: 4px;
+      background: var(--yellow);
+      color: var(--ink);
+      border-color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--ink);
+    }
+    #call-button svg { width: 19px; height: 19px; flex: none; }
+    dialog {
+      width: min(510px, calc(100% - 24px));
+      max-height: calc(100vh - 24px);
+      max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+      padding: 16px;
+      border: 2px solid var(--paper);
+      border-radius: 12px;
+      background: var(--navy);
+      color: var(--paper);
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop { background: #0f2438c7; }
+    dialog h2 { margin-bottom: 12px; font-size: 1.5rem; }
+    #dialog-body, .dialog-form { display: grid; gap: 12px; }
+    .dialog-actions { gap: 8px; }
+    fieldset {
+      min-width: 0;
+      margin: 0;
+      padding: 6px 0 0;
+      border: 0;
+    }
+    legend { padding: 0; font-weight: 600; }
+    .choices {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    .choice {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 56px;
+      padding: 4px;
+      border: 2px solid var(--paper);
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .choice:has(input:checked) { background: var(--paper); color: var(--ink); }
+    .choice input { margin: 0; accent-color: var(--fence); }
+    .name-field, .setup-slot { display: grid; align-content: start; gap: 4px; }
+    .setup-team {
+      border-top: 2px solid var(--court);
+      padding-top: 8px;
+    }
+    .setup-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .setup-slots[data-single="true"] { grid-template-columns: minmax(0, 1fr); }
+    .setup-slot label { font-weight: 600; }
+    .name-field input, .setup-slot select {
+      width: 100%;
+      min-height: 56px;
+      padding: 6px 8px;
+      border: 2px solid var(--paper);
+      border-radius: 8px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .history-list {
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 2px;
+      list-style: none;
+    }
+    .history-list button {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+    }
+    .history-list small { display: block; font-size: .875rem; }
+    .history-list strong { text-align: right; }
+    .preview {
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .preview output { display: block; margin-top: 2px; font-size: 1.35rem; font-weight: 600; }
+    @media (min-height: 720px) and (orientation: portrait), (min-height: 550px) and (orientation: landscape) {
+      :root { --sprite: 64px; }
+    }
+    @media (orientation: landscape) and (min-width: 540px) {
+      #app {
+        max-height: 920px;
+        min-height: 320px;
+        grid-template: "top top" auto "court score" minmax(0, 1fr)
+          "court rally" auto "court tools" auto "status tools" auto
+          / minmax(0, 1.2fr) minmax(245px, .95fr);
+        gap: 8px 12px;
+      }
+      .score-number { font-size: clamp(46px, 8vw, 82px); }
+      .score[data-compact="true"] .score-number { font-size: clamp(26px, 5vw, 55px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+  <script defer src="/one-point/vendor/office-traits.js"></script>
+  <script defer src="/one-point/vendor/office-noun.js"></script>
+</head>
+<body>
+  <main id="app">
+    <header class="top">
+      <button id="game-button" type="button" aria-haspopup="dialog">Game</button>
+      <h1>Zero zero two</h1>
+      <button id="sound-button" type="button" aria-label="Sound off" aria-pressed="false">Sound off</button>
+    </header>
+    <div id="score" class="score" role="group" aria-label="Score"></div>
+    <section id="court" class="court" aria-label="Court">
+      <div class="fence" aria-hidden="true"></div>
+      <div class="court-lines" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+          <path d="M 9 30 H 91 V 77 H 9 Z" fill="#1f5f86" class="court-line"></path>
+          <path d="M 9 42 H 91 M 9 65 H 91 M 50 30 V 42 M 50 65 V 77" class="court-line" fill="none"></path>
+          <path d="M 7 53.5 H 93 L 95 56 H 9 Z" fill="#0f2438" opacity=".35"></path>
+          <path d="M 7 53.5 H 93" class="court-net"></path>
+          <path d="M 9 53.5 H 91" class="court-line"></path>
+          <path id="serve-path" hidden></path>
+        </svg>
+      </div>
+    </section>
+    <div class="status">
+      <span id="end-change" hidden>Change ends</span>
+      <span id="service"></span>
+    </div>
+    <section class="rally" aria-label="Rally">
+      <p id="rally-prompt">Who won the rally?</p>
+      <div id="rally-buttons" class="rally-buttons" role="group" aria-labelledby="rally-prompt">
+        <button type="button" class="paper-button" data-win="us">Us</button>
+        <button type="button" data-win="them">Them</button>
+      </div>
+      <div id="result-panel" hidden>
+        <p id="result-text"></p>
+        <div class="result-buttons">
+          <button id="play-again" class="paper-button" type="button">Play again</button>
+          <button id="send-button" type="button">Send</button>
+        </div>
+      </div>
+    </section>
+    <div class="tools">
+      <button id="undo-button" type="button" aria-disabled="true">Undo</button>
+      <button id="call-button" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2.6-8a7 7 0 0 1 0 10"></path>
+        </svg>
+        <span>Call score</span>
+      </button>
+      <button id="history-button" type="button" aria-haspopup="dialog">History</button>
+    </div>
+  </main>
+  <div id="live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title" tabindex="-1"></h2>
+    <div id="dialog-body"></div>
+  </dialog>
+  <script>
+    /*
+      Pure game logic. Players are A/B (Us) and C/D (Them).
+      newGame(options) takes format, target, firstServingTeam, nearTeam, right and names. It returns a fresh game.
+      tap(game, winner) records a rally won by "us" or "them". undo(game) rolls back one action.
+      rename(game, id, name) saves a name. change(game, rallyIndex, winner) corrects a zero-based rally.
+      preview(game, rallyIndex, winner) returns the corrected board and the number of later rallies removed.
+      view(game) returns the call, spoken words, screen positions, service and finish state.
+      In that view, ended marks the one-time change of ends, changeEnds marks its rally, and over marks a finish.
+      history(game) returns rally rows in chronological order. check() returns { name, ok, got, want } rows.
+      All game operations return new values and leave their arguments alone.
+    */
+    window.__T__ = (() => {
+      "use strict";
+
+      const teams = { us: ["A", "B"], them: ["C", "D"] };
+      const defaults = { A: "Coffee", B: "Mug", C: "Pencil", D: "Calendar" };
+      const limits = { 11: 6, 15: 8, 21: 11 };
+      const small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+        "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+      const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+      const isTeam = team => team === "us" || team === "them";
+      const other = team => team === "us" ? "them" : "us";
+      const partner = (team, id) => teams[team].find(player => player !== id);
+      const titleCase = text => text[0].toUpperCase() + text.slice(1);
+      const cleanName = (id, name) => typeof name === "string" && name.trim()
+        ? name.trim().slice(0, 24)
+        : defaults[id];
+
+      function newGame(options = {}) {
+        const target = Number(options.target);
+        return {
+          setup: {
+            format: options.format === "singles" ? "singles" : "doubles",
+            target: Object.hasOwn(limits, target) ? target : 11,
+            firstServingTeam: options.firstServingTeam === "them" ? "them" : "us",
+            nearTeam: options.nearTeam === "them" ? "them" : "us",
+            right: {
+              us: options.right?.us === "B" ? "B" : "A",
+              them: options.right?.them === "D" ? "D" : "C"
+            },
+            names: Object.fromEntries(Object.keys(defaults).map(id => [id, cleanName(id, options.names?.[id])]))
+          },
+          rallies: [],
+          actions: []
+        };
+      }
+
+      // rightPlayer takes a setup, scores and team and returns the identity on that team's right.
+      function rightPlayer(setup, scores, team) {
+        const original = setup.right[team];
+        return scores[team] % 2 === 0 ? original : partner(team, original);
+      }
+
+      // initial and next construct rally states from a setup, then from a state and a winner.
+      function initial(setup) {
+        return {
+          scores: { us: 0, them: 0 },
+          serving: setup.firstServingTeam,
+          player: setup.right[setup.firstServingTeam],
+          number: setup.format === "doubles" ? 2 : 1,
+          ended: false,
+          changeEnds: false,
+          over: false
+        };
+      }
+
+      function next(setup, state, winner) {
+        const { serving, number, scores } = state;
+        if (winner === serving) {
+          const updated = { ...scores, [serving]: scores[serving] + 1 };
+          const changeEnds = !state.ended && updated[serving] === limits[setup.target];
+          return {
+            ...state,
+            scores: updated,
+            ended: state.ended || changeEnds,
+            changeEnds,
+            over: updated[serving] >= setup.target && updated[serving] - updated[other(serving)] >= 2
+          };
+        }
+        if (setup.format === "doubles" && number === 1) {
+          return { ...state, player: partner(serving, state.player), number: 2, changeEnds: false };
+        }
+        return {
+          ...state,
+          serving: winner,
+          player: setup.format === "singles" ? setup.right[winner] : rightPlayer(setup, scores, winner),
+          number: 1,
+          changeEnds: false
+        };
+      }
+
+      // words turns a nonnegative score into English number words.
+      function words(value) {
+        if (value < 20) return small[value];
+        if (value < 100) {
+          const rest = value % 10;
+          return tens[Math.floor(value / 10)] + (rest ? "-" + small[rest] : "");
+        }
+        for (const [size, name] of [[1e9, "billion"], [1e6, "million"], [1000, "thousand"], [100, "hundred"]]) {
+          if (value >= size) {
+            const rest = value % size;
+            return words(Math.floor(value / size)) + " " + name + (rest ? " " + words(rest) : "");
+          }
+        }
+      }
+
+      // project takes a setup and rally state and returns the public board.
+      function project(setup, state) {
+        const { serving, player, scores, number, ended, changeEnds, over } = state;
+        const receiving = other(serving);
+        const singles = setup.format === "singles";
+        const nearTeam = ended ? other(setup.nearTeam) : setup.nearTeam;
+        const farTeam = other(nearTeam);
+        let far;
+        let near;
+
+        if (singles) {
+          far = [null, null];
+          near = [null, null];
+          const servesNear = serving === nearTeam;
+          const servesRight = scores[serving] % 2 === 0;
+          const column = Number(servesNear === servesRight);
+          (servesNear ? near : far)[column] = player;
+          (servesNear ? far : near)[1 - column] = setup.right[receiving];
+        } else {
+          const farRight = rightPlayer(setup, scores, farTeam);
+          const nearRight = rightPlayer(setup, scores, nearTeam);
+          far = [farRight, partner(farTeam, farRight)];
+          near = [partner(nearTeam, nearRight), nearRight];
+        }
+
+        const servesNear = serving === nearTeam;
+        const servingColumn = (servesNear ? near : far).indexOf(player);
+        const receiver = (servesNear ? far : near)[1 - servingColumn];
+        const call = [scores[serving], scores[receiving]];
+        if (!singles && !over) call.push(number);
+        const spoken = call.map(words).join(", ");
+        return {
+          call,
+          says: over ? `Game. ${titleCase(spoken)}.` : `${titleCase(spoken)}.`,
+          far,
+          near,
+          farTeam,
+          nearTeam,
+          serving,
+          server: over ? null : player,
+          receiver: over ? null : receiver,
+          ended,
+          changeEnds,
+          over,
+          winner: over ? serving : null
+        };
+      }
+
+      // replay takes a setup and rally list and returns the last legal state, its length and optional rows.
+      function replay(setup, rallies, withRows = false) {
+        let state = initial(setup);
+        let count = 0;
+        const rows = [];
+        for (const winner of rallies) {
+          if (state.over) break;
+          state = next(setup, state, winner);
+          if (withRows) rows.push({ index: count, winner, view: project(setup, state) });
+          count += 1;
+        }
+        return { state, count, rows };
+      }
+
+      const view = game => project(game.setup, replay(game.setup, game.rallies).state);
+      const history = game => replay(game.setup, game.rallies, true).rows;
+
+      function tap(game, winner) {
+        if (!isTeam(winner) || view(game).over) return { ...game };
+        return {
+          ...game,
+          rallies: [...game.rallies, winner],
+          actions: [...game.actions, { type: "rally" }]
+        };
+      }
+
+      function rename(game, id, name) {
+        if (!Object.hasOwn(defaults, id)) return { ...game };
+        const updated = cleanName(id, name);
+        const previous = game.setup.names[id];
+        if (updated === previous) return { ...game };
+        return {
+          ...game,
+          setup: { ...game.setup, names: { ...game.setup.names, [id]: updated } },
+          actions: [...game.actions, { type: "name", id, previous }]
+        };
+      }
+
+      function undo(game) {
+        const action = game.actions[game.actions.length - 1];
+        if (!action) return { ...game };
+        const actions = game.actions.slice(0, -1);
+        if (action.type === "name") {
+          const names = { ...game.setup.names, [action.id]: action.previous };
+          return { ...game, setup: { ...game.setup, names }, actions };
+        }
+        const rallies = action.type === "correction" ? action.previous.slice() : game.rallies.slice(0, -1);
+        return { ...game, rallies, actions };
+      }
+
+      // correctedRallies returns a candidate list with one replacement, or null for an invalid index or winner.
+      function correctedRallies(game, index, winner) {
+        if (!Number.isInteger(index) || index < 0 || index >= game.rallies.length || !isTeam(winner)) return null;
+        const rallies = game.rallies.slice();
+        rallies[index] = winner;
+        return rallies;
+      }
+
+      function preview(game, rallyIndex, winner) {
+        const rallies = correctedRallies(game, rallyIndex, winner) ?? game.rallies;
+        const { state, count } = replay(game.setup, rallies);
+        return { view: project(game.setup, state), removed: rallies.length - count, count };
+      }
+
+      function change(game, rallyIndex, winner) {
+        const rallies = correctedRallies(game, rallyIndex, winner);
+        if (!rallies || game.rallies[rallyIndex] === winner) return { ...game };
+        const { count } = replay(game.setup, rallies);
+        return {
+          ...game,
+          rallies: rallies.slice(0, count),
+          actions: [...game.actions, { type: "correction", previous: game.rallies.slice() }]
+        };
+      }
+
+      function check() {
+        const checks = [];
+        const run = (game, letters) => [...letters].reduce((current, letter) =>
+          tap(current, letter === "U" ? "us" : "them"), game);
+        const fromZero = (letters = "", options = {}) => run(newGame({
+          ...options, names: { A: "A", B: "B", C: "C", D: "D" }
+        }), letters);
+        const add = (name, got, want) => checks.push({ name, ok: got === want, got, want });
+        const compactCall = board => board.over ? `Game. ${board.call.join(", ")}.` : board.call.join(", ");
+        const signature = board => {
+          const row = side => side.map(id => id ? id + (id === board.server ? "*" : "") : "-").join(" ");
+          return `${compactCall(board)} | ${row(board.far)} / ${row(board.near)}`;
+        };
+        function table(name, game, rows) {
+          for (const [index, [step, want]] of rows.entries()) {
+            if (step === "Us") game = tap(game, "us");
+            if (step === "Them") game = tap(game, "them");
+            if (step === "Undo") game = undo(game);
+            if (step === "Change rally 1 to Them") game = change(game, 0, "them");
+            add(`${name}, ${index + 1}. ${step}`, signature(view(game)), want);
+          }
+        }
+
+        table("Opening service and two side outs", fromZero(), [
+          ["Start", "0, 0, 2 | C D / B A*"],
+          ["Them", "0, 0, 1 | C* D / B A"],
+          ["Them", "1, 0, 1 | D C* / B A"],
+          ["Us", "1, 0, 2 | D* C / B A"],
+          ["Us", "0, 1, 1 | D C / B A*"],
+          ["Us", "1, 1, 1 | D C / A* B"]
+        ]);
+        table("Change ends, undo and change again", fromZero("T".repeat(5) + "U".repeat(7)), [
+          ["Start", "5, 4, 1 | C D / A* B"],
+          ["Us", "6, 4, 1 | A* B / D C"],
+          ["Undo", "5, 4, 1 | C D / A* B"],
+          ["Us", "6, 4, 1 | A* B / D C"],
+          ["Them", "6, 4, 2 | A B* / D C"],
+          ["Them", "4, 6, 1 | A B / D C*"]
+        ]);
+        const tenAll = "T".repeat(11) + "U".repeat(12);
+        table("Ten-all with both teams losing service", fromZero(tenAll), [
+          ["Start", "10, 10, 1 | A* B / D C"],
+          ["Us", "11, 10, 1 | B A* / D C"],
+          ["Them", "11, 10, 2 | B* A / D C"],
+          ["Them", "10, 11, 1 | B A / D C*"],
+          ["Them", "11, 11, 1 | B A / C* D"],
+          ["Us", "11, 11, 2 | B A / C D*"],
+          ["Us", "11, 11, 1 | B* A / C D"],
+          ["Us", "12, 11, 1 | A B* / C D"],
+          ["Us", "Game. 13, 11. | B A / C D"],
+          ["Undo", "12, 11, 1 | A B* / C D"]
+        ]);
+        table("The wrong team three rallies ago", fromZero(), [
+          ["Start", "0, 0, 2 | C D / B A*"],
+          ["Us", "1, 0, 2 | C D / A* B"],
+          ["Them", "0, 1, 1 | C* D / A B"],
+          ["Them", "1, 1, 1 | D C* / A B"],
+          ["Us", "1, 1, 2 | D* C / A B"],
+          ["Change rally 1 to Them", "2, 0, 2 | C D* / B A"],
+          ["Undo", "1, 1, 2 | D* C / A B"]
+        ]);
+        table("Singles", fromZero("", { format: "singles" }), [
+          ["Start", "0, 0 | C - / - A*"],
+          ["Us", "1, 0 | - C / A* -"],
+          ["Us", "2, 0 | C - / - A*"],
+          ["Them", "0, 2 | C* - / - A"]
+        ]);
+        for (const [target, lead, rallies] of [[15, 8, "T".repeat(8) + "U".repeat(9)], [21, 11, tenAll]]) {
+          const game = fromZero(rallies, { target });
+          add(`To ${target}, before the change`, view(game).ended, false);
+          const changed = tap(game, "us");
+          add(`To ${target}, change at ${lead}`, signature(view(changed)), `${lead}, ${lead - 1}, 1 | A* B / D C`);
+          add(`To ${target}, show change ends`, view(changed).changeEnds, true);
+          const later = view(run(changed, "TTT"));
+          add(`To ${target}, change ends once`, `${later.nearTeam}, ${later.changeEnds}`, "them, false");
+        }
+        const finish = fromZero("U".repeat(10) + "TUUU");
+        const corrected = preview(finish, 10, "us");
+        add("Correction identifies the three rallies after the earlier finish", corrected.removed, 3);
+        add("Correction previews the finished call", corrected.view.says, "Game. Eleven, zero.");
+        add("Undo restores the removed rallies", undo(change(finish, 10, "us")).rallies.join(","), finish.rallies.join(","));
+        add("Opening receiver is diagonal", view(fromZero()).receiver, "C");
+        return checks;
+      }
+
+      return Object.freeze({ newGame, tap, undo, change, rename, view, history, preview, check });
+    })();
+
+    document.addEventListener("DOMContentLoaded", () => {
+      "use strict";
+
+      const engine = window.__T__;
+      const storageKey = "zero-zero-two:1";
+      const roster = {
+        A: { day: 14, initials: "Co", color: "#ecc389", team: "us" },
+        B: { day: 18, initials: "M", color: "#f3d1a3", team: "us" },
+        C: { day: 19, initials: "P", color: "#ead36e", team: "them" },
+        D: { day: 11, initials: "Ca", color: "#bdcadf", team: "them" }
+      };
+      const teamNames = { us: "Us", them: "Them" };
+      const opponent = team => team === "us" ? "them" : "us";
+      const ids = Object.keys(roster);
+      const $ = id => document.getElementById(id);
+      const dialog = $("dialog");
+      const dialogBody = $("dialog-body");
+      const court = $("court");
+      const players = {};
+      let game = load();
+      let board;
+      let sound = false;
+      let utterance = null;
+      let wake = null;
+      let requestingWake = false;
+      let opener = null;
+
+      function load() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(storageKey));
+          if (saved?.setup && Array.isArray(saved.rallies) && Array.isArray(saved.actions)) {
+            const validWinner = winner => winner === "us" || winner === "them";
+            const validAction = action => action && (
+              action.type === "rally" ||
+              (action.type === "name" && Object.hasOwn(roster, action.id) && typeof action.previous === "string") ||
+              (action.type === "correction" && Array.isArray(action.previous) && action.previous.every(validWinner))
+            );
+            if (saved.rallies.every(validWinner) && saved.actions.every(validAction)) {
+              return { ...engine.newGame(saved.setup), rallies: saved.rallies, actions: saved.actions };
+            }
+          }
+        } catch {}
+        return engine.newGame();
+      }
+
+      function save() {
+        try { localStorage.setItem(storageKey, JSON.stringify(game)); } catch {}
+      }
+
+      function make(tag, className = "", text = "") {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text) node.textContent = text;
+        return node;
+      }
+
+      function button(text, handler, primary = false) {
+        const node = make("button", primary ? "paper-button" : "", text);
+        node.type = "button";
+        if (handler) node.addEventListener("click", handler);
+        return node;
+      }
+
+      function playerFigure(id) {
+        const item = roster[id];
+        const figure = make("span", "figure");
+        figure.style.setProperty("--avatar", item.color);
+        const fallback = make("span", "initials", item.initials);
+        try {
+          const noun = window.OfficeNoun.forDay(item.day);
+          const svg = window.OfficeNoun.svg(noun).replace(
+            /<rect\b(?=[^>]*\bwidth\s*=\s*["']100%["'])[^>]*(?:\/\s*>|>\s*<\/rect\s*>)/i, ""
+          );
+          const img = make("img");
+          img.alt = "";
+          img.draggable = false;
+          img.addEventListener("error", () => img.replaceWith(fallback), { once: true });
+          img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+          figure.append(img);
+        } catch {
+          figure.append(fallback);
+        }
+        return figure;
+      }
+
+      for (const id of ids) {
+        const node = button("", () => editName(id, node));
+        node.className = "player";
+        node.setAttribute("aria-haspopup", "dialog");
+        node.hidden = true;
+        const figure = playerFigure(id);
+        const ball = make("span", "ball");
+        ball.hidden = true;
+        figure.append(ball);
+        const plate = make("span", "plate");
+        plate.setAttribute("aria-hidden", "true");
+        figure.setAttribute("aria-hidden", "true");
+        node.append(figure, plate);
+        court.append(node);
+        players[id] = { node, ball, plate };
+      }
+
+      function callText(current) {
+        return current.over ? `Game. ${current.call.join(", ")}.` : current.call.join(", ");
+      }
+
+      function resultText() {
+        const name = id => game.setup.names[id];
+        const team = key => {
+          const members = ids.filter(id => roster[id].team === key);
+          return game.setup.format === "singles" ? name(game.setup.right[key]) : members.map(name).join(" and ");
+        };
+        return `${team(board.winner)} beat ${team(opponent(board.winner))}, ${board.call.join("-")}.`;
+      }
+
+      function renderScore() {
+        const labels = [teamNames[board.serving], teamNames[opponent(board.serving)], "Server"];
+        const score = $("score");
+        score.dataset.compact = String(board.call.some(number => number >= 100));
+        score.replaceChildren(...board.call.map((number, index) => {
+          const cell = make("div", "score-cell");
+          const value = make("span", "score-number", String(number));
+          value.setAttribute("aria-label", String(number));
+          cell.append(make("span", "score-label", labels[index]), value);
+          return cell;
+        }));
+      }
+
+      function renderCourt() {
+        const points = {};
+        for (const player of Object.values(players)) player.node.hidden = true;
+
+        for (const [side, near] of [[board.far, false], [board.near, true]]) {
+          side.forEach((id, column) => {
+            if (!id) return;
+            const name = game.setup.names[id];
+            const player = players[id];
+            const serving = id === board.server;
+            const receiving = id === board.receiver;
+            const kitchen = !board.over && game.setup.format === "doubles" &&
+              roster[id].team !== board.serving && !receiving;
+            const x = column === 0 ? 30 : 70;
+            const y = near ? (kitchen ? 63 : 88) : (kitchen ? 41 : 27);
+            points[id] = { x, y };
+            player.node.style.setProperty("--x", x + "%");
+            player.node.style.setProperty("--y", y + "%");
+            player.node.setAttribute("aria-label", `${name}, ${teamNames[roster[id].team]}, ${near ? "near" : "far"} ${column === 0 ? "screen left" : "screen right"}${serving ? ", serving" : receiving ? ", receiving" : ""}`);
+            player.plate.textContent = name;
+            player.ball.hidden = !serving;
+            player.node.hidden = false;
+          });
+        }
+
+        const path = $("serve-path");
+        path.toggleAttribute("hidden", board.over);
+        if (!board.over) {
+          const start = points[board.server];
+          const end = points[board.receiver];
+          path.setAttribute("d", `M ${start.x} ${start.y} L ${end.x} ${end.y}`);
+        }
+      }
+
+      function renderSound() {
+        const label = sound ? "Sound on" : "Sound off";
+        $("sound-button").textContent = label;
+        $("sound-button").setAttribute("aria-label", label);
+        $("sound-button").setAttribute("aria-pressed", String(sound));
+      }
+
+      function render() {
+        board = engine.view(game);
+        renderScore();
+        renderCourt();
+        renderSound();
+        $("end-change").hidden = !board.changeEnds;
+        $("service").textContent = board.over
+          ? `Game. ${board.winner === "us" ? "Us win" : "They win"}`
+          : `${game.setup.names[board.server]} serves to ${game.setup.names[board.receiver]}`;
+        $("rally-prompt").hidden = board.over;
+        $("rally-buttons").hidden = board.over;
+        $("result-panel").hidden = !board.over;
+        $("result-text").textContent = board.over ? resultText() : "";
+        $("undo-button").setAttribute("aria-disabled", String(game.actions.length === 0));
+      }
+
+      function cancelSpeech() {
+        try { window.speechSynthesis?.cancel(); } catch {}
+        utterance = null;
+      }
+
+      function speak() {
+        cancelSpeech();
+        try {
+          const synth = window.speechSynthesis;
+          if (!synth || !window.SpeechSynthesisUtterance) return;
+          const english = synth.getVoices().filter(voice => /^en(?:[-_]|$)/i.test(voice.lang));
+          const voice = english.find(item => /natural|enhanced|premium|neural/i.test(item.name))
+            || english.find(item => item.default)
+            || english.find(item => /^en-US$/i.test(item.lang))
+            || english[0];
+          const current = new SpeechSynthesisUtterance(board.says);
+          current.lang = voice?.lang || "en-US";
+          if (voice) current.voice = voice;
+          current.rate = .9;
+          utterance = current;
+          current.onend = current.onerror = () => {
+            if (utterance === current) utterance = null;
+          };
+          synth.speak(current);
+        } catch {}
+      }
+
+      function announce(prefix = "") {
+        const detail = board.over ? resultText() : `${$("service").textContent}.`;
+        $("live").textContent = `${prefix}${board.says}${board.changeEnds ? " Change ends." : ""} ${detail}`;
+      }
+
+      async function syncWake() {
+        if (board.over || document.visibilityState !== "visible") {
+          if (wake) {
+            const lock = wake;
+            wake = null;
+            try { await lock.release(); } catch {}
+          }
+          return;
+        }
+        if (wake || requestingWake || !navigator.wakeLock) return;
+        requestingWake = true;
+        try {
+          const lock = await navigator.wakeLock.request("screen");
+          if (board.over || document.visibilityState !== "visible") {
+            await lock.release();
+          } else {
+            wake = lock;
+            lock.addEventListener("release", () => {
+              if (wake === lock) wake = null;
+            }, { once: true });
+          }
+        } catch {
+        } finally {
+          requestingWake = false;
+        }
+      }
+
+      function commit(updated, prefix = "", call = true) {
+        game = updated;
+        save();
+        render();
+        announce(prefix);
+        if (sound && call) speak();
+        syncWake();
+      }
+
+      function open(title, trigger) {
+        if (!dialog.open) opener = trigger || document.activeElement;
+        $("dialog-title").textContent = title;
+        dialogBody.replaceChildren();
+        if (!dialog.open) dialog.showModal();
+        dialog.scrollTop = 0;
+        $("dialog-title").focus();
+      }
+
+      function close() { dialog.close(); }
+
+      function actions(...buttons) {
+        const row = make("div", "dialog-actions");
+        row.append(...buttons);
+        return row;
+      }
+
+      function formFor(submit) {
+        const form = make("form", "dialog-form");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          submit();
+        });
+        return form;
+      }
+
+      function submitButton(text) {
+        const saveButton = button(text, null, true);
+        saveButton.type = "submit";
+        return saveButton;
+      }
+
+      function nameField(id, value) {
+        const label = make("label", "name-field");
+        const input = make("input");
+        input.id = id;
+        input.type = "text";
+        input.maxLength = 24;
+        input.autocomplete = "off";
+        input.value = value;
+        label.append(make("span", "", "Name"), input);
+        return { label, input };
+      }
+
+      function editName(id, trigger) {
+        open("Name", trigger);
+        const field = nameField("player-name", game.setup.names[id]);
+        const form = formFor(() => {
+          const updated = engine.rename(game, id, field.input.value);
+          close();
+          if (updated.actions !== game.actions) commit(updated, "", false);
+        });
+        form.append(field.label, actions(button("Back", close), submitButton("Save")));
+        dialogBody.append(form);
+        field.input.focus();
+        field.input.select();
+      }
+
+      function choices(title, name, options, selected, onChange) {
+        const group = make("fieldset");
+        group.append(make("legend", "", title));
+        const row = make("div", "choices");
+        for (const [value, text] of options) {
+          const label = make("label", "choice");
+          const input = make("input");
+          input.type = "radio";
+          input.name = name;
+          input.value = value;
+          input.checked = value === String(selected);
+          input.addEventListener("change", () => onChange(value));
+          label.append(input, make("span", "", text));
+          row.append(label);
+        }
+        group.append(row);
+        return group;
+      }
+
+      function showNewGame(draft = engine.newGame(game.setup).setup) {
+        open("New game", $("game-button"));
+        const form = formFor(() => {
+          const updated = engine.newGame(draft);
+          if (game.rallies.length && !board.over) {
+            open("Start a new game?");
+            dialogBody.append(make("p", "", "This clears the current game."), actions(
+              button("Cancel", () => showNewGame(draft)),
+              button("Start game", () => {
+                close();
+                commit(updated);
+              }, true)
+            ));
+          } else {
+            close();
+            commit(updated);
+          }
+        });
+        const teamOptions = Object.entries(teamNames);
+        const sections = Object.keys(teamNames).map(team => setupTeam(team, draft));
+
+        form.append(
+          choices("New game", "format", [["doubles", "Doubles"], ["singles", "Singles"]], draft.format, value => {
+            draft.format = value;
+            sections.forEach(section => section.sync());
+          }),
+          choices("Play to", "target", [["11", "11"], ["15", "15"], ["21", "21"]], draft.target, value => {
+            draft.target = Number(value);
+          }),
+          choices("Who serves first?", "first", teamOptions, draft.firstServingTeam, value => { draft.firstServingTeam = value; }),
+          choices("Who starts near you?", "near", teamOptions, draft.nearTeam, value => { draft.nearTeam = value; }),
+          ...sections.map(section => section.group),
+          actions(button("Back", close), submitButton("Start game"))
+        );
+        form.querySelector("legend").className = "visually-hidden";
+        dialogBody.append(form);
+      }
+
+      function setupTeam(team, draft) {
+        const group = make("fieldset", "setup-team");
+        const slots = make("div", "setup-slots");
+        const members = ids.filter(id => roster[id].team === team);
+        const entries = ["On the right to start", "On the left to start"].map((title, index) => {
+          const slot = make("div", "setup-slot");
+          const select = make("select");
+          select.id = `${team}-slot-${index}`;
+          const label = make("label", "", title);
+          label.htmlFor = select.id;
+          for (const id of members) {
+            const option = make("option");
+            option.value = id;
+            select.append(option);
+          }
+          const field = nameField(`${team}-name-${index}`, "");
+          select.addEventListener("change", () => {
+            draft.right[team] = index === 0 ? select.value : members.find(id => id !== select.value);
+            sync();
+          });
+          field.input.addEventListener("input", () => {
+            draft.names[select.value] = field.input.value;
+            updateOptions();
+          });
+          slot.append(label, select, field.label);
+          slots.append(slot);
+          return { slot, select, field };
+        });
+
+        function updateOptions() {
+          for (const { select } of entries) {
+            for (const option of select.options) {
+              const id = option.value;
+              option.textContent = draft.names[id].trim() || engine.newGame().setup.names[id];
+            }
+          }
+        }
+
+        function sync() {
+          const singles = draft.format === "singles";
+          slots.dataset.single = String(singles);
+          entries[1].slot.hidden = singles;
+          updateOptions();
+          entries.forEach(({ select, field }, index) => {
+            const id = index === 0 ? draft.right[team] : members.find(member => member !== draft.right[team]);
+            select.value = id;
+            field.input.value = draft.names[id];
+          });
+        }
+
+        group.append(make("legend", "", teamNames[team]), slots);
+        sync();
+        return { group, sync };
+      }
+
+      function showHistory(focusIndex) {
+        open("History", $("history-button"));
+        const rows = engine.history(game);
+        if (!rows.length) {
+          dialogBody.append(make("p", "", "No rallies yet."));
+        } else {
+          const list = make("ol", "history-list");
+          list.reversed = true;
+          for (const row of rows.reverse()) {
+            const item = make("li");
+            const entry = button("", () => editRally(row.index));
+            entry.id = `history-rally-${row.index}`;
+            const description = make("span", "", `Rally ${row.index + 1}`);
+            description.append(make("small", "", `${teamNames[row.winner]} won`));
+            entry.append(description, make("strong", "", callText(row.view)));
+            item.append(entry);
+            list.append(item);
+          }
+          dialogBody.append(list);
+        }
+        dialogBody.append(actions(button("Back", close)));
+        if (Number.isInteger(focusIndex)) $(`history-rally-${focusIndex}`)?.focus();
+      }
+
+      function editRally(index, selection = game.rallies[index]) {
+        open(`Rally ${index + 1}`);
+        let winner = selection;
+        const result = make("output");
+        result.id = "corrected-call";
+        const label = make("label", "", "New score");
+        label.htmlFor = result.id;
+        const previewPanel = make("div", "preview");
+        previewPanel.append(label, result);
+        const submit = submitButton("Save change");
+
+        function saveChange() {
+          close();
+          commit(engine.change(game, index, winner), "New score. ");
+        }
+
+        const form = formFor(() => {
+          if (winner === game.rallies[index]) return;
+          const candidate = engine.preview(game, index, winner);
+          if (!candidate.removed) {
+            saveChange();
+            return;
+          }
+          open(`The game ended at rally ${candidate.count}. Remove the next ${candidate.removed} ${candidate.removed === 1 ? "rally" : "rallies"}?`);
+          dialogBody.append(actions(
+            button("Cancel", () => editRally(index, winner)),
+            button("Remove rallies", saveChange, true)
+          ));
+        });
+
+        function update() {
+          result.value = callText(engine.preview(game, index, winner).view);
+          submit.disabled = winner === game.rallies[index];
+        }
+
+        form.append(
+          choices("Change winner", "corrected-winner", [["us", "Us won"], ["them", "Them won"]], winner, value => {
+            winner = value;
+            update();
+          }),
+          previewPanel,
+          actions(button("Back", () => showHistory(index)), submit)
+        );
+        dialogBody.append(form);
+        update();
+      }
+
+      async function sendResult() {
+        const text = resultText();
+        if (navigator.share) {
+          try {
+            await navigator.share({ text });
+            return;
+          } catch (error) {
+            if (error?.name === "AbortError") return;
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(text);
+          $("live").textContent = "Copied.";
+          return;
+        } catch {}
+        const field = make("textarea", "visually-hidden");
+        field.value = text;
+        field.readOnly = true;
+        document.body.append(field);
+        field.select();
+        let copied = false;
+        try { copied = document.execCommand("copy"); } catch {}
+        field.remove();
+        $("send-button").focus();
+        if (copied) {
+          $("live").textContent = "Copied.";
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents($("result-text"));
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        }
+      }
+
+      dialog.addEventListener("close", () => {
+        if (opener && !opener.closest("[hidden]")) {
+          opener.focus();
+        } else {
+          $("game-button").focus();
+        }
+        opener = null;
+      });
+      $("game-button").addEventListener("click", () => showNewGame());
+      $("history-button").addEventListener("click", () => showHistory());
+      $("sound-button").addEventListener("click", () => {
+        sound = !sound;
+        renderSound();
+        if (sound) speak();
+        else cancelSpeech();
+      });
+      $("call-button").addEventListener("click", () => {
+        sound = true;
+        renderSound();
+        speak();
+        announce();
+      });
+      $("undo-button").addEventListener("click", () => {
+        if (game.actions.length) commit(engine.undo(game), "Undo. ");
+      });
+      for (const node of document.querySelectorAll("[data-win]")) {
+        node.addEventListener("click", () => {
+          if (board.over) return;
+          commit(engine.tap(game, node.dataset.win));
+          if (board.over) $("play-again").focus();
+        });
+      }
+      $("play-again").addEventListener("click", () => {
+        commit(engine.newGame(game.setup));
+        $("rally-buttons").querySelector("button").focus();
+      });
+      $("send-button").addEventListener("click", sendResult);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") cancelSpeech();
+        syncWake();
+      });
+      window.addEventListener("pageshow", syncWake);
+      window.addEventListener("pagehide", cancelSpeech);
+
+      render();
+      syncWake();
+      try {
+        navigator.serviceWorker?.register("/zero-zero-two/sw.js").catch(() => {});
+      } catch {}
+    }, { once: true });
+  </script>
+</body>
+</html>
