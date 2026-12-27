@@ -45,10 +45,12 @@
     var wall = Date.now() + simulatedSkewMs;
     if (Math.abs(wall - t) > 800) {
       epochAnchor = wall - perfNow();
-      // If the phone just set its own clock right, the correction we measured was for the old one. Measure again.
+      // If the phone just set its own clock right, by about as much as we were correcting it, it doesn't need us now.
+      if (Math.abs(serverCorrectionMs) > 800 && Math.abs(wall - t - serverCorrectionMs) < 1500) serverCorrectionMs = 0;
+      // Either way, measure again.
       if (syncState.synced) {
         syncState.synced = false;
-        setTimeout(syncClock, 300);
+        setTimeout(function () { notify(); syncClock(); }, 0);
       }
       return wall;
     }

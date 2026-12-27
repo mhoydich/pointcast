@@ -318,6 +318,7 @@
       state.mayDoze = false;
       lock.addEventListener("release", function () {
         if (state.wakeLock === lock) state.wakeLock = null;
+        setTimeout(requestWakeLock, 1500); // only does anything if you're still looking at it
       });
     }).catch(function () {
       state.mayDoze = true;

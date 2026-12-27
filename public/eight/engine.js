@@ -1553,6 +1553,7 @@
   var synth = null;
   var running = false;
   var hiddenSuspended = false;
+  var cutOff = false;
   var timerId = null;
   var activePartSet = {}; // map of partId -> true
   var activePartsSpec = null;
@@ -1746,6 +1747,15 @@
         volume: targetVolume,
         soloPart: getSingleActivePart(activePartSet)
       });
+      // A phone call can stop the sound while the page is still showing, and give it back later.
+      audioCtx.addEventListener("statechange", function () {
+        if (!running || hiddenSuspended) return;
+        if (audioCtx.state !== "running") { cutOff = true; return; }
+        if (!cutOff) return;
+        cutOff = false;
+        freshSynth();
+        playOn();
+      });
     }
     if (!clockUnsub && root.EIGHT_CLOCK && typeof root.EIGHT_CLOCK.onChange === "function") {
       clockUnsub = root.EIGHT_CLOCK.onChange(function () {
@@ -1797,6 +1807,7 @@
 
   function stop() {
     running = false;
+    cutOff = false;
     hiddenSuspended = false;
     if (timerId) {
       clearInterval(timerId);
@@ -1900,22 +1911,18 @@
     }, 45);
   }
 
-  async function resumeFromVisible() {
-    if (!running || !hiddenSuspended || !audioCtx || !synth) return;
-    // Whatever was ringing when the phone went dark is minutes old. Let it go, and join the song where it is now.
+  // Whatever was ringing when the sound stopped is old by now. Let it go...
+  function freshSynth() {
     try { synth.masterGain.disconnect(); } catch (_) { /* ignore */ }
     synth = createSynth(audioCtx, {
       practice: practiceMode,
       volume: 0,
       soloPart: getSingleActivePart(activePartSet)
     });
-    hiddenSuspended = false;
-    try {
-      if (audioCtx.state !== "running" && audioCtx.state !== "closed") {
-        await audioCtx.resume();
-      }
-    } catch (_) { /* ignore */ }
-    if (!running || hiddenSuspended || timerId) return; // stopped, hidden again, or already started by a tap
+  }
+
+  // ...and join the song where it is now.
+  function playOn() {
     scheduledKeys.clear();
     forceOffsetSnap = true;
     var now = audioCtx.currentTime;
@@ -1927,6 +1934,19 @@
     }
     scheduleTick();
     joinSustainedNotes();
+  }
+
+  async function resumeFromVisible() {
+    if (!running || !hiddenSuspended || !audioCtx || !synth) return;
+    freshSynth();
+    hiddenSuspended = false;
+    try {
+      if (audioCtx.state !== "running" && audioCtx.state !== "closed") {
+        await audioCtx.resume();
+      }
+    } catch (_) { /* ignore */ }
+    if (!running || hiddenSuspended || timerId) return; // stopped, hidden again, or already started by a tap
+    playOn();
   }
 
   function isRunning() {

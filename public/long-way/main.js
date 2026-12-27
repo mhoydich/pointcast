@@ -131,7 +131,7 @@ function enableSoundFromGesture() {
 
 function toggleSound() {
   // A phone call can stop the sound underneath us. Then this button starts it again.
-  if (!state.soundUnlocked || (!state.soundMuted && (audio.ctx?.state !== 'running' || performance.now() - revivedMs < 700))) {
+  if (!state.soundUnlocked || audio.ctx?.state !== 'running') {
     enableSoundFromGesture();
   } else {
     state.soundMuted = !state.soundMuted;
@@ -185,7 +185,7 @@ function setIntroHidden(hidden) {
 
 function startManualRun({ fromGesture = true } = {}) {
   if (!scene) return;
-  if (fromGesture && !state.soundUnlocked) {
+  if (fromGesture && (!state.soundUnlocked || (!state.soundMuted && audio.ctx?.state !== 'running'))) {
     enableSoundFromGesture();
   }
   clearMidnightGongTimer();
@@ -424,13 +424,11 @@ var EVENING = 7 * 3600;
 
 // Nobody touches it for hours on the night. Don't cook the phone while it waits.
 var lastTouchMs = performance.now();
-var revivedMs = -9999;
 for (const type of ['pointerdown', 'pointerup', 'keydown']) {
-  window.addEventListener(type, () => {
+  window.addEventListener(type, (e) => {
     lastTouchMs = performance.now();
-    // With a finger, sound can only start when the finger comes up.
-    if (type !== 'pointerdown' && state.soundUnlocked && !state.soundMuted && audio.ctx && audio.ctx.state !== 'running') {
-      revivedMs = performance.now();
+    // With a finger, sound can only start when the finger comes up. The buttons see to themselves.
+    if (type !== 'pointerdown' && !e.target.closest?.('button') && state.soundUnlocked && !state.soundMuted && audio.ctx && audio.ctx.state !== 'running') {
       audio.unlock().then(updateSoundButton, updateSoundButton);
     }
     if (clock.getState().isNYE) {
