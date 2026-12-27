@@ -2168,63 +2168,89 @@ export function renderFieldPlate(canvas) {
       contentBottom - subSize + 6
     );
   } else {
-    // --- PORTRAIT / COMPACT COMPOSITION ---
-    const wingH = Math.min(contentH * 0.265, contentW * 0.30);
+    // --- PORTRAIT / COMPACT COMPOSITION (390px phone-first) ---
+    const pHeaderSize = Math.max(9.5, Math.min(12.5, W * 0.031));
+    const pCaptionSize = Math.max(12.5, Math.min(15.5, W * 0.037));
+    const pSubSize = Math.max(10.5, Math.min(12.5, W * 0.030));
 
-    const maleX = innerPad + contentW * 0.27;
-    const maleY = contentTop + contentH * 0.195;
-    const femaleX = innerPad + contentW * 0.73;
-    const femaleY = contentTop + contentH * 0.195;
+    const wingH = Math.min(contentH * 0.225, contentW * 0.285);
+
+    const maleX = innerPad + contentW * 0.265;
+    const maleY = contentTop + contentH * 0.165;
+    const femaleX = innerPad + contentW * 0.735;
+    const femaleY = contentTop + contentH * 0.165;
 
     paintOpenSpecimen(ctx, maleDorsal, maleX, maleY, wingH, true);
     paintOpenSpecimen(ctx, femaleDorsal, femaleX, femaleY, wingH, false);
 
     ctx.fillStyle = inkPrimary;
-    ctx.font = `italic 400 ${captionSize.toFixed(1)}px ${serifFont}`;
+    ctx.font = `italic 400 ${pCaptionSize.toFixed(1)}px ${serifFont}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillText('Male, upper', maleX, maleY + wingH * 0.50);
     ctx.fillText('Female, upper', femaleX, femaleY + wingH * 0.50);
 
-    const bushX = innerPad + contentW * 0.51;
-    const bushY = contentTop + contentH * 0.715;
-    const bushScale = Math.min(contentH * 0.34, contentW * 0.41);
-    const perchedWingH = Math.min(contentH * 0.33, contentW * 0.39);
+    // Delicate horizontal divider rule between upper wings and perched underside
+    const divY = maleY + wingH * 0.50 + pCaptionSize + 14;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(108, 88, 66, 0.16)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(innerPad + contentW * 0.12, divY);
+    ctx.lineTo(innerPad + contentW * 0.88, divY);
+    ctx.stroke();
+    ctx.restore();
+
+    const lowerTop = divY + 10;
+    const lowerBottom = contentBottom - (pCaptionSize + pSubSize + 20);
+    const lowerH = Math.max(90, lowerBottom - lowerTop);
+
+    const bushX = innerPad + contentW * 0.50;
+    const bushY = lowerTop + lowerH * 0.58;
+    const bushScale = Math.min(lowerH * 0.56, contentW * 0.34);
+    const perchedWingH = Math.min(lowerH * 0.55, contentW * 0.33);
 
     paintCoastBuckwheat(ctx, bushX, bushY, bushScale);
     paintPerchedVentral(
       ctx,
       ventral,
       bushX + bushScale * 0.05,
-      bushY - bushScale * 0.25,
+      bushY - bushScale * 0.24,
       perchedWingH
     );
 
+    const capY = lowerBottom + 4;
     ctx.fillStyle = inkPrimary;
-    ctx.font = `italic 400 ${captionSize.toFixed(1)}px ${serifFont}`;
-    ctx.fillText('Underside', innerPad + contentW * 0.50, contentBottom - subSize - 12);
+    ctx.font = `italic 400 ${pCaptionSize.toFixed(1)}px ${serifFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Underside', innerPad + contentW * 0.50, capY);
 
     ctx.fillStyle = inkMuted;
-    ctx.font = `italic 400 ${subSize.toFixed(1)}px ${serifFont}`;
+    ctx.font = `italic 400 ${pSubSize.toFixed(1)}px ${serifFont}`;
     ctx.fillText(
       'on coast buckwheat (Eriogonum parvifolium)',
       innerPad + contentW * 0.50,
-      contentBottom - subSize + 6
+      capY + pCaptionSize + 4
     );
+    void pHeaderSize;
   }
 
   // Footer scale note: Wingspan ¾–1¼ in.
-  const footY = H - innerPad - 15;
+  const footY = H - innerPad - 14;
+  const footFontSize = isCompact ? Math.max(9.5, Math.min(11.0, W * 0.028)) : subSize;
   ctx.save();
   ctx.fillStyle = inkMuted;
-  ctx.font = `italic 400 ${subSize.toFixed(1)}px ${serifFont}`;
+  ctx.font = `italic 400 ${footFontSize.toFixed(1)}px ${serifFont}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Wingspan ¾–1¼ in.', innerPad + 14, footY);
+  ctx.fillText('Wingspan ¾–1¼ in.', innerPad + 12, footY);
 
   const labelW = ctx.measureText('Wingspan ¾–1¼ in.').width;
-  const barX0 = innerPad + 24 + labelW;
-  const barLen = Math.max(36, Math.min(72, W * 0.085));
+  const barX0 = innerPad + 18 + labelW;
+  const barLen = isCompact
+    ? Math.max(24, Math.min(44, W * 0.10))
+    : Math.max(36, Math.min(72, W * 0.085));
   ctx.strokeStyle = inkRule;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -2239,7 +2265,7 @@ export function renderFieldPlate(canvas) {
   ctx.stroke();
 
   ctx.textAlign = 'right';
-  ctx.fillText('El Segundo Dunes, California', W - innerPad - 14, footY);
+  ctx.fillText('El Segundo Dunes, California', W - innerPad - 12, footY);
   ctx.restore();
 
   ctx.restore();

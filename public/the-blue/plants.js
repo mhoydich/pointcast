@@ -1814,6 +1814,21 @@ function buildParvRealFloretsHeadGeometry(radius = 1.0, {
   geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geom.setIndex(indices);
   geom.computeVertexNormals();
+  // Blend normals softly toward outward radial direction so tiny cupped petals shade gently in macro close-ups
+  const posAttr = geom.attributes.position;
+  const normAttr = geom.attributes.normal;
+  for (let i = 0; i < posAttr.count; i++) {
+    const px = posAttr.getX(i);
+    const py = posAttr.getY(i);
+    const pz = posAttr.getZ(i);
+    const plen = Math.hypot(px, py, pz) || 1;
+    const nx = normAttr.getX(i) * 0.56 + (px / plen) * 0.44;
+    const ny = normAttr.getY(i) * 0.56 + (py / plen) * 0.44;
+    const nz = normAttr.getZ(i) * 0.56 + (pz / plen) * 0.44;
+    const nlen = Math.hypot(nx, ny, nz) || 1;
+    normAttr.setXYZ(i, nx / nlen, ny / nlen, nz / nlen);
+  }
+  normAttr.needsUpdate = true;
   return geom;
 }
 
@@ -1884,8 +1899,8 @@ function buildParvRealStamensGeometry(radius = 1.0, {
       const p2z = p0z + (dir.z * cosS + rZ * sinS) * sLen;
 
       // Ultra-slender hair filament (2 crossed thin ribbon quads = 4 tris, visible from every angle!)
-      const w0 = 0.0044;
-      const w1 = 0.0024;
+      const w0 = 0.0036;
+      const w1 = 0.0019;
       const fA = pushVert(p0x - sX * w0, p0y - sY * w0, p0z - sZ * w0, colFilBase);
       const fB = pushVert(p0x + sX * w0, p0y + sY * w0, p0z + sZ * w0, colFilBase);
       const fC = pushVert(p2x + sX * w1, p2y + sY * w1, p2z + sZ * w1, colFilTip);
@@ -1899,7 +1914,7 @@ function buildParvRealStamensGeometry(radius = 1.0, {
       indices.push(fE, fF, fG, fE, fG, fH);
 
       // Tiny ruby-magenta bi-lobed oval anther right at the filament tip
-      const ar = 0.0155 + rng() * 0.0045;
+      const ar = 0.0112 + rng() * 0.0034;
       const ax = ar * 1.25;
       const ay = ar * 0.78;
       const aTop = pushVert(p2x + dir.x * ay, p2y + dir.y * ay, p2z + dir.z * ay, colAntherBright);
@@ -2229,7 +2244,7 @@ export function createBuckwheatPlant({
   const geos = getSharedGeometries();
   const rng = createRng(`${species}-${seed}`);
   const posZ = position ? (Array.isArray(position) ? (position[2] || 0) : (position.z || 0)) : 0;
-  const isNearDetail = detail ? detail === 'near' : posZ > -1.25;
+  const isNearDetail = detail ? detail === 'near' : posZ > -0.85;
 
   const group = new THREE.Group();
   group.name = isParv ? 'EriogonumParvifolium' : 'EriogonumFasciculatum';
@@ -2432,15 +2447,15 @@ export function createBuckwheatPlant({
     plantRoot.add(branchPivot);
 
     const reach = isParv
-      ? 0.45 + rng() * 0.22
-      : 0.34 + rng() * 0.17;
+      ? 0.40 + rng() * 0.16
+      : 0.34 + rng() * 0.16;
     const archPeak = isParv
-      ? 0.23 + rng() * 0.13
-      : 0.44 + rng() * 0.19;
+      ? 0.23 + rng() * 0.12
+      : 0.44 + rng() * 0.18;
     const tipDrop = isParv
-      ? 0.13 + rng() * 0.13
-      : 0.42 + rng() * 0.17;
-    const swayLat = (rng() - 0.5) * 0.14;
+      ? 0.16 + rng() * 0.11
+      : 0.42 + rng() * 0.16;
+    const swayLat = (rng() - 0.5) * 0.13;
 
     // Curve originates at y = -0.042 (total -0.054m below sand!) so zero cut-off stems ever show
     const mainCurve = new THREE.CatmullRomCurve3([
@@ -2463,11 +2478,11 @@ export function createBuckwheatPlant({
     );
     stemPieces.push(mainBranch);
 
-    const leafCardsForBranch = b % 2 === 0 ? 3 : 2;
+    const leafCardsForBranch = 3;
     const leafPieces = [];
 
     for (let l = 0; l < leafCardsForBranch; l++) {
-      const t = lerp(0.28, 0.90, (l + 0.25) / leafCardsForBranch);
+      const t = lerp(0.16, 0.94, l / (leafCardsForBranch - 1));
       const pt = mainCurve.getPoint(t);
       const cardW = isParv ? (0.31 + rng() * 0.11) : (0.30 + rng() * 0.10);
       const cardH = isParv ? (0.29 + rng() * 0.10) : (0.35 + rng() * 0.11);

@@ -19,6 +19,11 @@ const params = new URLSearchParams(window.location.search);
 const IS_FILM_MODE = params.get('film') === '1';
 const IS_DEMO_MODE = params.get('demo') === '1';
 const FORCE_NO_WEBGL = params.get('nowebgl') === '1';
+const TIME_PARAM = params.get('time');
+const HOUR_PARAM = params.get('hour');
+const INITIAL_SUN_HOUR = HOUR_PARAM !== null && Number.isFinite(parseFloat(HOUR_PARAM))
+  ? ((parseFloat(HOUR_PARAM) % 24) + 24) % 24
+  : (TIME_PARAM === 'sunset' ? 19.25 : 7.35);
 const REDUCED_MOTION_QUERY = window.matchMedia('(prefers-reduced-motion: reduce)');
 let reducedMotion = REDUCED_MOTION_QUERY.matches || params.get('reduced') === '1';
 if (REDUCED_MOTION_QUERY.addEventListener) {
@@ -202,6 +207,80 @@ function createSkyBackdropTexture() {
   seaGrad.addColorStop(1, 'rgba(226, 214, 194, 0)');
   ctx.fillStyle = seaGrad;
   ctx.fillRect(0, seaY - 12, w, 38);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSunsetSkyTexture() {
+  const w = 1024;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const rng = makeSeededRng(71925);
+
+  // Hand-painted watercolor Pacific sunset over El Segundo: slate-blue zenith -> dusty rose-apricot -> warm amber-gold horizon
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0.0, '#62758d');
+  grad.addColorStop(0.24, '#9e95a0');
+  grad.addColorStop(0.42, '#d89d86');
+  grad.addColorStop(0.58, '#f0b174');
+  grad.addColorStop(0.74, '#f4c286');
+  grad.addColorStop(1.0, '#d8ac82');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Low warm Pacific sun glow softly left-of-center above the dune crest
+  const sunX = w * 0.59;
+  const sunY = h * 0.56;
+  const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, h * 0.54);
+  sunGlow.addColorStop(0, 'rgba(255, 246, 214, 0.94)');
+  sunGlow.addColorStop(0.22, 'rgba(255, 202, 132, 0.72)');
+  sunGlow.addColorStop(0.54, 'rgba(238, 146, 98, 0.36)');
+  sunGlow.addColorStop(1, 'rgba(222, 138, 96, 0)');
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft watercolor evening marine cloud banks catching amber undersides
+  for (let i = 0; i < 28; i++) {
+    const cx = rng() * w;
+    const cy = h * (0.16 + rng() * 0.44);
+    const rx = 86 + rng() * 195;
+    const ry = 16 + rng() * 38;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+    const warmCloud = cy > h * 0.36;
+    const tint = warmCloud
+      ? 'rgba(252, 204, 150, 0.34)'
+      : 'rgba(138, 138, 152, 0.22)';
+    g.addColorStop(0, tint);
+    g.addColorStop(1, 'rgba(232, 178, 132, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Distant Pacific dusk horizon ribbon with soft golden sheen
+  const seaY = h * 0.74;
+  const seaGrad = ctx.createLinearGradient(0, seaY - 12, 0, seaY + 26);
+  seaGrad.addColorStop(0, 'rgba(134, 126, 134, 0)');
+  seaGrad.addColorStop(0.45, 'rgba(128, 120, 130, 0.34)');
+  seaGrad.addColorStop(1, 'rgba(214, 166, 124, 0)');
+  ctx.fillStyle = seaGrad;
+  ctx.fillRect(0, seaY - 12, w, 38);
+
+  const shimmer = ctx.createRadialGradient(sunX, seaY + 6, 4, sunX, seaY + 6, 140);
+  shimmer.addColorStop(0, 'rgba(255, 224, 164, 0.44)');
+  shimmer.addColorStop(1, 'rgba(255, 210, 144, 0)');
+  ctx.fillStyle = shimmer;
+  ctx.fillRect(sunX - 150, seaY - 8, 300, 30);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -652,12 +731,12 @@ function activateFallbackStill() {
   const fallback = document.getElementById('fallback-still');
   const controlsBar = document.querySelector('.controls-bar');
   const hint = document.getElementById('gesture-hint');
-  const statusCluster = document.querySelector('.status-cluster');
+  const seasonEl = document.getElementById('season-readout');
   if (canvas) canvas.hidden = true;
   if (fallback) fallback.hidden = false;
   if (controlsBar) controlsBar.hidden = true;
   if (hint) hint.hidden = true;
-  if (statusCluster) statusCluster.hidden = true;
+  if (seasonEl) seasonEl.hidden = true;
 }
 
 function testWebGLSupport(canvas) {
@@ -742,6 +821,20 @@ function initDuneScene() {
   skyBackdrop.position.set(0, 3.4, -2.0);
   scene.add(skyBackdrop);
 
+  const sunsetSkyGeom = new THREE.CylinderGeometry(23.6, 23.6, 14, 32, 1, true, Math.PI * 0.45, Math.PI * 1.1);
+  const sunsetSkyTex = createSunsetSkyTexture();
+  const sunsetSkyMat = new THREE.MeshBasicMaterial({
+    map: sunsetSkyTex,
+    side: THREE.BackSide,
+    transparent: true,
+    opacity: 0,
+    fog: false,
+    depthWrite: false,
+  });
+  const sunsetSkyBackdrop = new THREE.Mesh(sunsetSkyGeom, sunsetSkyMat);
+  sunsetSkyBackdrop.position.set(0, 3.4, -2.0);
+  scene.add(sunsetSkyBackdrop);
+
   // Sculpted eye-level coastal sand dune mesh
   const sandGeom = new THREE.PlaneGeometry(24, 22, 96, 88);
   sandGeom.rotateX(-Math.PI / 2);
@@ -761,13 +854,13 @@ function initDuneScene() {
   sandMesh.name = 'dune-sand';
   scene.add(sandMesh);
 
-  // Foreground coastal dune details so bare sand feels genuinely alive:
-  // delicate winding shorebird/lizard tracks, a half-buried ribbed coastal shell, a tiny snail shell, and driftwood twigs
+  // Foreground coastal dune details so bare sand feels genuinely alive on both 390px phone and wide desktop:
+  // delicate winding lizard & shorebird tracks, a half-buried ribbed coastal shell, a tiny snail shell, and driftwood twigs
   (function buildDuneGroundDetails() {
     const detailsGroup = new THREE.Group();
     detailsGroup.name = 'dune-ground-details';
 
-    // 1. Soft curving tracks painted onto a conforming sand-decal strip (lizard tail-drag + tiny prints + shorebird prints)
+    // 1. Soft curving dune-lizard trail (tail-drag + paired tiny prints) crossing right through the portrait phone foreground
     const trackCanvas = document.createElement('canvas');
     trackCanvas.width = 512;
     trackCanvas.height = 128;
@@ -780,8 +873,8 @@ function initDuneScene() {
       if (x === 12) tctx.moveTo(x, y);
       else tctx.lineTo(x, y);
     }
-    tctx.strokeStyle = 'rgba(132, 114, 88, 0.24)';
-    tctx.lineWidth = 2.6;
+    tctx.strokeStyle = 'rgba(122, 102, 76, 0.32)';
+    tctx.lineWidth = 3.0;
     tctx.stroke();
 
     // Paired tiny dune-lizard footprints on either side of the sinuous trail (sunlit rim + cool hollow)
@@ -792,49 +885,49 @@ function initDuneScene() {
       const side = i % 2 === 0 ? -1 : 1;
       const y = 64 + Math.sin(x * 0.045) * 9 + side * (16 + trng() * 5);
       // Shadow depression
-      tctx.fillStyle = `rgba(116, 98, 74, ${(0.34 * fade).toFixed(3)})`;
+      tctx.fillStyle = `rgba(104, 86, 62, ${(0.44 * fade).toFixed(3)})`;
       tctx.beginPath();
-      tctx.ellipse(x, y, 4.6, 2.7, side * 0.45, 0, Math.PI * 2);
+      tctx.ellipse(x, y, 5.2, 3.0, side * 0.45, 0, Math.PI * 2);
       tctx.fill();
       // Tiny toe ticks
       for (let t = -1; t <= 1; t++) {
         tctx.beginPath();
         tctx.moveTo(x, y);
-        tctx.lineTo(x + 5.2, y + t * 3.1 + side * 1.4);
-        tctx.strokeStyle = `rgba(112, 95, 72, ${(0.28 * fade).toFixed(3)})`;
-        tctx.lineWidth = 1.2;
+        tctx.lineTo(x + 5.8, y + t * 3.2 + side * 1.5);
+        tctx.strokeStyle = `rgba(100, 84, 62, ${(0.36 * fade).toFixed(3)})`;
+        tctx.lineWidth = 1.4;
         tctx.stroke();
       }
       // Warm sunlit sand lip beside print
-      tctx.fillStyle = `rgba(250, 243, 228, ${(0.32 * fade).toFixed(3)})`;
+      tctx.fillStyle = `rgba(252, 246, 232, ${(0.40 * fade).toFixed(3)})`;
       tctx.beginPath();
-      tctx.ellipse(x - 1.5, y - 1.4, 3.8, 1.8, side * 0.4, 0, Math.PI * 2);
+      tctx.ellipse(x - 1.6, y - 1.5, 4.2, 2.0, side * 0.4, 0, Math.PI * 2);
       tctx.fill();
     }
 
     const trackTex = new THREE.CanvasTexture(trackCanvas);
     trackTex.colorSpace = THREE.SRGBColorSpace;
-    const trackGeo = new THREE.PlaneGeometry(2.35, 0.46, 28, 4);
+    const trackGeo = new THREE.PlaneGeometry(1.95, 0.42, 28, 4);
     trackGeo.rotateX(-Math.PI / 2);
-    trackGeo.rotateY(-0.42);
+    trackGeo.rotateY(-0.62);
     const tp = trackGeo.attributes.position;
     for (let i = 0; i < tp.count; i++) {
-      const wx = tp.getX(i) - 0.12;
-      const wz = tp.getZ(i) + 1.38 + Math.sin(wx * 1.6) * 0.14;
+      const wx = tp.getX(i) + 0.02;
+      const wz = tp.getZ(i) + 1.26 + Math.sin(wx * 2.2) * 0.09;
       tp.setXYZ(i, wx, getSandHeight(wx, wz) + 0.004, wz);
     }
     trackGeo.computeVertexNormals();
     const trackMat = new THREE.MeshBasicMaterial({
       map: trackTex,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });
     detailsGroup.add(new THREE.Mesh(trackGeo, trackMat));
 
-    // Second shorter set of faint three-toed shorebird tracks near the right-foreground
+    // Second delicate set of three-toed shorebird tracks visible on both phone and desktop
     const birdCanvas = document.createElement('canvas');
     birdCanvas.width = 256;
     birdCanvas.height = 96;
@@ -844,60 +937,60 @@ function initDuneScene() {
       const fade = Math.sin(u * Math.PI);
       const x = 18 + u * 220;
       const y = 48 + (i % 2 === 0 ? -9 : 9);
-      bctx.strokeStyle = `rgba(118, 100, 76, ${(0.34 * fade).toFixed(3)})`;
-      bctx.lineWidth = 1.8;
+      bctx.strokeStyle = `rgba(108, 90, 66, ${(0.40 * fade).toFixed(3)})`;
+      bctx.lineWidth = 2.0;
       for (const ang of [-0.48, 0, 0.48]) {
         bctx.beginPath();
         bctx.moveTo(x - 4, y);
-        bctx.lineTo(x + Math.cos(ang) * 9, y + Math.sin(ang) * 9);
+        bctx.lineTo(x + Math.cos(ang) * 9.5, y + Math.sin(ang) * 9.5);
         bctx.stroke();
       }
     }
     const birdTex = new THREE.CanvasTexture(birdCanvas);
     birdTex.colorSpace = THREE.SRGBColorSpace;
-    const birdGeo = new THREE.PlaneGeometry(1.45, 0.34, 16, 2);
+    const birdGeo = new THREE.PlaneGeometry(1.25, 0.30, 16, 2);
     birdGeo.rotateX(-Math.PI / 2);
-    birdGeo.rotateY(0.58);
+    birdGeo.rotateY(0.54);
     const bp = birdGeo.attributes.position;
     for (let i = 0; i < bp.count; i++) {
-      const wx = bp.getX(i) + 0.72;
-      const wz = bp.getZ(i) + 1.15;
+      const wx = bp.getX(i) - 0.14;
+      const wz = bp.getZ(i) + 1.06;
       bp.setXYZ(i, wx, getSandHeight(wx, wz) + 0.004, wz);
     }
     const birdMat = new THREE.MeshBasicMaterial({
       map: birdTex,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });
     detailsGroup.add(new THREE.Mesh(birdGeo, birdMat));
 
-    // 2. Half-buried ribbed sun-bleached coastal clam / scallop shell in foreground sand
+    // 2. Half-buried ribbed sun-bleached coastal clam / scallop shell centered inside phone foreground
     const shellTexCanvas = document.createElement('canvas');
     shellTexCanvas.width = 128;
     shellTexCanvas.height = 128;
     const sctx = shellTexCanvas.getContext('2d');
     const sg = sctx.createRadialGradient(64, 114, 6, 64, 64, 72);
-    sg.addColorStop(0, '#c8b8a4');
-    sg.addColorStop(0.35, '#ebe2d2');
-    sg.addColorStop(0.75, '#f6f0e4');
-    sg.addColorStop(1, '#d8cab4');
+    sg.addColorStop(0, '#c0ae96');
+    sg.addColorStop(0.35, '#ebe1d0');
+    sg.addColorStop(0.75, '#f8f2e6');
+    sg.addColorStop(1, '#d3c3ab');
     sctx.fillStyle = sg;
     sctx.fillRect(0, 0, 128, 128);
     // Concentric coastal growth rings & fine radiating flutes
     for (let r = 18; r <= 108; r += 13) {
-      sctx.strokeStyle = 'rgba(154, 134, 112, 0.24)';
-      sctx.lineWidth = 1.6;
+      sctx.strokeStyle = 'rgba(138, 116, 94, 0.30)';
+      sctx.lineWidth = 1.8;
       sctx.beginPath();
       sctx.arc(64, 118, r, Math.PI * 1.1, Math.PI * 1.9);
       sctx.stroke();
     }
     for (let k = -6; k <= 6; k++) {
       const ang = -Math.PI / 2 + k * 0.14;
-      sctx.strokeStyle = 'rgba(142, 125, 108, 0.22)';
-      sctx.lineWidth = 1.5;
+      sctx.strokeStyle = 'rgba(128, 108, 88, 0.28)';
+      sctx.lineWidth = 1.7;
       sctx.beginPath();
       sctx.moveTo(64, 118);
       sctx.lineTo(64 + Math.cos(ang) * 116, 118 + Math.sin(ang) * 116);
@@ -907,17 +1000,17 @@ function initDuneScene() {
     shellTex.colorSpace = THREE.SRGBColorSpace;
 
     // Sculpted domed fan-ribbed half-shell geometry
-    const shellGeo = new THREE.SphereGeometry(0.056, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44);
+    const shellGeo = new THREE.SphereGeometry(0.062, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.45);
     const spAttr = shellGeo.attributes.position;
     for (let i = 0; i < spAttr.count; i++) {
       let x = spAttr.getX(i);
       let y = spAttr.getY(i);
       let z = spAttr.getZ(i);
       const ang = Math.atan2(z, x);
-      const flute = 1.0 + Math.sin(ang * 14) * 0.035;
+      const flute = 1.0 + Math.sin(ang * 14) * 0.042;
       // Fan-taper one end toward the umbo hinge
       const taper = z < 0 ? 0.68 : 1.04;
-      spAttr.setXYZ(i, x * taper * flute, y * 0.46 * flute, z * 1.12);
+      spAttr.setXYZ(i, x * taper * flute, y * 0.48 * flute, z * 1.12);
     }
     shellGeo.computeVertexNormals();
     const shellMat = new THREE.MeshLambertMaterial({
@@ -927,10 +1020,10 @@ function initDuneScene() {
       emissiveIntensity: 0.16,
     });
     const shellMesh = new THREE.Mesh(shellGeo, shellMat);
-    const sx = 0.44;
-    const sz = 1.56;
-    shellMesh.position.set(sx, getSandHeight(sx, sz) - 0.008, sz);
-    shellMesh.rotation.set(0.24, -0.78, 0.16);
+    const sx = 0.19;
+    const sz = 1.50;
+    shellMesh.position.set(sx, getSandHeight(sx, sz) - 0.006, sz);
+    shellMesh.rotation.set(0.32, -0.58, 0.14);
     detailsGroup.add(shellMesh);
 
     // Subtle soft sand shadow puddle tucked under the shell
@@ -939,43 +1032,43 @@ function initDuneScene() {
     shShadowCanvas.height = 64;
     const ssCtx = shShadowCanvas.getContext('2d');
     const ssg = ssCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
-    ssg.addColorStop(0, 'rgba(98, 82, 62, 0.34)');
-    ssg.addColorStop(1, 'rgba(98, 82, 62, 0)');
+    ssg.addColorStop(0, 'rgba(92, 76, 56, 0.38)');
+    ssg.addColorStop(1, 'rgba(92, 76, 56, 0)');
     ssCtx.fillStyle = ssg;
     ssCtx.fillRect(0, 0, 64, 64);
     const shShadowTex = new THREE.CanvasTexture(shShadowCanvas);
     const shShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.16, 0.14),
+      new THREE.PlaneGeometry(0.18, 0.15),
       new THREE.MeshBasicMaterial({ map: shShadowTex, transparent: true, depthWrite: false })
     );
     shShadow.rotation.x = -Math.PI / 2;
     shShadow.position.set(sx - 0.015, getSandHeight(sx, sz) + 0.003, sz + 0.012);
     detailsGroup.add(shShadow);
 
-    // 3. Smaller weathered moon-snail shell + a few sun-bleached coastal twigs & pebbles
+    // 3. Smaller weathered moon-snail shell + sun-bleached coastal twigs & pebbles (central phone + wide desktop)
     const snailGeo = new THREE.SphereGeometry(0.026, 12, 10);
     snailGeo.scale(1.15, 0.78, 0.96);
     const snailMesh = new THREE.Mesh(snailGeo, new THREE.MeshLambertMaterial({ color: '#e4d9c6' }));
-    const nx = -0.68;
-    const nz = 1.68;
+    const nx = -0.66;
+    const nz = 1.62;
     snailMesh.position.set(nx, getSandHeight(nx, nz) + 0.006, nz);
     snailMesh.rotation.set(0.2, 0.9, -0.3);
     detailsGroup.add(snailMesh);
 
-    // Three sun-bleached silver-tan coastal driftwood twigs & tiny smooth dune pebbles
-    const twigMat = new THREE.MeshLambertMaterial({ color: '#9e8f7b' });
+    // Sun-bleached silver-tan coastal driftwood twigs (one inside portrait phone cone, two wider for desktop)
+    const twigMat = new THREE.MeshLambertMaterial({ color: '#94836e' });
     const twigDefs = [
-      { x: -0.34, z: 1.72, len: 0.16, rotY: 0.42 },
-      { x: 0.86, z: 1.44, len: 0.13, rotY: -0.88 },
-      { x: -0.94, z: 1.18, len: 0.18, rotY: 1.15 },
+      { x: -0.19, z: 1.56, len: 0.15, rotY: 0.52 },
+      { x: 0.76, z: 1.40, len: 0.14, rotY: -0.88 },
+      { x: -0.88, z: 1.18, len: 0.18, rotY: 1.15 },
     ];
     for (const tw of twigDefs) {
       const curve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-tw.len * 0.5, 0.003, 0),
-        new THREE.Vector3(0, 0.008, 0.014),
+        new THREE.Vector3(0, 0.009, 0.014),
         new THREE.Vector3(tw.len * 0.5, 0.002, -0.008),
       ]);
-      const tMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 6, 0.0034, 4, false), twigMat);
+      const tMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 6, 0.0038, 4, false), twigMat);
       tMesh.position.set(tw.x, getSandHeight(tw.x, tw.z), tw.z);
       tMesh.rotation.y = tw.rotY;
       detailsGroup.add(tMesh);
@@ -984,7 +1077,7 @@ function initDuneScene() {
     const pebbleGeo = new THREE.IcosahedronGeometry(0.012, 1);
     const pebbleColors = ['#b7aa96', '#9d9386', '#cfc4b2', '#8f877d'];
     const pebbleCoords = [
-      [-0.48, 1.52], [0.22, 1.74], [0.58, 1.48], [-0.14, 1.62], [0.76, 1.68], [-0.82, 1.45],
+      [-0.24, 1.38], [0.06, 1.64], [0.28, 1.34], [-0.08, 1.46], [0.56, 1.48], [-0.52, 1.52], [0.76, 1.68], [-0.82, 1.45],
     ];
     pebbleCoords.forEach(([px, pz], idx) => {
       const pm = new THREE.Mesh(
@@ -1162,13 +1255,14 @@ function initDuneScene() {
     }
   }
 
-  function perchLookup(plantId, perchIdx) {
+  function perchLookup(plantOrId, perchIdx) {
+    const plantId = typeof plantOrId === 'object' && plantOrId !== null ? plantOrId.id : plantOrId;
     const vis = plantVisuals.get(plantId);
     if (!vis) return null;
     const pts = vis.getPerchPoints();
     if (!pts || !pts.length) return null;
     const pt = pts[Math.abs(perchIdx) % pts.length];
-    return { x: pt.x, y: pt.y + 0.014, z: pt.z };
+    return { x: pt.x, y: pt.y + 0.005, z: pt.z };
   }
 
   function syncButterflies() {
@@ -1197,22 +1291,42 @@ function initDuneScene() {
     }
   }
 
-  // ---------- Seasonal coastal light palette ----------
+  // ---------- Seasonal & solar-hour coastal light palette ----------
 
   const seasonColors = {
     winterFog: new THREE.Color('#dfe3e4'),
     springFog: new THREE.Color('#eae6dc'),
     summerFog: new THREE.Color('#efe5d3'),
     autumnFog: new THREE.Color('#ebdfd0'),
+    sunsetFog: new THREE.Color('#e2b28a'),
     rainFog: new THREE.Color('#cfd7dc'),
     drySand: new THREE.Color('#f4ede0'),
     wetSand: new THREE.Color('#cbb79c'),
+    sunsetSand: new THREE.Color('#f2c8a4'),
     sunWarm: new THREE.Color('#fff1d5'),
     sunCool: new THREE.Color('#dce6ee'),
+    sunSunset: new THREE.Color('#ffb76b'),
+    hemiSkyMorning: new THREE.Color('#dfe8f0'),
+    hemiSkySunset: new THREE.Color('#979fb4'),
+    hemiGroundMorning: new THREE.Color('#cdb899'),
+    hemiGroundSunset: new THREE.Color('#c88e64'),
+    rimMorning: new THREE.Color('#c5d7ea'),
+    rimSunset: new THREE.Color('#f0ae86'),
+    mistMorning: new THREE.Color('#ffffff'),
+    mistSunset: new THREE.Color('#f5cba3'),
   };
   const tmpColor = new THREE.Color();
+  const tmpSand = new THREE.Color();
+  let sunHour = INITIAL_SUN_HOUR;
 
-  function updateAtmosphere(month, rainIntensity, soilMoisture) {
+  function computeSunsetFactor(hour) {
+    // Smooth coastal golden-hour sunset bell peaking around 19:15 (7:15 PM Pacific)
+    const dist = Math.abs(hour - 19.25);
+    const wrapped = Math.min(dist, 24 - dist);
+    return Math.exp(-(wrapped * wrapped) / (2 * 1.15 * 1.15));
+  }
+
+  function updateAtmosphere(month, rainIntensity, soilMoisture, hour = sunHour) {
     // Smooth seasonal sky & fog shift across California coastal year
     let cA, cB, f;
     if (month < 3) {
@@ -1224,23 +1338,58 @@ function initDuneScene() {
     } else {
       cA = seasonColors.autumnFog; cB = seasonColors.winterFog; f = (month - 9) / 3;
     }
+    const sunset = computeSunsetFactor(hour);
+
     tmpColor.copy(cA).lerp(cB, f);
+    if (sunset > 0.005) {
+      tmpColor.lerp(seasonColors.sunsetFog, sunset * 0.86);
+    }
     if (rainIntensity > 0.01) {
       tmpColor.lerp(seasonColors.rainFog, rainIntensity * 0.58);
     }
     scene.fog.color.copy(tmpColor);
     scene.background.copy(tmpColor);
-    scene.fog.density = 0.084 + rainIntensity * 0.036;
+    scene.fog.density = 0.084 - sunset * 0.012 + rainIntensity * 0.036;
 
-    // Sand dampens subtly during rain
+    // Crossfade morning coastal sky into golden Pacific sunset sky
+    sunsetSkyMat.opacity = Math.max(0, Math.min(1, sunset * (1 - rainIntensity * 0.45)));
+
+    // Tint marine mist wisps softly warm at sunset
+    for (const w of mistWisps) {
+      w.sprite.material.color.copy(seasonColors.mistMorning).lerp(seasonColors.mistSunset, sunset);
+    }
+
+    // Sand dampens subtly during rain and catches warm golden-apricot light at sunset
     const wetBlend = Math.min(1, Math.max(0, (soilMoisture - 0.24) * 1.15));
-    sandMat.color.copy(seasonColors.drySand).lerp(seasonColors.wetSand, wetBlend * 0.65);
+    tmpSand.copy(seasonColors.drySand).lerp(seasonColors.sunsetSand, sunset * 0.72);
+    sandMat.color.copy(tmpSand).lerp(seasonColors.wetSand, wetBlend * 0.62);
 
-    // Sun angle & warmth
+    // Sun angle, color & coastal bounce light
     const summerPeak = 0.5 - 0.5 * Math.cos(((month - 0.5) / 12) * Math.PI * 2);
-    sunLight.position.set(5.2, 3.3 + summerPeak * 1.9, -3.8 + summerPeak * 0.8);
-    sunLight.color.copy(seasonColors.sunWarm).lerp(seasonColors.sunCool, rainIntensity * 0.6);
-    sunLight.intensity = 1.24 + summerPeak * 0.14 - rainIntensity * 0.36;
+    const morningX = 5.2;
+    const morningY = 3.3 + summerPeak * 1.9;
+    const morningZ = -3.8 + summerPeak * 0.8;
+    sunLight.position.set(
+      THREE.MathUtils.lerp(morningX, -5.8, sunset),
+      THREE.MathUtils.lerp(morningY, 1.48, sunset),
+      THREE.MathUtils.lerp(morningZ, -6.2, sunset)
+    );
+    sunLight.color.copy(seasonColors.sunWarm)
+      .lerp(seasonColors.sunSunset, sunset)
+      .lerp(seasonColors.sunCool, rainIntensity * 0.6);
+    sunLight.intensity = THREE.MathUtils.lerp(1.24 + summerPeak * 0.14, 1.56, sunset) - rainIntensity * 0.36;
+
+    hemiLight.color.copy(seasonColors.hemiSkyMorning).lerp(seasonColors.hemiSkySunset, sunset);
+    hemiLight.groundColor.copy(seasonColors.hemiGroundMorning).lerp(seasonColors.hemiGroundSunset, sunset);
+    hemiLight.intensity = THREE.MathUtils.lerp(1.18, 0.96, sunset);
+
+    rimLight.color.copy(seasonColors.rimMorning).lerp(seasonColors.rimSunset, sunset);
+    rimLight.intensity = THREE.MathUtils.lerp(0.45, 0.64, sunset);
+    rimLight.position.set(
+      THREE.MathUtils.lerp(-4.0, 4.4, sunset),
+      THREE.MathUtils.lerp(2.5, 1.9, sunset),
+      THREE.MathUtils.lerp(3.5, 3.2, sunset)
+    );
   }
 
   // ---------- Toast / gentle field notes feedback (never scolds) ----------
@@ -1262,6 +1411,8 @@ function initDuneScene() {
   let paused = false;
   let hasPlantedAny = false;
   let closeupButterflyId = null;
+  let closeupAzimuth = 0;
+  let lastCloseupAzimuthKey = '';
   let manualCloseup = false;
   let eggsToastShown = false;
 
@@ -1362,9 +1513,18 @@ function initDuneScene() {
       }
       closeupButterflyId = list[(idx + 1) % list.length].id;
     } else {
-      // Prefer a perched butterfly for immediate calm close-up
-      const perched = list.find((b) => b.state === 'perched' || b.state === 'basking') || list[0];
-      closeupButterflyId = perched.id;
+      // Prefer the highest, most front-facing perched butterfly for an unobstructed calm close-up
+      const perchedList = list.filter((b) => b.state === 'perched' || b.state === 'basking');
+      let best = perchedList[0] || list[0];
+      let bestScore = -1e9;
+      for (const cand of (perchedList.length ? perchedList : list)) {
+        const score = cand.y * 2.2 + cand.z * 1.5 - Math.abs(cand.x) * 0.35;
+        if (score > bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
+      closeupButterflyId = best.id;
       manualCloseup = true;
     }
     sim.focusButterfly(closeupButterflyId);
@@ -1698,7 +1858,62 @@ function initDuneScene() {
     reticleMat.opacity += (targetReticleAlpha - reticleMat.opacity) * Math.min(1, dt * 8);
   }
 
-  // ---------- Camera framing (eye-level dune + gentle macro close-up on butterfly) ----------
+  // ---------- Camera framing (eye-level dune + unobstructed macro close-up on butterfly) ----------
+
+  function pickClearCloseupAzimuth(focused, dist, elev) {
+    // Test candidate camera azimuths around +Z (front) and pick the clearest unobstructed line of sight
+    const candidates = [0, 0.32, -0.32, 0.65, -0.65, 1.02, -1.02, 1.45, -1.45];
+    // Gather nearby flower heads that could sit in front of the lens
+    const obstacles = [];
+    for (const p of sim.state.plants) {
+      if (Math.hypot(p.x - focused.x, p.z - focused.z) > 1.75) continue;
+      const vis = plantVisuals.get(p.id);
+      if (!vis) continue;
+      for (const pt of vis.getPerchPoints()) {
+        const dOwn = Math.hypot(pt.x - focused.x, pt.y - focused.y, pt.z - focused.z);
+        if (dOwn < 0.06) continue;
+        obstacles.push(pt);
+      }
+    }
+
+    let bestAng = 0;
+    let bestCost = 1e9;
+    const fx = focused.x;
+    const fy = focused.y;
+    const fz = focused.z;
+
+    for (const ang of candidates) {
+      const rx = Math.sin(ang) * dist;
+      const ry = elev;
+      const rz = Math.cos(ang) * dist;
+      const rLenSq = rx * rx + ry * ry + rz * rz;
+      let cost = Math.abs(ang) * 0.16;
+
+      for (let i = 0; i < obstacles.length; i++) {
+        const o = obstacles[i];
+        const ox = o.x - fx;
+        const oy = o.y - fy;
+        const oz = o.z - fz;
+        const u = (ox * rx + oy * ry + oz * rz) / rLenSq;
+        if (u > 0.06 && u < 1.08) {
+          const px = ox - rx * u;
+          const py = oy - ry * u;
+          const pz = oz - rz * u;
+          const dPerp = Math.hypot(px, py, pz);
+          const clearRad = 0.155;
+          if (dPerp < clearRad) {
+            cost += (clearRad - dPerp) * 18.0;
+          }
+        }
+      }
+
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestAng = ang;
+      }
+    }
+    return bestAng;
+  }
 
   function updateCamera(dt) {
     const motionScale = reducedMotion ? 0.08 : 1.0;
@@ -1710,16 +1925,39 @@ function initDuneScene() {
       // Lean smoothly into a clean unobstructed 3/4 macro view above & in front of the flower head.
       // Pad distance cleanly on narrow portrait phone screens so BOTH open wings always have generous margins!
       const isBasking = focused.wingAngle > 0.55;
-      const portraitPad = camera.aspect < 0.85 ? (0.85 / Math.max(0.42, camera.aspect)) * 0.82 : 1.0;
-      const dist = (isBasking ? 0.40 : 0.44) * portraitPad;
-      const elev = (isBasking ? 0.25 : 0.14) * portraitPad;
-      targetCamLook.set(focused.x, focused.y - 0.008, focused.z);
+      const portraitPad = camera.aspect < 0.85 ? (0.85 / Math.max(0.42, camera.aspect)) * 0.86 : 1.0;
+      const dist = (isBasking ? 0.42 : 0.45) * portraitPad;
+      const elev = (isBasking ? 0.28 : 0.16) * portraitPad;
+
+      const azKey = `${focused.id}:${focused.state}:${focused.targetPlantId}:${focused.targetPerchIdx}`;
+      if (azKey !== lastCloseupAzimuthKey) {
+        closeupAzimuth = pickClearCloseupAzimuth(focused, dist, elev);
+        lastCloseupAzimuthKey = azKey;
+      }
+
+      const driftAng = closeupAzimuth + Math.sin(visualTime * 0.24) * 0.045 * motionScale;
+      targetCamLook.set(focused.x, focused.y - 0.016, focused.z);
       targetCamPos.set(
-        focused.x + Math.sin(visualTime * 0.25) * 0.022 * motionScale + 0.03,
+        focused.x + Math.sin(driftAng) * dist,
         focused.y + elev,
-        focused.z + dist
+        focused.z + Math.cos(driftAng) * dist
       );
+
+      // Gently present a basking butterfly's open dorsal wings symmetrically toward the lens
+      if (focused.state === 'basking' && focused.hoverOpenness > 0.15) {
+        const vis = butterflyVisuals.get(focused.id);
+        if (vis) {
+          const targetYaw = closeupAzimuth + Math.PI * 0.96;
+          const blend = Math.min(1, (focused.hoverOpenness - 0.15) / 0.65);
+          let diff = targetYaw - focused.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          vis.root.rotation.y = focused.yaw + diff * blend;
+          vis.root.rotation.x = THREE.MathUtils.lerp(focused.pitch, -0.14, blend);
+        }
+      }
     } else {
+      lastCloseupAzimuthKey = '';
       if (manualCloseup) {
         manualCloseup = false;
         closeupButterflyId = null;
@@ -1814,7 +2052,7 @@ function initDuneScene() {
       let bestIdx = 0;
       let bestY = -1e9;
       fgPts.forEach((p, idx) => {
-        if (p.y + p.z * 0.4 > bestY) { bestY = p.y + p.z * 0.4; bestIdx = idx; }
+        if (p.y * 2.4 + p.z * 1.4 > bestY) { bestY = p.y * 2.4 + p.z * 1.4; bestIdx = idx; }
       });
       if (fgPlant) {
         hero.targetPlantId = fgPlant.id;
@@ -1831,16 +2069,21 @@ function initDuneScene() {
       hero.pitch = -0.14;
       hero.roll = 0;
       hero.wingAngle = 1.28;
+      hero.hoverOpenness = 1.0;
       hero.state = 'basking';
       closeupButterflyId = hero.id;
       manualCloseup = true;
       sim.focusButterfly(hero.id);
+      if (closeupBtn) {
+        closeupBtn.hidden = false;
+        closeupBtn.textContent = 'Step back';
+      }
       syncButterflies();
       for (let i = 0; i < 45; i++) updateCamera(0.05);
     }
   }
 
-  // ---------- Deterministic 16-Second Film Mode (?film=1) ----------
+  // ---------- Deterministic 20-Second Film Mode (?film=1) ----------
 
   if (IS_FILM_MODE) {
     setupFilmDirector();
@@ -1869,7 +2112,7 @@ function initDuneScene() {
 
     floraField.update(visualTime, wind, sim.state.month);
     stepVisualEffects(rawDt, wind, sim.state.rainIntensity);
-    updateAtmosphere(sim.state.month, sim.state.rainIntensity, sim.state.soilMoisture);
+    updateAtmosphere(sim.state.month, sim.state.rainIntensity, sim.state.soilMoisture, sunHour);
     updateCamera(rawDt);
     updateHudAndEvents();
 
@@ -2113,6 +2356,17 @@ function initDuneScene() {
     camera,
     getSandHeight,
     selectSpecies,
+    perchLookup,
+    cycleButterflyCloseup,
+    setSunHour(h) {
+      if (Number.isFinite(h)) {
+        sunHour = ((h % 24) + 24) % 24;
+      }
+      return sunHour;
+    },
+    getSunHour() {
+      return sunHour;
+    },
     getCounts() {
       return {
         plants: sim.state.plants.length,
@@ -2121,6 +2375,7 @@ function initDuneScene() {
         butterflies: sim.state.butterflies.length,
         month: sim.getMonthName(),
         year: sim.state.year,
+        sunHour,
         rainIntensity: sim.state.rainIntensity,
         soilMoisture: sim.state.soilMoisture,
         pupaeCount: sim.state.pupaeCount,
