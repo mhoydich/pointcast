@@ -8,43 +8,56 @@ class D1 {
   sqlite = new DatabaseSync(':memory:');
   prepare(sql) { const db = this; return { args: [], bind(...a) { this.args = a; return this; }, now() { const q = db.sqlite.prepare(sql); return /\?1/.test(sql) ? q.all(Object.fromEntries(this.args.map((a, i) => ['?' + (i + 1), a]))) : q.all(...this.args); }, async first() { return this.now()[0] ?? null; }, async all() { return { results: this.now() }; }, async run() { this.now(); return {}; } }; }
 }
-const A = '8eR2JE36nE1J4DDYJugm5yCE4nxEtkfkoS5eCmcg8UKu', B = '9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump', HOUR = 3600000, T = 497000 * HOUR + 60000;
-// a pretend board and a pretend Jupiter
-function world(inside = { [A]: 7800.4, [B]: 2120000 }) {
-  const w = { inside, calls: [], busy: false };
-  w.ask = async (url) => { w.calls.push(url); if (w.busy) return new Response('busy', { status: 429 }); return url.includes('board.json') ? Response.json({ coins: [{ mint: A }, { mint: B }, { mint: '"><script>' }] }) : Response.json(Object.entries(w.inside).map(([id, liquidity]) => ({ id, mcap: liquidity * 10, liquidity, stats24h: { buyVolume: 100, sellVolume: 50.6, buyOrganicVolume: 10 } })).concat({ id: 'So11111111111111111111111111111111111111112', mcap: 1, liquidity: 1 })); };
+const A = '8eR2JE36nE1J4DDYJugm5yCE4nxEtkfkoS5eCmcg8UKu', B = '9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump', SOL = 'So11111111111111111111111111111111111111112', PUMP = 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn', HOUR = 3600000, T = 497000 * HOUR + 60000;
+const name = (n) => 'Acc' + String(n).padStart(3, '1').replaceAll('0', 'z') + 'p'.repeat(34), eight = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b.toString('base64'); };
+// a pretend board, a pretend chain and a pretend Jupiter. A keeps SOL in two accounts and dollars in one, B keeps PUMP
+function world() {
+  const w = { has: { [name(1)]: 100e9, [name(2)]: 20e9, [name(3)]: 500e6, [name(4)]: 1000e6 }, coins: [{ mint: A, sol: [name(1), name(2)], usd: [name(3)] }, { mint: B, pump: [name(4)] }, { mint: '"><script>' }], calls: [], busy: () => false, price: 60, stats: { buyVolume: 100, sellVolume: 50.6, buyOrganicVolume: 10 } };
+  w.ask = async (url, how) => {
+    w.calls.push(url); if (w.busy(url)) return new Response('busy', { status: 429 });
+    if (url.includes('board.json')) return Response.json({ pools: 'v1', coins: w.coins });
+    if (url.includes('jup.ag')) return Response.json([{ id: SOL, usdPrice: w.price }, { id: PUMP, usdPrice: 0.003 }, { id: A, mcap: 78004.2, liquidity: 9e9, stats24h: w.stats }, { id: B, mcap: 500, liquidity: 9e9, stats24h: w.stats }]);
+    const ten = JSON.parse(how.body).params[0]; assert.ok(ten.length <= 10); return Response.json({ result: { value: ten.map((k) => (k in w.has ? { data: [eight(w.has[k]), 'base64'] } : null)) } });
+  };
   return w;
 }
 
-test('it takes down four numbers for each coin on the board, and nothing else', async () => {
-  const w = world(); assert.deepEqual(await count(w.ask), { want: 2, coins: { [A]: [78004, 7800, 151, 10], [B]: [21200000, 2120000, 151, 10] } }); assert.doesNotMatch(w.calls[1], /script/);
-  w.inside = { [A]: 1 }; await assert.rejects(count(w.ask), /only 1/); w.busy = true; await assert.rejects(count(w.ask), /429/);
+test('it reads the pools off the chain, and takes nobody’s word for what’s in them', async () => {
+  const w = world(); assert.deepEqual(await count(w.ask), { sol: 60, pump: 0.003, pools: 'v1', coins: { [A]: [120, 500, 0, 78004, 151, 10], [B]: [0, 0, 1000, 500, 151, 10] } }); assert.ok(w.calls.every((u) => !u.includes('script')));
+  delete w.has[name(2)]; assert.deepEqual((await count(w.ask)).coins[A].slice(0, 2), [100, 500]); /* an account that's been closed has nothing in it */
+  w.coins = [{ mint: A }]; await assert.rejects(count(w.ask), /no accounts/); w.coins = [{ mint: A, sol: [name(1)] }]; w.price = 0; await assert.rejects(count(w.ask), /no price/);
+});
+test('when the chain says no half the time it still gets there, and it gives up before asking too much', async () => {
+  const w = world(); w.coins = [{ mint: A, sol: Array.from({ length: 97 }, (_, i) => name(i + 1)) }]; w.has = Object.fromEntries(w.coins[0].sol.map((k) => [k, 1e9])); let n = 0;
+  w.busy = (u) => u.includes('publicnode') && n++ % 2 === 0; assert.equal((await count(w.ask)).coins[A][0], 97);
+  w.busy = (u) => u.includes('publicnode'); w.calls = []; await assert.rejects(count(w.ask), /the chain is busy/); await new Promise((ok) => setTimeout(ok, 20)); assert.ok(w.calls.length <= 45, String(w.calls.length));
+  const late = world(); await assert.rejects(count(late.ask, Date.now() - 1), /out of time/); assert.ok(late.calls.every((u) => !u.includes('publicnode')));
+  /* a server that never answers, and one that answers slowly: either way it's over when it has to be */
+  const slow = (ms) => { const s = world(); s.coins = w.coins; s.has = w.has; const ask = s.ask; s.ask = (url, how) => (url.includes('publicnode') ? new Promise((ok, no) => { const t = setTimeout(() => ok(ask(url, how)), ms); how.signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('stopped')); }); }) : ask(url, how)); return s; };
+  for (const ms of [60000, 300]) { const t = Date.now(); await assert.rejects(count(slow(ms).ask, t + 700), /out of time/); assert.ok(Date.now() - t < 1100, String(Date.now() - t)); }
 });
 test('once an hour, by whoever comes first', async () => {
-  const db = new D1(), w = world(); assert.deepEqual(await Promise.all([1, 2, 3, 4].map(() => take(db, T, w.ask))), [true, false, false, false]); assert.equal(w.calls.length, 2);
+  const db = new D1(), w = world(); assert.deepEqual(await Promise.all([1, 2, 3, 4].map(() => take(db, T, w.ask))), [true, false, false, false]); assert.equal(w.calls.length, 3);
   assert.equal(await take(db, T + 50 * 60000, w.ask), false); assert.equal(await take(db, T + HOUR, w.ask), true); assert.equal((await totals(db, T + HOUR, 24)).length, 2);
 });
 test('when nobody answers, somebody else tries a minute later', async () => {
-  const db = new D1(), w = world(); w.busy = true; await assert.rejects(take(db, T, w.ask)); w.busy = false; assert.equal(await take(db, T + 30000, w.ask), false); assert.equal(await take(db, T + 61000, w.ask), true); assert.equal(await take(db, T + 130000, w.ask), false);
-  assert.equal(await ago(db, T + 24 * HOUR, 24).then((r) => r.at), Math.round((T + 61000) / 1000));
+  const db = new D1(), w = world(); w.busy = () => true; await assert.rejects(take(db, T, w.ask)); w.busy = () => false; assert.equal(await take(db, T + 30000, w.ask), false); assert.equal(await take(db, T + 61000, w.ask), true); assert.equal(await take(db, T + 130000, w.ask), false);
+  assert.equal((await ago(db, T + 24 * HOUR, 24)).at, Math.round((T + 61000) / 1000));
 });
 test('a day ago is the nearest hour we have, and if it isn’t near there isn’t one', async () => {
-  const db = new D1(), w = world(); for (const [h, n] of [[0, 1000], [3, 1300], [26, 9000]]) { w.inside = { [A]: n, [B]: n }; await take(db, T + h * HOUR, w.ask); }
-  assert.equal((await ago(db, T + 26 * HOUR, 24)).coins[A][1], 1300); assert.equal((await ago(db, T + 24 * HOUR, 24)).coins[A][1], 1000); assert.equal(await ago(db, T + 60 * HOUR, 24), null); assert.equal(await ago(db, T, 168), null);
-  assert.deepEqual((await totals(db, T + 26 * HOUR, 24)).map((r) => [r[1], r[3]]), [[2, 2600], [2, 18000]]); assert.equal(hourOf(T), 497000);
+  const db = new D1(), w = world(); for (const [h, n] of [[0, 10], [3, 13], [26, 90]]) { w.has[name(1)] = n * 1e9; w.has[name(2)] = 0; w.price = 60 + h; await take(db, T + h * HOUR, w.ask); }
+  assert.equal((await ago(db, T + 26 * HOUR, 24)).coins[A][0], 13); assert.equal((await ago(db, T + 24 * HOUR, 24)).coins[A][0], 10); assert.equal(await ago(db, T + 60 * HOUR, 24), null); assert.equal(await ago(db, T, 168), null);
+  assert.deepEqual((await totals(db, T + 26 * HOUR, 24)).map((r) => r.slice(1)), [[2, 78504, 13 * 63 + 503, 302, 20, 'v1'], [2, 78504, 90 * 86 + 503, 302, 20, 'v1']]); assert.equal(hourOf(T), 497000);
 });
-test('a gap never looks like money leaving', async () => {
-  const ids = Array.from({ length: 10 }, (_, i) => 'A'.repeat(40) + 'BCDEFGHJKL'[i]), full = (id) => ({ id, mcap: 500, liquidity: 100, stats24h: { buyVolume: 7, buyOrganicVolume: 3 } }); let list = ids.map(full);
-  const ask = async (url) => (url.includes('board.json') ? Response.json({ coins: ids.map((mint) => ({ mint })) }) : Response.json(list)), db = new D1();
-  await take(db, T, ask); list = ids.slice(0, 8).map(full); await take(db, T + HOUR, ask); list = ids.map(full); delete list[0].stats24h; list[1].mcap = undefined; list[1].fdv = 9e9; list[2].stats24h = { buyVolume: 7 }; await take(db, T + 2 * HOUR, ask);
-  const line = await totals(db, T + 2 * HOUR, 24); assert.deepEqual(line.map((r) => r.slice(1)), [[10, 5000, 1000, 70, 30], [10, null, 1000, null, null]]);
-  const now = (await ago(db, T + 26 * HOUR, 24)).coins; assert.deepEqual([now[ids[0]], now[ids[1]], now[ids[2]]], [[500, 100, null, null], [null, 100, 7, 3], [500, 100, 7, 0]]);
+test('what Jupiter doesn’t say goes down as nothing said, and the money’s there anyway', async () => {
+  const db = new D1(), w = world(); w.stats = undefined; await take(db, T, w.ask); assert.deepEqual((await ago(db, T + 24 * HOUR, 24)).coins[A], [120, 500, 0, 78004, null, null]);
+  const [line] = await totals(db, T, 24); assert.deepEqual(line.slice(1), [2, 78504, 120 * 60 + 503, null, null, 'v1']);
 });
 test('forty days of it, and then the oldest goes', async () => {
   const db = new D1(), w = world(); await take(db, T, w.ask); await take(db, T + 961 * HOUR, w.ask); assert.equal((await totals(db, T + 961 * HOUR, 2000)).length, 1);
 });
 test('what the page asks for', async () => {
   const db = new D1(), w = world(), waits = []; globalThis.fetch = w.ask; const call = async (q = '', env = { AUTH_DB: db }) => { const r = await onRequestGet({ request: new Request('https://pointcast.xyz/api/floor-board' + q), env, waitUntil: (p) => waits.push(p) }); await Promise.all(waits.splice(0)); return { status: r.status, body: await r.json(), cors: r.headers.get('access-control-allow-origin') }; };
-  assert.deepEqual(await call(), { status: 200, body: { ok: true, day: null, week: null }, cors: '*' }); assert.equal(w.calls.length, 2); await call(); assert.equal(w.calls.length, 2);
-  assert.equal((await call('?hours=24')).body.hours.length, 1); for (const q of ['?hours=-3', '?hours=x', '?hours=1.5']) assert.equal((await call(q)).body.hours, undefined, q); assert.equal((await call('', {})).status, 503);
+  assert.deepEqual(await call(), { status: 200, body: { ok: true, now: null, day: null, week: null }, cors: '*' }); assert.equal(w.calls.length, 3); await call(); assert.equal(w.calls.length, 3);
+  const next = (await call('?hours=24')).body; assert.equal(next.hours.length, 1); assert.deepEqual(next.now.coins[A].slice(0, 3), [120, 500, 0]); assert.equal(next.now.pools, 'v1'); for (const q of ['?hours=-3', '?hours=x', '?hours=1.5']) assert.equal((await call(q)).body.hours, undefined, q); assert.equal((await call('', {})).status, 503);
 });

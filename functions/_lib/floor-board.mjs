@@ -1,49 +1,78 @@
 // The big board on officenoun.xyz/market/floor, remembered hour by hour, so the page can say how much money came into or
-// went out of each coin's pools in a day. Jupiter says what's in there now; this keeps what was. The first reader in each
-// hour has it taken down.
-const HOUR = 3600000, KEEP = 40 * 24;
+// went out of each coin's pools in a day. The money is read off the chain: board.json over there lists the accounts those
+// pools keep their SOL, dollars and PUMP in. (Jupiter's "liquidity" won't do: it counts a coin's own tokens wherever other
+// coins are paired with it.) The first reader in each hour has it taken down.
+const HOUR = 3600000, KEEP = 40 * 24, SOL = 'So11111111111111111111111111111111111111112', PUMP = 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn';
+const CHAIN = ['https://solana-rpc.publicnode.com', 'https://solana.publicnode.com'];
 export const hourOf = (now) => Math.floor(now / HOUR);
 const made = new WeakSet();
 async function ready(db) {
   if (made.has(db)) return;
-  await db.prepare('CREATE TABLE IF NOT EXISTS floor_board (hour INTEGER PRIMARY KEY, asked INTEGER NOT NULL, at INTEGER, want INTEGER, coins TEXT)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS floor_pools (hour INTEGER PRIMARY KEY, asked INTEGER NOT NULL, at INTEGER, board TEXT)').run();
   made.add(db);
 }
 
 const get = async (url, ask) => { const r = await ask(url, { signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } }); if (!r.ok) throw new Error('said ' + r.status); return r.json(); };
 const whole = (n) => (Number.isFinite(n) && n >= 0 ? Math.round(n) : null);
-const sum = (a, b) => (a === undefined && b === undefined ? NaN : (a || 0) + (b || 0));
-// What each coin's worth on paper, the money in it, what's traded in a day, and how much of that didn't come through a bot.
-// What Jupiter doesn't say goes down as null, never as nothing: a gap mustn't look like money leaving.
-export async function count(ask = fetch) {
-  const { coins } = await get('https://officenoun.xyz/market/floor/board.json', ask), ids = coins.map((c) => c.mint).filter((m) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m)).slice(0, 99);
-  const list = await get('https://lite-api.jup.ag/tokens/v2/search?query=' + ids.join(','), ask), out = {};
-  for (const t of list) {
-    if (!ids.includes(t.id) || whole(t.liquidity) === null) continue;
-    const d = t.stats24h || {}, traded = whole(sum(d.buyVolume, d.sellVolume));
-    out[t.id] = [whole(t.mcap), whole(t.liquidity), traded, traded === null ? null : whole(sum(d.buyOrganicVolume, d.sellOrganicVolume)) ?? 0];
+const add = (a, b) => (a === undefined && b === undefined ? NaN : (a || 0) + (b || 0));
+const amount = (data) => Number(new DataView(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer).getBigUint64(0, true));
+const keys = (list) => (Array.isArray(list) ? list : []).filter((k) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k));
+
+// What's in each of these accounts. Ten to a question is all the free servers allow, and from Cloudflare they say no about
+// half the time. So four questions at once, round both servers, until every one's answered. `until` is when it has to be done by:
+// what a reader sets off in the background gets thirty seconds, and it still has to be written down after this.
+async function held(all, ask, until) {
+  const left = Array.from({ length: Math.ceil(all.length / 10) }, (_, i) => all.slice(i * 10, i * 10 + 10)), out = {}; let turn = 0, spare = 26;
+  const one = async () => {
+    for (let ten; (ten = left.shift()); ) {
+      const rest = until - Date.now(); if (rest < 250) throw new Error('out of time');
+      try {
+        const r = await ask(CHAIN[turn++ % CHAIN.length], { method: 'POST', signal: AbortSignal.timeout(Math.min(6000, rest)), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMultipleAccounts', params: [ten, { encoding: 'base64', dataSlice: { offset: 64, length: 8 }, commitment: 'confirmed' }] }) });
+        const v = r.ok && (await r.json())?.result?.value; if (!Array.isArray(v) || v.length !== ten.length) throw new Error('busy');
+        const got = v.map((a) => (a ? amount(a.data[0]) : 0)); ten.forEach((k, i) => { out[k] = got[i]; });
+      } catch { if (spare-- <= 0) throw new Error('the chain is busy'); left.push(ten); }
+    }
+  };
+  await Promise.all([one(), one(), one(), one()]); return out;
+}
+
+// For each coin: the SOL, the dollars and the PUMP in its pools, what it's worth on paper, what's traded in a day, and how
+// much of that didn't come through a bot. The last three are Jupiter's, and what Jupiter doesn't say goes down as null.
+// All of the pools are counted or none are: a gap mustn't look like money leaving.
+export async function count(ask = fetch, until = Date.now() + 22000) {
+  const board = await get('https://officenoun.xyz/market/floor/board.json', ask);
+  const coins = board.coins.filter((c) => keys([c.mint]).length).slice(0, 97).map((c) => ({ mint: c.mint, sol: keys(c.sol), usd: keys(c.usd), pump: keys(c.pump) })), all = coins.flatMap((c) => [...c.sol, ...c.usd, ...c.pump]);
+  if (!coins.length || coins.some((c) => !(c.sol.length + c.usd.length + c.pump.length)) || all.length > 200) throw new Error('no accounts to read');
+  const [list, has] = await Promise.all([get('https://lite-api.jup.ag/tokens/v2/search?query=' + [SOL, PUMP, ...coins.map((c) => c.mint)].join(','), ask), held(all, ask, until)]);
+  const by = new Map(list.map((t) => [t.id, t])), sol = by.get(SOL)?.usdPrice, pump = by.get(PUMP)?.usdPrice; if (!(sol > 0 && pump > 0)) throw new Error('no price');
+  const sum = (l, unit) => Math.round((l.reduce((n, k) => n + has[k], 0) / unit) * 1000) / 1000, out = {};
+  for (const c of coins) {
+    const t = by.get(c.mint) || {}, d = t.stats24h || {}, traded = whole(add(d.buyVolume, d.sellVolume));
+    out[c.mint] = [sum(c.sol, 1e9), sum(c.usd, 1e6), sum(c.pump, 1e6), whole(t.mcap), traded, traded === null ? null : whole(add(d.buyOrganicVolume, d.sellOrganicVolume)) ?? 0];
   }
-  if (Object.keys(out).length < ids.length * 0.8) throw new Error('only ' + Object.keys(out).length);
-  return { want: ids.length, coins: out };
+  return { sol, pump, pools: String(board.pools ?? ''), coins: out };
 }
 
 // One reader an hour gets to do it. If it goes wrong, another can try a minute later.
 export async function take(db, now, ask = fetch) {
   await ready(db); const hour = hourOf(now);
-  const mine = await db.prepare('INSERT INTO floor_board (hour, asked) VALUES (?1, ?2) ON CONFLICT(hour) DO UPDATE SET asked = ?2 WHERE coins IS NULL AND asked <= ?2 - 60000 RETURNING hour').bind(hour, now).first(); if (!mine) return false;
-  const { want, coins } = await count(ask);
-  await db.prepare('UPDATE floor_board SET at = ?, want = ?, coins = ? WHERE hour = ?').bind(now, want, JSON.stringify(coins), hour).run();
-  await db.prepare('DELETE FROM floor_board WHERE hour < ?').bind(hour - KEEP).run(); return true;
+  const mine = await db.prepare('INSERT INTO floor_pools (hour, asked) VALUES (?1, ?2) ON CONFLICT(hour) DO UPDATE SET asked = ?2 WHERE board IS NULL AND asked <= ?2 - 60000 RETURNING hour').bind(hour, now).first(); if (!mine) return false;
+  const board = await count(ask);
+  await db.prepare('UPDATE floor_pools SET at = ?, board = ? WHERE hour = ?').bind(now, JSON.stringify(board), hour).run();
+  await db.prepare('DELETE FROM floor_pools WHERE hour < ?').bind(hour - KEEP).run(); return true;
 }
 // The board as it was about this many hours ago: the nearest one we have, within a tenth of that.
 export async function ago(db, now, hours) {
   await ready(db); const want = hourOf(now) - hours, slack = Math.max(1, Math.round(hours / 10));
-  const r = await db.prepare('SELECT at, coins FROM floor_board WHERE coins IS NOT NULL AND hour BETWEEN ? AND ? ORDER BY ABS(hour - ?) LIMIT 1').bind(want - slack, want + slack, want).first();
-  return r ? { at: Math.round(r.at / 1000), coins: JSON.parse(r.coins) } : null;
+  const r = await db.prepare('SELECT at, board FROM floor_pools WHERE board IS NOT NULL AND hour BETWEEN ? AND ? ORDER BY ABS(hour - ?) LIMIT 1').bind(want - slack, want + slack, want).first();
+  return r ? { at: Math.round(r.at / 1000), ...JSON.parse(r.board) } : null;
 }
-// Every hour's totals over all the coins, oldest first. An hour that's missing a coin is left out, and so is a total that is.
+// Every hour's totals over all the coins, oldest first, in that hour's dollars. A total that's missing a coin is null. The
+// last one says which list of accounts was counted, because two hours only compare if it's the same one.
 export async function totals(db, now, hours) {
-  await ready(db); const rows = (await db.prepare('SELECT at, want, coins FROM floor_board WHERE coins IS NOT NULL AND hour > ? ORDER BY hour').bind(hourOf(now) - hours).all()).results;
-  return rows.map((r) => ({ at: r.at, want: r.want, c: Object.values(JSON.parse(r.coins)) })).filter((r) => r.c.length === r.want)
-    .map((r) => [Math.round(r.at / 1000), r.want, ...[0, 1, 2, 3].map((k) => (r.c.some((x) => x[k] === null) ? null : r.c.reduce((n, x) => n + x[k], 0)))]);
+  await ready(db); const rows = (await db.prepare('SELECT at, board FROM floor_pools WHERE board IS NOT NULL AND hour > ? ORDER BY hour').bind(hourOf(now) - hours).all()).results;
+  return rows.map((r) => {
+    const b = JSON.parse(r.board), c = Object.values(b.coins), all = (k) => (c.some((x) => x[k] === null) ? null : c.reduce((n, x) => n + x[k], 0));
+    return [Math.round(r.at / 1000), c.length, all(3), Math.round(all(0) * b.sol + all(1) + all(2) * b.pump), all(4), all(5), b.pools];
+  });
 }
