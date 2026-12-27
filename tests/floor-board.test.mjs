@@ -17,7 +17,7 @@ function world() {
     w.calls.push(url); if (w.busy(url)) return new Response('busy', { status: 429 });
     if (url.includes('board.json')) return Response.json({ pools: 'v1', coins: w.coins });
     if (url.includes('jup.ag')) return Response.json([{ id: SOL, usdPrice: w.price }, { id: PUMP, usdPrice: 0.003 }, { id: A, mcap: 78004.2, liquidity: 9e9, stats24h: w.stats }, { id: B, mcap: 500, liquidity: 9e9, stats24h: w.stats }]);
-    const ten = JSON.parse(how.body).params[0]; assert.ok(ten.length <= 10); return Response.json({ result: { value: ten.map((k) => (k in w.has ? { data: [eight(w.has[k]), 'base64'] } : null)) } });
+    const some = JSON.parse(how.body).params[0], most = /tatum/.test(url) ? 100 : /pocket/.test(url) ? 50 : 10; assert.ok(some.length > 0 && some.length <= most); return Response.json({ result: { value: some.map((k) => (k in w.has ? { data: [eight(w.has[k]), 'base64'] } : null)) } });
   };
   return w;
 }
@@ -27,14 +27,18 @@ test('it reads the pools off the chain, and takes nobody’s word for what’s i
   delete w.has[name(2)]; assert.deepEqual((await count(w.ask)).coins[A].slice(0, 2), [100, 500]); /* an account that's been closed has nothing in it */
   w.coins = [{ mint: A }]; await assert.rejects(count(w.ask), /no accounts/); w.coins = [{ mint: A, sol: [name(1)] }]; w.price = 0; await assert.rejects(count(w.ask), /no price/);
 });
-test('when the chain says no half the time it still gets there, and it gives up before asking too much', async () => {
-  const w = world(); w.coins = [{ mint: A, sol: Array.from({ length: 97 }, (_, i) => name(i + 1)) }]; w.has = Object.fromEntries(w.coins[0].sol.map((k) => [k, 1e9])); let n = 0;
-  w.busy = (u) => u.includes('publicnode') && n++ % 2 === 0; assert.equal((await count(w.ask)).coins[A][0], 97);
-  w.busy = (u) => u.includes('publicnode'); w.calls = []; await assert.rejects(count(w.ask), /the chain is busy/); await new Promise((ok) => setTimeout(ok, 20)); assert.ok(w.calls.length <= 45, String(w.calls.length));
-  const late = world(); await assert.rejects(count(late.ask, Date.now() - 1), /out of time/); assert.ok(late.calls.every((u) => !u.includes('publicnode')));
+test('any of the servers can say no, and it gives up before asking too much', async () => {
+  const w = world(), chain = (u) => /tatum|pocket|publicnode/.test(u), asked = () => w.calls.filter(chain).length; w.coins = [{ mint: A, sol: Array.from({ length: 97 }, (_, i) => name(i + 1)) }]; w.has = Object.fromEntries(w.coins[0].sol.map((k) => [k, 1e9]));
+  assert.equal((await count(w.ask)).coins[A][0], 97); assert.equal(asked(), 1); /* one question is enough when the first one answers */
+  w.busy = (u) => /tatum/.test(u); w.calls = []; assert.equal((await count(w.ask)).coins[A][0], 97); assert.equal(asked(), 3);
+  let n = 0; w.busy = (u) => /tatum/.test(u) || (/pocket/.test(u) && n++ > 0) || (/publicnode/.test(u) && n++ % 2 === 0); w.calls = []; assert.equal((await count(w.ask)).coins[A][0], 97); /* half from one, the rest from whoever's left, and nobody's counted twice */
+  w.busy = chain; w.calls = []; await assert.rejects(count(w.ask), /nobody would say/); assert.ok(asked() <= 40, String(asked()));
+  w.busy = () => false; w.calls = []; await assert.rejects(count(w.ask, Date.now() - 1), /nobody would say/); assert.equal(asked(), 0);
   /* a server that never answers, and one that answers slowly: either way it's over when it has to be */
-  const slow = (ms) => { const s = world(); s.coins = w.coins; s.has = w.has; const ask = s.ask; s.ask = (url, how) => (url.includes('publicnode') ? new Promise((ok, no) => { const t = setTimeout(() => ok(ask(url, how)), ms); how.signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('stopped')); }); }) : ask(url, how)); return s; };
-  for (const ms of [60000, 300]) { const t = Date.now(); await assert.rejects(count(slow(ms).ask, t + 700), /out of time/); assert.ok(Date.now() - t < 1100, String(Date.now() - t)); }
+  for (const ms of [60000, 400]) {
+    const s = world(), ask = s.ask; s.coins = w.coins; s.has = w.has; s.busy = (u) => ms === 400 && chain(u); s.ask = (url, how) => (chain(url) ? new Promise((ok, no) => { const t = setTimeout(() => ok(ask(url, how)), ms); how.signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('stopped')); }); }) : ask(url, how));
+    const t = Date.now(); await assert.rejects(count(s.ask, t + 700), /nobody would say/); assert.ok(Date.now() - t < 1100, String(Date.now() - t));
+  }
 });
 test('once an hour, by whoever comes first', async () => {
   const db = new D1(), w = world(); assert.deepEqual(await Promise.all([1, 2, 3, 4].map(() => take(db, T, w.ask))), [true, false, false, false]); assert.equal(w.calls.length, 3);
