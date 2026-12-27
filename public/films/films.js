@@ -8,6 +8,8 @@ const say=show.dataset,names=JSON.parse(say.names),here=say.lang,films=new Map()
 // a day that's been goes to the end of its wall, and stops saying when it is
 const today=new Date(),date=[today.getFullYear(),today.getMonth()+1,today.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
 for(const li of document.querySelectorAll('[data-until]'))if(li.dataset.until<date){li.querySelector('p').remove();li.parentNode.append(li)}
+// and the week it comes, it hangs by the door
+for(const li of document.querySelectorAll('[data-soon]')){const [from,to]=li.dataset.soon.split(' ');if(date>=from&&date<=to){$('#soon ul').append(li);$('#soon').hidden=false;li.querySelector('img').loading='eager'}}
 const wall=[...document.querySelectorAll('.wall a')]
 if(!show.showModal)return // the links still play them
 const phone=Boolean(navigator.canShare&&navigator.share)&&matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion: reduce)')
@@ -36,21 +38,22 @@ async function load(){
  told.textContent=''
 }
 v.onplaying=()=>{if(show.open)stage.classList.add('on')}
-function hang(i){ // which film is up
+function hang(i,x=here){ // which film is up, and in which language
  at=(i+wall.length)%wall.length;const a=wall[at],p=a.querySelector('img'),l=(a.dataset.langs||'').split(' ').filter(Boolean)
- lang=here;stage.style.setProperty('--r',a.classList.contains('tall')?'9/16':'4/5');stage.style.setProperty('--w',a.classList.contains('tall')?.5625:.8)
+ lang=x;stage.style.setProperty('--r',a.classList.contains('tall')?'9/16':'4/5');stage.style.setProperty('--w',a.classList.contains('tall')?.5625:.8)
  pic.src=p.currentSrc||p.src;const s=a.getAttribute('aria-label');stage.setAttribute('role','img');stage.setAttribute('aria-label',s);does.textContent=s.slice(s.search(/[.]\s/)+2)
- langs.replaceChildren(...l.map(x=>{const b=document.createElement('button');b.type='button';b.lang=x;b.dir='auto';b.textContent=names[x];b.setAttribute('aria-pressed',x===here);b.onclick=()=>{if(x===lang)return;lang=x;for(const o of langs.children)o.setAttribute('aria-pressed',o===b);b.scrollIntoView({inline:'center',block:'nearest'});load()};return b}))
- langs.scrollLeft=0
+ langs.replaceChildren(...l.map(x=>{const b=document.createElement('button');b.type='button';b.lang=x;b.dir='auto';b.textContent=names[x];b.setAttribute('aria-pressed',x===lang);b.onclick=()=>{if(x===lang)return;lang=x;for(const o of langs.children)o.setAttribute('aria-pressed',o===b);b.scrollIntoView({inline:'center',block:'nearest'});load()};return b}))
+ langs.scrollLeft=0;if(x!==here)requestAnimationFrame(()=>langs.querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'}))
 }
 function grow(a,back){ // from its place on the wall to the middle of the room, and home again
  const t=a.getBoundingClientRect(),s=stage.getBoundingClientRect();if(calm.matches||!t.width||!s.width||t.bottom<-200||t.top>innerHeight+200)return Promise.resolve()
- const small={transform:`translate(${t.left+t.width/2-s.left-s.width/2}px,${t.top+t.height/2-s.top-s.height/2}px) scale(${t.width/s.width})`},big={transform:'none'}
+ const k=t.width/s.width,full=s.height*k,cut=Math.max(0,full-t.height),y=+getComputedStyle(a).getPropertyValue('--y')||0 // a tall one can hang cut to the shape of the others
+ const small={transform:`translate(${t.left+t.width/2-s.left-s.width/2}px,${t.top-cut*y+full/2-s.top-s.height/2}px) scale(${k})`,clipPath:`inset(${cut*y/k}px 0 ${cut*(1-y)/k}px)`},big={transform:'none',clipPath:'inset(0 0 0)'}
  return stage.animate(back?[big,small]:[small,big],{duration:back?300:430,easing:'cubic-bezier(.2,.75,.2,1)',fill:back?'forwards':'none'}).finished.catch(()=>{})
 }
-function open(i,quiet){
+function open(i,quiet,x){
  if(show.open)return
- hang(i);hush(!quiet);v.load() // inside the tap, so the sound is allowed when the film gets here
+ hang(i,x);hush(!quiet);v.load() // inside the tap, so the sound is allowed when the film gets here
  show.showModal();show.focus();requestAnimationFrame(()=>show.classList.add('lit'))
  const a=wall[at];grow(a);a.classList.add('gone');load()
 }
@@ -70,6 +73,12 @@ function move(by){
  if(!calm.matches)stage.animate([{transform:`translateX(${by*26}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:240,easing:'ease-out'})
 }
 wall.forEach((a,i)=>a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();history.pushState({film:1},'','#'+a.dataset.id);pushed=true;open(i)}))
+// one by the door has room beside it for the languages it comes in
+const door=$('#soon ul');if(door.children.length===1){
+ const li=door.firstElementChild,a=li.querySelector('a'),also=document.createElement('div');also.className='also';door.classList.add('one')
+ for(const x of (a.dataset.langs||'').split(' ').filter(x=>x&&x!==here)){const b=document.createElement('button');b.type='button';b.lang=x;b.dir='auto';b.textContent=names[x];b.onclick=()=>{history.pushState({film:1},'','#'+a.dataset.id);pushed=true;open(wall.indexOf(a),false,x)};also.append(b)}
+ if(also.children.length)li.append(also)
+}
 const fromLink=()=>{const i=wall.findIndex(a=>'#'+a.dataset.id===location.hash);if(i<0){pushed=false;shut()}else if(!show.open)open(i,true);else if(i!==at){wall[at].classList.remove('gone');hang(i);load()}}
 addEventListener('popstate',fromLink)
 addEventListener('hashchange',fromLink)
