@@ -1,5 +1,6 @@
 // The big board on officenoun.xyz/market/floor, remembered hour by hour, so the page can say how much money came into or
-// went out of each coin's pools in a day. Nobody keeps that anywhere. The first reader in each hour has it taken down.
+// went out of each coin's pools in a day. Jupiter says what's in there now; this keeps what was. The first reader in each
+// hour has it taken down.
 const HOUR = 3600000, KEEP = 40 * 24;
 export const hourOf = (now) => Math.floor(now / HOUR);
 const made = new WeakSet();
