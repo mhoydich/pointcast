@@ -32,7 +32,11 @@
     { k: 'lw', name: 'The long way to midnight', url: '/long-way/', what: 'One marble sets off a whole office. It ends on a gong.',
       note: 'The gong is struck at 88 seconds exactly, and we believed the mug. But on a phone it’s cut in half right when it’s struck. End on the gong, all of it, with January 1 beside it.',
       a: 'A brass gong cut off by the right edge of the picture', b: 'The whole gong in its frame, with a calendar turned to January 1, 2027',
-      mark: ['M560 250C640 230 730 236 776 262M560 250C470 330 450 760 540 850 610 900 720 890 776 860'] }
+      mark: ['M560 250C640 230 730 236 776 262M560 250C470 330 450 760 540 850 610 900 720 890 776 860'] },
+    { k: 'breath', name: 'One breath, eight ways', url: '/one-breath/', what: 'A frog takes one slow breath, and what he’s made of keeps changing.',
+      note: 'He’s small in a big sheet of paper, and he jumps every time he turns into something else. Come closer. Then keep his eyes on the same spot the whole way through, so it’s one frog changing and not eight taking turns.',
+      a: 'A small frog with his arms up, drawn in ink in the middle of a big sheet of paper', b: 'The same frog, much closer, made of wool felt on rough linen, with his hands together',
+      mark: ['M212 556C292 466 500 458 566 544 624 646 610 828 528 882 430 934 270 928 208 856 150 768 150 638 246 526'] }
   ];
   // The next night: the pictures that show up under a link, and what a second AI said about them.
   var CARDS = [
