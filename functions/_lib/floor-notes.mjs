@@ -24,10 +24,10 @@ export const downWords = ({ id, wallet, time }) => `${HEAD}\n\nI'm taking my not
 
 // One line, single spaces, nothing you can't see. The joiners inside an emoji stay, and so do the ones Arabic, Hindi and
 // Bengali are written with. The page has the same few lines, in public/market/floor/numbers.js of mhoydich/officenoun.
-const UNSEEN = /(\p{Extended_Pictographic}[\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}]*(?:\u200d\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]*)*|[0-9#*]\ufe0f\u20e3|[\p{Script_Extensions=Arabic}\p{Script_Extensions=Devanagari}\p{Script_Extensions=Bengali}][\u200c\u200d](?=[\p{Script_Extensions=Arabic}\p{Script_Extensions=Devanagari}\p{Script_Extensions=Bengali}]))|(?!\s)[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+const UNSEEN = /(\p{Extended_Pictographic}[\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}]*(?:\u200d\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]*)*|[0-9#*]\ufe0f\u20e3|(?=[\p{L}\p{M}])[\p{Script_Extensions=Arabic}\p{Script_Extensions=Devanagari}\p{Script_Extensions=Bengali}][\u200c\u200d](?=(?=[\p{L}\p{M}])[\p{Script_Extensions=Arabic}\p{Script_Extensions=Devanagari}\p{Script_Extensions=Bengali}]))|(?!\s)[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 export const tidy = (s) => String(s ?? '').replace(UNSEEN, (_, keep) => keep ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 // Looked for in the plain form of the words, so full-width letters and dots count too.
-const LINK = [/https?:|www\.|@[\p{L}\p{N}_.]/iu, /[\p{L}\p{N}][.。](?:com|xyz|fun|io|net|org|app|gg|me|co|site|live|trade|finance|link|ai|dev|lol|wtf|bio|page|shop|top|vip|pro|info|cc|ly|sol|eth|online|store|cash|money|club|world|pw|ru|cn)(?![\p{L}\p{N}])/iu, /[\p{L}\p{N}]\.(?:[a-z]{2,}|[A-Z]{2,})(?![\p{L}\p{N}])/u];
+const LINK = [/https?:|www\.|@[\p{L}\p{N}_.]/iu, /[\p{L}\p{N}][.。](?:com|xyz|fun|io|net|org|app|gg|me|co|site|live|trade|finance|link|ai|dev|lol|wtf|bio|page|shop|top|vip|pro|info|cc|ly|sol|eth|online|store|cash|money|club|world|pw|ru|cn)(?![\p{L}\p{N}])/iu, /[\p{L}\p{N}]\.(?![A-Z][a-z]+(?![\p{L}\p{N}]))[A-Za-z]{2,}(?![\p{L}\p{N}])|\b[a-z0-9-]+。[a-z]{2,}(?![\p{L}\p{N}])/u];
 const LONG_KEY = /[1-9A-HJ-NP-Za-km-z]{30,}/, PILED = /\p{M}{5,}/u;
 const PROMISE = /\b\d[\d,.]*\s*x\b|guarant|risk[- ]?free|can'?t lose|to the moon|moonshot|稳赚|包赚|保证赚|必涨|百倍|千倍|万倍/i;
 const RUDE = /n[i1!]gg|f[a@]gg?[o0]t|k[i1]ke|\bch[i1]nks?\b|\bsp[i1]cs?\b|tr[a@]nn[iy]|h[i1]tler|\br[a@]p(?:e[ds]?|ist|ing)\b|\bcunt|\bped[o0]s?\b|pedoph/i;

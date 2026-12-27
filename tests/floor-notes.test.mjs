@@ -56,12 +56,12 @@ test('a note needs the coin, a real signature, the same words and the right time
   assert.equal(w.db.rows('SELECT * FROM floor_notes').length, 0);
 });
 test('no links, no handles, no promises', () => {
-  for (const t of ['It’s been quiet all week.', '이번 주는 조용했어요.근데 괜찮아요', '币价没动，池子变大了。OFFICENOUN 还在。', 'The price went from 0.5 to 0.7.', 'v2.1 is out', 'e.g. the U.S. holders…and me', 'Down 9.99 since 8.30pm', 'Grape season. A torpedo, a scraped knee, nice therapy.', 'It promises nothing. That’s why I like it.']) assert.equal(fault(t), null, t);
-  for (const t of ['', ' x', 'two  spaces', 'see pump.fun', 'join t.me/room', 'visit 123.com', 'visit example.click', 'EXAMPLE.CLICK', 'ｅｘａｍｐｌｅ．ｃｏｍ', 'example。com', 'ask @somebody', 'ask @用户', '＠somebody', '100x soon', '10 x easy', 'Guaranteed.', '稳赚不赔', 'read ' + COIN, '🙂🙂', 'https://a.b', 'WWW.A.B', 'my.sol', 'o' + '\u0301'.repeat(12)]) assert.equal(fault(t), 'words', JSON.stringify(t));
+  for (const t of ['It’s been quiet all week.', '이번 주는 조용했어요.근데 괜찮아요', '币价没动，池子变大了。OFFICENOUN 还在。', 'The price went from 0.5 to 0.7.', 'v2.1 is out', 'e.g. the U.S. holders…and me', 'It grew.Anyway, still here', '很好。pump 了一下', 'Down 9.99 since 8.30pm', 'Grape season. A torpedo, a scraped knee, nice therapy.', 'It promises nothing. That’s why I like it.']) assert.equal(fault(t), null, t);
+  for (const t of ['', ' x', 'two  spaces', 'see pump.fun', 'join t.me/room', 'visit 123.com', 'visit example.click', 'EXAMPLE.CLICK', 'example.cLiCk', 'example。click', 'ｅｘａｍｐｌｅ．ｃｏｍ', 'example。com', 'ask @somebody', 'ask @用户', '＠somebody', '100x soon', '10 x easy', 'Guaranteed.', '稳赚不赔', 'read ' + COIN, '🙂🙂', 'https://a.b', 'WWW.A.B', 'my.sol', 'o' + '\u0301'.repeat(12)]) assert.equal(fault(t), 'words', JSON.stringify(t));
   assert.equal(fault('a'.repeat(201)), 'long'); assert.equal(fault('é'.repeat(200)), null);
 });
 test('nothing you can’t see gets through, and what belongs there stays', () => {
-  for (const t of ['hel\u200blo', 'nice\u202e', 'a\u034fb', 'a\u3164b', 'a\u2800b', 'a\ufe0fb', 'soft\u00adhyphen', 'half \ud83d of one']) { assert.equal(fault(t), 'words', JSON.stringify(t)); assert.equal(fault(tidy(t)), null, JSON.stringify(t)); }
+  for (const t of ['hel\u200blo', 'nice\u202e', 'a\u034fb', 'a\u3164b', 'a\u2800b', 'a\ufe0fb', 'soft\u00adhyphen', 'half \ud83d of one', 'hello \u061c\u200dب']) { assert.equal(fault(t), 'words', JSON.stringify(t)); assert.equal(fault(tidy(t)), null, JSON.stringify(t)); }
   for (const t of ['Still here ❤️', 'Same family 👨‍👩‍👧 as last week 👍🏽', 'One 1️⃣', 'می‌خواهم نگه دارم', 'क्‍ष अभी भी है', 'র‍্যাব here']) { assert.equal(tidy(t), t); assert.equal(fault(t), null, t); }
   assert.equal(tidy('  a \n b\t'), 'a b'); assert.equal(tidy('hel\u200blo'), 'hello'); for (const t of ['e\u200b\u0301', 'a \u200b b', '\ufeffhi']) assert.equal(tidy(tidy(t)), tidy(t));
 });
