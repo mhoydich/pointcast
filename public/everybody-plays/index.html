@@ -186,6 +186,8 @@ court with four 40-letter names and increased text size.
     }
     .sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .sheet-foot .primary { font-size: 1.06rem; }
+    .save-choice { display: grid; gap: 2px; }
+    .save-choice p { font-weight: 600; text-align: center; }
     .sheet-foot .availability { text-align: center; }
     label { display: block; }
     textarea, input[type="text"], input[type="url"] {
@@ -1322,6 +1324,7 @@ court with four 40-letter names and increased text size.
 
       function availability(count, courts) {
         if (count === 3) return "One more and you've got a game.";
+        if (count === 0) return courts === 1 ? "4 to start." : `4 to start. ${4 * courts} fill ${courts === 2 ? "both courts" : `all ${courts} courts`}.`;
         if (count < 3) return `Add ${4 - count} more players.`;
         const playing = 4 * Math.min(courts, Math.floor(count / 4));
         const sitting = count - playing;
@@ -1333,7 +1336,7 @@ court with four 40-letter names and increased text size.
         const queued = session.pending?.roster.filter(person => person.here).length;
         return {
           next: `Save for round ${number + 1}`,
-          now: session.round ? `Redo round ${number}` : `Deal round ${number}`,
+          now: session.round ? `Redeal round ${number}` : `Deal round ${number}`,
           queued: queued === undefined ? "" : `${queued} ${queued === 1 ? "player" : "players"} next round`
         };
       }
@@ -1458,7 +1461,7 @@ court with four 40-letter names and increased text size.
         const queued = change(first, {add: ["Jo"], when: "next"});
         test("Saving for the next round leaves the sign in place",
           [editCopy(queued), boardSign(queued), boardSign(commit(queued)).number],
-          [{next: "Save for round 2", now: "Redo round 1", queued: "10 players next round"}, boardSign(first), 2]);
+          [{next: "Save for round 2", now: "Redeal round 1", queued: "10 players next round"}, boardSign(first), 2]);
         test("Undo restores the sign", boardSign(undo(commit(queued))), boardSign(first));
         test("A share link preserves the sign and pending players",
           [boardSign(fromLink(toLink(queued))), editCopy(fromLink(toLink(queued))).queued],
@@ -1645,7 +1648,7 @@ court with four 40-letter names and increased text size.
         const bar = node("header", "bar masthead");
         bar.append(heading("h1", setup ? "Everybody plays" : title, setup ? "site-title" : "sheet-title"));
         if (setup) {
-          bar.append(button("Open session", "quiet", () => openPanel("open", "setup-open"), "setup-open"));
+          bar.append(button("Got a link?", "quiet", () => openPanel("open", "setup-open"), "setup-open"));
         } else {
           bar.append(button("Back", "quiet", closePanel, "sheet-back"));
         }
@@ -1791,7 +1794,8 @@ court with four 40-letter names and increased text size.
             here.append(live);
           }
           const total = present + Number(Boolean(typed && !validate(typed, -1, true)));
-          count.textContent = setup ? quantity(total, "player") : `Here · ${total}`;
+          const including = typed && total > 1 ? `, including ${typed}` : "";
+          count.textContent = setup ? `${quantity(total, "player")}${including}` : `Here · ${total}${including}`;
           count.hidden = setup && total === 0 && !typed;
           draft.entry = input.value;
           input.style.height = "";
@@ -2087,8 +2091,15 @@ court with four 40-letter names and increased text size.
 
         const actions = node("div", "sheet-buttons");
         if (model.session.round) {
-          actions.append(button(copy.next, "primary", () => apply("next")),
-            button(copy.now, "outline", () => apply("now")));
+          // Two different things, so neither looks like the one to press.
+          for (const [when, title, label] of [["next", "Next round", copy.next], ["now", "This round", copy.now]]) {
+            const choice = node("div", "save-choice"), control = button(label, "outline", () => apply(when));
+            const heading = node("p", "", title);
+            heading.id = `save-${when}`;
+            control.setAttribute("aria-describedby", heading.id);
+            choice.append(heading, control);
+            actions.append(choice);
+          }
         } else {
           actions.append(button(copy.now, "primary", () => apply("now")));
         }
