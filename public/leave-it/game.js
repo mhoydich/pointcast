@@ -1,5 +1,6 @@
 // Leave it? — the game: ten balls, two buttons, and the ball stops while you make up your mind.
 
+import { readScore, cleanName, answer, scoreLink, counter } from './beat.js';
 import { Kitchen } from './kitchen.js';
 import { makeSet, localDay, hashSeed, rng, howFar } from './balls.js';
 import * as W from './words.js';
@@ -17,7 +18,12 @@ const one = (() => {
   return m && okSeed(m[1]) && Number(m[2]) >= 1 && Number(m[2]) <= 10 ? { seed: m[1], i: Number(m[2]) - 1 } : null;
 })();
 const asked = okSeed((q.get('ten') || '').toLowerCase()) ? q.get('ten').toLowerCase() : '';
-const theirs = asked && /^(10|\d)$/.test(q.get('got') || '') ? Number(q.get('got')) : null;
+const theirs = readScore(q.get('b'));
+const sender = cleanName(q.get('n')) || 'Somebody';
+const count = counter();
+if (theirs !== null) count('open');
+const challengeSeed = one ? null : asked || today;
+const challenged = () => theirs !== null && !solo && seed === challengeSeed;
 
 const KEY = 'leave-it/v1';
 const saved = (() => {
@@ -123,16 +129,20 @@ function startScreen() {
     lead.textContent = 'Somebody sent you this one because it fooled them. It’s coming at your chest, and it stops before it gets there. Hit it, or leave it?';
     play.textContent = 'Go on, then';
     under.textContent = 'It’s one ball. It takes about ten seconds.';
+  } else if (theirs !== null) {
+    const strong = document.createElement('strong');
+    strong.textContent = theirs === 10 ? `${sender} got all ten.` : `${sender} got ${theirs} of 10.`;
+    lead.replaceChildren(strong, document.createTextNode(theirs === 10 ? ' You can only tie.' : ' Same ten balls. Your go.'));
+    play.textContent = theirs === 10 ? 'Tie it' : `Beat ${theirs}`;
+    under.textContent = '';
   } else if (asked && asked !== today) {
-    lead.textContent = `${daily() ? `These are the ten from ${nice(seed)}.` : 'Somebody sent you these ten.'} ${theirs === null ? '' : `They got ${theirs}. `}${how}`;
+    lead.textContent = `${daily() ? `These are the ten from ${nice(seed)}.` : 'Somebody sent you these ten.'} ${how}`;
     play.textContent = 'Play these ten';
     under.textContent = 'There’s a new ten every day, too.';
   } else if (done !== undefined) {
     lead.textContent = `You got ${done} of today’s ten. There’s a new ten at midnight, and more to practice on now.`;
     play.textContent = 'Ten more';
     under.textContent = '';
-  } else if (theirs !== null) {
-    lead.textContent = `Whoever sent you this got ${theirs} of today’s ten. ${how}`;
   }
   show('start');
 }
@@ -286,11 +296,13 @@ function finish() {
   $('insight').hidden = !$('insight').textContent;
   $('ten').innerHTML = W.sideView({ balls, hits, width: Math.min(560, innerWidth - 36), you });
   const fooled = fooledBy();
-  $('send').textContent = fooled < 0 ? 'Send today’s ten' : 'Send the one that fooled you';
-  if (fooled < 0 && !daily()) $('send').textContent = 'Send these ten';
-  $('mine').hidden = fooled < 0;
-  $('sent').textContent = theirs !== null && seed === (asked || today)
-    ? (r.right > theirs ? `They got ${theirs}. You win.` : r.right === theirs ? `They got ${theirs} too.` : `They got ${theirs}. They’re going to mention it.`) : '';
+  $('mine').textContent = `Send it: beat ${r.right}`;
+  $('send').hidden = fooled < 0;
+  $('reply').hidden = !challenged();
+  $('reply').textContent = challenged() ? answer(r.right, theirs, sender) : '';
+  $('retry').hidden = !challenged() || r.right >= theirs;
+  $('sent').textContent = '';
+  if (theirs !== null) count('done');
   pips($('pips2'));
   court.setLight(1);
   court.goodGame();
@@ -324,8 +336,9 @@ async function pass(text) {
     $('sent').textContent = text.split('\n').pop();
   }
 }
-const tenUrl = () => `https://pointcast.xyz/leave-it/?ten=${seed}&got=${result.right}`;
+const tenUrl = () => scoreLink(seed, result.right, $('your-name').value);
 function sendOne() {
+  count('sent');
   const k = fooledBy();
   if (k < 0) {
     sendTen();
@@ -335,7 +348,8 @@ function sendOne() {
   pass(`This one fooled me. ${Math.round(b.mph)} miles an hour, at my chest. Would you hit it, or leave it?\nhttps://pointcast.xyz/leave-it/?ball=${seed}.${k + 1}`);
 }
 function sendTen() {
-  pass(`${W.shareText(result, balls, hits, daily() && seed === today)}\n${tenUrl()}`);
+  count('sent');
+  pass(`${result.right} of 10 on Leave it? Beat that.\n${tenUrl()}`);
 }
 
 /* ---------- time ---------- */
@@ -462,7 +476,7 @@ function wire() {
   $('play').addEventListener('click', () => {
     if (mode !== 'start') return;
     park.start();
-    begin(!one && !asked && saved.days[seed] !== undefined ? 'more' : null);
+    begin(!one && !asked && theirs === null && saved.days[seed] !== undefined ? 'more' : null);
   });
   for (const [id, hit] of [['hit', true], ['leave', false]]) {
     // It counts from when your finger lands, not when it lifts.
@@ -475,6 +489,12 @@ function wire() {
   $('next').addEventListener('click', onward);
   $('send').addEventListener('click', sendOne);
   $('mine').addEventListener('click', sendTen);
+  $('retry').addEventListener('click', () => begin());
+  try { $('your-name').value = cleanName(localStorage.getItem('leave-it/name')); } catch { /* optional */ }
+  $('your-name').addEventListener('change', () => { $('your-name').value = cleanName($('your-name').value); });
+  $('your-name').addEventListener('input', () => {
+    try { localStorage.setItem('leave-it/name', cleanName($('your-name').value)); } catch { /* optional */ }
+  });
   $('again').addEventListener('click', () => begin('more'));
   $('sound').addEventListener('click', () => {
     park.on = !park.on;
@@ -483,6 +503,7 @@ function wire() {
     $('sound').setAttribute('aria-pressed', String(park.on));
   });
   addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) return;
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'm') $('sound').click();
