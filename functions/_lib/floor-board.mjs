@@ -3,7 +3,8 @@
 // pools keep their SOL, dollars and PUMP in. (Jupiter's "liquidity" won't do: it counts a coin's own tokens wherever other
 // coins are paired with it.) The first reader in each hour has it taken down.
 const HOUR = 3600000, KEEP = 40 * 24, SOL = 'So11111111111111111111111111111111111111112', PUMP = 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn';
-const CHAIN = ['https://solana-rpc.publicnode.com', 'https://solana.publicnode.com'];
+// Free ways to read the chain, and how many accounts each takes at once. Plenty of others don't talk to Cloudflare at all.
+const CHAIN = [['https://solana-mainnet.gateway.tatum.io', 100], ['https://solana.api.pocket.network', 50], ['https://solana-rpc.publicnode.com', 10], ['https://solana.publicnode.com', 10]];
 export const hourOf = (now) => Math.floor(now / HOUR);
 const made = new WeakSet();
 async function ready(db) {
@@ -18,22 +19,26 @@ const add = (a, b) => (a === undefined && b === undefined ? NaN : (a || 0) + (b 
 const amount = (data) => Number(new DataView(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer).getBigUint64(0, true));
 const keys = (list) => (Array.isArray(list) ? list : []).filter((k) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k));
 
-// What's in each of these accounts. Ten to a question is all the free servers allow, and from Cloudflare they say no about
-// half the time. So four questions at once, round both servers, until every one's answered. `until` is when it has to be done by:
-// what a reader sets off in the background gets thirty seconds, and it still has to be written down after this.
+// What's in each of these accounts. From Cloudflare any of the servers can say no, so each one's asked for whatever the ones
+// before it didn't tell us, four questions at a time, twice round. `until` is when it has to be done by: what a reader sets
+// off in the background gets thirty seconds, and it still has to be written down after this.
 async function held(all, ask, until) {
-  const left = Array.from({ length: Math.ceil(all.length / 10) }, (_, i) => all.slice(i * 10, i * 10 + 10)), out = {}; let turn = 0, spare = 26;
-  const one = async () => {
-    for (let ten; (ten = left.shift()); ) {
-      const rest = until - Date.now(); if (rest < 250) throw new Error('out of time');
-      try {
-        const r = await ask(CHAIN[turn++ % CHAIN.length], { method: 'POST', signal: AbortSignal.timeout(Math.min(6000, rest)), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMultipleAccounts', params: [ten, { encoding: 'base64', dataSlice: { offset: 64, length: 8 }, commitment: 'confirmed' }] }) });
-        const v = r.ok && (await r.json())?.result?.value; if (!Array.isArray(v) || v.length !== ten.length) throw new Error('busy');
-        const got = v.map((a) => (a ? amount(a.data[0]) : 0)); ten.forEach((k, i) => { out[k] = got[i]; });
-      } catch { if (spare-- <= 0) throw new Error('the chain is busy'); left.push(ten); }
-    }
-  };
-  await Promise.all([one(), one(), one(), one()]); return out;
+  const out = {}; let spare = 40;
+  for (const [url, most] of [...CHAIN, ...CHAIN]) {
+    const need = all.filter((k) => !(k in out)), left = Array.from({ length: Math.ceil(need.length / most) }, (_, i) => need.slice(i * most, (i + 1) * most)); if (!need.length) return out;
+    const one = async () => {
+      for (let some; (some = left.shift()); ) {
+        const rest = until - Date.now(); if (rest < 250 || spare-- <= 0) return;
+        try {
+          const r = await ask(url, { method: 'POST', signal: AbortSignal.timeout(Math.min(5000, rest)), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMultipleAccounts', params: [some, { encoding: 'base64', dataSlice: { offset: 64, length: 8 }, commitment: 'confirmed' }] }) });
+          const v = r.ok && (await r.json())?.result?.value; if (!Array.isArray(v) || v.length !== some.length) continue;
+          const got = v.map((a) => (a ? amount(a.data[0]) : 0)); some.forEach((k, i) => { out[k] = got[i]; });
+        } catch { /* somebody else might tell us */ }
+      }
+    };
+    await Promise.all([one(), one(), one(), one()]);
+  }
+  if (all.some((k) => !(k in out))) throw new Error('nobody would say'); return out;
 }
 
 // For each coin: the SOL, the dollars and the PUMP in its pools, what it's worth on paper, what's traded in a day, and how
