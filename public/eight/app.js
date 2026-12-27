@@ -113,6 +113,16 @@
       } else if (typeof eng.play === "function") {
         res = eng.play(partId, opts);
       }
+      // If a phone call stops the sound and it can't start again by itself, bring back the button.
+      var ctx = typeof eng.getContext === "function" ? eng.getContext() : null;
+      if (ctx) {
+        ctx.onstatechange = function () {
+          if (document.hidden || state.view !== "stage") return;
+          state.audioStarted = ctx.state === "running";
+          updateControlButtons();
+          scheduleQuietHud();
+        };
+      }
       if (typeof eng.setPractice === "function") eng.setPractice(state.practice);
       if (typeof eng.setMuted === "function") eng.setMuted(state.muted);
       else if (typeof eng.setVolume === "function") eng.setVolume(state.muted ? 0 : FULL_VOLUME);
@@ -930,6 +940,13 @@
         if (state.view === "stage") {
           resizeStageCanvas();
           requestWakeLock();
+          // Some phones won't start the sound again without a touch. Then ask for one.
+          setTimeout(function () {
+            if (document.hidden || state.view !== "stage" || !state.audioStarted || engineIsAudioRunning()) return;
+            state.audioStarted = false;
+            updateControlButtons();
+            scheduleQuietHud();
+          }, 800);
         }
         if (state.hiddenAt && Date.now() - state.hiddenAt > 60000 && CLOCK) {
           CLOCK.syncClock();
@@ -1035,8 +1052,14 @@
         engineNotifyTiming();
       });
       updateClockReadout();
-      // Start non-blocking server Date-header clock sync immediately
-      CLOCK.syncClock();
+      // Start non-blocking server Date-header clock sync immediately, and keep trying: on bad wifi the first one can fail
+      var tries = 0;
+      (function syncUntilReady() {
+        CLOCK.syncClock().then(function (info) {
+          tries += 1;
+          if (!info.synced) setTimeout(syncUntilReady, tries < 12 ? 5000 : 30000);
+        });
+      })();
     }
 
     var params = new URLSearchParams(window.location.search);
