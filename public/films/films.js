@@ -15,10 +15,12 @@ if(!show.showModal)return // the links still play them
 const phone=Boolean(navigator.canShare&&navigator.share)&&matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion: reduce)')
 let at=-1,lang=here,turn=0,loud=true,pushed=false,ready=null
 const name=()=>`${wall[at].dataset.id}-${lang}.mp4`
+// what the file's called when it gets there: good-morning-zh-hans.mp4 is good morning.mp4
+const title=n=>{const l=Object.keys(names).filter(k=>n.endsWith(`-${k}.mp4`)).sort((a,b)=>b.length-a.length)[0];return n.slice(0,-5-l.length).replaceAll('-',' ')+'.mp4'}
 // the whole film comes first: an iPhone won't play one that arrives in one piece from its address, and it's what gets sent
 function get(n){
  if(!films.has(n)){
-  const p=fetch('/films/'+n).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{const blob=new Blob([b],{type:'video/mp4'});return{file:new File([blob],n.replace(/-[a-z]+(-[a-z]+)?\.mp4$/,m=>'.mp4'),{type:'video/mp4'}),url:URL.createObjectURL(blob)}})
+  const p=fetch('/films/'+n).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{const blob=new Blob([b],{type:'video/mp4'});return{file:new File([blob],title(n),{type:'video/mp4'}),url:URL.createObjectURL(blob)}})
   p.catch(()=>films.delete(n)); films.set(n,p)
  }
  return films.get(n)
@@ -41,8 +43,8 @@ v.onplaying=()=>{if(show.open)stage.classList.add('on')}
 function hang(i,x=here){ // which film is up, and in which language
  at=(i+wall.length)%wall.length;const a=wall[at],p=a.querySelector('img'),l=(a.dataset.langs||'').split(' ').filter(Boolean)
  lang=x;stage.style.setProperty('--r',a.classList.contains('tall')?'9/16':'4/5');stage.style.setProperty('--w',a.classList.contains('tall')?.5625:.8)
- pic.src=p.currentSrc||p.src;const s=a.getAttribute('aria-label');stage.setAttribute('role','img');stage.setAttribute('aria-label',s);does.textContent=s.slice(s.search(/[.]\s/)+2)
- langs.replaceChildren(...l.map(x=>{const b=document.createElement('button');b.type='button';b.lang=x;b.dir='auto';b.textContent=names[x];b.setAttribute('aria-pressed',x===lang);b.onclick=()=>{if(x===lang)return;lang=x;for(const o of langs.children)o.setAttribute('aria-pressed',o===b);b.scrollIntoView({inline:'center',block:'nearest'});load()};return b}))
+ pic.src=p.currentSrc||p.src;const s=a.getAttribute('aria-label');stage.setAttribute('role','img');stage.setAttribute('aria-label',s);does.textContent=s.slice(s.search(/[.?]\s/)+2)
+ langs.replaceChildren(...l.map(x=>{const b=document.createElement('button');b.type='button';if(x!=='all')b.lang=x;b.dir='auto';b.textContent=names[x];b.setAttribute('aria-pressed',x===lang);b.onclick=()=>{if(x===lang)return;lang=x;for(const o of langs.children)o.setAttribute('aria-pressed',o===b);b.scrollIntoView({inline:'center',block:'nearest'});load()};return b}))
  langs.scrollLeft=0;if(x!==here)requestAnimationFrame(()=>langs.querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'}))
 }
 function grow(a,back){ // from its place on the wall to the middle of the room, and home again
@@ -76,7 +78,7 @@ wall.forEach((a,i)=>a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.sh
 // one by the door has room beside it for the languages it comes in
 const door=$('#soon ul');if(door.children.length===1){
  const li=door.firstElementChild,a=li.querySelector('a'),also=document.createElement('div');also.className='also';door.classList.add('one')
- for(const x of (a.dataset.langs||'').split(' ').filter(x=>x&&x!==here)){const b=document.createElement('button');b.type='button';b.lang=x;b.dir='auto';b.textContent=names[x];b.onclick=()=>{history.pushState({film:1},'','#'+a.dataset.id);pushed=true;open(wall.indexOf(a),false,x)};also.append(b)}
+ for(const x of (a.dataset.langs||'').split(' ').filter(x=>x&&x!==here)){const b=document.createElement('button');b.type='button';if(x!=='all')b.lang=x;b.dir='auto';b.textContent=names[x];b.onclick=()=>{history.pushState({film:1},'','#'+a.dataset.id);pushed=true;open(wall.indexOf(a),false,x)};also.append(b)}
  if(also.children.length)li.append(also)
 }
 const fromLink=()=>{const i=wall.findIndex(a=>'#'+a.dataset.id===location.hash);if(i<0){pushed=false;shut()}else if(!show.open)open(i,true);else if(i!==at){wall[at].classList.remove('gone');hang(i);load()}}
