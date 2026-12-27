@@ -1,11 +1,13 @@
 // Main application controller for One point.
 // Loads point.json, mounts Three.js 3D beachside court (or 2D diagram fallback),
 // slows the last two shots once so the turning point lands, then loops at full speed.
+// Then there's something to do: stand in for the player who got the speed-up (standin.js).
 
 import { buildAudioEvents, getShotIndexAtTime } from './trajectory.js';
 import { CourtAudio } from './audio.js';
 import { CourtScene3D } from './scene.js';
 import { FallbackCourt2D } from './fallback2d.js';
+import { StandIn } from './standin.js';
 
 function hasWebGL() {
   try {
@@ -330,7 +332,7 @@ async function main() {
 
   // Full keyboard navigation without double-activating focused buttons!
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || standIn?.open) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -398,6 +400,7 @@ async function main() {
 
   window.addEventListener('resize', () => {
     renderer.resize();
+    if (standIn?.open) return;
     renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
   });
 
@@ -410,9 +413,44 @@ async function main() {
     }
   }
 
+  let standIn = null;
+  if (!usingFallback) {
+    standIn = new StandIn({
+      point,
+      scene: renderer,
+      audio,
+      soundOn: () => state.soundOn || !state.soundTouched,
+      onOpen() {
+        hideHint();
+        if (!state.soundTouched) unlockAudioOnFirstTouch();
+        state.playing = false;
+        state.inSlowMo = false;
+        updatePlayButton();
+        updateUI();
+        renderer.resize();
+      },
+      onClose() {
+        syncViewButtons('baseline');
+        state.t = 0;
+        state.playing = !reducedMotion;
+        state.lastFrameMs = 0;
+        updatePlayButton();
+        updateUI();
+        renderer.resize();
+        renderer.update(state.t, { paused: !state.playing, snapCamera: true });
+      },
+    });
+  } else {
+    document.getElementById('standin-open').hidden = true;
+  }
+
   function tick(now) {
     state.rafId = requestAnimationFrame(tick);
-    if (document.hidden || filmMode) return;
+    if (document.hidden || filmMode || window.__HOLD__) return;
+    if (standIn?.open) {
+      standIn.frame(now);
+      return;
+    }
     const rawDt = state.lastFrameMs ? (now - state.lastFrameMs) / 1000 : 0;
     const dt = Math.max(0, Math.min(0.05, rawDt));
     state.lastFrameMs = now;
@@ -491,6 +529,8 @@ async function main() {
   renderer.update(state.t, { paused: !state.playing, snapCamera: true });
   state.lastFrameMs = 0;
   state.rafId = requestAnimationFrame(tick);
+  window.__ONE_POINT_API__.standIn = standIn;
+  if (standIn && location.hash === '#stand-in') standIn.enter();
 }
 
 main().catch((err) => {

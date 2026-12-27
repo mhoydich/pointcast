@@ -17,12 +17,12 @@ const LAMPS = [[-19, 13, 21], [19, 13, 21], [-19, -13, 21], [19, -13, 21]];
 
 /** The evening. u runs 0 (late afternoon, ball one) to 1 (under the lights, ball ten). */
 const EVENING = [
-  { u: 0.0, elev: 31, az: 236, sun: '#fff0d2', sunI: 3.1, top: '#5d97c2', mid: '#a9c9d6', low: '#e9e6d2', hemiS: '#c4dbea', hemiG: '#b98f7c', hemiI: 1.25, lamps: 0, exp: 1.0 },
-  { u: 0.34, elev: 17, az: 246, sun: '#ffdba4', sunI: 3.2, top: '#5b8fbb', mid: '#b5c8cb', low: '#f8dfb0', hemiS: '#bcd0e2', hemiG: '#bb8d74', hemiI: 1.12, lamps: 0, exp: 1.03 },
-  { u: 0.6, elev: 7.5, az: 254, sun: '#ffab66', sunI: 2.9, top: '#4f6fa6', mid: '#cfa7a6', low: '#ffbd80', hemiS: '#a8b0d2', hemiG: '#a8776a', hemiI: 1.0, lamps: 0.0, exp: 1.08 },
-  { u: 0.76, elev: 3.2, az: 258, sun: '#ff7e4e', sunI: 1.5, top: '#3f4f8e', mid: '#b57e9c', low: '#ff9a6b', hemiS: '#8f93c4', hemiG: '#7c5a63', hemiI: 0.95, lamps: 0.3, exp: 1.14 },
-  { u: 0.88, elev: 1.0, az: 260, sun: '#e8704f', sunI: 0.25, top: '#27336b', mid: '#7d5c8c', low: '#ee8468', hemiS: '#6470b0', hemiG: '#4a3d55', hemiI: 0.66, lamps: 0.75, exp: 1.18 },
-  { u: 1.0, elev: 1.0, az: 262, sun: '#c86a5a', sunI: 0.0, top: '#0f1737', mid: '#33305e', low: '#8a5568', hemiS: '#3f4a8c', hemiG: '#2c2740', hemiI: 0.46, lamps: 1.0, exp: 1.18 },
+  { u: 0.0, elev: 31, az: 304, sun: '#fff0d2', sunI: 3.1, top: '#5d97c2', mid: '#a9c9d6', low: '#e9e6d2', hemiS: '#c4dbea', hemiG: '#b98f7c', hemiI: 1.25, lamps: 0, exp: 1.0 },
+  { u: 0.34, elev: 17, az: 296, sun: '#ffdba4', sunI: 3.2, top: '#5b8fbb', mid: '#b5c8cb', low: '#f8dfb0', hemiS: '#bcd0e2', hemiG: '#bb8d74', hemiI: 1.12, lamps: 0, exp: 1.03 },
+  { u: 0.6, elev: 7.5, az: 288, sun: '#ffab66', sunI: 2.9, top: '#4f6fa6', mid: '#cfa7a6', low: '#ffbd80', hemiS: '#a8b0d2', hemiG: '#a8776a', hemiI: 1.0, lamps: 0.0, exp: 1.08 },
+  { u: 0.76, elev: 3.2, az: 284, sun: '#ff7e4e', sunI: 1.5, top: '#3f4f8e', mid: '#b57e9c', low: '#ff9a6b', hemiS: '#8f93c4', hemiG: '#7c5a63', hemiI: 0.95, lamps: 0.3, exp: 1.14 },
+  { u: 0.88, elev: 1.0, az: 281, sun: '#e8704f', sunI: 0.25, top: '#27336b', mid: '#7d5c8c', low: '#ee8468', hemiS: '#6470b0', hemiG: '#4a3d55', hemiI: 0.66, lamps: 0.75, exp: 1.18 },
+  { u: 1.0, elev: 1.0, az: 279, sun: '#c86a5a', sunI: 0.0, top: '#0f1737', mid: '#33305e', low: '#8a5568', hemiS: '#3f4a8c', hemiG: '#2c2740', hemiI: 0.46, lamps: 1.0, exp: 1.18 },
 ];
 
 function eveningAt(u) {
@@ -88,6 +88,7 @@ const GROUND_PARS = /* glsl */ `
 uniform sampler2D uNoise;
 uniform vec3 uBall;
 uniform float uBallOn;
+uniform float uBR;
 uniform vec3 uSunDir;
 uniform vec3 uLamp[4];
 uniform vec3 uLampCol;
@@ -97,7 +98,6 @@ uniform vec2 uRes;
 uniform vec2 uFocus;
 uniform vec3 uHaze;
 varying vec3 vW;
-const float BR = ${BALL_R.toFixed(6)};
 
 float rectD(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
 
@@ -117,7 +117,7 @@ float ballShade(vec3 P, vec3 L, float soft) {
   if (tca < 0.0) return 1.0;
   float d = sqrt(max(0.0, dot(v, v) - tca * tca));
   float w = max(tca * soft, 0.0022) + fwidth(P.x) * 0.6 + fwidth(P.z) * 0.6;
-  return smoothstep(BR - w, BR + w, d);
+  return smoothstep(uBR - w, uBR + w, d);
 }
 `;
 
@@ -188,8 +188,8 @@ const GROUND_LIGHT = /* glsl */ `
   float sunSh = mix(1.0, ballShade(vW, uSunDir, 0.012), uBallOn);
   reflectedLight.directDiffuse *= sunSh;
   vec3 toB = uBall - vW;
-  float bd2 = max(dot(toB, toB), BR * BR);
-  float occ = uBallOn * clamp(BR * BR / bd2, 0.0, 1.0) * clamp(toB.y / sqrt(bd2), 0.0, 1.0);
+  float bd2 = max(dot(toB, toB), uBR * uBR);
+  float occ = uBallOn * clamp(uBR * uBR / bd2, 0.0, 1.0) * clamp(toB.y / sqrt(bd2), 0.0, 1.0);
   reflectedLight.indirectDiffuse *= 1.0 - 0.92 * occ;
   vec3 nWorld = inverseTransformDirection(normal, viewMatrix);
   for (int i = 0; i < 4; i++) {
@@ -302,7 +302,7 @@ void main() {
 const QUAD_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }';
 
 /** A whole Office Noun cut out of a thick board: his own pixels in front, bare wood behind. */
-export function nounGeometry(grid, px, depth) {
+export function nounGeometry(grid, px, depth, both = false) {
   const pos = [];
   const nor = [];
   const col = [];
@@ -328,7 +328,7 @@ export function nounGeometry(grid, px, depth) {
       const y1 = (N - r) * px;
       const y0 = y1 - px;
       quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], c);
-      quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], wood);
+      quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], both ? c : wood);
       const edge = c.clone().multiplyScalar(0.72);
       if (!has(r - 1, k)) quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], edge);
       if (!has(r + 1, k)) quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], edge);
@@ -503,6 +503,7 @@ export class Court {
       uNoise: { value: this.noise },
       uBall: { value: new THREE.Vector3(0, -99, 0) },
       uBallOn: { value: 0 },
+      uBR: { value: BALL_R },
       uMacro: { value: 0 },
       uBack: { value: null },
       uRes: { value: new THREE.Vector2(1, 1) },
@@ -587,7 +588,11 @@ export class Court {
     const g = new THREE.Group();
     const steel = new THREE.MeshLambertMaterial({ color: '#39434a' });
     const screen = new THREE.MeshLambertMaterial({ color: '#2f6f6c', side: THREE.DoubleSide });
+    this.fences = [];
     const rail = (x0, z0, x1, z1) => {
+      const f = new THREE.Group();
+      this.fences.push(f);
+      g.add(f);
       const len = Math.hypot(x1 - x0, z1 - z0);
       const ang = Math.atan2(-(z1 - z0), x1 - x0);
       const n = Math.max(2, Math.round(len / 9));
@@ -595,18 +600,18 @@ export class Court {
         const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 9.6, 7), steel);
         p.position.set(lerp(x0, x1, i / n), 4.8, lerp(z0, z1, i / n));
         p.castShadow = true;
-        g.add(p);
+        f.add(p);
       }
       for (const y of [9.55]) {
         const b = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, len, 6), steel);
         b.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
         b.rotation.set(0, ang, Math.PI / 2);
-        g.add(b);
+        f.add(b);
       }
       const s = new THREE.Mesh(new THREE.PlaneGeometry(len, 6.4), screen);
       s.position.set((x0 + x1) / 2, 3.3, (z0 + z1) / 2);
       s.rotation.y = ang;
-      g.add(s);
+      f.add(s);
     };
     rail(-23, -35, 23, -35);
     rail(23, -35, 23, 35);
@@ -679,7 +684,7 @@ export class Court {
 
     // Palms past the fence.
     const spots = small
-      ? [[-31, -44, 27], [-10, -52, 31], [13, -47, 25], [33, -40, 29], [-38, 6, 28], [36, 10, 26]]
+      ? [[-31, -44, 27], [-10, -52, 31], [13, -47, 25], [33, -40, 29], [-38, 6, 28], [36, 10, 26], [9, 47, 28], [-12, 52, 31]]
       : [[-31, -44, 27], [-10, -52, 31], [13, -47, 25], [33, -40, 29], [-38, -14, 24], [-36, 16, 28], [36, 12, 26], [38, -16, 30], [-16, 46, 27], [20, 48, 30]];
     for (const [x, z, h] of spots) {
       const p = palm(random, h);
@@ -705,46 +710,56 @@ export class Court {
     this.signTex.needsUpdate = true;
   }
 
+  /** One whole Noun, with a paddle if he's playing. `both` paints his back as well as his front. */
+  makeNoun(n, faceColor, both = false) {
+    const px = this.PX;
+    this.nounMat ||= new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.paddleGeo ||= paddleGeometry();
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(nounGeometry(n.grid, px, px * 3, both), this.nounMat);
+    body.castShadow = true;
+    const hop = new THREE.Group();
+    hop.add(body);
+    g.add(hop);
+    if (faceColor) {
+      const p = this.makePaddle(faceColor);
+      const arm = new THREE.Group();
+      arm.position.set(1.75, 1.9, 0.62);
+      p.position.set(0.1, 0.35, 0);
+      arm.add(p);
+      hop.add(arm);
+      g.userData.arm = arm;
+      g.userData.paddle = p;
+    }
+    g.userData.hop = hop;
+    this.far.add(g);
+    return g;
+  }
+
+  makePaddle(color) {
+    this.paddleGeo ||= paddleGeometry();
+    const p = new THREE.Mesh(this.paddleGeo, [new THREE.MeshLambertMaterial({ color }), new THREE.MeshLambertMaterial({ color: '#20262c' })]);
+    p.scale.setScalar(1.45);
+    p.castShadow = true;
+    return p;
+  }
+
   _nouns() {
-    const PX = 0.172;
-    this.PX = PX;
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const pg = paddleGeometry();
-    this.paddleGeo = pg;
-    const make = (n, faceColor) => {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(nounGeometry(n.grid, PX, PX * 3), mat);
-      body.castShadow = true;
-      const hop = new THREE.Group();
-      hop.add(body);
-      g.add(hop);
-      if (faceColor) {
-        const p = new THREE.Mesh(pg, [new THREE.MeshLambertMaterial({ color: faceColor }), new THREE.MeshLambertMaterial({ color: '#20262c' })]);
-        p.castShadow = true;
-        const arm = new THREE.Group();
-        arm.position.set(1.75, 1.9, 0.62);
-        p.position.set(0.1, 0.35, 0);
-        p.scale.setScalar(1.45);
-        arm.add(p);
-        hop.add(arm);
-        g.userData.arm = arm;
-      }
-      g.userData.hop = hop;
-      this.far.add(g);
-      return g;
-    };
+    this.PX = 0.172;
     const cast = this.cast;
-    const faces = ['#d9482b', '#f0b429', '#2f7fb8'];
-    this.them = cast.them.map((n, i) => make(n, faces[i]));
-    this.partner = make(cast.partner, faces[2]);
-    this.bench = cast.bench.map((n, i) => {
-      const g = make(n, null);
+    this.them = cast.them.map((n, i) => this.makeNoun(n, ['#d9482b', '#f0b429'][i]));
+    this.partner = this.makeNoun(cast.partner, '#2f7fb8');
+    this.bench = this.makeBench(cast.bench);
+  }
+
+  makeBench(nouns) {
+    return nouns.map((n, i) => {
+      const g = this.makeNoun(n, null);
       g.position.set(17.4, 1.0, 4.4 + i * 3.6);
       g.rotation.y = -Math.PI / 2;
       g.scale.setScalar(0.8);
       return g;
     });
-    this.homes = { them: [[-5, 9], [5, 9]], partner: [-5, -9] };
   }
 
   _ball() {
@@ -832,8 +847,8 @@ export class Court {
     this.u = u;
     const e = eveningAt(u);
     const el = (e.elev * Math.PI) / 180;
-    const az = (e.az * Math.PI) / 180; // compass-ish: 270 is straight out over the water, to your left
-    this.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el) * -1).normalize();
+    const az = (e.az * Math.PI) / 180; // 270 is straight out over the water, to your left; more than that is over your shoulder
+    this.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * (this.sunFlip ? -1 : 1)).normalize();
     this.sunCol = e.sun.clone().multiplyScalar(e.sunI);
     this.hemi.color.copy(e.hemiS);
     this.hemi.groundColor.copy(e.hemiG);
@@ -1126,9 +1141,7 @@ export class Court {
     this.partner.visible = false;
     if (!this.ours) {
       this.ours = ['#dcef3c', '#2f7fb8'].map((color, i) => {
-        const m = new THREE.Mesh(this.paddleGeo, [new THREE.MeshLambertMaterial({ color }), new THREE.MeshLambertMaterial({ color: '#20262c' })]);
-        m.scale.setScalar(1.45);
-        m.castShadow = true;
+        const m = this.makePaddle(color);
         this.far.add(m);
         m.userData.s = i ? -1 : 1;
         return m;
