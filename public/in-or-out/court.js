@@ -19,10 +19,10 @@ const LAMPS = [[-19, 13, 21], [19, 13, 21], [-19, -13, 21], [19, -13, 21]];
 const EVENING = [
   { u: 0.0, elev: 31, az: 304, sun: '#fff0d2', sunI: 3.1, top: '#5d97c2', mid: '#a9c9d6', low: '#e9e6d2', hemiS: '#c4dbea', hemiG: '#b98f7c', hemiI: 1.25, lamps: 0, exp: 1.0 },
   { u: 0.34, elev: 17, az: 296, sun: '#ffdba4', sunI: 3.2, top: '#5b8fbb', mid: '#b5c8cb', low: '#f8dfb0', hemiS: '#bcd0e2', hemiG: '#bb8d74', hemiI: 1.12, lamps: 0, exp: 1.03 },
-  { u: 0.6, elev: 7.5, az: 288, sun: '#ffab66', sunI: 2.9, top: '#4f6fa6', mid: '#cfa7a6', low: '#ffbd80', hemiS: '#a8b0d2', hemiG: '#a8776a', hemiI: 1.0, lamps: 0.0, exp: 1.08 },
-  { u: 0.76, elev: 3.2, az: 284, sun: '#ff7e4e', sunI: 1.5, top: '#3f4f8e', mid: '#b57e9c', low: '#ff9a6b', hemiS: '#8f93c4', hemiG: '#7c5a63', hemiI: 0.95, lamps: 0.3, exp: 1.14 },
-  { u: 0.88, elev: 1.0, az: 281, sun: '#e8704f', sunI: 0.25, top: '#27336b', mid: '#7d5c8c', low: '#ee8468', hemiS: '#6470b0', hemiG: '#4a3d55', hemiI: 0.66, lamps: 0.75, exp: 1.18 },
-  { u: 1.0, elev: 1.0, az: 279, sun: '#c86a5a', sunI: 0.0, top: '#0f1737', mid: '#33305e', low: '#8a5568', hemiS: '#3f4a8c', hemiG: '#2c2740', hemiI: 0.46, lamps: 1.0, exp: 1.18 },
+  { u: 0.6, elev: 7.5, az: 288, sun: '#ffab66', sunI: 2.9, top: '#4f6fa6', mid: '#cfa7a6', low: '#ffbd80', hemiS: '#a8b0d2', hemiG: '#a8776a', hemiI: 1.15, lamps: 0.0, exp: 1.2 },
+  { u: 0.76, elev: 3.2, az: 284, sun: '#ff7e4e', sunI: 1.5, top: '#3f4f8e', mid: '#b57e9c', low: '#ff9a6b', hemiS: '#8f93c4', hemiG: '#7c5a63', hemiI: 1.2, lamps: 0.5, exp: 1.5 },
+  { u: 0.88, elev: 1.0, az: 281, sun: '#e8704f', sunI: 0.25, top: '#27336b', mid: '#7d5c8c', low: '#ee8468', hemiS: '#6470b0', hemiG: '#4a3d55', hemiI: 0.85, lamps: 0.85, exp: 1.4 },
+  { u: 1.0, elev: 1.0, az: 279, sun: '#c86a5a', sunI: 0.0, top: '#0f1737', mid: '#33305e', low: '#8a5568', hemiS: '#3f4a8c', hemiG: '#2c2740', hemiI: 0.62, lamps: 1.0, exp: 1.42 },
 ];
 
 function eveningAt(u) {
@@ -258,7 +258,7 @@ void main() {
   }
   vec3 col = base * light * RECIPROCAL_PI * 1.05;
   // light glowing through the plastic on the shaded side
-  col += base * vec3(0.9, 1.0, 0.5) * uSunCol * 0.055 * smoothstep(0.35, -0.7, nl);
+  col += base * vec3(0.9, 1.0, 0.5) * uSunCol * 0.055 * (1.0 - smoothstep(-0.7, 0.35, nl));
   vec3 h = normalize(uSunDir + v);
   col += uSunCol * 0.07 * pow(max(0.0, dot(bent, h)), 60.0);
   float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);

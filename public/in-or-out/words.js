@@ -106,12 +106,12 @@ export function insight(t) {
   return '';
 }
 
-const MARK = { right: '🟡', robbed: '🟥', gave: '⬜' };
+// Only right or wrong. Saying which way you were wrong would give your partner the answer.
 export function strip(balls, calls) {
-  return balls.map((b, i) => MARK[calls[i] === b.out ? 'right' : b.out ? 'gave' : 'robbed']).join('');
+  return balls.map((b, i) => (calls[i] === b.out ? '🟡' : '⚪')).join('');
 }
 
 export function shareText(t, balls, calls, eyes, daily, loud = false) {
-  const robbed = t.robbed === 0 ? 'Robbed nobody.' : `Robbed ${count(t.robbed, 'person', 'people')}.`;
-  return `In or out? ${t.right} of ${t.total}${daily ? ' on today’s ten' : ''}\n${strip(balls, calls)}\n${eyes} eyes. ${robbed}${loud ? ' Called them out loud.' : ''}`;
+  const robbed = t.robbed === 0 ? 'Robbed nobody.' : `Robbed them ${times(t.robbed)}.`;
+  return `In or out? I got ${t.right} of ${t.total}${daily ? ' on today’s ten' : ''}.\n${strip(balls, calls)}\n${eyes} eyes. ${robbed}${loud ? ' Called them out loud.' : ''} Your turn.`;
 }

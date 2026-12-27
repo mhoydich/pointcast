@@ -33,7 +33,11 @@ test('every ten is a fair ten', () => {
     const outs = set.filter((b) => b.out).length;
     assert.equal(set.length, 10);
     assert.ok(outs >= 4 && outs <= 6, `${day} has ${outs} out`);
-    assert.notEqual(set[0].out, set[1].out, `${day}: one of the first two is out and one is in`);
+    let run = 1;
+    set.forEach((b, i) => {
+      run = i && b.out === set[i - 1].out ? run + 1 : 1;
+      assert.ok(run <= 3, `${day} has ${run} the same in a row`);
+    });
     assert.equal(set.filter((b) => b.kind === 'serve').length, 1);
     assert.equal(set.filter((b) => b.kind === 'lob').length, 1);
   }
@@ -53,6 +57,11 @@ test('the balls clear the net and land where they’re said to', () => {
   }
 });
 
+test('nobody can guess the second ball from the first', () => {
+  const same = year.filter(([, set]) => set[0].out === set[1].out).length / year.length;
+  assert.ok(same > 0.3 && same < 0.6, `the first two match ${Math.round(same * 100)}% of the time`);
+});
+
 test('the score, and what gets said about it', () => {
   const set = makeSet('2026-12-27');
   const perfect = set.map((b) => b.out);
@@ -68,7 +77,10 @@ test('the score, and what gets said about it', () => {
   assert.equal(quiet.robbed, 0);
   assert.match(endHead(quiet), /^You robbed nobody/);
   assert.equal([...strip(set, perfect)].length, 10);
-  assert.match(shareText(tally(set, perfect), set, perfect, '5.0', true), /^In or out\? 10 of 10 on today’s ten\n🟡{10}\n5\.0 eyes\. Robbed nobody\.$/u);
+  assert.match(shareText(tally(set, perfect), set, perfect, '5.0', true), /^In or out\? I got 10 of 10 on today’s ten\.\n🟡{10}\n5\.0 eyes\. Robbed nobody\. Your turn\.$/u);
+  // What you send says which ones you missed, but not which way, so it can't give anybody the answer.
+  const backwards = set.map((b) => !b.out);
+  assert.equal(new Set([...strip(set, backwards)]).size, 1);
 });
 
 test('every ball gets a sentence a person would say', () => {

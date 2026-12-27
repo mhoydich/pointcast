@@ -39,7 +39,7 @@
     <section id="start" class="start">
       <h1>In or out?</h1>
       <div class="foot">
-        <p id="lead">Ten balls land near your lines. If one’s out, call it. If you say nothing, it’s in.</p>
+        <p id="lead">Ten balls land near your lines. If one’s out, tap Out. If you do nothing, it’s in.</p>
         <button type="button" id="play" class="big">Play today’s ten</button>
         <button type="button" id="loud" class="plain" hidden>Or play out loud, and shout it</button>
         <p id="under" class="small">A new ten every day, the same ten for everybody.</p>
@@ -50,7 +50,7 @@
     <section id="live" class="live" hidden>
       <p id="note" class="note" role="status"></p>
       <button type="button" id="out" class="big call">Out!</button>
-      <p id="hint" class="small">Say nothing and it’s in.</p>
+      <p id="hint" class="small">Not sure? Do nothing, and it’s in.</p>
     </section>
 
     <section id="said" class="said" hidden>
@@ -74,6 +74,7 @@
         <button type="button" id="send" class="big">Send it to your partner</button>
         <button type="button" id="again" class="big quiet">Ten more</button>
         <p id="sent" class="small" role="status"></p>
+        <p id="tomorrow" class="small" hidden>There are ten new ones tomorrow.</p>
         <details>
           <summary>The rules, in three lines</summary>
           <p>The line is good. A ball only has to touch it. The one exception is a serve on the kitchen line, which is out.</p>
@@ -86,6 +87,23 @@
     </section>
   </main>
 
+  <script>
+    // Tapped Play before the court was ready? Remember it, and start as soon as it is.
+    (function () {
+      var play = document.getElementById('play');
+      play.addEventListener('click', function () {
+        if (window.__READY__) return;
+        window.__EARLY__ = true;
+        play.textContent = 'One second…';
+        // A phone only lets sound start inside a tap, and this is the tap.
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && !window.__AC__) { window.__AC__ = new AC(); window.__AC__.resume(); }
+      });
+      setTimeout(function () {
+        if (!window.__READY__) document.getElementById('lead').textContent = 'It’s taking a while to load. If nothing happens, reload the page.';
+      }, 12000);
+    })();
+  </script>
   <script src="/one-point/vendor/office-traits.js"></script>
   <script src="/one-point/vendor/office-noun.js"></script>
   <script type="module" src="./game.js"></script>

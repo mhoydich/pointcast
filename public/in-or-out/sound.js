@@ -92,6 +92,11 @@ export class Park {
     else this.ctx.resume?.();
   }
 
+  /** Something was touched. If a phone call or another app stopped the sound, start it again. */
+  wake() {
+    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume?.()?.catch?.(() => {});
+  }
+
   _out(pan) {
     const c = this.ctx;
     const g = c.createGain();

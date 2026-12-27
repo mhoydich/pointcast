@@ -209,7 +209,7 @@ const ORDERS = [
 ];
 
 /** Which of the ten are out: four, five or six of them, one in the first two, no long runs. */
-function outPattern(random) {
+function outPattern(random, teach) {
   const outs = [4, 5, 5, 6][Math.floor(random() * 4)];
   for (let tries = 0; tries < 400; tries += 1) {
     const p = new Array(10).fill(false);
@@ -227,7 +227,7 @@ function outPattern(random) {
       run = p[i] === p[i - 1] ? run + 1 : 1;
       worst = Math.max(worst, run);
     }
-    if (p[0] !== p[1] && worst <= 3) return p;
+    if (worst <= 3 && (!teach || p[0] !== p[1])) return p; // no pattern anybody could learn
   }
   return [true, false, false, true, false, true, true, false, false, true];
 }
@@ -294,10 +294,10 @@ function makeBall(random, kind, isOut, hard, index) {
 }
 
 /** The ten balls for a seed. Same words in, same ten out, on every phone. */
-export function makeSet(seedText, { hardFrom = 0, hardTo = 1, count = 10 } = {}) {
+export function makeSet(seedText, { hardFrom = 0, hardTo = 1, count = 10, teach = false } = {}) {
   const random = rng(hashSeed(`in-or-out/${seedText}`));
   const order = ORDERS[Math.floor(random() * ORDERS.length)];
-  const outs = outPattern(random);
+  const outs = outPattern(random, teach);
   const balls = [];
   for (let i = 0; i < count; i += 1) {
     const hard = lerp(hardFrom, hardTo, i / Math.max(1, count - 1));
