@@ -949,50 +949,64 @@ function initDuneScene() {
     });
     detailsGroup.add(new THREE.Mesh(birdGeo, birdMat));
 
-    // 2. Half-buried ribbed sun-bleached coastal clam / scallop shell centered inside phone foreground
+    // 2. Half-buried sun-bleached coastal clam shell with fine concentric growth lines following the curve
     const shellTexCanvas = document.createElement('canvas');
-    shellTexCanvas.width = 128;
-    shellTexCanvas.height = 128;
+    shellTexCanvas.width = 256;
+    shellTexCanvas.height = 256;
     const sctx = shellTexCanvas.getContext('2d');
-    const sg = sctx.createRadialGradient(64, 114, 6, 64, 64, 72);
-    sg.addColorStop(0, '#c0ae96');
-    sg.addColorStop(0.35, '#ebe1d0');
-    sg.addColorStop(0.75, '#f8f2e6');
-    sg.addColorStop(1, '#d3c3ab');
+    const sg = sctx.createRadialGradient(128, 228, 12, 128, 136, 178);
+    sg.addColorStop(0.0, '#c7b8a3');
+    sg.addColorStop(0.28, '#e8dfd0');
+    sg.addColorStop(0.68, '#f6f0e4');
+    sg.addColorStop(0.92, '#e6dccb');
+    sg.addColorStop(1.0, '#cfc1ac');
     sctx.fillStyle = sg;
-    sctx.fillRect(0, 0, 128, 128);
-    // Concentric coastal growth rings & fine radiating flutes
-    for (let r = 18; r <= 108; r += 13) {
-      sctx.strokeStyle = 'rgba(138, 116, 94, 0.30)';
-      sctx.lineWidth = 1.8;
+    sctx.fillRect(0, 0, 256, 256);
+
+    // Fine concentric coastal growth lines following the smooth curved shell margin (no crossing net!)
+    const shRng = makeSeededRng(81421);
+    let r = 20;
+    while (r <= 212) {
+      const step = 4.2 + shRng() * 5.2;
+      const major = shRng() > 0.72;
+      // Subtle dark growth ridge + pale sunlit lip right beside it
+      sctx.strokeStyle = major
+        ? `rgba(128, 108, 86, ${(0.24 + shRng() * 0.14).toFixed(3)})`
+        : `rgba(146, 128, 106, ${(0.12 + shRng() * 0.10).toFixed(3)})`;
+      sctx.lineWidth = major ? 1.55 : 0.9;
       sctx.beginPath();
-      sctx.arc(64, 118, r, Math.PI * 1.1, Math.PI * 1.9);
+      sctx.ellipse(128, 232, r * 1.06, r * 0.94, 0, Math.PI * 1.05, Math.PI * 1.95);
       sctx.stroke();
-    }
-    for (let k = -6; k <= 6; k++) {
-      const ang = -Math.PI / 2 + k * 0.14;
-      sctx.strokeStyle = 'rgba(128, 108, 88, 0.28)';
-      sctx.lineWidth = 1.7;
+
+      sctx.strokeStyle = `rgba(255, 251, 242, ${(major ? 0.34 : 0.18).toFixed(3)})`;
+      sctx.lineWidth = major ? 1.0 : 0.65;
       sctx.beginPath();
-      sctx.moveTo(64, 118);
-      sctx.lineTo(64 + Math.cos(ang) * 116, 118 + Math.sin(ang) * 116);
+      sctx.ellipse(128, 232, (r + 1.5) * 1.06, (r + 1.5) * 0.94, 0, Math.PI * 1.05, Math.PI * 1.95);
       sctx.stroke();
+
+      r += step;
     }
     const shellTex = new THREE.CanvasTexture(shellTexCanvas);
     shellTex.colorSpace = THREE.SRGBColorSpace;
 
-    // Sculpted domed fan-ribbed half-shell geometry
-    const shellGeo = new THREE.SphereGeometry(0.062, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.45);
+    // Smooth sculpted domed coastal clam half-shell with planar hinge-aligned UVs so growth rings follow the curve
+    const shellGeo = new THREE.SphereGeometry(0.062, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.45);
     const spAttr = shellGeo.attributes.position;
+    const suvAttr = shellGeo.attributes.uv;
     for (let i = 0; i < spAttr.count; i++) {
-      let x = spAttr.getX(i);
-      let y = spAttr.getY(i);
-      let z = spAttr.getZ(i);
-      const ang = Math.atan2(z, x);
-      const flute = 1.0 + Math.sin(ang * 14) * 0.042;
-      // Fan-taper one end toward the umbo hinge
-      const taper = z < 0 ? 0.68 : 1.04;
-      spAttr.setXYZ(i, x * taper * flute, y * 0.48 * flute, z * 1.12);
+      const x = spAttr.getX(i);
+      const y = spAttr.getY(i);
+      const z = spAttr.getZ(i);
+      // Smooth fan-taper toward the umbo hinge (z < 0) without artificial ribbed grid distortion
+      const taper = z < 0 ? 0.72 : 1.04;
+      const nx = x * taper;
+      const ny = y * 0.48;
+      const nz = z * 1.12;
+      spAttr.setXYZ(i, nx, ny, nz);
+      // Planar top-down UVs mapping umbo hinge (-Z) cleanly to bottom center of texture (u=0.5, v=0.09)
+      const u = Math.max(0.02, Math.min(0.98, 0.5 + nx / 0.145));
+      const v = Math.max(0.02, Math.min(0.98, 0.09 + (nz + 0.066) / 0.148));
+      suvAttr.setXY(i, u, v);
     }
     shellGeo.computeVertexNormals();
     const shellMat = new THREE.MeshLambertMaterial({
@@ -1098,7 +1112,7 @@ function initDuneScene() {
 
   // Botanical assets & living coastal dune flora field
   const plantTextures = createPlantTextures();
-  const floraField = createDuneFloraField(plantTextures, getSandHeight);
+  const floraField = createDuneFloraField(plantTextures, getSandHeight, sandTex);
   scene.add(floraField.group);
 
   // Wind-blown coastal sand grains & sunlit pollen/mist motes
@@ -2093,9 +2107,9 @@ function initDuneScene() {
     }
     syncButterflies();
 
-    floraField.update(visualTime, wind, sim.state.month);
-    stepVisualEffects(rawDt, wind, sim.state.rainIntensity);
     updateAtmosphere(sim.state.month, sim.state.rainIntensity, sim.state.soilMoisture, sunHour);
+    floraField.update(visualTime, wind, sim.state.month, sandMat.color);
+    stepVisualEffects(rawDt, wind, sim.state.rainIntensity);
     updateCamera(rawDt);
     updateHudAndEvents();
 
@@ -2206,9 +2220,9 @@ function initDuneScene() {
       wind.strength = 0.50 + 0.22 * Math.sin(t * 0.95) + 0.10 * Math.cos(t * 2.1);
 
       syncPlants(t, wind);
-      floraField.update(t, wind, 6.55);
-      stepVisualEffects(fixedDt, wind, 0);
       updateAtmosphere(6.55, 0, 0.34);
+      floraField.update(t, wind, 6.55, sandMat.color);
+      stepVisualEffects(fixedDt, wind, 0);
 
       const perchPt = perchLookup(heroPlant.id, heroPerchIdx) || { x: -0.08, y: 0.44, z: 0.78 };
 
@@ -2359,6 +2373,7 @@ function initDuneScene() {
         month: sim.getMonthName(),
         year: sim.state.year,
         sunHour,
+        grassTriangles: floraField.getTriangleCount ? floraField.getTriangleCount() : 0,
         rainIntensity: sim.state.rainIntensity,
         soilMoisture: sim.state.soilMoisture,
         pupaeCount: sim.state.pupaeCount,

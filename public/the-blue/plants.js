@@ -1372,6 +1372,130 @@ function buildSandShadowPuddleTexture() {
 }
 
 // ---------------------------------------------------------------------------
+// Texture 12: Tight Soft Dark Contact Shadow Under Each Dune Grass Tuft (128x128)
+// ---------------------------------------------------------------------------
+
+function buildTuftContactShadowTexture() {
+  const W = 128, H = 128;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('tuft-contact-shadow-v1');
+  const cx = 64, cy = 64;
+
+  const coreG = ctx.createRadialGradient(cx, cy, 3, cx, cy, 54);
+  coreG.addColorStop(0.0, 'rgba(20, 14, 9, 0.74)');
+  coreG.addColorStop(0.32, 'rgba(25, 18, 12, 0.46)');
+  coreG.addColorStop(0.64, 'rgba(32, 23, 15, 0.16)');
+  coreG.addColorStop(1.0, 'rgba(32, 23, 15, 0.0)');
+  ctx.fillStyle = coreG;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + (rng() - 0.5) * 0.4;
+    const dist = 10 + rng() * 12;
+    const r = 14 + rng() * 10;
+    const lx = cx + Math.cos(a) * dist;
+    const ly = cy + Math.sin(a) * dist;
+    const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, r);
+    lg.addColorStop(0.0, 'rgba(22, 16, 10, 0.28)');
+    lg.addColorStop(1.0, 'rgba(22, 16, 10, 0.0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  const mask = ctx.createRadialGradient(cx, cy, 24, cx, cy, 58);
+  mask.addColorStop(0, 'rgba(255,255,255,1)');
+  mask.addColorStop(0.75, 'rgba(255,255,255,0.88)');
+  mask.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  return finalizeTexture(canvas, ctx, { bleed: false });
+}
+
+// ---------------------------------------------------------------------------
+// Texture 13: Curved Wind-Dragged Sand Scratch Arcs Drawn by Drooping Blades (256x256)
+// ---------------------------------------------------------------------------
+
+function buildGrassArcScratchTexture() {
+  const W = 256, H = 256;
+  const { canvas, ctx } = makeCanvas(W, H);
+  const rng = createRng('grass-arc-scratch-v1');
+
+  // Anchor near left-middle (root origin of old drooping blades) so arcs sweep across the right half
+  const ox = 34;
+  const oy = 128;
+
+  const arcs = [
+    { r: 158, a0: -0.52, a1: 0.44, alpha: 0.42, width: 2.6 },
+    { r: 132, a0: -0.36, a1: 0.56, alpha: 0.34, width: 2.1 },
+    { r: 184, a0: -0.24, a1: 0.34, alpha: 0.24, width: 1.7 },
+  ];
+
+  ctx.lineCap = 'round';
+  for (let i = 0; i < arcs.length; i++) {
+    const arc = arcs[i];
+    const steps = 28;
+    for (let s = 0; s < steps; s++) {
+      const u0 = s / steps;
+      const u1 = (s + 1) / steps;
+      const uMid = (u0 + u1) * 0.5;
+      // Smooth taper at both ends where the dragging blade tip lifts off the sand
+      const env = Math.sin(uMid * Math.PI);
+      const envPow = Math.pow(Math.max(0, env), 0.72);
+      const jitterR = (rng() - 0.5) * 1.4;
+      const ang0 = lerp(arc.a0, arc.a1, u0);
+      const ang1 = lerp(arc.a0, arc.a1, u1);
+      const rad = arc.r + jitterR;
+
+      const x0 = ox + Math.cos(ang0) * rad;
+      const y0 = oy + Math.sin(ang0) * rad;
+      const x1 = ox + Math.cos(ang1) * rad;
+      const y1 = oy + Math.sin(ang1) * rad;
+
+      // Cool indented groove in sand
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.strokeStyle = `rgba(92, 74, 52, ${(arc.alpha * envPow).toFixed(3)})`;
+      ctx.lineWidth = arc.width * (0.65 + 0.35 * envPow);
+      ctx.stroke();
+
+      // Delicate sunlit pushed-sand ridge just outside the groove
+      const rx0 = ox + Math.cos(ang0) * (rad + 2.6);
+      const ry0 = oy + Math.sin(ang0) * (rad + 2.6);
+      const rx1 = ox + Math.cos(ang1) * (rad + 2.6);
+      const ry1 = oy + Math.sin(ang1) * (rad + 2.6);
+      ctx.beginPath();
+      ctx.moveTo(rx0, ry0);
+      ctx.lineTo(rx1, ry1);
+      ctx.strokeStyle = `rgba(252, 245, 230, ${(arc.alpha * 0.85 * envPow).toFixed(3)})`;
+      ctx.lineWidth = arc.width * 0.62;
+      ctx.stroke();
+    }
+  }
+
+  // Strict outer border feather so quad boundary is never visible
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  const mask = ctx.createRadialGradient(128, 128, 60, 128, 128, 122);
+  mask.addColorStop(0, 'rgba(255,255,255,1)');
+  mask.addColorStop(0.80, 'rgba(255,255,255,0.92)');
+  mask.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  return finalizeTexture(canvas, ctx, { bleed: false });
+}
+
+// ---------------------------------------------------------------------------
 // Public API 1: createPlantTextures() — cached watercolor texture atlas
 // ---------------------------------------------------------------------------
 
@@ -1392,6 +1516,8 @@ export function createPlantTextures() {
     duneGrassBlade: buildDuneGrassTexture(),
     softScrubWash: buildSoftScrubWashTexture(),
     sandShadowPuddle: buildSandShadowPuddleTexture(),
+    tuftContactShadow: buildTuftContactShadowTexture(),
+    grassArcScratch: buildGrassArcScratchTexture(),
   };
 
   return _cachedTextures;
@@ -2116,55 +2242,411 @@ function buildFascDomeClusterGeometry(radius = 1.0, {
   return merged;
 }
 
-// Graceful sweeping 3-fan arching coastal dune grass tuft (pivot at root y = 0, sunk -0.06m in sand!)
-function buildDuneGrassTuftGeometry() {
-  const parts = [];
-  const fanAngles = [0.0, Math.PI / 3, (2 * Math.PI) / 3];
+// Real 3D tapered individual grass blade strip helper (4 or 5 segments tapering cleanly to a sharp apex!)
+// Writes aBladeParam = (heightFrac, bladePhase, tipLagScale) for GPU vertex-shader bending.
+function appendGrassBladeStrip({
+  positions,
+  normals,
+  colors,
+  bladeParams,
+  indices,
+  rootX,
+  rootY,
+  rootZ,
+  azimuth,
+  length,
+  baseWidth,
+  splay,
+  archOut,
+  droopEnd,
+  segments = 4,
+  twist = 0,
+  colBase,
+  colMid,
+  colTip,
+  bladePhase = 0,
+  tipLagScale = 1.0,
+  maxH = 1.0,
+  tipWidthFrac = 0.0,
+}) {
+  const cosA = Math.cos(azimuth);
+  const sinA = Math.sin(azimuth);
+  const workCol = new THREE.Color();
+  const baseIdx = positions.length / 3;
+  const pointedTip = tipWidthFrac <= 0.001;
 
-  for (let i = 0; i < fanAngles.length; i++) {
-    const p = new THREE.PlaneGeometry(0.86, 0.72, 2, 4);
-    const pos = p.getAttribute('position');
-    for (let k = 0; k < pos.count; k++) {
-      const x = pos.getX(k);
-      const y = Math.max(0, pos.getY(k) + 0.36); // 0..0.72
-      const ny = clamp(y / 0.72, 0, 1);
-      const nx = x / 0.43; // -1..1
-      // Graceful arching coastal fountain curve: bends outward and droops gently near tips
-      const archZ = Math.pow(ny, 1.85) * 0.24 * (i === 1 ? -0.85 : 1.0) - nx * nx * 0.05 * ny;
-      const droopY = y - Math.pow(ny, 2.6) * 0.075 - nx * nx * 0.045 * ny;
-      pos.setXYZ(k, x, droopY, archZ);
+  for (let s = 0; s <= segments; s++) {
+    const u = s / segments;
+    const h = u * maxH;
+    const reach = u * Math.sin(splay) * length + Math.pow(u, 1.95) * archOut * length;
+    const cy = rootY + u * Math.cos(splay) * length - Math.pow(u, 2.45) * droopEnd * length;
+    const cx = rootX + cosA * reach;
+    const cz = rootZ + sinA * reach;
+
+    const widthScale = s === segments
+      ? tipWidthFrac
+      : u < 0.25
+        ? lerp(0.92, 1.0, u / 0.25)
+        : lerp(1.0, tipWidthFrac, Math.pow((u - 0.25) / 0.75, 0.88));
+    const halfW = baseWidth * 0.5 * widthScale;
+
+    const sideAng = azimuth + Math.PI * 0.5 + twist * u;
+    const sx = Math.cos(sideAng);
+    const sz = Math.sin(sideAng);
+
+    const nx = cosA * 0.42;
+    const ny = 0.82;
+    const nz = sinA * 0.42;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+
+    if (u < 0.52) {
+      workCol.copy(colBase).lerp(colMid, u / 0.52);
+    } else {
+      workCol.copy(colMid).lerp(colTip, (u - 0.52) / 0.48);
     }
-    p.rotateY(fanAngles[i]);
-    p.computeVertexNormals();
-    parts.push(p);
+    const rootAO = lerp(0.74, 1.0, smoothstep(0.0, 0.22, u));
+    const r = workCol.r * rootAO;
+    const g = workCol.g * rootAO;
+    const b = workCol.b * rootAO;
+
+    if (s === segments && pointedTip) {
+      positions.push(cx, cy, cz);
+      normals.push(nx / nLen, ny / nLen, nz / nLen);
+      colors.push(r, g, b);
+      bladeParams.push(h, bladePhase, tipLagScale);
+    } else {
+      positions.push(cx - sx * halfW, cy, cz - sz * halfW);
+      normals.push(nx / nLen, ny / nLen, nz / nLen);
+      colors.push(r, g, b);
+      bladeParams.push(h, bladePhase, tipLagScale);
+
+      positions.push(cx + sx * halfW, cy, cz + sz * halfW);
+      normals.push(nx / nLen, ny / nLen, nz / nLen);
+      colors.push(r * 0.94, g * 0.94, b * 0.94);
+      bladeParams.push(h, bladePhase, tipLagScale);
+    }
   }
 
-  const merged = mergeGeometries(parts);
-  for (let i = 0; i < parts.length; i++) parts[i].dispose();
-  return merged;
+  const quadSegs = pointedTip ? segments - 1 : segments;
+  for (let s = 0; s < quadSegs; s++) {
+    const i0 = baseIdx + s * 2;
+    const i1 = i0 + 1;
+    const i2 = i0 + 2;
+    const i3 = i0 + 3;
+    indices.push(i0, i1, i3, i0, i3, i2);
+  }
+  if (pointedTip) {
+    const lastPair = baseIdx + (segments - 1) * 2;
+    const tipIdx = lastPair + 2;
+    indices.push(lastPair, lastPair + 1, tipIdx);
+  }
+
+  const endReach = Math.sin(splay) * length + archOut * length;
+  return {
+    x: rootX + cosA * endReach,
+    y: rootY + Math.cos(splay) * length - droopEnd * length,
+    z: rootZ + sinA * endReach,
+  };
 }
 
-// Tall airy sweeping coastal sea-oats plume tuft
-function buildDuneStalkGeometry() {
-  const parts = [];
-  for (let i = 0; i < 2; i++) {
-    const p = new THREE.PlaneGeometry(0.68, 0.94, 2, 4);
-    const pos = p.getAttribute('position');
-    for (let k = 0; k < pos.count; k++) {
-      const x = pos.getX(k);
-      const y = Math.max(0, pos.getY(k) + 0.47); // 0..0.94
-      const ny = clamp(y / 0.94, 0, 1);
-      const archZ = ny * ny * 0.32 * (i === 0 ? 1.0 : -0.75);
-      const droopY = y - Math.pow(ny, 2.7) * 0.09;
-      pos.setXYZ(k, x, droopY, archZ);
+// Slender layered coastal dune-grass / sea-oat seed head spike welded seamlessly at baseH=0.86..1.00!
+function appendSeedHeadSpike({
+  positions,
+  normals,
+  colors,
+  bladeParams,
+  indices,
+  tipX,
+  tipY,
+  tipZ,
+  azimuth,
+  splay,
+  archOut,
+  droopEnd,
+  spikeLen,
+  bladePhase,
+  tipLagScale,
+  baseH = 0.86,
+}) {
+  const cosA = Math.cos(azimuth);
+  const sinA = Math.sin(azimuth);
+  const tanX = cosA * (Math.sin(splay) + archOut * 1.45);
+  const tanY = Math.cos(splay) - droopEnd * 1.65;
+  const tanZ = sinA * (Math.sin(splay) + archOut * 1.45);
+  const tLen = Math.hypot(tanX, tanY, tanZ) || 1;
+  const dx = tanX / tLen;
+  const dy = tanY / tLen;
+  const dz = tanZ / tLen;
+
+  const sideX = -sinA;
+  const sideZ = cosA;
+  const perpX = dy * sideZ;
+  const perpY = dz * sideX - dx * sideZ;
+  const perpZ = -dy * sideX;
+  const pLen = Math.hypot(perpX, perpY, perpZ) || 1;
+  const px = perpX / pLen;
+  const py = perpY / pLen;
+  const pz = perpZ / pLen;
+
+  const colBot = new THREE.Color(0xc5b58d);
+  const colMid = new THREE.Color(0xdfd3b4);
+  const colTip = new THREE.Color(0xf1e8d4);
+  const tmpC = new THREE.Color();
+
+  // Two crossed narrow tapered plumed spikes welded strictly at h = baseH (zero detachment under wind!)
+  for (let plane = 0; plane < 2; plane++) {
+    const ux = plane === 0 ? sideX : px;
+    const uy = plane === 0 ? 0 : py;
+    const uz = plane === 0 ? sideZ : pz;
+    const startIdx = positions.length / 3;
+    const rings = [
+      { t: 0.00, w: 0.0026, h: baseH },
+      { t: 0.30, w: 0.0084, h: lerp(baseH, 1.0, 0.32) },
+      { t: 0.68, w: 0.0068, h: lerp(baseH, 1.0, 0.68) },
+      { t: 1.00, w: 0.0, h: 1.00 },
+    ];
+    for (let r = 0; r < rings.length; r++) {
+      const rg = rings[r];
+      const cx = tipX + dx * (rg.t * spikeLen);
+      const cy = tipY + dy * (rg.t * spikeLen);
+      const cz = tipZ + dz * (rg.t * spikeLen);
+      if (rg.t < 0.45) tmpC.copy(colBot).lerp(colMid, clamp(rg.t / 0.45, 0, 1));
+      else tmpC.copy(colMid).lerp(colTip, clamp((rg.t - 0.45) / 0.55, 0, 1));
+      if (r === rings.length - 1) {
+        positions.push(cx, cy, cz);
+        normals.push(0, 1, 0);
+        colors.push(tmpC.r, tmpC.g, tmpC.b);
+        bladeParams.push(rg.h, bladePhase, tipLagScale);
+      } else {
+        positions.push(cx - ux * rg.w, cy - uy * rg.w, cz - uz * rg.w);
+        normals.push(0, 1, 0);
+        colors.push(tmpC.r, tmpC.g, tmpC.b);
+        bladeParams.push(rg.h, bladePhase, tipLagScale);
+
+        positions.push(cx + ux * rg.w, cy + uy * rg.w, cz + uz * rg.w);
+        normals.push(0, 1, 0);
+        colors.push(tmpC.r * 0.95, tmpC.g * 0.95, tmpC.b * 0.95);
+        bladeParams.push(rg.h, bladePhase, tipLagScale);
+      }
     }
-    p.rotateY(i === 0 ? 0.12 : 1.48);
-    p.computeVertexNormals();
-    parts.push(p);
+    indices.push(
+      startIdx, startIdx + 1, startIdx + 3, startIdx, startIdx + 3, startIdx + 2,
+      startIdx + 2, startIdx + 3, startIdx + 5, startIdx + 2, startIdx + 5, startIdx + 4,
+      startIdx + 4, startIdx + 5, startIdx + 6
+    );
   }
-  const merged = mergeGeometries(parts);
-  for (let i = 0; i < parts.length; i++) parts[i].dispose();
-  return merged;
+}
+
+// Real-blade coastal dune grass tuft: 32-34 separate tapered 4-segment blades starting from a ~6 cm ring
+// with mixed lengths, dead straw blades, and optional 4 tall slender stalks topped by seed heads!
+function buildRealBladeGrassTuftGeometry({
+  bladeCount = 32,
+  seedStalkCount = 0,
+  seedStr = 'real-blade-tuft-v1',
+} = {}) {
+  const rng = createRng(seedStr);
+  const positions = [];
+  const normals = [];
+  const colors = [];
+  const bladeParams = [];
+  const indices = [];
+
+  // Natural California coastal dune grass palettes (silvery-sage, olive-oat, sun-bleached straw, dead straw)
+  const palettes = [
+    { b: new THREE.Color(0x697458), m: new THREE.Color(0x939d7b), t: new THREE.Color(0xcbc6a6) }, // coastal sage-green
+    { b: new THREE.Color(0x747b5c), m: new THREE.Color(0xa2a684), t: new THREE.Color(0xd7cfb0) }, // pale sea-oat sage
+    { b: new THREE.Color(0x847e62), m: new THREE.Color(0xbdb490), t: new THREE.Color(0xe3d9be) }, // warm bleached oat
+    { b: new THREE.Color(0x7c684b), m: new THREE.Color(0xb8a17a), t: new THREE.Color(0xdac8a4) }, // dead dry straw
+  ];
+
+  const goldenAngle = 2.399963229728653;
+
+  for (let i = 0; i < bladeCount; i++) {
+    const frac = (i + 0.5) / bladeCount;
+    const isDeadStraw = i % 8 === 1 || i % 11 === 4;
+    const isOuter = frac > 0.52;
+    const az = i * goldenAngle + (rng() - 0.5) * 0.42;
+    // Small base ring ~6 cm across (radius 0.006m..0.032m -> diameter ~6.4 cm), rooted cleanly below sand
+    const ringR = lerp(0.006, 0.032, Math.sqrt(frac));
+    const rootX = Math.cos(az) * ringR;
+    const rootZ = Math.sin(az) * ringR;
+    const rootY = -0.022;
+
+    const length = isDeadStraw
+      ? 0.24 + rng() * 0.26
+      : isOuter
+        ? 0.28 + rng() * 0.26
+        : 0.44 + rng() * 0.30;
+    const baseWidth = isDeadStraw
+      ? 0.0082 + rng() * 0.0038
+      : 0.0092 + rng() * 0.0046;
+    const splay = isDeadStraw
+      ? 0.46 + rng() * 0.36
+      : isOuter
+        ? 0.32 + rng() * 0.32
+        : 0.12 + rng() * 0.22;
+    const archOut = isDeadStraw
+      ? 0.32 + rng() * 0.22
+      : 0.18 + rng() * 0.24;
+    const droopEnd = isDeadStraw
+      ? 0.22 + rng() * 0.18
+      : 0.09 + rng() * 0.15;
+
+    const pal = isDeadStraw
+      ? palettes[3]
+      : palettes[Math.floor(rng() * 3)];
+
+    appendGrassBladeStrip({
+      positions,
+      normals,
+      colors,
+      bladeParams,
+      indices,
+      rootX,
+      rootY,
+      rootZ,
+      azimuth: az,
+      length,
+      baseWidth,
+      splay,
+      archOut,
+      droopEnd,
+      segments: 4,
+      twist: (rng() - 0.5) * 0.9,
+      colBase: pal.b,
+      colMid: pal.m,
+      colTip: pal.t,
+      bladePhase: rng(),
+      tipLagScale: 0.78 + (length / 0.74) * 0.55,
+    });
+  }
+
+  // Tall slender flowering stalks (culm stays crisp up to h=0.86!) welded seamlessly into narrow seed-head spikes (h=0.86..1.00)
+  const stalkBase = new THREE.Color(0x757b5b);
+  const stalkMid = new THREE.Color(0xa9a683);
+  const stalkTip = new THREE.Color(0xcfc5a2);
+  for (let s = 0; s < seedStalkCount; s++) {
+    const az = (s / seedStalkCount) * Math.PI * 2 + (rng() - 0.5) * 0.65;
+    const ringR = 0.008 + rng() * 0.014;
+    const length = 0.60 + rng() * 0.18;
+    const splay = 0.09 + rng() * 0.14;
+    const archOut = 0.14 + rng() * 0.14;
+    const droopEnd = 0.06 + rng() * 0.08;
+    const bPhase = rng();
+    const lag = 1.24 + rng() * 0.22;
+
+    const tip = appendGrassBladeStrip({
+      positions,
+      normals,
+      colors,
+      bladeParams,
+      indices,
+      rootX: Math.cos(az) * ringR,
+      rootY: -0.022,
+      rootZ: Math.sin(az) * ringR,
+      azimuth: az,
+      length,
+      baseWidth: 0.0078,
+      splay,
+      archOut,
+      droopEnd,
+      segments: 5,
+      twist: (rng() - 0.5) * 0.35,
+      colBase: stalkBase,
+      colMid: stalkMid,
+      colTip: stalkTip,
+      bladePhase: bPhase,
+      tipLagScale: lag,
+      maxH: 0.86,
+      tipWidthFrac: 0.62,
+    });
+
+    appendSeedHeadSpike({
+      positions,
+      normals,
+      colors,
+      bladeParams,
+      indices,
+      tipX: tip.x,
+      tipY: tip.y,
+      tipZ: tip.z,
+      azimuth: az,
+      splay,
+      archOut,
+      droopEnd,
+      spikeLen: 0.095 + rng() * 0.04,
+      bladePhase: bPhase,
+      tipLagScale: lag,
+      baseH: 0.86,
+    });
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geom.setAttribute('aBladeParam', new THREE.Float32BufferAttribute(bladeParams, 3));
+  geom.setIndex(indices);
+  return geom;
+}
+
+// Low gentle asymmetric windward sand hummock piled softly against each dune grass clump (24 tris)
+// Softly blended upward normals + buried rim melt seamlessly into dune sand with zero pillow seam!
+function buildWindwardSandMoundGeometry() {
+  const segs = 8;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  // Gentle windward drift crest (~2.8 cm) shifted subtly toward -X (windward side)
+  positions.push(-0.036, 0.028, 0.0);
+  uvs.push(0.5, 0.5);
+
+  const rings = [
+    { rX: 0.135, rZ: 0.115, offX: -0.018, y: 0.012 },
+    { rX: 0.275, rZ: 0.235, offX: 0.018, y: -0.024 },
+  ];
+
+  for (let r = 0; r < rings.length; r++) {
+    const rg = rings[r];
+    for (let s = 0; s < segs; s++) {
+      const a = (s / segs) * Math.PI * 2;
+      const x = rg.offX + Math.cos(a) * rg.rX;
+      const z = Math.sin(a) * rg.rZ;
+      positions.push(x, rg.y, z);
+      uvs.push(0.5 + x * 0.22, 0.5 + z * 0.22);
+    }
+  }
+
+  for (let s = 0; s < segs; s++) {
+    const next = (s + 1) % segs;
+    indices.push(0, 1 + next, 1 + s);
+  }
+  for (let s = 0; s < segs; s++) {
+    const next = (s + 1) % segs;
+    const i0 = 1 + s;
+    const i1 = 1 + next;
+    const o0 = 1 + segs + s;
+    const o1 = 1 + segs + next;
+    indices.push(i0, i1, o1, i0, o1, o0);
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  // Blend normals 58% toward straight up so the mound integrates smoothly into the sloped dune sand
+  const nAttr = geom.attributes.normal;
+  for (let i = 0; i < nAttr.count; i++) {
+    const nx = nAttr.getX(i) * 0.42;
+    const ny = nAttr.getY(i) * 0.42 + 0.58;
+    const nz = nAttr.getZ(i) * 0.42;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nAttr.setXYZ(i, nx / l, ny / l, nz / l);
+  }
+  nAttr.needsUpdate = true;
+  return geom;
 }
 
 function getSharedGeometries() {
@@ -2242,8 +2724,17 @@ function getSharedGeometries() {
       seedStr: 'fasc-rust-3d',
     }),
     eggCap: buildCuppedCardGeometry(1.16, 1.16, 0.14, 0.10, false),
-    grassTuft: buildDuneGrassTuftGeometry(),
-    duneStalk: buildDuneStalkGeometry(),
+    grassTuft: buildRealBladeGrassTuftGeometry({
+      bladeCount: 32,
+      seedStalkCount: 0,
+      seedStr: 'real-blade-std-v1',
+    }),
+    duneStalk: buildRealBladeGrassTuftGeometry({
+      bladeCount: 34,
+      seedStalkCount: 4,
+      seedStr: 'real-blade-seed-v1',
+    }),
+    windwardSandMound: buildWindwardSandMoundGeometry(),
     scrubWash: new THREE.PlaneGeometry(1, 0.52, 1, 1),
     shadowDisc,
   };
@@ -3002,56 +3493,135 @@ export function createBuckwheatPlant({
 }
 
 // ---------------------------------------------------------------------------
-// Public API 3: createDuneFloraField(textures, getSandHeight)
-// ~150 wind-swept arching coastal dune grass tufts & sea-oats + ultra-soft
-// misty distant coastal scrub washes melting naturally into the morning horizon.
+// Public API 3: createDuneFloraField(textures, getSandHeight, sandTex)
+// Instanced real-blade coastal dune grass (~39,000 tris total, < 60k budget):
+// - 32-34 separate tapered 4-segment blades per tuft rooted in a ~6 cm ring
+// - Tall tufts with 4 slender 5-segment stalks topped by seed-head spikes
+// - GPU vertex-shader wind driven by one time uniform uTime: roots never move,
+//   bend grows with h^2, tips lag softly, and neighbors ripple sequentially
+// - Windward sand mound + terrain-conformed dark contact shadow at every base
+// - Old straw blades lying on the sand beside wind-dragged curved scratch arcs
+// - Soft atmospheric fade in coastal mist + distant misty coastal scrub washes
 // ---------------------------------------------------------------------------
 
-export function createDuneFloraField(textures = null, getSandHeight = null) {
+function createWindBladeMaterial(windUniforms, emissiveHex = 0x2a271f, emissiveIntensity = 0.28) {
+  const mat = new THREE.MeshLambertMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    fog: true,
+    emissive: emissiveHex,
+    emissiveIntensity,
+  });
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = windUniforms.uTime;
+    shader.uniforms.uWindDir = windUniforms.uWindDir;
+    shader.uniforms.uWindStrength = windUniforms.uWindStrength;
+    shader.uniforms.uWindGust = windUniforms.uWindGust;
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>
+      attribute vec3 aBladeParam;
+      uniform float uTime;
+      uniform vec2 uWindDir;
+      uniform float uWindStrength;
+      uniform float uWindGust;`
+    );
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      {
+        float h = clamp(aBladeParam.x, 0.0, 1.0);
+        if (h > 0.0001) {
+          #ifdef USE_INSTANCING
+            vec3 worldRoot = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+            vec2 colX = vec2(instanceMatrix[0][0], instanceMatrix[0][2]);
+            vec2 colZ = vec2(instanceMatrix[2][0], instanceMatrix[2][2]);
+            float invSX = 1.0 / max(0.0001, length(colX));
+            float invSZ = 1.0 / max(0.0001, length(colZ));
+            vec2 axisX = colX * invSX;
+            vec2 axisZ = colZ * invSZ;
+            vec2 localWind = vec2(dot(uWindDir, axisX), dot(uWindDir, axisZ));
+          #else
+            vec3 worldRoot = (modelMatrix * vec4(position, 1.0)).xyz;
+            vec2 localWind = uWindDir;
+          #endif
+          vec2 localCross = vec2(-localWind.y, localWind.x);
+
+          // Traveling gust along wind axis so neighbors lean sequentially one after another
+          float travel = dot(worldRoot.xz, uWindDir);
+          // Tips lag slightly behind lower stem segments
+          float tipLag = h * 0.62 * aBladeParam.z;
+          float bladeJitter = aBladeParam.y * 6.2831853;
+
+          float mainWave = sin(uTime * 1.85 - travel * 0.52 - tipLag + aBladeParam.y * 1.15);
+          float gustFront = (0.5 + 0.5 * sin(uTime * 0.72 - travel * 0.22 - tipLag * 0.55)) * uWindGust;
+          float tipFlutter = sin(uTime * 3.65 - travel * 0.95 - tipLag * 1.55 + bladeJitter) * 0.22;
+
+          float push = uWindStrength * 0.26
+            + gustFront * 0.30
+            + (mainWave * 0.78 + tipFlutter) * (0.065 + uWindStrength * 0.145 + uWindGust * 0.12);
+          float crossSway = sin(uTime * 2.15 - travel * 0.44 - tipLag * 0.85 + bladeJitter)
+            * (0.018 + uWindStrength * 0.036);
+
+          // Bend grows with square of blade height; roots (h = 0) never move
+          float bend = h * h;
+          vec2 dispXZ = localWind * (push * bend) + localCross * (crossSway * bend);
+          transformed.xz += dispXZ;
+          // Arc-length droop keeps bending tips curving naturally downward
+          float horizSq = dot(dispXZ, dispXZ);
+          transformed.y -= min(h * 0.24, horizSq * 0.72);
+        }
+      }`
+    );
+  };
+
+  mat.customProgramCacheKey = () => `dune-grass-blade-wind-v1-${emissiveHex}`;
+  return mat;
+}
+
+export function createDuneFloraField(textures = null, getSandHeight = null, sandTex = null) {
   const tex = textures || createPlantTextures();
   const geos = getSharedGeometries();
   const sandYAt = typeof getSandHeight === 'function' ? getSandHeight : () => 0;
-  const rng = createRng('el-segundo-dune-flora-v2');
+  const rng = createRng('el-segundo-dune-flora-v3');
 
   const group = new THREE.Group();
   group.name = 'CoastalDuneFloraField';
 
-  // Airy sun-bleached coastal straw & misty sage grass materials (matte & luminous in morning mist)
-  const grassMat = new THREE.MeshLambertMaterial({
-    map: tex.duneGrassBlade,
-    alphaTest: 0.20,
-    side: THREE.DoubleSide,
-    emissive: 0x333027,
-    emissiveIntensity: 0.30,
-  });
+  const windUniforms = {
+    uTime: { value: 0 },
+    uWindDir: { value: new THREE.Vector2(0.896, 0.444) },
+    uWindStrength: { value: 0.35 },
+    uWindGust: { value: 0.15 },
+  };
 
-  const stalkMat = new THREE.MeshLambertMaterial({
-    map: tex.duneGrassBlade,
-    alphaTest: 0.20,
-    side: THREE.DoubleSide,
-    emissive: 0x373227,
-    emissiveIntensity: 0.32,
-  });
+  const grassMat = createWindBladeMaterial(windUniforms, 0x2a281f, 0.26);
+  const stalkMat = createWindBladeMaterial(windUniforms, 0x2f2b21, 0.28);
+  const fallenBladeMat = createWindBladeMaterial(windUniforms, 0x2d2418, 0.22);
 
   const driftCenters = [
     // Left flank drifts
-    { x: -4.2, z: 1.8, spread: 1.6 },
+    { x: -4.2, z: 1.6, spread: 1.6 },
     { x: -5.8, z: -0.6, spread: 2.2 },
     { x: -4.6, z: -3.4, spread: 2.0 },
     { x: -8.2, z: -2.5, spread: 2.8 },
     { x: -7.4, z: -6.2, spread: 2.8 },
-    { x: -3.6, z: 3.6, spread: 1.3 },
+    { x: -3.6, z: 3.4, spread: 1.3 },
     // Right flank drifts
-    { x: 4.3, z: 1.6, spread: 1.6 },
+    { x: 4.3, z: 1.5, spread: 1.6 },
     { x: 5.9, z: -0.9, spread: 2.2 },
     { x: 4.8, z: -3.6, spread: 2.0 },
     { x: 8.4, z: -2.8, spread: 2.8 },
     { x: 7.2, z: -6.4, spread: 2.8 },
-    { x: 3.7, z: 3.5, spread: 1.3 },
+    { x: 3.7, z: 3.4, spread: 1.3 },
     // Mid-ground sweeping dune crest behind planting beds
-    { x: -1.8, z: -4.2, spread: 1.9 },
-    { x: 1.9, z: -4.4, spread: 1.9 },
-    { x: 0.0, z: -6.6, spread: 2.6 },
+    { x: -1.8, z: -4.1, spread: 1.9 },
+    { x: 1.9, z: -4.3, spread: 1.9 },
+    { x: 0.0, z: -6.5, spread: 2.6 },
     { x: -3.2, z: -7.8, spread: 2.5 },
     { x: 3.4, z: -8.0, spread: 2.5 },
     { x: 0.2, z: -9.8, spread: 3.0 },
@@ -3070,17 +3640,26 @@ export function createDuneFloraField(textures = null, getSandHeight = null) {
     return { x: (rng() > 0.5 ? 1 : -1) * (4.0 + rng() * 4.0), z: -3.5 - rng() * 5.0 };
   }
 
-  const tuftCount = 116;
+  // Hero foreground-crest clumps framing the view right behind the planting bed on 393x760 phones
+  const heroStdAnchors = [
+    { x: -1.04, z: -2.52, sx: 0.92, sy: 0.90 },
+    { x: 0.84, z: -2.64, sx: 0.88, sy: 0.86 },
+  ];
+  const heroSeedAnchors = [
+    { x: -0.22, z: -3.15, sx: 1.02, sy: 1.06 },
+    { x: 1.56, z: -2.35, sx: 0.96, sy: 1.00 },
+  ];
+
+  const tuftCount = 96;
+  const stalkCount = 34;
+  const totalTufts = tuftCount + stalkCount;
+
   const tuftMesh = new THREE.InstancedMesh(geos.grassTuft, grassMat, tuftCount);
   tuftMesh.frustumCulled = false;
-  const tuftData = [];
 
-  const stalkCount = 36;
   const stalkMesh = new THREE.InstancedMesh(geos.duneStalk, stalkMat, stalkCount);
   stalkMesh.frustumCulled = false;
-  const stalkData = [];
 
-  // Pale sun-bleached coastal straw & misty sage per-tuft variation
   const instPalette = [
     new THREE.Color(0xf8f3e4), // sunlit bleached straw
     new THREE.Color(0xefe9d6), // warm coastal oat
@@ -3090,73 +3669,298 @@ export function createDuneFloraField(textures = null, getSandHeight = null) {
   ];
 
   const dummyObj = new THREE.Object3D();
+  const allTuftBases = [];
 
   for (let i = 0; i < tuftCount; i++) {
-    const pt = sampleDriftPoint(2.8, 2.4);
-    // Sink every tuft's root cleanly 0.06m into the sand so no flat cut-off base ever floats!
-    const y = sandYAt(pt.x, pt.z) - 0.06;
-    const dist = Math.hypot(pt.x, pt.z);
-    const scaleBase = (0.58 + rng() * 0.68) * lerp(0.80, 1.18, clamp((dist - 3) / 9, 0, 1));
-    const scaleY = scaleBase * (0.68 + rng() * 0.62);
+    let pt, scaleBase, scaleY;
+    if (i < heroStdAnchors.length) {
+      const h = heroStdAnchors[i];
+      pt = { x: h.x, z: h.z };
+      scaleBase = h.sx;
+      scaleY = h.sy;
+    } else {
+      pt = sampleDriftPoint(2.75, 2.35);
+      const dist = Math.hypot(pt.x, pt.z);
+      scaleBase = (0.72 + rng() * 0.56) * lerp(0.84, 1.15, clamp((dist - 3) / 9, 0, 1));
+      scaleY = scaleBase * (0.76 + rng() * 0.48);
+    }
+    const groundY = sandYAt(pt.x, pt.z);
     const rotY = rng() * Math.PI * 2;
 
-    tuftData.push({
-      x: pt.x,
-      y,
-      z: pt.z,
-      sx: scaleBase,
-      sy: scaleY,
-      rotY,
-      // Natural persistent ocean-breeze lean + slight organic individuality
-      baseLean: 0.08 + rng() * 0.16,
-      leanJitter: (rng() - 0.5) * 0.12,
-      phase: rng() * Math.PI * 2,
-      flex: 0.78 + rng() * 0.58,
-    });
-
-    dummyObj.position.set(pt.x, y, pt.z);
+    dummyObj.position.set(pt.x, groundY, pt.z);
     dummyObj.rotation.set(0, rotY, 0);
     dummyObj.scale.set(scaleBase, scaleY, scaleBase);
     dummyObj.updateMatrix();
     tuftMesh.setMatrixAt(i, dummyObj.matrix);
     tuftMesh.setColorAt(i, instPalette[Math.floor(rng() * instPalette.length)]);
+
+    allTuftBases.push({ x: pt.x, y: groundY, z: pt.z, sx: scaleBase, sy: scaleY, rotY, isTall: false });
   }
   tuftMesh.instanceMatrix.needsUpdate = true;
   if (tuftMesh.instanceColor) tuftMesh.instanceColor.needsUpdate = true;
   group.add(tuftMesh);
 
   for (let i = 0; i < stalkCount; i++) {
-    const pt = sampleDriftPoint(3.1, 2.7);
-    const y = sandYAt(pt.x, pt.z) - 0.06;
-    const sx = 0.62 + rng() * 0.56;
-    const sy = 0.72 + rng() * 0.66;
+    let pt, sx, sy;
+    if (i < heroSeedAnchors.length) {
+      const h = heroSeedAnchors[i];
+      pt = { x: h.x, z: h.z };
+      sx = h.sx;
+      sy = h.sy;
+    } else {
+      pt = sampleDriftPoint(2.95, 2.55);
+      sx = 0.78 + rng() * 0.48;
+      sy = 0.88 + rng() * 0.52;
+    }
+    const groundY = sandYAt(pt.x, pt.z);
     const rotY = rng() * Math.PI * 2;
 
-    stalkData.push({
-      x: pt.x,
-      y,
-      z: pt.z,
-      sx,
-      sy,
-      rotY,
-      baseLean: 0.12 + rng() * 0.18,
-      leanJitter: (rng() - 0.5) * 0.14,
-      phase: rng() * Math.PI * 2,
-      flex: 1.08 + rng() * 0.56,
-    });
-
-    dummyObj.position.set(pt.x, y, pt.z);
+    dummyObj.position.set(pt.x, groundY, pt.z);
     dummyObj.rotation.set(0, rotY, 0);
     dummyObj.scale.set(sx, sy, sx);
     dummyObj.updateMatrix();
     stalkMesh.setMatrixAt(i, dummyObj.matrix);
     stalkMesh.setColorAt(i, instPalette[Math.floor(rng() * instPalette.length)]);
+
+    allTuftBases.push({ x: pt.x, y: groundY, z: pt.z, sx, sy, rotY, isTall: true });
   }
   stalkMesh.instanceMatrix.needsUpdate = true;
   if (stalkMesh.instanceColor) stalkMesh.instanceColor.needsUpdate = true;
   group.add(stalkMesh);
 
-  // 2. Ultra-Soft Misty Background Coastal Scrub Washes (melting into morning horizon)
+  // -------------------------------------------------------------------------
+  // 2. Windward Sand Mounds (instanced, synced to dune sand material/lighting!)
+  // -------------------------------------------------------------------------
+  const moundMat = new THREE.MeshLambertMaterial({
+    map: sandTex || null,
+    color: new THREE.Color('#f4ede0'),
+    fog: true,
+  });
+  const moundMesh = new THREE.InstancedMesh(geos.windwardSandMound, moundMat, totalTufts);
+  moundMesh.frustumCulled = false;
+  // Prevailing onshore breeze azimuth (~0.46 rad: WSW -> ENE) so mound piles against windward side
+  const prevailingWindYaw = -0.46;
+  for (let i = 0; i < allTuftBases.length; i++) {
+    const tb = allTuftBases[i];
+    const mScale = tb.sx * (0.95 + rng() * 0.32);
+    const mHeight = tb.sx * (0.85 + rng() * 0.35);
+    dummyObj.position.set(tb.x, tb.y, tb.z);
+    dummyObj.rotation.set(0, prevailingWindYaw + (rng() - 0.5) * 0.24, 0);
+    dummyObj.scale.set(mScale, mHeight, mScale);
+    dummyObj.updateMatrix();
+    moundMesh.setMatrixAt(i, dummyObj.matrix);
+  }
+  moundMesh.instanceMatrix.needsUpdate = true;
+  group.add(moundMesh);
+
+  // -------------------------------------------------------------------------
+  // 3. Terrain-Conformed Dark Contact Shadows Under Every Tuft (1 static mesh)
+  // -------------------------------------------------------------------------
+  const shadowPositions = [];
+  const shadowUvs = [];
+  const shadowIndices = [];
+  const shSegs = 3; // 3x3 quads = 18 tris per tuft -> 2,340 tris total
+
+  for (let i = 0; i < allTuftBases.length; i++) {
+    const tb = allTuftBases[i];
+    const halfSpan = 0.25 * tb.sx;
+    const baseV = shadowPositions.length / 3;
+    const shOffX = 0.03 * tb.sx; // slightly leeward of windward mound
+    const shOffZ = 0.015 * tb.sx;
+
+    for (let iz = 0; iz <= shSegs; iz++) {
+      const v = iz / shSegs;
+      for (let ix = 0; ix <= shSegs; ix++) {
+        const u = ix / shSegs;
+        const wx = tb.x + shOffX + (u - 0.5) * 2 * halfSpan;
+        const wz = tb.z + shOffZ + (v - 0.5) * 2 * halfSpan;
+        // Rise gently over the inner mound core while hugging the dune outside
+        const dCenter = Math.hypot(wx - tb.x, wz - tb.z);
+        const moundLift = Math.max(0, 1 - dCenter / (0.16 * tb.sx)) * 0.022 * tb.sx;
+        const wy = sandYAt(wx, wz) + moundLift + 0.005;
+        shadowPositions.push(wx, wy, wz);
+        shadowUvs.push(u, v);
+      }
+    }
+
+    const row = shSegs + 1;
+    for (let iz = 0; iz < shSegs; iz++) {
+      for (let ix = 0; ix < shSegs; ix++) {
+        const a = baseV + iz * row + ix;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        shadowIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+  const tuftShadowGeo = new THREE.BufferGeometry();
+  tuftShadowGeo.setAttribute('position', new THREE.Float32BufferAttribute(shadowPositions, 3));
+  tuftShadowGeo.setAttribute('uv', new THREE.Float32BufferAttribute(shadowUvs, 2));
+  tuftShadowGeo.setIndex(shadowIndices);
+  const tuftShadowMat = new THREE.MeshBasicMaterial({
+    map: tex.tuftContactShadow || createPlantTextures().tuftContactShadow,
+    transparent: true,
+    opacity: 0.84,
+    fog: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const tuftShadowMesh = new THREE.Mesh(tuftShadowGeo, tuftShadowMat);
+  tuftShadowMesh.renderOrder = -1;
+  group.add(tuftShadowMesh);
+
+  // -------------------------------------------------------------------------
+  // 4. Wind-Dragged Curved Sand Scratch Arcs + Old Dead Straw Blades on Sand
+  //    Placed on the 28 nearest visible foreground/midground grass clumps!
+  // -------------------------------------------------------------------------
+  const arcCandidates = allTuftBases
+    .filter((tb) => tb.z > -5.8 && Math.abs(tb.x) < 4.8)
+    .sort((a, b) => Math.hypot(a.x * 0.75, a.z - 0.5) - Math.hypot(b.x * 0.75, b.z - 0.5))
+    .slice(0, 28);
+
+  const arcPositions = [];
+  const arcUvs = [];
+  const arcIndices = [];
+  const arcSegs = 4; // 4x4 quads = 32 tris per arc -> <= 896 tris total
+
+  const fallenPos = [];
+  const fallenNorm = [];
+  const fallenCol = [];
+  const fallenParam = [];
+  const fallenIdx = [];
+  const oldColBase = new THREE.Color(0x6e593d);
+  const oldColMid = new THREE.Color(0xb09972);
+  const oldColTip = new THREE.Color(0xd7c7a4);
+  const tmpOldCol = new THREE.Color();
+
+  for (let i = 0; i < arcCandidates.length; i++) {
+    const tb = arcCandidates[i];
+    // Orient arcs along the leeward/flank side where wind drags old drooping tips across open sand
+    const arcYaw = 0.46 + (rng() - 0.5) * 1.15;
+    const cosA = Math.cos(arcYaw);
+    const sinA = Math.sin(arcYaw);
+    const patchSize = (0.60 + rng() * 0.18) * clamp(tb.sx, 0.82, 1.25);
+
+    // Anchor local (u=0.133, v=0.5) right at the tuft root so arcs sweep cleanly outward
+    const baseV = arcPositions.length / 3;
+    for (let iz = 0; iz <= arcSegs; iz++) {
+      const v = iz / arcSegs;
+      for (let ix = 0; ix <= arcSegs; ix++) {
+        const u = ix / arcSegs;
+        const lx = (u - 0.133) * patchSize;
+        const lz = (v - 0.5) * patchSize;
+        const wx = tb.x + lx * cosA - lz * sinA;
+        const wz = tb.z + lx * sinA + lz * cosA;
+        const wy = sandYAt(wx, wz) + 0.005;
+        arcPositions.push(wx, wy, wz);
+        arcUvs.push(u, v);
+      }
+    }
+    const row = arcSegs + 1;
+    for (let iz = 0; iz < arcSegs; iz++) {
+      for (let ix = 0; ix < arcSegs; ix++) {
+        const a = baseV + iz * row + ix;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        arcIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // 2 to 3 old dead straw blades lying flat along the sand with tips resting right on the drawn arcs!
+    const fallenCount = i < 12 ? 3 : 2;
+    const arcRadii = [0.62 * patchSize, 0.52 * patchSize, 0.71 * patchSize];
+    for (let f = 0; f < fallenCount; f++) {
+      const bladeLen = arcRadii[f % arcRadii.length] * (0.94 + rng() * 0.10);
+      const sweepOffset = (f === 0 ? -0.18 : f === 1 ? 0.22 : 0.02) + (rng() - 0.5) * 0.24;
+      const bYaw = arcYaw + sweepOffset;
+      const bCos = Math.cos(bYaw);
+      const bSin = Math.sin(bYaw);
+      const sideX = -bSin;
+      const sideZ = bCos;
+      const baseW = 0.0115 + rng() * 0.0042;
+      const segs = 4;
+      const bStart = fallenPos.length / 3;
+      const bPhase = rng();
+
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        // Slight organic bow along sand surface
+        const bow = Math.sin(t * Math.PI) * 0.028 * (f % 2 === 0 ? 1 : -1);
+        const dist = t * bladeLen;
+        const wx = tb.x + bCos * dist + sideX * bow;
+        const wz = tb.z + bSin * dist + sideZ * bow;
+        // Arches gently off the root mound, then lies flush along the sand with tip grazing the arc!
+        const lift = Math.sin(t * Math.PI) * 0.014 * (1 - t * 0.55) + 0.007;
+        const wy = sandYAt(wx, wz) + lift;
+        const wScale = s === segs ? 0.0 : Math.pow(1 - t * 0.85, 0.85);
+        const hw = baseW * 0.5 * wScale;
+
+        if (t < 0.5) tmpOldCol.copy(oldColBase).lerp(oldColMid, t * 2);
+        else tmpOldCol.copy(oldColMid).lerp(oldColTip, (t - 0.5) * 2);
+
+        // Gentle tip wiggle along the sand scratch (0 at root -> 0.24 at tip)
+        const windH = t * 0.24;
+        if (s === segs) {
+          fallenPos.push(wx, wy, wz);
+          fallenNorm.push(0, 1, 0);
+          fallenCol.push(tmpOldCol.r, tmpOldCol.g, tmpOldCol.b);
+          fallenParam.push(windH, bPhase, 0.9);
+        } else {
+          fallenPos.push(wx - sideX * hw, wy, wz - sideZ * hw);
+          fallenNorm.push(0, 1, 0);
+          fallenCol.push(tmpOldCol.r, tmpOldCol.g, tmpOldCol.b);
+          fallenParam.push(windH, bPhase, 0.9);
+
+          fallenPos.push(wx + sideX * hw, wy, wz + sideZ * hw);
+          fallenNorm.push(0, 1, 0);
+          fallenCol.push(tmpOldCol.r * 0.94, tmpOldCol.g * 0.94, tmpOldCol.b * 0.94);
+          fallenParam.push(windH, bPhase, 0.9);
+        }
+      }
+
+      for (let s = 0; s < segs - 1; s++) {
+        const i0 = bStart + s * 2;
+        fallenIdx.push(i0, i0 + 1, i0 + 3, i0, i0 + 3, i0 + 2);
+      }
+      const lp = bStart + (segs - 1) * 2;
+      fallenIdx.push(lp, lp + 1, lp + 2);
+    }
+  }
+
+  const arcGeo = new THREE.BufferGeometry();
+  arcGeo.setAttribute('position', new THREE.Float32BufferAttribute(arcPositions, 3));
+  arcGeo.setAttribute('uv', new THREE.Float32BufferAttribute(arcUvs, 2));
+  arcGeo.setIndex(arcIndices);
+  const arcMat = new THREE.MeshBasicMaterial({
+    map: tex.grassArcScratch || createPlantTextures().grassArcScratch,
+    transparent: true,
+    opacity: 0.90,
+    fog: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+  arcMesh.renderOrder = -1;
+  group.add(arcMesh);
+
+  const fallenGeo = new THREE.BufferGeometry();
+  fallenGeo.setAttribute('position', new THREE.Float32BufferAttribute(fallenPos, 3));
+  fallenGeo.setAttribute('normal', new THREE.Float32BufferAttribute(fallenNorm, 3));
+  fallenGeo.setAttribute('color', new THREE.Float32BufferAttribute(fallenCol, 3));
+  fallenGeo.setAttribute('aBladeParam', new THREE.Float32BufferAttribute(fallenParam, 3));
+  fallenGeo.setIndex(fallenIdx);
+  const fallenMesh = new THREE.Mesh(fallenGeo, fallenBladeMat);
+  group.add(fallenMesh);
+
+  // -------------------------------------------------------------------------
+  // 5. Ultra-Soft Misty Background Coastal Scrub Washes (melting into mist)
+  // -------------------------------------------------------------------------
   const scrubBands = [
     { count: 14, rMin: 9.4, rMax: 15.0, angleMin: -Math.PI * 0.88, angleMax: Math.PI * 0.88, scaleMin: 2.8, scaleMax: 4.8, opacity: 0.42, tint: 0xeae7dd },
     { count: 12, rMin: 15.2, rMax: 23.5, angleMin: -Math.PI * 0.78, angleMax: Math.PI * 0.78, scaleMin: 5.0, scaleMax: 8.8, opacity: 0.24, tint: 0xe6e4dc },
@@ -3207,67 +4011,35 @@ export function createDuneFloraField(textures = null, getSandHeight = null) {
 
   // Soft sun-bleached straw & misty coastal sage seasonal cycle
   const seasonColors = [
-    new THREE.Color(0xd7ddd1), // Winter: misty marine sage-straw
+    new THREE.Color(0xdbe0d4), // Winter: misty marine sage-straw
     new THREE.Color(0xedf0df), // Spring: pale luminous coastal sage
     new THREE.Color(0xf6efe0), // Summer: sun-bleached coastal straw & sage
     new THREE.Color(0xece0c8), // Autumn: warm bleached dune oat straw
   ];
   const seasonTint = new THREE.Color();
   const scrubWarm = new THREE.Color(0xede6d9);
-  const workQuat = new THREE.Quaternion();
-  const yawQuat = new THREE.Quaternion();
-  const tiltQuat = new THREE.Quaternion();
-  const crossQuat = new THREE.Quaternion();
-  const yAxis = new THREE.Vector3(0, 1, 0);
-  const tiltAxis = new THREE.Vector3(1, 0, 0);
-  const crossAxis = new THREE.Vector3(0, 0, 1);
-  const workPos = new THREE.Vector3();
-  const workScale = new THREE.Vector3();
-  const workMat = new THREE.Matrix4();
 
-  function updateInstancedLayer(mesh, dataArr, time, strength, dirX, dirZ, gust, ampScale) {
-    const len = Math.hypot(dirX, dirZ) || 1;
-    const ndx = dirX / len;
-    const ndz = dirZ / len;
-    tiltAxis.set(ndz, 0, -ndx).normalize();
-    crossAxis.set(ndx, 0, ndz).normalize();
+  const grassTriangleCount =
+    (geos.grassTuft.index.count / 3) * tuftCount +
+    (geos.duneStalk.index.count / 3) * stalkCount +
+    (geos.windwardSandMound.index.count / 3) * totalTufts +
+    tuftShadowGeo.index.count / 3 +
+    arcGeo.index.count / 3 +
+    fallenGeo.index.count / 3 +
+    scrubEntries.length * 2;
 
-    const waveSpeed = 1.5 + strength * 0.9;
-    const gustSpeed = 0.62 + gust * 0.48;
-
-    for (let i = 0; i < dataArr.length; i++) {
-      const d = dataArr[i];
-      const spatial = d.x * ndx + d.z * ndz;
-
-      const wave = Math.sin(time * waveSpeed - spatial * 0.42 + d.phase);
-      const secondary = Math.sin(time * (waveSpeed * 1.72) - spatial * 0.70 + d.phase * 1.4) * 0.3;
-      const gustWave = (0.5 + 0.5 * Math.sin(time * gustSpeed - spatial * 0.18)) * gust;
-
-      // Graceful persistent wind-lean + traveling ocean-breeze ripples
-      const lean =
-        d.baseLean +
-        (strength * 0.24 + gustWave * 0.26 + (wave * 0.74 + secondary) * (0.095 + strength * 0.14 + gust * 0.12)) *
-          d.flex *
-          ampScale;
-
-      yawQuat.setFromAxisAngle(yAxis, d.rotY);
-      tiltQuat.setFromAxisAngle(tiltAxis, lean);
-      crossQuat.setFromAxisAngle(crossAxis, d.leanJitter + secondary * 0.04);
-      workQuat.copy(tiltQuat).multiply(crossQuat).multiply(yawQuat);
-
-      workPos.set(d.x, d.y, d.z);
-      workScale.set(d.sx, d.sy, d.sx);
-      workMat.compose(workPos, workQuat, workScale);
-      mesh.setMatrixAt(i, workMat);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  function update(time = 0, wind = {}, seasonMonth = 5) {
+  function update(time = 0, wind = {}, seasonMonth = 5, sandTint = null) {
     const strength = clamp(wind.strength ?? 0.35, 0, 2.5);
-    const dirX = wind.dirX ?? 0.85;
-    const dirZ = wind.dirZ ?? 0.45;
+    const dirX = wind.dirX ?? 0.896;
+    const dirZ = wind.dirZ ?? 0.444;
+    const dLen = Math.hypot(dirX, dirZ) || 1;
     const gust = clamp(wind.gust ?? 0, 0, 2.0);
+
+    // One single time uniform + wind state drives ALL GPU-instanced grass blades in O(1)!
+    windUniforms.uTime.value = time;
+    windUniforms.uWindDir.value.set(dirX / dLen, dirZ / dLen);
+    windUniforms.uWindStrength.value = strength;
+    windUniforms.uWindGust.value = gust;
 
     const m = (((seasonMonth ?? 5) % 12) + 12) % 12;
     const q = m / 3;
@@ -3277,16 +4049,17 @@ export function createDuneFloraField(textures = null, getSandHeight = null) {
     seasonTint.copy(seasonColors[q0]).lerp(seasonColors[q1], qt);
 
     grassMat.color.copy(seasonTint);
-    stalkMat.color.copy(seasonTint).lerp(seasonColors[2], 0.24);
+    stalkMat.color.copy(seasonTint).lerp(seasonColors[2], 0.22);
+
+    if (sandTint) {
+      moundMat.color.copy(sandTint);
+    }
 
     const drySeason = smoothstep(5.5, 9.5, m) * (1 - smoothstep(10.5, 12.0, m));
     for (let i = 0; i < scrubMaterials.length; i++) {
       const sm = scrubMaterials[i];
       sm.mat.color.copy(sm.baseColor).lerp(scrubWarm, drySeason * 0.24);
     }
-
-    updateInstancedLayer(tuftMesh, tuftData, time, strength, dirX, dirZ, gust, 1.0);
-    updateInstancedLayer(stalkMesh, stalkData, time, strength, dirX, dirZ, gust, 1.32);
 
     const scrubAmp = 0.006 + strength * 0.008;
     for (let i = 0; i < scrubEntries.length; i++) {
@@ -3297,5 +4070,11 @@ export function createDuneFloraField(textures = null, getSandHeight = null) {
 
   update(0, {}, 5);
 
-  return { group, update };
+  return {
+    group,
+    update,
+    getTriangleCount() {
+      return grassTriangleCount;
+    },
+  };
 }
