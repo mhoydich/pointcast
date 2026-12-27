@@ -1,6 +1,12 @@
+import { cleanPath, countView } from '../../src/lib/page-views.mjs';
+import { COUNTED_HERE, siteForOrigin } from '../../src/lib/studio.mjs';
+
 interface Env {
   PC_ANALYTICS_KV?: KVNamespace;
+  AUTH_DB?: D1Database;
 }
+
+const HOME = 'pointcast.xyz';
 
 const SAMPLE_RATE = 10;
 const WARMUP_PAGEVIEWS_PER_PATH_PER_DAY = 20;
@@ -110,6 +116,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const path = isPageview && typeof (meta as { path?: unknown } | undefined)?.path === 'string'
     ? String((meta as { path: string }).path).replace(/[^\w\-\/.]/g, '').slice(0, 120)
     : '';
+
+  // Every view adds one to a number in D1. The browser sets Origin, so a page cannot file its views under
+  // another site's name by accident. For a sister site that number is all there is: no batch is kept.
+  const origin = request.headers.get('Origin');
+  const site = origin ? siteForOrigin(origin) : HOME;
+  const sister = site && site !== HOME;
+  if (sister && (!isPageview || !COUNTED_HERE.includes(site))) return new Response(null, { status: 403, headers: cors });
+  const page = isPageview ? cleanPath(path || '/') : undefined;
+  if (site && page && env.AUTH_DB) waitUntil(countView(env.AUTH_DB, site, page));
+  if (sister) return new Response(null, { status: 204, headers: cors });
+
   const pageviewWeight = isPageview ? retainPageview(path || '/') : undefined;
   if (isPageview && pageviewWeight === null) {
     return new Response(null, { status: 204, headers: { ...cors, 'Cache-Control': 'no-store', 'X-PC-Analytics': 'sampled-out' } });

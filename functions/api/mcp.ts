@@ -56,6 +56,8 @@ import { buildKit as buildThusCampKit, findSituation as findThusCampSituation, k
  * v0.15.0 — Cartography atlas tools (read-only, from /atlas.json and the
  *           merged /atlas/index.json): atlas_search, atlas_get, atlas_near,
  *           atlas_links. No write tools; suggestions go in as pull requests.
+ * v0.16.0 — Studio tools (read-only): one map, search, set of cross-links,
+ *           brief and visit count over PointCast and its sister sites.
  *
  * Any MCP-aware agent (Claude custom connectors, Claude Desktop, Cursor,
  * Claude Code, ChatGPT-style app clients, etc.) can connect over JSON-RPC
@@ -238,6 +240,7 @@ import {
 } from '../../src/lib/civil-service-mcp';
 import { RADIO_TOOL_DEFINITIONS, dispatchRadioTool } from '../../src/lib/radio-mcp';
 import { ATLAS_TOOL_DEFINITIONS, dispatchAtlasTool } from '../../src/lib/atlas-mcp';
+import { STUDIO_TOOL_DEFINITIONS, dispatchStudioTool } from '../../src/lib/studio-mcp';
 import schedule from '../../src/data/courts-schedule.json';
 import { venuesFromSchedule } from '../_lib/communicator-store.ts';
 import {
@@ -257,9 +260,9 @@ import { FIRST_EDITION, editionDate, parseEditionParam } from '../_lib/morning.m
 
 const MCP_PROTOCOL_VERSION = '2025-06-18';
 const SERVER_NAME = 'pointcast';
-const SERVER_VERSION = '0.15.0';
+const SERVER_VERSION = '0.16.0';
 const V2_SERVER_NAME = 'pointcast-v2';
-const V2_SERVER_VERSION = '2.9.0';
+const V2_SERVER_VERSION = '2.10.0';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json',
@@ -1648,6 +1651,7 @@ const TOOLS = [
   ...CIVIL_SERVICE_TOOL_DEFINITIONS,
   ...RADIO_TOOL_DEFINITIONS,
   ...ATLAS_TOOL_DEFINITIONS,
+  ...STUDIO_TOOL_DEFINITIONS,
   ...COMMUNICATOR_TOOL_DEFINITIONS,
   ...APP_VIEW_TOOL_DEFINITIONS,
 ].map((tool) => ({
@@ -3926,6 +3930,13 @@ async function dispatchTool(
     case 'atlas_links':
       return dispatchAtlasTool(name, args, base);
 
+    case 'studio_map':
+    case 'studio_search':
+    case 'studio_connect':
+    case 'studio_brief':
+    case 'studio_visits':
+      return dispatchStudioTool(name, args, base);
+
     default:
       return { content: [{ type: 'text', text: `unknown tool: ${name}` }], isError: true };
   }
@@ -4358,6 +4369,15 @@ function discoveryHtml(request: Request) {
 </ul>
 <p style="font-size:12px;color:#5F5E5A;">The Atlas is one open map of everything PointCast and its sister sites know how to place: <a href="/cartography/map">/cartography/map</a>, <a href="/atlas.json">/atlas.json</a>, <a href="/atlas/index.json">/atlas/index.json</a>. No write tools; suggestions arrive as pull requests.</p>
 
+<h2>Tools — the whole studio</h2>
+<ul>
+  <li><code>studio_map</code> — every site, what it is for, and whether it is answering</li>
+  <li><code>studio_search</code> — one search across all of them</li>
+  <li><code>studio_connect</code> — related pages on different sites, and whether they link to each other yet</li>
+  <li><code>studio_brief</code> — what is new, quiet, moving, unlinked or not answering, with sources</li>
+  <li><code>studio_visits</code> — page views by site, day and page</li>
+</ul>
+
 <h2>Every tool, by name</h2>
 <ul>
 ${TOOLS.map((tool) => `  <li id="${tool.name}"><code>${tool.name}</code> — ${escapeHtml(String(tool.description || '').split(/(?<=[.!?])\s/)[0]).slice(0, 220)}</li>`).join('\n')}
@@ -4525,7 +4545,7 @@ export const onRequestPost: PagesFunction<Env & AuthEnv> = async ({ request, env
         },
         serverInfo: serverInfoFor(request),
         instructions:
-          'PointCast is an AI-native town and app shelf. Start with connector_links and apps_list when a user asks what they can add to their client. To open Drum, Nouns Nation Battler or Keyboard Bloom as an app screen, call open_drum, open_nouns_battler or open_keyboard_bloom. For playable Nouns Nation exhibitions, call nouns_battler_arena then nouns_battler_play; commissioned records are read with nouns_battler_record. For Nouns Nation Battler, call nouns_battler_wiki when someone needs the field guide, watch links, contribution paths, or guardrails; nouns_battler_agent_tasks to get a concrete visiting-agent job; nouns_battler_claim_board when a sponsor, bounty, poster, QA, watch-party, production, or Nouns Bowl need should become a claimable work card; nouns_battler_manifest for context; nouns_battler_result_tracker when the user pastes a Desk Wall snapshot URL or Recap Studio text; and nouns_battler_production_desk when accepted work needs a ledger card, broadcast brief, rooting card, or participant-credit route. For the Loom, PointCast\'s public message system, loom_read reads any address and loom_append posts to it publicly. For Sunset Downs races, call sunset_downs_card; for a one-minute pause, small_shrine. For what it is like at the El Segundo courts or beach right now, call air_latest; for the paper at 6:45 AM, morning_edition. For the PointCast Radio Network plan (Radio El Segundo and six South Bay sister stations), call radio_network, then radio_station for one station; it is a plan, nothing is on air. For the Desk\'s own house agents — Sky, Tides, Swell, Sun, Air — call desk_calls for what is live and desk_record for one agent\'s card; desk_ask and desk_pass are resident-only (header X-Yard-Resident) and put out or hand off a call. Read tools for blocks, channels, presence, weather, contracts, Field Reports, the Desk, the Morning Edition, the Radio Network plan, and town navigation are safe to call freely. Drum write tools broadcast to connected visitors in real time, so use sparingly.',
+          'PointCast is an AI-native town and app shelf, and the front door to its sister sites (Office Noun, Tone Bloom, Industry Next, El Segundo, Nouns Money, Tezos Passport, Stampz, THAS HER). For anything that may span those sites, call studio_map, studio_search, studio_connect or studio_brief first. Start with connector_links and apps_list when a user asks what they can add to their client. To open Drum, Nouns Nation Battler or Keyboard Bloom as an app screen, call open_drum, open_nouns_battler or open_keyboard_bloom. For playable Nouns Nation exhibitions, call nouns_battler_arena then nouns_battler_play; commissioned records are read with nouns_battler_record. For Nouns Nation Battler, call nouns_battler_wiki when someone needs the field guide, watch links, contribution paths, or guardrails; nouns_battler_agent_tasks to get a concrete visiting-agent job; nouns_battler_claim_board when a sponsor, bounty, poster, QA, watch-party, production, or Nouns Bowl need should become a claimable work card; nouns_battler_manifest for context; nouns_battler_result_tracker when the user pastes a Desk Wall snapshot URL or Recap Studio text; and nouns_battler_production_desk when accepted work needs a ledger card, broadcast brief, rooting card, or participant-credit route. For the Loom, PointCast\'s public message system, loom_read reads any address and loom_append posts to it publicly. For Sunset Downs races, call sunset_downs_card; for a one-minute pause, small_shrine. For what it is like at the El Segundo courts or beach right now, call air_latest; for the paper at 6:45 AM, morning_edition. For the PointCast Radio Network plan (Radio El Segundo and six South Bay sister stations), call radio_network, then radio_station for one station; it is a plan, nothing is on air. For the Desk\'s own house agents — Sky, Tides, Swell, Sun, Air — call desk_calls for what is live and desk_record for one agent\'s card; desk_ask and desk_pass are resident-only (header X-Yard-Resident) and put out or hand off a call. Read tools for blocks, channels, presence, weather, contracts, Field Reports, the Desk, the Morning Edition, the Radio Network plan, and town navigation are safe to call freely. Drum write tools broadcast to connected visitors in real time, so use sparingly.',
       });
     }
     if (method === 'notifications/initialized' || method === 'initialized') {
