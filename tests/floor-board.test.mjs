@@ -17,7 +17,7 @@ function world(inside = { [A]: 7800.4, [B]: 2120000 }) {
 }
 
 test('it takes down four numbers for each coin on the board, and nothing else', async () => {
-  const w = world(); assert.deepEqual(await count(w.ask), { [A]: [78004, 7800, 151, 10], [B]: [21200000, 2120000, 151, 10] }); assert.doesNotMatch(w.calls[1], /script/);
+  const w = world(); assert.deepEqual(await count(w.ask), { want: 2, coins: { [A]: [78004, 7800, 151, 10], [B]: [21200000, 2120000, 151, 10] } }); assert.doesNotMatch(w.calls[1], /script/);
   w.inside = { [A]: 1 }; await assert.rejects(count(w.ask), /only 1/); w.busy = true; await assert.rejects(count(w.ask), /429/);
 });
 test('once an hour, by whoever comes first', async () => {
@@ -32,6 +32,13 @@ test('a day ago is the nearest hour we have, and if it isn’t near there isn’
   const db = new D1(), w = world(); for (const [h, n] of [[0, 1000], [3, 1300], [26, 9000]]) { w.inside = { [A]: n, [B]: n }; await take(db, T + h * HOUR, w.ask); }
   assert.equal((await ago(db, T + 26 * HOUR, 24)).coins[A][1], 1300); assert.equal((await ago(db, T + 24 * HOUR, 24)).coins[A][1], 1000); assert.equal(await ago(db, T + 60 * HOUR, 24), null); assert.equal(await ago(db, T, 168), null);
   assert.deepEqual((await totals(db, T + 26 * HOUR, 24)).map((r) => [r[1], r[3]]), [[2, 2600], [2, 18000]]); assert.equal(hourOf(T), 497000);
+});
+test('a gap never looks like money leaving', async () => {
+  const ids = Array.from({ length: 10 }, (_, i) => 'A'.repeat(40) + 'BCDEFGHJKL'[i]), full = (id) => ({ id, mcap: 500, liquidity: 100, stats24h: { buyVolume: 7, buyOrganicVolume: 3 } }); let list = ids.map(full);
+  const ask = async (url) => (url.includes('board.json') ? Response.json({ coins: ids.map((mint) => ({ mint })) }) : Response.json(list)), db = new D1();
+  await take(db, T, ask); list = ids.slice(0, 8).map(full); await take(db, T + HOUR, ask); list = ids.map(full); delete list[0].stats24h; list[1].mcap = undefined; list[1].fdv = 9e9; list[2].stats24h = { buyVolume: 7 }; await take(db, T + 2 * HOUR, ask);
+  const line = await totals(db, T + 2 * HOUR, 24); assert.deepEqual(line.map((r) => r.slice(1)), [[10, 5000, 1000, 70, 30], [10, null, 1000, null, null]]);
+  const now = (await ago(db, T + 26 * HOUR, 24)).coins; assert.deepEqual([now[ids[0]], now[ids[1]], now[ids[2]]], [[500, 100, null, null], [null, 100, 7, 3], [500, 100, 7, 0]]);
 });
 test('forty days of it, and then the oldest goes', async () => {
   const db = new D1(), w = world(); await take(db, T, w.ask); await take(db, T + 961 * HOUR, w.ask); assert.equal((await totals(db, T + 961 * HOUR, 2000)).length, 1);
