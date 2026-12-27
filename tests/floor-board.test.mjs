@@ -31,7 +31,10 @@ test('when the chain says no half the time it still gets there, and it gives up 
   const w = world(); w.coins = [{ mint: A, sol: Array.from({ length: 97 }, (_, i) => name(i + 1)) }]; w.has = Object.fromEntries(w.coins[0].sol.map((k) => [k, 1e9])); let n = 0;
   w.busy = (u) => u.includes('publicnode') && n++ % 2 === 0; assert.equal((await count(w.ask)).coins[A][0], 97);
   w.busy = (u) => u.includes('publicnode'); w.calls = []; await assert.rejects(count(w.ask), /the chain is busy/); await new Promise((ok) => setTimeout(ok, 20)); assert.ok(w.calls.length <= 45, String(w.calls.length));
-  w.busy = () => false; const late = world(); late.busy = (u) => u.includes('publicnode'); await assert.rejects(count(late.ask, Date.now() - 1), /the chain is busy/); assert.ok(late.calls.length <= 8);
+  const late = world(); await assert.rejects(count(late.ask, Date.now() - 1), /out of time/); assert.ok(late.calls.every((u) => !u.includes('publicnode')));
+  /* a server that never answers, and one that answers slowly: either way it's over when it has to be */
+  const slow = (ms) => { const s = world(); s.coins = w.coins; s.has = w.has; const ask = s.ask; s.ask = (url, how) => (url.includes('publicnode') ? new Promise((ok, no) => { const t = setTimeout(() => ok(ask(url, how)), ms); how.signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('stopped')); }); }) : ask(url, how)); return s; };
+  for (const ms of [60000, 300]) { const t = Date.now(); await assert.rejects(count(slow(ms).ask, t + 700), /out of time/); assert.ok(Date.now() - t < 1100, String(Date.now() - t)); }
 });
 test('once an hour, by whoever comes first', async () => {
   const db = new D1(), w = world(); assert.deepEqual(await Promise.all([1, 2, 3, 4].map(() => take(db, T, w.ask))), [true, false, false, false]); assert.equal(w.calls.length, 3);
@@ -55,6 +58,6 @@ test('forty days of it, and then the oldest goes', async () => {
 });
 test('what the page asks for', async () => {
   const db = new D1(), w = world(), waits = []; globalThis.fetch = w.ask; const call = async (q = '', env = { AUTH_DB: db }) => { const r = await onRequestGet({ request: new Request('https://pointcast.xyz/api/floor-board' + q), env, waitUntil: (p) => waits.push(p) }); await Promise.all(waits.splice(0)); return { status: r.status, body: await r.json(), cors: r.headers.get('access-control-allow-origin') }; };
-  assert.deepEqual(await call(), { status: 200, body: { ok: true, day: null, week: null }, cors: '*' }); assert.equal(w.calls.length, 3); await call(); assert.equal(w.calls.length, 3);
-  assert.equal((await call('?hours=24')).body.hours.length, 1); for (const q of ['?hours=-3', '?hours=x', '?hours=1.5']) assert.equal((await call(q)).body.hours, undefined, q); assert.equal((await call('', {})).status, 503);
+  assert.deepEqual(await call(), { status: 200, body: { ok: true, now: null, day: null, week: null }, cors: '*' }); assert.equal(w.calls.length, 3); await call(); assert.equal(w.calls.length, 3);
+  const next = (await call('?hours=24')).body; assert.equal(next.hours.length, 1); assert.deepEqual(next.now.coins[A].slice(0, 3), [120, 500, 0]); assert.equal(next.now.pools, 'v1'); for (const q of ['?hours=-3', '?hours=x', '?hours=1.5']) assert.equal((await call(q)).body.hours, undefined, q); assert.equal((await call('', {})).status, 503);
 });

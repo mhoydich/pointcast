@@ -1,4 +1,4 @@
-// /api/floor-board: what the big board at officenoun.xyz/market/floor looked like a day ago and a week ago.
+// /api/floor-board: the big board at officenoun.xyz/market/floor in the last hour, a day ago and a week ago.
 // Each is {at, sol, pump, pools, coins}: when, the price of SOL and of PUMP then, which list of pool accounts was counted, and for
 // each coin [SOL in its pools, dollars, PUMP, on paper, traded in a day, traded without bots]. The last three are in dollars, or
 // null where Jupiter didn't say.
@@ -15,8 +15,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
   const shelf = (globalThis as { caches?: { default?: Cache } }).caches?.default, key = new Request('https://pointcast.xyz/api/floor-board' + (hours ? '?hours=' + hours : ''));
   try {
     const kept = await shelf?.match(key); if (kept) return kept;
-    const [day, week, line] = await Promise.all([ago(db, now, 24), ago(db, now, 168), hours ? totals(db, now, hours) : undefined]);
-    const reply = json({ ok: true, day, week, ...(line ? { hours: line } : {}) }, 200, 'public, max-age=120');
+    const [last, day, week, line] = await Promise.all([ago(db, now, 0), ago(db, now, 24), ago(db, now, 168), hours ? totals(db, now, hours) : undefined]);
+    const reply = json({ ok: true, now: last, day, week, ...(line ? { hours: line } : {}) }, 200, 'public, max-age=120');
     waitUntil(Promise.all([shelf?.put(key, reply.clone()), take(db, now)]).catch(() => {}));
     return reply;
   } catch { return json({ ok: false, why: 'slow' }, 503); }
