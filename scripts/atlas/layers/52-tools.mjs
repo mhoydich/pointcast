@@ -5,7 +5,7 @@ import { loadTs } from '../_ts.mjs';
 
 // The day this layer's tool list was last reviewed against functions/api/mcp.ts. Bump it when the tool list changes;
 // tests/atlas-tools-layer.test.mjs fails when the names drift, which is the real staleness signal.
-const CATALOGUE_REVIEWED = '2026-11-09';
+const CATALOGUE_REVIEWED = '2026-12-27';
 
 export const layer = {
   id: 'mcp-tools',

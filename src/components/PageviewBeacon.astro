@@ -11,7 +11,8 @@
  * every ten seconds). It was never mounted again until 2026-09-21. `data-astro-rerun` makes it
  * fire on view-transition navigations too, not only on the first page of a visit.
  *
- * It also fills any [data-page-views] slot with the open estimate from /api/views (one cached read).
+ * Since 2026-12-27 the endpoint also adds each view to a plain number in D1 (src/lib/page-views.mjs), which is
+ * what /api/views shows. This fills any [data-page-views] slot from there: a few rows read.
  */
 ---
 <script is:inline data-astro-rerun>
@@ -27,7 +28,9 @@
       if (slots.length && window.fetch) {
         fetch('/api/views?path=' + encodeURIComponent(path)).then(function (r) { return r.json(); }).then(function (d) {
           if (!d || d.status !== 'ok' || typeof d.views !== 'number' || d.views < 1) return;
-          var text = '· about ' + d.views + (d.views === 1 ? ' view' : ' views') + ' of this page this week';
+          // In the first week the count is younger than a week, so say when it began.
+          var when = d.partial && d.since ? 'since ' + new Date(d.since).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : 'this week';
+          var text = '· about ' + d.views + (d.views === 1 ? ' view' : ' views') + ' of this page ' + when;
           slots.forEach(function (el) { el.textContent = text; el.hidden = false; });
         }).catch(function () {});
       }
