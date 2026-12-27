@@ -5,6 +5,7 @@
 //   node scripts/sister-sites.mjs which [before] [only]           the sites whose file changed since a commit
 //   node scripts/sister-sites.mjs build <site> <folder>           fetch its commit, build it, look it over
 //   node scripts/sister-sites.mjs ready <site> <folder>           look it over again and write its Cloudflare settings
+//   node scripts/sister-sites.mjs still <site>                    stop if main says something else about it by now
 //   node scripts/sister-sites.mjs project <site>                  ask Cloudflare what is live now (needs the key)
 //   node scripts/sister-sites.mjs check <site> <folder> [address] compare an address with the folder, file by file
 //
@@ -99,7 +100,7 @@ export function mainScript(html) {
 /** What is wrong with a finished site. An empty list means it can go up. */
 export function lookOver(site, folder) {
   const files = filesIn(folder);
-  const served = files.filter((f) => !NOT_SERVED.includes(f));
+  const served = files.filter((f) => !NOT_SERVED.includes(f.split('/')[0]));
   const wrong = [];
   if (served.length < site.atLeast) wrong.push(`only ${served.length} files; there should be at least ${site.atLeast}`);
   if (served.length > MOST_FILES) wrong.push(`${served.length} files; Cloudflare takes ${MOST_FILES}`);
@@ -118,7 +119,10 @@ export function lookOver(site, folder) {
       for (const never of site.script.never || []) if (script.includes(never)) wrong.push(`the script has ${never}`);
     }
   }
+  // Only a site we gave a server side may have one, and only as the single file we compiled.
   if (site.wrangler && !files.includes('_worker.js')) wrong.push('the server side is missing');
+  if (!site.wrangler && files.includes('_worker.js')) wrong.push('it has a server side nobody asked for');
+  if (files.some((f) => f.startsWith('_worker.js/'))) wrong.push('its server side is a folder, not one file');
   return wrong;
 }
 
@@ -138,10 +142,12 @@ function build(name, folder) {
   const site = read(name);
   const work = mkdtempSync(join(tmpdir(), `${name}-`));
   try {
-    run('git', ['init', '-q', work]);
-    run('git', ['-C', work, 'fetch', '-q', '--depth', '1', `https://github.com/${site.repo}`, site.commit]);
-    run('git', ['-C', work, 'checkout', '-q', 'FETCH_HEAD']);
-    if (tell('git', ['-C', work, 'rev-parse', 'HEAD']) !== site.commit) throw new Error(`${site.repo} gave another commit than ${site.commit}`);
+    // Only its main branch is fetched. GitHub would hand over any commit by its hash, a stranger's fork included.
+    run('git', ['clone', '-q', '--filter=blob:none', '--no-checkout', '--single-branch', `https://github.com/${site.repo}`, work]);
+    try { tell('git', ['-C', work, 'merge-base', '--is-ancestor', site.commit, 'HEAD']); } catch {
+      throw new Error(`${site.commit.slice(0, 8)} isn't on the main branch of ${site.repo}. Merge it there first.`);
+    }
+    run('git', ['-C', work, 'checkout', '-q', '--detach', site.commit]);
     const home = join(work, site.folder);
     // Packages are unpacked, never allowed to run something of their own while they're installed.
     run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: home });
@@ -181,6 +187,15 @@ export function ready(name, folder, list = LIST) {
   return site;
 }
 
+/** Two changes merged close together: the older one must not go up last. The newer one has a run of its own. */
+export function still(name, site, now) {
+  if (!same(now, site)) throw new Error(`main says something newer about ${site.name} by now, so this one stops here. The newer change has a run of its own.`);
+}
+const onMain = (name) => {
+  run('git', ['fetch', '-q', '--depth', '1', 'origin', 'main']);
+  return JSON.parse(tell('git', ['show', `FETCH_HEAD:sister-sites/${name}.json`]));
+};
+
 /** What Cloudflare has for this project. Its answer holds the project's settings, so only two facts are ever printed. */
 async function project(name) {
   const site = read(name);
@@ -194,40 +209,38 @@ async function project(name) {
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** Every file at an address against the folder, then what the server side answers. */
+/**
+ * Every file at an address against the folder, and what the server side answers. A new version takes a moment to reach
+ * everyone, so whatever is wrong is asked again, for two minutes at most.
+ */
 export async function check(site, folder, address = site.address, { get = fetch, wait = pause, tries = 12 } = {}) {
   const files = filesIn(folder).filter((f) => !NOT_SERVED.includes(f));
-  const once = async (path) => {
-    const reply = await get(`${address}${path}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout?.(30000) });
-    return { status: reply.status, type: reply.headers.get('content-type') || '', body: Buffer.from(await reply.arrayBuffer()) };
+  const sameAs = (file) => (reply, body) => (reply.status !== 200 ? `answered ${reply.status}`
+    : body.equals(readFileSync(join(folder, file))) ? null : 'is not the file we built');
+  const right = ({ status = 200, type, says }) => (reply, body) => {
+    const kind = reply.headers.get('content-type') || 'nothing';
+    if (reply.status !== status) return `answered ${reply.status}, not ${status}`;
+    if (type && !kind.startsWith(type)) return `is ${kind}, not ${type}`;
+    return says && !body.toString('utf8').includes(says) ? `doesn't say ${says}` : null;
   };
-  const until = async (path, wrongWith, times) => {
-    for (let n = 1; ; n += 1) {
-      const wrong = await once(path).then(wrongWith, (error) => `no answer (${error.cause?.code || error.name})`);
-      if (!wrong || n >= times) return wrong ? `${path} ${wrong}` : null;
-      await wait(10000);
-    }
-  };
-  const sameAs = (file) => (reply) => (reply.status !== 200 ? `answered ${reply.status}`
-    : reply.body.equals(readFileSync(join(folder, file))) ? null : 'is not the file we built');
-  // The new version takes a moment to reach everyone, so the home page is asked until it's ours. The rest then follow.
-  const home = await until('/', sameAs('index.html'), tries);
-  if (home) return { files: files.length, wrong: [home] };
-  const wrong = [];
-  const rest = files.filter((f) => f !== 'index.html');
-  await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let file = rest.shift(); file; file = rest.shift()) {
-      const mistake = await until(pathFor(file), sameAs(file), 4);
-      if (mistake) wrong.push(mistake);
-    }
-  }));
-  for (const { path, status = 200, type, says } of site.answers || []) {
-    const mistake = await until(path, (reply) => (reply.status !== status ? `answered ${reply.status}, not ${status}`
-      : type && !reply.type.startsWith(type) ? `is ${reply.type || 'nothing'}, not ${type}`
-        : says && !reply.body.toString('utf8').includes(says) ? `doesn't say ${says}` : null), 4);
-    if (mistake) wrong.push(mistake);
+  let asked = [...files.map((file) => ({ path: pathFor(file), judge: sameAs(file) })),
+    ...(site.answers || []).map((answer) => ({ path: answer.path, judge: right(answer) }))];
+  for (let round = 1; ; round += 1) {
+    const wrong = [];
+    const queue = [...asked];
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let one = queue.shift(); one; one = queue.shift()) {
+        try {
+          const reply = await get(`${address}${one.path}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(30000) });
+          one.words = one.judge(reply, Buffer.from(await reply.arrayBuffer()));
+        } catch (error) { one.words = `gave no answer (${error.cause?.code || error.name})`; }
+        if (one.words) wrong.push(one);
+      }
+    }));
+    if (!wrong.length || round >= tries) return { files: files.length, wrong: wrong.map((one) => `${one.path} ${one.words}`).sort() };
+    asked = wrong;
+    await wait(10000);
   }
-  return { files: files.length, wrong };
 }
 
 async function main([command, name, folder, address]) {
@@ -237,20 +250,17 @@ async function main([command, name, folder, address]) {
   } else if (command === 'build') build(name, folder);
   else if (command === 'ready') {
     const site = ready(name, folder);
-    if (process.env.GITHUB_ACTIONS) {
-      // Two changes merged close together: the older one must not go up last.
-      run('git', ['fetch', '-q', '--depth', '1', 'origin', 'main']);
-      const now = JSON.parse(tell('git', ['show', `FETCH_HEAD:sister-sites/${name}.json`])).commit;
-      if (now !== site.commit) throw new Error(`main names ${now.slice(0, 8)} for ${site.name} by now, so ${site.commit.slice(0, 8)} stays down. The newer change has a run of its own.`);
-    }
     console.log(`project=${site.project}\ncommit=${site.commit}\naddress=${site.address}\nname=${site.name}`);
+  } else if (command === 'still') {
+    still(name, read(name), onMain(name));
+    console.log('main still says the same');
   } else if (command === 'project') console.log(`was=${await project(name)}`);
   else if (command === 'check') {
     const site = read(name);
     const { files, wrong } = await check(site, join(folder, 'public'), address);
     if (wrong.length) throw new Error(`${address || site.address}: ${wrong.length} of ${files} wrong\n${wrong.slice(0, 20).join('\n')}`);
     console.log(`${address || site.address}: all ${files} files are the ones we built${site.answers ? `, and ${site.answers.length} answers are right` : ''}`);
-  } else throw new Error('Say which, build, ready, project or check. The top of this file explains them.');
+  } else throw new Error('Say which, build, ready, still, project or check. The top of this file explains them.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

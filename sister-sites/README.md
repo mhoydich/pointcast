@@ -28,7 +28,8 @@ Put the old `commit` back and merge. Each run's summary names the commit that wa
 ## What's in a file
 
 - `repo`, `commit`, `folder`, `build`, `output`: what to fetch, how to build it, and where the finished site ends up.
-  `commit` is always the full hash. A branch name would let the site change without anybody saying so here.
+  `commit` is always the full hash of something merged there. A branch name would let the site change without anybody
+  saying so here.
 - `settings`: what the site is built with. They end up in its public scripts, so nothing secret goes here.
 - `project`, `address`: the Cloudflare Pages project and where people find the site.
 - `atLeast`, `pages`, `script`: what the finished site has to have. A site that isn't right doesn't go up. `never` under
@@ -43,6 +44,13 @@ Put the old `commit` back and merge. Each run's summary names the commit that wa
 A build runs the site's code and a few hundred packages from the internet, so it runs in a job that has no key. The job
 with the key gets finished files only. It refuses links and anything beside `public/`, writes the Cloudflare settings from
 the file here, and runs nothing that came from the site.
+
+Two things that are easy to undo by accident:
+
+- `--no-bundle` on both uploads. The server file goes up exactly as the other job compiled it, and one that pulls in
+  anything else is refused. Without it, Cloudflare's tool would work on the site's code in the step that has the key.
+- `cache-mode: none`. PointCast's own deploy starts from a cache, so a build that runs strangers' packages can't be allowed
+  to leave anything there.
 
 ## Add a site
 

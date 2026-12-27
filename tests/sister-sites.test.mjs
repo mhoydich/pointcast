@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { WRANGLER, check, fileFor, filesIn, lookOver, mainScript, mistakes, names, pathFor, plain, read, ready, same, which } from '../scripts/sister-sites.mjs';
+import { WRANGLER, check, fileFor, filesIn, lookOver, mainScript, mistakes, names, pathFor, plain, read, ready, same, still, which } from '../scripts/sister-sites.mjs';
 
 const site = (more = {}) => ({ name: 'A', address: 'https://a.example', repo: 'mhoydich/a', commit: 'a'.repeat(40), folder: '.', build: 'x', settings: {}, output: 'dist', project: 'a', atLeast: 2, pages: { '/': 'hello' }, ...more });
 function folder(files) {
@@ -57,6 +57,8 @@ test('a finished site is looked over before it can go up', () => {
   assert.match(lookOver(site({ atLeast: 9 }), folder({ 'index.html': html })).join(), /only 1 files/);
   assert.match(lookOver(site(), folder({ 'index.html': '<p>bye</p>', 'b.js': '' })).join(), /doesn't say "hello"/);
   assert.match(lookOver(site({ wrangler: {} }), folder({ 'index.html': html, 'b.js': '' })).join(), /server side is missing/);
+  assert.match(lookOver(site(), folder({ 'index.html': html, 'b.js': '', '_worker.js': 'x' })).join(), /a server side nobody asked for/);
+  assert.match(lookOver(site({ wrangler: {} }), folder({ 'index.html': html, 'b.js': '', '_worker.js/index.js': 'x' })).join(), /a folder, not one file/);
 });
 
 test('a link never goes near the key, and neither does anything beside public/', () => {
@@ -79,17 +81,28 @@ test('a site\'s own Cloudflare settings are read with their comments, and compar
 
 test('an address is right only when every file and every answer is', async () => {
   const at = folder({ 'index.html': 'new', 'a/index.html': 'page', _headers: 'x' });
-  const see = (pages, more = {}) => check(site({ answers: [{ path: '/api', status: 405 }] }), at, 'https://t.example', {
-    get: async (url) => { const [status, body] = pages[new URL(url).pathname] || [200, 'home again']; return new Response(body, { status }); },
-    wait: async () => {}, ...more,
-  });
-  assert.deepEqual(await see({ '/': [200, 'new'], '/a/': [200, 'page'], '/api': [405, 'no'] }), { files: 2, wrong: [] });
+  const see = async (pages, more = {}) => {
+    const asked = [];
+    const result = await check(site({ answers: [{ path: '/api', status: 405 }] }), at, 'https://t.example', {
+      get: async (url) => { const { pathname } = new URL(url); asked.push(pathname); const [status, body] = pages[pathname] || [200, 'home again']; return new Response(body, { status }); },
+      wait: async () => {}, tries: 3, ...more,
+    });
+    return { ...result, asked: asked.length };
+  };
+  const right = { '/': [200, 'new'], '/a/': [200, 'page'], '/api': [405, 'no'] };
+  assert.deepEqual(await see(right), { files: 2, wrong: [], asked: 3 });
   // A site that answers 200 to everything doesn't get past this.
   assert.deepEqual((await see({ '/': [200, 'new'] })).wrong, ['/a/ is not the file we built', '/api answered 200, not 405']);
-  // While the old version is still up, the home page is asked again and nothing else is.
-  let asked = 0;
-  assert.deepEqual((await see({ '/': [200, 'old'] }, { tries: 3, wait: async () => { asked += 1; } })).wrong, ['/ is not the file we built']);
-  assert.equal(asked, 2);
+  // One page is slow to arrive. It is asked again, and nothing else is.
+  const slow = { ...right, '/a/': [200, 'old page'] };
+  let waits = 0;
+  assert.deepEqual(await see(slow, { tries: 12, wait: async () => { waits += 1; if (waits === 5) slow['/a/'] = [200, 'page']; } }), { files: 2, wrong: [], asked: 8 });
+});
+
+test('an older change stops when main says something newer, whatever the change was', () => {
+  still('a', site(), { ...site() });
+  assert.throws(() => still('a', site(), site({ commit: 'b'.repeat(40) })), /something newer/);
+  assert.throws(() => still('a', site(), site({ settings: { NETWORK: 'x' } })), /something newer/);
 });
 
 test('the key is only in the steps that need it, never where a site is built', () => {
@@ -98,7 +111,13 @@ test('the key is only in the steps that need it, never where a site is built', (
   assert.ok(!building.includes('secrets.'), 'no secret in the build job');
   const steps = live.split(/\n      - /).filter((step) => step.includes('secrets.'));
   assert.equal(steps.length, 3);
-  for (const step of steps) assert.doesNotMatch(step, /npm |npx |sister-sites\.mjs (build|check)/);
+  for (const step of steps) {
+    assert.doesNotMatch(step, /npm |npx |sister-sites\.mjs (build|check)/);
+    // Wrangler never works on the site's code in a step that has the key.
+    if (step.includes('pages deploy')) assert.match(step, /--no-bundle/);
+  }
+  assert.match(flow, /^cache-mode: none$/m, 'a build can\'t leave anything for the job that deploys PointCast');
+  assert.ok(live.indexOf('sister-sites.mjs still') < live.indexOf('--branch=main') && live.indexOf('sister-sites.mjs still') > live.indexOf('--branch=test'), 'a last look at main, right before it goes live');
   const other = readFileSync(new URL('../.github/workflows/cloudflare-pages.yml', import.meta.url), 'utf8');
   assert.ok(flow.includes(WRANGLER) && other.includes(WRANGLER), 'one version of wrangler everywhere');
 });

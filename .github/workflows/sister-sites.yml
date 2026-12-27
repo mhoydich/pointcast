@@ -31,6 +31,10 @@ on:
 permissions:
   contents: read
 
+# Nothing here reads or leaves a cache. PointCast's own deploy uses one, and a build that runs strangers' packages must
+# not be able to put something in it.
+cache-mode: none
+
 # A failed command in the middle of a line stops the step.
 defaults:
   run:
@@ -111,10 +115,6 @@ jobs:
       fail-fast: false
       matrix:
         site: ${{ fromJSON(needs.which.outputs.sites) }}
-    # One at a time for each site, and never stopped half way.
-    concurrency:
-      group: sister-sites-${{ matrix.site }}
-      cancel-in-progress: false
     env:
       SITE: ${{ matrix.site }}
       # Same account as PointCast's own deploy; the key cannot list accounts itself.
@@ -135,7 +135,6 @@ jobs:
         with:
           name: site-${{ matrix.site }}
           path: ${{ runner.temp }}/site
-      # Also stops here if main names another commit by now: that change has a run of its own.
       - name: Look the files over
         id: site
         run: node scripts/sister-sites.mjs ready "$SITE" "$RUNNER_TEMP/site" | tee -a "$GITHUB_OUTPUT"
@@ -149,6 +148,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node scripts/sister-sites.mjs project "$SITE" | tee -a "$GITHUB_OUTPUT"
 
+      # --no-bundle, here and below: the server file goes up exactly as the build job compiled it. Wrangler never works on
+      # the site's code in a step that has the key.
       - name: Put it up at a test address
         id: test
         working-directory: ${{ runner.temp }}/site
@@ -158,7 +159,7 @@ jobs:
           PROJECT: ${{ steps.site.outputs.project }}
           COMMIT: ${{ steps.site.outputs.commit }}
         run: |
-          "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" pages deploy public --project-name="$PROJECT" --branch=test \
+          "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" pages deploy public --project-name="$PROJECT" --branch=test --no-bundle \
             --commit-hash="$COMMIT" --commit-message="Trying ${COMMIT::8}" --commit-dirty=true
           address=$(jq -r 'select(.type == "pages-deploy-detailed") | .url' "$WRANGLER_OUTPUT_FILE_PATH" | tail -1)
           case "$address" in
@@ -171,6 +172,10 @@ jobs:
           ADDRESS: ${{ steps.test.outputs.address }}
         run: node scripts/sister-sites.mjs check "$SITE" "$RUNNER_TEMP/site" "$ADDRESS"
 
+      # Two changes merged close together: the older one stops here, however slow it was.
+      - name: Is this still what main says
+        run: node scripts/sister-sites.mjs still "$SITE"
+
       - name: Put it live
         working-directory: ${{ runner.temp }}/site
         env:
@@ -178,7 +183,7 @@ jobs:
           PROJECT: ${{ steps.site.outputs.project }}
           COMMIT: ${{ steps.site.outputs.commit }}
         run: |
-          "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" pages deploy public --project-name="$PROJECT" --branch=main \
+          "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" pages deploy public --project-name="$PROJECT" --branch=main --no-bundle \
             --commit-hash="$COMMIT" --commit-message="From PointCast's sister-sites, ${COMMIT::8}" --commit-dirty=true
 
       - name: Compare the live address with what we built
