@@ -3,8 +3,8 @@
 (()=>{
 'use strict'
 const G=GIFT,$=s=>document.querySelector(s),M=$('main'),V=$('label input'),Y=$('#say'),D=$('dialog'),C=$('canvas'),W=$('form input'),B=$('#make'),I=$('#info'),calm=matchMedia('(prefers-reduced-motion:reduce)'),
-titles='on my way|good night|me too|thank you|proud of you|what??|coffee?|running late|yes|no|hug|still laughing'.split('|'),
-scenes='a bicycle lamp on a wet lane|a hand turns down a lamp|two windows light up in turn|one more flower in a jar|a crown for a tiny cactus|a cat peeks round a door|a second cup slides in|toast pops up and a shoe hops past|a fairground lights up|a tortoise ducks into its shell|one sleeve hugs the other coat|a teapot lid rattles'.split('|'),
+titles='on my way|good night|me too|thank you|proud of you|what??|coffee?|running late|yes|no|hug|still laughing|good morning|miss you|sorry|good luck|i’m home|go to bed|happy birthday|love you|wait for me|dinner?|can’t talk|we did it'.split('|'),
+scenes='a bicycle lamp on a wet lane|a hand turns down a lamp|two windows light up in turn|one more flower in a jar|a crown for a tiny cactus|a cat peeks round a door|a second cup slides in|toast pops up and a shoe hops past|a fairground lights up|a tortoise ducks into its shell|one sleeve hugs the other coat|a teapot lid rattles|the sun gets to a blue mug on a windowsill|a dog with his chin on a slipper lifts one ear|a cat’s paw pushes a cup with a daisy in it across the table|a ladybug lands on the four-leaf clover|two small yellow boots land beside the big ones|an owl at the bedroom window blinks and tips its head|a candle on a cupcake goes out and lights itself again|a teaspoon turns over in the drawer and settles against the other one|five ducklings cross the lane, and then the sixth, running|a dog looks at his empty bowl, at you, at the bowl|a rolled-up hedgehog opens one eye and closes it|a party popper goes off between two serious books'.split('|'),
 video='mp4',root='/answers/',pool=new Map,queue=[],busy={gif:0,mp4:0},
 format=()=>V.checked?video:'gif',free=u=>URL.revokeObjectURL(u),
 make=(p,s)=>p.appendChild(document.createElement(s)),
@@ -99,7 +99,7 @@ waiting=null;a.el.className=file?'wait ready':''
 say(file?a.name+' is ready. tap again.':'couldn’t load it. tap to retry.')
 })
 }
-const cards=titles.slice(0,9).map((name,i)=>{
+const cards=titles.map((name,i)=>{
 let el=make(M,'article'),id=el.id=String(i+1).padStart(2,'0'),
 b=make(el,'button'),pic=make(b,'em'),img=make(pic,'img'),v=make(pic,'video'),edit=make(el,'button'),play=make(el,'button'),
 a={el,id,name,img,v,play}

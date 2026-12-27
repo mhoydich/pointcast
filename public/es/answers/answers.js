@@ -3,8 +3,8 @@
 (()=>{
 'use strict'
 const G=GIFT,$=s=>document.querySelector(s),M=$('main'),V=$('label input'),Y=$('#say'),D=$('dialog'),C=$('canvas'),W=$('form input'),B=$('#make'),I=$('#info'),calm=matchMedia('(prefers-reduced-motion:reduce)'),
-titles='ya voy|buenas noches|yo también|gracias|qué orgullo|¿¿qué??|¿un café?|voy tarde|sí|no|un abrazo|sigo riéndome'.split('|'),
-scenes='a bicycle lamp on a wet lane|a hand turns down a lamp|two windows light up in turn|one more flower in a jar|a crown for a tiny cactus|a cat peeks round a door|a second cup slides in|toast pops up and a shoe hops past|a fairground lights up|a tortoise ducks into its shell|one sleeve hugs the other coat|a teapot lid rattles'.split('|'),
+titles='ya voy|buenas noches|yo también|gracias|qué orgullo|¿¿qué??|¿un café?|voy tarde|sí|no|un abrazo|sigo riéndome|buenos días|te extraño|perdón|suerte|ya llegué|a dormir|feliz cumpleaños|te quiero|espérame|¿cenamos?|no puedo hablar|lo logramos'.split('|'),
+scenes='la luz de una bici en un camino mojado|una mano baja la luz de una lámpara|dos ventanas se encienden, una y luego la otra|una flor más en el frasco|una coronita para un cactus muy pequeño|un gato se asoma por la puerta|se acerca otra taza|salta el pan tostado y pasa un zapato brincando|se enciende la feria|una tortuga se mete en su caparazón|una manga abraza al otro abrigo|a la tetera le tiembla la tapa|el sol llega a una taza azul en la ventana|un perro con la barbilla en una pantufla levanta una oreja|una patita de gato empuja por la mesa una taza con una margarita|una catarina se posa en el trébol de cuatro hojas|dos botitas amarillas caen junto a las grandes|un búho en la ventana parpadea y ladea la cabeza|se apaga la velita de un pastelito y se vuelve a prender sola|una cucharita se da la vuelta en el cajón y se acomoda junto a la otra|cinco patitos cruzan el camino, y luego el sexto, corriendo|un perro mira su plato vacío, te mira y mira el plato|un erizo hecho bolita abre un ojo y lo cierra|un lanzaconfeti truena entre dos libros muy serios'.split('|'),
 video='mp4',root='/answers/',pool=new Map,queue=[],busy={gif:0,mp4:0},
 format=()=>V.checked?video:'gif',free=u=>URL.revokeObjectURL(u),
 make=(p,s)=>p.appendChild(document.createElement(s)),
@@ -99,7 +99,7 @@ waiting=null;a.el.className=file?'wait ready':''
 say(file?a.name+' · ya está. toca otra vez.':'no se pudo cargar. toca para reintentar.')
 })
 }
-const cards=titles.slice(0,9).map((name,i)=>{
+const cards=titles.map((name,i)=>{
 let el=make(M,'article'),id=el.id=String(i+1).padStart(2,'0'),
 b=make(el,'button'),pic=make(b,'em'),img=make(pic,'img'),v=make(pic,'video'),edit=make(el,'button'),play=make(el,'button'),
 a={el,id,name,img,v,play}
