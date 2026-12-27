@@ -1,0 +1,1368 @@
+You're the last engineer to look before four hundred people get this tomorrow. Below is one web page: a phone page used outdoors on a pickleball court. Its logic has been checked thoroughly from outside (165,000 taps against a second version), so don't spend time on the rules. Look for what goes wrong in real hands: iPhone Safari and Android Chrome, sound and speech that need a touch, a phone that locks in the middle, a page reloaded or opened a week later, private browsing, a fat thumb hitting twice, the keyboard covering things, big text turned on, VoiceOver, turning the phone sideways, a dropdown or dialog that Safari draws differently, no signal, a name with an accent or an apostrophe or forty letters, a link opened from Messages.
+For each: what the person sees or hears, the line of code, and the smallest fix. Most serious first, ten at most. If something needs a real phone to be sure, say so. No praise, no summary, no tools. Everything you need is below.
+
+===== THE PAGE
+1	<!DOCTYPE html>
+2	<html lang="en">
+3	<head>
+4	  <meta charset="utf-8">
+5	  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+6	  <meta name="theme-color" content="#0f2438">
+7	  <meta name="description" content="Call the score, see who serves and keep track of every rally in a game of pickleball.">
+8	  <title>Zero zero two</title>
+9	  <link rel="icon" href="data:,">
+10	  <style>
+11	    @font-face {
+12	      font-family: Caprasimo;
+13	      src: url("/in-or-out/fonts/caprasimo-latin-400-normal.woff2") format("woff2");
+14	      font-weight: 400;
+15	      font-display: swap;
+16	    }
+17	    @font-face {
+18	      font-family: Figtree;
+19	      src: url("/in-or-out/fonts/figtree-latin-400-normal.woff2") format("woff2");
+20	      font-weight: 400;
+21	      font-display: swap;
+22	    }
+23	    @font-face {
+24	      font-family: Figtree;
+25	      src: url("/in-or-out/fonts/figtree-latin-600-normal.woff2") format("woff2");
+26	      font-weight: 600;
+27	      font-display: swap;
+28	    }
+29	    :root {
+30	      color-scheme: dark;
+31	      --navy: #0f2438;
+32	      --ink: #10233a;
+33	      --paper: #fdf6e6;
+34	      --court: #1f5f86;
+35	      --surround: #b9664f;
+36	      --fence: #1d5442;
+37	      --yellow: #dcee3a;
+38	      --sprite: 32px;
+39	      font: 400 16px/1.25 Figtree, system-ui, sans-serif;
+40	      background: var(--navy);
+41	      color: var(--paper);
+42	    }
+43	    *, *::before, *::after { box-sizing: border-box; }
+44	    [hidden] { display: none !important; }
+45	    html, body { margin: 0; touch-action: manipulation; }
+46	    button, input, select { font: inherit; }
+47	    button {
+48	      min-height: 56px;
+49	      padding: 4px 9px;
+50	      border: 2px solid currentColor;
+51	      border-radius: 9px;
+52	      background: var(--navy);
+53	      color: var(--paper);
+54	      font-weight: 600;
+55	      cursor: pointer;
+56	      touch-action: manipulation;
+57	      user-select: none;
+58	      -webkit-user-select: none;
+59	    }
+60	    button:active:not(:disabled):not([aria-disabled="true"]) { box-shadow: inset 0 0 0 2px currentColor; }
+61	    button:disabled, button[aria-disabled="true"] {
+62	      border-style: dashed;
+63	      cursor: default;
+64	    }
+65	    :focus-visible {
+66	      outline: 3px solid var(--paper);
+67	      outline-offset: 2px;
+68	      box-shadow: 0 0 0 7px var(--ink);
+69	    }
+70	    .visually-hidden {
+71	      position: absolute;
+72	      width: 1px;
+73	      height: 1px;
+74	      margin: -1px;
+75	      padding: 0;
+76	      overflow: hidden;
+77	      clip-path: inset(50%);
+78	      white-space: nowrap;
+79	    }
+80	    h1, h2, p { margin: 0; }
+81	    h1, h2 { font-family: Caprasimo, Georgia, serif; font-weight: 400; }
+82	    #app {
+83	      width: 100%;
+84	      max-width: 1120px;
+85	      height: 100vh;
+86	      height: 100dvh;
+87	      min-height: 480px;
+88	      margin-inline: auto;
+89	      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+90	        max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+91	      display: grid;
+92	      grid-template: "top" auto "score" auto "court" minmax(0, 1fr)
+93	        "status" auto "rally" auto "tools" auto / minmax(0, 1fr);
+94	      gap: 7px;
+95	    }
+96	    .top {
+97	      grid-area: top;
+98	      display: grid;
+99	      grid-template-columns: 84px minmax(0, 1fr) 84px;
+100	      align-items: center;
+101	      gap: 6px;
+102	    }
+103	    .top h1 {
+104	      text-align: center;
+105	      font-size: clamp(1rem, 5vw, 1.55rem);
+106	      line-height: 1.05;
+107	    }
+108	    #game-button { justify-self: start; min-width: 66px; }
+109	    #sound-button { padding-inline: 4px; }
+110	    .score {
+111	      grid-area: score;
+112	      display: grid;
+113	      grid-auto-flow: column;
+114	      grid-auto-columns: minmax(0, 1fr);
+115	      align-content: center;
+116	      background: var(--paper);
+117	      color: var(--ink);
+118	      border-radius: 9px;
+119	      padding: 4px 12px 5px;
+120	      text-align: center;
+121	    }
+122	    .score-cell { position: relative; min-width: 0; }
+123	    .score-label { display: block; font-weight: 600; line-height: 1.1; }
+124	    .score-number {
+125	      display: block;
+126	      font: 400 clamp(46px, 14.25vw, 82px)/.94 Caprasimo, Georgia, serif;
+127	      font-variant-numeric: tabular-nums;
+128	    }
+129	    .score[data-compact="true"] .score-number { font-size: clamp(28px, 9vw, 55px); }
+130	    .score-cell:not(:last-child) .score-number::after {
+131	      content: ",";
+132	      position: absolute;
+133	      bottom: 0;
+134	      right: 0;
+135	      transform: translateX(50%);
+136	      font-size: .72em;
+137	    }
+138	    .court {
+139	      grid-area: court;
+140	      position: relative;
+141	      isolation: isolate;
+142	      min-height: 0;
+143	      background: var(--surround);
+144	      border: 2px solid var(--paper);
+145	      border-radius: 9px;
+146	    }
+147	    .fence {
+148	      position: absolute;
+149	      inset: 0 0 auto;
+150	      height: 9px;
+151	      border-radius: 6px 6px 0 0;
+152	      border-bottom: 2px solid var(--ink);
+153	      background: repeating-linear-gradient(100deg, var(--fence) 0 10px, #174535 10px 12px);
+154	    }
+155	    .court-lines { position: absolute; inset: 0; }
+156	    .court-lines svg { width: 100%; height: 100%; display: block; }
+157	    .court-line { stroke: var(--paper); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+158	    .court-net { stroke: var(--ink); stroke-width: 4px; vector-effect: non-scaling-stroke; }
+159	    #serve-path {
+160	      fill: none;
+161	      stroke: var(--paper);
+162	      stroke-width: 3px;
+163	      stroke-linecap: round;
+164	      stroke-dasharray: 1 7;
+165	      vector-effect: non-scaling-stroke;
+166	    }
+167	    .player {
+168	      position: absolute;
+169	      top: var(--y);
+170	      left: var(--x);
+171	      transform: translateX(-50%);
+172	      margin-top: calc(-1 * var(--sprite) - 3px);
+173	      display: flex;
+174	      flex-direction: column;
+175	      align-items: center;
+176	      justify-content: flex-start;
+177	      width: min(40%, 180px);
+178	      padding: 3px 0 0;
+179	      border: 0;
+180	      background: transparent;
+181	      z-index: 1;
+182	    }
+183	    .player:focus-visible { z-index: 3; }
+184	    .figure {
+185	      position: relative;
+186	      display: grid;
+187	      place-items: center;
+188	      width: var(--sprite);
+189	      height: var(--sprite);
+190	      isolation: isolate;
+191	    }
+192	    .figure::before {
+193	      content: "";
+194	      position: absolute;
+195	      z-index: -1;
+196	      bottom: 1px;
+197	      left: 34%;
+198	      width: 94%;
+199	      height: 24%;
+200	      transform: skewX(-40deg);
+201	      background: #0f243875;
+202	      border-radius: 2px;
+203	    }
+204	    .figure img {
+205	      display: block;
+206	      width: var(--sprite);
+207	      height: var(--sprite);
+208	      image-rendering: pixelated;
+209	      pointer-events: none;
+210	    }
+211	    .initials {
+212	      display: grid;
+213	      place-items: center;
+214	      width: 100%;
+215	      height: 100%;
+216	      border: 2px solid var(--ink);
+217	      border-radius: 50%;
+218	      background: var(--avatar);
+219	      color: var(--ink);
+220	    }
+221	    .ball {
+222	      position: absolute;
+223	      right: -8px;
+224	      bottom: 4px;
+225	      width: 15px;
+226	      height: 15px;
+227	      border: 2px solid var(--ink);
+228	      border-radius: 50%;
+229	      background: var(--yellow);
+230	    }
+231	    .plate {
+232	      max-width: 100%;
+233	      margin-top: 2px;
+234	      padding: 1px 7px 2px;
+235	      overflow: hidden;
+236	      text-overflow: ellipsis;
+237	      white-space: nowrap;
+238	      border: 1px solid var(--ink);
+239	      border-radius: 4px;
+240	      background: var(--paper);
+241	      color: var(--ink);
+242	      font-size: 14px;
+243	      line-height: 1.1;
+244	    }
+245	    .status {
+246	      grid-area: status;
+247	      display: flex;
+248	      justify-content: center;
+249	      align-items: center;
+250	      flex-wrap: wrap;
+251	      gap: 2px 8px;
+252	      min-height: 23px;
+253	      text-align: center;
+254	      line-height: 1.12;
+255	      font-weight: 600;
+256	      overflow-wrap: anywhere;
+257	    }
+258	    #end-change {
+259	      padding: 3px 7px;
+260	      border-radius: 4px;
+261	      color: var(--ink);
+262	      background: var(--paper);
+263	    }
+264	    .rally {
+265	      grid-area: rally;
+266	      display: grid;
+267	      gap: 4px;
+268	      text-align: center;
+269	    }
+270	    #rally-prompt { font-weight: 600; }
+271	    .rally-buttons, .result-buttons, .tools, .dialog-actions {
+272	      display: grid;
+273	      grid-auto-flow: column;
+274	      grid-auto-columns: minmax(0, 1fr);
+275	    }
+276	    .rally-buttons, .result-buttons { gap: 20px; }
+277	    .rally-buttons button, .result-buttons button, .tools button { min-height: 64px; }
+278	    .rally-buttons button { font-size: 1.55rem; }
+279	    .paper-button {
+280	      border-color: var(--paper);
+281	      background: var(--paper);
+282	      color: var(--ink);
+283	    }
+284	    .rally-buttons .paper-button, .rally-buttons button:not(.paper-button) {
+285	      box-shadow: inset 0 -4px 0 #1f5f8666;
+286	    }
+287	    .rally-buttons button:active:not(:disabled) { box-shadow: inset 0 0 0 3px var(--court); }
+288	    #result-panel { display: grid; gap: 5px; }
+289	    #result-text { line-height: 1.15; overflow-wrap: anywhere; }
+290	    .tools { grid-area: tools; gap: 7px; }
+291	    #call-button {
+292	      display: flex;
+293	      align-items: center;
+294	      justify-content: center;
+295	      gap: 5px;
+296	      padding-inline: 4px;
+297	      background: var(--yellow);
+298	      color: var(--ink);
+299	      border-color: var(--ink);
+300	      box-shadow: inset 0 0 0 1px var(--ink);
+301	    }
+302	    #call-button svg { width: 19px; height: 19px; flex: none; }
+303	    dialog {
+304	      width: min(510px, calc(100% - 24px));
+305	      max-height: calc(100vh - 24px);
+306	      max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+307	      padding: 16px;
+308	      border: 2px solid var(--paper);
+309	      border-radius: 12px;
+310	      background: var(--navy);
+311	      color: var(--paper);
+312	      overscroll-behavior: contain;
+313	    }
+314	    dialog::backdrop { background: #0f2438c7; }
+315	    dialog h2 { margin-bottom: 12px; font-size: 1.5rem; }
+316	    #dialog-body, .dialog-form { display: grid; gap: 12px; }
+317	    .dialog-actions { gap: 8px; }
+318	    fieldset {
+319	      min-width: 0;
+320	      margin: 0;
+321	      padding: 6px 0 0;
+322	      border: 0;
+323	    }
+324	    legend { padding: 0; font-weight: 600; }
+325	    .choices {
+326	      display: grid;
+327	      grid-auto-flow: column;
+328	      grid-auto-columns: minmax(0, 1fr);
+329	      gap: 6px;
+330	    }
+331	    .choice {
+332	      display: flex;
+333	      align-items: center;
+334	      justify-content: center;
+335	      gap: 7px;
+336	      min-height: 56px;
+337	      padding: 4px;
+338	      border: 2px solid var(--paper);
+339	      border-radius: 8px;
+340	      font-weight: 600;
+341	      cursor: pointer;
+342	      touch-action: manipulation;
+343	    }
+344	    .choice:has(input:checked) { background: var(--paper); color: var(--ink); }
+345	    .choice input { margin: 0; accent-color: var(--fence); }
+346	    .name-field, .setup-slot { display: grid; align-content: start; gap: 4px; }
+347	    .setup-team {
+348	      border-top: 2px solid var(--court);
+349	      padding-top: 8px;
+350	    }
+351	    .setup-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+352	    .setup-slots[data-single="true"] { grid-template-columns: minmax(0, 1fr); }
+353	    .setup-slot label { font-weight: 600; }
+354	    .name-field input, .setup-slot select {
+355	      width: 100%;
+356	      min-height: 56px;
+357	      padding: 6px 8px;
+358	      border: 2px solid var(--paper);
+359	      border-radius: 8px;
+360	      background: var(--paper);
+361	      color: var(--ink);
+362	    }
+363	    .history-list {
+364	      display: grid;
+365	      gap: 6px;
+366	      margin: 0;
+367	      padding: 2px;
+368	      list-style: none;
+369	    }
+370	    .history-list button {
+371	      display: flex;
+372	      justify-content: space-between;
+373	      align-items: center;
+374	      gap: 8px;
+375	      width: 100%;
+376	      text-align: left;
+377	    }
+378	    .history-list small { display: block; font-size: .875rem; }
+379	    .history-list strong { text-align: right; }
+380	    .preview {
+381	      padding: 10px;
+382	      border-radius: 8px;
+383	      background: var(--paper);
+384	      color: var(--ink);
+385	    }
+386	    .preview output { display: block; margin-top: 2px; font-size: 1.35rem; font-weight: 600; }
+387	    @media (min-height: 720px) and (orientation: portrait), (min-height: 550px) and (orientation: landscape) {
+388	      :root { --sprite: 64px; }
+389	    }
+390	    @media (orientation: landscape) and (min-width: 540px) {
+391	      #app {
+392	        max-height: 920px;
+393	        min-height: 320px;
+394	        grid-template: "top top" auto "court score" minmax(0, 1fr)
+395	          "court rally" auto "court tools" auto "status tools" auto
+396	          / minmax(0, 1.2fr) minmax(245px, .95fr);
+397	        gap: 8px 12px;
+398	      }
+399	      .score-number { font-size: clamp(46px, 8vw, 82px); }
+400	      .score[data-compact="true"] .score-number { font-size: clamp(26px, 5vw, 55px); }
+401	    }
+402	    @media (prefers-reduced-motion: reduce) {
+403	      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+404	    }
+405	  </style>
+406	  <script defer src="/one-point/vendor/office-traits.js"></script>
+407	  <script defer src="/one-point/vendor/office-noun.js"></script>
+408	</head>
+409	<body>
+410	  <main id="app">
+411	    <header class="top">
+412	      <button id="game-button" type="button" aria-haspopup="dialog">Game</button>
+413	      <h1>Zero zero two</h1>
+414	      <button id="sound-button" type="button" aria-label="Sound off" aria-pressed="false">Sound off</button>
+415	    </header>
+416	    <div id="score" class="score" role="group" aria-label="Score"></div>
+417	    <section id="court" class="court" aria-label="Court">
+418	      <div class="fence" aria-hidden="true"></div>
+419	      <div class="court-lines" aria-hidden="true">
+420	        <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+421	          <path d="M 9 30 H 91 V 77 H 9 Z" fill="#1f5f86" class="court-line"></path>
+422	          <path d="M 9 42 H 91 M 9 65 H 91 M 50 30 V 42 M 50 65 V 77" class="court-line" fill="none"></path>
+423	          <path d="M 7 53.5 H 93 L 95 56 H 9 Z" fill="#0f2438" opacity=".35"></path>
+424	          <path d="M 7 53.5 H 93" class="court-net"></path>
+425	          <path d="M 9 53.5 H 91" class="court-line"></path>
+426	          <path id="serve-path" hidden></path>
+427	        </svg>
+428	      </div>
+429	    </section>
+430	    <div class="status">
+431	      <span id="end-change" hidden>Change ends</span>
+432	      <span id="service"></span>
+433	    </div>
+434	    <section class="rally" aria-label="Rally">
+435	      <p id="rally-prompt">Who won the rally?</p>
+436	      <div id="rally-buttons" class="rally-buttons" role="group" aria-labelledby="rally-prompt">
+437	        <button type="button" class="paper-button" data-win="us">Us</button>
+438	        <button type="button" data-win="them">Them</button>
+439	      </div>
+440	      <div id="result-panel" hidden>
+441	        <p id="result-text"></p>
+442	        <div class="result-buttons">
+443	          <button id="play-again" class="paper-button" type="button">Play again</button>
+444	          <button id="send-button" type="button">Send</button>
+445	        </div>
+446	      </div>
+447	    </section>
+448	    <div class="tools">
+449	      <button id="undo-button" type="button" aria-disabled="true">Undo</button>
+450	      <button id="call-button" type="button">
+451	        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+452	          <path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2.6-8a7 7 0 0 1 0 10"></path>
+453	        </svg>
+454	        <span>Call score</span>
+455	      </button>
+456	      <button id="history-button" type="button" aria-haspopup="dialog">History</button>
+457	    </div>
+458	  </main>
+459	  <div id="live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+460	  <dialog id="dialog" aria-labelledby="dialog-title">
+461	    <h2 id="dialog-title" tabindex="-1"></h2>
+462	    <div id="dialog-body"></div>
+463	  </dialog>
+464	  <script>
+465	    /*
+466	      Pure game logic. Players are A/B (Us) and C/D (Them).
+467	      newGame(options) takes format, target, firstServingTeam, nearTeam, right and names. It returns a fresh game.
+468	      tap(game, winner) records a rally won by "us" or "them". undo(game) rolls back one action.
+469	      rename(game, id, name) saves a name. change(game, rallyIndex, winner) corrects a zero-based rally.
+470	      preview(game, rallyIndex, winner) returns the corrected board and the number of later rallies removed.
+471	      view(game) returns the call, spoken words, screen positions, service and finish state.
+472	      In that view, ended marks the one-time change of ends, changeEnds marks its rally, and over marks a finish.
+473	      history(game) returns rally rows in chronological order. check() returns { name, ok, got, want } rows.
+474	      All game operations return new values and leave their arguments alone.
+475	    */
+476	    window.__T__ = (() => {
+477	      "use strict";
+478	
+479	      const teams = { us: ["A", "B"], them: ["C", "D"] };
+480	      const defaults = { A: "Coffee", B: "Mug", C: "Pencil", D: "Calendar" };
+481	      const limits = { 11: 6, 15: 8, 21: 11 };
+482	      const small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+483	        "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+484	      const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+485	
+486	      const isTeam = team => team === "us" || team === "them";
+487	      const other = team => team === "us" ? "them" : "us";
+488	      const partner = (team, id) => teams[team].find(player => player !== id);
+489	      const titleCase = text => text[0].toUpperCase() + text.slice(1);
+490	      const cleanName = (id, name) => typeof name === "string" && name.trim()
+491	        ? name.trim().slice(0, 24)
+492	        : defaults[id];
+493	
+494	      function newGame(options = {}) {
+495	        const target = Number(options.target);
+496	        return {
+497	          setup: {
+498	            format: options.format === "singles" ? "singles" : "doubles",
+499	            target: Object.hasOwn(limits, target) ? target : 11,
+500	            firstServingTeam: options.firstServingTeam === "them" ? "them" : "us",
+501	            nearTeam: options.nearTeam === "them" ? "them" : "us",
+502	            right: {
+503	              us: options.right?.us === "B" ? "B" : "A",
+504	              them: options.right?.them === "D" ? "D" : "C"
+505	            },
+506	            names: Object.fromEntries(Object.keys(defaults).map(id => [id, cleanName(id, options.names?.[id])]))
+507	          },
+508	          rallies: [],
+509	          actions: []
+510	        };
+511	      }
+512	
+513	      // rightPlayer takes a setup, scores and team and returns the identity on that team's right.
+514	      function rightPlayer(setup, scores, team) {
+515	        const original = setup.right[team];
+516	        return scores[team] % 2 === 0 ? original : partner(team, original);
+517	      }
+518	
+519	      // initial and next construct rally states from a setup, then from a state and a winner.
+520	      function initial(setup) {
+521	        return {
+522	          scores: { us: 0, them: 0 },
+523	          serving: setup.firstServingTeam,
+524	          player: setup.right[setup.firstServingTeam],
+525	          number: setup.format === "doubles" ? 2 : 1,
+526	          ended: false,
+527	          changeEnds: false,
+528	          over: false
+529	        };
+530	      }
+531	
+532	      function next(setup, state, winner) {
+533	        const { serving, number, scores } = state;
+534	        if (winner === serving) {
+535	          const updated = { ...scores, [serving]: scores[serving] + 1 };
+536	          const changeEnds = !state.ended && updated[serving] === limits[setup.target];
+537	          return {
+538	            ...state,
+539	            scores: updated,
+540	            ended: state.ended || changeEnds,
+541	            changeEnds,
+542	            over: updated[serving] >= setup.target && updated[serving] - updated[other(serving)] >= 2
+543	          };
+544	        }
+545	        if (setup.format === "doubles" && number === 1) {
+546	          return { ...state, player: partner(serving, state.player), number: 2, changeEnds: false };
+547	        }
+548	        return {
+549	          ...state,
+550	          serving: winner,
+551	          player: setup.format === "singles" ? setup.right[winner] : rightPlayer(setup, scores, winner),
+552	          number: 1,
+553	          changeEnds: false
+554	        };
+555	      }
+556	
+557	      // words turns a nonnegative score into English number words.
+558	      function words(value) {
+559	        if (value < 20) return small[value];
+560	        if (value < 100) {
+561	          const rest = value % 10;
+562	          return tens[Math.floor(value / 10)] + (rest ? "-" + small[rest] : "");
+563	        }
+564	        for (const [size, name] of [[1e9, "billion"], [1e6, "million"], [1000, "thousand"], [100, "hundred"]]) {
+565	          if (value >= size) {
+566	            const rest = value % size;
+567	            return words(Math.floor(value / size)) + " " + name + (rest ? " " + words(rest) : "");
+568	          }
+569	        }
+570	      }
+571	
+572	      // project takes a setup and rally state and returns the public board.
+573	      function project(setup, state) {
+574	        const { serving, player, scores, number, ended, changeEnds, over } = state;
+575	        const receiving = other(serving);
+576	        const singles = setup.format === "singles";
+577	        const nearTeam = ended ? other(setup.nearTeam) : setup.nearTeam;
+578	        const farTeam = other(nearTeam);
+579	        let far;
+580	        let near;
+581	
+582	        if (singles) {
+583	          far = [null, null];
+584	          near = [null, null];
+585	          const servesNear = serving === nearTeam;
+586	          const servesRight = scores[serving] % 2 === 0;
+587	          const column = Number(servesNear === servesRight);
+588	          (servesNear ? near : far)[column] = player;
+589	          (servesNear ? far : near)[1 - column] = setup.right[receiving];
+590	        } else {
+591	          const farRight = rightPlayer(setup, scores, farTeam);
+592	          const nearRight = rightPlayer(setup, scores, nearTeam);
+593	          far = [farRight, partner(farTeam, farRight)];
+594	          near = [partner(nearTeam, nearRight), nearRight];
+595	        }
+596	
+597	        const servesNear = serving === nearTeam;
+598	        const servingColumn = (servesNear ? near : far).indexOf(player);
+599	        const receiver = (servesNear ? far : near)[1 - servingColumn];
+600	        const call = [scores[serving], scores[receiving]];
+601	        if (!singles && !over) call.push(number);
+602	        const spoken = call.map(words).join(", ");
+603	        return {
+604	          call,
+605	          says: over ? `Game. ${titleCase(spoken)}.` : `${titleCase(spoken)}.`,
+606	          far,
+607	          near,
+608	          farTeam,
+609	          nearTeam,
+610	          serving,
+611	          server: over ? null : player,
+612	          receiver: over ? null : receiver,
+613	          ended,
+614	          changeEnds,
+615	          over,
+616	          winner: over ? serving : null
+617	        };
+618	      }
+619	
+620	      // replay takes a setup and rally list and returns the last legal state, its length and optional rows.
+621	      function replay(setup, rallies, withRows = false) {
+622	        let state = initial(setup);
+623	        let count = 0;
+624	        const rows = [];
+625	        for (const winner of rallies) {
+626	          if (state.over) break;
+627	          state = next(setup, state, winner);
+628	          if (withRows) rows.push({ index: count, winner, view: project(setup, state) });
+629	          count += 1;
+630	        }
+631	        return { state, count, rows };
+632	      }
+633	
+634	      const view = game => project(game.setup, replay(game.setup, game.rallies).state);
+635	      const history = game => replay(game.setup, game.rallies, true).rows;
+636	
+637	      function tap(game, winner) {
+638	        if (!isTeam(winner) || view(game).over) return { ...game };
+639	        return {
+640	          ...game,
+641	          rallies: [...game.rallies, winner],
+642	          actions: [...game.actions, { type: "rally" }]
+643	        };
+644	      }
+645	
+646	      function rename(game, id, name) {
+647	        if (!Object.hasOwn(defaults, id)) return { ...game };
+648	        const updated = cleanName(id, name);
+649	        const previous = game.setup.names[id];
+650	        if (updated === previous) return { ...game };
+651	        return {
+652	          ...game,
+653	          setup: { ...game.setup, names: { ...game.setup.names, [id]: updated } },
+654	          actions: [...game.actions, { type: "name", id, previous }]
+655	        };
+656	      }
+657	
+658	      function undo(game) {
+659	        const action = game.actions[game.actions.length - 1];
+660	        if (!action) return { ...game };
+661	        const actions = game.actions.slice(0, -1);
+662	        if (action.type === "name") {
+663	          const names = { ...game.setup.names, [action.id]: action.previous };
+664	          return { ...game, setup: { ...game.setup, names }, actions };
+665	        }
+666	        const rallies = action.type === "correction" ? action.previous.slice() : game.rallies.slice(0, -1);
+667	        return { ...game, rallies, actions };
+668	      }
+669	
+670	      // correctedRallies returns a candidate list with one replacement, or null for an invalid index or winner.
+671	      function correctedRallies(game, index, winner) {
+672	        if (!Number.isInteger(index) || index < 0 || index >= game.rallies.length || !isTeam(winner)) return null;
+673	        const rallies = game.rallies.slice();
+674	        rallies[index] = winner;
+675	        return rallies;
+676	      }
+677	
+678	      function preview(game, rallyIndex, winner) {
+679	        const rallies = correctedRallies(game, rallyIndex, winner) ?? game.rallies;
+680	        const { state, count } = replay(game.setup, rallies);
+681	        return { view: project(game.setup, state), removed: rallies.length - count, count };
+682	      }
+683	
+684	      function change(game, rallyIndex, winner) {
+685	        const rallies = correctedRallies(game, rallyIndex, winner);
+686	        if (!rallies || game.rallies[rallyIndex] === winner) return { ...game };
+687	        const { count } = replay(game.setup, rallies);
+688	        return {
+689	          ...game,
+690	          rallies: rallies.slice(0, count),
+691	          actions: [...game.actions, { type: "correction", previous: game.rallies.slice() }]
+692	        };
+693	      }
+694	
+695	      function check() {
+696	        const checks = [];
+697	        const run = (game, letters) => [...letters].reduce((current, letter) =>
+698	          tap(current, letter === "U" ? "us" : "them"), game);
+699	        const fromZero = (letters = "", options = {}) => run(newGame({
+700	          ...options, names: { A: "A", B: "B", C: "C", D: "D" }
+701	        }), letters);
+702	        const add = (name, got, want) => checks.push({ name, ok: got === want, got, want });
+703	        const compactCall = board => board.over ? `Game. ${board.call.join(", ")}.` : board.call.join(", ");
+704	        const signature = board => {
+705	          const row = side => side.map(id => id ? id + (id === board.server ? "*" : "") : "-").join(" ");
+706	          return `${compactCall(board)} | ${row(board.far)} / ${row(board.near)}`;
+707	        };
+708	        function table(name, game, rows) {
+709	          for (const [index, [step, want]] of rows.entries()) {
+710	            if (step === "Us") game = tap(game, "us");
+711	            if (step === "Them") game = tap(game, "them");
+712	            if (step === "Undo") game = undo(game);
+713	            if (step === "Change rally 1 to Them") game = change(game, 0, "them");
+714	            add(`${name}, ${index + 1}. ${step}`, signature(view(game)), want);
+715	          }
+716	        }
+717	
+718	        table("Opening service and two side outs", fromZero(), [
+719	          ["Start", "0, 0, 2 | C D / B A*"],
+720	          ["Them", "0, 0, 1 | C* D / B A"],
+721	          ["Them", "1, 0, 1 | D C* / B A"],
+722	          ["Us", "1, 0, 2 | D* C / B A"],
+723	          ["Us", "0, 1, 1 | D C / B A*"],
+724	          ["Us", "1, 1, 1 | D C / A* B"]
+725	        ]);
+726	        table("Change ends, undo and change again", fromZero("T".repeat(5) + "U".repeat(7)), [
+727	          ["Start", "5, 4, 1 | C D / A* B"],
+728	          ["Us", "6, 4, 1 | A* B / D C"],
+729	          ["Undo", "5, 4, 1 | C D / A* B"],
+730	          ["Us", "6, 4, 1 | A* B / D C"],
+731	          ["Them", "6, 4, 2 | A B* / D C"],
+732	          ["Them", "4, 6, 1 | A B / D C*"]
+733	        ]);
+734	        const tenAll = "T".repeat(11) + "U".repeat(12);
+735	        table("Ten-all with both teams losing service", fromZero(tenAll), [
+736	          ["Start", "10, 10, 1 | A* B / D C"],
+737	          ["Us", "11, 10, 1 | B A* / D C"],
+738	          ["Them", "11, 10, 2 | B* A / D C"],
+739	          ["Them", "10, 11, 1 | B A / D C*"],
+740	          ["Them", "11, 11, 1 | B A / C* D"],
+741	          ["Us", "11, 11, 2 | B A / C D*"],
+742	          ["Us", "11, 11, 1 | B* A / C D"],
+743	          ["Us", "12, 11, 1 | A B* / C D"],
+744	          ["Us", "Game. 13, 11. | B A / C D"],
+745	          ["Undo", "12, 11, 1 | A B* / C D"]
+746	        ]);
+747	        table("The wrong team three rallies ago", fromZero(), [
+748	          ["Start", "0, 0, 2 | C D / B A*"],
+749	          ["Us", "1, 0, 2 | C D / A* B"],
+750	          ["Them", "0, 1, 1 | C* D / A B"],
+751	          ["Them", "1, 1, 1 | D C* / A B"],
+752	          ["Us", "1, 1, 2 | D* C / A B"],
+753	          ["Change rally 1 to Them", "2, 0, 2 | C D* / B A"],
+754	          ["Undo", "1, 1, 2 | D* C / A B"]
+755	        ]);
+756	        table("Singles", fromZero("", { format: "singles" }), [
+757	          ["Start", "0, 0 | C - / - A*"],
+758	          ["Us", "1, 0 | - C / A* -"],
+759	          ["Us", "2, 0 | C - / - A*"],
+760	          ["Them", "0, 2 | C* - / - A"]
+761	        ]);
+762	        for (const [target, lead, rallies] of [[15, 8, "T".repeat(8) + "U".repeat(9)], [21, 11, tenAll]]) {
+763	          const game = fromZero(rallies, { target });
+764	          add(`To ${target}, before the change`, view(game).ended, false);
+765	          const changed = tap(game, "us");
+766	          add(`To ${target}, change at ${lead}`, signature(view(changed)), `${lead}, ${lead - 1}, 1 | A* B / D C`);
+767	          add(`To ${target}, show change ends`, view(changed).changeEnds, true);
+768	          const later = view(run(changed, "TTT"));
+769	          add(`To ${target}, change ends once`, `${later.nearTeam}, ${later.changeEnds}`, "them, false");
+770	        }
+771	        const finish = fromZero("U".repeat(10) + "TUUU");
+772	        const corrected = preview(finish, 10, "us");
+773	        add("Correction identifies the three rallies after the earlier finish", corrected.removed, 3);
+774	        add("Correction previews the finished call", corrected.view.says, "Game. Eleven, zero.");
+775	        add("Undo restores the removed rallies", undo(change(finish, 10, "us")).rallies.join(","), finish.rallies.join(","));
+776	        add("Opening receiver is diagonal", view(fromZero()).receiver, "C");
+777	        return checks;
+778	      }
+779	
+780	      return Object.freeze({ newGame, tap, undo, change, rename, view, history, preview, check });
+781	    })();
+782	
+783	    document.addEventListener("DOMContentLoaded", () => {
+784	      "use strict";
+785	
+786	      const engine = window.__T__;
+787	      const storageKey = "zero-zero-two:1";
+788	      const roster = {
+789	        A: { day: 14, initials: "Co", color: "#ecc389", team: "us" },
+790	        B: { day: 18, initials: "M", color: "#f3d1a3", team: "us" },
+791	        C: { day: 19, initials: "P", color: "#ead36e", team: "them" },
+792	        D: { day: 11, initials: "Ca", color: "#bdcadf", team: "them" }
+793	      };
+794	      const teamNames = { us: "Us", them: "Them" };
+795	      const opponent = team => team === "us" ? "them" : "us";
+796	      const ids = Object.keys(roster);
+797	      const $ = id => document.getElementById(id);
+798	      const dialog = $("dialog");
+799	      const dialogBody = $("dialog-body");
+800	      const court = $("court");
+801	      const players = {};
+802	      let game = load();
+803	      let board;
+804	      let sound = false;
+805	      let utterance = null;
+806	      let wake = null;
+807	      let requestingWake = false;
+808	      let opener = null;
+809	
+810	      function load() {
+811	        try {
+812	          const saved = JSON.parse(localStorage.getItem(storageKey));
+813	          if (saved?.setup && Array.isArray(saved.rallies) && Array.isArray(saved.actions)) {
+814	            const validWinner = winner => winner === "us" || winner === "them";
+815	            const validAction = action => action && (
+816	              action.type === "rally" ||
+817	              (action.type === "name" && Object.hasOwn(roster, action.id) && typeof action.previous === "string") ||
+818	              (action.type === "correction" && Array.isArray(action.previous) && action.previous.every(validWinner))
+819	            );
+820	            if (saved.rallies.every(validWinner) && saved.actions.every(validAction)) {
+821	              return { ...engine.newGame(saved.setup), rallies: saved.rallies, actions: saved.actions };
+822	            }
+823	          }
+824	        } catch {}
+825	        return engine.newGame();
+826	      }
+827	
+828	      function save() {
+829	        try { localStorage.setItem(storageKey, JSON.stringify(game)); } catch {}
+830	      }
+831	
+832	      function make(tag, className = "", text = "") {
+833	        const node = document.createElement(tag);
+834	        if (className) node.className = className;
+835	        if (text) node.textContent = text;
+836	        return node;
+837	      }
+838	
+839	      function button(text, handler, primary = false) {
+840	        const node = make("button", primary ? "paper-button" : "", text);
+841	        node.type = "button";
+842	        if (handler) node.addEventListener("click", handler);
+843	        return node;
+844	      }
+845	
+846	      function playerFigure(id) {
+847	        const item = roster[id];
+848	        const figure = make("span", "figure");
+849	        figure.style.setProperty("--avatar", item.color);
+850	        const fallback = make("span", "initials", item.initials);
+851	        try {
+852	          const noun = window.OfficeNoun.forDay(item.day);
+853	          const svg = window.OfficeNoun.svg(noun).replace(
+854	            /<rect\b(?=[^>]*\bwidth\s*=\s*["']100%["'])[^>]*(?:\/\s*>|>\s*<\/rect\s*>)/i, ""
+855	          );
+856	          const img = make("img");
+857	          img.alt = "";
+858	          img.draggable = false;
+859	          img.addEventListener("error", () => img.replaceWith(fallback), { once: true });
+860	          img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+861	          figure.append(img);
+862	        } catch {
+863	          figure.append(fallback);
+864	        }
+865	        return figure;
+866	      }
+867	
+868	      for (const id of ids) {
+869	        const node = button("", () => editName(id, node));
+870	        node.className = "player";
+871	        node.setAttribute("aria-haspopup", "dialog");
+872	        node.hidden = true;
+873	        const figure = playerFigure(id);
+874	        const ball = make("span", "ball");
+875	        ball.hidden = true;
+876	        figure.append(ball);
+877	        const plate = make("span", "plate");
+878	        plate.setAttribute("aria-hidden", "true");
+879	        figure.setAttribute("aria-hidden", "true");
+880	        node.append(figure, plate);
+881	        court.append(node);
+882	        players[id] = { node, ball, plate };
+883	      }
+884	
+885	      function callText(current) {
+886	        return current.over ? `Game. ${current.call.join(", ")}.` : current.call.join(", ");
+887	      }
+888	
+889	      function resultText() {
+890	        const name = id => game.setup.names[id];
+891	        const team = key => {
+892	          const members = ids.filter(id => roster[id].team === key);
+893	          return game.setup.format === "singles" ? name(game.setup.right[key]) : members.map(name).join(" and ");
+894	        };
+895	        return `${team(board.winner)} beat ${team(opponent(board.winner))}, ${board.call.join("-")}.`;
+896	      }
+897	
+898	      function renderScore() {
+899	        const labels = [teamNames[board.serving], teamNames[opponent(board.serving)], "Server"];
+900	        const score = $("score");
+901	        score.dataset.compact = String(board.call.some(number => number >= 100));
+902	        score.replaceChildren(...board.call.map((number, index) => {
+903	          const cell = make("div", "score-cell");
+904	          const value = make("span", "score-number", String(number));
+905	          value.setAttribute("aria-label", String(number));
+906	          cell.append(make("span", "score-label", labels[index]), value);
+907	          return cell;
+908	        }));
+909	      }
+910	
+911	      function renderCourt() {
+912	        const points = {};
+913	        for (const player of Object.values(players)) player.node.hidden = true;
+914	
+915	        for (const [side, near] of [[board.far, false], [board.near, true]]) {
+916	          side.forEach((id, column) => {
+917	            if (!id) return;
+918	            const name = game.setup.names[id];
+919	            const player = players[id];
+920	            const serving = id === board.server;
+921	            const receiving = id === board.receiver;
+922	            const kitchen = !board.over && game.setup.format === "doubles" &&
+923	              roster[id].team !== board.serving && !receiving;
+924	            const x = column === 0 ? 30 : 70;
+925	            const y = near ? (kitchen ? 63 : 88) : (kitchen ? 41 : 27);
+926	            points[id] = { x, y };
+927	            player.node.style.setProperty("--x", x + "%");
+928	            player.node.style.setProperty("--y", y + "%");
+929	            player.node.setAttribute("aria-label", `${name}, ${teamNames[roster[id].team]}, ${near ? "near" : "far"} ${column === 0 ? "screen left" : "screen right"}${serving ? ", serving" : receiving ? ", receiving" : ""}`);
+930	            player.plate.textContent = name;
+931	            player.ball.hidden = !serving;
+932	            player.node.hidden = false;
+933	          });
+934	        }
+935	
+936	        const path = $("serve-path");
+937	        path.toggleAttribute("hidden", board.over);
+938	        if (!board.over) {
+939	          const start = points[board.server];
+940	          const end = points[board.receiver];
+941	          path.setAttribute("d", `M ${start.x} ${start.y} L ${end.x} ${end.y}`);
+942	        }
+943	      }
+944	
+945	      function renderSound() {
+946	        const label = sound ? "Sound on" : "Sound off";
+947	        $("sound-button").textContent = label;
+948	        $("sound-button").setAttribute("aria-label", label);
+949	        $("sound-button").setAttribute("aria-pressed", String(sound));
+950	      }
+951	
+952	      function render() {
+953	        board = engine.view(game);
+954	        renderScore();
+955	        renderCourt();
+956	        renderSound();
+957	        $("end-change").hidden = !board.changeEnds;
+958	        $("service").textContent = board.over
+959	          ? `Game. ${board.winner === "us" ? "Us win" : "They win"}`
+960	          : `${game.setup.names[board.server]} serves to ${game.setup.names[board.receiver]}`;
+961	        $("rally-prompt").hidden = board.over;
+962	        $("rally-buttons").hidden = board.over;
+963	        $("result-panel").hidden = !board.over;
+964	        $("result-text").textContent = board.over ? resultText() : "";
+965	        $("undo-button").setAttribute("aria-disabled", String(game.actions.length === 0));
+966	      }
+967	
+968	      function cancelSpeech() {
+969	        try { window.speechSynthesis?.cancel(); } catch {}
+970	        utterance = null;
+971	      }
+972	
+973	      function speak() {
+974	        cancelSpeech();
+975	        try {
+976	          const synth = window.speechSynthesis;
+977	          if (!synth || !window.SpeechSynthesisUtterance) return;
+978	          const english = synth.getVoices().filter(voice => /^en(?:[-_]|$)/i.test(voice.lang));
+979	          const voice = english.find(item => /natural|enhanced|premium|neural/i.test(item.name))
+980	            || english.find(item => item.default)
+981	            || english.find(item => /^en-US$/i.test(item.lang))
+982	            || english[0];
+983	          const current = new SpeechSynthesisUtterance(board.says);
+984	          current.lang = voice?.lang || "en-US";
+985	          if (voice) current.voice = voice;
+986	          current.rate = .9;
+987	          utterance = current;
+988	          current.onend = current.onerror = () => {
+989	            if (utterance === current) utterance = null;
+990	          };
+991	          synth.speak(current);
+992	        } catch {}
+993	      }
+994	
+995	      function announce(prefix = "") {
+996	        const detail = board.over ? resultText() : `${$("service").textContent}.`;
+997	        $("live").textContent = `${prefix}${board.says}${board.changeEnds ? " Change ends." : ""} ${detail}`;
+998	      }
+999	
+1000	      async function syncWake() {
+1001	        if (board.over || document.visibilityState !== "visible") {
+1002	          if (wake) {
+1003	            const lock = wake;
+1004	            wake = null;
+1005	            try { await lock.release(); } catch {}
+1006	          }
+1007	          return;
+1008	        }
+1009	        if (wake || requestingWake || !navigator.wakeLock) return;
+1010	        requestingWake = true;
+1011	        try {
+1012	          const lock = await navigator.wakeLock.request("screen");
+1013	          if (board.over || document.visibilityState !== "visible") {
+1014	            await lock.release();
+1015	          } else {
+1016	            wake = lock;
+1017	            lock.addEventListener("release", () => {
+1018	              if (wake === lock) wake = null;
+1019	            }, { once: true });
+1020	          }
+1021	        } catch {
+1022	        } finally {
+1023	          requestingWake = false;
+1024	        }
+1025	      }
+1026	
+1027	      function commit(updated, prefix = "", call = true) {
+1028	        game = updated;
+1029	        save();
+1030	        render();
+1031	        announce(prefix);
+1032	        if (sound && call) speak();
+1033	        syncWake();
+1034	      }
+1035	
+1036	      function open(title, trigger) {
+1037	        if (!dialog.open) opener = trigger || document.activeElement;
+1038	        $("dialog-title").textContent = title;
+1039	        dialogBody.replaceChildren();
+1040	        if (!dialog.open) dialog.showModal();
+1041	        dialog.scrollTop = 0;
+1042	        $("dialog-title").focus();
+1043	      }
+1044	
+1045	      function close() { dialog.close(); }
+1046	
+1047	      function actions(...buttons) {
+1048	        const row = make("div", "dialog-actions");
+1049	        row.append(...buttons);
+1050	        return row;
+1051	      }
+1052	
+1053	      function formFor(submit) {
+1054	        const form = make("form", "dialog-form");
+1055	        form.addEventListener("submit", event => {
+1056	          event.preventDefault();
+1057	          submit();
+1058	        });
+1059	        return form;
+1060	      }
+1061	
+1062	      function submitButton(text) {
+1063	        const saveButton = button(text, null, true);
+1064	        saveButton.type = "submit";
+1065	        return saveButton;
+1066	      }
+1067	
+1068	      function nameField(id, value) {
+1069	        const label = make("label", "name-field");
+1070	        const input = make("input");
+1071	        input.id = id;
+1072	        input.type = "text";
+1073	        input.maxLength = 24;
+1074	        input.autocomplete = "off";
+1075	        input.value = value;
+1076	        label.append(make("span", "", "Name"), input);
+1077	        return { label, input };
+1078	      }
+1079	
+1080	      function editName(id, trigger) {
+1081	        open("Name", trigger);
+1082	        const field = nameField("player-name", game.setup.names[id]);
+1083	        const form = formFor(() => {
+1084	          const updated = engine.rename(game, id, field.input.value);
+1085	          close();
+1086	          if (updated.actions !== game.actions) commit(updated, "", false);
+1087	        });
+1088	        form.append(field.label, actions(button("Back", close), submitButton("Save")));
+1089	        dialogBody.append(form);
+1090	        field.input.focus();
+1091	        field.input.select();
+1092	      }
+1093	
+1094	      function choices(title, name, options, selected, onChange) {
+1095	        const group = make("fieldset");
+1096	        group.append(make("legend", "", title));
+1097	        const row = make("div", "choices");
+1098	        for (const [value, text] of options) {
+1099	          const label = make("label", "choice");
+1100	          const input = make("input");
+1101	          input.type = "radio";
+1102	          input.name = name;
+1103	          input.value = value;
+1104	          input.checked = value === String(selected);
+1105	          input.addEventListener("change", () => onChange(value));
+1106	          label.append(input, make("span", "", text));
+1107	          row.append(label);
+1108	        }
+1109	        group.append(row);
+1110	        return group;
+1111	      }
+1112	
+1113	      function showNewGame(draft = engine.newGame(game.setup).setup) {
+1114	        open("New game", $("game-button"));
+1115	        const form = formFor(() => {
+1116	          const updated = engine.newGame(draft);
+1117	          if (game.rallies.length && !board.over) {
+1118	            open("Start a new game?");
+1119	            dialogBody.append(make("p", "", "This clears the current game."), actions(
+1120	              button("Cancel", () => showNewGame(draft)),
+1121	              button("Start game", () => {
+1122	                close();
+1123	                commit(updated);
+1124	              }, true)
+1125	            ));
+1126	          } else {
+1127	            close();
+1128	            commit(updated);
+1129	          }
+1130	        });
+1131	        const teamOptions = Object.entries(teamNames);
+1132	        const sections = Object.keys(teamNames).map(team => setupTeam(team, draft));
+1133	
+1134	        form.append(
+1135	          choices("New game", "format", [["doubles", "Doubles"], ["singles", "Singles"]], draft.format, value => {
+1136	            draft.format = value;
+1137	            sections.forEach(section => section.sync());
+1138	          }),
+1139	          choices("Play to", "target", [["11", "11"], ["15", "15"], ["21", "21"]], draft.target, value => {
+1140	            draft.target = Number(value);
+1141	          }),
+1142	          choices("Who serves first?", "first", teamOptions, draft.firstServingTeam, value => { draft.firstServingTeam = value; }),
+1143	          choices("Who starts near you?", "near", teamOptions, draft.nearTeam, value => { draft.nearTeam = value; }),
+1144	          ...sections.map(section => section.group),
+1145	          actions(button("Back", close), submitButton("Start game"))
+1146	        );
+1147	        form.querySelector("legend").className = "visually-hidden";
+1148	        dialogBody.append(form);
+1149	      }
+1150	
+1151	      function setupTeam(team, draft) {
+1152	        const group = make("fieldset", "setup-team");
+1153	        const slots = make("div", "setup-slots");
+1154	        const members = ids.filter(id => roster[id].team === team);
+1155	        const entries = ["On the right to start", "On the left to start"].map((title, index) => {
+1156	          const slot = make("div", "setup-slot");
+1157	          const select = make("select");
+1158	          select.id = `${team}-slot-${index}`;
+1159	          const label = make("label", "", title);
+1160	          label.htmlFor = select.id;
+1161	          for (const id of members) {
+1162	            const option = make("option");
+1163	            option.value = id;
+1164	            select.append(option);
+1165	          }
+1166	          const field = nameField(`${team}-name-${index}`, "");
+1167	          select.addEventListener("change", () => {
+1168	            draft.right[team] = index === 0 ? select.value : members.find(id => id !== select.value);
+1169	            sync();
+1170	          });
+1171	          field.input.addEventListener("input", () => {
+1172	            draft.names[select.value] = field.input.value;
+1173	            updateOptions();
+1174	          });
+1175	          slot.append(label, select, field.label);
+1176	          slots.append(slot);
+1177	          return { slot, select, field };
+1178	        });
+1179	
+1180	        function updateOptions() {
+1181	          for (const { select } of entries) {
+1182	            for (const option of select.options) {
+1183	              const id = option.value;
+1184	              option.textContent = draft.names[id].trim() || engine.newGame().setup.names[id];
+1185	            }
+1186	          }
+1187	        }
+1188	
+1189	        function sync() {
+1190	          const singles = draft.format === "singles";
+1191	          slots.dataset.single = String(singles);
+1192	          entries[1].slot.hidden = singles;
+1193	          updateOptions();
+1194	          entries.forEach(({ select, field }, index) => {
+1195	            const id = index === 0 ? draft.right[team] : members.find(member => member !== draft.right[team]);
+1196	            select.value = id;
+1197	            field.input.value = draft.names[id];
+1198	          });
+1199	        }
+1200	
+1201	        group.append(make("legend", "", teamNames[team]), slots);
+1202	        sync();
+1203	        return { group, sync };
+1204	      }
+1205	
+1206	      function showHistory(focusIndex) {
+1207	        open("History", $("history-button"));
+1208	        const rows = engine.history(game);
+1209	        if (!rows.length) {
+1210	          dialogBody.append(make("p", "", "No rallies yet."));
+1211	        } else {
+1212	          const list = make("ol", "history-list");
+1213	          list.reversed = true;
+1214	          for (const row of rows.reverse()) {
+1215	            const item = make("li");
+1216	            const entry = button("", () => editRally(row.index));
+1217	            entry.id = `history-rally-${row.index}`;
+1218	            const description = make("span", "", `Rally ${row.index + 1}`);
+1219	            description.append(make("small", "", `${teamNames[row.winner]} won`));
+1220	            entry.append(description, make("strong", "", callText(row.view)));
+1221	            item.append(entry);
+1222	            list.append(item);
+1223	          }
+1224	          dialogBody.append(list);
+1225	        }
+1226	        dialogBody.append(actions(button("Back", close)));
+1227	        if (Number.isInteger(focusIndex)) $(`history-rally-${focusIndex}`)?.focus();
+1228	      }
+1229	
+1230	      function editRally(index, selection = game.rallies[index]) {
+1231	        open(`Rally ${index + 1}`);
+1232	        let winner = selection;
+1233	        const result = make("output");
+1234	        result.id = "corrected-call";
+1235	        const label = make("label", "", "New score");
+1236	        label.htmlFor = result.id;
+1237	        const previewPanel = make("div", "preview");
+1238	        previewPanel.append(label, result);
+1239	        const submit = submitButton("Save change");
+1240	
+1241	        function saveChange() {
+1242	          close();
+1243	          commit(engine.change(game, index, winner), "New score. ");
+1244	        }
+1245	
+1246	        const form = formFor(() => {
+1247	          if (winner === game.rallies[index]) return;
+1248	          const candidate = engine.preview(game, index, winner);
+1249	          if (!candidate.removed) {
+1250	            saveChange();
+1251	            return;
+1252	          }
+1253	          open(`The game ended at rally ${candidate.count}. Remove the next ${candidate.removed} ${candidate.removed === 1 ? "rally" : "rallies"}?`);
+1254	          dialogBody.append(actions(
+1255	            button("Cancel", () => editRally(index, winner)),
+1256	            button("Remove rallies", saveChange, true)
+1257	          ));
+1258	        });
+1259	
+1260	        function update() {
+1261	          result.value = callText(engine.preview(game, index, winner).view);
+1262	          submit.disabled = winner === game.rallies[index];
+1263	        }
+1264	
+1265	        form.append(
+1266	          choices("Change winner", "corrected-winner", [["us", "Us won"], ["them", "Them won"]], winner, value => {
+1267	            winner = value;
+1268	            update();
+1269	          }),
+1270	          previewPanel,
+1271	          actions(button("Back", () => showHistory(index)), submit)
+1272	        );
+1273	        dialogBody.append(form);
+1274	        update();
+1275	      }
+1276	
+1277	      async function sendResult() {
+1278	        const text = resultText();
+1279	        if (navigator.share) {
+1280	          try {
+1281	            await navigator.share({ text });
+1282	            return;
+1283	          } catch (error) {
+1284	            if (error?.name === "AbortError") return;
+1285	          }
+1286	        }
+1287	        try {
+1288	          await navigator.clipboard.writeText(text);
+1289	          $("live").textContent = "Copied.";
+1290	          return;
+1291	        } catch {}
+1292	        const field = make("textarea", "visually-hidden");
+1293	        field.value = text;
+1294	        field.readOnly = true;
+1295	        document.body.append(field);
+1296	        field.select();
+1297	        let copied = false;
+1298	        try { copied = document.execCommand("copy"); } catch {}
+1299	        field.remove();
+1300	        $("send-button").focus();
+1301	        if (copied) {
+1302	          $("live").textContent = "Copied.";
+1303	        } else {
+1304	          const range = document.createRange();
+1305	          range.selectNodeContents($("result-text"));
+1306	          const selection = window.getSelection();
+1307	          selection?.removeAllRanges();
+1308	          selection?.addRange(range);
+1309	        }
+1310	      }
+1311	
+1312	      dialog.addEventListener("close", () => {
+1313	        if (opener && !opener.closest("[hidden]")) {
+1314	          opener.focus();
+1315	        } else {
+1316	          $("game-button").focus();
+1317	        }
+1318	        opener = null;
+1319	      });
+1320	      $("game-button").addEventListener("click", () => showNewGame());
+1321	      $("history-button").addEventListener("click", () => showHistory());
+1322	      $("sound-button").addEventListener("click", () => {
+1323	        sound = !sound;
+1324	        renderSound();
+1325	        if (sound) speak();
+1326	        else cancelSpeech();
+1327	      });
+1328	      $("call-button").addEventListener("click", () => {
+1329	        sound = true;
+1330	        renderSound();
+1331	        speak();
+1332	        announce();
+1333	      });
+1334	      $("undo-button").addEventListener("click", () => {
+1335	        if (game.actions.length) commit(engine.undo(game), "Undo. ");
+1336	      });
+1337	      for (const node of document.querySelectorAll("[data-win]")) {
+1338	        node.addEventListener("click", () => {
+1339	          if (board.over) return;
+1340	          commit(engine.tap(game, node.dataset.win));
+1341	          if (board.over) $("play-again").focus();
+1342	        });
+1343	      }
+1344	      $("play-again").addEventListener("click", () => {
+1345	        commit(engine.newGame(game.setup));
+1346	        $("rally-buttons").querySelector("button").focus();
+1347	      });
+1348	      $("send-button").addEventListener("click", sendResult);
+1349	      document.addEventListener("visibilitychange", () => {
+1350	        if (document.visibilityState !== "visible") cancelSpeech();
+1351	        syncWake();
+1352	      });
+1353	      window.addEventListener("pageshow", syncWake);
+1354	      window.addEventListener("pagehide", cancelSpeech);
+1355	
+1356	      render();
+1357	      syncWake();
+1358	      try {
+1359	        navigator.serviceWorker?.register("/zero-zero-two/sw.js").catch(() => {});
+1360	      } catch {}
+1361	    }, { once: true });
+1362	  </script>
+1363	</body>
+1364	</html>

@@ -3,6 +3,7 @@
 # Read-only sandbox: it answers in text and runs nothing on this Mac.
 n=$1; m=$2; e=$3; t=$4; s=$5; B=/tmp/pray-astra; W=$B/work; O=$B/sport; C="$HOME/.npm-global/bin/codex"; G="$HOME/.local/bin/gh"; mkdir -p $O; cd $W
 T=""; [ "$t" != standard ] && T="-c service_tier=$t"
+I=""; [ -n "$PICS" ] && for f in $PICS; do I="$I,$W/sport/pics/$f.jpg"; done; [ -n "$I" ] && IMAGES="--image=${I#,}"
 a=$(date +%s)
 perl -e 'alarm shift; exec @ARGV' $s $C exec --skip-git-repo-check --ignore-user-config -m $m -c model_reasoning_effort=$e $T -s read-only $IMAGES -C $O -o $O/$n.txt - < sport/prompts/$n.txt > $O/$n.log 2>&1
 echo "$n $m $e $t: $(($(date +%s)-a)) seconds, $(wc -c < $O/$n.txt) bytes, tokens $(grep -A1 -i 'tokens used' $O/$n.log | tail -1)" | tee $O/$n.meta

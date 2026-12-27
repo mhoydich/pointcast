@@ -1,0 +1,2021 @@
+You're the last engineer to look before four hundred people get this tomorrow. Below is one web page: a phone page used outdoors on a pickleball court. Its logic has been checked thoroughly from outside (10,000 rounds and 3,000 matchings against a second version), so don't spend time on the rules. Look for what goes wrong in real hands: iPhone Safari and Android Chrome, sound and speech that need a touch, a phone that locks in the middle, a page reloaded or opened a week later, private browsing, a fat thumb hitting twice, the keyboard covering things, big text turned on, VoiceOver, turning the phone sideways, a dropdown or dialog that Safari draws differently, no signal, a name with an accent or an apostrophe or forty letters, a link opened from Messages.
+For each: what the person sees or hears, the line of code, and the smallest fix. Most serious first, ten at most. If something needs a real phone to be sure, say so. No praise, no summary, no tools. Everything you need is below.
+
+===== THE PAGE
+1	<!DOCTYPE html>
+2	<html lang="en">
+3	<head>
+4	  <meta charset="utf-8">
+5	  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+6	  <meta name="theme-color" content="#0f2438">
+7	  <meta name="description" content="Deal fair doubles rounds, see who’s sitting, and bring players in as they arrive.">
+8	  <title>Everybody plays</title>
+9	  <style>
+10	    @font-face {
+11	      font-family: Caprasimo;
+12	      src: url("/in-or-out/fonts/caprasimo-latin-400-normal.woff2") format("woff2");
+13	      font-weight: 400;
+14	      font-display: swap;
+15	    }
+16	    @font-face {
+17	      font-family: Figtree;
+18	      src: url("/in-or-out/fonts/figtree-latin-400-normal.woff2") format("woff2");
+19	      font-weight: 400;
+20	      font-display: swap;
+21	    }
+22	    @font-face {
+23	      font-family: Figtree;
+24	      src: url("/in-or-out/fonts/figtree-latin-600-normal.woff2") format("woff2");
+25	      font-weight: 600;
+26	      font-display: swap;
+27	    }
+28	
+29	    :root {
+30	      --blue: #1f5f86;
+31	      --dark: #0f2438;
+32	      --clay: #b9664f;
+33	      --fence: #1d5442;
+34	      --paper: #fdf6e6;
+35	      --ink: #10233a;
+36	      --ball: #dcee3a;
+37	      --bench: #f5dc8c;
+38	      --edge: clamp(10px, 3vw, 24px);
+39	      --top: env(safe-area-inset-top, 0px);
+40	      --bottom: env(safe-area-inset-bottom, 0px);
+41	      --left: max(var(--edge), env(safe-area-inset-left, 0px));
+42	      --right: max(var(--edge), env(safe-area-inset-right, 0px));
+43	      color-scheme: light;
+44	      color: var(--paper);
+45	      background: var(--dark);
+46	      font: 600 16px/1.25 Figtree, sans-serif;
+47	    }
+48	
+49	    *, *::before, *::after { box-sizing: border-box; }
+50	    body { margin: 0; overflow: hidden; }
+51	    h1, h2, h3, p { margin: 0; }
+52	    h1, h2 { font: 400 1.65rem/1.05 Caprasimo, Georgia, serif; }
+53	    h3 { font-size: 1.05rem; }
+54	    button, input, textarea { font: inherit; }
+55	    button {
+56	      min-height: 56px;
+57	      min-width: 44px;
+58	      border: 2px solid transparent;
+59	      border-radius: 9px;
+60	      padding: 7px 11px;
+61	      color: inherit;
+62	      background: transparent;
+63	      cursor: pointer;
+64	      touch-action: manipulation;
+65	      user-select: none;
+66	      -webkit-user-select: none;
+67	      -webkit-touch-callout: none;
+68	    }
+69	    button:disabled { cursor: default; }
+70	    :focus-visible {
+71	      outline: 3px solid #fff;
+72	      outline-offset: 2px;
+73	      box-shadow: 0 0 0 6px var(--dark);
+74	    }
+75	    .primary { color: var(--ink); background: var(--ball); border-color: var(--ink); }
+76	    .primary:disabled { background: #ddd5bc; color: var(--ink); }
+77	    .outline { border-color: currentColor; }
+78	    .quiet { text-decoration: underline; text-underline-offset: 4px; }
+79	    .sr {
+80	      position: absolute;
+81	      width: 1px;
+82	      height: 1px;
+83	      padding: 0;
+84	      overflow: hidden;
+85	      white-space: nowrap;
+86	      clip-path: inset(50%);
+87	    }
+88	
+89	    #app {
+90	      position: fixed;
+91	      inset: var(--visual-top, 0px) 0 auto;
+92	      height: 100vh;
+93	      height: 100dvh;
+94	      height: var(--visual-height, 100dvh);
+95	      overflow: hidden;
+96	    }
+97	    .screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+98	    .bar {
+99	      display: flex;
+100	      align-items: center;
+101	      justify-content: space-between;
+102	      gap: 8px;
+103	      padding: calc(var(--top) + 2px) var(--right) 2px var(--left);
+104	      background: var(--dark);
+105	    }
+106	    .bar h1 { font-size: clamp(1.65rem, 6.8vw, 2.65rem); }
+107	    .bar-actions { display: flex; }
+108	    .bar-actions button { padding-inline: 8px; }
+109	    .bar-actions button:disabled { opacity: 0.55; }
+110	
+111	    .sheet-screen { background: var(--blue); }
+112	    .sheet {
+113	      display: grid;
+114	      grid-template-rows: minmax(0, 1fr) auto;
+115	      grid-row: 2 / 4;
+116	      width: min(100%, 720px);
+117	      min-height: 0;
+118	      margin-inline: auto;
+119	      color: var(--ink);
+120	      background: var(--paper);
+121	      border-radius: 16px 16px 0 0;
+122	    }
+123	    .sheet-body {
+124	      min-height: 0;
+125	      overflow: auto;
+126	      overscroll-behavior: contain;
+127	      padding: 16px var(--right) 16px var(--left);
+128	      scrollbar-color: var(--fence) var(--paper);
+129	    }
+130	    .sheet-body > h2 { margin-bottom: 12px; }
+131	    .sheet-body > p + p { margin-top: 10px; }
+132	    .masthead { min-height: calc(var(--top) + 58px); }
+133	    .sheet-foot {
+134	      display: grid;
+135	      gap: 7px;
+136	      padding: 8px var(--right) calc(8px + var(--bottom)) var(--left);
+137	      background: var(--paper);
+138	      border-top: 2px solid var(--ink);
+139	    }
+140	    .sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+141	    .sheet-foot .primary { font-size: 1.12rem; }
+142	    label { display: block; font-weight: 600; }
+143	    .hint { margin-top: 2px; font-weight: 400; }
+144	    textarea, input[type="text"], input[type="url"] {
+145	      display: block;
+146	      width: 100%;
+147	      border: 2px solid var(--ink);
+148	      border-radius: 8px;
+149	      padding: 10px;
+150	      color: var(--ink);
+151	      background: #fffaf0;
+152	      font-size: 16px;
+153	    }
+154	    textarea {
+155	      min-height: 56px;
+156	      max-height: 112px;
+157	      margin-top: 6px;
+158	      resize: none;
+159	    }
+160	    textarea::placeholder { color: #585548; font-weight: 400; }
+161	    .feedback { margin-top: 6px; color: #75291b; }
+162	    .feedback:empty, .availability:empty, .chips:empty { display: none; }
+163	    .roster-head {
+164	      display: flex;
+165	      align-items: center;
+166	      justify-content: space-between;
+167	      margin-top: 12px;
+168	      margin-bottom: 6px;
+169	    }
+170	    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+171	    .chip {
+172	      display: inline-flex;
+173	      align-items: center;
+174	      max-width: 100%;
+175	      min-width: 0;
+176	      border: 2px solid var(--fence);
+177	      border-radius: 9px;
+178	      background: #ece9d7;
+179	    }
+180	    .chip button { border: 0; border-radius: 5px; }
+181	    .chip-name {
+182	      display: inline-flex;
+183	      align-items: center;
+184	      gap: 6px;
+185	      min-width: 0;
+186	      padding: 3px 6px;
+187	      font-size: 1.0625rem;
+188	      overflow-wrap: anywhere;
+189	      text-align: left;
+190	    }
+191	    .chip-remove { flex: none; padding-inline: 7px; font-size: 1.5rem; }
+192	    .chip .rename { min-width: 90px; width: min(11rem, 44vw); }
+193	    .avatar {
+194	      position: relative;
+195	      display: grid;
+196	      place-items: center;
+197	      flex: 0 0 32px;
+198	      width: 32px;
+199	      height: 32px;
+200	      border-radius: 50%;
+201	      color: #fff;
+202	      font-size: 12px;
+203	    }
+204	    .avatar img {
+205	      position: absolute;
+206	      inset: 0;
+207	      width: 32px;
+208	      height: 32px;
+209	      border-radius: 4px;
+210	      image-rendering: pixelated;
+211	    }
+212	    fieldset { min-width: 0; margin: 13px 0 0; padding: 0; border: 0; }
+213	    legend { padding: 0 0 5px; font-size: 1.05rem; }
+214	    .choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+215	    .choices button {
+216	      min-width: 0;
+217	      padding-inline: 0;
+218	      border-color: var(--fence);
+219	      font-size: 1.15rem;
+220	    }
+221	    .choices button[aria-pressed="true"] { background: var(--fence); color: var(--paper); }
+222	    .availability { margin-top: 5px; }
+223	    .away { margin-top: 10px; }
+224	
+225	    .play { background: var(--clay); }
+226	    .board {
+227	      min-height: 0;
+228	      overflow: auto;
+229	      overscroll-behavior: contain;
+230	      scrollbar-color: var(--dark) var(--clay);
+231	    }
+232	    .board-inner { width: min(100%, 1100px); margin-inline: auto; padding: 6px var(--right) 9px var(--left); }
+233	    .bench {
+234	      margin-bottom: 6px;
+235	      padding: 6px 9px;
+236	      border: 2px solid var(--ink);
+237	      border-radius: 6px;
+238	      color: var(--ink);
+239	      background: var(--bench);
+240	      overflow-wrap: anywhere;
+241	    }
+242	    .bench strong { margin-right: 6px; }
+243	    .queued {
+244	      display: block;
+245	      margin-bottom: 4px;
+246	      color: var(--ink);
+247	      font-size: 0.94rem;
+248	    }
+249	    .courts { display: grid; gap: 7px; }
+250	    .court {
+251	      display: grid;
+252	      grid-template-rows: auto auto;
+253	      width: 100%;
+254	      min-width: 0;
+255	      padding: 0;
+256	      border: 0;
+257	      border-radius: 8px;
+258	      text-align: center;
+259	    }
+260	    .court-label {
+261	      color: var(--ink);
+262	      justify-self: start;
+263	      padding: 1px 8px 3px 2px;
+264	      font-size: 0.94rem;
+265	    }
+266	    .paint {
+267	      position: relative;
+268	      display: grid;
+269	      grid-template-rows: 1fr 3px 1fr;
+270	      min-width: 0;
+271	      min-height: 128px;
+272	      padding: 4px 12px;
+273	      isolation: isolate;
+274	      border: 2px solid var(--paper);
+275	      border-radius: 5px;
+276	      color: var(--paper);
+277	      background: var(--blue);
+278	    }
+279	    .paint::before {
+280	      position: absolute;
+281	      z-index: -1;
+282	      inset: 7px;
+283	      border: 1px solid rgb(253 246 230 / 42%);
+284	      content: "";
+285	      pointer-events: none;
+286	    }
+287	    .net {
+288	      width: calc(100% + 24px);
+289	      margin-inline: -12px;
+290	      background: var(--paper);
+291	      box-shadow: 0 2px 0 var(--dark);
+292	    }
+293	    .team {
+294	      display: grid;
+295	      min-width: 0;
+296	      place-items: center;
+297	      padding: 3px 0;
+298	      font-size: clamp(2rem, 7.8vw, 2.7rem);
+299	      font-weight: 600;
+300	      line-height: 1.03;
+301	    }
+302	    .pair { display: inline-flex; align-items: baseline; width: max-content; gap: 0.25em; }
+303	    .join { font-size: 0.64em; }
+304	    .split .pair {
+305	      align-items: center;
+306	      flex-direction: column;
+307	      width: 100%;
+308	      gap: 0;
+309	      font-size: max(26px, 0.76em);
+310	      overflow-wrap: anywhere;
+311	    }
+312	    .split .pair > span { max-width: 100%; }
+313	    .split .join { display: none; }
+314	    .controls {
+315	      display: grid;
+316	      grid-template-columns: 0.85fr 1.65fr 0.85fr;
+317	      gap: 6px;
+318	      padding: 6px var(--right) calc(6px + var(--bottom)) var(--left);
+319	      background: var(--dark);
+320	    }
+321	    .controls button { padding-inline: 4px; }
+322	    .controls .primary { font-size: 1.12rem; }
+323	    .waiting { padding: 12px 10px; background: var(--paper); color: var(--ink); border-radius: 6px; }
+324	    .zoom {
+325	      grid-template-rows: auto minmax(0, 1fr);
+326	      background: var(--clay);
+327	      padding-bottom: var(--bottom);
+328	    }
+329	    .zoom .court {
+330	      grid-template-rows: minmax(0, 1fr);
+331	      padding: 6px var(--right) 9px var(--left);
+332	    }
+333	    .zoom .paint { min-height: 0; }
+334	    .zoom .team { font-size: clamp(2.35rem, min(10vw, 15vh), 6rem); }
+335	    .share-field { margin-top: 13px; }
+336	    .share-field input { margin-top: 5px; min-height: 50px; }
+337	    .share-field button { width: 100%; margin-top: 6px; }
+338	
+339	    @media (min-width: 720px) {
+340	      .courts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+341	      .paint { min-height: 150px; }
+342	      .controls { grid-template-columns: 140px minmax(180px, 300px) 140px; justify-content: center; }
+343	      .masthead { justify-content: center; }
+344	      .masthead h1 { margin-right: auto; }
+345	    }
+346	    @media (max-height: 470px) and (orientation: landscape) {
+347	      .courts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+348	      .paint { min-height: 114px; }
+349	      .team { font-size: clamp(1.75rem, 5.5vw, 2.4rem); }
+350	      .sheet-body { padding-block: 9px; }
+351	    }
+352	    @media (prefers-reduced-motion: reduce) {
+353	      *, *::before, *::after { scroll-behavior: auto !important; }
+354	    }
+355	  </style>
+356	</head>
+357	<body>
+358	  <main id="app"></main>
+359	  <div id="announcement" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
+360	
+361	  <script src="/one-point/vendor/office-traits.js"></script>
+362	  <script src="/one-point/vendor/office-noun.js"></script>
+363	  <script>
+364	    /*
+365	     * Scheduler. No DOM, storage, clock, or system randomness.
+366	     * newSession({names, courts, seed}) creates a session with its first draw.
+367	     * deal(session) returns an independent copy of the next uncompleted draw, or null.
+368	     * commit(session) records that draw, applies queued changes, and deals again.
+369	     * change(session, {add, remove, courts, when, restore, rename}) returns an edited
+370	     * session. Add takes names, remove and restore take IDs, and rename maps IDs to names.
+371	     * undo(session) restores the immediately preceding session, when available.
+372	     * counts(session) returns actual rests, plays, scheduling rests, and symmetric
+373	     * partnership and opposition counts indexed by permanent player ID.
+374	     * match(vertexCount, [vertex, vertex, cost][]) returns minimum-cost perfect
+375	     * matching pairs, or null if a perfect matching does not exist.
+376	     * toLink(session, characterBudget?) returns base64url snapshot text.
+377	     * fromLink(text) takes snapshot text, a hash, or a URL and returns a session or null.
+378	     * check() returns records with a name, ok flag, actual result, and expected result.
+379	     */
+380	    window.__T__ = (() => {
+381	      "use strict";
+382	
+383	      const clone = value => JSON.parse(JSON.stringify(value));
+384	      const cleanName = value => String(value).trim().replace(/\s+/gu, " ").normalize("NFC");
+385	      const nameKey = value => cleanName(value).toLowerCase();
+386	      const mod = (value, modulus) => ((value % modulus) + modulus) % modulus;
+387	      const pairIndex = (a, b) => {
+388	        const high = Math.max(a, b);
+389	        return high * (high - 1) / 2 + Math.min(a, b);
+390	      };
+391	
+392	      function mix(value) {
+393	        value = Math.imul(value ^ value >>> 16, 0x7feb352d);
+394	        value = Math.imul(value ^ value >>> 15, 0x846ca68b);
+395	        return (value ^ value >>> 16) >>> 0;
+396	      }
+397	
+398	      function shuffle(items, seed) {
+399	        const shuffled = items.slice();
+400	        for (let end = shuffled.length - 1; end > 0; end--) {
+401	          seed = (seed + 0x9e3779b9) >>> 0;
+402	          const pick = mix(seed) % (end + 1);
+403	          [shuffled[end], shuffled[pick]] = [shuffled[pick], shuffled[end]];
+404	        }
+405	        return shuffled;
+406	      }
+407	
+408	      /*
+409	       * Edmonds' weighted matching, in primal-dual form. An alternating forest
+410	       * grows along tight edges. An odd cycle with two outer ends contracts to
+411	       * a blossom with one base, so searches can continue through it. Vertex
+412	       * duals are doubled to keep integral costs integral. When the forest
+413	       * stalls, the smallest dual step makes an edge tight or opens an inner
+414	       * blossom. Each augmentation increases cardinality by one. Omitting the
+415	       * optional single-vertex stopping bound gives cardinality priority.
+416	       */
+417	      function match(n, edges) {
+418	        if (!Number.isSafeInteger(n) || n < 0 || n % 2) return null;
+419	        if (!n) return [];
+420	
+421	        const weights = Array.from({length: n}, () => Array(n).fill(-Infinity));
+422	        for (const [i, j, cost] of edges) {
+423	          if (!Number.isInteger(i) || !Number.isInteger(j) ||
+424	              i < 0 || j < 0 || i >= n || j >= n || i === j || !Number.isFinite(cost)) continue;
+425	          weights[i][j] = weights[j][i] = Math.max(weights[i][j], -cost);
+426	        }
+427	        const neighbors = Array.from({length: n}, () => []);
+428	        const graph = [];
+429	        let maxWeight = 0;
+430	        for (let i = 0; i < n; i++) {
+431	          for (let j = i + 1; j < n; j++) {
+432	            if (weights[i][j] === -Infinity) continue;
+433	            neighbors[i].push(j);
+434	            neighbors[j].push(i);
+435	            graph.push([i, j]);
+436	            maxWeight = Math.max(maxWeight, weights[i][j]);
+437	          }
+438	        }
+439	        const mate = Array(n).fill(-1);
+440	        const dual = Array(n).fill(maxWeight);
+441	        const top = Array.from({length: n}, (_, vertex) => vertex);
+442	        const blossoms = new Set();
+443	        const parent = new Map();
+444	        const label = new Map();
+445	        const via = new Map();
+446	        const queue = [];
+447	        const allowed = new Uint8Array(n * n);
+448	        const outer = 1;
+449	        const inner = 2;
+450	        const isBlossom = item => typeof item === "object";
+451	        const baseOf = item => isBlossom(item) ? item.base : item;
+452	        const slack = (v, w) => dual[v] + dual[w] - 2 * weights[v][w];
+453	        const allow = (v, w) => { allowed[v * n + w] = allowed[w * n + v] = 1; };
+454	        const at = (array, index) => array[mod(index, array.length)];
+455	
+456	        function* leaves(item) {
+457	          if (!isBlossom(item)) yield item;
+458	          else for (const child of item.children) yield* leaves(child);
+459	        }
+460	
+461	        function mark(w, kind, v) {
+462	          const b = top[w];
+463	          const edge = v === -1 ? null : [v, w];
+464	          label.set(w, kind);
+465	          label.set(b, kind);
+466	          via.set(w, edge);
+467	          via.set(b, edge);
+468	          if (kind === outer) queue.push(...leaves(b));
+469	          else {
+470	            const base = baseOf(b);
+471	            mark(mate[base], outer, base);
+472	          }
+473	        }
+474	
+475	        function commonBase(v, w) {
+476	          const seen = new Set();
+477	          while (v !== -1) {
+478	            const b = top[v];
+479	            if (seen.has(b)) return baseOf(b);
+480	            seen.add(b);
+481	            const edge = via.get(b);
+482	            v = edge ? via.get(top[edge[0]])[0] : -1;
+483	            if (w !== -1) [v, w] = [w, v];
+484	          }
+485	          return -1;
+486	        }
+487	
+488	        function contract(base, v, w) {
+489	          const root = top[base];
+490	          let left = top[v];
+491	          let right = top[w];
+492	          const b = {base, dual: 0, children: [], edges: [[v, w]]};
+493	          parent.set(root, b);
+494	          while (left !== root) {
+495	            const edge = via.get(left);
+496	            parent.set(left, b);
+497	            b.children.push(left);
+498	            b.edges.push(edge);
+499	            left = top[edge[0]];
+500	          }
+501	          b.children.push(root);
+502	          b.children.reverse();
+503	          b.edges.reverse();
+504	          while (right !== root) {
+505	            const [from, to] = via.get(right);
+506	            parent.set(right, b);
+507	            b.children.push(right);
+508	            b.edges.push([to, from]);
+509	            right = top[from];
+510	          }
+511	          blossoms.add(b);
+512	          label.set(b, outer);
+513	          via.set(b, via.get(root));
+514	          for (const leaf of leaves(b)) {
+515	            if (label.get(top[leaf]) === inner) queue.push(leaf);
+516	            top[leaf] = b;
+517	          }
+518	        }
+519	
+520	        function expand(b, endStage) {
+521	          for (const child of b.children) {
+522	            parent.delete(child);
+523	            if (endStage && isBlossom(child) && child.dual === 0) expand(child, true);
+524	            else for (const leaf of leaves(child)) top[leaf] = child;
+525	          }
+526	          if (!endStage && label.get(b) === inner) {
+527	            let [v, w] = via.get(b);
+528	            const entry = top[w];
+529	            let index = b.children.indexOf(entry);
+530	            const step = index % 2 ? 1 : -1;
+531	            if (step === 1) index -= b.children.length;
+532	            while (index !== 0) {
+533	              const [p, q] = step === 1 ? at(b.edges, index) : at(b.edges, index - 1).slice().reverse();
+534	              label.delete(w);
+535	              label.delete(q);
+536	              mark(w, inner, v);
+537	              allow(p, q);
+538	              index += step;
+539	              [v, w] = step === 1 ? at(b.edges, index) : at(b.edges, index - 1).slice().reverse();
+540	              allow(v, w);
+541	              index += step;
+542	            }
+543	            const baseChild = at(b.children, index);
+544	            label.set(w, inner);
+545	            label.set(baseChild, inner);
+546	            via.set(w, [v, w]);
+547	            via.set(baseChild, [v, w]);
+548	            index += step;
+549	            while (at(b.children, index) !== entry) {
+550	              const child = at(b.children, index);
+551	              if (label.get(child) !== outer) {
+552	                for (const leaf of leaves(child)) {
+553	                  if (!label.has(leaf)) continue;
+554	                  const [from] = via.get(leaf);
+555	                  label.delete(leaf);
+556	                  label.delete(mate[baseOf(child)]);
+557	                  mark(leaf, inner, from);
+558	                  break;
+559	                }
+560	              }
+561	              index += step;
+562	            }
+563	          }
+564	          blossoms.delete(b);
+565	          label.delete(b);
+566	          via.delete(b);
+567	        }
+568	
+569	        function turnBlossom(b, vertex) {
+570	          let child = vertex;
+571	          while (parent.get(child) !== b) child = parent.get(child);
+572	          if (isBlossom(child)) turnBlossom(child, vertex);
+573	          const start = b.children.indexOf(child);
+574	          let index = start;
+575	          const step = index % 2 ? 1 : -1;
+576	          if (step === 1) index -= b.children.length;
+577	          while (index !== 0) {
+578	            index += step;
+579	            child = at(b.children, index);
+580	            const [w, x] = step === 1 ? at(b.edges, index) : at(b.edges, index - 1).slice().reverse();
+581	            if (isBlossom(child)) turnBlossom(child, w);
+582	            index += step;
+583	            child = at(b.children, index);
+584	            if (isBlossom(child)) turnBlossom(child, x);
+585	            mate[w] = x;
+586	            mate[x] = w;
+587	          }
+588	          b.children = b.children.slice(start).concat(b.children.slice(0, start));
+589	          b.edges = b.edges.slice(start).concat(b.edges.slice(0, start));
+590	          b.base = baseOf(b.children[0]);
+591	        }
+592	
+593	        function augment(v, w) {
+594	          for (let [s, j] of [[v, w], [w, v]]) {
+595	            for (;;) {
+596	              const b = top[s];
+597	              if (isBlossom(b)) turnBlossom(b, s);
+598	              mate[s] = j;
+599	              const edge = via.get(b);
+600	              if (!edge) break;
+601	              const t = top[edge[0]];
+602	              [s, j] = via.get(t);
+603	              if (isBlossom(t)) turnBlossom(t, j);
+604	              mate[j] = s;
+605	            }
+606	          }
+607	        }
+608	
+609	        for (let size = 0; size < n / 2; size++) {
+610	          label.clear();
+611	          via.clear();
+612	          allowed.fill(0);
+613	          queue.length = 0;
+614	          for (let v = 0; v < n; v++) {
+615	            if (mate[v] === -1 && !label.has(top[v])) mark(v, outer, -1);
+616	          }
+617	
+618	          let augmented = false;
+619	          while (!augmented) {
+620	            while (queue.length && !augmented) {
+621	              const v = queue.pop();
+622	              for (const w of neighbors[v]) {
+623	                const bv = top[v];
+624	                const bw = top[w];
+625	                if (bv === bw) continue;
+626	                if (!allowed[v * n + w] && slack(v, w) <= 0) allow(v, w);
+627	                if (!allowed[v * n + w]) continue;
+628	                const kind = label.get(bw);
+629	                if (!kind) mark(w, inner, v);
+630	                else if (kind === outer) {
+631	                  const base = commonBase(v, w);
+632	                  if (base === -1) {
+633	                    augment(v, w);
+634	                    augmented = true;
+635	                    break;
+636	                  }
+637	                  contract(base, v, w);
+638	                } else if (!label.has(w)) {
+639	                  label.set(w, inner);
+640	                  via.set(w, [v, w]);
+641	                }
+642	              }
+643	            }
+644	            if (augmented) break;
+645	
+646	            let delta = Infinity;
+647	            let edge = null;
+648	            let opening = null;
+649	            for (const [i, j] of graph) {
+650	              if (top[i] === top[j]) continue;
+651	              const a = label.get(top[i]);
+652	              const b = label.get(top[j]);
+653	              const value = slack(i, j);
+654	              if (a === outer && b === outer && value / 2 < delta) {
+655	                delta = value / 2;
+656	                edge = [i, j];
+657	              } else if (a === outer && !b && value < delta) {
+658	                delta = value;
+659	                edge = [i, j];
+660	              } else if (b === outer && !a && value < delta) {
+661	                delta = value;
+662	                edge = [j, i];
+663	              }
+664	            }
+665	            for (const b of blossoms) {
+666	              if (!parent.has(b) && label.get(b) === inner && b.dual < delta) {
+667	                delta = b.dual;
+668	                opening = b;
+669	                edge = null;
+670	              }
+671	            }
+672	            if (!edge && !opening) return null;
+673	            delta = Math.max(0, delta);
+674	            for (let v = 0; v < n; v++) {
+675	              const kind = label.get(top[v]);
+676	              if (kind === outer) dual[v] -= delta;
+677	              else if (kind === inner) dual[v] += delta;
+678	            }
+679	            for (const b of blossoms) {
+680	              if (parent.has(b)) continue;
+681	              if (label.get(b) === outer) b.dual += delta;
+682	              else if (label.get(b) === inner) b.dual -= delta;
+683	            }
+684	            if (opening) expand(opening, false);
+685	            else {
+686	              allow(...edge);
+687	              queue.push(edge[0]);
+688	            }
+689	          }
+690	          for (const b of [...blossoms]) {
+691	            if (blossoms.has(b) && !parent.has(b) && label.get(b) === outer && b.dual === 0) {
+692	              expand(b, true);
+693	            }
+694	          }
+695	        }
+696	        return mate.flatMap((w, v) => v < w ? [[v, w]] : []);
+697	      }
+698	
+699	      function arrange(teams, opponents) {
+700	        const length = teams.length;
+701	        const costs = teams.map(a => teams.map(b => {
+702	          let cost = 0;
+703	          for (const i of a) for (const j of b) cost += 2 * (opponents[pairIndex(i, j)] || 0) + 1;
+704	          return cost;
+705	        }));
+706	        const saved = new Map([[0, 0]]);
+707	        const choices = new Map();
+708	        function best(mask) {
+709	          if (saved.has(mask)) return saved.get(mask);
+710	          const first = mask & -mask;
+711	          const i = 31 - Math.clz32(first);
+712	          const rest = mask ^ first;
+713	          let minimum = Infinity;
+714	          for (let bits = rest; bits; bits &= bits - 1) {
+715	            const bit = bits & -bits;
+716	            const j = 31 - Math.clz32(bit);
+717	            const cost = costs[i][j] + best(rest ^ bit);
+718	            if (cost < minimum) {
+719	              minimum = cost;
+720	              choices.set(mask, j);
+721	            }
+722	          }
+723	          saved.set(mask, minimum);
+724	          return minimum;
+725	        }
+726	        const full = (1 << length) - 1;
+727	        best(full);
+728	        const games = [];
+729	        for (let mask = full; mask;) {
+730	          const i = 31 - Math.clz32(mask & -mask);
+731	          const j = choices.get(mask);
+732	          games.push([...teams[i], ...teams[j]]);
+733	          mask ^= (1 << i) | (1 << j);
+734	        }
+735	        return games;
+736	      }
+737	
+738	      function deckPair(ids, index, oneRest, perRound) {
+739	        const n = ids.length;
+740	        const h = Math.floor(n / 2);
+741	        if (n % 2 === 0) {
+742	          const center = Math.floor(index / h) % (n - 1);
+743	          const distance = index % h;
+744	          return distance === 0 ? [ids[n - 1], ids[center]] : [
+745	            ids[mod(center - distance, n - 1)], ids[mod(center + distance, n - 1)]
+746	          ];
+747	        }
+748	        if (oneRest) {
+749	          const center = Math.floor(index / perRound) % n;
+750	          const distance = index % perRound + 1;
+751	          return [ids[mod(center - distance, n)], ids[mod(center + distance, n)]];
+752	        }
+753	        const center = Math.floor(index / n) % (n - 1);
+754	        function seat(position) {
+755	          position %= n;
+756	          if (position === 0) return ids[n - 1];
+757	          const offset = position % 2 ? (position - 1) / 2 : -position / 2;
+758	          return ids[mod(center + offset, n - 1)];
+759	        }
+760	        const first = 2 * (index % n);
+761	        return [seat(first), seat(first + 1)];
+762	      }
+763	
+764	      function deckGames(s, present, courts) {
+765	        const ids = shuffle(present.map(p => p.id), s.seed);
+766	        const n = ids.length;
+767	        if (n === 8) {
+768	          const courtIndex = s.cursor / 2;
+769	          const shift = Math.floor(courtIndex / 2) % 7;
+770	          const player = i => ids[(i + shift) % 7];
+771	          const games = [
+772	            [ids[7], player(0), player(1), player(3)],
+773	            [player(2), player(6), player(4), player(5)]
+774	          ];
+775	          return courts === 2 ? games : [games[courtIndex % 2]];
+776	        }
+777	        const perRound = 2 * courts;
+778	        const oneRest = n % 2 === 1 && n - 2 * perRound === 1;
+779	        let wholeRounds = 1;
+780	        if (n % 2 === 0) {
+781	          const block = n / 2;
+782	          wholeRounds = Math.max(1, Math.floor((block - s.cursor % block) / perRound));
+783	        } else if (!oneRest) {
+784	          const seatsLeft = n - (2 * s.cursor) % n;
+785	          wholeRounds = Math.max(1, Math.floor(seatsLeft / (2 * perRound)));
+786	        }
+787	        const teams = Array.from({length: perRound * wholeRounds}, (_, index) =>
+788	          deckPair(ids, s.cursor + index, oneRest, perRound)
+789	        );
+790	        return arrange(teams, s.opponents);
+791	      }
+792	
+793	      function attendanceGames(s, present, courts) {
+794	        const n = present.length;
+795	        const rests = n - 4 * courts;
+796	        const cutoff = rests ? present.map(p => p.rest).sort((a, b) => a - b)[rests - 1] : -1;
+797	        const canPlay = p => !rests || p.rest >= cutoff;
+798	        const canSit = p => rests && p.rest <= cutoff;
+799	        const edges = [];
+800	        let mostUses = 0;
+801	
+802	        for (let i = 0; i < n; i++) {
+803	          if (!canPlay(present[i])) continue;
+804	          for (let j = i + 1; j < n; j++) {
+805	            if (canPlay(present[j])) {
+806	              mostUses = Math.max(mostUses, s.partners[pairIndex(present[i].id, present[j].id)] || 0);
+807	            }
+808	          }
+809	        }
+810	
+811	        // Eligibility is enforced by deleting edges. The remaining costs are
+812	        // lexicographic: every unit dominates the entire range below it.
+813	        const tie = (a, b) => mix(s.seed ^ Math.imul(s.done + 1, 0x9e3779b9) ^
+814	          Math.imul(a + 1, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) & 15;
+815	        const firstRest = 15 * ((n + rests) / 2) + 1;
+816	        const consecutive = firstRest * (rests + 1);
+817	        const previousUse = consecutive * (rests + 1);
+818	        const repeated = previousUse * (2 * courts * mostUses + 1);
+819	        for (let i = 0; i < n; i++) {
+820	          const a = present[i];
+821	          if (canPlay(a)) {
+822	            for (let j = i + 1; j < n; j++) {
+823	              const b = present[j];
+824	              if (!canPlay(b)) continue;
+825	              const uses = s.partners[pairIndex(a.id, b.id)] || 0;
+826	              edges.push([i, j, (uses ? repeated : 0) + uses * previousUse + tie(a.id, b.id)]);
+827	            }
+828	          }
+829	          if (canSit(a)) {
+830	            const cost = (a.fresh ? firstRest : 0) +
+831	              (s.done > 0 && a.last === s.done ? consecutive : 0);
+832	            for (let j = 0; j < rests; j++) edges.push([i, n + j, cost + tie(a.id, s.people.length + j)]);
+833	          }
+834	        }
+835	        const matching = match(n + rests, edges);
+836	        if (!matching) throw new Error("The rest cutoff did not leave a legal draw.");
+837	        return arrange(matching.filter(([, j]) => j < n).map(([i, j]) =>
+838	          [present[i].id, present[j].id]
+839	        ), s.opponents);
+840	      }
+841	
+842	      function draft(s, tail = []) {
+843	        const present = s.people.filter(p => p.here);
+844	        const courts = Math.min(s.courts, Math.floor(present.length / 4));
+845	        if (!courts) return null;
+846	        let games, future;
+847	        if (tail.length) {
+848	          [games, ...future] = tail;
+849	        } else {
+850	          const pool = s.changed ? attendanceGames(s, present, courts) : deckGames(s, present, courts);
+851	          games = pool.slice(0, courts);
+852	          future = [];
+853	          for (let i = courts; i < pool.length; i += courts) future.push(pool.slice(i, i + courts));
+854	        }
+855	        const playing = new Set(games.flat());
+856	        return {number: s.done + 1, games, sitting: present.filter(p => !playing.has(p.id)).map(p => p.id), tail: future};
+857	      }
+858	
+859	      function courtCount(value) {
+860	        if (!Number.isInteger(value) || value < 1 || value > 6) throw new RangeError("Choose 1 to 6 courts.");
+861	        return value;
+862	      }
+863	
+864	      function cleanRoster(rows) {
+865	        const names = new Set();
+866	        let here = 0;
+867	        return rows.map((row, id) => {
+868	          const name = cleanName(row.name);
+869	          const key = nameKey(name);
+870	          if (!name) throw new TypeError("Enter a name.");
+871	          if (names.has(key)) throw new TypeError("Add an initial so we can tell them apart.");
+872	          names.add(key);
+873	          if (row.here && ++here > 24) throw new RangeError("24 players maximum.");
+874	          return {id, name, here: Boolean(row.here)};
+875	        });
+876	      }
+877	
+878	      function newSession({names, courts = 2, seed = 0}) {
+879	        const people = cleanRoster(names.map(name => ({name, here: true}))).map(p =>
+880	          ({...p, rest: 0, plays: 0, sat: 0, last: 0, fresh: false})
+881	        );
+882	        const state = {
+883	          people, courts: courtCount(courts), seed: seed >>> 0, done: 0, cursor: 0, changed: false,
+884	          partners: {}, opponents: {}, history: [], events: [], pending: null, round: null, undo: null
+885	        };
+886	        state.round = draft(state);
+887	        return state;
+888	      }
+889	
+890	      function deal(s) {
+891	        return clone(s.round || draft(s));
+892	      }
+893	
+894	      function remember(s) {
+895	        return clone({...s, undo: null});
+896	      }
+897	
+898	      function undo(s) {
+899	        return clone(s.undo || s);
+900	      }
+901	
+902	      function apply(s, target) {
+903	        const before = s.people;
+904	        const continuing = before.filter(p => p.here && target.roster[p.id].here);
+905	        const floor = continuing.length ? Math.min(...continuing.map(p => p.rest)) : 0;
+906	        const joined = [];
+907	        const left = [];
+908	        const people = target.roster.map(row => {
+909	          const old = before[row.id];
+910	          if (row.here && !old?.here) joined.push(row.id);
+911	          if (!row.here && old?.here) left.push(row.id);
+912	          if (!old) return {...row, rest: row.here ? floor : 0, plays: 0, sat: 0, last: 0, fresh: true};
+913	          return {
+914	            ...old, ...row,
+915	            rest: row.here && !old.here ? Math.max(old.rest, floor) : old.rest
+916	          };
+917	        });
+918	        const structural = Boolean(joined.length || left.length || target.courts !== s.courts);
+919	        const events = structural
+920	          ? s.events.concat({at: s.done + 1, courts: target.courts, joined, left})
+921	          : s.events;
+922	        return {
+923	          ...s, people, courts: target.courts, pending: null, events,
+924	          changed: s.changed || structural, round: structural ? null : s.round
+925	        };
+926	      }
+927	
+928	      function change(s, options = {}) {
+929	        const {add = [], remove = [], restore = [], rename = {}, when = "next"} = options;
+930	        const current = s.pending?.roster || s.people;
+931	        const removed = new Set(remove);
+932	        const returned = new Set(restore);
+933	        const rows = options.roster || current.map(p => ({
+934	          name: rename[p.id] ?? p.name,
+935	          here: returned.has(p.id) || (p.here && !removed.has(p.id))
+936	        })).concat(add.map(name => ({name, here: true})));
+937	        if (rows.length < current.length) throw new RangeError("Keep away players in the roster.");
+938	        const target = {courts: courtCount(options.courts ?? s.pending?.courts ?? s.courts), roster: cleanRoster(rows)};
+939	        const same = target.courts === s.courts && target.roster.length === s.people.length &&
+940	          target.roster.every((p, i) => p.name === s.people[i].name && p.here === s.people[i].here);
+941	        const next = remember(s);
+942	        next.undo = remember(s);
+943	        if (when === "next" && s.round) {
+944	          next.pending = same ? null : target;
+945	          return next;
+946	        }
+947	        const edited = apply(next, target);
+948	        if (!edited.round) edited.round = draft(edited);
+949	        return edited;
+950	      }
+951	
+952	      function bump(table, a, b, amount = 1) {
+953	        const key = pairIndex(a, b);
+954	        const value = (table[key] || 0) + amount;
+955	        if (value) table[key] = value;
+956	        else delete table[key];
+957	      }
+958	
+959	      function record(partners, opponents, games, amount = 1) {
+960	        for (const [a, b, c, d] of games) {
+961	          bump(partners, a, b, amount);
+962	          bump(partners, c, d, amount);
+963	          bump(opponents, a, c, amount);
+964	          bump(opponents, a, d, amount);
+965	          bump(opponents, b, c, amount);
+966	          bump(opponents, b, d, amount);
+967	        }
+968	      }
+969	
+970	      function commit(s) {
+971	        if (!s.round) return clone(s);
+972	        const next = remember(s);
+973	        next.undo = remember(s);
+974	        const {number, games, sitting, tail} = next.round;
+975	        const played = new Set(games.flat());
+976	        const sat = new Set(sitting);
+977	        for (const p of next.people) {
+978	          if (played.has(p.id)) {
+979	            p.plays++;
+980	            p.fresh = false;
+981	          } else if (sat.has(p.id)) {
+982	            p.rest++;
+983	            p.sat++;
+984	            p.last = number;
+985	            p.fresh = false;
+986	          }
+987	        }
+988	        record(next.partners, next.opponents, games);
+989	        next.history.push({number, games, sitting});
+990	        next.done = number;
+991	        next.cursor += 2 * games.length;
+992	        const updated = next.pending ? apply(next, next.pending) : next;
+993	        updated.round = draft(updated, updated.round ? tail : []);
+994	        return updated;
+995	      }
+996	
+997	      function counts(s) {
+998	        const result = {rests: {}, plays: {}, schedulingRests: {}, partners: {}, opponents: {}};
+999	        for (const a of s.people) {
+1000	          result.rests[a.id] = a.sat;
+1001	          result.plays[a.id] = a.plays;
+1002	          result.schedulingRests[a.id] = a.rest;
+1003	          result.partners[a.id] = {};
+1004	          result.opponents[a.id] = {};
+1005	          for (const b of s.people) {
+1006	            if (a.id === b.id) continue;
+1007	            const index = pairIndex(a.id, b.id);
+1008	            result.partners[a.id][b.id] = s.partners[index] || 0;
+1009	            result.opponents[a.id][b.id] = s.opponents[index] || 0;
+1010	          }
+1011	        }
+1012	        return result;
+1013	      }
+1014	
+1015	      // The wire format is a JSON array with base-32 variable-length integers in
+1016	      // its numeric strings. Historic tables store a baseline plus retained draws.
+1017	      const digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+1018	      function pack(numbers) {
+1019	        let text = "";
+1020	        for (let number of numbers) {
+1021	          while (number >= 32) {
+1022	            text += digits[32 + number % 32];
+1023	            number = Math.floor(number / 32);
+1024	          }
+1025	          text += digits[number];
+1026	        }
+1027	        return text;
+1028	      }
+1029	
+1030	      function unpack(text) {
+1031	        if (typeof text !== "string") throw new Error("Invalid number list.");
+1032	        const result = [];
+1033	        let number = 0;
+1034	        let place = 1;
+1035	        for (const character of text) {
+1036	          const digit = digits.indexOf(character);
+1037	          if (digit < 0) throw new Error("Invalid number.");
+1038	          number += (digit % 32) * place;
+1039	          if (!Number.isSafeInteger(number)) throw new Error("Number out of range.");
+1040	          if (digit < 32) {
+1041	            result.push(number);
+1042	            number = 0;
+1043	            place = 1;
+1044	          } else {
+1045	            place *= 32;
+1046	            if (!Number.isSafeInteger(place)) throw new Error("Number out of range.");
+1047	          }
+1048	        }
+1049	        if (place !== 1) throw new Error("Unfinished number.");
+1050	        return result;
+1051	      }
+1052	
+1053	      function packTable(table, size) {
+1054	        let previous = -1;
+1055	        const sparse = [];
+1056	        for (const [index, value] of Object.entries(table)) {
+1057	          sparse.push(Number(index) - previous, value);
+1058	          previous = Number(index);
+1059	        }
+1060	        const compact = pack(sparse);
+1061	        if (size >= compact.length) return "s" + compact;
+1062	        const dense = pack(Array.from({length: size}, (_, i) => table[i] || 0));
+1063	        return dense.length < compact.length ? "d" + dense : "s" + compact;
+1064	      }
+1065	
+1066	      function unpackTable(text, size) {
+1067	        const values = unpack(text.slice(1));
+1068	        const table = {};
+1069	        if (text[0] === "d" && values.length === size) {
+1070	          values.forEach((value, index) => { if (value) table[index] = value; });
+1071	        } else if (text[0] === "s" && values.length % 2 === 0) {
+1072	          let at = -1;
+1073	          for (let i = 0; i < values.length; i += 2) {
+1074	            if (!values[i] || !values[i + 1]) throw new Error("Invalid count.");
+1075	            at += values[i];
+1076	            if (at >= size) throw new Error("Invalid pair.");
+1077	            table[at] = values[i + 1];
+1078	          }
+1079	        } else throw new Error("Invalid table.");
+1080	        return table;
+1081	      }
+1082	
+1083	      const packRound = round => pack([round.games.length, ...round.games.flat(), ...round.sitting]);
+1084	      function unpackRound(text, number, size) {
+1085	        const [courts, ...ids] = unpack(text);
+1086	        if (!courts || courts > 6 || ids.length < 4 * courts || ids.length > 24 ||
+1087	            ids.some(id => id >= size) || new Set(ids).size !== ids.length) throw new Error("Invalid draw.");
+1088	        const games = Array.from({length: courts}, (_, i) => ids.slice(4 * i, 4 * i + 4));
+1089	        return {number, games, sitting: ids.slice(4 * courts), tail: []};
+1090	      }
+1091	
+1092	      function encodeText(text) {
+1093	        const bytes = new TextEncoder().encode(text);
+1094	        let binary = "";
+1095	        for (const byte of bytes) binary += String.fromCharCode(byte);
+1096	        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+1097	      }
+1098	
+1099	      function toLink(s, budget = 1750) {
+1100	        const size = s.people.length * (s.people.length - 1) / 2;
+1101	        const oldPartners = {...s.partners};
+1102	        const oldOpponents = {...s.opponents};
+1103	        for (const round of s.history) record(oldPartners, oldOpponents, round.games, -1);
+1104	        const names = s.people.map(p => p.name);
+1105	        const statistics = pack(s.people.flatMap(p => [
+1106	          Number(p.here) + 2 * Number(p.fresh), p.rest, p.plays, p.sat, p.sat ? s.done - p.last : 0
+1107	        ]));
+1108	        const pending = s.pending ? [
+1109	          s.pending.courts,
+1110	          s.pending.roster.flatMap(p => {
+1111	            const prior = s.people[p.id];
+1112	            return prior?.name === p.name && prior.here === p.here ? [] : [[p.id, p.name, Number(p.here)]];
+1113	          })
+1114	        ] : null;
+1115	        const events = s.events.map(event => pack([
+1116	          event.at, event.courts, event.joined.length, ...event.joined, ...event.left
+1117	        ])).join(".");
+1118	        const draws = s.history.map(packRound);
+1119	        let first = 0;
+1120	        for (;;) {
+1121	          const payload = [
+1122	            1, s.seed, s.courts, s.done, s.cursor, Number(s.changed), names, statistics, pending,
+1123	            events, s.round ? packRound(s.round) : "", s.round ? s.round.tail.map(games => pack(games.flat())) : [],
+1124	            draws.slice(first).join("."), packTable(oldPartners, size), packTable(oldOpponents, size)
+1125	          ];
+1126	          const link = encodeText(JSON.stringify(payload));
+1127	          if (link.length <= budget || first === draws.length) return link;
+1128	          const limit = Math.max(1, Math.ceil((link.length - budget) / 30));
+1129	          const end = Math.min(draws.length, first + limit);
+1130	          for (; first < end; first++) record(oldPartners, oldOpponents, s.history[first].games);
+1131	        }
+1132	      }
+1133	
+1134	      function fromLink(text) {
+1135	        try {
+1136	          const string = String(text).trim();
+1137	          const code = string.slice(string.lastIndexOf("#") + 1);
+1138	          if (!/^[A-Za-z0-9_-]+$/.test(code) || code.length % 4 === 1) return null;
+1139	          const binary = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
+1140	          const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+1141	          const wire = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+1142	          if (!Array.isArray(wire) || wire.length !== 15 || wire[0] !== 1) return null;
+1143	          const [, seed, courts, done, cursor, changed, names, stats, queued, eventText,
+1144	            drawText, tail, historyText, partnerText, opponentText] = wire;
+1145	          if (![seed, done, cursor].every(value => Number.isSafeInteger(value) && value >= 0) ||
+1146	              seed > 0xffffffff || cursor > 12 * done || ![0, 1].includes(changed) ||
+1147	              !Array.isArray(names) || names.some(name => typeof name !== "string") ||
+1148	              !Array.isArray(tail)) return null;
+1149	          courtCount(courts);
+1150	          const values = unpack(stats);
+1151	          if (values.length !== names.length * 5) return null;
+1152	          const roster = cleanRoster(names.map((name, i) => ({name, here: values[i * 5] & 1})));
+1153	          const people = roster.map((p, i) => {
+1154	            const [flags, rest, plays, sat, age] = values.slice(i * 5, i * 5 + 5);
+1155	            if (flags > 3 || plays + sat > done || rest < sat || (sat && age >= done)) throw new Error("Invalid attendance.");
+1156	            return {...p, rest, plays, sat, last: sat ? done - age : 0, fresh: Boolean(flags & 2)};
+1157	          });
+1158	          const length = people.length;
+1159	          const size = length * (length - 1) / 2;
+1160	          const partners = unpackTable(partnerText, size);
+1161	          const opponents = unpackTable(opponentText, size);
+1162	          const lists = historyText ? historyText.split(".") : [];
+1163	          if (lists.length > done) return null;
+1164	          const history = lists.map((entry, i) => {
+1165	            const {number, games, sitting} = unpackRound(entry, done - lists.length + 1 + i, length);
+1166	            record(partners, opponents, games);
+1167	            return {number, games, sitting};
+1168	          });
+1169	          const events = eventText ? eventText.split(".").map(entry => {
+1170	            const [at, requested, added, ...ids] = unpack(entry);
+1171	            if (!at || at > done + 1 || added > ids.length || ids.some(id => id >= length)) throw new Error("Invalid attendance change.");
+1172	            return {at, courts: courtCount(requested), joined: ids.slice(0, added), left: ids.slice(added)};
+1173	          }) : [];
+1174	          let pending = null;
+1175	          if (queued !== null) {
+1176	            const [queuedCourts, edits] = queued;
+1177	            const rows = roster.slice();
+1178	            for (const [id, name, here] of edits) {
+1179	              if (!Number.isInteger(id) || id < 0 || id > rows.length ||
+1180	                  typeof name !== "string" || ![0, 1].includes(here)) return null;
+1181	              rows[id] = {name, here};
+1182	            }
+1183	            pending = {roster: cleanRoster(rows), courts: courtCount(queuedCourts)};
+1184	          }
+1185	          const here = people.filter(p => p.here);
+1186	          const active = new Set(here.map(p => p.id));
+1187	          const filled = Math.min(courts, Math.floor(here.length / 4));
+1188	          const round = drawText ? unpackRound(drawText, done + 1, length) : null;
+1189	          if (Boolean(round) !== Boolean(filled) || (!round && (tail.length || pending))) return null;
+1190	          if (round) {
+1191	            const ids = [...round.games.flat(), ...round.sitting];
+1192	            if (ids.length !== here.length || round.games.length !== filled || ids.some(id => !active.has(id))) return null;
+1193	            const limit = Math.floor(here.length / (4 * filled)) - 1;
+1194	            if (tail.length > limit) return null;
+1195	            round.tail = tail.map(entry => {
+1196	              const players = unpack(entry);
+1197	              if (players.length !== 4 * filled || new Set(players).size !== players.length ||
+1198	                  players.some(id => !active.has(id))) throw new Error("Invalid future draw.");
+1199	              return Array.from({length: filled}, (_, i) => players.slice(4 * i, 4 * i + 4));
+1200	            });
+1201	          }
+1202	          return {people, courts, seed, done, cursor, changed: Boolean(changed), partners, opponents,
+1203	            history, events, pending, round, undo: null};
+1204	        } catch {
+1205	          return null;
+1206	        }
+1207	      }
+1208	
+1209	      function check() {
+1210	        const checks = [];
+1211	        function test(name, got, want) {
+1212	          checks.push({name, ok: JSON.stringify(got) === JSON.stringify(want), got, want});
+1213	        }
+1214	        const make = (n, courts) => newSession({names: Array.from({length: n}, (_, i) =>
+1215	          String.fromCharCode(65 + i)), courts, seed: 719});
+1216	        function play(n, courts, rounds) {
+1217	          let session = make(n, courts);
+1218	          for (let i = 0; i < rounds; i++) session = commit(session);
+1219	          return session;
+1220	        }
+1221	        const pairValues = (table, n) => Array.from({length: n * (n - 1) / 2}, (_, i) => table[i] || 0);
+1222	        const equal = (values, number) => values.every(value => value === number);
+1223	        const four = play(4, 6, 3);
+1224	        test("4 players, 6 courts", [
+1225	          four.history.map(r => r.games.length), equal(pairValues(four.partners, 4), 1),
+1226	          equal(pairValues(four.opponents, 4), 2)
+1227	        ], [[1, 1, 1], true, true]);
+1228	        const five = play(5, 1, 5);
+1229	        test("5 players, 1 court", [equal(five.people.map(p => p.sat), 1), equal(pairValues(five.partners, 5), 1)], [true, true]);
+1230	        const six = play(6, 1, 3);
+1231	        test("6 players, 1 court", [six.history.map(r => r.sitting.length), equal(six.people.map(p => p.sat), 1)], [[2, 2, 2], true]);
+1232	        const seven = play(7, 1, 7);
+1233	        test("7 players, 1 court", [seven.history.every(r => r.sitting.length === 3),
+1234	          seven.history[0].sitting.filter(id => seven.history[1].sitting.includes(id)).length,
+1235	          equal(seven.people.map(p => p.sat), 3)], [true, 0, true]);
+1236	        const eight = play(8, 2, 7);
+1237	        test("8 players, 2 courts", [Object.keys(eight.partners).length, equal(pairValues(eight.partners, 8), 1),
+1238	          equal(pairValues(eight.opponents, 8), 2)], [28, true, true]);
+1239	        const nine = play(9, 2, 9);
+1240	        test("9 players, 2 courts", [nine.history.every(r => r.sitting.length === 1),
+1241	          equal(nine.people.map(p => p.sat), 1), equal(pairValues(nine.partners, 9), 1)], [true, true, true]);
+1242	        const ten = play(10, 2, 11);
+1243	        test("10 players, 2 courts", [equal(play(10, 2, 5).people.map(p => p.sat), 1),
+1244	          Object.keys(ten.partners).length], [true, 44]);
+1245	        const twelve = play(12, 2, 3);
+1246	        test("12 players, 2 courts", [twelve.history.every(r => r.sitting.length === 4),
+1247	          equal(twelve.people.map(p => p.plays), 2)], [true, true]);
+1248	        test("24 players, 1 court", equal(play(24, 1, 6).people.map(p => p.plays), 1), true);
+1249	        const full = play(24, 6, 23);
+1250	        test("24 players, 6 courts", [Object.keys(full.partners).length,
+1251	          equal(pairValues(full.partners, 24), 1)], [276, true]);
+1252	
+1253	        let arrivals = make(5, 1);
+1254	        arrivals.round = {number: 1, games: [[0, 1, 2, 3]], sitting: [4], tail: []};
+1255	        arrivals = change(arrivals, {add: ["F"], remove: [3], when: "next"});
+1256	        const stillThere = arrivals.round.games[0].includes(3);
+1257	        arrivals = commit(arrivals);
+1258	        const game = arrivals.round.games[0];
+1259	        const repeated = [game.slice(0, 2), game.slice(2)].some(pair => pair.includes(0) && pair.includes(1));
+1260	        const returned = change(arrivals, {restore: [3], when: "now"});
+1261	        test("Late arrival and return", [
+1262	          stillThere, game.includes(4), game.includes(5), repeated, counts(returned).partners[2][3]
+1263	        ], [true, true, true, false, 1]);
+1264	
+1265	        const saved = change(play(10, 2, 6), {add: ["K"], when: "next"});
+1266	        const uninterrupted = deal(commit(saved));
+1267	        test("Reload after round six", deal(commit(clone(saved))), uninterrupted);
+1268	        test("Import after round six", deal(commit(fromLink(toLink(saved)))), uninterrupted);
+1269	        const compact = fromLink(toLink(full, 650));
+1270	        test("Trimmed snapshot keeps match history", [counts(compact), deal(commit(compact))],
+1271	          [counts(full), deal(commit(full))]);
+1272	        return checks;
+1273	      }
+1274	
+1275	      return {newSession, deal, commit, change, undo, toLink, fromLink, counts, match, check};
+1276	    })();
+1277	  </script>
+1278	  <script>
+1279	    (() => {
+1280	      "use strict";
+1281	
+1282	      const T = window.__T__;
+1283	      const app = document.getElementById("app");
+1284	      const announcement = document.getElementById("announcement");
+1285	      const storageKey = "everybody-plays.v1";
+1286	      const duplicate = "Add an initial so we can tell them apart.";
+1287	      const maximum = "24 players maximum.";
+1288	      const nameKey = value => value.trim().replace(/\s+/gu, " ").normalize("NFC").toLowerCase();
+1289	      const cleanName = value => value.trim().replace(/\s+/gu, " ").normalize("NFC");
+1290	      const quantity = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+1291	      const portraitColors = ["#285973", "#81432f", "#1d5442", "#57446a", "#794a17"];
+1292	
+1293	      let model = {session: null, names: [], entry: "", courts: 2, editor: null, zoom: null, sound: false};
+1294	      let panel = "";
+1295	      let backFocus = "";
+1296	      let wake = null;
+1297	      let wakePending = false;
+1298	      let layoutObserver = null;
+1299	      let announcementFrame = 0;
+1300	
+1301	      try {
+1302	        const saved = JSON.parse(localStorage.getItem(storageKey));
+1303	        if (saved && saved.version === 1) model = {...model, ...saved.model};
+1304	      } catch {}
+1305	      if (model.editor && model.session) panel = "players";
+1306	
+1307	      function save() {
+1308	        try {
+1309	          localStorage.setItem(storageKey, JSON.stringify({version: 1, model}));
+1310	          return true;
+1311	        } catch {
+1312	          return false;
+1313	        }
+1314	      }
+1315	
+1316	      function node(tag, className, text) {
+1317	        const element = document.createElement(tag);
+1318	        if (className) element.className = className;
+1319	        if (text !== undefined) element.textContent = text;
+1320	        return element;
+1321	      }
+1322	
+1323	      function button(text, className, action, id) {
+1324	        const element = node("button", className, text);
+1325	        element.type = "button";
+1326	        if (id) element.id = id;
+1327	        element.addEventListener("click", action);
+1328	        return element;
+1329	      }
+1330	
+1331	      function announce(message) {
+1332	        cancelAnimationFrame(announcementFrame);
+1333	        announcement.textContent = "";
+1334	        announcementFrame = requestAnimationFrame(() => { announcement.textContent = message; });
+1335	      }
+1336	
+1337	      function focus(id) {
+1338	        document.getElementById(id)?.focus({preventScroll: true});
+1339	      }
+1340	
+1341	      function show(element, target) {
+1342	        layoutObserver?.disconnect();
+1343	        app.replaceChildren(element);
+1344	        if (target) focus(target);
+1345	      }
+1346	
+1347	      function heading(tag, text, id) {
+1348	        const element = node(tag, "", text);
+1349	        element.id = id;
+1350	        element.tabIndex = -1;
+1351	        return element;
+1352	      }
+1353	
+1354	      function openPanel(which, source) {
+1355	        backFocus = source;
+1356	        panel = which;
+1357	        if (which === "players") {
+1358	          const s = model.session;
+1359	          model.editor = {
+1360	            roster: (s.pending?.roster || s.people).map(({id, name, here}) => ({id, name, here})),
+1361	            courts: s.pending?.courts ?? s.courts,
+1362	            entry: ""
+1363	          };
+1364	        }
+1365	        save();
+1366	        render("sheet-title");
+1367	      }
+1368	
+1369	      function closePanel() {
+1370	        const target = backFocus || (model.session ? "players-button" : "setup-open");
+1371	        panel = "";
+1372	        model.editor = null;
+1373	        save();
+1374	        render(target);
+1375	      }
+1376	
+1377	      function sheet(title, setup = false) {
+1378	        const screen = node("div", "screen sheet-screen");
+1379	        const bar = node("header", "bar masthead");
+1380	        bar.append(heading("h1", setup ? "Everybody plays" : title, setup ? "site-title" : "sheet-title"));
+1381	        if (setup) bar.append(button("Open session", "quiet", () => openPanel("open", "setup-open"), "setup-open"));
+1382	        else bar.append(button("Back", "quiet", closePanel, "sheet-back"));
+1383	        const surface = node("section", "sheet");
+1384	        surface.setAttribute("aria-labelledby", setup ? "sheet-title" : "sheet-title");
+1385	        const body = node("div", "sheet-body");
+1386	        const foot = node("footer", "sheet-foot");
+1387	        if (setup) body.append(heading("h2", title, "sheet-title"));
+1388	        surface.append(body, foot);
+1389	        screen.append(bar, surface);
+1390	        return {screen, body, foot};
+1391	      }
+1392	
+1393	      function avatar(name, index) {
+1394	        const letters = name.split(/\s+/u).slice(0, 2).map(part => Array.from(part)[0]).join("").toUpperCase();
+1395	        const frame = node("span", "avatar", letters);
+1396	        frame.style.backgroundColor = portraitColors[index % portraitColors.length];
+1397	        frame.setAttribute("aria-hidden", "true");
+1398	        try {
+1399	          const portraits = window.OfficeNoun;
+1400	          if (portraits) {
+1401	            const img = node("img");
+1402	            img.alt = "";
+1403	            img.addEventListener("error", () => img.remove(), {once: true});
+1404	            img.src = portraits.src(portraits.forDay(11 + index % 10));
+1405	            frame.append(img);
+1406	          }
+1407	        } catch {}
+1408	        return frame;
+1409	      }
+1410	
+1411	      function courtChoices(value, onChange) {
+1412	        const group = node("fieldset");
+1413	        group.append(node("legend", "", "Courts"));
+1414	        const choices = node("div", "choices");
+1415	        for (let i = 1; i <= 6; i++) {
+1416	          const choice = button(String(i), "", () => {
+1417	            value = i;
+1418	            for (const item of choices.children) item.setAttribute("aria-pressed", String(item === choice));
+1419	            onChange(i);
+1420	          });
+1421	          choice.setAttribute("aria-label", quantity(i, "court"));
+1422	          choice.setAttribute("aria-pressed", String(value === i));
+1423	          choices.append(choice);
+1424	        }
+1425	        group.append(choices);
+1426	        return group;
+1427	      }
+1428	
+1429	      function nameEntry(parent, {setup, draft, rows, add, move, rename, after}) {
+1430	        const entryLabel = node("label", "", setup ? "Add names" : "Add player");
+1431	        entryLabel.htmlFor = "name-entry";
+1432	        const hint = node("p", "hint", "One per line, or use commas.");
+1433	        hint.id = "name-hint";
+1434	        const input = node("textarea");
+1435	        input.id = "name-entry";
+1436	        input.rows = 2;
+1437	        input.value = draft.entry;
+1438	        input.autocapitalize = "words";
+1439	        input.spellcheck = false;
+1440	        input.setAttribute("enterkeyhint", "done");
+1441	        input.setAttribute("aria-describedby", "name-hint name-feedback");
+1442	        if (setup) input.placeholder = "Pat, Jo, Kim, Ray\nLin, Sam, Mo, Val";
+1443	        const feedback = node("p", "feedback");
+1444	        feedback.id = "name-feedback";
+1445	        const head = node("div", "roster-head");
+1446	        const count = node(setup ? "p" : "h3");
+1447	        head.append(count);
+1448	        const here = node("div", "chips");
+1449	        const awayLabel = node("h3", "away", "Away");
+1450	        const away = node("div", "chips");
+1451	        parent.append(entryLabel, hint, input, feedback, head, here);
+1452	        if (!setup) parent.append(awayLabel, away);
+1453	        let composing = false;
+1454	
+1455	        function validate(name, except = -1, adding = false) {
+1456	          if (rows().some(p => p.id !== except && nameKey(p.name) === nameKey(name))) return duplicate;
+1457	          if (adding && rows().filter(p => p.here).length >= 24) return maximum;
+1458	          return "";
+1459	        }
+1460	
+1461	        function tell(message) {
+1462	          feedback.textContent = message;
+1463	          if (message) announce(message);
+1464	        }
+1465	
+1466	        function refresh() {
+1467	          const present = rows().filter(p => p.here).length;
+1468	          const typed = cleanName(input.value);
+1469	          const hasName = typed && !/[,\r\n]/u.test(typed) && !validate(typed, -1, true);
+1470	          count.textContent = setup ? quantity(present + Number(Boolean(hasName)), "player") : `Here · ${present}`;
+1471	          draft.entry = input.value;
+1472	          input.style.height = "auto";
+1473	          input.style.height = `${Math.max(56, input.scrollHeight + 4)}px`;
+1474	          after(present + Number(Boolean(hasName)));
+1475	          save();
+1476	        }
+1477	
+1478	        function chip(player, index) {
+1479	          const wrap = node("div", "chip");
+1480	          const nameButton = button("", "chip-name", () => {
+1481	            if (!player.here) {
+1482	              if (rows().filter(p => p.here).length >= 24) {
+1483	                tell(maximum);
+1484	                return;
+1485	              }
+1486	              move(player.id, true);
+1487	              drawChips();
+1488	              refresh();
+1489	              focus(`chip-${player.id}`);
+1490	              announce(`${player.name} is here.`);
+1491	              return;
+1492	            }
+1493	            const editor = node("input", "rename");
+1494	            editor.type = "text";
+1495	            editor.value = player.name;
+1496	            editor.setAttribute("aria-label", `Edit ${player.name}`);
+1497	            editor.setAttribute("aria-describedby", "name-feedback");
+1498	            let finished = false;
+1499	            const finish = (cancel, fromBlur) => {
+1500	              if (finished) return;
+1501	              const name = cleanName(editor.value);
+1502	              if (!cancel) {
+1503	                const problem = name ? validate(name, player.id) : "Enter a name.";
+1504	                if (problem) {
+1505	                  tell(problem);
+1506	                  if (!fromBlur) return;
+1507	                  cancel = true;
+1508	                }
+1509	              }
+1510	              finished = true;
+1511	              if (!cancel && name !== player.name) {
+1512	                rename(player.id, name);
+1513	                tell("");
+1514	                announce(`Name changed to ${name}.`);
+1515	              }
+1516	              drawChips();
+1517	              refresh();
+1518	              if (!fromBlur) focus(`chip-${player.id}`);
+1519	            };
+1520	            editor.addEventListener("keydown", event => {
+1521	              if (event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
+1522	              event.preventDefault();
+1523	              finish(event.key === "Escape", false);
+1524	            });
+1525	            editor.addEventListener("blur", () => finish(false, true));
+1526	            nameButton.replaceWith(editor);
+1527	            editor.focus();
+1528	            editor.select();
+1529	          }, `chip-${player.id}`);
+1530	          nameButton.append(avatar(player.name, index), node("span", "", player.name));
+1531	          nameButton.setAttribute("aria-label", player.here ? `Edit ${player.name}` : `Bring back ${player.name}`);
+1532	          wrap.append(nameButton);
+1533	          if (player.here) {
+1534	            const remove = button("×", "chip-remove", () => {
+1535	              move(player.id, false);
+1536	              tell("");
+1537	              drawChips();
+1538	              refresh();
+1539	              if (setup) input.focus({preventScroll: true});
+1540	              else focus(`chip-${player.id}`);
+1541	              announce(`${player.name} ${setup ? "removed" : "is away"}. ${quantity(rows().filter(p => p.here).length, "player")}.`);
+1542	            });
+1543	            remove.setAttribute("aria-label", setup ? `Remove ${player.name}` : `Mark ${player.name} away`);
+1544	            wrap.append(remove);
+1545	          }
+1546	          return wrap;
+1547	        }
+1548	
+1549	        function drawChips() {
+1550	          here.replaceChildren();
+1551	          away.replaceChildren();
+1552	          rows().forEach((p, index) => (p.here ? here : away).append(chip(p, index)));
+1553	          awayLabel.hidden = !away.children.length;
+1554	        }
+1555	
+1556	        function ingest(all) {
+1557	          const parts = input.value.split(/[,\r\n]+/u);
+1558	          const last = all ? "" : parts.pop();
+1559	          const rejected = [];
+1560	          let message = "";
+1561	          let added = 0;
+1562	          for (const part of parts) {
+1563	            const name = cleanName(part);
+1564	            if (!name) continue;
+1565	            const problem = validate(name, -1, true);
+1566	            if (problem) {
+1567	              rejected.push(name);
+1568	              message ||= problem;
+1569	            } else {
+1570	              add(name);
+1571	              added++;
+1572	            }
+1573	          }
+1574	          input.value = [...rejected, last].filter(Boolean).join(", ");
+1575	          tell(message);
+1576	          if (added) {
+1577	            drawChips();
+1578	            if (!message) announce(`${quantity(rows().filter(p => p.here).length, "player")}.`);
+1579	          }
+1580	          refresh();
+1581	          return !rejected.length;
+1582	        }
+1583	
+1584	        input.addEventListener("compositionstart", () => { composing = true; });
+1585	        input.addEventListener("compositionend", () => {
+1586	          composing = false;
+1587	          if (/[,\r\n]/u.test(input.value)) ingest(false);
+1588	          else refresh();
+1589	        });
+1590	        input.addEventListener("input", event => {
+1591	          if (!composing && /[,\r\n]/u.test(input.value)) ingest(event.inputType === "insertFromPaste");
+1592	          else {
+1593	            feedback.textContent = "";
+1594	            refresh();
+1595	          }
+1596	        });
+1597	        input.addEventListener("keydown", event => {
+1598	          if (event.key === "Enter" && !event.isComposing && !composing) {
+1599	            event.preventDefault();
+1600	            ingest(true);
+1601	          }
+1602	        });
+1603	        drawChips();
+1604	        refresh();
+1605	        return {input, ingest, refresh, tell};
+1606	      }
+1607	
+1608	      function courtNote(count, requested) {
+1609	        const fill = Math.min(requested, Math.floor(count / 4));
+1610	        if (count < 4) return `Add ${quantity(4 - count, "more player")}.`;
+1611	        return fill < requested ? `We can fill ${quantity(fill, "court")}.` : "";
+1612	      }
+1613	
+1614	      function setupView(target) {
+1615	        const {screen, body, foot} = sheet("Who's playing?", true);
+1616	        const availability = node("p", "availability");
+1617	        const deal = button("Deal", "primary", () => {
+1618	          if (!entry.ingest(true) || model.names.length < 4) return;
+1619	          let seed = Date.now() >>> 0;
+1620	          try { seed = crypto.getRandomValues(new Uint32Array(1))[0]; } catch {}
+1621	          model.session = T.newSession({names: model.names, courts: model.courts, seed});
+1622	          model.zoom = null;
+1623	          save();
+1624	          render("round-title");
+1625	          nextAnnouncement(true);
+1626	        }, "deal-button");
+1627	        const entry = nameEntry(body, {
+1628	          setup: true,
+1629	          draft: model,
+1630	          rows: () => model.names.map((name, id) => ({id, name, here: true})),
+1631	          add: name => model.names.push(name),
+1632	          move: id => model.names.splice(id, 1),
+1633	          rename: (id, name) => { model.names[id] = name; },
+1634	          after: count => {
+1635	            availability.textContent = courtNote(count, model.courts);
+1636	            deal.disabled = count < 4;
+1637	          }
+1638	        });
+1639	        body.append(courtChoices(model.courts, value => {
+1640	          model.courts = value;
+1641	          entry.refresh();
+1642	        }), availability);
+1643	        foot.append(deal);
+1644	        if (!target) {
+1645	          entry.input.autofocus = true;
+1646	          target = "name-entry";
+1647	        }
+1648	        show(screen, target);
+1649	        entry.refresh();
+1650	      }
+1651	
+1652	      function playersView(target) {
+1653	        const {screen, body, foot} = sheet("Players");
+1654	        const editor = model.editor;
+1655	        const availability = node("p", "availability");
+1656	        const apply = when => {
+1657	          if (!entry.ingest(true)) {
+1658	            focus("name-entry");
+1659	            return;
+1660	          }
+1661	          try {
+1662	            model.session = T.change(model.session, {roster: editor.roster, courts: editor.courts, when});
+1663	          } catch (error) {
+1664	            entry.tell(error.message);
+1665	            return;
+1666	          }
+1667	          panel = "";
+1668	          model.editor = null;
+1669	          model.zoom = null;
+1670	          save();
+1671	          render("players-button");
+1672	          if (model.session.pending) announce("Changes next round.");
+1673	          else nextAnnouncement(when === "now");
+1674	        };
+1675	        const entry = nameEntry(body, {
+1676	          setup: false,
+1677	          draft: editor,
+1678	          rows: () => editor.roster,
+1679	          add: name => editor.roster.push({id: editor.roster.length, name, here: true}),
+1680	          move: (id, here) => { editor.roster[id].here = here; },
+1681	          rename: (id, name) => { editor.roster[id].name = name; },
+1682	          after: count => { availability.textContent = courtNote(count, editor.courts); }
+1683	        });
+1684	        body.append(courtChoices(editor.courts, value => {
+1685	          editor.courts = value;
+1686	          entry.refresh();
+1687	        }), availability);
+1688	
+1689	        const actions = node("div", "sheet-buttons");
+1690	        const nextOnly = button("Next round only", "primary", () => apply("next"));
+1691	        nextOnly.disabled = !model.session.round;
+1692	        actions.append(nextOnly, button("Change this round", "outline", () => apply("now")));
+1693	        foot.append(actions);
+1694	        show(screen, target);
+1695	        entry.refresh();
+1696	      }
+1697	
+1698	      function shareView(target) {
+1699	        const sharing = panel === "share";
+1700	        const {screen, body, foot} = sheet(sharing ? "Share" : "Open session");
+1701	        const feedback = node("p", "feedback");
+1702	        function message(text) {
+1703	          feedback.textContent = text;
+1704	          announce(text);
+1705	        }
+1706	        if (sharing) {
+1707	          body.append(node("p", "", "This is a copy of the session so far."));
+1708	          const group = node("div", "share-field");
+1709	          const label = node("label", "", "Snapshot link");
+1710	          label.htmlFor = "snapshot-link";
+1711	          const input = node("input");
+1712	          input.id = "snapshot-link";
+1713	          input.type = "url";
+1714	          input.readOnly = true;
+1715	          const address = new URL(location.href);
+1716	          address.hash = "";
+1717	          address.search = "";
+1718	          address.hash = T.toLink(model.session, 1800 - address.href.length - 1);
+1719	          input.value = address.href;
+1720	          const copy = button("Copy link", "primary", async () => {
+1721	            try {
+1722	              if (navigator.clipboard?.writeText) {
+1723	                await navigator.clipboard.writeText(input.value);
+1724	              } else {
+1725	                input.focus();
+1726	                input.select();
+1727	                input.setSelectionRange(0, input.value.length);
+1728	                if (!document.execCommand("copy")) throw new Error();
+1729	              }
+1730	              message("Link copied.");
+1731	            } catch {
+1732	              input.focus();
+1733	              input.select();
+1734	              input.setSelectionRange(0, input.value.length);
+1735	              message("Select and copy the link.");
+1736	            }
+1737	          });
+1738	          group.append(label, input, copy);
+1739	          body.append(group);
+1740	        }
+1741	
+1742	        const open = node("div", "share-field");
+1743	        const openLabel = node("label", "", "Session link");
+1744	        openLabel.htmlFor = "import-link";
+1745	        const importLink = node("input");
+1746	        importLink.type = "text";
+1747	        importLink.id = "import-link";
+1748	        importLink.autocapitalize = "off";
+1749	        importLink.spellcheck = false;
+1750	        importLink.setAttribute("inputmode", "url");
+1751	        const load = () => {
+1752	          const imported = T.fromLink(importLink.value);
+1753	          if (!imported) {
+1754	            message("This link couldn’t be read.");
+1755	            return;
+1756	          }
+1757	          useSnapshot(imported);
+1758	        };
+1759	        importLink.addEventListener("keydown", event => {
+1760	          if (event.key === "Enter" && !event.isComposing) load();
+1761	        });
+1762	        open.append(openLabel, importLink, button("Open session", sharing ? "outline" : "primary", load));
+1763	        body.append(open, feedback);
+1764	
+1765	        if (sharing) {
+1766	          const sound = button("Call rounds aloud", "outline", () => {
+1767	            model.sound = !model.sound;
+1768	            sound.setAttribute("aria-pressed", String(model.sound));
+1769	            if (model.sound) speak(roundDescription());
+1770	            else {
+1771	              try { window.speechSynthesis?.cancel(); } catch {}
+1772	            }
+1773	            save();
+1774	            announce(model.sound ? "Round calls on." : "Round calls off.");
+1775	          });
+1776	          sound.setAttribute("aria-pressed", String(model.sound));
+1777	          foot.append(sound);
+1778	        } else foot.hidden = true;
+1779	
+1780	        show(screen, target);
+1781	      }
+1782	
+1783	      function courtButton(game, index, enlarged) {
+1784	        const names = game.map(id => model.session.people[id].name);
+1785	        const control = button("", "court", () => {
+1786	          model.zoom = enlarged ? null : index;
+1787	          save();
+1788	          render(enlarged ? `court-${index}` : "enlarged-court");
+1789	        }, enlarged ? "enlarged-court" : `court-${index}`);
+1790	        control.setAttribute("aria-label",
+1791	          `Court ${index + 1}. ${names[0]} and ${names[1]} against ${names[2]} and ${names[3]}. ${enlarged ? "Back to all courts." : "Open full screen."}`);
+1792	        if (!enlarged) control.append(node("span", "court-label", `Court ${index + 1}`));
+1793	        const paint = node("span", "paint");
+1794	        paint.setAttribute("aria-hidden", "true");
+1795	        function team(a, b) {
+1796	          const group = node("span", "team");
+1797	          const pair = node("span", "pair");
+1798	          pair.append(node("span", "", names[a]), node("span", "join", "+"), node("span", "", names[b]));
+1799	          group.append(pair);
+1800	          return group;
+1801	        }
+1802	        paint.append(team(0, 1), node("span", "net"), team(2, 3));
+1803	        control.append(paint);
+1804	        return control;
+1805	      }
+1806	
+1807	      function fitTeams() {
+1808	        for (const team of app.querySelectorAll(".team")) {
+1809	          team.classList.remove("split");
+1810	          const pair = team.firstElementChild;
+1811	          if (pair.getBoundingClientRect().width > team.clientWidth + 0.5) team.classList.add("split");
+1812	        }
+1813	      }
+1814	
+1815	      function watchTeams() {
+1816	        fitTeams();
+1817	        if (typeof ResizeObserver === "function") {
+1818	          layoutObserver = new ResizeObserver(fitTeams);
+1819	          layoutObserver.observe(app);
+1820	        }
+1821	      }
+1822	
+1823	      function playView(target) {
+1824	        const s = model.session;
+1825	        if (model.zoom !== null && s.round?.games[model.zoom]) {
+1826	          const index = model.zoom;
+1827	          const screen = node("div", "screen zoom");
+1828	          const bar = node("header", "bar");
+1829	          bar.append(heading("h1", `Court ${index + 1}`, "zoom-title"),
+1830	            button("Back", "quiet", () => {
+1831	              model.zoom = null;
+1832	              save();
+1833	              render(`court-${index}`);
+1834	            }));
+1835	          screen.append(bar, courtButton(s.round.games[index], index, true));
+1836	          show(screen, target);
+1837	          watchTeams();
+1838	          return;
+1839	        }
+1840	
+1841	        const screen = node("div", "screen play");
+1842	        const bar = node("header", "bar");
+1843	        const actions = node("div", "bar-actions");
+1844	        const undo = button("Undo", "quiet", () => {
+1845	          model.session = T.undo(model.session);
+1846	          model.zoom = null;
+1847	          save();
+1848	          render("round-title");
+1849	          announce(`Draw restored. ${roundDescription()}`);
+1850	        }, "undo-button");
+1851	        undo.disabled = !s.undo;
+1852	        actions.append(undo);
+1853	        bar.append(heading("h1", `Round ${s.done + 1}`, "round-title"), actions);
+1854	        const board = node("section", "board");
+1855	        board.setAttribute("aria-label", "Draw");
+1856	        const inner = node("div", "board-inner");
+1857	        if (s.pending) inner.append(node("span", "queued", "Changes next round"));
+1858	        if (s.round) {
+1859	          const bench = node("p", "bench");
+1860	          if (s.round.sitting.length) {
+1861	            bench.append(node("strong", "", "Sitting this round"),
+1862	              document.createTextNode(s.round.sitting.map(id => s.people[id].name).join(", ")));
+1863	          } else bench.textContent = "Everyone plays.";
+1864	          const courts = node("div", "courts");
+1865	          s.round.games.forEach((game, i) => courts.append(courtButton(game, i, false)));
+1866	          inner.append(bench, courts);
+1867	        } else {
+1868	          const needed = 4 - s.people.filter(p => p.here).length;
+1869	          inner.append(node("p", "waiting", `Waiting for ${quantity(needed, "more player")}.`));
+1870	        }
+1871	        board.append(inner);
+1872	
+1873	        const controls = node("footer", "controls");
+1874	        const players = button("Players", "outline", () => openPanel("players", "players-button"), "players-button");
+1875	        const next = button("Next round", "primary", () => {
+1876	          model.session = T.commit(model.session);
+1877	          save();
+1878	          render(model.session.round ? "next-button" : "players-button");
+1879	          nextAnnouncement(true);
+1880	        }, "next-button");
+1881	        next.disabled = !s.round;
+1882	        controls.append(players, next, button("Share", "outline", () => openPanel("share", "share-button"), "share-button"));
+1883	        screen.append(bar, board, controls);
+1884	        show(screen, target);
+1885	        watchTeams();
+1886	      }
+1887	
+1888	      function roundDescription() {
+1889	        const s = model.session;
+1890	        if (!s.round) return `Waiting for ${quantity(4 - s.people.filter(p => p.here).length, "more player")}.`;
+1891	        const bench = s.round.sitting.map(id => s.people[id].name).join(", ");
+1892	        return `Round ${s.round.number}. ${quantity(s.round.games.length, "court")}. ` +
+1893	          (bench ? `Sitting this round. ${bench}.` : "Everyone plays.");
+1894	      }
+1895	
+1896	      function speak(text) {
+1897	        if (!model.sound) return;
+1898	        try {
+1899	          const speech = window.speechSynthesis;
+1900	          if (!speech || !window.SpeechSynthesisUtterance) return;
+1901	          speech.cancel();
+1902	          const call = new SpeechSynthesisUtterance(text);
+1903	          call.lang = "en";
+1904	          speech.speak(call);
+1905	        } catch {}
+1906	      }
+1907	
+1908	      function nextAnnouncement(call) {
+1909	        const description = roundDescription();
+1910	        announce(description);
+1911	        if (call && model.session.round) {
+1912	          const s = model.session;
+1913	          const games = s.round.games.map((game, i) => {
+1914	            const [a, b, c, d] = game.map(id => s.people[id].name);
+1915	            return `Court ${i + 1}. ${a} and ${b} against ${c} and ${d}.`;
+1916	          });
+1917	          speak(`${description} ${games.join(" ")}`);
+1918	        }
+1919	      }
+1920	
+1921	      async function updateWake() {
+1922	        if (!model.session?.round || document.visibilityState !== "visible") {
+1923	          const lock = wake;
+1924	          wake = null;
+1925	          try { await lock?.release(); } catch {}
+1926	          return;
+1927	        }
+1928	        if (wake || wakePending || !navigator.wakeLock) return;
+1929	        wakePending = true;
+1930	        try {
+1931	          const lock = await navigator.wakeLock.request("screen");
+1932	          if (document.visibilityState !== "visible" || !model.session?.round) {
+1933	            await lock.release();
+1934	          } else {
+1935	            wake = lock;
+1936	            lock.addEventListener("release", () => { if (wake === lock) wake = null; }, {once: true});
+1937	            if (lock.released) wake = null;
+1938	          }
+1939	        } catch {
+1940	        } finally {
+1941	          wakePending = false;
+1942	        }
+1943	      }
+1944	
+1945	      function render(target) {
+1946	        if (panel === "players" && model.editor) playersView(target);
+1947	        else if (panel === "share" || panel === "open") shareView(target);
+1948	        else if (model.session) playView(target);
+1949	        else setupView(target);
+1950	        updateWake();
+1951	      }
+1952	
+1953	      function useSnapshot(session) {
+1954	        model.session = session;
+1955	        model.editor = null;
+1956	        model.zoom = null;
+1957	        panel = "";
+1958	        if (save() && location.hash) {
+1959	          try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+1960	        }
+1961	        render("round-title");
+1962	        announce(`Session opened. ${roundDescription()}`);
+1963	      }
+1964	
+1965	      function importHash() {
+1966	        if (!location.hash) return false;
+1967	        const imported = T.fromLink(location.hash);
+1968	        if (imported) useSnapshot(imported);
+1969	        else {
+1970	          panel = "open";
+1971	          render("sheet-title");
+1972	          const feedback = app.querySelector(".feedback");
+1973	          if (feedback) feedback.textContent = "This link couldn’t be read.";
+1974	          announce("This link couldn’t be read.");
+1975	        }
+1976	        return true;
+1977	      }
+1978	
+1979	      function resizeViewport() {
+1980	        const viewport = window.visualViewport;
+1981	        if (!viewport) return;
+1982	        const keyboard = viewport.height < window.innerHeight - 70;
+1983	        const style = document.documentElement.style;
+1984	        if (keyboard) {
+1985	          style.setProperty("--visual-height", `${viewport.height}px`);
+1986	          style.setProperty("--visual-top", `${viewport.offsetTop}px`);
+1987	        } else {
+1988	          style.removeProperty("--visual-height");
+1989	          style.removeProperty("--visual-top");
+1990	        }
+1991	        fitTeams();
+1992	      }
+1993	
+1994	      try { navigator.serviceWorker?.register("./sw.js").catch(() => {}); } catch {}
+1995	      window.visualViewport?.addEventListener("resize", resizeViewport);
+1996	      window.visualViewport?.addEventListener("scroll", resizeViewport);
+1997	      window.addEventListener("resize", resizeViewport);
+1998	      window.addEventListener("hashchange", importHash);
+1999	      window.addEventListener("pageshow", updateWake);
+2000	      document.addEventListener("visibilitychange", updateWake);
+2001	      document.fonts?.ready.then(fitTeams);
+2002	      document.addEventListener("keydown", event => {
+2003	        if (event.key !== "Escape" || event.defaultPrevented) return;
+2004	        if (panel) closePanel();
+2005	        else if (model.zoom !== null) {
+2006	          const index = model.zoom;
+2007	          model.zoom = null;
+2008	          save();
+2009	          render(`court-${index}`);
+2010	        }
+2011	      });
+2012	
+2013	      if (!importHash()) render();
+2014	    })();
+2015	  </script>
+2016	</body>
+2017	</html>
