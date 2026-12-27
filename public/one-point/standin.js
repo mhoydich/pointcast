@@ -14,13 +14,14 @@ const $ = (id) => document.getElementById(id);
 const fmt = (s) => s.toFixed(2);
 
 export class StandIn {
-  constructor({ point, scene, audio, soundOn, onOpen, onClose }) {
+  constructor({ point, scene, audio, soundOn, onOpen, onClose, fit }) {
     this.point = point;
     this.scene = scene;
     this.audio = audio;
     this.soundOn = soundOn;
     this.onOpen = onOpen;
     this.onClose = onClose;
+    this.fit = fit;
     this.shots = point.shots;
     this.had = this.shots[SPEED].t_end - this.shots[SPEED].t_hit;
     this.open = false;
@@ -70,7 +71,8 @@ export class StandIn {
     this.scene.setLight(0.3);
     this._say('Half a second.', 'You’re at the line in Calendar’s place. Let the dinks go by. The moment Coffee speeds one up, tap anywhere.', 'I’m ready');
     this._begin(performance.now());
-    this.scene.resize();
+    this.scene.viewMode = 'stand-in';
+    this.fit();
     this._draw(0.2);
   }
 

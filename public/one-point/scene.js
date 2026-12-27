@@ -42,6 +42,9 @@ export class CourtScene3D extends Court {
     this.camTargetCur = new THREE.Vector3();
     this.camInitialized = false;
     this.overrideCamera = null;
+    // The part of the screen with nothing written over it, as fractions of the height.
+    this.band = { top: 0, bottom: 1 };
+    this.lens = null;
     this.setLight(0.3);
     const face = new FontFace('Caprasimo', 'url(../in-or-out/fonts/caprasimo-latin-400-normal.woff2)');
     face.load().then((f) => { document.fonts.add(f); this._drawSign(); }).catch(() => {});
@@ -206,7 +209,7 @@ export class CourtScene3D extends Court {
     const before = evaluateFeet(this.point, Math.max(0, t - 0.07));
     const active = this.point.shots[getShotIndexAtTime(this.point, t)];
     const flat = this.viewMode === 'above' && !this.overrideCamera;
-    const turned = flat && (this.camera.aspect || 1) >= 1.15;
+    const turned = flat && this._turned();
     for (const [id, e] of this.players) {
       const f = feet[id];
       if (!f) continue;
@@ -335,12 +338,70 @@ export class CourtScene3D extends Court {
     }, { passive: false });
   }
 
+  /** Where you start: behind one baseline. Look down on it more when there's not much width to spread it over. */
+  _home() {
+    const b = this._band();
+    return { yaw: 0.1, pitch: clamp(0.56 - 0.12 * (b.w / b.h), 0.33, 0.47), distance: 46 };
+  }
+
   resetOrbit() {
-    const tall = (this.camera.aspect || 1) < 0.8;
-    this.orbit.yaw = 0.1;
-    this.orbit.pitch = tall ? 0.42 : 0.36;
-    this.orbit.distance = tall ? 45 : 37;
-    this.orbit.target.set(0, tall ? 0.6 : 1.4, tall ? 0.5 : -1);
+    Object.assign(this.orbit, this._home());
+    this.orbit.target.set(0, 1, 0);
+  }
+
+  setBand(top, bottom) {
+    this.band = { top, bottom: Math.max(top + 0.2, bottom) };
+    this.resize();
+  }
+
+  _band() {
+    const h = this.h || 1;
+    return { w: this.w || 1, h: (this.band.bottom - this.band.top) * h, mid: ((this.band.top + this.band.bottom) / 2) * h };
+  }
+
+  /** From above, the court lies along whichever way there's more room. */
+  _turned() {
+    const b = this._band();
+    return b.w >= b.h;
+  }
+
+  /** How far to zoom, and how far to slide the picture, so what matters sits inside the band. */
+  _lensFor(mode) {
+    const b = this._band();
+    const mid = { f: 0, x: 0, y: this.h / 2 - b.mid };
+    if (mode === 'stand-in') return { ...mid, f: Math.min(b.h / 0.66, b.w) };
+    if (mode === 'ball') return { ...mid, f: Math.min(b.h / 0.66, b.w / 0.72) };
+    if (mode === 'above') {
+      const [across, down] = this._turned() ? [57, 27] : [27, 57];
+      return { ...mid, f: 60 * Math.min(b.w / across, b.h / down) };
+    }
+    if (!this.baseLens) {
+      const o = this._home();
+      const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+      const t = new THREE.Vector3(0, 1, 0);
+      const cp = Math.cos(o.pitch);
+      cam.position.set(o.distance * cp * Math.sin(o.yaw), 1 + o.distance * Math.sin(o.pitch), o.distance * cp * Math.cos(o.yaw));
+      cam.lookAt(t);
+      cam.updateMatrixWorld();
+      let [x0, x1, y0, y1] = [9, -9, 9, -9];
+      for (const [x, y, z] of [[-10.6, 0, 23.6], [10.6, 0, 23.6], [-9, 7.4, 23], [9, 7.4, 23], [-9, 7.6, -23.5], [9, 7.6, -23.5]]) {
+        const v = new THREE.Vector3(x, y, z).applyMatrix4(cam.matrixWorldInverse);
+        x0 = Math.min(x0, v.x / -v.z); x1 = Math.max(x1, v.x / -v.z);
+        y0 = Math.min(y0, v.y / -v.z); y1 = Math.max(y1, v.y / -v.z);
+      }
+      const f = Math.min((b.w * 0.97) / (x1 - x0), (b.h * 0.98) / (y1 - y0));
+      this.baseLens = { f, x: ((x0 + x1) / 2) * f, y: this.h / 2 - ((y0 + y1) / 2) * f - b.mid };
+    }
+    return this.baseLens;
+  }
+
+  _useLens(to, k = 1) {
+    const l = this.lens;
+    this.lens = !l || k >= 1 ? { ...to } : { f: lerp(l.f, to.f, k), x: lerp(l.x, to.x, k), y: lerp(l.y, to.y, k) };
+    const c = this.camera;
+    c.aspect = this.w / this.h;
+    c.fov = (2 * Math.atan(this.h / 2 / this.lens.f) * 180) / Math.PI;
+    c.setViewOffset(this.w, this.h, this.lens.x, this.lens.y, this.w, this.h);
   }
 
   setView(mode) {
@@ -362,11 +423,11 @@ export class CourtScene3D extends Court {
     const w = Math.max(1, Math.floor(w0 || r.width));
     const h = Math.max(1, Math.floor(h0 || r.height));
     super.resize(w, h, window.devicePixelRatio || 1);
-    this.camera.clearViewOffset();
     this.camera.aspect = w / h;
-    this.camera.fov = w / h < 0.75 ? 46 : 38;
-    this.camera.updateProjectionMatrix();
+    this.baseLens = null;
+    this.lens = null;
     if (!this.camInitialized) this.resetOrbit();
+    this._useLens(this._lensFor(this.viewMode));
   }
 
   update(t, opts = {}) {
@@ -448,9 +509,7 @@ export class CourtScene3D extends Court {
     this.fences.forEach((f) => { f.visible = true; });
     const me = this.soft?.[id] || [-4.4, 7.8];
     const c = this.camera;
-    const tall = (c.aspect || 1) < 0.9;
-    c.fov = tall ? 62 : 44;
-    c.updateProjectionMatrix();
+    this._useLens(this._lensFor('stand-in'));
     c.up.set(0, 1, 0);
     c.position.set(me[0] - 0.2, 5.15, -(me[1] + 1.7));
     const track = clamp((9 - Math.hypot(b.x - c.position.x, b.z - c.position.z)) / 9, 0, 0.55);
@@ -473,16 +532,14 @@ export class CourtScene3D extends Court {
   _moveCamera(st, b, snap) {
     const pos = new THREE.Vector3();
     const target = new THREE.Vector3();
-    const aspect = this.camera.aspect || 1;
     if (this.overrideCamera) {
       pos.copy(this.overrideCamera.pos);
       target.copy(this.overrideCamera.target);
-      if (this.overrideCamera.fov && this.camera.fov !== this.overrideCamera.fov) {
-        this.camera.fov = this.overrideCamera.fov;
-        this.camera.updateProjectionMatrix();
-      }
+      if (this.overrideCamera.fov) this.camera.fov = this.overrideCamera.fov;
+      this.camera.clearViewOffset();
+      this.camera.updateProjectionMatrix();
     } else if (this.viewMode === 'above') {
-      pos.set(0, aspect < 0.75 ? 66 : 56, 0.01);
+      pos.set(0, 60, 0.01);
     } else if (this.viewMode === 'ball') {
       const [vx, vy] = st.vel;
       const s = Math.hypot(vx, vy);
@@ -503,12 +560,14 @@ export class CourtScene3D extends Court {
       this.camPosCur.copy(pos);
       this.camTargetCur.copy(target);
       this.camInitialized = true;
+      if (!this.overrideCamera) this._useLens(this._lensFor(this.viewMode));
     } else {
       const k = this.viewMode === 'ball' ? 0.11 : 0.14;
       this.camPosCur.lerp(pos, k);
       this.camTargetCur.lerp(target, k);
+      this._useLens(this._lensFor(this.viewMode), k);
     }
-    if (this.viewMode === 'above' && !this.overrideCamera) this.camera.up.set(aspect >= 1.15 ? -1 : 0, 0, aspect >= 1.15 ? 0 : -1);
+    if (this.viewMode === 'above' && !this.overrideCamera) this.camera.up.set(this._turned() ? -1 : 0, 0, this._turned() ? 0 : -1);
     else this.camera.up.set(0, 1, 0);
     this.camera.position.copy(this.camPosCur);
     this.camera.lookAt(this.camTargetCur);
