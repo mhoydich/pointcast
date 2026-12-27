@@ -1,0 +1,29 @@
+1. **Opening a link from Messages can erase the game in progress.** A captain taps another group’s link and their own session is immediately overwritten. Undo is unavailable for imported sessions.  
+   **Lines 1202–1203, 1953–1968, 2013.** Before calling `useSnapshot()`, ask whether to replace an existing session. On cancellation, remove the incoming hash and restore the existing screen.
+
+2. **There’s no way to start a fresh game next week.** The old roster, round number and playing history return indefinitely. Even removing everyone leaves the captain in the old session.  
+   **Lines 1301–1305, 1873–1884, 1945–1949.** Add a “New session” button under Players with confirmation. Reset the model, clear the saved session and return to setup.
+
+3. **A double tap records a round nobody played.** Two quick taps on Next advance two rounds. A double tap on Deal can also hit the newly rendered Next button underneath.  
+   **Lines 1617–1625, 1875–1881.** Keep a shared timestamp outside the render functions and ignore Next for roughly 600 ms after either action. Disabling the old button alone won’t survive the redraw.
+
+4. **The game can disappear after the phone reloads the tab.** When storage is blocked or full, every action appears successful. Reloading brings back an older round or an empty setup. Private browsing can also discard successfully saved data when the private session ends.  
+   **Lines 1301–1313, 1877, 1958–1960.** Display a persistent “Not saved on this phone — copy a session link” warning whenever `save()` fails. Explain temporary storage in Share.
+
+5. **Two optional avatar scripts can hold the entire page hostage on weak reception.** The captain sees a blank dark screen while either download stalls, even if the HTML has arrived.  
+   **Lines 358–363, 1398–1407, 1994.** Add `defer` to both external scripts. Initials already provide a fallback. **Test on real phones** in airplane mode after one online visit. The supplied code doesn’t establish what the service worker caches.
+
+6. **Undo can leave the phone calling out the wrong teams.** Tap Next, then Undo while six courts are being announced. The board changes back, but the previous speech continues. The sound toggle also reports success even when synthesis fails.  
+   **Lines 1766–1774, 1844–1849, 1896–1918.** Cancel outstanding speech on Undo and session replacement. Call `nextAnnouncement(true)` directly from the Undo tap. Handle utterance errors and offer a tapped “Repeat call” button. **Test on both phones**, including after locking and unlocking.
+
+7. **The keyboard can squeeze the name editor completely out of sight in landscape.** The header and action footer keep their height while the only scrollable middle section can shrink to zero.  
+   **Lines 89–97, 112–139, 346–351, 1979–1991.** When `visualViewport.height` gets short, let the entire sheet screen scroll, including its header and footer. Scroll the focused input into view after resizing. **Test with real iPhone and Android keyboards.**
+
+8. **The screen can silently go to sleep mid-round.** If the operating system refuses or revokes the wake lock while the page remains visible, the captain gets no warning. A revoked lock is only cleared until another update occurs.  
+   **Lines 1921–1942, 1999–2000.** Show a small “Screen may sleep” notice when unavailable, denied or unexpectedly released. Offer a tap to retry. **Test on real phones with low-power mode enabled.**
+
+9. **Full-screen courts can cut off players’ names.** Four long names, larger text or landscape orientation can make the stacked teams taller than the available screen. The bottom names become unreachable because the enlarged court has no scroll area.  
+   **Lines 89–95, 304–313, 324–334, 1807–1812.** Make the enlarged court vertically scrollable and allow its contents to grow to their natural height. Test with four 40-letter names and increased text size.
+
+10. **Returning from Court 6 can put the user back at Court 1 while focus remains on Court 6.** Every redraw recreates the scrolling board, then deliberately prevents the focused court from scrolling into view. VoiceOver users can lose their place.  
+    **Lines 1337–1345, 1785–1789, 1830–1834, 1884–1885.** After fitting the teams, call `scrollIntoView({block: "nearest"})` on the returning court, or restore the board’s previous scroll position. **Verify with VoiceOver on an iPhone.**
