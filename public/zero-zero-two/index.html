@@ -247,13 +247,14 @@
       display: grid;
       grid-auto-flow: column;
       grid-auto-columns: minmax(0, 1fr);
-      align-items: start;
+      align-items: stretch;
       padding: 4px 8px 5px;
       border-radius: 8px;
       background: var(--cream);
       color: var(--navy);
       text-align: center;
     }
+    .score-cell { display: grid; align-content: space-between; min-width: 0; }   /* the three numbers always sit on one line */
     .score-label {
       display: flex;
       align-items: center;
@@ -263,7 +264,7 @@
       margin: 0 auto 2px;
       padding: 0 2px 2px;
       border-bottom: 4px solid transparent;
-      font-size: 1.25rem;
+      font-size: clamp(1rem, 4.5vw, 1.25rem);
       font-weight: 600;
       line-height: 1.1;
     }
@@ -297,7 +298,11 @@
     }
     .rally-buttons, .result-buttons { gap: 10px; }
     .rally-buttons button, .result-buttons button { min-height: 68px; }
-    .rally-buttons button { font-size: 1.75rem; }
+    .rally-buttons button { display: grid; align-content: center; justify-items: center; font-size: 1.75rem; line-height: 1.05; }
+    .win-names { max-width: 100%; overflow: hidden; font-size: 1rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 380px) { .park[data-started="true"] .top button { min-width: 52px; padding-inline: 5px; font-size: 1rem; } }
+    .ask { font-size: 1.125rem; font-weight: 600; line-height: 1.15; text-align: center; }
+    @media (max-height: 639px) and (orientation: portrait) { .ask[data-learned="true"] { display: none; } }   /* on a small phone the court wants the room back */
     .paper-button {
       border-color: var(--cream);
       background: var(--cream);
@@ -490,9 +495,10 @@
           <button id="fresh-button" type="button">New game</button>
         </div>
       </section>
-      <div id="rally-buttons" class="rally-buttons" role="group" aria-label="Who won the rally?">
-        <button class="paper-button" type="button" data-win="us">Us</button>
-        <button class="paper-button" type="button" data-win="them">Them</button>
+      <p id="ask" class="ask">Who won the rally?</p>
+      <div id="rally-buttons" class="rally-buttons" role="group" aria-labelledby="ask">
+        <button class="paper-button" type="button" data-win="us">Us<span class="win-names"></span></button>
+        <button class="paper-button" type="button" data-win="them">Them<span class="win-names"></span></button>
       </div>
       <div id="result-buttons" class="result-buttons" hidden>
         <button id="play-again" class="paper-button" type="button">Play again</button>
@@ -848,7 +854,7 @@
       }
 
       const ui = Object.freeze({ teamNames: Object.freeze(teamNames), readRecord, oldRecord, differentRevision,
-        tapReady, servingLabel, finishScore, spokenCall, finishTitle, historyLine, locations, crossingPoint,
+        tapReady, servingLabel, finishScore, spokenCall, activeTeam, finishTitle, historyLine, locations, crossingPoint,
         picture, pictureOrder, localVoice, announcement });
 
       function check() {
@@ -1074,7 +1080,13 @@
       function saveGame() { $("save-warning").hidden = save(); }
 
       function renderControls() {
-        $("rally-buttons").hidden = board.over || !!pending;
+        $("rally-buttons").hidden = $("ask").hidden = board.over || !!pending;
+        $("ask").dataset.learned = String(game.actions.length >= 4);
+        for (const node of rallyButtons) {
+          const names = ui.activeTeam(game.setup, node.dataset.win).map(id => game.setup.names[id]);
+          node.querySelector(".win-names").textContent = names.join(" + ");
+          node.setAttribute("aria-label", `${ui.teamNames[node.dataset.win]}, ${names.join(" and ")}`);
+        }
         $("result-buttons").hidden = !board.over || !!pending;
         $("undo-button").setAttribute("aria-disabled", String(!game.actions.length || !!pending));
         rallyButtons.forEach(node => node.setAttribute("aria-disabled", String(crossing)));

@@ -262,6 +262,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/eight/', 'weekly', '0.8'],
   ['https://pointcast.xyz/long-way/', 'weekly', '0.8'],
   ['https://pointcast.xyz/glide/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/one-breath/', 'weekly', '0.8'],
   ['https://pointcast.xyz/hold/', 'weekly', '0.8'],
   ['https://pointcast.xyz/one-point/', 'weekly', '0.8'],
   ['https://pointcast.xyz/in-or-out/', 'daily', '0.85'],
