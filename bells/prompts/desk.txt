@@ -1,0 +1,1467 @@
+You're building Two Bells for www.industrynext.xyz: two live boards, one for blockchains and one for AI, with a bell each that rings only when something is measurably unusual. An art director has written the plan, and it's below. It's very good. Build it as she describes it, down to the sizes and the words, and where she leaves something open, choose what she'd choose.
+
+This is round one of two. Hand back four complete files:
+  two-bells.css          everything all three pages share, and the front page
+  lib/furniture.js       the parts all three pages share: masthead and clock, the tape, the two hour strips, the command bar and the typed short codes, the bell sound, the watch book, How the bells work, the bulletin with its captions, lobby mode, and small helpers for instruments (a source line with its age, a "missing" state, a tooltip that also works by touch and keyboard)
+  lib/desk-page.js       the front page
+  index.html             the front page's HTML
+
+Answer with the files and nothing else, in exactly this form, no code fences:
+===== FILE two-bells.css
+...
+===== FILE lib/furniture.js
+...
+and so on. In round two, somebody will build the blockchain and intelligence boards on top of your furniture, so write it to be used: a comment at the top of furniture.js that lists every export and how to call it, CSS classes that make sense on another page, and nothing on the front page that ought to be shared but isn't.
+
+WHAT'S ALREADY THERE, finished and tested. Use it, don't rewrite it, don't copy its sums:
+  lib/sums.js    every formula and every sentence. If a sentence exists there, use it.
+  lib/data.js    every number, live from public sources, with its source and its time.
+  lib/watch.js   the two bells' logic: when they ring, what this browser saw, what the half-hour job saw.
+  fonts/public-sans-latin-400-normal.woff2, fonts/public-sans-latin-600-normal.woff2, fonts/ibm-plex-mono-latin-400-normal.woff2, fonts/ibm-plex-mono-latin-500-normal.woff2
+  vendor/office-traits.js then vendor/office-noun.js: plain scripts. OfficeNoun.svg(OfficeNoun.forDay(11)) is Calendar as an SVG string, 32 by 32 pixels on a flat square. Remove the first <rect width="100%" ...> and he's standing free. Day 12 is Calculator. Always the whole character, at whole multiples of 32 pixels, image-rendering: pixelated or shape-rendering: crispEdges.
+  art/desk.webp        the engraved photograph: two nickel counter bells on a walnut desk, in ink #192631 on a transparent ground, 1240 by 528. It has no box around it: the wall is bare paper, so it sits straight on the porcelain page. The low bell (blockchain, bigger) fills the left from 2% to 35% across and 20% to 82% down. The high bell (intelligence) fills 67% to 97% across and 30% to 80% down. The desk's front edge is at 92% down. The two Nouns stand between the bells, centered at 43% and 57% across, feet at 80% down.
+  art/desk-lamp.webp   the same size, a second plate in yellow #FFD36A: the light of the desk lamp. Only shown while the lamp is on.
+  art/bell-low.webp and art/bell-high.webp   one bell each, 480 by 400, ink on transparent, for the boards.
+
+CHANGES SINCE THE PLAN. These win.
+- Publishing on Bitcoin costs about 20 cents tonight, not 11, and Tezos about a hundredth of a cent: all four are now priced the same way, as 280 bytes inside an ordinary transaction. Two networks cost more than the writing and two cost less. Never print any number from the plan. Everything comes from data.js through sums.js.
+- The rules for ringing are the ones in WATCHES in sums.js. Print them from there.
+- The bulletin's words come from bulletin() in sums.js. The highlight moves to the thing each line is about (its ref: btc, novels, receipt, strike, bells).
+- Tapping a bell opens that board's evidence: what state it's in, the nearest thing to ringing and how near, the last few strikes, and a link to the board. It also rings the bell softly if sound is on. It never pretends something happened.
+- The bell sound is Risset's, from his 1969 catalogue. Eleven sine waves. [frequency ratio, extra Hz, loudness, length]: [0.56,0,1,1] [0.56,1,0.67,0.9] [0.92,0,1,0.65] [0.92,1.7,1.8,0.55] [1.19,0,2.67,0.325] [1.7,0,1.67,0.35] [2,0,1.46,0.25] [2.74,0,1.33,0.2] [3,0,1.33,0.15] [3.76,0,1,0.1] [4.07,0,1.33,0.075]. Each starts at once and dies away exponentially over its own share of the whole length. Reference 440 Hz for blockchain, 660 Hz for intelligence, four seconds, quiet. Show these numbers in How the bells work, as the score they are.
+- The specimen sentence is SENTENCE in sums.js.
+- The hour strips draw watch.hour(board): a straight ink line where it was watched, a gap where it wasn't, and a small print of the bell's own envelope where it rang.
+- Remember small things in localStorage inside try/catch, under keys that start with "two-bells:". Don't touch "two-bells:v1", that's the watch's.
+- The front page links to blockchain/ and intelligence/ (relative links; the site may also be served from a folder, so no link or import may start with / except the one to Industry Next's home page, which is https://www.industrynext.xyz/).
+
+HOW IT SHOULD BE MADE
+- Plain HTML, CSS and JavaScript modules. No libraries, no build step, no network calls except through data.js.
+- 375 by 667 in one hand first. Then 1440 by 900, where the page fills the screen without the page itself scrolling. In between (768 to 1200) two columns. Then a wall. Safe areas, dvh with a vh fallback, no sideways scroll at 320.
+- Reserve the space for every number before it arrives, so nothing jumps. Numbers change in place with no animation.
+- Real buttons and links, labels, visible focus, a polite live region for a strike and nothing else that talks. Contrast at least 4.5 to 1. prefers-reduced-motion respected. Works with a keyboard alone. The typed short codes must not fire inside a field or with Ctrl, Alt or Cmd held.
+- Use dialog elements for the watch book, How the bells work and the evidence, sized for a phone as sheets.
+- Speech: two different voices if the phone has them, chosen inside the tap, on-device voices first, stoppable, captions either way, and a full written copy.
+- iPhone Safari: sound only from a tap, resume the audio context when the page comes back, no reliance on hover.
+- Anything can be missing: a reading can be null, a list can be empty, a change can be null, a name can be 40 letters. Say what's missing and who isn't answering (reading.trouble). Never a blank and never NaN.
+- Text comes from other people's feeds: set it with textContent, and only link to http and https addresses, with rel="noopener".
+- Plain words, sentence case, a bit dry, no exclamation marks. No all-caps labels, no rounded cards, no shadows, no gradients. Her rules are the look.
+- <title>, a meta description, lang, theme-color #F4F5F1, viewport-fit=cover. Leave out og: tags and the favicon, I'll add those.
+- window.__B__ = { desk, watch, furniture } for testing.
+- Write it the way you'd want to find it in a year.
+
+===== THE PLAN
+## A. Two Bells
+
+Industry Next runs a little news desk in El Segundo covering the two things people sell by the token. You can have the news whenever you like, but the desk interrupts you only when something passes a published test for being unusual. Both opening bells are the same instrument, in different keys, built from the numbers Jean-Claude Risset wrote down at Bell Labs in 1969.
+
+### The picture people send each other
+
+Two enormous, beautifully worn nickel counter bells. Between them, a whole little Calendar and Calculator stand on a dark wooden desktop, examining a rather long paper receipt.
+
+The receipt reads:
+
+> **Two Bells**  
+> Saturday night in El Segundo  
+>   
+> Writing one sentence　0.14¢  
+> Publishing it on Bitcoin　11¢  
+> Ethereum　0.50¢  
+> Tezos　1.30¢  
+> Solana　0.033¢  
+> ─────────────────  
+> **Change from a dollar　87¢**
+
+Underneath, in small type, *Estimated at 11:28 pm Pacific · December 26, 2026 · Industry Next*
+
+That's the 1200 × 630 link picture. It's also a working instrument on the front page. The receipt has a perforation you can open.
+
+**Inside is the sentence.**
+
+Exactly 280 characters, including spaces and punctuation:
+
+> At eleven twenty-eight on a Saturday night in El Segundo, a Calendar and a Calculator sat down at a desk, put a dollar between them, and agreed to find out how much of it they would have left after asking a machine to write this sentence and four separate networks to remember it.
+
+I'd keep that sentence for the life of the site. We'll learn quite a lot about the world by pricing it every day.
+
+## B. What it looks like
+
+A scientific instrument made by somebody who also knows how to light a television studio.
+
+The physical inspiration is a little recording apparatus on a laboratory bench. Porcelain enamel, engraved scales, brushed metal, paper coming out of a slot. The information is very precisely set. The objects have had a life.
+
+Photograph two actual desk bells and a walnut desktop under one warm overhead lamp. Reproduce them as finely dithered photographic engravings, with visible reflections, scratches and contact shadows. Use the original Office Nouns pixels, enlarged in whole multiples, in this photographic world. That difference in scale and material is the joke.
+
+Reserve physical objects for the desk. The rest is exceptionally good information design.
+
+### The seven inks
+
+| Color | Job |
+|---|---|
+| `#F4F5F1` | Porcelain, page and paper |
+| `#192631` | Ink, strongest figures, dark furniture |
+| `#53616B` | Explanations, dates, sources |
+| `#C8D0CF` | Rules, graduations, inactive traces |
+| `#2054A0` | Blockchain, the lower bell |
+| `#853D73` | Intelligence, the higher bell |
+| `#FFD36A` | A measurement worth inspecting, the little desk lamp |
+
+**Public Sans**, regular and semibold. Body 15/21, descriptions 13/18, instrument titles 19/23, page titles 30/34 on phones and 40/44 on laptops.
+
+**IBM Plex Mono**, regular and medium. Quotes 14/20, tables 13/19, principal figures 36/40 and 56/60. Serve both locally from Fontsource.
+
+Use tabular figures, true minus signs, aligned decimal points and thin spaces between quantities and units. `↑ +1.03%` and `↓ −1.03%` have equal visual weight. Neither gets the yellow ink.
+
+One-pixel horizontal rules. Occasional heavy rules marking totals. No enclosing boxes around every thought. Prices have breathing room on the right.
+
+Time reads `11:28:06 pm PT`. Tap for UTC and the full date. A source line belongs to every instrument.
+
+### The family resemblance
+
+Blockchain is blue, with square marks and time running horizontally. Intelligence is mulberry, with circular marks and comparisons running vertically.
+
+Both have a narrow ruled strip beneath the masthead recording the last hour. A straight ink line means the watch was quiet. An interruption leaves a small print of the actual bell's sound envelope. A gap means nobody was watching or the evidence was missing.
+
+Those two lines are the identity of Two Bells. They work at favicon size.
+
+## C. The three pages
+
+Keep all three. The front page has an editorial job of its own.
+
+All figures below describe the opening edition supplied in the brief. Quiet and incident states are example copy conditional on the actual checks. Never ship the opening figures as a fallback.
+
+### 1. `/two-bells/` — The desk
+
+**Phone, 375 wide.** Sixteen-pixel margins, 343 usable pixels.
+
+| Height | Contents |
+|---|---|
+| 48 | Industry Next at left, El Segundo time at right |
+| 36 | The shared moving tape |
+| 76 | **Two Bells** and **Both bells quiet.** |
+| 144 | The photographic desk, two 64-pixel Nouns, two bells |
+| 44 | Two hour traces, each ending in its bell's name |
+| 52 | **Read me the news · 45 sec** and a sound control |
+| 116 | Two full-width entrances to the boards |
+| 260 | The receipt, with its large change figure |
+
+The entrances read:
+
+**Blockchain →**  
+Bitcoin $49,584　↑ +1.03%  
+201 days moved more.
+
+**Intelligence →**  
+Claude Opus 5.6　65 points  
+$4 to read a million tokens. $20 to write them.
+
+Then **What made the news?** Three recent headlines from each board, interleaved by publication time. Then the watch book, methods and credits.
+
+First sight is whether anything deserves attention. First action is tapping either bell to see its evidence. The bulletin is the largest button.
+
+**Laptop, 1440 × 900.** Twenty-four-pixel outer margins. A 56-pixel masthead, 36-pixel tape, 76-pixel watch strip, 680-pixel working area and 52-pixel command bar.
+
+Three columns, 432 / 496 / 432, separated by 16-pixel gutters.
+
+- Left — Blockchain prices, four block clocks, three wire items.
+- Middle — Desk and presenters above the entire receipt.
+- Right — Intelligence prices, service lights, three wire items.
+
+Each outer column is an adequately useful miniature of its board. The middle is the point of keeping this page open.
+
+### 2. `/two-bells/blockchain/` — Blockchain
+
+**Phone.** Same masthead and tape. A 72-pixel watch strip and a small photographic bell.
+
+Then, in order:
+
+**Bitcoin**　　　　　　　　　`BTC ▾`  
+**$49,584**　　　　↑ +1.03% today
+
+A 96-pixel seven-day line with a movable time cursor.
+
+`1 hour　24 hours　7 days　30 days　1 year`
+
+**Is today unusual?**  
+A 132-pixel drawing of the year.
+
+> Bitcoin moved 1.03% today. On 201 of the last 365 days it moved further, up or down.
+
+**What does it cost to send $20?** Four rows.
+
+**Block clocks**. Four strips.
+
+**A dollar, give or take**. The pegs.
+
+**The market**. Thirty largest coins plus Tezos, searchable, followed by **The wire** and **The watch book**.
+
+The first thing you see is a price with a sensible interpretation. Tap Bitcoin to change the subject of the whole upper page. The selector opens with Bitcoin, Ethereum, Solana and Tezos.
+
+Keep this sentence visible below the four:
+
+> Industry Next builds on Tezos, so we always show it. Holdings don't determine the list.
+
+**Laptop.** Same shared frame. Working columns 440 / 552 / 368.
+
+Left is the market table, with the four permanent rows pinned. Middle is the selected quote, week, year and clocks. Right is sending, pegs and wire. The table and wire scroll independently. The selected instrument stays put.
+
+### 3. `/two-bells/intelligence/` — Intelligence
+
+**Phone.** Identical opening furniture.
+
+**What can I get for a dollar?**
+
+**2 novels**  
+Claude Opus 5.6
+
+**469 novels**  
+DeepSeek V4.1 Flash
+
+*Reading only. About 80,000 English words per novel.*
+
+Then **The shelf**, a 240-pixel plot, followed immediately by an editable bill.
+
+> I read **1,000,000** tokens and write **100,000** tokens a month.
+
+**Claude Sonnet 5.6　$3.00**  
+**Gemini 4 Neon　$4.50**  
+Both scored 59 on the same test.
+
+Then **What's working?**, **New on the shelf**, **All models**, **The wire**, **The watch book**.
+
+First sight is the astonishing spread in what a dollar buys. First action is changing either model or entering your own workload.
+
+**Laptop.** Left is the searchable model directory. Middle is a large shelf plot, the editable bill and a three-model comparison. Right is novels, service history, arrivals and wire.
+
+Every page has a bottom command bar. On phones it becomes a 52-pixel row of four labeled shortcuts and **More**. All controls have at least 44-pixel touch targets.
+
+## D. The instruments
+
+### 1. The tape
+
+One continuous sentence moving across all three pages.
+
+`Bitcoin $49,584 ↑ +1.03%　·　Opus 5.6 $4 in / $20 out per million　·　Ethereum $1,590.88　·　DeepSeek Flash $0.02 in / $0.10 out per million　·　Tezos $0.1892　·　Solana $60.29`
+
+Alternate currencies and models. Rotate the selection every five minutes. Always include the four permanent chains.
+
+Tap any entry to stop the tape and open that subject. The first visit offers **What's a token?**
+
+> On one board, a token is something you can send somebody. On the other, it's a small piece of language a computer charges to read or write. A dollar works on both boards.
+
+### 2. The market and the year
+
+Calculate each return as 100 times the current price divided by the earlier price, less 100. Use the same quote source and currency throughout.
+
+The week has 168 hourly intervals. The year is a more interesting drawing. Sort 365 completed daily moves by absolute percentage, smallest to largest. Draw one thin upright stroke per day, its height the size of the move. Together they make a rising hillside. Hatch the largest 5%. Insert today as a yellow needle.
+
+Scrub the hillside to see a date, direction and closing prices.
+
+Compare today's rolling 24 hours with completed UTC days preceding that window. Obtain 366 closes for 365 comparisons. With fewer, state the actual count and withhold the annual bell test.
+
+The sentence counts strictly larger moves. At the extreme it becomes:
+
+> Only 8 days in the last year moved further.
+
+At the other extreme:
+
+> Every day we measured moved further.
+
+### 3. Sending twenty dollars
+
+Four amounts on a common decimal scale, with a little ruler beneath them.
+
+| Network | Estimated fee tonight |
+|---|---:|
+| Bitcoin | 7¢ |
+| Ethereum | 0.33¢ |
+| Solana | 0.03¢ |
+| Tezos | Less than 0.03¢ |
+
+Quote a native-currency transfer to an existing ordinary address. Bitcoin uses one input, two outputs, a published transaction format and current next-block fee estimate. Ethereum uses estimated gas and current effective gas price. Solana uses a priced transfer message. Tezos uses a simulated transfer and its fee schedule.
+
+Multiply the network fee by the contemporaneous dollar quote. Exclude exchange charges. Tap for exact assumptions, native amounts and fee components.
+
+> Sending $20 costs less than a penny on three of these networks.
+
+Recount on every refresh. Show the dollar amount as an editable field. Explain why changing it rarely changes the fee.
+
+### 4. Block clocks
+
+Give every network precisely the same 60 seconds of horizontal space. Each observed block makes a fine vertical cut. Solana looks like corduroy. Bitcoin often leaves an entire strip unmarked.
+
+Show block height, elapsed wait and observed median interval. Tap for the last fourteen gaps, with a second time scale appropriate to that chain.
+
+Bitcoin tonight:
+
+`17　2　4　5　8　3　15　8　35　16　2　2　7　19 min`
+
+> The longest wait here was 35 minutes. The next block still didn't owe us anything.
+
+Show the approximate chance of waiting at least this long under a constant-rate Bitcoin model, \(e^{-t/600}\), with seconds as the unit. Label the assumption.
+
+The expanded Bitcoin instrument also carries hash rate and its seven-day change.
+
+### 5. A dollar, give or take
+
+A vertical hairline at $1.0000. Each dollar-pegged coin gets a short horizontal displacement from it, with its actual quote beside it.
+
+Deviation in hundredths of a cent equals `(price − 1) × 10,000`. Label both sides **Below a dollar** and **Above a dollar**.
+
+Tap for a day of deviations, issuer, price sources and last check.
+
+> Of 34 coins checked, 32 are within half a cent of a dollar.
+
+Use the actual counts. Separate coins without a dependable market price.
+
+### 6. The shelf
+
+Every rentable model is a dot. Vertical position is the Artificial Analysis intelligence score. Horizontal position is the bill for the workload currently entered, on a logarithmic scale. Give free models their own margin.
+
+Draw one fine staircase through models for which no other scored model is both at least as capable and at least as inexpensive, with one strict improvement.
+
+The interesting direction is upper left.
+
+| Model | Score | In / out per million | Sample bill |
+|---|---:|---:|---:|
+| Claude Opus 5.6 | 65 | $4 / $20 | $6.00 |
+| Claude Fable 5.2 | 62 | $8 / $40 | $12.00 |
+| GPT-6.3 Astra | 61 | $8 / $40 | $12.00 |
+| Gemini 4 Neon | 59 | $3 / $15 | $4.50 |
+| Claude Sonnet 5.6 | 59 | $2 / $10 | $3.00 |
+| Gemini Helium | 55 | $1.50 / $7.50 | $2.25 |
+| GPT-6.2 Sol | 54 | $2 / $10 | $3.00 |
+| Kimi K3.2 Flash | 44 | $0.30 / $1.20 | $0.42 |
+| DeepSeek V4.1 Flash | 40 | $0.02 / $0.10 | $0.03 |
+| Grok 4.7 | 34 | $2 / $6 | $2.60 |
+
+Bill equals input count times input rate plus output count times output rate, divided by one million. Use standard uncached text rates, applying published volume or context tiers where relevant.
+
+Tap a dot to pin it. Pin three. Show release date, context window, benchmark edition and individual prices.
+
+> At this workload, Sonnet and Neon have the same score. Sonnet costs $1.50 less.
+
+Recalculate the sentence and staircase immediately. Filter by minimum context length. Keep unscored models in the directory, clearly marked. Explain that one test cannot tell you which writer you'll like.
+
+### 7. The reading room
+
+One dollar buys one million divided by the input price in tokens. Divide by approximately 106,667 tokens per novel. Use unrounded prices.
+
+Draw upright little book spines, grouping tens and hundreds with engraved brackets.
+
+> A dollar buys about 469 novels' worth of reading. You'll need to send them in installments.
+
+Calculate installments from the model's context window. A tap changes the unit to words or tokens. Output charges remain separate.
+
+### 8. Lights and wire
+
+Give each service a named state and a 30-day strip of incident durations. Merge overlapping incident intervals, clip to the window and include ongoing incidents through the last successful check.
+
+> 2 hours 18 minutes of reported trouble in 30 days.
+
+Tap for the incidents and official status page. Label partial histories and distinguish degradation from outage. Limit cloud coverage to relevant AI services.
+
+The wire carries title, publisher, time and original link. Blockchain includes the research and monetary sources in the brief. Intelligence includes lab publications, independent evaluations and papers. Give papers a separate **By votes today** view. Deduplicate canonical links. Preserve original headlines.
+
+### 9. The standing expense report
+
+Price the 280-character specimen as approximately 70 output tokens at the selected model's rate. Label this an estimate, excluding the prompt. Allow a different model.
+
+Price four actual publishing formats using estimated transaction fees — Bitcoin data output, Ethereum transaction data, Solana memo and a named Tezos bytes-receiver contract. Publish the exact transaction designs. Check relay acceptance and simulate where supported.
+
+Call this **publishing**, since long-term retrieval guarantees differ.
+
+> Three networks charge more to publish a sentence than Opus charges to write it.
+
+Recompute the count, names and change from a dollar. If the total exceeds a dollar, print **Still owing**. If a quote is missing, itemize the known amounts and withhold the total.
+
+Nothing is submitted or purchased.
+
+## E. When a bell rings
+
+Publish the following rules in **The watch book**.
+
+| Watch | Trigger |
+|---|---|
+| Price | A permanent coin's absolute 24-hour move exceeds at least 347 of 365 daily moves, at two successive five-minute checks |
+| Dollar | A top-ten dollar peg by circulating value sits at least half a cent away for five minutes, confirmed by two price sources |
+| Block | No observed block for 70 minutes on Bitcoin, 60 seconds on Ethereum, 60 seconds on Tezos or 20 seconds on Solana, confirmed by two responding independent nodes |
+| Model price | Either standard rate changes by at least 10% for a previous top-ten scorer or a model on the previous shelf edge |
+| Arrival | A newly listed model scores within five points of the leader within seven days of listing |
+| Service | An official status page declares a major outage affecting the monitored service |
+
+Price and model history comparisons require matched instruments and comparable terms. Confirm model changes on two successive collections. The first collection establishes a baseline.
+
+The broad directories remain available for inspection. Restricting automatic price bells to a published watchlist matters. Watching thirty daily 95th-percentile moves indiscriminately would make an awfully busy quiet channel.
+
+**One continuing event earns one strike.** Price watches rearm below the 90th percentile after 24 hours. Pegs rearm after 15 minutes within a quarter-cent. Blocks rearm on a confirmed block. Services rearm on resolution. Model events use unique change records.
+
+Group simultaneous events into one strike per board.
+
+### At the desk
+
+The lamp comes on. A yellow interruption appears in the hour trace. The ordinary headline gives way to the finding.
+
+> **Bitcoin moved further than on 357 of 365 days.**  
+> 11:31 pm · See the measurement
+
+No flashing. No takeover. The bulletin button becomes **Read the new bulletin**.
+
+Tap the interruption for a permanent little record containing observed value, comparison set, threshold, source timestamps, calculation, confirmation and resolution. Include **Hear this bell**.
+
+An hour later the lamp is off. The event has passed beyond the visible trace. Its record remains under **Earlier today**. An unresolved condition keeps its factual sentence visible.
+
+On a completely observed quiet day:
+
+> **Neither bell rang today.**  
+> Here's the closest either came.
+
+Show the nearest threshold on each board.
+
+For a visitor who just arrived:
+
+> **Both boards within limits.**  
+> Watching since 11:28 pm.
+
+The distinction matters. Browser observations cannot establish what happened while the page was closed. Preserve local watch records for 30 days and show gaps. Use the GitHub history for events it actually captured.
+
+### Evidence before atmosphere
+
+Every quote carries provider, observation time and age. Refresh trades continuously, market summaries each minute, blocks at network-appropriate intervals, status every minute, model listings every 15 minutes and the collected wire and history every half hour.
+
+After three missed refreshes, retain the last value in gray and name the problem.
+
+> Bitcoin price last checked 8 minutes ago. Coinbase isn't responding.
+
+Use the actual provider's name. Exclude stale data from triggers and comparisons. With no previous value, write **Awaiting first quote**. The desk says **Part of the watch is unavailable** whenever a required test lacks evidence.
+
+## F. The bulletin
+
+Calendar has the dates. Calculator has the small change.
+
+Both stand fully visible on the desktop, between the bells, beside a tiny standing microphone. A pool of light moves to the current speaker. Their feet stay planted. The receipt advances one line at a time as figures are mentioned.
+
+Use two available browser speech voices, chosen for clarity and contrast. Display synchronized two-line captions and a complete transcript. Offer text alone if speech is unavailable.
+
+### Saturday night's edition
+
+**Calendar**  
+“It's eleven twenty-eight in El Segundo. Bitcoin is up one point zero three percent. We'll come back to whether that's news.”
+
+**Calculator**  
+“A dollar buys Claude Opus about two novels' worth of reading. DeepSeek Flash, about four hundred and sixty-nine. Reading only. No book report.”
+
+**Calendar**  
+“Tonight's expense report is one sentence. Fourteen hundredths of a cent to write. Eleven cents to publish on Bitcoin.”
+
+**Calculator**  
+“Add Ethereum, Solana and Tezos, and you'd still have about eighty-seven cents left from a dollar.”
+
+**Calendar**  
+“As for Bitcoin, two hundred and one days in the past year saw a bigger move. An ordinary day for Bitcoin.”
+
+Build from a frozen snapshot, aiming for 95–110 spoken words. Lead with a confirmed exception when present. Follow with one comparison from the other board and the expense report. Always close on something measured and ordinary. Omit unavailable comparisons.
+
+## G. Motion and sound
+
+The tape travels at 28 pixels a second. Pause on touch, focus or hover. New prices replace old ones in place. Block cuts advance with elapsed time. Nothing counts up theatrically.
+
+Reduced motion gives a stationary tape, stepped clock updates and an immediately visible receipt.
+
+**The sound is the historical exhibit.** Reconstruct the eleven-partial bell from Risset's 1969 *An Introductory Catalogue of Computer Synthesized Sounds*. Use its frequency ratios, detunings, amplitude relationships and individual decays. Check the transcription against the catalogue before release and put the numerical score in **How the bells work**.
+
+Use reference frequencies of 440 and 660 Hz, a gentle four-second maximum decay and conservative output gain. Let the higher partials die away first.
+
+Sound starts off. **Enable bells** unlocks Web Audio and offers a labeled demonstration. A bulletin request never manufactures a news event.
+
+Type `XTZ`, `SEND`, `PEG`, `SHELF`, `LIGHTS`, `WIRE`, `BELL` or `LOBBY` from anywhere outside an input. Enter navigates. Escape returns. `BELL` opens the watch book.
+
+Lobby hides controls, enlarges the two principal findings and keeps both strips running. Dim after 9 pm local time, brighten at 7 am, request screen wake where supported. Touch restores controls.
+
+Every completed hour of continuous observation earns two tiny engraved marks beside the clock. The sailor's reference can stay a discovery.
+
+## H. What I'd cut
+
+**The five-second price melody.** It's lovely, and I'd save it for a separate Industry Next computer music experiment. Here the meaning of a sound is too valuable.
+
+**Automatic speaking.** A person should be able to spend a whole working day with these two without being addressed unexpectedly.
+
+**A separate news homepage.** The receipt is stronger. Everyone else can show the headlines. This desk can tell you something that required both departments to come to work.
+
+## Four people walk away
+
+| Person | Where we lose them | Fix built into the plan |
+|---|---|---|
+| In line for coffee | The first chart asks them to interpret volatility. | Put the verdict and the number of larger days above the fold. |
+| Engineer on Monday | The benchmark winner has nothing to do with their bill. | Make workload and context editable, and redraw the shelf around them. |
+| Shop owner | The tape uses the same word for two mysterious things. | Put a dollar, a sentence and a plain-language explanation within one tap. |
+| Second-screen regular | The fifth interruption proves the desk is just another distraction. | Limit the watch, consolidate events, let silence accumulate visibly. |
+
+The thing I'd protect through every round of design review is that last idea.
+
+**An uninterrupted hour should look like an achievement.**
+
+===== WHAT THE READINGS LOOK LIKE (real ones, cut short)
+{
+ "coins (31 of these)": [
+  {
+   "id": "bitcoin",
+   "sym": "BTC",
+   "name": "Bitcoin",
+   "price": 49566,
+   "cap": 997486932538,
+   "volume": 12687679552,
+   "h1": 0.1595,
+   "d1": 0.69844,
+   "d7": 6.1284,
+   "d30": -20.1147,
+   "y1": -43.6357,
+   "week": [
+    46500,
+    46525,
+    46568,
+    "… 168 hourly prices"
+   ]
+  },
+  {
+   "id": "ethereum",
+   "sym": "ETH",
+   "name": "Ethereum",
+   "price": 1590.2,
+   "cap": 194547029019,
+   "volume": 3958544766,
+   "h1": 0.2258,
+   "d1": 1.47324,
+   "d7": 2.3197,
+   "d30": -9.1198,
+   "y1": -46.0307,
+   "week": [
+    1546.3,
+    1550,
+    1551.7,
+    "… 168 hourly prices"
+   ]
+  },
+  {
+   "id": "tezos",
+   "sym": "XTZ",
+   "name": "Tezos",
+   "price": 0.189314,
+   "cap": 209185598,
+   "volume": 1812021,
+   "h1": 0.4851,
+   "d1": -0.60529,
+   "d7": -0.4584,
+   "d30": -14.957,
+   "y1": -60.1036,
+   "week": [
+    0.18954,
+    0.18946,
+    0.18876,
+    "… 168 hourly prices"
+   ]
+  },
+  {
+   "id": "figure-heloc",
+   "sym": "FIGR_HELOC",
+   "name": "Figure Heloc",
+   "…": "some names and symbols are long, some have null changes"
+  }
+ ],
+ "live": {
+  "bitcoin": {
+   "price": 49529,
+   "d1": 0.73,
+   "at": 1798358645119,
+   "from": "Kraken"
+  },
+  "tezos": {
+   "price": 0.18891,
+   "d1": -0.93,
+   "at": 1798358628550,
+   "from": "Kraken"
+  }
+ },
+ "year": {
+  "BTC": [
+   [
+    "2025-12-26",
+    87303.6
+   ],
+   [
+    "2025-12-27",
+    87802.6
+   ],
+   "… 366 of these"
+  ],
+  "…": "27 coins by symbol"
+ },
+ "blocks": {
+  "bitcoin": {
+   "height": 981811,
+   "at": 1798358360000,
+   "seen": [
+    "… fifteen times"
+   ],
+   "gaps": [
+    1020,
+    120,
+    240
+   ],
+   "median": 472,
+   "from": "mempool.space"
+  },
+  "solana": {
+   "height": 486523460,
+   "at": 1798358651000,
+   "seen": [
+    "… about 300 times, two minutes"
+   ],
+   "gaps": [],
+   "median": 0.41,
+   "from": "PublicNode"
+  }
+ },
+ "fees": {
+  "solLamports": 5000,
+  "ethDataGas": 32555,
+  "satPerVb": 1,
+  "ethGasWei": 54895556,
+  "xtzFee": 0.00142
+ },
+ "pegs (31, biggest first)": [
+  {
+   "id": "tether",
+   "sym": "USDT",
+   "name": "Tether",
+   "size": 169320289054,
+   "backing": "fiat-backed",
+   "price": 0.9993424887437546,
+   "second": 0.99912
+  },
+  {
+   "id": "usd-coin",
+   "sym": "USDC",
+   "name": "USD Coin",
+   "size": 69204396747,
+   "backing": "fiat-backed",
+   "price": 0.9997639333310135,
+   "second": 0.9998094084
+  }
+ ],
+ "models (329)": [
+  {
+   "id": "moonshotai/kimi-k3.2-flash",
+   "maker": "MoonshotAI",
+   "short": "Kimi K3.2 Flash",
+   "in": 0.3,
+   "out": 1.2,
+   "context": 1048576,
+   "listed": 1798207066000,
+   "open": false,
+   "score": 44
+  },
+  {
+   "id": "tencent/hy4.1-flash",
+   "maker": "Tencent",
+   "short": "Hy4.1 flash",
+   "in": 0.035,
+   "out": 0.1405,
+   "context": 1048576,
+   "listed": 1798084902000,
+   "open": true,
+   "score": null
+  },
+  {
+   "id": "anthropic/claude-opus-5.6",
+   "maker": "Anthropic",
+   "short": "Claude Opus 5.6",
+   "in": 4,
+   "out": 20,
+   "context": 1000000,
+   "listed": 1797877359000,
+   "open": false,
+   "score": 65
+  },
+  {
+   "id": "deepseek/deepseek-v4.1-flash-1214",
+   "maker": "DeepSeek",
+   "short": "DeepSeek V4.1 Flash",
+   "in": 0.02,
+   "out": 0.1,
+   "context": 1048576,
+   "listed": 1797250980000,
+   "open": true,
+   "score": 40
+  },
+  {
+   "id": "deepseek/deepseek-v4.1-flash-1017",
+   "maker": "DeepSeek",
+   "short": "DeepSeek V4.1 Flash",
+   "in": 0.04,
+   "out": 0.3,
+   "context": 1048576,
+   "listed": 1792225624000,
+   "open": true,
+   "score": 31
+  },
+  {
+   "id": "deepseek/deepseek-v4.1-flash",
+   "maker": "DeepSeek",
+   "short": "DeepSeek V4.1 Flash",
+   "in": 0.05,
+   "out": 0.24,
+   "context": 1048576,
+   "listed": 1789021285000,
+   "open": true,
+   "score": null
+  }
+ ],
+ "lights (7)": [
+  {
+   "id": "openai",
+   "name": "OpenAI",
+   "page": "https://status.openai.com",
+   "at": 1798358397851,
+   "state": "none",
+   "words": "All Systems Operational"
+  },
+  {
+   "id": "anthropic",
+   "name": "Anthropic",
+   "page": "https://status.claude.com",
+   "at": 1798358397851,
+   "state": "none",
+   "words": "All Systems Operational"
+  },
+  {
+   "id": "google",
+   "name": "Google Cloud AI",
+   "page": "https://status.cloud.google.com",
+   "at": 1798358397851,
+   "state": "none",
+   "words": "No AI incidents reported"
+  }
+ ],
+ "wire": {
+  "blockchain (59)": [
+   {
+    "title": "Case for VAULT in the Post-Quantum migration era",
+    "url": "https://delvingbitcoin.org/t/case-for-vault-in-the-post-quantum-migration-era/4041",
+    "t": 1798325756000,
+    "from": "Delving Bitcoin",
+    "feed": "https://delvingbitcoin.org/latest.rss"
+   },
+   {
+    "title": "Qsecp512k1: A 512-bit alternative to P-521 for Bitcoin",
+    "url": "https://delvingbitcoin.org/t/qsecp512k1-a-512-bit-alternative-to-p-521-for-bitcoin/4040",
+    "t": 1798320637000,
+    "from": "Delving Bitcoin",
+    "feed": "https://delvingbitcoin.org/latest.rss"
+   }
+  ],
+  "intelligence (58)": [
+   {
+    "title": "MIT at COP31: Progress beyond the negotiating table",
+    "url": "https://news.mit.edu/2026/mit-cop31-progress-beyond-negotiating-table-1224",
+    "t": 1798130400000,
+    "from": "MIT News",
+    "feed": "https://news.mit.edu/rss/topic/artificial-intelligence2"
+   },
+   {
+    "title": "Transforming raw NMR spectra into precise molecular structures",
+    "url": "https://research.google/blog/transforming-raw-nmr-spectra-into-precise-molecular-structures/",
+    "t": 1798039270000,
+    "from": "Google Research",
+    "feed": "https://research.google/blog/rss/"
+   }
+  ],
+  "papers (20)": [
+   {
+    "title": "WebsiteBench: Can AI Agents Rebuild Websites Through Browser Exploration?",
+    "url": "https://arxiv.org/abs/2612.39766",
+    "t": 1797966000000,
+    "votes": 233,
+    "from": "arXiv"
+   }
+  ],
+  "sources (31)": [
+   {
+    "from": "SEC",
+    "feed": "https://www.sec.gov/news/pressreleases.rss",
+    "board": "blockchain",
+    "ok": true,
+    "at": 1798358397851
+   }
+  ]
+ },
+ "history": {
+  "since": 1798358315261,
+  "rates": [
+   {
+    "t": 1798358315261,
+    "id": "x/y",
+    "short": "Example 2",
+    "maker": "X",
+    "side": "in",
+    "from": 3,
+    "to": 2
+   }
+  ],
+  "arrivals": [
+   {
+    "t": 1798358315261,
+    "id": "x/z",
+    "short": "Example 3",
+    "maker": "X",
+    "score": 58,
+    "in": 1,
+    "out": 4
+   }
+  ],
+  "incidents": {
+   "openai": {
+    "name": "OpenAI",
+    "page": "https://status.openai.com",
+    "since": 1796103253000,
+    "list": [
+     {
+      "id": "01MA8FJX2WRMQ34T4AB3ATABZZ",
+      "name": "Elevated errors and latency across several APIs",
+      "impact": "major",
+      "from": 1797728597000,
+      "to": 1797738350000,
+      "url": "https://status.openai.com"
+     }
+    ]
+   }
+  },
+  "strikes": []
+ }
+}
+
+===== lib/sums.js
+// sums.js: every sum and every sentence on Two Bells, with nothing about the page in it.
+// The same file runs in the visitor's browser and in the half-hourly collector (scripts/two-bells-collect.mjs),
+// so the two can never disagree about what counts as unusual.
+
+export const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3;
+
+export const FOUR = [
+  { id: "bitcoin", sym: "BTC", name: "Bitcoin" },
+  { id: "ethereum", sym: "ETH", name: "Ethereum" },
+  { id: "solana", sym: "SOL", name: "Solana" },
+  { id: "tezos", sym: "XTZ", name: "Tezos" }
+];
+
+// The specimen. 280 characters, 280 bytes. It is priced every day and never changes.
+export const SENTENCE = "At eleven twenty-eight on a Saturday night in El Segundo, a Calendar and a Calculator sat down at a desk, put a dollar between them, and agreed to find out how much of it they would have left after asking a machine to write this sentence and four separate networks to remember it.";
+export const SENTENCE_TOKENS = 70;                 // about four characters to a token
+export const TOKENS_PER_NOVEL = 80000 / 0.75;      // 80,000 English words, about three words to four tokens
+
+// ---------------------------------------------------------------- numbers as words
+
+const group = (n, d) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+export const number = (n, d = 0) => n == null || !isFinite(n) ? "–" : group(n, d);
+
+// A price in dollars. Four figures that matter below a dollar, cents up to a thousand, whole dollars above.
+export function price(n) {
+  if (n == null || !isFinite(n)) return "–";
+  if (n === 0) return "$0";
+  const a = Math.abs(n);
+  if (a >= 1000) return "$" + group(n, 0);
+  if (a >= 1) return "$" + group(n, 2);
+  const d = Math.min(8, Math.max(2, 3 - Math.floor(Math.log10(a))));
+  return "$" + group(n, d);
+}
+
+// An AI price per million tokens: $4, $0.30, $0.021
+export function rate(n) {
+  if (n == null || !isFinite(n)) return "–";
+  if (n === 0) return "free";
+  if (Number.isInteger(n)) return "$" + n;
+  if (n >= 0.1) return "$" + group(n, 2);
+  return "$" + String(+n.toPrecision(2));
+}
+
+// A small amount of money, in cents: 20¢, 0.34¢, 0.0003¢. A dollar or more goes back to dollars.
+export function cents(usd) {
+  if (usd == null || !isFinite(usd)) return "–";
+  const c = usd * 100;
+  if (c === 0) return "0¢";
+  if (c >= 99.5) return "$" + group(usd, 2);
+  if (c >= 10) return group(c, 0) + "¢";
+  if (c >= 1) return String(+c.toFixed(1)) + "¢";
+  if (c < 0.000005) return "less than 0.00001¢";
+  return String(+c.toPrecision(2)).replace(/e-(\d+)/, (m, k) => m) + "¢";
+}
+
+export const arrow = pct => pct == null ? "" : pct > 0 ? "↑" : pct < 0 ? "↓" : "→";
+export const move = (pct, d = 2) => pct == null || !isFinite(pct) ? "–" : (pct > 0 ? "+" : pct < 0 ? "−" : "") + Math.abs(pct).toFixed(d) + "%";
+
+const ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const TENS = "  twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+// Whole numbers as a person says them, for captions and for speech.
+export function say(n) {
+  n = Math.round(n);
+  if (n < 0) return "minus " + say(-n);
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? "-" + ONES[n % 10] : "");
+  if (n < 1000) return ONES[Math.floor(n / 100)] + " hundred" + (n % 100 ? " and " + say(n % 100) : "");
+  if (n < 1e6) return say(Math.floor(n / 1000)) + " thousand" + (n % 1000 ? (n % 1000 < 100 ? " and " : " ") + say(n % 1000) : "");
+  return group(n, 0);
+}
+export const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+// 1.03 -> "one point zero three"
+export function sayPoint(n, d = 2) {
+  const [a, b] = Math.abs(n).toFixed(d).split(".");
+  return say(+a) + (b && +b ? " point " + [...b.replace(/0+$/, "")].map(k => ONES[+k]).join(" ") : "");
+}
+export const plural = (n, one, many = one + "s") => `${number(n)} ${n === 1 ? one : many}`;
+export const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
+
+// ---------------------------------------------------------------- is today unusual?
+
+// closes: [["2025-12-26", 87800.1], ...], completed UTC days, oldest first. Gives the last `n` daily moves.
+export function dailyMoves(closes, n = 365) {
+  const out = [];
+  for (let i = 1; i < closes.length; i++) {
+    const [day, close] = closes[i], prev = closes[i - 1][1];
+    if (prev > 0 && close > 0) out.push({ day, pct: (close / prev - 1) * 100, close, prev });
+  }
+  return out.slice(-n);
+}
+
+// now: the rolling 24-hour move in percent. moves: from dailyMoves.
+// `limit` is the size of move that only 5 days in 100 beat. `past` is true when today beats it.
+export function unusual(now, moves) {
+  const of = moves.length;
+  if (now == null || !of) return null;
+  const size = moves.map(m => Math.abs(m.pct)).sort((a, b) => a - b), a = Math.abs(now);
+  const larger = size.filter(x => x > a).length, smaller = size.filter(x => x < a).length;
+  const at = share => size[Math.min(of - 1, Math.ceil(share * of) - 1)];
+  const full = of >= 350;
+  return {
+    now, of, larger, smaller, full, limit: at(0.95), calm: at(0.9), median: at(0.5),
+    past: full && smaller >= Math.ceil(0.95 * of), near: Math.min(1, a / at(0.95)),
+    word: larger >= 0.9 * of ? "A very quiet day." : larger > 0.25 * of ? "An ordinary day." : larger > 0.05 * of ? "A busier day than most." : "An unusual day.",
+    sentence: larger === 0 ? `No day in the last ${of} moved further.`
+      : larger === of ? "Every day we measured moved further."
+      : larger < 0.05 * of ? `Only ${plural(larger, "day")} in the last ${of} moved further.`
+      : `On ${larger} of the last ${of} days it moved further, up or down.`
+  };
+}
+
+// ---------------------------------------------------------------- blocks
+
+export const CLOCKS = {
+  bitcoin: { every: 600, late: 70 * MIN, say: "about every ten minutes, and never on time" },
+  ethereum: { every: 12, late: 60e3, say: "every 12 seconds" },
+  tezos: { every: 6, late: 60e3, say: "every 6 seconds" },
+  solana: { every: 0.4, late: 20e3, say: "more than twice a second" }
+};
+export function median(a) {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+// The chance of waiting at least this long for a Bitcoin block, if blocks arrive at a steady average of one in ten minutes.
+export const chanceOfWait = seconds => Math.exp(-seconds / 600);
+export function waitSentence(seconds) {
+  const p = chanceOfWait(seconds), m = Math.round(seconds / 60);
+  const odds = p > 0.5 ? "Most waits are at least this long." : p > 0.02 ? `About ${Math.round(p * 100)} waits in 100 are at least this long.` : `About ${Math.max(1, Math.round(p * 1000))} waits in 1,000 are at least this long.`;
+  return `${m < 1 ? "Less than a minute" : plural(m, "minute")} since the last block. ${odds} The next one isn't due. It never is.`;
+}
+
+// ---------------------------------------------------------------- dollars that promise to be dollars
+
+export const offBy = p => (p - 1) * 1e4;           // hundredths of a cent
+export function pegs(coins) {
+  const good = coins.filter(c => c.price > 0);
+  const within = good.filter(c => Math.abs(c.price - 1) < 0.005).length;
+  const worst = [...good].sort((a, b) => Math.abs(b.price - 1) - Math.abs(a.price - 1))[0];
+  return {
+    of: good.length, within, worst,
+    sentence: !good.length ? "" : within === good.length ? `All ${good.length} we checked are within half a cent of a dollar.`
+      : `Of ${good.length} we checked, ${within} are within half a cent of a dollar.`
+  };
+}
+
+// ---------------------------------------------------------------- what things cost
+
+// fees: { satPerVb, ethGasWei, xtzFee (tez), solLamports }, prices: { bitcoin, ethereum, solana, tezos } in dollars
+export function sendCosts(fees, prices) {
+  const f = fees || {}, p = prices || {}, x = (a, b) => a == null || b == null ? null : a * b;
+  return [
+    { id: "bitcoin", name: "Bitcoin", native: x(f.satPerVb, 141 * 1e-8), unit: "BTC", why: "One payment in, two out: 141 virtual bytes at the going rate for the next few blocks." },
+    { id: "ethereum", name: "Ethereum", native: x(f.ethGasWei, 21000 * 1e-18), unit: "ETH", why: "21,000 units of gas at the current gas price." },
+    { id: "solana", name: "Solana", native: x(f.solLamports ?? 5000, 1e-9), unit: "SOL", why: "The base fee for one signature. No tip." },
+    { id: "tezos", name: "Tezos", native: f.xtzFee ?? null, unit: "tez", why: "The middle fee of the last few hundred plain transfers." }
+  ].map(r => ({ ...r, usd: x(r.native, p[r.id]) }));
+}
+export function sendSentence(rows) {
+  const known = rows.filter(r => r.usd != null), under = known.filter(r => r.usd < 0.01).length;
+  if (known.length < 4) return "We can't see every fee right now.";
+  return under === 4 ? "Sending $20 costs less than a penny on all four." : under === 0 ? "Sending $20 costs a penny or more on all four."
+    : `Sending $20 costs less than a penny on ${say(under)} of these four networks.`;
+}
+
+export const writeCost = (model, tokens = SENTENCE_TOKENS) => model ? model.out * tokens / 1e6 : null;
+
+// What it costs to put the 280 bytes inside an ordinary transaction on each network. Nothing is ever sent.
+export function publishCosts(fees, prices) {
+  const f = fees || {}, p = prices || {}, x = (a, b) => a == null || b == null ? null : a * b;
+  return [
+    { id: "bitcoin", name: "Bitcoin", native: x(f.satPerVb, 405 * 1e-8), unit: "BTC", why: "An OP_RETURN output holding 280 bytes, one input and change: 405 virtual bytes." },
+    { id: "ethereum", name: "Ethereum", native: x(f.ethGasWei, (f.ethDataGas ?? 32200) * 1e-18), unit: "ETH", why: `A plain transaction carrying 280 bytes: ${number(f.ethDataGas ?? 32200)} units of gas.` },
+    { id: "tezos", name: "Tezos", native: 0.00065, unit: "tez", why: "A call carrying 280 bytes: a tenth of a thousandth of a tez, plus a millionth for each byte, plus a little gas." },
+    { id: "solana", name: "Solana", native: x(f.solLamports ?? 5000, 1e-9), unit: "SOL", why: "A memo of 280 bytes. The base fee for one signature." }
+  ].map(r => ({ ...r, usd: x(r.native, p[r.id]) }));
+}
+
+// The standing expense report: one sentence written once and published four times, out of a dollar.
+export function expense(model, fees, prices) {
+  const write = writeCost(model), rows = publishCosts(fees, prices);
+  const missing = rows.filter(r => r.usd == null).map(r => r.name).concat(write == null ? ["the writer"] : []);
+  const total = missing.length ? null : write + rows.reduce((s, r) => s + r.usd, 0);
+  const more = write == null ? [] : rows.filter(r => r.usd != null && r.usd > write);
+  const who = model ? model.short : "the model";
+  return {
+    write, rows, total, missing, change: total == null ? null : 1 - total, owing: total != null && total > 1,
+    sentence: missing.length ? `We can't total this until we hear from ${list(missing)}.`
+      : more.length === 4 ? `All four networks charge more to publish a sentence than ${who} charges to write it.`
+      : more.length === 0 ? `Tonight ${who} charges more to write a sentence than any of these networks charges to publish it.`
+      : `${cap(say(more.length))} ${more.length === 1 ? "network charges" : "networks charge"} more to publish a sentence than ${who} charges to write it. ${cap(say(4 - more.length))} ${more.length === 3 ? "charges" : "charge"} less.`
+  };
+}
+
+// ---------------------------------------------------------------- the shelf
+
+export const bill = (m, inTokens, outTokens) => (m.in * inTokens + m.out * outTokens) / 1e6;
+export const novels = m => m.in > 0 ? 1e6 / m.in / TOKENS_PER_NOVEL : Infinity;
+export const installments = m => m.in > 0 && m.context > 0 ? Math.ceil(1e6 / m.in / m.context) : null;
+
+// The models nothing else beats on both counts: at least as clever, at least as cheap, and better at one of them.
+export function edge(models, inTokens = 1e6, outTokens = 1e5) {
+  const known = models.filter(m => m.score != null && m.in > 0).map(m => ({ m, cost: bill(m, inTokens, outTokens) }));
+  known.sort((a, b) => a.cost - b.cost || b.m.score - a.m.score);
+  const out = []; let best = -Infinity;
+  for (const x of known) if (x.m.score > best) { out.push(x); best = x.m.score; }
+  return out;
+}
+// The most useful true sentence about the shelf at this workload: the best model, and the cheapest one within two points of it.
+export function shelfSentence(models, inTokens = 1e6, outTokens = 1e5) {
+  const known = models.filter(m => m.score != null && m.in > 0); if (known.length < 3) return "";
+  const cost = m => bill(m, inTokens, outTokens), top = [...known].sort((a, b) => b.score - a.score || cost(a) - cost(b))[0];
+  const rival = known.filter(m => m !== top && m.score >= top.score - 6 && cost(m) < cost(top) * 0.8).sort((a, b) => b.score - a.score || cost(a) - cost(b))[0];
+  const money = n => n >= 1 ? "$" + group(n, 2) : cents(n);
+  if (!rival) return `At this workload ${top.short} scores highest, at ${money(cost(top))} a month.`;
+  return `${top.short} scores ${top.score} and would cost ${money(cost(top))}. ${rival.short} scores ${rival.score} and would cost ${money(cost(rival))}.`;
+}
+
+// ---------------------------------------------------------------- service lights
+
+// incidents: [{ from, to (or null while it is going on), impact, name }]. Overlaps count once. "none" and maintenance don't count.
+export function trouble(incidents, now, days = 30, knownSince = null) {
+  const start = now - days * DAY;
+  const spans = incidents.filter(i => i.impact && !["none", "maintenance"].includes(i.impact))
+    .map(i => [Math.max(start, i.from), Math.min(now, i.to ?? now), i]).filter(s => s[1] > s[0]).sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [a, b] of spans) { const last = merged.at(-1); if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]); }
+  const ms = merged.reduce((s, [a, b]) => s + b - a, 0);
+  const partial = knownSince != null && knownSince > start;
+  return { ms, spans: merged, count: spans.length, partial, since: partial ? knownSince : start };
+}
+export function duration(ms) {
+  const m = Math.round(ms / MIN), h = Math.floor(m / 60);
+  if (m < 1) return "none"; if (h < 1) return plural(m, "minute"); if (h >= 48) return plural(Math.round(h), "hour");
+  return plural(h, "hour") + (m % 60 ? " " + plural(m % 60, "minute") : "");
+}
+
+// ---------------------------------------------------------------- the two bells
+// One continuing event earns one strike. A watch strikes when its test is past the limit for long enough,
+// and will not strike again until things have been calm for long enough.
+
+export const WATCHES = {
+  price: { board: "blockchain", title: "Price", rule: "One of the four coins we always show moves further in 24 hours than it did on 95 days in 100 over the last year, at two checks five minutes apart.", hold: 5 * MIN, rest: 24 * HOUR },
+  dollar: { board: "blockchain", title: "Dollar", rule: "One of the ten biggest dollar coins sits half a cent or more away from a dollar for five minutes, and two price sources agree.", hold: 5 * MIN, rest: 15 * MIN },
+  block: { board: "blockchain", title: "Block", rule: "No new block for 70 minutes on Bitcoin, a minute on Ethereum or Tezos, or 20 seconds on Solana, and a second node says the same.", hold: 0, rest: 0 },
+  service: { board: "intelligence", title: "Service", rule: "An AI company's own status page reports a major outage.", hold: 0, rest: 30 * MIN },
+  rate: { board: "intelligence", title: "Model price", rule: "The price of a top-ten model, or one on the edge of the shelf, changes by a tenth or more.", hold: 0, rest: 0 },
+  arrival: { board: "intelligence", title: "Arrival", rule: "A new model turns up within five points of the best one, within a week of being listed.", hold: 0, rest: 0 }
+};
+
+// A little memory for one watch. step(over, calm, t) gives "strike", "over" or "quiet".
+// Everything it needs to remember is in `s`, so it can be written down and picked up again.
+export function step(kind, s, { over, calm, t }) {
+  const w = WATCHES[kind]; s = { since: null, struck: null, calmSince: null, ...s };
+  if (s.struck != null) {                          // already rung for this one: wait for calm
+    if (calm) { s.calmSince ??= t; if (t - s.calmSince >= (kind === "price" ? 0 : w.rest) && t - s.struck >= (kind === "price" ? w.rest : 0)) s = { since: null, struck: null, calmSince: null }; }
+    else s.calmSince = null;
+    return { s, say: s.struck != null ? "over" : "quiet" };
+  }
+  if (!over) { s.since = null; return { s, say: "quiet" }; }
+  s.since ??= t;
+  if (t - s.since >= w.hold) { s.struck = t; s.calmSince = null; return { s, say: "strike" }; }
+  return { s, say: "quiet" };
+}
+
+// What the watch book writes down when a bell rings.
+export const headline = {
+  price: (name, u) => u.larger === 0 ? `${name} moved further than on any of the last ${u.of} days.` : `${name} moved further than on ${u.of - u.larger} of the last ${u.of} days.`,
+  dollar: (name, p) => `${name} is ${(Math.abs(p - 1) * 100).toFixed(2)} cents ${p < 1 ? "below" : "above"} a dollar.`,
+  block: (name, ms) => `${name} hasn't made a block for ${duration(Math.max(ms, MIN))}.`,
+  service: (name, what) => `${name} reports a major outage${what ? `: ${what}` : ""}.`,
+  rate: (name, a, b, side) => `${name} now charges ${rate(b)} to ${side === "in" ? "read" : "write"} a million tokens. It was ${rate(a)}.`,
+  arrival: (name, score, top) => `${name} arrived with a score of ${score}. The best is ${top}.`
+};
+
+// ---------------------------------------------------------------- the bulletin
+// s: { time: "eleven twenty-eight", place, btc: unusual(), coins: [{name, pct}], cheap, best, expense, strike (or null), lights }
+// Calendar does the dates. Calculator does the small change. 95 to 110 words, and it always ends on something ordinary.
+export function bulletin(s) {
+  const L = [], C = "Calendar", K = "Calculator", up = p => p >= 0 ? "up" : "down";
+  const add = (who, text, ref) => L.push({ who, text, ref });
+  const b = s.btc, e = s.expense;
+  if (s.strike) {
+    add(C, `It's ${s.time} in El Segundo, and one of the bells has rung. ${s.strike.text}`, "strike");
+    add(K, "We checked it twice. That's why you're hearing about it.", "strike");
+  } else {
+    add(C, `It's ${s.time} in El Segundo. Neither bell has rung.${b ? ` Bitcoin is ${up(b.now)} ${sayPoint(b.now)} percent. We'll come back to whether that's news.` : ""}`, "btc");
+  }
+  if (s.best && s.cheap) {
+    const n = m => { const v = novels(m); return v < 1 ? "less than one novel's" : v < 1.5 ? "about one novel's" : `about ${say(v)} novels'`; };
+    add(K, `A dollar buys ${n(s.best)} worth of reading from ${s.best.spoken || s.best.short}. From ${s.cheap.spoken || s.cheap.short}, ${n(s.cheap).replace(/ novels'$/, "")}. Reading only. No book report.`, "novels");
+  }
+  if (e && e.total != null) {
+    const c = usd => { const v = usd * 100; return v >= 9.5 ? `${say(v)} cents` : v >= 1 ? `${sayPoint(v, 1)} cents` : v >= 0.095 ? `${say(v * 100)} hundredths of a cent` : v >= 0.0095 ? `${say(v * 100)} ${Math.round(v * 100) === 1 ? "hundredth" : "hundredths"} of a cent` : "next to nothing"; };
+    add(C, `Tonight's expense report is one sentence. ${cap(c(e.write))} to write. ${cap(c(e.rows[0].usd))} to publish on Bitcoin.`, "receipt");
+    add(K, e.owing ? "Add the other three networks, and a dollar doesn't cover it." : `Add Ethereum, Tezos and Solana, and you'd still have about ${say(e.change * 100)} cents left from a dollar.`, "receipt");
+  }
+  if (b) {
+    const n = b.larger;
+    add(C, n === 0 ? "As for Bitcoin, no day in the past year moved further. That one's news." : n < 0.05 * b.of ? `As for Bitcoin, only ${say(n)} ${n === 1 ? "day" : "days"} in the past year moved further. That one's news.`
+      : `As for Bitcoin, ${say(n)} days in the past year saw a bigger move. ${n > 0.25 * b.of ? "An ordinary day for Bitcoin." : "Busier than most, and nothing to get up for."}`, "btc");
+  }
+  add(K, "That's the desk. We'll ring if anything happens.", "bells");
+  return L;
+}
+// 23:28 -> "eleven twenty-eight"
+export function sayTime(h, m) {
+  const H = say(h % 12 || 12);
+  return m === 0 ? (h === 0 ? "midnight" : h === 12 ? "noon" : H + " o'clock") : `${H} ${m < 10 ? "oh " + say(m) : say(m)}`;
+}
+
+===== lib/data.js
+// data.js: where every number on Two Bells comes from. Everything here is public, free and without a key,
+// and it is read by the visitor's own browser. Each reading keeps the name of its source and the time it was seen.
+//
+//   import { desk } from "./lib/data.js";
+//   desk.on("coins", r => ...)      called now if we have something, and again whenever it changes
+//   desk.get("coins")               the last reading, or null
+//   desk.start(["coins", "live"])   begin watching these
+//
+// A reading: { value, at, source, url, every, state, trouble }
+//   at      when the source said it (milliseconds)
+//   every   how often we ask (milliseconds)
+//   state   "fresh", or "late" after three missed answers. A late reading keeps its last value.
+//   trouble what went wrong last time, in plain words, or null
+
+import { FOUR, MIN, HOUR, DAY, CLOCKS, median } from "./sums.js";
+
+const HERE = new URL("../data/", import.meta.url).href;
+const KEPT = ["https://raw.githubusercontent.com/mhoydich/nouns5.4/two-bells-data/", "https://cdn.jsdelivr.net/gh/mhoydich/nouns5.4@two-bells-data/"];
+
+const readings = new Map(), hears = new Map(), running = new Map();
+const tell = key => { for (const f of hears.get(key) || []) try { f(readings.get(key)); } catch (e) { console.error(e); } };
+function put(key, value, o) {
+  const was = readings.get(key);
+  if (was && o.at < was.at) return;                          // never go backwards in time
+  readings.set(key, { value, at: o.at ?? Date.now(), source: o.source, url: o.url, every: o.every ?? was?.every ?? 5 * MIN, state: "fresh", trouble: null });
+  tell(key);
+}
+function miss(key, why, every) {
+  const r = readings.get(key);
+  if (!r) { readings.set(key, { value: null, at: 0, source: null, url: null, every, state: "late", trouble: why }); return tell(key); }
+  r.trouble = why; if (Date.now() - r.at > 3 * (every || r.every)) r.state = "late"; tell(key);
+}
+const reason = (who, e) => e?.message === "429" ? `${who} is asking us to slow down.` : `${who} isn't answering.`;
+
+async function ask(url, o = {}) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(o.ms || 12000), cache: "no-store", ...(o.body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(o.body) } : {}) });
+  if (!r.ok) throw new Error(String(r.status));
+  return o.text ? r.text() : r.json();
+}
+const rpc = (url, method, params = []) => ask(url, { body: { jsonrpc: "2.0", id: 1, method, params } }).then(j => { if (j.error || j.result == null) throw new Error("no answer"); return j.result; });
+
+// Ask now and then every so often. Half as often while nobody is looking, straight away when they come back.
+function repeat(key, every, job) {
+  let timer = 0, busy = false, last = 0, stopped = false, fails = 0;
+  const go = async () => {
+    clearTimeout(timer); if (stopped || busy) return; busy = true; last = Date.now();
+    try { await job(); fails = 0; } catch (e) { fails++; miss(key, reason(job.who || "The source", e), every); }
+    busy = false; if (!stopped) timer = setTimeout(go, every * (document.hidden ? 2 : 1) * Math.min(4, 1 + fails * 0.5));
+  };
+  const back = () => { if (!document.hidden && Date.now() - last > every) go(); };
+  document.addEventListener("visibilitychange", back); go();
+  return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
+}
+
+// ------------------------------------------------------------------ what the half-hour job kept for us
+
+const kept = {};
+export function keptFile(name) {                              // newest copy first, the one shipped with the page last
+  return kept[name] ??= (async () => {
+    for (const base of [...KEPT, HERE]) try { return await ask(base + name + (base === HERE ? "" : "?t=" + Math.floor(Date.now() / (10 * MIN))), { ms: 6000 }); } catch {}
+    kept[name] = null; throw new Error("nothing kept");
+  })();
+}
+const again = name => { kept[name] = null; return keptFile(name); };
+
+// ------------------------------------------------------------------ the sources
+
+const sources = {
+  // The thirty biggest coins and Tezos, with a week of hourly points. First from the half-hour file, then live every minute.
+  coins() {
+    const every = 75e3;
+    keptFile("desk.json").then(d => d.coins && put("coins", d.coins.list, { ...d.coins, every })).catch(() => {});
+    const shape = c => ({ id: c.id, sym: c.symbol.toUpperCase(), name: c.name, price: c.current_price, cap: c.market_cap, volume: c.total_volume, h1: c.price_change_percentage_1h_in_currency ?? null, d1: c.price_change_percentage_24h_in_currency ?? null, d7: c.price_change_percentage_7d_in_currency ?? null, d30: c.price_change_percentage_30d_in_currency ?? null, y1: c.price_change_percentage_1y_in_currency ?? null, week: c.sparkline_in_7d?.price || [] });
+    const job = async () => {
+      const base = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&sparkline=true&price_change_percentage=1h,24h,7d,30d,1y";
+      const have = readings.get("coins")?.value;
+      const list = (await ask(base + "&order=market_cap_desc&per_page=30&page=1")).map(shape);
+      if (!list.some(c => c.id === "tezos")) { const t = have?.find(c => c.sym === "XTZ"); if (!t || Date.now() - (job.tez || 0) > 4 * MIN) { list.push(...(await ask(base + "&ids=tezos")).map(shape)); job.tez = Date.now(); } else list.push(t); }
+      put("coins", list, { at: Date.now(), source: "CoinGecko", url: "https://www.coingecko.com", every });
+    };
+    job.who = "CoinGecko"; return repeat("coins", every, job);
+  },
+
+  // The four we always show, trade by trade: { bitcoin: { price, d1, at }, ... }. Kraken first, Coinbase if Kraken goes quiet.
+  live() {
+    const now = {}, sym = { "BTC/USD": "bitcoin", "ETH/USD": "ethereum", "SOL/USD": "solana", "XTZ/USD": "tezos", "BTC-USD": "bitcoin", "ETH-USD": "ethereum", "SOL-USD": "solana", "XTZ-USD": "tezos" };
+    const lines = { Kraken: { url: "wss://ws.kraken.com/v2", page: "https://www.kraken.com/prices", hi: { method: "subscribe", params: { channel: "ticker", symbol: ["BTC/USD", "ETH/USD", "SOL/USD", "XTZ/USD"] } },
+        read: m => m.channel === "ticker" ? m.data.map(d => [sym[d.symbol], d.last, d.change_pct]) : [] },
+      Coinbase: { url: "wss://ws-feed.exchange.coinbase.com", page: "https://exchange.coinbase.com", hi: { type: "subscribe", product_ids: ["BTC-USD", "ETH-USD", "SOL-USD", "XTZ-USD"], channels: ["ticker_batch"] },
+        read: m => m.type === "ticker" ? [[sym[m.product_id], +m.price, (m.price / m.open_24h - 1) * 100]] : [] } };
+    let who = "Kraken", ws, stopped = false, tries = 0, last = Date.now(), push = 0;
+    const open = () => {
+      if (stopped) return; const L = lines[who]; ws = new WebSocket(L.url);
+      ws.onopen = () => ws.send(JSON.stringify(L.hi));
+      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; }
+        for (const [id, price, d1] of L.read(m)) if (id && price > 0) { now[id] = { price, d1, at: Date.now(), from: who }; last = Date.now(); tries = 0;
+          if (!push) push = setTimeout(() => { push = 0; put("live", { ...now }, { at: last, source: who, url: L.page, every: MIN }); }, 400); } };
+      ws.onclose = () => { if (stopped) return; tries++; if (tries > 1) who = who === "Kraken" ? "Coinbase" : "Kraken"; if (tries > 2) miss("live", `${who} isn't answering.`, MIN); setTimeout(open, Math.min(30e3, 1500 * tries)); };
+    };
+    open(); const dog = setInterval(() => { if (Date.now() - last > 90e3) { last = Date.now(); try { ws.close(); } catch {} } }, 15e3);
+    return () => { stopped = true; clearInterval(dog); try { ws.close(); } catch {} };
+  },
+
+  // A year of daily closes: { BTC: [["2025-12-26", 87800.1], ...], ... }
+  year() { const job = async () => { const y = await again("year.json"); put("year", y.closes, { at: y.at, source: y.source, url: y.url, every: 6 * HOUR }); }; job.who = "The half-hour job"; return repeat("year", 6 * HOUR, job); },
+
+  // Blocks as they land: { bitcoin: { height, at, seen: [times], gaps: [seconds, newest first], median, second }, ... }
+  // `seen` holds the last two minutes of arrivals (Bitcoin: the last fifteen). `at` is when the newest one landed.
+  blocks() {
+    const B = Object.fromEntries(FOUR.map(c => [c.id, { height: null, at: null, seen: [], gaps: [], median: null, second: null, from: null }])), stops = []; let push = 0, stopped = false;
+    const say = () => { if (!push) push = setTimeout(() => { push = 0; put("blocks", B, { at: Date.now(), source: "Public nodes", url: null, every: 20e3 }); }, 120); };
+    const land = (id, height, at, from) => { const b = B[id]; if (b.height != null && height <= b.height) return; if (b.at && id !== "solana") b.gaps.unshift(Math.max(0, (at - b.at) / 1000)); b.height = height; b.at = at; b.from = from; b.seen.push(at);
+      const keep = id === "bitcoin" ? 15 : Math.ceil(130 / CLOCKS[id].every); if (b.seen.length > keep) b.seen.splice(0, b.seen.length - keep); b.gaps.length = Math.min(b.gaps.length, 60);
+      if (id === "solana") { if (b.seen.length > 20) b.median = (b.seen.at(-1) - b.seen[0]) / 1000 / (b.seen.length - 1); } else if (b.gaps.length) b.median = median(b.gaps); say(); };
+    const line = (id, url, hi, read, quiet) => { let ws, tries = 0, last = Date.now(); const open = () => { if (stopped) return; ws = new WebSocket(url); ws.onopen = () => ws.send(JSON.stringify(hi)); ws.onmessage = e => { try { last = Date.now(); tries = 0; read(JSON.parse(e.data)); } catch {} }; ws.onclose = () => { if (!stopped) setTimeout(open, Math.min(30e3, 1500 * ++tries)); }; }; open();
+      const dog = setInterval(() => { if (Date.now() - last > quiet) { last = Date.now(); try { ws.close(); } catch {} } }, 10e3); stops.push(() => { clearInterval(dog); try { ws.close(); } catch {} }); };
+    line("bitcoin", "wss://mempool.space/api/v1/ws", { action: "want", data: ["blocks"] }, m => { const L = m.blocks || (m.block ? [m.block] : []); for (const b of L) land("bitcoin", b.height, b.timestamp * 1000, "mempool.space"); }, 10 * MIN);
+    ask("https://mempool.space/api/v1/blocks").then(L => { const b = B.bitcoin, s = [...L].sort((x, y) => x.height - y.height); b.gaps = s.slice(1).map((x, i) => Math.max(0, x.timestamp - s[i].timestamp)).reverse(); b.seen = s.map(x => x.timestamp * 1000); b.height = s.at(-1).height; b.at = s.at(-1).timestamp * 1000; b.median = median(b.gaps); b.from = "mempool.space"; say(); }).catch(() => {});
+    line("ethereum", "wss://ethereum-rpc.publicnode.com", { jsonrpc: "2.0", id: 1, method: "eth_subscribe", params: ["newHeads"] }, m => { const r = m.params?.result; if (r) land("ethereum", parseInt(r.number, 16), Date.now(), "PublicNode"); }, 60e3);
+    line("solana", "wss://solana-rpc.publicnode.com", { jsonrpc: "2.0", id: 1, method: "slotSubscribe" }, m => { const r = m.params?.result; if (r) land("solana", r.slot, Date.now(), "PublicNode"); }, 25e3);
+    const tez = setInterval(async () => { if (document.hidden && Math.random() < 0.6) return; try { const h = await ask("https://api.tzkt.io/v1/head", { ms: 5000 }); land("tezos", h.level, Date.parse(h.timestamp), "TzKT"); } catch {} }, 3500); stops.push(() => clearInterval(tez));
+    return () => { stopped = true; stops.forEach(f => f()); };
+  },
+
+  // Tonight's fees: { satPerVb, ethGasWei, ethDataGas, xtzFee, solLamports }
+  fees() {
+    const hex = "0x" + [...new TextEncoder().encode("At eleven twenty-eight on a Saturday night in El Segundo, a Calendar and a Calculator sat down at a desk, put a dollar between them, and agreed to find out how much of it they would have left after asking a machine to write this sentence and four separate networks to remember it.")].map(b => b.toString(16).padStart(2, "0")).join("");
+    const E = "https://ethereum-rpc.publicnode.com", was = { solLamports: 5000, ethDataGas: 32200 };
+    const job = async () => {
+      const got = await Promise.allSettled([ask("https://mempool.space/api/v1/fees/recommended"), rpc(E, "eth_gasPrice"),
+        rpc(E, "eth_estimateGas", [{ from: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", to: "0x000000000000000000000000000000000000dEaD", data: hex }]),
+        ask("https://api.tzkt.io/v1/operations/transactions?parameter.null=true&status=applied&amount.gt=0&initiator.null=true&limit=300&sort.desc=id&select=bakerFee")]);
+      const [btc, gas, data, xtz] = got.map(g => g.status === "fulfilled" ? g.value : null);
+      if (btc) was.satPerVb = btc.halfHourFee; if (gas) was.ethGasWei = parseInt(gas, 16); if (data) was.ethDataGas = parseInt(data, 16); if (xtz?.length) { const paid = xtz.map(Number).filter(x => x > 0); if (paid.length > 20) was.xtzFee = median(paid) / 1e6; }
+      if (!btc && !gas && !xtz) throw new Error("no fees");
+      put("fees", { ...was }, { at: Date.now(), source: "mempool.space, PublicNode and TzKT", url: "https://mempool.space", every: 90e3 });
+    };
+    job.who = "The fee sources"; return repeat("fees", 90e3, job);
+  },
+
+  // Coins that promise to be a dollar: [{ id, sym, name, size, backing, price, second }]
+  pegs() {
+    const every = 5 * MIN; let list = null;
+    keptFile("desk.json").then(d => { if (d.pegs) { list = d.pegs.list; put("pegs", list, { ...d.pegs, every }); } }).catch(() => {});
+    const job = async () => {
+      if (!list) list = (await keptFile("desk.json")).pegs.list;
+      const p = await ask("https://api.coingecko.com/api/v3/simple/price?precision=full&vs_currencies=usd&ids=" + list.map(c => c.id).join(","));
+      list = list.map(c => ({ ...c, price: p[c.id]?.usd ?? c.price }));
+      put("pegs", list, { at: Date.now(), source: "CoinGecko", url: "https://www.coingecko.com/en/categories/stablecoins", every });
+    };
+    job.who = "CoinGecko"; return repeat("pegs", every, job);
+  },
+
+  // Every AI model you can rent by the token: [{ id, maker, short, in, out, context, listed, open, score }], dollars per million tokens.
+  models() {
+    const every = 15 * MIN; let names = null;
+    keptFile("desk.json").then(d => { if (d.models) { names = d.models.list; put("models", names, { ...d.models, every }); } }).catch(() => {});
+    const shorten = n => n.replace(/^[^:]+:\s*/, "").replace(/\s*\((?!free).*?\)\s*$/, "").replace(/^(DeepSeek V[\d.]+ \w+) \d{4}$/, "$1").trim();
+    const job = async () => {
+      const d = (await ask("https://openrouter.ai/api/v1/models", { ms: 20000 })).data;
+      const list = d.filter(m => !/^~|:(batch|tee|free|extended|online|nitro|floor|thinking)$/.test(m.id) && m.architecture?.output_modalities?.includes("text") && !/^openrouter\//.test(m.id))
+        .map(m => ({ id: m.id, maker: m.name.includes(":") ? m.name.split(":")[0].trim() : m.id.split("/")[0], short: shorten(m.name), in: +(m.pricing.prompt * 1e6).toFixed(6), out: +(m.pricing.completion * 1e6).toFixed(6), context: m.context_length || m.top_provider?.context_length || 0, listed: m.created * 1000, open: !!(m.is_open_weight || m.hugging_face_id), score: m.benchmarks?.artificial_analysis?.intelligence_index ?? null })).filter(m => m.in >= 0 && m.out >= 0);
+      if (list.length > 100) put("models", list, { at: Date.now(), source: "OpenRouter", url: "https://openrouter.ai/models", every });
+    };
+    job.who = "OpenRouter"; return repeat("models", every, job);
+  },
+
+  // Service lights: [{ id, name, page, at, state: "none|minor|major|critical", words }]
+  lights() {
+    const every = 90e3; let list = null;
+    keptFile("desk.json").then(d => { if (d.lights) { list = d.lights.list; put("lights", list, { at: d.lights.at, source: "Their own status pages", url: null, every }); } }).catch(() => {});
+    const open = { openai: "https://status.openai.com", anthropic: "https://status.claude.com", cohere: "https://status.cohere.com", groq: "https://groqstatus.com", perplexity: "https://status.perplexity.com" };
+    const job = async () => {
+      list ??= (await keptFile("desk.json").catch(() => null))?.lights?.list ?? null;
+      const got = await Promise.allSettled(Object.entries(open).map(async ([id, u]) => [id, (await ask(u + "/api/v2/status.json", { ms: 8000 })).status]));
+      const now = Object.fromEntries(got.filter(g => g.status === "fulfilled").map(g => g.value)); if (!Object.keys(now).length) throw new Error("none");
+      list = (list || []).map(l => now[l.id] ? { ...l, at: Date.now(), state: now[l.id].indicator, words: now[l.id].description } : l);
+      if (list.length) put("lights", list, { at: Date.now(), source: "Their own status pages", url: null, every });
+    };
+    job.who = "The status pages"; return repeat("lights", every, job);
+  },
+
+  // New reports: { blockchain: [{ title, url, t, from }], intelligence: [...], papers: [{ title, url, t, votes, from }], sources: [...] }
+  wire() { const every = 15 * MIN, job = async () => { const w = await again("wire.json"); put("wire", w, { at: w.at, source: `${w.sources.filter(s => s.ok).length} publishers`, url: null, every: 30 * MIN }); }; job.who = "The half-hour job"; return repeat("wire", every, job); },
+
+  // What the desk has seen since it opened: { since, rates, arrivals, incidents: { id: { name, page, since, list } }, strikes }
+  history() { const every = 15 * MIN, job = async () => { const h = await again("history.json"); put("history", h, { at: h.at, source: "The half-hour job", url: "https://github.com/mhoydich/nouns5.4/tree/two-bells-data", every: 30 * MIN }); }; job.who = "The half-hour job"; return repeat("history", every, job); }
+};
+
+// A second opinion before a block bell rings: how old is the newest block according to somebody else? Milliseconds, or null if nobody else will say.
+export async function secondOpinion(id) {
+  try {
+    if (id === "bitcoin") { const b = (await ask("https://blockstream.info/api/blocks"))[0]; return Date.now() - b.timestamp * 1000; }
+    if (id === "ethereum") { const b = await rpc("https://eth.drpc.org", "eth_getBlockByNumber", ["latest", false]); return Date.now() - parseInt(b.timestamp, 16) * 1000; }
+    if (id === "tezos") { const b = await ask("https://mainnet.smartpy.io/chains/main/blocks/head/header"); return Date.now() - Date.parse(b.timestamp); }
+  } catch {}
+  return null;                                               // nobody independent offers Solana for free, so Solana's bell stays quiet
+}
+
+export const desk = {
+  on(key, f) { if (!hears.has(key)) hears.set(key, new Set()); hears.get(key).add(f); const r = readings.get(key); if (r) f(r); return () => hears.get(key).delete(f); },
+  get: key => readings.get(key) || null,
+  start(keys) { for (const k of keys) if (!running.has(k) && sources[k]) running.set(k, sources[k]()); },
+  stop(keys = [...running.keys()]) { for (const k of keys) { running.get(k)?.(); running.delete(k); } },
+  // The best price we have for a coin right now: the live one if it is under two minutes old, else the minute table.
+  price(id) { const l = readings.get("live")?.value?.[id]; if (l && Date.now() - l.at < 2 * MIN) return { ...l, live: true }; const r = readings.get("coins"), c = r?.value?.find(c => c.id === id || (id === "tezos" && c.sym === "XTZ")); return c ? { price: c.price, d1: c.d1, at: r.at, from: r.source, live: false } : null; },
+  prices() { const o = {}; for (const c of FOUR) { const p = this.price(c.id); if (p) o[c.id] = p.price; } return o; }
+};
+
+===== lib/watch.js
+// watch.js: the two bells. It reads the desk, runs the six tests in sums.js, and remembers what this browser saw.
+// It only ever claims what it watched. Time with the page closed, or with evidence missing, is a gap and says so.
+//
+//   import { watch } from "./lib/watch.js";
+//   watch.start();
+//   watch.on(f)                 f() whenever anything below changes
+//   watch.bell("blockchain")    { state: "quiet" | "rung" | "over" | "partial", text, strike, nearest, since, missing }
+//        rung    a bell rang in the last hour          over   it rang earlier and the reason is still true
+//        partial we can't see everything we need       nearest { title, text, near } the closest any test is to ringing, near is 0 to 1
+//   watch.hour("blockchain")    { from, to, watched: [[a, b], ...], strikes: [strike, ...] }  the last sixty minutes, for the strip
+//   watch.book("blockchain")    every strike we know of, newest first, from this browser and from the half-hour job
+//   watch.today()               { minutes, strikes }  what this browser has seen since midnight
+//   watch.onStrike(f)           f(strike) at the moment a bell rings
+//   strike: { t, board, kind, subject, text, facts, by: "this browser" | "collector", ended }
+
+import { desk, secondOpinion } from "./data.js";
+import { FOUR, MIN, HOUR, DAY, CLOCKS, WATCHES, dailyMoves, unusual, step, headline, move, duration } from "./sums.js";
+
+const KEY = "two-bells:v1", BOARDS = ["blockchain", "intelligence"];
+let mem; try { mem = JSON.parse(localStorage.getItem(KEY)); } catch {}
+mem = { memory: {}, strikes: [], watched: { blockchain: [], intelligence: [] }, ...(mem || {}) };
+let saving = 0; const keep = () => { clearTimeout(saving); saving = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} }, 800); };
+const hears = new Set(), rings = new Set(), near = { blockchain: {}, intelligence: {} }, missing = { blockchain: new Set(), intelligence: new Set() };
+const say = () => { for (const f of hears) try { f(); } catch (e) { console.error(e); } };
+
+function ring(kind, subject, text, facts) {
+  const s = { t: Date.now(), board: WATCHES[kind].board, kind, subject, text, facts, by: "this browser", ended: null };
+  mem.strikes.unshift(s); mem.strikes = mem.strikes.filter(x => Date.now() - x.t < 30 * DAY).slice(0, 200); keep();
+  for (const f of rings) try { f(s); } catch (e) { console.error(e); }
+}
+// One look at one test. `calm` says when the event is over.
+function look(kind, subject, over, calm, make) {
+  const k = kind + ":" + subject, r = step(kind, mem.memory[k], { over, calm, t: Date.now() }), was = mem.memory[k];
+  mem.memory[k] = r.s; if (r.say === "strike") make();
+  if (was?.struck && !r.s.struck) { const s = mem.strikes.find(x => x.kind === kind && x.subject === subject && !x.ended); if (s) s.ended = Date.now(); }
+  if (JSON.stringify(was) !== JSON.stringify(r.s)) keep();
+}
+const seen = (board, kind, subject, n, title, text) => { near[board][kind + ":" + subject] = { near: Math.max(0, Math.min(1, n)), title, text }; };
+const need = (board, what, ok) => { ok ? missing[board].delete(what) : missing[board].add(what); };
+
+let asking = {};
+async function round() {
+  const now = Date.now(), fresh = (k, ms) => { const r = desk.get(k); return r?.value && now - r.at < ms ? r.value : null; };
+  // price
+  const year = desk.get("year")?.value; let prices = 0;
+  for (const c of FOUR) {
+    const p = desk.price(c.id), u = p && year?.[c.sym] && now - p.at < 6 * MIN ? unusual(p.d1, dailyMoves(year[c.sym])) : null; if (!u) continue; prices++;
+    look("price", c.name, u.past, Math.abs(u.now) < u.calm, () => ring("price", c.name, headline.price(c.name, u), { move: u.now, limit: u.limit, larger: u.larger, of: u.of, price: p.price, from: p.from }));
+    seen("blockchain", "price", c.name, Math.abs(u.now) / u.limit, c.name, `${c.name} has moved ${move(u.now).replace(/^[+]/, "")} in a day. The bell rings past ${u.limit.toFixed(2)}%.`);
+  }
+  need("blockchain", "prices", prices === 4);
+  // dollar coins
+  const pegs = fresh("pegs", 45 * MIN); need("blockchain", "dollar coins", !!pegs);
+  for (const p of (pegs || []).slice(0, 10)) {
+    const off = x => x != null && Math.abs(x - 1) >= 0.005;
+    look("dollar", p.name, off(p.price) && off(p.second), Math.abs(p.price - 1) <= 0.0025, () => ring("dollar", p.name, headline.dollar(p.name, p.price), { price: p.price, second: p.second }));
+    seen("blockchain", "dollar", p.name, Math.abs(p.price - 1) / 0.005, p.name, `${p.name} is ${(Math.abs(p.price - 1) * 100).toFixed(2)} cents ${p.price < 1 ? "below" : "above"} a dollar. The bell rings at half a cent.`);
+  }
+  // blocks
+  const B = desk.get("blocks")?.value; let chains = 0;
+  for (const c of FOUR) {
+    const b = B?.[c.id]; if (!b?.at) continue; chains++; const age = now - b.at, late = CLOCKS[c.id].late, k = "block:" + c.name;
+    if (age > late && !mem.memory[k]?.struck && !asking[c.id]) { asking[c.id] = true; const other = await secondOpinion(c.id); setTimeout(() => { asking[c.id] = false; }, 20e3); if (other != null && other > late) look("block", c.name, true, false, () => ring("block", c.name, headline.block(c.name, age), { waited: age, limit: late, height: b.height, from: b.from })); }
+    else if (age < late) look("block", c.name, false, true, () => {});
+    if (c.id === "bitcoin") seen("blockchain", "block", c.name, age / late, "Bitcoin's next block", `${duration(Math.max(age, MIN))} since the last Bitcoin block. The bell rings at 70 minutes.`);
+  }
+  need("blockchain", "blocks", chains === 4);
+  // services
+  const L = desk.get("lights")?.value; let lit = 0;
+  for (const l of L || []) {
+    if (!l.at || now - l.at > 45 * MIN || l.state == null) continue; lit++;
+    const bad = ["major", "critical"].includes(l.state);
+    look("service", l.name, bad, !bad, () => ring("service", l.name, headline.service(l.name), { state: l.state, words: l.words, page: l.page }));
+    seen("intelligence", "service", l.name, l.state === "none" ? 0.05 : l.state === "minor" ? 0.5 : 1, l.name, l.state === "none" ? `${l.name} says everything's working.` : `${l.name} says: ${l.words}.`);
+  }
+  need("intelligence", "status pages", lit >= 4);
+  need("intelligence", "model prices", !!fresh("models", 50 * MIN));
+  // how long we have been watching
+  for (const b of BOARDS) if (!missing[b].size) { const W = mem.watched[b], last = W.at(-1); if (last && now - last[1] < 100e3) last[1] = now; else W.push([now, now]); while (W.length && now - W[0][1] > 30 * DAY) W.shift(); keep(); }
+  say();
+}
+
+const book = board => { const far = (desk.get("history")?.value?.strikes || []).filter(s => s.board === board), mine = mem.strikes.filter(s => s.board === board);
+  return [...mine, ...far.filter(f => !mine.some(m => m.kind === f.kind && m.subject === f.subject && Math.abs(m.t - f.t) < 45 * MIN))].sort((a, b) => b.t - a.t); };
+
+let timer = 0, begun = 0;
+export const watch = {
+  start() { if (timer) return; begun = Date.now(); desk.start(["coins", "live", "year", "blocks", "pegs", "models", "lights", "history"]); timer = setInterval(round, 20e3); setTimeout(round, 4000); setTimeout(round, 9000); },
+  on(f) { hears.add(f); return () => hears.delete(f); },
+  onStrike(f) { rings.add(f); return () => rings.delete(f); },
+  bell(board) {
+    const now = Date.now(), all = book(board), hour = all.find(s => now - s.t < HOUR), on = all.find(s => s.by === "this browser" && !s.ended && mem.memory[s.kind + ":" + s.subject]?.struck), miss = [...missing[board]];
+    const nearest = Object.values(near[board]).sort((a, b) => b.near - a.near)[0] || null, W = mem.watched[board].at(-1);
+    const strike = hour || on || null, state = hour ? "rung" : on ? "over" : miss.length || !W ? "partial" : "quiet";
+    return { state, strike, nearest, since: W && now - W[1] < 100e3 ? W[0] : begun || now, missing: miss,
+      text: strike ? strike.text : state === "partial" ? (now - begun < 12e3 ? "Taking a first look." : "Part of the watch is unavailable.") : "Quiet." };
+  },
+  hour(board) { const to = Date.now(), from = to - HOUR; return { from, to, watched: mem.watched[board].filter(w => w[1] > from).map(w => [Math.max(from, w[0]), w[1]]), strikes: book(board).filter(s => s.t > from) }; },
+  book,
+  today() { const d = new Date(); d.setHours(0, 0, 0, 0); const a = +d; return { minutes: Math.round(Math.max(...BOARDS.map(b => mem.watched[b].reduce((s, w) => s + Math.max(0, w[1] - Math.max(a, w[0])), 0))) / MIN), strikes: mem.strikes.filter(s => s.t >= a) }; },
+  // For trying things out: watch.pretend({ board, kind, subject, text }) shows what a strike looks like. Marked as practice, never written down.
+  pretend(s) { const x = { t: Date.now(), board: "blockchain", kind: "price", subject: "Practice", text: "This is what a bell sounds like. Nothing has happened.", facts: null, by: "practice", ended: Date.now(), ...s }; for (const f of rings) f(x); return x; }
+};
