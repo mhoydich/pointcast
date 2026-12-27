@@ -320,7 +320,10 @@ export class CourtScene3D extends Court {
       } else if (pointers.size === 2) {
         const p = [...pointers.values()];
         const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-        if (pinch != null) this.orbit.distance = clamp(this.orbit.distance * (pinch / Math.max(10, d)), 14, 66);
+        if (pinch != null && Math.abs(d - pinch) > 0.5) {
+          free();
+          this.orbit.distance = clamp(this.orbit.distance * (pinch / Math.max(10, d)), 14, 66);
+        }
         pinch = d;
       }
     });

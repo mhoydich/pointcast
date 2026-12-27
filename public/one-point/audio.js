@@ -70,7 +70,7 @@ export class CourtAudio {
   unlock(enableNow = true) {
     if (!this._ensureContext()) return false;
     this.unlocked = true;
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
       this.ctx.resume().catch(() => {});
     }
     if (enableNow) this.setEnabled(true);
@@ -80,7 +80,7 @@ export class CourtAudio {
   setEnabled(on) {
     this.enabled = Boolean(on);
     if (!this.ctx && this.enabled) this._ensureContext();
-    if (this.ctx && this.enabled && this.ctx.state === 'suspended') {
+    if (this.ctx && this.enabled && this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
       this.ctx.resume().catch(() => {});
     }
     if (this.master && this.ctx) {

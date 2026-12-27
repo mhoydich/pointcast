@@ -68,7 +68,7 @@ let court = null;
 let endResult = null;
 
 // The ball on the first screen. It's good, by three tenths of an inch.
-const demo = makeSet('hero-44')[9];
+const demo = makeSet('hero-44', { teach: true })[9];
 
 function show(name) {
   document.body.dataset.state = name;
@@ -107,11 +107,11 @@ function startScreen() {
   const under = $('under');
   const play = $('play');
   if (isCode) {
-    lead.textContent = `Somebody sent you these ten. ${theirs === null ? '' : `They got ${theirs}. `}If one’s out, call it. If you say nothing, it’s in.`;
+    lead.textContent = `Somebody sent you these ten. ${theirs === null ? '' : `They got ${theirs}. `}If one’s out, tap Out. If you do nothing, it’s in.`;
     play.textContent = 'Play these ten';
     under.textContent = 'There’s a new ten every day, too.';
   } else if (isDay && seed !== today) {
-    lead.textContent = `These are the ten from ${nice(seed)}. ${theirs === null ? '' : `Whoever sent them got ${theirs}. `}If one’s out, call it. If you say nothing, it’s in.`;
+    lead.textContent = `These are the ten from ${nice(seed)}. ${theirs === null ? '' : `Whoever sent them got ${theirs}. `}If one’s out, tap Out. If you do nothing, it’s in.`;
     play.textContent = 'Play these ten';
     under.textContent = 'There’s a new ten every day.';
   } else if (done) {
@@ -119,7 +119,7 @@ function startScreen() {
     play.textContent = 'Ten more';
     under.textContent = '';
   } else if (theirs !== null) {
-    lead.textContent = `Whoever sent you this got ${theirs} of today’s ten. If one’s out, call it. If you say nothing, it’s in.`;
+    lead.textContent = `Whoever sent you this got ${theirs} of today’s ten. If one’s out, tap Out. If you do nothing, it’s in.`;
   }
   show('start');
 }
@@ -142,6 +142,8 @@ function begin(fresh) {
   i = 0;
   robbedSoFar = 0;
   endResult = null;
+  $('crowd').hidden = true;
+  ear.rest(false);
   count(fresh ? 'again' : 'start');
   nextBall();
 }
@@ -162,8 +164,8 @@ function nextBall() {
   hold = ball.kind === 'serve' ? 2.1 : i === 0 ? 0.7 : 0.3;
   $('note').textContent = ball.kind === 'serve'
     ? 'This one’s a serve. On a serve, the kitchen line is out.'
-    : i === 0 ? `${names.them[0]} and ${names.them[1]} are across the net.` : '';
-  $('hint').textContent = ear.on ? 'Shout it, or press it. Say nothing and it’s in.' : 'Say nothing and it’s in.';
+    : i > 0 ? '' : saved.played ? `${names.them[0]} and ${names.them[1]} are across the net.` : 'It’s coming at your lines. Watch where it lands.';
+  $('hint').textContent = ear.on ? 'Shout it, or tap it. Do nothing and it’s in.' : 'Not sure? Do nothing, and it’s in.';
   $('hint').style.visibility = i < 3 ? 'visible' : 'hidden';
   $('live').classList.remove('over');
   $('out').classList.remove('down');
@@ -172,7 +174,7 @@ function nextBall() {
 }
 
 function callOut() {
-  if (mode !== 'live' || calls[i] !== undefined) return;
+  if (lost || mode !== 'live' || calls[i] !== undefined) return;
   if (t < ball.path.tBounce) {
     if (t > 0) $('note').textContent = 'Not yet. It has to land first.';
     return;
@@ -192,6 +194,7 @@ function toReplay() {
   clock = 0;
   court.startReplay(ball);
   $('said').classList.remove('told');
+  $('next').disabled = true;
   $('word').textContent = '';
   $('word').classList.remove('pop');
   $('head').textContent = '';
@@ -199,7 +202,7 @@ function toReplay() {
   $('next').textContent = i === balls.length - 1 ? 'How’d you do?' : 'Next ball';
   $('mark').innerHTML = '';
   show('said');
-  park.rush(1.2);
+  park.rush(1.0);
 }
 
 function tell() {
@@ -210,6 +213,7 @@ function tell() {
   $('head').textContent = told.head;
   $('measure').textContent = told.kind === 'gave' && say() < 0.6 ? `${told.measure} ${W.partnerLine(names, say)}` : told.measure;
   $('said').classList.add('told');
+  $('next').disabled = false;
   park.slowBounce(ball.out);
   if (told.kind === 'robbed') navigator.vibrate?.([26, 60, 26]);
   drawPips($('pips'));
@@ -240,9 +244,10 @@ function onward() {
   if (mode !== 'replay' || !told) return;
   $('mark').innerHTML = '';
   park.tick();
-  const robbed = told.kind === 'robbed';
+  // The look they give you is funny the first time. After that it's only the third one that gets it.
+  const looks = told.kind === 'robbed' && (robbedSoFar === 1 || robbedSoFar === 3);
   i += 1;
-  if (robbed) {
+  if (looks) {
     mode = 'stare';
     clock = 0;
     $('stare').textContent = W.stareLine(names, ball, robbedSoFar - 1, say);
@@ -274,6 +279,8 @@ function finish() {
   $('insight').hidden = !$('insight').innerHTML;
   $('sent').textContent = theirs !== null && seed === (isDay || isCode ? asked : today) ? (res.right > theirs ? `They got ${theirs}. You win.` : res.right === theirs ? `They got ${theirs} too. You’ll have to play a third game.` : `They got ${theirs}. They’re going to mention it.`) : '';
   drawPips($('pips2'));
+  $('tomorrow').hidden = !(wasDaily && seed === today);
+  ear.rest(true);
   court.setLight(1);
   court.goodGame();
   show('end');
@@ -315,13 +322,13 @@ function count(what) {
 function post(ten, bits) {
   if (quiet) return;
   fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ten, calls: bits, id: saved.id }), keepalive: true })
-    .then((r) => (r.ok ? r.json() : null)).then((d) => d && crowdLine(d)).catch(() => {});
+    .then((r) => (r.ok ? r.json() : null)).then((d) => d && crowdLine(d, ten)).catch(() => {});
 }
 function crowd(ten) {
-  fetch(`${API}?ten=${ten}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && crowdLine(d)).catch(() => {});
+  fetch(`${API}?ten=${ten}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && crowdLine(d, ten)).catch(() => {});
 }
-function crowdLine(d) {
-  if (!d.n || d.n < 5 || mode !== 'end') return;
+function crowdLine(d, ten) {
+  if (ten !== seed || !d.n || d.n < 5 || mode !== 'end') return; // a slow answer about another ten
   let worst = -1;
   let worstShare = 0;
   let avg = 0;
@@ -344,14 +351,15 @@ function crowdLine(d) {
 let last = 0;
 let slowFrames = 0;
 let seen = 0;
+let lost = false; // the phone took the picture away
 function frame(now) {
   requestAnimationFrame(frame);
   if (window.__HOLD__) return; // for making films: something else moves the clock
-  if (document.hidden) {
+  if (document.hidden || lost) {
     last = 0;
     return;
   }
-  const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+  const dt = last ? Math.min(0.12, (now - last) / 1000) : 1 / 60;
   // A phone that can't keep up gets fewer pixels, not fewer frames.
   if (last && mode === 'live') {
     seen += 1;
@@ -407,14 +415,14 @@ function step(dt) {
     const tb = ball.path.tBounce;
     if (crossed(was, t, 0)) park.pop({ hard: ball.kind === 'dink' ? 0.1 : ball.kind === 'lob' ? 0.2 : ball.kind === 'serve' ? 0.55 : 0.95, pan: panOf(ball.hit), far: 1 });
     if (ball.kind === 'serve' && crossed(was, t, -ball.pre * 0.5)) park.bounce({ pan: panOf(ball.hit), gain: 0.3 });
-    if (crossed(was, t, tb)) {
-      t = tb; // every screen gets one frame of the exact moment it touched
+    const touched = crossed(was, t, tb);
+    if (touched) {
       park.bounce({ pan: panOf(ball.contact), gain: ball.kind === 'serve' ? 0.7 : 1 });
     }
     if (crossed(was, t, ball.path.tDead) && !ear.on) park.bounce({ pan: 0, gain: 0.45 });
     if (ear.heard(mode === 'live' && t > tb + 0.1)) callOut();
     if (ear.on) $('out').style.setProperty('--loud', Math.min(1, ear.level * 7).toFixed(2));
-    court.eyes(ball, t);
+    court.eyes(ball, touched ? tb : t); // every screen gets one frame of the exact moment it touched
     if (mode === 'after') {
       if (clock > 0.45) toReplay();
     } else if (t > Math.max(ball.path.tDead, tb + (ear.on ? 1.75 : 1.2))) {
@@ -425,20 +433,20 @@ function step(dt) {
       clock = 0;
     }
   } else if (mode === 'replay') {
-    const A = 1.2;
-    const H = 0.5;
-    const B = 1.3;
+    const A = 1.0;
+    const H = 0.4;
+    const B = 1.1;
     let k;
     if (clock < A) k = -((1 - clock / A) ** 1.35);
     else if (clock < A + H) k = 0;
     else k = 1.7 * Math.min(1, (clock - A - H) / B) ** 1.25;
     if (clock >= A && !told) tell();
     if (k < 1.7 || !replayDone) court.replay(ball, k);
-    if (k > 0.5 && !$('mark').innerHTML) drawMark();
+    if (k > 0.25 && !$('mark').innerHTML) drawMark();
     replayDone = k >= 1.7;
   } else if (mode === 'stare') {
     court.stare(clock);
-    if (clock > (robbedSoFar > 2 ? 1.25 : 1.9)) {
+    if (clock > (robbedSoFar > 2 ? 1.4 : 1.9)) {
       park.quiet(false);
       nextBall();
     }
@@ -469,16 +477,44 @@ function size() {
 
 /* ---------- hands ---------- */
 
+/** After a phone call, or another app, an iPhone won't start the sound again until you touch something. */
+function wake() {
+  if (!document.hidden) park.wake();
+  if (mode === 'stare' && clock > 0.35) clock = 99; // seen it, move on
+}
+
+function pictureLost(e) {
+  e.preventDefault();
+  lost = true;
+  park.pause(true);
+}
+function pictureBack() {
+  lost = false;
+  last = 0;
+  size();
+  if (mode === 'live' || mode === 'after') {
+    calls[i] = undefined;
+    nextBall(); // you couldn't see it, so you get it again
+  } else step(0);
+  park.pause(document.hidden);
+}
+
 function mainPress() {
   if (mode === 'live' || mode === 'after') callOut();
   else if (mode === 'replay') onward();
 }
 
 function wire() {
+  document.addEventListener('pointerup', wake, { capture: true });
+  document.addEventListener('keydown', wake, { capture: true });
+  $('court').addEventListener('webglcontextlost', pictureLost);
+  $('court').addEventListener('webglcontextrestored', pictureBack);
   const canHear = Boolean(navigator.mediaDevices?.getUserMedia);
+  let asking = false;
   $('loud').hidden = !canHear;
   $('loud').addEventListener('click', async () => {
-    if (mode !== 'start') return;
+    if (mode !== 'start' || asking) return;
+    asking = true;
     park.start();
     $('under').textContent = 'It only listens for how loud you are. Nothing’s recorded or sent.';
     try {
@@ -487,6 +523,13 @@ function wire() {
     } catch {
       $('under').textContent = 'No microphone, so it’s the button.';
       $('loud').hidden = true;
+      return;
+    } finally {
+      asking = false;
+    }
+    if (mode !== 'start') { // you started without waiting for the answer
+      ear.close();
+      park.listening = false;
       return;
     }
     $('play').click();
@@ -542,7 +585,12 @@ function wire() {
     clearTimeout(rz);
     rz = setTimeout(size, 60);
   });
-  document.addEventListener('visibilitychange', () => park.pause(document.hidden));
+  document.addEventListener('visibilitychange', () => {
+    last = 0;
+    park.pause(document.hidden);
+    // Left open overnight? It's a new day, and a new ten.
+    if (!document.hidden && !isDay && !isCode && (mode === 'start' || mode === 'end') && localDay() !== today) location.reload();
+  });
   addEventListener('pagehide', () => ear.close());
 }
 
@@ -555,6 +603,7 @@ async function main() {
   } catch (err) {
     console.warn(err);
     startScreen();
+    window.__READY__ = true;
     mode = 'none';
     $('lead').textContent = 'This one’s played on a 3D court, and this browser has 3D turned off. The rule it’s about still holds: if you didn’t clearly see space between the ball and the line, it’s in.';
     $('play').hidden = true;
@@ -571,6 +620,8 @@ async function main() {
   step(0);
   document.body.dataset.drawn = '1';
   requestAnimationFrame(frame);
+  window.__READY__ = true;
+  if (window.__EARLY__) $('play').click(); // you tapped before it was ready
   window.__IO__ = {
     court, park, ear, get balls() { return balls; }, get mode() { return mode; }, get t() { return t; }, get i() { return i; }, get calls() { return calls; },
     step, begin, callOut, onward, finishWith(c) { calls = c.slice(); i = balls.length; finish(); },

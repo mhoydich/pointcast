@@ -1,7 +1,7 @@
 // Main application controller for One point.
 // Loads point.json, mounts Three.js 3D beachside court (or 2D diagram fallback),
-// slows the last two shots once so the turning point lands, then loops at full speed.
-// Then there's something to do: stand in for the player who got the speed-up (standin.js).
+// plays the end of the rally with the last two shots slowed down, and then it's your turn:
+// stand in for the player who got the speed-up (standin.js). Play it again from the serve any time.
 
 import { buildAudioEvents, getShotIndexAtTime } from './trajectory.js';
 import { CourtAudio } from './audio.js';
@@ -69,8 +69,12 @@ async function main() {
   const slowStartIdx = Math.max(0, point.shots.length - 2);
   const slowStartT = point.shots[slowStartIdx] ? point.shots[slowStartIdx].t_hit : point.duration_sec;
 
+  // The first time, start six shots from the end. The whole rally's there for anybody who wants it.
+  const firstStartT = point.shots[Math.max(0, point.shots.length - 6)].t_hit;
+  const invite = `Calendar had ${(point.shots[slowStartIdx].t_end - slowStartT).toFixed(2)} seconds. Your turn.`;
+
   const state = {
-    t: reducedMotion ? slowStartT : 0,
+    t: reducedMotion ? slowStartT : filmMode ? 0 : firstStartT,
     playing: !reducedMotion && !filmMode,
     view: 'baseline',
     soundOn: false,
@@ -141,7 +145,8 @@ async function main() {
   }
 
   function unlockAudioOnFirstTouch() {
-    if (state.soundTouched || filmMode) return;
+    if (filmMode || (state.soundTouched && !state.soundOn)) return;
+    if (state.soundTouched) { audio.unlock(true); return; } // a phone call can stop it; any touch brings it back
     state.soundTouched = true;
     if (audio.unlock(true)) {
       state.soundOn = true;
@@ -178,8 +183,11 @@ async function main() {
     btn.setAttribute('aria-label', `Shot ${shot.index}: ${shot.label} at ${fmtTime(shot.t_hit)}`);
     btn.title = `Shot ${shot.index} · ${shot.label} (${fmtTime(shot.t_hit)})`;
     btn.innerHTML = '<span class="tick-mark"></span>';
+    btn.dataset.shot = String(i);
+    // Fingers are handled by the whole line, below, so a drag can start on a tick. This is for the keyboard.
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (e.detail !== 0) return;
       unlockAudioOnFirstTouch();
       hideHint();
       jumpToShot(i);
@@ -235,7 +243,7 @@ async function main() {
     if (shot) {
       detailsBtn.textContent = `Shot ${shot.index}`;
     }
-    if (usingFallback) renderer.resize();
+    fit();
     renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
   });
 
@@ -260,8 +268,10 @@ async function main() {
   }
 
   let wasPlayingBeforeScrub = false;
+  let pressed = null;
   timelineEl.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.tick-btn')) return;
+    if (!e.isPrimary || e.button !== 0) return;
+    pressed = { x: e.clientX, shot: e.target.closest('.tick-btn')?.dataset.shot, moved: false };
     unlockAudioOnFirstTouch();
     hideHint();
     timelineEl.setPointerCapture(e.pointerId);
@@ -278,6 +288,7 @@ async function main() {
 
   timelineEl.addEventListener('pointermove', (e) => {
     if (!state.scrubbing) return;
+    if (pressed && Math.abs(e.clientX - pressed.x) > 5) pressed.moved = true;
     state.t = timeFromClientX(e.clientX);
     updateUI();
     renderer.update(state.t, { paused: true });
@@ -286,6 +297,11 @@ async function main() {
   const endScrub = () => {
     if (!state.scrubbing) return;
     state.scrubbing = false;
+    unlockAudioOnFirstTouch();
+    if (pressed && !pressed.moved && pressed.shot !== undefined) {
+      jumpToShot(Number(pressed.shot)); // a tap on a tick goes to that shot and waits there
+      return;
+    }
     if (wasPlayingBeforeScrub && !reducedMotion) {
       state.playing = true;
       state.lastFrameMs = 0;
@@ -299,6 +315,7 @@ async function main() {
     hideHint();
     unlockAudioOnFirstTouch();
   }, { passive: true });
+  stageEl.addEventListener('pointerup', unlockAudioOnFirstTouch, { passive: true }); // an iPhone only counts it when you let go
 
   playBtn.addEventListener('click', () => {
     unlockAudioOnFirstTouch();
@@ -405,6 +422,7 @@ async function main() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       audio.setAmbientPlaying(false);
+      standIn?.interrupt('You were away for a moment, so that one doesn’t count.');
     } else {
       state.lastFrameMs = 0;
       if (state.playing && state.soundOn) audio.setAmbientPlaying(true);
@@ -413,7 +431,7 @@ async function main() {
 
   window.addEventListener('resize', () => {
     fit();
-    if (standIn?.open) return;
+    if (standIn?.open) { standIn.redraw(); return; }
     renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
   });
 
@@ -443,7 +461,8 @@ async function main() {
       },
       onClose() {
         syncViewButtons('baseline');
-        state.t = 0;
+        state.t = reducedMotion ? slowStartT : firstStartT;
+        state.lastShotIdx = -1;
         state.playing = !reducedMotion;
         state.lastFrameMs = 0;
         updatePlayButton();
@@ -453,8 +472,26 @@ async function main() {
       },
       fit,
     });
+    // A phone can take the picture away to save memory. Don't keep the clock running on a blank court.
+    const canvas = renderer.renderer.domElement;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      standIn.interrupt('The picture went away for a moment, so that one doesn’t count.');
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      fit();
+      if (standIn.open) standIn.redraw();
+      else renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
+    });
   } else {
     document.getElementById('standin-open').hidden = true;
+  }
+
+  // Nothing's moving and nobody's touching it: stop drawing, and save the battery.
+  let idle = 0;
+  const wake = () => { idle = 0; };
+  for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'resize', 'visibilitychange', 'webglcontextrestored']) {
+    window.addEventListener(type, wake, { capture: true, passive: true });
   }
 
   function tick(now) {
@@ -478,18 +515,27 @@ async function main() {
         state.t = Math.min(point.duration_sec, state.t + dt * speed);
         triggerEventsBetween(prevT, state.t, shouldSlow);
       } else {
+        // It's over. Leave it on the last picture, and hand it to whoever's watching.
         state.endHoldSec += dt;
-        const holdGoal = !state.hasDoneSlowPass ? 1.5 : 1.1;
-        if (state.endHoldSec >= holdGoal) {
+        if (state.endHoldSec >= 0.7) {
           state.hasDoneSlowPass = true;
           state.inSlowMo = false;
           state.endHoldSec = 0;
-          state.t = 0;
-          if (state.soundOn && audioEvents[0]) audio.playEvent(audioEvents[0]);
+          state.playing = false;
+          updatePlayButton();
+          updateUI();
+          if (standIn) {
+            noteEl.textContent = invite;
+            document.getElementById('standin-open').classList.add('go');
+          }
+          state.lastShotIdx = -1;
+          return;
         }
       }
       updateUI();
     }
+    idle = state.playing || state.scrubbing ? 0 : idle + 1;
+    if (idle > 90) return;
     renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing });
   }
 

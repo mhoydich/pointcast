@@ -69,7 +69,7 @@ export class StandIn {
     this.onOpen();
     this.scene.sunFlip = true;
     this.scene.setLight(0.3);
-    this._say('Half a second.', 'You’re at the line in Calendar’s place. Let the dinks go by. The moment Coffee speeds one up, tap anywhere.', 'I’m ready');
+    this._say('Half a second.', 'You’re Calendar now. Let the soft ones go by. The moment Coffee hits one hard, tap anywhere.', 'I’m ready');
     this._begin(performance.now());
     this.scene.viewMode = 'stand-in';
     this.fit();
@@ -92,15 +92,18 @@ export class StandIn {
     $('standin-small').textContent = small;
     $('standin-go').textContent = go || '';
     $('standin-go').style.visibility = go ? 'visible' : 'hidden';
-    $('standin-send').hidden = !(this.last && go && this.last.kind === 'seen');
+    $('standin-send').hidden = !(this.last && go);
     $('standin-back').hidden = this.state === 'live';
   }
 
-  /** One dink over and back, at least once, and then he picks his moment. */
+  /** One to four dinks over and back, and then he picks his moment. Two to nine seconds, so trying again is quick. */
   _begin(now) {
-    this.plan = [DINK, BACK];
-    while (this.plan.length < 12 && Math.random() < 0.62) this.plan.push(DINK, BACK);
+    const r = Math.random();
+    const pairs = r < 0.34 ? 1 : r < 0.64 ? 2 : r < 0.86 ? 3 : 4;
+    this.plan = [];
+    for (let i = 0; i < pairs; i += 1) this.plan.push(DINK, BACK);
     this.plan.push(SPEED);
+    this.seen = 0;
     this.k = 0;
     this.segStart = now;
     this.from = null;
@@ -113,6 +116,15 @@ export class StandIn {
     this.audio.unlock(this.soundOn());
     this._say('Wait for it.', '', '');
     this._begin(performance.now() + 350);
+  }
+
+  /** You went to another app, or the phone choked at the wrong moment. That one doesn't count. */
+  interrupt(why) {
+    if (this.state !== 'live') return;
+    this.state = 'ready';
+    this.last = null;
+    this._say('One more time.', why, 'I’m ready');
+    this._begin(performance.now());
   }
 
   tap(stamp) {
@@ -157,14 +169,16 @@ export class StandIn {
   async send() {
     if (!this.last) return;
     const url = 'https://pointcast.xyz/one-point/#stand-in';
-    const text = `Coffee sped one up at me and I saw it in ${fmt(this.last.at)} seconds. In the real point Calendar had ${fmt(this.had)}.\n${url}`;
+    const text = this.last.kind === 'seen'
+      ? `It’s a real match point. The player who got the speed-up had ${fmt(this.had)} seconds. I spotted it in ${fmt(this.last.at)}. You?\n${url}`
+      : `It’s a real match point, and the speed-up got me. The player it was hit at had ${fmt(this.had)} seconds. Your turn.\n${url}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     try {
       await navigator.clipboard.writeText(text);
       $('standin-send').textContent = 'Copied';
-      setTimeout(() => { $('standin-send').textContent = 'Send it'; }, 1600);
+      setTimeout(() => { $('standin-send').textContent = 'Send it to somebody'; }, 1600);
     } catch { /* nothing to paste with */ }
   }
 
@@ -183,7 +197,13 @@ export class StandIn {
     return p;
   }
 
+  /** The screen changed shape, or the picture was lost. Put the last one back. */
+  redraw() {
+    if (this.open) this._draw(this.drawn ?? 0.2);
+  }
+
   _draw(dt) {
+    this.drawn = dt;
     const i = this.plan[this.k];
     const s = this.shots[i];
     this.scene.standIn(this._where(dt), Math.min(s.t_end, s.t_hit + dt), this.state === 'live');
@@ -194,8 +214,11 @@ export class StandIn {
     if (this.state === 'ready') { this._draw(0.2 + 0.02 * Math.sin(now / 500)); return; }
     if (this.state !== 'live') return;
     let dt = (now - this.segStart) / 1000;
+    const gap = this.seen ? now - this.seen : 0;
+    this.seen = now;
     if (dt < 0) { this._draw(0); return; }
     let i = this.plan[this.k];
+    if (gap > 250) { this.interrupt('The picture stuck for a moment, so it wouldn’t have been fair.'); return; }
     let s = this.shots[i];
     const len = s.t_end - s.t_hit;
     if (i !== SPEED && dt >= len) {

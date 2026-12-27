@@ -8,11 +8,12 @@ export class Ear {
     this.on = false;
     this.floor = 0.01;
     this.level = 0;
-    this.run = 0;
+    this.since = 0; // when it got loud
   }
 
   /** Has to be called from a tap. Throws if there's no microphone or the answer was no. */
   async open(ctx) {
+    this.close();
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
     });
@@ -37,6 +38,11 @@ export class Ear {
     this.on = false;
   }
 
+  /** Between games the microphone is off. */
+  rest(off) {
+    this.stream?.getTracks().forEach((t) => { t.enabled = !off; });
+  }
+
   /** Call every frame. True once, when a voice jumps well over the room while `open` is true. */
   heard(open) {
     if (!this.on) return false;
@@ -47,11 +53,18 @@ export class Ear {
     this.level = rms;
     if (!open) {
       this.floor += (Math.min(rms, 0.08) - this.floor) * 0.04;
-      this.run = 0;
+      this.since = 0;
       return false;
     }
-    if (rms > Math.max(this.floor * 3.6, 0.03)) this.run += 1;
-    else this.run = 0;
-    return this.run === 3;
+    if (rms <= Math.max(this.floor * 3.6, 0.03)) {
+      this.since = 0;
+      return false;
+    }
+    // Loud for a thirtieth of a second, however fast the screen is. Once a shout.
+    const now = performance.now();
+    if (!this.since) this.since = now;
+    if (now - this.since < 33) return false;
+    this.since = Infinity;
+    return true;
   }
 }
