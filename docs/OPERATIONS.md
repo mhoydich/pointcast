@@ -3,7 +3,7 @@
 This is the current rulebook for Claude Code, Codex, and any other agent
 working on PointCast, whether from Mike's iMac or from a cloud session. It
 replaces older advice in `AGENTS.md` and `README.md` wherever they disagree.
-Last revised 2026-11-11.
+Last revised 2026-12-27.
 
 ## 1. Work in a worktree, and remove it when the PR merges
 
@@ -86,6 +86,16 @@ limit" below), uploads with wrangler, then smoke-tests `/`, `/court/` and
   that depend on them.
 - Don't run `wrangler pages deploy` by hand. Every manual deploy from a
   worktree is how prod went backwards in September.
+
+### Sister sites
+
+Industry Next (www.industrynext.xyz), tez-cast and stampz have repositories of
+their own and go live from here, because the Cloudflare key is here. Each has a
+file in `sister-sites/` that names the exact commit to serve. Change that line
+in a pull request and merge it: the workflow "Sister sites"
+(`.github/workflows/sister-sites.yml`) builds the commit in a job without the
+key, tries it at a test address, compares every file, and then puts it live. To
+go back, put the old commit back. See `sister-sites/README.md`.
 
 ### The 20,000-file limit
 
