@@ -739,7 +739,7 @@ function script(v){
  let a=[[0,L('for the record, i’m a dog. it won’t affect me.')],[1,who(v)+'\n'+iso(what(v))]]
  v[5].forEach(([i,s],j)=>{
   let label=s
-  a.push([2,L('prueba {n}',{n:j+1})+' · '+exhibits[i]+(label?'\n'+iso(label):''),i])
+  a.push([2,L('exhibit {n}',{n:j+1})+' · '+exhibits[i]+(label?'\n'+iso(label):''),i])
  })
  a.push([3,L('objection. that’s a leading pigeon.')],[4,L('the woodpecker reads back the statement.')+'\n'+quote(claim(v))],[5,L('i was listening. which case is this?')],[6,L('over to the jury.')])
  return a
@@ -956,7 +956,7 @@ function appealLine(){
 
 // Every spoken line is also printed in the record.
 const title=k=>k===10?L('the court will hear monday.'):k?list('the court will hear the dog.',9)[k-1]:L('the court will hear the cat.'),
- quote=s=>L('«{words}»',{words:iso(s)}),
+ quote=s=>L('“{words}”',{words:iso(s)}),
  set=(s,t)=>$(s).textContent=t,show=(s,b)=>$(s).hidden=!b,
  tell=s=>set('#notice',s),problemText=k=>L(k==='rise'?'we can leave this one here.':'let’s leave this one here. this court is just for little things.')
 function put(p,t,s='',cl=''){
@@ -1115,7 +1115,7 @@ function within(b,n,required=false){
  let s=clean(b.value)
  if(!s&&required){err(L('one short name or initials will do.'),b);return false}
  if(optional(s,n))return true
- err(L('escribe hasta {n} letras aquí.',{n}),b);return false
+ err(L('use up to {n} letters here.',{n}),b);return false
 }
 function maker(src){
  let previous=mode,prior=v
@@ -1190,7 +1190,7 @@ function maker(src){
     busy.scrollIntoView({block:'nearest'});return
    }
    let block=put(labels,'div','','exhibit')
-   let input=field(block,L('etiqueta · {item} · opcional · 24 letras',{item:exhibits[i]}),s)
+   let input=field(block,L('label · {item} · optional · 24 letters',{item:exhibits[i]}),s)
    ideas(block,'ideas for the label',input,tags.slice(i?2:1),check)
    chosen.set(i,input)
   }
@@ -1285,7 +1285,7 @@ function tally(){
  for(let [id,k,name,line] of votes){
   let li=put(ol,'li')
   put(li,'strong',labels()[k])
-  put(li,'br');li.append(L('firma de {name}',{name:iso(name)}))
+  put(li,'br');li.append(L('signed by {name}',{name:iso(name)}))
   if(line){put(li,'br');put(li,'bdi',line)}
  }
 }
@@ -1311,7 +1311,7 @@ function joiner(){
     a=union(a,x[1])
    }
    votes=a;keep();desk()
-   tell(a.length===before?L('those stamps are already here.'):L('votos nuevos · {n}',{n:a.length-before}))
+   tell(a.length===before?L('those stamps are already here.'):L('new stamps · {n}',{n:a.length-before}))
   }catch(e){m.textContent=typeof e==='string'?L(e):L('that link doesn’t contain a vote.');m.scrollIntoView({block:'nearest'})}
  })
 }
@@ -1330,7 +1330,7 @@ function desk(just=false){
   para(L('the video has sound, even if the room is quiet.'),'small')
  }
  if(votes.length){
-  para(L('{n} de 12 sellos',{n:votes.length}),'kicker')
+  para(L('{n} of 12 stamps',{n:votes.length}),'kicker')
   if(voted()){
    para(L(demo?'nothing to send in the example.':'stamped here. send the link back so your vote can be counted.'))
    if(!demo){
@@ -1379,7 +1379,7 @@ function confirmClose(){
  let before=str(votes)
  page('closing');head(L('close voting'))
  para(L('is every stamp here? this closes your copy. the chat link will still open, but late stamps won’t count here.'))
- para(L('{n} de 12 sellos',{n:votes.length}),'kicker')
+ para(L('{n} of 12 stamps',{n:votes.length}),'kicker')
  action('read the verdict',()=>{
   try{sync()}catch(e){return err(L(e))}
   if(closed)return verdict()
@@ -1683,7 +1683,7 @@ F.onclick=async()=>{
  clear();stop();draw()
  let token=job=new AbortController(),signal=token.signal,spec={width:864,height:1080,fps:30,bitrate:4400000}
  let controls=[...document.querySelectorAll('button:enabled,input:enabled,textarea:enabled')].filter(b=>b!==F)
- function progress(x){if(!signal.aborted)F.textContent=L('parar · {n}%',{n:round(100*x)})}
+ function progress(x){if(!signal.aborted)F.textContent=L('cancel · {n}%',{n:round(100*x)})}
  function finish(){
   if(job!==token)return
   controls.forEach(b=>b.disabled=false);job=null

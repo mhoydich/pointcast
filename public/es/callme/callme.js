@@ -200,7 +200,7 @@ function spoken(t,z){
 function device(){
  let p=$('#device'),t=floor(now()),z=[t,local(t)]
  let city=(new Intl.DateTimeFormat().resolvedOptions().timeZone||zone(z[1])).replace(/_/g,' ')
- let s=page==='no'||page==='again'?'':L('tu teléfono ahora · {time} · {zone}',{time:stamp(t,z),zone:city})+'\n'+L('looks wrong? check your phone’s time zone.')
+ let s=page==='no'||page==='again'?'':L('your phone now · {time} · {zone}',{time:stamp(t,z),zone:city})+'\n'+L('looks wrong? check your phone’s time zone.')
  if(p.textContent!==s)p.textContent=s
 }
 const stamp=(t,z)=>date(t,z)+' · '+clock(t,z,true),
@@ -499,23 +499,23 @@ function ranges(p,l=0,r=p.bits.length){
   while(i<r&&p.bits[i])i++
   let x=moment(start),y=moment(i)
   let end=(day(x,me.z)!==day(y,me.z)?date(y,me.z)+' ':'')+clock(y,me.z,true)
-  let actual=off(me.z,x)===off(me.z,y)?' ('+L('{n} minutos',{n:y-x})+')':''
+  let actual=off(me.z,x)===off(me.z,y)?' ('+L('{n} minutes',{n:y-x})+')':''
   if(off(me.z,x)===off(me.z,y))actual=''
-  else actual=' ('+L('{n} minutos',{n:y-x})+')'
+  else actual=' ('+L('{n} minutes',{n:y-x})+')'
   a.push(clock(x,me.z,true)+' – '+end+actual)
  }
  return a.join(', ')
 }
 function details(g){
- let m=ranges(me,g.i,g.end),s=m?L('tú · {hours}',{hours:m}):''
+ let m=ranges(me,g.i,g.end),s=m?L('you · {hours}',{hours:m}):''
  if(them){
   let h=ranges(them,g.i,g.end)
-  if(h)s=L('su horario · {hours}',{hours:h})+(s?'\n'+s:'')
+  if(h)s=L('their hours · {hours}',{hours:h})+(s?'\n'+s:'')
  }
  for(let i=2;i<me.z.length;i+=2){
   let t=me.z[i]
   if(t>=moment(g.i)&&t<moment(g.end)){
-   let note=L('cambio de hora · {a} → {b}',{a:clock(t-1,me.z),b:clock(t,me.z)})
+   let note=L('the clock goes from {a} to {b}.',{a:clock(t-1,me.z),b:clock(t,me.z)})
    s=[note,s].filter(Boolean).join('\n')
   }
  }
@@ -677,7 +677,7 @@ for(let [s,l,r] of [['mornings',8,12],['lunch',12,14],['after dinner',19,21],['o
 }
 $('#clear').onclick=()=>{cancel();me.bits.fill(false);update()}
 for(let n of [10,30,0])durationBox.add(new Option(duration(n),n))
-for(let n of [10,30,60,120])mins.add(new Option(L('{n} minutos',{n}),n))
+for(let n of [10,30,60,120])mins.add(new Option(L('{n} minutes',{n}),n))
 durationBox.onchange=()=>{d=+durationBox.value;update()}
 mins.onchange=()=>{when=Date.now();update()}
 function nameChanged(e){
@@ -733,7 +733,7 @@ function match(){
    set('#news',L('that moment has passed. take another look.'))
    $('#times').replaceChildren()
   }else{
-   let s=L('both awake.')+'\n'+L('tu hora · {time}',{time:spoken(moment(chosen),me.z)})
+   let s=L('both awake.')+'\n'+L('your clock · {time}',{time:spoken(moment(chosen),me.z)})
    if($('#news').textContent!==s)set('#news',s)
    both(moment(chosen))
   }
@@ -815,7 +815,7 @@ $('#pass').onclick=()=>{if(getName())push(model('no'))}
 $('#ask').onclick=()=>{if(!isEditing()||getName())push([1,'again',id,isEditing()?me.name:''])}
 $('#back').onclick=()=>history.back()
 
-function from(s){return s?L('de {name}',{name:iso(s)}):''}
+function from(s){return s?L('from {name}',{name:iso(s)}):''}
 function lamp(){
  let edit=page==='lamp',v=edit?lightValue():latest,on=isOn(v),t=v[5]/minute,z=offsets(floor(v[4]/minute),ceil(t))
  if(edit){
@@ -837,12 +837,12 @@ function countdown(){
  let t=moment(chosen),diff=t-now(),z=[0,local(t)],k=day(t,z)-day(now(),[0,local(now())]),h=wall(t,z)/60
  let phrase=L(h<5?'in the small hours':h<11?'in the morning':h<14?'about lunch':h<18?'in the afternoon':h<21?'in the evening':'at night')
  let s=diff<=-(d||10)?L('that was our time.'):diff<=-1?L('we still have time.'):diff<=0?L('it’s time.'):
-  diff<=60?L(ceil(diff)===1?'in a minute.':'en {n} minutos.',{n:ceil(diff)}):
-  L(k===0?'hoy {part}, en tu horario.':k===1?'mañana {part}, en tu horario.':'en {n} días {part}, en tu horario.',{n:k,part:phrase})
+  diff<=60?L(ceil(diff)===1?'in a minute.':'in {n} minutes.',{n:ceil(diff)}):
+  L(k===0?'today, {part}, your time.':k===1?'tomorrow, {part}, your time.':'in {n} days, {part}, your time.',{n:k,part:phrase})
  if($('#news').textContent!==s)set('#news',s)
  both(t)
  let here=offsets(t-180,t+180)
- set('#note',duration(d)+'\n'+L('tu hora · {time}',{time:spoken(t,here)}))
+ set('#note',duration(d)+'\n'+L('your clock · {time}',{time:spoken(t,here)}))
 }
 function show(outgoing){
  let edit=isEditing(),pick=page==='pick',yes=page==='yes',light=page==='lamp',lit=page==='lit'
@@ -1163,7 +1163,7 @@ F.onclick=async()=>{
  pause();clear()
  let token=job=new AbortController(),signal=token.signal,opt={width:864,height:1080,fps:30,bitrate:4100000}
  let buttons=Array.from(document.querySelectorAll('button:enabled,input:enabled,select:enabled')).filter(x=>x!==F)
- let progress=x=>{if(!signal.aborted)set('#film',L('parar · {n}%',{n:round(x*100)}))}
+ let progress=x=>{if(!signal.aborted)set('#film',L('cancel · {n}%',{n:round(x*100)}))}
  buttons.forEach(x=>x.disabled=true);progress(0)
  try{
   if(!ready){

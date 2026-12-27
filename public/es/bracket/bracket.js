@@ -703,7 +703,7 @@ const set=(s,v)=>$(s).textContent=v,
  store=()=>'bracket.'+value[0],
  full=()=>value[2].length===12,
  url=()=>location.origin+'/es/bracket/you/#'+G.write(value),
- label=i=>i<4?tr('cuartos de final · {n} de 4',{n:i+1}):i<6?tr('semifinal · {n} de 2',{n:i-3}):tr('the final'),
+ label=i=>i<4?tr('quarterfinal {n} of 4',{n:i+1}):i<6?tr('semifinal {n} of 2',{n:i-3}):tr('the final'),
  nameOf=i=>scene.names[i],
  logLabel=i=>scene.kind<0?(scene.order.indexOf(i)+1)+' · '+iso(nameOf(i)):nameOf(i)
 const temporary=new Map()
@@ -776,17 +776,17 @@ function ledger(){
    let id=grid[2*i+j]
    add(m,'bdi',id==null?tr('still to play'):logLabel(id))
   }
-  if(i<n)add(m,'strong',tr('tu elección · {a}',{a:iso(nameOf(grid[i+8]))}))
+  if(i<n)add(m,'strong',tr('your pick · {a}',{a:iso(nameOf(grid[i+8]))}))
  }
 }
-const verdicts=['{a}, por una pizca de sal.','{a}, por un pelo.','{a}, por una miga.','{a}, por medio cojín.',
- '{a} tuvo la última palabra.','{a}, por un segundo.','{a}, por una nariz.','{a}, por una nota.','{a}, por un hilo.','{a}, por un bocado.']
+const verdicts=['{a}, by a pinch of salt.','{a}, by a whisker.','{a}, by a crust.','{a}, by half a cushion.',
+ '{a} has the last word.','{a}, by a second.','{a}, by a nose.','{a}, by a note.','{a}, by a thread.','{a}, by a forkful.']
 function verdict(){
  let id=grid[7+n]
  if(!n)return ''
- if(n===7&&scene.kind>=0)return tr('redoble. la copa es para {a}.',{a:iso(nameOf(id))})
- let text=scene.kind<0?(n===7?'la copa es para {a}.':'a la siguiente ronda · {a}.'):
- scene.kind===1&&id===0?'{a}, por una miga.':n===3?verdicts[scene.kind]:'a la siguiente ronda · {a}.'
+ if(n===7&&scene.kind>=0)return tr('a drum roll. the cup goes to {a}.',{a:iso(nameOf(id))})
+ let text=scene.kind<0?(n===7?'the winner · {a}.':'through to the next round · {a}.'):
+ scene.kind===1&&id===0?'{a}, by a crust.':n===3?verdicts[scene.kind]:'through to the next round · {a}.'
  return tr(text,{a:iso(nameOf(id))})
 }
 function update(animate=false){
@@ -804,7 +804,7 @@ function update(animate=false){
  if(!done){
   let [a,b]=grid.slice(n*2,n*2+2).map(nameOf)
   set('#left',a);set('#right',b)
-  call+=(n?' ':'')+tr('¿{a} o {b}?',{a:iso(a),b:iso(b)})
+  call+=(n?' ':'')+tr('{a} or {b}?',{a:iso(a),b:iso(b)})
  }
  set('#say',call)
  set('#hint',done?
@@ -814,7 +814,7 @@ function update(animate=false){
  ledger();notice()
  if(mine){
   prepareMovie()
-  set('#result',tr('la copa es para {a}.',{a:champ}))
+  set('#result',tr('the cup goes to {a}.',{a:champ}))
   set('#prompt',!value[3]&&value[2].includes(mine)?tr(value[2].length===1?'your picks are sealed. send the link to the chat.':'open each reply here. send the combined link back to the chat.'):'')
   compare()
  }
@@ -868,7 +868,7 @@ $('#sign').onsubmit=e=>{
  function wrong(message){
   set('#bad',message);N.setCustomValidity(message);N.focus();N.reportValidity();N.setCustomValidity('')
  }
- if(!good(s,14))return wrong(tr('escribe aquí hasta {n} letras.',{n:14}))
+ if(!good(s,14))return wrong(tr('use up to {n} letters here.',{n:14}))
  let id
  do{id=random()}while(value[2].some(r=>r[0]===id))
  let own=[value[0],value[1],[[id,1,s,bits]],0]
@@ -910,14 +910,14 @@ function compare(){
  }),trees=all.map(r=>tree(scene.order,r[3]).slice(8)),votes=scene.names.map(()=>0)
  for(let i=0;i<count;i++)votes[trees[i][6]]++
  let most=max(...votes),winners=scene.order.filter(i=>votes[i]===most)
- add(d,'p',count===1?tr('one signature'):count===2&&list.includes(mine)?tr('just the two of you. a full house, says the commissioner.'):tr('{n} firmas',{n:count}))
+ add(d,'p',count===1?tr('one signature'):count===2&&list.includes(mine)?tr('just the two of you. a full house, says the commissioner.'):tr('{n} signatures',{n:count}))
  add(d,'h2',tr('the chat’s cup'))
- for(let i of winners)add(d,'h3',iso(nameOf(i))+' · '+tr(most===1?'one vote':'{n} votos',{n:most}))
+ for(let i of winners)add(d,'h3',iso(nameOf(i))+' · '+tr(most===1?'one vote':'{n} votes',{n:most}))
  if(winners.length>1)add(d,'p',tr(winners.length===2?'a tie. that’s why the cup has two handles.':'a tie. we’ll need more handles.'))
  if(count>1&&most===count)add(d,'p',tr('all {n} ballots picked the same champion.',{n:count}))
  add(d,'h3',tr('who picked what'))
  let table=add(d,'div');table.className='duo'
- let tag=i=>i!==me?names[i]:localOnly?tr('you'):tr('tú · {name}',{name:names[i]})
+ let tag=i=>i!==me?names[i]:localOnly?tr('you'):tr('you · {name}',{name:names[i]})
  list.forEach((r,i)=>{add(table,'bdi',tag(i));add(table,'bdi',nameOf(trees[i][6]))})
  let gallery=add(d,'details');gallery.open=!!open
  add(gallery,'summary',tr('every pick in the chat'))
@@ -958,8 +958,8 @@ function compare(){
     owner.textContent=tag(g===a?x:y)+' · ';cell.prepend(owner)
    }
   }
-  let s=[x,y].includes(me)?tr('tú y {b} coinciden en {n} de 7.',{b:names[x===me?y:x],n:agreed}):
-   tr('{a} y {b} coinciden en {n} de 7.',{a:names[x],b:names[y],n:agreed})
+  let s=[x,y].includes(me)?tr('you and {b} agree on {n} of seven.',{b:names[x===me?y:x],n:agreed}):
+   tr('{a} and {b} agree on {n} of seven.',{a:names[x],b:names[y],n:agreed})
   if(agreed===7)s+=' '+tr('i checked twice.')
   else s+=' '+tr('first difference · {a}.',{a:label(split)})
   summary.textContent=s
@@ -1024,7 +1024,7 @@ function miniatures(){
 const fields=[$('#topic')]
 for(let i=1;i<=8;i++){
  let a=add($('#fields'),'label',String(i)),x=add(a,'input')
- x.dir='auto';x.autocomplete='off';x.setAttribute('aria-label',tr('opción {n}',{n:i}));fields.push(x)
+ x.dir='auto';x.autocomplete='off';x.setAttribute('aria-label',tr('choice {n}',{n:i}));fields.push(x)
 }
 function editor(on){
  $('#sets').hidden=on;$('#custom').hidden=!on;$('#history').hidden=on
@@ -1046,7 +1046,7 @@ $('#custom').onsubmit=e=>{
  for(let i=0;i<9;i++){
   let n=i?24:28
   if(!good(v[i],n)||!unique(v.slice(1,i+1))){
-   let s=!good(v[i],n)?tr('escribe aquí hasta {n} letras.',{n}):tr('those two need different names.')
+   let s=!good(v[i],n)?tr('use up to {n} letters here.',{n}):tr('those two need different names.')
    let x=fields[i],error=$('#error')
    x.parentElement.before(error);error.textContent=s;x.focus()
    error.scrollIntoView({block:'nearest'});return
@@ -1147,7 +1147,7 @@ F.onclick=async()=>{
  if(file)return share(file)
  if(movie===undefined){I.textContent=tr('one moment, then try again.');return}
  let s=scene,token=job=new AbortController(),controls=[M,$('#combine'),$('#send')]
- let onProgress=p=>{if(!token.signal.aborted)F.textContent=tr('parar · {n}%',{n:round(p*100)})}
+ let onProgress=p=>{if(!token.signal.aborted)F.textContent=tr('cancel · {n}%',{n:round(p*100)})}
  cancelAnimationFrame(raf);hush();clear();controls.forEach(e=>e.disabled=true);onProgress(0)
  try{
   if(!movie)throw 0

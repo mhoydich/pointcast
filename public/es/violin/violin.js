@@ -175,8 +175,8 @@ in D minor|en re menor
  events=group('the printer.',50),lines=group('i’m bringing soup. you pick the bowls.',7),
  replies=group('applause',3),tempi=group('adagio.',3),
  choice=(k,list)=>typeof k==='string'?k:L(list[k]),
- title=x=>L('{piece}, en re menor.',{piece:iso(choice(x[2],events).replace(/[.,;:!?。！？]+$/u,''))}),
- ending=x=>choice(x[4],lines),forYou=x=>L('para {name}',{name:iso(x[1])}),
+ title=x=>L('{piece}, in D minor.',{piece:iso(choice(x[2],events).replace(/[.,;:!?。！？]+$/u,''))}),
+ ending=x=>choice(x[4],lines),forYou=x=>L('for {name}',{name:iso(x[1])}),
  demo=[1,L('jo'),49,1,5],seconds=30
 function translate(node){
  for(let a of node.childNodes)if(a.nodeType===3&&dict.has(a.data))a.data=L(a.data)
@@ -923,7 +923,7 @@ function present(x,trial=false,isSample=false){
  }
  if(x[0]===2){
   mode='reply';show('#stage',false);show('#sound',false);$('#house').classList.add('solo')
-  head(L('de {name}',{name:iso(x[1])}));caption('a reply from the only seat in the house.')
+  head(L('from {name}',{name:iso(x[1])}));caption('a reply from the only seat in the house.')
   words(choice(x[2],replies));return
  }
  mode='seat';keyIndex=6;stroke=0;head(L(titlePage));describe(L(artLabel))
@@ -1043,7 +1043,7 @@ function pitchLabel(){
  let names=es?['do','do♯','re','mi♭','mi','fa','fa♯','sol','la♭','la','si♭','si']:
   ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']
  let n=scale[keyIndex]
- set('#note',L('toca {pitch}',{pitch:names[n%12]+(floor(n/12)-1)}))
+ set('#note',L('play {pitch}',{pitch:names[n%12]+(floor(n/12)-1)}))
 }
 function keyPlay(){
  if(mode!=='play'||suspended)return
@@ -1260,7 +1260,7 @@ F.onclick=async()=>{
   if(D.open&&!signal.aborted)(I.textContent?I:F).scrollIntoView({block:'nearest'})
  }
  signal.addEventListener('abort',done,{once:true})
- let progress=p=>{if(!signal.aborted)F.textContent=L('parar · {n}%',{n:round(K(p)*100)})}
+ let progress=p=>{if(!signal.aborted)F.textContent=L('cancel · {n}%',{n:round(K(p)*100)})}
  controls.forEach(b=>b.disabled=true);progress(0);hush()
  try{
   let mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/webm;codecs=vp8,opus','video/mp4'].find(s=>window.MediaRecorder?.isTypeSupported?.(s))

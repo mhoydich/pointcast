@@ -213,8 +213,8 @@ function guidance(p){
  if(p.light<.009)return L('close to the sun in the sky. usually lost in its glare.')
  if(a){
   let h=skyAt(p,a[1],a[2]).alt
-  return L(h< -1?'bajo el horizonte en {city}.':h<1?'cerca del horizonte en {city}.':
-   'sobre el horizonte en {city}. las nubes pueden taparla.',{city:a[0]})
+  return L(h< -1?'below the horizon in {city}.':h<1?'near the horizon in {city}.':
+   'above the horizon in {city}. clouds can still hide it.',{city:a[0]})
  }
  if(p.d<55)return L('look low in the west soon after sunset.')
  if(p.d<170)return L('try the evening sky.')
@@ -575,7 +575,7 @@ function film(g,t,a){
   if(t<13){
    let rows=G.fold(label(row),24,2)
    rows.forEach((s,i)=>text(s,200,459+(i-(rows.length-1)/2)*24-(row[2]?9:0),21,360))
-   if(row[2])text(L('de {who}',{who:iso(row[2])}),200,488,15,325,gold)
+   if(row[2])text(L('from {who}',{who:iso(row[2])}),200,488,15,325,gold)
   }else{
    c.globalAlpha=ease((t-13)/.72)
    let end=p.light<.009?'between shifts.':r.some(a=>[5,7].includes(motif(a)))?'still there.':'same one.'
@@ -656,7 +656,7 @@ function draw(){
  let open=still.matches||drag||G.reading()||a.length!==2?1:ease((performance.now()-started)/820)
  picture(C.getContext('2d'),p,a,drag?angle:tilt(p),split(),watch,open)
  if(open<1)anim=requestAnimationFrame(draw)
- let desc=[L('{phase} · {p}% de luz',{phase:phaseName(p),p:round(100*p.light)}),...a.map(caption)]
+ let desc=[L('{phase} · {p}% lit',{phase:phaseName(p),p:round(100*p.light)}),...a.map(caption)]
  if(split())desc.push(L('your window is dark.'))
  if(watch||p.light<.009)desc.push(L('a heron on a ladder with a cloth and a thermos.'))
  C.setAttribute('aria-label',desc.join('\n'))
@@ -676,7 +676,7 @@ function ui(focus=false){
  title.textContent=L(phrase)
  words.textContent=b?'':rows().map(caption).join('\n')
  set('bad',changed?L('the picture changed. take another look.'):broken?L("part of this link is missing. here's one anyway."):'')
- set('date',b?'':L('del {date}',{date:fmt(data[1]*60000)}))
+ set('date',b?'':L('sent {date}',{date:fmt(data[1]*60000)}))
  nav.replaceChildren()
  $('#new').hidden=b
  if(old())btn(nav,L(past?'see tonight’s':'as it was sent'),()=>{live=!live;watch=phase(moment()).light<.009;clear();ui(true)})
@@ -696,7 +696,7 @@ function ui(focus=false){
   if(!local)tips.push(L('this browser can’t remember. pass the link on in turn.'))
  }
  set('share',tips.join('\n'))
- set('tip',past?L('{phase} · {p}% de luz',{phase:phaseName(p),p:round(100*p.light)}):
+ set('tip',past?L('{phase} · {p}% lit',{phase:phaseName(p),p:round(100*p.light)}):
   L('{phase}. {hint}',{phase:phaseName(p),hint:guidance(p)}))
  look(watch)
  if(focus)title.focus({preventScroll:true})
@@ -795,7 +795,7 @@ D.oninput=clear;G.fit(D)
 function value(k,name,saveIt){
  let custom=clean(own.value),i=custom?[k,custom]:k,s=clean(name)
  function fail(e,n){
-  let msg=L('usa hasta {n} caracteres visibles.',{n})
+  let msg=L('use visible letters, up to {n}.',{n})
   set('error',msg);e.focus();e.setCustomValidity(msg);e.reportValidity();e.setCustomValidity('')
  }
  if(custom&&!good(custom,30))return fail(own,30)
@@ -921,7 +921,7 @@ F.onclick=async()=>{
  let buttons=Array.from(document.querySelectorAll('button,input,select')).filter(b=>!b.disabled&&b!==F&&b!==$('#back'))
  let token=job=new AbortController()
  buttons.forEach(b=>b.disabled=true)
- function progress(p){if(!token.signal.aborted)F.textContent=L('parar · {n}%',{n:round(100*p)})}
+ function progress(p){if(!token.signal.aborted)F.textContent=L('cancel · {n}%',{n:round(100*p)})}
  function done(){
   if(job!==token)return
   buttons.forEach(b=>b.disabled=false);job=null

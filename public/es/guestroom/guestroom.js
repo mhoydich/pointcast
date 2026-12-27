@@ -650,8 +650,8 @@ function spelling(s){
   let j=punctuation.indexOf(x)
   if(j>=0)return marks[j]
   if(/^\d$/.test(x))return digits[+x]
-  if(x!==x.toLowerCase())return L('{x} mayúscula',{x:x.toLowerCase()})
-  if(x!==x.toUpperCase())return L('{x} minúscula',{x})
+  if(x!==x.toLowerCase())return L('capital {x}',{x:x.toLowerCase()})
+  if(x!==x.toUpperCase())return L('lowercase {x}',{x})
   return x
  }).join(', ')
 }
@@ -957,7 +957,7 @@ for(let s of [L('add a house note'),L('+ something of my own'),...hints])add.add
 function number(){
  add.hidden=facts.children.length>=6
  Array.from(facts.children).forEach((d,i)=>{
-  let label=L('nota {n}',{n:i+1})
+  let label=L('thing {n}',{n:i+1})
   d.firstChild.setAttribute('aria-label',label)
   d.lastChild.setAttribute('aria-label',L('remove')+' · '+label)
  })
@@ -978,7 +978,7 @@ add.onchange=()=>{
 }
 function checkNoises(){
  Array.from(pick.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(picks.includes(j))))
- set('#count',L('{n} de 3',{n:picks.length}))
+ set('#count',L('{n} of 3',{n:picks.length}))
 }
 sounds.forEach((s,i)=>btn(pick,s,()=>{
  clear()
@@ -1019,7 +1019,7 @@ function draft(){
   if(!plain(p)||[...p].length>64)return warn(P,L('up to 64 characters for the password.'))
   for(let e of [...facts.querySelectorAll('textarea'),$('#help'),$('#next')]){
    let s=clean(e.value),n=e.id==='help'?80:e.id==='next'?40:100
-   if(!text(s,n))return warn(e,L('aquí caben hasta {n} letras.',{n}))
+   if(!text(s,n))return warn(e,L('up to {n} letters here, please.',{n}))
    if(s&&!e.id)f.push(s)
   }
   v=[0,a,p,H.checked,f,clean($('#help').value),clean($('#next').value),picks.slice()]
@@ -1073,7 +1073,7 @@ async function build(video){
  hush();cancelAnimationFrame(raf)
  let controller=job=new AbortController(),signal=job.signal,b=video?F:B,
  controls=Array.from(D.querySelectorAll('input,button,textarea,select')).filter(e=>!e.disabled&&e!==b&&e!==$('#back')),
- onProgress=x=>{if(!signal.aborted)b.textContent=L('parar · {n}%',{n:round(x*100)})}
+ onProgress=x=>{if(!signal.aborted)b.textContent=L('cancel · {n}%',{n:round(x*100)})}
  let stopped=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
  controls.forEach(e=>e.disabled=true);onProgress(0)
  try{

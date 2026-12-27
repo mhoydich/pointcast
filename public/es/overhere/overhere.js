@@ -754,7 +754,7 @@ async function build(video){
  clear();hush();cancelAnimationFrame(anim)
  let token=job=new AbortController(),signal=token.signal,b=video?F:B,
  controls=Array.from(document.querySelectorAll('button,input')).filter(x=>x!==b&&x!==$('#back')&&!x.disabled),
- onProgress=x=>{if(!signal.aborted)b.textContent=L('parar · {n}%',{n:Math.round(100*x)})}
+ onProgress=x=>{if(!signal.aborted)b.textContent=L('cancel · {n}%',{n:Math.round(100*x)})}
  let stopped=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
  controls.forEach(x=>x.disabled=true);onProgress(0)
  try{

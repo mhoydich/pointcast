@@ -596,8 +596,8 @@ function stage(m,focus=true){
  nav.replaceChildren();$('#answer').hidden=!play;post.hidden=true
  $('#make').hidden=m==='pour'||shop;set('make',L(trial&&data!==sample?'edit box':'make your box'))
  $('h1').textContent=L(data[3]?'a box came back':'candy hearts')
- if(data[0])names.push(L('para {to}',{to:iso(data[0])}))
- if(data[1])names.push(L('de {from}',{from:iso(data[1])}))
+ if(data[0])names.push(L('for {to}',{to:iso(data[0])}))
+ if(data[1])names.push(L('from {from}',{from:iso(data[1])}))
  set('by',names.join(' · '))
  let alt
  if(shop){
@@ -620,7 +620,7 @@ function stage(m,focus=true){
 
 const desc=p=>p.broken?L('broken'):p.down?L('face down'):say(p.h),
  ready=()=>pieces.length&&!pieces.some(p=>p.broken||p.down),
- words=()=>pieces.map((p,i)=>L('corazón {n} · {words}',{n:i+1,words:iso(desc(p))})).join('\n\n'),
+ words=()=>pieces.map((p,i)=>L('heart {n} · {words}',{n:i+1,words:iso(desc(p))})).join('\n\n'),
  position=()=>writing?pieces.indexOf(writing):index<0?batch.length:index,
  shade=(b,h)=>{b.style.backgroundColor=colors[h[0]][0];b.dir='auto'}
 function refresh(focus='',changed=true){
@@ -647,14 +647,14 @@ function refresh(focus='',changed=true){
  }
  let description=[]
  pieces.forEach((q,j)=>{
-  let text=desc(q),name=L('corazón {n} · {words}',{n:j+1,words:iso(text)})
+  let text=desc(q),name=L('heart {n} · {words}',{n:j+1,words:iso(text)})
   description.push(name)
   let button=btn(w,text,()=>{listen();select(q)})
   shade(button,q.h);button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(q===p))
  })
  if(stored.length){
   let title=el('p');title.textContent=L('in the box');b.append(title)
-  for(let q of stored)btn(b,L('sacar {words}',{words:iso(desc(q))}),()=>{
+  for(let q of stored)btn(b,L('take out {words}',{words:iso(desc(q))}),()=>{
    if(pieces.length>=9)return set('change',L('that makes more than nine. put one away first.'))
    stored.splice(stored.indexOf(q),1);pieces.push(q);pick=q;settle();refresh('words')
   })
@@ -664,7 +664,7 @@ function refresh(focus='',changed=true){
   pieces.some(x=>x.down)?'turn the others over.':pieces.some(x=>x.h.length===1)?'one’s blank. it’s yours to write.':'your turn. send back just the ones on the table.'
  if(ready()&&trial&&!pieces.some(q=>q.h.length===1))line='send just the hearts on the table.'
  set('say',L(line)+(p?'\n'+L(ready()&&!p.writable&&!p.parent&&/\s/.test(print(p.h))?'tap a heart to split its words or put it away.':'tap a heart or its words. drag the hearts on the table to put them in order.'):''))
- set('change',p?L('{words} · {n} de {total}',{words:iso(desc(p)),n:i+1,total:pieces.length}):'')
+ set('change',p?L('{words} · {n} of {total}',{words:iso(desc(p)),n:i+1,total:pieces.length}):'')
  $('#read').hidden=!p
  if(!D.open){
   post.hidden=!ready();set('send',L(trial?'send it':'send it back'))
@@ -800,7 +800,7 @@ function edit(i=-1){
    D.close()
   },true);return
  }
- set('count',L('{n} de 9 · toca un corazón para editar',{n:batch.length}))
+ set('count',L('{n} of 9 · tap a heart to edit',{n:batch.length}))
  batch.forEach((h,j)=>{
   let b=btn(list,say(h),()=>{
    if(T.value!==(index<0?'':print(batch[index])))return warn(T,L('save or clear what you’re writing first.'))
@@ -937,8 +937,8 @@ function film(g,t,v){
   rect('#622b38a8',-145,-31,299,84,5);rect(milk,-150,-38,300,84,4)
   for(let x of [-135,135])tiny(x,-2,.126,berry)
   let names=[]
-  if(v[0])names.push(L('para {to}',{to:iso(v[0])}))
-  if(v[1])names.push(L('de {from}',{from:iso(v[1])}))
+  if(v[0])names.push(L('for {to}',{to:iso(v[0])}))
+  if(v[1])names.push(L('from {from}',{from:iso(v[1])}))
   label(L('candy hearts'),0,names.length?1:15,35,229,berry,true)
   if(names.length)label(names.join(' · '),0,27,18,269,ink)
   back()
@@ -982,7 +982,7 @@ F.onclick=async()=>{
  if(movie===undefined){info.textContent=L('one moment, then try again.');return}
  clear();hush();cancelAnimationFrame(raf);raf=0;drag=null;hit=1;settle();draw()
  let token=job=new AbortController(),controls=Array.from((D.open?D:document).querySelectorAll("button:not(#close):not(#film),input,textarea")).filter(b=>!b.disabled)
- let onProgress=p=>{if(!token.signal.aborted)F.textContent=L('parar · {n}%',{n:round(100*p)})}
+ let onProgress=p=>{if(!token.signal.aborted)F.textContent=L('cancel · {n}%',{n:round(100*p)})}
  controls.forEach(x=>x.disabled=true);onProgress(0)
  try{
   if(!movie)throw 0

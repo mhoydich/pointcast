@@ -981,7 +981,7 @@ function caption(m,f,live=false){
  'the goose is there already.','the moles have turned the same page twice.','the sloth has decided to come in.',
  'the hen takes the tune.','the snail is ready.','the hedgehog is playing very softly.','a little more tuba.','the dog is saving his breath.'][b])
 }
-const forName=x=>L('para {name}',{name:iso(x[2])}),credit=x=>L('dirige {name}',{name:iso(x[3])})
+const forName=x=>L('for {name}',{name:iso(x[2])}),credit=x=>L('conducted by {name}',{name:iso(x[3])})
 function movie(g,t,p){
  if(g.canvas.width>g.canvas.height)return poster(g)
  let {x,m}=p,f=m.frames[K(floor(t*hz+.000001),0,m.frames.length-1)]
@@ -1279,7 +1279,7 @@ function fresh(){
 }
 $('#new').onclick=fresh
 function count(){
- set('#count',L('{n} de 60 letras',{n:G.letters(clean(note.value.slice(0,2048))).length}))
+ set('#count',L('{n} of 60 letters',{n:G.letters(clean(note.value.slice(0,2048))).length}))
 }
 function clearError(){
  set('#error','')
@@ -1518,7 +1518,7 @@ F.onclick=async()=>{
   drawHouse()
  }
  signal.addEventListener('abort',done,{once:true})
- let progress=q=>{if(!signal.aborted)F.textContent=L('parar · {n}%',{n:round(K(q)*100)})}
+ let progress=q=>{if(!signal.aborted)F.textContent=L('cancel · {n}%',{n:round(K(q)*100)})}
  controls.forEach(b=>b.disabled=true);progress(0)
  try{
   let sound=prepared,blob

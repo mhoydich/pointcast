@@ -238,8 +238,8 @@ function warm(news,guess){
 function clues(s){
  let words=s.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’][\p{L}\p{M}\p{N}]+)*/gu)||[]
  let first=G.letters(s).find(ch=>/\p{L}/u.test(ch))
- return [L(words.length===1?'one word. there goes my hat.':'{n} palabras. se me cayó el sombrero.',{n:words.length}),
- first?L('una de las letras es {letter}. se me cayó el moño.',{letter:iso(first)}):L('no letters. there goes my tie.'),
+ return [L(words.length===1?'one word. there goes my hat.':'{n} words. there goes my hat.',{n:words.length}),
+ first?L('one letter is {letter}. there goes my tie.',{letter:iso(first)}):L('no letters. there goes my tie.'),
  hints[kind(s)]]
 }
 // An invitation, or a numbered part of a reply. No cookies or browser storage.
@@ -722,7 +722,7 @@ function reveal(){
  let receipt=phase==='receipt'
  if(!receipt)phase='read'
  lift=fall=1;draw()
- C.setAttribute('aria-label',L('bajo los focos, {prop}. la musaraña se desmaya del alivio.',{prop:props[kind(invite[1])]}))
+ C.setAttribute('aria-label',L('in the lights, {prop}. the shrew faints with relief.',{prop:props[kind(invite[1])]}))
  set('#words',invite[1]);visible('#reveal',true);visible('#react',!trial&&!receipt)
  visible('#privacy',!trial&&!receipt)
  visible('#consent',historyList.length>0)
@@ -752,7 +752,7 @@ $('#play').onsubmit=e=>{
  record(guess);Q.value='';set('#error','')
  if(heat===4||quiet(guess))pinned=true
  Q.blur();holdState()
- set('#body',L('intento {n} · {move}',{n:historyList.length,move:reaction(guess)}))
+ set('#body',L('guess {n} · {move}',{n:historyList.length,move:reaction(guess)}))
  if(!quiet(guess))play('tap')
  $('#body').scrollIntoView({block:'nearest'})
 }
@@ -789,12 +789,12 @@ function respond(s){
  let batch=parts(invite,s,$('#include').checked?historyList:[])
  if(!batch.length)return error(R,'a little shorter for the link, please.')
  function give(i){
-  if(batch.length>1)set('#how',L('tus intentos ocupan {n} enlaces. envíalos en orden. este es el {i}.',{n:batch.length,i:i+1}))
+  if(batch.length>1)set('#how',L('all the guesses take {n} links. send each in order. this is {i}.',{n:batch.length,i:i+1}))
   G.send(url(batch[i]),{info,box:link})
  }
  if(batch.length>1){
   visible('#parts',true)
-  batch.forEach((_,i)=>button('#pieces',L('n.º {i}',{i:i+1}),()=>give(i)))
+  batch.forEach((_,i)=>button('#pieces',L('part {i}',{i:i+1}),()=>give(i)))
  }
  give(0)
 }
@@ -825,7 +825,7 @@ function show(v,preview=false,broken=false){
  if(v?.length===8){
   $('#list').start=v[6]+1
   for(let s of v[7])record(s)
-  if(v[5]>1)set('#bookTitle',L('los intentos · parte {i} de {n}',{i:v[4]+1,n:v[5]}))
+  if(v[5]>1)set('#bookTitle',L('the guesses · part {i} of {n}',{i:v[4]+1,n:v[5]}))
   set('#ending h2',L(v[7].length&&phase==='receipt'?'and then':'the reply'))
   set('#scream',v[3]);visible('#ending',true)
   if(phase==='receipt')reveal()
@@ -948,7 +948,7 @@ F.onclick=async()=>{
  clearShare();cancelAnimationFrame(raf)
  let token=job=new AbortController(),signal=token.signal,opt={width:864,height:1080,fps:30,bitrate:4100000}
  let buttons=Array.from(document.querySelectorAll('button:enabled,input:enabled,select:enabled')).filter(x=>x!==F)
- let progress=x=>{if(!signal.aborted)set('#film',L('parar · {n}%',{n:round(x*100)}))}
+ let progress=x=>{if(!signal.aborted)set('#film',L('cancel · {n}%',{n:round(x*100)}))}
  function finish(){
   if(job!==token)return
   buttons.forEach(x=>x.disabled=false);job=null

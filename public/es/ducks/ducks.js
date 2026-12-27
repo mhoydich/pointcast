@@ -202,10 +202,10 @@ function unpack(v){
 }
 const player=(a,i)=>a.n[i]?iso(a.n[i]):L(i?'second pond':'first pond')
 function outcome(a){
- return tied(a)?L('a draw. the ducks swap ponds!'):L('¡gana {who}!',{who:player(a,count(a,0)===5?0:1)})
+ return tied(a)?L('a draw. the ducks swap ponds!'):L('{who} wins!',{who:player(a,count(a,0)===5?0:1)})
 }
 function report(p,x,talk=false){
- let k=result(p,x),s=k<0?L(k===-1?'water':'duck next door'):L('pato encontrado · {duck}',{duck:L(calls[k][0])})
+ let k=result(p,x),s=k<0?L(k===-1?'water':'duck next door'):L('duck found · {duck}',{duck:L(calls[k][0])})
  if(k>=0&&talk)s+=' · '+L(calls[k][1+x%2])
  return square(x)+' · '+s
 }
@@ -465,7 +465,7 @@ function grid(root,p,h,r,active,mark=-1,t=2,only=false){
  if(only)return
  Array.from(cells.children).forEach((b,i)=>{
   let hit=h.includes(i),k=p.indexOf(i)
-  let name=hit?report(p,i):square(i)+' · '+(r&&k>=0?L('pato escondido · {duck}',{duck:L(calls[k][0])}):L(r?'empty':'untried'))
+  let name=hit?report(p,i):square(i)+' · '+(r&&k>=0?L('hidden duck · {duck}',{duck:L(calls[k][0])}):L(r?'empty':'untried'))
   b.setAttribute('aria-label',name)
   b.setAttribute('aria-disabled',String(!active||hit))
   if(active&&r)b.setAttribute('aria-pressed',String(k>=0));else b.removeAttribute('aria-pressed')
@@ -516,7 +516,7 @@ function log(a){
   if(replay()&&j===a.t.length-1)r=r.slice(0,playIndex)
   if(r.length)add(player(a,j%2)+' · '+r.map(x=>report(a.p[1-j%2],x)).join(' / '))
  })
- if(final())a.p.forEach((p,i)=>add(L('{pond} · en casa',{pond:player(a,i)})+' · '+p.map((x,k)=>square(x)+' '+L(calls[k][0])).join(', ')))
+ if(final())a.p.forEach((p,i)=>add(L('{pond} · home pond',{pond:player(a,i)})+' · '+p.map((x,k)=>square(x)+' '+L(calls[k][0])).join(', ')))
  show('record',ol.children.length>0)
 }
 function cue(s){
@@ -525,7 +525,7 @@ function cue(s){
 }
 function turnLabel(){
  let n=quota(g,me)-toss.length
- return n===1?L('your turn · one pea left'):L('tu turno · {n} chícharos',{n})
+ return n===1?L('your turn · one pea left'):L('your turn · {n} peas left',{n})
 }
 function advance(){
  let b=loading()||mode==='ready'?$('#send'):$('#actions .primary')
@@ -538,9 +538,9 @@ function ui(move=false){
  show('who',hide);show('words',editable);show('post',posting);show('film',done)
  $('#play').classList.toggle('open',done)
  show('honor',hide);second.hidden=otherTitle.hidden=!done
- set('message',g.line?L('de {who} · {line}',{who:player(g,sent||mode==='end'&&me===1?me:1-me),line:iso(g.line)}):'')
- let caption=done?L('{pond} · en casa',{pond:player(a,0)}):
-  hide?L('esconde cinco patos · {n}/5',{n:places.length}):
+ set('message',g.line?L('from {who} · {line}',{who:player(g,sent||mode==='end'&&me===1?me:1-me),line:iso(g.line)}):'')
+ let caption=done?L('{pond} · home pond',{pond:player(a,0)}):
+  hide?L('hide five ducks · {n}/5',{n:places.length}):
   watching?L('your pond · replay'):
   sent?L('their turn · wait for a new link'):
   ready?L('send your turn back'):
@@ -548,7 +548,7 @@ function ui(move=false){
  set('send',L(done?'send the results':sent?'share again':ready?'send my turn':'send my ducks'))
  title.textContent=caption;board.setAttribute('aria-label',caption)
  if(done){
-  otherTitle.textContent=L('{pond} · en casa',{pond:player(a,1)})
+  otherTitle.textContent=L('{pond} · home pond',{pond:player(a,1)})
   second.querySelector('.cells').setAttribute('aria-label',otherTitle.textContent)
  }
  set('score',hide||watching?'':L('found · ')+[0,1].map(i=>(i===me&&!done?L('you'):player(a,i))+' · '+count(a,i)+'/5').join('  /  '))
@@ -570,7 +570,7 @@ function ui(move=false){
   let pond=done?0:toss.length||sent?1-me:me
   let voice=last?.length?report(a.p[pond],last[last.length-1],true):L('tap their pond to throw.')
   if(!done&&!ready&&!sent&&!toss.length&&last){
-   voice=L('sus tiros · {list}',{list:last.map(x=>report(a.p[me],x)).join(' / ')})
+   voice=L('their throws · {list}',{list:last.map(x=>report(a.p[me],x)).join(' / ')})
    if(count(g,0)===5)voice=L('last turn. five makes a draw.')+'\n'+voice
   }
   if(sent&&!last)voice=L(me?'they throw first.':'you throw first when it comes back.')
@@ -857,7 +857,7 @@ F.onclick=async()=>{
   sync();arena();banner(top,false,0)
  }
  work.signal.addEventListener('abort',done,{once:true})
- function progress(x){if(job===work)F.textContent=L('parar · {n}%',{n:round(x*100)})}
+ function progress(x){if(job===work)F.textContent=L('cancel · {n}%',{n:round(x*100)})}
  progress(0)
  try{
   if(!movie){
