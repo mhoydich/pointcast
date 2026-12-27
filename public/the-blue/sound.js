@@ -630,8 +630,82 @@ export function createSoundscape() {
     playWarmBreath(523.25, 783.99, 0.015, 0.62, 2.1);
   }
 
+  // Distant LAX jet climbing out west over the dunes toward Santa Monica Bay
+  let nextPlaneAt = -1;
+  let planeCount = 0;
+
+  function playDistantPlane() {
+    if (!canPlayOneShot() || !brownBuffer || !pinkBuffer) return;
+    const now = ctx.currentTime;
+    const dur = 10.5;
+
+    // Warm low turbine rumble (brown noise through gently descending Doppler bandpass)
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = brownBuffer;
+    rumbleSrc.loop = true;
+
+    const rumbleLP = ctx.createBiquadFilter();
+    rumbleLP.type = 'lowpass';
+    rumbleLP.frequency.setValueAtTime(210, now);
+    rumbleLP.frequency.exponentialRampToValueAtTime(155, now + 4.8);
+    rumbleLP.frequency.exponentialRampToValueAtTime(86, now + dur);
+    rumbleLP.Q.setValueAtTime(0.85, now);
+
+    // Subtle upper jet-air rush
+    const airSrc = ctx.createBufferSource();
+    airSrc.buffer = pinkBuffer;
+    airSrc.loop = true;
+
+    const airBP = ctx.createBiquadFilter();
+    airBP.type = 'bandpass';
+    airBP.frequency.setValueAtTime(520, now);
+    airBP.frequency.exponentialRampToValueAtTime(290, now + dur);
+    airBP.Q.setValueAtTime(1.1, now);
+
+    const airTrim = ctx.createGain();
+    airTrim.gain.setValueAtTime(0.16, now);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.048, now + 3.6);
+    env.gain.linearRampToValueAtTime(0.056, now + 5.2);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    // Gentle east-to-west pan out over the Pacific
+    let outNode = env;
+    let panner = null;
+    if (typeof ctx.createStereoPanner === 'function') {
+      panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(0.55, now);
+      panner.pan.linearRampToValueAtTime(-0.62, now + dur);
+      env.connect(panner);
+      outNode = panner;
+    }
+
+    rumbleSrc.connect(rumbleLP);
+    rumbleLP.connect(env);
+    airSrc.connect(airBP);
+    airBP.connect(airTrim);
+    airTrim.connect(env);
+    outNode.connect(masterGain);
+
+    rumbleSrc.start(now, (planeCount * 1.7) % Math.max(1, brownBuffer.duration - 1), dur + 0.1);
+    airSrc.start(now, (planeCount * 2.3) % Math.max(1, pinkBuffer.duration - 1), dur + 0.1);
+    planeCount += 1;
+
+    rumbleSrc.onended = () => {
+      rumbleSrc.disconnect();
+      rumbleLP.disconnect();
+      airSrc.disconnect();
+      airBP.disconnect();
+      airTrim.disconnect();
+      env.disconnect();
+      if (panner) panner.disconnect();
+    };
+  }
+
   /**
-   * Continuously shapes surf, wind, and rain levels smoothly.
+   * Continuously shapes surf, wind, rain, and occasional distant LAX jet overflights smoothly.
    */
   function update(wind, rainIntensity = 0, butterflyCount = 0, isBasking = false) {
     if (!ctx || !unlocked) {
@@ -646,6 +720,14 @@ export function createSoundscape() {
 
     // Subtle hush when closely observing a basking butterfly
     const intimacyTrim = isBasking ? 0.78 : 1.0;
+
+    // Schedule gentle distant LAX jet passing overhead (first ~4.5s after audio unlocks, then every ~32-40s)
+    if (nextPlaneAt < 0) {
+      nextPlaneAt = now + 4.5;
+    } else if (now >= nextPlaneAt && !isBasking && !muted && !suspended) {
+      playDistantPlane();
+      nextPlaneAt = now + 32 + (planeCount % 3) * 4.5;
+    }
 
     // Surf responds gently to coastal breeze & rain squalls
     const surfGainTarget = (0.48 + windStrength * 0.24 + rain * 0.1) * intimacyTrim;
@@ -695,6 +777,7 @@ export function createSoundscape() {
     updateRainSound,
     playArrivalWhisper,
     playWingOpen,
+    playDistantPlane,
     update,
     dispose,
   };

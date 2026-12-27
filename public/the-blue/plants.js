@@ -1468,187 +1468,488 @@ function buildOutwardCuppedRosette(diameter, puffHeight, backCurve, dir, placeR,
   return disc;
 }
 
-// Seam-free 3D Eriogonum parvifolium flower head:
-// Soft watercolor matte core sphere (IcosahedronGeometry(r * 0.58, 1)) + tiny woolly calyx cup
-// + 16-17 outward-facing cupped rosette floret clusters on a Fibonacci sphere (ZERO intersecting planes!)
-function buildParvClusterHeadGeometry(radius = 1.0, {
-  coreRatio = 0.58,
-  rosetteCount = 16,
-  rosetteDiam = 0.66,
-  coreBotHex = 0xc5cbb6,
-  coreMidHex = 0xf2ebe0,
-  coreTopHex = 0xf6dde0,
-  rosetteTints = [0xffffff, 0xfcf2f3, 0xf7f2e6, 0xefe7da],
-  calyxHex = 0x8e9b7e,
-  seedStr = 'parv-bloom-cluster',
+// ---------------------------------------------------------------------------
+// REAL 3D Eriogonum parvifolium Flower Heads (Near LOD: dozens of separate
+// 6-petal cupped little flowers with real shadow gaps + per-flower pink-tipped
+// stamens; Far LOD: simple soft organic multi-lobe shapes for 60fps mobile!)
+// ---------------------------------------------------------------------------
+
+function generateParvFloretLayout(floretCount, seedStr, isBudOnly = false) {
+  const rng = createRng(seedStr);
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const florets = [];
+
+  // 4 subtle organic sub-cluster lobes (umbellets) so the head is naturally lumpy & open, never a round ball!
+  const lobes = [
+    new THREE.Vector3(0.0, 0.24, 0.0),
+    new THREE.Vector3(0.22, 0.04, 0.14),
+    new THREE.Vector3(-0.20, 0.06, 0.16),
+    new THREE.Vector3(0.02, -0.02, -0.22),
+  ];
+
+  // Ensure a clean crown cluster of 3-4 real open flowers right around the top +Y apex for butterfly perches
+  for (let i = 0; i < floretCount; i++) {
+    let dir;
+    let baseDist;
+    let floretLen;
+
+    if (i === 0) {
+      dir = new THREE.Vector3(0.04, 0.995, 0.06).normalize();
+      baseDist = 0.44;
+      floretLen = 0.36;
+    } else if (i < 5) {
+      const a = ((i - 1) / 4) * Math.PI * 2 + rng() * 0.45;
+      dir = new THREE.Vector3(Math.cos(a) * 0.36, 0.92, Math.sin(a) * 0.36).normalize();
+      baseDist = 0.42 + rng() * 0.08;
+      floretLen = 0.34 + rng() * 0.05;
+    } else {
+      const f = (i - 4.5) / Math.max(1, floretCount - 4);
+      const y = lerp(0.84, -0.58, f);
+      const ringR = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = i * goldenAngle + rng() * 0.24;
+      dir = new THREE.Vector3(Math.cos(theta) * ringR, y, Math.sin(theta) * ringR).normalize();
+
+      // Pull slightly toward nearest umbellet lobe for natural bumpy coast-buckwheat compound silhouette
+      let bestDot = -2;
+      let bestLobe = lobes[0];
+      for (let l = 0; l < lobes.length; l++) {
+        const d = dir.dot(lobes[l]);
+        if (d > bestDot) {
+          bestDot = d;
+          bestLobe = lobes[l];
+        }
+      }
+      const lobeBoost = Math.max(0, bestDot) * 0.42;
+      baseDist = 0.34 + lobeBoost + rng() * 0.12;
+      floretLen = (0.31 + rng() * 0.09) * (y < -0.25 ? 0.86 : 1.0);
+    }
+
+    const isBud = isBudOnly || (i >= 5 && rng() < 0.22);
+    const pinkness = rng(); // 0..1 natural variation from creamy ivory to soft shell-pink blush
+    const twist = rng() * Math.PI * 2;
+    const tiltAxis = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+    const tiltAmt = (rng() - 0.5) * 0.24;
+    const finalDir = dir.clone().applyAxisAngle(tiltAxis, tiltAmt).normalize();
+
+    florets.push({
+      dir: finalDir,
+      origin: dir.clone().multiplyScalar(baseDist),
+      baseDist,
+      floretLen,
+      isBud,
+      pinkness,
+      twist,
+      stamenCount: isBud ? 0 : (3 + Math.floor(rng() * 3)), // 3-5 stamens emerging out of each open flower!
+      stamenSeed: rng() * 1000,
+    });
+  }
+
+  return florets;
+}
+
+// Fast direct-buffer builder for real 3D separate flowers (zero intermediate BufferGeometry overhead!)
+function buildParvRealFloretsHeadGeometry(radius = 1.0, {
+  floretCount = 62,
+  mode = 'bloom', // 'bloom' | 'bud' | 'rust'
+  seedStr = 'parv-real-florets-v1',
+} = {}) {
+  const rng = createRng(seedStr + '-geo');
+  const isBudOnly = mode === 'bud';
+  const isRust = mode === 'rust';
+  const florets = generateParvFloretLayout(floretCount, seedStr, isBudOnly);
+
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  const up = new THREE.Vector3(0, 1, 0);
+  const altUp = new THREE.Vector3(1, 0, 0);
+  const t1 = new THREE.Vector3();
+  const t2 = new THREE.Vector3();
+  const vTmp = new THREE.Vector3();
+  const cTmp = new THREE.Color();
+
+  // Palette colors matched directly to Eriogonum_parvifolium_3.jpg and allyni_md.jpg
+  const colHubDark = new THREE.Color(isRust ? 0x4f3526 : 0x566248);
+  const colPedicel = new THREE.Color(isRust ? 0x724c38 : 0x8a9776);
+  const colCalyx = new THREE.Color(isRust ? 0x87553d : 0xd2d9bc);
+  const colOvary = new THREE.Color(isRust ? 0x6f432e : 0x8da072);
+
+  const colCream = new THREE.Color(isRust ? 0xc79476 : isBudOnly ? 0xe5e6d2 : 0xfbf8ef);
+  const colIvory = new THREE.Color(isRust ? 0xa96a4b : isBudOnly ? 0xd9dec6 : 0xf2eee1);
+  const colBlush = new THREE.Color(isRust ? 0x8c4e36 : isBudOnly ? 0xe5b7c1 : 0xebb9c4);
+  const colDeepBlush = new THREE.Color(isRust ? 0x703b28 : 0xdf98aa);
+
+  function pushVert(x, y, z, col, shade = 1.0) {
+    const idx = positions.length / 3;
+    positions.push(x * radius, y * radius, z * radius);
+    colors.push(col.r * shade, col.g * shade, col.b * shade);
+    return idx;
+  }
+
+  function pushTri(a, b, c) {
+    indices.push(a, b, c);
+  }
+
+  // 1. Small recessed dark-shaded woody involucre hub deep inside (r = 0.24)
+  // Leaves real open shadow pockets between the individual 3D flowers!
+  const hubGeo = new THREE.IcosahedronGeometry(0.24, 1);
+  const hubPos = hubGeo.getAttribute('position');
+  const hubBaseIdx = positions.length / 3;
+  for (let i = 0; i < hubPos.count; i++) {
+    const hx = hubPos.getX(i);
+    const hy = hubPos.getY(i);
+    const hz = hubPos.getZ(i);
+    const sh = lerp(0.75, 1.0, smoothstep(-0.24, 0.24, hy));
+    pushVert(hx, hy, hz, colHubDark, sh);
+  }
+  const hubIdx = hubGeo.getIndex();
+  if (hubIdx) {
+    for (let i = 0; i < hubIdx.count; i += 3) {
+      pushTri(hubBaseIdx + hubIdx.getX(i), hubBaseIdx + hubIdx.getX(i + 1), hubBaseIdx + hubIdx.getX(i + 2));
+    }
+  } else {
+    for (let i = 0; i < hubPos.count; i += 3) {
+      pushTri(hubBaseIdx + i, hubBaseIdx + i + 1, hubBaseIdx + i + 2);
+    }
+  }
+  hubGeo.dispose();
+
+  // Tiny botanical calyx cup underneath where the plant's flowering peduncle enters
+  const cTopY = -0.22;
+  const cBotY = -0.56;
+  const cSegs = 5;
+  const cStart = positions.length / 3;
+  for (let s = 0; s < cSegs; s++) {
+    const a = (s / cSegs) * Math.PI * 2;
+    pushVert(Math.cos(a) * 0.22, cTopY, Math.sin(a) * 0.22, colPedicel, 0.86);
+    pushVert(Math.cos(a) * 0.08, cBotY, Math.sin(a) * 0.08, colHubDark, 0.80);
+  }
+  for (let s = 0; s < cSegs; s++) {
+    const n = (s + 1) % cSegs;
+    const tA = cStart + s * 2;
+    const bA = tA + 1;
+    const tB = cStart + n * 2;
+    const bB = tB + 1;
+    pushTri(tA, bA, tB);
+    pushTri(tB, bA, bB);
+  }
+
+  // 2. Build EVERY separate 3D little flower radiating outward on its own slender pedicel!
+  for (let i = 0; i < florets.length; i++) {
+    const fl = florets[i];
+    const dir = fl.dir;
+    const orig = fl.origin;
+    const len = fl.floretLen;
+
+    // Orthonormal frame (t1, t2, dir) around this individual flower's axis
+    const refUp = Math.abs(dir.y) > 0.92 ? altUp : up;
+    t1.crossVectors(refUp, dir).normalize();
+    t2.crossVectors(dir, t1).normalize();
+
+    // Subtle directional sun-top AO + hemisphere light modulation
+    const topShade = lerp(0.76, 1.04, smoothstep(-0.6, 0.85, dir.y));
+
+    // 2a. Slender pale-olive pedicel stem connecting hub -> flower cup base (visible in the gaps!)
+    const stemBase = dir.clone().multiplyScalar(0.18);
+    const stemR = 0.022;
+    const sIdx = positions.length / 3;
+    for (let s = 0; s < 3; s++) {
+      const a = (s / 3) * Math.PI * 2 + fl.twist;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      vTmp.copy(stemBase).addScaledVector(t1, ca * stemR).addScaledVector(t2, sa * stemR);
+      pushVert(vTmp.x, vTmp.y, vTmp.z, colHubDark, 0.82);
+      vTmp.copy(orig).addScaledVector(t1, ca * stemR * 1.15).addScaledVector(t2, sa * stemR * 1.15);
+      pushVert(vTmp.x, vTmp.y, vTmp.z, colPedicel, topShade * 0.9);
+    }
+    for (let s = 0; s < 3; s++) {
+      const n = (s + 1) % 3;
+      pushTri(sIdx + s * 2, sIdx + n * 2, sIdx + s * 2 + 1);
+      pushTri(sIdx + n * 2, sIdx + n * 2 + 1, sIdx + s * 2 + 1);
+    }
+
+    if (fl.isBud) {
+      // 2b. Closed plump teardrop rose-cream bud (3 pinched cupped tepals!)
+      const budLen = len * (isBudOnly ? 0.92 : 0.78);
+      const budMidR = budLen * 0.42;
+      const tipColor = cTmp.copy(colCream).lerp(colBlush, 0.35 + fl.pinkness * 0.65).clone();
+      const baseV = pushVert(orig.x, orig.y, orig.z, colCalyx, topShade * 0.86);
+      const tipPt = orig.clone().addScaledVector(dir, budLen);
+      const tipV = pushVert(tipPt.x, tipPt.y, tipPt.z, tipColor, topShade * 1.02);
+
+      const ringVerts = [];
+      for (let k = 0; k < 6; k++) {
+        const a = fl.twist + (k / 6) * Math.PI * 2;
+        const rWave = budMidR * (k % 2 === 0 ? 1.06 : 0.92);
+        const pMid = orig.clone()
+          .addScaledVector(dir, budLen * 0.48)
+          .addScaledVector(t1, Math.cos(a) * rWave)
+          .addScaledVector(t2, Math.sin(a) * rWave);
+        const midCol = cTmp.copy(colIvory).lerp(tipColor, 0.45);
+        ringVerts.push(pushVert(pMid.x, pMid.y, pMid.z, midCol, topShade * (0.94 + (k % 2) * 0.06)));
+      }
+      for (let k = 0; k < 6; k++) {
+        const nk = (k + 1) % 6;
+        pushTri(baseV, ringVerts[nk], ringVerts[k]);
+        pushTri(ringVerts[k], ringVerts[nk], tipV);
+      }
+    } else {
+      // 2c. REAL OPEN 6-TEPAL CUPPED LITTLE FLOWER (3 outer + 3 inner sculpted petals!)
+      // Tiny hollow sage-green ovary center right inside the cup
+      const throatPt = orig.clone().addScaledVector(dir, len * 0.16);
+      const ovaryV = pushVert(throatPt.x, throatPt.y, throatPt.z, colOvary, topShade * 0.88);
+      const cupVerts = [];
+      const cupR = len * 0.18;
+      for (let k = 0; k < 6; k++) {
+        const a = fl.twist + (k / 6) * Math.PI * 2;
+        vTmp.copy(orig)
+          .addScaledVector(dir, len * 0.12)
+          .addScaledVector(t1, Math.cos(a) * cupR)
+          .addScaledVector(t2, Math.sin(a) * cupR);
+        cupVerts.push(pushVert(vTmp.x, vTmp.y, vTmp.z, colCalyx, topShade * 0.85));
+      }
+      for (let k = 0; k < 6; k++) {
+        pushTri(ovaryV, cupVerts[k], cupVerts[(k + 1) % 6]);
+      }
+
+      // 6 separate cupped tepals flaring outward around the little flower throat
+      const petalTint = new THREE.Color().copy(colCream).lerp(colBlush, fl.pinkness * 0.72);
+      const petalTipCol = new THREE.Color().copy(petalTint).lerp(colDeepBlush, fl.pinkness * 0.48);
+
+      for (let k = 0; k < 6; k++) {
+        const isOuter = k % 2 === 0;
+        const a = fl.twist + (k / 6) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        // Radial direction of this petal in flower's local tangent plane + sideways width axis
+        const pRadX = t1.x * ca + t2.x * sa;
+        const pRadY = t1.y * ca + t2.y * sa;
+        const pRadZ = t1.z * ca + t2.z * sa;
+        const pSideX = -t1.x * sa + t2.x * ca;
+        const pSideY = -t1.y * sa + t2.y * ca;
+        const pSideZ = -t1.z * sa + t2.z * ca;
+
+        const pLen = len * (isOuter ? 0.80 : 0.72) * (0.94 + rng() * 0.12);
+        const pWidth = pLen * (isOuter ? 0.34 : 0.30);
+        // Rust dries curled inward; bloom cups softly open into a rounded miniature bell!
+        const flareAngle = isRust
+          ? (isOuter ? 0.50 : 0.36)
+          : (isOuter ? 0.86 : 0.62);
+        const cosF = Math.cos(flareAngle);
+        const sinF = Math.sin(flareAngle);
+        const baseOff = isOuter ? 0.08 : 0.12;
+
+        // 7 vertices forming a softly rounded, cupped oval spoon-shaped tepal (never sharp origami!)
+        const bx = orig.x + dir.x * (len * baseOff) + pRadX * (cupR * 0.72);
+        const by = orig.y + dir.y * (len * baseOff) + pRadY * (cupR * 0.72);
+        const bz = orig.z + dir.z * (len * baseOff) + pRadZ * (cupR * 0.72);
+
+        const midReach = pLen * 0.48;
+        const cupDepth = pLen * 0.085;
+        const mx = bx + (dir.x * cosF + pRadX * sinF) * midReach;
+        const my = by + (dir.y * cosF + pRadY * sinF) * midReach;
+        const mz = bz + (dir.z * cosF + pRadZ * sinF) * midReach;
+
+        const edgeCurlX = (dir.x * sinF - pRadX * cosF) * cupDepth;
+        const edgeCurlY = (dir.y * sinF - pRadY * cosF) * cupDepth;
+        const edgeCurlZ = (dir.z * sinF - pRadZ * cosF) * cupDepth;
+
+        const upFlare = flareAngle + (isRust ? -0.08 : 0.10);
+        const ux = bx + (dir.x * Math.cos(upFlare) + pRadX * Math.sin(upFlare)) * (pLen * 0.82);
+        const uy = by + (dir.y * Math.cos(upFlare) + pRadY * Math.sin(upFlare)) * (pLen * 0.82);
+        const uz = bz + (dir.z * Math.cos(upFlare) + pRadZ * Math.sin(upFlare)) * (pLen * 0.82);
+
+        const tipFlare = flareAngle + (isRust ? -0.14 : 0.14);
+        const tx = bx + (dir.x * Math.cos(tipFlare) + pRadX * Math.sin(tipFlare)) * pLen;
+        const ty = by + (dir.y * Math.cos(tipFlare) + pRadY * Math.sin(tipFlare)) * pLen;
+        const tz = bz + (dir.z * Math.cos(tipFlare) + pRadZ * Math.sin(tipFlare)) * pLen;
+
+        const vBase = pushVert(bx, by, bz, colCalyx, topShade * 0.82);
+        const vMidC = pushVert(mx, my, mz, isOuter ? petalTint : colCream, topShade * 0.98);
+        const vMidL = pushVert(
+          mx - pSideX * pWidth + edgeCurlX,
+          my - pSideY * pWidth + edgeCurlY,
+          mz - pSideZ * pWidth + edgeCurlZ,
+          colCream,
+          topShade * 1.02
+        );
+        const vMidR = pushVert(
+          mx + pSideX * pWidth + edgeCurlX,
+          my + pSideY * pWidth + edgeCurlY,
+          mz + pSideZ * pWidth + edgeCurlZ,
+          colCream,
+          topShade * 1.02
+        );
+        // Rounded upper shoulders create a genuine botanical oval petal tip instead of a sharp triangle!
+        const shW = pWidth * 0.68;
+        const vUpL = pushVert(
+          ux - pSideX * shW + edgeCurlX * 0.45,
+          uy - pSideY * shW + edgeCurlY * 0.45,
+          uz - pSideZ * shW + edgeCurlZ * 0.45,
+          isOuter ? petalTipCol : petalTint,
+          topShade * 1.04
+        );
+        const vUpR = pushVert(
+          ux + pSideX * shW + edgeCurlX * 0.45,
+          uy + pSideY * shW + edgeCurlY * 0.45,
+          uz + pSideZ * shW + edgeCurlZ * 0.45,
+          isOuter ? petalTipCol : petalTint,
+          topShade * 1.04
+        );
+        const vTip = pushVert(tx, ty, tz, isOuter ? petalTipCol : petalTint, topShade * 1.05);
+
+        pushTri(vBase, vMidR, vMidC);
+        pushTri(vBase, vMidC, vMidL);
+        pushTri(vMidC, vMidR, vUpR);
+        pushTri(vMidC, vUpL, vMidL);
+        pushTri(vMidC, vUpR, vTip);
+        pushTri(vMidC, vTip, vUpL);
+      }
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Per-flower projecting hair-like white filaments + vivid magenta-pink/ruby oval anthers (#c4224e)
+// Emerging DIRECTLY from the hollow center cup of every open individual flower!
+function buildParvRealStamensGeometry(radius = 1.0, {
+  floretCount = 62,
+  seedStr = 'parv-real-florets-v1',
+} = {}) {
+  const florets = generateParvFloretLayout(floretCount, seedStr, false);
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  const up = new THREE.Vector3(0, 1, 0);
+  const altUp = new THREE.Vector3(1, 0, 0);
+  const t1 = new THREE.Vector3();
+  const t2 = new THREE.Vector3();
+  const colFilBase = new THREE.Color(0xede6d8);
+  const colFilTip = new THREE.Color(0xfffdf8);
+  const colAntherDark = new THREE.Color(0x9a193f);
+  const colAntherBright = new THREE.Color(0xd22c5c);
+
+  function pushVert(x, y, z, col) {
+    const idx = positions.length / 3;
+    positions.push(x * radius, y * radius, z * radius);
+    colors.push(col.r, col.g, col.b);
+    return idx;
+  }
+
+  for (let i = 0; i < florets.length; i++) {
+    const fl = florets[i];
+    if (fl.isBud || fl.stamenCount <= 0) continue;
+
+    // Keep the exact +Y perch crown slightly shorter so butterfly legs sit cleanly among florets
+    const crownSoften = i === 0 ? 0.65 : 1.0;
+    const rng = createRng(`${seedStr}-st-${i}`);
+    const dir = fl.dir;
+    const orig = fl.origin;
+    const refUp = Math.abs(dir.y) > 0.92 ? altUp : up;
+    t1.crossVectors(refUp, dir).normalize();
+    t2.crossVectors(dir, t1).normalize();
+
+    for (let s = 0; s < fl.stamenCount; s++) {
+      const a = fl.twist + (s / fl.stamenCount) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const rX = t1.x * ca + t2.x * sa;
+      const rY = t1.y * ca + t2.y * sa;
+      const rZ = t1.z * ca + t2.z * sa;
+      const sX = -t1.x * sa + t2.x * ca;
+      const sY = -t1.y * sa + t2.y * ca;
+      const sZ = -t1.z * sa + t2.z * ca;
+
+      const sLen = fl.floretLen * (0.86 + rng() * 0.36) * crownSoften;
+      const spread = 0.22 + rng() * 0.30;
+      const cosS = Math.cos(spread);
+      const sinS = Math.sin(spread);
+
+      // Base right inside this individual flower's hollow cup
+      const p0x = orig.x + dir.x * (fl.floretLen * 0.14) + rX * 0.016;
+      const p0y = orig.y + dir.y * (fl.floretLen * 0.14) + rY * 0.016;
+      const p0z = orig.z + dir.z * (fl.floretLen * 0.14) + rZ * 0.016;
+
+      // Tip curving delicately out just past the rounded petal tips
+      const p2x = p0x + (dir.x * cosS + rX * sinS) * sLen;
+      const p2y = p0y + (dir.y * cosS + rY * sinS) * sLen;
+      const p2z = p0z + (dir.z * cosS + rZ * sinS) * sLen;
+
+      // Ultra-slender hair filament (2 crossed thin ribbon quads = 4 tris, visible from every angle!)
+      const w0 = 0.0044;
+      const w1 = 0.0024;
+      const fA = pushVert(p0x - sX * w0, p0y - sY * w0, p0z - sZ * w0, colFilBase);
+      const fB = pushVert(p0x + sX * w0, p0y + sY * w0, p0z + sZ * w0, colFilBase);
+      const fC = pushVert(p2x + sX * w1, p2y + sY * w1, p2z + sZ * w1, colFilTip);
+      const fD = pushVert(p2x - sX * w1, p2y - sY * w1, p2z - sZ * w1, colFilTip);
+      indices.push(fA, fB, fC, fA, fC, fD);
+
+      const fE = pushVert(p0x - rX * w0, p0y - rY * w0, p0z - rZ * w0, colFilBase);
+      const fF = pushVert(p0x + rX * w0, p0y + rY * w0, p0z + rZ * w0, colFilBase);
+      const fG = pushVert(p2x + rX * w1, p2y + rY * w1, p2z + rZ * w1, colFilTip);
+      const fH = pushVert(p2x - rX * w1, p2y - rY * w1, p2z - rZ * w1, colFilTip);
+      indices.push(fE, fF, fG, fE, fG, fH);
+
+      // Tiny ruby-magenta bi-lobed oval anther right at the filament tip
+      const ar = 0.0155 + rng() * 0.0045;
+      const ax = ar * 1.25;
+      const ay = ar * 0.78;
+      const aTop = pushVert(p2x + dir.x * ay, p2y + dir.y * ay, p2z + dir.z * ay, colAntherBright);
+      const aBot = pushVert(p2x - dir.x * ay, p2y - dir.y * ay, p2z - dir.z * ay, colAntherDark);
+      const a1 = pushVert(p2x + sX * ax, p2y + sY * ax, p2z + sZ * ax, colAntherBright);
+      const a2 = pushVert(p2x + rX * ar, p2y + rY * ar, p2z + rZ * ar, colAntherDark);
+      const a3 = pushVert(p2x - sX * ax, p2y - sY * ax, p2z - sZ * ax, colAntherBright);
+      const a4 = pushVert(p2x - rX * ar, p2y - rY * ar, p2z - rZ * ar, colAntherDark);
+      indices.push(
+        aTop, a1, a2, aTop, a2, a3, aTop, a3, a4, aTop, a4, a1,
+        aBot, a2, a1, aBot, a3, a2, aBot, a4, a3, aBot, a1, a4
+      );
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+// Lightweight smooth soft sculptural cloud cluster for FAR background shrubs (zero faceted poly look!)
+function buildParvSoftFarHeadGeometry(radius = 1.0, {
+  mode = 'bloom',
+  seedStr = 'parv-far-soft-v1',
 } = {}) {
   const rng = createRng(seedStr);
   const parts = [];
-
-  // 1. Soft organic matte bud/core sphere (IcosahedronGeometry(r * 0.58, 1))
-  const coreR = radius * coreRatio;
-  const core = new THREE.IcosahedronGeometry(coreR, 1);
-  const cPos = core.getAttribute('position');
-  const cUv = core.getAttribute('uv');
-  const v = new THREE.Vector3();
-  for (let i = 0; i < cPos.count; i++) {
-    v.fromBufferAttribute(cPos, i);
-    // Gentle organic non-geometric perturbation
-    const bump = 1.0 + Math.sin(v.x * 11 + v.y * 7) * 0.045 + Math.cos(v.z * 9 - v.x * 6) * 0.035;
-    v.multiplyScalar(bump);
-    cPos.setXYZ(i, v.x, v.y, v.z);
-    // Map core UVs tightly into the opaque central watercolor cushion [0.36..0.64]
-    if (cUv) {
-      const u = 0.5 + (cUv.getX(i) - 0.5) * 0.26;
-      const vv = 0.5 + (cUv.getY(i) - 0.5) * 0.26;
-      cUv.setXY(i, clamp(u, 0.37, 0.63), clamp(vv, 0.37, 0.63));
-    }
-  }
-  core.computeVertexNormals();
-  setGeometryGradientVertexColor(core, coreBotHex, coreMidHex, coreTopHex, -coreR, coreR);
-  parts.push(core);
-
-  // 2. Tiny woolly botanical calyx / involucre cup underneath where peduncle enters
-  const calyx = new THREE.CylinderGeometry(radius * 0.26, radius * 0.09, radius * 0.24, 5, 1);
-  calyx.translate(0, -radius * 0.54, 0);
-  const calUv = calyx.getAttribute('uv');
-  if (calUv) {
-    for (let i = 0; i < calUv.count; i++) {
-      calUv.setXY(i, 0.5, 0.5);
-    }
-  }
-  setGeometryVertexColor(calyx, calyxHex);
-  parts.push(calyx);
-
-  // 3. 16-17 outward-facing cupped rosette floret clusters distributed evenly on a Fibonacci sphere
-  // Top crown rosette sits cleanly at +Y apex (y = +0.62 + 0.10 puff = +0.72 * radius!)
+  const count = 15;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const cA = new THREE.Color(mode === 'rust' ? 0x9c5d42 : mode === 'bud' ? 0xd9dec7 : 0xf9f5eb);
+  const cB = new THREE.Color(mode === 'rust' ? 0x7b4530 : mode === 'bud' ? 0xe4bcc6 : 0xebc0ca);
+  const tmp = new THREE.Color();
 
-  // Crown rosette directly capping the top apex
-  parts.push(
-    buildOutwardCuppedRosette(
-      radius * rosetteDiam * 0.96,
-      radius * 0.10,
-      radius * 0.13,
-      new THREE.Vector3(0, 1, 0),
-      radius * 0.62,
-      rng() * Math.PI * 2,
-      rosetteTints[0]
-    )
-  );
-
-  // Fibonacci spiral wrapping smoothly from upper crown (y = 0.85) down past equator (y = -0.56)
-  for (let i = 0; i < rosetteCount; i++) {
-    const f = (i + 0.5) / rosetteCount;
-    const y = lerp(0.84, -0.56, f);
-    const ringR = Math.sqrt(Math.max(0, 1 - y * y));
-    const theta = i * goldenAngle + 0.35;
-    const dir = new THREE.Vector3(Math.cos(theta) * ringR, y, Math.sin(theta) * ringR).normalize();
-
-    // Subtle radial stagger so overlapping outer petal puffs never z-fight
-    const placeR = radius * (0.60 + ((i % 3) - 1) * 0.018);
-    const diam = radius * rosetteDiam * (0.90 + rng() * 0.20) * (y < -0.25 ? 0.86 : 1.0);
-    const tint = rosetteTints[Math.floor(rng() * rosetteTints.length)];
-    // Slightly soften underside brightness naturally
-    const colObj = new THREE.Color(tint);
-    const shade = lerp(0.84, 1.0, smoothstep(-0.6, 0.65, y));
-    colObj.multiplyScalar(shade);
-
-    parts.push(
-      buildOutwardCuppedRosette(
-        diam,
-        radius * 0.095,
-        radius * 0.13,
-        dir,
-        placeR,
-        rng() * Math.PI * 2,
-        colObj.getHex()
-      )
-    );
+  for (let i = 0; i < count; i++) {
+    const f = (i + 0.5) / count;
+    const y = lerp(0.84, -0.46, f);
+    const rr = Math.sqrt(Math.max(0, 1 - y * y));
+    const th = i * goldenAngle;
+    const lobeR = radius * (0.31 + rng() * 0.11);
+    const puff = new THREE.SphereGeometry(lobeR, 7, 5);
+    puff.translate(Math.cos(th) * rr * radius * 0.45, y * radius * 0.45, Math.sin(th) * rr * radius * 0.45);
+    tmp.copy(cA).lerp(cB, rng() * 0.65);
+    const shade = lerp(0.84, 1.02, smoothstep(-0.5, 0.8, y));
+    tmp.multiplyScalar(shade);
+    setGeometryVertexColor(puff, tmp.getHex());
+    parts.push(puff);
   }
-
-  const merged = mergeGeometries(parts);
-  for (let i = 0; i < parts.length; i++) parts[i].dispose();
-  return merged;
-}
-
-// 14 ultra-fine delicate hair-like projecting stamens tipped with tiny ruby-crimson anthers (#b72748)
-// Merged into a single lightweight vertex-colored BufferGeometry for crisp macro clarity at 60 fps!
-function buildParvBloomStamensGeometry(radius = 1.0) {
-  const rng = createRng('parv-ruby-stamens-v2');
-  const parts = [];
-  const stamenCount = 14;
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  const up = new THREE.Vector3(0, 1, 0);
-  const rubyTop = new THREE.Color(0xc42d50);
-  const rubyBot = new THREE.Color(0x961c3a);
-  const tmpCol = new THREE.Color();
-
-  for (let i = 0; i < stamenCount; i++) {
-    const f = (i + 0.5) / stamenCount;
-    // Fan around upper crown & sides (polar angle ~26 deg to ~102 deg) so the exact +Y apex stays clean for perched butterfly legs!
-    const y = lerp(0.88, -0.20, f);
-    const ringR = Math.sqrt(Math.max(0, 1 - y * y));
-    const theta = i * goldenAngle + 1.1;
-    const dir = new THREE.Vector3(Math.cos(theta) * ringR, y, Math.sin(theta) * ringR).normalize();
-
-    // Tangent vector for gentle organic botanical bow
-    const tangent = new THREE.Vector3().crossVectors(dir, up);
-    if (tangent.lengthSq() < 0.001) tangent.set(1, 0, 0);
-    tangent.normalize();
-    const bitangent = new THREE.Vector3().crossVectors(tangent, dir).normalize();
-
-    const r0 = radius * 0.56;
-    const rMid = radius * (0.82 + rng() * 0.06);
-    const rTip = radius * (1.02 + rng() * 0.15);
-    const bowA = (rng() - 0.5) * radius * 0.14;
-    const bowB = (0.04 + rng() * 0.09) * radius;
-
-    const p0 = dir.clone().multiplyScalar(r0);
-    const p1 = dir.clone().multiplyScalar(rMid)
-      .addScaledVector(tangent, bowA * 0.6)
-      .addScaledVector(bitangent, bowB * 0.55);
-    const p2 = dir.clone().multiplyScalar(rTip)
-      .addScaledVector(tangent, bowA)
-      .addScaledVector(bitangent, bowB);
-
-    // Ultra-fine tapered hair-like white filament (never a chunky pin!)
-    const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
-    const fil = buildTaperedBranchGeometry(
-      curve,
-      3,
-      radius * 0.0085,
-      radius * 0.0042,
-      3,
-      0xefe8dc,
-      0xfffcf6
-    );
-    parts.push(fil);
-
-    // Tiny neat ruby-crimson bi-lobed anther dot (#b72748) at filament tip
-    const antherR = radius * (0.0175 + rng() * 0.004);
-    const anther = new THREE.OctahedronGeometry(antherR, 0);
-    anther.scale(1.25, 0.82, 0.92);
-
-    // Align anther neatly perpendicular to filament tip
-    const tipDir = p2.clone().sub(p1).normalize();
-    const qAnther = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tipDir);
-    anther.applyMatrix4(new THREE.Matrix4().compose(p2, qAnther, new THREE.Vector3(1, 1, 1)));
-
-    const aPos = anther.getAttribute('position');
-    const aCols = new Float32Array(aPos.count * 3);
-    for (let k = 0; k < aPos.count; k++) {
-      const vy = aPos.getY(k) - p2.y;
-      const t = smoothstep(-antherR, antherR, vy);
-      tmpCol.copy(rubyBot).lerp(rubyTop, t);
-      aCols[k * 3] = tmpCol.r;
-      aCols[k * 3 + 1] = tmpCol.g;
-      aCols[k * 3 + 2] = tmpCol.b;
-    }
-    anther.setAttribute('color', new THREE.BufferAttribute(aCols, 3));
-    parts.push(anther);
-  }
-
   const merged = mergeGeometries(parts);
   for (let i = 0; i < parts.length; i++) parts[i].dispose();
   return merged;
@@ -1824,39 +2125,48 @@ function getSharedGeometries() {
   shadowDisc.rotateX(-Math.PI * 0.5);
 
   _sharedGeos = {
-    parvBloomHead: buildParvClusterHeadGeometry(1.0, {
-      coreRatio: 0.58,
-      rosetteCount: 16,
-      rosetteDiam: 0.68,
-      coreBotHex: 0xc5cbb7,
-      coreMidHex: 0xf4ede2,
-      coreTopHex: 0xf6dce0,
-      rosetteTints: [0xffffff, 0xfdf1f3, 0xf8f3e8, 0xf2e9dc],
-      calyxHex: 0x8e9b7e,
-      seedStr: 'parv-bloom-3d',
+    // Near LOD: 62 real separate 3D 6-petal cupped flowers + ~185 per-flower pink-tipped stamens
+    parvBloomHeadNear: buildParvRealFloretsHeadGeometry(1.0, {
+      floretCount: 62,
+      mode: 'bloom',
+      seedStr: 'parv-real-near-v1',
     }),
-    parvBloomStamens: buildParvBloomStamensGeometry(1.0),
-    parvBudHead: buildParvClusterHeadGeometry(0.66, {
-      coreRatio: 0.56,
-      rosetteCount: 14,
-      rosetteDiam: 0.64,
-      coreBotHex: 0xadb89d,
-      coreMidHex: 0xd9dec7,
-      coreTopHex: 0xe7c6cd,
-      rosetteTints: [0xffffff, 0xf6ecef, 0xedf0df],
-      calyxHex: 0x849174,
-      seedStr: 'parv-bud-3d',
+    parvBloomStamensNear: buildParvRealStamensGeometry(1.0, {
+      floretCount: 62,
+      seedStr: 'parv-real-near-v1',
     }),
-    parvRustHead: buildParvClusterHeadGeometry(1.0, {
-      coreRatio: 0.56,
-      rosetteCount: 16,
-      rosetteDiam: 0.66,
-      coreBotHex: 0x764532,
-      coreMidHex: 0x9b5d43,
-      coreTopHex: 0xb67658,
-      rosetteTints: [0xffffff, 0xf5dfd2, 0xe8d0c1, 0xf0e2d6],
-      calyxHex: 0x6f5a4a,
-      seedStr: 'parv-rust-3d',
+    // Mid LOD: 36 real separate 3D flowers + ~100 per-flower pink-tipped stamens (secondary heads on near shrubs)
+    parvBloomHeadMid: buildParvRealFloretsHeadGeometry(1.0, {
+      floretCount: 36,
+      mode: 'bloom',
+      seedStr: 'parv-real-mid-v1',
+    }),
+    parvBloomStamensMid: buildParvRealStamensGeometry(1.0, {
+      floretCount: 36,
+      seedStr: 'parv-real-mid-v1',
+    }),
+    // Far LOD: simple soft sculptural multi-puff cluster for distant shrubs (60 fps mobile!)
+    parvBloomHeadFar: buildParvSoftFarHeadGeometry(1.0, {
+      mode: 'bloom',
+      seedStr: 'parv-far-bloom-v1',
+    }),
+    parvBudHeadNear: buildParvRealFloretsHeadGeometry(0.68, {
+      floretCount: 28,
+      mode: 'bud',
+      seedStr: 'parv-real-bud-v1',
+    }),
+    parvBudHeadFar: buildParvSoftFarHeadGeometry(0.66, {
+      mode: 'bud',
+      seedStr: 'parv-far-bud-v1',
+    }),
+    parvRustHeadNear: buildParvRealFloretsHeadGeometry(1.0, {
+      floretCount: 44,
+      mode: 'rust',
+      seedStr: 'parv-real-rust-v1',
+    }),
+    parvRustHeadFar: buildParvSoftFarHeadGeometry(1.0, {
+      mode: 'rust',
+      seedStr: 'parv-far-rust-v1',
     }),
     fascBloomHead: buildFascDomeClusterGeometry(1.0, {
       coreBotHex: 0xaab397,
@@ -1912,11 +2222,14 @@ export function createBuckwheatPlant({
   seed = 1,
   position = null,
   textures = null,
+  detail = null,
 } = {}) {
   const isParv = species !== 'fasciculatum';
   const tex = textures || createPlantTextures();
   const geos = getSharedGeometries();
   const rng = createRng(`${species}-${seed}`);
+  const posZ = position ? (Array.isArray(position) ? (position[2] || 0) : (position.z || 0)) : 0;
+  const isNearDetail = detail ? detail === 'near' : posZ > -1.25;
 
   const group = new THREE.Group();
   group.name = isParv ? 'EriogonumParvifolium' : 'EriogonumFasciculatum';
@@ -1962,48 +2275,74 @@ export function createBuckwheatPlant({
     emissiveIntensity: 0.28,
   });
 
-  const budMat = new THREE.MeshLambertMaterial({
-    map: tex.parvFlowerBud,
-    color: isParv ? 0xffffff : 0xf0ede0,
-    alphaTest: 0.22,
-    transparent: true,
-    depthWrite: true,
-    side: THREE.DoubleSide,
-    vertexColors: true,
-    emissive: 0x26261e,
-    emissiveIntensity: 0.28,
-  });
+  // Real 3D parvifolium flowers use pure vertex-colored matte Lambert shading (zero printed ball texture!)
+  const budMat = isParv
+    ? new THREE.MeshLambertMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        emissive: 0x24251d,
+        emissiveIntensity: 0.22,
+      })
+    : new THREE.MeshLambertMaterial({
+        map: tex.parvFlowerBud,
+        color: 0xf0ede0,
+        alphaTest: 0.22,
+        transparent: true,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+        vertexColors: true,
+        emissive: 0x26261e,
+        emissiveIntensity: 0.28,
+      });
 
-  const bloomMat = new THREE.MeshLambertMaterial({
-    map: isParv ? tex.parvFlowerBloom : tex.fascFlowerBloom,
-    alphaTest: 0.22,
-    transparent: true,
-    depthWrite: true,
-    side: THREE.DoubleSide,
-    vertexColors: true,
-    emissive: isParv ? 0x332927 : 0x302e25,
-    emissiveIntensity: 0.32,
-  });
+  const bloomMat = isParv
+    ? new THREE.MeshLambertMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        emissive: 0x2e2724,
+        emissiveIntensity: 0.24,
+      })
+    : new THREE.MeshLambertMaterial({
+        map: tex.fascFlowerBloom,
+        alphaTest: 0.22,
+        transparent: true,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+        vertexColors: true,
+        emissive: 0x302e25,
+        emissiveIntensity: 0.32,
+      });
 
   const stamenMat = isParv
     ? new THREE.MeshLambertMaterial({
         color: 0xffffff,
         vertexColors: true,
-        emissive: 0x321c21,
-        emissiveIntensity: 0.32,
+        side: THREE.DoubleSide,
+        emissive: 0x331b22,
+        emissiveIntensity: 0.30,
       })
     : null;
 
-  const rustMat = new THREE.MeshLambertMaterial({
-    map: isParv ? tex.parvFlowerRust : tex.fascFlowerRust,
-    alphaTest: 0.22,
-    transparent: true,
-    depthWrite: true,
-    side: THREE.DoubleSide,
-    vertexColors: true,
-    emissive: 0x281710,
-    emissiveIntensity: 0.24,
-  });
+  const rustMat = isParv
+    ? new THREE.MeshLambertMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        emissive: 0x24150e,
+        emissiveIntensity: 0.20,
+      })
+    : new THREE.MeshLambertMaterial({
+        map: tex.fascFlowerRust,
+        alphaTest: 0.22,
+        transparent: true,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+        vertexColors: true,
+        emissive: 0x281710,
+        emissiveIntensity: 0.24,
+      });
 
   const eggMat = isParv
     ? new THREE.MeshLambertMaterial({
@@ -2196,33 +2535,47 @@ export function createBuckwheatPlant({
       branchPivot.add(headPivot);
 
       const baseRadius = isParv
-        ? 0.066 + rng() * 0.022
+        ? 0.064 + rng() * 0.020
         : 0.082 + rng() * 0.024;
 
-      const budMesh = new THREE.Mesh(isParv ? geos.parvBudHead : geos.fascBudHead, budMat);
-      budMesh.rotation.y = rng() * Math.PI * 2;
+      const isPrimaryHead = h === 0 || h === headsOnBranch - 1;
+      const budGeo = isParv
+        ? (isNearDetail ? geos.parvBudHeadNear : geos.parvBudHeadFar)
+        : geos.fascBudHead;
+      const bloomGeo = isParv
+        ? (isNearDetail ? (isPrimaryHead ? geos.parvBloomHeadNear : geos.parvBloomHeadMid) : geos.parvBloomHeadFar)
+        : geos.fascBloomHead;
+      const rustGeo = isParv
+        ? (isNearDetail ? geos.parvRustHeadNear : geos.parvRustHeadFar)
+        : geos.fascRustHead;
+
+      const headRotY = rng() * Math.PI * 2;
+      const budMesh = new THREE.Mesh(budGeo, budMat);
+      budMesh.rotation.y = headRotY;
       headPivot.add(budMesh);
 
-      const bloomMesh = new THREE.Mesh(isParv ? geos.parvBloomHead : geos.fascBloomHead, bloomMat);
-      bloomMesh.rotation.y = rng() * Math.PI * 2;
+      const bloomMesh = new THREE.Mesh(bloomGeo, bloomMat);
+      bloomMesh.rotation.y = headRotY;
       headPivot.add(bloomMesh);
 
-      // Ultra-fine hair-like projecting stamens with ruby-crimson anthers on parvifolium blooms!
+      // Per-flower hair-like white filaments + ruby-pink anthers emerging directly out of each flower's cup!
       let stamenMesh = null;
-      if (isParv) {
-        stamenMesh = new THREE.Mesh(geos.parvBloomStamens, stamenMat);
-        stamenMesh.rotation.y = bloomMesh.rotation.y + 0.32;
+      if (isParv && isNearDetail) {
+        const stamenGeo = isPrimaryHead ? geos.parvBloomStamensNear : geos.parvBloomStamensMid;
+        stamenMesh = new THREE.Mesh(stamenGeo, stamenMat);
+        // Exact same rotation as bloomMesh so every stamen grows out of its own flower throat!
+        stamenMesh.rotation.y = headRotY;
         headPivot.add(stamenMesh);
       }
 
-      const rustMesh = new THREE.Mesh(isParv ? geos.parvRustHead : geos.fascRustHead, rustMat);
-      rustMesh.rotation.y = bloomMesh.rotation.y + 0.68;
+      const rustMesh = new THREE.Mesh(rustGeo, rustMat);
+      rustMesh.rotation.y = headRotY + 0.35;
       headPivot.add(rustMesh);
 
       let eggMesh = null;
       if (isParv && (h === 0 || (b % 2 === 0 && h === 1))) {
         eggMesh = new THREE.Mesh(geos.eggCap, eggMat);
-        eggMesh.position.y = baseRadius * 0.66;
+        eggMesh.position.y = baseRadius * 0.78;
         eggMesh.rotation.y = rng() * Math.PI * 2;
         eggMesh.visible = false;
         headPivot.add(eggMesh);
@@ -2236,8 +2589,8 @@ export function createBuckwheatPlant({
         rustMesh,
         eggMesh,
         baseRadius,
-        // Exact local +Y floret crown apex (parvifolium: 0.62 + 0.10 puff = 0.72; fasciculatum: 0.38 + 0.08 = 0.46)
-        crownFactor: isParv ? 0.72 : 0.46,
+        // Exact local +Y floret crown apex (real 3D top petals sit at ~0.82 * radius; far soft lobes ~0.72)
+        crownFactor: isParv ? (isNearDetail ? 0.82 : 0.72) : 0.46,
         phase: rng() * Math.PI * 2,
         swayAmp: 0.75 + rng() * 0.45,
         bloomOffset: (rng() - 0.5) * 0.28,

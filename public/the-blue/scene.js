@@ -761,6 +761,245 @@ function initDuneScene() {
   sandMesh.name = 'dune-sand';
   scene.add(sandMesh);
 
+  // Foreground coastal dune details so bare sand feels genuinely alive:
+  // delicate winding shorebird/lizard tracks, a half-buried ribbed coastal shell, a tiny snail shell, and driftwood twigs
+  (function buildDuneGroundDetails() {
+    const detailsGroup = new THREE.Group();
+    detailsGroup.name = 'dune-ground-details';
+
+    // 1. Soft curving tracks painted onto a conforming sand-decal strip (lizard tail-drag + tiny prints + shorebird prints)
+    const trackCanvas = document.createElement('canvas');
+    trackCanvas.width = 512;
+    trackCanvas.height = 128;
+    const tctx = trackCanvas.getContext('2d');
+    const trng = makeSeededRng(33918);
+    // Faint sinuous tail-drag line
+    tctx.beginPath();
+    for (let x = 12; x <= 500; x += 6) {
+      const y = 64 + Math.sin(x * 0.045) * 9;
+      if (x === 12) tctx.moveTo(x, y);
+      else tctx.lineTo(x, y);
+    }
+    tctx.strokeStyle = 'rgba(132, 114, 88, 0.24)';
+    tctx.lineWidth = 2.6;
+    tctx.stroke();
+
+    // Paired tiny dune-lizard footprints on either side of the sinuous trail (sunlit rim + cool hollow)
+    for (let i = 0; i < 24; i++) {
+      const u = (i + 0.5) / 24;
+      const fade = Math.sin(u * Math.PI);
+      const x = 18 + u * 474;
+      const side = i % 2 === 0 ? -1 : 1;
+      const y = 64 + Math.sin(x * 0.045) * 9 + side * (16 + trng() * 5);
+      // Shadow depression
+      tctx.fillStyle = `rgba(116, 98, 74, ${(0.34 * fade).toFixed(3)})`;
+      tctx.beginPath();
+      tctx.ellipse(x, y, 4.6, 2.7, side * 0.45, 0, Math.PI * 2);
+      tctx.fill();
+      // Tiny toe ticks
+      for (let t = -1; t <= 1; t++) {
+        tctx.beginPath();
+        tctx.moveTo(x, y);
+        tctx.lineTo(x + 5.2, y + t * 3.1 + side * 1.4);
+        tctx.strokeStyle = `rgba(112, 95, 72, ${(0.28 * fade).toFixed(3)})`;
+        tctx.lineWidth = 1.2;
+        tctx.stroke();
+      }
+      // Warm sunlit sand lip beside print
+      tctx.fillStyle = `rgba(250, 243, 228, ${(0.32 * fade).toFixed(3)})`;
+      tctx.beginPath();
+      tctx.ellipse(x - 1.5, y - 1.4, 3.8, 1.8, side * 0.4, 0, Math.PI * 2);
+      tctx.fill();
+    }
+
+    const trackTex = new THREE.CanvasTexture(trackCanvas);
+    trackTex.colorSpace = THREE.SRGBColorSpace;
+    const trackGeo = new THREE.PlaneGeometry(2.35, 0.46, 28, 4);
+    trackGeo.rotateX(-Math.PI / 2);
+    trackGeo.rotateY(-0.42);
+    const tp = trackGeo.attributes.position;
+    for (let i = 0; i < tp.count; i++) {
+      const wx = tp.getX(i) - 0.12;
+      const wz = tp.getZ(i) + 1.38 + Math.sin(wx * 1.6) * 0.14;
+      tp.setXYZ(i, wx, getSandHeight(wx, wz) + 0.004, wz);
+    }
+    trackGeo.computeVertexNormals();
+    const trackMat = new THREE.MeshBasicMaterial({
+      map: trackTex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    detailsGroup.add(new THREE.Mesh(trackGeo, trackMat));
+
+    // Second shorter set of faint three-toed shorebird tracks near the right-foreground
+    const birdCanvas = document.createElement('canvas');
+    birdCanvas.width = 256;
+    birdCanvas.height = 96;
+    const bctx = birdCanvas.getContext('2d');
+    for (let i = 0; i < 8; i++) {
+      const u = (i + 0.5) / 8;
+      const fade = Math.sin(u * Math.PI);
+      const x = 18 + u * 220;
+      const y = 48 + (i % 2 === 0 ? -9 : 9);
+      bctx.strokeStyle = `rgba(118, 100, 76, ${(0.34 * fade).toFixed(3)})`;
+      bctx.lineWidth = 1.8;
+      for (const ang of [-0.48, 0, 0.48]) {
+        bctx.beginPath();
+        bctx.moveTo(x - 4, y);
+        bctx.lineTo(x + Math.cos(ang) * 9, y + Math.sin(ang) * 9);
+        bctx.stroke();
+      }
+    }
+    const birdTex = new THREE.CanvasTexture(birdCanvas);
+    birdTex.colorSpace = THREE.SRGBColorSpace;
+    const birdGeo = new THREE.PlaneGeometry(1.45, 0.34, 16, 2);
+    birdGeo.rotateX(-Math.PI / 2);
+    birdGeo.rotateY(0.58);
+    const bp = birdGeo.attributes.position;
+    for (let i = 0; i < bp.count; i++) {
+      const wx = bp.getX(i) + 0.72;
+      const wz = bp.getZ(i) + 1.15;
+      bp.setXYZ(i, wx, getSandHeight(wx, wz) + 0.004, wz);
+    }
+    const birdMat = new THREE.MeshBasicMaterial({
+      map: birdTex,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    detailsGroup.add(new THREE.Mesh(birdGeo, birdMat));
+
+    // 2. Half-buried ribbed sun-bleached coastal clam / scallop shell in foreground sand
+    const shellTexCanvas = document.createElement('canvas');
+    shellTexCanvas.width = 128;
+    shellTexCanvas.height = 128;
+    const sctx = shellTexCanvas.getContext('2d');
+    const sg = sctx.createRadialGradient(64, 114, 6, 64, 64, 72);
+    sg.addColorStop(0, '#c8b8a4');
+    sg.addColorStop(0.35, '#ebe2d2');
+    sg.addColorStop(0.75, '#f6f0e4');
+    sg.addColorStop(1, '#d8cab4');
+    sctx.fillStyle = sg;
+    sctx.fillRect(0, 0, 128, 128);
+    // Concentric coastal growth rings & fine radiating flutes
+    for (let r = 18; r <= 108; r += 13) {
+      sctx.strokeStyle = 'rgba(154, 134, 112, 0.24)';
+      sctx.lineWidth = 1.6;
+      sctx.beginPath();
+      sctx.arc(64, 118, r, Math.PI * 1.1, Math.PI * 1.9);
+      sctx.stroke();
+    }
+    for (let k = -6; k <= 6; k++) {
+      const ang = -Math.PI / 2 + k * 0.14;
+      sctx.strokeStyle = 'rgba(142, 125, 108, 0.22)';
+      sctx.lineWidth = 1.5;
+      sctx.beginPath();
+      sctx.moveTo(64, 118);
+      sctx.lineTo(64 + Math.cos(ang) * 116, 118 + Math.sin(ang) * 116);
+      sctx.stroke();
+    }
+    const shellTex = new THREE.CanvasTexture(shellTexCanvas);
+    shellTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Sculpted domed fan-ribbed half-shell geometry
+    const shellGeo = new THREE.SphereGeometry(0.056, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44);
+    const spAttr = shellGeo.attributes.position;
+    for (let i = 0; i < spAttr.count; i++) {
+      let x = spAttr.getX(i);
+      let y = spAttr.getY(i);
+      let z = spAttr.getZ(i);
+      const ang = Math.atan2(z, x);
+      const flute = 1.0 + Math.sin(ang * 14) * 0.035;
+      // Fan-taper one end toward the umbo hinge
+      const taper = z < 0 ? 0.68 : 1.04;
+      spAttr.setXYZ(i, x * taper * flute, y * 0.46 * flute, z * 1.12);
+    }
+    shellGeo.computeVertexNormals();
+    const shellMat = new THREE.MeshLambertMaterial({
+      map: shellTex,
+      side: THREE.DoubleSide,
+      emissive: 0x26201a,
+      emissiveIntensity: 0.16,
+    });
+    const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+    const sx = 0.44;
+    const sz = 1.56;
+    shellMesh.position.set(sx, getSandHeight(sx, sz) - 0.008, sz);
+    shellMesh.rotation.set(0.24, -0.78, 0.16);
+    detailsGroup.add(shellMesh);
+
+    // Subtle soft sand shadow puddle tucked under the shell
+    const shShadowCanvas = document.createElement('canvas');
+    shShadowCanvas.width = 64;
+    shShadowCanvas.height = 64;
+    const ssCtx = shShadowCanvas.getContext('2d');
+    const ssg = ssCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    ssg.addColorStop(0, 'rgba(98, 82, 62, 0.34)');
+    ssg.addColorStop(1, 'rgba(98, 82, 62, 0)');
+    ssCtx.fillStyle = ssg;
+    ssCtx.fillRect(0, 0, 64, 64);
+    const shShadowTex = new THREE.CanvasTexture(shShadowCanvas);
+    const shShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.16, 0.14),
+      new THREE.MeshBasicMaterial({ map: shShadowTex, transparent: true, depthWrite: false })
+    );
+    shShadow.rotation.x = -Math.PI / 2;
+    shShadow.position.set(sx - 0.015, getSandHeight(sx, sz) + 0.003, sz + 0.012);
+    detailsGroup.add(shShadow);
+
+    // 3. Smaller weathered moon-snail shell + a few sun-bleached coastal twigs & pebbles
+    const snailGeo = new THREE.SphereGeometry(0.026, 12, 10);
+    snailGeo.scale(1.15, 0.78, 0.96);
+    const snailMesh = new THREE.Mesh(snailGeo, new THREE.MeshLambertMaterial({ color: '#e4d9c6' }));
+    const nx = -0.68;
+    const nz = 1.68;
+    snailMesh.position.set(nx, getSandHeight(nx, nz) + 0.006, nz);
+    snailMesh.rotation.set(0.2, 0.9, -0.3);
+    detailsGroup.add(snailMesh);
+
+    // Three sun-bleached silver-tan coastal driftwood twigs & tiny smooth dune pebbles
+    const twigMat = new THREE.MeshLambertMaterial({ color: '#9e8f7b' });
+    const twigDefs = [
+      { x: -0.34, z: 1.72, len: 0.16, rotY: 0.42 },
+      { x: 0.86, z: 1.44, len: 0.13, rotY: -0.88 },
+      { x: -0.94, z: 1.18, len: 0.18, rotY: 1.15 },
+    ];
+    for (const tw of twigDefs) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-tw.len * 0.5, 0.003, 0),
+        new THREE.Vector3(0, 0.008, 0.014),
+        new THREE.Vector3(tw.len * 0.5, 0.002, -0.008),
+      ]);
+      const tMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 6, 0.0034, 4, false), twigMat);
+      tMesh.position.set(tw.x, getSandHeight(tw.x, tw.z), tw.z);
+      tMesh.rotation.y = tw.rotY;
+      detailsGroup.add(tMesh);
+    }
+
+    const pebbleGeo = new THREE.IcosahedronGeometry(0.012, 1);
+    const pebbleColors = ['#b7aa96', '#9d9386', '#cfc4b2', '#8f877d'];
+    const pebbleCoords = [
+      [-0.48, 1.52], [0.22, 1.74], [0.58, 1.48], [-0.14, 1.62], [0.76, 1.68], [-0.82, 1.45],
+    ];
+    pebbleCoords.forEach(([px, pz], idx) => {
+      const pm = new THREE.Mesh(
+        pebbleGeo,
+        new THREE.MeshLambertMaterial({ color: pebbleColors[idx % pebbleColors.length] })
+      );
+      pm.scale.set(0.8 + (idx % 3) * 0.35, 0.45 + (idx % 2) * 0.2, 0.75 + ((idx + 1) % 3) * 0.28);
+      pm.position.set(px, getSandHeight(px, pz) + 0.002, pz);
+      pm.rotation.y = idx * 1.1;
+      detailsGroup.add(pm);
+    });
+
+    scene.add(detailsGroup);
+  })();
+
   // Soft marine mist ribbons drifting slowly past arm's length
   const mistTex = createMistWispTexture();
   const mistWisps = [];
@@ -1468,14 +1707,15 @@ function initDuneScene() {
       : null;
 
     if (focused) {
-      // Lean smoothly into a clean unobstructed 3/4 macro view above & in front of the flower head
-      // so both closed underside AND slowly opening silvery-blue dorsal wings read clearly!
+      // Lean smoothly into a clean unobstructed 3/4 macro view above & in front of the flower head.
+      // Pad distance cleanly on narrow portrait phone screens so BOTH open wings always have generous margins!
       const isBasking = focused.wingAngle > 0.55;
-      const dist = isBasking ? 0.36 : 0.40;
-      const elev = isBasking ? 0.22 : 0.12;
-      targetCamLook.set(focused.x, focused.y + 0.012, focused.z);
+      const portraitPad = camera.aspect < 0.85 ? (0.85 / Math.max(0.42, camera.aspect)) * 0.82 : 1.0;
+      const dist = (isBasking ? 0.40 : 0.44) * portraitPad;
+      const elev = (isBasking ? 0.25 : 0.14) * portraitPad;
+      targetCamLook.set(focused.x, focused.y - 0.008, focused.z);
       targetCamPos.set(
-        focused.x + Math.sin(visualTime * 0.25) * 0.025 * motionScale + 0.06,
+        focused.x + Math.sin(visualTime * 0.25) * 0.022 * motionScale + 0.03,
         focused.y + elev,
         focused.z + dist
       );
@@ -1567,6 +1807,19 @@ function initDuneScene() {
     if (gestureHint) gestureHint.classList.add('is-faded');
     if (params.get('closeup') === '1' && sim.state.butterflies.length > 0) {
       const hero = sim.state.butterflies[0];
+      // Pick the closest foreground coast buckwheat shrub so macro view shows real 3D separate flowers!
+      const fgPlant = sim.state.plants[1] || sim.state.plants[0];
+      const fgVis = fgPlant ? plantVisuals.get(fgPlant.id) : null;
+      const fgPts = fgVis ? fgVis.getPerchPoints() : [];
+      let bestIdx = 0;
+      let bestY = -1e9;
+      fgPts.forEach((p, idx) => {
+        if (p.y + p.z * 0.4 > bestY) { bestY = p.y + p.z * 0.4; bestIdx = idx; }
+      });
+      if (fgPlant) {
+        hero.targetPlantId = fgPlant.id;
+        hero.targetPerchIdx = bestIdx;
+      }
       const pt = perchLookup(hero.targetPlantId, hero.targetPerchIdx);
       if (pt) {
         hero.x = pt.x;
@@ -1574,13 +1827,14 @@ function initDuneScene() {
         hero.z = pt.z;
       }
       hero.sex = 'male';
-      hero.yaw = -0.25;
-      hero.pitch = 0.20;
+      hero.yaw = Math.PI * 0.94;
+      hero.pitch = -0.14;
       hero.roll = 0;
-      hero.wingAngle = 1.24;
+      hero.wingAngle = 1.28;
       hero.state = 'basking';
       closeupButterflyId = hero.id;
       manualCloseup = true;
+      sim.focusButterfly(hero.id);
       syncButterflies();
       for (let i = 0; i < 45; i++) updateCamera(0.05);
     }
@@ -1626,10 +1880,10 @@ function initDuneScene() {
     rafId = requestAnimationFrame(loop);
   }
 
-  // ---------- Choreographed 16-Second Close-Up Film (?film=1) ----------
-  // 1080 x 1920 vertical, 30 fps (480 frames), frame-by-frame deterministic!
-  // Something moving in second 0; living things in large numbers in wind;
-  // very close macro ending on the wings opening; <= 8 words on screen;
+  // ---------- Choreographed 20-Second Upright Film (?film=1) ----------
+  // 1080 x 1920 vertical, 30 fps (600 frames), frame-by-frame deterministic!
+  // Starts wide on the dunes, ends close on the butterfly opening on one flower head,
+  // holding the final open-wing shot for three full seconds; <= 8 words on screen;
   // nothing important in the bottom fifth or down the right edge!
 
   function setupFilmDirector() {
@@ -1677,20 +1931,20 @@ function initDuneScene() {
     hero.targetPlantId = heroPlant.id;
     hero.targetPerchIdx = heroPerchIdx;
 
-    // Quiet film typography kept cleanly in upper-left safe zone (zero overlap with butterfly, bottom fifth, or right edge!)
+    // Quiet film typography kept cleanly in upper-left safe zone with soft parchment-mist halo for crisp legibility
     const captionEl = document.createElement('div');
     captionEl.id = 'film-caption';
     captionEl.style.cssText = [
       'position:fixed',
       'left:7.5%',
-      'top:7.2%',
+      'top:6.8%',
       'max-width:68%',
       'font-family:"Libre Caslon Text",Georgia,serif',
       'font-style:italic',
-      'font-size:4.4vw',
+      'font-size:4.6vw',
       'line-height:1.22',
-      'color:#262c30',
-      'text-shadow:0 2px 24px rgba(244,239,228,0.94)',
+      'color:#20262a',
+      'text-shadow:0 0 18px rgba(244,239,228,0.98),0 0 38px rgba(244,239,228,0.94),0 1px 4px rgba(244,239,228,0.96)',
       'pointer-events:none',
       'opacity:0',
       'z-index:20',
@@ -1762,77 +2016,80 @@ function initDuneScene() {
         }
       }
 
-      // Hero choreography:
-      // 0..5.2s: buoyant coastal glide across swaying blooms onto hero flower head
-      // 5.2..10.3s: perched closed in crisp side profile showing square-spotted pearl-gray underside & wavy orange band
-      // 10.3..16.0s: settles toward the early light and slowly spreads silvery-blue dorsal wings wide open!
-      if (t < 5.2) {
-        const u = smooth(0.0, 5.2, t);
+      // Hero choreography (20.0s upright film):
+      // 0..5.8s: wide on the dunes (tracks, shell, wind-bent grass, swaying buckwheat, blues fluttering) -> hero glides onto foreground flower head
+      // 5.8..11.8s: perched closed in crisp side profile showing square-spotted pearl-gray underside & wavy orange band over real tiny 3D flowers
+      // 11.8..16.8s: settles toward morning light and slowly spreads silvery-blue dorsal wings wide open
+      // 16.8..20.0s: FULL 3-SECOND HOLD on the open wings over the single flower head, with gentle coastal breeze sway!
+      if (t < 5.8) {
+        const u = smooth(0.0, 5.8, t);
         const arc = Math.sin(u * Math.PI);
-        hero.x = perchPt.x - 0.56 * (1 - u) + Math.sin(t * 2.4) * 0.085 * (1 - u);
-        hero.y = perchPt.y + 0.30 * (1 - u) + arc * 0.15 + Math.sin(t * 7.2) * 0.022 * (1 - u);
-        hero.z = perchPt.z - 0.40 * (1 - u) + Math.cos(t * 2.1) * 0.055 * (1 - u);
-        hero.yaw = THREE.MathUtils.lerp(0.95, -1.32, smooth(2.8, 5.2, t));
+        hero.x = perchPt.x - 0.62 * (1 - u) + Math.sin(t * 2.3) * 0.085 * (1 - u);
+        hero.y = perchPt.y + 0.34 * (1 - u) + arc * 0.16 + Math.sin(t * 7.0) * 0.022 * (1 - u);
+        hero.z = perchPt.z - 0.46 * (1 - u) + Math.cos(t * 2.0) * 0.055 * (1 - u);
+        hero.yaw = THREE.MathUtils.lerp(0.95, -1.32, smooth(3.2, 5.8, t));
         hero.pitch = 0.12 * (1 - u);
         hero.roll = 0.14 * Math.sin(t * 3.1) * (1 - u);
-        hero.wingAngle = THREE.MathUtils.lerp(0.74 + 0.56 * Math.sin(t * 38), 0.14, smooth(4.5, 5.2, t));
-      } else if (t < 10.3) {
+        hero.wingAngle = THREE.MathUtils.lerp(0.74 + 0.56 * Math.sin(t * 38), 0.14, smooth(5.0, 5.8, t));
+      } else if (t < 11.8) {
         hero.x = perchPt.x;
         hero.y = perchPt.y;
         hero.z = perchPt.z;
-        hero.yaw = THREE.MathUtils.lerp(-1.32, -0.78, smooth(7.8, 10.3, t));
+        hero.yaw = THREE.MathUtils.lerp(-1.32, -0.78, smooth(8.6, 11.8, t));
         hero.pitch = -0.02;
-        hero.roll = Math.sin(t * 1.9) * 0.025;
-        hero.wingAngle = 0.13 + 0.045 * Math.sin((t - 5.2) * 2.3) * Math.sin((t - 5.2) * 0.9);
+        hero.roll = Math.sin(t * 1.9) * 0.022;
+        hero.wingAngle = 0.13 + 0.042 * Math.sin((t - 5.8) * 2.2) * Math.sin((t - 5.8) * 0.85);
       } else {
         hero.x = perchPt.x;
         hero.y = perchPt.y;
         hero.z = perchPt.z;
-        // Face slightly away-and-up toward the morning light so open wings present symmetrically and uncropped to camera!
-        hero.yaw = THREE.MathUtils.lerp(-0.78, Math.PI * 0.88, smooth(10.3, 12.2, t));
-        hero.pitch = THREE.MathUtils.lerp(-0.02, -0.18, smooth(10.4, 13.6, t));
-        hero.roll = Math.sin(t * 1.1) * 0.015;
-        const open1 = smooth(10.5, 12.2, t) * 0.44;
-        const open2 = smooth(12.4, 14.8, t) * 0.78;
-        const microBreath = 0.024 * Math.sin((t - 14.6) * 2.5) * smooth(14.4, 15.0, t);
+        // Symmetrical gentle dorsal presentation slightly tilted toward the morning light
+        hero.yaw = THREE.MathUtils.lerp(-0.78, Math.PI * 0.94, smooth(11.8, 14.0, t));
+        hero.pitch = THREE.MathUtils.lerp(-0.02, -0.14, smooth(12.0, 15.2, t));
+        hero.roll = Math.sin(t * 1.0) * 0.012;
+        const open1 = smooth(12.2, 14.1, t) * 0.44;
+        const open2 = smooth(14.3, 16.8, t) * 0.78;
+        // Gentle living breath during the 3-second final hold (16.8..20.0s)
+        const microBreath = 0.020 * Math.sin((t - 16.8) * 2.1) * smooth(16.6, 17.2, t);
         hero.wingAngle = 0.13 + open1 + open2 + microBreath;
       }
 
       syncButterflies();
 
-      // Camera: wide eye-level sweep -> close side portrait of underside -> elevated uncropped dorsal macro!
-      // Frame subject cleanly around vertical 42%..56% (well below top caption, well above bottom fifth, shifted slightly left of right edge!)
-      const p1 = smooth(0.0, 5.8, t);
-      const p2 = smooth(5.8, 10.3, t);
-      const p3 = smooth(10.3, 14.6, t);
+      // Camera: wide on the dunes -> close side portrait of underside -> elevated uncropped dorsal macro with generous room around both wings -> 3-second hold!
+      const p1 = smooth(0.4, 6.6, t);
+      const p2 = smooth(6.6, 11.8, t);
+      const p3 = smooth(11.8, 16.6, t);
 
-      const cStart = new THREE.Vector3(-0.34, 0.56, 2.32);
-      const lStart = new THREE.Vector3(0.0, 0.34, 0.15);
+      // Wide on the dunes: shows tracks, half-buried shell, wind-bent dune grass, coast buckwheat shrubs, and blue butterflies!
+      const cStart = new THREE.Vector3(-0.26, 0.64, 2.74);
+      const lStart = new THREE.Vector3(0.02, 0.30, 0.15);
 
-      // Mid: crisp uncropped side portrait of perched closed butterfly + entire blush-pink flower head
-      const cMid = new THREE.Vector3(perchPt.x + 0.18, perchPt.y + 0.075, perchPt.z + 0.44);
-      const lMid = new THREE.Vector3(perchPt.x + 0.028, perchPt.y - 0.032, perchPt.z);
+      // Mid: close side portrait of perched closed butterfly + entire multi-floret coast buckwheat head
+      const cMid = new THREE.Vector3(perchPt.x + 0.21, perchPt.y + 0.09, perchPt.z + 0.50);
+      const lMid = new THREE.Vector3(perchPt.x + 0.018, perchPt.y - 0.036, perchPt.z);
 
-      // End: crisp uncropped 3/4 dorsal macro portrait of open silvery-blue wings on the flower head!
-      const cEnd = new THREE.Vector3(perchPt.x + 0.06, perchPt.y + 0.255, perchPt.z + 0.295);
-      const lEnd = new THREE.Vector3(perchPt.x + 0.025, perchPt.y - 0.025, perchPt.z);
+      // End (holds steady 16.6..20.0s!): generous left & right breathing room around BOTH open wings,
+      // framed cleanly in upper-middle (well below top-left caption, well above bottom fifth, clear of right edge!)
+      const cEnd = new THREE.Vector3(perchPt.x + 0.008, perchPt.y + 0.365, perchPt.z + 0.435);
+      const lEnd = new THREE.Vector3(perchPt.x - 0.004, perchPt.y - 0.036, perchPt.z);
 
       const camPos = cStart.clone().lerp(cMid, p1).lerp(cEnd, p3);
-      camPos.x -= Math.sin(p2 * Math.PI) * 0.055;
+      camPos.x -= Math.sin(p2 * Math.PI) * 0.05;
       const camLook = lStart.clone().lerp(lMid, p1).lerp(lEnd, p3);
 
-      camera.fov = THREE.MathUtils.lerp(46, 38, p1);
+      camera.fov = THREE.MathUtils.lerp(48, 40, p1);
       camera.updateProjectionMatrix();
       camera.position.copy(camPos);
       camera.lookAt(camLook);
 
-      // Quiet minimal typography: 6 words total across entire 16s film, top-left safe zone
-      if (t >= 0.7 && t <= 4.3) {
+      // Quiet minimal typography: 6 words total across entire 20s film, upper-left safe zone
+      if (t >= 0.8 && t <= 4.6) {
         captionEl.textContent = 'Plant the right thing.';
-        captionEl.style.opacity = String(smooth(0.7, 1.4, t) * (1 - smooth(3.5, 4.3, t)));
-      } else if (t >= 12.8 && t <= 15.8) {
+        captionEl.style.opacity = String(smooth(0.8, 1.5, t) * (1 - smooth(3.8, 4.6, t)));
+      } else if (t >= 14.2 && t <= 19.7) {
         captionEl.textContent = 'The blue.';
-        captionEl.style.opacity = String(smooth(12.8, 13.6, t) * (1 - smooth(15.3, 15.8, t)));
+        captionEl.style.opacity = String(smooth(14.2, 15.2, t) * (1 - smooth(19.2, 19.7, t)));
       } else {
         captionEl.style.opacity = '0';
       }
@@ -1842,7 +2099,7 @@ function initDuneScene() {
 
     renderAt(0);
     window.__THE_BLUE_FILM__ = {
-      duration: 16.0,
+      duration: 20.0,
       fps: 30,
       renderAt,
     };
