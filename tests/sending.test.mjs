@@ -85,10 +85,10 @@ test('more than a hundred things, and our street has a door for every one of the
 test('the wall of little painted films: each is there in every language it says, small enough to text, and starts before all of it has arrived', async () => {
   const ids = {}; assert.ok(isStandaloneStaticRoom('/films/') && isStandaloneStaticRoom('/es/films/'));
   for (const [lang, page] of [['en', 'films/'], ['es', 'es/films/']]) {
-    const html = await read(`${page}index.html`), wall = [...html.matchAll(/<a [^>]*href="\/films\/([a-z-]+)\.mp4" data-id="([a-z-]+)"(?: data-langs="([a-z -]+)")? aria-label="([^"]+)"><img src="([^"]+)"/g)]; assert.ok(wall.length >= 21); assert.equal(wall.length, html.match(/<li[ >]/g).length); ids[lang] = wall.map((w) => w[2]);
+    const html = await read(`${page}index.html`), wall = [...html.matchAll(/<a [^>]*href="\/films\/([a-z-]+)" data-id="([a-z-]+)"(?: data-langs="([a-z -]+)")? aria-label="([^"]+)"><img src="([^"]+)"/g)]; assert.ok(wall.length >= 21); assert.equal(wall.length, html.match(/<li[ >]/g).length); ids[lang] = wall.map((w) => w[2]);
     const names = JSON.parse(html.match(/data-names="([^"]+)"/)[1].replaceAll('&quot;', '"')); assert.ok(html.includes(`<html lang="${lang}">`) && html.includes(`hreflang="${lang === 'en' ? 'es' : 'en'}"`)); JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
     for (const [, file, id, langs, says, still] of wall) {
-      assert.equal(file, `${id}-${lang}`); assert.match(says, /^.+?[.?] .+[.]$/); assert.equal(says, says.toLowerCase()); const all = langs?.split(' ') || [lang]; assert.equal(all[0], lang, id); for (const l of all) assert.ok(names[l], l);
+      assert.equal(file, lang === 'es' ? `${id}-es` : id); assert.match(says, /^.+?[.?] .+[.]$/); assert.equal(says, says.toLowerCase()); const all = langs?.split(' ') || [lang]; assert.equal(all[0], lang, id); for (const l of all) assert.ok(names[l], l);
       for (const l of all) { const film = await readFile(new URL(`../public/films/${id}-${l}.mp4`, import.meta.url)); assert.ok(film.length > 2e5 && film.length < 2 ** 21, `${id}-${l}`); assert.equal(film.toString('latin1', 4, 8), 'ftyp'); assert.ok(film.indexOf('moov') < film.indexOf('mdat'), `${id}-${l}`); }
       assert.ok((await readFile(new URL(`../public${still}`, import.meta.url))).length < 1.2e5, still);
     }

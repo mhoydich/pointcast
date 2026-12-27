@@ -4,7 +4,7 @@ let $=s=>document.querySelector(s),q=$('#q'),w=$('#ways'),b=$('#picks'),n=$('#no
 all=[...h.querySelectorAll('li')],es=location.hash=='#es'||/^es/.test(navigator.language),key='',bag=[],d=new Date,
 id=a=>a.firstElementChild.getAttribute('href').replace(/^(\/es)?\//,'').slice(0,-1).replace('/','-'),
 by=s=>all.find(a=>id(a)==s),
-one=by(d.getMonth()==11&&d.getDate()>25||!d.getMonth()&&d.getDate()<4?'fireworks':'plane')||all[0],
+one=by(d.getMonth()==11&&d.getDate()>25||!d.getMonth()&&d.getDate()<4?'fireworks':'dream')||all[0],
 clean=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\d]+/gu,' ').trim(),
 pad=s=>' '+clean(s)+' ',
 data=all.map(a=>{
@@ -45,7 +45,7 @@ try{r=window.CARE?.(q.value)}catch{r={lang:t}}
 if(!/\S/.test(q.value))heard=plain=null
 if(heard&&(!r||r.after&&!heard.after))r=heard
 let on=r&&!r.after,L=r&&(plain||r.lang)||t
-for(let a of [w,b,m,l,h,$('#all'),$('#intro'),$('footer'),$('#safe')])a.hidden=!!on
+for(let a of [w,b,m,l,h,$('#first'),$('#all'),$('#intro'),$('footer'),$('#safe')])a.hidden=!!on
 let code=r?(r.now?'*':on?'!':'+')+L:''
 $('#hint').textContent=''
 $('header').hidden=!!on
@@ -82,7 +82,7 @@ if(on)return
 let v=key||clean(q.value),s=' '+v+' ',has=x=>s.includes(pad(x)),list=[one]
 for(let a of w.children)a.setAttribute('aria-pressed',a.value==key)
 b.className=v?'':'solo'
-m.hidden=!!v;w.hidden=!!v&&!key
+m.hidden=$('#first').hidden=!!v;w.hidden=!!v&&!key
 if(r||v){
 let terms=v.split(' ',140).filter(x=>x.length>2&&!/^(thing|something|the|with|one|and|for|that|her|him|his|its|they|you|your|how|was|she|have|dad|mom|mum|mis|sus|como|papa|mama|from|gift|this|who|los|las|una|con|del|que|para|por|esa|algo)$/.test(x))
 // "the one with the ___": what's in its picture counts for more when that's all somebody remembers
@@ -190,7 +190,6 @@ onpagehide=()=>{q.value=key='';clearTimeout(timer);clearTimeout(listen);heard=pl
 onpageshow=e=>{if(e.persisted){q.value=key='';show()}}
 $('#ask').hidden=false
 }
-$('#intro strong').textContent=all.length
 l.hidden=false
 set()
 })()

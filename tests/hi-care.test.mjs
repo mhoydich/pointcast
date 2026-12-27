@@ -33,7 +33,7 @@ test('it gives 988 to call and to text and a page for everywhere else, and shows
     const said = [...part(kind).matchAll(/<div lang="(\w\w)" data-call="([^"]+)" data-text="([^"]+)">([^<]+)<\/div>/g)]; assert.deepEqual(said.map((m) => m[1]).sort(), ['de', 'en', 'es', 'fr', 'it', 'nl', 'pt', 'sv'], kind);
     for (const [, lang, call, text, words] of said) { const [open, tel, sms, , web, ...more] = words.split('¦'); assert.ok(call.includes('988') && text.includes('988') && open.trim() && !more.length, lang); for (const row of [tel, sms, web]) assert.equal(row.split('#').length, 2, `${kind} ${lang}`); }
   }
-  assert.match(js, /for\(let a of \[w,b,m,l,h,\$\('#all'\),\$\('#intro'\),\$\('footer'\),\$\('#safe'\)\]\)a\.hidden=!!on/); assert.match(js, /if\(on\)b\.replaceChildren\(\)/); assert.match(js, /try\{r=window\.CARE\?\.\(q\.value\)\}catch\{r=\{lang:t\}\}/);
+  assert.match(js, /for\(let a of \[w,b,m,l,h,\$\('#first'\),\$\('#all'\),\$\('#intro'\),\$\('footer'\),\$\('#safe'\)\]\)a\.hidden=!!on/); assert.match(js, /if\(on\)b\.replaceChildren\(\)/); assert.match(js, /try\{r=window\.CARE\?\.\(q\.value\)\}catch\{r=\{lang:t\}\}/);
   assert.ok(html.indexOf('/hi/care.js') > 0 && html.indexOf('/hi/care.js') < html.indexOf('/hi/hi.js')); assert.doesNotMatch(html, /id="q"[^>]*maxlength/, 'nothing somebody types is cut off before it is read');
   assert.doesNotMatch(await read('care.js'), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|https?:/);
 });
