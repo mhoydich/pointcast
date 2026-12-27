@@ -7,7 +7,7 @@ const {PI,min,max,sin,cos,abs,floor,round}=Math,year=(d=>d.getFullYear()+(d.getM
 const loans=[
 'guardar el último capítulo para el tren, con el mar a la izquierda.',
 'salir en una foto del picnic. la cámara sabe contar hasta diez.',
-'use the good pen for the shopping list.',
+'usar la pluma buena para la lista de compras.',
 'apagar el motor y dejar la radio encendida. ya viene mi parte.',
 'ponerse las botas rojas un martes cualquiera.',
 'mirar en el microondas antes de preparar otra taza de té.',
