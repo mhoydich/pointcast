@@ -2080,6 +2080,9 @@ function initDuneScene() {
     }
   }
 
+  let framesSeen = 0;
+  let framesLate = 0;
+
   // ---------- Deterministic 20-Second Film Mode (?film=1) ----------
 
   if (IS_FILM_MODE) {
@@ -2093,6 +2096,15 @@ function initDuneScene() {
     if (document.hidden) {
       rafId = 0;
       return;
+    }
+    // A phone that can't keep up gets fewer pixels, not fewer frames.
+    framesSeen += 1;
+    if (nowMs - lastFrameMs > 25) framesLate += 1;
+    if (framesSeen >= 60) {
+      const ratio = renderer.getPixelRatio();
+      if (framesLate > 36 && ratio > 1) renderer.setPixelRatio(Math.max(1, ratio - 0.35));
+      framesSeen = 0;
+      framesLate = 0;
     }
     const rawDt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
