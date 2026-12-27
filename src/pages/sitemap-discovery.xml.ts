@@ -10,6 +10,7 @@ import { CABINET_PROFILES } from '../data/agent-cabinet';
 import { isNoindexPath } from '../lib/seo-rules.mjs';
 import { BRANDS, PADDLES } from '../lib/paddle-register';
 import { staticPublicPages } from '../lib/static-public-pages.mjs';
+import { filmPaths } from '../../functions/_lib/for-film/film-page.mjs';
 
 type SitemapEntry = [loc: string, changefreq: string, priority: string];
 
@@ -80,6 +81,7 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/sixscore/', 'weekly', '0.8'],
   ['https://pointcast.xyz/clips/', 'monthly', '0.8'],
   ['https://pointcast.xyz/clips/for/', 'monthly', '0.8'],
+  ...filmPaths().map((path: string): SitemapEntry => [`https://pointcast.xyz${path}`, 'monthly', '0.7']),
   ['https://pointcast.xyz/sparkler/', 'monthly', '0.8'],
   ['https://pointcast.xyz/fortune/', 'daily', '0.8'],
   ['https://pointcast.xyz/knit/', 'monthly', '0.8'],
