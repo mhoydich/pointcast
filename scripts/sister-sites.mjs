@@ -44,6 +44,9 @@ export function mistakes(site) {
   ask(/^[a-z0-9-]+$/.test(site.project || ''), 'project must be the name of the Cloudflare Pages project');
   ask(Number.isInteger(site.atLeast) && site.atLeast > 0, 'atLeast must say how many files the site has at least');
   ask(site.pages?.['/'], 'pages must say what the home page says');
+  for (const [path, why] of Object.entries(site.leaveOut || {})) {
+    ask(/^\/.+\/$/.test(path) && !path.includes('..') && typeof why === 'string' && why, `leaveOut ${path} must be a folder like /this/ with the reason`);
+  }
   for (const [name, value] of Object.entries(site.settings || {})) {
     ask(/^[A-Z][A-Z0-9_]*$/.test(name) && typeof value === 'string', `setting ${name} must be a capital-letter name with text`);
     // This file and the site's scripts are public. A secret would be public too.
@@ -97,6 +100,20 @@ export function mainScript(html) {
   return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]).find((src) => src.startsWith('/') || src.startsWith('./'))?.replace(/^\.?\//, '');
 }
 
+/** Takes out the pages that are merged but not okayed for the real address, and their lines in the sitemap. */
+export function leaveOut(site, folder) {
+  for (const path of Object.keys(site.leaveOut || {})) {
+    const at = join(folder, path);
+    if (!existsSync(at)) throw new Error(`leaveOut names ${path}, but the site has no such folder. Take it off the list.`);
+    rmSync(at, { recursive: true });
+  }
+  const map = join(folder, 'sitemap.xml');
+  if (site.leaveOut && existsSync(map)) {
+    const gone = Object.keys(site.leaveOut).map((path) => `<loc>${site.address}${path}`);
+    writeFileSync(map, readFileSync(map, 'utf8').replace(/\s*<url>[\s\S]*?<\/url>/g, (one) => (gone.some((loc) => one.includes(loc)) ? '' : one)));
+  }
+}
+
 /** What is wrong with a finished site. An empty list means it can go up. */
 export function lookOver(site, folder) {
   const files = filesIn(folder);
@@ -118,6 +135,12 @@ export function lookOver(site, folder) {
       for (const says of site.script.says || []) if (!script.includes(says)) wrong.push(`the script doesn't have ${says}`);
       for (const never of site.script.never || []) if (script.includes(never)) wrong.push(`the script has ${never}`);
     }
+  }
+  for (const path of Object.keys(site.leaveOut || {})) if (files.some((f) => `/${f}`.startsWith(path))) wrong.push(`${path} should have been left out`);
+  // A sitemap that sends search engines to a page that isn't there.
+  for (const [, path] of (text('sitemap.xml') || '').matchAll(/<loc>https?:\/\/[^/<]+([^<?#]*)/g)) {
+    const file = fileFor(decodeURIComponent(path || '/'));
+    if (![file, `${file}.html`, `${file}/index.html`].some((f) => files.includes(f))) wrong.push(`the sitemap names ${path}, which isn't there`);
   }
   // Only a site we gave a server side may have one, and only as the single file we compiled.
   if (site.wrangler && !files.includes('_worker.js')) wrong.push('the server side is missing');
@@ -156,6 +179,7 @@ function build(name, folder) {
     rmSync(resolve(folder), { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
     cpSync(join(home, site.output), out, { recursive: true, verbatimSymlinks: true });
+    leaveOut(site, out);
     if (site.wrangler) {
       const own = ['wrangler.jsonc', 'wrangler.json'].map((f) => join(home, f)).find(existsSync);
       if (!own || !same(plain(readFileSync(own, 'utf8')), site.wrangler)) {

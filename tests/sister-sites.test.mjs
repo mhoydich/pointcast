@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { WRANGLER, check, fileFor, filesIn, lookOver, mainScript, mistakes, names, pathFor, plain, read, ready, same, still, which } from '../scripts/sister-sites.mjs';
+import { WRANGLER, check, fileFor, filesIn, leaveOut, lookOver, mainScript, mistakes, names, pathFor, plain, read, ready, same, still, which } from '../scripts/sister-sites.mjs';
 
 const site = (more = {}) => ({ name: 'A', address: 'https://a.example', repo: 'mhoydich/a', commit: 'a'.repeat(40), folder: '.', build: 'x', settings: {}, output: 'dist', project: 'a', atLeast: 2, pages: { '/': 'hello' }, ...more });
 function folder(files) {
@@ -59,6 +59,21 @@ test('a finished site is looked over before it can go up', () => {
   assert.match(lookOver(site({ wrangler: {} }), folder({ 'index.html': html, 'b.js': '' })).join(), /server side is missing/);
   assert.match(lookOver(site(), folder({ 'index.html': html, 'b.js': '', '_worker.js': 'x' })).join(), /a server side nobody asked for/);
   assert.match(lookOver(site({ wrangler: {} }), folder({ 'index.html': html, 'b.js': '', '_worker.js/index.js': 'x' })).join(), /a folder, not one file/);
+});
+
+test('a page that is merged but not okayed stays off the site and off its sitemap', () => {
+  const loc = (path) => `<url>\n<loc>https://a.example${path}</loc></url>`;
+  const at = folder({ 'index.html': 'hello', 'b/index.html': '', 'c/new/index.html': '', 'c/new/x.js': '', 'c/index.html': '', 'sitemap.xml': `<urlset>\n${loc('/')}\n${loc('/c/new/')}\n${loc('/c/')}\n</urlset>` });
+  const one = site({ leaveOut: { '/c/new/': 'not okayed yet' } });
+  assert.deepEqual(mistakes(one), []);
+  assert.match(lookOver(one, at).join(), /\/c\/new\/ should have been left out/);
+  leaveOut(one, at);
+  assert.deepEqual(filesIn(at), ['b/index.html', 'c/index.html', 'index.html', 'sitemap.xml']);
+  assert.equal(readFileSync(join(at, 'sitemap.xml'), 'utf8'), `<urlset>\n${loc('/')}\n${loc('/c/')}\n</urlset>`);
+  assert.deepEqual(lookOver(one, at), []);
+  assert.throws(() => leaveOut(one, at), /no such folder/, 'a stale line has to go');
+  assert.match(lookOver(site(), folder({ 'index.html': 'hello', 'b.js': '', 'sitemap.xml': loc('/gone/') })).join(), /sitemap names \/gone\//);
+  assert.equal(mistakes(site({ leaveOut: { 'c/new': 'x' } })).length, 1);
 });
 
 test('a link never goes near the key, and neither does anything beside public/', () => {
