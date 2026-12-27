@@ -110,14 +110,29 @@ async function main() {
   if (!renderer) {
     usingFallback = true;
     renderer = new FallbackCourt2D(stageEl, point);
+    // Drawn flat, on paper, with the page laid out around it instead of over it.
+    document.getElementById('css').href = './plain.css';
     if (fallbackBadge) fallbackBadge.hidden = false;
-    if (hintEl) hintEl.textContent = '2D diagram · drag bar or tap any tick';
+    if (hintEl) hintEl.textContent = 'Drag the line below, or tap any shot on it';
+  }
+
+  // Tell the court which part of the screen has nothing written over it.
+  const headEl = document.querySelector('.masthead');
+  const dockEl = document.querySelector('.dock');
+  function fit() {
+    if (usingFallback) { renderer.resize(); return; }
+    if (filmMode) { renderer.setBand(0, 1); return; }
+    const top = headEl.getBoundingClientRect().bottom;
+    const dock = dockEl.getBoundingClientRect();
+    document.documentElement.style.setProperty('--dock', `${Math.round(dock.height)}px`);
+    renderer.setBand(top / window.innerHeight, dock.top / window.innerHeight);
   }
 
   const audio = new CourtAudio();
   const audioEvents = buildAudioEvents(point);
   const playersById = new Map(point.players.map((p) => [p.id, p]));
 
+  setTimeout(hideHint, 6500);
   function hideHint() {
     if (!state.hintHidden && hintEl) {
       state.hintHidden = true;
@@ -137,11 +152,10 @@ async function main() {
 
   function updateSoundButton() {
     soundBtn.setAttribute('aria-pressed', state.soundOn ? 'true' : 'false');
-    soundBtn.textContent = state.soundOn ? 'Sound on' : 'Sound off';
   }
 
   function updatePlayButton() {
-    playBtn.textContent = state.playing ? 'Pause' : 'Play';
+    playBtn.setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
     playBtn.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
     audio.setAmbientPlaying(state.playing && state.soundOn);
   }
@@ -204,7 +218,7 @@ async function main() {
       state.lastShotIdx = shotIdx;
       const shot = point.shots[shotIdx];
       noteEl.textContent = shot.note;
-      detailsBtn.textContent = state.detailsOpen ? `Shot ${shot.index} · hide` : `Shot ${shot.index} · details`;
+      detailsBtn.textContent = `Shot ${shot.index}`;
       renderDetails(shot);
 
       for (let i = 0; i < tickButtons.length; i += 1) {
@@ -219,10 +233,9 @@ async function main() {
     detailsEl.hidden = !state.detailsOpen;
     const shot = point.shots[Math.max(0, state.lastShotIdx)];
     if (shot) {
-      detailsBtn.textContent = state.detailsOpen ? `Shot ${shot.index} · hide` : `Shot ${shot.index} · details`;
+      detailsBtn.textContent = `Shot ${shot.index}`;
     }
-    // Re-fit WebGL / 2D canvas cleanly as dock height changes
-    renderer.resize();
+    if (usingFallback) renderer.resize();
     renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
   });
 
@@ -399,7 +412,7 @@ async function main() {
   });
 
   window.addEventListener('resize', () => {
-    renderer.resize();
+    fit();
     if (standIn?.open) return;
     renderer.update(Math.min(state.t, point.duration_sec), { paused: !state.playing, snapCamera: true });
   });
@@ -427,7 +440,6 @@ async function main() {
         state.inSlowMo = false;
         updatePlayButton();
         updateUI();
-        renderer.resize();
       },
       onClose() {
         syncViewButtons('baseline');
@@ -436,9 +448,10 @@ async function main() {
         state.lastFrameMs = 0;
         updatePlayButton();
         updateUI();
-        renderer.resize();
+        fit();
         renderer.update(state.t, { paused: !state.playing, snapCamera: true });
       },
+      fit,
     });
   } else {
     document.getElementById('standin-open').hidden = true;
@@ -526,6 +539,7 @@ async function main() {
   updateSoundButton();
   updatePlayButton();
   updateUI();
+  fit();
   renderer.update(state.t, { paused: !state.playing, snapCamera: true });
   state.lastFrameMs = 0;
   state.rafId = requestAnimationFrame(tick);
