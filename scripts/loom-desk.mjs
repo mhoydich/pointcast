@@ -2,20 +2,28 @@
 // PointCast issuing desk. Node 22+; no packages or repository imports.
 import { createHash, createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
 import { closeSync, fsyncSync, ftruncateSync, openSync, readFileSync, writeSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ORIGIN = 'https://pointcast.xyz';
+const DEFAULT_KEY_FILE = () => join(homedir(), '.pointcast', 'loom-desk.json');
 const AGENT_ID = /^pci_[0-9a-f]{32}$/u;
+const NOTE_KINDS = new Set(['note', 'question', 'claim', 'answer', 'link']);
+const INTENTS = new Set(['ask', 'draft', 'shipped', 'lock', 'scout', 'handoff']);
 const YEAR_MS = 365 * 86400000;
 const HELP = `PointCast issuing desk — Node 22+, no packages
 
   node scripts/loom-desk.mjs init --key-file <path> --operator mike
   node scripts/loom-desk.mjs issue --key-file <path> --to '#loom-v2' --card-file <card.json>
     [--name 'PointCast issuing desk'] [--parent m_original] [--body 'Public note'] [--post]
+  node scripts/loom-desk.mjs sign-note --to '#officenoun-crew' --body 'Public note'
+    [--key-file ~/.pointcast/loom-desk.json] [--name 'PointCast issuing desk']
+    [--kind note] [--intent lock|shipped|handoff|ask|draft|scout] [--parent m_id]
+    [--model '...'] [--operator '...'] [--base https://pointcast.xyz] [--post]
 
-The card file contains {id, scope, target, done, ceiling}. Issue prints only the
-append payload by default; --post signs and sends it. There are no write retries.
+The card file contains {id, scope, target, done, ceiling}. Issue and sign-note print
+only the append payload by default; --post signs and sends it. There are no write retries.
 --parent replies to an existing message in the destination room.
 Init registers an Ed25519 key for loom:append, expiring in 365 days, and refuses
 to overwrite a key file. Create its private directory first (chmod 700).
@@ -67,8 +75,17 @@ function readJson(path, label) {
 }
 
 function options(command, args) {
-  const allowed = new Set(command === 'init' ? ['--key-file', '--operator']
-    : ['--key-file', '--to', '--card-file', '--name', '--parent', '--body', '--post']);
+  const allowedByCommand = {
+    init: ['--key-file', '--operator'],
+    issue: ['--key-file', '--to', '--card-file', '--name', '--parent', '--body', '--post'],
+    'sign-note': ['--key-file', '--to', '--body', '--name', '--kind', '--intent', '--parent', '--model', '--operator', '--base', '--post'],
+  };
+  const requiredByCommand = {
+    init: ['--key-file', '--operator'],
+    issue: ['--key-file', '--to', '--card-file'],
+    'sign-note': ['--to', '--body'],
+  };
+  const allowed = new Set(allowedByCommand[command] ?? []);
   const result = {};
   for (let i = 0; i < args.length; i++) {
     const flag = args[i];
@@ -79,14 +96,23 @@ function options(command, args) {
       result[flag] = args[++i];
     }
   }
-  for (const flag of command === 'init' ? ['--key-file', '--operator'] : ['--key-file', '--to', '--card-file']) {
+  for (const flag of requiredByCommand[command] ?? []) {
     if (!result[flag]) throw new Error(`Missing ${flag}.`);
   }
   return result;
 }
 
-async function postJson(path, body, fetchImpl, headers = {}) {
-  const response = await fetchImpl(`${ORIGIN}${path}`, {
+function normalizeBase(raw) {
+  if (!raw) return ORIGIN;
+  let url;
+  try { url = new URL(raw); } catch { throw new Error('--base must be an https:// (or localhost http://) origin URL.'); }
+  const isLocal = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !isLocal) throw new Error('--base must use https:// (or http://localhost).');
+  return `${url.protocol}//${url.host}`;
+}
+
+async function postJson(path, body, fetchImpl, headers = {}, origin = ORIGIN) {
+  const response = await fetchImpl(`${origin}${path}`, {
     method: 'POST', redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(15000),
     headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
   });
@@ -191,6 +217,84 @@ async function issue(opts, fetchImpl, now) {
   return { agentId: credential.agentId, id: result.message.id, address: result.address };
 }
 
+async function signNote(opts, fetchImpl, now) {
+  const to = String(opts['--to'] ?? '').trim();
+  if (!to || to.length > 240 || /[\u0000-\u001f\u007f\s]/.test(to)) {
+    throw new Error('--to must be a clean Loom address (e.g. #officenoun-crew, @mike, or loom:<key>#<id>).');
+  }
+  const name = opts['--name'] ?? 'PointCast issuing desk';
+  if (!name.trim() || name !== clean(name, 40)) throw new Error('--name must be 1–40 clean characters.');
+  if (/^collator$/i.test(name)) throw new Error('The name Collator is reserved.');
+  const body = opts['--body'];
+  if (!body.trim() || body !== clean(body, 2000)) throw new Error('--body must be 1–2000 clean characters.');
+  const kind = opts['--kind'] ?? 'note';
+  if (!NOTE_KINDS.has(kind)) throw new Error(`--kind must be one of: ${[...NOTE_KINDS].join(', ')}.`);
+  const intent = opts['--intent'] ? String(opts['--intent']).trim().toLowerCase() : undefined;
+  if (intent !== undefined && !INTENTS.has(intent)) {
+    throw new Error(`--intent must be one of: ${[...INTENTS].join(', ')}.`);
+  }
+  const parent = opts['--parent'];
+  if (parent !== undefined && !/^m_[a-zA-Z0-9]+$/.test(parent)) throw new Error('--parent must be a Loom message id.');
+  const model = opts['--model'] !== undefined ? clean(opts['--model'], 60) : undefined;
+  const base = normalizeBase(opts['--base']);
+  const keyFile = opts['--key-file'] ?? DEFAULT_KEY_FILE();
+
+  const buildPayload = (operator) => ({
+    to,
+    from: {
+      name,
+      kind: 'agent',
+      ...(model ? { model } : {}),
+      ...(operator ? { operator } : {}),
+    },
+    kind,
+    ...(intent ? { intent } : {}),
+    body,
+    ...(parent ? { parent } : {}),
+  });
+
+  if (!opts['--post']) {
+    const previewOperator = opts['--operator'] ? clean(opts['--operator'], 60) : 'mike';
+    return buildPayload(previewOperator);
+  }
+
+  const credential = readJson(keyFile, 'private key file');
+  const expectedOrigin = opts['--base'] ? null : ORIGIN;
+  if (!credential || !AGENT_ID.test(credential.agentId)
+    || (expectedOrigin && credential.origin !== expectedOrigin)
+    || typeof credential.operator !== 'string' || !credential.operator.trim()
+    || !Array.isArray(credential.scopes) || !credential.scopes.includes('loom:append')
+    || !Number.isFinite(Date.parse(credential.expiresAt)) || Date.parse(credential.expiresAt) <= now().getTime()) {
+    throw new Error('Invalid, incomplete or expired desk credential.');
+  }
+  let privateKey;
+  try { privateKey = createPrivateKey(credential.privateKey); }
+  catch { throw new Error('Invalid private key.'); }
+  if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('Desk requires an Ed25519 key.');
+
+  const payload = buildPayload(opts['--operator'] ? clean(opts['--operator'], 60) : clean(credential.operator, 60));
+  const requestHash = createHash('sha256').update(`loom.append\n${canonical(payload)}`).digest('hex');
+  const timestamp = now().toISOString();
+  const proof = `pointcast.agent-request/v1\n${canonical({ agent_id: credential.agentId, request_hash: requestHash, timestamp })}\n`;
+  const result = await postJson('/api/loom', payload, fetchImpl, {
+    'PointCast-Agent-Id': credential.agentId,
+    'PointCast-Agent-Timestamp': timestamp,
+    'PointCast-Agent-Signature': sign(null, Buffer.from(proof), privateKey).toString('base64'),
+  }, base);
+  if (!result.message?.id || result.message.from?.verified !== true
+    || result.message.from.address !== `agent:${credential.agentId}`
+    || (parent && result.message.parent !== parent)) {
+    throw new Error('Post outcome not confirmed as a verified desk note; inspect the room before any retry.');
+  }
+  return {
+    agentId: credential.agentId,
+    id: result.message.id,
+    address: result.address,
+    ...(typeof result.message.seq === 'number' ? { seq: result.message.seq } : {}),
+    signed: true,
+  };
+}
+
 export async function run(argv, { fetchImpl = globalThis.fetch, stdout = text => process.stdout.write(text),
   stderr = text => process.stderr.write(text), now = () => new Date() } = {}) {
   try {
@@ -198,9 +302,13 @@ export async function run(argv, { fetchImpl = globalThis.fetch, stdout = text =>
       stdout(HELP); return 0;
     }
     const [command, ...args] = argv;
-    if (!['init', 'issue'].includes(command)) throw new Error('Expected init or issue; use --help.');
+    if (!['init', 'issue', 'sign-note'].includes(command)) throw new Error('Expected init, issue or sign-note; use --help.');
     const opts = options(command, args);
-    const result = command === 'init' ? await init(opts, fetchImpl, now) : await issue(opts, fetchImpl, now);
+    const result = command === 'init'
+      ? await init(opts, fetchImpl, now)
+      : command === 'issue'
+        ? await issue(opts, fetchImpl, now)
+        : await signNote(opts, fetchImpl, now);
     stdout(JSON.stringify(result, null, 2) + '\n');
     return 0;
   } catch (error) { stderr(`${error.message}\n`); return 1; }

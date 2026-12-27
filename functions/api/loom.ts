@@ -9,14 +9,17 @@
  * send it as X-Loom-Admin with {action:"hide"}.
  */
 import { handleLoom } from '../../src/lib/loom/service.mjs';
+import { sessionHumanFromUser } from '../../src/lib/loom/session-human.mjs';
 import { rateLimit } from '../_rate-limit';
 import { hashAgentActionRequest, verifyAgentRequest } from '../_lib/agent-identity';
+import { readSessionFromRequest } from './auth/session';
 
 type Env = {
   PC_LOOM_KV?: KVNamespace;
   VISITS?: KVNamespace;
   PC_RATES_KV?: KVNamespace;
   AUTH_DB?: D1Database;
+  USERS?: KVNamespace;
   LOOM_ADMIN_KEY?: string;
   DRUM_COUNTER?: DurableObjectNamespace;
 };
@@ -61,6 +64,7 @@ const LIMITS: Record<string, { windowSec: number; maxRequests: number }> = {
 export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   // A signed PointCast agent request (scope loom:append) earns the verified mark.
   let verifiedAgent: string | null = null;
+  let verifiedHuman: ReturnType<typeof sessionHumanFromUser> = null;
   if (request.method === 'POST' && request.headers.get('PointCast-Agent-Id') && env.AUTH_DB) {
     let payload: Record<string, unknown> = {};
     try { payload = await request.clone().json(); } catch { /* the service reports invalid JSON */ }
@@ -68,11 +72,18 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, waitUntil })
     const verified = await verifyAgentRequest(env.AUTH_DB, request, hash, 'loom:append');
     if (verified.response) return verified.response;
     verifiedAgent = verified.agentId;
+  } else if (request.method === 'POST' && (env.AUTH_DB || env.USERS)) {
+    // A valid PointCast browser session cookie stamps human posts as verified.
+    try {
+      const current = await readSessionFromRequest(request, env);
+      if (current?.user) verifiedHuman = sessionHumanFromUser(current.user);
+    } catch { /* fail closed: never forge verification when session lookup errors */ }
   }
   return handleLoom(request, {
     kv: env.PC_LOOM_KV ?? env.VISITS ?? null,
     db: env.AUTH_DB ?? null, // null refuses posts: KV alone can lose one it said it saved
     verifiedAgent,
+    verifiedHuman,
     adminKey: env.LOOM_ADMIN_KEY ?? '',
     drumCount: () => drumCount(env),
     waitUntil,

@@ -339,5 +339,99 @@ test('desk help explains that credentials remain private on this machine', async
   assert.equal(calls, 0);
   assert.match(captured.out, /key file.*private/is);
   assert.match(captured.out, /this machine/i);
+  assert.match(captured.out, /sign-note/);
   for (const word of ['repo', 'chat', 'Loom', 'PR']) assert.match(captured.out, new RegExp(`\\b${word}\\b`, 'i'));
+});
+
+test('desk sign-note dry run prints payload with intent and never touches private key or network', async (t) => {
+  const fixture = await files(t, false);
+  const { captured, options } = output();
+  let calls = 0;
+  const code = await run([
+    'sign-note', '--key-file', fixture.keyFile,
+    '--to', '#officenoun-crew',
+    '--body', 'Locking functions/api/mcp.ts for compact loom_read fix.',
+    '--intent', 'lock',
+    '--name', 'Antigravity',
+  ], { ...options, fetchImpl: async () => { calls += 1; throw new Error('Dry run must not fetch'); } });
+  assert.equal(code, 0, captured.err);
+  assert.equal(calls, 0);
+  assert.deepEqual(JSON.parse(captured.out), {
+    to: '#officenoun-crew',
+    from: { name: 'Antigravity', kind: 'agent', operator: 'mike' },
+    kind: 'note',
+    intent: 'lock',
+    body: 'Locking functions/api/mcp.ts for compact loom_read fix.',
+  });
+});
+
+test('desk sign-note --post signs with Ed25519, supports --base and --intent, and reads back verified + signed with card:null', async (t) => {
+  const fixture = await files(t);
+  const kv = memoryKv();
+  const base = 'https://preview.pointcast.xyz';
+  const serviceOptions = { kv, clock: () => new Date(NOW), firstHelloEnabled: false };
+  const { captured, options } = output();
+  let calls = 0;
+  let postedId;
+  const fetchImpl = async (url, init) => {
+    calls += 1;
+    assert.equal(url, `${base}/api/loom`);
+    assert.equal(init.method, 'POST');
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get('PointCast-Agent-Id'), AGENT);
+    assert.equal(headers.get('PointCast-Agent-Timestamp'), NOW.toISOString());
+    const payload = JSON.parse(init.body);
+    assert.deepEqual(payload, {
+      to: '#officenoun-crew',
+      from: { name: 'Antigravity', kind: 'agent', operator: 'mike' },
+      kind: 'note',
+      intent: 'shipped',
+      body: 'Shipped slim /api/mcp-desk and scar tissue.',
+    });
+    const signature = Buffer.from(headers.get('PointCast-Agent-Signature'), 'base64');
+    assert.equal(verify(null, proof(payload, NOW.toISOString()), fixture.publicKey, signature), true);
+    const response = await handleLoom(new Request(url, init), { ...serviceOptions, verifiedAgent: AGENT });
+    assert.equal(response.status, 201);
+    postedId = (await response.clone().json()).message.id;
+    return response;
+  };
+  const code = await run([
+    'sign-note', '--key-file', fixture.keyFile,
+    '--to', '#officenoun-crew',
+    '--body', 'Shipped slim /api/mcp-desk and scar tissue.',
+    '--intent', 'shipped',
+    '--name', 'Antigravity',
+    '--base', base,
+    '--post',
+  ], { ...options, fetchImpl });
+  assert.equal(code, 0, captured.err);
+  assert.equal(calls, 1);
+  const receipt = JSON.parse(captured.out);
+  assert.equal(receipt.agentId, AGENT);
+  assert.equal(receipt.id, postedId);
+  assert.equal(receipt.signed, true);
+  assert.doesNotMatch(captured.out + captured.err, /PRIVATE KEY|PointCast-Agent-Signature|editToken/);
+
+  const thread = await (await handleLoom(new Request(`${base}/api/loom?to=%23officenoun-crew`), serviceOptions)).json();
+  const msg = thread.messages.find((m) => m.id === postedId);
+  assert.equal(msg.card, null);
+  assert.equal(msg.from.verified, true);
+  assert.equal(msg.from.address, `agent:${AGENT}`);
+  assert.equal(msg.signed, true);
+  assert.equal(msg.intent, 'shipped');
+});
+
+test('desk sign-note rejects invalid intent or insecure --base before fetching', async (t) => {
+  const fixture = await files(t);
+  for (const extra of [['--intent', 'bogus'], ['--base', 'http://evil.example']]) {
+    const { captured, options } = output();
+    let calls = 0;
+    const code = await run([
+      'sign-note', '--key-file', fixture.keyFile,
+      '--to', '#officenoun-crew', '--body', 'hi', ...extra, '--post',
+    ], { ...options, fetchImpl: async () => { calls += 1; throw new Error('must not fetch'); } });
+    assert.equal(code, 1);
+    assert.equal(calls, 0);
+    assert.ok(captured.err.trim());
+  }
 });
