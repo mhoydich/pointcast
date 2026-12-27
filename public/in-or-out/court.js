@@ -1162,7 +1162,7 @@ export class Court {
     this.ours.forEach((m) => {
       const s = m.userData.s;
       m.visible = true;
-      m.position.set(s * lerp(1.5, 0.82 - 0.1 * tap, up), lerp(-0.6, 3.05, up), 0.75);
+      m.position.set(s * lerp(1.5, 0.82 - 0.1 * tap, up), lerp(-0.6, 3.05, up), s > 0 ? 0.87 : 0.75); // one in front, so they don't flicker where they cross
       m.rotation.set(-0.16, 0, s * (0.5 - 0.12 * tap));
     });
     this.bench.forEach((g) => { g.rotation.y = -Math.PI / 2 - 0.35; });

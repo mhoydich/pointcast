@@ -86,8 +86,12 @@ function drawPips(el) {
     const li = document.createElement('li');
     const c = calls[k];
     if (c === undefined) {
-      if (k === i && mode !== 'end') li.className = 'now';
-      li.setAttribute('aria-label', `Ball ${k + 1}`);
+      const now = k === i && mode !== 'end';
+      if (now) {
+        li.className = 'now';
+        li.setAttribute('aria-current', 'step');
+      }
+      li.setAttribute('aria-label', `Ball ${k + 1}${now ? ', this one' : ''}`);
     } else {
       const kind = c === b.out ? 'right' : b.out ? 'gave' : 'robbed';
       li.className = kind;
@@ -168,15 +172,17 @@ function nextBall() {
   $('hint').textContent = ear.on ? 'Shout it, or tap it. Do nothing and it’s in.' : 'Not sure? Do nothing, and it’s in.';
   $('hint').style.visibility = i < 3 ? 'visible' : 'hidden';
   $('live').classList.remove('over');
-  $('out').classList.remove('down');
+  $('out').classList.remove('down', 'landed');
+  $('which').textContent = `Ball ${i + 1} of ${balls.length}.`;
   drawPips($('pips'));
   show('live');
+  hand($('out'));
 }
 
 function callOut() {
   if (lost || mode !== 'live' || calls[i] !== undefined) return;
   if (t < ball.path.tBounce) {
-    if (t > 0) $('note').textContent = 'Not yet. It has to land first.';
+    $('note').textContent = 'Not yet. It has to land first.';
     return;
   }
   calls[i] = true;
@@ -214,6 +220,7 @@ function tell() {
   $('measure').textContent = told.kind === 'gave' && say() < 0.6 ? `${told.measure} ${W.partnerLine(names, say)}` : told.measure;
   $('said').classList.add('told');
   $('next').disabled = false;
+  hand($('next'));
   park.slowBounce(ball.out);
   if (told.kind === 'robbed') navigator.vibrate?.([26, 60, 26]);
   drawPips($('pips'));
@@ -235,9 +242,12 @@ function drawMark() {
   const mx = Math.max(56, Math.min(innerWidth - 56, (a[0] + b[0]) / 2));
   const lab = ball.kind === 'serve' && ball.out ? '' : `${Math.abs(ball.d) < 1 ? Math.abs(ball.d).toFixed(2) : Math.abs(ball.d).toFixed(1)} in`;
   const inPlay = !ball.out && ball.d > 2 && ball.kind !== 'serve';
+  // Under the mark, unless the big word is already there. Then over it.
+  const under = Math.max(a[1], b[1]) + (far < 40 ? 30 : 28);
+  const ly = under + 7 > $('said').offsetTop + $('word').offsetTop ? Math.min(a[1], b[1]) - 18 : under;
   svg.innerHTML = `${inPlay || (ball.kind === 'serve' && ball.out) ? '' : ['under', 'over'].map((c) => `<path class="${c}" d="M${b[0]} ${b[1]}L${a[0]} ${a[1]}M${b[0]} ${b[1] - 9}L${b[0]} ${b[1] + 9}"/>`).join('')}
     <ellipse cx="${a[0]}" cy="${a[1]}" rx="6" ry="3.4"/>
-    ${lab && !inPlay ? `<text x="${mx}" y="${Math.max(a[1], b[1]) + (far < 40 ? 30 : 28)}" text-anchor="middle">${lab}</text>` : ''}`;
+    ${lab && !inPlay ? `<text x="${mx}" y="${ly}" text-anchor="middle">${lab}</text>` : ''}`;
 }
 
 function onward() {
@@ -284,6 +294,7 @@ function finish() {
   court.setLight(1);
   court.goodGame();
   show('end');
+  hand($('end'));
   $('end').scrollTop = 0;
   park.quiet(false);
   count('finish');
@@ -392,7 +403,7 @@ function step(dt) {
       told = true;
       $('word').textContent = 'In.';
       $('word').classList.add('pop');
-      $('head').textContent = 'It only has to touch.';
+      $('head').textContent = 'If it touches the line, it’s in.';
       $('measure').textContent = '';
       $('next').style.visibility = 'hidden';
       $('said').classList.add('told');
@@ -418,6 +429,9 @@ function step(dt) {
     const touched = crossed(was, t, tb);
     if (touched) {
       park.bounce({ pan: panOf(ball.contact), gain: ball.kind === 'serve' ? 0.7 : 1 });
+      // Most people have the sound off. This says when it landed, and nothing about where.
+      if (mode === 'live') $('out').classList.add('landed');
+      navigator.vibrate?.(8);
     }
     if (crossed(was, t, ball.path.tDead) && !ear.on) park.bounce({ pan: 0, gain: 0.45 });
     if (ear.heard(mode === 'live' && t > tb + 0.1)) callOut();
@@ -477,6 +491,13 @@ function size() {
 
 /* ---------- hands ---------- */
 
+/** If you're playing from the keyboard, the next thing you need is already under your fingers. */
+let keys = false;
+function hand(el) {
+  const at = document.activeElement;
+  if (keys && (!at || at === document.body || !at.offsetParent)) el.focus({ preventScroll: true });
+}
+
 /** After a phone call, or another app, an iPhone won't start the sound again until you touch something. */
 function wake() {
   if (!document.hidden) park.wake();
@@ -505,6 +526,8 @@ function mainPress() {
 }
 
 function wire() {
+  addEventListener('pointerdown', () => { keys = false; }, { capture: true });
+  addEventListener('keydown', () => { keys = true; }, { capture: true });
   document.addEventListener('pointerup', wake, { capture: true });
   document.addEventListener('keydown', wake, { capture: true });
   $('court').addEventListener('webglcontextlost', pictureLost);
