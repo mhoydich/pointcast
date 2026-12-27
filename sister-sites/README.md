@@ -36,7 +36,9 @@ Put the old `commit` back and merge. Each run's summary names the commit that wa
   `script` is how tez-cast and stampz can't go live reading a test network.
 - `leaveOut`: folders that are merged in the site's repository but not okayed for the real address, each with the reason.
   Merging there and going live here are two different yeses. Before you change `commit`, look at what else has been merged
-  since the last one, and at what its pull requests say about going live.
+  since the last one, and at what its pull requests say about going live. A folder that's left out sends people to the one
+  above it. That matters if it was ever up: Cloudflare can keep serving a removed file from some places for a week, but it
+  follows a redirect first.
 - `wrangler`: the Cloudflare settings of a site with a server side, storage included. They have to match the site's own
   `wrangler.jsonc`. The upload uses the copy here, so a site can't reach another site's storage by changing its own file.
 - `answers`: what the server side has to answer, asked at the test address and again at the real one. Only questions that

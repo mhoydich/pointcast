@@ -68,7 +68,8 @@ test('a page that is merged but not okayed stays off the site and off its sitema
   assert.deepEqual(mistakes(one), []);
   assert.match(lookOver(one, at).join(), /\/c\/new\/ should have been left out/);
   leaveOut(one, at);
-  assert.deepEqual(filesIn(at), ['b/index.html', 'c/index.html', 'index.html', 'sitemap.xml']);
+  assert.deepEqual(filesIn(at), ['_redirects', 'b/index.html', 'c/index.html', 'index.html', 'sitemap.xml']);
+  assert.equal(readFileSync(join(at, '_redirects'), 'utf8'), '/c/new /c/ 302\n/c/new/* /c/ 302\n', 'old copies can\'t be reached either');
   assert.equal(readFileSync(join(at, 'sitemap.xml'), 'utf8'), `<urlset>\n${loc('/')}\n${loc('/c/')}\n</urlset>`);
   assert.deepEqual(lookOver(one, at), []);
   assert.throws(() => leaveOut(one, at), /no such folder/, 'a stale line has to go');
@@ -135,4 +136,5 @@ test('the key is only in the steps that need it, never where a site is built', (
   assert.ok(live.indexOf('sister-sites.mjs still') < live.indexOf('--branch=main') && live.indexOf('sister-sites.mjs still') > live.indexOf('--branch=test'), 'a last look at main, right before it goes live');
   const other = readFileSync(new URL('../.github/workflows/cloudflare-pages.yml', import.meta.url), 'utf8');
   assert.ok(flow.includes(WRANGLER) && other.includes(WRANGLER), 'one version of wrangler everywhere');
+  assert.match(other, /paths-ignore:\n\s+- 'sister-sites\/\*\*'/, 'a sister site never restarts PointCast\'s own deploy');
 });

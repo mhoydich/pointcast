@@ -95,7 +95,8 @@ file in `sister-sites/` that names the exact commit to serve. Change that line
 in a pull request and merge it: the workflow "Sister sites"
 (`.github/workflows/sister-sites.yml`) builds the commit in a job without the
 key, tries it at a test address, compares every file, and then puts it live. To
-go back, put the old commit back. See `sister-sites/README.md`.
+go back, put the old commit back. A change that only touches `sister-sites/`
+doesn't start a PointCast deploy. See `sister-sites/README.md`.
 
 ### The 20,000-file limit
 
