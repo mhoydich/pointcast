@@ -1,4 +1,4 @@
-// pointcast.xyz/offduty/: sixteen paintings, a page for each, and what somebody writes on the back stays in the link
+// pointcast.xyz/offduty/: thirty-two paintings in two rooms, a page for each, and what somebody writes on the back stays in the link
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import test from 'node:test';
@@ -7,11 +7,11 @@ import { PAINTINGS, WORDS } from '../scripts/offduty/paintings.mjs';
 const at = (p) => new URL(`../public/${p}`, import.meta.url), read = (p) => readFile(at(p), 'utf8'), size = async (p) => (await stat(at(p))).size;
 const html = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
-test('sixteen of them, each with a page in English and one in Spanish that say what the painting is', async () => {
-  assert.equal(PAINTINGS.length, 16); assert.equal(new Set(PAINTINGS.map((p) => p.id)).size, 16);
+test('thirty-two of them, each with a page in English and one in Spanish that say what the painting is', async () => {
+  assert.equal(PAINTINGS.length, 32); assert.equal(new Set(PAINTINGS.map((p) => p.id)).size, 32);
   for (const [l, root] of [['en', ''], ['es', 'es/']]) {
-    assert.equal(new Set(PAINTINGS.map((p) => p.line[l])).size, 16, 'no two have the same thing to say');
-    const wall = await read(`${root}offduty/index.html`); assert.equal(wall.match(/<li[ >]/g).length, 16);
+    assert.equal(new Set(PAINTINGS.map((p) => p.line[l])).size, 32, 'no two have the same thing to say');
+    const wall = await read(`${root}offduty/index.html`); assert.equal(wall.match(/<li[ >]/g).length, 32);
     for (const p of PAINTINGS) {
       for (const t of [p.name[l], p.place[l], p.line[l], p.alt[l]]) assert.ok(t.trim(), `${p.id} ${l}`); assert.ok(p.line[l].length <= 76, `${p.id}: ${p.line[l]}`); assert.ok(p.alt[l].length <= 420, p.id);
       assert.ok(wall.includes(`href="/${root}offduty/${p.id}/"`)); assert.ok(wall.includes(html(p.line[l])), p.id);

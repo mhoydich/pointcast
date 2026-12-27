@@ -1,4 +1,4 @@
-/* Off duty: sixteen paintings of the animals who look after these pages, on their own time. pointcast.xyz/offduty/
+/* Off duty: thirty-two paintings of the animals who look after these pages, on their own time. pointcast.xyz/offduty/
  * Painted by ChatGPT's picture engine from descriptions by Claude, December 26, 2026, and CC0. What moves in them is drawn here, on top, and hardly any of it does. */
 (()=>{
 'use strict'
@@ -28,6 +28,19 @@ function breathe(g,im,s,name,x,y,w,h,amount,every){
   let f=(a,b,d,e)=>{let l=q.createLinearGradient(a,b,d,e);l.addColorStop(0,'#0000');l.addColorStop(.16,'#000');l.addColorStop(.84,'#000');l.addColorStop(1,'#0000');q.fillStyle=l;q.fillRect(0,0,1,1)};f(0,0,1,0);f(0,0,0,1.1);cut.set(name+s,c)}
  let a=amount*(.5-.5*cos(t0*2*PI/every));g.drawImage(c,x,y-h*a,w,h*(1+a))
 }
+// a soft-edged piece of the painting that can be moved about. what it's hanging from stays put
+function piece(im,s,name,x,y,w,h,hung){
+ let c=cut.get(name+s)
+ if(!c){c=document.createElement('canvas');c.width=max(1,w*s);c.height=max(1,h*s);let q=c.getContext('2d');q.drawImage(im,x*s,y*s,w*s,h*s,0,0,c.width,c.height);q.globalCompositeOperation='destination-in';q.scale(c.width,c.height)
+  let f=(d,e,from)=>{let l=q.createLinearGradient(0,0,d,e);l.addColorStop(0,from);l.addColorStop(.16,'#000');l.addColorStop(.84,'#000');l.addColorStop(1,'#0000');q.fillStyle=l;q.fillRect(0,0,1,1)};f(1,0,'#0000');f(0,1,hung?'#000':'#0000');cut.set(name+s,c)}
+ return c
+}
+function sway(g,im,s,name,x,y,w,h,amount,every,wave=0){ // still at the top, and further the lower you go
+ let c=piece(im,s,name,x,y,w,h,true),n=max(12,floor(h/5)),a=h/n,k=t0*2*PI/every
+ for(let i=0;i<n;i++){let u=(i+.5)/n,d=amount*u**1.6*(sin(k-u*wave)+.35*sin(k*2.3-u*wave*1.6));g.drawImage(c,0,i*a*s,c.width,a*s,x+d,y+i*a,w,a+.6)}
+}
+const star=(g,x,y,i)=>glow(g,x,y,7,'236,240,255',.7*max(0,sin(t0*(.5+.4*rnd(i))+i*2.1)))
+const dust=(g,n,at,c,big=1.6)=>{for(let i=0;i<n;i++){let [x,y,a]=at(i,(rnd(i)+t0*(.008+.008*rnd(i+4)))%1);if(a>0){g.fillStyle=`rgba(${c},${a*(.55+.45*sin(t0+i*2))})`;g.beginPath();g.arc(x,y,big*(.6+.7*rnd(i+8)),0,7);g.fill()}}}
 let t0=0,parts
 const trail=x=>{let p=[[700,1089],[760,1098],[795,1111],[820,1129],[860,1133],[900,1141],[930,1148]];for(let i=1;i<p.length;i++)if(x<=p[i][0])return near(p[i-1][1],p[i][1],max(0,(x-p[i-1][0])/(p[i][0]-p[i-1][0])));return 1148}
 const LIVE={
@@ -86,10 +99,64 @@ magician(g,im,s,t){glow(g,800,900,330,'255,206,120',.035+.025*sin(t*2.3)*sin(t*.
 dog(g,im,s,t){inside(g,[[190,1100],[1122,1080],[1122,1402],[420,1402],[390,1255],[190,1235]],()=>ripple(g,im,s,384,1090,744,312,1.5,.8,.06));blink(g,t,230.5,1068,4.6,4.2,'#5a4132',9.1,4)},
 goat(g,im,s,t){ // left. or is it right
  if(t%.86<.43)glow(g,176,780,62,'255,168,40',.42);else{g.fillStyle='#4a2305a8';g.fillRect(166,767,20,26)}},
+/* the other shift */
+pelican(g,im,s,t){ // the sea. the menu hasn't changed
+ for(let [a,b] of [[0,29],[49,113]])inside(g,[[a,879],[b,879],[b,938],[a,938]],()=>ripple(g,im,s,a-8,879,b-a+16,59,2.1,1.3,.13,2));blink(g,t,271,1035,6.4,6.2,'#b89c78',5.7,2)},
+spider(g,im,s,t){ // july
+ dust(g,46,(i,u)=>{let v=(rnd(i+20)+u*.3)%1,m=near(86,1010,v),x=near(118,900,v)+(rnd(i+60)-.5)*near(40,430,v)+9*sin(t*.4+i);return [x,near(170,1000,v)+(rnd(i+90)-.5)*near(30,120,v)-20*u,.55*sin(PI*u)]},'255,226,150')
+ sway(g,im,s,'spider',770,540,198,560,5,6.3)},
+hamster(g,im,s,t){ // it's nearly closing time. you can hear it
+ if(t%6<2.5)breathe(g,im,s,'hamster',904,1144,66,60,.03,.36);blink(g,t,929.5,1160,5.2,5.2,'#a07b51',4.9,1)
+ let u=(t+4)%9;if(u<.05||u>.13&&u<.18){g.fillStyle='#0d18102e';g.fillRect(0,0,1122,1402)}},
+plant(g,im,s,t){ // the sun comes out for a second, and one drop runs down the glass
+ let x=near(-600,1750,(t*.035)%1),q=g.createLinearGradient(x-380,0,x+380,0);q.addColorStop(0,'#fff3c400');q.addColorStop(.5,'#fff3c42c');q.addColorStop(1,'#fff3c400');g.fillStyle=q;g.fillRect(0,700,1122,702)
+ for(let [k,X,Y] of [[0,372,240],[1,655,130],[2,905,300]]){let u=(t*.09+rnd(k+3))%1,y=Y+430*(u+.06*sin(u*20));g.strokeStyle=`rgba(238,250,246,${.34*sin(PI*u)})`;g.lineWidth=2;g.lineCap='round';g.beginPath();g.moveTo(X,y-34);g.lineTo(X,y);g.stroke();g.fillStyle=`rgba(244,253,250,${.6*sin(PI*u)})`;g.beginPath();g.ellipse(X,y+2,2.4,3.6,0,0,7);g.fill()}
+ for(let X of [223,287])glow(g,X,1186,17,'255,252,232',.5*max(0,1-Math.abs(x-X)/260))},
+ants(g,im,s,t){ // whatever it is, it's a good bit
+ let f=.5+.5*sin(t*5.1)*sin(t*1.7+1),q=g.createLinearGradient(100,0,1122,0);q.addColorStop(0,`rgba(255,248,226,${.05+.13*f})`);q.addColorStop(1,`rgba(255,248,226,${.02+.05*f})`);g.fillStyle=q;g.beginPath();g.moveTo(104,302);g.lineTo(1122,112);g.lineTo(1122,592);g.lineTo(104,330);g.closePath();g.fill()
+ dust(g,30,(i,u)=>{let v=rnd(i+20),x=near(240,1110,v);return [x+12*sin(t*.3+i),near(316,352,v)+(rnd(i+60)-.5)*near(60,400,v)-26*u,.5*sin(PI*u)]},'255,246,220')
+ for(let [x,y] of [[63,1251],[115,1245],[180,1240],[232,1241],[290,1234],[355,1232],[402,1236],[457,1230],[513,1230]])glow(g,x+6,y,11,'255,240,206',.09+.24*f)},
+otter(g,im,s,t){ // green, and then nothing, and then green
+ let u=t%5,on=u<1.6?sin(PI*u/1.6):0
+ inside(g,[[0,958],[1122,958],[1122,1108],[470,1108],[470,1402],[0,1402]],()=>ripple(g,im,s,-6,958,1134,444,1.7,.9,.09))
+ inside(g,[[470,1262],[1122,1250],[1122,1402],[470,1402]],()=>ripple(g,im,s,464,1250,664,152,2,.9,.09))
+ // while it's out, the water and the sky from right beside it
+ g.globalAlpha=1-on;g.drawImage(piece(im,s,'dark water',596,959,76,150,true),513,959,76,150);g.drawImage(piece(im,s,'dark sky',590,908,34,34),534,910,34,34);g.globalAlpha=1
+ glow(g,551,926,26,'70,240,130',.6*on);breathe(g,im,s,'otter',440,1080,690,184,.013,4.2);blink(g,t,961,1143.5,5.4,4.6,'#56473c',7.3,4)
+ ;[[440,56],[550,86],[746,103],[459,158],[286,220],[931,140],[941,331],[648,393],[100,444],[540,279],[1050,448],[651,501]].forEach(([x,y],i)=>star(g,x,y,i))},
+moles(g,im,s,t){ // a cloud, and then not
+ g.fillStyle=`rgba(58,48,26,${.13*(.5-.5*cos(t*2*PI/13))})`;g.fillRect(0,0,1122,1402);blink(g,t,343.2,1030.6,4.6,4.4,'#4b3c2e',5.3,1);blink(g,t,185.6,1040,4.4,4.2,'#5a472f',8.9,5);glow(g,190,1036,12,'255,246,208',.5*max(0,sin(t*2*PI/13))**6)},
+parrot(g,im,s,t){ // he's at the good part
+ glow(g,690,1090,300,'255,214,140',.05+.02*sin(t*1.7));dust(g,14,(i,u)=>[640+190*rnd(i+20)+8*sin(t*.4+i),1170-110*u,.5*sin(PI*u)],'255,230,170',1.2);blink(g,t,867,1064.5,5,4.6,'#746f36',6.1,3)
+ let u=(t+2)%8.7;if(u<.9)breathe(g,im,s,'parrot',838,1030,86,80,.02,.9)},
+guineapig(g,im,s,t){ // the lights come on one at a time. nobody's told them either
+ let n=floor(t%46/2.9);[[955,568],[973.5,568],[992.5,568],[1011.5,568],[1031,568],[932.5,596],[951.5,596],[970.5,596],[994,596],[1012.5,596],[1031,596]].forEach(([x,y],i)=>{if(i<n){glow(g,x,y,32,'255,196,120',.42);let q=g.createRadialGradient(x-1,y-1,1,x,y,8);q.addColorStop(0,'#fffdf2');q.addColorStop(.6,'#ffefc4');q.addColorStop(1,'#f5cf94');g.fillStyle=q;g.beginPath();g.arc(x,y,7.8,0,7);g.fill()}});if(n>1)glow(g,980,960,420,'255,206,150',.012*min(n,11))
+ if((t+2)%7<3)breathe(g,im,s,'guineapig',268,884,48,44,.035,.34);blink(g,t,281,895.4,4.8,4.8,'#a06d4e',5.2,2)},
+newt(g,im,s,t){ // wing tip, belly, tower
+ inside(g,[[0,1236],[470,1188],[492,1236],[596,1330],[596,1402],[0,1402]],()=>ripple(g,im,s,-6,1186,620,216,1.8,1.6,.07));let u=t%1.5;if(u<.3)glow(g,905,226,34,'255,70,52',.95*sin(PI*u/.3));if((t+.7)%1.5<.12)glow(g,28,192,26,'255,255,255',.95)
+ let v=t%6;if(v<.5)glow(g,326,1042,15,'255,255,240',.9*sin(PI*v/.5));else if(v>3&&v<3.5)glow(g,326,1042,15,'120,255,170',.9*sin(PI*(v-3)/.5));breathe(g,im,s,'newt',756,900,190,140,.006,3.4)},
+dormouse(g,im,s,t){ // not a sound
+ inside(g,[[103,520],[114,520],[119,840],[106,840]],()=>ripple(g,im,s,96,516,30,330,1.6,1.1,.05));dust(g,24,(i,u)=>{let v=rnd(i+20),x=near(270,1110,v);return [x,near(1056,near(690,775,rnd(i+60)),(x-250)/872)-8*u,.75*sin(PI*u)]},'255,255,240',1.5);breathe(g,im,s,'dormouse',112,996,164,60,.05,4.4)},
+socks(g,im,s,t){sway(g,im,s,'socks',224,986,384,196,9,2.9,1.1);ripple(g,im,s,-4,1231,1130,19,1.8,1.2,.4,2)},
+bat(g,im,s,t){ // and the shadow does it too
+ sway(g,im,s,'bat',536,354,246,344,6,4.7,.3);sway(g,im,s,'shadow',716,498,170,300,6,4.7,.3)},
+sheep(g,im,s,t){ // two hundred and eleven. two hundred and twelve
+ blink(g,t,164,1058.5,8.6,8.6,'#5b5a54',11.3,6);blink(g,t,270.5,1058.5,8.6,8.6,'#646966',11.3,6)
+ if(t%2>1){let q=g.createRadialGradient(893.6,1015.4,5,893.6,1015.4,17);q.addColorStop(0,'#2b2a2a');q.addColorStop(1,'#2b2a2a00');g.fillStyle=q;g.fillRect(876,998,35,35)}else glow(g,893.6,1015.4,22,'255,60,44',.4)
+ let u=(t+5)%10;if(u<.06||u>.15&&u<.21){g.fillStyle='#08121a55';g.fillRect(0,0,1122,1402)}},
+pigeon(g,im,s,t){ // he gets it, in the end
+ inside(g,[[480,890],[776,860],[776,900],[892,900],[892,862],[1122,890],[1122,930],[1000,944],[880,946],[640,940]],()=>ripple(g,im,s,470,860,660,90,1.6,2.1,.13,2));g.lineCap='round';for(let i=0;i<10;i++){let v=(rnd(i)+t*(1.6+rnd(i+3)))%1,x=near(826,814,v)+(rnd(i+9)-.5)*7;g.strokeStyle=`rgba(244,247,250,${.3+.4*rnd(i+6)})`;g.lineWidth=1.3;g.beginPath();g.moveTo(x,near(828,896,v));g.lineTo(x-1.4,near(828,896,v)+13);g.stroke()}
+ g.strokeStyle='#eef2f470';for(let i=0;i<2;i++){let v=(t*.8+i/2)%1;g.globalAlpha=1-v;g.beginPath();g.ellipse(816,905,14+34*v,3+7*v,0,0,7);g.stroke()}g.globalAlpha=1
+ if(t%3.9<.16||t%3.9>.3&&t%3.9<.44)g.drawImage(piece(im,s,'peck',288,1128,96,64),289,1131.5,96,64);let v=t%7;if(v<.8)glow(g,near(262,320,v/.8),1122,20,'255,246,190',.8*sin(PI*v/.8))},
+ferry(g,im,s,t){ // and back
+ inside(g,[[0,800],[1536,800],[1536,848],[1240,848],[980,916],[980,1024],[0,1024]],()=>ripple(g,im,s,-6,786,1548,238,2.4,1.1,.12));inside(g,[[980,938],[1420,938],[1420,850],[1536,850],[1536,1024],[980,1024]],()=>ripple(g,im,s,974,850,570,174,2.2,1.1,.12));inside(g,[[1300,752],[1536,752],[1536,792],[1300,792]],()=>ripple(g,im,s,1290,752,252,40,2.4,3.1,.2,2))
+ breathe(g,im,s,'keeping up',990,830,440,112,.02,3.8);blink(g,t,1323.5,869.6,3.6,3.2,'#8a705a',6.9,2);sway(g,im,s,'ferry socks',1180,474,190,66,3.4,2.3,1);sway(g,im,s,'ferry spider',1330,612,100,88,2.6,3.9);sway(g,im,s,'ferry bat',818,533,86,46,1.3,4.3)
+ for(let i=0;i<13;i++){let x=[340,415,489,562,658,737,810,879,936,1016,1090,1140,1196][i];glow(g,x,713,38,'255,208,110',.05+.05*sin(t*(1+rnd(i))+i))}star(g,286,113,1);star(g,1260,144,4)},
 everybody(g,im,s,t){ripple(g,im,s,-4,597,1544,62,2.2,.9,.24,2);inside(g,[[0,655],[1536,655],[1536,700],[0,700]],()=>ripple(g,im,s,-6,655,1548,45,3.2,1.2,.17,2))}
 }
 let film=false,job=null
-const alive=(g,im,k,t)=>{t0=t;let s=im.naturalWidth/(k==='everybody'?1536:1122);g.lineJoin='round';LIVE[k]?.(g,im,s,t);g.globalAlpha=1}
+const WIDE=new Set(['everybody','ferry'])
+const alive=(g,im,k,t)=>{t0=t;let s=im.naturalWidth/(WIDE.has(k)?1536:1122);g.lineJoin='round';LIVE[k]?.(g,im,s,t);g.globalAlpha=1}
 
 /* ---- the one or two paintings on the screen, and only while they are */
 const shown=new Map(),pics=new Map(),began=performance.now()/1e3
@@ -107,7 +174,7 @@ function tick(){
    if(r.bottom<=0||r.top>=innerHeight)continue
   }
   moving=!still.matches
-  let k=c.dataset.live,w=k==='everybody'?1536:1122,h=k==='everybody'?1024:1402,r=c.clientWidth;if(!r)continue
+  let k=c.dataset.live,w=WIDE.has(k)?1536:1122,h=WIDE.has(k)?1024:1402,r=c.clientWidth;if(!r)continue
   let d=min(devicePixelRatio||1,2),n=Math.round(r*d);if(c.width!==n){c.width=n;c.height=Math.round(n*h/w)}
   let g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.scale(c.width/w,c.height/h);alive(g,pic,k,t)
  }
@@ -136,7 +203,7 @@ window.OFFDUTY={draw:(g,im,k,t)=>{
 const me=document.body.dataset.name;if(!me){G.nap(()=>{away=true},()=>{away=false;wake()});return}
 
 /* ---- the back of the painting: the board, the wire, the label, and whatever somebody wrote there in pencil */
-const words=JSON.parse($('#words').textContent),wide=me==='everybody',W=wide?1536:1122,H=wide?1024:1402
+const words=JSON.parse($('#words').textContent),wide=WIDE.has(me),W=wide?1536:1122,H=wide?1024:1402
 function back(g,v){
  g.fillStyle='#bd9668';g.fillRect(0,0,W,H)
  for(let i=0;i<150;i++){let y=rnd(i)*H,a=3+9*rnd(i+3);g.strokeStyle=`rgba(${rnd(i+5)>.5?'82,48,20':'238,206,160'},${.05+.09*rnd(i+1)})`;g.lineWidth=.8+2.4*rnd(i+2);g.beginPath();g.moveTo(-5,y);g.bezierCurveTo(W*.3,y+a,W*.6,y-a,W+5,y+a*.6);g.stroke()}
