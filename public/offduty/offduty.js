@@ -3,8 +3,8 @@
 (()=>{
 'use strict'
 const G=GIFT,$=s=>document.querySelector(s),es=/^es/.test(document.documentElement.lang),still=matchMedia('(prefers-reduced-motion:reduce)'),{sin,cos,PI,min,max,floor}=Math
-const T=es?{turn:'darle la vuelta',front:'ver el cuadro',send:'enviar',write:'escribir atrás',film:'en video',stop:'cancelar',give:'enviar o guardar',none:'esta vez no salió el video. prueba con el enlace.',silent:'video sin sonido',broken:'falta parte del enlace. aquí está el cuadro de todos modos.',there:'hay algo escrito atrás.',one:'mandar uno',for:'para ',from:'de ',on:'con sonido',off:'sin sonido',phone:'para tu teléfono',saved:'mantén el dedo encima del cuadro para guardarlo',rang:'¡sonó!',short:'un poco más corto para que quepa, por favor.',wait:'un momento…'}
-:{turn:'turn it over',front:'turn it back',send:'send it',write:'write on the back',film:'as a video',stop:'cancel',give:'send or save',none:'no video this time. try the link.',silent:'silent video',broken:'part of this link is missing. here’s the painting anyway.',there:'there’s something on the back.',one:'send one',for:'for ',from:'from ',on:'sound on',off:'sound off',phone:'for your phone',saved:'press and hold the painting to keep it',rang:'it rang.',short:'a little shorter, so it fits, please.',wait:'one moment…'}
+const T=es?{turn:'darle la vuelta',front:'ver el cuadro',send:'enviar',write:'escribir atrás',film:'en video',stop:'cancelar',give:'enviar o guardar',none:'esta vez no salió el video. prueba con el enlace.',silent:'video sin sonido',broken:'falta parte del enlace. aquí está el cuadro de todos modos.',there:'hay algo escrito atrás.',one:'mandar uno',for:'para ',from:'de ',on:'con sonido',off:'sin sonido',phone:'para tu teléfono',saved:'elige guardar imagen o mantén el dedo sobre la imagen de arriba.',rang:'¡sonó!',short:'un poco más corto para que quepa, por favor.',wait:'un momento…'}
+:{turn:'turn it over',front:'turn it back',send:'send it',write:'write on the back',film:'as a video',stop:'cancel',give:'send or save',none:'no video this time. try the link.',silent:'silent video',broken:'part of this link is missing. here’s the painting anyway.',there:'there’s something on the back.',one:'send one',for:'for ',from:'from ',on:'sound on',off:'sound off',phone:'for your phone',saved:'choose save image, or press and hold the picture above.',rang:'it rang.',short:'a little shorter, so it fits, please.',wait:'one moment…'}
 
 /* ---- what moves. everything is measured in the painting's own pixels: 1122 by 1402, and 1536 by 1024 for the beach */
 const near=(a,b,t)=>a+(b-a)*t,rnd=n=>{let x=sin(n*127.1+31.7)*43758.5453;return x-floor(x)}
@@ -35,8 +35,10 @@ walrus(g,im,s,t){ // one dryer, still going
  g.save();g.beginPath();g.ellipse(853.6,871.4,62,73,0,0,7);g.clip();g.translate(853.6,871.4);g.scale(.85,1);g.rotate(t*1.9+.3*sin(t*1.9));g.scale(1/.85,1);g.drawImage(im,768*s,786*s,172*s,172*s,-85.6,-85.4,172,172);g.restore()
  glow(g,857,1160,190,'255,186,84',.05+.035*sin(t*1.9));glow(g,853,871,120,'255,190,96',.05+.04*sin(t*1.9+.6));blink(g,t,310.8,889.8,7,5.2,'#62544c',6.7,2)},
 snail(g,im,s,t){ // he crosses one parking space a day, by your clock, and today isn't over
- let d=new Date,day=(d.getHours()*60+d.getMinutes()+d.getSeconds()/60)/1440,x=min(0,-232*(1-day)+(film?t*1.4:0))
- ripple(g,im,s,0,123,1122,24,1.6,1.1,.5,2)
+ let d=film&&job?.clock||new Date
+ let day=(d.getHours()*60+d.getMinutes()+d.getSeconds()/60)/1440
+ let x=min(0,-232*(1-day)+(film?t*1.4:0))
+ if(film||!still.matches)ripple(g,im,s,0,123,1122,24,1.6,1.1,.5,2)
  if(!parts?.complete||!parts.naturalWidth||x>-1)return
  let y=trail(930+x)-1148;g.save();g.beginPath();g.rect(930+x,1050,1122,160);g.clip();g.drawImage(parts,0,95,394,148,725,1056,394,148);g.restore();g.drawImage(parts,0,0,185,95,905+x,1080+y,185,95)},
 stork(g,im,s,t){ // the pool light on the wall, and the pool
@@ -86,31 +88,50 @@ goat(g,im,s,t){ // left. or is it right
  if(t%.86<.43)glow(g,176,780,62,'255,168,40',.42);else{g.fillStyle='#4a2305a8';g.fillRect(166,767,20,26)}},
 everybody(g,im,s,t){ripple(g,im,s,-4,597,1544,62,2.2,.9,.24,2);inside(g,[[0,655],[1536,655],[1536,700],[0,700]],()=>ripple(g,im,s,-6,655,1548,45,3.2,1.2,.17,2))}
 }
-let film=false
+let film=false,job=null
 const alive=(g,im,k,t)=>{t0=t;let s=im.naturalWidth/(k==='everybody'?1536:1122);g.lineJoin='round';LIVE[k]?.(g,im,s,t);g.globalAlpha=1}
 
 /* ---- the one or two paintings on the screen, and only while they are */
 const shown=new Map(),pics=new Map(),began=performance.now()/1e3
 let raf=0,away=false
 function tick(){
- raf=0;if(away||still.matches||!shown.size||document.querySelector('dialog[open]'))return
+ raf=0
+ if(away||!shown.size||G.reading()||$('#frame.over'))return
+ let moving=false
  let t=performance.now()/1e3-began
  for(let c of shown.keys()){
-  let pic=pics.get(c);if(!pic)continue
+  let pic=pics.get(c)
+  if(!pic?.naturalWidth||!pic.complete||still.matches&&c.dataset.live!=='snail')continue
+  if(!window.IntersectionObserver){
+   let r=c.getBoundingClientRect()
+   if(r.bottom<=0||r.top>=innerHeight)continue
+  }
+  moving=!still.matches
   let k=c.dataset.live,w=k==='everybody'?1536:1122,h=k==='everybody'?1024:1402,r=c.clientWidth;if(!r)continue
   let d=min(devicePixelRatio||1,2),n=Math.round(r*d);if(c.width!==n){c.width=n;c.height=Math.round(n*h/w)}
   let g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.scale(c.width/w,c.height/h);alive(g,pic,k,t)
  }
- raf=requestAnimationFrame(tick)
+ if(moving)raf=requestAnimationFrame(tick)
 }
 const wake=()=>{if(!raf)raf=requestAnimationFrame(tick)}
+if(!window.IntersectionObserver)addEventListener('scroll',wake,{passive:true})
+addEventListener('resize',wake)
+if($('canvas[data-live="snail"]'))setInterval(()=>{
+ if(still.matches&&!away)wake()
+},60000)
 document.querySelectorAll('canvas[data-live]').forEach(c=>{let im=c.parentNode.querySelector('img');if(c.dataset.live==='snail'){parts=new Image;parts.onload=wake;parts.src='/offduty/pic/snail-parts.png'}
- if(window.IntersectionObserver)new IntersectionObserver(e=>{let on=e[e.length-1].isIntersecting;if(on)shown.set(c,im);else shown.delete(c);wake()}).observe(c);else shown.set(c,im);
+ if(window.IntersectionObserver)new IntersectionObserver(e=>{let on=e[e.length-1].isIntersecting;if(on)shown.set(c,im)
+else{shown.delete(c);c.width=c.height=1}
+wake()}).observe(c);else shown.set(c,im);
  // an img with a srcset reports a size that isn't its own, so what moves is cut from a plain copy of the same file
  let copy=new Image,again=()=>{let u=im.currentSrc||im.src;if(copy.src!==u){copy.src=u}};copy.onload=()=>{pics.set(c,copy);cut.clear();wake()};if(im.complete&&im.naturalWidth)again();im.addEventListener('load',again)})
 still.onchange=()=>{document.querySelectorAll('canvas[data-live]').forEach(c=>{c.width=c.width});wake()}
 wake()
-window.OFFDUTY={draw:(g,im,k,t)=>{film=true;alive(g,im,k,t);film=false}}
+window.OFFDUTY={draw:(g,im,k,t)=>{
+ let was=film
+ film=true
+ try{alive(g,im,k,t)}finally{film=was}
+}}
 
 const me=document.body.dataset.name;if(!me){G.nap(()=>{away=true},()=>{away=false;wake()});return}
 
@@ -128,32 +149,103 @@ function back(g,v){
  g.fillStyle='#8c3324';g.textBaseline='alphabetic';g.textAlign='left';g.font='500 22px Jost,Futura,system-ui,sans-serif';g.fillText(words.label,32,49);g.textAlign='right';g.fillText(words.no,lw-32,49);g.textAlign='left';g.fillStyle='#2a2420';g.font='italic 50px Georgia,serif';g.fillText(words.name,31,106,lw-62);g.font='400 25px Jost,Futura,system-ui,sans-serif';g.fillText(words.place,32,145,lw-64);g.fillStyle='#6b5c4c';g.font='400 21px Jost,Futura,system-ui,sans-serif';g.fillText('pointcast.xyz/offduty',32,174);g.restore()
  // the pencil
  let [to,by,note]=v||['','',''];g.fillStyle='#2f2a29';g.globalAlpha=.9
- let top=wide?235:350,room=H-(wide?300:330)-top,x=wide?150:118,mw=W-2*x,n=G.letters(note).length,fit=[[62,.46],[54,.46],[46,.46],[40,.46]],rows=[],f=46
- if(note)for(let [z] of fit){rows=G.fold(note,floor(mw/(z*.45)));f=z;if(rows.length*z*1.36<=room-(to?74:0)-(by?74:0))break}
- let rtl=note&&G.way(note)==='rtl';g.direction=rtl?'rtl':'ltr';g.textAlign=rtl?'right':'left';let X=rtl?W-x:x,y=top+(room-rows.length*f*1.36-(to?74:0)-(by?74:0))/2+f
- if(to){g.font='italic 48px Georgia,serif';g.fillText(T.for+'\u2068'+to+'\u2069',X,y,mw);y+=74}
- g.font=`italic ${f}px Georgia,serif`;rows.forEach(r=>{g.fillText(r,X,y,mw);y+=f*1.36})
- if(by){g.font='italic 48px Georgia,serif';g.fillText(T.from+'\u2068'+by+'\u2069',X,y+22,mw)}
+ let top=wide?210:315,x=wide?145:115,mw=W-2*x,room=H-(wide?285:305)-top
+ let rows=[],f=60,labels=(to?70:0)+(by?70:0)
+ let rtl=G.way(note)==='rtl',a=G.letters(note)
+ g.direction=rtl?'rtl':'ltr'
+ g.textAlign=rtl?'right':'left'
+ g.textBaseline='alphabetic'
+ // as many letters on a line as really fit, broken at a space when there is one
+ let fill=wide=>{
+  let rows=[]
+  for(let i=0;i<a.length;){
+   let j=i,space=-1
+   while(j<a.length&&g.measureText(a.slice(i,j+1).join('')).width<=wide){
+    if(a[j]===' ')space=j
+    j++
+   }
+   if(j<a.length&&a[j]!==' '&&space>i)j=space
+   j=max(i+1,j)
+   rows.push(a.slice(i,j).join(''))
+   i=j
+   while(a[i]===' ')i++
+  }
+  return rows
+ }
+ for(;f>=12;f-=2){
+  g.font='italic '+f+'px Georgia,serif'
+  rows=fill(mw)
+  if(rows.length*f*1.36+labels<=room)break
+ }
+ // nobody leaves one word on a line by itself on purpose
+ for(let w=mw;rows.length>1&&w>mw*.5;w-=mw*.03){let r=fill(w);if(r.length>rows.length)break;rows=r}
+ let X=rtl?W-x:x,y=top+(room-rows.length*f*1.36-labels)/2
+ function name(prefix,s){
+  g.save()
+  g.direction='ltr'
+  g.font='italic 48px Georgia,serif'
+  g.fillText(prefix+'\u2068'+s+'\u2069',X,y+49,mw)
+  g.restore()
+  y+=70
+ }
+ if(to)name(T.for,to)
+ for(let r of rows){
+  g.fillText(r,X,y+f,mw)
+  y+=f*1.36
+ }
+ if(by)name(T.from,by)
  g.globalAlpha=1;g.direction='ltr';g.textAlign='left'
 }
 
 /* ---- the page of one painting */
 const img=$('#front img'),B=$('#back canvas'),frame=$('#frame'),turn=$('#turn'),say=$('#say'),info=$('#status'),box=$('#link'),desk=$('#desk'),bad=$('#bad'),clip=$('#film')
-let v=null,over=false,job=null,file=null
-const ok=(s,n)=>typeof s==='string'&&s===s.trim()&&G.letters(s).length<=n&&s.length<=n*20&&!/[\p{Cc}\u2028-\u202e\u2066-\u2069]/u.test(s)&&(!s||/[^\s\p{Cf}\p{M}]/u.test(s))
+let v=null,over=false,file=null,draft=null
+const reverse=$('#back')
+reverse.setAttribute('role','img')
+reverse.setAttribute('aria-label',[words.label,words.no,words.name,words.place].join('. '))
+turn.removeAttribute('aria-pressed')
+let phone
+if(me==='dog'){
+ phone=document.createElement('button')
+ phone.id='payphone'
+ phone.setAttribute('aria-label',es?'hacer sonar el teléfono':'ring the phone')
+ phone.onclick=e=>{
+  e.stopPropagation()
+  ring()
+  $('#line').textContent=T.rang
+ }
+ frame.append(phone)
+}
+const ok=(s,n)=>typeof s==='string'&&s.length<=n*20&&s===s.trim()&&G.letters(s).length<=n&&!/[\ud800-\udfff\p{Cc}\u2028-\u202e\u2066-\u2069]/u.test(s)&&(!s||/[^\s\p{Cf}\p{M}]/u.test(s))
 const valid=x=>Array.isArray(x)&&x.length===3&&ok(x[0],14)&&ok(x[1],14)&&ok(x[2],120)&&!!x.join('')
 function face(){
- frame.classList.toggle('over',over);turn.textContent=over?T.front:T.turn;turn.setAttribute('aria-pressed',over);$('#front').setAttribute('aria-hidden',over);$('#back').setAttribute('aria-hidden',!over)
- say.textContent=over&&v?[v[0]&&T.for+'\u2068'+v[0]+'\u2069',v[2],v[1]&&T.from+'\u2068'+v[1]+'\u2069'].filter(Boolean).join('\n'):v?T.there:''
+ let note=v||draft
+ frame.classList.toggle('over',over)
+ turn.textContent=over?T.front:T.turn
+ $('#front').setAttribute('aria-hidden',over)
+ reverse.setAttribute('aria-hidden',!over)
+ if(phone)phone.hidden=over
+ say.textContent=over&&note?[
+  note[0]&&T.for+'\u2068'+note[0]+'\u2069',
+  note[2],
+  note[1]&&T.from+'\u2068'+note[1]+'\u2069'
+ ].filter(Boolean).join('\n'):v?T.there:''
  if(over)paintBack()
+ else wake()
 }
-function paintBack(){let d=min(devicePixelRatio||1,2),n=Math.round(B.clientWidth*d);if(!n)return;B.width=n;B.height=Math.round(n*H/W);let g=B.getContext('2d');g.scale(n/W,n/W);back(g,v)}
-turn.onclick=()=>{over=!over;face()}
-frame.onclick=e=>{
- if(me==='dog'&&!over){let r=img.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<.17&&y>.62&&y<.85){ring();$('#line').textContent=T.rang;return}}
- if(v||over){over=!over;face()}
+function paintBack(){let d=min(devicePixelRatio||1,2),n=Math.round(B.clientWidth*d);if(!n)return;B.width=n;B.height=Math.round(n*H/W);let g=B.getContext('2d');g.scale(n/W,n/W);back(g,v||draft)}
+turn.onclick=()=>{
+ over=!over
+ face()
+ if(document.activeElement!==turn&&frame.getBoundingClientRect().top<0)
+  frame.scrollIntoView({block:'start'})
 }
+frame.onclick=()=>turn.click()
 function load(){
+ if(desk.open)desk.close()
+ job?.abort()
+ forget()
+ clearLink()
  v=null;over=false;bad.textContent=''
  if(location.hash.length>1){try{let x=G.read();if(!valid(x))throw 0;v=x}catch{bad.textContent=T.broken}}
  document.body.classList.toggle('sent',!!v);$('#write').textContent=v?T.one:T.write;turn.classList.toggle('go',!!v);$('#write').classList.toggle('go',!v);face()
@@ -161,12 +253,35 @@ function load(){
 addEventListener('hashchange',load)
 const forget=()=>{file=null;clip.textContent=T.film}
 $('#write').onclick=()=>{if(v){location.href=(es?'/es':'')+'/offduty/';return}$('#oops').textContent='';desk.showModal()}
-G.fit(desk);$('#close').onclick=()=>desk.close();desk.addEventListener('close',wake)
+G.fit(desk)
+$('#close').onclick=()=>desk.close()
+desk.addEventListener('close',()=>{
+ job?.abort()
+ if(!v){
+  let x=take()
+  draft=valid(x)?x:null
+  if(over)face()
+ }
+ wake()
+})
 const F=['#to','#by','#note'].map($),take=()=>F.map(e=>e.value.trim().replace(/\s+/g,' '))
-F.forEach(e=>e.oninput=forget)
+function clearLink(){
+ $('#sent').replaceChildren()
+ box.hidden=true
+ box.value=''
+ $('#oops').textContent=''
+}
+F.forEach(e=>e.oninput=()=>{
+ job?.abort()
+ forget()
+ clearLink()
+})
 $('#send').onclick=()=>{
  let x=take();if(x.join('')&&!valid(x)){$('#oops').textContent=T.short;return}
- let u=location.origin+(es?'/es':'')+'/offduty/'+me+'/'+(x.join('')?'#'+G.write(x):'');G.send(u,{info:$('#sent'),box})
+ let hash=x.join('')?G.write(x):''
+ if(hash.length>4096){$('#oops').textContent=T.short;return}
+ let u=location.origin+(es?'/es':'')+'/offduty/'+me+'/'+(hash?'#'+hash:'')
+ G.send(u,{info:$('#sent'),box})
 }
 /* ---- twelve seconds of it, and then it's turned over */
 const whole=async()=>{let i=new Image;i.src='/offduty/pic/'+me+'.jpg';await i.decode();return i}
@@ -175,7 +290,10 @@ function frameAt(g,t,x,photo,backing){
  let c=g.canvas,w=c.width,h=c.height;g.setTransform(1,0,0,1,0,0);g.fillStyle=words.wall;g.fillRect(0,0,w,h)
  let note=x.join(''),a=note?ease((t-6.6)/1.1):0,flip=cos(a*PI),z=w/W*(wide?.94:.9)*(1+.05*ease(t/7)*(1-a)),lift=1-.12*sin(a*PI)
  g.save();g.translate(w/2,h*(wide?.46:.5));g.shadowColor='#0009';g.shadowBlur=w*.045;g.shadowOffsetY=w*.02;g.scale(z*max(.004,Math.abs(flip))*lift,z*lift);g.fillStyle='#2b241c';g.fillRect(-W/2-9,-H/2-9,W+18,H+18);g.shadowColor='transparent';g.beginPath();g.rect(-W/2,-H/2,W,H);g.clip();g.translate(-W/2,-H/2)
- if(flip>0){g.drawImage(photo,0,0,W,H);film=true;alive(g,photo,me,t+1.2);film=false}else g.drawImage(backing,0,0,W,H)
+ if(flip>0){
+  g.drawImage(photo,0,0,W,H)
+  window.OFFDUTY.draw(g,photo,me,t+1.2)
+ }else g.drawImage(backing,0,0,W,H)
  g.restore()
 }
 function sound(rate=48000){ // a room, or the weather. it's all made here
@@ -192,35 +310,145 @@ async function share(f){ // the phone's own sheet if it takes files, a download 
 clip.onclick=async()=>{
  if(job){job.abort();return}if(file){share(file);return}
  let x=desk.open?take():v||['','',''];if(x.join('')&&!valid(x)){$('#oops').textContent=T.short;return}
- let w=job=new AbortController,out=$('#sent');out.textContent='';clip.textContent=T.stop+' · 0%'
+ clearLink()
+ let w=job=new AbortController,out=$('#sent')
+ w.clock=new Date
+ $('#send').disabled=true
+ F.forEach(e=>e.readOnly=true)
+ clip.textContent=T.stop+' · 0%'
  try{
   let M=await import('/weightless/movie.js'),size=wide?{width:1080,height:720,fps:30}:{width:864,height:1080,fps:30},s=null;let photo=await whole();await document.fonts?.ready
-  let bk=document.createElement('canvas');bk.width=wide?1152:864;bk.height=Math.round(bk.width*H/W);let g=bk.getContext('2d');g.scale(bk.width/W,bk.width/W);back(g,x)
+  if(me==='snail')await parts.decode()
+  if(w.signal.aborted)return
+  let bk=document.createElement('canvas')
+  bk.width=wide?1152:864
+  bk.height=Math.round(bk.width*H/W)
+  let g=bk.getContext('2d')
+  g.scale(bk.width/W,bk.width/W)
+  back(g,x)
   try{s=audio(sound())}catch{s=null}
   if(!(await M.canFilm({...size,sound:s})).ok)s=null
   if(!s&&!(await M.canFilm({...size,sound:false})).ok)throw 0
   let r=await M.film({...size,seconds,sound:s,signal:w.signal,bitrate:5200000,draw:(c,t)=>frameAt(c,t,x,photo,bk),onProgress:p=>clip.textContent=T.stop+' · '+Math.round(p*100)+'%'})
   if(!w.signal.aborted){file=new File([r.blob],'off-duty-'+me+'.mp4',{type:'video/mp4'});if(!s)out.textContent=T.silent}
  }catch{if(!w.signal.aborted)out.textContent=T.none}
- finally{job=null;clip.textContent=file?T.give:T.film;wake()}
+ finally{
+  job=null
+  $('#send').disabled=false
+  F.forEach(e=>e.readOnly=false)
+  clip.textContent=file?T.give:T.film
+  wake()
+ }
 }
 function audio(a){let C=window.OfflineAudioContext||window.webkitOfflineAudioContext,c=new C(2,a.length,48000),b=c.createBuffer(2,a.length,48000),d=b.getChannelData(1);b.getChannelData(0).set(a);for(let i=0;i<a.length;i++)d[i]=a[max(0,i-310)]*.96;return b}
 /* ---- on the wall of a phone */
 $('#keep').onclick=async()=>{
- let b=$('#keep'),was=b.textContent;b.textContent=T.wait
+ let b=$('#keep'),was=b.textContent
+ b.textContent=T.wait
+ b.disabled=true
+ info.replaceChildren()
  try{
   let photo=await whole(),c=document.createElement('canvas'),w=c.width=1290,h=c.height=2796,g=c.getContext('2d'),q=g.createRadialGradient(w*.5,h*.6,100,w*.5,h*.6,1700);q.addColorStop(0,words.wall);q.addColorStop(1,words.dim);g.fillStyle=q;g.fillRect(0,0,w,h)
   let pw=wide?1170:1010,ph=pw*H/W,x=(w-pw)/2,y=h*.585-ph/2;g.shadowColor='#000b';g.shadowBlur=70;g.shadowOffsetY=34;g.fillStyle='#2b241c';g.fillRect(x-11,y-11,pw+22,ph+22);g.shadowColor='transparent';g.drawImage(photo,x,y,pw,ph)
-  let f=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));if(!f)throw 0;await share(new File([f],'off-duty-'+me+'.jpg',{type:'image/jpeg'}))
- }catch{info.textContent=T.saved}
- b.textContent=was
+  let f=await new Promise(r=>c.toBlob(r,'image/jpeg',.9))
+  if(!f)throw 0
+  let jpg=new File([f],'off-duty-'+me+'.jpg',{type:'image/jpeg'})
+  let pic=new Image,save=document.createElement('button'),done=document.createElement('button')
+  pic.alt=img.alt
+  let reader=new FileReader()
+  reader.onload=()=>pic.src=reader.result
+  reader.onerror=()=>pic.src=c.toDataURL('image/jpeg',.9)
+  reader.readAsDataURL(jpg)
+  pic.style.cssText='display:block;width:min(100%,220px);margin:10px auto;-webkit-touch-callout:default'
+  save.textContent=T.give
+  save.onclick=()=>share(jpg)
+  done.textContent=es?'cerrar':'close'
+  done.onclick=()=>{info.replaceChildren();b.focus()}
+  info.append(save,' ',done,pic,T.saved)
+  requestAnimationFrame(()=>{
+   save.focus()
+   save.scrollIntoView({block:'center'})
+  })
+ }catch{
+  info.textContent=es?'no se pudo preparar el fondo. inténtalo otra vez.':'couldn’t make the wallpaper. please try again.'
+ }finally{
+  b.disabled=false
+  b.textContent=was
+ }
 }
 /* ---- it can be heard, if somebody asks */
-let ac,src
-const hear=$('#hear');function hush(){try{src?.stop()}catch{}src=null;G.close(ac);ac=null;hear.setAttribute('aria-pressed','false');hear.textContent=T.on}
-hear.onclick=()=>{if(ac){G.loud(false);hush();return}try{G.loud(true);ac=new(window.AudioContext||webkitAudioContext);let a=sound(ac.sampleRate),n=a.length,x=floor(ac.sampleRate*.8),b=ac.createBuffer(1,n-x,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n-x;i++)d[i]=a[i+floor(x/2)];src=ac.createBufferSource();src.buffer=b;src.loop=true;let g=ac.createGain();g.gain.value=1.6;src.connect(g).connect(ac.destination);src.start();ac.resume?.();hear.setAttribute('aria-pressed','true');hear.textContent=T.off}catch{hush()}}
-function ring(){try{G.loud(true);let c=new(window.AudioContext||webkitAudioContext),n=c.currentTime;for(let k=0;k<2;k++)for(let i=0;i<22;i++){let o=c.createOscillator(),g=c.createGain();o.frequency.value=i%2?1240:1480;o.type='triangle';g.gain.value=.05;o.connect(g).connect(c.destination);o.start(n+k*1.9+i*.045);o.stop(n+k*1.9+i*.045+.04)}setTimeout(()=>G.close(c),4500)}catch{}}
-G.nap(()=>{away=true;job?.abort();if(ac)hush()},()=>{away=false;wake();if(over)paintBack()})
+let ac,src,bell
+const hear=$('#hear')
+hear.removeAttribute('aria-pressed')
+function endRing(){
+ G.close(bell)
+ bell=null
+ if(!ac)G.loud(false)
+}
+function hush(){
+ try{src?.stop()}catch{}
+ src=null
+ G.close(ac)
+ ac=null
+ endRing()
+ hear.textContent=T.on
+}
+function retry(){
+ hush()
+ hear.textContent=es?'reintentar':'retry sound'
+}
+hear.onclick=()=>{
+ if(ac||bell){hush();return}
+ try{
+  G.loud(true)
+  let ctx=ac=new(window.AudioContext||window.webkitAudioContext)
+  let a=sound(ctx.sampleRate),n=a.length,x=floor(ctx.sampleRate*.8)
+  let b=ctx.createBuffer(1,n-x,ctx.sampleRate),d=b.getChannelData(0)
+  for(let i=0;i<n-x;i++)d[i]=a[i+floor(x/2)]
+  src=ctx.createBufferSource()
+  src.buffer=b
+  src.loop=true
+  let g=ctx.createGain()
+  g.gain.value=1.6
+  src.connect(g).connect(ctx.destination)
+  src.start()
+  let check=()=>{
+   if(ac!==ctx)return
+   if(ctx.state==='running')hear.textContent=T.off
+   else retry()
+  }
+  ctx.resume().then(check,check)
+  setTimeout(check,1000)
+ }catch{retry()}
+}
+function ring(){
+ if(bell||away)return
+ try{
+  G.loud(true)
+  let c=bell=new(window.AudioContext||window.webkitAudioContext),n=c.currentTime
+  let finish=()=>{
+   if(c!==bell)return
+   endRing()
+   if(!ac)hear.textContent=T.on
+  }
+  c.resume().catch(finish)
+  hear.textContent=T.off
+  for(let k=0;k<2;k++)for(let i=0;i<22;i++){
+   let o=c.createOscillator(),g=c.createGain()
+   o.frequency.value=i%2?1240:1480
+   o.type='triangle'
+   g.gain.value=.05
+   o.connect(g).connect(c.destination)
+   o.start(n+k*1.9+i*.045)
+   o.stop(n+k*1.9+i*.045+.04)
+  }
+  setTimeout(finish,4500)
+ }catch{
+  endRing()
+  if(!ac)hear.textContent=T.on
+ }
+}
+G.nap(()=>{away=true;job?.abort();hush()},()=>{away=false;wake();if(over)paintBack()})
 addEventListener('resize',()=>{if(over)paintBack()})
 load();document.fonts?.load('500 22px Jost').then(()=>{if(over)paintBack()})
 window.OFFDUTY.film=(g,t,x,photo,b)=>frameAt(g,t,x||['','',''],photo,b);window.OFFDUTY.back=back;window.OFFDUTY.seconds=seconds

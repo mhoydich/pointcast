@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PAINTINGS as P, WORDS } from './paintings.mjs';
 const OUT = new URL('../../public/', import.meta.url), S = 'https://pointcast.xyz';
+for (const p of P) for (const l of ['en', 'es']) p.place[l] = p.place[l].replace(/(\d) ([ap])\.( ?)m\./, (m, d, x, s) => `${d}\u00a0${x}.${s && '\u00a0'}m.`); // the time stays in one piece
 const e = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const spanish = new Set(['forehead', 'late', 'when', 'weatherman', 'auction', 'bracket', 'suitcase', 'karaoke', 'potluck', 'nengajo', 'sitter', 'resolved', 'trick', 'dog', 'napkin']);
 const head = (w, path, title, desc, card, alt) => `<!doctype html>
@@ -54,7 +55,7 @@ ${P.map((p) => `<li${p.id === 'everybody' ? ' class="wide"' : ''}><a href="${at}
   P.forEach((p, i) => {
     const prev = P[(i + 15) % 16], next = P[(i + 1) % 16], words = { name: p.name[l], place: p.place[l], no: w.no(i + 1), label: w.label, wall: p.wall, dim: p.dim, paint: p.paint, sound: p.sound };
     put(`offduty/${p.id}/`, head(w, `offduty/${p.id}/`, `${p.name[l]} · ${w.title}`, `${p.place[l]}${/\.$/.test(p.place[l]) ? '' : '.'} ${p.line[l]}`, `offduty/${p.id}/card.jpg`, p.alt[l]) + `<body data-name="${p.id}">
-<header><a id="home" href="/hi/">pointcast</a><a id="all" href="${at}/offduty/">${e(w.title)}</a><button id="hear" aria-pressed="false">${e(w.on)}</button></header>
+<header><a id="home" href="/hi/">pointcast</a><a id="all" href="${at}/offduty/">${e(w.title)}</a><button id="hear">${e(w.on)}</button></header>
 <main id="one"${p.id === 'everybody' ? ' class="wide"' : ''}>
 <div id="frame"><div id="turner"><div id="front">${live(p, w, true)}</div><div id="back" aria-hidden="true"><canvas></canvas></div></div></div>
 <section>
@@ -63,7 +64,7 @@ ${P.map((p) => `<li${p.id === 'everybody' ? ' class="wide"' : ''}><a href="${at}
 <h1>${e(p.name[l])}</h1>
 <p id="place">${e(p.place[l])}</p>
 <p id="line" aria-live="polite">${e(p.line[l])}</p>
-<div class="row"><button id="write" class="go">${e(w.write)}</button><button id="turn" aria-pressed="false">${e(w.turn)}</button><button id="keep">${e(w.keep)}</button></div>
+<div class="row"><button id="write" class="go">${e(w.write)}</button><button id="turn">${e(w.turn)}</button><button id="keep">${e(w.keep)}</button></div>
 <p id="status" role="status"></p>
 ${p.job ? `<p id="job"><a href="${at && spanish.has(p.job) ? '/es' : ''}/${p.job}/">${e(w.work(p.name[l]))}</a></p>` : `<p id="job"><a href="${at}/newyear/">${e(l === 'en' ? 'the new year page' : 'la página de año nuevo')}</a></p>`}
 </section>

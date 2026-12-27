@@ -15,7 +15,9 @@ if (box) { box.oninput = name; box.onkeydown = (e) => { if (e.key === 'Enter' &&
 /* The parts with dots under them can be written over, right where they stand. */
 for (const e of $$('.mine')) {
   const was = e.textContent; e.contentEditable = 'true'; e.spellcheck = false; e.setAttribute('role', 'textbox'); e.setAttribute('aria-label', was); e.enterKeyHint = 'done';
-  e.onfocus = () => { const r = document.createRange(); r.selectNodeContents(e); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  // the first tap picks up the whole example, and Safari puts its caret down after that, so it's asked again on the click
+  let fresh; const whole = () => { const r = document.createRange(); r.selectNodeContents(e); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  e.onfocus = () => { fresh = true; whole(); }; e.onclick = () => { if (fresh) { whole(); setTimeout(whole, 40); } fresh = false; };
   e.onkeydown = (k) => { if (k.key === 'Enter' && !k.isComposing) { k.preventDefault(); e.blur(); } };
   e.onpaste = (k) => { k.preventDefault(); document.execCommand('insertText', false, (k.clipboardData?.getData('text/plain') ?? '').replace(/\s+/g, ' ').slice(0, 80)); };
   e.onblur = () => { const s = e.textContent.replace(/\s+/g, ' ').trim(); e.textContent = s || was; };
@@ -45,9 +47,11 @@ for (const li of $$('.lines li')) {
 /* The front page: what happened? It looks through the titles and the ways people have of asking. */
 const q = $('#q'); if (!q) return;
 const clean = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/['’]/g, '').replace(/[^\p{L}\d]+/gu, ' ').trim(), notice = $('#notice'), es = document.documentElement.lang === 'es';
-const SKIP = new Set('a an the to of and or in on at is it its im i my me you your we our for with that this what whats how do does did say said tell text send message someone somebody who when has have had was were be been just not dont cant so if about from he she they them his her their friend friends un una el la los las lo le les de del y o en es se me mi mis tu tus su sus que como para por con cuando al ha han he hay ya no digo decir decirle mensaje mandar escribir alguien amiga amigo quien'.split(' '));
-const items = $$('#moments li').map((li) => ({ li, id: $('a', li).pathname.split('/').at(-2), hay: ` ${clean(`${$('a', li).textContent} ${li.closest('section').querySelector('h2').textContent}`)} `, more: ` ${clean(li.dataset.find)} ` }));
-const near = (a, b) => { if (Math.abs(a.length - b.length) > 1 || a.length < 5) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; } else { if (++d > 1) return false; if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; } } } return d + (a.length - i) + (b.length - j) <= 1; };
+const SKIP = new Set('a an the to of and or in on at is it its im i my me you your we our for with that this what whats how do does did say said tell text send message someone somebody who when has have had was were be been just not dont cant so if about from he she they them his her their friend friends un una el la los las lo le les de del y o en es se me mi mis tu tus su sus que como para por con cuando al ha han he hay ya no digo decir decirle mensaje mandar escribir alguien amiga amigo quien getting got gets get going gone really very quiero esta estan este muy'.split(' '));
+const items = $$('#moments li').map((li) => ({ a: $('a', li), id: $('a', li).pathname.split('/').at(-2), hay: clean(`${$('a', li).textContent} ${li.closest('section').querySelector('h2').textContent}`).split(' '), more: clean(li.dataset.find).split(' ') })), found = $('#found'), moments = $('#moments');
+/* the same word, or the start of it, or one slip of the thumb away */
+const same = (w, x) => w === x || Math.min(w.length, x.length) > 3 && Math.abs(w.length - x.length) < 4 && (x.startsWith(w) || w.startsWith(x));
+const slip = (a, b) => { if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const [x, y] = [a.slice(i), b.slice(i)]; return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2); };
 let heard, waiting, plain, loaded;
 /* If somebody types that they, or somebody they love, may not be safe, the numbers come first. The two files that listen for it are the front door's, and they run right here on the phone. */
 const load = () => { if (loaded) return; loaded = true; for (const x of ['care', 'hear']) { const s = document.createElement('script'); s.src = `/hi/${x}.js`; s.async = false; s.onload = () => { listen(); show(); }; document.body.append(s); } };
@@ -68,20 +72,19 @@ function show() {
   if (!/\S/.test(q.value)) heard = plain = null;
   if (heard && (!r || r.after && !heard.after)) r = heard;
   numbers(r);
-  const words = clean(q.value).split(' ').filter((w) => w.length > 1 && !SKIP.has(w)), all = clean(q.value).split(' ').filter(Boolean), use = words.length ? words : all.filter((w) => w.length > 2);
-  let best = 0;
-  for (const it of items) {
-    it.n = 0;
-    if (r && !r.after) it.n = it.id === 'low' || it.id === 'not-okay' ? 1 : 0;
-    else for (const w of use) it.n += it.hay.includes(` ${w}`) ? 3 : it.more.includes(` ${w}`) ? 2 : `${it.hay}${it.more}`.split(' ').some((x) => near(w, x)) ? 1.5 : 0;
-    best = Math.max(best, it.n);
+  const all = clean(q.value).split(' ').filter(Boolean), some = all.filter((w) => w.length > 1 && !SKIP.has(w)), use = some.length ? some : all.filter((w) => w.length > 2), score = new Map(items.map((it) => [it.id, 0]));
+  for (const w of new Set(use)) {
+    const hits = items.map((it) => (it.hay.some((x) => same(w, x)) ? 3 : it.more.some((x) => same(w, x)) ? 2 : it.hay.some((x) => slip(w, x)) || it.more.some((x) => slip(w, x)) ? 1 : 0)), rare = Math.log(1 + items.length / hits.filter(Boolean).length);
+    hits.forEach((n, i) => { if (n) score.set(items[i].id, score.get(items[i].id) + n * rare); });
   }
-  const any = use.length > 0 || r;
-  for (const it of items) it.li.hidden = !!any && (best ? it.n < Math.max(1.5, best * .6) && !(r && !r.after && it.n) : true);
-  for (const s of $$('#moments section')) s.hidden = !$$('li', s).some((x) => !x.hidden);
-  $('#none').hidden = !any || best > 0;
+  const best = Math.max(...score.values()), lost = /\b(killed (him|her|them)sel|took (his|her|their) own|suicid|se quit[oó] la vida|se mat[oó]\b)/i.test(q.value);
+  let list = items.filter((it) => score.get(it.id) > 0 && score.get(it.id) >= best * .5).sort((a, b) => score.get(b.id) - score.get(a.id)).slice(0, 7);
+  const first = [...(lost ? ['died'] : []), ...(r && !r.after ? ['low', 'not-okay'] : [])];
+  if (first.length) list = [...first.map((id) => items.find((it) => it.id === id)), ...(r && !r.after ? [] : list.filter((it) => !first.includes(it.id)))].slice(0, 7);
+  const any = use.length > 0 || !!r; moments.hidden = any; found.hidden = !any || !list.length; $('#none').hidden = !any || list.length > 0;
+  found.replaceChildren(...list.map((it) => { const li = document.createElement('li'); li.append(it.a.cloneNode(true)); return li; }));
 }
-q.oninput = (e) => { load(); clearTimeout(waiting); if (!q.value.trim()) heard = null; waiting = setTimeout(() => { listen(); show(); const n = items.filter((i) => !i.li.hidden).length; if (q.value.trim() && !notice.dataset.mode) tell(n ? items.filter((i) => !i.li.hidden).slice(0, 3).map((i) => $('a', i.li).textContent).join('. ') : $('#none').textContent); }, 600); if (!e.isComposing) show(); };
+q.oninput = (e) => { load(); clearTimeout(waiting); if (!q.value.trim()) heard = null; waiting = setTimeout(() => { listen(); show(); if (q.value.trim() && !notice.dataset.mode) tell($$('a', found).slice(0, 3).map((a) => a.textContent).join('. ') || $('#none').textContent); }, 600); if (!e.isComposing) show(); };
 q.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { load(); listen(); show(); q.blur(); } };
 onpagehide = () => { q.value = ''; heard = plain = null; clearTimeout(waiting); };
 if (q.value) { load(); listen(); show(); }

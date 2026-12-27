@@ -1,8 +1,8 @@
 /* Makes pointcast.xyz/say/ and pointcast.xyz/es/say/ from en.txt and es.txt: node scripts/say/build.mjs
  * One page for each moment, with the words in the page itself, so they're there without a script, for a screen reader, a search engine or an assistant.
  * The pictures for the links are made by scripts/say/pictures.py. */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { GROUPS, NAME, WORDS, HELP } from './pages.mjs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { ALSO, GROUPS, NAME, WORDS, HELP } from './pages.mjs';
 
 const root = new URL('../../', import.meta.url), read = (p) => readFileSync(new URL(p, root), 'utf8'), site = 'https://pointcast.xyz';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -34,7 +34,7 @@ const door = read('public/hi/index.html'), notice = (door.match(/<template id="(
 const gift = (id, lang) => {
   const m = door.match(new RegExp(`<a href="/${id}/"><img src="(/hi/s/${id}\\.jpg)"[^>]*><div lang="en"><b>(.*?)</b><span>(.*?)</span></div><div lang="es"><b>(.*?)</b><span>(.*?)</span></div></a>`));
   if (!m) throw new Error(`the front door has no ${id}`);
-  return `<li><a href="${lang === 'es' ? '/es' : ''}/${id}/"><img src="${m[1]}" width="330" height="330" alt="" loading="lazy" decoding="async"><b>${lang === 'es' ? m[4] : m[2]}</b><span>${lang === 'es' ? m[5] : m[3]}</span></a></li>`;
+  return `<li><a href="${lang === 'es' && existsSync(new URL(`public/es/${id}/`, root)) ? '/es' : ''}/${id}/"><img src="${m[1]}" width="330" height="330" alt="" loading="lazy" decoding="async"><b>${lang === 'es' ? m[4] : m[2]}</b><span>${lang === 'es' ? m[5] : m[3]}</span></a></li>`;
 };
 
 const base = (lang) => (lang === 'es' ? '/es/say/' : '/say/');
@@ -117,9 +117,10 @@ ${near.map((x) => `<li><a href="${base(lang)}${x}/">${esc(P[x].title)}</a></li>`
 <label class="find" hidden>${esc(W.find)}<input id="q" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" maxlength="140" dir="auto"></label>
 <div id="notice" tabindex="-1" role="status" aria-atomic="true"></div>
 <p id="none" hidden>${esc(W.none)}</p>
+<ul id="found" hidden></ul>
 <div id="moments">
 ${GROUPS.map(([id, name, slugs]) => `<section class="${id}"><h2>${esc(name[lang])}</h2><ul>
-${slugs.map((s) => `<li data-find="${esc([s.replace(/-/g, ' '), ...P[s].find].join(' | '))}"><a href="${base(lang)}${s}/">${esc(P[s].title)}</a></li>`).join('\n')}
+${slugs.map((s) => `<li data-find="${esc([s.replace(/-/g, ' '), ...P[s].find, ALSO[s].replace(/\+/g, ' ')].join(' | '))}"><a href="${base(lang)}${s}/">${esc(P[s].title)}</a></li>`).join('\n')}
 </ul></section>`).join('\n')}
 </div>
 ${notice}` }));
