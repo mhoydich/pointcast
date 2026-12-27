@@ -183,6 +183,15 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     return Response.redirect(target.toString(), 301);
   }
 
+  // pointcast.pages.dev is this same site at its build address. On December 27,
+  // 2026 search engines were listing that copy, with pages from the spring, and
+  // not pointcast.xyz. Pages go to the real address. Files, feeds and /api stay
+  // where they are for anything that still asks for them there, and previews
+  // (<hash>.pointcast.pages.dev) are left alone.
+  if (url.hostname === 'pointcast.pages.dev' && (isGet || request.method === 'HEAD') && !looksLikeAsset && !isApiRoute) {
+    return Response.redirect(new URL(url.pathname + url.search, 'https://pointcast.xyz').toString(), 301);
+  }
+
   // shop.pointcast.xyz — the PointCast Shop front (src/pages/shop/front.astro).
   // Root and the bot doors are served in place; static assets and APIs pass
   // through; every other page 301s to the same path on the apex.

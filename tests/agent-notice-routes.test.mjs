@@ -65,9 +65,17 @@ test('exact slash noticeboard/spec routes return next response without account p
  }
 });
 test('host canonical redirects retain priority over noticeboard quiet routes',async()=>{
- for(const [host,path,target] of [['www.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['shop.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['catan.pointcast.xyz','/agents/spec/','https://pointcast.xyz/agents/spec/?topic=art']]){
+ for(const [host,path,target] of [['www.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['pointcast.pages.dev','/agents/','https://pointcast.xyz/agents/?topic=art'],['shop.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['catan.pointcast.xyz','/agents/spec/','https://pointcast.xyz/agents/spec/?topic=art']]){
   const {result}=await request('https://'+host+path+'?topic=art');assert.equal(result.status,301);assert.equal(result.headers.get('location'),target);assert.equal(state.next,0);noSideEffects();
  }
+});
+test('the build address sends its pages to pointcast.xyz, and keeps files, feeds, /api, posts and previews where they are',async()=>{
+ for(const path of ['/','/court/','/drum'])for(const method of ['GET','HEAD']){
+  const {result}=await request('https://pointcast.pages.dev'+path,method);assert.equal(result.status,301);assert.equal(result.headers.get('location'),'https://pointcast.xyz'+path);assert.equal(state.next,0);noSideEffects();
+ }
+ for(const path of ['/blocks.json','/feed.xml','/llms.txt','/api/presence']){const {result}=await request('https://pointcast.pages.dev'+path);assert.equal(result.status,200,path)}
+ const post=await request('https://pointcast.pages.dev/court/','POST');assert.equal(post.result.status,200);
+ const preview=await request('https://d5bf6a31.pointcast.pages.dev/court/');assert.equal(preview.result.status,200);
 });
 test('existing shop and catan front doors retain their asset dispatch',async()=>{
  for(const host of ['shop.pointcast.xyz','catan.pointcast.xyz']){const {result,response}=await request('https://'+host+'/');assert.equal(result,response);assert.equal(state.assets,1);assert.equal(state.next,0);noSideEffects()}
