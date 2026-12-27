@@ -4,10 +4,11 @@
 //   node scripts/pack-dist.mjs dist                       pack a finished build, in place
 //   node scripts/pack-dist.mjs --live https://pointcast.xyz   after the deploy, fetch two files from every pack
 //
-// Cloudflare Pages takes at most 20,000 files in one deployment. This does two things to the build:
+// Cloudflare Pages takes at most 20,000 files in one deployment. This does three things to the build:
 //
 //   1. A stylesheet that only one page uses moves into that page. Same bytes, one request less.
-//   2. The sets in src/lib/packs.mjs move into /_pack, a few files each. Every address keeps working.
+//   2. The little pages people send each other (/hi/) carry their own stylesheet and script instead of loading them.
+//   3. The sets in src/lib/packs.mjs move into /_pack, a few files each. Every address keeps working.
 //
 // Each set is checked before its files are removed: if anything is odd, that set stays as it was, with a warning. A build
 // that was never packed works too, so a failure here must not stop a deploy. How to add a set: docs/PACKS.md.
@@ -92,7 +93,53 @@ export function inlineOnePageStyles(dist) {
   return { moved, kept: sheets.size - moved };
 }
 
-// ---- 2. packs -------------------------------------------------------------------------------------------------------
+// ---- 2. the little pages people send each other ----------------------------------------------------------------------
+
+const PRESENT = /<script src="\/(?:hi|es)\/gift\.js"><\/script>/;
+const FOLDS = /<link rel="stylesheet" href="\/([a-z]+(?:\/[a-z0-9-]+)*\.css)">|<script src="\/([a-z]+(?:\/[a-z0-9-]+)*\.js)"><\/script>/g;
+
+/** Why a stylesheet or a script has to stay a file of its own, or '' when it can move into a page. */
+export function staysAFile(name, text) {
+  if (name.endsWith('.css')) return /url\(\s*["']?(?!["'\/#\s]|data:|https?:)/i.test(text) || /<\/style|<!--|@import/i.test(text) ? 'it reads files beside it' : '';
+  // A script that asks for its own address, or starts a worker from it, needs one.
+  if (/\bcurrentScript\b|\bserviceWorker\b|\bimportScripts\b|\bimport\.meta\b/.test(text) || text.includes(name.split('/').pop())) return 'it uses its own address';
+  if (/\bimport\(\s*["'`](?!\/|https?:)/.test(text) || /\b(?:Worker|addModule)\(\s*["'`](?!\/|https?:|data:|blob:)/.test(text)) return 'it loads files beside it';
+  return /<\/script|<!--/i.test(text) ? 'it would end the tag around it' : '';
+}
+
+/**
+ * Each present is a few pages: the one you make it on and the one that arrives, in English and in Spanish. All of them share
+ * one stylesheet, each language shares one script, and nothing outside the present loads them (tests/packs.test.mjs checks
+ * that). So they move into the pages, and whoever opens a present waits for two files less.
+ */
+export function foldPresents(dist) {
+  const guarded = guardedFolders(dist), texts = new Map(), users = new Map(), keep = new Set();
+  const read = (name) => fs.readFileSync(path.join(dist, name), 'utf8');
+  const rooms = fs.readdirSync(dist, { withFileTypes: true }).filter((d) => d.isDirectory() && /^[a-z]+$/.test(d.name)).map((d) => d.name)
+    .filter((room) => fs.existsSync(path.join(dist, room, 'index.html')) && PRESENT.test(read(`${room}/index.html`)));
+  for (const room of rooms) for (const at of [`${room}/`, `es/${room}/`]) {
+    for (const name of filesUnder(path.join(dist, at))) if (/\.(?:html|js|css|json)$/.test(name)) texts.set(at + name, { room, text: read(at + name) });
+  }
+  for (const [where, { room, text }] of texts) {
+    const page = where.endsWith('.html') && !/http-equiv\s*=\s*["']?content-security-policy/i.test(text) && !guarded.some((prefix) => `/${where}`.startsWith(prefix));
+    const rest = page ? text.replace(FOLDS, (tag, css, js) => { const name = css ?? js; users.set(name, new Set([...(users.get(name) ?? []), where])); return ''; }) : text;
+    // A file that anything names in another way stays: a worker, a list, a page with rules of its own, another present.
+    for (const [, folder = room, name] of rest.matchAll(/(?:\b([a-z]+)\/)?([a-z0-9-]+\.(?:css|js))\b/g)) keep.add(`${folder}/${name}`).add(`es/${folder}/${name}`);
+  }
+  const folded = new Map();
+  for (const [name, by] of users) {
+    const own = texts.get(name);
+    if (!own || keep.has(name) || by.size > 6 || [...by].some((page) => texts.get(page).room !== own.room)) continue;
+    const text = own.text.replace(/^\uFEFF/, '').trim();
+    if (!staysAFile(name, text)) folded.set(name, name.endsWith('.css') ? `<style>${text.replace(/^@charset [^;]+;/, '')}</style>` : `<script>${text}</script>`);
+  }
+  const pages = new Set([...folded.keys()].flatMap((name) => [...users.get(name)]));
+  for (const page of pages) fs.writeFileSync(path.join(dist, page), texts.get(page).text.replace(FOLDS, (tag, css, js) => folded.get(css ?? js) ?? tag));
+  for (const name of folded.keys()) fs.rmSync(path.join(dist, name));
+  return { moved: folded.size, pages: pages.size };
+}
+
+// ---- 3. packs -------------------------------------------------------------------------------------------------------
 
 /** Packs one set in place. Returns what it did, or { skipped } and leaves the files alone. */
 export function packOne(dist, set, rules) {
@@ -139,6 +186,9 @@ export function packOne(dist, set, rules) {
 export function packDist(dist) {
   const styles = inlineOnePageStyles(dist);
   console.log(`stylesheets: ${styles.moved} moved into the one page that uses them, ${styles.kept} left as files`);
+  let presents = { moved: 0, pages: 0 };
+  try { presents = foldPresents(dist); } catch (error) { warn(`the little pages left as they were: ${error.message}.`); }
+  console.log(`little pages: ${presents.moved} stylesheets and scripts moved into the ${presents.pages} pages that use them`);
   const file = path.join(dist, '_redirects');
   const rules = rulesIn(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''), index = {};
   let before = 0, after = 0;
@@ -150,8 +200,8 @@ export function packDist(dist) {
     console.log(`${set}: ${result.files} files in ${result.shards}`);
   }
   if (after) fs.writeFileSync(path.join(dist, '_pack/index.json'), JSON.stringify(index));
-  console.log(`${styles.moved + before - after} fewer files in the upload`);
-  return { styles, index };
+  console.log(`${styles.moved + presents.moved + before - after} fewer files in the upload`);
+  return { styles, presents, index };
 }
 
 // ---- after the deploy -----------------------------------------------------------------------------------------------

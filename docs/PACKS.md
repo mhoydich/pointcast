@@ -7,7 +7,8 @@ So every deploy packs the finished build just before it uploads it (`scripts/pac
 ## What it does
 
 1. **Stylesheets.** Astro writes one stylesheet per page. If only one page uses it, it moves into that page. Same bytes, one request less.
-2. **Packs.** The sets listed in `src/lib/packs.mjs` go into `/_pack`, a few files each, and every file keeps its address.
+2. **Presents.** The little pages people send each other (`/hi/`, the ones that load `/hi/gift.js`) each have a stylesheet and a script of their own, shared by two to six pages. Those move into the pages, so opening a present takes two requests less. Keep writing them as files in `public/`. A file stays a file when it needs an address: a script that starts a worker from itself, or anything another page loads.
+3. **Packs.** The sets listed in `src/lib/packs.mjs` go into `/_pack`, a few files each, and every file keeps its address.
    - **Pictures:** a line in the deployed `_redirects` sends the old address to `/api/pack/{set}/{version}/{file}/pic`, and a small function hands the picture back.
    - **Data** (`only: 'json'`): a function beside the pages answers at the same address, with no redirect.
 

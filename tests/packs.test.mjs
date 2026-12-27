@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { build } from 'esbuild';
 import { PACKS, nameFrom, packUrl, packable, readShard, redirectRule, shardOf, shardPath, writeShard } from '../src/lib/packs.mjs';
-import { checkLive, inlineOnePageStyles, packDist, packOne } from '../scripts/pack-dist.mjs';
+import { checkLive, foldPresents, inlineOnePageStyles, packDist, packOne, staysAFile } from '../scripts/pack-dist.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -97,6 +97,44 @@ test('a stylesheet moves only into the one page that uses it', () => {
   assert.ok(one.includes(`<style>.a{color:red;background:url(/_astro/p.png)}</style>${link('shared.b2.css')}`), 'same place, same order');
   assert.ok(fs.readFileSync(path.join(dir, 'id/index.html'), 'utf8').includes('<style>.i{}</style>'));
   assert.deepEqual(fs.readdirSync(path.join(dir, '_astro')).filter((n) => n.endsWith('.css')).sort(), ['big.e5.css', 'csp.g7.css', 'guard.h8.css', 'named.c3.css', 'near.d4.css', 'print.f6.css', 'shared.b2.css']);
+});
+
+test('a present carries its own stylesheet and script', () => {
+  const sheet = (n) => `<link rel="stylesheet" href="/${n}.css">`, script = (n) => `<script src="/${n}.js"></script>`;
+  const present = (css, js, lang = 'hi') => page(sheet('hi/gift') + sheet(css), script(`${lang}/gift`) + script(js));
+  const four = (n) => ({ [`${n}/index.html`]: present(`${n}/${n}`, `${n}/${n}`), [`${n}/you/index.html`]: present(`${n}/${n}`, `${n}/${n}`), [`es/${n}/index.html`]: present(`${n}/${n}`, `es/${n}/${n}`, 'es'), [`es/${n}/you/index.html`]: present(`${n}/${n}`, `es/${n}/${n}`, 'es') });
+  const files = {
+    ...four('pop'), 'pop/pop.css': '@charset "utf-8";.a{background:url(/pop/a.webp)}', 'pop/pop.js': "(()=>{'use strict';'$& $1 $`'.length})() // the end", 'es/pop/pop.js': "document.title='hola'",
+    ...four('walk'), 'walk/walk.css': '.w{}', 'walk/walk.js': "navigator.serviceWorker.register('/walk/walk.js')", 'es/walk/walk.js': "navigator.serviceWorker.register('/es/walk/walk.js')",
+    ...four('coupon'), 'coupon/used/index.html': present('coupon/coupon', 'coupon/coupon'), 'coupon/coupon.css': '.c{background:url(a.png)}', 'coupon/coupon.js': 'let c', 'es/coupon/coupon.js': 'let d',
+    ...four('swaps'), 'swaps/swaps.css': '.s{}', 'swaps/swaps.js': 'let s', 'es/swaps/swaps.js': 'let e', 'swaps/stamp.js': 'let stamp', 'fieldguide/index.html': page('', script('hi/gift') + script('swaps/stamp')),
+    'plain/index.html': page(sheet('plain/plain'), script('plain/plain')), 'plain/plain.css': '.p{}', 'plain/plain.js': 'let p', 'hi/gift.css': '.g{}', 'hi/gift.js': 'let g', 'es/gift.js': 'let g',
+  };
+  const dir = dist(files), read = (n) => fs.readFileSync(path.join(dir, n), 'utf8');
+  assert.deepEqual(foldPresents(dir), { moved: 9, pages: 17 });
+  const you = read('es/pop/you/index.html'), first = read('pop/index.html');
+  assert.equal(you, page(`${sheet('hi/gift')}<style>.a{background:url(/pop/a.webp)}</style>`, `${script('es/gift')}<script>document.title='hola'</script>`), 'same place, same order');
+  assert.ok(first.includes("<script>(()=>{'use strict';'$& $1 $`'.length})() // the end</script>"), 'word for word');
+  assert.deepEqual(['pop/pop.css', 'pop/pop.js', 'es/pop/pop.js', 'walk/walk.css', 'walk/walk.js', 'es/walk/walk.js', 'coupon/coupon.css', 'coupon/coupon.js', 'swaps/swaps.js', 'swaps/stamp.js', 'plain/plain.css', 'plain/plain.js', 'hi/gift.css'].filter((n) => has(dir, n)),
+    ['walk/walk.js', 'es/walk/walk.js', 'coupon/coupon.css', 'swaps/stamp.js', 'plain/plain.css', 'plain/plain.js', 'hi/gift.css']);
+  assert.equal(read('plain/index.html'), files['plain/index.html']); assert.ok(read('fieldguide/index.html').includes(script('swaps/stamp')));
+  assert.deepEqual(foldPresents(dir), { moved: 0, pages: 0 }, 'a second time changes nothing');
+  for (const [name, text] of [['a/a.js', 'document.currentScript.src'], ['a/a.js', "import('./b.js')"], ['a/a.js', "new Worker('b.js')"], ['a/a.js', "x='</script>'"], ['a/a.css', 'a{background:url(b.png)}'], ['a/a.css', '@import "b.css"']]) assert.ok(staysAFile(name, text), text);
+  for (const [name, text] of [['a/a.js', "import('/b/b.js');new Worker(URL.createObjectURL(b))"], ['a/a.css', "a{background:url('/b.png')}b{mask:url(#c)}"]]) assert.equal(staysAFile(name, text), '', text);
+});
+
+test('nothing outside a present loads its own files, apart from the ones that stay files', () => {
+  const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}/${d.name}`) : /\.(?:html|m?js|tsx?|astro)$/.test(d.name) ? [`${dir}/${d.name}`] : []));
+  const rooms = new Set(fs.readdirSync(path.join(root, 'public'), { withFileTypes: true }).filter((d) => d.isDirectory() && /^[a-z]+$/.test(d.name) && fs.existsSync(path.join(root, 'public', d.name, 'index.html')) && read(`public/${d.name}/index.html`).includes('<script src="/hi/gift.js">')).map((d) => d.name));
+  assert.ok(rooms.size > 150);
+  for (const file of ['public', 'functions', 'src'].flatMap(walk)) {
+    const text = read(file); if (!/\.(?:css|js)\b/.test(text)) continue;
+    const home = file.match(/^public\/(?:es\/)?([a-z]+)\//)?.[1];
+    for (const [, lang = '', room, name] of text.matchAll(/["'`(=/]\/?(es\/)?([a-z]+)\/([a-z0-9-]+\.(?:css|js))\b/g)) {
+      const own = `public/${lang}${room}/${name}`;
+      if (room !== home && rooms.has(room) && fs.existsSync(path.join(root, own))) assert.ok(staysAFile(`${lang}${room}/${name}`, read(own)), `${file} loads /${lang}${room}/${name}, which moves into the pages of /${room}/`);
+    }
+  }
 });
 
 // On December 22, 2026 the first rules put :splat in a query (?f=:splat). Wrangler's local server filled it in. The live
