@@ -770,7 +770,7 @@ function movie(g,t,v){
    if(t>16.6)extra(h,K((t-16.6)/1.6))
   }
   pop()
-  text(L(things?'una lonchera para {name}':'almuerzo para {name}',{name:iso(h[0])}),200,25,25,362,milk,true)
+  text(L(things?'a box for {name}':'lunch for {name}',{name:iso(h[0])}),200,25,25,362,milk,true)
   text(t<4.5?L('ten to seven.'):t<9.85?L('she’s been up for hours.'):t<16.6?L('a note for later, too.'):L('there’s room.'),200,475,21,375)
  })
 }
@@ -872,7 +872,7 @@ function draw(t=1){
     packed(h)
     if(mode==='ready')extra(h,t)
    }
-   alt=L('lonchera de metal. color {color}. en la tapa, {lid}. un golpe en la orilla.',{color:colors[h[1]],lid:motifs[h[2]]})
+   alt=L('a {color} tin with {lid} on the lid. a dent at the edge.',{color:colors[h[1]],lid:motifs[h[2]]})
   }else if(making()){
    prep(mode==='build'&&!objects&&cut?x[3]?1:-1:0)
    at(200,271)
@@ -1108,13 +1108,13 @@ function page(next,focus=true){
   })
   more('go back',()=>page('last'))
  }else if(mode==='ready'){
-  title=L('para {name}',{name:iso(h[0])})
+  title=L('for {name}',{name:iso(h[0])})
   msg=L(objects?'she found room for a gold star.':'she found room for one more cookie.')
   more('edit notes',()=>page('write'))
   more('check the box',()=>page('lid'))
   more('pack another box',()=>begin())
  }else if(mode==='shut'){
-  title=home?L('la devuelve {name}',{name:iso(h[0])}):L('para {name}',{name:iso(h[0])})
+  title=home?L('back from {name}',{name:iso(h[0])}):L('for {name}',{name:iso(h[0])})
   msg=mask?L('now the other one.'):v===sample?L('try this one. undo the catches.'):L('undo the catches, one at a time.')
   if(!home&&!original[1][6])options('what goes in?',menus,objects,i=>{
    v=i?[1,original[1].map((n,k)=>k===6?1:n),0,0,0,'',0,original[7]]:original
@@ -1126,7 +1126,7 @@ function page(next,focus=true){
    b.disabled=!!(mask&(1<<j))
   }
  }else if(mode==='open'){
-  title=L('para {name}',{name:iso(h[0])})
+  title=L('for {name}',{name:iso(h[0])})
   msg=L('she saved you a seat.')
   let notes=row()
   button(notes,L('read the napkin'),()=>read(0),'go')
@@ -1175,7 +1175,7 @@ function page(next,focus=true){
   go('send note',()=>{let s=clean(reply);if(!word(s,60))return warn(e,'a note, up to 60 letters.');answer(0,s)})
   more('go back',()=>page('return'))
  }else if(mode==='home'){
-  title=L('la devuelve {name}',{name:iso(h[0])})
+  title=L('back from {name}',{name:iso(h[0])})
   if(v[2]===0)paper(v[3])
   else msg=L(v[2]===2?'the crusts came home.':'a drawing in ink')
   go(nextBox,packMore)
@@ -1377,7 +1377,7 @@ F.onclick=async()=>{
   job=null;controls.forEach(b=>b.disabled=false);set('#film',L(file?'send or save':'as a video'));draw()
  }
  signal.addEventListener('abort',finishFilm,{once:true})
- function onProgress(x){if(!signal.aborted)set('#film',L('parar · {n}%',{n:round(100*K(x))}))}
+ function onProgress(x){if(!signal.aborted)set('#film',L('cancel · {n}%',{n:round(100*K(x))}))}
  controls.forEach(b=>b.disabled=true);onProgress(0)
  try{
   if(!encoder)throw 0

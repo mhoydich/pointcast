@@ -1047,7 +1047,7 @@ function field(p,s,multi=false){
 function value(b,n){
  let s=clean(b.value)
  if(valid(s,n))return s
- b.warn(n===12?L('first, a name. up to 12 letters.'):L('unas palabras. hasta {n} letras.',{n}))
+ b.warn(n===12?L('first, a name. up to 12 letters.'):L('a few words. up to {n} letters.',{n}))
 }
 function aboveKeyboard(){
  requestAnimationFrame(()=>{
@@ -1097,7 +1097,7 @@ function make(d={}){
  error.setAttribute('role','alert')
  function ask(){
   let n=clean(to.value)
-  who.textContent=valid(n,12)?L('¿a {name} le gustan las sorpresas?',{name:iso(n)}):L('do they like surprises?')
+  who.textContent=valid(n,12)?L('does {name} like surprises?',{name:iso(n)}):L('do they like surprises?')
  }
  to.addEventListener('input',ask);ask()
  let options=['yes, all at once','not really'].map((s,i)=>btn(row,L(s),()=>{choice=i;mark()}))
@@ -1125,7 +1125,7 @@ function drawThumb(a,i){
 let updatePlaces=()=>{}
 function pick(first){
  page('pick')
- title(first?L('pick a hiding place'):named("este enlace es para esconderse. no se lo mandes a {name}."),L('shh. get down.'))
+ title(first?L('pick a hiding place'):named("this one’s for the ones hiding. don’t send it to {name}."),L('shh. get down.'))
  let grid=put(W,'div','','grid'),place=-1
  let buttons=P.guests.map((g,i)=>{
   let b=btn(grid,'',()=>{
@@ -1148,7 +1148,7 @@ function pick(first){
   try{room=together(room,packet(r,1))}
   catch(e){msg.textContent=L(e);msg.scrollIntoView({block:'nearest'});return}
   privateLink=true;sample=false;remember(!!first);connect();hidePage()
-  tell(L('{name}, ya estás aquí. pasa este nuevo enlace al chat.',{name:iso(a)}))
+  tell(L('{name}, you’re in. pass this new link back to the chat.',{name:iso(a)}))
  })
  updatePlaces=()=>{
   let bag=grouped(room)
@@ -1176,7 +1176,7 @@ function pass(h){
 }
 function hidePage(scroll=true){
  page('hide',scroll)
- title(named("este enlace es para esconderse. no se lo mandes a {name}."),L('shh. get down.'))
+ title(named("this one’s for the ones hiding. don’t send it to {name}."),L('shh. get down.'))
  C.setAttribute('aria-label',L('streetlight through the curtains. a floorboard creaks. somebody’s breathing. there’s a little switch by the door.'))
  let bag=grouped(room)
  for(let [i,a] of bag.entries())if(a.length){
@@ -1201,7 +1201,7 @@ function hidePage(scroll=true){
    m.open=false;joinNow(x);broadcast();window.scrollTo(0,0)
   }catch(e){b.warn(typeof e==='string'?L(e):L('copy the whole hiding link from the chat. nothing changed.'))}
  },'')
- btn(put(M,'div','','row'),named('¿para {name}?'),finalPage)
+ btn(put(M,'div','','row'),named('ready for {name}?'),finalPage)
  redraw();breathe()
 }
 function finalPage(){
@@ -1211,7 +1211,7 @@ function finalPage(){
   history[mode==='final'?'replaceState':'pushState'](null,'',link(room,0))
   here=location.href;pushed=true
  }catch{}
- page('final');title(named('solo para {name}'),L('this opens at the door. the video gives it away. save it for afterwards.'))
+ page('final');title(named('for {name} only'),L('this opens at the door. the video gives it away. save it for afterwards.'))
  if(!pushed)para(W,L('use “send it” below. the address bar still gives it away.'))
  para(W,iso(room[2]),'')
  for(let [,,n,s] of room[4]){let p=para(W,'','');put(p,'bdi',n);p.append(' · '+iso(s))}
@@ -1283,7 +1283,7 @@ function shout(){return L(room[3]?'surprise.':'SURPRISE!')}
 function wordsOf(a){return a.map(q=>iso(q[2])+' · '+iso(q[3])).join('\n')}
 const awake=()=>room[4].filter(a=>a[1]!==P.sleep),sleepers=()=>room[4].filter(a=>a[1]===P.sleep)
 function litTitle(s){title(iso(room[2]),s);C.setAttribute('aria-label',namedArt())}
-function namedArt(){return L('gorritos de papel y una pancarta que dice «{banner}».',{banner:iso(room[2])})}
+function namedArt(){return L('paper hats and a banner that says “{banner}”.',{banner:iso(room[2])})}
 function chorus(){return wordsOf(awake())}
 light.onclick=()=>{
  if(job||away)return
@@ -1497,7 +1497,7 @@ F.onclick=async()=>{
  let token=job=new AbortController(),signal=token.signal
  let buttons=[...document.querySelectorAll('button:enabled')].filter(b=>b!==F)
  buttons.forEach(b=>b.disabled=true)
- function progress(f){if(!signal.aborted)F.textContent=L('parar · {n}%',{n:round(K(f)*100)})}
+ function progress(f){if(!signal.aborted)F.textContent=L('cancel · {n}%',{n:round(K(f)*100)})}
  function end(){
   if(token!==job)return
   job=null;frozen=false

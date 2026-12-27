@@ -874,7 +874,7 @@ function alertAt(e,s){
 function check(e,n){
  let s=clean(e.value)
  let personal=privateText(s,e.id==='from'||e.id==='to')
- if(personal||!good(s,n))return alertAt(e,L(personal?'leave out private details. a rough description is enough.':'escribe de 1 a {n} letras aquí.',{n}))
+ if(personal||!good(s,n))return alertAt(e,L(personal?'leave out private details. a rough description is enough.':'please write 1 to {n} letters here.',{n}))
  return s
 }
 function panel(title,build){
@@ -968,7 +968,7 @@ function maker(){
  let own=add(W,'details')
  add(own,'summary',L('up to four of my own · 28 letters each'))
  let extra=seq(4).map(i=>{
-  let r=div(own,'pair'),e=field(r,L('objeto {n}',{n:i+1}),'own'+i)
+  let r=div(own,'pair'),e=field(r,L('item {n}',{n:i+1}),'own'+i)
   let b=btn(r,L('needs two'),()=>{pressed(b,!isTwo(b));clear()})
   pressed(b,false);e.oninput=()=>{clear();preview()}
   return [e,b]
@@ -977,7 +977,7 @@ function maker(){
  function preview(){
   let a=[...picked]
   extra.forEach(([e],i)=>{if(clean(e.value))a.push(24+i)})
-  note(L('en la lista · {n}',{n:a.length}))
+  note(L('on the list · {n}',{n:a.length}))
   animate({act:'pack',all:a,loaded:[]})
  }
  function build(){
@@ -1057,7 +1057,7 @@ function guest(base,filled,demo=false){
    tag.textContent=!n?L('covered'):on?(validName?iso(person):L('me'))+(n===2?' · '+L('one more'):''):n===2?L('needs two'):need(list[i])===2?L('one more'):''
    if(!n||on&&n===1)loaded.push(all[i])
   })
-  note(no?L('of course. we’ll save you a chair.'):loads.size||help.size?L('tu ayuda · {n}',{n:loads.size+help.size}):'')
+  note(no?L('of course. we’ll save you a chair.'):loads.size||help.size?L('your offer · {n}',{n:loads.size+help.size}):'')
   let lift=j>=0&&loaded.includes(all[j])
   animate({act:start?'arrive':lift?'load':'pack',all,loaded,fly:lift?all[j]:undefined,name:lift&&validName?person:''})
  }
@@ -1127,7 +1127,7 @@ function save(v,replace=false){
   try{history.replaceState(null,'',deskURL(m));here=location.href}catch{}
  }
  board(null,v)
- note(L(coming(v)?'en la lista · {name}':'le guardamos una silla a {name}.',{name:iso(v[3])}))
+ note(L(coming(v)?'on the list · {name}':'we’ll save a chair for {name}.',{name:iso(v[3])}))
 }
 function deskURL(base){return location.origin+'/es/helpmemove/#'+G.write([1,'d',base])}
 function paste(specific){
@@ -1174,10 +1174,10 @@ function door(p){
   for(let i of v[4]){
    let item=m[3][i],names=holders(i),line=iso(title(item))
    if(need(item)===2&&names.length===2){
-    line+=' · '+L('con {name}',{name:iso(names.find(n=>n!==v[3]))})
+    line+=' · '+L('with {name}',{name:iso(names.find(n=>n!==v[3]))})
    }else if(names.length<need(item))line+=' · '+L('one more')
    if(names.length<need(item))add(e,'div',line)
-   else if(names.length>need(item))add(e,'div',L('por confirmar · {item}',{item:line})+' · '+names.map(iso).join(' · '))
+   else if(names.length>need(item))add(e,'div',L('check first · {item}',{item:line})+' · '+names.map(iso).join(' · '))
    else add(e,'p',line)
   }
   for(let j of v[5])if(j!==9)add(e,'p',jobs[j])
@@ -1214,7 +1214,7 @@ function board(pending=null,saved=false,top=true){
   else if(str(old)===str(v)||included)small(p,L('already on the list.'))
   else{
    if(old){
-    small(p,L('mismo nombre. ya figura · {offer}',{offer:summary(old)}))
+    small(p,L('same name. already here · {offer}',{offer:summary(old)}))
     if(!match||match[6][1]===t[1])small(p,L('check who sent this and which reply they meant to keep.'))
     btn(p,L('replace that reply'),()=>save(v,true))
     if(coming(v)&&coming(old))btn(p,L('combine offers'),()=>save(v))
@@ -1306,7 +1306,7 @@ function thank(){
   update()
  }
  function update(){
-  note(L('llaves · {n}',{n:chosen.size}))
+  note(L('keys · {n}',{n:chosen.size}))
   animate({act:'key',name:[...chosen][0]||''})
   H.disabled=!chosen.size&&!clean(entry.value)
  }
@@ -1434,8 +1434,8 @@ function wake(){
 function animate(obj,finished=false){
  model=obj;clock=0;model.finished=finished
  let label=obj.act==='home'?'a bear and a walrus with a small truck and a very large sofa':
-  obj.act==='key'?(obj.name?'una llave de papel en un cordel · {name}':'a paper key on a string'):obj.act==='hat'?'the walrus takes off his hat.':
-  obj.act==='load'&&obj.name?'ya está en el camión. la etiqueta dice {name}.':
+  obj.act==='key'?(obj.name?'a paper key on a string · {name}':'a paper key on a string'):obj.act==='hat'?'the walrus takes off his hat.':
+  obj.act==='load'&&obj.name?'up it goes. the tag says {name}.':
   obj.full?'the bear tries the door twice. it shuts.':'the little truck pulls up. the bear and the walrus get out.'
  C.setAttribute('aria-label',L(label,{name:iso(obj.name||'')}))
  wake()
@@ -1512,7 +1512,7 @@ F.onclick=async()=>{
  clear();hush();cancelAnimationFrame(raf)
  let token=job=new AbortController(),signal=token.signal,spec={width:864,height:1080,fps:30,bitrate:4400000}
  let controls=[...document.querySelectorAll('button:enabled,input:enabled,textarea:enabled')].filter(b=>b!==F)
- function progress(x){if(!signal.aborted)F.textContent=L('parar · {n}%',{n:round(100*x)})}
+ function progress(x){if(!signal.aborted)F.textContent=L('cancel · {n}%',{n:round(100*x)})}
  function finish(){
   if(job!==token)return
   controls.forEach(b=>b.disabled=false);job=null

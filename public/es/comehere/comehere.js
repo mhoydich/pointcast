@@ -805,11 +805,11 @@ function movie(g,t,x){
  draw(g,720,900,()=>{
   at(0,110);clip(0,0,720,620);scene(x,t,true);up()
   box(yellow,0,103,720,7);box(yellow,0,730,720,7)
-  text(L('para {name}',{name:iso(x[1])}),360,48,48,630,cream,true)
+  text(L('for {name}',{name:iso(x[1])}),360,48,48,630,cream,true)
   if(t<hit)text(L('come here a second.'),360,815,58,650,cream,true)
   else{
    text(L('tag. you’re it.'),360,785,61,642,yellow,true)
-   text(L('con cariño, {name}.',{name:iso(r[0])}),360,856,45,630,cream)
+   text(L('love, {name}.',{name:iso(r[0])}),360,856,45,630,cream)
   }
  })
 }
@@ -957,7 +957,7 @@ function description(x){
  if(r[2]===2)a.push(L('the shoes whisper here.'))
  if(r[2]===5)a.push(L('the moon takes a little longer.'))
  if(r[1]===1&&r[4]===0)a.push(L('the sheet moved first. you saw the shoes.'))
- a.push(L('{who} le toca el hombro a {name}.',{who:iso(r[0]),name:iso(x[1])}),L('somebody tries very hard not to laugh and gets away.'))
+ a.push(L('{who} taps {name} on the shoulder.',{who:iso(r[0]),name:iso(x[1])}),L('somebody tries very hard not to laugh and gets away.'))
  return a.join('\n\n')
 }
 function notes(x){
@@ -1011,7 +1011,7 @@ function tick(){
   let {hit,end}=timing(playing)
   if(mode==='play'&&!revealed&&elapsed>=hit){
    revealed=true;header()
-   line(incoming?L('¡te toqué, {name}! te toca.',{name:iso(playing[1])}):L('tag. you’re it.'))
+   line(incoming?L('tag. {name}, you’re it.',{name:iso(playing[1])}):L('tag. you’re it.'))
   }
   if(calm.matches||elapsed>=(mode==='proof'?hit+1.45:end))return finish()
  }else if(mode==='practice')elapsed=min(3.2,elapsed+min(.13,dt))
@@ -1052,11 +1052,11 @@ function finish(soft=false){
   ready();if(soft===true)playSound(x,0,'tap')
   return
  }
- screen('got',incoming?L('¡te toqué, {name}! te toca.',{name:iso(x[1])}):L('tag. you’re it.'),L('con cariño, {name}.',{name:iso(final(x)[0])}))
+ screen('got',incoming?L('tag. {name}, you’re it.',{name:iso(x[1])}):L('tag. you’re it.'),L('love, {name}.',{name:iso(final(x)[0])}))
  if(x[2].slice(0,-1).some(v=>same(v[0],final(x)[0])))small('those shoes look familiar.')
- alt(L('{who} le toca el hombro a {name}.',{who:iso(final(x)[0]),name:iso(x[1])}))
+ alt(L('{who} taps {name} on the shoulder.',{who:iso(final(x)[0]),name:iso(x[1])}))
  if(incoming){
-  button(L('soy {name}',{name:iso(x[1])}),()=>make(),true)
+  button(L('i’m {name}',{name:iso(x[1])}),()=>make(),true)
   button('start a new game',()=>make(false,true)).id='fresh'
   small('this link always opens this turn.')
  }else button('tag one person',()=>make(),true)
@@ -1076,7 +1076,7 @@ function make(edit=false,fresh=false){
   selection=[1,0,0];from.value=chain?.[1]||'';from.readOnly=!!chain;to.value=''
  }
  screen('make',L('who’s it going to be?'),chain?
-  L('{name} te acaba de tocar. no se vale devolverle el toque, ni bajo la sábana.',{name:iso(final(chain)[0])}):
+  L('no tagging {name} straight back, even under a sheet.',{name:iso(final(chain)[0])}):
   L('a nickname for each of you will do.'))
  resetError()
  for(let [j,s] of ['#how','#where','#way'].entries()){
@@ -1137,8 +1137,8 @@ function tap(){
 C.onclick=tap
 function ready(){
  let r=final(draft)
- screen('ready',L('para {name}.',{name:iso(draft[1])}),L(r[3]<13?'they saw you. the referee didn’t. it counts.':'the referee saw absolutely nothing. she’s writing it down.'))
- alt(L('{who} le toca el hombro a {name}.',{who:iso(r[0]),name:iso(draft[1])}))
+ screen('ready',L('ready for {name}.',{name:iso(draft[1])}),L(r[3]<13?'they saw you. the referee didn’t. it counts.':'the referee saw absolutely nothing. she’s writing it down.'))
+ alt(L('{who} taps {name} on the shoulder.',{who:iso(r[0]),name:iso(draft[1])}))
  button('watch it first',()=>start(draft,'preview'))
  button('try again',practice)
  button('edit my tag',()=>make(true),false,true);notes(draft)
@@ -1289,7 +1289,7 @@ F.onclick=async()=>{
   F.textContent=L(file?'send or save':prepared?'tap to record':'as a video');paint()
  }
  signal.addEventListener('abort',done,{once:true})
- let progress=p=>{if(!signal.aborted)F.textContent=L('parar · {n}%',{n:Math.round(K(p)*100)})}
+ let progress=p=>{if(!signal.aborted)F.textContent=L('cancel · {n}%',{n:Math.round(K(p)*100)})}
  controls.forEach(b=>b.disabled=true);progress(0);release();hush()
  try{
   let mime=['video/mp4;codecs=avc1.42E020,mp4a.40.2','video/webm;codecs=vp8,opus','video/mp4'].find(s=>window.MediaRecorder?.isTypeSupported?.(s))

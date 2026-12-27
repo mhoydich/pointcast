@@ -809,7 +809,7 @@ function draw(){
    box('#130d2666',-163,-120,341,261,7)
    box(milk,-170,-130,340,260,6)
    for(let i=-4;i<=4;i++)line('#c29d81','-159 '+i*24+'h318',1)
-   text(L('respuesta de {name}',{name:iso(reply[1])}),0,-87,24,294,plum,true)
+   text(L('a reply from {name}',{name:iso(reply[1])}),0,-87,24,294,plum,true)
    G.fold(reply[2],14,4).forEach((s,i,a)=>text(s,0,12+36*(i-(a.length-1)/2),32,292,coal,false,G.way(reply[2])))
    star(127,93,14,red);pop();alt=L('a note from under the covers')
   }else{
@@ -893,7 +893,7 @@ function change(next){
   key('clear drawing',()=>{mist();draw();say(L('the glass is misty again.'))})
   key('play it again',again)
  }else{
-  say(L('respuesta de {name}',{name:iso(reply[1])})+'\n'+iso(reply[2]))
+  say(L('a reply from {name}',{name:iso(reply[1])})+'\n'+iso(reply[2]))
  }
  draw()
 }
@@ -1078,15 +1078,15 @@ function rowUI(){
  rows.forEach((row,i)=>{
   let block=el('div'),label=el('label'),input=el('input'),bar=el('div'),n=i+1
   block.className='entry';bar.className='row'
-  label.textContent=L('cierre {n}',{n})
+  label.textContent=L('closing {n}',{n})
   input.dir='auto';input.autocomplete='off';input.value=item(row[0])
   label.append(input);block.append(label,bar);root.append(block)
   let choose=button(bar,L('choose'),b=>options(b,i,true),'choose')
-  choose.setAttribute('aria-label',L('elige cierre {n}',{n}))
+  choose.setAttribute('aria-label',L('choose closing {n}',{n}))
   let verdict=button(bar,verdicts[row[1]],b=>options(b,i,false),'verdict')
   function describe(){
    let value=input.value.length<=1024?G.letters(input.value).slice(0,28).join(''):''
-   verdict.setAttribute('aria-label',verdict.textContent+' · '+L('sobre {item}',{item:iso(value||label.firstChild.data)}))
+   verdict.setAttribute('aria-label',verdict.textContent+' · '+L('verdict for {item}',{item:iso(value||label.firstChild.data)}))
   }
   describe()
   input.oninput=()=>{row[0]=input.value;describe();invalidate()}
@@ -1095,7 +1095,7 @@ function rowUI(){
     rows.splice(i,1);invalidate();rowUI()
     root.children[min(i,rows.length-1)].querySelector('.choose').focus()
    })
-   cut.setAttribute('aria-label',L('quita cierre {n}',{n}))
+   cut.setAttribute('aria-label',L('remove closing {n}',{n}))
   }
  })
  show('#add',rows.length<7)
@@ -1198,7 +1198,7 @@ F.onclick=async()=>{
   job=null;controls.forEach(b=>b.disabled=false);set('#film',L(file?'send or save':'as a video'));draw()
  }
  signal.addEventListener('abort',finishFilm,{once:true})
- function onProgress(x){if(!signal.aborted)set('#film',L('parar · {n}%',{n:round(100*K(x))}))}
+ function onProgress(x){if(!signal.aborted)set('#film',L('cancel · {n}%',{n:round(100*K(x))}))}
  controls.forEach(b=>b.disabled=true);onProgress(0)
  try{
   if(!encoder)throw 0

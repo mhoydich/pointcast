@@ -192,7 +192,7 @@ function valid(a){
  int(r,3)&&(r?(!w&&!d):!!w)&&G.write(a).length<=4096
 }
 function names(a){
- return [a[0]&&L('para {name}',{name:iso(a[0])}),a[1]&&L('de {name}',{name:iso(a[1])})].filter(Boolean)
+ return [a[0]&&L('for {name}',{name:iso(a[0])}),a[1]&&L('from {name}',{name:iso(a[1])})].filter(Boolean)
 }
 const detail=a=>a[5]||L('“the goat bowed first,” says the sheep. “by a whisker.”')
 let c
@@ -483,7 +483,7 @@ function clear(){
 function send(v){G.send(location.origin+'/es/envelope/you/#'+G.write(v),{info,box})}
 function date(){
  let d=new Date,n=(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2027,1,6))/86400000
- let s=L(n<0?'the sheep and the goat arrive february 6, 2027. they’re still ironing the scarves.':n<15?'día {n} de la visita. ¿más té?':'they’ve gone home. the door’s still open.',{n:n+1})
+ let s=L(n<0?'the sheep and the goat arrive february 6, 2027. they’re still ironing the scarves.':n<15?'day {n} of their visit. more tea?':'they’ve gone home. the door’s still open.',{n:n+1})
  if($('#season').textContent!==s)set('#season',s)
 }
 function draw(){if(!job&&!sleep)frame(C.getContext('2d'),a,calm.matches&&state==='hold'?2.88:t)}
@@ -696,7 +696,7 @@ F.onclick=async()=>{
  clear();stop();cancelAnimationFrame(raf)
  let w=job=new AbortController(),opt={width:864,height:1080,fps:30}
  let controls=Array.from(D.querySelectorAll('button:not(#back):not(#film),input,select,textarea')).filter(e=>!e.disabled)
- let onProgress=x=>{if(!w.signal.aborted)F.textContent=L('parar · {n}%',{n:Math.round(x*100)})}
+ let onProgress=x=>{if(!w.signal.aborted)F.textContent=L('cancel · {n}%',{n:Math.round(x*100)})}
  controls.forEach(e=>e.disabled=true);onProgress(0)
  try{
   let plan=prepared

@@ -3,8 +3,8 @@
 (()=>{
 'use strict'
 const G=GIFT,$=s=>document.querySelector(s),M=$('main'),V=$('label input'),Y=$('#say'),D=$('dialog'),C=$('canvas'),W=$('form input'),B=$('#make'),I=$('#info'),calm=matchMedia('(prefers-reduced-motion:reduce)'),
-titles='on my way|good night|me too|thank you|proud of you|what??|coffee?|running late|yes|no|hug|still laughing|good morning|miss you|sorry|good luck|i’m home|go to bed|happy birthday|love you|wait for me|dinner?|can’t talk|we did it'.split('|'),
-scenes='a bicycle lamp on a wet lane|a hand turns down a lamp|two windows light up in turn|one more flower in a jar|a crown for a tiny cactus|a cat peeks round a door|a second cup slides in|toast pops up and a shoe hops past|a fairground lights up|a tortoise ducks into its shell|one sleeve hugs the other coat|a teapot lid rattles|the sun gets to a blue mug on a windowsill|a dog with his chin on a slipper lifts one ear|a cat’s paw pushes a cup with a daisy in it across the table|a ladybug lands on the four-leaf clover|two small yellow boots land beside the big ones|an owl at the bedroom window blinks and tips its head|a candle on a cupcake goes out and lights itself again|a teaspoon turns over in the drawer and settles against the other one|five ducklings cross the lane, and then the sixth, running|a dog looks at his empty bowl, at you, at the bowl|a rolled-up hedgehog opens one eye and closes it|a party popper goes off between two serious books'.split('|'),
+titles='on my way|good night|me too|thank you|proud of you|what??|coffee?|running late|yes|no|hug|still laughing|good morning|miss you|sorry|good luck|i’m home|go to bed|happy birthday|love you|wait for me|dinner?|can’t talk|we did it|congratulations|see you soon|take your time|one second|same|you’re kidding|happy friday|call me|where are you?|cheers|i’m hungry|nice|happy new year|tell me everything|oh no|i’m outside|i’m in|not tonight|feel better|save me some|i forgot|finally|fine.|bye'.split('|'),
+scenes='a bicycle lamp on a wet lane|a hand turns down a lamp|two windows light up in turn|one more flower in a jar|a crown for a tiny cactus|a cat peeks round a door|a second cup slides in|toast pops up and a shoe hops past|a fairground lights up|a tortoise ducks into its shell|one sleeve hugs the other coat|a teapot lid rattles|the sun gets to a blue mug on a windowsill|a dog with his chin on a slipper lifts one ear|a cat’s paw pushes a cup with a daisy in it across the table|a ladybug lands on the four-leaf clover|two small yellow boots land beside the big ones|an owl at the bedroom window blinks and tips its head|a candle on a cupcake goes out and lights itself again|a teaspoon turns over in the drawer and settles against the other one|five ducklings cross the lane, and then the sixth, running|a dog looks at his empty bowl, at you, at the bowl|a rolled-up hedgehog opens one eye and closes it|a party popper goes off between two serious books|a beetle in a spotlight plays two tiny cymbals|a paw wipes a hole in a fogged-up train window, and waves|a snail with a cushion on its back stops halfway, sits on it, and sets off again|a hen lost behind a tower of paper puts up one wing|two pigeons on a wire turn and look at each other|the teacup floats off a goldfish’s saucer and sinks to the stones|under a table two shoes come off, and the socks don’t match|an old telephone jumps on its cradle, and blushes|two meerkats with binoculars pop up out of the grass, looking opposite ways|two mugs of coffee lean in and clink|a fridge opens in a dark kitchen, and there’s a raccoon in it with half a sandwich for you|a walrus shuts his eyes and nods, once|a small firework opens inside a snow globe, over a house with one lit window|a mouse drags up a matchbox, sits down and puts her chin in her paws|a pigeon takes off his hat to a fallen ice cream cone|a giraffe’s face comes down past the top of an upstairs window, and waits|four penguins in a rowing boat budge up, and a fifth drops into the gap|a hermit crab draws a flowered curtain across the shell, and the lamp goes out|a paw comes out from under a patchwork quilt, finds the cookie and goes back in|a paw comes over the windowsill and plants a red flag in the pie|an elephant walks into a kitchen, stops, looks at the ceiling and backs out|a very long sausage dog goes by, and goes by, and then the tail|a cat with her back to you, and the end of her tail comes down once|a red mitten on a fence post waves in the snow'.split('|'),
 video='mp4',root='/answers/',pool=new Map,queue=[],busy={gif:0,mp4:0},
 format=()=>V.checked?video:'gif',free=u=>URL.revokeObjectURL(u),
 make=(p,s)=>p.appendChild(document.createElement(s)),
@@ -119,6 +119,15 @@ manual=a.live?null:a;sync()
 }
 el.a=a;return a
 })
+{
+let now=new Date,first=now.getMonth()==11?now.getDate()>25:now.getMonth()==0&&now.getDate()<12,
+heads='yes, no, what??|on the way|hello, good night|food, and friday|the kind ones'.split('|')
+if(first)M.append(cards[36].el,cards[23].el)
+'09 10 29 03 41 42 47 36 06 30 38 12|01 08 28 21 27 33 40 46 23 32|13 02 18 17 26 48|07 22 35 44 34 31|04 05 24 25 16 19 20 14 11 15 45 43 39 37'.split('|').forEach((s,i)=>{
+make(M,'h2').textContent=heads[i]
+for(let n of s.split(' '))if(!first||n!='37'&&n!='24')M.append(cards[n-1].el)
+})
+}
 function stop(a){
 a.live=false;a.load=null
 let v=a.v

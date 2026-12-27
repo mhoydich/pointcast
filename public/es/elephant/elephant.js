@@ -740,7 +740,7 @@ function draw(){
 function description(){
  set('#walk',L(t<14?'skip the walk':'see her walk'));walk.hidden=calm.matches
  let item=names[kind(active())]
- C.setAttribute('aria-label',L(left()?'an elephant with red string around her trunk':'an elephant with a flower behind one ear')+'. '+L(t<14?'ya viene con {thing}.':'te trajo {thing}.',{thing:item})+' '+iso(active()))
+ C.setAttribute('aria-label',L(left()?'an elephant with red string around her trunk':'an elephant with a flower behind one ear')+'. '+L(t<14?'she’s on her way with {thing}.':'she brought {thing}.',{thing:item})+' '+iso(active()))
 }
 function run(){
  cancelAnimationFrame(raf)
@@ -815,7 +815,7 @@ function show(msg=''){
   b.lastChild.textContent=(state.length>1?(i+1)+' · ':'')+status(state[i])
   b.setAttribute('aria-pressed',String(i===selected))
  }
- set('#hold',state.length>1?L('mantén y suelta para desatar · {n}',{n:selected+1}):L('hold, then release to untie'))
+ set('#hold',state.length>1?L('hold, then release to untie · {n}',{n:selected+1}):L('hold, then release to untie'))
  $('#actions').hidden=reply
  H.hidden=$('#single').parentNode.hidden=done;$('#undo').hidden=!done&&state[selected]!=='2'
  $('#forgot').hidden=state[selected]==='2'
@@ -824,7 +824,7 @@ function show(msg=''){
  $('#start').hidden=!demo&&!trial
  set('#start',L(trial?'edit mine':'write a reminder'))
  keep.hidden=demo
- set('#which',L('este nudo es para {thing}.',{thing:iso(active())}))
+ set('#which',L('the knot is for {thing}.',{thing:iso(active())}))
  let fallback=!local&&(mode==='take'||mode==='self')
  set('#local',fallback?L('this browser can’t keep the knots. keep this tab open or save the updated link.'):'')
  if(fallback){
@@ -834,7 +834,7 @@ function show(msg=''){
  let line=state[selected]==='2'?L('your note is right here.'):
   done?L('the string’s in your pocket.'):L(demo?'i’ll keep this end of the string.':'she’s waiting with you.')
  $('#which').classList.toggle('sr',reply||state.length===1)
- let count=!reply&&state[selected]!=='2'&&left()&&state.length>1?L(left()===1?'one knot left.':'quedan {n} nudos.',{n:left()}):''
+ let count=!reply&&state[selected]!=='2'&&left()&&state.length>1?L(left()===1?'one knot left.':'{n} knots left.',{n:left()}):''
  set('#say',[msg||(reply?'':line),count].filter(Boolean).join(' '))
  description();draw()
 }
@@ -933,7 +933,7 @@ function navigate(){if(here!==location.href)load()}
 addEventListener('hashchange',navigate);addEventListener('popstate',navigate)
 const fields=[1,2,3].map(n=>{
  let l=el('label'),x=el('input');x.dir='auto';x.autocomplete='off';x.enterKeyHint='next'
- l.append(L('cosa {n}',{n}),x);let pic=icon(l)
+ l.append(L('thing {n}',{n}),x);let pic=icon(l)
  x.oninput=()=>sketch(pic,x.value.length<1025?G.letters(clean(x.value)).slice(0,40).join(''):'')
  $('#fields').append(l);return x
 })
@@ -1060,7 +1060,7 @@ F.onclick=async()=>{
  clear();pause()
  let token=job=new AbortController(),signal=token.signal,opt={width:864,height:1080,fps:30,bitrate:4400000}
  let buttons=Array.from(M.querySelectorAll('button:not(.back):not(#film),input')).filter(x=>!x.disabled)
- let progress=x=>{if(!signal.aborted)set('#film',L('parar · {n}%',{n:round(x*100)}))}
+ let progress=x=>{if(!signal.aborted)set('#film',L('cancel · {n}%',{n:round(x*100)}))}
  buttons.forEach(x=>x.disabled=true);progress(0)
  try{
   if(!ready){

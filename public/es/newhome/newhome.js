@@ -676,8 +676,8 @@ function knock(x=200,y=232){
 const spot=([x,y])=>(y<338?0:y<392?3:6)+(x<135?0:x<265?1:2)
 function ui(){
  let n=places.length,inside=mode==='inside',end=lit(),returned=!!v[6].length
- let who=L('para {to} · de {from}',{to:iso(v[0]),from:iso(v[1])})
- set('h1',returned?L('{to} ya puso todo en su sitio.',{to:iso(v[0])}):who)
+ let who=L('for {to} · from {from}',{to:iso(v[0]),from:iso(v[1])})
+ set('h1',returned?L('{to} put everything away.',{to:iso(v[0])}):who)
  set('#make',L(trial?'edit box':'pack your box'))
  $('#key').hidden=inside;$('#key').disabled=mode==='opening'
  $('#knock').hidden=!inside
@@ -700,7 +700,7 @@ function ui(){
   if(end&&!returned&&spoken)hint=L(spoken)
   if(!tray.hidden){
    let thing=item(v,n)
-   set('#unpack span',thing);tray.setAttribute('aria-label',L('colocar {thing}',{thing:iso(thing)}))
+   set('#unpack span',thing);tray.setAttribute('aria-label',L('put down {thing}',{thing:iso(thing)}))
    hint=L('drag from the box or tap it to pick a spot.')
    if(v[3][n]<2)hint=L(v[3][n]?'salt, so life tastes like something.':'bread, so nobody here goes hungry.')+' '+hint
   }
@@ -846,7 +846,7 @@ addEventListener('blur',()=>{clearTimeout(pending);cancel()})
 function showPositions(i){
  let d=$('#options');d.replaceChildren()
  d.className=i==null?'':'grid'
- set('#where',i==null?L('move things'):L(i===places.length?'colocar {thing}':'mover {thing}',{thing:iso(item(v,i))}))
+ set('#where',i==null?L('move things'):L(i===places.length?'put down {thing}':'move {thing}',{thing:iso(item(v,i))}))
  let list=i==null?places.map((_,j)=>describe(j)):spots
  list.forEach((s,j)=>{
   let b=el('button');b.textContent=s;d.append(b)
@@ -901,7 +901,7 @@ function choices(){
   b.setAttribute('aria-pressed',String(!!n));b.dataset.n=k?String(n):'✓'
  }
  own.disabled=picked.length===5&&!picked.includes(16)
- set('#count',L('{n} de 5',{n:picked.length}))
+ set('#count',L('{n} of 5',{n:picked.length}))
 }
 function tooMany(){
  set('#count',L('five fit. tap one to take it out.'))
@@ -954,7 +954,7 @@ function draft(){
   let n=[14,14,24,60][i]
   if(i===2&&!picked.includes(16)||i===3&&!data[i])continue
   if(!data[i])return bad(fields[i],L(i===2?'what’s in the paper?':'a name, please.'))
-  if(!good(data[i],n))return bad(fields[i],L('aquí caben hasta {n} letras.',{n}))
+  if(!good(data[i],n))return bad(fields[i],L('up to {n} letters here, please.',{n}))
  }
  let value=[data[0],data[1],which,picked.slice(),picked.includes(16)?data[2]:'',data[3],[]]
  if(valid(value)&&G.write([...value.slice(0,6),picked.map(()=>[200,377])]).length<=4096)return value
@@ -1044,7 +1044,7 @@ function filmFrame(g,t,v){
    rings(205,295,t-11.86,soft(a,n))
   }
   pop();rect(paper,0,460,400,40)
-  let caption=t<2.12?L('para {to} · de {from}',{to:iso(v[0]),from:iso(v[1])}):t<10.8?L('a house-warming'):L('casa de {to}',{to:iso(v[0])})
+  let caption=t<2.12?L('for {to} · from {from}',{to:iso(v[0]),from:iso(v[1])}):t<10.8?L('a house-warming'):L('{to}’s place',{to:iso(v[0])})
   txt(caption,200,489,25,ink,368,600)
  },400,500)
 }
@@ -1081,7 +1081,7 @@ F.onclick=async()=>{
  if(movie===undefined){info.textContent=L('one moment, then try again.');return}
  clear();hush();cancelAnimationFrame(raf)
  let token=job=new AbortController(),controls=D.querySelectorAll('button:not(#close):not(#film),input,textarea')
- let onProgress=p=>{if(!token.signal.aborted)F.textContent=L('parar · {n}%',{n:round(100*p)})}
+ let onProgress=p=>{if(!token.signal.aborted)F.textContent=L('cancel · {n}%',{n:round(100*p)})}
  controls.forEach(x=>x.disabled=true);onProgress(0)
  try{
   if(!movie)throw 0

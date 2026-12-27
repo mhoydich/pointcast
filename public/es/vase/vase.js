@@ -219,22 +219,22 @@ function alterations(x,extra=-1){
 }
 const numbers=list('two',19),spoken=n=>numbers[n-2]||String(n)
 function age(t){
- for(let [n,one,many] of [[86400,'one day','{n} días'],[3600,'one hour','{n} horas'],[60,'one minute','{n} minutos']]){
+ for(let [n,one,many] of [[86400,'one day','{n} days'],[3600,'one hour','{n} hours'],[60,'one minute','{n} minutes']]){
   if(t>=n)return L(t<2*n?one:many,{n:spoken(floor(t/n))})
  }
  return L('less than a minute')
 }
 function earlier(x){
- return x[5]?L(x[5]===1?'one earlier visit. the change is still here.':'{n} visitas anteriores. los cambios siguen aquí.',{n:spoken(x[5])}):''
+ return x[5]?L(x[5]===1?'one earlier visit. the change is still here.':'{n} earlier visits. the changes are still here.',{n:spoken(x[5])}):''
 }
 function entries(x){
  let a=x[7].map(([who,p,k,t,why],j)=>{
   let to=x[7][j+1]?.[0]||x[4]
-  return [[iso(who),places[p],things[k],age(t)].join(' · '),L('para {name} · «{why}»',{name:iso(to),why:iso(why)})]
+  return [[iso(who),places[p],things[k],age(t)].join(' · '),L('to {name} · “{why}”',{name:iso(to),why:iso(why)})]
  })
  if(x[8]){
   let [p,k,t]=x[8]
-  a.push([L('se lo quedó {name}',{name:iso(x[4])}),[places[p],things[k],L('se decidió en {time}',{time:age(t)})].join(' · ')])
+  a.push([L('kept by {name}',{name:iso(x[4])}),[places[p],things[k],L('decided after {time}',{time:age(t)})].join(' · ')])
  }
  return a
 }
@@ -712,7 +712,7 @@ function movie(g,t,x=null){
     let [x,y]=[[225,37],[233,98],[352,241],[196,275],[292,51],[337,310],[199,370],[390,54]][what]
     if(t>=10.95&&t<12)gleam(x,y,34*sin(PI*(t-10.95)/1.05))
    }else room(a[1],after,where,end?E((t-12.55)/1.5):null,title)
-   caption=end?L('se lo quedó {name}',{name:iso(a[4])}):L('para {name} · «{why}»',{name:iso(a[4]),why:iso(r[4])})
+   caption=end?L('kept by {name}',{name:iso(a[4])}):L('to {name} · “{why}”',{name:iso(a[4]),why:iso(r[4])})
   }
   pop()
   txt(t>=10.4?things[what]:title,270,47,40,496,paper,true)
@@ -841,7 +841,7 @@ $('#large').onclick=()=>{
 }
 function caption(){
  let a=alterations(v,thing)
- let desc=L('un jarrón de tres patas con {feature}.',{feature:feature(v[1])})
+ let desc=L('a three-footed vase with {feature}.',{feature:feature(v[1])})
  if(place>=0)desc+=' '+places[place]+'.'
  for(let i=0;i<8;i++)if(a[i])desc+=' '+things[i]+(a[i]>1?' × '+a[i]:'')+'.'
  if(stage==='kept')desc+=' '+L('the armadillo sits down at last.')
@@ -859,8 +859,8 @@ function ui(next,top=true){
  $('#controls').replaceChildren();$('#after').replaceChildren()
  $('#controls').classList.toggle('grid',picking)
  let main=(s,fn)=>button('#controls',L(s),fn,'primary'),after=(s,fn)=>button('#after',L(s),fn)
- let tag=L('para {name}',{name:iso(x[4])}),say=''
- if(r&&(lid||pack))tag+='\n'+L('de {name} · «{why}»',{name:iso(r[0]),why:iso(r[4])})
+ let tag=L('for {name}',{name:iso(x[4])}),say=''
+ if(r&&(lid||pack))tag+='\n'+L('from {name} · “{why}”',{name:iso(r[0]),why:iso(r[4])})
  if(lid){
   say=L('i’ve been carrying this since 1974.')
   main('lift the lid',openLid)
@@ -893,7 +893,7 @@ function ui(next,top=true){
   after('change the note',()=>{batch=null;ui('write')})
   after('keep it instead',keep)
  }else if(end){
-  tag=L('se lo quedó {name}',{name:iso(x[4])})+' · '+places[place]
+  tag=L('kept by {name}',{name:iso(x[4])})+' · '+places[place]
   say=L('oh. i’d forgotten what sitting was like.')
   if(!v[8])after('i changed my mind',()=>{
    kept=null;batch=null;sit=0;remember();ui('decide')
@@ -979,7 +979,7 @@ C.onpointercancel=C.onlostpointercapture=e=>{
 addEventListener('blur',cancelLift)
 function shop(){
  paint($('#shop').getContext('2d'),420,220,()=>{gallery(420,220);pot(trial,blank(),210,122,.79)})
- $('#shop').setAttribute('aria-label',L('un jarrón de tres patas con {feature}.',{feature:feature(trial)}))
+ $('#shop').setAttribute('aria-label',L('a three-footed vase with {feature}.',{feature:feature(trial)}))
 }
 $('#roll').onclick=()=>{
  let old=feature(trial)
@@ -1071,7 +1071,7 @@ function museum(x){
    let [p,k,t]=x[8]
    add(head,25,ink)
    add(places[p]+' · '+things[k],24,ink)
-   add(L('se decidió en {time}',{time:age(t)}),23,wine,true)
+   add(L('decided after {time}',{time:age(t)}),23,wine,true)
   }
   y+=25
  }
@@ -1138,7 +1138,7 @@ async function build(video){
   draw()
  }
  signal.addEventListener('abort',done,{once:true})
- function onProgress(p){if(!signal.aborted)b.textContent=L('parar · {n}%',{n:round(K(p)*100)})}
+ function onProgress(p){if(!signal.aborted)b.textContent=L('cancel · {n}%',{n:round(K(p)*100)})}
  onProgress(0)
  try{
   if(video){
@@ -1163,7 +1163,7 @@ async function build(video){
    if(!blob)throw 0
    printFile=new File([blob],L('the-vase.png'),{type:'image/png'})
    let img=$('#proof')
-  img.alt=L('un jarrón de tres patas con {feature}.',{feature:feature(x[1])});img.src=photo=URL.createObjectURL(blob);img.hidden=false
+  img.alt=L('a three-footed vase with {feature}.',{feature:feature(x[1])});img.src=photo=URL.createObjectURL(blob);img.hidden=false
    set('#notice',L('you can also press and hold the picture.'))
   }
  }catch{if(!signal.aborted)set(video?'#filmNote':'#notice',L(video?'no video this time. try the link.':'no picture this time. try the link.'))}

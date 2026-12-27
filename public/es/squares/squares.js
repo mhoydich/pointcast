@@ -280,7 +280,7 @@ function resolve(v){
 const digits=(v,i)=>[v[6][col(i)],v[6][10+row(i)]],
  target=(v,s)=>v[6].slice(0,10).indexOf(String(s[1]%10))+10*v[6].slice(10,20).indexOf(String(s[2]%10)),
  owner=(v,b,i)=>b.slots[i]<0?L(v[6]?'the guinea pig':'empty'):b.names[b.slots[i]],
- pair=(v,i)=>v[6]?L('{x} y {y}',{x:digits(v,i)[0],y:digits(v,i)[1]}):coord(i),
+ pair=(v,i)=>v[6]?L('{x} and {y}',{x:digits(v,i)[0],y:digits(v,i)[1]}):coord(i),
  paintOf=j=>j<0?'#fff7dc':pigments[j%pigments.length],
  short=s=>{let w=s.split(' ');return (w.length>1?G.letters(w[0])[0]+G.letters(w[w.length-1])[0]:G.letters(s).slice(0,2).join(''))}
 
@@ -437,8 +437,8 @@ function board(v,b,q=-1){
  let d=v[6],s=v[7][q],hit=s?target(v,s):-1
  rect(milk,0,0,400,500)
  rect(deep,0,0,400,51)
- label(v[1]===L('across')?v[1]:L('arriba · {name}',{name:iso(v[1])}),200,21,18,378)
- label(v[2]===L('down')?v[2]:L('izquierda · {name}',{name:iso(v[2])}),200,42,18,378,gold)
+ label(v[1]===L('across')?v[1]:L('top · {name}',{name:iso(v[1])}),200,21,18,378)
+ label(v[2]===L('down')?v[2]:L('side · {name}',{name:iso(v[2])}),200,42,18,378,gold)
  let u=34
  rect(ink,12,57,376,376,3)
  for(let i of ten){
@@ -498,7 +498,7 @@ function clear(){
 }
 function alerts(a,h,result){
  let out=[],oldIds=new Set(a[5].map(p=>p[0])),first=result[5].filter(p=>!oldIds.has(p[0]))
- if(first.length)out.push(L('ya en la lista · {names}',{names:first.map(p=>iso(p[1])).join(', ')}))
+ if(first.length)out.push(L('just in · {names}',{names:first.map(p=>iso(p[1])).join(', ')}))
  if(Boolean(a[6])!==Boolean(h[6])){
   let earlier=a[6]?h:a
   if(earlier[5].some(p=>!result[5].some(r=>p[0]===r[0]&&unpack(p[2]).every(i=>unpack(r[2]).includes(i)))))
@@ -563,8 +563,8 @@ function load(){
 }
 function notice(){
  let msgs=drawn()?[]:b.moves.map(([j,i,k,w])=>k===undefined?
-  L('{name} se quedó con {square}. ya no hay otra libre para {other}.',{name:iso(b.names[w]),square:coord(i),other:iso(b.names[j])}):
-  L('{name} se quedó con {square}. pasé a {other} a la casilla {next}.',{name:iso(b.names[w]),square:coord(i),other:iso(b.names[j]),next:coord(k)}))
+  L('{name} kept {square}. no space left for {other}.',{name:iso(b.names[w]),square:coord(i),other:iso(b.names[j])}):
+  L('{name} kept {square}. i moved {other} to {next}.',{name:iso(b.names[w]),square:coord(i),other:iso(b.names[j]),next:coord(k)}))
  if(v[8])msgs.push(L('only 24 names fit. keep both links and check the list.'))
  return msgs
 }
@@ -574,7 +574,7 @@ function reviewDraw(open,final){
   para(I,L('is this the first draw the starter sent? the link can’t verify that.'))
   let missing=open[5].filter(([id,name,bits])=>!final[5].some(p=>
    p[0]===id&&p[1]===name&&unpack(bits).every(i=>unpack(p[2]).includes(i))))
-  if(missing.length)para(I,L('casillas distintas o ausentes · {names}',{names:missing.map(p=>iso(p[1])).join(', ')}))
+  if(missing.length)para(I,L('missing or changed picks · {names}',{names:missing.map(p=>iso(p[1])).join(', ')}))
   para(I,resolve(final).names.map(iso).join(', '))
   button(I,L('use this draw'),()=>{
    P.close()
@@ -632,7 +632,7 @@ function grid(){
   e.tabIndex=i===(last>=0?last:hit>=0?hit:0)?0:-1
  }
  if(focus!=null)g.querySelector('[data-num="'+focus+'"]')?.focus({preventScroll:true})
- set('tile',last>=0?textFor(last):hit>=0?textFor(hit):drawn()?L('tap a square for the full name.'):L('casillas libres · {n}',{n:b.free}))
+ set('tile',last>=0?textFor(last):hit>=0?textFor(hit):drawn()?L('tap a square for the full name.'):L('{n} squares left',{n:b.free}))
 }
 $('#grid').onkeydown=e=>{
  let d={ArrowRight:1,ArrowLeft:-1,ArrowUp:-10,ArrowDown:10}[e.key]
@@ -660,7 +660,7 @@ function picks(){
  $('#take').hidden=!n||full()
  $('#sign').hidden=person()>=0
  $('#claim').disabled=$('#undo').disabled=!selected.size
- set('guide',L('elegiste {picked} · puedes tomar {left} más',{picked:selected.size,left}))
+ set('guide',L('{picked} picked · {left} more available',{picked:selected.size,left}))
  $('#post').hidden=!v[5].length
  $('#send').disabled=!!selected.size||dirty
  $('#save').disabled=$('#print').disabled=!v[5].length||dirty
@@ -686,7 +686,7 @@ $('#claim').onclick=()=>{
   a=[...config(v),[...v[5].filter(p=>p[0]!==mine),entry].sort(order),'',v[7],v[8]]
  if(!valid(a)){issue(L('a little shorter for the link, please.'));return}
  store(key()+'.me',mine);selected.clear()
- change(a,L('ya estás en el tablero, {name}. manda el enlace al chat.',{name:iso(s)}))
+ change(a,L('you’re on the board, {name}. send the link to the chat.',{name:iso(s)}))
  $('#send').focus({preventScroll:true});$('#post').scrollIntoView({block:'nearest'})
 }
 function panel(title,build){
@@ -718,8 +718,8 @@ function showList(big){
    if(drawn())para(I,L('top digit first. the last digit of each score is what counts.'))
    for(let [j,s] of b.names.entries()){
     let a=all.filter(i=>b.slots[i]===j)
-    let text=L('{name} · casillas · {n}',{name:iso(s),n:a.length})
-    if(drawn()&&a.length)text+='\n'+L('fíjate si sale {pair}',{pair:pair(v,a.shift())})
+    let text=L('{name} · squares · {n}',{name:iso(s),n:a.length})
+    if(drawn()&&a.length)text+='\n'+L('watch for {pair}',{pair:pair(v,a.shift())})
     if(a.length)text+='\n'+a.map(i=>pair(v,i)).join(' · ')
     let p=para(I,text)
     p.className='swatch';p.style.setProperty('--c',paintOf(j))
@@ -755,7 +755,7 @@ function render(){
  $('#intro').hidden=!!v;$('#game').hidden=$('#new').hidden=!v
  if(!v){hero();return}
  let lock=drawn()
- set('teams',L('arriba · {name}',{name:iso(v[1])})+'   /   '+L('izquierda · {name}',{name:iso(v[2])}))
+ set('teams',L('top · {name}',{name:iso(v[1])})+'   /   '+L('side · {name}',{name:iso(v[2])}))
  set('call',L(lock?'i don’t follow the game. how’s the lettuce?':full()?'all full. i’ll get the helmet.':
   'pick an empty square. i’ve washed the numbers.'))
  if(!lock&&!room()&&!full())set('call',L(person()>=0?'i’m keeping your place.':'all 24 names are in.'))
@@ -775,7 +775,7 @@ function render(){
  if(!lock&&b.moves.length)news.append('\n'+L('same pick? fewer requests come first, then fewer squares, then a fixed random order. we look nearby for a free square. new replies can move it again.'))
  if(msgs.length<=3)message([news.textContent,...msgs].filter(Boolean).join('\n'))
  else{
-  let d=el('details'),t=el('summary');t.textContent=L('cruces · {n}',{n:msgs.length})
+  let d=el('details'),t=el('summary');t.textContent=L('crossed picks · {n}',{n:msgs.length})
   d.append(t);para(d,msgs.join('\n'));news.append(d)
  }
  if(lock)scoreUI()
@@ -829,7 +829,7 @@ $('#closeBoard').onclick=()=>{
  if(!host()||drawn()||!v[5].length||selected.size)return
  let snapshot=str(v)
  panel(L('draw the numbers'),()=>{
-  para(I,L('nombres · {n}. casillas libres · {free}.',{n:b.names.length,free:b.free}))
+  para(I,L('names · {n}. empty squares · {free}.',{n:b.names.length,free:b.free}))
   para(I,b.names.map((s,i)=>iso(s)+' × '+b.count[i]).join(', '))
   if(b.count.includes(0))para(I,L('someone has no square. check the list before drawing.'))
   if(b.free)para(I,L('dealing starts at a random name and takes turns. these extras can go over the pick limit.'))
@@ -1076,7 +1076,7 @@ F.onclick=async()=>{
  if(dirty)return
  clear();hush()
  let token=job=new AbortController(),controls=Array.from(document.querySelectorAll('button:not(#film),input')).filter(e=>!e.disabled)
- let a=v,layout=b,onProgress=p=>{if(!token.signal.aborted)set('film',L('parar · {n}%',{n:round(p*100)}))}
+ let a=v,layout=b,onProgress=p=>{if(!token.signal.aborted)set('film',L('cancel · {n}%',{n:round(p*100)}))}
  controls.forEach(x=>x.disabled=true);onProgress(0)
  try{
   if(!movie){

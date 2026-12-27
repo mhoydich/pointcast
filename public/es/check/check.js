@@ -292,7 +292,7 @@ const mem=new Map(),key=()=> 'check.'+v.id,
  money=x=>x===null?'':amount(x,v.d),whole=x=>(v.code?v.code+' ':'')+money(x),
  label=r=>(r.qty>1?r.qty+' × ':'')+iso(r.s),
  owners=m=>m===full(v)?L('everybody'):v.names.filter((s,j)=>m&(1<<j)).map(iso).join(', '),
- treated=()=>L('la mesa invita a {name}',{name:iso(v.names[v.guest])})
+ treated=()=>L('our treat · {name}',{name:iso(v.names[v.guest])})
 function read(k){
  try{let s=localStorage.getItem(k);if(s!==null&&!mem.get(k)?.failed)return JSON.parse(s)}catch{local=false}
  return mem.get(k)?.a
@@ -484,7 +484,7 @@ function linesPage(){
  },'plain')
  function refresh(){
   list.replaceChildren()
-  sub.textContent=L('{n} de 40 · {sum}',{n:v.rows.length,sum:whole(subtotal(v))})
+  sub.textContent=L('{n} of 40 · {sum}',{n:v.rows.length,sum:whole(subtotal(v))})
   next.disabled=!v.rows.length&&!name.value.trim()&&!unit.value.trim()
   again.disabled=!v.rows.length||v.rows.length>=40||editing>=0||!!name.value||!!unit.value||qty.value!=='1'
   submit.textContent=L(editing>=0?'save line':'add line')
@@ -518,7 +518,7 @@ function linesPage(){
  form.oninput=()=>{again.disabled=!!name.value||!!unit.value||qty.value!=='1'||!v.rows.length||editing>=0;next.disabled=!v.rows.length&&!name.value.trim()&&!unit.value.trim()}
  refresh()
 }
-const priceError=()=>L('hasta {d} decimales. sin separar los miles. máximo {max}.',{d:v.d,max:amount(cap,v.d,false)})
+const priceError=()=>L('use up to {d} decimal places. no grouping. maximum {max}.',{d:v.d,max:amount(cap,v.d,false)})
 function assign(){
  let r=v.rows[index]
  screen(L('who had what?'),(index+1)+' / '+v.rows.length+' · '+label(r)+' · '+whole(price(r)))
@@ -548,9 +548,9 @@ function assign(){
  function paint(){
   buttons.forEach((a,i)=>a.setAttribute('aria-pressed',String(!!(r.mask&(1<<i)))))
   face.hidden=!!r.mask;glance()
-  say.textContent=r.mask?owners(r.mask):L('{item} · toca un nombre o elige «la mesa».',{item:iso(r.s)})
+  say.textContent=r.mask?owners(r.mask):L('{item} · tap a name or choose “everybody”.',{item:iso(r.s)})
   let n=v.rows.filter(x=>!x.mask).length
-  rest.textContent=L('repartir lo que falta · {n}',{n});rest.hidden=!n
+  rest.textContent=L('share the rest with everyone · {n}',{n});rest.hidden=!n
   done.hidden=index===v.rows.length-1
   list.replaceChildren()
   v.rows.forEach((a,i)=>entry(list,(i+1)+' · '+label(a),owners(a.mask)||L('nobody yet'),()=>{index=i;assign()}))
@@ -641,11 +641,11 @@ function requests(){
  let all=inbox()
  if(!all.length)return
  let wrap=div(work)
- add(wrap,'h2',L('sugerencias · {n}',{n:all.length}))
+ add(wrap,'h2',L('suggestions · {n}',{n:all.length}))
  for(let req of all){
   let {i,j,want}=req,r=v.rows[i],on=!!(r.mask&(1<<j))
   let p=div(wrap,'request')
-  add(p,'p',L(want?'{name} · inclúyeme en {item}':'{name} · quítame de {item}',{name:iso(v.names[j]),item:(i+1)+' · '+label(r)}))
+  add(p,'p',L(want?'{name} · add me to {item}':'{name} · take me off {item}',{name:iso(v.names[j]),item:(i+1)+' · '+label(r)}))
   let same=on===!!want,last=on&&!want&&r.mask===1<<j
   if(same)small(p,L('already like that.'))
   if(last)small(p,L('that leaves nobody. edit a copy to change the line.'))
@@ -697,7 +697,7 @@ function ticket(p,j){
 }
 function show(j=-1,top=true){
  calc=split(v);person=j;selected.clear()
- screen(L('who had the fries?'),demo?L('somebody did.'):L('mesa nueve · {sum}',{sum:whole(calc.total)}),false,top)
+ screen(L('who had the fries?'),demo?L('somebody did.'):L('table nine · {sum}',{sum:whole(calc.total)}),false,top)
  if(demo){
   btn(work,L('split a check'),()=>begin(),'go start')
   small(work,L('or try table nine. tap a name.'))
@@ -1144,7 +1144,7 @@ F.onclick=async()=>{
  let token=job=new AbortController(),signal=token.signal,opt={width:864,height:1080,fps:30,bitrate:4000000}
  let controls=Array.from(document.querySelectorAll('button:enabled')).filter(e=>e!==F)
  controls.forEach(b=>b.disabled=true)
- let progress=x=>{if(!signal.aborted)F.textContent=L('parar · {n}%',{n:Math.round(x*100)})}
+ let progress=x=>{if(!signal.aborted)F.textContent=L('cancel · {n}%',{n:Math.round(x*100)})}
  progress(0)
  try{
   let a=filmData(v)

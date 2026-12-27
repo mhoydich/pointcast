@@ -838,7 +838,7 @@ let kind,when,before
 function addName(s=''){
  let names=$('#names'),i=names.children.length
  if(i>=6)return
- let b=input(names,i?L('butaca {n}',{n:i+1}):L('your seat'))
+ let b=input(names,i?L('seat {n}',{n:i+1}):L('your seat'))
  b.value=s
  show('#remove',i>=2);show('#add',i<5)
  return b
@@ -917,7 +917,7 @@ function controls(state){
 }
 function until(n){
  let days=floor(n/86400)
- return days?L(days===1?'un día y {t}':'{n} días y {t}',{n:days,t:timer(n%86400)}):timer(n)
+ return days?L(days===1?'a day and {t}':'{n} days and {t}',{n:days,t:timer(n%86400)}):timer(n)
 }
 const guide=[
  'agree on the same first frame. pause there. press play when she signals.',
@@ -941,19 +941,19 @@ function refresh(){
   if(end){lights=performance.now();unschedule()}
   else lights=0
  }
- let s=real()?p[2]:L('ensayo · {title}',{title:p[2]})
+ let s=real()?p[2]:L('a rehearsal · {title}',{title:p[2]})
  set('#ticket',s)
  let t=startOf(p)
  if(end||ms>=0)set('#local','')
  else if(!slow||slow!==floor(now()/1000)||!$('#local').textContent){
-  slow=floor(now()/1000);set('#local',L(p[7]?'seguimos · {time}':'{time} aquí',{time:instant(t)}))
+  slow=floor(now()/1000);set('#local',L(p[7]?'again at {time}':'{time} here',{time:instant(t)}))
  }
  let hint=conflict
- if(real())hint+=(hint?'\n':'')+(seat<0?L('which seat is yours?'):L('tu butaca · {name}',{name:seatName(seat)}))
+ if(real())hint+=(hint?'\n':'')+(seat<0?L('which seat is yours?'):L('your seat · {name}',{name:seatName(seat)}))
  if(!end&&p[9].some((n,i)=>n&&i!==seat))hint+=(hint?'\n':'')+L('a note is waiting for the end.')
  set('#choice',hint)
  let waiting=!end&&ms<0,media=p[3]<2
- set('#resume',waiting&&p[7]?reasons[p[7][4]]+'\n'+L(media?'ve a {t} y pon pausa.':'wait for the signal.',{t:timer(atSecond(p))}):'')
+ set('#resume',waiting&&p[7]?reasons[p[7][4]]+'\n'+L(media?'go to {t} and pause there.':'wait for the signal.',{t:timer(atSecond(p))}):'')
  let cue=end?L(real()?'the lights are up.':'end of rehearsal.'):
   beat===0?L('PLAY'):beat>0?String(beat):
   !waiting?runningCue():rest<=10?L('hands on the button'):L('until we start')
@@ -961,7 +961,7 @@ function refresh(){
  set('#cue',cue)
  set('#guide',waiting&&!p[7]?L(guide[p[3]]):
   !end&&!waiting&&media&&beat<0?L(p[6]?'joining in? match this time on your player.':'if you’ve finished, bring up the lights.'):'' )
- let label=L('la luz de la acomodadora, butacas rojas para {names}, {one} y {two}.',
+ let label=L('the usher’s light, red seats for {names}, {one} and {two}.',
  {names:p[4].map(iso).join(', '),one:snacks[p[8][2]],two:snacks[p[8][3]]})
  if(C.getAttribute('aria-label')!==label)C.setAttribute('aria-label',label)
  let signal=$('#signal'),near=!paused&&!end&&ms>=-10000&&(ms<0||beat===0)
@@ -1051,7 +1051,7 @@ function clocks(){
 function readClock(){
  if(which!=='clocks')return
  set('#check',new Date(now()).toISOString().slice(11,19)+' UTC')
- set('#shift',L('ajuste · {n} s',{n:(offset>0?'+':'')+offset}))
+ set('#shift',L('this ticket · {n} s',{n:(offset>0?'+':'')+offset}))
 }
 function armrest(){
  open('arm','on the armrest')
@@ -1076,14 +1076,14 @@ function armrest(){
  mark()
 }
 function decision(h){
- return L('se cruzaron dos pausas. reinicio · {t} · {time}',{t:timer(h[2]),time:instant(h[3])})
+ return L('two pauses crossed. agreed restart · {t} at {time}',{t:timer(h[2]),time:instant(h[3])})
 }
 function hold(){
  let f=phase()
  if(f.ms<0||f.end)return
  paused=[startOf(p)+f.ms,seed(),f.pos]
  unschedule();open('hold','hold on')
- para(panel,L(p[3]<2?'en tu reproductor, pon pausa en {t}.':'pausa en {t}.',{t:timer(f.pos)}))
+ para(panel,L(p[3]<2?'pause your player at {t}.':'pause at {t}.',{t:timer(f.pos)}))
  para(panel,L('only this ticket has stopped. go back to keep the old time.'))
  let reason=5
  group(panel,reasons,reason,i=>{reason=i})
@@ -1267,7 +1267,7 @@ F.onclick=async()=>{
   filmJob=null;controls.forEach(b=>b.disabled=false);set('#film',L(file?'send or save':'rehearsal video'));lastFrame='';refresh()
  }
  signal.addEventListener('abort',finishFilm,{once:true})
- function onProgress(x){if(!signal.aborted)set('#film',L('parar · {n}%',{n:round(100*K(x))}))}
+ function onProgress(x){if(!signal.aborted)set('#film',L('cancel · {n}%',{n:round(100*K(x))}))}
  controls.forEach(b=>b.disabled=true);onProgress(0)
  try{
   if(!encoder)throw 0
