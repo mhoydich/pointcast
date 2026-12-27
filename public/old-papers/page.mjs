@@ -1,4 +1,4 @@
-import { order, orderCost, counter, sample, numbers, share, weeks } from './math.mjs';
+import { keeps, order, orderCost, counter, sample, numbers, share, weeks } from './math.mjs';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const num = (v, d = 0) => v.toLocaleString('en-US', { maximumFractionDigits: d });
 const usd = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: v < 100 ? 2 : 0 });
@@ -10,16 +10,18 @@ const mins = m => m < 1 ? `${Math.max(1, Math.round(m * 60))} seconds`.replace(/
 const fit = (S, h) => { const w = Math.max(280, Math.round(S.clientWidth || 640)); S.setAttribute('viewBox', `0 0 ${w} ${h}`); return w; };
 function doOrder() {
   const f = $('fo'), ok = f.checkValidity(); $('oc').replaceChildren(); $('or').textContent = '';
-  if (!ok) { $('oa').textContent = 'Fill in all five numbers.'; $('os').textContent = ''; return; }
-  const { d, s, c, i, n } = vals(f), r = order(d, s, c, i / 100), h = r.h, q = Math.max(1, Math.round(r.q));
+  if (!ok) { $('oa').textContent = 'One of your numbers is missing or too small.'; $('os').textContent = ''; return; }
+  const { d, s, c, i, n, k } = vals(f), r = order(d, s, c, i / 100), h = r.h, free = Math.max(1, Math.round(r.q)), cap = keeps(d, k), q = Math.min(free, cap);
   const cost = x => orderCost(x, d, s, h), days = q / d * 365, now = cost(n), extra = now - cost(q);
   const every = days < 1.5 ? 'about every day' : days < 60 ? `about every ${num(days)} days` : days < 700 ? `about every ${num(days / 30.4)} months` : `about every ${num(days / 365, 1)} years`;
   $('oa').textContent = `Order ${num(q)} at a time, ${every}.`;
-  $('os').textContent = extra < now * .02 ? `Ordering ${num(n)} is already close to the best. Ordering and storage come to about ${usd(now)} a year.`
+  const spoil = n > cap ? ` At ${num(n)}, some would go off before you sold it.` : '';
+  $('os').textContent = q < free ? `That’s as many as you’d sell in the ${num(k)} ${k === 1 ? 'day' : 'days'} it keeps. If it kept longer, ${num(free)} would be cheaper.${spoil}`
+    : extra < now * .02 ? `Ordering ${num(n)} is already close to the best. Ordering and storage come to about ${usd(now)} a year.`
     : `Ordering and storage would come to about ${usd(cost(q))} a year. Ordering ${num(n)} at a time comes to ${usd(now)}, so you’d save about ${usd(extra)}.`;
   const S = $('oc'), W = fit(S, 290), L = 8, R = W - 8, T = 34, B = 236, max = Math.max(r.q * 3, Math.min(n * 1.15, r.q * 6)), min = max / 60, top = cost(r.q) * 3;
-  const x = v => L + (v - 0) / max * (R - L), y = v => B - Math.min(v, top) / top * (B - T);
-  S.setAttribute('aria-label', `Yearly cost for each order size. Lowest at ${num(q)}, about ${usd(cost(q))}. At ${num(n)} it is ${usd(now)}.`);
+  const x = v => L + v / max * (R - L), y = v => B - Math.min(v, top) / top * (B - T);
+  S.setAttribute('aria-label', `Yearly cost for each order size. Lowest at ${num(free)}. Suggested order ${num(q)}, about ${usd(cost(q))}. At ${num(n)} it is ${usd(now)}.`);
   el(S, 'line', { x1: L, x2: R, y1: B, y2: B, stroke: '#7c8d7e' });
   let p = ''; for (let k = 0; k <= 160; k++) { const v = min + (max - min) * k / 160, cv = cost(v); if (cv > top) continue; p += (p ? 'L' : 'M') + x(v).toFixed(1) + ' ' + y(cv).toFixed(1); }
   el(S, 'path', { d: p, fill: 'none', stroke: '#16241b', 'stroke-width': 2, 'stroke-linejoin': 'round' });
@@ -29,8 +31,8 @@ function doOrder() {
     el(S, 'circle', { cx: X, cy: Y, r: 6, fill: best ? '#b8321c' : '#fbfcf7', stroke: best ? '#fbfcf7' : '#16241b', 'stroke-width': 2 });
     const a = !best ? (X > W - 110 ? 'end' : 'start') : X < 60 ? 'start' : X > W - 60 ? 'end' : 'middle';
     return el(S, 'text', { x: best ? X : X + (a === 'end' ? -4 : 13), y: best ? B + 20 : a === 'end' ? Y - 14 : Y - 4, 'text-anchor': a, class: 'k' }, name); };
-  mark(r.q, `Best: ${num(q)}`, true);
-  if (n <= max && cost(n) <= top) { if (Math.abs(x(n) - x(r.q)) > 14) mark(n, `Now: ${num(n)}`); } else $('or').textContent = `Ordering ${num(n)} is off the edge of this chart.`;
+  mark(q < free ? q : r.q, q < free ? `Before it goes off: ${num(q)}` : `Best: ${num(q)}`, true);
+  if (n <= max && cost(n) <= top) { if (Math.abs(x(n) - x(q)) > 14) mark(n, `Now: ${num(n)}`); } else $('or').textContent = `Ordering ${num(n)} is off the edge of this chart.`;
   const dot = el(S, 'circle', { r: 5, fill: '#1f55e0', visibility: 'hidden' }), rest = $('or').textContent;
   S.onpointermove = e => { const b = S.getBoundingClientRect(), v = Math.max(min, Math.min(max, ((e.clientX - b.left) / b.width * W - L) / (R - L) * max)), cv = cost(v); if (cv > top) return;
     dot.setAttribute('visibility', 'visible'); dot.setAttribute('cx', x(v)); dot.setAttribute('cy', y(cv)); $('or').textContent = `Ordering ${num(Math.max(1, v))} at a time: ${usd(cv)} a year`; };
@@ -64,8 +66,8 @@ function doSample() {
   if (xs.length < 2) { $('sa').textContent = 'Put in at least two numbers.'; $('ss').textContent = skip.trim(); return; }
   const r = sample(xs), big = Math.max(Math.abs(r.lo), Math.abs(r.hi)), dp = big >= 100 ? 0 : big >= 10 ? 1 : 2, g = v => num(Math.abs(v) < 10 ** -dp / 2 ? 0 : v, dp).replace('-', '−');
   if (r.sd < 1e-12 * Math.max(1, Math.abs(r.mean))) { $('sa').textContent = `They’re all ${g(r.mean)}.`; $('ss').textContent = 'With no spread at all, there’s nothing here to work out a range from.' + skip; return; }
-  $('sa').textContent = `The true average is probably between ${g(r.lo)} and ${g(r.hi)}.`;
-  $('ss').textContent = `Your ${num(r.n)} numbers average ${g(r.mean)}. ` + (r.lo > 0 || r.hi < 0 ? 'If these are differences, zero is outside the range, so the change is probably real.' : 'If these are differences, zero is inside the range, so this could still be luck. More numbers would narrow it.') + skip;
+  $('sa').textContent = `The real change is probably between ${g(r.lo)} and ${g(r.hi)}.`;
+  $('ss').textContent = `Your ${num(r.n)} numbers average ${g(r.mean)}. ` + (r.lo > 0 ? 'Every likely answer is above zero, so it probably did go up.' : r.hi < 0 ? 'Every likely answer is below zero, so it probably did go down.' : 'Zero is still one of the likely answers, so this could be luck. More tries would tell you.') + skip;
   const W = fit(S, 145), lo = Math.min(...xs, r.lo, 0), hi = Math.max(...xs, r.hi, 0), x = v => 14 + (v - lo) / (hi - lo) * (W - 28), Y = 78;
   S.setAttribute('aria-label', `Each number as a dot. Average ${g(r.mean)}, range ${g(r.lo)} to ${g(r.hi)}.`);
   el(S, 'line', { x1: 14, x2: W - 14, y1: Y, y2: Y, stroke: '#7c8d7e' });
@@ -141,3 +143,9 @@ for (const box of document.querySelectorAll('main section')) {
     setTimeout(() => { b.textContent = 'Copy this answer'; }, 2500);
   });
 }
+for (const t of document.querySelectorAll('main textarea')) {
+  const b = document.createElement('button'), start = t.value; b.type = 'button'; b.className = 'copy clear'; t.closest('label').after(b);
+  const name = () => { b.textContent = t.value ? 'Clear' : 'Put the example back'; }; name(); t.addEventListener('input', name);
+  b.addEventListener('click', () => { t.value = t.value ? '' : start; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus({ preventScroll: true }); });
+}
+for (const i of document.querySelectorAll('main input')) i.addEventListener('focus', () => setTimeout(() => i.select()));

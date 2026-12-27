@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { order, orderCost, counter, sample, t95, numbers, share, weeks } from '../public/old-papers/math.mjs';
+import { order, orderCost, counter, sample, t95, numbers, share, weeks, keeps } from '../public/old-papers/math.mjs';
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} is not near ${b}`);
 test('order size is the lowest point, and half of it costs 25% more', () => {
   const r = order(2400, 45, 6, .25); near(r.q, 379.473, .001);
@@ -31,3 +31,4 @@ test('usual range finds odd weeks and shifts, and never goes below zero for coun
   const s = weeks([1, 2, 1, 2, 1, 2, 1, 2, 5, 6, 5, 6, 5, 6, 5, 6]); assert.equal(s.run.len, 8);
   assert.equal(weeks([0, 9, 0, 9, 0, 9]).lo, 0);
 });
+test('never more than sells before it goes off', () => { assert.equal(keeps(2400, 10), 65); assert.equal(keeps(2400, NaN), Infinity); assert.equal(keeps(10, 1), 1); });

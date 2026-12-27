@@ -6,6 +6,9 @@ export function order(d, s, c, i) {
 }
 export const orderCost = (q, d, s, h) => d * s / q + q * h / 2;
 
+/** Most you can sell before it goes off, or Infinity. */
+export const keeps = (d, days) => days > 0 ? Math.max(1, Math.floor(d * days / 365)) : Infinity;
+
 /** Queue with n servers. perHour arrivals, mins to serve one. Returns chance of waiting and average wait in minutes (everyone counted). */
 export function counter(n, perHour, mins) {
   const a = perHour * mins / 60;
