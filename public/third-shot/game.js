@@ -100,9 +100,9 @@ function promptForBall(ball, index) {
 
 function gestureScale() {
   const zoneRect = $('hit-zone').getBoundingClientRect();
-  // On short displays (e.g. 375x553 where zone ~166px or short landscape ~118px),
-  // scale all distances together so a full pull stays comfortably inside the hitting area.
-  const usable = Math.max(84, zoneRect.height - 42);
+  // Keep scale constant for a given viewport size so touching slightly higher or lower
+  // inside the bottom 30% hitting area always gives the exact same pull response.
+  const usable = Math.max(80, zoneRect.height - 26);
   return Math.min(1, usable / FULL_DRAW_PX);
 }
 
@@ -187,7 +187,7 @@ function updateTopHUD() {
 
 function defaultGripPos() {
   const rect = $('hit-zone').getBoundingClientRect();
-  return { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.42 };
+  return { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.24 };
 }
 
 function positionGrip(x, y) {
@@ -226,28 +226,42 @@ function drawGuide() {
   const pullFrac = clamp(drag.peakDrawPx / (FULL_DRAW_PX * s), 0, 1);
   const parts = [];
 
-  // Origin ring + three subtle draw marks below the origin showing pullback depth.
-  parts.push(`<circle cx="${drag.startX}" cy="${drag.startY}" r="22" fill="rgba(220,239,60,0.10)" stroke="rgba(253,247,233,0.45)" stroke-width="1.5"/>`);
+  // Origin ring.
+  parts.push(`<circle cx="${drag.startX}" cy="${drag.startY}" r="22" fill="rgba(13,32,50,0.20)" stroke="rgba(253,247,233,0.68)" stroke-width="1.8"/>`);
+
+  // Three little marks showing how far the paddle has drawn back.
+  const maxSpan = Math.min(FULL_DRAW_PX * s, Math.max(66, vh - drag.startY - 12));
   for (let m = 1; m <= 3; m += 1) {
     const f = m / 3;
-    const my = drag.startY + FULL_DRAW_PX * s * f;
+    const my = drag.startY + maxSpan * f;
     const lit = pullFrac >= f - 0.04;
-    const hw = 10 + m * 3;
-    parts.push(`<line x1="${drag.startX - hw}" y1="${my}" x2="${drag.startX + hw}" y2="${my}" stroke="${lit ? '#dcef3c' : 'rgba(253,247,233,0.42)'}" stroke-width="${lit ? 3 : 2}" stroke-linecap="round"/>`);
+    const hw = 10 + m * 4;
+    parts.push(`<line x1="${drag.startX - hw}" y1="${my}" x2="${drag.startX + hw}" y2="${my}" stroke="rgba(9,22,38,0.58)" stroke-width="${lit ? 5.5 : 4.5}" stroke-linecap="round"/>`);
+    parts.push(`<line x1="${drag.startX - hw}" y1="${my}" x2="${drag.startX + hw}" y2="${my}" stroke="${lit ? '#dcef3c' : 'rgba(253,247,233,0.72)'}" stroke-width="${lit ? 3 : 2.2}" stroke-linecap="round"/>`);
   }
 
-  // Short pale arc pointing forward in the shot direction (no landing spot preview).
+  // Short pale curved direction arc pointing forward (no landing spot preview).
   const dirRad = ((preview.cancelled ? 0 : -preview.aimDeg) * Math.PI) / 180;
-  const arcLen = 36 + pullFrac * 34;
-  const ex = drag.startX + Math.sin(dirRad) * arcLen;
-  const ey = drag.startY - Math.cos(dirRad) * arcLen;
-  const cx = drag.startX + Math.sin(dirRad) * (arcLen * 0.5);
-  const cy = drag.startY - Math.cos(dirRad) * (arcLen * 0.55) - 6 * pullFrac;
-  parts.push(`<path d="M ${drag.startX} ${drag.startY - 6} Q ${cx} ${cy} ${ex} ${ey}" fill="none" stroke="rgba(253,247,233,0.82)" stroke-width="3" stroke-linecap="round"/>`);
-  parts.push(`<circle cx="${ex}" cy="${ey}" r="3.5" fill="rgba(253,247,233,0.92)"/>`);
+  const rArc = 52 + pullFrac * 26;
+  const spanHalf = 0.34;
+  const a0 = dirRad - spanHalf;
+  const a1 = dirRad + spanHalf;
+  const x0 = drag.startX + Math.sin(a0) * rArc;
+  const y0 = drag.startY - Math.cos(a0) * rArc;
+  const x1 = drag.startX + Math.sin(a1) * rArc;
+  const y1 = drag.startY - Math.cos(a1) * rArc;
+  const mx = drag.startX + Math.sin(dirRad) * (rArc + 5);
+  const my = drag.startY - Math.cos(dirRad) * (rArc + 5);
+  const tx = drag.startX + Math.sin(dirRad) * (rArc + 12);
+  const ty = drag.startY - Math.cos(dirRad) * (rArc + 12);
+  parts.push(`<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="rgba(9,22,38,0.52)" stroke-width="6.5" stroke-linecap="round"/>`);
+  parts.push(`<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="rgba(253,247,233,0.92)" stroke-width="3.2" stroke-linecap="round"/>`);
+  parts.push(`<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="4.5" fill="rgba(9,22,38,0.55)"/>`);
+  parts.push(`<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3" fill="rgba(253,247,233,0.96)"/>`);
 
-  // Tether from origin to current thumb dot.
-  parts.push(`<line x1="${drag.startX}" y1="${drag.startY}" x2="${drag.curX}" y2="${drag.curY}" stroke="rgba(220,239,60,0.65)" stroke-width="2" stroke-linecap="round"/>`);
+  // Subtle tether from origin to thumb dot.
+  parts.push(`<line x1="${drag.startX}" y1="${drag.startY}" x2="${drag.curX}" y2="${drag.curY}" stroke="rgba(9,22,38,0.45)" stroke-width="4" stroke-linecap="round"/>`);
+  parts.push(`<line x1="${drag.startX}" y1="${drag.startY}" x2="${drag.curX}" y2="${drag.curY}" stroke="rgba(220,239,60,0.82)" stroke-width="2" stroke-linecap="round"/>`);
   svg.innerHTML = parts.join('');
 }
 
@@ -386,6 +400,9 @@ function advanceAfterVerdict() {
 function showEnd() {
   mode = 'end';
   document.body.dataset.state = 'end';
+  $('prompt').textContent = '';
+  hideGhost();
+  clearGuide();
   const goodCount = state.completed.filter((r) => r.good).length;
   $('end-score').textContent = `${goodCount} of 10`;
   $('end-drops').textContent = `${goodCount} ${goodCount === 1 ? 'good drop' : 'good drops'}`;
@@ -574,7 +591,7 @@ function step(dt) {
     if (!firedAttack && flight.result === 'putaway' && crossed(prevT, flightT, flight.tAttack)) {
       firedAttack = true;
       flightT = flight.tAttack;
-      pausePunch = 0.22; // leave contact visibly legible
+      pausePunch = 0.28; // leave contact visibly legible
       park.putAway(panAt(flight.attackCross.y));
       court.renderFlight({ flight, t: flight.tAttack, dt, idleTime, showPaddle: false });
       return;

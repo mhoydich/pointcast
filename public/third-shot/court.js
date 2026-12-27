@@ -431,8 +431,10 @@ export class Court {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer = r;
     this.maxDpr = 2;
-    this.shadowEvery = small ? 2 : 1;
+    this.shadowEvery = small ? 3 : 1;
+    this.shadowDirty = true;
     this.frameNo = 0;
+    this.small = small;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
@@ -468,12 +470,13 @@ export class Court {
     this.scene.add(this.hemi);
     const s = new THREE.DirectionalLight('#ffffff', 3.1);
     s.castShadow = true;
-    s.shadow.mapSize.set(2048, 2048);
+    const ms = this.small ? 1024 : 1536;
+    s.shadow.mapSize.set(ms, ms);
     const c = s.shadow.camera;
     c.left = -32; c.right = 32; c.top = 32; c.bottom = -32; c.near = 1; c.far = 220;
     s.shadow.bias = -0.0007;
     s.shadow.normalBias = 0.04;
-    s.shadow.radius = 2.6;
+    s.shadow.radius = 2.4;
     this.sun = s;
     this.scene.add(s, s.target);
   }
@@ -529,8 +532,8 @@ export class Court {
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
     const x = c.getContext('2d');
-    x.strokeStyle = 'rgba(16,22,28,0.92)';
-    x.lineWidth = 5;
+    x.strokeStyle = 'rgba(16,22,28,0.72)';
+    x.lineWidth = 3.2;
     x.strokeRect(0, 0, 64, 64);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
@@ -654,6 +657,16 @@ export class Court {
     const g = new THREE.Group();
     const steel = new THREE.MeshLambertMaterial({ color: '#39444c' });
     const screen = new THREE.MeshLambertMaterial({ color: '#2b6a58', side: THREE.DoubleSide });
+    const linkC = document.createElement('canvas');
+    linkC.width = 64; linkC.height = 64;
+    const lx = linkC.getContext('2d');
+    lx.strokeStyle = 'rgba(28, 38, 44, 0.32)';
+    lx.lineWidth = 2.4;
+    lx.beginPath();
+    lx.moveTo(0, 32); lx.lineTo(32, 0); lx.lineTo(64, 32); lx.lineTo(32, 64); lx.closePath();
+    lx.stroke();
+    const linkTex = new THREE.CanvasTexture(linkC);
+    linkTex.wrapS = THREE.RepeatWrapping; linkTex.wrapT = THREE.RepeatWrapping;
     const rail = (x0, z0, x1, z1) => {
       const f = new THREE.Group();
       g.add(f);
@@ -674,6 +687,17 @@ export class Court {
       s.position.set((x0 + x1) / 2, 3.3, (z0 + z1) / 2);
       s.rotation.y = ang;
       f.add(s);
+      // Subtle diamond chain-link mesh between windscreen top (6.5 ft) and top rail (9.55 ft).
+      const lt = linkTex.clone();
+      lt.repeat.set(len / 0.9, 3.0 / 0.9);
+      lt.needsUpdate = true;
+      const wire = new THREE.Mesh(
+        new THREE.PlaneGeometry(len, 3.05),
+        new THREE.MeshBasicMaterial({ map: lt, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+      );
+      wire.position.set((x0 + x1) / 2, 8.02, (z0 + z1) / 2);
+      wire.rotation.y = ang;
+      f.add(wire);
     };
     rail(-23, -34, 23, -34);
     rail(23, -34, 23, 34);
@@ -910,22 +934,22 @@ export class Court {
       const needHalf = 11.4;
       const needTan = needHalf / (distKit * aspect);
       const vfov = clamp((Math.atan(needTan) * 2 * 180) / Math.PI, 58, 76);
-      this.camPos.set(startXFt * 0.24, 7.6, camZ);
+      this.camPos.set(startXFt * 0.24, 8.4, camZ);
       this.camTarget.set(startXFt * 0.08, tapeHeight(0) * M_TO_FT, 0);
       this.camFov = vfov;
-      this.camAt = 0.43; // net tape slightly above the middle of the display
+      this.camAt = 0.44; // net tape slightly above the middle of the display
     } else if (this.landscapeShort) {
-      const camZ = Math.max(28.5, startZFt + 8.5);
-      this.camPos.set(startXFt * 0.25, 7.2, camZ);
+      const camZ = Math.max(30.8, startZFt + 11.2);
+      this.camPos.set(startXFt * 0.25, 8.2, camZ);
+      this.camTarget.set(startXFt * 0.08, tapeHeight(0) * M_TO_FT, 0);
+      this.camFov = 50;
+      this.camAt = 0.43;
+    } else {
+      const camZ = Math.max(31.5, startZFt + 11.8);
+      this.camPos.set(startXFt * 0.26, 8.6, camZ);
       this.camTarget.set(startXFt * 0.08, tapeHeight(0) * M_TO_FT, 0);
       this.camFov = 48;
-      this.camAt = 0.44;
-    } else {
-      const camZ = Math.max(29.2, startZFt + 8.8);
-      this.camPos.set(startXFt * 0.26, 7.5, camZ);
-      this.camTarget.set(startXFt * 0.08, tapeHeight(0) * M_TO_FT, 0);
-      this.camFov = 46;
-      this.camAt = 0.44;
+      this.camAt = 0.43;
     }
     this._applyCamera();
   }
@@ -948,7 +972,7 @@ export class Court {
     return [(v.x * 0.5 + 0.5) * this.w, (-v.y * 0.5 + 0.5) * this.h];
   }
 
-  _poseOpponent(noun, { x, z, crouch = 0, lean = 0, sway = 0, armPitch = -0.35, armYaw = 0, armRoll = 0, reachZ = 0, squash = 0 }) {
+  _poseOpponent(noun, { x, z, crouch = 0, lean = 0, sway = 0, armPitch = -0.35, armYaw = 0, armRoll = 0, reachZ = 0, squash = 0, armLen = 1 }) {
     const d = noun.userData;
     noun.position.set(x, 0, z);
     noun.rotation.set(0, 0, sway);
@@ -964,12 +988,14 @@ export class Court {
       leg.knee.rotation.x = kneeAng;
     }
 
-    d.torso.position.set(0, d.legH - 0.06 - hipDrop, lean * 0.42 + reachZ);
+    d.torso.position.set(0, d.legH - 0.06 - hipDrop, lean * 0.44 + reachZ);
     d.torso.rotation.set(lean * 0.42, 0, sway * 0.4);
     d.torso.scale.set(1 + squash * 0.04, 1 - squash * 0.07, 1);
 
-    d.arm.position.set(d.handSide * 1.48, 1.5, 0.35 + reachZ * 0.85);
+    // Arm stays firmly attached at the shoulder joint; only extends naturally when reaching over the kitchen.
+    d.arm.position.set(d.handSide * 1.48, 1.5, 0.28);
     d.arm.rotation.set(armPitch, armYaw, armRoll);
+    d.arm.scale.set(1, 1, armLen);
   }
 
   /** Ready idle pose before launch (or gentle anticipation while pulling). */
@@ -1000,8 +1026,8 @@ export class Court {
     const targetSide = flight.attacker || (atkXFt <= 0 ? 'left' : 'right');
     const atkTime = flight.tAttack ?? flight.tNet ?? 0.6;
     const moveU = smooth(0, Math.max(0.25, atkTime), t);
-    const hitU = flight.result === 'putaway' ? smooth(atkTime - 0.16, atkTime, t) : 0;
-    const followU = flight.result === 'putaway' ? smooth(atkTime, atkTime + 0.18, t) : 0;
+    const hitU = flight.result === 'putaway' ? smooth(atkTime - 0.18, atkTime, t) : 0;
+    const followU = flight.result === 'putaway' ? smooth(atkTime + 0.02, atkTime + 0.22, t) : 0;
     const afterGood = flight.result === 'good' ? smooth(flight.tEvent - 0.22, flight.tEvent + 0.25, t) : 0;
     const afterLong = flight.result === 'long' || flight.result === 'wide' ? smooth(flight.tNet ?? 0.4, flight.tEvent + 0.2, t) : 0;
     const relaxNet = flight.result === 'net' ? smooth(flight.tEvent, flight.tEvent + 0.4, t) : 0;
@@ -1019,44 +1045,65 @@ export class Court {
       const sway = isActive ? clamp((homeX - goalX) * 0.035, -0.1, 0.1) * (1 - moveU) : 0;
 
       if (isActive && flight.result === 'putaway') {
-        // Step up to the kitchen line (keeping feet out!) and reach well over the kitchen to punch down!
-        const z = lerp(baseZ, -(KIT_FT + 0.28), hitU);
-        const reach = hitU * 1.45 - followU * 0.15;
-        const ballY = flight.attackCross.z * M_TO_FT;
-        // Aim arm height toward ball center at attack plane (x=1.25 m -> Z = -4.1 ft).
-        const shoulderY = 2.6 - hitU * 0.18;
-        const aimPitch = clamp(-Math.atan2(ballY - shoulderY, 2.8) - 0.15, -1.1, 0.85) + followU * 0.95;
+        // Plant feet just behind the kitchen line, align paddle shoulder with ball, and reach straight onto contact.
+        const ballW = mToV(flight.attackCross.x, flight.attackCross.y, flight.attackCross.z);
+        const hs = noun.userData.handSide;
+        const hitX = clamp(ballW.x - hs * 1.48, -HALF_W_FT + 0.2, HALF_W_FT - 0.2);
+        const z = lerp(baseZ, -(KIT_FT + 0.26), hitU);
+        const lean = 0.85 * hitU - 0.12 * followU;
+        const reachZ = 0.88 * hitU - 0.10 * followU;
+        const curX = lerp(homeX, hitX, hitU * 0.94 + moveU * 0.06);
         this._poseOpponent(noun, {
-          x: lerp(homeX, clamp(atkXFt + (side === 'left' ? -1.15 : 1.15), -HALF_W_FT + 0.4, HALF_W_FT - 0.4), hitU * 0.95 + moveU * 0.05),
+          x: curX,
           z,
-          crouch: 0.48 + 0.34 * hitU,
-          lean: 0.95 * hitU - 0.12 * followU,
+          crouch: 0.42 + 0.32 * hitU,
+          lean,
           sway,
-          armPitch: lerp(0.18, aimPitch, hitU),
-          armYaw: (side === 'left' ? -0.1 : 0.1) + followU * (side === 'left' ? 0.2 : -0.2),
-          armRoll: (side === 'left' ? -0.18 : 0.18) * (1 - hitU),
-          reachZ: reach,
-          squash: hitU * (1 - followU) * 0.6,
+          reachZ,
+          squash: hitU * (1 - followU) * 0.55,
+          armPitch: 0,
+          armYaw: 0,
+          armRoll: 0,
+          armLen: 1,
         });
+        // Compute exact world shoulder -> ball vector so the paddle face meets the ball in 3D space.
+        noun.updateMatrixWorld(true);
+        const shoulderW = new THREE.Vector3();
+        noun.userData.arm.getWorldPosition(shoulderW);
+        const toBall = ballW.clone().sub(shoulderW);
+        const dist = Math.max(0.8, toBall.length());
+        const yawWorld = Math.atan2(toBall.x, toBall.z);
+        const pitchWorld = -Math.atan2(toBall.y, Math.hypot(toBall.x, toBall.z));
+        const torsoPitch = noun.userData.torso.rotation.x;
+        noun.userData.arm.rotation.order = 'YXZ';
+        noun.userData.arm.rotation.set(
+          lerp(0.18, pitchWorld - torsoPitch, hitU) + followU * 0.85,
+          lerp(0, yawWorld, hitU) + followU * (hs * 0.18),
+          lerp(hs * -0.18, 0, hitU)
+        );
+        // Scale forearm/paddle reach modestly to bridge exact contact distance (~2.0 ft baseline paddle reach).
+        noun.userData.arm.scale.set(1, 1, lerp(1, clamp(dist / 1.95, 0.9, 1.38), hitU));
       } else if (isActive && flight.result === 'good') {
-        // Steps forward expecting a float, then lowers paddle and concedes the kitchen drop!
+        // Steps forward expecting a float, then lowers paddle and concedes the kitchen drop.
         const z = lerp(baseZ, -(KIT_FT + 0.55), moveU * (1 - afterGood * 0.6));
         const crouch = lerp(0.28, 0.72, moveU * (1 - afterGood * 0.35));
-        const armDrop = lerp(0.15, 0.98, afterGood); // lower paddle clearly
+        const armDrop = lerp(0.15, 0.98, afterGood);
+        noun.userData.arm.rotation.order = 'XYZ';
         this._poseOpponent(noun, {
           x,
           z,
           crouch,
-          lean: lerp(0.35, 0.12, afterGood) * moveU,
+          lean: lerp(0.32, 0.10, afterGood) * moveU,
           sway,
           armPitch: armDrop,
           armYaw: side === 'left' ? -0.2 : 0.2,
           armRoll: side === 'left' ? -0.35 * (1 - afterGood) : 0.35 * (1 - afterGood),
-          reachZ: 0.35 * moveU * (1 - afterGood),
+          reachZ: 0.28 * moveU * (1 - afterGood),
         });
       } else if (flight.result === 'long' || flight.result === 'wide') {
         // Pull back and watch it sail out.
         const z = baseZ - afterLong * 1.1;
+        noun.userData.arm.rotation.order = 'XYZ';
         this._poseOpponent(noun, {
           x,
           z,
@@ -1069,6 +1116,7 @@ export class Court {
       } else {
         // Partner or net relax.
         const breathe = this.still ? 0 : Math.sin(idleTime * 2) * 0.03;
+        noun.userData.arm.rotation.order = 'XYZ';
         this._poseOpponent(noun, {
           x,
           z: baseZ,
@@ -1083,9 +1131,8 @@ export class Court {
   }
 
   /** Set the foreground ball + player paddle while aiming/drawing before release. */
-  renderReady({ start, pullFrac = 0, aimDeg = 0, spin = -20, swing = 0, rollIn = 1, idleTime = 0 }) {
+  renderReady({ start, pullFrac = 0, aimDeg = 0, spin = -20, swing = 0, rollIn = 1, idleTime = 0, shadow = false }) {
     const r = clamp01(rollIn);
-    // Gentle roll-in from slightly to the side on ball transitions.
     const bx = start.x - (1 - r) * 0.45;
     const by = start.y + (1 - r) * (start.side || -1) * 0.85;
     const bz = start.z - (1 - r) * (start.z - BALL_R) * 0.6;
@@ -1097,21 +1144,26 @@ export class Court {
     this.groundU.uBall.value.copy(this.ball.position);
     this.groundU.uBallOn.value = 1;
 
-    // Draw paddle smoothly backward and slightly down while the ball stays completely still.
+    // Hold paddle slightly off to the side and below the ball so the yellow ball stays clearly visible.
     const pV = mToV(start.x, start.y, start.z);
-    const drawZ = pullFrac * 2.5 - swing * 2.2;
-    const drawY = -0.35 - pullFrac * 0.95 + swing * 0.35;
     const aimRad = (aimDeg * Math.PI) / 180;
-    const drawX = Math.sin(aimRad) * 0.72 * pullFrac;
+    const drawZ = pullFrac * 2.15 - swing * 2.2;
+    const drawY = -0.68 - pullFrac * 0.82 + swing * 0.35;
+    const drawX = lerp(0.86, 0.18, pullFrac) + Math.sin(aimRad) * 0.72 * pullFrac;
     const tiltSpin = clamp((spin + 20) / 60, 0, 1);
 
     this.playerPaddle.visible = true;
-    this.playerPaddle.position.set(pV.x + 0.18 + drawX, pV.y + drawY, pV.z + 1.05 + drawZ);
-    this.playerPaddle.rotation.set(-0.28 - pullFrac * 0.55 + swing * 1.15 - tiltSpin * 0.24, -aimRad * 0.65, -0.06);
+    this.playerPaddle.position.set(pV.x + drawX, pV.y + drawY, pV.z + 0.92 + drawZ);
+    this.playerPaddle.rotation.set(-0.34 - pullFrac * 0.52 + swing * 1.15 - tiltSpin * 0.22, -aimRad * 0.65 - 0.18 * (1 - pullFrac), -0.14);
 
     this.resetOpponents(start, idleTime);
     this.frameNo += 1;
-    if (this.frameNo % this.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
+    if (shadow || this.shadowDirty || r < 1 || pullFrac > 0) {
+      if (this.shadowDirty || this.frameNo % this.shadowEvery === 0) {
+        this.renderer.shadowMap.needsUpdate = true;
+        this.shadowDirty = false;
+      }
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1129,7 +1181,7 @@ export class Court {
     // Physical ball spin around its left-pointing horizontal axis.
     const ux = flight.ux;
     const uy = flight.uy;
-    const worldSpinAxis = new THREE.Vector3(-ux, 0, uy).normalize(); // M((-uy, ux, 0)) = (-ux, 0, uy)
+    const worldSpinAxis = new THREE.Vector3(-ux, 0, uy).normalize();
     this.ball.quaternion.setFromAxisAngle(worldSpinAxis, flight.spin * t + 0.5);
 
     // Subtle squash at first bounce.
@@ -1165,8 +1217,8 @@ export class Court {
       const sw = smooth(0, 0.09, t);
       const drop = smooth(0.14, 0.34, t);
       this.playerPaddle.visible = true;
-      this.playerPaddle.position.set(pV.x + 0.15, pV.y - 0.15 - drop * 1.4, pV.z + 0.3 - sw * 1.15);
-      this.playerPaddle.rotation.set(0.32 + sw * 0.45, -(flight.aimDeg * Math.PI) / 180 * 0.5, -0.04);
+      this.playerPaddle.position.set(pV.x + 0.35, pV.y - 0.32 - drop * 1.35, pV.z + 0.35 - sw * 1.15);
+      this.playerPaddle.rotation.set(0.32 + sw * 0.45, -(flight.aimDeg * Math.PI) / 180 * 0.5, -0.08);
     } else {
       this.playerPaddle.visible = false;
     }
