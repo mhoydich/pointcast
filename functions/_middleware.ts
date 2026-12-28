@@ -20,7 +20,7 @@ import { readSessionFromRequest, type AuthEnv } from './api/auth/session';
 import { hasDirectorDeskAccess } from '../src/lib/director-access';
 import { POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT } from '../src/lib/auth/session-bridge-script';
 import { withStaticAudioRange } from '../src/lib/server/static-audio-range';
-import { FILMS, sliceFilm } from '../src/lib/server/film-slices';
+import { FILMS, sizeOf, sliceFilm } from '../src/lib/server/film-slices';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_CANONICAL, HOME_SHARE_TITLE, HOME_SHARE_DESCRIPTION, HOME_SHARE_WIDTH, HOME_SHARE_HEIGHT, homeShareEditionForDate } from '../src/lib/home-share-editions.mjs';
 import { isEtherTidesPlayer, etherTidesResponse } from './_lib/ether-tides-player';
 import { loomShareResponse } from './_lib/loom-share';
@@ -376,6 +376,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     const assets = (env as unknown as { ASSETS: { fetch: (r: Request) => Promise<Response> } }).ASSETS;
     return sliceFilm(request, await assets.fetch(new Request(new URL(film.file, url.origin).toString(), request)), film.bytes);
   }
+  // Every other film and sound, at its own address. A player gets the part it asks for, and anybody else gets the file.
+  const bytes = isGet || request.method === 'HEAD' ? sizeOf(url.pathname) : undefined;
+  if (bytes) return sliceFilm(request, await next(), bytes);
 
   // Noticeboard reads stay quiet after existing host/canonical redirects.
   // Exact aliases resolve before directory rewriting; resident /agents/* routes
