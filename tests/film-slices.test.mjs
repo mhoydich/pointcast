@@ -1,5 +1,5 @@
-// The prayer site plays some films itself. Pages hands a file over whole, and an iPhone only takes a
-// film in slices, so the middleware cuts them. Every slice has to match the file byte for byte.
+// Pages hands a file over whole, and an iPhone only takes a film in slices, so the middleware cuts them.
+// Every slice has to match the file byte for byte.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
@@ -14,7 +14,7 @@ const size = file.length;
 test('films come in slices', async (t) => {
   const server = await createServer({configFile:false,appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,entries:[],include:[]},server:{middlewareMode:true,hmr:false,ws:false}});
   try {
-    const { FILMS } = await server.ssrLoadModule('/src/lib/server/film-slices.ts');
+    const { FILMS, sizeOf } = await server.ssrLoadModule('/src/lib/server/film-slices.ts');
     const { onRequest } = await server.ssrLoadModule('/functions/_middleware.ts');
     // Like Pages: the whole file, whatever was asked for, and no length told yet.
     const ask = async (headers = {}, { method = 'GET', whole } = {}) => {
@@ -46,7 +46,7 @@ test('films come in slices', async (t) => {
         assert.ok(hits(include, address), address);
         assert.ok(!hits(exclude, address), `${address} never gets to a Function`);
       }
-      assert.ok(hits(exclude, '/pray/films/media/six-moons.mp4'), 'the plain file does not need one');
+      for (const plain of ['/pray/films/media/six-moons.mp4', '/one-breath/breath.m4a', '/pray/giant-flame/media/hearth.mp3']) assert.ok(!hits(exclude, plain), `${plain} never gets to a Function`);
     });
 
     await t.test('each slice matches the file', async () => {
@@ -63,6 +63,32 @@ test('films come in slices', async (t) => {
         assert.equal(headers.get('content-type'), 'video/mp4');
         assert.ok(body.equals(file.subarray(from, to + 1)), `${range}: wrong bytes`);
       }
+    });
+
+    await t.test('a film at its own address comes in slices too', async () => {
+      const path = '/third-shot/film.mp4', plain = readFileSync(new URL(`public${path}`, root));
+      assert.equal(sizeOf(path), plain.length);
+      const get = async (headers, method = 'GET') => {
+        const response = await onRequest({ request: new Request('https://pointcast.xyz' + path, { method, headers }), waitUntil: () => {}, env: {},
+          next: async () => new Response(method === 'HEAD' ? null : plain, { headers: { 'content-type': 'video/mp4', etag: '"now"' } }) });
+        return { status: response.status, range: response.headers.get('content-range'), ready: response.headers.get('accept-ranges'), body: Buffer.from(await response.arrayBuffer()) };
+      };
+      const first = await get({ range: 'bytes=0-1' });
+      assert.equal(first.status, 206); assert.equal(first.range, `bytes 0-1/${plain.length}`); assert.ok(first.body.equals(plain.subarray(0, 2)));
+      const later = await get({ range: 'bytes=1000000-1999999' });
+      assert.equal(later.status, 206); assert.ok(later.body.equals(plain.subarray(1_000_000, 2_000_000)));
+      const all = await get({});
+      assert.equal(all.status, 200); assert.equal(all.ready, 'bytes'); assert.ok(all.body.equals(plain));
+      assert.equal((await get({}, 'HEAD')).status, 200);
+    });
+
+    await t.test('the sizes are read from the files, and leave the others to static-audio-range.ts', async () => {
+      const { mediaSizes, written } = await import('../scripts/media-sizes.mjs');
+      const sizes = mediaSizes();
+      assert.equal(sizes['/third-shot/film.mp4'], statSync(new URL('public/third-shot/film.mp4', root)).size);
+      assert.deepEqual(JSON.parse(written(sizes)), sizes);
+      for (const path of ['/audio/starjam/welcome.m4a', '/chime/chime-demo.wav', '/pray/open/media/open.m4a', '/no-such-film.mp4', '/constructor']) assert.equal(sizeOf(path), undefined, path);
+      for (const script of ['build', 'build:bare', 'build:pages']) assert.match(JSON.parse(read('package.json')).scripts[script], /media-sizes\.mjs && .*astro\.mjs build/, script);
     });
 
     await t.test('a slice past the end is refused, with the size', async () => {

@@ -1,16 +1,22 @@
-// Films the prayer site plays itself, handed over in slices.
+// Films and sounds, handed over in slices.
 //
 // Pages answers every request for a file with the whole file, whatever Range asks for
 // (https://developers.cloudflare.com/pages/configuration/serving-pages/#behavior), and an iPhone only
 // plays a film it can take in slices. static-audio-range.ts does this for a few small audio files by
 // holding the file in memory. A film is too big for that, so here it runs straight through.
 //
-// A film plays from /pray/films/play/<name>. There is no ".mp4" in that address because
-// public/_routes.json keeps everything ending in .mp4 away from Functions.
+// Any .mp4, .mp3 or .m4a in public/ that's asked for in slices comes through sizeOf(), at its own address.
+// The prayer site's own films also play from /pray/films/play/<name>, which is where they started.
 //
 // The sizes are exact, because Pages adds Content-Length only after the Function returns.
-// tests/film-slices.test.mjs checks them against the files.
+// scripts/media-sizes.mjs writes them down at the start of every build. tests/film-slices.test.mjs checks them.
+import SIZES from './media-sizes.json';
+
 export type Film = { file: string; bytes: number };
+const ELSEWHERE = /^\/(?:audio\/starjam|chime|pray\/open)\//;   // static-audio-range.ts looks after these
+export const sizeOf = (pathname: string): number | undefined =>
+  ELSEWHERE.test(pathname) || !Object.hasOwn(SIZES, pathname) ? undefined : (SIZES as Record<string, number>)[pathname];
+
 export const FILMS = new Map<string, Film>([
   ['/pray/films/play/affirmations', { file: '/pray/films/media/affirmations.mp4', bytes: 21_123_041 }],
   ['/pray/films/play/all-the-poses', { file: '/pray/films/media/all-the-poses.mp4', bytes: 17_824_648 }],
