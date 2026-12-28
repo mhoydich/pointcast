@@ -55,7 +55,7 @@ export async function open(id, make, words) {
   const canvas = $('view'), line = $('line'), acts = $('acts'), body = document.body, qs = new URLSearchParams(location.search);
   const calmQ = matchMedia('(prefers-reduced-motion: reduce)');
   const still = qs.has('still'); if (still) body.classList.add('still'); // pictures and tests: nothing moves until seven.step() says so
-  let scene = null, quality = 1, last = 0, running = false, frames = 0, lineTimer = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0;
+  let scene = null, quality = 1, last = 0, running = false, frames = 0, lineTimer = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0, muted = kept() === 'off';
 
   const plain = (why) => { dead = true; body.classList.add('plain'); body.dataset.why = why; line.textContent = words.without || 'This one needs a newer browser. The idea still works without it.'; acts.replaceChildren(); $('about').hidden = false; };
   const gl = qs.has('plain') ? null : canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
@@ -76,10 +76,12 @@ export async function open(id, make, words) {
     said: line.textContent,
     // Small text buttons under the line: {label, run} or {label, href}. acts([]) clears them.
     acts(list = []) {
+      const born = performance.now(), early = (e) => !still && performance.now() - born < 450 && !e.preventDefault(); // the second half of a double tap isn't meant for a button that's only just come up
       acts.replaceChildren(...list.filter(Boolean).map((a) => {
         if (a.node) return a.node;
         const el = document.createElement(a.href ? 'a' : 'button'); el.textContent = a.label;
-        if (a.href) el.href = a.href; else { el.type = 'button'; el.addEventListener('click', (e) => { wake(); a.run(e); }); }
+        if (a.href) el.href = a.href; else el.type = 'button';
+        el.addEventListener('click', (e) => { if (early(e) || !a.run) return; wake(); a.run(e); });
         return el;
       }));
     },
@@ -89,7 +91,7 @@ export async function open(id, make, words) {
       S.finished = true; S.awake(false);
       S.acts([...extra, again && { label: words.again || 'Again', run: () => S.again() }, i < ORDER.length - 1 ? { label: 'Next: ' + n[1], href: '../' + n[0] + '/' } : { label: 'All seven', href: '../' }]);
     },
-    again() { S.finished = false; S.acts([]); S.say(words.start); scene.again?.(); },
+    again() { S.finished = false; S.acts([]); S.say(words.start); scene.again?.(); canvas.focus({ preventScroll: true }); },
     // The colour of the words, and the room's own shade behind them ("r,g,b").
     ink(color, shade) { document.documentElement.style.setProperty('--ink', color); if (shade) document.documentElement.style.setProperty('--shade', shade); },
     buzz(ms = 12) { if (!S.calm) try { navigator.vibrate?.(ms); } catch { /* not this phone */ } },
@@ -124,13 +126,13 @@ export async function open(id, make, words) {
   /* sound wakes with the first touch, never before */
   function wake() {
     if (!audio && (window.AudioContext || window.webkitAudioContext)) {
-      try { audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); S.sound = makeSound(audio); S.sound.master.gain.value = kept() === 'off' ? 0 : 1; scene?.hear?.(S.sound); } catch { audio = null; S.sound = null; }
+      try { audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); S.sound = makeSound(audio); S.sound.master.gain.value = muted ? 0 : 1; scene?.hear?.(S.sound); } catch { audio = null; S.sound = null; }
     }
     if (audio && audio.state !== 'running') audio.resume().catch(() => {});
   }
-  const label = () => { const off = kept() === 'off'; $('sound').textContent = off ? 'Sound is off' : 'Sound is on'; $('sound').setAttribute('aria-pressed', String(!off)); };
+  const label = () => { $('sound').textContent = muted ? 'Sound is off' : 'Sound is on'; $('sound').setAttribute('aria-pressed', String(!muted)); };
   for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, () => { if (audio && audio.state !== 'running' && !document.hidden) wake(); }, { capture: true, passive: true }); // whichever of these the phone counts as a real touch
-  $('sound').addEventListener('click', () => { keep(kept() === 'off' ? 'on' : 'off'); wake(); label(); S.sound?.master.gain.setTargetAtTime(kept() === 'off' ? 0 : 1, S.sound.t, .08); });
+  $('sound').addEventListener('click', () => { muted = !muted; keep(muted ? 'off' : 'on'); wake(); label(); S.sound?.master.gain.setTargetAtTime(muted ? 0 : 1, S.sound.t, .08); });
   label();
 
   /* about */
@@ -166,7 +168,9 @@ export async function open(id, make, words) {
   function frame(ms) {
     if (!running) return; requestAnimationFrame(frame);
     const real = (ms - last) / 1000; last = ms; if (real <= 0 || real > .5) return;
-    const dt = Math.min(real, .05); clock += dt; frames++; scene.update(dt, clock); scene.draw(); pace(real);
+    frames++; pace(real); // before the picture is drawn, never after: a canvas that changes size is black until something's drawn on it
+    for (let left = scene.steady ? real : Math.min(real, .05); left > 1e-4; left -= .05) { const dt = Math.min(left, .05); clock += dt; scene.update(dt, clock); } // steady: a second in this room is a second, however slow the phone
+    scene.draw();
   }
   const go = () => { if (running || still || dead) return; running = true; last = performance.now(); requestAnimationFrame(frame); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { running = false; audio?.suspend?.().catch(() => {}); scene?.away?.(true); } else { audio?.resume?.().catch(() => {}); scene?.away?.(false); if (wantAwake) S.awake(true); go(); } });

@@ -58,6 +58,11 @@ test('nothing sent, one thing kept, and words only ever go in as words', () => {
   assert.match(words.look.about.text.join(' '), /Never look at the sun itself/);
 });
 
+test('the frame: a picture that changes size is drawn again before anybody sees it, and a page that only half arrives says so', () => {
+  const frame = read('seven.js').match(/function frame\(ms\) \{[\s\S]*?\n  \}/)[0];
+  assert.ok(frame.includes('pace(real)') && frame.indexOf('pace(real)') < frame.indexOf('scene.draw()'), 'resizing a canvas wipes it, so size first and draw after');
+  for (const r of ROOMS) assert.match(read(r + '/index.html'), /<script type="module" onerror="[^"]*didn’t arrive[^"]*Try again/, r);
+});
 test('sound starts with a touch, and stops when you leave', () => {
   assert.equal((code['seven.js'].match(/new \(window\.AudioContext/g) || []).length, 1);
   assert.match(code['seven.js'], /document\.hidden\) \{ running = false; audio\?\.suspend/);
