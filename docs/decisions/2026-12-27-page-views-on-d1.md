@@ -37,7 +37,10 @@ reads D1 instead, they can go, and those writes come back.
 2. Put `<script src="https://pointcast.xyz/visits.js" defer></script>` in its pages.
 3. Say so on its privacy page.
 
-Not counted, on purpose:
+Not counted here:
 
 - **elsegundo.xyz** adds up its own visits. `studio_visits` reads its open totals.
-- **officenoun.xyz** tells visitors "no analytics, no trackers". It stays uncounted unless that sentence changes first.
+
+Counted via `/visits.js` (excluding quiet/local-only pages):
+
+- **industrynext.xyz**, **stampz.xyz**, and **officenoun.xyz** (after updating `/privacy/` on 2026-12-28).
