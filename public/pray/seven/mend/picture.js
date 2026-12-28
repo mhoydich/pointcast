@@ -741,11 +741,14 @@ export default function picture(S) {
     return {near:parts.map(p=>Array.from(p.near).sort((a,b)=>a-b))};
   }
 
-  function hand(x,y) {
+  // Where a finger is in the room: as far back as z, or on something as high as low, whichever it meets first.
+  // So a piece stays under the finger all the way: along the table, then up to where it belongs.
+  function hand(x,y,z,low=-Infinity) {
     const u=(2*x/view.w-1)/lensX,v=(1-2*y/view.h)/lensY;
     const dy=forward[1]+v*up[1],dz=forward[2]+v*up[2];
-    const t=-eye[2]/Math.min(-.0001,dz);
-    return {x:eye[0]+u*t,y:eye[1]+dy*t,z:0};
+    let t=(z-eye[2])/Math.min(-.0001,dz);
+    if(eye[1]+dy*t<low) t=(low-eye[1])/Math.min(-.0001,dy);
+    return {x:eye[0]+u*t,y:eye[1]+dy*t,z:eye[2]+dz*t};
   }
 
   function camera(pass,sx,sy) {
