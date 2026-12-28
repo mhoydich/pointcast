@@ -190,6 +190,8 @@ export const AGENT_SURFACES = {
     standardsPassportSpec: 'https://pointcast.xyz/standards/agent-identity/spec.md',
     standardsCheck: 'https://pointcast.xyz/standards/check/',
     standardsRegistry: 'https://pointcast.xyz/standards/registry/',
+    magpieStation: 'https://pointcast.xyz/magpie/station/',
+    stations: 'https://pointcast.xyz/stations/',
   },
   json: {
     atlasJson: 'https://pointcast.xyz/atlas.json',
@@ -326,6 +328,7 @@ export const AGENT_SURFACES = {
     // The public pointcast-chain devnet (its own Worker, not pointcast.xyz): no value, may reset. Guide: /chain/bots/.
     chainDevnet: 'https://pointcast-devnet.mhoydich.workers.dev',
     chainDevnetMcp: 'https://pointcast-devnet.mhoydich.workers.dev/mcp',
+    stations: 'https://pointcast.xyz/api/stations',
   },
   patterns: {
     block: 'https://pointcast.xyz/b/{id}',

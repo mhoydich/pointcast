@@ -1,5 +1,5 @@
-// Only the first-party MH station has an automatic source. Other broadcasts
-// arrive as local files. Never fetch an address supplied by a station.
+// First-party hosted stations (MH and /s/<CODE>/) plus local station files.
+// Never fetch an address supplied inside a station file.
 import { MH } from "./pins.js";
 
 const storeName = "subscriptions";
@@ -72,23 +72,51 @@ async function download(path, limit) {
   } finally { await stream.cancel().catch(() => {}); }
 }
 
+export function hostedPathFor(code) {
+  const clean = String(code || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,16}$/.test(clean)) throw Error("Invalid station code.");
+  return clean === MH.code ? "/mh/station.json" : "/s/" + clean + "/station.json";
+}
+
+export function hostedPageFor(code) {
+  const clean = String(code || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,16}$/.test(clean)) throw Error("Invalid station code.");
+  return clean === MH.code ? "/mh/" : "/s/" + clean + "/";
+}
+
 let verifier;
-async function verify(bytes, hosted) {
+async function verify(bytes, checkMhPin) {
   const { parsePacket, readStation, continuity, bookmark, SOURCES } = await import("./protocol.js");
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   const packet = parsePacket(text);
   verifier ??= download("/chain/yard/verifier/pointcast_chain.wasm", 2 * 1024 * 1024)
     .catch(error => { verifier = null; throw error; });
   const station = await readStation(packet, await verifier);
-  if (hosted || station.code === MH.code) continuity(MH, station);
+  if (checkMhPin || station.code === MH.code) continuity(MH, station);
   station.sourceURLs = station.shows.map(show => SOURCES[show.source].url);
   return { station, pin: bookmark(station), text };
 }
+
 export async function receive(file) {
   const { MAX_PACKET } = await import("./protocol.js");
   if (file && file.size > MAX_PACKET) throw Error("Choose a file up to 384 KiB.");
   const bytes = file ? await file.arrayBuffer() : await download("/mh/station.json", MAX_PACKET);
-  return verify(bytes, !file);
+  const copy = await verify(bytes, !file);
+  if (!file) copy.hosted = true;
+  return copy;
+}
+
+export async function receiveHosted(code) {
+  const { MAX_PACKET } = await import("./protocol.js");
+  const clean = String(code || "").trim().toUpperCase();
+  const path = hostedPathFor(clean);
+  const bytes = await download(path, MAX_PACKET);
+  const copy = await verify(bytes, clean === MH.code);
+  if (copy.station.code !== clean) {
+    throw Error("Downloaded station code does not match " + clean + ".");
+  }
+  copy.hosted = true;
+  return copy;
 }
 
 export async function inspect(db, copy) {
@@ -104,14 +132,16 @@ export async function reopen(record, code) {
   if (copy.station.code !== code || continuity(record.pin, copy.station) !== "same") {
     throw Error("This saved copy no longer matches its checkpoint.");
   }
+  copy.hosted = Boolean(record.hosted || code === MH.code);
   return copy;
 }
 
 export async function subscribe(db, decision, markRead = true) {
   const { station, pin, text, previous, change } = decision;
   const read = markRead ? station.shows.length : previous?.read ?? 0;
-  if (change === "same" && read === previous.read) return previous;
-  return save(db, station.code, previous, { pin, text, read });
+  const hosted = Boolean(decision.hosted || previous?.hosted || station.code === MH.code);
+  if (change === "same" && read === previous.read && Boolean(previous.hosted) === hosted) return previous;
+  return save(db, station.code, previous, { pin, text, read, ...(hosted ? { hosted: true } : {}) });
 }
 
 export async function account(method = "GET", scope) {
@@ -123,6 +153,26 @@ export async function account(method = "GET", scope) {
   if (response.status === 409) throw Error("Your account changed. Reload before choosing again.");
   if (response.status === 401) return { signedIn: false };
   if (!response.ok) throw Error("Account subscriptions are unavailable. Please try again later.");
+  const result = await response.json();
+  if (!result.ok) throw Error("Could not check your PointCast account.");
+  return result;
+}
+
+export async function accountStations(method = "GET", { scope, code } = {}) {
+  const headers = {};
+  if (scope) headers["X-PointCast-Account"] = scope;
+  const init = {
+    method, credentials: "same-origin", redirect: "error", cache: "no-store",
+    headers, signal: AbortSignal.timeout(10000),
+  };
+  if (method !== "GET") {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify({ code });
+  }
+  const response = await fetch("/api/me/stations", init);
+  if (response.status === 409) throw Error("Your account or followed station key changed. Reload before choosing again.");
+  if (response.status === 401) return { signedIn: false, stations: [] };
+  if (!response.ok) throw Error("Account station bookmarks are unavailable. Please try again later.");
   const result = await response.json();
   if (!result.ok) throw Error("Could not check your PointCast account.");
   return result;
