@@ -10,6 +10,7 @@
  * are rows of their own (scripts/score-projects.mjs), and `chainPageviews` below sums them for /register.
  */
 import { writeFileSync, readFileSync } from 'node:fs';
+import { cleanPath } from '../src/lib/page-views.mjs';
 const COUNTERS_ONLY = process.argv.includes('--counters-only');
 const NS = (readFileSync('wrangler.toml', 'utf8').match(/binding = "PC_ANALYTICS_KV"\s*\nid = "([0-9a-f]+)"/) || [])[1];
 const ACCOUNT = '699061394cac705067bad6a7a4bd2db5';
@@ -52,7 +53,7 @@ if (NS && TOKEN) {
           live.counters['/dock'] = (live.counters['/dock'] || 0) + 1;
           continue;
         }
-        const path = typeof record?.meta?.path === 'string' ? record.meta.path : '';
+        const path = cleanPath(record?.meta?.path);
         if ((record?.event !== 'pageview' && record?.event !== 'page_view') || !path || path.startsWith('/_')) continue;
         const weight = Number.isFinite(record.sampled) && record.sampled > 0 ? record.sampled : 1;
         live.pageviews[path] = (live.pageviews[path] || 0) + weight;

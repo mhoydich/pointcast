@@ -25,20 +25,32 @@ const ADD = `INSERT INTO page_views (site, day, path, views)
 
 /** How many of a site's pages a day's answer names. The rest are in its total. */
 const PLACES = 200;
-const ONE_DAY = `SELECT site, path, views, total FROM (
-    SELECT site, path, views, SUM(views) OVER (PARTITION BY site) AS total, ROW_NUMBER() OVER (PARTITION BY site ORDER BY views DESC, path) AS place
+// Older beacons filed /loom/index.html separately. Combine aliases before
+// ranking, so two small rows cannot lose a place in the daily top 200.
+const ONE_DAY = `WITH combined AS (
+    SELECT site, CASE
+      WHEN path = '/index.html' THEN '/'
+      WHEN path GLOB '*/index.html' THEN substr(path, 1, length(path) - length('/index.html'))
+      ELSE path END AS canonical, SUM(views) AS views
     FROM page_views WHERE site IN (SELECT value FROM json_each(?1)) AND day = ?2
+    GROUP BY site, canonical
+  )
+  SELECT site, canonical AS path, views, total FROM (
+    SELECT site, canonical, views, SUM(views) OVER (PARTITION BY site) AS total, ROW_NUMBER() OVER (PARTITION BY site ORDER BY views DESC, canonical) AS place
+    FROM combined
   ) WHERE place <= ${PLACES} ORDER BY site, place`;
 // MIN() on its own is one step into the key; grouped, it would read the whole table.
 const BEGAN = `SELECT value AS site, (SELECT MIN(day) FROM page_views WHERE site = value) AS since FROM json_each(?1)`;
 const ONE_PAGE = `SELECT COALESCE(SUM(views), 0) AS views, (SELECT MIN(day) FROM page_views WHERE site = ?1) AS since
-  FROM page_views WHERE site = ?1 AND path = ?2 AND day IN (SELECT value FROM json_each(?3))`;
+  FROM page_views WHERE site = ?1 AND path IN (?2, ?4) AND day IN (SELECT value FROM json_each(?3))`;
 
 const PATH_RE = /^\/[\w\-\/.]{0,119}$/;
-/** /drum/ and /drum are one page. Anything that doesn't look like an address on the site is undefined. */
+/** /drum/, /drum/index.html and /drum are one page. Anything that doesn't look like an address on the site is undefined. */
 export function cleanPath(value) {
-  if (typeof value !== 'string') return undefined;
-  const path = value.trim().replace(/\/+$/, '') || '/';
+  if (typeof value !== 'string' || value.length > 256) return undefined;
+  const raw = value.trim();
+  if (!raw.startsWith('/')) return undefined;
+  const path = raw.replace(/\/+$/, '').replace(/\/index\.html$/, '') || '/';
   return PATH_RE.test(path) && !path.includes('..') ? path : undefined;
 }
 
@@ -117,10 +129,11 @@ export async function readDay(db, sites, day) {
   return out;
 }
 
-/** One page's views over the last `days` UTC days: at most `days` rows read, so every page can ask. */
+/** Look up both exact keys per day, without scanning the site's other paths. */
 export async function readPage(db, site, path, days, now) {
   try {
-    const row = await db.prepare(ONE_PAGE).bind(site, path, JSON.stringify(daysBack(days, now))).first();
+    const index = path === '/' ? '/index.html' : path + '/index.html';
+    const row = await db.prepare(ONE_PAGE).bind(site, path, JSON.stringify(daysBack(days, now)), index).first();
     return { views: row?.views ?? 0, since: row?.since ?? null };
   } catch (error) {
     if (noTableYet(error)) return { views: 0, since: null };

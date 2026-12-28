@@ -11,11 +11,21 @@
 // (/register). Skips obvious bots and any host that is not pointcast.xyz.
 (function () {
   try {
-    if (!location.hostname.endsWith('pointcast.xyz')) return;
+    if (!/^(www\.)?pointcast\.xyz$/.test(location.hostname)) return;
+    if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl || window.top !== window.self) return;
     if (navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse/i.test(navigator.userAgent)) return;
-    var path = location.pathname.replace(/\/+$/, '') || '/';
+    var path = location.pathname.replace(/\/+$/, '').replace(/\/index\.html$/, '') || '/';
     var body = JSON.stringify({ event: 'pageview', meta: { path: path.slice(0, 120) } });
     if (navigator.sendBeacon) navigator.sendBeacon('/api/analytics', new Blob([body], { type: 'application/json' }));
     else fetch('/api/analytics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+    var slots = document.querySelectorAll('[data-page-views]');
+    if (slots.length && window.fetch) {
+      fetch('/api/views?path=' + encodeURIComponent(path)).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || d.status !== 'ok' || typeof d.views !== 'number' || d.views < 1) return;
+        var when = d.partial && d.since ? 'since ' + new Date(d.since).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : 'this week';
+        var text = '· about ' + d.views + (d.views === 1 ? ' view' : ' views') + ' of this page ' + when;
+        slots.forEach(function (el) { el.textContent = text; el.hidden = false; });
+      }).catch(function () {});
+    }
   } catch (e) {}
 })();
