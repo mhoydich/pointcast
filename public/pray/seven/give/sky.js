@@ -20,7 +20,7 @@ export function moon(ms) {
 }
 // A guess at where you are from your clock's time zone. Never leaves the page.
 export function place(zone) {
-  try { zone ||= Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* no zone */ }
+  try { zone = zone || Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* no zone */ }
   const old = { 'US/Pacific': 'America/Los_Angeles', 'US/Eastern': 'America/New_York', 'US/Central': 'America/Chicago', 'US/Mountain': 'America/Denver', 'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Saigon': 'Asia/Ho_Chi_Minh', 'Europe/Kiev': 'Europe/Kyiv' }[zone] || zone;
   const row = ZONES.split('\n').find((l) => l.startsWith(old + ' '));
   if (row) { const [, a, b] = row.split(' '); return { lat: +a, lon: +b, exact: false }; }

@@ -61,6 +61,7 @@ export default function scene(S) {
       for (let i = 0; i < 700; i++) { if (i === s.ring) continue; const w = pic.where(i); if (!w?.seen || w.x < 8 || w.y < 8 || w.x > S.view.w - 8 || w.y > S.view.h * .84) continue; const dx = w.x - o.x, dy = w.y - o.y, a = dx * v[0] + dy * v[1], b = Math.abs(dx * v[1] - dy * v[0]); if (a < 6) continue; const cost = a + b * 2.1 + Math.max(0, mag[i] - 1) * 26; if (cost < top) { top = cost; i0 = i; } }
       if (i0 >= 0) s.ring = i0; else { s.look.az += v[0] * .3; s.look.alt = S.clamp(s.look.alt - v[1] * .2, .12, 1.5); }
     },
+    tap(on) { if (!on || stage !== 'pick') return; if (s.ring < 0 || s.picked.includes(s.ring)) this.key('right', true); if (s.ring >= 0 && !s.picked.includes(s.ring)) pick(s.ring); }, // a screen reader's press: the next star along
     hear(sound) { snd = voice(sound); },
     again() { if (location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch { /* fine */ } s.picked = []; order = []; s.lit = []; s.ring = -1; run = run2 = aim = field = null; ahead = 0; base = Date.now() - s.t * 1000; name = ''; given = false; plan = null; seen = {}; left = 0; Object.assign(want, { dim: 0, zoom: 1, through: 0 }); sky(); go('pick'); S.track('stars', ''); if (at(0).alt < 0 || Math.abs(near(s.look.az, best())) > 1.2) aim = { from: { ...s.look }, to: { az: best(), alt: S.view.tall ? .5 : .42 }, u: 0, secs: 2.4 }; },
   };

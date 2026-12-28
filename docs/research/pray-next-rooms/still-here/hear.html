@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>hear</title><script>
+// The whole visit's sound, rendered faster than real time, to check levels and the climb. Nothing is played.
+const T = 152, R0 = 1.9034, Ri = .367, A = (R0**1.2 - .4*Ri**1.2)/T, t1 = (R0**1.2 - Ri**1.2)/A, t2 = .6*Ri**1.2/A;
+const R = (t) => t < t1 ? (R0**1.2 - A*t)**(1/1.2) : Ri*Math.sqrt(Math.max(0, (T-t)/t2));
+const F0 = 247; // B3. The real note is a good deal higher; this is brought down so a phone can carry it and it has room to climb.
+window.run = async () => {
+  const sr = 44100, len = 175, c = new OfflineAudioContext(1, sr*len, sr), t00 = performance.now();
+  const nb = c.createBuffer(1, sr*4, sr), nd = nb.getChannelData(0); for (let i=0;i<nd.length;i++) nd[i] = Math.random()*2-1;
+  const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 14; lim.attack.value = .003; lim.release.value = .2; lim.connect(c.destination);
+  const noise = (t, d, f, q, g, type = 'bandpass') => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const v = c.createGain(); v.gain.setValueAtTime(0, t); g.forEach(([a, x]) => v.gain.linearRampToValueAtTime(x, t + a)); s.connect(b).connect(v).connect(lim); s.start(t, Math.random()*3); s.stop(t + d); return b; };
+  noise(0, len, 170, .7, [[1,.030],[len-1,.030]], 'lowpass');                                        // coals
+  const h = noise(2, 1.4, 5200, .6, [[.02,.16],[.25,.24],[.8,.16],[1.0,0]]); h.frequency.setValueAtTime(3600, 2); h.frequency.exponentialRampToValueAtTime(6800, 3);   // the first drop, one second
+  for (let i=0;i<46;i++){ const t = 2 + Math.random()*.96; noise(t, .02, 1500 + Math.random()*3800, 9, [[.001, .35*Math.random()],[.012,0]]); }
+  const t0 = 10, on = 3, dur = T - on, n = 1500;                                                       // the second drop: three seconds of nothing, then a pipe
+  const fc = new Float32Array(n), gc = new Float32Array(n); for (let i=0;i<n;i++){ const t = on + dur*i/(n-1), r = Math.max(R(t), .06); fc[i] = Math.min(F0*R0/r, 5200); const lvl = Math.min(1, (t-on)/5)*Math.min(1, Math.pow(r/R0, .35)); gc[i] = .085*lvl*Math.min(1, (T-t)/.02 + .0); }
+  const v = c.createGain(); v.gain.value = 0; v.gain.setValueCurveAtTime(gc, t0 + on, dur); v.connect(lim); const beat = c.createGain(); beat.gain.value = .62; const l = c.createOscillator(); l.frequency.value = 3.1; const ld = c.createGain(); ld.gain.value = .38; l.connect(ld).connect(beat.gain); l.start(t0); l.stop(len); beat.connect(v);
+  for (const [m, g] of [[1,1],[2,.20],[3,.07]]) { const o = c.createOscillator(); o.frequency.setValueCurveAtTime(fc.map((x) => Math.min(x*m, 15000)), t0 + on, dur); const og = c.createGain(); og.gain.value = g; o.connect(og).connect(beat); o.start(t0 + on); o.stop(t0 + T); }
+  const s = c.createBufferSource(); s.buffer = nb; s.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 14; bp.frequency.setValueCurveAtTime(fc, t0 + on, dur); const bg = c.createGain(); bg.gain.value = 1.5; s.connect(bp).connect(bg).connect(beat); s.start(t0 + on); s.stop(t0 + T);
+  const buf = await c.startRendering(), d = buf.getChannelData(0); const rms = (a, b) => { let s = 0, p = 0; for (let i=a*sr|0;i<b*sr;i++){ s += d[i]*d[i]; p = Math.max(p, Math.abs(d[i])); } return [20*Math.log10(Math.sqrt(s/((b-a)*sr))+1e-9), 20*Math.log10(p+1e-9)].map((x) => +x.toFixed(1)); };
+  return { rendered_ms: Math.round(performance.now() - t00), before: rms(.5,1.9), first_drop: rms(2,3), quiet: rms(10,13), at_30s: rms(38,42), at_91s: rms(99,103), at_130s: rms(138,142), last_10s: rms(152,161.9), after: rms(162.2,165), notes: [3,30,60,90.9,117.9,130.4,142,148,150,151,151.5].map((t) => [t, Math.round(Math.min(F0*R0/Math.max(R(t),.06),5200))]) }; };
+</script>

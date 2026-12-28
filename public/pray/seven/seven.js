@@ -46,7 +46,7 @@ function makeSound(ctx) {
     },
     level() { const a = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(a); let m = 0, r = 0; for (const v of a) { m = Math.max(m, Math.abs(v)); r += v * v; } return { peak: m, rms: Math.sqrt(r / a.length) }; },
   };
-  sound.room();
+  sound.room(); // every scene asks for its own room straight after this. But the noise it's made of comes from one long list, and every shrine was tuned with this one at the front of it: leave it in, or they all change key a little and Let go gets louder
   return sound;
 }
 
@@ -55,7 +55,7 @@ export async function open(id, make, words) {
   const canvas = $('view'), line = $('line'), acts = $('acts'), body = document.body, qs = new URLSearchParams(location.search);
   const calmQ = matchMedia('(prefers-reduced-motion: reduce)');
   const still = qs.has('still'); if (still) body.classList.add('still'); // pictures and tests: nothing moves until seven.step() says so
-  let scene = null, quality = 1, last = 0, running = false, frames = 0, lineTimer = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0, muted = kept() === 'off';
+  let scene = null, quality = 1, last = 0, running = false, frames = 0, lineTimer = 0, going = 0, lock = null, wantAwake = false, audio = null, dead = false, clock = 0, muted = kept() === 'off';
 
   const plain = (why) => { dead = true; body.classList.add('plain'); body.dataset.why = why; line.textContent = words.without || 'This one needs a newer browser. The idea still works without it.'; acts.replaceChildren(); $('about').hidden = false; };
   const gl = qs.has('plain') ? null : canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
@@ -65,13 +65,14 @@ export async function open(id, make, words) {
     id, canvas, gl, words, sound: null, still,
     view: { w: 1, h: 1, pw: 1, ph: 1, dpr: 1, tall: true, line: { x: 0, y: 0, w: 1, h: 1 } },
     get calm() { return calmQ.matches; },
+    get reading() { const a = $('about'); return !a.hidden && a.offsetWidth > innerWidth * .36; }, // somebody's in About and it covers a good part of the picture: a room that tells its story by the clock can wait for them
     clamp,
     // One line at a time. It crosses over slowly. say('') leaves the room to itself.
     say(text = '') {
       text = typeof text === 'function' ? text() : text; if (text === S.said) return; S.said = text;
       clearTimeout(lineTimer);
       if (still || !line.textContent.trim()) { line.textContent = text; line.classList.toggle('off', !text); return; }
-      line.classList.add('off'); lineTimer = setTimeout(() => { line.textContent = text; if (text) line.classList.remove('off'); }, S.calm ? 60 : 560);
+      if (!line.classList.contains('off')) { line.classList.add('off'); going = performance.now(); } lineTimer = setTimeout(() => { line.textContent = text; if (text) line.classList.remove('off'); }, (S.calm ? 60 : 560) - (performance.now() - going)); // the last one only has to go once
     },
     said: line.textContent,
     // Small text buttons under the line: {label, run} or {label, href}. acts([]) clears them.
@@ -97,7 +98,7 @@ export async function open(id, make, words) {
     buzz(ms = 12) { if (!S.calm) try { navigator.vibrate?.(ms); } catch { /* not this phone */ } },
     async awake(on) {
       wantAwake = on;
-      try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => { lock = null; }); } else if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; }
+      try { if (on && !lock && document.visibilityState === 'visible') { const l = await navigator.wakeLock?.request('screen'); if (!l) return; if (lock || !wantAwake) { l.release(); return; } lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } else if (!on && lock) { const l = lock; lock = null; await l.release(); } } catch { /* not allowed just now: the next touch asks again */ }
     },
     track(k, v) { canvas.dataset[k] = v; },
     // Hand somebody a link: the phone's own share sheet, or the clipboard. Resolves 'shared', 'copied', 'closed' or 'failed'.
@@ -116,6 +117,7 @@ export async function open(id, make, words) {
 
   /* size */
   function measure() {
+    const closer = (window.visualViewport?.scale || 1) > 1.02; canvas.style.touchAction = closer ? 'pinch-zoom' : ''; if (scene && closer) return; // somebody pinched the page larger: the picture stays as it is, and lets them pinch it back
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), cap = Math.min(devicePixelRatio || 1, 2) * quality, v = S.view, edge = Math.max(22, 0);
     v.w = w; v.h = h; v.pw = Math.max(2, Math.round(w * cap)); v.ph = Math.max(2, Math.round(h * cap)); v.dpr = v.pw / w; v.tall = h > w;
     const lh = clamp(w * .031 + 17, 28, 52) * 1.15; v.line = { x: edge, y: h - 26 - 52 - lh * (w < 700 ? 2 : 1), w: Math.min(w - edge * 2, 900), h: 52 + lh * (w < 700 ? 2 : 1) };
@@ -140,36 +142,44 @@ export async function open(id, make, words) {
   const show = (on) => { about.hidden = !on; body.classList.toggle('reading', on); more.setAttribute('aria-expanded', String(on)); (on ? about.querySelector('.shut') : more).focus({ preventScroll: true }); };
   more.addEventListener('click', () => show(about.hidden)); about.querySelector('.shut').addEventListener('click', () => show(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !about.hidden) show(false); });
+  const back = () => { if (S.reading) { show(false); canvas.focus({ preventScroll: true }); } }; // a hand on the picture, with About over a good part of it: that's somebody who's done reading
 
   /* a ring round the picture only for people who got there with the keyboard */
   addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
 
   /* touches: one finger at a time, in CSS pixels; nx, ny run 0..1 */
-  let held = null;
+  let held = null, touched = -1e9, shut = false;
   const point = (e) => ({ x: e.clientX, y: e.clientY, nx: e.clientX / S.view.w, ny: e.clientY / S.view.h, type: e.pointerType || 'mouse', down: held !== null, time: e.timeStamp / 1000 });
-  canvas.addEventListener('pointerdown', (e) => { if (held !== null || (e.pointerType === 'mouse' && e.button)) return; held = e.pointerId; try { canvas.setPointerCapture(held); } catch { /* synthetic */ } canvas.focus({ preventScroll: true }); wake(); scene?.press?.(point(e)); });
+  canvas.addEventListener('pointerdown', (e) => { if (held !== null || (e.pointerType === 'mouse' && e.button) || ghost(e)) return; held = e.pointerId; try { canvas.setPointerCapture(held); } catch { /* synthetic */ } shut = S.reading; back(); canvas.focus({ preventScroll: true }); wake(); scene?.press?.(point(e)); });
   canvas.addEventListener('pointermove', (e) => { if (held !== null && e.pointerId !== held) return; scene?.move?.(point(e)); });
-  const lift = (e) => { if (e.pointerId !== held) return; held = null; if (e.type === 'pointerup') wake(); scene?.release?.(point(e), e.type === 'pointercancel'); }; // phones only let sound start when the finger comes up
+  const lift = (e) => { if (e.pointerId !== held) return; held = null; touched = performance.now(); if (e.type === 'pointerup') { wake(); if (wantAwake && !lock) S.awake(true); } scene?.release?.(point(e), e.type === 'pointercancel'); }; // phones only let sound start, or the screen stay on, when the finger comes up
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('touchend', (e) => { if (shut && e.cancelable) e.preventDefault(); shut = false; }); // About went away under this finger, and on a small screen the buttons came back under it. The click that follows would press one of them
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // A screen reader presses with a click and no finger (on Android, with a mouse that weighs nothing). That's a hand too, and it stays long enough to count as holding.
+  const ghost = (e) => e.pointerType === 'mouse' && !e.pressure && /Android/.test(navigator.userAgent), tap = (on) => (scene?.tap ? scene.tap(on) : scene?.key?.('hand', on, false));
+  canvas.addEventListener('click', () => { if (held !== null || performance.now() - touched < 900) return; touched = performance.now(); back(); wake(); tap(true); setTimeout(tap, 1600, false); });
   // Keys on the picture: space or enter is the hand, arrows move it. Scenes get 'hand', 'left', 'right', 'up', 'down'.
-  const NAMES = { ' ': 'hand', Enter: 'hand', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
-  canvas.addEventListener('keydown', (e) => { const n = NAMES[e.key]; if (!n || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); wake(); if (!e.repeat || n !== 'hand') scene?.key?.(n, true, e.repeat); });
-  canvas.addEventListener('keyup', (e) => { const n = NAMES[e.key]; if (n) scene?.key?.(n, false, false); });
+  const NAMES = { ' ': 'hand', Enter: 'hand', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }, pressed = new Set(), up = (n) => { pressed.delete(n); scene?.key?.(n, false, false); };
+  canvas.addEventListener('keydown', (e) => { const n = NAMES[e.key]; if (!n || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); back(); wake(); pressed.add(n); if (!e.repeat || n !== 'hand') scene?.key?.(n, true, e.repeat); });
+  canvas.addEventListener('keyup', (e) => { const n = NAMES[e.key]; if (n) up(n); });
+  canvas.addEventListener('blur', () => pressed.forEach((n) => up(n))); // held down while the keyboard went somewhere else (Tab, or another app): it comes up there, so it comes up here too
 
   /* the loop, and a picture that gets smaller before it gets slow (unless smaller doesn't help, as on a phone saving its battery) */
-  let sum = 0, count = 0, before = 0, tries = 0, fixed = false;
+  let sum = 0, count = 0, before = 0, tries = 0, sharp = 0, fixed = false;
   function pace(real) {
-    if (fixed || real > .2) return; sum += real; if (++count < 70) return; const mean = sum / count; sum = count = 0; if (frames < 120) return;
+    if (fixed) return; sum += Math.min(real, .2); if (++count < 70 && sum < 3) return; const mean = sum / count; sum = count = 0; if (frames < 120 && mean < .1) return; // the first moments are always slow
     if (mean < .0225) { before = 0; return; }
-    if (before && mean > before * .9 && ++tries > 1) { fixed = true; quality = 1; measure(); return; }
-    if (quality <= .5) { fixed = true; return; } before = mean; quality = Math.max(.5, quality * .8); measure();
+    if (!sharp && Math.abs(mean - 1 / 30) < .0015) sharp = quality; // thirty a second on the dot can be the phone's own rule
+    if (quality <= .5) { fixed = true; return; }
+    if (before && mean > before * .9 && ++tries > 1) { fixed = true; if (sharp) { quality = sharp; measure(); } return; } // and then it may as well be sharp
+    before = mean; quality = Math.max(.5, quality * .8); measure();
   }
   function frame(ms) {
-    if (!running) return; requestAnimationFrame(frame);
-    const real = (ms - last) / 1000; last = ms; if (real <= 0 || real > .5) return;
+    if (!running) return; requestAnimationFrame(frame); if (ms - last < 9) return; // sixty a second is plenty: a faster screen gets every second picture, and a cooler phone
+    const real = (ms - last) / 1000; last = ms;
     frames++; pace(real); // before the picture is drawn, never after: a canvas that changes size is black until something's drawn on it
-    for (let left = scene.steady ? real : Math.min(real, .05); left > 1e-4; left -= .05) { const dt = Math.min(left, .05); clock += dt; scene.update(dt, clock); } // steady: a second in this room is a second, however slow the phone
+    for (let left = Math.min(real, scene.steady ? 1 : .05); left > 1e-4; left -= .05) { const dt = Math.min(left, .05); clock += dt; scene.update(dt, clock); } // steady: a second in this room is a second, however slow the phone
     scene.draw();
   }
   const go = () => { if (running || still || dead) return; running = true; last = performance.now(); requestAnimationFrame(frame); };
@@ -177,20 +187,20 @@ export async function open(id, make, words) {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); running = false; }); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   measure();
-  try { scene = await make(S); } catch (e) { console.error(e); plain('the scene could not start: ' + e.message); return; }
-  scene.resize?.(S.view); addEventListener('resize', measure); visualViewport?.addEventListener('resize', measure);
-  scene.update(0, 0); scene.draw(); body.dataset.ready = 'yes';
+  try { scene = await make(S); scene.resize?.(S.view); scene.update(0, 0); scene.draw(); for (const sure of building.splice(0)) sure(); } catch (e) { scene = null; console.error(e); plain('the scene could not start: ' + e.message); return; }
+  addEventListener('resize', measure); visualViewport?.addEventListener('resize', measure); body.dataset.ready = 'yes';
   // For pictures and tests: seven.step(seconds) moves time by hand, then draws once.
   window.seven = { S, scene, step(seconds = 1, fps = 30) { const n = Math.round(seconds * fps); for (let i = 0; i < n; i++) { clock += 1 / fps; scene.update(1 / fps, clock); if (scene.each) scene.each(); } scene.draw(); gl.finish(); return clock; }, get quality() { return quality; } };
   go();
 }
 
 /* ---------- small things every scene needs ---------- */
+// Asking how a shader turned out makes everything wait for it. So they're all started first, side by side, and each is asked when it's first needed.
+const building = [];
 export function program(gl, vert, frag, label = 'program') {
-  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src.trimStart()); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(o) || ''; console.error(label + ' ' + (type === gl.VERTEX_SHADER ? 'vertex' : 'fragment') + ' shader:\n' + log); throw new Error(label + ': ' + log.split('\n')[0]); } return o; };
-  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vert)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, frag)); gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const log = gl.getProgramInfoLog(p) || ''; console.error(label + ' link:\n' + log); throw new Error(label + ': ' + log.split('\n')[0]); }
-  const u = {}; return { p, u: new Proxy(u, { get: (o, k) => (k in o ? o[k] : (o[k] = gl.getUniformLocation(p, k))) }), use() { gl.useProgram(p); return this; } };
+  const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]].map(([type, src]) => { const o = gl.createShader(type); gl.shaderSource(o, src.trimStart()); gl.compileShader(o); gl.attachShader(p, o); return o; }); gl.linkProgram(p);
+  let asked = false; const sure = () => { if (asked) return; asked = true; if (gl.getProgramParameter(p, gl.LINK_STATUS)) return; const log = sh.map((o, i) => (gl.getShaderParameter(o, gl.COMPILE_STATUS) ? '' : ['vertex', 'fragment'][i] + ' shader: ' + (gl.getShaderInfoLog(o) || ''))).join('') || 'link: ' + (gl.getProgramInfoLog(p) || ''); console.error(label + ' ' + log); throw new Error(label + ': ' + log.split('\n')[0]); };
+  building.push(sure); const u = {}; return { p, u: new Proxy(u, { get: (o, k) => (k in o ? o[k] : (sure(), o[k] = gl.getUniformLocation(p, k))) }), use() { sure(); gl.useProgram(p); return this; } };
 }
 // A triangle that covers the screen: `in vec2 at;` runs -1..1. Draw it with quad(gl).
 export const SCREEN = `#version 300 es
