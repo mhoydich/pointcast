@@ -24,11 +24,11 @@ export default function scene(S) {
       for (const [i, p] of life.entries()) {
         const q = s.pieces[i]; if (!i) { q.set = 1; continue; } const h = pic.home(i), r = pic.rest(i);
         if (p.mode === 'drag') {
-          const to = finger ? pic.hand(finger.x, finger.y) : r, k = 1 - Math.exp(-dt * 10); q.x += (to.x - q.x) * k; q.y += (Math.max(1.3, to.y) - q.y) * k; q.z += (to.z - q.z) * k;
+          const to = finger ? pic.hand(finger.x, finger.y, h.z, 1.3) : r, k = 1 - Math.exp(-dt * 10); q.x += (to.x - q.x) * k; q.y += (Math.max(1.3, to.y) - q.y) * k; q.z += (to.z - q.z) * k;
           const d = dist(q, h), want = 1 - S.clamp((d - 2.4) / 5.5, 0, 1); q.turn += (want * want * (3 - 2 * want) - q.turn) * (1 - Math.exp(-dt * 7)); if (d < CLOSE && q.turn > .6 && joins(i)) seat(i);
         } else if (p.mode === 'seat') {
           p.u = Math.min(1, p.u + dt / .55); const u = S.clamp(p.u, 0, 1), k = 1 - (1 - u) ** 3; for (const a of ['x', 'y', 'z']) q[a] = p.was[a] + (h[a] - p.was[a]) * k; if (p.u < 0) q.y += (p.u + .35) * 8; else q.y += (1 - k) * (p.was.lifted ? 2 : 0); q.turn = p.was.turn + (1 - p.was.turn) * k;
-          if (p.u >= 1) { p.mode = 'home'; Object.assign(q, h); q.turn = 1; if (finger) { const f = pic.hand(finger.x, finger.y); q.from = f; } snd?.seat(); S.buzz(10); if (held === i || (hand && choice === i)) grip = i; held = -1; show(L.hold); }
+          if (p.u >= 1) { p.mode = 'home'; Object.assign(q, h); q.turn = 1; if (finger) q.from = pic.hand(finger.x, finger.y, h.z); snd?.seat(); S.buzz(10); if (held === i || (hand && choice === i)) grip = i; held = -1; show(L.hold); }
         } else if (p.mode === 'back') { const k = 1 - Math.exp(-dt * 5); q.x += (r.x - q.x) * k; q.y += (r.y - q.y) * k; q.z += (r.z - q.z) * k; q.turn -= q.turn * k; if (dist(q, r) < .06) { Object.assign(q, r); q.turn = 0; p.mode = 'table'; snd?.knock(); } }
         else if (p.mode === 'slide') { p.slide = Math.min(1, p.slide + dt / 2.6); const k = 1 - (1 - p.slide) ** 3; q.x = h.x + (r.x - h.x) * k; q.z = h.z + (r.z - h.z) * k; q.y = h.y + (r.y - h.y) * Math.min(1, k * 1.7); q.turn = 1 - Math.min(1, k * 1.15); if (p.slide >= 1) { Object.assign(q, r); q.turn = 0; p.mode = 'table'; } }
         if (grip === i && home(i) && p.fill < 1) { p.fill = Math.min(1, p.fill + dt / FILL); q.gold = 1 - (1 - p.fill) ** 1.7; snd?.gold(p.fill); if (p.fill >= 1) { q.gold = 1; grip = -1; snd?.gold(0); S.buzz(6); snd?.set(mended() + .25); } }
@@ -59,4 +59,5 @@ export default function scene(S) {
     begin() { lay(true); return this; },
   }.begin();
 }
-export const rehearse = [[1, 'key', 'hand', true], [1.1, 'key', 'hand', false], [6, 'key', 'right', true], [6.5, 'key', 'hand', true], [12, 'key', 'hand', false], [13, 'key', 'right', true], [13.5, 'key', 'hand', true], [19, 'key', 'hand', false], [20, 'key', 'right', true], [20.5, 'key', 'hand', true], [26, 'key', 'hand', false], [27, 'key', 'right', true], [27.5, 'key', 'hand', true], [34, 'key', 'hand', false], [40, 'key', 'hand', true], [40.1, 'key', 'hand', false]];
+// the two in front with a finger, the other two from the keyboard
+export const rehearse = [[1, 'key', 'hand', true], [1.1, 'key', 'hand', false], [6, 'press', .691, .625], [6.2, 'move', .55, .53], [6.4, 'move', .399, .439], [11, 'release', .399, .439], [12, 'press', .311, .635], [12.2, 'move', .48, .53], [12.4, 'move', .644, .431], [17, 'release', .644, .431], [20, 'key', 'right', true], [20.5, 'key', 'hand', true], [26, 'key', 'hand', false], [27, 'key', 'right', true], [27.5, 'key', 'hand', true], [34, 'key', 'hand', false], [40, 'key', 'hand', true], [40.1, 'key', 'hand', false]];
