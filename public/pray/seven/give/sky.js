@@ -21,7 +21,7 @@ export function moon(ms) {
 // A guess at where you are from your clock's time zone. Never leaves the page.
 export function place(zone) {
   try { zone ||= Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* no zone */ }
-  const old = { 'US/Pacific': 'America/Los_Angeles', 'US/Eastern': 'America/New_York', 'US/Central': 'America/Chicago', 'US/Mountain': 'America/Denver', 'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Saigon': 'Asia/Ho_Chi_Minh', 'Europe/Kiev': 'Europe/Kyiv', 'Europe/Amsterdam': 'Europe/Brussels', 'Europe/Oslo': 'Europe/Berlin', 'Europe/Stockholm': 'Europe/Berlin', 'Europe/Copenhagen': 'Europe/Berlin', 'Atlantic/Reykjavik': 'Africa/Abidjan' }[zone] || zone;
+  const old = { 'US/Pacific': 'America/Los_Angeles', 'US/Eastern': 'America/New_York', 'US/Central': 'America/Chicago', 'US/Mountain': 'America/Denver', 'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Saigon': 'Asia/Ho_Chi_Minh', 'Europe/Kiev': 'Europe/Kyiv' }[zone] || zone;
   const row = ZONES.split('\n').find((l) => l.startsWith(old + ' '));
   if (row) { const [, a, b] = row.split(' '); return { lat: +a, lon: +b, exact: false }; }
   return { lat: 38, lon: -new Date().getTimezoneOffset() / 4, exact: false };
