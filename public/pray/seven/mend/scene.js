@@ -54,6 +54,7 @@ export default function scene(S) {
       if (!on) return; const d = name === 'left' || name === 'up' ? -1 : 1; if (stage === 'whole' || stage === 'done') { spinV = d * 1.3; return; }
       for (let k = 0, c = choice < 1 ? (d > 0 ? 0 : 5) : choice; k < 4; k++) { c = ((c - 1 + d + 4) % 4) + 1; if (life[c].fill < 1 && (life[c].mode === 'home' || joins(c))) { choice = c; if (once('found')) show(L.find); break; } }
     },
+    tap(on) { if (!on) return; if (stage !== 'broken' || !seen.dull) return tap(); if (choice < 1 || life[choice].fill >= 1) { hand = false; this.key('right', true); } hand = true; }, // a screen reader's press: the next piece, and a hand that stays till its gold has set
     hear(sound) { snd = voice(sound); },
     again() { seen = {}; left = 0; choice = held = grip = -1; hand = false; s.spin = 0; spinV = 0; seed++; snd?.crack(); go('crack'); lay(false); for (let i = 1; i < 5; i++) { life[i].mode = 'slide'; life[i].slide = 0; } s.late = 0; },
     begin() { lay(true); return this; },

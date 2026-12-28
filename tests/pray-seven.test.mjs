@@ -67,6 +67,8 @@ test('sound starts with a touch, and stops when you leave', () => {
   assert.equal((code['seven.js'].match(/new \(window\.AudioContext/g) || []).length, 1);
   assert.match(code['seven.js'], /document\.hidden\) \{ running = false; audio\?\.suspend/);
   for (const r of ROOMS) assert.doesNotMatch(read(r + '/index.html') + code[r + '/scene.js'], /autoplay|new AudioContext/, r);
+  // It looks like it does nothing, and taking it out once made Let go nearly 4 dB louder: the echo's noise comes from one seeded list, and every room was tuned with this one drawn first.
+  assert.match(code['seven.js'], /\n  sound\.room\(\);[^\n]*\n  return sound;\n/, 'the frame asks for a room before the scene does'); assert.match(code['seven.js'], /let s = 22222;/);
 });
 
 test('ask: the stone falls the way a stone falls', async () => {
@@ -127,6 +129,23 @@ test('there is a way through every room to its end, and back to the start', asyn
     assert.match(stdout, /^ok /m, r); if (r !== 'give') assert.match(stdout, /DONE \[/, r + ' ends');
     assert.ok(stdout.includes('"' + words[r].lines[{ wait: 'end', look: 'end', 'let-go': 'rest', mend: 'end', ask: 'after', write: 'burning', give: 'more' }[r]] + '"'), r + ' says its line');
   }));
+});
+
+test('a screen reader’s press is only a click, and it still gets through every room', async () => {
+  assert.match(code['seven.js'], /canvas\.addEventListener\('click'/); assert.match(code['seven.js'], /canvas\.addEventListener\('blur'/, 'a key held down while the keyboard goes somewhere else comes up'); assert.ok(read('wait/index.html').includes('Space, Enter or a tap is your hand')); assert.ok(read('wait/index.html').includes('<div id="acts" aria-live="polite">'));
+  const go = async (r, secs, ...at) => (await promisify(execFile)(process.execPath, [new URL('scripts/pray-seven-rehearse.mjs', root).pathname, r, String(secs)], { env: { ...process.env, PLAN: JSON.stringify(at.flatMap((t) => [[t, 'tap', true], [t + 1.6, 'tap', false]])) } })).stdout;
+  const [mend, ask, write, give, drop] = await Promise.all([go('mend', 62, 3, 7, 13, 19, 25, 40), go('ask', 26, 2), go('write', 70, 3, 12), go('give', 20, 3, 6, 9, 12), go('let-go', 126, 5, 11)]);
+  for (const [out, line] of [[mend, words.mend.lines.end], [ask, words.ask.lines.after], [write, words.write.lines.burning], [give, words.give.lines.more], [drop, words['let-go'].lines.rest]]) { assert.match(out, /^ok /m); assert.ok(out.includes('"' + line + '"'), line + '\n' + out); }
+});
+
+test('the tap that shuts About doesn’t also press a button', () => {
+  // On a small screen the buttons are hidden behind About and come back the moment it shuts, right under the finger. Without this, the click that follows a tap presses one of them.
+  assert.match(code['seven.js'], /shut = S\.reading; back\(\);/); assert.match(code['seven.js'], /addEventListener\('touchend', \(e\) => \{ if \(shut && e\.cancelable\) e\.preventDefault\(\); shut = false; \}\);/);
+});
+
+test('let go: a tap isn’t a pull', async () => {
+  const go = async (up) => (await promisify(execFile)(process.execPath, [new URL('scripts/pray-seven-rehearse.mjs', root).pathname, 'let-go', '20'], { env: { ...process.env, PLAN: JSON.stringify([[2, 'press', .85, .25], [2 + up, 'release', .85, .25]]) } })).stdout, L = words['let-go'].lines;
+  const [tap, pull] = await Promise.all([go(.1), go(.5)]); assert.ok(tap.includes('"' + words['let-go'].start + '"') && !tap.includes(L.gone), 'it settles back, and says so again\n' + tap); assert.ok(pull.includes('"' + L.gone + '"'), 'half a second is a pull\n' + pull);
 });
 
 test('light enough: a room is under 100 KB of code, and its pictures are small', () => {

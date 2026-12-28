@@ -234,6 +234,9 @@ test('weight: original rooms, individual experiences and the collection stay wit
   // Seven shrines: seven rooms drawn by their own shaders. tests/pray-seven.test.mjs weighs each room.
   const sevenPrefix = new URL('public/pray/seven/', root).pathname;
   let seven = 0;
+  // Float: a beach, a furnace, a night sky and the sea, all worked out on the phone. tests/pray-float.test.mjs weighs what travels.
+  const floatPrefix = new URL('public/pray/float/', root).pathname;
+  let float = 0;
   // Quiet films: some play from here, some from YouTube, and only when somebody picks one.
   const filmsPrefix = new URL('public/pray/films/', root).pathname;
   let films = 0;
@@ -273,6 +276,10 @@ test('weight: original rooms, individual experiences and the collection stay wit
     }
     if (file.pathname.startsWith(sevenPrefix)) {
       seven += statSync(file).size;
+      continue;
+    }
+    if (file.pathname.startsWith(floatPrefix)) {
+      float += statSync(file).size;
       continue;
     }
     if (file.pathname.startsWith(tunePrefix)) {
@@ -334,6 +341,7 @@ test('weight: original rooms, individual experiences and the collection stay wit
   assert.ok(sun > 0 && sun < 88 * 1024, `108 good mornings: ${sun} bytes`);
   assert.ok(places > 0 && places < 56 * 1024, `Places on you: ${places} bytes`);
   assert.ok(seven > 0 && seven < 520 * 1024, `Seven shrines: ${seven} bytes`);
+  assert.ok(float > 0 && float < 144 * 1024, `Float: ${float} bytes`);
   assert.ok(films > 0 && films < 38 * 1024, `Quiet films: ${films} bytes`);
   // Pages takes files up to 25 MiB, and a film the page plays itself has to be there.
   for (const [, film] of readFileSync(new URL('public/pray/films/films.js', root), 'utf8').matchAll(/src:'\.\/(media\/[\w-]+\.mp4)'/g)) {

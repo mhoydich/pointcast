@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Float, a study</title>
+<style>html,body{margin:0;height:100%;background:#050404;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:46%;background:linear-gradient(rgba(6,14,13,0),rgba(6,14,13,.52));pointer-events:none}#line,.bar{z-index:2}#line{text-wrap:balance}
+.bar{position:fixed;left:22px;right:22px;top:20px;display:flex;justify-content:space-between;font:17px/1.3 "Ysabeau",Optima,Candara,sans-serif;color:#efe9de;opacity:.92}
+#line{position:fixed;left:22px;right:22px;bottom:78px;margin:0;font:29px/1.15 "Ysabeau",Optima,Candara,sans-serif;color:#f4eee2;text-shadow:0 1px 18px rgba(0,0,0,.55);max-width:640px}</style></head>
+<body><canvas id="c"></canvas><div class="bar"><span>Float</span><span>Sound is on&nbsp;&nbsp;&nbsp;&nbsp;About</span></div><p id="line"></p>
+<script>
+// A still study for a prayer room called Float. No libraries. Every length is in centimeters.
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 res; uniform float cm, horizon, Ri, Ro, hot, yc, L, day, spin, T, pipe; out vec4 o;
+const float S=-13., ZF=30., D=70.; const float NW=1.333, NG=1.52;
+vec3 C(){ return vec3(0,yc,0); }
+float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+uniform sampler2D N;
+float n2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(N,(i+f+.5)/256.,0.).r; }
+float n3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 u=i.xy+vec2(37.,17.)*i.z+f.xy; vec2 g=textureLod(N,(u+.5)/256.,0.).rg; return mix(g.r,g.g,f.z); }
+vec3 film(vec3 x){ x=max(x,0.); vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14; return pow(clamp(a/b,0.,1.),vec3(1./2.2)); }
+// ---- light
+vec3 sunD(){ return normalize(vec3(-.085,.105,-1.)); }
+vec3 sky(vec3 d){
+  float y=max(d.y,0.); vec3 hz=vec3(.455,.515,.520), md=vec3(.565,.615,.615), top=vec3(1.55,1.64,1.62);
+  vec3 k=mix(hz,md,1.-exp(-y*9.)); k=mix(k,top,smoothstep(.16,.90,y));
+  float cl=n2(vec2(d.x*4.+3.,y*17.))*.6+n2(vec2(d.x*9.,y*41.+5.))*.4; k*=.90+.22*cl;
+  float c=max(dot(d,sunD()),0.); k+=vec3(.50,.44,.34)*(.42*pow(c,30.)+.50*pow(c,240.)); // the sun is behind it somewhere
+  float up=smoothstep(0.,.62,day), low=exp(-y*9.); vec3 blue=vec3(.42,.62,.86);
+  return k*mix(blue,vec3(1.),smoothstep(.10,.75,day))*day*mix(low*.85+.12,1.,up)+vec3(.0014,.0021,.0036)*(1.-day);
+}
+vec3 heat(float t){ // color of a glowing solid at t kelvin, linear, brightness eased so the eye can follow it down
+  vec3 w=exp(-14388./(vec3(.61,.55,.465)*t))*vec3(1.,1.678,3.885); float k=exp(-14388./(.61*t)), r=exp(-14388./(.61*1400.));
+  return w/k*pow(k/r,.42); }
+vec3 body(vec3 d){ vec3 b=mix(vec3(.004,.022,.021),vec3(.105,.235,.200),smoothstep(-.42,.10,d.y)); return mix(b,vec3(.42,.62,.56),smoothstep(.05,.9,d.y))*day; }
+const vec3 EXT=vec3(.036,.0185,.0215);
+vec3 rip(vec2 p,float a){ float e=.35; float t=T*.6; vec2 q=p*vec2(.16,.10);
+  float h=n2(q+t*.3)+.5*n2(q*2.3-t*.4), hx=n2(q+vec2(e,0)+t*.3)+.5*n2((q+vec2(e,0))*2.3-t*.4), hy=n2(q+vec2(0,e)+t*.3)+.5*n2((q+vec2(0,e))*2.3-t*.4);
+  return normalize(vec3((h-hx)*a,1.,(h-hy)*a)); }
+float caus(vec2 p){ p*=.34; float t=T*.5; vec2 i=p; float c=0.; for(int n=0;n<3;n++){ float f=t*(1.-.28*float(n)); i=p+vec2(cos(f-i.x*1.3)+sin(f+i.y*1.1),sin(f-i.y*1.2)+cos(f+i.x)); c+=1./length(vec2(p.x/(sin(i.x+f)*1.9+2.3),p.y/(cos(i.y+f)*1.9+2.3))+.35); } return c/3.; }
+float net(vec2 p){ p+=1.4*vec2(n2(p*.21+T*.10),n2(p*.21-T*.09+9.)); float a=abs(n2(p*.36+T*.12)-.5), b=abs(n2(p*.62-T*.10+7.)-.5); return .75*pow(1.-min(1.,2.1*a),6.)+.6*pow(1.-min(1.,2.1*b),6.); }
+vec3 tint(float path){ return exp(-path*vec3(1.02,.27,.52)); }
+float dune(vec2 q){ float w=n2(q*.09)*7.+n2(q*.31+3.)*2.2; return .085*sin(q.y*.92+w+q.x*.10)*(.3+n2(q*.06+8.))+.62*n2(q*.23)+.15*n2(q*.9)+.07*n2(q*2.7); }
+vec3 sand(vec3 p,bool under){
+  float dist=length(p-vec3(0,0,D)), far=smoothstep(70.,240.,dist); vec2 q=p.xz; float e=.25;
+  float h0=dune(q), hx=dune(q+vec2(e,0)), hz=dune(q+vec2(0,e)); vec3 c=C(); float r=length(q-c.xz);
+  float fine=1.-smoothstep(46.,92.,dist); vec2 gj=vec2(h21(floor(q*11.)),h21(floor(q*11.)+71.))-.5;
+  vec3 n=normalize(vec3((h0-hx)/e*(1.-far)+gj.x*.75*fine,1.,(h0-hz)/e*(1.-far)+gj.y*.75*fine));
+  float g=mix(.5,h21(floor(q*13.)+5.),fine), wetness=under?1.:smoothstep(-13.6,-12.8,L);
+  vec3 al=mix(vec3(.47,.435,.385),vec3(.25,.225,.185),wetness)*(.74+.52*g)*(.90+.20*n2(q*.16+4.)); al=mix(al,al*vec3(.45,.42,.42),step(.93,g)*.7*fine);
+  vec3 l=c-p; float d2=dot(l,l); l*=inversesqrt(d2); vec3 lamp=heat(hot)*max(dot(n,l),0.)*Ro*Ro/d2*2.6*smoothstep(760.,900.,hot);
+  vec3 s=under?normalize(vec3(-.16,.90,-.40)):normalize(vec3(-.12,.62,-.78));
+  vec3 rel=p-c; float along=dot(-rel,s); float b=length(rel+s*along); vec3 through=vec3(1.);
+  if(along>0.){ if(under){ float rr=b/Ro; through=vec3(1.-.62*smoothstep(1.22,.70,rr)+.30*exp(-pow((rr-1.22)/.16,2.))); }
+    else { float path=2.*(sqrt(max(Ro*Ro-b*b,0.))-sqrt(max(Ri*Ri-b*b,0.))); through=mix(vec3(1.),tint(path*.9)*.92,smoothstep(Ro*1.35,Ro*.55,b)); } }
+  float ao=1.-.75*exp(-max(r-1.,0.)*.55)*smoothstep(Ro+3.5,Ro-.5,c.y-S)*step(hot,900.);
+  vec3 sunC=vec3(.66,.68,.66)*day*day; float nl=max(dot(n,s),0.); vec3 amb=vec3(.42,.47,.50)*day*mix(.35,1.,day);
+  if(under){ sunC=vec3(.70,.86,.74)*.80*day*(.74+.34*net(q)*(1.-.75*smoothstep(40.,120.,dist))); amb=vec3(.13,.21,.185)*day; }
+  return al*(lamp+sunC*nl*through+amb*ao)+al*vec3(.0008,.001,.0016); }
+// ---- the world without the ball, from the water and from the air
+vec3 envW(vec3 ro,vec3 rd){
+  if(rd.y>.0005){ float t=max((L-ro.y)/rd.y,0.); if(t>400.) return body(rd); vec3 p=ro+rd*t, n=rip(p.xz*3.2,.62), r=refract(rd,-n,NW), k=exp(-EXT*t), c;
+    vec3 d=reflect(rd,-n); if(d.y>-.02) d.y=-.02; float t2=min((S-p.y)/d.y,400.); vec3 k2=exp(-EXT*t2); vec3 q=p+d*t2; vec3 dn=sand(q,true)*k2+body(d)*(1.-k2);
+    if(dot(r,r)<.5) c=dn; else { float ci=dot(rd,n), f=.02+.98*pow(1.-clamp(dot(r,n),0.,1.),5.); r.y=max(r.y,.02); c=mix(sky(r)*1.5,dn,f); }
+    return c*k+body(rd)*(1.-k); }
+  float t=rd.y<-.0005?(S-ro.y)/rd.y:400.; t=min(t,400.); vec3 k=exp(-EXT*t); return (t<399.?sand(ro+rd*t,true):vec3(0))*k+body(rd)*(1.-k); }
+vec3 seen(vec3 ro,vec3 rd){ // sky, with the ball in front of it as a tinted filter: for reflections
+  vec3 oc=ro-C(); float b=dot(oc,rd), c=dot(oc,oc), bb=c-b*b; vec3 k=sky(rd); if(b<0.&&bb<Ro*Ro){ float path=2.*(sqrt(Ro*Ro-bb)-sqrt(max(Ri*Ri-bb,0.))), e=sqrt(bb)/Ro; k*=mix(vec3(1.),tint(min(path,1.4)*.55)*(1.-.30*smoothstep(.80,.97,e)),smoothstep(1.,.90,e)); k+=heat(hot)*(1.-exp(-path*.3))*smoothstep(760.,900.,hot)*1.6; } return k; }
+vec3 envA(vec3 ro,vec3 rd,bool ball){
+  if(rd.y>=0.) return sky(rd);
+  if(L>S+.02){ float t=(L-ro.y)/rd.y; if(t>900.) return sky(vec3(rd.x,-rd.y,rd.z)); vec3 p=ro+rd*t, n=rip(p.xz,.055*exp(-t*.004)); float f=.02+.98*pow(1.-clamp(-dot(rd,n),0.,1.),5.);
+    vec3 r=reflect(rd,n); r.y=abs(r.y); vec3 rf=ball?seen(p,r):sky(r); vec3 d=refract(rd,n,1./NW); float t2=(S-L)/d.y; vec3 k=exp(-EXT*t2*1.4);
+    vec3 c=mix(sand(p+d*t2,L>S+.8),sand(p+d*t2,true),1.)*k+body(d)*(1.-k); return mix(c,rf,f); }
+  float t=(S-ro.y)/rd.y; vec3 p=ro+rd*t; vec3 c=sand(p,false); float wet=smoothstep(-14.4,-13.,L); return t>1500.?sky(vec3(rd.x,0.,rd.z)):mix(c,sky(vec3(rd.x,.0,rd.z)),1.-exp(-t*t*2.2e-6)); }
+float fr(float c,float a,float b){ float s2=a*a/(b*b)*(1.-c*c); if(s2>=1.) return 1.; float ct=sqrt(1.-s2); float r1=(a*c-b*ct)/(a*c+b*ct), r2=(a*ct-b*c)/(a*ct+b*c); return .5*(r1*r1+r2*r2); }
+vec3 turn(vec3 v){ float c=cos(spin),s=sin(spin); return vec3(c*v.x-s*v.z,v.y,s*v.x+c*v.z); }
+vec3 hand(vec3 n,float a,float seed){ a*=.72; // blown by a person: the surface isn't quite round
+  vec3 q=turn(n)*2.1+seed; float e=.12; float h=n3(q)+.2*n3(q*2.6), x=n3(q+vec3(e,0,0))+.2*n3((q+vec3(e,0,0))*2.6), y=n3(q+vec3(0,e,0))+.2*n3((q+vec3(0,e,0))*2.6), z=n3(q+vec3(0,0,e))+.2*n3((q+vec3(0,0,e))*2.6);
+  vec3 g=vec3(h-x,h-y,h-z)/e; float cs=cos(-spin),s=sin(-spin); g=vec3(cs*g.x-s*g.z,g.y,s*g.x+cs*g.z); return normalize(n+g*a); }
+float seeds(vec3 n){ vec3 q=turn(n)*7.; vec3 i=floor(q); float m=0.; vec3 st=sign(q-i-.5); for(int k=0;k<8;k++){ vec3 c=i+st*vec3(k&1,(k>>1)&1,k>>2); float h=h31(c+3.); if(h>.80){ vec3 f=c+vec3(h31(c+11.),h31(c+23.),h31(c+37.)); vec3 u=normalize(f); float d=length(q/length(q)-u)*7.; float r=.05+.10*h31(c+51.); m=max(m,smoothstep(r,r*.55,d)-.8*smoothstep(r*.62,r*.2,d)); } } return m; }
+vec3 trace(vec3 ro,vec3 rd,bool w){
+  vec3 thr=vec3(1),col=vec3(0); bool ball=true;
+  for(int i=0;i<4;i++){
+    float ts=1e6; if(ball){ vec3 oc=ro-C(); float b=dot(oc,rd), d=b*b-dot(oc,oc)+Ro*Ro; if(d>0.&&b<0.) ts=-b-sqrt(d); }
+    float tw=1e6; if(L>S+.02){ if(w&&rd.y>.0005||!w&&rd.y<0.) tw=(L-ro.y)/rd.y; }
+    if(ts>1e5){ col+=thr*(w?envW(ro,rd):envA(ro,rd,ball)); return col; }
+    if(tw<ts){ // through the skin of the water, on the way to the ball
+      vec3 p=ro+rd*tw, n=rip(p.xz,.08)*(w?-1.:1.); float f=fr(clamp(-dot(rd,n),0.,1.),w?NW:1.,w?1.:NW);
+      if(w){ vec3 k=exp(-EXT*tw); col+=thr*body(rd)*(1.-k); thr*=k; }
+      vec3 r=reflect(rd,n); if(!w){ r.y=abs(r.y); col+=thr*f*seen(p+r*.01,r); } else if(f>=1.){ ro=p; rd=r; continue; }
+      thr*=1.-f; ro=p; rd=refract(rd,n,w?NW:1./NW); w=!w; ro+=rd*.001; continue; }
+    vec3 c=C(), p=ro+rd*ts, n=(p-c)/Ro; w=L>S+.02&&p.y<L; float n1=w?NW:1.;
+    if(w){ vec3 k=exp(-EXT*ts); col+=thr*body(rd)*(1.-k); thr*=k; }
+    float sd=seeds(n); vec3 np=hand(n,.020+.10*sd,0.); float ci=max(-dot(rd,np),.0001), f=fr(ci,n1,NG);
+    vec3 r=reflect(rd,np); col+=thr*f*(w?envW(p,r):envA(p,r,false)); thr*=1.-f; if(L>S+.02&&!w){ float me=exp(-pow((p.y-L)/.11,2.)); col+=thr*me*.55*sky(vec3(r.x,abs(r.y)+.1,r.z)); thr*=1.-.7*me; }
+    bool mir=false; vec3 g=refract(rd,np,n1/NG); vec3 pc=p-c; float gb=dot(pc,g), dd=gb*gb-dot(pc,pc)+Ri*Ri, path=0.; vec3 pe,ge;
+    if(dd>0.){ float t=-gb-sqrt(dd); vec3 a=p+g*t, na=hand((a-c)/Ri,.022,5.); path+=t; vec3 h=refract(g,na,NG);
+      if(dot(h,h)<.5){ mir=w; ge=reflect(g,na); float bb=dot(a-c,ge); float t2=-bb+sqrt(max(bb*bb-dot(a-c,a-c)+Ro*Ro,0.)); path+=t2; pe=a+ge*t2; }
+      else { float f2=fr(max(-dot(g,na),0.),NG,1.); if(f2>.045){ vec3 g2=reflect(g,na); float b3=dot(a-c,g2), t4=-b3+sqrt(max(b3*b3-dot(a-c,a-c)+Ro*Ro,0.)); vec3 p2=a+g2*t4; bool w3=L>S+.02&&p2.y<L; vec3 o2=refract(g2,-(p2-c)/Ro,NG/(w3?NW:1.)); if(dot(o2,o2)<.5) o2=g2; col+=thr*f2*smoothstep(.045,.22,f2)*tint(path+t4)*(w3?envW(p2,o2):envA(p2,o2,false)); } thr*=1.-f2; float t2=-2.*dot(a-c,h); vec3 b2=a+h*t2, nb=hand((b2-c)/Ri,.022,9.);
+        vec3 back=reflect(h,-nb); float f3=fr(max(dot(h,nb),0.),1.,NG)*2.; bool bw=L>S+.02&&b2.y<L; if(bw) f3*=.55; col+=thr*tint(path*2.)*f3*(L>S+.02&&c.y<L-Ro*.2?mix(body(back),envW(c,back),.15)*1.25:back.y>0.?sky(back):envA(c,back,false)*.6);
+        if(bw) col+=thr*tint(path)*body(vec3(0.,.35,-1.))*1.2*smoothstep(.25,.75,f3)*smoothstep(1.3,.8,f3); thr*=max(1.-f3,0.); ge=refract(h,-nb,1./NG); float bb=dot(b2-c,ge); float t3=-bb+sqrt(max(bb*bb-dot(b2-c,b2-c)+Ro*Ro,0.)); path+=t3; pe=b2+ge*t3; } }
+    else { float t=-2.*gb; path+=t; pe=p+g*t; ge=g; }
+    vec3 ne=(pe-c)/Ro; bool w2=L>S+.02&&pe.y<L; vec3 oo=refract(ge,-ne,NG/(w2?NW:1.)); if(dot(oo,oo)<.5) oo=ge;
+    thr*=(mir?tint(path*.30):tint(path))*(1.-.25*sd); ro=pe+oo*.002; rd=oo; w=w2; ball=false; }
+  return col; }
+// ---- hot glass on the end of the pipe
+float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
+uniform float neck, sag;
+float outer(vec3 p){ vec2 q=vec2(length(p.xz),(p.y-yc)/(1.+sag)); float a=length(q)-Ro, y=clamp(q.y,Ro*.55,Ro+neck); float b=length(vec2(q.x,q.y-y))-mix(1.75,1.2,(y-Ro*.55)/(Ro*.45+neck)); return smin(a,b,3.4); }
+float inner(vec3 p){ vec2 q=vec2(length(p.xz),(p.y-yc)/(1.+sag)); float a=length(q)-Ri, y=clamp(q.y,0.,Ro+neck); float b=length(vec2(q.x,q.y-y))-.38*step(.6,Ri); return Ri<.6?9.:smin(a,b,1.2); }
+void main(){
+  vec2 q=(gl_FragCoord.xy-vec2(.5*res.x,horizon*res.y))*cm; vec3 rd=normalize(vec3(q,-D)), ro=vec3(0,0,D); vec3 col=vec3(0);
+  float tf=(D-ZF)/-rd.z; vec3 pf=ro+rd*tf; float lf=L+.10*sin(pf.x*.42+T*1.3)+.06*sin(pf.x*.93-T*1.9)+.05*sin(pf.x*2.1+T*2.7); bool wet=L>S+.02, w=wet&&pf.y<lf;
+  if(hot<900.||pipe<.5) { float im=length(cross(ro-C(),rd)); bool edge=abs(im-Ro)<1.5*cm||abs(im-Ri)<1.5*cm||wet&&abs(pf.y-lf)<cm; int m=edge?4:1;
+    for(int i=0;i<m;i++){ vec2 j=edge?vec2(i==0||i==3?.125:-.125,i<2?.375:-.375)*(i==1||i==3?vec2(3.,1./3.):vec2(1.)):vec2(0.); vec3 r=normalize(vec3(q+j*cm,-D)), f=ro+r*(D-ZF)/-r.z, a=ro; bool u=wet&&f.y<lf;
+      if(u) a=vec3(f.x,min(f.y,L-.03),f.z); else if(wet&&r.y<0.&&f.y<L+.05) a=vec3(f.x,L+.05,f.z); col+=trace(a,r,u); }
+    col/=float(m); }
+  else col=envA(ro,rd,true);
+  float on=smoothstep(760.,900.,hot);
+  if(on>0.){
+    vec3 hc=heat(hot); float t=D-Ro*2.-4., path=0., far=1e6; vec3 p; float dd=1e6; bool hit=false; float tn=t;
+    if(pipe>.5){ for(int i=0;i<44;i++){ p=ro+rd*t; float d=outer(p); if(d<dd){ dd=d; tn=t; } if(d<.01){ hit=true; break; } t+=d; if(t>D+Ro*2.) break; }
+      vec3 pn=vec3(0,1,0); float yy=0.; if(hit){ p=ro+rd*t; pn=normalize(vec3(outer(p+vec3(.05,0,0))-outer(p-vec3(.05,0,0)),outer(p+vec3(0,.05,0))-outer(p-vec3(0,.05,0)),outer(p+vec3(0,0,.05))-outer(p-vec3(0,0,.05)))); yy=p.y; vec3 qo=ro-C(), qd=rd; qo.y/=1.+sag; qd.y/=1.+sag; float qa=dot(qd,qd), qb=dot(qo,qd), q0=qb*qb-qa*(dot(qo,qo)-Ro*Ro), q1=qb*qb-qa*(dot(qo,qo)-Ri*Ri); path=2.*(sqrt(max(q0,0.))-(Ri<.6?0.:sqrt(max(q1,0.))))/qa; float tt=t+.02; for(int i=0;i<26;i++){ vec3 x=ro+rd*tt; float a=outer(x); if(a>.03&&i>2) break; vec3 y=x-C(); y.y/=1.+sag; float sp=length(y)-Ro; float ds=max(.22,-sp); path+=ds*smoothstep(-.05,.25,sp)*step(a,0.); tt+=ds; } }
+      float tt=(D)/-rd.z; vec3 pp=ro+rd*tt; float px=abs(pp.x), top=yc+(Ro+neck-.6)*(1.+sag);
+      if(pp.y>top&&px<1.32){ float nx=pp.x/1.32, nz=sqrt(1.-nx*nx); float up=pp.y-top; vec3 g=heat(hot*.90)*exp(-up*.62)*(.35+.65*nz)*.8; vec3 lit=heat(hot)*(.055/(1.+up*.22))*(.10+.90*pow(abs(nx),2.5)); vec3 edge=vec3(.030,.034,.044)*pow(abs(nx),7.)+vec3(.0045); col=g+lit+edge; }
+      if(hit){ vec3 sw=turn(vec3(p.x,0,p.z)); float str=n2(vec2(atan(sw.x,sw.z)*2.2+p.y*.5,p.y*.8)); float Tloc=hot*(1.-.10*smoothstep(yc+Ro*.5,yc+Ro+neck+1.,yy))*(1.+.02*(str-.5)); vec3 e=heat(Tloc)*(1.-exp(-path*(.27+.22*(str-.5)))); float f=.04+.96*pow(1.-max(-dot(rd,pn),0.),5.); col=col*exp(-path*vec3(.5,.9,1.6))*(1.-f)+e*2.5+f*heat(hot)*.10+vec3(.9,.95,1.)*.05*pow(max(dot(reflect(rd,pn),normalize(vec3(-.5,.6,.6))),0.),60.); }
+    } else { vec3 oc=ro-C(); float b=dot(oc,rd), bb=dot(oc,oc)-b*b; dd=sqrt(bb)-Ro; if(dd<0.){ path=2.*(sqrt(Ro*Ro-bb)-sqrt(max(Ri*Ri-bb,0.))); vec3 n=normalize(ro+rd*(-b-sqrt(Ro*Ro-bb))-C()), sw=turn(n); float str=n2(vec2(atan(sw.x,sw.z)*2.2+n.y*2.,n.y*4.)); col=col*exp(-path*vec3(.5,.9,1.6)*on)+heat(hot*(1.+.02*(str-.5)))*(1.-exp(-path*(.27+.22*(str-.5))))*2.5*on; } }
+    dd=max(dd,0.); col+=hc*on*(.42*exp(-dd*.75)+.085*exp(-dd*.17))*(hit||path>0.?.25:1.); }
+  // the line where the water meets the glass of the phone
+  if(L>S+.02){ float dl=(pf.y-lf)*40./(ZF+10.); float up=exp(-pow((dl-.05)/.07,2.)), dn=exp(-pow((dl+.10)/.10,2.)); col+=day*(vec3(.80,.88,.86)*.40*up); col*=1.-.42*dn; }
+  vec2 u=gl_FragCoord.xy/res; col*=1.-.34*pow(length((u-.5)*vec2(.9,1.05)),2.4)*1.6;
+  col=film(col*1.05); float nn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); o=vec4(col+(nn-.5)/160.,1.); }`;
+const VS='#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const cv=document.getElementById('c'), gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});
+const mk=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(o));}return o;};
+const P=gl.createProgram();gl.attachShader(P,mk(gl.VERTEX_SHADER,VS));gl.attachShader(P,mk(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(P));gl.useProgram(P);
+{ const n=256,a=new Uint8Array(n*n*2); let r=20261228; const rnd=()=>((r=(r*16807)%2147483647)&65535)>>8; const base=new Uint8Array(n*n); for(let i=0;i<n*n;i++)base[i]=rnd(); for(let y=0;y<n;y++)for(let x=0;x<n;x++){ a[2*(y*n+x)]=base[y*n+x]; a[2*(y*n+x)+1]=base[((y+17)%n)*n+(x+37)%n]; } const t=gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,t); gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,n,n,0,gl.RG,gl.UNSIGNED_BYTE,a); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR); gl.uniform1i(gl.getUniformLocation(P,'N'),1); gl.activeTexture(gl.TEXTURE0); }
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const at=gl.getAttribLocation(P,'a');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
+const U=(k)=>gl.getUniformLocation(P,k);
+const GLASS=453.6/2.5; // a pound of glass, in cubic centimeters
+const radii=(V)=>{const a=3/(4*Math.PI);return[Math.cbrt(V*a),Math.cbrt((V+GLASS)*a)];};
+const sink=(V)=>{const f=.4536/(1.025*(V+GLASS)/1000);let lo=0,hi=2;if(f>=1)return 2;for(let i=0;i<40;i++){const x=(lo+hi)/2;x*x*(3-x)/4<f?lo=x:hi=x;}return lo;}; // how much of the radius is under
+const SHOTS={
+  gather:{V:1,hot:1400,at:2.0,L:-20,day:0,pipe:1,neck:1.6,sag:.13,line:'Press and hold, and breathe out.'},
+  blown:{V:1500,hot:1260,at:1.2,L:-20,day:0,pipe:1,neck:2.2,sag:.05,line:'All of it.'},
+  cooling:{V:1500,hot:1060,rest:1,L:-20,day:0,pipe:0,line:'Don’t touch it yet.'},
+  dawn:{V:1500,hot:300,rest:1,L:-20,day:.8,pipe:0,line:'It looks empty.'},
+  tide:{V:1500,hot:300,rest:1,L:-9.2,day:.9,pipe:0,line:''},
+  float:{V:1500,hot:300,float:1,L:0,day:1,pipe:0,line:'It isn’t.'},
+  short:{V:560,hot:300,float:1,L:0,day:1,pipe:0,line:'It isn’t.'},
+  breath:{V:640,hot:1350,at:1.6,L:-20,day:0,pipe:1,neck:1.9,sag:.09,line:''},
+  early:{V:1500,hot:820,rest:1,L:-20,day:.10,pipe:0,line:'Give it the night.'},
+  won:{V:1500,hot:300,at:3.4,L:0,day:1,pipe:0,line:'It won’t stay down.'},
+  friend:{V:1500,hot:300,float:1,L:0,day:1,pipe:0,line:'Somebody sent you a breath.'},
+  rise:{V:1500,hot:300,auto:1,L:-9,day:1,pipe:0,line:''},
+  fact:{V:1800,hot:300,float:1,L:0,day:1,pipe:0,line:'That’s six seconds of you, holding up a pound of glass.'},
+  sealed:{V:1800,hot:1190,rest:1,L:-20,day:0,pipe:0,line:'That’s one breath, shut in.'},
+  sand:{V:1800,hot:1010,rest:1,L:-20,day:0,pipe:0,line:'It was sand this morning.'},
+  empty:{V:1800,hot:300,rest:1,L:-20,day:.82,pipe:0,line:'It looks empty.'},
+  lifts:{V:1800,hot:300,auto:1,L:-6.4,day:.95,pipe:0,line:'It isn’t.'},
+  under:{V:1800,hot:300,at:-9.3,L:0,day:1,pipe:0,line:'There’s your breath.'},
+  up:{V:1800,hot:300,at:4.2,L:0,day:1,pipe:0,line:'It won’t stay down.'},
+  night:{V:1500,hot:900,rest:1,L:-20,day:0,pipe:0,line:''},
+  push:{V:1500,hot:300,at:-9.1,L:0,day:1,pipe:0,line:'There’s your breath.'},
+};
+const q=new URLSearchParams(location.search), name=q.get('s')||'float', s={...SHOTS[name]}; for(const k of ['V','hot','L','day','at','T'])if(q.has(k))s[k]=+q.get(k);
+document.querySelector('.bar').style.color=s.day>.5?'#16211f':'#efe9de'; document.getElementById('line').textContent=q.has('bare')?'':s.line; if(q.has('bare'))document.querySelector('.bar').remove();
+function draw(T=+(q.get('T')||3)){
+  const d=Math.min(devicePixelRatio||1,2),w=Math.round(innerWidth*d),h=Math.round(innerHeight*d); if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;} gl.viewport(0,0,w,h);
+  const [Ri,Ro]=radii(s.V), cm=Math.max(19/w,38/h), yc=s.auto?Math.max(-13+Ro-.25,s.L+Ro*(1-sink(s.V))):s.rest?-13+Ro-.25:s.float?s.L+Ro*(1-sink(s.V)):s.at;
+  gl.uniform2f(U('res'),w,h);for(const [k,v] of Object.entries({cm,horizon:.56,Ri:s.V<5?.1:Ri,Ro,hot:s.hot,yc,L:s.L,day:s.day,spin:.6+T*.05,T,pipe:s.pipe,neck:s.neck||1,sag:s.sag||0}))gl.uniform1f(U(k),v);
+  gl.drawArrays(gl.TRIANGLES,0,3);}
+draw(); addEventListener('resize',()=>draw());
+window.time=(n=40)=>{ // honest timing: draw into two targets in turn so nothing is skipped
+  const w=cv.width,h=cv.height,T=[0,1].map(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return f;});
+  const px=new Uint8Array(4),go=(m)=>{const t0=performance.now();for(let i=0;i<m;i++){gl.bindFramebuffer(gl.FRAMEBUFFER,T[i&1]);draw(3+i*.016);}gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return performance.now()-t0;};
+  go(10);const a=go(n),b=go(n*2);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return +((b-a)/n).toFixed(3);};
+document.body.dataset.ready='yes';
+</script></body></html>

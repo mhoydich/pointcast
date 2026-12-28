@@ -22,7 +22,7 @@ export default function scene(S) {
   }
   const drop = () => {
     const r = Math.hypot(bob.x, bob.y); want = null; keys = null;
-    if (r < .12) { go('back'); show(W.start); return; }
+    if (r < .12 || clock < .25) { go('back'); show(W.start); return; } // a tap isn't a pull
     let_go(); go('swing'); show(''); S.awake(true); snd?.away(swing.f);
   };
   return {
