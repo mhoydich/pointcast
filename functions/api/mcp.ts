@@ -90,6 +90,7 @@ import { buildKit as buildThusCampKit, findSituation as findThusCampSituation, k
  *   presence_snapshot     (no input)   who is here right now
  *   now_snapshot          (no input)   live system snapshot
  *   today_highlights      (no input)   curated day strip
+ *   mh_station            (no input)   PointCast MH shows and signed history link
  *   blocks_recent         ({limit})    latest blocks across channels
  *   block_read            ({id})       read one block by 4-digit id
  *   blocks_by_channel     ({channel})  recent blocks in a channel
@@ -574,6 +575,11 @@ const TOOL_DEFINITIONS = [
   {
     name: 'today_highlights',
     description: 'Today\'s curated highlights from /today — editorial day-strip.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'mh_station',
+    description: 'Read the latest PointCast MH personal broadcasts, permalinks and signed history URL. Public reading copy only. No account access, follows or posting.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -4227,6 +4233,7 @@ function discoveryHtml(request: Request) {
   <li><code>presence_snapshot</code> — who is here right now</li>
   <li><code>now_snapshot</code> — live system snapshot · /now.json</li>
   <li><code>today_highlights</code> — curated day strip · /today.json</li>
+  <li><code>mh_station</code> — PointCast MH shows, permalinks and the signed station file</li>
   <li><code>blocks_recent</code> — latest blocks across all channels</li>
   <li><code>block_read</code> — read one block by id</li>
   <li><code>blocks_by_channel</code> — recent blocks in a channel</li>
@@ -4499,6 +4506,18 @@ export const onRequestPost: PagesFunction<Env & AuthEnv> = async ({ request, env
     if (method === 'tools/call') {
       const name = String(params.name || '');
       const args = (params.arguments || {}) as Record<string, unknown>;
+      if (name === 'mh_station') {
+        if (typeof args !== 'object' || Array.isArray(args) || Object.keys(args).length) {
+          return rpcResult(id, { ...textContent('mh_station takes no arguments.'), isError: true });
+        }
+        // Use only the first-party static asset, generated at build after replay.
+        // No caller headers, cookies, file paths or supplied URLs reach a fetch.
+        const asset = await env.ASSETS.fetch(new Request(new URL('/mh/latest.json', base)));
+        if (!asset.ok || !asset.headers.get('content-type')?.includes('application/json')) {
+          return rpcResult(id, { ...textContent('The MH feed is unavailable.'), isError: true });
+        }
+        return rpcResult(id, textContent(await asset.text()));
+      }
       if (name === 'pointcast_pair') return rpcResult(id, await confirmAiVisit(env, args));
       if (name === 'station_request') { // in-process, so the caller's own address is rate-limited, not a shared one
         const filed = await fileAgentRequest(request, env as never, args);
