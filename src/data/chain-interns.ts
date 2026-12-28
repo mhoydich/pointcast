@@ -2,8 +2,8 @@
  * Intern exploration assignments for pointcast-chain (/chain/interns and
  * /chain/interns.json). Voice and shape follow the PointCast intern desk
  * (/intern, /intern.json, /internships/roles.json and program.json):
- * educational project briefs; Office Noun is recruiting interns for
- * December 2026 (facts in intern-recruiting.mjs),
+ * educational project briefs; Office Noun is recruiting interns
+ * (facts in intern-recruiting.mjs),
  * submissions through /ping and reviewed before any public follow-up.
  *
  * Every claim about the chain points at a doc in src/data/chain-docs/ (the
@@ -14,8 +14,8 @@ import { RECRUITING } from './intern-recruiting.mjs';
 
 export const INTERN_PROGRAM = {
   title: 'PointCast Chain intern exploration assignments',
-  status: 'recruiting_december_2026',
-  statusLabel: 'Recruiting · December 2026',
+  status: 'recruiting_open',
+  statusLabel: 'Recruiting · Office Noun',
   applicationsOpen: RECRUITING.open,
   recruiting: RECRUITING,
   edition: '2026-10-03',
@@ -28,7 +28,7 @@ export const INTERN_PROGRAM = {
     'The pointcast-chain repo is local today and has no public remote. Assignments marked “needs the source” start once a copy is shared with you; ask through /ping. The others work from public pages right now.',
   rules: [
     'No keys that control anything: public dev keys and throwaway local test credentials only.',
-    'No money: nothing is bought, sold, staked or paid, and ATTN carries no value.',
+    'No money on assignments: nothing in these exercises is bought, sold, staked or paid, and ATTN carries no value (internship terms are set on a first call).',
     'No posting: nothing goes on a public channel or anyone’s account without review.',
     'No people, buildings or places in any image you make for an assignment.',
     'Say what you observed and what you inferred, separately. Plans are plans.',
