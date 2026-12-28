@@ -1,8 +1,12 @@
-import { account, inspect, lookup, openLibrary, receive, reopen, save, subscribe } from "./library.js";
+import {
+  account, accountStations, hostedPageFor, inspect, lookup, openLibrary,
+  receive, receiveHosted, reopen, save, subscribe,
+} from "./library.js";
 
 const id = name => document.getElementById(name);
 const file = id("file"), reader = id("reader"), list = id("stations");
 const accept = id("accept"), remove = id("remove"), download = id("download");
+const checkLive = id("check-live"), liveLink = id("live-link");
 let db, selected, busy = false;
 
 function message(text, error = false) {
@@ -20,12 +24,15 @@ function clear() {
   reader.hidden = true;
   if (download.hasAttribute("href")) URL.revokeObjectURL(download.href);
   download.removeAttribute("href");
+  if (checkLive) checkLive.hidden = true;
+  if (liveLink) liveLink.hidden = true;
   id("shows").replaceChildren();
 }
 function display(copy) {
   clear();
   selected = copy;
   const { station, change, previous, text } = copy;
+  const isHosted = Boolean(copy.hosted || previous?.hosted || station.code === "MH");
   id("code").textContent = station.code;
   id("owner").querySelector("code").textContent = station.owner;
   download.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
@@ -33,6 +40,14 @@ function display(copy) {
   accept.hidden = !db || change === "same";
   accept.textContent = previous ? "Save update" : "Follow this station";
   remove.hidden = !previous;
+  if (checkLive) checkLive.hidden = !isHosted || !previous;
+  if (liveLink) {
+    liveLink.hidden = !isHosted;
+    if (isHosted) {
+      liveLink.href = hostedPageFor(station.code);
+      liveLink.textContent = "Open " + station.code + " on PointCast ↗";
+    }
+  }
   for (let i = station.shows.length - 1; i >= 0; i--) {
     const show = station.shows[i];
     const article = document.createElement("article");
@@ -55,6 +70,7 @@ function display(copy) {
   }
   reader.hidden = false;
 }
+
 async function updateList() {
   const codes = await lookup(db);
   list.replaceChildren();
@@ -80,11 +96,13 @@ async function updateList() {
 async function run(action) {
   if (busy) return;
   busy = file.disabled = remove.disabled = accept.disabled = true;
+  if (checkLive) checkLive.disabled = true;
   try { await action(); }
   catch (error) { clear(); message(error.message || "Could not read the station.", true); }
   finally {
     if (db) await updateList().catch(() => message("Could not read the subscriptions on this device.", true));
     busy = file.disabled = remove.disabled = accept.disabled = false;
+    if (checkLive) checkLive.disabled = false;
   }
 }
 
@@ -114,18 +132,57 @@ accept.onclick = () => run(async () => {
   display({ ...selected, previous: record, change: "same" });
   message("Saved the station and its signed history on this device.");
 });
+
 remove.onclick = () => run(async () => {
   await save(db, selected.station.code, selected.previous, null);
   clear();
   message("Removed this station from this device. Account follows are separate.");
 });
 
-void account().then(result => {
-  if (result.following) {
-    id("account-info").textContent = "You also follow MH with your PointCast account.";
-    id("account-info").hidden = false;
+if (checkLive) {
+  checkLive.onclick = () => run(async () => {
+    if (!selected?.station?.code) return;
+    const targetCode = selected.station.code;
+    message(`Checking ${targetCode} on PointCast…`);
+    const copy = await receiveHosted(targetCode);
+    const decision = await inspect(db, copy);
+    display(decision);
+    message(decision.change === "same"
+      ? `${targetCode} is up to date.`
+      : `${targetCode} has new signed shows from the same key. Review before saving.`);
+  });
+}
+
+async function loadAccountSummary() {
+  const info = id("account-info");
+  const codes = new Map();
+  const [mhRes, allRes] = await Promise.all([
+    account().catch(() => null),
+    accountStations().catch(() => null),
+  ]);
+  if (mhRes?.following) codes.set("MH", "/mh/");
+  if (allRes?.signedIn && Array.isArray(allRes.stations)) {
+    for (const s of allRes.stations) codes.set(s.code, s.url || hostedPageFor(s.code));
   }
-}).catch(() => {});
+  if (!codes.size) return;
+  info.replaceChildren();
+  const names = [...codes.keys()];
+  if (names.length === 1 && names[0] === "MH") {
+    info.textContent = "You also follow MH with your PointCast account.";
+  } else {
+    info.append("On your PointCast account: ");
+    names.forEach((code, idx) => {
+      if (idx > 0) info.append(", ");
+      const a = node("a", code);
+      a.href = codes.get(code);
+      info.append(a);
+    });
+    info.append(".");
+  }
+  info.hidden = false;
+}
+
+void loadAccountSummary();
 try {
   db = await openLibrary();
   await updateList();

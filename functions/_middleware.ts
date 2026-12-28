@@ -408,6 +408,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   if (url.pathname.startsWith('/printer/')) return next();
   // Links to one desk (functions/d/[[path]].ts) bring their own card too.
   if (url.pathname.startsWith('/d/')) return next();
+  // Hosted personal broadcast stations (functions/s/[[path]].ts) serve their own
+  // HTML, signed archive, Sparrow feed and Atom feed without static directory rewrites.
+  if (url.pathname === '/s' || url.pathname.startsWith('/s/')) return next();
 
   // Generic trailing-slash rewrite — applies to ANY path that
   //   • is a GET asking for HTML
