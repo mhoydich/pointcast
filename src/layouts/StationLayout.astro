@@ -1,0 +1,95 @@
+---
+interface Props { title: string; description: string; path: string }
+const { title, description, path } = Astro.props;
+const canonical = new URL(path, 'https://pointcast.xyz');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f3e8" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    <link rel="alternate" type="application/atom+xml" href="/mh/feed.xml" title="PointCast MH" />
+    <link rel="alternate" type="application/json" href="/mh/latest.json" title="MH for Sparrow" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="mast">
+      <a class="wordmark" href="/">PointCast</a>
+      <nav aria-label="Reader">
+        <a href="/sparrow/">Sparrow</a>
+        <a href="/sparrow/stations/" aria-current={path === '/sparrow/stations/' ? 'page' : undefined}>My stations</a>
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="mast">
+      <a class="wordmark" href="/mh/">PointCast MH</a>
+      <nav aria-label="Feeds">
+        <a href="/mh/feed.xml">Atom</a>
+        <a href="/mh/latest.json">Sparrow JSON</a>
+        <a href="/mh/station.json" download="MH.station.json">Signed file ↓</a>
+      </nav>
+    </footer>
+  </body>
+</html>
+
+<style is:global>
+  * { box-sizing: border-box }
+  :root { --paper: #f7f3e8; --ink: #123f43; --muted: #465e5c; --red: #ae391f; --sun: #ed5b33; --rule: #b1baac;
+    --mono: ui-monospace, SFMono-Regular, Consolas, monospace; --serif: Georgia, 'Times New Roman', serif;
+    color-scheme: light; font: 17px/1.5 system-ui, sans-serif; background: var(--paper); color: var(--ink) }
+  body { width: min(1110px, 91%); margin: auto; overflow-wrap: anywhere; padding: 14px 0 26px }
+  h1,h2,h3,p { margin: 0 }
+  a { color: inherit; text-underline-offset: .21em; text-decoration-thickness: 1px }
+  a:hover,summary:hover { color: var(--red) }
+  [hidden] { display: none !important }
+  :focus-visible { outline: 3px solid #0063ab; outline-offset: 4px }
+  .skip:not(:focus) { position: absolute; left: -200vw }
+  .mast,nav,.row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px }
+  .mast { justify-content: space-between; padding: 6px 0 12px; border-bottom: 2px solid; gap: 6px 12px }
+  .wordmark { font: bold italic 27px/1.2 var(--serif); letter-spacing: -.056em; text-decoration: none }
+  nav { font: 600 14px/1.5 system-ui; gap: 8px 18px }
+  nav a { padding-block: 10px }
+  footer.mast { border: 0; border-top: 2px solid; margin-top: 48px; padding-top: 16px }
+  h1,h2,h3 { font: normal clamp(34px, 4.1vw, 58px)/1.04 var(--serif); letter-spacing: -.047em; text-wrap: balance }
+  h3 { font-size: clamp(27px, 3vw, 40px) }
+  .label, time, .number { font: 650 12px/1.5 var(--mono); letter-spacing: .065em; text-transform: uppercase }
+  .label { color: var(--red) }
+  .small { font-size: 14px; line-height: 1.55; color: var(--muted) }
+  code { font: 14px/1.55 var(--mono); letter-spacing: -.025em; user-select: all }
+  strong { font-weight: 680 }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px }
+  button,.button { display: inline-flex; gap: 9px; align-items: center; justify-content: center; padding: 12px 20px;
+    border-radius: 100px; min-height: 46px; cursor: pointer; font: 650 15px/1.35 system-ui;
+    background: transparent; border: 1.5px solid currentColor; color: var(--ink); text-decoration: none }
+  .primary { background: var(--ink); color: var(--paper); border-color: var(--ink) }
+  button:hover:not(:disabled),.button:hover { color: white; background: var(--red); border-color: var(--red) }
+  button:disabled { opacity: .62; cursor: progress }
+  summary { cursor: pointer; padding: 13px 0; font-size: 15px; font-weight: 650 }
+  details { border-top: 1px solid var(--rule); padding-bottom: 4px }
+  details[open] { padding-bottom: 20px }
+  .copy { max-width: 62ch; margin-top: 12px; line-height: 1.6 }
+  .copy + .row,.copy + .actions,.small + .actions { margin-top: 16px }
+  .status { font-size: 14px; color: var(--muted); margin-top: 10px }
+  .status[data-error] { color: var(--red); font-weight: 620 }
+  .small a,.status a { color: var(--ink) }
+  .text-btn { border: 0; padding: 0 2px; border-radius: 4px; text-decoration: underline; text-underline-offset: .2em }
+  @media (max-width: 560px) {
+    body { width: auto; margin-inline: 18px; padding-top: 6px }
+    nav { gap: 12px; font-size: 13px }
+    .wordmark { font-size: 24px }
+    .row,.actions { gap: 10px 14px }
+    .mast { padding-bottom: 6px }
+    footer.mast { margin-top: 30px }
+    code { font-size: 13px }
+  }
+</style>

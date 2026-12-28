@@ -41,6 +41,18 @@ export const GET: APIRoute = async () => {
     version: '0.38',
     protocol_version: '0.38',
     sibling_of: 'https://pointcast.xyz/magpie',
+    personal_broadcasts: {
+      reader: '/sparrow/stations/',
+      format: 'pointcast.home/station/v1',
+      station: 'MH',
+      page: '/mh/',
+      atom: '/mh/feed.xml',
+      native: '/mh/latest.json',
+      signed_history: '/mh/station.json',
+      checkpoint: '/sparrow-stations/pins.js',
+      verification: 'Replay owner transactions and compare the prior checkpoint before accepting an update. Feeds are reading copies.',
+      subscriptions: 'Device follows keep a verified file locally. Only the public MH bookmark can be saved to a PointCast account.',
+    },
 
     // Routes Sparrow surfaces itself. /sparrow is the dashboard; ch/
     // routes are per-channel; b/ is the reader; saved is local-first

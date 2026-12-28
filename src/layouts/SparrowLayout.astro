@@ -398,8 +398,11 @@ const paletteData = {
           if (i === -1) list.unshift(id); else list.splice(i, 1);
           writeSaved(list);
         };
-        // Initial hydrate
-        writeSaved(readSaved());
+        // Initialize before a block page can schedule its first visit. Merely
+        // restoring saved buttons on page load must never enqueue a push.
+        let mirrorEverConnected = false;
+        let mirrorTimer = null;
+        writeSaved(readSaved(), { skipMirror: true });
         // Delegate click on .sp-save-btn
         document.addEventListener('click', (e) => {
           const btn = e.target.closest('[data-sp-save]');
@@ -847,9 +850,6 @@ const paletteData = {
             validate: (v) => v && typeof v === 'object' && !Array.isArray(v),
           },
         ];
-
-        let mirrorEverConnected = false;
-        let mirrorTimer = null;
 
         async function mirrorProbe() {
           const origin = await resolveMagpieOrigin();
