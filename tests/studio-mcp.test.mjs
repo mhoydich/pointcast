@@ -1,5 +1,6 @@
 /** The studio tools: every site read as one, with sources, and with failures said out loud. */
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createServer } from 'vite';
 import { STUDIO_SITES, bridges, brief, hasLink, movers, ownViews, parseCatalog, parseFeed, search, siteForOrigin } from '../src/lib/studio.mjs';
@@ -137,6 +138,15 @@ test('a link counts however it is written, and only if it goes to that page', ()
   const from = 'https://pointcast.xyz/paddles'; const to = 'https://elsegundo.xyz/pickleball/paddles/';
   for (const html of ['<a href="https://elsegundo.xyz/pickleball/paddles">', "<a href='https://www.elsegundo.xyz/pickleball/paddles/?a=1&amp;b=2#c'>", '<a class=x href=https://elsegundo.xyz/pickleball/paddles/>', '<A HREF = "//elsegundo.xyz/pickleball/paddles/index.html">']) assert.equal(hasLink(html, from, to), true, html);
   for (const html of ['', 'https://elsegundo.xyz/pickleball/paddles/', '<a href="https://elsegundo.xyz/pickleball/">', '<a href="/pickleball/paddles/">', '<a href="https://evil.example/pickleball/paddles/">', '<a href="http://[">']) assert.equal(hasLink(html, from, to), false, html);
+});
+
+test('the museum, contact directory and Halation diary are linked from their related pages', async () => {
+  const read = (file) => readFile(new URL('../' + file, import.meta.url), 'utf8');
+  assert.ok(hasLink(await read('src/pages/downloads.astro'), 'https://pointcast.xyz/downloads/', 'https://elsegundo.xyz/art/museum/'));
+  assert.ok(hasLink(await read('public/which-door/index.html'), 'https://pointcast.xyz/which-door/', 'https://elsegundo.xyz/answers/who-to-call-el-segundo/'));
+  const block = JSON.parse(await read('src/content/blocks/0461.json'));
+  assert.ok(block.companions.some(link => link.surface === 'external' && link.id === 'https://passportz.xyz/halation'));
+  assert.ok(block.companions.some(link => link.id.startsWith('https://tzkt.io/')), 'keep the original mint receipt');
 });
 
 test('one busy feed does not crowd out the others, and nothing from the future is new', () => {

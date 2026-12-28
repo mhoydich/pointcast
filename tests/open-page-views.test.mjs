@@ -56,6 +56,56 @@ test('open JSON counts every view, and nothing about the visitor is kept anywher
   });
 });
 
+test('old index files and new directory visits share one count without rewriting the originals', async () => {
+  const db = new D1();
+  const site = 'officenoun.xyz';
+  const env = { AUTH_DB: db, PC_ANALYTICS_KV: fakeKv() };
+  await count(db, [
+    [site, '/loom/index.html', NOW - DAY], [site, '/loom', NOW - DAY],
+    [site, '/index.html'], [site, '/'], [site, '/loom/index.html.bak'],
+    ['pointcast.xyz', '/loom/index.html'],
+  ]);
+  env.PC_ANALYTICS_KV.map.set('views-day:v1:2026-12-26', JSON.stringify({
+    over: true, sites: { [site]: { views: 2, pages: { '/loom/index.html': 1, '/loom': 1 } } },
+  }));
+  await at(NOW, async () => {
+    for (const path of ['/loom', '/loom/', '/loom/index.html']) {
+      const request = new Request('https://pointcast.xyz/api/analytics', {
+        method: 'POST', headers: { Origin: 'https://officenoun.xyz' },
+        body: JSON.stringify({ event: 'pageview', meta: { path } }),
+      });
+      assert.equal((await onRequestPost({ request, env, waitUntil() {} })).status, 204);
+    }
+    await flushViews();
+    const saved = db.rows();
+    assert.ok(saved.includes('officenoun.xyz 2026-12-27 /loom 3'));
+    assert.ok(saved.includes('officenoun.xyz 2026-12-26 /loom/index.html 1'));
+    const week = await ask(env, '?site=officenoun.xyz');
+    assert.equal(week.total, 8);
+    assert.deepEqual(week.pages, { '/loom': 5, '/': 2, '/loom/index.html.bak': 1 });
+    assert.deepEqual(week.sites['pointcast.xyz'].pages, { '/loom': 1 });
+    assert.equal((await ask(env, '?site=officenoun.xyz&days=1')).total, 6);
+    for (const [path, expected] of [['/index.html', '/'], ['/loom/', '/loom'], ['/loom/index.html', '/loom']]) {
+      const one = await ask(env, '?site=officenoun.xyz&path=' + path);
+      assert.deepEqual([one.path, one.views], [expected, week.pages[expected]]);
+    }
+    assert.deepEqual(db.rows(), saved);
+  });
+});
+
+test('two aliases combine before the busiest 200 pages are selected', async () => {
+  const db = new D1();
+  const row = (path, n) => Array.from({ length: n }, () => ['pointcast.xyz', path]);
+  await count(db, [
+    ...Array.from({ length: 201 }, (_, i) => row('/other-' + i, 3)).flat(),
+    ...row('/loom', 2), ...row('/loom/index.html', 2),
+  ]);
+  const day = await at(NOW, () => ask({ AUTH_DB: db }, '?days=1'));
+  assert.equal(day.total, 607);
+  assert.equal(day.pages['/loom'], 4);
+  assert.equal(day.sites['pointcast.xyz'].pages['/loom'], 4);
+});
+
 test('a week is seven UTC days, and says when counting began inside it', async () => {
   const db = new D1();
   await count(db, [['pointcast.xyz', '/', NOW], ['pointcast.xyz', '/', NOW - 6 * DAY], ['officenoun.xyz', '/', NOW - DAY]]);
@@ -98,7 +148,17 @@ test('a database that is down never breaks the page that is being counted', asyn
 
 test('bad paths are refused, a missing store reads unavailable, and an empty one reads zero', async () => {
   assert.equal(cleanPath('/../x'), undefined);
+  assert.equal(cleanPath(''), undefined);
+  assert.equal(cleanPath('/' + 'x'.repeat(120)), undefined);
   assert.equal(cleanPath('/drum/'), '/drum');
+  assert.equal(cleanPath('/loom/index.html'), '/loom');
+  assert.equal(cleanPath('/index.html'), '/');
+  assert.equal(cleanPath('/loom/index.html/'), '/loom');
+  assert.equal(cleanPath('/other/index.html/page'), '/other/index.html/page');
+  assert.equal(cleanPath('/custom-index.html'), '/custom-index.html');
+  assert.equal(cleanPath('/Index.html'), '/Index.html');
+  assert.equal(cleanPath('/loom/index.html?secret=1'), undefined);
+  assert.equal(cleanPath('/../index.html'), undefined);
   assert.equal((await onRequestGet({ request: new Request('https://pointcast.xyz/api/views?path=nope'), env: {} })).status, 400);
   assert.equal((await ask({})).status, 'unavailable');
   const empty = await ask({ AUTH_DB: new D1() });

@@ -26,10 +26,19 @@ history and 2,200 pages a day (198,000 rows):
 One running copy of the site writes at most 3,000 rows a day, so a flood of made-up addresses stops there. On a very
 big day the count is therefore a floor.
 
-## What stays
+## Directory URLs and the scoreboard, 2026-12-28
 
-PointCast's KV batches are written exactly as before, because `scripts/score-live.mjs` reads them. Once the scoreboard
-reads D1 instead, they can go, and those writes come back.
+The browser scripts, the API and the scoreboard count `/loom`, `/loom/` and `/loom/index.html` together.
+Only the literal trailing `index.html` is an alias. Case and other filenames are preserved.
+The public API reads both keys for older data, groups them before ranking a day's pages and uses a
+new daily cache version. No historical rows are changed. In a local D1 repeat of the workload above,
+the two-key lookup took 36 rows and a day's ranking took 16,341. Both queries returned the same results
+as before for data without aliases.
+
+PointCast's own scoreboard still reads sampled KV batches for up to 90 days. New page-view entries
+keep the event name, path, server time and sample weight. They discard client timestamps, IP hints,
+query strings, fragments and other metadata. Older batches expire on their existing schedule.
+Sister-site counts go only to D1. The event formats for other features have not changed.
 
 ## Counting another site
 

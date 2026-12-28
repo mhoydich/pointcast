@@ -85,5 +85,7 @@ test('privacy policy states the narrow Google, Spotify, and Shopify data boundar
   assert.match(privacy, /Office Noun, Industry Next,\s+and Stampz/);
   assert.match(privacy, /no cookies, no user\s+or session identifier/);
   assert.match(privacy, /Do Not Track\s+or Global Privacy Control/);
+  assert.match(privacy, /up to 90 days/);
+  assert.match(privacy, /shortened IP prefix/);
   assert.match(footer, /href="\/privacy"/);
 });

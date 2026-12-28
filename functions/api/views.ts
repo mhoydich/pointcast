@@ -34,7 +34,8 @@ const headers = {
 const DEFINITION = 'Page views by UTC day, path only. A script in the page counts them, so visitors who block scripts are missing and the real number is higher. since is the first day counted, and partial means that falls inside the window. A site missing from sites is not counted here, which is not the same as zero.';
 
 async function getDay(env: Env, day: string, now: number): Promise<Day> {
-  const key = `views-day:v1:${day}`;
+  // v1 cached split /index.html entries, including closed days.
+  const key = `views-day:v2:${day}`;
   let have: Day | null = null;
   try { have = await env.PC_ANALYTICS_KV?.get<Day>(key, 'json') ?? null; } catch {}
   if (have && (have.over || now - Date.parse(have.builtAt) < FRESH_MS)) return have;
