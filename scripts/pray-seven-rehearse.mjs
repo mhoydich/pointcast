@@ -18,8 +18,29 @@ for (const k of ['Gain', 'StereoPanner', 'BiquadFilter', 'Delay', 'Oscillator', 
 globalThis.PeriodicWave = class { constructor(c, { real = [], imag = [] }) { sane([...real, ...imag], 'new PeriodicWave'); } };
 const ac = new Proxy({ sampleRate: 48000, state: 'running', destination: {}, get currentTime() { return now; }, createBuffer: buf }, { get(o, k) { if (k in o) return o[k]; if (/^create/.test(String(k))) return an; return () => Promise.resolve(); } });
 const words = (await import(pathToFileURL(root + '/' + id + '/words.js'))).default, make = (await import(pathToFileURL(root + '/' + id + '/scene.js'))).default;
+let actions = [];
+location.pathname = new URL(location.href).pathname;
 let t = 0; const say = (x) => { x = typeof x === 'function' ? x() : x; if (x !== S.said) console.log(t.toFixed(1).padStart(7) + 's  ' + (x ? '"' + x + '"' : '(silence)')); S.said = x; };
-const S = { id, canvas: makeCanvas(780, 1688), gl, words, sound: null, still: false, calm: process.argv.includes('--calm'), view: { w: 390, h: 844, pw: 780, ph: 1688, dpr: 2, tall: true, line: { x: 22, y: 690, w: 346, h: 120 } }, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), say, said: '', acts: (l) => l?.length && console.log(t.toFixed(1).padStart(7) + 's  [' + l.filter(Boolean).map((a) => a.label || 'field').join('] [') + ']'), done(extra = []) { S.finished = true; console.log(t.toFixed(1).padStart(7) + 's  DONE [' + [...extra.filter(Boolean).map((a) => a.label), 'Again', 'Next'].join('] [') + ']'); }, again() { S.finished = false; scene.again?.(); }, ink() {}, buzz() {}, awake() {}, track(k, v) { S.canvas.dataset[k] = v; }, keep: async () => 'saved', send: async () => 'copied' };
+const S = {
+  id, canvas: makeCanvas(780, 1688), gl, words, sound: null, still: false, calm: process.argv.includes('--calm'),
+  view: { w: 390, h: 844, pw: 780, ph: 1688, dpr: 2, tall: true, line: { x: 22, y: 690, w: 346, h: 120 } },
+  clamp: (v, a, b) => Math.min(b, Math.max(a, v)), say, said: '',
+  acts(list) {
+    actions = (list || []).filter(Boolean);
+    if (actions.length) console.log(t.toFixed(1).padStart(7) + 's  [' + actions.map((a) => a.label || 'field').join('] [') + ']');
+  },
+  done(extra = []) {
+    S.finished = true;
+    console.log(t.toFixed(1).padStart(7) + 's  DONE [' + [...extra.filter(Boolean).map((a) => a.label), 'Again', 'Next'].join('] [') + ']');
+  },
+  again() { S.finished = false; S.acts([]); S.say(words.start); scene.again?.(); },
+  ink() {}, buzz() {}, awake() {}, track(k, v) { S.canvas.dataset[k] = v; },
+  keep: async () => 'saved',
+  async send({ url }) {
+    console.log('link ' + url);
+    return 'copied';
+  },
+};
 const scene = await make(S); for (const k of ['update', 'draw']) if (typeof scene[k] !== 'function') throw new Error('scene needs ' + k + '()');
 scene.resize?.(S.view); scene.update(0, 0); scene.draw();
 const sound = { ctx: ac, out: an(), air: an(), noise: buf(1, 192000, 48000), meter: an(), master: an(), get t() { return now; }, room() {}, strike: () => an(), level: () => ({ peak: 0, rms: 0 }) };
@@ -28,6 +49,18 @@ const run = (s) => { for (let i = 0; i < s * 30; i++) { t += 1 / 30; now = t; sc
 // A scene may ship its own rehearsal: export const rehearse = [[seconds, 'press', x, y], [seconds, 'key', 'hand', true], ...]
 // In the environment, PLAN='[[1,"key","hand",true]]' tries other hands ([1,"tap",true] is a screen reader's) and HASH='#for=Ana' is what the link carried
 const mod = await import(pathToFileURL(root + '/' + id + '/scene.js')); const plan = process.env.PLAN ? JSON.parse(process.env.PLAN) : mod.rehearse || [[2, 'press', .5, .5], [2.2, 'move', .5, .6], [2.4, 'release', .5, .6]];
-let first = true; for (const [when, what, ...a] of plan) { if (when > t) run(when - t); if (first) { S.sound = sound; scene.hear?.(sound); first = false; } if (what === 'key') scene.key?.(a[0], a[1] ?? true, false); else if (what === 'tap') scene.tap ? scene.tap(a[0] ?? true) : scene.key?.('hand', a[0] ?? true, false); else if (what === 'again') S.again(); else scene[what]?.(at(...a), false); }
+let first = true;
+for (const [when, what, ...a] of plan) {
+  if (when > t) run(when - t);
+  if (first) { S.sound = sound; scene.hear?.(sound); first = false; }
+  if (what === 'key') scene.key?.(a[0], a[1] ?? true, false);
+  else if (what === 'tap') scene.tap ? scene.tap(a[0] ?? true) : scene.key?.('hand', a[0] ?? true, false);
+  else if (what === 'again') S.again();
+  else if (what === 'act') { // Press an end button by its visible label. The share sheet is simulated.
+    const button = actions.find((button) => button.label === a[0]);
+    if (!button?.run) throw new Error('Missing action: ' + a[0]);
+    await button.run();
+  } else scene[what]?.(at(...a), false);
+}
 run(Number(secs) - t); const made = { ...objs }; Object.assign(S.view, { w: 1440, h: 900, pw: 1440, ph: 900, dpr: 1, tall: false }); scene.resize?.(S.view); run(1); S.again(); run(5); S.again(); run(5);
 console.log('ok  ' + calls + ' gl calls, ' + nodes + ' sound nodes, gl objects ' + JSON.stringify(made) + ' then ' + JSON.stringify(objs) + ' after a resize and two goes at Again'); process.exit(0);

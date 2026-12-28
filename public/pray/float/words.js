@@ -41,12 +41,12 @@ export default {
   about: {
     head: 'What’s holding it up',
     text: [
-      'The sea is. The breath only made the room. A pound of glass sinks, but not with a little over a cup of air shut inside it. You breathe that out in about a second.',
-      'Fishing nets used to hang from balls like this, in Norway from the 1840s and in Japan from about 1910. Most were blown by mouth, a lot of them out of old bottles. The lump underneath is where the hole was closed. One workshop in Otaru, in northern Japan, still makes them, and calls it the belly button.',
-      'We hurried the rest. Glass is nearly three quarters sand, but it also takes soda, lime and a furnace. A real ball cools in an oven for a day, because on cold sand it’d probably crack. It also asks less of you: the air swells in the heat, so one ordinary breath makes a six-inch ball.',
+      'The sea is. The breath only made the room. A pound of glass sinks, but not with a little over a cup of air shut inside it. Here, a second of holding the glass puts that much air inside.',
+      'Fishing nets used to hang from balls like this, in Norway from the 1840s and in Japan from about 1910. Glassblowers made them by hand, often from recycled glass. The lump underneath is where the hole was closed. One workshop in Otaru, in northern Japan, still makes them, and calls it the belly button.',
+      'We hurried the rest. Glass is nearly three quarters sand, but it also takes soda, lime and a furnace. A real ball cools in an oven for a day, because on cold sand it’d probably crack. The hot air inside expands, so even a small breath can make a big hollow.',
     ],
     real: 'The real one: breathe into a jar, put the lid on, push it under in the sink, lid up, and look down at its side.',
-    small: 'This page can’t hear you, so it takes your word for the breath. The link only holds how long it was, which glass and what day, and none of that reaches our server.',
+    small: 'This page can’t hear you, so it takes your word for the breath. The link holds the day and which glass you made. If you did the breathing, it also holds how long you pressed. Those details stay after the # and never reach our server.',
     sources: [['Coastal Interpretive Center: the life of a glass float', 'https://www.interpretivecenter.org/news/glass-floats-cic-exhibit'], ['Asahara Glass, Otaru: still making them (in Japanese)', 'https://asaharaglass.com/glassukidama/'], ['John Tyndall’s lectures on light: the silver tube', 'https://www.gutenberg.org/cache/epub/14000/pg14000-images.html#Page_18']],
   },
   without: 'This picture needs a newer browser. The idea doesn’t: breathe into a jar, put the lid on, push it under in the sink, lid up, and look down at its side.',

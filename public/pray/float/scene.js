@@ -82,7 +82,14 @@ export default function scene(S) {
     else if (pushes > heard && !under) { heard = pushes; if (wont < L.wont.length) show(L.wont[wont], wont ? 3.4 : 0, null, wont ? 0 : 2.4); wont++; }
     else if (on && clock > first + 4.6 && !pushes && !sunk && !hand && tell('push')) show(pushline());
   }
-  function seal() { flow = 0; was = 0; alone = false; cue('puff', false); y0 = s.y; heat0 = s.hot; secs = Math.round(secs * 10) / 10; s.V = RATE * secs; if (S.said === L.all) show(''); go('seal'); S.awake(true); }
+  function seal() {
+    flow = 0; was = 0; alone = false; cue('puff', false); y0 = s.y; heat0 = s.hot;
+    // A release can qualify just shy of LEAST while air is still flowing.
+    // Seal the same size that the recipient will see after opening the link.
+    secs = clamp(Math.round(secs * 10) / 10, LEAST, MOST); s.V = RATE * secs;
+    if (S.said === L.all) show('');
+    go('seal'); S.awake(true);
+  }
 
   /* ---------- the sea, and a hand that pushes ---------- */
   const floats = () => stage === 'afloat' || (stage === 'night' && night > 15 && s.L - s.bed > draft(s.V));

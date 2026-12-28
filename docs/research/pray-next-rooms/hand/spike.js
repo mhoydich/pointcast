@@ -60,7 +60,7 @@ void main(){ vec2 p=uv; float h=0.; h+=.85*(pf(p*7.,7.,3)-.45); h+=.30*(pf(p*29.
  h-=pit; float g=pf(p*230.,230.,2); h+=.13*(g-.45); o=vec4(h,g,pit,1.); }`, 'detail');
 const slope = prog(V, `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uT; uniform float uMm; uniform int uKeep;
-void main(){ ivec2 s=textureSize(uT,0),i=ivec2(gl_FragCoord.xy); 
+void main(){ ivec2 s=textureSize(uT,0),i=ivec2(gl_FragCoord.xy);
  #define T(dx,dy) texelFetch(uT,ivec2((i.x+dx+s.x)%s.x,(i.y+dy+s.y)%s.y),0)
  vec4 c=T(0,0); float gx=(T(1,0).x-T(-1,0).x)/(2.*uMm),gy=(T(0,1).x-T(0,-1).x)/(2.*uMm); o=vec4(gx,gy,c.x,c.y); }`, 'slope');
 const t0 = performance.now();
@@ -135,7 +135,7 @@ void main(){ vec2 px=gl_FragCoord.xy; vec2 p=uC+(px-.5*uRes)*uMm; vec4 A=texture
  vec4 D=texture(uDet,p/uTile),E=texture(uDet,tw*p/(uTile*3.37)+.31); float near=smoothstep(1.4,.35,uMm);
  float dr=B.z,crack=B.w,stain=A.w; float glaze=uAge*smoothstep(.34,.62,stain*.55+dr*.45+.22*E.z);
  vec2 g=A.xy+(D.xy*.85)*(1.-.62*glaze)+transpose(tw)*E.xy*.42*(1.-.4*glaze); vec3 N=normalize(vec3(-g,1.));
- float h0=A.z+D.z*.7; 
+ float h0=A.z+D.z*.7;
  // bare limestone
  vec3 stone=mix(vec3(.60,.535,.43),vec3(.74,.685,.575),smoothstep(.28,.64,stain)); stone=mix(stone,vec3(.50,.385,.25),.55*smoothstep(.55,.74,stain)); stone*=.88+.26*D.w+.10*E.w; stone*=1.-.55*crack; stone*=1.-.25*clamp(-D.z*.6,0.,1.); stone=mix(stone,vec3(.70,.67,.60),dr*.25);
  // paint sits on it, thinner in the pits
@@ -165,7 +165,7 @@ const lay = (turn, size, spread, [x, y], which, wob = 1.6) => which.map((d) => {
 const WHO = {
   adult: lay(.50, .97, .92, [79, -102], [0, 1, 2, 3]), adult2: lay(.44, .92, .95, [70, -104], [0, 1, 2, 3]),
   child: lay(.30, .56, 1, [36, -72], [0, 1, 2, 3, 4], 1), over: lay(.42, .55, 1, [46, -76], [0, 1, 2, 3, 4], 1),
-  fingers: lay(.52, 1, .8, [84, -118], [1, 2, 3]), one: [[4, 20]], 
+  fingers: lay(.52, 1, .8, [84, -118], [1, 2, 3]), one: [[4, 20]],
 };
 const guess = (T) => { let m = 0; for (const a of T) for (const b of T) m = Math.max(m, Math.hypot(a[0] - b[0], a[1] - b[1])); const full = { 5: 93, 4: 64, 3: 40 }[Math.min(5, T.length)]; return full ? Math.min(1.02, Math.max(.5, m / full)) : .95; }; // how far apart they are is the best guess at how big the hand is
 const who = q.get('who') || 'adult', h = fit(WHO[who], { size: guess(WHO[who]), glass: HALF }); const f = field(h);

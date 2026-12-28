@@ -2,7 +2,7 @@
 
 December 28, 2026. Research behind [Float](https://pointcast.xyz/pray/float/) (`public/pray/float/`), and what's left over for the next room.
 
-Mike asked for a Pray project, some PointCast research, and something special and elemental. This is what was already here, what nobody had made, what is true, and what we did about it. The ideas that didn't become this room are in [pray-next-rooms](pray-next-rooms/README.md).
+Could all four elements take part in a single gesture? Fire turns sand to glass, a breath gives it shape, and water makes the air inside visible. We surveyed the rooms already in PointCast, compared [five ideas](pray-next-rooms/README.md), and built the one that lets you feel that last step.
 
 ## What Pray had
 
@@ -28,19 +28,19 @@ All of them set the elements side by side. In none does one turn into the next. 
 
 ## Float
 
-Sand, fire, breath, night, sea, in the order it really happens. You melt a pound of sand, breathe out into it once, and it cools overnight on a beach. In the morning the tide lifts it. You push it under, and your breath is the silver thing you can see. It won't stay down.
+Sand, fire, breath, night, sea. You melt a pound of sand, breathe out into it once, and it cools overnight on a beach. In the morning the tide lifts it. You push it under, and your breath is the silver thing you can see. It won't stay down.
 
 It was one of five ideas. Two judges, both Claude, who hadn't seen each other's notes scored them, and this one came first and second. The one we'd already built came fourth, so it's held back. The [next rooms note](pray-next-rooms/README.md) says why.
 
 ### What's true in it
 
-Every page here was opened and read on December 28, 2026. The sums are ours.
+The room borrows its shape from fishing floats. The [Coastal Interpretive Center](https://www.interpretivecenter.org/news/glass-floats-cic-exhibit) traces commercial use in Norway to the 1840s. In Otaru, [Kitaichi Glass](https://kitaichiglass.co.jp/wp-content/uploads/2025/01/c77e57166c0dba56a7dd4fe9df30d2e4.pdf#page=1) dates production for fishing to 1910. The calculations below describe the model.
 
 | In the room | What's true | Where it's from |
 |---|---|---|
 | A pound of glass sinks, and a bit over a cup of air floats it | Glass is 2.5 times as heavy as water. It takes 261 milliliters of air, 1.1 US cups, about half an ordinary breath | [National Glass Association](https://www.glass.org/sites/default/files/2023-07/FM05-12_2023_Physical_Mechanical_Properties_Typical_Soda_Lime_Float_Glass.pdf), [OpenStax on breathing](https://openstax.org/books/anatomy-and-physiology-2e/pages/22-3-the-process-of-breathing) |
 | "That was sand" | Ordinary glass is 69 to 74% silica. Sand alone needs about 1,700 C, so soda and lime go in | The silica is from the National Glass Association sheet above, the rest from [Corning](https://www.corning.com/worldwide/en/innovation/materials-science/glass/how-glass-made.html) |
-| "That's one breath, shut in" | Hot air is thin. Shut at 500 to 900 C, a six-inch ball ends up holding .44 to .67 liters. An ordinary breath is .5 | [A patent for fishing floats, filed in 1943](https://patents.google.com/patent/US2433399A/en), says they hold a partial vacuum |
+| "That's one breath, shut in" | For a 1.8 L hollow sealed at atmospheric pressure, air at 500 to 900 °C would occupy about 0.45 to 0.68 L at 20 °C and the same pressure. This ideal-gas estimate describes the amount of air. The sealed hollow stays the same size as its pressure falls. | [A patent for fishing floats, filed in 1943](https://patents.google.com/patent/US2433399A/en), says they hold a partial vacuum |
 | "Give it the night" | The last maker in Japan allows a day, in an oven. On cold sand it'd probably crack, and the About panel says so | [Asahara Glass](https://asaharaglass.com/glass-blowing-experience/), in Japanese |
 | The lump, and how it rolls underneath | It's where the blowing hole was closed. In Otaru it's called the belly button | [Asahara Glass](https://asaharaglass.com/glassukidama/), in Japanese |
 | It stops glowing while it's still hot | Things start to glow at 525 C, and John Draper measured that in 1847 | [Draper, *Scientific Memoirs*](https://archive.org/download/scientificmemoir00drapuoft/scientificmemoir00drapuoft_djvu.txt) |
@@ -59,16 +59,18 @@ Close neighbors: Duchamp's *50 cc of Paris Air* (1919), Manzoni's *Artist's Brea
 The picture is drawn, but the ball obeys the sums in `scene.js`:
 
 - A pound of glass is 181 milliliters. To float in sea water it has to push aside 442, so it needs 261 milliliters of air. `need` is that number.
-- Breath goes in at 300 milliliters a second, for 1.2 to 8 seconds.
+- Each second of pressing adds 300 milliliters to the modeled hollow. This is a design choice. The browser measures time and never samples breathing. The room rounds the final duration to tenths and uses the same 1.2 to 8 second range for the ball and its gift link.
 - Under water it's pushed up by the water it moves aside, held back by drag, and carries half that water along with it.
 - A finger is a spring that can push and can't pull.
 
-| You breathed out for | It's this wide | This much is under | It pushes back with | It jumps (the middle of 90 pushes) |
+| Modeled duration | Diameter | Fraction of diameter below water | Net upward force when submerged | Median jump in 90 simulated pushes |
 |---|---|---|---|---|
 | 1.2 seconds | 10.1 cm | 73% | 0.2 lb | 1.5 cm |
 | 3 seconds | 12.7 cm | 44% | 1.4 lb | 3.2 cm |
 | 6 seconds | 15.6 cm | 31% | 3.5 lb | 4.1 cm |
 | 8 seconds | 17.0 cm | 26% | 4.8 lb | 4.5 cm |
+
+At 1.2 seconds the center sits 2.3 cm below the surface, while the top stays 2.8 cm above it at rest. To check whether the float has come back up, compare its top with the moving waterline.
 
 ### Care
 
@@ -77,7 +79,7 @@ The picture is drawn, but the ball obeys the sums in `scene.js`:
 - The lines that say what it means stay up long enough to read, however quick your hand is. While About covers the glass, the story waits.
 - It says it can't hear you. It never asks for the microphone.
 - For anybody who asks their device for less motion, the stars don't wheel and the water doesn't rise. It goes dark for a moment instead.
-- A link holds how long you breathed out, which piece of glass and the date, after a # sign. There's no name in it, and the server never sees it.
+- A link holds how long you pressed, which piece of glass and the date, after a # sign. There's no name in it, and the server never sees it.
 
 ## How it's built
 

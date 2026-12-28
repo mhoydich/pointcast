@@ -48,6 +48,13 @@ test('nothing sent, nothing kept, and words only ever go in as words', () => {
 test('it floats the way a real one would', () => {
   const { need, draft, push } = room, wide = (V) => 2 * radii(V)[1];
   near(need, 261, 1, 'milliliters of air a pound of glass needs'); assert.ok(push(need * 1.001) > 0 && push(need * .999) < 0, 'and not a drop less');
+  near(wide(360) - draft(360), 2.76, .01, 'height above the surface at rest for the smallest float');
+  for (let tenths = 12; tenths <= 80; tenths++) {
+    const volume = 30 * tenths;
+    const radius = wide(volume) / 2, h = draft(volume);
+    assert.ok(0 < h && h < 2 * radius, 'some glass stays above the water at ' + tenths / 10 + ' seconds');
+    near(Math.PI * h ** 2 * (radius - h / 3) * 1.025, 453.6, .001, 'grams of seawater displaced');
+  }
   near(wide(1800), 15.6, .1, 'six seconds of breath, across'); near(draft(1800) / wide(1800), .31, .01, 'how much of it is under'); near(push(1800) / 453.6, 3.48, .03, 'pounds it pushes back with');
   near(wide(1800) / 2 - radii(1800)[0], .25, .02, 'how thick the glass is'); assert.ok(push(2400) > push(1800) && push(900) > push(360) && push(360) > 0, 'a longer breath fights harder, and the shortest one still floats');
 });
@@ -61,6 +68,28 @@ test('a link carries how long, which glass and which day, and nothing else', () 
   assert.equal(open('#breath=0.1-7-20261228').secs, 1.2, 'never too little to float'); assert.equal(open('#breath=9.9-7-20261228').secs, 8);
   const now = new Date(2026, 11, 30, 9); for (const [day, said] of [[20261230, 'today'], [20261231, 'today'], [20261229, 'yesterday'], [20261228, 'Monday'], [20261224, 'Thursday'], [20261223, 'December 23'], [20270115, ''], [20261340, ''], [20260231, ''], [19990101, '']]) assert.equal(when(day, now), said, String(day));
   assert.equal(when(20261228, new Date(2027, 2, 1)), 'December 28, 2026'); assert.equal(L.made('Monday'), 'It’s from Monday.'); assert.equal(L.them(6.2), 'That’s six seconds of them in there.'); assert.equal(L.inside(1.2), 'That’s one second of you in there.');
+});
+
+test('a short breath makes exactly the same float on both sides of a gift link', async () => {
+  const plan = [[1, 'press', .5, .6], [1.1, 'release', .5, .6],
+    [10, 'press', .5, .5], [11.22, 'release', .5, .5],
+    [55, 'press', .5, .5], [57, 'release', .5, .5], [64, 'act', words.send]];
+  const sender = await play(68, { plan });
+  const sent = /^link (.+)$/m.exec(sender);
+  assert.ok(sent, 'Give it away must provide a link');
+  const url = new URL(sent[1]);
+  assert.equal(url.origin + url.pathname, 'https://pointcast.xyz/pray/float/');
+  const gift = room.read(url.hash);
+  assert.ok(gift, 'the recipient can open this link');
+  assert.equal(gift.secs, 1.2);
+  assert.equal(room.link(url.origin + url.pathname, gift), url.href, 'opening a gift must not enlarge it');
+  const answer = await play(94, { hash: url.hash, plan: [
+    [1, 'press', .5, .5], [1.1, 'release', .5, .5],
+    [12, 'press', .5, .5], [14, 'release', .5, .5], [21, 'act', words.back],
+    ...plan.slice(0, -1).map(([t, ...action]) => [t + 25, ...action]), [89, 'act', words.reply],
+  ] });
+  inOrder(answer, [L.from, L.them(1.2), L.wont[0], words.start, L.sealed, L.inside(1.2), words.copied]);
+  assert.match(answer, /^link https:\/\/pointcast\.xyz\/pray\/float\/#breath=1\.2-\d{1,4}-\d{8}$/m);
 });
 
 test('one tap, one breath, one night, and it won’t stay down', async () => {

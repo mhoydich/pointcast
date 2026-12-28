@@ -1,6 +1,6 @@
 # Next rooms for Pray
 
-December 28, 2026. Mike asked for something special and elemental. We drew five ideas far enough to look at, then two judges who hadn't seen each other's notes scored them. The judges, and the third reader further down, were Claude too, so no person has scored these yet. One of the five is now a room. Two more are worth building, and this folder keeps them.
+December 28, 2026. We made five studies for a room about the elements. Two separate Claude reviews ranked them without seeing each other's notes. A third Claude review examined the finalists. The rankings below describe those reviews. We still need to see what people make of the rooms, especially how real hands fit on a phone.
 
 | | What it is | House judge | A stranger's eye | Where it stands |
 |---|---|---|---|---|
