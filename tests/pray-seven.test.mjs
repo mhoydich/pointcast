@@ -107,6 +107,14 @@ test('give: the stars are where they are, and a link carries them and nothing el
   assert.equal(sky.tell(sky.when([find('Rigil Kentaurus'), find('Acrux')], { lat: 51.5, lon: 0 })), 'It never comes up where you are. It’s still yours.');
 });
 
+test('give: knows every time zone name a browser can hand it, and puts it in the right town', async () => {
+  const { place } = await import(new URL('give/sky.js', dir).href), nowhere = place('Nowhere/Nowhere');
+  for (const zone of Intl.supportedValuesOf('timeZone')) assert.notDeepEqual(place(zone), nowhere, zone);
+  // The first five used to be sent to another city, and the rest used to be sent to 38 north.
+  for (const [zone, lat, lon] of [['Atlantic/Reykjavik', 64.1, -21.9], ['Europe/Stockholm', 59.3, 18.1], ['Europe/Oslo', 59.9, 10.8], ['Europe/Copenhagen', 55.7, 12.6], ['Europe/Amsterdam', 52.4, 4.9], ['America/Buenos_Aires', -34.6, -58.4], ['Asia/Kuala_Lumpur', 3.2, 101.7], ['Africa/Accra', 5.6, -.2], ['Asia/Calcutta', 22.5, 88.4]]) {
+    const p = place(zone); assert.ok(Math.hypot(p.lat - lat, p.lon - lon) < .3, `${zone}: ${p.lat}, ${p.lon}`);
+  }
+});
 test('there is a way through every room to its end, and back to the start', async () => {
   const run = promisify(execFile), SECONDS = { wait: 162, look: 176, 'let-go': 126, mend: 52, ask: 26, write: 100, give: 12 };
   await Promise.all(ROOMS.map(async (r) => {
