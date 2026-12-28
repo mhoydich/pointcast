@@ -72,14 +72,20 @@ The picture is drawn, but the ball obeys the sums in `scene.js`:
 
 At 1.2 seconds the center sits 2.3 cm below the surface, while the top stays 2.8 cm above it at rest. To check whether the float has come back up, compare its top with the moving waterline.
 
+### Tend the fire
+
+There are two ways in. A tap on the sand starts the original minute. Hold it down to linger, then lift. [Tend the fire](https://pointcast.xyz/pray/float/#fire) starts with the fire alight and waits indefinitely. A tap leans the flame toward your hand. Drag it high and the fire stretches, the embers lift and the sound opens up. Choose **Make glass** when you're ready. On the picture, use the arrows to shape the fire and Space or Enter to continue.
+
+A stroke can leave an amber thread in the glass. That's the invented part. How far you reached left, right and up, and how much you swept back and forth, set the bends in the thread. It winds around the hot gather, cools with the glass and turns with it. Once the glass has cooled, slide sideways or use the left and right arrows. Hold still or push down to submerge it. After it bobs up, tap the water beside it to rock it.
+
 ### Care
 
 - It's for any belief or none. Nothing in it belongs to one tradition, and the About panel doesn't borrow any.
 - Nobody has to be able to hold a button. Let go too soon twice and it breathes out by itself. Then it doesn't say the breath was yours, and the link leaves the length out. Pushing works the same way.
 - The lines that say what it means stay up long enough to read, however quick your hand is. While About covers the glass, the story waits.
 - It says it can't hear you. It never asks for the microphone.
-- For anybody who asks their device for less motion, the stars don't wheel and the water doesn't rise. It goes dark for a moment instead.
-- A link holds how long you pressed, which piece of glass and the date, after a # sign. There's no name in it, and the server never sees it.
+- With reduced motion, the fire responds without flickering or throwing sparks, the glass stops when you let go of a turn, and a fade takes the place of the wheeling stars and the rising tide.
+- The part of a gift link after `#breath=` holds the press length (unless assisted), the glass number and the date. Glass with a thread adds `-f` and four hexadecimal digits, one for each shape control. The room keeps no list of your movements. Old gifts still open on clear glass. The fragment stays in the browser when it requests the page.
 
 ## How it's built
 

@@ -34,6 +34,7 @@ test('the page says what its words file says, and everything it asks for is ther
 test('it is in every list a prayer room belongs in', () => {
   const at = (p) => readFileSync(new URL(p, root), 'utf8'), once = (s, x) => assert.equal(s.split(x).length - 1, 1, x);
   once(at('public/pray/index.html'), 'href="./float/"'); once(at('public/pray/rooms/index.html'), 'href="../float/"');
+  once(at('public/pray/index.html'), 'href="./float/#fire"');
   for (const p of ['functions/_middleware.ts', 'src/pages/sitemap-discovery.xml.ts', 'public/llms.txt']) assert.ok(at(p).includes('/pray/float/'), p);
 });
 
@@ -59,7 +60,7 @@ test('it floats the way a real one would', () => {
   near(wide(1800) / 2 - radii(1800)[0], .25, .02, 'how thick the glass is'); assert.ok(push(2400) > push(1800) && push(900) > push(360) && push(360) > 0, 'a longer breath fights harder, and the shortest one still floats');
 });
 
-test('a link carries how long, which glass and which day, and nothing else', () => {
+test('a clear float still carries only duration, glass and day', () => {
   const { link, read: open, when } = room, base = 'https://pointcast.xyz/pray/float/', got = new URL(link(base, { secs: 6.2, glass: 4821, day: 20261228 }));
   assert.equal(got.origin + got.pathname, base); assert.equal(got.search, ''); assert.equal(got.hash, '#breath=6.2-4821-20261228'); assert.deepEqual(open(got.hash), { secs: 6.2, helped: false, glass: 4821, day: 20261228 });
   const kind = new URL(link(base, { secs: 5, helped: true, glass: 4821, day: 20261228 })).hash; assert.equal(kind, '#breath=4821-20261228', 'a breath the room finished has no length to brag about'); assert.deepEqual(open(kind), { secs: 5, helped: true, glass: 4821, day: 20261228 });
@@ -68,6 +69,66 @@ test('a link carries how long, which glass and which day, and nothing else', () 
   assert.equal(open('#breath=0.1-7-20261228').secs, 1.2, 'never too little to float'); assert.equal(open('#breath=9.9-7-20261228').secs, 8);
   const now = new Date(2026, 11, 30, 9); for (const [day, said] of [[20261230, 'today'], [20261231, 'today'], [20261229, 'yesterday'], [20261228, 'Monday'], [20261224, 'Thursday'], [20261223, 'December 23'], [20270115, ''], [20261340, ''], [20260231, ''], [19990101, '']]) assert.equal(when(day, now), said, String(day));
   assert.equal(when(20261228, new Date(2027, 2, 1)), 'December 28, 2026'); assert.equal(L.made('Monday'), 'It’s from Monday.'); assert.equal(L.them(6.2), 'That’s six seconds of them in there.'); assert.equal(L.inside(1.2), 'That’s one second of you in there.');
+});
+
+test('an amber thread is optional, round-trips with or without a measured breath, and is the only new field', () => {
+  const base = 'https://pointcast.xyz/pray/float/';
+  const early = new RegExp(/if \(\/(.+?)\/\.test\(location\.hash\)/.exec(read('index.html'))[1]);
+  for (const prefix of ['1.2-', '6.0-', '8.0-', '']) {
+    const hash = '#breath=' + prefix + '4821-20261228-f0af9';
+    const gift = room.read(hash);
+    assert.equal(gift.thread, '0af9');
+    assert.equal(gift.helped, !prefix);
+    assert.equal(room.link(base, gift), base + hash);
+    assert.ok(early.test(hash), 'recognize the gift before loading the room');
+  }
+  for (const suffix of ['-', '-f', '-f123', '-f12345', '-f-fff', '-faaaa-bbbb', '-f123z', '-f0000?x', '-f<em>']) {
+    const hash = '#breath=6.0-4821-20261228' + suffix;
+    assert.equal(room.read(hash), null);
+    assert.ok(!early.test(hash));
+  }
+});
+
+test('the fire waits for Make glass, keeps a stroke through a turn and a dunk, and shares only the design', async () => {
+  const hash = '#fire', stroke = [[1, 'press', .6, .6], [1.5, 'move', .15, .39], [2.2, 'release', .15, .39]];
+  const turn = (t) => [[t, 'press', .5, .46], [t + .15, 'move', .79, .44], [t + .45, 'release', .79, .44]];
+  const plan = [...stroke, [20, 'act', words.make], [28, 'press', .5, .4], [32.1, 'release', .5, .4], ...turn(49),
+    ...turn(69), ...turn(70), [73, 'press', .5, .4], [75, 'release', .5, .4], [79, 'press', .03, .65], [79.1, 'release', .03, .65], [80, 'act', words.send]];
+  const out = await play(83, { plan, hash });
+  inOrder(out, [L.tend, L.melt, L.hold, L.sealed, L.turn, L.through, L.inside(4), L.push, L.breath, L.wont[0], words.copied]);
+  const firstBreath = out.split('\n').find(line => line.includes(L.breath));
+  assert.ok(parseFloat(firstBreath) > 73, 'two sideways turns must not trigger the assisted push');
+  const url = new URL(/^link (.+)$/m.exec(out)[1]);
+  assert.match(url.hash, /^#breath=4\.0-\d{1,4}-\d{8}-f[0-9a-f]{4}$/);
+  assert.equal(url.search, '');
+  const gift = room.read(url.hash);
+  assert.ok(parseInt(gift.thread[0], 16) > parseInt(gift.thread[1], 16), 'leftward reach');
+  const recipient = await play(25, { hash: url.hash, plan: [[1, 'press', .5, .5], [1.1, 'release', .5, .5], [13, 'press', .5, .5], [15, 'release', .5, .5]] });
+  inOrder(recipient, [L.from, L.them(4), L.push, L.there, L.wont[0]]);
+  assert.ok(!recipient.includes(L.tend));
+});
+
+test('a long touch keeps the flame, a tap can shape it, and a missed hold takes the assisted path', async () => {
+  const draw = [[1, 'press', .5, .62], [6, 'release', .5, .62], [6.25, 'press', .75, .56], [6.35, 'release', .75, .56]];
+  const tap = t => [[t, 'press', .5, .5], [t + .1, 'release', .5, .5]];
+  const out = await play(69, { calm: true, plan: [...draw, ...tap(13), ...tap(16), ...tap(54), ...tap(56), [66, 'act', words.send]] });
+  inOrder(out, [L.fire, L.lift, L.melt, L.hold, L.longer, L.helped, L.push, L.there, L.wont[0]]);
+  assert.match(out, /^link https:\/\/pointcast\.xyz\/pray\/float\/#breath=\d{1,4}-\d{8}-f0[1-9a-f][0-9a-f]{2}$/m);
+  assert.ok(!out.includes(L.turn) && !out.includes('seconds of you'));
+});
+
+test('arrows shape the fire and turn the glass, while a few pixels of finger wobble leave clear glass', async () => {
+  const key = (t, k) => [[t, 'key', k, true], [t + .18, 'key', k, false]];
+  const end = [[11, 'key', 'hand', true], [15.1, 'key', 'hand', false], ...key(32, 'right'), ...key(55, 'left'), [58, 'key', 'down', true], [60, 'key', 'down', false], [65, 'act', words.send]];
+  const [hearth, arrow, tap] = await Promise.all([
+    play(18, { hash: '#fire', plan: [...key(1, 'left'), ...key(2, 'right'), ...key(9, 'hand')] }),
+    play(67, { plan: [...key(1, 'left'), ...key(1.6, 'up'), ...key(2.1, 'right'), ...end] }),
+    play(67, { plan: [[1, 'press', .5, .62], [1.1, 'move', .505, .625], [1.2, 'release', .505, .625], ...end] }),
+  ]);
+  inOrder(hearth, [L.tend, L.markkey, L.melt, L.holdkey]);
+  inOrder(arrow, [L.firekey, L.melt, L.holdkey, L.turnkey, L.pushkey, L.breath, L.wont[0]]);
+  assert.match(arrow, /#breath=4\.0-\d{1,4}-\d{8}-f[1-9a-f]{2}f[0-9a-f]$/m);
+  assert.match(tap, /#breath=4\.0-\d{1,4}-\d{8}$/m);
 });
 
 test('a short breath makes exactly the same float on both sides of a gift link', async () => {
