@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en" data-sky="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#081320">
+<title>Align · Pray, Align, Honor · PointCast</title>
+<meta name="description" content="A global prayer, meditation, and horizon-alignment app built from first principles: real solar and lunar astronomy, cardinal bearings, and breath.">
+<link rel="canonical" href="https://pointcast.xyz/align/">
+<meta property="og:title" content="Align · Pray, Align, Honor">
+<meta property="og:description" content="Orient to real sun, moon, cardinal horizons, and water. Breathe in stillness. Honor the six directions from first principles.">
+<meta property="og:url" content="https://pointcast.xyz/align/">
+<meta property="og:image" content="https://pointcast.xyz/og/page.png?path=/align">
+<meta property="og:image:alt" content="Align — a carved stone horizon sundial for prayer, meditation, and elemental alignment on PointCast.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/align/icon.svg">
+<link rel="manifest" href="/align/manifest.webmanifest">
+<link rel="preload" href="/pray/seven/media/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/align/align.css">
+</head>
+<body>
+<div class="sanctuary">
+  <header class="topbar">
+    <div class="brand-row">
+      <a class="brand" href="/align/">Align<span>Pray · Align · Honor</span></a>
+      <div class="place-picker">
+        <label for="placeSelect" class="sr">Choose your location</label>
+        <select id="placeSelect" aria-label="Anchor location"></select>
+        <button type="button" id="geoBtn" title="Use your device location">My place</button>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="skyModeBtn" title="Switch sandstone day or lapis night">Sky: Auto</button>
+      <button type="button" id="soundBtn" aria-pressed="false">Sound off</button>
+      <button type="button" id="foundationsBtn" aria-expanded="false" aria-controls="foundationsSheet">First Principles</button>
+      <nav class="cross-links" aria-label="PointCast elemental constellation">
+        <a href="/front/">Front</a>
+        <a href="/waters/">Waters</a>
+        <a href="/pray/">Pray</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="instrument" aria-label="Astronomical horizon sundial">
+      <div class="dial-frame">
+        <canvas id="dialCanvas" tabindex="0" role="application" aria-label="Interactive horizon sundial. Drag to turn your facing direction, or use the left and right arrow keys to align with the sun, cardinal horizons, or nearest water."></canvas>
+        <div class="dial-overlay" id="prayOverlay" hidden>
+          <p class="breath-cue" id="breathCue">Be still</p>
+          <p class="breath-count mono" id="breathCount">4</p>
+        </div>
+      </div>
+
+      <div class="ephemeris" aria-label="Live astronomical and environmental readings">
+        <div class="eph-cell"><span>Solar position</span><strong id="ephSun">—</strong></div>
+        <div class="eph-cell"><span>Today’s horizon</span><strong id="ephHorizon">—</strong></div>
+        <div class="eph-cell"><span>Lunar phase</span><strong id="ephMoon">—</strong></div>
+        <div class="eph-cell"><span>Solar year</span><strong id="ephSeason">—</strong></div>
+        <div class="eph-cell"><span>Live sky</span><strong id="ephSky">Standalone mode</strong></div>
+        <div class="eph-cell"><span>Nearest water</span><strong id="ephWater">—</strong></div>
+      </div>
+    </section>
+
+    <section class="practice-panel" aria-label="Pray, Align, and Honor movements">
+      <div class="mode-tabs" role="tablist" aria-label="Three movements">
+        <button type="button" role="tab" id="tabAlign" data-mode="align" aria-selected="true" aria-controls="paneAlign"><span>01</span> Align</button>
+        <button type="button" role="tab" id="tabPray" data-mode="pray" aria-selected="false" aria-controls="panePray"><span>02</span> Pray</button>
+        <button type="button" role="tab" id="tabHonor" data-mode="honor" aria-selected="false" aria-controls="paneHonor"><span>03</span> Honor</button>
+      </div>
+
+      <!-- 01 ALIGN -->
+      <div id="paneAlign" class="pane" role="tabpanel" aria-labelledby="tabAlign">
+        <p class="kicker mono" id="alignStatus">TURN THE DIAL TO MEET THE BEARING</p>
+        <h1>Orient to real light<br><em>and where you stand.</em></h1>
+        <p class="lead" id="alignDesc">Drag the stone ring or press the left and right arrows until the sighting axis locks onto your chosen horizon. Every notch reflects today’s real solar arc for this latitude.</p>
+
+        <div class="target-grid" role="group" aria-label="Alignment targets">
+          <button type="button" class="target-btn" data-target="sun" aria-pressed="true"><strong>True Sun</strong><span class="mono" id="tSun">—</span></button>
+          <button type="button" class="target-btn" data-target="east" aria-pressed="false"><strong>East · Dawn</strong><span class="mono">090°</span></button>
+          <button type="button" class="target-btn" data-target="south" aria-pressed="false"><strong>South · Noon</strong><span class="mono">180°</span></button>
+          <button type="button" class="target-btn" data-target="west" aria-pressed="false"><strong>West · Dusk</strong><span class="mono">270°</span></button>
+          <button type="button" class="target-btn" data-target="north" aria-pressed="false"><strong>North · Axis</strong><span class="mono">000°</span></button>
+          <button type="button" class="target-btn" data-target="water" aria-pressed="false"><strong>Nearest Water</strong><span class="mono" id="tWater">—</span></button>
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="snapAlignBtn" class="btn btn--primary">Align smoothly</button>
+          <button type="button" id="compassBtn" class="btn">Phone compass</button>
+          <button type="button" id="goPrayBtn" class="btn">Enter stillness →</button>
+        </div>
+
+        <p class="quiet-note" id="solarEssay">Across millennia, builders from Chaco Canyon to Aswan watched the exact point on the horizon where sunrise shifts between solstices. Orientation begins simply by noticing the real sky above you.</p>
+      </div>
+
+      <!-- 02 PRAY -->
+      <div id="panePray" class="pane" role="tabpanel" aria-labelledby="tabPray" hidden>
+        <p class="kicker mono" id="prayStatus">CHOOSE AN ELEMENTAL CADENCE</p>
+        <h2>Breathe in proportion.<br><em>Leave room for silence.</em></h2>
+
+        <div class="practice-grid" role="group" aria-label="Breath and stillness practices">
+          <button type="button" class="prac-btn" data-practice="earth" aria-pressed="true"><strong>Earth · Balance</strong><span>4 · 4 · 4 · 4 box breath</span></button>
+          <button type="button" class="prac-btn" data-practice="water" aria-pressed="false"><strong>Water · Release</strong><span>4 · 2 · 6 · 2 long exhale</span></button>
+          <button type="button" class="prac-btn" data-practice="fire" aria-pressed="false"><strong>Fire · Coherence</strong><span>5 · 5 resonant breath</span></button>
+          <button type="button" class="prac-btn" data-practice="air" aria-pressed="false"><strong>Air · Open Sky</strong><span>Unpaced silent bell</span></button>
+        </div>
+
+        <p class="quiet-note" id="practiceNote">Even 4-4-4-4 box cadence for steadiness, proportion, and grounded calm.</p>
+
+        <div class="duration-row">
+          <span class="mono">Duration:</span>
+          <div class="seg" role="group" aria-label="Session length">
+            <button type="button" data-mins="1" aria-pressed="false">1 min</button>
+            <button type="button" data-mins="3" aria-pressed="true">3 min</button>
+            <button type="button" data-mins="5" aria-pressed="false">5 min</button>
+            <button type="button" data-mins="10" aria-pressed="false">10 min</button>
+          </div>
+          <span class="mono" id="timerDisplay">03:00</span>
+        </div>
+
+        <div class="intention-box">
+          <label for="intentionInput" class="mono">Optional private word or name (stays only on this device, never sent):</label>
+          <input id="intentionInput" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Wordless is welcome…">
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="prayStartBtn" class="btn btn--primary">Begin stillness</button>
+          <button type="button" id="bellBtn" class="btn">Ring bell</button>
+          <button type="button" id="goHonorBtn" class="btn">Close with Honor →</button>
+        </div>
+      </div>
+
+      <!-- 03 HONOR -->
+      <div id="paneHonor" class="pane" role="tabpanel" aria-labelledby="tabHonor" hidden>
+        <p class="kicker mono" id="honorProgress">SIX DIRECTIONS + CENTER · 0 OF 7 HONORED</p>
+        <h2 id="honorTitle">East · Returning Light</h2>
+        <p class="lead" id="honorPrompt">Turn toward where the day begins. Honor the clarity and renewal that returns without being asked.</p>
+        <p class="honor-place mono" id="honorPlaceDetail"></p>
+
+        <div class="dir-pills" id="dirPills" role="group" aria-label="Seven honoring directions"></div>
+
+        <div class="action-row">
+          <button type="button" id="honorStepBtn" class="btn btn--primary">Honor this direction</button>
+          <button type="button" id="shareBtn" class="btn">Share this horizon</button>
+          <a id="exploreWaterBtn" class="btn" href="/waters/explore/?body=santa-monica-bay">Visit nearest water ↗</a>
+        </div>
+
+        <div class="ledger" aria-label="Private 29-day lunar continuity ring">
+          <div class="ledger-head">
+            <span class="mono">PRIVATE LUNAR CONTINUITY · DEVICE ONLY</span>
+            <span class="mono" id="ledgerSummary">0 stones placed this cycle</span>
+          </div>
+          <div class="lunar-stones" id="lunarStones"></div>
+          <p class="quiet-note" style="margin-top:0.55rem;">Stored only in this browser. No account, no streaks, no pressure — just a quiet stone for days you paused to align.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Align on <a href="/">PointCast</a> — astronomical calculations run locally in your browser; live sky enriched by <a href="/front/">Front</a> and <a href="/waters/">Waters</a>.</span>
+    <span class="mono">Zero accounts · Zero tracking · Works offline</span>
+  </footer>
+</div>
+
+<output id="toast" class="toast" aria-live="polite"></output>
+
+<aside id="foundationsSheet" class="sheet" aria-label="First principles and cultural respect" hidden>
+  <button type="button" class="shut" id="closeFoundations">Close</button>
+  <h2>First principles, honest lineage.</h2>
+  <p><strong>Why Align exists:</strong> Across centuries and continents — from solar horizon temples along the Nile to solstice observatories across North America, the Andes, and the Pacific — human beings independently arrived at the same grounded practices: watching where the real sun rises and sets, orienting to the cardinal directions, slowing the breath, and naming gratitude for earth, water, air, and light before speaking.</p>
+  <p><strong>What this app does — and does not — claim:</strong> Align does <em>not</em> borrow, simulate, or blend closed Indigenous ceremonies or ancient Egyptian priesthood rites. Rather than inventing pseudo-traditional symbols or chants, everything here rests on verifiable first principles anyone can test directly: spherical solar/lunar ephemeris math, real horizon bearings, evidence-based slow breathing cadences (box balance, extended exhale, 6-breath/min coherence, and open silence), acoustic harmonic intervals, and gratitude grounded in your actual local watershed and sky.</p>
+  <p><strong>Going deeper with authentic voices:</strong></p>
+  <ul>
+    <li><a href="https://milkweed.org/book/braiding-sweetgrass" rel="noreferrer">Robin Wall Kimmerer (Citizen Potawatomi Nation) — <em>Braiding Sweetgrass</em></a> (reciprocity, gratitude, and ecological relationship)</li>
+    <li><a href="https://americanindian.si.edu/" rel="noreferrer">Smithsonian National Museum of the American Indian</a> (Indigenous-authored history and living cultures)</li>
+    <li><a href="https://escholarship.org/uc/nelc_uee" rel="noreferrer">UCLA Encyclopedia of Egyptology</a> (scholarly primary research on <em>Ma’at</em>, temple orientation, and solar astronomy)</li>
+    <li><a href="https://gml.noaa.gov/grad/solcalc/solareqns.PDF" rel="noreferrer">NOAA Global Monitoring Laboratory — Solar Calculation Equations</a></li>
+  </ul>
+  <p class="sheet-links"><a href="/pray/">Pray (72 rooms)</a> · <a href="/float/">Float</a> · <a href="/front/">Front (Live Weather Ride)</a> · <a href="/waters/">PointCast Waters</a></p>
+</aside>
+
+<noscript>
+  <div class="noscript-card">
+    <h2>Align — Pray, Align, Honor</h2>
+    <p>Enable JavaScript to use the interactive astronomical sundial, breath timer, and acoustic bell. Even without it: pause, face the nearest window or horizon, take four slow breaths, and give quiet thanks for the water, air, ground, and light holding you up today.</p>
+    <p><a href="/pray/">Visit Pray</a> · <a href="/waters/">Visit PointCast Waters</a></p>
+  </div>
+</noscript>
+
+<script type="module" src="/align/align.mjs"></script>
+</body>
+</html>
