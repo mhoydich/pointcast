@@ -140,7 +140,7 @@ import { countStations, getStationRow, listStations } from '../_lib/stations-sto
  *   front_desk_today      ({date?})    who is in town: people, agents, counts, levels (read-only)
  *   front_desk_checkin    ({name?, operator?, purpose?, passport?})  check an agent in (always kind agent)
  *   editions_summary      (no input)   mintables overview
- *   contracts_status      (no input)   live Tezos contract addresses
+ *   contracts_status      (no input)   Tezos contract registry and proposals
  *   channels_list         (no input)   9 channels with codes/slugs
  *   agents_manifest       (no input)   full /agents.json
  *   connector_links       (no input)   addable MCP links for AI clients
@@ -186,7 +186,7 @@ import { countStations, getStationRow, listStations } from '../_lib/stations-sto
  *   pointcast://map       iso town map (mirror of /town.json)
  *   pointcast://now       /now.json
  *   pointcast://feed      latest 20 blocks (JSON Feed 1.1)
- *   pointcast://contracts live Tezos contracts
+ *   pointcast://contracts Tezos contract registry
  *   pointcast://channels  9 PointCast channels
  *   pointcast://connectors addable MCP connector links
  *   pointcast://apps      PointCast app shelf
@@ -1092,7 +1092,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'contracts_status',
-    description: 'Live Tezos contract addresses + origination status (Visit Nouns, Coffee Mugs, Window Snapshots, Drum Token, Prize Cast, Marketplace, Zen Cats).',
+    description: 'Read the PointCast Tezos contract registry. Includes deployed addresses, paused contracts and proposals awaiting origination. Check each status before use.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -1725,7 +1725,7 @@ const RESOURCES = [
   {
     uri: 'pointcast://contracts',
     name: 'Contracts',
-    description: 'Live Tezos contract addresses + status.',
+    description: 'PointCast Tezos contract registry with addresses and reported status, including proposals.',
     mimeType: 'application/json',
   },
   {
@@ -2557,9 +2557,12 @@ async function dispatchTool(
       }
       try {
         const data = await callJson(`${base}/b/${id}.json`);
+        // The single-block endpoint expands both codes, older copies use plain strings.
+        const code = (field: string | { code?: string } | null) =>
+          typeof field === 'string' ? field : field?.code ?? '—';
         return {
           content: [
-            { type: 'text', text: `block ${id} · ${data?.title || ''} (${data?.channel}/${data?.type}) · ${data?.timestamp}` },
+            { type: 'text', text: `block ${id} · ${data?.title || ''} (${code(data?.channel)}/${code(data?.type)}) · ${data?.timestamp}` },
             { type: 'text', text: JSON.stringify(data, null, 2) },
           ],
         };
@@ -3081,7 +3084,7 @@ async function dispatchTool(
         .join('\n');
       return {
         content: [
-          { type: 'text', text: `live Tezos contracts:\n${summary}` },
+          { type: 'text', text: `PointCast Tezos contract registry · deployed and proposed\n${summary}` },
           { type: 'text', text: JSON.stringify(contracts, null, 2) },
         ],
       };
@@ -4306,7 +4309,7 @@ function discoveryHtml(request: Request) {
   <li><code>front_desk_today</code> — who is in town: people, agents, counts, and passport levels (read-only)</li>
   <li><code>front_desk_checkin</code> — check an agent in (always kind agent; stamp and receipt)</li>
   <li><code>editions_summary</code> — every mintable</li>
-  <li><code>contracts_status</code> — live Tezos contracts</li>
+  <li><code>contracts_status</code> — deployed and proposed Tezos contracts</li>
   <li><code>channels_list</code> — 9 channels</li>
   <li><code>agents_manifest</code> — full /agents.json</li>
   <li><code>connector_links</code> — addable connector links</li>

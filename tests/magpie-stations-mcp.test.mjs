@@ -12,7 +12,7 @@ import { createSqliteD1 } from './_helpers/sqlite-d1.mjs';
 
 const verifier = await readFile('public/chain/yard/verifier/pointcast_chain.wasm');
 
-test('stations_list and station_read MCP tools are read-only and return MH plus hosted stations', async (t) => {
+async function loadConnector(t) {
   const server = await createServer({
     configFile: false,
     appType: 'custom',
@@ -22,8 +22,49 @@ test('stations_list and station_read MCP tools are read-only and return MH plus 
     cacheDir: '.astro/magpie-mcp-test',
   });
   t.after(() => server.close());
-  const mcp = await server.ssrLoadModule('/functions/api/mcp-v2.ts');
+  return server.ssrLoadModule('/functions/api/mcp-v2.ts');
+}
 
+test('the artwork behind Keep Going FM and the contract registry have readable summaries with unchanged JSON', async t => {
+  const mcp = await loadConnector(t);
+  const work = JSON.parse(await readFile('src/content/blocks/0306.json','utf8'));
+  const block = { id:work.id, title:work.title, dek:work.dek, timestamp:work.timestamp,
+    channel:{code:work.channel,name:'Spinning'}, type:{code:work.type,label:'Link'} };
+  const contracts = {
+    profileObjects:{address:harbor.connections.references.find(r=>r.key==='profile_objects').address,status:'live'},
+    postcards:{address:null,status:'pending-origination'},
+  };
+  t.mock.method(globalThis,'fetch',async (input,init) => {
+    const req = new Request(input, init);
+    assert.equal(req.method,'GET');
+    assert.equal(req.headers.has('Authorization') || req.headers.has('Cookie'),false);
+    if (req.url==='https://pointcast.xyz/b/0306.json') return Response.json(block);
+    assert.equal(req.url,'https://pointcast.xyz/agents.json');
+    return Response.json({contracts});
+  });
+  const invoke = async (name,args) => {
+    const request = new Request('https://pointcast.xyz/api/mcp-v2', {
+      method:'POST', headers:{'Content-Type':'application/json',Cookie:'pc_session=fixture'},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}}),
+    });
+    const { result }=await (await mcp.onRequestPost({env:{},request})).json();
+    assert.ok(!result.isError);
+    return result.content.map(item=>item.text);
+  };
+  for (const format of ['nested','flat']) {
+    if (format==='flat') { block.channel=work.channel;block.type=work.type; }
+    const [summary, record]=await invoke('block_read',{id:'0306'});
+    assert.ok(summary.includes('keep going (SPN/LINK)'),summary);
+    assert.deepEqual(JSON.parse(record),block);
+  }
+  const [summary, record]=await invoke('contracts_status',{});
+  assert.match(summary,/Tezos contract registry/);
+  assert.match(summary,/postcards.*pending-origination/);
+  assert.deepEqual(JSON.parse(record),contracts);
+});
+
+test('stations_list and station_read MCP tools are read-only and return MH plus hosted stations', async (t) => {
+  const mcp = await loadConnector(t);
   const db = createSqliteD1();
   const { signer } = await studioKey(null);
   const built = await appendShow({
