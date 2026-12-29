@@ -21,6 +21,13 @@ export const NIGHT_SHIFT = Object.freeze({
   message:"Start at Rhapsody Radio House. Pass the Night light en route to the Office. Can you get a donut and be back in 30 min?",
   plots:Object.freeze([radio, "a4", office, "t3912"]), link:"", meet:0,
 });
+// Block 0306's entire caption, "12345", doubles as a five-note call.
+// This is an ordinary remixable postcard, with no station key or reserved call sign.
+export const KEEP_GOING = Object.freeze({
+  name:"Keep Going FM", design:1, lamp:2, flag:"0101050515155555", call:"12345",
+  message:"Start at Teia Coffee. Pick a record, play five notes and dance to the Office. Swap one stop and pass it on.",
+  plots:Object.freeze(["d727996","a8","d589408","d692102",office]), link:"https://pointcast.xyz/b/0306/", meet:0,
+});
 export const RESET = Object.freeze({
   source: "bulletin", title: "Light Tower · Return to the standard light",
   note: "Restore my station’s standard light. " + HOME + "#default",

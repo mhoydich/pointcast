@@ -1,7 +1,7 @@
 import { hostedPageFor, inspect, openLibrary, receiveHosted, subscribe } from "../sparrow-stations/library.js";
 import { promenade } from "./street.js";
 import { byId, blocks, collections, gap, nearby, office, places, plot, radio } from "./places.js";
-import { calendar, decode, encode, DESIGNS, HOME, LAMPS, NIGHT_SHIFT, readAnnouncement, standard, stationCode, stationLight } from "./model.js";
+import { calendar, decode, encode, DESIGNS, HOME, KEEP_GOING, LAMPS, NIGHT_SHIFT, readAnnouncement, standard, stationCode, stationLight } from "./model.js";
 import { harbor } from "./coast.js";
 import { workshop } from "./editor.js";
 import { $, button, copy, dateText, link, node, note } from "./ui.js";
@@ -12,6 +12,10 @@ let bookshelf;
 const studio = workshop((card, payload) => renderLight(card, { local:true, payload }));
 const SAVED = "pointcast:towers:stops:v1";
 const dial = new Map([["MH",{code:"MH", latest_title:"PointCast MH"}]]);
+const walks = new Map([
+  ["#night-shift",{card:NIGHT_SHIFT, description:"A four-stop walk · try it", badge:"☾"}],
+  ["#keep-going",{card:KEEP_GOING, description:"Swap one stop and pass it on", badge:"♫"}],
+]);
 const skies = ["sunset","night","sunrise"];
 const names = ["Sunset","Night","Sunrise"];
 let view = 0, sky = 0, mutedMotion = false, busy = false, active = standard("MH");
@@ -149,7 +153,7 @@ function showList() {
     $("search").placeholder="Search saved stops";
   } else {
     flight().forEach(s=>add(stopTile(s)));
-    add(tile("#night-shift",NIGHT_SHIFT.name,"A four-stop walk · try it","☾"));
+    for (const [path, walk] of walks) add(tile(path,walk.card.name,walk.description,walk.badge));
     text=directoryNote;
     $("search").placeholder="Code or show title";
     if(!q) {
@@ -196,14 +200,14 @@ $("search").oninput=showList;
 function addresses() {
   const list=$("addresses");
   list.replaceChildren();
-  list.append(new Option("A four-stop walk","night-shift"));
+  for (const [path, walk] of walks) list.append(new Option(walk.card.name,path.slice(1)));
   for(const code of dial.keys()) list.append(new Option("Station "+code,"station/"+code));
   for(const p of places) list.append(new Option(p.name+" · "+p.location,collections[p.side].path+"/"+p.token));
 }
 function findStop(raw) {
   const typed=raw.trim().replace(/^pc:\/\//i,""), query=typed.toLowerCase();
   if(!query) return null;
-  if(["harbor","saved","build","night-shift"].includes(query)) return "#"+query;
+  if(["harbor","saved","build"].includes(query) || walks.has("#"+query)) return "#"+query;
   if(query==="postcard" && selected.startsWith("#light=")) return selected;
   if(query==="dream" || query==="dream street" || query==="dream-street") return "#place="+radio;
   if(query==="turf") return "#place="+office;
@@ -228,7 +232,7 @@ $("address").onfocus=()=>{ $("address").select(); };
 function turn(direction) {
   const paths = lane==="saved" && stops.length ? stops :
     lane==="d"||lane==="t" ? placeList(lane).map(routeFor) :
-    flight().concat(["#night-shift","#place="+radio,"#place="+office]);
+    flight().concat([...walks.keys(),"#place="+radio,"#place="+office]);
   let i=paths.indexOf(selected);
   if (i<0) i=direction>0?-1:0;
   location.hash=paths[(i+direction+paths.length)%paths.length];
@@ -352,12 +356,15 @@ function renderLight(card, {local=false, payload, station=null, post=null, sampl
     code ? [code,"Signature checked",station.shows.length+" show"+(station.shows.length===1?"":"s")].join(" · ") :
       sample ? "Sample walk · unsigned" : "Shared postcard · unsigned";
   const {info,actions}=panel(label,title,message);
-  $("address").value=code || (sample?"night-shift":"postcard");
-  $("beacon").textContent=code || (local?"Preview":sample?"Night shift":"Postcard");
+  $("address").value=code || (sample?selected.slice(1):"postcard");
+  $("beacon").textContent=code || (local?"Preview":sample?card.name:"Postcard");
   $("beacon").href="#visit";
   $("beacon").onclick=focusVisit;
   $("sea").setAttribute("aria-label",LAMPS[card.lamp][0]+" light on a "+DESIGNS[card.design].toLowerCase()+" between Dream Street and Turf. Five beats: "+callName(card)+".");
-  if (card.link) {
+  if (card === KEEP_GOING) {
+    info.append(link("Block 0306 · keep going ↗",card.link,"profile"),
+      node("small","Its caption, 12345, plays as C D E G A. Choose Make a copy to change the street."));
+  } else if (card.link) {
     const neighbor=card.link.startsWith(HOME+"#station=") && stationCode(card.link.slice((HOME+"#station=").length));
     if (neighbor && card.link===HOME+lampFor(neighbor)) {
       info.append(link("Next light · "+neighbor+" →",lampFor(neighbor),"profile"));
@@ -398,7 +405,7 @@ function renderLight(card, {local=false, payload, station=null, post=null, sampl
   }
   if (card.meet && (!local || payload)) appointment(card,code);
   if (card.plots.length) {
-    shelf(sample ? "Walk the four stops" : "Next door",[button("View street ↗",()=>promenade(card),"show-street"),...card.plots.map(id=> {
+    shelf(sample ? "Walk the street · "+card.plots.length+" stops" : "Next door",[button("View street ↗",()=>promenade(card),"show-street"),...card.plots.map(id=> {
       const p=plot(id);
       return link(p.name+" ↗",p.side==="a"?p.original:routeFor(p),"button");
     })]);
@@ -515,8 +522,8 @@ function route() {
   if ($("status").hasAttribute("data-error")) note();
   const hash=location.hash;
   let code=null, place=null, card=null;
-  const edit=hash==="#build", saved=hash==="#saved", sample=hash==="#night-shift";
-  if(sample) {card=NIGHT_SHIFT;sky=1;}
+  const edit=hash==="#build", saved=hash==="#saved", sample=walks.get(hash);
+  if(sample) {card=sample.card;sky=1;}
   else if(hash.startsWith("#station=")) code=stationCode(hash.slice(9));
   else if(hash.startsWith("#place=")) place=byId.get(hash.slice(7));
   else if(hash.startsWith("#light=")) {

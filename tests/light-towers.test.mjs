@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { reviewedLots, unpackLot } from '../public/towers/street.js';
-import { NEW, NIGHT_SHIFT, PREFIX, RESET, announcement, bytes, calendar, decode, door, encode,
+import { readFile } from 'node:fs/promises';
+import { KEEP_GOING, NEW, NIGHT_SHIFT, PREFIX, RESET, announcement, bytes, calendar, decode, door, encode,
   readAnnouncement, standard, stationCode, stationDraft, stationLight, tokenLink } from '../public/towers/model.js';
 import { blocks, byId, collections, gap, nearby, office, places, radio } from '../public/towers/places.js';
 import { readLight, readPlace } from '../public/towers/read.js';
@@ -10,6 +11,18 @@ import { validateShow } from '../public/sparrow-stations/protocol.js';
 
 const show = a => ({...a, created:1798517760000,slot:null,reference:null});
 const raw = a => '1.'+Buffer.from(JSON.stringify(a)).toString('base64url');
+
+test('the pass-it-on walk plays the caption of a real Block and fits a single Magpie bulletin', async () => {
+  const work=JSON.parse(await readFile(new URL('../src/content/blocks/0306.json',import.meta.url),'utf8'));
+  assert.equal(work.title,'keep going');
+  assert.equal(work.meta.source,'tzkt');
+  assert.equal(KEEP_GOING.call,work.dek);
+  assert.equal(KEEP_GOING.link,door(work.id));
+  assert.deepEqual(KEEP_GOING.plots,['d727996','a8','d589408','d692102',office]);
+  const draft=stationDraft(encode(KEEP_GOING));
+  validateShow(show(draft));
+  assert.deepEqual(readAnnouncement(show(draft)).card,KEEP_GOING);
+});
 
 test('86 historical works retain token IDs, separate receipts, the gap, both 42s and real grid distances', () => {
   assert.equal(harbor.total,86);

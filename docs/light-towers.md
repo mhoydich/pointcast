@@ -2,6 +2,8 @@
 
 [Visit MH](https://pointcast.xyz/towers/#station=MH) and press **Ring the harbor**. The radio house and the office answer the station call. Try [The night shift](https://pointcast.xyz/towers/#night-shift) for a four-stop walk. This unsigned example is available before anybody else arrives.
 
+**Pass a street around.** [Keep Going FM](https://pointcast.xyz/towers/#keep-going) plays the caption of [Block 0306](https://pointcast.xyz/b/0306/) as five notes. Walk from Teia Coffee past Records, Catnip Music House and Choco Choco Dance to the Office. Choose **Make a copy**, swap one stop under **My street**, then **Copy postcard**. The next person can do it again without a login. The [night print](https://pointcast.xyz/towers/keep-going.png) carries the original unsigned version in its QR code.
+
 ## Make a place
 
 1. Open [Build a tower](https://pointcast.xyz/towers/#build). Choose the tower and lamp. The optional controls let you draw an 8 × 8 flag, compose a five-beat call, arrange up to five buildings, point to a site or station and host a 30-minute open house.
