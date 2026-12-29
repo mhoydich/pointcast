@@ -326,7 +326,7 @@ export function harbor(canvas) {
   const bg=document.createElement("canvas"), buffer=bg.getContext("2d",{alpha:false});
   const ctx=canvas.getContext("2d",{alpha:false}), motion=matchMedia("(prefers-reduced-motion: reduce)");
   let card=NEW, sky="sunset", anchors=[], width=0, playing=null, hold=false, visible=true;
-  let frame, last=0, elapsed=0;
+  let frame, last=0, elapsed=0, resizeFrame=0, dirty=true;
   function draw(now=performance.now(), force=false) {
     clearTimeout(frame);
     const paused=motion.matches || hold;
@@ -350,14 +350,23 @@ export function harbor(canvas) {
   function paint() {
     const available=canvas.getBoundingClientRect().width;
     if (!available) return;
-    width=Math.max(302,Math.min(720,round(available/1.77)));
-    bg.width=canvas.width=width;bg.height=canvas.height=224;
+    const desired=Math.max(302,Math.min(720,round(available/1.77)));
+    if (width===desired && !dirty) return;
+    dirty=false;
+    if (width!==desired) {
+      width=desired;
+      bg.width=canvas.width=width;bg.height=canvas.height=224;
+    }
     backdrop(buffer,width,sky);
     anchors=landscape(buffer,width,card,sky);
     draw(performance.now(),true);
   }
   const redraw=()=>draw(performance.now(),true);
-  new ResizeObserver(paint).observe(canvas);
+  // Updating the backing size also changes the intrinsic height. Defer that
+  // write to the next frame, outside WebKit's resize notification cycle.
+  new ResizeObserver(()=>{
+    if (!resizeFrame) resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;paint();});
+  }).observe(canvas);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;redraw();}).observe(canvas);
   motion.addEventListener("change",redraw);
   document.addEventListener("visibilitychange",redraw);
@@ -366,7 +375,7 @@ export function harbor(canvas) {
     update(next,weather) {
       const changed=next.design!==card.design || next.lamp!==card.lamp || next.flag!==card.flag || weather!==sky;
       card=next;sky=weather;
-      if (changed) paint();
+      if (changed) {dirty=true;paint();}
     },
     pause(value) {hold=value;redraw();},
     async play(chorus=false) {

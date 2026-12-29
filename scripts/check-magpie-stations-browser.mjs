@@ -1,4 +1,4 @@
-// End-to-end headless Chromium verification for Magpie Station Desk, hosted /s/<CODE>/
+// End-to-end browser verification for Magpie Station Desk, hosted /s/<CODE>/
 // stations, /stations/ dial, and Sparrow /sparrow/stations/ follow + update checks.
 // Serves dist/ + live in-process Functions backed by in-memory SQLite. No production writes.
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { onRequest as meMhApi } from '../functions/api/me/mh.ts';
 import { createSqliteD1, seedAuthUsers } from '../tests/_helpers/sqlite-d1.mjs';
 
 const reqMod = createRequire(import.meta.url);
-const { chromium } = (() => {
+const playwright = (() => {
   try { return reqMod('playwright'); }
   catch { return reqMod('playwright-core'); }
 })();
@@ -43,7 +43,9 @@ const env = {
 };
 
 const errors = [];
-const browser = await chromium.launch({ headless: true, executablePath: process.env.MH_BROWSER || undefined });
+const engine = process.env.MH_ENGINE || 'chromium';
+assert.ok(['chromium','firefox','webkit'].includes(engine),'Choose chromium, firefox or webkit for MH_ENGINE');
+const browser = await playwright[engine].launch({ headless:true, executablePath:process.env.MH_BROWSER || undefined });
 
 async function openProfile({ account = false } = {}) {
   const ctx = await browser.newContext({
@@ -110,7 +112,7 @@ async function openProfile({ account = false } = {}) {
     }
   });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(12_000);
+  page.setDefaultTimeout(20_000);
   page.on('pageerror', (err) => errors.push(err.message));
   return { ctx, page };
 }

@@ -303,4 +303,76 @@ export async function checkLightTowers({openProfile,base,checkOverflow}) {
   assert.ok(remote.every(u=>u==='https://officenoun.xyz/lot/street.json'||places.some(x=>x.image===u)));
   console.log('PASS  owner review, signed broadcast, checked hosted page, second profile, ordinary show and signed reset');
   await ctx.close();await listener.close();
+  await checkFallbacks({openProfile,base,url});
+}
+
+async function checkFallbacks({openProfile,base,url}) {
+  const {ctx,page:p}=await openProfile();
+  const requests=[];
+  p.on('request',r=>requests.push([r.method(),r.url()]));
+  await p.addInitScript(()=>{
+    // Simulate a browser without persistent storage / clipboard access.
+    for (const key of ['localStorage','indexedDB']) Object.defineProperty(window,key,{get(){throw new Error('Storage disabled')}});
+    Object.defineProperty(navigator,'clipboard',{value:undefined});
+  });
+  await p.route(base+'/api/stations?*',r=>r.fulfill({status:503,body:'Unavailable'}));
+  await p.goto(url);
+  await p.locator('#visit .eyebrow').filter({hasText:'Signature checked'}).waitFor();
+  await p.locator('#more').filter({hasText:'Retry directory'}).waitFor();
+  await p.click('#visit .heart');
+  await p.locator('#status[data-error]').waitFor();
+  await p.click('#build');
+  await p.fill('#light-name','Any lamp');
+  assert.equal(await p.locator('#storage').textContent(),'In this tab only');
+  await p.click('#share');await p.locator('#manual-copy').waitFor();
+  const copied=await p.inputValue('#manual-copy');
+  assert.ok(copied.startsWith(url+'#light=1.'));
+  await p.click('#accept');
+  await p.goto(copied);
+  await p.locator('#visit h2').filter({hasText:'Any lamp'}).waitFor();
+  assert.deepEqual(requests.filter(([method,address])=>method!=='GET'||!address.startsWith(base+'/')),[]);
+  console.log('PASS  no storage, no clipboard, directory outage, manual sharing and signed fallback');
+  await ctx.close();
+
+  // Exercise a full redirect when a mobile browser declines to open a popup.
+  const {ctx:c,page:q}=await openProfile();
+  const calls=[];
+  await q.addInitScript(()=>{ window.open=()=>null;Object.defineProperty(navigator,"clipboard",{value:undefined}); });
+  await q.route(base+'/connect?*',r=>{
+     const uri=new URL(r.request().url()), params=uri.searchParams;
+     assert.equal(params.get('scope'),'card');assert.equal(params.get('redirect_uri'),url+'#build');
+     assert.equal(params.get('mode'),'redirect');
+     const target=new URL(params.get('redirect_uri'));target.searchParams.set('pc_code','temporary-return');target.searchParams.set('pc_state',params.get('state'));
+     return r.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(target.href)+')</script>'});
+  });
+  await q.route(base+'/api/connect/token',r=>{
+     calls.push(r.request().postDataJSON());
+     return r.fulfill({json:{ok:true,sub:'subject-1',card:{handle:'little-desk',name:'Little Desk',wallet:'ignored-1',onchain:{owner:'ignored-2'}}}});
+  });
+  await q.goto(url+'#build');
+  await q.fill('#light-name','My own desk');
+  await q.waitForFunction(()=>!!window.PointCast);await q.click('#connect');
+  await q.locator('#identity button').filter({hasText:'@little-desk'}).waitFor();
+  assert.equal(q.url(),url+'#build');assert.equal(await q.inputValue('#light-name'),'My own desk');
+  assert.equal(await q.inputValue('#web'),'');
+  await q.locator('#identity button').filter({hasText:'@little-desk'}).click();
+  assert.equal(await q.inputValue('#web'),base+'/shortwave#@little-desk');
+  assert.equal(calls.length,1);assert.deepEqual(calls[0],{code:'temporary-return',client:base});
+  await q.reload();
+  assert.equal(await q.inputValue('#web'),base+'/shortwave#@little-desk');
+  assert.equal(calls.length,1);assert.equal(await q.locator('#identity button').count(),0);
+  console.log('PASS  blocked popup returns by redirect, exchanges once, strips the code, keeps the draft and applies only the chosen profile link');
+
+  await q.fill('#light-name','Shelter');await q.fill('#message','🏝'.repeat(120));
+  assert.equal(await q.getAttribute('#broadcast','href'),null);
+  await q.click('#share');
+  await q.click('#accept');
+  await q.fill('#message','Edited');
+  await open(q,'door');
+  await q.fill('#web','https://example.test/'+('x'.repeat(1700)));
+  await q.click('#visit .print');
+  await q.locator('#status').filter({hasText:'too long'}).waitFor();
+  assert.ok(await q.isEnabled('#share'));assert.equal(await q.getAttribute('#broadcast','href'),null);
+  console.log('PASS  very long Unicode text and links preserve copy while skipping printing or an oversized signed show');
+  await c.close();
 }
