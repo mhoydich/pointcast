@@ -1,4 +1,6 @@
 // Live directory hydrator for /stations/ — loads personal broadcast stations from /api/stations.
+import { readAnnouncement, stationCode } from "../towers/model.js";
+
 const list = document.getElementById("station-dial");
 const status = document.getElementById("dial-status");
 const filter = document.getElementById("dial-filter");
@@ -38,7 +40,8 @@ function render(stations) {
 
     const title = el("h2", s.latest_title || s.code);
     title.dir = "auto";
-    const note = el("p", s.latest_note || "", "copy small");
+    const light = readAnnouncement({ source: "bulletin", title: s.latest_title, note: s.latest_note });
+    const note = el("p", light?.card ? light.card.message : s.latest_note || "", "copy small");
     note.dir = "auto";
     const owner = el("p", undefined, "small owner-line");
     owner.append("Key ");
@@ -54,7 +57,14 @@ function render(stations) {
     const signed = el("a", "Signed file ↓", "small");
     signed.href = s.signed_file;
     signed.download = s.code + ".station.json";
-    links.append(open, atom, sparrow, signed);
+    links.append(open);
+    const code = stationCode(s.code);
+    if (code) {
+      const tower = el("a", "Tower", "small");
+      tower.href = "/towers/#station=" + code;
+      links.append(tower);
+    }
+    links.append(atom, sparrow, signed);
 
     card.append(top, title, note, owner, links);
     list.append(card);

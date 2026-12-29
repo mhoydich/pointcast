@@ -2,6 +2,7 @@
 // stations, /stations/ dial, and Sparrow /sparrow/stations/ follow + update checks.
 // Serves dist/ + live in-process Functions backed by in-memory SQLite. No production writes.
 import assert from 'node:assert/strict';
+import { checkLightTowers } from './lib/check-light-towers.mjs';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
@@ -205,6 +206,7 @@ try {
   await checkOverflow(lp, 'sparrow-stations-with-hosted');
   console.log('PASS  listener directory discovery, /s/DESK9/ WASM verification, device + account follows, and Sparrow live update');
 
+  await checkLightTowers({ openProfile, base, checkOverflow });
   assert.deepEqual(errors, []);
   console.log('PASS  zero page errors and zero horizontal overflow across all five viewport widths');
 } finally {

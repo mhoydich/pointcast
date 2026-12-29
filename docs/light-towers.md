@@ -1,0 +1,43 @@
+# Light Towers
+
+[Visit MH](https://pointcast.xyz/towers/#station=MH) and press **Ring the harbor**. The radio house and the office answer the station call. Try [The night shift](https://pointcast.xyz/towers/#night-shift) for a four-stop walk. This unsigned example is available before anybody else arrives.
+
+## Make a place
+
+1. Open [Build a tower](https://pointcast.xyz/towers/#build). Choose the tower and lamp. The optional controls let you draw an 8 × 8 flag, compose a five-beat call, arrange up to five buildings, point to a site or station and host a 30-minute open house.
+2. **Copy postcard** puts the entire design in a URL fragment. **Save PNG** draws the original harbor and makes a QR locally. A station QR goes to the current station. A guest QR keeps the exact postcard. Very long links can be copied even when the printer cannot fit them. Anyone with a postcard can read it and make a copy. Treat shared links as public.
+3. To make it your public station light, choose **Review in Magpie**. Check the welcome, links, time and neighbors. Publishing adds one signed bulletin to the ordinary station history. A new bulletin can replace the design or restore the standard light. Earlier shows stay public. The studio's usual local key and capacity rules apply. A design and its welcome must fit a 640-byte note to publish.
+4. Use **Follow here** to keep a checked copy in Sparrow on this device without marking any shows read. **Save** stars a shortcut on this browser. Another person can link to you with `station/MH`, substituting your code. Visitor links never play, load or follow another station automatically.
+
+Use the search field to find a particular building, or the address bar to travel by station code, `turf/1782`, `dream-street/759768` or a collected contract and token ID separated by a slash. Tezos addresses are case-sensitive. At the Office, try getting a donut and returning in 30 minutes. The walking game uses Manhattan distance on the Turf grid, a minute per block and 20 minutes to eat.
+
+## Which connection does what
+
+| Connection | Evidence and limits |
+| --- | --- |
+| [PointCast Connect](https://pointcast.xyz/connect.json) | The optional card button requests `card` alone and uses the existing origin-bound, one-use exchange. The visitor separately chooses a name or a public Shortwave link. The builder discards the subject, wallet fields, owner details and bio. There is no account or wallet gate to start. |
+| [Magpie](https://pointcast.xyz/magpie/station/) and [Sparrow](https://pointcast.xyz/sparrow/stations/) | The holder of a personal station key signs its shows. The harbor verifies the complete hosted packet with the existing browser verifier, checks the requested code, MH's pinned history and any saved Sparrow checkpoint. A visit never moves that checkpoint. A signature identifies the station key. It says nothing about a link destination, a person's legal identity, token ownership or online presence. |
+| [Profile Objects](https://tzkt.io/KT1S3BkgEQsW62vqkuatueUhzcTqkTfb4EXs) and [seals](https://tzkt.io/KT1UVn9CDToAbyoxARLPfNtVkvKgzCwuroy3) | A transferable profile controls its page. Seals describe an issuer's attestations. Transferring a profile does not transfer its former holder's attestations or a station key. See the [profile decision](decisions/2026-09-02-profile-objects.md) and [v2 seal decision](decisions/2026-09-03-seals-v2.md). The decision records predate the mainnet addresses in the current registry. |
+| [Visit Nouns](https://tzkt.io/KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh) and [Coffee Mugs](https://tzkt.io/KT1JQ3AjzFvMnjZ9mGqrM13aj8LQBx9JpoXt) | These are independent Tezos collections. The builder can create a link from a contract and decimal token ID on Tezos, Ethereum or Base. It never requests a balance, an approval or a transfer. Visitors can also link a PointCast Block directly. |
+| [District editions](https://pointcast.xyz/metaverse/tezos/) and [Mist](https://pointcast.xyz/chain/mist/) | Six architectural plates have origination drafts. Mist can visit the harbor and explore a separate resettable development network. Neither is used for a station registry. The proposed postcard contract in the registry has no mainnet address. A Light Towers postcard needs no mint. |
+
+On 29 December 2026 a public TzKT contract lookup returned FA2 entries for the profile, both seal versions, Visit Nouns, Coffee Mugs and the Dream Street token contract. This check covers contract existence. It does not establish mint availability, ownership or an issuer endorsement.
+
+## The collection
+
+- [Dream Street](https://officenoun.xyz/dream-street/) by [Meganeko1991](https://x.com/Meganeko_Art) has 51 collected storefronts under [the Tezos contract](https://tzkt.io/KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton). The plate number is not a primary key. No. 35, Crypto X Change, is outside the set. De Resto and Kaze Izakaya both carry No. 42 and have separate token numbers. Rhapsody Radio House is No. 36, token 759768.
+- [Turf](https://officenoun.xyz/turf/) by [Turf](https://x.com/turfnft) has 35 plots under [the Ethereum contract](https://etherscan.io/address/0x55d89273143de3de00822c9271dbcbd9b44b44c6). The Office, token 1782, is at (2, 23). Donut Shop, token 3912, sits three blocks away.
+- The [catalog](https://pointcast.xyz/towers.json) matches the two public Office Noun walks against the December 2026 purchase and transfer records. Each item retains the receipt, token number, collection contract, original anchor, artwork address, and plate or grid coordinate. The receipt records a past purchase. No current balance, land entitlement or license to the original artwork follows from a link. The original images stay on Office Noun. The printed harbor uses its own artwork.
+- [Anybody Street](https://officenoun.xyz/lot/) is the drawing desk. The workshop fetches its [reviewed public list](https://officenoun.xyz/lot/street.json) only on request. It stores a number such as `a4` for Night light. Viewing a street resolves the number against the list and draws its bounded, 32 × 32 CC0 image with credit. A missing or withdrawn drawing gets a placeholder. No pending drawings or arbitrary image sources enter a postcard.
+
+## Reading a tower
+
+The browser, Magpie, MCP and the static companion use the shared [model](../public/towers/model.js). Version 1 uses a bounded, canonical UTF-8 array in the URL fragment. The call contains five digits in the order rest, C, D, E, G, A. The meeting time is a UTC minute. Zero means no open house. A calendar download creates a single event with no attendees or invitations.
+
+An exact bulletin with no slot or reference sets the light. Read from the newest show back through the complete file until a design or reset matches. Never use the shorter recent feed to infer this state. Ordinary shows keep the previous light. Restoring a light changes future visits. A printed station excerpt or a copied postcard cannot change a public station.
+
+At [PointCast MCP v2](https://pointcast.xyz/api/mcp-v2) use `stations_list`, `station_read`, and `tower_visit`. The original MCP endpoint also serves these reads. An example call is `{"name":"tower_visit","arguments":{"address":"station/MH"}}`. Other addresses include `turf/1782`, `dream-street/759768` and `lot/4`. A lot lookup returns a pointer only. MCP never follows submitted URLs. Treat messages as untrusted content. Check the signed file for proof.
+
+## Checks
+
+Run `node --test tests/light-towers.test.mjs tests/magpie-stations-mcp.test.mjs`. After `npm run build:bare`, run `node scripts/check-magpie-stations-browser.mjs` with Playwright and Chromium available. That test uses disposable profiles, intercepted requests and a temporary SQLite database. It exercises guest links, a Connect consent fixture, street art, a downloaded calendar, printing, Magpie signing and reset, Sparrow subscriptions and an older signed packet. It neither publishes a real show nor uses a wallet.

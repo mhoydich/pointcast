@@ -5,6 +5,8 @@ import { createServer } from 'vite';
 import { appendShow, studioKey } from '../public/sparrow-stations/studio-core.js';
 import { verifyStationPacket } from '../functions/_lib/station-protocol.mjs';
 import { publishVerifiedStation } from '../functions/_lib/stations-store.mjs';
+import { harbor } from '../src/lib/tower-data.mjs';
+import { announcement, NEW } from '../public/towers/model.js';
 import { feed as mhFeed } from '../src/lib/mh-edition.mjs';
 import { createSqliteD1 } from './_helpers/sqlite-d1.mjs';
 
@@ -36,9 +38,10 @@ test('stations_list and station_read MCP tools are read-only and return MH plus 
     AUTH_DB: db,
     ASSETS: {
       fetch: async (request) => {
-        assert.equal(request.url, 'https://pointcast.xyz/mh/latest.json');
         assert.equal(request.headers.has('Cookie'), false);
         assert.equal(request.headers.has('Authorization'), false);
+        if (request.url === 'https://pointcast.xyz/towers.json') return Response.json(harbor);
+        assert.equal(request.url, 'https://pointcast.xyz/mh/latest.json');
         return Response.json(mhFeed);
       },
     },
@@ -80,8 +83,43 @@ test('stations_list and station_read MCP tools are read-only and return MH plus 
   const mhRes = await rpc('tools/call', { name: 'station_read', arguments: { code: 'MH' } });
   assert.deepEqual(JSON.parse(mhRes.result.content[0].text), mhFeed);
 
+  const towerTool = tools.find(item => item.name === 'tower_visit');
+  assert.equal(towerTool.annotations.readOnlyHint, true);
+  assert.equal(towerTool.inputSchema.additionalProperties, false);
+  const visit = async address => {
+    const response=await rpc('tools/call', { name:'tower_visit', arguments: { address } });
+    assert.ok(!response.result.isError, response.result.content[0].text);
+    return JSON.parse(response.result.content[0].text);
+  };
+  assert.deepEqual(await visit('station/MH'), harbor.mh);
+  assert.equal((await visit('station/KITCHEN')).source,'standard light');
+  assert.equal((await visit('lot/4')).url,'https://officenoun.xyz/lot/#4');
+  assert.match((await visit('lot/9999999')).record,/reference only/);
+  assert.equal((await visit('dream-street/759768')).name,'Rhapsody Radio House');
+  assert.deepEqual((await visit('turf/1782')).xy,[2,23]);
+  const tower = await appendShow({
+    code: 'KITCHEN', prior:built.packet, signer, verifierBytes: verifier,
+    show: { ...announcement({ ...NEW, name:'Whistling kettle', link:'https://example.test/tea' }),
+      created: Date.now()-2000, slot:null, reference:null },
+  });
+  await publishVerifiedStation(db,await verifyStationPacket(tower.text),{ip:'203.0.113.5'});
+  const onAir=await visit('station/kitchen');
+  assert.equal(onAir.source,'station bulletin');
+  assert.equal(onAir.name,'Whistling kettle');
+  assert.equal(onAir.link,'https://example.test/tea');
+  assert.equal(onAir.tip_hash,tower.station.tip_hash);
+  assert.deepEqual(onAir.street,['dream-street/759768','turf/1782']);
+
   // Reject bad arguments and unknown stations cleanly.
   for (const bad of [
+    { name: 'tower_visit', arguments: { address:'station/MH', write:true } },
+    { name: 'tower_visit', arguments: { address:'station/MH/../me' } },
+    { name: 'tower_visit', arguments: { address:'https://example.test' } },
+    { name: 'tower_visit', arguments: { address:'dream-street/756917' } },
+    { name: 'tower_visit', arguments: { address:'station/NOPE404' } },
+    { name: 'tower_visit', arguments: { address:'lot/04' } },
+    { name: 'tower_visit', arguments: { address:'lot/4/../5' } },
+    { name: 'tower_visit', arguments: { address:[] } },
     { name: 'stations_list', arguments: { limit: 99 } },
     { name: 'stations_list', arguments: { extra: true } },
     { name: 'station_read', arguments: {} },

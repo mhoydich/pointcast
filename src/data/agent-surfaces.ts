@@ -192,6 +192,7 @@ export const AGENT_SURFACES = {
     standardsRegistry: 'https://pointcast.xyz/standards/registry/',
     magpieStation: 'https://pointcast.xyz/magpie/station/',
     stations: 'https://pointcast.xyz/stations/',
+    lightTowers: 'https://pointcast.xyz/towers/',
   },
   json: {
     atlasJson: 'https://pointcast.xyz/atlas.json',
@@ -329,6 +330,7 @@ export const AGENT_SURFACES = {
     chainDevnet: 'https://pointcast-devnet.mhoydich.workers.dev',
     chainDevnetMcp: 'https://pointcast-devnet.mhoydich.workers.dev/mcp',
     stations: 'https://pointcast.xyz/api/stations',
+    lightTowers: 'https://pointcast.xyz/towers.json',
   },
   patterns: {
     block: 'https://pointcast.xyz/b/{id}',

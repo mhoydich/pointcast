@@ -52,7 +52,8 @@ export const GET: APIRoute = async () => {
         status: 'GET https://pointcast.xyz/api/stations/<CODE>',
         publish: 'PUT https://pointcast.xyz/api/stations/<CODE> — body { packet, proof: { timestamp, signature } } where signature is Ed25519 over blake2b("pointcast.home/publish/v1\\n<origin>\\n<code>\\n<tip_hash>\\n<height>\\n<timestamp>")',
       },
-      mcp_tools: ['mh_station', 'stations_list', 'station_read'],
+      light_towers: { harbor: '/towers/', catalog: '/towers.json', station: '/towers/#station=CODE', changes: 'The latest canonical Light Tower bulletin in a checked station archive sets its design.' },
+      mcp_tools: ['mh_station', 'stations_list', 'station_read', 'tower_visit'],
       boundaries: 'No automatic clipboard capture, no background posting, no wallet payment required. Private keys never leave the broadcaster device.',
     },
 
