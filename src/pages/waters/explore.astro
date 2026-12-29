@@ -1,0 +1,102 @@
+---
+import BlockLayout from '../../layouts/BlockLayout.astro';
+import WatersChrome from '../../components/WatersChrome.astro';
+import '../../styles/waters.css';
+import { WATERS } from '../../lib/waters/catalog.mjs';
+
+const title = 'Waters Observatory · 40 Living Dossiers';
+const description = 'Inspect live waves, river discharge, bathymetry cross-sections, watershed flow chains, and water soundscapes across 40 local to global bodies of water.';
+const initial = WATERS[0];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'PointCast Waters Observatory',
+  url: 'https://pointcast.xyz/waters/explore/',
+  description,
+  isAccessibleForFree: true,
+};
+---
+<BlockLayout
+  title={title}
+  description={description}
+  isolated
+  immersive
+  showNetworkStrip={false}
+  themeColor="#071b27"
+  jsonLd={jsonLd}
+>
+  <div class="w-shell">
+    <WatersChrome active="explore">
+      <main class="w-main">
+        <div class="w-obs-layout">
+          <aside class="w-obs-sidebar" aria-label="Choose a body of water">
+            <p class="w-kicker" style="margin-bottom:0.4rem;">40 BODIES · LOCAL → GLOBAL</p>
+            <label for="obsFilter" class="w-mono" style="position:absolute;width:1px;height:1px;overflow:hidden;">Filter bodies of water</label>
+            <input id="obsFilter" class="w-input" type="search" placeholder="Filter 40 waters…" style="width:100%;" />
+            <ul class="w-obs-list" id="obsList">
+              {WATERS.map((w) => (
+                <li>
+                  <button type="button" data-slug={w.slug} aria-current={w.slug === initial.slug ? 'true' : 'false'}>
+                    <span>{w.name.split(' & ')[0]}</span>
+                    <small>{w.scale.slice(0, 3).toUpperCase()}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+
+          <article class="w-dossier" aria-live="polite">
+            <div class="w-dossier-head">
+              <div>
+                <p class="w-kicker" id="obsKicker">{initial.scale.toUpperCase()} · {initial.kind.toUpperCase()}</p>
+                <h1 id="obsTitle">{initial.name}</h1>
+                <p id="obsRegion" class="w-mono" style="margin:0;color:var(--w-muted);">{initial.region}</p>
+              </div>
+              <div class="w-cta-row">
+                <button type="button" id="obsSoundBtn" class="w-btn" aria-pressed="false">Listen to this water</button>
+                <a id="obsRideFront" class="w-btn w-btn--primary" href={`/front/#at=${initial.lat.toFixed(2)},${initial.lon.toFixed(2)}`}>Ride live weather here ↗</a>
+              </div>
+            </div>
+
+            <div class="w-telemetry-grid" id="obsTelemetry">
+              <div class="w-tel-box"><span>Live Telemetry</span><strong>Loading…</strong><small>Fetching /api/waters</small></div>
+            </div>
+
+            <div class="w-two-col">
+              <section class="w-panel" aria-label="Bathymetry cross-section">
+                <p class="w-kicker">WATER COLUMN &amp; DEPTH</p>
+                <h2>Bathymetry Profile</h2>
+                <svg id="obsBathymetry" class="w-bathymetry-svg" viewBox="0 0 560 260" role="img" aria-label="Depth cross-section diagram"></svg>
+                <div class="w-card-specs" style="margin-top:0.9rem;margin-bottom:0;grid-template-columns:repeat(2,1fr);">
+                  <div><span>Depth</span><strong id="obsDepth">{initial.maxDepthM} m</strong></div>
+                  <div><span>Area</span><strong id="obsArea">{initial.areaKm2.toLocaleString()} km²</strong></div>
+                  <div><span>Salinity</span><strong id="obsSalinity">{initial.salinityLabel}</strong></div>
+                  <div><span>Length / Form</span><strong id="obsLength">Basin / marine</strong></div>
+                </div>
+              </section>
+
+              <section class="w-panel" aria-label="Field notes and watershed connections">
+                <p class="w-kicker">FIELD NOTES</p>
+                <h2>The water &amp; its story</h2>
+                <p id="obsStory" style="margin:0 0 0.85rem;">{initial.story}</p>
+                <p id="obsHuman" style="margin:0 0 1rem;color:var(--w-muted);">{initial.humanNote}</p>
+
+                <h3 style="margin-top:1rem;">Connected waters</h3>
+                <p class="w-mono" style="margin:0;color:var(--w-muted);">Follow the flow upstream or downstream:</p>
+                <div class="w-chain" id="obsChain"></div>
+
+                <h3 style="margin-top:1.15rem;">Living residents</h3>
+                <ul class="w-species" id="obsSpecies"></ul>
+
+                <p class="w-mono" id="obsSource" style="margin:1.2rem 0 0;color:var(--w-muted);">{initial.sourceNote}</p>
+              </section>
+            </div>
+          </article>
+        </div>
+      </main>
+    </WatersChrome>
+  </div>
+
+  <script id="watersCatalogJson" type="application/json" is:inline set:html={JSON.stringify(WATERS)}></script>
+  <script type="module" src="/waters/observatory.mjs"></script>
+</BlockLayout>
