@@ -1,0 +1,154 @@
+---
+import BlockLayout from '../../layouts/BlockLayout.astro';
+import WatersChrome from '../../components/WatersChrome.astro';
+import '../../styles/waters.css';
+import { watersByScale, LOCAL_WATERSHED_DROPS } from '../../lib/waters/catalog.mjs';
+
+const localWaters = watersByScale('local');
+const title = 'Home Waters · El Segundo & Santa Monica Bay';
+const description = 'El Segundo Beach, NOAA Buoy 46221, Redondo Submarine Canyon, Ballona Creek, and the Los Angeles River — trace how local rain meets the Pacific Ocean.';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: title,
+  url: 'https://pointcast.xyz/waters/local/',
+  description,
+  isAccessibleForFree: true,
+};
+---
+<BlockLayout
+  title={title}
+  description={description}
+  isolated
+  immersive
+  showNetworkStrip={false}
+  themeColor="#071b27"
+  jsonLd={jsonLd}
+>
+  <div class="w-shell">
+    <WatersChrome active="local">
+      <main class="w-main">
+        <section class="w-hero" aria-labelledby="local-title">
+          <div>
+            <p class="w-kicker">01 · HOME WATERS · 33.92°N, 118.42°W</p>
+            <h1 id="local-title">El Segundo sits on the rim<br /><em>of an underwater canyon.</em></h1>
+            <p class="w-hero-lead">
+              Walk west from Main Street and you reach sandbars facing Santa Monica Bay. Less than ten miles offshore, the seafloor plunges 600 meters into Redondo Submarine Canyon — pulling cold North Pacific water up toward the beach and feeding kelp forests, dolphins, and winter swells.
+            </p>
+            <div class="w-cta-row">
+              <a class="w-btn w-btn--primary" href="/front/#at=33.92,-118.42">Ride today’s El Segundo sky ↗</a>
+              <a class="w-btn" href="/float/">Play Float on Buoy 46221 ↗</a>
+              <a class="w-btn" href="/waters/">Back to Global Atlas</a>
+            </div>
+          </div>
+
+          <aside class="w-home-buoy" aria-label="Live South Bay hydrology">
+            <p class="w-kicker">LIVE SOUTH BAY HYDROLOGY</p>
+            <h2>Bay, Sky &amp; Rivers Right Now</h2>
+            <p id="locSky" class="w-mono" style="margin:0;color:#b8d7e5;">Reading local sky…</p>
+            <div class="w-buoy-grid">
+              <div class="w-buoy-stat"><span>Bay Swell</span><strong id="locSwell">—</strong></div>
+              <div class="w-buoy-stat"><span>Period</span><strong id="locPeriod">—</strong></div>
+              <div class="w-buoy-stat"><span>Sea Temp</span><strong id="locSeaTemp">—</strong></div>
+            </div>
+            <div style="display:flex;gap:1.25rem;flex-wrap:wrap;padding-top:0.65rem;border-top:1px solid rgba(119,212,230,0.2);font-family:var(--w-mono);font-size:0.78rem;">
+              <span>LA River flow: <strong id="locLaFlow" style="color:#fff;">—</strong></span>
+              <span>San Gabriel flow: <strong id="locSgFlow" style="color:#fff;">—</strong></span>
+            </div>
+          </aside>
+        </section>
+
+        <section class="w-local-grid" aria-labelledby="trace-title">
+          <div>
+            <p class="w-kicker">SOUTH BAY &amp; LOS ANGELES COASTAL WATERSHED</p>
+            <h2 id="trace-title" style="margin:0 0 0.9rem;font:italic 1.85rem/1.15 var(--w-serif);">Drop a raindrop — trace its path to the Pacific.</h2>
+            <svg class="w-local-svg" viewBox="0 0 720 460" role="img" aria-label="Schematic watershed map of Santa Monica Bay, El Segundo, Ballona Creek, Los Angeles River, San Gabriel River, Palos Verdes, and Catalina Channel">
+              <defs>
+                <linearGradient id="locSea" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0d4b66"/>
+                  <stop offset="100%" stop-color="#041522"/>
+                </linearGradient>
+              </defs>
+              <rect width="720" height="460" fill="url(#locSea)"/>
+              <!-- Bathymetry contour hint: Redondo Submarine Canyon -->
+              <path d="M 40 245 Q 175 235 280 265 Q 340 278 365 292 Q 320 318 220 320 Q 110 322 40 305 Z" fill="rgba(4,16,28,0.52)" stroke="rgba(119,212,230,0.24)" stroke-dasharray="4 4"/>
+              <text x="112" y="286" fill="#77d4e6" font-family="monospace" font-size="11">REDONDO CANYON (-600 m)</text>
+
+              <!-- Landmass schematic: Santa Monica Mountains, LA Basin, Palos Verdes -->
+              <path d="M 110 0 L 720 0 L 720 410 L 635 395 L 555 375 L 485 375 L 440 365 L 420 398 L 368 400 L 348 360 L 365 305 L 352 248 L 330 198 L 285 154 L 185 128 L 110 120 Z" fill="#1b3440" stroke="#5b91a8" stroke-width="2"/>
+              <!-- Catalina Island -->
+              <ellipse cx="220" cy="420" rx="58" ry="15" transform="rotate(18 220 420)" fill="#24404d" stroke="#5b91a8" stroke-width="1.6"/>
+              <text x="168" y="425" fill="#d9edf5" font-family="monospace" font-size="11">CATALINA ISLAND</text>
+
+              <!-- Watershed flow paths -->
+              <path data-watershed-path="el-segundo-dunes" d="M 380 232 Q 332 238 242 225 Q 140 218 60 250" fill="none" stroke="#ffcf83" stroke-width="4.5" stroke-linecap="round"/>
+              <path data-watershed-path="ballona-basin" d="M 472 136 Q 418 175 342 192 Q 285 204 236 220" fill="none" stroke="#4ade80" stroke-width="2.5" opacity="0.35" stroke-linecap="round"/>
+              <path data-watershed-path="san-gabriel-snow" d="M 615 48 Q 560 112 522 188 Q 498 278 492 372 Q 440 412 290 400" fill="none" stroke="#60a5fa" stroke-width="2.5" opacity="0.35" stroke-linecap="round"/>
+
+              <!-- Key Markers -->
+              <circle cx="236" cy="220" r="6" fill="#77d4e6"/><text x="108" y="210" fill="#eef6fa" font-family="monospace" font-size="11">BUOY 46221</text>
+              <circle cx="352" cy="235" r="7" fill="#ffcf83"/><text x="366" y="239" fill="#ffcf83" font-family="sans-serif" font-weight="700" font-size="13">EL SEGUNDO</text>
+              <circle cx="342" cy="192" r="5" fill="#4ade80"/><text x="355" y="188" fill="#cde8d7" font-family="sans-serif" font-size="11.5">Ballona Wetlands</text>
+              <circle cx="195" cy="128" r="5" fill="#4ade80"/><text x="155" y="116" fill="#cde8d7" font-family="sans-serif" font-size="11.5">Malibu Lagoon</text>
+              <circle cx="366" cy="368" r="5" fill="#2dd4bf"/><text x="380" y="372" fill="#cde8e5" font-family="sans-serif" font-size="11.5">Palos Verdes Kelp</text>
+              <circle cx="496" cy="300" r="5" fill="#60a5fa"/><text x="508" y="304" fill="#cfe4ff" font-family="sans-serif" font-size="11.5">Los Angeles River</text>
+              <circle cx="578" cy="276" r="5" fill="#60a5fa"/><text x="590" y="280" fill="#cfe4ff" font-family="sans-serif" font-size="11.5">San Gabriel River</text>
+              <text x="530" y="42" fill="#dbe9f0" font-family="monospace" font-size="11">SAN GABRIEL MTNS (3,068 m)</text>
+              <text x="54" y="372" fill="#8fb8cc" font-family="monospace" font-size="11">CATALINA CHANNEL (-912 m)</text>
+              <text x="32" y="168" fill="#8fb8cc" font-family="monospace" font-size="11">SANTA MONICA BAY</text>
+            </svg>
+          </div>
+
+          <div class="w-panel">
+            <p class="w-kicker">INTERACTIVE RAINDROP TRACER</p>
+            <h3>Choose where the rain falls</h3>
+            <div class="w-drop-tabs">
+              {LOCAL_WATERSHED_DROPS.map((d, i) => (
+                <button type="button" class="w-chip" data-drop-btn={d.id} aria-pressed={i === 0 ? 'true' : 'false'}>{d.title}</button>
+              ))}
+            </div>
+            <p class="w-mono" id="dropOrigin" style="color:var(--w-ocean);margin:0;"></p>
+            <ol class="w-drop-stops" id="dropStops"></ol>
+            <p id="dropSummary" style="margin:0.8rem 0;font-size:0.94rem;"></p>
+            <p class="w-mono" style="margin:0.8rem 0 0.4rem;color:var(--w-muted);">OPEN BODIES ALONG THIS PATH:</p>
+            <div class="w-chain" id="dropLinks"></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="local-list-title" style="margin-top:2.5rem;">
+          <p class="w-kicker">ALL EIGHT LOCAL WATERS (0 – 50 KM FROM EL SEGUNDO)</p>
+          <h2 id="local-list-title" style="margin:0 0 1.1rem;font:italic 1.8rem/1.15 var(--w-serif);">The neighborhood, measured in water.</h2>
+          <div class="w-grid">
+            {localWaters.map((w) => (
+              <article class="w-card">
+                <div>
+                  <div class="w-card-top">
+                    <span class="w-badge w-badge--local">{w.kind.replace('-', ' & ')}</span>
+                    <span class="w-mono" style="color:var(--w-muted);">{w.distanceFromElSegundoKm} km away</span>
+                  </div>
+                  <h3>{w.name}</h3>
+                  <p class="w-card-region">{w.region}</p>
+                  <p class="w-card-story">{w.story}</p>
+                </div>
+                <div>
+                  <div class="w-card-specs">
+                    <div><span>Max depth</span><strong>{w.maxDepthM} m</strong></div>
+                    <div><span>Salinity</span><strong>{w.salinityPpt >= 30 ? 'Marine' : w.salinityPpt >= 2 ? 'Brackish' : 'Fresh'}</strong></div>
+                    <div><span>Elevation</span><strong>{w.elevationM} m</strong></div>
+                  </div>
+                  <div class="w-card-actions">
+                    <a href={`/waters/explore/?body=${encodeURIComponent(w.slug)}`}>Open Observatory →</a>
+                    <a href={`/front/#at=${w.lat.toFixed(2)},${w.lon.toFixed(2)}`}>Ride sky ↗</a>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+    </WatersChrome>
+  </div>
+
+  <script id="localDropsJson" type="application/json" is:inline set:html={JSON.stringify(LOCAL_WATERSHED_DROPS)}></script>
+  <script type="module" src="/waters/local.mjs"></script>
+</BlockLayout>

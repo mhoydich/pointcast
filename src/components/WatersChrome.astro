@@ -1,0 +1,83 @@
+---
+interface Props {
+  active: 'atlas' | 'local' | 'explore' | 'cycle';
+}
+const { active } = Astro.props;
+---
+<header class="w-header">
+  <div class="w-header-inner">
+    <a class="w-brand" href="/waters/">
+      <strong>Waters</strong>
+      <span>PointCast · Local to Global</span>
+    </a>
+    <nav class="w-nav" aria-label="PointCast Waters navigation">
+      <a href="/waters/" aria-current={active === 'atlas' ? 'page' : undefined}>Living Atlas</a>
+      <a href="/waters/local/" aria-current={active === 'local' ? 'page' : undefined}>Home Waters · El Segundo</a>
+      <a href="/waters/explore/" aria-current={active === 'explore' ? 'page' : undefined}>Observatory (40)</a>
+      <a href="/waters/cycle/" aria-current={active === 'cycle' ? 'page' : undefined}>Depth &amp; Water Cycle</a>
+      <a class="w-nav-front" href="/front/">Ride the Front ↗</a>
+      <a href="/">PointCast ↗</a>
+    </nav>
+  </div>
+</header>
+
+<div class="w-ticker" aria-label="Live global water telemetry">
+  <div class="w-ticker-inner">
+    <div class="w-ticker-items" id="watersTicker">
+      <span>Santa Monica Bay (Buoy 46221): <strong id="tickBuoy">loading…</strong></span>
+      <span>Warmest sea: <strong id="tickWarm">—</strong></span>
+      <span>Highest wave: <strong id="tickWave">—</strong></span>
+      <span>Largest river flow: <strong id="tickFlow">—</strong></span>
+      <span>Raining / snowing now: <strong id="tickPrecip">—</strong></span>
+    </div>
+    <a href="/waters.json" style="color:#77d4e6;text-decoration:none;">JSON ↗</a>
+  </div>
+</div>
+
+<slot />
+
+<footer class="w-footer">
+  <div class="w-footer-inner">
+    <div>
+      <strong style="color:var(--w-ink);">PointCast Waters</strong> — Forty real bodies of water from El Segundo Beach to Challenger Deep.<br />
+      Live data from NOAA NDBC Buoy 46221 (<code>/api/waves</code>), Open-Meteo Weather, Open-Meteo Marine, and Open-Meteo GloFAS River Discharge. Reference bathymetry &amp; water budget from NOAA, USGS, MBARI, UNESCO &amp; NSIDC.
+    </div>
+    <nav aria-label="Waters footer links">
+      <a href="/waters/">Living Atlas</a>
+      <a href="/waters/local/">El Segundo Home Waters</a>
+      <a href="/waters/explore/">Observatory</a>
+      <a href="/waters/cycle/">Depth &amp; Cycle</a>
+      <a href="/front/">Front (Weather Ride) ↗</a>
+      <a href="/float/">Float ↗</a>
+      <a href="/waves/">Morning Waves ↗</a>
+      <a href="/waters.json">Machine JSON ↗</a>
+    </nav>
+  </div>
+</footer>
+
+<script type="module" is:inline>
+  // Hydrate the shared live ticker strip across all Waters pages
+  (async () => {
+    try {
+      const res = await fetch('/api/waters');
+      if (!res.ok) return;
+      const data = await res.json();
+      window.__watersLive = data;
+      window.dispatchEvent(new CustomEvent('waters:live', { detail: data }));
+      const s = data.summary || {};
+      const b = s.santaMonicaBuoy;
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      if (b) {
+        const ft = b.heightM != null ? (b.heightM * 3.28084).toFixed(1) + ' ft' : '—';
+        const tempF = b.waterTempC != null ? Math.round(b.waterTempC * 9 / 5 + 32) + '°F' : '';
+        set('tickBuoy', `${ft} @ ${b.dominantPeriodS ?? '—'}s${tempF ? ' · ' + tempF : ''}`);
+      } else {
+        set('tickBuoy', 'Buoy reading delayed');
+      }
+      if (s.warmestSea) set('tickWarm', `${s.warmestSea.name.split(' ')[0]} ${s.warmestSea.seaTempC.toFixed(1)}°C`);
+      if (s.highestWave) set('tickWave', `${s.highestWave.name.split(' ')[0]} ${s.highestWave.waveHeightM.toFixed(1)} m`);
+      if (s.largestFlow) set('tickFlow', `${s.largestFlow.name.split(' ')[0]} ${Math.round(s.largestFlow.dischargeM3s).toLocaleString()} m³/s`);
+      set('tickPrecip', `${s.rainingCount || 0} raining · ${s.snowingCount || 0} snowing`);
+    } catch { /* Graceful static fallback */ }
+  })();
+</script>
