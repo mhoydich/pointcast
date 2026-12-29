@@ -356,9 +356,6 @@ function renderLight(card, {local=false, payload, station=null, post=null, sampl
     code ? [code,"Signature checked",station.shows.length+" show"+(station.shows.length===1?"":"s")].join(" · ") :
       sample ? "Sample walk · unsigned" : "Shared postcard · unsigned";
   const {info,actions}=panel(label,title,message);
-  // visitStation sets the address before fetching. A late result must not
-  // replace a destination the visitor has begun typing in the meantime.
-  if (!code && !local) $("address").value=sample ? selected.slice(1) : "postcard";
   $("beacon").textContent=code || (local?"Preview":sample?card.name:"Postcard");
   $("beacon").href="#visit";
   $("beacon").onclick=focusVisit;
@@ -434,7 +431,6 @@ function focusVisit(e) {
 }
 
 async function visitStation(code, request) {
-  $("address").value=code;
   $("beacon").textContent=code;
   $("beacon").href="#visit";
   $("beacon").onclick=focusVisit;
@@ -489,7 +485,6 @@ function walk(place, allowMotion=false) {
   $("art-credit").replaceChildren(document.createTextNode("Art by "),link(collection.by,collection.credit),
     document.createTextNode(" · via "),link("Office Noun",place.original));
   if(hidden) $("art-credit").append(document.createTextNode(" · "),button("Show moving art",()=>walk(place,true),"link"));
-  $("address").value=collection.path+"/"+place.token;
   const meters=blocks(byId.get(office),place);
   const text=isDream ? "Dream Street · "+place.location :
     "Turf "+place.location+" · "+(meters===0 ? "The starting office" : meters+" blocks from the Office");
@@ -557,16 +552,26 @@ function route() {
     else tab.removeAttribute("aria-current");
   }
   showList();
+  // Write the address once per navigation. Neither a late station response
+  // nor repainting a street for a motion change should overwrite what was typed.
+  const address=$("address");
   if(edit) studio.open();
-  else if(place) walk(place);
-  else if(card) renderLight(card,{sample});
-  else if(saved) {
-    $("address").value="saved";
+  else if(place) {
+    address.value=collections[place.side].path+"/"+place.token;
+    walk(place);
+  } else if(card) {
+    address.value=sample ? selected.slice(1) : "postcard";
+    renderLight(card,{sample});
+  } else if(saved) {
+    address.value="saved";
     $("beacon").textContent="MH";$("beacon").href="#station=MH";$("beacon").onclick=null;
     active=standard("MH");weather();
     const {actions}=panel("Local collection","Your saved stops",stops.length ? "Return to a tower, a shared postcard or a building below." : "Visit a station or a building, then choose Save.");
     actions.append(link("My stations in Sparrow","/sparrow/stations/","button"),link("Visit MH",lampFor("MH"),"button"),link("Visit the Office",routeFor(byId.get(office)),"button"));
-  } else visitStation(code,request);
+  } else {
+    address.value=code;
+    visitStation(code,request);
+  }
   if (request>1) {
     window.scrollTo({top:0,behavior:"instant"});
     const target=saved ? $("directory") : $("window");

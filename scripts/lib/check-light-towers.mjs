@@ -304,8 +304,11 @@ export async function checkLightTowers({openProfile,base,checkOverflow}) {
   await q.click('.west');
   await q.locator('#walk').waitFor();
   assert.equal(await q.locator('#street img').count(),0);
-  await q.click('#walk a[href="#harbor"]');
+  await q.fill('#address','turf/1782');
   await q.emulateMedia({reducedMotion:'no-preference'});
+  await q.locator('#street img').first().waitFor({state:'attached'});
+  assert.equal(await q.inputValue('#address'),'turf/1782');
+  await q.click('#walk a[href="#harbor"]');
 
   await p.click('#leave-tower');
   await p.fill('#title','A regular program');
