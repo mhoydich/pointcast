@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { info, shows } from './mh-edition.mjs';
+import { contractPause } from './contract-pause.mjs';
 
 // Use the exact same modules as a browser visiting /towers/ without bundling
 // or rewriting the public scripts. MH has already passed the pinned verifier.
@@ -13,6 +14,7 @@ const { NIGHT_SHIFT } = await import(/* @vite-ignore */ moduleAt('model'));
 const registry = JSON.parse(await readFile(resolve('src/data/contracts.json'),'utf8'));
 const references = ['profile_objects','visit_nouns','coffee_mugs','seal_soulbound','seal_soulbound_v2'].map(key=>({
   key, address:registry[key].mainnet, url:'https://tzkt.io/'+registry[key].mainnet,
+  ...contractPause(registry[key].mainnet),
 }));
 const chronological = shows.slice().reverse();
 export const harbor = {
@@ -35,7 +37,7 @@ export const harbor = {
   },
   connect: { discovery: '/connect.json', scope: ['card'], use: 'Optional local name or public profile suggestion. No automatic copying, posting or wallet request.' },
   connections: {
-    references, network:'Tezos mainnet', editions:'/metaverse/tezos/', browser:'/chain/mist/',
+    references, observations:'/status/#contracts', network:'Tezos mainnet', editions:'/metaverse/tezos/', browser:'/chain/mist/',
     model:'Profile Objects control a profile, seals record issuer attestations, and a station key signs broadcasts. The six architecture plates are proposals. Mist also browses a separate resettable devnet.',
     neighbor:'Use station/MH or pc://station/MH as the public link to visit another station.',
   },

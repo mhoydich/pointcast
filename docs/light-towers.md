@@ -25,6 +25,14 @@ Use the search field to find a particular building, or the address bar to travel
 
 On 29 December 2026 a public TzKT contract lookup returned FA2 entries for the profile, both seal versions, Visit Nouns, Coffee Mugs and the Dream Street token contract. This check covers contract existence. It does not establish mint availability, ownership or an issuer endorsement.
 
+### How to check the switches
+
+The [public status table](https://pointcast.xyz/status/#contracts) links to each historical observation. The earlier registry still described Kennel Club and Seals v2 as waiting for an administrator. [Kennel Club switched on 2 September](https://tzkt.io/ooRSSLTB3VCg7Z6fzi2fJhyA8YVXDV3qtgXKJbycNxVgi823rY6) and [Seals v2 on 4 September](https://tzkt.io/opCmKJxf9LtoLzFaNCC5SqJfv3sBcdvk89cNQx75LmeVJZhmd31). Both operations were applied with `set_paused(false)`. A checked-in origination template can still start paused.
+
+At [Tezos mainnet block 16,454,857](https://tzkt.io/16454857) the pause flag was off on those two contracts, Profile Objects, Seals v1 and the marketplace. To reproduce, compare [the indexed block](https://api.tzkt.io/v1/blocks/16454857) and [the Tezos node](https://mainnet.smartpy.io/chains/main/blocks/16454857/hash). Look up the address in [the observations](../src/lib/contract-pause.mjs), compare TzKT’s storage at that level with the node’s `context/contracts/<address>/storage` at the same hash, and use its `script` storage type to locate the `%paused` field. The registry only reports a flag for a matched address. Unknown, replaced and unobserved addresses have no inferred value.
+
+These dated readings are for discovery. Always recheck current storage, application rules, issuer rights and the mint window before any action. The historical dispatches and signing rules are unchanged.
+
 ## The collection
 
 - [Dream Street](https://officenoun.xyz/dream-street/) by [Meganeko1991](https://x.com/Meganeko_Art) has 51 collected storefronts under [the Tezos contract](https://tzkt.io/KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton). The plate number is not a primary key. No. 35, Crypto X Change, is outside the set. De Resto and Kaze Izakaya both carry No. 42 and have separate token numbers. Rhapsody Radio House is No. 36, token 759768.

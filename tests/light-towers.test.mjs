@@ -27,6 +27,10 @@ test('the pass-it-on walk plays the caption of a real Block and fits a single Ma
 test('86 historical works retain token IDs, separate receipts, the gap, both 42s and real grid distances', () => {
   assert.equal(harbor.total,86);
   assert.equal(harbor.connections.references.length,5);
+  assert.equal(harbor.connections.observations,'/status/#contracts');
+  assert.deepEqual(harbor.connections.references.filter(r=>r.paused===false).map(r=>r.key),
+    ['profile_objects','seal_soulbound','seal_soulbound_v2']);
+  assert.deepEqual(harbor.connections.references.filter(r=>r.paused===null).map(r=>r.key),['visit_nouns','coffee_mugs']);
   for (const {address,url} of harbor.connections.references) {
     assert.match(address,/^KT1[1-9A-HJ-NP-Za-km-z]{33}$/);
     assert.equal(url,'https://tzkt.io/'+address);

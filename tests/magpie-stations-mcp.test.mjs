@@ -30,8 +30,9 @@ test('the artwork behind Keep Going FM and the contract registry have readable s
   const work = JSON.parse(await readFile('src/content/blocks/0306.json','utf8'));
   const block = { id:work.id, title:work.title, dek:work.dek, timestamp:work.timestamp,
     channel:{code:work.channel,name:'Spinning'}, type:{code:work.type,label:'Link'} };
+  const profile=harbor.connections.references.find(r=>r.key==='profile_objects');
   const contracts = {
-    profileObjects:{address:harbor.connections.references.find(r=>r.key==='profile_objects').address,status:'live'},
+    profileObjects:{address:profile.address,status:'live',paused:profile.paused,pauseObservation:profile.pauseObservation},
     postcards:{address:null,status:'pending-origination'},
   };
   t.mock.method(globalThis,'fetch',async (input,init) => {
@@ -59,7 +60,9 @@ test('the artwork behind Keep Going FM and the contract registry have readable s
   }
   const [summary, record]=await invoke('contracts_status',{});
   assert.match(summary,/Tezos contract registry/);
+  assert.match(summary,/profileObjects.*pause flag off at block 16454857/);
   assert.match(summary,/postcards.*pending-origination/);
+  assert.doesNotMatch(summary,/postcards.*pause flag/);
   assert.deepEqual(JSON.parse(record),contracts);
 });
 

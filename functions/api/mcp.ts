@@ -1092,7 +1092,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'contracts_status',
-    description: 'Read the PointCast Tezos contract registry. Includes deployed addresses, paused contracts and proposals awaiting origination. Check each status before use.',
+    description: 'Read the PointCast Tezos contract registry. Includes deployed addresses, dated pause flags and proposals awaiting origination. Check current storage before use.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -3080,7 +3080,12 @@ async function dispatchTool(
       const data = await callJson(`${base}/agents.json`);
       const contracts = data?.contracts || {};
       const summary = Object.entries(contracts)
-        .map(([key, c]: [string, any]) => `  · ${key}: ${c.address || '(pending)'} · ${c.status} · ${c.standard || '—'}`)
+        .map(([key, c]: [string, any]) => {
+          const evidence = c.pauseObservation;
+          const flag = typeof c.paused === 'boolean' && Number.isSafeInteger(evidence?.level)
+            ? ` · pause flag ${c.paused ? 'on' : 'off'} at block ${evidence.level}` : '';
+          return `  · ${key}: ${c.address || '(pending)'} · ${c.status} · ${c.standard || '—'}${flag}`;
+        })
         .join('\n');
       return {
         content: [
