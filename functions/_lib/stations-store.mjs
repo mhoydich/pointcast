@@ -177,6 +177,28 @@ export async function listStations(db, { limit = 50, offset = 0, owner = null, u
   return (results ?? []).map(summarizeRow);
 }
 
+// The Ring Road visits stations in the order they were claimed, so a new
+// arrival never reshuffles the neighbors people already link to.
+// at: a claimed code, or null for either end. Returns the next code or null.
+export async function ringNeighbor(db, at, forward = true) {
+  await ensureSchema(db);
+  const [cmp, dir] = forward ? ['>', 'ASC'] : ['<', 'DESC'];
+  const order = `ORDER BY created_at ${dir}, code ${dir} LIMIT 1`;
+  if (at == null) return (await db.prepare(`SELECT code FROM personal_stations ${order}`).first())?.code ?? null;
+  const here = await db.prepare('SELECT created_at FROM personal_stations WHERE code = ?').bind(at).first();
+  if (!here) return undefined;
+  return (await db.prepare(`
+    SELECT code FROM personal_stations
+    WHERE created_at ${cmp} ? OR (created_at = ? AND code ${cmp} ?) ${order}
+  `).bind(here.created_at, here.created_at, at).first())?.code ?? null;
+}
+
+export async function ringAt(db, index) {
+  await ensureSchema(db);
+  return (await db.prepare('SELECT code FROM personal_stations ORDER BY created_at ASC, code ASC LIMIT 1 OFFSET ?')
+    .bind(index).first())?.code ?? null;
+}
+
 export async function countStations(db) {
   await ensureSchema(db);
   const row = await db.prepare('SELECT COUNT(*) AS n FROM personal_stations').first();
