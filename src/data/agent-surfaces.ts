@@ -193,6 +193,7 @@ export const AGENT_SURFACES = {
     magpieStation: 'https://pointcast.xyz/magpie/station/',
     stations: 'https://pointcast.xyz/stations/',
     lightTowers: 'https://pointcast.xyz/towers/',
+    ringRoad: 'https://pointcast.xyz/towers/ring/',
   },
   json: {
     atlasJson: 'https://pointcast.xyz/atlas.json',

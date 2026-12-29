@@ -197,6 +197,9 @@ function renderStationHtml(station: ReturnType<typeof hydrateStoredPacket>, orig
     nav { font: 600 14px/1.5 system-ui; gap: 8px 18px }
     nav a { padding-block: 10px }
     footer.mast { border: 0; border-top: 2px solid; margin-top: 48px; padding-top: 16px }
+    footer.mast { flex-wrap: wrap }
+    .ring-road { display: flex; align-items: center; gap: 10px }
+    .ring-road a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; text-decoration: none }
     .poster { display: grid; grid-template-columns: 1.25fr 0.75fr; align-items: center; padding-block: clamp(24px, 3.5vw, 44px); gap: 18px }
     .poster img { display: block; width: 100%; height: auto }
     h1 { font: 800 clamp(46px, 11vw, ${titleSize}px)/.96 var(--serif); margin: .05em 0 .1em; letter-spacing: -.06em }
@@ -361,6 +364,11 @@ function renderStationHtml(station: ReturnType<typeof hydrateStoredPacket>, orig
       <a href="${basePath}latest.json">Sparrow JSON</a>
       <a href="${basePath}station.json" download="${code}.station.json">Signed file ↓</a>
       <a href="/magpie/station/">Start a station</a>
+    </nav>
+    <nav aria-label="Ring Road" class="ring-road">
+      <a href="/api/ring/prev?from=${code}" rel="noreferrer" aria-label="Previous light on the Ring Road">←</a>
+      <a href="/towers/ring/#station=${code}"><img src="/api/ring/button/${code}" width="88" height="31" alt="Get the ${code} button for your site" loading="lazy" /></a>
+      <a href="/api/ring/next?from=${code}" rel="noreferrer" aria-label="Next light on the Ring Road">→</a>
     </nav>
   </footer>
   <script type="module" src="/sparrow-stations/hosted-station.js"></script>

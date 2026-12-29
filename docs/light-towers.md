@@ -13,6 +13,16 @@
 
 Use the search field to find a particular building, or the address bar to travel by station code, `turf/1782`, `dream-street/759768` or a collected contract and token ID separated by a slash. Tezos addresses are case-sensitive. At the Office, try getting a donut and returning in 30 minutes. The walking game uses Manhattan distance on the Turf grid, a minute per block and 20 minutes to eat.
 
+## The Ring Road
+
+[The Ring Road](https://pointcast.xyz/towers/ring/) is a webring for the harbor. Every claimed station has an 88 × 31 button at `https://pointcast.xyz/api/ring/button/CODE`, drawn from the same checked light that `tower_visit` reads. A new flag or lamp reaches the button within five minutes. An unclaimed code answers 404 with an unlit picture, so a page never shows a broken image.
+
+The page writes three plain links for any site: previous, the station's tower and next. There is no script, cookie or counter, and the picture is requested with `referrerpolicy="no-referrer"`. A page without a station can use the guest button, which opens a light at random.
+
+The ring runs MH, then claimed stations by claim time and code, then the two unsigned house streets, `keep-going` and `night-shift`. A new station joins at the end, so existing neighbors stay put. `/api/ring/next?from=CODE`, `/api/ring/prev?from=CODE` and `/api/ring/random` answer with a redirect to a tower. Add `format=json` to read the destination. An unknown code starts at MH. If station storage is down, the ring still closes through MH and the house streets.
+
+A button shows that a station exists. It says nothing about who runs the page that displays it. Run `node --test tests/ring-road.test.mjs` to check the order, the redirects and the drawing.
+
 ## Which connection does what
 
 | Connection | Evidence and limits |

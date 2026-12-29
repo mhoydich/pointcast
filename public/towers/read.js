@@ -25,6 +25,7 @@ export function readLight(station) {
   const base=code==="MH" ? "https://pointcast.xyz/mh/" : "https://pointcast.xyz/s/"+code+"/";
   return {
     format:"pointcast.towers/v1", address:"station/"+code, url:HOME+"#station="+code,
+    button:"https://pointcast.xyz/api/ring/button/"+code, ring:HOME+"ring/#station="+code,
     code, owner, tip_hash, signed_file:base+"station.json",
     source:post?.card ? "station bulletin" : "standard light",
     last_change:post ? base+"#post-"+posts[post.index] : null,
