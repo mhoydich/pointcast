@@ -326,6 +326,29 @@ export async function checkLightTowers({openProfile,base,checkOverflow}) {
   console.log('PASS  owner review, signed broadcast, checked hosted page, second profile, ordinary show and signed reset');
   await ctx.close();await listener.close();
   await checkFallbacks({openProfile,base,url});
+
+  const status = await openProfile();
+  try {
+    const page = status.page;
+    await page.goto(base+'/status/#contracts');
+    const records = page.locator('#contracts');
+    await records.locator('table').waitFor();
+    assert.equal(await records.locator('th[scope="row"]').count(), 8);
+    const links = records.locator('.agent__role a');
+    assert.ok(await links.count() > 2);
+    assert.ok(await links.evaluateAll(nodes => nodes.every(a => getComputedStyle(a).textDecorationLine.includes('underline'))));
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390, 540, 750, 1200]) {
+      await page.setViewportSize({width,height:840});
+      assert.ok(await records.locator('table a').evaluateAll(nodes => nodes.every(a =>
+        a.getBoundingClientRect().height >= 24)), 'Small contract link at '+width+'px');
+      assert.ok(await records.locator('a').evaluateAll(nodes => nodes.every(a =>
+        a.getBoundingClientRect().right <= innerWidth && a.getBoundingClientRect().left >= 0)), 'Contract link outside '+width+'px');
+    }
+    console.log('PASS  contract receipt links are underlined in prose and fit the narrowest screen');
+  } finally {
+    await status.ctx.close();
+  }
 }
 
 async function checkFallbacks({openProfile,base,url}) {
