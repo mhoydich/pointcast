@@ -356,7 +356,9 @@ function renderLight(card, {local=false, payload, station=null, post=null, sampl
     code ? [code,"Signature checked",station.shows.length+" show"+(station.shows.length===1?"":"s")].join(" · ") :
       sample ? "Sample walk · unsigned" : "Shared postcard · unsigned";
   const {info,actions}=panel(label,title,message);
-  $("address").value=code || (sample?selected.slice(1):"postcard");
+  // visitStation sets the address before fetching. A late result must not
+  // replace a destination the visitor has begun typing in the meantime.
+  if (!code && !local) $("address").value=sample ? selected.slice(1) : "postcard";
   $("beacon").textContent=code || (local?"Preview":sample?card.name:"Postcard");
   $("beacon").href="#visit";
   $("beacon").onclick=focusVisit;

@@ -114,10 +114,23 @@ export async function checkLightTowers({openProfile,base,checkOverflow}) {
   await p.click('#discard');
   await p.click('#accept');
   await p.locator('#visit h2').filter({hasText:'My light'}).waitFor();
-  await p.click('#close-editor');
-  await p.locator('#address').waitFor();
   console.log('PASS  Keep Going FM turns Block 0306 into a call and passes a changed street on without publishing');
-  await p.fill('#address','pc://tezos/KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton/759768');
+
+  // Hold verification while someone types their next destination.
+  const mhFile = base+'/mh/station.json';
+  const address = 'pc://tezos/KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton/759768';
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await p.route(mhFile, async route => { await gate; await route.fallback(); });
+  const pending = p.waitForRequest(mhFile);
+  try {
+    await p.click('#close-editor');
+    await pending;
+    await p.fill('#address',address);
+  } finally { release(); }
+  await checked(p);
+  await p.unroute(mhFile);
+  assert.equal(await p.inputValue('#address'),address,'A late station check must leave the next address intact');
   await p.press('#address','Enter');
   await p.locator('#visit h2').filter({hasText:'Rhapsody Radio House'}).waitFor();
   assert.equal(await p.locator('#list .stop').count(),52);
