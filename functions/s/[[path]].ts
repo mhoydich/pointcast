@@ -9,6 +9,7 @@ import {
   SITE_ORIGIN, SOURCES, buildStationAtom, buildStationFeed, hydrateStoredPacket,
   isReservedCode, normalizeCode,
 } from '../_lib/station-protocol.mjs';
+import { readAnnouncement } from '../../public/towers/model.js';
 import { getStationRow } from '../_lib/stations-store.mjs';
 
 interface Env {
@@ -133,6 +134,7 @@ function renderStationHtml(station: ReturnType<typeof hydrateStoredPacket>, orig
   const titleSize = Math.min(130, Math.floor(820 / Math.max(2, station.code.length)));
 
   const articles = shows.map((show) => {
+    const light = readAnnouncement(show);
     const slotHtml = show.slot
       ? `<p class="small slot">Guide slot · ${esc(formatSlot(show.slot))}</p>`
       : '';
@@ -147,7 +149,9 @@ function renderStationHtml(station: ReturnType<typeof hydrateStoredPacket>, orig
       <div>
         <p class="small source-tag">${esc(show.sourceInfo.name)}</p>
         <h3 dir="auto">${esc(show.title)}</h3>
-        ${show.note ? `<p class="copy" dir="auto">${esc(show.note)}</p>` : '<p class="copy" dir="auto"></p>'}
+        ${light?.card
+          ? `<p dir="auto">${esc(light.card.message)}</p><a href="/towers/#light=${esc(light.payload)}">Open this light →</a><details><summary>Signed program note</summary><p class="copy" dir="auto">${esc(show.note)}</p></details>`
+          : `<p class="copy" dir="auto">${esc(show.note)}</p>`}
         ${slotHtml}
         ${sourceHtml}
       </div>
@@ -315,6 +319,7 @@ function renderStationHtml(station: ReturnType<typeof hydrateStoredPacket>, orig
         <p class="copy small">Save the signed file and open it in Sparrow on another device. A station can leave PointCast and keep the exact same key and history.</p>
         <div class="actions">
           <a href="/sparrow/stations/" class="button">My stations</a>
+          <a href="/towers/#station=${code}" class="button">Visit this tower →</a>
           <a class="small" href="${basePath}station.json" download="${code}.station.json">Save signed file ↓</a>
         </div>
       </div>

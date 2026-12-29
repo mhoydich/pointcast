@@ -6,6 +6,7 @@ import {
   GUIDE_URL, MAX_SHOWS, SOURCES, appendShow, encodePacket, parseGuide,
   readStation, renderOfflineEdition, signPublishProof, studioKey,
 } from "./studio-core.js";
+import { PREFIX, describe, readAnnouncement, stationDraft, stationLight } from "../towers/model.js";
 import { tezosAddress } from "../chain/sdk/pointcast-chain.js";
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +40,7 @@ let codeCheckSeq = 0;
 let codeCheckTimer = null;
 let codeState = { code: "", status: "idle", owner: null };
 let verifierPromise = null;
+let towerHandoff = false;
 
 function openStudioDb() {
   return new Promise((resolve, reject) => {
@@ -225,6 +227,27 @@ function renderReview() {
   set("review-source", src.url ? `${src.name} (${src.url})` : `${src.name} (standalone note)`);
   set("review-title", title || "Untitled show");
   set("review-note", note || "(no note)");
+  const light = readAnnouncement({ source: srcKey, title, note, slot });
+  show("tower-review", !!light);
+  show("tower-advice", !!light || towerHandoff);
+  if (light) {
+    set("tower-preview", light.reset ? "Return to your station’s standard light." : describe(light.card));
+    show("see-design", !light.reset);
+    if (light.card) $("see-design").href = PREFIX + light.payload;
+  }
+  // Never silently convert a changed handoff into a public encoded note.
+  const editedLight = towerHandoff && !light;
+  set("tower-advice", editedLight
+    ? "The design changed. Return to the workshop or choose a regular show below."
+    : "Keep the title, source and note intact to set this light. Review the decoded design above.");
+  if (editedLight) {
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "text-btn";
+    cancel.textContent = "Write a regular show";
+    cancel.onclick = regularShow;
+    $("tower-advice").append(" ", cancel);
+  }
   set("review-slot", slot ? slotTime(slot) : "None");
   show("review-slot-row", !!slot);
   show("clear-slot", !!slot);
@@ -252,7 +275,7 @@ function renderReview() {
   const codeValid = /^[A-Z0-9]{1,16}$/.test(code);
 
   const btn = $("sign");
-  btn.disabled = busy || !codeValid || !title || sameAsLast || atLimit || blockedHostedCode;
+  btn.disabled = busy || editedLight || !codeValid || !title || sameAsLast || atLimit || blockedHostedCode;
   if (atLimit) {
     btn.textContent = "64-show archive full";
   } else if (sameAsLast) {
@@ -321,6 +344,8 @@ function renderOwn() {
 
   const isSynced = hostedMeta && hostedMeta.code === s.code && hostedMeta.tip_hash === s.tip_hash;
   const liveUrl = `${location.origin}/s/${s.code}/`;
+  $("open-tower").href = "/towers/#station=" + s.code;
+  show("standard-light", !!stationLight(s.shows)?.card);
   show("live-links", Boolean(hostedMeta && hostedMeta.code === s.code));
   if (hostedMeta && hostedMeta.code === s.code) {
     $("open-live").href = `/s/${s.code}/`;
@@ -351,7 +376,8 @@ function renderOwn() {
       const p = document.createElement("p");
       p.className = "copy";
       p.dir = "auto";
-      p.textContent = item.note;
+      const design = readAnnouncement(item);
+      p.textContent = design?.card ? describe(design.card) : item.note;
       article.append(p);
     }
     if (item.slot) {
@@ -676,6 +702,7 @@ $("compose").addEventListener("submit", async (event) => {
     }
 
     own = { packet: result.packet, text: result.text, station: result.station };
+    towerHandoff = false;
     record = key.record;
     $("title").value = title;
     $("note").value = note;
@@ -841,6 +868,41 @@ function consumeSelectedClip() {
   } catch { /* ignore malformed handoff */ }
 }
 
+function regularShow() {
+  if (busy) return;
+  towerHandoff = false;
+  slot = null;
+  $("compose").elements.source.value = "bulletin";
+  $("title").value = DRAFT_TITLES.bulletin;
+  $("note").value = "";
+  updateGuideUi();
+  renderReview();
+  $("title").focus();
+}
+$("leave-tower").onclick = regularShow;
+$("standard-light").onclick = () => {
+  if (!busy && own) prepareLight("default");
+};
+
+function prepareLight(payload) {
+  try {
+    const draft = stationDraft(payload);
+    if (payload === "default" && !own) throw Error("Choose a station before restoring its light.");
+    towerHandoff = true;
+    slot = null;
+    if (!own) $("code").value = "";
+    $("compose").elements.source.value = draft.source;
+    $("title").value = draft.title;
+    $("note").value = draft.note;
+    $("also-ping").checked = false;
+    updateGuideUi();
+    renderReview();
+    feedback("Review this design before signing. Nothing has been sent.");
+  } catch (err) {
+    feedback("Could not prepare that light. " + errorText(err), true);
+  }
+}
+
 function applyClaimHash() {
   const match = /^#claim=([A-Za-z0-9]{1,16})$/.exec(location.hash || "");
   if (match && !own) {
@@ -891,7 +953,10 @@ async function boot() {
   }
 
   applyClaimHash();
-  consumeSelectedClip();
+  if (location.hash.startsWith("#tower=")) {
+    prepareLight(location.hash.slice(7));
+    history.replaceState(null, "", location.pathname + location.search);
+  } else consumeSelectedClip();
   $("controls").disabled = false;
   updateGuideUi();
   renderOwn();

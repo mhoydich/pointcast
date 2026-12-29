@@ -3,6 +3,8 @@ import {
   receive, receiveHosted, reopen, save, subscribe,
 } from "./library.js";
 
+import { PREFIX, readAnnouncement } from "../towers/model.js";
+
 const id = name => document.getElementById(name);
 const file = id("file"), reader = id("reader"), list = id("stations");
 const accept = id("accept"), remove = id("remove"), download = id("download");
@@ -55,9 +57,16 @@ function display(copy) {
     const time = node("time", "№ " + (i + 1) + " · " + date.toLocaleString());
     time.dateTime = date.toISOString();
     const title = node("h3", show.title);
-    const note = node("p", show.note, "copy");
+    const tower = readAnnouncement(show);
+    const note = node("p", tower?.card ? tower.card.message : show.note, "copy");
     title.dir = note.dir = "auto";
     article.append(time, title, note);
+    if (tower?.card) {
+      const postcard = node("a", "Open this light →");
+      postcard.href = PREFIX + tower.payload;
+      postcard.rel = "noreferrer";
+      article.append(postcard);
+    }
     if (show.slot) article.append(node("p", "Scheduled for " + new Date(show.slot.start).toLocaleString() +
       " – " + new Date(show.slot.end).toLocaleString(), "small"));
     if (station.sourceURLs[i]) {

@@ -30,6 +30,7 @@ import {
   agentValueLoops,
 } from '../lib/agent-value';
 import contracts from '../data/contracts.json';
+import { contractPause } from '../lib/contract-pause.mjs';
 import { RESIDENTS, RESIDENTS_CONTRACT } from '../data/residents';
 import { POINTCAST_AGENT_KIT } from '../lib/pointcast-agent-kit';
 import {
@@ -67,7 +68,7 @@ function buildContractRegistry() {
         standard: value.standard || null,
         entrypoint: value.mintEntrypoint || value.claimEntrypoint || value.attestEntrypoint || null,
         status: statusText || (address ? 'live' : 'not-originated'),
-        paused: statusText ? /paused/i.test(statusText) : null,
+        ...contractPause(address),
         tzkt: address ? `https://tzkt.io/${address}` : null,
         source: value._notes?.contract || null,
       }];
@@ -1286,7 +1287,7 @@ export const GET: APIRoute = async () => {
         address: kennelClub || null,
         standard: 'FA2 / TZIP-21',
         status: kennelClub ? String((contracts as any).kennel_club?.status || 'live') : 'pending',
-        paused: kennelClub ? /paused/i.test(String((contracts as any).kennel_club?.status || '')) : null,
+        ...contractPause(kennelClub),
         priceMutez: 1_000_000,
         edition: 'open',
         tokenIdConvention: 'day - 1 in America/Los_Angeles',
@@ -1329,6 +1330,7 @@ export const GET: APIRoute = async () => {
         chain: 'tezos',
         network: 'mainnet',
         address: marketplace || null,
+        ...contractPause(marketplace),
         status: marketplace ? 'live' : 'planned',
       },
       postcards: {
