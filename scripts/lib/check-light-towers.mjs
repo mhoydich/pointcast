@@ -304,9 +304,12 @@ export async function checkLightTowers({openProfile,base,checkOverflow}) {
   await q.click('.west');
   await q.locator('#walk').waitFor();
   assert.equal(await q.locator('#street img').count(),0);
+  await q.locator('#art-credit button').waitFor();
   await q.fill('#address','turf/1782');
   await q.emulateMedia({reducedMotion:'no-preference'});
-  await q.locator('#street img').first().waitFor({state:'attached'});
+  // This second profile blocks third-party art. Watch the motion control
+  // disappear instead of racing the unavailable image's fallback text.
+  await q.locator('#art-credit button').waitFor({state:'detached'});
   assert.equal(await q.inputValue('#address'),'turf/1782');
   await q.click('#walk a[href="#harbor"]');
 
