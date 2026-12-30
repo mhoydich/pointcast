@@ -668,6 +668,14 @@ const answer: PagesFunction<Env> = async (context) => {
         .on('[style]', {
           element(el) { el.removeAttribute('style'); },
         });
+      // Drop the dock, the ad rail and the live strips that repeat around every page's own words.
+      // The home page keeps them: there they are part of the page.
+      if (url.pathname !== '/') {
+        rewriter.on(
+          'aside[data-dock], aside.open-ad-rail, aside[data-loom-margin], section[data-town-line], #pc-first-see, .cursor-room, #pc-freshness',
+          { element(el) { el.remove(); } },
+        );
+      }
 
       const transformed = rewriter.transform(response);
       // Clone headers so we can add the X-Agent-Mode signal.

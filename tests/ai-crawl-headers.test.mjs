@@ -26,16 +26,24 @@ test('the AI reader preserves route headers, private caching directives and JSON
   const previous = globalThis.HTMLRewriter;
   t.after(async () => { globalThis.HTMLRewriter = previous; await server.close(); });
   let scripts;
+  let selectors = [];
   globalThis.HTMLRewriter = class {
-    on(selector, handler) { if (selector === 'script') scripts = handler; return this; }
+    on(selector, handler) {
+      selectors.push(selector);
+      if (selector === 'script') scripts = handler;
+      return this;
+    }
     transform(response) { return response; }
   };
   const { onRequest } = await server.ssrLoadModule('/functions/_middleware.ts');
-  const visit = async (path, headers = {}, ua = 'OAI-SearchBot') => onRequest({
-    request: new Request('https://pointcast.xyz' + path, { headers: {accept: 'text/html', 'user-agent': ua} }),
-    env:{}, waitUntil:()=>{},
-    next: async () => new Response('<html></html>', {headers: {'content-type':'text/html', ...headers}}),
-  });
+  const visit = async (path, headers = {}, ua = 'OAI-SearchBot') => {
+    selectors = [];
+    return onRequest({
+      request: new Request('https://pointcast.xyz' + path, { headers: {accept: 'text/html', 'user-agent': ua} }),
+      env:{}, waitUntil:()=>{},
+      next: async () => new Response('<html></html>', {headers: {'content-type':'text/html', ...headers}}),
+    });
+  };
   for (const path of ['/me/', '/messages/', '/desk/']) {
     const result = await visit(path);
     assert.equal(result.headers.get('x-robots-tag'), 'noindex');
@@ -53,6 +61,15 @@ test('the AI reader preserves route headers, private caching directives and JSON
   const publicPage = await visit('/meditate/');
   assert.equal(publicPage.headers.get('x-robots-tag'), 'index, follow');
   assert.match(publicPage.headers.get('x-agent-mode'), /stripped/);
+  assert.ok(
+    selectors.some((s) => s.includes('aside[data-dock]') && s.includes('aside.open-ad-rail') && s.includes('aside[data-loom-margin]') && s.includes('section[data-town-line]')),
+    'interior pages drop repeating chrome strips in AI reading mode',
+  );
+  await visit('/');
+  assert.ok(
+    !selectors.some((s) => s.includes('aside[data-dock]')),
+    'the home page keeps its own strips in AI reading mode',
+  );
   assert.equal((await visit('/pray/', {}, 'Googlebot')).headers.get('x-agent-mode'), null);
   for (const [type, expected] of [['application/ld+json',false],['module',true],[null,true]]) {
     let removed = false;
