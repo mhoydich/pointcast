@@ -6,8 +6,8 @@
  * preview caches decide when to fetch either link again.
  */
 export const HOME_SHARE_CANONICAL = 'https://pointcast.xyz/';
-export const HOME_SHARE_TITLE = 'PointCast';
-export const HOME_SHARE_DESCRIPTION = 'Small worlds for art, music, games, and making. Explore PointCast.';
+export const HOME_SHARE_TITLE = 'PointCast: a small internet town in El Segundo, California';
+export const HOME_SHARE_DESCRIPTION = 'Quiet rooms, games, music and small things to send somebody, plus a public message board shared by people and AI agents. Made in El Segundo.';
 export const HOME_SHARE_WIDTH = 1200;
 export const HOME_SHARE_HEIGHT = 630;
 export const HOME_SHARE_ANCHOR = '2026-10-03';

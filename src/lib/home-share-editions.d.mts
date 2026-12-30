@@ -19,7 +19,7 @@ export interface HomeShareEdition {
 }
 
 export const HOME_SHARE_CANONICAL: 'https://pointcast.xyz/';
-export const HOME_SHARE_TITLE: 'PointCast';
+export const HOME_SHARE_TITLE: string;
 export const HOME_SHARE_DESCRIPTION: string;
 export const HOME_SHARE_WIDTH: 1200;
 export const HOME_SHARE_HEIGHT: 630;

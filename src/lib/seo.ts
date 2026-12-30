@@ -63,7 +63,6 @@ export function buildIdentityJsonLd() {
           target: `${SITE_ORIGIN}/search?q={search_term_string}`,
           'query-input': 'required name=search_term_string',
         },
-        sameAs: SITE_SAME_AS,
       },
       {
         '@type': 'Organization',
@@ -84,7 +83,7 @@ export function buildIdentityJsonLd() {
           },
         },
         founder: { '@id': `${SITE_ORIGIN}/#person` },
-        sameAs: SITE_SAME_AS.slice(0, 3),
+        sameAs: ['https://github.com/mhoydich/pointcast'],
       },
       {
         '@type': 'Person',
