@@ -33,3 +33,25 @@ test('search preserves query/filter URLs, safely renders text, and opens additio
     Object.assign(globalThis,globals);
   }
 });
+
+test('search merges external /search-index.json rows when data-extra-src is set', async () => {
+  const inlineRows = [{ kind:'PROJECT', id:'/el-segundo', url:'/el-segundo', label:'PROJECT', labelBg:'#fff', labelFg:'#000', type:'EXPLORE', title:'El Segundo', dek:'City guide', timestamp:'2026-10-19', haystack:'city guide' }];
+  const extraRows = [{ kind:'BLOCK', id:'0787', url:'/b/0787', label:'CH.FD', labelBg:'#fff', labelFg:'#000', type:'READ', title:'The earliest sunset already happened', dek:'Winter dates', timestamp:'2026-12-07', haystack:'winter solstice' }];
+  const dom = new JSDOM(`<form id="search-form"><input id="q"/><button type="button" data-kind="ALL">All</button><button type="button" data-kind="BLOCK">Blocks</button><span id="count"></span></form><section id="results"></section><button id="search-more" hidden>More</button><script id="pointcast-search-index" type="application/json" data-extra-src="/search-index.json"></script>`, { url:'https://pointcast.xyz/search?q=solstice&kind=BLOCK' });
+  const globals = { window:globalThis.window, document:globalThis.document, history:globalThis.history, AbortController:globalThis.AbortController, fetch:globalThis.fetch };
+  Object.assign(globalThis, {
+    window: dom.window, document: dom.window.document, history: dom.window.history, AbortController: dom.window.AbortController,
+    fetch: async (url) => ({ ok: url === '/search-index.json', json: async () => extraRows }),
+  });
+  try {
+    document.getElementById('pointcast-search-index').textContent = JSON.stringify(inlineRows);
+    await import('../src/scripts/pointcast-search.mjs?extra-test');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(document.querySelectorAll('.hit').length, 1);
+    assert.equal(document.querySelector('.hit__title').textContent, 'The earliest sunset already happened');
+    assert.match(document.getElementById('count').textContent, /1 matches · showing 1/);
+  } finally {
+    dom.window.close();
+    Object.assign(globalThis, globals);
+  }
+});

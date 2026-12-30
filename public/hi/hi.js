@@ -1,7 +1,8 @@
 (()=>{
 'use strict'
+if(location.pathname.startsWith('/es/')&&location.hash=='#en'){location.replace('/hi/#en');return}
 let $=s=>document.querySelector(s),q=$('#q'),w=$('#ways'),b=$('#picks'),n=$('#notice'),m=$('#mix'),l=$('#lang'),h=$('#shelf'),
-all=[...h.querySelectorAll('li')],es=location.hash=='#es'||/^es/.test(navigator.language),key='',bag=[],d=new Date,
+all=[...h.querySelectorAll('li')],spanishPage=location.pathname.startsWith('/es/'),es=spanishPage||(location.hash!='#en'&&(location.hash=='#es'||/^es/.test(navigator.language))),key='',bag=[],d=new Date,
 id=a=>a.firstElementChild.getAttribute('href').replace(/^(\/es)?\//,'').slice(0,-1).replace('/','-'),
 by=s=>all.find(a=>id(a)==s),
 one=by(d.getMonth()==11&&d.getDate()>25||!d.getMonth()&&d.getDate()<4?'fireworks':'dream')||all[0],
@@ -158,7 +159,7 @@ q.placeholder=es?'papá cumple 70 · o «gato»':'dad’s 70 · or try “cat”
 ;[...w.children].forEach((a,i)=>a.textContent=(es?'cumpleaños|gracias|un abrazo|suerte|bravo|jugar':'birthday|thank you|a hug|good luck|well done|let’s play').split('|')[i])
 show()
 }
-l.onclick=()=>{es=!es;set()}
+l.onclick=()=>{if(spanishPage){location.href='/hi/#en';return}es=!es;set()}
 w.onclick=e=>{
 let k=e.target.value
 if(k){q.value='';key=k==key?'':k;show()}

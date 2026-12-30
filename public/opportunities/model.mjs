@@ -5,6 +5,8 @@ export const kinds = ['all','paid-role','role','internship','trainee','learning-
 export const projects = ['all','halation','listening','tag','social-systems','field-editorial','communications-lab','coffee','bread','grok-imagine','internship-editions','guides','light-works','internship-lab','radio','civil-service'];
 export const editionIds = ['el-segundo-25mi','new-york-city-25mi','silicon-valley-25mi','built-world-southern-california','hollywood-creative'];
 export const editionRoutes = {'el-segundo-25mi':'/jobs/internships/el-segundo/','new-york-city-25mi':'/jobs/internships/new-york-city/','silicon-valley-25mi':'/jobs/internships/silicon-valley/','built-world-southern-california':'/jobs/internships/built-world-southern-california/','hollywood-creative':'/jobs/internships/hollywood-creative/'};
+// "El Segundo, CA" is a place. The page is a list of internships there.
+export const editionName = (edition) => `${edition.title.replace(/, CA$/,'')} internships`;
 export const listingStates = ['all','active-listing','program-reference','availability-unknown'];
 export function readState(search,{edition}={}) {
  const p = new URLSearchParams(search);

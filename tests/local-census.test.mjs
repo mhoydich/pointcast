@@ -2,7 +2,7 @@
 // and the map helpers behave.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const at = (p) => new URL(`../public/${p}`, import.meta.url);
 const json = (p) => JSON.parse(readFileSync(at(p), 'utf8'));
@@ -105,4 +105,14 @@ test('the brief names the grades and the ping version the files use', () => {
   const brief = readFileSync(at('ping-kit/brief.md'), 'utf8');
   assert.match(brief, /"ping": "0\.1"/);
   for (const g of Object.keys(lc.GRADES)) assert.match(brief, new RegExp(`${g}: `), `grade ${g}`);
+});
+
+test('every census page has its figures in the HTML, before any script runs', () => {
+  const towns = readdirSync(at('local-census/'), { withFileTypes: true }).filter((entry) => entry.isDirectory() && existsSync(at(`local-census/${entry.name}/index.html`)));
+  assert.equal(towns.length, 11);
+  for (const id of ['', ...towns.map((entry) => `${entry.name}/`)]) {
+    const words = readFileSync(at(`local-census/${id}index.html`), 'utf8').match(/<main id="lc-root">([\s\S]*?)<\/main>/)[1];
+    assert.match(words, /<h1>[^<]+<\/h1>/, id);
+    assert.ok(words.replace(/<[^>]+>/g, ' ').split(/\s+/).length > 200, `${id || 'the index'}: run scripts/local-census/prerender.mjs`);
+  }
 });

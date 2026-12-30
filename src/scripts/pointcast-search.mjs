@@ -6,6 +6,8 @@ function mountSearch() {
   if (!form || !source || form.dataset.ready) return;
   form.dataset.ready = 'true';
   const index = JSON.parse(source.textContent || '[]');
+  const extraSrc = source.dataset.extraSrc || '';
+  let loadingExtra = Boolean(extraSrc);
   const input = document.getElementById('q');
   const count = document.getElementById('count');
   const results = document.getElementById('results');
@@ -23,7 +25,9 @@ function mountSearch() {
   const show = () => {
     results.replaceChildren();
     const visible = hits.slice(0, limit);
-    count.textContent = `${hits.length} matches · showing ${visible.length}`;
+    count.textContent = loadingExtra
+      ? `${hits.length} matches · loading blocks, polls and products…`
+      : `${hits.length} matches · showing ${visible.length}`;
     if (!hits.length) {
       const empty = document.createElement('p');
       empty.className = 'empty';
@@ -49,9 +53,9 @@ function mountSearch() {
     }
     more.hidden = hits.length <= limit;
   };
-  const run = (save = true) => {
+  const run = (save = true, resetLimit = true) => {
     hits = searchRows(index, input.value, kind);
-    limit = 60;
+    if (resetLimit) limit = 60;
     filters.forEach(button => {
       const active = button.dataset.kind === kind;
       button.classList.toggle('kind-filter--active', active);
@@ -88,6 +92,18 @@ function mountSearch() {
   more.addEventListener('click', () => { limit += 60; show(); }, options);
   document.addEventListener('astro:before-swap', () => controller.abort(), { once:true, signal:controller.signal });
   restore();
+  if (extraSrc && typeof fetch === 'function') {
+    fetch(extraSrc, { signal: controller.signal })
+      .then(res => (res.ok ? res.json() : []))
+      .then(rows => {
+        if (Array.isArray(rows) && rows.length) index.push(...rows);
+      })
+      .catch(() => {})
+      .finally(() => {
+        loadingExtra = false;
+        if (!controller.signal.aborted) run(false, false);
+      });
+  }
 }
 mountSearch();
 document.addEventListener('astro:page-load', mountSearch);

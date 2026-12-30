@@ -69,11 +69,11 @@ function shell({ lang, path, title, desc, alt, ld, body, cls }) {
 <link rel="stylesheet" href="/say/say.css">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <body class="${cls}" data-copy="${esc(W.copy)}" data-copied="${esc(W.copied)}" data-send="${esc(W.send)}" data-unnamed="${esc(W.unnamed)}" data-byhand="${esc(W.byhand)}">
-<header><a id="home" href="${path ? base(lang) : `/hi/${lang === 'es' ? '#es' : ''}`}">${path ? W.say : 'pointcast'}</a><a id="other" href="${base(other)}${path}" lang="${other}" hreflang="${other}">${W.other}</a></header>
+<header><a id="home" href="${path ? base(lang) : lang === 'es' ? '/es/hi/' : '/hi/'}">${path ? W.say : 'pointcast'}</a><a id="other" href="${base(other)}${path}" lang="${other}" hreflang="${other}">${W.other}</a></header>
 <main>
 ${body}
 </main>
-<footer><p>${W.foot}</p><p><a href="/hi/${lang === 'es' ? '#es' : ''}">${lang === 'es' ? 'regalos para mandar por mensaje' : 'things to send'}</a> · <a href="/">pointcast</a></p></footer>
+<footer><p>${W.foot}</p><p><a href="${lang === 'es' ? '/es/hi/' : '/hi/'}">${lang === 'es' ? 'regalos para mandar por mensaje' : 'things to send'}</a> · <a href="/">pointcast</a></p></footer>
 <p id="told" role="status" aria-atomic="true"></p>
 <script src="/say/say.js"></script>
 </html>

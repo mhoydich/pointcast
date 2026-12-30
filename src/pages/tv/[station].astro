@@ -1,14 +1,18 @@
 ---
 import { STATIONS } from '../../lib/local';
+import type { Station } from '../../lib/local';
 
 export async function getStaticPaths() {
   return STATIONS.map((station) => ({
     params: { station: station.slug },
+    props: { station },
   }));
 }
 
-const station = Astro.params.station ?? '';
-const target = `/tv?station=${encodeURIComponent(station)}`;
+const { station } = Astro.props as { station: Station };
+const slug = station?.slug ?? Astro.params.station ?? '';
+const name = station?.name ?? slug;
+const target = `/tv?station=${encodeURIComponent(slug)}`;
 ---
 
 <!doctype html>
@@ -17,9 +21,11 @@ const target = `/tv?station=${encodeURIComponent(station)}`;
   <meta charset="utf-8" />
   <meta http-equiv="refresh" content={`0;url=${target}`} />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PointCast · TV Station</title>
+  <meta name="robots" content="noindex" />
+  <title>{name} · PointCast TV</title>
 </head>
 <body>
+  <p><a href={target}>Watch {name} on PointCast TV</a></p>
   <script is:inline define:vars={{ target }}>
     window.location.replace(target);
   </script>
