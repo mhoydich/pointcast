@@ -27,3 +27,15 @@ test('a .tez name turns into an address', () => {
   // Asked for one field, TzKT answers with a list of just that field: [{ address: "tz1…" }], not [{ address: { address } }].
   assert.match(read('collections/collections.js'), /select=address`\)\)\[0\]\?\.address;/);
 });
+test('somebody else\'s pictures come from the artist\'s files, not from a server that turns us away', () => {
+  const js = read('collections/collections.js');
+  assert.ok(!js.includes('assets.objkt.media'), 'objkt answers 403 when another site asks for its pictures');
+  assert.ok(!/no-referrer/i.test(js), 'and hiding who is asking is not the way in');
+  const file = new Function(js.match(/const CIRCLE = .*\n/)[0] + js.match(/const OPEN = .*\n/)[0] + js.match(/const file = .*\n/)[0] + 'return file;')();
+  assert.equal(file('ipfs://QmVov6ZnvfjzQouJdfiehwE4WNQT64wgBMhfmmavQmUn3M'), 'https://ipfs.filebase.io/ipfs/QmVov6ZnvfjzQouJdfiehwE4WNQT64wgBMhfmmavQmUn3M');
+  assert.equal(file('ipfs://ipfs/QmVov6ZnvfjzQouJdfiehwE4WNQT64wgBMhfmmavQmUn3M/a.png'), 'https://ipfs.filebase.io/ipfs/QmVov6ZnvfjzQouJdfiehwE4WNQT64wgBMhfmmavQmUn3M/a.png');
+  assert.equal(file('ipfs://QmNrhZHUaEqxhyLfqoq1mtHSipkWHeT31LNHb1QEbDHgnc'), '', 'the plain circle says less than the name does');
+  const gift = 'https://cdn.jsdelivr.net/gh/mhoydich/pointcast@89a4ff18556b8c6ae682b2b539753a0e4e586106/public/office-noun/nouns-wave/a017.png';
+  assert.equal(file(gift), gift, 'the pieces the office gives away');
+  for (const no of ['', null, undefined, 'https://example.com/a.png', 'javascript:alert(1)', 'ipfs://"onerror=']) assert.equal(file(no), '', String(no));
+});
