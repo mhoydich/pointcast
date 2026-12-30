@@ -1247,6 +1247,10 @@ export const GET: APIRoute = async () => {
     (data.pairsWithMood ?? []).forEach((mood) => moods.add(mood));
   });
 
+  // Only moods some product is paired with: the other pages have nothing on them yet and say noindex.
+  const paired = new Set(products.flatMap(({ data }) => data.pairsWithMood ?? []));
+  for (const mood of moods) if (!paired.has(mood)) moods.delete(mood);
+
   const dynamicUrls: SitemapEntry[] = [
     ...GAME_LIBRARY.map(game => [`https://pointcast.xyz${gameLanding(game)}`, 'weekly', '0.85'] as SitemapEntry),
     ...products.map(({ data }) => [

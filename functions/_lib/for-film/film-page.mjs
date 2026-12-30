@@ -30,7 +30,7 @@ const near = (id) => { const at = FILMS.findIndex((f) => f[0] === id), n = FILMS
 export function filmPage(slug) {
   const found = filmAt(slug); if (!found) return null;
   const { film, lang } = found, ui = lang === 'es' ? 'es' : 'en', t = T[ui], words = film[ui], does = film[`${ui}Does`], file = `/films/${film.id}-${lang}.mp4`, still = `/films/${film.id}-${lang}.webp`, h = film.tall ? 1280 : 900, path = pathOf(film.id, lang);
-  const other = lang === 'en' || lang === 'es' ? '' : ` (${NAMES[lang]})`, title = `${words.replace(/\.$/, '')}${other} · ${t.more}`, about = `${does} ${t.about}`, name = `${film.id.replaceAll('-', ' ')}.mp4`;
+  const other = lang === 'en' || lang === 'es' ? '' : ` (${NAMES[lang]})`, title = `${film.id === 'lunar-new-year' && ui === 'en' ? 'lunar new year: ' : ''}${words.replace(/\.$/, '')}${other} · ${t.more}`, about = `${does} ${t.about}`, name = `${film.id.replaceAll('-', ' ')}.mp4`;
   const meta = (key, value) => `<meta ${key.startsWith('og:') ? 'property' : 'name'}="${key}" content="${esc(value)}">`;
   const data = { '@context': 'https://schema.org', '@type': 'VideoObject', name: words, description: does, thumbnailUrl: SITE + still, contentUrl: SITE + file, uploadDate: '2026-12-27T10:00:00-08:00', duration: 'PT9S', inLanguage: lang };
   const langs = film.langs.filter((l) => l !== 'all' && l !== lang);
@@ -43,7 +43,7 @@ ${meta('description', about)}
 ${meta('theme-color', '#e7dfd0')}
 ${meta('referrer', 'no-referrer')}
 <link rel="canonical" href="${SITE}${path}">
-${film.langs.includes('es') ? `<link rel="alternate" hreflang="en" href="${SITE}${pathOf(film.id)}"><link rel="alternate" hreflang="es" href="${SITE}${pathOf(film.id, 'es')}">` : ''}
+${film.langs.includes('es') && (lang === 'en' || lang === 'es') ? `<link rel="alternate" hreflang="en" href="${SITE}${pathOf(film.id)}"><link rel="alternate" hreflang="es" href="${SITE}${pathOf(film.id, 'es')}">` : ''}
 ${meta('og:type', 'video.other')}${meta('og:site_name', 'PointCast')}${meta('og:title', words)}${meta('og:description', does)}${meta('og:url', SITE + path)}
 ${meta('og:image', SITE + still)}${meta('og:image:width', '540')}${meta('og:image:height', film.tall ? '960' : '675')}${meta('og:image:alt', `${words} ${does}`)}
 ${meta('og:video', SITE + file)}${meta('og:video:secure_url', SITE + file)}${meta('og:video:type', 'video/mp4')}${meta('og:video:width', '720')}${meta('og:video:height', String(h))}
