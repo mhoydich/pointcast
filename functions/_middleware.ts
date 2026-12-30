@@ -163,7 +163,24 @@ function injectUnfurlCards(response: Response, pathname: string, search = ''): R
   return new Response(transformed.body, { status: transformed.status, statusText: transformed.statusText, headers });
 }
 
+/** The build address answers with the same files as pointcast.xyz. A search engine should list only the real ones. */
+const BUILD_HOST = 'pointcast.pages.dev';
+
+/** The same answer with a note that keeps this copy of it out of search results. */
+function keepOutOfSearch(response: Response): Response {
+  // A redirect already names the real address, and a WebSocket upgrade can't be copied.
+  if (response.status === 101 || (response.headers.has('Location') && response.status >= 300 && response.status < 400)) return response;
+  const copy = new Response(response.body, response);
+  copy.headers.set('X-Robots-Tag', 'noindex');
+  return copy;
+}
+
 export const onRequest: PagesFunction<Env> = async (context) => {
+  const response = await answer(context);
+  return new URL(context.request.url).hostname === BUILD_HOST ? keepOutOfSearch(response) : response;
+};
+
+const answer: PagesFunction<Env> = async (context) => {
   const { request, env, next, waitUntil } = context;
 
   // Only process HTML GETs — skip API calls, static assets, preflights.
@@ -186,9 +203,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // pointcast.pages.dev is this same site at its build address. On December 27,
   // 2026 search engines were listing that copy, with pages from the spring, and
   // not pointcast.xyz. Pages go to the real address. Files, feeds and /api stay
-  // where they are for anything that still asks for them there, and previews
-  // (<hash>.pointcast.pages.dev) are left alone.
-  if (url.hostname === 'pointcast.pages.dev' && (isGet || request.method === 'HEAD') && !looksLikeAsset && !isApiRoute) {
+  // where they are for anything that still asks for them there, with a noindex
+  // header (keepOutOfSearch above): on December 30 the old copies of data files
+  // still filled the results. Previews (<hash>.pointcast.pages.dev) are left alone.
+  if (url.hostname === BUILD_HOST && (isGet || request.method === 'HEAD') && !looksLikeAsset && !isApiRoute) {
     return Response.redirect(new URL(url.pathname + url.search, 'https://pointcast.xyz').toString(), 301);
   }
 
