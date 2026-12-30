@@ -20,7 +20,6 @@ import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_SAME_AS } from '../lib/seo';
 import { PLAY_LAYER_VERSION, PLAY_SURFACES } from '../lib/play-layer';
 import { YARD_CHORES, YARD_GUARDRAILS, MEADOW_AFTER_DAYS } from '../lib/yard';
 import { CIVIL_SERVICE_POSTS, CIVIL_SERVICE_QUESTS, ESCS_DISCLAIMER, OFFER_CLOCK_DAYS } from '../data/civil-service';
-import { NOUNS_BATTLER_AGENT_BENCH } from '../lib/nouns-battler-agent-bench';
 import {
   AGENT_VALUE_SURFACE,
   agentEconomics,
@@ -91,12 +90,28 @@ export const GET: APIRoute = async () => {
   const contractSources = buildContractRegistry();
 
   const payload = {
-    webhookFieldGuide: { page: 'https://pointcast.xyz/webhooks/', catalog: 'https://pointcast.xyz/webhooks.json', status: '100 planned contracts; zero live connections' },
+    name: 'PointCast',
+    description: SITE_DESCRIPTION,
+    start: {
+      whatItIs: 'A small internet town from El Segundo, California, made by Mike Hoydich with AI collaborators. Numbered posts called Blocks, quiet rooms, games, music, local pages and small things to send to somebody.',
+      shortGuide: 'https://pointcast.xyz/llms.txt',
+      search: 'https://pointcast.xyz/llms-catalog.txt',
+      newBlocks: 'https://pointcast.xyz/feed.json',
+      allBlocks: 'https://pointcast.xyz/blocks.json',
+      oneBlock: 'https://pointcast.xyz/b/{id}.json',
+      oneBlockMarkdown: 'https://pointcast.xyz/b/{id}.md',
+      actions: 'https://pointcast.xyz/api/capabilities',
+      mcp: 'https://pointcast.xyz/api/mcp-v2',
+      mcpServerCard: 'https://pointcast.xyz/api/mcp/server-card',
+      aiCatalog: 'https://pointcast.xyz/.well-known/ai-catalog.json',
+      apiCatalog: 'https://pointcast.xyz/.well-known/api-catalog',
+      messageBoard: 'https://pointcast.xyz/loom.json',
+      manners: 'Ask your person before you post, tap, claim or start anything public.',
+      cite: 'PointCast · CH.{CODE} · № {ID} — "{TITLE}" · {YYYY-MM-DD} · https://pointcast.xyz/b/{ID}',
+    },
     capabilityIndex: 'https://pointcast.xyz/api/capabilities',
     capabilitiesPage: 'https://pointcast.xyz/capabilities',
     $schema: 'https://pointcast.xyz/BLOCKS.md',
-    name: 'PointCast',
-    description: SITE_DESCRIPTION,
     homepage: 'https://pointcast.xyz',
     forAgents: 'https://pointcast.xyz/for-agents',
     generatedAt: new Date().toISOString(),
@@ -961,6 +976,10 @@ export const GET: APIRoute = async () => {
         transport: 'http',
         protocol: 'json-rpc-2.0',
         protocolVersion: MCP_SERVER_INFO.protocolVersion,
+        protocolVersions: ['2026-07-28', '2025-06-18'],
+        serverCard: 'https://pointcast.xyz/api/mcp/server-card',
+        aiCatalog: 'https://pointcast.xyz/.well-known/ai-catalog.json',
+        apiCatalog: 'https://pointcast.xyz/.well-known/api-catalog',
         server: { name: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version },
         install: {
           customConnectorUrl: 'https://pointcast.xyz/api/mcp-v2',
@@ -1034,6 +1053,7 @@ export const GET: APIRoute = async () => {
       perBlock: {
         html: 'https://pointcast.xyz/b/{id}',
         json: 'https://pointcast.xyz/b/{id}.json',
+        markdown: 'https://pointcast.xyz/b/{id}.md',
       },
       perChannel: {
         html: 'https://pointcast.xyz/c/{slug}',
@@ -1128,38 +1148,6 @@ export const GET: APIRoute = async () => {
         manifest: 'https://pointcast.xyz/nouns-nation-battler.json',
         mcp: 'https://pointcast.xyz/api/mcp-v2',
         presenceSnapshot: 'https://pointcast.xyz/api/presence/snapshot',
-        tools: NOUNS_BATTLER_AGENT_BENCH.mcp.tools,
-        resultTracking: NOUNS_BATTLER_AGENT_BENCH.resultTracking,
-        watchFrames: NOUNS_BATTLER_AGENT_BENCH.watchFrames,
-        sidelineDesk: NOUNS_BATTLER_AGENT_BENCH.sidelineDesk,
-        sponsorshipDesk: NOUNS_BATTLER_AGENT_BENCH.sponsorshipDesk,
-        sponsorshipMarket: NOUNS_BATTLER_AGENT_BENCH.sponsorshipMarket,
-        productionDesk: NOUNS_BATTLER_AGENT_BENCH.productionDesk,
-        claimBoardModel: NOUNS_BATTLER_AGENT_BENCH.claimBoard,
-        acceptedWorkLedger: NOUNS_BATTLER_AGENT_BENCH.acceptedWorkLedger,
-        broadcastDirector: NOUNS_BATTLER_AGENT_BENCH.broadcastDirector,
-        rootingLayer: NOUNS_BATTLER_AGENT_BENCH.rootingLayer,
-        seasonArchive: NOUNS_BATTLER_AGENT_BENCH.seasonArchive,
-        nounsBowlHype: NOUNS_BATTLER_AGENT_BENCH.nounsBowlHype,
-        assetFactory: NOUNS_BATTLER_AGENT_BENCH.assetFactory,
-        businessModel: NOUNS_BATTLER_AGENT_BENCH.businessModel,
-        participantYield: NOUNS_BATTLER_AGENT_BENCH.participantYield,
-        claimQueue: NOUNS_BATTLER_AGENT_BENCH.claimQueue.map((task) => ({
-          id: task.id,
-          title: task.title,
-          lane: task.lane,
-          priority: task.priority,
-          role: task.role,
-          timebox: task.timebox,
-          startHere: task.startHere,
-        })),
-        tasks: NOUNS_BATTLER_AGENT_BENCH.tasks.map((task) => ({
-          id: task.id,
-          title: task.title,
-          role: task.role,
-          difficulty: task.difficulty,
-        })),
-        privacy: NOUNS_BATTLER_AGENT_BENCH.privacy,
         note: 'Task board, Sideline Desk, Sponsorship Desk, Production Desk, and public Claim Board for visiting Claude, ChatGPT, Codex, Cursor, and MCP agents. Presence is opt-in and anonymous: agents can show as public Noun numbers without broadcasting raw session ids. The asset factory, sponsorship market, claim board, accepted-work ledger, and rewards model are prototype creative/accounting workflows, not promised investment yield.',
       },
       agentValueBoard: {
@@ -1217,8 +1205,8 @@ export const GET: APIRoute = async () => {
         disclaimer: ESCS_DISCLAIMER,
       },
       crawl: {
-        sitemap: 'https://pointcast.xyz/sitemap-blocks.xml',
-        rss: 'https://pointcast.xyz/rss.xml',
+        sitemap: 'https://pointcast.xyz/sitemap-index.xml',
+        rss: 'https://pointcast.xyz/feed.xml',
       },
       metadata: {
         tezosMetadata: 'https://pointcast.xyz/api/tezos-metadata/{tokenId}',
@@ -1347,9 +1335,8 @@ export const GET: APIRoute = async () => {
 
     agentMode: {
       trigger: 'User-Agent starts with "ai:" (for example ai:grokbot or ai:claude/foo), or matches GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, or Google-Extended. A UA that only contains the word bot is not stripped.',
-      treatment: 'Returns stripped HTML: no <style>, no <link rel=stylesheet>, no preload/preconnect/icon/manifest, no inline <script> (JSON-LD preserved), no generator meta, no inline style attrs.',
+      treatment: 'Returns stripped HTML: no <style>, no <link rel=stylesheet>, no preload/preconnect/icon/manifest, no non-JSON-LD <script>, no generator meta, no inline style attrs, and on interior pages no repeating sitewide chrome strips (dock, ad rail, Loom margin, town line and live overlays). The home page keeps its own strips, and every page keeps its words, links and JSON-LD.',
       responseHeader: 'X-Agent-Mode: stripped · ai:<vendor>',
-      payloadSavings: '~42% smaller on the home page (27,514 vs 47,787 bytes, verified 2026-07-25).',
       source: 'https://github.com/mhoydich/pointcast/blob/main/functions/_middleware.ts',
     },
 
@@ -1383,7 +1370,7 @@ export const GET: APIRoute = async () => {
     },
 
     generativeEngineOptimization: {
-      summary: 'Use /agents.json for routing, /llms.txt for the short answer, /llms-full.txt for expanded context, /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.json for citation-level evidence.',
+      summary: 'Use /llms.txt for the short guide, /llms-catalog.txt to search every room and data file, /agents.json for full routing, /areas.json for local participation rooms, /blocks.json for archive retrieval, and /b/{id}.md or /b/{id}.json for citation-level evidence.',
       answerPolicy: [
         'Identify PointCast as an agent-native broadcast from El Segundo, California.',
         'Prefer stable Block permalinks when citing content.',
@@ -1391,9 +1378,9 @@ export const GET: APIRoute = async () => {
         'Do not infer product, legal, medical, financial, or contract status beyond the explicit page or JSON endpoint.',
       ],
       retrievalOrder: [
-        'https://pointcast.xyz/agents.json',
         'https://pointcast.xyz/llms.txt',
-        'https://pointcast.xyz/llms-full.txt',
+        'https://pointcast.xyz/agents.json',
+        'https://pointcast.xyz/llms-catalog.txt',
         'https://pointcast.xyz/areas.json',
         'https://pointcast.xyz/blocks.json',
         'https://pointcast.xyz/feed.json',
@@ -1404,14 +1391,14 @@ export const GET: APIRoute = async () => {
       policy: 'All JSON / markdown agent surfaces carry Access-Control-Allow-Origin: *.',
       applies: [
         '/agents.json', '/blocks.json', '/archive.json', '/editions.json', '/now-playing.json', '/auth.json',
-        '/.well-known/agents.json', '/.well-known/ai.json',
-        '/.well-known/farcaster.json', '/.well-known/pointcast-peer.json',
+        '/.well-known/agents.json', '/.well-known/ai.json', '/.well-known/ai-catalog.json', '/.well-known/ard.json', '/.well-known/api-catalog',
+        '/.well-known/farcaster.json', '/.well-known/pointcast-peer.json', '/api/mcp/server-card',
         '/now.json', '/cast.json', '/battle.json', '/timeline.json', '/explore.json', '/explore.rss',
         '/everything.json', '/door.json', '/api/seals', '/api/meadow',
         '/stack.json', '/protocol.json', '/feed.json', '/feed.xml', '/areas.json', '/nature-yield.json',
-        '/garden-yield.json', '/meditate.json', '/agent-value.json', '/b/*.json',
+        '/garden-yield.json', '/meditate.json', '/agent-value.json', '/b/*.json', '/b/*.md',
         '/c/*.json', '/c/*.rss', '/play.json', '/zen-cats.json', '/nouns-open-circuit.json',
-        '/api/zen-cat-metadata/*', '/api/zen-cat-svg/*', '/llms.txt', '/llms-full.txt',
+        '/api/zen-cat-metadata/*', '/api/zen-cat-svg/*', '/llms.txt', '/llms-catalog.txt', '/llms-full.txt',
       ],
       note: 'Agents can fetch from any origin. No preflight needed for GETs.',
     },
@@ -1464,7 +1451,7 @@ export const GET: APIRoute = async () => {
     },
   };
 
-  return new Response(JSON.stringify(payload, null, 2), {
+  return new Response(JSON.stringify(payload), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
