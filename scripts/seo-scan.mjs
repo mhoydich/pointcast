@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ogAssetExists, routeExists } from '../src/lib/seo-paths.mjs';
-import { isRedirectPath } from '../src/lib/seo-rules.mjs';
+import { isRedirectPath, originalUrlFor } from '../src/lib/seo-rules.mjs';
 
 export const SITE_ORIGIN = 'https://pointcast.xyz';
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -32,7 +32,16 @@ export const MUST_BE_ZERO = [
 const attr = (tag, name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i'))?.[2] ?? '';
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'gi'))].map((match) => match[0]);
 const normalize = (value) => value.replace(/\s+/g, ' ').trim();
-const head = (html) => html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+/** HTML lets a page leave out <head>: then it is every title, meta, link, style and script before the first other tag. */
+function head(html) {
+  if (/<head[\s>]/i.test(html)) return html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+  const start = html.match(/^\s*(?:<!doctype[^>]*>)?\s*(?:<!--[\s\S]*?-->\s*)*(?:<html\b[^>]*>)?/i)[0].length;
+  const piece = /\s*(?:<!--[\s\S]*?-->|<(?:meta|link|base)\b[^>]*>|<(title|style|script|noscript|template)\b[^>]*>[\s\S]*?<\/\1>)/iy;
+  let end = start;
+  piece.lastIndex = start;
+  while (piece.exec(html)) end = piece.lastIndex;
+  return html.slice(start, end);
+}
 
 function walk(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -130,10 +139,13 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
     if (page.description) (byDescription.get(page.description) ?? byDescription.set(page.description, []).get(page.description)).push(page);
     if (page.titleCount !== 1) add('title: head count is not one', page, String(page.titleCount));
     if (/— PointCast — PointCast$/i.test(page.title)) add('title: doubled PointCast branding', page, page.title);
+    // A noindex page may name the page it belongs to, and an ad is a picture in somebody else's frame.
+    const ownAddress = !page.noindex && !page.path.startsWith('/ads/nouns-drum-club/');
     if (page.descriptionCount !== 1) add('description: count is not one', page, String(page.descriptionCount));
-    if (page.description && (page.description.length < 50 || page.description.length > 160)) add('description: outside 50–160 characters', page, `${page.description.length}: ${page.description}`);
-    if (page.canonicalCount !== 1) add('canonical: count is not one', page, String(page.canonicalCount));
-    if (page.canonical && page.canonical !== page.url) add('canonical: not self', page, page.canonical);
+    if (page.description.length > 160) add('description: over 160 characters', page, `${page.description.length}: ${page.description}`);
+    if (/[←›]/.test(page.description)) add('description: a menu, not a sentence', page, page.description);
+    if (ownAddress && page.canonicalCount !== 1) add('canonical: count is not one', page, String(page.canonicalCount));
+    if (ownAddress && page.canonical && page.canonical !== originalUrlFor(page.path)) add('canonical: not self', page, page.canonical);
     if (page.canonical.includes('://www.')) add('canonical: www host', page, page.canonical);
     if (page.h1Count !== 1) add('h1: count is not one', page, String(page.h1Count));
     if (page.ogImageCount !== 1) add('og:image: count is not one', page, String(page.ogImageCount));
@@ -200,4 +212,3 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`Checked ${result.pages.length} pages: every must-be-zero finding is at zero.`);
   }
 }
-

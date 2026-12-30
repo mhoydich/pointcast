@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ogAssetExists, routeExists } from './seo-paths.mjs';
+import { isNoindexPath, originalPathFor, originalUrlFor } from './seo-rules.mjs';
 import { isSignalAtlasPreview } from './signal-atlas-boundary.mjs';
 
 const ORIGIN = 'https://pointcast.xyz';
@@ -31,15 +32,30 @@ function pathFor(file, outDir) {
   return local === 'index.html' ? '/' : local.endsWith('/index.html') ? `/${local.slice(0, -'index.html'.length)}` : `/${local.slice(0, -'.html'.length)}`;
 }
 
-function lead(html, title) {
-  const candidates = [...html.matchAll(/<(?:p|main|article)[^>]*>([\s\S]*?)<\/(?:p|main|article)>/gi)].map((match) => text(match[1]));
-  return candidates.find((candidate) => candidate.length >= 50) ?? title;
+/** The first real sentence on the page: no menus, headers, footers, forms or breadcrumbs. */
+function lead(html) {
+  const words = html.replace(/<(nav|header|footer|aside|form|button|dialog|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, ' ');
+  const main = words.match(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1>/i)?.[2] ?? words;
+  return [...main.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((match) => text(match[1])).find((value) => value.length >= 50 && !/[←›]/.test(value)) ?? '';
 }
 
+/** HTML lets a page leave out <head> and <body>. Then the head is everything before the first tag that belongs in the body.
+ * Only a page that names itself (a title and a canonical of its own) counts, so drafts, ad files and verification files stay as they are. */
 function headParts(html) {
-  const match = html.match(/(<head\b[^>]*>)([\s\S]*?)(<\/head>)/i);
-  return match ? { match, open: match[1], content: match[2], close: match[3] } : null;
+  const match = html.match(/<head(?=[\s>])[^>]*>([\s\S]*?)<\/head>/i);
+  if (match) { const start = match.index + match[0].indexOf('>') + 1; return { start, end: start + match[1].length, content: match[1] }; }
+  if (/<head[\s>]/i.test(html)) return null;
+  const start = html.match(/^\s*(?:<!doctype[^>]*>)?\s*(?:<!--[\s\S]*?-->\s*)*(?:<html\b[^>]*>)?/i)[0].length;
+  const piece = /\s*(?:<!--[\s\S]*?-->|<(?:meta|link|base)\b[^>]*>|<(title|style|script|noscript|template)\b[^>]*>[\s\S]*?<\/\1>)/iy;
+  let end = start;
+  piece.lastIndex = start;
+  while (piece.exec(html)) end = piece.lastIndex;
+  const content = html.slice(start, end);
+  const own = /<title\b/i.test(content) && tag(content, 'link').some((t) => attr(t[0], 'rel').toLowerCase() === 'canonical') && !tag(content, 'meta').some((t) => /robots|googlebot/i.test(attr(t[0], 'name')) && /noindex/i.test(attr(t[0], 'content')));
+  return own ? { start, end, content } : null;
 }
+const FORWARDS = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh/i;
+const NOINDEX = /<meta\b[^>]*\bname\s*=\s*["']?(?:robots|googlebot)\b[^>]*noindex/i;
 
 function titleFor(head, html) {
   const titles = [...head.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)];
@@ -48,24 +64,18 @@ function titleFor(head, html) {
     // This is the sole existing-title edit: repair a literal accidental double.
     return { title: raw.replace(/ — PointCast — PointCast$/i, ' — PointCast'), existing: true };
   }
-  const h1 = tag(html, 'h1')[0]?.[0] ?? '';
-  const raw = text(h1.replace(/^<h1[^>]*>|<\/h1>$/gi, '')) || 'PointCast';
+  const raw = text(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? '') || 'PointCast';
   const plain = raw.replace(/(?:\s*[—|·]\s*PointCast(?:\s+reader)?)+$/i, '').trim() || 'PointCast';
   const suffix = plain === 'PointCast' ? '' : ' — PointCast';
   return { title: `${clip(plain, 60 - suffix.length)}${suffix}`, existing: false };
 }
 
-function descriptionFor(head, html, path, title) {
+/** Somebody's own words are kept, short or not. Only a page without any gets its first real sentence, or its title. */
+function descriptionFor(head, html, title) {
   const existing = tag(head, 'meta').find((entry) => attr(entry[0], 'name').toLowerCase() === 'description');
-  const candidate = existing ? attr(existing[0], 'content') : lead(html, title);
-  // A previous normalizer run has already bounded this metadata. Preserve it
-  // byte-for-byte rather than clipping an ellipsis or re-appending a suffix.
-  if (existing && candidate.length >= 50 && candidate.length <= 160) return candidate;
-  const suffix = path.startsWith('/sparrow/') ? ' Read in Sparrow, the PointCast reader.' : '';
-  const base = clip(candidate, 160 - suffix.length);
-  if (base.length >= 50) return `${base}${suffix}`;
-  const fromLead = clip(lead(html, title), 160 - suffix.length);
-  return `${fromLead.length >= 50 ? fromLead : `${title} is a PointCast directory of links, notes, and useful routes.`}${suffix}`;
+  const own = existing ? attr(existing[0], 'content') : '';
+  if (own.trim()) return own.length <= 160 ? own : clip(own, 160);
+  return clip(lead(html) || title, 160);
 }
 
 function removeMeta(head, predicate) {
@@ -107,14 +117,15 @@ function normalizePage(html, path, roots) {
   // Do not add inline presentation or scripts to this authored experience.
   if (isSignalAtlasPreview(path)) return html;
   const parts = headParts(html);
-  if (!parts) return html;
+  if (!parts || FORWARDS.test(parts.content)) return html;
   let head = parts.content;
-  const canonical = `${ORIGIN}${path}`;
+  let rest = html.slice(parts.end);
+  const canonical = originalUrlFor(path);
   const titleInfo = titleFor(head, html);
-  const description = descriptionFor(head, html, path, titleInfo.title);
+  const description = descriptionFor(head, html, titleInfo.title);
   const titleTags = [...head.matchAll(/<title\b[^>]*>[\s\S]*?<\/title>/gi)];
   if (!titleInfo.existing) head = head.replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '');
-  else if (titleTags.length === 1 && text(titleTags[0][0]) !== titleInfo.title) head = head.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, `<title>${titleInfo.title}</title>`);
+  else if (titleTags.length === 1 && text(titleTags[0][0]) !== titleInfo.title) head = head.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, () => `<title>${titleInfo.title}</title>`);
   head = head.replace(/<meta\b[^>]*name=(["'])description\1[^>]*>/gi, '').replace(/<link\b[^>]*rel=(["'])canonical\1[^>]*>/gi, '');
 
   const og = tag(head, 'meta').filter((entry) => attr(entry[0], 'property').toLowerCase() === 'og:image');
@@ -126,20 +137,35 @@ function normalizePage(html, path, roots) {
       return property === 'og:image' || property.startsWith('og:image:') || name === 'twitter:image' || name.startsWith('twitter:image:');
     });
   }
-  const inserted = `${titleInfo.existing ? '' : `<title>${titleInfo.title}</title>`}<meta name="description" content="${description.replace(/"/g, '&quot;')}"><link rel="canonical" href="${canonical}">`;
-  head = `${inserted}${head}`;
+  const quoted = (value) => value.replace(/"/g, '&quot;');
+  const named = (key) => tag(head, 'meta').some((entry) => (attr(entry[0], 'property') || attr(entry[0], 'name')).toLowerCase() === key);
+  const shownTitle = (titleInfo.existing ? head.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)[1] : titleInfo.title).replace(/\s+/g, ' ').trim();
+  // The pages seo-rules.mjs keeps out of search say so themselves, whatever their layout wrote.
+  const robotsTag = (value) => attr(value, 'name').toLowerCase() === 'robots';
+  const close = isNoindexPath(path) && !tag(head, 'meta').some((entry) => robotsTag(entry[0]) && /noindex/i.test(attr(entry[0], 'content')));
+  if (close) head = removeMeta(head, robotsTag);
+  const robots = close ? '<meta name="robots" content="noindex">' : '';
+  // What a text message or a feed shows when somebody shares the page. Whatever the page says itself wins.
+  const share = [['property', 'og:type', 'website'], ['property', 'og:site_name', 'PointCast'], ['property', 'og:title', shownTitle], ['property', 'og:description', description], ['property', 'og:url', canonical], ['name', 'twitter:card', 'summary_large_image']]
+    .filter(([, key]) => !named(key)).map(([kind, key, value]) => `<meta ${kind}="${key}" content="${quoted(value)}">`).join('');
+  head = `<meta name="description" content="${quoted(description)}"><link rel="canonical" href="${canonical}">${robots}${titleInfo.existing ? '' : `<title>${titleInfo.title}</title>`}${share}${head}`;
   if (!validOg) head += `<meta property="og:image" content="${FALLBACK_IMAGE}"><meta property="og:image:type" content="image/png">`;
-  html = html.replace(parts.match[0], `${parts.open}${head}${parts.close}`);
 
-  if (!/\blang=/i.test(tag(html, 'html')[0]?.[0] ?? '')) html = html.replace(/<html(\b[^>]*)>/i, '<html$1 lang="en">');
-  // Never demote authored H1s: intentional secondary H1s carry JS/style hooks.
-  if (!tag(html, 'h1').length) html = html.replace(/<body(\b[^>]*)>/i, `<body$1><h1 class="pc-seo-heading">${titleInfo.title.replace(/ — PointCast$/, '')}</h1>`);
+  let open = html.slice(0, parts.start);
+  const htmlTag = tag(open, 'html')[0]?.[0] ?? '';
+  if (htmlTag && !/\blang=/i.test(htmlTag)) open = open.replace(/<html(\b[^>]*)>/i, '<html$1 lang="en">');
+  const lang = attr(htmlTag, 'lang') || 'en';
   if (!/application\/ld\+json/i.test(html)) {
-    const data = breadcrumb(path, titleInfo.title, roots) ?? { '@context': 'https://schema.org', '@type': 'WebPage', name: titleInfo.title.replace(/ — PointCast$/, ''), url: canonical, description, inLanguage: 'en' };
-    html = html.replace(/<\/head>/i, `<script type="application/ld+json">${JSON.stringify(data)}</script></head>`);
+    const data = breadcrumb(path, titleInfo.title, roots) ?? { '@context': 'https://schema.org', '@type': 'WebPage', name: titleInfo.title.replace(/ — PointCast$/, ''), url: canonical, description, inLanguage: lang };
+    head += `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
   }
-  if (!html.includes('.pc-seo-heading')) html = html.replace(/<\/head>/i, '<style>.pc-seo-heading{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}</style></head>');
-  return html;
+  if (!html.includes('.pc-seo-heading')) head += '<style>.pc-seo-heading{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}</style>';
+  // Never demote authored H1s: intentional secondary H1s carry JS/style hooks.
+  if (!tag(html, 'h1').length) {
+    const heading = `<h1 class="pc-seo-heading">${titleInfo.title.replace(/ — PointCast$/, '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</h1>`;
+    rest = /<body\b[^>]*>/i.test(rest) ? rest.replace(/<body\b[^>]*>/i, (value) => value + heading) : heading + rest;
+  }
+  return open + head + rest;
 }
 
 export function normalizeGeneratedSeo(outDir, logger = console) {
@@ -154,8 +180,11 @@ export function normalizeGeneratedSeo(outDir, logger = console) {
   }
   const descriptions = new Map();
   for (const file of files) {
+    const route = pathFor(file, outDir);
     const html = readFileSync(file, 'utf8');
     const head = headParts(html)?.content ?? '';
+    // Copies, forwarding pages and pages kept out of search may say what another page says.
+    if (originalPathFor(route) !== route || FORWARDS.test(head) || NOINDEX.test(head)) continue;
     const description = attr(tag(head, 'meta').find((entry) => attr(entry[0], 'name').toLowerCase() === 'description')?.[0] ?? '', 'content');
     if (description) (descriptions.get(description) ?? descriptions.set(description, []).get(description)).push(file);
   }
