@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pickup</title>
+  <meta name="description" content="You hit the whole basket. Now pick them all up in as few steps as you can. Draw a line and he walks it. There's a mower.">
+  <link rel="canonical" href="https://pointcast.xyz/pickup/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://pointcast.xyz/pickup/">
+  <meta property="og:title" content="Pickup">
+  <meta property="og:description" content="You hit the whole basket. Now pick them all up, in as few steps as you can.">
+  <meta property="og:image" content="https://pointcast.xyz/pickup/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A pickleball court from above with yellow balls all over it, and an Office Noun pushing a ball mower along a dotted line">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0d2032">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7fae'/%3E%3Cpath d='M5 25C9 14 15 27 18 16S24 8 27 7' fill='none' stroke='%23fdf7e9' stroke-width='2.6' stroke-linecap='round' stroke-dasharray='.1 5'/%3E%3Ccircle cx='8' cy='9' r='3.6' fill='%23dcef3c'/%3E%3Ccircle cx='17' cy='7.5' r='3.6' fill='%23dcef3c'/%3E%3Ccircle cx='25' cy='20' r='3.6' fill='%23dcef3c'/%3E%3C/svg%3E">
+  <link rel="preload" href="../third-shot/fonts/caprasimo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../third-shot/fonts/figtree-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-state="loading">
+  <canvas id="court" aria-hidden="true"></canvas>
+
+  <main>
+    <header class="top">
+      <button type="button" id="places-btn" class="where" aria-haspopup="dialog">
+        <h1>Pickup</h1>
+        <span class="here"><span id="here">Today’s basket</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5"/></svg></span>
+      </button>
+      <button type="button" id="sound" class="round-btn" aria-pressed="true" aria-label="Sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="waves" d="M15.5 9a4.4 4.4 0 0 1 0 6M18.2 6.6a8 8 0 0 1 0 10.8"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+      </button>
+      <dl class="score">
+        <div><dt>steps</dt><dd id="steps">0</dd></div>
+        <div><dt>to go</dt><dd id="left">0</dd></div>
+        <div class="his"><dt id="his-name">the pickle</dt><dd id="his">…</dd></div>
+      </dl>
+    </header>
+
+    <p id="say" class="say" role="status" aria-live="polite"></p>
+
+    <div id="pad" class="pad" tabindex="0" role="application" aria-label="The court. Draw a line and he walks it. Or use the arrow keys, and the number keys to change scoopers."></div>
+    <svg id="finger" class="finger" viewBox="0 0 60 60" aria-hidden="true" hidden><circle cx="30" cy="30" r="22"/><circle cx="30" cy="30" r="9"/></svg>
+
+    <div id="tray" class="tray" role="group" aria-label="Scoopers"></div>
+
+    <section id="end" class="end" hidden>
+      <div class="card">
+        <p id="end-where" class="kicker"></p>
+        <p class="big"><span id="end-steps">0</span> steps</p>
+        <p id="end-his" class="end-his"></p>
+        <p id="end-line" class="end-line"></p>
+        <canvas id="map" class="map" role="img"></canvas>
+        <p class="key"><span class="you">you</span><span class="him">the pickle</span></p>
+        <button type="button" id="share" class="share-btn">Send it to somebody</button>
+        <p id="copied" class="copied" role="status"></p>
+        <div class="row"><button type="button" id="again" class="link-btn">Try it again</button><button type="button" id="next" class="link-btn">Somewhere else</button></div>
+      </div>
+    </section>
+
+    <dialog id="places" class="sheet" aria-labelledby="places-title">
+      <form method="dialog" class="sheet-top"><h2 id="places-title">Where to?</h2><button class="round-btn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="waves" d="M6 6l12 12M18 6 6 18"/></svg></button></form>
+      <ol id="list" class="list"></ol>
+      <details id="setup" class="setup">
+        <summary>Set it up yourself</summary>
+        <fieldset><legend>Where</legend><div id="set-place" class="chips"></div></fieldset>
+        <label class="slide">How many <output id="set-n-out">40</output><input type="range" id="set-n" min="10" max="150" step="5" value="40"></label>
+        <fieldset><legend>And</legend><div id="set-more" class="chips"></div></fieldset>
+        <fieldset><legend>Scoopers</legend><div id="set-tools" class="chips"></div></fieldset>
+        <button type="button" id="set-go" class="share-btn">Hit the basket</button>
+      </details>
+      <p class="others">More pickleball: <a href="/third-shot/2/">Third shot 2</a>, <a href="/in-or-out/">In or out?</a>, <a href="/leave-it/">Leave it?</a></p>
+    </dialog>
+
+    <noscript><p class="nojs">Pickup needs JavaScript to run.</p></noscript>
+  </main>
+
+  <script src="../third-shot/vendor/office-traits.js"></script>
+  <script src="../third-shot/vendor/office-noun.js"></script>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
