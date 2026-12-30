@@ -33,7 +33,16 @@ export const SERVER_CARD = {
 };
 
 const BODY = JSON.stringify(SERVER_CARD);
-const ETAG_PROMISE = weakEtag(BODY);
+let cachedEtag: string | null = null;
+
+function matchesIfNoneMatch(header: string | null, etag: string): boolean {
+  if (!header) return false;
+  const target = etag.trim().replace(/^W\//, '');
+  return header.split(',').some((raw) => {
+    const token = raw.trim();
+    return token === '*' || token.replace(/^W\//, '') === target;
+  });
+}
 
 const BASE_HEADERS = {
   'Content-Type': 'application/mcp-server-card+json',
@@ -44,9 +53,9 @@ const BASE_HEADERS = {
 };
 
 async function respond(request: Request, headOnly: boolean): Promise<Response> {
-  const etag = await ETAG_PROMISE;
+  const etag = cachedEtag ?? (cachedEtag = await weakEtag(BODY));
   const headers = { ...BASE_HEADERS, ETag: etag };
-  if (request.headers.get('if-none-match') === etag) {
+  if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
     return new Response(null, { status: 304, headers });
   }
   return new Response(headOnly ? null : BODY, { status: 200, headers });

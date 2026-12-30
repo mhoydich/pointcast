@@ -254,6 +254,10 @@ test('server card, ai-catalog/ard and api-catalog match specs and ai-plugin.json
     request: new Request('https://pointcast.xyz/api/mcp/server-card', { headers: { 'If-None-Match': etag } }),
   });
   assert.equal(notMod.status, 304);
+  const weakNotMod = await serverCard.onRequestGet({
+    request: new Request('https://pointcast.xyz/api/mcp/server-card', { headers: { 'If-None-Match': `W/${etag}` } }),
+  });
+  assert.equal(weakNotMod.status, 304);
   const cardHead = await serverCard.onRequestHead({ request: new Request('https://pointcast.xyz/api/mcp/server-card', { method: 'HEAD' }) });
   assert.equal(cardHead.status, 200);
   assert.equal(await cardHead.text(), '');
@@ -284,4 +288,23 @@ test('server card, ai-catalog/ard and api-catalog match specs and ai-plugin.json
   assert.equal(linkset.linkset[0].anchor, 'https://pointcast.xyz/.well-known/api-catalog');
 
   assert.equal(existsSync(new URL('../public/.well-known/ai-plugin.json', import.meta.url)), false);
+});
+
+test('malformed JSON and non-2.0 JSON-RPC return clean JSON-RPC errors without crashing', async () => {
+  for (const [mod, url] of [
+    [mcp, 'https://pointcast.xyz/api/mcp'],
+    [mcpV2, 'https://pointcast.xyz/api/mcp-v2'],
+    [mcpDesk, 'https://pointcast.xyz/api/mcp-desk'],
+  ]) {
+    const parseErr = await mod.onRequestPost({
+      env: {},
+      request: new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{not json' }),
+    });
+    assert.equal(parseErr.status, 200, url);
+    assert.equal((await parseErr.json()).error.code, -32700, url);
+
+    const invalidReq = await postJson(mod, url, { jsonrpc: '1.0', id: 1, method: 'ping' });
+    assert.equal(invalidReq.status, 200, url);
+    assert.equal((await invalidReq.json()).error.code, -32600, url);
+  }
 });

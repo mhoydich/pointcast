@@ -1848,12 +1848,7 @@ export const MCP_SERVER_INFO = {
 } as const;
 
 // ── Helpers ──────────────────────────────────────────────────────────
-function rpcResult(id: number | string | null, result: unknown): Response {
-  return new Response(JSON.stringify({ jsonrpc: '2.0', id, result }), {
-    headers: JSON_HEADERS,
-  });
-}
-function rpcError(id: number | string | null, code: number, message: string): Response {
+function jsonRpcError(id: number | string | null, code: number, message: string): Response {
   return new Response(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }), {
     headers: JSON_HEADERS,
   });
@@ -4552,8 +4547,8 @@ export const onRequestOptions: PagesFunction<Env> = () =>
 
 export const onRequestPost: PagesFunction<Env & AuthEnv> = async ({ request, env }) => {
   let msg: any;
-  try { msg = await request.json(); } catch { return rpcError(null, -32700, 'parse error'); }
-  if (!msg || msg.jsonrpc !== '2.0') return rpcError(null, -32600, 'invalid request');
+  try { msg = await request.json(); } catch { return jsonRpcError(null, -32700, 'parse error'); }
+  if (!msg || msg.jsonrpc !== '2.0') return jsonRpcError(null, -32600, 'invalid request');
 
   const id = msg.id ?? null;
   const method = String(msg.method || '');

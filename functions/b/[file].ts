@@ -32,7 +32,19 @@ export const onRequest: PagesFunction<PackEnv> = async (context) => {
       });
     }
   }
-  const page = await pages(context);
+  const pathname = new URL(request.url).pathname;
+  let page: Response | null = null;
+  if (!md && !pathname.endsWith('/') && env?.ASSETS?.fetch) {
+    try {
+      const upstream = await env.ASSETS.fetch(new Request(new URL(`/b/${id}/`, request.url), request));
+      const ct = upstream.headers.get('content-type') ?? '';
+      if (upstream.status === 200 && ct.startsWith('text/html')) page = upstream;
+      else await upstream.body?.cancel().catch(() => {});
+    } catch {
+      page = null;
+    }
+  }
+  page ??= await pages(context);
   if (md) return page;
   const headers = new Headers(page.headers);
   const vary = headers.get('Vary') ?? '';

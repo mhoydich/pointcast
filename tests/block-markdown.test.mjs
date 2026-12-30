@@ -14,6 +14,14 @@ const bundled = await build({
   logLevel: 'silent',
 });
 const { onRequest } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].contents).toString('base64')}`);
+const bundledMw = await build({
+  entryPoints: [fileURLToPath(new URL('../functions/_middleware.ts', import.meta.url))],
+  bundle: true,
+  format: 'esm',
+  write: false,
+  logLevel: 'silent',
+});
+const { onRequest: middleware } = await import(`data:text/javascript;base64,${Buffer.from(bundledMw.outputFiles[0].contents).toString('base64')}`);
 
 const folder = new URL('../src/content/blocks/', import.meta.url);
 const posts = readdirSync(folder)
@@ -94,4 +102,59 @@ test('/b/0787.md and a Markdown reader get the post; a browser gets the page', a
   assert.equal(await (await ask('/b/0787.md', '', 'HEAD')).text(), '');
   assert.equal(await (await ask('/b/9999.md', '')).text(), '<h1>page</h1>', 'an unknown post falls through to the site, which answers 404');
   assert.equal(await (await ask('/b/0787.json', '')).text(), '<h1>page</h1>', 'data files are untouched');
+});
+
+test('root middleware lets slashless /b/0787 and /b/0787.md reach block Markdown negotiation and Vary: Accept', async () => {
+  const prevRewriter = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = class { on() { return this; } transform(res) { return res; } };
+  try {
+  const post = posts.find(({ id }) => id === '0787');
+  const assetHits = [];
+  const env = {
+    ASSETS: {
+      fetch: async (request) => {
+        const path = new URL(request.url ?? request).pathname;
+        assetHits.push(path);
+        if (path === '/b/0787.json') return Response.json(data(post));
+        if (path === '/b/0787/') return new Response('<!doctype html><html><head><title>0787</title></head><body><h1>page</h1></body></html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        return new Response('no', { status: 404 });
+      },
+    },
+  };
+  const runThroughMiddleware = (path, accept) => {
+    const req = new Request(`https://pointcast.xyz${path}`, { headers: accept ? { Accept: accept } : {} });
+    return middleware({
+      request: req,
+      env,
+      next: (r) => onRequest({
+        request: r ?? req,
+        env,
+        next: async () => new Response('fallback', { status: 404 }),
+        params: {},
+      }),
+    });
+  };
+
+  // Claude Code Accept header on slashless /b/0787 must return Markdown, not static HTML.
+  const mdRes = await runThroughMiddleware('/b/0787', 'text/markdown, text/html, */*');
+  assert.equal(mdRes.status, 200);
+  assert.equal(mdRes.headers.get('Content-Type'), 'text/markdown; charset=utf-8');
+  assert.equal(mdRes.headers.get('Vary'), 'Accept');
+  assert.match(await mdRes.text(), /^# The earliest sunset already happened\n/);
+
+  // Browser Accept header on slashless /b/0787 must serve HTML with Vary: Accept.
+  const htmlRes = await runThroughMiddleware('/b/0787', 'text/html,application/xhtml+xml,*/*;q=0.8');
+  assert.equal(htmlRes.status, 200);
+  assert.match(htmlRes.headers.get('Content-Type') || '', /^text\/html/);
+  assert.match(htmlRes.headers.get('Vary') || '', /\bAccept\b/i);
+
+  // /b/0787.md must not probe /b/0787.md/ in ASSETS.
+  assetHits.length = 0;
+  const dotMd = await runThroughMiddleware('/b/0787.md', 'text/html,*/*;q=0.8');
+  assert.equal(dotMd.status, 200);
+  assert.equal(dotMd.headers.get('Content-Type'), 'text/markdown; charset=utf-8');
+  assert.equal(assetHits.includes('/b/0787.md/'), false);
+  } finally {
+    globalThis.HTMLRewriter = prevRewriter;
+  }
 });

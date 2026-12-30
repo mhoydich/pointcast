@@ -32,7 +32,7 @@ import { isNoindexPath } from '../src/lib/seo-rules.mjs';
 import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
 
-const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
+const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|md|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
 const TEZOS_BRIDGE_HEADER = 'x-pointcast-tezos-session-bridge';
 const RETIRED_PROFILE_ROUTES = new Map([
   ['/profile', '/me'],
@@ -456,6 +456,8 @@ const answer: PagesFunction<Env> = async (context) => {
     && wantsHtml
     && url.pathname !== '/'
     && !url.pathname.endsWith('/')
+    && !/^\/b\/\d{4}$/.test(url.pathname)
+    && !/\/[^/]+\.[^/]+$/.test(url.pathname)
     && !STATIC_ASSET_REGEX.test(url.pathname)
     && !isApiRoute;
   let directoryAsset: Response | null = null;
