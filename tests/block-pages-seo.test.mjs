@@ -50,5 +50,5 @@ test('Block page template uses shared bylines, visible H1, trailing-slash canoni
   assert.doesNotMatch(page, /<h1 class="sr-only">/);
   assert.doesNotMatch(page, /encodingFormat: 'application\/json'/);
   assert.match(card, /detail \? <h1 class="block-card__title">\{data\.title\}<\/h1>/);
-  assert.match(layout, /\[·\|—–\]\\s\*PointCast\$\/\.test\(title\)/);
+  assert.match(layout, /const namesSite = \/\\bpointcast\\b\/i\.test\(title\);/);
 });

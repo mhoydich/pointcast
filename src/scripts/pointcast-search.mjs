@@ -53,9 +53,9 @@ function mountSearch() {
     }
     more.hidden = hits.length <= limit;
   };
-  const run = (save = true) => {
+  const run = (save = true, resetLimit = true) => {
     hits = searchRows(index, input.value, kind);
-    limit = 60;
+    if (resetLimit) limit = 60;
     filters.forEach(button => {
       const active = button.dataset.kind === kind;
       button.classList.toggle('kind-filter--active', active);
@@ -101,7 +101,7 @@ function mountSearch() {
       .catch(() => {})
       .finally(() => {
         loadingExtra = false;
-        if (!controller.signal.aborted) run(false);
+        if (!controller.signal.aborted) run(false, false);
       });
   }
 }

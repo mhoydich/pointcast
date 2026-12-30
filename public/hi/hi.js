@@ -1,7 +1,8 @@
 (()=>{
 'use strict'
+if(location.pathname.startsWith('/es/')&&location.hash=='#en'){location.replace('/hi/#en');return}
 let $=s=>document.querySelector(s),q=$('#q'),w=$('#ways'),b=$('#picks'),n=$('#notice'),m=$('#mix'),l=$('#lang'),h=$('#shelf'),
-all=[...h.querySelectorAll('li')],spanishPage=location.pathname.startsWith('/es/'),es=location.hash!='#en'&&(spanishPage||location.hash=='#es'||/^es/.test(navigator.language)),key='',bag=[],d=new Date,
+all=[...h.querySelectorAll('li')],spanishPage=location.pathname.startsWith('/es/'),es=spanishPage||(location.hash!='#en'&&(location.hash=='#es'||/^es/.test(navigator.language))),key='',bag=[],d=new Date,
 id=a=>a.firstElementChild.getAttribute('href').replace(/^(\/es)?\//,'').slice(0,-1).replace('/','-'),
 by=s=>all.find(a=>id(a)==s),
 one=by(d.getMonth()==11&&d.getDate()>25||!d.getMonth()&&d.getDate()<4?'fireworks':'dream')||all[0],
