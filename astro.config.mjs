@@ -11,6 +11,7 @@ import { normalizeGeneratedSeo } from './src/lib/seo-build.mjs';
 import { isNoindexPath, isRedirectPath, originalPathFor } from './src/lib/seo-rules.mjs';
 import { lastmodForPath } from './src/lib/sitemap-lastmod.mjs';
 import { staticPublicPages } from './src/lib/static-public-pages.mjs';
+import { llmsFiles } from './src/lib/llms-build.mjs';
 
 const githubPages = process.env.POINTCAST_GITHUB_PAGES === '1';
 // The bespoke discovery and Block sitemaps own these routes. Deriving the
@@ -92,6 +93,7 @@ export default defineConfig({
         return item;
       },
     }),
+    llmsFiles(),
     {
       name: 'pointcast-on-page-seo',
       hooks: {

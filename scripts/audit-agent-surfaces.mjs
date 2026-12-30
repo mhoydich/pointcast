@@ -114,6 +114,7 @@ const requiredFiles = [
   'src/pages/local.json.ts',
   'src/pages/areas.json.ts',
   'src/pages/ai-stack.json.ts',
+  'src/data/llms-short.txt',
   'public/llms.txt',
   'public/llms-full.txt',
 ];

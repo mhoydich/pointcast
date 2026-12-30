@@ -55,8 +55,8 @@ ${POINTCAST_START_PROMPT}
 
 1. https://pointcast.xyz/agents.json — machine routing map.
 2. https://pointcast.xyz/llms.txt — short orientation.
-3. https://pointcast.xyz/llms-full.txt — expanded context.
-4. An adjacent \`.json\` route — evidence for a specific human page.
+3. https://pointcast.xyz/llms-catalog.txt: every page and data file with a line about each. It is long, so search it.
+4. An adjacent \`.json\` route: evidence for a specific human page. A Block also has a Markdown version, such as https://pointcast.xyz/b/0787.md.
 5. https://pointcast.xyz/blocks.json or https://pointcast.xyz/feed.json — archive retrieval.
 6. ${POINTCAST_MCP_ENDPOINT} — structured tools for search, navigation, and bounded participation.
 

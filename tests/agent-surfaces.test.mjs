@@ -40,6 +40,10 @@ async function functionRoutes(directory = 'functions', prefix = '') {
   const routes = [];
   for (const entry of await readdir(new URL(`../${directory}/`, import.meta.url), { withFileTypes: true })) {
     const relative = `${prefix}/${entry.name}`;
+    if (/^\[\[.+\]\]\.ts$/.test(entry.name)) {
+      routes.push(new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:/.*)?$`));
+      continue;
+    }
     if (entry.name.startsWith('_') || entry.name === 'cloudflare-env.d.ts') continue;
     if (entry.isDirectory()) routes.push(...await functionRoutes(`${directory}/${entry.name}`, relative));
     else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.bak.ts')) {
@@ -94,8 +98,9 @@ function markdownLinks(text) {
 test('agent surface inventory is buildable and does not advertise 301 sources', async () => {
   assert.ok(exists('dist'), 'run npm run build:bare before this dist-dependent test');
   const routes = await functionRoutes();
-  const llms = await read('public/llms.txt');
-  assert.ok(llms.split('\n').length < 320, 'llms.txt should remain a short index');
+  const llms = await read('dist/llms.txt');
+  assert.ok(llms.split('\n').length <= 100, 'llms.txt should remain a short index');
+  assert.ok(exists('dist/llms-catalog.txt'), 'llms-catalog.txt should be written by the build');
   const llmsLinks = markdownLinks(llms);
   assert.ok(llmsLinks.length >= 40, `expected at least 40 llms links, saw ${llmsLinks.length}`);
   assert.ok(!/\]\((?!https:\/\/)/.test(llms), 'llms.txt contains a non-absolute Markdown link');
