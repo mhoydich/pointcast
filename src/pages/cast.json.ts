@@ -1,6 +1,5 @@
 import type { APIRoute } from 'astro';
 import {
-  PRIZE_CAST_FIRST_DRAW_PLACEHOLDER,
   PRIZE_CAST_PENDING_MESSAGE,
   getPrizeCastContractAddress,
   getPrizeCastSnapshot,
@@ -40,11 +39,8 @@ export const GET: APIRoute = async () => {
           tzktUrl: null,
         },
         message: PRIZE_CAST_PENDING_MESSAGE,
-        nextDrawAt: snapshot.nextDrawAt,
+        nextDrawAt: null,
         last10Winners: [],
-        placeholder: {
-          pastWinners: PRIZE_CAST_FIRST_DRAW_PLACEHOLDER,
-        },
       };
 
   return new Response(JSON.stringify(payload, null, 2), {

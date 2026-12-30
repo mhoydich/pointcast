@@ -11,6 +11,9 @@
  * integration).
  */
 
+import { CHANNEL_LIST } from './channels';
+import { BLOCK_TYPE_LIST } from './block-types';
+
 export interface Term {
   /** URL-safe slug used as the id attribute + DefinedTerm @id. */
   slug: string;
@@ -32,7 +35,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'block',
     term: 'Block',
-    definition: 'The atomic content primitive on PointCast. A typed JSON entity with exactly one channel (of 9), exactly one type (of 8), and a permanent immutable monotonic ID. Every piece of content on pointcast.xyz is a Block.',
+    definition: `A numbered post on PointCast, stored as JSON, with one channel (of ${CHANNEL_LIST.length}), one type (of ${BLOCK_TYPE_LIST.length}) and an ID that never changes.`,
     seeAlso: ['channel', 'type', 'block-id'],
     canonicalUrl: 'https://pointcast.xyz/manifesto#q2',
     category: 'primitive',
@@ -47,7 +50,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'channel',
     term: 'Channel',
-    definition: 'An about-ness category every Block belongs to. PointCast defines 9 channels with stable two- or three-letter codes: FD (Front Door), CRT (Court), SPN (Spinning), GF (Good Feels), GDN (Garden), ESC (El Segundo), FCT (Faucet), VST (Visit), BTL (Battler).',
+    definition: `What a Block is about. PointCast has ${CHANNEL_LIST.length} channels, each with a short code: ${CHANNEL_LIST.map((c) => `${c.code} (${c.name})`).join(', ')}.`,
     seeAlso: ['block'],
     canonicalUrl: 'https://pointcast.xyz/manifesto#q9',
     category: 'primitive',
@@ -55,14 +58,14 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'type',
     term: 'Type',
-    definition: 'The form a Block takes (not its subject). PointCast defines 8 types: READ, LISTEN, WATCH, MINT, FAUCET, NOTE, VISIT, LINK. Channel answers "what is this about?"; type answers "what form does it take?"',
+    definition: `The form a Block takes, whatever it is about. PointCast has ${BLOCK_TYPE_LIST.length} types: ${BLOCK_TYPE_LIST.map((t) => t.code).join(', ')}.`,
     seeAlso: ['block', 'channel'],
     category: 'primitive',
   },
   {
     slug: 'agent-native',
     term: 'Agent-native',
-    definition: 'A design stance where every human HTML page has a machine-readable JSON counterpart at the same logical URL, plus a consolidated discovery manifest at /agents.json. Agents do not scrape — they read the endpoints. PointCast is agent-native by construction.',
+    definition: 'Built to be read by programs as well as people. On PointCast every Block has a JSON version at /b/{id}.json, many pages have one beside them, and /agents.json lists what is available.',
     seeAlso: ['agents-json', 'stripped-html'],
     canonicalUrl: 'https://pointcast.xyz/manifesto#q3',
     category: 'primitive',
@@ -80,7 +83,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'llms-txt',
     term: 'llms.txt',
-    definition: 'The emerging-convention markdown summary of a site for LLMs. PointCast ships /llms.txt (summary) and /llms-full.txt (long-form) per the llmstxt.org spec.',
+    definition: 'The markdown guide convention for LLMs. PointCast serves a short guide at /llms.txt, the full directory at /llms-catalog.txt, and the long-form text at /llms-full.txt.',
     seeAlso: ['agents-json', 'agent-native'],
     canonicalUrl: 'https://pointcast.xyz/llms.txt',
     category: 'surface',
@@ -88,7 +91,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'stripped-html',
     term: 'Stripped HTML mode',
-    definition: 'A Cloudflare Pages middleware that strips stylesheets, JavaScript, preload/preconnect links, and inline styles from the response when a known AI crawler User-Agent is detected. Returns semantic markup + JSON-LD only. Signaled via the response header X-Agent-Mode: stripped. Typical payload reduction: ~12%.',
+    definition: 'A Cloudflare Pages middleware that strips stylesheets, JavaScript, preload/preconnect links, and inline styles when a known AI crawler User-Agent is detected, and on interior pages drops repeating sitewide strips (dock, ad rail, Loom margin, town line). Keeps the home page strips, page text, links and JSON-LD. Signaled via the response header X-Agent-Mode: stripped.',
     seeAlso: ['agent-native', 'agents-json'],
     canonicalUrl: 'https://pointcast.xyz/manifesto#q4',
     category: 'surface',
@@ -103,7 +106,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'manifesto',
     term: '/manifesto',
-    definition: 'The canonical Q&A definition of PointCast. 12 frequently-asked questions with full answers. Carries FAQPage, DefinedTermSet, and WebSite JSON-LD — the preferred URL to cite for any claim about what PointCast is.',
+    definition: 'Questions and answers about PointCast. It carries FAQPage, DefinedTermSet and WebSite JSON-LD, and it is the page to cite for what PointCast is.',
     canonicalUrl: 'https://pointcast.xyz/manifesto',
     category: 'surface',
   },
@@ -127,7 +130,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'prize-cast',
     term: 'Prize Cast',
-    definition: 'A no-loss prize-linked savings pool on Tezos, PoolTogether-flavored and Tezos-native. Depositors keep principal liquid. The contract stakes the aggregate with a baker; weekly baking yield accumulates as the prize pool. Anyone can call draw() on Sunday 18:00 UTC — on-chain randomness picks one ticket and empties the prize to that wallet. Principal stays safe.',
+    definition: 'A design for prize-linked savings on Tezos. The contract has not been deployed, so nothing can be deposited and no draws take place. As designed, deposits stay withdrawable and the pooled baking rewards go to one participant each week.',
     seeAlso: ['cast', 'no-loss'],
     canonicalUrl: 'https://pointcast.xyz/cast',
     category: 'chain',
@@ -189,7 +192,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'cast',
     term: 'CH.CST · /cast',
-    definition: 'The Prize Cast frontend at /cast. Bloomberg-terminal treatment with live TVL, prize pool, participant count, and a tick-every-second next-draw countdown. Deposit + withdraw flows land when the contract originates on mainnet.',
+    definition: 'The page for Prize Cast, a design that is not running. It explains the idea and shows that no contract has been deployed.',
     seeAlso: ['prize-cast'],
     canonicalUrl: 'https://pointcast.xyz/cast',
     category: 'mechanic',
