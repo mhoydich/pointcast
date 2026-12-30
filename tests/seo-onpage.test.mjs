@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { normalizeGeneratedSeo, countSvgTitles } from '../src/lib/seo-build.mjs';
-import { scan } from '../scripts/seo-scan.mjs';
+import { MUST_BE_ZERO, blocking, scan } from '../scripts/seo-scan.mjs';
 
 const dist = new URL('../dist', import.meta.url);
 const allowlist = JSON.parse(readFileSync(new URL('../docs/seo/onpage-allowlist.json', import.meta.url), 'utf8')).exceptions;
@@ -82,4 +82,35 @@ test('identity H1 hooks survive the rendered SEO pass', (t) => {
   const profile = new JSDOM(readFileSync(new URL('../dist/profile/index.html', import.meta.url), 'utf8'));
   assert.ok(me.window.document.querySelector('[data-me-name]'));
   assert.ok(profile.window.document.querySelector('#identity-name'));
+});
+
+const page = ({ title = 'A page', canonical, extra = '' }) => `<!doctype html><html lang="en"><head><title>${title}</title>`
+  + '<meta name="description" content="Long enough to count as a real description of what is on this page.">'
+  + `<link rel="canonical" href="${canonical}"><meta property="og:image" content="https://example.com/card.png">${extra}`
+  + '<script type="application/ld+json">{"@type":"WebPage"}</script></head><body><h1>A page</h1></body></html>';
+
+test('--check stops on mistakes, and leaves matters of taste to the report', () => {
+  const fixture = mkdtempSync(join(tmpdir(), 'pointcast-seo-check-'));
+  const write = (file, html) => { mkdirSync(dirname(join(fixture, file)), { recursive: true }); writeFileSync(join(fixture, file), html); };
+  try {
+    write('good/index.html', page({ canonical: 'https://pointcast.xyz/good/' }));
+    write('elsewhere/index.html', page({ canonical: 'https://pointcast.xyz/other/' }));
+    write('hidden/index.html', page({ canonical: 'https://pointcast.xyz/hidden/', extra: '<meta name="robots" content="noindex">' }));
+    write('no-heading/index.html', page({ canonical: 'https://pointcast.xyz/no-heading/' }).replace('<h1>A page</h1>', ''));
+    write('sitemap-0.xml', ['good/', 'hidden/', 'never-built/'].map((path) => `<url><loc>https://pointcast.xyz/${path}</loc></url>`).join(''));
+    const result = scan({ distDir: fixture, publicDir: fixture, functionsDir: fixture });
+    const found = blocking(result).map(({ kind, path, detail }) => `${kind}: ${detail || path}`).sort();
+    assert.deepEqual(found, [
+      'canonical: not self: https://pointcast.xyz/other/',
+      'noindex page appears in sitemap: /hidden/',
+      'sitemap: page is not in the build: https://pointcast.xyz/never-built/',
+    ]);
+    assert.ok(result.defects['h1: count is not one'], 'a missing heading is still reported');
+    assert.ok(!MUST_BE_ZERO.includes('h1: count is not one'));
+    assert.deepEqual(blocking(result, { 'canonical: not self': ['/elsewhere/'] }).map(({ kind }) => kind).sort(), [
+      'noindex page appears in sitemap', 'sitemap: page is not in the build',
+    ], 'an accepted exception does not stop the build');
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
 });
