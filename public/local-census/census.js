@@ -335,7 +335,7 @@
     var url = CFG.region ? BASE + 'region.json' : BASE + 'towns/' + CFG.town + '.json';
     fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(function (data) { root.textContent = ''; if (CFG.region) drawRegion(data, root); else drawTown(data, root); })
-      .catch(function () { root.textContent = 'The census data did not load. Try again in a moment.'; });
+      .catch(function () { if (!root.querySelector('h1')) root.textContent = 'The census data did not load. Try again in a moment.'; });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
