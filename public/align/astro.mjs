@@ -1,5 +1,6 @@
-// Pure spherical astronomy, horizon azimuths, lunar phase, seasonal solar cycle,
-// and first-principles contemplative structures for Align. Zero external dependencies.
+// Pure spherical astronomy, horizon azimuths, exact NOAA solar schedules,
+// subsolar & terminator curves, lunar phase, seasonal turns, and RFC 5545 .ics export.
+// Zero external dependencies.
 
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
@@ -73,6 +74,12 @@ export function normDeg(deg) {
   return ((deg % 360) + 360) % 360;
 }
 
+export function wrapLon(lon) {
+  let l = ((lon + 180) % 360 + 360) % 360 - 180;
+  if (l === -180 && lon > 0) l = 180;
+  return l;
+}
+
 export function angleDiff(a, b) {
   let d = normDeg(a - b);
   if (d > 180) d -= 360;
@@ -93,15 +100,14 @@ export function bearingBetween(lat1, lon1, lat2, lon2) {
   return normDeg(Math.atan2(y, x) * RAD);
 }
 
-// NOAA/Spencer solar position + true sunrise/sunset horizon azimuths for today's latitude and declination.
-export function solarPosition(lat, lon, date = new Date()) {
+// Spencer (1971) equation of time (minutes) and solar declination (radians) for any instant.
+function spencerSolar(date) {
   const d = date instanceof Date ? date : new Date(date);
   const startOfYear = Date.UTC(d.getUTCFullYear(), 0, 1);
   const dayOfYear = Math.floor((d.getTime() - startOfYear) / 86400000) + 1;
   const utcHours = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600;
   const gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + (utcHours - 12) / 24);
 
-  // Equation of time in minutes & solar declination in radians (Spencer 1971)
   const eqTime = 229.18 * (
     0.000075
     + 0.001868 * Math.cos(gamma)
@@ -118,6 +124,12 @@ export function solarPosition(lat, lon, date = new Date()) {
     - 0.002697 * Math.cos(3 * gamma)
     + 0.00148 * Math.sin(3 * gamma);
 
+  return { eqTime, decl, utcHours };
+}
+
+// NOAA/Spencer solar position + true sunrise/sunset horizon azimuths for today's latitude and declination.
+export function solarPosition(lat, lon, date = new Date()) {
+  const { eqTime, decl, utcHours } = spencerSolar(date);
   const trueSolarMin = (((utcHours * 60 + eqTime + 4 * lon) % 1440) + 1440) % 1440;
   const haDeg = trueSolarMin / 4 - 180;
   const ha = haDeg * DEG;
@@ -135,7 +147,7 @@ export function solarPosition(lat, lon, date = new Date()) {
   const elevationDeg = elRad * RAD;
   const azimuthDeg = normDeg(azDeg);
 
-  // Today's sunrise / sunset horizon azimuths (at geometric horizon with standard -0.833 deg refraction)
+  // Today's sunrise / sunset horizon azimuths (standard -0.833 deg refraction)
   const cosH0 = (Math.sin(-0.833 * DEG) - Math.sin(phi) * Math.sin(decl)) / (Math.max(1e-6, Math.cos(phi) * Math.cos(decl)));
   let sunriseAzimuthDeg = null;
   let sunsetAzimuthDeg = null;
@@ -166,6 +178,100 @@ export function solarPosition(lat, lon, date = new Date()) {
   };
 }
 
+// Compute the 5 solar bell moments for a single local solar calendar day (offset 0 = today, 1 = tomorrow)
+function solarDayMoments(lat, lon, baseUtcMidnight, offsetDays) {
+  const phi = lat * DEG;
+  const approxNoonMs = baseUtcMidnight + offsetDays * 86400000 + (12 - lon / 15) * 3600000;
+  const { eqTime, decl } = spencerSolar(new Date(approxNoonMs));
+  const solarNoonMs = Math.round(baseUtcMidnight + offsetDays * 86400000 + (720 - 4 * lon - eqTime) * 60000);
+
+  function crossing(elDeg, rising) {
+    const cosH = (Math.sin(elDeg * DEG) - Math.sin(phi) * Math.sin(decl)) / (Math.max(1e-6, Math.cos(phi) * Math.cos(decl)));
+    if (cosH < -1 || cosH > 1) return null;
+    const halfMin = Math.acos(cosH) * RAD * 4;
+    const estMs = solarNoonMs + (rising ? -halfMin : halfMin) * 60000;
+    // One-step refinement at the crossing instant
+    const ref = spencerSolar(new Date(estMs));
+    const cosH2 = (Math.sin(elDeg * DEG) - Math.sin(phi) * Math.sin(ref.decl)) / (Math.max(1e-6, Math.cos(phi) * Math.cos(ref.decl)));
+    if (cosH2 < -1 || cosH2 > 1) return Math.round(estMs);
+    const noon2 = baseUtcMidnight + offsetDays * 86400000 + (720 - 4 * lon - ref.eqTime) * 60000;
+    const half2 = Math.acos(cosH2) * RAD * 4;
+    return Math.round(noon2 + (rising ? -half2 : half2) * 60000);
+  }
+
+  const civilDawnMs = crossing(-6, true);
+  const sunriseMs = crossing(-0.833, true);
+  const sunsetMs = crossing(-0.833, false);
+  const civilDuskMs = crossing(-6, false);
+
+  const cosH0 = (Math.sin(-0.833 * DEG) - Math.sin(phi) * Math.sin(decl)) / (Math.max(1e-6, Math.cos(phi) * Math.cos(decl)));
+  const polarMode = cosH0 < -1 ? 'midnight-sun' : cosH0 > 1 ? 'polar-night' : 'normal';
+
+  return {
+    polarMode,
+    civilDawnMs,
+    sunriseMs,
+    solarNoonMs,
+    sunsetMs,
+    civilDuskMs,
+    bells: [
+      civilDawnMs ? { id: 'dawn', name: 'Civil Dawn', atMs: civilDawnMs } : null,
+      sunriseMs ? { id: 'sunrise', name: 'Sunrise', atMs: sunriseMs } : null,
+      { id: 'noon', name: 'Solar Noon', atMs: solarNoonMs },
+      sunsetMs ? { id: 'sunset', name: 'Sunset', atMs: sunsetMs } : null,
+      civilDuskMs ? { id: 'dusk', name: 'Civil Dusk', atMs: civilDuskMs } : null,
+    ].filter(Boolean),
+  };
+}
+
+// Exact local solar schedule + next upcoming Solar Bell (handles UTC date-line wrapping cleanly).
+export function solarSchedule(lat, lon, date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const nowMs = d.getTime();
+  // Local solar clock determines which solar day we are currently inside
+  const localSolar = new Date(nowMs + (lon / 15) * 3600000);
+  const baseUtcMidnight = Date.UTC(localSolar.getUTCFullYear(), localSolar.getUTCMonth(), localSolar.getUTCDate());
+
+  const today = solarDayMoments(lat, lon, baseUtcMidnight, 0);
+  const tomorrow = solarDayMoments(lat, lon, baseUtcMidnight, 1);
+  const upcoming = [...today.bells, ...tomorrow.bells]
+    .filter((b) => b.atMs > nowMs)
+    .sort((a, b) => a.atMs - b.atMs);
+  const next = upcoming[0] || null;
+  const nextBell = next
+    ? { ...next, minutesUntil: Math.max(1, Math.round((next.atMs - nowMs) / 60000)) }
+    : null;
+
+  return { ...today, nextBell };
+}
+
+// Exact geographic point on Earth where the sun is directly overhead right now.
+export function subsolarPoint(date = new Date()) {
+  const { eqTime, decl, utcHours } = spencerSolar(date);
+  const lat = Number((decl * RAD).toFixed(2));
+  const lon = Number(wrapLon((720 - utcHours * 60 - eqTime) / 4).toFixed(2));
+  return { lat, lon, declinationDeg: lat };
+}
+
+// Returns array of { lon, lat } points along the true 0-deg solar terminator curve.
+export function terminatorCurve(date = new Date(), stepDeg = 3) {
+  const sub = subsolarPoint(date);
+  const declRad = sub.lat * DEG;
+  const tanDecl = Math.tan(declRad);
+  const points = [];
+  for (let lon = -180; lon <= 180; lon += stepDeg) {
+    const haRad = (lon - sub.lon) * DEG;
+    let lat;
+    if (Math.abs(tanDecl) < 1e-4) {
+      lat = Math.cos(haRad) >= 0 ? 89.5 : -89.5;
+    } else {
+      lat = Math.atan(-Math.cos(haRad) / tanDecl) * RAD;
+    }
+    points.push({ lon, lat: Number(lat.toFixed(2)) });
+  }
+  return points;
+}
+
 export function lunarPhase(date = new Date()) {
   const ms = date instanceof Date ? date.getTime() : Number(date);
   const daysSince = (ms - NEW_MOON_EPOCH_MS) / 86400000;
@@ -193,18 +299,104 @@ export function lunarPhase(date = new Date()) {
   };
 }
 
-export function seasonalTurn(date = new Date()) {
+export function seasonalGatherings(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date);
   const y = d.getUTCFullYear();
-  const marks = [
-    { name: 'Vernal Equinox', ms: Date.UTC(y, 2, 20, 12, 0) },
-    { name: 'Summer Solstice', ms: Date.UTC(y, 5, 21, 12, 0) },
-    { name: 'Autumnal Equinox', ms: Date.UTC(y, 8, 22, 18, 0) },
-    { name: 'Winter Solstice', ms: Date.UTC(y, 11, 21, 16, 0) },
-    { name: 'Vernal Equinox', ms: Date.UTC(y + 1, 2, 20, 12, 0) },
-  ];
   const now = d.getTime();
-  const next = marks.find((m) => m.ms > now) || marks[marks.length - 1];
-  const daysUntil = Math.max(1, Math.ceil((next.ms - now) / 86400000));
-  return { nextName: next.name, daysUntil };
+  const candidates = [];
+  for (const yr of [y, y + 1]) {
+    candidates.push(
+      { id: `vernal-${yr}`, name: 'Vernal Equinox', note: 'Equal light and dark across both hemispheres.', ms: Date.UTC(yr, 2, 20, 14, 0) },
+      { id: `summer-${yr}`, name: 'June Solstice', note: 'Sun reaches its northernmost standstill over the Tropic of Cancer.', ms: Date.UTC(yr, 5, 21, 10, 0) },
+      { id: `autumnal-${yr}`, name: 'Autumnal Equinox', note: 'The terminator stands due North–South from pole to pole.', ms: Date.UTC(yr, 8, 22, 18, 0) },
+      { id: `winter-${yr}`, name: 'December Solstice', note: 'Sun reaches its southernmost standstill over the Tropic of Capricorn.', ms: Date.UTC(yr, 11, 21, 16, 0) },
+    );
+  }
+  return candidates
+    .filter((c) => c.ms > now)
+    .slice(0, 4)
+    .map((c) => ({
+      ...c,
+      daysUntil: Math.max(1, Math.ceil((c.ms - now) / 86400000)),
+    }));
+}
+
+export function seasonalTurn(date = new Date()) {
+  const next = seasonalGatherings(date)[0];
+  return { nextName: next.name, daysUntil: next.daysUntil };
+}
+
+function icsStamp(ms) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+}
+
+function icsEscape(str) {
+  return String(str || '').replace(/[\\,;]/g, (m) => `\\${m}`).replace(/\r?\n/g, '\\n');
+}
+
+// Local-only RFC 5545 calendar export for true local Sunrise & Sunset bells (next N days).
+export function buildSolarIcs(lat, lon, placeName = 'Your Horizon', days = 7, startDate = new Date()) {
+  const nowMs = (startDate instanceof Date ? startDate : new Date(startDate)).getTime();
+  const localSolar = new Date(nowMs + (lon / 15) * 3600000);
+  const baseUtc = Date.UTC(localSolar.getUTCFullYear(), localSolar.getUTCMonth(), localSolar.getUTCDate());
+  const stamp = icsStamp(nowMs);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//PointCast//Align Solar Bells//EN',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:Align · Solar Bells',
+  ];
+
+  for (let i = 0; i < days; i++) {
+    const day = solarDayMoments(lat, lon, baseUtc, i);
+    for (const [key, title, ms] of [
+      ['sunrise', 'Sunrise · Align', day.sunriseMs],
+      ['sunset', 'Sunset · Align', day.sunsetMs],
+    ]) {
+      if (!ms || ms < nowMs - 60000) continue;
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:align-${key}-${Math.round(ms / 60000)}@pointcast.xyz`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART:${icsStamp(ms)}`,
+        `DTEND:${icsStamp(ms + 10 * 60000)}`,
+        `SUMMARY:${icsEscape(`${title} (${placeName})`)}`,
+        `DESCRIPTION:${icsEscape(`True astronomical ${key} for ${placeName}. Open https://pointcast.xyz/align/#at=${lat.toFixed(2)},${lon.toFixed(2)}&dir=${key === 'sunrise' ? 'east' : 'west'}`)}`,
+        'END:VEVENT',
+      );
+    }
+  }
+  lines.push('END:VCALENDAR', '');
+  return lines.join('\r\n');
+}
+
+// Local-only RFC 5545 calendar export for the next four Solstice & Equinox global silent gatherings.
+export function buildSolsticeIcs(startDate = new Date()) {
+  const nowMs = (startDate instanceof Date ? startDate : new Date(startDate)).getTime();
+  const stamp = icsStamp(nowMs);
+  const gatherings = seasonalGatherings(startDate);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//PointCast//Align Seasonal Gatherings//EN',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:Align · Solstice & Equinox Gatherings',
+  ];
+  for (const g of gatherings) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:align-${g.id}@pointcast.xyz`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${icsStamp(g.ms)}`,
+      `DTEND:${icsStamp(g.ms + 10 * 60000)}`,
+      `SUMMARY:${icsEscape(`Align · ${g.name} Silent Horizon`)}`,
+      `DESCRIPTION:${icsEscape(`${g.note} Ten quiet minutes along Earth's dawn/dusk terminator: https://pointcast.xyz/align/#view=horizon`)}`,
+      'END:VEVENT',
+    );
+  }
+  lines.push('END:VCALENDAR', '');
+  return lines.join('\r\n');
 }

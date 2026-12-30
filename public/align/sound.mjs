@@ -147,5 +147,22 @@ export function createAlignSound() {
     setTimeout(() => ringBell(440.0, 0.08), 110);
   }
 
-  return { toggle, setElement, setBreath, ringBell, ringLock, get enabled() { return enabled; } };
+  function ringSolarBell(kind = 'sunrise') {
+    if (!ctx || !enabled) return;
+    const patterns = {
+      dawn: [[293.66, 0, 0.12], [440.0, 320, 0.1], [587.33, 680, 0.08]],
+      sunrise: [[293.66, 0, 0.13], [369.99, 280, 0.11], [440.0, 560, 0.1]],
+      noon: [[440.0, 0, 0.12], [659.25, 240, 0.09]],
+      sunset: [[440.0, 0, 0.12], [369.99, 320, 0.1], [293.66, 660, 0.11]],
+      dusk: [[293.66, 0, 0.12], [220.0, 380, 0.11]],
+      light: [[587.33, 0, 0.07]],
+    };
+    const notes = patterns[kind] || patterns.sunrise;
+    for (const [freq, delayMs, vol] of notes) {
+      if (delayMs === 0) ringBell(freq, vol);
+      else setTimeout(() => ringBell(freq, vol), delayMs);
+    }
+  }
+
+  return { toggle, setElement, setBreath, ringBell, ringLock, ringSolarBell, get enabled() { return enabled; } };
 }
