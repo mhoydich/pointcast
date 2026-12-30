@@ -9,6 +9,7 @@ import { parseSitemap } from './scripts/lib/discovery-audit.mjs';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { normalizeGeneratedSeo } from './src/lib/seo-build.mjs';
 import { isNoindexPath, isRedirectPath, originalPathFor } from './src/lib/seo-rules.mjs';
+import { lastmodForPath } from './src/lib/sitemap-lastmod.mjs';
 import { staticPublicPages } from './src/lib/static-public-pages.mjs';
 
 const githubPages = process.env.POINTCAST_GITHUB_PAGES === '1';
@@ -41,11 +42,11 @@ const SITEMAP_DATED_PATHS = new Set([
 
 function sitemapLastmod(pageUrl) {
   const path = new URL(pageUrl).pathname.replace(/\/$/, '') || '/';
-  const card = path.match(/^\/almanac\/(\d{4}-\d{2}-\d{2})$/);
-  if (card) return new Date(`${card[1]}T12:00:00.000Z`);
-  if (path === '/standards' || path.startsWith('/standards/')) return new Date(SITEMAP_PUBLISHED);
-  if (SITEMAP_DATED_PATHS.has(path)) return new Date(SITEMAP_PUBLISHED);
-  return undefined;
+  const knownDate = path === '/standards' || path.startsWith('/standards/') || SITEMAP_DATED_PATHS.has(path)
+    ? SITEMAP_PUBLISHED
+    : undefined;
+  const iso = lastmodForPath(path, { knownDate });
+  return iso ? new Date(iso) : undefined;
 }
 
 // https://astro.build/config

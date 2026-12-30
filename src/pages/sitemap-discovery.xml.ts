@@ -8,6 +8,7 @@ import { POINTCAST_2029_IDENTITIES } from '../lib/pointcast-2029';
 import afterimageExamples from '../data/afterimage-examples.json';
 import { CABINET_PROFILES } from '../data/agent-cabinet';
 import { isNoindexPath, isRedirectPath, originalPathFor } from '../lib/seo-rules.mjs';
+import { lastmodForPath } from '../lib/sitemap-lastmod.mjs';
 import { BRANDS, PADDLES } from '../lib/paddle-register';
 import { staticPublicPages } from '../lib/static-public-pages.mjs';
 import { filmPaths } from '../../functions/_lib/for-film/film-page.mjs';
@@ -1286,15 +1287,19 @@ export const GET: APIRoute = async () => {
   // name themselves as canonical and don't say noindex are added here, after the ones with a line of their own.
   const listed = new Set(urls.map(([loc]) => loc));
   urls.push(...staticPublicPages().filter((loc) => !listed.has(loc)).filter(isItsOwnPage).map((loc) => [loc, 'monthly', '0.5'] as SitemapEntry));
-  // Static pages and feeds do not share a reliable last-modified timestamp.
-  // A rebuild alone is not evidence that their contents changed.
+  const productDates = new Map(products.map(({ data }) => [`/products/${data.slug}`, data.addedAt.toISOString()]));
+  // Only include <lastmod> when source metadata or non-shallow git history knows a real date.
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
-    <loc>${xmlEscape(loc)}</loc>
+${urls.map(([loc, changefreq, priority]) => {
+  const pathname = new URL(loc).pathname;
+  const lastmod = lastmodForPath(pathname, { knownDate: productDates.get(pathname.replace(/\/$/, '')) });
+  return `  <url>
+    <loc>${xmlEscape(loc)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
-  </url>`).join('\n')}
+  </url>`;
+}).join('\n')}
 </urlset>`;
 
   return new Response(body, {
