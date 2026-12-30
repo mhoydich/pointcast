@@ -4,13 +4,21 @@ import {
   SIX_DIRECTIONS,
   angleDiff,
   bearingBetween,
+  buildSolarIcs,
+  buildSolsticeIcs,
   compass16,
   lunarPhase,
   normDeg,
+  seasonalGatherings,
   seasonalTurn,
   solarPosition,
+  solarSchedule,
+  subsolarPoint,
+  wrapLon,
 } from '/align/astro.mjs';
 import { createDialRenderer } from '/align/dial.mjs';
+import { createGlobeRenderer } from '/align/globe.mjs';
+import { watershedEcology } from '/align/ecology.mjs';
 import { createAlignSound } from '/align/sound.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -18,9 +26,11 @@ const setText = (id, text) => {
   const el = $(id);
   if (el && el.textContent !== text) el.textContent = text;
 };
+
 const LEDGER_KEY = 'align-ledger-v1';
 const dialCanvas = $('dialCanvas');
 const dial = createDialRenderer(dialCanvas);
+const globe = createGlobeRenderer(dialCanvas);
 const sound = createAlignSound();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -29,11 +39,13 @@ const state = {
   customLat: null,
   customLon: null,
   skyOverride: 'auto', // auto | day | night
-  mode: 'align', // align | pray | honor
+  mode: 'align', // align | pray | honor | horizon
   targetId: 'sun', // sun | east | south | west | north | water
   facingDeg: 118,
   wasAligned: false,
   compassActive: false,
+  bellsArmed: false,
+  lastBellFiredKey: null,
   liveWeather: null,
   nearestWater: {
     name: ANCHOR_PLACES[0].waterName,
@@ -51,6 +63,11 @@ const state = {
   // Honor state
   honorIdx: 0,
   honoredSet: new Set(),
+  // Opt-in Silent Horizon room state
+  roomWanted: false,
+  roomConnected: false,
+  roomHumans: 0,
+  lights: [],
 };
 
 function currentCoords() {
@@ -89,6 +106,34 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 
+function formatLocalTime(ms) {
+  if (!ms) return '—';
+  try {
+    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch {
+    return new Date(ms).toISOString().slice(11, 16) + 'Z';
+  }
+}
+
+function formatDurationMin(mins) {
+  if (mins < 60) return `${mins}m`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+function downloadIcs(filename, icsText) {
+  const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function currentTargetBearing(sol) {
   const { lat, lon } = currentCoords();
   if (state.targetId === 'sun') return sol.azimuthDeg;
@@ -107,6 +152,35 @@ function computeSkyPhase(sol) {
   if (state.skyOverride === 'day') return 'day';
   if (state.skyOverride === 'night') return 'night';
   return sol.skyPhase;
+}
+
+function updateSolarBells(now) {
+  const { lat, lon } = currentCoords();
+  const sched = solarSchedule(lat, lon, now);
+  setText('btDawn', formatLocalTime(sched.civilDawnMs));
+  setText('btRise', formatLocalTime(sched.sunriseMs));
+  setText('btNoon', formatLocalTime(sched.solarNoonMs));
+  setText('btSet', formatLocalTime(sched.sunsetMs));
+  setText('btDusk', formatLocalTime(sched.civilDuskMs));
+  if (sched.nextBell) {
+    setText('nextBellLabel', `Next: ${sched.nextBell.name} in ${formatDurationMin(sched.nextBell.minutesUntil)}`);
+  } else {
+    setText('nextBellLabel', sched.polarMode === 'midnight-sun' ? 'Midnight sun' : 'Polar night');
+  }
+
+  // If Solar Bells are armed, chime gently once when crossing any solar bell within +-35s
+  if (state.bellsArmed) {
+    const nowMs = now.getTime();
+    for (const b of sched.bells) {
+      const delta = Math.abs(nowMs - b.atMs);
+      const key = `${b.id}-${Math.floor(b.atMs / 3600000)}`;
+      if (delta <= 35000 && state.lastBellFiredKey !== key) {
+        state.lastBellFiredKey = key;
+        sound.ringSolarBell(b.id);
+        showToast(`${b.name} bell — ${state.place.name}`);
+      }
+    }
+  }
 }
 
 function updateEphemeris() {
@@ -162,7 +236,56 @@ function updateEphemeris() {
     setText('solarEssay', `Today at ${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}, the sun rises at ${Math.round(sol.sunriseAzimuthDeg)}° (${compass16(sol.sunriseAzimuthDeg)}) and sets at ${Math.round(sol.sunsetAzimuthDeg)}° (${compass16(sol.sunsetAzimuthDeg)}), giving ${sol.daylightHours} hours of daylight — ${season.daysUntil} days before the ${season.nextName}.`);
   }
 
-  return { sol, moon, season, wBearing, skyPhase, targetBearing, aligned };
+  // Horizon longitude readout
+  const sub = subsolarPoint(now);
+  const dawnLon = Math.round(wrapLon(sub.lon - 90));
+  const duskLon = Math.round(wrapLon(sub.lon + 90));
+  setText('horizonStatus', `DAWN AT ${Math.abs(dawnLon)}°${dawnLon >= 0 ? 'E' : 'W'} · DUSK AT ${Math.abs(duskLon)}°${duskLon >= 0 ? 'E' : 'W'}`);
+
+  updateSolarBells(now);
+
+  return { now, sol, moon, season, wBearing, skyPhase, targetBearing, aligned };
+}
+
+function renderEcology() {
+  const { lat } = currentCoords();
+  const placeKey = state.customLat != null ? '__custom__' : state.place.id;
+  const eco = watershedEcology(placeKey, lat, state.nearestWater.name, new Date());
+  setText('ecoWatershed', eco.watershed.toUpperCase());
+  setText('ecoSeason', `${eco.seasonLabel} rhythm`);
+  setText('ecoNote', eco.note);
+  const box = $('ecoStewards');
+  if (box) {
+    box.replaceChildren(...eco.stewards.map((s) => {
+      const a = document.createElement('a');
+      a.href = s.url;
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      a.textContent = `${s.name} ↗`;
+      return a;
+    }));
+  }
+}
+
+function renderGatherings() {
+  const grid = $('gatheringGrid');
+  if (!grid) return;
+  const items = seasonalGatherings(new Date());
+  grid.replaceChildren(...items.map((g) => {
+    const tile = document.createElement('div');
+    tile.className = 'gathering-tile';
+    const strong = document.createElement('strong');
+    strong.textContent = g.name;
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'g-date';
+    const d = new Date(g.ms);
+    const localStr = d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    dateSpan.textContent = `${localStr} · in ${g.daysUntil}d`;
+    const p = document.createElement('p');
+    p.textContent = g.note;
+    tile.append(strong, dateSpan, p);
+    return tile;
+  }));
 }
 
 async function fetchLiveContext() {
@@ -183,20 +306,28 @@ async function fetchLiveContext() {
     }
     updateEphemeris();
     renderHonorStep();
+    renderEcology();
   } catch { /* Offline-first: local astronomy runs cleanly without network */ }
 }
 
 // Mode switching
 function setMode(mode) {
   state.mode = mode;
-  ['align', 'pray', 'honor'].forEach((m) => {
+  ['align', 'pray', 'honor', 'horizon'].forEach((m) => {
     const tab = $('tab' + m[0].toUpperCase() + m.slice(1));
     const pane = $('pane' + m[0].toUpperCase() + m.slice(1));
-    tab.setAttribute('aria-selected', String(m === mode));
-    pane.hidden = m !== mode;
+    if (tab) tab.setAttribute('aria-selected', String(m === mode));
+    if (pane) pane.hidden = m !== mode;
   });
   $('prayOverlay').hidden = mode !== 'pray' || !state.prayRunning;
-  if (mode === 'honor') renderHonorStep();
+  dialCanvas.style.cursor = mode === 'align' ? 'grab' : 'default';
+  if (mode === 'honor') {
+    renderHonorStep();
+    renderEcology();
+  }
+  if (mode === 'horizon') {
+    renderGatherings();
+  }
 }
 
 document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -233,6 +364,167 @@ $('snapAlignBtn').addEventListener('click', () => {
   const { targetBearing } = updateEphemeris();
   smoothTurnTo(targetBearing);
 });
+
+// Solar Bells controls
+$('armBellsBtn').addEventListener('click', () => {
+  state.bellsArmed = !state.bellsArmed;
+  const btn = $('armBellsBtn');
+  btn.setAttribute('aria-pressed', String(state.bellsArmed));
+  btn.textContent = state.bellsArmed ? 'Solar bells armed' : 'Arm solar bells';
+  if (state.bellsArmed) {
+    if (!sound.enabled) {
+      sound.toggle(true);
+      $('soundBtn').textContent = 'Sound on';
+      $('soundBtn').setAttribute('aria-pressed', 'true');
+    }
+    sound.ringSolarBell('sunrise');
+    showToast('Solar bells armed for Dawn, Sunrise, Noon, Sunset & Dusk.');
+  } else {
+    showToast('Solar bells disarmed.');
+  }
+});
+
+$('previewBellBtn').addEventListener('click', () => {
+  if (!sound.enabled) {
+    sound.toggle(true);
+    $('soundBtn').textContent = 'Sound on';
+    $('soundBtn').setAttribute('aria-pressed', 'true');
+  }
+  sound.ringSolarBell('dawn');
+  showToast('Dawn solar chime — pure harmonic fifth.');
+});
+
+$('exportSolarIcsBtn').addEventListener('click', () => {
+  const { lat, lon } = currentCoords();
+  const ics = buildSolarIcs(lat, lon, state.place.name, 7, new Date());
+  downloadIcs('align-solar-bells.ics', ics);
+  showToast('Saved 7-day true Sunrise & Sunset calendar (.ics).');
+});
+
+$('exportSolsticeIcsBtn').addEventListener('click', () => {
+  const ics = buildSolsticeIcs(new Date());
+  downloadIcs('align-solstice-equinox.ics', ics);
+  showToast('Saved 4 Solstice & Equinox silent horizon turns (.ics).');
+});
+
+// Opt-in Silent Horizon WebSocket room (/api/room?url=/align/horizon)
+let roomSocket = null;
+let roomSid = null;
+let roomKeep = null;
+
+function closeHorizonRoom() {
+  clearInterval(roomKeep);
+  const old = roomSocket;
+  roomSocket = null;
+  state.roomConnected = false;
+  old?.close();
+}
+
+function leaveHorizonRoom() {
+  state.roomWanted = false;
+  closeHorizonRoom();
+  roomSid = null;
+  state.roomHumans = 0;
+  const btn = $('joinHorizonBtn');
+  btn.textContent = 'Join silent horizon';
+  btn.setAttribute('aria-pressed', 'false');
+  setText('roomCountLabel', 'Solo until you join');
+}
+
+function dropHorizonLight(broadcast = true) {
+  const { lat, lon } = currentCoords();
+  // Round to nearest ~1 degree (~110 km) for privacy
+  const rLat = Math.max(-80, Math.min(80, Math.round(lat)));
+  const rLon = Math.round(wrapLon(lon));
+  state.lights.push({ id: `local-${Date.now()}`, lat: rLat, lon: rLon, born: performance.now() });
+  if (state.lights.length > 40) state.lights.shift();
+  sound.ringSolarBell('light');
+  markTodayStone();
+
+  if (broadcast && roomSocket?.readyState === 1) {
+    const x = Math.round(((rLon + 180) / 360) * 10000);
+    const y = Math.round(((80 - rLat) / 160) * 10000);
+    try {
+      roomSocket.send(JSON.stringify({ type: 'signal', event: 'align:light', x, y, hue: 42 }));
+    } catch { /* ignore */ }
+    showToast(`Silent light placed near ${Math.abs(rLat)}°${rLat >= 0 ? 'N' : 'S'}, ${Math.abs(rLon)}°${rLon >= 0 ? 'E' : 'W'}.`);
+  } else if (broadcast) {
+    showToast('Light placed locally on your horizon. Join to share silently.');
+  }
+}
+
+function connectHorizonRoom() {
+  if (!state.roomWanted || roomSocket) return;
+  const btn = $('joinHorizonBtn');
+  btn.textContent = 'Connecting…';
+  roomSid = roomSid || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+  try {
+    const url = new URL('/api/room', location.origin);
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.searchParams.set('url', '/align/horizon');
+    url.searchParams.set('sid', roomSid);
+    const ws = new WebSocket(url);
+    roomSocket = ws;
+    ws.onopen = () => {
+      if (ws !== roomSocket) return;
+      state.roomConnected = true;
+      state.roomHumans = Math.max(1, state.roomHumans);
+      btn.textContent = 'Leave silent horizon';
+      btn.setAttribute('aria-pressed', 'true');
+      setText('roomCountLabel', `${state.roomHumans} horizon${state.roomHumans === 1 ? '' : 's'} present · silent`);
+      roomKeep = setInterval(() => { if (ws.readyState === 1) ws.send('{"type":"ping"}'); }, 17000);
+      dropHorizonLight(true);
+    };
+    ws.onmessage = ({ data }) => {
+      if (typeof data !== 'string' || data.length > 160000) return;
+      let frame;
+      try { frame = JSON.parse(data); } catch { return; }
+      if (typeof frame?.humans === 'number') {
+        state.roomHumans = Math.max(1, frame.humans);
+        setText('roomCountLabel', `${state.roomHumans} horizon${state.roomHumans === 1 ? '' : 's'} present · silent`);
+      }
+      if (!Array.isArray(frame?.signals)) return;
+      const now = Date.now();
+      for (const sig of frame.signals.slice(-24)) {
+        if (sig?.event !== 'align:light' || sig.sid === roomSid.slice(0, 8)) continue;
+        if (!Number.isSafeInteger(sig.at) || sig.at < now - 60000) continue;
+        if (state.lights.some((l) => l.id === sig.id)) continue;
+        const lon = (sig.x / 10000) * 360 - 180;
+        const lat = 80 - (sig.y / 10000) * 160;
+        state.lights.push({ id: sig.id, lat, lon, born: performance.now() });
+        if (state.lights.length > 40) state.lights.shift();
+        sound.ringSolarBell('light');
+      }
+    };
+    ws.onclose = () => {
+      if (roomSocket === ws) {
+        closeHorizonRoom();
+        if (state.roomWanted) {
+          btn.textContent = 'Join silent horizon';
+          btn.setAttribute('aria-pressed', 'false');
+          setText('roomCountLabel', 'Disconnected · solo view');
+          state.roomWanted = false;
+        }
+      }
+    };
+    ws.onerror = () => ws.close();
+  } catch {
+    leaveHorizonRoom();
+    showToast('Silent horizon unavailable offline. Viewing solo.');
+  }
+}
+
+$('joinHorizonBtn').addEventListener('click', () => {
+  if (state.roomWanted) {
+    leaveHorizonRoom();
+    showToast('Left silent horizon cleanly.');
+  } else {
+    state.roomWanted = true;
+    connectHorizonRoom();
+  }
+});
+
+$('dropLightBtn').addEventListener('click', () => dropHorizonLight(true));
 
 // Pointer drag on sundial
 let dragging = false;
@@ -439,6 +731,7 @@ select.addEventListener('change', () => {
   state.nearestWater = { name: found.waterName, slug: found.waterSlug, lat: found.waterLat, lon: found.waterLon, distanceKm: 0 };
   updateEphemeris();
   renderHonorStep();
+  renderEcology();
   fetchLiveContext();
 });
 
@@ -451,6 +744,7 @@ $('geoBtn').addEventListener('click', () => {
       state.customLon = pos.coords.longitude;
       state.place = { ...state.place, name: `${Math.abs(state.customLat).toFixed(2)}°${state.customLat >= 0 ? 'N' : 'S'}, ${Math.abs(state.customLon).toFixed(2)}°${state.customLon >= 0 ? 'E' : 'W'}` };
       updateEphemeris();
+      renderEcology();
       fetchLiveContext();
       showToast('Aligned to your local coordinates.');
     },
@@ -558,24 +852,37 @@ function tick(nowMs) {
   }
 
   const eph = updateEphemeris();
-  dial.render(nowMs, {
-    mode: state.mode,
-    skyPhase: eph.skyPhase,
-    solar: eph.sol,
-    waterBearing: eph.wBearing,
-    targetBearing: eph.targetBearing,
-    facingDeg: state.facingDeg,
-    aligned: eph.aligned,
-    element: state.practiceId,
-    breathSwell: state.breathSwell,
-    honoredSet: state.honoredSet,
-    honorStepId: SIX_DIRECTIONS[state.honorIdx]?.id,
-  }, reducedMotion);
+  if (state.mode === 'horizon') {
+    const { lat, lon } = currentCoords();
+    globe.render(nowMs, {
+      skyPhase: eph.skyPhase,
+      nowDate: eph.now,
+      userLat: lat,
+      userLon: lon,
+      lights: state.lights,
+      roomConnected: state.roomConnected,
+      roomHumans: state.roomHumans,
+    }, reducedMotion);
+  } else {
+    dial.render(nowMs, {
+      mode: state.mode,
+      skyPhase: eph.skyPhase,
+      solar: eph.sol,
+      waterBearing: eph.wBearing,
+      targetBearing: eph.targetBearing,
+      facingDeg: state.facingDeg,
+      aligned: eph.aligned,
+      element: state.practiceId,
+      breathSwell: state.breathSwell,
+      honoredSet: state.honoredSet,
+      honorStepId: SIX_DIRECTIONS[state.honorIdx]?.id,
+    }, reducedMotion);
+  }
 
   requestAnimationFrame(tick);
 }
 
-// Parse optional #at=lat,lon&dir=sun&el=earth hash
+// Parse optional #at=lat,lon&dir=sun&el=earth&view=horizon hash
 function applyHash() {
   const raw = location.hash.replace(/^#/, '');
   if (!raw) return;
@@ -595,14 +902,25 @@ function applyHash() {
   }
   const el = p.get('el');
   if (['earth', 'water', 'fire', 'air'].includes(el)) selectPractice(el);
+  const view = p.get('view');
+  if (['align', 'pray', 'honor', 'horizon'].includes(view)) setMode(view);
+}
+
+// Offline PWA Service Worker registration
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/align/sw.js', { scope: '/align/' }).catch(() => { /* ignore */ });
+  });
 }
 
 applyHash();
 const initEph = updateEphemeris();
 state.facingDeg = normDeg(initEph.targetBearing - 26); // Start gently 26 deg off so turning to align feels tactile
 renderHonorStep();
+renderEcology();
+renderGatherings();
 renderLedger();
 fetchLiveContext();
 requestAnimationFrame(tick);
 
-window.__align = { state, setMode, smoothTurnTo, updateEphemeris };
+window.__align = { state, setMode, smoothTurnTo, updateEphemeris, dropHorizonLight };
