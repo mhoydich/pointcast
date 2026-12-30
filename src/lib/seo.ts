@@ -137,17 +137,20 @@ export function buildBreadcrumbJsonLd(pathname: string, currentName: string) {
   return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement };
 }
 
-export function buildArticleJsonLd({ id, title, description, datePublished, channel, url }: {
+export function buildArticleJsonLd({ id, title, description, datePublished, channel, url, author = { '@id': `${SITE_ORIGIN}/#person` }, creditText, image }: {
   id: string;
   title: string;
   description: string;
   datePublished: string;
   channel: { name: string; url: string };
   url: string;
+  author?: object | object[] | null;
+  creditText?: string;
+  image?: string;
 }) {
   return {
     '@type': 'Article', '@id': url, identifier: id, headline: title, description, datePublished,
-    inLanguage: 'en-US', author: { '@id': `${SITE_ORIGIN}/#person` }, publisher: { '@id': `${SITE_ORIGIN}/#org` },
+    inLanguage: 'en-US', ...(author ? { author } : {}), ...(creditText ? { creditText } : {}), ...(image ? { image } : {}), publisher: { '@id': `${SITE_ORIGIN}/#org` },
     isPartOf: { '@type': 'Collection', name: channel.name, url: channel.url },
   };
 }
