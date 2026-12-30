@@ -1,10 +1,13 @@
-// Everything here is read in the visitor's browser: Office Noun's list from this folder and officenoun.xyz, anybody else's from objkt's public index.
+// Everything here is read in the visitor's browser: Office Noun's list from this folder and officenoun.xyz, anybody else's from objkt's public index and IPFS.
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const num = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many || one + "s"}`;
 const SHARED = new Set(["KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton", "KT1XaCf6gkjFnKg3QmPfn6gep53moMvjkj1E", "KT1AFq5XorPduoYyWxs5gEyrFK6fVjJVbtCj", "KT1LjmAdYQCLBjwv4S2oFkEzyHVkomAf5MrW"]); // one contract, thousands of artists
 const token = (c, t) => c === "solana" ? `https://magiceden.io/item-details/${t}` : `https://objkt.com/tokens/${c}/${t}`;
-const thumb = (c, t) => `https://assets.objkt.media/file/assets-003/${c}/${t}/thumb400`;
+const CIRCLE = "QmNrhZHUaEqxhyLfqoq1mtHSipkWHeT31LNHb1QEbDHgnc"; // the stand-in that thousands of 2021 pieces carry as their small picture
+// objkt's picture server turns other sites away, so somebody else's pieces come from the artist's own files on IPFS, and our gifts from where we keep them. No file: the piece shows its name.
+const OPEN = /^https:\/\/(?:cdn\.jsdelivr\.net|officenoun\.xyz|pointcast\.xyz|nounsmoney\.xyz)\/[\w./%@+-]+$/;
+const file = (u) => { const m = /^ipfs:\/\/(?:ipfs\/)?([\w./-]+)$/.exec(u || ""); return m ? (m[1].startsWith(CIRCLE) ? "" : "https://ipfs.filebase.io/ipfs/" + m[1]) : OPEN.test(u || "") || /^data:image\//.test(u || "") ? u : ""; };
 const json = async (url, init) => { const r = await fetch(url, init); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
 let sets = [], office = null, back = 0;
 
@@ -19,8 +22,9 @@ function gaps(set) { // what a set is still missing
 const tally = (set) => set.goal ? `${set.goal.want.length - gaps(set).length} of ${set.goal.want.length}` : set.empty ? `${set.pieces.length} of ${set.empty.length}` : String(set.pieces.length);
 
 function picture(p, small) {
-  const img = el("img"); img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.src = (small && p.small) || p.pic;
-  img.onerror = () => { if (p.small && img.src !== p.pic) { img.src = p.pic; return; } img.replaceWith(document.createTextNode(p.name)); };
+  const said = () => el("span", "said", p.name), first = small ? p.small || p.pic : p.pic || p.big; if (!first) return said(); // a big file is only fetched in a tray somebody opened
+  const img = el("img"); img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.src = first;
+  img.onerror = () => { if (p.small && img.src !== p.pic) { img.src = p.pic; return; } img.replaceWith(said()); };
   return img;
 }
 function slot(set, p) { const s = el("div", "s" + (set.plates ? " plate" : "")); s.append(set.plates ? p.name : picture(p, true)); return s; }
@@ -39,7 +43,7 @@ function room() {
 }
 function look(set, p) {
   const d = $("piece"), img = d.querySelector("img"), cap = d.querySelector("figcaption"); cap.replaceChildren();
-  img.hidden = !p.pic; if (p.pic) { img.src = p.pic; img.alt = p.name; } img.style.imageRendering = p.w && p.w <= 128 ? "pixelated" : "";
+  const src = p.big || p.pic; img.hidden = !src; if (src) { img.src = src; img.alt = p.name; } img.style.imageRendering = p.w && p.w <= 128 ? "pixelated" : "";
   img.onerror = () => { img.hidden = true; };
   cap.append(el("strong", "", p.name)); if (p.by || p.line) cap.append(el("p", "", [p.by && "by " + p.by, p.line].filter(Boolean).join(". ")));
   const a = el("a", "more", "Where it lives"); a.href = p.url; a.target = "_blank"; a.rel = "noopener"; cap.append(a); d.showModal();
@@ -76,12 +80,12 @@ async function officeRoom() {
   for (const s of list.filter((x) => x.wallet)) { // fills in by itself when the wallet picks one up
     try {
       const codes = [...new Set(s.empty.map((x) => x.need.split("/")[0]))], held = await json(`https://api.tzkt.io/v1/tokens/balances?account=${s.wallet}&token.contract.in=${codes}&balance.gt=0&select=token`);
-      s.pieces = s.empty.flatMap((x) => { const [c, t] = x.need.split("/"), h = held.find((b) => b.contract.address === c && (!t || b.tokenId === t)); return h ? [{ ...x, by: "PointCast", url: token(c, h.tokenId), pic: thumb(c, h.tokenId) }] : []; });
+      s.pieces = s.empty.flatMap((x) => { const [c, t] = x.need.split("/"), h = held.find((b) => b.contract.address === c && (!t || b.tokenId === t)); return h ? [{ ...x, by: "PointCast", url: token(c, h.tokenId), pic: file(h.metadata?.displayUri || h.metadata?.thumbnailUri) }] : []; });
     } catch {}
   }
   return { list, ok };
 }
-const QL = "https://data.objkt.com/v3/graphql", Q = "query($w:String!){token_holder(where:{holder_address:{_eq:$w},quantity:{_gt:0}},order_by:{last_incremented_at:desc_nulls_last},limit:500){token{name fa_contract token_id content_rating flag fa{name} creators{creator_address holder{alias}}}}}";
+const QL = "https://data.objkt.com/v3/graphql", Q = "query($w:String!){token_holder(where:{holder_address:{_eq:$w},quantity:{_gt:0}},order_by:{last_incremented_at:desc_nulls_last},limit:500){token{name fa_contract token_id thumbnail_uri display_uri content_rating flag fa{name} creators{creator_address holder{alias}}}}}";
 async function theirRoom(who) {
   let address = who;
   if (/\.tez$/i.test(who)) address = (await json(`https://api.tzkt.io/v1/domains?name=${encodeURIComponent(who.toLowerCase())}&select=address`))[0]?.address; // [{ address: "tz1…" }]
@@ -95,7 +99,7 @@ async function theirRoom(who) {
     makers.forEach((m) => people.add(m.creator_address)); held.add(c + "/" + t.token_id); count++;
     const shared = SHARED.has(c), id = shared && maker ? maker.creator_address : c, name = shared && maker ? by || "Somebody without a name" : t.fa?.name || "No name on the box";
     if (!groups.has(id)) groups.set(id, { id, name, say: "", pieces: [], c });
-    groups.get(id).pieces.push({ name: t.name, by, url: token(c, t.token_id), pic: thumb(c, t.token_id) });
+    groups.get(id).pieces.push({ name: t.name, by, url: token(c, t.token_id), pic: file(t.thumbnail_uri), big: file(t.display_uri) || file(t.thumbnail_uri) });
   }
   const list = [...groups.values()].sort((a, b) => b.pieces.length - a.pieces.length), big = list.filter((g) => g.pieces.length > 1), one = list.filter((g) => g.pieces.length === 1).flatMap((g) => g.pieces);
   if (one.length) big.push({ id: "one-of-each", name: "One of each", say: "", pieces: one });
