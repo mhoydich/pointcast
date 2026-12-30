@@ -84,7 +84,7 @@ async function officeRoom() {
 const QL = "https://data.objkt.com/v3/graphql", Q = "query($w:String!){token_holder(where:{holder_address:{_eq:$w},quantity:{_gt:0}},order_by:{last_incremented_at:desc_nulls_last},limit:500){token{name fa_contract token_id content_rating flag fa{name} creators{creator_address holder{alias}}}}}";
 async function theirRoom(who) {
   let address = who;
-  if (/\.tez$/i.test(who)) address = (await json(`https://api.tzkt.io/v1/domains?name=${encodeURIComponent(who.toLowerCase())}&select=address`))[0]?.address?.address;
+  if (/\.tez$/i.test(who)) address = (await json(`https://api.tzkt.io/v1/domains?name=${encodeURIComponent(who.toLowerCase())}&select=address`))[0]?.address; // [{ address: "tz1…" }]
   if (!/^(tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{33}$/.test(address || "")) return null;
   const got = await json(QL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: Q, variables: { w: address } }) });
   if (!got.data) throw new Error("objkt");
