@@ -1,4 +1,4 @@
-import {readState,queryState,selectRows,counts,externalApplicationLink,safeHttpsUrl,sourceDetailEntries,listingLabel,checkedLabel,locationLabel,editionIds} from './model.mjs';
+import {readState,queryState,selectRows,counts,externalApplicationLink,safeHttpsUrl,sourceDetailEntries,listingLabel,checkedLabel,locationLabel,editionIds,editionName} from './model.mjs';
 const $=id=>document.getElementById(id);
 const labels={pointcast:'The whole network',industrynext:'IndustryNext · business & work',intern:'Intern program · Communications Lab',ues:'University of El Segundo · learning',rally:'RALLY · a future area'};
 const notes={pointcast:'Work, learning and contributions share one catalog. Each record keeps its own owner, type, source and terms.',industrynext:'Your business and work briefs first. AI credits are operating support, not salary. Current availability needs reconfirmation.',intern:'A distinct proposed learning program. These pathways are not employment offers; recruitment is closed pending program terms.',ues:'Learning proposals relevant to this view. Program affiliation, admissions, academic credit and mentorship are not established by these proposals.',rally:'No RALLY opportunity records have been approved for this catalog. A future view can use the same data without inventing openings.'};
@@ -49,8 +49,8 @@ function render(){
  $('network').checked=state.network;document.querySelector('.network-toggle').hidden=!!boundEdition||state.site==='pointcast';
  document.querySelectorAll('[data-site]').forEach(a=>{const current=a.dataset.site===state.site;if(current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');a.href=queryState({...state,site:a.dataset.site,network:false});});
  document.querySelectorAll('.edition-nav a').forEach(a=>{if(a.getAttribute('href')===(edition?.route||'/jobs/'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
- $('view-title').textContent=edition?edition.title:labels[state.site];$('view-note').textContent=edition?edition.scope+'. '+edition.locationCaveat:notes[state.site];
- document.title=(edition?edition.title:labels[state.site])+' · PointCast '+(document.body.dataset.page==='jobs'?'Jobs':'Opportunities');
+ $('view-title').textContent=edition?editionName(edition):labels[state.site];$('view-note').textContent=edition?edition.scope+'. '+edition.locationCaveat:notes[state.site];
+ document.title=(edition?editionName(edition):labels[state.site])+' · PointCast '+(document.body.dataset.page==='jobs'?'Jobs':'Opportunities');
  const rows=selectRows(data.opportunities,state),c=counts(rows),external=rows.filter(r=>r.origin==='external');
  $('cards').replaceChildren(...rows.map(card));$('result-count').textContent=c.total+' records · '+external.filter(r=>externalApplicationLink(r)).length+' active employer listings · '+external.filter(r=>r.listingState==='program-reference').length+' program references';
  $('empty').hidden=rows.length>0;
