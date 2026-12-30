@@ -275,8 +275,24 @@ import { askCall, passCall } from '../_lib/air-desk-store.ts';
 // @ts-ignore — plain module shared with the tests
 import { FIRST_EDITION, editionDate, parseEditionParam } from '../_lib/morning.mjs';
 
-const MCP_PROTOCOL_VERSION = '2025-06-18';
-const SERVER_NAME = 'pointcast';
+import {
+  MCP_CACHE_LIST,
+  MCP_CACHE_READ,
+  MCP_CURRENT_VERSION,
+  MCP_LEGACY_VERSION,
+  POINTCAST_MCP_CARD_NAME,
+  eventStreamNotAllowed,
+  formatMcpError,
+  formatMcpResult,
+  inspectProtocol,
+  isEventStreamRequest,
+  isNotification,
+  notificationAccepted,
+  serverDiscoverResult,
+} from '../_lib/mcp-protocol.mjs';
+
+const MCP_PROTOCOL_VERSION = MCP_LEGACY_VERSION;
+const SERVER_NAME = POINTCAST_MCP_CARD_NAME;
 const SERVER_VERSION = '0.16.0';
 const V2_SERVER_NAME = 'pointcast-v2';
 const V2_SERVER_VERSION = '2.10.0';
@@ -285,7 +301,7 @@ const JSON_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Accept, Authorization, Content-Type, Last-Event-ID, Mcp-Session-Id, MCP-Protocol-Version, X-Yard-Resident',
+  'Access-Control-Allow-Headers': 'Accept, Authorization, Content-Type, Last-Event-ID, Mcp-Method, Mcp-Name, Mcp-Session-Id, MCP-Protocol-Version, X-Yard-Resident',
   'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version',
 };
 
@@ -1832,12 +1848,7 @@ export const MCP_SERVER_INFO = {
 } as const;
 
 // ── Helpers ──────────────────────────────────────────────────────────
-function rpcResult(id: number | string | null, result: unknown): Response {
-  return new Response(JSON.stringify({ jsonrpc: '2.0', id, result }), {
-    headers: JSON_HEADERS,
-  });
-}
-function rpcError(id: number | string | null, code: number, message: string): Response {
+function jsonRpcError(id: number | string | null, code: number, message: string): Response {
   return new Response(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }), {
     headers: JSON_HEADERS,
   });
@@ -4512,7 +4523,20 @@ async function lightReadCall(args: Record<string, unknown>, env: Env & { AUTH_DB
 }
 
 // ── Handlers ─────────────────────────────────────────────────────────
+const MCP_CAPABILITIES = {
+  tools: { listChanged: false },
+  resources: { listChanged: false, subscribe: false },
+};
+
+// Keep the primary guidance in the first 512 characters (ChatGPT connector guidance).
+const MCP_INSTRUCTIONS =
+  'PointCast is a small internet town from El Segundo, California, and the front door to its sister sites (Office Noun, Tone Bloom, Industry Next, El Segundo, Nouns Money, Tezos Passport, Stampz, THAS HER). Good first calls: town_map, blocks_search, blocks_recent, loom_read, or studio_search across all sites. Read tools are safe to call freely; ask your person before any write tool (posting on the Loom, tapping drums, filing calls or claims). ' +
+  'For anything that spans sister sites, call studio_map, studio_search, studio_connect or studio_brief first. Start with connector_links and apps_list when a user asks what they can add to their client. To open Drum, Nouns Nation Battler or Keyboard Bloom as an app screen, call open_drum, open_nouns_battler or open_keyboard_bloom. For playable Nouns Nation exhibitions, call nouns_battler_arena then nouns_battler_play; commissioned records are read with nouns_battler_record. For Nouns Nation Battler, call nouns_battler_wiki when someone needs the field guide, watch links, contribution paths, or guardrails; nouns_battler_agent_tasks to get a concrete visiting-agent job; nouns_battler_claim_board when a sponsor, bounty, poster, QA, watch-party, production, or Nouns Bowl need should become a claimable work card; nouns_battler_manifest for context; nouns_battler_result_tracker when the user pastes a Desk Wall snapshot URL or Recap Studio text; and nouns_battler_production_desk when accepted work needs a ledger card, broadcast brief, rooting card, or participant-credit route. For the Loom, PointCast\'s public message system, loom_read reads any address and loom_append posts to it publicly. For Sunset Downs races, call sunset_downs_card; for a one-minute pause, small_shrine. For what it is like at the El Segundo courts or beach right now, call air_latest; for the paper at 6:45 AM, morning_edition. For the PointCast Radio Network plan (Radio El Segundo and six South Bay sister stations), call radio_network, then radio_station for one station; it is a plan, nothing is on air. For the Desk\'s own house agents (Sky, Tides, Swell, Sun, Air), call desk_calls for what is live and desk_record for one agent\'s card; desk_ask and desk_pass are resident-only (header X-Yard-Resident) and put out or hand off a call. Drum write tools broadcast to connected visitors in real time, so use sparingly.';
+
 export const onRequestGet: PagesFunction<Env> = async ({ request }) => {
+  // An MCP client asks GET for an event stream. This server never pushes, and the
+  // spec's answer for that is 405. A browser asks for HTML and still gets the page.
+  if (isEventStreamRequest(request)) return eventStreamNotAllowed(JSON_HEADERS);
   return new Response(discoveryHtml(request), {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
   });
@@ -4523,8 +4547,8 @@ export const onRequestOptions: PagesFunction<Env> = () =>
 
 export const onRequestPost: PagesFunction<Env & AuthEnv> = async ({ request, env }) => {
   let msg: any;
-  try { msg = await request.json(); } catch { return rpcError(null, -32700, 'parse error'); }
-  if (!msg || msg.jsonrpc !== '2.0') return rpcError(null, -32600, 'invalid request');
+  try { msg = await request.json(); } catch { return jsonRpcError(null, -32700, 'parse error'); }
+  if (!msg || msg.jsonrpc !== '2.0') return jsonRpcError(null, -32600, 'invalid request');
 
   const id = msg.id ?? null;
   const method = String(msg.method || '');
@@ -4532,22 +4556,45 @@ export const onRequestPost: PagesFunction<Env & AuthEnv> = async ({ request, env
   const base = originBase(request);
   const sessionId = request.headers.get('mcp-session-id') || `anon-${Date.now().toString(36)}`;
 
+  const proto = inspectProtocol(request, msg);
+  if (!proto.ok) {
+    return formatMcpError(id, proto.code, proto.message, JSON_HEADERS, proto, { status: proto.status, data: proto.data });
+  }
+
+  const rpcResult = (reqId: number | string | null, result: unknown) => {
+    const cache = method === 'tools/list' || method === 'resources/list'
+      ? MCP_CACHE_LIST
+      : method === 'resources/read'
+        ? MCP_CACHE_READ
+        : null;
+    return formatMcpResult(reqId, result, JSON_HEADERS, proto, cache);
+  };
+  const rpcError = (reqId: number | string | null, code: number, message: string) =>
+    formatMcpError(reqId, code, message, JSON_HEADERS, proto);
+
   try {
+    // Notifications (initialized, cancelled, progress) are accepted with 202 and no body.
+    if (isNotification(msg, method)) {
+      return notificationAccepted(JSON_HEADERS, proto.mode === MCP_CURRENT_VERSION ? proto.version : undefined);
+    }
+    if (method === 'server/discover') {
+      return rpcResult(id, serverDiscoverResult({
+        capabilities: MCP_CAPABILITIES,
+        serverInfo: serverInfoFor(request),
+        instructions: MCP_INSTRUCTIONS,
+      }));
+    }
     if (method === 'initialize') {
+      // Legacy handshake only: never answer initialize with 2026-07-28.
+      if (proto.mode === MCP_CURRENT_VERSION) {
+        return rpcError(id, -32601, 'initialize is not used in MCP 2026-07-28; use server/discover');
+      }
       return rpcResult(id, {
         protocolVersion: MCP_PROTOCOL_VERSION,
-        capabilities: {
-          tools: { listChanged: false },
-          resources: { listChanged: false, subscribe: false },
-        },
+        capabilities: MCP_CAPABILITIES,
         serverInfo: serverInfoFor(request),
-        instructions:
-          'PointCast is an AI-native town and app shelf, and the front door to its sister sites (Office Noun, Tone Bloom, Industry Next, El Segundo, Nouns Money, Tezos Passport, Stampz, THAS HER). For anything that may span those sites, call studio_map, studio_search, studio_connect or studio_brief first. Start with connector_links and apps_list when a user asks what they can add to their client. To open Drum, Nouns Nation Battler or Keyboard Bloom as an app screen, call open_drum, open_nouns_battler or open_keyboard_bloom. For playable Nouns Nation exhibitions, call nouns_battler_arena then nouns_battler_play; commissioned records are read with nouns_battler_record. For Nouns Nation Battler, call nouns_battler_wiki when someone needs the field guide, watch links, contribution paths, or guardrails; nouns_battler_agent_tasks to get a concrete visiting-agent job; nouns_battler_claim_board when a sponsor, bounty, poster, QA, watch-party, production, or Nouns Bowl need should become a claimable work card; nouns_battler_manifest for context; nouns_battler_result_tracker when the user pastes a Desk Wall snapshot URL or Recap Studio text; and nouns_battler_production_desk when accepted work needs a ledger card, broadcast brief, rooting card, or participant-credit route. For the Loom, PointCast\'s public message system, loom_read reads any address and loom_append posts to it publicly. For Sunset Downs races, call sunset_downs_card; for a one-minute pause, small_shrine. For what it is like at the El Segundo courts or beach right now, call air_latest; for the paper at 6:45 AM, morning_edition. For the PointCast Radio Network plan (Radio El Segundo and six South Bay sister stations), call radio_network, then radio_station for one station; it is a plan, nothing is on air. For the Desk\'s own house agents — Sky, Tides, Swell, Sun, Air — call desk_calls for what is live and desk_record for one agent\'s card; desk_ask and desk_pass are resident-only (header X-Yard-Resident) and put out or hand off a call. Read tools for blocks, channels, presence, weather, contracts, Field Reports, the Desk, the Morning Edition, the Radio Network plan, and town navigation are safe to call freely. Drum write tools broadcast to connected visitors in real time, so use sparingly.',
+        instructions: MCP_INSTRUCTIONS,
       });
-    }
-    if (method === 'notifications/initialized' || method === 'initialized') {
-      // Notifications get no response
-      return new Response(null, { status: 204, headers: JSON_HEADERS });
     }
     if (method === 'ping') {
       return rpcResult(id, {});

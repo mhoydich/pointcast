@@ -32,7 +32,7 @@ import { isNoindexPath } from '../src/lib/seo-rules.mjs';
 import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
 
-const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
+const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|md|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
 const TEZOS_BRIDGE_HEADER = 'x-pointcast-tezos-session-bridge';
 const RETIRED_PROFILE_ROUTES = new Map([
   ['/profile', '/me'],
@@ -163,7 +163,24 @@ function injectUnfurlCards(response: Response, pathname: string, search = ''): R
   return new Response(transformed.body, { status: transformed.status, statusText: transformed.statusText, headers });
 }
 
+/** The build address answers with the same files as pointcast.xyz. A search engine should list only the real ones. */
+const BUILD_HOST = 'pointcast.pages.dev';
+
+/** The same answer with a note that keeps this copy of it out of search results. */
+function keepOutOfSearch(response: Response): Response {
+  // A redirect already names the real address, and a WebSocket upgrade can't be copied.
+  if (response.status === 101 || (response.headers.has('Location') && response.status >= 300 && response.status < 400)) return response;
+  const copy = new Response(response.body, response);
+  copy.headers.set('X-Robots-Tag', 'noindex');
+  return copy;
+}
+
 export const onRequest: PagesFunction<Env> = async (context) => {
+  const response = await answer(context);
+  return new URL(context.request.url).hostname === BUILD_HOST ? keepOutOfSearch(response) : response;
+};
+
+const answer: PagesFunction<Env> = async (context) => {
   const { request, env, next, waitUntil } = context;
 
   // Only process HTML GETs — skip API calls, static assets, preflights.
@@ -186,9 +203,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // pointcast.pages.dev is this same site at its build address. On December 27,
   // 2026 search engines were listing that copy, with pages from the spring, and
   // not pointcast.xyz. Pages go to the real address. Files, feeds and /api stay
-  // where they are for anything that still asks for them there, and previews
-  // (<hash>.pointcast.pages.dev) are left alone.
-  if (url.hostname === 'pointcast.pages.dev' && (isGet || request.method === 'HEAD') && !looksLikeAsset && !isApiRoute) {
+  // where they are for anything that still asks for them there, with a noindex
+  // header (keepOutOfSearch above): on December 30 the old copies of data files
+  // still filled the results. Previews (<hash>.pointcast.pages.dev) are left alone.
+  if (url.hostname === BUILD_HOST && (isGet || request.method === 'HEAD') && !looksLikeAsset && !isApiRoute) {
     return Response.redirect(new URL(url.pathname + url.search, 'https://pointcast.xyz').toString(), 301);
   }
 
@@ -438,6 +456,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     && wantsHtml
     && url.pathname !== '/'
     && !url.pathname.endsWith('/')
+    && !/^\/b\/\d{4}$/.test(url.pathname)
+    && !/\/[^/]+\.[^/]+$/.test(url.pathname)
     && !STATIC_ASSET_REGEX.test(url.pathname)
     && !isApiRoute;
   let directoryAsset: Response | null = null;
@@ -650,6 +670,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         .on('[style]', {
           element(el) { el.removeAttribute('style'); },
         });
+      // Drop the dock, the ad rail and the live strips that repeat around every page's own words.
+      // The home page keeps them: there they are part of the page.
+      if (url.pathname !== '/') {
+        rewriter.on(
+          'aside[data-dock], aside.open-ad-rail, aside[data-loom-margin], section[data-town-line], #pc-first-see, .cursor-room, #pc-freshness',
+          { element(el) { el.remove(); } },
+        );
+      }
 
       const transformed = rewriter.transform(response);
       // Clone headers so we can add the X-Agent-Mode signal.

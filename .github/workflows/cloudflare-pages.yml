@@ -119,6 +119,14 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # IndexNow tells Bing and other search engines which pages are new. The
+      # addresses come from the live sitemaps, read here and again after the
+      # deploy. Neither step can fail a deploy.
+      - name: Keep the live sitemaps
+        if: steps.token.outputs.present == 'true'
+        continue-on-error: true
+        run: node scripts/indexnow-submit.mjs --save "$RUNNER_TEMP/sitemaps.json"
+
       # wrangler-action installs wrangler 3 into the project, and that install
       # fails on the project's @cloudflare/workers-types 5 peer range. Running
       # wrangler 4 through npx keeps it out of the project's dependency tree.
@@ -162,6 +170,11 @@ jobs:
       - name: Check packed files on pointcast.xyz
         if: steps.token.outputs.present == 'true'
         run: node scripts/pack-dist.mjs --live https://pointcast.xyz
+
+      - name: Tell search engines about new pages
+        if: steps.token.outputs.present == 'true'
+        continue-on-error: true
+        run: node scripts/indexnow-submit.mjs --since "$RUNNER_TEMP/sitemaps.json"
 
       - name: Summary
         if: steps.token.outputs.present == 'true'

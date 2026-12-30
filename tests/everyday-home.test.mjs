@@ -62,7 +62,7 @@ test('built machine catalog agrees with all public discovery surfaces', {skip:!e
   for(const [kind,path] of [['human','/everyday/'],['json','/everyday.json']]){
     const url='https://pointcast.xyz'+path;
     assert.equal(agents.current[kind].everyday,url); assert.equal(agents[kind].everyday,url);
-    assert.ok(read('dist/llms.txt').includes(']('+url+')'));
+    assert.ok(read('dist/llms-catalog.txt').includes(']('+url+')'));
     assert.equal(read('dist/sitemap-discovery.xml').includes('<loc>'+url+'</loc>'), kind==='human', 'the sitemap lists pages, not data files');
   }
 });

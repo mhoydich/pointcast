@@ -4,7 +4,6 @@ import PrizeCastPanel from '../components/PrizeCastPanel.astro';
 import WalletChip from '../components/WalletChip.astro';
 import contracts from '../data/contracts.json';
 import {
-  PRIZE_CAST_FIRST_DRAW_PLACEHOLDER,
   PRIZE_CAST_PENDING_MESSAGE,
   formatTezAmount,
   getPrizeCastSnapshot,
@@ -83,19 +82,24 @@ const metrics = [
   {
     label: 'NEXT DRAW',
     value: pending ? '—' : `${cd.days}d ${String(cd.hours).padStart(2, '0')}h ${String(cd.minutes).padStart(2, '0')}m`,
-    delta: `SUN 18:00 UTC · ${formatUtcLabel(nextDrawDate).toUpperCase()}`,
+    delta: pending ? 'NONE SCHEDULED' : `SUN 18:00 UTC · ${formatUtcLabel(nextDrawDate).toUpperCase()}`,
     rank: '04',
   },
 ];
+
+const castDescription = pending
+  ? 'A design for prize-linked savings on Tezos. The contract has not been deployed, so nothing can be deposited and no draws take place.'
+  : 'Prize-linked savings on Tezos. Deposits stay withdrawable, and the pooled baking rewards go to one participant each week.';
 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   '@id': 'https://pointcast.xyz/cast',
   name: 'Prize Cast',
-  description: 'No-loss prize savings on Tezos. Deposit tez, keep principal, and the weekly yield becomes the prize.',
-  url: 'https://pointcast.xyz/cast',
-  mainEntity: {
+  description: castDescription,
+  url: 'https://pointcast.xyz/cast/',
+  // Nothing to list as a product until a contract exists.
+  mainEntity: pending ? undefined : {
     '@type': 'FinancialProduct',
     name: 'Prize Cast',
     category: 'Prize-linked savings',
@@ -109,7 +113,7 @@ const jsonLd = {
 
 <BlockLayout
   title="Prize Cast"
-  description="No-loss prize savings on Tezos. Deposit tez, keep your principal, and the aggregate yield becomes the weekly prize."
+  description={castDescription}
   image="/images/og/cast.png"
   jsonLd={jsonLd}
   alternates={[{ type: 'application/json', href: '/cast.json', title: 'Prize Cast snapshot (JSON)' }]}
@@ -130,9 +134,11 @@ const jsonLd = {
         </span>
       </div>
       <div class="head__body">
-        <h1 class="display">No-loss prize savings.</h1>
+        <h1 class="display">{pending ? 'Prize Cast, a design.' : 'No-loss prize savings.'}</h1>
         <p class="dek">
-          Deposit tez. Your principal stays liquid. The aggregate baking yield pools each week, and one participant wins the whole thing every Sunday at 18:00 UTC.
+          {pending
+            ? 'This is not running. No contract has been deployed, so nothing can be deposited and no draws take place. The steps below describe how it is meant to work.'
+            : 'Deposit tez. Your principal stays liquid. The aggregate baking yield pools each week, and one participant wins the whole thing every Sunday at 18:00 UTC.'}
         </p>
       </div>
       <div class="head__rail">
@@ -155,16 +161,16 @@ const jsonLd = {
 
     <section class="rhythm" aria-label="Weekly draw rhythm">
       <div class="rhythm__head">
-        <p class="section-kicker">DRAW RHYTHM · 7-DAY</p>
-        <p class="section-note">Sunday 18:00 UTC · the week resets after settlement</p>
+        <p class="section-kicker">{pending ? 'PLANNED DRAW RHYTHM · 7-DAY' : 'DRAW RHYTHM · 7-DAY'}</p>
+        <p class="section-note">{pending ? 'Planned weekly cadence once live (not running)' : 'Sunday 18:00 UTC · the week resets after settlement'}</p>
       </div>
       <div class="rhythm__bar" role="presentation">
         {rhythmDays.map((day) => (
-          <div class={`cell ${day.isToday ? 'cell--today' : ''} ${day.isDrawDay ? 'cell--draw' : ''}`}>
+          <div class={`cell ${day.isToday ? 'cell--today' : ''} ${!pending && day.isDrawDay ? 'cell--draw' : ''}`}>
             <span class="cell__day">{day.label.slice(0, 1)}</span>
             <span class="cell__num">{day.dayNum}</span>
-            {day.isDrawDay && <span class="cell__mark">DRAW</span>}
-            {day.isToday && !day.isDrawDay && <span class="cell__mark">NOW</span>}
+            {!pending && day.isDrawDay && <span class="cell__mark">DRAW</span>}
+            {day.isToday && (pending || !day.isDrawDay) && <span class="cell__mark">NOW</span>}
           </div>
         ))}
       </div>
@@ -186,7 +192,7 @@ const jsonLd = {
           <span class="step__num">02</span>
           <div class="step__body">
             <h3 class="step__title">Stake</h3>
-            <p class="step__note">The pool contract stakes with a Tezos baker. Principal is never at risk — the baker earns ~5% APY, which the contract collects.</p>
+            <p class="step__note">The pool contract stakes with a Tezos baker. The baker's rewards go to the contract.</p>
           </div>
         </li>
         <li class="step">
@@ -210,7 +216,7 @@ const jsonLd = {
       {pending && (
         <div class="pending-band">
           <p class="pending-band__label">DEPOSIT DESK · OFFLINE</p>
-          <p class="pending-band__note">{PRIZE_CAST_PENDING_MESSAGE}. The smoke test is next; this panel goes live the moment the mainnet KT1 lands in <code>contracts.json</code>.</p>
+          <p class="pending-band__note">{PRIZE_CAST_PENDING_MESSAGE}. No contract is deployed yet; this panel stays offline until a mainnet contract is live in <code>contracts.json</code>.</p>
         </div>
       )}
       <PrizeCastPanel contract={prizeCastKt1} minDepositMutez={snapshot.minDepositMutez} />
@@ -238,8 +244,8 @@ const jsonLd = {
             <span>BLOCK</span>
           </div>
           <div class="receipt__empty">
-            <p>{PRIZE_CAST_FIRST_DRAW_PLACEHOLDER}</p>
-            <p class="receipt__empty-sub">No prize has been cast yet. Come back after Sunday 18:00 UTC following the ghostnet smoke test.</p>
+            <p>No draws have taken place.</p>
+            <p class="receipt__empty-sub">The contract has not been deployed.</p>
           </div>
         </div>
       ) : winners.length > 0 ? (
@@ -312,7 +318,7 @@ const jsonLd = {
 
     function tick() {
       const el = document.querySelector(`[data-metric="${SUNDAY_18}"]`);
-      if (!el) return;
+      if (!el || el.classList.contains('metric__value--pending')) return;
       const target = nextSunday18UTC();
       const diff = Math.max(0, target.getTime() - Date.now());
       const totalMinutes = Math.floor(diff / 60_000);

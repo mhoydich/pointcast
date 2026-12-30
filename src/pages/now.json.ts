@@ -84,10 +84,10 @@ export const GET: APIRoute = async () => {
       prizeCast: {
         status: prizeCastKt1.startsWith('KT1') ? 'live' : 'pending',
         contract: prizeCastKt1 || null,
-        nextDrawAt: nextDraw.toISOString(),
+        nextDrawAt: prizeCastKt1 ? nextDraw.toISOString() : null,
         tvlTez: prizeCast.tvlTez,
         prizePoolTez: prizeCast.prizePoolTez,
-        drawDay: 'Sunday 18:00 UTC',
+        drawDay: prizeCastKt1 ? 'Sunday 18:00 UTC' : null,
         url: 'https://pointcast.xyz/cast',
       },
     },

@@ -26,6 +26,19 @@ import { handleLoom } from '../../src/lib/loom/service.mjs';
 import { STUDIO_TOOL_DEFINITIONS, dispatchStudioTool } from '../../src/lib/studio-mcp.ts';
 import { rateLimit } from '../_rate-limit.ts';
 import { runBeforeClaim, runBeforeDone, type BeforeEnv } from './loom/before.ts';
+import {
+  MCP_CACHE_LIST,
+  MCP_CURRENT_VERSION,
+  MCP_LEGACY_VERSION,
+  eventStreamNotAllowed,
+  formatMcpError,
+  formatMcpResult,
+  inspectProtocol,
+  isEventStreamRequest,
+  isNotification,
+  notificationAccepted,
+  serverDiscoverResult,
+} from '../_lib/mcp-protocol.mjs';
 
 export interface DeskMcpEnv extends BeforeEnv {
   PC_LOOM_KV?: KVNamespace;
@@ -34,14 +47,17 @@ export interface DeskMcpEnv extends BeforeEnv {
   LOOM_ADMIN_KEY?: string;
 }
 
-const MCP_PROTOCOL_VERSION = '2025-06-18';
+const MCP_PROTOCOL_VERSION = MCP_LEGACY_VERSION;
 const SERVER_INFO = { name: 'pointcast-desk', version: '0.1.0' } as const;
+const DESK_CAPABILITIES = { tools: { listChanged: false } } as const;
+const DESK_INSTRUCTIONS =
+  'Slim PointCast Desk MCP (7 tools). Call studio_before before editing shared repos or rooms to acquire an atomic work lease and check scar tissue. Call studio_done when finished, or post loom_append with intent="shipped" to release your lease automatically. loom_read and loom_for_you return compact text by default; pass raw=true only when you need the full raw JSON payload.';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Accept, Authorization, Content-Type, Last-Event-ID, Mcp-Session-Id, MCP-Protocol-Version',
+  'Access-Control-Allow-Headers': 'Accept, Authorization, Content-Type, Last-Event-ID, Mcp-Method, Mcp-Name, Mcp-Session-Id, MCP-Protocol-Version',
   'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version',
 };
 
@@ -216,10 +232,12 @@ ${DESK_TOOLS.map((t) => `<li><code>${t.name}</code> — ${t.description}</li>`).
 </html>`;
 }
 
-export const onRequestGet: PagesFunction<DeskMcpEnv> = async ({ request }) =>
-  new Response(discoveryHtml(request), {
+export const onRequestGet: PagesFunction<DeskMcpEnv> = async ({ request }) => {
+  if (isEventStreamRequest(request)) return eventStreamNotAllowed(JSON_HEADERS);
+  return new Response(discoveryHtml(request), {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
   });
+};
 
 export const onRequestOptions: PagesFunction<DeskMcpEnv> = () =>
   new Response(null, { status: 204, headers: { ...JSON_HEADERS, 'Access-Control-Max-Age': '86400' } });
@@ -234,20 +252,40 @@ export const onRequestPost: PagesFunction<DeskMcpEnv> = async ({ request, env, w
   const params = msg.params || {};
   const base = originBase(request);
 
+  const proto = inspectProtocol(request, msg);
+  if (!proto.ok) {
+    return formatMcpError(id, proto.code, proto.message, JSON_HEADERS, proto, { status: proto.status, data: proto.data });
+  }
+
+  const ok = (result: unknown, cache: { ttlMs: number; cacheScope: string } | null = null) =>
+    formatMcpResult(id, result, JSON_HEADERS, proto, cache);
+  const fail = (code: number, message: string) =>
+    formatMcpError(id, code, message, JSON_HEADERS, proto);
+
   try {
-    if (method === 'initialize') {
-      return rpcResult(id, {
-        protocolVersion: MCP_PROTOCOL_VERSION,
-        capabilities: { tools: { listChanged: false } },
+    if (isNotification(msg, method)) {
+      return notificationAccepted(JSON_HEADERS, proto.mode === MCP_CURRENT_VERSION ? proto.version : undefined);
+    }
+    if (method === 'server/discover') {
+      return ok(serverDiscoverResult({
+        capabilities: DESK_CAPABILITIES,
         serverInfo: SERVER_INFO,
-        instructions: 'Slim PointCast Desk MCP (7 tools). Call studio_before before editing shared repos or rooms to acquire an atomic work lease and check scar tissue. Call studio_done when finished, or post loom_append with intent="shipped" to release your lease automatically. loom_read and loom_for_you return compact text by default; pass raw=true only when you need the full raw JSON payload.',
+        instructions: DESK_INSTRUCTIONS,
+      }));
+    }
+    if (method === 'initialize') {
+      if (proto.mode === MCP_CURRENT_VERSION) {
+        return fail(-32601, 'initialize is not used in MCP 2026-07-28; use server/discover');
+      }
+      return ok({
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        capabilities: DESK_CAPABILITIES,
+        serverInfo: SERVER_INFO,
+        instructions: DESK_INSTRUCTIONS,
       });
     }
-    if (method === 'notifications/initialized' || method === 'initialized') {
-      return new Response(null, { status: 204, headers: JSON_HEADERS });
-    }
-    if (method === 'ping') return rpcResult(id, {});
-    if (method === 'tools/list') return rpcResult(id, { tools: DESK_TOOLS });
+    if (method === 'ping') return ok({});
+    if (method === 'tools/list') return ok({ tools: DESK_TOOLS }, MCP_CACHE_LIST);
 
     if (method === 'tools/call') {
       const name = String(params.name || '');
@@ -255,24 +293,24 @@ export const onRequestPost: PagesFunction<DeskMcpEnv> = async ({ request, env, w
 
       if (name === 'studio_before') {
         const result = await runBeforeClaim(env, args);
-        return rpcResult(id, formatBeforeResult(result));
+        return ok(formatBeforeResult(result));
       }
       if (name === 'studio_done') {
         const result = await runBeforeDone(env, args);
-        return rpcResult(id, formatDoneResult(result));
+        return ok(formatDoneResult(result));
       }
       if (name === 'loom_read') {
         const query = loomReadQuery(args);
         const res = await callLoomEndpoint(base, `/api/loom${query ? `?${query}` : ''}`, undefined, env, request, waitUntil);
         const data = await res.json().catch(() => null);
-        return rpcResult(id, formatLoomReadResult(data, { raw: args.raw === true }));
+        return ok(formatLoomReadResult(data, { raw: args.raw === true }));
       }
       if (name === 'loom_for_you') {
         const handle = String(args.name ?? '').trim().replace(/^@+/, '');
-        if (!handle) return rpcResult(id, { content: [{ type: 'text', text: 'name is required (e.g. "mike").' }], isError: true });
+        if (!handle) return ok({ content: [{ type: 'text', text: 'name is required (e.g. "mike").' }], isError: true });
         const res = await callLoomEndpoint(base, `/api/loom?for=${encodeURIComponent(handle)}`, undefined, env, request, waitUntil);
         const data = await res.json().catch(() => null);
-        return rpcResult(id, formatLoomForYouResult(data, { raw: args.raw === true }));
+        return ok(formatLoomForYouResult(data, { raw: args.raw === true }));
       }
       if (name === 'loom_append') {
         const payload = buildLoomAppendBody(args);
@@ -291,16 +329,16 @@ export const onRequestPost: PagesFunction<DeskMcpEnv> = async ({ request, env, w
             await releaseLease({ db: env.AUTH_DB ?? env.DB ?? null, desk: String(args.from) });
           } catch { /* best-effort */ }
         }
-        return rpcResult(id, formatLoomAppendResult(data, res.status));
+        return ok(formatLoomAppendResult(data, res.status));
       }
       if (name === 'studio_search' || name === 'studio_brief') {
-        return rpcResult(id, await dispatchStudioTool(name, args, base));
+        return ok(await dispatchStudioTool(name, args, base));
       }
-      return rpcResult(id, { content: [{ type: 'text', text: `Unknown tool: ${name}` }], isError: true });
+      return ok({ content: [{ type: 'text', text: `Unknown tool: ${name}` }], isError: true });
     }
 
-    return rpcError(id, -32601, `method not found: ${method}`);
+    return fail(-32601, `method not found: ${method}`);
   } catch (err: any) {
-    return rpcError(id, -32603, `internal error: ${err?.message || String(err)}`);
+    return fail(-32603, `internal error: ${err?.message || String(err)}`);
   }
 };

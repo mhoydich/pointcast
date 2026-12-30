@@ -16,7 +16,7 @@ test('three live features agree across built human and machine discovery', {
   const apps = JSON.parse(read('apps.json')).apps;
   const agents = JSON.parse(read('agents.json')).endpoints;
   const html = new JSDOM(read('apps/index.html')).window.document;
-  const llms = read('llms.txt');
+  const llms = read('llms-catalog.txt');
   const sitemap = new JSDOM(read('sitemap-discovery.xml'), { contentType: 'text/xml' }).window.document;
   const urls = [...sitemap.querySelectorAll('loc')].map((node) => node.textContent);
   for (const [key, slug, human, machine] of features) {

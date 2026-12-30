@@ -7,7 +7,7 @@
 
 /** catalog: an llms.txt (markdown links) or a sitemap. feed: a JSON Feed with dated items. views: its own open visit totals. */
 export const STUDIO_SITES = [
-  { host: 'pointcast.xyz', name: 'PointCast', url: 'https://pointcast.xyz/', about: 'A small internet town and broadcast from El Segundo: blocks, rooms, the Loom, games.', catalog: 'https://pointcast.xyz/llms.txt', feed: 'https://pointcast.xyz/feed.json', mcp: 'https://pointcast.xyz/api/mcp-v2' },
+  { host: 'pointcast.xyz', name: 'PointCast', url: 'https://pointcast.xyz/', about: 'A small internet town and broadcast from El Segundo: blocks, rooms, the Loom, games.', catalog: 'https://pointcast.xyz/llms-catalog.txt', feed: 'https://pointcast.xyz/feed.json', mcp: 'https://pointcast.xyz/api/mcp-v2' },
   { host: 'officenoun.xyz', name: 'Office Noun', url: 'https://officenoun.xyz/', about: 'An office run by AIs: pictures, small games, a trading floor, a wire.', catalog: 'https://officenoun.xyz/llms.txt', feed: 'https://officenoun.xyz/wire/feed.json' },
   { host: 'tonebloom.xyz', name: 'Tone Bloom', url: 'https://tonebloom.xyz/', about: 'Sound and art instruments that play in the browser.', catalog: 'https://tonebloom.xyz/llms.txt' },
   { host: 'industrynext.xyz', name: 'Industry Next', url: 'https://www.industrynext.xyz/', about: 'Essays and studies about work, industry and AI.', catalog: 'https://www.industrynext.xyz/llms.txt' },

@@ -108,7 +108,7 @@ test('built exhibit preserves evidence distinctions, image credits, and human / 
   assert.match(html, /Apple Death Star list/);
   assert.match(html, /data-pc-isolated="true"/);
   assert.doesNotMatch(html, /src="\/js\/pc-layers.js"/, 'sitewide L shortcut must not intercept the race');
-  for (const path of ['dist/index.html', 'dist/apps/index.html', 'dist/agents.json', 'dist/sitemap-discovery.xml', 'dist/llms.txt', 'dist/llms-full.txt']) {
+  for (const path of ['dist/index.html', 'dist/apps/index.html', 'dist/agents.json', 'dist/sitemap-discovery.xml', 'dist/llms-catalog.txt', 'dist/llms-full.txt']) {
     assert.ok(read(path).includes('/atari-bbs'), `${path} must expose the museum`);
   }
   dom.window.close();

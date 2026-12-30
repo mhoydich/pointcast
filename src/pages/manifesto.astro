@@ -17,6 +17,7 @@ import BlockLayout from '../layouts/BlockLayout.astro';
 import { getCollection } from 'astro:content';
 import { CHANNEL_LIST } from '../lib/channels';
 import { BLOCK_TYPE_LIST } from '../lib/block-types';
+import contracts from '../data/contracts.json';
 
 const blocks = await getCollection('blocks', ({ data }) => !data.draft);
 const totalBlocks = blocks.length;
@@ -29,13 +30,15 @@ const sinceDate = blocks
   .map((b) => b.data.timestamp.getTime())
   .reduce((min, t) => (t < min ? t : min), Date.now());
 const since = new Date(sinceDate).toISOString().slice(0, 10);
+const registry = Object.entries(contracts as Record<string, { mainnet?: string }>).filter(([key]) => key !== '_doc');
+const liveContractCount = registry.filter(([, entry]) => entry.mainnet?.startsWith('KT1')).length;
 
 // FAQ pairs — both rendered as HTML and as JSON-LD FAQPage schema.
 // Kept small + direct: each Q&A is a quotable standalone unit.
 const faqs = [
   {
     q: 'What is PointCast?',
-    a: 'PointCast is a living broadcast from El Segundo, California — dispatches, faucets, visits, and mints on Tezos. Every piece of content is a Block: a stable JSON schema with a monotonic zero-padded ID. Built by Mike Hoydich with Claude (Anthropic) and Codex (OpenAI). Live at pointcast.xyz since January 2025.',
+    a: `PointCast is a small internet town from El Segundo, California. It publishes numbered posts called Blocks and keeps quiet rooms, games, music, local pages and small things to send to somebody. Mike Hoydich makes it with AI collaborators, including Claude (Anthropic) and Codex (OpenAI). There are ${totalBlocks} Blocks, and the oldest is dated ${since}.`,
   },
   {
     q: 'What is a Block?',
@@ -43,11 +46,11 @@ const faqs = [
   },
   {
     q: 'What makes PointCast "agent-native"?',
-    a: 'Every human HTML page has a machine-readable JSON counterpart at the same logical URL. The site exposes a consolidated discovery manifest at /agents.json, a markdown summary at /llms.txt, JSON Feed v1.1 at /feed.json, RSS 2.0 at /feed.xml, and a stripped-HTML mode for crawlers that sends an X-Agent-Mode header. Agents do not scrape — they read the endpoints.',
+    a: 'Programs can read it as well as people. Every Block has a JSON version at /b/{id}.json and a Markdown version at /b/{id}.md, and many rooms and catalogs have JSON beside the page. /agents.json lists them, /llms.txt is a short guide, and new Blocks come out in /feed.json and /feed.xml. AI readers also get pages with the styles and scripts taken out.',
   },
   {
     q: 'How does stripped-HTML mode work?',
-    a: 'PointCast runs a Cloudflare Pages middleware (functions/_middleware.ts) that detects AI crawlers by User-Agent. Known vendors (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, Atlas, Google-Extended, Meta-ExternalAgent) plus any UA prefixed ai: trigger stripped mode: stylesheets, scripts, preload/preconnect/icon/manifest links, and inline style attributes are removed via HTMLRewriter. Semantic markup and JSON-LD are preserved. Response carries an X-Agent-Mode header. Typical payload savings: ~12%.',
+    a: 'When an AI crawler or assistant asks for a page (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot and others, or any user agent that starts with ai:), PointCast sends the same page without its styles, scripts and icons, and on interior pages drops the repeating sitewide strips (dock, ad rail, Loom margin, town line, freshness and presence chrome). The home page strips, the page text, headings, links and structured data stay. The reply carries an X-Agent-Mode header, and the code is in functions/_middleware.ts.',
   },
   {
     q: 'What is the Blocks schema?',
@@ -59,11 +62,11 @@ const faqs = [
   },
   {
     q: 'What lives on-chain?',
-    a: 'Three smart contracts on Tezos mainnet are planned or live. Visit Nouns FA2 at KT1LP1oTBuudRubAYQDErH7i7mSwazVdohxh — open-supply NFT where each tokenId 0–1199 is a Nouns seed (live since 2026-04-17). DRUM FA1.2 — attention token earned by drumming on /drum (contract written, pending testnet origination). Prize Cast — no-loss prize-linked savings on Tezos (contract written, pending mainnet origination). Built in SmartPy 0.24, integrated via Taquito 25.0 and Beacon.',
+    a: `${liveContractCount} contracts are on Tezos mainnet, among them Visit Nouns (each token is a Nouns seed from 0 to 1199, live since 2026-04-17), Coffee Mugs, the Kennel Club, Profile Objects and the Seals. ${registry.length - liveContractCount} more are in the code without a mainnet address, including DRUM and Prize Cast. The contracts section of https://pointcast.xyz/agents.json has each address and its status.`,
   },
   {
     q: 'Why Tezos and not Ethereum?',
-    a: 'Gas is fractions of a tez (~0.003 ꜩ per mint vs multi-dollar Ethereum gas). FA2 and FA1.2 are simpler, better-documented standards than ERC-721 + ERC-20 combinations. Tezos baking yield funds Prize Cast without bridging. Beacon is the native wallet standard — one protocol covers Kukai, Temple, Umami, Altme. No L2 complexity.',
+    a: 'Gas is fractions of a tez (~0.003 ꜩ per mint vs multi-dollar Ethereum gas). FA2 and FA1.2 are simpler, better-documented standards than ERC-721 + ERC-20 combinations. Beacon is the native wallet standard — one protocol covers Kukai, Temple, Umami, Altme. No L2 complexity.',
   },
   {
     q: `What are the ${channelCount} channels?`,
@@ -75,7 +78,7 @@ const faqs = [
   },
   {
     q: 'What is Prize Cast?',
-    a: 'A no-loss prize-linked savings pool on Tezos. Depositors keep their principal liquid and withdrawable. The contract stakes the aggregate pool with a Tezos baker (~5% APY). Each Sunday 18:00 UTC, anyone can call draw() — on-chain randomness picks one ticket, and the accumulated yield goes to that wallet as the week\'s prize. PoolTogether-flavored, Tezos-native.',
+    a: 'A design for prize-linked savings on Tezos. The contract is written but has not been deployed, so nothing can be deposited and no draws take place. As designed, deposits would stay withdrawable and the baking rewards from the whole pool would go to one participant each week. The code is in contracts/v2/prize_cast.py.',
   },
   {
     q: 'Can I use PointCast content?',
@@ -94,12 +97,12 @@ const faqCount = faqs.length;
 
 const facts = [
   { k: 'site', v: 'pointcast.xyz' },
-  { k: 'since', v: since },
+  { k: 'oldest block', v: since },
   { k: 'blocks', v: `${totalBlocks}` },
   { k: 'channels', v: `${channelCount}` },
   { k: 'types', v: `${typeCount}` },
   { k: 'chain', v: 'Tezos mainnet' },
-  { k: 'contracts', v: '3 (1 live, 2 pending)' },
+  { k: 'contracts', v: `${liveContractCount} on Tezos mainnet` },
   { k: 'hosting', v: 'Cloudflare Pages' },
   { k: 'framework', v: 'Astro 6.1' },
   { k: 'language', v: 'en-US' },
@@ -156,7 +159,7 @@ const jsonLd = {
           '@type': 'DefinedTerm',
           '@id': 'https://pointcast.xyz/manifesto#agent-native',
           name: 'Agent-native',
-          description: 'A design stance where every human HTML page has a machine-readable JSON counterpart at the same logical URL, plus a consolidated discovery manifest at /agents.json. Agents do not scrape — they read the endpoints.',
+          description: 'Built to be read by programs as well as people. On PointCast every Block has a JSON version at /b/{id}.json, many pages have one beside them, and /agents.json lists what is available.',
           inDefinedTermSet: 'https://pointcast.xyz/manifesto#terms',
         },
         {

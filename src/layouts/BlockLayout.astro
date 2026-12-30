@@ -127,11 +127,12 @@ const ogImageType = ogImagePath.endsWith('.jpg') || ogImagePath.endsWith('.jpeg'
       : ogImagePath.endsWith('.svg')
         ? 'image/svg+xml'
         : 'image/png';
+// A title that already names PointCast does not get the site name appended a second time.
 const namesSite = /\bpointcast\b/i.test(title);
 const siteTitle = title === 'Home' || title === ''
   ? 'PointCast'
   : namesSite
-    ? title
+    ? title.trim()
     : legacy
       ? `${title} | PointCast`
       : `${title} — PointCast`;
@@ -185,6 +186,10 @@ const street = /^\/(?:constellation\/?)?$/.test(Astro.url.pathname) ? '' : Astro
     <link rel="canonical" href={canonicalURL} />
     <link rel="alternate" hreflang="en-US" href={canonicalURL} />
     <link rel="alternate" hreflang="x-default" href={canonicalURL} />
+    {/* This page's own data and feeds come first, then the ones every page shares. */}
+    {alternates.map((alt) => (
+      <link rel="alternate" type={alt.type} href={alt.href} title={alt.title} />
+    ))}
     {DISCOVERY_LINKS.map((link) => (
       <link rel={link.rel} type={link.type} href={link.href} title={link.title} />
     ))}
@@ -207,10 +212,6 @@ const street = /^\/(?:constellation\/?)?$/.test(Astro.url.pathname) ? '' : Astro
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={imageAlt ?? siteTitle} />
     <meta name="twitter:site" content="@mhoydich" />
-
-    {alternates.map((alt) => (
-      <link rel="alternate" type={alt.type} href={alt.href} title={alt.title} />
-    ))}
 
     {/* Farcaster Frame — opt-in per page via the `frame` prop. Every
         block gets a single "Open on PointCast" link button by default;
@@ -240,7 +241,6 @@ const street = /^\/(?:constellation\/?)?$/.test(Astro.url.pathname) ? '' : Astro
     <title>{siteTitle}</title>
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    {legacy && <link rel="alternate" type="application/rss+xml" title="PointCast" href="/rss.xml" />}
     {includeManifest && <link rel="manifest" href="/manifest.webmanifest" />}
     {legacy && (
       <>
