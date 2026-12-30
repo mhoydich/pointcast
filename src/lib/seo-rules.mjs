@@ -10,6 +10,7 @@ export const NOINDEX_PATHS = new Set([
   '/me/',
   '/messages/',
   // Utility screens and review pages that already declare noindex in HTML.
+  '/art/v2/',
   '/art/v2/commerce/',
   '/brick-choir/home-join/',
   '/brick-choir/join/',
@@ -52,7 +53,10 @@ export const REDIRECT_PATHS = new Set([
   '/profile/',
   '/sitemap.xml',
   '/random/', // Static meta refresh to a selected block.
+  '/ads/department/', // Forwards to /ad-department/.
 ]);
+// Pages that only send people on: one stop on the TV dial, one saved beat.
+const REDIRECT_SHAPES = [/^\/tv\/(?!assets\/)[^/]+\/$/, /^\/nouns\/drum-club\/bandmates\/play\/[^/]+\/$/];
 
 // Whole sections kept out of search and the sitemap. /pickleball/rankings/ is a preview
 // until Mike says, naming it, that it goes live.
@@ -61,6 +65,11 @@ export const NOINDEX_PREFIXES = [
   '/admin/',
   '/messages/',
   '/nouns-money/note/',
+  // Share cards. Each repeats the page it was made from.
+  '/tide/share/',
+  '/u/',
+  // One wallet's shelf.
+  '/collect/@',
 ];
 
 export function isNoindexPath(pathname, now = new Date()) {
@@ -70,5 +79,39 @@ export function isNoindexPath(pathname, now = new Date()) {
 
 export function isRedirectPath(pathname) {
   const path = pathname.endsWith('/') || pathname.includes('.') ? pathname : `${pathname}/`;
-  return REDIRECT_PATHS.has(path);
+  return REDIRECT_PATHS.has(path) || REDIRECT_SHAPES.some((shape) => shape.test(path));
 }
+
+/** A page that is also at another address, or an earlier version of one. It stays open to people; search engines are pointed at the original. */
+export const ORIGINALS = new Map([
+  ['/gallery/today/', '/gallery/2026-07-22/'], // Change this with the edition /gallery/today shows.
+  ['/night-pond/', '/pond/'],
+  // Word-for-word copies whose main home is nounsmoney.xyz. Keep /nouns-money/gallery/ on its own canonical.
+  ['/nouns-money/links/', 'https://nounsmoney.xyz/links/'],
+  ['/nouns-money/after-hours/', 'https://nounsmoney.xyz/after-hours/'],
+  ['/nouns-money/agents/', 'https://nounsmoney.xyz/agents/'],
+  ['/nouns-money/bot-money/', 'https://nounsmoney.xyz/bot-money/'],
+  ['/nouns-money/good-tidings/', 'https://nounsmoney.xyz/good-tidings/'],
+  ['/nouns-money/nouns-100/', 'https://nounsmoney.xyz/nouns-100/'],
+  ['/nouns-money/nouns-100/editions/dream-museum/', 'https://nounsmoney.xyz/nouns-100/editions/dream-museum/'],
+  ['/nouns-money/nouns-100/editions/luna/', 'https://nounsmoney.xyz/nouns-100/editions/luna/'],
+  ['/nouns-money/nouns-100/editions/pocket-prints/', 'https://nounsmoney.xyz/nouns-100/editions/pocket-prints/'],
+  ['/nouns-money/nouns-100/editions/pop-archive/', 'https://nounsmoney.xyz/nouns-100/editions/pop-archive/'],
+  ['/nouns-money/nouns-100/editions/sol/', 'https://nounsmoney.xyz/nouns-100/editions/sol/'],
+  ['/nouns-money/nouns-100/editions/terra/', 'https://nounsmoney.xyz/nouns-100/editions/terra/'],
+  ['/nouns-money/music/', 'https://nounsmoney.xyz/music/'],
+  ['/nouns-money/music/regional-print/', 'https://nounsmoney.xyz/music/regional-print'],
+  ['/nouns-money/music/regional-print.html', 'https://nounsmoney.xyz/music/regional-print'],
+  ['/nouns-money/collected/regional/print-collection/', 'https://nounsmoney.xyz/music/regional-print'],
+  ['/nouns-money/collected/regional/print-collection.html', 'https://nounsmoney.xyz/music/regional-print'],
+]);
+
+export function originalPathFor(pathname) {
+  const path = pathname.endsWith('/') || pathname.includes('.') ? pathname : `${pathname}/`;
+  const block = path.match(/^\/sparrow\/b\/([^/]+)\/$/);
+  const handle = path.match(/^\/p\/@([^/]+)\/$/);
+  const version = path.match(/^(\/(?:wellspring|games\/noun-pickleball)\/)versions\/[^/]+\/$/);
+  return block ? `/b/${block[1]}/` : handle ? `/p/${handle[1]}/` : version ? version[1] : ORIGINALS.get(path) ?? pathname;
+}
+
+export const originalUrlFor = (pathname) => new URL(originalPathFor(pathname), 'https://pointcast.xyz').href;

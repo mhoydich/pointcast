@@ -1,0 +1,94 @@
+name: Discovery checks
+
+# Search engines, AI assistants and visiting agents find PointCast through the
+# same few files: the page heads, the sitemaps, robots.txt, llms.txt and
+# agents.json. This builds the whole site for a pull request that changes how
+# those are made, reads every built page, and stops on the findings that are a
+# mistake on any page (MUST_BE_ZERO in scripts/seo-scan.mjs). It has no
+# credentials and deploys nothing.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/discovery-check.yml'
+      - 'astro.config.mjs'
+      - 'docs/seo/onpage-allowlist.json'
+      - 'functions/_middleware.ts'
+      - 'functions/.well-known/**'
+      - 'public/.well-known/**'
+      - 'public/llms*.txt'
+      - 'public/llms/**'
+      - 'public/robots.txt'
+      - 'scripts/audit-agent-surfaces.mjs'
+      - 'scripts/seo-scan.mjs'
+      - 'src/layouts/**'
+      - 'src/lib/seo-*.mjs'
+      - 'src/lib/sitemap-lastmod.mjs'
+      - 'src/lib/static-public-pages.mjs'
+      - 'src/pages/agents.json.ts'
+      - 'src/pages/sitemap*'
+      - 'tests/seo-*.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discovery-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      # Before the build, so a mistake here is reported in a minute.
+      - name: Test the discovery code
+        run: node --test tests/seo-*.test.mjs tests/robots-sitemap.test.mjs tests/search-ai-discovery.test.mjs tests/discovery-audit.test.mjs tests/search-landing-pages.test.mjs tests/static-public-pages.test.mjs tests/sitemap-lastmod.test.mjs
+
+      # One retry, as in the deploy: most failures are a passing fetch.
+      - name: Build the whole site
+        run: |
+          if ! npm run build:bare; then
+            echo "::warning title=Build retry::Build failed once; trying again."
+            rm -rf dist
+            npm run build:bare
+          fi
+
+      - name: Read every page
+        run: |
+          set -o pipefail
+          node scripts/seo-scan.mjs --check --json discovery-findings.json | tee discovery-report.md
+      - name: Put the report in the run summary
+        if: always()
+        run: '[ ! -f discovery-report.md ] || head -c 60000 discovery-report.md >> "$GITHUB_STEP_SUMMARY"'
+
+      - name: Check the agent files
+        run: npm run audit:agents
+
+      # The findings, and the pages themselves for comparing with the live site.
+      - name: Pack the built text
+        if: always()
+        run: '[ ! -d dist ] || (cd dist && find . -type f \( -name "*.html" -o -name "*.xml" -o -name "*.txt" -o -name "*.json" -o -name "*.md" \) -size -9M -print0 | tar --null -czf ../built-text.tgz -T -)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: discovery
+          path: |
+            discovery-findings.json
+            discovery-report.md
+            built-text.tgz
+          retention-days: 3
+          if-no-files-found: ignore

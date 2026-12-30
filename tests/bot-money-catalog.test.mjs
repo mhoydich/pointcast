@@ -261,6 +261,6 @@ test('built discovery, block, JSON feed, RSS and sitemap all lead to the same pu
   const sitemap = new JSDOM(text('dist/sitemap-discovery.xml'), { contentType: 'text/xml' });
   const locations = [...sitemap.window.document.querySelectorAll('loc')].map((node) => node.textContent);
   assert.ok(locations.includes(BOT_MONEY_URL));
-  assert.ok(locations.includes(catalog.agentAccess.catalog));
+  assert.ok(!locations.includes(catalog.agentAccess.catalog), 'the sitemap lists pages, not data files');
   sitemap.window.close();
 });

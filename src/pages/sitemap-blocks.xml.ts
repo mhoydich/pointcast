@@ -5,6 +5,7 @@
  */
 import { getCollection } from 'astro:content';
 import { CHANNEL_LIST } from '../lib/channels';
+import { blockLastmod } from '../lib/sitemap-lastmod.mjs';
 import type { APIRoute } from 'astro';
 
 export const GET: APIRoute = async () => {
@@ -20,7 +21,7 @@ export const GET: APIRoute = async () => {
     urls.push({
       // Astro's rendered Block canonicals are directory URLs.
       loc: `${base}/b/${b.data.id}/`,
-      lastmod: b.data.timestamp.toISOString(),
+      lastmod: blockLastmod(b.data.id, b.data.timestamp.toISOString()) ?? b.data.timestamp.toISOString(),
       priority: b.data.type === 'READ' ? '0.8' : '0.6',
     });
   }

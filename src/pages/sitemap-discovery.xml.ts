@@ -7,19 +7,24 @@ import { MASCOT_CARDS } from '../lib/mascot-battler';
 import { POINTCAST_2029_IDENTITIES } from '../lib/pointcast-2029';
 import afterimageExamples from '../data/afterimage-examples.json';
 import { CABINET_PROFILES } from '../data/agent-cabinet';
-import { isNoindexPath } from '../lib/seo-rules.mjs';
+import { isNoindexPath, isRedirectPath, originalPathFor } from '../lib/seo-rules.mjs';
+import { lastmodForPath } from '../lib/sitemap-lastmod.mjs';
 import { BRANDS, PADDLES } from '../lib/paddle-register';
 import { staticPublicPages } from '../lib/static-public-pages.mjs';
 import { filmPaths } from '../../functions/_lib/for-film/film-page.mjs';
 
 type SitemapEntry = [loc: string, changefreq: string, priority: string];
 
+// Pages Functions render these, and each one names its own address without a slash. So do the links to them.
+const NAMED_WITHOUT_SLASH = /^\/(?:films\/[^/]+|agent-economy(?:\/calls)?|claude-5-6|courier|hired|office-band|radius|ues\/office-noun-froggo-pump|yc)$/;
+
+const isFile = (pathname: string) => (pathname.split('/').pop() ?? '').includes('.');
+
+/** The address the page itself calls canonical. Every other HTML page ends in a slash. */
 function canonicalSitemapUrl(loc: string) {
   const url = new URL(loc);
-  const leaf = url.pathname.split('/').filter(Boolean).at(-1) ?? '';
-  // The rendered HTML canonical is slash-terminated; endpoint extensions are
-  // files and keep their extensionless form.
-  if (url.pathname !== '/' && !leaf.includes('.')) url.pathname = `${url.pathname.replace(/\/$/, '')}/`;
+  const bare = url.pathname.replace(/\/$/, '');
+  if (bare && !isFile(bare)) url.pathname = NAMED_WITHOUT_SLASH.test(bare) ? bare : `${bare}/`;
   return url.href;
 }
 
@@ -525,7 +530,6 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/nouns-money/', 'weekly', '0.9'],
   ['https://pointcast.xyz/nouns-money.json', 'weekly', '0.8'],
   ['https://pointcast.xyz/nouns-money/gallery/', 'monthly', '0.8'],
-  ['https://pointcast.xyz/nouns-money/music/', 'monthly', '0.8'],
   ['https://pointcast.xyz/nouns-money/collected/manifest.json', 'monthly', '0.8'],
   ['https://pointcast.xyz/currency-builder/', 'monthly', '0.8'],
   ['https://pointcast.xyz/currency-builder/commons/', 'monthly', '0.8'],
@@ -629,8 +633,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pmm/', 'weekly', '0.9'],
   ['https://pointcast.xyz/pmm/brand/', 'monthly', '0.7'],
   ['https://pointcast.xyz/nouns-messenger/', 'weekly', '0.9'],
-  ["https://pointcast.xyz/arcade-remembrance", "monthly", "0.9"],
-  ["https://pointcast.xyz/arcade-remembrance.json", "monthly", "0.85"],
+  ['https://pointcast.xyz/arcade-remembrance', 'monthly', '0.9'],
+  ['https://pointcast.xyz/arcade-remembrance.json', 'monthly', '0.85'],
   ['https://pointcast.xyz/ai-grand-prix/', 'weekly', '0.9'],
   ['https://pointcast.xyz/atari/', 'monthly', '0.85'],
   ['https://pointcast.xyz/atari/type-in/', 'monthly', '0.85'],
@@ -1180,7 +1184,6 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/passport', 'weekly', '0.7'],
   ['https://pointcast.xyz/quests', 'weekly', '0.7'],
   ['https://pointcast.xyz/quests.json', 'weekly', '0.66'],
-  ['https://pointcast.xyz/walk', 'daily', '0.7'],
   ['https://pointcast.xyz/walk.json', 'daily', '0.66'],
   ['https://pointcast.xyz/room-weather', 'weekly', '0.7'],
   ['https://pointcast.xyz/room-weather.json', 'weekly', '0.66'],
@@ -1267,23 +1270,36 @@ export const GET: APIRoute = async () => {
       '0.65',
     ] as SitemapEntry),
   ];
-  // Keep this bespoke sitemap and @astrojs/sitemap on one noindex policy.
+  // Pages only, in canonical form, on the same noindex/redirect/original policy as @astrojs/sitemap.
+  const isItsOwnPage = (loc: string) => {
+    const path = new URL(loc).pathname;
+    return !isFile(path) && !isNoindexPath(path) && !isRedirectPath(path) && originalPathFor(path) === path;
+  };
+  const seen = new Set<string>();
   const urls = [...staticUrls, ...dynamicUrls]
     .map(([loc, changefreq, priority]) => [canonicalSitemapUrl(loc), changefreq, priority] as SitemapEntry)
-    .filter(([loc]) => !isNoindexPath(new URL(loc).pathname));
+    .filter(([loc]) => {
+      if (!isItsOwnPage(loc) || seen.has(loc)) return false;
+      seen.add(loc);
+      return true;
+    });
   // Pages under public/ aren't Astro routes, so nothing listed them unless somebody added a line above. Any that
   // name themselves as canonical and don't say noindex are added here, after the ones with a line of their own.
   const listed = new Set(urls.map(([loc]) => loc));
-  urls.push(...staticPublicPages().filter((loc) => !listed.has(loc)).map((loc) => [loc, 'monthly', '0.5'] as SitemapEntry));
-  // Static pages and feeds do not share a reliable last-modified timestamp.
-  // A rebuild alone is not evidence that their contents changed.
+  urls.push(...staticPublicPages().filter((loc) => !listed.has(loc)).filter(isItsOwnPage).map((loc) => [loc, 'monthly', '0.5'] as SitemapEntry));
+  const productDates = new Map(products.map(({ data }) => [`/products/${data.slug}`, data.addedAt.toISOString()]));
+  // Only include <lastmod> when source metadata or non-shallow git history knows a real date.
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
-    <loc>${xmlEscape(loc)}</loc>
+${urls.map(([loc, changefreq, priority]) => {
+  const pathname = new URL(loc).pathname;
+  const lastmod = lastmodForPath(pathname, { knownDate: productDates.get(pathname.replace(/\/$/, '')) });
+  return `  <url>
+    <loc>${xmlEscape(loc)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
-  </url>`).join('\n')}
+  </url>`;
+}).join('\n')}
 </urlset>`;
 
   return new Response(body, {

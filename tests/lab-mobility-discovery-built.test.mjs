@@ -31,7 +31,7 @@ test('three live features agree across built human and machine discovery', {
       assert.equal(agents.current[category][key], expected);
       assert.equal(agents[category][key], expected);
       assert.ok(llms.includes(`](${expected})`));
-      assert.ok(urls.includes(expected));
+      assert.equal(urls.includes(expected), category === 'human', 'the sitemap lists pages, not data files');
     }
     assert.ok(existsSync(new URL(`${human.slice(1)}index.html`, dist)));
     assert.doesNotThrow(() => JSON.parse(read(machine.slice(1))));

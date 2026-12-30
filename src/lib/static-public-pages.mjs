@@ -20,7 +20,7 @@ export function wantsIndexing(html, path) {
   if (/http-equiv\s*=\s*["']?refresh/i.test(head) || [...meta('robots'), ...meta('googlebot')].some((v) => /noindex/i.test(v))) return false;
   const canonical = tags.filter((t) => /^<link/i.test(t) && attr(t, 'rel').toLowerCase().split(/\s+/).includes('canonical')).map((t) => attr(t, 'href'));
   if (canonical.length !== 1 || bare(canonical[0]) !== bare(ORIGIN + path)) return false;
-  return /<title[^>]*>[^<]{3,}/i.test(head) && (meta('description')[0] ?? '').length > 20;
+  return /<title[^>]*>[^<]{3,}/i.test(head) && (meta('description')[0] ?? '').trim().length > 0;
 }
 
 /** Every page under public/ that asks to be found, as canonical URLs. Paths robots.txt keeps out are not listed. */

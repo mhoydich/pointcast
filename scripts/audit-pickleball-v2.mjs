@@ -70,7 +70,7 @@ for (const slug of slugs) {
   for (const value of [`${base}${path}/`, `${base}${path}.json`]) {
     check(Object.values(agents.endpoints.current.human).includes(value) || Object.values(agents.endpoints.current.json).includes(value), `${slug}: current registry ${value}`);
   }
-  check(discovery.includes(path) && discovery.includes(`${path}.json`), `${slug}: sitemap`);
+  check(discovery.includes(`<loc>${base}${path}/</loc>`), `${slug}: sitemap`);
   check(llms.includes(path) && fullLlms.includes(path) && agentPage.includes(path), `${slug}: LLM and human discovery`);
 }
 const originalHome = new JSDOM(await read('dist/index.html')).window.document;

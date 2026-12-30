@@ -8,15 +8,20 @@ import sitemap from '@astrojs/sitemap';
 import { parseSitemap } from './scripts/lib/discovery-audit.mjs';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { normalizeGeneratedSeo } from './src/lib/seo-build.mjs';
-import { isNoindexPath, isRedirectPath } from './src/lib/seo-rules.mjs';
+import { isNoindexPath, isRedirectPath, originalPathFor } from './src/lib/seo-rules.mjs';
+import { lastmodForPath } from './src/lib/sitemap-lastmod.mjs';
+import { staticPublicPages } from './src/lib/static-public-pages.mjs';
 
 const githubPages = process.env.POINTCAST_GITHUB_PAGES === '1';
 // The bespoke discovery and Block sitemaps own these routes. Deriving the
 // literal portion from their source keeps the auto sitemap disjoint without
 // maintaining a second 300-entry hand list here.
 const discoverySitemapSource = readFileSync(new URL('./src/pages/sitemap-discovery.xml.ts', import.meta.url), 'utf8');
-const discoveryStaticPaths = new Set([...discoverySitemapSource.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)]
-  .map((match) => match[1].replace(/\/$/, '')));
+const discoveryStaticPaths = new Set([
+  ...[...discoverySitemapSource.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)]
+    .map((match) => match[1].replace(/\/$/, '')),
+  ...staticPublicPages().map((loc) => new URL(loc).pathname.replace(/\/$/, '')),
+]);
 const discoveryDynamicPrefixes = ['/play/games/', '/paddles/', '/afterimage/', '/agents/', '/pairings/', '/products/', '/25/teams/', '/25/2029/', '/mascot-battler/'];
 const isBespokeSitemapPath = (pathname) => {
   const normalized = pathname.replace(/\/$/, '');
@@ -37,11 +42,11 @@ const SITEMAP_DATED_PATHS = new Set([
 
 function sitemapLastmod(pageUrl) {
   const path = new URL(pageUrl).pathname.replace(/\/$/, '') || '/';
-  const card = path.match(/^\/almanac\/(\d{4}-\d{2}-\d{2})$/);
-  if (card) return new Date(`${card[1]}T12:00:00.000Z`);
-  if (path === '/standards' || path.startsWith('/standards/')) return new Date(SITEMAP_PUBLISHED);
-  if (SITEMAP_DATED_PATHS.has(path)) return new Date(SITEMAP_PUBLISHED);
-  return undefined;
+  const knownDate = path === '/standards' || path.startsWith('/standards/') || SITEMAP_DATED_PATHS.has(path)
+    ? SITEMAP_PUBLISHED
+    : undefined;
+  const iso = lastmodForPath(path, { knownDate });
+  return iso ? new Date(iso) : undefined;
 }
 
 // https://astro.build/config
@@ -65,7 +70,7 @@ export default defineConfig({
       // mirrors public/_redirects and functions/_middleware.ts.
       filter: (page) => {
         const path = new URL(page).pathname;
-        return !isNoindexPath(path) && !isRedirectPath(path) && !isBespokeSitemapPath(path);
+        return !isNoindexPath(path) && !isRedirectPath(path) && !isBespokeSitemapPath(path) && originalPathFor(path) === path;
       },
       // customPages is filtered by the same function, so it cannot resurrect a
       // path still listed in sitemap-discovery.xml.ts. Those HTML routes were
