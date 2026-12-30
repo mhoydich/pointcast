@@ -8,15 +8,19 @@ import sitemap from '@astrojs/sitemap';
 import { parseSitemap } from './scripts/lib/discovery-audit.mjs';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { normalizeGeneratedSeo } from './src/lib/seo-build.mjs';
-import { isNoindexPath, isRedirectPath } from './src/lib/seo-rules.mjs';
+import { isNoindexPath, isRedirectPath, originalPathFor } from './src/lib/seo-rules.mjs';
+import { staticPublicPages } from './src/lib/static-public-pages.mjs';
 
 const githubPages = process.env.POINTCAST_GITHUB_PAGES === '1';
 // The bespoke discovery and Block sitemaps own these routes. Deriving the
 // literal portion from their source keeps the auto sitemap disjoint without
 // maintaining a second 300-entry hand list here.
 const discoverySitemapSource = readFileSync(new URL('./src/pages/sitemap-discovery.xml.ts', import.meta.url), 'utf8');
-const discoveryStaticPaths = new Set([...discoverySitemapSource.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)]
-  .map((match) => match[1].replace(/\/$/, '')));
+const discoveryStaticPaths = new Set([
+  ...[...discoverySitemapSource.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)]
+    .map((match) => match[1].replace(/\/$/, '')),
+  ...staticPublicPages().map((loc) => new URL(loc).pathname.replace(/\/$/, '')),
+]);
 const discoveryDynamicPrefixes = ['/play/games/', '/paddles/', '/afterimage/', '/agents/', '/pairings/', '/products/', '/25/teams/', '/25/2029/', '/mascot-battler/'];
 const isBespokeSitemapPath = (pathname) => {
   const normalized = pathname.replace(/\/$/, '');
@@ -65,7 +69,7 @@ export default defineConfig({
       // mirrors public/_redirects and functions/_middleware.ts.
       filter: (page) => {
         const path = new URL(page).pathname;
-        return !isNoindexPath(path) && !isRedirectPath(path) && !isBespokeSitemapPath(path);
+        return !isNoindexPath(path) && !isRedirectPath(path) && !isBespokeSitemapPath(path) && originalPathFor(path) === path;
       },
       // customPages is filtered by the same function, so it cannot resurrect a
       // path still listed in sitemap-discovery.xml.ts. Those HTML routes were
