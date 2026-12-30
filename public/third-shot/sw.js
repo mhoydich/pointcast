@@ -1,8 +1,9 @@
 // Third shot, for a court with no signal. The newest version first; the kept one if the network's slow or gone.
-const CACHE = 'third-shot-v3';
+const CACHE = 'third-shot-v4';
 const ASSETS = [
   './', './style.css', './game.js', './court.js', './flight.js', './sound.js',
   './vendor/office-noun.js', './vendor/office-traits.js', './vendor/three.module.min.js', './vendor/three.core.min.js',
+  './2/', './2/two.css', './2/game.js', './2/point.js', './2/walk.js', './2/flight.js',
   './fonts/caprasimo-latin-400-normal.woff2', './fonts/figtree-latin-400-normal.woff2', './fonts/figtree-latin-600-normal.woff2',
 ];
 
