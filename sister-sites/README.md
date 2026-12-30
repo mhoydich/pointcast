@@ -1,11 +1,12 @@
 # Sister sites
 
-Three sites that live in repositories of their own and go live from here, because the Cloudflare key is here.
+Four sites that live in repositories of their own and go live from here, because the Cloudflare key is here.
 
 | Site | File | Repository |
 | --- | --- | --- |
 | [Industry Next](https://www.industrynext.xyz) | `industrynext.json` | [mhoydich/nouns5.4](https://github.com/mhoydich/nouns5.4) |
 | [tez-cast](https://tez-cast.pages.dev) | `tez-cast.json` | [mhoydich/tez-experiments](https://github.com/mhoydich/tez-experiments), `tez-cast/` |
+| [THAS HER](https://thasher.xyz) | `thasher.json` | [mhoydich/thas-her](https://github.com/mhoydich/thas-her) |
 | [stampz](https://www.stampz.xyz) | `stampz.json` | [mhoydich/tez-experiments](https://github.com/mhoydich/tez-experiments), `tez-stamps/` |
 
 ## Put a change live
