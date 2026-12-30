@@ -114,3 +114,16 @@ test('--check stops on mistakes, and leaves matters of taste to the report', () 
     rmSync(fixture, { recursive: true, force: true });
   }
 });
+
+test('forwarding redirect stubs do not trigger blocking canonical errors', () => {
+  const fixture = mkdtempSync(join(tmpdir(), 'pointcast-seo-redirect-'));
+  const write = (file, html) => { mkdirSync(dirname(join(fixture, file)), { recursive: true }); writeFileSync(join(fixture, file), html); };
+  try {
+    write('tv/hermosa/index.html', '<!doctype html><html lang="en"><head><title>Hermosa TV</title><meta http-equiv="refresh" content="0; url=/tv/#hermosa"></head><body><h1>Hermosa TV</h1></body></html>');
+    write('random/index.html', '<!doctype html><html lang="en"><head><title>Random</title><meta http-equiv="refresh" content="0; url=/b/0001"><link rel="canonical" href="https://pointcast.xyz/random/"></head><body><h1>Random</h1></body></html>');
+    const result = scan({ distDir: fixture, publicDir: fixture, functionsDir: fixture });
+    assert.deepEqual(blocking(result), []);
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});

@@ -146,7 +146,8 @@ function normalizePage(html, path, roots) {
   if (close) head = removeMeta(head, robotsTag);
   const robots = close ? '<meta name="robots" content="noindex">' : '';
   // What a text message or a feed shows when somebody shares the page. Whatever the page says itself wins.
-  const share = [['property', 'og:type', 'website'], ['property', 'og:site_name', 'PointCast'], ['property', 'og:title', shownTitle], ['property', 'og:description', description], ['property', 'og:url', canonical], ['name', 'twitter:card', 'summary_large_image']]
+  // Keep /nouns-money/workshop/ strictly inside package-workshop-artifact.py's declared head-only SEO transform.
+  const share = path === '/nouns-money/workshop/' ? '' : [['property', 'og:type', 'website'], ['property', 'og:site_name', 'PointCast'], ['property', 'og:title', shownTitle], ['property', 'og:description', description], ['property', 'og:url', canonical], ['name', 'twitter:card', 'summary_large_image']]
     .filter(([, key]) => !named(key)).map(([kind, key, value]) => `<meta ${kind}="${key}" content="${quoted(value)}">`).join('');
   head = `<meta name="description" content="${quoted(description)}"><link rel="canonical" href="${canonical}">${robots}${titleInfo.existing ? '' : `<title>${titleInfo.title}</title>`}${share}${head}`;
   if (!validOg) head += `<meta property="og:image" content="${FALLBACK_IMAGE}"><meta property="og:image:type" content="image/png">`;

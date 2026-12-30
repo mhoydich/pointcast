@@ -117,6 +117,7 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
     const ogImages = tags(pageHead, 'meta').filter((tag) => attr(tag, 'property').toLowerCase() === 'og:image').map((tag) => attr(tag, 'content'));
     const ogTypes = tags(pageHead, 'meta').filter((tag) => attr(tag, 'property').toLowerCase() === 'og:image:type').map((tag) => attr(tag, 'content'));
     const robots = tags(pageHead, 'meta').filter((tag) => attr(tag, 'name').toLowerCase() === 'robots').map((tag) => attr(tag, 'content').toLowerCase());
+    const forwards = tags(pageHead, 'meta').some((tag) => attr(tag, 'http-equiv').toLowerCase() === 'refresh');
     const jsonLd = jsonLdValues(html);
     const jsonLdErrors = jsonLd.flatMap((value, i) => { try { JSON.parse(value); return []; } catch (error) { return [`JSON-LD ${i + 1}: ${error.message}`]; } });
     return {
@@ -124,7 +125,7 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
       description: descriptions[0] ?? '', descriptionCount: descriptions.length,
       canonical: canonicals[0] ?? '', canonicalCount: canonicals.length,
       h1Count: tags(html, 'h1').length, ogImage: ogImages[0] ?? '', ogImageCount: ogImages.length, ogType: ogTypes[0] ?? '',
-      noindex: robots.some((value) => value.includes('noindex')), lang: attr(tags(html, 'html')[0] ?? '', 'lang'), svgTitleCount: svgTitleCount(html),
+      noindex: robots.some((value) => value.includes('noindex')), forwards, lang: attr(tags(html, 'html')[0] ?? '', 'lang'), svgTitleCount: svgTitleCount(html),
       jsonLdCount: jsonLd.length, jsonLdErrors, jsonLd, inSitemap: sitemapUrls.has(expectedCanonical),
     };
   });
@@ -139,8 +140,8 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
     if (page.description) (byDescription.get(page.description) ?? byDescription.set(page.description, []).get(page.description)).push(page);
     if (page.titleCount !== 1) add('title: head count is not one', page, String(page.titleCount));
     if (/— PointCast — PointCast$/i.test(page.title)) add('title: doubled PointCast branding', page, page.title);
-    // A noindex page may name the page it belongs to, and an ad is a picture in somebody else's frame.
-    const ownAddress = !page.noindex && !page.path.startsWith('/ads/nouns-drum-club/');
+    // A noindex or forwarding page may name the page it belongs to (or omit its own canonical), and an ad is a picture in somebody else's frame.
+    const ownAddress = !page.noindex && !page.forwards && !isRedirectPath(page.path) && !page.path.startsWith('/ads/nouns-drum-club/');
     if (page.descriptionCount !== 1) add('description: count is not one', page, String(page.descriptionCount));
     if (page.description.length > 160) add('description: over 160 characters', page, `${page.description.length}: ${page.description}`);
     if (/[←›]/.test(page.description)) add('description: a menu, not a sentence', page, page.description);
