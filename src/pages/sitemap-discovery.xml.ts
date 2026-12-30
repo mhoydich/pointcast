@@ -525,7 +525,6 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/nouns-money/', 'weekly', '0.9'],
   ['https://pointcast.xyz/nouns-money.json', 'weekly', '0.8'],
   ['https://pointcast.xyz/nouns-money/gallery/', 'monthly', '0.8'],
-  ['https://pointcast.xyz/nouns-money/music/', 'monthly', '0.8'],
   ['https://pointcast.xyz/nouns-money/collected/manifest.json', 'monthly', '0.8'],
   ['https://pointcast.xyz/currency-builder/', 'monthly', '0.8'],
   ['https://pointcast.xyz/currency-builder/commons/', 'monthly', '0.8'],
