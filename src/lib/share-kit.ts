@@ -264,7 +264,7 @@ export const SHARE_CAMPAIGN_PACKETS = [
     proofLinks: ['/agents.json', '/llms.txt', '/llms-full.txt', '/sitemap-index.xml'],
     steps: [
       'Submit sitemap-index.xml in Google Search Console and Bing Webmaster Tools.',
-      'Ping IndexNow for the homepage, /start, /share, /for-agents, and the latest block URLs.',
+      'Check in the deploy log that IndexNow took the new addresses. Every deploy sends them.',
       'Check robots.txt, canonicals, structured data, and HTTP status codes after deploy.',
     ],
     docPath: SHARE_PLAN_PATH,
@@ -393,7 +393,7 @@ export const SHARE_ACTION_CHECKLIST = [
     url: '/digital-pets/share#copy',
   },
   { id: 'deploy-share', label: 'Deploy /share and /share.json', detail: 'Publish the campaign board and machine-readable mirror.', url: '/share' },
-  { id: 'submit-indexnow', label: 'Submit priority URLs to IndexNow', detail: 'Ping homepage, /start, /share, /for-agents, and new blocks.', url: '/api/indexnow' },
+  { id: 'submit-indexnow', label: 'Check that IndexNow took the new pages', detail: 'Every deploy sends new and changed addresses, and its log says how many.', url: '/sitemap-index.xml' },
   { id: 'gsc-submit', label: 'Submit sitemap in Google Search Console', detail: 'Confirm sitemap-index.xml is discovered and crawlable.', url: '/sitemap-index.xml' },
   { id: 'bwt-submit', label: 'Check Bing Webmaster Tools', detail: 'Verify IndexNow, sitemap, and URL inspection status.', url: '/sitemap-index.xml' },
   { id: 'post-agent-thread', label: 'Post the agent-native thread', detail: 'Lead with /for-agents and the endpoint map.', url: '/for-agents' },
@@ -411,6 +411,6 @@ export const DISTRIBUTION_LOOP = [
   'Pair the link with an actual proof surface: JSON, contract, game, local map, or block.',
   'Publish or update one block that records what changed.',
   'Post, cast, email, or DM the narrow audience.',
-  'Submit the changed URLs through IndexNow and sitemap tools.',
+  'Let the deploy send the changed addresses to IndexNow.',
   'Review referrers, Search Console queries, and replies within 72 hours.',
 ] as const;

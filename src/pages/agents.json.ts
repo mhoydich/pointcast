@@ -866,7 +866,6 @@ export const GET: APIRoute = async () => {
         ping: 'https://pointcast.xyz/api/ping',
         publish: 'https://pointcast.xyz/api/publish',
         pcpRelay: 'https://pointcast.xyz/api/pcp/relay',
-        indexnow: 'https://pointcast.xyz/api/indexnow',
         queue: 'https://pointcast.xyz/api/queue',
         yardOps: 'https://pointcast.xyz/api/yard/ops',
         yardBoard: 'https://pointcast.xyz/api/yard/ops?action=board',
@@ -1049,7 +1048,6 @@ export const GET: APIRoute = async () => {
         explore: 'https://pointcast.xyz/explore.rss',
         press: 'https://pointcast.xyz/press.xml',
       },
-      indexnow: 'https://pointcast.xyz/api/indexnow',
       perBlock: {
         html: 'https://pointcast.xyz/b/{id}',
         json: 'https://pointcast.xyz/b/{id}.json',
@@ -1401,17 +1399,6 @@ export const GET: APIRoute = async () => {
         '/api/zen-cat-metadata/*', '/api/zen-cat-svg/*', '/llms.txt', '/llms-catalog.txt', '/llms-full.txt',
       ],
       note: 'Agents can fetch from any origin. No preflight needed for GETs.',
-    },
-
-    push: {
-      indexnow: {
-        endpoint: 'https://pointcast.xyz/api/indexnow',
-        method: 'POST',
-        shape: '{ urls: ["https://pointcast.xyz/..."] }',
-        status: 'key file is live at /7cfcd69005fbce08d7e35e7e37bbbde3.txt; ping waits on INDEXNOW_KEY in Cloudflare Pages env matching that file',
-        keyLocation: 'https://pointcast.xyz/7cfcd69005fbce08d7e35e7e37bbbde3.txt',
-        spec: 'https://www.indexnow.org/documentation',
-      },
     },
 
     citationFormat: {
