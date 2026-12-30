@@ -123,7 +123,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'drum-token',
     term: 'DRUM Token',
-    definition: 'A planned FA1.2 fungible token on Tezos. Earned by drumming on /drum and claimed via a signed-voucher flow: the server issues a time-bounded signed claim, the user submits it on-chain to mint DRUM to their wallet. Contract written (contracts/v2/drum_token.py), pending ghostnet origination.',
+    definition: 'A planned FA1.2 fungible token on Tezos. Earned by drumming on /drum and claimed via a signed-voucher flow: the server issues a time-bounded signed claim, the user submits it on-chain to mint DRUM to their wallet. Contract written (contracts/v2/drum_token.py), not yet deployed on mainnet.',
     seeAlso: ['fa1-2', 'drum-room', 'signed-voucher'],
     category: 'chain',
   },
@@ -184,7 +184,7 @@ export const GLOSSARY: Term[] = [
   {
     slug: 'drum-room',
     term: 'Drum room',
-    definition: 'The multiplayer cookie-clicker percussion surface at /drum. Five-drum rack (Low, Mid, High, Bell, Shaker) with progressive unlocks at personal tap milestones. Uses deterministic Web Audio synthesis — every tap you and every remote drummer makes is audible in real time. Feeds the DRUM Token claim flow.',
+    definition: 'The multiplayer cookie-clicker percussion surface at /drum. Five-drum rack (Low, Mid, High, Bell, Shaker) with progressive unlocks at personal tap milestones. Uses deterministic Web Audio synthesis: every tap you and every remote drummer makes is audible in real time.',
     seeAlso: ['drum-token', 'spinning'],
     canonicalUrl: 'https://pointcast.xyz/drum',
     category: 'mechanic',

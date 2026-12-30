@@ -161,16 +161,16 @@ const jsonLd = {
 
     <section class="rhythm" aria-label="Weekly draw rhythm">
       <div class="rhythm__head">
-        <p class="section-kicker">DRAW RHYTHM · 7-DAY</p>
-        <p class="section-note">Sunday 18:00 UTC · the week resets after settlement</p>
+        <p class="section-kicker">{pending ? 'PLANNED DRAW RHYTHM · 7-DAY' : 'DRAW RHYTHM · 7-DAY'}</p>
+        <p class="section-note">{pending ? 'Planned weekly cadence once live (not running)' : 'Sunday 18:00 UTC · the week resets after settlement'}</p>
       </div>
       <div class="rhythm__bar" role="presentation">
         {rhythmDays.map((day) => (
-          <div class={`cell ${day.isToday ? 'cell--today' : ''} ${day.isDrawDay ? 'cell--draw' : ''}`}>
+          <div class={`cell ${day.isToday ? 'cell--today' : ''} ${!pending && day.isDrawDay ? 'cell--draw' : ''}`}>
             <span class="cell__day">{day.label.slice(0, 1)}</span>
             <span class="cell__num">{day.dayNum}</span>
-            {day.isDrawDay && <span class="cell__mark">DRAW</span>}
-            {day.isToday && !day.isDrawDay && <span class="cell__mark">NOW</span>}
+            {!pending && day.isDrawDay && <span class="cell__mark">DRAW</span>}
+            {day.isToday && (pending || !day.isDrawDay) && <span class="cell__mark">NOW</span>}
           </div>
         ))}
       </div>
@@ -216,7 +216,7 @@ const jsonLd = {
       {pending && (
         <div class="pending-band">
           <p class="pending-band__label">DEPOSIT DESK · OFFLINE</p>
-          <p class="pending-band__note">{PRIZE_CAST_PENDING_MESSAGE}. The smoke test is next; this panel goes live the moment the mainnet KT1 lands in <code>contracts.json</code>.</p>
+          <p class="pending-band__note">{PRIZE_CAST_PENDING_MESSAGE}. No contract is deployed yet; this panel stays offline until a mainnet contract is live in <code>contracts.json</code>.</p>
         </div>
       )}
       <PrizeCastPanel contract={prizeCastKt1} minDepositMutez={snapshot.minDepositMutez} />
