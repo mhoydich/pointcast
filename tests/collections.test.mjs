@@ -23,3 +23,7 @@ test('the page keeps nothing, and is served as written', () => {
   for (const no of ['localStorage', 'sessionStorage', 'document.cookie', 'sendBeacon', 'innerHTML']) assert.ok(!js.includes(no), no);
   assert.equal(isStandaloneStaticRoom('/collections/'), true); assert.equal(isStandaloneStaticRoom('/collection/'), false);
 });
+test('a .tez name turns into an address', () => {
+  // Asked for one field, TzKT answers with a list of just that field: [{ address: "tz1…" }], not [{ address: { address } }].
+  assert.match(read('collections/collections.js'), /select=address`\)\)\[0\]\?\.address;/);
+});
