@@ -1,13 +1,15 @@
-// The office's Discord machine: ten slash commands and their buttons, answered from a signed POST.
+// The office's Discord machine: eleven slash commands and their buttons, answered from a signed POST.
 // Nothing is logged about who asked. /clock-in keeps a date and two counts under a hash, and a daily total, in KV:
 // no name, no id, no server. /glue puts the two things somebody typed on the paper chain, which is public, and says so.
 // Everything else somebody types only ever comes back as text.
+// /first-day is six questions, and lives in discord-first-day.mjs. It keeps nothing unless they press "count me in".
 // Pictures live in the Office Noun site repo, under public/machine/. The commands are registered from there too
 // (mhoydich/officenoun, data/discord.json), so a new command needs both.
 
 import { DISCORD_PUBLIC_KEY } from './discord-key.mjs';
 import { BADGES } from './discord-badges.mjs';
 import { readStrip } from './paper-chain.mjs';
+import * as firstDay from './discord-first-day.mjs';
 
 export const PICTURES = 'https://officenoun.xyz/machine/';
 export const LIVE_NOW = 'https://live.officenoun.pages.dev/live/now';
@@ -378,12 +380,16 @@ const unknown = () => reply(embed('hm', "the machine doesn't know that one.", 'r
 
 /** `interaction` is Discord's object; only the command name and options are read, plus the user's id for desk and clock. */
 export function command(interaction, deps) {
+  if (interaction?.data?.name === 'first-day') return firstDay.start();
   return answer(interaction?.data?.name, interaction, false, deps);
 }
 
 /** A press of `m:WHAT` or `m:WHAT:q` gives what /WHAT gives, and :q means only they see it. */
 export async function button(interaction, deps) {
-  const m = /^m:(dice|fortune|desk|clock-in|what-is-on)(:q)?$/.exec(String(interaction?.data?.custom_id));
+  const pressed = String(interaction?.data?.custom_id);
+  if (pressed === 'm:first-day:q' || pressed === 'm:first-day') return firstDay.start();
+  if (pressed.startsWith('f:')) return firstDay.press(interaction, userId(interaction), deps);
+  const m = /^m:(dice|fortune|desk|clock-in|what-is-on)(:q)?$/.exec(pressed);
   if (!m) return unknown();
   const res = await answer(m[1], interaction, Boolean(m[2]), deps);
   // discord says who used a slash command but not who pressed a button, so a public answer says whose it is.
