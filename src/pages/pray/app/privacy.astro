@@ -4,7 +4,10 @@
 //
 // What it says about Silent Horizon is how two files behave, so change them together:
 //   functions/api/room.ts          passes on the room and the ID, and nothing else about a visitor.
-//   workers/presence/src/index.ts  keeps the ID and the time for 14 days, and its alarm clears them daily.
+//   workers/presence/src/index.ts  means to keep the ID and the time for 14 days, and its alarm clears them daily.
+// Don't promise a day. That clean-up swallows storage errors, and if its alarm fails for good or can't be set again,
+// nothing runs until someone next joins the room:
+//   https://developers.cloudflare.com/durable-objects/api/alarms/
 // Cloudflare's own records aren't ours to set. The app puts the ID in the address it connects to (?sid=), and a request
 // record can hold that address beside the visitor's IP. Cloudflare gives a minimum for its samples, not a limit:
 //   https://developers.cloudflare.com/observability/logs/datasets/#sampled-analytics-datasets
@@ -89,8 +92,8 @@ li{margin-top:.35em}
 <p>To stop, tap Leave, go to another room or leave the app. Any of those disconnects you.</p>
 
 <h2>What PointCast keeps</h2>
-<p>When you join Silent Horizon, we save the random ID and the time. That’s how PointCast’s rooms tell a returning visitor from a new one, though yours is new every time. We don’t save your place. The ID and the time are deleted within fifteen days, though our host’s recovery history can reach back another thirty.</p>
-<p>What we save has no name, place or internet address with it. On its own it doesn’t show whose it was, so we may not be able to find yours if you ask. It goes by itself.</p>
+<p>When you join Silent Horizon, we save the random ID and the time. That’s how PointCast’s rooms tell a returning visitor from a new one, though yours is new every time. We don’t save your place. A daily clean-up is set to delete the ID and the time once they’re two weeks old, so they should be gone in about fifteen days. We can’t promise the day. If a clean-up fails, they can stay much longer, until a later one works. Our host’s recovery history can reach back another thirty days.</p>
+<p>What we save has no name, place or internet address with it. On its own it doesn’t show whose it was, so we may not be able to find yours if you ask.</p>
 <p>Our host, Cloudflare, can keep records of its own. The random ID is part of the web address Pray connects to, so a record of your connection could put that ID beside your internet address and the time. The place you picked isn’t part of the web address. Cloudflare says it keeps <a href="https://developers.cloudflare.com/observability/logs/datasets/#sampled-analytics-datasets">a sample of requests for at least 31 days</a>. That’s a minimum, not a limit, and we can’t promise when a record of yours would be gone.</p>
 <p>Cloudflare carries the connection for us and is bound by its data processing terms to protect personal data it handles. We don’t sell what the app sends, use it for advertising, or give it to anyone beyond what’s described here.</p>
 
