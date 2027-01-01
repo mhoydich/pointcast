@@ -44,6 +44,8 @@ import {
 const EXPLORER = 'https://explorer.etherlink.com/tx/';
 const MAX_HEADER_B64 = 16_384;
 const MAX_FACILITATOR_RESPONSE = 65_536;
+// SHA-256 of the standalone method, canonical path, and empty body.
+export const X402_STANDALONE_REQUEST_HASH = 'dc3c9935dc13cc4cce44833bc66b71b3cd8e936b5fe6ffd33d21b9a4de7e08d2';
 
 export const X402_JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -124,7 +126,15 @@ export interface X402ReceiptProduct {
   resourceId?: string | null;
   agentId?: string | null;
   beforeSettlement?: () => Promise<void>;
-  afterSettlementObserved?: (observation: X402SettlementObservation) => Promise<void>;
+  afterSettlementObserved?: (observation: X402SettlementObservation, terms: X402SettlementTerms) => Promise<void>;
+}
+
+export interface X402SettlementTerms {
+  readonly asset: string;
+  readonly payTo: string;
+  readonly facilitator: string;
+  readonly mode: 'live' | 'test';
+  readonly requestHash: string;
 }
 
 export interface X402SettlementObservation {
@@ -406,6 +416,104 @@ async function listRecent(env: X402Env, action: string | null): Promise<Response
   });
 }
 
+async function signX402Receipt(
+  signingKey: CryptoKey,
+  { transaction: transactionHash, payer, amount }: Pick<X402SettlementObservation, 'transaction' | 'payer' | 'amount'>,
+  terms: X402SettlementTerms,
+  product: X402ReceiptProduct = {},
+): Promise<JsonRecord> {
+  const timestamp = new Date().toISOString();
+  const blockId = `x402-${transactionHash.slice(2, 14)}`;
+  const spend: JsonRecord = {
+    agent: product.agentId ? 'registered-instance' : 'external',
+    agent_id: product.agentId ?? null,
+    loop: product.loop || 'x402',
+    amount_usd: Number(amount) / 1e6,
+    currency: 'usd',
+    merchant: 'pointcast.xyz',
+    merchant_url: product.merchantUrl || 'https://pointcast.xyz/x402',
+    payee_agent: 'pointcast',
+    payee_agent_id: X402_TREASURY_AGENT_ID,
+    mode: terms.mode,
+    status: 'settled',
+    credential_type: 'onchain-permit2',
+    context: product.context || 'x402 v2 payment on Etherlink settled through the TZ APAC facilitator; PointCast countersigns this receipt so the payer can prove the spend anywhere.',
+  };
+  const spendManifest = buildSpendManifest(spend, blockId, timestamp);
+  const spendSignature = await signCanonicalPayload(spendManifest, signingKey);
+  const signedSpend: JsonRecord = { ...spend, spec: X402_SPEC, signature: spendSignature, signing_alg: 'ed25519' };
+  const receiptCore: JsonRecord = {
+    id: blockId,
+    timestamp,
+    type: 'RECEIPT',
+    receipt_schema: X402_RECEIPT_SPEC,
+    request_hash: terms.requestHash,
+    action_result: product.action ? { status: 'pending' } : { status: 'settled' },
+    resource_id: product.resourceId ?? (product.action ? null : transactionHash),
+    split_policy_version: X402_SPLIT_POLICY_VERSION,
+    agent_id: product.agentId ?? null,
+    ...(product.action ? { action: product.action } : {}),
+    spend: signedSpend,
+    settlement: {
+      rail: 'x402',
+      x402_version: X402_VERSION,
+      scheme: X402_SCHEME,
+      network: X402_NETWORK,
+      chain_id: X402_CHAIN_ID,
+      asset: terms.asset,
+      asset_symbol: 'USDC',
+      amount_units: amount,
+      payer,
+      pay_to: terms.payTo,
+      tx: transactionHash,
+      explorer: `${EXPLORER}${transactionHash}`,
+      facilitator: terms.facilitator,
+      gas_payer: 'facilitator',
+    },
+    verify: {
+      endpoint: X402_VERIFY_ENDPOINT,
+      keys: X402_KEYS_ENDPOINT,
+      identities: 'https://pointcast.xyz/data/agent-identities.json',
+      spec: 'https://pointcast.xyz/.well-known/agent-payments.json',
+    },
+    manifest_signed: spendManifest,
+  };
+
+  const receiptPayload = buildCanonicalReceiptPayload(receiptCore);
+  const receiptSignature = await signCanonicalPayload(receiptPayload, signingKey);
+  return {
+    ...receiptCore,
+    receipt_payload: receiptPayload,
+    receipt_signature: {
+      alg: 'EdDSA', key_type: 'OKP', crv: 'Ed25519', kid: X402_TREASURY_AGENT_ID, value: receiptSignature,
+    },
+  };
+}
+
+/** Sign a pending standalone payment after the caller verifies its transaction against the journaled terms. */
+export async function signRecoveredX402Receipt(
+  env: X402Env,
+  observation: X402SettlementObservation,
+  terms: X402SettlementTerms,
+  expectedPublicKey = X402_TREASURY_PUBLIC_KEY,
+): Promise<JsonRecord> {
+  const pending = parseX402SettlementObservation(observation);
+  const isAddress = (value: unknown) => typeof value === 'string' && /^0x[0-9a-f]{40}$/iu.test(value)
+    && !/^0x0{40}$/iu.test(value);
+  if (!pending || pending.outcome !== 'pending' || pending.facilitatorStatus < 200 || pending.facilitatorStatus >= 300
+    || !isAddress(pending.payer) || !/^[1-9]\d{0,77}$/u.test(pending.amount) || BigInt(pending.amount) >= 2n ** 256n
+    || terms?.mode !== 'live' || env.X402_MODE === 'test' || !isAddress(terms.asset) || !isAddress(terms.payTo)
+    || terms.requestHash !== X402_STANDALONE_REQUEST_HASH) {
+    throw new Error('Invalid pending standalone receipt terms');
+  }
+  const facilitator = new URL(terms.facilitator);
+  if (facilitator.protocol !== 'https:' || facilitator.username || facilitator.password || facilitator.search || facilitator.hash) {
+    throw new Error('Invalid pending receipt facilitator');
+  }
+  const signingKey = await receiptSigningKey(env, expectedPublicKey);
+  return signX402Receipt(signingKey, pending, terms);
+}
+
 /** Core quote/settle/receipt flow used by the receipt route and action gate. */
 export async function handleReceiptRequest(
   request: Request,
@@ -539,8 +647,16 @@ export async function handleReceiptRequest(
   if (witness.extra !== '0x') return json({ error: 'Permit2 witness.extra must be 0x' }, 400);
 
   let signingKey: CryptoKey;
+  let terms: X402SettlementTerms;
   try {
     signingKey = await receiptSigningKey(env, expectedPublicKey);
+    terms = Object.freeze({
+      asset: required.asset,
+      payTo: required.payTo,
+      facilitator,
+      mode: env.X402_MODE === 'test' ? 'test' : 'live',
+      requestHash: product.requestHash || await sha256Hex(`${request.method}\n${url.pathname}\n`),
+    });
   } catch {
     return notSubmitted({ error: 'Receipt signer unavailable; payment was not submitted for settlement' });
   }
@@ -631,7 +747,7 @@ export async function handleReceiptRequest(
         // This is deliberately the first await after a canonical facilitator
         // result. Paid callers can durably journal the transaction before any
         // receipt signing, KV retention, analytics or application work.
-        await product.afterSettlementObserved(observation);
+        await product.afterSettlementObserved(observation, terms);
       } catch (error) {
         console.error('[x402] canonical settlement observation could not be persisted', error);
         return observedSettlementResponse(
@@ -657,72 +773,11 @@ export async function handleReceiptRequest(
     }, 502);
   }
 
-  const timestamp = new Date().toISOString();
-  const blockId = `x402-${transactionHash.slice(2, 14)}`;
-  const spend: JsonRecord = {
-    agent: product.agentId ? 'registered-instance' : 'external',
-    agent_id: product.agentId ?? null,
-    loop: product.loop || 'x402',
-    amount_usd: Number(required.amount) / 1e6,
-    currency: 'usd',
-    merchant: 'pointcast.xyz',
-    merchant_url: product.merchantUrl || 'https://pointcast.xyz/x402',
-    payee_agent: 'pointcast',
-    payee_agent_id: X402_TREASURY_AGENT_ID,
-    mode: env.X402_MODE === 'test' ? 'test' : 'live',
-    status: 'settled',
-    credential_type: 'onchain-permit2',
-    context: product.context || 'x402 v2 payment on Etherlink settled through the TZ APAC facilitator; PointCast countersigns this receipt so the payer can prove the spend anywhere.',
-  };
-  const spendManifest = buildSpendManifest(spend, blockId, timestamp);
-  const spendSignature = await signCanonicalPayload(spendManifest, signingKey);
-  const signedSpend: JsonRecord = { ...spend, spec: X402_SPEC, signature: spendSignature, signing_alg: 'ed25519' };
-  const receiptCore: JsonRecord = {
-    id: blockId,
-    timestamp,
-    type: 'RECEIPT',
-    receipt_schema: X402_RECEIPT_SPEC,
-    request_hash: product.requestHash || await sha256Hex(`${request.method}\n${url.pathname}\n`),
-    action_result: product.action ? { status: 'pending' } : { status: 'settled' },
-    resource_id: product.resourceId ?? (product.action ? null : transactionHash),
-    split_policy_version: X402_SPLIT_POLICY_VERSION,
-    agent_id: product.agentId ?? null,
-    ...(product.action ? { action: product.action } : {}),
-    spend: signedSpend,
-    settlement: {
-      rail: 'x402',
-      x402_version: X402_VERSION,
-      scheme: X402_SCHEME,
-      network: X402_NETWORK,
-      chain_id: X402_CHAIN_ID,
-      asset: required.asset,
-      asset_symbol: 'USDC',
-      amount_units: required.amount,
-      payer: permit.from,
-      pay_to: required.payTo,
-      tx: transactionHash,
-      explorer: `${EXPLORER}${transactionHash}`,
-      facilitator,
-      gas_payer: 'facilitator',
-    },
-    verify: {
-      endpoint: X402_VERIFY_ENDPOINT,
-      keys: X402_KEYS_ENDPOINT,
-      identities: 'https://pointcast.xyz/data/agent-identities.json',
-      spec: 'https://pointcast.xyz/.well-known/agent-payments.json',
-    },
-    manifest_signed: spendManifest,
-  };
-
-  const receiptPayload = buildCanonicalReceiptPayload(receiptCore);
-  const receiptSignature = await signCanonicalPayload(receiptPayload, signingKey);
-  const receipt: JsonRecord = {
-    ...receiptCore,
-    receipt_payload: receiptPayload,
-    receipt_signature: {
-      alg: 'EdDSA', key_type: 'OKP', crv: 'Ed25519', kid: X402_TREASURY_AGENT_ID, value: receiptSignature,
-    },
-  };
+  const receipt = await signX402Receipt(signingKey, {
+    transaction: transactionHash,
+    payer: String(permit.from),
+    amount: required.amount,
+  }, terms, product);
 
   if (env.VISITS) {
     try {
@@ -744,7 +799,7 @@ export async function handleReceiptRequest(
     payer: permit.from,
     gasPayer: 'facilitator',
     explorer: `${EXPLORER}${transactionHash}`,
-    receipt_id: blockId,
+    receipt_id: receipt.id,
   });
   return json(receipt, 200, {
     'Payment-Response': paymentResponse,
@@ -833,7 +888,7 @@ export interface X402GateOptions {
   context?: string;
   expectedPublicKey?: string;
   beforeSettlement?: () => Promise<void>;
-  afterSettlementObserved?: (observation: X402SettlementObservation) => Promise<void>;
+  afterSettlementObserved?: (observation: X402SettlementObservation, terms: X402SettlementTerms) => Promise<void>;
   requestHash?: string | null;
   resourceId?: string | null;
   agentId?: string | null;
