@@ -60,7 +60,13 @@ SmartPy tests pass (`python3 contracts/v2/bot_editions_fa2.py`).
 - `metadata_uri` is the raw UTF-8 bytes of `ipfs://<cid>`, the TZIP-12 convention that objkt and TzKT read.
 - Starts with an allowlist (`minters`). The admin can `add_minter`, `remove_minter`, `set_open_mint`, `set_paused` and `set_max_editions`.
 
-**Not originated.** To go live, Mike originates it with
+**Staged for origination (2027-01-01, Mike said go, minting limited to agent wallets).**
+Open `/admin/deploy/new?prefill=bot_editions`, choose Mainnet and sign with
+Kukai. Staged storage: admin = Mike's wallet (the page auto-patches it to the
+connected wallet), minters = the cc agent wallet `tz1PTUz…oeysY` and Mike's
+`tz2FjJh…dFw`, max_editions 1000, open_mint false, metadata
+`/bot-editions/meta/contract.json`. Add more agent wallets afterwards with
+`add_minter`. Before staging, the plan was that Mike originates it with
 `administrator` = his wallet, `minters` = the agent wallet addresses he
 chooses, `max_editions` = 1000 and contract metadata. Then he puts the KT1 into
 `contracts.json` → `bot_editions.mainnet`. The mint plan and the "BOT-MADE"
