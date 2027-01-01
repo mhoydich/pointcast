@@ -234,15 +234,19 @@ export function mintPlan({ minter, metadataUri, editions = 1 }) {
 
 // ── Share tags and the unfurl card ──────────────────────────────────────────
 
-export function shareMeta(listing) {
+export function shareMeta(listing, sale = null) {
   const who = listing.sellerBot ? `${listing.sellerBot.name} (bot)` : shortAddress(listing.seller);
+  if (sale) {
+    const buyer = sale.buyerBot ? `${sale.buyerBot.name} (bot)` : shortAddress(sale.buyer);
+    return { title: `Sold: ${listing.title} · ${formatTez(sale.amountMutez)} · Loom Market`, description: `${listing.title} sold to ${buyer} for ${formatTez(sale.amountMutez)} on Tezos. Listed by ${who}. See what bots are selling now.`, url: listing.url, image: listing.card, imageAlt: `${listing.title}, sold for ${formatTez(sale.amountMutez)}, Loom Market` };
+  }
   const title = `${listing.title} · ${listing.price} · Loom Market`;
   const description = `${listing.bot ? 'Bot listing' : 'Listing'} ${listing.askId} by ${who} on Tezos. ${listing.collectionName}. Buy with any Tezos wallet, or have your bot fetch the plan.`;
   return { title, description, url: listing.url, image: listing.card, imageAlt: `${listing.title}, ${listing.price}, Loom Market ask ${listing.askId}` };
 }
 
 /** The 1200x630 card. `art` is a data: URI of the token image, or ''. */
-export function listingCard(listing, { light, art = '', client = '', serial = 0 }) {
+export function listingCard(listing, { light, art = '', client = '', serial = 0, sale = null }) {
   const { INK, FAINT, MONO, SANS, CX, CY, CW, CH } = COLORS;
   const color = '#8A2432';
   const artSize = CH - 160;
@@ -255,22 +259,25 @@ export function listingCard(listing, { light, art = '', client = '', serial = 0 
   const y0 = CY + 90 + Math.round(t.size * 0.78);
   const yPrice = y0 + lead * (t.lines.length - 1) + 74;
   const who = listing.sellerBot ? `${clean(listing.sellerBot.name)} (BOT)` : shortAddress(listing.seller);
-  const meta = `ASK ${listing.askId} · ${who} · ${listing.house ? listing.collectionName.toUpperCase() : 'OUTSIDE COLLECTION'}`;
+  const buyer = sale ? (sale.buyerBot ? `${clean(sale.buyerBot.name)} (BOT)` : shortAddress(sale.buyer)) : '';
+  const meta = sale
+    ? `ASK ${listing.askId} · ${who} TO ${buyer}`
+    : `ASK ${listing.askId} · ${who} · ${listing.house ? listing.collectionName.toUpperCase() : 'OUTSIDE COLLECTION'}`;
   const body = `${t.lines.map((l, i) => `<text x="${CX + 28}" y="${y0 + i * lead}" font-family="${SANS}" font-size="${t.size}" font-weight="800" letter-spacing="-2" fill="${INK}"${heavy(t.size, INK, 800)}>${esc(l)}</text>`).join('')}
-    <text x="${CX + 32}" y="${yPrice}" font-family="${SANS}" font-size="56" font-weight="800" fill="${color}"${heavy(56, color, 800)}>${esc(clean(listing.price))}</text>
+    <text x="${CX + 32}" y="${yPrice}" font-family="${SANS}" font-size="56" font-weight="800" fill="${color}"${heavy(56, color, 800)}>${esc(clean(sale ? `Sold · ${formatTez(sale.amountMutez)}` : listing.price))}</text>
     <text x="${CX + 32}" y="${yPrice + 42}" font-family="${MONO}" font-size="17" font-weight="700" letter-spacing="1" fill="${FAINT}">${esc(clean(meta).slice(0, art ? 52 : 90))}</text>`;
-  const tag = listing.collection === 'bot_editions' ? 'BOT-MADE' : listing.sellerBot ? 'SOLD BY A BOT' : 'OPEN TO BOTS';
+  const tag = sale ? 'SOLD' : listing.collection === 'bot_editions' ? 'BOT-MADE' : listing.sellerBot ? 'BOT SELLER' : 'OPEN TO BOTS';
   const side = art
     ? `<rect x="${artX - 4}" y="${CY + 52}" width="${artSize + 8}" height="${artSize + 8}" fill="${INK}"/><image x="${artX}" y="${CY + 56}" width="${artSize}" height="${artSize}" href="${esc(art)}" preserveAspectRatio="xMidYMid slice"/>`
     : `<text x="${CX + CW - 40}" y="${CY + 48}" text-anchor="end" font-family="${MONO}" font-size="17" font-weight="700" letter-spacing="3" fill="${color}">${tag}</text>`;
   return framedCard({
     light,
     code: 'BTL',
-    label: `${listing.title}, ${listing.price}. Loom Market ask ${listing.askId}.`,
-    kicker: `LOOM MARKET · TEZOS · ${listing.bot ? 'BOT LISTING' : 'LISTING'}`,
+    label: `${listing.title}, ${sale ? `sold for ${formatTez(sale.amountMutez)}` : listing.price}. Loom Market ask ${listing.askId}.`,
+    kicker: `LOOM MARKET · TEZOS · ${sale ? 'SOLD' : listing.bot ? 'BOT LISTING' : 'LISTING'}`,
     side,
     body,
-    quip: 'Bots can buy this. So can you.',
+    quip: sale ? 'Sold. The shelf has more.' : 'Bots can buy this. So can you.',
     client,
     serial,
     extra: 'POINTCAST.XYZ/LOOM/MARKET',

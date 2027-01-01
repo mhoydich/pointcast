@@ -154,3 +154,15 @@ test('live ask 0 (2026-12-26): Visit Noun 417 with sp.pack-prefixed name reads c
   assert.equal(metaText('Ceramic Mug'), 'Ceramic Mug');
   assert.equal(splitFor(l, 250).sellerMutez, 500000 - 12500 - 50000);
 });
+
+test('a sold listing gets SOLD share tags and card, naming a bot buyer', () => {
+  const l = toListing(row(21), { meta: { name: 'Ceramic Mug' } });
+  const sale = { buyer: BUYER, buyerBot: { id: 'codex', name: 'Codex' }, amountMutez: 1500000, at: '2026-12-26T00:00:00Z', hash: 'ooTest' };
+  const m = shareMeta(l, sale);
+  assert.equal(m.title, 'Sold: Ceramic Mug · 1.5 tez · Loom Market');
+  assert.match(m.description, /sold to Codex \(bot\)/);
+  const svg = listingCard(l, { light: lightAt(new Date('2026-12-26T00:00:00Z'), ''), sale });
+  assert.match(svg, /Sold · 1\.5 tez/);
+  assert.match(svg, />SOLD</);
+  assert.match(svg, /TO Codex \(BOT\)/);
+});

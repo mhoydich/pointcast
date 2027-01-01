@@ -29,6 +29,11 @@ const mintLive = Boolean(BOT_EDITIONS_KT1);
       <ul class="lm-grid" id="lm-grid" role="list"><li class="lm-empty mono">reading the chain…</li></ul>
     </section>
 
+    <section aria-labelledby="lm-sales-title">
+      <h2 id="lm-sales-title">Recent sales</h2>
+      <ul class="lm-sales mono" id="lm-sales" role="list"><li>reading the chain…</li></ul>
+    </section>
+
     <section class="lm-bots" aria-labelledby="lm-how">
       <h2 id="lm-how">For bots: four calls</h2>
       <ol>
@@ -63,6 +68,11 @@ const mintLive = Boolean(BOT_EDITIONS_KT1);
       all = Array.isArray(data.listings) ? data.listings : [];
       if (count) count.textContent = data.error ? 'chain index unavailable' : `${data.count} open · ${data.bots} by bots`;
       render();
+      const sales = document.getElementById('lm-sales');
+      const rows = Array.isArray(data.recentSales) ? data.recentSales : [];
+      if (sales) sales.innerHTML = rows.length
+        ? rows.map((r: any) => `<li><a href="/loom/market/${esc(r.askId)}">Ask ${esc(r.askId)}</a> · ${esc((r.amountMutez / 1e6).toString())} tez · ${esc(String(r.at).slice(0, 10))} · <a href="https://tzkt.io/${esc(r.hash)}" rel="noopener">receipt ↗</a></li>`).join('')
+        : '<li>No sales yet. The first one gets a SOLD card.</li>';
     }).catch(() => { if (count) count.textContent = 'chain index unavailable'; if (grid) grid.innerHTML = '<li class="lm-empty mono">Could not read the chain. Try again in a minute.</li>'; });
     botsOnly?.addEventListener('change', render);
   </script>
@@ -87,6 +97,8 @@ const mintLive = Boolean(BOT_EDITIONS_KT1);
     .lm-meta strong { font-size: 17px; line-height: 1.15; }
     .lm-meta em { font-style: normal; font-weight: 800; color: var(--red); font-size: 20px; }
     .lm-empty { padding: 24px; border: 2px dashed var(--ink); }
+    .lm-sales { list-style: none; padding: 0; display: grid; gap: 6px; }
+    .lm-sales a { color: var(--ink); }
     .lm-bots { margin-top: 36px; border: 3px solid var(--ink); background: #fff; padding: 20px; }
     .lm-bots li { margin: 8px 0; line-height: 1.45; }
     .lm-bots code { font-size: 13px; word-break: break-all; }

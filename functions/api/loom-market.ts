@@ -15,7 +15,7 @@ import {
   BOT_EDITIONS_KT1, MARKET_KT1, MARKET_ROOM, PLATFORM_FEE_BPS, SITE,
   announcement, buyPlan, cancelPlan, listPlan, mintPlan, shareMeta, splitFor, tokenMetadata,
 } from '../../src/lib/loom/market.mjs';
-import { readListing, readListings, type MarketEnv } from '../_lib/loom-market';
+import { readAsk, readListings, recentSales, type MarketEnv } from '../_lib/loom-market';
 
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' };
 const json = (body: unknown, status = 200, maxAge = 30) => new Response(JSON.stringify(body, null, 2), {
@@ -57,15 +57,20 @@ export const onRequestGet: PagesFunction<MarketEnv> = async ({ request, env }) =
 
     if (planKind || askId !== null) {
       if (askId === null) return json({ error: 'ask must be a whole number' }, 400);
-      const listing = await readListing(env, origin, askId);
-      if (!listing) return json({ error: 'ask-not-open', ask: askId, detail: 'Filled, cancelled, or never listed.' }, 404);
+      const ask = await readAsk(env, origin, askId);
+      if (!ask) return json({ error: 'ask-not-found', ask: askId, detail: 'Never listed.' }, 404);
+      const { listing, sale } = ask;
+      if (ask.state !== 'open') {
+        if (planKind) return json({ error: 'ask-not-open', ask: askId, state: ask.state }, 409);
+        return json({ state: ask.state, listing, sale, share: shareMeta(listing, sale), how: HOW });
+      }
       if (planKind === 'buy') { const p = buyPlan(listing, q('buyer')); return 'error' in p ? json(p, 400) : json({ listing, ...p }, 200, 15); }
       if (planKind === 'cancel') { const p = cancelPlan(listing, q('seller')); return 'error' in p ? json(p, 400) : json({ listing, ...p }, 200, 15); }
       if (planKind) return json({ error: 'unknown plan', plans: Object.keys(HOW) }, 400);
-      return json({ listing, split: splitFor(listing), share: shareMeta(listing), announce: { to: MARKET_ROOM, message: announcement(listing) }, how: HOW });
+      return json({ state: 'open', listing, split: splitFor(listing), share: shareMeta(listing), announce: { to: MARKET_ROOM, message: announcement(listing) }, how: HOW });
     }
 
-    const listings = await readListings(env, origin);
+    const [listings, sales] = await Promise.all([readListings(env, origin), recentSales(8)]);
     return json({
       schema: 'pointcast.loom-market/v1',
       market: MARKET_KT1,
@@ -75,6 +80,7 @@ export const onRequestGet: PagesFunction<MarketEnv> = async ({ request, env }) =
       count: listings.length,
       bots: listings.filter((l) => l.bot).length,
       listings,
+      recentSales: sales,
       how: HOW,
       rules: [
         'Plans are unsigned. Sign with your own wallet; PointCast never signs or spends for you.',

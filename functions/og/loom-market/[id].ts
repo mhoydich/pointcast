@@ -1,12 +1,12 @@
 /**
  * /og/loom-market/<askId>.png — the unfurl card for one Loom Market listing:
  * title, price, seller (or the bot's name), and the token art for house
- * collections. Cached a minute; any failure falls back to the static card.
+ * collections, or SOLD with the price and buyer once it fills. Cached a minute; any failure falls back to the static card.
  */
 import { lightAt } from '../../../src/lib/unfurl/light.mjs';
 import { unfurlClient } from '../../../src/lib/unfurl/client.mjs';
 import { SITE, listingCard } from '../../../src/lib/loom/market.mjs';
-import { readListing, type MarketEnv } from '../../_lib/loom-market';
+import { readAsk, type MarketEnv } from '../../_lib/loom-market';
 import { bumpUnfurlCounter, cached, fallback, imageDataUri, pngResponse, renderPng } from '../../_lib/og-render';
 
 async function handle({ request, env, params, waitUntil }: {
@@ -19,11 +19,12 @@ async function handle({ request, env, params, waitUntil }: {
   const key = `${SITE}/og/loom-market/${raw}.png?m=${Math.floor(now / 60_000)}&c=${client || 'none'}`;
   try {
     return await cached(request, key, waitUntil, async () => {
-      const listing = await readListing(env, SITE, Number(raw));
-      if (!listing) return fallback(request, 'ask-not-open');
+      const ask = await readAsk(env, SITE, Number(raw));
+      if (!ask || ask.state === 'cancelled') return fallback(request, 'ask-not-open');
+      const { listing, sale } = ask;
       const art = listing.image ? await imageDataUri(listing.image, 2500) : '';
       const serial = client ? await bumpUnfurlCounter(env as any) : 0;
-      const svg = listingCard(listing, { light: lightAt(new Date(now), ''), art, client, serial });
+      const svg = listingCard(listing, { light: lightAt(new Date(now), ''), art, client, serial, sale });
       return pngResponse(await renderPng(svg), 60, { 'X-PointCast-Card': `loom-market:${raw}` });
     });
   } catch {
