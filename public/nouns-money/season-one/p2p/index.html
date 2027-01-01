@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pass it on · nouns money</title>
+<meta name="description" content="Show a pass, get paid in tez. Scan a pass, send tez or a Nouns Money note. Person to person on Tezos.">
+<meta property="og:title" content="money pass · nouns money"><meta property="og:url" content="https://nounsmoney.xyz/p2p/">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&display=swap">
+<style>
+:root{--paper:#f4f1e8;--ink:#17202b;--soft:#6b7078;--line:#d8d3c4;--go:#1f6b4a}
+*{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 'IBM Plex Mono',ui-monospace,Menlo,monospace;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:420px;margin:0 auto;padding:20px 18px 36px;min-height:100svh;display:flex;flex-direction:column}
+h1{font-size:15px;font-weight:500;color:var(--soft);margin:0 0 18px;text-align:center}
+.who{font-size:clamp(26px,8vw,34px);font-weight:700;text-align:center;margin:0 0 4px;word-break:break-all}
+.sub{color:var(--soft);text-align:center;font-size:14px;margin:0 0 16px}
+.qr{display:flex;justify-content:center;margin:4px 0 16px}.qr div{background:#fff;border-radius:22px;padding:16px;line-height:0;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(0,0,0,.06)}
+.qr svg{width:min(270px,70vw);height:auto}
+.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 6px}
+.chips button{font:600 17px inherit;font-family:inherit;padding:14px 0;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+input{width:100%;font:18px inherit;font-family:inherit;padding:14px;border:1.5px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink)}
+.btn{display:block;width:100%;margin-top:14px;font:700 18px inherit;font-family:inherit;padding:18px;border:0;border-radius:16px;background:var(--ink);color:var(--paper);cursor:pointer}
+.btn.go{background:var(--go)}.btn:disabled{opacity:.4}
+.link{display:block;margin:14px auto 0;font:15px inherit;font-family:inherit;background:none;border:0;color:var(--soft);text-decoration:underline;cursor:pointer}
+.msg{text-align:center;margin:12px 0 0;font-size:15px}.msg.err{color:#b3261e}.msg.ok{color:var(--go);font-weight:700}.msg a{color:inherit}
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.note{font:12px inherit;font-family:inherit;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:5px;cursor:pointer;color:var(--ink)}
+.note img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;border-radius:6px;background:var(--paper)}
+.note[aria-pressed=true]{border-color:var(--go);box-shadow:0 0 0 1.5px var(--go)}
+.foot{margin-top:auto;padding-top:24px;color:var(--soft);font-size:12px;text-align:center}
+[hidden]{display:none!important}
+</style></head><body><div class="wrap">
+
+<section id="v-setup" hidden>
+<h1>pass it on · tezos between friends</h1>
+<p class="who">what's your tezos?</p>
+<p class="sub">your tz address or .tez name. asked once, kept on this phone.</p>
+<input id="s-to" placeholder="tz1… or name.tez" autocomplete="off" spellcheck="false" autocapitalize="off">
+<button class="btn" id="s-go">show my code</button>
+<p class="msg err" id="s-msg"></p>
+<button class="link" id="s-pay">i'm paying someone</button>
+</section>
+
+<section id="v-mine" hidden>
+<h1>pass it on</h1>
+<p class="who" id="m-name"></p>
+<p class="sub" id="m-sub">friends scan this with their camera</p>
+<div class="qr"><div id="m-qr"></div></div>
+<div class="chips" id="m-chips"><button data-a="">any</button><button data-a="1">1</button><button data-a="2">2</button><button data-a="5">5</button><button data-a="10">10</button></div>
+<button class="link" id="m-copy">copy link</button>
+<button class="link" id="m-change">not you? change</button>
+</section>
+
+<section id="v-pay" hidden>
+<h1>pass it on · paying</h1>
+<div id="y-to-wrap"><input id="y-to" placeholder="their tz1… or name.tez" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+<p class="who" id="y-name"></p>
+<p class="sub" id="y-sub"></p>
+<div id="y-tezbox"><div class="chips" id="y-chips"><button data-a="1">1</button><button data-a="2">2</button><button data-a="5">5</button><button data-a="10">10</button><button data-a="other">…</button></div>
+<input id="y-amt" inputmode="decimal" placeholder="tez" hidden></div>
+<div id="y-notebox" hidden><div class="notes" id="y-notes"></div></div>
+<button class="btn go" id="y-go" disabled>pick an amount</button>
+<p class="msg" id="y-msg" role="status"></p>
+<button class="link" id="y-mode">send one of my nouns money notes instead</button>
+<button class="link" id="y-back">show my code instead</button>
+</section>
+
+<p class="foot">tezos mainnet · your wallet signs every send · sends can't be undone</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+{
+const TZKT='https://api.tzkt.io/v1', HOME='https://nounsmoney.xyz/p2p/';
+const BASE=(location.protocol==='https:'?location.origin+location.pathname:HOME);
+const NM=['KT1U7ezCFkEbEkhavPzCGYFvxHB7oj14DCNm','KT1Mp6gEa4ENmChWTgkQZbX81qaTTW6EdUbt','KT1Jx6gsKwuDNh99FniyDKHLotwBU9438e6f','KT18fv3GPEjSJnMksDPurM7aZ7asxYP4BrXH','KT1EUJ3trxYoj8jiWcDDzPBoSRi8v4DjSEzu','KT19K7dBa2em8PspJRBAdvaDXmrsFPcxesji','KT1JKHK9WJDjfQGWa4VWGfqyMu5VmvrEeq5n','KT1MJGDPPwUm13zucGLzhip4bL2kzY1Udc5v','KT1R2M8a91QMWogDqzurd7aMqLY2R1CtxG4i','KT1F4h9eojLnSU5jW4QGrzXQdzNxdCQEeAwy','KT1SpN1jdm7FyJHtE8M12KVGPcoeN6YmLYFB','KT1FhyGNvKwSnr5dNVPsC8JWyTVETT1A2oLm','KT1Af5j8x6GyvBeEajyjvSFz2uwksbK4syTJ','KT1XbELcaVgF2ugY5E4wY7y9jmip189MH7KW','KT1NubZ97hC6Fb6ZasfMP4A1qtptxafe8CRW','KT1TJgaRRJvtUsQsgmsc59gmaCBhejeSKoTx'];
+const $=id=>document.getElementById(id);
+const isAddr=s=>/^(tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{33}$/.test(s);
+const short=a=>a.slice(0,6)+'…'+a.slice(-4);
+const amtOk=v=>/^\d{0,7}(\.\d{1,6})?$/.test(v)&&Number(v)>0;
+async function resolve(input){const s=(input||'').trim(); if(!s) return null;
+  if(isAddr(s)){let name=null; try{const r=await(await fetch(`${TZKT}/domains?address=${s}&reverse=true&select=name`)).json(); name=r[0]||null;}catch(e){} return {address:s,name};}
+  if(/\.tez$/i.test(s)){try{const r=await(await fetch(`${TZKT}/domains?name=${encodeURIComponent(s.toLowerCase())}&select=address`)).json(); const a0=r[0]&&(r[0].address||r[0]); if(typeof a0==="string"&&isAddr(a0)) return {address:a0,name:s.toLowerCase()};}catch(e){}}
+  return null;}
+function view(v){for(const id of ['v-setup','v-mine','v-pay']) $(id).hidden=id!==v; window.scrollTo(0,0);}
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* my code */
+let mine=store.get('nm-pass-me'), link='';
+function drawMine(amt){
+  const u=new URL(BASE); u.searchParams.set('to',mine.address); if(amt)u.searchParams.set('amount',amt); link=u.toString();
+  const q=qrcode(0,'M'); q.addData(link); q.make(); $('m-qr').innerHTML=q.createSvgTag({cellSize:5,margin:1,scalable:true});
+  $('m-name').textContent=mine.name||short(mine.address); $('m-sub').textContent=amt?`${amt} tez · friends scan this with their camera`:'friends scan this with their camera';
+  for(const b of $('m-chips').children) b.setAttribute('aria-pressed',String((b.dataset.a||'')===(amt||'')));
+}
+$('m-chips').onclick=e=>{const b=e.target.closest('button'); if(b) drawMine(b.dataset.a);};
+$('s-go').onclick=async()=>{$('s-msg').textContent=''; const r=await resolve($('s-to').value); if(!r){$('s-msg').textContent="couldn't find that address or .tez name"; return;} mine=r; store.set('nm-pass-me',r); drawMine(''); view('v-mine');};
+$('m-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link); $('m-copy').textContent='copied';}catch(e){}};
+$('m-change').onclick=()=>{$('s-to').value=''; view('v-setup');};
+$('s-pay').onclick=()=>{view('v-pay'); $('y-to').focus();};
+$('y-back').onclick=()=>{ if(mine){drawMine(''); view('v-mine');} else view('v-setup'); };
+
+/* paying */
+let mode='tez', target=null, amount='', chosen=null, me=null, client=null;
+$('y-chips').onclick=e=>{const b=e.target.closest('button'); if(!b) return;
+  for(const x of $('y-chips').children) x.setAttribute('aria-pressed',String(x===b));
+  if(b.dataset.a==='other'){$('y-amt').hidden=false; $('y-amt').focus(); amount=$('y-amt').value.trim();} else {$('y-amt').hidden=true; amount=b.dataset.a;} ready();};
+$('y-amt').addEventListener('input',()=>{amount=$('y-amt').value.trim(); ready();});
+$('y-mode').onclick=()=>{mode=mode==='tez'?'note':'tez'; $('y-tezbox').hidden=mode!=='tez'; $('y-notebox').hidden=mode!=='note'; $('y-mode').textContent=mode==='tez'?'send one of my nouns money notes instead':'send tez instead'; if(mode==='note') connect().then(loadNotes).catch(()=>{}); ready();};
+async function checkTo(){target=await resolve($('y-to').value); $('y-name').textContent=target?(target.name||short(target.address)):''; $('y-sub').textContent=target?'':($('y-to').value.trim()?"couldn't find that address or .tez name":''); ready();}
+$('y-to').addEventListener('change',checkTo); $('y-to').addEventListener('blur',checkTo);
+function ready(){const ok=!!target&&(mode==='tez'?amtOk(amount):!!chosen);
+  $('y-go').disabled=!ok; $('y-go').textContent=!target?'who are you paying?':(mode==='tez'?(amtOk(amount)?`send ${amount} tez`:'pick an amount'):(chosen?`send ${chosen.name}`:'pick a note'));}
+function loadBeacon(){ return window.beacon?Promise.resolve(window.beacon):new Promise((ok,no)=>{const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/@airgap/beacon-sdk@4.8.1/dist/walletbeacon.min.js'; sc.onload=()=>ok(window.beacon); sc.onerror=no; document.head.appendChild(sc);}); }
+
+async function connect(){
+  if(me) return me; const B=await loadBeacon(); client=client||new B.DAppClient({name:'pass it on',network:{type:B.NetworkType.MAINNET}});
+  let a=await client.getActiveAccount(); if(!a){await client.requestPermissions(); a=await client.getActiveAccount();} me=a.address; return me;}
+async function loadNotes(){
+  $('y-notes').textContent='looking in your wallet…';
+  try{const r=await(await fetch(`${TZKT}/tokens/balances?account=${me}&balance.gt=0&token.contract.in=${NM.join(',')}&limit=200&select=token.contract.address as c,token.tokenId as id,token.metadata.name as name,token.metadata.thumbnailUri as th,token.metadata.displayUri as img,balance`)).json();
+  $('y-notes').textContent=''; if(!r.length){$('y-notes').textContent='no nouns money notes in this wallet yet'; return;}
+  for(const t of r){const b=document.createElement('button'); b.className='note'; b.setAttribute('aria-pressed','false'); const src=(t.th||t.img||'').replace('ipfs://','https://ipfs.io/ipfs/');
+    if(/^https:\/\//.test(src)){const im=document.createElement('img'); im.alt=''; im.loading='lazy'; im.src=src; b.appendChild(im);}
+    const sp=document.createElement('span'); sp.textContent=`${t.name||('#'+t.id)} ×${t.balance}`; b.appendChild(sp);
+    b.onclick=()=>{document.querySelectorAll('.note').forEach(x=>x.setAttribute('aria-pressed','false')); b.setAttribute('aria-pressed','true'); chosen={c:t.c,id:t.id,name:t.name||('#'+t.id)}; ready();};
+    $('y-notes').appendChild(b);}
+  }catch(e){$('y-notes').textContent="couldn't read your wallet just now";}}
+$('y-go').onclick=async()=>{ if(!target) return; $('y-go').disabled=true; $('y-msg').className='msg';
+  try{ if(!me){$('y-msg').textContent='open your wallet…'; await connect();}
+    $('y-msg').textContent='confirm in your wallet…';
+    let d; if(mode==='tez'){d={kind:'transaction',destination:target.address,amount:String(Math.round(Number(amount)*1e6))};}
+    else{d={kind:'transaction',destination:chosen.c,amount:'0',parameters:{entrypoint:'transfer',value:[{prim:'Pair',args:[{string:me},[{prim:'Pair',args:[{string:target.address},{prim:'Pair',args:[{int:String(chosen.id)},{int:'1'}]}]}]]}]}};}
+    const res=await client.requestOperation({operationDetails:[d]}); const h=encodeURIComponent(res.transactionHash||'');
+    $('y-msg').className='msg ok'; $('y-msg').innerHTML=`sent ✓ <a href="https://tzkt.io/${h}" target="_blank" rel="noopener">receipt</a>`; $('y-go').textContent='sent';
+  }catch(e){$('y-msg').className='msg err'; $('y-msg').textContent=String((e&&(e.title||e.description||e.message))||'not sent').toLowerCase(); $('y-go').disabled=false;}};
+
+/* start */
+const qs=new URLSearchParams(location.search);
+if(qs.get('to')){view('v-pay'); $('y-to').value=qs.get('to'); $('y-to-wrap').hidden=true;
+  const a=qs.get('amount'); if(a&&amtOk(a)){amount=a; const m=[...$('y-chips').children].find(x=>x.dataset.a===a); if(m) m.setAttribute('aria-pressed','true'); else {$('y-amt').hidden=false; $('y-amt').value=a;}}
+  checkTo();}
+else if(mine&&mine.address){drawMine(''); view('v-mine');}
+else view('v-setup');
+}
+</script></body></html>

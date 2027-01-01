@@ -1,0 +1,100 @@
+---
+/**
+ * /nouns-money/season-one — the ledger board. All 100 notes, how many hands
+ * each has been through, where it last landed, and the top lists. Static grid,
+ * live numbers from /api/nm/ledger.json.
+ */
+import NmSeasonOneLayout from '../../../layouts/NmSeasonOneLayout.astro';
+import { SEASON_ONE_NOTES, TAGLINE, VENUES, noteArt, stampArt } from '../../../lib/nouns-money-season-one';
+---
+<NmSeasonOneLayout title="nouns money · season one ledger" description="100 paper nouns money notes moving hand to hand around el segundo. every scan is a hand. this is the ledger of their trips." image={noteArt('000001').png}>
+  <main id="nm-ledger">
+    <h1>season one</h1>
+    <p class="lede">100 paper notes, each a different noun, passed hand to hand at the courts, the brewery, main street, the beach and nights out. {TAGLINE}. we count hands, not holders.</p>
+
+    <dl class="totals">
+      <div><dt>notes moving</dt><dd id="t-inplay">0</dd></div>
+      <div><dt>hands</dt><dd id="t-hands">0</dd></div>
+      <div><dt>passes</dt><dd id="t-passes">0</dd></div>
+    </dl>
+
+    <section class="tops" aria-label="top lists">
+      <div><h2>longest trip</h2><ol id="top-trip"><li class="nm-muted">—</li></ol></div>
+      <div><h2>most-passed venue</h2><ol id="top-venue"><li class="nm-muted">—</li></ol></div>
+      <div><h2>most passes given</h2><ol id="top-givers"><li class="nm-muted">—</li></ol></div>
+      <div><h2>quiet notes <span class="nm-muted">· 7 days still</span></h2><ol id="top-quiet"><li class="nm-muted">—</li></ol></div>
+    </section>
+
+    <h2>all 100</h2>
+    <ul class="grid">
+      {SEASON_ONE_NOTES.map((n) => (
+        <li data-serial={n.serial} style={`--note-ink:${n.ink}`}>
+          <a href={`/n/${n.serial}`}>
+            <img src={noteArt(n.serial).webp} width="600" height="300" loading="lazy" decoding="async" alt={`note ${n.code}`} />
+            <span class="code">{n.serial}</span>
+            <span class="meta"><b data-hands>0</b> hands <span data-last></span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <section class="stamps" aria-label="the stamps">
+      <h2>the stamps</h2>
+      <ul>
+        {VENUES.map((v) => (<li><img src={stampArt(v.id)} width="88" height="88" alt="" /><span>{v.label}</span></li>))}
+      </ul>
+    </section>
+
+    <p class="nm-muted small">machine-readable: <a href="/api/nm/ledger.json">/api/nm/ledger.json</a></p>
+  </main>
+</NmSeasonOneLayout>
+
+<style is:global>
+  #nm-ledger h1 { font-size: 30px; margin: 0 0 6px; }
+  #nm-ledger .lede { margin: 0 0 18px; }
+  #nm-ledger .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 22px; }
+  #nm-ledger .totals div { border: 1px solid var(--line); padding: 10px; }
+  #nm-ledger .totals dt { font-size: 11px; color: var(--soft); }
+  #nm-ledger .totals dd { margin: 0; font-size: 26px; }
+  #nm-ledger .tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 26px; }
+  #nm-ledger .tops h2 { font-size: 13px; margin: 0 0 6px; }
+  #nm-ledger .tops ol { margin: 0; padding-left: 1.4em; font-size: 13px; }
+  #nm-ledger .grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  #nm-ledger .grid a { display: block; text-decoration: none; border: 1px solid var(--line); padding: 4px; }
+  #nm-ledger .grid img { display: block; width: 100%; height: auto; }
+  #nm-ledger .grid .code { display: block; font-size: 11px; letter-spacing: .1em; margin-top: 4px; color: var(--note-ink); }
+  #nm-ledger .grid .meta { display: block; font-size: 11px; color: var(--soft); }
+  #nm-ledger .grid li.moving a { border-color: var(--ink); }
+  #nm-ledger .grid li.quiet { opacity: .7; }
+  #nm-ledger .stamps ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+  #nm-ledger .stamps li { width: 96px; text-align: center; font-size: 11px; }
+  #nm-ledger .stamps img { display: block; margin: 0 auto; }
+  #nm-ledger .small { font-size: 12px; }
+</style>
+
+<script>
+  import { esc, getJson, timeAgo, venueLabel } from '../../../scripts/nm-season-one';
+
+  const set = (id: string, html: string) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  const list = (rows: string[]) => (rows.length ? rows.map((r) => `<li>${r}</li>`).join('') : '<li class="nm-muted">—</li>');
+
+  (async () => {
+    const { data } = await getJson<any>('/api/nm/ledger.json');
+    if (!data?.ok) return;
+    set('t-inplay', String(data.totals.inPlay));
+    set('t-hands', String(data.totals.hands));
+    set('t-passes', String(data.totals.passes));
+    set('top-trip', list(data.top.longestTrip.map((n: any) => `<a href="/n/${esc(n.serial)}">${esc(n.serial)}</a> · ${n.hands} hands`)));
+    set('top-venue', list(data.top.mostPassedVenue.map((v: any) => `${esc(venueLabel(v.venue))} · ${v.passes}`)));
+    set('top-givers', list(data.top.mostPassesGiven.map((g: any) => `${esc(g.name)} · ${g.passes}`)));
+    set('top-quiet', list(data.top.quietNotes.slice(0, 8).map((n: any) => `<a href="/n/${esc(n.serial)}">${esc(n.serial)}</a> · ${esc(timeAgo(n.lastMoved))}`)));
+    for (const n of data.notes) {
+      const li = document.querySelector<HTMLElement>(`#nm-ledger .grid li[data-serial="${n.serial}"]`);
+      if (!li || !n.hands) continue;
+      li.classList.add('moving');
+      if (n.quiet) li.classList.add('quiet');
+      li.querySelector('[data-hands]')!.textContent = String(n.hands);
+      li.querySelector('[data-last]')!.textContent = `· ${venueLabel(n.lastVenue)} · ${timeAgo(n.lastMoved)}`;
+    }
+  })();
+</script>

@@ -1,0 +1,73 @@
+---
+/**
+ * NmSeasonOneLayout — a light, standalone shell for the Nouns Money Season
+ * One pages (/n/<serial>, the ledger, the passport). Someone scanning a paper
+ * note at a happy hour gets this on a phone, often on bar wifi, so it skips
+ * the site dock, room and fonts: system mono on Nordic paper, one ink per note.
+ */
+import PageviewBeacon from '../components/PageviewBeacon.astro';
+import { FOOTER_LINE, PAPER, TAGLINE } from '../lib/nouns-money-season-one';
+
+interface Props {
+  title: string;
+  description: string;
+  ink?: string;
+  image?: string;
+  noindex?: boolean;
+}
+const { title, description, ink = '#423c63', image, noindex = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site).toString();
+const ogImage = image ? new URL(image, Astro.site).toString() : undefined;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  {noindex && <meta name="robots" content="noindex" />}
+  <meta name="theme-color" content={PAPER} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  {ogImage && <meta property="og:image" content={ogImage} />}
+  {ogImage && <meta name="twitter:card" content="summary_large_image" />}
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style is:global define:vars={{ paper: PAPER, ink }}>
+    :root { --soft: color-mix(in srgb, var(--ink) 55%, var(--paper)); --line: color-mix(in srgb, var(--ink) 22%, var(--paper)); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--paper); color: var(--ink); }
+    body { font: 15px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; -webkit-text-size-adjust: 100%; }
+    a { color: var(--ink); }
+    .nm-wrap { max-width: 720px; margin: 0 auto; padding: 18px 16px 40px; }
+    .nm-top { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; letter-spacing: .08em; text-transform: lowercase; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 18px; }
+    .nm-top a { text-decoration: none; }
+    .nm-foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--soft); }
+    .nm-tag { letter-spacing: .12em; }
+    h1, h2, h3 { font-weight: 400; letter-spacing: .04em; text-transform: lowercase; }
+    button { font: inherit; }
+    .nm-btn { display: block; width: 100%; padding: 16px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); font-size: 19px; letter-spacing: .06em; border-radius: 4px; cursor: pointer; }
+    .nm-btn.ghost { background: transparent; color: var(--ink); font-size: 15px; padding: 12px; }
+    .nm-btn:disabled { opacity: .5; }
+    .nm-muted { color: var(--soft); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <div class="nm-wrap">
+    <header class="nm-top">
+      <a href="/nouns-money/season-one">nouns money · season one</a>
+      <a href="/nouns-money/season-one/passport">my passport</a>
+    </header>
+    <slot />
+    <footer class="nm-foot">
+      <p class="nm-tag">{TAGLINE}</p>
+      <p>{FOOTER_LINE}</p>
+    </footer>
+  </div>
+  <PageviewBeacon />
+</body>
+</html>
