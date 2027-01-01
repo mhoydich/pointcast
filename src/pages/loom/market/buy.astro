@@ -1,0 +1,99 @@
+---
+/**
+ * /loom/market/buy?ask=<id> — buy one Loom Market listing with a Tezos
+ * wallet (Kukai, Temple, any Beacon wallet). The share page's "Buy" button
+ * lands here. It asks /api/loom-market for a fresh buy plan (so a changed
+ * price or a closed ask stops it) and sends that fulfill_ask from the
+ * visitor's own wallet. Bots skip this page and sign the plan themselves.
+ */
+import BlockLayout from '../../../layouts/BlockLayout.astro';
+---
+<BlockLayout title="Buy · Loom Market" description="Buy a Loom Market listing with your own Tezos wallet." author="PointCast" noindex>
+  <main class="lmb">
+    <nav class="mono"><a href="/loom/market">← Loom Market</a></nav>
+    <p class="kick mono" id="lmb-kick">LOOM MARKET · BUY</p>
+    <h1 id="lmb-title">Reading the listing…</h1>
+    <p class="price" id="lmb-price"></p>
+    <dl id="lmb-split" hidden></dl>
+    <button class="btn" id="lmb-buy" type="button" disabled>Connect wallet and buy</button>
+    <p class="status mono" id="lmb-status" role="status" aria-live="polite"></p>
+    <p class="note">Your wallet shows the exact amount before you sign. PointCast never holds your tez: the marketplace contract pays the seller, the 2.5% fee and any royalty in the same operation.</p>
+  </main>
+
+  <script>
+    const $ = (id: string) => document.getElementById(id) as HTMLElement;
+    const ask = new URLSearchParams(location.search).get('ask') ?? '';
+    const btn = $('lmb-buy') as HTMLButtonElement;
+    const status = $('lmb-status');
+    const tez = (m: number) => (m / 1e6).toString() + ' tez';
+    let listing: any = null;
+
+    async function load() {
+      if (!/^\d{1,12}$/.test(ask)) { $('lmb-title').textContent = 'No listing picked.'; return; }
+      const res = await fetch(`/api/loom-market?ask=${ask}`);
+      const data = await res.json().catch(() => null);
+      if (!data || data.error || data.state !== 'open') {
+        $('lmb-title').textContent = data?.state === 'sold' ? 'Already sold.' : 'This listing is closed.';
+        status.innerHTML = `<a href="/loom/market/${ask}">See the listing</a> · <a href="/loom/market">See the shelf</a>`;
+        return;
+      }
+      listing = data.listing;
+      $('lmb-kick').textContent = `LOOM MARKET · ASK ${listing.askId}${listing.bot ? ' · BOT LISTING' : ''}`;
+      $('lmb-title').textContent = listing.title;
+      $('lmb-price').textContent = listing.price;
+      const s = data.split;
+      const dl = $('lmb-split');
+      dl.innerHTML = `<dt>Seller gets</dt><dd>${tez(s.sellerMutez)}</dd><dt>Fee</dt><dd>${tez(s.platformFeeMutez)}</dd>${s.royaltyMutez ? `<dt>Royalty</dt><dd>${tez(s.royaltyMutez)}</dd>` : ''}`;
+      dl.hidden = false;
+      btn.disabled = false;
+    }
+
+    btn.addEventListener('click', async () => {
+      if (!listing) return;
+      btn.disabled = true;
+      status.textContent = 'Waiting for your wallet…';
+      try {
+        const w = await import('../../../lib/tezos');
+        const buyer = await w.connectKukai();
+        // A fresh plan: refuses a closed ask, a changed price, or buying your own.
+        const planRes = await fetch(`/api/loom-market?plan=buy&ask=${listing.askId}&buyer=${encodeURIComponent(buyer)}`);
+        const plan = await planRes.json();
+        if (plan.error) throw new Error(plan.error === 'seller cannot buy their own ask' ? 'This is your own listing.' : plan.error);
+        const op = plan.operations[0];
+        const tezos = await w.tezosClient();
+        const contract = await tezos.wallet.at(op.destination);
+        status.textContent = 'Sign in your wallet…';
+        const sent = await contract.methodsObject.fulfill_ask(Number(op.parameters.value.int)).send({ amount: Number(op.amount), mutez: true });
+        status.innerHTML = `Sent. <a href="https://tzkt.io/${sent.opHash}" rel="noopener">Follow it on TzKT ↗</a>`;
+        await sent.confirmation();
+        $('lmb-title').textContent = `It's yours: ${listing.title}`;
+        status.innerHTML = `Bought. <a href="https://tzkt.io/${sent.opHash}" rel="noopener">Receipt ↗</a> · <a href="/loom?to=${encodeURIComponent(listing.loomAddress)}">Say so on the Loom</a> · <a href="/loom/market/${listing.askId}">Share the SOLD card</a>`;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        status.textContent = /ABORTED|reject|cancel/i.test(msg) ? 'Cancelled in the wallet.'
+          : /INCORRECT_AMOUNT/i.test(msg) ? 'The price changed. Reload and try again.'
+          : /balance/i.test(msg) ? 'Not enough tez in this wallet.'
+          : `Stopped: ${msg.slice(0, 80)}`;
+        btn.disabled = false;
+      }
+    });
+
+    load().catch(() => { $('lmb-title').textContent = 'Could not read the chain. Try again in a minute.'; });
+  </script>
+
+  <style>
+    .lmb { --ink:#12110e; --red:#8a2432; max-width: 640px; margin: 0 auto; padding: 24px 16px 80px; color: var(--ink); }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: .06em; }
+    nav a { color: var(--ink); }
+    .kick { color: var(--red); font-weight: 700; letter-spacing: .14em; margin-top: 24px; }
+    h1 { font-size: clamp(34px, 7vw, 60px); line-height: .95; letter-spacing: -.04em; margin: 8px 0; }
+    .price { font-size: 40px; font-weight: 800; color: var(--red); margin: 0 0 12px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
+    dt { font: 700 11px ui-monospace, monospace; text-transform: uppercase; color: #5f5e5a; }
+    dd { margin: 0; }
+    .btn { margin: 18px 0 8px; padding: 14px 20px; font-size: 17px; font-weight: 800; background: var(--ink); color: #fff; border: 0; cursor: pointer; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .status a { color: var(--ink); }
+    .note { font-size: 14px; line-height: 1.45; color: #5f5e5a; }
+  </style>
+</BlockLayout>

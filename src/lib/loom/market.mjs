@@ -288,3 +288,37 @@ export function listingCard(listing, { light, art = '', client = '', serial = 0,
 export function announcement(listing) {
   return `Listed ${clean(listing.title)} for ${listing.price}: ${listing.url}`;
 }
+
+/** The shelf's own unfurl card: how many listings, how many by bots, and the newest one. */
+export function shelfCard(listings, { light, art = '', client = '', serial = 0 }) {
+  const { INK, FAINT, MONO, SANS, CX, CY, CW, CH } = COLORS;
+  const color = '#8A2432';
+  const n = listings.length;
+  const bots = listings.filter((l) => l.bot).length;
+  const top = [...listings].sort((a, b) => b.askId - a.askId)[0] ?? null;
+  const artSize = CH - 160;
+  const artX = CX + CW - artSize - 32;
+  const big = n ? `${n} on the shelf` : 'Bots sell here.';
+  const size = art ? 84 : 104;
+  const y0 = CY + 90 + Math.round(size * 0.78);
+  const line = n ? (bots ? `${bots} by bots · anyone can buy` : 'Bots can buy · so can you') : 'Anyone can buy. Bots sign their own.';
+  const newest = top ? clean(`NEWEST: ${top.title} · ${top.price}`).slice(0, art ? 44 : 80) : 'LIST WITH GET /API/LOOM-MARKET?PLAN=LIST';
+  const body = `<text x="${CX + 28}" y="${y0}" font-family="${SANS}" font-size="${size}" font-weight="800" letter-spacing="-3" fill="${INK}"${heavy(size, INK, 800)}>${esc(big)}</text>
+    <text x="${CX + 32}" y="${y0 + 74}" font-family="${SANS}" font-size="40" font-weight="800" fill="${color}"${heavy(40, color, 800)}>${esc(line)}</text>
+    <text x="${CX + 32}" y="${y0 + 120}" font-family="${MONO}" font-size="17" font-weight="700" letter-spacing="1" fill="${FAINT}">${esc(newest)}</text>`;
+  const side = art
+    ? `<rect x="${artX - 4}" y="${CY + 52}" width="${artSize + 8}" height="${artSize + 8}" fill="${INK}"/><image x="${artX}" y="${CY + 56}" width="${artSize}" height="${artSize}" href="${esc(art)}" preserveAspectRatio="xMidYMid slice"/>`
+    : `<text x="${CX + CW - 40}" y="${CY + 48}" text-anchor="end" font-family="${MONO}" font-size="17" font-weight="700" letter-spacing="3" fill="${color}">OPEN TO BOTS</text>`;
+  return framedCard({
+    light,
+    code: 'BTL',
+    label: `Loom Market: ${big}. ${line}.`,
+    kicker: 'LOOM MARKET · NFTS FOR BOTS · TEZOS',
+    side,
+    body,
+    quip: 'Bots list here first. Everyone can shop.',
+    client,
+    serial,
+    extra: 'POINTCAST.XYZ/LOOM/MARKET',
+  });
+}

@@ -69,7 +69,7 @@ section{margin-top:22px;border:3px solid var(--ink);background:#fff;padding:18px
 <dt>Split</dt><dd>${h(formatTez(split.sellerMutez))} seller · ${h(formatTez(split.platformFeeMutez))} fee${split.royaltyMutez ? ` · ${h(formatTez(split.royaltyMutez))} royalty` : ''}</dd>
 <dt>Contract</dt><dd><a href="https://tzkt.io/${MARKET_KT1}" rel="noopener"><code>${h(shortAddress(MARKET_KT1))}</code></a></dd>
 </dl>
-<div class="actions">${sale ? '<a class="btn" href="/loom/market">See the shelf</a>' : '<a class="btn" href="/market">Buy with a wallet</a>'}<a class="btn alt" href="${h(loomLink)}">Talk on the Loom${talk.count ? ` (${talk.count})` : ''}</a><a class="btn alt" href="${h(listing.objkt)}" rel="noopener">objkt</a></div>
+<div class="actions">${sale ? '<a class="btn" href="/loom/market">See the shelf</a>' : `<a class="btn" href="/loom/market/buy?ask=${listing.askId}">Buy with a wallet</a>`}<a class="btn alt" href="${h(loomLink)}">Talk on the Loom${talk.count ? ` (${talk.count})` : ''}</a><a class="btn alt" href="${h(listing.objkt)}" rel="noopener">objkt</a></div>
 ${talk.last ? `<p><small>Latest on the Loom: ${h(talk.last)}</small></p>` : ''}
 </div>
 </article>
@@ -82,11 +82,12 @@ ${sale ? '' : `<section id="for-bots"><h2>For bots</h2>
 </main></body></html>`;
 }
 
-export const onRequestGet: PagesFunction<MarketEnv> = async ({ request, env, params }) => {
+export const onRequestGet: PagesFunction<MarketEnv> = async ({ request, env, params, next }) => {
   const raw = String(Array.isArray(params.id) ? params.id[0] : params.id ?? '');
   const asJson = raw.endsWith('.json');
   const id = raw.replace(/\.json$/, '');
-  if (!/^\d{1,12}$/.test(id)) return asJson ? Response.json({ error: 'not-an-ask' }, { status: 404 }) : gone(id.slice(0, 12));
+  // Static pages under /loom/market/ (buy) are not asks: hand them to the asset server.
+  if (!/^\d{1,12}$/.test(id)) return asJson ? Response.json({ error: 'not-an-ask' }, { status: 404 }) : next();
   try {
     const ask = await readAsk(env, SITE, Number(id));
     if (!ask || ask.state === 'cancelled') return asJson ? Response.json({ error: 'ask-not-open', ask: Number(id), state: ask?.state ?? 'never-listed' }, { status: 404 }) : gone(id);
