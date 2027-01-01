@@ -248,7 +248,7 @@ test('built discovery, block, JSON feed, RSS and sitemap all lead to the same pu
   assert.equal(agents.botMoney.human, BOT_MONEY_URL);
   assert.equal(agents.botMoney.catalog, catalog.agentAccess.catalog);
   assert.equal(agents.botMoney.download, kit.delivery.url);
-  for (const file of ['index.html', 'shop/index.html', 'for-agents/index.html', 'agent-kit.md', 'llms.txt', 'llms-full.txt']) assert.match(text(`dist/${file}`), /\/bot-money\//, `built discovery link: ${file}`);
+  for (const file of ['index.html', 'shop/index.html', 'for-agents/index.html', 'agent-kit.md', 'llms-catalog.txt', 'llms-full.txt']) assert.match(text(`dist/${file}`), /\/bot-money\//, `built discovery link: ${file}`);
   const block = json('dist/b/0710.json');
   assert.equal(block.id, '0710');
   const feedEntry = json('dist/feed.json').items.find((entry) => entry._pointcast?.id === '0710');
@@ -261,6 +261,6 @@ test('built discovery, block, JSON feed, RSS and sitemap all lead to the same pu
   const sitemap = new JSDOM(text('dist/sitemap-discovery.xml'), { contentType: 'text/xml' });
   const locations = [...sitemap.window.document.querySelectorAll('loc')].map((node) => node.textContent);
   assert.ok(locations.includes(BOT_MONEY_URL));
-  assert.ok(locations.includes(catalog.agentAccess.catalog));
+  assert.ok(!locations.includes(catalog.agentAccess.catalog), 'the sitemap lists pages, not data files');
   sitemap.window.close();
 });

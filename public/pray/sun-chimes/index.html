@@ -48,9 +48,15 @@
   var NOTES = [523.25, 659.25, 783.99, 987.77];
   var grid = document.getElementById('grid'), panels = [], ctx, base = 0;
   function ink(i) { var p = INKS[(base + i) % INKS.length]; panels[i].style.setProperty('--c', p[0]); panels[i].style.setProperty('--s', p[1]); }
-  function chime(f) {
+  function unlock() {
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== 'running') ctx.resume().catch(function () {});
+    } catch (e) {}
+  }
+  function chime(f) {
+    try {
+      unlock();
       var t = ctx.currentTime;
       [1, 2.76, 5.4].forEach(function (m, k) {
         var o = ctx.createOscillator(), g = ctx.createGain();
@@ -71,7 +77,7 @@
     b.onclick = function () { ring(i); };
     grid.appendChild(b); panels.push(b); ink(i);
   })(i);
-  document.getElementById('all').onclick = function () { for (var i = 0; i < 4; i++) (function (i) { setTimeout(function () { ring(i); }, i * 380); })(i); };
+  document.getElementById('all').onclick = function () { unlock(); for (var i = 0; i < 4; i++) (function (i) { setTimeout(function () { ring(i); }, i * 380); })(i); };
   document.getElementById('shift').onclick = function () { base++; for (var i = 0; i < 4; i++) ink(i); };
 })();
 </script>

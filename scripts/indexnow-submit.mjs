@@ -1,101 +1,77 @@
 #!/usr/bin/env node
 /**
- * indexnow-submit.mjs — post-deploy IndexNow ping helper.
+ * Tells search engines that use IndexNow (Bing and others) which pages are new or changed.
  *
- * Reads the sitemap (or a URL list argument) and POSTs URLs to the
- * PointCast IndexNow endpoint, which forwards to api.indexnow.org
- * once Manus binds INDEXNOW_KEY as a Cloudflare Pages secret.
+ *   node scripts/indexnow-submit.mjs --save before.json     read the live sitemaps and keep them
+ *   node scripts/indexnow-submit.mjs --since before.json    read them again and send what is new or has a new date
+ *   node scripts/indexnow-submit.mjs https://pointcast.xyz/b/0787/ ...   send these addresses
  *
- * Usage:
- *   # Submit every /b/* URL from the sitemap:
- *   node scripts/indexnow-submit.mjs
+ * Add --dry-run to print the addresses and send nothing. The deploy workflow runs --save before a deploy and --since
+ * after it, so only addresses that are live and in a sitemap are ever sent.
  *
- *   # Submit a specific URL:
- *   node scripts/indexnow-submit.mjs https://pointcast.xyz/b/0230
- *
- *   # Submit several:
- *   node scripts/indexnow-submit.mjs https://pointcast.xyz/manifesto \
- *                                    https://pointcast.xyz/glossary
- *
- * Until INDEXNOW_KEY is bound, the endpoint returns 503 with
- * { reason: 'key-not-bound' } — this script logs the condition and
- * exits 0 (not a failure) so it can be wired into post-deploy CI today
- * and start working the moment the secret lands.
- *
- * Ownership file: public/<key>.txt at the site root. The file body is the
- * key. Set the Cloudflare Pages secret INDEXNOW_KEY to that same value
- * before a ping can succeed. This script does not read the secret.
+ * The key is not a secret. IndexNow checks it against the file of the same name at the top of the site, public/<key>.txt.
  */
+import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
-const ENDPOINT = 'https://pointcast.xyz/api/indexnow';
-const SITEMAP_URL = 'https://pointcast.xyz/sitemap-0.xml';
-const HOST = 'pointcast.xyz';
+const SITE = 'https://pointcast.xyz';
+const KEY = 'ece8bd86a099ffa5896bffa492cfee7c';
+/** IndexNow takes 10,000 addresses at once. A deploy adds a few; more than this means something else happened. */
+const MOST = 2000;
 
-async function fetchSitemapUrls() {
-  const r = await fetch(SITEMAP_URL);
-  if (!r.ok) throw new Error(`sitemap ${r.status}`);
-  const xml = await r.text();
-  const matches = Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g));
-  return matches
-    .map((m) => m[1])
-    .filter((u) => {
-      try { return new URL(u).host === HOST; } catch { return false; }
-    });
+/** Every address in a sitemap or a sitemap index, with its date when it has one. */
+export function entries(xml) {
+  return [...xml.matchAll(/<(?:url|sitemap)>([\s\S]*?)<\/(?:url|sitemap)>/g)].map(([, body]) => [
+    body.match(/<loc>\s*([^<\s]+)\s*<\/loc>/)?.[1]?.replaceAll('&amp;', '&'),
+    body.match(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/)?.[1] ?? '',
+  ]).filter(([loc]) => loc);
 }
 
-async function submit(urls) {
-  const r = await fetch(ENDPOINT, {
+/** Addresses that were not there before, or that have a different date now. */
+export function changed(before, after) {
+  return Object.keys(after).filter((loc) => !(loc in before) || before[loc] !== after[loc]);
+}
+
+export function payload(urls) {
+  return { host: new URL(SITE).host, key: KEY, keyLocation: `${SITE}/${KEY}.txt`, urlList: urls };
+}
+
+async function liveSitemaps() {
+  const get = async (url) => {
+    const answer = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
+    return entries(await answer.text());
+  };
+  const pages = {};
+  for (const [map] of await get(`${SITE}/sitemap-index.xml`)) for (const [loc, date] of await get(map)) pages[loc] = date;
+  return pages;
+}
+
+async function main(args) {
+  const dry = args.includes('--dry-run');
+  const [mode, file] = args.filter((arg) => arg !== '--dry-run');
+  if (mode === '--save') {
+    const pages = await liveSitemaps();
+    await writeFile(file, JSON.stringify(pages));
+    return console.log(`[indexnow] kept ${Object.keys(pages).length} addresses`);
+  }
+  const urls = mode === '--since'
+    ? changed(JSON.parse(await readFile(file, 'utf8')), await liveSitemaps())
+    : args.filter((arg) => arg.startsWith(`${SITE}/`));
+  if (!urls.length) return console.log('[indexnow] nothing new to send');
+  if (urls.length > MOST) throw new Error(`${urls.length} addresses look new, which is more than a deploy adds. Nothing was sent.`);
+  if (dry) return console.log(urls.join('\n'));
+  const answer = await fetch('https://api.indexnow.org/indexnow', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ urls }),
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(payload(urls)),
+    signal: AbortSignal.timeout(20_000),
   });
-  const body = await r.json().catch(() => ({}));
-  return { status: r.status, body };
+  // 200 and 202 both mean the list was taken. Neither promises that a page gets indexed.
+  if (answer.status !== 200 && answer.status !== 202) throw new Error(`IndexNow answered ${answer.status}`);
+  console.log(`[indexnow] sent ${urls.length} addresses (${answer.status})`);
 }
 
-async function main() {
-  const argv = process.argv.slice(2);
-  let urls;
-
-  if (argv.length > 0) {
-    urls = argv;
-  } else {
-    console.log('[indexnow] no URLs specified — pulling all /b/* from sitemap');
-    const all = await fetchSitemapUrls();
-    urls = all.filter((u) => /\/b\/\d{4}\//.test(u));
-    console.log(`[indexnow] found ${urls.length} block URLs`);
-  }
-
-  if (urls.length === 0) {
-    console.error('[indexnow] no URLs to submit');
-    process.exit(1);
-  }
-
-  // IndexNow accepts up to 10,000 URLs per request; we're nowhere
-  // close but chunk defensively at 500 anyway.
-  const chunks = [];
-  for (let i = 0; i < urls.length; i += 500) chunks.push(urls.slice(i, i + 500));
-
-  let total = 0;
-  for (const chunk of chunks) {
-    const result = await submit(chunk);
-    if (result.body?.ok) {
-      total += chunk.length;
-      console.log(`[indexnow] submitted ${chunk.length} URLs (status ${result.body.status ?? result.status})`);
-    } else if (result.body?.reason === 'key-not-bound') {
-      console.log('[indexnow] endpoint is live but INDEXNOW_KEY not bound — skipping ping');
-      console.log('[indexnow]   (bind via Cloudflare Pages env + host the <key>.txt file on the site)');
-      return;
-    } else {
-      console.error('[indexnow] submit failed:', result);
-      process.exitCode = 2;
-    }
-  }
-
-  console.log(`[indexnow] done · ${total} URLs submitted total`);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).catch((error) => { console.error(`[indexnow] ${error.message}`); process.exitCode = 1; });
 }
-
-main().catch((err) => {
-  console.error('[indexnow] FAILED:', err?.message || err);
-  process.exit(1);
-});

@@ -21,6 +21,7 @@ const body = {
     example: 'ai:grokbot',
     namedCrawlers: ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'OAI-SearchBot', 'Google-Extended'],
     header: 'X-Agent-Mode: stripped · ai:<vendor>',
+    treatment: 'Drops styles, non-JSON-LD scripts, preload/preconnect/icon/manifest links, inline style attributes, and on interior pages the repeating sitewide strips (dock, ad rail, Loom margin, town line and live overlays). Keeps the page words, links, JSON-LD and the home page layout.',
     note: 'A User-Agent that starts with ai: is stripped. A User-Agent that only contains the word bot is not.',
   },
   contracts: PLAY_AGENT_CONTRACTS,

@@ -1,0 +1,180 @@
+---
+import BlockLayout from '../../layouts/BlockLayout.astro';
+import WatersChrome from '../../components/WatersChrome.astro';
+import '../../styles/waters.css';
+import { WATERS, SCALES, WATER_KINDS } from '../../lib/waters/catalog.mjs';
+
+const title = 'Waters · Local to Global Living Atlas';
+const description = 'An atlas of 40 bodies of water from El Segundo Beach and Santa Monica Bay to the Amazon, Lake Baikal, and Mariana Trench with live ocean and river data.';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'PointCast Waters',
+  url: 'https://pointcast.xyz/waters/',
+  description,
+  isAccessibleForFree: true,
+};
+---
+<BlockLayout
+  title={title}
+  description={description}
+  isolated
+  immersive
+  showNetworkStrip={false}
+  themeColor="#071b27"
+  jsonLd={jsonLd}
+  alternates={[
+    { type: 'application/json', href: '/waters.json', title: 'PointCast Waters Catalog JSON' },
+    { type: 'application/json', href: '/api/waters', title: 'Live Waters Telemetry API' },
+  ]}
+>
+  <div class="w-shell">
+    <WatersChrome active="atlas">
+      <main class="w-main">
+        <section class="w-hero" aria-labelledby="waters-title">
+          <div>
+            <p class="w-kicker">POINTCAST WATERS · 40 BODIES OF WATER · LOCAL TO GLOBAL</p>
+            <h1 id="waters-title">From El Segundo’s shore<br /><em>to Challenger Deep.</em></h1>
+            <p class="w-hero-lead">
+              Every creek, bay, river, inland sea, ice sheet, and ocean belongs to one connected moving body.
+              Start at Santa Monica Bay’s live NOAA buoy, trace local rain out into the Pacific, and follow water across the whole planet with live weather, marine swell, and river flow data.
+            </p>
+            <div class="w-cta-row">
+              <a class="w-btn w-btn--primary" href="/waters/local/">Start at Home Waters · El Segundo →</a>
+              <a class="w-btn" href="/waters/explore/?body=santa-monica-bay">Open Observatory</a>
+              <a class="w-btn" href="/front/">Ride live rain &amp; clouds on Front ↗</a>
+            </div>
+          </div>
+
+          <aside class="w-home-buoy" aria-label="Santa Monica Bay live NOAA buoy reading">
+            <p class="w-kicker">LIVE RIGHT NOW · NOAA BUOY 46221</p>
+            <h2>Santa Monica Bay</h2>
+            <p id="heroBuoySky" class="w-mono" style="margin:0;color:#b8d7e5;">Reading live swell &amp; sky…</p>
+            <div class="w-buoy-grid">
+              <div class="w-buoy-stat"><span>Swell</span><strong id="heroBuoyHeight">—</strong></div>
+              <div class="w-buoy-stat"><span>Period</span><strong id="heroBuoyPeriod">—</strong></div>
+              <div class="w-buoy-stat"><span>Water temp</span><strong id="heroBuoyTemp">—</strong></div>
+            </div>
+            <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+              <a href="/waters/explore/?body=santa-monica-bay">Full dossier ↗</a>
+              <a href="/float/">Play Float on this swell ↗</a>
+              <a href="/front/#at=33.86,-118.63">Ride the bay sky ↗</a>
+            </div>
+          </aside>
+        </section>
+
+        <section aria-label="Zoom across geographic scales">
+          <div class="w-scales">
+            {SCALES.map((s, idx) => (
+              <button type="button" class="w-scale-card" data-scale-btn={s.id} aria-pressed="false">
+                <span class="w-mono">0{idx + 1} · {s.range}</span>
+                <strong>{s.label}</strong>
+                <span class="w-scale-sub">{s.subtitle}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section class="w-map-section" aria-labelledby="map-heading">
+          <div class="w-map-bar">
+            <div>
+              <p class="w-kicker">INTERACTIVE HYDROLOGIC ATLAS</p>
+              <h2 id="map-heading" style="margin:0;font:italic 1.75rem/1.1 var(--w-serif);">Click any water to inspect live conditions and flow chains.</h2>
+            </div>
+            <div class="w-filter-pills">
+              <button type="button" class="w-chip" data-scale-btn="all" aria-pressed="true">Full World (40)</button>
+              <button type="button" class="w-chip" data-scale-btn="local" aria-pressed="false">El Segundo Local (8)</button>
+              <button type="button" class="w-chip" data-scale-btn="regional" aria-pressed="false">California &amp; West (8)</button>
+              <button type="button" class="w-chip" data-scale-btn="continental" aria-pressed="false">North America (8)</button>
+              <button type="button" class="w-chip" data-scale-btn="global" aria-pressed="false">Global (16)</button>
+            </div>
+          </div>
+
+          <div class="w-map-frame">
+            <canvas id="watersMapCanvas" aria-label="Interactive world map of 40 bodies of water with hydrologic flow connections"></canvas>
+            <div class="w-map-card" aria-live="polite">
+              <div class="w-mono" id="mapCardKicker" style="color:var(--w-seafoam);">LOCAL · SEA &amp; BAY</div>
+              <h3 id="mapCardTitle">Santa Monica Bay</h3>
+              <p id="mapCardLive">Loading live ocean &amp; sky telemetry…</p>
+              <div class="w-map-card-links">
+                <a id="mapCardExplore" href="/waters/explore/?body=santa-monica-bay">Open Observatory →</a>
+                <a id="mapCardFront" href="/front/#at=33.86,-118.63">Ride live weather ↗</a>
+              </div>
+            </div>
+            <div class="w-map-legend">
+              <span><i class="w-legend-dot" style="background:#38bdf8;"></i>Ocean</span>
+              <span><i class="w-legend-dot" style="background:#2dd4bf;"></i>Sea &amp; Bay</span>
+              <span><i class="w-legend-dot" style="background:#60a5fa;"></i>River</span>
+              <span><i class="w-legend-dot" style="background:#818cf8;"></i>Lake</span>
+              <span><i class="w-legend-dot" style="background:#4ade80;"></i>Estuary &amp; Wetland</span>
+              <span><i class="w-legend-dot" style="background:#f59e0b;"></i>Strait</span>
+              <span><i class="w-legend-dot" style="background:#e2f3ff;"></i>Ice Sheet</span>
+              <span style="margin-left:auto;color:#77d4e6;">Dashed lines = watershed &amp; ocean connections</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="dir-heading">
+          <div class="w-filters">
+            <div>
+              <h2 id="dir-heading" style="margin:0 0 0.45rem;font:italic 1.65rem/1.1 var(--w-serif);">The Complete 40-Body Directory</h2>
+              <div class="w-filter-pills">
+                <button type="button" class="w-chip" data-kind-btn="all" aria-pressed="true">All types</button>
+                {WATER_KINDS.map((k) => (
+                  <button type="button" class="w-chip" data-kind-btn={k.id} aria-pressed="false">{k.label}</button>
+                ))}
+                <button type="button" class="w-chip" data-live-btn="precip" aria-pressed="false">Raining / Snowing now</button>
+                <button type="button" class="w-chip" data-live-btn="waves" aria-pressed="false">Live waves</button>
+                <button type="button" class="w-chip" data-live-btn="flow" aria-pressed="false">Live river flow</button>
+              </div>
+            </div>
+            <div class="w-search-wrap">
+              <label for="watersSearch" class="w-mono" style="position:absolute;width:1px;height:1px;overflow:hidden;">Search waters</label>
+              <input id="watersSearch" class="w-input" type="search" placeholder="Search river, bay, ocean…" />
+              <label for="watersSort" class="w-mono" style="position:absolute;width:1px;height:1px;overflow:hidden;">Sort waters</label>
+              <select id="watersSort" class="w-select">
+                <option value="distance">Sort: Local → Global</option>
+                <option value="depth">Sort: Deepest first</option>
+                <option value="area">Sort: Largest area</option>
+                <option value="temp">Sort: Warmest live</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="w-mono" id="watersCount" style="color:var(--w-muted);margin:0 0 1rem;">{WATERS.length} of {WATERS.length} bodies of water</p>
+
+          <div class="w-grid" id="watersGrid">
+            {WATERS.map((w) => (
+              <article class="w-card" data-slug={w.slug}>
+                <div>
+                  <div class="w-card-top">
+                    <span class={`w-badge w-badge--${w.scale}`}>{w.scale}</span>
+                    <span class="w-mono" style="color:var(--w-muted);">{w.distanceFromElSegundoKm.toLocaleString()} km from ES</span>
+                  </div>
+                  <h3>{w.name}</h3>
+                  <p class="w-card-region">{w.region}</p>
+                  <p class="w-card-story">{w.story}</p>
+                </div>
+                <div>
+                  <div class="w-card-specs">
+                    <div><span>Max depth</span><strong>{w.maxDepthM.toLocaleString()} m</strong></div>
+                    <div><span>Area</span><strong>{w.areaKm2 ? `${w.areaKm2.toLocaleString()} km²` : '—'}</strong></div>
+                    <div><span>Salinity</span><strong>{w.salinityPpt >= 30 ? 'Salt' : w.salinityPpt >= 2 ? 'Brackish' : 'Fresh'}</strong></div>
+                  </div>
+                  <p class="w-card-live" data-live-summary>Connecting to live telemetry…</p>
+                  <div class="w-card-actions">
+                    <a href={`/waters/explore/?body=${encodeURIComponent(w.slug)}`}>Observatory dossier →</a>
+                    <a href={`/front/#at=${w.lat.toFixed(2)},${w.lon.toFixed(2)}`}>Ride sky ↗</a>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+    </WatersChrome>
+  </div>
+
+  <script id="watersCatalogJson" type="application/json" is:inline set:html={JSON.stringify(WATERS)}></script>
+  <script type="module" src="/waters/atlas.mjs"></script>
+</BlockLayout>

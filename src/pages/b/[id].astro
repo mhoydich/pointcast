@@ -5,6 +5,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import BlockLayout from '../../layouts/BlockLayout.astro';
 import { buildArticleJsonLd } from '../../lib/seo';
+import { byline } from '../../lib/bylines.mjs';
 import BlockCard from '../../components/BlockCard.astro';
 import MintButton from '../../components/MintButton.astro';
 import BirthdayCelebrate from '../../components/BirthdayCelebrate.astro';
@@ -50,8 +51,18 @@ function shortTitle(t: string, max = 40) {
   return t.length > max ? t.slice(0, max - 1) + '…' : t;
 }
 
-const title = `CH.${ch.code} · ${block.data.id} — ${block.data.title}`;
-const description = block.data.dek ?? block.data.body?.slice(0, 180) ?? block.data.title;
+const writer = byline(block.data.author, block.data.source);
+const day = block.data.timestamp.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles' });
+
+const title = `${block.data.title} · № ${block.data.id}`;
+// The dek when it says enough, then the first words of the block, then the plain facts.
+const oneLine = (value?: string) => (value ?? '').replace(/\s+/g, ' ').trim();
+const dek = oneLine(block.data.dek);
+const words = [dek, oneLine(block.data.body)].filter(Boolean).join(' ');
+const start = dek || block.data.title;
+const description = dek.length >= 50 ? dek
+  : words.length >= 50 ? words.slice(0, 300)
+    : `${start}${/[.!?…]$/.test(start) ? '' : '.'} Block ${block.data.id} on PointCast’s ${ch.name} channel, dated ${day}.`;
 const ogImage = typeof block.data.meta?.ogImage === 'string'
   ? block.data.meta.ogImage
   : `/images/og/b/${block.data.id}.png`;
@@ -68,28 +79,31 @@ const jsonLd = {
         title: block.data.title,
         description,
         datePublished: block.data.timestamp.toISOString(),
-        channel: { name: ch.name, url: `https://pointcast.xyz/c/${ch.slug}` },
-        url: `https://pointcast.xyz/b/${block.data.id}`,
+        channel: { name: ch.name, url: `https://pointcast.xyz/c/${ch.slug}/` },
+        url: `https://pointcast.xyz/b/${block.data.id}/`,
+        author: writer.author ?? null,
+        creditText: writer.credit,
+        image: absoluteOgImage,
       }),
-      encodingFormat: 'application/json',
-      ...(block.data.external?.url ? { mainEntity: { '@type': 'URL', url: block.data.external.url } } : {}),
+      ...(block.data.external?.url ? { mainEntity: { '@type': 'WebPage', url: block.data.external.url } } : {}),
       ...(block.data.edition
         ? { offers: { '@type': 'Offer', price: block.data.edition.price === 'free' ? 0 : block.data.edition.price?.tez, priceCurrency: 'XTZ' } }
         : {}),
     },
     {
       '@type': 'BreadcrumbList',
-      '@id': `https://pointcast.xyz/b/${block.data.id}#breadcrumb`,
+      '@id': `https://pointcast.xyz/b/${block.data.id}/#breadcrumb`,
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://pointcast.xyz/' },
-        { '@type': 'ListItem', position: 2, name: `CH.${ch.code} · ${ch.name}`, item: `https://pointcast.xyz/c/${ch.slug}` },
-        { '@type': 'ListItem', position: 3, name: `№ ${block.data.id}`, item: `https://pointcast.xyz/b/${block.data.id}` },
+        { '@type': 'ListItem', position: 2, name: `CH.${ch.code} · ${ch.name}`, item: `https://pointcast.xyz/c/${ch.slug}/` },
+        { '@type': 'ListItem', position: 3, name: `№ ${block.data.id}`, item: `https://pointcast.xyz/b/${block.data.id}/` },
       ],
     },
   ],
 };
 
 const alternates = [
+  { type: 'text/markdown', href: `/b/${block.data.id}.md`, title: 'Markdown version' },
   { type: 'application/json', href: `/b/${block.data.id}.json`, title: 'Machine-readable block' },
   { type: 'application/json', href: `/c/${ch.slug}.json`, title: `${ch.name} (JSON feed)` },
   { type: 'application/rss+xml', href: `/c/${ch.slug}.rss`, title: `${ch.name} (RSS)` },
@@ -161,10 +175,8 @@ const figures: Plate[] = (() => {
 })();
 ---
 
-<BlockLayout title={title} description={description} image={ogImage} imageAlt={typeof block.data.meta?.imageAlt === 'string' ? block.data.meta.imageAlt : undefined} imageWidth={typeof block.data.meta?.ogImageWidth === 'number' ? block.data.meta.ogImageWidth : undefined} imageHeight={typeof block.data.meta?.ogImageHeight === 'number' ? block.data.meta.ogImageHeight : undefined} jsonLd={jsonLd} alternates={alternates} frame={frame}>
+<BlockLayout title={title} description={description} author={writer.name} image={ogImage} imageAlt={typeof block.data.meta?.imageAlt === 'string' ? block.data.meta.imageAlt : undefined} imageWidth={typeof block.data.meta?.ogImageWidth === 'number' ? block.data.meta.ogImageWidth : undefined} imageHeight={typeof block.data.meta?.ogImageHeight === 'number' ? block.data.meta.ogImageHeight : undefined} jsonLd={jsonLd} alternates={alternates} frame={frame}>
   <div class="page">
-    <h1 class="sr-only">CH.{ch.code} · Block № {block.data.id} — {block.data.title}</h1>
-
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="/">← All blocks</a>
       <span aria-hidden="true">/</span>
@@ -187,6 +199,7 @@ const figures: Plate[] = (() => {
     <div class="detail-frame">
       <BlockCard block={block} detail />
     </div>
+    <p class="byline mono">By <a href="/collabs">{writer.name}</a> · <time datetime={block.data.timestamp.toISOString()}>{day}</time></p>
 
     {figures.length > 0 && (
       <section class="plates" aria-label="Figures">
@@ -480,15 +493,8 @@ const figures: Plate[] = (() => {
     padding: 20px 20px 80px;
   }
 
-  .sr-only {
-    position: absolute;
-    width: 1px; height: 1px;
-    padding: 0; margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
+  .byline { margin: 10px 0 0; font-size: 12px; color: #5F5E5A; }
+  .byline a { color: inherit; }
 
   .breadcrumb {
     display: flex;

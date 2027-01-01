@@ -41,6 +41,28 @@ export const GET: APIRoute = async () => {
     version: '0.38',
     protocol_version: '0.38',
     sibling_of: 'https://pointcast.xyz/magpie',
+    personal_broadcasts: {
+      reader: '/sparrow/stations/',
+      studio: '/magpie/station/',
+      directory: '/stations/',
+      format: 'pointcast.home/station/v1',
+      station: 'MH',
+      page: '/mh/',
+      atom: '/mh/feed.xml',
+      native: '/mh/latest.json',
+      signed_history: '/mh/station.json',
+      hosted_pattern: '/s/<CODE>/',
+      hosted_signed_history: '/s/<CODE>/station.json',
+      hosted_native: '/s/<CODE>/latest.json',
+      hosted_atom: '/s/<CODE>/feed.xml',
+      directory_api: '/api/stations',
+      account_bookmarks_api: '/api/me/stations',
+      light_towers: { harbor: '/towers/', catalog: '/towers.json', station: '/towers/#station=CODE', changes: 'The latest canonical Light Tower bulletin in a checked station archive sets its design.' },
+      mcp_tools: ['mh_station', 'stations_list', 'station_read', 'tower_visit'],
+      checkpoint: '/sparrow-stations/pins.js',
+      verification: 'Replay owner transactions and compare the prior checkpoint before accepting an update. Feeds are reading copies.',
+      subscriptions: 'Device follows keep a verified file locally for MH, any hosted /s/<CODE>/ station, or local files. Signed-in PointCast accounts can bookmark hosted public stations via /api/me/stations.',
+    },
 
     // Routes Sparrow surfaces itself. /sparrow is the dashboard; ch/
     // routes are per-channel; b/ is the reader; saved is local-first

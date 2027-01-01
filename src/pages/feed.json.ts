@@ -11,6 +11,7 @@
 import { getCollection } from 'astro:content';
 import { CHANNELS } from '../lib/channels';
 import { STANDARDS_FEED } from '../lib/standards-feed.mjs';
+import { byline } from '../lib/bylines.mjs';
 import type { APIRoute } from 'astro';
 
 export const GET: APIRoute = async () => {
@@ -27,6 +28,7 @@ export const GET: APIRoute = async () => {
       content_text: b.data.dek ?? b.data.body?.slice(0, 320) ?? b.data.title,
       summary: b.data.dek ?? undefined,
       date_published: b.data.timestamp.toISOString(),
+      authors: [{ name: byline(b.data.author, b.data.source ?? '').name }],
       tags: [`CH.${ch.code}`, ch.name, b.data.type],
       image: `https://pointcast.xyz/images/og/b/${b.data.id}.png`,
       _pointcast: {
@@ -63,7 +65,7 @@ export const GET: APIRoute = async () => {
     feed_url: 'https://pointcast.xyz/feed.json',
     icon: 'https://pointcast.xyz/images/og/og-home-v2.png',
     favicon: 'https://pointcast.xyz/favicon.svg',
-    authors: [{ name: 'Mike Hoydich', url: 'https://pointcast.xyz/about' }],
+    authors: [{ name: 'PointCast', url: 'https://pointcast.xyz/about/' }],
     language: 'en-US',
     items,
   };

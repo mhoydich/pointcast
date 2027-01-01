@@ -27,8 +27,35 @@ export const GET: APIRoute = async () => {
     license: 'MIT',
     downloadUrl: 'https://github.com/Good-Feels/magpie/releases/latest',
     codeRepository: 'https://github.com/Good-Feels/magpie',
-    version: '1.1',
-    protocol_version: '1.1',
+    version: '1.2',
+    protocol_version: '1.2',
+
+    // Browser-native personal broadcast studio: anyone can claim a station code,
+    // sign pointcast.home/station/v1 shows locally with a non-extractable
+    // WebCrypto Ed25519 key, verify via the pinned Rust WASM verifier, and
+    // broadcast live to pointcast.xyz/s/<CODE>/ for Sparrow, Atom, and MCP readers.
+    personal_station_desk: {
+      studio: 'https://pointcast.xyz/magpie/station/',
+      directory: 'https://pointcast.xyz/stations/',
+      reader: 'https://pointcast.xyz/sparrow/stations/',
+      format: 'pointcast.home/station/v1',
+      signing: 'Client-side non-extractable WebCrypto Ed25519 key in browser IndexedDB (never sent to PointCast).',
+      verification: 'Pinned Rust WASM verifier (pointcast_chain.wasm) in-browser plus full server-side signature, seal, and v3 state_root verification on upload.',
+      hosted_routes: {
+        page: 'https://pointcast.xyz/s/<CODE>/',
+        signed_file: 'https://pointcast.xyz/s/<CODE>/station.json',
+        sparrow_feed: 'https://pointcast.xyz/s/<CODE>/latest.json',
+        atom_feed: 'https://pointcast.xyz/s/<CODE>/feed.xml',
+      },
+      api: {
+        list: 'GET https://pointcast.xyz/api/stations',
+        status: 'GET https://pointcast.xyz/api/stations/<CODE>',
+        publish: 'PUT https://pointcast.xyz/api/stations/<CODE> — body { packet, proof: { timestamp, signature } } where signature is Ed25519 over blake2b("pointcast.home/publish/v1\\n<origin>\\n<code>\\n<tip_hash>\\n<height>\\n<timestamp>")',
+      },
+      light_towers: { harbor: '/towers/', catalog: '/towers.json', station: '/towers/#station=CODE', changes: 'The latest canonical Light Tower bulletin in a checked station archive sets its design.' },
+      mcp_tools: ['mh_station', 'stations_list', 'station_read', 'tower_visit'],
+      boundaries: 'No automatic clipboard capture, no background posting, no wallet payment required. Private keys never leave the broadcaster device.',
+    },
 
     // How the hosted UI finds your running Magpie instance.
     peer_node: {

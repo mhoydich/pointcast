@@ -25,6 +25,7 @@ const stripped=stripTypeScriptTypes(middlewareSource).replace(/^import .*;\n/gm,
   '../src/lib/rainy-sunday-boundary.mjs',
   '../src/lib/standalone-static-rooms.mjs',
   '../src/lib/seo-rules.mjs',
+  '../src/lib/relative-page.mjs',
  ].find(path => line.includes(`'${path}'`));
  return boundary
   ? line.replace(`'${boundary}'`, JSON.stringify(new URL(boundary, import.meta.url).href))
@@ -37,7 +38,7 @@ const recordVisit=async()=>{state.records++};const NOUN_ID_RANGE=1200;
 const readSessionFromRequest=async()=>{state.sessions++;return null};
 const hasDirectorDeskAccess=()=>false;const POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT='fixture';
 const withStaticAudioRange=async(_request,response)=>{state.audio++;return response};
-const FILMS=new Map(),sliceFilm=async(_request,response)=>response;
+const FILMS=new Map(),sizeOf=()=>undefined,sliceFilm=async(_request,response)=>response;
 const HOME_SHARE_EDITIONS=[],HOME_SHARE_CANONICAL='',HOME_SHARE_TITLE='',HOME_SHARE_DESCRIPTION='',HOME_SHARE_WIDTH=0,HOME_SHARE_HEIGHT=0;
 const homeShareEditionForDate=()=>({id:'fixture',imageUrl:'',alt:''});
 const planUnfurl=()=>({}),unfurlWords=()=>null,isQuietUesStudyPath=()=>false;
@@ -47,8 +48,8 @@ const fetch=async()=>{state.fetch++;return new Response('resident',{headers:{'Co
 globalThis[Symbol.for('pointcast.noticeboard.middleware-test')]=state;
 const middleware=await import('data:text/javascript;base64,'+Buffer.from(standins+stripped).toString('base64'));
 function reset(){Object.assign(state,{next:0,classify:0,records:0,sessions:0,audio:0,transforms:0,fetch:0,assets:0,wait:0,selectors:[]})}
-async function request(url,method='GET'){
- reset();const response=new Response('asset',{headers:{'Content-Type':'text/html'}});
+async function request(url,method='GET',response=new Response('asset',{headers:{'Content-Type':'text/html'}})){
+ reset();
  const result=await middleware.onRequest({request:new Request(url,{method,headers:{'User-Agent':'GPTBot'}}),env:{VISITS:{},ASSETS:{fetch:async()=>{state.assets++;return response}}},next:async()=>{state.next++;return response},waitUntil:()=>{state.wait++}});
  return {result,response};
 }
@@ -64,9 +65,34 @@ test('exact slash noticeboard/spec routes return next response without account p
  }
 });
 test('host canonical redirects retain priority over noticeboard quiet routes',async()=>{
- for(const [host,path,target] of [['www.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['shop.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['catan.pointcast.xyz','/agents/spec/','https://pointcast.xyz/agents/spec/?topic=art']]){
+ for(const [host,path,target] of [['www.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['pointcast.pages.dev','/agents/','https://pointcast.xyz/agents/?topic=art'],['shop.pointcast.xyz','/agents/','https://pointcast.xyz/agents/?topic=art'],['catan.pointcast.xyz','/agents/spec/','https://pointcast.xyz/agents/spec/?topic=art']]){
   const {result}=await request('https://'+host+path+'?topic=art');assert.equal(result.status,301);assert.equal(result.headers.get('location'),target);assert.equal(state.next,0);noSideEffects();
  }
+});
+test('the build address sends its pages to pointcast.xyz, and keeps files, feeds, /api, posts and previews where they are',async()=>{
+ for(const path of ['/','/court/','/drum'])for(const method of ['GET','HEAD']){
+  const {result}=await request('https://pointcast.pages.dev'+path,method);assert.equal(result.status,301);assert.equal(result.headers.get('location'),'https://pointcast.xyz'+path);assert.equal(state.next,0);noSideEffects();
+ }
+ for(const path of ['/blocks.json','/feed.xml','/llms.txt','/api/presence']){const {result}=await request('https://pointcast.pages.dev'+path);assert.equal(result.status,200,path)}
+ const post=await request('https://pointcast.pages.dev/court/','POST');assert.equal(post.result.status,200);
+ const preview=await request('https://d5bf6a31.pointcast.pages.dev/court/');assert.equal(preview.result.status,200);
+});
+test('what still answers at the build address asks search engines not to list that copy, and nothing else changes',async()=>{
+ for(const path of ['/blocks.json','/local.json','/c/garden.json','/feed.xml','/llms.txt','/robots.txt','/sitemap.xml','/api/presence'])for(const method of ['GET','HEAD']){
+  const file=new Response('asset',{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-cache',ETag:'"a"'}});
+  const {result}=await request('https://pointcast.pages.dev'+path,method,file);
+  assert.equal(result.status,200,path);assert.equal(result.headers.get('X-Robots-Tag'),'noindex',path);
+  assert.equal(result.headers.get('Content-Type'),'application/json');assert.equal(result.headers.get('Cache-Control'),'no-cache');assert.equal(result.headers.get('ETag'),'"a"');
+  assert.equal(await result.text(),'asset');
+ }
+ // Errors and answers with no body keep their status and get the same header.
+ for(const [status,body] of [[404,'gone'],[304,null],[206,'as']]){const {result}=await request('https://pointcast.pages.dev/blocks.json','GET',new Response(body,{status}));assert.equal(result.status,status);assert.equal(result.headers.get('X-Robots-Tag'),'noindex')}
+ assert.equal((await request('https://pointcast.pages.dev/court/','POST')).result.headers.get('X-Robots-Tag'),'noindex');
+ // Redirects name the real address, and a WebSocket upgrade is handed on as it is.
+ assert.equal((await request('https://pointcast.pages.dev/court/')).result.headers.get('X-Robots-Tag'),null);
+ const upgrade={status:101,headers:new Headers()};assert.equal((await request('https://pointcast.pages.dev/api/presence','GET',upgrade)).result,upgrade);
+ // The real address and the other hosts are left as they were.
+ for(const path of ['https://pointcast.xyz/blocks.json','https://pointcast.xyz/llms.txt','https://d5bf6a31.pointcast.pages.dev/blocks.json'])assert.equal((await request(path)).result.headers.get('X-Robots-Tag'),null,path);
 });
 test('existing shop and catan front doors retain their asset dispatch',async()=>{
  for(const host of ['shop.pointcast.xyz','catan.pointcast.xyz']){const {result,response}=await request('https://'+host+'/');assert.equal(result,response);assert.equal(state.assets,1);assert.equal(state.next,0);noSideEffects()}

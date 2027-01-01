@@ -1,0 +1,2905 @@
+<!doctype html>
+<!--
+The scheduler and session link format are unchanged. The supplied Figtree
+files stop at 600, so the courts request 800 from the browser.
+Long names and enlarged text can make the board scroll to keep names visible.
+On real phones, check airplane mode after one online visit, native sharing of
+the picture and link, and speech before and after locking the screen.
+Check landscape keyboards and low-power wake locks on iPhone and Android.
+On iPhone, verify the return to Court 6 with VoiceOver. Check an enlarged
+court with four 40-letter names and increased text size.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2438">
+  <meta name="description" content="Deal fair doubles rounds, see who’s sitting, and bring players in as they arrive.">
+  <title>Everybody plays</title>
+  <link rel="canonical" href="https://pointcast.xyz/everybody-plays/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PointCast">
+  <meta property="og:url" content="https://pointcast.xyz/everybody-plays/">
+  <meta property="og:title" content="Everybody plays: who’s with who?">
+  <meta property="og:description" content="Type the names and pick the number of courts. It deals fair pickleball rounds and copes when somebody turns up late.">
+  <meta property="og:image" content="https://pointcast.xyz/everybody-plays/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A painted court sign. Court one, Ray and Lin against Pat and Mo. Court two, Bea and Val against Sam and Jo. Kim is sitting this one out.">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    @font-face {
+      font-family: Caprasimo;
+      src: url("/in-or-out/fonts/caprasimo-latin-400-normal.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Figtree;
+      src: url("/in-or-out/fonts/figtree-latin-400-normal.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Figtree;
+      src: url("/in-or-out/fonts/figtree-latin-600-normal.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+
+    :root {
+      --blue: #1f5f86;
+      --dark: #0f2438;
+      --clay: #b9664f;
+      --fence: #1d5442;
+      --paper: #fdf6e6;
+      --ink: #10233a;
+      --ball: #dcee3a;
+      --bench: #f5dc8c;
+      --top: env(safe-area-inset-top, 0px);
+      --bottom: env(safe-area-inset-bottom, 0px);
+      --left: env(safe-area-inset-left, 0px);
+      --right: env(safe-area-inset-right, 0px);
+      --height: 100vh;
+      --bar-height: 52px;
+      --bench-height: 56px;
+      --controls-height: 64px;
+      --gutter: 8px;
+      color-scheme: light;
+      color: var(--paper);
+      background: var(--dark);
+      font: 600 100%/1.25 Figtree, Arial, sans-serif;
+    }
+    @supports (height: 100dvh) {
+      :root { --height: 100dvh; }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; overflow: hidden; }
+    h1, h2, h3, p, figure { margin: 0; }
+    h1, h2 { font: 400 1.65rem/1.05 Caprasimo, Georgia, serif; }
+    h3 { font-size: 1.05rem; }
+    button, input, textarea { font: inherit; }
+    button, a { touch-action: manipulation; }
+    button {
+      min-width: 44px;
+      min-height: 56px;
+      padding: 6px 10px;
+      border: 2px solid transparent;
+      border-radius: 6px;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    button:disabled { cursor: default; }
+    a { color: inherit; }
+    :focus-visible {
+      outline: 3px solid white;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 6px var(--dark);
+    }
+    .primary { color: var(--ink); background: var(--ball); border-color: var(--ink); }
+    .primary:disabled { background: #e1d6b7; color: var(--ink); }
+    .outline { border-color: currentColor; }
+    .quiet { text-decoration: underline; text-underline-offset: 4px; }
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    #app {
+      position: fixed;
+      inset: var(--visual-top, 0px) 0 auto;
+      height: var(--visual-height, var(--height));
+      overflow: hidden;
+    }
+    .screen { display: grid; height: 100%; }
+    /* Every part keeps its own row, so a hidden notice doesn't shift the rest up. */
+    .screen > .bar { grid-row: 1; }
+    .screen > .notices { grid-row: 2; }
+    .sheet-screen > .sheet, .play > .bench, .zoom > .court-scroll { grid-row: 3; }
+    .play > .court-scroll { grid-row: 4; }
+    .play > .controls { grid-row: 5; }
+    .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: calc(var(--bar-height) + var(--top));
+      padding: var(--top) max(12px, var(--right)) 0 max(12px, var(--left));
+      background: var(--dark);
+    }
+    .bar h1 { font-size: clamp(1.65rem, 6.4vw, 2.4rem); }
+    .bar button { flex: none; min-height: var(--bar-height); padding-inline: 6px; }
+    .bar button:disabled { color: #c4ccce; }
+    .queued { margin-top: 2px; font-size: 0.9rem; }
+    .notices {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 14px;
+      padding: 4px max(12px, var(--right)) 4px max(12px, var(--left));
+      color: var(--paper);
+      background: var(--fence);
+      font-size: 0.875rem;
+    }
+    .notices p { padding-block: 3px; }
+    .notices button { min-height: 44px; padding: 0; }
+
+    .sheet-screen {
+      grid-template-rows: auto auto minmax(0, 1fr);
+      background: var(--blue);
+    }
+    .sheet {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      width: min(100%, 720px);
+      min-height: 0;
+      margin-inline: auto;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    .sheet-body {
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 12px max(12px, var(--right)) 16px max(12px, var(--left));
+      scrollbar-color: var(--fence) var(--paper);
+    }
+    .sheet-body > h2 { margin-bottom: 10px; }
+    .masthead { --bar-height: 56px; }
+    .masthead h1 { font-size: clamp(1.35rem, 5.7vw, 2.4rem); }
+    .sheet-foot {
+      display: grid;
+      gap: 6px;
+      padding: 6px max(12px, var(--right)) calc(6px + var(--bottom)) max(12px, var(--left));
+      background: var(--paper);
+      border-top: 2px solid var(--ink);
+    }
+    .sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .sheet-foot .primary { font-size: 1.06rem; }
+    .save-choice { display: grid; gap: 2px; }
+    .save-choice p { font-weight: 600; text-align: center; }
+    .sheet-foot .availability { text-align: center; }
+    label { display: block; }
+    textarea, input[type="text"], input[type="url"] {
+      display: block;
+      width: 100%;
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      padding: 8px;
+      color: var(--ink);
+      background: #fffaf0;
+      font-size: max(16px, 1rem);
+    }
+    textarea {
+      min-height: 44px;
+      max-height: 96px;
+      margin-top: 4px;
+      resize: none;
+    }
+    .feedback { margin-top: 6px; color: #75291b; }
+    .feedback:empty, .chips:empty { display: none; }
+    .roster-head { margin: 8px 0 4px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      min-width: 0;
+      height: 48px;
+      border: 2px solid var(--fence);
+      border-radius: 6px;
+      background: #ede9d6;
+    }
+    .chip.live { border-style: dashed; }
+    .chip button { min-height: 44px; border: 0; border-radius: 3px; }
+    .chip-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      padding: 3px 0 3px 4px;
+      text-align: left;
+    }
+    .chip-name:last-child { padding-right: 6px; }
+    .chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip-remove { flex: none; padding: 0; font-size: 1.4rem; }
+    .chip .rename { min-width: 90px; width: min(12rem, 48vw); }
+    .avatar {
+      position: relative;
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: var(--figure-size, 32px);
+      height: var(--figure-size, 32px);
+      border-radius: 50%;
+      color: white;
+      background: var(--portrait);
+      font-size: 0.75rem;
+      line-height: 1;
+    }
+    .avatar img {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    .avatar.has-figure { background: transparent; }
+    .avatar.has-figure .initials { visibility: hidden; }
+    fieldset { min-width: 0; margin: 10px 0 0; padding: 0; border: 0; }
+    legend { padding: 0 0 4px; font-size: 1.05rem; }
+    .choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+    .choices button { min-width: 0; padding-inline: 0; border-color: var(--fence); font-size: 1.15rem; }
+    .choices button[aria-pressed="true"] { background: var(--fence); color: var(--paper); }
+    .away { margin: 8px 0 4px; }
+    .player-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 16px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .player-links a { display: inline-flex; min-height: 56px; align-items: center; }
+    .player-links button { padding-inline: 0; }
+    .short-sheet .sheet-screen { display: block; overflow-y: auto; }
+    .short-sheet .sheet { display: block; }
+    .short-sheet .sheet-body { overflow: visible; }
+
+    .demo { margin-top: 10px; padding: 6px; background: var(--clay); }
+    .demo figcaption { margin-bottom: 4px; color: var(--ink); }
+    .demo-courts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+    .demo-court {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr);
+      background: var(--blue);
+      color: var(--paper);
+    }
+    .demo-court .court-number { font-size: 1.125rem; }
+    .demo-pair { padding: 4px 2px; text-align: center; }
+    .demo-pair + .demo-pair { border-top: 2px solid var(--paper); }
+    .demo-bench { margin-top: 4px; padding: 4px 6px; color: var(--ink); background: var(--bench); }
+
+    .play {
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+      background: var(--clay);
+    }
+    .bench {
+      min-width: 0;
+      height: var(--bench-height);
+      overflow: auto hidden;
+      color: var(--ink);
+      background: var(--bench);
+    }
+    .bench-inner {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: max-content;
+      min-width: 100%;
+      min-height: 100%;
+      padding: 2px max(12px, var(--right)) 2px max(12px, var(--left));
+    }
+    .bench strong { font-size: 1rem; }
+    .bench-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 1.875rem;
+      line-height: 1;
+    }
+    .bench.fresh { animation: bench-call 600ms steps(1, end); }
+    @keyframes bench-call {
+      from { background: var(--ball); }
+      to { background: var(--bench); }
+    }
+    .court-scroll {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-color: var(--dark) var(--clay);
+    }
+    .courts {
+      --columns: 1;
+      --rows: 1;
+      display: grid;
+      grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+      gap: var(--gutter);
+      width: 100%;
+      height: max(100%, var(--natural-height, 0px));
+      padding: var(--gutter) max(var(--gutter), var(--right))
+        var(--gutter) max(var(--gutter), var(--left));
+    }
+    .court {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      color: var(--paper);
+      background: var(--blue);
+      text-align: center;
+    }
+    .court:focus-visible { z-index: 1; outline-offset: -3px; }
+    .court-number {
+      display: grid;
+      place-items: center;
+      color: var(--paper);
+      background: var(--dark);
+      font: 400 clamp(2.25rem, 3.4vw, 3.4rem)/1 Caprasimo, Georgia, serif;
+    }
+    .paint {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) 4px minmax(0, 1fr);
+      min-width: 0;
+      min-height: 0;
+    }
+    .net { background: var(--paper); }
+    .team {
+      display: grid;
+      min-width: 0;
+      min-height: 0;
+      place-items: center;
+      padding: 2px 6px;
+      font-size: 2.875rem;
+      font-weight: 800;
+      line-height: 1.02;
+    }
+    .team.small { font-size: 2rem; }
+    .team.stack { font-size: 1.6875rem; }
+    .pair {
+      display: inline-flex;
+      align-items: end;
+      justify-content: center;
+      gap: 0.19em;
+      width: max-content;
+    }
+    .partner { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+    .partner-name { white-space: nowrap; }
+    .join { align-self: end; padding-bottom: 0.12em; font-size: 0.52em; line-height: 1; }
+    .stack .pair { width: 100%; flex-direction: column; align-items: center; gap: 0; }
+    .stack .partner { width: 100%; }
+    .stack .partner-name { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    .stack .join, .team .avatar { display: none; }
+    .team.figures .avatar { --figure-size: 52px; display: grid; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 0.85fr 1.65fr 0.85fr;
+      align-items: center;
+      gap: 6px;
+      min-height: calc(var(--controls-height) + var(--bottom));
+      padding: 4px max(8px, var(--right)) calc(4px + var(--bottom)) max(8px, var(--left));
+      background: var(--dark);
+    }
+    .controls button { padding-inline: 3px; }
+    .controls .primary { font-size: 1.12rem; }
+    .waiting {
+      margin: 8px max(8px, var(--right)) 8px max(8px, var(--left));
+      padding: 12px;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    .zoom {
+      grid-template-rows: auto auto minmax(0, 1fr);
+      padding-bottom: var(--bottom);
+      background: var(--clay);
+    }
+    .zoom .team { font-size: clamp(2.875rem, 10vw, 4.75rem); }
+    .zoom .team.small { font-size: 2rem; }
+    .zoom .team.stack { font-size: 1.6875rem; }
+
+    .share-field { margin-top: 10px; }
+    .share-field input { margin-top: 4px; min-height: 46px; }
+    .share-field button { width: 100%; margin-top: 6px; }
+    .share-preview {
+      display: block;
+      width: min(100%, 350px);
+      height: auto;
+      margin: 10px auto 0;
+      background: var(--dark);
+    }
+    .share-note { margin-top: 10px; }
+
+    @media (min-width: 700px) {
+      .controls { grid-template-columns: 140px minmax(180px, 300px) 140px; justify-content: center; }
+      .masthead { padding-inline: max(12px, calc((100% - 696px) / 2)); }
+    }
+    @media (min-width: 950px) {
+      .team { font-size: clamp(2.875rem, 6vw, 4.75rem); }
+    }
+    @media (max-height: 449px) and (orientation: landscape) {
+      :root { --bar-height: 44px; --controls-height: 44px; --bench-height: 40px; }
+      .controls { padding-block: 0 var(--bottom); }
+      .controls button { min-height: 44px; }
+      .bar h1 { font-size: 1.65rem; }
+      .bench-name .avatar { --figure-size: 24px; }
+      .sheet-body { padding-block: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bench.fresh { animation: none; }
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+  <div id="announcement" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script defer src="/one-point/vendor/office-traits.js"></script>
+  <script defer id="noun-script" src="/one-point/vendor/office-noun.js"></script>
+  <script>
+    /*
+     * Pure scheduler and presentation data. No DOM, storage, clock or randomness.
+     * newSession({names, courts, seed}) returns a session with its first draw.
+     * deal(session) copies its current draw or returns null.
+     * commit(session) records the draw, applies queued changes and deals again.
+     * change(session, options) edits a roster now or queues it for the next draw.
+     * undo(session) copies the preceding state when available.
+     * counts(session) returns attendance and pair counts by permanent player ID.
+     * match(vertexCount, [vertex, vertex, cost][]) returns a minimum-cost perfect
+     * matching or null.
+     * toLink(session, budget?) encodes a snapshot. fromLink(text) decodes one or
+     * returns null.
+     * entryParts(text, all) returns committed parts and an uncommitted remainder.
+     * availability(playerCount, courts) describes the draw those inputs can fill.
+     * editCopy(session) returns the current and queued round labels and headcount.
+     * canAdvance(lastAction, now) checks the shared Deal and Next tap interval.
+     * portraitDay(id) maps a permanent player ID to an Office Noun day.
+     * boardSign(session) returns the named courts and bench for the current round.
+     * courtGrid(count, width, height) returns the columns and rows for the court view.
+     * signCourts(count, top) returns the court rectangles on a 1080 by 1350 sign.
+     * viewportMode(visualHeight, layoutHeight, scale) returns sheet and keyboard flags.
+     * wakeAction(flags) returns the next wake-lock action for the supplied state.
+     * check() returns records with name, ok, got and want.
+     */
+    window.__T__ = (() => {
+      "use strict";
+
+      const clone = value => JSON.parse(JSON.stringify(value));
+      const cleanName = value => String(value).trim().replace(/\s+/gu, " ").normalize("NFC");
+      const nameKey = value => cleanName(value).toLowerCase();
+      const mod = (value, modulus) => ((value % modulus) + modulus) % modulus;
+      const pairIndex = (a, b) => {
+        const high = Math.max(a, b);
+        return high * (high - 1) / 2 + Math.min(a, b);
+      };
+
+      function mix(value) {
+        value = Math.imul(value ^ value >>> 16, 0x7feb352d);
+        value = Math.imul(value ^ value >>> 15, 0x846ca68b);
+        return (value ^ value >>> 16) >>> 0;
+      }
+
+      function shuffle(items, seed) {
+        const shuffled = items.slice();
+        for (let end = shuffled.length - 1; end > 0; end--) {
+          seed = (seed + 0x9e3779b9) >>> 0;
+          const pick = mix(seed) % (end + 1);
+          [shuffled[end], shuffled[pick]] = [shuffled[pick], shuffled[end]];
+        }
+        return shuffled;
+      }
+
+      /*
+       * Edmonds' weighted matching, in primal-dual form. An alternating forest
+       * grows along tight edges. An odd cycle with two outer ends contracts to
+       * a blossom with one base, so searches can continue through it. Vertex
+       * duals are doubled to keep integral costs integral. When the forest
+       * stalls, the smallest dual step makes an edge tight or opens an inner
+       * blossom. Each augmentation increases cardinality by one. Omitting the
+       * optional single-vertex stopping bound gives cardinality priority.
+       */
+      function match(n, edges) {
+        if (!Number.isSafeInteger(n) || n < 0 || n % 2) return null;
+        if (!n) return [];
+
+        const weights = Array.from({length: n}, () => Array(n).fill(-Infinity));
+        for (const [i, j, cost] of edges) {
+          if (!Number.isInteger(i) || !Number.isInteger(j) ||
+              i < 0 || j < 0 || i >= n || j >= n || i === j || !Number.isFinite(cost)) continue;
+          weights[i][j] = weights[j][i] = Math.max(weights[i][j], -cost);
+        }
+        const neighbors = Array.from({length: n}, () => []);
+        const graph = [];
+        let maxWeight = 0;
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            if (weights[i][j] === -Infinity) continue;
+            neighbors[i].push(j);
+            neighbors[j].push(i);
+            graph.push([i, j]);
+            maxWeight = Math.max(maxWeight, weights[i][j]);
+          }
+        }
+        const mate = Array(n).fill(-1);
+        const dual = Array(n).fill(maxWeight);
+        const top = Array.from({length: n}, (_, vertex) => vertex);
+        const blossoms = new Set();
+        const parent = new Map();
+        const label = new Map();
+        const via = new Map();
+        const queue = [];
+        const allowed = new Uint8Array(n * n);
+        const outer = 1;
+        const inner = 2;
+        const isBlossom = item => typeof item === "object";
+        const baseOf = item => isBlossom(item) ? item.base : item;
+        const slack = (v, w) => dual[v] + dual[w] - 2 * weights[v][w];
+        const allow = (v, w) => { allowed[v * n + w] = allowed[w * n + v] = 1; };
+        const at = (array, index) => array[mod(index, array.length)];
+
+        function* leaves(item) {
+          if (!isBlossom(item)) yield item;
+          else for (const child of item.children) yield* leaves(child);
+        }
+
+        function mark(w, kind, v) {
+          const b = top[w];
+          const edge = v === -1 ? null : [v, w];
+          label.set(w, kind);
+          label.set(b, kind);
+          via.set(w, edge);
+          via.set(b, edge);
+          if (kind === outer) queue.push(...leaves(b));
+          else {
+            const base = baseOf(b);
+            mark(mate[base], outer, base);
+          }
+        }
+
+        function commonBase(v, w) {
+          const seen = new Set();
+          while (v !== -1) {
+            const b = top[v];
+            if (seen.has(b)) return baseOf(b);
+            seen.add(b);
+            const edge = via.get(b);
+            v = edge ? via.get(top[edge[0]])[0] : -1;
+            if (w !== -1) [v, w] = [w, v];
+          }
+          return -1;
+        }
+
+        function contract(base, v, w) {
+          const root = top[base];
+          let left = top[v];
+          let right = top[w];
+          const b = {base, dual: 0, children: [], edges: [[v, w]]};
+          parent.set(root, b);
+          while (left !== root) {
+            const edge = via.get(left);
+            parent.set(left, b);
+            b.children.push(left);
+            b.edges.push(edge);
+            left = top[edge[0]];
+          }
+          b.children.push(root);
+          b.children.reverse();
+          b.edges.reverse();
+          while (right !== root) {
+            const [from, to] = via.get(right);
+            parent.set(right, b);
+            b.children.push(right);
+            b.edges.push([to, from]);
+            right = top[from];
+          }
+          blossoms.add(b);
+          label.set(b, outer);
+          via.set(b, via.get(root));
+          for (const leaf of leaves(b)) {
+            if (label.get(top[leaf]) === inner) queue.push(leaf);
+            top[leaf] = b;
+          }
+        }
+
+        function expand(b, endStage) {
+          for (const child of b.children) {
+            parent.delete(child);
+            if (endStage && isBlossom(child) && child.dual === 0) expand(child, true);
+            else for (const leaf of leaves(child)) top[leaf] = child;
+          }
+          if (!endStage && label.get(b) === inner) {
+            let [v, w] = via.get(b);
+            const entry = top[w];
+            let index = b.children.indexOf(entry);
+            const step = index % 2 ? 1 : -1;
+            if (step === 1) index -= b.children.length;
+            while (index !== 0) {
+              const [p, q] = step === 1 ? at(b.edges, index) : at(b.edges, index - 1).slice().reverse();
+              label.delete(w);
+              label.delete(q);
+              mark(w, inner, v);
+              allow(p, q);
+              index += step;
+              [v, w] = step === 1 ? at(b.edges, index) : at(b.edges, index - 1).slice().reverse();
+              allow(v, w);
+              index += step;
+            }
+            const baseChild = at(b.children, index);
+            label.set(w, inner);
+            label.set(baseChild, inner);
+            via.set(w, [v, w]);
+            via.set(baseChild, [v, w]);
+            index += step;
+            while (at(b.children, index) !== entry) {
+              const child = at(b.children, index);
+              if (label.get(child) !== outer) {
+                for (const leaf of leaves(child)) {
+                  if (!label.has(leaf)) continue;
+                  const [from] = via.get(leaf);
+                  label.delete(leaf);
+                  label.delete(mate[baseOf(child)]);
+                  mark(leaf, inner, from);
+                  break;
+                }
+              }
+              index += step;
+            }
+          }
+          blossoms.delete(b);
+          label.delete(b);
+          via.delete(b);
+        }
+
+        function turnBlossom(b, vertex) {
+          let child = vertex;
+          while (parent.get(child) !== b) child = parent.get(child);
+          if (isBlossom(child)) turnBlossom(child, vertex);
+          const start = b.children.indexOf(child);
+          let index = start;
+          const step = index % 2 ? 1 : -1;
+          if (step === 1) index -= b.children.length;
+          while (index !== 0) {
+            index += step;
+            child = at(b.children, index);
+            const [w, x] = step === 1 ? at(b.edges, index) : at(b.edges, index - 1).slice().reverse();
+            if (isBlossom(child)) turnBlossom(child, w);
+            index += step;
+            child = at(b.children, index);
+            if (isBlossom(child)) turnBlossom(child, x);
+            mate[w] = x;
+            mate[x] = w;
+          }
+          b.children = b.children.slice(start).concat(b.children.slice(0, start));
+          b.edges = b.edges.slice(start).concat(b.edges.slice(0, start));
+          b.base = baseOf(b.children[0]);
+        }
+
+        function augment(v, w) {
+          for (let [s, j] of [[v, w], [w, v]]) {
+            for (;;) {
+              const b = top[s];
+              if (isBlossom(b)) turnBlossom(b, s);
+              mate[s] = j;
+              const edge = via.get(b);
+              if (!edge) break;
+              const t = top[edge[0]];
+              [s, j] = via.get(t);
+              if (isBlossom(t)) turnBlossom(t, j);
+              mate[j] = s;
+            }
+          }
+        }
+
+        for (let size = 0; size < n / 2; size++) {
+          label.clear();
+          via.clear();
+          allowed.fill(0);
+          queue.length = 0;
+          for (let v = 0; v < n; v++) {
+            if (mate[v] === -1 && !label.has(top[v])) mark(v, outer, -1);
+          }
+
+          let augmented = false;
+          while (!augmented) {
+            while (queue.length && !augmented) {
+              const v = queue.pop();
+              for (const w of neighbors[v]) {
+                const bv = top[v];
+                const bw = top[w];
+                if (bv === bw) continue;
+                if (!allowed[v * n + w] && slack(v, w) <= 0) allow(v, w);
+                if (!allowed[v * n + w]) continue;
+                const kind = label.get(bw);
+                if (!kind) mark(w, inner, v);
+                else if (kind === outer) {
+                  const base = commonBase(v, w);
+                  if (base === -1) {
+                    augment(v, w);
+                    augmented = true;
+                    break;
+                  }
+                  contract(base, v, w);
+                } else if (!label.has(w)) {
+                  label.set(w, inner);
+                  via.set(w, [v, w]);
+                }
+              }
+            }
+            if (augmented) break;
+
+            let delta = Infinity;
+            let edge = null;
+            let opening = null;
+            for (const [i, j] of graph) {
+              if (top[i] === top[j]) continue;
+              const a = label.get(top[i]);
+              const b = label.get(top[j]);
+              const value = slack(i, j);
+              if (a === outer && b === outer && value / 2 < delta) {
+                delta = value / 2;
+                edge = [i, j];
+              } else if (a === outer && !b && value < delta) {
+                delta = value;
+                edge = [i, j];
+              } else if (b === outer && !a && value < delta) {
+                delta = value;
+                edge = [j, i];
+              }
+            }
+            for (const b of blossoms) {
+              if (!parent.has(b) && label.get(b) === inner && b.dual < delta) {
+                delta = b.dual;
+                opening = b;
+                edge = null;
+              }
+            }
+            if (!edge && !opening) return null;
+            delta = Math.max(0, delta);
+            for (let v = 0; v < n; v++) {
+              const kind = label.get(top[v]);
+              if (kind === outer) dual[v] -= delta;
+              else if (kind === inner) dual[v] += delta;
+            }
+            for (const b of blossoms) {
+              if (parent.has(b)) continue;
+              if (label.get(b) === outer) b.dual += delta;
+              else if (label.get(b) === inner) b.dual -= delta;
+            }
+            if (opening) expand(opening, false);
+            else {
+              allow(...edge);
+              queue.push(edge[0]);
+            }
+          }
+          for (const b of [...blossoms]) {
+            if (blossoms.has(b) && !parent.has(b) && label.get(b) === outer && b.dual === 0) {
+              expand(b, true);
+            }
+          }
+        }
+        return mate.flatMap((w, v) => v < w ? [[v, w]] : []);
+      }
+
+      function arrange(teams, opponents) {
+        const length = teams.length;
+        const costs = teams.map(a => teams.map(b => {
+          let cost = 0;
+          for (const i of a) for (const j of b) cost += 2 * (opponents[pairIndex(i, j)] || 0) + 1;
+          return cost;
+        }));
+        const saved = new Map([[0, 0]]);
+        const choices = new Map();
+        function best(mask) {
+          if (saved.has(mask)) return saved.get(mask);
+          const first = mask & -mask;
+          const i = 31 - Math.clz32(first);
+          const rest = mask ^ first;
+          let minimum = Infinity;
+          for (let bits = rest; bits; bits &= bits - 1) {
+            const bit = bits & -bits;
+            const j = 31 - Math.clz32(bit);
+            const cost = costs[i][j] + best(rest ^ bit);
+            if (cost < minimum) {
+              minimum = cost;
+              choices.set(mask, j);
+            }
+          }
+          saved.set(mask, minimum);
+          return minimum;
+        }
+        const full = (1 << length) - 1;
+        best(full);
+        const games = [];
+        for (let mask = full; mask;) {
+          const i = 31 - Math.clz32(mask & -mask);
+          const j = choices.get(mask);
+          games.push([...teams[i], ...teams[j]]);
+          mask ^= (1 << i) | (1 << j);
+        }
+        return games;
+      }
+
+      function deckPair(ids, index, oneRest, perRound) {
+        const n = ids.length;
+        const h = Math.floor(n / 2);
+        if (n % 2 === 0) {
+          const center = Math.floor(index / h) % (n - 1);
+          const distance = index % h;
+          return distance === 0 ? [ids[n - 1], ids[center]] : [
+            ids[mod(center - distance, n - 1)], ids[mod(center + distance, n - 1)]
+          ];
+        }
+        if (oneRest) {
+          const center = Math.floor(index / perRound) % n;
+          const distance = index % perRound + 1;
+          return [ids[mod(center - distance, n)], ids[mod(center + distance, n)]];
+        }
+        const center = Math.floor(index / n) % (n - 1);
+        function seat(position) {
+          position %= n;
+          if (position === 0) return ids[n - 1];
+          const offset = position % 2 ? (position - 1) / 2 : -position / 2;
+          return ids[mod(center + offset, n - 1)];
+        }
+        const first = 2 * (index % n);
+        return [seat(first), seat(first + 1)];
+      }
+
+      function deckGames(s, present, courts) {
+        const ids = shuffle(present.map(p => p.id), s.seed);
+        const n = ids.length;
+        if (n === 8) {
+          const courtIndex = s.cursor / 2;
+          const shift = Math.floor(courtIndex / 2) % 7;
+          const player = i => ids[(i + shift) % 7];
+          const games = [
+            [ids[7], player(0), player(1), player(3)],
+            [player(2), player(6), player(4), player(5)]
+          ];
+          return courts === 2 ? games : [games[courtIndex % 2]];
+        }
+        const perRound = 2 * courts;
+        const oneRest = n % 2 === 1 && n - 2 * perRound === 1;
+        let wholeRounds = 1;
+        if (n % 2 === 0) {
+          const block = n / 2;
+          wholeRounds = Math.max(1, Math.floor((block - s.cursor % block) / perRound));
+        } else if (!oneRest) {
+          const seatsLeft = n - (2 * s.cursor) % n;
+          wholeRounds = Math.max(1, Math.floor(seatsLeft / (2 * perRound)));
+        }
+        const teams = Array.from({length: perRound * wholeRounds}, (_, index) =>
+          deckPair(ids, s.cursor + index, oneRest, perRound)
+        );
+        return arrange(teams, s.opponents);
+      }
+
+      function attendanceGames(s, present, courts) {
+        const n = present.length;
+        const rests = n - 4 * courts;
+        const cutoff = rests ? present.map(p => p.rest).sort((a, b) => a - b)[rests - 1] : -1;
+        const canPlay = p => !rests || p.rest >= cutoff;
+        const canSit = p => rests && p.rest <= cutoff;
+        const edges = [];
+        let mostUses = 0;
+
+        for (let i = 0; i < n; i++) {
+          if (!canPlay(present[i])) continue;
+          for (let j = i + 1; j < n; j++) {
+            if (canPlay(present[j])) {
+              mostUses = Math.max(mostUses, s.partners[pairIndex(present[i].id, present[j].id)] || 0);
+            }
+          }
+        }
+
+        // These costs are lexicographic. Each unit dominates the range below it.
+        const tie = (a, b) => mix(s.seed ^ Math.imul(s.done + 1, 0x9e3779b9) ^
+          Math.imul(a + 1, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) & 15;
+        const firstRest = 15 * ((n + rests) / 2) + 1;
+        const consecutive = firstRest * (rests + 1);
+        const previousUse = consecutive * (rests + 1);
+        const repeated = previousUse * (2 * courts * mostUses + 1);
+        for (let i = 0; i < n; i++) {
+          const a = present[i];
+          if (canPlay(a)) {
+            for (let j = i + 1; j < n; j++) {
+              const b = present[j];
+              if (!canPlay(b)) continue;
+              const uses = s.partners[pairIndex(a.id, b.id)] || 0;
+              edges.push([i, j, (uses ? repeated : 0) + uses * previousUse + tie(a.id, b.id)]);
+            }
+          }
+          if (canSit(a)) {
+            const cost = (a.fresh ? firstRest : 0) +
+              (s.done > 0 && a.last === s.done ? consecutive : 0);
+            for (let j = 0; j < rests; j++) edges.push([i, n + j, cost + tie(a.id, s.people.length + j)]);
+          }
+        }
+        const matching = match(n + rests, edges);
+        if (!matching) throw new Error("The rest cutoff did not leave a legal draw.");
+        return arrange(matching.filter(([, j]) => j < n).map(([i, j]) =>
+          [present[i].id, present[j].id]
+        ), s.opponents);
+      }
+
+      function draft(s, tail = []) {
+        const present = s.people.filter(p => p.here);
+        const courts = Math.min(s.courts, Math.floor(present.length / 4));
+        if (!courts) return null;
+        let games, future;
+        if (tail.length) {
+          [games, ...future] = tail;
+        } else {
+          const pool = s.changed ? attendanceGames(s, present, courts) : deckGames(s, present, courts);
+          games = pool.slice(0, courts);
+          future = [];
+          for (let i = courts; i < pool.length; i += courts) future.push(pool.slice(i, i + courts));
+        }
+        const playing = new Set(games.flat());
+        return {number: s.done + 1, games, sitting: present.filter(p => !playing.has(p.id)).map(p => p.id), tail: future};
+      }
+
+      function courtCount(value) {
+        if (!Number.isInteger(value) || value < 1 || value > 6) throw new RangeError("Choose 1 to 6 courts.");
+        return value;
+      }
+
+      function cleanRoster(rows) {
+        const names = new Set();
+        let here = 0;
+        return rows.map((row, id) => {
+          const name = cleanName(row.name);
+          const key = nameKey(name);
+          if (!name) throw new TypeError("Enter a name.");
+          if (names.has(key)) throw new TypeError("Add an initial so we can tell them apart.");
+          names.add(key);
+          if (row.here && ++here > 24) throw new RangeError("24 players maximum.");
+          return {id, name, here: Boolean(row.here)};
+        });
+      }
+
+      function newSession({names, courts = 2, seed = 0}) {
+        const people = cleanRoster(names.map(name => ({name, here: true}))).map(p =>
+          ({...p, rest: 0, plays: 0, sat: 0, last: 0, fresh: false})
+        );
+        const state = {
+          people, courts: courtCount(courts), seed: seed >>> 0, done: 0, cursor: 0, changed: false,
+          partners: {}, opponents: {}, history: [], events: [], pending: null, round: null, undo: null
+        };
+        state.round = draft(state);
+        return state;
+      }
+
+      function deal(s) {
+        return clone(s.round || draft(s));
+      }
+
+      function remember(s) {
+        return clone({...s, undo: null});
+      }
+
+      function undo(s) {
+        return clone(s.undo || s);
+      }
+
+      function apply(s, target) {
+        const before = s.people;
+        const continuing = before.filter(p => p.here && target.roster[p.id].here);
+        const floor = continuing.length ? Math.min(...continuing.map(p => p.rest)) : 0;
+        const joined = [];
+        const left = [];
+        const people = target.roster.map(row => {
+          const old = before[row.id];
+          if (row.here && !old?.here) joined.push(row.id);
+          if (!row.here && old?.here) left.push(row.id);
+          if (!old) return {...row, rest: row.here ? floor : 0, plays: 0, sat: 0, last: 0, fresh: true};
+          return {
+            ...old, ...row,
+            rest: row.here && !old.here ? Math.max(old.rest, floor) : old.rest
+          };
+        });
+        const structural = Boolean(joined.length || left.length || target.courts !== s.courts);
+        const events = structural
+          ? s.events.concat({at: s.done + 1, courts: target.courts, joined, left})
+          : s.events;
+        return {
+          ...s, people, courts: target.courts, pending: null, events,
+          changed: s.changed || structural, round: structural ? null : s.round
+        };
+      }
+
+      function change(s, options = {}) {
+        const {add = [], remove = [], restore = [], rename = {}, when = "next"} = options;
+        const current = s.pending?.roster || s.people;
+        const removed = new Set(remove);
+        const returned = new Set(restore);
+        const rows = options.roster || current.map(p => ({
+          name: rename[p.id] ?? p.name,
+          here: returned.has(p.id) || (p.here && !removed.has(p.id))
+        })).concat(add.map(name => ({name, here: true})));
+        if (rows.length < current.length) throw new RangeError("Keep away players in the roster.");
+        const target = {courts: courtCount(options.courts ?? s.pending?.courts ?? s.courts), roster: cleanRoster(rows)};
+        const same = target.courts === s.courts && target.roster.length === s.people.length &&
+          target.roster.every((p, i) => p.name === s.people[i].name && p.here === s.people[i].here);
+        const next = remember(s);
+        next.undo = remember(s);
+        if (when === "next" && s.round) {
+          next.pending = same ? null : target;
+          return next;
+        }
+        const edited = apply(next, target);
+        if (!edited.round) edited.round = draft(edited);
+        return edited;
+      }
+
+      function bump(table, a, b, amount = 1) {
+        const key = pairIndex(a, b);
+        const value = (table[key] || 0) + amount;
+        if (value) table[key] = value;
+        else delete table[key];
+      }
+
+      function record(partners, opponents, games, amount = 1) {
+        for (const [a, b, c, d] of games) {
+          bump(partners, a, b, amount);
+          bump(partners, c, d, amount);
+          bump(opponents, a, c, amount);
+          bump(opponents, a, d, amount);
+          bump(opponents, b, c, amount);
+          bump(opponents, b, d, amount);
+        }
+      }
+
+      function commit(s) {
+        if (!s.round) return clone(s);
+        const next = remember(s);
+        next.undo = remember(s);
+        const {number, games, sitting, tail} = next.round;
+        const played = new Set(games.flat());
+        const sat = new Set(sitting);
+        for (const p of next.people) {
+          if (played.has(p.id)) {
+            p.plays++;
+            p.fresh = false;
+          } else if (sat.has(p.id)) {
+            p.rest++;
+            p.sat++;
+            p.last = number;
+            p.fresh = false;
+          }
+        }
+        record(next.partners, next.opponents, games);
+        next.history.push({number, games, sitting});
+        next.done = number;
+        next.cursor += 2 * games.length;
+        const updated = next.pending ? apply(next, next.pending) : next;
+        updated.round = draft(updated, updated.round ? tail : []);
+        return updated;
+      }
+
+      function counts(s) {
+        const result = {rests: {}, plays: {}, schedulingRests: {}, partners: {}, opponents: {}};
+        for (const a of s.people) {
+          result.rests[a.id] = a.sat;
+          result.plays[a.id] = a.plays;
+          result.schedulingRests[a.id] = a.rest;
+          result.partners[a.id] = {};
+          result.opponents[a.id] = {};
+          for (const b of s.people) {
+            if (a.id === b.id) continue;
+            const index = pairIndex(a.id, b.id);
+            result.partners[a.id][b.id] = s.partners[index] || 0;
+            result.opponents[a.id][b.id] = s.opponents[index] || 0;
+          }
+        }
+        return result;
+      }
+
+      // Numeric strings in the wire format use base-32 variable-length integers.
+      // Historic tables store a baseline plus retained draws.
+      const digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+      function pack(numbers) {
+        let text = "";
+        for (let number of numbers) {
+          while (number >= 32) {
+            text += digits[32 + number % 32];
+            number = Math.floor(number / 32);
+          }
+          text += digits[number];
+        }
+        return text;
+      }
+
+      function unpack(text) {
+        if (typeof text !== "string") throw new Error("Invalid number list.");
+        const result = [];
+        let number = 0;
+        let place = 1;
+        for (const character of text) {
+          const digit = digits.indexOf(character);
+          if (digit < 0) throw new Error("Invalid number.");
+          number += (digit % 32) * place;
+          if (!Number.isSafeInteger(number)) throw new Error("Number out of range.");
+          if (digit < 32) {
+            result.push(number);
+            number = 0;
+            place = 1;
+          } else {
+            place *= 32;
+            if (!Number.isSafeInteger(place)) throw new Error("Number out of range.");
+          }
+        }
+        if (place !== 1) throw new Error("Unfinished number.");
+        return result;
+      }
+
+      function packTable(table, size) {
+        let previous = -1;
+        const sparse = [];
+        for (const [index, value] of Object.entries(table)) {
+          sparse.push(Number(index) - previous, value);
+          previous = Number(index);
+        }
+        const compact = pack(sparse);
+        if (size >= compact.length) return "s" + compact;
+        const dense = pack(Array.from({length: size}, (_, i) => table[i] || 0));
+        return dense.length < compact.length ? "d" + dense : "s" + compact;
+      }
+
+      function unpackTable(text, size) {
+        const values = unpack(text.slice(1));
+        const table = {};
+        if (text[0] === "d" && values.length === size) {
+          values.forEach((value, index) => { if (value) table[index] = value; });
+        } else if (text[0] === "s" && values.length % 2 === 0) {
+          let at = -1;
+          for (let i = 0; i < values.length; i += 2) {
+            if (!values[i] || !values[i + 1]) throw new Error("Invalid count.");
+            at += values[i];
+            if (at >= size) throw new Error("Invalid pair.");
+            table[at] = values[i + 1];
+          }
+        } else throw new Error("Invalid table.");
+        return table;
+      }
+
+      const packRound = round => pack([round.games.length, ...round.games.flat(), ...round.sitting]);
+      function unpackRound(text, number, size) {
+        const [courts, ...ids] = unpack(text);
+        if (!courts || courts > 6 || ids.length < 4 * courts || ids.length > 24 ||
+            ids.some(id => id >= size) || new Set(ids).size !== ids.length) throw new Error("Invalid draw.");
+        const games = Array.from({length: courts}, (_, i) => ids.slice(4 * i, 4 * i + 4));
+        return {number, games, sitting: ids.slice(4 * courts), tail: []};
+      }
+
+      function encodeText(text) {
+        const bytes = new TextEncoder().encode(text);
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function toLink(s, budget = 1750) {
+        const size = s.people.length * (s.people.length - 1) / 2;
+        const oldPartners = {...s.partners};
+        const oldOpponents = {...s.opponents};
+        for (const round of s.history) record(oldPartners, oldOpponents, round.games, -1);
+        const names = s.people.map(p => p.name);
+        const statistics = pack(s.people.flatMap(p => [
+          Number(p.here) + 2 * Number(p.fresh), p.rest, p.plays, p.sat, p.sat ? s.done - p.last : 0
+        ]));
+        const pending = s.pending ? [
+          s.pending.courts,
+          s.pending.roster.flatMap(p => {
+            const prior = s.people[p.id];
+            return prior?.name === p.name && prior.here === p.here ? [] : [[p.id, p.name, Number(p.here)]];
+          })
+        ] : null;
+        const events = s.events.map(event => pack([
+          event.at, event.courts, event.joined.length, ...event.joined, ...event.left
+        ])).join(".");
+        const draws = s.history.map(packRound);
+        let first = 0;
+        for (;;) {
+          const payload = [
+            1, s.seed, s.courts, s.done, s.cursor, Number(s.changed), names, statistics, pending,
+            events, s.round ? packRound(s.round) : "", s.round ? s.round.tail.map(games => pack(games.flat())) : [],
+            draws.slice(first).join("."), packTable(oldPartners, size), packTable(oldOpponents, size)
+          ];
+          const link = encodeText(JSON.stringify(payload));
+          if (link.length <= budget || first === draws.length) return link;
+          const limit = Math.max(1, Math.ceil((link.length - budget) / 30));
+          const end = Math.min(draws.length, first + limit);
+          for (; first < end; first++) record(oldPartners, oldOpponents, s.history[first].games);
+        }
+      }
+
+      function fromLink(text) {
+        try {
+          const string = String(text).trim();
+          const code = string.slice(string.lastIndexOf("#") + 1);
+          if (!/^[A-Za-z0-9_-]+$/.test(code) || code.length % 4 === 1) return null;
+          const binary = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
+          const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+          const wire = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+          if (!Array.isArray(wire) || wire.length !== 15 || wire[0] !== 1) return null;
+          const [, seed, courts, done, cursor, changed, names, stats, queued, eventText,
+            drawText, tail, historyText, partnerText, opponentText] = wire;
+          if (![seed, done, cursor].every(value => Number.isSafeInteger(value) && value >= 0) ||
+              seed > 0xffffffff || cursor > 12 * done || ![0, 1].includes(changed) ||
+              !Array.isArray(names) || names.some(name => typeof name !== "string") ||
+              !Array.isArray(tail)) return null;
+          courtCount(courts);
+          const values = unpack(stats);
+          if (values.length !== names.length * 5) return null;
+          const roster = cleanRoster(names.map((name, i) => ({name, here: values[i * 5] & 1})));
+          const people = roster.map((p, i) => {
+            const [flags, rest, plays, sat, age] = values.slice(i * 5, i * 5 + 5);
+            if (flags > 3 || plays + sat > done || rest < sat || (sat && age >= done)) throw new Error("Invalid attendance.");
+            return {...p, rest, plays, sat, last: sat ? done - age : 0, fresh: Boolean(flags & 2)};
+          });
+          const length = people.length;
+          const size = length * (length - 1) / 2;
+          const partners = unpackTable(partnerText, size);
+          const opponents = unpackTable(opponentText, size);
+          const lists = historyText ? historyText.split(".") : [];
+          if (lists.length > done) return null;
+          const history = lists.map((entry, i) => {
+            const {number, games, sitting} = unpackRound(entry, done - lists.length + 1 + i, length);
+            record(partners, opponents, games);
+            return {number, games, sitting};
+          });
+          const events = eventText ? eventText.split(".").map(entry => {
+            const [at, requested, added, ...ids] = unpack(entry);
+            if (!at || at > done + 1 || added > ids.length || ids.some(id => id >= length)) throw new Error("Invalid attendance change.");
+            return {at, courts: courtCount(requested), joined: ids.slice(0, added), left: ids.slice(added)};
+          }) : [];
+          let pending = null;
+          if (queued !== null) {
+            const [queuedCourts, edits] = queued;
+            const rows = roster.slice();
+            for (const [id, name, here] of edits) {
+              if (!Number.isInteger(id) || id < 0 || id > rows.length ||
+                  typeof name !== "string" || ![0, 1].includes(here)) return null;
+              rows[id] = {name, here};
+            }
+            pending = {roster: cleanRoster(rows), courts: courtCount(queuedCourts)};
+          }
+          const here = people.filter(p => p.here);
+          const active = new Set(here.map(p => p.id));
+          const filled = Math.min(courts, Math.floor(here.length / 4));
+          const round = drawText ? unpackRound(drawText, done + 1, length) : null;
+          if (Boolean(round) !== Boolean(filled) || (!round && (tail.length || pending))) return null;
+          if (round) {
+            const ids = [...round.games.flat(), ...round.sitting];
+            if (ids.length !== here.length || round.games.length !== filled || ids.some(id => !active.has(id))) return null;
+            const limit = Math.floor(here.length / (4 * filled)) - 1;
+            if (tail.length > limit) return null;
+            round.tail = tail.map(entry => {
+              const players = unpack(entry);
+              if (players.length !== 4 * filled || new Set(players).size !== players.length ||
+                  players.some(id => !active.has(id))) throw new Error("Invalid future draw.");
+              return Array.from({length: filled}, (_, i) => players.slice(4 * i, 4 * i + 4));
+            });
+          }
+          return {people, courts, seed, done, cursor, changed: Boolean(changed), partners, opponents,
+            history, events, pending, round, undo: null};
+        } catch {
+          return null;
+        }
+      }
+
+      function entryParts(text, all = false) {
+        const parts = text.split(/[,\r\n]+/u);
+        const remainder = all ? "" : parts.pop();
+        return {names: parts.map(cleanName).filter(Boolean), remainder};
+      }
+
+      function availability(count, courts) {
+        if (count === 3) return "One more and you've got a game.";
+        if (count === 0) return courts === 1 ? "4 to start." : `4 to start. ${4 * courts} fill ${courts === 2 ? "both courts" : `all ${courts} courts`}.`;
+        if (count < 3) return `Add ${4 - count} more players.`;
+        const playing = 4 * Math.min(courts, Math.floor(count / 4));
+        const sitting = count - playing;
+        return `${playing} play. ${sitting} ${sitting === 1 ? "sits" : "sit"}.`;
+      }
+
+      function editCopy(session) {
+        const number = session.done + 1;
+        const queued = session.pending?.roster.filter(person => person.here).length;
+        return {
+          next: `Save for round ${number + 1}`,
+          now: session.round ? `Redeal round ${number}` : `Deal round ${number}`,
+          queued: queued === undefined ? "" : `${queued} ${queued === 1 ? "player" : "players"} next round`
+        };
+      }
+
+      const canAdvance = (lastAction, now) => now - lastAction >= 600;
+      const portraitDay = id => 11 + id % 10;
+
+      function boardSign(session) {
+        const person = id => ({id, name: session.people[id].name});
+        return {
+          number: session.round?.number ?? session.done + 1,
+          courts: (session.round?.games || []).map((game, index) => ({
+            number: index + 1,
+            teams: [game.slice(0, 2).map(person), game.slice(2).map(person)]
+          })),
+          bench: (session.round?.sitting || []).map(person)
+        };
+      }
+
+      function courtGrid(count, width, height) {
+        const columns = count > 1 && (width >= 700 || (count >= 5 && width >= 320) ||
+          (width >= 550 && height < 450)) ? 2 : 1;
+        return {columns, rows: Math.ceil(count / columns)};
+      }
+
+      function signCourts(count, top) {
+        const columns = count >= 4 ? 2 : 1;
+        const rows = Math.ceil(count / columns);
+        const gap = 18;
+        const width = (1032 - gap * (columns - 1)) / columns;
+        const height = (1274 - top - gap * (rows - 1)) / rows;
+        return Array.from({length: count}, (_, index) => ({
+          x: 24 + index % columns * (width + gap),
+          y: top + Math.floor(index / columns) * (height + gap),
+          width, height
+        }));
+      }
+
+      function viewportMode(visualHeight, layoutHeight, scale = 1) {
+        const keyboard = scale <= 1.05 && visualHeight < layoutHeight - 70;
+        return {keyboard, shortSheet: scale <= 1.05 && (visualHeight < 360 || (keyboard && visualHeight < 480))};
+      }
+
+      function wakeAction({playing, visible, held, pending, warned, retry}) {
+        if (!playing || !visible) return "release";
+        if (held || pending || (warned && !retry)) return "wait";
+        return "request";
+      }
+
+      function check() {
+        const checks = [];
+        function test(name, got, want) {
+          checks.push({name, ok: JSON.stringify(got) === JSON.stringify(want), got, want});
+        }
+        const make = (n, courts) => newSession({names: Array.from({length: n}, (_, i) =>
+          String.fromCharCode(65 + i)), courts, seed: 719});
+        function play(n, courts, rounds) {
+          let session = make(n, courts);
+          for (let i = 0; i < rounds; i++) session = commit(session);
+          return session;
+        }
+        const pairValues = (table, n) => Array.from({length: n * (n - 1) / 2}, (_, i) => table[i] || 0);
+        const equal = (values, number) => values.every(value => value === number);
+        const four = play(4, 6, 3);
+        test("4 players, 6 courts", [
+          four.history.map(r => r.games.length), equal(pairValues(four.partners, 4), 1),
+          equal(pairValues(four.opponents, 4), 2)
+        ], [[1, 1, 1], true, true]);
+        const five = play(5, 1, 5);
+        test("5 players, 1 court", [equal(five.people.map(p => p.sat), 1), equal(pairValues(five.partners, 5), 1)], [true, true]);
+        const six = play(6, 1, 3);
+        test("6 players, 1 court", [six.history.map(r => r.sitting.length), equal(six.people.map(p => p.sat), 1)], [[2, 2, 2], true]);
+        const seven = play(7, 1, 7);
+        test("7 players, 1 court", [seven.history.every(r => r.sitting.length === 3),
+          seven.history[0].sitting.filter(id => seven.history[1].sitting.includes(id)).length,
+          equal(seven.people.map(p => p.sat), 3)], [true, 0, true]);
+        const eight = play(8, 2, 7);
+        test("8 players, 2 courts", [Object.keys(eight.partners).length, equal(pairValues(eight.partners, 8), 1),
+          equal(pairValues(eight.opponents, 8), 2)], [28, true, true]);
+        const nine = play(9, 2, 9);
+        test("9 players, 2 courts", [nine.history.every(r => r.sitting.length === 1),
+          equal(nine.people.map(p => p.sat), 1), equal(pairValues(nine.partners, 9), 1)], [true, true, true]);
+        const ten = play(10, 2, 11);
+        test("10 players, 2 courts", [equal(play(10, 2, 5).people.map(p => p.sat), 1),
+          Object.keys(ten.partners).length], [true, 44]);
+        const twelve = play(12, 2, 3);
+        test("12 players, 2 courts", [twelve.history.every(r => r.sitting.length === 4),
+          equal(twelve.people.map(p => p.plays), 2)], [true, true]);
+        test("24 players, 1 court", equal(play(24, 1, 6).people.map(p => p.plays), 1), true);
+        const full = play(24, 6, 23);
+        test("24 players, 6 courts", [Object.keys(full.partners).length,
+          equal(pairValues(full.partners, 24), 1)], [276, true]);
+
+        let arrivals = make(5, 1);
+        arrivals.round = {number: 1, games: [[0, 1, 2, 3]], sitting: [4], tail: []};
+        arrivals = change(arrivals, {add: ["F"], remove: [3], when: "next"});
+        const stillThere = arrivals.round.games[0].includes(3);
+        arrivals = commit(arrivals);
+        const game = arrivals.round.games[0];
+        const repeated = [game.slice(0, 2), game.slice(2)].some(pair => pair.includes(0) && pair.includes(1));
+        const returned = change(arrivals, {restore: [3], when: "now"});
+        test("Late arrival and return", [
+          stillThere, game.includes(4), game.includes(5), repeated, counts(returned).partners[2][3]
+        ], [true, true, true, false, 1]);
+
+        const saved = change(play(10, 2, 6), {add: ["K"], when: "next"});
+        const uninterrupted = deal(commit(saved));
+        test("Reload after round six", deal(commit(clone(saved))), uninterrupted);
+        test("Import after round six", deal(commit(fromLink(toLink(saved)))), uninterrupted);
+        const compact = fromLink(toLink(full, 650));
+        test("Trimmed snapshot keeps match history", [counts(compact), deal(commit(compact))],
+          [counts(full), deal(commit(full))]);
+
+        test("Live name and separator commits", entryParts("Mo,\nSam, Christopher"),
+          {names: ["Mo", "Sam"], remainder: " Christopher"});
+        test("Return, blur and Deal commit the full name", entryParts(" Christopher ", true),
+          {names: ["Christopher"], remainder: ""});
+        test("Walk-up and court changes", [availability(3, 2), availability(9, 2),
+          availability(10, 2), availability(10, 1)],
+          ["One more and you've got a game.", "8 play. 1 sits.", "8 play. 2 sit.", "4 play. 6 sit."]);
+        const first = make(9, 2);
+        const queued = change(first, {add: ["Jo"], when: "next"});
+        test("Saving for the next round leaves the sign in place",
+          [editCopy(queued), boardSign(queued), boardSign(commit(queued)).number],
+          [{next: "Save for round 2", now: "Redeal round 1", queued: "10 players next round"}, boardSign(first), 2]);
+        test("Undo restores the sign", boardSign(undo(commit(queued))), boardSign(first));
+        test("A share link preserves the sign and pending players",
+          [boardSign(fromLink(toLink(queued))), editCopy(fromLink(toLink(queued))).queued],
+          [boardSign(first), "10 players next round"]);
+        test("A new session starts at round one with no history",
+          [boardSign(make(0, 2)).number, make(0, 2).history, make(0, 2).undo], [1, [], null]);
+        test("Deal and Next share a 600 ms interval", [canAdvance(-Infinity, 0),
+          canAdvance(100, 120), canAdvance(100, 699), canAdvance(100, 700)], [true, false, false, true]);
+        test("Portrait days use the ten Office Nouns", Array.from({length: 12}, (_, i) => portraitDay(i)),
+          [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 11, 12]);
+        test("Phone and landscape court grids",
+          [courtGrid(2, 390, 760), courtGrid(4, 390, 760), courtGrid(4, 700, 420), courtGrid(6, 375, 553)],
+          [{columns: 1, rows: 2}, {columns: 1, rows: 4}, {columns: 2, rows: 2}, {columns: 2, rows: 3}]);
+        const rects = signCourts(6, 260);
+        test("Six share courts leave room for the address",
+          [rects.length, rects[1].x + rects[1].width, rects[5].y + rects[5].height], [6, 1056, 1274]);
+        test("Short landscape keyboards allow whole-sheet scrolling",
+          [viewportMode(220, 430), viewportMode(275, 275), viewportMode(300, 760, 2)],
+          [{keyboard: true, shortSheet: true}, {keyboard: false, shortSheet: true}, {keyboard: false, shortSheet: false}]);
+        test("Wake lock hidden, denied and retried",
+          [wakeAction({playing: true, visible: false, held: true}),
+            wakeAction({playing: true, visible: true, warned: true}),
+            wakeAction({playing: true, visible: true, warned: true, retry: true})],
+          ["release", "wait", "request"]);
+        return checks;
+      }
+
+      return {newSession, deal, commit, change, undo, toLink, fromLink, counts, match, check,
+        entryParts, availability, editCopy, canAdvance, portraitDay, boardSign, courtGrid,
+        signCourts, viewportMode, wakeAction};
+    })();
+  </script>
+  <script>
+    (() => {
+      "use strict";
+
+      const T = window.__T__;
+      const app = document.getElementById("app");
+      const announcement = document.getElementById("announcement");
+      const storageKey = "everybody-plays.v1";
+      const duplicate = "Add an initial so we can tell them apart.";
+      const maximum = "24 players maximum.";
+      const cleanName = value => value.trim().replace(/\s+/gu, " ").normalize("NFC");
+      const nameKey = value => cleanName(value).toLowerCase();
+      const quantity = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+      const portraitColors = ["#285973", "#81432f", "#1d5442", "#57446a", "#794a17"];
+      const portraitSources = new Map();
+      const sample = T.boardSign(T.newSession({
+        names: ["Mo", "Sam", "Val", "Kim", "Jo", "Ray", "Dee", "Pat", "Lin"], courts: 2, seed: 719
+      }));
+
+      const emptyModel = () => ({
+        session: null, names: [], entry: "", courts: 2, editor: null, zoom: null, sound: false
+      });
+      let model = emptyModel();
+      let panel = "";
+      let backFocus = "";
+      let lastDealOrNext = -Infinity;
+      let storageWarning = false;
+      let wake = null;
+      let wakePending = false;
+      let wakeWarning = false;
+      let activeCall = null;
+      let speechWarning = false;
+      let layoutObserver = null;
+      let layoutFrame = 0;
+      let announcementFrame = 0;
+      let inputFrame = 0;
+
+      let stored = null;
+      try { stored = localStorage.getItem(storageKey); } catch { storageWarning = true; }
+      try {
+        const saved = JSON.parse(stored);
+        if (saved?.version === 1) model = {...model, ...saved.model};
+      } catch {}
+      if (model.editor && model.session) panel = "players";
+
+      function save() {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({version: 1, model}));
+          storageWarning = false;
+        } catch {
+          storageWarning = true;
+        }
+        updateNotices();
+        return !storageWarning;
+      }
+
+      function node(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+      }
+
+      function button(text, className, action, id) {
+        const element = node("button", className, text);
+        element.type = "button";
+        if (id) element.id = id;
+        element.addEventListener("click", action);
+        return element;
+      }
+
+      function heading(tag, text, id) {
+        const element = node(tag, "", text);
+        element.id = id;
+        element.tabIndex = -1;
+        return element;
+      }
+
+      function announce(message) {
+        cancelAnimationFrame(announcementFrame);
+        announcement.textContent = "";
+        announcementFrame = requestAnimationFrame(() => { announcement.textContent = message; });
+      }
+
+      function focus(id, scroll = false) {
+        const element = document.getElementById(id);
+        if (!element) return;
+        element.focus({preventScroll: true});
+        if (scroll) element.scrollIntoView({block: "nearest", inline: "nearest"});
+      }
+
+      function noticeBar() {
+        const bar = node("aside", "notices");
+        bar.setAttribute("aria-label", "Session notices");
+        const storage = node("p", "", "Not saved on this phone — copy a session link");
+        storage.id = "storage-warning";
+        storage.setAttribute("role", "status");
+        const retry = button("Screen may sleep · Retry", "quiet", () => updateWake(true), "wake-warning");
+        const repeat = button("Repeat call", "quiet", repeatCall, "speech-warning");
+        repeat.setAttribute("aria-label", "Round call unavailable. Repeat call");
+        bar.append(storage, retry, repeat);
+        return bar;
+      }
+
+      function updateNotices() {
+        const bar = app.querySelector(".notices");
+        if (!bar) return;
+        const [storage, retry, repeat] = bar.children;
+        storage.hidden = !storageWarning;
+        retry.hidden = !wakeWarning || !model.session?.round;
+        repeat.hidden = !speechWarning || !model.session?.round || panel === "share";
+        bar.hidden = storage.hidden && retry.hidden && repeat.hidden;
+        document.getElementById("sound-button")?.setAttribute("aria-pressed", String(model.sound));
+      }
+
+      function show(screen, target) {
+        layoutObserver?.disconnect();
+        cancelAnimationFrame(layoutFrame);
+        app.replaceChildren(screen);
+        updateNotices();
+        if (target) focus(target, target === "name-entry");
+      }
+
+      function openPanel(which, source) {
+        backFocus = source;
+        panel = which;
+        if (which === "players") {
+          const s = model.session;
+          model.editor = {
+            roster: (s.pending?.roster || s.people).map(({id, name, here}) => ({id, name, here})),
+            courts: s.pending?.courts ?? s.courts,
+            entry: ""
+          };
+          save();
+        }
+        render("sheet-title");
+      }
+
+      function closePanel() {
+        const target = backFocus || (model.session ? "players-button" : "setup-open");
+        if (model.editor) {
+          model.editor = null;
+          save();
+        }
+        panel = "";
+        backFocus = "";
+        render(target);
+      }
+
+      function sheet(title, setup = false) {
+        const screen = node("div", "screen sheet-screen");
+        const bar = node("header", "bar masthead");
+        bar.append(heading("h1", setup ? "Everybody plays" : title, setup ? "site-title" : "sheet-title"));
+        if (setup) {
+          bar.append(button("Got a link?", "quiet", () => openPanel("open", "setup-open"), "setup-open"));
+        } else {
+          bar.append(button("Back", "quiet", closePanel, "sheet-back"));
+        }
+        const surface = node("section", "sheet");
+        surface.setAttribute("aria-labelledby", "sheet-title");
+        const body = node("div", "sheet-body");
+        const foot = node("footer", "sheet-foot");
+        if (setup) body.append(heading("h2", title, "sheet-title"));
+        surface.append(body, foot);
+        screen.append(bar, noticeBar(), surface);
+        return {screen, body, foot};
+      }
+
+      function initials(name) {
+        return name.split(/\s+/u).slice(0, 2).map(part => Array.from(part)[0]).join("").toUpperCase();
+      }
+
+      function portraitSource(day, transparent) {
+        const key = `${day}/${transparent}`;
+        if (portraitSources.has(key)) return portraitSources.get(key);
+        try {
+          const portraits = window.OfficeNoun;
+          if (!portraits) return "";
+          const noun = portraits.forDay(day);
+          let source;
+          if (transparent) {
+            const svg = portraits.svg(noun).replace(/<rect\b(?=[^>]*\bwidth\s*=\s*["']100%["'])[^>]*(?:\/>|>\s*<\/rect>)/i, "");
+            source = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+          } else {
+            source = portraits.src(noun);
+          }
+          portraitSources.set(key, source);
+          return source;
+        } catch {
+          return "";
+        }
+      }
+
+      function fillAvatar(frame) {
+        if (frame.querySelector("img")) return;
+        const source = portraitSource(Number(frame.dataset.day), frame.dataset.transparent === "true");
+        if (!source) return;
+        const img = node("img");
+        img.alt = "";
+        img.hidden = true;
+        img.addEventListener("load", () => {
+          img.hidden = false;
+          frame.classList.add("has-figure");
+        }, {once: true});
+        img.addEventListener("error", () => img.remove(), {once: true});
+        img.src = source;
+        frame.append(img);
+      }
+
+      function avatar(name, id, transparent = false) {
+        const frame = node("span", "avatar");
+        frame.append(node("span", "initials", initials(name)));
+        frame.dataset.day = T.portraitDay(id);
+        frame.dataset.transparent = transparent;
+        frame.style.setProperty("--portrait", portraitColors[id % portraitColors.length]);
+        frame.setAttribute("aria-hidden", "true");
+        fillAvatar(frame);
+        return frame;
+      }
+
+      function courtChoices(value, onChange) {
+        const group = node("fieldset");
+        group.append(node("legend", "", "Courts"));
+        const choices = node("div", "choices");
+        for (let i = 1; i <= 6; i++) {
+          const choice = button(String(i), "", () => {
+            for (const item of choices.children) item.setAttribute("aria-pressed", String(item === choice));
+            onChange(i);
+          });
+          choice.setAttribute("aria-label", quantity(i, "court"));
+          choice.setAttribute("aria-pressed", String(value === i));
+          choices.append(choice);
+        }
+        group.append(choices);
+        return group;
+      }
+
+      function nameEntry(parent, {setup, draft, rows, add, move, rename, after}) {
+        const label = node("label", "", setup ? "Add names" : "Add player");
+        label.htmlFor = "name-entry";
+        const hint = node("p", "sr", "Separate names with commas or Return.");
+        hint.id = "name-hint";
+        const input = node("textarea");
+        input.id = "name-entry";
+        input.rows = 1;
+        input.value = draft.entry;
+        input.autocapitalize = "words";
+        input.spellcheck = false;
+        input.setAttribute("enterkeyhint", "done");
+        input.setAttribute("aria-describedby", "name-hint name-feedback");
+        const feedback = node("p", "feedback");
+        feedback.id = "name-feedback";
+        const count = node(setup ? "p" : "h3", "roster-head");
+        const here = node("div", "chips");
+        const awayLabel = node("h3", "away", "Away");
+        const away = node("div", "chips");
+        parent.append(label, hint, input, feedback, count, here);
+        if (!setup) parent.append(awayLabel, away);
+
+        const chips = new Map();
+        let live = null;
+        let composing = false;
+
+        function validate(name, except = -1, adding = false) {
+          if (rows().some(p => p.id !== except && nameKey(p.name) === nameKey(name))) return duplicate;
+          if (adding && rows().filter(p => p.here).length >= 24) return maximum;
+          return "";
+        }
+
+        function tell(message) {
+          feedback.textContent = message;
+          if (message) announce(message);
+        }
+
+        function refresh() {
+          const roster = rows();
+          const present = roster.filter(p => p.here).length;
+          const {remainder} = T.entryParts(input.value);
+          const typed = cleanName(remainder);
+          live?.remove();
+          live = null;
+          if (typed) {
+            const id = roster.length;
+            live = node("div", "chip live");
+            const name = node("span", "chip-name");
+            name.append(avatar(typed, id), node("span", "chip-text", typed));
+            const remove = button("×", "chip-remove", () => {
+              const cut = input.value.length - remainder.length;
+              input.value = input.value.slice(0, cut);
+              tell("");
+              refresh();
+              save();
+              input.focus({preventScroll: true});
+            });
+            remove.setAttribute("aria-label", `Clear ${typed}`);
+            remove.addEventListener("pointerdown", event => event.preventDefault());
+            live.append(name, remove);
+            here.append(live);
+          }
+          const total = present + Number(Boolean(typed && !validate(typed, -1, true)));
+          const including = typed && total > 1 ? `, including ${typed}` : "";
+          count.textContent = setup ? `${quantity(total, "player")}${including}` : `Here · ${total}${including}`;
+          count.hidden = setup && total === 0 && !typed;
+          draft.entry = input.value;
+          input.style.height = "";
+          input.style.height = `${Math.max(44, input.scrollHeight + 4)}px`;
+          after(total);
+        }
+
+        function makeChip(player) {
+          const wrap = node("div", "chip");
+          const nameButton = button("", "chip-name", () => {
+            if (!player.here) {
+              if (rows().filter(p => p.here).length >= 24) {
+                tell(maximum);
+                return;
+              }
+              move(player.id, true);
+              drawChips();
+              refresh();
+              save();
+              focus(`chip-${player.id}`);
+              announce(`${player.name} is here.`);
+              return;
+            }
+
+            const editor = node("input", "rename");
+            editor.type = "text";
+            editor.value = player.name;
+            editor.setAttribute("aria-label", `Edit ${player.name}`);
+            editor.setAttribute("aria-describedby", "name-feedback");
+            let finished = false;
+            function finish(cancel, fromBlur) {
+              if (finished) return;
+              const name = cleanName(editor.value);
+              if (!cancel) {
+                const problem = name ? validate(name, player.id) : "Enter a name.";
+                if (problem) {
+                  tell(problem);
+                  if (!fromBlur) return;
+                  cancel = true;
+                }
+              }
+              finished = true;
+              if (editor.isConnected) editor.replaceWith(nameButton);
+              if (!cancel && name !== player.name) {
+                rename(player.id, name);
+                tell("");
+                drawChips();
+                refresh();
+                save();
+                announce(`Name changed to ${name}.`);
+              }
+              if (!fromBlur) focus(`chip-${player.id}`);
+            }
+            editor.addEventListener("keydown", event => {
+              if (event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
+              event.preventDefault();
+              finish(event.key === "Escape", false);
+            });
+            editor.addEventListener("blur", () => finish(false, true));
+            nameButton.replaceWith(editor);
+            editor.focus();
+            editor.select();
+          }, `chip-${player.id}`);
+          nameButton.append(avatar(player.name, player.id), node("span", "chip-text", player.name));
+          nameButton.setAttribute("aria-label", player.here ? `Edit ${player.name}` : `Bring back ${player.name}`);
+          wrap.append(nameButton);
+
+          if (player.here) {
+            const remove = button("×", "chip-remove", () => {
+              move(player.id, false);
+              tell("");
+              drawChips();
+              refresh();
+              save();
+              if (setup) input.focus({preventScroll: true});
+              else focus(`chip-${player.id}`);
+              announce(`${player.name} ${setup ? "removed" : "is away"}. ${quantity(rows().filter(p => p.here).length, "player")}.`);
+            });
+            remove.setAttribute("aria-label", setup ? `Remove ${player.name}` : `Mark ${player.name} away`);
+            wrap.append(remove);
+          }
+          return wrap;
+        }
+
+        function drawChips() {
+          const roster = rows();
+          const ids = new Set(roster.map(p => p.id));
+          for (const [id, chip] of chips) {
+            if (ids.has(id)) continue;
+            chip.element.remove();
+            chips.delete(id);
+          }
+          for (const player of roster) {
+            const previous = chips.get(player.id);
+            if (previous?.name === player.name && previous.here === player.here) continue;
+            const element = makeChip(player);
+            const group = player.here ? here : away;
+            if (previous?.element.parentNode === group) {
+              previous.element.replaceWith(element);
+            } else {
+              previous?.element.remove();
+              group.insertBefore(element, group === here ? live : null);
+            }
+            chips.set(player.id, {...player, element});
+          }
+          awayLabel.hidden = !away.children.length;
+        }
+
+        function ingest(all) {
+          const {names, remainder} = T.entryParts(input.value, all);
+          const rejected = [];
+          let message = "";
+          let added = 0;
+          for (const name of names) {
+            const problem = validate(name, -1, true);
+            if (problem) {
+              rejected.push(name);
+              message ||= problem;
+            } else {
+              add(name);
+              added++;
+            }
+          }
+          input.value = [...rejected, remainder.trimStart()].filter(Boolean).join(", ");
+          tell(message);
+          if (added) {
+            drawChips();
+            if (!message) announce(`${quantity(rows().filter(p => p.here).length, "player")}.`);
+          }
+          refresh();
+          save();
+          return !rejected.length;
+        }
+
+        input.addEventListener("compositionstart", () => { composing = true; });
+        input.addEventListener("compositionend", () => {
+          composing = false;
+          if (/[,\r\n]/u.test(input.value)) ingest(false);
+          else {
+            refresh();
+            save();
+          }
+        });
+        input.addEventListener("input", event => {
+          if (!composing && /[,\r\n]/u.test(input.value)) {
+            ingest(event.inputType === "insertFromPaste");
+          } else {
+            feedback.textContent = "";
+            refresh();
+            save();
+          }
+        });
+        input.addEventListener("keydown", event => {
+          if (event.key === "Enter" && !event.isComposing && !composing) {
+            event.preventDefault();
+            ingest(true);
+          }
+        });
+        input.addEventListener("blur", () => {
+          if (input.isConnected && input.value.trim() && !composing) ingest(true);
+        });
+        drawChips();
+        refresh();
+        return {input, ingest, refresh, tell};
+      }
+
+      function sampleBoard() {
+        const figure = node("figure", "demo");
+        const courts = node("div", "demo-courts");
+        for (const court of sample.courts) {
+          const tile = node("div", "demo-court");
+          const number = node("span", "court-number", String(court.number));
+          number.setAttribute("aria-label", `Court ${court.number}`);
+          const teams = node("div");
+          for (const team of court.teams) {
+            teams.append(node("p", "demo-pair", team.map(player => player.name).join(" + ")));
+          }
+          tile.append(number, teams);
+          courts.append(tile);
+        }
+        figure.append(node("figcaption", "", "Sample round"), courts,
+          node("p", "demo-bench", `Sitting · ${sample.bench.map(player => player.name).join(", ")}`));
+        return figure;
+      }
+
+      function setupView(target) {
+        const {screen, body, foot} = sheet("Who’s playing?", true);
+        const example = sampleBoard();
+        const availability = node("p", "availability");
+        const deal = button("Deal", "primary", () => {
+          if (!entry.ingest(true) || model.names.length < 4) return;
+          let seed = Date.now() >>> 0;
+          try { seed = crypto.getRandomValues(new Uint32Array(1))[0]; } catch {}
+          model.session = T.newSession({names: model.names, courts: model.courts, seed});
+          model.zoom = null;
+          lastDealOrNext = performance.now();
+          save();
+          render("round-title");
+          nextAnnouncement(true);
+        }, "deal-button");
+        const entry = nameEntry(body, {
+          setup: true,
+          draft: model,
+          rows: () => model.names.map((name, id) => ({id, name, here: true})),
+          add: name => model.names.push(name),
+          move: id => model.names.splice(id, 1),
+          rename: (id, name) => { model.names[id] = name; },
+          after: count => {
+            availability.textContent = T.availability(count, model.courts);
+            deal.disabled = count < 4;
+            example.hidden = Boolean(model.names.length || model.entry.trim());
+          }
+        });
+        body.append(example, courtChoices(model.courts, value => {
+          model.courts = value;
+          entry.refresh();
+          save();
+        }));
+        foot.append(availability, deal);
+        show(screen, target);
+      }
+
+      function newSession() {
+        if (!window.confirm("Start a new session? This clears the current players and rounds from this phone.")) return;
+        cancelCall();
+        model = emptyModel();
+        panel = "";
+        backFocus = "";
+        speechWarning = false;
+        lastDealOrNext = -Infinity;
+        clearHash();
+        try {
+          localStorage.removeItem(storageKey);
+          storageWarning = false;
+        } catch {
+          storageWarning = true;
+        }
+        render("site-title");
+        announce("New session.");
+      }
+
+      function playersView(target) {
+        const {screen, body, foot} = sheet("Players");
+        const editor = model.editor;
+        const availability = node("p", "availability");
+        const copy = T.editCopy(model.session);
+
+        function apply(when) {
+          if (!entry.ingest(true)) {
+            focus("name-entry", true);
+            return;
+          }
+          let edited;
+          try {
+            edited = T.change(model.session, {roster: editor.roster, courts: editor.courts, when});
+          } catch (error) {
+            entry.tell(error.message);
+            return;
+          }
+          if (when === "now") cancelCall();
+          model.session = edited;
+          panel = "";
+          backFocus = "";
+          model.editor = null;
+          model.zoom = null;
+          save();
+          render("players-button");
+          if (when === "next") announce(T.editCopy(edited).queued || "Players saved.");
+          else nextAnnouncement(true);
+        }
+
+        const entry = nameEntry(body, {
+          setup: false,
+          draft: editor,
+          rows: () => editor.roster,
+          add: name => editor.roster.push({id: editor.roster.length, name, here: true}),
+          move: (id, here) => { editor.roster[id].here = here; },
+          rename: (id, name) => { editor.roster[id].name = name; },
+          after: count => { availability.textContent = T.availability(count, editor.courts); }
+        });
+        body.append(courtChoices(editor.courts, value => {
+          editor.courts = value;
+          entry.refresh();
+          save();
+        }));
+        const links = node("div", "player-links");
+        const score = node("a", "quiet", "Keep the score");
+        score.href = "/zero-zero-two/";
+        const calls = node("a", "quiet", "Practice your line calls");
+        calls.href = "/in-or-out/";
+        const drops = node("a", "quiet", "Practice your third shot");
+        drops.href = "/third-shot/";
+        links.append(score, calls, drops, button("New session", "quiet", newSession));
+        body.append(links);
+
+        const actions = node("div", "sheet-buttons");
+        if (model.session.round) {
+          // Two different things, so neither looks like the one to press.
+          for (const [when, title, label] of [["next", "Next round", copy.next], ["now", "This round", copy.now]]) {
+            const choice = node("div", "save-choice"), control = button(label, "outline", () => apply(when));
+            const heading = node("p", "", title);
+            heading.id = `save-${when}`;
+            control.setAttribute("aria-describedby", heading.id);
+            choice.append(heading, control);
+            actions.append(choice);
+          }
+        } else {
+          actions.append(button(copy.now, "primary", () => apply("now")));
+        }
+        foot.append(availability, actions);
+        show(screen, target);
+      }
+
+      function courtDescription(court) {
+        const [near, far] = court.teams.map(team => team.map(player => player.name).join(" and "));
+        return `Court ${court.number}. ${near} against ${far}.`;
+      }
+
+      function courtButton(court, enlarged) {
+        const index = court.number - 1;
+        const control = button("", "court", () => {
+          model.zoom = enlarged ? null : index;
+          save();
+          render(enlarged ? `court-${index}` : "zoom-title");
+        }, enlarged ? "enlarged-court" : `court-${index}`);
+        control.setAttribute("aria-label",
+          `${courtDescription(court)} ${enlarged ? "Back to all courts." : "Open full screen."}`);
+        const number = node("span", "court-number", String(court.number));
+        number.setAttribute("aria-hidden", "true");
+        const paint = node("span", "paint");
+        paint.setAttribute("aria-hidden", "true");
+
+        function team(players) {
+          const group = node("span", "team");
+          const pair = node("span", "pair");
+          for (const player of players) {
+            if (pair.children.length) pair.append(node("span", "join", "+"));
+            const partner = node("span", "partner");
+            partner.append(avatar(player.name, player.id, true), node("span", "partner-name", player.name));
+            pair.append(partner);
+          }
+          group.append(pair);
+          return group;
+        }
+
+        paint.append(team(court.teams[0]), node("span", "net"), team(court.teams[1]));
+        control.append(number, paint);
+        return control;
+      }
+
+      function fitTeams() {
+        const grid = app.querySelector(".courts");
+        if (!grid) return;
+        const scroller = grid.parentElement;
+        const {columns, rows} = T.courtGrid(grid.children.length, scroller.clientWidth, app.clientHeight);
+        grid.style.setProperty("--columns", columns);
+        grid.style.setProperty("--rows", rows);
+        const style = getComputedStyle(grid);
+        const gap = parseFloat(style.rowGap);
+        const spacing = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + gap * (rows - 1);
+        const half = Math.max(0, (scroller.clientHeight - spacing - 4 * rows) / (2 * rows));
+        const teams = Array.from(grid.querySelectorAll(".team"));
+        let tallest = 0;
+
+        for (const team of teams) {
+          team.classList.remove("small", "stack", "figures");
+          const pair = team.firstElementChild;
+          const available = team.clientWidth - 12;
+          let size = pair.getBoundingClientRect();
+          if (size.width > available + 0.5 || size.height + 4 > half) {
+            team.classList.add("small");
+            size = pair.getBoundingClientRect();
+          }
+          if (size.width > available + 0.5) {
+            team.classList.remove("small");
+            team.classList.add("stack");
+            size = pair.getBoundingClientRect();
+          }
+          tallest = Math.max(tallest, size.height + 4);
+        }
+
+        const natural = Math.ceil(spacing + rows * (tallest * 2 + 4));
+        grid.style.setProperty("--natural-height", `${natural}px`);
+
+        for (const team of teams) {
+          if (team.clientHeight < 116) continue;
+          team.classList.add("figures");
+          const pairSize = team.firstElementChild.getBoundingClientRect();
+          if (pairSize.height > team.clientHeight - 4 || pairSize.width > team.clientWidth - 12 + 0.5) {
+            team.classList.remove("figures");
+          }
+        }
+      }
+
+      function scheduleFit() {
+        cancelAnimationFrame(layoutFrame);
+        layoutFrame = requestAnimationFrame(fitTeams);
+      }
+
+      function watchTeams(scroller) {
+        fitTeams();
+        if (typeof ResizeObserver === "function") {
+          layoutObserver = new ResizeObserver(scheduleFit);
+          layoutObserver.observe(scroller);
+        }
+      }
+
+      function benchView(bench, fresh) {
+        const strip = node("section", fresh ? "bench fresh" : "bench");
+        strip.setAttribute("aria-label", "Bench");
+        const inner = node("div", "bench-inner");
+        if (bench.length) {
+          strip.tabIndex = 0;
+          inner.append(node("strong", "", "Sitting"));
+          for (const player of bench) {
+            const name = node("span", "bench-name");
+            name.append(avatar(player.name, player.id, true), node("span", "", player.name));
+            inner.append(name);
+          }
+        } else {
+          inner.append(node("strong", "", "Everyone plays."));
+        }
+        strip.append(inner);
+        return strip;
+      }
+
+      function leaveCourt() {
+        const index = model.zoom;
+        model.zoom = null;
+        save();
+        render(`court-${index}`);
+      }
+
+      function playView(target, fresh) {
+        const s = model.session;
+        const sign = T.boardSign(s);
+        const zoomed = model.zoom === null ? null : sign.courts[model.zoom];
+        const board = node("section", "court-scroll");
+        const courts = node("div", "courts");
+        board.append(courts);
+
+        if (zoomed) {
+          const screen = node("div", "screen zoom");
+          const bar = node("header", "bar");
+          bar.append(heading("h1", `Court ${zoomed.number}`, "zoom-title"), button("Back", "quiet", leaveCourt));
+          board.setAttribute("aria-label", `Court ${zoomed.number} draw`);
+          courts.append(courtButton(zoomed, true));
+          screen.append(bar, noticeBar(), board);
+          show(screen, target);
+          watchTeams(board);
+          return;
+        }
+
+        const screen = node("div", "screen play");
+        const bar = node("header", "bar");
+        const title = node("div");
+        title.append(heading("h1", `Round ${sign.number}`, "round-title"));
+        const queued = T.editCopy(s).queued;
+        if (queued) title.append(node("p", "queued", queued));
+        const undo = button("Undo", "quiet", () => {
+          cancelCall();
+          model.session = T.undo(model.session);
+          model.zoom = null;
+          save();
+          render("round-title");
+          nextAnnouncement(true);
+        }, "undo-button");
+        undo.disabled = !s.undo;
+        bar.append(title, undo);
+
+        board.setAttribute("aria-label", "Draw");
+        if (sign.courts.length) {
+          for (const court of sign.courts) courts.append(courtButton(court, false));
+        } else {
+          board.replaceChildren(node("p", "waiting", T.availability(s.people.filter(p => p.here).length, s.courts)));
+        }
+        const bench = benchView(sign.bench, fresh);
+        if (!sign.courts.length) {
+          bench.hidden = true;
+          screen.style.gridTemplateRows = "auto auto minmax(0, 1fr) auto";
+        }
+
+        const controls = node("footer", "controls");
+        const players = button("Players", "outline", () => openPanel("players", "players-button"), "players-button");
+        const next = button("Next round", "primary", () => {
+          const now = performance.now();
+          if (!model.session.round || !T.canAdvance(lastDealOrNext, now)) return;
+          lastDealOrNext = now;
+          cancelCall();
+          model.session = T.commit(model.session);
+          save();
+          render(model.session.round ? "next-button" : "players-button", true);
+          nextAnnouncement(true);
+        }, "next-button");
+        next.disabled = !s.round;
+        controls.append(players, next, button("Share", "outline", () => openPanel("share", "share-button"), "share-button"));
+        screen.append(bar, noticeBar(), bench, board, controls);
+        show(screen);
+        watchTeams(board);
+        if (target) focus(target, target.startsWith("court-"));
+      }
+
+      function roundDescription(sign = T.boardSign(model.session)) {
+        const s = model.session;
+        if (!sign.courts.length) return T.availability(s.people.filter(p => p.here).length, s.courts);
+        const bench = sign.bench.map(player => player.name).join(", ");
+        return `Round ${sign.number}. ${quantity(sign.courts.length, "court")}. ` +
+          (bench ? `Sitting. ${bench}.` : "Everyone plays.");
+      }
+
+      function roundCall(sign = T.boardSign(model.session)) {
+        return [roundDescription(sign), ...sign.courts.map(courtDescription)].join(" ");
+      }
+
+      function cancelCall() {
+        const prior = activeCall;
+        activeCall = null;
+        if (prior) clearTimeout(prior.timer);
+        try { window.speechSynthesis?.cancel(); } catch {}
+      }
+
+      function speak(text, enabling = false) {
+        cancelCall();
+        const call = {enabling, timer: 0};
+        activeCall = call;
+
+        function failed() {
+          if (activeCall !== call) return;
+          cancelCall();
+          speechWarning = true;
+          if (enabling && model.sound) {
+            model.sound = false;
+            save();
+          }
+          updateNotices();
+          announce("Round call unavailable. Tap Repeat call to try again.");
+        }
+
+        try {
+          const speech = window.speechSynthesis;
+          if (!speech || !window.SpeechSynthesisUtterance) {
+            failed();
+            return;
+          }
+          const utterance = new SpeechSynthesisUtterance(text);
+          call.utterance = utterance;
+          utterance.lang = "en";
+          utterance.onstart = () => {
+            if (activeCall !== call) return;
+            clearTimeout(call.timer);
+            const retryFocused = document.activeElement?.id === "speech-warning";
+            speechWarning = false;
+            if (enabling) {
+              model.sound = true;
+              save();
+              announce("Round calls on.");
+            }
+            updateNotices();
+            if (retryFocused) focus(model.zoom === null ? "round-title" : "zoom-title");
+          };
+          utterance.onend = () => {
+            if (activeCall !== call) return;
+            clearTimeout(call.timer);
+            activeCall = null;
+          };
+          utterance.onerror = failed;
+          call.timer = setTimeout(failed, 4000);
+          if (speech.paused) speech.resume();
+          speech.speak(utterance);
+        } catch {
+          failed();
+        }
+      }
+
+      function repeatCall() {
+        if (model.session?.round) speak(roundCall());
+      }
+
+      function toggleCalls() {
+        if (model.sound || activeCall?.enabling) {
+          cancelCall();
+          model.sound = false;
+          speechWarning = false;
+          save();
+          announce("Round calls off.");
+        } else {
+          speak(roundCall(), true);
+        }
+      }
+
+      function nextAnnouncement(call) {
+        announce(roundDescription());
+        if (call && model.sound && model.session.round) speak(roundCall());
+      }
+
+      async function updateWake(retry = false) {
+        const visible = () => document.visibilityState === "visible";
+        const playing = () => Boolean(model.session?.round);
+        const action = T.wakeAction({
+          playing: playing(), visible: visible(), held: Boolean(wake),
+          pending: wakePending, warned: wakeWarning, retry
+        });
+        if (action === "release") {
+          const lock = wake;
+          wake = null;
+          if (!playing()) {
+            wakeWarning = false;
+            updateNotices();
+          }
+          try { await lock?.release(); } catch {}
+          return;
+        }
+        if (action === "wait") return;
+
+        function warn() {
+          const changed = !wakeWarning;
+          wakeWarning = true;
+          updateNotices();
+          if (changed) announce("Screen may sleep.");
+        }
+
+        wakePending = true;
+        try {
+          if (!navigator.wakeLock) {
+            warn();
+            return;
+          }
+          const lock = await navigator.wakeLock.request("screen");
+          if (!visible() || !playing()) {
+            await lock.release();
+            return;
+          }
+          wake = lock;
+          const lost = () => {
+            if (wake !== lock) return;
+            wake = null;
+            if (visible() && playing()) warn();
+          };
+          lock.addEventListener("release", lost, {once: true});
+          if (lock.released) {
+            lost();
+          } else {
+            const focused = document.activeElement?.id === "wake-warning";
+            wakeWarning = false;
+            updateNotices();
+            if (focused) {
+              focus(panel ? "sheet-title" : model.zoom === null ? "round-title" : "zoom-title");
+              announce("Screen will stay awake.");
+            }
+          }
+        } catch {
+          if (visible() && playing()) warn();
+        } finally {
+          wakePending = false;
+        }
+      }
+
+      const signColors = {
+        clay: "#b9664f", blue: "#1f5f86", dark: "#0f2438",
+        paper: "#fdf6e6", ink: "#10233a", bench: "#f5dc8c"
+      };
+
+      function wrapCanvasText(context, text, width) {
+        const lines = [];
+        const fits = value => context.measureText(value).width <= width;
+        let line = "";
+        for (const word of text.split(/\s+/u)) {
+          const candidate = line ? `${line} ${word}` : word;
+          if (fits(candidate)) {
+            line = candidate;
+            continue;
+          }
+          if (line) lines.push(line);
+          line = "";
+          for (const character of word) {
+            if (line && !fits(line + character)) {
+              lines.push(line);
+              line = "";
+            }
+            line += character;
+          }
+        }
+        if (line) lines.push(line);
+        return lines;
+      }
+
+      function paintSign(canvas, sign, portraits) {
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Canvas unavailable");
+        const colors = signColors;
+        context.imageSmoothingEnabled = false;
+        context.textBaseline = "middle";
+        const figtree = (size, weight = 800) => `${weight} ${size}px Figtree, Arial, sans-serif`;
+        function rect(color, x, y, width, height) {
+          context.fillStyle = color;
+          context.fillRect(x, y, width, height);
+        }
+        function text(value, x, y, color, font, align = "center") {
+          context.fillStyle = color;
+          context.font = font;
+          context.textAlign = align;
+          context.fillText(value, x, y);
+        }
+        function figure(player, x, y, size) {
+          const image = portraits.get(T.portraitDay(player.id));
+          if (image) {
+            context.drawImage(image, Math.round(x - size / 2), Math.round(y - size / 2), size, size);
+          } else {
+            context.fillStyle = portraitColors[player.id % portraitColors.length];
+            context.beginPath();
+            context.arc(x, y, size / 2, 0, Math.PI * 2);
+            context.fill();
+            text(initials(player.name), x, y, colors.paper, figtree(size / 3, 600));
+          }
+        }
+        function paintPair(players, x, y, width, height) {
+          const [a, b] = players;
+          const center = x + width / 2;
+          const middle = y + height / 2;
+          const room = width - 30;
+          const maximum = Math.min(88, Math.floor(height * 0.56));
+          const gap = 14;
+          context.font = figtree(34);
+          const join = context.measureText("+").width;
+          let size = maximum;
+          while (size >= 36) {
+            context.font = figtree(size);
+            const first = context.measureText(a.name).width;
+            const second = context.measureText(b.name).width;
+            const total = first + second + join + 2 * gap;
+            if (total <= room) {
+              const withFigures = height >= size + 88 &&
+                Math.max(64, first) / 2 + Math.max(64, second) / 2 <= total - (first + second) / 2;
+              const left = center - total / 2;
+              const line = middle + (withFigures ? 32 : 0);
+              const firstCenter = left + first / 2;
+              const secondCenter = left + total - second / 2;
+              if (withFigures) {
+                figure(a, firstCenter, middle - size / 2 - 3, 64);
+                figure(b, secondCenter, middle - size / 2 - 3, 64);
+              }
+              text(a.name, firstCenter, line, colors.paper, figtree(size));
+              text("+", left + first + gap + join / 2, line, colors.paper, figtree(34));
+              text(b.name, secondCenter, line, colors.paper, figtree(size));
+              return;
+            }
+            size -= 2;
+          }
+          size = Math.max(2, Math.min(52, Math.floor(height / 2.4)));
+          let lines;
+          do {
+            context.font = figtree(size);
+            lines = players.flatMap(player => wrapCanvasText(context, player.name, room));
+            if (lines.length * size * 1.08 <= height - 10 || size <= 2) break;
+            size -= 1;
+          } while (true);
+          const step = size * 1.08;
+          lines.forEach((line, index) => {
+            text(line, center, middle + (index - (lines.length - 1) / 2) * step, colors.paper, figtree(size));
+          });
+        }
+
+        rect(colors.clay, 0, 0, 1080, 1350);
+        rect(colors.dark, 0, 0, 1080, 142);
+        text(`Round ${sign.number}`, 42, 76, colors.paper, "400 86px Caprasimo, Georgia, serif", "left");
+
+        const bench = sign.bench.map(player => player.name).join(" · ");
+        let benchSize = 56;
+        let benchLines = [];
+        if (bench) {
+          do {
+            context.font = figtree(benchSize);
+            benchLines = wrapCanvasText(context, bench, 968);
+            if (benchLines.length * (benchSize + 4) <= 190 || benchSize <= 10) break;
+            benchSize -= 2;
+          } while (true);
+        }
+        const benchHeight = bench ? 62 + benchLines.length * (benchSize + 4) : 76;
+        rect(colors.bench, 24, 160, 1032, benchHeight);
+        if (bench) {
+          text("Sitting", 48, 186, colors.ink, figtree(30, 600), "left");
+          benchLines.forEach((line, index) => {
+            text(line, 48, 214 + benchSize / 2 + index * (benchSize + 4),
+              colors.ink, figtree(benchSize), "left");
+          });
+        } else {
+          text("Everyone plays.", 48, 198, colors.ink, figtree(38, 600), "left");
+        }
+
+        const positions = T.signCourts(sign.courts.length, 178 + benchHeight);
+        sign.courts.forEach((court, index) => {
+          const {x, y, width, height} = positions[index];
+          const strip = width > 700 ? 116 : 82;
+          const half = (height - 8) / 2;
+          rect(colors.blue, x, y, width, height);
+          rect(colors.dark, x, y, strip, height);
+          rect(colors.paper, x + strip, y + half, width - strip, 8);
+          text(String(court.number), x + strip / 2, y + height / 2, colors.paper,
+            `400 ${strip - 24}px Caprasimo, Georgia, serif`);
+          paintPair(court.teams[0], x + strip, y, width - strip, half);
+          paintPair(court.teams[1], x + strip, y + half + 8, width - strip, half);
+        });
+
+        rect(colors.dark, 0, 1292, 1080, 58);
+        text("pointcast.xyz/everybody-plays", 540, 1322, colors.paper, figtree(24, 600));
+      }
+
+      async function prepareSign(canvas, sign) {
+        const images = new Map();
+        const days = new Set(sign.courts.flatMap(court => court.teams.flat()).map(player => T.portraitDay(player.id)));
+        const loading = [...days].map(day => new Promise(resolve => {
+          const source = portraitSource(day, true);
+          if (!source) { resolve(); return; }
+          const image = new Image();
+          image.onload = () => { images.set(day, image); resolve(); };
+          image.onerror = resolve;
+          image.src = source;
+        }));
+        if (document.fonts) {
+          loading.push(document.fonts.load("400 86px Caprasimo"), document.fonts.load("800 56px Figtree"));
+        }
+        let timer;
+        try {
+          await Promise.race([Promise.allSettled(loading), new Promise(resolve => {
+            timer = setTimeout(resolve, 700);
+          })]);
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!canvas.isConnected) return null;
+        paintSign(canvas, sign, images);
+        return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      }
+
+      function clearHash() {
+        if (!location.hash) return;
+        try { history.replaceState(history.state, "", location.pathname + location.search); } catch {}
+      }
+
+      function useSnapshot(session) {
+        cancelCall();
+        speechWarning = false;
+        model.session = session;
+        model.editor = null;
+        model.zoom = null;
+        panel = "";
+        backFocus = "";
+        lastDealOrNext = performance.now();
+        if (save()) clearHash();
+        render("round-title");
+        announce(`Session opened. ${roundDescription()}`);
+      }
+
+      function openSnapshot(session, fromHash = false) {
+        if (model.session && !window.confirm("Replace the session on this phone with the one in this link?")) {
+          if (fromHash) clearHash();
+          announce("Current session kept.");
+          return;
+        }
+        useSnapshot(session);
+      }
+
+      function importHash() {
+        if (!location.hash) return;
+        const imported = T.fromLink(location.hash);
+        if (imported) {
+          openSnapshot(imported, true);
+        } else {
+          clearHash();
+          if (model.session) {
+            announce("This link couldn’t be read. Current session kept.");
+            return;
+          }
+          openPanel("open", "setup-open");
+          const feedback = document.getElementById("share-feedback");
+          if (feedback) feedback.textContent = "This link couldn’t be read.";
+          announce("This link couldn’t be read.");
+        }
+      }
+
+      function shareView(target) {
+        const sharing = panel === "share";
+        const {screen, body, foot} = sheet(sharing ? "Share" : "Open session");
+        const feedback = node("p", "feedback");
+        feedback.id = "share-feedback";
+        function message(text) {
+          if (!screen.isConnected) return;
+          feedback.textContent = text;
+          announce(text);
+        }
+        let prepare = null;
+
+        if (sharing) {
+          const address = new URL(location.href);
+          address.hash = "";
+          address.search = "";
+          address.hash = T.toLink(model.session, 1800 - address.href.length - 1);
+          const url = address.href;
+          const sign = T.boardSign(model.session);
+          const group = node("div", "share-field");
+          const label = node("label", "", "Session link");
+          label.htmlFor = "snapshot-link";
+          const input = node("input");
+          input.id = "snapshot-link";
+          input.type = "url";
+          input.readOnly = true;
+          input.value = url;
+          const copy = button("Copy link", sign.courts.length ? "outline" : "primary", async () => {
+            try {
+              if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(url);
+              } else {
+                input.focus();
+                input.select();
+                input.setSelectionRange(0, url.length);
+                if (!document.execCommand("copy")) throw new Error();
+              }
+              message("Link copied.");
+            } catch {
+              if (!input.isConnected) return;
+              input.focus();
+              input.select();
+              input.setSelectionRange(0, url.length);
+              message("Select and copy the link.");
+            }
+          });
+          const title = `Everybody plays · Round ${sign.number}`;
+          const linkData = {title, url};
+          let data = linkData;
+          let blob = null;
+          function canShare(payload) {
+            if (typeof navigator.share !== "function") return false;
+            try {
+              return navigator.canShare ? navigator.canShare(payload) : !payload.files;
+            } catch {
+              return false;
+            }
+          }
+
+          const native = button("Share link", "primary", async () => {
+            try {
+              await navigator.share(data);
+            } catch (error) {
+              if (error.name !== "AbortError") {
+                message(blob ? "Use Download picture or Copy link." : "Use Copy link to share this session.");
+              }
+            }
+          });
+          native.hidden = !canShare(linkData);
+
+          if (sign.courts.length) {
+            const canvas = node("canvas", "share-preview");
+            canvas.width = 1080;
+            canvas.height = 1350;
+            canvas.setAttribute("role", "img");
+            canvas.setAttribute("aria-label", roundCall(sign));
+            canvas.hidden = true;
+            const actions = node("div", "share-field");
+            const filename = `everybody-plays-round-${sign.number}.png`;
+            const download = button("Download picture", "outline", () => {
+              if (!blob) return;
+              const objectURL = URL.createObjectURL(blob);
+              const link = node("a");
+              link.href = objectURL;
+              link.download = filename;
+              screen.append(link);
+              link.click();
+              link.remove();
+              setTimeout(() => URL.revokeObjectURL(objectURL), 30000);
+            });
+            download.disabled = true;
+            actions.append(native, download);
+            body.append(actions, canvas);
+            prepare = async () => {
+              try {
+                blob = await prepareSign(canvas, sign);
+                if (!screen.isConnected) return;
+                if (!blob) throw new Error("Picture unavailable");
+                canvas.hidden = false;
+                download.disabled = false;
+                if (typeof File === "function") {
+                  const file = new File([blob], filename, {type: "image/png"});
+                  const both = {title, url, files: [file]};
+                  const picture = {title, files: [file]};
+                  if (canShare(both)) {
+                    data = both;
+                    native.textContent = "Share picture and link";
+                  } else if (canShare(picture)) {
+                    data = picture;
+                    native.textContent = "Share picture";
+                  }
+                }
+                native.hidden = !canShare(data);
+                download.className = native.hidden ? "primary" : "outline";
+              } catch {
+                if (!screen.isConnected) return;
+                download.hidden = true;
+                message("The picture is unavailable. You can still copy the link.");
+              }
+            };
+          } else {
+            group.append(native);
+          }
+
+          group.prepend(label, input);
+          group.append(copy);
+          body.append(group, node("p", "share-note",
+            "The link carries this session so far. This phone’s copy can be temporary in private browsing or when storage is cleared."));
+          if (sign.courts.length) {
+            const sound = button("Call rounds aloud", "outline", toggleCalls, "sound-button");
+            const repeat = button("Repeat call", "outline", repeatCall);
+            const soundActions = node("div", "sheet-buttons");
+            soundActions.append(sound, repeat);
+            foot.append(soundActions);
+          } else {
+            foot.hidden = true;
+          }
+        } else {
+          foot.hidden = true;
+        }
+
+        const open = node("div", "share-field");
+        const openLabel = node("label", "", sharing ? "Open another session link" : "Session link");
+        openLabel.htmlFor = "import-link";
+        const importLink = node("input");
+        importLink.type = "text";
+        importLink.id = "import-link";
+        importLink.autocapitalize = "off";
+        importLink.spellcheck = false;
+        importLink.inputMode = "url";
+        function load() {
+          const imported = T.fromLink(importLink.value);
+          if (!imported) {
+            message("This link couldn’t be read.");
+            return;
+          }
+          openSnapshot(imported);
+        }
+        importLink.addEventListener("keydown", event => {
+          if (event.key === "Enter" && !event.isComposing) load();
+        });
+        open.append(openLabel, importLink, button("Open session", sharing ? "outline" : "primary", load));
+        body.append(open, feedback);
+        show(screen, target);
+        prepare?.();
+      }
+
+      function render(target, fresh = false) {
+        if (panel === "players" && model.editor) playersView(target);
+        else if (panel === "share" || panel === "open") shareView(target);
+        else if (model.session) playView(target, fresh);
+        else setupView(target);
+        updateWake();
+      }
+
+      function resizeViewport(keepInputVisible = true) {
+        const viewport = window.visualViewport;
+        const {keyboard, shortSheet} = T.viewportMode(
+          viewport?.height ?? window.innerHeight, window.innerHeight, viewport?.scale ?? 1
+        );
+        const root = document.documentElement;
+        app.classList.toggle("short-sheet", shortSheet);
+        if (keyboard && viewport) {
+          root.style.setProperty("--visual-height", `${viewport.height}px`);
+          root.style.setProperty("--visual-top", `${viewport.offsetTop}px`);
+        } else {
+          root.style.removeProperty("--visual-height");
+          root.style.removeProperty("--visual-top");
+        }
+        scheduleFit();
+        if (keepInputVisible && (keyboard || shortSheet)) {
+          cancelAnimationFrame(inputFrame);
+          inputFrame = requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (active?.matches(".sheet input, .sheet textarea")) {
+              active.scrollIntoView({block: "nearest", inline: "nearest"});
+            }
+          });
+        }
+      }
+
+      document.getElementById("noun-script").addEventListener("load", () => {
+        for (const frame of app.querySelectorAll(".avatar")) fillAvatar(frame);
+      });
+      window.addEventListener("load", () => {
+        try { navigator.serviceWorker?.register("./sw.js").catch(() => {}); } catch {}
+      }, {once: true});
+      window.visualViewport?.addEventListener("resize", () => resizeViewport());
+      window.visualViewport?.addEventListener("scroll", () => resizeViewport(false));
+      window.addEventListener("resize", () => resizeViewport());
+      window.addEventListener("hashchange", importHash);
+      window.addEventListener("pageshow", () => updateWake(true));
+      document.addEventListener("visibilitychange", () => updateWake(true));
+      document.fonts?.ready.then(scheduleFit);
+      document.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (panel) closePanel();
+        else if (model.zoom !== null) leaveCourt();
+      });
+
+      resizeViewport();
+      render();
+      if (location.hash) requestAnimationFrame(() => requestAnimationFrame(importHash));
+    })();
+  </script>
+</body>
+</html>

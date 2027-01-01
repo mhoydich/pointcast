@@ -26,6 +26,31 @@ test('apps are origins: https anywhere, http only on localhost, no paths, redire
   assert.deepEqual(normalizeScope('wallet admin'), ['card', 'wallet']); assert.deepEqual(normalizeScope(''), ['card']);
 });
 
+test('Office Noun has a name on the consent screen, only at its own origin, with no extra scope', async () => {
+  const office = 'https://officenoun.xyz', e = env();
+  const preview = async client => {
+    const url = new URL('/api/connect/authorize', 'https://pointcast.xyz');
+    url.search = new URLSearchParams({ client, scope: 'card' });
+    const res = await handleConnect(new Request(url), e, 'authorize', signedIn);
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  const shown = await preview(office);
+  assert.equal(shown.app.name, 'Office Noun');
+  assert.equal(shown.app.known, true);
+  assert.equal(shown.client, office);
+  assert.deepEqual(shown.scope, ['card']);
+  assert.equal(shown.wallet, null);
+  assert.equal((await preview('https://officenoun.pages.dev')).app.known, false);
+  assert.equal((await preview('https://preview.officenoun.xyz')).app.known, false);
+  const { code } = await (await approve(e, { client: office, scope: 'card' })).json();
+  const receipt = await (await trade(e, { code, client: office }, office)).json();
+  assert.equal(receipt.aud, office);
+  assert.equal(receipt.access, 'none-ongoing');
+  assert.deepEqual(receipt.scope, ['card']);
+  assert.equal(receipt.wallet, undefined);
+});
+
 test('the full handshake: consent preview, one-time code, exchange returns exactly what was shown', async () => {
   const e = env();
   const shown = await (await handleConnect(new Request(`https://pointcast.xyz/api/connect/authorize?client=${encodeURIComponent(APP)}&scope=card+wallet`), e, 'authorize', signedIn)).json();

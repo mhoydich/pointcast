@@ -23,6 +23,8 @@ var F={
 'affirmations':{src:'./media/affirmations.mp4',name:'affirmations, more or less',line:'you say these. he’ll just sit here.'},
 'all-the-poses':{src:'./media/all-the-poses.mp4',name:'eighty-two poses',line:'a bell when he gets there. the taller he is, the higher it rings.'},
 'rain':{id:'s9q22S_GIs8',name:'ten minutes of rain',line:'big leaves play low, small leaves play high.'},
+'places-on-you':{src:'./media/places-on-you.mp4',name:'places on you',line:'press when he does. just your fingers.'},
+'both-sides':{src:'./media/both-sides.mp4',name:'both sides',line:'down one side, and back up the other.'},
 'long-tune-up':{src:'./media/long-tune-up.mp4',name:'the long tune-up',line:'when he moves, you move.'},
 'when-you-blink':{src:'./media/when-you-blink.mp4',name:'when you blink',line:'in for four, out for six, blink.'},
 'six-moons':{src:'./media/six-moons.mp4',name:'six moons',line:'stay in each one until its moon goes down.'}};
@@ -47,7 +49,7 @@ function whole(v,f){
     return (function more(){return rd.read().then(function(x){if(x.done)return new Blob(parts,{type:r.headers.get('content-type')||'video/mp4'});parts.push(x.value);got+=x.value.length;if(all)n.textContent=' '+Math.min(99,Math.round(got/all*100))+'%';return more();});})();
   }).then(function(b){if(c.signal.aborted)return;p.remove();kept=URL.createObjectURL(b);v.addEventListener('error',sorry,{once:true});v.src=kept;v.play().catch(function(){});},sorry);}
 function open(k,el){
-  var f=F[k];if(!f)return false;from=el||null;frame.textContent='';
+  var f=F[k];if(!f||!window.PrayQuiet.active)return false;shut(false);from=el||null;frame.textContent='';
   var v;
   if(f.src){v=document.createElement('video');v.controls=true;v.autoplay=true;v.playsInline=true;v.preload='auto';v.poster=f.src.replace('.mp4','.webp');v.addEventListener('error',function(){whole(v,f);},{once:true});v.src=f.src.replace('/media/','/play/').replace('.mp4','');v.setAttribute('aria-label',f.name);}
   else{v=document.createElement('iframe');v.src='https://www.youtube-nocookie.com/embed/'+f.id+'?autoplay=1&rel=0&playsinline=1'+(f.tall?'&loop=1&playlist='+f.id:'');v.title=f.name;v.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';v.allowFullscreen=true;v.referrerPolicy='strict-origin-when-cross-origin';}
@@ -62,5 +64,6 @@ all('[data-film]').forEach(function(a){a.addEventListener('click',function(e){
 $('#close').addEventListener('click',function(){shut(true);});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')shut(true);});
 function route(){var k=location.hash.slice(1);if(F[k])open(k);else shut(false);}
+window.PrayQuiet.onSleep(function(){shut(false);});
 window.addEventListener('popstate',route);if(F[location.hash.slice(1)])route();
 })();

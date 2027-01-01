@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#071520">
+<title>Front · Ride the live rain, clouds, and snow · PointCast</title>
+<meta name="description" content="Drop into live rain, snow, clouds, and wind anywhere on Earth. Follow real weather fronts across the map, shift altitude to catch a new wind, and listen.">
+<link rel="canonical" href="https://pointcast.xyz/front/">
+<meta property="og:title" content="Front · Ride the live weather">
+<meta property="og:description" content="Follow live rain, clouds, snow, and wind across the globe — drop in anywhere and drift with the front.">
+<meta property="og:url" content="https://pointcast.xyz/front/">
+<meta property="og:image" content="https://pointcast.xyz/og/page.png?path=/front">
+<meta property="og:image:alt" content="Front — an interactive live world weather map and sky-riding instrument on PointCast.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/pray/seven/media/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/front/front.css">
+</head>
+<body data-view="map">
+<div class="stage" id="stage">
+  <div class="map-pane" id="mapPane">
+    <canvas id="mapCanvas" tabindex="0" role="application" aria-label="Interactive live world weather map. Drag to pan, scroll or press plus and minus to zoom, or click anywhere on Earth to drop into the live wind and weather."></canvas>
+    <div class="map-controls" aria-label="Map navigation">
+      <button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+      <button type="button" id="centerParcel" aria-label="Center on your weather parcel" title="Center on parcel">◎</button>
+      <button type="button" id="resetWorld" aria-label="Zoom out to full globe" title="Full world">⊕</button>
+    </div>
+    <div class="radar-bar" id="radarBar" hidden>
+      <button type="button" id="radarPlay" aria-label="Play or pause radar loop">▶ Radar</button>
+      <input type="range" id="radarScrub" min="0" max="9" value="9" aria-label="Radar time frame">
+      <span id="radarTime" class="mono">LIVE</span>
+    </div>
+  </div>
+
+  <div class="sky-pane" id="skyPane">
+    <canvas id="skyCanvas" aria-hidden="true"></canvas>
+    <button type="button" class="sky-expand" id="skyExpand" aria-label="Toggle full sky view">Look up ↗</button>
+    <div class="sky-caption">
+      <span id="skyRegime" class="sky-badge">Loading sky…</span>
+      <p id="skyNarrative">Reading live wind and precipitation across 36 global watchpoints.</p>
+    </div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand-group">
+    <a class="brand" href="/" aria-label="Front on PointCast">Front<span>PointCast</span></a>
+    <span class="pulse mono" id="globalPulse" role="status">Connecting to live weather…</span>
+  </div>
+  <div class="top-actions">
+    <div class="segmented" role="group" aria-label="View mode">
+      <button type="button" data-set-view="map" aria-pressed="true">Map</button>
+      <button type="button" data-set-view="split" aria-pressed="false">Split</button>
+      <button type="button" data-set-view="sky" aria-pressed="false">Sky</button>
+    </div>
+    <button type="button" id="radarToggle" aria-pressed="true">Radar on</button>
+    <button type="button" id="soundToggle" aria-pressed="false">Sound off</button>
+    <a class="nav-link" href="/waters/">Waters ↗</a>
+    <button type="button" id="aboutBtn" aria-expanded="false" aria-controls="aboutModal">About</button>
+  </div>
+</header>
+
+<nav class="follow-rail" aria-label="Jump to live weather right now">
+  <button type="button" class="pill pill--rain" data-follow="rain"><i aria-hidden="true"></i>Follow Rain <span class="pill-count" id="countRain">·</span></button>
+  <button type="button" class="pill pill--snow" data-follow="snow"><i aria-hidden="true"></i>Follow Snow <span class="pill-count" id="countSnow">·</span></button>
+  <button type="button" class="pill pill--cloud" data-follow="cloud"><i aria-hidden="true"></i>Follow Clouds <span class="pill-count" id="countCloud">·</span></button>
+  <button type="button" class="pill pill--wind" data-follow="wind"><i aria-hidden="true"></i>Strongest Wind</button>
+  <button type="button" class="pill pill--home" data-follow="home">El Segundo</button>
+  <button type="button" class="pill pill--near" id="geoBtn" title="Drop into your local sky">My sky</button>
+</nav>
+
+<section class="dock" aria-label="Live weather ride telemetry and controls">
+  <div class="dock-head">
+    <div class="place-block">
+      <p class="kicker mono" id="parcelCoords">33.92°N, 118.42°W · 0 m</p>
+      <h1 id="parcelName">El Segundo</h1>
+      <p class="subtitle" id="parcelCondition">Sampling live sky…</p>
+    </div>
+    <div class="metrics" aria-live="polite">
+      <div class="metric"><span class="m-label">Temp</span><strong id="mTemp">—</strong></div>
+      <div class="metric"><span class="m-label">Wind</span><strong id="mWind">—</strong></div>
+      <div class="metric"><span class="m-label">Precip</span><strong id="mPrecip">—</strong></div>
+      <div class="metric"><span class="m-label">Clouds</span><strong id="mCloud">—</strong></div>
+      <div class="metric"><span class="m-label">Ridden</span><strong id="mDist">0.0 km</strong></div>
+    </div>
+  </div>
+
+  <div class="dock-controls">
+    <div class="control-row">
+      <button type="button" id="driftToggle" class="primary" aria-pressed="true">Pause drift</button>
+      <div class="segmented" role="group" aria-label="Drift speed">
+        <button type="button" data-speed="1" aria-pressed="false">1× Real</button>
+        <button type="button" data-speed="60" aria-pressed="false">60×</button>
+        <button type="button" data-speed="300" aria-pressed="true">300×</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Wind altitude">
+        <button type="button" data-alt="10" aria-pressed="false">10 m Surface</button>
+        <button type="button" data-alt="80" aria-pressed="true">80 m Cloud Base</button>
+      </div>
+      <button type="button" id="shareBtn">Share drift</button>
+      <button type="button" id="togetherBtn" aria-controls="joinDialog">Ride together</button>
+    </div>
+
+    <div class="bridge-row">
+      <div class="nearest-water">
+        <span class="mono">Nearest water:</span>
+        <a id="nearestWaterLink" href="/waters/explore/?body=santa-monica-bay">Santa Monica Bay</a>
+        <span class="mono" id="nearestWaterDist"></span>
+      </div>
+      <div class="trail-note mono" id="trailNote">Click anywhere on the map to drop into a new weather parcel.</div>
+      <div class="other-links">
+        <a href="/align/">Align ↗</a>
+        <a href="/float/">Float ↗</a>
+        <a href="/pray/float/#fire">Pray · Fire ↗</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<output id="toast" class="toast" aria-live="polite"></output>
+
+<aside id="aboutModal" class="sheet" aria-label="About Front" hidden>
+  <button type="button" class="shut" id="closeAbout">Close</button>
+  <h2>Ride with real weather.</h2>
+  <p><strong>Front</strong> is the second elemental piece on PointCast (after <a href="/pray/float/">Float</a>). Instead of looking down at weather as a forecast chart, you drop directly into live rain, snow, clouds, or wind anywhere on Earth and let the atmosphere carry you.</p>
+  <p><strong>How steering works:</strong> Open-Meteo supplies real-time wind speed and direction at both <b>10 m (surface)</b> and <b>80 m (cloud base)</b>. Switching altitude shifts your heading and speed — just like a balloonist catching an upper air stream. As your parcel travels across the map, it samples fresh live conditions along the track.</p>
+  <p><strong>Live data &amp; radar:</strong> Conditions come from <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a> (CC BY 4.0) across 36 global watchpoints plus on-demand coordinates anywhere on Earth. Global precipitation radar tiles come from <a href="https://www.rainviewer.com/" rel="noreferrer">RainViewer</a>. Coastlines use public-domain Natural Earth 110m vectors.</p>
+  <p><strong>Sound &amp; privacy:</strong> Wind, rain, snow hush, and distant thunder are synthesized live in your browser with WebAudio — no audio downloads, no microphone, no tracking. Share links carry coordinates in the <code>#</code> fragment only. Optional shared presence connects to PointCast’s public room only if you click <b>Ride together</b>.</p>
+  <p class="sheet-links"><a href="/waters/">Explore PointCast Waters (Local to Global)</a> · <a href="/waters/local/">El Segundo Home Waters</a> · <a href="/float/">Float</a> · <a href="/pray/">Pray</a></p>
+</aside>
+
+<dialog id="joinDialog" aria-labelledby="joinTitle">
+  <form method="dialog">
+    <h2 id="joinTitle">Ride the sky together.</h2>
+    <p>Opt in to share a brief wind-chime pulse when you drop into a new storm, rainband, or snowfront. Other riders currently in Front will see a quiet ripple at your coordinates.</p>
+    <p class="small">Shares only an anonymous session icon, timestamp, and map position when you drop in or jump fronts. No personal data, no camera, no microphone. Leave anytime.</p>
+    <div class="dialog-btns">
+      <button value="join" class="ok">Join live riders</button>
+      <button value="cancel" autofocus>Ride solo</button>
+    </div>
+  </form>
+</dialog>
+
+<noscript>
+  <div class="noscript-box">
+    <h2>Front requires JavaScript for the interactive weather map.</h2>
+    <p>You can still read the live weather API at <a href="/api/front">/api/front</a> or explore <a href="/waters/">PointCast Waters</a>.</p>
+  </div>
+</noscript>
+
+<script type="module" src="/front/front.mjs"></script>
+</body>
+</html>

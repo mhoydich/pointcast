@@ -110,6 +110,17 @@ P.audio=function(){ /* call only from a click, tap or key handler */
   if(A.ctx.state!=='running'){try{A.ctx.resume()}catch(e){}}
   return A;
 };
+P.prepareClosingBell=function(){
+  var previous=A;A=null;var closing=P.audio();A=previous;
+  var ring=function(opt){
+    if(!closing)return;
+    var saved=A;A=closing;
+    try{window.PrayQuiet.closingBell(function(){closing.ctx.resume();P.strike(opt)})}
+    finally{A=saved;var done=closing;window.PrayQuiet.timeout(function(){done.ctx.close()},45000)}
+  };
+  ring.cancel=function(){if(closing){closing.ctx.close();closing=null}};
+  return ring;
+};
 P.audioState=function(){return A?A.ctx.state:'none'};
 
 /* the bell for each part of the day: pitch (Hz of the strike note) and how long it rings (s) */

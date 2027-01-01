@@ -1,6 +1,12 @@
+import { cleanPath, countView } from '../../src/lib/page-views.mjs';
+import { COUNTED_HERE, siteForOrigin } from '../../src/lib/studio.mjs';
+
 interface Env {
   PC_ANALYTICS_KV?: KVNamespace;
+  AUTH_DB?: D1Database;
 }
+
+const HOME = 'pointcast.xyz';
 
 const SAMPLE_RATE = 10;
 const WARMUP_PAGEVIEWS_PER_PATH_PER_DAY = 20;
@@ -11,7 +17,7 @@ interface AnalyticsRecord {
   event: string;
   meta: unknown;
   ts: string;
-  ipHint: string;
+  ipHint?: string;
   sampled?: number;
 }
 
@@ -100,19 +106,38 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     return new Response(null, { status: 400, headers: cors });
   }
 
-  const event = typeof body.event === 'string' ? body.event.trim() : '';
+  const event = typeof body?.event === 'string' ? body.event.trim() : '';
   if (!event || event.length > 64) {
     return new Response(null, { status: 400, headers: cors });
   }
 
   const isPageview = event === 'pageview' || event === 'page_view';
   const meta = body.meta && typeof body.meta === 'object' ? body.meta : undefined;
-  const path = isPageview && typeof (meta as { path?: unknown } | undefined)?.path === 'string'
-    ? String((meta as { path: string }).path).replace(/[^\w\-\/.]/g, '').slice(0, 120)
-    : '';
-  const pageviewWeight = isPageview ? retainPageview(path || '/') : undefined;
-  if (isPageview && pageviewWeight === null) {
-    return new Response(null, { status: 204, headers: { ...cors, 'Cache-Control': 'no-store', 'X-PC-Analytics': 'sampled-out' } });
+  // A sister site gets one aggregate count in D1. Only PointCast uses the sampled scoreboard.
+  const origin = request.headers.get('Origin');
+  const site = origin ? siteForOrigin(origin) : HOME;
+  const sister = site && site !== HOME;
+  if (sister && (!isPageview || !COUNTED_HERE.includes(site))) return new Response(null, { status: 403, headers: cors });
+  if (isPageview) {
+    if (!site) return new Response(null, { status: 403, headers: cors });
+    if (request.headers.get('DNT') === '1' || request.headers.get('Sec-GPC') === '1') {
+      return new Response(null, { status: 204, headers: cors });
+    }
+    const raw = (meta as { path?: unknown } | undefined)?.path;
+    const path = typeof raw === 'string' ? cleanPath(raw.split(/[?#]/, 1)[0]) : undefined;
+    if (!path) return new Response(null, { status: 400, headers: cors });
+    if (env.AUTH_DB) waitUntil(countView(env.AUTH_DB, site, path));
+    if (sister || !env.PC_ANALYTICS_KV) return new Response(null, { status: 204, headers: cors });
+
+    const sampled = retainPageview(path);
+    if (sampled === null) {
+      return new Response(null, { status: 204, headers: { ...cors, 'Cache-Control': 'no-store', 'X-PC-Analytics': 'sampled-out' } });
+    }
+    // Build the record from the path alone. Never forward a client timestamp, IP hint or other metadata.
+    waitUntil(enqueueAnalytics(env.PC_ANALYTICS_KV, {
+      event, meta: { path }, ts: new Date().toISOString(), sampled,
+    }));
+    return new Response(null, { status: 204, headers: cors });
   }
 
   const metaJson = meta ? JSON.stringify(meta) : undefined;
@@ -131,7 +156,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const ip = request.headers.get('CF-Connecting-IP') || '';
   const ipHint = ip.includes('.') ? `${ip.split('.').slice(0, 1).join('.')}.x` : ip.split(':')[0] || '';
   waitUntil(enqueueAnalytics(env.PC_ANALYTICS_KV, {
-    event, meta, ts, ipHint, ...(pageviewWeight ? { sampled: pageviewWeight } : {}),
+    event, meta, ts, ipHint,
   }));
   return new Response(null, { status: 204, headers: cors });
 };

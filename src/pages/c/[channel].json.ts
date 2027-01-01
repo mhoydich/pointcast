@@ -3,6 +3,7 @@
  */
 import { getCollection } from 'astro:content';
 import { CHANNELS, CHANNEL_LIST } from '../../lib/channels';
+import { byline } from '../../lib/bylines.mjs';
 import type { APIRoute } from 'astro';
 
 export async function getStaticPaths() {
@@ -26,13 +27,14 @@ export const GET: APIRoute<Props> = async ({ props }) => {
     feed_url: `https://pointcast.xyz/c/${ch.slug}.json`,
     description: ch.purpose,
     language: 'en-US',
-    authors: [{ name: 'Mike Hoydich × Claude', url: 'https://pointcast.xyz/about' }],
+    authors: [{ name: 'PointCast', url: 'https://pointcast.xyz/about/' }],
     items: blocks.map((b) => ({
       id: `https://pointcast.xyz/b/${b.data.id}`,
       url: `https://pointcast.xyz/b/${b.data.id}`,
       title: b.data.title,
       summary: b.data.dek ?? b.data.body?.slice(0, 200),
       content_text: b.data.body ?? b.data.dek ?? b.data.title,
+      authors: [{ name: byline(b.data.author, b.data.source ?? '').name }],
       date_published: b.data.timestamp.toISOString(),
       _pointcast: {
         blockId: b.data.id,

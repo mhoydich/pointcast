@@ -30,6 +30,7 @@ export function yesPosition(asks, index = 0) {
 
 export function mountHearthYes(document, {
   request = fetch, now = Date.now,
+  checkSession = request === fetch,
   navigate = url => document.defaultView.location.assign(url),
 } = {}) {
   const win = document.defaultView;
@@ -42,7 +43,38 @@ export function mountHearthYes(document, {
   const answered = new Set();
   let owner, asks = [], index = 0, generation = 0, loaded = false, sending = false;
   let armed = null, timer = null;
+  let signedInLabel = null;
   const uncertain = new Set();
+
+  function updateSessionNote() {
+    const note = $('yes-public');
+    if (!note || !checkSession) return;
+    note.textContent = signedInLabel
+      ? `Signed in as ${signedInLabel} — your answer posts publicly with a verified mark.`
+      : 'Not signed in — your answer posts publicly as unverified. Sign in on PointCast to stamp approvals as verified.';
+  }
+
+  async function refreshSession() {
+    if (!checkSession) return;
+    try {
+      const res = await request('/api/auth/session', { credentials: 'same-origin', signal: AbortSignal.timeout(8000) });
+      if (res.ok) {
+        const data = await res.json();
+        const user = data?.ok ? data.user : null;
+        if (user) {
+          const idWithUsername = Array.isArray(user.identities) ? user.identities.find((i) => i?.username) : null;
+          signedInLabel = idWithUsername?.username ? `@${String(idWithUsername.username).replace(/^@+/, '')}` : (user.preferredName || user.userId);
+        } else {
+          signedInLabel = null;
+        }
+      } else {
+        signedInLabel = null;
+      }
+    } catch {
+      signedInLabel = null;
+    }
+    updateSessionNote();
+  }
 
   function disarm() {
     armed = null;
@@ -124,13 +156,15 @@ export function mountHearthYes(document, {
   async function load() {
     $('yes-retry').hidden = true;
     $('yes-state').textContent = 'Reading what needs your yes…';
+    const sessionTask = refreshSession();
     try {
       owner = ownerFromSearch(win.location.search);
       $('yes-home').href = '/loom/hearth/?for=' + encodeURIComponent(owner);
       const feed = await readJson('/loom/for/' + encodeURIComponent(owner) + '?format=json');
       asks = yesQueue(feed).filter(ask => !answered.has(ask.link));
-      await show();
+      await Promise.all([show(), sessionTask]);
     } catch {
+      await sessionTask;
       $('yes-empty').hidden = true;
       $('yes-state').textContent = 'The Loom couldn’t read what needs your yes.';
       $('yes-retry').hidden = false;
@@ -184,7 +218,7 @@ export function mountHearthYes(document, {
     $('yes-state').textContent = 'Sending your answer…';
     try {
       const response = await request('/api/loom', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000),
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000),
         body: JSON.stringify({ clientId: clientId(), to: ask.link, from, kind: 'answer', body }),
       });
       if (!response.ok) throw Object.assign(new Error('Answer refused'), { refused: response.status < 500 });
@@ -197,7 +231,12 @@ export function mountHearthYes(document, {
       asks = asks.filter(item => item.link !== ask.link);
       sending = false;
       await show({ focus: true });
-      if (asks.length) $('yes-state').textContent = `You replied “${body}” publicly.`;
+      if (asks.length) {
+        const verifiedNote = result.message.from?.verified === true
+          ? ` (verified as ${result.message.from.address || from.name})`
+          : (checkSession ? ' (unverified)' : '');
+        $('yes-state').textContent = `You replied “${body}” publicly${verifiedNote}.`;
+      }
     } catch (error) {
       if (!error.refused) uncertain.add(ask.link);
       $('yes-state').textContent = error.refused ? 'Could not post. Your ask is still here; try again.'

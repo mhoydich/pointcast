@@ -1,0 +1,161 @@
+@font-face{font-family:Ysabeau;src:url(/pray/seven/media/ysabeau.woff2) format("woff2");font-weight:300 600;font-display:swap}
+:root{
+  --sea:#06131c;
+  --sea-deep:#040d14;
+  --panel:rgba(7,21,32,.82);
+  --panel-strong:rgba(7,21,32,.93);
+  --line:rgba(196,227,242,.18);
+  --line-strong:rgba(196,227,242,.34);
+  --ink:#f2f6f8;
+  --muted:#9fb9c9;
+  --rain:#56d6ff;
+  --snow:#e6f6ff;
+  --cloud:#b6cad8;
+  --wind:#ffcf83;
+  --storm:#ffb15e;
+  --paper:#f6f1e4;
+  --paper-ink:#0b2330;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Monaco,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:var(--sea-deep);color:var(--ink);font:500 16px/1.35 Ysabeau,system-ui,-apple-system,sans-serif}
+body,button,a{touch-action:manipulation}
+a{color:inherit;text-underline-offset:.22em}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,a:focus-visible,canvas:focus-visible,input:focus-visible{outline:2px solid var(--wind);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+
+/* Full-bleed stage */
+.stage{position:fixed;inset:0;display:grid;grid-template-columns:1fr;background:var(--sea-deep)}
+body[data-view="split"] .stage{grid-template-columns:1.2fr 1fr}
+body[data-view="sky"] .map-pane{display:none}
+body[data-view="sky"] .sky-pane{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
+body[data-view="sky"] .sky-expand{top:72px;right:18px}
+
+.map-pane{position:relative;width:100%;height:100%;overflow:hidden}
+#mapCanvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#mapCanvas:active{cursor:grabbing}
+
+.map-controls{position:absolute;right:16px;top:118px;display:flex;flex-direction:column;gap:6px;z-index:5}
+.map-controls button{width:38px;height:38px;border-radius:10px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);font-size:18px;line-height:1;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.map-controls button:hover{background:var(--panel-strong);border-color:var(--line-strong)}
+
+.radar-bar{position:absolute;left:16px;top:118px;z-index:5;display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px)}
+.radar-bar button{font-size:13px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(86,214,255,.16);color:var(--rain)}
+.radar-bar input[type="range"]{width:110px;accent-color:var(--rain)}
+
+/* Sky peek window (in Map mode) -> Split pane -> Full sky */
+.sky-pane{position:fixed;right:68px;top:118px;width:min(310px,28vw);height:196px;border-radius:16px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 18px 48px rgba(0,0,0,.48);background:#091a28;z-index:5;transition:width .25s,height .25s}
+body[data-view="split"] .sky-pane{position:relative;right:auto;top:auto;width:100%;height:100%;border-radius:0;border:0;border-left:1px solid var(--line);box-shadow:none}
+#skyCanvas{display:block;width:100%;height:100%}
+.sky-expand{position:absolute;top:10px;right:10px;padding:5px 10px;border-radius:999px;background:rgba(6,19,28,.62);border:1px solid rgba(255,255,255,.22);font-size:12px;font-weight:600;backdrop-filter:blur(8px);z-index:2}
+.sky-expand:hover{background:rgba(6,19,28,.88)}
+.sky-caption{position:absolute;left:12px;right:12px;bottom:10px;pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.85)}
+.sky-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(6,19,28,.66);border:1px solid rgba(255,255,255,.2);font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.sky-caption p{margin:5px 0 0;font-size:14px;line-height:1.25;color:#eef6fa}
+body[data-view="sky"] .sky-caption{left:24px;bottom:192px;max-width:460px}
+body[data-view="sky"] .sky-caption p{font-size:21px}
+
+/* Top bar */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 18px;background:linear-gradient(180deg,rgba(4,13,20,.92),rgba(4,13,20,.58) 72%,transparent);pointer-events:none;flex-wrap:nowrap}
+.topbar>*{pointer-events:auto}
+.brand-group{display:flex;align-items:baseline;gap:14px;min-width:0;overflow:hidden;flex:1 1 auto}
+.brand{text-decoration:none;font:italic 28px/1 Georgia,serif;letter-spacing:-.04em;white-space:nowrap;flex-shrink:0}
+.brand span{margin-left:10px;font:600 11px/1 Ysabeau,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.pulse{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+.top-actions{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;flex-shrink:0;justify-content:flex-end}
+.top-actions>button,.nav-link{padding:6px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:600;text-decoration:none;backdrop-filter:blur(10px);min-height:34px;display:inline-flex;align-items:center;white-space:nowrap}
+.top-actions>button:hover,.nav-link:hover{border-color:var(--line-strong);background:var(--panel-strong)}
+.top-actions>button[aria-pressed="true"]{background:rgba(86,214,255,.18);border-color:rgba(86,214,255,.55);color:var(--rain)}
+
+.segmented{display:inline-flex;padding:2px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px)}
+.segmented button{padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);min-height:30px;transition:background .15s,color .15s}
+.segmented button[aria-pressed="true"]{background:var(--ink);color:var(--sea-deep)}
+
+/* Follow live weather rail */
+.follow-rail{position:fixed;top:62px;left:16px;width:max-content;max-width:calc(100% - 32px);z-index:11;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0 6px}
+.pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);font-size:13.5px;font-weight:600;min-height:36px;transition:border-color .15s,background .15s}
+.pill:hover{border-color:var(--line-strong);background:var(--panel-strong)}
+.pill i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.pill--rain i{background:var(--rain);box-shadow:0 0 8px var(--rain)}
+.pill--snow i{background:var(--snow);box-shadow:0 0 8px var(--snow)}
+.pill--cloud i{background:var(--cloud)}
+.pill--wind{border-color:rgba(255,207,131,.35)}
+.pill--home{color:var(--wind)}
+.pill-count{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* Bottom telemetry & ride dock */
+.dock{position:fixed;left:16px;right:16px;bottom:max(14px,env(safe-area-inset-bottom));z-index:10;background:var(--panel-strong);border:1px solid var(--line-strong);border-radius:18px;padding:14px 18px 12px;backdrop-filter:blur(16px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dock-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.kicker{margin:0;color:var(--muted)}
+.place-block h1{margin:2px 0 0;font:italic 400 clamp(22px,2.4vw,32px)/1.05 Georgia,serif;letter-spacing:-.03em}
+.subtitle{margin:3px 0 0;font-size:15px;color:#d6e7f0}
+.metrics{display:flex;gap:14px;flex-wrap:wrap}
+.metric{min-width:74px}
+.m-label{display:block;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.metric strong{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+
+.dock-controls{padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.control-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.control-row>button{padding:6px 13px;border-radius:999px;border:1px solid var(--line-strong);background:rgba(255,255,255,.06);font-size:13.5px;font-weight:600;min-height:36px}
+.control-row>button:hover{background:rgba(255,255,255,.14)}
+.control-row>button.primary{background:var(--wind);color:var(--sea-deep);border-color:var(--wind)}
+.control-row>button.primary:hover{background:#ffe0a8}
+.control-row>button[aria-pressed="true"]#togetherBtn{background:rgba(86,214,255,.22);border-color:var(--rain);color:var(--rain)}
+
+.bridge-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
+.nearest-water{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.nearest-water a{color:var(--rain);font-weight:600;text-decoration:underline}
+.other-links{display:flex;gap:14px}
+.other-links a{color:var(--wind);text-decoration:none;font-weight:600}
+.other-links a:hover{text-decoration:underline}
+
+.toast{position:fixed;left:50%;bottom:180px;transform:translateX(-50%);z-index:20;padding:8px 14px;border-radius:999px;background:var(--paper);color:var(--paper-ink);font-size:14px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+
+/* About modal & join dialog */
+.sheet,dialog{color:var(--paper-ink);background:var(--paper);border:0;border-radius:18px;padding:clamp(22px,3.6vw,38px);max-width:min(36rem,92vw);box-shadow:0 24px 80px rgba(0,0,0,.55);line-height:1.45}
+.sheet{position:fixed;right:18px;top:64px;max-height:84vh;overflow:auto;z-index:30}
+.sheet h2,dialog h2{margin:0 0 10px;font:italic 28px/1.1 Georgia,serif}
+.sheet p,dialog p{margin:10px 0 0;font-size:16px}
+.sheet .shut{float:right;font-weight:600;text-decoration:underline;min-height:36px}
+.sheet-links{padding-top:8px;border-top:1px solid rgba(11,35,48,.16);font-weight:600}
+dialog::backdrop{background:rgba(4,13,20,.72)}
+.small{font-size:14px;color:#335060}
+.dialog-btns{display:flex;gap:10px;margin-top:16px}
+.dialog-btns button{padding:8px 16px;border-radius:999px;border:1px solid rgba(11,35,48,.28);font-weight:600;min-height:40px}
+.dialog-btns .ok{background:var(--paper-ink);color:var(--paper);border-color:var(--paper-ink)}
+
+.noscript-box{position:fixed;inset:24px;background:var(--paper);color:var(--paper-ink);padding:24px;border-radius:16px;z-index:40;max-width:560px;height:fit-content}
+
+@media (max-width:860px){
+  .pulse{display:none}
+  body[data-view="map"] .sky-pane{width:176px;height:114px;right:14px;top:auto;bottom:238px}
+  body[data-view="map"] .sky-caption p{display:none}
+  body[data-view="split"] .stage{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  .map-controls{top:114px;right:10px}
+  .radar-bar{top:114px;left:10px}
+  .radar-bar input[type="range"]{width:76px}
+  .dock{left:10px;right:10px;padding:11px 13px}
+  .metrics{gap:10px}
+  .metric{min-width:60px}
+  .trail-note{display:none}
+}
+@media (max-width:540px){
+  .topbar{padding:9px 10px}
+  .brand{font-size:23px}
+  .brand span{display:none}
+  .top-actions{gap:5px}
+  .top-actions>button,.nav-link{padding:5px 8px;font-size:12px}
+  .follow-rail{top:52px;left:10px;right:10px;width:auto;max-width:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .follow-rail::-webkit-scrollbar{display:none}
+  body[data-view="map"] .sky-pane{display:none}
+  .dock-head{padding-bottom:8px;gap:8px}
+  .place-block h1{font-size:21px}
+}
+@media (prefers-reduced-motion:reduce){
+  .pill,.toast,.sky-pane{transition:none}
+}

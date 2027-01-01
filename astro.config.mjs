@@ -1,23 +1,40 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 import { parseSitemap } from './scripts/lib/discovery-audit.mjs';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { normalizeGeneratedSeo } from './src/lib/seo-build.mjs';
-import { isNoindexPath, isRedirectPath } from './src/lib/seo-rules.mjs';
+import { isNoindexPath, isRedirectPath, originalPathFor } from './src/lib/seo-rules.mjs';
+import { lastmodForPath } from './src/lib/sitemap-lastmod.mjs';
+import { staticPublicPages } from './src/lib/static-public-pages.mjs';
+import { llmsFiles } from './src/lib/llms-build.mjs';
 
 const githubPages = process.env.POINTCAST_GITHUB_PAGES === '1';
 // The bespoke discovery and Block sitemaps own these routes. Deriving the
 // literal portion from their source keeps the auto sitemap disjoint without
 // maintaining a second 300-entry hand list here.
 const discoverySitemapSource = readFileSync(new URL('./src/pages/sitemap-discovery.xml.ts', import.meta.url), 'utf8');
-const discoveryStaticPaths = new Set([...discoverySitemapSource.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)]
-  .map((match) => match[1].replace(/\/$/, '')));
+const discoveryStaticPaths = new Set([
+  ...[...discoverySitemapSource.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)]
+    .map((match) => match[1].replace(/\/$/, '')),
+  ...staticPublicPages().map((loc) => new URL(loc).pathname.replace(/\/$/, '')),
+]);
 const discoveryDynamicPrefixes = ['/play/games/', '/paddles/', '/afterimage/', '/agents/', '/pairings/', '/products/', '/25/teams/', '/25/2029/', '/mascot-battler/'];
+// A mood with a single piece says what that piece's own page says, and asks not to be listed (src/pages/mood/[slug].astro).
+const moodCounts = new Map();
+for (const folder of ['blocks', 'gallery']) for (const file of readdirSync(new URL(`./src/content/${folder}/`, import.meta.url))) {
+  if (!file.endsWith('.json')) continue;
+  const { mood, draft } = JSON.parse(readFileSync(new URL(`./src/content/${folder}/${file}`, import.meta.url), 'utf8'));
+  if (mood && !draft) moodCounts.set(mood, (moodCounts.get(mood) ?? 0) + 1);
+}
+const isThinMood = (pathname) => {
+  const mood = pathname.match(/^\/mood\/([^/]+)\/?$/)?.[1];
+  return Boolean(mood) && (moodCounts.get(decodeURIComponent(mood)) ?? 0) < 2;
+};
 const isBespokeSitemapPath = (pathname) => {
   const normalized = pathname.replace(/\/$/, '');
   return normalized.startsWith('/b/') || discoveryStaticPaths.has(normalized) || discoveryDynamicPrefixes.some((prefix) => normalized.startsWith(prefix));
@@ -37,11 +54,11 @@ const SITEMAP_DATED_PATHS = new Set([
 
 function sitemapLastmod(pageUrl) {
   const path = new URL(pageUrl).pathname.replace(/\/$/, '') || '/';
-  const card = path.match(/^\/almanac\/(\d{4}-\d{2}-\d{2})$/);
-  if (card) return new Date(`${card[1]}T12:00:00.000Z`);
-  if (path === '/standards' || path.startsWith('/standards/')) return new Date(SITEMAP_PUBLISHED);
-  if (SITEMAP_DATED_PATHS.has(path)) return new Date(SITEMAP_PUBLISHED);
-  return undefined;
+  const knownDate = path === '/standards' || path.startsWith('/standards/') || SITEMAP_DATED_PATHS.has(path)
+    ? SITEMAP_PUBLISHED
+    : undefined;
+  const iso = lastmodForPath(path, { knownDate });
+  return iso ? new Date(iso) : undefined;
 }
 
 // https://astro.build/config
@@ -65,7 +82,7 @@ export default defineConfig({
       // mirrors public/_redirects and functions/_middleware.ts.
       filter: (page) => {
         const path = new URL(page).pathname;
-        return !isNoindexPath(path) && !isRedirectPath(path) && !isBespokeSitemapPath(path);
+        return !isNoindexPath(path) && !isRedirectPath(path) && !isBespokeSitemapPath(path) && !isThinMood(path) && originalPathFor(path) === path;
       },
       // customPages is filtered by the same function, so it cannot resurrect a
       // path still listed in sitemap-discovery.xml.ts. Those HTML routes were
@@ -76,6 +93,7 @@ export default defineConfig({
         return item;
       },
     }),
+    llmsFiles(),
     {
       name: 'pointcast-on-page-seo',
       hooks: {

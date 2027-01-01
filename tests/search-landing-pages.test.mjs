@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { isNoindexPath, isRedirectPath } from '../src/lib/seo-rules.mjs';
+import { staticPublicPages } from '../src/lib/static-public-pages.mjs';
 import { parseRobots, robotsDecision } from '../scripts/lib/discovery-audit.mjs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -12,7 +13,9 @@ const page = (path) => new JSDOM(read('public' + path + 'index.html'), { url: or
 test('the discovery sitemap includes the static rooms linked from each public directory', () => {
   const sitemap = read('src/pages/sitemap-discovery.xml.ts');
   const robots = parseRobots(read('public/robots.txt'));
-  const urls = [...sitemap.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)].map(([, path]) => path.replace(/\/$/, ''));
+  // What the route lists: its own lines, then every static page that names itself and has no line of its own.
+  const lines = [...sitemap.matchAll(/\['https:\/\/pointcast\.xyz([^']+)'/g)].map(([, path]) => path.replace(/\/$/, ''));
+  const urls = [...lines, ...staticPublicPages().map((url) => new URL(url).pathname.slice(0, -1)).filter((path) => !lines.includes(path))];
   const expected = new Set(['/pray/', '/pray/rooms/', '/pray/sea-glass/', '/pray/town-blessings/record/',
     '/shortwave/park-radio/', '/shortwave/club/xe/', '/shortwave/by-ear/side-b/', '/loom/humans/', '/nouns-money/ether-tides/']);
   for (const hub of ['/pray/', '/froggos/', '/chain/posters/']) {

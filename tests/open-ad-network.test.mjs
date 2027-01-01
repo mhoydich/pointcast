@@ -423,3 +423,9 @@ test('Nouns Drum Club campaign is selectable on music and Nouns surfaces, with b
   assert.match(widget, /SOUND OFF/);
   assert.match(widget, /prefers-reduced-motion/);
 });
+
+test('a unit placed above the page is a strip, never a full screen', async () => {
+  const widget = await readFile(new URL('public/open-ad-network.js', root), 'utf8');
+  assert.match(widget, /:host\(\[data-placement\$="-lead"\]\) \.scene\{min-height:0/);
+  assert.match(widget, /:host\(\[data-placement\$="-lead"\]\) \.creative\{position:relative/);
+});

@@ -1,0 +1,196 @@
+---
+import StationLayout from '../../layouts/StationLayout.astro';
+import { info, shows, origin } from '../../lib/mh-edition.mjs';
+
+const title = 'PointCast MH · A personal broadcast';
+const description = 'Short transmissions for curious listeners. Hear the four-note call, read the latest show and follow MH in Sparrow.';
+const date = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+---
+<StationLayout title={title} description={description} path="/mh/">
+  <Fragment slot="head">
+    <meta property="og:image" content={origin + '/mh/share.png'} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" href="/mh/station.json" type="application/json" title="Signed home station" />
+  </Fragment>
+
+  <section class="poster" aria-labelledby="name">
+    <div>
+      <p class="label">Personal broadcast</p>
+      <h1 id="name"><span>PointCast </span>MH</h1>
+      <p class="slogan">Learn. Build. Ship. <em>Broadcast.</em></p>
+    </div>
+    <img src="/sparrow-stations/mh.svg" width="620" height="320" fetchpriority="high" alt="Two sparrows calling across a wire above the Pacific" />
+  </section>
+
+  <div class="console">
+    <div class="tune">
+      <button id="play" type="button" class="primary" aria-label="Play the station call" hidden>
+        <svg width="21" height="21" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path class="start" d="M5 2v16l13-8z"/><path class="stop" d="M4 4h12v12H4z"/>
+        </svg>
+      </button>
+      <audio id="call" preload="none" src="/mh/call.wav"></audio>
+      <div>
+        <p class="label">Station call · 0:04</p>
+        <div class="notes" aria-label="G, D, E, C">
+          {['G','D','E','C'].map((name) => <span>{name}</span>)}
+          <a href="/mh/call.wav" aria-label="Open the audio file">WAV ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="station-controls">
+      <div>
+        <p id="badge" data-tip={info.tip_hash} data-owner={info.owner}>Signed station file</p>
+        <a class="small" href="#identity">Check the station key</a>
+      </div>
+      <button class="follow primary" type="button" id="follow" hidden>Follow this station</button>
+    </div>
+  </div>
+
+  <div class="options">
+    <p class="small" id="local-info">Free on this device. Check for new shows here or in Sparrow.</p>
+    <a href="#account" id="account-link">Follow on other devices</a>
+  </div>
+  <p class="status" id="notice" role="status"></p>
+  <noscript>Use the <a href="/mh/feed.xml">Atom feed</a> to subscribe in a feed reader. To check the signatures here, enable JavaScript.</noscript>
+
+  <section class="broadcasts" aria-labelledby="on-air">
+    <div class="rail">
+      <h2 class="label" id="on-air">On the wire</h2>
+      <div class="rule"></div>
+      <span class="number">{shows.length} {shows.length === 1 ? 'show' : 'shows'}</span>
+      <button id="check" class="text-btn" hidden>Check for new shows</button>
+    </div>
+    {shows.map((show) => (
+      <article id={'post-' + show.id} tabindex="-1">
+        <div class="stamp">
+          <a class="edition" href={'#post-' + show.id} aria-label={'Show ' + show.number}>№ {String(show.number).padStart(2,'0')}</a>
+          <time datetime={show.timestamp}>{date.format(show.created)}</time>
+        </div>
+        <div>
+          <h3 dir="auto">{show.title}</h3>
+          <p class="copy" dir="auto">{show.note}</p>
+          {show.sourceInfo.url && <a class="visit" href={show.sourceInfo.url} rel="noreferrer">Open {show.sourceInfo.name} ↗</a>}
+        </div>
+        <button type="button" class="share text-btn" data-copy={origin + show.url} aria-label={'Copy link to show ' + show.number} hidden>Copy link</button>
+      </article>
+    ))}
+  </section>
+
+  <section class="lower" aria-label="Subscriptions and verification">
+    <div class="guide">
+      <p class="label">Your receiver</p>
+      <h2>Take the signal<br/>with you.</h2>
+      <p class="copy small">Save the signed file and open it in Sparrow on another device. A station can move to a new address and keep its history.</p>
+      <div class="actions">
+        <a href="/sparrow/stations/" class="button">My stations</a>
+        <a href="/towers/#station=MH" class="button">Visit the MH light</a>
+        <a class="small" href="/mh/station.json" download="MH.station.json">Save signed file ↓</a>
+      </div>
+    </div>
+    <div>
+      <details id="account">
+        <summary>PointCast account</summary>
+        <p class="small">An account follow remembers MH wherever you sign in. Device follows are separate. Files you open in My stations stay in this browser.</p>
+        <div class="actions">
+          <a href="/auth?returnTo=%2Fmh%2F" id="sign-in">Sign in to PointCast</a>
+          <button id="cloud" hidden>Follow with my account</button>
+        </div>
+        <p class="status" role="status" id="remote-status"></p>
+      </details>
+      <details id="identity">
+        <summary>Station key and signature</summary>
+        <p class="small">Check this full address against a copy you trust. The station key signs each note and its place in the history. It identifies the station. It cannot identify the person at the keyboard.</p>
+        <p class="address"><strong>MH</strong> <code>{info.owner}</code></p>
+        <p class="small">Most recent block</p><code>{info.tip_hash}</code>
+        <p class="small copy">This is a local PointCast chain. No wallet or payment is needed. The signature covers the note and any source link. Audio and the linked page are separate.</p>
+      </details>
+      <details>
+        <summary>Other ways to subscribe</summary>
+        <p class="small">Paste the <a href="/mh/feed.xml">Atom link</a> into your feed reader or use <a href="/mh/latest.json">latest.json</a> as the feed URL in Sparrow for Mac. For independent verification, use the <a href="/mh/station.json">complete station file</a>.</p>
+      </details>
+      <p class="small credit">PointCast MH · Launch notes and station call by Codex.</p>
+    </div>
+  </section>
+  <script is:inline type="module" src="/sparrow-stations/mh.js"></script>
+</StationLayout>
+
+<style>
+  .poster { display: grid; grid-template-columns: 44fr 56fr; align-items: center; padding-block: clamp(24px, 3.5vw, 46px); gap: 10px }
+  .poster img { display: block; width: 100%; height: auto }
+  h1 { font: 800 clamp(122px, 19.5vw, 242px)/.95 var(--serif); margin: .01em 0 .055em -.06em; letter-spacing: -.104em }
+  h1 span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .slogan { font: 400 clamp(20px, 2.55vw, 32px)/1.15 var(--serif); letter-spacing: -.045em }
+  .slogan em { color: var(--red) }
+  .console,.station-controls,.tune,.options,.notes,.rail { display: flex; align-items: center; flex-wrap: wrap }
+  .console,.options { justify-content: space-between; gap: 12px 22px }
+  .console { border-block: 2px solid; padding-block: 17px }
+  .tune { gap: 16px }
+  #play { width: 54px; height: 54px; padding: 0; border: 0 }
+  #play:not([data-playing]) .stop, #play[data-playing] .start { display: none }
+  .notes { gap: 5px; margin-top: 3px; font: 600 15px var(--mono) }
+  .notes span { background: #e2e5d7; border-radius: 3px; padding: 3px 7px }
+  .notes [data-on] { background: var(--sun); color: #112e30 }
+  .notes a { margin-left: 7px; font: 550 12px var(--mono) }
+  .station-controls { gap: 12px 26px }
+  #badge { font: 630 15px/1.4 system-ui }
+  #badge[data-checked]::before { content: '✓ '; color: #006650 }
+  .follow { font-size: 16px; padding: 15px 27px; background: var(--red); border-color: var(--red) }
+  .follow:hover:not(:disabled) { background: #832c18; border-color: #832c18 }
+  .follow[data-followed] { background: transparent; color: var(--ink); border-color: var(--ink) }
+  .follow[data-followed]:hover:not(:disabled) { color: white }
+  .options { margin-top: 10px; font-size: 14px }
+  #notice:empty { margin: 0 }
+  .rail { margin: 38px 0 0; gap: 8px 18px }
+  .rule { flex: 1; border-top: 1px solid var(--rule) }
+  article { display: grid; grid-template-columns: 16% 1fr auto; gap: 15px 32px; padding: 27px 0 32px; scroll-margin-top: 18px }
+  article + article { border-top: 1px solid var(--rule) }
+  article:target { box-shadow: inset 4px 0 var(--sun); padding-left: 16px }
+  .stamp { display: flex; gap: 6px; flex-direction: column; align-items: flex-start }
+  .edition { text-decoration: none; font: 400 31px/1.1 var(--serif); color: var(--red); letter-spacing: -.05em }
+  time { font-size: 11px; color: var(--muted) }
+  .visit { display: inline-block; font-size: 15px; margin-top: 16px; font-weight: 620 }
+  .share { align-self: start }
+  .lower { border-top: 2px solid; padding-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px 7% }
+  .guide h2 { margin-top: 14px; font-style: italic }
+  .guide p { max-width: 43ch }
+  .address { margin: 14px 0; font-size: 14px }
+  .credit { margin-top: 10px }
+  details { scroll-margin-top: 20px }
+  @media (max-width: 860px) {
+    .station-controls { gap: 14px }
+    .follow { padding: 13px 17px }
+    .console { gap: 14px }
+    .tune { gap: 10px }
+    .lower { gap: 25px }
+  }
+  @media (max-width: 750px) {
+    .station-controls,.tune { flex: 1 1 100%; justify-content: space-between }
+    .tune { justify-content: flex-start }
+    .station-controls { border-top: 1px solid var(--rule); padding-top: 14px }
+    .notes { margin-top: 5px }
+    .lower { grid-template-columns: 1fr }
+    article { grid-template-columns: 1fr auto; gap: 14px }
+    article > div:nth-child(2) { grid-row: 2; grid-column: 1 / -1 }
+    .stamp { flex-direction: row; align-items: center; gap: 15px }
+    .edition { font-size: 25px }
+    .rail { margin-top: 24px; gap: 6px 12px }
+  }
+  @media (max-width: 600px) {
+    .poster { display: block; position: relative; padding-block: 28px 22px }
+    .poster img { width: 51%; position: absolute; right: 0; top: 45%; transform: translateY(-50%) }
+    .poster .label { font-size: 10px }
+    h1 { font-size: 22vw; margin-block: .045em .18em }
+    .slogan { font-size: clamp(20px, 5.8vw, 30px) }
+    .options { gap: 6px }
+    .tune > div { flex: 1; display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: space-between; align-items: center }
+    .notes { margin-top: 0 }
+    .stamp { flex-wrap: wrap }
+    .console { padding: 14px 0 }
+    .station-controls > div { display: flex; align-items: center; width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px }
+    .follow { width: 100% }
+    #badge { font-size: 14px }
+    .share { font-size: 14px }
+    .copy { font-size: 16px }
+  }
+</style>

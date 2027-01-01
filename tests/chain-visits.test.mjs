@@ -71,6 +71,8 @@ test('the beacon reports /chain/yard from the Block Yard on pointcast.xyz, and n
   };
   return (async () => {
     assert.deepEqual(await run('https://pointcast.xyz/chain/yard/?api=x#lens'), [{ to: '/api/analytics', body: { event: 'pageview', meta: { path: '/chain/yard' } } }]);
+    assert.deepEqual(await run('https://pointcast.xyz/chain/yard/index.html?api=x#lens'), [{ to: '/api/analytics', body: { event: 'pageview', meta: { path: '/chain/yard' } } }]);
+    assert.deepEqual(await run('https://notpointcast.xyz/chain/yard/'), []);
     assert.deepEqual(await run('https://pointcast.xyz/chain/first-mints/'), [{ to: '/api/analytics', body: { event: 'pageview', meta: { path: '/chain/first-mints' } } }]);
     assert.deepEqual(await run('http://localhost:4321/chain/yard/'), [], 'never off the site');
     assert.deepEqual(await run('https://pointcast-preview.pages.dev/chain/yard/'), [], 'never on a preview');

@@ -29,13 +29,35 @@ interface Env {
   PRESENCE: DurableObjectNamespace;
 }
 
+/**
+ * Silent Horizon, shared by /align/ and the Pray app, tells people what
+ * joining sends: a rounded place, and an ID made for that visit. The place
+ * arrives later, over the socket. Everything else on the request stops here,
+ * because the room worker would read a country, a city and a network off it
+ * and show the country to everyone there.
+ */
+const QUIET_ROOM = '/align/horizon';
+const QUIET_PARAMS = ['url', 'sid', 'kind', 'listen'];
+
 export const onRequest: PagesFunction<Env> = async (ctx) => {
   const reqUrl = new URL(ctx.request.url);
   const raw = reqUrl.searchParams.get('url') ?? '/';
-  const roomKey = `room:${normalizeRoomPath(raw)}`;
-  const id = ctx.env.PRESENCE.idFromName(roomKey);
+  const roomPath = normalizeRoomPath(raw);
+  const id = ctx.env.PRESENCE.idFromName(`room:${roomPath}`);
   const stub = ctx.env.PRESENCE.get(id);
-  return stub.fetch(ctx.request);
+  if (roomPath !== QUIET_ROOM) return stub.fetch(ctx.request);
+
+  // Built from nothing, so no address, browser, referrer, cookie or `cf` comes along.
+  const quiet = new URL(reqUrl.pathname, reqUrl.origin);
+  for (const name of QUIET_PARAMS) {
+    const value = reqUrl.searchParams.get(name);
+    if (value !== null) quiet.searchParams.set(name, value);
+  }
+  const upgrade = ctx.request.headers.get('Upgrade');
+  return stub.fetch(quiet.toString(), {
+    method: ctx.request.method,
+    headers: upgrade ? { Upgrade: upgrade } : {},
+  });
 };
 
 /**

@@ -1,0 +1,77 @@
+---
+import StationLayout from '../../layouts/StationLayout.astro';
+import { info as mhInfo, shows as mhShows } from '../../lib/mh-edition.mjs';
+
+const mhLatest = mhShows[0];
+const fmtDate = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+---
+<StationLayout
+  title="Personal broadcast stations · PointCast"
+  path="/stations/"
+  description="Tune in to personal broadcast stations on PointCast — signed on each broadcaster's own device, verifiable in Sparrow, or start your own station in Magpie."
+>
+  <section class="intro">
+    <div>
+      <p class="label">PointCast · Personal airwaves</p>
+      <h1>Personal stations</h1>
+      <p class="copy">
+        Every station here is signed by its broadcaster’s own Ed25519 key in the portable <code>pointcast.home/station/v1</code> format.
+        Follow any station in Sparrow, subscribe with Atom, or open Magpie to launch your own at <code>pointcast.xyz/s/CODE/</code>.
+      </p>
+      <div class="actions hero-actions">
+        <a href="/magpie/station/" class="button primary">Start your own station →</a>
+        <a href="/sparrow/stations/" class="button">My stations in Sparrow</a>
+        <a href="/towers/" class="button">Walk the Light Towers →</a>
+        <a href="/towers/ring/" class="button">Get a button for your site</a>
+      </div>
+    </div>
+    <img src="/sparrow-stations/mh.svg" alt="Two sparrows calling across a wire" width="620" height="320" />
+  </section>
+
+  <section class="dial-bar" aria-label="Filter stations">
+    <span class="label" id="dial-count">1 station</span>
+    <input id="dial-filter" type="search" placeholder="Filter by station code, title, or owner key" autocomplete="off" />
+  </section>
+  <p id="dial-status" class="status" role="status"></p>
+
+  <section id="station-dial" class="dial-grid" aria-label="Live personal stations">
+    <article class="station-card">
+      <div class="card-top">
+        <a class="card-code" href="/mh/">MH</a>
+        <span class="label">{mhInfo.shows} {mhInfo.shows === 1 ? 'show' : 'shows'} · {fmtDate.format(mhLatest.created)}</span>
+      </div>
+      <h2>{mhLatest.title}</h2>
+      <p class="copy small">{mhLatest.note}</p>
+      <p class="small owner-line">Key <code>{mhInfo.owner}</code></p>
+      <div class="card-links">
+        <a href="/mh/" class="button">Listen &amp; follow →</a>
+        <a href="/mh/feed.xml" class="small">Atom</a>
+        <a href="/mh/latest.json" class="small">Sparrow JSON</a>
+        <a href="/mh/station.json" download="MH.station.json" class="small">Signed file ↓</a>
+      </div>
+    </article>
+  </section>
+
+  <script is:inline type="module" src="/sparrow-stations/directory.js"></script>
+</StationLayout>
+
+<style>
+  .intro { padding: 38px 0 30px; display: grid; grid-template-columns: 1.45fr 0.9fr; gap: 5%; align-items: center }
+  .intro img { width: 100%; height: auto }
+  h1 { font-size: clamp(46px, 7.5vw, 92px); letter-spacing: -.068em; margin: 8px 0 16px }
+  .hero-actions { margin-top: 20px }
+  .dial-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-block: 2px solid; padding: 14px 0 }
+  #dial-filter { width: min(360px, 100%); font: 15px/1.4 system-ui, sans-serif; color: var(--ink); background: #fffdf7; border: 1.5px solid var(--rule); border-radius: 99px; padding: 9px 15px }
+  .dial-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 22px; margin-top: 24px }
+  :global(.station-card) { border: 1.5px solid var(--rule); border-radius: 8px; padding: 20px; background: #fbf8ef; display: flex; flex-direction: column; gap: 10px }
+  :global(.card-top) { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap }
+  :global(.card-code) { font: 800 30px/1 var(--serif); letter-spacing: -.04em; text-decoration: none; color: var(--ink) }
+  :global(.card-code:hover) { color: var(--red) }
+  :global(.station-card h2) { font-size: clamp(22px, 2.5vw, 28px); margin-top: 2px }
+  :global(.owner-line) { margin-top: auto }
+  :global(.card-links) { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-top: 8px }
+  @media (max-width: 780px) {
+    .intro { grid-template-columns: 1fr; padding: 24px 0 }
+    .intro img { display: none }
+  }
+</style>

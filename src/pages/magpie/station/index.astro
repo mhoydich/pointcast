@@ -1,0 +1,262 @@
+---
+import StationLayout from '../../../layouts/StationLayout.astro';
+---
+<StationLayout
+  title="Magpie Studio · Start your personal broadcast station"
+  path="/magpie/station/"
+  description="Claim a personal broadcast station on PointCast, sign shows on your own device with a non-extractable key, and go live for Sparrow, Atom, and MCP readers."
+>
+  <section class="intro">
+    <div>
+      <p class="label">Magpie · Personal broadcast desk</p>
+      <h1>Start your own station.</h1>
+      <p class="copy">
+        Pick a station code, write a short show, and sign it on this device. Your signing key never leaves your browser.
+        Broadcast live to <code>pointcast.xyz/s/CODE/</code> or keep the signed file local — listeners can follow you in Sparrow and carry your history anywhere.
+      </p>
+    </div>
+    <img src="/sparrow-stations/mh.svg" alt="Two sparrows calling across a wire" width="620" height="320" />
+  </section>
+
+  <div id="tower-review" class="clip-banner" hidden>
+    <span class="label">Light Towers · Review your design</span>
+    <p id="tower-preview" class="copy small" dir="auto"></p>
+    <p class="small">Going live puts this design in your public station history, including the link and any meeting time. A later signed show can change the light. Earlier shows stay in the archive.</p>
+    <div class="actions">
+      <a id="see-design" class="button" target="_blank" rel="noopener noreferrer">Open postcard ↗</a>
+      <a href="/towers/#build">Back to the workshop</a>
+      <button id="leave-tower" type="button" class="text-btn">Write a regular show</button>
+    </div>
+  </div>
+
+  <div id="clip-banner" class="clip-banner" hidden>
+    <span class="label">Selected clip</span>
+    <p id="clip-banner-text" class="small"></p>
+  </div>
+
+  <div class="workspace">
+    <form id="compose" novalidate>
+      <fieldset id="controls" disabled>
+        <h2 class="step-head">1. Prepare a show</h2>
+
+        <label class="field" for="code">Station code</label>
+        <input id="code" maxlength="16" value="HOME01" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-describedby="code-availability" />
+        <p id="code-availability" class="status" role="status">1–16 uppercase letters or digits</p>
+
+        <fieldset class="sources">
+          <legend class="field">Program source</legend>
+          <div class="source-grid">
+            <label><input type="radio" name="source" value="bulletin" checked /><span><b>01</b> My bulletin</span></label>
+            <label><input type="radio" name="source" value="town" /><span><b>02</b> PointCast</span></label>
+            <label><input type="radio" name="source" value="office" /><span><b>03</b> The Office</span></label>
+            <label><input type="radio" name="source" value="walls" /><span><b>04</b> The Walls</span></label>
+          </div>
+        </fieldset>
+
+        <div id="guide-row" hidden>
+          <button class="text-btn" id="read-guide" type="button">Load Office Noun TV guide</button>
+          <label id="schedule" hidden>
+            <span class="field">Scheduled program · local time</span>
+            <select id="times"></select>
+          </label>
+          <button class="text-btn" id="clear-slot" type="button" hidden>Remove selected time</button>
+          <p id="guide-message" class="small" role="status" hidden></p>
+        </div>
+
+        <label class="field" for="title">Show title</label>
+        <input id="title" maxlength="200" autocomplete="off" value="A note from home" required />
+        <p id="title-count" class="small counter"></p>
+
+        <label class="field" for="note">Program note <span class="muted">Optional · URLs or listening notes welcome</span></label>
+        <textarea id="note" maxlength="640" rows="4" placeholder="One thing worth sharing — a link, a room sound, a dispatch from your desk."></textarea>
+        <p id="note-count" class="small counter"></p>
+        <p id="tower-advice" class="small" hidden>Keep this bulletin intact to set the tower. Changes to its title, source or encoded note turn it into a regular show.</p>
+
+        <fieldset class="dest-box">
+          <legend class="field">2. Where should this go?</legend>
+          <label class="choice">
+            <input type="radio" name="destination" value="pointcast" checked />
+            <span><strong>Sign locally &amp; broadcast live on PointCast</strong><br /><span class="small">Creates or updates your public page, signed archive, Sparrow feed, and Atom feed at <code>/s/CODE/</code>.</span></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="destination" value="local" />
+            <span><strong>Sign locally only</strong><br /><span class="small">Nothing leaves this browser. Download your signed <code>.station.json</code> or offline reader page.</span></span>
+          </label>
+          <label class="choice" id="ping-row">
+            <input id="also-ping" type="checkbox" autocomplete="off" />
+            <span><strong>Also notify the PointCast Front Door inbox (<code>/api/ping</code>)</strong><br /><span class="small">Optional separate notice to the editorial desk. Off by default.</span></span>
+          </label>
+        </fieldset>
+
+        <section class="review-card" aria-label="Review before signing">
+          <p class="label">3. Review before signing</p>
+          <dl class="review-dl">
+            <dt>Station</dt><dd id="review-code">—</dd>
+            <dt>Title</dt><dd id="review-title" dir="auto">—</dd>
+            <dt>Note</dt><dd id="review-note" dir="auto">—</dd>
+            <dt>Source</dt><dd id="review-source">—</dd>
+            <div id="review-slot-row" hidden><dt>Guide slot</dt><dd id="review-slot">—</dd></div>
+            <dt>Destination</dt><dd id="review-destination">—</dd>
+            <dt>Audience</dt><dd id="review-audience">—</dd>
+            <dt>Permanence</dt><dd id="review-permanence">—</dd>
+          </dl>
+        </section>
+
+        <label class="choice" id="remember-row">
+          <input id="remember" type="checkbox" checked autocomplete="off" />
+          <span>Keep my station key and shows in this browser</span>
+        </label>
+        <p id="privacy-note" class="small"></p>
+
+        <div class="actions submit-row">
+          <button type="submit" id="sign" class="primary">Sign &amp; go live on PointCast →</button>
+        </div>
+      </fieldset>
+      <p id="feedback" class="status" role="status" hidden></p>
+      <noscript><p class="status" data-error>Enable JavaScript to sign a station in this browser.</p></noscript>
+    </form>
+
+    <aside class="desk-side" aria-label="Your station and delivery receipts">
+      <section id="receipts-panel" class="panel" hidden>
+        <p class="label">Delivery receipts</p>
+        <ul id="receipts" class="receipts"></ul>
+      </section>
+
+      <section id="empty-station" class="panel">
+        <p class="label">How your station works</p>
+        <h2>Your key.<br />Your wire.</h2>
+        <p class="copy small">
+          When you sign Show 01, Magpie generates a dedicated Ed25519 key inside this browser and runs the pinned PointCast chain verifier over your station’s local blocks.
+        </p>
+        <p class="copy small">
+          PointCast hosts the verified signed file, Sparrow feed, and Atom feed — and enforces continuity so nobody else can overwrite or fork your station code. You can export the signed archive and leave PointCast anytime.
+        </p>
+        <div class="actions">
+          <a href="/stations/" class="button">Browse live stations</a>
+          <a href="/towers/#build" class="button">Design a light tower</a>
+          <a href="/magpie" class="small">Clipboard companion →</a>
+        </div>
+      </section>
+
+      <section id="station-panel" class="panel" hidden>
+        <div class="row station-top">
+          <div>
+            <p class="label">Your station</p>
+            <h2 id="station-code-head">—</h2>
+          </div>
+          <span id="station-count" class="label"></span>
+        </div>
+        <p class="small">Owner key <code id="station-owner-head"></code></p>
+
+        <div id="live-links" class="live-box" hidden>
+          <p id="live-sync-note" class="small"></p>
+          <div class="actions">
+            <a id="open-live" class="button primary" href="/stations/">Open live station ↗</a>
+            <a id="open-tower" class="button" href="/towers/">Visit your tower →</a>
+            <button id="copy-live" type="button">Copy station link</button>
+          </div>
+        </div>
+
+        <div class="actions tool-row">
+          <button id="retry-publish" type="button" class="primary" hidden>Broadcast to PointCast →</button>
+          <button id="save-file" type="button">Save signed file ↓</button>
+          <button id="save-edition" type="button">Save offline reader HTML ↓</button>
+          <button id="keep-here" type="button" hidden>Keep key in this browser</button>
+        </div>
+
+        <div class="actions">
+          <a href="/towers/#build">Design a tower</a>
+          <button type="button" id="standard-light" class="text-btn" hidden>Prepare a return to the standard light</button>
+        </div>
+        <div id="signed-shows" class="signed-shows"></div>
+
+        <details>
+          <summary>Station details &amp; cryptographic proof</summary>
+          <dl id="station-details-dl" class="details-dl"></dl>
+        </details>
+
+        <div class="close-box">
+          <button id="close-studio" type="button" class="text-btn">Close &amp; reset local studio</button>
+          <div id="close-question" class="caution" hidden>
+            <p class="small">Closing removes this studio’s non-extractable signing key from this browser. Already-published shows stay live and verifiable, but you won’t be able to add more shows under this key.</p>
+            <div class="actions">
+              <button id="cancel-close" type="button">Keep station</button>
+              <button id="confirm-close" type="button" class="danger">Remove key and reset</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <script is:inline type="module" src="/sparrow-stations/magpie-studio.js"></script>
+</StationLayout>
+
+<style>
+  .intro { padding: 36px 0 28px; display: grid; grid-template-columns: 1.45fr 0.9fr; gap: 5%; align-items: center }
+  .intro img { width: 100%; height: auto }
+  h1 { font-size: clamp(46px, 7.2vw, 88px); letter-spacing: -.065em; margin: 8px 0 16px }
+  #tower-preview { white-space: pre-line; overflow-wrap: anywhere; margin: 10px 0 }
+  #tower-review .actions { margin-top: 12px }
+  .clip-banner { padding: 14px 18px; border: 1.5px solid var(--ink); background: #efe9d8; margin-bottom: 22px }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 36px; border-top: 2px solid; padding-top: 28px; align-items: start }
+  fieldset { border: 0; padding: 0; margin: 0 }
+  .step-head { font-size: clamp(24px, 3vw, 34px); margin-bottom: 16px }
+  .field { display: block; font: 650 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 18px 0 6px; color: var(--ink) }
+  .muted { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted) }
+  input[type="text"], input:not([type]), textarea, select {
+    width: 100%; font: 16px/1.5 system-ui, sans-serif; color: var(--ink);
+    background: #fffdf7; border: 1.5px solid var(--rule); border-radius: 6px; padding: 11px 13px
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--ink); outline: 3px solid rgba(18, 63, 67, .14) }
+  input[readonly] { background: #ece6d7; color: var(--muted) }
+  .counter { text-align: right; margin-top: 4px }
+  .source-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px }
+  .source-grid label { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--rule); border-radius: 8px; cursor: pointer; background: #fffdf7 }
+  .source-grid label:has(input:checked) { border-color: var(--ink); background: #eae5d4 }
+  .source-grid b { font-family: var(--mono); color: var(--red); margin-right: 4px }
+  #guide-row { margin-top: 12px }
+  .dest-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule) }
+  .choice { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; cursor: pointer }
+  .choice input { margin-top: 4px; width: auto; flex: none }
+  .review-card { margin-top: 22px; padding: 18px; border: 1.5px solid var(--ink); background: #fffdf7; border-radius: 8px }
+  .review-dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; margin: 12px 0 0; font-size: 14px }
+  .review-dl > div { display: contents }
+  .review-dl dt { font: 650 11px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
+  .review-dl dd { margin: 0; overflow-wrap: anywhere }
+  .submit-row { margin-top: 20px }
+  .desk-side { display: flex; flex-direction: column; gap: 22px; min-width: 0 }
+  .panel { border: 1.5px solid var(--rule); border-radius: 8px; padding: 20px; background: #fbf8ef }
+  .panel h2 { margin-top: 8px }
+  .station-top { justify-content: space-between; margin-bottom: 6px }
+  .live-box { margin: 16px 0; padding: 14px; border: 1.5px solid #006650; background: #edf7f1; border-radius: 8px }
+  .live-box .actions { margin-top: 12px }
+  .tool-row { margin: 16px 0 }
+  .receipts { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 12px }
+  :global(.receipt-item) { padding: 12px 14px; border-left: 3px solid var(--ink); background: #fffdf7 }
+  :global(.receipt-item[data-state="ok"]) { border-left-color: #006650 }
+  :global(.receipt-item[data-state="error"]) { border-left-color: var(--red) }
+  :global(.receipt-item[data-state="warn"]) { border-left-color: #b76e00 }
+  :global(.receipt-head) { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline }
+  :global(.receipt-badge) { font: 650 11px var(--mono); text-transform: uppercase; letter-spacing: .06em }
+  .signed-shows { margin: 18px 0 }
+  :global(.signed-show) { border-top: 1px solid var(--rule); padding: 16px 0 }
+  :global(.signed-show h3) { font-size: clamp(22px, 2.4vw, 28px); margin-top: 6px }
+  .details-dl { display: grid; gap: 6px; margin: 10px 0 0 }
+  .details-dl dt { font: 650 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 8px }
+  .details-dl dd { margin: 0 }
+  .close-box { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 14px }
+  .caution { margin-top: 12px; padding: 14px; border: 1.5px solid var(--red); border-radius: 8px; background: #fdf3f0 }
+  .caution .actions { margin-top: 12px }
+  .danger { background: var(--red); border-color: var(--red); color: #fff }
+  @media (max-width: 820px) {
+    .intro { grid-template-columns: 1fr; padding: 24px 0 18px }
+    .intro img { display: none }
+    .workspace { grid-template-columns: 1fr }
+  }
+  @media (max-width: 520px) {
+    .source-grid { grid-template-columns: 1fr }
+    .review-dl { grid-template-columns: 1fr; gap: 3px }
+    .review-dl dt { margin-top: 8px }
+  }
+</style>

@@ -20,18 +20,19 @@ import { readSessionFromRequest, type AuthEnv } from './api/auth/session';
 import { hasDirectorDeskAccess } from '../src/lib/director-access';
 import { POINTCAST_TEZOS_SESSION_BRIDGE_SCRIPT } from '../src/lib/auth/session-bridge-script';
 import { withStaticAudioRange } from '../src/lib/server/static-audio-range';
-import { FILMS, sliceFilm } from '../src/lib/server/film-slices';
+import { FILMS, sizeOf, sliceFilm } from '../src/lib/server/film-slices';
 import { HOME_SHARE_EDITIONS, HOME_SHARE_CANONICAL, HOME_SHARE_TITLE, HOME_SHARE_DESCRIPTION, HOME_SHARE_WIDTH, HOME_SHARE_HEIGHT, homeShareEditionForDate } from '../src/lib/home-share-editions.mjs';
 import { isEtherTidesPlayer, etherTidesResponse } from './_lib/ether-tides-player';
 import { loomShareResponse } from './_lib/loom-share';
 import { planUnfurl, unfurlWords } from '../src/lib/unfurl/plan.mjs';
 import { isQuietUesStudyPath } from '../src/lib/ues-living-study-boundaries.mjs';
 import { isStandaloneStaticRoom } from '../src/lib/standalone-static-rooms.mjs';
+import { needsTrailingSlash } from '../src/lib/relative-page.mjs';
 import { isNoindexPath } from '../src/lib/seo-rules.mjs';
 import { isRainySundayPath, rainySundayDirectoryRedirect } from '../src/lib/rainy-sunday-boundary.mjs';
 import { isSignalAtlasPreview, signalAtlasDirectoryRedirect, withSignalAtlasPreviewHeaders } from '../src/lib/signal-atlas-boundary.mjs';
 
-const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
+const STATIC_ASSET_REGEX = /\.(css|js|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf|map|xml|json|txt|md|html|mp3|mp4|m4a|wav|webm|zip)(\?|$)/i;
 const TEZOS_BRIDGE_HEADER = 'x-pointcast-tezos-session-bridge';
 const RETIRED_PROFILE_ROUTES = new Map([
   ['/profile', '/me'],
@@ -162,7 +163,24 @@ function injectUnfurlCards(response: Response, pathname: string, search = ''): R
   return new Response(transformed.body, { status: transformed.status, statusText: transformed.statusText, headers });
 }
 
+/** The build address answers with the same files as pointcast.xyz. A search engine should list only the real ones. */
+const BUILD_HOST = 'pointcast.pages.dev';
+
+/** The same answer with a note that keeps this copy of it out of search results. */
+function keepOutOfSearch(response: Response): Response {
+  // A redirect already names the real address, and a WebSocket upgrade can't be copied.
+  if (response.status === 101 || (response.headers.has('Location') && response.status >= 300 && response.status < 400)) return response;
+  const copy = new Response(response.body, response);
+  copy.headers.set('X-Robots-Tag', 'noindex');
+  return copy;
+}
+
 export const onRequest: PagesFunction<Env> = async (context) => {
+  const response = await answer(context);
+  return new URL(context.request.url).hostname === BUILD_HOST ? keepOutOfSearch(response) : response;
+};
+
+const answer: PagesFunction<Env> = async (context) => {
   const { request, env, next, waitUntil } = context;
 
   // Only process HTML GETs — skip API calls, static assets, preflights.
@@ -180,6 +198,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   if (url.hostname === 'www.pointcast.xyz') {
     const target = new URL(url.pathname + url.search, 'https://pointcast.xyz');
     return Response.redirect(target.toString(), 301);
+  }
+
+  // pointcast.pages.dev is this same site at its build address. On December 27,
+  // 2026 search engines were listing that copy, with pages from the spring, and
+  // not pointcast.xyz. Pages go to the real address. Files, feeds and /api stay
+  // where they are for anything that still asks for them there, with a noindex
+  // header (keepOutOfSearch above): on December 30 the old copies of data files
+  // still filled the results. Previews (<hash>.pointcast.pages.dev) are left alone.
+  if (url.hostname === BUILD_HOST && (isGet || request.method === 'HEAD') && !looksLikeAsset && !isApiRoute) {
+    return Response.redirect(new URL(url.pathname + url.search, 'https://pointcast.xyz').toString(), 301);
   }
 
   // shop.pointcast.xyz — the PointCast Shop front (src/pages/shop/front.astro).
@@ -349,7 +377,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
   // Independent paper rooms omit visit logging, session injection and global
   // HTML transforms. Neighboring routes retain their existing behavior.
-  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/stretch/', '/pray/giant-flame/', '/pray/garden/', '/pray/garden/koi/', '/pray/garden/rain/', '/pray/garden/train/', '/pray/garden/moon/', '/pray/garden/flame/', '/pray/lotus/', '/pray/open/', '/pray/eighty-four/', '/pray/tune-up/', '/pray/moon/', '/pray/108/', '/pray/sun/', '/pray/films/'];
+  const paperRooms = ['/nouns-money/workshop/', '/ues/currency-lab/', '/case-studies/launchpad/', '/pray/vigil/', '/pray/tide/', '/pray/dawn/', '/pray/rain/', '/pray/bloom/', '/pray/drift/', '/pray/aurora/', '/pray/shrine/', '/pray/bright/', '/pray/bakes/', '/pray/drops/', '/pray/vapors/', '/pray/stretch/', '/pray/giant-flame/', '/pray/garden/', '/pray/garden/koi/', '/pray/garden/rain/', '/pray/garden/train/', '/pray/garden/moon/', '/pray/garden/flame/', '/pray/lotus/', '/pray/open/', '/pray/eighty-four/', '/pray/tune-up/', '/pray/moon/', '/pray/108/', '/pray/sun/', '/pray/places/', '/pray/films/', '/pray/float/', '/pray/seven/', '/pray/seven/wait/', '/pray/seven/look/', '/pray/seven/let-go/', '/pray/seven/mend/', '/pray/seven/ask/', '/pray/seven/write/', '/pray/seven/give/'];
   if (isGet || request.method === 'HEAD') {
     for (const room of paperRooms) {
       if ([room.slice(0, -1), room.slice(0, -1) + '.html', room + 'index', room + 'index.html'].includes(url.pathname)) {
@@ -366,6 +394,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     const assets = (env as unknown as { ASSETS: { fetch: (r: Request) => Promise<Response> } }).ASSETS;
     return sliceFilm(request, await assets.fetch(new Request(new URL(film.file, url.origin).toString(), request)), film.bytes);
   }
+  // Every other film and sound, at its own address. A player gets the part it asks for, and anybody else gets the file.
+  const bytes = isGet || request.method === 'HEAD' ? sizeOf(url.pathname) : undefined;
+  if (bytes) return sliceFilm(request, await next(), bytes);
 
   // Noticeboard reads stay quiet after existing host/canonical redirects.
   // Exact aliases resolve before directory rewriting; resident /agents/* routes
@@ -395,6 +426,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   if (url.pathname.startsWith('/printer/')) return next();
   // Links to one desk (functions/d/[[path]].ts) bring their own card too.
   if (url.pathname.startsWith('/d/')) return next();
+  // Hosted personal broadcast stations (functions/s/[[path]].ts) serve their own
+  // HTML, signed archive, Sparrow feed and Atom feed without static directory rewrites.
+  if (url.pathname === '/s' || url.pathname.startsWith('/s/')) return next();
 
   // Generic trailing-slash rewrite — applies to ANY path that
   //   • is a GET asking for HTML
@@ -422,6 +456,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     && wantsHtml
     && url.pathname !== '/'
     && !url.pathname.endsWith('/')
+    && !/^\/b\/\d{4}$/.test(url.pathname)
+    && !/\/[^/]+\.[^/]+$/.test(url.pathname)
     && !STATIC_ASSET_REGEX.test(url.pathname)
     && !isApiRoute;
   let directoryAsset: Response | null = null;
@@ -434,6 +470,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const upstream = await assets.fetch(new Request(internalUrl.toString(), request));
         const contentType = upstream.headers.get('content-type') ?? '';
         if (upstream.status === 200 && contentType.startsWith('text/html')) {
+          // Pages that name files beside them only work at the slash address.
+          if (needsTrailingSlash(await upstream.clone().text())) {
+            await upstream.body?.cancel().catch(() => {});
+            return Response.redirect(internalUrl.toString(), 301);
+          }
           directoryAsset = upstream;
           // Loom thread links get their own share tags (functions/_lib/loom-share.ts); fails open to the static page.
           if (url.pathname === '/loom' && url.searchParams.has('to')) {
@@ -629,6 +670,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         .on('[style]', {
           element(el) { el.removeAttribute('style'); },
         });
+      // Drop the dock, the ad rail and the live strips that repeat around every page's own words.
+      // The home page keeps them: there they are part of the page.
+      if (url.pathname !== '/') {
+        rewriter.on(
+          'aside[data-dock], aside.open-ad-rail, aside[data-loom-margin], section[data-town-line], #pc-first-see, .cursor-room, #pc-freshness',
+          { element(el) { el.remove(); } },
+        );
+      }
 
       const transformed = rewriter.transform(response);
       // Clone headers so we can add the X-Agent-Mode signal.

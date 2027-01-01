@@ -1,0 +1,253 @@
+---
+import { info as mh, shows } from '../../lib/mh-edition.mjs';
+import { getCollection } from 'astro:content';
+import contracts from '../../data/contracts.json';
+const latest = shows[0];
+const works = (await getCollection('blocks', b => !b.data.draft && b.data.meta?.source === 'tzkt' && !!b.data.meta?.contract && b.data.meta.tokenId != null))
+  .map(b => ({ id:b.data.id, title:b.data.title.trim(), token:b.data.meta?.tokenId })).sort((a,b) => a.id.localeCompare(b.id));
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0c1427" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Light Towers · PointCast</title>
+  <meta name="description" content="Build a beacon for your personal broadcast station. Visit Office Noun’s 51 Dream Street shops and 35 Turf plots, compose a call and invite a friend." />
+  <link rel="canonical" href="https://pointcast.xyz/towers/" />
+  <meta property="og:title" content="Light Towers · PointCast" />
+  <meta property="og:description" content="Every station gets a light. Take a walk from a Tezos radio house to an office on Ethereum." />
+  <meta property="og:url" content="https://pointcast.xyz/towers/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://pointcast.xyz/towers/mh.png" />
+  <meta property="og:image:width" content="1440" />
+  <meta property="og:image:height" content="940" />
+  <meta property="og:image:alt" content="A lighthouse over the PointCast harbor and the four-note call for station MH." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="alternate" href="/towers.json" type="application/json" title="Buildings, broadcasts and postcard format" />
+  <link rel="icon" type="image/svg+xml" href="/towers/beacon.svg" />
+  <link rel="stylesheet" href="/towers/towers.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the harbor</a>
+  <header class="mast frame">
+    <a class="brand" href="/"><img src="/towers/beacon.svg" width="31" height="31" alt="" /> PointCast</a>
+    <nav aria-label="PointCast">
+      <a href="/stations/">Stations</a>
+      <a href="/towers/ring/">Ring</a>
+      <a href="/magpie/station/">Magpie</a>
+      <a href="/chain/mist/">Mist</a>
+      <a href="#saved" id="saved-link"><span aria-hidden="true">☆</span> Saved</a>
+    </nav>
+  </header>
+  <main id="main" class="frame">
+    <div class="intro">
+      <div>
+        <h1><a href="#harbor">Light Towers</a></h1>
+        <p>Every station gets a light. Pick a place to visit or build your own.</p>
+      </div>
+      <a class="primary" id="build" href="#build"><span aria-hidden="true">＋</span> Build a tower</a>
+      <a class="button" id="close-editor" href="#harbor" hidden>Back to the harbor</a>
+    </div>
+    <noscript>
+      <section class="well">
+        <h2>Walk the harbor</h2>
+        <p>Listen at <a href="/mh/">PointCast MH</a> or start with <a href="https://officenoun.xyz/dream-street/#no-36">Rhapsody Radio House</a> and <a href="https://officenoun.xyz/turf/#office">Turf’s Office</a>. JavaScript brings the lights, calls and tower workshop to life.</p>
+      </section>
+    </noscript>
+    <div id="jump" role="group" aria-label="Tower workshop shortcuts">
+      <button type="button" id="to-preview">Preview</button>
+      <button type="button" id="to-edit">Edit tower</button>
+      <button type="button" id="to-share">Share</button>
+    </div>
+    <p id="status" class="status" role="status" aria-atomic="true" hidden></p>
+    <div id="panes">
+      <div id="world">
+        <section id="window" class="window" aria-label="Harbor browser">
+          <div id="stage">
+            <canvas id="sea" width="640" height="224" role="img" aria-label="A lighthouse between a shortwave house and an office on the Pacific. A small ferry crosses the water."></canvas>
+            <div id="pins">
+              <a class="pin west" href="#place=d759768" aria-label="Walk Dream Street, starting at Rhapsody Radio House">Dream Street</a>
+              <a class="pin center" id="beacon" href="#station=MH">MH</a>
+              <a class="pin east" href="#place=t1782" aria-label="Walk Turf, starting at the Office">Turf</a>
+            </div>
+            <div class="weather">
+              <button id="sky" title="Change sky" aria-label="Change sky">◐ <span>Sunset</span></button>
+              <button id="pause" aria-label="Pause motion" title="Pause motion">Ⅱ</button>
+            </div>
+          </div>
+          <div id="walk" hidden>
+            <div class="street-label"><a href="#harbor">← Harbor</a><span class="eyebrow" id="walk-title"></span><span id="plot-count"></span></div>
+            <div id="street" aria-label="Walk the street"></div>
+            <p id="art-credit"></p>
+          </div>
+          <div class="toolbar">
+            <div id="travel">
+              <button id="prev" class="square" aria-label="Previous stop">←</button>
+              <button id="next" class="square" aria-label="Next stop">→</button>
+              <form id="go" role="search">
+                <label for="address">pc://</label>
+                <input id="address" placeholder="Station, shop or token" aria-label="Go to a station, building or token" autocomplete="off" spellcheck="false" maxlength="1800" list="addresses" />
+                <datalist id="addresses"></datalist>
+                <button aria-label="Go to address">Go</button>
+              </form>
+              <button type="button" class="square" id="wander" aria-label="Surprise me with a building" title="Surprise me with a building">⚄</button>
+            </div>
+            <button type="button" id="ring"><span aria-hidden="true">♫</span> Ring the harbor</button>
+          </div>
+        </section>
+
+        <section id="visit" aria-label="Current stop" tabindex="-1">
+          <div class="info">
+            <div class="eyebrow">Station MH · {mh.shows} signed shows</div>
+            <h2>{latest.title}</h2>
+            <p>{latest.note}</p>
+          </div>
+          <div class="actions"><a class="button" href="/mh/">Listen &amp; follow →</a></div>
+        </section>
+        <div id="shelf" hidden></div>
+      </div>
+
+      <form id="workshop" class="well" hidden novalidate autocomplete="off">
+        <div class="row"><h2>Build a tower</h2><span id="storage" class="fine">Private draft</span></div>
+        <div id="conflict" hidden>
+          <p>This draft changed in another tab. Pick a copy to keep editing.</p>
+          <div class="actions"><button type="button" id="load-newer">Load saved</button><button type="button" id="keep-local">Keep this one</button></div>
+        </div>
+        <label class="field">Name your light<input id="light-name" maxlength="72" required /></label>
+        <div class="row"><button class="link" type="button" id="connect">Use my PointCast card</button><small>Card only · optional</small></div>
+        <div id="identity" hidden></div>
+        <label class="field">Welcome<textarea rows="2" id="message" maxlength="240" placeholder="What goes on here?"></textarea></label>
+        <fieldset>
+          <legend>Tower</legend>
+          <div id="designs" class="choices"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Lamp</legend>
+          <div id="lamps" class="choices"></div>
+        </fieldset>
+        <details id="art">
+          <summary>Draw a flag &amp; write a call</summary>
+          <p>Paint your flag a square at a time. Use the arrow keys and Space, or tap.</p>
+          <div class="flag-tools">
+            <div id="flag" role="group" aria-label="Eight by eight flag"></div>
+            <div class="stack">
+              <button type="button" id="flip">Invert</button>
+              <button type="button" id="pattern">Next motif</button>
+              <button type="button" id="clear-flag">Clear</button>
+            </div>
+          </div>
+          <div class="row"><b>Five-note call</b><button type="button" class="link" id="shuffle">Shuffle</button></div>
+          <div id="notes" class="choices"></div>
+          <p>Pick a note for each beat. A dash means silence.</p>
+        </details>
+        <details id="collection">
+          <summary>My street <span id="street-count"></span></summary>
+          <p>Put up to five buildings next door. Keep the artists’ credits and links with them.</p>
+          <div id="plot-list"></div>
+          <div class="actions">
+            <select id="add-plot" aria-label="Choose a collected building"></select>
+            <button type="button" id="add">Add</button>
+          </div>
+          <p>Bring a public building from <a href="https://officenoun.xyz/lot/" target="_blank" rel="noopener noreferrer">Anybody Street ↗</a>. Draw your own there or choose one already on the street. Its drawings are CC0.</p>
+          <button type="button" id="get-lots">Load from Office Noun</button>
+          <div class="actions" id="anybody" hidden>
+            <select id="lot" aria-label="Choose an approved building on Anybody Street"></select>
+            <button type="button" id="add-lot">Add</button>
+          </div>
+          <p id="lot-info" role="status" hidden></p>
+        </details>
+        <details id="door">
+          <summary>Link a station, site, Block or NFT</summary>
+          <label class="field">One public link
+            <input id="web" type="text" autocapitalize="off" placeholder="https://… or #0300" maxlength="1800" spellcheck="false" />
+          </label>
+          <p>Send visitors to a neighbor with <code>station/MH</code> or enter another code after the slash. You can also use an HTTPS link or Block number. Keep private links out.</p>
+          <label class="field">From the PointCast collection
+            <select id="block">
+              <option value="">Choose a Tezos art Block…</option>
+              {works.map(work => <option value={work.id}>#{work.id} · {work.title} · Token {work.token}</option>)}
+            </select>
+          </label>
+          <details>
+            <summary>Build a token link</summary>
+            <label class="field">Network<select id="network"><option value="tezos">Tezos · FA2</option><option value="ethereum">Ethereum</option><option value="base">Base</option></select></label>
+            <label class="field">Contract<input id="contract" list="known-contracts" placeholder="KT1…" autocapitalize="off" spellcheck="false" maxlength="42" /></label>
+            <datalist id="known-contracts">
+              <option value="KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton">Dream Street · Tezos</option>
+              <option value="0x55d89273143de3de00822c9271dbcbd9b44b44c6">Turf · Ethereum</option>
+              <option value={contracts.visit_nouns.mainnet}>Visit Nouns</option>
+              <option value={contracts.coffee_mugs.mainnet}>Coffee Mugs</option>
+              <option value={contracts.profile_objects.mainnet}>Profile Objects</option>
+            </datalist>
+            <label class="field">Token ID<input id="token" inputmode="numeric" maxlength="78" /></label>
+            <button type="button" id="use-token">Use this link</button>
+            <p>Creates a reference. No wallet check, transfer or ownership claim.</p>
+          </details>
+        </details>
+        <details id="time">
+          <summary>Host a 30-minute open house</summary>
+          <label class="field">Start in your time zone<input type="datetime-local" id="meet" min="2020-01-01T00:00" max="2099-12-30T23:59" /></label>
+          <p>Choose a time to broadcast or meet at your link. Guests see their local time and can save a calendar reminder.</p>
+          <button type="button" class="link" id="remove-time">Remove time</button>
+        </details>
+        <p id="invalid" role="alert" hidden></p>
+        <div class="actions submit">
+          <button type="submit" class="primary" id="share">Copy postcard</button>
+          <a class="button" id="broadcast" aria-disabled="true">Review in Magpie →</a>
+        </div>
+        <p id="size"></p>
+        <p>Postcards carry the design in the link. Publishing in Magpie adds one permanent signed show. Only the station key can update its light.</p>
+        <button class="link" type="button" id="discard">Start over</button>
+      </form>
+    </div>
+
+    <section id="directory" aria-label="Browse the harbor">
+      <div class="tabs">
+        <a href="#harbor" data-lane="stations">Airwaves</a>
+        <a href="#place=d759768" data-lane="d">Dream Street <small>51</small></a>
+        <a href="#place=t1782" data-lane="t">Turf <small>35</small></a>
+        <a href="#saved" data-lane="saved">Saved</a>
+      </div>
+      <div class="row filter"><p id="directory-info"></p><input id="search" type="search" aria-label="Search this section" placeholder="Find a station" /></div>
+      <div id="list"></div>
+      <button type="button" id="more" hidden>More stations</button>
+    </section>
+
+    <details class="guide">
+      <summary>How the harbor works</summary>
+      <div>
+        <h3>Where do I start?</h3>
+        <p>Try <a href="#night-shift">The night shift</a>. Ring the harbor and open View street to see four stops together. In the address bar you can type a station code, a shop name, <code>turf/1782</code> or a collected contract and token number separated by a slash.</p>
+        <h3>How do I join?</h3>
+        <p>Make a light, then copy the postcard and send the link to a friend. Anyone with the link can open or remix it. To put your design on the public dial, review the show in <a href="/magpie/station/">Magpie</a>, choose your station code and sign on this device. Subsequent shows leave it in place. A new signed design or a return to the standard light changes the display. Earlier broadcasts stay public.</p>
+        <h3>What do the lights mean?</h3>
+        <p>Each public station has a standard beacon. A signature confirms which station published the design. The lamp and chime are decorations. They don’t show whether someone is online. Save adds a shortcut to your local list. Follow here keeps the signed shows in <a href="/sparrow/stations/">Sparrow</a> on this device. If a later file conflicts with your saved history, its light stays hidden.</p>
+        <h3>Where did the buildings come from?</h3>
+        <p>The street directory follows <a href="https://officenoun.xyz/">Office Noun</a>’s December 2026 collection. The 51 Dream Street works by <a href="https://x.com/Meganeko_Art">Meganeko1991</a> and 35 plots by <a href="https://x.com/turfnft">Turf</a> keep their original token IDs and artist credits. Opening a street loads the artwork from Office Noun. Each receipt documents a past transaction. Anyone can point to a building, and the same building can appear in many streets.</p>
+        <h3>Which contracts are involved?</h3>
+        <p>Station signatures use the personal broadcast format. The buildings have their own Tezos and Ethereum receipts. <a href="/status/#contracts">See dated contract checks</a> or explore the <a href={'https://tzkt.io/'+contracts.profile_objects.mainnet}>transferable profile</a>, <a href={'https://tzkt.io/'+contracts.seal_soulbound_v2.mainnet}>issuer seals</a>, <a href={'https://tzkt.io/'+contracts.visit_nouns.mainnet}>Visit Nouns</a> and <a href={'https://tzkt.io/'+contracts.coffee_mugs.mainnet}>Coffee Mugs</a>. The <a href="/metaverse/tezos/">architecture plates</a> are proposals. The <a href="/chain/mist/">Mist browser</a> also visits a separate, resettable devnet.</p>
+        <h3>What can I bring?</h3>
+        <p>Add an original drawing from <a href="https://officenoun.xyz/lot/">Anybody Street</a>, a favorite site, a <a href="/blocks.json">PointCast Block</a> or a token link. PointCast Connect can suggest your card name or public profile. Your draft and saved stops stay in this browser. Never put a secret or a private invitation in a postcard.</p>
+      </div>
+    </details>
+  </main>
+  <footer class="frame">
+    <span>PointCast · Light Towers</span>
+    <nav aria-label="More"><a href="/connect">Connect</a><a href="/metaverse/tezos/">Architecture</a><a href="/light-works/pacific-utility/">Light Works</a><a href="/towers/ring/">Ring Road</a><a href="/towers.json">JSON</a></nav>
+  </footer>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <h2 id="modal-title"></h2>
+    <p id="modal-text"></p>
+    <textarea id="manual-copy" readonly aria-label="Copy this address" hidden></textarea>
+    <div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="accept" class="primary">Continue</button></div>
+  </dialog>
+  <dialog id="promenade" aria-labelledby="promenade-title">
+    <div class="row"><h2 id="promenade-title">My street</h2><button type="button" id="close-street">Close</button></div>
+    <div id="parade"></div>
+    <p id="artists"></p>
+  </dialog>
+  <script is:inline type="module" src="/towers/harbor.js"></script>
+</body>
+</html>

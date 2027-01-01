@@ -1,10 +1,14 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ORIGIN = 'https://pointcast.xyz';
+// A folder is not a page: without an index.html its address is a 404.
+const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
 function functionServes(segments, functionsDir, directory = functionsDir, index = 0) {
   if (!existsSync(directory)) return false;
+  // [[path]].ts answers for its own folder and everything under it.
+  if (directory !== functionsDir && readdirSync(directory).some((name) => /^\[\[[^\]]+\]\]\.ts$/.test(name))) return true;
   if (index === segments.length) return existsSync(join(directory, 'index.ts'));
 
   const segment = segments[index];
@@ -22,7 +26,7 @@ function functionServes(segments, functionsDir, directory = functionsDir, index 
 
 export function sameOriginPathExists(pathname, { distDir, publicDir, functionsDir }) {
   const clean = decodeURIComponent(pathname).replace(/^\/+/, '');
-  if (existsSync(join(distDir, clean)) || existsSync(join(publicDir, clean))) return true;
+  if (isFile(join(distDir, clean)) || isFile(join(publicDir, clean))) return true;
   return functionServes(clean.split('/').filter(Boolean), functionsDir);
 }
 

@@ -7,18 +7,24 @@ import { MASCOT_CARDS } from '../lib/mascot-battler';
 import { POINTCAST_2029_IDENTITIES } from '../lib/pointcast-2029';
 import afterimageExamples from '../data/afterimage-examples.json';
 import { CABINET_PROFILES } from '../data/agent-cabinet';
-import { isNoindexPath } from '../lib/seo-rules.mjs';
+import { isNoindexPath, isRedirectPath, originalPathFor } from '../lib/seo-rules.mjs';
+import { lastmodForPath } from '../lib/sitemap-lastmod.mjs';
 import { BRANDS, PADDLES } from '../lib/paddle-register';
 import { staticPublicPages } from '../lib/static-public-pages.mjs';
+import { filmPaths } from '../../functions/_lib/for-film/film-page.mjs';
 
 type SitemapEntry = [loc: string, changefreq: string, priority: string];
 
+// Pages Functions render these, and each one names its own address without a slash. So do the links to them.
+const NAMED_WITHOUT_SLASH = /^\/(?:films\/[^/]+|agent-economy(?:\/calls)?|claude-5-6|courier|hired|office-band|radius|ues\/office-noun-froggo-pump|yc)$/;
+
+const isFile = (pathname: string) => (pathname.split('/').pop() ?? '').includes('.');
+
+/** The address the page itself calls canonical. Every other HTML page ends in a slash. */
 function canonicalSitemapUrl(loc: string) {
   const url = new URL(loc);
-  const leaf = url.pathname.split('/').filter(Boolean).at(-1) ?? '';
-  // The rendered HTML canonical is slash-terminated; endpoint extensions are
-  // files and keep their extensionless form.
-  if (url.pathname !== '/' && !leaf.includes('.')) url.pathname = `${url.pathname.replace(/\/$/, '')}/`;
+  const bare = url.pathname.replace(/\/$/, '');
+  if (bare && !isFile(bare)) url.pathname = NAMED_WITHOUT_SLASH.test(bare) ? bare : `${bare}/`;
   return url.href;
 }
 
@@ -49,6 +55,10 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/internship-lab/program.json', 'monthly', '0.75'],
   ['https://pointcast.xyz/games/', 'weekly', '0.95'],
   ['https://pointcast.xyz/games.json', 'weekly', '0.85'],
+  ['https://pointcast.xyz/align/froggos/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/align/', 'weekly', '0.85'],
+  ['https://pointcast.xyz/front/', 'daily', '0.85'],
+  ['https://pointcast.xyz/waters.json', 'daily', '0.85'],
   // Public HTML editions outside Astro's route list.
   ['https://pointcast.xyz/neon-noir/', 'monthly', '0.7'],
   // Loom census: live seven-day roll call of the Loom (static page, reads /api/loom).
@@ -75,7 +85,218 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/claude-5-6', 'monthly', '0.8'],
   ['https://pointcast.xyz/for/', 'monthly', '0.8'],
   ['https://pointcast.xyz/cards/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/hi/', 'weekly', '0.9'],
   ['https://pointcast.xyz/icebreakers/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/sixscore/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/clips/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/clips/for/', 'monthly', '0.8'],
+  ...filmPaths().map((path: string): SitemapEntry => [`https://pointcast.xyz${path}`, 'monthly', '0.7']),
+  ['https://pointcast.xyz/sparkler/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/fortune/', 'daily', '0.8'],
+  ['https://pointcast.xyz/knit/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/allday/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/goodmorning/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/goodnight/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/plane/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/tape/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/candles/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/bottle/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/cootie/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/drawers/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/squeeze/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/ovation/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/flowers/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/everybody/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/invite/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pact/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/itemized/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/recipe/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/napkin/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/jigsaw/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/puppets/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/maze/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/smallparty/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/jar/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/one/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/auction/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/answers/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/ourstreet/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/awake/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/seat/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/fort/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/elevator/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/contraption/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/caption/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/appraisal/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/telegram/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/calendar/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/bingo/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/firstfoot/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/firstlight/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/dream/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/string/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/noreply/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/youwereright/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/holdthis/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/hug/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pop/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/birds/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/raincheck/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/heist/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/nameit/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/dish/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/kettle/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/goodbit/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/walk/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/sweater/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pocket/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/dots/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/shadows/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pigeons/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/umbrella/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/iremember/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/tincan/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/signhere/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/welcomehome/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/houserules/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/parrot/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/telephone/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/vending/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/country/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/petition/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/backseat/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/afteryou/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/howwemet/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/tablefortwo/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/onemoresong/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/permission/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/greetingsfrom/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pressplay/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/sandwich/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/blanks/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/comehere/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/snailrace/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/orchestra/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/accused/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/knockknock/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/groundhog/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/tooth/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/gothere/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/lightswitch/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/bigday/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/violin/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/portrait/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/helpmemove/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/waitingroom/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/snowday/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/thekey/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/staffpick/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/fieldguide/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/guesswhat/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/vase/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/swaps/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/callme/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/leftbehind/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/elephant/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/yourchair/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/goldstar/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/truce/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/guestroom/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/check/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/bicycle/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/myname/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/visiting/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/beans/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/squares/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/ducks/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/envelope/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/overhere/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/hearts/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/thankyou/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/samemoon/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/friday/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/outofoffice/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/newhome/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/offduty/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/rabbit/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/onmyway/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/bracket/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/potluck/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/milk/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/decorations/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/sitter/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/say/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/when/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/late/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/textme/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/nengajo/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/forehead/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/resolved/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/photo/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/early/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/menu/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/snooze/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/shoe/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/slice/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/grapes/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/suitcase/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/stars/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/platform/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/lost/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/fruit/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/karaoke/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/awards/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/trick/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/exam/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/crossword/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/claw/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/putt/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/snowman/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/museum/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/jam/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pressone/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/handshake/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/howareyou/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/doorframe/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/crayon/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/glass/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/slip/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/windows/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/fridge/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/lunchbox/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/weatherman/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/extra/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/straws/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/truths/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/painted/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/films/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/midnights/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/dog/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/rps/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/hunt/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/overdue/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/sleeps/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/porchlight/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pack/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/arrivals/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/greetings/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/story/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/snowglobe/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/dial/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/wordsearch/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/clover/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/noodles/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/scratch/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/coupon/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/fireworks/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/snap/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/folded/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/clink/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/notyet/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/twelve/', 'monthly', '0.9'],
+  ['https://pointcast.xyz/newyear/', 'daily', '0.9'],
+  ['https://pointcast.xyz/pass/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/sign/', 'monthly', '0.8'],
   ['https://pointcast.xyz/ues/office-noun-froggo-pump/', 'weekly', '0.9'],
   ['https://pointcast.xyz/ues/office-noun-froggo-pump.json', 'weekly', '0.8'],
   ['https://pointcast.xyz/saturday/', 'weekly', '0.8'],
@@ -84,6 +305,24 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/yc/', 'weekly', '0.8'],
   ['https://pointcast.xyz/tokens/', 'monthly', '0.7'],
   ['https://pointcast.xyz/office-band/', 'monthly', '0.7'],
+  ['https://pointcast.xyz/use-ai/', 'weekly', '0.9'],
+  ['https://pointcast.xyz/use-ai/what-came-back/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pop-up/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/eight/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/long-way/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/glide/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/one-breath/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/the-blue/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/third-shot/', 'daily', '0.8'],
+  ['https://pointcast.xyz/third-shot/2/', 'daily', '0.8'],
+  ['https://pointcast.xyz/pickup/', 'daily', '0.85'],
+  ['https://pointcast.xyz/hold/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/one-point/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/in-or-out/', 'daily', '0.85'],
+  ['https://pointcast.xyz/leave-it/', 'daily', '0.85'],
+  ['https://pointcast.xyz/zero-zero-two/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/everybody-plays/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/nouns-money/light/', 'weekly', '0.7'],
   ['https://pointcast.xyz/toys/', 'weekly', '0.85'],
   ['https://pointcast.xyz/toys/press/', 'weekly', '0.8'],
   ['https://pointcast.xyz/toys/press/sets/', 'weekly', '0.8'],
@@ -293,7 +532,6 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/nouns-money/', 'weekly', '0.9'],
   ['https://pointcast.xyz/nouns-money.json', 'weekly', '0.8'],
   ['https://pointcast.xyz/nouns-money/gallery/', 'monthly', '0.8'],
-  ['https://pointcast.xyz/nouns-money/music/', 'monthly', '0.8'],
   ['https://pointcast.xyz/nouns-money/collected/manifest.json', 'monthly', '0.8'],
   ['https://pointcast.xyz/currency-builder/', 'monthly', '0.8'],
   ['https://pointcast.xyz/currency-builder/commons/', 'monthly', '0.8'],
@@ -397,8 +635,8 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pmm/', 'weekly', '0.9'],
   ['https://pointcast.xyz/pmm/brand/', 'monthly', '0.7'],
   ['https://pointcast.xyz/nouns-messenger/', 'weekly', '0.9'],
-  ["https://pointcast.xyz/arcade-remembrance", "monthly", "0.9"],
-  ["https://pointcast.xyz/arcade-remembrance.json", "monthly", "0.85"],
+  ['https://pointcast.xyz/arcade-remembrance', 'monthly', '0.9'],
+  ['https://pointcast.xyz/arcade-remembrance.json', 'monthly', '0.85'],
   ['https://pointcast.xyz/ai-grand-prix/', 'weekly', '0.9'],
   ['https://pointcast.xyz/atari/', 'monthly', '0.85'],
   ['https://pointcast.xyz/atari/type-in/', 'monthly', '0.85'],
@@ -564,6 +802,16 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/pray/moon/', 'monthly', '0.8'],
   ['https://pointcast.xyz/pray/108/', 'weekly', '0.8'],
   ['https://pointcast.xyz/pray/sun/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/places/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/', 'weekly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/wait/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/look/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/let-go/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/mend/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/ask/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/write/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/seven/give/', 'monthly', '0.8'],
+  ['https://pointcast.xyz/pray/float/', 'monthly', '0.8'],
   ['https://pointcast.xyz/pray/films/', 'weekly', '0.8'],
   ['https://pointcast.xyz/pray/year/', 'monthly', '0.7'],
   ['https://pointcast.xyz/baby-bonfire/prayer/', 'weekly', '0.8'],
@@ -938,7 +1186,6 @@ const staticUrls: SitemapEntry[] = [
   ['https://pointcast.xyz/passport', 'weekly', '0.7'],
   ['https://pointcast.xyz/quests', 'weekly', '0.7'],
   ['https://pointcast.xyz/quests.json', 'weekly', '0.66'],
-  ['https://pointcast.xyz/walk', 'daily', '0.7'],
   ['https://pointcast.xyz/walk.json', 'daily', '0.66'],
   ['https://pointcast.xyz/room-weather', 'weekly', '0.7'],
   ['https://pointcast.xyz/room-weather.json', 'weekly', '0.66'],
@@ -1002,6 +1249,10 @@ export const GET: APIRoute = async () => {
     (data.pairsWithMood ?? []).forEach((mood) => moods.add(mood));
   });
 
+  // Only moods some product is paired with: the other pages have nothing on them yet and say noindex.
+  const paired = new Set(products.flatMap(({ data }) => data.pairsWithMood ?? []));
+  for (const mood of moods) if (!paired.has(mood)) moods.delete(mood);
+
   const dynamicUrls: SitemapEntry[] = [
     ...GAME_LIBRARY.map(game => [`https://pointcast.xyz${gameLanding(game)}`, 'weekly', '0.85'] as SitemapEntry),
     ...products.map(({ data }) => [
@@ -1025,23 +1276,36 @@ export const GET: APIRoute = async () => {
       '0.65',
     ] as SitemapEntry),
   ];
-  // Keep this bespoke sitemap and @astrojs/sitemap on one noindex policy.
+  // Pages only, in canonical form, on the same noindex/redirect/original policy as @astrojs/sitemap.
+  const isItsOwnPage = (loc: string) => {
+    const path = new URL(loc).pathname;
+    return !isFile(path) && !isNoindexPath(path) && !isRedirectPath(path) && originalPathFor(path) === path;
+  };
+  const seen = new Set<string>();
   const urls = [...staticUrls, ...dynamicUrls]
     .map(([loc, changefreq, priority]) => [canonicalSitemapUrl(loc), changefreq, priority] as SitemapEntry)
-    .filter(([loc]) => !isNoindexPath(new URL(loc).pathname));
+    .filter(([loc]) => {
+      if (!isItsOwnPage(loc) || seen.has(loc)) return false;
+      seen.add(loc);
+      return true;
+    });
   // Pages under public/ aren't Astro routes, so nothing listed them unless somebody added a line above. Any that
   // name themselves as canonical and don't say noindex are added here, after the ones with a line of their own.
   const listed = new Set(urls.map(([loc]) => loc));
-  urls.push(...staticPublicPages().filter((loc) => !listed.has(loc)).map((loc) => [loc, 'monthly', '0.5'] as SitemapEntry));
-  // Static pages and feeds do not share a reliable last-modified timestamp.
-  // A rebuild alone is not evidence that their contents changed.
+  urls.push(...staticPublicPages().filter((loc) => !listed.has(loc)).filter(isItsOwnPage).map((loc) => [loc, 'monthly', '0.5'] as SitemapEntry));
+  const productDates = new Map(products.map(({ data }) => [`/products/${data.slug}`, data.addedAt.toISOString()]));
+  // Only include <lastmod> when source metadata or non-shallow git history knows a real date.
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([loc, changefreq, priority]) => `  <url>
-    <loc>${xmlEscape(loc)}</loc>
+${urls.map(([loc, changefreq, priority]) => {
+  const pathname = new URL(loc).pathname;
+  const lastmod = lastmodForPath(pathname, { knownDate: productDates.get(pathname.replace(/\/$/, '')) });
+  return `  <url>
+    <loc>${xmlEscape(loc)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
-  </url>`).join('\n')}
+  </url>`;
+}).join('\n')}
 </urlset>`;
 
   return new Response(body, {

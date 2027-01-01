@@ -44,10 +44,18 @@
     s.chain.slice(0, 12).forEach(function (p) { var li = document.createElement('li'); li.textContent = '\u201c' + p.text + '\u201d' + (p.agent ? ' \u00b7 ' + p.agent : ''); list.appendChild(li); });
     now.textContent = s.total ? 'passed ' + s.total + (s.total === 1 ? ' time' : ' times') + ' · ' + s.today + ' today' : 'the flame is waiting';
   }
+  var sending = false;
   go.onclick = function () {
-    var t = w.value.trim(); if (!t) return; w.value = ''; go.textContent = 'passed';
-    setTimeout(function () { go.textContent = 'Pass it on'; }, 1600);
-    PrayRooms.post({ room: 'flame', action: 'pass', text: t }).then(function (r) { if (r && r.ok) show(r); });
+    var original = w.value, t = original.trim(); if (!t || sending) return;
+    sending = true;
+    PrayRooms.post({ room: 'flame', action: 'pass', text: t }).then(function (r) {
+      if (r && r.ok) {
+        if (w.value === original) w.value = '';
+        go.textContent = 'passed';
+        setTimeout(function () { go.textContent = 'Pass it on'; }, 1600);
+        show(r);
+      }
+    }).finally(function () { sending = false; });
   };
   PrayRooms.poll('flame', {}, show, 4000);
 })();

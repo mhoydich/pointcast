@@ -2,16 +2,14 @@
 /**
  * /search — client-side search across public PointCast pages and content.
  *
- * Ships an index of blocks (id, channel, type, title, dek, timestamp) as
- * JSON baked into the page at build time. The script filters in-place as
- * the visitor types — no network, no fallback, no rate limit.
+ * Ships project destinations inline so the page stays well under 1 MB, and
+ * loads Blocks, Polls, and Products from /search-index.json on mount.
  *
  * The server also exposes /blocks.json + /archive.json for agents that
  * want to do their own filtering. This page is the human-oriented affordance.
  */
 import BlockLayout from '../layouts/BlockLayout.astro';
 import { getCollection } from 'astro:content';
-import { CHANNELS } from '../lib/channels';
 import { isPublicProduct } from '../lib/commerce';
 import { POINTCAST_APPS } from '../lib/pointcast-apps';
 import { FEATURES } from '../lib/explore';
@@ -19,109 +17,12 @@ import newToday from '../data/new-today.json';
 import aiDirectory from '../data/ai-services/directory.json';
 import { aiServiceSearchEntry } from '../lib/ai-service-directory.mjs';
 import { projectSearchRows } from '../lib/pointcast-search.mjs';
+import type { SearchIndexRow as IndexRow } from '../lib/search-content-rows';
 import { isNoindexPath, isRedirectPath } from '../lib/seo-rules.mjs';
 
-const blocks = (await getCollection('blocks', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
-
-const polls = (await getCollection('polls', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.openedAt.getTime() - a.data.openedAt.getTime());
-
-const products = (await getCollection('products', ({ data }) => isPublicProduct(data)))
-  .sort((a, b) => b.data.addedAt.getTime() - a.data.addedAt.getTime());
-
-// Index shape consumed by the client-side filter. Lightweight — strings
-// only, no body. Four document kinds share one result stream so you can
-// type "el segundo" and find the block, the poll, and any products that
-// match with one query.
-type IndexRow = {
-  kind: 'BLOCK' | 'POLL' | 'PRODUCT' | 'PROJECT';
-  id: string;
-  url: string;
-  label: string;        // short type/kind chip (channel code, POLL, PROD)
-  labelBg: string;
-  labelFg: string;
-  type: string;         // BLOCK type, POLL purpose, PRODUCT category
-  title: string;
-  dek: string;
-  timestamp: string;
-  haystack: string;
-};
-
-const blockRows: IndexRow[] = blocks.map((b) => {
-  const ch = CHANNELS[b.data.channel];
-  return {
-    kind: 'BLOCK',
-    id: b.data.id,
-    url: `/b/${b.data.id}`,
-    label: `CH.${ch.code}`,
-    labelBg: ch.color50,
-    labelFg: ch.color800,
-    type: b.data.type,
-    title: b.data.title,
-    dek: b.data.dek ?? '',
-    timestamp: b.data.timestamp.toISOString(),
-    haystack: [
-      b.data.id,
-      b.data.title,
-      b.data.dek ?? '',
-      b.data.body ?? '',
-      ch.code,
-      ch.name,
-      ch.slug,
-      b.data.type,
-      b.data.mood ?? '',
-      b.data.author,
-    ].join(' ').toLowerCase(),
-  };
-});
-
-const pollRows: IndexRow[] = polls.map((p) => {
-  const zeitgeist = p.data.zeitgeist ? 'ZEITGEIST' : '';
-  return {
-    kind: 'POLL',
-    id: p.data.slug,
-    url: `/poll/${p.data.slug}`,
-    label: 'POLL',
-    labelBg: '#f5f0ff',
-    labelFg: '#5F3DC4',
-    type: (p.data.purpose || 'coordination').toUpperCase(),
-    title: p.data.question,
-    dek: p.data.dek ?? '',
-    timestamp: p.data.openedAt.toISOString(),
-    haystack: [
-      p.data.slug,
-      p.data.question,
-      p.data.dek ?? '',
-      p.data.purpose,
-      zeitgeist,
-      p.data.options.map((o) => `${o.label} ${o.hint ?? ''}`).join(' '),
-    ].join(' ').toLowerCase(),
-  };
-});
-
-const productRows: IndexRow[] = products.map((pr) => ({
-  kind: 'PRODUCT',
-  id: pr.data.slug,
-  url: `/products/${pr.data.slug}`,
-  label: 'PROD',
-  labelBg: '#e6f5ee',
-  labelFg: '#0F6E56',
-  type: (pr.data.category || 'product').toUpperCase(),
-  title: pr.data.name,
-  dek: pr.data.dek ?? pr.data.description.slice(0, 140),
-  timestamp: pr.data.addedAt.toISOString(),
-  haystack: [
-    pr.data.slug,
-    pr.data.name,
-    pr.data.description,
-    pr.data.dek ?? '',
-    pr.data.category ?? '',
-    pr.data.brand,
-    (pr.data.effects ?? []).join(' '),
-    (pr.data.ingredients ?? []).join(' '),
-  ].join(' ').toLowerCase(),
-}));
+const blocks = await getCollection('blocks', ({ data }) => !data.draft);
+const polls = await getCollection('polls', ({ data }) => !data.draft);
+const products = await getCollection('products', ({ data }) => isPublicProduct(data));
 
 // Hand-built rooms outside the app registry also need links before search runs.
 const startingPoints = [
@@ -149,8 +50,7 @@ const startingPoints = [
 ];
 const projectRows: IndexRow[] = projectSearchRows(POINTCAST_APPS, newToday, [...startingPoints, ...FEATURES, ...aiDirectory.services.map(aiServiceSearchEntry)])
   .filter(row => !row.url.startsWith('/') || (!isNoindexPath(row.url) && !isRedirectPath(row.url)));
-const INDEX: IndexRow[] = [...projectRows, ...blockRows, ...pollRows, ...productRows];
-const TOTAL_COUNT = INDEX.length;
+const TOTAL_COUNT = projectRows.length + blocks.length + polls.length + products.length;
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -247,7 +147,7 @@ const jsonLd = {
     </aside>
   </div>
 
-  <script type="application/json" id="pointcast-search-index" set:html={JSON.stringify(INDEX).replaceAll('<', '\\u003c')} />
+  <script type="application/json" id="pointcast-search-index" data-extra-src="/search-index.json" set:html={JSON.stringify(projectRows).replaceAll('<', '\\u003c')} />
   <script src="../scripts/pointcast-search.mjs"></script>
 </BlockLayout>
 

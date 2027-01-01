@@ -1,0 +1,198 @@
+name: Sister sites
+
+# Industry Next, tez-cast and stampz live in repositories of their own and go live from here, because the Cloudflare
+# key is here. Each has a file in sister-sites/ that names the exact commit to serve. Changing that line on main puts
+# the commit live; putting the old line back goes back. In plain words: sister-sites/README.md.
+#
+# The build runs the site's code and the packages it pulls in, so it runs in a job that has no key. The job that has
+# the key gets finished files only, and runs none of them. It puts them up at a test address first, compares every
+# file, and does the same at the real address after. If the test address is wrong, the live site hasn't changed.
+#
+# A pull request that changes a site's file builds it, so a commit that doesn't build never gets merged.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sister-sites/*.json'
+  pull_request:
+    paths:
+      - 'sister-sites/*.json'
+      - 'scripts/sister-sites.mjs'
+      - 'tests/sister-sites.test.mjs'
+      - '.github/workflows/sister-sites.yml'
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "One site's name, as in sister-sites/, or all"
+        required: true
+        default: all
+
+permissions:
+  contents: read
+
+# Nothing here reads or leaves a cache. PointCast's own deploy uses one, and a build that runs strangers' packages must
+# not be able to put something in it.
+cache-mode: none
+
+# A failed command in the middle of a line stops the step.
+defaults:
+  run:
+    shell: bash
+
+env:
+  WRANGLER: wrangler@4.158.0
+
+jobs:
+  which:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sites: ${{ steps.which.outputs.sites }}
+    steps:
+      # Only these files are fetched. The whole repository is several GB.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /sister-sites/
+            /scripts/sister-sites.mjs
+            /tests/sister-sites.test.mjs
+            /.github/workflows/sister-sites.yml
+            /.github/workflows/cloudflare-pages.yml
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Test the script
+        run: node --test tests/sister-sites.test.mjs
+      - name: Which sites changed
+        id: which
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+          ONLY: ${{ inputs.site }}
+        run: node scripts/sister-sites.mjs which "$BEFORE" "$ONLY" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: which
+    if: needs.which.outputs.sites != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        site: ${{ fromJSON(needs.which.outputs.sites) }}
+    env:
+      SITE: ${{ matrix.site }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /sister-sites/
+            /scripts/sister-sites.mjs
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build it, with no key around
+        run: node scripts/sister-sites.mjs build "$SITE" "$RUNNER_TEMP/site"
+      - name: Hand over the finished files
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ matrix.site }}
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  live:
+    needs: [which, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ${{ fromJSON(needs.which.outputs.sites) }}
+    env:
+      SITE: ${{ matrix.site }}
+      # Same account as PointCast's own deploy; the key cannot list accounts itself.
+      CLOUDFLARE_ACCOUNT_ID: 699061394cac705067bad6a7a4bd2db5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /sister-sites/
+            /scripts/sister-sites.mjs
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # Outside the checkout on purpose: wrangler looks for settings in the folders above it, and would find PointCast's.
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-${{ matrix.site }}
+          path: ${{ runner.temp }}/site
+      - name: Look the files over
+        id: site
+        run: node scripts/sister-sites.mjs ready "$SITE" "$RUNNER_TEMP/site" | tee -a "$GITHUB_OUTPUT"
+      # Installed before the key is there. The two upload steps then use this copy.
+      - name: Get wrangler
+        run: npm install --prefix "$RUNNER_TEMP/tool" --no-audit --no-fund "$WRANGLER"
+
+      - name: Ask Cloudflare what is live now
+        id: before
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/sister-sites.mjs project "$SITE" | tee -a "$GITHUB_OUTPUT"
+
+      # --no-bundle, here and below: the server file goes up exactly as the build job compiled it. Wrangler never works on
+      # the site's code in a step that has the key.
+      - name: Put it up at a test address
+        id: test
+        working-directory: ${{ runner.temp }}/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/test.ndjson
+          PROJECT: ${{ steps.site.outputs.project }}
+          COMMIT: ${{ steps.site.outputs.commit }}
+        run: |
+          "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" pages deploy public --project-name="$PROJECT" --branch=test --no-bundle \
+            --commit-hash="$COMMIT" --commit-message="Trying ${COMMIT::8}" --commit-dirty=true
+          address=$(jq -r 'select(.type == "pages-deploy-detailed") | .url' "$WRANGLER_OUTPUT_FILE_PATH" | tail -1)
+          case "$address" in
+            https://*.pages.dev) echo "address=$address" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error title=Sister sites::Cloudflare gave no test address. Nothing went live."; exit 1 ;;
+          esac
+
+      - name: Compare the test address with what we built
+        env:
+          ADDRESS: ${{ steps.test.outputs.address }}
+        run: node scripts/sister-sites.mjs check "$SITE" "$RUNNER_TEMP/site" "$ADDRESS"
+
+      # Two changes merged close together: the older one stops here, however slow it was.
+      - name: Is this still what main says
+        run: node scripts/sister-sites.mjs still "$SITE"
+
+      - name: Put it live
+        working-directory: ${{ runner.temp }}/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: ${{ steps.site.outputs.project }}
+          COMMIT: ${{ steps.site.outputs.commit }}
+        run: |
+          "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" pages deploy public --project-name="$PROJECT" --branch=main --no-bundle \
+            --commit-hash="$COMMIT" --commit-message="From PointCast's sister-sites, ${COMMIT::8}" --commit-dirty=true
+
+      - name: Compare the live address with what we built
+        run: node scripts/sister-sites.mjs check "$SITE" "$RUNNER_TEMP/site"
+
+      - name: Say so
+        env:
+          NAME: ${{ steps.site.outputs.name }}
+          ADDRESS: ${{ steps.site.outputs.address }}
+          COMMIT: ${{ steps.site.outputs.commit }}
+          WAS: ${{ steps.before.outputs.was }}
+        run: echo "**$NAME** is live at $ADDRESS with \`${COMMIT::8}\` (before this, \`$WAS\`). Every file there is the one we built." >> "$GITHUB_STEP_SUMMARY"

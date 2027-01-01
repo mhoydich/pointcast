@@ -1,18 +1,47 @@
 #!/usr/bin/env node
 /** Rendered HTML audit. It independently inspects document heads and sitemap
- * output; it does not reuse the normalizer's HTML matching. */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+ * output; it does not reuse the normalizer's HTML matching.
+ *
+ *   node scripts/seo-scan.mjs                 print the report
+ *   node scripts/seo-scan.mjs --check         also fail on anything in MUST_BE_ZERO
+ *   node scripts/seo-scan.mjs --json out.json also save every finding */
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ogAssetExists, routeExists } from '../src/lib/seo-paths.mjs';
-import { isRedirectPath } from '../src/lib/seo-rules.mjs';
+import { isRedirectPath, originalUrlFor } from '../src/lib/seo-rules.mjs';
 
 export const SITE_ORIGIN = 'https://pointcast.xyz';
 const root = fileURLToPath(new URL('..', import.meta.url));
+
+/** Findings that are a mistake on any page, whoever added it, so --check stops
+ * a pull request that brings one in. Everything else is a matter of wording or
+ * taste: it is counted in the report and never fails a build. */
+export const MUST_BE_ZERO = [
+  'title: head count is not one',
+  'canonical: count is not one',
+  'canonical: not self',
+  'canonical: www host',
+  'JSON-LD: invalid',
+  'noindex page appears in sitemap',
+  'sitemap: redirect source',
+  'sitemap: non-canonical form',
+  'sitemap: cross-file duplicate',
+  'sitemap: page is not in the build',
+];
 const attr = (tag, name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i'))?.[2] ?? '';
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'gi'))].map((match) => match[0]);
 const normalize = (value) => value.replace(/\s+/g, ' ').trim();
-const head = (html) => html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+/** HTML lets a page leave out <head>: then it is every title, meta, link, style and script before the first other tag. */
+function head(html) {
+  if (/<head[\s>]/i.test(html)) return html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+  const start = html.match(/^\s*(?:<!doctype[^>]*>)?\s*(?:<!--[\s\S]*?-->\s*)*(?:<html\b[^>]*>)?/i)[0].length;
+  const piece = /\s*(?:<!--[\s\S]*?-->|<(?:meta|link|base)\b[^>]*>|<(title|style|script|noscript|template)\b[^>]*>[\s\S]*?<\/\1>)/iy;
+  let end = start;
+  piece.lastIndex = start;
+  while (piece.exec(html)) end = piece.lastIndex;
+  return html.slice(start, end);
+}
 
 function walk(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -88,6 +117,7 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
     const ogImages = tags(pageHead, 'meta').filter((tag) => attr(tag, 'property').toLowerCase() === 'og:image').map((tag) => attr(tag, 'content'));
     const ogTypes = tags(pageHead, 'meta').filter((tag) => attr(tag, 'property').toLowerCase() === 'og:image:type').map((tag) => attr(tag, 'content'));
     const robots = tags(pageHead, 'meta').filter((tag) => attr(tag, 'name').toLowerCase() === 'robots').map((tag) => attr(tag, 'content').toLowerCase());
+    const forwards = tags(pageHead, 'meta').some((tag) => attr(tag, 'http-equiv').toLowerCase() === 'refresh');
     const jsonLd = jsonLdValues(html);
     const jsonLdErrors = jsonLd.flatMap((value, i) => { try { JSON.parse(value); return []; } catch (error) { return [`JSON-LD ${i + 1}: ${error.message}`]; } });
     return {
@@ -95,10 +125,14 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
       description: descriptions[0] ?? '', descriptionCount: descriptions.length,
       canonical: canonicals[0] ?? '', canonicalCount: canonicals.length,
       h1Count: tags(html, 'h1').length, ogImage: ogImages[0] ?? '', ogImageCount: ogImages.length, ogType: ogTypes[0] ?? '',
-      noindex: robots.some((value) => value.includes('noindex')), lang: attr(tags(html, 'html')[0] ?? '', 'lang'), svgTitleCount: svgTitleCount(html),
+      noindex: robots.some((value) => value.includes('noindex')), forwards, lang: attr(tags(html, 'html')[0] ?? '', 'lang'), svgTitleCount: svgTitleCount(html),
       jsonLdCount: jsonLd.length, jsonLdErrors, jsonLd, inSitemap: sitemapUrls.has(expectedCanonical),
     };
   });
+  // Looked up once per sitemap entry and once per noindex page; with thousands
+  // of each, comparing every pair took minutes.
+  const pagesByNormalized = new Map(pages.map((page) => [normalizedSitemapUrl(page.url), page]));
+  const sitemapNormalized = new Set(sitemap.map(({ url }) => normalizedSitemapUrl(url)));
   const defectMap = new Map();
   const add = (kind, page, detail = '') => { const list = defectMap.get(kind) ?? []; list.push({ path: page.path, detail }); defectMap.set(kind, list); };
   const byDescription = new Map();
@@ -106,16 +140,19 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
     if (page.description) (byDescription.get(page.description) ?? byDescription.set(page.description, []).get(page.description)).push(page);
     if (page.titleCount !== 1) add('title: head count is not one', page, String(page.titleCount));
     if (/— PointCast — PointCast$/i.test(page.title)) add('title: doubled PointCast branding', page, page.title);
+    // A noindex or forwarding page may name the page it belongs to (or omit its own canonical), and an ad is a picture in somebody else's frame.
+    const ownAddress = !page.noindex && !page.forwards && !isRedirectPath(page.path) && !page.path.startsWith('/ads/nouns-drum-club/');
     if (page.descriptionCount !== 1) add('description: count is not one', page, String(page.descriptionCount));
-    if (page.description && (page.description.length < 50 || page.description.length > 160)) add('description: outside 50–160 characters', page, `${page.description.length}: ${page.description}`);
-    if (page.canonicalCount !== 1) add('canonical: count is not one', page, String(page.canonicalCount));
-    if (page.canonical && page.canonical !== page.url) add('canonical: not self', page, page.canonical);
+    if (page.description.length > 160) add('description: over 160 characters', page, `${page.description.length}: ${page.description}`);
+    if (/[←›]/.test(page.description)) add('description: a menu, not a sentence', page, page.description);
+    if (ownAddress && page.canonicalCount !== 1) add('canonical: count is not one', page, String(page.canonicalCount));
+    if (ownAddress && page.canonical && page.canonical !== originalUrlFor(page.path)) add('canonical: not self', page, page.canonical);
     if (page.canonical.includes('://www.')) add('canonical: www host', page, page.canonical);
     if (page.h1Count !== 1) add('h1: count is not one', page, String(page.h1Count));
     if (page.ogImageCount !== 1) add('og:image: count is not one', page, String(page.ogImageCount));
     if (page.ogImage && !ogAssetExists(page.ogImage, roots)) add('og:image: missing local or Pages Function asset', page, page.ogImage);
     if (page.ogImage && page.ogType && imageType(page.ogImage) && page.ogType !== imageType(page.ogImage)) add('og:image:type does not match image', page, `${page.ogType} for ${page.ogImage}`);
-    if (page.noindex && sitemap.some(({ url }) => normalizedSitemapUrl(url) === normalizedSitemapUrl(page.url))) add('noindex page appears in sitemap', page);
+    if (page.noindex && sitemapNormalized.has(normalizedSitemapUrl(page.url))) add('noindex page appears in sitemap', page);
     if (!page.lang) add('html: missing lang', page);
     if (!page.jsonLdCount) add('JSON-LD: missing', page);
     for (const error of page.jsonLdErrors) add('JSON-LD: invalid', page, error);
@@ -131,8 +168,9 @@ export function scan({ distDir = join(root, 'dist'), publicDir = join(root, 'pub
     const normalized = normalizedSitemapUrl(entry.url);
     (sitemapByNormalized.get(normalized) ?? sitemapByNormalized.set(normalized, []).get(normalized)).push(entry);
     if (isRedirectPath(new URL(entry.url).pathname)) add('sitemap: redirect source', { path: entry.name }, entry.url);
-    const page = pages.find((candidate) => normalizedSitemapUrl(candidate.url) === normalized);
+    const page = pagesByNormalized.get(normalized);
     if (page && entry.url !== page.canonical) add('sitemap: non-canonical form', { path: entry.name }, `${entry.url} (canonical ${page.canonical})`);
+    if (!page && !routeExists(entry.url, roots)) add('sitemap: page is not in the build', { path: entry.name }, entry.url);
   }
   for (const [url, entries] of sitemapByNormalized) if (new Set(entries.map(({ name }) => name)).size > 1) for (const entry of entries) add('sitemap: cross-file duplicate', { path: entry.name }, url);
   return { skipped: false, pages, defects: Object.fromEntries([...defectMap].sort(([a], [b]) => a.localeCompare(b))) };
@@ -152,4 +190,26 @@ export function report(result) {
   return `${lines.join('\n')}\n`;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(report(scan()));
+/** The findings --check stops on, less the exceptions the repo has accepted. */
+export function blocking(result, allowed = {}) {
+  return MUST_BE_ZERO.flatMap((kind) => (result.defects[kind] ?? [])
+    .filter(({ path }) => !allowed[kind]?.includes(path))
+    .map(({ path, detail }) => ({ kind, path, detail })));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const result = scan();
+  console.log(report(result));
+  const json = args.indexOf('--json');
+  if (json >= 0) writeFileSync(args[json + 1], JSON.stringify({ pages: result.pages.length, defects: result.defects }, null, 1));
+  if (args.includes('--check')) {
+    // A check that could not look must not come back green.
+    if (result.skipped || !result.pages.length) { console.error('Nothing was checked: build the site first.'); process.exit(1); }
+    const { exceptions } = JSON.parse(readFileSync(join(root, 'docs/seo/onpage-allowlist.json'), 'utf8'));
+    const stops = blocking(result, exceptions);
+    for (const { kind, path, detail } of stops.slice(0, 40)) console.error(`::error title=${kind}::${path}${detail ? ` ${detail}` : ''}`);
+    if (stops.length) { console.error(`${stops.length} findings that must be zero.`); process.exit(1); }
+    console.log(`Checked ${result.pages.length} pages: every must-be-zero finding is at zero.`);
+  }
+}

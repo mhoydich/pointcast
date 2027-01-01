@@ -33,6 +33,7 @@ const GRANT_CAP = 50;
  */
 export const KNOWN_APPS: Record<string, { name: string; note: string }> = {
   'https://pointcast.xyz': { name: 'PointCast', note: 'The town itself.' },
+  'https://officenoun.xyz': { name: 'Office Noun', note: 'Choose a desk name before you sit down in the open office.' },
   'https://tonebloom.xyz': { name: 'Tone Bloom', note: 'Sound and art instrument, a PointCast neighbour.' },
   'https://industrynext.xyz': { name: 'Industry Next', note: 'Agent-address directory, a PointCast neighbour.' },
   'https://tez-rally.pages.dev': { name: 'Rally', note: 'Pickleball scorekeeping, a PointCast neighbour.' },

@@ -93,6 +93,18 @@ const jsonLd = {
       </div>
     </section>
 
+    <section class="mg-station-callout" aria-label="Personal broadcast station desk">
+      <div class="mg-station-callout-copy">
+        <span class="mg-kicker">New · Personal broadcast stations on PointCast</span>
+        <h2>Run your own broadcast station right in your browser.</h2>
+        <p>No Mac app, wallet, or account required. Claim a station code, sign shows on your device, and go live at <code>pointcast.xyz/s/CODE/</code> for Sparrow, Atom, and MCP readers — or send any selected clip below straight into a show draft.</p>
+      </div>
+      <div class="mg-station-callout-actions">
+        <a class="mg-btn primary" href="/magpie/station/">Open Magpie Station Desk →</a>
+        <a class="mg-btn ghost" href="/stations/">Browse live stations</a>
+      </div>
+    </section>
+
     <section id="mg-install" class="mg-install" hidden>
       <div class="mg-install-card">
         <p class="mg-kicker mg-install-kicker">Magpie · not reachable</p>
@@ -238,6 +250,7 @@ const jsonLd = {
         <div class="mg-body"></div>
         <footer class="mg-clip-foot">
           <button class="mg-act mg-copy" type="button" title="copy text">copy</button>
+          <button class="mg-act mg-to-station" type="button" title="draft on your personal broadcast station">to station ✦</button>
           <button class="mg-act mg-push" type="button" title="push to PointCast inbox">push →</button>
           <button class="mg-act mg-push-expand" type="button" title="expand into a block">expand ✤</button>
           <span class="mg-result"></span>
@@ -636,6 +649,7 @@ const jsonLd = {
           }
 
           node.querySelector(".mg-copy").addEventListener("click", (e) => copyText(clip.text || clip.preview || "", e.target));
+          node.querySelector(".mg-to-station").addEventListener("click", () => sendClipToStation(clip));
           node.querySelector(".mg-push").addEventListener("click", (e) => publish(clip, false, null, e.target.parentElement.querySelector(".mg-result")));
           node.querySelector(".mg-push-expand").addEventListener("click", (e) => openExpandModal(clip, e.target.parentElement.querySelector(".mg-result")));
 
@@ -703,6 +717,22 @@ const jsonLd = {
       function linkify(s) {
         const escaped = s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
         return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+      }
+
+      function sendClipToStation(clip) {
+        const raw = (clip.text || clip.preview || "").trim();
+        const urlMatch = raw.match(/^https?:\/\/\S+$/i);
+        const u = clip.unfurl || {};
+        const payload = {
+          title: u.title || deriveFallbackTitle(clip),
+          note: u.description || (urlMatch ? "" : raw),
+          url: urlMatch ? raw : "",
+          sourceApp: clip.sourceApp || "Magpie",
+        };
+        try {
+          sessionStorage.setItem("magpie:selected-clip", JSON.stringify(payload));
+        } catch {}
+        location.href = "/magpie/station/";
       }
 
       async function copyText(text, btn) {
@@ -1877,7 +1907,32 @@ const jsonLd = {
   }
   .mg-buttons { display: flex; gap: 8px; align-items: center; }
 
+  .mg-station-callout {
+    margin: 18px 24px 0;
+    padding: 18px 22px;
+    background: var(--mg-card);
+    border: 1.5px solid var(--mg-ink);
+    border-radius: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px 24px;
+    flex-wrap: wrap;
+  }
+  .mg-station-callout-copy { max-width: 64ch; }
+  .mg-station-callout h2 {
+    font-family: var(--mg-display);
+    font-style: italic;
+    font-size: 22px;
+    font-weight: 500;
+    margin: 4px 0 6px;
+    color: var(--mg-ink);
+  }
+  .mg-station-callout p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--mg-ink-soft); }
+  .mg-station-callout-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
   @media (max-width: 640px) {
+    .mg-station-callout { margin: 14px 16px 0; padding: 16px; }
     .mg-masthead { padding: 16px 18px 10px; }
     .mg-wordmark strong { font-size: 34px; }
     .mg-controls input[type="search"] { width: 140px; }

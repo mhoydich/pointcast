@@ -81,8 +81,8 @@ test('refuses wrong pins, altered bytes and network failures without trusting th
 const base = new URL('../public/chain/posters/', import.meta.url);
 const editions = [
   { id: 'gift-wrap', title: 'Gift Wrap', manifest: 'gift-wrap/manifest.json', receipt: 'gift-wrap/receipt.json',
-    count: 8, first: 1, prefix: 'GW', block: 23083, sha256: '57a72c123f80293193a9f48a6d943c4453066beba3ac0f896eade9fc1238fa30',
-    receiptHash: '39d93cb9bf6b4507b60ceb958e5108fb0bcfb9b4434cdb97dd968f476e1ef56c' },
+    count: 8, first: 1, prefix: 'GW', block: 23351, sha256: '454d93b85186ca3e8f50891db1d4a226c75116ddd7da9d176946f60eeae0258c',
+    receiptHash: '208714730dcbd2292748ccc37d2b84ad75deb7b96ea67a771c1cd2211722b4a1' },
   { id: 'storybook', title: 'Storybook', manifest: 'storybook/manifest.json', receipt: 'storybook/receipt.json',
     count: 8, first: 1, prefix: 'SB', block: 21369, sha256: '6a4324051ac32cb98edb7e9381b7a285815fd5b7ebe2f107ffec85b5cfa4ed2e',
     receiptHash: '2cde201c14f697612830949d7d5e296242ed020f3d59a8037eb351fbc85f9602' },
