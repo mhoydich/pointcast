@@ -23,6 +23,13 @@ const ADD = `INSERT INTO page_views (site, day, path, views)
   SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3 FROM json_each(?1) WHERE true
   ON CONFLICT (site, day, path) DO UPDATE SET views = views + excluded.views`;
 
+/**
+ * Not pages. A page made for coming back to can say which day somebody is on, as an address under /-/:
+ * /-/thats-one/9 is a mark put up by somebody on their ninth day there. It is a number and nothing about who.
+ * They wait in the same rows, and every count of views leaves them out. 31 means 31 or more.
+ */
+const RETURN_RE = /^\/-\/([\w-]{1,40})\/([1-9]|[12]\d|3[01])$/;
+
 /** How many of a site's pages a day's answer names. The rest are in its total. */
 const PLACES = 200;
 // Older beacons filed /loom/index.html separately. Combine aliases before
@@ -32,7 +39,7 @@ const ONE_DAY = `WITH combined AS (
       WHEN path = '/index.html' THEN '/'
       WHEN path GLOB '*/index.html' THEN substr(path, 1, length(path) - length('/index.html'))
       ELSE path END AS canonical, SUM(views) AS views
-    FROM page_views WHERE site IN (SELECT value FROM json_each(?1)) AND day = ?2
+    FROM page_views WHERE site IN (SELECT value FROM json_each(?1)) AND day = ?2 AND path NOT GLOB '/-/*'
     GROUP BY site, canonical
   )
   SELECT site, canonical AS path, views, total FROM (
@@ -43,6 +50,10 @@ const ONE_DAY = `WITH combined AS (
 const BEGAN = `SELECT value AS site, (SELECT MIN(day) FROM page_views WHERE site = value) AS since FROM json_each(?1)`;
 const ONE_PAGE = `SELECT COALESCE(SUM(views), 0) AS views, (SELECT MIN(day) FROM page_views WHERE site = ?1) AS since
   FROM page_views WHERE site = ?1 AND path IN (?2, ?4) AND day IN (SELECT value FROM json_each(?3))`;
+
+// '0' is the character after '/', so this is everything under /-/ and one short walk along the key for each day.
+const RETURNS = `SELECT path, SUM(views) AS n FROM page_views
+  WHERE site = ?1 AND day IN (SELECT value FROM json_each(?2)) AND path >= '/-/' AND path < '/-0' GROUP BY path`;
 
 const PATH_RE = /^\/[\w\-\/.]{0,119}$/;
 /** /drum/, /drum/index.html and /drum are one page. Anything that doesn't look like an address on the site is undefined. */
@@ -139,4 +150,19 @@ export async function readPage(db, site, path, days, now) {
     if (noTableYet(error)) return { views: 0, since: null };
     throw error;
   }
+}
+
+/** { 'thats-one': { 1: 12, 2: 5 } }: twelve marks by people on their first day, and five by people on their second. */
+export async function readReturns(db, site, days, now) {
+  let rows;
+  try { rows = (await db.prepare(RETURNS).bind(site, JSON.stringify(daysBack(days, now))).all()).results ?? []; } catch (error) {
+    if (noTableYet(error)) return {};
+    throw error;
+  }
+  const out = {};
+  for (const { path, n } of rows) {
+    const [, page, day] = RETURN_RE.exec(path) ?? [];
+    if (page) (out[page] ??= {})[day] = n;
+  }
+  return out;
 }
