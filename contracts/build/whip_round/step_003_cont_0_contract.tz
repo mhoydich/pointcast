@@ -1,0 +1,733 @@
+parameter (or (or (or (unit %accept_admin) (nat %cancel_round)) (or (nat %chip_in) (pair %create_round (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (address %payee))))))) (or (or (nat %pay_out) (address %propose_admin)) (or (bool %set_paused) (nat %take_back))));
+storage   (pair (address %admin) (pair (big_map %chips (pair nat address) mutez) (pair (big_map %metadata string bytes) (pair (nat %next_round_id) (pair (bool %paused) (pair (option %pending_admin address) (big_map %rounds nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))))))))));
+code
+  {
+    UNPAIR;     # @parameter : @storage
+    IF_LEFT
+      {
+        IF_LEFT
+          {
+            IF_LEFT
+              {
+                DROP;       # @storage
+                # == accept_admin ==
+                # assert sp.amount == sp.mutez(0), "WR_NO_TEZ" # @storage
+                PUSH mutez 0; # mutez : @storage
+                AMOUNT;     # @amount : mutez : @storage
+                COMPARE;    # int : @storage
+                EQ;         # bool : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NO_TEZ"; # string : @storage
+                    FAILWITH;   # FAILED
+                  }; # @storage
+                # pending = self.data.pending_admin.unwrap_some(error="WR_NOT_PENDING_ADMIN") # @storage
+                DUP;        # @storage : @storage
+                GET 11;     # option address : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_NOT_PENDING_ADMIN"; # string : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @some : @storage
+                # assert sp.sender == pending, "WR_NOT_PENDING_ADMIN" # @some : @storage
+                DUP;        # @some : @some : @storage
+                SENDER;     # @sender : @some : @some : @storage
+                COMPARE;    # int : @some : @storage
+                EQ;         # bool : @some : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NOT_PENDING_ADMIN"; # string : @some : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @storage
+                # self.data.admin = pending # @some : @storage
+                UPDATE 1;   # @storage
+                # self.data.pending_admin = None # @storage
+                NONE address; # option address : @storage
+                UPDATE 11;  # @storage
+              }
+              {
+                # == cancel_round ==
+                # assert sp.amount == sp.mutez(0), "WR_NO_TEZ" # @parameter%cancel_round : @storage
+                PUSH mutez 0; # mutez : @parameter%cancel_round : @storage
+                AMOUNT;     # @amount : mutez : @parameter%cancel_round : @storage
+                COMPARE;    # int : @parameter%cancel_round : @storage
+                EQ;         # bool : @parameter%cancel_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NO_TEZ"; # string : @parameter%cancel_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%cancel_round : @storage
+                # assert sp.sender == self.data.admin, "WR_NOT_ADMIN" # @parameter%cancel_round : @storage
+                DUP 2;      # @storage : @parameter%cancel_round : @storage
+                CAR;        # address : @parameter%cancel_round : @storage
+                SENDER;     # @sender : address : @parameter%cancel_round : @storage
+                COMPARE;    # int : @parameter%cancel_round : @storage
+                EQ;         # bool : @parameter%cancel_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NOT_ADMIN"; # string : @parameter%cancel_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%cancel_round : @storage
+                # r = self.data.rounds.get(round_id, error="WR_NO_SUCH_ROUND") # @parameter%cancel_round : @storage
+                DUP 2;      # @storage : @parameter%cancel_round : @storage
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%cancel_round : @storage
+                DUP 2;      # @parameter%cancel_round : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%cancel_round : @storage
+                GET;        # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%cancel_round : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_NO_SUCH_ROUND"; # string : @parameter%cancel_round : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @some : @parameter%cancel_round : @storage
+                # assert r.state == 0, "WR_ROUND_NOT_OPEN" # @some : @parameter%cancel_round : @storage
+                PUSH nat 0; # nat : @some : @parameter%cancel_round : @storage
+                DUP 2;      # @some : nat : @some : @parameter%cancel_round : @storage
+                GET 12;     # nat : nat : @some : @parameter%cancel_round : @storage
+                COMPARE;    # int : @some : @parameter%cancel_round : @storage
+                EQ;         # bool : @some : @parameter%cancel_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_ROUND_NOT_OPEN"; # string : @some : @parameter%cancel_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%cancel_round : @storage
+                # r.state = 2 # @some : @parameter%cancel_round : @storage
+                PUSH nat 2; # nat : @some : @parameter%cancel_round : @storage
+                UPDATE 12;  # @some : @parameter%cancel_round : @storage
+                # self.data.rounds[round_id] = r # @some : @parameter%cancel_round : @storage
+                DIG 2;      # @storage : @some : @parameter%cancel_round
+                DUP;        # @storage : @storage : @some : @parameter%cancel_round
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @some : @parameter%cancel_round
+                DIG 2;      # @some : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%cancel_round
+                SOME;       # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%cancel_round
+                DIG 3;      # @parameter%cancel_round : option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage
+                UPDATE;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage
+                UPDATE 12;  # @storage
+              }; # @storage
+          }
+          {
+            IF_LEFT
+              {
+                # == chip_in ==
+                # assert not self.data.paused, "WR_PAUSED" # @parameter%chip_in : @storage
+                DUP 2;      # @storage : @parameter%chip_in : @storage
+                GET 9;      # bool : @parameter%chip_in : @storage
+                IF
+                  {
+                    PUSH string "WR_PAUSED"; # string : @parameter%chip_in : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @parameter%chip_in : @storage
+                # r = self.data.rounds.get(round_id, error="WR_NO_SUCH_ROUND") # @parameter%chip_in : @storage
+                DUP 2;      # @storage : @parameter%chip_in : @storage
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%chip_in : @storage
+                DUP 2;      # @parameter%chip_in : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%chip_in : @storage
+                GET;        # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%chip_in : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_NO_SUCH_ROUND"; # string : @parameter%chip_in : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @some : @parameter%chip_in : @storage
+                # assert r.state == 0, "WR_ROUND_NOT_OPEN" # @some : @parameter%chip_in : @storage
+                PUSH nat 0; # nat : @some : @parameter%chip_in : @storage
+                DUP 2;      # @some : nat : @some : @parameter%chip_in : @storage
+                GET 12;     # nat : nat : @some : @parameter%chip_in : @storage
+                COMPARE;    # int : @some : @parameter%chip_in : @storage
+                EQ;         # bool : @some : @parameter%chip_in : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_ROUND_NOT_OPEN"; # string : @some : @parameter%chip_in : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%chip_in : @storage
+                # assert sp.now < r.deadline, "WR_ROUND_CLOSED" # @some : @parameter%chip_in : @storage
+                DUP;        # @some : @some : @parameter%chip_in : @storage
+                CAR;        # timestamp : @some : @parameter%chip_in : @storage
+                NOW;        # @now : timestamp : @some : @parameter%chip_in : @storage
+                COMPARE;    # int : @some : @parameter%chip_in : @storage
+                LT;         # bool : @some : @parameter%chip_in : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_ROUND_CLOSED"; # string : @some : @parameter%chip_in : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%chip_in : @storage
+                # assert sp.amount >= r.min_chip, "WR_CHIP_TOO_SMALL" # @some : @parameter%chip_in : @storage
+                DUP;        # @some : @some : @parameter%chip_in : @storage
+                GET 7;      # mutez : @some : @parameter%chip_in : @storage
+                AMOUNT;     # @amount : mutez : @some : @parameter%chip_in : @storage
+                COMPARE;    # int : @some : @parameter%chip_in : @storage
+                GE;         # bool : @some : @parameter%chip_in : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_CHIP_TOO_SMALL"; # string : @some : @parameter%chip_in : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%chip_in : @storage
+                # key = (round_id, sp.sender) # @some : @parameter%chip_in : @storage
+                SENDER;     # @sender : @some : @parameter%chip_in : @storage
+                DUP 3;      # @parameter%chip_in : @sender : @some : @parameter%chip_in : @storage
+                PAIR;       # pair @parameter%chip_in @sender : @some : @parameter%chip_in : @storage
+                # self.data.chips[key] = self.data.chips.get(key, default=sp.mutez(0)) + sp.amount # pair @parameter%chip_in @sender : @some : @parameter%chip_in : @storage
+                DUP 4;      # @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in : @storage
+                DUP;        # @storage : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in : @storage
+                GET 3;      # big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in : @storage
+                AMOUNT;     # @amount : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in : @storage
+                DIG 6;      # @storage : @amount : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                GET 3;      # big_map (pair nat address) mutez : @amount : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                DUP 5;      # pair @parameter%chip_in @sender : big_map (pair nat address) mutez : @amount : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                GET;        # option mutez : @amount : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                IF_NONE
+                  {
+                    PUSH mutez 0; # mutez : @amount : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                  }
+                  {}; # mutez : @amount : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                ADD;        # mutez : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                SOME;       # option mutez : big_map (pair nat address) mutez : @storage : pair @parameter%chip_in @sender : @some : @parameter%chip_in
+                DIG 3;      # pair @parameter%chip_in @sender : option mutez : big_map (pair nat address) mutez : @storage : @some : @parameter%chip_in
+                UPDATE;     # big_map (pair nat address) mutez : @storage : @some : @parameter%chip_in
+                UPDATE 3;   # @storage : @some : @parameter%chip_in
+                DUG 2;      # @some : @parameter%chip_in : @storage
+                # r.raised += sp.amount # @some : @parameter%chip_in : @storage
+                DUP;        # @some : @some : @parameter%chip_in : @storage
+                GET 11;     # mutez : @some : @parameter%chip_in : @storage
+                AMOUNT;     # @amount : mutez : @some : @parameter%chip_in : @storage
+                ADD;        # mutez : @some : @parameter%chip_in : @storage
+                UPDATE 11;  # @some : @parameter%chip_in : @storage
+                # self.data.rounds[round_id] = r # @some : @parameter%chip_in : @storage
+                DIG 2;      # @storage : @some : @parameter%chip_in
+                DUP;        # @storage : @storage : @some : @parameter%chip_in
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @some : @parameter%chip_in
+                DIG 2;      # @some : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%chip_in
+                SOME;       # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%chip_in
+                DIG 3;      # @parameter%chip_in : option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage
+                UPDATE;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage
+                UPDATE 12;  # @storage
+              }
+              {
+                # == create_round ==
+                # assert sp.amount == sp.mutez(0), "WR_NO_TEZ" # @parameter%create_round : @storage
+                PUSH mutez 0; # mutez : @parameter%create_round : @storage
+                AMOUNT;     # @amount : mutez : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                EQ;         # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NO_TEZ"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert sp.sender == self.data.admin, "WR_NOT_ADMIN" # @parameter%create_round : @storage
+                DUP 2;      # @storage : @parameter%create_round : @storage
+                CAR;        # address : @parameter%create_round : @storage
+                SENDER;     # @sender : address : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                EQ;         # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NOT_ADMIN"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert not self.data.paused, "WR_PAUSED" # @parameter%create_round : @storage
+                DUP 2;      # @storage : @parameter%create_round : @storage
+                GET 9;      # bool : @parameter%create_round : @storage
+                IF
+                  {
+                    PUSH string "WR_PAUSED"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @parameter%create_round : @storage
+                # assert goal > sp.mutez(0), "WR_BAD_GOAL" # @parameter%create_round : @storage
+                PUSH mutez 0; # mutez : @parameter%create_round : @storage
+                DUP 2;      # @parameter%create_round : mutez : @parameter%create_round : @storage
+                GET 3;      # mutez : mutez : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                GT;         # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_BAD_GOAL"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert min_chip > sp.mutez(0), "WR_BAD_MIN_CHIP" # @parameter%create_round : @storage
+                PUSH mutez 0; # mutez : @parameter%create_round : @storage
+                DUP 2;      # @parameter%create_round : mutez : @parameter%create_round : @storage
+                GET 7;      # mutez : mutez : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                GT;         # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_BAD_MIN_CHIP"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert min_chip <= goal, "WR_BAD_MIN_CHIP" # @parameter%create_round : @storage
+                DUP;        # @parameter%create_round : @parameter%create_round : @storage
+                GET 3;      # mutez : @parameter%create_round : @storage
+                DUP 2;      # @parameter%create_round : mutez : @parameter%create_round : @storage
+                GET 7;      # mutez : mutez : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                LE;         # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_BAD_MIN_CHIP"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert deadline > sp.now, "WR_BAD_DEADLINE" # @parameter%create_round : @storage
+                NOW;        # @now : @parameter%create_round : @storage
+                DUP 2;      # @parameter%create_round : @now : @parameter%create_round : @storage
+                CAR;        # timestamp : @now : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                GT;         # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_BAD_DEADLINE"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert deadline <= sp.add_seconds(sp.now, 63_072_000), "WR_BAD_DEADLINE" # @parameter%create_round : @storage
+                PUSH int 63072000; # int : @parameter%create_round : @storage
+                NOW;        # @now : int : @parameter%create_round : @storage
+                ADD;        # timestamp : @parameter%create_round : @storage
+                DUP 2;      # @parameter%create_round : timestamp : @parameter%create_round : @storage
+                CAR;        # timestamp : timestamp : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                LE;         # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_BAD_DEADLINE"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert payee != sp.self_address, "WR_PAYEE_IS_SELF" # @parameter%create_round : @storage
+                SELF_ADDRESS; # @self : @parameter%create_round : @storage
+                DUP 2;      # @parameter%create_round : @self : @parameter%create_round : @storage
+                GET 8;      # address : @self : @parameter%create_round : @storage
+                COMPARE;    # int : @parameter%create_round : @storage
+                NEQ;        # bool : @parameter%create_round : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_PAYEE_IS_SELF"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%create_round : @storage
+                # assert sp.contract(sp.unit, payee).is_some(), "WR_PAYEE_CANNOT_RECEIVE" # @parameter%create_round : @storage
+                DUP;        # @parameter%create_round : @parameter%create_round : @storage
+                GET 8;      # address : @parameter%create_round : @storage
+                CONTRACT unit; # option (contract unit) : @parameter%create_round : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_PAYEE_CANNOT_RECEIVE"; # string : @parameter%create_round : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {
+                    DROP;       # @parameter%create_round : @storage
+                  }; # @parameter%create_round : @storage
+                # self.data.rounds[self.data.next_round_id] = sp.record( # @parameter%create_round : @storage
+                DUP 2;      # @storage : @parameter%create_round : @storage
+                DUP;        # @storage : @storage : @parameter%create_round : @storage
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                PUSH nat 0; # nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                PUSH mutez 0; # mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                DUP 5;      # @parameter%create_round : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                GET 8;      # address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                DUP 6;      # @parameter%create_round : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                GET 7;      # mutez : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                DUP 7;      # @parameter%create_round : mutez : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                GET 5;      # bytes : mutez : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                DUP 8;      # @parameter%create_round : bytes : mutez : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                GET 3;      # mutez : bytes : mutez : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                DUP 9;      # @parameter%create_round : mutez : bytes : mutez : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                CAR;        # timestamp : mutez : bytes : mutez : address : mutez : nat : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                PAIR 7;     # pair timestamp (pair mutez (pair bytes (pair mutez (pair address (pair mutez nat))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @parameter%create_round : @storage
+                DIG 3;      # @parameter%create_round : pair timestamp (pair mutez (pair bytes (pair mutez (pair address (pair mutez nat))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @storage
+                DROP;       # pair timestamp (pair mutez (pair bytes (pair mutez (pair address (pair mutez nat))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @storage
+                SOME;       # option (pair timestamp (pair mutez (pair bytes (pair mutez (pair address (pair mutez nat)))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @storage
+                DIG 3;      # @storage : option (pair timestamp (pair mutez (pair bytes (pair mutez (pair address (pair mutez nat)))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage
+                GET 7;      # nat : option (pair timestamp (pair mutez (pair bytes (pair mutez (pair address (pair mutez nat)))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage
+                UPDATE;     # big_map nat (pair timestamp (pair mutez (pair bytes (pair mutez (pair address (pair mutez nat)))))) : @storage
+                UPDATE 12;  # @storage
+                # self.data.next_round_id += 1 # @storage
+                DUP;        # @storage : @storage
+                GET 7;      # nat : @storage
+                PUSH nat 1; # nat : nat : @storage
+                ADD;        # nat : @storage
+                UPDATE 7;   # @storage
+              }; # @storage
+          }; # @storage
+        NIL operation; # list operation : @storage
+      }
+      {
+        IF_LEFT
+          {
+            IF_LEFT
+              {
+                # == pay_out ==
+                # assert sp.amount == sp.mutez(0), "WR_NO_TEZ" # @parameter%pay_out : @storage
+                PUSH mutez 0; # mutez : @parameter%pay_out : @storage
+                AMOUNT;     # @amount : mutez : @parameter%pay_out : @storage
+                COMPARE;    # int : @parameter%pay_out : @storage
+                EQ;         # bool : @parameter%pay_out : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NO_TEZ"; # string : @parameter%pay_out : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%pay_out : @storage
+                # r = self.data.rounds.get(round_id, error="WR_NO_SUCH_ROUND") # @parameter%pay_out : @storage
+                DUP 2;      # @storage : @parameter%pay_out : @storage
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%pay_out : @storage
+                DUP 2;      # @parameter%pay_out : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%pay_out : @storage
+                GET;        # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%pay_out : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_NO_SUCH_ROUND"; # string : @parameter%pay_out : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @some : @parameter%pay_out : @storage
+                # assert r.state == 0, "WR_ROUND_NOT_OPEN" # @some : @parameter%pay_out : @storage
+                PUSH nat 0; # nat : @some : @parameter%pay_out : @storage
+                DUP 2;      # @some : nat : @some : @parameter%pay_out : @storage
+                GET 12;     # nat : nat : @some : @parameter%pay_out : @storage
+                COMPARE;    # int : @some : @parameter%pay_out : @storage
+                EQ;         # bool : @some : @parameter%pay_out : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_ROUND_NOT_OPEN"; # string : @some : @parameter%pay_out : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%pay_out : @storage
+                # assert sp.now >= r.deadline, "WR_TOO_EARLY" # @some : @parameter%pay_out : @storage
+                DUP;        # @some : @some : @parameter%pay_out : @storage
+                CAR;        # timestamp : @some : @parameter%pay_out : @storage
+                NOW;        # @now : timestamp : @some : @parameter%pay_out : @storage
+                COMPARE;    # int : @some : @parameter%pay_out : @storage
+                GE;         # bool : @some : @parameter%pay_out : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_TOO_EARLY"; # string : @some : @parameter%pay_out : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%pay_out : @storage
+                # assert r.raised >= r.goal, "WR_GOAL_NOT_MET" # @some : @parameter%pay_out : @storage
+                DUP;        # @some : @some : @parameter%pay_out : @storage
+                GET 3;      # mutez : @some : @parameter%pay_out : @storage
+                DUP 2;      # @some : mutez : @some : @parameter%pay_out : @storage
+                GET 11;     # mutez : mutez : @some : @parameter%pay_out : @storage
+                COMPARE;    # int : @some : @parameter%pay_out : @storage
+                GE;         # bool : @some : @parameter%pay_out : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_GOAL_NOT_MET"; # string : @some : @parameter%pay_out : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%pay_out : @storage
+                # r.state = 1 # @some : @parameter%pay_out : @storage
+                PUSH nat 1; # nat : @some : @parameter%pay_out : @storage
+                UPDATE 12;  # @some : @parameter%pay_out : @storage
+                # self.data.rounds[round_id] = r # @some : @parameter%pay_out : @storage
+                DIG 2;      # @storage : @some : @parameter%pay_out
+                DUP;        # @storage : @storage : @some : @parameter%pay_out
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @some : @parameter%pay_out
+                DUP 3;      # @some : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @some : @parameter%pay_out
+                SOME;       # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @some : @parameter%pay_out
+                DIG 4;      # @parameter%pay_out : option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @some
+                UPDATE;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : @some
+                UPDATE 12;  # @storage : @some
+                SWAP;       # @some : @storage
+                # sp.transfer( # @some : @storage
+                NIL operation; # list operation : @some : @storage
+                DUP 2;      # @some : list operation : @some : @storage
+                GET 9;      # address : list operation : @some : @storage
+                CONTRACT unit; # option (contract unit) : list operation : @some : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_PAYEE_CANNOT_RECEIVE"; # string : list operation : @some : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @some : list operation : @some : @storage
+                DIG 2;      # @some : @some : list operation : @storage
+                GET 11;     # mutez : @some : list operation : @storage
+                UNIT;       # unit : mutez : @some : list operation : @storage
+                TRANSFER_TOKENS; # operation : list operation : @storage
+                CONS;       # list operation : @storage
+              }
+              {
+                # == propose_admin ==
+                # assert sp.amount == sp.mutez(0), "WR_NO_TEZ" # @parameter%propose_admin : @storage
+                PUSH mutez 0; # mutez : @parameter%propose_admin : @storage
+                AMOUNT;     # @amount : mutez : @parameter%propose_admin : @storage
+                COMPARE;    # int : @parameter%propose_admin : @storage
+                EQ;         # bool : @parameter%propose_admin : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NO_TEZ"; # string : @parameter%propose_admin : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%propose_admin : @storage
+                # assert sp.sender == self.data.admin, "WR_NOT_ADMIN" # @parameter%propose_admin : @storage
+                DUP 2;      # @storage : @parameter%propose_admin : @storage
+                CAR;        # address : @parameter%propose_admin : @storage
+                SENDER;     # @sender : address : @parameter%propose_admin : @storage
+                COMPARE;    # int : @parameter%propose_admin : @storage
+                EQ;         # bool : @parameter%propose_admin : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NOT_ADMIN"; # string : @parameter%propose_admin : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%propose_admin : @storage
+                # self.data.pending_admin = sp.Some(candidate) # @parameter%propose_admin : @storage
+                SOME;       # option address : @storage
+                UPDATE 11;  # @storage
+                NIL operation; # list operation : @storage
+              }; # list operation : @storage
+          }
+          {
+            IF_LEFT
+              {
+                # == set_paused ==
+                # assert sp.amount == sp.mutez(0), "WR_NO_TEZ" # @parameter%set_paused : @storage
+                PUSH mutez 0; # mutez : @parameter%set_paused : @storage
+                AMOUNT;     # @amount : mutez : @parameter%set_paused : @storage
+                COMPARE;    # int : @parameter%set_paused : @storage
+                EQ;         # bool : @parameter%set_paused : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NO_TEZ"; # string : @parameter%set_paused : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%set_paused : @storage
+                # assert sp.sender == self.data.admin, "WR_NOT_ADMIN" # @parameter%set_paused : @storage
+                DUP 2;      # @storage : @parameter%set_paused : @storage
+                CAR;        # address : @parameter%set_paused : @storage
+                SENDER;     # @sender : address : @parameter%set_paused : @storage
+                COMPARE;    # int : @parameter%set_paused : @storage
+                EQ;         # bool : @parameter%set_paused : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NOT_ADMIN"; # string : @parameter%set_paused : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%set_paused : @storage
+                # self.data.paused = paused # @parameter%set_paused : @storage
+                UPDATE 9;   # @storage
+                NIL operation; # list operation : @storage
+              }
+              {
+                # == take_back ==
+                # assert sp.amount == sp.mutez(0), "WR_NO_TEZ" # @parameter%take_back : @storage
+                PUSH mutez 0; # mutez : @parameter%take_back : @storage
+                AMOUNT;     # @amount : mutez : @parameter%take_back : @storage
+                COMPARE;    # int : @parameter%take_back : @storage
+                EQ;         # bool : @parameter%take_back : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NO_TEZ"; # string : @parameter%take_back : @storage
+                    FAILWITH;   # FAILED
+                  }; # @parameter%take_back : @storage
+                # r = self.data.rounds.get(round_id, error="WR_NO_SUCH_ROUND") # @parameter%take_back : @storage
+                DUP 2;      # @storage : @parameter%take_back : @storage
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%take_back : @storage
+                DUP 2;      # @parameter%take_back : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%take_back : @storage
+                GET;        # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter%take_back : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_NO_SUCH_ROUND"; # string : @parameter%take_back : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @some : @parameter%take_back : @storage
+                # assert r.state != 1, "WR_ROUND_PAID" # @some : @parameter%take_back : @storage
+                PUSH nat 1; # nat : @some : @parameter%take_back : @storage
+                DUP 2;      # @some : nat : @some : @parameter%take_back : @storage
+                GET 12;     # nat : nat : @some : @parameter%take_back : @storage
+                COMPARE;    # int : @some : @parameter%take_back : @storage
+                NEQ;        # bool : @some : @parameter%take_back : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_ROUND_PAID"; # string : @some : @parameter%take_back : @storage
+                    FAILWITH;   # FAILED
+                  }; # @some : @parameter%take_back : @storage
+                # if r.state == 0: # @some : @parameter%take_back : @storage
+                PUSH nat 0; # nat : @some : @parameter%take_back : @storage
+                DUP 2;      # @some : nat : @some : @parameter%take_back : @storage
+                GET 12;     # nat : nat : @some : @parameter%take_back : @storage
+                COMPARE;    # int : @some : @parameter%take_back : @storage
+                EQ;         # bool : @some : @parameter%take_back : @storage
+                IF
+                  {
+                    # if sp.now >= r.deadline: # @some : @parameter%take_back : @storage
+                    DUP;        # @some : @some : @parameter%take_back : @storage
+                    CAR;        # timestamp : @some : @parameter%take_back : @storage
+                    NOW;        # @now : timestamp : @some : @parameter%take_back : @storage
+                    COMPARE;    # int : @some : @parameter%take_back : @storage
+                    GE;         # bool : @some : @parameter%take_back : @storage
+                    IF
+                      {
+                        # assert r.raised < r.goal, "WR_GOAL_MET" # @some : @parameter%take_back : @storage
+                        DUP;        # @some : @some : @parameter%take_back : @storage
+                        GET 3;      # mutez : @some : @parameter%take_back : @storage
+                        DUP 2;      # @some : mutez : @some : @parameter%take_back : @storage
+                        GET 11;     # mutez : mutez : @some : @parameter%take_back : @storage
+                        COMPARE;    # int : @some : @parameter%take_back : @storage
+                        LT;         # bool : @some : @parameter%take_back : @storage
+                        IF
+                          {}
+                          {
+                            PUSH string "WR_GOAL_MET"; # string : @some : @parameter%take_back : @storage
+                            FAILWITH;   # FAILED
+                          }; # @some : @parameter%take_back : @storage
+                      }
+                      {}; # @some : @parameter%take_back : @storage
+                  }
+                  {}; # @some : @parameter%take_back : @storage
+                # key = (round_id, sp.sender) # @some : @parameter%take_back : @storage
+                SENDER;     # @sender : @some : @parameter%take_back : @storage
+                DUP 3;      # @parameter%take_back : @sender : @some : @parameter%take_back : @storage
+                PAIR;       # pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                # amount = self.data.chips.get(key, default=sp.mutez(0)) # pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                DUP 4;      # @storage : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                GET 3;      # big_map (pair nat address) mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                DUP 2;      # pair @parameter%take_back @sender : big_map (pair nat address) mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                GET;        # option mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                IF_NONE
+                  {
+                    PUSH mutez 0; # mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                  }
+                  {}; # mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                # assert amount > sp.mutez(0), "WR_NOTHING_TO_TAKE" # mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                PUSH mutez 0; # mutez : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                DUP 2;      # mutez : mutez : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                COMPARE;    # int : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                GT;         # bool : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_NOTHING_TO_TAKE"; # string : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                    FAILWITH;   # FAILED
+                  }; # mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                # del self.data.chips[key] # mutez : pair @parameter%take_back @sender : @some : @parameter%take_back : @storage
+                DIG 4;      # @storage : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back
+                DUP;        # @storage : @storage : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back
+                GET 3;      # big_map (pair nat address) mutez : @storage : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back
+                NONE mutez; # option mutez : big_map (pair nat address) mutez : @storage : mutez : pair @parameter%take_back @sender : @some : @parameter%take_back
+                DIG 4;      # pair @parameter%take_back @sender : option mutez : big_map (pair nat address) mutez : @storage : mutez : @some : @parameter%take_back
+                UPDATE;     # big_map (pair nat address) mutez : @storage : mutez : @some : @parameter%take_back
+                UPDATE 3;   # @storage : mutez : @some : @parameter%take_back
+                DUG 3;      # mutez : @some : @parameter%take_back : @storage
+                # assert amount <= r.raised, "WR_ACCOUNTING" # mutez : @some : @parameter%take_back : @storage
+                DUP 2;      # @some : mutez : @some : @parameter%take_back : @storage
+                GET 11;     # mutez : mutez : @some : @parameter%take_back : @storage
+                DUP 2;      # mutez : mutez : mutez : @some : @parameter%take_back : @storage
+                COMPARE;    # int : mutez : @some : @parameter%take_back : @storage
+                LE;         # bool : mutez : @some : @parameter%take_back : @storage
+                IF
+                  {}
+                  {
+                    PUSH string "WR_ACCOUNTING"; # string : mutez : @some : @parameter%take_back : @storage
+                    FAILWITH;   # FAILED
+                  }; # mutez : @some : @parameter%take_back : @storage
+                # if amount == r.raised: # mutez : @some : @parameter%take_back : @storage
+                DUP 2;      # @some : mutez : @some : @parameter%take_back : @storage
+                GET 11;     # mutez : mutez : @some : @parameter%take_back : @storage
+                DUP 2;      # mutez : mutez : mutez : @some : @parameter%take_back : @storage
+                COMPARE;    # int : mutez : @some : @parameter%take_back : @storage
+                EQ;         # bool : mutez : @some : @parameter%take_back : @storage
+                IF
+                  {
+                    SWAP;       # @some : mutez : @parameter%take_back : @storage
+                    # r.raised = sp.mutez(0) # @some : mutez : @parameter%take_back : @storage
+                    PUSH mutez 0; # mutez : @some : mutez : @parameter%take_back : @storage
+                    UPDATE 11;  # @some : mutez : @parameter%take_back : @storage
+                    SWAP;       # mutez : @some : @parameter%take_back : @storage
+                  }
+                  {
+                    # r.raised = sp.sub_mutez(r.raised, amount).unwrap_some(error="WR_ACCOUNTING") # mutez : @some : @parameter%take_back : @storage
+                    DUP;        # mutez : mutez : @some : @parameter%take_back : @storage
+                    DUP 3;      # @some : mutez : mutez : @some : @parameter%take_back : @storage
+                    GET 11;     # mutez : mutez : mutez : @some : @parameter%take_back : @storage
+                    SUB_MUTEZ;  # option mutez : mutez : @some : @parameter%take_back : @storage
+                    IF_NONE
+                      {
+                        PUSH string "WR_ACCOUNTING"; # string : mutez : @some : @parameter%take_back : @storage
+                        FAILWITH;   # FAILED
+                      }
+                      {}; # @some : mutez : @some : @parameter%take_back : @storage
+                    DIG 2;      # @some : @some : mutez : @parameter%take_back : @storage
+                    SWAP;       # @some : @some : mutez : @parameter%take_back : @storage
+                    UPDATE 11;  # @some : mutez : @parameter%take_back : @storage
+                    SWAP;       # mutez : @some : @parameter%take_back : @storage
+                  }; # mutez : @some : @parameter%take_back : @storage
+                # self.data.rounds[round_id] = r # mutez : @some : @parameter%take_back : @storage
+                DIG 3;      # @storage : mutez : @some : @parameter%take_back
+                DUP;        # @storage : @storage : mutez : @some : @parameter%take_back
+                GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : mutez : @some : @parameter%take_back
+                DIG 3;      # @some : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : mutez : @parameter%take_back
+                SOME;       # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : mutez : @parameter%take_back
+                DIG 4;      # @parameter%take_back : option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : mutez
+                UPDATE;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @storage : mutez
+                UPDATE 12;  # @storage : mutez
+                SWAP;       # mutez : @storage
+                # sp.transfer( # mutez : @storage
+                NIL operation; # list operation : mutez : @storage
+                SENDER;     # @sender : list operation : mutez : @storage
+                CONTRACT unit; # option (contract unit) : list operation : mutez : @storage
+                IF_NONE
+                  {
+                    PUSH string "WR_CANNOT_REFUND"; # string : list operation : mutez : @storage
+                    FAILWITH;   # FAILED
+                  }
+                  {}; # @some : list operation : mutez : @storage
+                DIG 2;      # mutez : @some : list operation : @storage
+                UNIT;       # unit : mutez : @some : list operation : @storage
+                TRANSFER_TOKENS; # operation : list operation : @storage
+                CONS;       # list operation : @storage
+              }; # list operation : @storage
+          }; # list operation : @storage
+      }; # list operation : @storage
+    PAIR;       # pair (list operation) @storage
+  };
+view
+  "get_round" nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state)))))))
+  {
+    UNPAIR;     # @parameter : @storage
+    SWAP;       # @storage : @parameter
+    # return self.data.rounds.get(round_id, error="WR_NO_SUCH_ROUND") # @storage : @parameter
+    GET 12;     # big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state))))))) : @parameter
+    SWAP;       # @parameter : big_map nat (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state)))))))
+    GET;        # option (pair (timestamp %deadline) (pair (mutez %goal) (pair (bytes %meta) (pair (mutez %min_chip) (pair (address %payee) (pair (mutez %raised) (nat %state)))))))
+    IF_NONE
+      {
+        PUSH string "WR_NO_SUCH_ROUND"; # string
+        FAILWITH;   # FAILED
+      }
+      {}; # @some
+  };
+view
+  "get_chip" (pair (address %contributor) (nat %round_id)) mutez
+  {
+    UNPAIR;     # @parameter : @storage
+    SWAP;       # @storage : @parameter
+    # return self.data.chips.get( # @storage : @parameter
+    GET 3;      # big_map (pair nat address) mutez : @parameter
+    SWAP;       # @parameter : big_map (pair nat address) mutez
+    UNPAIR;     # address : nat : big_map (pair nat address) mutez
+    SWAP;       # nat : address : big_map (pair nat address) mutez
+    PAIR;       # pair nat address : big_map (pair nat address) mutez
+    GET;        # option mutez
+    IF_NONE
+      {
+        PUSH mutez 0; # mutez
+      }
+      {}; # mutez
+  };
