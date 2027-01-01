@@ -1,0 +1,164 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CC0-1.0. This sketch and its original artwork are dedicated to the public domain. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meetup stamp · PointCast</title>
+  <meta name="description" content="Make a dated stamp for a meetup, match, or class.">
+  <meta property="og:title" content="Meetup stamp · PointCast">
+  <meta property="og:description" content="Make a dated stamp for a meetup, match, or class.">
+  <meta property="og:image" content="https://pointcast.xyz/sketches/shareables/stamp/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Sample match stamp for Saturday Doubles in El Segundo, CA on November 28, 2026.">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f0e7d6; color: #23342e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 660px; margin: auto; padding: clamp(20px, 5vw, 36px); }
+    h1 { font: 700 clamp(36px, 7vw, 56px)/1 Georgia, serif; margin: 0 0 10px; }
+    p { margin: 0 0 18px; line-height: 1.5; }
+    img { display: block; width: 100%; height: auto; border: 1px solid #665944; margin-bottom: 14px; }
+    .save { display: grid; place-items: center; min-height: 46px; padding: 10px 16px; background: #23342e; color: #fff8e7; font-weight: 700; text-decoration: none; }
+    #editor { margin: 18px 0 0; }
+    label { display: grid; gap: 5px; margin-bottom: 11px; font-size: .94rem; font-weight: 650; }
+    input, select { display: block; width: 100%; min-width: 0; min-height: 44px; font: inherit; font-size: 16px; color: inherit; background: #fff9ec; border: 1px solid #776954; border-radius: 0; padding: 8px; }
+    .two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
+    details { margin-top: 10px; border-top: 1px solid #a19176; }
+    summary { display: list-item; padding: 12px 0; cursor: pointer; }
+    code { display: block; background: #fff9ec; padding: 10px; overflow-wrap: anywhere; }
+    :focus-visible { outline: 3px solid #8b2818; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Meetup stamp</h1>
+    <p>Send a dated keepsake to someone who was there with you.</p>
+    <img id="stamp" src="./preview.png" width="1200" height="630" alt="Saturday Doubles, El Segundo, CA, November 28, 2026. Match stamp.">
+    <a id="save" class="save" href="./preview.png" download="loom-stamp.png">Save picture</a>
+    <div id="editor" hidden>
+      <label>Event <input id="event" value="Saturday Doubles" maxlength="46"></label>
+      <label>Place <input id="place" value="El Segundo, CA" maxlength="52"></label>
+      <div class="two">
+        <label>Date <input id="date" type="date" value="2026-11-28"></label>
+        <label>Mark
+          <select id="mark">
+            <option>Meetup</option>
+            <option selected>Match</option>
+            <option>Class</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <details>
+      <summary>Embed the sample</summary>
+      <code>&lt;a href="https://pointcast.xyz/sketches/shareables/stamp/"&gt;&lt;img src="https://pointcast.xyz/sketches/shareables/stamp/preview.png" width="1200" height="630" alt="Saturday Doubles match stamp"&gt;&lt;/a&gt;</code>
+    </details>
+  </main>
+  <script>
+    const editor = document.getElementById('editor');
+    const event = document.getElementById('event');
+    const place = document.getElementById('place');
+    const date = document.getElementById('date');
+    const mark = document.getElementById('mark');
+    const stamp = document.getElementById('stamp');
+    const save = document.getElementById('save');
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 630;
+    const ink = '#23342e';
+    const red = '#8b2818';
+
+    function drawMark(ctx, name) {
+      ctx.save();
+      ctx.translate(937, 292);
+      ctx.strokeStyle = red;
+      ctx.lineWidth = 5;
+      for (const radius of [140, 121]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      if (name === 'Match') {
+        ctx.arc(0, 0, 62, 0, 2 * Math.PI);
+        ctx.moveTo(-51, -35);
+        ctx.quadraticCurveTo(36, 0, -51, 35);
+        ctx.moveTo(51, -35);
+        ctx.quadraticCurveTo(-36, 0, 51, 35);
+      } else if (name === 'Class') {
+        ctx.moveTo(0, -32);
+        ctx.quadraticCurveTo(-32, -65, -73, -47);
+        ctx.lineTo(-73, 36);
+        ctx.quadraticCurveTo(-32, 20, 0, 53);
+        ctx.quadraticCurveTo(32, 20, 73, 36);
+        ctx.lineTo(73, -47);
+        ctx.quadraticCurveTo(32, -65, 0, -32);
+        ctx.lineTo(0, 53);
+      } else {
+        ctx.arc(-29, 0, 47, 0, 2 * Math.PI);
+        ctx.moveTo(76, 0);
+        ctx.arc(29, 0, 47, 0, 2 * Math.PI);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const dateFormat = new Intl.DateTimeFormat('en-US', {
+        year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC',
+      });
+
+      function paint() {
+        const title = event.value.trim() || event.defaultValue;
+        const location = place.value.trim() || place.defaultValue;
+        const day = dateFormat.format(date.valueAsDate ?? new Date(date.defaultValue));
+        ctx.fillStyle = '#f7edda';
+        ctx.fillRect(0, 0, 1200, 630);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(28, 28, 1144, 574);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(76, 149); ctx.lineTo(1124, 149);
+        ctx.moveTo(76, 481); ctx.lineTo(1124, 481);
+        ctx.stroke();
+        ctx.fillStyle = red;
+        ctx.font = '700 33px monospace';
+        ctx.fillText('I WAS THERE', 76, 112);
+        ctx.fillStyle = ink;
+        let size = 86;
+        do {
+          ctx.font = 'bold ' + size + 'px Georgia, serif';
+          size -= 2;
+        } while (size >= 32 && ctx.measureText(title).width > 675);
+        ctx.fillText(title, 76, 292, 675);
+        ctx.font = '40px Georgia, serif';
+        ctx.fillText(location, 78, 367, 661);
+        ctx.font = '700 35px monospace';
+        ctx.fillText(day, 76, 549);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = red;
+        ctx.fillText(mark.value.toUpperCase(), 937, 549);
+        ctx.textAlign = 'start';
+        drawMark(ctx, mark.value);
+
+        const picture = canvas.toDataURL('image/png');
+        stamp.src = picture;
+        stamp.alt = title + ', ' + location + ', ' + day + '. ' + mark.value + ' stamp.';
+        save.href = picture;
+      }
+
+      paint();
+      editor.hidden = false;
+      editor.addEventListener('input', paint);
+    }
+  </script>
+</body>
+</html>
