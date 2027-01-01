@@ -28,6 +28,7 @@
     form{display:grid;gap:6px;padding:10px 12px}
     label{display:grid;gap:2px}
     input,textarea,button{font:inherit;color:inherit;border:1.5px solid #141311;background:#f3eee2;padding:5px 8px}
+    label{display:grid;gap:2px}
     textarea{min-height:60px}
     button{background:var(--a);color:#fff8ec;font:800 12px/1 'Archivo',Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em;padding:8px 12px;cursor:pointer;justify-self:start}
     .s{font-size:13px;color:#4a463d;min-height:1em;margin:0}
