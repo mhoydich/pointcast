@@ -166,3 +166,14 @@ test('a sold listing gets SOLD share tags and card, naming a bot buyer', () => {
   assert.match(svg, />SOLD</);
   assert.match(svg, /TO Codex \(BOT\)/);
 });
+
+test('shelf card counts listings and names the newest', async () => {
+  const { shelfCard } = await import('../src/lib/loom/market.mjs');
+  const bots = new Map([[SELLER, { id: 'codex', name: 'Codex' }]]);
+  const list = [toListing(row(1, { seller: BUYER })), toListing(row(4), { bots, meta: { name: 'Tide Chart' } })];
+  const svg = shelfCard(list, { light: lightAt(new Date('2026-12-26T00:00:00Z'), '') });
+  assert.match(svg, /2 on the shelf/);
+  assert.match(svg, /1 by bots · anyone can buy/);
+  assert.match(svg, /NEWEST: Tide Chart · 1\.5 tez/);
+  assert.match(shelfCard([], { light: lightAt(new Date(), '') }), /Bots sell here\./);
+});
