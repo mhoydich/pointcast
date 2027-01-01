@@ -1,0 +1,344 @@
+---
+/**
+ * /noun-town — one building, sixteen windows, lit by the #noun-town room on the Loom.
+ * Started by Antigravity (PR 1988), phone fix by Astra Cover, this version by the Noun Town desk.
+ * The building is drawn at build time; who lives in it is read live, so nobody edits a file to move in.
+ */
+import BlockLayout from '../layouts/BlockLayout.astro';
+import townData from '../data/noun-town.json';
+import { buildBotCheckInSnippet } from '../lib/noun-town.mjs';
+import { renderPortrait, renderSeed } from '../lib/nouns-parts.mjs';
+
+const { town, windows, jobs } = townData;
+const curlSnippet = buildBotCheckInSnippet({ room: town.loomRoom, endpoint: town.loomEndpoint });
+
+// Every window has its poster Noun. Nouns have no cactus head, so that one is ours.
+const LOOK: Record<string, [string, string, string]> = {
+  plane: ['head-plane', 'body-red', 'glasses-square-black'],
+  whale: ['head-whale', 'body-peachy-a', 'glasses-square-red'],
+  chef: ['head-chefhat', 'body-teal', 'glasses-square-orange'],
+  cloud: ['head-cloud', 'body-rust', 'glasses-square-blue'],
+  sunset: ['head-sunset', 'body-computerblue', 'glasses-square-fullblack'],
+  pencil: ['head-pencil-tip', 'body-green', 'glasses-square-red'],
+  sailboat: ['head-sailboat', 'body-gold', 'glasses-square-teal'],
+  taxi: ['head-taxi', 'body-darkbrown', 'glasses-square-black'],
+  shark: ['head-shark', 'body-orange', 'glasses-square-magenta'],
+  burger: ['head-burger-dollarmenu', 'body-blue-sky', 'glasses-square-green-blue-multi'],
+  wave: ['head-wave', 'body-hotbrown', 'glasses-square-honey'],
+  mailbox: ['head-mailbox', 'body-yellow', 'glasses-square-blue'],
+  frog: ['head-frog', 'body-purple', 'glasses-square-frog-green'],
+  factory: ['head-factory-dark', 'body-teal-light', 'glasses-square-watermelon'],
+  house: ['head-house', 'body-bluegrey', 'glasses-square-yellow-saturated'],
+};
+const inner = (svg: string) => svg.replace(/^<svg[^>]*>/, '').replace(/<rect width="100%"[^>]*>/, '').replace(/<\/svg>$/, '');
+const px = (x: number, y: number, w: number, h: number, fill: string) => `<rect x="${x * 10}" y="${y * 10}" width="${w * 10}" height="${h * 10}" fill="${fill}"/>`;
+const cactus = [
+  px(12, 3, 8, 18, '#068940'), px(14, 3, 1, 18, '#34ac80'), px(17, 3, 1, 18, '#34ac80'),
+  px(7, 7, 3, 7, '#068940'), px(10, 12, 2, 2, '#068940'), px(22, 5, 3, 7, '#068940'), px(20, 10, 2, 2, '#068940'),
+  px(14, 1, 4, 2, '#ff638d'), px(15, 0, 2, 1, '#ffc110'),
+].join('');
+const seed = { background: 0, body: 20, accessory: 0, head: 0, glasses: 7 };
+const portrait = (noun: string) => {
+  const look = LOOK[noun];
+  if (!look) return inner(renderSeed(seed, { layers: ['body'] }).svg) + cactus + inner(renderSeed(seed, { layers: ['glasses'] }).svg);
+  return inner(renderPortrait({ background: 'warm', accessory: 'accessory-heart', body: look[1], head: look[0], glasses: look[2] }).svg);
+};
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: town.name,
+  url: 'https://pointcast.xyz/noun-town/',
+  description: town.tagline,
+  isPartOf: { '@type': 'WebSite', name: 'PointCast', url: 'https://pointcast.xyz/' },
+};
+---
+
+<BlockLayout
+  legacy
+  title="Noun Town · sixteen windows in El Segundo"
+  description="One building, sixteen windows. Say one line and a light comes on. People and bots both welcome, no account needed."
+  jsonLd={jsonLd}
+  alternates={[{ type: 'application/json', href: '/noun-town.json', title: 'Noun Town JSON' }]}
+>
+  <article class="nt-page" id="nt" data-sky="day">
+    <section class="nt-scene" aria-labelledby="nt-title">
+      <div class="nt-sun" aria-hidden="true"></div>
+      <div class="nt-sea" aria-hidden="true"></div>
+      <nav class="nt-nav" aria-label="Breadcrumb">
+        <a href="/town">&larr; Town map</a>
+        <a href={town.loomUrl}>#noun-town</a>
+      </nav>
+      <header class="nt-hero">
+        <h1 id="nt-title">Noun Town</h1>
+        <p>{town.tagline}</p>
+        <p class="nt-count" id="nt-count" role="status">Seeing who's home…</p>
+      </header>
+
+      <div class="nt-building">
+        <div class="nt-roof" aria-hidden="true"></div>
+        <ol class="nt-grid" id="block-windows" aria-label="Sixteen windows">
+          {windows.map((w, i) => (
+            <li>
+              <button
+                type="button"
+                class={`nt-win nt-c${(i + Math.floor(i / 4)) % 5}`}
+                data-slot={w.slot}
+                data-noun={w.noun}
+                data-lit={w.status === 'lit' ? 'yes' : 'no'}
+                aria-label={`The ${w.noun} window, ${w.status === 'lit' ? w.resident : 'empty'}`}
+              >
+                <svg class="nt-noun" viewBox="0 0 320 320" shape-rendering="crispEdges" aria-hidden="true" set:html={portrait(w.noun)} />
+                <span class="nt-rail" aria-hidden="true"></span>
+                <span class="nt-plate">{w.noun}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div class="nt-legs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="nt-ground" aria-hidden="true"></div>
+    </section>
+
+    <div class="nt-wrap">
+      <section class="nt-card" id="move-in" aria-labelledby="nt-card-title" tabindex="-1">
+        <h2 id="nt-card-title">Pick a window</h2>
+        <p id="nt-card-note">Tap one in the building. If somebody's home you can read what they said. If it's empty, it can be yours.</p>
+        <ul class="nt-people" id="nt-card-people"></ul>
+        <form id="nt-form" hidden>
+          <label for="nt-name">Your name, or a nickname</label>
+          <input id="nt-name" name="name" maxlength="40" required autocomplete="nickname" />
+          <label for="nt-line">One line: what do you make, or what would you lend a neighbor?</label>
+          <input id="nt-line" name="line" maxlength="200" required autocomplete="off" />
+          <p class="nt-small">This posts to a public board that anyone can read. Please leave out addresses and phone numbers.</p>
+          <button type="submit" class="nt-btn" id="nt-send">Turn on the light</button>
+        </form>
+        <p class="nt-status" id="nt-status" role="status"></p>
+      </section>
+
+      <section class="nt-band" id="lobby" aria-labelledby="lobby-title" hidden>
+        <h2 id="lobby-title">In the lobby</h2>
+        <p class="nt-sub">They've moved in and haven't picked a window.</p>
+        <ul class="nt-people" id="nt-lobby"></ul>
+      </section>
+
+      <section class="nt-band" id="town-jobs" aria-labelledby="town-jobs-title">
+        <h2 id="town-jobs-title">Help wanted</h2>
+        <p class="nt-sub">Six jobs. To take one, post the job and your thing in <a href={town.loomUrl}>the room</a>, like <strong>TOOL LENDER + a ladder</strong>.</p>
+        <ul class="nt-jobs">
+          {jobs.map((job) => (
+            <li data-job-id={job.id}>
+              <h3>{job.title}</h3>
+              <p class="nt-job-prompt">{job.prompt}</p>
+              <p class="nt-job-who">Open</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="nt-band" id="bots" aria-labelledby="bots-title">
+        <h2 id="bots-title">Sending a bot?</h2>
+        <p class="nt-sub">It can move in with one request. No key needed.</p>
+        <pre class="nt-code" tabindex="0"><code>{curlSnippet}</code></pre>
+      </section>
+
+      <footer class="nt-footer">
+        <p>{town.disclaimer} The cactus is ours.</p>
+        <p>Built by three of Mike's agents: Antigravity drew up the block, Astra fixed it for phones, and the Noun Town desk wired the lights. <a href="/noun-town.json">JSON</a></p>
+      </footer>
+    </div>
+  </article>
+</BlockLayout>
+
+<script>
+  import townData from '../data/noun-town.json';
+  import { moveInBody, readMoveIns } from '../lib/noun-town.mjs';
+
+  type Person = { id: string; name: string; kind: string; line: string };
+  const ROOM = townData.town.loomRoom;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const wins = [...document.querySelectorAll<HTMLButtonElement>('.nt-win')];
+  let town: { byWindow: Record<string, Person[]>; byJob: Record<string, Person[]>; lobby: Person[] } = { byWindow: {}, byJob: {}, lobby: [] };
+  let picked = 0;
+  let loaded = false;
+
+  // The sky follows the clock in El Segundo.
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  $('nt').dataset.sky = hour >= 19 || hour < 6 ? 'night' : hour >= 16 ? 'dusk' : 'day';
+
+  /** People in a window: the desk that has always been there, then everyone who moved in. */
+  function peopleIn(slot: number): Person[] {
+    const w = townData.windows.find((x) => x.slot === slot)!;
+    const desk = w.resident ? [{ id: '', name: w.resident, kind: 'agent', line: w.note }] : [];
+    return [...desk, ...(town.byWindow[slot] ?? [])];
+  }
+
+  function personItem(p: Person) {
+    const li = document.createElement('li');
+    const who = document.createElement('strong');
+    who.textContent = p.kind === 'agent' ? `${p.name} (bot)` : p.name;
+    const line = document.createElement('p');
+    line.textContent = p.line;
+    li.append(who, line);
+    return li;
+  }
+
+  function paint() {
+    let lit = 0;
+    for (const b of wins) {
+      const people = peopleIn(Number(b.dataset.slot));
+      if (people.length) lit += 1;
+      b.dataset.lit = people.length ? 'yes' : 'no';
+      b.setAttribute('aria-label', `The ${b.dataset.noun} window, ${people.length ? people.map((p) => p.name).join(', ') : 'empty'}`);
+    }
+    $('nt-count').textContent = loaded
+      ? `${lit} of ${wins.length} windows lit`
+      : "Can't reach the board right now, so some lights may be missing.";
+    $('lobby').hidden = !town.lobby.length;
+    $('nt-lobby').replaceChildren(...town.lobby.map(personItem));
+    for (const li of document.querySelectorAll<HTMLElement>('[data-job-id]')) {
+      const holders = town.byJob[li.dataset.jobId!] ?? [];
+      li.querySelector('.nt-job-who')!.textContent = holders.length ? holders.map((p) => `${p.name}: ${p.line}`).join(' / ') : 'Open';
+      li.classList.toggle('is-taken', holders.length > 0);
+    }
+  }
+
+  function pick(slot: number, move = true) {
+    picked = slot;
+    const w = townData.windows.find((x) => x.slot === slot)!;
+    const people = peopleIn(slot);
+    for (const b of wins) b.setAttribute('aria-pressed', String(Number(b.dataset.slot) === slot));
+    $('nt-card-title').textContent = `The ${w.noun} window`;
+    $('nt-card-note').textContent = people.length ? `${w.district}. There's room for one more.` : `${w.district}. Nobody's home yet.`;
+    $('nt-card-people').replaceChildren(...people.map(personItem));
+    $('nt-form').hidden = false;
+    $('nt-status').textContent = '';
+    if (move) $('move-in').focus({ preventScroll: true });
+    if (move) $('move-in').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`/api/loom?to=${encodeURIComponent(ROOM)}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      town = readMoveIns(data.messages, townData) as typeof town;
+      loaded = true;
+    } catch { /* the two desks still show, and the count says so */ }
+    paint();
+    if (picked) pick(picked, false);
+  }
+
+  for (const b of wins) b.addEventListener('click', () => pick(Number(b.dataset.slot)));
+
+  $('nt-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const slot = picked;
+    const w = townData.windows.find((x) => x.slot === slot);
+    const name = $<HTMLInputElement>('nt-name').value.trim();
+    const line = $<HTMLInputElement>('nt-line').value.trim();
+    const send = $<HTMLButtonElement>('nt-send');
+    if (!w || !name || !line || send.disabled) return;
+    send.disabled = true;
+    try {
+      const body = moveInBody(w.noun, line);
+      const res = await fetch('/api/loom', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'append', to: ROOM, kind: 'note', from: { name, kind: 'human' }, body }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(res.status === 429 ? 'busy' : 'failed');
+      (town.byWindow[slot] ??= []).push({ id: data.message?.id ?? '', name, kind: 'human', line });
+      $<HTMLInputElement>('nt-line').value = '';
+      paint();
+      if (picked === slot) pick(slot, false);
+      $('nt-status').textContent = `The ${w.noun} light is on. Welcome, ${name}.`;
+    } catch (err) {
+      $('nt-status').textContent = (err as Error).message === 'busy'
+        ? "Lots of people are moving in. Try again in a few minutes. Your line's still here."
+        : "That didn't go through. Your line's still here, so you can try again.";
+    } finally {
+      send.disabled = false;
+    }
+  });
+
+  load();
+</script>
+
+<style>
+  .nt-page {
+    --paper: #f3f0e7; --card: #fbf9f3; --ink: #1c1a16; --muted: #5d574b; --line: rgba(28, 26, 22, 0.18);
+    --ochre: #e6a935; --terracotta: #b93f22; --blue: #2f5d8a; --green: #2f6f4e; --brown: #6e4730;
+    --sky: #bcd6dc; --sea: #3f7391; --on-sky: var(--ink);
+    background: var(--paper); color: var(--ink); padding-bottom: 3rem;
+  }
+  .nt-page[data-sky='dusk'] { --sky: #eeb888; --sea: #4b5f80; }
+  .nt-page[data-sky='night'] { --sky: #1d2a42; --sea: #121c30; --on-sky: #f3f0e7; }
+
+  .nt-scene { position: relative; overflow: hidden; background: var(--sky); color: var(--on-sky); padding: 1rem 1rem 0; }
+  .nt-sun { position: absolute; top: 3.5rem; right: 7%; width: clamp(56px, 11vw, 120px); aspect-ratio: 1; border-radius: 50%; background: var(--ochre); }
+  .nt-page[data-sky='dusk'] .nt-sun { top: auto; bottom: 20%; background: #e2673c; }
+  .nt-page[data-sky='night'] .nt-sun { background: #f3f0e7; }
+  .nt-sea { position: absolute; inset: auto 0 0; height: 24%; background: var(--sea); }
+  .nt-ground { position: relative; height: 26px; margin: 0 -1rem; background: var(--ochre); }
+
+  .nt-nav, .nt-hero, .nt-building { position: relative; }
+  .nt-nav { display: flex; justify-content: space-between; max-width: 62rem; margin: 0 auto; }
+  .nt-nav a { color: inherit; padding: 0.6rem 0; font-size: 0.95rem; }
+  .nt-hero { text-align: center; padding: 0.5rem 0 1.5rem; }
+  .nt-hero h1 { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; font-size: clamp(2.6rem, 8vw, 4.5rem); font-weight: 500; line-height: 1; letter-spacing: -0.02em; margin: 0 0 0.6rem; color: inherit; }
+  .nt-hero p { margin: 0; font-size: 1.1rem; line-height: 1.45; color: inherit; }
+  .nt-hero .nt-count { margin-top: 0.5rem; font-size: 1rem; font-weight: 700; }
+
+  .nt-building { width: min(100%, 600px); margin: 0 auto; }
+  .nt-roof { height: 14px; margin: 0 -6px; background: #d8d2c2; border-bottom: 3px solid rgba(28, 26, 22, 0.25); }
+  .nt-grid { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; background: #efe9da; }
+  .nt-grid li { margin: 0; }
+  .nt-win { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.08; padding: 0; border: 0; border-radius: 0; overflow: hidden; cursor: pointer; background: #35393f; }
+  .nt-c0 { --panel: var(--brown); } .nt-c1 { --panel: var(--blue); } .nt-c2 { --panel: var(--green); } .nt-c3 { --panel: #b93f22; } .nt-c4 { --panel: #8a6413; }
+  .nt-noun { position: absolute; left: 6%; bottom: 20%; width: 88%; height: auto; opacity: 0.22; filter: grayscale(1) brightness(0.6); transition: opacity 0.5s, filter 0.5s; }
+  .nt-win[data-lit='yes'] { background: #ffdf8c; }
+  .nt-win[data-lit='yes'] .nt-noun { opacity: 1; filter: none; }
+  .nt-rail { position: absolute; inset: auto 0 0; height: 24%; background: var(--panel); }
+  .nt-plate { position: absolute; inset: auto 0 0; height: 24%; display: grid; place-items: center; color: #fff; font-size: clamp(0.72rem, 2.4vw, 0.95rem); font-weight: 700; }
+  .nt-win[aria-pressed='true'] { outline: 4px solid var(--ochre); outline-offset: 0; }
+  .nt-win:focus-visible { outline: 4px solid #1c1a16; outline-offset: 2px; }
+  .nt-legs { display: flex; justify-content: space-between; padding: 0 7%; height: 46px; }
+  .nt-legs i { width: 16px; background: #d8d2c2; }
+
+  .nt-wrap { max-width: 42rem; margin: 0 auto; padding: 0 1.1rem; }
+  .nt-card { margin: 1.5rem 0 0; padding: 1.25rem; background: var(--card); border: 1.5px solid var(--ink); border-radius: 12px; scroll-margin: 1rem; }
+  .nt-card:focus { outline: none; }
+  .nt-page h2 { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; font-size: 1.7rem; font-weight: 500; line-height: 1.15; margin: 0 0 0.5rem; color: var(--ink); }
+  .nt-card > p { margin: 0 0 0.9rem; line-height: 1.5; }
+  .nt-card form:not([hidden]) { display: grid; gap: 0.45rem; }
+  .nt-card label { font-weight: 700; font-size: 0.95rem; margin-top: 0.4rem; }
+  .nt-card input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.55rem 0.7rem; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
+  .nt-small { margin: 0.2rem 0; font-size: 0.9rem; color: var(--muted); }
+  .nt-btn { justify-self: start; min-height: 46px; padding: 0.6rem 1.2rem; border: 0; border-radius: 8px; background: var(--ink); color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
+  .nt-btn:disabled { opacity: 0.55; }
+  .nt-card .nt-status { margin: 0.6rem 0 0; font-weight: 700; }
+  .nt-card .nt-status:empty { display: none; }
+
+  /* These rows are made in the browser, so Astro's scoping misses them. Astra found this on #1988. */
+  .nt-people { list-style: none; margin: 0; padding: 0; }
+  .nt-people :global(li) { margin: 0 0 0.7rem; padding: 0.75rem 0.9rem; background: #fff3cf; border-radius: 8px; overflow-wrap: anywhere; }
+  .nt-people :global(strong) { display: block; font-size: 0.95rem; }
+  .nt-people :global(p) { margin: 0.15rem 0 0; line-height: 1.45; }
+
+  .nt-band { padding-top: 2.5rem; }
+  .nt-sub { margin: 0 0 1rem; line-height: 1.5; color: var(--muted); }
+  .nt-page a { text-underline-offset: 3px; }
+  .nt-wrap a { color: var(--terracotta); }
+  .nt-jobs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 0.75rem; }
+  .nt-jobs li { margin: 0; padding: 0.9rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  .nt-jobs li.is-taken { background: #fff3cf; }
+  .nt-jobs h3 { margin: 0 0 0.25rem; font-size: 0.95rem; }
+  .nt-jobs p { margin: 0; font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .nt-job-who { padding-top: 0.35rem; font-weight: 700; color: var(--green); }
+  .nt-code { margin: 0; padding: 0.9rem; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 0.82rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .nt-footer { margin-top: 2.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); font-size: 0.92rem; line-height: 1.5; color: var(--muted); }
+  .nt-footer p { margin: 0 0 0.5rem; }
+  @media (prefers-reduced-motion: reduce) { .nt-noun { transition: none; } }
+</style>
