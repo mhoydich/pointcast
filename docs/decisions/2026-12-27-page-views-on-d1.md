@@ -40,6 +40,17 @@ keep the event name, path, server time and sample weight. They discard client ti
 query strings, fragments and other metadata. Older batches expire on their existing schedule.
 Sister-site counts go only to D1. The event formats for other features have not changed.
 
+## Which day somebody is on, 2027-01-01
+
+Office Noun has two pages made for coming back to, and it wanted to know whether anybody does. Once a day, when somebody
+guesses or puts a mark up, the page sends `/-/thats-one/9`: it is their ninth day there. The browser keeps the list of
+days, for the page's own use. What arrives is the page's name and a number up to 31, in the same rows as everything else.
+
+- Anything under `/-/` is left out of a day's total and its pages.
+- `/api/views?returns=1&site=officenoun.xyz&days=31` adds them up. It is the one question that can ask for a month,
+  because it only walks the few keys under `/-/`.
+- Do Not Track, Global Privacy Control, embedded frames and robots send nothing, like `/visits.js`.
+
 ## Counting another site
 
 1. Add it to `STUDIO_SITES` in `src/lib/studio.mjs` and to the list in `public/visits.js`. A test keeps the two the same.

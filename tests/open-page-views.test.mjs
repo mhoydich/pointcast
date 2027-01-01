@@ -16,7 +16,7 @@ class D1 {
     const db = this;
     return {
       args: [], bind(...args) { this.args = args; return this; },
-      now() { return db.sqlite.prepare(sql).all(...this.args).map((r) => ({ ...r })); },
+      now() { return db.sqlite.prepare(sql).all(...this.args).map((r) => ({ ...r })); }, async all() { return { results: this.now() }; },
       async run() { if (/^INSERT/.test(sql)) db.writes += 1; db.sqlite.prepare(sql).run(...this.args); }, async first() { return this.now()[0] ?? null; },
     };
   }
@@ -163,4 +163,20 @@ test('bad paths are refused, a missing store reads unavailable, and an empty one
   assert.equal((await ask({})).status, 'unavailable');
   const empty = await ask({ AUTH_DB: new D1() });
   assert.deepEqual([empty.total, empty.since, empty.partial, empty.sites], [0, null, true, {}]);
+});
+
+test('which day somebody is on is counted apart, and never as a view', async () => {
+  const db = new D1(); const ago = (n) => NOW - n * DAY;
+  await count(db, [['officenoun.xyz', '/'], ['officenoun.xyz', '/thats-one'], ['officenoun.xyz', '/-/thats-one/1'], ['officenoun.xyz', '/-/thats-one/1'], ['officenoun.xyz', '/-/thats-one/2'], ['officenoun.xyz', '/-/whats-this-for/1', ago(3)], ['officenoun.xyz', '/-/whats-this-for/2', ago(30)], ['officenoun.xyz', '/-/whats-this-for/2', ago(31)], ['pointcast.xyz', '/-/other/5'],
+    ['officenoun.xyz', '/-/thats-one/32'], ['officenoun.xyz', '/-/thats-one/0'], ['officenoun.xyz', '/-/a/b/1'], ['officenoun.xyz', '/-/thats-one/two']]);
+  await at(NOW, async () => {
+    const all = await ask({ AUTH_DB: db }, '?site=officenoun.xyz');
+    assert.equal(all.total, 2, 'a day is not a view'); assert.deepEqual(all.pages, { '/': 1, '/thats-one': 1 });
+    const month = await ask({ AUTH_DB: db }, '?returns=1&site=officenoun.xyz&days=31');
+    assert.equal(month.windowDays, 31); assert.deepEqual(month.returns, { 'thats-one': { 1: 2, 2: 1 }, 'whats-this-for': { 1: 1, 2: 1 } });
+    assert.deepEqual((await ask({ AUTH_DB: db }, '?returns=1&site=officenoun.xyz')).returns, { 'thats-one': { 1: 2, 2: 1 }, 'whats-this-for': { 1: 1 } });
+    assert.deepEqual((await ask({ AUTH_DB: db }, '?returns=1&site=officenoun.xyz&days=1')).returns, { 'thats-one': { 1: 2, 2: 1 } });
+    assert.equal((await ask({ AUTH_DB: db }, '?site=officenoun.xyz&days=31')).windowDays, 7, 'only the short question gets a month');
+    assert.deepEqual((await ask({ AUTH_DB: new D1() }, '?returns=1')).returns, {}, 'before the table there is nothing to say');
+  });
 });

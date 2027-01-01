@@ -1,12 +1,13 @@
 /**
  * GET /api/views[?path=/drum][&site=officenoun.xyz][&days=1|7] — open, anonymous page-view counts.
+ * GET /api/views?returns=1[&site=officenoun.xyz][&days=1|7|31] — how many were on their first, second or ninth day.
  *
  * The numbers /api/analytics adds up by site, page and UTC day (src/lib/page-views.mjs): pointcast.xyz, which is
  * the default, and the sister sites that carry /visits.js. One page's count is read on the spot. Whole sites are
  * put together from days: one that is over is added up once and kept, and today at most every ten minutes, so
  * asking often costs next to nothing. Only sites, paths, days and counts exist here.
  */
-import { cleanPath, daysBack, readDay, readPage } from '../../src/lib/page-views.mjs';
+import { cleanPath, daysBack, readDay, readPage, readReturns } from '../../src/lib/page-views.mjs';
 import { COUNTED_HERE } from '../../src/lib/studio.mjs';
 
 export { cleanPath };
@@ -32,6 +33,8 @@ const headers = {
   'X-Robots-Tag': 'noindex',
 };
 const DEFINITION = 'Page views by UTC day, path only. A script in the page counts them, so visitors who block scripts are missing and the real number is higher. since is the first day counted, and partial means that falls inside the window. A site missing from sites is not counted here, which is not the same as zero.';
+
+const RETURNS = 'For pages made for coming back to: how many times somebody did the thing there on their first day, their second, and so on. The browser remembers the days and sends the number once a day. It is a count of days, not of people, and there is nothing in it about who. 31 means 31 or more.';
 
 async function getDay(env: Env, day: string, now: number): Promise<Day> {
   // v1 cached split /index.html entries, including closed days.
@@ -67,7 +70,9 @@ const json = (body: unknown, status: number, maxAge?: number) => new Response(JS
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
-  const windowDays = url.searchParams.get('days') === '1' ? 1 : 7;
+  const returns = url.searchParams.get('returns') === '1';
+  const days = url.searchParams.get('days');
+  const windowDays = days === '1' ? 1 : returns && days === '31' ? 31 : 7;
   const path = cleanPath(url.searchParams.get('path'));
   if (url.searchParams.has('path') && !path) return json({ error: 'path must look like /drum' }, 400);
   const site = (url.searchParams.get('site') || HOME).toLowerCase();
@@ -80,6 +85,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     schema: 'pointcast-pageviews/1', site, status: 'ok', estimated: true, updatedAt, windowDays, since, partial: !since || since > firstDay, definition: DEFINITION,
   });
   try {
+    if (returns) {
+      const found = await readReturns(env.AUTH_DB, site, windowDays, now);
+      return json({ schema: 'pointcast-returns/1', site, status: 'ok', updatedAt: new Date(now).toISOString(), windowDays, definition: RETURNS, returns: found }, 200, 300);
+    }
     if (path) {
       const { views, since } = await readPage(env.AUTH_DB, site, path, windowDays, now);
       return json({ ...about(since, new Date(now).toISOString()), path, views }, 200, 300);
