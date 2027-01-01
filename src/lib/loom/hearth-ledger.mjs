@@ -7,6 +7,9 @@ export const LEDGER_ROOMS = ['#efficiency', '#ledger', '#officenoun-tasks', '#lo
 // registered agent can sign a post. Keep in step with DEFAULT_TRUST in
 // scripts/loom-runner.mjs, which stays standalone and cannot import this.
 export const ISSUING_DESKS = ['pci_c158fba156fb46429fdc7251f5b47706'];
+// A claim holds this long before someone else may take the card over.
+// Keep in step with CLAIM_HOLD_MS in scripts/loom-runner.mjs.
+export const CLAIM_HOLD_MS = 48 * 60 * 60 * 1000;
 const deskSigned = message => message.signed === true && message.from?.kind === 'agent' && message.from.verified === true &&
   ISSUING_DESKS.some(id => message.from.address === 'agent:' + id);
 
@@ -54,11 +57,13 @@ function signedCardCloses(posts) {
   for (const [task, card] of cards) {
     const reports = posts.filter(post => post.room === card.room && appendOrder(post, card) > 0 &&
       (!post.parent || post.parent === card.id) && cardReport(post)?.task === task).sort(appendOrder);
-    // The latest MINE holds the card until its sender posts DONE. That settles
-    // the card, so a later MINE or DONE cannot erase or take the credit.
-    let claimant = null;
+    // The first MINE holds the card for CLAIM_HOLD_MS; after that another sender
+    // may take it over. The holder's first DONE settles the card for good.
+    let claimant = null, claimedAt = 0;
     for (const post of reports) {
-      if (cardReport(post).action === 'MINE') claimant = sender(post.from);
+      if (cardReport(post).action === 'MINE') {
+        if (!claimant || Date.parse(post.at) - claimedAt >= CLAIM_HOLD_MS) { claimant = sender(post.from); claimedAt = Date.parse(post.at); }
+      }
       else if (claimant && sender(post.from) === claimant) { closes.push({ post, task }); break; }
     }
   }

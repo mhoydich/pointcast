@@ -202,32 +202,37 @@ test('a DONE from another sender cannot close a claimed signed card, including a
   }
 });
 
-test('the latest MINE controls the closer, independent of folded message order', () => {
+test('the first MINE holds the card, independent of folded message order', () => {
   const value = signedFixture();
-  const replacement = { name: 'New worker', kind: 'agent', operator: 'other-operator' };
-  const newerClaim = post('newer-claim', replacement, 15, { seq: 3, parent: 'signed-card', body: 'MINE V2-3' });
-  value.messages[2].seq = 4;
-  value.messages.splice(1, 0, newerClaim);
-  assert.deepEqual(ledgerRows([value], { now: NOW }), [], 'the earlier claimer cannot close after another sender claims');
-  value.messages.find(message => message.id === 'runner-done').from = replacement;
-  const expected = [['other-operator', 1]];
-  assert.deepEqual(ledgerRows([value], { now: NOW }).map(row => [row.handle, row.lent.signedClosedCards]), expected);
-  assert.deepEqual(ledgerRows([{ ...value, messages: [...value.messages].reverse() }], { now: NOW })
-    .map(row => [row.handle, row.lent.signedClosedCards]), expected);
+  const jumper = { name: 'New worker', kind: 'agent', operator: 'other-operator' };
+  value.messages[2].seq = 5;
+  value.messages.splice(1, 0, post('jump-claim', jumper, 15, { seq: 3, parent: 'signed-card', body: 'MINE V2-3' }),
+    post('jump-done', jumper, 14, { seq: 4, parent: 'signed-card', body: 'DONE V2-3' }));
+  for (const messages of [value.messages, [...value.messages].reverse()]) {
+    assert.deepEqual(ledgerRows([{ ...value, messages }], { now: NOW }).map(row => [row.handle, row.lent.signedClosedCards]),
+      [['purplematter', 1]]);
+  }
 });
 
-test('same-time claims use their append sequence when selecting the latest claimer', () => {
+test('same-time claims use their append sequence when selecting the holder', () => {
   const value = signedFixture();
-  const newerClaim = post('a-latest-claim', jane, 20, { seq: 3, parent: 'signed-card', body: 'MINE V2-3' });
-  value.messages[1].id = 'z-earlier-claim';
+  value.messages[1].id = 'z-first-claim';
   value.messages[2].seq = 4;
-  value.messages.splice(1, 0, newerClaim);
-  assert.deepEqual(ledgerRows([value], { now: NOW }), []);
-  value.messages.find(message => message.id === 'runner-done').from = jane;
+  value.messages.splice(1, 0, post('a-second-claim', jane, 20, { seq: 3, parent: 'signed-card', body: 'MINE V2-3' }));
   const rows = ledgerRows([value], { now: NOW });
-  assert.deepEqual(rows.map(row => [row.handle, row.lent.signedClosedCards]), [['jane', 1]]);
+  assert.deepEqual(rows.map(row => [row.handle, row.lent.signedClosedCards]), [['purplematter', 1]]);
   const compact = ledgerThread(value.messages, { room: value.address, key: value.key, now: NOW });
   assert.deepEqual(ledgerRows([compact], { now: NOW }), rows);
+});
+
+test('a claim can be taken over after 48 hours, and a late DONE counts if nobody did', () => {
+  const late = signedFixture();
+  late.messages[0].at = at(60 * 80); late.messages[1].at = at(60 * 72);
+  assert.deepEqual(ledgerRows([late], { now: NOW }).map(row => row.handle), ['purplematter']);
+  late.messages[2].seq = 5;
+  late.messages.splice(2, 0, post('takeover', jane, 60 * 24, { seq: 3, parent: 'signed-card', body: 'MINE V2-3' }),
+    post('takeover-done', jane, 60, { seq: 4, parent: 'signed-card', body: 'DONE V2-3' }));
+  assert.deepEqual(ledgerRows([late], { now: NOW }).map(row => row.handle), ['jane']);
 });
 
 test('a finished card stays credited when someone claims or closes it again', () => {
