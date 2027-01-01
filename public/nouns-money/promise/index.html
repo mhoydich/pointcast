@@ -304,7 +304,8 @@
     // body
     svg.appendChild(el('text',{x:40,y:122,'font-family':serif,'font-size':20,'font-style':'italic',fill:c.ink},'I promise'));
     var size=promise.length>24?26:(promise.length>16?31:36);
-    svg.appendChild(el('text',{x:40,y:162,'font-family':serif,'font-size':size,fill:c.ink},promise));
+    var promiseText=el('text',{x:40,y:162,'font-family':serif,'font-size':size,fill:c.ink},promise);
+    svg.appendChild(promiseText);
     svg.appendChild(el('line',{x1:40,y1:178,x2:470,y2:178,stroke:c.ink,'stroke-width':'1'}));
     svg.appendChild(el('text',{x:40,y:206,'font-family':mono,'font-size':11,'letter-spacing':'2',fill:c.ink},'FOR  '+(to?to.toUpperCase():'')));
     if(!to) svg.appendChild(el('line',{x1:84,y1:208,x2:300,y2:208,stroke:c.ink,'stroke-width':'1'}));
@@ -317,6 +318,15 @@
     renderShare();
     var frame=document.getElementById('frame');
     frame.replaceChildren(svg);
+    // Measure in SVG units after mounting. Keep the fitted width in the download,
+    // where the viewer may substitute a different serif font.
+    var maxPromiseWidth=426;
+    var promiseWidth=promiseText.getComputedTextLength();
+    if(promiseWidth>maxPromiseWidth){
+      promiseText.setAttribute('font-size',size*maxPromiseWidth/promiseWidth);
+      promiseText.setAttribute('textLength',maxPromiseWidth);
+      promiseText.setAttribute('lengthAdjust','spacingAndGlyphs');
+    }
     svg.classList.add('flip'); requestAnimationFrame(function(){requestAnimationFrame(function(){svg.classList.remove('flip')})});
   }
   function renderShare(){
